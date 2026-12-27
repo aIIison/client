@@ -607,7 +607,8 @@ namespace p2sr::recorded_partner {
 		m_blocked_link            = -1;
 		m_placed_known            = false;
 
-		if( m_fell == body_reason_t::none )
+		// at rest it has a view already.
+		if( m_fell == body_reason_t::none && m_way.m_phase == way_phase_t::none )
 			hold_view( );
 
 		m_way.m_left_view = m_view.m_idle_now;
@@ -647,9 +648,9 @@ namespace p2sr::recorded_partner {
 
 	// it is there again: one that rested rests on, else its run goes on from where it stood.
 	void Replay::go_on( std::int32_t server_tick ) {
-		take_up_object( );
+		take_up_object( m_way.m_left_tick, m_way.m_at, m_way.m_left_view );
 
-		if( m_fell != body_reason_t::none ) {
+		if( m_fell != body_reason_t::none || m_way.m_redo >= 0 ) {
 			m_way.m_turned  = false;
 			m_way.m_to_rest = true;
 			be_there( server_tick );
@@ -795,7 +796,8 @@ namespace p2sr::recorded_partner {
 		m_placed_known  = false;
 		++m_way_counts.m_set_off;
 
-		if( m_fell == body_reason_t::none )
+		// at rest it has a view already.
+		if( m_fell == body_reason_t::none && m_way.m_phase == way_phase_t::none )
 			hold_view( );
 
 		return begin_way( server_tick, at );

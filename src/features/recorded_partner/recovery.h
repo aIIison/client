@@ -82,6 +82,20 @@ namespace p2sr::recorded_partner {
 	// a carry that is done again, from before what comes first of it.
 	redo_t redo_carry( const partner_held_t& held ) noexcept;
 
+	// the pair of portals an item goes by, or comes out of; null for none, or one not known.
+	struct needed_pair_t {
+		const demos::gate_t* m_entry;
+		const demos::gate_t* m_exit;
+	};
+	needed_pair_t pair_of( const replay_demo_t& demo, const body_item_t& item ) noexcept;
+
+	// what of its path its body stands for: a pair that isn't there, its own or the runner's, or something else.
+	struct stood_for_t {
+		const body_item_t* m_item;  // null when it isn't known, or is a door
+		bool               m_own_pair;
+		bool               m_runners;
+	};
+
 	// as many of our objects the runner had last are known.
 	inline constexpr std::size_t most_runners{ 8 };
 
@@ -112,6 +126,10 @@ namespace p2sr::recorded_partner {
 
 		lost_object_t m_lost;
 		std::int32_t  m_runners[ most_runners ]{ -1, -1, -1, -1, -1, -1, -1, -1 };  // our objects, newest first
+		std::int32_t  m_let_go{ -1 };                                               // the one it put down as it left the middle of a carry, until it is back; -1 none
+
+		// the server tick since which it stands for something that no tie or link is about; -1 it doesn't.
+		std::int32_t m_alone_since{ -1 };
 
 		next_try_t m_next;        // the runner's
 		bool       m_by_test{ };  // the test drive asked for it (put_back): an Exact run goes back too

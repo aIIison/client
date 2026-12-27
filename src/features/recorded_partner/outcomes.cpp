@@ -421,7 +421,16 @@ namespace p2sr::recorded_partner {
 		if( !recovers( ) )
 			return true;
 
-		return !holds( 1 - m_slot, index ) && ( !runner_had( index ) || apart( at, outcome.m_position ) <= match_reach );
+		if( holds( 1 - m_slot, index ) )
+			return false;
+
+		if( !runner_had( index ) || apart( at, outcome.m_position ) <= match_reach )
+			return true;
+
+		// or did they bring it for the partner, and put it down nearby?
+		return std::any_of( m_demo.m_held.begin( ), m_demo.m_held.end( ), [ & ]( const partner_held_t& held ) {
+			return held.m_entity == outcome.m_entity && held.m_from == outcome.m_tick && brought( held ) == index;
+		} );
 	}
 
 	// ours still on its way (a dropper's cube that comes later in our game

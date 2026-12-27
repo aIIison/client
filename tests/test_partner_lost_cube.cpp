@@ -16,6 +16,7 @@ namespace p2sr::tests {
 		using recorded_partner::cue_after;
 		using recorded_partner::follow_t;
 		using recorded_partner::lost_ticks;
+		using recorded_partner::offset_by;
 		using recorded_partner::outcome_kind_t;
 		using recorded_partner::partner_drop_t;
 		using recorded_partner::partner_fall_t;
@@ -314,24 +315,70 @@ namespace p2sr::tests {
 
 		// lost each time: a few tries, then one after each rest.
 		bool test_lost_again( ) {
-			cube_rig_t rig;
+			replay_demo_t demo = cube_run( );
+			press_use( demo, 618 );
+			demo.m_outcomes.insert( demo.m_outcomes.begin( ), outcome( 620, outcome_kind_t::use, "", button ) );
+			cube_rig_t   rig( demo );
+			std::int32_t targets[ 4 ]{ };
 
-			for( std::int32_t count = 0; count < 4; ++count ) {
+			for( std::int32_t& target : targets ) {
 				rig.play_to( 680 );
 				rig.dissolve( cube );
-				rig.play( 200 );
+				rig.play( lost_ticks + 5 );
+				target = rig.m_replay.way_back( ).m_target;
+				rig.play( 165 );
 				rig.put_cube( cube, lies_at );
 			}
 
 			rig.play_to( 680 );
 			rig.dissolve( cube );
 			const std::int32_t before = rig.tries( );
-			rig.play( rest_ticks - 50 );
+			rig.play( 200 );
+			const bool rests = rig.m_replay.way_back( ).m_phase == way_phase_t::rests && rig.m_shown &&
+			                   rig.m_replay.way_back( ).m_target == taken - 12;
+			rig.play( rest_ticks - 180 );
 			const std::int32_t soon = rig.tries( );
+			rig.play( 60 );
+
+			return expect_number( targets[ 1 ], taken - 12, "its second try goes to" ) &&
+			       expect_number( targets[ 2 ], 620 - 12, "its third one" ) && expect_number( before, 4, "its first tries" ) &&
+			       expect( rests, "after those it doesn't rest where it waits for the next one" ) &&
+			       expect_number( soon, 4, "before its rest is over" ) && expect_number( rig.tries( ), 5, "after its rest" );
+		}
+
+		// a neighbour of the place its carry ends at isn't what it lost: a stranger there, or another object of the run's.
+		bool test_neighbours( ) {
+			std::int32_t tries[ 2 ]{ };
+
+			for( std::int32_t kind = 0; kind < 2; ++kind ) {
+				cube_rig_t rig;
+				rig.play_to( 680 );
+				rig.put_cube( 50, offset_by( rests_at, { kind == 0 ? 60.0f : 20.0f, 0.0f, 0.0f } ) );
+				rig.dissolve( cube );
+				rig.play( 100 );
+				tries[ kind ] = rig.tries( );
+			}
+
+			// it carried the other one there itself, before this one came.
+			const vector_t beside = offset_by( rests_at, { 30.0f, 0.0f, 0.0f } );
+			replay_demo_t  demo   = long_run( );
+			add_carry( demo, 608, { 60.0f, 0.0f, 40.0f }, 618, 624, beside );
+			demo.m_outcomes[ 0 ].m_entity = demo.m_outcomes[ 1 ].m_entity = next_cube;
+			demo.m_held[ 0 ].m_entity = demo.m_drops[ 0 ].m_entity = next_cube;
+			add_carry( demo, taken, lies_at, let_go, at_rest, rests_at );
+			cube_rig_t rig( demo );
+			rig.dissolve( cube );
+			rig.put_cube( next_cube, { 60.0f, 0.0f, 40.0f } );
+			rig.play_to( 632 );
+			rig.put_cube( cube, lies_at );
+			rig.play_to( 680 );
+			const bool had = rig.m_hand == cube && apart( rig.m_entities[ next_cube ].m_position, beside ) < 1.0f;
+			rig.dissolve( cube );
 			rig.play( 100 );
 
-			return expect_number( before, 4, "its first tries" ) && expect_number( soon, 4, "before its rest is over" ) &&
-			       expect_number( rig.tries( ), 5, "after its rest" );
+			return expect_number( tries[ 0 ], 1, "with a cube on the next button" ) &&
+			       expect_number( tries[ 1 ], 0, "with a cube in its place" ) && expect( had, "it doesn't carry both" ) &&
+			       expect_number( rig.tries( ), 1, "with its other cube beside its place" );
 		}
 
 		// the way brought the object twice: the next one starts where the first carry took it.
@@ -549,6 +596,37 @@ namespace p2sr::tests {
 			       expect( rig.m_hand == next_cube, "it doesn't take what they brought" );
 		}
 
+		// in the run they bring it. put down not quite there it is still for the partner, whichever of ours it is, and
+		// further off it is waited for.
+		bool test_runner_gives( ) {
+			replay_demo_t demo       = cube_run( );
+			demo.m_held[ 0 ].m_moved = 630;
+			demos::taken_t theirs{ };
+			theirs.m_entity  = cube;
+			theirs.m_tick    = 605;
+			theirs.m_dropped = 625;
+			demo.m_taken     = { theirs };
+
+			for( const std::int32_t index : { cube, next_cube } ) {
+				cube_rig_t rig( demo );
+				rig.dissolve( cube );
+				rig.put_cube( index, { 900.0f, 900.0f, 0.0f } );
+				rig.runner_takes( index );
+				rig.play( 20 );
+				rig.runner_takes( -1 );
+				rig.play( 300 );
+				const bool waits                   = rig.stands_for( body_reason_t::object, waits_at );
+				rig.m_entities[ index ].m_position = offset_by( lies_at, { 0.0f, 150.0f, 0.0f } );
+				rig.play_to( 700 );
+
+				if( !expect( waits, "it doesn't wait for what they put down far off" ) ||
+				    !expect( rig.m_hand == index, "it doesn't take what they put down nearby" ) )
+					return false;
+			}
+
+			return true;
+		}
+
 		// the first time it stands for a cube that lay there in the run, and going back isn't needed: they are only late.
 		bool test_not_there_yet( ) {
 			replay_demo_t demo       = cube_run( );
@@ -690,46 +768,245 @@ namespace p2sr::tests {
 
 		// the door opened from it, so a door that opened long after it is another's.
 		bool test_other_door( ) {
-			replay_demo_t demo = work_rig_t::shut_at( work_run( ) );
+			replay_demo_t demo = work_rig_t::shut_at( work_run( -1, 950 ) );
 			cube_rig_t    plain( demo );
 			demo.m_gate_changes[ 0 ].m_tick = 890;
 			demo.m_gates.back( ).m_open     = 890;
 			cube_rig_t other( demo );
+			demo.m_items[ 0 ].m_state_end = 960;
+			cube_rig_t shuts( demo );
 
-			for( cube_rig_t* one : { &plain, &other } ) {
-				one->m_entities[ 5 ].m_class = "prop_testchamber_door";
+			// what doesn't run out counts for that one too: it may need both.
+			replay_demo_t lasting              = work_rig_t::shut_at( work_run( ) );
+			lasting.m_gate_changes[ 0 ].m_tick = 890;
+			lasting.m_gates.back( ).m_open     = 890;
+			cube_rig_t lever( lasting );
+
+			for( cube_rig_t* one : { &plain, &other, &shuts, &lever } ) {
+				one->m_entities[ 5 ].m_class      = "prop_testchamber_door";
+				one->m_entities[ button ].m_class = "prop_button";
 				one->set( button, "m_nSequence", 0 );
 				one->play_to( stuck - 10 );
-				one->m_entities[ 22 ].m_placed = false;
-				one->set( button, "m_nSequence", 2 );
 				one->m_in_way = 5;
 				one->play( cue_after + 60 );
 			}
 
 			return expect_number( plain.tries( ), 1, "for a door that opened from it" ) &&
-			       expect_number( other.tries( ), 0, "for a door that opened later" );
+			       expect_number( other.tries( ), 0, "for a door that opened later" ) &&
+			       expect_number( shuts.tries( ), 1, "for a door that shut as its button ran out" ) &&
+			       expect_number( lever.tries( ), 1, "for a door that opened later than its lever" );
 		}
 
-		// twice in a row, and then once in as long as a rest.
+		// its way goes through a pair at 900, the runner's or its own, that isn't there.
+		replay_demo_t pair_run( std::int32_t owner, std::int32_t comes_up ) {
+			replay_demo_t demo = work_run( -1, comes_up );
+			demo.m_gates.push_back( gate( "pair 1", gate_kind_t::portal, 850, -1, { 0.0f, 3000.0f, 0.0f }, owner ) );
+			demo.m_gates.push_back( gate( "pair 2", gate_kind_t::portal, 850, -1, { 900.0f, 3000.0f, 0.0f }, owner ) );
+			demo.m_gates[ 1 ].m_portal = 1;
+			demo.m_gates[ 2 ].m_portal = 2;
+
+			recorded_partner::body_item_t trip{ };
+			trip.m_kind       = recorded_partner::body_item_kind_t::trip;
+			trip.m_tick       = stuck;
+			trip.m_until      = stuck;
+			trip.m_gates[ 0 ] = 1;
+			trip.m_gates[ 1 ] = 2;
+			demo.m_items      = { trip };
+
+			return demo;
+		}
+
+		// the runner is late with their pair, and its button runs out meanwhile: that is no work of its.
+		bool test_runners_pair( ) {
+			std::int32_t tries[ 3 ]{ };
+			bool         stands = true;
+
+			for( std::int32_t kind = 0; kind < 3; ++kind ) {
+				cube_rig_t rig( pair_run( kind == 0 ? 2 : 1, kind == 0 ? 1100 : -1 ) );
+				rig.m_entities[ button ].m_class = "prop_button";
+				rig.set( button, "m_nSequence", 0 );
+				rig.play_to( stuck - 10 );
+
+				// its own portal is no part of the runner's pair, and with its own pair only its portals count, not its lever.
+				rig.m_entities[ 22 ].m_placed = kind == 1;
+				rig.play( 100 );
+				stands = stands && rig.stands_for( body_reason_t::portals, stuck - 1 );
+				rig.play( cue_after );
+				tries[ kind ] = rig.tries( );
+			}
+
+			return expect( stands, "it doesn't stand for the pair" ) &&
+			       expect_number( tries[ 0 ], 0, "for the runner's pair" ) &&
+			       expect_number( tries[ 1 ], 0, "for its own pair, with its lever up" ) &&
+			       expect_number( tries[ 2 ], 1, "for its own pair, with its portal gone" );
+		}
+
+		// what it stands on next moved as its button went down, or later, or is the runner.
+		bool test_missing_floor( ) {
+			std::int32_t tries[ 4 ]{ };
+			bool         stands = true;
+
+			for( std::int32_t kind = 0; kind < 4; ++kind ) {
+				replay_demo_t                 demo  = work_rig_t::shut_at( work_run( -1, kind == 3 ? -1 : 1100 ) );
+				recorded_partner::body_item_t floor = demo.m_items[ 0 ];
+				floor.m_kind                        = recorded_partner::body_item_kind_t::floor;
+				floor.m_gates[ 0 ]                  = -1;
+				floor.m_state                       = kind < 2 ? 0 : -1;
+				floor.m_on_runner                   = kind == 3;
+				demo.m_items                        = { floor };
+				demo.m_gate_changes[ 0 ].m_kind     = gate_kind_t::mover;
+				demo.m_gate_changes[ 0 ].m_tick     = kind == 1 ? 890 : 770;
+
+				cube_rig_t rig( demo );
+				rig.m_entities[ button ].m_class = "prop_button";
+				rig.set( button, "m_nSequence", 0 );
+				rig.play_to( stuck - 10 );
+				rig.m_floor = false;
+				rig.play( 100 );
+				stands = stands && rig.stands_for( body_reason_t::floor, stuck - 1 );
+				rig.play( cue_after );
+				tries[ kind ] = rig.tries( );
+			}
+
+			return expect( stands, "it doesn't stand for its floor" ) &&
+			       expect_number( tries[ 0 ], 1, "for a floor its button moved" ) &&
+			       expect_number( tries[ 1 ], 0, "for a floor that moved later" ) &&
+			       expect_number( tries[ 2 ], 0, "for a floor the run says nothing of" ) &&
+			       expect_number( tries[ 3 ], 0, "for the runner to stand on" );
+		}
+
+		// what it stood at a link, or before it went back, isn't part of the 10 seconds.
+		bool test_alone_anew( ) {
+			replay_demo_t demo                      = work_run( );
+			demo.m_links                            = { link_at( link_kind_t::gate, link_side_t::wait, stuck ) };
+			demo.m_links[ 0 ].m_gates[ 0 ].m_entity = 8;
+			copy_text( demo.m_links[ 0 ].m_gates[ 0 ].m_name, "fizzler" );
+			work_rig_t rig( demo );
+			rig.m_entities[ 8 ].m_class = "trigger_portal_cleanser";
+			rig.m_entities[ 8 ].m_name  = "fizzler";
+			rig.set( 8, "m_nSequence", 0 );
+			rig.play( stuck - 600 + 20 );
+			rig.m_entities[ 22 ].m_placed = false;
+			rig.play( cue_after + 100 );
+			const bool links = rig.m_replay.blocked_link( ) == 0 && rig.m_replay.stand( ) == body_reason_t::door;
+			rig.set( 8, "m_nSequence", 1 );
+			rig.play( cue_after - 60 );
+			const bool         alone = rig.m_replay.blocked_link( ) < 0;
+			const std::int32_t soon  = rig.tries( );
+			rig.play( 90 );
+
+			// its way is free for a moment in between.
+			work_rig_t frees( work_run( ) );
+			frees.play( stuck - 600 + 20 );
+			frees.m_entities[ 22 ].m_placed = false;
+			frees.play( 400 );
+			frees.m_shut = false;
+			frees.play( 2 );
+			frees.m_shut = true;
+			frees.play( cue_after - 60 );
+
+			return expect( links && alone, "it doesn't stand at the link first" ) &&
+			       expect( frees.stands_for( body_reason_t::door, frees.m_replay.whole_tick( ) ) && frees.tries( ) == 0,
+			               "it doesn't count anew once it went on" ) &&
+			       expect_number( soon, 0, "sooner than 10 s after its link" ) &&
+			       expect_number( rig.tries( ), 1, "10 s after its link" );
+		}
+
+		// back at the dropper it gives the next cube its time before it presses the dropper's button again.
+		bool test_waits_before_button( ) {
+			replay_demo_t demo = dropper_run( );
+			press_use( demo, 608 );
+			demo.m_outcomes.insert( demo.m_outcomes.begin( ), outcome( 610, outcome_kind_t::use, "", button ) );
+			demo.m_falls[ 0 ].m_path.erase( demo.m_falls[ 0 ].m_path.begin( ), demo.m_falls[ 0 ].m_path.begin( ) + 15 );
+
+			// in the air before the pickup: it goes back to the very tick it waits on.
+			constexpr std::int32_t last_floor{ 620 };
+			std::fill( demo.m_on_ground.begin( ) + last_floor + 1, demo.m_on_ground.begin( ) + taken, false );
+			work_rig_t rig( demo );
+			rig.play( stuck - 600 + 20 );
+			rig.dissolve( cube );
+			rig.play( cue_after + 60 );
+			const bool waits = rig.stands_for( body_reason_t::object, last_floor );
+			rig.play( cue_after - 60 );
+			const std::int32_t soon = rig.tries( );
+			rig.play( 100 );
+
+			return expect( waits, "it doesn't stand for the next cube" ) &&
+			       expect_number( soon, 1, "before the next cube had its time" ) &&
+			       expect_number( rig.tries( ), 2, "after that" );
+		}
+
+		// two tries from the same place, two from an act of its further back, then it rests until something changes.
 		bool test_undone_tries( ) {
 			work_rig_t rig( work_run( ) );
 			rig.play( stuck - 600 + 20 );
+			std::int32_t targets[ 5 ]{ };
 
-			for( std::int32_t count = 0; count < 2; ++count ) {
-				rig.m_entities[ 22 ].m_placed = false;
-				rig.play( cue_after + 400 );
+			for( std::int32_t& target : targets ) {
+				rig.set( button, "m_nSequence", 0 );
+				rig.play( 10 );
+
+				while( rig.m_replay.way_back( ).m_phase == way_phase_t::none && rig.m_now < 20000 )
+					rig.play( 1 );
+
+				target = rig.m_replay.way_back( ).m_target;
+
+				// it stands there again.
+				rig.play( 60 );
+
+				if( rig.m_replay.way_back( ).m_phase != way_phase_t::rests )
+					rig.play( 400 );
 			}
 
-			rig.m_entities[ 22 ].m_placed = false;
-			rig.play( 600 );
-			const std::int32_t soon = rig.tries( );
-			rig.play( rest_ticks );
-			const std::int32_t later = rig.tries( );
-			rig.m_shut               = false;
+			const bool         rests = rig.m_replay.way_back( ).m_phase == way_phase_t::rests && rig.m_shown;
+			const std::int32_t four  = rig.tries( );
+			rig.play( 900 );
+			const bool still                = rig.m_replay.way_back( ).m_phase == way_phase_t::rests;
+			rig.m_entities[ 21 ].m_position = { 500.0f, 2500.0f, 0.0f };
+			rig.play( 5 );
+			const std::int32_t five = rig.tries( );
+			rig.m_shut              = false;
 			rig.play( 1500 );
 
-			return expect_number( soon, 2, "its tries in a row" ) && expect_number( later, 3, "after a rest" ) &&
+			constexpr std::int32_t near{ pressed - 2 - 12 };
+			constexpr std::int32_t further{ shot - 12 };
+
+			return expect_number( targets[ 0 ], near, "its first try goes to" ) &&
+			       expect_number( targets[ 1 ], near, "its second one" ) &&
+			       expect_number( targets[ 2 ], further, "its third one" ) &&
+			       expect_number( targets[ 3 ], further, "its fourth one" ) &&
+			       expect_number( targets[ 4 ], near, "its rest" ) && expect( rests && still, "it doesn't rest" ) &&
+			       expect_number( four, 4, "its tries before that" ) &&
+			       expect_number( five, 5, "after a portal was placed" ) &&
 			       expect( rig.m_ends == 1, "it doesn't finish once its way is free" );
+		}
+
+		// at rest, its door opens: it tries at once.
+		bool test_rest_ends( ) {
+			work_rig_t   rig( work_run( ) );
+			clock_save_t save{ };
+			rig.play( stuck - 600 + 20 );
+			rig.set( button, "m_nSequence", 0 );
+			rig.m_replay.save_clock( save );
+			save.m_recovery.m_goals[ 0 ] = { rig.m_replay.whole_tick( ), 4 };
+			save.m_recovery.m_goal_count = 1;
+			save.m_recovery.m_redo_until = stuck + 50;
+			rig.m_replay.load_clock( save );
+			rig.play( cue_after + 100 );
+			const bool rests = rig.m_replay.way_back( ).m_phase == way_phase_t::rests;
+
+			// the runner walks by there first.
+			rig.m_runner.m_known = true;
+			rig.m_in_way         = 2;
+			rig.tick( );
+			rig.tick( );
+			const std::int32_t by = rig.tries( );
+			rig.m_in_way          = -1;
+			rig.tick( );
+			rig.tick( );
+
+			return expect( rests, "it doesn't rest" ) && expect_number( by, 0, "as the runner walks by" ) &&
+			       expect_number( rig.tries( ), 1, "once its door is open" );
 		}
 
 		// the cube it had put down is knocked off, taken by the runner, or gone.
@@ -814,8 +1091,29 @@ namespace p2sr::tests {
 			return expect( rig.m_replay.way_back( ).m_phase == way_phase_t::none, "loaded much later, it goes back at once" );
 		}
 
+		// a savestate of another run of the map: its carries aren't this one's.
+		bool loads_anothers( ) {
+			replay_demo_t demo = cube_run( );
+			add_carry( demo, 860, rests_at, 1000, 1040, { 480.0f, 0.0f, 0.0f } );
+			cube_rig_t rig( demo );
+			rig.play_to( 900 );
+			rig.dissolve( cube );
+			rig.play( 5 );
+			clock_save_t save{ };
+			clock_save_t after{ };
+			rig.m_replay.save_clock( save );
+
+			cube_rig_t other;
+			other.play( 10 );
+			other.m_replay.load_clock( save );
+			other.m_replay.save_clock( after );
+
+			return expect_number( save.m_recovery.m_lost.m_held, 1, "what it lost as it was saved" ) &&
+			       expect_number( after.m_recovery.m_lost.m_held, -1, "what it lost in another run" );
+		}
+
 		bool test_savestates( ) {
-			return loads_anew( ) && loads_at( 10, "saved as its cube is lost" ) && loads_at( 60, "saved on its way" ) &&
+			return loads_anothers( ) && loads_anew( ) && loads_at( 10, "saved as its cube is lost" ) && loads_at( 60, "saved on its way" ) &&
 			       loads_at( 150, "saved as it stands for the next one" );
 		}
 
@@ -839,6 +1137,13 @@ namespace p2sr::tests {
 		    { "partner undone work tries", test_undone_tries },
 		    { "partner undone work cube", test_undone_cube },
 		    { "partner lost cube savestates", test_savestates },
+		    { "partner lost cube neighbours", test_neighbours },
+		    { "partner lost cube runner gives", test_runner_gives },
+		    { "partner undone work runner's pair", test_runners_pair },
+		    { "partner undone work alone anew", test_alone_anew },
+		    { "partner undone work missing floor", test_missing_floor },
+		    { "partner undone work waits before button", test_waits_before_button },
+		    { "partner undone work rest ends", test_rest_ends },
 		};
 	}
 

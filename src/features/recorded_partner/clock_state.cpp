@@ -89,6 +89,7 @@ namespace p2sr::recorded_partner {
 		m_recovery.m_fall         = { };
 		m_recovery.m_fall.m_tick  = whole_tick( );
 		m_recovery.m_fall.m_since = server_tick;
+		m_recovery.m_alone_since  = none;
 
 		hold_view( );
 		set_stand( reason, server_tick );

@@ -21,9 +21,22 @@ namespace p2sr::recorded_partner {
 		// a run's object that still moved as its way ended went into something there.
 		constexpr float lies_still{ 1.0f };
 
-		// a door it stands before opened from what the run did at a tick: one that opened long after that is another's
-		// work. true when the run shows no door there.
-		bool may_open( const replay_demo_t& demo, std::int32_t stands_at, std::int32_t act ) noexcept {
+		// a button that comes up by itself at a tick, which the partner pressed at another: what it did ends by itself
+		// too, so it counts only for what opened soon after the press, or shut soon after the button came up.
+		struct timed_press_t {
+			std::int32_t m_act;
+			std::int32_t m_up;
+		};
+
+		bool moved_by( const timed_press_t& press, std::int32_t opened, std::int32_t shut ) noexcept {
+			const bool opens = opened >= press.m_act - outcome_early && opened <= press.m_act + opens_within;
+			const bool shuts = shut >= press.m_up - outcome_early && shut <= press.m_up + opens_within;
+
+			return opens || shuts;
+		}
+
+		// a door it stands before is the press's. true when the run shows no door there.
+		bool moves_door( const replay_demo_t& demo, std::int32_t stands_at, const timed_press_t& press ) noexcept {
 			bool any = false;
 
 			for( const body_item_t& item : demo.m_items ) {
@@ -32,14 +45,37 @@ namespace p2sr::recorded_partner {
 				if( item.m_kind != body_item_kind_t::gate || item.m_state < 0 || !ahead )
 					continue;
 
-				const std::int32_t opened = state_of( demo, item ).m_tick;
-				any                       = true;
+				any = true;
 
-				if( opened >= act - outcome_early && opened <= act + opens_within )
+				if( moved_by( press, state_of( demo, item ).m_tick, item.m_state_end ) )
 					return true;
 			}
 
 			return !any;
+		}
+
+		// the same for a moving part, or the projector of a bridge or funnel. false when the run shows neither.
+		bool moves_item( const replay_demo_t& demo, const body_item_t& item, const timed_press_t& press ) noexcept {
+			if( item.m_state >= 0 )
+				return moved_by( press, state_of( demo, item ).m_tick, item.m_state_end );
+
+			if( item.m_carrier < 0 )
+				return false;
+
+			const demos::carrier_use_t& use       = demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ];
+			const demos::gate_t*        projector = gate_of( demo.m_gates, demos::gate_kind_t::projector, use.m_projector, use.m_tick );
+
+			return projector && moved_by( press, projector->m_open, projector->m_close );
+		}
+
+		// the last tick its body asks about as it stands at one: the next, or the end of the jump it is to take there.
+		std::int32_t asks_up_to( const replay_demo_t& demo, std::int32_t stands_at ) noexcept {
+			for( const flight_t& flight : demo.m_flights ) {
+				if( flight.m_takeoff == stands_at )
+					return flight.m_landing < 0 ? last_tick( demo ) : flight.m_landing;
+			}
+
+			return stands_at + 1;
 		}
 
 		// what it waits for at a tick fell soon after an act of its at another: from a dropper with a button.
@@ -114,41 +150,102 @@ namespace p2sr::recorded_partner {
 			return false;
 		}
 
-		return m_fell == body_reason_t::none && m_blocked_link < 0 && m_stood >= cue_after;
+		return m_fell == body_reason_t::none && m_blocked_link < 0;
+	}
+
+	// long enough. what it stood at a tie, a link or beside its path before that doesn't count.
+	bool Replay::stood_alone( std::int32_t server_tick ) noexcept {
+		std::int32_t& since = m_recovery.m_alone_since;
+
+		if( !stands_alone( ) ) {
+			since = none;
+			return false;
+		}
+
+		if( since < 0 )
+			since = server_tick;
+
+		return server_tick - since + 1 >= cue_after;
+	}
+
+	stood_for_t Replay::stands_for( ) {
+		if( m_stand == body_reason_t::door || m_stand == body_reason_t::object )
+			return { };
+
+		const body_world_t world = body_world( );
+		const std::int32_t next  = whole_tick( ) + 1;
+		const std::int32_t last  = asks_up_to( m_demo, next - 1 );
+
+		for( const body_item_t& item : m_demo.m_items ) {
+			if( item.m_until < next || item.m_tick > last || item.m_kind == body_item_kind_t::gate )
+				continue;
+
+			if( missing( m_demo, item, std::max( item.m_tick, next ), world ) != m_stand )
+				continue;
+
+			// it stands on them.
+			if( item.m_on_runner )
+				return { &item, false, true };
+
+			const needed_pair_t  pair = pair_of( m_demo, item );
+			const demos::gate_t* one  = pair.m_entry ? pair.m_entry : pair.m_exit;
+			const bool           gone = one && !( pair.m_entry && pair.m_exit && pair_serves( *pair.m_entry, *pair.m_exit ) );
+			const bool           own  = one && one->m_owner == portal_owner( m_demo.m_robot );
+
+			return { &item, gone && own, gone && !own };
+		}
+
+		return { };
 	}
 
 	// a portal or a button's press that is to be done again. one that gives another cube takes the one before it away, so
 	// not while the runner has any.
-	bool Replay::may_redo( const partner_outcome_t& outcome ) {
-		if( m_stand != body_reason_t::object )
-			return lasted( m_demo, outcome, whole_tick( ) ) && !already_so( outcome );
+	bool Replay::may_redo( const partner_outcome_t& outcome, const stood_for_t& what ) {
+		const std::int32_t now = whole_tick( );
 
-		const bool runners = std::any_of( std::begin( m_recovery.m_runners ), std::end( m_recovery.m_runners ),
-		                                  []( std::int32_t index ) { return index >= 0; } );
+		if( m_stand == body_reason_t::object ) {
+			const bool runners = std::any_of( std::begin( m_recovery.m_runners ), std::end( m_recovery.m_runners ),
+			                                  []( std::int32_t index ) { return index >= 0; } );
 
-		return !runners && outcome.m_kind == outcome_kind_t::use && gave_object( m_demo, whole_tick( ), outcome.m_tick );
+			return !runners && outcome.m_kind == outcome_kind_t::use && gave_object( m_demo, now, outcome.m_tick );
+		}
+
+		if( !lasted( m_demo, outcome, now ) || already_so( outcome ) )
+			return false;
+
+		if( outcome.m_kind == outcome_kind_t::portal )
+			return true;
+
+		// one that runs out does so in our game while it only waits for the runner.
+		const timed_press_t press{ outcome.m_tick, came_up( m_demo.m_presses, outcome.m_entity, outcome.m_tick ) };
+
+		if( press.m_up < 0 )
+			return true;
+
+		if( m_stand == body_reason_t::door )
+			return moves_door( m_demo, now, press );
+
+		return what.m_item && moves_item( m_demo, *what.m_item, press );
 	}
 
 	// the last thing it did that the run still had here and our game hasn't. with none it is the runner's part, and it
-	// waits. after two goes it stands for as long as a rest before each.
+	// waits, as it does for a pair of theirs.
 	bool Replay::undone_work( std::int32_t server_tick, redo_t& redo ) {
-		if( !stands_alone( ) || server_tick % uses_every != 0 )
+		if( !stood_alone( server_tick ) || server_tick % uses_every != 0 )
 			return false;
 
-		const std::int32_t now = whole_tick( );
-
-		if( tries_at( m_recovery, now ) >= tries_in_place && m_stood < rest_ticks )
-			return false;
-
+		const std::int32_t now   = whole_tick( );
 		const std::int32_t first = first_floor( m_demo, now );
+		const stood_for_t  what  = stands_for( );
+
+		if( what.m_runners )
+			return false;
 
 		for( std::size_t index = m_demo.m_outcomes.size( ); index-- > 0; ) {
 			const partner_outcome_t& outcome = m_demo.m_outcomes[ index ];
+			const bool               portal  = outcome.m_kind == outcome_kind_t::portal;
 
-			if( outcome.m_tick > now || outcome.m_tick < first )
-				continue;
-
-			if( m_stand == body_reason_t::door && !may_open( m_demo, now, outcome.m_tick ) )
+			if( outcome.m_tick > now || outcome.m_tick < first || ( what.m_own_pair && !portal ) )
 				continue;
 
 			if( outcome.m_kind == outcome_kind_t::drop ) {
@@ -165,10 +262,9 @@ namespace p2sr::recorded_partner {
 				return true;
 			}
 
-			if( !may_redo( outcome ) )
+			if( !may_redo( outcome, what ) )
 				continue;
 
-			const bool          portal = outcome.m_kind == outcome_kind_t::portal;
 			const std::uint32_t button = portal ? shot_button( outcome.m_portal ) : sdk::IN_USE;
 			const std::int32_t  act    = press_act( m_demo, button, outcome.m_tick );
 			redo                       = { now, act, act - use_lead };
@@ -176,6 +272,19 @@ namespace p2sr::recorded_partner {
 		}
 
 		return false;
+	}
+
+	// why it still couldn't go on from where it stood. an object it lost it lacks until it has carried the next one.
+	body_reason_t Replay::still_undone( ) {
+		if( m_way.m_lost )
+			return body_reason_t::object;
+
+		for( const partner_held_t& held : m_demo.m_held ) {
+			if( held.m_wait_at == m_way.m_redo_goal && !held.m_done && next_object( held ) < 0 )
+				return body_reason_t::object;
+		}
+
+		return next_step( m_demo, m_way.m_redo_goal, body_world( ) ).m_reason;
 	}
 
 	// -- it goes back for either --
@@ -192,25 +301,26 @@ namespace p2sr::recorded_partner {
 			return true;
 
 		// it died in its run since: it can't do that again.
-		const std::int32_t target = find_target( whole_tick( ), redo.m_wanted );
-
-		if( target > redo.m_act ) {
+		if( find_target( whole_tick( ), redo.m_wanted ) > redo.m_act ) {
 			m_recovery.m_lost = lost ? lost_object_t{ } : m_recovery.m_lost;
 			return true;
 		}
 
+		m_way.m_use       = -1;
+		m_way.m_moves     = 0;
+		m_way.m_redo      = redo.m_wanted;
+		m_way.m_redo_goal = redo.m_goal;
+		m_way.m_lost      = lost;
+		m_way.m_to_rest   = tries_at( m_recovery, redo.m_goal ) >= most_tries;
+		m_way.m_target    = try_target( );
+		m_way.m_missing   = still_undone( );
+
 		console_detail( "[p2sr] %s: goes back for %s at run tick %d, from track tick %d for track tick %d (server tick "
 		                "%d)\n",
 		                m_name, lost ? "its lost object's pickup" : "its own work that is gone,", redo.m_act, whole_tick( ),
-		                target, server_tick );
+		                m_way.m_target, server_tick );
 
-		m_way.m_use       = -1;
-		m_way.m_target    = target;
-		m_way.m_moves     = 0;
-		m_way.m_to_rest   = false;
-		m_way.m_redo      = redo.m_wanted;
-		m_way.m_redo_goal = redo.m_goal;
-		m_blocked_link    = -1;
+		m_blocked_link = -1;
 
 		// nothing of its run would put it back there after that's end.
 		m_recovery.m_off_end = m_ended;
@@ -218,7 +328,7 @@ namespace p2sr::recorded_partner {
 
 		m_placed_known = false;
 		++m_way_counts.m_set_off;
-		++m_way_counts.m_tries;
+		m_way_counts.m_tries += m_way.m_to_rest ? 0u : 1u;
 		hold_view( );
 
 		return begin_way( server_tick, at );

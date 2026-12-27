@@ -48,13 +48,12 @@ namespace p2sr::recorded_partner {
 		// one its tries are counted at.
 		std::int32_t m_redo{ -1 };
 		std::int32_t m_redo_goal{ -1 };
-
-		std::int32_t m_let_go{ -1 };  // our object it put down as it left; -1 none
+		bool         m_lost{ };  // for an object that was lost, not for what it stands at
 
 		// they are done with what it went back for, and it goes on to about where it left (catch_up).
 		bool m_ahead{ };
 
-		// as its rest began: what was missing, and both players' portals.
+		// as its rest began: what was missing, and both players' portals. for its own work also as it set off.
 		body_reason_t m_missing{ };
 		live_pair_t   m_portals[ 2 ]{ };
 	};

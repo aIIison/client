@@ -236,7 +236,7 @@ namespace p2sr::recorded_partner {
 		if( holds_ours( 1 - m_slot, held.m_entity ) )
 			return true;
 
-		if( theirs( held.m_entity ) && free_near( held.m_path.front( ).m_position, match_reach ) < 0 )
+		if( theirs( held.m_entity ) && free_near( held.m_path.front( ).m_position, match_reach ) < 0 && brought( held ) < 0 )
 			return true;
 
 		// or where a later carry took it, which was done before it went back too?
@@ -262,7 +262,7 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		// is one of ours there?
-		const std::int32_t index = free_near( rest.m_position, match_reach );
+		const std::int32_t index = laid_near( held, rest.m_position );
 		server_entity_t    found{ };
 
 		if( index < 0 || !read_entity( m_sources, index, found ) )

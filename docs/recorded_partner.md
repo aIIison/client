@@ -559,7 +559,9 @@ carries is lost, and when its own work is gone (below). Only `p2sr_test_partner_
   - a floor button that is still down after the run left it isn't forced up, as it may be the player's, unless the
     game pressed it for P (`PressIn`);
   - an object in P's hands isn't picked up. One that lies where the run's carry took it (within
-    `match_reach`, and nearer to that than to where it was taken) isn't carried again, whichever of ours it is. Nor is one
+    `match_reach`, and nearer to that than to where it was taken) isn't carried again. One that isn't known as that object
+    has to lie in its very place (within 48), and never counts when it is known as another object of the run's: that
+    lies on the button beside it (`laid_near`). Nor is one
     that the player holds, or put down elsewhere: it is theirs. Nor is one that lies where a later carry took it, when that was done before P went back.
 - **A press counts for the first thing it did.** A second tap for the same lever or cube is left out with the
   first. A batch's newest command is asked for first, so the ticks before it are decided with it, in order.
@@ -590,7 +592,8 @@ up again comes first ("The fall").
   still all the way, also in a funnel or a portal loop. Its clock goes back only at the end, so our timer and what is
   pressed meanwhile change nothing. What the player does meanwhile counts for its ties and links (`watch_runner`), but
   not a touch of its body.
-- **What it holds** stays where it fell, unless the run holds it at the target too.
+- **What it holds** stays where it fell, unless the run holds it at the target too. A savestate knows what P put down in
+  the middle of a carry (`m_let_go`): loaded, P takes it up again.
 - **Its tries:** two from the same tick, then two that each begin one more of its own acts further back
   (`tries_in_place`, `most_tries`). After those it **rests** at the first tick, in sight, and tries once more
   when a portal of either player's comes up or moves, when what it misses changes, or after 30 s (`rest_ticks`). When
@@ -693,29 +696,39 @@ that share its landing.
   - for one it catches, a free one of that name.
 - **The first time** it stands there too when the run's object had come to lie there by then and none of ours does, or the
   player still holds it. One that still moved in the run then, or that the player has put elsewhere, isn't asked for.
+- **One the player brings in the run** (`given_by_runner`, `brought`) is P's: put down within `own_reach` of where the
+  run took it, it is put there for P, and further off P waits for it.
 - **What the player had in hand last is theirs** (`m_runners`), until P takes it from where the run took it, or it is gone.
   P never moves it, never takes it, and goes on without it as with a carry that is done.
-- **Its tries:** four (`most_tries`), then one each time it was gone for 30 s (`rest_ticks`). They are counted at the
-  pickup, and don't end while the object is lost.
+- **Its tries** are those of a fall: two, then two from an act of its further back, then P rests before the pickup, says "I
+  can't go on from here", and tries once more after 30 s or when a portal comes up or moves. The next object from a
+  dropper is no change: it came each time. They are counted at the pickup, and don't end while the object is lost.
 - When nothing gives another one, P keeps standing for it. The player can bring one.
 
 ### Its own work undone
 
 `undone_work.cpp`. P stands for a portal, a door, a floor, a funnel or a cube, and nothing the player has to do explains it.
 
-- **When:** it stood for 10 s (`cue_after`) in a row, without a tie or a link. Then every 10 ticks it looks for the last
+- **When:** it stood for 10 s (`cue_after`) in a row, without a tie or a link (`m_alone_since`; what it stood at one
+  before, or before it went back, doesn't count). Then every 10 ticks it looks for the last
   thing it did itself up to here that the run still had at this tick and our game hasn't:
   - a portal that is gone, or stands elsewhere;
   - a button that came up, one that the run had let come up by then isn't;
   - a cube it had put down that lay still there in the run, and doesn't in ours. What the player took is theirs, and what
     the run's own object did afterwards counts.
-- **A door it stands before** has to have opened within 120 ticks of that act in the run: one that opened later is
-  another's work, and P waits for the player as before.
+- **A pair of the player's** that is missing, or the player to stand on, is theirs to bring: P waits. For a pair of its own
+  only its portals count.
+- **A button that comes up by itself** runs out in our game while P only waits for a late player. So it counts only when what
+  P stands for (the door, the moving part, the projector) moved within 120 ticks of its press in the run, or shut within
+  120 of its coming up. A door that opened later than that from it and the player's press together, and then stayed open,
+  isn't known as its work: P waits there. What stays as P left it (a portal, a lever, a cube) counts however long before
+  the door it was.
 - **For a dropper with a button** that it pressed itself, P presses it again when no cube comes. Not while the player
   has any object: the dropper would take that one away.
 - **With none of those** it is the player's part. P waits, and a player who is only late never makes it go back.
-- **Where to:** 12 ticks (`use_lead`) before that act, or before the cube's pickup. Two tries, then one each time it
-  stood there for 30 s.
+- **Where to:** 12 ticks (`use_lead`) before that act, or before the cube's pickup. Its tries and its rest are those of a
+  fall, counted where it stood. The rest ends at once when what it stood for is there, or something else is missing, but
+  not for a player who walks by.
 
 **Seen in game** (`tests/game/partner_recover_cube.cfg`, hidden, Windows): on Buttons, Orange's cube dissolves in its hands.
 Orange goes back, stands before the dropper with "Waiting for the cube", takes its next cube, and both finish. Not seen in

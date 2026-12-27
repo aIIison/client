@@ -32,10 +32,26 @@ namespace p2sr::recorded_partner {
 	}
 
 	namespace {
+		// an object that isn't known as a carry's own does its work only this near where it ended: the button beside that
+		// is another's.
+		constexpr float same_place{ 48.0f };
+
 		bool taken_between( const replay_demo_t& demo, std::int32_t entity, std::int32_t from, std::int32_t to ) noexcept {
 			return std::any_of( demo.m_taken.begin( ), demo.m_taken.end( ), [ & ]( const demos::taken_t& taken ) {
 				return taken.m_entity == entity && taken.m_tick > from && taken.m_tick <= to;
 			} );
+		}
+
+		// the runner had it in the run before the partner took it, and the partner not since: they brought it.
+		bool given_by_runner( const replay_demo_t& demo, const partner_held_t& held ) noexcept {
+			std::int32_t before = -1;
+
+			for( const partner_held_t& earlier : demo.m_held ) {
+				if( earlier.m_entity == held.m_entity && earlier.m_from < held.m_from )
+					before = std::max( before, earlier.m_from );
+			}
+
+			return taken_between( demo, held.m_entity, before, held.m_from - 1 );
 		}
 
 		// the last tick it can wait at for what a carry takes: before it presses for it, or before its flight comes.
@@ -151,6 +167,74 @@ namespace p2sr::recorded_partner {
 		return nearest;
 	}
 
+	// ours is what the partner's run had as an entity.
+	bool Replay::known_as( std::int32_t index, std::int32_t entity ) const noexcept {
+		const bool carried = std::any_of( m_demo.m_held.begin( ), m_demo.m_held.end( ), [ & ]( const partner_held_t& held ) {
+			return held.m_entity == entity && ( held.m_ours == index || held.m_had == index );
+		} );
+
+		return carried || std::any_of( m_demo.m_drops.begin( ), m_demo.m_drops.end( ), [ & ]( const partner_drop_t& drop ) {
+			       return drop.m_entity == entity && drop.m_ours == index;
+		       } );
+	}
+
+	// the nearest free one where a carry ended: the carry's own, or one that lies in its very place. none that is known
+	// as another object of the run's.
+	std::int32_t Replay::laid_near( const partner_held_t& held, const vector_t& place ) const {
+		std::int32_t    nearest{ -1 };
+		float           nearest_away{ match_reach };
+		server_entity_t found{ };
+
+		for( std::int32_t index = 1; index < max_entity_index; ++index ) {
+			if( !read_entity( m_sources, index, found ) || !carriable( found.m_class ) || !in_no_hands( index ) )
+				continue;
+
+			const bool  own  = index == held.m_entity || known_as( index, held.m_entity );
+			const float away = apart( found.m_position, place );
+
+			if( away > nearest_away || ( !own && away > same_place ) )
+				continue;
+
+			const bool anothers = std::any_of(
+			    m_demo.m_held.begin( ), m_demo.m_held.end( ), [ & ]( const partner_held_t& other ) {
+				    return other.m_entity != held.m_entity && known_as( index, other.m_entity );
+			    } );
+
+			if( anothers && !known_as( index, held.m_entity ) )
+				continue;
+
+			nearest      = index;
+			nearest_away = away;
+		}
+
+		return nearest;
+	}
+
+	// what the runner brought for a carry, as the run's did, and put down not quite where that did; -1 for none.
+	std::int32_t Replay::brought( const partner_held_t& held ) const {
+		std::int32_t    nearest{ -1 };
+		float           nearest_away{ own_reach };
+		server_entity_t found{ };
+
+		if( !recovers( ) || !given_by_runner( m_demo, held ) )
+			return -1;
+
+		for( const std::int32_t index : m_recovery.m_runners ) {
+			if( !in_no_hands( index ) || !read_entity( m_sources, index, found ) )
+				continue;
+
+			const float away = apart( found.m_position, held.m_path.front( ).m_position );
+
+			if( away > nearest_away )
+				continue;
+
+			nearest      = index;
+			nearest_away = away;
+		}
+
+		return nearest;
+	}
+
 	// -- it is gone --
 
 	// ours of what a carry took is no more, seen at a tick of it or of its way once dropped. one the run itself had no
@@ -258,6 +342,13 @@ namespace p2sr::recorded_partner {
 				if( !lies_there( held ) )
 					return true;
 
+				// what lies in its place comes first.
+				const bool         near  = free_near( held.m_path.front( ).m_position, match_reach ) >= 0;
+				const std::int32_t given = near ? -1 : brought( held );
+
+				if( given >= 0 )
+					held.m_ours = given;
+
 				continue;
 			}
 
@@ -289,6 +380,10 @@ namespace p2sr::recorded_partner {
 		if( index >= 0 )
 			return !holds( 1 - m_slot, index );
 
+		// one they bring in the run is waited for, unless it is where the partner takes it already.
+		if( given_by_runner( m_demo, held ) )
+			return brought( held ) >= 0 || rests_after( held, held );
+
 		return theirs( held.m_entity ) || runner_had( held.m_entity );
 	}
 
@@ -304,6 +399,12 @@ namespace p2sr::recorded_partner {
 		// one falls as the run's did: in step with it.
 		if( fall && fall->m_ours >= 0 )
 			return fall->m_at >= held.m_wait_at ? fall->m_ours : -1;
+
+		// the runner put it down nearby.
+		const std::int32_t given = brought( held );
+
+		if( given >= 0 )
+			return given;
 
 		// the one it had lies elsewhere, where nobody but itself or its fall left it: it is put there for it.
 		if( in_no_hands( held.m_had ) && !runner_had( held.m_had ) )
@@ -375,6 +476,6 @@ namespace p2sr::recorded_partner {
 		const std::int32_t first = first_carry( m_demo, lost.m_held, first_floor( m_demo, whole_tick( ) ) );
 		redo                     = redo_carry( m_demo.m_held[ static_cast< std::size_t >( first ) ] );
 
-		return tries_at( m_recovery, redo.m_goal ) < most_tries || gone_for >= rest_ticks;
+		return true;
 	}
 }

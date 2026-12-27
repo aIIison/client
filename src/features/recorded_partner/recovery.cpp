@@ -108,6 +108,10 @@ namespace p2sr::recorded_partner {
 		ask_again( target );
 		ask_ties_again( target, for_player );
 
+		// what it put down as it left it takes at its pickup again.
+		m_recovery.m_let_go      = -1;
+		m_recovery.m_alone_since = -1;
+
 		// the runner hasn't tried what it makes from there on.
 		m_recovery.m_next.m_since = -1;
 		keep_signs_before( m_recovery.m_next, target );
@@ -328,14 +332,19 @@ namespace p2sr::recorded_partner {
 		m_recovery.m_next.m_looked    = -1;
 		m_recovery.m_next.m_respawned = false;
 		m_recovery.m_idle_since       = -1;
+		m_recovery.m_alone_since      = -1;
 
 		// is it of this run, taken while it could go back?
 		const bool same_objects = save.m_carried.size( ) == m_demo.m_held.size( ) &&
 		                          save.m_left.size( ) == m_demo.m_drops.size( );
 
 		if( !m_recovers || !same_objects || save.m_pairs.size( ) != m_pairs.size( ) ||
-		    !same_outcomes( save.m_outcomes, m_demo.m_outcomes ) )
+		    !same_outcomes( save.m_outcomes, m_demo.m_outcomes ) ) {
+			// another run's carries aren't this one's.
+			m_recovery.m_lost   = { };
+			m_recovery.m_let_go = -1;
 			return;
+		}
 
 		const std::int32_t tick = whole_tick( );
 		m_demo.m_outcomes       = save.m_outcomes;

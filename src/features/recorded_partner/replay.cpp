@@ -393,6 +393,9 @@ namespace p2sr::recorded_partner {
 		if( m_recovery.m_goal_count > 0 )
 			end_tries( tick );
 
+		if( recovers( ) )
+			take_up_after_load( );
+
 		// the player may need another try with what it made.
 		if( recovers( ) && !go_for_player( server_tick, player.m_position ) )
 			return fail( );

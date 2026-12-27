@@ -410,7 +410,8 @@ namespace p2sr::recorded_partner {
 		bool lies_still( std::int32_t server_tick, const player_state_t& player ) noexcept;
 		bool set_off( std::int32_t server_tick, const vector_t& at );
 		void leave_object( );
-		void take_up_object( );
+		void take_up_object( std::int32_t tick, const vector_t& place, const vector_t& view );
+		void take_up_after_load( );
 		void end_tries( std::int32_t tick ) noexcept;
 		bool rest_over( std::int32_t server_tick );
 		bool portal_came( );
@@ -477,16 +478,22 @@ namespace p2sr::recorded_partner {
 		void         know_next( const partner_fall_t& fall ) noexcept;
 		bool         awaits_object( std::int32_t tick );
 		bool         lies_there( const partner_held_t& held ) const;
+		std::int32_t brought( const partner_held_t& held ) const;
+		bool         known_as( std::int32_t index, std::int32_t entity ) const noexcept;
+		std::int32_t laid_near( const partner_held_t& held, const vector_t& place ) const;
 		std::int32_t next_object( const partner_held_t& held ) const;
 		bool         lost_work( std::int32_t server_tick, redo_t& redo );
 
 		// -- its own work that is gone (undone_work.cpp) --
 
-		std::int32_t undone_carry( const partner_outcome_t& outcome ) const;
-		bool         stands_alone( ) const noexcept;
-		bool         may_redo( const partner_outcome_t& outcome );
-		bool         undone_work( std::int32_t server_tick, redo_t& redo );
-		bool         go_for_work( std::int32_t server_tick, const vector_t& at );
+		std::int32_t  undone_carry( const partner_outcome_t& outcome ) const;
+		bool          stands_alone( ) const noexcept;
+		bool          stood_alone( std::int32_t server_tick ) noexcept;
+		stood_for_t   stands_for( );
+		bool          may_redo( const partner_outcome_t& outcome, const stood_for_t& what );
+		body_reason_t still_undone( );
+		bool          undone_work( std::int32_t server_tick, redo_t& redo );
+		bool          go_for_work( std::int32_t server_tick, const vector_t& at );
 
 		// -- the way there (way_back.cpp) --
 
