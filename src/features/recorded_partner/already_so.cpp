@@ -157,6 +157,10 @@ namespace p2sr::recorded_partner {
 
 		switch( outcome.m_kind ) {
 		case outcome_kind_t::portal: {
+			// its shot put it elsewhere just now: it is still to go to the run's place.
+			if( outcome.m_misplaced )
+				return false;
+
 			server_entity_t found{ };
 
 			return live_own_portal( outcome.m_portal, found ) && found.m_placed &&
