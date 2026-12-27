@@ -21,6 +21,9 @@ namespace p2sr {
 
 		// frames that what the film covers has to stand: a restart's map starts to load a frame after the menu showed.
 		constexpr std::uint32_t settled_frames{ 10 };
+
+		// what it covers is seen: the film is over within this.
+		constexpr double last_seconds{ 1.0 };
 	}
 
 	void LoadingPart::install_splash( ) {
@@ -69,14 +72,15 @@ namespace p2sr {
 	// every frame until the film is over and the menu is there.
 	void LoadingPart::splash_frame( const frame_event_t& event ) {
 		if( m_splash_seen ) {
-			if( steady_seconds( ) < m_splash_ends )
+			const double since = steady_seconds( ) - m_splash_ends;
+			if( since < 0.0 )
 				return;
 
-			// a film that came to the screen only now is in the way.
-			if( os::splash_plays( ) )
-				os::close_splash( );
-			else
+			// its last pictures are see-through. one that is there for longer came to the screen only now.
+			if( !os::splash_plays( ) )
 				forget_splash( );
+			else if( since > last_seconds )
+				os::close_splash( );
 
 			return;
 		}

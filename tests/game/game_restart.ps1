@@ -307,9 +307,17 @@ foreach ($name in $restarted) {
     $missing = @($coverLines | Where-Object { $text -notmatch $_ })
     $bar = if ($text -match 'bar boot #0: \+\S+ (\d+)\.') { [int]$matches[1] } else { 0 }
     if ($film) {
-        # the film's own line about each start: every picture was shown.
+        # the film's own line about each start.
         $shown = @(Get-Content -LiteralPath (Join-Path $logs 'splash.log') -ErrorAction SilentlyContinue)
         Write-Host "the startup film: $($shown -join '; ')"
+
+        # each played to its end but the last, whose game the test closes: 222 pictures from where it left, and 60 more
+        # each time it hung in the air (src/splash/film.h). the very last ones may have been skipped.
+        $cut = @($shown | Select-Object -SkipLast 1 | Where-Object {
+                $_ -notmatch '(\d+) pictures shown, (\d+) skipped, left at (\d+)' -or
+                ([int]$matches[1] + [int]$matches[2] - [int]$matches[3]) % 60 -notin 39..42
+            })
+        if ($cut.Count) { Write-Host "FAIL: the startup film ended early: $($cut -join '; ')"; $failures++ }
     } elseif (-not $missing.Count -and $bar -ge 13) {
         Write-Host "ok: ${name}: the cover showed, and the boot screen's bar went on from it at $bar%"
     } else {
