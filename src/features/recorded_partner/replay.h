@@ -6,6 +6,7 @@
 #include "clock_state.h"
 #include "demo_files/demo_gates.h"
 #include "demo_files/demo_usercmds.h"
+#include "demo_load.h"
 #include "demos/demo_values.h"
 #include "drawn_view.h"
 #include "events.h"
@@ -15,6 +16,7 @@
 #include "partner_body.h"
 #include "partner_links.h"
 #include "partner_relations.h"
+#include "played_run.h"
 #include "portal_spots.h"
 #include "presses.h"
 #include "recovery.h"
@@ -22,14 +24,13 @@
 #include "run_demo.h"
 #include "run_path.h"
 #include "way_back.h"
+#include "way_search.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include <thread>
 #include <vector>
 
 // one player driven from a demo's recorded inputs (the recorded partner, or the test mode's
@@ -60,7 +61,7 @@ namespace p2sr::recorded_partner {
 		// the read is done; take( ) makes it the replay's, false (and nothing
 		// to play) when the demo couldn't be read.
 		bool done( ) const noexcept {
-			return m_loaded.load( std::memory_order_acquire );
+			return m_load.m_done.load( std::memory_order_acquire );
 		}
 		bool take( );
 
@@ -151,7 +152,8 @@ namespace p2sr::recorded_partner {
 		// -- going back in its run --
 
 		// it may go back in its run (docs/recorded_partner.md, "Recoveries"): from the next level start on it also reads
-		// what the run's buttons rest in. off by default; an Exact run never does.
+		// what the run's buttons rest in. off by default; an Exact run never does. a demo loaded before has no ground to
+		// walk back over (m_ways), so it only fades.
 		void set_recovers( bool recovers ) noexcept {
 			m_recovers = recovers;
 		}
@@ -500,7 +502,8 @@ namespace p2sr::recorded_partner {
 		bool begin_way( std::int32_t server_tick, const vector_t& at );
 
 		// a tick of it: false when the game refuses a placement. then each phase's own part.
-		bool          come_back( std::int32_t server_tick );
+		bool          come_back( std::int32_t server_tick, const player_state_t& player );
+		std::int32_t  target_now( );
 		bool          arrive( std::int32_t server_tick );
 		bool          look_round( std::int32_t server_tick );
 		void          make_room( std::int32_t server_tick );
@@ -513,6 +516,20 @@ namespace p2sr::recorded_partner {
 		void          leave_way( );
 		void          start_phase( way_phase_t phase, std::int32_t server_tick ) noexcept;
 		std::uint32_t way_buttons( ) const noexcept;
+
+		// -- and on foot (way_walk.cpp) --
+
+		void         look_for_way( std::int32_t server_tick );
+		void         look_on( std::int32_t server_tick );
+		void         walk( std::int32_t server_tick );
+		void         walk_back( std::int32_t server_tick );
+		void         end_walk( std::int32_t server_tick );
+		void         fade_away( std::int32_t server_tick );
+		void         give_up_walk( std::int32_t server_tick, const char* why );
+		void         turn_on_foot( bool there );
+		body_world_t foot_world( );
+		bool         dissolves( std::int32_t entity );
+		bool         runner_in_front( const vector_t& to ) const;
 
 		// what was done of the run by a savestate.
 		void save_done( clock_save_t& save ) const;
@@ -845,9 +862,11 @@ namespace p2sr::recorded_partner {
 		// the portals a stretch came out of are served, its projector is on.
 		bool carrier_serves( const demos::carrier_use_t& use );
 
-		// the engine's sweep, as the body's rules call it.
+		// the engine's sweeps, as the body's rules and its way on foot call them.
 		bool sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
 		            const std::int32_t* only, std::size_t count, std::int32_t skip, sweep_t& out );
+		bool sweep_past( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
+		                 const std::int32_t* past, std::size_t count, sweep_t& out );
 
 		// our game as the body's rules read it, now.
 		body_world_t body_world( );
@@ -878,13 +897,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_last_tick{ -1 };
 		vector_t     m_player_at{ };
 
-		// the commands: the run's tick of the newest one the player was given; the newest run tick whose recorded
-		// one it was given, once, and the server tick that was for; the server tick of the newest asked for.
-		std::int32_t m_command_tick{ -1 };
-		std::int32_t m_given_tick{ -1 };
-		std::int32_t m_given_server{ -1 };
-		std::int32_t m_newest_server{ -1 };
-
+		played_run_t m_played;  // its lists and commands, how far they are
 		drawn_view_t m_view;
 
 		// placements further than jump_reach; the last one was, not yet seen by hold_objects.
@@ -934,6 +947,7 @@ namespace p2sr::recorded_partner {
 		recovery_t                   m_recovery;
 		way_back_t                   m_way;
 		way_counts_t                 m_way_counts;
+		way_search_t                 m_search;   // its way on foot
 		std::vector< button_rest_t > m_buttons;  // one for each button of the outcomes
 
 		// -- the body (partner_body.h) --
@@ -955,15 +969,7 @@ namespace p2sr::recorded_partner {
 		vector_t       m_runner_before{ };   // where they were at the last follow
 		bool           m_runner_before_known{ };
 
-		// -- how far the run's lists are played --
-
-		// each: the next one, and the run's tick they were played to.
-		std::size_t  m_next_signal{ };
-		std::int32_t m_signal_tick{ -1 };
-		std::size_t  m_next_drop{ };
-		std::int32_t m_drop_tick{ -1 };
-		std::size_t  m_next_outcome{ };
-		std::int32_t m_outcome_tick{ -1 };
+		// -- what it did of the run's --
 
 		std::uint32_t               m_placed{ };  // the drops put on the run's path
 		std::vector< press_pair_t > m_pairs;
@@ -984,9 +990,6 @@ namespace p2sr::recorded_partner {
 
 		// -- the demo being read, taken on the game thread --
 
-		std::thread         m_loader;
-		std::atomic< bool > m_loaded{ };
-		bool                m_load_worked{ };
-		replay_demo_t       m_load;
+		demo_load_t m_load;
 	};
 }

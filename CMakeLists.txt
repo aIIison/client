@@ -287,6 +287,8 @@ add_executable(p2sr_tests
   tests/test_partner_own_fall.cpp
   tests/test_partner_player_uses.cpp
   tests/test_partner_lost_cube.cpp
+  tests/test_partner_way.cpp
+  tests/test_partner_walk.cpp
   tests/test_triggers.cpp
   tests/test_trigger_base.cpp
   tests/test_trigger_editor.cpp

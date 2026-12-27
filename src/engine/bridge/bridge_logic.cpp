@@ -500,4 +500,16 @@ namespace p2sr {
 	sdk::TraceType_t SweepFilter::GetTraceType( ) const {
 		return m_only || m_count > 0 ? sdk::TRACE_ENTITIES_ONLY : sdk::TRACE_EVERYTHING;
 	}
+
+	bool SweepPastFilter::hits( std::int32_t entity ) const noexcept {
+		return std::find( m_past, m_past + m_count, entity ) == m_past + m_count;
+	}
+
+	bool SweepPastFilter::ShouldHitEntity( sdk::IHandleEntity* entity, int ) {
+		return hits( handle_index( entity->GetRefEHandle( ) ) );
+	}
+
+	sdk::TraceType_t SweepPastFilter::GetTraceType( ) const {
+		return sdk::TRACE_EVERYTHING;
+	}
 }

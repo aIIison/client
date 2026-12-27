@@ -561,7 +561,7 @@ namespace p2sr::recorded_partner {
 		}
 
 		// how far behind is its player's newest command?
-		const std::int32_t behind = m_newest_server < 0 ? 0 : m_last_tick - m_newest_server;
+		const std::int32_t behind = m_played.m_newest_server < 0 ? 0 : m_last_tick - m_played.m_newest_server;
 		world.m_trusts            = m_fell == body_reason_t::none;
 		world.m_behind            = behind >= 0 && behind <= max_step ? behind : 0;
 		world.m_again             = recovers( ) && redoing( tick );
@@ -579,6 +579,12 @@ namespace p2sr::recorded_partner {
 	bool Replay::sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
 	                    const std::int32_t* only, std::size_t count, std::int32_t skip, sweep_t& out ) {
 		return m_sources.m_sweep( m_sources.m_context, from, to, mins, maxs, only, count, skip, out );
+	}
+
+	bool Replay::sweep_past( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
+	                         const std::int32_t* past, std::size_t count, sweep_t& out ) {
+		return m_sources.m_sweep_past &&
+		       m_sources.m_sweep_past( m_sources.m_context, from, to, mins, maxs, past, count, out );
 	}
 
 	bool Replay::gate_open( const demos::gate_change_t& state, std::int32_t age ) {

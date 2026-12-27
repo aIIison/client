@@ -398,4 +398,20 @@ namespace p2sr {
 		std::size_t         m_count;
 		std::int32_t        m_skip;
 	};
+
+	// everything but the count listed entities.
+	class SweepPastFilter final : public sdk::ITraceFilter {
+	public:
+		SweepPastFilter( const std::int32_t* past, std::size_t count ) noexcept
+		    : m_past{ past }, m_count{ count } {
+		}
+
+		bool             hits( std::int32_t entity ) const noexcept;
+		bool             ShouldHitEntity( sdk::IHandleEntity* entity, int contents_mask ) override;
+		sdk::TraceType_t GetTraceType( ) const override;
+
+	private:
+		const std::int32_t* m_past;
+		std::size_t         m_count;
+	};
 }

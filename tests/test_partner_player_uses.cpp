@@ -1094,6 +1094,69 @@ namespace p2sr::tests {
 			       turns_back( fade_ticks + unseen_ticks + 5, "it doesn't turn back, as it comes in" );
 		}
 
+		// on foot, over the ground of its run, it walks back to where it left, all the way or from its first look on.
+		bool walks_back( std::int32_t ticks, const char* what ) {
+			const demos::robot_track_t own{ };
+			replay_demo_t              demo = try_run( touch_of( thing_kind_t::portals ), true );
+			build_ways( demo, &own, nullptr, nullptr );
+
+			try_rig_t rig( std::move( demo ) );
+			rig.m_solids = { { 0, { -5000.0f, -5000.0f, -64.0f }, { 5000.0f, 5000.0f, 0.0f } } };
+			rig.play( 200 );
+			rig.miss( );
+			rig.play_to( way_phase_t::looks, 200 );
+			const double   left  = rig.m_replay.track( );
+			const vector_t place = rig.m_moved_to;
+			rig.play( ticks );
+			const float went = apart( rig.m_moved_to, place );
+			rig.at( { 1500.0f, 1000.0f, 0.0f } );
+			float step = 0.0f;
+
+			for( std::int32_t count = 0; count < 200 && rig.phase( ) != way_phase_t::none; ++count ) {
+				const vector_t before = rig.m_moved_to;
+				rig.tick( );
+				step = std::max( step, apart( before, rig.m_moved_to ) );
+			}
+
+			const bool there = rig.m_replay.track( ) >= left && rig.m_replay.track( ) <= left + 1.0 &&
+			                   apart( rig.m_moved_to, place ) <= 1.0f;
+
+			return expect( ( ticks > 10 ) == ( went > 50.0f ), "it doesn't walk for them" ) && expect( there, what ) &&
+			       expect( rig.m_fades == 0 && !rig.m_pops && step <= 3.0f, "it isn't on foot all the way" ) &&
+			       expect( rig.m_replay.redo_until( ) < 0, "a part of its run comes again" );
+		}
+
+		bool test_walks_back( ) {
+			return walks_back( 0, "it doesn't stay" ) && walks_back( 30, "it doesn't walk back" );
+		}
+
+		// a savestate made on foot has it where it left, not on its way: it waits for them anew and sets off again.
+		bool test_walk_saved( ) {
+			const demos::robot_track_t own{ };
+			replay_demo_t              demo = try_run( touch_of( thing_kind_t::portals ), true );
+			build_ways( demo, &own, nullptr, nullptr );
+
+			try_rig_t rig( std::move( demo ) );
+			rig.m_solids = { { 0, { -5000.0f, -5000.0f, -64.0f }, { 5000.0f, 5000.0f, 0.0f } } };
+			rig.play( 200 );
+			rig.miss( );
+			rig.play_to( way_phase_t::looks, 200 );
+			const vector_t place = rig.m_moved_to;
+			clock_save_t   save;
+			rig.play( 30 );
+			const bool walks = rig.phase( ) == way_phase_t::walks && apart( rig.m_moved_to, place ) > 50.0f;
+			rig.m_replay.save_clock( save );
+			const std::int32_t now = rig.m_now;
+			rig.play( 5 );
+			rig.m_replay.load_clock( save );
+			rig.m_now = now;
+			rig.tick( );
+			const bool back = apart( rig.m_moved_to, place ) <= 3.0f && rig.phase( ) == way_phase_t::none;
+
+			return expect( walks, "it doesn't walk for them" ) && expect( back, "a load doesn't have it where it left" ) &&
+			       expect( rig.play_to( way_phase_t::walks, need_waited + 60 ) > 0, "it doesn't set off after a load" );
+		}
+
 		// what they need is there again.
 		bool test_comes_back( ) {
 			try_rig_t rig( true );
@@ -1306,6 +1369,8 @@ namespace p2sr::tests {
 		    { "partner player uses finishes step", test_finishes_step },
 		    { "partner player uses after end", test_after_end },
 		    { "partner player uses makes it", test_makes_it },
+		    { "partner player uses walks back", test_walks_back },
+		    { "partner player uses walk saved", test_walk_saved },
 		    { "partner player uses comes back", test_comes_back },
 		    { "partner player uses gate", test_gate_there },
 		    { "partner player uses object", test_object_there },

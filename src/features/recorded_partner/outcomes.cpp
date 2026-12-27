@@ -198,17 +198,17 @@ namespace p2sr::recorded_partner {
 		if( list.empty( ) )
 			return;
 
-		if( tick < m_outcome_tick )
+		if( tick < m_played.m_outcome_tick )
 			rewind_outcomes( tick, server_tick );
 
 		close_portals( tick, server_tick );
-		m_outcome_tick = tick;
+		m_played.m_outcome_tick = tick;
 
 		// go on from the first one still open.
-		while( m_next_outcome < list.size( ) && settled( list[ m_next_outcome ] ) )
-			++m_next_outcome;
+		while( m_played.m_next_outcome < list.size( ) && settled( list[ m_played.m_next_outcome ] ) )
+			++m_played.m_next_outcome;
 
-		for( std::size_t index = m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_arm <= tick;
+		for( std::size_t index = m_played.m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_arm <= tick;
 		     ++index ) {
 			partner_outcome_t& outcome = list[ index ];
 
@@ -236,12 +236,12 @@ namespace p2sr::recorded_partner {
 		const std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
 
 		m_relayed.clear( );
-		m_next_outcome = 0;
+		m_played.m_next_outcome = 0;
 
-		while( m_next_outcome < list.size( ) && list[ m_next_outcome ].m_tick + outcome_late < tick )
-			++m_next_outcome;
+		while( m_played.m_next_outcome < list.size( ) && list[ m_played.m_next_outcome ].m_tick + outcome_late < tick )
+			++m_played.m_next_outcome;
 
-		reset_outcomes( m_next_outcome, tick, server_tick );
+		reset_outcomes( m_played.m_next_outcome, tick, server_tick );
 	}
 
 	void Replay::reset_outcomes( std::size_t from, std::int32_t tick, std::int32_t server_tick ) {
@@ -270,7 +270,7 @@ namespace p2sr::recorded_partner {
 	// next (Propulsion Crushers). where it plays a second time they stay up.
 	void Replay::close_portals( std::int32_t tick, std::int32_t server_tick ) {
 		const bool died = std::any_of( m_demo.m_deaths.begin( ), m_demo.m_deaths.end( ), [ & ]( std::int32_t death ) {
-			return death > m_outcome_tick && death <= tick && death > m_recovery.m_said_until;
+			return death > m_played.m_outcome_tick && death <= tick && death > m_recovery.m_said_until;
 		} );
 
 		if( !died )
@@ -305,10 +305,10 @@ namespace p2sr::recorded_partner {
 			return;
 
 		// an object not found yet is looked for again every few ticks.
-		if( outcome.m_armed >= 0 && m_outcome_tick - outcome.m_armed < look_again )
+		if( outcome.m_armed >= 0 && m_played.m_outcome_tick - outcome.m_armed < look_again )
 			return;
 
-		outcome.m_armed = m_outcome_tick;
+		outcome.m_armed = m_played.m_outcome_tick;
 
 		// which of our entities is it?
 		const bool      object = outcome_in_hand( outcome.m_kind );
@@ -567,14 +567,14 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::report_outcomes( ) {
-		if( m_counts.m_reported || m_outcome_tick < 0 || m_demo.m_outcomes.empty( ) )
+		if( m_counts.m_reported || m_played.m_outcome_tick < 0 || m_demo.m_outcomes.empty( ) )
 			return;
 
 		m_counts.m_reported = true;
 		console_detail( "[p2sr] %s: of its run's %zu outcomes, %u happened in our game, %u were done for it and %u "
 		                "were missed (to run tick %d)\n",
 		                m_name, m_demo.m_outcomes.size( ), m_counts.m_landed, m_counts.m_delivered, m_counts.m_missed,
-		                m_outcome_tick );
+		                m_played.m_outcome_tick );
 	}
 
 	// -- what our game says --
@@ -604,7 +604,7 @@ namespace p2sr::recorded_partner {
 		// the run's portal it is: the same one, near its place, near its time.
 		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
 
-		for( std::size_t index = m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick;
+		for( std::size_t index = m_played.m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick;
 		     ++index ) {
 			partner_outcome_t& outcome = list[ index ];
 
@@ -615,7 +615,7 @@ namespace p2sr::recorded_partner {
 		}
 
 		// else the one whose shot put it elsewhere.
-		for( std::size_t index = m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick;
+		for( std::size_t index = m_played.m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick;
 		     ++index ) {
 			partner_outcome_t& outcome = list[ index ];
 
@@ -698,7 +698,7 @@ namespace p2sr::recorded_partner {
 		// else it happened on its own.
 		const std::int32_t tick = run_tick( server_tick );
 
-		for( std::size_t index = m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick;
+		for( std::size_t index = m_played.m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick;
 		     ++index ) {
 			partner_outcome_t& outcome = list[ index ];
 

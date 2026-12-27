@@ -9,9 +9,11 @@
 #include "text.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <thread>
 #include <utility>
 
 // reads a run's demos into what a replay plays: the commands and moments on the run's clock, the signals,
@@ -491,6 +493,12 @@ namespace p2sr::recorded_partner {
 		if( partner_track )
 			build_body( demo, *partner_track, runner_track );
 
+		if( files.m_ways ) {
+			build_ways( demo, partner_track, runner_track, io );
+			console_detail( "[p2sr] %s: the ground to walk back over: %zu places, %zu boxes in its way, %zu bytes\n", name,
+			                demo.m_ways.m_places.size( ), demo.m_ways.m_boxes.size( ), bytes_of( demo.m_ways ) );
+		}
+
 		build_links( demo, io, runner_track, partner_track );
 
 		// what the runner uses of the partner's, and what it does about it (Rule 5).
@@ -512,26 +520,29 @@ namespace p2sr::recorded_partner {
 		join_loader( );
 		set_slot( slot );
 		forget( );
-		m_loader = std::thread( &Replay::load_on_thread, this, files, slot );
+
+		run_files_t wanted = files;
+		wanted.m_ways      = m_recovers;
+		m_load.m_thread    = std::thread( &Replay::load_on_thread, this, wanted, slot );
 	}
 
 	void Replay::load_on_thread( const run_files_t& files, std::int32_t slot ) {
-		m_load_worked = read_run_demo( files, slot, m_name, m_load );
-		m_loaded.store( true, std::memory_order_release );
+		m_load.m_worked = read_run_demo( files, slot, m_name, m_load.m_demo );
+		m_load.m_done.store( true, std::memory_order_release );
 	}
 
 	bool Replay::take( ) {
-		m_loader.join( );
-		m_loaded.store( false, std::memory_order_relaxed );
+		m_load.m_thread.join( );
+		m_load.m_done.store( false, std::memory_order_relaxed );
 
-		if( !m_load_worked ) {
-			m_load = { };
+		if( !m_load.m_worked ) {
+			m_load.m_demo = { };
 
 			return false;
 		}
 
-		use( m_load, m_slot );
-		m_load = { };
+		use( m_load.m_demo, m_slot );
+		m_load.m_demo = { };
 
 		return true;
 	}
@@ -552,13 +563,14 @@ namespace p2sr::recorded_partner {
 		m_game.m_change_live.assign( m_demo.m_gate_changes.size( ), { } );
 		m_game.m_gate_live.assign( m_demo.m_gates.size( ), { } );
 		m_game.m_looked_up = false;
+		reserve_search( m_demo.m_ways, m_search );
 	}
 
 	void Replay::join_loader( ) {
-		if( m_loader.joinable( ) )
-			m_loader.join( );
+		if( m_load.m_thread.joinable( ) )
+			m_load.m_thread.join( );
 
-		m_loaded.store( false, std::memory_order_relaxed );
-		m_load = { };
+		m_load.m_done.store( false, std::memory_order_relaxed );
+		m_load.m_demo = { };
 	}
 }

@@ -51,6 +51,8 @@ namespace p2sr::tests {
 		    partner_own_fall_tests,
 		    partner_player_uses_tests,
 		    partner_lost_cube_tests,
+		    partner_way_tests,
+		    partner_walk_tests,
 		    triggers_tests,
 		    trigger_base_tests,
 		    trigger_editor_tests,

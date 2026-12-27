@@ -365,6 +365,9 @@ namespace p2sr {
 		// doesn't (SweepFilter). false, out untouched, when it isn't known or for a coop guest.
 		bool sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
 		            const std::int32_t* only, std::size_t count, std::int32_t skip, sweep_t& out ) const noexcept;
+		// the same against everything but the count entities listed in past.
+		bool sweep_past( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
+		                 const std::int32_t* past, std::size_t count, sweep_t& out ) const noexcept;
 
 		// whether the game's movement lets one robot block the other
 		// (docs/re/traces.md); true when the variable that says so isn't there.

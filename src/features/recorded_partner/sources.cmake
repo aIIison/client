@@ -38,4 +38,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/recorded_partner/undone_work.cpp
   src/features/recorded_partner/view_check.cpp
   src/features/recorded_partner/way_back.cpp
+  src/features/recorded_partner/way_ground.cpp
+  src/features/recorded_partner/way_search.cpp
+  src/features/recorded_partner/way_walk.cpp
 )
