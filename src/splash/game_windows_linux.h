@@ -59,6 +59,7 @@ namespace p2sr::splash {
 		bool                 on_screen( xid_t window ) const;
 		bool                 known( xid_t window ) const;
 		kind_t               kind_of( xid_t window ) const;
+		bool                 of_type( xid_t window, xid_t type ) const;
 		bool                 in_launch( pid_t process ) const;
 		xid_t                front( ) const;
 		bool                 put_away( ) const;
@@ -85,6 +86,7 @@ namespace p2sr::splash {
 		xid_t m_process_id{ };
 		xid_t m_window_type{ };
 		xid_t m_dialog_type{ };
+		xid_t m_dock_type{ };
 		xid_t m_state{ };
 		xid_t m_hidden{ };
 		xid_t m_workspace{ };

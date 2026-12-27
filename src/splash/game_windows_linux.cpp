@@ -59,6 +59,7 @@ namespace p2sr::splash {
 		m_process_id      = m_display.atom( "_NET_WM_PID" );
 		m_window_type     = m_display.atom( "_NET_WM_WINDOW_TYPE" );
 		m_dialog_type     = m_display.atom( "_NET_WM_WINDOW_TYPE_DIALOG" );
+		m_dock_type       = m_display.atom( "_NET_WM_WINDOW_TYPE_DOCK" );
 		m_state           = m_display.atom( "_NET_WM_STATE" );
 		m_hidden          = m_display.atom( "_NET_WM_STATE_HIDDEN" );
 		m_workspace       = m_display.atom( "_NET_WM_DESKTOP" );
@@ -111,9 +112,8 @@ namespace p2sr::splash {
 	}
 
 	GameWindows::kind_t GameWindows::kind_of( xid_t window ) const {
-		const std::vector< xid_t > types   = m_display.property( window, m_window_type );
 		const std::vector< xid_t > process = m_display.property( window, m_process_id );
-		const bool                 dialog  = std::find( types.begin( ), types.end( ), m_dialog_type ) != types.end( );
+		const bool                 dialog  = of_type( window, m_dialog_type );
 
 		// SDL's message boxes, which the game shows its errors in, don't say whose they are. one that was there before
 		// the game is another program's.
@@ -126,6 +126,11 @@ namespace p2sr::splash {
 
 		// a helper only shows a window when it has something to say.
 		return dialog || read_process( owner ).m_name != game_program ? kind_t::asking : kind_t::game;
+	}
+
+	bool GameWindows::of_type( xid_t window, xid_t type ) const {
+		const std::vector< xid_t > types = m_display.property( window, m_window_type );
+		return std::find( types.begin( ), types.end( ), type ) != types.end( );
 	}
 
 	bool GameWindows::in_launch( pid_t process ) const {
@@ -216,7 +221,8 @@ namespace p2sr::splash {
 		// a Wayland window can't be seen from here. then nothing is in front, or a helper of the desktop's own, which it
 		// doesn't list.
 		const std::vector< xid_t > windows = m_display.property( m_display.root( ), m_stacking_list );
-		const auto                 first   = std::find( windows.begin( ), windows.end( ), front( ) );
+		const xid_t                now     = front( );
+		const auto                 first   = std::find( windows.begin( ), windows.end( ), now );
 		if( first == windows.end( ) )
 			return true;
 
@@ -224,7 +230,14 @@ namespace p2sr::splash {
 		const auto game  = std::find( windows.begin( ), windows.end( ), m_game );
 		const auto above = game == windows.end( ) ? first : game + 1;
 
-		return std::any_of( above, windows.end( ), [ this, &film ]( xid_t window ) { return meets( window, film ); } );
+		// a task bar is above the game's window all the time: nobody went to it, unless it is in front itself.
+		for( auto window = above; window != windows.end( ); ++window ) {
+			const bool passed_over = *window != now && of_type( *window, m_dock_type );
+			if( !passed_over && meets( *window, film ) )
+				return true;
+		}
+
+		return false;
 	}
 
 	// with its frame.
