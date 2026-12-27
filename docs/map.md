@@ -85,7 +85,7 @@ src/
                        and signatures for both systems, a folder per module
   splash/              p2sr_splash.exe (Windows): plays the startup film in a window of its own over the game's start
                        and over a restart; os/splash.h is how the boot program and the client talk to it
-  os/                  the only place with Windows or Linux code
+  os/                  the client's Windows and Linux code
   util/                small helpers that know nothing about the client: text, files, hashes, JSON
     memory/            pattern scans, hooks and detours, and the types the declarations in source_sdk/ are made of
 ```

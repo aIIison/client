@@ -14,8 +14,10 @@ namespace p2sr::os {
 		// the film's process, for this one and for the game that a restart starts. process environment only.
 		constexpr const wchar_t* process_variable = L"P2SR_SPLASH";
 
-		// how long the film may take to answer: it does between two pictures.
-		constexpr UINT answer_ms = 200;
+		// how long the film may take to answer: it does between two pictures. that the game is ready is said only once,
+		// so there it may be late.
+		constexpr UINT answer_ms       = 200;
+		constexpr UINT ready_answer_ms = 2000;
 
 		DWORD film_process( ) {
 			wchar_t value[ 16 ]{ };
@@ -41,11 +43,11 @@ namespace p2sr::os {
 		}
 
 		// what the film answers; 0 without one.
-		DWORD_PTR ask( UINT message, WPARAM wparam = 0 ) {
+		DWORD_PTR ask( UINT message, WPARAM wparam = 0, UINT wait_ms = answer_ms ) {
 			DWORD_PTR  answer{ };
 			const HWND window = film_window( );
 			if( window )
-				SendMessageTimeoutW( window, message, wparam, 0, SMTO_ABORTIFHUNG, answer_ms, &answer );
+				SendMessageTimeoutW( window, message, wparam, 0, SMTO_ABORTIFHUNG, wait_ms, &answer );
 
 			return answer;
 		}
@@ -71,8 +73,14 @@ namespace p2sr::os {
 
 		// Steam's overlay is the game's: its messages would show in the film.
 		SetEnvironmentVariableW( L"SteamNoOverlayUIDrawing", L"1" );
+
+		// a Windows without a part of what plays it (an N edition has no Media Foundation) would say so in a box.
+		const UINT error_mode = SetErrorMode( SEM_FAILCRITICALERRORS );
+
 		DWORD       process{ };
 		const DWORD error = start_process( program, command_line, process );
+
+		SetErrorMode( error_mode );
 		SetEnvironmentVariableW( L"SteamNoOverlayUIDrawing", nullptr );
 
 		if( error != ERROR_SUCCESS )
@@ -86,7 +94,7 @@ namespace p2sr::os {
 
 	bool splash_plays( ) {
 		if( const HWND window = film_window( ) )
-			return IsWindowVisible( window ) != FALSE;
+			return !GetPropW( window, splash_message::over_mark );
 
 		// it has just started, or it is over.
 		const DWORD  film    = film_process( );
@@ -112,7 +120,7 @@ namespace p2sr::os {
 	}
 
 	float end_splash( ) {
-		return static_cast< float >( ask( splash_message::ready ) ) / 1000.0f;
+		return static_cast< float >( ask( splash_message::ready, 0, ready_answer_ms ) ) / 1000.0f;
 	}
 
 	void close_splash( ) {

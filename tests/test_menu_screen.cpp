@@ -416,6 +416,13 @@ namespace p2sr::tests {
 
 			const bool with_sar = screen.offer_imports( offer ) &&
 			                      std::strstr( screen.offer_text( ), "SAR" ) != nullptr;
+
+			// after the startup film the offer comes last: Escape doesn't answer it unseen.
+			screen.hold( );
+			screen.key( 81 );
+			const bool unseen = screen.offering( );
+			screen.arrive( );
+
 			screen.key( 81 );
 			const bool dismissed = !screen.offering( ) && answers.m_log == "livesplit ";
 
@@ -431,7 +438,7 @@ namespace p2sr::tests {
 			const bool remembered = screen.import_offered( ) && !screen.offer_imports( offer );
 			screen.remove( );
 
-			return with_sar && dismissed && late && remembered;
+			return with_sar && unseen && dismissed && late && remembered;
 		}
 
 		bool test_menu_import_offer( ) {

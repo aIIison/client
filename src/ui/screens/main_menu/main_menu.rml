@@ -96,6 +96,11 @@
 			animation: 0.3s quadratic-out pop;
 		}
 
+		/* it spans the screen: its card would move with it. */
+		.invite-track.arriving {
+			animation: 0.2s quadratic-out appear;
+		}
+
 		.brand {
 			gap: 10dp;
 			align-items: baseline;
@@ -310,7 +315,7 @@
 				<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
 				<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
 			</div>
-			<div class="button small swap" data-class-hidden="restart_offer != 1 &amp;&amp; (restart_offer != 2 || mode != 1)" data-event-click="game_restart()"><img src="../../theme/icons/restart.tga"/>{{ restart_offer == 1 ? 'Restart for runs' : 'Restart with instant savestates' }}</div>
+			<div class="button small swap" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 14" data-class-arriving="arrived &gt;= 14" data-class-hidden="restart_offer != 1 &amp;&amp; (restart_offer != 2 || mode != 1)" data-event-click="game_restart()"><img src="../../theme/icons/restart.tga"/>{{ restart_offer == 1 ? 'Restart for runs' : 'Restart with instant savestates' }}</div>
 		</div>
 	</div>
 
@@ -431,6 +436,6 @@
 			<div class="button small" data-event-click="offer('close')">Not now</div>
 		</div>
 	</div>
-	<div class="invite-track"><template src="p2sr-invite-card"/></div>
+	<div class="invite-track" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 14" data-class-arriving="arrived &gt;= 14"><template src="p2sr-invite-card"/></div>
 </body>
 </rml>

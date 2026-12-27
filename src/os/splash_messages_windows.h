@@ -21,4 +21,8 @@ namespace p2sr::os::splash_message {
 
 	// ends the film at once: something below it needs the player.
 	inline constexpr UINT close{ WM_APP + 5 };
+
+	// a property of the window once the film is over: its sound may ring on, and one that has no mark yet plays or is
+	// about to.
+	inline constexpr const wchar_t* over_mark{ L"P2SRSplashOver" };
 }

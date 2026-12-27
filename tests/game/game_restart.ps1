@@ -63,6 +63,7 @@ if (-not $Game) {
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
 $logs = Join-Path $data 'logs'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
+if ($film) { Write-TestSettings $data @('startup_film = on', 'startup_film_volume = 0') }
 Initialize-TestConfig -UserData $data -FpsMax 60
 $scripts = @{}
 foreach ($name in 'default', 'instant', 'runs', 'asked') { $scripts[$name] = Join-Path $data "$name.cfg" }

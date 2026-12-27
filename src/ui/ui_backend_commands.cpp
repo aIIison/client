@@ -3,6 +3,7 @@
 #include <RmlUi/Core.h>
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 // the UiBackend's commands: what Ui queues on any thread, and running them on
@@ -89,12 +90,19 @@ namespace p2sr {
 
 	void UiBackend::hold_toasts( bool held ) {
 		std::vector< ui_command_t > toasts;
+		const auto                  stays = []( const ui_command_t& queued ) { return queued.m_kind != ui_command_t::kind_t::toast; };
 
 		{
 			const std::lock_guard lock{ m_command_mutex };
 			m_toasts_wait = held;
 
-			if( !held )
+			if( held ) {
+				// the ones that no frame has shown yet wait too.
+				const auto first = std::stable_partition( m_commands.begin( ), m_commands.end( ), stays );
+				std::move( first, m_commands.end( ), std::back_inserter( m_waiting_toasts ) );
+				m_commands.erase( first, m_commands.end( ) );
+			}
+			else
 				toasts.swap( m_waiting_toasts );
 		}
 

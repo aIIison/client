@@ -185,24 +185,31 @@ namespace p2sr {
 		m_switch_instant = instant;
 		m_switch_seconds = 0.0f;
 
+		if( !m_client->events( ).add_listener< frame_event_t >( loading_callback< &LoadingPart::switch_frame >,
+		                                                        m_client ) )
+			return launch_restart( instant, { } );
+
 		// the startup film goes on from this game to the next.
-		if( start_splash( ) && m_client->events( ).add_listener< frame_event_t >(
-		                           loading_callback< &LoadingPart::switch_frame >, m_client ) ) {
+		if( start_splash( ) ) {
 			m_switch_step = switch_step_t::filming;
 			return true;
 		}
 
-		// without it the switching screen fades in first; its frame becomes the cover's picture.
-		if( m_switching.open( switching_caption( instant ) ) &&
-		    m_client->events( ).add_listener< frame_event_t >( loading_callback< &LoadingPart::switch_frame >,
-		                                                       m_client ) ) {
-			m_switch_step = switch_step_t::fading;
+		return open_switching( );
+	}
+
+	// without the film the switching screen fades in first; its frame becomes the cover's picture.
+	bool LoadingPart::open_switching( ) {
+		if( m_switching.open( switching_caption( m_switch_instant ) ) ) {
+			m_switch_step    = switch_step_t::fading;
+			m_switch_seconds = 0.0f;
 			return true;
 		}
 
-		// without it the game quits at once.
+		// without that one the game quits at once.
 		m_switching.close( );
-		return launch_restart( instant, { } );
+		stop_switching( );
+		return launch_restart( m_switch_instant, { } );
 	}
 
 	// a step that doesn't come within its time goes on without it.
@@ -230,6 +237,12 @@ namespace p2sr {
 
 	void LoadingPart::wait_for_splash( ) {
 		const bool covers = os::splash_covers( );
+		if( !covers && !os::splash_plays( ) ) {
+			early_log( "[p2sr] restart: the startup film can't play" );
+			open_switching( );
+			return;
+		}
+
 		if( !covers && m_switch_seconds < cover_seconds )
 			return;
 

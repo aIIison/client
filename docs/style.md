@@ -423,7 +423,8 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
   it goes into `os/` through an issue. The only other per-OS files are the program entry
   points (`boot/main_<os>.cpp`, `core/library_entry_<os>.cpp`) and, as a documented
   exception, the boot files that run before the client exists: `boot/boot_hooks_windows.cpp` (patches kernelbase) and
-  `boot/boot_log_<os>.cpp`, and the savestates' `engine/savestates/<name>_<os>.cpp`, which hook the system itself
+  `boot/boot_log_<os>.cpp`, the startup film's player (`splash/<name>_<os>.cpp`), a program of its own, and the
+  savestates' `engine/savestates/<name>_<os>.cpp`, which hook the system itself
   with `Hook` and the game's types, which `os/` may not include.
 - **Same exception for renderer types.** `<d3d9.h>` comes from the Windows SDK on Windows and
   from DXVK-native's headers (vendored) on Linux, so D3D9-facing code itself has no `#ifdef`.
@@ -540,6 +541,8 @@ headings 18dp/600 (`.title-s`).
   hover or selected state to its own element adds a 0.12 s `quadratic-out` transition with it.
 - HUD readouts (timer, splits, inputs, speed) change instantly: they are measurements. Only the
   panel around them glides.
+- After the startup film the main menu arrives in its own time: its background in 0.6 s `exponential-out`, each part
+  in 0.3 s `quadratic-out`. The film's sound is timed to it.
 - Transitions run only while something changes. Never animate forever. What moves other elements
   (`width`, `height`, margins) moves only through `.swap` and `.glide`.
 

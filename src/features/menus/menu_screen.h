@@ -224,6 +224,7 @@ namespace p2sr::menu {
 		void mode_changed( const mode_changed_event_t& event );
 		void frame( const frame_event_t& event );
 		void bring_parts( float seconds );
+		bool all_parts_there( ) const noexcept;
 		bool boards_answered( ) const;
 		bool store_changed( ) const;
 

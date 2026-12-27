@@ -41,6 +41,9 @@ namespace p2sr {
 		void load_progress( std::int32_t stage );
 		void load_finished( );
 
+		// a level's own soundfade command.
+		bool fade_sound( const char* command );
+
 		// the screen closed, and its bar then settled.
 		void load_closed( );
 		void bar_settled( );
@@ -80,6 +83,7 @@ namespace p2sr {
 		// the restart's way out, a frame at a time.
 		void switch_frame( const frame_event_t& event );
 		void wait_for_splash( );
+		bool open_switching( );
 		void save_switch_picture( );
 		void start_cover( );
 		void quit_under_cover( );

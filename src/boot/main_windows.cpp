@@ -444,9 +444,10 @@ namespace p2sr::boot {
 			return true;
 		}
 
-		// the startup film covers the start, unless a restart brought one along.
+		// the startup film covers the start, unless a restart brought one along. without a data folder the client doesn't
+		// start, and nobody would end the film.
 		void start_film( const start_t& start ) {
-			if( os::splash_plays( ) )
+			if( start.m_data_folder.empty( ) || os::splash_plays( ) )
 				return;
 
 			// without the file everything is at its default.
@@ -535,7 +536,8 @@ namespace p2sr::boot {
 			// the core's restart starts this again, as it was started.
 			os::remember_boot( own_path, start.m_command_line );
 
-			if( install_update( start.m_client_folder ) ) {
+			// the film holds its files open: under one, an update waits for the next plain start.
+			if( !os::splash_plays( ) && install_update( start.m_client_folder ) ) {
 				// the cover belongs to this process, which only waits now.
 				os::close_restart_cover( );
 				return run_updated( start.m_client_folder + "\\p2sr.exe" );

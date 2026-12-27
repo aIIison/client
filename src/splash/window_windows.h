@@ -61,12 +61,13 @@ namespace p2sr::splash {
 
 		// -- where it is --
 
-		RECT first_place( ) const;
+		RECT first_place( );
 		void follow_game( );
 		void place( const RECT& rect );
 		void keep_above( );
 		bool game_in_front( );
 		void keep_place( ) const;
+		void hide( );
 
 		// -- the player and the game --
 
@@ -106,7 +107,8 @@ namespace p2sr::splash {
 		HANDLE m_game_process{ };
 		HWND   m_game_window{ };
 		RECT   m_game_rect{ };
-		HWND   m_first_front{ };  // the window in front when the film started: what the player started it from
-		bool   m_above{ };        // over every window
+		bool   m_fills_monitor{ };  // it was a whole monitor, whose size may change with the game's display mode
+		HWND   m_first_front{ };    // the window in front when the film started: what the player started it from
+		bool   m_above{ };          // over every window
 	};
 }

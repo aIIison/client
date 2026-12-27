@@ -312,6 +312,7 @@ namespace p2sr::tests {
 				sources.m_set_view     = set_view;
 				sources.m_set_commands = set_commands;
 				sources.m_run          = run;
+				sources.m_fade_sound   = run;
 				sources.m_fade_in      = fade_in;
 				sources.m_hold_picture = hold_picture;
 				sources.m_notice       = notice;

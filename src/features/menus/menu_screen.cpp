@@ -223,6 +223,10 @@ namespace p2sr::menu {
 		if( !m_installed )
 			return false;
 
+		// its parts were still coming when it closed.
+		if( m_arriving >= 0.0f )
+			m_arrived = without_film;
+
 		refresh( );
 		m_confirm_quit = false;
 
@@ -267,6 +271,10 @@ namespace p2sr::menu {
 		publish( );
 
 		return m_open ? *std::rbegin( arrivals ) : 0.0f;
+	}
+
+	bool MenuScreen::all_parts_there( ) const noexcept {
+		return m_arrived == without_film || m_arrived == static_cast< std::int32_t >( std::size( arrivals ) );
 	}
 
 	void MenuScreen::bring_parts( float seconds ) {
@@ -385,7 +393,7 @@ namespace p2sr::menu {
 				m_confirm_quit = false;
 				publish( );
 			}
-			else if( m_offer_shown )
+			else if( m_offer_shown && all_parts_there( ) )
 				answer_offer( offer_answer_t::not_now );
 
 			break;

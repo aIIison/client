@@ -165,7 +165,7 @@ namespace p2sr::instant_restart {
 		}
 
 		// so does the sound.
-		m_sources.m_run( m_sources.m_context, unmute_command );
+		m_sources.m_fade_sound( m_sources.m_context, unmute_command );
 
 		m_restarted = true;
 		m_sources.m_let_go( m_sources.m_context );
@@ -348,7 +348,7 @@ namespace p2sr::instant_restart {
 		m_angles  = { };
 
 		m_sources.m_set_commands( m_sources.m_context, m_player, member_callback< &InstantRestart::stand_still >, this );
-		m_sources.m_run( m_sources.m_context, mute_command );
+		m_sources.m_fade_sound( m_sources.m_context, mute_command );
 	}
 
 	// the level loaded: nobody hears it start until its start is kept. that is asked for at once: from the level's first
@@ -451,7 +451,7 @@ namespace p2sr::instant_restart {
 	void InstantRestart::end_making( ) {
 		m_step = step_t::idle;
 		m_sources.m_set_commands( m_sources.m_context, m_player, nullptr, nullptr );
-		m_sources.m_run( m_sources.m_context, unmute_command );
+		m_sources.m_fade_sound( m_sources.m_context, unmute_command );
 		m_sources.m_hold_picture( m_sources.m_context, false );
 		m_sources.m_let_go( m_sources.m_context );
 	}

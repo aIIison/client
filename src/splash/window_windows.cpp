@@ -25,6 +25,9 @@ namespace p2sr::splash {
 		// a film nobody told that the game is ready (it hung) goes by itself.
 		constexpr double give_up_seconds = 90.0;
 
+		// the sound's last seconds over the menu; without a device to play it, it would never end.
+		constexpr double ring_seconds = 5.0;
+
 		// what splash.hlsl's constants are.
 		struct constants_t {
 			float m_shown;
@@ -55,6 +58,15 @@ namespace p2sr::splash {
 			MapWindowPoints( window, nullptr, reinterpret_cast< POINT* >( &rect ), 2 );
 
 			return rect;
+		}
+
+		// the whole monitor that a place on the screen belongs to.
+		RECT monitor_of( const RECT& rect ) {
+			MONITORINFO info{ };
+			info.cbSize = sizeof( info );
+			GetMonitorInfoW( MonitorFromRect( &rect, MONITOR_DEFAULTTONEAREST ), &info );
+
+			return info.rcMonitor;
 		}
 
 		// the windows of the game's process that matter here.
@@ -258,10 +270,12 @@ namespace p2sr::splash {
 				m_over = true;
 		}
 
-		// the sound rings on over the menu.
-		ShowWindow( m_window, SW_HIDE );
+		hide( );
 		keep_place( );
-		while( !game_ended( ) && player.sound( ).playing( ) )
+
+		// the sound rings on over the menu.
+		const double silent = seconds_now( ) + ring_seconds;
+		while( !game_ended( ) && player.sound( ).playing( ) && seconds_now( ) < silent )
 			Sleep( look_ms );
 	}
 
@@ -327,7 +341,7 @@ namespace p2sr::splash {
 	// -- where it is --
 
 	// over the game's window when that is there (a restart), where the last game's was, or over the first monitor.
-	RECT Window::first_place( ) const {
+	RECT Window::first_place( ) {
 		game_windows_t windows{ m_options.m_game, nullptr, nullptr };
 		EnumWindows( &check_window, reinterpret_cast< LPARAM >( &windows ) );
 		if( windows.m_game )
@@ -336,12 +350,15 @@ namespace p2sr::splash {
 		RECT  rect{ };
 		FILE* file{ };
 		if( _wfopen_s( &file, m_options.m_place_file.c_str( ), L"r" ) == 0 && file ) {
-			const int  read = fscanf_s( file, "%ld %ld %ld %ld", &rect.left, &rect.top, &rect.right, &rect.bottom );
+			int        fills{ };
+			const int  read = fscanf_s( file, "%ld %ld %ld %ld %d", &rect.left, &rect.top, &rect.right, &rect.bottom, &fills );
 			const bool seen = MonitorFromRect( &rect, MONITOR_DEFAULTTONULL ) != nullptr;
 			std::fclose( file );
 
-			if( read == 4 && seen && rect.right > rect.left && rect.bottom > rect.top )
-				return rect;
+			// a fullscreen game's display mode may be another one than the desktop's.
+			m_fills_monitor = fills != 0;
+			if( read == 5 && seen && rect.right > rect.left && rect.bottom > rect.top )
+				return m_fills_monitor ? monitor_of( rect ) : rect;
 		}
 
 		return { 0, 0, GetSystemMetrics( SM_CXSCREEN ), GetSystemMetrics( SM_CYSCREEN ) };
@@ -352,9 +369,18 @@ namespace p2sr::splash {
 		if( IsRectEmpty( &m_game_rect ) || _wfopen_s( &file, m_options.m_place_file.c_str( ), L"w" ) != 0 || !file )
 			return;
 
-		std::fprintf( file, "%ld %ld %ld %ld\n", m_game_rect.left, m_game_rect.top, m_game_rect.right,
-		              m_game_rect.bottom );
+		std::fprintf( file, "%ld %ld %ld %ld %d\n", m_game_rect.left, m_game_rect.top, m_game_rect.right,
+		              m_game_rect.bottom, m_fills_monitor ? 1 : 0 );
 		std::fclose( file );
+	}
+
+	// over: it is gone, and what lies under it has the keyboard.
+	void Window::hide( ) {
+		if( GetForegroundWindow( ) == m_window && m_game_window )
+			SetForegroundWindow( m_game_window );
+
+		SetPropW( m_window, message::over_mark, m_window );
+		ShowWindow( m_window, SW_HIDE );
 	}
 
 	void Window::follow_game( ) {
@@ -363,7 +389,8 @@ namespace p2sr::splash {
 
 		// the game asks or tells the player something: the film would hide it.
 		if( windows.m_dialog ) {
-			m_over = true;
+			m_game_window = windows.m_dialog;
+			m_over        = true;
 			return;
 		}
 
@@ -372,9 +399,11 @@ namespace p2sr::splash {
 			return;
 
 		// a window that is being made moves once or twice before it stands.
-		const RECT rect  = inside_of( m_game_window );
-		const bool still = EqualRect( &rect, &m_game_rect ) != FALSE;
-		m_game_rect      = rect;
+		const RECT rect    = inside_of( m_game_window );
+		const RECT monitor = monitor_of( rect );
+		const bool still   = EqualRect( &rect, &m_game_rect ) != FALSE;
+		m_game_rect        = rect;
+		m_fills_monitor    = EqualRect( &rect, &monitor ) != FALSE;
 
 		RECT own{ };
 		GetWindowRect( m_window, &own );
@@ -390,7 +419,14 @@ namespace p2sr::splash {
 	// whether the player looks at the game, or at what they started it from while it has no window yet.
 	bool Window::game_in_front( ) {
 		const HWND front = GetForegroundWindow( );
-		if( !front || front == m_window )
+
+		// the film has the keyboard, for the next game: a key that was pressed takes that game's permission away.
+		if( front == m_window ) {
+			AllowSetForegroundWindow( m_options.m_game );
+			return true;
+		}
+
+		if( !front )
 			return true;
 
 		if( process_of( front ) == m_options.m_game ) {
@@ -401,11 +437,11 @@ namespace p2sr::splash {
 		return front == m_first_front;
 	}
 
-	// over every window while the game is in front. the player may go to another program meanwhile: then it is right
-	// above the game's window, below the others.
+	// over every window while the game is in front, and again at every look: a fullscreen game puts itself there too.
+	// the player may go to another program meanwhile: then it is right above the game's window, below the others.
 	void Window::keep_above( ) {
 		const bool above = game_in_front( );
-		if( above == m_above )
+		if( !above && !m_above )
 			return;
 
 		m_above              = above;
@@ -450,8 +486,17 @@ namespace p2sr::splash {
 			return ready( );
 		case message::close:
 			m_over = true;
-			ShowWindow( m_window, SW_HIDE );
+			hide( );
 			return 1;
+		case WM_DISPLAYCHANGE:
+			// a fullscreen game took its display mode, or gave the desktop's back.
+			if( m_fills_monitor ) {
+				RECT own{ };
+				GetWindowRect( m_window, &own );
+				place( monitor_of( own ) );
+			}
+
+			return 0;
 		case WM_SIZE:
 			fit( );
 			return 0;

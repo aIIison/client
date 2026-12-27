@@ -69,7 +69,13 @@ namespace p2sr {
 	// every frame until the film is over and the menu is there.
 	void LoadingPart::splash_frame( const frame_event_t& event ) {
 		if( m_splash_seen ) {
-			if( steady_seconds( ) >= m_splash_ends )
+			if( steady_seconds( ) < m_splash_ends )
+				return;
+
+			// a film that came to the screen only now is in the way.
+			if( os::splash_plays( ) )
+				os::close_splash( );
+			else
 				forget_splash( );
 
 			return;
@@ -95,7 +101,9 @@ namespace p2sr {
 	// whether what the player will see is there: the menu, the screen a restart went back to, or its map with the players
 	// where they stood.
 	bool LoadingPart::splash_ready( const game_state_t& state ) {
-		const bool moving = m_boot.showing( ) || m_loading.showing( ) || state.m_loading || m_resumed || m_placing;
+		// a restart goes back from the menu; a map that the command line asked for comes in its place.
+		const bool resumes = m_resumed && !state.m_map[ 0 ] && m_client->feature_active( feature_t::main_menu );
+		const bool moving  = m_boot.showing( ) || m_loading.showing( ) || state.m_loading || resumes || m_placing;
 
 		m_settled_frames = moving ? 0 : m_settled_frames + 1;
 		return m_settled_frames >= settled_frames;
@@ -110,6 +118,7 @@ namespace p2sr {
 	void LoadingPart::end_splash( const game_state_t& state ) {
 		const float seconds = os::end_splash( );
 		m_splash_ends       = steady_seconds( ) + static_cast< double >( seconds );
+		m_splash_waits      = false;
 
 		// a level waits for its player.
 		if( state.m_map[ 0 ] && seconds > 0.0f )
@@ -118,6 +127,12 @@ namespace p2sr {
 		early_log( "[p2sr] startup film: %s is ready under it after %u frames, and seen in %.2f s",
 		           state.m_map[ 0 ] ? state.m_map : "the menu", static_cast< unsigned >( m_splash_frames ),
 		           static_cast< double >( seconds ) );
+	}
+
+	// under the film the game stays silent, and the film's end brings the sound back.
+	bool LoadingPart::fade_sound( const char* command ) {
+		const bool covered = m_splash_frames != 0 && !m_splash_seen;
+		return covered || m_client->run_command( command );
 	}
 
 	void LoadingPart::show_under_splash( ) {
