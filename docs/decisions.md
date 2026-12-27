@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-27 · maintainer · The startup film holds the start up less
+**Decision:** the film's pictures are final. The time it adds to a start is to get shorter without new ones, one step at a
+time: first by showing the first picture sooner.
+**Means:** [#2107](https://github.com/aIIison/client/issues/2107). Its player opens the film's files while it makes the
+graphics device. Whether the film also starts later on a fast computer isn't decided.
+
 ### 2026-12-27 · maintainer · The startup film can't be turned off
 **Decision:** no setting or other way for players to have the client start without its film.
 **Means:** the switch in Settings is gone; the volume stays, down to silent. Only test runs (`-p2sr_test`) start without

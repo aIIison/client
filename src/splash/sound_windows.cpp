@@ -8,6 +8,8 @@ namespace p2sr::splash {
 	}
 
 	Sound::~Sound( ) {
+		finish_opening( );
+
 		if( m_voice )
 			m_voice->DestroyVoice( );
 
@@ -16,9 +18,16 @@ namespace p2sr::splash {
 	}
 
 	void Sound::open( const std::wstring& path, float volume ) {
-		if( volume <= 0.0f )
-			return;
+		if( volume > 0.0f )
+			m_reading = std::async( std::launch::async, &Sound::read, this, path, volume );
+	}
 
+	void Sound::finish_opening( ) {
+		if( m_reading.valid( ) )
+			m_reading.get( );
+	}
+
+	void Sound::read( const std::wstring& path, float volume ) {
 		m_samples = read_sound( path );
 		if( m_samples.empty( ) || FAILED( XAudio2Create( &m_engine ) ) ||
 		    FAILED( m_engine->CreateMasteringVoice( &m_output ) ) )

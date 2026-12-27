@@ -32,8 +32,12 @@ namespace p2sr::splash {
 		Player( const Player& )            = delete;
 		Player& operator=( const Player& ) = delete;
 
-		// opens the film in folder and gets its first pictures ready. false when it can't be played.
-		bool open( const std::wstring& folder, ID3D11Device* device, float volume );
+		// starts opening the film's files in folder, on threads of their own: next to a loading game that takes as long as
+		// making the device.
+		void open_files( const std::wstring& folder, float volume );
+
+		// waits for them, and gets the first pictures ready. false when the film can't be played.
+		bool open( ID3D11Device* device );
 
 		Sound& sound( ) noexcept {
 			return m_sound;

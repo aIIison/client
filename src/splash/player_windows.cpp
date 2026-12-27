@@ -34,7 +34,12 @@ namespace p2sr::splash {
 			m_thread.join( );
 	}
 
-	bool Player::open( const std::wstring& folder, ID3D11Device* device, float volume ) {
+	void Player::open_files( const std::wstring& folder, float volume ) {
+		m_reader.open_file( folder + L"\\film.mp4" );
+		m_sound.open( folder + L"\\sound.flac", volume );
+	}
+
+	bool Player::open( ID3D11Device* device ) {
 		device->GetImmediateContext( &m_context );
 
 		// the decoder works on the screen's own device.
@@ -42,11 +47,10 @@ namespace p2sr::splash {
 		if( FAILED( MFCreateDXGIDeviceManager( &token, &m_manager ) ) || FAILED( m_manager->ResetDevice( device, token ) ) )
 			return false;
 
-		if( !make_slots( device ) ||
-		    !m_reader.open( folder + L"\\film.mp4", m_manager.Get( ), picture_width, stored_height ) )
+		if( !make_slots( device ) || !m_reader.open( m_manager.Get( ), picture_width, stored_height ) )
 			return false;
 
-		m_sound.open( folder + L"\\sound.flac", volume );
+		m_sound.finish_opening( );
 		m_thread = std::thread{ &Player::prepare, this };
 
 		// start with a few pictures in hand.

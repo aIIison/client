@@ -7,6 +7,7 @@
 #include <mfreadwrite.h>
 
 #include <cstdint>
+#include <future>
 #include <string>
 #include <vector>
 
@@ -15,8 +16,12 @@
 namespace p2sr::splash {
 	class VideoReader {
 	public:
-		// size: of its pictures, as the file holds them, pictures_per_second of them.
-		bool open( const std::wstring& path, IMFDXGIDeviceManager* manager, UINT width, UINT height );
+		// starts opening the file, on a thread of its own.
+		void open_file( const std::wstring& path );
+
+		// waits for the file, and makes its decoder. size: of its pictures, as the file holds them, pictures_per_second
+		// of them.
+		bool open( IMFDXGIDeviceManager* manager, UINT width, UINT height );
 
 		// a picture into the texture's top left; false when there is none. the first one is read first. quick for the one
 		// after the last one read, and where a stretch of the film starts.
@@ -32,6 +37,8 @@ namespace p2sr::splash {
 		bool copy_from_memory( ID3D11DeviceContext* context, ID3D11Texture2D* into, IMFMediaBuffer* buffer );
 
 		void go_to( std::int32_t picture );
+
+		std::future< com_ptr< IMFMediaSource > > m_source;  // the file, as it opens
 
 		com_ptr< IMFSourceReader > m_reader;
 		std::int32_t               m_next{ };           // the picture that comes next
