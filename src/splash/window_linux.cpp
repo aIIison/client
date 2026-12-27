@@ -1,0 +1,455 @@
+#include "window_linux.h"
+
+#include "clock.h"
+#include "library_functions_linux.h"
+
+#include <dlfcn.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <cerrno>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <thread>
+
+namespace p2sr::splash {
+	namespace {
+		using os::find_function;
+		using os::splash_message::message_t;
+		using os::splash_message::question_t;
+
+		// the film fades in over whatever is there.
+		constexpr double fade_seconds = 0.25;
+
+		// how often it looks where the game's window is.
+		constexpr double look_seconds = 0.05;
+
+		// a film nobody told that the game is ready (it hung) goes by itself.
+		constexpr double give_up_seconds = 90.0;
+
+		// the sound's last seconds over the menu; without a device to play it, it would never end.
+		constexpr double ring_seconds = 5.0;
+
+		// a draw that takes less didn't wait for the screen.
+		constexpr double least_wait_seconds = 0.001;
+
+		// CWBackPixel, CWBorderPixel, CWOverrideRedirect and CWColormap.
+		constexpr unsigned long attributes_mask{ 1 << 1 | 1 << 3 | 1 << 9 | 1 << 13 };
+
+		// XFixes' names: what of a window can be seen, and what of it hears the mouse.
+		constexpr int seen_shape{ 0 };
+		constexpr int input_shape{ 2 };
+
+		// XRectangle.
+		struct rectangle_t {
+			std::int16_t  m_x;
+			std::int16_t  m_y;
+			std::uint16_t m_width;
+			std::uint16_t m_height;
+		};
+	}
+
+	Window::Window( const Display& display ) : m_display( display ), m_painter( display ), m_windows( display ) {
+	}
+
+	Window::~Window( ) {
+		if( m_game_process >= 0 )
+			close( m_game_process );
+	}
+
+	bool Window::open( const std::string& place_file, pid_t game ) {
+		m_place_file = place_file;
+		watch( game );
+
+		const x_visual_t* const visual = m_painter.choose_visual( );
+		return visual && load_shapes( ) && make_window( *visual ) && m_painter.open( m_window );
+	}
+
+	bool Window::load_shapes( ) {
+		void* const library = dlopen( "libXfixes.so.3", RTLD_NOW );
+
+		int ( *start )( void* display, int* first_event, int* first_error );
+		int ( *version )( void* display, int* major, int* minor );
+		int unused{ };
+		int also_unused{ };
+
+		// the server takes nothing of it before it was asked for its version.
+		return find_function( library, "XFixesQueryExtension", start ) &&
+		       find_function( library, "XFixesQueryVersion", version ) &&
+		       find_function( library, "XFixesCreateRegion", m_shapes.m_make ) &&
+		       find_function( library, "XFixesDestroyRegion", m_shapes.m_free ) &&
+		       find_function( library, "XFixesSubtractRegion", m_shapes.m_subtract ) &&
+		       find_function( library, "XFixesSetWindowShapeRegion", m_shapes.m_set ) &&
+		       start( m_display.handle( ), &unused, &also_unused ) && version( m_display.handle( ), &unused, &also_unused );
+	}
+
+	// no window manager handles it: no frame, no keyboard, no task bar. the mouse goes through it to what is below.
+	bool Window::make_window( const x_visual_t& visual ) {
+		const x11_t& x11     = m_display.x11( );
+		void* const  display = m_display.handle( );
+		m_place              = first_place( );
+
+		// see-through until the first picture is there.
+		x_attributes_t attributes{ };
+		attributes.m_override_redirect = 1;
+		attributes.m_colormap          = x11.m_create_colormap( display, m_display.root( ), visual.m_visual, 0 );
+
+		m_window = x11.m_create_window( display, m_display.root( ), m_place.m_x, m_place.m_y,
+		                                static_cast< unsigned int >( m_place.m_width ),
+		                                static_cast< unsigned int >( m_place.m_height ), 0, visual.m_depth,
+		                                os::input_output, visual.m_visual, attributes_mask, &attributes );
+		if( !m_window )
+			return false;
+
+		describe_window( );
+
+		const xid_t nothing = m_shapes.m_make( display, nullptr, 0 );
+		m_shapes.m_set( display, m_window, input_shape, 0, 0, nothing );
+		m_shapes.m_free( display, nothing );
+
+		return true;
+	}
+
+	void Window::describe_window( ) const {
+		constexpr xid_t         number_type = 6;  // XA_CARDINAL
+		constexpr unsigned long always      = 2;
+
+		const x11_t& x11     = m_display.x11( );
+		void* const  display = m_display.handle( );
+		x11.m_store_name( display, m_window, "P2SR Client" );
+
+		// some Wayland desktops (sway, labwc) give such a window the keyboard, unless it says that it is one of a popup's
+		// kinds.
+		const xid_t utility = m_display.atom( "_NET_WM_WINDOW_TYPE_UTILITY" );
+		x11.m_change_property( display, m_window, m_display.atom( "_NET_WM_WINDOW_TYPE" ), os::atom_type, 32, 0,
+		                       reinterpret_cast< const unsigned char* >( &utility ), 1 );
+
+		// a window over the whole screen can be shown without the compositor, but then nothing is seen through it.
+		x11.m_change_property( display, m_window, m_display.atom( "_NET_WM_BYPASS_COMPOSITOR" ), number_type, 32, 0,
+		                       reinterpret_cast< const unsigned char* >( &always ), 1 );
+	}
+
+	// -- the film --
+
+	void Window::run( Player& player ) {
+		m_player = &player;
+		show( );
+		player.sound( ).start( );
+
+		double looked = 0.0;
+
+		while( !m_over ) {
+			hear( );
+			if( m_over )
+				break;
+
+			draw( );
+
+			const double now = steady_seconds( );
+			if( now - looked >= look_seconds ) {
+				looked = now;
+				look_around( );
+			}
+
+			// the screen has waited already, where it paces the pictures.
+			if( !m_paced )
+				wait_for_next( );
+		}
+
+		leave( );
+
+		// the sound rings on over the menu.
+		const double silent = steady_seconds( ) + ring_seconds;
+		while( !game_ended( ) && player.sound( ).playing( ) && steady_seconds( ) < silent )
+			std::this_thread::sleep_for( std::chrono::duration< double >( look_seconds ) );
+	}
+
+	// the first picture is ready by now. who asks from here on gets an answer.
+	void Window::show( ) {
+		m_display.x11( ).m_map_raised( m_display.handle( ), m_window );
+		m_display.x11( ).m_sync( m_display.handle( ), 0 );
+
+		constexpr int callers = 8;
+		listen( m_socket, callers );
+
+		m_start     = steady_seconds( );
+		m_last_draw = m_start;
+	}
+
+	void Window::draw( ) {
+		const double now    = steady_seconds( );
+		const double due    = ( now - m_start ) * pictures_per_second;
+		const auto   number = picture_to_show( m_number, due );
+
+		const picture_t* const picture = m_player->take( number );
+		if( !picture ) {
+			m_over = true;
+			return;
+		}
+
+		m_numbers.m_longest = std::max( m_numbers.m_longest, ( now - m_last_draw ) * 1000.0 );
+		m_last_draw         = now;
+
+		// a faster screen gets the same picture again.
+		const step_t& step = picture->m_step;
+		if( step.m_number != m_number ) {
+			m_numbers.m_skipped += step.m_number - m_number - 1;
+			++m_numbers.m_shown;
+			m_number = step.m_number;
+			m_painter.load( *picture->m_frame );
+
+			if( step.m_part == part_t::fall )
+				m_numbers.m_left = m_number + 1;
+		}
+
+		const double opacity = std::min( 1.0, ( now - m_start ) / fade_seconds );
+		const double before  = steady_seconds( );
+		m_painter.draw( m_place.m_width, m_place.m_height, static_cast< float >( opacity ) * left_of( step ),
+		                step.m_part == part_t::hit );
+
+		m_paced = steady_seconds( ) - before >= least_wait_seconds;
+		++m_numbers.m_draws;
+		m_numbers.m_waited += m_paced ? 1 : 0;
+	}
+
+	// until the next picture is due, or somebody asks something.
+	void Window::wait_for_next( ) const {
+		const double due     = m_start + static_cast< double >( m_number + 1 ) / pictures_per_second;
+		const int    wait_ms = static_cast< int >( std::ceil( ( due - steady_seconds( ) ) * 1000.0 ) );
+
+		pollfd waiting[]{ { m_socket, POLLIN, 0 }, { m_caller, POLLIN, 0 } };
+		poll( waiting, 2, std::max( 0, wait_ms ) );
+	}
+
+	void Window::leave( ) {
+		m_display.x11( ).m_unmap( m_display.handle( ), m_window );
+		m_display.x11( ).m_sync( m_display.handle( ), 1 );
+
+		// its name is free from here on: there is no film any more.
+		close( m_socket );
+		if( m_caller >= 0 )
+			close( m_caller );
+
+		keep_place( );
+	}
+
+	// -- where it is --
+
+	// over the game's window when that is there (a restart), where the last game's was, or over the first monitor.
+	place_t Window::first_place( ) {
+		m_windows.look( );
+		const place_t game = m_windows.place( );
+		if( !game.empty( ) )
+			return game;
+
+		const std::vector< place_t > monitors = m_display.monitors( );
+
+		place_t     last{ };
+		FILE* const file = std::fopen( m_place_file.c_str( ), "re" );
+		if( file ) {
+			int       fills{ };
+			const int read = std::fscanf( file, "%d %d %d %d %d", &last.m_x, &last.m_y, &last.m_width, &last.m_height, &fills );
+			std::fclose( file );
+
+			const bool seen = std::any_of( monitors.begin( ), monitors.end( ),
+			                               [ &last ]( const place_t& monitor ) { return monitor.meets( last ); } );
+
+			// a fullscreen game's display mode may be another one than the desktop's.
+			m_fills_monitor = fills != 0;
+			if( read == 5 && seen && !last.empty( ) )
+				return m_fills_monitor ? monitor_of( last ) : last;
+		}
+
+		return monitors[ 0 ];
+	}
+
+	void Window::keep_place( ) const {
+		if( m_game_place.empty( ) )
+			return;
+
+		FILE* const file = std::fopen( m_place_file.c_str( ), "we" );
+		if( !file )
+			return;
+
+		std::fprintf( file, "%d %d %d %d %d\n", m_game_place.m_x, m_game_place.m_y, m_game_place.m_width,
+		              m_game_place.m_height, m_fills_monitor ? 1 : 0 );
+		std::fclose( file );
+	}
+
+	void Window::look_around( ) {
+		m_windows.look( );
+
+		// the game asks or tells the player something: the film would hide it.
+		if( m_windows.asking( ) || game_ended( ) || steady_seconds( ) - m_start > give_up_seconds ) {
+			m_over = true;
+			return;
+		}
+
+		follow_game( );
+		keep_above( );
+
+		// what the server told meanwhile: nobody else reads it.
+		m_display.x11( ).m_sync( m_display.handle( ), 1 );
+	}
+
+	void Window::follow_game( ) {
+		const place_t game = m_windows.place( );
+		if( game.empty( ) ) {
+			// a fullscreen game took its display mode, or gave the desktop's back.
+			if( m_fills_monitor )
+				place( monitor_of( m_place ) );
+
+			return;
+		}
+
+		// a window that is being made moves once or twice before it stands.
+		const bool still = game == m_game_place;
+		m_game_place     = game;
+		if( !still )
+			return;
+
+		m_fills_monitor = game == monitor_of( game );
+		place( game );
+	}
+
+	void Window::place( const place_t& place ) {
+		if( place == m_place )
+			return;
+
+		m_place = place;
+		m_display.x11( ).m_move_resize( m_display.handle( ), m_window, place.m_x, place.m_y,
+		                                static_cast< unsigned int >( place.m_width ),
+		                                static_cast< unsigned int >( place.m_height ) );
+	}
+
+	// the whole monitor that a place on the screen belongs to.
+	place_t Window::monitor_of( const place_t& place ) const {
+		const std::vector< place_t > monitors = m_display.monitors( );
+		const auto                   found    = std::find_if( monitors.begin( ), monitors.end( ),
+		                                                      [ &place ]( const place_t& monitor ) { return monitor.meets( place ); } );
+
+		return found == monitors.end( ) ? monitors[ 0 ] : *found;
+	}
+
+	// over every window while the game is in front. the player may go to another program meanwhile: then it is right
+	// above the game's window, below the others.
+	void Window::keep_above( ) {
+		if( m_windows.in_front( ) ) {
+			m_windows.put_on_top( m_window );
+			cut_out( { } );
+			return;
+		}
+
+		m_windows.put_above_game( m_window );
+		cut_out( m_windows.in_front_of_game( m_place ) );
+	}
+
+	// leaves these places of the screen free of the film.
+	void Window::cut_out( const std::vector< place_t >& places ) {
+		// as the window sees them.
+		std::vector< place_t > cut = places;
+		for( place_t& place : cut ) {
+			place.m_x -= m_place.m_x;
+			place.m_y -= m_place.m_y;
+		}
+
+		if( cut == m_cut )
+			return;
+
+		m_cut               = cut;
+		void* const display = m_display.handle( );
+		if( cut.empty( ) ) {
+			m_shapes.m_set( display, m_window, seen_shape, 0, 0, 0 );
+			return;
+		}
+
+		std::vector< rectangle_t > rectangles;
+		for( const place_t& place : cut )
+			rectangles.push_back( { static_cast< std::int16_t >( place.m_x ), static_cast< std::int16_t >( place.m_y ),
+			                        static_cast< std::uint16_t >( place.m_width ),
+			                        static_cast< std::uint16_t >( place.m_height ) } );
+
+		// a window that grows shows more by itself.
+		constexpr std::uint16_t most = 32767;
+		const rectangle_t       whole{ 0, 0, most, most };
+		const xid_t             left    = m_shapes.m_make( display, &whole, 1 );
+		const xid_t             without = m_shapes.m_make( display, rectangles.data( ), static_cast< int >( rectangles.size( ) ) );
+		m_shapes.m_subtract( display, left, left, without );
+		m_shapes.m_set( display, m_window, seen_shape, 0, 0, left );
+		m_shapes.m_free( display, left );
+		m_shapes.m_free( display, without );
+	}
+
+	// -- the player and the game --
+
+	// answers whoever asked since the last picture. a question can come right after its connection: then it is read with
+	// the next picture.
+	void Window::hear( ) {
+		for( ;; ) {
+			if( m_caller < 0 )
+				m_caller = accept4( m_socket, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC );
+
+			if( m_caller < 0 )
+				return;
+
+			message_t     message{ };
+			const ssize_t length = recv( m_caller, &message, sizeof( message ), 0 );
+			if( length < 0 && errno == EAGAIN )
+				return;
+
+			// one that has stopped waiting is heard, too.
+			if( length == static_cast< ssize_t >( sizeof( message ) ) ) {
+				const std::int32_t said = answer( message );
+				send( m_caller, &said, sizeof( said ), MSG_NOSIGNAL );
+			}
+
+			close( m_caller );
+			m_caller = -1;
+		}
+	}
+
+	std::int32_t Window::answer( const message_t& message ) {
+		switch( message.m_question ) {
+		case question_t::game:
+			watch( static_cast< pid_t >( message.m_process ) );
+			return 1;
+		case question_t::covers:
+			return steady_seconds( ) - m_start >= fade_seconds ? 1 : 0;
+		case question_t::nearly:
+			m_player->set_progress( progress_t::nearly );
+			return 1;
+		case question_t::ready:
+			return ready( );
+		case question_t::close:
+			m_over = true;
+			return 1;
+		}
+
+		return 0;
+	}
+
+	void Window::watch( pid_t process ) {
+		if( m_game_process >= 0 )
+			close( m_game_process );
+
+		m_game_process = static_cast< int >( syscall( SYS_pidfd_open, process, 0 ) );
+		m_windows.watch( process );
+	}
+
+	bool Window::game_ended( ) const {
+		pollfd ended{ m_game_process, POLLIN, 0 };
+		return m_game_process < 0 || poll( &ended, 1, 0 ) == 1;
+	}
+
+	// what the film covers is ready. the milliseconds until it can be seen.
+	std::int32_t Window::ready( ) {
+		m_player->set_progress( progress_t::ready );
+
+		const double through = m_start + static_cast< double >( m_player->through( ) ) / pictures_per_second;
+		return std::max( 1, static_cast< std::int32_t >( ( through - steady_seconds( ) ) * 1000.0 ) );
+	}
+}

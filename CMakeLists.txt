@@ -87,7 +87,7 @@ if(WIN32)
 else()
   set(P2SR_OTHER_OS_PATTERN "_windows\\.(cpp|c|asm)$")
 endif()
-foreach(list_name P2SR_LIBRARY_SOURCES P2SR_CORE_ENTRY_SOURCES P2SR_BOOT_SOURCES P2SR_UI_SANDBOX_SOURCES)
+foreach(list_name P2SR_LIBRARY_SOURCES P2SR_CORE_ENTRY_SOURCES P2SR_BOOT_SOURCES P2SR_SPLASH_SOURCES P2SR_UI_SANDBOX_SOURCES)
   list(FILTER ${list_name} EXCLUDE REGEX "${P2SR_OTHER_OS_PATTERN}")
 endforeach()
 
@@ -188,15 +188,18 @@ else()
   target_link_libraries(p2sr PRIVATE ${CMAKE_DL_LIBS})
 endif()
 
-# the startup film (src/splash/). whatever Windows has to have for it is only this program's: p2sr.exe starts without.
+# the startup film (src/splash/). whatever the system has to have for it is only this program's: p2sr starts without. on
+# Linux it finds all of that when it runs.
+add_executable(p2sr_splash ${P2SR_SPLASH_SOURCES})
+p2sr_configure_target(p2sr_splash)
 if(WIN32)
-  add_executable(p2sr_splash ${P2SR_SPLASH_SOURCES})
-  p2sr_configure_target(p2sr_splash)
   set_target_properties(p2sr_splash PROPERTIES WIN32_EXECUTABLE ON)
   target_compile_options(p2sr_splash PRIVATE /guard:cf)
   target_link_options(p2sr_splash PRIVATE /guard:cf)
   target_link_libraries(p2sr_splash PRIVATE freetype d3d11 dcomp dxgi mf mfplat mfreadwrite mfuuid xaudio2)
   target_sources(p2sr_splash PRIVATE src/boot/p2sr.rc)
+else()
+  target_link_libraries(p2sr_splash PRIVATE ${CMAKE_DL_LIBS} pthread)
 endif()
 
 add_executable(ui_sandbox ${P2SR_UI_SANDBOX_SOURCES})
@@ -467,7 +470,7 @@ endif()
 # against the system's own libraries runs on that system, so it isn't checked.
 if(UNIX AND CMAKE_SYSROOT)
   add_test(NAME oldest_glibc COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/check_glibc.sh 2.35
-    $<TARGET_FILE:p2sr> $<TARGET_FILE:p2sr_core> $<TARGET_FILE:livesplit>)
+    $<TARGET_FILE:p2sr> $<TARGET_FILE:p2sr_splash> $<TARGET_FILE:p2sr_core> $<TARGET_FILE:livesplit>)
 endif()
 
 # the native mod the mod loader's tests load (examples/mods/test_mod, task 2.9).
