@@ -82,6 +82,7 @@ namespace p2sr::tests {
 			over_needed,
 			ducked,
 			ahead,     // the player has their pair up before the run did
+			fits,      // theirs stood a little further off as the run made its shot, and stayed up
 			later,     // a second trip, through one they shoot again, comes after it needs its own there
 			driven,    // the player the test drives, with a body
 			on_clock,  // the same on its run's own clock
@@ -123,6 +124,12 @@ namespace p2sr::tests {
 				demo.m_gates.back( ).m_open     = 620;
 				demo.m_gates.back( ).m_close    = run == spare_run_t::took ? 651 : 640;
 				demo.m_gates.back( ).m_position = one.m_theirs;
+			}
+
+			// just clear of the shot's place on the wall.
+			if( run == spare_run_t::fits ) {
+				demo.m_gates[ 0 ].m_position = spare_place;
+				demo.m_gates[ 0 ].m_position.m_y -= 65.0f;
 			}
 
 			if( one.m_trips ) {
@@ -242,6 +249,11 @@ namespace p2sr::tests {
 			const bool left = aims_at( spare_shot( { on, true, true, spare_run_t::moved }, ran ), spare_place ) &&
 			                  aims_at( spare_shot( { on, true, true, spare_run_t::on_clock }, ran ), spare_place );
 
+			// the run made its shot right beside theirs, and ours is a little nearer (Crazier Box's 630).
+			constexpr vector_t nearer{ 896.0f, 455.3f, -208.7f }, further{ 896.0f, 475.3f, -208.7f };
+			const bool         fits = aims_at( spare_shot( { nearer, true, true, spare_run_t::fits }, ran ), spare_place ) &&
+			                  !aims_at( spare_shot( { further, true, true, spare_run_t::fits }, ran ), spare_place );
+
 			// only over theirs is room, too far up for its own way through there later.
 			constexpr vector_t high{ 896.0f, 494.8f, -190.0f };
 			const bool         over = aims_at( spare_shot( { high, true, true, spare_run_t::over }, ran ),
@@ -263,7 +275,12 @@ namespace p2sr::tests {
 			if( !( ahead && driven && later ) )
 				std::printf( "    spares portals: of one ahead %d driven %d later %d\n", ahead, driven, later );
 
-			return beside && ahead && driven && later && as_run && no_room && took && left && over && crouched;
+			if( !fits )
+				std::printf( "    spares portals: one that fits beside theirs is moved\n" );
+
+			const bool aside = beside && ahead && driven && later && over && crouched;
+
+			return aside && as_run && no_room && took && left && fits;
 		}
 
 		// does the runner going through the partner's pair, its first portal at at,

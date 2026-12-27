@@ -31,6 +31,20 @@ namespace p2sr::recorded_partner {
 
 			return ( buttons & button_of( outcome.m_portal ) ) != 0 && !settled( outcome );
 		}
+
+		// a portal of the other player's this near where the run had it stands there, in units: a new one that
+		// overlaps it by no more than that is moved clear by the game.
+		constexpr float same_place{ 16.0f };
+
+		// a player's portal at a place was there in the run too as this shot was made, and still after it: the run
+		// itself shows that both fit.
+		bool fits_beside( const std::vector< demos::gate_t >& gates, std::int32_t owner, const vector_t& place,
+		                  const partner_outcome_t& shot, std::int32_t tick ) noexcept {
+			return std::any_of( gates.begin( ), gates.end( ), [ & ]( const demos::gate_t& gate ) {
+				return gate.m_kind == demos::gate_kind_t::portal && gate.m_owner == owner && gate.m_open <= tick &&
+				       open_at( gate, shot.m_tick ) && apart( gate.m_position, place ) <= same_place;
+			} );
+		}
 	}
 
 	// -- waiting for the other player --
@@ -231,10 +245,15 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the first trip through one of theirs that it would take down: until then it has to stay up.
-		const live_pair_t  theirs = live_pair( 1 - m_slot );
+		const live_pair_t theirs     = live_pair( 1 - m_slot );
+		const bool        first_down = theirs.m_has_first && serves( gate, theirs.m_first ) &&
+		                        !fits_beside( m_demo.m_gates, runner, theirs.m_first, outcome, tick );
+		const bool second_down = theirs.m_has_second && serves( gate, theirs.m_second ) &&
+		                         !fits_beside( m_demo.m_gates, runner, theirs.m_second, outcome, tick );
+
 		const std::int32_t trips[ 2 ]{
-		    theirs.m_has_first && serves( gate, theirs.m_first ) ? first_trip( tick, theirs.m_first ) : -1,
-		    theirs.m_has_second && serves( gate, theirs.m_second ) ? first_trip( tick, theirs.m_second ) : -1,
+		    first_down ? first_trip( tick, theirs.m_first ) : -1,
+		    second_down ? first_trip( tick, theirs.m_second ) : -1,
 		};
 		const std::int32_t through = trips[ 0 ] < 0 || trips[ 1 ] < 0 ? std::max( trips[ 0 ], trips[ 1 ] )
 		                                                              : std::min( trips[ 0 ], trips[ 1 ] );
