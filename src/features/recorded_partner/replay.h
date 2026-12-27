@@ -6,6 +6,7 @@
 #include "clock_state.h"
 #include "demo_files/demo_gates.h"
 #include "demo_files/demo_usercmds.h"
+#include "demo_load.h"
 #include "demos/demo_values.h"
 #include "drawn_view.h"
 #include "events.h"
@@ -26,12 +27,10 @@
 #include "way_search.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include <thread>
 #include <vector>
 
 // one player driven from a demo's recorded inputs (the recorded partner, or the test mode's
@@ -62,7 +61,7 @@ namespace p2sr::recorded_partner {
 		// the read is done; take( ) makes it the replay's, false (and nothing
 		// to play) when the demo couldn't be read.
 		bool done( ) const noexcept {
-			return m_loaded.load( std::memory_order_acquire );
+			return m_load.m_done.load( std::memory_order_acquire );
 		}
 		bool take( );
 
@@ -989,9 +988,6 @@ namespace p2sr::recorded_partner {
 
 		// -- the demo being read, taken on the game thread --
 
-		std::thread         m_loader;
-		std::atomic< bool > m_loaded{ };
-		bool                m_load_worked{ };
-		replay_demo_t       m_load;
+		demo_load_t m_load;
 	};
 }

@@ -9,9 +9,11 @@
 #include "text.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <thread>
 #include <utility>
 
 // reads a run's demos into what a replay plays: the commands and moments on the run's clock, the signals,
@@ -521,26 +523,26 @@ namespace p2sr::recorded_partner {
 
 		run_files_t wanted = files;
 		wanted.m_ways      = m_recovers;
-		m_loader           = std::thread( &Replay::load_on_thread, this, wanted, slot );
+		m_load.m_thread    = std::thread( &Replay::load_on_thread, this, wanted, slot );
 	}
 
 	void Replay::load_on_thread( const run_files_t& files, std::int32_t slot ) {
-		m_load_worked = read_run_demo( files, slot, m_name, m_load );
-		m_loaded.store( true, std::memory_order_release );
+		m_load.m_worked = read_run_demo( files, slot, m_name, m_load.m_demo );
+		m_load.m_done.store( true, std::memory_order_release );
 	}
 
 	bool Replay::take( ) {
-		m_loader.join( );
-		m_loaded.store( false, std::memory_order_relaxed );
+		m_load.m_thread.join( );
+		m_load.m_done.store( false, std::memory_order_relaxed );
 
-		if( !m_load_worked ) {
-			m_load = { };
+		if( !m_load.m_worked ) {
+			m_load.m_demo = { };
 
 			return false;
 		}
 
-		use( m_load, m_slot );
-		m_load = { };
+		use( m_load.m_demo, m_slot );
+		m_load.m_demo = { };
 
 		return true;
 	}
@@ -565,10 +567,10 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::join_loader( ) {
-		if( m_loader.joinable( ) )
-			m_loader.join( );
+		if( m_load.m_thread.joinable( ) )
+			m_load.m_thread.join( );
 
-		m_loaded.store( false, std::memory_order_relaxed );
-		m_load = { };
+		m_load.m_done.store( false, std::memory_order_relaxed );
+		m_load.m_demo = { };
 	}
 }
