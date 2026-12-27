@@ -55,9 +55,11 @@ function Copy-Demos([string]$Data) {
     }
 }
 
-# each file of the game's folder with its size and time.
+# each file of the game's folder with its size and time, but the one the game writes itself.
 function Get-GameFiles {
+    $own = Join-Path $Game 'steam_appid.txt'
     Get-ChildItem -LiteralPath $Game -Recurse -File -Force |
+        Where-Object { $_.FullName -ne $own } |
         ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" }
 }
 

@@ -249,7 +249,9 @@ namespace p2sr::tests {
 
 			// frames until the loader has the level's pair, or the session goes on without it.
 			bool partner_reads( ) {
-				for( int wait = 0; wait < 5000 && !m_recorded.run_ready( ) && m_toasts.empty( ); ++wait ) {
+				const std::size_t said = m_toasts.size( );
+
+				for( int wait = 0; wait < 5000 && !m_recorded.run_ready( ) && m_toasts.size( ) == said; ++wait ) {
 					tick( 1 );
 					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
 				}
