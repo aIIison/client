@@ -409,6 +409,8 @@ namespace p2sr::recorded_partner {
 		// false when the game refuses to hold it where it fell.
 		bool recover( std::int32_t server_tick, const player_state_t& player );
 		bool lies_still( std::int32_t server_tick, const player_state_t& player ) noexcept;
+		bool waits_for_runner( std::int32_t server_tick );
+		bool own_part_gone( );
 		bool set_off( std::int32_t server_tick, const vector_t& at );
 		void leave_object( );
 		void take_up_object( std::int32_t tick, const vector_t& place, const vector_t& view );

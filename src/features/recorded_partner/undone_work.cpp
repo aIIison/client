@@ -103,6 +103,18 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	bool timed_for( const replay_demo_t& demo, const partner_outcome_t& outcome, std::int32_t tick ) noexcept {
+		const bool         pressed = outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::use;
+		const std::int32_t up      = pressed ? came_up( demo.m_presses, outcome.m_entity, outcome.m_tick ) : none;
+
+		if( up < 0 )
+			return false;
+
+		return std::any_of( demo.m_items.begin( ), demo.m_items.end( ), [ & ]( const body_item_t& item ) {
+			return item.m_until > tick && item.m_tick <= tick + door_ahead && moves_item( demo, item, { outcome.m_tick, up } );
+		} );
+	}
+
 	// what it put down for good at a tick isn't where it lay in the run: the number of that carry, -1 when nothing is
 	// wrong with it. what the runner took since is theirs.
 	std::int32_t Replay::undone_carry( const partner_outcome_t& outcome ) const {

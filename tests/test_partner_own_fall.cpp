@@ -558,6 +558,68 @@ namespace p2sr::tests {
 			       expect_tick( trip_target( 2, false ), 650, "for the runner's pair it goes back to" );
 		}
 
+		// it falls at a trip whose pair, a player's, isn't up. the run's runner walks along x, 20 a tick, ours is on it.
+		struct late_rig_t : fall_rig_t {
+			explicit late_rig_t( std::int32_t owner ) : fall_rig_t( late_run( owner ) ) {
+				m_runner.m_known = true;
+				runner_on( 620 );
+				play( 1000, released_on );
+				pair_up( false );
+			}
+
+			static vector_t way( std::int32_t tick ) {
+				return { static_cast< float >( tick - 600 ) * 20.0f, 3000.0f, 0.0f };
+			}
+
+			static replay_demo_t late_run( std::int32_t owner ) {
+				replay_demo_t demo = jump_run( );
+				demo.m_gates       = { pair_gate( "one", owner, 1, 610, 0.0f ), pair_gate( "two", owner, 2, 630, 1000.0f ) };
+				demo.m_items.push_back( item_at( body_item_kind_t::trip, 661, 661, 0, 1 ) );
+
+				if( owner == 1 ) {
+					demo.m_outcomes               = { outcome( 610, outcome_kind_t::portal, "", -1, { 0.0f, 500.0f, 0.0f } ) };
+					demo.m_outcomes[ 0 ].m_portal = 1;
+				}
+
+				for( std::int32_t tick = 600; tick < 700; ++tick )
+					demo.m_runner_moments.push_back( { tick, way( tick ), { }, false } );
+
+				return demo;
+			}
+
+			void runner_on( std::int32_t tick ) {
+				m_runner.m_position = way( tick );
+			}
+
+			void pair_up( bool up ) {
+				for( const std::int32_t portal : { 20, 21, 22, 23 } )
+					m_entities[ static_cast< std::size_t >( portal ) ].m_placed = up;
+			}
+		};
+
+		// it stays down while a late runner is still to bring what is missing, and sets off once that is there, or once
+		// they are as far as the run's and it still isn't. it doesn't wait for a thing of its own.
+		bool test_waits_for_late( ) {
+			late_rig_t brings( 2 );
+			brings.play( released_on + 1, released_on + 400 );
+			const bool waits = brings.fell( ) && brings.phase( ) == way_phase_t::none;
+			brings.pair_up( true );
+			const std::int32_t there = brings.play_to( way_phase_t::fades_out, released_on + 401, released_on + 500 );
+
+			late_rig_t comes( 2 );
+			comes.play( released_on + 1, released_on + 400 );
+			comes.runner_on( 665 );
+			const std::int32_t after = comes.play_to( way_phase_t::fades_out, released_on + 401, released_on + 500 );
+
+			late_rig_t         own( 1 );
+			const std::int32_t at_once = own.play_to( way_phase_t::fades_out, released_on + 1, released_on + 500 );
+
+			return expect( waits, "it gets up for what they are still to bring" ) &&
+			       expect_tick( there, released_on + 400 + settle_ticks, "with it there it sets off on" ) &&
+			       expect_tick( after, released_on + 400 + settle_ticks, "with them there it sets off on" ) &&
+			       expect_tick( at_once, sets_off_on, "for its own pair it sets off on" );
+		}
+
 		// where it goes back to with a pair of its own that is gone, shot at 610 and 630, which only the runner needs still.
 		std::int32_t kept_target( bool used ) {
 			replay_demo_t demo = kept_run( thing_kind_t::portals );
@@ -875,6 +937,7 @@ namespace p2sr::tests {
 		    { "partner own fall target carry", test_target_carry },
 		    { "partner own fall leaves object", test_leaves_object },
 		    { "partner own fall target pair", test_target_pair },
+		    { "partner own fall waits for late", test_waits_for_late },
 		    { "partner own fall target kept pair", test_target_kept_pair },
 		    { "partner own fall target moves", test_target_moves },
 		    { "partner own fall tries", test_tries },
