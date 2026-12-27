@@ -61,6 +61,7 @@ namespace p2sr::sandbox {
 		bool start_map( const char* map, bool practice );
 		bool load( const char* save, bool practice );
 		bool resume( const char* save );
+		bool practise_partner( );
 
 		// speedrun.com's answers from the test fixtures, or the made-up long
 		// board; a demo download that stays at 45% until it is cancelled.

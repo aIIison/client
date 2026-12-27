@@ -33,7 +33,7 @@ namespace p2sr::sandbox {
 		    "  --mods [id], --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
 		    "  --fullgame, --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish "
 		    "[state], --workshop-finish [state]\n"
-		    "  --practice [partner [state] [orange]] [takeover [state]], --demos, --workshop "
+		    "  --practice [partner [state] [orange]] [takeover [state]], --partner [needed|downloading|ready|missing], --demos, --workshop "
 		    "[empty|offline|download|voted|plain|white|delete|delete-game], "
 		    "--coop-lobby [screen], --session [practice] [place]\n"
 		    "  --pause [chambers|swap|swap-off|demo], --preflight, --chapter N, --gpu "
@@ -259,6 +259,11 @@ namespace p2sr::sandbox {
 			}
 		}
 
+		void read_partner( options_t& options, arguments_t& arguments ) {
+			options.m_partner = "needed";
+			arguments.take_one_of( { "needed", "downloading", "ready", "missing" }, options.m_partner );
+		}
+
 		// --workshop [empty|offline|download|voted|plain|white|delete|delete-game]: no maps, no Steam, a download that
 		// runs, a map with a thumbs down, one without a description and comments, white pictures, or Delete pressed on a map
 		// of the client's own or on one of the game's.
@@ -481,6 +486,7 @@ namespace p2sr::sandbox {
 		    { "--cm", 0, &read_cm },
 		    { "--fullgame-menu", 0, &read_fullgame_menu },
 		    { "--practice", 0, &read_practice },
+		    { "--partner", 0, &read_partner },
 		    { "--workshop", 0, &read_workshop },
 		    { "--loading", 0, &read_loading },
 		    { "--boot", 0, &read_boot },

@@ -21,6 +21,12 @@ namespace p2sr {
 	namespace {
 		template < auto function >
 		constexpr auto partner_callback = member_callback< &Client::coop, &CoopPart::m_recorded_partner, function >;
+
+		template < auto function >
+		constexpr auto sets_callback = member_callback< &Client::coop, &CoopPart::m_partner_sets, function >;
+
+		template < auto function >
+		constexpr auto session_callback = member_callback< &Client::coop, &CoopPart::m_partner_session, function >;
 	}
 
 	// -- the Fullgame screen --
@@ -73,6 +79,11 @@ namespace p2sr {
 		actions.m_demo_tick =
 		    member_callback< &Client::demos, &DemosPart::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
 		actions.m_open_url = []( void*, const char* url ) { return os::open_url( url ); };
+
+		// without the partner there is nobody to practise with.
+		if( m_client->coop( ).m_recorded_partner.installed( ) )
+			actions.m_practise_partner = menus_callback< &MenusPart::m_partner_screen,
+			                                             &partner_screen::PartnerScreen::open >;
 
 		return actions;
 	}
@@ -167,6 +178,35 @@ namespace p2sr {
 
 	bool MenusPart::start_solo_coop_run( const char* map, const char* ) {
 		return end_run_after( m_client->coop( ).start_solo_coop( map ) );
+	}
+
+	// -- the partner screen --
+
+	void MenusPart::install_partner_screen( ) {
+		if( !m_client->coop( ).m_recorded_partner.installed( ) )
+			return;
+
+		partner_screen::PartnerScreen::sources_t sources{ };
+		sources.m_ui     = &m_client->ui( );
+		sources.m_events = &m_client->events( );
+
+		partner_screen::actions_t& actions = sources.m_actions;
+		actions.m_context                  = m_client;
+
+		// the run's demos.
+		actions.m_state    = sets_callback< &partner_sets::PartnerSets::state >;
+		actions.m_level    = sets_callback< &partner_sets::PartnerSets::level >;
+		actions.m_download = sets_callback< &partner_sets::PartnerSets::download >;
+		actions.m_cancel   = sets_callback< &partner_sets::PartnerSets::cancel >;
+
+		// the run, and who plays which robot.
+		actions.m_blocked   = session_callback< &partner_session::PartnerSession::blocked >;
+		actions.m_start     = session_callback< &partner_session::PartnerSession::start >;
+		actions.m_robot     = partner_callback< &recorded_partner::RecordedPartner::player_robot >;
+		actions.m_set_robot = partner_callback< &recorded_partner::RecordedPartner::set_player_robot >;
+
+		m_client->require( m_partner_screen.install( sources ),
+		                   "the recorded partner's screen couldn't start: the UI refused its document or data" );
 	}
 
 	// -- the Practice screen --

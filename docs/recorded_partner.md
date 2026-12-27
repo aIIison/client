@@ -830,6 +830,9 @@ game yet: its own work undone, which only the unit tests cover.
 
 ### A full run
 
+The Full game screen opens `partner_screen::PartnerScreen` for All Main Courses: the player's robot, where the run starts,
+the download of its demos (`partner_sets/`) and Start.
+
 `partner_session::PartnerSession` plays Cooperative: All Main Courses level after level, out of challenge mode. It is
 practice alone: the fullgame timer is off meanwhile, and nothing of the player's saved coop progress is written.
 
@@ -925,10 +928,10 @@ elsewhere, never in the way.
 - **`tests/game/partner_off_recording.ps1`**: a player who does something else: absent, in the way, in
   place but not shooting.
 - **`tests/game/amc_session.ps1`**: a full run's parts, one hidden game each: starts, the first hub visit, the Hub 5
-  skip, Course 1 with a driven player, going on after a savestate, a restart or a pick, and a coop lobby, an invite and a
-  match session during the run. None of those three is real: `p2sr_test_lobby host|invite|session|off` stands in. It takes a folder with the
-  run's demos. `p2sr_test_full_run <map> <blue|orange> [drive]` starts a session in test mode, and `p2sr_status` shows
-  it.
+  skip, Course 1 with a driven player, going on after a savestate, a restart or a pick, a start from the partner
+  screen, and a coop lobby, an invite and a match session during the run. None of those three is real:
+  `p2sr_test_lobby host|invite|session|off` stands in. It takes a folder with the run's demos. `p2sr_test_full_run
+  <map> <blue|orange> [drive]` starts a session in test mode, and `p2sr_status` shows it.
 - **`tests/game/partner_*.cfg`, `recorded_partner_*.cfg`**: one case each, what to expect at the top.
 - **A person playing it** is the only test of how it feels.
 

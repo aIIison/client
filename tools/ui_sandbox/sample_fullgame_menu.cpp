@@ -393,6 +393,8 @@ namespace p2sr::sandbox {
 		sources.m_actions.m_play_demo = &play_demo;
 		sources.m_actions.m_open_url  = &open_url;
 
+		sources.m_actions.m_practise_partner = member_callback< &SampleFullgameMenu::practise_partner >;
+
 		return m_screen.install( sources );
 	}
 
@@ -644,6 +646,10 @@ namespace p2sr::sandbox {
 	bool SampleFullgameMenu::load( const char* save, bool practice ) {
 		return say( m_ui, practice ? "The game would switch to practice and load %s now" : "The game would load %s now",
 		            save );
+	}
+
+	bool SampleFullgameMenu::practise_partner( ) {
+		return say( m_ui, "The client would open %s now", "Practise with a recorded partner" );
 	}
 
 	bool SampleFullgameMenu::resume( const char* save ) {

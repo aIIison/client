@@ -55,6 +55,7 @@ src/
     viewsnaps/         viewsnap routes: files, editor, page and the routes we ship
     practice/          practice tools, and the Practice screen with its Takeover block
     recorded_partner/  a coop partner replayed from a demo
+    partner_screen/    the screen that starts a full coop run with a recorded partner, and downloads its demos
     partner_session/   a full coop run with a recorded partner, level after level
     takeover/          taking over from a recorded run: its points, playing up to one, the handover
     coop/              the link between two clients, the lobby, host swap, robot switch, chat

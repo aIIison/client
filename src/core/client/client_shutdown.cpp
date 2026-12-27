@@ -187,6 +187,7 @@ namespace p2sr {
 		// browser.
 		demos( ).m_cm_watch.remove( );
 		demos( ).m_playback.remove( );
+		menus( ).m_partner_screen.remove( );
 		menus( ).m_fullgame_menu.remove( );
 		menus( ).m_practice.remove( );
 		menus( ).m_workshop_page.remove( );
