@@ -103,7 +103,7 @@ try {
     $running.Close()
 
     # what an update by the client itself adds goes with the rest.
-    foreach ($file in 'install.ps1', 'ui/new.html', 'mods/new/mod.json', 'update/backup/p2sr.exe') { New-TestFile (Join-Path $client $file) }
+    foreach ($file in 'install.ps1', 'ui/new.html', 'mods/new/mod.json', 'splash/new.mp4', 'update/backup/p2sr.exe') { New-TestFile (Join-Path $client $file) }
     Assert-That ((Invoke-Silently $uninstaller) -eq 0) 'the uninstaller failed'
 
     # the uninstaller deletes itself last, from a copy that outlives it for a moment.

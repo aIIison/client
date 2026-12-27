@@ -63,9 +63,10 @@ namespace p2sr::instant_restart {
 		bool ( *m_set_view )( void* context, std::int32_t player, const vector_t& angles );
 		bool ( *m_set_commands )( void* context, std::int32_t player, command_source_fn_t source, void* own );
 
-		// a console command, the picture's fade after a load, the picture held on screen while the game runs on, and a
-		// word to the player.
+		// a console command, one that fades the sound, the picture's fade after a load, the picture held on screen while
+		// the game runs on, and a word to the player.
 		run_command_fn_t m_run;
+		run_command_fn_t m_fade_sound;
 		void ( *m_fade_in )( void* context );
 		void ( *m_hold_picture )( void* context, bool held );
 		void ( *m_notice )( void* context, const char* text );

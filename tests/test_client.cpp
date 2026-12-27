@@ -116,7 +116,12 @@ namespace p2sr::tests {
 			const bool           told   = client->startup( { folder.c_str( ), false, false } ) && waiting_toasts( ) == toasts + 1;
 			client->shutdown( );
 
-			return told;
+			// under the startup film every toast waits, also the ones from before it was known.
+			UiBackend::instance( ).hold_toasts( true );
+			const bool held = waiting_toasts( ) == 0;
+			UiBackend::instance( ).hold_toasts( false );
+
+			return told && held && waiting_toasts( ) == toasts + 1;
 		}
 
 		// a client starts only with a user data folder, creates it, lists

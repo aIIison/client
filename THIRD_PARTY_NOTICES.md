@@ -26,6 +26,7 @@ in the files named in each section.
 | srconfigs viewsnap routes (data) | commit `e27e63b` | `src/features/viewsnaps/base/` | Unlicense (public domain) |
 | Chamber pictures (images) | supplied 2026-11 | `src/ui/theme/chambers/` | Portal 2 screenshots: content by Valve, not under the GPL |
 | Run saves (data) | Vault Save (Mlugg), Container Ride Save (Canteven) | fetched by `scripts/lib/run_saves.ps1`, never committed; ships as `saves/` | save files from speedrun.com's Portal 2 resources, approved for runs |
+| Startup film (video, sound) | made for the client, 2026-12 | fetched by `scripts/lib/startup_film.ps1`, never committed; ships as `splash/` | shows models and plays sounds of Portal 2: content by Valve, not under the GPL |
 
 To update a library, download the new official archive, verify it the same way, replace the
 folder's files with the same selection, and update its section here.

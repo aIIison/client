@@ -1,5 +1,6 @@
 #include "relaunch.h"
 
+#include "process_windows.h"
 #include "text_windows.h"
 #include "user_data.h"
 
@@ -42,7 +43,7 @@ namespace p2sr::os {
 
 	bool relaunch_after_exit( std::uint32_t& id, std::string& problem ) {
 		const std::wstring path         = variable( boot_path_variable );
-		std::wstring       command_line = variable( boot_command_line_variable );
+		const std::wstring command_line = variable( boot_command_line_variable );
 		if( path.empty( ) || command_line.empty( ) ) {
 			problem = "the game wasn't started through p2sr.exe";
 			return false;
@@ -54,36 +55,16 @@ namespace p2sr::os {
 		std::swprintf( own, sizeof( own ) / sizeof( own[ 0 ] ), L"%lu", GetCurrentProcessId( ) );
 		SetEnvironmentVariableW( wait_variable, own );
 
-		// the game's own window state, as run_updated gives its new p2sr.exe.
-		STARTUPINFOW current{ };
-		GetStartupInfoW( &current );
-		STARTUPINFOW startup{ };
-		startup.cb          = sizeof( startup );
-		startup.dwFlags     = current.dwFlags & STARTF_USESHOWWINDOW;
-		startup.wShowWindow = current.wShowWindow;
-
-		// out of a job that ends with this process (an updated p2sr.exe's
-		// parent holds one), where the job allows it.
-		PROCESS_INFORMATION process{ };
-
-		BOOL started = CreateProcessW( path.c_str( ), command_line.data( ), nullptr, nullptr, FALSE,
-		                               CREATE_BREAKAWAY_FROM_JOB, nullptr, nullptr, &startup, &process );
-		if( !started && GetLastError( ) == ERROR_ACCESS_DENIED )
-			started = CreateProcessW( path.c_str( ), command_line.data( ), nullptr, nullptr, FALSE, 0, nullptr, nullptr,
-			                          &startup, &process );
-
-		const DWORD error = started ? ERROR_SUCCESS : GetLastError( );
+		DWORD       process{ };
+		const DWORD error = start_process( path, command_line, process );
 		SetEnvironmentVariableW( wait_variable, nullptr );
 
-		if( !started ) {
+		if( error != ERROR_SUCCESS ) {
 			problem = "p2sr.exe couldn't start: " + system_error_text( error );
 			return false;
 		}
 
-		id = process.dwProcessId;
-		CloseHandle( process.hThread );
-		CloseHandle( process.hProcess );
-
+		id = process;
 		return true;
 	}
 

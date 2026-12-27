@@ -3,6 +3,7 @@
 #include <RmlUi/Core.h>
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 // the UiBackend's commands: what Ui queues on any thread, and running them on
@@ -87,6 +88,28 @@ namespace p2sr {
 		return take_back( m_commands, adds, belongs );
 	}
 
+	void UiBackend::hold_toasts( bool held ) {
+		std::vector< ui_command_t > toasts;
+		const auto                  stays = []( const ui_command_t& queued ) { return queued.m_kind != ui_command_t::kind_t::toast; };
+
+		{
+			const std::lock_guard lock{ m_command_mutex };
+			m_toasts_wait = held;
+
+			if( held ) {
+				// the ones that no frame has shown yet wait too.
+				const auto first = std::stable_partition( m_commands.begin( ), m_commands.end( ), stays );
+				std::move( first, m_commands.end( ), std::back_inserter( m_waiting_toasts ) );
+				m_commands.erase( first, m_commands.end( ) );
+			}
+			else
+				toasts.swap( m_waiting_toasts );
+		}
+
+		for( ui_command_t& toast : toasts )
+			queue( std::move( toast ) );
+	}
+
 	void UiBackend::queue( ui_command_t command ) {
 		// the model's events still queued for the game thread are dropped
 		// from now on (run_events), whether or not the command fits.
@@ -95,6 +118,11 @@ namespace p2sr {
 
 		{
 			const std::lock_guard lock{ m_command_mutex };
+
+			if( command.m_kind == ui_command_t::kind_t::toast && m_toasts_wait ) {
+				m_waiting_toasts.push_back( std::move( command ) );
+				return;
+			}
 
 			// nobody drains the queue: drop it.
 			if( m_commands.size( ) >= max_queued_commands ) {

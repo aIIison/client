@@ -27,6 +27,10 @@ namespace p2sr {
 		// how many entries the frame and bar logs put on a line.
 		constexpr std::size_t entries_per_line{ 10 };
 
+		// a second or two before the menu, or a resumed map, is there: what the start or the load has reached by then.
+		constexpr std::int32_t nearly_started_percent{ 92 };
+		constexpr std::int32_t nearly_loaded_percent{ 50 };
+
 		double milliseconds( std::int64_t microseconds ) noexcept {
 			return static_cast< double >( microseconds ) / 1000.0;
 		}
@@ -96,12 +100,20 @@ namespace p2sr {
 		load_listener_t listener{ };
 
 		listener.m_started  = loading_callback< &LoadingPart::load_started >;
-		listener.m_progress = loading_callback< &LoadingPart::m_loading, &loading::LoadingScreen::progress >;
+		listener.m_progress = loading_callback< &LoadingPart::load_progress >;
 		listener.m_finished = loading_callback< &LoadingPart::load_finished >;
 		listener.m_context  = m_client;
 
 		m_client->require( m_load_hooks.install( m_client->events( ) ) && m_load_hooks.add_listener( listener ),
 		                   "the load hooks couldn't start: the loading screen is off" );
+	}
+
+	// a stage of a level's load: the loading screen's bar and the startup film.
+	void LoadingPart::load_progress( std::int32_t stage ) {
+		m_loading.progress( stage );
+
+		if( m_splash_waits && loading::stage_percent( stage, true, 0 ) >= nearly_loaded_percent )
+			prepare_splash_end( );
 	}
 
 	// the loading screen covers the load, or the stock one draws.
@@ -269,10 +281,16 @@ namespace p2sr {
 		    false, ( std::string{ "the game's startup picture stays: " } + m_startup_picture.problem( ) ).c_str( ) );
 	}
 
-	// an engine start-up stage on the main thread: the startup picture's redirect and the boot screen's bar.
+	// an engine start-up stage on the main thread: the startup picture's redirect, the boot screen's bar and the startup
+	// film.
 	void LoadingPart::startup_stage( const char* stage ) {
 		m_startup_picture.stage( stage );
 		m_boot.stage( stage );
+
+		// the menu is next, unless a restart goes back to a map.
+		const bool to_map = m_resumed && game_restart::plan( m_resume ).m_action == game_restart::action_t::start_map;
+		if( !to_map && loading::boot_stage_percent( stage, 0 ) >= nearly_started_percent )
+			prepare_splash_end( );
 
 		// the picture is drawn: say how it went.
 		if( std::strcmp( stage, startup_picture_end ) != 0 )

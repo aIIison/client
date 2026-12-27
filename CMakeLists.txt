@@ -39,6 +39,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(P2SR_AREAS
   os
   boot
+  splash
   util
   util/memory
   core
@@ -187,6 +188,17 @@ else()
   target_link_libraries(p2sr PRIVATE ${CMAKE_DL_LIBS})
 endif()
 
+# the startup film (src/splash/). whatever Windows has to have for it is only this program's: p2sr.exe starts without.
+if(WIN32)
+  add_executable(p2sr_splash ${P2SR_SPLASH_SOURCES})
+  p2sr_configure_target(p2sr_splash)
+  set_target_properties(p2sr_splash PROPERTIES WIN32_EXECUTABLE ON)
+  target_compile_options(p2sr_splash PRIVATE /guard:cf)
+  target_link_options(p2sr_splash PRIVATE /guard:cf)
+  target_link_libraries(p2sr_splash PRIVATE d3d11 dcomp dxgi mf mfplat mfreadwrite mfuuid xaudio2)
+  target_sources(p2sr_splash PRIVATE src/boot/p2sr.rc)
+endif()
+
 add_executable(ui_sandbox ${P2SR_UI_SANDBOX_SOURCES})
 p2sr_configure_target(ui_sandbox)
 target_link_libraries(ui_sandbox PRIVATE p2sr_core_lib)
@@ -326,6 +338,7 @@ add_executable(p2sr_tests
   tests/test_colour_picker.cpp
   tests/test_menu_screen.cpp
   tests/test_player_card.cpp
+  tests/test_startup_film.cpp
   tests/test_display.cpp
   tests/test_mods.cpp
   tests/test_mod_ids.cpp

@@ -291,6 +291,9 @@ namespace p2sr {
 	}
 
 	bool UiBackend::push_input( const os::input_event_t& event ) noexcept {
+		if( m_covered.load( std::memory_order_relaxed ) )
+			return true;
+
 		// a screen opening or closing right after a press sounds.
 		if( event.m_kind == os::input_kind_t::key_down || event.m_kind == os::input_kind_t::mouse_down )
 			m_sounds.note_press( ui_clock( ) );

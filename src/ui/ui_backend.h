@@ -350,6 +350,14 @@ namespace p2sr {
 			m_shortcut_listener.store( listener, std::memory_order_release );
 		}
 
+		// something outside the game covers it: what the player presses is not for the game.
+		void set_covered( bool covered ) noexcept {
+			m_covered.store( covered, std::memory_order_relaxed );
+		}
+
+		// toasts wait until they can be seen.
+		void hold_toasts( bool held );
+
 		// a load's presents: until trace_presents( nullptr ), every frame records whether the screen with this
 		// id was drawn on it fully opaque. game thread; the stats can be read at any time.
 		void            trace_presents( const char* screen ) noexcept;
@@ -657,8 +665,10 @@ namespace p2sr {
 		void        probe_screen( const screen_t& screen, const std::string& click, std::string& report );
 
 		std::mutex                  m_frame_mutex;    // held while a frame runs
-		std::mutex                  m_command_mutex;  // guards m_commands
+		std::mutex                  m_command_mutex;  // guards the next four
 		std::vector< ui_command_t > m_commands;
+		std::vector< ui_command_t > m_waiting_toasts;
+		bool                        m_toasts_wait{ };
 		std::atomic_bool            m_has_commands{ };
 
 		std::atomic< key_listener_fn_t > m_shortcut_listener{ };
@@ -680,6 +690,7 @@ namespace p2sr {
 		std::atomic< std::int32_t >  m_open_screens{ };
 		std::atomic< std::uint32_t > m_warnings{ };
 		std::atomic_bool             m_hud_visible{ true };
+		std::atomic_bool             m_covered{ };
 
 		// trace_presents: the screen's id is written only while disarmed.
 		PresentTrace m_present_trace;

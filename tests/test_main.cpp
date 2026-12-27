@@ -88,6 +88,7 @@ namespace p2sr::tests {
 		    colour_picker_tests,
 		    menu_screen_tests,
 		    player_card_tests,
+		    startup_film_tests,
 		    display_tests,
 		    mods_tests,
 		    mod_ids_tests,

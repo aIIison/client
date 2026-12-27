@@ -22,6 +22,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/core/client/import_part.cpp
   src/core/client/loading_part.cpp
   src/core/client/loading_restart.cpp
+  src/core/client/loading_splash.cpp
   src/core/client/menus_browser.cpp
   src/core/client/menus_commands.cpp
   src/core/client/menus_console.cpp

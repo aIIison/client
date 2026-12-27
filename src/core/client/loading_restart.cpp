@@ -16,6 +16,7 @@
 #include "restart_cover.h"
 #include "run_part.h"
 #include "settings_part.h"
+#include "splash.h"
 #include "ui.h"
 #include "ui_backend.h"
 
@@ -181,20 +182,34 @@ namespace p2sr {
 
 		early_log( "[p2sr] restart: switching %s instant savestates", instant ? "to" : "away from" );
 
-		// the switching screen fades in first; its frame becomes the cover's picture.
 		m_switch_instant = instant;
 		m_switch_seconds = 0.0f;
 
-		if( m_switching.open( switching_caption( instant ) ) &&
-		    m_client->events( ).add_listener< frame_event_t >( loading_callback< &LoadingPart::switch_frame >,
-		                                                       m_client ) ) {
-			m_switch_step = switch_step_t::fading;
+		if( !m_client->events( ).add_listener< frame_event_t >( loading_callback< &LoadingPart::switch_frame >,
+		                                                        m_client ) )
+			return launch_restart( instant, { } );
+
+		// the startup film goes on from this game to the next.
+		if( start_splash( ) ) {
+			m_switch_step = switch_step_t::filming;
 			return true;
 		}
 
-		// without it the game quits at once.
+		return open_switching( );
+	}
+
+	// without the film the switching screen fades in first; its frame becomes the cover's picture.
+	bool LoadingPart::open_switching( ) {
+		if( m_switching.open( switching_caption( m_switch_instant ) ) ) {
+			m_switch_step    = switch_step_t::fading;
+			m_switch_seconds = 0.0f;
+			return true;
+		}
+
+		// without that one the game quits at once.
 		m_switching.close( );
-		return launch_restart( instant, { } );
+		stop_switching( );
+		return launch_restart( m_switch_instant, { } );
 	}
 
 	// a step that doesn't come within its time goes on without it.
@@ -202,6 +217,9 @@ namespace p2sr {
 		m_switch_seconds += event.m_frame_time;
 
 		switch( m_switch_step ) {
+		case switch_step_t::filming:
+			wait_for_splash( );
+			return;
 		case switch_step_t::fading:
 			save_switch_picture( );
 			return;
@@ -215,6 +233,23 @@ namespace p2sr {
 			stop_switching( );
 			return;
 		}
+	}
+
+	void LoadingPart::wait_for_splash( ) {
+		const bool covers = os::splash_covers( );
+		if( !covers && !os::splash_plays( ) ) {
+			early_log( "[p2sr] restart: the startup film can't play" );
+			open_switching( );
+			return;
+		}
+
+		if( !covers && m_switch_seconds < cover_seconds )
+			return;
+
+		early_log( "[p2sr] restart: %s", covers ? "the startup film covers this game" : "no startup film after 3 s" );
+
+		stop_switching( );
+		launch_restart( m_switch_instant, { } );
 	}
 
 	// once the switching screen is in, its next frame is saved.
@@ -290,11 +325,14 @@ namespace p2sr {
 			stop_switching( );
 			m_switch_step = switch_step_t::none;
 			m_switching.close( );
+			os::close_splash( );
+			m_client->run_command( "soundfade 100 0 0 0.2" );
 			m_client->ui( ).toast( ( "The game couldn't restart: " + problem ).c_str( ), toast_t::warning );
 			return false;
 		}
 
-		// it did: say so.
+		// it did: a startup film goes on over the next game. say so.
+		os::hand_over_splash( process );
 		early_log( "[p2sr] restart: p2sr (process %u) starts the game again %s instant savestates once this one "
 		           "has closed",
 		           static_cast< unsigned >( process ), instant ? "with" : "without" );
@@ -376,8 +414,8 @@ namespace p2sr {
 
 		// Practice goes back to the spot once the map runs.
 		if( started && place )
-			m_client->events( ).add_listener< level_start_event_t >( loading_callback< &LoadingPart::resume_place >,
-			                                                         m_client );
+			m_placing = m_client->events( ).add_listener< level_start_event_t >(
+			    loading_callback< &LoadingPart::resume_place >, m_client );
 
 		return started;
 	}
@@ -466,7 +504,9 @@ namespace p2sr {
 		events.remove_listener< level_start_event_t >( loading_callback< &LoadingPart::resume_place >, m_client );
 		m_resume_frames = 0;
 
-		if( !events.add_listener< frame_event_t >( loading_callback< &LoadingPart::resume_place_frame >, m_client ) )
+		m_placing = events.add_listener< frame_event_t >( loading_callback< &LoadingPart::resume_place_frame >,
+		                                                  m_client );
+		if( !m_placing )
 			m_client->ui( ).toast( "Restarted at the map's start: you couldn't be put back where you were",
 			                       toast_t::warning );
 	}
@@ -484,6 +524,8 @@ namespace p2sr {
 
 		m_client->events( ).remove_listener< frame_event_t >( loading_callback< &LoadingPart::resume_place_frame >,
 		                                                      m_client );
+
+		m_placing = false;
 
 		// how it went.
 		const char* outcome = "the players are back where they were";

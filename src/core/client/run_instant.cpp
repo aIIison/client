@@ -5,6 +5,7 @@
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
+#include "loading_part.h"
 #include "part_callbacks.h"
 #include "practice/practice.h"
 #include "savestates/savestates.h"
@@ -58,6 +59,7 @@ namespace p2sr {
 
 		// what the player sees of it.
 		sources.m_run          = member_callback< &Client::run_command >;
+		sources.m_fade_sound   = loading_callback< &LoadingPart::fade_sound >;
 		sources.m_fade_in      = member_callback< &Client::ui, &Ui::fade_in_picture >;
 		sources.m_hold_picture = member_callback< &Client::ui, &Ui::hold_picture >;
 		sources.m_notice       = &show_toast< toast_t::warning >;
