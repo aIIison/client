@@ -1152,8 +1152,12 @@ The fields in `server.so`'s data maps are in [entity_fields.md](entity_fields.md
   - on a physics prop (#914, `tests/game/recorded_partner_drops.cfg`): the partner's dropped
     cube on Lasers followed the run's recorded path each tick and came to rest where the run's
     did, within 0.1 units.
-  - Linux: static only. Slot 114 and the fields are the ones the player's teleport already uses
-    there; nothing new to port.
+- **Linux (#2013):** `tests/game/teleport.ps1` turned cheats off after entering Practice, which
+  enables them. The first move was refused. With cheats on, the server reported a move to
+  100 200 300 and `getpos` confirmed x and y within 0.01 units.
+  In `tests/game/recorded_partner_drops.cfg` the first cube on Lasers followed the recorded
+  path from tick 639 to 686 and rested within 0.1 units at tick 705. The partner then waited
+  for the other player's portals, so this run checked only the first drop.
 
 ### `IVEngineClient::WorldToScreenMatrix` (37) (#91)
 

@@ -411,7 +411,10 @@ logged in the running game.
   pops).
 - **Confidence:** observed on Windows and on Linux (statically).
 - **Status:** Windows verified statically; not yet seen in the game (the maintainer checks by
-  hand, #177). Linux verified statically (#179); not run in the game there.
+  hand, #177). Linux's stack slots were verified statically (#179). In the Linux game,
+  `tests/game/menu_cursor.ps1` confirmed that SDL showed the cursor and released the mouse in
+  the main menu, pause menu and trigger editor, then hid it and held the mouse in the level
+  (#2010, #2013). The stack alone cannot change SDL's cursor, as described above.
 - **Risks:** a game update that reorders `IInputStackSystem`, or a context the game pushes
   after start-up (it would sit above ours and win while enabled). Without the interface the
   cursor stays the game's and `p2sr_status` says why; it never crashes the game.
