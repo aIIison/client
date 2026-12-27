@@ -99,12 +99,12 @@ namespace p2sr::recorded_partner {
 		vector_t           view{ };
 
 		if( view_at( m_demo.m_commands, m_demo.m_moments, lag, track( ), view ) ) {
-			m_idle_run = idle_view( view );
-			m_idle_now = m_idle_run;
+			m_view.m_idle_run = idle_view( view );
+			m_view.m_idle_now = m_view.m_idle_run;
 		}
 
-		m_idling      = true;
-		m_idle_easing = 0;
+		m_view.m_idling      = true;
+		m_view.m_idle_easing = 0;
 	}
 
 	// -- savestates --

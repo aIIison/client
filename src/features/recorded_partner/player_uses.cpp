@@ -610,7 +610,7 @@ namespace p2sr::recorded_partner {
 		if( m_fell == body_reason_t::none )
 			hold_view( );
 
-		m_way.m_left_view = m_idle_now;
+		m_way.m_left_view = m_view.m_idle_now;
 
 		return begin_way( server_tick, at );
 	}

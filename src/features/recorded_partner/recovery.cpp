@@ -85,14 +85,14 @@ namespace p2sr::recorded_partner {
 		m_ended              = false;
 		m_recovery.m_off_end = false;
 
-		m_fell         = body_reason_t::none;
-		m_asked        = -1.0;
-		m_floored      = false;
-		m_floorless    = 0;
-		m_stand_tie    = -1;
-		m_placed_known = false;
-		m_idling       = false;
-		m_idle_easing  = 0;
+		m_fell               = body_reason_t::none;
+		m_asked              = -1.0;
+		m_floored            = false;
+		m_floorless          = 0;
+		m_stand_tie          = -1;
+		m_placed_known       = false;
+		m_view.m_idling      = false;
+		m_view.m_idle_easing = 0;
 
 		// a button the run holds there was pressed before it.
 		const demos::demo_usercmd_t* there = demos::usercmd_at( m_demo.m_commands, target );

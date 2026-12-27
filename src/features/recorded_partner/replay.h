@@ -7,6 +7,7 @@
 #include "demo_files/demo_gates.h"
 #include "demo_files/demo_usercmds.h"
 #include "demos/demo_values.h"
+#include "drawn_view.h"
 #include "events.h"
 #include "game_state.h"
 #include "live_game.h"
@@ -877,10 +878,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_given_server{ -1 };
 		std::int32_t m_newest_server{ -1 };
 
-		// the view: the server tick it last moved on from, by how many ticks, and the seconds since.
-		std::int32_t m_view_tick{ -1 };
-		std::int32_t m_view_step{ 1 };
-		float        m_view_since{ };
+		drawn_view_t m_view;
 
 		// placements further than jump_reach; the last one was, not yet seen by hold_objects.
 		std::uint32_t m_jumps{ };
@@ -950,12 +948,6 @@ namespace p2sr::recorded_partner {
 		vector_t       m_runner_before{ };   // where they were at the last follow
 		bool           m_runner_before_known{ };
 
-		// the idle view: the run's where it stands, the one while standing, and the ticks left easing back.
-		vector_t     m_idle_run{ };
-		vector_t     m_idle_now{ };
-		bool         m_idling{ };
-		std::int32_t m_idle_easing{ };
-
 		// -- how far the run's lists are played --
 
 		// each: the next one, and the run's tick they were played to.
@@ -981,12 +973,7 @@ namespace p2sr::recorded_partner {
 		own_portal_t m_own_portals[ 2 ]{ };  // where our game last placed the player's own, since the level started
 		bool         m_swap_portals{ };
 
-		// a shot waiting for the other player to be through its pair (going_into): the run's tick of its command,
-		// the command, and the run's tick it is fired at (-1 still waiting).
-		std::int32_t     m_shot_from{ -1 };
-		player_command_t m_shot{ };
-		std::int32_t     m_shot_fire{ -1 };
-		std::int32_t     m_shot_decided{ -1 };  // the run's tick last decided for: a batch's older commands come again
+		waiting_shot_t m_shot;
 
 		// -- the demo being read, taken on the game thread --
 

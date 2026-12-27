@@ -94,7 +94,7 @@ namespace p2sr::recorded_partner {
 		// the ticks it was followed to.
 		m_last_tick     = -1;
 		m_newest_server = -1;
-		m_view_tick     = -1;
+		m_view.m_tick   = -1;
 		forget_commands( );
 
 		// the run's signals, drops and outcomes.
@@ -142,12 +142,12 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::forget_commands( ) {
-		m_command_tick = -1;
-		m_given_tick   = -1;
-		m_given_server = -1;
-		m_shot_from    = -1;
-		m_shot_fire    = -1;
-		m_shot_decided = -1;
+		m_command_tick   = -1;
+		m_given_tick     = -1;
+		m_given_server   = -1;
+		m_shot.m_from    = -1;
+		m_shot.m_fire    = -1;
+		m_shot.m_decided = -1;
 	}
 
 	// -- a level starts --
@@ -159,7 +159,7 @@ namespace p2sr::recorded_partner {
 		// its commands, shots, view, signals and drops are all still to come.
 		forget_commands( );
 		m_newest_server = -1;
-		m_view_tick     = -1;
+		m_view.m_tick   = -1;
 		m_signal_tick   = -1;
 		m_next_signal   = 0;
 		m_drop_tick     = -1;
@@ -237,8 +237,8 @@ namespace p2sr::recorded_partner {
 		for( test_hold_t& hold : m_holds )
 			hold.m_state = { };
 
-		m_idling      = false;
-		m_idle_easing = 0;
+		m_view.m_idling      = false;
+		m_view.m_idle_easing = 0;
 
 		// how far off its run it was.
 		m_placed_known = false;
@@ -618,20 +618,20 @@ namespace p2sr::recorded_partner {
 		// after its run's end only its way back has one.
 		if( m_ended ) {
 			if( m_way.m_phase != way_phase_t::none && m_sources.m_set_view )
-				m_sources.m_set_view( m_sources.m_context, m_slot, m_idle_now );
+				m_sources.m_set_view( m_sources.m_context, m_slot, m_view.m_idle_now );
 
 			return -1.0;
 		}
 
 		// did the server send a new position?
-		if( server_tick != m_view_tick ) {
-			m_view_step  = m_view_tick >= 0 ? std::clamp( server_tick - m_view_tick, 1, max_step ) : 1;
-			m_view_tick  = server_tick;
-			m_view_since = 0.0f;
+		if( server_tick != m_view.m_tick ) {
+			m_view.m_step  = m_view.m_tick >= 0 ? std::clamp( server_tick - m_view.m_tick, 1, max_step ) : 1;
+			m_view.m_tick  = server_tick;
+			m_view.m_since = 0.0f;
 		}
 
 		// this frame is drawn about a frame's time after the last.
-		m_view_since += frame_time;
+		m_view.m_since += frame_time;
 
 		const double drawn = view_tick( player_tick( server_tick ) );
 		vector_t     view{ };
@@ -646,12 +646,12 @@ namespace p2sr::recorded_partner {
 	}
 
 	double Replay::view_tick( std::int32_t now ) const {
-		const double drawn = drawn_tick( now, m_view_step, m_view_since );
+		const double drawn = drawn_tick( now, m_view.m_step, m_view.m_since );
 
 		// the runner's own screen showed their mouse at once, a step before the player drawn, but no portal the
 		// player isn't through yet.
 		if( m_own_view ) {
-			const double own  = drawn + static_cast< double >( m_view_step );
+			const double own  = drawn + static_cast< double >( m_view.m_step );
 			const auto   last = static_cast< std::int32_t >( std::ceil( own ) );
 
 			return std::min( own, static_cast< double >( next_trip( now, last ) ) );
@@ -681,40 +681,40 @@ namespace p2sr::recorded_partner {
 	void Replay::idle( bool standing, std::int32_t tick, const player_state_t& player ) {
 		// once it goes on, its view eases back to the run's.
 		if( !standing ) {
-			if( m_idling )
-				m_idle_easing = view_apart( m_idle_now, m_idle_run ) > idle_turn ? idle_ease : 0;
-			else if( m_idle_easing > 0 )
-				--m_idle_easing;
+			if( m_view.m_idling )
+				m_view.m_idle_easing = view_apart( m_view.m_idle_now, m_view.m_idle_run ) > idle_turn ? idle_ease : 0;
+			else if( m_view.m_idle_easing > 0 )
+				--m_view.m_idle_easing;
 
-			m_idling = false;
+			m_view.m_idling = false;
 			return;
 		}
 
 		// it just stopped: from the run's view there.
-		if( !m_idling ) {
-			if( !view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), tick, m_idle_run ) )
+		if( !m_view.m_idling ) {
+			if( !view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), tick, m_view.m_idle_run ) )
 				return;
 
-			m_idle_now    = m_idle_run;
-			m_idling      = true;
-			m_idle_easing = 0;
+			m_view.m_idle_now    = m_view.m_idle_run;
+			m_view.m_idling      = true;
+			m_view.m_idle_easing = 0;
 		}
 
 		const bool     watching = m_watched.m_known && apart( m_watched.m_position, player.m_position ) <= idle_watch_reach;
-		const vector_t wanted   = watching ? facing( player.m_position, m_watched.m_position ) : m_idle_run;
+		const vector_t wanted   = watching ? facing( player.m_position, m_watched.m_position ) : m_view.m_idle_run;
 
-		m_idle_now = turned_toward( m_idle_now, wanted, idle_turn );
+		m_view.m_idle_now = turned_toward( m_view.m_idle_now, wanted, idle_turn );
 	}
 
 	vector_t Replay::idle_view( const vector_t& run ) const noexcept {
-		if( m_idling )
-			return m_idle_now;
+		if( m_view.m_idling )
+			return m_view.m_idle_now;
 
-		if( m_idle_easing <= 0 )
+		if( m_view.m_idle_easing <= 0 )
 			return run;
 
-		return view_between( run, m_idle_now,
-		                     static_cast< float >( m_idle_easing ) / static_cast< float >( idle_ease ) );
+		return view_between( run, m_view.m_idle_now,
+		                     static_cast< float >( m_view.m_idle_easing ) / static_cast< float >( idle_ease ) );
 	}
 
 	// -- its commands --
@@ -733,7 +733,7 @@ namespace p2sr::recorded_partner {
 		// bounce on repulsion gel) and looks where it looked.
 		if( m_fell != body_reason_t::none || m_way.m_phase != way_phase_t::none ) {
 			command           = { };
-			command.m_angles  = m_idle_now;
+			command.m_angles  = m_view.m_idle_now;
 			command.m_buttons = way_buttons( );
 			return true;
 		}
@@ -770,7 +770,7 @@ namespace p2sr::recorded_partner {
 		// a shot or use aims as in the run and ends the easing back (a portal
 		// fired right after a wait landed elsewhere).
 		if( ( command.m_buttons & fire_buttons ) != 0 )
-			m_idle_easing = 0;
+			m_view.m_idle_easing = 0;
 		else
 			command.m_angles = idle_view( command.m_angles );
 

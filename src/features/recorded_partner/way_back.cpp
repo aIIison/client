@@ -120,12 +120,12 @@ namespace p2sr::recorded_partner {
 		m_way.m_at = place_at( m_demo, m_way.m_target );
 
 		if( m_way.m_turned ) {
-			m_way.m_at = m_way.m_left;
-			m_idle_now = m_way.m_left_view;
+			m_way.m_at        = m_way.m_left;
+			m_view.m_idle_now = m_way.m_left_view;
 		}
 		else if( view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), m_way.m_target,
-		                  m_idle_run ) )
-			m_idle_now = m_idle_run;
+		                  m_view.m_idle_run ) )
+			m_view.m_idle_now = m_view.m_idle_run;
 
 		start_phase( way_phase_t::unseen, server_tick );
 		++m_jumps;
