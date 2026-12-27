@@ -1,17 +1,18 @@
 /* the client's chat: the lines of the feed (chat_feed.rml, a HUD
    element) and of the chat box (chat.rml) look the same, so the box
-   opening over the feed reads as the same lines staying where they are.
-   A line is a dark pill, the sender's name in their robot's colour (blue
-   Atlas, orange P-body, grey for the game's own lines) and the message in
-   the text colour. */
+   opening over the feed reads as the same lines staying where they are. The
+   box and the feed have different dps, so the lines are in vh: 0.0926vh is a
+   pixel at 1080p. A line is a panel of its own, the sender's name in their
+   robot's colour (blue Atlas, orange P-body, grey for the game's own lines)
+   and the message in the text colour. */
 .chat-line {
 	display: block;
-	max-width: 560dp;
-	padding: 5dp 10dp;
+	max-width: 60vh;
+	padding: 0.463vh 1.1111vh 0.6481vh 1.1111vh;
 	box-sizing: border-box;
 	background-color: #0D1114BD;
-	font-size: 20dp;
-	line-height: 20dp;
+	font-size: 1.9444vh;
+	line-height: 2.4074vh;
 	color: #F2F4F5;
 	white-space: pre-wrap;
 	word-break: break-word;
@@ -43,16 +44,16 @@
 	}
 	to {
 		opacity: 1;
-		max-height: 120dp;
-		margin-top: 4dp;
-		padding-top: 5dp;
-		padding-bottom: 5dp;
+		max-height: 14vh;
+		margin-top: 0.2778vh;
+		padding-top: 0.463vh;
+		padding-bottom: 0.6481vh;
 	}
 }
 
 .feed-line {
-	margin-top: 4dp;
-	max-height: 120dp;
+	margin-top: 0.2778vh;
+	max-height: 14vh;
 	overflow: hidden;
 	animation: 0.2s quadratic-out chat-line-in;
 	transition: opacity 0.2s quadratic-out;

@@ -38,14 +38,14 @@ namespace p2sr::tests {
 			const bool grouped = picker.count( ) == 150 && picker.on_count( ) == 5 && picker.line_count( ) == 154 &&
 			                     *picker.row_count( ) == hud::ElementPicker::shown_rows && rows[ 0 ].m_heading &&
 			                     std::strcmp( rows[ 0 ].m_label, hud::client_source ) == 0 &&
-			                     std::strcmp( rows[ 0 ].m_count, "5 / 37" ) == 0 && !rows[ 1 ].m_heading &&
+			                     std::strcmp( rows[ 0 ].m_count, "5 of 37" ) == 0 && !rows[ 1 ].m_heading &&
 			                     std::strcmp( rows[ 1 ].m_label, "Element 853" ) == 0 &&
 			                     std::strcmp( rows[ 2 ].m_label, "Element 857" ) == 0;
 
 			// the mods after it by name, ignoring case: alpha, Mid, Zeta.
 			picker.scroll_to( 38 );
 			const bool second = rows[ 0 ].m_heading && std::strcmp( rows[ 0 ].m_label, "alpha hud" ) == 0 &&
-			                    std::strcmp( rows[ 0 ].m_count, "0 / 38" ) == 0;
+			                    std::strcmp( rows[ 0 ].m_count, "0 of 38" ) == 0;
 			picker.scroll( 1000 );
 			const bool end = picker.first( ) == 154 - hud::ElementPicker::shown_rows &&
 			                 !rows[ hud::ElementPicker::shown_rows - 1 ].m_heading && picker.scrolls( ) &&
@@ -56,7 +56,7 @@ namespace p2sr::tests {
 			// turned on: its row and its heading show it.
 			const auto element = static_cast< std::size_t >( rows[ 1 ].m_element );
 			const bool on      = !rows[ 1 ].m_on && picker.set_on( element, true ) && rows[ 1 ].m_on &&
-			                std::strcmp( rows[ 0 ].m_count, "6 / 37" ) == 0 && picker.on_count( ) == 6 &&
+			                std::strcmp( rows[ 0 ].m_count, "6 of 37" ) == 0 && picker.on_count( ) == 6 &&
 			                !picker.set_on( element, true ) && !picker.set_on( 999, true );
 
 			// a search on labels keeps the headings of groups with a match;
@@ -228,32 +228,33 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// the info bar moves to the bottom when an element reaches into its strip at the top (64 dp, 104 on
-		// screens narrower than 3:2); with nothing selected it takes the edge the elements cover less.
+		// the info bar moves to the top when an element reaches into its strip at the bottom (103 dp, 159 on
+		// screens up to 1580 dp wide); with nothing selected it takes the edge the elements cover less.
 		bool test_editor_bar_rule( ) {
-			const bool top = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f ) &&
-			                 hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
-			const bool below = !hud::editor_bar_bottom( { 640.0f, 68.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f ) &&
-			                   !hud::editor_bar_bottom( { 640.0f, 700.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f );
-			const bool none   = !hud::editor_bar_bottom( { }, 1920.0f, 1080.0f );
-			const bool scaled = hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 3840.0f, 2160.0f ) &&
-			                    !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
-			const bool wrapped = near_to( hud::editor_bar_strip( 1920.0f, 1080.0f ), 64.0f ) &&
-			                     near_to( hud::editor_bar_strip( 1440.0f, 1080.0f ), 104.0f ) &&
-			                     hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1440.0f, 1080.0f ) &&
-			                     !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
+			const bool low = !hud::editor_bar_bottom( { 640.0f, 980.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f ) &&
+			                 !hud::editor_bar_bottom( { 0.0f, 930.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
+			const bool above = hud::editor_bar_bottom( { 640.0f, 870.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f ) &&
+			                   hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f );
+			const bool tall   = hud::editor_bar_bottom( { 0.0f, 0.0f, 240.0f, 1080.0f }, 1920.0f, 1080.0f );
+			const bool none   = hud::editor_bar_bottom( { }, 1920.0f, 1080.0f );
+			const bool scaled = !hud::editor_bar_bottom( { 0.0f, 1910.0f, 50.0f, 50.0f }, 3840.0f, 2160.0f ) &&
+			                    hud::editor_bar_bottom( { 0.0f, 1890.0f, 50.0f, 50.0f }, 3840.0f, 2160.0f );
+			const bool wrapped = near_to( hud::editor_bar_strip( 1920.0f, 1080.0f ), 103.0f ) &&
+			                     near_to( hud::editor_bar_strip( 1440.0f, 1080.0f ), 159.0f ) &&
+			                     !hud::editor_bar_bottom( { 0.0f, 890.0f, 50.0f, 50.0f }, 1440.0f, 1080.0f ) &&
+			                     hud::editor_bar_bottom( { 0.0f, 890.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
 
-			// nothing selected: a timer and chips at the top send it to the
-			// bottom; an element at the bottom covering more keeps it at the top.
+			// nothing selected: a timer and chips at the top keep it at the
+			// bottom; an element at the bottom covering more sends it to the top.
 			const hud::box_t defaults[]{ { 40.0f, 40.0f, 320.0f, 260.0f },
 			                             { 1300.0f, 40.0f, 260.0f, 36.0f },
 			                             { 600.0f, 800.0f, 200.0f, 60.0f } };
 			const hud::box_t bottom_heavy[]{ { 40.0f, 40.0f, 100.0f, 30.0f }, { 400.0f, 820.0f, 800.0f, 80.0f } };
 			const bool       start = hud::editor_bar_bottom( defaults, 3, 1600.0f, 900.0f ) &&
 			                   !hud::editor_bar_bottom( bottom_heavy, 2, 1600.0f, 900.0f ) &&
-			                   !hud::editor_bar_bottom( nullptr, 0, 1600.0f, 900.0f );
+			                   hud::editor_bar_bottom( nullptr, 0, 1600.0f, 900.0f );
 
-			return top && below && none && scaled && wrapped && start;
+			return low && above && tall && none && scaled && wrapped && start;
 		}
 
 		// resizing keeps the corner and the shape, follows the farther edge, snaps to targets with a guide
@@ -706,34 +707,35 @@ namespace p2sr::tests {
 		}
 
 		// the info bar is passive (faded out by the document, letting clicks
-		// through) while an element is dragged, sits at the bottom while the
-		// selected element is at the top, and H hides and shows it.
+		// through) while an element is dragged, sits at the top while the
+		// selected element is at the bottom, and H hides and shows it.
 		bool test_editor_bar( ) {
 			editor_rig_t rig;
 
 			if( !rig.start( ) || !rig.open( ) )
 				return false;
 
-			// it starts at the bottom: the timer covers the top strip.
+			// it starts at the bottom.
 			hud::HudEditor& editor = rig.m_editor;
 			const bool      opened = !editor.bar_hidden( ) && editor.bar_bottom( ) && !editor.bar_passive( );
 
-			// dragging the chip mid-screen: out of the way, still at the top.
+			// dragging the chip mid-screen: out of the way, still at the bottom.
 			const std::size_t chip  = rig.find( "hud_value_chip" );
 			const hud::box_t  start = rig.box( chip );
 			editor.press( start.m_x + 120.0f, start.m_y + 50.0f );
 			editor.move( 800.0f, 400.0f, true );
-			const bool dragged = editor.bar_passive( ) && !editor.bar_bottom( );
+			const bool dragged = editor.bar_passive( ) && editor.bar_bottom( );
 
-			// up to the top edge: the bar goes to the bottom, and stays there
-			// after the drop while the chip is selected, and after it, since
-			// the elements cover more of the top.
-			editor.move( 800.0f, 50.0f, true );
-			const bool moved = editor.bar_bottom( );
-			editor.release( 800.0f, 50.0f, true );
-			const bool dropped = near_to( rig.box( chip ).m_y, 0.0f ) && editor.bar_bottom( ) && !editor.bar_passive( );
+			// down to the bottom edge: the bar goes to the top, and stays there
+			// after the drop while the chip is selected; after it the bar is
+			// back at the bottom, since the elements cover more of the top.
+			editor.move( 800.0f, 850.0f, true );
+			const bool moved = !editor.bar_bottom( );
+			editor.release( 800.0f, 850.0f, true );
+			const bool dropped = near_to( rig.box( chip ).m_y + start.m_height, 900.0f ) && !editor.bar_bottom( ) &&
+			                     !editor.bar_passive( );
 			editor.press( 800.0f, 450.0f );
-			const bool top = editor.bar_bottom( ) && !editor.bar_passive( ) && editor.selected( ) == -1;
+			const bool back = editor.bar_bottom( ) && !editor.bar_passive( ) && editor.selected( ) == -1;
 
 			// H hides it and lets clicks through; H again brings it back.
 			const std::int32_t h = ui_key::a + ( 'h' - 'a' );
@@ -747,7 +749,7 @@ namespace p2sr::tests {
 			editor.done( );
 			const bool reopened = rig.open( ) && !editor.bar_hidden( ) && !editor.bar_passive( );
 
-			return opened && dragged && moved && dropped && top && hidden && shown && reopened;
+			return opened && dragged && moved && dropped && back && hidden && shown && reopened;
 		}
 
 		// Escape and Cancel close at once while every layout is as it was when the editor opened: nothing changed, it

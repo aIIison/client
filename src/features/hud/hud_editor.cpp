@@ -88,12 +88,17 @@ namespace p2sr::hud {
 	}
 
 	float editor_bar_strip( float screen_width, float screen_height ) noexcept {
-		const bool wrapped = screen_height > 0.0f && screen_width < editor_bar_wrap_aspect * screen_height;
-		return ( wrapped ? editor_bar_wrapped_dp : editor_bar_dp ) * ui_dp_ratio( screen_height );
+		const float dp      = ui_dp_ratio( screen_height );
+		const bool  wrapped = screen_width <= editor_bar_wrap_dp * dp;
+		return ( wrapped ? editor_bar_wrapped_dp : editor_bar_dp ) * dp;
 	}
 
 	bool editor_bar_bottom( const box_t& element, float screen_width, float screen_height ) noexcept {
-		return element.m_height > 0.0f && element.m_y < editor_bar_strip( screen_width, screen_height );
+		const float strip   = editor_bar_strip( screen_width, screen_height );
+		const bool  at_low  = element.m_height > 0.0f && element.m_y + element.m_height > screen_height - strip;
+		const bool  at_high = element.m_y < strip;
+
+		return !at_low || at_high;
 	}
 
 	bool editor_bar_bottom( const box_t* boxes, std::size_t count, float screen_width, float screen_height ) noexcept {
@@ -118,7 +123,7 @@ namespace p2sr::hud {
 			bottom += width * std::max( 0.0f, in_bottom );
 		}
 
-		return top > bottom;
+		return top >= bottom;
 	}
 
 	bool editor_handle_hit( const box_t& box, float x, float y, float size ) noexcept {
@@ -198,7 +203,6 @@ namespace p2sr::hud {
 		bind.value( "picker_thumb_top", m_picker_thumb_top );
 		bind.value( "picker_thumb_size", m_picker_thumb_size );
 		bind.value( "picker_query", m_picker_query );
-		bind.value( "picker_total", m_picker_total );
 
 		// what the document asks for.
 		bind_events( bind );
@@ -661,9 +665,9 @@ namespace p2sr::hud {
 		const editor_item_t& item  = m_items[ frame ];
 		const layout_t       place = m_dragging ? m_live : registry( ).layout( index );
 		copy_text( m_selected_label, item.m_label );
-		std::snprintf( m_selected_detail, sizeof( m_selected_detail ), "%s \xC2\xB7 %+.0f, %+.0f px%s",
+		std::snprintf( m_selected_detail, sizeof( m_selected_detail ), "%s, %.0f \xC3\x97 %.0f px%s",
 		               anchor_label( place.m_anchor ), place.m_x * m_screen_width, place.m_y * m_screen_height,
-		               m_all_layouts ? " \xC2\xB7 all layouts" : "" );
+		               m_all_layouts ? ", all layouts" : "" );
 
 		// out of the element's way.
 		m_bar_bottom   = editor_bar_bottom( item_box( frame ), m_screen_width, m_screen_height );

@@ -200,14 +200,15 @@ namespace p2sr {
 
 			// the texts that can be empty.
 			const char* delta      = hud.delta_text( )[ 0 ] ? hud.delta_text( ) : "none";
-			const char* comparison = hud.comparison_text( )[ 0 ] ? hud.comparison_text( ) : "no comparison";
+			const char* comparison = hud.comparison_text( )[ 0 ] ? hud.comparison_text( ) : "nothing";
 			const char* render     = performance.row( ).m_render_known ? performance.text( hud::perf_value_t::render )
 			                                                           : "none";
 
 			console_print(
-			    "[p2sr] hud values: shown %d, time %s, delta %s, %s, speed %d, keys %s; performance fps %s, input "
+			    "[p2sr] hud values: shown %d, time %s, delta %s, vs %s %s, speed %d, keys %s; performance fps %s, input "
 			    "to %s %s ms, 1%% high %s ms, render %s ms; position %s %s %s\n",
-			    hud.visible( ) ? 1 : 0, hud.time_text( ), delta, comparison, hud.speed( ), keys,
+			    hud.visible( ) ? 1 : 0, hud.time_text( ), delta, comparison, hud.comparison_time_text( ), hud.speed( ),
+			    keys,
 			    performance.text( hud::perf_value_t::fps ), performance.row( ).m_to_screen ? "screen" : "present",
 			    performance.text( hud::perf_value_t::delay ), performance.text( hud::perf_value_t::delay_high ), render,
 			    hud.readout_text( 0, 0 ), hud.readout_text( 0, 1 ), hud.readout_text( 0, 2 ) );

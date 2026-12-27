@@ -58,9 +58,9 @@ namespace p2sr::viewsnaps {
 		bind.value( "has_lock", m_has_lock );
 		bind.value( "has_note", m_has_note );
 
-		// the bottom left corner, as far in as the status chips; a player who moved it keeps their place.
+		// at the left, right above the layout editor's bar; a player who moved it keeps their place.
 		hud::hud_element_t element{ element_id, document, "Viewsnap hint", hud::margin_x,
-		                            -hud::margin_y, true, hud::anchor_t::bottom_left };
+		                            -0.113f, true, hud::anchor_t::bottom_left };
 		element.m_show_sample    = member_callback< &ViewsnapHud::show_sample >;
 		element.m_sample_context = this;
 
@@ -118,12 +118,12 @@ namespace p2sr::viewsnaps {
 	}
 
 	void ViewsnapHud::write( const hint_view_t& view ) {
-		// the title, and "2 / 3" while a snap is armed.
+		// the title, and "2 of 3" while a snap is armed.
 		copy_text( m_title, view.m_title );
 		m_has_count = view.m_step > 0 && view.m_steps > 0;
 
 		if( m_has_count )
-			display::format_count( view.m_step, view.m_steps, m_count, sizeof( m_count ) );
+			display::format_part( view.m_step, view.m_steps, m_count, sizeof( m_count ) );
 
 		// a row for each instruction. the first one's label stays with its old text too.
 		show_row( view.m_move, m_move, m_has_move );
@@ -131,7 +131,9 @@ namespace p2sr::viewsnaps {
 			copy_text( m_label, view.m_label );
 
 		show_row( view.m_aim, m_aim, m_has_aim );
-		show_row( view.m_lock, m_lock, m_has_lock );
+
+		// "Yaw locked": the row is called Lock already.
+		show_row( view.m_lock.substr( 0, view.m_lock.find( ' ' ) ), m_lock, m_has_lock );
 		show_row( view.m_note, m_note, m_has_note );
 
 		m_ui->dirty_all( m_model );

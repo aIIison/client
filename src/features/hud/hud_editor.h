@@ -36,23 +36,22 @@ namespace p2sr::hud {
 	};
 
 	// the strip the editor's info bar takes at the top or bottom edge, in the screens' dp (ui_dp_ratio, the Interface
-	// scale): the bar's height and its gap from the edge. On a screen narrower than editor_bar_wrap_aspect (4:3, 5:4)
-	// the bar takes two rows (the document's @media rule).
-	inline constexpr float editor_bar_dp{ 64.0f };
-	inline constexpr float editor_bar_wrapped_dp{ 104.0f };
-	inline constexpr float editor_bar_wrap_aspect{ 1.5f };
+	// scale): the bar's height and its gap from the edge. On a screen up to editor_bar_wrap_dp wide (4:3, 5:4, a large
+	// Interface scale) the bar takes two rows (the document's @media rule).
+	inline constexpr float editor_bar_dp{ 103.0f };
+	inline constexpr float editor_bar_wrapped_dp{ 159.0f };
+	inline constexpr float editor_bar_wrap_dp{ 1580.0f };
 
 	// the bar's strip in pixels on a screen of this size.
 	float editor_bar_strip( float screen_width, float screen_height ) noexcept;
 
-	// where the info bar goes: the bottom edge when the element (the
+	// where the info bar goes: the top edge when the element (the
 	// selected or dragged one; an empty box for none) reaches into the
-	// bar's strip at the top, else the top.
+	// bar's strip at the bottom and not into the top one, else the bottom.
 	bool editor_bar_bottom( const box_t& element, float screen_width, float screen_height ) noexcept;
 
 	// with nothing selected: the edge whose strip the boxes (the
-	// elements shown) cover less of, so the bar starts off the default
-	// timer and chips at the top. the top when they cover both alike.
+	// elements shown) cover less of, the bottom when they cover both alike.
 	bool editor_bar_bottom( const box_t* boxes, std::size_t count, float screen_width, float screen_height ) noexcept;
 
 	// the resize handle at a box's bottom-right corner: size pixels
@@ -595,6 +594,5 @@ namespace p2sr::hud {
 		float         m_picker_thumb_top{ };
 		float         m_picker_thumb_size{ 100.0f };
 		char          m_picker_query[ 64 ]{ };
-		char          m_picker_total[ 24 ]{ };  // elements on of all: "4 / 126"
 	};
 }

@@ -1,68 +1,99 @@
 /* the readouts: position, angles and velocity, an axis a row with
    its label and its value. The options pick the axes, the title, the
-   labels and the layout: a column, or one line (.line). Each value is as wide
-   as its text, held a moment when it gets shorter (hud_element.rcss, .fit),
-   so a flickering digit doesn't shift the panel. */
+   labels and the layout: a column, or one line (.one-line). A column keeps one
+   width while its numbers change; a longer number widens it, and it narrows
+   again a moment after the number got shorter (hud_element.rcss, .fit). */
 #hud-content {
-	padding: 14dp 18dp;
-	gap: 8dp;
+	padding: 7.5dp 13.333dp 8.333dp 13.333dp;
+	line-height: 22.5dp;
 }
 
-#hud-content.line {
+.width-floor {
+	width: 116.667dp;
+}
+
+/* on one line, or without its labels, a panel is only as wide as what it
+   shows. */
+.one-line .width-floor,
+.bare .width-floor {
+	display: none;
+}
+
+#hud-content.one-line {
 	flex-direction: row;
 	align-items: center;
-	gap: 16dp;
+	padding: 5.833dp 13.333dp 7.5dp 13.333dp;
+	gap: 15dp;
+}
+
+/* the title, and the unit of what is under it. */
+.readout-head {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10dp;
+	line-height: 21dp;
 }
 
 .readout-axes {
 	display: flex;
 	flex-direction: column;
-	gap: 6dp;
 }
 
-.line .readout-axes {
+.one-line .readout-axes {
 	flex-direction: row;
-	gap: 16dp;
+	gap: 15dp;
 }
 
 .readout-axis {
 	display: flex;
 	flex-direction: row;
 	justify-content: space-between;
-	align-items: baseline;
-	gap: 12dp;
+	align-items: center;
+	gap: 10dp;
 }
 
 .readout-label {
-	font-size: 18dp;
+	color: #C3CACF;
 }
 
 /* the value takes the room between its label and its unit, so the values
    (an em dash too) end on one line whatever the label's width. */
 .readout-value {
 	flex: 1 0 auto;
-	font-size: 22dp;
+	font-weight: 600;
 	text-align: right;
 }
 
-/* on one line a label stays next to its value. */
-.line .readout-axis {
-	gap: 6dp;
+/* on one line a label stays next to its value, and a value shorter than its
+   room leaves it before the next label. */
+.one-line .readout-axis {
+	gap: 4.167dp;
 }
 
-.line .readout-value {
+.one-line .readout-value {
 	flex: 0 0 auto;
+	text-align: left;
 }
 
-/* the jump stats' units, after their values: a fixed width so the
+/* the units, after their values: a fixed width so the
    values line up whichever unit follows. */
 .readout-unit {
-	font-size: 16dp;
-	min-width: 24dp;
+	min-width: 20dp;
+	margin-left: -5dp;
+	font-size: 15dp;
+	color: #9AA4AB;
 }
 
-.line .readout-unit {
+.one-line .readout-unit {
 	min-width: 0dp;
+	margin-left: 0dp;
+}
+
+.readout-head .readout-unit {
+	min-width: 0dp;
+	margin-left: 0dp;
 }
 
 /* a speed gained in the air reads as ahead, one lost as behind; so does a
@@ -73,28 +104,4 @@
 
 .readout-value.behind {
 	color: #FFA850;
-}
-
-/* the coop connection's status: calm, a success dot and the text in
-   Text 3; warning, both in Behind. the change of colour fades. */
-.connection-state {
-	font-size: 18dp;
-	font-weight: 600;
-	color: #C3CACF;
-	transition: color 0.12s quadratic-out;
-}
-
-.connection-state .dot {
-	margin-right: 8dp;
-	vertical-align: middle;
-	background-color: #7FD1B9;
-	transition: background-color 0.12s quadratic-out;
-}
-
-.connection-state.warning {
-	color: #FFA850;
-}
-
-.connection-state.warning .dot {
-	background-color: #FFA850;
 }

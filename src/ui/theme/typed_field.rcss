@@ -16,7 +16,7 @@
 	width: 2dp;
 	height: 20dp;
 	vertical-align: middle;
-	background-color: #1C86E0;
+	background-color: #F2F4F5;
 }
 
 /* the selected part of a line or a field. */
@@ -26,16 +26,16 @@
 }
 
 .newest {
-	height: 30dp;
-	line-height: 28dp;
+	height: 32dp;
+	line-height: 30dp;
 	padding: 0dp 14dp;
-	border: 1dp #6DBEFF59;
-	background-color: #12171AF2;
+	background-color: #070A0CF2;
 	color: #F2F4F5;
 	font-size: 18dp;
-	transition: background-color opacity display 0.12s quadratic-out;
+	transition: background-color color opacity display 0.12s quadratic-out;
 }
 
 .newest:hover {
-	background-color: #FFFFFF1F;
+	background-color: #F2F4F5;
+	color: #0F1316;
 }

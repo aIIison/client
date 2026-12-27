@@ -43,7 +43,7 @@ namespace p2sr::viewsnaps {
 
 		// the card's texts, bound to the model.
 		char m_title[ 64 ]{ };
-		char m_count[ 16 ]{ };  // "2 / 3"
+		char m_count[ 16 ]{ };  // "2 of 3"
 		char m_label[ 16 ]{ };
 		char m_move[ 200 ]{ };
 		char m_aim[ 96 ]{ };

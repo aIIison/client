@@ -31,11 +31,11 @@ namespace p2sr::hud {
 	        chamber_only, attempt_options.m_options, attempt_options.m_count },
 	      { anchor_t::top_left, 0.825f, 0.7f } },
 	    // off until the player turns them on, stacked at the right edge's middle.
-	    { { "position", "screens/hud/position.rml", "Position", -margin_x, -0.165f, false, anchor_t::right, 0,
+	    { { "position", "screens/hud/position.rml", "Position", -margin_x, -0.116f, false, anchor_t::right, 0,
 	        position_options.m_options, position_options.m_count } },
-	    { { "angles", "screens/hud/angles.rml", "Angles", -margin_x, 0.0f, false, anchor_t::right, 0,
+	    { { "angles", "screens/hud/angles.rml", "Angles", -margin_x, -0.01f, false, anchor_t::right, 0,
 	        angles_options.m_options, angles_options.m_count } },
-	    { { "velocity", "screens/hud/velocity.rml", "Velocity", -margin_x, 0.165f, false, anchor_t::right, 0,
+	    { { "velocity", "screens/hud/velocity.rml", "Velocity", -margin_x, 0.096f, false, anchor_t::right, 0,
 	        velocity_options.m_options, velocity_options.m_count } },
 	    // off until the player turns it on, at the top edge's middle, clear of the corners.
 	    { { "performance", "screens/hud/performance.rml", "Performance", 0.0f, margin_y, false, anchor_t::top, 0,
@@ -45,7 +45,7 @@ namespace p2sr::hud {
 	        "screens/hud/jump_stats.rml",
 	        "Jump stats",
 	        margin_x,
-	        -0.06f,
+	        -0.041f,
 	        false,
 	        anchor_t::left,
 	        run_layouts,
@@ -59,7 +59,7 @@ namespace p2sr::hud {
 	        "screens/hud/strafe_sync.rml",
 	        "Strafe sync",
 	        margin_x,
-	        0.12f,
+	        0.053f,
 	        false,
 	        anchor_t::left,
 	        run_layouts,
@@ -70,7 +70,7 @@ namespace p2sr::hud {
 	        { },
 	        true } },
 	    // on in every layout, but held hidden outside coop: under the status chips.
-	    { { Hud::connection_id, "screens/hud/coop_connection.rml", "Coop connection", -margin_x, 0.11f, true,
+	    { { Hud::connection_id, "screens/hud/coop_connection.rml", "Coop connection", -margin_x, 0.088f, true,
 	        anchor_t::top_right, 0, connection_options.m_options, connection_options.m_count } },
 	};
 	static_assert( sizeof( built_in ) / sizeof( built_in[ 0 ] ) == Hud::element_count, "one view per element" );

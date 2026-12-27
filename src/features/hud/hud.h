@@ -2,6 +2,7 @@
 
 #include "run/attempts.h"
 #include "config.h"
+#include "display_format.h"
 #include "events.h"
 #include "game_state.h"
 #include "hud_connection.h"
@@ -109,7 +110,7 @@ namespace p2sr::hud {
 	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count,
 	                        reset_row_t* rows, std::size_t capacity ) noexcept;
 
-	// the session's finished attempts: "7 / 12 · 58%"; "—" without attempts.
+	// the session's finished attempts: "7 of 12"; "—" without attempts.
 	std::size_t format_finished( const attempts::attempt_counts_t& counts, char* buffer, std::size_t size ) noexcept;
 
 	// how long the inputs element keeps a press lit at least, by default:
@@ -244,10 +245,14 @@ namespace p2sr::hud {
 			return m_partner ? m_partner_delta : "";
 		}
 
-		// the splits panel's label: what is compared and its final time,
-		// "vs PB 17.02", "vs AngerySnek (WR) 16.31", "vs Rex 16.33".
+		// what is compared: "PB", "AngerySnek (WR)", "Rex".
 		const char* comparison_text( ) const noexcept {
 			return m_comparison;
+		}
+
+		// its final time; "" without one.
+		const char* comparison_time_text( ) const noexcept {
+			return m_comparison_time;
 		}
 
 		// the chamber's sum of best with this attempt's golds
@@ -415,6 +420,7 @@ namespace p2sr::hud {
 		void        show_partner_delta( const timer::live_split_t* last );
 		void        show_pace( );
 		void        show_time( );
+		void        push_time( );
 		std::size_t reached_count( ) const noexcept;
 		void        update_splits( );
 		void        add_split_row( const char* name, std::size_t live_index, const split_t* reference, bool compare_timed );
@@ -516,29 +522,31 @@ namespace p2sr::hud {
 		std::size_t                                  m_view_rows{ 1 };
 
 		// timer: the texts as the timer formats them (_full), and as shown.
-		char          m_chamber[ workshop::max_shown_name ]{ };
-		bool          m_challenge_mode{ };
-		char          m_time_full[ 16 ]{ "0.00" };
-		char          m_time[ 16 ]{ "0.00" };
-		char          m_delta_full[ 16 ]{ };
-		char          m_delta[ 16 ]{ };
-		bool          m_delta_ahead{ };
-		bool          m_delta_behind{ };
-		char          m_partner_delta_full[ 16 ]{ };
-		char          m_partner_delta[ 16 ]{ };
-		bool          m_partner{ };
-		bool          m_partner_ahead{ };
-		bool          m_partner_behind{ };
-		char          m_comparison[ 128 ]{ };
-		char          m_sum_of_best_full[ 16 ]{ "\xE2\x80\x94" };
-		char          m_sum_of_best[ 16 ]{ "\xE2\x80\x94" };
-		std::int32_t  m_last_ticks{ -1 };
-		std::int32_t  m_last_pace{ no_time };        // Timer::pace( ) m_delta last showed
-		std::int32_t  m_last_partner_pb{ no_time };  // the link's partner PB the splits were worked out with
-		std::size_t   m_last_split_count{ static_cast< std::size_t >( -1 ) };
-		std::int32_t  m_last_timer_state{ -1 };
-		std::uint32_t m_last_timer_revision{ };  // Timer::revision( ) the splits were worked out with
-		std::uint32_t m_last_route_revision{ };  // Matcher::revision( ) the splits were worked out with
+		char                  m_chamber[ workshop::max_shown_name ]{ };
+		bool                  m_challenge_mode{ };
+		char                  m_time_full[ 16 ]{ "0.00" };
+		char                  m_time[ 16 ]{ "0.00" };
+		display::time_parts_t m_time_parts{ };  // m_time as the document shows it
+		char                  m_delta_full[ 16 ]{ };
+		char                  m_delta[ 16 ]{ };
+		bool                  m_delta_ahead{ };
+		bool                  m_delta_behind{ };
+		char                  m_partner_delta_full[ 16 ]{ };
+		char                  m_partner_delta[ 16 ]{ };
+		bool                  m_partner{ };
+		bool                  m_partner_ahead{ };
+		bool                  m_partner_behind{ };
+		char                  m_comparison[ 128 ]{ };
+		char                  m_comparison_time[ 16 ]{ };
+		char                  m_sum_of_best_full[ 16 ]{ "\xE2\x80\x94" };
+		char                  m_sum_of_best[ 16 ]{ "\xE2\x80\x94" };
+		std::int32_t          m_last_ticks{ -1 };
+		std::int32_t          m_last_pace{ no_time };        // Timer::pace( ) m_delta last showed
+		std::int32_t          m_last_partner_pb{ no_time };  // the link's partner PB the splits were worked out with
+		std::size_t           m_last_split_count{ static_cast< std::size_t >( -1 ) };
+		std::int32_t          m_last_timer_state{ -1 };
+		std::uint32_t         m_last_timer_revision{ };  // Timer::revision( ) the splits were worked out with
+		std::uint32_t         m_last_route_revision{ };  // Matcher::revision( ) the splits were worked out with
 
 		// a level started with no attempt running: the last attempt's splits
 		// aren't marked as reached until the next one starts.
@@ -618,11 +626,12 @@ namespace p2sr::hud {
 		std::size_t       m_connection_rows{ 1 };
 		bool              m_connection_held{ };
 		bool              m_connection_live{ };
-		bool              m_connection_sample{ };  // the editor's sample shows, dimmed
+		bool              m_connection_sample{ };  // the editor's sample shows
 
-		// the splits' partner column, and the partner's robot: orange while
-		// this player hosts.
+		// the splits' partner column or the players' pills, which need a wider
+		// panel, and the partner's robot: orange while this player hosts.
 		bool m_partner_column{ };
+		bool m_split_pills{ };
 		bool m_partner_orange{ };
 
 		// status: the badge as the client handed it, and as shown (with

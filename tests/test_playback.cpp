@@ -1045,7 +1045,7 @@ namespace p2sr::tests {
 			// the dialog fades with the asking binding, Stop asks, Leave and Keep watching answer.
 			const std::string page   = read_text( fixture_path( "../src/ui/screens/playback/playback.rml" ) );
 			const bool        dialog = page.find( "reveal\" data-class-hidden=\"!asking\"" ) != std::string::npos &&
-			                    page.find( "data-event-click=\"ask_leave()\">Stop" ) != std::string::npos &&
+			                    page.find( "data-event-click=\"ask_leave()\"><span>Stop" ) != std::string::npos &&
 			                    page.find( "data-event-click=\"stop()\">Leave" ) != std::string::npos &&
 			                    page.find( "data-event-click=\"cancel()\">Keep watching" ) != std::string::npos;
 

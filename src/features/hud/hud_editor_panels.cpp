@@ -112,7 +112,6 @@ namespace p2sr::hud {
 		m_picker_thumb_top  = m_picker.thumb_top( );
 		m_picker_thumb_size = m_picker.thumb_size( );
 		copy_text( m_picker_query, m_picker.query( ) );
-		display::format_count( m_picker.on_count( ), m_picker.count( ), m_picker_total, sizeof( m_picker_total ) );
 	}
 
 	// the picker's switches after a change it didn't make: a reset, another layout.
@@ -347,10 +346,10 @@ namespace p2sr::hud {
 		show_all( );
 
 		// say what it holds.
-		name = shared.m_name.empty( ) ? layout_name_text( edited ) : shared.m_name;
-		char shown[ 24 ];
-		display::format_count( result.m_shown, result.m_placed, shown, sizeof( shown ) );
-		summary = std::string{ shown } + " of its elements show in the " + layout_label( edited ) + " layout.";
+		name    = shared.m_name.empty( ) ? layout_name_text( edited ) : shared.m_name;
+		summary = std::to_string( result.m_shown ) + " of its " +
+		          display::count_text( result.m_placed, "element", "elements" ) + " show in the " +
+		          layout_label( edited ) + " layout.";
 
 		// and what of it doesn't show.
 		if( result.m_unknown > 0 )

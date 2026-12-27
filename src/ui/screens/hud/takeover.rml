@@ -10,25 +10,16 @@
 	     try on, how the ones before went. The HUD holds it hidden, faded,
 	     unless the run plays in view. -->
 	<style>
-		#hud-content {
-			font-size: 22dp;
-		}
-
-		.takeover-time {
-			width: 56dp;
-			text-align: right;
-		}
-
-		.takeover-time.hidden,
-		.takeover-tries.hidden {
-			display: none;
+		.width-floor {
+			width: 170dp;
 		}
 	</style>
 </head>
 <body data-model="takeover">
-	<div id="hud-content" class="hud-panel compact glide">
-		<div class="row spread" style="gap: 20dp;"><span class="strong text-strong">{{ name }}</span><span class="mono strong takeover-time swap" data-class-hidden="!has_time">{{ time }}</span></div>
-		<div class="text-3 takeover-tries swap" data-class-hidden="history == ''">{{ history }}</div>
+	<div id="hud-content" class="hud-panel glide">
+		<div class="width-floor"/>
+		<div class="line"><span class="hud-title">{{ name }}</span><span class="mono strong swap" data-class-hidden="!has_time">{{ time }}</span></div>
+		<div class="text-3 swap" data-class-hidden="history == ''">{{ history }}</div>
 	</div>
 </body>
 </rml>

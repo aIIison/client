@@ -3,7 +3,6 @@
 #include "display_format.h"
 #include "text.h"
 
-#include <cstdio>
 #include <cstring>
 #include <iterator>
 
@@ -69,19 +68,18 @@ namespace p2sr::hud {
 			return std::strlen( buffer );
 		}
 
-		// "·" is U+00B7.
 		char finished[ 32 ];
-		char share[ 8 ];
-		display::format_count( counts.m_finished, counts.m_attempts, finished, sizeof( finished ) );
-		display::format_share( counts.m_finished, counts.m_attempts, share, sizeof( share ) );
+		display::format_part( counts.m_finished, counts.m_attempts, finished, sizeof( finished ) );
 
-		const int written = std::snprintf( buffer, size, "%s \xC2\xB7 %s", finished, share );
-		if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
+		// a cut number would be a wrong one.
+		const std::size_t length = std::strlen( finished );
+		if( length >= size ) {
 			buffer[ 0 ] = '\0';
 			return 0;
 		}
 
-		return static_cast< std::size_t >( written );
+		copy_text( buffer, size, finished );
+		return length;
 	}
 
 	void Hud::bind_attempt( model_binder_t& bind ) {

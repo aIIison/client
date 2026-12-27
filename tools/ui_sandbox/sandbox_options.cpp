@@ -127,7 +127,7 @@ namespace p2sr::sandbox {
 			options.m_hud        = true;
 			options.m_hud_editor = true;
 			arguments.take_one_of( { "drag", "top", "hidden", "every", "nobar", "options", "options-end", "picker",
-			                         "search", "picker-edit", "picker-edit-right", "share", "import", "resize" },
+			                         "search", "picker-edit", "picker-edit-right", "share", "import", "resize", "ask" },
 			                       options.m_hud_editor_state );
 		}
 

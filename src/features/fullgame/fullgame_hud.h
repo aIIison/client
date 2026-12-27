@@ -84,14 +84,15 @@ namespace p2sr::fullgame {
 		std::size_t       m_last_splits{ no_splits };
 
 		// what the element shows.
-		char m_category[ 64 ]{ };
-		char m_time[ 16 ]{ "0.00" };
-		char m_split[ 64 ]{ };
-		char m_delta[ 16 ]{ };
-		bool m_delta_ahead{ };
-		bool m_delta_behind{ };
-		bool m_gold{ };
-		char m_sum_of_best[ 16 ]{ "\xE2\x80\x94" };
+		char                  m_category[ 64 ]{ };
+		char                  m_time[ 16 ]{ "0.00" };
+		display::time_parts_t m_time_parts{ };  // m_time as the document shows it
+		char                  m_split[ 64 ]{ };
+		char                  m_delta[ 16 ]{ };
+		bool                  m_delta_ahead{ };
+		bool                  m_delta_behind{ };
+		bool                  m_gold{ };
+		char                  m_sum_of_best[ 16 ]{ "\xE2\x80\x94" };
 
 		// the options: the sum of best shown, and whether a gold lights the row up.
 		bool m_show_sum_of_best{ true };

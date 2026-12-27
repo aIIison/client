@@ -23,7 +23,7 @@ namespace p2sr::hud {
             { "splits", "Splits shown", option_type_t::number, static_cast< std::int32_t >( Hud::max_splits ), 0,
 		              static_cast< std::int32_t >( Hud::max_splits ), 1, nullptr, 0, nullptr, nullptr },
             { "decimals", "Decimal places", option_type_t::choice, 1, 0, 0, 0, decimal_choices, 2, nullptr, nullptr },
-            on( "sum_of_best", "Sum of best" ),
+            off( "sum_of_best", "Sum of best" ),
             on( "gold_flash", "Gold highlight" ),
         };
 
@@ -142,8 +142,8 @@ namespace p2sr::hud {
 
 		// the timer and its deltas.
 		bind.value( "chamber", m_chamber );
-		bind.value( "challenge_mode", m_challenge_mode );
-		bind.value( "time", m_time );
+		bind.value( "time", m_time_parts.m_whole );
+		bind.value( "time_fraction", m_time_parts.m_fraction );
 		bind.value( "delta", m_delta );
 		bind.value( "delta_ahead", m_delta_ahead );
 		bind.value( "delta_behind", m_delta_behind );
@@ -154,6 +154,7 @@ namespace p2sr::hud {
 
 		// what is compared, and the splits.
 		bind.value( "comparison", m_comparison );
+		bind.value( "comparison_time", m_comparison_time );
 		bind.value( "sum_of_best", m_sum_of_best );
 		bind.list( "splits", split_fields, m_splits.data( ), m_split_count );
 	}
@@ -241,17 +242,17 @@ namespace p2sr::hud {
 		const timer::live_split_t* last    = reached ? &timer.checkpoints( )[ reached - 1 ] : nullptr;
 		show_split_delta( last );
 
-		// what is compared and its final time: "vs AngerySnek (WR) 16.31".
-		char target[ 16 ];
-		display::format_time( timer.compare_ticks( ), target, sizeof( target ), timer.interval_per_tick( ) );
-		trim_decimals( target, decimals( ) );
+		// what is compared and its final time: "AngerySnek (WR)" and "16.31".
+		copy_text( m_comparison, timer.compare_label( ) );
+		m_comparison_time[ 0 ] = '\0';
 
-		if( timer.compare_ticks( ) == no_time )
-			std::snprintf( m_comparison, sizeof( m_comparison ), "vs %s", timer.compare_label( ) );
-		else
-			std::snprintf( m_comparison, sizeof( m_comparison ), "vs %s %s", timer.compare_label( ), target );
+		if( timer.compare_ticks( ) != no_time )
+			display::format_time( timer.compare_ticks( ), m_comparison_time, sizeof( m_comparison_time ),
+			                      timer.interval_per_tick( ) );
 
+		trim_decimals( m_comparison_time, decimals( ) );
 		push( "comparison" );
+		push( "comparison_time" );
 		m_last_pace = no_time;
 
 		show_partner_delta( last );
@@ -336,8 +337,17 @@ namespace p2sr::hud {
 
 		m_last_ticks = ticks;
 		display::format_time( ticks, m_time_full, sizeof( m_time_full ), timer.interval_per_tick( ) );
+		push_time( );
+	}
+
+	// the time with the decimals the options ask for.
+	void Hud::push_time( ) {
 		trim_into( m_time, sizeof( m_time ), m_time_full );
-		push( "time" );
+
+		if( display::split_time( m_time, m_time_parts ) )
+			push( "time" );
+
+		push( "time_fraction" );
 	}
 
 	// how many of the timer's checkpoints this attempt reached: after a
@@ -514,8 +524,7 @@ namespace p2sr::hud {
 		push( "splits" );
 
 		// the partner's column shows while any split has their delta, unless
-		// the players' pills show: they hold the partner's delta already, and
-		// the panel keeps its solo width.
+		// the players' pills show: they hold the partner's delta already.
 		bool partner = false;
 		bool pills   = false;
 
@@ -530,16 +539,20 @@ namespace p2sr::hud {
 			push( "partner_column" );
 			push( "partner_orange" );
 		}
+
+		if( pills != m_split_pills ) {
+			m_split_pills = pills;
+			push( "split_pills" );
+		}
 	}
 
 	// everything again from its full text: the decimals or the splits shown changed.
 	void Hud::show_timer( ) {
 		show_splits( );
-		trim_into( m_time, sizeof( m_time ), m_time_full );
+		push_time( );
 		trim_into( m_delta, sizeof( m_delta ), m_delta_full );
 		trim_into( m_partner_delta, sizeof( m_partner_delta ), m_partner_delta_full );
 		trim_into( m_sum_of_best, sizeof( m_sum_of_best ), m_sum_of_best_full );
-		push( "time" );
 		push( "delta" );
 		push( "partner_delta" );
 		push( "sum_of_best" );
@@ -598,12 +611,13 @@ namespace p2sr::hud {
 		}
 
 		if( m_comparison[ 0 ] == '\0' )
-			copy_text( m_comparison, "vs PB" );
+			copy_text( m_comparison, "PB" );
 	}
 
 	void Hud::clear_preview_splits( ) {
 		// back to what the timer has: the next frame works it out again.
-		m_comparison[ 0 ] = '\0';
+		m_comparison[ 0 ]      = '\0';
+		m_comparison_time[ 0 ] = '\0';
 		copy_text( m_sum_of_best_full, display::missing_text );
 		copy_text( m_sum_of_best, display::missing_text );
 		m_row_count        = 0;

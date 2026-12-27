@@ -34,7 +34,8 @@ namespace p2sr::fullgame {
 		// what the element's document reads.
 		model_binder_t bind{ ui, m_model };
 		bind.value( "category", m_category );
-		bind.value( "time", m_time );
+		bind.value( "time", m_time_parts.m_whole );
+		bind.value( "time_fraction", m_time_parts.m_fraction );
 		bind.value( "split", m_split );
 		bind.value( "delta", m_delta );
 		bind.value( "delta_ahead", m_delta_ahead );
@@ -170,7 +171,11 @@ namespace p2sr::fullgame {
 		if( timer.ticks( ) != m_last_ticks ) {
 			m_last_ticks = timer.ticks( );
 			display::format_time( m_last_ticks, m_time, sizeof( m_time ), timer.interval_per_tick( ) );
-			push( "time" );
+
+			if( display::split_time( m_time, m_time_parts ) )
+				push( "time" );
+
+			push( "time_fraction" );
 		}
 
 		if( timer.split_count( ) != m_last_splits )

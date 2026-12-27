@@ -7,6 +7,7 @@
 #include "hud/hud.h"
 #include "hud/hud_layout.h"
 #include "store.h"
+#include "hud_test_support.h"
 #include "test_support.h"
 #include "run/timer.h"
 #include "ticks.h"
@@ -209,7 +210,7 @@ namespace p2sr::tests {
 			rig.m_hud.format_splits( line, sizeof( line ) );
 			const bool finished = std::strcmp( rig.m_hud.time_text( ), "9.33" ) == 0 &&
 			                      std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
-			                      std::strcmp( rig.m_hud.comparison_text( ), "vs PB 9.41" ) == 0 &&
+			                      compares( rig.m_hud, "PB", "9.41" ) &&
 			                      std::strcmp( line, "Entry x, Button x, Exit x" ) == 0;
 
 			// a seek back loads the map again; its level start keeps the run.
@@ -600,7 +601,7 @@ namespace p2sr::tests {
 			events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
 			guest_frame( events, buttons, state, 1000 );
-			const bool shown = hud.visible( ) && std::strcmp( hud.comparison_text( ), "vs PB 9.41" ) == 0;
+			const bool shown = hud.visible( ) && compares( hud, "PB", "9.41" );
 
 			// running at 300 forward and 400 sideways, W held, a scroll-wheel
 			// jump between two frames: the guest's own button commands.

@@ -1268,7 +1268,7 @@ namespace p2sr::tests {
 			counts.m_attempts = 12;
 			counts.m_finished = 7;
 			hud::format_finished( counts, text, sizeof( text ) );
-			if( !text_is( text, "7 / 12 \xC2\xB7 58%" ) )
+			if( !text_is( text, "7 of 12" ) )
 				return false;
 
 			return true;

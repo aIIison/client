@@ -160,7 +160,7 @@ namespace p2sr::hud {
 				const group_t& group = m_groups[ shown.m_index ];
 				row.m_element        = -1;
 				copy_text( row.m_label, m_entries[ group.m_first ].m_source );
-				display::format_count( group.m_on, group.m_count, row.m_count, sizeof( row.m_count ) );
+				display::format_part( group.m_on, group.m_count, row.m_count, sizeof( row.m_count ) );
 				continue;
 			}
 

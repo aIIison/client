@@ -1,8 +1,10 @@
 /* The Share panel (share_panel.rml): a floating panel over the HUD
-   layout editor and the trigger editor, like the HUD editor's options and
-   picker. It only places the theme's components. */
+   layout editor, the trigger editor and the viewsnap editor. It only places
+   the theme's components. */
 
-/* the track spans the editor and lets the clicks through around the panel. */
+/* the track spans the editor, centres the panel and lets the clicks through
+   around it. centred by its flex, not a translate: half the panel's height
+   in a translate could be half a pixel, which blurred its text. */
 .share-track {
 	position: absolute;
 	z-index: 2;
@@ -10,20 +12,19 @@
 	top: 0dp;
 	width: 100%;
 	height: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	pointer-events: none;
 }
 
 .share-panel {
-	position: absolute;
-	left: 50%;
-	top: 50%;
-	transform: translate(-50%, -50%);
 	pointer-events: auto;
 	display: flex;
 	flex-direction: column;
 	gap: 16dp;
-	width: 440dp;
-	padding: 22dp;
+	width: 460dp;
+	padding: 18dp 22dp 22dp 22dp;
 }
 
 .share-head {
@@ -31,17 +32,23 @@
 	flex-direction: row;
 	align-items: center;
 	justify-content: space-between;
-	margin-bottom: 4dp;
 }
 
-.share-head .tabs {
-	width: 200dp;
+.share-title {
+	font-size: 29dp;
+	font-weight: 600;
 }
 
-.share-side {
+.share-side,
+.share-preview {
 	display: flex;
 	flex-direction: column;
 	gap: 10dp;
+}
+
+.share-label {
+	font-size: 20dp;
+	font-weight: 600;
 }
 
 .share-actions,
@@ -54,8 +61,6 @@
 
 .share-foot {
 	justify-content: flex-end;
-	padding-top: 14dp;
-	border-top: 1dp #FFFFFF12;
 }
 
 .share-files {
@@ -63,30 +68,32 @@
 	flex-direction: column;
 }
 
+/* the hover fill reaches the panel's edges. */
 .share-file {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 	height: 36dp;
-	padding: 0dp 10dp;
-	border-bottom: 1dp #FFFFFF0F;
-	font-size: 18dp;
-	color: #DCE1E4;
+	margin: 0dp -22dp;
+	padding: 0dp 22dp;
+	font-size: 20dp;
+	color: #C3CACF;
 	white-space: nowrap;
 	overflow: hidden;
-	transition: background-color 0.12s quadratic-out;
+	transition: background-color color 0.12s quadratic-out;
 }
 
 .share-file:hover {
-	background-color: #FFFFFF0A;
+	background-color: #FFFFFF14;
+	color: #F2F4F5;
+}
+
+.share-files .empty-state {
+	padding: 0dp;
 }
 
 .share-preview {
-	display: flex;
-	flex-direction: column;
-	gap: 8dp;
-	padding-top: 10dp;
-	border-top: 1dp #FFFFFF0F;
+	padding-top: 6dp;
 }
 
 .share-note {
