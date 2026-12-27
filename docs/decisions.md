@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-27 · maintainer · A chamber races PB, WR or golds, and boards link demos only
+**Decision:** the chamber panel and the finish screen choose between the PB, the WR and the golds with three buttons instead of
+a list. A run picked on the board can still be raced. The switch that records every attempt is no longer on the chamber
+panel. Boards have no video buttons any more, only demo buttons.
+**Means:** issue 2125. Record every attempt stays in Settings under Demos. The boards' video ids aren't read any more.
+
+### 2026-12-27 · maintainer · The client's new look
+**Decision:** every screen gets one new look: one condensed typeface, an open background with text at its edges, a slight tilt
+on the menus, a white bar for what is selected and one blue for the main action. The HUD and its editor get the same clean-up
+without any tilt. Screens show only what runners need, but nothing a player can do goes away. Board ranks keep the boards'
+colours, and the chamber selection always shows the chamber's board.
+**Means:** issue 2125. The main menu no longer lists recent PBs or the session. It is merged only when the maintainer says so.
+
 ### 2026-12-27 · maintainer · A restart's film says what it changes, and the film follows the master volume
 **Decision:** when a restart switches instant savestates, a line of text over the film says that it enables them for
 practice or disables them for runs. It breathes and stays unobtrusive. The film's sound is scaled by the game's master

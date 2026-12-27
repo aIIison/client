@@ -15,14 +15,20 @@
 
 .invite-card {
 	position: absolute;
-	right: 64dp;
-	top: 92dp;
+	right: 96dp;
+	top: 124dp;
 	pointer-events: auto;
 	display: flex;
 	flex-direction: column;
 	gap: 8dp;
 	width: 320dp;
 	padding: 16dp 20dp;
+}
+
+@media (max-aspect-ratio: 3/2) {
+	.invite-card {
+		right: 48dp;
+	}
 }
 
 /* the card's own border in the accent, over the tool panel's. */

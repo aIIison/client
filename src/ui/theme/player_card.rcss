@@ -46,6 +46,7 @@
 
 .standing-lead {
 	align-items: flex-end;
+	margin-bottom: 10dp;
 }
 
 .standing-lead .stat {

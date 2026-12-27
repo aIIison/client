@@ -86,7 +86,7 @@
 .backdrop-fade-right {
 	left: auto;
 	right: 0dp;
-	width: 40%;
+	width: 48%;
 	decorator: image( fades/side.tga flip-horizontal fill );
 }
 

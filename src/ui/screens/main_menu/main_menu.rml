@@ -104,11 +104,7 @@
 		}
 
 		.main {
-			display: flex;
-			flex-direction: column;
-			justify-content: space-between;
 			padding-top: 48dp;
-			padding-bottom: 72dp;
 		}
 
 		.destinations {
@@ -122,7 +118,12 @@
 			font-size: 24dp;
 		}
 
+		/* placed by itself: on a low screen the player stands beside the destinations, not under them. */
 		.bottom {
+			position: absolute;
+			left: 96dp;
+			right: 96dp;
+			bottom: 72dp;
 			align-items: flex-end;
 			justify-content: space-between;
 		}
@@ -190,13 +191,6 @@
 			flex-shrink: 0;
 		}
 
-		/* with narrower windows the two halves come closer. */
-		@media (max-aspect-ratio: 3/2) {
-			.chamber {
-				gap: 28dp;
-			}
-		}
-
 		/* the first start's import offer: a card at the top right,
 		   over the background, clear of the player and the invite card. */
 		.import-offer {
@@ -216,6 +210,22 @@
 			flex-direction: row;
 			gap: 8dp;
 			margin-top: 8dp;
+		}
+
+		/* with narrower windows the two halves come closer. */
+		@media (max-aspect-ratio: 3/2) {
+			.bottom {
+				left: 48dp;
+				right: 48dp;
+			}
+
+			.import-offer {
+				right: 48dp;
+			}
+
+			.chamber {
+				gap: 28dp;
+			}
 		}
 	</style>
 </head>
