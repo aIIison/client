@@ -15,7 +15,7 @@ param(
     [string[]]$Maps = @(),
     [ValidateSet('orange', 'blue')][string[]]$Sides = @('orange', 'blue'),
     [string]$Out = '',
-    # seconds of game time to let each run play past the level start, over the
+    # seconds of game time to let each run play past its timer's start, over the
     # map's own figure. with -RealTime seconds of real time: a hidden copy can
     # run slower than the game's time.
     [int]$Seconds = 0,
@@ -75,7 +75,9 @@ param(
 # driven player that fell or died may send the partner back for their next try, from then on; it still fails for
 # any other kind, and for one before that.
 # A driven player that died and went on from its respawn fails a run of the record, with or without
-# -Recover ("player died").
+# -Recover ("player died"), but not where its run died too: the Player column counts those apart.
+# The run's time is counted from our timer's start. The Start column says when that wasn't the run's own tick: the
+# map's timers are then ahead of the run or behind it, so a run that failed says so and is worth another game.
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
 # the game's own speed.
@@ -113,7 +115,7 @@ if (-not $Out) {
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
 # each map's WR (preview.portal2.sr, rank 1 on 2026-12-20): the host's (blue) and the
-# guest's (orange) board demo, and how long to let it play past the level start, in
+# guest's (orange) board demo, and how long to let it play past its timer's start, in
 # seconds: the WR's time and 25 for the partner's waits.
 $runs = @(
     @{ Map = 'mp_coop_doors'; Name = 'Doors'; Blue = '184545'; Orange = '184544'; Seconds = 32 }
@@ -438,6 +440,17 @@ function Get-PlayersTries([string[]]$lines) {
     return $count
 }
 
+# how our timer's last start lies to the run's, in ticks: 'on its tick', '1403 late', '100 early', 'before the demos
+# were read' when the partner didn't know the run's yet, '?' for none.
+function Get-Start([string[]]$lines) {
+    $starts = Get-All $lines '^\[p2sr\] recorded_partner: our timer started at server tick (\d+), the run''s at (-?\d+)'
+    if (-not $starts.Count) { return '?' }
+    if ([int]$starts[-1].Groups[2].Value -lt 0) { return 'before the demos were read' }
+    $late = [int]$starts[-1].Groups[1].Value - [int]$starts[-1].Groups[2].Value
+    if (-not $late) { return 'on its tick' }
+    return "$([math]::Abs($late)) $(if ($late -gt 0) { 'late' } else { 'early' })"
+}
+
 # a time as the finish line writes it (1:02.35 or 6.23) in ticks.
 function ConvertTo-Ticks([string]$time) {
     $parts = $time.Split(':')
@@ -548,6 +561,16 @@ foreach ($case in @(
     if ($got -ne $case[0]) { throw "Get-PlayersTries: $got where $($case[0]) was expected" }
 }
 
+$timer = "${partner}our timer started at server tick"
+foreach ($case in @(
+        @('?', @()),
+        @('on its tick', @("$timer 95, the run's at -1", "$timer 340, the run's at 340")),
+        @('1403 late', @("$timer 1743, the run's at 340")),
+        @('before the demos were read', @("$timer 95, the run's at -1", "$timer 108, the run's at -1")))) {
+    $got = Get-Start $case[1]
+    if ($got -ne $case[0]) { throw "Get-Start: '$got' where '$($case[0])' was expected" }
+}
+
 $rows = @()
 foreach ($run in $runs) {
     foreach ($one in @(Get-Games $run)) {
@@ -609,6 +632,7 @@ p2sr_compare wr
 p2sr_practice_partner $($run.Map)
 p2sr_wait_event map_loaded 180
 p2sr_wait_event level_start 60
+p2sr_wait_event cm_timer_start 120
 p2sr_feature ss_fullscreen_active 0
 $debugOn
 $(if ($Debug) { "p2sr_wait_seconds 1`n$portals" })
@@ -659,6 +683,7 @@ p2sr_pass
         $driveBody = Get-Body $lines 'test_drive'
         $missed = Get-All $lines "recorded_partner: its (.+?) at run tick (\d+).*? didn't (?:happen|land) in our game, and"
         $driveDied = Get-All $lines 'test_drive: player \d stands on its run again'
+        $driveDiedWithRun = Get-All $lines 'test_drive: player \d died where its run did'
         $drivePlaced = Get-All $lines 'test_drive: placed (\d+) units away by a teleport at run tick'
         $driveOff = Get-All $lines 'test_drive: off its run after each server tick: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most'
 
@@ -670,9 +695,16 @@ p2sr_pass
         $none = if ($plays.Count) { '0' } else { '?' }
         $behind = if ($time -ge 0 -and $wr -ge 0) { $time - $(if ($one.Id) { $one.Ticks } else { $wr }) } else { $null }
         $wentBack = Get-WentBack $lines
+        $start = Get-Start $lines
         $recovers = (Get-All $lines 'recorded_partner: the ground to walk back over: \d+ places').Count -gt 0
         $fails = @()
-        if ($time -lt 0) { $fails += 'no finish' }
+        if (-not $lines.Count) {
+            $fails += 'the game left no log'
+        } elseif (-not $plays.Count) {
+            $fails += 'the partner never played'
+        } elseif ($time -lt 0) {
+            $fails += 'no finish'
+        }
         if ($driveDied.Count) { $fails += 'player died' }
         if ($Late -gt 0) {
             if ($forGood.Count) { $fails += 'stood for good' }
@@ -686,7 +718,7 @@ p2sr_pass
             if ($null -ne $behind -and $behind -gt 6) { $fails += 'behind' }
         }
         $recoverFails = @(
-            if ($Recover -and -not $recovers) { 'recovery was off' }
+            if ($Recover -and $plays.Count -and -not $recovers) { 'recovery was off' }
             # against another run a try that follows the driven player's own fall or death isn't the partner's fault.
             $players = if ($one.Id) { Get-PlayersTries $lines } else { 0 }
             if ($wentBack -ne $(if ($players) { "next try $players" } else { '0' })) { 'went back' }
@@ -714,11 +746,14 @@ p2sr_pass
                     }
                 )
             } elseif ($fails.Count) {
-                'FAIL: ' + ($fails -join ', ')
+                'FAIL: ' + ($fails -join ', ') + $(
+                    if ($start -notin 'on its tick', '?') { " (the run started $start)" }
+                )
             } else {
                 'pass'
             }
             Finished  = if ($time -ge 0) { 'yes' } else { 'no' }
+            Start     = $start
             Time      = if ($time -ge 0) { "$time" } else { '-' }
             WR        = if ($wr -ge 0) { "$wr" } else { '?' }
             Behind    = if ($null -ne $behind) { "$behind" } else { '-' }
@@ -749,7 +784,9 @@ p2sr_pass
                 } else {
                     ''
                 }
-            ) + "; stood $($driveBody.Stood); fell $($driveBody.Fell); died $($driveDied.Count)"
+            ) + "; stood $($driveBody.Stood); fell $($driveBody.Fell); died $($driveDied.Count)" + $(
+                if ($driveDiedWithRun.Count) { ", with its run $($driveDiedWithRun.Count)" }
+            )
             Misses    = ($missed | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', '
         }
         if ($Recover) { $row.Insert(3, 'Went back', $(if ($recovers) { $wentBack } else { '?' })) }

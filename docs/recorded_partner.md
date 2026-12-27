@@ -878,6 +878,9 @@ elsewhere, never in the way.
     knows of the other robot only what its own demo saw, plays its run and nothing else, walks through
     the partner, and gets no cube that isn't where its run found it. It can die. With a body it spares the
     partner's portals it still needs as P spares R's ("The run's portals"): a person sees them too.
+    One that died where its run died goes on from that run's respawn and counts apart; any other death of it fails the run.
+  - **When our run starts** is the game's own doing, once both players' statistics came. The Start column says when that
+    wasn't the run's tick: the map's timers don't fit the run then, and a run that failed so is worth another game.
   - **`-Late <ticks>`** makes it late for everything by as much.
   - **`-Player`** drives it by someone else's slower run. Only the record's route has to work: the runs on
     another one are listed in the script (`$otherRoute`, `$unsure`) and may end as **split**, the partner
