@@ -149,6 +149,10 @@ namespace p2sr::splash {
 
 			draw( );
 
+			// a fullscreen game puts itself on top more than once as it starts. nothing happens when the film is there.
+			if( m_above )
+				m_windows.put_on_top( m_window );
+
 			const double now = steady_seconds( );
 			if( now - looked >= look_seconds ) {
 				looked = now;
@@ -338,8 +342,8 @@ namespace p2sr::splash {
 	// over every window while the game is in front. the player may go to another program meanwhile: then it is right
 	// above the game's window, below the others.
 	void Window::keep_above( ) {
-		if( m_windows.in_front( ) ) {
-			m_windows.put_on_top( m_window );
+		m_above = m_windows.in_front( );
+		if( m_above ) {
 			cut_out( { } );
 			return;
 		}

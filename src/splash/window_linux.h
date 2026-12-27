@@ -101,6 +101,7 @@ namespace p2sr::splash {
 		GameWindows            m_windows;
 		place_t                m_game_place;
 		bool                   m_fills_monitor{ };    // a whole one, whose size may change with the game's display mode
+		bool                   m_above{ };            // over every window, not only over the game's
 		std::vector< place_t > m_cut;                 // what of the window is left out
 		int                    m_game_process{ -1 };  // a file that can be read once the game has ended
 
