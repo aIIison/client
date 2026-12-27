@@ -22,22 +22,6 @@ namespace p2sr::tests {
 		using namespace std::chrono_literals;
 		constexpr const char* hub{ "mp_coop_lobby_3" };
 
-		std::string robot_demo( std::uint32_t slot, std::int32_t start, const char* map = hub ) {
-			auto demo = demo_bytes( map, 10 );
-			add_coop_start( demo, slot );
-			for( int tick = 1; tick <= 10; ++tick ) {
-				add_tick_command( demo, tick, start + tick );
-				coop_packet_t packet{ };
-				packet.m_tick        = tick;
-				packet.m_server_tick = static_cast< std::uint32_t >( start + tick );
-				packet.m_conditions  = -1;
-				add_coop_packet( demo, packet );
-			}
-
-			add_frame( demo, sdk::dem_stop, 10 );
-			return { demo.begin( ), demo.end( ) };
-		}
-
 		struct web_t {
 			std::thread::id                      m_caller{ std::this_thread::get_id( ) };
 			std::map< std::string, std::string > m_files;
@@ -95,12 +79,12 @@ namespace p2sr::tests {
 				segment.m_blue                  = "blue" + std::to_string( visit ) + ".dem";
 				segment.m_orange                = "orange" + std::to_string( visit ) + ".dem";
 				segment.m_ticks                 = visit * 2;
-				web.m_files[ segment.m_blue ]   = robot_demo( 0, visit * 100 );
-				web.m_files[ segment.m_orange ] = robot_demo( 1, visit * 100 );
+				web.m_files[ segment.m_blue ]   = robot_demo( 0, visit * 100, hub );
+				web.m_files[ segment.m_orange ] = robot_demo( 1, visit * 100, hub );
 				sources.m_segments.push_back( segment );
 			}
 
-			web.m_files[ "unused.dem" ] = robot_demo( 0, 100 );
+			web.m_files[ "unused.dem" ] = robot_demo( 0, 100, hub );
 			for( const auto& file : web.m_files )
 				download.m_run.m_comment += "https://www.dropbox.com/s/demo/" + file.first + "\n";
 
@@ -196,7 +180,7 @@ namespace p2sr::tests {
 			    !sets.read_ahead( hub, 5 ) || !until( [ &sets ] { return sets.level( hub, 5 ).m_ready; } ) )
 				return false;
 
-			web.m_files[ "orange6.dem" ] = robot_demo( 1, 600 );
+			web.m_files[ "orange6.dem" ] = robot_demo( 1, 600, hub );
 			return sets.download( ) && idle( sets ) && !sets.level( hub, 6 ).m_problem && plays_hub( sets );
 		}
 

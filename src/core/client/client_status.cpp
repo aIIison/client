@@ -228,6 +228,7 @@ namespace p2sr {
 
 			coop.m_recorded_partner.body_status( body, sizeof( body ) );
 			output.line( "[p2sr]   partner body: %s", body );
+			coop.m_partner_session.print_status( output.m_print, output.m_context );
 		}
 
 		// -- the screens over the game --

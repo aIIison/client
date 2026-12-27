@@ -4,7 +4,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/recorded_partner/clock_state.cpp
   src/features/recorded_partner/drive_report.cpp
   src/features/recorded_partner/falls.cpp
+  src/features/recorded_partner/full_run.cpp
   src/features/recorded_partner/gel_links.cpp
+  src/features/recorded_partner/level_end.cpp
   src/features/recorded_partner/live_lookup.cpp
   src/features/recorded_partner/live_state.cpp
   src/features/recorded_partner/lost_object.cpp

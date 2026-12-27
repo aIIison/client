@@ -1,9 +1,17 @@
 #pragma once
 
+#include "console.h"
+#include "events.h"
+#include "recorded_partner/recorded_partner.h"
 #include "robot.h"
+#include "run_plan.h"
 
 #include <cstdint>
 #include <vector>
+
+namespace p2sr::partner_sets {
+	class PartnerSets;
+}
 
 // a full coop run (Cooperative: All Main Courses) with a recorded partner, in Solo Co-op and practice mode only: each
 // level plays its own segment (partner_sets/) after the last one (docs/recorded-partner-plan.md, "A session").
@@ -20,8 +28,49 @@ namespace p2sr::partner_session {
 	// every one in the run's order: the Calibration Course, then the levels of courses 1 to 5. never the hub.
 	const std::vector< start_point_t >& start_points( );
 
+	// a level whose demos aren't read yet waits this long after its start, in server ticks.
+	inline constexpr std::int32_t longest_wait{ 300 };
+
+	// what a session asks of the client.
+	struct sources_t {
+		Events*                            m_events{ };
+		partner_sets::PartnerSets*         m_sets{ };
+		recorded_partner::RecordedPartner* m_partner{ };
+		void*                              m_context{ };
+
+		// closes a coop session with somebody online; null once there is none, else why it can't.
+		const char* ( *m_leave_lobby )(void* context){ };
+
+		// switches to practice mode; false when it isn't the player's to choose.
+		bool ( *m_practise )( void* context ){ };
+
+		// starts a coop map in Solo Co-op out of challenge mode.
+		bool ( *m_start_map )( void* context, const char* map ){ };
+
+		// how many courses the hub sees as finished (EngineBridge::set_finished_courses), and a global state's counter
+		// (EngineBridge::set_server_global). both change the running game alone.
+		bool ( *m_set_finished )( void* context, std::int32_t count ){ };
+		bool ( *m_set_global )( void* context, const char* name, std::int32_t counter ){ };
+
+		// a session starts or ended: no fullgame run may go meanwhile.
+		void ( *m_changed )( void* context, bool active ){ };
+
+		// test mode: a player plays the partner's other half too (TestDrive::play_level). optional.
+		bool ( *m_drive )( void* context, std::int32_t player, recorded_partner::replay_demo_t& demo,
+		                   std::int32_t level_tick ){ };
+	};
+
 	class PartnerSession {
 	public:
+		PartnerSession( ) = default;
+		~PartnerSession( );
+		PartnerSession( const PartnerSession& )            = delete;
+		PartnerSession& operator=( const PartnerSession& ) = delete;
+
+		// after the recorded partner's own, so it hears each event first.
+		bool install( const sources_t& sources );
+		void remove( );
+
 		// starts the level with the player as robot and the partner as the other one. null once it is on its way,
 		// otherwise one line for the player that says why it can't. the segments have to be downloaded before.
 		// one that starts in a course ends at that course's last exit, one at the Calibration Course with the run.
@@ -31,5 +80,46 @@ namespace p2sr::partner_session {
 		void stop( );
 
 		bool active( ) const noexcept;
+
+		// it is in the hub, whose restart has to load it: the run skips Course 5's reveal by one.
+		bool in_hub( ) const noexcept {
+			return m_active && m_plan.level( ).hub( );
+		}
+
+		// test mode: the player is driven through the levels that start from now on.
+		void drive_player( bool drive ) noexcept {
+			m_drives = drive;
+		}
+
+		// p2sr_status's line.
+		void print_status( print_fn_t print, void* context ) const;
+
+	private:
+		void on_map_loaded( const map_loaded_event_t& event );
+		void on_level_start( const level_start_event_t& event );
+		void on_frame( const frame_event_t& event );
+
+		// what start( ) can't go on without; null when nothing is missing.
+		const char* missing( const start_point_t& from ) const;
+
+		// a level's run: asked for, taken once it is read, or left out.
+		void ask( );
+		bool take( );
+		void go_without( const char* why );
+		void read_next( );
+
+		void begin_story( );
+		void finish( );
+
+		sources_t m_sources{ };
+		bool      m_active{ };
+		robot_t   m_robot{ robot_t::none };  // the player's
+		RunPlan   m_plan;
+
+		bool         m_waits{ };          // for the level's demos
+		bool         m_loaded{ };         // a map loaded since the last level start
+		bool         m_story_starts{ };   // GLaDOS's lines are still to be made unsaid
+		std::int32_t m_level_tick{ -1 };  // the level's start, -1 before
+		bool         m_drives{ };
 	};
 }

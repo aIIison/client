@@ -456,6 +456,35 @@ namespace p2sr {
 		void test_drive_adaptive_command( const sdk::CCommand& command ) {
 			g_client.coop( ).m_test_drive.adapt( !argument_is( command, 1, "0" ) );
 		}
+
+		// -- a full run with a partner, for the tests --
+
+		// p2sr_test_full_run <map> <blue|orange> [drive] | stop: starts a session there as that robot. with drive the
+		// player plays the other half of each level's run (tests/game/amc_session_course.ps1).
+		void test_full_run_command( const sdk::CCommand& command ) {
+			partner_session::PartnerSession& session = g_client.coop( ).m_partner_session;
+
+			if( argument_is( command, 1, "stop" ) ) {
+				session.stop( );
+				return;
+			}
+
+			const bool blue   = argument_is( command, 2, "blue" );
+			const bool drives = argument_is( command, 3, "drive" );
+
+			if( command.ArgC( ) < 3 || ( !blue && !argument_is( command, 2, "orange" ) ) ) {
+				console_print( "[p2sr] usage: p2sr_test_full_run <map> <blue|orange> [drive] | stop\n" );
+				return;
+			}
+
+			partner_session::start_point_t from{ };
+			from.m_map = command.Arg( 1 );
+
+			session.drive_player( drives );
+			const char* const why = session.start( blue ? robot_t::blue : robot_t::orange, from );
+
+			console_print( "[p2sr] full run from %s: %s\n", from.m_map, why ? why : "starts" );
+		}
 	}
 
 	void CoopPart::add_commands( ) {
@@ -524,5 +553,10 @@ namespace p2sr {
 		                    "Send the recorded partner back in its run (test mode only): p2sr_test_partner_back <ticks "
 		                    "into the run>.",
 		                    &test_partner_back_command );
+
+		engine.add_command( "p2sr_test_full_run",
+		                    "Start a full run with a recorded partner (test mode only): p2sr_test_full_run <map> "
+		                    "<blue|orange> [drive] | stop.",
+		                    &test_full_run_command );
 	}
 }

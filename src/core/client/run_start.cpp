@@ -257,8 +257,8 @@ namespace p2sr {
 	void RunPart::end_partner_session( const char* map ) {
 		recorded_partner::RecordedPartner& partner = m_client->coop( ).m_recorded_partner;
 
-		// is there a session to end?
-		if( !partner.session( ) )
+		// is there a session to end? a full run's is never in challenge mode.
+		if( !partner.session( ) || partner.full_run( ) )
 			return;
 
 		// a map from start_map gets challenge mode only at its level start.

@@ -526,4 +526,21 @@ namespace p2sr::tests {
 		add_tick_command( bytes, tick, command_tick );
 		bytes[ frame + 1 + sizeof( tick ) ] = slot;  // after the command byte and the tick
 	}
+
+	// a coop demo of ten ticks as robot's player (0 blue, 1 orange), its commands from the server's tick after start.
+	inline std::string robot_demo( std::uint32_t slot, std::int32_t start, const char* map ) {
+		auto demo = demo_bytes( map, 10 );
+		add_coop_start( demo, slot );
+		for( int tick = 1; tick <= 10; ++tick ) {
+			add_tick_command( demo, tick, start + tick );
+			coop_packet_t packet{ };
+			packet.m_tick        = tick;
+			packet.m_server_tick = static_cast< std::uint32_t >( start + tick );
+			packet.m_conditions  = -1;
+			add_coop_packet( demo, packet );
+		}
+
+		add_frame( demo, sdk::dem_stop, 10 );
+		return { demo.begin( ), demo.end( ) };
+	}
 }

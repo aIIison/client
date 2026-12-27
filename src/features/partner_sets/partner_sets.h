@@ -95,6 +95,9 @@ namespace p2sr::partner_sets {
 		bool take( const char* map, std::int32_t visit, recorded_partner::replay_demo_t& blue,
 		           recorded_partner::replay_demo_t& orange );
 
+		// the session is over: the prepared replays leave the memory.
+		void forget( );
+
 	private:
 		class Loader;
 		std::unique_ptr< Loader > m_loader;

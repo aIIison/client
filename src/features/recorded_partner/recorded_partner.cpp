@@ -4,6 +4,7 @@
 #include "console.h"
 #include "display_format.h"
 #include "find_or_add.h"
+#include "level_end.h"
 #include "text.h"
 #include "challenge_mode/cm_model.h"
 #include "coop/robot_switch.h"
@@ -152,7 +153,8 @@ namespace p2sr::recorded_partner {
 		       events.add_listener< player_spawn_event_t >( member_callback< &RecordedPartner::on_spawn >, this ) &&
 		       events.add_listener< cm_timer_start_event_t >( member_callback< &RecordedPartner::on_timer_start >, this ) &&
 		       events.add_listener< entity_input_event_t >( member_callback< &RecordedPartner::on_input >, this ) &&
-		       events.add_listener< cm_timer_stop_event_t >( member_callback< &RecordedPartner::on_timer_stop >, this );
+		       events.add_listener< cm_timer_stop_event_t >( member_callback< &RecordedPartner::on_timer_stop >, this ) &&
+		       events.add_listener< coop_level_transition_event_t >( member_callback< &RecordedPartner::on_transition >, this );
 	}
 
 	void RecordedPartner::remove( ) {
@@ -202,6 +204,12 @@ namespace p2sr::recorded_partner {
 		drop( );
 		unname( );
 		m_session = m_session_started = m_left_to_menu = false;
+
+		// recoveries are a full run's alone.
+		if( m_full.m_on )
+			m_replay.set_recovers( false );
+
+		m_full = { };
 	}
 
 	void RecordedPartner::hold_run_start( std::int32_t tick ) {
@@ -370,13 +378,16 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
+		run_taken( );
+	}
+
+	// the run's start is known now, and what was read goes to the log.
+	void RecordedPartner::run_taken( ) {
 		++m_runs_read;
 
-		// the run's start is known now.
 		const replay_demo_t& demo = m_replay.demo( );
 		hold_run_start( demo.m_run_start );
 
-		// what was read, for the log.
 		const char* robot  = m_robot == robot_t::blue ? "blue" : "orange";
 		const char* runner = demo.m_runner[ 0 ] ? demo.m_runner : "a runner";
 
@@ -394,6 +405,10 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool RecordedPartner::strict_timing( ) const noexcept {
+		// a full run is always adaptive.
+		if( m_full.m_on )
+			return false;
+
 		const char* timing = m_sources.m_config->text( m_timing_setting );
 		return timing && std::strcmp( timing, "strict" ) == 0;
 	}
@@ -403,7 +418,9 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::body_status( char* text, std::size_t size ) const noexcept {
 		const char* way = on_foot( m_replay.way_back( ).m_phase ) ? "walks" : "fades";
 
-		if( !armed( ) || !m_replay.started( ) )
+		if( m_full.m_over )
+			copy_text( text, size, "let go (the level is over)" );
+		else if( !armed( ) || !m_replay.started( ) )
 			copy_text( text, size, "none" );
 		else if( m_replay.exact( ) )
 			copy_text( text, size, "exact" );
@@ -439,11 +456,16 @@ namespace p2sr::recorded_partner {
 				m_replay.save_clock( kept );
 				copy_text( map, max_map_name, m_map );
 			}
-			else
-				kept = { };
+			else {
+				kept     = { };
+				map[ 0 ] = '\0';
+			}
 
 			return;
 		}
+
+		if( m_full.m_on && load_run_clock( kept, std::strcmp( map, m_map ) == 0 ) )
+			return;
 
 		// loaded: only the same map's goes back.
 		if( playing && kept.m_kept && std::strcmp( map, m_map ) == 0 ) {
@@ -463,6 +485,12 @@ namespace p2sr::recorded_partner {
 
 		if( !m_session )
 			return;
+
+		// its session says which run a level plays.
+		if( m_full.m_on ) {
+			run_loads( );
+			return;
+		}
 
 		if( !partner_map( event.m_map ) ) {
 			stop( );
@@ -486,22 +514,32 @@ namespace p2sr::recorded_partner {
 	// the level's start is the timeline's: the run's start in the demo. the
 	// player takes the other robot (a map load gives the first one back).
 	void RecordedPartner::on_level_start( const level_start_event_t& event ) {
+		if( m_full.m_on ) {
+			run_level_started( event );
+			return;
+		}
+
 		if( !armed( ) || !event.m_map || std::strcmp( event.m_map, m_map ) != 0 )
 			return;
 
+		// the player's robot.
+		if( m_robot == robot_t::blue )
+			m_sources.m_run( m_sources.m_context, coop::switch_command );
+
+		begin_level( event.m_tick );
+	}
+
+	// the run from the level's start, or from where our timer starts.
+	void RecordedPartner::begin_level( std::int32_t tick ) {
 		// nothing was said in this level yet.
 		m_session_started = true;
 		m_end_said        = false;
 		m_cued = m_wait_link = -1;
 		m_stand_cued         = body_reason_t::none;
-		m_run_origin         = event.m_tick;
+		m_run_origin         = tick;
 		m_rewound            = false;
 		m_lines.clear( );
 		sync( { partner_sync::kind_t::level } );
-
-		// the player's robot, and the run from here or from where our timer starts.
-		if( m_robot == robot_t::blue )
-			m_sources.m_run( m_sources.m_context, coop::switch_command );
 
 		m_replay.set_exact( strict_timing( ) );
 		m_replay.keep_in_step( in_step( ) );
@@ -509,7 +547,7 @@ namespace p2sr::recorded_partner {
 		const bool waits = m_sources.m_run_start_waits &&
 		                   m_sources.m_run_start_waits( m_sources.m_context );
 
-		if( !m_replay.start( waits ? starts_later : event.m_tick ) ) {
+		if( !m_replay.start( waits ? starts_later : tick ) ) {
 			say( "The partner can't be played in this game, so there is no recorded partner" );
 			stop( );
 			return;
@@ -556,6 +594,10 @@ namespace p2sr::recorded_partner {
 		if( !event.m_target_name || !event.m_class_name || !event.m_input_name )
 			return;
 
+		// before the input runs, so the partner can fall or be blown up by it.
+		if( m_full.m_on && ends_level( event ) )
+			let_go( event.m_target_name, event.m_tick );
+
 		const char* parameter = event.m_parameter ? event.m_parameter : "";
 		m_replay.heard( event.m_target_name, event.m_input_name, parameter, event.m_tick );
 	}
@@ -580,14 +622,15 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::frame( const game_state_t& state, float frame_time ) {
 		if( m_session_started && !state.m_map[ 0 ] && !state.m_loading ) {
 			console_detail( "[p2sr] recorded_partner: the session ended at the menu\n" );
+			const bool chambers = !m_full.m_on;
 			stop( );
-			m_left_to_menu = true;
+			m_left_to_menu = chambers;
 			return;
 		}
 
 		// You play changed: this chamber starts again with the robots swapped.
-		// compared here, so a change taken back before this frame starts nothing.
-		if( m_robot != partner_robot( ) && replays_here( state ) ) {
+		// compared here, so a change taken back before this frame starts nothing. a full run has its own robot.
+		if( !m_full.m_on && m_robot != partner_robot( ) && replays_here( state ) ) {
 			console_detail( "[p2sr] recorded_partner: You play changed, so %s starts again\n", state.m_map );
 			m_sources.m_start( m_sources.m_context, state.m_map );
 			return;
@@ -599,6 +642,9 @@ namespace p2sr::recorded_partner {
 
 		if( m_replay.done( ) )
 			take_loaded( );
+
+		if( m_full.m_on && !follows_level( state ) )
+			return;
 
 		if( !armed( ) )
 			return;

@@ -235,6 +235,7 @@ namespace p2sr {
 		// they hand the players' controls back before the bridge goes.
 		run( ).m_takeover.remove( );
 		coop( ).m_test_drive.remove( );
+		coop( ).m_partner_session.remove( );
 		coop( ).m_recorded_partner.remove( );
 		coop( ).m_partner_sets.remove( );
 

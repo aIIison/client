@@ -46,7 +46,8 @@ namespace p2sr::recorded_partner {
 
 		// the events it follows.
 		Events& events = *sources.m_events;
-		m_installed    = events.add_listener< level_start_event_t >( member_callback< &TestDrive::on_level_start >, this ) &&
+		m_installed    = events.add_listener< map_loaded_event_t >( member_callback< &TestDrive::on_map_loaded >, this ) &&
+		              events.add_listener< level_start_event_t >( member_callback< &TestDrive::on_level_start >, this ) &&
 		              events.add_listener< frame_event_t >( member_callback< &TestDrive::on_frame >, this ) &&
 		              events.add_listener< portal_placed_event_t >( member_callback< &TestDrive::on_portal >, this ) &&
 		              events.add_listener< cm_timer_start_event_t >( member_callback< &TestDrive::on_timer_start >, this ) &&
@@ -101,10 +102,36 @@ namespace p2sr::recorded_partner {
 		drive.m_replay.load( files, slot );
 		drive.m_run_ticks = run_ticks;
 		drive.m_shared    = false;
+		drive.m_full_run  = false;
 		drive.m_checked   = -1;
 		drive.m_compared  = { };
 		console_print( "[p2sr] test_drive: player %d reads %s, its run %d ticks long%s\n", slot, path.c_str( ),
 		               run_ticks, run_ticks > 0 ? "" : " (not known)" );
+
+		return true;
+	}
+
+	bool TestDrive::play_level( std::int32_t slot, replay_demo_t& demo, std::int32_t level_tick ) {
+		if( !m_installed || ( slot != 0 && slot != 1 ) )
+			return false;
+
+		// its clock is the partner's by itself: both halves have the same server ticks.
+		drive_t& drive = m_drives[ slot ];
+		drive.m_replay.clear( );
+		drive.m_replay.use( demo, slot );
+		drive.m_run_ticks = 0;
+		drive.m_shared    = true;
+		drive.m_full_run  = true;
+		drive.m_checked   = -1;
+		drive.m_compared  = { };
+
+		if( !drive.m_replay.ready( ) )
+			return false;
+
+		tell_run( drive );
+
+		if( level_tick >= 0 )
+			begin( drive, { drive.m_replay.demo( ).m_map, level_tick } );
 
 		return true;
 	}
@@ -187,6 +214,7 @@ namespace p2sr::recorded_partner {
 			drive.m_replay.clear( );
 			drive.m_run_ticks = 0;
 			drive.m_shared    = false;
+			drive.m_full_run  = false;
 			drive.m_miss      = { };
 		}
 	}
@@ -213,7 +241,11 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
-		// what was read.
+		tell_run( drive );
+	}
+
+	// what was read.
+	void TestDrive::tell_run( drive_t& drive ) {
 		const replay_demo_t& demo   = drive.m_replay.demo( );
 		const char*          runner = demo.m_runner[ 0 ] ? demo.m_runner : "a runner";
 		const char*          start  = demo.m_timer_start >= 0 ? "its timer's start" : "no timer in the demo";
@@ -221,7 +253,7 @@ namespace p2sr::recorded_partner {
 		console_print( "[p2sr] test_drive: player %d plays %s's demo of %s (%s) from the next level start of it: %zu "
 		               "commands, its run from server tick %d (%s) to %d, "
 		               "its commands %d ticks late, %zu pings and taunts, %zu drops\n",
-		               slot, runner, demo.m_map, player_name( demo.m_robot ), demo.m_commands.size( ), demo.m_run_start,
+		               drive.m_replay.slot( ), runner, demo.m_map, player_name( demo.m_robot ), demo.m_commands.size( ), demo.m_run_start,
 		               start, drive.m_replay.last_command( ), demo.m_lag > 0 ? demo.m_lag : 0, demo.m_signals.size( ),
 		               demo.m_drops.size( ) );
 		apply_hold( drive );
@@ -257,10 +289,12 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
-		// from here, or from where our timer starts.
-		const bool waits = m_sources.m_run_start_waits && m_sources.m_run_start_waits( m_sources.m_replay.m_context );
+		// from here, or from where our timer starts. an instant restart can come back to after a full run's start.
+		const std::int32_t started = drive.m_full_run ? drive.m_start.tick( ) : -1;
+		const std::int32_t from    = started >= 0 ? started : event.m_tick;
+		const bool         waits   = m_sources.m_run_start_waits && m_sources.m_run_start_waits( m_sources.m_replay.m_context );
 
-		if( !replay.start( waits ? starts_later : event.m_tick ) ) {
+		if( !replay.start( waits ? starts_later : from ) ) {
 			console_print( "[p2sr] test_drive: player %d's controls can't be taken over in this game, so it isn't "
 			               "driven\n",
 			               slot );
@@ -426,6 +460,16 @@ namespace p2sr::recorded_partner {
 
 	// -- the events --
 
+	void TestDrive::on_map_loaded( const map_loaded_event_t& ) {
+		for( drive_t& drive : m_drives ) {
+			// it isn't placed across the load either.
+			if( drive.m_full_run )
+				drive.m_replay.release( );
+
+			drive.m_start = { };
+		}
+	}
+
 	void TestDrive::on_level_start( const level_start_event_t& event ) {
 		for( drive_t& drive : m_drives )
 			begin( drive, event );
@@ -439,6 +483,28 @@ namespace p2sr::recorded_partner {
 			play( drive, *event.m_state, event.m_frame_time );
 	}
 
+	// as the partner: its clock starts with the level's run, and the level's end lets it go.
+	bool TestDrive::follows_level( drive_t& drive, std::int32_t server_tick ) {
+		Replay&    replay  = drive.m_replay;
+		void*      context = m_sources.m_replay.m_context;
+		const bool waits   = m_sources.m_run_start_waits && m_sources.m_run_start_waits( context );
+
+		const std::int32_t started = drive.m_start.sees( waits, server_tick, replay.demo( ).m_run_start );
+
+		if( started >= 0 )
+			replay.timer_started( started );
+
+		if( !m_sources.m_level_over || !m_sources.m_level_over( context ) )
+			return true;
+
+		console_print( "[p2sr] test_drive: player %d is let go at the level's end, at server tick %d\n", replay.slot( ),
+		               server_tick );
+		report( drive );
+		replay.release( );
+
+		return false;
+	}
+
 	// one frame of a drive.
 	void TestDrive::play( drive_t& drive, const game_state_t& state, float frame_time ) {
 		Replay& replay  = drive.m_replay;
@@ -448,6 +514,9 @@ namespace p2sr::recorded_partner {
 			take( drive );
 
 		if( !replay.started( ) || !replay.ready( ) )
+			return;
+
+		if( drive.m_full_run && !follows_level( drive, state.m_tick ) )
 			return;
 
 		// the run's clock.

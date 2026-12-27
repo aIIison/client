@@ -3,6 +3,7 @@
 #include "events.h"
 #include "game_state.h"
 #include "replay.h"
+#include "run_start_watch.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -140,6 +141,9 @@ namespace p2sr::recorded_partner {
 		// the game's root an adapting drive's links come from (adapt( )),
 		// asked at each load, as the partner's (optional).
 		std::string ( *m_game_root )( );
+
+		// the full run's level is over for the partner, and so for the player of its other half. optional.
+		bool ( *m_level_over )( void* context );
 	};
 
 	// each player (0, 1) has a drive of its own, placed on its run as the recorded partner is. the run starts where
@@ -160,6 +164,10 @@ namespace p2sr::recorded_partner {
 		// isn't 0 or 1 or there is no such file.
 		bool drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks,
 		            const std::string& other = { } );
+
+		// player slot plays a run read elsewhere, taken out of demo, as the other half of a full run's partner: from
+		// the next level start of its map, or from level_tick when the level has started (-1: not yet).
+		bool play_level( std::int32_t slot, replay_demo_t& demo, std::int32_t level_tick );
 
 		// player slot's run waits ticks server ticks at into ticks into the
 		// run: a player slower than the run, for the recorded
@@ -231,6 +239,10 @@ namespace p2sr::recorded_partner {
 			std::int32_t m_run_ticks{ };
 			bool         m_shared{ };  // the partner's clock is taken
 
+			// play_level( ): no timer tells when its run starts.
+			bool          m_full_run{ };
+			RunStartWatch m_start;
+
 			// hold( ): where into the run, -1 none.
 			std::int32_t m_hold_into{ -1 };
 			std::int32_t m_hold_ticks{ };
@@ -253,6 +265,7 @@ namespace p2sr::recorded_partner {
 		};
 
 		// the events.
+		void on_map_loaded( const map_loaded_event_t& event );
 		void on_level_start( const level_start_event_t& event );
 		void on_timer_start( const cm_timer_start_event_t& event );
 		void on_frame( const frame_event_t& event );
@@ -261,8 +274,10 @@ namespace p2sr::recorded_partner {
 
 		// a drive.
 		void take( drive_t& drive );
+		void tell_run( drive_t& drive );
 		void apply_hold( drive_t& drive );
 		void begin( drive_t& drive, const level_start_event_t& event );
+		bool follows_level( drive_t& drive, std::int32_t server_tick );
 		void share_clock( drive_t& drive, const char* map );
 		bool lives( drive_t& drive, const player_state_t& player );
 		void fall( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
