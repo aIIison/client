@@ -14,11 +14,11 @@ namespace p2sr {
 
 	namespace overlay {
 		// the overlay's theme colours (src/ui/theme/README.md), 0xAARRGGBB.
-		inline constexpr std::uint32_t accent{ 0xFF5B9DFF };  // the accent, and focus
+		inline constexpr std::uint32_t accent{ 0xFF6DBEFF };  // the accent, and focus
 		inline constexpr std::uint32_t mint{ 0xFF7FD1B9 };    // success
-		inline constexpr std::uint32_t orange{ 0xFFFF9A4D };  // behind
-		inline constexpr std::uint32_t gold{ 0xFFF2C14E };    // a gold split, and the world record
-		inline constexpr std::uint32_t text{ 0xFFECEDEF };
+		inline constexpr std::uint32_t orange{ 0xFFFFA850 };  // behind
+		inline constexpr std::uint32_t gold{ 0xFFF2C94C };    // a gold split, and the world record
+		inline constexpr std::uint32_t text{ 0xFFF2F4F5 };
 
 		// the pixels one dp takes on a screen this high, as on the HUD (ui_hud_dp_ratio, ui/ui_scale.h).
 		constexpr float dp( float screen_height ) noexcept {

@@ -595,8 +595,8 @@ namespace p2sr::tests {
 			                  std::strcmp( race_tag( race_t::board_pb ), "PB" ) == 0 &&
 			                  std::strcmp( race_tag( race_t::world_record ), "WR" ) == 0 &&
 			                  std::strcmp( race_tag( race_t::board_run ), "Board run" ) == 0;
-			const bool tints = race_colour( race_t::local_pb ) == 0xFF5B9DFFu &&
-			                   race_colour( race_t::world_record ) == 0xFFF2C14Eu &&
+			const bool tints = race_colour( race_t::local_pb ) == 0xFF6DBEFFu &&
+			                   race_colour( race_t::world_record ) == 0xFFF2C94Cu &&
 			                   race_colour( race_t::board_run ) == 0xFF7FD1B9u;
 
 			// the model's tint.
@@ -613,7 +613,7 @@ namespace p2sr::tests {
 			draw->frame( *frame, view, 1280, 720, 0.0 );
 			draw->frame( *frame, view, 1280, 720, 0.2 );
 			const bool labelled = frame->m_label_count == 1 && std::strcmp( frame->m_labels[ 0 ].m_text, "WR" ) == 0 &&
-			                      frame->m_labels[ 0 ].m_colour == 0xFFF2C14Eu && frame->m_labels[ 0 ].m_y < 360.0f;
+			                      frame->m_labels[ 0 ].m_colour == 0xFFF2C94Cu && frame->m_labels[ 0 ].m_y < 360.0f;
 
 			// shown from a higher opacity than it hides at.
 			const bool shown = !label_shown( false, 0.6f ) && label_shown( false, 0.8f ) && label_shown( true, 0.6f ) &&

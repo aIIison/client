@@ -20,12 +20,11 @@ namespace p2sr {
 		// the theme's label face (theme.rcss, weight 600), as RmlUi opens it.
 		constexpr const char* font_path{ "theme/fonts/BarlowCondensed-SemiBold.ttf" };
 
-		// the pill, in dp at the 13 dp text size (components.rcss, .tag.hud
-		// made smaller for the world).
-		constexpr float text_size{ 13.0f };
+		// the label's box, in dp (components.rcss, .tag.hud made smaller for the world).
+		constexpr float text_size{ 15.0f };
 		constexpr float pill_height{ 26.0f };
 		constexpr float pill_padding{ 10.0f };
-		constexpr float pill_radius{ 7.0f };
+		constexpr float pill_radius{ 0.0f };
 		constexpr float dot_size{ 7.0f };
 		constexpr float dot_gap{ 7.0f };
 		constexpr float lift{ 6.0f };         // from the label's point up to the pill
@@ -33,11 +32,11 @@ namespace p2sr {
 		constexpr float anchor_size{ 2.5f };  // the point's dot under a pushed-up pill
 
 		// the theme's colours (src/ui/theme/README.md), 0xAARRGGBB.
-		constexpr std::uint32_t hud_ground{ 0xCC0C0D0Fu };     // .bg-hud
+		constexpr std::uint32_t hud_ground{ 0xBD0D1114u };     // .bg-hud
 		constexpr std::uint32_t hairline{ 0x14FFFFFFu };       // a control's border
-		constexpr std::uint32_t strong_colour{ 0xFFFFFFFFu };  // .text-strong
-		constexpr std::uint32_t accent_soft{ 0x2E5B9DFFu };    // a selected background
-		constexpr std::uint32_t leader_colour{ 0x66ECEDEFu };
+		constexpr std::uint32_t strong_colour{ 0xFFF2F4F5u };  // .text-strong
+		constexpr std::uint32_t accent_soft{ 0x2E6DBEFFu };    // a selected background
+		constexpr std::uint32_t leader_colour{ 0x66F2F4F5u };
 
 		// the atlas: a white block for flat shapes at its top left (so u and
 		// v 0 sample white), then the glyphs on shelves.

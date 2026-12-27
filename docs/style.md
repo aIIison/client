@@ -499,18 +499,17 @@ with its own `snprintf`. Feature models fill their bound strings with it; the RM
   the date is in their local time: `display::format_local_date`.
 
 **Text.** Titles, labels, buttons and settings are sentence case: "Challenge mode", "Personal
-best", "Gap to WR". Uppercase only comes from `.eyebrow` and the table heads. Spell a label out
+best", "Gap to WR". Nothing is set in capitals. Spell a label out
 when it has room ("World record", not "WR"); keep short forms for table heads and the HUD. An
 empty state is one or two short sentences ending in a period, in `.empty-state`: "No demos yet.
 They are recorded while you play and show up here."
 
 **Components.** Use the theme's classes instead of a screen-local copy: `.text-field` (with
 `.number` for a short number) for every input, `.empty-state` for empty lists, `.button`,
-`.dropdown`, `.toggle`, `.segment`, and the `p2sr-colour-picker` template for every colour. A field you type in and an open control use the shared ring `#5B9DFF`.
+`.dropdown`, `.toggle`, `.segment`, and the `p2sr-colour-picker` template for every colour.
 A screen's own `<style>` only places things (width, margin, gap), it doesn't restyle a component.
-Sizes come from the theme's type scale (11, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 30, 32, 40, 56
-and its classes): screen and card titles are 20dp/600 (`.screen-title`, `.card-title`), section
-headings 18dp/600 (`.title-s`).
+Sizes and colours come from the theme's README: a white bar for what is selected, one blue button for the main action, text at
+the edges with the picture open between them, and a slight tilt in the menus only.
 
 **Motion.** Anything that appears, disappears, moves or changes colour fades or tweens.
 - Durations are 0.12 s (hover, focus, select, show and hide) and 0.2 s (toasts, larger panels),
@@ -558,16 +557,16 @@ can't be done.
 practice markers, debug drawing) goes through `engine/world/world_draw.h` and looks like the menus.
 Features never draw their own lines or text.
 - Colours are theme tokens (`overlay::accent`, `mint`, `orange`, `gold`, `text` in `core/overlay_shapes.h`): split
-  zones mint, portal zones orange, the selected thing accent `#5B9DFF` with a heavier
-  edge and a stronger fill, the same as UI focus. Map triggers a split is tied to are accent,
-  every other map trigger Text 4 `#9BA1AB` at 55% without a label.
+  zones mint, portal zones orange, the selected thing accent `#6DBEFF` with a heavier
+  edge and a stronger fill. Map triggers a split is tied to are accent,
+  every other map trigger Text 4 `#AEB6BC` at 55% without a label.
 - Every edge is anti-aliased: lines are quads with a pixel of feather, shapes have a feathered
   border. Weights are in dp and stay the same in pixels at any distance: edges 1.5 dp, focused
   edges 2.25 dp, handles a 4.5 dp disc with a 1.5 dp rim.
 - Volumes have soft fills and crisp outlines: faces toward the camera at 0.16 alpha and a little
   lighter, faces away at 0.07, edges at 0.9. Zones fade to half strength between 2500 and 5000
   units.
-- Labels are pills in the UI's font (Inter SemiBold, 13 dp) like the HUD's `.tag.hud` chip: a dot
+- Labels are square boxes in the UI's font (Barlow Condensed SemiBold, 15 dp) like the HUD's `.tag.hud` chip: a dot
   of the thing's colour, the text in `text`. They never overlap: nearer ones and the focused one
   are placed first, the rest move up with a thin leader back to their point, and one that would
   go too far isn't shown. They fade out between 2500 and 5000 units. Labels under an open

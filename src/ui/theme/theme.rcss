@@ -50,7 +50,7 @@
 	square; only dots are round.
 	Density (desktop): 40dp buttons, 36dp controls (fields,
 	dropdowns, chips, segmented controls), 32dp small buttons, 40dp rows; a
-	64dp screen header, a 48dp footer and a 40dp gutter (28dp below 3:2).
+	136dp screen header, a 76dp footer and a 96dp gutter (48dp below 3:2).
 
 	Type: Barlow Condensed for everything. Its digits all have one width
 	(scripts/even_digits.py), 0.45em. The console alone keeps a monospaced
