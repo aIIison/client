@@ -864,6 +864,10 @@ elsewhere, never in the way.
   - **`-Player`** drives it by someone else's slower run. Only the record's route has to work: the runs on
     another one are listed in the script (`$otherRoute`, `$unsure`) and may end as **split**, the partner
     standing for something that run never gives. **FAIL** and **fell** count against the partner.
+  - **`-Recover`** plays the same runs with recovery on, also with `-Late` and `-Player`. Nobody makes a mistake in
+    them, so any going back fails the run. The table counts each kind: its own fall, the player's next try, a lost
+    object, its own work undone. A death that P's own run has isn't one. It also fails when the log doesn't show that
+    recovery was on.
 - **`tests/game/partner_off_recording.ps1`**: a player who does something else: absent, in the way, in
   place but not shooting.
 - **`tests/game/partner_*.cfg`, `recorded_partner_*.cfg`**: one case each, what to expect at the top.

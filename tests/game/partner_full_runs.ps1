@@ -7,6 +7,7 @@
 #   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_wall_5 -Sides orange
 #   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_fling_3 -Sides orange -Late 120
 #   pwsh tests/game/partner_full_runs.ps1 -Player all -Maps mp_coop_doors -PlayerDemos <folder of the other runs' board_<id>.dem>
+#   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_race_2 -Recover -Late 120
 # -Debug and how a run is judged: see below.
 param(
     # the folder with the board demos; P2SR_TEST_DEMOS by default.
@@ -27,11 +28,12 @@ param(
     [string[]]$Player = @(),
     # the folder with the other runs' demos; -Demos by default.
     [string]$PlayerDemos = '',
+    [switch]$Recover,
     [switch]$RealTime,
     [switch]$Debug
 )
 
-# How a run is judged, and -Drive, -Late, -Player, -RealTime and -Debug:
+# How a run is judged, and -Drive, -Late, -Player, -Recover, -RealTime and -Debug:
 # The recorded partner on every coop challenge mode chamber, with its world record board demos,
 # from start to finish, on each side: one hidden game per map and
 # side through scripts/game_test.ps1, each with a user data folder of its own
@@ -65,6 +67,12 @@ param(
 # - FAIL: anything else (no finish on the record's route, no stand, a crash). This and
 #   fell count against the partner;
 # - look: no finish, and it isn't settled whose fault that is ($unsure below).
+# With -Recover, also together with -Late and -Player, the partner may go back in its run
+# (p2sr_test_partner_recover 1, docs/recorded_partner.md, "Recoveries"). Nobody makes a mistake in these
+# runs, so any going back fails the run. The Went back column counts each kind: after its own fall, for
+# the player's next try, for a lost object, for its own work undone. A death that the partner's own run
+# has isn't one. The run fails too when the log doesn't show that the recovery was on. With -Player a
+# driven player that fell is still "test player: fell", as the partner may go back for them.
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
 # the game's own speed.
@@ -392,6 +400,29 @@ function Get-Body([string[]]$lines, [string]$who) {
     }
 }
 
+# how often the partner went back in its run, by kind: 'fall 1, next try 2', '0' for never. each kind has a line
+# as it sets off; one that went back without such a line is 'other'.
+function Get-WentBack([string[]]$lines) {
+    $who = '^\[p2sr\] recorded_partner: '
+    $kinds = [ordered]@{
+        'fall'        = 'gets up after its fall at track tick'
+        'next try'    = "goes back for the runner's next try"
+        'lost object' = "goes back for its lost object's pickup"
+        'work undone' = 'goes back for its own work that is gone'
+    }
+    $said = 0
+    $counts = @(
+        foreach ($kind in $kinds.Keys) {
+            $count = (Get-All $lines ($who + $kinds[$kind])).Count
+            $said += $count
+            if ($count) { "$kind $count" }
+        }
+    )
+    $other = (Get-All $lines ($who + 'goes back from track tick')).Count - $said
+    if ($other -gt 0) { $counts += "other $other" }
+    return $(if ($counts.Count) { $counts -join ', ' } else { '0' })
+}
+
 # a time as the finish line writes it (1:02.35 or 6.23) in ticks.
 function ConvertTo-Ticks([string]$time) {
     $parts = $time.Split(':')
@@ -472,6 +503,23 @@ foreach ($case in @(
     if ($got -ne $case[0]) { throw "Get-Verdict: '$got' where '$($case[0])' was expected" }
 }
 
+$partner = '[p2sr] recorded_partner: '
+$back = "${partner}goes back from track tick 9 to 5 (server tick 20)"
+foreach ($case in @(
+        @('0', @("${partner}the ground to walk back over: 9 places", "${partner}goes on from track tick 5 after 3 ticks standing")),
+        @('fall 1', @("${partner}gets up after its fall at track tick 9, for track tick 5 (server tick 11), 0 tries before it", $back)),
+        @('lost object 1', @("${partner}goes back for its lost object's pickup at run tick 7, from track tick 9 for track tick 5")),
+        @(
+            'next try 2, work undone 1, other 1', @(
+                "${partner}goes back for the runner's next try with its portals at run tick 7, from track tick 9", $back,
+                "${partner}goes back for the runner's next try with its portals at run tick 7, from track tick 9", $back,
+                "${partner}goes back for its own work that is gone at run tick 7, from track tick 9", $back, $back
+            )
+        ))) {
+    $got = Get-WentBack $case[1]
+    if ($got -ne $case[0]) { throw "Get-WentBack: '$got' where '$($case[0])' was expected" }
+}
+
 $rows = @()
 foreach ($run in $runs) {
     foreach ($one in @(Get-Games $run)) {
@@ -499,6 +547,7 @@ foreach ($run in $runs) {
         $pair = if ($slot -eq 0) { $run.Blue, $run.Orange } else { $run.Orange, $run.Blue }
         $driven = "$slot demo_cache/board_$($pair[0]).dem 0 demo_cache/board_$($pair[1]).dem"
         if ($one.Id) { $driven = "$slot demo_cache/board_$($one.Id).dem $($one.Ticks)" }
+        $recoverOn = if ($Recover) { 'p2sr_test_partner_recover 1' } else { '' }
         $hold = if ($Late -gt 0) { "p2sr_test_drive_hold $slot 30 $Late" } else { '' }
         $seconds = $(
             if ($Seconds -gt 0) {
@@ -524,6 +573,7 @@ p2sr_wait 30
 engine_no_focus_sleep 0
 fps_max 0
 p2sr_test_drive_adaptive $(if ($Drive -eq 'body') { 1 } else { 0 })
+$recoverOn
 p2sr_test_drive $driven
 $hold
 p2sr_wait 10
@@ -590,6 +640,8 @@ p2sr_pass
         # a run without outcomes reports none.
         $none = if ($plays.Count) { '0' } else { '?' }
         $behind = if ($time -ge 0 -and $wr -ge 0) { $time - $(if ($one.Id) { $one.Ticks } else { $wr }) } else { $null }
+        $wentBack = Get-WentBack $lines
+        $recovers = (Get-All $lines 'recorded_partner: the ground to walk back over: \d+ places').Count -gt 0
         $fails = @()
         if ($time -lt 0) { $fails += 'no finish' }
         if ($Late -gt 0) {
@@ -603,6 +655,11 @@ p2sr_pass
             if ($driveBody.Fell -ne '0') { $fails += 'player fell' }
             if ($null -ne $behind -and $behind -gt 6) { $fails += 'behind' }
         }
+        $recoverFails = @(
+            if ($Recover -and -not $recovers) { 'recovery was off' }
+            if ($wentBack -ne '0') { 'went back' }
+        )
+        $fails += $recoverFails
         $row = [ordered]@{
             Map       = $run.Name
             Partner   = $side
@@ -662,6 +719,12 @@ p2sr_pass
                 }
             ) + "; stood $($driveBody.Stood); fell $($driveBody.Fell)"
             Misses    = ($missed | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', '
+        }
+        if ($Recover) { $row.Insert(3, 'Went back', $(if ($recovers) { $wentBack } else { '?' })) }
+
+        # against another run only the driven player's own fall may send it back.
+        if ($one.Id -and $recoverFails.Count -and $row.Result -notlike 'test player: *') {
+            $row.Result = "FAIL: $($recoverFails -join ', ') ($($row.Result))"
         }
         if ($one.Id) { $row.Insert(2, 'PlayerRun', "$($one.Id) ($($one.Ticks))") }
         $rows += [pscustomobject]$row
