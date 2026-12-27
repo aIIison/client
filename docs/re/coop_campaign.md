@@ -342,7 +342,8 @@ No, so nothing has to be put back before a lobby opens. It is enough that the ma
   command in the player's `ClientCommand` (`0x103671f7`; `0x9a2dc1`). Each sends its arguments, never the list. Without a
   console command only two do: `StartRun` for every map, and a map's script for one (`0x103512b0`, registered for scripts).
 - **Leaving a map.** The server's `LevelShutdown` (`0x1016fd00`; `0x8021f0`) clears the entity list, the world with it.
-  Read in the code of the December 2026 files; that `disconnect` gets there is the engine's known behaviour, not traced.
+  Checked in a hidden Solo Co-op game on Windows: with `disconnect` the server's pointer to its rules went from an address
+  to null. On Linux only read in the code.
 
 **A full run's session** (`partner_session/`) relies on this:
 
