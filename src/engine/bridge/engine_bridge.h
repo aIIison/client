@@ -44,6 +44,7 @@
 #include "start_hold.h"
 #include "steam_user.h"
 #include "typed_hook.h"
+#include "unsaved_marks.h"
 #include "world/map_entities.h"
 #include "world/player_model.h"
 #include "world/scene_depth.h"
@@ -415,6 +416,11 @@ namespace p2sr {
 
 		// and it hasn't started yet, so there is no timer either.
 		bool run_start_waits( ) const noexcept;
+
+		// what a split-screen level's start marks as finished never reaches the player's saved coop progress.
+		bool marks_unsaved( ) const noexcept {
+			return m_StartRun.installed( ) && m_unsaved_marks.installed( );
+		}
 
 		// Solo Co-op's hub has only courses 1 to count (0 to 4) finished from its next start on, in the running game alone;
 		// FinishedCourses::off ends that. a match session keeps or puts back the game's own. false: it stays off.
@@ -876,6 +882,7 @@ namespace p2sr {
 		CmTimerTracker  m_cm_timer;
 		RunStartHold    m_run_start;
 		FinishedCourses m_finished_courses;
+		UnsavedMarks    m_unsaved_marks;
 		StartHold       m_start_hold;
 		Rush            m_rush;
 

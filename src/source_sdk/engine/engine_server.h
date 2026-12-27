@@ -10,6 +10,7 @@
 namespace p2sr::sdk {
 
 	class INetChannelInfo;
+	struct KeyValues;
 
 	// VEngineServer022: the server side of the engine, the calls the coop channel needs (docs/re/coop.md, "The
 	// detection channel") and the guest's connection. it has no destructor, so the slots are the same on both
@@ -37,6 +38,9 @@ namespace p2sr::sdk {
 			// one paint power per texel into colors: 0 bounce, 2 speed, 3 portal, 4 none. colors is emptied first
 			// and grows with the engine's allocator; a map without a paint map gives nothing (docs/re/paint.md).
 			Virtual< void( const void* model, const vector_t& position, const vector_t& normal, float radius, CUtlVector< std::uint8_t >& colors ), 131 > SphereTracePaintSurface;
+
+			// sends the client a command with values, and frees it (docs/re/coop_campaign.md, "The game's own writes").
+			Virtual< void( void* edict, KeyValues* command ), 135 > ClientCommandKeyValues;
 		};
 	};
 	static_assert( sizeof( IVEngineServer ) == 1, "nothing may stand before a Virtual" );

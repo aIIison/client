@@ -1,3 +1,4 @@
+#include "bridge/unsaved_marks.h"
 #include "challenge_mode/cm_screen.h"
 #include "config.h"
 #include "coop/coop_lobby_screen.h"
@@ -82,6 +83,38 @@ namespace p2sr::tests {
 				return { &find, &name, this };
 			}
 		};
+
+		// only the server's command that saves finished coop maps is one, whatever else it saves or is called.
+		bool test_finished_map_commands( ) {
+			struct case_t {
+				const char* m_name;
+				const char* m_values;
+				bool        m_saves;
+			};
+
+			constexpr case_t cases[]{
+			    { "write_stats", "MP.complete.mp_coop_start 1", true },
+			    { "write_stats", "MP.complete.mp_coop_doors 1 MP.complete.mp_coop_race_2 1", true },
+			    { "write_stats", "GAME.steps 5 MP.complete.mp_coop_doors 1", true },
+			    { "write_stats", "MP.taunt.own.laugh 1", false },
+			    { "write_stats", "", false },
+			    { "read_stats", "MP.complete.mp_coop_start 1", false },
+			    { "write_awards", "ACH.HUG_NAME 1", false },
+			};
+
+			checks_t check;
+			for( const case_t& expected : cases ) {
+				symbol_table_t           table;
+				sdk::KeyValuesBuilder    builder;
+				const sdk::key_symbols_t symbols = table.symbols( );
+				const sdk::KeyValues*    command = builder.build( symbols, expected.m_name, expected.m_values );
+
+				check( command && saves_finished_maps( symbols, command ) == expected.m_saves );
+			}
+
+			check( !saves_finished_maps( symbol_table_t{ }.symbols( ), nullptr ) );
+			return check.m_passed;
+		}
 
 		// KeyValues text becomes the tree KeyValues::FromString would make,
 		// every value a string, both symbols in each node; paths find keys
@@ -1420,6 +1453,7 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
+		    { "commands that save finished coop maps", &test_finished_map_commands },
 		    { "key values build", &test_key_values_build },
 		    { "key values read", &test_key_values_read },
 		    { "match lobby reads a session", &test_read_session },
