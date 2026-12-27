@@ -91,8 +91,8 @@ namespace p2sr::sandbox {
 
 	bool SampleLoading::start_switching( bool instant ) {
 		return m_switching.install( m_ui, m_events ) &&
-		       m_switching.open( instant ? "Switching to instant savestates\xE2\x80\xA6"
-		                                 : "Switching to runs\xE2\x80\xA6" );
+		       m_switching.open( instant ? "Enabling instant savestates for practice\xE2\x80\xA6"
+		                                 : "Disabling instant savestates for runs\xE2\x80\xA6" );
 	}
 
 	void SampleLoading::tick( double seconds ) {
