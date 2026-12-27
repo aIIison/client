@@ -29,14 +29,9 @@ namespace p2sr::tests {
 		constexpr std::int32_t demo_start{ 200 };
 
 		struct game_t : partner_rig_t {
-			Events          m_events;
-			Config          m_config;
-			game_state_t    m_state{ };
-			RecordedPartner m_recorded;
-
-			partner_sets::PartnerSets m_sets;
-			PartnerSession            m_session;
-			coop_lobby::LobbyGate     m_gate;
+			Events       m_events;
+			Config       m_config;
+			game_state_t m_state{ };
 
 			// the run's start and its hold.
 			std::int32_t m_wanted{ -1 };
@@ -63,6 +58,12 @@ namespace p2sr::tests {
 			std::vector< std::string > m_notices;
 			std::vector< std::string > m_opened;  // the lobbies asked for, and how many were shown
 			int                        m_shown{ };
+
+			// last, so they go first: a session that ends with them still tells the lists above.
+			RecordedPartner           m_recorded;
+			partner_sets::PartnerSets m_sets;
+			PartnerSession            m_session;
+			coop_lobby::LobbyGate     m_gate;
 
 			static game_t& of( void* context ) {
 				return static_cast< game_t& >( *static_cast< partner_rig_t* >( context ) );
