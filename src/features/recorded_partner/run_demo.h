@@ -19,6 +19,7 @@
 #include "player_uses.h"
 #include "robot.h"
 #include "run_path.h"
+#include "way_ground.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -113,6 +114,8 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::track_moment_t > m_runner_moments;
 		std::vector< std::int32_t >          m_runner_deaths;
 
+		way_ground_t m_ways;  // the ground both robots used (build_ways), for a partner that may go back
+
 		// the run's start: its timer's, when the demo has it.
 		std::int32_t m_run_start{ -1 };
 		std::int32_t m_timer_start{ -1 };  // the run's timer's own start; -1 when the demo hasn't it
@@ -170,6 +173,7 @@ namespace p2sr::recorded_partner {
 		std::string  m_other;
 		std::string  m_game_root;
 		std::int32_t m_ticks{ };
+		bool         m_ways{ };  // find the ground to walk back over too (way_ground.h)
 	};
 
 	// reads them for the split-screen player slot; false when the player's demo can't be read. name is what its console

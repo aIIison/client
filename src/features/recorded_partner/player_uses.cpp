@@ -634,6 +634,11 @@ namespace p2sr::recorded_partner {
 		m_way.m_target    = m_way.m_left_tick;
 		const bool unseen = m_way.m_phase == way_phase_t::unseen || m_way.m_phase == way_phase_t::waits;
 
+		if( on_foot( m_way.m_phase ) ) {
+			walk_back( server_tick );
+			return true;
+		}
+
 		if( unseen )
 			return arrive( server_tick );
 

@@ -587,18 +587,18 @@ up again comes first ("The fall").
   for nothing. A missing portal of the player's doesn't move it, as P can't make it. Never
   before the run's last respawn. It is asked once more when P gets there, and P goes on to an earlier tick, unseen, when
   something left meanwhile (`most_moves`, twice).
-- **The way:** 18 ticks fading out where it lies, then the teleport, 6 ticks unseen, and 18 fading in. While the
-  player stands in its place it waits unseen for up to 60 ticks (`room_ticks`), then comes in beside them. It is held
-  still all the way, also in a funnel or a portal loop. Its clock goes back only at the end, so our timer and what is
-  pressed meanwhile change nothing. What the player does meanwhile counts for its ties and links (`watch_runner`), but
-  not a touch of its body.
+- **The way:** on foot where it can ("On foot"). Else by the fade: 18 ticks fading out where it lies, then the teleport,
+  6 ticks unseen, and 18 fading in. While the player stands in its place it waits unseen for up to 60 ticks
+  (`room_ticks`), then comes in beside them. It is held still all the way, also in a funnel or a portal loop. Its clock
+  goes back only at the end, so our timer and what is pressed meanwhile change nothing. What the player does meanwhile
+  counts for its ties and links (`watch_runner`), but not a touch of its body.
 - **What it holds** stays where it fell, unless the run holds it at the target too. A savestate knows what P put down in
   the middle of a carry (`m_let_go`): loaded, P takes it up again.
 - **Its tries:** two from the same tick, then two that each begin one more of its own acts further back
   (`tries_in_place`, `most_tries`). After those it **rests** at the first tick, in sight, and tries once more
   when a portal of either player's comes up or moves, when what it misses changes, or after 30 s (`rest_ticks`). When
   what it fell for changed before the rest, it tries at once, but not twice in a row. If it can't go on from where it
-  rests any more, or the floor there left, it fades over to the tick it can.
+  rests any more, or the floor there left, it goes over to the tick it can.
 - **Its tries are counted for each place it fell at** (falls within `goal_reach`, 6 ticks, are one place), until its track
   is past all it plays a second time.
 - **The fade** is the optional source `m_fade`, the client's `EngineBridge::set_player_fade`. Without one P teleports in
@@ -608,6 +608,40 @@ up again comes first ("The fall").
 
 `tests/game/partner_recover_fall.cfg` takes a portal from under Orange's jump on Team Retrieval. It goes back, shoots them again
 and finishes.
+
+### On foot
+
+Whatever it goes back for, P walks there when it can, and fades when it can't. The fade can take over at any tick of the
+walk, so the walk never gets P stuck. `way_ground` is the ground, `way_search` finds the way, `way_walk.cpp` walks it.
+
+- **The ground** (`m_ways`) is built with the track, only with recovery on: every place of both robots on the ground or up
+  to 64 over it, as they hop most of the time, one per cell of 32 units and no more than 8192. Left out are trips through
+  portals, places it was dead at or resting in a funnel, and gaps in the recording. A place only the player had been
+  to counts once P's run has come to that tick.
+- **A piece** of the way joins two places up to 64 apart and 18 up or down (`way_piece`). It is free when a player's
+  whole body gets through, or a crouched one, with the world's own floor under its middle and its end. In its way is
+  everything but the two robots, what P holds and what dissolves: walls, doors, cubes. So is a floor that isn't the
+  world's (a bridge, a lift), a linked portal within 72, and the box of any fizzler or faith plate, also one that is
+  off. No answer from the game means not free.
+- **The search** tries 32 pieces a tick for at most 60 ticks, while P stands and turns toward its target. From a floor
+  that isn't the world's there is no way. A way of more than 300 ticks is none.
+- **The walk** goes from corner to corner at 175 units a second, P's view turning up to 6 degrees a tick. P crouches
+  before a low piece. The rest of the piece it is on is asked for again on every tick. A player in its way is waited for
+  60 ticks. At the end P turns to where its run looked, and only then does its clock go back.
+- **The fade takes over** where it is when something came into its way, when the player stays in it, or 600 ticks after it
+  set off.
+- **Where to** is asked again when it is there, as after the teleport. It walks on to an earlier tick twice at most, and
+  fades after that.
+- **The player makes it after all:** P walks back over the ground it came by to the place it left, and plays on.
+- **A savestate** made on the way is one of a P that fell or stands where it was then: loaded, it sets off again.
+
+With "Recording details" on, the log says at the load how much ground there is, and for each search how many pieces it
+tried, in how many ticks, and what they cost. `m_walks` and `m_fades` of `way_counts_t` count both.
+
+**Seen in game** (`tests/game/partner_recover_walk.cfg`, hidden, Windows): on Buttons, Orange walks back for its next cube
+in 57 ticks. In the other scripts it fades: some 2900 units to go, a portal beside its way, or no ground of its own to
+its target. The ground is 218 places on Buttons, 150 on Team Retrieval and 131 on Rat Maze, 3 to 5 KB. A tick of search
+took up to 0.9 ms.
 
 ### The player's next try
 
@@ -658,7 +692,7 @@ that share its landing.
   door lies between the act and what made it: seen on Buttons, where Orange has to pass it between the pair's two shots.
 - **They are done with it, and P isn't there yet** (`catch_up`): P stands (not at a tie) or rests before the tick it left.
   Once the player is past what P went back for, with it or without, and needs nothing else of that part of its run, P
-  goes on after 60 ticks (`need_tried`), by the same fade. One who is only late isn't past it, however long they take.
+  goes on after 60 ticks (`need_tried`), the same way. One who is only late isn't past it, however long they take.
   They need something else while the next thing is gone, or a later one stands again and that part would end it
   (`still_theirs`).
   - **To where it left,** or the last tick before it that P can stand on. When our game has lost something the run still
@@ -683,7 +717,7 @@ that share its landing.
 
 - **When it is lost:** it was found in our game before, and is no more while the run still had it for more than 30 ticks
   (`lost_ticks`), up to the end of its way once dropped. A run ends its cubes in fizzlers too, and that is no loss.
-- **P goes back for it** after 30 server ticks, by the fade, to before its pickup (`redo_carry`). When P carried it there
+- **P goes back for it** after 30 server ticks to before its pickup (`redo_carry`). When P carried it there
   itself, to before the first of those carries (`first_carry`): the next one starts where that one did. Never past P's
   respawn. The chat says "Trying that again".
 - **The old index is forgotten** (`forget_gone`), as another entity may have it by now. What the map does with an object
@@ -779,10 +813,10 @@ game yet: its own work undone, which only the unit tests cover.
   way to print into the game's own chat.
 - **On the run-finished panel** the Splits tab lists P's waits in order: what for, our run's time when
   it was over, how long.
-- **In `p2sr_status`:** `partner body: on track`, `stands (<reason>)` (a keep with its thing: `stands
-  (keep: funnel)`), `released (<reason>)`, `comes back (fades)`,
-  `comes back for the player (fades)`, `rests (<reason>)`, `exact`, or `none`. The log's detail lines name each stand,
-  fall and jump taken up again with its track tick and server tick.
+- **In `p2sr_status`:** `partner body: on track`, `stands (<reason>)` (a keep with its thing: `stands (keep: funnel)`),
+  `released (<reason>)`, `comes back (walks)` or `(fades)`, `comes back for the player (walks)` or `(fades)`, `rests
+  (<reason>)`, `exact`, or `none`. The log's detail lines name each stand, fall and jump taken up again with its track
+  tick and server tick.
 - **Session settings > Recorded partner:** the partner's switch (`tool_recorded_partner`), You play and Partner
   timing.
 - **The Practice screen** has a Recorded partner part on a coop map: You play, Partner timing, the run it
@@ -798,10 +832,11 @@ game yet: its own work undone, which only the unit tests cover.
 A player driven along the recording P comes from proves little: it is never late on its own, never
 elsewhere, never in the way.
 
-- **Unit tests** (`tests/test_partner_{body,clock,links,lost_cube,own_fall,player_uses,recovery,relations,sync}.cpp`): each rule on recordings
-  made in the test, with a fake game. With `P2SR_TEST_DEMOS` (a folder of `board_<id>.dem`) and
-  `P2SR_TEST_GAME` they also read the record demos; "partner relations record pairs" prints the ties of
-  every pair and side, and fails when a link or tie would stand P in the air.
+- **Unit tests**
+  (`tests/test_partner_{body,clock,links,lost_cube,own_fall,player_uses,recovery,relations,sync,walk,way}.cpp`): each
+  rule on recordings made in the test, with a fake game. With `P2SR_TEST_DEMOS` (a folder of `board_<id>.dem`) and
+  `P2SR_TEST_GAME` they also read the record demos; "partner relations record pairs" prints the ties of every pair and
+  side, and fails when a link or tie would stand P in the air.
 - **`tests/game/partner_full_runs.ps1`**: each chamber's record on both sides, one hidden game each. On
   the record's pace a stand of more than 2 ticks, a fall or a finish more than 6 ticks behind fails.
   - **The driven player has a body** (`-Drive body`, the default): it takes the next step of its run only

@@ -216,6 +216,8 @@ namespace p2sr::recorded_partner {
 		vector_t     m_aside[ 2 ]{ };
 		bool         m_way_free{ };
 		std::int32_t m_held_entity{ -1 };
+		// an entity dissolves: what is left of it is in nobody's way either. null: nothing does.
+		bool ( *m_dissolves )( void* context, std::int32_t entity ){ };
 	};
 
 	// -- its next step --

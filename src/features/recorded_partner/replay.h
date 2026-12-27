@@ -23,6 +23,7 @@
 #include "run_demo.h"
 #include "run_path.h"
 #include "way_back.h"
+#include "way_search.h"
 
 #include <algorithm>
 #include <atomic>
@@ -152,7 +153,8 @@ namespace p2sr::recorded_partner {
 		// -- going back in its run --
 
 		// it may go back in its run (docs/recorded_partner.md, "Recoveries"): from the next level start on it also reads
-		// what the run's buttons rest in. off by default; an Exact run never does.
+		// what the run's buttons rest in. off by default; an Exact run never does. a demo loaded before has no ground to
+		// walk back over (m_ways), so it only fades.
 		void set_recovers( bool recovers ) noexcept {
 			m_recovers = recovers;
 		}
@@ -502,6 +504,7 @@ namespace p2sr::recorded_partner {
 
 		// a tick of it: false when the game refuses a placement. then each phase's own part.
 		bool          come_back( std::int32_t server_tick );
+		std::int32_t  target_now( );
 		bool          arrive( std::int32_t server_tick );
 		bool          look_round( std::int32_t server_tick );
 		void          make_room( std::int32_t server_tick );
@@ -514,6 +517,20 @@ namespace p2sr::recorded_partner {
 		void          leave_way( );
 		void          start_phase( way_phase_t phase, std::int32_t server_tick ) noexcept;
 		std::uint32_t way_buttons( ) const noexcept;
+
+		// -- and on foot (way_walk.cpp) --
+
+		void         look_for_way( std::int32_t server_tick );
+		void         look_on( std::int32_t server_tick );
+		void         walk( std::int32_t server_tick );
+		void         walk_back( std::int32_t server_tick );
+		void         end_walk( std::int32_t server_tick );
+		void         fade_away( std::int32_t server_tick );
+		void         give_up_walk( std::int32_t server_tick, const char* why );
+		void         turn_on_foot( bool there );
+		body_world_t foot_world( );
+		bool         dissolves( std::int32_t entity );
+		bool         runner_in_front( const vector_t& to ) const;
 
 		// what was done of the run by a savestate.
 		void save_done( clock_save_t& save ) const;
@@ -929,6 +946,7 @@ namespace p2sr::recorded_partner {
 		recovery_t                   m_recovery;
 		way_back_t                   m_way;
 		way_counts_t                 m_way_counts;
+		way_search_t                 m_search;   // its way on foot
 		std::vector< button_rest_t > m_buttons;  // one for each button of the outcomes
 
 		// -- the body (partner_body.h) --

@@ -127,6 +127,7 @@ namespace p2sr::recorded_partner {
 		m_game.m_gate_entities.clear( );
 		m_game.m_bridges.clear( );
 		m_buttons.clear( );
+		m_search = { };
 
 		// the clock and the body.
 		m_into         = 0.0;

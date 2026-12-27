@@ -6,14 +6,13 @@
 #include <cstddef>
 #include <cstdint>
 
-// the way of a partner off its run back to a tick of it, by a fade (docs/recorded_partner.md, "Recoveries").
+// the way of a partner off its run back to a tick of it (docs/recorded_partner.md, "Recoveries"): its phases, and the
+// fade. on foot it is way_walk.cpp's.
 namespace p2sr::recorded_partner {
-	namespace {
-		bool ducks_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
-			const demos::runner_state_t* runner = demos::runner_at( demo.m_runner_states, tick );
+	bool ducks_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+		const demos::runner_state_t* runner = demos::runner_at( demo.m_runner_states, tick );
 
-			return runner && runner->m_ducked;
-		}
+		return runner && runner->m_ducked;
 	}
 
 	// -- seen or not --
@@ -46,14 +45,14 @@ namespace p2sr::recorded_partner {
 		m_way.m_since = server_tick;
 	}
 
-	// what it holds stays here, and so does it until it is gone: it is held from now on, whatever it is in.
+	// what it holds stays here. it is held from now on, whatever it is in, until it walks or is gone.
 	bool Replay::begin_way( std::int32_t server_tick, const vector_t& at ) {
 		leave_object( );
 		m_recovery.m_alone_since = none;
 		set_stand( body_reason_t::back, server_tick );
-		start_phase( way_phase_t::fades_out, server_tick );
-		show( false );
-		m_way.m_at = at;
+		m_way.m_at    = at;
+		m_way.m_began = server_tick;
+		look_for_way( server_tick );
 
 		return stay( );
 	}
@@ -75,6 +74,14 @@ namespace p2sr::recorded_partner {
 		switch( m_way.m_phase ) {
 		case way_phase_t::none:
 			return true;
+
+		case way_phase_t::looks:
+			look_on( server_tick );
+			break;
+
+		case way_phase_t::walks:
+			walk( server_tick );
+			break;
 
 		case way_phase_t::fades_out:
 			if( took >= fade_ticks )
@@ -136,16 +143,20 @@ namespace p2sr::recorded_partner {
 		return m_sources.m_teleport( m_sources.m_context, m_slot, &m_way.m_at, nullptr, &still );
 	}
 
-	// can it still go on from here? its pair may have gone on the way, or a lift left.
-	bool Replay::look_round( std::int32_t server_tick ) {
-		std::int32_t target = m_way.m_target;
-
+	// the run's tick it can go on from now: its pair may have gone on the way, or a lift left.
+	std::int32_t Replay::target_now( ) {
 		if( m_way.m_use >= 0 )
-			target = player_target( m_way.m_use );
-		else if( m_way.m_ahead )
-			target = ahead_target( );
-		else if( !m_way.m_turned )
-			target = try_target( );
+			return player_target( m_way.m_use );
+
+		if( m_way.m_ahead )
+			return ahead_target( );
+
+		return m_way.m_turned ? m_way.m_target : try_target( );
+	}
+
+	// can it still go on from here?
+	bool Replay::look_round( std::int32_t server_tick ) {
+		const std::int32_t target = target_now( );
 
 		if( target >= 0 && target < m_way.m_target && m_way.m_moves < most_moves ) {
 			++m_way.m_moves;
@@ -201,6 +212,8 @@ namespace p2sr::recorded_partner {
 
 		start_phase( way_phase_t::rests, server_tick );
 		m_recovery.m_unrested = false;
+		m_way.m_up            = true;
+		m_way.m_ducks         = ducks_at( m_demo, m_way.m_target );
 
 		for( std::int32_t slot = 0; slot < 2; ++slot )
 			m_way.m_portals[ slot ] = live_pair( slot );
@@ -218,7 +231,7 @@ namespace p2sr::recorded_partner {
 			play_on( server_tick );
 	}
 
-	// what changed may have made another tick the one to go on from: it fades over to that. false when none did.
+	// what changed may have made another tick the one to go on from: it goes over to that. false when none did.
 	bool Replay::change_place( std::int32_t server_tick ) {
 		const std::int32_t target = try_target( );
 
@@ -230,9 +243,9 @@ namespace p2sr::recorded_partner {
 
 		m_way.m_target = target;
 		m_way.m_moves  = 0;
+		m_way.m_began  = server_tick;
 		leave_object( );
-		start_phase( way_phase_t::fades_out, server_tick );
-		show( false );
+		look_for_way( server_tick );
 
 		return true;
 	}
@@ -268,6 +281,10 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool Replay::stay( ) {
+		// on foot it keeps off the runner itself.
+		if( m_way.m_phase == way_phase_t::walks )
+			return m_sources.m_place( m_sources.m_context, m_slot, m_way.m_at, m_way.m_velocity );
+
 		const vector_t still{ };
 		vector_t       to = m_way.m_at;
 
@@ -278,9 +295,13 @@ namespace p2sr::recorded_partner {
 		return m_sources.m_place( m_sources.m_context, m_slot, to, still );
 	}
 
-	// the crouch it has on its way: small where it fell, else the run's where it is.
+	// the crouch it has on its way: small where it fell, else the run's where it is, or what its way on foot needs.
 	std::uint32_t Replay::way_buttons( ) const noexcept {
-		const bool leaves = m_way.m_phase == way_phase_t::none || m_way.m_phase == way_phase_t::fades_out;
+		const bool leaves = m_way.m_phase == way_phase_t::none || m_way.m_phase == way_phase_t::fades_out ||
+		                    m_way.m_phase == way_phase_t::looks;
+
+		if( m_way.m_phase == way_phase_t::walks || ( leaves && m_way.m_up ) )
+			return m_way.m_ducks ? sdk::IN_DUCK : 0u;
 
 		if( leaves && m_fell != body_reason_t::none )
 			return sdk::IN_DUCK;

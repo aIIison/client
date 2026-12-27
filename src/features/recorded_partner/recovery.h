@@ -9,6 +9,8 @@
 // what a replay keeps for going back in its run (docs/recorded_partner.md, "Recoveries"): its track goes back to an
 // earlier tick while our game goes on, and what is so there already isn't done a second time.
 namespace p2sr::recorded_partner {
+	struct partner_held_t;
+
 	// for how many of the run's ticks it keeps which buttons it left out: a batch's older commands are asked for after
 	// its newest.
 	inline constexpr std::size_t kept_ticks{ 16 };

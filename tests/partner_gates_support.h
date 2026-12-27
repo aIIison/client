@@ -129,6 +129,65 @@ namespace p2sr::tests {
 		return demo;
 	}
 
+	// a solid box of a game: the world's (0) or an entity's.
+	struct solid_t {
+		std::int32_t m_entity;
+		vector_t     m_mins;
+		vector_t     m_maxs;
+	};
+
+	// where a box moved from one place to another first meets a solid one; it may slide along its side.
+	inline void meet_solid( const solid_t& solid, const vector_t& from, const vector_t& to, const vector_t& mins,
+	                        const vector_t& maxs, sweep_t& out ) {
+		const float start[ 3 ]{ from.m_x, from.m_y, from.m_z };
+		const float end[ 3 ]{ to.m_x, to.m_y, to.m_z };
+		const float low[ 3 ]{ solid.m_mins.m_x - maxs.m_x, solid.m_mins.m_y - maxs.m_y, solid.m_mins.m_z - maxs.m_z };
+		const float high[ 3 ]{ solid.m_maxs.m_x - mins.m_x, solid.m_maxs.m_y - mins.m_y, solid.m_maxs.m_z - mins.m_z };
+		float       in     = -1.0f;
+		float       left   = 1.0f;
+		bool        inside = true;
+
+		for( int axis = 0; axis < 3; ++axis ) {
+			const float move   = end[ axis ] - start[ axis ];
+			const bool  within = start[ axis ] > low[ axis ] + 0.01f && start[ axis ] < high[ axis ] - 0.01f;
+			inside             = inside && within;
+
+			if( move == 0.0f ) {
+				if( !within )
+					return;
+
+				continue;
+			}
+
+			const float one = ( ( move > 0.0f ? low[ axis ] : high[ axis ] ) - start[ axis ] ) / move;
+			const float two = ( ( move > 0.0f ? high[ axis ] : low[ axis ] ) - start[ axis ] ) / move;
+			in              = std::max( in, one );
+			left            = std::min( left, two );
+		}
+
+		const float at = std::max( in, 0.0f );
+
+		if( !inside && ( in < -0.001f || in >= left ) )
+			return;
+
+		if( ( out.m_hit || out.m_start_solid ) && out.m_fraction <= at )
+			return;
+
+		out = { true, inside, inside ? 0.0f : at, solid.m_entity };
+	}
+
+	// a sweep of everything but skip, with a count without the world, in a game of such boxes.
+	inline void sweep_solids( const std::vector< solid_t >& solids, const vector_t& from, const vector_t& to,
+	                          const vector_t& mins, const vector_t& maxs, std::size_t count, std::int32_t skip,
+	                          sweep_t& out ) {
+		out = { false, false, 1.0f, -1 };
+
+		for( const solid_t& solid : solids ) {
+			if( solid.m_entity != skip && ( solid.m_entity != 0 || count == 0 ) )
+				meet_solid( solid, from, to, mins, maxs, out );
+		}
+	}
+
 	struct hold_rig_t {
 		struct field_t {
 			std::int32_t m_entity;
@@ -161,6 +220,9 @@ namespace p2sr::tests {
 		float        m_floor_from{ -1e6f };  // nothing under this height
 		bool         m_trace{ true };        // the game has the sweep
 		std::int32_t m_under{ -1 };          // what a sweep of the runner's wider body hits
+
+		// with any: what a sweep without a list of entities meets instead.
+		std::vector< solid_t > m_solids;
 
 		// off its track, where the game has the player and how fast.
 		player_state_t m_loose{ };
@@ -310,12 +372,18 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		static bool sweep( void* context, const vector_t& from, const vector_t&, const vector_t&, const vector_t& maxs,
-		                   const std::int32_t* only, std::size_t count, std::int32_t, sweep_t& out ) {
+		static bool sweep( void* context, const vector_t& from, const vector_t& to, const vector_t& mins,
+		                   const vector_t& maxs, const std::int32_t* only, std::size_t count, std::int32_t skip,
+		                   sweep_t& out ) {
 			const hold_rig_t& rig = of( context );
 
 			if( !rig.m_trace )
 				return false;
+
+			if( !only && !rig.m_solids.empty( ) ) {
+				sweep_solids( rig.m_solids, from, to, mins, maxs, count, skip, out );
+				return true;
+			}
 
 			out               = { };
 			const auto sought = maxs.m_x > body_half ? rig.m_under : rig.m_in_way;

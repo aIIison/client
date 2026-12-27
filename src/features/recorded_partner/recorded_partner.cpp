@@ -400,6 +400,8 @@ namespace p2sr::recorded_partner {
 	// -- savestates and status --
 
 	void RecordedPartner::body_status( char* text, std::size_t size ) const noexcept {
+		const char* way = on_foot( m_replay.way_back( ).m_phase ) ? "walks" : "fades";
+
 		if( !armed( ) || !m_replay.started( ) )
 			copy_text( text, size, "none" );
 		else if( m_replay.exact( ) )
@@ -407,9 +409,9 @@ namespace p2sr::recorded_partner {
 		else if( m_replay.way_back( ).m_phase == way_phase_t::rests )
 			std::snprintf( text, size, "rests (%s)", body_reason_name( m_replay.way_back( ).m_missing ) );
 		else if( m_replay.way_back( ).m_use >= 0 )
-			copy_text( text, size, "comes back for the player (fades)" );
+			std::snprintf( text, size, "comes back for the player (%s)", way );
 		else if( m_replay.way_back( ).m_phase != way_phase_t::none )
-			copy_text( text, size, "comes back (fades)" );
+			std::snprintf( text, size, "comes back (%s)", way );
 		else if( m_replay.fell( ) != body_reason_t::none )
 			std::snprintf( text, size, "released (%s)", body_reason_name( m_replay.fell( ) ) );
 		else if( m_replay.stand( ) == body_reason_t::none )
