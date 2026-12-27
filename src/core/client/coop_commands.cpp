@@ -460,7 +460,7 @@ namespace p2sr {
 		// -- a full run with a partner, for the tests --
 
 		// p2sr_test_full_run <map> <blue|orange> [drive] | stop: starts a session there as that robot. with drive the
-		// player plays the other half of each level's run (tests/game/amc_session_course.ps1).
+		// player plays the other half of each level's run (tests/game/amc_session.ps1).
 		void test_full_run_command( const sdk::CCommand& command ) {
 			partner_session::PartnerSession& session = g_client.coop( ).m_partner_session;
 

@@ -5,8 +5,8 @@
 
 #include <cstdint>
 
-// a new lobby or an accepted invite waits here until this game has left a level that a match session must not see: in
-// split screen the game saves every coop map as finished at a level's start, once there is one. game thread only.
+// a new lobby or an accepted invite waits here until this game has left a level that a match session must not see: with
+// one, the game would save the levels finished with the recorded partner. game thread only.
 namespace p2sr::coop_lobby {
 	class LobbyGate {
 	public:
