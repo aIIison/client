@@ -108,6 +108,15 @@ namespace p2sr::recorded_partner {
 			}
 		};
 
+		portal_room_t room_among( const std::vector< vector_t >& live, const view_basis_t& axes ) noexcept {
+			// on a floor or a ceiling the other is turned any way.
+			const bool  flat   = std::fabs( axes.m_forward.m_z ) >= 0.99f;
+			const float turned = std::hypot( sdk::portal_width, sdk::portal_height ) * 0.5f;
+
+			return { live, axes, flat ? sdk::portal_width * 0.5f + turned : sdk::portal_width,
+			         flat ? sdk::portal_height * 0.5f + turned : sdk::portal_height };
+		}
+
 		// goes over the places on the run's portal's surface and keeps the nearest one that is free.
 		struct nearest_free_t {
 			const demos::gate_t& m_gate;
@@ -130,18 +139,18 @@ namespace p2sr::recorded_partner {
 		};
 	}
 
+	bool place_free( const demos::gate_t& gate, const std::vector< vector_t >& live ) noexcept {
+		const view_basis_t axes = view_basis( gate.m_angles );
+
+		return room_among( live, axes ).clear( gate.m_position );
+	}
+
 	bool place_clear( const demos::gate_t& gate, const std::vector< vector_t >& live, usable_fn_t usable, void* context,
 	                  vector_t& place ) {
 		// a unit apart, so that rounding makes none of them touch.
-		constexpr float    apart_by{ 1.0f };
-		const view_basis_t axes = view_basis( gate.m_angles );
-
-		// on a floor or a ceiling the other is turned any way.
-		const bool          flat   = std::fabs( axes.m_forward.m_z ) >= 0.99f;
-		const float         turned = std::hypot( sdk::portal_width, sdk::portal_height ) * 0.5f;
-		const float         wide   = flat ? sdk::portal_width * 0.5f + turned : sdk::portal_width;
-		const float         high   = flat ? sdk::portal_height * 0.5f + turned : sdk::portal_height;
-		const portal_room_t room{ live, axes, wide, high };
+		constexpr float     apart_by{ 1.0f };
+		const view_basis_t  axes = view_basis( gate.m_angles );
+		const portal_room_t room = room_among( live, axes );
 
 		// is the run's own place free?
 		place = gate.m_position;
@@ -159,8 +168,8 @@ namespace p2sr::recorded_partner {
 			const vector_t away = away_from( gate, one );
 
 			for( const float side : { -1.0f, 1.0f } ) {
-				nearest.consider( axes.m_left, dot( away, axes.m_left ) + side * ( wide + apart_by ) );
-				nearest.consider( axes.m_up, dot( away, axes.m_up ) + side * ( high + apart_by ) );
+				nearest.consider( axes.m_left, dot( away, axes.m_left ) + side * ( room.m_wide + apart_by ) );
+				nearest.consider( axes.m_up, dot( away, axes.m_up ) + side * ( room.m_high + apart_by ) );
 			}
 		}
 

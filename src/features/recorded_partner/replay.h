@@ -585,7 +585,7 @@ namespace p2sr::recorded_partner {
 		// a shot that spares a portal it still goes through: its portal goes beside that, where one can stand.
 		void         spare_portals( std::int32_t tick, player_command_t& command );
 		void         move_beside( partner_outcome_t& outcome, std::int32_t tick );
-		std::int32_t last_trip( std::int32_t tick, const vector_t& place );
+		std::int32_t first_trip( std::int32_t tick, const vector_t& place );
 		bool         can_stand( const partner_outcome_t& outcome, const demos::gate_t& gate, const vector_t& at ) const;
 		bool         on_surface( const vector_t& place, const vector_t& angles ) const;
 		bool         surface_behind( const vector_t& at, const vector_t& out ) const;
@@ -813,6 +813,9 @@ namespace p2sr::recorded_partner {
 
 		// some player's two live portals serve them.
 		bool pair_serves( const demos::gate_t& entry, const demos::gate_t& exit );
+
+		// where the portals up now stand, but its own one of the run's number.
+		std::vector< vector_t > other_portals( std::int32_t portal );
 
 		// how far they stand beside the two on the same surfaces, the nearer way round; and the pair's that
 		// serves two gates, the nearer player's. false when none does.

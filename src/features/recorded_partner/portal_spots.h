@@ -45,6 +45,9 @@ namespace p2sr::recorded_partner {
 	// a portal's middle, corners and the middles of its sides.
 	std::array< vector_t, 9 > portal_spots( const vector_t& place, const vector_t& angles ) noexcept;
 
+	// a portal of the run's can go to its place without overlapping one of the live ones.
+	bool place_free( const demos::gate_t& gate, const std::vector< vector_t >& live ) noexcept;
+
 	// the place nearest to a portal's of the run's on its surface where it takes down none of the live ones:
 	// itself, or right beside, over or under one of them. false when there is none.
 	// usable says whether a portal can stand at a place.

@@ -105,6 +105,23 @@ namespace p2sr::recorded_partner {
 		return pair;
 	}
 
+	std::vector< vector_t > Replay::other_portals( std::int32_t portal ) {
+		const live_pair_t       theirs = live_pair( 1 - m_slot );
+		server_entity_t         own{ };
+		std::vector< vector_t > live;
+
+		if( theirs.m_has_first )
+			live.push_back( theirs.m_first );
+
+		if( theirs.m_has_second )
+			live.push_back( theirs.m_second );
+
+		if( live_own_portal( 3 - portal, own ) && own.m_placed )
+			live.push_back( own.m_position );
+
+		return live;
+	}
+
 	bool Replay::portals_serve( std::int32_t slot, const demos::gate_t& entry, const demos::gate_t& exit ) {
 		const live_pair_t pair = live_pair( slot );
 

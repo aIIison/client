@@ -500,13 +500,15 @@ Every portal of the run lands where the run's did: P's own shot when it comes wi
 - **It leaves the run's room beside it** (`takes_room`). In the run the game pushed P's portal aside from one of R's that
   stood there. When R is late theirs isn't up yet, and P's lands a few units over its place: R's own shot would then
   take P's down. So P's is put at the run's place. Seen on Rat Maze: P's at 543 is pushed 4.5 units from orange's of 454.
+  It stays where it landed when a portal of R's is there already, or when a live one is in the way at the run's place
+  (`place_free`): the game pushed P's clear of that one, and `NewLocation` pushes nothing.
 - **It spares a portal of R's it still needs** (`Replay::spare_portals`, #1606). R's portal may stand where P's
   shot lands; the shot would take it down. When P's track still goes through that pair, P aims at the
   nearest place on the same surface that overlaps none of R's portals or its own other one (`place_clear`:
   beside, over or under it, with something solid behind the whole portal), and that is then the run's place
   for it. With no such place, or for a shot through a portal, P shoots as in the run. So it does when R's
   portal stood there in the run too (P's shot took it down, as on Funnel Maze and Maintenance, or a late R
-  is about to move it) or when P needs its own portal there before that trip. Seen in Team Retrieval.
+  is about to move it) or when P needs its own portal there before its first trip through that pair (`first_trip`). Seen in Team Retrieval.
   - **When P is the late one,** R's pair may be up before P's own shot at that place, which came first in the run (Team
     Retrieval's blue: its shot at 543, orange's over it at 572, its trip through orange's pair at 758). P spares it all
     the same: else it stands for a pair that it shot down itself. Seen in `tests/game/partner_late_shot.cfg`.
@@ -869,7 +871,8 @@ elsewhere, never in the way.
     standing for something that run never gives. **FAIL** and **fell** count against the partner.
   - **`-Recover`** plays the same runs with recovery on, also with `-Late` and `-Player`. Nobody makes a mistake in
     them, so any going back fails the run. The table counts each kind: its own fall, the player's next try, a lost
-    object, its own work undone. A death that P's own run has isn't one. It also fails when the log doesn't show that
+    object, its own work undone. A death that P's own run has isn't one. With `-Player`, P may go back for the player's
+    next try once the driven one fell or died, and for nothing else. It also fails when the log doesn't show that
     recovery was on.
 - **`tests/game/partner_off_recording.ps1`**: a player who does something else: absent, in the way, in
   place but not shooting.

@@ -118,7 +118,14 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool takes_room( const std::vector< demos::gate_t >& gates, std::int32_t runner, const partner_outcome_t& outcome,
-	                 const vector_t& position ) noexcept {
+	                 const vector_t& position, const std::vector< vector_t >& live ) noexcept {
+		demos::gate_t place{ };
+		place.m_position = outcome.m_position;
+		place.m_angles   = outcome.m_angles;
+
+		if( !place_free( place, live ) )
+			return false;
+
 		for( const demos::gate_t& gate : gates ) {
 			if( gate.m_kind != demos::gate_kind_t::portal || gate.m_owner != runner )
 				continue;
@@ -126,7 +133,11 @@ namespace p2sr::recorded_partner {
 			// was it up beside the run's as that was shot?
 			const bool stood = gate.m_open < outcome.m_tick && ( gate.m_close < 0 || gate.m_close > outcome.m_tick );
 
-			if( stood && serves( gate, position ) && !serves( gate, outcome.m_position ) )
+			if( !stood || !serves( gate, position ) || serves( gate, outcome.m_position ) )
+				continue;
+
+			// is it still to come in our game?
+			if( std::none_of( live.begin( ), live.end( ), [ & ]( const vector_t& one ) { return serves( gate, one ); } ) )
 				return true;
 		}
 
@@ -627,7 +638,8 @@ namespace p2sr::recorded_partner {
 			if( settled( outcome ) || !portal_lands( outcome, portal, event.m_position, tick ) )
 				continue;
 
-			if( takes_room( m_demo.m_gates, 3 - portal_owner( m_demo.m_robot ), outcome, event.m_position ) ) {
+			if( takes_room( m_demo.m_gates, 3 - portal_owner( m_demo.m_robot ), outcome, event.m_position,
+			                other_portals( outcome.m_portal ) ) ) {
 				outcome.m_misplaced = true;
 				console_detail( "[p2sr] %s: its shot put %s where the runner's stood beside it; it goes to the run's place\n",
 				                m_name, portal_name( outcome ) );
