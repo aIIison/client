@@ -1,3 +1,4 @@
+#include "coop/lobby_gate.h"
 #include "partner_segments.h"
 #include "partner_session/partner_session.h"
 #include "practice_support.h"
@@ -35,6 +36,7 @@ namespace p2sr::tests {
 
 			partner_sets::PartnerSets m_sets;
 			PartnerSession            m_session;
+			coop_lobby::LobbyGate     m_gate;
 
 			// the run's start and its hold.
 			std::int32_t m_wanted{ -1 };
@@ -52,6 +54,15 @@ namespace p2sr::tests {
 			std::vector< std::string >  m_cleared;
 			std::vector< bool >         m_changes;
 			std::vector< std::string >  m_driven;
+
+			// the match session, and the way out of the map.
+			bool                       m_match_session{ };
+			bool                       m_marks_unsaved{ true };
+			bool                       m_takes_commands{ true };
+			int                        m_map_left{ };
+			std::vector< std::string > m_notices;
+			std::vector< std::string > m_opened;  // the lobbies asked for, and how many were shown
+			int                        m_shown{ };
 
 			static game_t& of( void* context ) {
 				return static_cast< game_t& >( *static_cast< partner_rig_t* >( context ) );
@@ -116,6 +127,60 @@ namespace p2sr::tests {
 				return true;
 			}
 
+			static bool match_session( void* context ) {
+				return of( context ).m_match_session;
+			}
+
+			static bool marks_unsaved( void* context ) {
+				return of( context ).m_marks_unsaved;
+			}
+
+			static bool leave_map( void* context ) {
+				++of( context ).m_map_left;
+				return of( context ).m_takes_commands;
+			}
+
+			static void notice( void* context, const char* text ) {
+				of( context ).m_notices.emplace_back( text );
+			}
+
+			static bool holds( void* context ) {
+				return of( context ).m_session.holds_level( );
+			}
+
+			static bool leave_level( void* context ) {
+				return of( context ).m_session.leave_level( );
+			}
+
+			static bool host( void* context, const char* map, lobby_mode_t ) {
+				of( context ).m_opened.emplace_back( map );
+				return true;
+			}
+
+			static bool join( void* context, std::uint64_t lobby ) {
+				of( context ).m_opened.push_back( std::to_string( lobby ) );
+				return true;
+			}
+
+			static bool show( void* context ) {
+				++of( context ).m_shown;
+				return true;
+			}
+
+			coop_lobby::LobbyGate::sources_t gate_sources( ) {
+				coop_lobby::LobbyGate::sources_t sources{ };
+				sources.m_events  = &m_events;
+				sources.m_context = static_cast< partner_rig_t* >( this );
+				sources.m_holds   = holds;
+				sources.m_leave   = leave_level;
+				sources.m_host    = host;
+				sources.m_join    = join;
+				sources.m_show    = show;
+				sources.m_notice  = notice;
+
+				return sources;
+			}
+
 			partner_session::sources_t session_sources( ) {
 				partner_session::sources_t sources{ };
 				sources.m_events       = &m_events;
@@ -129,6 +194,11 @@ namespace p2sr::tests {
 				sources.m_set_global   = set_global;
 				sources.m_changed      = changed;
 				sources.m_drive        = drive;
+
+				sources.m_match_session  = match_session;
+				sources.m_marks_unsaved = marks_unsaved;
+				sources.m_leave_map      = leave_map;
+				sources.m_notice         = notice;
 
 				return sources;
 			}
@@ -144,7 +214,8 @@ namespace p2sr::tests {
 				partner_sets::sources_t sets = partner_sets::amc_sources( );
 				sets.m_user_data             = folder.path( );
 
-				if( !m_recorded.install( partner ) || !m_sets.install( sets ) || !m_session.install( session_sources( ) ) )
+				if( !m_recorded.install( partner ) || !m_sets.install( sets ) || !m_session.install( session_sources( ) ) ||
+				    !m_gate.install( gate_sources( ) ) )
 					return false;
 
 				m_recorded.set_enabled( true );
@@ -184,6 +255,27 @@ namespace p2sr::tests {
 				}
 
 				return m_recorded.run_ready( );
+			}
+
+			// the disconnect is through: the main menu, for so many frames.
+			void reach_menu( int frames ) {
+				copy_text( m_state.m_map, sizeof( m_state.m_map ), "" );
+				m_state.m_splitscreen = false;
+
+				for( int frame = 0; frame < frames; ++frame )
+					tick( 0 );
+			}
+
+			// a session that plays Doors in split screen.
+			bool in_doors( const TempFolder& folder ) {
+				if( !install( folder ) )
+					return false;
+
+				start_point_t doors{ };
+				doors.m_map           = "mp_coop_doors";
+				m_state.m_splitscreen = true;
+
+				return !m_session.start( robot_t::blue, doors ) && plays( "mp_coop_doors" );
 			}
 
 			void start_level( std::int32_t level_tick = 2 ) {
@@ -271,7 +363,13 @@ namespace p2sr::tests {
 			if( !session.start( robot_t::blue, from( "mp_coop_doors" ) ) )
 				return false;
 
-			game.m_may_practise = true;
+			// without that a match session could save what a level's start marks.
+			game.m_may_practise   = true;
+			game.m_marks_unsaved = false;
+			if( !session.start( robot_t::blue, from( "mp_coop_doors" ) ) )
+				return false;
+
+			game.m_marks_unsaved = true;
 			game.m_recorded.set_enabled( false );
 			if( !session.start( robot_t::blue, from( "mp_coop_doors" ) ) )
 				return false;
@@ -494,6 +592,152 @@ namespace p2sr::tests {
 			return game.m_driven == std::vector< std::string >{ "1 mp_coop_doors" } && !game.m_session.active( );
 		}
 
+		// a lobby or an invite waits until the session's map is left, and then opens once.
+		bool opens_after_leaving( bool invite ) {
+			TempFolder folder{ invite ? "full_run_invite" : "full_run_lobby" };
+			game_t     game;
+
+			if( !write_run( folder, first_course ) || !game.in_doors( folder ) )
+				return false;
+
+			const bool asked = invite ? game.m_gate.join( 77 ) : game.m_gate.host( "mp_coop_fan", lobby_mode_t::challenge );
+			if( !asked || game.m_session.active( ) || !game.m_session.holds_level( ) || game.m_map_left != 1 )
+				return false;
+
+			// the map still runs.
+			for( int frame = 0; frame < 5; ++frame )
+				game.tick( 300 + frame );
+
+			if( !game.m_opened.empty( ) || game.m_map_left != 1 )
+				return false;
+
+			game.reach_menu( 5 );
+			const std::vector< std::string > opened{ invite ? "77" : "mp_coop_fan" };
+
+			return game.m_opened == opened && game.m_shown == 1 && !game.m_gate.waits( ) &&
+			       !game.m_session.holds_level( ) && game.m_notices.size( ) == 1;
+		}
+
+		bool test_lobby_waits( ) {
+			return opens_after_leaving( false );
+		}
+
+		bool test_invite_waits( ) {
+			return opens_after_leaving( true );
+		}
+
+		// without a session nothing waits. one that is over still has its map.
+		bool test_lobby_at_once( ) {
+			TempFolder folder{ "full_run_lobby_free" };
+			game_t     game;
+
+			if( !write_run( folder, first_course ) || !game.in_doors( folder ) )
+				return false;
+
+			game.m_session.stop( );
+			game.tick( 300 );
+			if( !game.m_session.holds_level( ) )
+				return false;
+
+			game.reach_menu( 1 );
+
+			return game.m_gate.host( "mp_coop_fan", lobby_mode_t::challenge ) && game.m_opened.size( ) == 1 &&
+			       game.m_map_left == 0 && game.m_notices.empty( );
+		}
+
+		// the map isn't left in time, or the game takes no command: nothing opens, then or later, and the player hears why.
+		bool test_lobby_refused( ) {
+			TempFolder folder{ "full_run_lobby_refused" };
+			game_t     game;
+
+			if( !write_run( folder, first_course ) || !game.in_doors( folder ) ||
+			    !game.m_gate.host( "mp_coop_fan", lobby_mode_t::challenge ) )
+				return false;
+
+			const int frames = static_cast< int >( coop_lobby::LobbyGate::longest_wait / 0.016f ) + 2;
+			for( int frame = 0; frame < frames; ++frame )
+				game.tick( 300 + frame );
+
+			if( game.m_gate.waits( ) || game.m_notices.size( ) != 2 )
+				return false;
+
+			game.m_takes_commands = false;
+			if( game.m_gate.join( 77 ) || game.m_gate.waits( ) || game.m_notices.size( ) != 3 )
+				return false;
+
+			game.reach_menu( 5 );
+
+			return game.m_opened.empty( ) && game.m_shown == 0;
+		}
+
+		// a match session that is there as a level starts ends the session and leaves the map, once.
+		bool test_match_session_at_start( ) {
+			TempFolder folder{ "full_run_match_session" };
+			game_t     game;
+
+			if( !write_run( folder, first_course ) || !game.in_doors( folder ) )
+				return false;
+
+			game.load( "mp_coop_race_2" );
+			game.m_match_session = true;
+			game.tick( 1 );
+			game.tick( 2 );
+			if( game.m_session.active( ) || game.m_map_left != 1 || game.m_notices.size( ) != 1 )
+				return false;
+
+			// what the player starts by themselves later isn't the session's.
+			game.reach_menu( 1 );
+			game.tick( 5 );
+
+			return game.m_map_left == 1 && !game.m_session.holds_level( );
+		}
+
+		// one that opens within a level ends the session with the next frame, also when the partner had gone before.
+		bool test_match_session_in_level( ) {
+			TempFolder folder{ "full_run_match_session_in" };
+			game_t     game;
+
+			if( !write_run( folder, first_course ) || !game.in_doors( folder ) )
+				return false;
+
+			game.m_session.stop( );
+			game.m_match_session = true;
+			game.tick( 300 );
+			game.tick( 301 );
+
+			return game.m_map_left == 1 && game.m_notices.size( ) == 1;
+		}
+
+		// the hub before Course 5: once its run is over the player hears of the restart, once, and not after it.
+		bool test_hub_restart_notice( ) {
+			TempFolder folder{ "full_run_hub_notice" };
+			game_t     game;
+
+			if( !write_run( folder ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( calibration ) ) )
+				return false;
+
+			if( !game.plays( calibration ) || !game.plays( "mp_coop_tbeam_end" ) || !game.plays( hub_map ) ||
+			    !game.m_notices.empty( ) )
+				return false;
+
+			// past the run's last command.
+			const std::int32_t end = game.m_recorded.replay_demo( ).m_run_start + 60;
+			for( std::int32_t at = end - 55; at < end; ++at )
+				game.tick( at );
+
+			if( game.m_notices.size( ) != 1 || game.m_notices[ 0 ].find( "restarts the hub" ) == std::string::npos )
+				return false;
+
+			// the restart is visit 6.
+			if( !game.plays( hub_map ) )
+				return false;
+
+			for( std::int32_t at = end - 55; at < end; ++at )
+				game.tick( at );
+
+			return game.m_notices.size( ) == 1 && game.m_session.active( );
+		}
+
 		constexpr test_t tests[]{
 		    { "full run refusals", test_refusals },
 		    { "full run whole session", test_whole_session },
@@ -504,6 +748,13 @@ namespace p2sr::tests {
 		    { "full run late start", test_late_start },
 		    { "full run without partner", test_without },
 		    { "full run driven player", test_driven },
+		    { "full run lobby waits for the menu", test_lobby_waits },
+		    { "full run invite waits for the menu", test_invite_waits },
+		    { "full run lobby without a session", test_lobby_at_once },
+		    { "full run lobby refused", test_lobby_refused },
+		    { "full run match session at a level's start", test_match_session_at_start },
+		    { "full run match session in a level", test_match_session_in_level },
+		    { "full run hub restart notice", test_hub_restart_notice },
 		};
 	}
 

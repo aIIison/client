@@ -686,6 +686,7 @@ namespace p2sr::recorded_partner {
 		cue_stand( ours );
 
 		if( did == follow_t::ended ) {
+			m_full.m_ended = true;
 			say_end( "The recorded partner's run has ended" );
 			report_view( );
 		}

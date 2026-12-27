@@ -52,6 +52,18 @@ namespace p2sr::partner_session {
 		bool ( *m_set_finished )( void* context, std::int32_t count ){ };
 		bool ( *m_set_global )( void* context, const char* name, std::int32_t counter ){ };
 
+		// a match session is there, or nobody can tell: the game would save the levels finished with the partner.
+		bool ( *m_match_session )( void* context ){ };
+
+		// and what a level's start marks as finished is never saved (EngineBridge::marks_unsaved).
+		bool ( *m_marks_unsaved )( void* context ){ };
+
+		// back to the main menu; false when the game took no command.
+		bool ( *m_leave_map )( void* context ){ };
+
+		// one line on the screen.
+		void ( *m_notice )( void* context, const char* text ){ };
+
 		// a session starts or ended: no fullgame run may go meanwhile.
 		void ( *m_changed )( void* context, bool active ){ };
 
@@ -81,6 +93,16 @@ namespace p2sr::partner_session {
 
 		bool active( ) const noexcept;
 
+		// -- a match session, which must never see one of its levels --
+
+		// it is on, or it is over and the player is still in split screen in what it started.
+		bool holds_level( ) const noexcept {
+			return m_active || m_level_stays;
+		}
+
+		// ends the session and leaves the map. false when the game took no command.
+		bool leave_level( );
+
 		// it is in the hub, whose restart has to load it: the run skips Course 5's reveal by one.
 		bool in_hub( ) const noexcept {
 			return m_active && m_plan.level( ).hub( );
@@ -108,6 +130,10 @@ namespace p2sr::partner_session {
 		void go_without( const char* why );
 		void read_next( );
 
+		// whether what it started is left, and whether it has to go for a match session. true when that was all.
+		bool make_way( const game_state_t& state );
+
+		void tell_hub_restart( );
 		void begin_story( );
 		void finish( );
 
@@ -121,5 +147,10 @@ namespace p2sr::partner_session {
 		bool         m_story_starts{ };   // GLaDOS's lines are still to be made unsaid
 		std::int32_t m_level_tick{ -1 };  // the level's start, -1 before
 		bool         m_drives{ };
+		bool         m_hub_told{ };  // that the run restarts the hub here
+
+		// for a match session.
+		bool m_level_stays{ };  // the session's last map isn't left yet
+		bool m_leaving{ };      // the map
 	};
 }

@@ -68,6 +68,7 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::run_loads( ) {
 		m_replay.release( );
 		m_full.m_over       = false;
+		m_full.m_ended      = false;
 		m_full.m_held       = false;
 		m_full.m_died       = false;
 		m_full.m_level_tick = -1;
@@ -77,6 +78,7 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::run_level_started( const level_start_event_t& event ) {
 		m_session_started   = true;
 		m_full.m_over       = false;
+		m_full.m_ended      = false;
 		m_full.m_held       = false;
 		m_full.m_died       = false;
 		m_full.m_level_tick = event.m_tick;

@@ -227,6 +227,11 @@ namespace p2sr::recorded_partner {
 			return m_full.m_over;
 		}
 
+		// it played the level's run to its last command, and stands there.
+		bool run_ended( ) const noexcept {
+			return m_full.m_ended;
+		}
+
 		// -- the session --
 
 		// a recorded-partner session is on.
@@ -399,8 +404,9 @@ namespace p2sr::recorded_partner {
 		struct full_run_t {
 			bool          m_on{ };
 			bool          m_over{ };
-			bool          m_held{ };  // the game holds the partner's robot
-			bool          m_died{ };  // it died after the level's end, as said
+			bool          m_ended{ };  // its run did, by its last command
+			bool          m_held{ };   // the game holds the partner's robot
+			bool          m_died{ };   // it died after the level's end, as said
 			std::int32_t  m_level_tick{ -1 };
 			RunStartWatch m_start;
 		};

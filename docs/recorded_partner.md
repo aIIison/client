@@ -851,7 +851,13 @@ practice alone: the fullgame timer is off meanwhile, and nothing of the player's
   through (`ends_level`; Vault Entrance has none), the game holding both robots, `coop_level_transition`. The relay is heard before it opens a
   floor or blows the robots up. A robot held alone isn't placed, and goes on with its run afterwards.
 - **The hub** is told how many courses the run has finished (`EngineBridge::set_finished_courses`), and the session's
-  first level clears `glados_spoken_flags2`, so each reveal plays.
+  first level clears `glados_spoken_flags2`, so each reveal plays. In visit 5 the recorded players restart it. Once the
+  partner's run there is over, the client says that the run restarts the hub here.
+- **A coop lobby or an invite** ends the session and leaves its map first, and opens at the main menu
+  (`coop_lobby::LobbyGate`). If the map isn't left within 20 s it doesn't open, and the player hears why. A match session
+  that is there anyway ends the session with the next frame and leaves the map, too. Both hold until the player has left
+  the split-screen game, also after the partner stopped. Why:
+  [re/coop_campaign.md](re/coop_campaign.md#do-the-marks-outlive-the-map).
 
 ## What the player sees
 
@@ -919,7 +925,8 @@ elsewhere, never in the way.
 - **`tests/game/partner_off_recording.ps1`**: a player who does something else: absent, in the way, in
   place but not shooting.
 - **`tests/game/amc_session.ps1`**: a full run's parts, one hidden game each: starts, the first hub visit, the Hub 5
-  skip, Course 1 with a driven player, and going on after a savestate, a restart or a pick. It takes a folder with the
+  skip, Course 1 with a driven player, going on after a savestate, a restart or a pick, and a coop lobby, an invite and a
+  match session during the run. None of those three is real: `p2sr_test_lobby host|invite|session|off` stands in. It takes a folder with the
   run's demos. `p2sr_test_full_run <map> <blue|orange> [drive]` starts a session in test mode, and `p2sr_status` shows
   it.
 - **`tests/game/partner_*.cfg`, `recorded_partner_*.cfg`**: one case each, what to expect at the top.

@@ -170,6 +170,7 @@ namespace p2sr {
 		// the match lobby tells the lobby screen of changes, so it goes first; it leaves any session to the game,
 		// which ends it at its own shutdown.
 		coop( ).m_community_hold.remove( );
+		coop( ).m_lobby_gate.remove( );
 		coop( ).m_match_lobby.remove( );
 		coop( ).m_coop_lobby.remove( );
 		coop( ).m_workshop_item.stop( );

@@ -80,6 +80,9 @@ namespace p2sr::partner_session {
 		if( !sources.m_set_finished || !sources.m_set_global || !sources.m_changed )
 			return false;
 
+		if( !sources.m_match_session || !sources.m_marks_unsaved || !sources.m_leave_map || !sources.m_notice )
+			return false;
+
 		m_sources = sources;
 
 		Events&    events = *sources.m_events;
@@ -100,7 +103,9 @@ namespace p2sr::partner_session {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 
-		m_sources = { };
+		m_level_stays = false;
+		m_leaving     = false;
+		m_sources     = { };
 	}
 
 	// -- a session --
@@ -144,6 +149,9 @@ namespace p2sr::partner_session {
 		if( const char* const why = missing( *point ) )
 			return why;
 
+		if( !m_sources.m_marks_unsaved( m_sources.m_context ) )
+			return "The game's level starts can't be watched, so your coop progress wouldn't be safe";
+
 		if( !m_sources.m_practise( m_sources.m_context ) )
 			return "The coop host picks Run or Practice mode, so leave their game first";
 
@@ -156,6 +164,8 @@ namespace p2sr::partner_session {
 			return "The recorded partner is turned off in the settings";
 
 		m_active       = true;
+		m_level_stays  = true;
+		m_leaving      = false;
 		m_story_starts = true;
 		m_robot        = robot;
 		m_plan.start( *point );
@@ -191,6 +201,7 @@ namespace p2sr::partner_session {
 		m_waits        = false;
 		m_loaded       = false;
 		m_story_starts = false;
+		m_hub_told     = false;
 		m_level_tick   = -1;
 		m_plan         = { };
 
@@ -201,6 +212,41 @@ namespace p2sr::partner_session {
 
 	bool PartnerSession::active( ) const noexcept {
 		return m_active;
+	}
+
+	// -- a match session --
+
+	bool PartnerSession::leave_level( ) {
+		stop( );
+		m_leaving = true;
+
+		return m_sources.m_leave_map && m_sources.m_leave_map( m_sources.m_context );
+	}
+
+	bool PartnerSession::make_way( const game_state_t& state ) {
+		if( !holds_level( ) )
+			return true;
+
+		// the menu, or a game that isn't in split screen: nothing of the session is left.
+		const bool left = !state.m_loading && ( !state.m_map[ 0 ] || !state.m_splitscreen );
+
+		if( !m_active && left ) {
+			m_level_stays = false;
+			m_leaving     = false;
+			return true;
+		}
+
+		if( m_leaving )
+			return true;
+
+		if( !m_sources.m_match_session( m_sources.m_context ) )
+			return false;
+
+		// one from the game's own invite, which nobody can hold back.
+		leave_level( );
+		m_sources.m_notice( m_sources.m_context, "A coop session opened, so the full run with your partner ended" );
+
+		return true;
 	}
 
 	// -- a level's run --
@@ -284,6 +330,7 @@ namespace p2sr::partner_session {
 		}
 
 		m_loaded     = true;
+		m_hub_told   = false;
 		m_level_tick = -1;
 		begin_story( );
 
@@ -319,6 +366,9 @@ namespace p2sr::partner_session {
 	}
 
 	void PartnerSession::on_frame( const frame_event_t& event ) {
+		if( event.m_state && make_way( *event.m_state ) )
+			return;
+
 		if( !m_active )
 			return;
 
@@ -327,6 +377,8 @@ namespace p2sr::partner_session {
 			finish( );
 			return;
 		}
+
+		tell_hub_restart( );
 
 		if( !m_waits || !event.m_state )
 			return;
@@ -344,6 +396,15 @@ namespace p2sr::partner_session {
 
 		if( m_level_tick >= 0 && event.m_state->m_tick - m_level_tick > longest_wait )
 			go_without( "This level's demos weren't read in time, so there is no recorded partner in it" );
+	}
+
+	// the recorded players skip Course 5's reveal with a restart. without it their run is over and the robot only stands.
+	void PartnerSession::tell_hub_restart( ) {
+		if( m_hub_told || m_plan.level( ).m_visit != last_visit || !m_sources.m_partner->run_ended( ) )
+			return;
+
+		m_hub_told = true;
+		m_sources.m_notice( m_sources.m_context, "The run restarts the hub here: use Restart level to go on" );
 	}
 
 	// once, in the session's first level: a level change keeps the game's global states, also from before it.

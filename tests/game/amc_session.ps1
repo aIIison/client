@@ -8,6 +8,8 @@
 #   skip                    the Hub 5 skip
 #   course                  Course 1 to its last exit
 #   again                   a savestate, both restarts and a picked level
+#   lobby                   a coop lobby, an invite and a match session end the
+#                           run and leave its map first; none of them is real
 #
 # Each part also checks that no run was timed or stored (python reads the
 # run history), that the saved coop values are what they were, and that no file of the game's folder changed. So nobody may
@@ -198,6 +200,25 @@ function Test-Again {
     Test-Practice 'again' $lines
 }
 
+function Test-Lobby {
+    $lines = @(Get-PartLog 'lobby' 'amc_session_lobby.cfg')
+    $log = $lines -join "`n"
+    $over = '\[p2sr\] partner_session: the full run is over'
+    $expected = [ordered]@{
+        'MARK lobby'   = "$over[\s\S]*?\[p2sr\] test: a lobby on mp_coop_doors would open now"
+        'MARK invite'  = "$over[\s\S]*?\[p2sr\] test: an invite would be accepted now"
+        'MARK session' = "$over"
+    }
+    foreach ($marker in $expected.Keys) {
+        $found = Get-After $log $marker $expected[$marker]
+        Test-Reading "lobby: the run ends first ($marker)" ([bool]$found) "$(if ($found) { 'in order' } else { 'not found' })"
+    }
+
+    $opened = @($lines | Where-Object { $_ -match '^\[p2sr\] test: (a lobby|an invite)' })
+    Test-Reading 'lobby: each opened once' ($opened.Count -eq 2) "$($opened.Count) times"
+    Test-Practice 'lobby' $lines
+}
+
 $parts = [ordered]@{
     doors       = { Test-Start 'doors' 'mp_coop_doors' 'blue' }
     course4     = { Test-Start 'course4' 'mp_coop_tbeam_redirect' 'orange' }
@@ -206,6 +227,7 @@ $parts = [ordered]@{
     skip        = { Test-Skip }
     course      = { Test-Course }
     again       = { Test-Again }
+    lobby       = { Test-Lobby }
 }
 
 # from another shell a list comes as one text.

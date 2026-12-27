@@ -485,6 +485,27 @@ namespace p2sr {
 
 			console_print( "[p2sr] full run from %s: %s\n", from.m_map, why ? why : "starts" );
 		}
+
+		// p2sr_test_lobby host|invite|session|off: asks for a lobby or accepts an invite that stops short of a real one,
+		// or has a match session there (tests/game/amc_session_lobby.cfg).
+		void test_lobby_command( const sdk::CCommand& command ) {
+			using test_lobby_t = CoopPart::test_lobby_t;
+			CoopPart& coop     = g_client.coop( );
+
+			const bool host   = argument_is( command, 1, "host" );
+			const bool invite = argument_is( command, 1, "invite" );
+
+			if( argument_is( command, 1, "session" ) )
+				coop.m_test_lobby = test_lobby_t::session;
+			else
+				coop.m_test_lobby = host || invite ? test_lobby_t::lobby : test_lobby_t::off;
+
+			// any number does for a lobby nobody joins.
+			if( host )
+				coop.m_lobby_gate.host( "mp_coop_doors", lobby_mode_t::challenge );
+			else if( invite )
+				coop.m_lobby_gate.join( 1 );
+		}
 	}
 
 	void CoopPart::add_commands( ) {
@@ -553,6 +574,10 @@ namespace p2sr {
 		                    "Send the recorded partner back in its run (test mode only): p2sr_test_partner_back <ticks "
 		                    "into the run>.",
 		                    &test_partner_back_command );
+
+		engine.add_word_command( "p2sr_test_lobby",
+		                         "Ask for a coop lobby that never opens, or fake a match session (test mode only)",
+		                         "host|invite|session|off", &test_lobby_command );
 
 		engine.add_command( "p2sr_test_full_run",
 		                    "Start a full run with a recorded partner (test mode only): p2sr_test_full_run <map> "

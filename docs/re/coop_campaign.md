@@ -287,7 +287,8 @@ call that writes the list and writes only on null; without the match framework t
 **A session that opens later.** The write is at about tick 130, `OpenHUBAreas( )` at 274, and the taunts of courses 2 and 3 are
 asked for at 429, so the list matters for 5 s and more, and an instant savestate can bring that time back later. The client
 itself can open a session in the hub: `MatchLobby::join` (an invite) and `MatchLobby::host` (the coop lobby) don't ask what
-is running, and a new session has no cheat mark until `sv_cheats` changes again. So once a list was written, the client asks
+is running (a full run's session puts `LobbyGate` before them, below), and a new session has no cheat mark until `sv_cheats`
+changes again. So once a list was written, the client asks
 for a session before each server frame, before the script runs. On one it puts the game's own marking back where the list is
 still exactly one of ours, and with every map finished `EarnTaunt` asks for nothing. The same happens when the client's hooks
 come out. The rules are found through the server's own pointer, as each level has new ones.
@@ -322,6 +323,34 @@ So the client keeps those commands back (`UnsavedMarks`, `src/engine/bridge/unsa
 
 If the slot can't be hooked, everything stays as in the stock game, `p2sr_status` says so, and
 `EngineBridge::marks_unsaved( )` is false.
+
+### Do the marks outlive the map?
+
+No, so nothing has to be put back before a lobby opens. It is enough that the map is left first.
+
+| Where | Windows | Linux | What ends or refills it |
+|---|---|---|---|
+| the server's list, in `CPortalMPGameRules` | `+0x1bc1` | `+0x1bbd` | freed with the map: `CWorld`'s destructor deletes the rules (`0x1029e440`; `0xb0fbe0`), and theirs clears the server's pointer (`0x10353c10`; `0x55c6c0`). The next level makes new ones with an empty list |
+| the client's copy, in its own rules | `+0x19b5` | `+0x19b5` | filled from the title data at a level's start and by the server's messages, and only read, by the hub's level screens: neither client has the text `write_stats` |
+| the account's values in memory, matchmaking's title data | `PlayerLocal+176` | `+172` | lives as long as the game. Only Steam's answer (`0x1000eee0`) and `UpdatePlayerTitleData` (`0x1000f3c0`; `0x4bfc0`) write it |
+
+- **The way to Steam.** `write_stats` from the server, over the player's own connection, to matchmaking's
+  `Client::CmdKeyValues` (`0x10007120`; `0x4e730`), which calls `UpdatePlayerTitleData`. That asks the gate above first
+  (`0x1000f582`; `0x4c09c`), before it changes the title data, marks it as changed or calls `SetStat`. So a refused write
+  isn't kept for later. `write_awards` (`0x1000e6c0`) asks the same gate.
+- **Who sends `MP.complete`.** The three functions that mark a map, a course or every map (table below), and the erase
+  command in the player's `ClientCommand` (`0x103671f7`; `0x9a2dc1`). Each sends its arguments, never the list. Without a
+  console command only two do: `StartRun` for every map, and a level's end for its own.
+- **Leaving a map.** The server's `LevelShutdown` (`0x1016fd00`; `0x8021f0`) clears the entity list, the world with it.
+  Read in the code of the December 2026 files; that `disconnect` gets there is the engine's known behaviour, not traced.
+
+**A full run's session** (`partner_session/`) relies on this:
+
+- `LobbyGate` (`src/features/coop/`) lets `MatchLobby::host` and `join` through only when no level of the session is held.
+  Otherwise the session ends, `disconnect` runs, and they go on at the main menu. After 20 s they are given up.
+- What `StartRun` marks is never sent (`UnsavedMarks`, "The game's own writes"). Without that a session doesn't start.
+- A match session that opens by itself (the overlay), or is there as a level starts, ends the full run with the next frame
+  and leaves the map. Else a level finished with the partner would be saved.
 
 `p2sr_debug_finished_courses <-1|0-4>` calls the setter (Practice mode alone), and `p2sr_coop_lobby saved` prints the saved
 coop maps and taunts of this player without writing them. `tests/test_finished_courses.cpp` checks the lists with copies of

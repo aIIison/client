@@ -194,6 +194,13 @@ namespace p2sr {
 		sources.m_start_map   = coop_callback< &CoopPart::start_run_level >;
 		sources.m_changed     = coop_callback< &CoopPart::full_run_changed >;
 
+		// the saved progress is safe from a match session.
+		sources.m_match_session = coop_callback< &CoopPart::match_session >;
+		sources.m_marks_unsaved = engine_callback< &EngineBridge::marks_unsaved >;
+		sources.m_leave_map     = member_callback< &Client::menus, &MenusPart::leave_map >;
+
+		sources.m_notice = &show_toast< toast_t::info >;
+
 		// the hub as in a real run.
 		sources.m_set_finished = engine_callback< &EngineBridge::set_finished_courses >;
 		sources.m_set_global   = engine_callback< &EngineBridge::set_server_global >;
@@ -204,16 +211,21 @@ namespace p2sr {
 		return sources;
 	}
 
-	// a match session would save what the game marks as finished.
+	// a match session would save the levels that are finished with the partner.
 	const char* CoopPart::leave_lobby( ) {
-		if( std::strcmp( m_match_lobby.any_session( ), "1" ) != 0 )
+		m_lobby_gate.drop( );
+
+		if( !match_session( ) )
 			return nullptr;
 
 		m_match_lobby.leave( );
 
-		const bool left = std::strcmp( m_match_lobby.any_session( ), "1" ) != 0;
+		return match_session( ) ? "The coop lobby couldn't be closed or checked, so a full run can't start" : nullptr;
+	}
 
-		return left ? nullptr : "The coop lobby couldn't be closed, so leave it first";
+	// until the game's matchmaking was asked there may be one.
+	bool CoopPart::match_session( ) const {
+		return m_test_lobby == test_lobby_t::session || std::strcmp( m_match_lobby.any_session( ), "0" ) != 0;
 	}
 
 	bool CoopPart::practise( ) {
