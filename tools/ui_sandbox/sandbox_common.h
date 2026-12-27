@@ -19,6 +19,7 @@
 #include "sample_workshop.h"
 #include "sample_sar_import.h"
 #include "sample_mods.h"
+#include "sample_partner.h"
 #include "sample_practice.h"
 #include "sample_game_options.h"
 #include "sample_triggers.h"
@@ -131,7 +132,8 @@ namespace p2sr::sandbox {
 		bool        m_cm_board{ };     // --cm board [map]: the chamber's Board tab
 		bool        m_cm_play{ };      // --cm play: Play pressed in Run mode with problems; the pre-run check holds it
 		bool        m_fullgame_menu{ };
-		std::string m_stats;  // --cm stats|board [map] or --fullgame-menu stats [many]: the attempt stats
+		std::string m_stats;    // --cm stats|board [map] or --fullgame-menu stats [many]: the attempt stats
+		std::string m_partner;  // --partner [needed|downloading|ready|missing]: the state of its demos
 		bool        m_practice{ };
 
 		// --practice partner [state]: Doors with a recorded partner's demo in that state
@@ -431,6 +433,9 @@ namespace p2sr::sandbox {
 
 		// --practice: the Practice screen at a remembered map.
 		SamplePractice m_practice;
+
+		// --partner: a full coop run with a recorded partner.
+		SamplePartner m_partner;
 
 		// --demos: the Demos screen over a dozen sample demos.
 		SampleDemos m_demos;

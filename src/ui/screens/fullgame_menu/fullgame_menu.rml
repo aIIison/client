@@ -178,10 +178,8 @@
 			transition: width 0.2s quadratic-out;
 		}
 
-		.board-foot {
-			justify-content: flex-end;
-			padding-top: 10dp;
-			border-top: 1dp #FFFFFF12;
+		.partner-row {
+			flex-shrink: 0;
 		}
 
 		/* the save Continue loads, above the buttons. */
@@ -302,9 +300,6 @@
 						</div>
 						</div>
 					</div>
-					<div class="row board-foot swap" data-class-hidden="!can_practise_partner">
-						<div class="button small" data-event-click="practise_partner()"><img src="../../theme/icons/target.tga"/>Practise with a recorded partner</div>
-					</div>
 				</div>
 
 				<div class="panel-stats swap" data-class-hidden="board_shown">
@@ -330,6 +325,9 @@
 					<div class="button" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
 				</div>
 			</div>
+			<div class="row partner-row swap" data-class-hidden="!can_practise_partner || run_asks">
+				<div class="button" data-event-click="practise_partner()"><img src="../../theme/icons/target.tga"/>Practise with a recorded partner<span class="kbd">R</span></div>
+			</div>
 			<div class="row actions swap" data-class-hidden="run_asks">
 				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
 				<div class="button" data-event-click="practice()">Practice<span class="kbd">P</span></div>
@@ -348,6 +346,7 @@
 			<span class="hint swap" data-class-hidden="board_shown || run_count == 0"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Run</span>
 			<span class="hint swap" data-class-hidden="board_shown || run_selected < 0"><span class="kbd">Del</span>Delete</span>
 			<span class="hint swap" data-class-hidden="!board_offered"><span class="kbd">B</span>Board</span>
+			<span class="hint swap" data-class-hidden="!can_practise_partner"><span class="kbd">R</span>Recorded partner</span>
 			<span class="hint swap" data-class-hidden="!start_choice"><span class="kbd">Tab</span>Start</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>

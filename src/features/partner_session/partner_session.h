@@ -41,6 +41,9 @@ namespace p2sr::partner_session {
 		// closes a coop session with somebody online; null once there is none, else why it can't.
 		const char* ( *m_leave_lobby )(void* context){ };
 
+		// whether its setting has the recorded partner on. it plays in practice mode alone, so it isn't enabled in Run mode.
+		bool ( *m_partner_on )( void* context ){ };
+
 		// switches to practice mode; false when it isn't the player's to choose.
 		bool ( *m_practise )( void* context ){ };
 
@@ -87,6 +90,9 @@ namespace p2sr::partner_session {
 		// otherwise one line for the player that says why it can't. the segments have to be downloaded before.
 		// one that starts in a course ends at that course's last exit, one at the Calibration Course with the run.
 		const char* start( robot_t robot, const start_point_t& from );
+
+		// why a run can't start there now, in one line for the player; null when nothing it can know of is in the way.
+		const char* blocked( const start_point_t& from ) const;
 
 		// the partner goes and the player keeps their robot. leaving for the menu, run mode or another map does it, too.
 		void stop( );

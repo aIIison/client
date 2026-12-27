@@ -1,0 +1,212 @@
+<rml>
+<head>
+	<title>Practise with a recorded partner</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/player_card.rml"/>
+	<link type="text/template" href="../../theme/profile_box.rml"/>
+	<link type="text/rcss" href="../../theme/player_card.rcss"/>
+	<link type="text/template" href="../../theme/run_badge.rml"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
+	<!--
+		Starts a full coop run with a recorded partner, bound to the
+		'partner' data model from features/partner_screen. course is the
+		selected tab, 0 for the Calibration Course; selected is the level
+		the run starts at, which rows share. download_state is
+		partner_screen::download_t: 0 looking, 1 to download, 2
+		downloading, 3 ready. why says what keeps Start off.
+	-->
+	<style>
+		.course {
+			width: auto;
+			padding: 0dp 14dp;
+			font-family: "Inter";
+			white-space: nowrap;
+		}
+
+		.main .col-demos {
+			flex: 0 0 190dp;
+			text-align: right;
+			white-space: nowrap;
+		}
+
+		.table-row .col-demos {
+			font-size: 13dp;
+			color: #868C96;
+			transition: color 0.12s quadratic-out;
+		}
+
+		.table-row .col-demos.ready {
+			color: #B4B9C1;
+		}
+
+		.table-row .col-demos.trouble {
+			color: #FF9A4D;
+		}
+
+		.table-row.missing {
+			cursor: arrow;
+			color: #868C96;
+		}
+
+		/* as the Practice screen's card: its text scrolls when it doesn't fit, over Start. */
+		.detail {
+			gap: 0dp;
+			padding: 0dp;
+			align-self: flex-start;
+			max-height: 100%;
+		}
+
+		.detail-settings {
+			gap: 16dp;
+			padding: 22dp 28dp 16dp 28dp;
+			flex: 0 1 auto;
+			min-height: 0dp;
+			overflow-y: auto;
+		}
+
+		.detail-settings > * {
+			flex-shrink: 0;
+		}
+
+		.part {
+			gap: 8dp;
+		}
+
+		.runners {
+			min-width: 0dp;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			color: #ECEDEF;
+		}
+
+		.demos-line {
+			gap: 12dp;
+			min-height: 32dp;
+			font-size: 14dp;
+			color: #B4B9C1;
+		}
+
+		.download-fill {
+			transition: width 0.2s quadratic-out;
+		}
+
+		.actions {
+			margin: auto 28dp 0dp 28dp;
+			padding: 12dp 0dp 22dp 0dp;
+			border-top: 1dp #FFFFFF12;
+			gap: 10dp;
+			flex-shrink: 0;
+		}
+
+		.actions .primary {
+			flex: 1 1 0dp;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="partner" data-event-keydown="key(ev.key_identifier)">
+	<div class="backdrop">
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
+	</div>
+	<div class="row spread screen-header">
+		<div class="row" style="gap: 16dp;">
+			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
+			<div class="screen-heading">
+				<span class="screen-title">Practise with a recorded partner</span>
+				<span class="screen-subtitle">{{ subtitle }}</span>
+			</div>
+		</div>
+		<div class="screen-actions">
+			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
+		</div>
+	</div>
+
+	<div class="row browser-tools screen-body">
+		<div class="chapters">
+			<span class="eyebrow">Start at</span>
+			<div class="chapter course" data-class-selected="course == 0" data-event-click="pick_course(0)">Calibration</div>
+			<div class="chapter course" data-class-selected="course == 1" data-event-click="pick_course(1)">Course 1</div>
+			<div class="chapter course" data-class-selected="course == 2" data-event-click="pick_course(2)">Course 2</div>
+			<div class="chapter course" data-class-selected="course == 3" data-event-click="pick_course(3)">Course 3</div>
+			<div class="chapter course" data-class-selected="course == 4" data-event-click="pick_course(4)">Course 4</div>
+			<div class="chapter course" data-class-selected="course == 5" data-event-click="pick_course(5)">Course 5</div>
+		</div>
+	</div>
+
+	<div class="row grow main screen-body">
+		<div class="column grow list">
+			<div class="table-head">
+				<span class="col-num">#</span><span class="col-name">Level</span><span class="col-demos">Demos</span>
+			</div>
+			<fit-table class="table grow" data-attr-page="course" data-attr-rows="rows.size">
+				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-class-missing="row.missing" data-event-click="pick(row.index)">
+					<span class="col-num">{{ row.number }}</span>
+					<span class="col-name">{{ row.name }}</span>
+					<span class="col-demos" data-class-ready="row.ready" data-class-trouble="row.missing">{{ row.demos }}</span>
+				</div>
+			</fit-table>
+		</div>
+
+		<!-- the picked level, the partner and its demos -->
+		<div class="card detail glide">
+			<div class="column detail-settings">
+				<page-turn class="column" data-attr-page="name" style="gap: 4dp;">
+					<span class="eyebrow">{{ where }}</span>
+					<span class="card-title detail-name">{{ name }}</span>
+					<span class="body-s text-4">{{ goes_on }}</span>
+				</page-turn>
+
+				<div class="setting" style="padding: 0dp;">
+					<div class="setting-text"><span class="setting-label">You play</span><span class="setting-description">The partner plays the other robot</span></div>
+					<div class="segmented">
+						<div class="segment" data-class-selected="!orange" data-event-click="robot(0)">Blue</div>
+						<div class="segment" data-class-selected="orange" data-event-click="robot(1)">Orange</div>
+					</div>
+				</div>
+
+				<div class="column part">
+					<span class="eyebrow">The partner</span>
+					<span class="note">It plays each level's best run from speedrun.com's board, and waits for what it needs from you.</span>
+					<page-turn class="column part" data-attr-page="name">
+						<div class="stat-line"><span>This level's run</span><span class="runners">{{ runners }}</span></div>
+						<div class="stat-line"><span>Its time here</span><span class="stat-line-value">{{ time }}</span></div>
+					</page-turn>
+				</div>
+
+				<div class="column part">
+					<span class="eyebrow">Demos</span>
+					<div class="row spread demos-line">
+						<span>{{ download_text }}</span>
+						<div class="button small primary swap" data-class-hidden="download_state != 1" data-event-click="download()">{{ again ? 'Try again' : 'Download' }}<span class="kbd on-accent">D</span></div>
+						<div class="button small swap" data-class-hidden="download_state != 2" data-event-click="cancel()">Cancel<span class="kbd">D</span></div>
+					</div>
+					<span class="note swap" data-class-hidden="!again || download_state != 1">{{ trouble }}</span>
+					<div class="download swap" data-class-hidden="download_state != 2"><div class="download-bar"><div class="download-fill" data-style-width="bar + '%'"/></div></div>
+				</div>
+				<span class="note swap" data-class-hidden="can_start || download_state == 0">{{ why }}</span>
+			</div>
+
+			<div class="row actions">
+				<div class="button primary" data-class-disabled="!can_start" data-event-click="start()"><img src="../../theme/icons/play.tga"/>Start<span class="kbd on-accent">Enter</span></div>
+			</div>
+		</div>
+	</div>
+
+	<!-- the key hints -->
+	<div class="row spread footer screen-footer">
+		<div class="hints">
+			<span class="hint"><span class="kbd">↑↓</span>Level</span>
+			<span class="hint"><span class="kbd">←→</span>Course</span>
+			<span class="hint"><span class="kbd">Tab</span>Robot</span>
+			<span class="hint swap" data-class-hidden="download_state != 1"><span class="kbd">D</span>Download</span>
+			<span class="hint swap" data-class-hidden="download_state != 2"><span class="kbd">D</span>Cancel the download</span>
+			<span class="hint"><span class="kbd">Enter</span>Start</span>
+			<span class="hint"><span class="kbd">Esc</span>Back</span>
+		</div>
+	</div>
+</body>
+</rml>

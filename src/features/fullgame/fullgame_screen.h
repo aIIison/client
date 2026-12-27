@@ -62,8 +62,8 @@ namespace p2sr::fullgame {
 		// a web page: a run's video or its speedrun.com page; null: no links.
 		bool ( *m_open_url )( void* context, const char* url ){ };
 
-		// coop only, the recorded partner (RP7): practise with a run's downloaded demos as the partner set, or
-		// open the partner screen. null: not offered.
+		// the recorded partner: practise with a coop run's downloaded demos as the partner set, or open the partner
+		// screen, for All Main Courses. null: not offered.
 		bool ( *m_practise_run )( void* context, const char* run_id, const std::vector< std::string >& demos ){ };
 		bool ( *m_practise_partner )( void* context ){ };
 
@@ -159,8 +159,8 @@ namespace p2sr::fullgame {
 		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Left/Right the group, Up/Down the category, Enter Play, P Practice, C Continue, B the board,
-		// Tab the next start the client has (while the start choice shows), Page Up/Down a run, Delete deletes it (it
-		// asks, then confirms), Escape back to the menu.
+		// R the partner screen, Tab the next start the client has (while the start choice shows), Page Up/Down a run,
+		// Delete deletes it (it asks, then confirms), Escape back to the menu.
 		void key( std::int32_t key );
 
 		// a group picks its first offered category.

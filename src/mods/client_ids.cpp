@@ -23,6 +23,7 @@
 #include "menus/pause_screen.h"
 #include "modpacks/modpacks_page.h"
 #include "mods_screen.h"
+#include "partner_screen/partner_screen.h"
 #include "practice/practice_screen.h"
 #include "run/preflight_screen.h"
 #include "settings/session_panel.h"
@@ -51,6 +52,7 @@ namespace p2sr::mods {
 		    hud::HudEditor::model_name,
 		    loading::LoadingScreen::model_name,
 		    pause::PauseScreen::model_name,
+		    partner_screen::PartnerScreen::model_name,
 		    practice::PracticeScreen::model_name,
 		    triggers::TriggersPage::model_name,
 		    triggers::TriggerTools::model_name,
@@ -89,6 +91,7 @@ namespace p2sr::mods {
 		    loading::LoadingScreen::screen_id,
 		    menu::MenuScreen::screen_id,
 		    pause::PauseScreen::screen_id,
+		    partner_screen::PartnerScreen::screen_id,
 		    practice::PracticeScreen::screen_id,
 		    settings::SettingsScreen::screen_id,
 		    triggers::TriggersPage::screen_id,
