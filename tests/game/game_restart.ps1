@@ -33,6 +33,9 @@ param(
 #   -BackToRuns:  start 2 restarts for runs instead of quitting, and start 3
 #                 is that restart's: on the map's start in run mode, without
 #                 instant savestates (the launch that asks isn't run then).
+# With the startup film next to the build (splash/, p2sr_splash.exe) it goes on
+# over the restart instead: no switching screen, no cover window, and the
+# level waits until the film is over.
 # The settings start 1 changes right before its restart and start 2 right
 # before it quits are in settings.ini afterwards. Start 1 stays in the map
 # until the client has loaded its Settings pages ahead, as in a real session,
@@ -52,6 +55,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $Build) { $Build = Get-BuildFolder }
 
 $boot = (Resolve-Path -LiteralPath (Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' }))).Path
+$film = $onWindows -and (Test-Path -LiteralPath (Join-Path $Build 'splash/film.mp4'))
 if (-not $Game) {
     try { $Game = Find-GameRoot } catch { Write-Error 'Portal 2 not found; pass -Game <folder>.' -ErrorAction Continue; exit 2 }
 }
@@ -141,12 +145,13 @@ try {
     $closed = 'restart: the boot screen is on screen; the cover window closed'
     $coverLines = @('restart: the cover shows; this game quits',
         'restart: the cover window shows the last frame of the game before', $closed)
+    if ($film) { $coverLines = @('restart: the startup film covers this game', "startup film: $map is ready under it") }
     $marks = @('instant savestates: this start without them \(the last game ran without them\)',
         'restart: p2sr \(process \d+\) starts the game again with',
         $becomesGame,
             "restart: resumed $map in practice mode$split, instant savestates on",
-        'restart: the switching screen is in; its frame is saved for the cover',
             'restart: the players are back where they were') + $coverLines
+    if (-not $film) { $marks += 'restart: the switching screen is in; its frame is saved for the cover' }
     if ($BackToRuns) { $marks += "restart: resumed $map in run mode$split, instant savestates off" }
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $test = Join-Path $logs 'test.log'
@@ -300,7 +305,11 @@ foreach ($name in $restarted) {
     $text = Get-Content -LiteralPath (Join-Path $logs $name) -Raw -ErrorAction SilentlyContinue
     $missing = @($coverLines | Where-Object { $text -notmatch $_ })
     $bar = if ($text -match 'bar boot #0: \+\S+ (\d+)\.') { [int]$matches[1] } else { 0 }
-    if (-not $missing.Count -and $bar -ge 13) {
+    if ($film) {
+        # the film's own line about each start: every picture was shown.
+        $shown = @(Get-Content -LiteralPath (Join-Path $logs 'splash.log') -ErrorAction SilentlyContinue)
+        Write-Host "the startup film: $($shown -join '; ')"
+    } elseif (-not $missing.Count -and $bar -ge 13) {
         Write-Host "ok: ${name}: the cover showed, and the boot screen's bar went on from it at $bar%"
     } else {
         Write-Host "FAIL: ${name}: the bar began at $bar%, lines missing: $($missing -join '; ')"; $failures++

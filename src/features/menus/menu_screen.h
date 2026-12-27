@@ -133,6 +133,11 @@ namespace p2sr::menu {
 			return m_open;
 		}
 
+		// the startup film is over the menu: only its background is there, until the player falls through the film's portal
+		// into it. then its parts pop up one after another: arrive gives the seconds until all are there.
+		void  hold( );
+		float arrive( );
+
 		// rebuilds the view from the store and config.
 		void refresh( );
 
@@ -218,6 +223,7 @@ namespace p2sr::menu {
 		void map_loaded( const map_loaded_event_t& event );
 		void mode_changed( const mode_changed_event_t& event );
 		void frame( const frame_event_t& event );
+		void bring_parts( float seconds );
 		bool boards_answered( ) const;
 		bool store_changed( ) const;
 
@@ -250,5 +256,10 @@ namespace p2sr::menu {
 		bool                                   m_offer_livesplit{ };
 		char                                   m_offer_text[ 256 ]{ };
 		ChamberBackdrop                        m_backdrop;
+
+		// bound: how many of the parts are there after a startup film, or without_film.
+		static constexpr std::int32_t without_film{ -1 };
+		std::int32_t                  m_arrived{ without_film };
+		float                         m_arriving{ -1.0f };  // seconds since arrive( ), below 0 before it
 	};
 }

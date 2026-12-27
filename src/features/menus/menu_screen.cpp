@@ -11,10 +11,17 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 namespace p2sr::menu {
 	namespace {
 		constexpr std::int32_t last_list_entry = static_cast< std::int32_t >( entry_t::quit );
+
+		// when each part comes, in seconds after the player fell through the portal. the startup film has a sound for each:
+		// but the first, the background: the mark, the name, the six entries, the two cards, Quit, the badge, and the mode
+		// with the footer.
+		constexpr float arrivals[]{ 0.00f, 0.26f, 0.33f, 0.40f, 0.46f, 0.52f, 0.58f,
+		                            0.64f, 0.70f, 0.80f, 0.91f, 1.00f, 1.07f, 1.14f };
 
 		// the screens the entries open, and their names for "not available yet".
 		struct target_t {
@@ -108,6 +115,7 @@ namespace p2sr::menu {
 		bind.value( "workshop", m_sources.m_workshop );
 		bind.value( "confirm_quit", m_confirm_quit );
 		bind.value( "version", m_version );
+		bind.value( "arrived", m_arrived );
 		bind.also( m_badge.bind( ui, m_model ) );
 		bind.also( m_backdrop.bind( ui, m_model ) );
 		bind.also( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) );
@@ -240,6 +248,45 @@ namespace p2sr::menu {
 			publish( );
 
 		m_open = false;
+	}
+
+	// -- after the startup film --
+
+	void MenuScreen::hold( ) {
+		m_arrived  = 0;
+		m_arriving = -1.0f;
+		publish( );
+	}
+
+	float MenuScreen::arrive( ) {
+		// a restart went back to a map: the next time the menu opens it is whole.
+		if( !m_open )
+			m_arrived = without_film;
+
+		m_arriving = 0.0f;
+		publish( );
+
+		return m_open ? *std::rbegin( arrivals ) : 0.0f;
+	}
+
+	void MenuScreen::bring_parts( float seconds ) {
+		m_arriving += seconds;
+
+		// the last one has stopped moving: from here on it is the menu as always.
+		constexpr float settle_seconds = 0.4f;
+		if( m_arriving > *std::rbegin( arrivals ) + settle_seconds ) {
+			m_arrived = without_film;
+			publish( );
+			return;
+		}
+
+		const auto* const due     = std::upper_bound( std::begin( arrivals ), std::end( arrivals ), m_arriving );
+		const auto        arrived = static_cast< std::int32_t >( due - std::begin( arrivals ) );
+		if( arrived == m_arrived )
+			return;
+
+		m_arrived = arrived;
+		publish( );
 	}
 
 	void MenuScreen::set_status( const char* const* texts, const bool* on, std::size_t count ) {
@@ -525,6 +572,9 @@ namespace p2sr::menu {
 			close( );
 		else if( m_open && ( boards_answered( ) || store_changed( ) ) )
 			refresh( );
+
+		if( m_open && m_arriving >= 0.0f && m_arrived != without_film )
+			bring_parts( event.m_frame_time );
 
 		// the next picture, every ChamberBackdrop::slide_seconds.
 		if( m_open && m_backdrop.tick( event.m_frame_time ) )

@@ -38,6 +38,7 @@ namespace p2sr {
 
 		// the engine's load hooks. level may be null.
 		void load_started( const char* level, bool local_server );
+		void load_progress( std::int32_t stage );
 		void load_finished( );
 
 		// the screen closed, and its bar then settled.
@@ -53,6 +54,17 @@ namespace p2sr {
 		void  install_startup_picture( );
 		void  startup_stage( const char* stage );
 
+		// -- the startup film (loading_splash.cpp) --
+
+		void install_splash( );
+		bool start_splash( );
+		void splash_frame( const frame_event_t& event );
+		bool splash_ready( const game_state_t& state );
+		void end_splash( const game_state_t& state );
+		void prepare_splash_end( );
+		void show_under_splash( );
+		void forget_splash( );
+
 		// -- the one-click restarts (loading_restart.cpp) --
 
 		// instant savestates are no setting: the badge offers a restart that changes them for one game, which writes
@@ -67,6 +79,7 @@ namespace p2sr {
 
 		// the restart's way out, a frame at a time.
 		void switch_frame( const frame_event_t& event );
+		void wait_for_splash( );
 		void save_switch_picture( );
 		void start_cover( );
 		void quit_under_cover( );
@@ -125,11 +138,24 @@ namespace p2sr {
 		bool                   m_resumed{ };        // m_resume holds one, not yet gone back to
 		std::uint32_t          m_resume_frames{ };  // frames the main menu has been up, or the resumed map has run
 		bool                   m_cover_gone{ };     // the first frame closed any cover the boot screen didn't take
+		bool                   m_placing{ };        // the resumed map's players aren't at their spots yet
+
+		// the startup film over this start: when it ends (steady_seconds), 0 until what it covers is ready.
+		setting_id_t  m_film_on{ invalid_setting };
+		setting_id_t  m_film_volume{ invalid_setting };
+		double        m_splash_ends{ };
+		std::uint32_t m_splash_frames{ };   // since the start
+		std::uint32_t m_settled_frames{ };  // since what it covers last changed
+		bool          m_splash_waits{ };    // it doesn't know yet that what it covers is nearly ready
+		bool          m_splash_paused{ };   // the level under it waits
+		bool          m_splash_seen{ };     // it is over, and the menu's parts come
 
 		// a restart on its way out: the switching screen fades in, its frame is saved for the cover, the boot step
-		// starts, and this game quits once the cover shows.
+		// starts, and this game quits once the cover shows. with the startup film none of that is seen: the boot step
+		// starts and this game quits once the film covers it.
 		enum class switch_step_t : std::uint8_t {
 			none,
+			filming,
 			fading,
 			saving,
 			covering

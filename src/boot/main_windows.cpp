@@ -3,11 +3,14 @@
 #include "boot_launch.h"
 #include "boot_log.h"
 #include "boot_update.h"
+#include "config_file.h"
 #include "files.h"
+#include "loading/startup_film.h"
 #include "os.h"
 #include "p2sr_version.h"
 #include "relaunch.h"
 #include "restart_cover.h"
+#include "splash.h"
 #include "text.h"
 #include "text_windows.h"
 #include "user_data.h"
@@ -48,8 +51,9 @@ namespace p2sr::boot {
 
 			write_log( "[p2sr] boot failed: %s", line.c_str( ) );
 
-			// a restart's cover would hide the dialog.
+			// a restart's cover or the startup film would hide the dialog.
 			os::close_restart_cover( );
+			os::close_splash( );
 
 			if( !log_path( ).empty( ) )
 				message += "\n\nThe log is at " + log_path( ) + ".";
@@ -440,6 +444,20 @@ namespace p2sr::boot {
 			return true;
 		}
 
+		// the startup film covers the start, unless a restart brought one along.
+		void start_film( const start_t& start ) {
+			if( os::splash_plays( ) )
+				return;
+
+			// without the file everything is at its default.
+			std::string settings;
+			read_file( start.m_data_folder + "/" + settings_file_name, settings );
+
+			const startup_film::choice_t choice = startup_film::read_choice( settings );
+			if( choice.m_on && os::start_splash( start.m_client_folder, start.m_data_folder, choice.m_volume ) )
+				write_log( "[p2sr] the startup film plays" );
+		}
+
 		// the game, in this process: the core first, so it is in place before any game
 		// module, then the launcher.
 		int run_game( HINSTANCE instance, int show, const start_t& start ) {
@@ -471,6 +489,7 @@ namespace p2sr::boot {
 			// start's, before anything of the game is loaded.
 			choose_instant_savestates( start.m_data_folder, !start.m_options.m_test_script.empty( ) );
 
+			start_film( start );
 			log_module_loads( );
 			problem = start_core( start.m_client_folder, core_path );
 			if( !problem.empty( ) )
@@ -503,6 +522,9 @@ namespace p2sr::boot {
 			// first is on screen, and it holds the core and its files until it has exited.
 			if( os::open_restart_cover( ) )
 				write_log( "[p2sr] restart: the cover window shows the last frame of the game before" );
+
+			// or the startup film does, and goes on over this game.
+			os::hand_over_splash( GetCurrentProcessId( ) );
 
 			std::string waited;
 

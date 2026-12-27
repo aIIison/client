@@ -14,7 +14,8 @@
 		confirm_quit asks for a second press. The first start's import
 		offer shows while offer_shown, offer('sar'), offer('livesplit')
 		and offer('close') answer it. recent(index) opens a row's
-		chamber, status(index) a status item's setting. The player card
+		chamber, status(index) a status item's setting. arrived counts the parts
+		that are there after the startup film, -1 without one. The player card
 		(theme/player_card.rml) stands beside Continue. Behind it all the chamber
 		pictures drift and crossfade, the Continue card's chamber first, its
 		name in the bottom right corner, labelled as the background (backdrop).
@@ -24,6 +25,75 @@
 		.logo {
 			width: 28dp;
 			height: 28dp;
+		}
+
+		/* after the startup film: the background is still a bit away and comes near, then the parts pop up one by one. */
+		@keyframes near {
+			from {
+				transform: scale(0.92);
+			}
+			to {
+				transform: scale(1);
+			}
+		}
+
+		@keyframes pop {
+			from {
+				opacity: 0;
+				transform: scale(0.88);
+			}
+			45% {
+				opacity: 1;
+				transform: scale(1.015);
+			}
+			to {
+				opacity: 1;
+				transform: scale(1);
+			}
+		}
+
+		.backdrop.far {
+			transform: scale(0.92);
+		}
+
+		.backdrop.nearing {
+			animation: 0.6s exponential-out near;
+		}
+
+		/* the veil still reaches the edges. */
+		@keyframes near-veil {
+			from {
+				transform: scale(1.09);
+			}
+			to {
+				transform: scale(1);
+			}
+		}
+
+		.far .backdrop-shade {
+			transform: scale(1.09);
+		}
+
+		.nearing .backdrop-shade {
+			animation: 0.6s exponential-out near-veil;
+		}
+
+		.screen-header {
+			transition: border-color 0.3s quadratic-out;
+		}
+
+		.screen-header.bare {
+			border-color: transparent;
+		}
+
+		.away {
+			visibility: hidden;
+		}
+
+		/* the arrow has an opacity of its own. */
+		.arriving,
+		.arriving.selected .menu-chevron {
+			animation: 0.3s quadratic-out pop;
 		}
 
 		.brand {
@@ -67,8 +137,9 @@
 			padding: 24dp;
 		}
 
-		.player-card {
+		.player-part {
 			flex: 0 0 400dp;
+			align-items: stretch;
 		}
 
 		/* only the chamber takes Resume focus (the theme's .focus-area). The
@@ -160,7 +231,7 @@
 				gap: 16dp;
 			}
 
-			.player-card {
+			.player-part {
 				flex-basis: 360dp;
 			}
 
@@ -221,21 +292,21 @@
 	</style>
 </head>
 <body template="p2sr-screen" data-model="menu" data-event-keydown="key(ev.key_identifier)">
-	<div class="backdrop slideshow">
+	<div class="backdrop slideshow" data-class-far="arrived == 0" data-class-nearing="arrived &gt; 0">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-class-drift="backdrop_motion_a == 1" data-class-drift-back="backdrop_motion_a == 2" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture second" data-class-shown="backdrop_front == 1" data-class-drift="backdrop_motion_b == 1" data-class-drift-back="backdrop_motion_b == 2" data-style-decorator="backdrop_b"/>
 		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-bottom"/></div>
-		<div class="backdrop-caption" data-class-shown="backdrop_front == 0"><span class="backdrop-label">Background</span>{{ backdrop_name_a }}</div>
-		<div class="backdrop-caption" data-class-shown="backdrop_front == 1"><span class="backdrop-label">Background</span>{{ backdrop_name_b }}</div>
+		<div class="backdrop-caption" data-class-shown="backdrop_front == 0 &amp;&amp; (arrived &lt; 0 || arrived &gt;= 14)"><span class="backdrop-label">Background</span>{{ backdrop_name_a }}</div>
+		<div class="backdrop-caption" data-class-shown="backdrop_front == 1 &amp;&amp; (arrived &lt; 0 || arrived &gt;= 14)"><span class="backdrop-label">Background</span>{{ backdrop_name_b }}</div>
 	</div>
-	<div class="row spread screen-header">
+	<div class="row spread screen-header" data-class-bare="arrived &gt;= 0 &amp;&amp; arrived &lt; 2">
 		<div class="row" style="gap: 12dp;">
-			<img class="logo" src="../../theme/icons/p2sr.tga"/>
-			<div class="row brand"><span class="brand-name">P2SR</span><span class="screen-subtitle">Speedrun client</span></div>
+			<img class="logo" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 2" data-class-arriving="arrived &gt;= 2" src="../../theme/icons/p2sr.tga"/>
+			<div class="row brand" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 3" data-class-arriving="arrived &gt;= 3"><span class="brand-name">P2SR</span><span class="screen-subtitle">Speedrun client</span></div>
 		</div>
 		<div class="screen-actions">
-			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
-			<div class="segmented">
+			<div class="run-badge-at large" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 13" data-class-arriving="arrived &gt;= 13"><template src="p2sr-run-badge"/></div>
+			<div class="segmented" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 14" data-class-arriving="arrived &gt;= 14">
 				<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
 				<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
 			</div>
@@ -245,42 +316,42 @@
 
 	<div class="row grow main screen-body">
 		<div class="column destinations">
-			<div class="menu-item large" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
+			<div class="menu-item large" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 4" data-class-arriving="arrived &gt;= 4" data-event-click="select(0)">
 				<div class="menu-icon"><img src="../../theme/icons/timer.tga"/></div>
 				<div class="menu-text"><div class="menu-title">Challenge mode</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
-			<div class="menu-item large" data-class-selected="focus == 1" data-event-mouseover="focus(1)" data-event-click="select(1)">
+			<div class="menu-item large" data-class-selected="focus == 1" data-event-mouseover="focus(1)" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 5" data-class-arriving="arrived &gt;= 5" data-event-click="select(1)">
 				<div class="menu-icon"><img src="../../theme/icons/flag.tga"/></div>
 				<div class="menu-text"><div class="menu-title">Full game</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
-			<div class="menu-item large" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
+			<div class="menu-item large" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 6" data-class-arriving="arrived &gt;= 6" data-event-click="select(2)">
 				<div class="menu-icon"><img src="../../theme/icons/target.tga"/></div>
 				<div class="menu-text"><div class="menu-title">Practice</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
-			<div class="menu-item large swap" data-class-hidden="!workshop" data-class-selected="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">
+			<div class="menu-item large swap" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 7" data-class-arriving="arrived &gt;= 7" data-class-hidden="!workshop" data-class-selected="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">
 				<div class="menu-icon"><img src="../../theme/icons/workshop.tga"/></div>
 				<div class="menu-text"><div class="menu-title">Workshop</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
-			<div class="menu-item large" data-class-selected="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">
+			<div class="menu-item large" data-class-selected="focus == 4" data-event-mouseover="focus(4)" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 8" data-class-arriving="arrived &gt;= 8" data-event-click="select(4)">
 				<div class="menu-icon"><img src="../../theme/icons/demo.tga"/></div>
 				<div class="menu-text"><div class="menu-title">Demos</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
-			<div class="menu-item large" data-class-selected="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">
+			<div class="menu-item large" data-class-selected="focus == 5" data-event-mouseover="focus(5)" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 9" data-class-arriving="arrived &gt;= 9" data-event-click="select(5)">
 				<div class="menu-icon"><img src="../../theme/icons/sliders.tga"/></div>
 				<div class="menu-text"><div class="menu-title">Settings</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
-			<div class="menu-separator"/>
-			<div class="menu-link" data-class-focused="focus == 6" data-event-mouseover="focus(6)" data-event-click="select(6)">Quit to desktop<span class="menu-tag ask swap" data-class-hidden="!confirm_quit">Press again</span></div>
+			<div class="menu-separator" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 12" data-class-arriving="arrived &gt;= 12"/>
+			<div class="menu-link" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 12" data-class-arriving="arrived &gt;= 12" data-class-focused="focus == 6" data-event-mouseover="focus(6)" data-event-click="select(6)">Quit to desktop<span class="menu-tag ask swap" data-class-hidden="!confirm_quit">Press again</span></div>
 		</div>
 
 		<div class="row cards">
-		<div class="card summary">
+		<div class="card summary" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 10" data-class-arriving="arrived &gt;= 10">
 			<div class="column continue-card focus-area swap" data-class-focused="focus == 7" data-class-hidden="!has_continue" data-event-mouseover="focus(7)">
 				<div class="row spread continue-head">
 					<div class="card-head grow">
@@ -328,13 +399,15 @@
 			</div>
 		</div>
 
-		<div class="card player-card" data-model="player">
-			<template src="p2sr-player-card"/>
+		<div class="row player-part" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 11" data-class-arriving="arrived &gt;= 11">
+			<div class="card grow player-card" data-model="player">
+				<template src="p2sr-player-card"/>
+			</div>
 		</div>
 		</div>
 	</div>
 
-	<div class="row spread footer screen-footer">
+	<div class="row spread footer screen-footer" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 14" data-class-arriving="arrived &gt;= 14">
 		<div class="row status-items">
 			<span class="status text-5">{{ version }}</span>
 			<span class="status link" data-for="item : status" data-event-click="status(item.index)"><span class="dot" data-class-off="!item.on"/>{{ item.text }}</span>
@@ -347,7 +420,7 @@
 			<span class="hint"><span class="kbd">F1</span>Settings</span>
 		</div>
 	</div>
-	<div class="import-offer tool-panel reveal" data-class-hidden="!offer_shown">
+	<div class="import-offer tool-panel reveal" data-class-hidden="!offer_shown || (arrived &gt;= 0 &amp;&amp; arrived &lt; 14)">
 		<span class="eyebrow">Welcome</span>
 		<span class="title-s text">{{ offer_sar ? 'Coming from SAR?' : 'Coming from LiveSplit?' }}</span>
 		<span class="body-s text-2">{{ offer_text }}</span>

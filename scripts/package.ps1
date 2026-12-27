@@ -59,6 +59,12 @@ foreach ($folder in 'ui', 'triggers', 'mods', 'viewsnaps') {
     if (-not (Test-Path -LiteralPath $source)) { throw "$folder was not found in $BuildDirectory; run scripts/build.ps1 first." }
     Copy-Item -LiteralPath $source -Destination (Join-Path $stage $folder) -Recurse -Force
 }
+# the startup film, when the build has one: its player and what it plays.
+if (Test-Path -LiteralPath (Join-Path $BuildDirectory 'splash/film.mp4')) {
+    foreach ($name in 'p2sr_splash.exe', 'splash') {
+        Copy-Item -LiteralPath (Join-Path $BuildDirectory $name) -Destination (Join-Path $stage $name) -Recurse -Force
+    }
+}
 # the newer DXVK the Newer DXVK setting loads (#383), with its license.
 Copy-BundledDxvk -Repository $repo -ClientFolder $stage
 # the approved Vault and Container Ride saves the Fullgame screen starts from (#398).

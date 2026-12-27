@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-27 · maintainer · A startup film covers the game's start
+**Decision:** a film plays when the client starts and when a restart switches instant savestates, never on a level's own
+loading screen. It has no loading bar, lasts as long as the game needs and ends inside the real menu or map, whose parts
+then appear one after the other. It can't be skipped; instead it leaves early enough that it costs hardly any time. It has
+to stay smooth however busy the loading game is. What it was made from isn't published, only the finished film. Linux gets
+it too, from the contributors who look after Linux.
+**Means:** [#2107](https://github.com/aIIison/client/issues/2107) and, for Linux,
+[#2108](https://github.com/aIIison/client/issues/2108). The film is a program of its own (`src/splash/`,
+[map.md](map.md#the-startup-film)) with a switch and a volume in Settings. Its files are fetched from a release with a
+pinned checksum, like the run saves. Where it can't play, the boot screen and the restart's cover stay as they are.
+
 ### 2026-12-26 · betsruner · Recheck the rules audit on current main
 **Decision:** fix reproducible problems that remain on the latest version and submit the changes for review.
 **Means:** #2095 ties demo alignment to the recording requested at level start and checks the setup at timing

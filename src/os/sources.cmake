@@ -36,9 +36,12 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/os/snapshot_memory_windows.cpp
   src/os/snapshot_memory_linux.cpp
   src/os/elf_imports_linux.cpp
+  src/os/process_windows.cpp
   src/os/relaunch_windows.cpp
   src/os/relaunch_linux.cpp
   src/os/restart_cover_windows.cpp
   src/os/restart_cover_linux.cpp
   src/os/restart_cover_picture.cpp
+  src/os/splash_windows.cpp
+  src/os/splash_linux.cpp
 )

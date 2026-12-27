@@ -45,6 +45,7 @@ namespace p2sr::settings {
 		    { "cl_viewmodelfov", fixed_steps( 1.0 ) },
 		    { "volume", fixed_steps( 5.0 ) },
 		    { "snd_musicvolume", fixed_steps( 5.0 ) },
+		    { "startup_film_volume", fixed_steps( 5.0 ) },
 		    { "voice_scale", fixed_steps( 5.0 ) },
 		    { "p2sr_menu_sounds_volume", fixed_steps( 5.0 ) },
 		    { "sensitivity", scaled_steps( 0.01, 0.1 ) },

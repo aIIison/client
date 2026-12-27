@@ -87,6 +87,21 @@ namespace p2sr {
 		return take_back( m_commands, adds, belongs );
 	}
 
+	void UiBackend::hold_toasts( bool held ) {
+		std::vector< ui_command_t > toasts;
+
+		{
+			const std::lock_guard lock{ m_command_mutex };
+			m_toasts_wait = held;
+
+			if( !held )
+				toasts.swap( m_waiting_toasts );
+		}
+
+		for( ui_command_t& toast : toasts )
+			queue( std::move( toast ) );
+	}
+
 	void UiBackend::queue( ui_command_t command ) {
 		// the model's events still queued for the game thread are dropped
 		// from now on (run_events), whether or not the command fits.
@@ -95,6 +110,11 @@ namespace p2sr {
 
 		{
 			const std::lock_guard lock{ m_command_mutex };
+
+			if( command.m_kind == ui_command_t::kind_t::toast && m_toasts_wait ) {
+				m_waiting_toasts.push_back( std::move( command ) );
+				return;
+			}
 
 			// nobody drains the queue: drop it.
 			if( m_commands.size( ) >= max_queued_commands ) {

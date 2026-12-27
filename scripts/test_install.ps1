@@ -16,8 +16,8 @@ $root = Join-Path ([IO.Path]::GetTempPath()) ("p2sr_install_test_" + [guid]::New
 try {
     # a package: the binaries, ui/, and one client mod and trigger set.
     $package = Join-Path $root 'package'
-    foreach ($dir in 'ui', 'viewsnaps/base', 'dxvk', 'saves', 'mods/client_mod', 'triggers') { New-Item -ItemType Directory -Force (Join-Path $package $dir) | Out-Null }
-    foreach ($file in $boot, $core, 'ui/page.html', 'viewsnaps/base/m.viewsnaps.json', 'dxvk/d.txt', 'saves/s.txt', 'mods/client_mod/mod.txt', 'triggers/client_set.txt') {
+    foreach ($dir in 'ui', 'viewsnaps/base', 'dxvk', 'saves', 'splash', 'mods/client_mod', 'triggers') { New-Item -ItemType Directory -Force (Join-Path $package $dir) | Out-Null }
+    foreach ($file in $boot, $core, 'ui/page.html', 'viewsnaps/base/m.viewsnaps.json', 'dxvk/d.txt', 'saves/s.txt', 'p2sr_splash.exe', 'splash/film.mp4', 'mods/client_mod/mod.txt', 'triggers/client_set.txt') {
         Set-Content -LiteralPath (Join-Path $package $file) -Value 'new'
     }
 
@@ -40,7 +40,7 @@ try {
     foreach ($file in 'mods/player_mod/mod.txt', 'triggers/player_set.txt', 'viewsnaps/user/mine.viewsnaps.json', 'settings.cfg') {
         if (-not (Test-Path -LiteralPath (Join-Path $client $file))) { $failures += "the player's $file was removed" }
     }
-    foreach ($file in 'mods/client_mod/mod.txt', 'triggers/client_set.txt', 'ui/page.html', 'viewsnaps/base/m.viewsnaps.json', $boot) {
+    foreach ($file in 'mods/client_mod/mod.txt', 'triggers/client_set.txt', 'ui/page.html', 'viewsnaps/base/m.viewsnaps.json', 'p2sr_splash.exe', 'splash/film.mp4', $boot) {
         if (-not (Test-Path -LiteralPath (Join-Path $client $file))) { $failures += "$file was not installed" }
     }
     foreach ($file in 'mods/client_mod/old.txt', 'ui/stale.html', 'viewsnaps/base/stale.viewsnaps.json') {

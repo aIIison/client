@@ -1,0 +1,111 @@
+#pragma once
+
+#include "player_windows.h"
+#include "windows_headers.h"
+
+#include <d3d11_4.h>
+#include <dcomp.h>
+#include <dxgi1_3.h>
+
+#include <cstdint>
+#include <string>
+
+// the film's window: right over the game's, or where that will be, and see-through where the film is.
+namespace p2sr::splash {
+	struct window_options_t {
+		std::wstring m_place_file;  // where the game's window was, for the next start
+		DWORD        m_game{ };     // the game's process
+	};
+
+	class Window {
+	public:
+		~Window( );
+		Window( )                          = default;
+		Window( const Window& )            = delete;
+		Window& operator=( const Window& ) = delete;
+
+		// the device the film is drawn and decoded with; first of all.
+		bool make_device( );
+
+		ID3D11Device* device( ) const noexcept {
+			return m_device.Get( );
+		}
+
+		bool open( const window_options_t& options );
+
+		// shows the film until it is over. how it went is in the numbers below.
+		void run( Player& player );
+
+		// for the log.
+		struct numbers_t {
+			std::int32_t m_shown{ };     // pictures that were on screen
+			std::int32_t m_skipped{ };   // and ones that never were, as the one after them was due
+			double       m_longest{ };   // the longest time between two draws, in ms
+			bool         m_composed{ };  // Windows paced the drawing
+		};
+
+		const numbers_t& numbers( ) const noexcept {
+			return m_numbers;
+		}
+
+	private:
+		// -- drawing --
+
+		bool  make_pipeline( );
+		bool  make_target( );
+		void  fit( );
+		void  draw( );
+		void  draw_picture( const picture_t& picture, float shown );
+		float opacity( double now ) const;
+
+		// -- where it is --
+
+		RECT first_place( ) const;
+		void follow_game( );
+		void place( const RECT& rect );
+		void keep_above( );
+		bool game_in_front( );
+		void keep_place( ) const;
+
+		// -- the player and the game --
+
+		static LRESULT CALLBACK procedure( HWND window, UINT message, WPARAM wparam, LPARAM lparam );
+		LRESULT                 answer( UINT message, WPARAM wparam, LPARAM lparam );
+		void                    watch( DWORD process );
+		bool                    game_ended( ) const;
+		bool                    covers( );
+		std::int32_t            ready( );
+
+		window_options_t m_options;
+		HWND             m_window{ };
+		Player*          m_player{ };
+		numbers_t        m_numbers;
+
+		// drawing.
+		com_ptr< ID3D11Device >           m_device;
+		com_ptr< ID3D11DeviceContext >    m_context;
+		com_ptr< ID3D11VertexShader >     m_vertex_shader;
+		com_ptr< ID3D11PixelShader >      m_pixel_shader;
+		com_ptr< ID3D11SamplerState >     m_sampler;
+		com_ptr< ID3D11Buffer >           m_constants;
+		com_ptr< IDXGISwapChain2 >        m_swap_chain;
+		com_ptr< ID3D11RenderTargetView > m_target;
+		com_ptr< IDCompositionDevice >    m_composition;
+		com_ptr< IDCompositionTarget >    m_composition_target;
+		com_ptr< IDCompositionVisual >    m_visual;
+		HANDLE                            m_next_draw{ };  // signalled when the next picture can be drawn
+
+		// the clock: when the first picture showed, and the last one that did.
+		double       m_start{ };
+		double       m_last_draw{ };
+		std::int32_t m_number{ -1 };
+		bool         m_over{ };
+
+		// the game.
+		HANDLE m_game_process{ };
+		HWND   m_game_window{ };
+		RECT   m_game_rect{ };
+		HWND   m_first_front{ };  // the window in front when the film started: what the player started it from
+		bool   m_above{ };        // over every window
+	};
+}

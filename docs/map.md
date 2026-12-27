@@ -83,6 +83,8 @@ src/
   mods/                loading mods and giving them the public API
   source_sdk/          everything of the game's and of Direct3D's and Vulkan's: classes, slots, fields, flags
                        and signatures for both systems, a folder per module
+  splash/              p2sr_splash.exe (Windows): plays the startup film in a window of its own over the game's start
+                       and over a restart; os/splash.h is how the boot program and the client talk to it
   os/                  the only place with Windows or Linux code
   util/                small helpers that know nothing about the client: text, files, hashes, JSON
     memory/            pattern scans, hooks and detours, and the types the declarations in source_sdk/ are made of
@@ -116,7 +118,7 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | Part | Looking for | Files |
 |---|---|---|
 | `game( )` | renderer, engine bridge, fixes, stock menu, plugin block; Vulkan layer and latency | `game_part`, `game_display` |
-| `loading( )` | loading and boot screens, instant savestates; closing and starting the game again | `loading_part`, `loading_restart` |
+| `loading( )` | loading and boot screens, instant savestates; closing and starting the game again; the startup film | `loading_part`, `loading_restart`, `loading_splash` |
 | `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_game_config`, `settings_pages` |
 | `mods( )` | mods, modpacks and their pages | `mods_part` |
 | `run( )` | timer, restart, instant restart, ghost, route line, fullgame timer, a workshop map's time, Run mode; starting a map | `run_part`, `run_start`, `run_instant` |
@@ -170,6 +172,21 @@ game's client.dll down first and ends with the game's main returning.
    `client stopped: everything is saved`.
 4. After a restart, the new `p2sr.exe` waits for the old process to be gone, so whatever the client does
    here makes a restart longer. A worker that is joined here must stop soon when asked.
+
+### The startup film
+
+`p2sr_splash` plays it, a program of its own, so that a loading game never holds it up. `p2sr.exe` starts it before
+the core, and a restart that switches instant savestates starts it in the game that ends. A level's own loads have
+their loading screen as always.
+
+1. The film falls down a shaft, in rounds, for as long as it takes. `src/splash/film.cpp` has the order of its pictures.
+2. `LoadingPart::prepare_splash_end( )` tells it when the menu or the resumed map is a second or two away. It leaves the
+   soonest it can, and hangs in the air before its last part until `end_splash( )` says that it really is there.
+3. It ends through a portal into the real picture below it. Until then the game under it is silent, takes no input and a
+   level in it is paused.
+
+Its two files, `film.mp4` and `sound.flac`, aren't in the repository. Without them, or where it can't play, the boot
+screen and the restart's cover do its work.
 
 ### One frame
 

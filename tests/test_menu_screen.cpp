@@ -327,6 +327,10 @@ namespace p2sr::tests {
 			const bool walked = menu_keys_navigate( screen );
 			const bool asked  = menu_quit_asks_first( screen, log );
 
+			// after the startup film its parts take a second to come.
+			screen.hold( );
+			const float arriving = screen.arrive( );
+
 			// every action reached the client once, in order.
 			const std::string expected =
 			    "resume:sp_a1_intro2 open:challenge_mode open:settings mode:practice mode:run quit ";
@@ -335,7 +339,7 @@ namespace p2sr::tests {
 
 			screen.remove( );
 
-			return shown && walked && asked && log.m_log == expected && screen.mode( ) == run_mode_t::run &&
+			return shown && walked && asked && arriving > 1.0f && log.m_log == expected && screen.mode( ) == run_mode_t::run &&
 			       events.listener_count( event_t::frame ) == 0;
 		}
 
@@ -373,7 +377,9 @@ namespace p2sr::tests {
 			const bool gone = screen.view( ).m_recent_count == 0;
 			screen.remove( );
 
-			return listed && gone;
+			// a menu that isn't open has no parts to bring after the startup film.
+			screen.hold( );
+			return listed && gone && screen.arrive( ) == 0.0f;
 		}
 
 		// what the import offer's buttons asked for.

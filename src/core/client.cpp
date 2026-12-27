@@ -288,6 +288,7 @@ namespace p2sr {
 	// the main menu and the screens it opens.
 	void Client::install_menus( ) {
 		menus( ).install_menu( );
+		loading( ).install_splash( );
 
 		if( !feature_available( feature_t::main_menu ) )
 			return;
