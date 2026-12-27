@@ -312,7 +312,8 @@ So the client keeps those commands back (`UnsavedMarks`, `src/engine/bridge/unsa
 - They all go through `IVEngineServer::ClientCommandKeyValues`, slot 135 (engine.dll `0x10140bf0`, engine.so `0x588a80`). The
   engine owns the command: it puts it into a message whose destructor frees it (`0x101cb640`; `0x27c470`). A command that is kept
   back is freed the same way, through `IKeyValuesSystem` slot 2. Its values are numbers, without text of their own.
-- Only while `StartRun` runs, and only a `write_stats` with `MP.complete.*` in it. The console commands, the progress reset and
+- Only while `StartRun` runs, and only a `write_stats` whose values are all `MP.complete.*`. One with others too, which
+  the game doesn't send, goes through whole with a line in the console. The console commands, the progress reset and
   a map that the players really finish go through as before.
 - The list and the messages stay as they are, as the hub needs both. The client's copy (`+0x19b5`, filled from the title data
   and then only by those messages, client.so `0x877b90`) is what the hub's level screens show (`0xd57840`, `0xd5a2b0`), and

@@ -84,22 +84,22 @@ namespace p2sr::tests {
 			}
 		};
 
-		// only the server's command that saves finished coop maps is one, whatever else it saves or is called.
+		// a command is kept back only when it saves finished coop maps and nothing else.
 		bool test_finished_map_commands( ) {
 			struct case_t {
 				const char* m_name;
 				const char* m_values;
-				bool        m_saves;
+				saves_t     m_saves;
 			};
 
 			constexpr case_t cases[]{
-			    { "write_stats", "MP.complete.mp_coop_start 1", true },
-			    { "write_stats", "MP.complete.mp_coop_doors 1 MP.complete.mp_coop_race_2 1", true },
-			    { "write_stats", "GAME.steps 5 MP.complete.mp_coop_doors 1", true },
-			    { "write_stats", "MP.taunt.own.laugh 1", false },
-			    { "write_stats", "", false },
-			    { "read_stats", "MP.complete.mp_coop_start 1", false },
-			    { "write_awards", "ACH.HUG_NAME 1", false },
+			    { "write_stats", "MP.complete.mp_coop_start 1", saves_t::finished_maps },
+			    { "write_stats", "MP.complete.mp_coop_doors 1 MP.complete.mp_coop_race_2 1", saves_t::finished_maps },
+			    { "write_stats", "GAME.steps 5 MP.complete.mp_coop_doors 1", saves_t::both },
+			    { "write_stats", "MP.taunt.own.laugh 1", saves_t::other },
+			    { "write_stats", "", saves_t::other },
+			    { "read_stats", "MP.complete.mp_coop_start 1", saves_t::other },
+			    { "write_awards", "ACH.HUG_NAME 1", saves_t::other },
 			};
 
 			checks_t check;
@@ -109,10 +109,10 @@ namespace p2sr::tests {
 				const sdk::key_symbols_t symbols = table.symbols( );
 				const sdk::KeyValues*    command = builder.build( symbols, expected.m_name, expected.m_values );
 
-				check( command && saves_finished_maps( symbols, command ) == expected.m_saves );
+				check( command && what_saves( symbols, command ) == expected.m_saves );
 			}
 
-			check( !saves_finished_maps( symbol_table_t{ }.symbols( ), nullptr ) );
+			check( what_saves( symbol_table_t{ }.symbols( ), nullptr ) == saves_t::other );
 			return check.m_passed;
 		}
 

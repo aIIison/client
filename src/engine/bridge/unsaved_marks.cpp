@@ -1,5 +1,6 @@
 #include "unsaved_marks.h"
 
+#include "console.h"
 #include "engine/engine_server.h"
 #include "vstdlib/key_values_system.h"
 
@@ -15,16 +16,24 @@ namespace p2sr {
 		}
 	}
 
-	bool saves_finished_maps( const sdk::key_symbols_t& symbols, const sdk::KeyValues* command ) noexcept {
+	saves_t what_saves( const sdk::key_symbols_t& symbols, const sdk::KeyValues* command ) noexcept {
 		if( std::strcmp( sdk::key_name( symbols, command ), save_command ) != 0 )
-			return false;
+			return saves_t::other;
+
+		bool finished{ };
+		bool others{ };
 
 		for( const sdk::KeyValues* value = command->m_pSub; value; value = value->m_pPeer ) {
-			if( std::strncmp( sdk::key_name( symbols, value ), finished_map, std::strlen( finished_map ) ) == 0 )
-				return true;
+			const char* const name = sdk::key_name( symbols, value );
+			const bool        map  = std::strncmp( name, finished_map, std::strlen( finished_map ) ) == 0;
+			finished               = finished || map;
+			others                 = others || !map;
 		}
 
-		return false;
+		if( !finished )
+			return saves_t::other;
+
+		return others ? saves_t::both : saves_t::finished_maps;
 	}
 
 	bool UnsavedMarks::install( sdk::IVEngineServer* server, const Module& engine, sdk::IKeyValuesSystem* keys ) {
@@ -53,13 +62,19 @@ namespace p2sr {
 	}
 
 	void UnsavedMarks::ClientCommandKeyValues( sdk::IVEngineServer* server, void* client, sdk::KeyValues* command ) {
-		if( !m_keeps_back || !saves_finished_maps( { nullptr, &symbol_name, m_keys }, command ) ) {
-			m_ClientCommandKeyValues.original( server, client, command );
+		const saves_t saves = m_keeps_back ? what_saves( { nullptr, &symbol_name, m_keys }, command ) : saves_t::other;
+
+		if( saves == saves_t::finished_maps ) {
+			++m_kept_back;
+			free_command( command );
 			return;
 		}
 
-		++m_kept_back;
-		free_command( command );
+		// not seen in the game: its other values would be lost.
+		if( saves == saves_t::both )
+			console_print( "[p2sr] a level's start saves finished coop maps together with other values\n" );
+
+		m_ClientCommandKeyValues.original( server, client, command );
 	}
 
 	// the engine owns the command and frees it once it is sent. its values are numbers, so there is no text to free.
