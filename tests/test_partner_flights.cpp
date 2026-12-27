@@ -582,6 +582,113 @@ namespace p2sr::tests {
 			return all;
 		}
 
+		// the run carries a reflection cube through a pair at 650 that turns both around: a guest's packets, every 3
+		// ticks, have the cube on the near side at 649 and on the far one at 652.
+		constexpr float far_side{ 5000.0f };
+		constexpr float near_yaw{ 182.0f };
+		constexpr float far_yaw{ 1.0f };
+
+		replay_demo_t carried_through( bool guessed ) {
+			replay_demo_t  demo = walking_run( );
+			partner_held_t cube{ };
+			cube.m_entity  = 50;
+			cube.m_from    = 640;
+			cube.m_to      = 690;
+			cube.m_guessed = guessed;
+
+			for( demos::demo_moment_t& moment : demo.m_moments ) {
+				if( moment.m_tick >= 650 )
+					moment.m_position.m_x += far_side;
+
+				if( moment.m_tick < 640 || moment.m_tick >= 690 || moment.m_tick % 3 != 1 )
+					continue;
+
+				demos::demo_moment_t place = moment;
+				place.m_position.m_z       = eye_height;
+				place.m_angles             = { 0.0f, moment.m_tick < 650 ? near_yaw : far_yaw, 0.0f };
+				cube.m_path.push_back( place );
+			}
+
+			demo.m_held.push_back( cube );
+
+			return demo;
+		}
+
+		// our cube, left behind by the trip, and how it was turned as it was put back.
+		struct carried_world_t {
+			vector_t     m_cube{ };
+			float        m_yaw{ near_yaw };
+			std::int32_t m_moves{ };
+		};
+
+		bool carried_entity( void* context, std::int32_t index, server_entity_t& entity ) {
+			if( index != 50 )
+				return false;
+
+			const auto& game  = *static_cast< carried_world_t* >( context );
+			entity            = { };
+			entity.m_class    = "prop_weighted_cube";
+			entity.m_position = game.m_cube;
+			entity.m_angles   = { 0.0f, game.m_yaw, 0.0f };
+
+			return true;
+		}
+
+		bool carried_move( void* context, std::int32_t, const vector_t* position, const vector_t* angles,
+		                   const vector_t* ) {
+			auto& game  = *static_cast< carried_world_t* >( context );
+			game.m_cube = *position;
+			game.m_yaw  = angles ? angles->m_y : game.m_yaw;
+			++game.m_moves;
+
+			return true;
+		}
+
+		// the cube is in its hands until the trip, which our game doesn't take it through.
+		carried_world_t play_carried( replay_demo_t demo ) {
+			carried_world_t  world;
+			replay_sources_t sources = idle_sources( &world );
+			sources.m_entity         = carried_entity;
+			sources.m_move           = carried_move;
+
+			Replay replay;
+			replay.set_sources( sources, "test" );
+			replay.use( demo, 0 );
+			replay.start( 1000 );
+
+			for( std::int32_t at = 1000; at <= 1060; ++at ) {
+				const float    into = static_cast< float >( replay.player_tick( at ) - 600 );
+				player_state_t partner{ };
+				partner.m_known    = true;
+				partner.m_position = { into > 50.0f ? into + far_side : into, 0.0f, 0.0f };
+
+				if( into < 50.0f )
+					world.m_cube = { into, 0.0f, eye_height };
+
+				replay.follow( at, partner );
+			}
+
+			return world;
+		}
+
+		// what it carries comes through a pair turned as the run's was, or a reflection cube sends its laser the
+		// other way (Rat Maze). with no places in the demo nothing says how, so it stays as it is.
+		bool test_carried_through_turned( ) {
+			const carried_world_t known   = play_carried( carried_through( false ) );
+			const carried_world_t guessed = play_carried( carried_through( true ) );
+
+			const bool turned = known.m_moves == 1 && known.m_cube.m_x > far_side && known.m_yaw == far_yaw;
+			const bool left   = guessed.m_moves == 1 && guessed.m_cube.m_x > far_side && guessed.m_yaw == near_yaw;
+
+			if( !( turned && left ) )
+				std::printf( "    carried through turned: %d moves to %.0f yaw %.0f, guessed %d to %.0f yaw %.0f\n",
+				             known.m_moves, static_cast< double >( known.m_cube.m_x ),
+				             static_cast< double >( known.m_yaw ), guessed.m_moves,
+				             static_cast< double >( guessed.m_cube.m_x ), static_cast< double >( guessed.m_yaw ) );
+
+			return turned && left;
+		}
+
 		// the run: the lever pressed with use at 640, ours swung at 643, the other
 		// player's at 650, and a door at 655 that stays open.
 		replay_demo_t levers_run( ) {
@@ -882,6 +989,7 @@ namespace p2sr::tests {
 		    { "partner gates shot waits", test_shot_waits },
 		    { "partner falls", test_falls },
 		    { "partner gates ball flight", test_ball_flight },
+		    { "partner carries through turned", test_carried_through_turned },
 		    { "partner gates press together", test_press_together },
 		};
 	}

@@ -32,12 +32,18 @@ namespace p2sr::recorded_partner {
 			return ( buttons & button_of( outcome.m_portal ) ) != 0 && !settled( outcome );
 		}
 
-		// a player's (1, 2) portal, up in the run from one tick to another.
-		bool up_during( const demos::gate_t& gate, std::int32_t owner, std::int32_t from, std::int32_t to ) noexcept {
-			if( gate.m_owner != owner || gate.m_open > from )
-				return false;
+		// a portal of the other player's this near where the run had it stands there, in units: a new one that
+		// overlaps it by no more than that is moved clear by the game.
+		constexpr float same_place{ 16.0f };
 
-			return gate.m_close < 0 || gate.m_close >= to;
+		// a player's portal at a place was there in the run too as this shot was made, and still after it: the run
+		// itself shows that both fit.
+		bool fits_beside( const std::vector< demos::gate_t >& gates, std::int32_t owner, const vector_t& place,
+		                  const partner_outcome_t& shot, std::int32_t tick ) noexcept {
+			return std::any_of( gates.begin( ), gates.end( ), [ & ]( const demos::gate_t& gate ) {
+				return gate.m_kind == demos::gate_kind_t::portal && gate.m_owner == owner && gate.m_open <= tick &&
+				       open_at( gate, shot.m_tick ) && apart( gate.m_position, place ) <= same_place;
+			} );
 		}
 	}
 
@@ -188,7 +194,7 @@ namespace p2sr::recorded_partner {
 		const std::uint32_t down = command.m_buttons & shot_buttons;
 		path_t              path{ };
 
-		if( down == 0 || m_exact || !m_gives_way )
+		if( down == 0 || m_exact )
 			return;
 
 		if( !m_sources.m_entity || !path_at( m_demo.m_moments, tick, path ) )
@@ -238,25 +244,19 @@ namespace p2sr::recorded_partner {
 				return;
 		}
 
-		// the portals up now, theirs and its own other one, and the last trip through one it would take down.
-		std::vector< vector_t > live;
-		std::int32_t            through{ -1 };
+		// the first trip through one of theirs that it would take down: until then it has to stay up.
+		const live_pair_t theirs     = live_pair( 1 - m_slot );
+		const bool        first_down = theirs.m_has_first && serves( gate, theirs.m_first ) &&
+		                        !fits_beside( m_demo.m_gates, runner, theirs.m_first, outcome, tick );
+		const bool second_down = theirs.m_has_second && serves( gate, theirs.m_second ) &&
+		                         !fits_beside( m_demo.m_gates, runner, theirs.m_second, outcome, tick );
 
-		for( const std::int32_t slot : { 1 - m_slot, m_slot } ) {
-			for( const std::int32_t portal : { 1, 2 } ) {
-				const bool         itself = slot == m_slot && portal == outcome.m_portal;
-				const std::int32_t index  = itself ? -1 : live_portal( slot, portal, m_last_tick );
-				server_entity_t    found{ };
-
-				if( index < 0 || !m_sources.m_entity( m_sources.m_context, index, found ) || !found.m_placed )
-					continue;
-
-				live.push_back( found.m_position );
-
-				if( slot != m_slot && serves( gate, found.m_position ) )
-					through = std::max( through, last_trip( tick, found.m_position ) );
-			}
-		}
+		const std::int32_t trips[ 2 ]{
+		    first_down ? first_trip( tick, theirs.m_first ) : -1,
+		    second_down ? first_trip( tick, theirs.m_second ) : -1,
+		};
+		const std::int32_t through = trips[ 0 ] < 0 || trips[ 1 ] < 0 ? std::max( trips[ 0 ], trips[ 1 ] )
+		                                                              : std::min( trips[ 0 ], trips[ 1 ] );
 
 		// it needs its own there before it is through: one of the two is lost anyway.
 		if( through < 0 || ( outcome.m_needed >= 0 && outcome.m_needed <= through ) )
@@ -276,7 +276,7 @@ namespace p2sr::recorded_partner {
 		surface_t surface{ *this, outcome, gate };
 		vector_t  place{ };
 
-		if( !place_clear( gate, live, member_callback< &surface_t::usable >, &surface, place ) )
+		if( !place_clear( gate, other_portals( outcome.m_portal ), member_callback< &surface_t::usable >, &surface, place ) )
 			return;
 
 		outcome.m_beside   = offset_by( place, outcome.m_position, -1.0f );
@@ -289,11 +289,11 @@ namespace p2sr::recorded_partner {
 		                static_cast< double >( place.m_z ) );
 	}
 
-	// the last trip of its track after a tick through the pair the player had up then, when one
-	// of that pair is at place; -1 none.
-	std::int32_t Replay::last_trip( std::int32_t tick, const vector_t& place ) {
+	// the first trip of its track after a tick through a pair of the player's that is up in our game, when one of
+	// that pair is at place; -1 none. one ahead of it may have it up before the run did.
+	std::int32_t Replay::first_trip( std::int32_t tick, const vector_t& place ) {
 		const std::int32_t runner = 3 - portal_owner( m_demo.m_robot );
-		std::int32_t       last{ -1 };
+		std::int32_t       first{ -1 };
 
 		for( const body_item_t& item : m_demo.m_items ) {
 			if( item.m_kind != body_item_kind_t::trip || item.m_tick <= tick )
@@ -306,7 +306,7 @@ namespace p2sr::recorded_partner {
 			const demos::gate_t& entry = m_demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 0 ] ) ];
 			const demos::gate_t& exit  = m_demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 1 ] ) ];
 
-			if( !up_during( entry, runner, tick, item.m_tick ) || !up_during( exit, runner, tick, item.m_tick ) )
+			if( entry.m_owner != runner || exit.m_owner != runner )
 				continue;
 
 			// does our player's pair serve it?
@@ -318,11 +318,13 @@ namespace p2sr::recorded_partner {
 			// and is one of the two at the place?
 			vector_t shift{ };
 
-			if( portal_shift( entry, place, shift ) || portal_shift( exit, place, shift ) )
-				last = std::max( last, item.m_tick );
+			const bool there = portal_shift( entry, place, shift ) || portal_shift( exit, place, shift );
+
+			if( there && ( first < 0 || item.m_tick < first ) )
+				first = item.m_tick;
 		}
 
-		return last;
+		return first;
 	}
 
 	// a portal of the run's can be moved to a place: its own way through there follows a portal only so far.

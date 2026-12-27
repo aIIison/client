@@ -117,6 +117,33 @@ namespace p2sr::recorded_partner {
 		return in_turn( outcome, portal, tick ) && apart( position, outcome.m_position ) > portal_reach;
 	}
 
+	bool takes_room( const std::vector< demos::gate_t >& gates, std::int32_t runner, const partner_outcome_t& outcome,
+	                 const vector_t& position, const std::vector< vector_t >& live ) noexcept {
+		demos::gate_t place{ };
+		place.m_position = outcome.m_position;
+		place.m_angles   = outcome.m_angles;
+
+		if( !place_free( place, live ) )
+			return false;
+
+		for( const demos::gate_t& gate : gates ) {
+			if( gate.m_kind != demos::gate_kind_t::portal || gate.m_owner != runner )
+				continue;
+
+			// was it up beside the run's as that was shot?
+			const bool stood = gate.m_open < outcome.m_tick && ( gate.m_close < 0 || gate.m_close > outcome.m_tick );
+
+			if( !stood || !serves( gate, position ) || serves( gate, outcome.m_position ) )
+				continue;
+
+			// is it still to come in our game?
+			if( std::none_of( live.begin( ), live.end( ), [ & ]( const vector_t& one ) { return serves( gate, one ); } ) )
+				return true;
+		}
+
+		return false;
+	}
+
 	std::int32_t due_tick( const partner_outcome_t& outcome ) noexcept {
 		if( outcome.m_misplaced )
 			return outcome.m_tick;
@@ -416,13 +443,19 @@ namespace p2sr::recorded_partner {
 		return false;
 	}
 
-	// what the runner holds, or put down elsewhere, stays theirs.
+	bool handed_over( const replay_demo_t& demo, std::int32_t entity, std::int32_t tick ) noexcept {
+		return std::any_of( demo.m_taken.begin( ), demo.m_taken.end( ), [ & ]( const demos::taken_t& taken ) {
+			return taken.m_entity == entity && taken.m_tick < tick && ( taken.m_dropped < 0 || taken.m_dropped >= tick );
+		} );
+	}
+
+	// what the runner holds, or put down elsewhere, stays theirs, unless the run took it out of their hands there.
 	bool Replay::may_take( const partner_outcome_t& outcome, std::int32_t index, const vector_t& at ) const {
 		if( !recovers( ) )
 			return true;
 
 		if( holds( 1 - m_slot, index ) )
-			return false;
+			return handed_over( m_demo, outcome.m_entity, outcome.m_tick ) && apart( at, outcome.m_position ) <= match_reach;
 
 		if( !runner_had( index ) || apart( at, outcome.m_position ) <= match_reach )
 			return true;
@@ -608,10 +641,19 @@ namespace p2sr::recorded_partner {
 		     ++index ) {
 			partner_outcome_t& outcome = list[ index ];
 
-			if( !settled( outcome ) && portal_lands( outcome, portal, event.m_position, tick ) ) {
-				land( outcome, event.m_tick, "" );
+			if( settled( outcome ) || !portal_lands( outcome, portal, event.m_position, tick ) )
+				continue;
+
+			if( takes_room( m_demo.m_gates, 3 - portal_owner( m_demo.m_robot ), outcome, event.m_position,
+			                other_portals( outcome.m_portal ) ) ) {
+				outcome.m_misplaced = true;
+				console_detail( "[p2sr] %s: its shot put %s where the runner's stood beside it; it goes to the run's place\n",
+				                m_name, portal_name( outcome ) );
 				return;
 			}
+
+			land( outcome, event.m_tick, "" );
+			return;
 		}
 
 		// else the one whose shot put it elsewhere.

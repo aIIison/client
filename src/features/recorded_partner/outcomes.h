@@ -154,6 +154,9 @@ namespace p2sr::recorded_partner {
 	bool deliver_command( const partner_outcome_t& outcome, std::int32_t slot, const char* class_name,
 	                      const vector_t& at, std::string& command );
 
+	// the run's runner still held an object as the partner picked it up at a tick: it took it out of their hands.
+	bool handed_over( const replay_demo_t& demo, std::int32_t entity, std::int32_t tick ) noexcept;
+
 	// -- the run's portals --
 
 	// a portal the player placed in our game (0 the pair's first, 1 its second) on the run's tick is the run's
@@ -167,6 +170,12 @@ namespace p2sr::recorded_partner {
 	// out of it after orange's next shot had moved the pair.)
 	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position,
 	                std::int32_t tick ) noexcept;
+
+	// our shot's portal at position covers a place where the runner's stood beside it in the run, and none of the live ones
+	// is there: a late runner's would take ours down as it comes. so ours is moved to the run's place, as a misplaced one,
+	// unless a live one is in the way there: no surface is checked for that move, and nothing pushes it clear.
+	bool takes_room( const std::vector< demos::gate_t >& gates, std::int32_t runner, const partner_outcome_t& outcome,
+	                 const vector_t& position, const std::vector< vector_t >& live ) noexcept;
 
 	// where our game last placed one of the player's own portals since the
 	// level started; not known before its first placement there.

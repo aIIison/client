@@ -331,7 +331,19 @@ namespace p2sr::recorded_partner {
 		return demo.m_run_start;
 	}
 
-	// one who died isn't followed. back from it, it goes on from where its run was there.
+	std::int32_t run_respawn( const replay_demo_t& demo, std::int32_t died_at ) noexcept {
+		for( const std::int32_t death : demo.m_deaths ) {
+			const std::int32_t respawn = respawn_after( demo, death );
+
+			if( respawn > death && died_at >= death - outcome_late && died_at < respawn )
+				return respawn;
+		}
+
+		return none;
+	}
+
+	// one who died isn't followed. back from it, it goes on from its run's respawn when that died there too, else from
+	// where its run was there.
 	bool TestDrive::lives( drive_t& drive, const player_state_t& player ) {
 		const replay_sources_t& game = m_sources.m_replay;
 		std::int64_t            life{ sdk::LIFE_ALIVE };
@@ -350,6 +362,16 @@ namespace p2sr::recorded_partner {
 		drive.m_miss.m_dead   = false;
 		drive.m_miss.m_falls  = false;
 		drive.m_miss.m_stands = false;
+
+		const std::int32_t respawn = run_respawn( drive.m_replay.demo( ), drive.m_replay.whole_tick( ) );
+
+		if( respawn >= 0 && drive.m_replay.put_back( respawn ) ) {
+			console_print( "[p2sr] test_drive: player %d died where its run did, and goes on from its respawn at run "
+			               "tick %d\n",
+			               drive.m_replay.slot( ), respawn );
+			return true;
+		}
+
 		stand_again( drive, tick_near( drive.m_replay.demo( ), player.m_position ) );
 
 		return true;

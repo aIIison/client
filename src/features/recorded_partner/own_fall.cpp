@@ -38,26 +38,23 @@ namespace p2sr::recorded_partner {
 
 	// -- a death its run has --
 
-	namespace {
-		// the tick its run had it at the respawn: there at once, from wherever it died. the death's when it isn't seen.
-		std::int32_t respawn_after( const replay_demo_t& demo, std::int32_t death ) noexcept {
-			const std::vector< demos::demo_moment_t >& moments = demo.m_moments;
+	std::int32_t respawn_after( const replay_demo_t& demo, std::int32_t death ) noexcept {
+		const std::vector< demos::demo_moment_t >& moments = demo.m_moments;
 
-			auto from = std::lower_bound(
-			    moments.begin( ), moments.end( ), death,
-			    []( const demos::demo_moment_t& one, std::int32_t wanted ) { return one.m_tick < wanted; } );
+		auto from = std::lower_bound(
+		    moments.begin( ), moments.end( ), death,
+		    []( const demos::demo_moment_t& one, std::int32_t wanted ) { return one.m_tick < wanted; } );
 
-			// the first step from there on that no body walks.
-			for( ; from != moments.end( ) && from + 1 != moments.end( ); ++from ) {
-				if( ( from + 1 )->m_tick > death + respawn_most )
-					break;
+		// the first step from there on that no body walks.
+		for( ; from != moments.end( ) && from + 1 != moments.end( ); ++from ) {
+			if( ( from + 1 )->m_tick > death + respawn_most )
+				break;
 
-				if( !drawn_step( *from, *( from + 1 ) ) )
-					return ( from + 1 )->m_tick;
-			}
-
-			return death;
+			if( !drawn_step( *from, *( from + 1 ) ) )
+				return ( from + 1 )->m_tick;
 		}
+
+		return death;
 	}
 
 	// it holds the object on this tick, picked up before it.
@@ -89,6 +86,27 @@ namespace p2sr::recorded_partner {
 
 	// -- when it sets off --
 
+	namespace {
+		// not for one that is in its way.
+		bool isnt_there( body_reason_t missing ) noexcept {
+			return missing == body_reason_t::portals || missing == body_reason_t::door ||
+			       missing == body_reason_t::floor || missing == body_reason_t::funnel;
+		}
+
+		// the runner is where the run's was before a tick, and not from there on.
+		bool on_the_way( const replay_demo_t& demo, std::int32_t tick, const player_state_t& runner ) noexcept {
+			const std::vector< demos::track_moment_t >& moments = demo.m_runner_moments;
+
+			if( !runner.m_known || moments.empty( ) )
+				return false;
+
+			const std::int32_t first = std::max( demo.m_run_start, moments.front( ).m_tick );
+
+			return was_near( moments, first, tick - 1, runner.m_position, ready_reach ) &&
+			       !was_near( moments, tick, moments.back( ).m_tick, runner.m_position, ready_reach );
+		}
+	}
+
 	bool Replay::recover( std::int32_t server_tick, const player_state_t& player ) {
 		own_fall_t& own = m_recovery.m_fall;
 
@@ -101,7 +119,42 @@ namespace p2sr::recorded_partner {
 			own.m_looked  = true;
 		}
 
+		// a late one's thing is still to come: how long it lies there counts from when they are as far.
+		if( waits_for_runner( server_tick ) ) {
+			own.m_since       = -1;
+			own.m_still_since = -1;
+			return true;
+		}
+
 		return !lies_still( server_tick, player ) || set_off( server_tick, player.m_position );
+	}
+
+	// it lies there for something a runner who is still on their way brings: getting up wouldn't, and once it is there
+	// the jump may be taken up again. not when a thing of its own is gone, or one they need first: only it can make that.
+	bool Replay::waits_for_runner( std::int32_t server_tick ) {
+		const body_reason_t missing = still_missing( );
+		const bool          brings  = isnt_there( missing ) && on_the_way( m_demo, fell_at( ), m_watched );
+		const bool          waits   = brings && !own_part_gone( ) && missed_use( next_use( m_demo, m_recovery.m_next.m_used_to ) ) < 0;
+
+		if( waits && !m_recovery.m_fall.m_waits )
+			console_detail( "[p2sr] %s: stays down at track tick %d (server tick %d): the runner is still to bring what "
+			                "is missing (%s)\n",
+			                m_name, fell_at( ), server_tick, body_reason_name( missing ) );
+
+		m_recovery.m_fall.m_waits = waits;
+
+		return waits;
+	}
+
+	// something it did itself up to its fall is undone, or a timed button of its own moved what its next step needs.
+	bool Replay::own_part_gone( ) {
+		const std::int32_t now = fell_at( );
+
+		return std::any_of( m_demo.m_outcomes.begin( ), m_demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& outcome ) {
+			return outcome.m_tick <= now &&
+			       ( ( lasted( m_demo, outcome, now ) && !already_so( outcome ) ) || undone_carry( outcome ) >= 0 ||
+			         timed_for( m_demo, outcome, now ) );
+		} );
 	}
 
 	// long enough to be seen to miss; or what it fell into never lets it rest.

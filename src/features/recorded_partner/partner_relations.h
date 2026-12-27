@@ -26,7 +26,7 @@ namespace p2sr::recorded_partner {
 		portals,  // its pair, or the runner's own when the partner's portal is placed over one of the two
 		bridge,   // out of either
 		funnel,   // out of either
-		gate,     // that it holds open
+		gate,     // that it holds open, or opens for a time
 		body,     // its own
 		object,   // that it holds or let go of
 	};
@@ -35,13 +35,14 @@ namespace p2sr::recorded_partner {
 	struct touch_t {
 		thing_kind_t m_kind;
 		bool         m_hit;    // against it, not on, in or through it
+		bool         m_timed;  // a gate's: it closes by itself at m_end
 		std::int32_t m_first;  // k
 		std::int32_t m_last;   // k_end
 
 		// the partner's act that made it, for its body the tick it came there; -1 not known, or the runner made it (its
 		// own pair: the gates' owner)
 		std::int32_t m_made;
-		std::int32_t m_end;  // the partner's act that ended it; -1 never
+		std::int32_t m_end;  // the partner's act that ended it, or its own end (m_timed); -1 never
 
 		// what its live test needs: the pair's gates (a bridge's or funnel's
 		// source portal second), or the gate with its volume; the object's

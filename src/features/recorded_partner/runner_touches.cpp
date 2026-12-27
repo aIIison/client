@@ -581,7 +581,7 @@ namespace p2sr::recorded_partner {
 			}
 		}
 
-		// -- through a gate it holds open --
+		// -- through a gate it opens --
 
 		// the last tick in a row, from first on, that the runner is in a volume.
 		std::int32_t last_met( const demos::robot_track_t& runner, const volume_t& volume,
@@ -601,6 +601,49 @@ namespace p2sr::recorded_partner {
 			return last;
 		}
 
+		// a gate, what switches it and the place it is met in.
+		struct met_gate_t {
+			const demos::gate_t&       m_gate;
+			std::vector< std::size_t > m_sources;
+			volume_t                   m_volume;
+		};
+
+		// the partner's act on a gate: when it was, and the ticks between which the gate was open for it.
+		struct opening_t {
+			std::int32_t m_made;
+			std::int32_t m_from;
+			std::int32_t m_until;
+			std::int32_t m_end;    // the touch's
+			bool         m_timed;  // and the touch's
+		};
+
+		// it stood on the button: open until it left. false when that didn't open the gate.
+		bool held_open( const replay_demo_t& demo, const met_gate_t& met, const partner_outcome_t& press,
+		                opening_t& out ) noexcept {
+			const std::int32_t release = held_until( demo, press );
+
+			if( release < 0 || met.m_gate.m_open < press.m_tick || met.m_gate.m_open > release )
+				return false;
+
+			out = { press.m_tick, press.m_tick, release + 1, release - outcome_early, false };
+			return true;
+		}
+
+		// it used a button that closes the gate again after a time. false when that didn't open it.
+		bool timed_open( const replay_demo_t& demo, const demos::map_io_t& io, const met_gate_t& met,
+		                 const partner_outcome_t& use, opening_t& out ) {
+			const demos::gate_t& gate  = met.m_gate;
+			const std::int32_t   lasts = opens_for( io, met.m_sources, gate, use.m_name, use.m_position );
+
+			if( lasts < 0 || gate.m_open < use.m_tick || gate.m_open > use.m_tick + settle_cap )
+				return false;
+
+			const std::int32_t closes = gate.m_open + lasts;
+
+			out = { press_act( demo, sdk::IN_USE, use.m_tick ), gate.m_open, closes, closes, true };
+			return true;
+		}
+
 		void gate_touches( touch_scan_t& scan, const demos::map_io_t& io ) {
 			const replay_demo_t& demo = scan.m_demo;
 
@@ -608,33 +651,34 @@ namespace p2sr::recorded_partner {
 				if( !waited_gate( gate.m_kind ) || gate.m_kind == demos::gate_kind_t::projector )
 					continue;
 
-				const std::vector< std::size_t > sources = behind( io, gate );
-				const volume_t                   volume  = volume_of( gate, &io );
+				const met_gate_t met{ gate, behind( io, gate ), volume_of( gate, &io ) };
 
 				for( const partner_outcome_t& outcome : demo.m_outcomes ) {
-					if( outcome.m_kind != outcome_kind_t::press ||
-					    !leads_to( io, sources, outcome.m_name, outcome.m_position ) )
+					if( !leads_to( io, met.m_sources, outcome.m_name, outcome.m_position ) )
 						continue;
 
-					// did it open while the partner stood on the button?
-					const std::int32_t release = held_until( demo, outcome );
+					// did it open the gate, for as long as it stood there or for a time?
+					opening_t  opened{ };
+					const bool held  = outcome.m_kind == outcome_kind_t::press && held_open( demo, met, outcome, opened );
+					const bool timed = outcome.m_kind == outcome_kind_t::use && timed_open( demo, io, met, outcome, opened );
 
-					if( release < 0 || gate.m_open < outcome.m_tick || gate.m_open > release )
+					if( !held && !timed )
 						continue;
 
 					// and did the runner go through until then?
-					const std::int32_t first = first_meet( scan.m_runner.m_moments, volume, outcome.m_tick,
-					                                       release + 1 );
+					const std::int32_t first =
+					    first_meet( scan.m_runner.m_moments, met.m_volume, opened.m_from, opened.m_until );
 
 					if( first < 0 )
 						continue;
 
 					touch_t one      = make_touch( scan, thing_kind_t::gate, first,
-					                               last_met( scan.m_runner, volume, first ) );
+					                               last_met( scan.m_runner, met.m_volume, first ) );
 					one.m_gates[ 0 ] = gate;
-					one.m_volume     = volume;
-					one.m_made       = outcome.m_tick;
-					one.m_end        = release - outcome_early;
+					one.m_volume     = met.m_volume;
+					one.m_made       = opened.m_made;
+					one.m_end        = opened.m_end;
+					one.m_timed      = opened.m_timed;
 					add( scan, one );
 				}
 			}

@@ -40,6 +40,7 @@ namespace p2sr::tests {
 		using recorded_partner::portal_fallback;
 		using recorded_partner::portal_fallback_t;
 		using recorded_partner::portal_lands;
+		using recorded_partner::portal_owner;
 		using recorded_partner::relay_command;
 		using recorded_partner::relay_heard;
 		using recorded_partner::use_distance;
@@ -753,6 +754,58 @@ namespace p2sr::tests {
 			return played;
 		}
 
+		// Rat Maze's blue: its shot at 543 lands right beside orange's portal in the run, 64 wide each. ours goes to at,
+		// with orange's portal of the run at theirs from open to close. is it put at the run's place?
+		bool portal_moved_over( const vector_t& theirs, std::int32_t open, std::int32_t close, const vector_t& at ) {
+			constexpr std::int32_t start = 1000;
+			constexpr vector_t     wall{ 0.0f, 180.0f, 0.0f };
+			replay_demo_t          demo = walking_run( );
+			demo.m_outcomes             = { orange_portal( 1, 620, { 32.0f, -191.0f, -584.0f }, wall ) };
+
+			gate_t gate     = named( "their portal 1", gate_kind_t::portal );
+			gate.m_position = theirs;
+			gate.m_angles   = wall;
+			gate.m_owner    = 3 - portal_owner( demo.m_robot );
+			gate.m_portal   = 1;
+			gate.m_open     = open;
+			gate.m_close    = close;
+			demo.m_gates.push_back( gate );
+
+			outcome_world_t world;
+			Replay          replay;
+			replay.set_sources( outcome_sources( world ), "test" );
+			replay.use( demo, 1 );
+			replay.start( start );
+			follow_walking( replay, start, start + 20 );
+			replay.portal( { 1, 0, at, start + 20 } );
+			follow_walking( replay, start + 21, start + 30 );
+
+			const partner_outcome_t& shot = replay.demo( ).m_outcomes[ 0 ];
+
+			return shot.m_landed < 0 && shot.m_delivered == start + 21;
+		}
+
+		// a late player's portal isn't up yet, so ours lands where theirs is to come: it goes to the run's place, which
+		// leaves them room.
+		bool portal_leaves_room( ) {
+			constexpr vector_t theirs{ 32.0f, -256.0f, -584.0f };
+			constexpr vector_t over{ 32.0f, -195.5f, -584.0f };
+			constexpr vector_t clear{ 32.0f, -190.0f, -584.0f };
+
+			const bool moved = portal_moved_over( theirs, 610, -1, over );
+
+			// clear of theirs it stays. so it does when theirs came later in the run, was gone by then, or stood as near
+			// the run's own place.
+			const bool stays = !portal_moved_over( theirs, 610, -1, clear ) &&
+			                   !portal_moved_over( theirs, 625, -1, over ) &&
+			                   !portal_moved_over( theirs, 605, 615, over ) &&
+			                   !portal_moved_over( { 32.0f, -240.0f, -584.0f }, 610, -1, over );
+			if( !( moved && stays ) )
+				std::printf( "    portal fallback: leaves room %d stays %d\n", moved, stays );
+
+			return moved && stays;
+		}
+
 		// none of that pair in our game: missed, nothing run.
 		bool portal_without_pair( ) {
 			constexpr std::int32_t start = 1000;
@@ -834,7 +887,10 @@ namespace p2sr::tests {
 			const bool missed       = portal_without_pair( );
 			const bool found_linked = portal_linked_played( );
 
-			const bool good = decided && commanded && linked && linked_none && off && played && missed && found_linked;
+			const bool room = portal_leaves_room( );
+
+			const bool placed = off && played && missed && found_linked && room;
+			const bool good   = decided && commanded && linked && linked_none && placed;
 			if( !good )
 				std::printf( "    portal fallback: decided %d commanded %d (%s) linked %d (%s) none %d off %d played "
 				             "%d missed %d linked played %d\n",

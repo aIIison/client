@@ -363,14 +363,23 @@ namespace p2sr::tests {
 			const link_t* early = find_link( jump, link_kind_t::gate, link_side_t::ready );
 			const bool    jumps = near_at_block( early, comes );
 
+			// closed by its button: the ready tie's.
+			demos::map_io_t resets;
+			add_entity( resets, "prop_button", "pedestal", { 0.0f, 0.0f, 0.0f },
+			            { { "OnPressed", "door_b-*", "Open" }, { "OnButtonReset", "door_b-*", "Close" } } );
+			resets.m_entities.back( ).m_values.push_back( { "Delay", "3" } );
+			add_entity( resets, "prop_dynamic", "door_b-door_lower", { 1000.0f, 1000.0f, 0.0f } );
+			build_links( ready, &resets, &comes );
+			const bool of_tie = count( ready, link_kind_t::gate, link_side_t::ready ) == 0;
+
 			// closed by the partner's own outcome: not timed.
 			ready.m_outcomes.push_back( outcome( 298, outcome_kind_t::use, "pedestal", 8 ) );
 			build_links( ready, &io, &comes );
 			const bool not_timed = count( ready, link_kind_t::gate, link_side_t::ready ) == 0;
 
-			const bool passed = readies && jumps && not_timed;
+			const bool passed = readies && jumps && of_tie && not_timed;
 			if( !passed )
-				std::printf( "    gate ready: ready %d jumps %d not timed %d\n", readies, jumps, not_timed );
+				std::printf( "    gate ready: ready %d jumps %d a tie's %d not timed %d\n", readies, jumps, of_tie, not_timed );
 
 			return passed;
 		}

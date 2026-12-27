@@ -42,6 +42,9 @@ namespace p2sr::recorded_partner {
 	// else its first.
 	std::int32_t tick_near( const replay_demo_t& demo, const vector_t& place ) noexcept;
 
+	// the tick its run respawned at, when that died too where ours died at a tick; -1 when it didn't.
+	std::int32_t run_respawn( const replay_demo_t& demo, std::int32_t died_at ) noexcept;
+
 	// -- its drawn motion --
 
 	// how often a drive's drawn motion is compared with the run's: the

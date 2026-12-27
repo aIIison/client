@@ -4,6 +4,7 @@
 #include "demo_files/demo_runner.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <limits>
 #include <tuple>
@@ -543,6 +544,83 @@ namespace p2sr::recorded_partner {
 
 				jumped = made;
 			}
+		}
+	}
+
+	namespace {
+		// two views of one tick further apart than this, in degrees, are from the two sides of a portal: no player
+		// turns as far in a tick, and a pair that turns them less needs nothing.
+		constexpr float other_side{ 45.0f };
+
+		// how far the portal turned the view of the commands from first up to own, by the packet of one of them, which
+		// has the view its player had: false when none tells another.
+		bool turned_by( const replay_demo_t& demo, commands_t::const_iterator first, commands_t::const_iterator own,
+		                vector_t& by ) noexcept {
+			for( auto command = first; command != own; ++command ) {
+				// a packet's view is that of the lag's ticks after its place.
+				const auto packet = std::lower_bound(
+				    demo.m_moments.begin( ), demo.m_moments.end( ), command->m_tick - demo.m_lag,
+				    []( const demos::demo_moment_t& one, std::int32_t tick ) { return one.m_tick < tick; } );
+
+				if( packet == demo.m_moments.end( ) || packet->m_tick + demo.m_lag != command->m_tick )
+					continue;
+
+				const vector_t& view = command->m_command.m_angles;
+
+				if( view_apart( packet->m_angles, view ) <= other_side )
+					continue;
+
+				by = offset_by( packet->m_angles, view, -1.0f );
+				return true;
+			}
+
+			return false;
+		}
+
+		// the commands past the portal of the step between two moments, up to the first its client turned itself.
+		void turn_trip( replay_demo_t& demo, const demos::demo_moment_t& from, const demos::demo_moment_t& to ) noexcept {
+			commands_t& commands = demo.m_commands;
+
+			// it is past it for the second half of the step (path_at), and its client knows a round trip later.
+			const std::int32_t out   = ( from.m_tick + to.m_tick + 1 ) / 2;
+			const std::int32_t knows = to.m_tick + demo.m_lag + max_step;
+			const auto         first = std::lower_bound(
+                commands.begin( ), commands.end( ), out,
+                []( const demos::demo_usercmd_t& one, std::int32_t tick ) { return one.m_tick < tick; } );
+
+			if( first == commands.begin( ) )
+				return;
+
+			const auto own = std::adjacent_find(
+			    first - 1, commands.end( ), []( const demos::demo_usercmd_t& before, const demos::demo_usercmd_t& one ) {
+				    return view_apart( before.m_command.m_angles, one.m_command.m_angles ) > other_side;
+			    } );
+
+			// adjacent_find gives the last of the old ones.
+			if( own == commands.end( ) || ( own + 1 )->m_tick > knows )
+				return;
+
+			vector_t by{ };
+
+			if( !turned_by( demo, first, own + 1, by ) )
+				return;
+
+			for( auto command = first; command != own + 1; ++command ) {
+				vector_t& view = command->m_command.m_angles;
+				view           = offset_by( view, by );
+				view.m_y       = std::remainder( view.m_y, 360.0f );
+			}
+		}
+	}
+
+	void turn_views( replay_demo_t& demo ) noexcept {
+		// a host's client is its server.
+		if( demo.m_lag <= 0 )
+			return;
+
+		for( std::size_t index = 1; index < demo.m_moments.size( ); ++index ) {
+			if( demo.m_moments[ index ].m_portal )
+				turn_trip( demo, demo.m_moments[ index - 1 ], demo.m_moments[ index ] );
 		}
 	}
 

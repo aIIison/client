@@ -131,6 +131,10 @@ namespace p2sr::recorded_partner {
 	// a button (by name or place) is one of a gate's sources (behind).
 	bool leads_to( const demos::map_io_t& io, const std::vector< std::size_t >& sources, const char* name,
 	               const vector_t& position ) noexcept;
+	// for how many ticks one of them opens the gate: a timed button that closes it itself as it comes up again.
+	// -1 when it doesn't.
+	std::int32_t opens_for( const demos::map_io_t& io, const std::vector< std::size_t >& sources,
+	                        const demos::gate_t& gate, const char* name, const vector_t& position );
 	// a button change or outcome (its targetname and place) is the map's
 	// button: by name, or by place for an unnamed one.
 	bool same_button( const demos::map_io_entity_t& button, const char* name, const vector_t& position ) noexcept;

@@ -81,7 +81,11 @@ namespace p2sr::tests {
 			over,
 			over_needed,
 			ducked,
-			driven
+			ahead,     // the player has their pair up before the run did
+			fits,      // theirs stood a little further off as the run made its shot, and stayed up
+			later,     // a second trip, through one they shoot again, comes after it needs its own there
+			driven,    // the player the test drives, with a body
+			on_clock,  // the same on its run's own clock
 		};
 
 		// the player's portal in our game and what the run was like.
@@ -110,7 +114,7 @@ namespace p2sr::tests {
 			for( gate_t& gate : demo.m_gates ) {
 				gate.m_owner = run == spare_run_t::own_pair ? portal_owner( demo.m_robot )
 				                                            : 3 - portal_owner( demo.m_robot );
-				gate.m_open  = 610;
+				gate.m_open  = run == spare_run_t::ahead ? 660 : 610;
 				gate.m_close = -1;
 			}
 
@@ -120,6 +124,12 @@ namespace p2sr::tests {
 				demo.m_gates.back( ).m_open     = 620;
 				demo.m_gates.back( ).m_close    = run == spare_run_t::took ? 651 : 640;
 				demo.m_gates.back( ).m_position = one.m_theirs;
+			}
+
+			// just clear of the shot's place on the wall.
+			if( run == spare_run_t::fits ) {
+				demo.m_gates[ 0 ].m_position = spare_place;
+				demo.m_gates[ 0 ].m_position.m_y -= 65.0f;
 			}
 
 			if( one.m_trips ) {
@@ -132,6 +142,20 @@ namespace p2sr::tests {
 				demo.m_items.push_back( trip );
 			}
 
+			if( run == spare_run_t::later ) {
+				gate_t anew     = demo.m_gates[ 0 ];
+				anew.m_open     = 685;
+				anew.m_position = { 896.0f, 440.0f, -264.0f };
+				demo.m_gates.push_back( anew );
+
+				body_item_t trip  = demo.m_items.back( );
+				trip.m_tick       = 690;
+				trip.m_until      = 690;
+				trip.m_gates[ 0 ] = 2;
+				demo.m_items.push_back( trip );
+			}
+
+			const bool        needed = run == spare_run_t::over_needed || run == spare_run_t::later;
 			partner_outcome_t shot{ };
 			shot.m_kind     = outcome_kind_t::portal;
 			shot.m_tick     = 651;
@@ -139,7 +163,7 @@ namespace p2sr::tests {
 			shot.m_portal   = 1;
 			shot.m_position = spare_place;
 			shot.m_angles   = { 0.0f, 180.0f, 0.0f };
-			shot.m_needed   = run == spare_run_t::over_needed ? 680 : -1;
+			shot.m_needed   = needed ? 680 : -1;
 			demo.m_outcomes.push_back( shot );
 
 			if( run == spare_run_t::ducked )
@@ -158,7 +182,8 @@ namespace p2sr::tests {
 		// the shot the partner makes; ran: the console lines.
 		shot_made_t spare_shot( const spare_case_t& one, std::vector< std::string >& ran ) {
 			hold_rig_t rig( spare_demo( one ) );
-			rig.m_replay.set_gives_way( one.m_run != spare_run_t::driven );
+			rig.m_replay.set_gives_way( one.m_run != spare_run_t::driven && one.m_run != spare_run_t::on_clock );
+			rig.m_replay.set_exact( one.m_run == spare_run_t::on_clock );
 			portal_world( rig, { 512.0f, 963.4f, -377.5f }, one.m_theirs, true );
 			rig.m_floor = one.m_room;
 
@@ -196,6 +221,18 @@ namespace p2sr::tests {
 			std::vector< std::string > ran;
 
 			const bool beside = aims_at( spare_shot( { on }, ran ), { 896.0f, 559.8f, -208.7f } );
+
+			// their pair came up after its shot in the run: here it is the late one (Team Retrieval's 543). the player
+			// the test drives needs theirs as much.
+			const bool ahead  = aims_at( spare_shot( { on, true, true, spare_run_t::ahead }, ran ),
+			                             { 896.0f, 559.8f, -208.7f } );
+			const bool driven = aims_at( spare_shot( { on, true, true, spare_run_t::driven }, ran ),
+			                             { 896.0f, 559.8f, -208.7f } );
+
+			// what it needs theirs for after its own doesn't matter: the first trip does.
+			const bool later = aims_at( spare_shot( { on, true, true, spare_run_t::later }, ran ),
+			                            { 896.0f, 559.8f, -208.7f } );
+
 			const bool as_run = aims_at( spare_shot( { off }, ran ), spare_place ) &&
 			                    aims_at( spare_shot( { on, true, false }, ran ), spare_place );
 
@@ -207,10 +244,15 @@ namespace p2sr::tests {
 			const bool took = aims_at( spare_shot( { on, true, true, spare_run_t::took }, ran ), spare_place ) &&
 			                  aims_at( spare_shot( { on, true, true, spare_run_t::own_pair }, ran ), spare_place );
 
-			// it stood there in the run and a late player hasn't moved it yet; the player the
-			// test drives shoots as in the run.
+			// it stood there in the run and a late player hasn't moved it yet; on its run's
+			// own clock it needs none.
 			const bool left = aims_at( spare_shot( { on, true, true, spare_run_t::moved }, ran ), spare_place ) &&
-			                  aims_at( spare_shot( { on, true, true, spare_run_t::driven }, ran ), spare_place );
+			                  aims_at( spare_shot( { on, true, true, spare_run_t::on_clock }, ran ), spare_place );
+
+			// the run made its shot right beside theirs, and ours is a little nearer (Crazier Box's 630).
+			constexpr vector_t nearer{ 896.0f, 455.3f, -208.7f }, further{ 896.0f, 475.3f, -208.7f };
+			const bool         fits = aims_at( spare_shot( { nearer, true, true, spare_run_t::fits }, ran ), spare_place ) &&
+			                  !aims_at( spare_shot( { further, true, true, spare_run_t::fits }, ran ), spare_place );
 
 			// only over theirs is room, too far up for its own way through there later.
 			constexpr vector_t high{ 896.0f, 494.8f, -190.0f };
@@ -230,7 +272,15 @@ namespace p2sr::tests {
 				std::printf( "    spares portals: beside %d as the run %d no room %d left alone %d\n", beside, as_run,
 				             no_room, took );
 
-			return beside && as_run && no_room && took && left && over && crouched;
+			if( !( ahead && driven && later ) )
+				std::printf( "    spares portals: of one ahead %d driven %d later %d\n", ahead, driven, later );
+
+			if( !fits )
+				std::printf( "    spares portals: one that fits beside theirs is moved\n" );
+
+			const bool aside = beside && ahead && driven && later && over && crouched;
+
+			return aside && as_run && no_room && took && left && fits;
 		}
 
 		// does the runner going through the partner's pair, its first portal at at,

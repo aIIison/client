@@ -42,6 +42,9 @@ namespace p2sr::recorded_partner {
 	// the longest a robot that died in the run took to respawn, in ticks.
 	inline constexpr std::int32_t respawn_most{ 600 };
 
+	// the tick its run had it at the respawn: there at once, from wherever it died. the death's when it isn't seen.
+	std::int32_t respawn_after( const replay_demo_t& demo, std::int32_t death ) noexcept;
+
 	// it is dead in its run at a tick, up to the respawn: that isn't a fall, and it goes on through it.
 	bool dead_at( const replay_demo_t& demo, std::int32_t tick ) noexcept;
 
@@ -55,6 +58,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_still_since{ -1 };  // it lies still
 		bool          m_looked{ };          // at what was missing then
 		body_reason_t m_missing{ };
+		bool          m_waits{ };  // for what a late runner is still to bring
 	};
 
 	// its tries at getting past one place of its run: the tick it fell at there.
@@ -80,6 +84,9 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_act;
 		std::int32_t m_wanted;
 	};
+
+	// a button that comes up by itself, pressed by its outcome, moved what its run needs next after a tick.
+	bool timed_for( const replay_demo_t& demo, const partner_outcome_t& outcome, std::int32_t tick ) noexcept;
 
 	// a carry that is done again, from before what comes first of it.
 	redo_t redo_carry( const partner_held_t& held ) noexcept;

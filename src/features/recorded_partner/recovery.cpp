@@ -52,7 +52,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool Replay::put_back( std::int32_t tick ) {
-		if( !m_source_set || m_track_tick < 0 || tick < m_demo.m_run_start || tick > whole_tick( ) )
+		if( !m_source_set || m_track_tick < 0 || tick < m_demo.m_run_start || tick > m_last_command )
 			return false;
 
 		m_recovery.m_target  = tick;

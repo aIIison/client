@@ -36,6 +36,8 @@ namespace p2sr::tests {
 		using recorded_partner::outcome_kind_t;
 		using recorded_partner::outcome_late;
 		using recorded_partner::partner_outcome_t;
+		using recorded_partner::tie_holds;
+		using recorded_partner::tie_state_t;
 
 		// ---- a bridge's box from a demo ---------------------------------------------------
 
@@ -463,6 +465,61 @@ namespace p2sr::tests {
 				run.print( "gate" );
 
 			return passed;
+		}
+
+		// the partner jumps at 80 and uses a button at 106 that has the door open from 110 for a second; the demo hasn't
+		// its closing. the runner is there from 107 to 143.
+		tie_run_t timed_door_run( const char* reset_input ) {
+			tie_run_t run;
+			run.runner( 0, { } );
+			run.runner( 250, { 2000.0f, 0.0f, 0.0f } );
+			run.partner( 300, { 0.0f, 600.0f, 0.0f } );
+			run.flies( run.m_partner, 81, 140 );
+
+			add_entity( run.m_io, "prop_button", "timer", { 0.0f, 600.0f, 0.0f },
+			            { { "OnPressed", "door_a", "Open" }, { "OnButtonReset", "door_a", reset_input } } );
+			run.m_io.m_entities.back( ).m_values.push_back( { "Delay", "1" } );
+			add_entity( run.m_io, "prop_testchamber_door", "door_a", { 1000.0f, 0.0f, 0.0f } );
+
+			run.m_demo.m_gates.push_back( gate( "door_a", gate_kind_t::door, 110, -1, { 1000.0f, 0.0f, 0.0f } ) );
+			run.m_demo.m_outcomes.push_back( outcome( 106, outcome_kind_t::use, "timer", 9 ) );
+			run.m_demo.m_runner_moments = run.m_runner.m_moments;
+			run.build( );
+
+			return run;
+		}
+
+		// it stands before its jump until the runner is in time to go through, and no keep holds what ends by itself.
+		bool test_tie_timed_gate( ) {
+			const tie_run_t run   = timed_door_run( "Close" );
+			const tie_run_t stays = timed_door_run( "Skin" );
+			const tie_t*    ready = run.tie( tie_kind_t::ready );
+
+			const bool stands = ready && run.m_demo.m_ties.size( ) == 1 && ready->m_block >= 79 && ready->m_block <= 80 &&
+			                    ready->m_touch.m_timed && ready->m_touch.m_end == 170;
+
+			if( !stands || !stays.m_demo.m_ties.empty( ) ) {
+				run.print( "timed gate" );
+				stays.print( "gate that stays open" );
+				return false;
+			}
+
+			// one a second behind would find it closed, one ten ticks behind not.
+			const tie_state_t  fresh{ };
+			const std::int32_t block = ready->m_block;
+			player_state_t     late{ };
+			late.m_known    = true;
+			late.m_velocity = { 480.0f, 0.0f, 0.0f };
+			late.m_position = { 8.0f * static_cast< float >( block - 60 ), 0.0f, 0.0f };
+
+			const bool waits = tie_holds( run.m_demo, *ready, late, block, 0, fresh );
+			late.m_position  = { 8.0f * static_cast< float >( block - 10 ), 0.0f, 0.0f };
+			const bool goes  = !tie_holds( run.m_demo, *ready, late, block, 0, fresh );
+
+			if( !waits || !goes )
+				std::printf( "    timed gate: waits %d goes %d\n", waits, goes );
+
+			return waits && goes;
 		}
 
 		// the runner on the partner's head from 40 to 60; the partner came there
@@ -1046,6 +1103,7 @@ namespace p2sr::tests {
 		    { "partner relations touch bridge", test_touch_bridge },
 		    { "partner relations touch funnel", test_touch_funnel },
 		    { "partner relations touch gate", test_touch_gate },
+		    { "partner relations tie timed gate", test_tie_timed_gate },
 		    { "partner relations touch body", test_touch_body },
 		    { "partner relations touch object", test_touch_object },
 		    { "partner relations tie keep", test_tie_keep },

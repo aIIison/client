@@ -679,13 +679,42 @@ namespace p2sr::recorded_partner {
 			return made_verdict( made, takeoff, item );
 		}
 
-		// on the runner: required when they stood there already.
-		body_verdict_t runner_verdict( std::int32_t takeoff, const demos::robot_track_t* runner,
+		// the last of the two to do something in the air, up to a tick, is itself: it pressed, used or shot something, and
+		// the runner placed no portal after that.
+		bool brings_itself( const replay_demo_t& demo, std::int32_t takeoff, std::int32_t tick ) noexcept {
+			std::int32_t own{ none };
+			std::int32_t theirs{ none };
+
+			for( const partner_outcome_t& outcome : demo.m_outcomes ) {
+				const bool acts = outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::use ||
+				                  outcome.m_kind == outcome_kind_t::portal;
+
+				if( acts && outcome.m_tick > takeoff && outcome.m_tick <= tick )
+					own = std::max( own, outcome.m_tick );
+			}
+
+			for( const demos::gate_t& gate : demo.m_gates ) {
+				if( gate.m_kind == demos::gate_kind_t::portal && gate.m_owner != portal_owner( demo.m_robot ) &&
+				    gate.m_open <= tick )
+					theirs = std::max( theirs, gate.m_open );
+			}
+
+			return own >= 0 && theirs <= own;
+		}
+
+		// on the runner: required when they stood there already. of any other floor the recording doesn't say when it
+		// came, so one that isn't there is the runner's until it lands on it, unless the partner may bring it in the air.
+		body_verdict_t runner_verdict( const replay_demo_t& demo, std::int32_t takeoff, const demos::robot_track_t* runner,
 		                               body_item_t& item ) noexcept {
-			if( !item.m_on_runner || !runner )
+			if( !runner )
 				return body_verdict_t::ignored;
 
 			item.m_trusted_until = item.m_tick;
+
+			if( !item.m_on_runner ) {
+				const bool theirs = item.m_kind == body_item_kind_t::floor && !brings_itself( demo, takeoff, item.m_tick );
+				return theirs ? body_verdict_t::trusted : body_verdict_t::ignored;
+			}
 
 			const demos::track_moment_t* before = moment_at( runner->m_moments, takeoff );
 			const demos::track_moment_t* under  = moment_at( runner->m_moments, item.m_tick );
@@ -717,7 +746,7 @@ namespace p2sr::recorded_partner {
 			if( item.m_state >= 0 )
 				return state_verdict( demo, takeoff, item );
 
-			return runner_verdict( takeoff, runner, item );
+			return runner_verdict( demo, takeoff, runner, item );
 		}
 
 		// the index of the first item on a tick or later.

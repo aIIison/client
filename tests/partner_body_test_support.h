@@ -126,6 +126,7 @@ namespace p2sr::tests {
 		std::int32_t m_in_way{ -1 };    // the entity a sweep of the body hits
 		std::int32_t m_inside{ -1 };    // the one it starts in
 		float        m_way_to{ 1e6f };  // m_in_way is only in the way of steps from before here
+		float        m_way_from{ };     // and from here on
 
 		std::int32_t m_owner{ };        // the pair asked about
 		vector_t     m_runner_mins{ };  // the body against the runner, and how far it went
@@ -179,7 +180,8 @@ namespace p2sr::tests {
 
 			out.m_start_solid = std::find( only, end, game.m_inside ) != end;
 			out.m_hit         = out.m_start_solid ||
-			            ( from.m_x < game.m_way_to && std::find( only, end, game.m_in_way ) != end );
+			            ( from.m_x >= game.m_way_from && from.m_x < game.m_way_to &&
+			              std::find( only, end, game.m_in_way ) != end );
 
 			return true;
 		}

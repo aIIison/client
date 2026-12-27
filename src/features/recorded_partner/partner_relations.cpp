@@ -202,8 +202,12 @@ namespace p2sr::recorded_partner {
 			// tie needs one: it stands before it jumps.
 			std::int32_t flown = none;
 
+			// a gate that closes by itself: nothing to keep, but it opens it no sooner than they are in time for it.
+			if( touch.m_timed )
+				flown = touch.m_made;
+
 			// keep: does the partner end it after the touch?
-			if( touch.m_end > touch.m_first && !trips.m_since_stand ) {
+			if( !touch.m_timed && touch.m_end > touch.m_first && !trips.m_since_stand ) {
 				if( stood < touch.m_first )
 					flown = touch.m_end;
 				else if( !trips.m_any ) {
@@ -214,7 +218,7 @@ namespace p2sr::recorded_partner {
 			}
 
 			// sync: did it make it during the runner's flight?
-			const bool made_in_flight = from >= 0 && touch.m_made > from && touch.m_made <= touch.m_first;
+			const bool made_in_flight = !touch.m_timed && from >= 0 && touch.m_made > from && touch.m_made <= touch.m_first;
 
 			if( made_in_flight && !trips.m_same_flight ) {
 				const std::int32_t block = sync_block( scan, from, touch.m_made );

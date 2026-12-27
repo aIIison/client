@@ -352,7 +352,8 @@ namespace p2sr::recorded_partner {
 				continue;
 			}
 
-			if( holds_ours( m_slot, held.m_entity ) || carry_done( held ) )
+			// what the runner holds isn't waited for.
+			if( holds_ours( m_slot, held.m_entity ) || holds_ours( 1 - m_slot, held.m_entity ) || carry_done( held ) )
 				continue;
 
 			const std::int32_t next = next_object( held );

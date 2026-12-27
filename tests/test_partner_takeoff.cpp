@@ -18,6 +18,8 @@ namespace p2sr::tests {
 		using recorded_partner::grounded;
 		using recorded_partner::in_time;
 		using recorded_partner::jump_reach;
+		using recorded_partner::outcome_kind_t;
+		using recorded_partner::partner_outcome_t;
 		using recorded_partner::ready_reach;
 		using recorded_partner::runner_place;
 		using recorded_partner::takes_up;
@@ -61,6 +63,38 @@ namespace p2sr::tests {
 			moving.m_gate_age = 5;
 
 			return takeoff( before, moving ) == body_reason_t::floor;
+		}
+
+		// a floor the recording says nothing about: while it isn't there, it is the runner's to bring.
+		bool takeoff_waits_for_floor( ) {
+			body_run_t run;
+			run.jump( 88 );
+			run.runner_at( 0, { 500.0f, 0.0f, 0.0f } );
+			run.build( );
+			body_game_t all, none;
+			empty_game( none );
+
+			if( takeoff( run, none, 1000.0f ) != body_reason_t::ready || takeoff( run, none, 0.0f ) != body_reason_t::none ||
+			    takeoff( run, all, 1000.0f ) != body_reason_t::none )
+				return false;
+
+			// not one it may bring itself, by a press or a shot in the air.
+			for( const outcome_kind_t kind : { outcome_kind_t::press, outcome_kind_t::portal } ) {
+				partner_outcome_t own{ };
+				own.m_kind            = kind;
+				own.m_tick            = 30;
+				run.m_demo.m_outcomes = { own };
+				run.build( );
+
+				if( takeoff( run, none, 1000.0f ) != body_reason_t::none )
+					return false;
+			}
+
+			// theirs again, when they placed a portal after that.
+			run.gate( "theirs", gate_kind_t::portal, 35, -1, { }, 1 );
+			run.build( );
+
+			return takeoff( run, none, 1000.0f ) == body_reason_t::ready;
 		}
 
 		// each kind's own reason.
@@ -121,16 +155,19 @@ namespace p2sr::tests {
 				return false;
 
 			// the plate.
-			if( !takeoff_waits_for_plate( ) )
+			if( !takeoff_waits_for_plate( ) || !takeoff_waits_for_floor( ) )
 				return false;
 
-			// it goes through 6 ticks after they placed it: they are less than that behind.
-			for( demos::track_moment_t& moment : runs.m_demo.m_runner_moments )
-				moment.m_position.m_x = 500.0f + 20.0f * static_cast< float >( moment.m_tick );
+			// a trip 6 ticks after they placed the pair, and a plate 19 after it was set going, which it needs all of to
+			// come: they are less than 4 behind.
+			for( body_run_t made : { runs, jump_onto_plate( 21 ) } ) {
+				for( demos::track_moment_t& moment : made.m_demo.m_runner_moments )
+					moment.m_position.m_x = 500.0f + 20.0f * static_cast< float >( moment.m_tick );
 
-			if( takeoff( runs, none, 20.0f * 16.0f ) != body_reason_t::none ||
-			    takeoff( runs, none, 20.0f * 15.0f ) != body_reason_t::ready )
-				return false;
+				if( takeoff( made, none, 20.0f * 18.0f ) != body_reason_t::none ||
+				    takeoff( made, none, 20.0f * 17.0f ) != body_reason_t::ready )
+					return false;
+			}
 
 			return takeoff_reasons_by_kind( );
 		}
@@ -567,6 +604,17 @@ namespace p2sr::tests {
 				shut.m_way_to = before;
 
 				if( takeoff( opening, shut ) != body_reason_t::door )
+					return false;
+			}
+
+			// one it only reaches after its middle, before it lands: also in the way. behind its landing it isn't.
+			for( const float from : { 130.0f, 170.0f } ) {
+				body_game_t beyond;
+				beyond.m_gate     = false;
+				beyond.m_in_way   = door_entity;
+				beyond.m_way_from = from;
+
+				if( takeoff( opening, beyond ) != ( from < 160.0f ? body_reason_t::door : body_reason_t::none ) )
 					return false;
 			}
 

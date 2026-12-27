@@ -107,8 +107,7 @@ namespace p2sr::recorded_partner {
 
 		// -- what our game says --
 
-		// where the player's own portals land, to compare with the run's (its
-		// portal outcomes).
+		// where the player's own portals land, to compare with the run's (its portal outcomes).
 		void portal( const portal_placed_event_t& event );
 
 		// an input in our game on the server's tick. the relay's (outcome) say an outcome's entity did it; a
@@ -122,7 +121,7 @@ namespace p2sr::recorded_partner {
 		}
 
 		// a replay that stands in for a person (the test drive) doesn't give
-		// way (as p2-practice's driven players give way only to people).
+		// way with its body (as p2-practice's driven players give way only to people).
 		void set_gives_way( bool gives_way ) noexcept {
 			m_gives_way = gives_way;
 		}
@@ -173,8 +172,7 @@ namespace p2sr::recorded_partner {
 		// player (0, 1) came back from a death.
 		void respawned( std::int32_t slot ) noexcept;
 
-		// the test drive's runner misses: it falls from where it is, and is put on its run again at an earlier tick of
-		// it, also in Exact. false as for go_back.
+		// the test drive's runner falls, and is put on its run again at any tick, also in Exact. false as for go_back.
 		bool let_fall( std::int32_t server_tick );
 		bool put_back( std::int32_t tick );
 
@@ -410,6 +408,8 @@ namespace p2sr::recorded_partner {
 		// false when the game refuses to hold it where it fell.
 		bool recover( std::int32_t server_tick, const player_state_t& player );
 		bool lies_still( std::int32_t server_tick, const player_state_t& player ) noexcept;
+		bool waits_for_runner( std::int32_t server_tick );
+		bool own_part_gone( );
 		bool set_off( std::int32_t server_tick, const vector_t& at );
 		void leave_object( );
 		void take_up_object( std::int32_t tick, const vector_t& place, const vector_t& view );
@@ -445,6 +445,7 @@ namespace p2sr::recorded_partner {
 		// the use they need another try with, and where in its run it goes back to for that; -1 for none.
 		bool         can_leave( ) const noexcept;
 		std::int32_t gone_use( std::int32_t first, std::int32_t made_by );
+		std::int32_t missed_use( std::int32_t use );
 		std::int32_t needed_use( std::int32_t server_tick );
 		std::int32_t made_by( const touch_t& touch );
 		std::int32_t player_target( std::int32_t first );
@@ -585,7 +586,7 @@ namespace p2sr::recorded_partner {
 		// a shot that spares a portal it still goes through: its portal goes beside that, where one can stand.
 		void         spare_portals( std::int32_t tick, player_command_t& command );
 		void         move_beside( partner_outcome_t& outcome, std::int32_t tick );
-		std::int32_t last_trip( std::int32_t tick, const vector_t& place );
+		std::int32_t first_trip( std::int32_t tick, const vector_t& place );
 		bool         can_stand( const partner_outcome_t& outcome, const demos::gate_t& gate, const vector_t& at ) const;
 		bool         on_surface( const vector_t& place, const vector_t& angles ) const;
 		bool         surface_behind( const vector_t& at, const vector_t& out ) const;
@@ -813,6 +814,9 @@ namespace p2sr::recorded_partner {
 
 		// some player's two live portals serve them.
 		bool pair_serves( const demos::gate_t& entry, const demos::gate_t& exit );
+
+		// where the portals up now stand, but its own one of the run's number.
+		std::vector< vector_t > other_portals( std::int32_t portal );
 
 		// how far they stand beside the two on the same surfaces, the nearer way round; and the pair's that
 		// serves two gates, the nearer player's. false when none does.

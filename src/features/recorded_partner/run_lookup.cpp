@@ -4,6 +4,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
@@ -310,6 +311,47 @@ namespace p2sr::recorded_partner {
 		}
 
 		return false;
+	}
+
+	namespace {
+		// a button closes the gate as it comes up again.
+		bool closes_again( const demos::map_io_t& io, const demos::map_io_entity_t& button,
+		                   const demos::gate_t& gate ) noexcept {
+			for( std::size_t at = 0; at < button.m_output_count; ++at ) {
+				const demos::map_io_output_t& output = io.m_outputs[ button.m_first_output + at ];
+
+				if( !equal_without_case( output.m_output, "OnButtonReset" ) || !equal_without_case( output.m_input, "Close" ) )
+					continue;
+
+				const auto closed = [ & ]( const demos::map_io_entity_t& entity ) {
+					return part_of_gate( gate, entity ) && targets( output.m_target, entity.m_target_name );
+				};
+
+				if( std::any_of( io.m_entities.begin( ), io.m_entities.end( ), closed ) )
+					return true;
+			}
+
+			return false;
+		}
+	}
+
+	std::int32_t opens_for( const demos::map_io_t& io, const std::vector< std::size_t >& sources,
+	                        const demos::gate_t& gate, const char* name, const vector_t& position ) {
+		for( const std::size_t index : sources ) {
+			const demos::map_io_entity_t& button = io.m_entities[ index ];
+
+			if( !demos::button_class( button.m_class_name ) || !same_button( button, name, position ) )
+				continue;
+
+			// how long does it stay down?
+			const std::string* delay = demos::map_value( button, "Delay" );
+			double             seconds{ };
+
+			if( delay && parse_decimal( trim( *delay ), seconds ) && closes_again( io, button, gate ) )
+				return static_cast< std::int32_t >( std::lround( seconds * ticks_per_second ) );
+		}
+
+		return none;
 	}
 
 	bool same_button( const demos::map_io_entity_t& button, const char* name, const vector_t& position ) noexcept {
