@@ -178,16 +178,16 @@ namespace p2sr::boot {
 
 		// the startup film covers the start, unless a restart brought one along. without a data folder the client doesn't
 		// start, and nobody would end the film.
-		void start_film( const std::string& client_folder, const std::string& data_folder ) {
-			if( data_folder.empty( ) || os::splash_plays( ) )
+		void start_film( const std::string& client_folder, const std::string& data_folder, bool test_mode ) {
+			if( data_folder.empty( ) || os::splash_plays( ) || !startup_film::plays( test_mode ) )
 				return;
 
-			// without the file everything is at its default.
+			// without the file the volume is at its default.
 			std::string settings;
 			read_file( data_folder + "/" + settings_file_name, settings );
 
-			const startup_film::choice_t choice = startup_film::read_choice( settings );
-			if( choice.m_on && os::start_splash( client_folder, data_folder, choice.m_volume ) )
+			const std::int32_t volume = startup_film::read_volume( settings );
+			if( os::start_splash( client_folder, data_folder, volume ) )
 				write_log( "[p2sr] the startup film plays" );
 		}
 
@@ -267,9 +267,10 @@ namespace p2sr::boot {
 				return fail( "Portal 2 wasn't found. Install Portal 2 in Steam, then start P2SR Client again." );
 
 			// after a game with instant savestates, ask whether this one has them too.
-			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
+			const bool test_mode = !options.m_test_script.empty( );
+			choose_instant_savestates( data_folder, test_mode );
 
-			start_film( client_folder, data_folder );
+			start_film( client_folder, data_folder, test_mode );
 			keep_writable( client_folder, data_folder );
 
 			// LD_PRELOAD splits on spaces even inside quotes. The loader's search path accepts spaces.
