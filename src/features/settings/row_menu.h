@@ -76,8 +76,12 @@ namespace p2sr::settings {
 		bool open( setting_id_t setting, float x = no_x );
 		void close( );
 
-		// a mouse button went down on a row at x: the right one (1) opens its menu there.
+		// a mouse button went down on a row at x: the right one (1) opens its menu there. an open menu closes, and
+		// another row's opens once that one has faded out.
 		void press( setting_id_t setting, std::int32_t button, float x = no_x );
+
+		// a transition of a row's list ended (RmlUi's name of the property): "display" is its fade.
+		void faded( const char* property );
 
 		// the mouse over an entry highlights it; a click picks it.
 		void hover( std::size_t index );
@@ -162,5 +166,9 @@ namespace p2sr::settings {
 		// the row whose menu is open, and where the mouse opened it.
 		std::int32_t m_owner{ no_owner };
 		float        m_x{ no_x };
+
+		// the row whose menu opens once the closed one has faded out, and where.
+		std::int32_t m_next{ no_owner };
+		float        m_next_x{ no_x };
 	};
 }

@@ -67,9 +67,8 @@
 				<icon-button class="button small icon-button ghost reset" data-class-unchanged="!row.changed" data-event-click="reset(row.id)" tip="Reset (Del)"><img src="/p2sr/theme/icons/reset.tga"/></icon-button>
 			</div>
 			<div class="row-menu">
-				<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
+				<div id="key-capture" class="dropdown-list row-menu-list reveal" right-press-through="" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)" data-event-transitionend="menu_faded(ev.property)">
 					<keep-on-screen data-attrif-on="menu_owner == row.id" data-attr-x="menu_x"/>
-					<div class="row-menu-about" data-if="menu_items.size &gt; 1">Other values in certain places, and keys that change it.</div>
 					<div data-for="item : menu_items">
 						<div class="eyebrow row-menu-heading" data-if="item.heading">{{ item.label }}</div>
 						<div class="dropdown-item row-menu-item" data-if="!item.heading" data-class-current="item.checked" data-class-highlighted="item.highlighted" data-event-mouseover="menu_hover(item.index)" data-event-click="menu_pick(item.index)"><img src="/p2sr/theme/icons/check.tga" data-class-checked="item.checked"/>{{ item.label }}</div>

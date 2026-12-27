@@ -6,6 +6,7 @@
 #include "ui_bind.h"
 
 #include <cstdio>
+#include <cstring>
 
 // a row's menu: its entries, the keys and clicks that work it, and what an entry does.
 namespace p2sr::settings {
@@ -44,6 +45,7 @@ namespace p2sr::settings {
 		bind.event< &RowMenu::captured >( "menu_captured" );
 		bind.event< &RowMenu::hover >( "menu_hover" );
 		bind.event< &RowMenu::pick >( "menu_pick" );
+		bind.event< &RowMenu::faded >( "menu_faded" );
 
 		return bind.m_bound;
 	}
@@ -173,6 +175,7 @@ namespace p2sr::settings {
 	// -- opening and closing --
 
 	bool RowMenu::open( setting_id_t setting, float x ) {
+		m_next  = no_owner;
 		m_owner = static_cast< std::int32_t >( setting );
 		m_x     = x;
 		fill( );
@@ -190,6 +193,7 @@ namespace p2sr::settings {
 	}
 
 	void RowMenu::close( ) {
+		m_next = no_owner;
 		if( m_owner == no_owner )
 			return;
 
@@ -198,8 +202,28 @@ namespace p2sr::settings {
 	}
 
 	void RowMenu::press( setting_id_t setting, std::int32_t button, float x ) {
-		if( button == 1 )
+		if( button != ui_mouse::right )
+			return;
+
+		if( !showing( ) ) {
 			open( setting, x );
+			return;
+		}
+
+		// every row's list shows the same entries, so the open one fades out with its own before they change.
+		const auto row   = static_cast< std::int32_t >( setting );
+		const bool moves = row != m_owner;
+		close( );
+
+		if( moves ) {
+			m_next   = row;
+			m_next_x = x;
+		}
+	}
+
+	void RowMenu::faded( const char* property ) {
+		if( m_next != no_owner && std::strcmp( property, "display" ) == 0 )
+			open( static_cast< setting_id_t >( m_next ), m_next_x );
 	}
 
 	// -- the keys --
@@ -220,7 +244,7 @@ namespace p2sr::settings {
 		if( m_owner == no_owner || wheel != 0 )
 			return;
 
-		// a press outside the menu closes it, and does nothing else.
+		// a press outside the menu closes it. a right press on a row was that row's first (press).
 		if( button >= 0 ) {
 			close( );
 			return;

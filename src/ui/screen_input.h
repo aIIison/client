@@ -90,6 +90,10 @@ namespace p2sr::ui_capture {
 	// fading out and captures nothing more.
 	inline constexpr const char* hidden_class{ "hidden" };
 
+	// a capture element with this attribute lets a right press outside it act on what is under the mouse first, so
+	// a row's menu can move to another row. the event comes after it.
+	inline constexpr const char* right_press_through{ "right-press-through" };
+
 	// the event. it carries key_identifier (RmlUi's, 0 for none), button (0 left, 1 right, 2 middle,
 	// 3 and 4 the side buttons, -1 for none) and wheel (-1 up, 1 down, 0 for none).
 	inline constexpr const char* event{ "keycapture" };

@@ -420,6 +420,10 @@ namespace p2sr {
 		if( typed && capture.m_button >= 0 )
 			focus->Blur( );
 
+		// a menu that can move lets the right button through to what is under the mouse.
+		if( capture.m_button == ui_mouse::right && element->HasAttribute( ui_capture::right_press_through ) )
+			press_button( event.m_button, static_cast< int >( event.m_modifiers ) );
+
 		// the capture gets it instead of RmlUi.
 		Rml::Dictionary parameters;
 		parameters[ "key_identifier" ] = capture.m_key_identifier;
