@@ -258,10 +258,11 @@ when that isn't the world. Each has a verdict, from the recording alone:
 | a floor on R | the run's R at `a` was within 32 of where it was at `L` | else |
 | a floor that is a moving part, or hangs on one (`moveparent`) | what set the part going came at or before `a` | else |
 | a door | its state there began at or before `a` | else |
+| any other floor (the recording doesn't say when it came) | | always, until P lands |
 
 **Ignored:** a pair of P's own that it finishes in the air, a door P's own press opens in the air, any
-other floor (the recording doesn't say when it came), and what the recording can't describe, which is
-logged once.
+other floor when P pressed, used or shot something in the air and R placed no portal after that (`brings_itself`), and
+what the recording can't describe, which is logged once.
 
 P stands at the takeoff when
 - a required item isn't there now. A door is, when ours has the recorded state, or when the hull's
