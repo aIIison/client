@@ -9,6 +9,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <vector>
 
@@ -20,6 +21,7 @@ namespace p2sr::tests {
 		using recorded_partner::partner_outcome_t;
 		using recorded_partner::portal_owner;
 		using recorded_partner::take_presses;
+		using recorded_partner::turn_views;
 		using ticks_t = std::vector< std::int32_t >;
 
 		void print_ticks( const char* what, const std::vector< std::int32_t >& ticks ) {
@@ -477,9 +479,66 @@ namespace p2sr::tests {
 			return good;
 		}
 
+		// a guest's run through a pair that turns it around: a packet every 3 ticks, before it at 649 and past it at 652.
+		// its client's commands turn at 654; the packets have the turned view from 651 on.
+		constexpr std::int32_t knows_at{ 654 };
+
+		replay_demo_t turned_run( std::int32_t lag, bool trip, float turn ) {
+			replay_demo_t demo = walking_run( );
+			demo.m_lag         = lag;
+			demo.m_moments.clear( );
+
+			for( std::int32_t tick = 601; tick < 700; tick += 3 ) {
+				const std::int32_t   seen = tick + lag;
+				demos::demo_moment_t moment{ };
+				moment.m_tick     = tick;
+				moment.m_position = { static_cast< float >( tick < 650 ? tick : tick + 5000 ), 0.0f, 0.0f };
+				moment.m_angles   = { 0.0f, seen < 651 ? 170.0f : 170.0f + turn, 0.0f };
+				moment.m_portal   = trip && tick == 652;
+				demo.m_moments.push_back( moment );
+			}
+
+			for( demos::demo_usercmd_t& command : demo.m_commands )
+				command.m_command.m_angles = { 0.0f, command.m_tick < knows_at ? 170.0f : 170.0f + turn, 0.0f };
+
+			return demo;
+		}
+
+		// the first tick whose command looks the way the pair turned it, once the views are turned.
+		std::int32_t first_turned( replay_demo_t demo, float turn ) {
+			turn_views( demo );
+
+			for( const demos::demo_usercmd_t& command : demo.m_commands ) {
+				if( std::fabs( std::remainder( command.m_command.m_angles.m_y - 170.0f - turn, 360.0f ) ) < 0.01f )
+					return command.m_tick;
+			}
+
+			return -1;
+		}
+
+		// past a portal its commands have the turned view at once, as its server had it (Rat Maze's orange at 981, whose
+		// cube would swing back). a turn of the player's own, a host's and a pair that hardly turns stay as they are.
+		bool test_turned_views( ) {
+			const std::int32_t guest  = first_turned( turned_run( 2, true, 180.0f ), 180.0f );
+			const std::int32_t beside = first_turned( turned_run( 2, true, -90.0f ), -90.0f );
+			const std::int32_t turns  = first_turned( turned_run( 2, false, 180.0f ), 180.0f );
+			const std::int32_t host   = first_turned( turned_run( 0, true, 180.0f ), 180.0f );
+			const std::int32_t hardly = first_turned( turned_run( 2, true, 20.0f ), 20.0f );
+
+			const bool good = guest == 651 && beside == 651 && turns == knows_at && host == knows_at &&
+			                  hardly == knows_at;
+
+			if( !good )
+				std::printf( "    turned views: guest %d, a quarter %d, without a trip %d, host %d, hardly %d\n", guest,
+				             beside, turns, host, hardly );
+
+			return good;
+		}
+
 		constexpr test_t tests[]{
 		    { "partner jump ticks", test_jump_ticks },
 		    { "partner press ticks", test_press_ticks },
+		    { "partner turned views", test_turned_views },
 		};
 	}
 

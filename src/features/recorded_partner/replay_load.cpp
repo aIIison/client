@@ -456,6 +456,7 @@ namespace p2sr::recorded_partner {
 			demos::take_grounds( guest ? tracks.m_partner : tracks.m_runner,
 			                     guest ? tracks.m_host_view : tracks.m_seen );
 			time_presses( demo, tracks.m_partner );
+			turn_views( demo );
 		}
 	}
 

@@ -450,6 +450,10 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
   where its own demo says it jumped (`m_InAirState`). On its command's own tick P was often still landing:
   the jump never counted, and without one the game doesn't leave the crouch key out in the air
   ([re/demo_playback.md](re/demo_playback.md#the-crouch-key-in-the-air-m_inairstate)).
+- **A guest's view past a portal** (`turn_views`): its client goes on for some ticks with the view from before it, until
+  it knows of the trip, and the run's server turned those commands. Ours doesn't, as P is put past the portal, so they
+  are turned at the load, by what the packets' view says. Rat Maze's orange (981 to 983) else aims back at the wall, and
+  the game's hold takes the cube there and turns it around.
 - **The log** names each one, and at the run's end how many happened, were done for it and were missed.
 
 **What it holds.** The game's own hold carries our object. It is put back where the run's was once it was
