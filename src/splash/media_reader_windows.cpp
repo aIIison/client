@@ -15,6 +15,20 @@ namespace p2sr::splash {
 		// Windows counts a film's time in these.
 		constexpr LONGLONG time_units = 10'000'000;
 
+		// the film's file, ready to be read; null when it can't be.
+		com_ptr< IMFMediaSource > make_source( const std::wstring& path ) {
+			com_ptr< IMFSourceResolver > resolver;
+			com_ptr< IUnknown >          object;
+			com_ptr< IMFMediaSource >    source;
+			MF_OBJECT_TYPE               type{ };
+
+			if( SUCCEEDED( MFCreateSourceResolver( &resolver ) ) &&
+			    SUCCEEDED( resolver->CreateObjectFromURL( path.c_str( ), MF_RESOLUTION_MEDIASOURCE, nullptr, &type, &object ) ) )
+				object.As( &source );
+
+			return source;
+		}
+
 		// the next piece of a stream, and its time; null at its end or on an error.
 		com_ptr< IMFSample > next_sample( IMFSourceReader* reader, DWORD stream, LONGLONG* time = nullptr ) {
 			for( ;; ) {
@@ -30,7 +44,11 @@ namespace p2sr::splash {
 		}
 	}
 
-	bool VideoReader::open( const std::wstring& path, IMFDXGIDeviceManager* manager, UINT width, UINT height ) {
+	void VideoReader::open_file( const std::wstring& path ) {
+		m_source = std::async( std::launch::async, &make_source, path );
+	}
+
+	bool VideoReader::open( IMFDXGIDeviceManager* manager, UINT width, UINT height ) {
 		m_width  = width;
 		m_height = height;
 
@@ -41,7 +59,9 @@ namespace p2sr::splash {
 
 		attributes->SetUINT32( MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, TRUE );
 		attributes->SetUnknown( MF_SOURCE_READER_D3D_MANAGER, manager );
-		if( FAILED( MFCreateSourceReaderFromURL( path.c_str( ), attributes.Get( ), &m_reader ) ) )
+
+		const com_ptr< IMFMediaSource > source = m_source.get( );
+		if( !source || FAILED( MFCreateSourceReaderFromMediaSource( source.Get( ), attributes.Get( ), &m_reader ) ) )
 			return false;
 
 		// pictures as decoders make them.

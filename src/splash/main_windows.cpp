@@ -56,11 +56,13 @@ namespace p2sr::splash {
 			const ULONGLONG started = GetTickCount64( );
 
 			Window window;
+			Player player;
+			player.open_files( options.m_film, options.m_volume );
+
 			if( !window.make_device( ) )
 				return "no film: there is no graphics device for it";
 
-			Player player;
-			if( !player.open( options.m_film, window.device( ), options.m_volume ) )
+			if( !player.open( window.device( ) ) )
 				return "no film: its files couldn't be played";
 
 			window_options_t place{ };

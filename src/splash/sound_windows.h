@@ -6,6 +6,7 @@
 #include <xaudio2.h>
 
 #include <cstdint>
+#include <future>
 #include <string>
 #include <vector>
 
@@ -18,8 +19,11 @@ namespace p2sr::splash {
 		Sound( const Sound& )            = delete;
 		Sound& operator=( const Sound& ) = delete;
 
-		// volume: 0 to 1.
+		// starts reading it, on a thread of its own. volume: 0 to 1.
 		void open( const std::wstring& path, float volume );
+
+		// waits until it is read. before the first add( ).
+		void finish_opening( );
 
 		// queues the sound of the stretch that starts with first, right behind the one before it.
 		void add( const step_t& first );
@@ -29,8 +33,10 @@ namespace p2sr::splash {
 		bool playing( ) const;
 
 	private:
+		void read( const std::wstring& path, float volume );
 		void add_piece( const piece_t& piece );
 
+		std::future< void >         m_reading;
 		std::vector< std::int16_t > m_samples;  // the queued pieces stay in here
 		com_ptr< IXAudio2 >         m_engine;
 		IXAudio2MasteringVoice*     m_output{ };
