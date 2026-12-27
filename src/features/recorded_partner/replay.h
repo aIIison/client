@@ -173,8 +173,7 @@ namespace p2sr::recorded_partner {
 		// player (0, 1) came back from a death.
 		void respawned( std::int32_t slot ) noexcept;
 
-		// the test drive's runner misses: it falls from where it is, and is put on its run again at an earlier tick of
-		// it, also in Exact. false as for go_back.
+		// the test drive's runner falls, and is put on its run again at any tick, also in Exact. false as for go_back.
 		bool let_fall( std::int32_t server_tick );
 		bool put_back( std::int32_t tick );
 

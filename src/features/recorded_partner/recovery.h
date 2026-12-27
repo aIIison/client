@@ -42,6 +42,9 @@ namespace p2sr::recorded_partner {
 	// the longest a robot that died in the run took to respawn, in ticks.
 	inline constexpr std::int32_t respawn_most{ 600 };
 
+	// the tick its run had it at the respawn: there at once, from wherever it died. the death's when it isn't seen.
+	std::int32_t respawn_after( const replay_demo_t& demo, std::int32_t death ) noexcept;
+
 	// it is dead in its run at a tick, up to the respawn: that isn't a fall, and it goes on through it.
 	bool dead_at( const replay_demo_t& demo, std::int32_t tick ) noexcept;
 

@@ -913,6 +913,46 @@ namespace p2sr::tests {
 			return waits && back && near_it && rig.track( ) > 550.0;
 		}
 
+		// one whose run died there too goes on from the run's respawn, though that is where its run began, and not from
+		// there for any other death.
+		bool test_drive_run_death( ) {
+			replay_demo_t demo = straight_run( );
+			demo.m_deaths      = { 640 };
+
+			for( demos::demo_moment_t& moment : demo.m_moments ) {
+				if( moment.m_tick >= 660 )
+					moment.m_position.m_x -= 660.0f;
+			}
+
+			const bool finds = run_respawn( demo, 634 ) == 660 && run_respawn( demo, 645 ) == 660;
+			const bool other = run_respawn( demo, 620 ) == -1 && run_respawn( demo, 660 ) == -1 &&
+			                   run_respawn( straight_run( ), 640 ) == -1;
+
+			// it may be put on its run ahead of where it is, but not past its end.
+			replay_rig_t rig;
+			Replay       replay;
+			replay.set_sources( rig.sources( ), "test" );
+			replay.set_exact( true );
+			replay.use( demo, 0 );
+			replay.start( 1000 );
+
+			player_state_t player{ };
+			player.m_known = true;
+			replay.follow( 1040, player );
+			const bool past = replay.put_back( 700 );
+			const bool puts = replay.put_back( 660 );
+			replay.follow( 1041, player );
+			const bool there = replay.track( ) == 660.0;
+			replay.follow( 1042, player );
+			const bool on = replay.track( ) == 661.0;
+
+			if( !( finds && other && !past && puts && there && on ) )
+				std::printf( "    drive run death: finds %d other %d past %d puts %d there %d on %d\n", finds, other, past,
+				             puts, there, on );
+
+			return finds && other && !past && puts && there && on;
+		}
+
 		constexpr test_t tests[]{
 		    { "practice replay two slots", test_replay_two_slots },
 		    { "practice replay own velocity", test_replay_own_velocity },
@@ -920,6 +960,7 @@ namespace p2sr::tests {
 		    { "practice test drive miss", test_drive_miss },
 		    { "practice test drive miss further", test_drive_miss_further },
 		    { "practice test drive dead", test_drive_dead },
+		    { "practice test drive run death", test_drive_run_death },
 		    { "practice test drive run state", test_drive_run_state },
 		    { "practice test drive motion", test_drive_motion },
 		    { "practice recorded partner placed", test_partner_placed },

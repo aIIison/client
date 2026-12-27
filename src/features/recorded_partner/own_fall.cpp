@@ -38,26 +38,23 @@ namespace p2sr::recorded_partner {
 
 	// -- a death its run has --
 
-	namespace {
-		// the tick its run had it at the respawn: there at once, from wherever it died. the death's when it isn't seen.
-		std::int32_t respawn_after( const replay_demo_t& demo, std::int32_t death ) noexcept {
-			const std::vector< demos::demo_moment_t >& moments = demo.m_moments;
+	std::int32_t respawn_after( const replay_demo_t& demo, std::int32_t death ) noexcept {
+		const std::vector< demos::demo_moment_t >& moments = demo.m_moments;
 
-			auto from = std::lower_bound(
-			    moments.begin( ), moments.end( ), death,
-			    []( const demos::demo_moment_t& one, std::int32_t wanted ) { return one.m_tick < wanted; } );
+		auto from = std::lower_bound(
+		    moments.begin( ), moments.end( ), death,
+		    []( const demos::demo_moment_t& one, std::int32_t wanted ) { return one.m_tick < wanted; } );
 
-			// the first step from there on that no body walks.
-			for( ; from != moments.end( ) && from + 1 != moments.end( ); ++from ) {
-				if( ( from + 1 )->m_tick > death + respawn_most )
-					break;
+		// the first step from there on that no body walks.
+		for( ; from != moments.end( ) && from + 1 != moments.end( ); ++from ) {
+			if( ( from + 1 )->m_tick > death + respawn_most )
+				break;
 
-				if( !drawn_step( *from, *( from + 1 ) ) )
-					return ( from + 1 )->m_tick;
-			}
-
-			return death;
+			if( !drawn_step( *from, *( from + 1 ) ) )
+				return ( from + 1 )->m_tick;
 		}
+
+		return death;
 	}
 
 	// it holds the object on this tick, picked up before it.
