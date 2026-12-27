@@ -601,6 +601,36 @@ namespace p2sr::tests {
 			       expect( handed( taken + 1, far_off ) == 0, "it takes it from far off" );
 		}
 
+		// and once more as it plays that pickup a second time, if they hold it out there again.
+		bool test_hands_over_again( ) {
+			demos::taken_t theirs{ };
+			theirs.m_entity  = cube;
+			theirs.m_tick    = 620;
+			theirs.m_dropped = taken + 1;
+
+			replay_demo_t demo = cube_run( );
+			demo.m_taken       = { theirs };
+			std::size_t given[ 2 ]{ };
+
+			for( const bool there : { false, true } ) {
+				cube_rig_t rig( demo );
+				rig.runner_takes( cube );
+				rig.play_to( 680 );
+				const std::size_t first = rig.lines_with( "\"Use\"" );
+				rig.m_replay.go_back( 605 );
+				rig.play( 5 );
+				rig.m_entities[ cube ].m_position = there ? lies_at : vector_t{ 900.0f, 900.0f, 0.0f };
+				rig.play( 900 );
+				given[ there ? 1 : 0 ] = rig.lines_with( "\"Use\"" ) - first;
+
+				if( !expect( rig.m_ends == 1, "it stands for what they hold" ) )
+					return false;
+			}
+
+			return expect( given[ 1 ] == 1, "it doesn't take what they hand over a second time" ) &&
+			       expect( given[ 0 ] == 0, "it takes it from far off the second time" );
+		}
+
 		// they bring it to where it is picked up.
 		bool test_runner_brings( ) {
 			cube_rig_t rig;
@@ -1171,6 +1201,7 @@ namespace p2sr::tests {
 		    { "partner lost cube dropper button", test_dropper_button },
 		    { "partner lost cube runner has it", test_runner_has_it },
 		    { "partner lost cube runner hands over", test_runner_hands_over },
+		    { "partner lost cube hands over again", test_hands_over_again },
 		    { "partner lost cube runner took it", test_runner_took_it },
 		    { "partner lost cube waits on its way", test_waits_on_its_way },
 		    { "partner lost cube runner first", test_runner_first },

@@ -768,7 +768,7 @@ that share its landing.
   run took it, it is put there for P, and further off P waits for it.
 - **What the player had in hand last is theirs** (`m_runners`), until P takes it from where the run took it, or it is gone.
   P never moves it, never takes it, and goes on without it as with a carry that is done. One the run's P took out of their
-  hands it takes there too ("What it holds").
+  hands it takes there too, each time it plays that pickup ("What it holds").
 - **Its tries** are those of a fall: two, then two from an act of its further back, then P rests before the pickup, says "I
   can't go on from here", and tries once more after 30 s or when a portal comes up or moves. The next object from a
   dropper is no change: it came each time. They are counted at the pickup, and don't end while the object is lost.

@@ -237,9 +237,10 @@ namespace p2sr::recorded_partner {
 		if( rests_after( held, held ) )
 			return true;
 
-		// what the runner has, or had last, is theirs, unless they put it where the partner takes it.
+		// what the runner has, or had last, is theirs, unless they put it where the partner takes it, or the run took it
+		// out of their hands.
 		if( holds_ours( 1 - m_slot, held.m_entity ) )
-			return true;
+			return !handed_over( m_demo, held.m_entity, held.m_from );
 
 		if( theirs( held.m_entity ) && free_near( held.m_path.front( ).m_position, match_reach ) < 0 && brought( held ) < 0 )
 			return true;

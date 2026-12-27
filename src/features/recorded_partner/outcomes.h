@@ -154,6 +154,9 @@ namespace p2sr::recorded_partner {
 	bool deliver_command( const partner_outcome_t& outcome, std::int32_t slot, const char* class_name,
 	                      const vector_t& at, std::string& command );
 
+	// the run's runner still held an object as the partner picked it up at a tick: it took it out of their hands.
+	bool handed_over( const replay_demo_t& demo, std::int32_t entity, std::int32_t tick ) noexcept;
+
 	// -- the run's portals --
 
 	// a portal the player placed in our game (0 the pair's first, 1 its second) on the run's tick is the run's
