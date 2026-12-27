@@ -209,11 +209,6 @@
 			image-color: #0F1316;
 		}
 
-		.watch-slot {
-			flex: 0 0 30dp;
-			margin-left: 12dp;
-		}
-
 		.note {
 			gap: 8dp;
 		}
@@ -520,7 +515,7 @@
 				<!-- the board -->
 				<div class="column board results swap" data-class-hidden="board_tab == 1">
 					<span class="card-title swap" data-class-hidden="!picking">{{ picked }}</span>
-					<div class="table-head swap" data-class-hidden="!has_board"><span class="col-num"/><span class="col-name">Runner</span><span class="col-time">Time</span><span class="col-count">vs PB</span><span class="watch-slot swap" data-class-hidden="board_coop"/></div>
+					<div class="table-head swap" data-class-hidden="!has_board"><span class="col-num"/><span class="col-name">Runner</span><span class="col-time">Time</span><span class="col-count">vs PB</span></div>
 					<div class="table scroll swap" data-class-hidden="!has_board">
 						<row-window data-attr-rows="board_total" data-attr-first="board_first" data-attr-capacity="board_capacity" data-attr-index="board_cursor" data-attr-serial="board_serial" data-attrif-nearest="nearest" data-event-windowchange="scroll_board(ev.first)" pitch="40"/>
 						<div class="board-rows">
@@ -528,7 +523,7 @@
 							<rank-label class="board-rank col-num" data-attr-rank="entry.rank" data-attrif-on-white="column == 2 &amp;&amp; board_cursor == entry.place"/>
 							<div class="portrait swap" data-class-hidden="entry.coop"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.is_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 							<span class="board-name col-name swap" data-class-hidden="entry.coop">{{ entry.name }}</span>
-							<div class="icon-slot swap" data-class-hidden="entry.coop || !board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
+							<div class="icon-slot swap" data-class-hidden="entry.coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
 							<div class="board-players swap" data-class-hidden="!entry.coop">
 								<div class="board-player" data-class-atlas="entry.roles">
 									<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.runner_avatar == ''" data-attr-src="entry.runner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
@@ -547,7 +542,6 @@
 							</div>
 							<span class="col-time lead">{{ entry.time }}</span>
 							<span class="col-count quiet" data-class-empty="!entry.has_gap">{{ entry.gap }}</span>
-							<div class="watch-slot swap" data-class-hidden="board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
 						</div>
 						</div>
 					</div>

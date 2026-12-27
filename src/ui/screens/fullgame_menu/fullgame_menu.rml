@@ -51,11 +51,6 @@
 			line-height: 46dp;
 		}
 
-		/* a full game time ("59:01.60") is wider than a chamber's. */
-		.board-row .list-time {
-			min-width: 74dp;
-		}
-
 		/* when it was run. */
 		.board-date {
 			flex-shrink: 0;

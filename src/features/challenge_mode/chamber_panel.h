@@ -119,13 +119,13 @@ namespace p2sr::cm {
 		board_row,
 	};
 
-	// the buttons of a board row the focus moves between, bound as
-	// board_button; a row has those its run allows.
+	// the buttons of a board row, left to right: each runner's Watch, then the
+	// run's one Compare. bound as board_button; a row has those its run allows.
 	enum class board_button_t : std::int32_t {
+		watch,         // the first runner's demo
+		watch_partner, // a coop run's second runner's demo
 		compare,
-		watch,          // the first runner's demo
-		watch_partner,  // a coop run's second runner's demo
-		count
+		count,
 	};
 
 	// the board list's row window (ui/elements/row_window.h), bound as panel_window.

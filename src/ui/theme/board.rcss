@@ -86,10 +86,10 @@
 	align-items: baseline;
 }
 
-/* as wide as "1:02.37", and a longer time takes what it needs: no empty strip between it and the buttons. */
+/* as wide as "8.15", and a longer time takes what it needs: the buttons stand as far from the time on every board. */
 .board-row .list-time {
 	flex-basis: auto;
-	min-width: 62dp;
+	min-width: 37dp;
 }
 
 /* room for "#9999". */
@@ -108,7 +108,7 @@
 	white-space: nowrap;
 }
 
-/* a row's actions (Compare, Watch) are the theme's ghost icon
+/* a row's actions (Watch, Compare) are the theme's ghost icon
    buttons in .icon-slot boxes at its right: one size, one centre line,
    even gaps, always in view, and a run with no demo keeps the slot empty so
    the columns line up. */
@@ -167,12 +167,17 @@
 	width: 18dp;
 }
 
+/* the narrower slots and gaps, made up for: the last button and the time stand as on a single runner's row. */
+.board-row.coop .board-buttons {
+	margin-left: 4dp;
+}
+
 .board-row.coop .board-rank {
 	width: 50dp;
 }
 
 .board-row.coop .list-time {
-	min-width: 56dp;
+	margin-left: 5dp;
 }
 
 /* a runner's Steam picture: a neutral square, in the player's

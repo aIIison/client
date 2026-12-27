@@ -3,18 +3,11 @@
 #include "screen_input.h"
 
 #include <algorithm>
-#include <iterator>
 
 // the chamber panel's keyboard: its keys, and the focus that walks the board's
 // rows, their buttons and the run settings.
 namespace p2sr::cm {
 	namespace {
-		// a row's buttons left to right: a single runner's Compare and Watch;
-		// each of a coop run's players' Watch, then the run's one Compare.
-		constexpr board_button_t single_order[]{ board_button_t::compare, board_button_t::watch };
-		constexpr board_button_t coop_order[]{ board_button_t::watch, board_button_t::watch_partner,
-		                                       board_button_t::compare };
-
 		// the stop after at, of count; -1 leaves the panel. at -1 comes in from outside.
 		std::int32_t next_stop( std::int32_t at, std::int32_t count, std::int32_t step, bool leave ) noexcept {
 			if( at < 0 )
@@ -277,27 +270,14 @@ namespace p2sr::cm {
 
 	std::int32_t ChamberPanel::next_button( const boards::board_row_t& row, std::int32_t button,
 	                                        std::int32_t step ) const noexcept {
-		const board_button_t* order = row.m_coop ? coop_order : single_order;
-		const auto            count = static_cast< std::int32_t >( row.m_coop ? std::size( coop_order )
-		                                                                      : std::size( single_order ) );
+		constexpr auto count = static_cast< std::int32_t >( board_button_t::count );
 
-		// where is the button now?
-		std::int32_t at = -1;
+		// the next one the row has. from outside (-1), forward starts at the first and back at the last.
+		std::int32_t next = button < 0 && step < 0 ? count - 1 : button + step;
 
-		for( std::int32_t place = 0; place < count; ++place ) {
-			if( static_cast< std::int32_t >( order[ place ] ) == button )
-				at = place;
-		}
-
-		// the next one the row has. from before the first (-1), forward starts at the first.
-		std::int32_t place = at + step;
-
-		if( at < 0 && step < 0 )
-			place = count - 1;
-
-		for( ; place >= 0 && place < count; place += step ) {
-			if( offers_button( row, order[ place ] ) )
-				return static_cast< std::int32_t >( order[ place ] );
+		for( ; next >= 0 && next < count; next += step ) {
+			if( offers_button( row, static_cast< board_button_t >( next ) ) )
+				return next;
 		}
 
 		return -1;

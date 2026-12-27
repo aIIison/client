@@ -284,13 +284,13 @@ namespace p2sr::tests {
 			const bool on_row = static_cast< std::int32_t >( keys.focus( ) ) == row_focus( 141 ) &&
 			                    keys.board_button( ) == cm::board_button_t::compare;
 			screen.key( ui_key::down );
-			screen.key( ui_key::right );
+			screen.key( ui_key::left );
 			screen.key( ui_key::enter );
 			const bool pressed = static_cast< std::int32_t >( keys.focus( ) ) == row_focus( 142 ) &&
 			                     keys.board_button( ) == cm::board_button_t::watch &&
 			                     log.m_log == "watch:sp_a1_intro1:142;";
 			screen.key( ui_key::up );
-			screen.key( ui_key::right );
+			screen.key( ui_key::left );
 			const bool no_demo = static_cast< std::int32_t >( keys.focus( ) ) == row_focus( 141 ) &&
 			                     keys.board_button( ) == cm::board_button_t::compare;
 
