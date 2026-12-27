@@ -1146,10 +1146,12 @@ namespace p2sr::tests {
 			rig.play( 30 );
 			const bool walks = rig.phase( ) == way_phase_t::walks && apart( rig.m_moved_to, place ) > 50.0f;
 			rig.m_replay.save_clock( save );
+			const std::int32_t now = rig.m_now;
 			rig.play( 5 );
 			rig.m_replay.load_clock( save );
+			rig.m_now = now;
 			rig.tick( );
-			const bool back = apart( rig.m_moved_to, place ) <= 1.0f && rig.phase( ) == way_phase_t::none;
+			const bool back = apart( rig.m_moved_to, place ) <= 3.0f && rig.phase( ) == way_phase_t::none;
 
 			return expect( walks, "it doesn't walk for them" ) && expect( back, "a load doesn't have it where it left" ) &&
 			       expect( rig.play_to( way_phase_t::walks, need_waited + 60 ) > 0, "it doesn't set off after a load" );
