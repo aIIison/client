@@ -194,7 +194,9 @@ Its two files, `film.mp4` (on Linux `film.webm`, in VP9) and `sound.flac`, aren'
 where it can't play, the boot screen and the restart's cover do its work.
 
 On Linux nothing it needs is part of the client, and without one of these there is no film: Steam's own 32-bit FFmpeg
-(or the system's, of the same versions), X11 with a compositor, and OpenGL. It doesn't play under gamescope.
+(or the system's, of the same versions), X11 with a compositor, and OpenGL. It doesn't play under gamescope. While the
+player is in another program that it would hide, its window is off the screen, and the film goes on by the clock. When a
+fullscreen game ends the compositing (KWin on X11), the film is over right before its portal opens.
 
 ### One frame
 

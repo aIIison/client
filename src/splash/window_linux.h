@@ -10,7 +10,6 @@
 
 #include <cstdint>
 #include <string>
-#include <vector>
 
 // the film's window: right over the game's, or where that will be, and see-through where the film is. it also answers
 // the game (os/splash_linux.cpp).
@@ -45,9 +44,11 @@ namespace p2sr::splash {
 	private:
 		// -- drawing --
 
-		void show( );
-		void draw( );
-		void wait_for_next( ) const;
+		void         show( );
+		void         draw( );
+		double       fade( double seconds ) const;
+		std::int32_t end_picture( );
+		void         wait_for_next( ) const;
 
 		// -- where it is --
 
@@ -57,7 +58,7 @@ namespace p2sr::splash {
 		void    place( const place_t& place );
 		place_t monitor_of( const place_t& place ) const;
 		void    keep_above( );
-		void    cut_out( const std::vector< place_t >& places );
+		void    show_window( bool shown );
 		void    keep_place( ) const;
 
 		// -- the player and the game --
@@ -69,21 +70,12 @@ namespace p2sr::splash {
 		std::int32_t ready( );
 		void         leave( );
 
-		// libXfixes, for the shape of the window.
-		struct shapes_t {
-			xid_t ( *m_make )( void* display, const void* rectangles, int count );
-			void ( *m_free )( void* display, xid_t region );
-			void ( *m_subtract )( void* display, xid_t to, xid_t from, xid_t without );
-			void ( *m_set )( void* display, xid_t window, int kind, int x, int y, xid_t region );
-		};
-
-		bool load_shapes( );
 		bool make_window( const x_visual_t& visual );
+		bool leave_mouse_alone( ) const;
 		void describe_window( ) const;
 
 		const Display& m_display;
 		Painter        m_painter;
-		shapes_t       m_shapes{ };
 		xid_t          m_window{ };
 		place_t        m_place;
 		std::string    m_place_file;
@@ -94,16 +86,20 @@ namespace p2sr::splash {
 		double       m_start{ };
 		double       m_last_draw{ };
 		std::int32_t m_number{ -1 };
-		bool         m_paced{ };  // the last draw waited for the screen
 		bool         m_over{ };
 
+		// it fades out where it is in the way, and is off the screen while it is gone.
+		bool   m_wanted{ true };
+		bool   m_mapped{ };
+		double m_seen{ };             // from 0 to 1
+		bool   m_composited{ true };  // a fullscreen game can end that: from then on nothing is see-through
+
 		// the game.
-		GameWindows            m_windows;
-		place_t                m_game_place;
-		bool                   m_fills_monitor{ };    // a whole one, whose size may change with the game's display mode
-		bool                   m_above{ };            // over every window, not only over the game's
-		std::vector< place_t > m_cut;                 // what of the window is left out
-		int                    m_game_process{ -1 };  // a file that can be read once the game has ended
+		GameWindows m_windows;
+		place_t     m_game_place;
+		bool        m_fills_monitor{ };    // a whole one, whose size may change with the game's display mode
+		bool        m_above{ };            // over every window, not only over the game's
+		int         m_game_process{ -1 };  // a file that can be read once the game has ended
 
 		// the questions.
 		int m_socket{ os::splash_message::socket_file };

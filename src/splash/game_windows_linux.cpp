@@ -12,6 +12,9 @@ namespace p2sr::splash {
 		// between two windows the desktop has none in front for a moment.
 		constexpr int looks_until_away{ 3 };
 
+		// _NET_WM_DESKTOP's number for a window that is on every workspace.
+		constexpr xid_t every_workspace{ 0xffffffff };
+
 		// XConfigureWindow's CWSibling and CWStackMode, and its Above and Below.
 		constexpr unsigned int stacking_mask{ 1 << 5 | 1 << 6 };
 		constexpr int          stack_above{ 0 };
@@ -45,16 +48,21 @@ namespace p2sr::splash {
 		m_launch = launch;
 		m_looked = false;
 		m_known.clear( );
-		m_game   = 0;
-		m_asking = false;
+		m_game            = 0;
+		m_asking          = false;
+		m_looks_to_settle = looks_until_away;
 
 		// here, as the constructor's display isn't open yet.
-		m_client_list   = m_display.atom( "_NET_CLIENT_LIST" );
-		m_stacking_list = m_display.atom( "_NET_CLIENT_LIST_STACKING" );
-		m_active_window = m_display.atom( "_NET_ACTIVE_WINDOW" );
-		m_process_id    = m_display.atom( "_NET_WM_PID" );
-		m_window_type   = m_display.atom( "_NET_WM_WINDOW_TYPE" );
-		m_dialog_type   = m_display.atom( "_NET_WM_WINDOW_TYPE_DIALOG" );
+		m_client_list     = m_display.atom( "_NET_CLIENT_LIST" );
+		m_stacking_list   = m_display.atom( "_NET_CLIENT_LIST_STACKING" );
+		m_active_window   = m_display.atom( "_NET_ACTIVE_WINDOW" );
+		m_process_id      = m_display.atom( "_NET_WM_PID" );
+		m_window_type     = m_display.atom( "_NET_WM_WINDOW_TYPE" );
+		m_dialog_type     = m_display.atom( "_NET_WM_WINDOW_TYPE_DIALOG" );
+		m_state           = m_display.atom( "_NET_WM_STATE" );
+		m_hidden          = m_display.atom( "_NET_WM_STATE_HIDDEN" );
+		m_workspace       = m_display.atom( "_NET_WM_DESKTOP" );
+		m_shown_workspace = m_display.atom( "_NET_CURRENT_DESKTOP" );
 	}
 
 	// -- which ones are there --
@@ -152,11 +160,21 @@ namespace p2sr::splash {
 		const xid_t now  = front( );
 		const bool  game = m_game && now == m_game;
 
-		// a window that closed made way for the next one: Steam's own as the game starts, or a restart's old game. the
-		// game's own may only be minimised.
+		// a window that closed makes way for the next one: Steam's own as the game starts, or a restart's old game. not
+		// once the player has gone away, and the game's own may only be minimised.
 		const bool own    = m_front && m_front == m_game;
-		const bool closed = !own && !on_screen( m_front );
-		if( game || closed )
+		const bool closed = m_front && !own && !on_screen( m_front );
+		if( closed && m_looks_away < looks_until_away ) {
+			m_front           = 0;
+			m_looks_to_settle = looks_until_away;
+		}
+
+		// that can take a moment, or never happen: then nothing in front is where the player was.
+		const bool settles = m_looks_to_settle > 0;
+		if( settles )
+			--m_looks_to_settle;
+
+		if( game || ( settles && !m_front ) )
 			m_front = now;
 
 		m_looks_away = now == m_front ? 0 : m_looks_away + 1;
@@ -176,28 +194,45 @@ namespace p2sr::splash {
 			m_display.x11( ).m_configure( m_display.handle( ), film, stacking_mask, &changes );
 	}
 
-	std::vector< place_t > GameWindows::in_front_of_game( const place_t& film ) const {
-		// a Wayland window can't be seen from here: nothing of the film stays.
-		const xid_t first = front( );
-		if( !first )
-			return { film };
+	// minimised, or on another workspace. mutter keeps such a window mapped.
+	bool GameWindows::put_away( ) const {
+		if( !m_game )
+			return false;
 
-		// the lowest one is listed first.
+		const std::vector< xid_t > state = m_display.property( m_game, m_state );
+		if( std::find( state.begin( ), state.end( ), m_hidden ) != state.end( ) )
+			return true;
+
+		const std::vector< xid_t > own   = m_display.property( m_game, m_workspace );
+		const std::vector< xid_t > shown = m_display.property( m_display.root( ), m_shown_workspace );
+
+		return !own.empty( ) && !shown.empty( ) && own[ 0 ] != every_workspace && own[ 0 ] != shown[ 0 ];
+	}
+
+	bool GameWindows::in_the_way( const place_t& film ) const {
+		if( put_away( ) )
+			return true;
+
+		// a Wayland window can't be seen from here. then nothing is in front, or a helper of the desktop's own, which it
+		// doesn't list.
 		const std::vector< xid_t > windows = m_display.property( m_display.root( ), m_stacking_list );
-		const auto                 game    = std::find( windows.begin( ), windows.end( ), m_game );
-		auto                       above   = game == windows.end( ) ? std::find( windows.begin( ), windows.end( ), first ) : game + 1;
+		const auto                 first   = std::find( windows.begin( ), windows.end( ), front( ) );
+		if( first == windows.end( ) )
+			return true;
 
-		std::vector< place_t > places;
-		for( ; above != windows.end( ); ++above ) {
-			x_window_t frame{ };
-			if( !m_display.describe( m_display.outermost( *above ), frame ) || frame.m_map_state != window_viewable )
-				continue;
+		// the lowest one is listed first. without a game yet, the one in front is all there is to hide.
+		const auto game  = std::find( windows.begin( ), windows.end( ), m_game );
+		const auto above = game == windows.end( ) ? first : game + 1;
 
-			const place_t place{ frame.m_x, frame.m_y, frame.m_width, frame.m_height };
-			if( place.meets( film ) )
-				places.push_back( place );
-		}
+		return std::any_of( above, windows.end( ), [ this, &film ]( xid_t window ) { return meets( window, film ); } );
+	}
 
-		return places;
+	// with its frame.
+	bool GameWindows::meets( xid_t window, const place_t& film ) const {
+		x_window_t frame{ };
+		if( !m_display.describe( m_display.outermost( window ), frame ) || frame.m_map_state != window_viewable )
+			return false;
+
+		return place_t{ frame.m_x, frame.m_y, frame.m_width, frame.m_height }.meets( film );
 	}
 }

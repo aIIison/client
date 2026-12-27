@@ -49,7 +49,7 @@ if [ "$uninstall" = 1 ]; then
 		cd /
 		if [ "$target" = "$(realpath -m -- "$user_data")" ]; then
 			# the client's own files; the player's settings, runs, mods and triggers stay.
-			for name in p2sr p2sr_core.so p2sr_splash version.txt README.md LICENSE.txt THIRD_PARTY_NOTICES.md p2sr.png install.sh ui viewsnaps/base dxvk saves splash; do
+			for name in p2sr p2sr_core.so p2sr_splash version.txt README.md LICENSE.txt THIRD_PARTY_NOTICES.md p2sr.png install.sh ui viewsnaps/base dxvk saves splash update; do
 				rm -rf "${target:?}/$name"
 			done
 			echo "Removed P2SR Client and its menu entries. Your settings, runs, mods and triggers stay in $target; delete that folder to remove them too."

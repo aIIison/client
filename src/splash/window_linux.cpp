@@ -14,7 +14,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <thread>
+#include <vector>
 
 namespace p2sr::splash {
 	namespace {
@@ -22,7 +24,7 @@ namespace p2sr::splash {
 		using os::splash_message::message_t;
 		using os::splash_message::question_t;
 
-		// the film fades in over whatever is there.
+		// it fades in over whatever is there, and out where it is in the way.
 		constexpr double fade_seconds = 0.25;
 
 		// how often it looks where the game's window is.
@@ -40,17 +42,8 @@ namespace p2sr::splash {
 		// CWBackPixel, CWBorderPixel, CWOverrideRedirect and CWColormap.
 		constexpr unsigned long attributes_mask{ 1 << 1 | 1 << 3 | 1 << 9 | 1 << 13 };
 
-		// XFixes' names: what of a window can be seen, and what of it hears the mouse.
-		constexpr int seen_shape{ 0 };
+		// XFixes' name for what of a window hears the mouse.
 		constexpr int input_shape{ 2 };
-
-		// XRectangle.
-		struct rectangle_t {
-			std::int16_t  m_x;
-			std::int16_t  m_y;
-			std::uint16_t m_width;
-			std::uint16_t m_height;
-		};
 	}
 
 	Window::Window( const Display& display ) : m_display( display ), m_painter( display ), m_windows( display ) {
@@ -66,28 +59,10 @@ namespace p2sr::splash {
 		watch( game );
 
 		const x_visual_t* const visual = m_painter.choose_visual( );
-		return visual && load_shapes( ) && make_window( *visual ) && m_painter.open( m_window );
+		return visual && make_window( *visual ) && leave_mouse_alone( ) && m_painter.open( m_window );
 	}
 
-	bool Window::load_shapes( ) {
-		void* const library = dlopen( "libXfixes.so.3", RTLD_NOW );
-
-		int ( *start )( void* display, int* first_event, int* first_error );
-		int ( *version )( void* display, int* major, int* minor );
-		int unused{ };
-		int also_unused{ };
-
-		// the server takes nothing of it before it was asked for its version.
-		return find_function( library, "XFixesQueryExtension", start ) &&
-		       find_function( library, "XFixesQueryVersion", version ) &&
-		       find_function( library, "XFixesCreateRegion", m_shapes.m_make ) &&
-		       find_function( library, "XFixesDestroyRegion", m_shapes.m_free ) &&
-		       find_function( library, "XFixesSubtractRegion", m_shapes.m_subtract ) &&
-		       find_function( library, "XFixesSetWindowShapeRegion", m_shapes.m_set ) &&
-		       start( m_display.handle( ), &unused, &also_unused ) && version( m_display.handle( ), &unused, &also_unused );
-	}
-
-	// no window manager handles it: no frame, no keyboard, no task bar. the mouse goes through it to what is below.
+	// no window manager handles it: no frame, no keyboard, no task bar.
 	bool Window::make_window( const x_visual_t& visual ) {
 		const x11_t& x11     = m_display.x11( );
 		void* const  display = m_display.handle( );
@@ -106,10 +81,35 @@ namespace p2sr::splash {
 			return false;
 
 		describe_window( );
+		return true;
+	}
 
-		const xid_t nothing = m_shapes.m_make( display, nullptr, 0 );
-		m_shapes.m_set( display, m_window, input_shape, 0, 0, nothing );
-		m_shapes.m_free( display, nothing );
+	// it goes through the window to what is below.
+	bool Window::leave_mouse_alone( ) const {
+		int ( *start )( void* display, int* first_event, int* first_error );
+		int ( *version )( void* display, int* major, int* minor );
+		xid_t ( *make_region )( void* display, const void* rectangles, int count );
+		void ( *free_region )( void* display, xid_t region );
+		void ( *set_shape )( void* display, xid_t window, int kind, int x, int y, xid_t region );
+
+		void* const library = dlopen( "libXfixes.so.3", RTLD_NOW );
+		if( !find_function( library, "XFixesQueryExtension", start ) ||
+		    !find_function( library, "XFixesQueryVersion", version ) ||
+		    !find_function( library, "XFixesCreateRegion", make_region ) ||
+		    !find_function( library, "XFixesDestroyRegion", free_region ) ||
+		    !find_function( library, "XFixesSetWindowShapeRegion", set_shape ) )
+			return false;
+
+		// the server takes nothing of it before it was asked for its version.
+		void* const display = m_display.handle( );
+		int         unused{ };
+		int         also_unused{ };
+		if( !start( display, &unused, &also_unused ) || !version( display, &unused, &also_unused ) )
+			return false;
+
+		const xid_t nothing = make_region( display, nullptr, 0 );
+		set_shape( display, m_window, input_shape, 0, 0, nothing );
+		free_region( display, nothing );
 
 		return true;
 	}
@@ -150,7 +150,7 @@ namespace p2sr::splash {
 			draw( );
 
 			// a fullscreen game puts itself on top more than once as it starts. nothing happens when the film is there.
-			if( m_above )
+			if( m_above && m_mapped )
 				m_windows.put_on_top( m_window );
 
 			const double now = steady_seconds( );
@@ -159,9 +159,7 @@ namespace p2sr::splash {
 				look_around( );
 			}
 
-			// the screen has waited already, where it paces the pictures.
-			if( !m_paced )
-				wait_for_next( );
+			wait_for_next( );
 		}
 
 		leave( );
@@ -174,7 +172,7 @@ namespace p2sr::splash {
 
 	// the first picture is ready by now. who asks from here on gets an answer.
 	void Window::show( ) {
-		m_display.x11( ).m_map_raised( m_display.handle( ), m_window );
+		show_window( true );
 		m_display.x11( ).m_sync( m_display.handle( ), 0 );
 
 		constexpr int callers = 8;
@@ -196,7 +194,13 @@ namespace p2sr::splash {
 		}
 
 		m_numbers.m_longest = std::max( m_numbers.m_longest, ( now - m_last_draw ) * 1000.0 );
+		m_seen              = fade( now - m_last_draw );
 		m_last_draw         = now;
+
+		if( picture->m_step.m_number >= end_picture( ) ) {
+			m_over = true;
+			return;
+		}
 
 		// a faster screen gets the same picture again.
 		const step_t& step = picture->m_step;
@@ -210,19 +214,35 @@ namespace p2sr::splash {
 				m_numbers.m_left = m_number + 1;
 		}
 
-		const double opacity = std::min( 1.0, ( now - m_start ) / fade_seconds );
-		const double before  = steady_seconds( );
-		m_painter.draw( m_place.m_width, m_place.m_height, static_cast< float >( opacity ) * left_of( step ),
+		show_window( m_wanted || m_seen > 0.0 );
+		if( !m_mapped )
+			return;
+
+		const double before = steady_seconds( );
+		m_painter.draw( m_place.m_width, m_place.m_height, static_cast< float >( m_seen ) * left_of( step ),
 		                step.m_part == part_t::hit );
 
-		m_paced = steady_seconds( ) - before >= least_wait_seconds;
 		++m_numbers.m_draws;
-		m_numbers.m_waited += m_paced ? 1 : 0;
+		m_numbers.m_waited += steady_seconds( ) - before >= least_wait_seconds ? 1 : 0;
 	}
 
-	// until the next picture is due, or somebody asks something.
+	// how much of the film is there, these seconds later. half of it can't be shown without a compositor.
+	double Window::fade( double seconds ) const {
+		const double step = m_composited ? seconds / fade_seconds : 1.0;
+		return std::clamp( m_seen + ( m_wanted ? step : -step ), 0.0, 1.0 );
+	}
+
+	// the picture it is over at, if it ends before its last one: without a compositor its hole would be black.
+	std::int32_t Window::end_picture( ) {
+		if( m_composited )
+			return ( std::numeric_limits< std::int32_t >::max )( );
+
+		return m_player->through( ) - through_picture + first_open_picture;
+	}
+
+	// until another picture is due, or somebody asks something. where the screen paces the draws, that one is due already.
 	void Window::wait_for_next( ) const {
-		const double due     = m_start + static_cast< double >( m_number + 1 ) / pictures_per_second;
+		const double due     = m_start + next_picture_due( m_number ) / pictures_per_second;
 		const int    wait_ms = static_cast< int >( std::ceil( ( due - steady_seconds( ) ) * 1000.0 ) );
 
 		pollfd waiting[]{ { m_socket, POLLIN, 0 }, { m_caller, POLLIN, 0 } };
@@ -293,6 +313,7 @@ namespace p2sr::splash {
 			return;
 		}
 
+		m_composited = m_display.composited( );
 		follow_game( );
 		keep_above( );
 
@@ -340,52 +361,25 @@ namespace p2sr::splash {
 	}
 
 	// over every window while the game is in front. the player may go to another program meanwhile: then it is right
-	// above the game's window, below the others.
+	// above the game's window, below the others, and goes away where it hides one of them.
 	void Window::keep_above( ) {
 		m_above = m_windows.in_front( );
-		if( m_above ) {
-			cut_out( { } );
-			return;
-		}
+		if( !m_above )
+			m_windows.put_above_game( m_window );
 
-		m_windows.put_above_game( m_window );
-		cut_out( m_windows.in_front_of_game( m_place ) );
+		m_wanted = m_above || !m_windows.in_the_way( m_place );
 	}
 
-	// leaves these places of the screen free of the film.
-	void Window::cut_out( const std::vector< place_t >& places ) {
-		// as the window sees them.
-		std::vector< place_t > cut = places;
-		for( place_t& place : cut ) {
-			place.m_x -= m_place.m_x;
-			place.m_y -= m_place.m_y;
-		}
-
-		if( cut == m_cut )
+	// some desktops give even a window that can't be seen the mouse.
+	void Window::show_window( bool shown ) {
+		if( shown == m_mapped )
 			return;
 
-		m_cut               = cut;
-		void* const display = m_display.handle( );
-		if( cut.empty( ) ) {
-			m_shapes.m_set( display, m_window, seen_shape, 0, 0, 0 );
-			return;
-		}
-
-		std::vector< rectangle_t > rectangles;
-		for( const place_t& place : cut )
-			rectangles.push_back( { static_cast< std::int16_t >( place.m_x ), static_cast< std::int16_t >( place.m_y ),
-			                        static_cast< std::uint16_t >( place.m_width ),
-			                        static_cast< std::uint16_t >( place.m_height ) } );
-
-		// a window that grows shows more by itself.
-		constexpr std::uint16_t most = 32767;
-		const rectangle_t       whole{ 0, 0, most, most };
-		const xid_t             left    = m_shapes.m_make( display, &whole, 1 );
-		const xid_t             without = m_shapes.m_make( display, rectangles.data( ), static_cast< int >( rectangles.size( ) ) );
-		m_shapes.m_subtract( display, left, left, without );
-		m_shapes.m_set( display, m_window, seen_shape, 0, 0, left );
-		m_shapes.m_free( display, left );
-		m_shapes.m_free( display, without );
+		m_mapped = shown;
+		if( shown )
+			m_display.x11( ).m_map_raised( m_display.handle( ), m_window );
+		else
+			m_display.x11( ).m_unmap( m_display.handle( ), m_window );
 	}
 
 	// -- the player and the game --
@@ -453,7 +447,8 @@ namespace p2sr::splash {
 	std::int32_t Window::ready( ) {
 		m_player->set_progress( progress_t::ready );
 
-		const double through = m_start + static_cast< double >( m_player->through( ) ) / pictures_per_second;
+		const std::int32_t number  = std::min( m_player->through( ), end_picture( ) );
+		const double       through = m_start + static_cast< double >( number ) / pictures_per_second;
 		return std::max( 1, static_cast< std::int32_t >( ( through - steady_seconds( ) ) * 1000.0 ) );
 	}
 }

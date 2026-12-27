@@ -107,11 +107,11 @@ namespace p2sr::splash {
 			const Window::numbers_t& numbers = window.numbers( );
 			char                     line[ 200 ];
 			std::snprintf( line, sizeof( line ),
-			               "on screen after %.0f ms; %d pictures shown, %d skipped, left at %d; longest gap %.1f ms; decoded %s, paced "
-			               "by %s",
+			               "on screen after %.0f ms; %d pictures shown, %d skipped, left at %d; longest gap %.1f ms; decoded "
+			               "%s, paced by %s, %d draws",
 			               ( ready - started ) * 1000.0, numbers.m_shown, numbers.m_skipped, numbers.m_left, numbers.m_longest,
 			               player.decoder( ).c_str( ),
-			               numbers.m_waited * 2 > numbers.m_draws ? "the screen" : "the clock" );
+			               numbers.m_waited * 2 > numbers.m_draws ? "the screen" : "the clock", numbers.m_draws );
 
 			return line;
 		}

@@ -216,7 +216,7 @@ so the player sees nothing at all. That is why CI doesn't build against its own 
 
 - `scripts/linux_sysroot.sh` unpacks the 32-bit C and C++ libraries of Ubuntu 22.04 into a folder. The build takes it
   from the variable `P2SR_SYSROOT` (`CMakePresets.json`). The compiler stays the CI system's.
-- The CTest `oldest_glibc` (`scripts/check_glibc.sh`) fails when `p2sr`, `p2sr_core.so` or `livesplit.so` asks for a
+- The CTest `oldest_glibc` (`scripts/check_glibc.sh`) fails when `p2sr`, `p2sr_core.so`, `p2sr_splash` or `livesplit.so` asks for a
   newer glibc, in CI and in a release.
 - CI then starts `p2sr` with nothing but those libraries around it, up to "Portal 2 wasn't found".
 

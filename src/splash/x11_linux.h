@@ -145,6 +145,9 @@ namespace p2sr::splash {
 			return m_root;
 		}
 
+		// whether a window can be see-through.
+		bool composited( ) const;
+
 		xid_t atom( const char* name ) const;
 
 		// a window's property that is a list of numbers, atoms or windows; empty when it has none.
@@ -164,7 +167,6 @@ namespace p2sr::splash {
 
 	private:
 		bool load( );
-		bool composited( ) const;
 		bool gamescope( ) const;
 
 		x11_t m_x11{ };

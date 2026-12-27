@@ -39,9 +39,9 @@ namespace p2sr::splash {
 		void put_on_top( xid_t film ) const;
 		void put_above_game( xid_t film ) const;
 
-		// where other windows are in front of the game's, within the film's place: the film has to leave them free
-		// itself, since mutter and KWin draw it over them wherever it stands.
-		std::vector< place_t > in_front_of_game( const place_t& film ) const;
+		// while the game isn't in front: whether the film, at its place, would hide what the player went to. most desktops
+		// draw it over every window, wherever it stands.
+		bool in_the_way( const place_t& film ) const;
 
 	private:
 		enum class kind_t {
@@ -61,6 +61,8 @@ namespace p2sr::splash {
 		kind_t               kind_of( xid_t window ) const;
 		bool                 in_launch( pid_t process ) const;
 		xid_t                front( ) const;
+		bool                 put_away( ) const;
+		bool                 meets( xid_t window, const place_t& film ) const;
 
 		const Display& m_display;
 		pid_t          m_launch{ };
@@ -74,6 +76,7 @@ namespace p2sr::splash {
 		// the window that counts as the game's being in front: its own, or what the player started it from.
 		xid_t m_front{ };
 		int   m_looks_away{ };
+		int   m_looks_to_settle{ };  // what comes to the front within these still counts, after another one closed
 
 		// Xlib's names of what the desktop says about windows.
 		xid_t m_client_list{ };
@@ -82,5 +85,9 @@ namespace p2sr::splash {
 		xid_t m_process_id{ };
 		xid_t m_window_type{ };
 		xid_t m_dialog_type{ };
+		xid_t m_state{ };
+		xid_t m_hidden{ };
+		xid_t m_workspace{ };
+		xid_t m_shown_workspace{ };
 	};
 }

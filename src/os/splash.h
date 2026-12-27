@@ -5,7 +5,7 @@
 
 // the startup film (src/splash/): a program of its own that shows it over the game, or where the game will be, so that
 // a loading game never holds it up. it plays when the game starts, and from one game to the next when a restart
-// switches instant savestates. where it can't play (Linux has none yet), everything goes on without it.
+// switches instant savestates. where it can't play (on Linux without a compositor, for example), everything goes on without it.
 namespace p2sr::os {
 	// whether the film's program and its files are next to the client's.
 	bool splash_installed( const std::string& client_folder );
