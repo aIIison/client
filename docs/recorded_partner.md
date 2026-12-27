@@ -500,7 +500,7 @@ Every portal of the run lands where the run's did: P's own shot when it comes wi
   is about to move it) or when P needs its own portal there before that trip. Seen in Team Retrieval.
   - **When P is the late one,** R's pair may be up before P's own shot at that place, which came first in the run (Team
     Retrieval's blue: its shot at 543, orange's over it at 572, its trip through orange's pair at 758). P spares it all
-    the same: else it stands for a pair that it shot down itself.
+    the same: else it stands for a pair that it shot down itself. Seen in `tests/game/partner_late_shot.cfg`.
 - **Which portal:** the `prop_portal` of P's gun's linkage group with that number (`linked_portal`),
   whether or not it was ever placed. When the game doesn't say, the one within 8 units of where our game
   last placed it. With neither it is missed, and logged.
