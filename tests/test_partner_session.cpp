@@ -180,6 +180,14 @@ namespace p2sr::tests {
 			if( late.sees( true, 140, 100 ) >= 0 || late.sees( false, 141, 100 ) != 141 )
 				return false;
 
+			recorded_partner::RunStartWatch loaded;
+			loaded.sees( true, 100, 150 );
+			loaded.loaded( );
+
+			// the savestate is from after the start.
+			if( loaded.sees( false, 400, 150 ) != -1 || loaded.tick( ) != -1 )
+				return false;
+
 			recorded_partner::RunStartWatch never;
 
 			return never.sees( false, 100, 100 ) < 0 && never.sees( false, 101, 100 ) < 0 && never.tick( ) < 0;

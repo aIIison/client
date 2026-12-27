@@ -847,8 +847,8 @@ practice alone: the fullgame timer is off meanwhile, and nothing of the player's
 - **Its clock:** without a challenge mode timer the hold on the run's start tells when that came (`RunStartWatch`). It
   comes on the recorded run's server tick, or the partner's clock goes from where it did come.
 - **The level's end** (`RecordedPartner::let_go`): the partner's robot gets its controls and its damage back, and is
-  placed again only once the next level has started. That is so from the first of these on: the relay every exit runs
-  through (`ends_level`), the game holding both robots, `coop_level_transition`. The relay is heard before it opens a
+  placed again only once the next level has started. That is so from the first of these on: the relay an exit runs
+  through (`ends_level`; Vault Entrance has none), the game holding both robots, `coop_level_transition`. The relay is heard before it opens a
   floor or blows the robots up. A robot held alone isn't placed, and goes on with its run afterwards.
 - **The hub** is told how many courses the run has finished (`EngineBridge::set_finished_courses`), and the session's
   first level clears `glados_spoken_flags2`, so each reveal plays.

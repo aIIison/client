@@ -55,6 +55,7 @@ namespace p2sr::partner_sets {
 
 	private:
 		void work( );
+		bool serve_level( );
 		void count_missing( );
 		bool needed( const download_t& download ) const;
 		void fetch_missing( );
@@ -172,6 +173,11 @@ namespace p2sr::partner_sets {
 		const std::lock_guard lock{ m_mutex };
 		m_requested = entry;
 		m_forget    = false;
+
+		// it is read again, so an earlier try's reason is old.
+		if( !entry->m_ready )
+			entry->m_problem = nullptr;
+
 		m_wake.notify_one( );
 		return true;
 	}
@@ -223,20 +229,32 @@ namespace p2sr::partner_sets {
 			if( m_stop )
 				return;
 
-			// a start on an available level comes first.
-			entry_t*   requested = std::exchange( m_requested, nullptr );
-			const bool forgets   = std::exchange( m_forget, false );
-			if( !requested && !forgets )
-				m_fetch = false;
-
 			lock.unlock( );
-			if( forgets )
-				drop_others( nullptr );
-			else if( requested )
-				prepare( requested );
-			else
+			if( serve_level( ) )
+				continue;
+
+			lock.lock( );
+			const bool fetches = std::exchange( m_fetch, false );
+			lock.unlock( );
+
+			if( fetches )
 				fetch_missing( );
 		}
+	}
+
+	// a start on an available level comes first, also in the middle of a download. false when nothing was asked.
+	bool PartnerSets::Loader::serve_level( ) {
+		std::unique_lock lock{ m_mutex };
+		entry_t* const   requested = std::exchange( m_requested, nullptr );
+		const bool       forgets   = std::exchange( m_forget, false );
+		lock.unlock( );
+
+		if( forgets )
+			drop_others( nullptr );
+		else if( requested )
+			prepare( requested );
+
+		return forgets || requested;
 	}
 
 	bool PartnerSets::Loader::needed( const download_t& download ) const {
@@ -283,6 +301,8 @@ namespace p2sr::partner_sets {
 	bool PartnerSets::Loader::progress( std::uint64_t received, std::uint64_t total ) {
 		m_received = received;
 		m_total    = total;
+		serve_level( );
+
 		return !m_cancel;
 	}
 

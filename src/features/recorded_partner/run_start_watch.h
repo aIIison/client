@@ -29,6 +29,11 @@ namespace p2sr::recorded_partner {
 			return m_tick;
 		}
 
+		// a savestate was loaded.
+		void loaded( ) noexcept {
+			m_waited = false;
+		}
+
 	private:
 		std::int32_t m_seen{ -1 };
 		std::int32_t m_tick{ -1 };

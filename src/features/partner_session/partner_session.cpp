@@ -144,11 +144,11 @@ namespace p2sr::partner_session {
 		if( const char* const why = missing( *point ) )
 			return why;
 
-		if( const char* const why = m_sources.m_leave_lobby( m_sources.m_context ) )
-			return why;
-
 		if( !m_sources.m_practise( m_sources.m_context ) )
 			return "The coop host picks Run or Practice mode, so leave their game first";
+
+		if( const char* const why = m_sources.m_leave_lobby( m_sources.m_context ) )
+			return why;
 
 		stop( );
 
@@ -214,6 +214,7 @@ namespace p2sr::partner_session {
 
 		if( !known.m_downloaded ) {
 			go_without( "This level's demos aren't downloaded, so there is no recorded partner in it" );
+			read_next( );
 			return;
 		}
 
@@ -235,6 +236,7 @@ namespace p2sr::partner_session {
 
 		if( !m_sources.m_partner->play( own_blue ? orange : blue ) ) {
 			go_without( "This level's demo has nothing to play, so there is no recorded partner in it" );
+			read_next( );
 			return true;
 		}
 
@@ -249,10 +251,10 @@ namespace p2sr::partner_session {
 		return true;
 	}
 
+	// a slow read goes on, so a restart finds it done.
 	void PartnerSession::go_without( const char* why ) {
 		m_waits = false;
 		m_sources.m_partner->play_without( why );
-		read_next( );
 	}
 
 	void PartnerSession::read_next( ) {

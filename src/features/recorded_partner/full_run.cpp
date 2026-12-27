@@ -45,9 +45,10 @@ namespace p2sr::recorded_partner {
 
 		run_taken( );
 
-		// it was read only after the level's start.
+		// it was read only after the level's start, or even after the run's.
+		const std::int32_t started = m_full.m_start.tick( );
 		if( m_full.m_level_tick >= 0 )
-			begin_level( m_full.m_level_tick );
+			begin_level( started >= 0 ? started : m_full.m_level_tick );
 
 		return true;
 	}
@@ -173,6 +174,9 @@ namespace p2sr::recorded_partner {
 	// a savestate loaded across the level's end: its robot goes back to the partner, or to the game. false when the
 	// partner had it then and has it now.
 	bool RecordedPartner::load_run_clock( const clock_save_t& save, bool same_map ) {
+		// a wait that the load ended is no start.
+		m_full.m_start.loaded( );
+
 		if( !same_map || !run_ready( ) )
 			return true;
 
