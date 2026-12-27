@@ -701,6 +701,64 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// a right press on another row moves the menu there once the open one has faded out.
+		bool test_row_menu_moves( ) {
+			menu_row_t row;
+			RowMenu    menu;
+			menu.set_source( menu_source( row ) );
+			checks_t check;
+
+			// it closes with its own entries, and the other row's come with the end of the fade.
+			menu.press( 7, 1 );
+			menu.press( 8, 1, 40.0f );
+			menu.captured( 0, 1, 0 );
+			check( !menu.showing( ) && menu.count( ) == 13 );
+			menu.faded( "opacity" );
+			check( !menu.showing( ) );
+			menu.faded( "display" );
+			check( menu.owner( ) == 8 && menu.count( ) == 2 );
+
+			// the row whose menu is open, a row without one and a place without a row only close it.
+			menu.press( 8, 1 );
+			menu.faded( "display" );
+			check( !menu.showing( ) );
+			menu.open( 7 );
+			menu.press( 9, 1 );
+			menu.faded( "display" );
+			check( !menu.showing( ) );
+			menu.open( 7 );
+			menu.captured( 0, 1, 0 );
+			menu.faded( "display" );
+			check( !menu.showing( ) );
+
+			// a left press outside closes it, and closing the screen forgets the row it was going to.
+			menu.open( 7 );
+			menu.captured( 0, 0, 0 );
+			check( !menu.showing( ) );
+			menu.open( 7 );
+			menu.press( 8, 1 );
+			menu.close( );
+			menu.faded( "display" );
+			check( !menu.showing( ) );
+
+			return check.m_passed;
+		}
+
+		// a row that only goes on the Favourites page: its menu is that one entry, under no heading.
+		bool test_row_menu_only_favourites( ) {
+			RowMenu::source_t source{ };
+			source.m_offers = []( void*, setting_id_t ) { return std::uint32_t{ row_offer::add_favourite }; };
+			RowMenu menu;
+			menu.set_source( source );
+
+			// nor does the page put a line of its own over the entries.
+			const std::string page = read_text( fixture_path( "../src/ui/screens/settings/settings_row.rml" ) );
+
+			return menu.open( 7 ) && menu.count( ) == 1 && !menu.items( )[ 0 ].m_heading &&
+			       menu_label_is( menu, 0, "Add to favourites" ) && !page.empty( ) &&
+			       page.find( "row-menu-about" ) == std::string::npos;
+		}
+
 		// the menu: its entries, the keys, a condition picked and a bind.
 		bool test_row_menu( ) {
 			menu_row_t row;
@@ -1166,6 +1224,8 @@ namespace p2sr::tests {
 		    { "settings section places held", test_section_places_held },
 		    { "settings row places saved", test_places_saved },
 		    { "settings row menu", test_row_menu },
+		    { "settings row menu moves", test_row_menu_moves },
+		    { "settings row menu only favourites", test_row_menu_only_favourites },
 		    { "settings row menu lists places", test_place_menu },
 		    { "settings place editor", test_place_editor },
 		    { "settings row bind commands", test_bind_commands },
