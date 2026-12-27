@@ -203,7 +203,7 @@ still. Sizes: 15, 16, 18, 20, 22, 24, 27, 28, 30, 32, 40, 54, 74. Classes: `.tit
 | Chapter tab | `.chapters`, `.chapter` |
 | Kbd hint | `.kbd` (`.on-accent`), `.hint`, `.hints` |
 | Badge | `.badge` (`.accent`, `.behind`), `.tag` (`.large`, `.hud`), `.dot` (`.off`, `.recording`), `.status` |
-| Run badge | template `p2sr-run-badge` (`run_badge.rml`) in a `.run-badge-at` (`.large`, `.static`); `.tag.run-badge` (`.run-state` with `.unverified`, `.not-legal`, `.practice`, shared with the HUD status chip), `.run-badge-check`, `.tag-chevron` |
+| Run badge | template `p2sr-run-badge` (`run_badge.rml`) in a `.run-badge-at` (`.large`, `.static`); `.tag.run-badge` (`.run-state` with `.unverified`, `.not-legal`, `.practice`, shared with the HUD status chip), `.run-badge-check` |
 | HUD panel | `.hud-panel` (`.compact`, `.tight`, `.row`; under a `.hud-bare` body, which the UI sets for Background off, #512, no panel and shadowed text), `.hud-title`, `.hud-time`, `.hud-delta`, `.hud-divider`, `.split` (`.current`, `.gold-flash`; `.split-time` with `.target` for a split not reached yet; `.split-delta` with `.gold`; `.split-label` holds `.split-name` and, on a line under it, the coop `.split-pills`: `.player-pill`s, `.orange`, `.muted`, with `.pill-value`, `.gold`), `.key` (`.down`, `.short`, `.mouse`), `.meter`, `.meter-fill` |
 | Toast | `.toasts`, `.toast-slot`, `.toast` (`.success`, `.warning`, `.error`, `.leaving`), `.toast-mark`, `.toast-text`; the stack rises above the HUD's bottom-right elements and a screen's `.footer`, `.hints` and `.backdrop-caption` |
 | Text field | `.text-field` (`.number`, `.compact` 30dp for a denser row) |
@@ -267,5 +267,4 @@ per frame and static content is laid out once. HUD readouts don't transition. Th
 baked into its pictures for the same reason. The HUD panels are translucent but have no backdrop blur: a blur would cost a
 full-screen pass every frame. The pause menu's blurred game frame (`decorator: image( /p2sr/backdrop
 fill )`, #246) is blurred once when a screen opens, at a quarter of the screen's size, and then
-drawn as one textured quad; it shows nothing when the copy fails. The ground grid is a decorator,
-built into geometry once.
+drawn as one textured quad; it shows nothing when the copy fails.

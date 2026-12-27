@@ -125,6 +125,7 @@ namespace p2sr {
 		// the first picture is there before the menu is.
 		m_pictures.start( Client::game_root( ) + "/portal2", static_cast< std::uint32_t >( unix_time( ) ) );
 		sources.m_pictures = &m_pictures;
+		m_client->settings( ).m_settings.set_picture( menus_callback< &MenusPart::settings_picture >, m_client );
 
 		return m_menu.install( sources );
 	}
@@ -303,6 +304,11 @@ namespace p2sr {
 		m_client->config( ).save( );
 
 		return m_client->run_command( "quit" );
+	}
+
+	// over the main menu its picture stays. in a map the game shows behind Settings.
+	const char* MenusPart::settings_picture( ) const {
+		return m_client->game_state( ).m_map[ 0 ] ? "" : m_pictures.shown( );
 	}
 
 	bool MenusPart::open_settings( ) {

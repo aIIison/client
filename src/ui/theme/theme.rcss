@@ -195,12 +195,6 @@ scrollbarcorner {
 	background-color: transparent;
 }
 
-/* the screen-level grid from the main menu mockup: a 64dp, 2.5% white line
-   pattern on the ground. Drawn once into geometry, never per frame. */
-.ground-grid {
-	decorator: repeating-linear-gradient( 90deg, #FFFFFF06 0dp, #FFFFFF06 1dp, transparent 1dp, transparent 64dp ), repeating-linear-gradient( 180deg, #FFFFFF06 0dp, #FFFFFF06 1dp, transparent 1dp, transparent 64dp );
-}
-
 /* ---------------------------------------------------------------------
    Token classes. Apply a token without writing its value.
    --------------------------------------------------------------------- */

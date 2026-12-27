@@ -56,6 +56,7 @@ namespace p2sr {
 		bool leave_map( );
 		bool quit_game( );
 		bool open_settings( );
+		const char* settings_picture( ) const;
 
 		// every screen's Play starts in Run mode, whatever the mode was. Practice
 		// switches to practice mode, and Continue keeps the mode.

@@ -69,7 +69,6 @@
 			position: relative;
 			height: 520dp;
 			background-color: #2A2E33;
-			decorator: repeating-linear-gradient( 90deg, #22292D 0dp, #22292D 2dp, transparent 2dp, transparent 120dp ), repeating-linear-gradient( 180deg, #22292D 0dp, #22292D 2dp, transparent 2dp, transparent 120dp );
 			overflow: hidden;
 		}
 
@@ -78,14 +77,14 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" class="ground-grid">
+<body template="p2sr-screen">
 <div class="g-page">
 
 	<div class="row spread">
 		<div class="row" style="gap: 14dp;">
 			<div class="column" style="gap: 4dp;">
 				<div class="title-m">P2SR design system</div>
-				<div class="body-s text-4">Tokens and components from docs/mockups. Link theme.rcss, then components.rcss.</div>
+				<div class="body-s text-4">Tokens and components. Link theme.rcss, then components.rcss.</div>
 			</div>
 		</div>
 		<div class="segmented">
@@ -101,37 +100,37 @@
 			<div class="title-s">Color, type and surfaces</div>
 		</div>
 		<div class="g-row">
-			<div class="g-cell"><div class="g-swatch" style="background-color: #0B0F12;"/><div class="g-caption">ground #0E0F11</div></div>
-			<div class="g-cell"><div class="g-swatch bg-surface"/><div class="g-caption">surface #15171B</div></div>
-			<div class="g-cell"><div class="g-swatch bg-raised"/><div class="g-caption">raised #1A1D22</div></div>
-			<div class="g-cell"><div class="g-swatch bg-control"/><div class="g-caption">control #1D2026</div></div>
-			<div class="g-cell"><div class="g-swatch bg-track"/><div class="g-caption">track #2C3038</div></div>
-			<div class="g-cell"><div class="g-swatch bg-accent"/><div class="g-caption">accent #5B9DFF</div></div>
-			<div class="g-cell"><div class="g-swatch bg-accent-soft" style="border-color: #5B9DFF59;"/><div class="g-caption">accent soft / line</div></div>
-			<div class="g-cell"><div class="g-swatch" style="background-color: #FFA850;"/><div class="g-caption">behind #FF9A4D</div></div>
-			<div class="g-cell"><div class="g-swatch" style="background-color: #FF5A52;"/><div class="g-caption">recording #FF5C5C</div></div>
-			<div class="g-cell"><div class="g-swatch" style="background-color: #7FD1B9;"/><div class="g-caption">success #7FD1B9</div></div>
+			<div class="g-cell"><div class="g-swatch" style="background-color: #0B0F12;"/><div class="g-caption">ground #0B0F12</div></div>
+			<div class="g-cell"><div class="g-swatch bg-surface"/><div class="g-caption">panel #0D1114BD</div></div>
+			<div class="g-cell"><div class="g-swatch bg-raised"/><div class="g-caption">popup #171C20</div></div>
+			<div class="g-cell"><div class="g-swatch bg-control"/><div class="g-caption">control #FFFFFF1F</div></div>
+			<div class="g-cell"><div class="g-swatch bg-track"/><div class="g-caption">track #FFFFFF3D</div></div>
+			<div class="g-cell"><div class="g-swatch bg-accent"/><div class="g-caption">blue #1C86E0</div></div>
+			<div class="g-cell"><div class="g-swatch bg-accent-soft"/><div class="g-caption">quiet #FFFFFF26</div></div>
+			<div class="g-cell"><div class="g-swatch" style="background-color: #FFA850;"/><div class="g-caption">behind #FFA850</div></div>
+			<div class="g-cell"><div class="g-swatch" style="background-color: #FF5A52;"/><div class="g-caption">recording #FF5A52</div></div>
+			<div class="g-cell"><div class="g-swatch" style="background-color: #7FD1B9;"/><div class="g-caption">mint #7FD1B9</div></div>
 		</div>
 		<div class="g-row">
-			<div class="g-cell"><div class="body-m text-strong">Text strong</div><div class="g-caption">#FFFFFF</div></div>
-			<div class="g-cell"><div class="body-m text">Text</div><div class="g-caption">#ECEDEF</div></div>
-			<div class="g-cell"><div class="body-m text-2">Text 2</div><div class="g-caption">#C9CDD3</div></div>
-			<div class="g-cell"><div class="body-m text-3">Text 3</div><div class="g-caption">#B4B9C1</div></div>
-			<div class="g-cell"><div class="body-m text-4">Text 4</div><div class="g-caption">#9BA1AB</div></div>
-			<div class="g-cell"><div class="body-m text-5">Text 5</div><div class="g-caption">#868C96</div></div>
-			<div class="g-cell"><div class="body-m ahead mono strong">-0.14 ahead</div><div class="g-caption">accent</div></div>
-			<div class="g-cell"><div class="body-m behind mono strong">+0.59 behind</div><div class="g-caption">#FF9A4D</div></div>
+			<div class="g-cell"><div class="body-m text-strong">Text strong</div><div class="g-caption">#F2F4F5</div></div>
+			<div class="g-cell"><div class="body-m text">Text</div><div class="g-caption">#F2F4F5</div></div>
+			<div class="g-cell"><div class="body-m text-2">Text 2</div><div class="g-caption">#DCE1E4</div></div>
+			<div class="g-cell"><div class="body-m text-3">Text 3</div><div class="g-caption">#C3CACF</div></div>
+			<div class="g-cell"><div class="body-m text-4">Text 4</div><div class="g-caption">#AEB6BC</div></div>
+			<div class="g-cell"><div class="body-m text-5">Text 5</div><div class="g-caption">#9AA4AB</div></div>
+			<div class="g-cell"><div class="body-m ahead mono strong">-0.14 ahead</div><div class="g-caption">#6DBEFF</div></div>
+			<div class="g-cell"><div class="body-m behind mono strong">+0.59 behind</div><div class="g-caption">#FFA850</div></div>
 		</div>
 		<div class="g-row">
-			<div class="g-cell"><div class="title-xl">Portal Carousel</div><div class="g-caption">title-xl 30</div></div>
-			<div class="g-cell"><div class="title-l">Portal Carousel</div><div class="g-caption">title-l 24</div></div>
-			<div class="g-cell"><div class="title-m">Challenge mode</div><div class="g-caption">title-m 20</div></div>
-			<div class="g-cell"><div class="title-s">Full game</div><div class="g-caption">title-s 18</div></div>
-			<div class="g-cell"><div class="body-l">Container Ride</div><div class="g-caption">body-l 16</div></div>
-			<div class="g-cell"><div class="body-s text-4">Chapter 1 · The Courtesy Call</div><div class="g-caption">body-s 14</div></div>
-			<div class="g-cell"><div class="eyebrow">This session</div><div class="g-caption">eyebrow 12</div></div>
-			<div class="g-cell"><div class="mono strong" style="font-size: 74dp; line-height: 1;">9.42</div><div class="g-caption">mono 56</div></div>
-			<div class="g-cell"><div class="mono strong" style="font-size: 32dp;">1:35.13</div><div class="g-caption">mono 24</div></div>
+			<div class="g-cell"><div class="title-xl">Portal Carousel</div><div class="g-caption">title-xl 40</div></div>
+			<div class="g-cell"><div class="title-l">Portal Carousel</div><div class="g-caption">title-l 32</div></div>
+			<div class="g-cell"><div class="title-m">Challenge mode</div><div class="g-caption">title-m 27</div></div>
+			<div class="g-cell"><div class="title-s">Full game</div><div class="g-caption">title-s 24</div></div>
+			<div class="g-cell"><div class="body-l">Container Ride</div><div class="g-caption">body-l 22</div></div>
+			<div class="g-cell"><div class="body-s text-4">Chapter 1 · The Courtesy Call</div><div class="g-caption">body-s 20</div></div>
+			<div class="g-cell"><div class="eyebrow">This session</div><div class="g-caption">eyebrow 16</div></div>
+			<div class="g-cell"><div class="mono strong" style="font-size: 74dp; line-height: 1;">9.42</div><div class="g-caption">74</div></div>
+			<div class="g-cell"><div class="mono strong" style="font-size: 32dp;">1:35.13</div><div class="g-caption">32</div></div>
 		</div>
 	</div>
 
@@ -139,7 +138,7 @@
 	<div class="g-section">
 		<div class="g-head">
 			<div class="eyebrow">Menu item</div>
-			<div class="title-s">.menu-item, .menu-tag, .menu-link, .menu-separator</div>
+			<div class="title-s">.menu-item, .menu-tag, .menu-link</div>
 		</div>
 		<div class="g-row">
 			<div class="g-cell wide" style="width: 540dp;">
@@ -147,19 +146,16 @@
 				<div class="menu-item selected">
 					<div class="menu-icon"><img src="icons/timer.tga"/></div>
 					<div class="menu-text"><div class="menu-title">Challenge mode</div></div>
-					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
 				<div class="g-caption">normal</div>
 				<div class="menu-item">
 					<div class="menu-icon"><img src="icons/flag.tga"/></div>
 					<div class="menu-text"><div class="menu-title">Full game</div></div>
-					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
 				<div class="g-caption">hover</div>
 				<div class="menu-item is-hover">
 					<div class="menu-icon"><img src="icons/target.tga"/></div>
 					<div class="menu-text"><div class="menu-title">Practice</div></div><span class="menu-tag">Practice only</span>
-					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
 			</div>
 			<div class="g-cell wide" style="width: 540dp;">
@@ -167,16 +163,13 @@
 				<div class="menu-item is-active">
 					<div class="menu-icon"><img src="icons/demo.tga"/></div>
 					<div class="menu-text"><div class="menu-title">Demos</div></div>
-					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
 				<div class="g-caption">disabled</div>
 				<div class="menu-item disabled">
 					<div class="menu-icon"><img src="icons/sliders.tga"/></div>
 					<div class="menu-text"><div class="menu-title">Settings</div></div>
-					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
-				<div class="g-caption">separator, link: normal / hover / disabled</div>
-				<div class="menu-separator"/>
+				<div class="g-caption">link: normal / hover / disabled</div>
 				<div class="row">
 					<div class="menu-link">Quit to desktop</div>
 					<div class="menu-link is-hover">Quit to desktop</div>
