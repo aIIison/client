@@ -206,7 +206,10 @@
 						</div>
 						<div class="row board-tools compare-tools swap" data-class-hidden="board_tab != 1">
 							<span class="compare-label">Compare against</span>
-							<div class="compare-choice" data-for="row : compare_rows"><template src="p2sr-dropdown"/></div>
+							<div class="segment" data-class-selected="comparison == 0" data-event-click="compare_with(0)">PB</div>
+							<div class="segment" data-class-selected="comparison == 2" data-event-click="compare_with(2)">WR</div>
+							<div class="segment" data-class-selected="comparison == 1" data-event-click="compare_with(1)">Golds</div>
+							<div class="segment swap" data-class-hidden="!picked_run" data-class-selected="comparison == 3" data-event-click="compare_with(3)">Picked run</div>
 						</div>
 					</div>
 				</div>
@@ -229,7 +232,6 @@
 									<span class="board-name">{{ entry.runner }}</span>
 									<div class="icon-slots">
 										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 0)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
-										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_video" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="video_board(entry.place, 0)" tip="Video"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 									</div>
 								</div>
 								<div class="board-player" data-class-pbody="entry.roles">
@@ -237,14 +239,12 @@
 									<span class="board-name">{{ entry.partner }}</span>
 									<div class="icon-slots">
 										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 1)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
-										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_video" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="video_board(entry.place, 1)" tip="Video"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 									</div>
 								</div>
 							</div>
 							<span class="col-time lead">{{ entry.time }}</span>
 							<span class="col-count" data-class-behind="entry.has_gap &amp;&amp; entry.gap_behind" data-class-ahead="entry.has_gap &amp;&amp; !entry.gap_behind" data-class-empty="!entry.has_gap">{{ entry.gap }}</span>
 							<div class="watch-slot swap" data-class-hidden="board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
-							<div class="watch-slot swap" data-class-hidden="board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_video" data-event-click="video_board(entry.place, 0)" tip="Video"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 						</div>
 						</div>
 					</div>

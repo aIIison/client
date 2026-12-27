@@ -71,7 +71,7 @@ namespace p2sr::tests {
 			return ready && std::strstr( path, file ) != nullptr;
 		}
 
-		// a solo run: Watch downloads it and plays it, Video opens its page.
+		// a solo run: Watch downloads it and plays it.
 		bool watch_solo_run( boards_rig_t& rig ) {
 			cm::board_entry_t   entry{ no_time, 0 };
 			const std::uint32_t revision = rig.m_boards.revision( );
@@ -93,12 +93,8 @@ namespace p2sr::tests {
 			                    rig.m_log.m_title.find( "Portal Gun" ) != std::string::npos &&
 			                    rig.m_log.m_title.find( "i spider" ) != std::string::npos;
 
-			// Video opens the run's page; no row or runner, nothing.
-			const bool video = rig.m_boards.watch_video( "sp_a1_intro3", 0, 0 ) &&
-			                   rig.m_log.m_url == "https://www.youtube.com/watch?v=F_VBWvTGH2M&t=23s" &&
-			                   !rig.m_boards.watch_video( "sp_a1_intro3", 99, 0 ) &&
-			                   !rig.m_boards.watch_video( "sp_a1_intro3", 0, 1 ) &&
-			                   !rig.m_boards.watch( "sp_a1_intro3", -1, 0 );
+			// no row, nothing.
+			const bool nothing = !rig.m_boards.watch( "sp_a1_intro3", -1, 0 );
 
 			// a run without a demo can't be watched.
 			auto board                          = long_board( 20 );
@@ -107,7 +103,7 @@ namespace p2sr::tests {
 			                        g_board_now );
 			const bool no_demo = !rig.m_boards.watch( "sp_a1_intro4", 1, 0 );
 
-			return started && played && video && no_demo;
+			return started && played && nothing && no_demo;
 		}
 
 		bool says_side_missing( boards_rig_t& rig ) {

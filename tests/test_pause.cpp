@@ -925,9 +925,9 @@ namespace p2sr::tests {
 			screen.open( );
 			screen.activate( pause::entry_t::select_chamber );
 
-			screen.key( ui_key::digit_0 + 2 );
-			const bool board = panel.board_shown( );
 			screen.key( ui_key::digit_0 + 1 );
+			const bool board = panel.board_shown( );
+			screen.key( ui_key::digit_0 + 2 );
 			const bool runs = !panel.board_shown( );
 
 			// Tab: the ghost is the one run setting here; the list's arrows stay off it.

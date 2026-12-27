@@ -136,8 +136,7 @@ namespace p2sr::tests {
 			                 std::strcmp( rows[ 0 ].m_name, "i spider" ) == 0 &&
 			                 std::strcmp( rows[ 0 ].m_time, "22.43" ) == 0 &&
 			                 std::strcmp( rows[ 0 ].m_rank, "#1" ) == 0 && rows[ 0 ].m_has_demo[ 0 ] &&
-			                 !rows[ 0 ].m_has_demo[ 1 ] && rows[ 0 ].m_has_video[ 0 ] && !rows[ 0 ].m_has_video[ 1 ] &&
-			                 rows[ 7 ].m_entry == 7;
+			                 !rows[ 0 ].m_has_demo[ 1 ] && rows[ 7 ].m_entry == 7;
 
 			// each runner's SteamID64, as a number the avatar cache asks for; then an unknown player.
 			const bool ids = rows[ 3 ].m_ids[ 0 ] == 76561198254956991ull && rows[ 3 ].m_ids[ 1 ] == 0 &&
@@ -388,15 +387,15 @@ namespace p2sr::tests {
 		// from the list's height. Chapter 1 (9 chambers) and chapter 8 (11)
 		// get the same rows when both fit, whatever their count.
 		bool test_table_density( ) {
-			// 9 roomy rows need 9 * 58 - 2 = 520dp; 11 need 636dp.
-			const bool same = table_density( 9, 700.0f ) == table_density_t::roomy &&
-			                  table_density( 11, 700.0f ) == table_density_t::roomy;
-			const bool edge = table_density( 11, 636.0f ) == table_density_t::roomy &&
-			                  table_density( 11, 635.0f ) == table_density_t::regular;
+			// 9 roomy rows need 9 * 66 = 594dp; 11 need 726dp.
+			const bool same = table_density( 9, 800.0f ) == table_density_t::roomy &&
+			                  table_density( 11, 800.0f ) == table_density_t::roomy;
+			const bool edge = table_density( 11, 726.0f ) == table_density_t::roomy &&
+			                  table_density( 11, 725.0f ) == table_density_t::regular;
 
-			// 11 regular rows need 460dp; below that they go dense (and scroll).
-			const bool regular = table_density( 11, 460.0f ) == table_density_t::regular &&
-			                     table_density( 11, 459.0f ) == table_density_t::dense;
+			// 11 regular rows need 528dp; below that they go dense (and scroll).
+			const bool regular = table_density( 11, 528.0f ) == table_density_t::regular &&
+			                     table_density( 11, 527.0f ) == table_density_t::dense;
 
 			// many rows in a low list are dense, none are roomy.
 			const bool tiny = table_density( 40, 300.0f ) == table_density_t::dense &&
@@ -456,42 +455,13 @@ namespace p2sr::tests {
 			return round_trip && std::strcmp( time, "2:13.91" ) == 0;
 		}
 
-		// a run's video and demo, from the ids the board gives.
+		// a run's demo, from the ids the board gives.
 		bool board_run_links( ) {
-			// YouTube with its start time, else the autorender.
 			const auto entries = sp_board( );
-			char       url[ 160 ];
-			const bool youtube = boards::video_url( entries[ 0 ], 0, url, sizeof( url ) ) &&
-			                     std::strcmp( url, "https://www.youtube.com/watch?v=F_VBWvTGH2M&t=23s" ) == 0;
-			const bool render = boards::video_url( entries[ 1 ], 0, url, sizeof( url ) ) &&
-			                    std::strcmp( url, "https://autorender.portal2.sr/videos/F5LbtfazwuA" ) == 0;
-
-			// an id that isn't one is refused, so nothing odd reaches the URL.
-			leaderboard::board_entry_t odd = entries[ 0 ];
-			copy_text( odd.m_runners[ 0 ].m_youtube_id, "abc\" --x" );
-			copy_text( odd.m_runners[ 0 ].m_autorender_id, "../../x" );
-			const bool refused = !boards::video_url( odd, 0, url, sizeof( url ) ) && url[ 0 ] == '\0';
-			copy_text( odd.m_runners[ 0 ].m_youtube_id, "abc?start=1;x" );
-			copy_text( odd.m_runners[ 0 ].m_autorender_id, "" );
-			const bool bad_start = !boards::video_url( odd, 0, url, sizeof( url ) );
-
-			// a coop run's players each have their own: the second runner's alone,
-			// and none past the run's runners.
-			leaderboard::board_entry_t pair = entries[ 1 ];
-			pair.m_runner_count             = 2;
-			copy_text( pair.m_runners[ 0 ].m_autorender_id, "" );
-			copy_text( pair.m_runners[ 1 ].m_youtube_id, "XyZ_12-ab" );
-			const bool per_player = !boards::video_url( pair, 0, url, sizeof( url ) ) &&
-			                        boards::video_url( pair, 1, url, sizeof( url ) ) &&
-			                        std::strcmp( url, "https://www.youtube.com/watch?v=XyZ_12-ab" ) == 0 &&
-			                        !boards::video_url( entries[ 0 ], 1, url, sizeof( url ) ) &&
-			                        !boards::video_url( pair, 2, url, sizeof( url ) );
 
 			// the demo id from the board the run came from.
 			const leaderboard::runner_t* runner = boards::demo_runner( entries[ 0 ] );
-			const bool                   demo   = runner && runner->m_demo_id == 166711;
-
-			return youtube && render && refused && bad_start && per_player && demo;
+			return runner && runner->m_demo_id == 166711;
 		}
 
 		// the panel's line about the player's rank, and its note about the board's age.
@@ -855,7 +825,7 @@ namespace p2sr::tests {
 		}
 
 		// an older run's board doesn't say who was which robot: the partner's demo does, and players who turn
-		// out to be the other robot change places, their videos with them.
+		// out to be the other robot change places, their demos with them.
 		bool test_boards_coop_players( ) {
 			boards_rig_t rig;
 
@@ -876,12 +846,10 @@ namespace p2sr::tests {
 			const bool orange    = rig.m_boards.compare( "mp_coop_doors", 2 ) &&
 			                    doors_partner( rig, robot_t::orange ) == boards::run_status_t::ready;
 
-			const bool stayed = !rig.m_boards.watch_video( "mp_coop_doors", 1, 0 ) &&
-			                    rig.m_boards.watch_video( "mp_coop_doors", 1, 1 ) &&
-			                    rig.m_log.m_url == "https://www.youtube.com/watch?v=video2";
-			const bool moved = !rig.m_boards.watch_video( "mp_coop_doors", 2, 1 ) &&
-			                   rig.m_boards.watch_video( "mp_coop_doors", 2, 0 ) &&
-			                   rig.m_log.m_url == "https://www.youtube.com/watch?v=video3";
+			const auto panel = std::make_unique< boards::board_panel_t >( );
+			rig.m_boards.panel( "mp_coop_doors", *panel );
+			const bool stayed = std::strcmp( panel->m_rows[ 1 ].m_runners[ 0 ], "blue 2" ) == 0;
+			const bool moved  = std::strcmp( panel->m_rows[ 2 ].m_runners[ 0 ], "orange 3" ) == 0;
 
 			if( !( blue && orange && stayed && moved ) )
 				std::printf( "  blue=%d orange=%d stayed=%d moved=%d\n", blue, orange, stayed, moved );

@@ -92,10 +92,10 @@ namespace p2sr::cm {
 		bool         m_has_pb;
 		bool         m_has_gap;
 		bool         m_gap_behind;
-		char         m_attempts[ 16 ];
+		char         m_rank[ 16 ];  // the player's place on its board, "#81", "—" without one
 	};
 
-	// one shared dropdown row (chapter selection or split comparison).
+	// a dropdown's row.
 	struct choice_row_t {
 		std::int32_t m_id;           // the dropdown owner
 		char         m_value[ 64 ];  // its current entry's label
@@ -148,6 +148,10 @@ namespace p2sr::cm {
 		std::array< history_row_t, max_history_rows > m_history;
 		std::size_t                                   m_history_count;
 	};
+
+	// what a run races with one press: the PB, the WR or the golds. direction 1 is the next of them, -1 the one before;
+	// from a run picked on a board, the first or the last.
+	timer::comparison_t next_raced( timer::comparison_t from, std::int32_t direction ) noexcept;
 
 	// the chapter's title line: "Chapter 1 · The Courtesy Call",
 	// "Coop course 2 · Mass and Velocity"; for a search, how many matched.

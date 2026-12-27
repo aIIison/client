@@ -49,8 +49,6 @@ namespace p2sr::leaderboard {
 		void read_runner( const json::value_t& data, const std::string& suffix, runner_t& runner ) {
 			copy_text( runner.m_profile, json::text( data, ( "profile_number" + suffix ).c_str( ) ) );
 			copy_text( runner.m_name, json::text( data, ( "user_name" + suffix ).c_str( ) ) );
-			copy_text( runner.m_youtube_id, json::text( data, ( "youtube_id" + suffix ).c_str( ) ) );
-			copy_text( runner.m_autorender_id, json::text( data, ( "autorender_id" + suffix ).c_str( ) ) );
 
 			runner.m_demo_id      = json::integer( data, ( "demo_id" + suffix ).c_str( ) );
 			runner.m_changelog_id = json::integer( data, ( "cl_id" + suffix ).c_str( ) );
@@ -173,8 +171,6 @@ namespace p2sr::leaderboard {
 			if( user )
 				copy_text( runner.m_name, json::text( *user, "boardname" ) );
 
-			copy_text( runner.m_youtube_id, json::text( *score, "youtubeID" ) );
-			copy_text( runner.m_autorender_id, json::text( *score, "autorender_id" ) );
 
 			// the old boards serve a run's demo by its changelog id.
 			runner.m_changelog_id = json::integer( *score, "changelogId" );

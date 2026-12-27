@@ -33,9 +33,6 @@ namespace p2sr::boards {
 		// moment.
 		bool ( *m_switch )( void* context, const char* path, const char* title );
 
-		// open a web page in the system browser (os::open_url).
-		bool ( *m_open_url )( void* context, const char* url );
-
 		// plays the local PB demo of a map, when the board PB's can't be had.
 		bool ( *m_play_local_pb )( void* context, const char* map );
 		void* m_context;
@@ -227,10 +224,6 @@ namespace p2sr::boards {
 		// came; no_time, and no segments, for any other demo. the segments are asked for before the demo, so they are
 		// in by the time it plays.
 		std::int32_t watched_run( const char* path, std::vector< leaderboard::segment_t >& segments ) const;
-
-		// Watch video on a board place: opens that runner's video page in
-		// the browser.
-		bool watch_video( const char* map, std::int32_t row, std::int32_t runner );
 
 		void cancel_download( );
 

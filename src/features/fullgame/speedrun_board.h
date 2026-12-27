@@ -31,7 +31,6 @@ namespace p2sr::speedrun {
 		std::int32_t               m_place{ };    // on its board; 0 when read on its own
 		std::int64_t               m_time_ms{ };  // the primary time
 		std::vector< runner_t >    m_runners;
-		std::vector< std::string > m_videos;  // the video links, in order
 	};
 
 	// the speedrun.com board of a client fullgame category: its category and, for a subcategory, the variable

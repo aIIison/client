@@ -133,13 +133,6 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		bool coop_watch_video( void* context, const char*, std::int32_t row, std::int32_t runner ) {
-			static_cast< coop_log_t* >( context )->m_log += "video:" + std::to_string( row ) + ":" +
-			                                                std::to_string( runner ) + ";";
-
-			return true;
-		}
-
 		bool coop_compare_run( void* context, const char*, std::int32_t row ) {
 			static_cast< coop_log_t* >( context )->m_log += "compare:" + std::to_string( row ) + ";";
 			return true;
@@ -154,7 +147,6 @@ namespace p2sr::tests {
 			actions.m_context        = &log;
 			actions.m_board_panel    = coop_board_panel;
 			actions.m_watch_run      = coop_watch_run;
-			actions.m_watch_video    = coop_watch_video;
 			actions.m_compare_run    = coop_compare_run;
 			actions.m_board_revision = coop_board_revision;
 
@@ -171,17 +163,15 @@ namespace p2sr::tests {
 			screen.key( ui_key::right );
 			const bool watch_partner = at( cm::board_button_t::watch_partner );
 			screen.key( ui_key::right );
-			const bool video_partner = at( cm::board_button_t::video_partner );
-			screen.key( ui_key::right );
 			const bool compare = at( cm::board_button_t::compare );
 			screen.key( ui_key::enter );
 			const bool pressed = log.m_log == "compare:0;";
 
-			return watch_first && watch_partner && video_partner && compare && pressed;
+			return watch_first && watch_partner && compare && pressed;
 		}
 
 		// the browser's Board tab, rebuilt when the boards answer; its buttons go to the client. a coop row has
-		// Watch and Video per player and one Compare.
+		// Watch per player and one Compare.
 		bool test_cm_board_coop_players( ) {
 			Ui             ui;
 			Events         events;
@@ -214,18 +204,17 @@ namespace p2sr::tests {
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
 
-			// the board tab shows the four runs, with both players' demos and videos.
+			// the board tab shows the four runs, with both players' demos.
 			screen.key( ui_key::b );
 			cm::ChamberPanel&            panel = screen.panel( );
 			const boards::board_panel_t& rows  = panel.board_panel( );
 			const boards::board_row_t&   first = rows.m_rows[ 0 ];
 
 			const bool shown = panel.board_shown( ) && rows.m_count == 4 && first.m_coop && first.m_has_demo[ 0 ] &&
-			                   first.m_has_demo[ 1 ] && !first.m_has_video[ 0 ] && first.m_has_video[ 1 ];
+			                   first.m_has_demo[ 1 ];
 
 			// each player's buttons pass that player.
-			const bool each = panel.watch_run( 1, 1 ) && panel.watch_video( 1, 1 ) &&
-			                  log.m_log == "watch:1:1;video:1:1;";
+			const bool each = panel.watch_run( 1, 1 ) && log.m_log == "watch:1:1;";
 			const bool keys = keys_walk_the_coop_row( screen, log );
 			screen.close( );
 
@@ -256,13 +245,6 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		bool solo_watch_video( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
-			static_cast< solo_log_t* >( context )->m_log +=
-			    std::string( "video:" ) + map + ":" + std::to_string( row ) + ":" + std::to_string( runner ) + ";";
-
-			return true;
-		}
-
 		bool solo_compare_run( void* context, const char* map, std::int32_t row ) {
 			static_cast< solo_log_t* >( context )->m_log += std::string( "compare:" ) + map + ":" +
 			                                                std::to_string( row ) + ";";
@@ -280,7 +262,6 @@ namespace p2sr::tests {
 			actions.m_board          = solo_board_entry;
 			actions.m_board_panel    = solo_board_panel;
 			actions.m_watch_run      = solo_watch_run;
-			actions.m_watch_video    = solo_watch_video;
 			actions.m_compare_run    = solo_compare_run;
 			actions.m_board_revision = solo_board_revision;
 
@@ -347,11 +328,12 @@ namespace p2sr::tests {
 
 		// the tab shows the window of the board around the player, and its buttons go to the client.
 		bool board_tab_shows_and_acts( cm::CmScreen& screen, solo_log_t& log ) {
-			// the table has the WR; the panel's own tab first.
+			// the table has the WR; the panel opens on the board, and B shows the runs and the board in turn.
 			const bool table = screen.selected( ) == 0 &&
 			                   std::strcmp( screen.rows( )[ 0 ].m_world_record, "20.00" ) == 0 &&
-			                   std::strcmp( screen.detail( ).m_rank, "#142" ) == 0 && !screen.panel( ).board_shown( ) &&
-			                   screen.panel( ).board_panel( ).m_count == 0;
+			                   std::strcmp( screen.detail( ).m_rank, "#142" ) == 0 && screen.panel( ).board_shown( );
+			screen.key( ui_key::b );
+			const bool runs = !screen.panel( ).board_shown( ) && screen.panel( ).board_panel( ).m_count == 0;
 			screen.key( ui_key::b );
 			const boards::board_panel_t& panel = screen.panel( ).board_panel( );
 
@@ -364,12 +346,10 @@ namespace p2sr::tests {
 			    panel.m_rows[ window_slot( 141 ) ].m_you && std::strcmp( panel.m_rank, "300 runs on the board" ) == 0;
 
 			const bool actions_ran =
-			    screen.panel( ).watch_run( 12, 0 ) && screen.panel( ).watch_video( 3, 0 ) &&
-			    screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
-			    log.m_log ==
-			        "watch:sp_a1_intro1:12;video:sp_a1_intro1:3:0;compare:sp_a1_intro1:2;compare:sp_a1_intro1:-1;";
+			    screen.panel( ).watch_run( 12, 0 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
+			    log.m_log == "watch:sp_a1_intro1:12;compare:sp_a1_intro1:2;compare:sp_a1_intro1:-1;";
 
-			return table && shown && actions_ran;
+			return table && runs && shown && actions_ran;
 		}
 
 		// a newer answer is picked up at the next frame.

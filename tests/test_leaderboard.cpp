@@ -164,14 +164,10 @@ namespace p2sr::tests {
 			    runner.m_changelog_id != 348449 )
 				return false;
 
-			if( std::strcmp( runner.m_youtube_id, "F_VBWvTGH2M?start=23" ) != 0 ||
-			    std::strcmp( runner.m_autorender_id, "IvKEnbOP9kM" ) != 0 ||
-			    std::strcmp( wr.m_timestamp, "2026-06-12T17:42:44" ) != 0 )
+			if( std::strcmp( wr.m_timestamp, "2026-06-12T17:42:44" ) != 0 )
 				return false;
 
-			// a null youtube id reads as empty.
-			return entries[ 1 ].m_runners[ 0 ].m_youtube_id[ 0 ] == '\0' && entries[ 1 ].m_rank == 2 &&
-			       entries[ 1 ].m_score == 2253;
+			return entries[ 1 ].m_rank == 2 && entries[ 1 ].m_score == 2253;
 		}
 
 		bool test_parse_coop_board( ) {
@@ -201,7 +197,6 @@ namespace p2sr::tests {
 
 			return std::strcmp( wr.m_runners[ 0 ].m_profile, "76561198295368421" ) == 0 &&
 			       wr.m_runners[ 0 ].m_demo_id == 111781 &&
-			       std::strcmp( wr.m_runners[ 0 ].m_autorender_id, "G2PjoLoGowc" ) == 0 &&
 			       std::strcmp( wr.m_runners[ 1 ].m_profile, "76561198254956991" ) == 0 &&
 			       std::strcmp( wr.m_runners[ 1 ].m_name, "hero" ) == 0 && wr.m_runners[ 1 ].m_demo_id == 111780 &&
 			       wr.m_runners[ 1 ].m_changelog_id == 286767 && roles;

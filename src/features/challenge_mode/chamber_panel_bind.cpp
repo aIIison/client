@@ -32,8 +32,6 @@ namespace p2sr::cm {
 		      sizeof( boards::board_row_t::m_avatars[ 1 ] ) },
 		    { "has_demo", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_demo[ 0 ] ), 0 },
 		    { "partner_has_demo", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_demo[ 1 ] ), 0 },
-		    { "has_video", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_video[ 0 ] ), 0 },
-		    { "partner_has_video", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_video[ 1 ] ), 0 },
 		    { "compared", ui_value_t::toggle, offsetof( boards::board_row_t, m_compared ), 0 },
 		};
 
@@ -91,10 +89,8 @@ namespace p2sr::cm {
 		// the toggles.
 		bind.value( "ghost", m_toggles[ 0 ] );
 		bind.value( "auto_restart", m_toggles[ 1 ] );
-		bind.value( "record_demo", m_toggles[ 2 ] );
 		bind.value( "ghost_available", m_toggles_available[ 0 ] );
 		bind.value( "auto_restart_available", m_toggles_available[ 1 ] );
-		bind.value( "record_demo_available", m_toggles_available[ 2 ] );
 
 		// where the PB comes from, and the PB history.
 		bind.value( "pb_note", m_detail.m_pb_note );
@@ -133,14 +129,9 @@ namespace p2sr::cm {
 	}
 
 	void ChamberPanel::bind_events( model_binder_t& bind ) {
-		// Compare against.
-		Dropdown::source_t dropdown{ };
-		dropdown.m_context = this;
-		dropdown.m_fill    = member_callback< &ChamberPanel::fill_comparisons >;
-		dropdown.m_pick    = member_callback< &ChamberPanel::pick_comparison >;
-
-		bind.list( "compare_rows", choice_fields, &m_compare, m_compare_count );
-		bind.also( m_dropdown.bind( *m_sources.m_ui, m_model, dropdown ) );
+		// what the run races.
+		bind.value( "comparison", m_comparison );
+		bind.value( "has_comparison", m_has_comparison );
 		bind.event< &ChamberPanel::compare_with >( "compare_with" );
 
 		// the toggles and the tabs.
@@ -149,7 +140,6 @@ namespace p2sr::cm {
 
 		// a board row's buttons.
 		bind.event( "watch_run", member_callback< &ChamberPanel::watch_run_event > );
-		bind.event( "watch_video", member_callback< &ChamberPanel::watch_video_event > );
 		bind.event< &ChamberPanel::compare_run >( "compare_run" );
 		bind.event< &ChamberPanel::cancel_download >( "cancel_download" );
 
@@ -158,9 +148,8 @@ namespace p2sr::cm {
 		bind.event< &ChamberPanel::panel_jump_to >( "panel_jump_to" );
 	}
 
-	void ChamberPanel::compare_with( std::int32_t entry ) {
-		if( entry >= 0 )
-			choose_comparison( static_cast< std::size_t >( entry ) );
+	void ChamberPanel::compare_with( std::int32_t comparison ) {
+		choose_comparison( static_cast< timer::comparison_t >( comparison ) );
 	}
 
 	void ChamberPanel::toggle_event( std::int32_t which ) {
@@ -187,18 +176,11 @@ namespace p2sr::cm {
 			actions.m_cancel_download( actions.m_context );
 	}
 
-	// watch_run(row, runner), and the same for the video.
+	// watch_run(row, runner).
 	void ChamberPanel::watch_run_event( const char* const* arguments, std::size_t count ) {
 		std::int32_t row{ };
 		std::int32_t runner{ };
 		if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
 			watch_run( row, runner );
-	}
-
-	void ChamberPanel::watch_video_event( const char* const* arguments, std::size_t count ) {
-		std::int32_t row{ };
-		std::int32_t runner{ };
-		if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
-			watch_video( row, runner );
 	}
 }

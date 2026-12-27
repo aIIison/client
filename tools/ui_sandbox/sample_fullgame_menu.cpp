@@ -391,7 +391,6 @@ namespace p2sr::sandbox {
 		sources.m_user_data           = m_folder.c_str( );
 		sources.m_user_agent          = "P2SR-Client/ui_sandbox";
 		sources.m_actions.m_play_demo = &play_demo;
-		sources.m_actions.m_open_url  = &open_url;
 
 		sources.m_actions.m_practise_partner = member_callback< &SampleFullgameMenu::practise_partner >;
 

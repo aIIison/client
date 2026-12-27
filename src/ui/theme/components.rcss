@@ -736,6 +736,39 @@ rank-label img {
 	background-color: #1874C6;
 }
 
+/* the screen's one main action, over the smaller ones: a key and its word. */
+.button.main-action {
+	height: 66dp;
+	line-height: 62dp;
+	font-size: 31dp;
+}
+
+.button.main-action img {
+	width: 18dp;
+	height: 18dp;
+	margin-right: 13dp;
+}
+
+.button.plain {
+	height: 40dp;
+	line-height: 38dp;
+	padding: 0dp;
+	background-color: transparent;
+	font-size: 23dp;
+}
+
+.button.plain .kbd {
+	margin: 0dp 12dp 0dp 0dp;
+}
+
+.button.plain:hover,
+.button.plain.is-hover,
+.button.plain:active,
+.button.plain.is-active {
+	background-color: transparent;
+	color: #FFFFFF;
+}
+
 .button.medium {
 	height: 36dp;
 	line-height: 35dp;
@@ -1273,7 +1306,7 @@ fold-row {
 /* ---------------------------------------------------------------------
    Table: the chamber list. A .table-head and .table-row share the column
    classes, so headers line up with the cells.
-   Rows are 40dp, .dense 36dp, .roomy 56dp for a short list. .col-num 48dp, .col-name fills, .col-time
+   Rows are 48dp, .dense 36dp, .roomy 66dp for a short list. .col-num 48dp, .col-name fills, .col-time
    120dp, .col-count 120dp: room
    for an hour-long time or gap (+1:23:45.67), so times never touch. A name
    that doesn't fit ends in an ellipsis first.
@@ -1281,7 +1314,6 @@ fold-row {
 .table {
 	display: flex;
 	flex-direction: column;
-	gap: 2dp;
 }
 
 .table-head,
@@ -1294,24 +1326,23 @@ fold-row {
 }
 
 .table-head {
-	height: 32dp;
-	padding: 0dp 15dp;
-	font-size: 16dp;
-	font-weight: 600;
+	height: 34dp;
+	padding: 0dp 20dp;
+	font-size: 19dp;
+	font-weight: 500;
 	color: #9AA4AB;
 }
 
-/* Match the header's 15dp insets including the selection mark. */
 .table-row {
-	height: 40dp;
-	padding: 0dp 15dp;
+	height: 48dp;
+	padding: 0dp 20dp;
 	box-sizing: border-box;
 	color: #F2F4F5;
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
 .col-num {
-	flex: 0 0 48dp;
+	flex: 0 0 54dp;
 }
 
 .col-name {
@@ -1338,20 +1369,20 @@ fold-row {
 }
 
 .table-row .col-num {
-	font-size: 18dp;
+	font-size: 20dp;
 	font-weight: 500;
 	color: #9AA4AB;
 	transition: color 0.12s quadratic-out;
 }
 
 .table-row .col-name {
-	font-size: 20dp;
+	font-size: 24dp;
 	font-weight: 500;
 }
 
 .table-row .col-time,
 .table-row .col-count {
-	font-size: 20dp;
+	font-size: 24dp;
 	font-weight: 500;
 	color: #C3CACF;
 }
@@ -1377,12 +1408,12 @@ fold-row {
 
 .table-row:hover,
 .table-row.is-hover {
-	background-color: #FFFFFF0A;
+	background-color: #FFFFFF14;
 }
 
 .table-row:active,
 .table-row.is-active {
-	background-color: #FFFFFF0D;
+	background-color: #FFFFFF1F;
 }
 
 .table-row.selected {
@@ -1402,9 +1433,25 @@ fold-row {
 	color: #0F1316;
 }
 
+/* what only goes with it stays quieter. */
+.table-row.selected .col-num,
+.table-row.selected .quiet {
+	color: #0F1316B3;
+}
+
+.table-row.selected .col-name {
+	font-weight: 600;
+}
+
 .table.dense .table-row,
 .table-row.dense {
 	height: 36dp;
+}
+
+.table.dense .table-row .col-name,
+.table.dense .table-row .col-time,
+.table.dense .table-row .col-count {
+	font-size: 20dp;
 }
 
 /* a list whose rows all fit with room to spare (a chapter's chambers):
@@ -1413,20 +1460,20 @@ fold-row {
    picks .roomy, the default or .dense from its measured height, never from
    its row count alone. A long list (the demos) keeps the default rows. */
 .table.roomy .table-row {
-	height: 56dp;
+	height: 66dp;
 }
 
 .table.roomy .table-row .col-name {
-	font-size: 22dp;
+	font-size: 29dp;
 }
 
 .table.roomy .table-row .col-time,
 .table.roomy .table-row .col-count {
-	font-size: 20dp;
+	font-size: 29dp;
 }
 
 .table.roomy .table-row .col-num {
-	font-size: 20dp;
+	font-size: 23dp;
 }
 
 .table-row.disabled {
@@ -1441,29 +1488,32 @@ fold-row {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 4dp;
+	gap: 0dp;
 }
 
 .chapters .eyebrow {
-	margin-right: 10dp;
+	margin-right: 12dp;
+	font-size: 23dp;
+	font-weight: 500;
+	color: #C3CACF;
 }
 
 .chapter {
 	display: block;
 	width: 36dp;
-	height: 32dp;
-	line-height: 31dp;
+	height: 36dp;
+	line-height: 33dp;
 	text-align: center;
 	box-sizing: border-box;
-	color: #DCE1E4;
-	font-size: 18dp;
-	font-weight: 600;
+	color: #C3CACF;
+	font-size: 23dp;
+	font-weight: 500;
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
 .chapter:hover,
 .chapter.is-hover {
-	background-color: #FFFFFF0A;
+	background-color: #FFFFFF14;
 	color: #F2F4F5;
 }
 
@@ -1475,6 +1525,7 @@ fold-row {
 .chapter.selected {
 	background-color: #F2F4F5;
 	color: #0F1316;
+	font-weight: 600;
 }
 
 .chapter.disabled {
@@ -2092,25 +2143,25 @@ fold-row {
 	display: block;
 	height: 36dp;
 	line-height: 35dp;
-	padding: 0dp 36dp 0dp 12dp;
+	padding: 0dp 24dp 0dp 0dp;
 	box-sizing: border-box;
-	background-color: #FFFFFF1F;
 	color: #F2F4F5;
-	font-size: 20dp;
+	font-size: 21dp;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	transition: background-color border-color 0.12s quadratic-out;
+	text-align: right;
 }
 
 .dropdown-button:hover,
 .dropdown-button.is-hover {
-	background-color: #FFFFFF2B;
+	color: #FFFFFF;
 }
 
 /* open: the accent border every control in use has. */
 .dropdown-button.open {
-	background-color: #FFFFFF33;
+	color: #FFFFFF;
 }
 
 .dropdown-button img {
@@ -2540,17 +2591,18 @@ fold-row {
 	flex-direction: row;
 	align-items: center;
 	gap: 10dp;
-	height: 36dp;
-	padding: 0dp 8dp;
-	border: 1dp #FFFFFF00;
-	font-size: 20dp;
-	color: #F2F4F5;
+	height: 42dp;
+	padding: 0dp 14dp;
+	font-size: 22dp;
+	color: #C3CACF;
 	white-space: nowrap;
-	transition: background-color border-color 0.12s quadratic-out;
+	transition: background-color color 0.12s quadratic-out;
+	margin: 0dp -14dp;
+	justify-content: space-between;
 }
 
 .labelled-toggle:hover {
-	background-color: #FFFFFF0A;
+	background-color: #FFFFFF14;
 }
 
 .labelled-toggle:hover .toggle {
@@ -2567,8 +2619,16 @@ fold-row {
 }
 
 .labelled-toggle.focused {
-	border-color: #F2F4F5;
-	background-color: #FFFFFF14;
+	background-color: #F2F4F5;
+	color: #0F1316;
+}
+
+.labelled-toggle.focused .toggle {
+	background-color: #0F131640;
+}
+
+.labelled-toggle.focused .toggle.on {
+	background-color: #1C86E0;
 }
 
 /* ---------------------------------------------------------------------

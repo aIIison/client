@@ -294,26 +294,6 @@ namespace p2sr::boards {
 			switch_side( m_watched[ m_watched_side ].m_path.c_str( ) );
 	}
 
-	bool Boards::watch_video( const char* map, std::int32_t row, std::int32_t runner ) {
-		map_board_t* board = enabled_board( map );
-		if( !board || !board->m_known || !m_sources.m_actions.m_open_url )
-			return false;
-
-		if( row < 0 || runner < 0 )
-			return false;
-
-		if( static_cast< std::size_t >( row ) >= board->m_entries.size( ) )
-			return false;
-
-		const leaderboard::board_entry_t& entry = board->m_entries[ static_cast< std::size_t >( row ) ];
-		char                              url[ 160 ];
-
-		if( !video_url( entry, static_cast< std::size_t >( runner ), url, sizeof( url ) ) )
-			return false;
-
-		return m_sources.m_actions.m_open_url( m_sources.m_actions.m_context, url );
-	}
-
 	void Boards::cancel_download( ) {
 		if( !downloading( ) )
 			return;

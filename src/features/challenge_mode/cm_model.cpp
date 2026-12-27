@@ -90,6 +90,21 @@ namespace p2sr::cm {
 		       map.m_chapter == cm_chapters[ chapter ].m_number;
 	}
 
+	timer::comparison_t next_raced( timer::comparison_t from, std::int32_t direction ) noexcept {
+		// in the order the screens show them.
+		constexpr timer::comparison_t raced[]{ timer::comparison_t::personal_best, timer::comparison_t::world_record,
+			                                   timer::comparison_t::best_segments };
+		constexpr auto                count = static_cast< std::int32_t >( std::size( raced ) );
+
+		std::int32_t at = direction > 0 ? -1 : count;
+		for( std::int32_t index = 0; index < count; ++index ) {
+			if( raced[ index ] == from )
+				at = index;
+		}
+
+		return raced[ ( at + direction + count ) % count ];
+	}
+
 	void format_subtitle( std::size_t chapter, const char* search, std::size_t matches, char* buffer,
 	                      std::size_t size ) noexcept {
 		// a search says how many it found.
@@ -151,11 +166,15 @@ namespace p2sr::cm {
 			const std::int32_t    pb    = stats.m_pb_ticks;
 
 			row.m_has_pb = pb != no_time;
-			display::format_number( stats.m_attempts, row.m_attempts, sizeof( row.m_attempts ) );
 			display::format_time( pb, row.m_pb, sizeof( row.m_pb ) );
 			display::format_time( entry.m_world_record_ticks, row.m_world_record, sizeof( row.m_world_record ) );
 			row.m_has_gap = display::format_gap( pb, entry.m_world_record_ticks, row.m_gap, sizeof( row.m_gap ),
 			                                     row.m_gap_behind );
+
+			if( entry.m_rank > 0 )
+				display::format_rank( entry.m_rank, row.m_rank, sizeof( row.m_rank ) );
+			else
+				copy_text( row.m_rank, display::missing_text );
 		}
 
 		return count;

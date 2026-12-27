@@ -162,6 +162,14 @@ namespace p2sr {
 	}
 
 	clip_planes_t ui_clip_planes( const RECT& area, const D3DMATRIX& projection ) noexcept {
+		// nothing is inside: every side turns everything away.
+		if( area.left >= area.right || area.top >= area.bottom ) {
+			clip_planes_t none{ };
+			none.fill( { 0.0f, 0.0f, 0.0f, -1.0f } );
+
+			return none;
+		}
+
 		using point_t = std::array< float, 3 >;
 
 		// a point's x, y and w after the vertex shader.
@@ -204,6 +212,60 @@ namespace p2sr {
 		}
 
 		return planes;
+	}
+
+	std::optional< soft_box_t > soft_box( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices ) {
+		if( vertices.size( ) != 4 || indices.size( ) != 6 )
+			return std::nullopt;
+
+		// the box.
+		const Rml::Vertex& first = vertices[ 0 ];
+		Rml::Vector2f      low   = first.position;
+		Rml::Vector2f      high  = first.position;
+
+		for( const Rml::Vertex& vertex : vertices ) {
+			low  = Rml::Math::Min( low, vertex.position );
+			high = Rml::Math::Max( high, vertex.position );
+		}
+
+		// one colour, no picture, and a corner of the box at every vertex.
+		for( const Rml::Vertex& vertex : vertices ) {
+			const Rml::Vector2f at     = vertex.position;
+			const bool          corner = ( at.x == low.x || at.x == high.x ) && ( at.y == low.y || at.y == high.y );
+
+			if( !corner || vertex.colour != first.colour || vertex.tex_coord != first.tex_coord )
+				return std::nullopt;
+		}
+
+		// a line thinner than a pixel keeps its middle.
+		const Rml::Vector2f inset = Rml::Math::Min( ( high - low ) * 0.5f, Rml::Vector2f( 0.5f ) );
+		const Rml::Vector2f outset( 0.5f );
+
+		const auto corners = []( Rml::Vector2f from, Rml::Vector2f to ) {
+			return std::array< Rml::Vector2f, 4 >{ from, { to.x, from.y }, to, { from.x, to.y } };
+		};
+
+		const std::array< Rml::Vector2f, 4 > inner = corners( low + inset, high - inset );
+		const std::array< Rml::Vector2f, 4 > outer = corners( low - outset, high + outset );
+
+		soft_box_t box{ };
+		for( std::size_t corner = 0; corner < inner.size( ); ++corner ) {
+			box.m_vertices[ corner ]     = { inner[ corner ], first.colour, first.tex_coord };
+			box.m_vertices[ corner + 4 ] = { outer[ corner ], Rml::ColourbPremultiplied( 0, 0 ), first.tex_coord };
+		}
+
+		// the inside, then a strip along each side.
+		box.m_indices   = { 0, 1, 2, 0, 2, 3 };
+		std::size_t end = 6;
+
+		for( int side = 0; side < 4; ++side ) {
+			const int next = ( side + 1 ) % 4;
+
+			for( const int index : { side, side + 4, next + 4, side, next + 4, next } )
+				box.m_indices[ end++ ] = index;
+		}
+
+		return box;
 	}
 
 	// -- the device --
@@ -443,9 +505,7 @@ namespace p2sr {
 		if( !m_device || vertices.empty( ) || indices.empty( ) )
 			return 0;
 
-		auto geometry            = std::make_unique< geometry_t >( );
-		geometry->m_vertex_count = static_cast< UINT >( vertices.size( ) );
-		geometry->m_triangles    = static_cast< UINT >( indices.size( ) / 3 );
+		auto geometry = std::make_unique< geometry_t >( );
 
 		// how far it reaches.
 		geometry->m_left = geometry->m_right = vertices[ 0 ].position.x;
@@ -453,6 +513,15 @@ namespace p2sr {
 
 		for( const Rml::Vertex& vertex : vertices )
 			geometry->add( vertex.position );
+
+		const std::optional< soft_box_t > soft = soft_box( vertices, indices );
+		if( soft ) {
+			vertices = { soft->m_vertices.data( ), soft->m_vertices.size( ) };
+			indices  = { soft->m_indices.data( ), soft->m_indices.size( ) };
+		}
+
+		geometry->m_vertex_count = static_cast< UINT >( vertices.size( ) );
+		geometry->m_triangles    = static_cast< UINT >( indices.size( ) / 3 );
 
 		// a buffer for the vertices and one for the indices.
 		const UINT vertex_bytes = static_cast< UINT >( vertices.size( ) * sizeof( ui_vertex_t ) );

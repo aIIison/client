@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 namespace p2sr {
 	// one vertex as the fixed-function pipeline reads it.
@@ -51,6 +52,16 @@ namespace p2sr {
 	// inside the area, however it is turned.
 	using clip_planes_t = std::array< std::array< float, 4 >, 4 >;
 	clip_planes_t ui_clip_planes( const RECT& area, const D3DMATRIX& projection ) noexcept;
+
+	// a plain box whose edges fade over one pixel, so they stay smooth on a tilted element. on whole pixels it covers
+	// exactly the pixels the plain box did.
+	struct soft_box_t {
+		std::array< Rml::Vertex, 8 > m_vertices;  // the box half a pixel smaller, then half a pixel larger and unseen
+		std::array< int, 30 >        m_indices;
+	};
+
+	// nothing for any other shape: a picture, text, a border or a gradient.
+	std::optional< soft_box_t > soft_box( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices );
 
 	// RmlUi's render interface on a D3D9 device: on DXVK in the game, on the system's D3D9 in ui_sandbox. its few
 	// small shaders are precompiled into ui_shaders.h from shaders/ui.hlsl. buffers and textures live in the managed

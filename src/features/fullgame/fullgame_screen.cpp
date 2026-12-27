@@ -41,7 +41,6 @@ namespace p2sr::fullgame {
 		    { "demos", ui_value_t::integer, offsetof( board_row_t, m_demos ), 0 },
 		    { "demos_note", ui_value_t::text, offsetof( board_row_t, m_demos_note ),
 		      sizeof( board_row_t::m_demos_note ) },
-		    { "has_video", ui_value_t::toggle, offsetof( board_row_t, m_has_video ), 0 },
 		};
 
 		const ui_field_t window_fields[]{
@@ -197,7 +196,6 @@ namespace p2sr::fullgame {
 		// the Board tab's.
 		bind.event< &FullgameScreen::pick_tab >( "board" );
 		bind.event< &FullgameScreen::watch_run >( "watch_run" );
-		bind.event< &FullgameScreen::watch_video >( "watch_video" );
 		bind.event< &FullgameScreen::practise_run >( "practise_run" );
 		bind.event< &FullgameScreen::scroll_board >( "scroll_board" );
 		bind.event< &FullgameScreen::practise_partner >( "practise_partner" );

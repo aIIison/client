@@ -43,8 +43,6 @@ namespace p2sr::cm {
 		    { "place", ui_value_t::integer, offsetof( finish_board_row_t, m_place ), 0 },
 		    { "runner_has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_demo[ 0 ] ), 0 },
 		    { "partner_has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_demo[ 1 ] ), 0 },
-		    { "runner_has_video", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_video[ 0 ] ), 0 },
-		    { "partner_has_video", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_runner_video[ 1 ] ), 0 },
 		};
 	}
 
@@ -79,7 +77,8 @@ namespace p2sr::cm {
 
 		bind.list( "levels", chamber_row_fields, m_levels.data( ), m_level_count );
 		bind.list( "chapters", choice_fields, &m_choice, m_choice_count );
-		bind.list( "compare_rows", choice_fields, &m_compare_row, m_compare_count );
+		bind.value( "comparison", m_comparison );
+		bind.value( "picked_run", m_picked_run );
 		bind.list( "board_rows", board_fields, m_board_rows.data( ), m_board_count );
 		bind.list( "bars", spark_fields, m_spark.data( ), m_spark_count );
 
@@ -162,8 +161,8 @@ namespace p2sr::cm {
 
 		Dropdown::source_t dropdown{ };
 		dropdown.m_context = this;
-		dropdown.m_fill    = member_callback< &CmFinishScreen::fill_dropdown >;
-		dropdown.m_pick    = member_callback< &CmFinishScreen::pick_dropdown >;
+		dropdown.m_fill    = member_callback< &CmFinishScreen::fill_chapters >;
+		dropdown.m_pick    = member_callback< &CmFinishScreen::pick_chapter >;
 		bind.also( m_dropdown.bind( *m_sources.m_ui, m_model, dropdown ) );
 
 		// the level select.
@@ -176,6 +175,7 @@ namespace p2sr::cm {
 
 		// the board and the splits.
 		bind.event< &CmFinishScreen::set_board_tab >( "tab" );
+		bind.event< &CmFinishScreen::choose_comparison >( "compare_with" );
 		bind.event< &CmFinishScreen::pick_split >( "pick_split" );
 		bind.event< &CmFinishScreen::pick_board >( "pick_board" );
 		bind.event< &CmFinishScreen::toggle_friends >( "friends" );
@@ -184,7 +184,6 @@ namespace p2sr::cm {
 
 		// a run on the board, and which of its runners.
 		bind.event( "watch_board", member_callback< &CmFinishScreen::watch_board_event > );
-		bind.event( "video_board", member_callback< &CmFinishScreen::video_board_event > );
 	}
 
 	void CmFinishScreen::toggle_details( ) {
@@ -230,13 +229,5 @@ namespace p2sr::cm {
 		argument_number( arguments, count, runner, 1 );
 		pick_board( place );
 		act_on_column( runner );
-	}
-
-	// video_board(place, runner).
-	void CmFinishScreen::video_board_event( const char* const* arguments, std::size_t count ) {
-		std::int32_t place{ };
-		std::int32_t runner{ };
-		if( argument_number( arguments, count, place ) && argument_number( arguments, count, runner, 1 ) )
-			video_board( place, runner );
 	}
 }

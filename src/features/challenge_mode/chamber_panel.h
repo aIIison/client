@@ -6,7 +6,6 @@
 #include "boards/board_panel.h"
 #include "cm_model.h"
 #include "config.h"
-#include "elements/dropdown.h"
 #include "feature_table.h"
 #include "store.h"
 #include "ui.h"
@@ -53,10 +52,9 @@ namespace p2sr::cm {
 		// panel.m_first on, which it keeps (clamped); null hides the Board tab.
 		void ( *m_board_panel )( void* context, const char* map, boards::board_panel_t& panel );
 
-		// Watch and Watch video on a place of that board (a row's m_entry),
+		// Watch on a place of that board (a row's m_entry),
 		// and stopping a download; false when it can't.
 		bool ( *m_watch_run )( void* context, const char* map, std::int32_t row, std::int32_t runner );
-		bool ( *m_watch_video )( void* context, const char* map, std::int32_t row, std::int32_t runner );
 		void ( *m_cancel_download )( void* context );
 
 		// Compare against this run on a place of that board: the
@@ -101,7 +99,6 @@ namespace p2sr::cm {
 	enum class toggle_t : std::int32_t {
 		pb_ghost,
 		auto_restart,
-		record_demo,
 		count
 	};
 
@@ -119,7 +116,6 @@ namespace p2sr::cm {
 		compare,
 		ghost,
 		auto_restart,
-		record_demo,
 		board_row,
 	};
 
@@ -129,8 +125,6 @@ namespace p2sr::cm {
 		compare,
 		watch,          // the first runner's demo
 		watch_partner,  // a coop run's second runner's demo
-		video,          // the first runner's video
-		video_partner,  // a coop run's second runner's video
 		count
 	};
 
@@ -204,7 +198,7 @@ namespace p2sr::cm {
 		// panel has the focus, the arrows, Enter, Space and Escape are its too; otherwise Escape stops a download.
 		bool key( std::int32_t key, bool shift = false );
 
-		// closes the dropdown, as the screen closes.
+		// lets go of the runners' pictures, as the screen closes.
 		void close( );
 
 		void toggle( toggle_t which );
@@ -215,7 +209,6 @@ namespace p2sr::cm {
 
 		// a row's buttons, on a place of the board (a row's m_entry).
 		bool watch_run( std::int32_t row, std::int32_t runner );
-		bool watch_video( std::int32_t row, std::int32_t runner );
 		bool compare_run( std::int32_t row );
 
 		// My PB and WR: the board's list scrolls to the player's
@@ -225,12 +218,11 @@ namespace p2sr::cm {
 		// the list scrolled: the row window binds the places from first on.
 		void show_window( std::int32_t first );
 
-		// picks the comparison's entry (in the setting's order), as the
-		// dropdown does; false without the setting or for a bad index.
-		bool choose_comparison( std::size_t index );
+		// what the splits and the ghost race: the timer's comparison setting; false without it.
+		bool choose_comparison( timer::comparison_t comparison );
 
-		// C: vs WR from vs PB, else vs PB.
-		bool flip_comparison( );
+		// R and the arrows: the next or the previous of PB, WR and golds.
+		void step_comparison( std::int32_t direction );
 
 		// the keyboard focus; none gives the keys back to the screen.
 		panel_focus_t focus( ) const noexcept {
@@ -268,15 +260,13 @@ namespace p2sr::cm {
 			return m_toggles[ static_cast< std::size_t >( which ) ];
 		}
 
-		// "Compare against": the timer's comparison setting as the dropdown
-		// shows it; "" without the setting (no config, no timer).
-		const char* comparison_text( ) const noexcept {
-			return m_compare_count ? m_compare.m_value : "";
+		// only while there is a timer's setting to read.
+		bool has_comparison( ) const noexcept {
+			return m_has_comparison;
 		}
 
-		// the dropdown; its owner is the setting.
-		Dropdown& dropdown( ) noexcept {
-			return m_dropdown;
+		timer::comparison_t comparison( ) const noexcept {
+			return static_cast< timer::comparison_t >( m_comparison );
 		}
 
 	private:
@@ -286,11 +276,6 @@ namespace p2sr::cm {
 		void bind_board( model_binder_t& bind );
 		void bind_events( model_binder_t& bind );
 
-		// Compare against's dropdown.
-		bool fill_comparisons( std::int32_t owner, Dropdown& list );
-		void step_comparison( std::int32_t direction );
-		void pick_comparison( std::int32_t owner, std::size_t index );
-
 		// what the events with arguments of their own do.
 		void compare_with( std::int32_t entry );
 		void toggle_event( std::int32_t which );
@@ -299,7 +284,6 @@ namespace p2sr::cm {
 		void panel_jump_to( std::int32_t wr );
 		void cancel_download( );
 		void watch_run_event( const char* const* arguments, std::size_t count );
-		void watch_video_event( const char* const* arguments, std::size_t count );
 
 		void build( );
 		void build_board( );
@@ -320,7 +304,7 @@ namespace p2sr::cm {
 
 		// the run settings that can change, the focus's stops after the
 		// board's places. returns how many.
-		std::size_t setting_stops( std::array< std::int32_t, 4 >& stops ) const;
+		std::size_t setting_stops( std::array< std::int32_t, 3 >& stops ) const;
 
 		// steps the focus along its stops; past either end it leaves the
 		// panel when leave, else stays.
@@ -348,7 +332,6 @@ namespace p2sr::cm {
 		void         notice( const char* text );
 
 		// the comparison setting's info and id; null without it.
-		const setting_info_t* comparison_setting( setting_id_t& setting ) const;
 
 		sources_t     m_sources{ };
 		ui_model_t    m_model{ invalid_model };
@@ -375,9 +358,8 @@ namespace p2sr::cm {
 		std::size_t                  m_window_count{ 1 };
 		bool                         m_fresh{ true };  // the board opens anew: around the player's place
 		std::vector< std::uint64_t > m_friends;        // sorted; read as the board opens
-		choice_row_t                 m_compare{ };
-		std::size_t                  m_compare_count{ };  // 1 while the setting exists
-		Dropdown                     m_dropdown;
+		std::int32_t                 m_comparison{ };      // a timer::comparison_t
+		bool                         m_has_comparison{ };  // while the setting exists
 		AvatarCache                  m_avatars;  // the board's runners' pictures, while the board shows
 	};
 }

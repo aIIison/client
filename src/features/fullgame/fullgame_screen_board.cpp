@@ -216,16 +216,6 @@ namespace p2sr::fullgame {
 		return start_fetch( row, after_fetch_t::watch );
 	}
 
-	bool FullgameScreen::watch_video( std::int32_t row ) {
-		const speedrun::run_t* run = row_run( row );
-		if( !run || run->m_videos.empty( ) || !m_sources.m_actions.m_open_url )
-			return false;
-
-		const fullgame_actions_t& actions = m_sources.m_actions;
-
-		return actions.m_open_url( actions.m_context, run->m_videos.front( ).c_str( ) );
-	}
-
 	bool FullgameScreen::practise_run( std::int32_t row ) {
 		return m_board.m_can_practise_run && start_fetch( row, after_fetch_t::practise );
 	}

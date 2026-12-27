@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -263,7 +264,7 @@ namespace p2sr::tests {
 			const RECT      area{ 200, 100, 600, 700 };
 
 			// whether a point is on the side that stays of all four.
-			const auto inside = [ &area ]( const D3DMATRIX& matrix, float x, float y ) {
+			const auto inside = []( const RECT& area, const D3DMATRIX& matrix, float x, float y ) {
 				const float clip_x = x * matrix._11 + y * matrix._21 + matrix._41;
 				const float clip_y = x * matrix._12 + y * matrix._22 + matrix._42;
 				const float clip_w = x * matrix._14 + y * matrix._24 + matrix._44;
@@ -281,15 +282,37 @@ namespace p2sr::tests {
 			const D3DMATRIX matrices[]{ projection, ui_transformed_projection( turned, projection ) };
 
 			for( const D3DMATRIX& matrix : matrices ) {
-				const bool kept = inside( matrix, 201.0f, 101.0f ) && inside( matrix, 599.0f, 699.0f );
-				const bool cut  = !inside( matrix, 199.0f, 400.0f ) && !inside( matrix, 601.0f, 400.0f ) &&
-				                 !inside( matrix, 400.0f, 99.0f ) && !inside( matrix, 400.0f, 701.0f );
+				const bool kept = inside( area, matrix, 201.0f, 101.0f ) && inside( area, matrix, 599.0f, 699.0f );
+				const bool cut  = !inside( area, matrix, 199.0f, 400.0f ) && !inside( area, matrix, 601.0f, 400.0f ) &&
+				                 !inside( area, matrix, 400.0f, 99.0f ) && !inside( area, matrix, 400.0f, 701.0f );
 
-				if( !kept || !cut )
+				// a list's row scrolled out of view: nothing is left of it.
+				const RECT outside{ 200, 300, 600, 100 };
+				const bool gone = !inside( outside, matrix, 400.0f, 200.0f );
+
+				if( !kept || !cut || !gone )
 					return false;
 			}
 
 			return true;
+		}
+
+		// a plain box gets its soft edge half a pixel to each side; a picture stays as it is.
+		bool test_soft_box( ) {
+			const Rml::ColourbPremultiplied white( 255, 255 );
+			const int                       indices[]{ 0, 3, 1, 1, 3, 2 };
+			Rml::Vertex                     plain[]{ { { 10, 20 }, white, { } },
+			                                         { { 60, 20 }, white, { } },
+			                                         { { 60, 21 }, white, { } },
+			                                         { { 10, 21 }, white, { } } };
+
+			const std::optional< soft_box_t > box = soft_box( { plain, 4 }, { indices, 6 } );
+			plain[ 2 ].tex_coord                  = { 1.0f, 1.0f };
+
+			return box && box->m_vertices[ 0 ].position == Rml::Vector2f( 10.5f, 20.5f ) &&
+			       box->m_vertices[ 6 ].position == Rml::Vector2f( 60.5f, 21.5f ) &&
+			       box->m_vertices[ 0 ].colour == white && box->m_vertices[ 6 ].colour.alpha == 0 &&
+			       !soft_box( { plain, 4 }, { indices, 6 } );
 		}
 
 		bool test_premultiply( ) {
@@ -432,6 +455,7 @@ namespace p2sr::tests {
 		    { "ui projection", test_projection },
 		    { "ui transform projection", test_transform_projection },
 		    { "ui clip planes", test_clip_planes },
+		    { "ui soft box", test_soft_box },
 		    { "ui colour", test_colour },
 		    { "ui world label order", test_label_order },
 		};

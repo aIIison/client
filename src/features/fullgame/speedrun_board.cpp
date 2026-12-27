@@ -106,20 +106,6 @@ namespace p2sr::speedrun {
 			return true;
 		}
 
-		// the video links that aren't empty.
-		void read_videos( const json::value_t& value, std::vector< std::string >& uris ) {
-			const json::value_t* videos = json::member( value, "videos" );
-			const json::value_t* links  = videos ? json::member( *videos, "links" ) : nullptr;
-			if( !links )
-				return;
-
-			for( const json::value_t& link : links->m_items ) {
-				std::string uri = json::text( link, "uri" );
-				if( !uri.empty( ) )
-					uris.push_back( std::move( uri ) );
-			}
-		}
-
 		// the time a run is ranked by, in milliseconds; negative without one.
 		std::int64_t primary_time( const json::value_t& run ) {
 			const json::value_t* times   = json::member( run, "times" );
@@ -159,7 +145,6 @@ namespace p2sr::speedrun {
 			if( run.m_time_ms < 0 )
 				return false;
 
-			read_videos( value, run.m_videos );
 
 			// and it has at least one runner.
 			const json::value_t* players = json::member( value, "players" );

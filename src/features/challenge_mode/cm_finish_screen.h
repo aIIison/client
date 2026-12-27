@@ -1,5 +1,7 @@
 #pragma once
 
+#include "elements/dropdown.h"
+
 #include "chamber_panel.h"
 #include "cm_finish.h"
 #include "cm_finish_board.h"
@@ -221,8 +223,6 @@ namespace p2sr::cm {
 			return m_run_rank;
 		}
 
-		// a board run's player's video.
-		void video_board( std::int32_t place, std::int32_t runner );
 
 		// where Watch's demo goes back to once it has ended: the screen the
 		// session started from, set at each start from a chamber list and
@@ -261,10 +261,9 @@ namespace p2sr::cm {
 		void load_level( std::int32_t index );
 		void select_action( std::int32_t action );
 		void watch_board_event( const char* const* arguments, std::size_t count );
-		void video_board_event( const char* const* arguments, std::size_t count );
 
-		bool fill_dropdown( std::int32_t owner, Dropdown& list );
-		void pick_dropdown( std::int32_t owner, std::size_t index );
+		bool fill_chapters( std::int32_t owner, Dropdown& list );
+		void pick_chapter( std::int32_t owner, std::size_t index );
 
 		// open( )'s steps.
 		void show_finish( const finish_view_t& view, bool can_watch );
@@ -309,10 +308,6 @@ namespace p2sr::cm {
 
 		// a board place's row while bound; null outside the window.
 		const finish_board_row_t* bound_place( std::int32_t place ) const noexcept;
-
-		// the dropdowns' owners: the level select's chapter, the Splits tab's comparison.
-		static constexpr std::int32_t chapter_owner = 0;
-		static constexpr std::int32_t compare_owner = 1;
 
 		// what leave( ) does at the menu: a chamber to start (an index into
 		// cm_maps), or one of these.
@@ -365,7 +360,7 @@ namespace p2sr::cm {
 		std::array< chamber_row_t, max_rows > m_levels{ };
 		std::size_t                           m_level_count{ };
 		Dropdown                              m_dropdown;
-		choice_row_t                          m_choice{ chapter_owner, { }, 0 };
+		choice_row_t                          m_choice{ };
 		std::size_t                           m_choice_count{ 1 };
 
 		// the summary and the splits.
@@ -374,8 +369,7 @@ namespace p2sr::cm {
 		bool         m_details{ };
 		std::int32_t m_split_cursor{ };
 		std::int32_t m_comparison{ };  // a timer::comparison_t
-		choice_row_t m_compare_row{ compare_owner, { }, 0 };
-		std::size_t  m_compare_count{ 1 };
+		bool         m_picked_run{ };      // the timer races a run picked on the board
 		bool         m_compare_turned{ };  // flips with each pick, so the columns fade in again
 
 		// the board, and how it is shown.

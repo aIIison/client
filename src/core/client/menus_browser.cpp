@@ -65,7 +65,6 @@ namespace p2sr {
 		actions.m_board_pending   = boards_callback< &boards::Boards::pending >;
 		actions.m_board_hold      = menus_callback< &MenusPart::hold_boards >;
 		actions.m_watch_run       = boards_callback< &boards::Boards::watch >;
-		actions.m_watch_video     = boards_callback< &boards::Boards::watch_video >;
 		actions.m_cancel_download = boards_callback< &boards::Boards::cancel_download >;
 		actions.m_avatar          = lobby_callback< &MatchLobby::avatar >;
 

@@ -46,10 +46,10 @@ namespace p2sr::tests {
 			if( !parse_board( body.data( ), body.size( ), runs ) || runs.size( ) != 5 )
 				return false;
 
-			// the record: two users, two videos, the demos linked in the comment.
+			// the record: two users, the demos linked in the comment.
 			const run_t& first = runs[ 0 ];
 			if( first.m_place != 1 || first.m_id != "yow3q00z" || first.m_time_ms != 1500150 ||
-			    first.m_date != "2026-12-17" || first.m_videos.size( ) != 2 )
+			    first.m_date != "2026-12-17" )
 				return false;
 
 			if( first.m_runners.size( ) != 2 || !runner_is( first.m_runners[ 0 ], "Led_Astray", false ) ||
@@ -101,7 +101,7 @@ namespace p2sr::tests {
 
 			// an old run: whole seconds, no date, its runners embedded in it.
 			return run.m_id == "9me610z7" && run.m_place == 0 && run.m_time_ms == 2295000 && run.m_date.empty( ) &&
-			       run.m_videos.size( ) == 1 && run.m_runners.size( ) == 2 &&
+			       run.m_runners.size( ) == 2 &&
 			       runner_is( run.m_runners[ 0 ], "Whac", true ) && runner_is( run.m_runners[ 1 ], "Sweeney", true );
 		}
 

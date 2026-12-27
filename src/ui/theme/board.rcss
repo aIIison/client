@@ -10,33 +10,27 @@
    every place, and each bound row sits in it at its own place, so a row
    the window binds again is laid out alone. */
 
-/* Compare against this run: the compared row and its button take
-   the accent, fading in and out rather than switching. */
+/* the run the splits race takes the accent on its button. */
 .board-row {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 32dp;
-	padding: 0dp 8dp;
+	height: 37dp;
+	padding: 0dp 14dp;
 	gap: 8dp;
-	border-width: 1dp;
-	border-color: #FFFFFF00;
-	font-size: 20dp;
+	font-size: 22dp;
 	color: #C3CACF;
-	transition: background-color border-color 0.12s quadratic-out;
+	transition: background-color 0.12s quadratic-out;
 }
 
 .board-row:hover {
-	background-color: #FFFFFF0A;
+	background-color: #FFFFFF14;
 }
 
 .board-row.you {
 	background-color: #FFFFFF26;
 	color: #F2F4F5;
-}
-
-.board-row.compared {
-	border-color: #6DBEFF59;
+	font-weight: 600;
 }
 
 .board-rows {
@@ -46,13 +40,13 @@
 
 /* a placed row is a layout boundary (p2sr-layout-boundary): its size
    never depends on what is in it, nor on its place, so moving it lays
-   nothing out. 34dp is the pitch row-window counts with. */
+   nothing out. 37dp is the pitch row-window counts with. */
 .board-rows .board-row {
 	position: absolute;
 	top: 0dp;
 	left: 0dp;
 	width: 100%;
-	height: 34dp;
+	height: 37dp;
 	box-sizing: border-box;
 }
 
@@ -72,20 +66,15 @@
 
 /* a board's tools above its list: My PB and WR jump there. */
 .board-tool {
-	padding: 0dp 10dp;
+	padding: 0dp 8dp;
 	line-height: 32dp;
 	font-size: 20dp;
 	color: #C3CACF;
 	transition: color background-color opacity 0.12s quadratic-out;
 }
 
-.board-tool.jump {
-	background-color: #FFFFFF0A;
-	font-weight: 600;
-}
-
 .board-tool:hover {
-	background-color: #FFFFFF0D;
+	background-color: #FFFFFF14;
 	color: #F2F4F5;
 }
 
@@ -98,14 +87,15 @@
 }
 
 .board-row .list-time {
-	flex-basis: 56dp;
+	flex-basis: 80dp;
 }
 
-/* room for "#999" in the mono face. */
+/* room for "#9999". */
 .board-rank {
-	width: 36dp;
+	width: 56dp;
 	flex-shrink: 0;
 	color: #9AA4AB;
+	font-weight: 600;
 }
 
 .board-name {
@@ -122,6 +112,29 @@
    the columns line up. */
 .board-buttons {
 	gap: 4dp;
+}
+
+/* Compare and Video wait for the row to be pointed at: the board stays a
+   list of names and times. */
+.board-row .on-row {
+	opacity: 0;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.board-row:hover .on-row,
+.board-row.focused .on-row,
+.board-row.compared .on-row {
+	opacity: 1;
+}
+
+/* a coop player's buttons cover the end of their name, which has the whole
+   room until then. */
+.board-player .icon-slots.on-row {
+	position: absolute;
+	top: -5dp;
+	right: 0dp;
+	padding: 5dp 4dp;
+	background-color: #171C20;
 }
 
 /* a coop run: one line, its two players side by side, each with
@@ -144,22 +157,23 @@
 	align-items: center;
 	flex: 1 1 0dp;
 	min-width: 0dp;
-	gap: 6dp;
+	gap: 10dp;
 	color: #F2F4F5;
+	position: relative;
 }
 
 /* a runner's Steam picture: a neutral square, in the player's
    colour in a coop run, until the picture loads and fades in over it. */
 .board-avatar {
 	position: relative;
-	flex: 0 0 18dp;
-	width: 18dp;
-	height: 18dp;
+	flex: 0 0 24dp;
+	width: 24dp;
+	height: 24dp;
 }
 
 .avatar-pic {
-	width: 18dp;
-	height: 18dp;
+	width: 24dp;
+	height: 24dp;
 	overflow: hidden;
 	background-color: #FFFFFF1A;
 }
@@ -237,6 +251,5 @@
 
 /* the keyboard's row (the panel's focus, the finish screen's cursor). */
 .board-row.focused {
-	border-color: #F2F4F5;
-	background-color: #FFFFFF14;
+	background-color: #FFFFFF33;
 }

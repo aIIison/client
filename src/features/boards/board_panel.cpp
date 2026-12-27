@@ -14,23 +14,6 @@
 
 namespace p2sr::boards {
 	namespace {
-		bool id_character( char character ) noexcept {
-			return letter_or_digit( character ) || character == '_' || character == '-';
-		}
-
-		// a video id: id characters up to the end or to stop. returns its length, 0 when it isn't one.
-		std::size_t id_length( const char* text, char stop ) noexcept {
-			std::size_t length{ };
-			while( text[ length ] && text[ length ] != stop ) {
-				if( !id_character( text[ length ] ) )
-					return 0;
-
-				++length;
-			}
-
-			return length;
-		}
-
 		bool run_by( const leaderboard::board_entry_t& entry, const char* profile ) noexcept {
 			for( std::int32_t runner = 0; runner < entry.m_runner_count && runner < 2; ++runner ) {
 				if( std::strcmp( entry.m_runners[ runner ].m_profile, profile ) == 0 )
@@ -63,14 +46,11 @@ namespace p2sr::boards {
 			row.m_ticks = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
 			display::format_time( row.m_ticks, row.m_time, sizeof( row.m_time ) );
 
-			// what each runner has: a demo, a video, a Steam account.
-			char url[ 160 ];
-
+			// what each runner has: a demo, a Steam account.
 			for( std::size_t runner = 0; runner < 2; ++runner ) {
 				const leaderboard::runner_t& who = entry.m_runners[ runner ];
 				copy_text( row.m_runners[ runner ], who.m_name );
 				row.m_has_demo[ runner ]  = who.m_demo_id > 0;
-				row.m_has_video[ runner ] = video_url( entry, runner, url, sizeof( url ) );
 
 				if( static_cast< std::int32_t >( runner ) < entry.m_runner_count && all_digits( who.m_profile ) )
 					row.m_ids[ runner ] = std::strtoull( who.m_profile, nullptr, 10 );
@@ -136,48 +116,6 @@ namespace p2sr::boards {
 		}
 
 		return entry.m_runners[ 0 ].m_changelog_id > 0 ? &entry.m_runners[ 0 ] : nullptr;
-	}
-
-	bool video_url( const leaderboard::board_entry_t& entry, std::size_t runner, char* buffer,
-	                std::size_t size ) noexcept {
-		if( !buffer || size == 0 )
-			return false;
-
-		buffer[ 0 ] = '\0';
-
-		if( runner >= 2 || static_cast< std::int32_t >( runner ) >= entry.m_runner_count )
-			return false;
-
-		// a YouTube id, alone or with a start time: "F_VBWvTGH2M" or "F_VBWvTGH2M?start=23".
-		// "F_VBWvTGH2M" or "F_VBWvTGH2M?start=23".
-		const leaderboard::runner_t& who     = entry.m_runners[ runner ];
-		const char*                  youtube = who.m_youtube_id;
-
-		const std::size_t length = id_length( youtube, '?' );
-		if( length > 0 ) {
-			const char* rest = youtube + length;
-			if( rest[ 0 ] == '\0' ) {
-				std::snprintf( buffer, size, "https://www.youtube.com/watch?v=%.*s", static_cast< int >( length ),
-				               youtube );
-
-				return true;
-			}
-
-			if( std::strncmp( rest, "?start=", 7 ) == 0 && all_digits( rest + 7 ) ) {
-				std::snprintf( buffer, size, "https://www.youtube.com/watch?v=%.*s&t=%ss", static_cast< int >( length ),
-				               youtube, rest + 7 );
-
-				return true;
-			}
-		}
-
-		// no upload of their own: the video autorender made.
-		if( id_length( who.m_autorender_id, '\0' ) > 0 ) {
-			std::snprintf( buffer, size, "https://autorender.portal2.sr/videos/%s", who.m_autorender_id );
-			return true;
-		}
-
-		return false;
 	}
 
 	void format_rank( std::int32_t rank, std::size_t count, bool known_profile, char* buffer,

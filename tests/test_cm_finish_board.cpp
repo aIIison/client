@@ -306,7 +306,7 @@ namespace p2sr::tests {
 			return opened && record && picked && named;
 		}
 
-		// Doors' board: four runs of two players, the orange one with a demo and a video.
+		// Doors' board: four runs of two players, the orange one with a demo.
 		void set_doors_board( boards::Boards& boards ) {
 			std::vector< leaderboard::board_entry_t > entries;
 
@@ -318,7 +318,6 @@ namespace p2sr::tests {
 				copy_text( entry.m_runners[ 1 ].m_profile, ( "9" + std::to_string( rank ) ).c_str( ) );
 				copy_text( entry.m_runners[ 1 ].m_name, "Partner" );
 				entry.m_runners[ 1 ].m_demo_id = 600 + rank;
-				copy_text( entry.m_runners[ 1 ].m_youtube_id, "partnervid" );
 				entries.push_back( entry );
 			}
 
@@ -339,24 +338,16 @@ namespace p2sr::tests {
 			return static_cast< finish_coop_log_t* >( context )->m_boards->revision( );
 		}
 
-		bool finish_coop_video( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
-			const std::string asked = std::string( "video " ) + map + " " + std::to_string( row ) + " " +
-			                          std::to_string( runner );
-
-			return finish_action( &static_cast< finish_coop_log_t* >( context )->m_finish, asked.c_str( ) );
-		}
-
 		cm::cm_actions_t finish_coop_browser( finish_coop_log_t& log ) {
 			cm::cm_actions_t browser{ };
 			browser.m_context        = &log;
 			browser.m_board_panel    = finish_coop_panel;
 			browser.m_board_revision = finish_coop_revision;
-			browser.m_watch_video    = finish_coop_video;
 
 			return browser;
 		}
 
-		// a coop board on the finish screen: each player's Video passes that player.
+		// a coop board on the finish screen: each player's own demo shows.
 		bool test_cm_finish_coop_players( ) {
 			cm_store_t store;
 
@@ -395,15 +386,11 @@ namespace p2sr::tests {
 			const auto& rows  = screen.board_rows( );
 			const auto& first = rows[ row_window_slot( 1, static_cast< std::int32_t >( cm::max_finish_board_rows ) ) ];
 			const bool  shown = screen.board_total( ) == 5 && first.m_coop && first.m_entry == 0 &&
-			                   !first.m_has_runner_video[ 0 ] && first.m_has_runner_video[ 1 ];
+			                   first.m_runner_demo[ 0 ] == 501 && first.m_runner_demo[ 1 ] == 601;
 
-			// each player's video, by the run's place on the board.
-			screen.video_board( 2, 1 );
-			screen.video_board( 2, 0 );
-			const bool videos = screen.showing( ) && log.m_finish.m_log == "video mp_coop_doors 1 1;";
 			screen.remove( );
 
-			return all_checks( "finish coop players", { shown, videos } );
+			return shown;
 		}
 
 		// the chapter's chambers with the one just run, and Enter loading another or restarting it.
