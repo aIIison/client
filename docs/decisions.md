@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-27 · maintainer · No recoveries in challenge mode, and none tested on its routes
+**Decision:** the recorded partner's recoveries are for full runs alone. Challenge mode plays other, riskier routes, and a
+try that fails there is simply reset, so the partner doesn't have to save one.
+**Means:** recoveries stay off in challenge mode. How the partner copes with a late player or a death in a full run is
+judged on that run's own routes ([#2019](https://github.com/aIIison/client/issues/2019)), not on the challenge mode
+records. [#2113](https://github.com/aIIison/client/issues/2113), which listed challenge mode games that fail with a late
+player, is closed. The waits that challenge mode has today stay.
+
 ### 2026-12-27 · maintainer · A startup film covers the game's start
 **Decision:** a film plays when the client starts and when a restart switches instant savestates, never on a level's own
 loading screen. It has no loading bar, lasts as long as the game needs and ends inside the real menu or map, whose parts
