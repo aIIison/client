@@ -443,13 +443,23 @@ namespace p2sr::recorded_partner {
 		return false;
 	}
 
-	// what the runner holds, or put down elsewhere, stays theirs.
+	namespace {
+		// the run's runner still held what the partner picks up.
+		bool handed_over( const replay_demo_t& demo, const partner_outcome_t& pickup ) noexcept {
+			return std::any_of( demo.m_taken.begin( ), demo.m_taken.end( ), [ & ]( const demos::taken_t& taken ) {
+				return taken.m_entity == pickup.m_entity && taken.m_tick < pickup.m_tick &&
+				       ( taken.m_dropped < 0 || taken.m_dropped >= pickup.m_tick );
+			} );
+		}
+	}
+
+	// what the runner holds, or put down elsewhere, stays theirs, unless the run took it out of their hands there.
 	bool Replay::may_take( const partner_outcome_t& outcome, std::int32_t index, const vector_t& at ) const {
 		if( !recovers( ) )
 			return true;
 
 		if( holds( 1 - m_slot, index ) )
-			return false;
+			return handed_over( m_demo, outcome ) && apart( at, outcome.m_position ) <= match_reach;
 
 		if( !runner_had( index ) || apart( at, outcome.m_position ) <= match_reach )
 			return true;

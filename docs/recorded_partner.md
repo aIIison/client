@@ -464,7 +464,8 @@ it, as a moved object turns with the view instead of with what it touches. Where
 say where it was, it goes in front of P's eye, as far off as the run's (`held_in_front`). It is then turned as the
 run's was in its nearest packet on that side (`angles_at`): Rat Maze's cube comes out of the pair the other way round,
 passes under the laser 18 ticks later and has to send it to the catcher, which opens the exit door. An object P
-hands over stays in its hands until R takes it, and P never takes one out of R's.
+hands over stays in its hands until R takes it, and P never takes one out of R's, unless the run's P did
+(`handed_over`): there R still holds it at P's pickup in the demo, and ours is within `match_reach` of that place.
 
 **What it drops** is moved along the run's path, from the tick after the last packet in hand to its rest
 (`drops_from`), as our physics carries it on differently. Ours is the entity of the run's index when it is
@@ -758,7 +759,8 @@ that share its landing.
 - **One the player brings in the run** (`given_by_runner`, `brought`) is P's: put down within `own_reach` of where the
   run took it, it is put there for P, and further off P waits for it.
 - **What the player had in hand last is theirs** (`m_runners`), until P takes it from where the run took it, or it is gone.
-  P never moves it, never takes it, and goes on without it as with a carry that is done.
+  P never moves it, never takes it, and goes on without it as with a carry that is done. One the run's P took out of their
+  hands it takes there too ("What it holds").
 - **Its tries** are those of a fall: two, then two from an act of its further back, then P rests before the pickup, says "I
   can't go on from here", and tries once more after 30 s or when a portal comes up or moves. The next object from a
   dropper is no change: it came each time. They are counted at the pickup, and don't end while the object is lost.

@@ -574,6 +574,33 @@ namespace p2sr::tests {
 			       expect( rig.m_ends == 1 && rig.tries( ) == 0, "it goes back for what they hold" );
 		}
 
+		// how often it is given what the runner holds at a place, which the run's runner let go of at a tick.
+		std::size_t handed( std::int32_t dropped, const vector_t& at ) {
+			demos::taken_t theirs{ };
+			theirs.m_entity  = cube;
+			theirs.m_tick    = 620;
+			theirs.m_dropped = dropped;
+
+			replay_demo_t demo = cube_run( );
+			demo.m_taken       = { theirs };
+			cube_rig_t rig( demo );
+			rig.runner_takes( cube );
+			rig.m_entities[ cube ].m_position = at;
+			rig.play( 900 );
+
+			return rig.lines_with( "\"Use\"" );
+		}
+
+		// the run's partner took it out of their hands: so does ours, but not what they let go of before, nor elsewhere.
+		bool test_runner_hands_over( ) {
+			const vector_t far_off{ 900.0f, 900.0f, 0.0f };
+
+			return expect_number( static_cast< std::int32_t >( handed( taken + 1, lies_at ) ), 1, "it doesn't take what they hand over" ) &&
+			       expect( handed( -1, lies_at ) == 1, "it doesn't take what they never let go of" ) &&
+			       expect( handed( taken - 5, lies_at ) == 0, "it takes what they had put down by then" ) &&
+			       expect( handed( taken + 1, far_off ) == 0, "it takes it from far off" );
+		}
+
 		// they bring it to where it is picked up.
 		bool test_runner_brings( ) {
 			cube_rig_t rig;
@@ -1143,6 +1170,7 @@ namespace p2sr::tests {
 		    { "partner lost cube falls in step", test_falls_in_step },
 		    { "partner lost cube dropper button", test_dropper_button },
 		    { "partner lost cube runner has it", test_runner_has_it },
+		    { "partner lost cube runner hands over", test_runner_hands_over },
 		    { "partner lost cube runner took it", test_runner_took_it },
 		    { "partner lost cube waits on its way", test_waits_on_its_way },
 		    { "partner lost cube runner first", test_runner_first },
