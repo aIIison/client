@@ -653,6 +653,15 @@ namespace p2sr::tests {
 			       !fade.set( 1, false ) && !fade.set( 0, false );
 		}
 
+		// orange has just begun to fade out. a frame on the clock's same tick would still find it whole.
+		bool begin_fade_out( PlayerFade& fade ) {
+			if( !fade.set( 1, false ) )
+				return false;
+
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
+			return true;
+		}
+
 		// another tool's method in a model's table, or a game whose table is another: known only once a player fades.
 		bool test_fade_unknown_drawing( ) {
 			// of the player itself.
@@ -662,7 +671,7 @@ namespace p2sr::tests {
 			PlayerFade                    fade;
 			const char*                   problem{ };
 			client.m_entities[ 2 ].m_renderable = foreign.table( );
-			if( !install( fade, client, problem ) || !fade.set( 1, false ) )
+			if( !install( fade, client, problem ) || !begin_fade_out( fade ) )
 				return false;
 
 			const char* const said  = fade.frame( );
@@ -674,7 +683,7 @@ namespace p2sr::tests {
 			FakeClient hatted;
 			PlayerFade other;
 			hatted.m_hat.m_renderable = foreign.table( );
-			if( !install( other, hatted, problem ) || !other.set( 1, false ) )
+			if( !install( other, hatted, problem ) || !begin_fade_out( other ) )
 				return false;
 
 			const bool told = other.frame( ) && hatted.m_hat.m_renderable == foreign.table( );
