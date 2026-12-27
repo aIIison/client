@@ -1,5 +1,6 @@
 #include "relaunch.h"
 
+#include "relaunch_linux.h"
 #include "user_data.h"
 
 #include <fcntl.h>
@@ -98,21 +99,6 @@ namespace p2sr::os {
 			return entries;
 		}
 
-		// what the game has open closes with the exec, except 0 to 2, where it prints to. otherwise the new game would
-		// have the old one's files and ports, too, and hand them on with its own in the next restart.
-		void close_files_on_exec( ) noexcept {
-			constexpr unsigned int first{ 3 };
-			if( syscall( SYS_close_range, first, ~0u, CLOSE_RANGE_CLOEXEC ) == 0 )
-				return;
-
-			// a kernel before 5.11: one by one.
-			rlimit limit{ };
-			getrlimit( RLIMIT_NOFILE, &limit );
-
-			for( rlim_t file = first; file < limit.rlim_cur; ++file )
-				fcntl( static_cast< int >( file ), F_SETFD, FD_CLOEXEC );
-		}
-
 		// the child of the fork: becomes p2sr, or reports why not. only calls what is
 		// safe in a copy of a threaded process.
 		[[noreturn]] void become_boot( char* const* argv, char* const* envp, int report ) noexcept {
@@ -137,6 +123,19 @@ namespace p2sr::os {
 
 			return got == static_cast< ssize_t >( sizeof( error ) ) ? error : 0;
 		}
+	}
+
+	void close_files_on_exec( ) noexcept {
+		constexpr unsigned int first{ 3 };
+		if( syscall( SYS_close_range, first, ~0u, CLOSE_RANGE_CLOEXEC ) == 0 )
+			return;
+
+		// a kernel before 5.11: one by one.
+		rlimit limit{ };
+		getrlimit( RLIMIT_NOFILE, &limit );
+
+		for( rlim_t file = first; file < limit.rlim_cur; ++file )
+			fcntl( static_cast< int >( file ), F_SETFD, FD_CLOEXEC );
 	}
 
 	void remember_boot( const std::string& path, const std::string& command_line ) {
