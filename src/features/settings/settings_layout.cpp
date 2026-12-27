@@ -288,7 +288,6 @@ namespace p2sr::settings {
 		    { "interface_scale" },
 		    { "confirm_mode_switch", { }, "Confirm mode switches" },
 		    { "menu_cycle_pictures", { }, "Cycle chamber pictures" },
-		    { "startup_film" },
 		    { "startup_film_volume", slider },
 		};
 

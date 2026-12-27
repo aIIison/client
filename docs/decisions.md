@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-27 · maintainer · The startup film can't be turned off
+**Decision:** no setting or other way for players to have the client start without its film.
+**Means:** the switch in Settings is gone; the volume stays, down to silent. Only test runs (`-p2sr_test`) start without
+the film. This replaces the switch of "A startup film covers the game's start" below.
+
 ### 2026-12-27 · maintainer · No recoveries in challenge mode, and none tested on its routes
 **Decision:** the recorded partner's recoveries are for full runs alone. Challenge mode plays other, riskier routes, and a
 try that fails there is simply reset, so the partner doesn't have to save one.

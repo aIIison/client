@@ -63,7 +63,6 @@ if (-not $Game) {
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
 $logs = Join-Path $data 'logs'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
-if ($film) { Write-TestSettings $data @('startup_film = on', 'startup_film_volume = 0') }
 Initialize-TestConfig -UserData $data -FpsMax 60
 $scripts = @{}
 foreach ($name in 'default', 'instant', 'runs', 'asked') { $scripts[$name] = Join-Path $data "$name.cfg" }
@@ -100,6 +99,7 @@ Set-Content -LiteralPath $scripts.asked -Value ($asked -join "`n") -Encoding ASC
 # no start of this test may wait on the boot step's question: start 3's
 # answer, which start 1 and the restart's start (never asked) inherit.
 $answer = @{ P2SR_INSTANT_ANSWER = 'without' }
+if ($film) { $answer.P2SR_STARTUP_FILM = '1' }
 $markFile = Join-Path $data 'instant_savestates_ran'
 
 # every p2sr.exe of this build: the restarts' too. The build is this
