@@ -319,6 +319,7 @@ them (`Replay::watch_ties`, `standing_tie`) and test them.
 | R's own pair | R, so it has no sync | P's portal placed over one of its two; a pair P never ends isn't a thing |
 | a bridge or funnel out of either pair | as that pair | as that pair |
 | a gate P holds open | the press | the release |
+| a gate P opens for a time | the use | itself: its button's time is over (`OnButtonReset`, `Delay`) and closes it |
 | P's body, where it stands | the first tick within 16 units of its place at the touch | moving further away |
 | an object P holds, or let go of and still moving | the pickup, or the drop | P moving more than 16 units from where R took it |
 
@@ -345,7 +346,7 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
 |---|---|---|
 | **keep**: "Keeping this for you" | P ended the thing after the touch began | stands on its last ground tick before that act, until R's touch is over, or as far along as the run's R was at that tick. A pair asks for as many trips as the run's R had made |
 | **sync**: "Waiting for your jump" | R touched it in a flight, and P made it during that flight | from the first ground tick after R's takeoff (none at rest in a funnel) to the touch, it is never further than R is along that flight |
-| **ready**: "Waiting for you to get in place" | P threw R an object; or it did the act of a keep or sync in the air, with no ground to stand on; or R goes through a pair once more after the keep | stands on its last ground tick before the act until R is in time for the touch |
+| **ready**: "Waiting for you to get in place" | P threw R an object; or it opened a gate that closes by itself; or it did the act of a keep or sync in the air, with no ground to stand on; or R goes through a pair once more after the keep | stands on its last ground tick before the act until R is in time for the touch |
 
 - **The measure** is the record's pace: both push along a way they know and trust the other to be there. A
   wait ends at once when what it waits for is there, and in doubt P goes. None is added for a player who
@@ -381,7 +382,7 @@ What P waits for that its body can't see, and what it opens for a moment only. `
 |---|---|---|
 | `portal` | one portal of R's, before a press of P's that starts a gel sprayer for a moment: the gel goes through it, no body does | the portal is there, or R is as near that place of their run as then |
 | `gate`, wait | a fizzler R switched off, before P goes through or shoots through it; a projector R switched on, before P uses its bridge or funnel | the gate has the values it had, for as long as the link's lag |
-| `gate`, ready | R near a timed gate, before P opens it for them | R is as near it as the run's was |
+| `gate`, ready | R near a gate the recording has closing by itself, before P opens it for them (one the map closes with its button is a tie's) | R is as near it as the run's was |
 | `press` | R's part of a press that needs every robot's ("Presses made together") | R's button went down, or R is as near it as the run's was |
 | `object` | an object R brought, or one the world drops on its own clock, before P takes it | ours is within 96 of its place, or as near it as the run's was at the block tick, or R is as near it as the run's was |
 | `gel` | gel under a move only gel makes: a bounce, a run faster than walking | the sprayer runs with R's pair in its stream, or the paint is there |
