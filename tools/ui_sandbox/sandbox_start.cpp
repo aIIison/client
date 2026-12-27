@@ -105,7 +105,7 @@ namespace p2sr::sandbox {
 	void Sandbox::start_screen( ) {
 		// the screens with the profile box in their top bar.
 		if( m_options.m_cm || m_options.m_fullgame_menu || m_options.m_practice || m_options.m_demos ||
-		    m_options.m_pause || m_options.m_coop_lobby || !m_options.m_workshop.empty( ) )
+		    m_options.m_pause || m_options.m_coop_lobby || !m_options.m_workshop.empty( ) || !m_options.m_partner.empty( ) )
 			start_player( );
 
 		// one screen: the first the options ask for, else the document.
@@ -124,6 +124,10 @@ namespace p2sr::sandbox {
 		else if( m_options.m_fullgame_menu ) {
 			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )
 				std::printf( "the Full game screen couldn't start\n" );
+		}
+		else if( !m_options.m_partner.empty( ) ) {
+			if( !m_partner.start( m_options.m_partner ) )
+				std::printf( "the partner screen couldn't start\n" );
 		}
 		else if( m_options.m_practice ) {
 			if( !m_practice.start( m_options.m_badge, m_options.m_practice_partner, m_options.m_practice_takeover ) )

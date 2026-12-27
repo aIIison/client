@@ -140,6 +140,7 @@ namespace p2sr {
 		partner_session::sources_t session_sources( );
 		const char*                leave_lobby( );
 		bool                       match_session( ) const;
+		bool                       partner_on( ) const;
 		bool                       practise( );
 		bool                       start_run_level( const char* map );
 		void                       full_run_changed( bool active );

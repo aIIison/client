@@ -8,6 +8,7 @@
 #   skip                    the Hub 5 skip
 #   course                  Course 1 to its last exit
 #   again                   a savestate, both restarts and a picked level
+#   screen                  a start at Course 1 from the client's own screens
 #   lobby                   a coop lobby, an invite and a match session end the
 #                           run and leave its map first; none of them is real
 #
@@ -31,6 +32,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/test_checks.ps1')
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 if (-not $Game) { $Game = Find-GameRoot }
 $Demos = (Resolve-Path -LiteralPath $Demos).Path
@@ -160,6 +162,17 @@ function Test-Start([string]$Part, [string]$Map, [string]$Robot) {
     Test-Practice $Part $lines
 }
 
+function Test-Screen {
+    Write-TestSettings (Join-Path $folder 'screen') 'fullgame_category = "coop_amc"'
+    $lines = @(Get-PartLog 'screen' 'amc_session_screen.cfg')
+    Test-Levels 'screen' $lines @('mp_coop_doors 0')
+    Test-Plays 'screen' $lines 'MARK running' 'mp_coop_doors'
+    Test-Plays 'screen' $lines 'MARK later' 'mp_coop_doors'
+    $started = @($lines | Where-Object { $_ -match 'a full run from mp_coop_doors, the player is orange$' })
+    Test-Reading 'screen: it started as Orange' ($started.Count -eq 1) "$($started.Count) times"
+    Test-Practice 'screen' $lines
+}
+
 function Test-Calibration {
     $lines = @(Get-PartLog 'calibration' 'amc_session_calibration.cfg' -Minutes 25)
     Test-Levels 'calibration' $lines 'mp_coop_start 0', 'mp_coop_lobby_3 1', 'mp_coop_doors 0'
@@ -229,6 +242,7 @@ $parts = [ordered]@{
     skip        = { Test-Skip }
     course      = { Test-Course }
     again       = { Test-Again }
+    screen      = { Test-Screen }
     lobby       = { Test-Lobby }
 }
 

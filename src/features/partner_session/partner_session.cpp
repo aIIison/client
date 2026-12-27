@@ -74,7 +74,7 @@ namespace p2sr::partner_session {
 		if( !sources.m_events || !sources.m_sets || !sources.m_partner )
 			return false;
 
-		if( !sources.m_leave_lobby || !sources.m_practise || !sources.m_start_map )
+		if( !sources.m_leave_lobby || !sources.m_partner_on || !sources.m_practise || !sources.m_start_map )
 			return false;
 
 		if( !sources.m_set_finished || !sources.m_set_global || !sources.m_changed )
@@ -117,7 +117,7 @@ namespace p2sr::partner_session {
 		if( phase == partner_sets::phase_t::checking )
 			return "The run's demos are still being checked. Try again in a moment";
 
-		if( !m_sources.m_partner->installed( ) || !m_sources.m_partner->enabled( ) )
+		if( !m_sources.m_partner->installed( ) || !m_sources.m_partner_on( m_sources.m_context ) )
 			return "The recorded partner is turned off in the settings";
 
 		// every level it can come to by itself.
@@ -137,17 +137,22 @@ namespace p2sr::partner_session {
 		return nullptr;
 	}
 
-	const char* PartnerSession::start( robot_t robot, const start_point_t& from ) {
+	const char* PartnerSession::blocked( const start_point_t& from ) const {
 		const start_point_t* const point = listed( from );
 
 		if( !m_sources.m_partner )
 			return "The recorded partner couldn't start with the client";
 
+		return point ? missing( *point ) : "A full run can't start there";
+	}
+
+	const char* PartnerSession::start( robot_t robot, const start_point_t& from ) {
+		if( const char* const why = blocked( from ) )
+			return why;
+
+		const start_point_t* const point = listed( from );
 		if( !point || robot == robot_t::none )
 			return "A full run can't start there";
-
-		if( const char* const why = missing( *point ) )
-			return why;
 
 		if( !m_sources.m_marks_unsaved( m_sources.m_context ) )
 			return "The game's level starts can't be watched, so your coop progress wouldn't be safe";

@@ -12,6 +12,9 @@
 // the Full game screen: its categories, the selected one's card, and starting a run of it.
 namespace p2sr::fullgame {
 	namespace {
+		// the category whose runs the recorded partner plays.
+		constexpr const char* partner_category{ "coop_amc" };
+
 		const ui_field_t category_fields[]{
 		    { "index", ui_value_t::integer, offsetof( category_row_t, m_index ), 0 },
 		    { "name", ui_value_t::text, offsetof( category_row_t, m_name ), sizeof( category_row_t::m_name ) },
@@ -329,7 +332,7 @@ namespace p2sr::fullgame {
 		const fullgame_actions_t& actions = m_sources.m_actions;
 		m_board.m_offered                 = !m_user_data.empty( ) && speedrun::board_key( category.m_id );
 		m_board.m_can_practise_run        = category.m_coop && actions.m_practise_run;
-		m_board.m_can_practise_partner    = category.m_coop && actions.m_practise_partner;
+		m_board.m_can_practise_partner    = actions.m_practise_partner && std::strcmp( category.m_id, partner_category ) == 0;
 
 		if( !m_board.m_offered )
 			m_board_shown = false;
@@ -568,9 +571,11 @@ namespace p2sr::fullgame {
 
 			break;
 		default:
-			// B switches between the tabs.
+			// B switches between the tabs, and R opens the partner screen.
 			if( ui_key::character( key ) == 'b' )
 				show_board( !m_board_shown );
+			else if( key == ui_key::r )
+				practise_partner( );
 
 			break;
 		}

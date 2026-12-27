@@ -426,6 +426,7 @@ add_executable(p2sr_tests
   tests/test_run_demo_data.cpp
   tests/test_run_demos.cpp
   tests/test_full_run.cpp
+  tests/test_partner_screen.cpp
   tests/test_partner_session.cpp
   tests/test_partner_sets.cpp
   tests/test_partner_segments.cpp

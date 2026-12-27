@@ -11,6 +11,7 @@
 #include "menus/menu_screen.h"
 #include "menus/pause_screen.h"
 #include "pause_takeover.h"
+#include "partner_screen/partner_screen.h"
 #include "practice/practice_screen.h"
 #include "run/preflight_screen.h"
 #include "settings/session_panel.h"
@@ -38,6 +39,7 @@ namespace p2sr {
 		void install_workshop_finish( );
 		void install_fullgame( );
 		void install_practice( );
+		void install_partner_screen( );
 		void install_workshop_page( );
 		void connect_workshop_page( );
 		void connect_workshop_maps( );
@@ -268,19 +270,20 @@ namespace p2sr {
 
 		Client* m_client{ };
 
-		menu::MenuScreen         m_menu;
-		menu::PlayerCard         m_player_card;      // beside Continue, and in the other screens' top bars
-		cm::CmScreen             m_cm;               // the challenge mode browser the menu opens
-		cm::CmFinishScreen       m_cm_finish;        // the run-finished panel
-		workshop::FinishScreen   m_workshop_finish;  // and a workshop map's
-		fullgame::FullgameScreen m_fullgame_menu;    // the Fullgame screen the menu opens
-		practice::PracticeScreen m_practice;         // the Practice screen the menu opens
-		workshop::LocalMaps      m_workshop_here;    // the workshop maps on this PC
-		workshop::MapDownload    m_workshop_download;
-		setting_id_t             m_workshop_limit{ invalid_setting };
-		workshop::SteamLists     m_workshop_lists;    // what the Workshop page asks of Steam
-		workshop::SteamDetails   m_workshop_details;  // and about the marked map
-		workshop::WorkshopScreen m_workshop_page;     // the Workshop page the menu opens
+		menu::MenuScreen              m_menu;
+		menu::PlayerCard              m_player_card;      // beside Continue, and in the other screens' top bars
+		cm::CmScreen                  m_cm;               // the challenge mode browser the menu opens
+		cm::CmFinishScreen            m_cm_finish;        // the run-finished panel
+		workshop::FinishScreen        m_workshop_finish;  // and a workshop map's
+		fullgame::FullgameScreen      m_fullgame_menu;    // the Fullgame screen the menu opens
+		practice::PracticeScreen      m_practice;         // the Practice screen the menu opens
+		partner_screen::PartnerScreen m_partner_screen;   // a full coop run with a recorded partner, from the Fullgame screen
+		workshop::LocalMaps           m_workshop_here;    // the workshop maps on this PC
+		workshop::MapDownload         m_workshop_download;
+		setting_id_t                  m_workshop_limit{ invalid_setting };
+		workshop::SteamLists          m_workshop_lists;    // what the Workshop page asks of Steam
+		workshop::SteamDetails        m_workshop_details;  // and about the marked map
+		workshop::WorkshopScreen      m_workshop_page;     // the Workshop page the menu opens
 
 		// the leaderboards row: the leaderboard client and its worker, and what
 		// the CM browser and the menu show from it.

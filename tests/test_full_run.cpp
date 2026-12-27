@@ -44,6 +44,7 @@ namespace p2sr::tests {
 			// what the session asked for.
 			const char*                 m_lobby{ };
 			bool                        m_may_practise{ true };
+			bool                        m_partner_on{ true };
 			std::vector< std::string >  m_levels;
 			std::vector< std::int32_t > m_finished;
 			std::vector< std::string >  m_cleared;
@@ -98,8 +99,17 @@ namespace p2sr::tests {
 				return of( context ).m_lobby;
 			}
 
+			static bool partner_on( void* context ) {
+				return of( context ).m_partner_on;
+			}
+
+			// practice mode enables the partner.
 			static bool practise( void* context ) {
-				return of( context ).m_may_practise;
+				game_t& game = of( context );
+				if( game.m_may_practise )
+					game.m_recorded.set_enabled( game.m_partner_on );
+
+				return game.m_may_practise;
 			}
 
 			static bool start_map( void* context, const char* map ) {
@@ -189,6 +199,7 @@ namespace p2sr::tests {
 				sources.m_partner      = &m_recorded;
 				sources.m_context      = static_cast< partner_rig_t* >( this );
 				sources.m_leave_lobby  = leave_lobby;
+				sources.m_partner_on   = partner_on;
 				sources.m_practise     = practise;
 				sources.m_start_map    = start_map;
 				sources.m_set_finished = set_finished;
@@ -373,11 +384,13 @@ namespace p2sr::tests {
 				return false;
 
 			game.m_marks_unsaved = true;
-			game.m_recorded.set_enabled( false );
+			game.m_partner_on    = false;
 			if( !session.start( robot_t::blue, from( "mp_coop_doors" ) ) )
 				return false;
 
-			game.m_recorded.set_enabled( true );
+			// in Run mode it isn't enabled yet, which is no reason against a start.
+			game.m_partner_on = true;
+			game.m_recorded.set_enabled( false );
 			if( session.active( ) || !game.m_levels.empty( ) || !game.m_changes.empty( ) )
 				return false;
 

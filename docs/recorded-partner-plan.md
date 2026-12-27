@@ -176,11 +176,11 @@ In challenge mode a try that goes wrong is reset, so a partner that fell stays d
 |---|---|---|---|
 | [#1424](https://github.com/aIIison/client/issues/1424) | the set of segments: download, reading ahead | betsruner | nothing |
 | [#2017](https://github.com/aIIison/client/issues/2017) | the tool that picks each level's best segment | betsruner | nothing |
-| [#1430](https://github.com/aIIison/client/issues/1430) | the screen | betsruner | the headers of #1424 and #1427 |
+| [#1430](https://github.com/aIIison/client/issues/1430) | the screen | PortalRex | the headers of #1424 and #1427 |
 | [#2018](https://github.com/aIIison/client/issues/2018) | recoveries | PortalRex | nothing; #1419 for the fade |
 | [#1419](https://github.com/aIIison/client/issues/1419) | the engine: cutscenes, level changes, the hub's progress, the fade | PortalRex | nothing |
 | [#1427](https://github.com/aIIison/client/issues/1427) | the session | PortalRex | #1424, #1419, #2018 |
-| [#2019](https://github.com/aIIison/client/issues/2019) | the whole run in hidden games | betsruner | all of the above |
+| [#2019](https://github.com/aIIison/client/issues/2019) | the whole run in hidden games | PortalRex | all of the above |
 
 PRs go to `main`. Nothing shows in the client until the screen lands, which is after the session works.
 

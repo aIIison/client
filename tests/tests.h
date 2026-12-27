@@ -190,6 +190,7 @@ namespace p2sr::tests {
 	test_table_t map_presses_tests( ) noexcept;
 	test_table_t run_demo_data_tests( ) noexcept;
 	test_table_t run_demos_tests( ) noexcept;
+	test_table_t partner_screen_tests( ) noexcept;
 	test_table_t partner_session_tests( ) noexcept;
 	test_table_t full_run_tests( ) noexcept;
 	test_table_t partner_sets_tests( ) noexcept;

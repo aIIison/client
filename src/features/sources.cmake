@@ -18,6 +18,7 @@ foreach(topic IN ITEMS
   loading
   menus
   modpacks
+  partner_screen
   partner_session
   partner_sets
   practice

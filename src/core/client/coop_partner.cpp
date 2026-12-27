@@ -190,6 +190,7 @@ namespace p2sr {
 
 		// how a session starts.
 		sources.m_leave_lobby = coop_callback< &CoopPart::leave_lobby >;
+		sources.m_partner_on  = coop_callback< &CoopPart::partner_on >;
 		sources.m_practise    = coop_callback< &CoopPart::practise >;
 		sources.m_start_map   = coop_callback< &CoopPart::start_run_level >;
 		sources.m_changed     = coop_callback< &CoopPart::full_run_changed >;
@@ -226,6 +227,11 @@ namespace p2sr {
 	// until the game's matchmaking was asked there may be one.
 	bool CoopPart::match_session( ) const {
 		return m_test_lobby == test_lobby_t::session || std::strcmp( m_match_lobby.any_session( ), "0" ) != 0;
+	}
+
+	bool CoopPart::partner_on( ) const {
+		return m_client->feature_available( feature_t::recorded_partner ) &&
+		       m_client->feature( feature_t::recorded_partner ) != 0;
 	}
 
 	bool CoopPart::practise( ) {
