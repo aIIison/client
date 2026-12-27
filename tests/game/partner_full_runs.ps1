@@ -69,7 +69,8 @@ param(
 # - look: no finish, and it isn't settled whose fault that is ($unsure below).
 # With -Recover, also together with -Late and -Player, the partner may go back in its run
 # (p2sr_test_partner_recover 1, docs/recorded_partner.md, "Recoveries"). Nobody makes a mistake in these
-# runs, so any going back fails the run. The Went back column counts each kind: after its own fall, for
+# runs, so any going back fails the run. A driven player that died fails it too, with or without -Recover:
+# it goes on from its respawn, and the partner may come back for it. The Went back column counts each kind: after its own fall, for
 # the player's next try, for a lost object, for its own work undone. A death that the partner's own run
 # has isn't one. The run fails too when the log doesn't show that the recovery was on. With -Player a
 # driven player that fell is still "test player: fell", as the partner may go back for them.
@@ -630,6 +631,7 @@ p2sr_pass
         $body = Get-Body $lines 'recorded_partner'
         $driveBody = Get-Body $lines 'test_drive'
         $missed = Get-All $lines "recorded_partner: its (.+?) at run tick (\d+).*? didn't (?:happen|land) in our game, and"
+        $driveDied = Get-All $lines 'test_drive: player \d stands on its run again'
         $drivePlaced = Get-All $lines 'test_drive: placed (\d+) units away by a teleport at run tick'
         $driveOff = Get-All $lines 'test_drive: off its run after each server tick: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most'
 
@@ -644,6 +646,7 @@ p2sr_pass
         $recovers = (Get-All $lines 'recorded_partner: the ground to walk back over: \d+ places').Count -gt 0
         $fails = @()
         if ($time -lt 0) { $fails += 'no finish' }
+        if ($driveDied.Count) { $fails += 'player died' }
         if ($Late -gt 0) {
             if ($forGood.Count) { $fails += 'stood for good' }
             if ($counts -and [int]$counts.Groups[4].Value -gt 0) { $fails += 'missed' }
@@ -717,7 +720,7 @@ p2sr_pass
                 } else {
                     ''
                 }
-            ) + "; stood $($driveBody.Stood); fell $($driveBody.Fell)"
+            ) + "; stood $($driveBody.Stood); fell $($driveBody.Fell); died $($driveDied.Count)"
             Misses    = ($missed | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', '
         }
         if ($Recover) { $row.Insert(3, 'Went back', $(if ($recovers) { $wentBack } else { '?' })) }
