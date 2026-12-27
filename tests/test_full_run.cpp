@@ -8,6 +8,7 @@
 #include "tests.h"
 #include "text.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <string>
@@ -175,9 +176,9 @@ namespace p2sr::tests {
 				m_events.dispatch( map_loaded_event_t{ map } );
 			}
 
-			// frames until the loader has the level's pair.
+			// frames until the loader has the level's pair, or the session goes on without it.
 			bool partner_reads( ) {
-				for( int wait = 0; wait < 5000 && !m_recorded.run_ready( ); ++wait ) {
+				for( int wait = 0; wait < 5000 && !m_recorded.run_ready( ) && m_toasts.empty( ); ++wait ) {
 					tick( 1 );
 					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
 				}
@@ -214,10 +215,15 @@ namespace p2sr::tests {
 			}
 		};
 
-		// both demos of every segment, but the one left out.
-		bool write_run( const TempFolder& folder, const char* without = "" ) {
+		using maps_t = std::vector< std::string >;
+
+		const maps_t first_course{ "mp_coop_doors", "mp_coop_race_2", "mp_coop_laser_2",
+		                           "mp_coop_rat_maze", "mp_coop_laser_crusher", "mp_coop_teambts" };
+
+		// both demos of the maps' segments; none for every segment.
+		bool write_run( const TempFolder& folder, const maps_t& maps = { } ) {
 			for( const partner_sets::segment_t& segment : partner_sets::amc_sources( ).m_segments ) {
-				if( segment.m_map == without )
+				if( !maps.empty( ) && std::find( maps.begin( ), maps.end( ), segment.m_map ) == maps.end( ) )
 					continue;
 
 				const std::string base = "partner_sets/" + segment.m_run_id + "/";
@@ -243,12 +249,12 @@ namespace p2sr::tests {
 			TempFolder folder{ "full_run_refusals" };
 			game_t     game;
 
-			if( !write_run( folder, "mp_coop_fan" ) || !game.install( folder ) )
+			if( !write_run( folder, first_course ) || !game.install( folder ) )
 				return false;
 
 			PartnerSession& session = game.m_session;
 
-			// a level of the course is missing, and another course is whole.
+			// other levels' demos are missing.
 			if( !session.start( robot_t::blue, from( calibration ) ) || !session.start( robot_t::blue, from( "mp_coop_fling_1" ) ) )
 				return false;
 
@@ -309,7 +315,7 @@ namespace p2sr::tests {
 			TempFolder folder{ "full_run_course" };
 			game_t     game;
 
-			if( !write_run( folder ) || !game.install( folder ) ||
+			if( !write_run( folder, { "mp_coop_tbeam_maze", "mp_coop_tbeam_end" } ) || !game.install( folder ) ||
 			    game.m_session.start( robot_t::orange, from( "mp_coop_tbeam_maze" ) ) )
 				return false;
 
@@ -330,7 +336,7 @@ namespace p2sr::tests {
 			TempFolder folder{ "full_run_end" };
 			game_t     game;
 
-			if( !write_run( folder ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( "mp_coop_doors" ) ) ||
+			if( !write_run( folder, first_course ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( "mp_coop_doors" ) ) ||
 			    !game.plays( "mp_coop_doors" ) || game.m_damage[ 1 ] != sdk::DAMAGE_NO )
 				return false;
 
@@ -355,7 +361,7 @@ namespace p2sr::tests {
 			TempFolder folder{ "full_run_holds" };
 			game_t     game;
 
-			if( !write_run( folder ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( "mp_coop_doors" ) ) ||
+			if( !write_run( folder, first_course ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( "mp_coop_doors" ) ) ||
 			    !game.plays( "mp_coop_doors" ) )
 				return false;
 
@@ -387,7 +393,7 @@ namespace p2sr::tests {
 			TempFolder folder{ "full_run_again" };
 			game_t     game;
 
-			if( !write_run( folder ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( "mp_coop_doors" ) ) ||
+			if( !write_run( folder, first_course ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( "mp_coop_doors" ) ) ||
 			    !game.plays( "mp_coop_doors" ) )
 				return false;
 
@@ -415,7 +421,7 @@ namespace p2sr::tests {
 			if( !game.plays( "mp_coop_doors" ) )
 				return false;
 
-			return game.plays( "mp_coop_fan" ) && game.m_session.active( );
+			return game.plays( "mp_coop_teambts" ) && game.m_session.active( );
 		}
 
 		// our run starts later than the recorded one: the partner's clock goes from there.
@@ -423,7 +429,7 @@ namespace p2sr::tests {
 			TempFolder folder{ "full_run_late" };
 			game_t     game;
 
-			if( !write_run( folder ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( "mp_coop_doors" ) ) )
+			if( !write_run( folder, first_course ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( "mp_coop_doors" ) ) )
 				return false;
 
 			game.load( "mp_coop_doors" );
@@ -450,7 +456,7 @@ namespace p2sr::tests {
 			TempFolder folder{ "full_run_without" };
 			game_t     game;
 
-			if( !write_run( folder ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( "mp_coop_doors" ) ) )
+			if( !write_run( folder, first_course ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( "mp_coop_doors" ) ) )
 				return false;
 
 			// both files went since the start.
@@ -475,7 +481,7 @@ namespace p2sr::tests {
 			TempFolder folder{ "full_run_driven" };
 			game_t     game;
 
-			if( !write_run( folder ) || !game.install( folder ) )
+			if( !write_run( folder, first_course ) || !game.install( folder ) )
 				return false;
 
 			game.m_session.drive_player( true );
