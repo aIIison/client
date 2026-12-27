@@ -1,4 +1,4 @@
-# The startup film (src/splash/): its pictures and its sound, 50 to 60 MB, are never committed. This repository's
+# The startup film (src/splash/): its pictures and its sound, 45 to 55 MB, are never committed. This repository's
 # prerelease `startup-film` holds the finished film: film.mp4 (H.264) for Windows and the same in film.webm (VP9) for
 # Linux, whose systems have no H.264 decoder for a 32-bit program. This fetches each file once into
 # .tools/startup_film/, checks its pinned SHA-256 and copies it into a client folder as splash/. A package carries them,
@@ -10,9 +10,9 @@ $startupFilmUri = 'https://github.com/aIIison/client/releases/download/startup-f
 
 # a changed file is refused: src/splash/film.h has to fit the film, so both change together.
 $startupFilmPictures = if ($IsLinux) {
-    @{ Name = 'film.webm'; Hash = '907826a0dc8051a9a8339acca4b8d2ca2d098a1d220690258c4d38301648a163' }
+    @{ Name = 'film.webm'; Hash = '1da3b7a7738a59c83d74762aebe5c57de5f268780ee34dd50e1acbb771308f84' }
 } else {
-    @{ Name = 'film.mp4'; Hash = 'd86420ed1b989041559a5f889df99a29df8cb75f6a92f7a4cf80f46036aed1ea' }
+    @{ Name = 'film.mp4'; Hash = 'c2b4ffcb6a25ccf26ecf51725023d1165d8eb5966447f4a0d217d19e1099b3b6' }
 }
 $startupFilmFiles = @($startupFilmPictures, @{ Name = 'sound.flac'; Hash = '1fb2283003dc4135e4519053bb992991896e5e8a5727bece05d6218c21d37132' })
 
