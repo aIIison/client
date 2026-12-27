@@ -1,12 +1,20 @@
 #pragma once
 
 #include "ffmpeg_linux.h"
+#include "render/ui_image.h"
 #include "x11_linux.h"
 
 #include <cstddef>
 
 // draws the film's pictures into its window with OpenGL, which is loaded at runtime.
 namespace p2sr::splash {
+	// how a picture of the film shows. each from 0 to 1.
+	struct look_t {
+		float m_shown{ };      // the whole film fades in and out
+		float m_caption{ };    // the text over it
+		bool  m_with_hole{ };  // whether the film can have a hole
+	};
+
 	class Painter {
 	public:
 		explicit Painter( const Display& display );
@@ -22,9 +30,11 @@ namespace p2sr::splash {
 		// the picture that draw shows from now on, as FFmpeg decoded it.
 		void load( const av_frame_t& picture );
 
-		// into a window of that size. shown: 0 to 1, the whole film fades in and out. with_hole: whether the film can have
-		// a hole. returns once the screen takes the next one, where it paces them.
-		void draw( int width, int height, float shown, bool with_hole );
+		// the text that goes over it, drawn for the window's height.
+		void load_caption( const image_t& caption );
+
+		// into a window of that size. returns once the screen takes the next one, where it paces them.
+		void draw( int width, int height, const look_t& look );
 
 	private:
 		// GLX and OpenGL, of which even the oldest version has all of this.
@@ -62,17 +72,24 @@ namespace p2sr::splash {
 			void ( *m_set_whole )( int uniform, int value );
 			void ( *m_set_number )( int uniform, float value );
 			void ( *m_set_pair )( int uniform, float first, float second );
+			void ( *m_turn_on )( unsigned int name );
+			void ( *m_turn_off )( unsigned int name );
+			void ( *m_blend )( unsigned int source, unsigned int target );
 
 			// drawing.
 			void ( *m_viewport )( int x, int y, int width, int height );
 			void ( *m_rectangle )( float left, float bottom, float right, float top );
 		};
 
-		bool load_glx( );
-		bool load_gl( );
-		void pace_by_screen( xid_t window );
-		bool make_program( );
-		void make_planes( );
+		bool         load_glx( );
+		bool         load_gl( );
+		void         pace_by_screen( xid_t window );
+		unsigned int make_program( const char* pixel_text ) const;
+		bool         make_programs( );
+		void         make_texture( std::size_t unit ) const;
+		void         make_planes( );
+		void         draw_film( int width, int height, const look_t& look ) const;
+		void         draw_caption( int width, int height, float shown ) const;
 
 		template < typename function_t >
 		bool find( const char* name, function_t& function ) const noexcept {
@@ -89,9 +106,17 @@ namespace p2sr::splash {
 		void*          m_context{ };
 		xid_t          m_window{ };
 		unsigned int   m_program{ };
-		unsigned int   m_textures[ planes ]{ };
+		unsigned int   m_textures[ planes + 1 ]{ };  // the last one is the text's
 
-		// the shader's values.
+		// the text over the film.
+		unsigned int m_caption_program{ };
+		int          m_caption_corner{ };
+		int          m_caption_size{ };
+		int          m_caption_shown{ };
+		int          m_caption_width{ };
+		int          m_caption_height{ };
+
+		// the film's shader's values.
 		int m_height{ };
 		int m_corner{ };
 		int m_scale{ };

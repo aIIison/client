@@ -147,13 +147,14 @@ namespace p2sr::os {
 		       ( access( ( film + ".webm" ).c_str( ), R_OK ) == 0 || access( ( film + ".mp4" ).c_str( ), R_OK ) == 0 );
 	}
 
-	bool start_splash( const std::string& client_folder, const std::string& user_data, std::int32_t volume ) {
+	bool start_splash( const std::string& client_folder, const std::string& user_data, std::int32_t volume,
+	                   const std::string& caption ) {
 		if( !splash_installed( client_folder ) )
 			return false;
 
 		const std::string process = std::to_string( getpid( ) );
 		std::string       arguments[]{ client_folder + "/p2sr_splash", client_folder + "/splash", user_data,
-		                               std::to_string( volume ), process };
+		                               std::to_string( volume ), process, caption };
 
 		program_t program;
 		program.m_environment = film_environment( );

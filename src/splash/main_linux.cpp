@@ -17,7 +17,7 @@
 
 // p2sr_splash: the startup film, in a program of its own, so that a loading game never holds it up. p2sr starts it, and
 // so does a game before it restarts itself (os/splash_linux.cpp):
-//   p2sr_splash <the film's folder> <the user data folder> <volume, 0 to 100> <the game's process>
+//   p2sr_splash <the film's folder> <the user data folder> <volume, 0 to 100> <the game's process> <a text or "">
 namespace p2sr::splash {
 	namespace {
 		// whatever it waits for, it is gone by then: long after a film that nobody ends gave up.
@@ -28,10 +28,11 @@ namespace p2sr::splash {
 			std::string m_data;
 			float       m_volume{ };
 			pid_t       m_game{ };
+			std::string m_caption;
 		};
 
 		bool read_options( int count, char** arguments, options_t& options ) {
-			if( count != 5 )
+			if( count != 6 )
 				return false;
 
 			options.m_film = arguments[ 1 ];
@@ -41,6 +42,7 @@ namespace p2sr::splash {
 			const float volume = static_cast< float >( std::clamp( std::atoi( arguments[ 3 ] ), 0, 100 ) ) / 100.0f;
 			options.m_volume   = volume * volume;
 			options.m_game     = static_cast< pid_t >( std::strtol( arguments[ 4 ], nullptr, 10 ) );
+			options.m_caption  = arguments[ 5 ];
 
 			return options.m_game > 0;
 		}
@@ -94,8 +96,13 @@ namespace p2sr::splash {
 			if( !report( ) )
 				return "no film: it was too late";
 
-			Window window{ display };
-			if( !window.open( options.m_data + "/cache/splash_place", options.m_game ) )
+			Window           window{ display };
+			window_options_t place{ };
+			place.m_place_file = options.m_data + "/cache/splash_place";
+			place.m_game       = options.m_game;
+			place.m_caption    = options.m_caption;
+			place.m_font_file  = options.m_film + "/../ui/theme/fonts/Inter-Medium.ttf";
+			if( !window.open( place ) )
 				return "no film: its window couldn't be opened";
 
 			if( !player.start( options.m_volume ) )
@@ -105,13 +112,14 @@ namespace p2sr::splash {
 			window.run( player );
 
 			const Window::numbers_t& numbers = window.numbers( );
-			char                     line[ 200 ];
+			char                     line[ 240 ];
 			std::snprintf( line, sizeof( line ),
 			               "on screen after %.0f ms; %d pictures shown, %d skipped, left at %d; longest gap %.1f ms; decoded "
-			               "%s, paced by %s, %d draws",
+			               "%s, paced by %s, %d draws; %s",
 			               ( ready - started ) * 1000.0, numbers.m_shown, numbers.m_skipped, numbers.m_left, numbers.m_longest,
 			               player.decoder( ).c_str( ),
-			               numbers.m_waited * 2 > numbers.m_draws ? "the screen" : "the clock", numbers.m_draws );
+			               numbers.m_waited * 2 > numbers.m_draws ? "the screen" : "the clock", numbers.m_draws,
+			               numbers.m_captioned ? "with its text" : "without text" );
 
 			return line;
 		}

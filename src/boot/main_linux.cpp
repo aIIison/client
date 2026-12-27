@@ -178,16 +178,19 @@ namespace p2sr::boot {
 
 		// the startup film covers the start, unless a restart brought one along. without a data folder the client doesn't
 		// start, and nobody would end the film.
-		void start_film( const std::string& client_folder, const std::string& data_folder, bool test_mode ) {
+		void start_film( const std::string& client_folder, const std::string& data_folder, const std::string& game_folder,
+		                 bool test_mode ) {
 			if( data_folder.empty( ) || os::splash_plays( ) || !startup_film::plays( test_mode ) )
 				return;
 
-			// without the file the volume is at its default.
+			// without the files the volume is at its default.
 			std::string settings;
+			std::string game_config;
 			read_file( data_folder + "/" + settings_file_name, settings );
+			read_file( game_folder + "/portal2/cfg/config.cfg", game_config );
 
-			const std::int32_t volume = startup_film::read_volume( settings );
-			if( os::start_splash( client_folder, data_folder, volume ) )
+			const std::int32_t volume = startup_film::read_volume( settings, game_config );
+			if( os::start_splash( client_folder, data_folder, volume, { } ) )
 				write_log( "[p2sr] the startup film plays" );
 		}
 
@@ -270,7 +273,9 @@ namespace p2sr::boot {
 			const bool test_mode = !options.m_test_script.empty( );
 			choose_instant_savestates( data_folder, test_mode );
 
-			start_film( client_folder, data_folder, test_mode );
+			// the start script and the game's program are both in the game's folder.
+			const std::string game_folder = folder_of( command[ linux_game_index( command ) ] );
+			start_film( client_folder, data_folder, game_folder, test_mode );
 			keep_writable( client_folder, data_folder );
 
 			// LD_PRELOAD splits on spaces even inside quotes. The loader's search path accepts spaces.

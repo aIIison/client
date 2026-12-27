@@ -54,9 +54,9 @@ namespace p2sr::splash {
 			close( m_game_process );
 	}
 
-	bool Window::open( const std::string& place_file, pid_t game ) {
-		m_place_file = place_file;
-		watch( game );
+	bool Window::open( const window_options_t& options ) {
+		m_options = options;
+		watch( options.m_game );
 
 		const x_visual_t* const visual = m_painter.choose_visual( );
 		return visual && make_window( *visual ) && leave_mouse_alone( ) && m_painter.open( m_window );
@@ -218,12 +218,43 @@ namespace p2sr::splash {
 		if( !m_mapped )
 			return;
 
+		draw_text( );
+		take_text( );
+
+		look_t look{ };
+		look.m_shown     = static_cast< float >( m_seen ) * left_of( step );
+		look.m_with_hole = step.m_part == part_t::hit;
+		look.m_caption   = static_cast< float >( m_seen ) * caption_shown( step );
+
 		const double before = steady_seconds( );
-		m_painter.draw( m_place.m_width, m_place.m_height, static_cast< float >( m_seen ) * left_of( step ),
-		                step.m_part == part_t::hit );
+		m_painter.draw( m_place.m_width, m_place.m_height, look );
 
 		++m_numbers.m_draws;
 		m_numbers.m_waited += steady_seconds( ) - before >= least_wait_seconds ? 1 : 0;
+	}
+
+	// for the window's height, on a thread of its own: it takes a few pictures' time, and doesn't show before that anyway.
+	void Window::draw_text( ) {
+		if( m_options.m_caption.empty( ) || m_caption_window == m_place.m_height || m_caption_picture.valid( ) )
+			return;
+
+		m_caption_window  = m_place.m_height;
+		m_caption_picture = std::async( std::launch::async, &draw_caption, m_options.m_font_file, m_options.m_caption,
+		                                m_caption_window );
+	}
+
+	// once it is drawn. without its font the film plays without it.
+	void Window::take_text( ) {
+		if( !m_caption_picture.valid( ) ||
+		    m_caption_picture.wait_for( std::chrono::seconds{ 0 } ) != std::future_status::ready )
+			return;
+
+		const image_t picture = m_caption_picture.get( );
+		if( picture.m_pixels.empty( ) )
+			return;
+
+		m_painter.load_caption( picture );
+		m_numbers.m_captioned = true;
 	}
 
 	// how much of the film is there, these seconds later. half of it can't be shown without a compositor.
@@ -273,7 +304,7 @@ namespace p2sr::splash {
 		const std::vector< place_t > monitors = m_display.monitors( );
 
 		place_t     last{ };
-		FILE* const file = std::fopen( m_place_file.c_str( ), "re" );
+		FILE* const file = std::fopen( m_options.m_place_file.c_str( ), "re" );
 		if( file ) {
 			int       fills{ };
 			const int read = std::fscanf( file, "%d %d %d %d %d", &last.m_x, &last.m_y, &last.m_width, &last.m_height, &fills );
@@ -295,7 +326,7 @@ namespace p2sr::splash {
 		if( m_game_place.empty( ) )
 			return;
 
-		FILE* const file = std::fopen( m_place_file.c_str( ), "we" );
+		FILE* const file = std::fopen( m_options.m_place_file.c_str( ), "we" );
 		if( !file )
 			return;
 

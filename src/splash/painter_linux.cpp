@@ -1,11 +1,13 @@
 #include "painter_linux.h"
 
+#include "caption.h"
 #include "library_functions_linux.h"
 #include "picture_size_linux.h"
 
 #include <dlfcn.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace p2sr::splash {
@@ -35,6 +37,11 @@ namespace p2sr::splash {
 		constexpr unsigned int vertex_shader{ 0x8b31 };
 		constexpr unsigned int pixel_shader{ 0x8b30 };
 		constexpr unsigned int link_status{ 0x8b82 };
+		constexpr int          rgba_8{ 0x8058 };
+		constexpr unsigned int rgba{ 0x1908 };
+		constexpr unsigned int blending{ 0x0be2 };
+		constexpr unsigned int all_of_it{ 1 };            // GL_ONE
+		constexpr unsigned int what_it_leaves{ 0x0303 };  // GL_ONE_MINUS_SRC_ALPHA
 
 		constexpr const char* vertex_text = R"(#version 120
 void main( ) {
@@ -43,7 +50,7 @@ void main( ) {
 )";
 
 		// what splash.hlsl does. the picture is scaled here, though, and OpenGL counts the window's rows from below.
-		constexpr const char* pixel_text = R"(#version 120
+		constexpr const char* film_text = R"(#version 120
 uniform sampler2D luma;
 uniform sampler2D chroma_u;
 uniform sampler2D chroma_v;
@@ -79,6 +86,19 @@ void main( ) {
 
 	// what is behind the window shows as much as the hole is open, and the film's light goes on top of it.
 	gl_FragColor = vec4( colour, 1.0 - hole ) * shown;
+}
+)";
+
+		// the text, pixel by pixel. its rows come from above.
+		constexpr const char* caption_text = R"(#version 120
+uniform sampler2D caption;
+uniform vec2      corner;  // its lower left one, in the window
+uniform vec2      size;
+uniform float     shown;
+
+void main( ) {
+	vec2 at      = ( gl_FragCoord.xy - corner ) / size;
+	gl_FragColor = texture2D( caption, vec2( at.x, 1.0 - at.y ) ) * shown;
 }
 )";
 	}
@@ -126,7 +146,7 @@ void main( ) {
 		m_window  = window;
 		m_context = m_glx.m_make_context( m_display.handle( ), m_config, rgba_type, nullptr, 1 );
 		if( !m_context || !m_glx.m_use_context( m_display.handle( ), window, m_context ) || !load_gl( ) ||
-		    !make_program( ) )
+		    !make_programs( ) )
 			return false;
 
 		make_planes( );
@@ -160,6 +180,8 @@ void main( ) {
 		       find( "glGetProgramiv", m_gl.m_program_value ) && find( "glUseProgram", m_gl.m_use_program ) &&
 		       find( "glGetUniformLocation", m_gl.m_uniform ) && find( "glUniform1i", m_gl.m_set_whole ) &&
 		       find( "glUniform1f", m_gl.m_set_number ) && find( "glUniform2f", m_gl.m_set_pair ) &&
+		       find( "glEnable", m_gl.m_turn_on ) && find( "glDisable", m_gl.m_turn_off ) &&
+		       find( "glBlendFunc", m_gl.m_blend ) &&
 
 		       find( "glViewport", m_gl.m_viewport ) && find( "glRectf", m_gl.m_rectangle );
 	}
@@ -181,8 +203,9 @@ void main( ) {
 			pace( 1 );
 	}
 
-	bool Painter::make_program( ) {
-		m_program = m_gl.m_make_program( );
+	// 0 when it can't be made.
+	unsigned int Painter::make_program( const char* pixel_text ) const {
+		const unsigned int program = m_gl.m_make_program( );
 
 		const struct {
 			unsigned int m_kind;
@@ -193,14 +216,21 @@ void main( ) {
 			const unsigned int shader = m_gl.m_make_shader( kind );
 			m_gl.m_shader_source( shader, 1, &text, nullptr );
 			m_gl.m_compile( shader );
-			m_gl.m_attach( m_program, shader );
+			m_gl.m_attach( program, shader );
 		}
 
 		// a shader that didn't compile doesn't link either.
 		int linked{ };
-		m_gl.m_link( m_program );
-		m_gl.m_program_value( m_program, link_status, &linked );
-		if( !linked )
+		m_gl.m_link( program );
+		m_gl.m_program_value( program, link_status, &linked );
+
+		return linked ? program : 0;
+	}
+
+	bool Painter::make_programs( ) {
+		m_program         = make_program( film_text );
+		m_caption_program = make_program( caption_text );
+		if( !m_program || !m_caption_program )
 			return false;
 
 		m_gl.m_use_program( m_program );
@@ -213,26 +243,39 @@ void main( ) {
 		m_shown     = m_gl.m_uniform( m_program, "shown" );
 		m_with_hole = m_gl.m_uniform( m_program, "with_hole" );
 
+		m_gl.m_use_program( m_caption_program );
+		m_gl.m_set_whole( m_gl.m_uniform( m_caption_program, "caption" ), planes );
+		m_caption_corner = m_gl.m_uniform( m_caption_program, "corner" );
+		m_caption_size   = m_gl.m_uniform( m_caption_program, "size" );
+		m_caption_shown  = m_gl.m_uniform( m_caption_program, "shown" );
+
 		return true;
+	}
+
+	// a texture that stays in a place of its own.
+	void Painter::make_texture( std::size_t unit ) const {
+		m_gl.m_active_texture( first_unit + static_cast< unsigned int >( unit ) );
+		m_gl.m_bind_texture( texture_2d, m_textures[ unit ] );
+		m_gl.m_texture_option( texture_2d, smallest_filter, linear );
+		m_gl.m_texture_option( texture_2d, largest_filter, linear );
+		m_gl.m_texture_option( texture_2d, wrap_across, clamp_to_edge );
+		m_gl.m_texture_option( texture_2d, wrap_down, clamp_to_edge );
 	}
 
 	// a texture for the brightness, and one of half the size for each of the two colours.
 	void Painter::make_planes( ) {
-		m_gl.m_make_textures( planes, m_textures );
+		m_gl.m_make_textures( planes + 1, m_textures );
 		m_gl.m_pixel_option( row_alignment, 1 );
 
 		for( std::size_t plane = 0; plane < planes; ++plane ) {
-			m_gl.m_active_texture( first_unit + static_cast< unsigned int >( plane ) );
-			m_gl.m_bind_texture( texture_2d, m_textures[ plane ] );
-			m_gl.m_texture_option( texture_2d, smallest_filter, linear );
-			m_gl.m_texture_option( texture_2d, largest_filter, linear );
-			m_gl.m_texture_option( texture_2d, wrap_across, clamp_to_edge );
-			m_gl.m_texture_option( texture_2d, wrap_down, clamp_to_edge );
+			make_texture( plane );
 
 			const int part = plane == 0 ? 1 : 2;
 			m_gl.m_make_picture( texture_2d, 0, grey_8, picture_width / part, stored_height / part, 0, grey, unsigned_byte,
 			                     nullptr );
 		}
+
+		make_texture( planes );
 	}
 
 	void Painter::load( const av_frame_t& picture ) {
@@ -245,21 +288,58 @@ void main( ) {
 		}
 	}
 
-	void Painter::draw( int width, int height, float shown, bool with_hole ) {
+	void Painter::load_caption( const image_t& caption ) {
+		m_caption_width  = caption.m_width;
+		m_caption_height = caption.m_height;
+
+		m_gl.m_active_texture( first_unit + static_cast< unsigned int >( planes ) );
+		m_gl.m_pixel_option( row_length, 0 );
+		m_gl.m_make_picture( texture_2d, 0, rgba_8, caption.m_width, caption.m_height, 0, rgba, unsigned_byte,
+		                     caption.m_pixels.data( ) );
+	}
+
+	void Painter::draw( int width, int height, const look_t& look ) {
+		draw_film( width, height, look );
+
+		if( m_caption_width > 0 && look.m_caption > 0.0f )
+			draw_caption( width, height, look.m_caption );
+
+		m_glx.m_swap( m_display.handle( ), m_window );
+	}
+
+	void Painter::draw_film( int width, int height, const look_t& look ) const {
 		const auto across = static_cast< float >( width );
 		const auto down   = static_cast< float >( height );
 
 		// the picture fills the window, whatever its shape: what is too much is cut off on both sides.
 		const float scale = std::max( across / picture_width, down / picture_height );
 
+		m_gl.m_use_program( m_program );
 		m_gl.m_viewport( 0, 0, width, height );
 		m_gl.m_set_number( m_height, down );
 		m_gl.m_set_pair( m_corner, ( across - scale * picture_width ) / 2.0f, ( down - scale * picture_height ) / 2.0f );
 		m_gl.m_set_number( m_scale, scale );
-		m_gl.m_set_number( m_shown, shown );
-		m_gl.m_set_number( m_with_hole, with_hole ? 1.0f : 0.0f );
+		m_gl.m_set_number( m_shown, look.m_shown );
+		m_gl.m_set_number( m_with_hole, look.m_with_hole ? 1.0f : 0.0f );
 
 		m_gl.m_rectangle( -1.0f, -1.0f, 1.0f, 1.0f );
-		m_glx.m_swap( m_display.handle( ), m_window );
+	}
+
+	// on whole pixels, so that it stays sharp.
+	void Painter::draw_caption( int width, int height, float shown ) const {
+		const float middle = static_cast< float >( height ) * ( 1.0f - caption_height );
+		const int   left   = ( width - m_caption_width ) / 2;
+		const int   bottom = static_cast< int >( std::lround( middle - static_cast< float >( m_caption_height ) / 2.0f ) );
+
+		m_gl.m_use_program( m_caption_program );
+		m_gl.m_viewport( left, bottom, m_caption_width, m_caption_height );
+		m_gl.m_set_pair( m_caption_corner, static_cast< float >( left ), static_cast< float >( bottom ) );
+		m_gl.m_set_pair( m_caption_size, static_cast< float >( m_caption_width ), static_cast< float >( m_caption_height ) );
+		m_gl.m_set_number( m_caption_shown, shown );
+
+		m_gl.m_turn_on( blending );
+		m_gl.m_blend( all_of_it, what_it_leaves );
+		m_gl.m_rectangle( -1.0f, -1.0f, 1.0f, 1.0f );
+		m_gl.m_turn_off( blending );
 	}
 }

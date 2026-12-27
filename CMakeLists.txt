@@ -199,7 +199,7 @@ if(WIN32)
   target_link_libraries(p2sr_splash PRIVATE freetype d3d11 dcomp dxgi mf mfplat mfreadwrite mfuuid xaudio2)
   target_sources(p2sr_splash PRIVATE src/boot/p2sr.rc)
 else()
-  target_link_libraries(p2sr_splash PRIVATE ${CMAKE_DL_LIBS} pthread)
+  target_link_libraries(p2sr_splash PRIVATE freetype ${CMAKE_DL_LIBS} pthread)
 endif()
 
 add_executable(ui_sandbox ${P2SR_UI_SANDBOX_SOURCES})

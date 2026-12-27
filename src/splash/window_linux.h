@@ -1,5 +1,6 @@
 #pragma once
 
+#include "caption.h"
 #include "game_windows_linux.h"
 #include "painter_linux.h"
 #include "player_linux.h"
@@ -9,11 +10,19 @@
 #include <sys/types.h>
 
 #include <cstdint>
+#include <future>
 #include <string>
 
 // the film's window: right over the game's, or where that will be, and see-through where the film is. it also answers
 // the game (os/splash_linux.cpp).
 namespace p2sr::splash {
+	struct window_options_t {
+		std::string m_place_file;  // where the game's window was, for the next start
+		pid_t       m_game{ };     // the process that is or starts the game
+		std::string m_caption;     // a line of text low on the film, or empty
+		std::string m_font_file;   // for that
+	};
+
 	class Window {
 	public:
 		explicit Window( const Display& display );
@@ -21,8 +30,7 @@ namespace p2sr::splash {
 		Window( const Window& )            = delete;
 		Window& operator=( const Window& ) = delete;
 
-		// place_file: where the game's window was, for the next start. game: the process that is or starts the game.
-		bool open( const std::string& place_file, pid_t game );
+		bool open( const window_options_t& options );
 
 		// shows the film until it is over. how it went is in the numbers below.
 		void run( Player& player );
@@ -34,7 +42,8 @@ namespace p2sr::splash {
 			std::int32_t m_left{ };     // the picture it began to leave with
 			double       m_longest{ };  // the longest time between two draws, in ms
 			std::int32_t m_draws{ };
-			std::int32_t m_waited{ };  // draws that waited for the screen
+			std::int32_t m_waited{ };     // draws that waited for the screen
+			bool         m_captioned{ };  // there was a text over it
 		};
 
 		const numbers_t& numbers( ) const noexcept {
@@ -46,6 +55,8 @@ namespace p2sr::splash {
 
 		void         show( );
 		void         draw( );
+		void         draw_text( );
+		void         take_text( );
 		double       fade( double seconds ) const;
 		std::int32_t end_picture( );
 		void         wait_for_next( ) const;
@@ -74,19 +85,23 @@ namespace p2sr::splash {
 		bool leave_mouse_alone( ) const;
 		void describe_window( ) const;
 
-		const Display& m_display;
-		Painter        m_painter;
-		xid_t          m_window{ };
-		place_t        m_place;
-		std::string    m_place_file;
-		Player*        m_player{ };
-		numbers_t      m_numbers;
+		const Display&   m_display;
+		Painter          m_painter;
+		xid_t            m_window{ };
+		place_t          m_place;
+		window_options_t m_options;
+		Player*          m_player{ };
+		numbers_t        m_numbers;
 
 		// the clock: when the first picture showed, and the last one that did.
 		double       m_start{ };
 		double       m_last_draw{ };
 		std::int32_t m_number{ -1 };
 		bool         m_over{ };
+
+		// the text, as it is drawn for a window of that height.
+		std::future< image_t > m_caption_picture;
+		int                    m_caption_window{ };
 
 		// it fades out where it is in the way, and is off the screen while it is gone.
 		bool   m_wanted{ true };
