@@ -55,7 +55,7 @@
 
 		/* a workshop map's name can be a whole sentence. */
 		.chamber-name {
-			flex: 1 1 0dp;
+			flex: 0 1 auto;
 			min-width: 0dp;
 			overflow: hidden;
 			text-overflow: ellipsis;
@@ -64,7 +64,6 @@
 		}
 
 		.lean .chamber-name {
-			flex: 0 1 auto;
 			max-width: 223.333dp;
 		}
 
@@ -74,6 +73,7 @@
 			display: flex;
 			flex-direction: row;
 			flex-shrink: 0;
+			margin-left: auto;
 			font-size: 15.833dp;
 			color: #9AA4AB;
 		}

@@ -203,7 +203,8 @@ fit-table.turned {
 }
 
 .screen-footer .hints {
-	flex: 1 1 auto;
+	flex: 0 1 auto;
+	margin-left: auto;
 	justify-content: flex-end;
 	flex-wrap: wrap;
 	row-gap: 4dp;
@@ -2728,6 +2729,8 @@ fold-row {
 .menu-item.swap,
 .focus-area.swap,
 .setting.swap,
+.setting-note.swap,
+.split.swap,
 .toggle.swap {
 	transition: opacity 0.12s 0.08s quadratic-out, background-color border-color color image-color 0.12s quadratic-out;
 }
@@ -2738,6 +2741,8 @@ fold-row {
 .menu-item.swap.hidden,
 .focus-area.swap.hidden,
 .setting.swap.hidden,
+.setting-note.swap.hidden,
+.split.swap.hidden,
 .toggle.swap.hidden {
 	transition: opacity 0.08s quadratic-out;
 }

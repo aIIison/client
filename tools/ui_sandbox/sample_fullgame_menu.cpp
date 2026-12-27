@@ -253,11 +253,6 @@ namespace p2sr::sandbox {
 			return true;
 		}
 
-		bool open_url( void*, const char* url ) {
-			std::printf( "[ui_sandbox] would open %s\n", url );
-			return true;
-		}
-
 		std::shared_ptr< const os::file_pick_t > pick_file( const char* title, const char*, const char* ) {
 			std::printf( "[ui_sandbox] would ask for a file: %s\n", title );
 

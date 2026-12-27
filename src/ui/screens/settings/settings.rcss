@@ -317,7 +317,9 @@
 
 .setting-description,
 .setting-range,
+/* a line high even once its text went: it closes with the row, not before it. */
 .setting-note {
+	min-height: 24dp;
 	font-size: 20dp;
 	color: #9AA4AB;
 	transition: color 0.12s quadratic-out;

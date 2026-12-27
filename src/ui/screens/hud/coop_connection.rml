@@ -13,6 +13,7 @@
 		/* calm while the link is fine, Behind while it isn't. the change of
 		   colour fades. */
 		.connection-state {
+			margin-left: auto;
 			font-size: 15dp;
 			color: #9AA4AB;
 			transition: color 0.12s quadratic-out;

@@ -66,6 +66,7 @@ body {
 .chip-slot .tag {
 	display: block;
 	padding: 0dp;
+	transition: padding-left 0.12s quadratic-out, opacity 0.12s 0.08s quadratic-out;
 }
 
 .chip-slot.open {
