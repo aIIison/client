@@ -250,8 +250,8 @@ namespace p2sr::recorded_partner {
 			return armed( ) ? m_replay.waited( ) : 0;
 		}
 
-		// the partner in play for p2sr_status: "on track", "stands (<reason>)", "released (<reason>)", "comes back
-		// (fades)", "comes back for the player (fades)" or "rests (<reason>)"; "exact" in Exact, "none" without one.
+		// the partner in play for p2sr_status: "on track", "stands (<reason>)", "released (<reason>)", "comes back" or
+		// "comes back for the player" with "(walks)" or "(fades)", "rests (<reason>)"; "exact" in Exact, "none" without one.
 		void body_status( char* text, std::size_t size ) const noexcept;
 
 		// dropped objects put on the run's path since the partner started.

@@ -25,7 +25,7 @@ own bytes and instructions beside it.
 - **Module:** `engine.dll`, interface `EngineTraceServer004`
 - **Function:** `IEngineTrace::TraceRay( const Ray_t& ray, unsigned mask, ITraceFilter* filter,
   trace_t* trace )`, thiscall
-- **Used by:** `EngineBridge::sweep`, through `sdk::IEngineTrace`
+- **Used by:** `EngineBridge::sweep` and `sweep_past`, through `sdk::IEngineTrace`
   (`src/source_sdk/engine/trace.h`).
 - **Signature (Windows):** n/a, a vtable slot: 5 (`+0x14`), on the object `CreateInterface` returns.
 - **Signature (Linux):** the same slot, 5 (#1549), read with IDA in both files:

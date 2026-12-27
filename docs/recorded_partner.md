@@ -585,8 +585,8 @@ up again comes first ("The fall").
   game now. Not in the middle of a carry, unless P holds that object. When its way needs a portal of its own that is
   gone, from before it shot that one, and the same for a pair it still has to keep for the player: else it would stand
   for nothing. A missing portal of the player's doesn't move it, as P can't make it. Never
-  before the run's last respawn. It is asked once more when P gets there, and P goes on to an earlier tick, unseen, when
-  something left meanwhile (`most_moves`, twice).
+  before the run's last respawn. It is asked once more when P gets there, and P goes on to an earlier tick when something left
+  meanwhile (`most_moves`, twice): on foot when it came on foot and finds a way, else unseen.
 - **The way:** on foot where it can ("On foot"). Else by the fade: 18 ticks fading out where it lies, then the teleport,
   6 ticks unseen, and 18 fading in. While the player stands in its place it waits unseen for up to 60 ticks
   (`room_ticks`), then comes in beside them. It is held still all the way, also in a funnel or a portal loop. Its clock
@@ -619,29 +619,35 @@ walk, so the walk never gets P stuck. `way_ground` is the ground, `way_search` f
   portals, places it was dead at or resting in a funnel, and gaps in the recording. A place only the player had been
   to counts once P's run has come to that tick.
 - **A piece** of the way joins two places up to 64 apart and 18 up or down (`way_piece`). It is free when a player's
-  whole body gets through, or a crouched one, with the world's own floor under its middle and its end. In its way is
-  everything but the two robots, what P holds and what dissolves: walls, doors, cubes. So is a floor that isn't the
+  whole body gets through, or a crouched one, with the world's own floor under it every 16 units. In its way is
+  everything but the two robots, what either holds and what dissolves: walls, doors, cubes. So is a floor that isn't the
   world's (a bridge, a lift), a linked portal within 72, and the box of any fizzler or faith plate, also one that is
-  off. No answer from the game means not free.
+  off. No answer from the game means not free. All these are left out of one sweep (`EngineBridge::sweep_past`), so what is
+  behind them still counts.
+  - Where the floor between its ends isn't even (a kerb, a stair, a dip), the body is asked for along that floor, its
+    head over the higher side of each step. More than 18 between its highest and lowest floor isn't free.
 - **The search** tries 32 pieces a tick for at most 60 ticks, while P stands and turns toward its target. From a floor
   that isn't the world's there is no way. A way of more than 300 ticks is none.
-- **The walk** goes from corner to corner at 175 units a second, P's view turning up to 6 degrees a tick. P crouches
-  before a low piece. The rest of the piece it is on is asked for again on every tick. A player in its way is waited for
-  60 ticks. At the end P turns to where its run looked, and only then does its clock go back.
+- **The walk** goes from corner to corner at 175 units a second, P's view turning up to 6 degrees a tick, with its feet
+  on the floor that is there: up a step in one tick, as a player is. P begins to crouch 24 ticks before a low piece, and
+  doesn't go on it before the game has it crouched. The rest of the piece it is on is asked for again on every tick. A
+  player in its way, or what they hold, is given 60 ticks to leave. At the end P turns to where its run looked, and only then does its clock go back.
 - **The fade takes over** where it is when something came into its way, when the player stays in it, or 600 ticks after it
   set off.
 - **Where to** is asked again when it is there, as after the teleport. It walks on to an earlier tick twice at most, and
   fades after that.
 - **The player makes it after all:** P walks back over the ground it came by to the place it left, and plays on.
-- **A savestate** made on the way is one of a P that fell or stands where it was then: loaded, it sets off again.
+- **A savestate** keeps no way. Loaded, a P that fell lies where it was on its way then, and gets up again. Any other P is
+  back at the place it left at once, in sight, though it was seen on its way as the savestate was made. What it set off for
+  is counted anew (the player's 60 or 300 ticks, a cube's 30), and then it sets off again.
 
 With "Recording details" on, the log says at the load how much ground there is, and for each search how many pieces it
 tried, in how many ticks, and what they cost. `m_walks` and `m_fades` of `way_counts_t` count both.
 
 **Seen in game** (`tests/game/partner_recover_walk.cfg`, hidden, Windows): on Buttons, Orange walks back for its next cube
 in 57 ticks. In the other scripts it fades: some 2900 units to go, a portal beside its way, or no ground of its own to
-its target. The ground is 218 places on Buttons, 150 on Team Retrieval and 131 on Rat Maze, 3 to 5 KB. A tick of search
-took up to 0.9 ms.
+its target. The ground is 218 places on Buttons and 150 on Team Retrieval, 3 to 5 KB. The searches there took
+one tick each, for 5 to 19 pieces, and 0.1 to 0.4 ms.
 
 ### The player's next try
 
