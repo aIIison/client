@@ -22,22 +22,6 @@ namespace p2sr::tests {
 		using namespace std::chrono_literals;
 		constexpr const char* hub{ "mp_coop_lobby_3" };
 
-		std::string robot_demo( std::uint32_t slot, std::int32_t start, const char* map = hub ) {
-			auto demo = demo_bytes( map, 10 );
-			add_coop_start( demo, slot );
-			for( int tick = 1; tick <= 10; ++tick ) {
-				add_tick_command( demo, tick, start + tick );
-				coop_packet_t packet{ };
-				packet.m_tick        = tick;
-				packet.m_server_tick = static_cast< std::uint32_t >( start + tick );
-				packet.m_conditions  = -1;
-				add_coop_packet( demo, packet );
-			}
-
-			add_frame( demo, sdk::dem_stop, 10 );
-			return { demo.begin( ), demo.end( ) };
-		}
-
 		struct web_t {
 			std::thread::id                      m_caller{ std::this_thread::get_id( ) };
 			std::map< std::string, std::string > m_files;
@@ -64,8 +48,10 @@ namespace p2sr::tests {
 				const auto& bytes = found->second;
 				request.m_progress( request.m_progress_context, 1, bytes.size( ) );
 				const auto end = std::chrono::steady_clock::now( ) + 5s;
-				while( m_stall && !request.m_cancel->load( ) && std::chrono::steady_clock::now( ) < end )
+				while( m_stall && !request.m_cancel->load( ) && std::chrono::steady_clock::now( ) < end ) {
+					request.m_progress( request.m_progress_context, 1, bytes.size( ) );
 					std::this_thread::sleep_for( 1ms );
+				}
 
 				if( request.m_cancel->load( ) )
 					response.m_status = os::http_status_t::cancelled;
@@ -95,12 +81,12 @@ namespace p2sr::tests {
 				segment.m_blue                  = "blue" + std::to_string( visit ) + ".dem";
 				segment.m_orange                = "orange" + std::to_string( visit ) + ".dem";
 				segment.m_ticks                 = visit * 2;
-				web.m_files[ segment.m_blue ]   = robot_demo( 0, visit * 100 );
-				web.m_files[ segment.m_orange ] = robot_demo( 1, visit * 100 );
+				web.m_files[ segment.m_blue ]   = robot_demo( 0, visit * 100, hub );
+				web.m_files[ segment.m_orange ] = robot_demo( 1, visit * 100, hub );
 				sources.m_segments.push_back( segment );
 			}
 
-			web.m_files[ "unused.dem" ] = robot_demo( 0, 100 );
+			web.m_files[ "unused.dem" ] = robot_demo( 0, 100, hub );
 			for( const auto& file : web.m_files )
 				download.m_run.m_comment += "https://www.dropbox.com/s/demo/" + file.first + "\n";
 
@@ -196,7 +182,7 @@ namespace p2sr::tests {
 			    !sets.read_ahead( hub, 5 ) || !until( [ &sets ] { return sets.level( hub, 5 ).m_ready; } ) )
 				return false;
 
-			web.m_files[ "orange6.dem" ] = robot_demo( 1, 600 );
+			web.m_files[ "orange6.dem" ] = robot_demo( 1, 600, hub );
 			return sets.download( ) && idle( sets ) && !sets.level( hub, 6 ).m_problem && plays_hub( sets );
 		}
 
@@ -282,6 +268,49 @@ namespace p2sr::tests {
 			return !sets.install( sources ) && !sets.download( ) && !web.m_requests;
 		}
 
+		// a level that is there plays while the others still download.
+		bool test_read_in_download( ) {
+			TempFolder folder{ "partner_read_in_download" };
+			web_t      web;
+			auto       sources = hub_set( folder, web );
+
+			PartnerSets sets;
+			if( !sets.install( sources ) || !idle( sets ) || !sets.download( ) || !idle( sets ) )
+				return false;
+
+			sets.remove( );
+			std::filesystem::remove( std::filesystem::u8path( folder.file( "partner_sets/run1/blue6.dem" ) ) );
+			web.m_stall = true;
+
+			if( !sets.install( sources ) || !idle( sets ) || !sets.download( ) ||
+			    !until( [ &sets ] { return sets.state( ).m_received == 1; } ) )
+				return false;
+
+			const bool read = sets.read_ahead( hub, 5 ) && until( [ &sets ] { return sets.level( hub, 5 ).m_ready; } );
+			const bool busy = sets.state( ).m_phase == phase_t::downloading;
+			sets.cancel( );
+
+			return read && busy;
+		}
+
+		// a failed read's reason goes with the next try.
+		bool test_read_again( ) {
+			TempFolder  folder{ "partner_read_again" };
+			web_t       web;
+			PartnerSets sets;
+			if( !sets.install( hub_set( folder, web ) ) || !idle( sets ) || !sets.download( ) || !idle( sets ) )
+				return false;
+
+			const std::string path = folder.file( "partner_sets/run1/blue5.dem" );
+			std::string       demo;
+			if( !read_file( path, demo ) || !put_file( path, "broken" ) || !sets.read_ahead( hub, 5 ) ||
+			    !until( [ &sets ] { return sets.level( hub, 5 ).m_problem && sets.level( hub, 6 ).m_ready; } ) )
+				return false;
+
+			return put_file( path, demo ) && sets.read_ahead( hub, 5 ) &&
+			       until( [ &sets ] { return sets.level( hub, 5 ).m_ready; } ) && !sets.level( hub, 5 ).m_problem;
+		}
+
 		const test_t tests[]{
 		    { "partner sets download and read ahead", test_set },
 		    { "partner sets missing link", test_missing },
@@ -289,6 +318,8 @@ namespace p2sr::tests {
 		    { "partner sets existing file", test_existing_file },
 		    { "partner sets cancel", test_cancel },
 		    { "partner sets invalid list", test_invalid_set },
+		    { "partner sets read during a download", test_read_in_download },
+		    { "partner sets read again", test_read_again },
 		};
 	}
 

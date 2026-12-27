@@ -5,6 +5,7 @@
 #include "game_state.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
+#include "partner_segments.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
 #include "run_part.h"
@@ -13,6 +14,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <utility>
 
 // practising a coop map with a recorded partner, and driving a player from a demo in the tests.
@@ -25,13 +27,16 @@ namespace p2sr {
 		m_client->require( feature_t::recorded_partner, installed,
 		                   "recorded_partner couldn't start: its settings or listeners couldn't be added" );
 
-		partner_sets::sources_t sets{ };
-		sets.m_user_data = m_client->user_data( );
-		sets.m_game_root = Client::game_root( );
+		// the run's demos, level by level.
+		partner_sets::sources_t sets = partner_sets::amc_sources( );
+		sets.m_user_data             = m_client->user_data( );
+		sets.m_game_root             = Client::game_root( );
 		m_client->require( m_partner_sets.install( std::move( sets ) ), "The AMC partner set couldn't start" );
 
 		if( m_client->test_mode( ) )
 			install_test_drive( sources );
+
+		install_partner_session( );
 	}
 
 	recorded_partner::sources_t CoopPart::partner_sources( ) const {
@@ -89,6 +94,9 @@ namespace p2sr {
 		sources.m_sweep           = engine_callback< &EngineBridge::sweep >;
 		sources.m_sweep_past      = engine_callback< &EngineBridge::sweep_past >;
 		sources.m_players_collide = engine_callback< &EngineBridge::players_collide >;
+
+		// a camera of the map can have it.
+		sources.m_held = engine_callback< &EngineBridge::player_held >;
 
 		// the tests also compare where it looks.
 		if( m_client->test_mode( ) ) {
@@ -160,6 +168,89 @@ namespace p2sr {
 		m_client->require( false, why );
 	}
 
+	// -- a full run with a partner --
+
+	void CoopPart::install_partner_session( ) {
+		// without the partner there is nobody to play it with.
+		if( !m_recorded_partner.installed( ) )
+			return;
+
+		m_client->require( m_partner_session.install( session_sources( ) ),
+		                   "A full run with a recorded partner couldn't start: no room for its event listeners" );
+	}
+
+	partner_session::sources_t CoopPart::session_sources( ) {
+		partner_session::sources_t sources{ };
+		sources.m_context = m_client;
+
+		// what it follows, the run's demos and who plays them.
+		sources.m_events  = &m_client->events( );
+		sources.m_sets    = &m_partner_sets;
+		sources.m_partner = &m_recorded_partner;
+
+		// how a session starts.
+		sources.m_leave_lobby = coop_callback< &CoopPart::leave_lobby >;
+		sources.m_practise    = coop_callback< &CoopPart::practise >;
+		sources.m_start_map   = coop_callback< &CoopPart::start_run_level >;
+		sources.m_changed     = coop_callback< &CoopPart::full_run_changed >;
+
+		// the saved progress is safe from a match session.
+		sources.m_match_session = coop_callback< &CoopPart::match_session >;
+		sources.m_marks_unsaved = engine_callback< &EngineBridge::marks_unsaved >;
+		sources.m_leave_map     = member_callback< &Client::menus, &MenusPart::leave_map >;
+
+		sources.m_notice = &show_toast< toast_t::info >;
+
+		// the hub as in a real run.
+		sources.m_set_finished = engine_callback< &EngineBridge::set_finished_courses >;
+		sources.m_set_global   = engine_callback< &EngineBridge::set_server_global >;
+
+		if( m_client->test_mode( ) )
+			sources.m_drive = coop_callback< &CoopPart::m_test_drive, &recorded_partner::TestDrive::play_level >;
+
+		return sources;
+	}
+
+	// a match session would save the levels that are finished with the partner.
+	const char* CoopPart::leave_lobby( ) {
+		m_lobby_gate.drop( );
+
+		if( !match_session( ) )
+			return nullptr;
+
+		m_match_lobby.leave( );
+
+		return match_session( ) ? "The coop lobby couldn't be closed or checked, so a full run can't start" : nullptr;
+	}
+
+	// until the game's matchmaking was asked there may be one.
+	bool CoopPart::match_session( ) const {
+		return m_test_lobby == test_lobby_t::session || std::strcmp( m_match_lobby.any_session( ), "0" ) != 0;
+	}
+
+	bool CoopPart::practise( ) {
+		m_client->set_mode( run_mode_t::practice );
+
+		return m_client->mode( ) == run_mode_t::practice;
+	}
+
+	// never in challenge mode, and without a takeover of an earlier start.
+	bool CoopPart::start_run_level( const char* map ) {
+		m_client->run( ).m_takeover.stop( );
+
+		return start_solo_coop( map, false );
+	}
+
+	// it is practice alone: a fullgame run that goes ends as a reset, and none starts meanwhile.
+	void CoopPart::full_run_changed( bool active ) {
+		fullgame::Timer& timer = m_client->run( ).m_fullgame;
+
+		if( active )
+			timer.reset_run( );
+
+		timer.set_enabled( !active && m_client->feature_active( feature_t::autosplitter ) );
+	}
+
 	// -- p2sr_test_drive --
 
 	// a player driven from a demo the way the partner is. test mode only.
@@ -186,6 +277,10 @@ namespace p2sr {
 		    coop_callback< &CoopPart::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
 		sources.m_partner_clock =
 		    coop_callback< &CoopPart::m_recorded_partner, &recorded_partner::RecordedPartner::run_clock >;
+
+		// a full run's level is over for both.
+		sources.m_level_over =
+		    coop_callback< &CoopPart::m_recorded_partner, &recorded_partner::RecordedPartner::level_over >;
 
 		const bool installed = m_test_drive.install( sources );
 

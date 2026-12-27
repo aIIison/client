@@ -170,6 +170,7 @@ namespace p2sr {
 		// the match lobby tells the lobby screen of changes, so it goes first; it leaves any session to the game,
 		// which ends it at its own shutdown.
 		coop( ).m_community_hold.remove( );
+		coop( ).m_lobby_gate.remove( );
 		coop( ).m_match_lobby.remove( );
 		coop( ).m_coop_lobby.remove( );
 		coop( ).m_workshop_item.stop( );
@@ -235,6 +236,7 @@ namespace p2sr {
 		// they hand the players' controls back before the bridge goes.
 		run( ).m_takeover.remove( );
 		coop( ).m_test_drive.remove( );
+		coop( ).m_partner_session.remove( );
 		coop( ).m_recorded_partner.remove( );
 		coop( ).m_partner_sets.remove( );
 

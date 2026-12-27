@@ -8,9 +8,11 @@
 #include "coop/coop_link.h"
 #include "coop/coop_lobby_screen.h"
 #include "coop/host_swap.h"
+#include "coop/lobby_gate.h"
 #include "coop/remote_view.h"
 #include "coop/robot_switch.h"
 #include "match_lobby.h"
+#include "partner_session/partner_session.h"
 #include "partner_sets/partner_sets.h"
 #include "recorded_partner/recorded_partner.h"
 #include "recorded_partner/test_drive.h"
@@ -36,6 +38,7 @@ namespace p2sr {
 		void install_robot_switch( );
 		void install_remote_view( );
 		void install_recorded_partner( );
+		void install_partner_session( );
 		void install_test_drive( const recorded_partner::sources_t& partner_sources );
 		void install_link( );
 		void connect_link( );
@@ -94,6 +97,10 @@ namespace p2sr {
 		const lobby_state_t*             lobby_state( ) const;
 		MatchLobby::sources_t            match_sources( ) const;
 		void                             session_changed( );
+		coop_lobby::LobbyGate::sources_t gate_sources( ) const;
+		bool                             host_lobby( const char* map, lobby_mode_t mode );
+		bool                             join_lobby( std::uint64_t lobby );
+		bool                             show_new_lobby( );
 		void                             partner_gone( disconnect_reason_t reason, const lobby_state_t& before );
 
 		// coop_workshop.cpp: a workshop map in the lobby.
@@ -129,10 +136,19 @@ namespace p2sr {
 		bool name_partner( const char* name );
 		void partner_problem( const char* why );
 
+		// coop_partner.cpp: what a full run with a partner asks of the client.
+		partner_session::sources_t session_sources( );
+		const char*                leave_lobby( );
+		bool                       match_session( ) const;
+		bool                       practise( );
+		bool                       start_run_level( const char* map );
+		void                       full_run_changed( bool active );
+
 		Client* m_client{ };
 
 		// the coop lobby, and the game's match session it drives.
 		coop_lobby::CoopLobbyScreen m_coop_lobby;
+		coop_lobby::LobbyGate       m_lobby_gate;  // a full run's level is left before either
 		MatchLobby                  m_match_lobby;
 
 		coop::Link            m_coop_link;         // a P2SR partner shares the host's timer
@@ -145,6 +161,7 @@ namespace p2sr {
 		// level, for the run-finished panel.
 		recorded_partner::RecordedPartner m_recorded_partner;
 		partner_sets::PartnerSets         m_partner_sets;
+		partner_session::PartnerSession   m_partner_session;
 		partner_sync::log_t               m_partner_waits;
 
 		// a workshop map in the lobby: the game's own way through one stands still, and Steam says what it is.
@@ -155,6 +172,14 @@ namespace p2sr {
 
 		// a player driven from a demo's inputs, test mode only.
 		recorded_partner::TestDrive m_test_drive;
+
+		// what stands in for a real lobby or match session, test mode only (p2sr_test_lobby).
+		enum class test_lobby_t : std::uint8_t {
+			off,
+			lobby,    // a new lobby is only printed
+			session,  // a match session is there
+		};
+		test_lobby_t m_test_lobby{ };
 
 		// the client's chat feed and chat box, and the takeover of the game's.
 		chat::Chat   m_chat;

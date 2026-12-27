@@ -7,6 +7,7 @@
 #include "partner_sync.h"
 #include "replay.h"
 #include "robot.h"
+#include "run_start_watch.h"
 #include "view_check.h"
 
 #include <cstddef>
@@ -147,6 +148,9 @@ namespace p2sr::recorded_partner {
 		// only teleported.
 		bool ( *m_fade )( void* context, std::int32_t player, bool shown );
 
+		// the game holds a player (EngineBridge::player_held): a full run's partner isn't placed then. optional.
+		bool ( *m_held )( void* context, std::int32_t player );
+
 		// starts a coop chamber with a partner (Client::start_partner, which
 		// arms it), for a role changed in a session.
 		bool ( *m_start )( void* context, const char* map );
@@ -193,6 +197,43 @@ namespace p2sr::recorded_partner {
 		// keeps its controls.
 		void stop( );
 
+		// -- a full run (full_run.cpp) --
+
+		// a session whose runs are handed over level by level (partner_session/), out of challenge mode: adaptive, with
+		// recoveries, and without the boards and You play. false when off or not installed.
+		bool begin_full_run( robot_t partner );
+
+		// the level that loads plays another run than the last one: its start waits until play( ) or play_without( ).
+		void expect_level( const char* map );
+
+		// the run of the expected level, taken out of demo; also with the level already started. false when there is
+		// nothing to play.
+		bool play( replay_demo_t& demo );
+
+		// the expected level starts without a partner, and why is said.
+		void play_without( const char* why );
+
+		bool full_run( ) const noexcept {
+			return m_full.m_on;
+		}
+
+		// it has the run of the level it is in, or of the one that loads.
+		bool run_ready( ) const noexcept {
+			return armed( ) && m_replay.ready( );
+		}
+
+		// the level is over for it: the game moves both robots until the next one.
+		bool level_over( ) const noexcept {
+			return m_full.m_over;
+		}
+
+		// it played the level's run to its last command, and stands there.
+		bool run_ended( ) const noexcept {
+			return m_full.m_ended;
+		}
+
+		// -- the session --
+
 		// a recorded-partner session is on.
 		bool session( ) const noexcept {
 			return m_session;
@@ -209,9 +250,10 @@ namespace p2sr::recorded_partner {
 			return m_map[ 0 ] != '\0';
 		}
 
-		// the split-screen player the partner drives: -1 while none is armed.
+		// the split-screen player the partner drives: -1 while none is armed. in a full run also where it has no demo,
+		// as the player keeps their robot.
 		std::int32_t slot( ) const noexcept {
-			return armed( ) ? robot_slot( m_robot ) : -1;
+			return armed( ) || m_full.m_on ? robot_slot( m_robot ) : -1;
 		}
 
 		// the partner on map, its demo taken: the run's server ticks of its
@@ -287,6 +329,7 @@ namespace p2sr::recorded_partner {
 		void on_spawn( const player_spawn_event_t& event );
 		void on_input( const entity_input_event_t& event );
 		void on_timer_stop( const cm_timer_stop_event_t& event );
+		void on_transition( const coop_level_transition_event_t& event );
 
 		// set up.
 		bool listen( Events& events );
@@ -300,8 +343,19 @@ namespace p2sr::recorded_partner {
 		void    fetch( );
 		void    fetch_other( );
 		void    take_loaded( );
+		void    run_taken( );
+		void    begin_level( std::int32_t tick );
 		void    name_partner( );
 		void    unname( );
+
+		// a full run.
+		void run_loads( );
+		void run_level_started( const level_start_event_t& event );
+		bool follows_level( const game_state_t& state );
+		bool held( const game_state_t& state );
+		void let_go( const char* why, std::int32_t tick );
+		void watch_robot( );
+		bool load_run_clock( const clock_save_t& save, bool same_map );
 
 		// each frame.
 		void frame( const game_state_t& state, float frame_time );
@@ -345,6 +399,18 @@ namespace p2sr::recorded_partner {
 		bool          m_named{ };     // the scoreboard names the partner after its runner
 		bool          m_end_said{ };  // the time it waited was said this level
 		Replay        m_replay;
+
+		// a full run's level: whether it is over, the tick it started at (-1 before) and the run's.
+		struct full_run_t {
+			bool          m_on{ };
+			bool          m_over{ };
+			bool          m_ended{ };  // its run did, by its last command
+			bool          m_held{ };   // the game holds the partner's robot
+			bool          m_died{ };   // it died after the level's end, as said
+			std::int32_t  m_level_tick{ -1 };
+			RunStartWatch m_start;
+		};
+		full_run_t m_full;
 
 		// what it says of its waits: the link whose wait was said, our server tick of the run's start, the
 		// link it stands at, and a savestate load not yet said.

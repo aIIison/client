@@ -813,7 +813,7 @@ game yet: its own work undone, which only the unit tests cover.
   A chamber without a demo of P's robot says so and plays without a partner.
 - **Next chamber** on the run-finished panel leaves the map for the menu first, which ends a session, so
   it starts the next chamber with a partner again (`left_to_menu`).
-- **It needs challenge mode**, for now. With the Practice screen's Challenge mode switch off a coop
+- **It needs challenge mode**, except in a full run (below). With the Practice screen's Challenge mode switch off a coop
   chamber starts alone, and nothing downloads. The Session settings switch is locked in such a chamber.
 - **It ends** when a single-player map, a level out of challenge mode or the menu loads, the mode goes to
   Run or the feature is turned off.
@@ -827,6 +827,37 @@ game yet: its own work undone, which only the unit tests cover.
   player, whose name is the player's own Steam name: left alone.
 - **Savestates:** each slot keeps the clock, the state of the links and ties, and whether P was off its
   track and why. Loading one puts them back.
+
+### A full run
+
+`partner_session::PartnerSession` plays Cooperative: All Main Courses level after level, out of challenge mode. It is
+practice alone: the fullgame timer is off meanwhile, and nothing of the player's saved coop progress is written.
+
+- **Which run a level plays** is `RunPlan`'s: the level's own segment (`partner_sets/`), and in the hub the visit's. A
+  visit's number is the course played last plus one. The hub loaded again before Course 5 is visit 6, so its restart is
+  never an instant one.
+- **Where it ends:** a session from a course ends as the hub loads, one from the Calibration Course as the credits do.
+  Any other map, the menu and Run mode end it too.
+- **A pick in the chamber list** goes on from there. In a session of one course, a level of another course goes on as if
+  the session had started there, so it ends with that course. In a whole run the hub then opens the course after it.
+- **Its partner** is always adaptive and may go back in its run. You play, Partner timing and the boards aren't read:
+  the session hands each level's demo over (`RecordedPartner::expect_level`, `play`).
+- **The demos** of a level and the next one are in memory. One that isn't read when its level starts holds the run's
+  start for 5 s at most. Then the level goes without a partner, which is said, and its restart tries again.
+- **Its clock:** without a challenge mode timer the hold on the run's start tells when that came (`RunStartWatch`). It
+  comes on the recorded run's server tick, or the partner's clock goes from where it did come.
+- **The level's end** (`RecordedPartner::let_go`): the partner's robot gets its controls and its damage back, and is
+  placed again only once the next level has started. That is so from the first of these on: the relay an exit runs
+  through (`ends_level`; Vault Entrance has none), the game holding both robots, `coop_level_transition`. The relay is heard before it opens a
+  floor or blows the robots up. A robot held alone isn't placed, and goes on with its run afterwards.
+- **The hub** is told how many courses the run has finished (`EngineBridge::set_finished_courses`), and the session's
+  first level clears `glados_spoken_flags2`, so each reveal plays. In visit 5 the recorded players restart it. Once the
+  partner's run there is over, the client says that the run restarts the hub here.
+- **A coop lobby or an invite** ends the session and leaves its map first, and opens at the main menu
+  (`coop_lobby::LobbyGate`). If the map isn't left within 20 s it doesn't open, and the player hears why. A match session
+  that is there anyway ends the session with the next frame and leaves the map, too. Both hold until the player has left
+  the split-screen game, also after the partner stopped. Why:
+  [re/coop_campaign.md](re/coop_campaign.md#do-the-marks-outlive-the-map).
 
 ## What the player sees
 
@@ -893,6 +924,11 @@ elsewhere, never in the way.
     recovery was on.
 - **`tests/game/partner_off_recording.ps1`**: a player who does something else: absent, in the way, in
   place but not shooting.
+- **`tests/game/amc_session.ps1`**: a full run's parts, one hidden game each: starts, the first hub visit, the Hub 5
+  skip, Course 1 with a driven player, going on after a savestate, a restart or a pick, and a coop lobby, an invite and a
+  match session during the run. None of those three is real: `p2sr_test_lobby host|invite|session|off` stands in. It takes a folder with the
+  run's demos. `p2sr_test_full_run <map> <blue|orange> [drive]` starts a session in test mode, and `p2sr_status` shows
+  it.
 - **`tests/game/partner_*.cfg`, `recorded_partner_*.cfg`**: one case each, what to expect at the top.
 - **A person playing it** is the only test of how it feels.
 

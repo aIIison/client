@@ -1,12 +1,16 @@
 #include "partner_session/partner_session.h"
 
 #include "partner_segments.h"
+#include "partner_session/run_plan.h"
+#include "recorded_partner/level_end.h"
+#include "recorded_partner/run_start_watch.h"
 #include "tests.h"
 
 #include <cstdio>
 #include <cstring>
 
-// a full coop run with a recorded partner: where it can start.
+// a full coop run with a recorded partner: where it can start, which level comes next and when one is over. a whole
+// session is in test_full_run.cpp.
 namespace p2sr::tests {
 	namespace {
 		using namespace partner_session;
@@ -48,9 +52,156 @@ namespace p2sr::tests {
 			       std::strcmp( points[ 1 ].m_course_name, "Team Building" ) == 0;
 		}
 
+		start_point_t point( const char* map ) {
+			for( const start_point_t& one : start_points( ) ) {
+				if( std::strcmp( one.m_map, map ) == 0 )
+					return one;
+			}
+
+			return { };
+		}
+
+		bool in( const RunPlan& plan, const char* map, std::int32_t visit ) {
+			return plan.level( ).m_map && std::strcmp( plan.level( ).m_map, map ) == 0 && plan.level( ).m_visit == visit;
+		}
+
+		// from the Calibration Course, every segment of the shipped list comes in its order, and nothing after.
+		bool test_whole_run( ) {
+			RunPlan plan;
+			plan.start( point( "mp_coop_start" ) );
+			run_level_t next{ "mp_coop_start" };
+
+			for( const partner_sets::segment_t& segment : partner_sets::amc_sources( ).m_segments ) {
+				if( !next.m_map || segment.m_map != next.m_map || segment.m_visit != next.m_visit ) {
+					std::printf( "    whole run: %s, visit %d, doesn't come next\n", segment.m_map.c_str( ),
+					             segment.m_visit );
+					return false;
+				}
+
+				if( plan.loaded( next.m_map ) != loaded_t::another )
+					return false;
+
+				next = plan.next( );
+			}
+
+			return !next.m_map && plan.loaded( "mp_coop_credits" ) == loaded_t::over;
+		}
+
+		// it ends with its course, wherever it started in it.
+		bool test_one_course( ) {
+			RunPlan plan;
+			plan.start( point( "mp_coop_wall_2" ) );
+
+			if( plan.loaded( "mp_coop_wall_2" ) != loaded_t::another || !in( plan, "mp_coop_wall_2", 0 ) )
+				return false;
+
+			if( std::strcmp( plan.next( ).m_map, "mp_coop_catapult_wall_intro" ) != 0 )
+				return false;
+
+			if( plan.loaded( "mp_coop_wall_2" ) != loaded_t::again || plan.loaded( "mp_coop_wall_5" ) != loaded_t::another )
+				return false;
+
+			return !plan.next( ).m_map && plan.loaded( hub_map ) == loaded_t::over;
+		}
+
+		// a level picked in another course goes on with that course, any other map ends the session.
+		bool test_picks( ) {
+			RunPlan plan;
+			plan.start( point( "mp_coop_doors" ) );
+			plan.loaded( "mp_coop_doors" );
+
+			if( plan.loaded( "mp_coop_tbeam_end" ) != loaded_t::another || plan.next( ).m_map )
+				return false;
+
+			if( plan.loaded( "mp_coop_separation_1" ) != loaded_t::over || plan.loaded( nullptr ) != loaded_t::over )
+				return false;
+
+			// a pick in the whole run stays in it: the hub opens the course after the picked one.
+			plan.start( point( "mp_coop_start" ) );
+			plan.loaded( "mp_coop_start" );
+			plan.loaded( "mp_coop_fan" );
+
+			return plan.loaded( hub_map ) == loaded_t::another && in( plan, hub_map, 3 ) && plan.finished_courses( ) == 2;
+		}
+
+		bool test_hub_visits( ) {
+			RunPlan plan;
+			plan.start( point( "mp_coop_start" ) );
+			plan.loaded( "mp_coop_start" );
+
+			// a restart of an earlier visit is the same one.
+			if( plan.loaded( hub_map ) != loaded_t::another || !in( plan, hub_map, 1 ) || plan.finished_courses( ) != 0 )
+				return false;
+
+			if( plan.loaded( hub_map ) != loaded_t::again || !in( plan, hub_map, 1 ) )
+				return false;
+
+			// the one before Course 5 is the run's skip, once.
+			plan.loaded( "mp_coop_tbeam_end" );
+
+			if( plan.loaded( hub_map ) != loaded_t::another || !in( plan, hub_map, 5 ) || plan.finished_courses( ) != 4 )
+				return false;
+
+			if( plan.loaded( hub_map ) != loaded_t::another || !in( plan, hub_map, 6 ) || plan.finished_courses( ) != 4 )
+				return false;
+
+			return plan.loaded( hub_map ) == loaded_t::again && in( plan, hub_map, 6 ) &&
+			       std::strcmp( plan.next( ).m_map, "mp_coop_paint_come_along" ) == 0;
+		}
+
+		// the exits' relays by how their names end, and nothing else.
+		bool test_level_ends( ) {
+			using recorded_partner::ends_level;
+
+			for( const char* name : { "rl_start_exit", "InstanceAuto8-rl_start_exit", "track3-rl_start_exit",
+			                          "@relay_explode_bots_transition", "track5-relay_open_doors" } ) {
+				if( !ends_level( { name, "logic_relay", "Trigger", "", 0 } ) )
+					return false;
+			}
+
+			return !ends_level( { "rl_start_exit", "logic_relay", "Enable", "", 0 } ) &&
+			       !ends_level( { "rl_start_exit", "logic_branch", "Trigger", "", 0 } ) &&
+			       !ends_level( { "rl_start_exit_finished", "logic_relay", "Trigger", "", 0 } ) &&
+			       !ends_level( { nullptr, "logic_relay", "Trigger", "", 0 } );
+		}
+
+		// the held start came on its tick, a later one when the frame sees it, and one that never waited isn't told.
+		bool test_run_start_watch( ) {
+			recorded_partner::RunStartWatch held;
+
+			if( held.sees( true, 98, 100 ) >= 0 || held.sees( false, 102, 100 ) != 100 )
+				return false;
+
+			if( held.sees( false, 103, 100 ) >= 0 || held.tick( ) != 100 )
+				return false;
+
+			recorded_partner::RunStartWatch late;
+
+			if( late.sees( true, 140, 100 ) >= 0 || late.sees( false, 141, 100 ) != 141 )
+				return false;
+
+			recorded_partner::RunStartWatch loaded;
+			loaded.sees( true, 100, 150 );
+			loaded.loaded( );
+
+			// the savestate is from after the start.
+			if( loaded.sees( false, 400, 150 ) != -1 || loaded.tick( ) != -1 )
+				return false;
+
+			recorded_partner::RunStartWatch never;
+
+			return never.sees( false, 100, 100 ) < 0 && never.sees( false, 101, 100 ) < 0 && never.tick( ) < 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "partner session start points", test_start_points },
 		    { "partner session courses", test_start_point_courses },
+		    { "partner session whole run", test_whole_run },
+		    { "partner session one course", test_one_course },
+		    { "partner session picks", test_picks },
+		    { "partner session hub visits", test_hub_visits },
+		    { "partner session level ends", test_level_ends },
+		    { "partner session run start", test_run_start_watch },
 		};
 	}
 

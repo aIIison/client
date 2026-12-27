@@ -619,7 +619,7 @@ namespace p2sr {
 
 		// the boards, the fullgame timer, and the tools in the level.
 		menus( ).m_boards.set_enabled( feature_active( feature_t::leaderboards ) );
-		run( ).m_fullgame.set_enabled( feature_active( feature_t::autosplitter ) );
+		run( ).m_fullgame.set_enabled( feature_active( feature_t::autosplitter ) && !coop( ).m_partner_session.active( ) );
 		run( ).m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
 		tools( ).m_trigger_tools.set_editor_enabled( feature_active( feature_t::trigger_editor ) );
 		tools( ).m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );

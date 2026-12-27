@@ -73,6 +73,10 @@ namespace p2sr {
 		if( m_takeover.on( ) )
 			return false;
 
+		// a full run's hub has to load again: that load is a visit of its own.
+		if( m_client->coop( ).m_partner_session.in_hub( ) )
+			return false;
+
 		const game_state_t& state   = m_client->game_state( );
 		const bool          offline = state.m_coop_role == coop_role_t::none || state.m_splitscreen;
 

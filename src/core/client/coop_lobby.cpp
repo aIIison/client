@@ -1,5 +1,6 @@
 #include "coop_part.h"
 
+#include "console.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_part.h"
@@ -54,8 +55,8 @@ namespace p2sr {
 		if( !m_coop_lobby.install( screen ) )
 			return false;
 
-		// the game's match session behind it.
-		return m_match_lobby.install( match_sources( ) );
+		// the game's match session behind it, and what goes before one.
+		return m_lobby_gate.install( gate_sources( ) ) && m_match_lobby.install( match_sources( ) );
 	}
 
 	coop_lobby::coop_lobby_actions_t CoopPart::lobby_actions( ) const {
@@ -64,9 +65,9 @@ namespace p2sr {
 
 		// the session.
 		actions.m_state    = coop_callback< &CoopPart::lobby_state >;
-		actions.m_host     = lobby_callback< &MatchLobby::host >;
+		actions.m_host     = coop_callback< &CoopPart::m_lobby_gate, &coop_lobby::LobbyGate::host >;
 		actions.m_start    = coop_callback< &CoopPart::start_session >;
-		actions.m_join     = lobby_callback< &MatchLobby::join >;
+		actions.m_join     = coop_callback< &CoopPart::m_lobby_gate, &coop_lobby::LobbyGate::join >;
 		actions.m_leave    = lobby_callback< &MatchLobby::leave >;
 		actions.m_set_mode = member_callback< &Client::set_mode >;
 
@@ -93,6 +94,49 @@ namespace p2sr {
 		}
 
 		return actions;
+	}
+
+	// a full run with a recorded partner ends, and its map is left, before there is a session.
+	coop_lobby::LobbyGate::sources_t CoopPart::gate_sources( ) const {
+		coop_lobby::LobbyGate::sources_t sources{ };
+		sources.m_events  = &m_client->events( );
+		sources.m_context = m_client;
+
+		// the level.
+		sources.m_holds = coop_callback< &CoopPart::m_partner_session, &partner_session::PartnerSession::holds_level >;
+		sources.m_leave = coop_callback< &CoopPart::m_partner_session, &partner_session::PartnerSession::leave_level >;
+
+		// the lobby after it.
+		sources.m_host   = coop_callback< &CoopPart::host_lobby >;
+		sources.m_join   = coop_callback< &CoopPart::join_lobby >;
+		sources.m_show   = coop_callback< &CoopPart::show_new_lobby >;
+		sources.m_notice = &show_toast< toast_t::info >;
+
+		return sources;
+	}
+
+	bool CoopPart::host_lobby( const char* map, lobby_mode_t mode ) {
+		if( m_test_lobby == test_lobby_t::off )
+			return m_match_lobby.host( map, mode );
+
+		console_print( "[p2sr] test: a lobby on %s would open now\n", map );
+		return true;
+	}
+
+	bool CoopPart::join_lobby( std::uint64_t lobby ) {
+		if( m_test_lobby == test_lobby_t::off )
+			return m_match_lobby.join( lobby );
+
+		console_print( "[p2sr] test: an invite would be accepted now\n" );
+		return true;
+	}
+
+	bool CoopPart::show_new_lobby( ) {
+		if( m_match_lobby.state( ).m_role == lobby_role_t::none )
+			return false;
+
+		m_coop_lobby.open( );
+		return true;
 	}
 
 	// the host starts the session's map for both.

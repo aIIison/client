@@ -49,17 +49,20 @@ namespace p2sr::partner_sets {
 		bool     download( );
 		bool     read_ahead( entry_t* entry );
 		bool     take( entry_t* entry, recorded_partner::replay_demo_t& blue, recorded_partner::replay_demo_t& orange );
+		void     forget( );
 
 		std::atomic_bool m_cancel{ };
 
 	private:
 		void work( );
+		bool serve_level( );
 		void count_missing( );
 		bool needed( const download_t& download ) const;
 		void fetch_missing( );
 		void fetch( const download_t& download );
 		bool progress( std::uint64_t received, std::uint64_t total );
 		void prepare( entry_t* first );
+		void drop_others( const entry_t* first );
 		void read( entry_t& entry );
 
 		// the list and its lookups stay at fixed addresses until the loader stops.
@@ -83,6 +86,7 @@ namespace p2sr::partner_sets {
 		std::condition_variable m_wake;
 		bool                    m_stop{ };
 		bool                    m_fetch{ };
+		bool                    m_forget{ };
 		entry_t*                m_requested{ };
 	};
 
@@ -168,8 +172,21 @@ namespace p2sr::partner_sets {
 
 		const std::lock_guard lock{ m_mutex };
 		m_requested = entry;
+		m_forget    = false;
+
+		// it is read again, so an earlier try's reason is old.
+		if( !entry->m_ready )
+			entry->m_problem = nullptr;
+
 		m_wake.notify_one( );
 		return true;
+	}
+
+	void PartnerSets::Loader::forget( ) {
+		const std::lock_guard lock{ m_mutex };
+		m_requested = nullptr;
+		m_forget    = true;
+		m_wake.notify_one( );
 	}
 
 	bool PartnerSets::Loader::take( entry_t* entry, recorded_partner::replay_demo_t& blue,
@@ -208,21 +225,36 @@ namespace p2sr::partner_sets {
 
 		for( ;; ) {
 			std::unique_lock lock{ m_mutex };
-			m_wake.wait( lock, [ this ] { return m_stop || m_fetch || m_requested; } );
+			m_wake.wait( lock, [ this ] { return m_stop || m_fetch || m_requested || m_forget; } );
 			if( m_stop )
 				return;
 
-			// a start on an available level comes first.
-			entry_t* requested = std::exchange( m_requested, nullptr );
-			if( !requested )
-				m_fetch = false;
-
 			lock.unlock( );
-			if( requested )
-				prepare( requested );
-			else
+			if( serve_level( ) )
+				continue;
+
+			lock.lock( );
+			const bool fetches = std::exchange( m_fetch, false );
+			lock.unlock( );
+
+			if( fetches )
 				fetch_missing( );
 		}
+	}
+
+	// a start on an available level comes first, also in the middle of a download. false when nothing was asked.
+	bool PartnerSets::Loader::serve_level( ) {
+		std::unique_lock lock{ m_mutex };
+		entry_t* const   requested = std::exchange( m_requested, nullptr );
+		const bool       forgets   = std::exchange( m_forget, false );
+		lock.unlock( );
+
+		if( forgets )
+			drop_others( nullptr );
+		else if( requested )
+			prepare( requested );
+
+		return forgets || requested;
 	}
 
 	bool PartnerSets::Loader::needed( const download_t& download ) const {
@@ -269,6 +301,8 @@ namespace p2sr::partner_sets {
 	bool PartnerSets::Loader::progress( std::uint64_t received, std::uint64_t total ) {
 		m_received = received;
 		m_total    = total;
+		serve_level( );
+
 		return !m_cancel;
 	}
 
@@ -315,10 +349,12 @@ namespace p2sr::partner_sets {
 
 	// -- read ahead --
 
-	void PartnerSets::Loader::prepare( entry_t* first ) {
-		// keep two levels in memory, including across the two loads of Hub 5.
+	// every pair but this level's and the next one's; null for none.
+	void PartnerSets::Loader::drop_others( const entry_t* first ) {
+		const entry_t* const next = first ? first->m_next : nullptr;
+
 		for( auto& entry : m_entries ) {
-			if( &entry == first || &entry == first->m_next || !entry.m_pair )
+			if( &entry == first || &entry == next || !entry.m_pair )
 				continue;
 
 			// release the replay after the handoff lock is free.
@@ -327,6 +363,11 @@ namespace p2sr::partner_sets {
 			entry.m_ready = false;
 			old           = std::move( entry.m_pair );
 		}
+	}
+
+	void PartnerSets::Loader::prepare( entry_t* first ) {
+		// keep two levels in memory, including across the two loads of Hub 5.
+		drop_others( first );
 
 		read( *first );
 		if( first->m_next )
@@ -347,6 +388,9 @@ namespace p2sr::partner_sets {
 		file.m_files.m_game_root = m_sources.m_game_root;
 		file.m_files.m_ticks     = segment.m_ticks;
 		file.m_robots.m_both     = true;
+
+		// a full run's partner goes back in its run, also on foot.
+		file.m_files.m_ways = true;
 
 		auto        pair    = std::make_unique< takeover::loaded_run_t >( );
 		const char* problem = takeover::read_run( file, *pair );
@@ -422,5 +466,10 @@ namespace p2sr::partner_sets {
 	bool PartnerSets::take( const char* map, std::int32_t visit, recorded_partner::replay_demo_t& blue,
 	                        recorded_partner::replay_demo_t& orange ) {
 		return m_loader && m_loader->take( m_loader->find( map, visit ), blue, orange );
+	}
+
+	void PartnerSets::forget( ) {
+		if( m_loader )
+			m_loader->forget( );
 	}
 }
