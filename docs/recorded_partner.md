@@ -813,7 +813,7 @@ game yet: its own work undone, which only the unit tests cover.
   A chamber without a demo of P's robot says so and plays without a partner.
 - **Next chamber** on the run-finished panel leaves the map for the menu first, which ends a session, so
   it starts the next chamber with a partner again (`left_to_menu`).
-- **It needs challenge mode**, for now. With the Practice screen's Challenge mode switch off a coop
+- **It needs challenge mode**, except in a full run (below). With the Practice screen's Challenge mode switch off a coop
   chamber starts alone, and nothing downloads. The Session settings switch is locked in such a chamber.
 - **It ends** when a single-player map, a level out of challenge mode or the menu loads, the mode goes to
   Run or the feature is turned off.

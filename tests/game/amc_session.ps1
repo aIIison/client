@@ -9,8 +9,8 @@
 #   course                  Course 1 to its last exit
 #   again                   a savestate, both restarts and a picked level
 #
-# Each part also checks that no run was timed, that the saved coop values are
-# what they were, and that no file of the game's folder changed. So nobody may
+# Each part also checks that no run was timed or stored (python reads the
+# run history), that the saved coop values are what they were, and that no file of the game's folder changed. So nobody may
 # play or update the game on this computer meanwhile.
 #
 # -Demos is a partner_sets folder with the run's demos, as the client's own
@@ -20,7 +20,7 @@
 #   pwsh tests/game/amc_session.ps1 -Demos <folder> [-Only doors,skip]
 param(
     [Parameter(Mandatory = $true)][string]$Demos,
-    [ValidateSet('doors', 'course4', 'third', 'calibration', 'skip', 'course', 'again')][string[]]$Only = @(),
+    [string[]]$Only = @(),
     [string]$Build = '',
     [string]$Game = ''
 )
@@ -105,6 +105,11 @@ function Test-Practice([string]$Part, [string[]]$Lines) {
 
     $finished = @($Lines | Where-Object { $_ -match '^\[p2sr\] run finished|event cm_timer_start' })
     Test-Reading "${Part}: no run was timed" ($Lines.Count -gt 0 -and $finished.Count -eq 0) "$($finished.Count) lines"
+
+    $history = Join-Path (Join-Path $folder $Part) 'history.db'
+    $query = 'import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute(''select count(*) from attempts'').fetchone()[0])'
+    $stored = if (Test-Path -LiteralPath $history) { "$(& python -c $query $history)" } else { 'no run history' }
+    Test-Reading "${Part}: no run was stored" ($stored -eq '0') "$stored stored"
 
     $before = @(Get-Saved $Lines 'MARK saved before')
     $after = @(Get-Saved $Lines 'MARK saved after')
@@ -202,6 +207,11 @@ $parts = [ordered]@{
     course      = { Test-Course }
     again       = { Test-Again }
 }
+
+# from another shell a list comes as one text.
+$Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+$unknown = @($Only | Where-Object { $_ -notin $parts.Keys })
+if ($unknown.Count -gt 0) { Write-Error "no such part: $($unknown -join ', ')" -ErrorAction Continue; exit 2 }
 
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
 foreach ($part in $parts.Keys) {
