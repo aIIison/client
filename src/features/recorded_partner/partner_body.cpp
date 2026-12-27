@@ -523,6 +523,15 @@ namespace p2sr::recorded_partner {
 			       was_near( demo.m_runner_moments, tick, last, runner.m_position, ready_reach );
 		}
 
+		// how many ticks late the runner may make what it needs: as many as the run had left, less what our game may take
+		// for it. a moving part needs all of those to come. a few are always left (just_lands).
+		std::int32_t most_late( const body_item_t& item, bool moving_part ) noexcept {
+			const std::int32_t left  = item.m_tick - item.m_trusted_until;
+			const std::int32_t spare = moving_part ? left : outcome_late;
+
+			return std::max( left - spare, std::min( left, max_step ) );
+		}
+
 		// why it doesn't jump for one need of the flight.
 		body_reason_t need_blocked( const replay_demo_t& demo, const flight_t& flight, const body_item_t& item,
 		                            const body_world_t& world ) noexcept {
@@ -554,7 +563,7 @@ namespace p2sr::recorded_partner {
 
 			// are they in time to make it?
 			const std::int32_t now    = flight.m_takeoff - world.m_behind;
-			const std::int32_t slack  = item.m_tick - item.m_trusted_until;
+			const std::int32_t slack  = most_late( item, moving_part );
 			const bool         intime = in_time( demo.m_runner_moments, now, item.m_trusted_until, slack, world.m_runner );
 
 			if( intime )

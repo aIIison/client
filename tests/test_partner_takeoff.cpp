@@ -158,13 +158,16 @@ namespace p2sr::tests {
 			if( !takeoff_waits_for_plate( ) || !takeoff_waits_for_floor( ) )
 				return false;
 
-			// it goes through 6 ticks after they placed it: they are less than that behind.
-			for( demos::track_moment_t& moment : runs.m_demo.m_runner_moments )
-				moment.m_position.m_x = 500.0f + 20.0f * static_cast< float >( moment.m_tick );
+			// a trip 6 ticks after they placed the pair, and a plate 19 after it was set going, which it needs all of to
+			// come: they are less than 4 behind.
+			for( body_run_t made : { runs, jump_onto_plate( 21 ) } ) {
+				for( demos::track_moment_t& moment : made.m_demo.m_runner_moments )
+					moment.m_position.m_x = 500.0f + 20.0f * static_cast< float >( moment.m_tick );
 
-			if( takeoff( runs, none, 20.0f * 16.0f ) != body_reason_t::none ||
-			    takeoff( runs, none, 20.0f * 15.0f ) != body_reason_t::ready )
-				return false;
+				if( takeoff( made, none, 20.0f * 18.0f ) != body_reason_t::none ||
+				    takeoff( made, none, 20.0f * 17.0f ) != body_reason_t::ready )
+					return false;
+			}
 
 			return takeoff_reasons_by_kind( );
 		}

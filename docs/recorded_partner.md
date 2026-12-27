@@ -271,7 +271,9 @@ P stands at the takeoff when
 - a trusted item isn't there and R isn't **in time** ("Ties") to make it (reason `ready`; the item's own, as "Waiting for
   the door", when P plays this part a second time and R is past every place the run's R had until it made it). Not asked for
   one that needs a portal R only places once P is through another they made for this jump: with that one
-  there, R is at it;
+  there, R is at it. R may be as late as the run had ticks left before P needed it, less `outcome_late` (6), which our
+  game may take for it. A moving part needs all of those ticks to come. Up to `max_step` (3) of them always count
+  (`most_late`);
 - a light bridge is across the flight that the run's R had ended by then, and ours won't be gone in time;
 - R stands still in the way of a step of the flight, and not where the run's R stood at `a`. One who
   moves will have moved on.
