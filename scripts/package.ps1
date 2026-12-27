@@ -20,6 +20,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 $platform = if ($IsLinux) { 'linux-x86' } else { 'win32' }
 $boot = if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' }
 $core = if ($IsLinux) { 'p2sr_core.so' } else { 'p2sr_core.dll' }
+$splash = if ($IsLinux) { 'p2sr_splash' } else { 'p2sr_splash.exe' }
 
 # find the build and check it is complete.
 if (-not $BuildDirectory) {
@@ -61,7 +62,7 @@ foreach ($folder in 'ui', 'triggers', 'mods', 'viewsnaps') {
     Copy-Item -LiteralPath $source -Destination (Join-Path $stage $folder) -Recurse -Force
 }
 # the startup film and its player, on the systems that have one.
-$player = Join-Path $BuildDirectory 'p2sr_splash.exe'
+$player = Join-Path $BuildDirectory $splash
 if (Test-Path -LiteralPath $player) {
     Copy-Item -LiteralPath $player -Destination $stage -Force
     Copy-BundledStartupFilm -Repository $repo -ClientFolder $stage
@@ -98,6 +99,7 @@ if ($IsLinux) {
     $output = Join-Path $OutputDirectory "p2sr-client-$version-$platform.tar.gz"
     Remove-Item -LiteralPath $output -Force -ErrorAction SilentlyContinue
     & chmod +x (Join-Path $stage $boot)
+    if (Test-Path -LiteralPath (Join-Path $stage $splash)) { & chmod +x (Join-Path $stage $splash) }
     & tar -czf $output -C $stage .
     if ($LASTEXITCODE -ne 0) { throw "tar couldn't write $output" }
 } else {
