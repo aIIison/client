@@ -53,7 +53,6 @@
 			width: 80dp;
 			height: 45dp;
 			margin-right: 16dp;
-			border-radius: 4dp;
 			overflow: hidden;
 			background-color: #FFFFFF0F;
 		}
@@ -67,7 +66,6 @@
 			width: 256dp;
 			height: 144dp;
 			margin-right: 0dp;
-			border-radius: 6dp;
 		}
 
 		.picture-head {
@@ -106,8 +104,8 @@
 
 		.table-row .col-author,
 		.table-row .col-state {
-			font-size: 13dp;
-			color: #B4B9C1;
+			font-size: 18dp;
+			color: #C3CACF;
 		}
 
 		.detail {
@@ -164,8 +162,8 @@
 			justify-content: flex-end;
 			gap: 12dp;
 			margin: 0dp 8dp;
-			font-size: 13dp;
-			color: #B4B9C1;
+			font-size: 18dp;
+			color: #C3CACF;
 		}
 
 		.map-list .empty-state {
@@ -181,8 +179,8 @@
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
-			font-size: 13dp;
-			color: #B4B9C1;
+			font-size: 18dp;
+			color: #C3CACF;
 		}
 
 		.download-fill {
@@ -216,12 +214,12 @@
 		/* the vote the player gave. */
 		.button.vote.on img,
 		.button.vote.on:hover img {
-			image-color: #5B9DFF;
+			image-color: #6DBEFF;
 		}
 
 		.button.vote.down.on img,
 		.button.vote.down.on:hover img {
-			image-color: #FF9A4D;
+			image-color: #FFA850;
 		}
 
 		/* what is under the buttons scrolls by itself. the line above it stays while a page turns. */
@@ -287,7 +285,7 @@
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
-			font-size: 13dp;
+			font-size: 18dp;
 			font-weight: 600;
 		}
 
@@ -311,7 +309,7 @@
 	<div class="backdrop">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
-		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-right"/></div>
 	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
@@ -322,7 +320,7 @@
 			</div>
 		</div>
 		<div class="screen-actions">
-			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
 			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
 		</div>
 	</div>

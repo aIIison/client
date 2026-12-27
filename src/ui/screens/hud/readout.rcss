@@ -34,14 +34,14 @@
 }
 
 .readout-label {
-	font-size: 13dp;
+	font-size: 18dp;
 }
 
 /* the value takes the room between its label and its unit, so the values
    (an em dash too) end on one line whatever the label's width. */
 .readout-value {
 	flex: 1 0 auto;
-	font-size: 16dp;
+	font-size: 22dp;
 	text-align: right;
 }
 
@@ -57,7 +57,7 @@
 /* the jump stats' units, after their values: a fixed width so the
    values line up whichever unit follows. */
 .readout-unit {
-	font-size: 12dp;
+	font-size: 16dp;
 	min-width: 24dp;
 }
 
@@ -68,19 +68,19 @@
 /* a speed gained in the air reads as ahead, one lost as behind; so does a
    coop connection's number past its limit. */
 .readout-value.ahead {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .readout-value.behind {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 /* the coop connection's status: calm, a success dot and the text in
    Text 3; warning, both in Behind. the change of colour fades. */
 .connection-state {
-	font-size: 13dp;
+	font-size: 18dp;
 	font-weight: 600;
-	color: #B4B9C1;
+	color: #C3CACF;
 	transition: color 0.12s quadratic-out;
 }
 
@@ -92,9 +92,9 @@
 }
 
 .connection-state.warning {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 .connection-state.warning .dot {
-	background-color: #FF9A4D;
+	background-color: #FFA850;
 }

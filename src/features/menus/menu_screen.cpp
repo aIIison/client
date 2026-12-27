@@ -6,7 +6,6 @@
 #include "find_or_add.h"
 #include "screen_input.h"
 #include "text.h"
-#include "version.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -38,14 +37,6 @@ namespace p2sr::menu {
 		    { "settings", "Settings" },
 		};
 
-		const ui_field_t recent_fields[]{
-		    { "index", ui_value_t::integer, offsetof( recent_pb_t, m_index ), 0 },
-		    { "name", ui_value_t::text, offsetof( recent_pb_t, m_name ), sizeof( recent_pb_t::m_name ) },
-		    { "number", ui_value_t::text, offsetof( recent_pb_t, m_number ), sizeof( recent_pb_t::m_number ) },
-		    { "ago", ui_value_t::text, offsetof( recent_pb_t, m_ago ), sizeof( recent_pb_t::m_ago ) },
-		    { "time", ui_value_t::text, offsetof( recent_pb_t, m_time ), sizeof( recent_pb_t::m_time ) },
-		    { "delta", ui_value_t::text, offsetof( recent_pb_t, m_delta ), sizeof( recent_pb_t::m_delta ) },
-		};
 	}
 
 	// -- set-up --
@@ -63,7 +54,6 @@ namespace p2sr::menu {
 		if( !m_sources.m_unix_time )
 			m_sources.m_unix_time = &unix_time;
 
-		std::snprintf( m_version, sizeof( m_version ), "v%s", version( ) );
 
 		if( m_sources.m_config )
 			add_settings( *m_sources.m_config );
@@ -114,7 +104,6 @@ namespace p2sr::menu {
 		bind.value( "mode", m_mode );
 		bind.value( "workshop", m_sources.m_workshop );
 		bind.value( "confirm_quit", m_confirm_quit );
-		bind.value( "version", m_version );
 		bind.value( "arrived", m_arrived );
 		bind.also( m_badge.bind( ui, m_model ) );
 		bind.also( m_backdrop.bind( ui, m_model ) );
@@ -126,29 +115,14 @@ namespace p2sr::menu {
 		bind.value( "offer_livesplit", m_offer_livesplit );
 		bind.value( "offer_text", m_offer_text );
 
-		// the Continue card, this session and the two lists.
+		// the chamber to resume.
 		bind.value( "has_continue", m_view.m_has_continue );
 		bind.value( "waiting", m_waiting );
 		bind.value( "continue_name", m_view.m_continue_name );
-		bind.value( "continue_detail", m_view.m_continue_detail );
 		bind.value( "pb", m_view.m_pb );
 		bind.value( "world_record", m_view.m_world_record );
 		bind.value( "gap", m_view.m_gap );
-		bind.value( "gap_behind", m_view.m_gap_behind );
-		bind.value( "attempts", m_view.m_attempts );
-		bind.value( "session_attempts", m_view.m_session_attempts );
-		bind.value( "session_pbs", m_view.m_session_pbs );
-		bind.value( "play_time", m_view.m_play_time );
-		bind.list( "recent", recent_fields, m_view.m_recent.data( ), m_view.m_recent_count );
-
-		// the status bar.
-		const ui_field_t status_fields[]{
-		    { "index", ui_value_t::integer, offsetof( status_row_t, m_index ), 0 },
-		    { "text", ui_value_t::text, offsetof( status_row_t, m_text ), sizeof( status_row_t::m_text ) },
-		    { "on", ui_value_t::toggle, offsetof( status_row_t, m_on ), 0 },
-		};
-
-		bind.list( "status", status_fields, m_status.data( ), m_status_count );
+		bind.value( "rank", m_view.m_rank );
 
 		bind_events( bind );
 		return bind.m_bound;
@@ -159,8 +133,6 @@ namespace p2sr::menu {
 		bind.event< &MenuScreen::entry_pressed >( "select" );
 		bind.event< &MenuScreen::mode_pressed >( "mode" );
 		bind.event< &MenuScreen::key >( "key" );
-		bind.event< &MenuScreen::open_recent >( "recent" );
-		bind.event< &MenuScreen::open_status >( "status" );
 		bind.event( "offer", member_callback< &MenuScreen::offer_pressed > );
 	}
 
@@ -185,18 +157,16 @@ namespace p2sr::menu {
 	// -- what the menu shows --
 
 	void MenuScreen::refresh( ) {
-		// which chamber does Continue offer?
+		// which chamber was played last?
 		const char* last = "";
 		if( m_sources.m_config && m_last_chamber != invalid_setting )
 			last = m_sources.m_config->text( m_last_chamber );
 
-		// its world record, when the boards know it.
+		// its world record and the player's place, when the boards know them.
 		const menu_actions_t& actions = m_sources.m_actions;
-		std::int32_t          world_record{ no_time };
-		const bool            known = last[ 0 ] && actions.m_world_record &&
-		                   actions.m_world_record( actions.m_context, last, world_record );
-		if( !known )
-			world_record = no_time;
+		cm::board_entry_t     board{ no_time, 0 };
+		if( last[ 0 ] && actions.m_board )
+			actions.m_board( actions.m_context, last, board );
 
 		m_waiting        = last[ 0 ] && actions.m_board_pending && actions.m_board_pending( actions.m_context, last );
 		m_board_revision = actions.m_board_revision ? actions.m_board_revision( actions.m_context ) : 0;
@@ -204,7 +174,7 @@ namespace p2sr::menu {
 		m_store_revision = m_sources.m_store ? m_sources.m_store->revision( ) : 0;
 
 		if( m_sources.m_store )
-			build_view( *m_sources.m_store, last, m_sources.m_unix_time( ), world_record, m_view );
+			build_view( *m_sources.m_store, last, board, m_view );
 		else
 			m_view = { };
 
@@ -294,18 +264,6 @@ namespace p2sr::menu {
 			return;
 
 		m_arrived = arrived;
-		publish( );
-	}
-
-	void MenuScreen::set_status( const char* const* texts, const bool* on, std::size_t count ) {
-		m_status_count = count < max_status ? count : max_status;
-		for( std::size_t index = 0; index < m_status_count; ++index ) {
-			status_row_t& row = m_status[ index ];
-			row.m_index       = static_cast< std::int32_t >( index );
-			row.m_on          = on && on[ index ];
-			copy_text( row.m_text, texts ? texts[ index ] : "" );
-		}
-
 		publish( );
 	}
 
@@ -451,32 +409,6 @@ namespace p2sr::menu {
 
 		if( !m_confirm_quit && m_sources.m_actions.m_quit )
 			m_sources.m_actions.m_quit( m_sources.m_actions.m_context );
-	}
-
-	bool MenuScreen::open_recent( std::int32_t index ) {
-		const menu_actions_t& actions = m_sources.m_actions;
-
-		if( index < 0 || static_cast< std::size_t >( index ) >= m_view.m_recent_count )
-			return false;
-
-		if( actions.m_open_chamber && actions.m_open_chamber( actions.m_context, m_view.m_recent[ index ].m_map ) )
-			return true;
-
-		notice( "That chamber can't open in Challenge mode" );
-		return false;
-	}
-
-	bool MenuScreen::open_status( std::int32_t index ) {
-		const menu_actions_t& actions = m_sources.m_actions;
-
-		if( index < 0 || static_cast< std::size_t >( index ) >= m_status_count )
-			return false;
-
-		if( actions.m_open_setting && actions.m_open_setting( actions.m_context, m_status[ index ].m_text ) )
-			return true;
-
-		notice( "Settings isn't available yet" );
-		return false;
 	}
 
 	// -- the import offer --

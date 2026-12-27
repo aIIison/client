@@ -60,12 +60,11 @@
 			margin-top: 8dp;
 			padding: 0dp 8dp 0dp 8dp;
 			box-sizing: border-box;
-			border-radius: 6dp;
-			border: 1dp #5B9DFF;
-			background-color: #15171BF2;
+			border: 1dp #1C86E0;
+			background-color: #12171AF2;
 			line-height: 40dp;
-			font-size: 15dp;
-			color: #ECEDEF;
+			font-size: 20dp;
+			color: #F2F4F5;
 			cursor: text;
 			transition: border-color 0.12s quadratic-out;
 		}
@@ -80,13 +79,12 @@
 			line-height: 30dp;
 			padding: 0dp 10dp;
 			margin-right: 10dp;
-			border-radius: 4dp;
-			font-size: 13dp;
+			font-size: 18dp;
 		}
 
 		.chat-mode.team {
-			background-color: #FF9A4D1F;
-			color: #FF9A4D;
+			background-color: #FFA8501F;
+			color: #FFA850;
 		}
 
 		.field-text {

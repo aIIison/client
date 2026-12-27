@@ -262,6 +262,9 @@ namespace p2sr {
 		if( !Rml::Initialise( ) )
 			return false;
 
+		// for the letters the theme's typeface hasn't got: Cyrillic and Greek names.
+		Rml::LoadFontFace( "theme/fonts/Inter-Medium.ttf", true );
+
 		// after Initialise, which puts its default in place.
 		if( !g_events )
 			g_events = new MouseEvents{ };

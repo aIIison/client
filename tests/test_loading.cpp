@@ -410,7 +410,7 @@ namespace p2sr::tests {
 				return false;
 
 			// a load of an official map opens it.
-			screen.set_badge( { run_mode::badge_level_t::legal, "Run \xC2\xB7 legal", 0, 0 } );
+			screen.set_badge( { run_mode::badge_level_t::legal, "Run is legal", 0, 0 } );
 			const bool opened = screen.begin( "sp_a1_intro4", true ) &&
 			                    ui.showing( loading::LoadingScreen::screen_id ) &&
 			                    events.listener_count( event_t::frame ) == 1 &&

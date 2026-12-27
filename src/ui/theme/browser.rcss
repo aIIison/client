@@ -2,11 +2,11 @@
    (.screen-header, .screen-body, .screen-footer). Keep the table over the
    dark part of the picture. */
 body {
-	background-color: #0E0F11;
+	background-color: #0B0F12;
 }
 
 .backdrop-shade {
-	background-color: #0E0F1199;
+	background-color: #070A0C99;
 }
 
 .browser-tools {
@@ -31,7 +31,7 @@ body {
 	top: 10dp;
 	width: 16dp;
 	height: 16dp;
-	image-color: #9BA1AB;
+	image-color: #AEB6BC;
 }
 
 .search-field {
@@ -66,7 +66,7 @@ body {
 
 .main .table-head {
 	border-bottom: 1dp #FFFFFF1F;
-	color: #B4B9C1;
+	color: #C3CACF;
 }
 
 .main .table {
@@ -76,7 +76,7 @@ body {
 }
 
 .main .table-row.selected .col-num {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .download {
@@ -89,14 +89,12 @@ body {
 .download-bar {
 	flex: 1 1 0dp;
 	height: 6dp;
-	border-radius: 3dp;
-	background-color: #2C3038;
+	background-color: #FFFFFF3D;
 }
 
 .download-fill {
 	height: 6dp;
-	border-radius: 3dp;
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 }
 
 /* a narrow window: the columns leave room for a signed hour-long gap. */
@@ -129,6 +127,6 @@ body {
 
 	.main .table-row .col-count,
 	.main .table-row .col-time {
-		font-size: 14dp;
+		font-size: 20dp;
 	}
 }

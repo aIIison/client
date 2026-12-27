@@ -40,7 +40,7 @@
 
 		.seek-step {
 			flex: 1 1 0dp;
-			background-color: #2C3038;
+			background-color: #FFFFFF3D;
 			transition: background-color 0.12s quadratic-out;
 		}
 
@@ -49,13 +49,13 @@
 		}
 
 		.seek-step.played {
-			background-color: #5B9DFF;
+			background-color: #1C86E0;
 		}
 
 		.time {
 			min-width: 64dp;
-			font-size: 14dp;
-			color: #B4B9C1;
+			font-size: 20dp;
+			color: #C3CACF;
 		}
 
 		.controls {
@@ -79,8 +79,8 @@
 		.speed {
 			min-width: 52dp;
 			text-align: center;
-			font-size: 14dp;
-			color: #ECEDEF;
+			font-size: 20dp;
+			color: #F2F4F5;
 		}
 
 		/* the map selector, over the bar's right end. */
@@ -101,7 +101,7 @@
 
 		.table-row.demo-row .col-name {
 			padding-left: 20dp;
-			color: #B4B9C1;
+			color: #C3CACF;
 		}
 
 		/* the question covers the demo, dimmed, and takes every click. */

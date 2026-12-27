@@ -34,7 +34,7 @@
 		#screen-content {
 			align-items: center;
 			justify-content: center;
-			background-color: #0E0F11B8;
+			background-color: #070A0CB8;
 			max-width: none;
 		}
 
@@ -91,7 +91,6 @@
 		.history {
 			gap: 4dp;
 			padding: 12dp 16dp;
-			border-radius: 6dp;
 			background-color: #FFFFFF0A;
 			flex-shrink: 0;
 		}

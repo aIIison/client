@@ -70,8 +70,8 @@
 	height: 36dp;
 	padding: 0dp 10dp;
 	border-bottom: 1dp #FFFFFF0F;
-	font-size: 13dp;
-	color: #C9CDD3;
+	font-size: 18dp;
+	color: #DCE1E4;
 	white-space: nowrap;
 	overflow: hidden;
 	transition: background-color 0.12s quadratic-out;
@@ -91,9 +91,9 @@
 
 .share-note {
 	transition: opacity color 0.12s quadratic-out;
-	color: #B4B9C1;
+	color: #C3CACF;
 }
 
 .share-note.failed {
-	color: #FF9A4D;
+	color: #FFA850;
 }

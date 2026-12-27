@@ -188,31 +188,17 @@ namespace p2sr {
 			g_client.menus( ).m_preflight.print( &console_print_line, nullptr );
 		}
 
-		// p2sr_menu: the main menu's Continue card and Recent PBs (tests/game/menu_board_pb.cfg).
+		// p2sr_menu: the chamber the main menu resumes (tests/game/menu_board_pb.cfg).
 		void menu_command( const sdk::CCommand& ) {
 			const menu::MenuScreen&  menu = g_client.menus( ).m_menu;
 			const menu::menu_view_t& view = menu.view( );
 
-			// "name time" for each recent PB, with commas between.
-			std::string recent;
-
-			for( std::size_t index = 0; index < view.m_recent_count; ++index ) {
-				const menu::recent_pb_t& run = view.m_recent[ index ];
-
-				if( index > 0 )
-					recent += ", ";
-
-				recent += std::string{ run.m_name } + " " + run.m_time;
-			}
-
-			if( recent.empty( ) )
-				recent = "none";
-
 			const char* state        = menu.showing( ) ? "open" : "closed";
 			const char* continue_map = view.m_has_continue ? view.m_continue_map : "none";
 
-			console_print( "[p2sr] main menu: %s, continue %s, PB %s, WR %s, gap %s; recent PBs: %s\n", state,
-			               continue_map, view.m_pb, view.m_world_record, view.m_gap, recent.c_str( ) );
+			console_print( "[p2sr] main menu: %s, continue %s, PB %s, WR %s, gap %s, rank %s\n", state,
+			               continue_map, view.m_pb, view.m_world_record, view.m_gap,
+			               view.m_rank[ 0 ] ? view.m_rank : "none" );
 		}
 
 		// the browser's Board tab, on the chamber of map.

@@ -19,11 +19,11 @@ body {
 	margin-right: 6dp;
 	margin-bottom: 1dp;
 	border-radius: 3.5dp;
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 }
 
 .robot-dot.orange {
-	background-color: #FF9A4D;
+	background-color: #FFA850;
 }
 
 /* a unit with no value before it: before the first jump every value
@@ -37,7 +37,7 @@ body {
    would stand in for the element's fade instead of adding to it. */
 .sample .connection-state,
 .sample .readout-value {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .sample .connection-state .dot {

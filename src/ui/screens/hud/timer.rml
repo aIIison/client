@@ -56,37 +56,34 @@
 		}
 
 		.hud-delta.partner-delta {
-			font-size: 14dp;
+			font-size: 20dp;
 		}
 
 		/* the splits' column heads: what each number is. */
 		.split-head {
-			font-size: 11dp;
+			font-size: 15dp;
 			font-weight: 600;
-			letter-spacing: 1dp;
-			text-transform: uppercase;
 		}
 
 		.split-head .split-name,
 		.split-head .split-time,
 		.split-head .split-delta {
-			font-family: Inter;
 			font-weight: 600;
-			font-size: 11dp;
-			color: #9BA1AB;
+			font-size: 15dp;
+			color: #AEB6BC;
 		}
 
 		/* the partner's delta at each split, a column of its own. */
 		.split-partner {
-			font-size: 13dp;
+			font-size: 18dp;
 		}
 
 		/* what the deltas are measured against (timer_compare), under the pace. */
 		.split-compare {
 			display: block;
 			text-align: right;
-			font-size: 12dp;
-			color: #B4B9C1;
+			font-size: 16dp;
+			color: #C3CACF;
 		}
 	</style>
 </head>

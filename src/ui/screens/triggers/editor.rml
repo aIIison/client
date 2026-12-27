@@ -68,8 +68,8 @@
 			gap: 10dp;
 			padding: 7dp 10dp 7dp 6dp;
 			border-left: 3dp transparent;
-			font-size: 14dp;
-			color: #ECEDEF;
+			font-size: 20dp;
+			color: #F2F4F5;
 			transition: background-color border-color 0.12s quadratic-out;
 		}
 
@@ -78,8 +78,8 @@
 		}
 
 		.rule.selected {
-			background-color: #5B9DFF1F;
-			border-left-color: #5B9DFF;
+			background-color: #FFFFFF26;
+			border-left-color: #F2F4F5;
 		}
 
 		.rule-name {
@@ -87,15 +87,15 @@
 		}
 
 		.rule-action {
-			font-size: 12dp;
+			font-size: 16dp;
 			font-weight: 600;
-			color: #5B9DFF;
+			color: #6DBEFF;
 		}
 
 		.rule-kind {
 			width: 52dp;
-			font-size: 12dp;
-			color: #9BA1AB;
+			font-size: 16dp;
+			color: #AEB6BC;
 		}
 
 		.text-field {
@@ -114,9 +114,8 @@
 		}
 
 		.detail {
-			font-family: "JetBrains Mono";
-			font-size: 12dp;
-			color: #B4B9C1;
+			font-size: 16dp;
+			color: #C3CACF;
 		}
 
 		/* the zone's place, size and turn, each under its label; an input's
@@ -175,13 +174,13 @@
 		}
 
 		.input-name {
-			font-size: 13dp;
-			color: #ECEDEF;
+			font-size: 18dp;
+			color: #F2F4F5;
 		}
 
 		.reason {
-			font-size: 13dp;
-			color: #B4B9C1;
+			font-size: 18dp;
+			color: #C3CACF;
 		}
 
 		/* the Share panel sits over the world beside the editor panel (506dp

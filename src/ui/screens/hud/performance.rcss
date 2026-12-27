@@ -12,7 +12,7 @@
 }
 
 .perf-unit {
-	font-size: 12dp;
+	font-size: 16dp;
 }
 
 .perf-graphs {
@@ -36,7 +36,7 @@
 }
 
 .perf-scale {
-	font-size: 12dp;
+	font-size: 16dp;
 }
 
 graph {

@@ -22,13 +22,13 @@
 
 		.fix {
 			margin-top: 6dp;
-			font-size: 13dp;
-			color: #B4B9C1;
+			font-size: 18dp;
+			color: #C3CACF;
 		}
 
 		.next-note {
-			font-size: 13dp;
-			color: #B4B9C1;
+			font-size: 18dp;
+			color: #C3CACF;
 		}
 
 		.times {

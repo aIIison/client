@@ -257,6 +257,41 @@ namespace p2sr::tests {
 			return std::fabs( clip_x - plain_x ) < 1e-5f;
 		}
 
+		// a mask's planes keep what is inside its area, drawn straight or turned about its left side with perspective.
+		bool test_clip_planes( ) {
+			const D3DMATRIX projection = ui_projection( 1600.0f, 900.0f );
+			const RECT      area{ 200, 100, 600, 700 };
+
+			// whether a point is on the side that stays of all four.
+			const auto inside = [ &area ]( const D3DMATRIX& matrix, float x, float y ) {
+				const float clip_x = x * matrix._11 + y * matrix._21 + matrix._41;
+				const float clip_y = x * matrix._12 + y * matrix._22 + matrix._42;
+				const float clip_w = x * matrix._14 + y * matrix._24 + matrix._44;
+
+				for( const std::array< float, 4 >& plane : ui_clip_planes( area, matrix ) ) {
+					if( plane[ 0 ] * clip_x + plane[ 1 ] * clip_y + plane[ 3 ] * clip_w < 0.0f )
+						return false;
+				}
+
+				return true;
+			};
+
+			// column-major: x shrinks, and w grows with it.
+			const float     turned[ 16 ]{ 0.99f, 0, 0, 0.0001f, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+			const D3DMATRIX matrices[]{ projection, ui_transformed_projection( turned, projection ) };
+
+			for( const D3DMATRIX& matrix : matrices ) {
+				const bool kept = inside( matrix, 201.0f, 101.0f ) && inside( matrix, 599.0f, 699.0f );
+				const bool cut  = !inside( matrix, 199.0f, 400.0f ) && !inside( matrix, 601.0f, 400.0f ) &&
+				                 !inside( matrix, 400.0f, 99.0f ) && !inside( matrix, 400.0f, 701.0f );
+
+				if( !kept || !cut )
+					return false;
+			}
+
+			return true;
+		}
+
 		bool test_premultiply( ) {
 			std::uint8_t pixels[]{ 255, 128, 0, 0, 200, 100, 50, 255, 255, 255, 255, 64 };
 			premultiply_alpha( pixels, 3 );
@@ -396,6 +431,7 @@ namespace p2sr::tests {
 		    { "ui fallback font scripts", test_font_scripts },
 		    { "ui projection", test_projection },
 		    { "ui transform projection", test_transform_projection },
+		    { "ui clip planes", test_clip_planes },
 		    { "ui colour", test_colour },
 		    { "ui world label order", test_label_order },
 		};

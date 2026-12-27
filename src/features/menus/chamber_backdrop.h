@@ -80,7 +80,6 @@ namespace p2sr {
 		struct layer_t {
 			char         m_picture[ 48 ];    // the file or source it loads; empty for none
 			char         m_decorator[ 80 ];  // how the document draws it, or "none"
-			char         m_name[ 48 ];       // its chamber's name
 			std::int32_t m_motion;           // 0 still, 1 or 2: one of its two drifts
 		};
 
@@ -92,7 +91,7 @@ namespace p2sr {
 		void        lead_with( const char* map ) noexcept;
 
 		// bound values.
-		std::array< layer_t, 2 > m_layers{ { { "", "none", "", 0 }, { "", "none", "", 0 } } };
+		std::array< layer_t, 2 > m_layers{ { { "", "none", 0 }, { "", "none", 0 } } };
 		std::int32_t             m_front{ };     // the layer shown, 0 or 1
 		bool                     m_pictured{ };  // it has a picture, so the shade over it shows
 

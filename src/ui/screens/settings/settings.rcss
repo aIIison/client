@@ -3,7 +3,7 @@
    SettingsScreen::add_page) and the page's own content on the right. settings.rml and each page's document
    (screens/mods/mods.rml) link it after the screen template. */
 body {
-	background-color: #0E0F11;
+	background-color: #0B0F12;
 }
 
 /* like every screen's frame (theme/screen.rml), the page stays 2048dp
@@ -26,7 +26,7 @@ body {
 	flex-direction: column;
 	flex: 0 0 280dp;
 	padding: 14dp 16dp 16dp 25dp;
-	background-color: #15171B;
+	background-color: #0D1114BD;
 	border-right: 1dp #FFFFFF0F;
 	gap: 12dp;
 	min-width: 0dp;
@@ -60,8 +60,8 @@ body {
 .nav-group {
 	padding: 14dp 14dp 0dp 17dp;
 	line-height: 24dp;
-	font-size: 14dp;
-	color: #868C96;
+	font-size: 20dp;
+	color: #9AA4AB;
 }
 
 /* the pages at the body-l size on 38dp rows, the sections a step
@@ -70,20 +70,20 @@ body {
 	padding: 0dp 14dp;
 	line-height: 38dp;
 	border-left: 3dp transparent;
-	font-size: 16dp;
+	font-size: 22dp;
 	font-weight: 600;
-	color: #C9CDD3;
+	color: #DCE1E4;
 }
 
 .nav-page:hover {
-	color: #FFFFFF;
+	color: #F2F4F5;
 	background-color: #FFFFFF0A;
 }
 
 .nav-page.selected {
-	color: #FFFFFF;
-	background-color: #5B9DFF1F;
-	border-left-color: #5B9DFF;
+	color: #F2F4F5;
+	background-color: #FFFFFF26;
+	border-left-color: #F2F4F5;
 }
 
 .nav-section {
@@ -91,8 +91,8 @@ body {
 	padding: 0dp 14dp;
 	line-height: 30dp;
 	border-left: 2dp #FFFFFF14;
-	font-size: 14dp;
-	color: #9BA1AB;
+	font-size: 20dp;
+	color: #AEB6BC;
 }
 
 /* the sub-sections of a page this document has no names for (another document's, or the page the list just left): only
@@ -107,12 +107,12 @@ body {
 }
 
 .nav-section:hover {
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .nav-section.selected {
-	color: #5B9DFF;
-	border-left-color: #5B9DFF;
+	color: #6DBEFF;
+	border-left-color: #F2F4F5;
 }
 
 /* the keys under the list, outside its scrolling. */
@@ -183,9 +183,9 @@ body {
 /* the sub-section shown, over its rows; while searching, each sub-section
    with a match under a smaller heading. */
 .owner-heading {
-	font-size: 18dp;
+	font-size: 24dp;
 	font-weight: 600;
-	color: #FFFFFF;
+	color: #F2F4F5;
 	margin: 16dp 0dp 4dp 0dp;
 	padding-bottom: 8dp;
 	border-bottom: 1dp #FFFFFF1F;
@@ -209,7 +209,6 @@ body {
 	position: relative;
 	flex: 1 1 0dp;
 	height: 170dp;
-	border-radius: 6dp;
 	text-align: center;
 }
 
@@ -223,8 +222,8 @@ body {
 	position: absolute;
 	left: 12dp;
 	bottom: 10dp;
-	font-size: 13dp;
-	color: #ECEDEF;
+	font-size: 18dp;
+	color: #F2F4F5;
 }
 
 .wall.white {
@@ -268,8 +267,8 @@ keep-in-view.whole-row {
 }
 
 .key-button.capturing {
-	border-color: #5B9DFF;
-	color: #5B9DFF;
+	border-color: #F2F4F5;
+	color: #6DBEFF;
 }
 
 .key-capture {
@@ -285,11 +284,10 @@ keep-in-view.whole-row {
 	gap: 12dp;
 	padding: 0dp 6dp 0dp 16dp;
 	box-sizing: border-box;
-	border-radius: 6dp;
-	border: 1dp #5B9DFF59;
-	background-color: #15171B;
-	font-size: 14dp;
-	color: #B4B9C1;
+	border: 1dp #6DBEFF59;
+	background-color: #0D1114BD;
+	font-size: 20dp;
+	color: #C3CACF;
 }
 
 /* Settings' own bars (the value bar, a key capture) on a page with its
@@ -336,7 +334,7 @@ keep-in-view.whole-row {
 	right: 0dp;
 	bottom: 0dp;
 	height: 2dp;
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 	transform-origin: left;
 	transform: scaleX(0);
 }
@@ -409,8 +407,8 @@ keep-in-view.whole-row {
 .value-bind-note {
 	flex: 1 1 auto;
 	text-align: right;
-	font-size: 13dp;
-	color: #868C96;
+	font-size: 18dp;
+	color: #9AA4AB;
 }
 
 /* a row's values by place (theme/place_editor.rml): unfolded under
@@ -442,9 +440,9 @@ place-slot {
 	gap: 2dp;
 	margin: 0dp 0dp 0dp 15dp;
 	padding: 6dp 10dp 10dp 12dp;
-	border-left: 2dp #5B9DFF66;
+	border-left: 2dp #6DBEFF66;
 	border-bottom: 1dp #FFFFFF0A;
-	background-color: #15171B;
+	background-color: #0D1114BD;
 }
 
 .place-row {
@@ -454,7 +452,6 @@ place-slot {
 	gap: 8dp;
 	min-height: 36dp;
 	padding: 0dp 4dp;
-	border-radius: 6dp;
 	transition: background-color 0.12s quadratic-out;
 }
 
@@ -469,13 +466,13 @@ place-slot {
 	gap: 6dp;
 	flex: 1 1 auto;
 	min-width: 0dp;
-	font-size: 15dp;
-	color: #ECEDEF;
+	font-size: 20dp;
+	color: #F2F4F5;
 }
 
 .place-own .place-where {
 	padding-left: 20dp;
-	color: #9BA1AB;
+	color: #AEB6BC;
 }
 
 .place-pickable {
@@ -484,18 +481,18 @@ place-slot {
 }
 
 .place-pickable:hover {
-	color: #FFFFFF;
+	color: #F2F4F5;
 }
 
 .place-pickable.draft {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 /* the picked line's chevron points down at its place. */
 .place-fold {
 	width: 14dp;
 	height: 14dp;
-	image-color: #9BA1AB;
+	image-color: #AEB6BC;
 	transition: transform 0.12s quadratic-out;
 	transform: rotate(0deg);
 }
@@ -516,8 +513,8 @@ place-slot {
 }
 
 .place-value-text {
-	font-size: 15dp;
-	color: #9BA1AB;
+	font-size: 20dp;
+	color: #AEB6BC;
 }
 
 .place-tools {
@@ -556,20 +553,20 @@ place-slot {
 
 .place-name {
 	flex: 0 0 64dp;
-	font-size: 14dp;
-	color: #9BA1AB;
+	font-size: 20dp;
+	color: #AEB6BC;
 }
 
 .place-text {
 	flex: 0 1 auto;
-	font-size: 14dp;
-	color: #ECEDEF;
+	font-size: 20dp;
+	color: #F2F4F5;
 }
 
 .place-note {
 	margin-left: 76dp;
-	font-size: 13dp;
-	color: #868C96;
+	font-size: 18dp;
+	color: #9AA4AB;
 }
 
 /* a list to pick from, with its search: maps, or a custom action's next
@@ -579,9 +576,7 @@ place-slot {
 	flex-direction: column;
 	gap: 8dp;
 	padding: 8dp;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF14;
-	background-color: #0E0F11;
+	background-color: #0B0F12;
 }
 
 .picker-bar {
@@ -611,9 +606,8 @@ place-slot {
 	align-items: baseline;
 	gap: 10dp;
 	padding: 6dp 10dp;
-	border-radius: 6dp;
-	font-size: 14dp;
-	color: #ECEDEF;
+	font-size: 20dp;
+	color: #F2F4F5;
 	transition: background-color 0.12s quadratic-out;
 }
 
@@ -633,8 +627,8 @@ place-slot {
 }
 
 .pick-where {
-	font-size: 13dp;
-	color: #9BA1AB;
+	font-size: 18dp;
+	color: #AEB6BC;
 }
 
 /* the search: a match is a row that opens its page (a click, or Enter on
@@ -689,7 +683,7 @@ place-slot {
 	width: 16dp;
 	height: 16dp;
 	margin-top: -8dp;
-	image-color: #9BA1AB;
+	image-color: #AEB6BC;
 }
 
 .search-more {
@@ -709,8 +703,8 @@ place-slot {
 
 .setting.highlighted,
 .setting.focused {
-	border-left-color: #5B9DFF;
-	background-color: #5B9DFF1F;
+	border-left-color: #F2F4F5;
+	background-color: #FFFFFF26;
 }
 
 /* a row's text stacks as plain blocks, not the theme's flex column, with
@@ -737,9 +731,8 @@ place-slot {
 /* a file's own name after its label: a route's, a mod's version. */
 .map-name {
 	margin-left: 10dp;
-	font-family: "JetBrains Mono";
-	font-size: 13dp;
-	color: #9BA1AB;
+	font-size: 18dp;
+	color: #AEB6BC;
 }
 
 /* a map's set or route: its names and tags stay on one line, so the row keeps its height while it asks a question. */
@@ -766,7 +759,7 @@ place-slot {
 .row-tag {
 	margin-left: 8dp;
 	vertical-align: middle;
-	font-size: 12dp;
+	font-size: 16dp;
 	letter-spacing: 0dp;
 	text-transform: none;
 }
@@ -777,7 +770,7 @@ place-slot {
 	height: 14dp;
 	margin-left: 8dp;
 	vertical-align: middle;
-	image-color: #5B9DFF;
+	image-color: #6DBEFF;
 }
 
 /* a row's menu (Favourites, Key & conditions): the theme's dropdown list under
@@ -824,16 +817,16 @@ place-slot {
    row dims its label and controls, never its note. */
 .setting-range,
 .setting-note {
-	font-size: 13dp;
-	color: #868C96;
+	font-size: 18dp;
+	color: #9AA4AB;
 }
 
 .setting-note.conflict {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 .setting-note.locked {
-	color: #B4B9C1;
+	color: #C3CACF;
 }
 
 .setting.disabled {
@@ -880,8 +873,8 @@ scroll-spy {
 .row-menu-about {
 	display: block;
 	padding: 8dp 10dp 4dp 10dp;
-	font-size: 13dp;
-	color: #9BA1AB;
+	font-size: 18dp;
+	color: #AEB6BC;
 }
 
 /* Status and pending actions stay above the scroll area. */
@@ -893,15 +886,15 @@ scroll-spy {
 	min-height: 44dp;
 	padding: 4dp 8dp 4dp 16dp;
 	box-sizing: border-box;
-	background-color: #15171B;
-	font-size: 14dp;
-	color: #B4B9C1;
+	background-color: #0D1114BD;
+	font-size: 20dp;
+	color: #C3CACF;
 }
 
 .settings-notice .status {
 	margin-right: 12dp;
 	font-weight: 600;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 @media (max-aspect-ratio: 3/2) {
@@ -935,9 +928,8 @@ scroll-spy {
 	gap: 4dp;
 	margin: 4dp 0dp 16dp 0dp;
 	padding: 12dp 20dp 16dp 20dp;
-	border-radius: 6dp;
-	border: 1dp #5B9DFF;
-	background-color: #15171B;
+	border: 1dp #1C86E0;
+	background-color: #0D1114BD;
 }
 
 .editor-line {
@@ -951,8 +943,8 @@ scroll-spy {
 
 .editor-label {
 	flex: 0 0 200dp;
-	font-size: 15dp;
-	color: #B4B9C1;
+	font-size: 20dp;
+	color: #C3CACF;
 }
 
 .editor-value {
@@ -969,8 +961,8 @@ scroll-spy {
 }
 
 .editor-keys {
-	font-size: 15dp;
-	color: #ECEDEF;
+	font-size: 20dp;
+	color: #F2F4F5;
 }
 
 .editor-steps {
@@ -992,13 +984,13 @@ scroll-spy {
 }
 
 .step-row.missing .setting-label {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .editor-note {
 	margin-top: 8dp;
-	font-size: 14dp;
-	color: #FF9A4D;
+	font-size: 20dp;
+	color: #FFA850;
 }
 
 .editor-buttons {
@@ -1032,55 +1024,55 @@ scroll-spy {
 	.search-more,
 	.search,
 	.setting .dropdown-button {
-		font-size: 16.5dp;
+		font-size: 22dp;
 	}
 
 	.setting-label {
-		font-size: 18dp;
+		font-size: 24dp;
 	}
 
 	.row-tag {
-		font-size: 14dp;
+		font-size: 20dp;
 	}
 
 	.setting .button.small,
 	.heading-buttons .button.small,
 	.settings-bar .button.small {
-		font-size: 16.5dp;
+		font-size: 22dp;
 	}
 
 	.hint .kbd,
 	.settings-bar .kbd {
-		font-size: 14dp;
+		font-size: 20dp;
 	}
 
 	.icon-tip span {
 		height: 32dp;
 		line-height: 30dp;
-		font-size: 16.5dp;
+		font-size: 22dp;
 	}
 
 	/* the navigation holds every section and page without scrolling. */
 	.nav-section {
 		line-height: 26dp;
-		font-size: 16.5dp;
+		font-size: 22dp;
 	}
 
 	.nav-page {
 		line-height: 32dp;
-		font-size: 17dp;
+		font-size: 23dp;
 	}
 
 	.nav-group {
 		padding-top: 8dp;
-		font-size: 16.5dp;
+		font-size: 22dp;
 	}
 
 	.wall span {
-		font-size: 16.5dp;
+		font-size: 22dp;
 	}
 
 	.editor-note {
-		font-size: 16.5dp;
+		font-size: 22dp;
 	}
 }

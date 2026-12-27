@@ -69,28 +69,28 @@
 }
 
 .compact-label {
-	font-size: 13dp;
-	color: #868C96;
+	font-size: 18dp;
+	color: #9AA4AB;
 }
 
 .compact-value {
 	display: inline-block;
 	margin-left: 8dp;
-	font-size: 16dp;
+	font-size: 22dp;
 	font-weight: 600;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .compact-value.ahead {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .compact-value.behind {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 .compact-value.empty {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 /* a value still on its way from the boards: a muted dash or line
@@ -105,7 +105,7 @@
 	top: 0dp;
 	right: 0dp;
 	white-space: nowrap;
-	color: #868C96;
+	color: #9AA4AB;
 	opacity: 0;
 	transition: opacity 0.12s quadratic-out;
 }
@@ -119,12 +119,11 @@
 .pending-text.loading {
 	left: 0dp;
 	right: auto;
-	font-family: Inter;
-	font-size: 15dp;
+	font-size: 20dp;
 	font-weight: 400;
 	letter-spacing: 0dp;
 	line-height: 24dp;
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .stat.large .pending-text.loading {
@@ -155,7 +154,6 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	border-radius: 6dp;
 	border: 1dp #FFFFFF00;
 	transition: background-color border-color 0.12s quadratic-out;
 }
@@ -167,8 +165,8 @@
 }
 
 .run-label {
-	font-size: 14dp;
-	color: #B4B9C1;
+	font-size: 20dp;
+	color: #C3CACF;
 	white-space: nowrap;
 }
 
@@ -180,8 +178,8 @@
 }
 
 .run-compare.focused {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF0F;
+	border-color: #F2F4F5;
+	background-color: #FFFFFF14;
 }
 
 /* the dropdown opens upward: under it are only the screen's buttons. */
@@ -233,12 +231,11 @@
 
 .bar {
 	flex: 1 1 0dp;
-	border-radius: 4dp;
-	background-color: #2C3038;
+	background-color: #FFFFFF3D;
 }
 
 .bar.pb {
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 }
 
 .no-history {
@@ -246,14 +243,12 @@
 	line-height: 96dp;
 	text-align: center;
 	box-sizing: border-box;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF1F;
 	padding: 0dp;
 }
 
 .session-line {
-	font-size: 13dp;
-	color: #B4B9C1;
+	font-size: 18dp;
+	color: #C3CACF;
 }
 
 .reset-list {
@@ -261,7 +256,7 @@
 	flex-direction: row;
 	flex-wrap: wrap;
 	gap: 4dp 14dp;
-	font-size: 13dp;
+	font-size: 18dp;
 }
 
 .reset-count {
@@ -278,8 +273,8 @@
 	align-items: center;
 	height: 28dp;
 	gap: 12dp;
-	font-size: 14dp;
-	color: #B4B9C1;
+	font-size: 20dp;
+	color: #C3CACF;
 }
 
 .pb-date {
@@ -287,7 +282,7 @@
 }
 
 .pb-source {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 /* the Compare against dropdown takes the rest of its row. */
@@ -326,7 +321,7 @@
 
 .board-jumps .board-tool {
 	line-height: 26dp;
-	font-size: 13dp;
+	font-size: 18dp;
 	padding: 0dp 8dp;
 }
 
@@ -336,17 +331,16 @@
 	gap: 2dp;
 	padding: 8dp 10dp;
 	margin: 0 -10dp;
-	border-radius: 8dp;
 	background-color: #FFFFFF00;
 	transition: background-color 0.2s quadratic-out;
 }
 
 .compare-run.comparing {
-	background-color: #5B9DFF14;
+	background-color: #FFFFFF1A;
 }
 
 .compare-run .board-line {
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .compare-run .caption {
@@ -359,8 +353,8 @@
 }
 
 .board-line {
-	font-size: 13dp;
-	color: #9BA1AB;
+	font-size: 18dp;
+	color: #AEB6BC;
 }
 
 /* the attempt stats, under their own heading. */

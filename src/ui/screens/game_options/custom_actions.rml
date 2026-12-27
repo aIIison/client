@@ -21,8 +21,8 @@
 		.choice-value {
 			min-width: 120dp;
 			text-align: center;
-			font-size: 15dp;
-			color: #ECEDEF;
+			font-size: 20dp;
+			color: #F2F4F5;
 		}
 
 		.editor-steps .picker {
@@ -34,13 +34,13 @@
 		}
 
 		.pick-row.refused {
-			color: #868C96;
+			color: #9AA4AB;
 		}
 
 		.pick-prompt {
 			flex: 0 0 auto;
-			font-size: 15dp;
-			color: #ECEDEF;
+			font-size: 20dp;
+			color: #F2F4F5;
 		}
 
 		/* the menu opens under its button, not under a row's controls. */

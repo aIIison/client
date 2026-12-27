@@ -15,7 +15,7 @@
 			width: 660dp;
 			gap: 12dp;
 			white-space: normal;
-			font-size: 20dp;
+			font-size: 27dp;
 			line-height: 1.4;
 		}
 

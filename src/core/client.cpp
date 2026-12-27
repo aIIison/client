@@ -658,11 +658,6 @@ namespace p2sr {
 		if( !feature_active( feature_t::settings_screen ) )
 			close_settings_screens( );
 
-		// the menu's status bar follows the features.
-		const char* status_names[]{ "Record every attempt", "Split triggers" };
-		const bool  status_on[]{ feature_active( feature_t::auto_demos ), feature_active( feature_t::triggers ) };
-
-		menus( ).m_menu.set_status( status_names, status_on, 2 );
 		settings( ).follow_funnel( );
 
 		// the run badge (HUD and menu) follows the mode and the features.

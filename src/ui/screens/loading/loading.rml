@@ -23,7 +23,7 @@
 	-->
 	<style>
 		body {
-			background-color: #0E0F11;
+			background-color: #0B0F12;
 			z-index: 100;
 		}
 
@@ -48,9 +48,9 @@
 		}
 
 		.run-time {
-			font-size: 40dp;
+			font-size: 54dp;
 			font-weight: 600;
-			color: #ECEDEF;
+			color: #F2F4F5;
 		}
 
 		/* a workshop map's name can be a whole sentence. */
@@ -62,9 +62,9 @@
 		}
 
 		.map-name {
-			font-size: 40dp;
+			font-size: 54dp;
 			font-weight: 600;
-			color: #ECEDEF;
+			color: #F2F4F5;
 		}
 
 		.progress {
@@ -79,8 +79,8 @@
 		}
 
 		.percent {
-			font-size: 13dp;
-			color: #9BA1AB;
+			font-size: 18dp;
+			color: #AEB6BC;
 		}
 	</style>
 </head>
@@ -88,11 +88,11 @@
 	<div class="backdrop instant">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
-		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-bottom"/></div>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-right"/></div>
 	</div>
 	<div class="row spread screen-header">
 		<span class="eyebrow">Loading</span>
-		<div class="run-badge-at large static"><template src="p2sr-run-badge"/></div>
+		<div class="run-badge-at static"><template src="p2sr-run-badge"/></div>
 	</div>
 
 	<div class="column grow main screen-body">

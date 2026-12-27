@@ -47,6 +47,11 @@ namespace p2sr {
 	// storage): what the vertex shader takes while an element is transformed.
 	D3DMATRIX ui_transformed_projection( const float* transform, const D3DMATRIX& projection ) noexcept;
 
+	// the clip plane along each side of an area drawn with a transformed projection; what lies inside all four is
+	// inside the area, however it is turned.
+	using clip_planes_t = std::array< std::array< float, 4 >, 4 >;
+	clip_planes_t ui_clip_planes( const RECT& area, const D3DMATRIX& projection ) noexcept;
+
 	// RmlUi's render interface on a D3D9 device: on DXVK in the game, on the system's D3D9 in ui_sandbox. its few
 	// small shaders are precompiled into ui_shaders.h from shaders/ui.hlsl. buffers and textures live in the managed
 	// pool and survive Reset; only the state block is recreated. every call is on the thread that presents.
@@ -152,9 +157,13 @@ namespace p2sr {
 		void               SetScissorRegion( Rml::Rectanglei region ) override;
 
 		// transformed elements (the menu backgrounds' slow pan and zoom).
-		// clip masks aren't drawn, so a transformed element isn't clipped
-		// by an ancestor's overflow.
 		void SetTransform( const Rml::Matrix4f* transform ) override;
+
+		// what cuts off a transformed element's overflow, where the scissor rect can't: the area of the mask's geometry,
+		// as clip planes.
+		void EnableClipMask( bool enable ) override;
+		void RenderToClipMask( Rml::ClipMaskOperation operation, Rml::CompiledGeometryHandle geometry,
+		                       Rml::Vector2f translation ) override;
 
 		// layers, for filters: a fading screen (p2sr_fade) and opacity( ). a layer is a render target texture the size
 		// of the back buffer, made on first use and kept until a Reset or a resize; past max_layers deep, or if one
@@ -309,6 +318,8 @@ namespace p2sr {
 		bool                         m_transform_set{ };  // RmlUi's transform isn't the identity
 		RECT                         m_scissor{ };
 		bool                         m_scissor_enabled{ };
+		RECT                         m_clip_area{ };       // the clip mask, and the matrix it was drawn with
+		D3DMATRIX                    m_clip_transform{ };
 		bool                         m_textured{ true };  // the textured pixel shader is set
 
 		// layer k (1-based) draws to m_layers[ k - 1 ]; m_stack holds the

@@ -38,20 +38,17 @@ namespace p2sr::sandbox {
 		void fill_store( );
 		void record_finish( const char* map, std::int32_t ticks, std::int64_t at );
 		bool install_menu( );
-		void show_status( );
 		void offer_imports( bool sar );
 
 		// the menu's actions: Settings opens the settings screen, the mode switch fires mode_changed, the rest say
 		// what they would do.
 		bool        resume( const char* map );
 		bool        open( const char* screen );
-		bool        open_chamber( const char* map );
-		bool        open_setting( const char* label );
 		void        set_mode( run_mode_t mode );
 		void        import_sar( );
 		void        import_livesplit( );
 		void        quit( );
-		static bool world_record( void* context, const char* map, std::int32_t& ticks );
+		static bool board_entry( void* context, const char* map, cm::board_entry_t& entry );
 
 		Ui&                       m_ui;
 		Config&                   m_config;

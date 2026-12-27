@@ -42,17 +42,17 @@ namespace p2sr::run_mode {
 		const char* unverified_text( std::uint32_t reasons ) noexcept {
 			switch( reasons ) {
 			case reason_bit( reason_t::fixes ):
-				return "Run \xC2\xB7 fixes not verified";
+				return "Fixes not verified";
 			case reason_bit( reason_t::mods ):
 			case reason_bit( reason_t::content_mods ):
 			case reason_bit( reason_t::mods ) | reason_bit( reason_t::content_mods ):
-				return "Run \xC2\xB7 unverified mods";
+				return "Unverified mods";
 			case reason_bit( reason_t::plugins ):
-				return "Run \xC2\xB7 unverified plugins";
+				return "Unverified plugins";
 			case reason_bit( reason_t::modpacks ):
-				return "Run \xC2\xB7 unverified modpack";
+				return "Unverified modpack";
 			default:
-				return "Run \xC2\xB7 unverified";
+				return "Run is unverified";
 			}
 		}
 
@@ -135,7 +135,7 @@ namespace p2sr::run_mode {
 		}
 		else if( reasons & not_legal_reasons ) {
 			badge.m_level = badge_level_t::not_legal;
-			badge.m_text  = "Run \xC2\xB7 not legal";
+			badge.m_text  = "Run isn't legal";
 		}
 		else if( reasons ) {
 			badge.m_level = badge_level_t::unverified;
@@ -143,7 +143,7 @@ namespace p2sr::run_mode {
 		}
 		else {
 			badge.m_level = badge_level_t::legal;
-			badge.m_text  = "Run \xC2\xB7 legal";
+			badge.m_text  = "Run is legal";
 		}
 
 		return badge;

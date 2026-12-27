@@ -39,7 +39,7 @@
 			top: 0dp;
 			width: 100%;
 			height: 100%;
-			background-color: #0E0F1133;
+			background-color: #070A0C33;
 			cursor: move;
 		}
 
@@ -78,8 +78,7 @@
 			right: -0.3333vh;
 			bottom: -0.3333vh;
 			border: 0.1111vh #FFFFFF59;
-			border-radius: 1.2222vh;
-			background-color: #5B9DFF0F;
+			background-color: #FFFFFF14;
 			transition: background-color border-color 0.12s quadratic-out;
 		}
 
@@ -88,8 +87,8 @@
 		}
 
 		.item.selected .item-outline {
-			border-color: #5B9DFF;
-			background-color: #5B9DFF1F;
+			border-color: #F2F4F5;
+			background-color: #FFFFFF26;
 		}
 
 		/* the name is as wide as its text, also over a narrower frame: its line has room of its own. */
@@ -106,16 +105,15 @@
 			height: 2.2222vh;
 			line-height: 2.2222vh;
 			padding: 0vh 0.8889vh;
-			border-radius: 0.6667vh;
-			background-color: #0E0F11D9;
+			background-color: #070A0CD9;
 			font-size: 1.3333vh;
-			color: #C9CDD3;
+			color: #DCE1E4;
 			white-space: nowrap;
 		}
 
 		.item.selected .item-label {
-			background-color: #5B9DFF;
-			color: #0B0C0E;
+			background-color: #1C86E0;
+			color: #0F1316;
 			font-weight: 600;
 		}
 
@@ -128,9 +126,8 @@
 			width: 1.3333vh;
 			height: 1.3333vh;
 			box-sizing: border-box;
-			border-radius: 0.3333vh;
-			border: 0.1111vh #ECEDEF;
-			background-color: #5B9DFF;
+			border: 0.1111vh #F2F4F5;
+			background-color: #1C86E0;
 			opacity: 0;
 			transition: opacity 0.12s quadratic-out;
 		}
@@ -141,7 +138,7 @@
 
 		.guide {
 			position: absolute;
-			background-color: #5B9DFF;
+			background-color: #1C86E0;
 		}
 
 		.guide.vertical {
@@ -250,8 +247,7 @@
 			align-items: center;
 			gap: 14dp;
 			padding: 4dp 10dp;
-			border-radius: 8dp;
-			background-color: #0E0F11B8;
+			background-color: #070A0CB8;
 		}
 
 		/* Cancel's question, in the tip's place: 42dp high. */
@@ -306,13 +302,13 @@
 		   lit too, fainter than the one edited. */
 		.segmented.compact .segment.affected {
 			background-color: #ECEDEF2E;
-			color: #ECEDEF;
+			color: #F2F4F5;
 		}
 
 		/* the switch itself, lit in the accent while on. */
 		.button.compact.all-on {
-			border-color: #5B9DFF;
-			background-color: #5B9DFF2E;
+			border-color: #F2F4F5;
+			background-color: #FFFFFF33;
 		}
 
 		.in-use {
@@ -321,13 +317,12 @@
 			height: 6dp;
 			margin-left: 6dp;
 			margin-bottom: 2dp;
-			border-radius: 3dp;
 			background-color: #5B9DFF00;
 			transition: background-color 0.12s quadratic-out;
 		}
 
 		.in-use.on {
-			background-color: #5B9DFF;
+			background-color: #1C86E0;
 		}
 
 		.hint .in-use {
@@ -353,8 +348,7 @@
 			top: 0%;
 			transform: translateY(0%);
 			padding: 4dp 8dp;
-			border-radius: 8dp;
-			background-color: #0E0F11B8;
+			background-color: #070A0CB8;
 			opacity: 0;
 			transition: top transform opacity 0.12s quadratic-out;
 		}
@@ -541,7 +535,6 @@
 			gap: 12dp;
 			margin: 0dp -6dp;
 			padding: 0dp 10dp;
-			border-radius: 6dp;
 			transition: background-color 0.12s quadratic-out;
 		}
 
@@ -550,8 +543,8 @@
 		}
 
 		.picker-label {
-			font-size: 13dp;
-			color: #C9CDD3;
+			font-size: 18dp;
+			color: #DCE1E4;
 			white-space: nowrap;
 			overflow: hidden;
 		}

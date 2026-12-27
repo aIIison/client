@@ -9,26 +9,25 @@
 	max-width: 560dp;
 	padding: 5dp 10dp;
 	box-sizing: border-box;
-	border-radius: 8dp;
-	background-color: #0C0D0FCC;
-	font-size: 15dp;
+	background-color: #0D1114BD;
+	font-size: 20dp;
 	line-height: 20dp;
-	color: #ECEDEF;
+	color: #F2F4F5;
 	white-space: pre-wrap;
 	word-break: break-word;
 }
 
 .chat-name {
-	color: #5B9DFF;
+	color: #6DBEFF;
 	font-weight: 600;
 }
 
 .chat-name.orange {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 .chat-name.server {
-	color: #9BA1AB;
+	color: #AEB6BC;
 }
 
 /* a line comes in: it fades in and opens its room, so the lines above

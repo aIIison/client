@@ -44,7 +44,7 @@ namespace p2sr::tests {
 		using run_mode::setup_run_status;
 
 		bool shows_legal( const badge_t& badge ) {
-			return shows( badge, badge_level_t::legal, "Run \xC2\xB7 legal" );
+			return shows( badge, badge_level_t::legal, "Run is legal" );
 		}
 
 		// the game's own settings (sv_cheats, host_timescale, plugins) and what each makes of the badge.
@@ -62,14 +62,14 @@ namespace p2sr::tests {
 			                                              { true, false, false, false } );
 
 			// a plugin alone, and cheats with a plugin and a mod.
-			if( !shows( plugins, badge_level_t::unverified, "Run \xC2\xB7 unverified plugins" ) ||
+			if( !shows( plugins, badge_level_t::unverified, "Unverified plugins" ) ||
 			    !shows_not_legal( cheats ) || !cheats.has( reason_t::cheats ) || !cheats.has( reason_t::plugins ) ||
 			    !cheats.has( reason_t::mods ) )
 				return false;
 
 			// timescale, and settings that can't be read.
 			if( !shows_not_legal( timescale ) || !timescale.has( reason_t::timescale ) ||
-			    !shows( unknown, badge_level_t::unverified, "Run \xC2\xB7 unverified" ) ||
+			    !shows( unknown, badge_level_t::unverified, "Run is unverified" ) ||
 			    !unknown.has( reason_t::game_unknown ) )
 				return false;
 
@@ -117,7 +117,7 @@ namespace p2sr::tests {
 
 			// legal, with mods and in practice.
 			if( !shows_legal( dxvk ) || !shows_legal( legal ) || legal.m_reasons != 0 ||
-			    !shows( mods, badge_level_t::unverified, "Run \xC2\xB7 unverified mods" ) ||
+			    !shows( mods, badge_level_t::unverified, "Unverified mods" ) ||
 			    !mods.has( reason_t::mods ) || mods.has( reason_t::fixes ) ||
 			    !shows( practice, badge_level_t::practice, "Practice" ) || !practice.has( reason_t::practice ) ||
 			    !practice.has( reason_t::mods ) )
@@ -174,7 +174,7 @@ namespace p2sr::tests {
 			// with all of them set, a run is still legal.
 			return rows == 13 && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed &&
 			       shows( make_badge( run_mode_t::run, values, available, false, false, { } ), badge_level_t::legal,
-			              "Run \xC2\xB7 legal" );
+			              "Run is legal" );
 		}
 
 		// modpacks count only by what is mounted: allowed ones leave the run legal; one Run mode doesn't allow makes it
@@ -189,7 +189,7 @@ namespace p2sr::tests {
 			values[ modpacks_row ] = 1;
 			const badge_t idle     = make_badge( run_mode_t::run, values, available, false, false, clean );
 
-			if( !shows( idle, badge_level_t::legal, "Run \xC2\xB7 legal" ) || idle.m_reasons != 0 ||
+			if( !shows( idle, badge_level_t::legal, "Run is legal" ) || idle.m_reasons != 0 ||
 			    setup_run_status( run_mode_t::run, values, available ) != run_status_t::allowed )
 				return false;
 
@@ -199,7 +199,7 @@ namespace p2sr::tests {
 			values[ modpacks_row ] = 0;
 			const badge_t leaving  = make_badge( run_mode_t::run, values, available, false, true, clean );
 
-			if( !shows( mounted, badge_level_t::unverified, "Run \xC2\xB7 unverified modpack" ) ||
+			if( !shows( mounted, badge_level_t::unverified, "Unverified modpack" ) ||
 			    !mounted.has( reason_t::modpacks ) || mounted.has( reason_t::fixes ) ||
 			    !same_badge( mounted, leaving ) ||
 			    setup_run_status( run_mode_t::run, values, available ) != run_status_t::allowed ||
@@ -213,7 +213,7 @@ namespace p2sr::tests {
 			// with a native mod: both reasons; only the mod stops an attempt counting.
 			const badge_t both = make_badge( run_mode_t::run, values, available, true, true, clean );
 
-			if( !shows( both, badge_level_t::unverified, "Run \xC2\xB7 unverified" ) || !both.has( reason_t::mods ) ||
+			if( !shows( both, badge_level_t::unverified, "Run is unverified" ) || !both.has( reason_t::mods ) ||
 			    !both.has( reason_t::modpacks ) ||
 			    counting_reasons( both.m_reasons ) != reason_bit( reason_t::mods ) )
 				return false;
@@ -223,7 +223,7 @@ namespace p2sr::tests {
 			cheating.m_cheats = true;
 
 			if( !shows( make_badge( run_mode_t::run, values, available, false, true, cheating ),
-			            badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) )
+			            badge_level_t::not_legal, "Run isn't legal" ) )
 				return false;
 
 			// practice stays practice; a practice_only row still wins there.
@@ -289,7 +289,7 @@ namespace p2sr::tests {
 			rig.m_run_mode.print_status( &append_line, &status );
 
 			if( rig.m_badges != unmounted + 1 ||
-			    !shows( rig.m_run_mode.badge( ), badge_level_t::unverified, "Run \xC2\xB7 unverified modpack" ) ||
+			    !shows( rig.m_run_mode.badge( ), badge_level_t::unverified, "Unverified modpack" ) ||
 			    status.find( "isn't approved: textures" ) == std::string::npos )
 				return false;
 
@@ -302,7 +302,7 @@ namespace p2sr::tests {
 		bool marked_by_content( const badge_t& badge ) {
 			return badge.m_reasons == reason_bit( reason_t::content_mods ) &&
 			       counting_reasons( badge.m_reasons ) == 0 &&
-			       shows( badge, badge_level_t::unverified, "Run \xC2\xB7 unverified mods" );
+			       shows( badge, badge_level_t::unverified, "Unverified mods" );
 		}
 
 		// a content mod that isn't approved marks the run, also after a switch from Practice, where the mod was loaded
@@ -374,7 +374,7 @@ namespace p2sr::tests {
 			// a plugin.
 			rig.m_run_mode.set_plugins( true );
 
-			if( !shows( rig.m_run_mode.badge( ), badge_level_t::unverified, "Run \xC2\xB7 unverified plugins" ) )
+			if( !shows( rig.m_run_mode.badge( ), badge_level_t::unverified, "Unverified plugins" ) )
 				return false;
 
 			rig.m_run_mode.set_plugins( false );
@@ -876,7 +876,7 @@ namespace p2sr::tests {
 
 			return practice.find( "[p2sr] practice mode\n[p2sr]   badge: Practice\n[p2sr]     - Practice mode" ) == 0 &&
 			       current == practice && wrong == usage && extra == usage && stayed &&
-			       run == "[p2sr] run mode\n[p2sr]   badge: Run \xC2\xB7 legal\n";
+			       run == "[p2sr] run mode\n[p2sr]   badge: Run is legal\n";
 		}
 
 		// the HUD chip pushes the badge only when it changes.
@@ -890,10 +890,10 @@ namespace p2sr::tests {
 
 			// the same badge twice pushes once.
 			const std::uint64_t before = hud.pushes( );
-			hud.set_badge( "Run \xC2\xB7 legal", run_mode::badge_level_t::legal );
-			hud.set_badge( "Run \xC2\xB7 legal", run_mode::badge_level_t::legal );
+			hud.set_badge( "Run is legal", run_mode::badge_level_t::legal );
+			hud.set_badge( "Run is legal", run_mode::badge_level_t::legal );
 			const bool once = hud.pushes( ) == before + 2 &&
-			                  std::strcmp( hud.status_text( ), "Run \xC2\xB7 legal" ) == 0;
+			                  std::strcmp( hud.status_text( ), "Run is legal" ) == 0;
 			// another one pushes again.
 			hud.set_badge( "Practice", run_mode::badge_level_t::practice );
 			const bool changed  = hud.pushes( ) == before + 4 && std::strcmp( hud.status_text( ), "Practice" ) == 0;
@@ -924,13 +924,13 @@ namespace p2sr::tests {
 
 			// the same, another level, another text, and no text.
 			screen_badge_t badge;
-			const bool     first = badge.set( { badge_level_t::legal, "Run \xC2\xB7 legal", 0, 0, 0 } ) &&
+			const bool     first = badge.set( { badge_level_t::legal, "Run is legal", 0, 0, 0 } ) &&
 			                   std::strcmp( badge.m_level, "legal" ) == 0;
-			const bool same  = !badge.set( { badge_level_t::legal, "Run \xC2\xB7 legal", 0, 0, 0 } );
-			const bool level = badge.set( { badge_level_t::unverified, "Run \xC2\xB7 legal", 0, 0, 0 } ) &&
+			const bool same  = !badge.set( { badge_level_t::legal, "Run is legal", 0, 0, 0 } );
+			const bool level = badge.set( { badge_level_t::unverified, "Run is legal", 0, 0, 0 } ) &&
 			                   std::strcmp( badge.m_level, "unverified" ) == 0;
-			const bool text = badge.set( { badge_level_t::unverified, "Run \xC2\xB7 unverified", 0, 0, 0 } ) &&
-			                  std::strcmp( badge.m_text, "Run \xC2\xB7 unverified" ) == 0;
+			const bool text = badge.set( { badge_level_t::unverified, "Run is unverified", 0, 0, 0 } ) &&
+			                  std::strcmp( badge.m_text, "Run is unverified" ) == 0;
 			const bool no_text = !badge.set( { badge_level_t::not_legal, nullptr, 0, 0, 0 } ) &&
 			                     std::strcmp( badge.m_level, "unverified" ) == 0;
 
@@ -948,7 +948,7 @@ namespace p2sr::tests {
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
 			const bool tested = rig.m_run_mode.test_mode( ) &&
-			                    shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
+			                    shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run isn't legal" ) &&
 			                    status.find( "Test mode: started with -p2sr_test" ) != std::string::npos;
 
 			// a new attempt doesn't clear it.
@@ -972,9 +972,9 @@ namespace p2sr::tests {
 			const badge_t on_dev      = make_badge( run_mode_t::run, values, available, false, false, development );
 			const badge_t in_practice = make_badge( run_mode_t::practice, values, available, false, false,
 			                                        development );
-			const bool    pure        = shows( on_release, badge_level_t::legal, "Run \xC2\xB7 legal" ) &&
+			const bool    pure        = shows( on_release, badge_level_t::legal, "Run is legal" ) &&
 			                  !on_release.has( reason_t::development_build ) &&
-			                  shows( on_dev, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
+			                  shows( on_dev, badge_level_t::not_legal, "Run isn't legal" ) &&
 			                  on_dev.has( reason_t::development_build ) &&
 			                  in_practice.m_level == badge_level_t::practice;
 
@@ -987,7 +987,7 @@ namespace p2sr::tests {
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
 
-			return pure && shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
+			return pure && shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run isn't legal" ) &&
 			       status.find( "Development build" ) != std::string::npos;
 		}
 
@@ -1012,7 +1012,7 @@ namespace p2sr::tests {
 			const badge_t neither = make_badge( run_mode_t::run, values, available, false, false, game_setup_t{ } );
 			const badge_t no_way  = make_badge( run_mode_t::practice, values, available, false, false, cannot );
 			const bool    badges =
-			    shows( on, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
+			    shows( on, badge_level_t::not_legal, "Run isn't legal" ) &&
 			    on.has( reason_t::instant_savestates ) && counting_reasons( on.m_reasons ) == on.m_reasons &&
 			    on.m_restart == restart_offer_t::for_runs && next.m_restart == restart_offer_t::with_instant &&
 			    !next.has( reason_t::instant_savestates ) && neither.m_restart == restart_offer_t::none &&
@@ -1034,7 +1034,7 @@ namespace p2sr::tests {
 			rig.m_run_mode.print_status( &append_line, &status );
 
 			return badges && offered &&
-			       shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
+			       shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run isn't legal" ) &&
 			       status.find( "Instant savestates" ) != std::string::npos &&
 			       std::strlen( reason_text( reason_t::instant_savestates ) ) > 0;
 		}
@@ -1071,14 +1071,14 @@ namespace p2sr::tests {
 			const bool  refused = !rig.m_run_mode.allow_development( "p2sr_debug_draw", &append_line, &printed ) &&
 			                     printed == "[p2sr] p2sr_debug_draw is a development command and is off in run mode; "
 			                                "switch with Run / Practice in the pause menu\n" &&
-			                     shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
+			                     shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run isn't legal" ) &&
 			                     rig.m_run_mode.badge( ).has( reason_t::development ) &&
 			                     rig.m_run_mode.badge( ).m_reasons ==
 			                         reason_bit( reason_t::development );
 
 			// the next attempt starts afresh.
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
-			const bool fresh = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+			const bool fresh = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			// practice: it acts, nothing printed.
 			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
@@ -1342,8 +1342,8 @@ namespace p2sr::tests {
 			// a development build is never legal; a release build (built with P2SR_VERSION) is, with nothing else on.
 			const bool development = update_check::dev_build( version( ) );
 			const bool legal =
-			    status.find( development ? "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Development build"
-			                             : "[p2sr]   badge: Run \xC2\xB7 legal\n" ) != std::string::npos;
+			    status.find( development ? "[p2sr]   badge: Run isn't legal\n[p2sr]     - Development build"
+			                             : "[p2sr]   badge: Run is legal\n" ) != std::string::npos;
 
 			const bool practice = practice_attempt_is_listed( client, map );
 			Events&    events   = client.events( );
@@ -1398,9 +1398,9 @@ namespace p2sr::tests {
 			// a release build's badge only names the mod; a development build is also not legal.
 			const char* expected =
 			    update_check::dev_build( version( ) )
-			        ? "[p2sr]   badge: Run \xC2\xB7 not legal\n[p2sr]     - Unverified mods loaded\n[p2sr]     - "
+			        ? "[p2sr]   badge: Run isn't legal\n[p2sr]     - Unverified mods loaded\n[p2sr]     - "
 			          "Development build"
-			        : "[p2sr]   badge: Run \xC2\xB7 unverified mods\n[p2sr]     - Unverified mods loaded\n";
+			        : "[p2sr]   badge: Unverified mods\n[p2sr]     - Unverified mods loaded\n";
 
 			return status.find( expected ) != std::string::npos;
 		}

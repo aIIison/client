@@ -25,16 +25,16 @@
 	-->
 	<style>
 		.summary {
-			font-size: 14dp;
-			color: #9BA1AB;
+			font-size: 20dp;
+			color: #AEB6BC;
 		}
 
 		/* inline-block: the dash in place of the sum is placed in it. */
 		.summary-value {
 			display: inline-block;
 			margin-left: 8dp;
-			font-size: 16dp;
-			color: #ECEDEF;
+			font-size: 22dp;
+			color: #F2F4F5;
 		}
 
 		.partner-line {
@@ -46,7 +46,7 @@
 	<div class="backdrop">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
-		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-right"/></div>
 	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
@@ -61,7 +61,7 @@
 				<input type="text" find-field="" class="text-field search-field" placeholder="Search chambers" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
 				<img class="search-icon" src="../../theme/icons/search.tga"/>
 			</div>
-			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
 			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
 		</div>
 	</div>

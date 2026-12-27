@@ -1,10 +1,10 @@
-/* The player card (player_card.rml), beside Continue on the main menu and
-   under the profile box (profile_box.rml) in the other screens' top bars. */
+/* The player card (player_card.rml): at the bottom right of the main menu, and
+   under the profile box (profile_box.rml) in the other screens' top bars,
+   where .standing-more adds the points and the boards' own ranks. */
 
 .player-card {
 	box-sizing: border-box;
-	gap: 12dp;
-	padding: 24dp;
+	gap: 22dp;
 }
 
 .player-card > * {
@@ -16,28 +16,27 @@
 	align-items: center;
 }
 
-.player-head:hover,
-.standing:hover {
-	background-color: #FFFFFF0D;
+.player-head:hover .player-title,
+.standing:hover .stat-label {
+	color: #FFFFFF;
 }
 
 .player-avatar {
-	width: 48dp;
-	height: 48dp;
+	width: 44dp;
+	height: 44dp;
 	flex-shrink: 0;
-	border-radius: 6dp;
 	background-color: #FFFFFF0D;
 }
 
 .player-avatar img {
-	width: 48dp;
-	height: 48dp;
-	border-radius: 6dp;
+	width: 44dp;
+	height: 44dp;
 }
 
 .player-title {
-	font-size: 20dp;
+	font-size: 29dp;
 	font-weight: 600;
+	line-height: 1;
 }
 
 /* the player's best number leads, as the PB does beside it. */
@@ -47,11 +46,33 @@
 
 .standing-lead {
 	align-items: flex-end;
-	margin-top: 4dp;
 }
 
 .standing-lead .stat {
 	flex: 0 0 auto;
+}
+
+.standing-lead .stat.large .stat-value {
+	font-size: 64dp;
+	line-height: 0.95;
+}
+
+.player-card .stat-label {
+	color: #C3CACF;
+}
+
+.standing-more {
+	display: none;
+}
+
+.profile-card .standing-more {
+	display: flex;
+}
+
+.player-heading {
+	margin-bottom: 4dp;
+	font-size: 21dp;
+	font-weight: 600;
 }
 
 .overall-points {
@@ -60,7 +81,7 @@
 }
 
 .overall-points .stat-value {
-	font-size: 24dp;
+	font-size: 32dp;
 	line-height: 40dp;
 }
 
@@ -68,10 +89,10 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 26dp;
+	height: 35dp;
 	white-space: nowrap;
-	font-size: 15dp;
-	color: #ECEDEF;
+	font-size: 21dp;
+	color: #C3CACF;
 }
 
 .player-row .row-name {
@@ -79,31 +100,28 @@
 }
 
 .player-row .row-value {
-	flex: 0 0 104dp;
+	flex: 0 0 100dp;
 	text-align: right;
-	font-family: "JetBrains Mono";
-	font-size: 14dp;
+	font-size: 21dp;
 	font-weight: 500;
-	color: #C9CDD3;
+	color: #F2F4F5;
 }
 
 .player-row .row-rank {
-	flex: 0 0 56dp;
+	flex: 0 0 58dp;
 	text-align: right;
-	font-family: "JetBrains Mono";
 	font-weight: 600;
 }
 
 /* a run's row opens its board. */
 .player-row.link {
-	margin: 0dp -12dp;
-	padding: 0dp 12dp;
-	border-radius: 6dp;
+	margin: 0dp -14dp;
+	padding: 0dp 14dp;
 	transition: background-color 0.12s quadratic-out;
 }
 
 .player-row.link:hover {
-	background-color: #FFFFFF0D;
+	background-color: #FFFFFF26;
 }
 
 .player-counts {
@@ -137,23 +155,15 @@
 	flex-shrink: 0;
 	gap: 10dp;
 	box-sizing: border-box;
-	height: 36dp;
-	padding: 0dp 12dp 0dp 4dp;
-	border: 1dp #FFFFFF14;
-	border-radius: 6dp;
-	background-color: #15171BEB;
+	height: 48dp;
+	padding: 0dp;
 	transition: background-color 0.12s quadratic-out;
-}
-
-.profile-box:hover {
-	background-color: #1D2026F2;
 }
 
 .profile-box > .player-avatar,
 .profile-box > .player-avatar img {
-	width: 26dp;
-	height: 26dp;
-	border-radius: 4dp;
+	width: 32dp;
+	height: 32dp;
 }
 
 .profile-text {
@@ -163,15 +173,15 @@
 }
 
 .profile-name {
-	line-height: 16dp;
-	font-size: 13dp;
+	line-height: 19dp;
+	font-size: 20dp;
 	font-weight: 600;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .profile-role {
-	line-height: 13dp;
-	font-size: 11dp;
+	line-height: 16dp;
+	font-size: 16dp;
 }
 
 /* only looked at: what is under it still takes the mouse. */
@@ -184,12 +194,11 @@
 	flex-direction: column;
 	width: 400dp;
 	margin-top: 8dp;
-	border: 1dp #FFFFFF1F;
-	border-radius: 8dp;
-	background-color: #15171B;
+	background-color: #171C20F2;
 	opacity: 0;
 	pointer-events: none;
 	transition: opacity display 0.12s quadratic-out;
+	padding: 20dp 24dp;
 }
 
 .profile-box:hover .profile-card {

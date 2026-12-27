@@ -39,8 +39,6 @@ namespace p2sr {
 		bind.value( "backdrop_a", first.m_decorator );
 		bind.value( "backdrop_b", second.m_decorator );
 		bind.value( "backdrop_front", m_front );
-		bind.value( "backdrop_name_a", first.m_name );
-		bind.value( "backdrop_name_b", second.m_name );
 		bind.value( "backdrop_motion_a", first.m_motion );
 		bind.value( "backdrop_motion_b", second.m_motion );
 		bind.value( "backdrop_pictured", m_pictured );
@@ -70,10 +68,6 @@ namespace p2sr {
 			std::snprintf( layer.m_decorator, sizeof( layer.m_decorator ), "image( %s cover center center )", layer.m_picture );
 		else
 			copy_text( layer.m_decorator, "none" );
-
-		// its chamber's name.
-		const cm_map_t* chamber = find_cm_map( picture );
-		copy_text( layer.m_name, chamber ? chamber->m_name : "" );
 
 		// a new value restarts the layer's drift animation from its start.
 		if( m_cycling )
@@ -116,7 +110,6 @@ namespace p2sr {
 	bool ChamberBackdrop::clear( ) {
 		for( layer_t& layer : m_layers ) {
 			layer.m_picture[ 0 ] = '\0';
-			layer.m_name[ 0 ]    = '\0';
 			layer.m_motion       = 0;
 			copy_text( layer.m_decorator, "none" );
 		}

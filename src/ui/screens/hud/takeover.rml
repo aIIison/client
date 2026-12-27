@@ -11,7 +11,7 @@
 	     unless the run plays in view. -->
 	<style>
 		#hud-content {
-			font-size: 16dp;
+			font-size: 22dp;
 		}
 
 		.takeover-time {

@@ -19,11 +19,10 @@
 	height: 32dp;
 	padding: 0dp 8dp;
 	gap: 8dp;
-	border-radius: 8dp;
 	border-width: 1dp;
 	border-color: #FFFFFF00;
-	font-size: 14dp;
-	color: #B4B9C1;
+	font-size: 20dp;
+	color: #C3CACF;
 	transition: background-color border-color 0.12s quadratic-out;
 }
 
@@ -32,12 +31,12 @@
 }
 
 .board-row.you {
-	background-color: #5B9DFF1F;
-	color: #ECEDEF;
+	background-color: #FFFFFF26;
+	color: #F2F4F5;
 }
 
 .board-row.compared {
-	border-color: #5B9DFF59;
+	border-color: #6DBEFF59;
 }
 
 .board-rows {
@@ -75,9 +74,8 @@
 .board-tool {
 	padding: 0dp 10dp;
 	line-height: 32dp;
-	font-size: 14dp;
-	color: #B4B9C1;
-	border-radius: 4dp;
+	font-size: 20dp;
+	color: #C3CACF;
 	transition: color background-color opacity 0.12s quadratic-out;
 }
 
@@ -88,7 +86,7 @@
 
 .board-tool:hover {
 	background-color: #FFFFFF0D;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .board-tool.disabled {
@@ -107,7 +105,7 @@
 .board-rank {
 	width: 36dp;
 	flex-shrink: 0;
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .board-name {
@@ -147,7 +145,7 @@
 	flex: 1 1 0dp;
 	min-width: 0dp;
 	gap: 6dp;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 /* a runner's Steam picture: a neutral square, in the player's
@@ -162,7 +160,6 @@
 .avatar-pic {
 	width: 18dp;
 	height: 18dp;
-	border-radius: 4dp;
 	overflow: hidden;
 	background-color: #FFFFFF1A;
 }
@@ -183,40 +180,39 @@
 	height: 6dp;
 	border-width: 1dp;
 	border-color: #0C0D0F;
-	border-radius: 4dp;
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 }
 
 .friend-badge img {
 	display: block;
 	width: 6dp;
 	height: 6dp;
-	image-color: #FFFFFF;
+	image-color: #F2F4F5;
 }
 
 /* a single player's name keeps the row's colour, not a coop player's. */
 .board-player.solo {
-	color: #B4B9C1;
+	color: #C3CACF;
 }
 
 .board-row.you .board-player.solo {
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .board-player.atlas .avatar-pic {
-	background-color: #5B9DFF59;
+	background-color: #6DBEFF59;
 }
 
 .board-player.pbody .avatar-pic {
-	background-color: #FF9A4D59;
+	background-color: #FFA85059;
 }
 
 .board-player.atlas .board-name {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .board-player.pbody .board-name {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 .board-roles {
@@ -224,23 +220,23 @@
 	flex-direction: row;
 	gap: 14dp;
 	padding: 4dp 0dp 4dp 53dp;
-	font-size: 12dp;
+	font-size: 16dp;
 }
 
 .board-roles .atlas {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .board-roles .pbody {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 .board-row .button.small.icon-button.ghost.on {
-	background-color: #5B9DFF1F;
+	background-color: #FFFFFF26;
 }
 
 /* the keyboard's row (the panel's focus, the finish screen's cursor). */
 .board-row.focused {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF0F;
+	border-color: #F2F4F5;
+	background-color: #FFFFFF14;
 }

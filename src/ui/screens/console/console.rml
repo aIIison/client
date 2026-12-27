@@ -43,8 +43,8 @@
 			flex-direction: column;
 			flex-shrink: 1;
 			min-height: 220dp;
-			background-color: #0E0F11F2;
-			border-bottom: 1dp #5B9DFF40;
+			background-color: #070A0CF2;
+			border-bottom: 1dp #6DBEFF40;
 			transition: height 0.2s quadratic-out;
 		}
 
@@ -76,7 +76,6 @@
 			width: 48dp;
 			height: 4dp;
 			margin-left: -24dp;
-			border-radius: 2dp;
 			background-color: #FFFFFF26;
 			transition: background-color width margin-left 0.12s quadratic-out;
 		}
@@ -84,7 +83,7 @@
 		.resize-edge:hover .grip, .bar.resizing .grip {
 			width: 72dp;
 			margin-left: -36dp;
-			background-color: #5B9DFF;
+			background-color: #1C86E0;
 		}
 
 		.header {
@@ -100,17 +99,15 @@
 			height: 36dp;
 			padding: 0dp 12dp 0dp 36dp;
 			box-sizing: border-box;
-			border-radius: 6dp;
-			border: 1dp #FFFFFF14;
-			background-color: #15171B;
+			background-color: #0D1114BD;
 			line-height: 34dp;
-			font-size: 14dp;
-			color: #ECEDEF;
+			font-size: 20dp;
+			color: #F2F4F5;
 			transition: border-color 0.12s quadratic-out;
 		}
 
 		.filter-box.focused {
-			border-color: #5B9DFF;
+			border-color: #F2F4F5;
 		}
 
 		.filter-icon {
@@ -119,7 +116,7 @@
 			top: 9dp;
 			width: 16dp;
 			height: 16dp;
-			image-color: #868C96;
+			image-color: #9AA4AB;
 		}
 
 		.log {
@@ -147,7 +144,7 @@
 			flex-shrink: 0;
 			min-height: 19dp;
 			font-family: "JetBrains Mono";
-			font-size: 13dp;
+			font-size: 18dp;
 			line-height: 19dp;
 			white-space: pre-wrap;
 			word-break: break-all;
@@ -168,19 +165,17 @@
 			padding: 0dp 14dp;
 			flex-shrink: 0;
 			box-sizing: border-box;
-			border-radius: 6dp;
-			border: 1dp #FFFFFF14;
-			background-color: #15171B;
+			background-color: #0D1114BD;
 			line-height: 40dp;
 			font-family: "JetBrains Mono";
-			font-size: 15dp;
-			color: #ECEDEF;
+			font-size: 20dp;
+			color: #F2F4F5;
 			cursor: text;
 			transition: border-color 0.12s quadratic-out;
 		}
 
 		.input.focused {
-			border-color: #5B9DFF;
+			border-color: #F2F4F5;
 		}
 
 		.input .field-text {
@@ -188,7 +183,7 @@
 		}
 
 		.prompt {
-			color: #5B9DFF;
+			color: #6DBEFF;
 			margin-right: 10dp;
 		}
 
@@ -209,8 +204,6 @@
 			width: 960dp;
 			margin-top: 6dp;
 			padding: 6dp;
-			border-radius: 8dp;
-			border: 1dp #FFFFFF12;
 			background-color: #15171BF7;
 		}
 
@@ -221,26 +214,26 @@
 			height: 30dp;
 			padding: 0dp 10dp 0dp 6dp;
 			border-left: 3dp transparent;
-			font-size: 13dp;
+			font-size: 18dp;
 			line-height: 18dp;
 			white-space: nowrap;
 			transition: background-color border-color 0.12s quadratic-out;
 		}
 
 		.suggestion:hover {
-			background-color: #1D2026;
+			background-color: #FFFFFF1F;
 		}
 
 		.suggestion.selected {
-			border-left-color: #5B9DFF;
-			background-color: #5B9DFF1F;
+			border-left-color: #F2F4F5;
+			background-color: #FFFFFF26;
 		}
 
 		.suggestion-name {
 			width: 300dp;
 			flex-shrink: 0;
 			font-family: "JetBrains Mono";
-			color: #ECEDEF;
+			color: #F2F4F5;
 			overflow: hidden;
 		}
 
@@ -248,13 +241,13 @@
 			width: 160dp;
 			flex-shrink: 0;
 			font-family: "JetBrains Mono";
-			color: #5B9DFF;
+			color: #6DBEFF;
 			overflow: hidden;
 		}
 
 		.suggestion-help {
 			flex: 1 1 0dp;
-			color: #9BA1AB;
+			color: #AEB6BC;
 			overflow: hidden;
 		}
 
@@ -263,8 +256,6 @@
 			position: absolute;
 			width: 180dp;
 			padding: 5dp;
-			border-radius: 6dp;
-			border: 1dp #FFFFFF1F;
 			background-color: #15171BFA;
 		}
 
@@ -272,9 +263,8 @@
 			height: 30dp;
 			line-height: 30dp;
 			padding: 0dp 12dp;
-			border-radius: 4dp;
-			font-size: 13dp;
-			color: #ECEDEF;
+			font-size: 18dp;
+			color: #F2F4F5;
 			transition: background-color border-color 0.12s quadratic-out;
 		}
 

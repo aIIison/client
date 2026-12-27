@@ -33,11 +33,11 @@
 		}
 
 		.sort-head:hover {
-			color: #C9CDD3;
+			color: #DCE1E4;
 		}
 
 		.sort-head.sorted {
-			color: #ECEDEF;
+			color: #F2F4F5;
 		}
 
 		.sort-arrow {
@@ -45,7 +45,7 @@
 			width: 12dp;
 			height: 12dp;
 			margin: 0dp 4dp;
-			image-color: #5B9DFF;
+			image-color: #6DBEFF;
 			opacity: 0;
 			transition: opacity transform 0.12s quadratic-out;
 		}
@@ -77,18 +77,18 @@
 
 		/* the cells; the head keeps the theme's header type. */
 		.table-row .col-category {
-			font-size: 13dp;
-			color: #B4B9C1;
+			font-size: 18dp;
+			color: #C3CACF;
 		}
 
 		.table-row .col-date,
 		.table-row .col-size {
-			font-size: 13dp;
-			color: #9BA1AB;
+			font-size: 18dp;
+			color: #AEB6BC;
 		}
 
 		.col-size.missing {
-			color: #FF9A4D;
+			color: #FFA850;
 		}
 
 		/* a workshop map's name can be a whole sentence: it is cut before the PB mark. */
@@ -146,7 +146,7 @@
 		}
 
 		.verdict.empty {
-			color: #868C96;
+			color: #9AA4AB;
 		}
 
 		.actions {
@@ -190,7 +190,7 @@
 	<div class="backdrop">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
-		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-right"/></div>
 	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
@@ -201,7 +201,7 @@
 			</div>
 		</div>
 		<div class="screen-actions">
-			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
 			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
 		</div>
 	</div>

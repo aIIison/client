@@ -83,8 +83,8 @@
 		.board-why,
 		.board-date {
 			flex-shrink: 0;
-			font-size: 12dp;
-			color: #868C96;
+			font-size: 16dp;
+			color: #9AA4AB;
 		}
 
 		.board-why {
@@ -136,10 +136,9 @@
 			height: 32dp;
 			gap: 14dp;
 			padding: 0dp 0dp 0dp 8dp;
-			border-radius: 6dp;
 			border: 1dp #FFFFFF00;
-			font-size: 14dp;
-			color: #B4B9C1;
+			font-size: 20dp;
+			color: #C3CACF;
 			transition: background-color border-color 0.12s quadratic-out;
 		}
 
@@ -153,13 +152,13 @@
 		}
 
 		.run-row.focused {
-			border-color: #5B9DFF;
-			background-color: #5B9DFF0F;
+			border-color: #F2F4F5;
+			background-color: #FFFFFF14;
 		}
 
 		.run-row .run-time {
 			flex: 0 0 90dp;
-			color: #ECEDEF;
+			color: #F2F4F5;
 		}
 
 		.run-row .run-date {
@@ -185,8 +184,8 @@
 		/* the save Continue loads, above the buttons. */
 		.save-line {
 			flex-shrink: 0;
-			font-size: 13dp;
-			color: #B4B9C1;
+			font-size: 18dp;
+			color: #C3CACF;
 		}
 	</style>
 </head>
@@ -194,7 +193,7 @@
 	<div class="backdrop">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
-		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-right"/></div>
 	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
@@ -205,7 +204,7 @@
 			</div>
 		</div>
 		<div class="screen-actions">
-			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
 			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
 		</div>
 	</div>

@@ -37,12 +37,12 @@
 }
 
 .map-bar-label {
-	font-size: 14dp;
-	color: #B4B9C1;
+	font-size: 20dp;
+	color: #C3CACF;
 }
 
 .map-bar .segment {
-	font-size: 14dp;
+	font-size: 20dp;
 }
 
 .map-legend .notes {
@@ -60,13 +60,13 @@
 
 .place-count {
 	margin-left: 6dp;
-	font-size: 12dp;
-	color: #5B9DFF;
+	font-size: 16dp;
+	color: #6DBEFF;
 	transition: color opacity 0.12s quadratic-out;
 }
 
 .segment.selected .place-count {
-	color: #0B0C0E;
+	color: #0F1316;
 }
 
 /* -- the picture -- */
@@ -79,9 +79,7 @@
 .map-key {
 	position: absolute;
 	box-sizing: border-box;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF14;
-	background-color: #15171B;
+	background-color: #0D1114BD;
 	drag: none;
 	text-align: left;
 	font-size: 0.625vw;
@@ -90,32 +88,30 @@
 
 .map-key.bound {
 	border-color: #FFFFFF24;
-	background-color: #1D2026;
+	background-color: #FFFFFF1F;
 	drag: clone;
 }
 
 .map-key.known:hover {
-	background-color: #23272E;
+	background-color: #FFFFFF2B;
 	border-color: #FFFFFF3D;
 }
 
 .map-key.faded {
 	border-color: #FFFFFF14;
-	background-color: #15171B;
+	background-color: #0D1114BD;
 }
 
 .map-key.lit {
-	border-color: #5B9DFF59;
-	background-color: #5B9DFF1F;
+	border-color: #6DBEFF59;
+	background-color: #FFFFFF26;
 }
 
 /* the mouse's two big buttons follow its body. */
 .map-key.left-button {
-	border-radius: 80dp 6dp 6dp 6dp;
 }
 
 .map-key.right-button {
-	border-radius: 6dp 80dp 6dp 6dp;
 }
 
 .key-label {
@@ -124,22 +120,21 @@
 	left: 0.35em;
 	right: 0.8em;
 	line-height: 1.4em;
-	font-family: "JetBrains Mono";
 	font-weight: 500;
-	color: #868C96;
+	color: #9AA4AB;
 	transition: color 0.12s quadratic-out;
 }
 
 .map-key.bound .key-label {
-	color: #C9CDD3;
+	color: #DCE1E4;
 }
 
 .map-key.faded .key-label {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .map-key.lit .key-label {
-	color: #FFFFFF;
+	color: #F2F4F5;
 }
 
 .left-button .key-label,
@@ -160,7 +155,7 @@
 	white-space: pre-line;
 	line-height: 1.17em;
 	font-weight: 500;
-	color: #ECEDEF;
+	color: #F2F4F5;
 	transition: color 0.12s quadratic-out;
 }
 
@@ -179,7 +174,7 @@
 }
 
 .map-key.faded .key-job {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .map-key.lit .key-job {
@@ -193,7 +188,6 @@
 	right: 0dp;
 	bottom: 0dp;
 	height: 3dp;
-	border-radius: 0dp 0dp 4dp 4dp;
 	opacity: 0;
 	transition: opacity background-color 0.12s quadratic-out;
 }
@@ -214,16 +208,15 @@
 	height: 1.35em;
 	line-height: 1.35em;
 	padding: 0em 0.35em;
-	border-radius: 4dp;
-	background-color: #5B9DFF2E;
+	background-color: #FFFFFF33;
 	font-size: 0.92em;
 	font-weight: 700;
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .key-tag.warning {
-	background-color: #FF9A4D2E;
-	color: #FF9A4D;
+	background-color: #FFA8502E;
+	color: #FFA850;
 }
 
 /* round the chosen key. */
@@ -233,8 +226,7 @@
 	bottom: -4dp;
 	left: -4dp;
 	right: -4dp;
-	border-radius: 8dp;
-	border: 2dp #5B9DFF;
+	border: 2dp #1C86E0;
 	opacity: 0;
 	pointer-events: none;
 	transition: opacity 0.12s quadratic-out;
@@ -252,11 +244,9 @@
 }
 
 .left-button .key-ring {
-	border-radius: 83dp 8dp 8dp 8dp;
 }
 
 .right-button .key-ring {
-	border-radius: 8dp 83dp 8dp 8dp;
 }
 
 /* a key that was just changed lights up once; the two take turns, so that each change starts one over. */
@@ -266,8 +256,7 @@
 	bottom: 0dp;
 	left: 0dp;
 	right: 0dp;
-	border-radius: 4dp;
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 	opacity: 0;
 	pointer-events: none;
 }
@@ -322,9 +311,7 @@
 	width: 17.169%;
 	height: 100%;
 	box-sizing: border-box;
-	border-radius: 110dp;
-	border: 1dp #FFFFFF1F;
-	background-color: #0E0F11;
+	background-color: #0B0F12;
 }
 
 .mouse-speed {
@@ -333,23 +320,22 @@
 	width: 17.169%;
 	top: 72%;
 	text-align: center;
-	font-size: 14dp;
-	color: #9BA1AB;
+	font-size: 20dp;
+	color: #AEB6BC;
 }
 
 .mouse-speed-value {
 	display: block;
-	font-family: "JetBrains Mono";
-	font-size: 22dp;
+	font-size: 30dp;
 	font-weight: 600;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 /* -- the line under it -- */
 .map-legend {
-	font-size: 13dp;
+	font-size: 18dp;
 	white-space: nowrap;
-	color: #9BA1AB;
+	color: #AEB6BC;
 }
 
 .kind-dot {
@@ -366,11 +352,11 @@
 
 .map-legend b {
 	font-weight: 700;
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .map-legend b.warning {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 /* -- the two panels -- */
@@ -385,9 +371,7 @@
 .map-panel {
 	box-sizing: border-box;
 	padding: 14dp 16dp;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF14;
-	background-color: #15171B;
+	background-color: #0D1114BD;
 	overflow-y: auto;
 }
 
@@ -410,13 +394,13 @@
 
 .panel-title {
 	flex: 1 1 auto;
-	font-size: 16dp;
+	font-size: 22dp;
 	font-weight: 600;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .panel-title.asking {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .panel-key {
@@ -425,22 +409,20 @@
 	min-width: 32dp;
 	padding: 0dp 9dp;
 	text-align: center;
-	font-size: 15dp;
+	font-size: 20dp;
 }
 
 /* one job of the key; the open one shows how and where it works. */
 .job {
 	margin-bottom: 10dp;
 	padding: 9dp 13dp;
-	border-radius: 4dp;
-	border: 1dp #FFFFFF14;
-	background-color: #0E0F11;
+	background-color: #0B0F12;
 	transition: background-color border-color 0.12s quadratic-out;
 }
 
 .job.open {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF14;
+	border-color: #F2F4F5;
+	background-color: #FFFFFF1A;
 }
 
 .job-head,
@@ -457,9 +439,9 @@
 }
 
 .job-name {
-	font-size: 14dp;
+	font-size: 20dp;
 	font-weight: 600;
-	color: #FFFFFF;
+	color: #F2F4F5;
 }
 
 .job-place {
@@ -467,14 +449,14 @@
 	padding: 2dp 7dp;
 	letter-spacing: 0dp;
 	text-transform: none;
-	font-size: 12dp;
+	font-size: 16dp;
 	font-weight: 600;
 }
 
 .job-detail {
 	margin-top: 2dp;
-	font-size: 13dp;
-	color: #9BA1AB;
+	font-size: 18dp;
+	color: #AEB6BC;
 }
 
 .job-line {
@@ -483,8 +465,8 @@
 
 .job-label {
 	flex: 0 0 78dp;
-	font-size: 14dp;
-	color: #9BA1AB;
+	font-size: 20dp;
+	color: #AEB6BC;
 }
 
 .job-chips {
@@ -498,37 +480,37 @@
 .job-maps {
 	margin-top: 6dp;
 	margin-left: 88dp;
-	font-size: 13dp;
-	color: #9BA1AB;
+	font-size: 18dp;
+	color: #AEB6BC;
 }
 
 .button.compact.chosen {
-	border-color: #ECEDEF;
-	background-color: #ECEDEF;
-	color: #0B0C0E;
+	border-color: #F2F4F5;
+	background-color: #F2F4F5;
+	color: #0F1316;
 }
 
 /* the keyboard's place in the panel. */
 .map-panel .button.focused,
 .map-panel .segment.focused,
 .map-panel .pick-row.focused {
-	border-color: #5B9DFF;
+	border-color: #F2F4F5;
 }
 
 .map-panel .button.primary.focused {
 	border-color: #FFFFFF;
-	background-color: #78AFFF;
+	background-color: #3598EC;
 }
 
 .map-panel .button.chosen.focused {
-	border-color: #5B9DFF;
+	border-color: #F2F4F5;
 	background-color: #FFFFFF;
 }
 
 .panel-note {
 	margin-bottom: 10dp;
-	font-size: 13dp;
-	color: #FF9A4D;
+	font-size: 18dp;
+	color: #FFA850;
 }
 
 .map-picker {
@@ -538,8 +520,8 @@
 .panel-help {
 	margin-top: 16dp;
 	line-height: 22dp;
-	font-size: 13dp;
-	color: #868C96;
+	font-size: 18dp;
+	color: #9AA4AB;
 }
 
 /* takes no room among what it keeps in view. */
@@ -562,8 +544,8 @@
 .action-heading {
 	margin-top: 10dp;
 	line-height: 24dp;
-	font-size: 14dp;
-	color: #9BA1AB;
+	font-size: 20dp;
+	color: #AEB6BC;
 }
 
 .action-row {
@@ -577,9 +559,8 @@
 	box-sizing: border-box;
 	border: 1dp transparent;
 	border-bottom: 1dp #FFFFFF0A;
-	border-radius: 4dp;
-	font-size: 14dp;
-	color: #ECEDEF;
+	font-size: 20dp;
+	color: #F2F4F5;
 	drag: clone;
 	transition: background-color border-color 0.12s quadratic-out;
 }
@@ -593,11 +574,11 @@
 }
 
 .action-row.lit {
-	background-color: #5B9DFF1F;
+	background-color: #FFFFFF26;
 }
 
 .action-row.focused {
-	border-color: #5B9DFF;
+	border-color: #F2F4F5;
 }
 
 .action-name {
@@ -623,7 +604,6 @@
 	padding: 0dp 4dp;
 	box-sizing: border-box;
 	border: 1dp transparent;
-	border-radius: 4dp;
 	transition: background-color border-color 0.12s quadratic-out;
 }
 
@@ -632,18 +612,18 @@
 }
 
 .action-keys.waiting {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF2E;
+	border-color: #F2F4F5;
+	background-color: #FFFFFF33;
 }
 
 .action-keys.waiting .action-none {
-	color: #FFFFFF;
+	color: #F2F4F5;
 }
 
 .action-none,
 .action-more {
-	font-size: 13dp;
-	color: #868C96;
+	font-size: 18dp;
+	color: #9AA4AB;
 }
 
 /* on a wide screen the page keeps its width, so the keys follow the height. */
@@ -684,11 +664,11 @@
 	}
 
 	.map-legend {
-		font-size: 14dp;
+		font-size: 20dp;
 	}
 
 	.panel-title {
-		font-size: 18dp;
+		font-size: 24dp;
 	}
 
 	.map-bar-label,
@@ -706,12 +686,12 @@
 	.action-more,
 	.map-panel .segment,
 	.map-panel .button {
-		font-size: 16.5dp;
+		font-size: 22dp;
 	}
 
 	.place-count,
 	.job-place,
 	.action-row .kbd {
-		font-size: 14dp;
+		font-size: 20dp;
 	}
 }

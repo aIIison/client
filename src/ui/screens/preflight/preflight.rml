@@ -10,7 +10,7 @@
 		not verified; each line has its title and note, a button that fixes
 		it (fix(index)) while can_fix, or when it clears in a badge ("Next
 		start"). focus is the line Enter fixes. clear is true when there is
-		nothing left: the setup is Run · legal. badge and badge_level are the
+		nothing left: the setup is Run is legal. badge and badge_level are the
 		run badge (theme/run_badge.rml), as every screen shows it. gate is
 		true when it came up by itself before a start: the start waits,
 		and Play anyway (play(); play_stop is its focus, play_focused whether it has it) and
@@ -25,7 +25,7 @@
 		#screen-content {
 			align-items: center;
 			justify-content: center;
-			background-color: #0E0F11B8;
+			background-color: #070A0CB8;
 			/* an overlay over the whole window, even an ultrawide one. */
 			max-width: none;
 		}
@@ -57,7 +57,7 @@
 		}
 
 		.group .menu-subtitle {
-			font-size: 14dp;
+			font-size: 20dp;
 		}
 
 		.check-footer {
@@ -90,7 +90,7 @@
 		</div>
 
 		<div class="column clear-state swap" data-class-hidden="!clear">
-			<span class="title-s text-strong">Run · legal</span>
+			<span class="title-s text-strong">Run is legal</span>
 			<span class="empty-state">Your attempts count. No verification issues found in your setup.</span>
 		</div>
 

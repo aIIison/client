@@ -51,19 +51,19 @@
 		}
 
 		.mod-detail {
-			font-size: 13dp;
-			color: #B4B9C1;
+			font-size: 18dp;
+			color: #C3CACF;
 		}
 
 		/* a path in it can be longer than the row. */
 		.mod-detail.error {
-			color: #FF5C5C;
+			color: #FF5A52;
 			word-break: break-word;
 		}
 
 		.mod-note {
-			font-size: 13dp;
-			color: #FF9A4D;
+			font-size: 18dp;
+			color: #FFA850;
 		}
 
 		.mod-state {
@@ -72,7 +72,7 @@
 		}
 
 		.mod-state.error {
-			color: #FF5C5C;
+			color: #FF5A52;
 		}
 
 		/* a mod without a switch, or without settings, keeps the place, so
@@ -106,14 +106,13 @@
 		.modpack-place {
 			width: 28dp;
 			flex-shrink: 0;
-			font-family: "JetBrains Mono";
-			font-size: 13dp;
-			color: #9BA1AB;
+			font-size: 18dp;
+			color: #AEB6BC;
 		}
 
 		.modpack-warning {
-			font-size: 13dp;
-			color: #F2C14E;
+			font-size: 18dp;
+			color: #F2C94C;
 		}
 
 		/* what isn't in the list, under it and lined up with its rows. a name can be one long word. */
@@ -128,7 +127,7 @@
 		}
 
 		.dot.waiting {
-			background-color: #FF9A4D;
+			background-color: #FFA850;
 		}
 
 		/* small screens: the small text stays readable. */
@@ -139,11 +138,11 @@
 			.map-name,
 			.modpack-place,
 			.modpack-warning {
-				font-size: 16.5dp;
+				font-size: 22dp;
 			}
 
 			.settings-notice .button.compact {
-				font-size: 15dp;
+				font-size: 20dp;
 			}
 		}
 	</style>

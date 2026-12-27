@@ -129,18 +129,16 @@ namespace p2sr {
 		menu::menu_actions_t actions{ };
 		actions.m_context = m_client;
 
-		// the menu's entries and rows.
-		actions.m_open         = menus_callback< &MenusPart::open_screen >;
-		actions.m_open_chamber = menus_callback< &MenusPart::open_chamber >;
-		actions.m_open_setting = menus_callback< &MenusPart::open_setting >;
-		actions.m_set_mode     = member_callback< &Client::set_mode >;
-		actions.m_quit         = menus_callback< &MenusPart::quit_game >;
+		// the menu's entries.
+		actions.m_open     = menus_callback< &MenusPart::open_screen >;
+		actions.m_set_mode = member_callback< &Client::set_mode >;
+		actions.m_quit     = menus_callback< &MenusPart::quit_game >;
 
-		// the Continue card, with its WR and gap.
+		// the chamber to resume, with its WR, gap and rank.
 		actions.m_resume         = menus_callback< &MenusPart::play_from_browser >;
-		actions.m_world_record   = menus_callback< &MenusPart::world_record >;
+		actions.m_board          = menus_callback< &MenusPart::board_entry >;
 		actions.m_board_revision = boards_callback< &boards::Boards::revision >;
-		actions.m_board_pending  = menus_callback< &MenusPart::world_record_pending >;
+		actions.m_board_pending  = menus_callback< &MenusPart::board_pending >;
 
 		return actions;
 	}
@@ -245,24 +243,7 @@ namespace p2sr {
 		return screen && open_screen( screen );
 	}
 
-	// a Recent PBs row opens the challenge mode browser at its chamber.
-	bool MenusPart::open_chamber( const char* map ) {
-		const std::int32_t index = cm::map_index( map );
-
-		return_to_browser( );
-
-		// is it a chamber, and can the browser open?
-		if( index < 0 || !m_cm.open( ) )
-			return false;
-
-		// go to its chapter, then to the chamber.
-		m_cm.select_chapter( cm::chapter_of( map ) );
-		m_cm.select_chamber( index );
-
-		return true;
-	}
-
-	// a status item opens Settings at its row, as the search finds it.
+	// Settings at the row with that label, as the search finds it.
 	bool MenusPart::open_setting( const char* label ) {
 		if( !open_settings( ) )
 			return false;
@@ -283,17 +264,11 @@ namespace p2sr {
 	}
 
 	// what the boards know, else their cache.
-	bool MenusPart::world_record( const char* map, std::int32_t& ticks ) {
-		cm::board_entry_t entry{ no_time, 0 };
-
-		if( !m_boards.peek( map, entry ) )
-			return false;
-
-		ticks = entry.m_world_record_ticks;
-		return true;
+	bool MenusPart::board_entry( const char* map, cm::board_entry_t& entry ) {
+		return m_boards.peek( map, entry );
 	}
 
-	bool MenusPart::world_record_pending( const char* map ) const {
+	bool MenusPart::board_pending( const char* map ) const {
 		return m_boards.pending( map );
 	}
 

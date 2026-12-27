@@ -13,7 +13,7 @@
 			flex-direction: column;
 			padding: 16dp 20dp;
 			gap: 10dp;
-			font-size: 14dp;
+			font-size: 20dp;
 		}
 
 		.reset-list {
@@ -21,7 +21,7 @@
 			flex-wrap: wrap;
 			max-width: 200dp;
 			gap: 4dp 14dp;
-			font-size: 13dp;
+			font-size: 18dp;
 		}
 
 		.reset-count {

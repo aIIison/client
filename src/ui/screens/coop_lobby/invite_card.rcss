@@ -27,13 +27,13 @@
 
 /* the card's own border in the accent, over the tool panel's. */
 .invite-card.tool-panel {
-	border-color: #5B9DFF;
+	border-color: #F2F4F5;
 }
 
 .invite-text {
-	font-size: 16dp;
+	font-size: 22dp;
 	font-weight: 600;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .invite-actions {

@@ -32,7 +32,7 @@
 		#screen-content {
 			align-items: center;
 			justify-content: center;
-			background-color: #0E0F11B8;
+			background-color: #070A0CB8;
 			max-width: none;
 		}
 
@@ -80,25 +80,25 @@
 		}
 
 		.review-head.focused {
-			border-left-color: #5B9DFF;
-			background-color: #5B9DFF1F;
+			border-left-color: #F2F4F5;
+			background-color: #FFFFFF26;
 		}
 
 		.head-count {
-			font-size: 13dp;
-			color: #868C96;
+			font-size: 18dp;
+			color: #9AA4AB;
 			transition: color 0.12s quadratic-out;
 		}
 
 		.head-count.matched {
-			color: #5B9DFF;
+			color: #6DBEFF;
 		}
 
 		/* the arrow turns down when its section or file is open. */
 		.fold-arrow {
 			width: 16dp;
 			height: 16dp;
-			image-color: #9BA1AB;
+			image-color: #AEB6BC;
 			transform: rotate(0deg);
 			transition: transform opacity image-color 0.12s quadratic-out;
 		}
@@ -109,7 +109,7 @@
 		}
 
 		.fold-arrow:hover {
-			image-color: #FFFFFF;
+			image-color: #F2F4F5;
 		}
 
 		.fold-slot {
@@ -150,14 +150,14 @@
 
 		/* the search's matches. */
 		.hit {
-			color: #FFFFFF;
-			background-color: #5B9DFF40;
+			color: #F2F4F5;
+			background-color: #6DBEFF40;
 		}
 
 		/* where the line comes from; its tip is the cfg line itself. */
 		.where {
-			font-size: 13dp;
-			color: #9BA1AB;
+			font-size: 18dp;
+			color: #AEB6BC;
 			white-space: nowrap;
 		}
 
@@ -184,7 +184,7 @@
 		}
 
 		.warning-note {
-			color: #F2C14E;
+			color: #F2C94C;
 		}
 	</style>
 </head>

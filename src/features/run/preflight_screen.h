@@ -191,7 +191,7 @@ namespace p2sr::preflight {
 		std::array< line_t, max_lines > m_unverified{ };
 		std::size_t                     m_unverified_count{ };
 		screen_badge_t                  m_badge;
-		bool                            m_clear{ true };  // nothing to fix: Run · legal
+		bool                            m_clear{ true };  // nothing to fix: Run is legal
 		std::int32_t                    m_focus{ -1 };
 	};
 }

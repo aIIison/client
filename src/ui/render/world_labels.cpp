@@ -18,7 +18,7 @@
 namespace p2sr {
 	namespace {
 		// the theme's label face (theme.rcss, weight 600), as RmlUi opens it.
-		constexpr const char* font_path{ "theme/fonts/Inter-SemiBold.ttf" };
+		constexpr const char* font_path{ "theme/fonts/BarlowCondensed-SemiBold.ttf" };
 
 		// the pill, in dp at the 13 dp text size (components.rcss, .tag.hud
 		// made smaller for the world).

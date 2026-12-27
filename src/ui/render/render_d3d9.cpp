@@ -129,11 +129,11 @@ namespace p2sr {
 
 	D3DMATRIX ui_projection( float width, float height ) noexcept {
 		// x' = 2x/w - 1 - 1/w and y' = -2y/h + 1 + 1/h: pixel centres sit on
-		// whole coordinates in D3D9, so everything shifts half a pixel.
+		// whole coordinates in D3D9, so everything shifts half a pixel. depth stays 0: a tilted element's near or far
+		// side would be cut off otherwise.
 		D3DMATRIX matrix{ };
 		matrix._11 = 2.0f / width;
 		matrix._22 = -2.0f / height;
-		matrix._33 = 1.0f;
 		matrix._41 = -1.0f - 1.0f / width;
 		matrix._42 = 1.0f + 1.0f / height;
 		matrix._44 = 1.0f;
@@ -159,6 +159,51 @@ namespace p2sr {
 		}
 
 		return combined;
+	}
+
+	clip_planes_t ui_clip_planes( const RECT& area, const D3DMATRIX& projection ) noexcept {
+		using point_t = std::array< float, 3 >;
+
+		// a point's x, y and w after the vertex shader.
+		const auto projected = [ &projection ]( float x, float y ) {
+			point_t point{ };
+			constexpr int columns[]{ 0, 1, 3 };
+
+			for( std::size_t axis = 0; axis < point.size( ); ++axis ) {
+				const int column = columns[ axis ];
+				point[ axis ]    = x * projection.m[ 0 ][ column ] + y * projection.m[ 1 ][ column ] +
+				                projection.m[ 3 ][ column ];
+			}
+
+			return point;
+		};
+
+		const float left   = static_cast< float >( area.left );
+		const float top    = static_cast< float >( area.top );
+		const float right  = static_cast< float >( area.right );
+		const float bottom = static_cast< float >( area.bottom );
+
+		const std::array< point_t, 4 > corners{ projected( left, top ), projected( right, top ),
+			                                    projected( right, bottom ), projected( left, bottom ) };
+		const point_t                  middle = projected( ( left + right ) * 0.5f, ( top + bottom ) * 0.5f );
+
+		// each side's plane goes through its two corners and the eye.
+		clip_planes_t planes{ };
+
+		for( std::size_t side = 0; side < corners.size( ); ++side ) {
+			const point_t& from = corners[ side ];
+			const point_t& to   = corners[ ( side + 1 ) % corners.size( ) ];
+
+			const float x = from[ 1 ] * to[ 2 ] - from[ 2 ] * to[ 1 ];
+			const float y = from[ 2 ] * to[ 0 ] - from[ 0 ] * to[ 2 ];
+			const float w = from[ 0 ] * to[ 1 ] - from[ 1 ] * to[ 0 ];
+
+			// the area's middle is on the side that stays.
+			const float sign = x * middle[ 0 ] + y * middle[ 1 ] + w * middle[ 2 ] < 0.0f ? -1.0f : 1.0f;
+			planes[ side ]   = { sign * x, sign * y, 0.0f, sign * w };
+		}
+
+		return planes;
 	}
 
 	// -- the device --
@@ -545,6 +590,35 @@ namespace p2sr {
 		m_transformed   = transform ? ui_transformed_projection( transform->data( ), m_projection ) : m_projection;
 		m_transform_set = transform != nullptr;
 		m_device->SetVertexShaderConstantF( 0, &m_transformed._11, 4 );
+	}
+
+	void D3d9RenderInterface::EnableClipMask( bool enable ) {
+		// one bit for each of the four sides.
+		if( m_device )
+			m_device->SetRenderState( D3DRS_CLIPPLANEENABLE, enable ? 0xF : 0 );
+	}
+
+	void D3d9RenderInterface::RenderToClipMask( Rml::ClipMaskOperation operation, Rml::CompiledGeometryHandle handle,
+	                                            Rml::Vector2f translation ) {
+		const auto* geometry = reinterpret_cast< const geometry_t* >( handle );
+		if( !m_in_frame || !geometry )
+			return;
+
+		RECT area = geometry->covers( translation );
+
+		// shortcut: a mask inside another one keeps both only when they share a transform, enough while no tilted element
+		// that clips holds another tilted one. a device has six planes, so more would need the stencil.
+		const bool inside = operation == Rml::ClipMaskOperation::Intersect &&
+		                    std::memcmp( &m_clip_transform, &m_transformed, sizeof( m_transformed ) ) == 0;
+		if( inside )
+			area = intersect( area, m_clip_area );
+
+		m_clip_area      = area;
+		m_clip_transform = m_transformed;
+
+		const clip_planes_t planes = ui_clip_planes( area, m_transformed );
+		for( std::size_t side = 0; side < planes.size( ); ++side )
+			m_device->SetClipPlane( static_cast< DWORD >( side ), planes[ side ].data( ) );
 	}
 
 	void D3d9RenderInterface::EnableScissorRegion( bool enable ) {

@@ -38,12 +38,12 @@
 	align-items: center;
 	height: 28dp;
 	gap: 12dp;
-	font-size: 14dp;
-	color: #B4B9C1;
+	font-size: 20dp;
+	color: #C3CACF;
 }
 
 .reset-map-row.most {
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .reset-map-name {
@@ -55,20 +55,18 @@
 .reset-map-track {
 	flex: 1 1 0dp;
 	height: 8dp;
-	border-radius: 2dp;
 	background-color: #FFFFFF0A;
 }
 
 .reset-map-bar {
 	height: 8dp;
-	border-radius: 2dp;
 	background-color: #868C96;
 }
 
 /* the segment attempts end in most takes the behind colour: it is where
    time is lost. */
 .reset-map-row.most .reset-map-bar {
-	background-color: #FF9A4D;
+	background-color: #FFA850;
 }
 
 .reset-map-count {
@@ -79,5 +77,5 @@
 .reset-map-share {
 	width: 44dp;
 	text-align: right;
-	color: #868C96;
+	color: #9AA4AB;
 }

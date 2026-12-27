@@ -43,7 +43,7 @@
 		   (render_d3d9: capture_backdrop), so it costs one textured quad per
 		   frame. The left fade keeps the menu legible over a bright frame. */
 		body {
-			background-color: #0E0F11A0;
+			background-color: #070A0CA0;
 			decorator: image( /p2sr/backdrop fill );
 		}
 
@@ -54,8 +54,8 @@
 			right: 0dp;
 			bottom: 0dp;
 			left: 0dp;
-			background-color: #0E0F1199;
-			decorator: horizontal-gradient( #0E0F11D9 #0E0F1100 );
+			background-color: #070A0C99;
+			decorator: horizontal-gradient( #070A0CD9 #070A0C00 );
 			z-index: -1;
 		}
 
@@ -136,7 +136,7 @@
 			<span class="screen-subtitle ask swap" data-class-hidden="!confirm_switch">Leave the run for Practice? Tab or click again to confirm</span>
 		</div>
 		<div class="screen-actions reveal" data-class-hidden="beside_panel">
-			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
 			<div class="segmented">
 				<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
 				<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
@@ -236,7 +236,6 @@
 				<span class="hint"><span class="kbd">Enter</span>Select</span>
 				<span class="hint"><span class="kbd">Esc</span>Resume</span>
 				<span class="hint"><span class="kbd">Tab</span>Switch mode</span>
-				<span class="hint"><span class="kbd">C</span>Pre-run check</span>
 				<span class="hint"><span class="kbd">F1</span>Settings</span>
 			</div>
 			<div class="hints swap" data-class-hidden="!picking || panel_focus &gt;= 0">

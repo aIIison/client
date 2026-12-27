@@ -15,7 +15,7 @@
 	<style>
 		#hud-content {
 			min-width: 220dp;
-			font-size: 14dp;
+			font-size: 20dp;
 		}
 
 		.viewsnap-value {
@@ -26,8 +26,8 @@
 
 		.viewsnap-note {
 			line-height: 1.4;
-			font-size: 13dp;
-			color: #FF9A4D;
+			font-size: 18dp;
+			color: #FFA850;
 		}
 	</style>
 </head>

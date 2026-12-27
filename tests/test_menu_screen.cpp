@@ -1,3 +1,4 @@
+#include "display_format.h"
 #include "config.h"
 #include "menus/menu_model.h"
 #include "menus/menu_screen.h"
@@ -52,38 +53,16 @@ namespace p2sr::tests {
 			}
 		};
 
-		// Recent PBs opens a chamber from each row, so a workshop map's newer PB gets none.
-		bool menu_view_without_workshop( ) {
-			menu_store_t store;
-
-			if( !store.fill( ) )
-				return false;
-
-			store.record( "workshop/42/a_map", attempt_result_t::finished, 900, 1500, workshop::category );
-			store.m_store.close( );
-
-			menu::menu_view_t view{ };
-			pb_t              newest{ };
-			const bool        stored = store.m_store.open( store.m_folder.path( ) ) &&
-			                    store.m_store.recent_pbs( &newest, 1 ) == 1 &&
-			                    std::strcmp( newest.m_map, "workshop/42/a_map" ) == 0;
-			menu::build_view( store.m_store, "", 1600, no_time, view );
-
-			return stored && view.m_recent_count == 2 &&
-			       std::strcmp( view.m_recent[ 0 ].m_name, "Portal Carousel" ) == 0 &&
-			       std::strcmp( view.m_recent[ 1 ].m_name, "Smooth Jazz" ) == 0;
-		}
-
 		// no chamber to continue, or one without a WR: dashes.
 		bool menu_view_without_times( Store& store ) {
 			menu::menu_view_t view{ };
 
-			// nothing to continue, and no WR yet.
-			menu::build_view( store, "", 0, no_time, view );
-			const bool empty = !view.m_has_continue && std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0 &&
-			                   view.m_recent_count == 2;
-			// a chamber, but still no WR.
-			menu::build_view( store, "sp_a1_intro2", 0, no_time, view );
+			// nothing to continue.
+			menu::build_view( store, "", { no_time, 0 }, view );
+			const bool empty = !view.m_has_continue && std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0;
+
+			// a chamber, but no WR yet.
+			menu::build_view( store, "sp_a1_intro2", { no_time, 0 }, view );
 			const bool unknown = std::strcmp( view.m_world_record, "\xE2\x80\x94" ) == 0 &&
 			                     std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0;
 
@@ -94,34 +73,24 @@ namespace p2sr::tests {
 			menu::menu_view_t view{ };
 
 			// the player's board PBs: Portal Carousel's 9.00 (540
-			// ticks) beats the local 9.41 and is the card's PB and gap;
+			// ticks) beats the local 9.41 and is the PB and gap shown;
 			// Portal Gun has only a board time.
 			const board_pb_t pbs[]{ { "sp_a1_intro2", 540, 1700000000 }, { "sp_a1_intro3", 400, 1700000000 } };
 			store.set_board_pbs( "cm", pbs, 2 );
-			menu::build_view( store, "sp_a1_intro2", 1400 + 125, 530, view );
-			const bool board = std::strcmp( view.m_pb, "9.00" ) == 0 && std::strcmp( view.m_gap, "+0.17" ) == 0 &&
-			                   view.m_gap_behind && std::strcmp( view.m_attempts, "3" ) == 0;
+			menu::build_view( store, "sp_a1_intro2", { 530, 81 }, view );
+			const bool board = std::strcmp( view.m_pb, "9.00" ) == 0 && std::strcmp( view.m_gap, "+0.17" ) == 0;
 
 			// a chamber with only a board time.
-			menu::build_view( store, "sp_a1_intro3", 0, no_time, view );
-			const bool board_only = view.m_has_continue && std::strcmp( view.m_pb, "6.66" ) == 0 &&
-			                        std::strcmp( view.m_attempts, "0" ) == 0;
+			menu::build_view( store, "sp_a1_intro3", { no_time, 0 }, view );
+			const bool board_only = view.m_has_continue && std::strcmp( view.m_pb, "6.66" ) == 0;
 
-			// Portal Carousel's local PBs are slower than its board time,
-			// so Recent PBs leaves them out; Smooth Jazz's newest stays.
-			const bool beaten = view.m_recent_count == 1 &&
-			                    std::strcmp( view.m_recent[ 0 ].m_name, "Smooth Jazz" ) == 0;
-
-			// a board time slower than the local PB: the local PB shows, its
-			// gain measured against the better of the board time and the PB before.
+			// a board time slower than the local PB: the local PB shows.
 			const board_pb_t slower[]{ { "sp_a1_intro2", 566, 1700000000 } };
 			store.set_board_pbs( "cm", slower, 1 );
-			menu::build_view( store, "sp_a1_intro2", 1400 + 125, 530, view );
-			const bool local = std::strcmp( view.m_pb, "9.41" ) == 0 && view.m_recent_count == 2 &&
-			                   std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
-			                   std::strcmp( view.m_recent[ 0 ].m_delta, "-0.02" ) == 0;
+			menu::build_view( store, "sp_a1_intro2", { 530, 81 }, view );
+			const bool local = std::strcmp( view.m_pb, "9.41" ) == 0;
 
-			return board && board_only && beaten && local;
+			return board && board_only && local;
 		}
 
 		bool test_menu_view( ) {
@@ -130,34 +99,14 @@ namespace p2sr::tests {
 			if( !store.fill( ) )
 				return false;
 
-			// Portal Carousel: PB 9.41 over 3 attempts, against a WR of 8.83 (530 ticks).
+			// Portal Carousel: PB 9.41 against a WR of 8.83 (530 ticks), 81st on its board.
 			menu::menu_view_t view{ };
-			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
-			const bool card = view.m_has_continue && std::strcmp( view.m_continue_name, "Portal Carousel" ) == 0 &&
-			                  std::strcmp( view.m_continue_detail,
-			                               "Challenge mode \xC2\xB7 Chapter 1 \xC2\xB7 last attempt 2 min ago" ) == 0 &&
-			                  std::strcmp( view.m_pb, "9.41" ) == 0 &&
-			                  std::strcmp( view.m_world_record, "8.83" ) == 0 &&
-			                  std::strcmp( view.m_gap, "+0.58" ) == 0 && view.m_gap_behind && std::strcmp( view.m_attempts, "3" ) == 0;
+			menu::build_view( store.m_store, "sp_a1_intro2", { 530, 81 }, view );
+			const bool chamber = view.m_has_continue && std::strcmp( view.m_continue_name, "Portal Carousel" ) == 0 &&
+			                     std::strcmp( view.m_pb, "9.41" ) == 0 && std::strcmp( view.m_world_record, "8.83" ) == 0 &&
+			                     std::strcmp( view.m_gap, "+0.58" ) == 0 && std::strcmp( view.m_rank, "#81" ) == 0;
 
-			// recent PBs, newest first, with what each one improved and when:
-			// one row per chamber, its newest PB.
-			const bool recent = view.m_recent_count == 2 &&
-			                    std::strcmp( view.m_recent[ 0 ].m_name, "Portal Carousel" ) == 0 &&
-			                    std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
-			                    std::strcmp( view.m_recent[ 0 ].m_delta, "-0.12" ) == 0 &&
-			                    std::strcmp( view.m_recent[ 0 ].m_map, "sp_a1_intro2" ) == 0 &&
-			                    std::strcmp( view.m_recent[ 0 ].m_number, "02" ) == 0 &&
-			                    std::strcmp( view.m_recent[ 0 ].m_ago, "1 min ago" ) == 0 &&
-			                    view.m_recent[ 1 ].m_index == 1 &&
-			                    std::strcmp( view.m_recent[ 1 ].m_name, "Smooth Jazz" ) == 0 &&
-			                    std::strcmp( view.m_recent[ 1 ].m_delta, "-0.05" ) == 0;
-			if( !recent )
-				std::printf( "  recent: %zu, %s / %s\n", view.m_recent_count, view.m_recent[ 0 ].m_ago,
-				             view.m_recent[ 1 ].m_name );
-
-			return card && recent && menu_view_without_workshop( ) && menu_view_without_times( store.m_store ) &&
-			       menu_view_with_board_times( store.m_store );
+			return chamber && menu_view_without_times( store.m_store ) && menu_view_with_board_times( store.m_store );
 		}
 
 		// what the menu asked the client to do.
@@ -343,7 +292,7 @@ namespace p2sr::tests {
 			       events.listener_count( event_t::frame ) == 0;
 		}
 
-		// a PB whose run is deleted while the menu is open leaves Recent PBs.
+		// a PB whose run is deleted while the menu is open goes from the chamber to resume.
 		bool test_menu_deleted_run( ) {
 			menu_store_t store;
 			if( !store.m_store.open( store.m_folder.path( ) ) )
@@ -352,6 +301,7 @@ namespace p2sr::tests {
 			store.record( "sp_a1_intro2", attempt_result_t::finished, 600, 1000 );
 			flush( store.m_store );
 
+			Config                      config;
 			Ui                          ui;
 			Events                      events;
 			menu::MenuScreen            screen;
@@ -361,12 +311,14 @@ namespace p2sr::tests {
 			sources.m_events = &events;
 
 			// up at the game's menu, with the PB.
+			sources.m_config = &config;
 			const game_state_t state{ };
-			if( !screen.install( sources ) )
+			if( !screen.install( sources ) ||
+			    !config.set_text( config.find( menu::MenuScreen::last_chamber_setting ), "sp_a1_intro2" ) )
 				return false;
 
 			events.dispatch( frame_event_t{ 1, 0.01f, &state } );
-			const bool listed = screen.showing( ) && screen.view( ).m_recent_count == 1;
+			const bool listed = screen.showing( ) && std::strcmp( screen.view( ).m_pb, "10.00" ) == 0;
 
 			// its run goes.
 			run_t run{ };
@@ -374,7 +326,7 @@ namespace p2sr::tests {
 			store.m_store.forget_run( run.m_id );
 			flush( store.m_store );
 			events.dispatch( frame_event_t{ 2, 0.01f, &state } );
-			const bool gone = screen.view( ).m_recent_count == 0;
+			const bool gone = std::strcmp( screen.view( ).m_pb, display::missing_text ) == 0;
 			screen.remove( );
 
 			// a menu that isn't open has no parts to bring after the startup film.
