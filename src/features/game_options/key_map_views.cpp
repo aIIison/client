@@ -121,10 +121,6 @@ namespace p2sr::game_options {
 		view.m_part  = static_cast< std::int32_t >( key.m_part );
 		view.m_known = key.m_code != sdk::KEY_NONE;
 
-		// the mouse's two big buttons.
-		if( key.m_code == sdk::MOUSE_LEFT || key.m_code == sdk::MOUSE_RIGHT )
-			view.m_shape = key.m_code - sdk::MOUSE_LEFT + 1;
-
 		view.m_left   = key.m_left / board_width * 100.0f;
 		view.m_top    = key.m_top / board_height * 100.0f;
 		view.m_width  = key.m_width / board_width * 100.0f;
@@ -138,7 +134,7 @@ namespace p2sr::game_options {
 
 	namespace {
 		// a key as wide as one and a quarter has room for a long word.
-		constexpr float whole_word_width{ 70.0f };
+		constexpr float whole_word_width{ 60.0f };
 
 		// a long word breaks at its line end on a narrow key only.
 		std::string fitted( const std::string& job, const board_key_t& key ) {

@@ -1,5 +1,5 @@
-/* the key map on Keys & mouse (key_map.rml): the picture of the keyboard and the mouse, the chosen key's panel and
-   everything a key can do. the picture fits the screen, not the Interface scale: its boxes are in percent, and a key's
+/* the key map on Keys & mouse (key_map.rml): the picture of the keyboard and the mouse, everything a key can do and
+   the chosen key's panel. the picture fits the screen, not the Interface scale: its boxes are in percent, and a key's
    text follows the screen's width. */
 .settings-views {
 	position: relative;
@@ -17,13 +17,16 @@
 	box-sizing: border-box;
 }
 
+.key-map-page {
+	padding: 16dp 0dp 0dp 20dp;
+}
+
 .key-map-page,
 .key-map {
 	display: flex;
 	flex-direction: column;
 	flex: 1 1 0dp;
 	min-height: 0dp;
-	gap: 12dp;
 }
 
 /* the places, and the way to the list. */
@@ -33,135 +36,129 @@
 	flex-direction: row;
 	align-items: center;
 	flex-shrink: 0;
-	gap: 12dp;
 }
 
-.map-bar-label {
-	font-size: 20dp;
-	color: #C3CACF;
-}
-
-.map-bar .segment {
-	font-size: 20dp;
-}
-
-.map-legend .notes {
+.map-bar .places {
+	margin-left: -11dp;
 	margin-right: auto;
 }
 
+.map-bar .segment {
+	padding: 0dp 11dp;
+	font-size: 22dp;
+}
+
 .action-search {
-	flex: 1 1 0dp;
-	min-width: 0dp;
-	max-width: 420dp;
-	margin-left: auto;
+	flex: 0 1 330dp;
+	min-width: 230dp;
+	margin: 0dp 36dp 0dp 24dp;
+	border-bottom: 1dp #FFFFFF57;
 	box-sizing: border-box;
-	height: 36dp;
+}
+
+.action-search .search-field {
+	width: 100%;
+}
+
+.action-search .search-field:focus {
+	border-bottom-color: transparent;
 }
 
 .place-count {
-	margin-left: 6dp;
-	font-size: 16dp;
+	margin-left: 8dp;
+	font-weight: 600;
 	color: #6DBEFF;
 	transition: color opacity 0.12s quadratic-out;
 }
 
 .segment.selected .place-count {
-	color: #0F1316;
+	color: #1C6FB8;
 }
 
 /* -- the picture -- */
 .board {
 	position: relative;
 	flex-shrink: 0;
-	height: 38.5vh;
+	height: 31.8vh;
+	margin-top: 28dp;
+}
+
+/* over the mouse and the number pad. */
+.pad-tabs {
+	position: absolute;
+	left: 79.24%;
+	top: 0dp;
+}
+
+.pad-tabs .segment {
+	height: 30dp;
+	line-height: 28dp;
+	padding: 0dp 11dp;
 }
 
 .map-key {
 	position: absolute;
 	box-sizing: border-box;
-	background-color: #0D1114BD;
+	border: 1dp #FFFFFF24;
+	background-color: transparent;
 	drag: none;
 	text-align: left;
-	font-size: 0.625vw;
+	font-size: 0.78vw;
 	transition: opacity display background-color border-color 0.12s quadratic-out;
 }
 
 .map-key.bound {
-	border-color: #FFFFFF24;
-	background-color: #FFFFFF1F;
+	background-color: #FFFFFF24;
 	drag: clone;
 }
 
 .map-key.known:hover {
-	background-color: #FFFFFF2B;
-	border-color: #FFFFFF3D;
+	border-color: #FFFFFF33;
+	background-color: #FFFFFF33;
 }
 
-.map-key.faded {
-	border-color: #FFFFFF14;
-	background-color: #0D1114BD;
+.map-key.bound.faded {
+	border-color: #FFFFFF12;
+	background-color: #FFFFFF12;
 }
 
 .map-key.lit {
-	border-color: #6DBEFF59;
-	background-color: #FFFFFF26;
-}
-
-/* the mouse's two big buttons follow its body. */
-.map-key.left-button {
-}
-
-.map-key.right-button {
+	border-color: #FFFFFF38;
+	background-color: #FFFFFF38;
 }
 
 .key-label {
 	position: absolute;
-	top: 0.4em;
+	top: 0.1em;
 	left: 0.35em;
-	right: 0.8em;
-	line-height: 1.4em;
-	font-weight: 500;
+	right: 0.35em;
+	line-height: 1.2em;
+	font-weight: 600;
 	color: #9AA4AB;
 	transition: color 0.12s quadratic-out;
 }
 
+/* a key that does nothing has only its name. */
+.map-key.known .key-label {
+	color: #C3CACF;
+}
+
 .map-key.bound .key-label {
-	color: #DCE1E4;
-}
-
-.map-key.faded .key-label {
 	color: #9AA4AB;
-}
-
-.map-key.lit .key-label {
-	color: #F2F4F5;
-}
-
-.left-button .key-label,
-.right-button .key-label {
-	top: 34%;
-	left: 0dp;
-	right: 0dp;
-	text-align: center;
 }
 
 .key-job {
 	position: absolute;
 	left: 0.35em;
 	right: 0em;
-	bottom: 0.5em;
-	max-height: 2.34em;
+	bottom: 0.25em;
+	max-height: 2em;
 	overflow: hidden;
 	white-space: pre-line;
-	line-height: 1.17em;
-	font-weight: 500;
+	line-height: 0.95em;
+	font-weight: 600;
 	color: #F2F4F5;
 	transition: color 0.12s quadratic-out;
-}
-
-.left-button .key-job,
-.right-button .key-job {
-	right: 0.4em;
 }
 
 /* the search found nothing on it. */
@@ -173,12 +170,13 @@
 	opacity: 0;
 }
 
+.map-key.faded .key-label,
 .map-key.faded .key-job {
-	color: #9AA4AB;
+	color: #F2F4F573;
 }
 
-.map-key.lit .key-job {
-	font-weight: 600;
+.map-key.lit .key-label {
+	color: #F2F4F5;
 }
 
 /* the colour of its kind along the bottom. */
@@ -198,55 +196,54 @@
 
 .map-key.bound.faded .key-edge,
 .map-key.faded .key-tag {
-	opacity: 0.35;
+	opacity: 0.45;
+}
+
+.map-key.bound.dimmed .key-edge,
+.map-key.dimmed .key-tag {
+	opacity: 0.25;
 }
 
 .key-tag {
 	position: absolute;
-	top: 0.35em;
+	top: 0.1em;
 	right: 0.35em;
-	height: 1.35em;
-	line-height: 1.35em;
-	padding: 0em 0.35em;
-	background-color: #FFFFFF33;
-	font-size: 0.92em;
+	line-height: 1.2em;
 	font-weight: 700;
 	color: #6DBEFF;
 }
 
 .key-tag.warning {
-	background-color: #FFA8502E;
 	color: #FFA850;
 }
 
-/* round the chosen key. */
-.key-ring {
-	position: absolute;
-	top: -4dp;
-	bottom: -4dp;
-	left: -4dp;
-	right: -4dp;
-	border: 2dp #1C86E0;
-	opacity: 0;
-	pointer-events: none;
-	transition: opacity 0.12s quadratic-out;
+/* the chosen key. */
+.map-key.chosen,
+.map-key.known.chosen:hover {
+	border-color: #F2F4F5;
+	background-color: #F2F4F5;
 }
 
-.map-key.chosen .key-ring {
-	opacity: 1;
+.map-key.chosen .key-label {
+	color: #0F1316B3;
+}
+
+.map-key.chosen .key-job {
+	color: #0F1316;
+}
+
+.map-key.chosen .key-tag {
+	color: #1C6FB8;
+}
+
+.map-key.chosen .key-tag.warning {
+	color: #B04A00;
 }
 
 /* what has an opacity of its own doesn't take the page's: it goes with it. */
 .key-map-page.hidden .map-key .key-edge,
-.key-map-page.hidden .map-key .key-tag,
-.key-map-page.hidden .map-key .key-ring {
+.key-map-page.hidden .map-key .key-tag {
 	opacity: 0;
-}
-
-.left-button .key-ring {
-}
-
-.right-button .key-ring {
 }
 
 /* a key that was just changed lights up once; the two take turns, so that each change starts one over. */
@@ -300,63 +297,65 @@
 	min-height: 60dp;
 }
 
-.map-key:drag .key-ring {
-	opacity: 0;
-}
-
-.mouse-body {
-	position: absolute;
-	left: 81.782%;
-	top: 0%;
-	width: 17.169%;
-	height: 100%;
-	box-sizing: border-box;
-	background-color: #0B0F12;
-}
-
+/* beside the mouse's last buttons. */
 .mouse-speed {
 	position: absolute;
-	left: 81.782%;
-	width: 17.169%;
-	top: 72%;
-	text-align: center;
-	font-size: 20dp;
-	color: #AEB6BC;
+	right: 0dp;
+	top: 69%;
+	text-align: right;
+	line-height: 1.3em;
+	font-size: 0.94vw;
+	color: #C3CACF;
 }
 
 .mouse-speed-value {
 	display: block;
-	font-size: 30dp;
+	line-height: 1.1em;
+	font-size: 1.33em;
 	font-weight: 600;
 	color: #F2F4F5;
 }
 
 /* -- the line under it -- */
 .map-legend {
+	gap: 22dp;
+	margin-top: 16dp;
 	font-size: 18dp;
 	white-space: nowrap;
-	color: #AEB6BC;
+	color: #C3CACF;
 }
 
-.kind-dot {
+.kind-mark {
 	display: inline-block;
-	width: 10dp;
-	height: 10dp;
-	margin-right: 6dp;
-	border-radius: 2dp;
+	width: 14dp;
+	height: 3dp;
+	margin-right: 8dp;
+	vertical-align: middle;
 }
 
 .map-legend .notes {
-	margin-left: 12dp;
+	margin-left: auto;
 }
 
 .map-legend b {
+	margin-right: 4dp;
 	font-weight: 700;
 	color: #6DBEFF;
 }
 
 .map-legend b.warning {
+	margin-left: 22dp;
 	color: #FFA850;
+}
+
+.map-legend b.lit {
+	color: #F2F4F5;
+}
+
+.map-legend b.faded {
+	margin-left: 22dp;
+	font-weight: 500;
+	color: #7E878D;
 }
 
 /* -- the two panels -- */
@@ -365,64 +364,69 @@
 	flex-direction: row;
 	flex: 1 1 0dp;
 	min-height: 0dp;
-	gap: 14dp;
+	gap: 44dp;
+	margin-top: 34dp;
 }
 
 .map-panel {
-	box-sizing: border-box;
-	padding: 14dp 16dp;
-	background-color: #0D1114BD;
-	overflow-y: auto;
-}
-
-.key-panel {
-	flex: 0 0 42%;
+	display: flex;
+	flex-direction: column;
+	min-width: 0dp;
 }
 
 .action-panel {
 	flex: 1 1 0dp;
 }
 
+/* its scrollbar stands beside what it holds. */
+.key-panel {
+	flex: 0 1 434dp;
+	min-width: 394dp;
+	margin-right: -14dp;
+}
+
+.key-panel .panel-scroll {
+	padding-right: 14dp;
+}
+
 .panel-head {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 10dp;
-	min-height: 32dp;
-	margin-bottom: 10dp;
+	flex-shrink: 0;
+	gap: 12dp;
+	min-height: 34dp;
+	margin-bottom: 8dp;
 }
 
 .panel-title {
 	flex: 1 1 auto;
-	font-size: 22dp;
+	font-size: 26dp;
 	font-weight: 600;
 	color: #F2F4F5;
 }
 
-.panel-title.asking {
-	color: #6DBEFF;
+.panel-scroll {
+	flex: 1 1 0dp;
+	min-height: 0dp;
+	overflow-y: auto;
+}
+
+.map-panel scrollbarvertical sliderbar {
+	background-color: #FFFFFF4D;
 }
 
 .panel-key {
-	height: 32dp;
-	line-height: 30dp;
-	min-width: 32dp;
+	height: 34dp;
+	line-height: 31dp;
+	min-width: 34dp;
 	padding: 0dp 9dp;
-	text-align: center;
-	font-size: 20dp;
+	font-size: 21dp;
 }
 
 /* one job of the key; the open one shows how and where it works. */
 .job {
-	margin-bottom: 10dp;
-	padding: 9dp 13dp;
-	background-color: #0B0F12;
-	transition: background-color border-color 0.12s quadratic-out;
-}
-
-.job.open {
-	border-color: #F2F4F5;
-	background-color: #FFFFFF1A;
+	margin-bottom: 18dp;
 }
 
 .job-head,
@@ -439,88 +443,115 @@
 }
 
 .job-name {
-	font-size: 20dp;
+	font-size: 26dp;
 	font-weight: 600;
 	color: #F2F4F5;
 }
 
 .job-place {
-	margin-left: 8dp;
-	padding: 2dp 7dp;
-	letter-spacing: 0dp;
-	text-transform: none;
-	font-size: 16dp;
-	font-weight: 600;
+	margin-left: 10dp;
+	font-size: 20dp;
+	color: #6DBEFF;
 }
 
 .job-detail {
-	margin-top: 2dp;
-	font-size: 18dp;
-	color: #AEB6BC;
+	font-size: 20dp;
+	color: #C3CACF;
+}
+
+.job-lines {
+	margin-top: 6dp;
 }
 
 .job-line {
-	margin-top: 10dp;
+	min-height: 38dp;
+	justify-content: space-between;
 }
 
 .job-label {
-	flex: 0 0 78dp;
+	min-width: 0dp;
 	font-size: 20dp;
-	color: #AEB6BC;
+	color: #C3CACF;
 }
 
 .job-chips {
 	display: flex;
 	flex-direction: row;
 	flex-wrap: wrap;
-	flex: 1 1 0dp;
-	gap: 6dp;
+	justify-content: flex-end;
+	gap: 8dp;
 }
 
 .job-maps {
-	margin-top: 6dp;
-	margin-left: 88dp;
-	font-size: 18dp;
-	color: #AEB6BC;
+	margin-bottom: 6dp;
+	text-align: right;
+	font-size: 20dp;
+	color: #9AA4AB;
 }
 
-.button.compact.chosen {
+/* its buttons are lines round a word; the one that is on is white. */
+.key-panel .button.compact {
+	border: 1dp #FFFFFF57;
+	background-color: transparent;
+	line-height: 25dp;
+	padding: 0dp 9dp;
+	font-size: 20dp;
+	color: #F2F4F5;
+}
+
+.key-panel .button.compact:hover {
+	background-color: #FFFFFF1F;
+}
+
+.key-panel .button.compact.selected {
 	border-color: #F2F4F5;
 	background-color: #F2F4F5;
 	color: #0F1316;
 }
 
-/* the keyboard's place in the panel. */
-.map-panel .button.focused,
+.map-panel .segment {
+	height: 30dp;
+	line-height: 28dp;
+	padding: 0dp 11dp;
+}
+
+/* the keyboard's place in the panels: a blue line under what is picked too. */
+.map-panel .segment {
+	border-bottom: 3dp transparent;
+	box-sizing: border-box;
+}
+
 .map-panel .segment.focused,
-.map-panel .pick-row.focused {
-	border-color: #F2F4F5;
+.key-panel .button.compact.focused {
+	border-color: #1C86E0;
 }
 
-.map-panel .button.primary.focused {
-	border-color: #FFFFFF;
-	background-color: #3598EC;
+.key-panel .button.compact.focused,
+.map-panel .segment.focused {
+	background-color: #FFFFFF26;
+	color: #F2F4F5;
 }
 
-.map-panel .button.chosen.focused {
-	border-color: #F2F4F5;
-	background-color: #FFFFFF;
+.key-panel .button.compact.selected.focused,
+.map-panel .segment.selected.focused {
+	background-color: #F2F4F5;
+	color: #0F1316;
 }
 
 .panel-note {
 	margin-bottom: 10dp;
-	font-size: 18dp;
+	font-size: 20dp;
 	color: #FFA850;
 }
 
 .map-picker {
-	margin: 0dp 0dp 10dp 0dp;
+	margin: 0dp 0dp 14dp 0dp;
 }
 
 .panel-help {
-	margin-top: 16dp;
-	line-height: 22dp;
-	font-size: 18dp;
+	margin-top: 14dp;
+	line-height: 26dp;
+	font-size: 20dp;
 	color: #9AA4AB;
 }
 
@@ -533,7 +564,10 @@
 .action-columns {
 	display: flex;
 	flex-direction: row;
-	gap: 22dp;
+	align-items: flex-start;
+	gap: 24dp;
+	margin-left: -10dp;
+	padding-right: 8dp;
 }
 
 .action-column {
@@ -542,27 +576,24 @@
 }
 
 .action-heading {
-	margin-top: 10dp;
-	line-height: 24dp;
-	font-size: 20dp;
-	color: #AEB6BC;
+	padding: 0dp 10dp;
+	line-height: 30dp;
+	font-size: 18dp;
+	color: #9AA4AB;
 }
 
 .action-row {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 5dp;
-	height: 28dp;
-	margin: 0dp -7dp;
-	padding: 0dp 6dp;
+	gap: 6dp;
+	height: 30dp;
+	padding: 0dp 10dp;
 	box-sizing: border-box;
-	border: 1dp transparent;
-	border-bottom: 1dp #FFFFFF0A;
 	font-size: 20dp;
 	color: #F2F4F5;
 	drag: clone;
-	transition: background-color border-color 0.12s quadratic-out;
+	transition: background-color color 0.12s quadratic-out;
 }
 
 .action-row.added {
@@ -570,7 +601,7 @@
 }
 
 .action-row:hover {
-	background-color: #FFFFFF0A;
+	background-color: #FFFFFF14;
 }
 
 .action-row.lit {
@@ -578,13 +609,14 @@
 }
 
 .action-row.focused {
-	border-color: #F2F4F5;
+	background-color: #F2F4F5;
+	color: #0F1316;
 }
 
 .action-name {
 	flex: 1 1 0dp;
 	min-width: 0dp;
-	line-height: 26dp;
+	line-height: 29dp;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -597,27 +629,33 @@
 	flex-shrink: 0;
 	align-items: center;
 	justify-content: flex-end;
-	gap: 5dp;
+	gap: 6dp;
 	min-width: 64dp;
-	height: 24dp;
-	margin-right: -4dp;
-	padding: 0dp 4dp;
+	height: 28dp;
+	margin-right: -6dp;
+	padding: 0dp 6dp;
 	box-sizing: border-box;
-	border: 1dp transparent;
-	transition: background-color border-color 0.12s quadratic-out;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.action-keys .kbd {
+	height: 22dp;
+	line-height: 19dp;
+	min-width: 22dp;
+	font-size: 15dp;
+	color: #F2F4F5;
 }
 
 .action-keys:hover {
-	border-color: #FFFFFF3D;
+	background-color: #FFFFFF26;
 }
 
 .action-keys.waiting {
-	border-color: #F2F4F5;
-	background-color: #FFFFFF33;
+	background-color: #1C86E0;
 }
 
 .action-keys.waiting .action-none {
-	color: #F2F4F5;
+	color: #FFFFFF;
 }
 
 .action-none,
@@ -626,72 +664,115 @@
 	color: #9AA4AB;
 }
 
+.action-row.focused .kbd {
+	border-color: #0F131666;
+	color: #0F1316;
+}
+
+.action-row.focused .action-keys:hover {
+	background-color: #0F131626;
+}
+
+.action-row.focused .action-none,
+.action-row.focused .action-more {
+	color: #0F13168C;
+}
+
+.action-row.focused .action-keys.waiting .action-none {
+	color: #FFFFFF;
+}
+
+/* the keys to press, at the bottom of the page. */
+.map-hints {
+	flex-shrink: 0;
+	height: 24dp;
+	margin: 10dp 0dp 22dp 20dp;
+}
+
 /* on a wide screen the page keeps its width, so the keys follow the height. */
 @media (min-aspect-ratio: 2/1) {
 	.map-key {
-		font-size: 1.11vh;
+		font-size: 1.39vh;
+	}
+
+	.mouse-speed {
+		font-size: 1.67vh;
 	}
 }
 
-/* narrow screens: the keys' text is larger for its key there, and closer together. */
+/* narrow screens: closer together. */
 @media (max-width: 1500px) {
 	.map-key {
-		font-size: 0.75vw;
-	}
-
-	.key-label {
-		top: 0.15em;
-		line-height: 1.25em;
 		letter-spacing: -0.035em;
 	}
+}
 
-	.key-job {
-		bottom: 0.4em;
-		line-height: 1.1em;
-		letter-spacing: -0.035em;
+/* and the panels, on a screen that isn't wide: a line without a key has none, instead of saying so. */
+@media (max-aspect-ratio: 3/2) {
+	.map-bar .segment {
+		padding: 0dp 8dp;
 	}
 
-	.key-tag {
-		top: 0.15em;
-		right: 0.15em;
+	.map-bar .places {
+		margin-left: -8dp;
+	}
+
+	.action-search {
+		min-width: 190dp;
+		margin: 0dp 12dp 0dp 12dp;
+	}
+
+	.action-search .kbd {
+		display: none;
+	}
+
+	.map-legend {
+		gap: 14dp;
+	}
+
+	.map-panels {
+		gap: 24dp;
+	}
+
+	.key-panel {
+		flex-basis: 360dp;
+		min-width: 340dp;
+	}
+
+	.action-columns {
+		gap: 4dp;
+	}
+
+	.action-none.unbound {
+		display: none;
+	}
+
+	.action-keys {
+		min-width: 40dp;
 	}
 }
 
 /* small screens: the small text is larger there, as on the other pages. */
 @media (max-height: 860px) {
-	.board {
-		height: 40vh;
-	}
-
-	.map-legend {
+	.map-legend,
+	.action-heading,
+	.action-none,
+	.action-more {
 		font-size: 20dp;
 	}
 
-	.panel-title {
-		font-size: 24dp;
-	}
-
-	.map-bar-label,
-	.map-bar .segment,
-	.mouse-speed,
-	.job-name,
 	.job-detail,
 	.job-label,
 	.job-maps,
+	.job-place,
 	.panel-note,
 	.panel-help,
-	.action-heading,
-	.action-row,
-	.action-none,
-	.action-more,
 	.map-panel .segment,
-	.map-panel .button {
+	.key-panel .button.compact {
 		font-size: 22dp;
 	}
 
-	.place-count,
-	.job-place,
-	.action-row .kbd {
-		font-size: 20dp;
+	.action-keys .kbd {
+		font-size: 18dp;
 	}
 }

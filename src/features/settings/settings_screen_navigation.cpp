@@ -440,6 +440,9 @@ namespace p2sr::settings {
 		if( page < -1 || page >= static_cast< std::int32_t >( m_page_count ) )
 			return false;
 
+		if( !open_somewhere( ) )
+			show_picture( );
+
 		// whatever shows closes.
 		close( );
 		for( std::size_t index = 0; index < m_page_count; ++index )
@@ -462,7 +465,7 @@ namespace p2sr::settings {
 		}
 
 		if( !added )
-			return open( );
+			return open_list( );
 
 		// the navigation beside it lists the pages as they are now.
 		refresh( );

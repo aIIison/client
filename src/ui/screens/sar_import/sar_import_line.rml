@@ -13,7 +13,7 @@
 <head>
 </head>
 <body>
-	<div class="setting review-line swap" data-class-hidden="!line.shown" data-class-focused="line.focused" data-class-off="!line.on" data-class-follows="line.follows">
+	<div class="setting review-line swap" data-class-hidden="!line.shown" data-class-selected="line.focused" data-class-off="!line.on" data-class-follows="line.follows">
 		<keep-in-view class="whole-row" data-attrif-on="line.focused"/>
 		<div class="fold-slot" data-style-margin-left="(line.depth * 28) + 'dp'">
 			<img class="fold-arrow swap" data-class-hidden="!line.branch" data-class-open="line.open" data-event-click="fold_line(line.section, line.index)" src="/p2sr/theme/icons/chevron-right.tga"/>

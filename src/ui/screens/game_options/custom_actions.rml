@@ -65,7 +65,7 @@
 				<div class="setting-description">{{ action.summary }}</div>
 			</div>
 			<div class="setting-controls">
-				<span class="key-none" data-class-kbd="action.keys != 'Not bound'">{{ action.keys }}</span>
+				<span data-class-kbd="action.keys != 'Not bound'" data-class-key-none="action.keys == 'Not bound'">{{ action.keys }}</span>
 				<div class="button small" data-event-click="edit(action.index)">{{ action.editing ? 'Done' : 'Edit' }}</div>
 				<div class="icon-slot"/>
 			</div>

@@ -287,7 +287,7 @@ namespace p2sr::settings {
 		constexpr layout_row_t menu_rows[]{
 		    { "interface_scale" },
 		    { "confirm_mode_switch", { }, "Confirm mode switches" },
-		    { "menu_cycle_pictures", { }, "Cycle chamber pictures" },
+		    { "menu_cycle_pictures" },
 		    { "startup_film_volume", slider },
 		};
 

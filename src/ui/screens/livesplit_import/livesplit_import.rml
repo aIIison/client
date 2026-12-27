@@ -44,6 +44,8 @@
 			max-width: 94%;
 			height: 92%;
 			gap: 16dp;
+			padding: 28dp 32dp 24dp 32dp;
+			background-color: #11161A;
 		}
 
 		.head-actions {
@@ -68,7 +70,13 @@
 		}
 
 		.category-choice .dropdown {
-			width: 420dp;
+			width: 320dp;
+		}
+
+		.category-choice .dropdown-button {
+			padding-left: 12dp;
+			background-color: #FFFFFF1F;
+			text-align: left;
 		}
 
 		.choices .leave-out {
@@ -90,8 +98,6 @@
 		/* what the file's attempts bring, and what stays behind. */
 		.history {
 			gap: 4dp;
-			padding: 12dp 16dp;
-			background-color: #FFFFFF0A;
 			flex-shrink: 0;
 		}
 
@@ -135,6 +141,11 @@
 			flex: 0 0 280dp;
 		}
 
+		.table-head .col-split {
+			padding-right: 24dp;
+			text-align: right;
+		}
+
 		.col-split .dropdown {
 			width: 100%;
 		}
@@ -150,7 +161,7 @@
 
 		.start .text-5 {
 			display: block;
-			max-width: 520dp;
+			width: 640dp;
 			text-align: center;
 		}
 
@@ -159,8 +170,6 @@
 		}
 
 		.review-footer {
-			padding-top: 16dp;
-			border-top: 1dp #FFFFFF12;
 			gap: 16dp;
 			flex-shrink: 0;
 			align-items: center;

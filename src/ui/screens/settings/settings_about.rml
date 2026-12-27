@@ -1,0 +1,25 @@
+<!--
+	Template for what the picked row does and the keys that change it
+	(p2sr-settings-about), at a Settings page's bottom right. Inject it into
+	an about-stage element after the rows with an inline template element
+	whose src is p2sr-settings-about, in a model that has
+	SettingsScreen::bind_search. Keep markup out of this comment: RmlUi finds
+	the template's head and body by searching for their tags.
+-->
+<template name="p2sr-settings-about">
+<head>
+</head>
+<body>
+	<div class="settings-about tilt-panel page-button" data-class-hidden="searching">
+		<page-turn data-model="settings_frame" data-attr-page="about_label">
+			<div class="about-label">{{ about_label }}</div>
+			<div class="about-text">{{ about_text }}</div>
+		</page-turn>
+		<div class="about-hints">
+			<span class="hint"><span class="kbd">←→</span>Change</span>
+			<span class="hint"><span class="kbd">Del</span>Reset</span>
+			<span class="hint"><span class="kbd">Right-click</span>Favourite, key and places</span>
+		</div>
+	</div>
+</body>
+</template>

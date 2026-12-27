@@ -11,7 +11,8 @@
 	whose src is p2sr-settings-row, inside a data-for over rows named row, in
 	an element bound to the settings model
 	(features/settings/settings_screen.h): the list's rows, or those of a
-	page with its own document (page_rows). The document links this file,
+	page with its own document (page_rows). The picked row is white, and its
+	description stands at the page's side. The document links this file,
 	the number field, the Advanced row, the dropdown, the colour picker and
 	settings.rcss.
 	Keep markup out of this comment: RmlUi finds the template's head and body
@@ -45,10 +46,10 @@
 
 	<!-- a setting: its text, its controls, its menu and Reset -->
 	<fold-row data-if="row.kind == 2" data-attr-row="row.id" data-attrif-folded="row.folded">
-		<div class="setting" number-row="" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner || (row.place &gt;= 0 &amp;&amp; row.place == place_owner)" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button, ev.mouse_x)">
+		<div class="setting" number-row="" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner || (row.place &gt;= 0 &amp;&amp; row.place == place_owner)" data-class-selected="row.id == picked" data-event-mousedown="row_press(row.id, ev.button, ev.mouse_x)">
 			<keep-in-view class="whole-row" data-attrif-on="row.focused"/>
 			<div class="setting-text">
-				<div class="setting-label">{{ row.label }}<img class="row-star swap" data-class-hidden="!row.favourite" src="/p2sr/theme/icons/star.tga"/><span class="badge row-tag swap" data-class-hidden="row.mark == ''">{{ row.mark }}</span><span class="badge accent row-tag swap" data-class-hidden="row.tag == ''">{{ row.tag }}</span></div>
+				<div class="setting-label">{{ row.label }}<img class="row-star swap" data-class-hidden="!row.favourite" src="/p2sr/theme/icons/star.tga"/><span class="badge swap" data-class-hidden="row.mark == ''">{{ row.mark }}</span><span class="badge accent swap" data-class-hidden="row.tag == ''">{{ row.tag }}</span></div>
 				<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
 				<div class="setting-note swap" data-class-hidden="row.note == ''" data-class-conflict="row.conflict" data-class-locked="row.locked">{{ row.note }}</div>
 			</div>

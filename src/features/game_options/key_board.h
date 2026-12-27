@@ -26,9 +26,9 @@ namespace p2sr::game_options {
 		float m_height{ };
 	};
 
-	// the picture's size: 66 for a key and its gap.
-	inline constexpr float board_width{ 1526.0f };
-	inline constexpr float board_height{ 416.0f };
+	// the picture's size: 56 for a key and its gap.
+	inline constexpr float board_width{ 1436.0f };
+	inline constexpr float board_height{ 343.0f };
 
 	// every key, on the layout of settings::keyboard( ).
 	std::vector< board_key_t > board_keys( );

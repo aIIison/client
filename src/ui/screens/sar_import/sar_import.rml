@@ -42,6 +42,8 @@
 			width: 1080dp;
 			max-width: 94%;
 			height: 88%;
+			padding: 28dp 32dp 24dp 32dp;
+			background-color: #11161A;
 		}
 
 		.review-bar {
@@ -70,9 +72,7 @@
 			gap: 8dp;
 			min-height: 36dp;
 			padding: 0dp 12dp 0dp 4dp;
-			border-bottom: 1dp #FFFFFF1F;
-			border-left: 3dp transparent;
-			transition: background-color border-color 0.12s quadratic-out;
+			transition: background-color 0.12s quadratic-out;
 		}
 
 		.review-head:hover {
@@ -80,8 +80,17 @@
 		}
 
 		.review-head.focused {
-			border-left-color: #F2F4F5;
-			background-color: #FFFFFF26;
+			background-color: #F2F4F5;
+		}
+
+		.review-head.focused .eyebrow,
+		.review-head.focused .head-count {
+			color: #0F1316;
+		}
+
+		.review-head.focused .fold-arrow,
+		.setting.selected .fold-arrow {
+			image-color: #0F1316;
 		}
 
 		.head-count {
@@ -161,6 +170,15 @@
 			white-space: nowrap;
 		}
 
+		.setting.selected .where,
+		.setting.selected .folded {
+			color: #0F1316B3;
+		}
+
+		.setting.selected .hit {
+			color: #0F1316;
+		}
+
 		.notice {
 			display: block;
 			padding: 8dp 16dp 4dp 16dp;
@@ -178,13 +196,11 @@
 		}
 
 		.review-footer {
-			padding-top: 16dp;
-			border-top: 1dp #FFFFFF12;
 			gap: 16dp;
 		}
 
 		.warning-note {
-			color: #F2C94C;
+			color: #FFA850;
 		}
 	</style>
 </head>

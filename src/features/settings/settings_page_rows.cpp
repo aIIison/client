@@ -36,6 +36,7 @@ namespace p2sr::settings {
 
 		const bool shown = m_page_model.show_page( id, owner );
 		dirty( "page_rows" );
+		publish_picked( m_page_model );
 		return shown;
 	}
 
@@ -112,6 +113,7 @@ namespace p2sr::settings {
 
 		m_page_model.set_focus( setting, shown );
 		dirty( "page_rows" );
+		publish_picked( m_page_model );
 	}
 
 	void SettingsScreen::highlight_page_row( setting_id_t setting ) {
@@ -122,17 +124,16 @@ namespace p2sr::settings {
 
 		m_highlight = highlight;
 		dirty( "highlight" );
+		if( m_highlight >= 0 )
+			focus_page_row( setting, false );
 	}
 
 	void SettingsScreen::take_highlight( ) {
 		if( m_highlight < 0 )
 			return;
 
-		shown_model( ).set_focus( static_cast< setting_id_t >( m_highlight ), true );
 		m_highlight = -1;
-
 		dirty( "highlight" );
-		dirty( page_shown( ) ? "page_rows" : "rows" );
 	}
 
 	bool SettingsScreen::move_page_focus( std::int32_t direction ) {
@@ -140,6 +141,7 @@ namespace p2sr::settings {
 			return false;
 
 		dirty( "page_rows" );
+		publish_picked( m_page_model );
 		return true;
 	}
 
@@ -148,17 +150,39 @@ namespace p2sr::settings {
 			return false;
 
 		dirty( "page_rows" );
+		publish_picked( m_page_model );
 		return true;
 	}
 
 	void SettingsScreen::focus_page_section( std::int32_t section ) {
-		if( section >= 0 && m_page_model.focus_section( static_cast< std::size_t >( section ) ) )
-			dirty( "page_rows" );
+		if( section < 0 || !m_page_model.focus_section( static_cast< std::size_t >( section ) ) )
+			return;
+
+		dirty( "page_rows" );
+		publish_picked( m_page_model );
 	}
 
 	void SettingsScreen::hover_row( setting_id_t setting ) {
-		if( m_page_hover )
+		if( m_page_hover ) {
 			m_page_hover( m_page_hover_context, setting );
+			return;
+		}
+
+		// what is open over the rows keeps its row picked.
+		SettingsModel& model = shown_model( );
+		if( model.focused( ) == setting || rows_covered( ) || m_dropdown.showing( ) || m_menu.showing( ) )
+			return;
+
+		// the keyboard's row was kept in view until now.
+		if( model.showing_focus( ) )
+			dirty( &model == &m_page_model ? "page_rows" : "rows" );
+
+		// a page's own row: that page's focus moves there too.
+		model.set_focus( setting, false );
+		if( &model == &m_page_model && m_page_press )
+			m_page_press( m_page_press_context, setting );
+
+		publish_picked( model );
 	}
 
 	bool SettingsScreen::page_row_key( std::int32_t key, bool shift ) {

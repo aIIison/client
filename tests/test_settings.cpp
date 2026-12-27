@@ -719,11 +719,10 @@ namespace p2sr::tests {
 			// an edit rebuilds the rows: the ring stays on its setting.
 			const bool kept = model.toggle( third ) && ringed( model ) == third;
 
-			// the mouse takes the row without the ring; a key shows it before it moves.
+			// the mouse takes the row without the ring, and the keys go on from it.
 			model.set_focus( second, false );
 			const bool mouse = ringed( model ) == invalid_setting && model.focused( ) == second &&
-			                   model.move_focus( 1 ) && ringed( model ) == second && model.move_focus( 1 ) &&
-			                   ringed( model ) == third;
+			                   model.move_focus( 1 ) && ringed( model ) == third;
 
 			// another page: the focused row isn't there, so a key starts at its first.
 			const bool other = model.select_page( 0 ) && ringed( model ) == invalid_setting && model.move_focus( 1 ) &&

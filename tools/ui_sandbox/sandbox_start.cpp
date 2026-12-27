@@ -580,7 +580,6 @@ namespace p2sr::sandbox {
 		row_menu.m_favourite  = member_callback< &Sandbox::m_settings, &settings::SettingsScreen::turn_favourite >;
 		m_settings.set_row_menu( member_callback< &settings::FeatureSettings::row_menu >, &m_feature_settings, row_menu );
 
-
 		// the editor of a setting's per-place values.
 		settings::PlaceEditor::source_t places{ };
 		places.m_context    = this;

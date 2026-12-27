@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 // the settings screen: its list's document, keyboard and rows, and what a row opens.
 namespace p2sr::settings {
@@ -110,6 +111,8 @@ namespace p2sr::settings {
 			m_config.remove_listener( member_callback< &SettingsScreen::on_config_changed >, this );
 		if( m_handle != invalid_model )
 			m_ui.destroy_model( m_handle );
+		if( m_frame != invalid_model )
+			m_ui.destroy_model( m_frame );
 	}
 
 	// a config reload changes many settings, and the list's documents are big: while Settings is closed the
@@ -203,7 +206,39 @@ namespace p2sr::settings {
 
 		publish_bars( );
 		publish_page_rows( );
+		publish_picked( shown_model( ) );
 		publish_search( );
+	}
+
+	void SettingsScreen::publish_picked( SettingsModel& model ) {
+		// a page prepares its rows while the list shows.
+		const bool list = m_ui.showing( screen_id );
+		if( list && &model != &m_model )
+			return;
+
+		// the list always has one, its first unless another was picked.
+		if( list && !model.focused_row( ) && model.focus_edge( -1 ) )
+			model.set_focus( model.focused( ), false );
+
+		const row_t* row = model.focused_row( );
+		m_picked         = row ? row->m_id : -1;
+		copy_text( m_about_label, row ? row->m_label : "" );
+		copy_text( m_about_text, row ? row->m_description : "" );
+
+		dirty( "picked" );
+		publish_frame( );
+	}
+
+	void SettingsScreen::publish_frame( ) {
+		if( m_frame != invalid_model )
+			m_ui.dirty_all( m_frame );
+	}
+
+	void SettingsScreen::set_version( const char* version ) {
+		// without what a build adds after a "+".
+		const std::string shown = std::string{ "v" } + ( version ? version : "" );
+		copy_text( m_version, shown.substr( 0, shown.find( '+' ) ) );
+		publish_frame( );
 	}
 
 	// -- the keyboard --
@@ -286,12 +321,6 @@ namespace p2sr::settings {
 		const setting_id_t setting = model.focused( );
 		if( setting == invalid_setting )
 			return false;
-
-		// a press first shows which row it is.
-		if( !model.showing_focus( ) ) {
-			model.set_focus( setting, true );
-			return true;
-		}
 
 		switch( key ) {
 		case ui_key::left:
@@ -456,7 +485,7 @@ namespace p2sr::settings {
 		if( m_handle == invalid_model )
 			return false;
 
-		const bool bound = bind_model( );
+		const bool bound = bind_model( ) && bind_frame( );
 
 		// changes made elsewhere (a mod, a console command) show up too.
 		m_listening = m_config.add_listener( member_callback< &SettingsScreen::on_config_changed >, this );
@@ -530,6 +559,7 @@ namespace p2sr::settings {
 		bind.value( "jump_serial", m_jump_serial );
 		bind.value( "jump_instant", m_jump_instant );
 		bind.value( "highlight", m_highlight );
+		bind.value( "picked", m_picked );
 		bind.value( "capturing", m_capturing );
 		bind.value( "page_settling", m_page_settling );
 
@@ -540,6 +570,21 @@ namespace p2sr::settings {
 		bind_capture_events( bind );
 		bind_screen_events( bind );
 		bind_bars( bind );
+
+		return bind.m_bound;
+	}
+
+	// what stands around every page's rows has a model of its own.
+	bool SettingsScreen::bind_frame( ) {
+		m_frame = m_ui.create_model( frame_model_name );
+		if( m_frame == invalid_model )
+			return false;
+
+		model_binder_t bind{ m_ui, m_frame, this };
+		bind.value( "version", m_version );
+		bind.value( "about_label", m_about_label );
+		bind.value( "about_text", m_about_text );
+		bind.also( m_backdrop.bind( m_ui, m_frame ) );
 
 		return bind.m_bound;
 	}
@@ -607,11 +652,13 @@ namespace p2sr::settings {
 
 	// picking a section ends a search and the highlight, and scrolls to it.
 	void SettingsScreen::on_section( std::size_t section ) {
-		// another section by the mouse: the keyboard starts at its top again.
-		if( static_cast< std::int32_t >( section ) != m_model.selected( ) )
-			m_model.set_focus( invalid_setting, false );
+		const bool other = static_cast< std::int32_t >( section ) != m_model.selected( );
 		if( !m_model.select( section ) )
 			return;
+
+		// another section by the mouse: its first row is picked, without a scroll of its own.
+		if( other && m_model.focus_section( section ) )
+			m_model.set_focus( m_model.focused( ), false );
 
 		m_search.clear( );
 		m_highlight = -1;
@@ -751,6 +798,30 @@ namespace p2sr::settings {
 	// -- opening and closing --
 
 	bool SettingsScreen::open( ) {
+		if( !open_somewhere( ) )
+			show_picture( );
+
+		return open_list( );
+	}
+
+	bool SettingsScreen::open_somewhere( ) const {
+		if( m_ui.showing( screen_id ) )
+			return true;
+
+		for( std::size_t index = 0; index < m_page_count; ++index ) {
+			if( m_ui.showing( m_pages[ index ].m_screen ) )
+				return true;
+		}
+
+		return false;
+	}
+
+	void SettingsScreen::show_picture( ) {
+		if( m_backdrop.show( m_picture ? m_picture( m_picture_context ) : nullptr ) )
+			publish_frame( );
+	}
+
+	bool SettingsScreen::open_list( ) {
 		m_search.clear( );
 		m_highlight = -1;
 		m_model.set_focus( m_model.focused( ), false );
@@ -762,7 +833,10 @@ namespace p2sr::settings {
 		publish( );
 		unfold_in_navigation( m_list_page, *m_model.section_count( ) );
 
-		return m_ui.open( screen_id );
+		const bool opened = m_ui.open( screen_id );
+		publish_picked( m_model );
+
+		return opened;
 	}
 
 	void SettingsScreen::close( ) {

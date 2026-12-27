@@ -199,17 +199,14 @@ namespace p2sr::game_options {
 			return;
 		}
 
-		// down from the last row, to what is under it.
+		// down from the last row, to the chosen key's panel, or without one to the list.
 		if( down <= 0 )
 			return;
 
-		const board_key_t& key  = m_board[ chosen( ) ];
-		const bool         left = key.m_left + key.m_width / 2.0f < board_width / 2.0f;
-
-		if( left && !m_lines.empty( ) )
-			enter_panel( );
-		else
+		if( m_lines.empty( ) )
 			enter_actions( );
+		else
+			enter_panel( );
 	}
 
 	void KeyMapScreen::move_in_panel( std::int32_t across, std::int32_t down ) {
@@ -238,15 +235,15 @@ namespace p2sr::game_options {
 		if( down != 0 )
 			row = std::min( row + static_cast< std::size_t >( down ), m_lines.size( ) - 1 );
 
-		// right from the end of a line is the list beside it.
+		// left from the start of a line is the list beside it.
 		const std::vector< std::int32_t >& line = m_lines[ row ];
 
-		if( across > 0 && place + 1 >= line.size( ) ) {
+		if( across < 0 && place == 0 ) {
 			enter_actions( );
 			return;
 		}
 
-		if( across < 0 && place == 0 )
+		if( across > 0 && place + 1 >= line.size( ) )
 			return;
 
 		m_control = line[ std::min( place + static_cast< std::size_t >( across ), line.size( ) - 1 ) ];
@@ -285,15 +282,17 @@ namespace p2sr::game_options {
 			return;
 		}
 
-		// left from the first column is the panel.
-		if( across < 0 && column == 0 ) {
-			enter_panel( );
+		if( across < 0 && column == 0 )
+			return;
+
+		// right from the last column is the panel.
+		column += static_cast< std::size_t >( across );
+		if( column >= action_columns || m_column_counts[ column ] == 0 ) {
+			if( !m_lines.empty( ) )
+				enter_panel( );
+
 			return;
 		}
-
-		column += static_cast< std::size_t >( across );
-		if( column >= action_columns || m_column_counts[ column ] == 0 )
-			return;
 
 		// the same height, or the column's last line.
 		row = std::min( row, m_column_counts[ column ] - 1 );

@@ -14,8 +14,7 @@ namespace p2sr::game_options {
 	// one key of the picture, its box in percent of the picture.
 	struct key_view_t {
 		std::int32_t m_index;
-		std::int32_t m_part;   // board_part_t
-		std::int32_t m_shape;  // 0 a key, 1 and 2 the mouse's left and right button
+		std::int32_t m_part;  // board_part_t
 
 		float m_left;
 		float m_top;

@@ -1,11 +1,11 @@
 <!--
-	Template for what lies over a Settings page's top bar for a moment
+	Template for what lies over a Settings page's rows for a moment
 	(p2sr-settings-bars), in the settings model: the two values of a number's
 	key, a key capture, Undo after Restore defaults, and Keep or Revert for a
 	new display mode. The last two run out with the line along their bottom:
 	its animation ends in an event, and a flip starts it again. Inject it
-	inside the page's bar with an inline template element whose src is
-	p2sr-settings-bars. The document links this file, the value bar
+	inside a settings-bars element with an inline template element whose src
+	is p2sr-settings-bars. The document links this file, the value bar
 	(theme/value_bind.rml) and settings.rcss. Keep markup out of this
 	comment: RmlUi finds the template's head and body by searching for their
 	tags.

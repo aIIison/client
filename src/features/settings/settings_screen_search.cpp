@@ -283,6 +283,7 @@ namespace p2sr::settings {
 			turn_page( m_handle );
 
 		m_highlight = static_cast< std::int32_t >( setting );
+		m_model.set_focus( setting, false );
 		publish( );
 
 		return true;

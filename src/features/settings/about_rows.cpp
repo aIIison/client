@@ -29,7 +29,7 @@ namespace p2sr::settings {
 			return false;
 
 		m_settings = &settings;
-
+		settings.set_version( version );
 		// each opens what it is about.
 		row_tool_t release{ };
 		release.m_setting     = client_row;

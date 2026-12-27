@@ -17,7 +17,7 @@
 	<div class="eyebrow section-heading" data-if="row.heading">{{ row.label }}</div>
 
 	<!-- a key row: what it does, then its keys -->
-	<div class="setting option" data-if="!row.heading" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="press_row(row.id, ev.button)">
+	<div class="setting option" data-if="!row.heading" data-class-highlighted="row.id == highlight" data-class-selected="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="press_row(row.id, ev.button)">
 		<div class="setting-text">
 			<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown || row.capturing"/>{{ row.label }}</div>
 			<div class="setting-description swap" data-class-hidden="row.description == ''">{{ row.description }}</div>
