@@ -171,7 +171,6 @@ namespace p2sr::leaderboard {
 			if( user )
 				copy_text( runner.m_name, json::text( *user, "boardname" ) );
 
-
 			// the old boards serve a run's demo by its changelog id.
 			runner.m_changelog_id = json::integer( *score, "changelogId" );
 			runner.m_demo_id      = runner.m_changelog_id;

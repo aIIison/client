@@ -12,28 +12,28 @@
 namespace p2sr {
 	namespace {
 		constexpr const char* game_pictures[]{
-			// the menu's own of the fourth act. the others are too dark to see much of behind a menu.
-			"backgrounds/background04",
+		    // the menu's own of the fourth act. the others are too dark to see much of behind a menu.
+		    "backgrounds/background04",
 
-			// what the loading screens tell in a few pictures for each act, without the close-ups.
-			"loading_screens/loadingscreen_a1_2",
-			"loading_screens/loadingscreen_a1_3",
-			"loading_screens/loadingscreen_a1_4",
-			"loading_screens/loadingscreen_a2_1",
-			"loading_screens/loadingscreen_a2_3",
-			"loading_screens/loadingscreen_a3_2",
-			"loading_screens/loadingscreen_a3_3",
-			"loading_screens/loadingscreen_a3_4",
-			"loading_screens/loadingscreen_a4_2",
-			"loading_screens/loadingscreen_a4_3",
-			"loading_screens/loadingscreen_a4_4",
-			"loading_screens/loadingscreen_coop_1",
-			"loading_screens/loadingscreen_coop_2",
-			"loading_screens/loadingscreen_coop_3",
-			"loading_screens/loadingscreen_coop_4",
+		    // what the loading screens tell in a few pictures for each act, without the close-ups.
+		    "loading_screens/loadingscreen_a1_2",
+		    "loading_screens/loadingscreen_a1_3",
+		    "loading_screens/loadingscreen_a1_4",
+		    "loading_screens/loadingscreen_a2_1",
+		    "loading_screens/loadingscreen_a2_3",
+		    "loading_screens/loadingscreen_a3_2",
+		    "loading_screens/loadingscreen_a3_3",
+		    "loading_screens/loadingscreen_a3_4",
+		    "loading_screens/loadingscreen_a4_2",
+		    "loading_screens/loadingscreen_a4_3",
+		    "loading_screens/loadingscreen_a4_4",
+		    "loading_screens/loadingscreen_coop_1",
+		    "loading_screens/loadingscreen_coop_2",
+		    "loading_screens/loadingscreen_coop_3",
+		    "loading_screens/loadingscreen_coop_4",
 		};
 
-		bool is_game_picture( const std::string& path ) {
+		bool game_picture( const std::string& path ) {
 			return std::any_of( std::begin( game_pictures ), std::end( game_pictures ), [ &path ]( const char* name ) {
 				return path == std::string{ "materials/vgui/" } + name + "_widescreen.vtf";
 			} );
@@ -45,10 +45,8 @@ namespace p2sr {
 		if( !m_worker.start( ) )
 			return;
 
-		m_worker.post( [ this, folder, seed ] {
-			find( folder, seed );
-			read( folder );
-		} );
+		m_worker.post( [ this, folder, seed ] { find( folder, seed ); } );
+		m_worker.post( [ this, folder ] { read( folder ); } );
 	}
 
 	void GamePictures::find( const std::string& folder, std::uint32_t seed ) {
@@ -60,7 +58,7 @@ namespace p2sr {
 		modpacks::read_vpk_directory( directory, files );
 
 		std::copy_if( files.begin( ), files.end( ), std::back_inserter( m_files ),
-		              []( const modpacks::vpk_file_t& file ) { return is_game_picture( file.m_path ); } );
+		              []( const modpacks::vpk_file_t& file ) { return game_picture( file.m_path ); } );
 
 		std::shuffle( m_files.begin( ), m_files.end( ), std::minstd_rand{ seed } );
 	}

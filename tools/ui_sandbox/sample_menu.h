@@ -20,8 +20,7 @@ namespace p2sr::sandbox {
 		SampleMenu& operator=( const SampleMenu& ) = delete;
 
 		// badge: the --badge state the tag shows; the mode switch keeps it.
-		// import_offer: the first start's import offer, 1 with a SAR
-		// setup found, 2 without; 0 none.
+		// import_offer: the first start's, 1 with a SAR setup found, 2 without; 0 none.
 		// game: the Portal 2 folder its pictures come from; empty: the chambers' show.
 		bool start( const std::string& badge, menu::PlayerCard& player_card, const std::string& game,
 		            bool invite = false, int import_offer = 0 );

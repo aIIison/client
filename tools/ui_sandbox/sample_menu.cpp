@@ -154,20 +154,20 @@ namespace p2sr::sandbox {
 	bool SampleMenu::install_menu( ) {
 		// what the menu reads and what its presses do.
 		menu::MenuScreen::sources_t sources{ };
-		sources.m_ui                     = &m_ui;
-		sources.m_store                  = &m_store;
-		sources.m_config                 = &m_config;
-		sources.m_events                 = &m_events;
-		sources.m_actions.m_resume       = member_callback< &SampleMenu::resume >;
-		sources.m_actions.m_open         = member_callback< &SampleMenu::open >;
-		sources.m_actions.m_set_mode     = member_callback< &SampleMenu::set_mode >;
-		sources.m_actions.m_quit         = member_callback< &SampleMenu::quit >;
-		sources.m_actions.m_board        = &board_entry;
-		sources.m_actions.m_context      = this;
-		sources.m_invite_card            = &m_invite;
-		sources.m_player_card            = m_player_card;
-		sources.m_workshop               = true;
-		sources.m_pictures               = &m_pictures;
+		sources.m_ui                 = &m_ui;
+		sources.m_store              = &m_store;
+		sources.m_config             = &m_config;
+		sources.m_events             = &m_events;
+		sources.m_actions.m_resume   = member_callback< &SampleMenu::resume >;
+		sources.m_actions.m_open     = member_callback< &SampleMenu::open >;
+		sources.m_actions.m_set_mode = member_callback< &SampleMenu::set_mode >;
+		sources.m_actions.m_quit     = member_callback< &SampleMenu::quit >;
+		sources.m_actions.m_board    = &board_entry;
+		sources.m_actions.m_context  = this;
+		sources.m_invite_card        = &m_invite;
+		sources.m_player_card        = m_player_card;
+		sources.m_workshop           = true;
+		sources.m_pictures           = &m_pictures;
 
 		// then install it.
 		return m_menu.install( sources );

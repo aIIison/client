@@ -678,17 +678,17 @@ namespace p2sr::tests {
 		bool write_game_pack( const TempFolder& folder ) {
 			sdk::VTFFileHeaderV7_2_t header{ };
 			std::memcpy( header.fileTypeString, "VTF", 4 );
-			header.width       = 4;
-			header.height      = 4;
-			header.numFrames   = 1;
-			header.imageFormat = sdk::IMAGE_FORMAT_DXT1;
+			header.width              = 4;
+			header.height             = 4;
+			header.numFrames          = 1;
+			header.imageFormat        = sdk::IMAGE_FORMAT_DXT1;
 			const std::string picture = std::string{ reinterpret_cast< const char* >( &header ), sizeof( header ) } +
 			                            std::string( 8, 'p' );
 
 			constexpr const char* names[]{ "materials/vgui/backgrounds/background01_widescreen.vtf",
-				                           "materials/vgui/loading_screens/loadingscreen_a2_1_widescreen.vtf",
-				                           "materials/vgui/loading_screens/loadingscreen_coop_1_widescreen.vtf",
-				                           "materials/vgui/backgrounds/background01.vtf" };
+			                               "materials/vgui/loading_screens/loadingscreen_a2_1_widescreen.vtf",
+			                               "materials/vgui/loading_screens/loadingscreen_coop_1_widescreen.vtf",
+			                               "materials/vgui/backgrounds/background01.vtf" };
 
 			std::vector< modpacks::vpk_file_t > files;
 			std::string                         archive;
@@ -753,7 +753,7 @@ namespace p2sr::tests {
 		bool compare_row_picks( cm::CmScreen& screen, Events& events, Config& config, cm_store_t& store,
 		                        timer::Timer& timer ) {
 			const cm::ChamberPanel& panel  = screen.panel( );
-			const bool              hidden = !panel.has_comparison( ) &&
+			const bool              hidden = !panel.comparison_shown( ) &&
 			                    !screen.panel( ).choose_comparison( timer::comparison_t::personal_best );
 			screen.close( );
 
@@ -763,7 +763,7 @@ namespace p2sr::tests {
 			if( !timer.install( timer_sources ) || !screen.open( ) )
 				return false;
 
-			const bool shown = panel.has_comparison( ) && panel.comparison( ) == timer::comparison_t::personal_best;
+			const bool shown = panel.comparison_shown( ) && panel.comparison( ) == timer::comparison_t::personal_best;
 
 			const bool picked = screen.panel( ).choose_comparison( timer::comparison_t::world_record ) &&
 			                    panel.comparison( ) == timer::comparison_t::world_record &&

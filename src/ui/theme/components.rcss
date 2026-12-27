@@ -1796,7 +1796,7 @@ fold-row {
 .dot.off {
 	width: 6dp;
 	height: 6dp;
-	border: 1dp #868C96;
+	border: 1dp #9AA4AB;
 	background-color: transparent;
 }
 

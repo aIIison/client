@@ -93,7 +93,7 @@ namespace p2sr::cm {
 	timer::comparison_t next_raced( timer::comparison_t from, std::int32_t direction ) noexcept {
 		// in the order the screens show them.
 		constexpr timer::comparison_t raced[]{ timer::comparison_t::personal_best, timer::comparison_t::world_record,
-			                                   timer::comparison_t::best_segments };
+		                                       timer::comparison_t::best_segments };
 		constexpr auto                count = static_cast< std::int32_t >( std::size( raced ) );
 
 		std::int32_t at = direction > 0 ? -1 : count;

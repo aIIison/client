@@ -54,7 +54,6 @@ namespace p2sr::menu {
 		if( !m_sources.m_unix_time )
 			m_sources.m_unix_time = &unix_time;
 
-
 		if( m_sources.m_config )
 			add_settings( *m_sources.m_config );
 

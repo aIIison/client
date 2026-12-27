@@ -188,6 +188,17 @@ namespace p2sr {
 		return combined;
 	}
 
+	namespace {
+		using point_t = std::array< float, 3 >;
+
+		// a point's x, y and w after the vertex shader.
+		point_t projected_point( float x, float y, const D3DMATRIX& projection ) noexcept {
+			return { x * projection._11 + y * projection._21 + projection._41,
+			         x * projection._12 + y * projection._22 + projection._42,
+			         x * projection._14 + y * projection._24 + projection._44 };
+		}
+	}
+
 	clip_planes_t ui_clip_planes( const RECT& area, const D3DMATRIX& projection ) noexcept {
 		// nothing is inside: every side turns everything away.
 		if( area.left >= area.right || area.top >= area.bottom ) {
@@ -197,30 +208,17 @@ namespace p2sr {
 			return none;
 		}
 
-		using point_t = std::array< float, 3 >;
-
-		// a point's x, y and w after the vertex shader.
-		const auto projected = [ &projection ]( float x, float y ) {
-			point_t point{ };
-			constexpr int columns[]{ 0, 1, 3 };
-
-			for( std::size_t axis = 0; axis < point.size( ); ++axis ) {
-				const int column = columns[ axis ];
-				point[ axis ]    = x * projection.m[ 0 ][ column ] + y * projection.m[ 1 ][ column ] +
-				                projection.m[ 3 ][ column ];
-			}
-
-			return point;
-		};
-
 		const float left   = static_cast< float >( area.left );
 		const float top    = static_cast< float >( area.top );
 		const float right  = static_cast< float >( area.right );
 		const float bottom = static_cast< float >( area.bottom );
 
-		const std::array< point_t, 4 > corners{ projected( left, top ), projected( right, top ),
-			                                    projected( right, bottom ), projected( left, bottom ) };
-		const point_t                  middle = projected( ( left + right ) * 0.5f, ( top + bottom ) * 0.5f );
+		const std::array< point_t, 4 > corners{ projected_point( left, top, projection ),
+		                                        projected_point( right, top, projection ),
+		                                        projected_point( right, bottom, projection ),
+		                                        projected_point( left, bottom, projection ) };
+
+		const point_t middle = projected_point( ( left + right ) * 0.5f, ( top + bottom ) * 0.5f, projection );
 
 		// each side's plane goes through its two corners and the eye.
 		clip_planes_t planes{ };

@@ -51,11 +51,11 @@ namespace p2sr {
 
 		// -- what every menu asks of the game (menus_part.cpp) --
 
-		bool resume_game( );  // gameui_hide, the stock Resume
-		bool pause_game( );   // false when the stock pause menu would open over the client's
-		bool leave_map( );
-		bool quit_game( );
-		bool open_settings( );
+		bool        resume_game( );  // gameui_hide, the stock Resume
+		bool        pause_game( );   // false when the stock pause menu would open over the client's
+		bool        leave_map( );
+		bool        quit_game( );
+		bool        open_settings( );
 		const char* settings_picture( ) const;
 
 		// every screen's Play starts in Run mode, whatever the mode was. Practice

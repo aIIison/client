@@ -145,7 +145,6 @@ namespace p2sr::speedrun {
 			if( run.m_time_ms < 0 )
 				return false;
 
-
 			// and it has at least one runner.
 			const json::value_t* players = json::member( value, "players" );
 

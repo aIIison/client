@@ -136,7 +136,6 @@ namespace p2sr::menu {
 		// rebuilds the view from the store and config.
 		void refresh( );
 
-
 		// the run badge in the corner (run_mode.h): its text and level.
 		void set_badge( const run_mode::badge_t& badge );
 
@@ -151,7 +150,6 @@ namespace p2sr::menu {
 		bool confirming_quit( ) const noexcept {
 			return m_confirm_quit;
 		}
-
 
 		entry_t focus( ) const noexcept {
 			return static_cast< entry_t >( m_focus );
@@ -186,7 +184,6 @@ namespace p2sr::menu {
 		}
 
 	private:
-
 		// install( )'s steps.
 		void add_settings( Config& config );
 		bool bind_model( );
@@ -225,19 +222,19 @@ namespace p2sr::menu {
 		bool           m_installed{ };
 
 		// bound values.
-		menu_view_t                            m_view{ };
-		std::int32_t                           m_focus{ };
-		std::int32_t                           m_mode{ };
-		screen_badge_t                         m_badge;
-		std::uint32_t                          m_board_revision{ };
-		std::uint32_t                          m_store_revision{ };
-		bool                                   m_waiting{ };       // bound: Continue's times are on their way
-		bool                                   m_confirm_quit{ };  // bound: Quit asks "Quit the game?"
-		bool                                   m_offer_shown{ };   // bound: the import offer's card
-		bool                                   m_offer_sar{ };     // bound: it offers the SAR setup
-		bool                                   m_offer_livesplit{ };
-		char                                   m_offer_text[ 256 ]{ };
-		ChamberBackdrop                        m_backdrop;
+		menu_view_t     m_view{ };
+		std::int32_t    m_focus{ };
+		std::int32_t    m_mode{ };
+		screen_badge_t  m_badge;
+		std::uint32_t   m_board_revision{ };
+		std::uint32_t   m_store_revision{ };
+		bool            m_waiting{ };       // bound: Continue's times are on their way
+		bool            m_confirm_quit{ };  // bound: Quit asks "Quit the game?"
+		bool            m_offer_shown{ };   // bound: the import offer's card
+		bool            m_offer_sar{ };     // bound: it offers the SAR setup
+		bool            m_offer_livesplit{ };
+		char            m_offer_text[ 256 ]{ };
+		ChamberBackdrop m_backdrop;
 
 		// bound: how many of the parts are there after a startup film, or without_film.
 		static constexpr std::int32_t without_film{ -1 };

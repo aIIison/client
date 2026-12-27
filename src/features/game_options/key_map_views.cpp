@@ -17,13 +17,13 @@ namespace p2sr::game_options {
 
 		// in job_kind_t's order.
 		constexpr kind_t kinds[]{
-		    { "Movement", "#5B9DFF", 0 },
-		    { "Portal gun", "#43C6AC", 0 },
-		    { "Runs", "#F2C14E", 1 },
+		    { "Movement", "#5FA8FF", 0 },
+		    { "Portal gun", "#3CC7A6", 0 },
+		    { "Runs", "#F2B84B", 1 },
 		    { "Practice", "#B48CFF", 2 },
-		    { "Coop", "#7FD16A", 2 },
-		    { "Game", "#868C96", 1 },
-		    { "Your actions", "#F07FB4", 1 },
+		    { "Coop", "#7BD069", 2 },
+		    { "Game", "#8C959C", 1 },
+		    { "Your actions", "#F07BA8", 1 },
 		};
 		static_assert( std::size( kinds ) == job_kind_count );
 

@@ -259,24 +259,24 @@ namespace p2sr::tests {
 			return std::fabs( clip_x - plain_x ) < 1e-5f;
 		}
 
+		// is a point on the side that stays of all four planes?
+		bool inside( const RECT& area, const D3DMATRIX& matrix, float x, float y ) {
+			const float clip_x = x * matrix._11 + y * matrix._21 + matrix._41;
+			const float clip_y = x * matrix._12 + y * matrix._22 + matrix._42;
+			const float clip_w = x * matrix._14 + y * matrix._24 + matrix._44;
+
+			for( const std::array< float, 4 >& plane : ui_clip_planes( area, matrix ) ) {
+				if( plane[ 0 ] * clip_x + plane[ 1 ] * clip_y + plane[ 3 ] * clip_w < 0.0f )
+					return false;
+			}
+
+			return true;
+		}
+
 		// a mask's planes keep what is inside its area, drawn straight or turned about its left side with perspective.
 		bool test_clip_planes( ) {
 			const D3DMATRIX projection = ui_projection( 1600.0f, 900.0f );
 			const RECT      area{ 200, 100, 600, 700 };
-
-			// whether a point is on the side that stays of all four.
-			const auto inside = []( const RECT& area, const D3DMATRIX& matrix, float x, float y ) {
-				const float clip_x = x * matrix._11 + y * matrix._21 + matrix._41;
-				const float clip_y = x * matrix._12 + y * matrix._22 + matrix._42;
-				const float clip_w = x * matrix._14 + y * matrix._24 + matrix._44;
-
-				for( const std::array< float, 4 >& plane : ui_clip_planes( area, matrix ) ) {
-					if( plane[ 0 ] * clip_x + plane[ 1 ] * clip_y + plane[ 3 ] * clip_w < 0.0f )
-						return false;
-				}
-
-				return true;
-			};
 
 			// column-major: x shrinks, and w grows with it.
 			const float     turned[ 16 ]{ 0.99f, 0, 0, 0.0001f, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
@@ -302,10 +302,10 @@ namespace p2sr::tests {
 		bool test_soft_box( ) {
 			const Rml::ColourbPremultiplied white( 255, 255 );
 			const int                       indices[]{ 0, 3, 1, 1, 3, 2 };
-			Rml::Vertex                     plain[]{ { { 10, 20 }, white, { } },
-			                                         { { 60, 20 }, white, { } },
-			                                         { { 60, 21 }, white, { } },
-			                                         { { 10, 21 }, white, { } } };
+			Rml::Vertex                     plain[]{ { { 10, 20 }, white, {} },
+			                                         { { 60, 20 }, white, {} },
+			                                         { { 60, 21 }, white, {} },
+			                                         { { 10, 21 }, white, {} } };
 
 			const std::optional< soft_box_t > box = soft_box( { plain, 4 }, { indices, 6 } );
 			plain[ 2 ].tex_coord                  = { 1.0f, 1.0f };
@@ -471,8 +471,8 @@ namespace p2sr::tests {
 			remove_ui_image( "game-texture" );
 
 			// cut short, in another format, or not a texture at all.
-			const bool cut   = !decode( file.substr( 0, sizeof( header ) + 15 ), picture ) && picture.m_pixels.empty( );
-			std::string other = file;
+			const bool  cut                                            = !decode( file.substr( 0, sizeof( header ) + 15 ), picture ) && picture.m_pixels.empty( );
+			std::string other                                          = file;
 			other[ offsetof( sdk::VTFFileHeaderV7_2_t, imageFormat ) ] = sdk::IMAGE_FORMAT_BGRA8888;
 
 			return whole && stored && cut && !decode( other, picture ) && !decode( "VTF", picture );

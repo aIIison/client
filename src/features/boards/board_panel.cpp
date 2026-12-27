@@ -50,7 +50,7 @@ namespace p2sr::boards {
 			for( std::size_t runner = 0; runner < 2; ++runner ) {
 				const leaderboard::runner_t& who = entry.m_runners[ runner ];
 				copy_text( row.m_runners[ runner ], who.m_name );
-				row.m_has_demo[ runner ]  = who.m_demo_id > 0;
+				row.m_has_demo[ runner ] = who.m_demo_id > 0;
 
 				if( static_cast< std::int32_t >( runner ) < entry.m_runner_count && all_digits( who.m_profile ) )
 					row.m_ids[ runner ] = std::strtoull( who.m_profile, nullptr, 10 );

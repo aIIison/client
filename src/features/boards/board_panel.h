@@ -29,10 +29,10 @@ namespace p2sr::boards {
 		std::int32_t  m_place;  // the board place, from 1
 		bool          m_you;    // the player's own place
 		bool          m_coop;
-		bool          m_roles;           // coop: the first runner is blue, the second orange
-		bool          m_has_demo[ 2 ];   // each runner's own
-		bool          m_friends[ 2 ];    // each runner is a Steam friend (the panel fills it; the board doesn't know)
-		bool          m_compared;        // the timer's splits compare against this run
+		bool          m_roles;          // coop: the first runner is blue, the second orange
+		bool          m_has_demo[ 2 ];  // each runner's own
+		bool          m_friends[ 2 ];   // each runner is a Steam friend (the panel fills it; the board doesn't know)
+		bool          m_compared;       // the timer's splits compare against this run
 	};
 
 	// what the panel shows for one chamber.

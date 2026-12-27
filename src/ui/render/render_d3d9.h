@@ -329,7 +329,7 @@ namespace p2sr {
 		bool                         m_transform_set{ };  // RmlUi's transform isn't the identity
 		RECT                         m_scissor{ };
 		bool                         m_scissor_enabled{ };
-		RECT                         m_clip_area{ };       // the clip mask, and the matrix it was drawn with
+		RECT                         m_clip_area{ };  // the clip mask, and the matrix it was drawn with
 		D3DMATRIX                    m_clip_transform{ };
 		bool                         m_textured{ true };  // the textured pixel shader is set
 

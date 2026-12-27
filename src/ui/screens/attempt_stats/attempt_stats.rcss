@@ -64,7 +64,7 @@
 
 .reset-map-bar {
 	height: 8dp;
-	background-color: #868C96;
+	background-color: #9AA4AB;
 }
 
 /* the segment attempts end in most takes the behind colour: it is where

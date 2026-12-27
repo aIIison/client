@@ -233,7 +233,7 @@ namespace p2sr::tests {
 
 // p2sr_tests [text]: only the tests with that text in their name. p2sr_tests 2/4: the second quarter of them all.
 int main( int count, char** arguments ) {
-	const char*           wanted = count > 1 ? arguments[ 1 ] : "";
+	const char*          wanted = count > 1 ? arguments[ 1 ] : "";
 	p2sr::tests::share_t share;
 
 	const bool shared = std::sscanf( wanted, "%u/%u", &share.m_number, &share.m_of ) == 2;

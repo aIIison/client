@@ -223,7 +223,6 @@ namespace p2sr::cm {
 			return m_run_rank;
 		}
 
-
 		// where Watch's demo goes back to once it has ended: the screen the
 		// session started from, set at each start from a chamber list and
 		// kept through Next and Restart.
@@ -368,7 +367,7 @@ namespace p2sr::cm {
 		bool         m_picking{ };
 		bool         m_details{ };
 		std::int32_t m_split_cursor{ };
-		std::int32_t m_comparison{ };  // a timer::comparison_t
+		std::int32_t m_comparison{ };      // a timer::comparison_t
 		bool         m_picked_run{ };      // the timer races a run picked on the board
 		bool         m_compare_turned{ };  // flips with each pick, so the columns fade in again
 

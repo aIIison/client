@@ -326,7 +326,7 @@ namespace p2sr::console {
 			break;
 
 		case console_kind_t::developer:
-			copy_text( out, "#868C96" );
+			copy_text( out, "#9AA4AB" );
 			break;
 
 		default:

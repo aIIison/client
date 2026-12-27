@@ -122,8 +122,8 @@ namespace p2sr::cm {
 	// the buttons of a board row, left to right: each runner's Watch, then the
 	// run's one Compare. bound as board_button; a row has those its run allows.
 	enum class board_button_t : std::int32_t {
-		watch,         // the first runner's demo
-		watch_partner, // a coop run's second runner's demo
+		watch,          // the first runner's demo
+		watch_partner,  // a coop run's second runner's demo
 		compare,
 		count,
 	};
@@ -260,8 +260,8 @@ namespace p2sr::cm {
 			return m_toggles[ static_cast< std::size_t >( which ) ];
 		}
 
-		// only while there is a timer's setting to read.
-		bool has_comparison( ) const noexcept {
+		// while there is a timer's setting to read.
+		bool comparison_shown( ) const noexcept {
 			return m_has_comparison;
 		}
 
@@ -356,10 +356,10 @@ namespace p2sr::cm {
 		boards::board_panel_t        m_panel{ };
 		board_window_t               m_window{ };
 		std::size_t                  m_window_count{ 1 };
-		bool                         m_fresh{ true };  // the board opens anew: around the player's place
-		std::vector< std::uint64_t > m_friends;        // sorted; read as the board opens
+		bool                         m_fresh{ true };      // the board opens anew: around the player's place
+		std::vector< std::uint64_t > m_friends;            // sorted; read as the board opens
 		std::int32_t                 m_comparison{ };      // a timer::comparison_t
 		bool                         m_has_comparison{ };  // while the setting exists
-		AvatarCache                  m_avatars;  // the board's runners' pictures, while the board shows
+		AvatarCache                  m_avatars;            // the board's runners' pictures, while the board shows
 	};
 }
