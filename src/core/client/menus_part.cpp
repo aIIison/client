@@ -1,5 +1,6 @@
 #include "menus_part.h"
 
+#include "clock.h"
 #include "config.h"
 #include "coop_part.h"
 #include "demos_part.h"
@@ -120,6 +121,10 @@ namespace p2sr {
 
 		// a friend's coop invite, kept by the coop lobby.
 		sources.m_invite_card = &m_client->coop( ).m_coop_lobby.invite_card( );
+
+		// the first picture is there before the menu is.
+		m_pictures.start( Client::game_root( ) + "/portal2", static_cast< std::uint32_t >( unix_time( ) ) );
+		sources.m_pictures = &m_pictures;
 
 		return m_menu.install( sources );
 	}

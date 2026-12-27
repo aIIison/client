@@ -12,8 +12,9 @@ namespace p2sr::modpacks {
 	struct vpk_file_t {
 		std::string   m_path;
 		std::uint32_t m_crc{ };
-		std::uint32_t m_size{ };    // preload and archive bytes together
-		std::uint32_t m_offset{ };  // in archive 0, for the writer
+		std::uint32_t m_size{ };     // preload and archive bytes together
+		std::uint32_t m_offset{ };   // in its archive
+		std::uint16_t m_archive{ };  // the archive's number; the writer keeps every file in 0
 	};
 
 	// a VPK's header: its version, and its tree's size in bytes, which follows the header.

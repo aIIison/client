@@ -61,7 +61,7 @@ namespace p2sr::sandbox {
 	struct options_t {
 		std::string m_document;
 		std::string m_screenshot;
-		std::string m_game;     // Linux: the Portal 2 folder DXVK-native and SDL2 come from
+		std::string m_game;     // the Portal 2 folder: the menu's pictures, and on Linux DXVK-native and SDL2
 		std::string m_badge;    // --badge: the run badge --hud and --menu show
 		std::string m_compare;  // --compare pb|best|wr: what --hud's splits compare against
 

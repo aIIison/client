@@ -201,7 +201,8 @@ namespace p2sr::sandbox {
 		start_player( );
 
 		const bool started = m_settings.install( ) && m_menu.start( m_options.m_badge, m_player.card( ),
-		                                                            m_options.m_invite, m_options.m_import_offer );
+		                                                            m_options.m_game, m_options.m_invite,
+		                                                            m_options.m_import_offer );
 		if( !started )
 			std::printf( "the main menu couldn't start\n" );
 	}
@@ -513,6 +514,9 @@ namespace p2sr::sandbox {
 	bool Sandbox::add_settings_pages( ) {
 		const std::string folder = folder_of( os::executable_path( ) );
 
+		// a chamber behind the pages, but not over a running map.
+		if( !m_options.m_in_map )
+			m_settings.set_picture( []( void* ) { return "sp_a2_bts5"; }, nullptr );
 		if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( ) )
 			return false;
 
@@ -575,6 +579,7 @@ namespace p2sr::sandbox {
 		row_menu.m_bind       = member_callback< &Sandbox::bind_row >;
 		row_menu.m_favourite  = member_callback< &Sandbox::m_settings, &settings::SettingsScreen::turn_favourite >;
 		m_settings.set_row_menu( member_callback< &settings::FeatureSettings::row_menu >, &m_feature_settings, row_menu );
+
 
 		// the editor of a setting's per-place values.
 		settings::PlaceEditor::source_t places{ };

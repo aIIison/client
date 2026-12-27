@@ -1,6 +1,7 @@
 #include "chamber_backdrop.h"
 
 #include "board_maps.h"
+#include "game_pictures.h"
 #include "render/ui_images.h"
 #include "text.h"
 #include "ui_bind.h"
@@ -132,7 +133,11 @@ namespace p2sr {
 		return std::strcmp( source, m_layers[ 0 ].m_picture ) == 0 || std::strcmp( source, m_layers[ 1 ].m_picture ) == 0;
 	}
 
-	const char* ChamberBackdrop::next_slide( ) noexcept {
+	const char* ChamberBackdrop::next_slide( ) {
+		const char* picture = m_pictures ? m_pictures->next( ) : "";
+		if( picture[ 0 ] )
+			return picture;
+
 		const std::uint8_t chamber = m_order[ m_next % m_order.size( ) ];
 		++m_next;
 
@@ -167,10 +172,12 @@ namespace p2sr {
 		}
 	}
 
-	bool ChamberBackdrop::start_slideshow( const char* first, std::uint32_t seed, bool cycle ) {
+	bool ChamberBackdrop::start_slideshow( const char* first, std::uint32_t seed, bool cycle,
+	                                       GamePictures* pictures ) {
+		m_pictures = pictures;
 		shuffle( seed );
 
-		// the Continue card's chamber leads, when it has a picture.
+		// the last chamber played leads, when it has a picture.
 		char picture[ 48 ];
 
 		if( chamber_picture( first, picture, sizeof( picture ) ) )

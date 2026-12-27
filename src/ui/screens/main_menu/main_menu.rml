@@ -17,7 +17,7 @@
 		after the startup film, -1 without one. Text sits at the edges and the
 		picture stays open: the destinations at the left, the chamber played
 		last under them, the player (theme/player_card.rml) at the bottom
-		right. Behind it all the chamber pictures drift and crossfade, that
+		right. Behind it all the game's own pictures drift and crossfade, that
 		chamber's first.
 	-->
 	<style>
@@ -233,7 +233,7 @@
 	<div class="backdrop slideshow" data-class-far="arrived == 0" data-class-nearing="arrived &gt; 0">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-class-drift="backdrop_motion_a == 1" data-class-drift-back="backdrop_motion_a == 2" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture second" data-class-shown="backdrop_front == 1" data-class-drift="backdrop_motion_b == 1" data-class-drift-back="backdrop_motion_b == 2" data-style-decorator="backdrop_b"/>
-		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-corner-left"/><div class="backdrop-corner-right"/></div>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-corner-left"/><div class="backdrop-corner-right"/><div class="backdrop-corner-top"/></div>
 	</div>
 	<div class="row spread screen-header">
 		<div class="row brand"><img class="logo" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 2" data-class-arriving="arrived &gt;= 2" src="../../theme/icons/p2sr.tga"/><span data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 3" data-class-arriving="arrived &gt;= 3">P2SR</span></div>

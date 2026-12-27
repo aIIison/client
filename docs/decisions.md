@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-27 · maintainer · The main menu rotates through the game's own pictures
+**Decision:** the background of the main menu changes between several sharp pictures of the game instead of the blurred
+chambers. Pictures recorded for the client itself may replace them at the very end.
+**Means:** issue 2125. The client reads 16 of the game's own menu and loading pictures from the player's installed game
+while it runs, so none of them is in this repository (`features/menus/game_pictures.h`). Without them the chambers' pictures
+show, as before.
+
 ### 2026-12-27 · maintainer · A chamber races PB, WR or golds, and boards link demos only
 **Decision:** the chamber panel and the finish screen choose between the PB, the WR and the golds with three buttons instead of
 a list. A run picked on the board can still be raced. The switch that records every attempt is no longer on the chamber

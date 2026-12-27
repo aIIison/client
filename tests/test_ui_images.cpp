@@ -6,6 +6,7 @@
 #include "render/world_labels.h"
 #include "test_support.h"
 #include "tests.h"
+#include "vtf/vtf.h"
 
 #include <cmath>
 #include <cstddef>
@@ -440,6 +441,43 @@ namespace p2sr::tests {
 			return order[ 0 ] == 2 && order[ 1 ] == 1 && order[ 2 ] == 3 && order[ 3 ] == 0;
 		}
 
+		// a game texture stays in its blocks: the last level in the file is the full picture. kept as an image it comes back
+		// whole, with the shape it is drawn in.
+		bool test_game_texture( ) {
+			sdk::VTFFileHeaderV7_2_t header{ };
+			std::memcpy( header.fileTypeString, "VTF", 4 );
+			header.width       = 8;
+			header.height      = 4;
+			header.numFrames   = 1;
+			header.imageFormat = sdk::IMAGE_FORMAT_DXT1;
+
+			// a smaller level of one block, then the picture's two.
+			std::string file{ reinterpret_cast< const char* >( &header ), sizeof( header ) };
+			file += std::string( 8, 's' ) + std::string( 8, 'l' ) + std::string( 8, 'r' );
+			const auto decode = []( const std::string& bytes, image_t& out ) {
+				return decode_vtf( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), out );
+			};
+
+			image_t    picture;
+			const bool whole = decode( file, picture ) && picture.m_dxt1 && picture.m_width == 8 &&
+			                   picture.m_height == 4 && picture.m_pixels.size( ) == 16 &&
+			                   picture.m_pixels.front( ) == 'l' && picture.m_pixels.back( ) == 'r';
+
+			picture.m_shown_width = 7;
+			image_t    kept;
+			const bool stored = add_ui_image( "game-texture", picture ) && !add_ui_image( "empty", image_t{ } ) &&
+			                    find_ui_image( "?p2sr/image/game-texture", kept ) && kept.m_dxt1 &&
+			                    kept.m_shown_width == 7 && kept.m_pixels == picture.m_pixels;
+			remove_ui_image( "game-texture" );
+
+			// cut short, in another format, or not a texture at all.
+			const bool cut   = !decode( file.substr( 0, sizeof( header ) + 15 ), picture ) && picture.m_pixels.empty( );
+			std::string other = file;
+			other[ offsetof( sdk::VTFFileHeaderV7_2_t, imageFormat ) ] = sdk::IMAGE_FORMAT_BGRA8888;
+
+			return whole && stored && cut && !decode( other, picture ) && !decode( "VTF", picture );
+		}
+
 		constexpr test_t tests[]{
 		    { "ui tga uncompressed", test_tga_uncompressed },
 		    { "ui tga rle", test_tga_rle },
@@ -448,6 +486,7 @@ namespace p2sr::tests {
 		    { "ui jpeg quadrants", test_jpeg_quadrants },
 		    { "ui jpeg restart and grey", test_jpeg_restart_and_grey },
 		    { "ui jpeg rejects", test_jpeg_rejects },
+		    { "ui game texture", test_game_texture },
 		    { "ui premultiply", test_premultiply },
 		    { "ui blur", test_blur },
 		    { "ui run time images", test_run_time_images },

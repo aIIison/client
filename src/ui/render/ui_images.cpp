@@ -47,6 +47,21 @@ namespace p2sr {
 			static store_t instance;
 			return instance;
 		}
+
+		// a picture of the same name gives way.
+		void keep( const char* source, stored_t picture ) {
+			store_t&              images = store( );
+			const std::lock_guard lock{ images.m_mutex };
+
+			for( auto& [ kept, stored ] : images.m_images ) {
+				if( kept == source ) {
+					stored = std::move( picture );
+					return;
+				}
+			}
+
+			images.m_images.emplace_back( source, std::move( picture ) );
+		}
 	}
 
 	bool ui_image_source( const char* name, char* buffer, std::size_t size ) noexcept {
@@ -91,18 +106,17 @@ namespace p2sr {
 		image.m_pixels.assign( rgba, rgba + pixels * 4 );
 		premultiply_alpha( image.m_pixels.data( ), pixels );
 
-		store_t&              images = store( );
-		const std::lock_guard lock{ images.m_mutex };
+		keep( source, { std::move( image ), nearest } );
+		return true;
+	}
 
-		// a picture of the same name gives way.
-		for( auto& [ kept, picture ] : images.m_images ) {
-			if( kept == source ) {
-				picture = { std::move( image ), nearest };
-				return true;
-			}
-		}
+	bool add_ui_image( const char* name, image_t picture ) {
+		char source[ 64 ];
 
-		images.m_images.emplace_back( source, stored_t{ std::move( image ), nearest } );
+		if( picture.m_pixels.empty( ) || !ui_image_source( name, source, sizeof( source ) ) )
+			return false;
+
+		keep( source, { std::move( picture ), false } );
 		return true;
 	}
 

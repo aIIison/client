@@ -269,6 +269,7 @@ namespace p2sr {
 
 		Client* m_client{ };
 
+		GamePictures                  m_pictures;  // behind the main menu
 		menu::MenuScreen              m_menu;
 		menu::PlayerCard              m_player_card;      // beside Continue, and in the other screens' top bars
 		cm::CmScreen                  m_cm;               // the challenge mode browser the menu opens

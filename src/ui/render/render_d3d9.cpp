@@ -88,6 +88,33 @@ namespace p2sr {
 			return texture;
 		}
 
+		// a texture of a picture's DXT1 blocks, a row of blocks at a time.
+		IDirect3DTexture9* create_block_texture( IDirect3DDevice9* device, const image_t& picture ) {
+			IDirect3DTexture9* texture{ };
+
+			if( FAILED( device->CreateTexture( static_cast< UINT >( picture.m_width ),
+			                                   static_cast< UINT >( picture.m_height ), 1, 0, D3DFMT_DXT1,
+			                                   D3DPOOL_MANAGED, &texture, nullptr ) ) )
+				return nullptr;
+
+			D3DLOCKED_RECT locked{ };
+			if( FAILED( texture->LockRect( 0, &locked, nullptr, 0 ) ) ) {
+				texture->Release( );
+				return nullptr;
+			}
+
+			const std::size_t rows      = static_cast< std::size_t >( picture.m_height ) / 4;
+			const std::size_t row_bytes = picture.m_pixels.size( ) / rows;
+
+			for( std::size_t row = 0; row < rows; ++row )
+				std::memcpy( static_cast< std::uint8_t* >( locked.pBits ) + row * locked.Pitch,
+				             picture.m_pixels.data( ) + row * row_bytes, row_bytes );
+
+			texture->UnlockRect( 0 );
+
+			return texture;
+		}
+
 		// RmlUi's vertices into a locked buffer, in the device's format.
 		void copy_vertices( Rml::Span< const Rml::Vertex > vertices, ui_vertex_t* target ) noexcept {
 			for( const Rml::Vertex& vertex : vertices ) {
@@ -615,9 +642,13 @@ namespace p2sr {
 		image_t image;
 		bool    nearest{ };
 		if( find_ui_image( source.c_str( ), image, &nearest ) ) {
-			texture_dimensions               = { image.m_width, image.m_height };
+			texture_dimensions = { image.m_shown_width ? image.m_shown_width : image.m_width, image.m_height };
+
+			if( image.m_dxt1 )
+				return m_device ? reinterpret_cast< Rml::TextureHandle >( create_block_texture( m_device, image ) ) : 0;
+
 			const Rml::TextureHandle texture = GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) },
-			                                                    texture_dimensions );
+			                                                    { image.m_width, image.m_height } );
 
 			return texture && nearest ? texture | nearest_bit : texture;
 		}

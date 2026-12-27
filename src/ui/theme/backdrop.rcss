@@ -3,6 +3,7 @@
    ground. A chamber's was blurred when it was made (scripts/chamber_images.py),
    a workshop map's when it was loaded, and its light parts were dimmed
    (features/workshop/map_picture.h).
+   The main menu shows the game's own pictures instead (features/menus/game_pictures.h).
    features/menus/chamber_backdrop.h drives it through the model values
    backdrop_a / _b, backdrop_front and
    backdrop_motion_a / _b. A screen links this file and puts the backdrop
@@ -15,7 +16,7 @@
 	</div>
 
    The picture stays open in its middle; the fades darken it only where text sits: a list at the
-   left, a panel at the right, and in the main menu the two bottom corners (.backdrop-corner-left / -right). The
+   left, a panel at the right, and in the main menu three corners (.backdrop-corner-left / -right / -top). The
    shade shows only over a picture. The pause menu has no backdrop: it shows
    the paused game. .backdrop.instant
    switches without a crossfade (the loading screen). The main
@@ -107,6 +108,17 @@
 	width: 54%;
 	height: 70%;
 	decorator: image( fades/corner.tga flip-horizontal fill );
+}
+
+/* behind the switches at the top right. */
+.backdrop-corner-top {
+	position: absolute;
+	right: 0dp;
+	top: 0dp;
+	width: 44%;
+	height: 26%;
+	decorator: image( fades/corner.tga rotate-180 fill );
+	image-color: #070A0C;
 }
 
 /* the main menu: a long crossfade, and a picture a little larger than the

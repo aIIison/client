@@ -193,15 +193,23 @@ namespace p2sr::tests {
 		    partner_play_tests,
 		};
 
-		// runs every test with the wanted text in its name ("" for all) and prints its result. true when all passed.
-		bool run_all( const char* wanted ) {
-			bool passed = true;
+		// one of several equal shares of the tests, so programs side by side run them all.
+		struct share_t {
+			unsigned m_number{ 1 };
+			unsigned m_of{ 1 };
+		};
+
+		// runs every test of the share with the wanted text in its name ("" for all) and prints its result. true when all
+		// passed.
+		bool run_all( const char* wanted, share_t share ) {
+			bool     passed = true;
+			unsigned place{ };
 
 			for( const auto area : areas ) {
 				const test_table_t table = area( );
 				for( std::size_t i = 0; i < table.m_count; ++i ) {
 					const test_t& test = table.m_tests[ i ];
-					if( !std::strstr( test.m_name, wanted ) )
+					if( !std::strstr( test.m_name, wanted ) || place++ % share.m_of != share.m_number - 1 )
 						continue;
 
 					const bool holds = test.m_run( );
@@ -223,7 +231,16 @@ namespace p2sr::tests {
 	}
 }
 
-// p2sr_tests [text]: only the tests with that text in their name.
+// p2sr_tests [text]: only the tests with that text in their name. p2sr_tests 2/4: the second quarter of them all.
 int main( int count, char** arguments ) {
-	return p2sr::tests::run_all( count > 1 ? arguments[ 1 ] : "" ) ? 0 : 1;
+	const char*           wanted = count > 1 ? arguments[ 1 ] : "";
+	p2sr::tests::share_t share;
+
+	const bool shared = std::sscanf( wanted, "%u/%u", &share.m_number, &share.m_of ) == 2;
+	if( shared && ( share.m_number == 0 || share.m_number > share.m_of ) ) {
+		std::printf( "there is no share %s\n", wanted );
+		return 1;
+	}
+
+	return p2sr::tests::run_all( shared ? "" : wanted, share ) ? 0 : 1;
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "chamber_backdrop.h"
+#include "game_pictures.h"
 #include "config.h"
 #include "coop/invite_card.h"
 #include "events.h"
@@ -79,7 +80,7 @@ namespace p2sr::menu {
 		// state, not a choice: the '.' keeps it off the Settings screen.
 		static constexpr const char* last_chamber_setting = "menu.last_chamber";
 
-		// the config setting that cycles the chamber pictures behind the
+		// the config setting that cycles the pictures behind the
 		// menu; off shows one still picture.
 		static constexpr const char* cycle_pictures_setting = "menu_cycle_pictures";
 
@@ -103,6 +104,9 @@ namespace p2sr::menu {
 
 			// the player's standing beside Continue, asked for again when the menu opens; null: it stays as it is.
 			PlayerCard* m_player_card{ };
+
+			// the game's own pictures behind the menu; null, or none of them there: the chambers'.
+			GamePictures* m_pictures{ };
 		};
 
 		MenuScreen( ) = default;
@@ -157,7 +161,7 @@ namespace p2sr::menu {
 			return m_view;
 		}
 
-		// the chamber pictures behind the menu.
+		// the pictures behind the menu.
 		const ChamberBackdrop& backdrop( ) const noexcept {
 			return m_backdrop;
 		}

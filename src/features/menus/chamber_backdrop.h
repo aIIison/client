@@ -11,6 +11,8 @@
 // crossfade when it changes, and on the main menu they drift and cycle. a screen binds it to its model, puts
 // theme/backdrop.rcss's markup first in its body and calls tick from its frame listener.
 namespace p2sr {
+	class GamePictures;
+
 	// where a chamber's picture is, as documents load it
 	// ("/p2sr/theme/chambers/47458.jpg"); false and empty for a map without one.
 	bool chamber_picture( const char* map, char* buffer, std::size_t size ) noexcept;
@@ -40,10 +42,10 @@ namespace p2sr {
 		// true: publish.
 		bool clear( );
 
-		// the main menu: every chamber in an order shuffled from seed, the first one first when it has a picture.
-		// cycle moves on every slide_seconds and lets each picture drift; without it the first picture stays still.
-		// true: publish.
-		bool start_slideshow( const char* first, std::uint32_t seed, bool cycle );
+		// the main menu: the game's own pictures, or without those every chamber in an order shuffled from seed, the
+		// first one first when it has a picture. cycle moves on every slide_seconds and lets each picture drift; without
+		// it the first picture stays still. true: publish.
+		bool start_slideshow( const char* first, std::uint32_t seed, bool cycle, GamePictures* pictures = nullptr );
 
 		// ends the slideshow and the drift (the screen closes). true: publish.
 		bool stop( );
@@ -86,7 +88,7 @@ namespace p2sr {
 		// puts the picture on the back layer and brings it to the front; false when
 		// it already shows, unless force.
 		bool        apply( const char* picture, bool force );
-		const char* next_slide( ) noexcept;
+		const char* next_slide( );
 		void        shuffle( std::uint32_t seed ) noexcept;
 		void        lead_with( const char* map ) noexcept;
 
@@ -101,7 +103,8 @@ namespace p2sr {
 		bool  m_has_pending{ };
 		float m_quiet{ settle_seconds };  // since the selection last changed
 
-		// the slideshow: indexes into cm_maps.
+		// the slideshow: the game's pictures, and indexes into cm_maps.
+		GamePictures*                            m_pictures{ };
 		std::array< std::uint8_t, cm_map_count > m_order{ };
 		std::size_t                              m_next{ };
 		float                                    m_slide{ };

@@ -26,6 +26,10 @@ namespace p2sr {
 	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba,
 	                   bool nearest = false );
 
+	// the same for a whole picture as the renderer wants it: premultiplied, or a game texture's blocks. for a background,
+	// so any side a texture may have.
+	bool add_ui_image( const char* name, image_t picture );
+
 	// drop the picture, and the texture the renderer made of it.
 	void remove_ui_image( const char* name );
 

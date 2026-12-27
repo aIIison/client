@@ -85,8 +85,8 @@ namespace p2sr::menu {
 
 		// the pictures behind the menu.
 		m_cycle_pictures = find_or_add( config,
-		                                { cycle_pictures_setting, "client", "Menu", "Moving chamber pictures",
-		                                  "Behind the main menu.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+		                                { cycle_pictures_setting, "client", "Menu", "Moving background",
+		                                  "The pictures behind the main menu drift and change.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 
 		// the first start's import offer shows once.
 		m_import_offered =
@@ -200,13 +200,13 @@ namespace p2sr::menu {
 		refresh( );
 		m_confirm_quit = false;
 
-		// the pictures start at the Continue card's chamber, then go on in a
-		// new order every time the menu comes back.
+		// the menu comes back with another picture each time. without the game's, the chambers start at the last one played.
 		const Config* config = m_sources.m_config;
 		const bool    cycle  = !config || m_cycle_pictures == invalid_setting || config->toggle( m_cycle_pictures );
 
 		if( m_backdrop.start_slideshow( m_view.m_has_continue ? m_view.m_continue_map : "",
-		                                static_cast< std::uint32_t >( m_sources.m_unix_time( ) ), cycle ) )
+		                                static_cast< std::uint32_t >( m_sources.m_unix_time( ) ), cycle,
+		                                m_sources.m_pictures ) )
 			publish( );
 
 		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );

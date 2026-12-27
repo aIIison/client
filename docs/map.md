@@ -283,6 +283,9 @@ Behind the page lies the marked map's picture, blurred and with its light parts 
 `thumb<item>.jpg` beside the map once as the load starts (`LoadingScreen::show_picture`). A map without a picture has a
 chamber's in both places. `ChamberBackdrop` crossfades them like the chambers' pictures.
 
+Behind the main menu, `GamePictures` shows the game's own menu and loading pictures. A worker reads them from the game's
+`pak01` one ahead, and the renderer hands their DXT1 blocks to the graphics card as they are (`ui_vtf.cpp`).
+
 `LocalMaps` (`local_maps.cpp`) knows the workshop maps on this PC, for one player and for two. Its worker reads
 `maps/workshop/` in the game's folder and in `<user data>/workshop/` whenever the page asks for a list, and reads each new map's
 entities once to tell coop maps. Names and authors come from Steam and stay in `<user data>/workshop/index.json`.

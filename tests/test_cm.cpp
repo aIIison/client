@@ -5,8 +5,11 @@
 #include "config.h"
 #include "events.h"
 #include "menus/chamber_backdrop.h"
+#include "menus/game_pictures.h"
 #include "menus/menu_screen.h"
+#include "modpacks/vpk.h"
 #include "render/ui_image.h"
+#include "render/ui_images.h"
 #include "run/attempts.h"
 #include "run/timer.h"
 #include "screen_input.h"
@@ -15,12 +18,14 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "vtf/vtf.h"
 
 #include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -182,7 +187,7 @@ namespace p2sr::tests {
 			events.dispatch( cm_timer_start_event_t{ 200 } );
 			events.dispatch( cm_timer_stop_event_t{ 800, 600, true } );
 			cm::build_detail( store.m_store, &session, false, 1, { nullptr, nullptr, nullptr }, detail );
-			const bool played = text_is( detail.m_session, "This session 1 / 2 \xC2\xB7 50% \xC2\xB7 best 10.00" ) &&
+			const bool played = text_is( detail.m_session, "This session 1 of 2 \xC2\xB7 best 10.00" ) &&
 			                    text_is( detail.m_rank, dash ) && text_is( detail.m_gap, dash ) && !detail.m_has_gap;
 
 			// a chamber never played, and no chamber.
@@ -669,6 +674,81 @@ namespace p2sr::tests {
 			return first && quick && settled && plain && started && unique && drifts && run_time && stopped && still;
 		}
 
+		// the game's pack with two of its pictures, a broken one between them, and a file that is none.
+		bool write_game_pack( const TempFolder& folder ) {
+			sdk::VTFFileHeaderV7_2_t header{ };
+			std::memcpy( header.fileTypeString, "VTF", 4 );
+			header.width       = 4;
+			header.height      = 4;
+			header.numFrames   = 1;
+			header.imageFormat = sdk::IMAGE_FORMAT_DXT1;
+			const std::string picture = std::string{ reinterpret_cast< const char* >( &header ), sizeof( header ) } +
+			                            std::string( 8, 'p' );
+
+			constexpr const char* names[]{ "materials/vgui/backgrounds/background01_widescreen.vtf",
+				                           "materials/vgui/loading_screens/loadingscreen_a2_1_widescreen.vtf",
+				                           "materials/vgui/loading_screens/loadingscreen_coop_1_widescreen.vtf",
+				                           "materials/vgui/backgrounds/background01.vtf" };
+
+			std::vector< modpacks::vpk_file_t > files;
+			std::string                         archive;
+
+			for( const char* name : names ) {
+				const std::string bytes = files.size( ) == 1 ? std::string( picture.size( ), 'x' ) : picture;
+
+				modpacks::vpk_file_t file{ };
+				file.m_path   = name;
+				file.m_size   = static_cast< std::uint32_t >( bytes.size( ) );
+				file.m_offset = static_cast< std::uint32_t >( archive.size( ) );
+				files.push_back( file );
+				archive += bytes;
+			}
+
+			return write_file( folder.file( "pak01_dir.vpk" ), modpacks::write_vpk_directory( files ) ) &&
+			       write_file( folder.file( "pak01_000.vpk" ), archive );
+		}
+
+		// the main menu shows the game's own pictures one after the other and passes over one it can't read. a game without
+		// them leaves the chambers'.
+		bool test_game_pictures( ) {
+			TempFolder folder{ "game_pictures" };
+			if( !write_game_pack( folder ) )
+				return false;
+
+			const std::size_t kept = ui_image_count( );
+			GamePictures      pictures;
+			const bool        nothing = text_is( pictures.next( ), "" ) && text_is( pictures.shown( ), "" );
+			pictures.start( folder.path( ), 3 );
+			pictures.wait( );
+
+			ChamberBackdrop backdrop;
+			const bool      first = backdrop.start_slideshow( "sp_a1_intro3", 7u, true, &pictures ) &&
+			                   run_time_source( backdrop.shown( ) ) && text_is( backdrop.shown( ), pictures.shown( ) );
+
+			image_t    image;
+			const bool wide = find_ui_image( pictures.shown( ), image ) && image.m_dxt1 && image.m_shown_width == 7;
+
+			// each slide is another one, and only the last three are kept.
+			bool        moves = true;
+			std::string before{ backdrop.shown( ) };
+			for( int slide = 0; slide < 5; ++slide ) {
+				pictures.wait( );
+				moves  = backdrop.tick( ChamberBackdrop::slide_seconds ) && before != backdrop.shown( ) && moves;
+				before = backdrop.shown( );
+			}
+
+			const bool few = ui_image_count( ) == kept + 3 && find_ui_image( pictures.shown( ), image );
+
+			GamePictures missing;
+			missing.start( folder.file( "nowhere" ), 3 );
+			missing.wait( );
+			ChamberBackdrop chambers;
+			const bool      fallback = chambers.start_slideshow( "sp_a1_intro3", 7u, true, &missing ) &&
+			                      text_is( chambers.shown( ), "sp_a1_intro3" );
+
+			return nothing && first && wide && moves && few && fallback;
+		}
+
 		// the choice is hidden without a timer; with one a press applies.
 		bool compare_row_picks( cm::CmScreen& screen, Events& events, Config& config, cm_store_t& store,
 		                        timer::Timer& timer ) {
@@ -917,6 +997,7 @@ namespace p2sr::tests {
 		    { "chamber panel", test_chamber_panel },
 		    { "chamber pictures", test_chamber_pictures },
 		    { "chamber backdrop", test_chamber_backdrop },
+		    { "game pictures", test_game_pictures },
 		    { "cm rows", test_cm_rows },
 		    { "cm chapters", test_cm_chapters },
 		    { "cm detail", test_cm_detail },
