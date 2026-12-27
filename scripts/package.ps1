@@ -15,6 +15,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib/dxvk.ps1')
 . (Join-Path $PSScriptRoot 'lib/inno.ps1')
 . (Join-Path $PSScriptRoot 'lib/run_saves.ps1')
+. (Join-Path $PSScriptRoot 'lib/startup_film.ps1')
 
 $platform = if ($IsLinux) { 'linux-x86' } else { 'win32' }
 $boot = if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' }
@@ -59,11 +60,11 @@ foreach ($folder in 'ui', 'triggers', 'mods', 'viewsnaps') {
     if (-not (Test-Path -LiteralPath $source)) { throw "$folder was not found in $BuildDirectory; run scripts/build.ps1 first." }
     Copy-Item -LiteralPath $source -Destination (Join-Path $stage $folder) -Recurse -Force
 }
-# the startup film, when the build has one: its player and what it plays.
-if (Test-Path -LiteralPath (Join-Path $BuildDirectory 'splash/film.mp4')) {
-    foreach ($name in 'p2sr_splash.exe', 'splash') {
-        Copy-Item -LiteralPath (Join-Path $BuildDirectory $name) -Destination (Join-Path $stage $name) -Recurse -Force
-    }
+# the startup film and its player, on the systems that have one.
+$player = Join-Path $BuildDirectory 'p2sr_splash.exe'
+if (Test-Path -LiteralPath $player) {
+    Copy-Item -LiteralPath $player -Destination $stage -Force
+    Copy-BundledStartupFilm -Repository $repo -ClientFolder $stage
 }
 # the newer DXVK the Newer DXVK setting loads (#383), with its license.
 Copy-BundledDxvk -Repository $repo -ClientFolder $stage

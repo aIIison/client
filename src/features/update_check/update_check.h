@@ -49,7 +49,8 @@ namespace p2sr::update_check {
 	inline constexpr const char* signature_name{ "SHA256SUMS.txt.sig" };
 	inline constexpr const char* signature_prefix{ "p2sr-update-v1 " };
 
-	// the largest package the client downloads; a release package is ~10 MB.
+	// the largest package the client downloads; a release package is ~75 MB, most of it the startup film. clients that
+	// players already have stop at the same size.
 	inline constexpr std::size_t max_package{ 128 * 1024 * 1024 };
 
 	// one OS's release package: p2sr-client-<version>-<platform><extension>.

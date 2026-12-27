@@ -191,6 +191,19 @@ if ($source -ne $target) {
             Write-Warning "The run saves weren't added: $_"
         }
     }
+    # nor the startup film. without it the build still installs, and the boot screen shows.
+    $filmScript = Join-Path $PSScriptRoot 'lib/startup_film.ps1'
+    $filmMissing = (Test-Path -LiteralPath (Join-Path $source 'p2sr_splash.exe')) -and -not (Test-Path -LiteralPath (Join-Path $source 'splash'))
+    if ($filmMissing -and (Test-Path -LiteralPath $filmScript)) {
+        . $filmScript
+        try {
+            Copy-BundledStartupFilm -Repository $repo -ClientFolder $target
+        } catch {
+            # an older install's film doesn't fit this player.
+            Remove-Item -LiteralPath (Join-Path $target 'splash') -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Warning "The startup film wasn't added: $_"
+        }
+    }
 }
 # the installer stays with the client, for updating its shortcuts and for
 # uninstalling: install.ps1 on Windows (Uninstall.cmd runs it), install.sh on Linux.
