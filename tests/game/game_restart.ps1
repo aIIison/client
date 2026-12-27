@@ -318,6 +318,11 @@ foreach ($name in $restarted) {
                 ([int]$matches[1] + [int]$matches[2] - [int]$matches[3]) % 60 -notin 39..42
             })
         if ($cut.Count) { Write-Host "FAIL: the startup film ended early: $($cut -join '; ')"; $failures++ }
+
+        # a restart's says what it changes, the first start's has nothing to say.
+        if ($shown[0] -notmatch 'without text' -or @($shown | Select-Object -Skip 1) -notmatch 'with its text') {
+            Write-Host "FAIL: the startup film's text is wrong: $($shown -join '; ')"; $failures++
+        }
     } elseif (-not $missing.Count -and $bar -ge 13) {
         Write-Host "ok: ${name}: the cover showed, and the boot screen's bar went on from it at $bar%"
     } else {

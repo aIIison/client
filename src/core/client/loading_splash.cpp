@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "core_start.h"
 #include "find_or_add.h"
+#include "game_part.h"
 #include "loading/startup_film.h"
 #include "menus_part.h"
 #include "splash.h"
@@ -33,7 +34,7 @@ namespace p2sr {
 
 		m_film_volume = find_or_add( m_client->config( ),
 		                             { startup_film::volume_setting, "client", "Menu", "Startup film volume",
-		                               "In percent. 0 is silent.", setting_type_t::integer,
+		                               "How loud the film at the start is, on top of the master volume.", setting_type_t::integer,
 		                               static_cast< double >( startup_film::default_volume ), 0.0, 100.0, nullptr } );
 
 		// the boot step or the game before this one started it.
@@ -54,8 +55,12 @@ namespace p2sr {
 		if( m_film_volume == invalid_setting || !startup_film::plays( m_client->test_mode( ) ) )
 			return false;
 
-		const std::int32_t volume = m_client->config( ).integer( m_film_volume );
-		if( !os::start_splash( Client::core_folder( ), m_client->user_data( ), volume ) )
+		float master = 1.0f;
+		m_client->game( ).variable_value( startup_film::master_volume, master );
+
+		const std::int32_t volume  = startup_film::heard_volume( m_client->config( ).integer( m_film_volume ), master );
+		const char* const  caption = switching_caption( m_switch_instant );
+		if( !os::start_splash( Client::core_folder( ), m_client->user_data( ), volume, caption ) )
 			return false;
 
 		m_client->run_command( mute_command );

@@ -1,9 +1,15 @@
+#include "caption.h"
 #include "film.h"
 #include "loading/startup_film.h"
+#include "test_support.h"
 #include "tests.h"
 #include "user_data.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace p2sr::tests {
 	namespace {
@@ -150,10 +156,59 @@ namespace p2sr::tests {
 			return steps && again && late;
 		}
 
+		// a restart's text comes softly, breathes without ever going away, and is gone before the logo stands.
+		bool test_film_text( ) {
+			float least = 1.0f;
+			float most  = 0.0f;
+			float last  = 0.0f;
+			bool  soft  = true;
+
+			for( std::int32_t number = 0; number < 600; ++number ) {
+				const float shown = splash::caption_shown( { part_t::fall, number % 100, 100, 0, number } );
+				soft              = soft && std::abs( shown - last ) < 0.04f;
+				last              = shown;
+
+				if( number >= 60 ) {
+					least = std::min( least, shown );
+					most  = std::max( most, shown );
+				}
+			}
+
+			const float leaving = splash::caption_shown( { part_t::gather, 0, 72, 0, 600 } );
+			const float gone    = splash::caption_shown( { part_t::gather, 24, 72, 0, 624 } );
+			const float hit     = splash::caption_shown( { part_t::hit, 0, 150, 0, 672 } );
+
+			return soft && splash::caption_shown( { part_t::fall, 0, 120 } ) == 0.0f && least > 0.4f && most < 0.9f &&
+			       most > least + 0.3f && leaving > 0.4f && gone == 0.0f && hit == 0.0f;
+		}
+
+		// it is as sharp as the window is large, with room for its shadow, and just isn't there without its font.
+		bool test_film_text_picture( ) {
+			const std::string font  = fixture_path( "../src/ui/theme/fonts/Inter-Medium.ttf" );
+			const image_t     small = splash::draw_caption( font, "Enabling\xE2\x80\xA6", 720 );
+			const image_t     large = splash::draw_caption( font, "Enabling\xE2\x80\xA6", 1440 );
+			const image_t     none  = splash::draw_caption( "no such font", "Enabling", 720 );
+
+			std::uint8_t brightest = 0;
+			for( std::size_t pixel = 0; pixel < large.m_pixels.size( ); pixel += 4 )
+				brightest = std::max( brightest, large.m_pixels[ pixel ] );
+
+			return large.m_width > small.m_width * 3 / 2 && large.m_height == small.m_height * 27 / 13 &&
+			       brightest > 200 && large.m_pixels[ 3 ] == 0 && none.m_pixels.empty( );
+		}
+
 		bool test_film_volume( ) {
-			return startup_film::read_volume( "" ) == 70 &&
-			       startup_film::read_volume( "version = 1\n\nstartup_film_volume = 15\n" ) == 15 &&
-			       startup_film::read_volume( "version = 1\n\nstartup_film_volume = 900\n" ) == 100;
+			return startup_film::read_volume( "", "" ) == 70 &&
+			       startup_film::read_volume( "version = 1\n\nstartup_film_volume = 15\n", "" ) == 15 &&
+			       startup_film::read_volume( "version = 1\n\nstartup_film_volume = 900\n", "" ) == 100;
+		}
+
+		// the program squares it: half the strength of the game's sounds is half of the film's too.
+		bool test_film_master_volume( ) {
+			const std::string config = "bind \"w\" \"+forward\"\nsnd_musicvolume \"0.000000\"\nvolume \".25\"\n";
+			return startup_film::read_volume( "", config ) == 35 && startup_film::read_volume( "", "volume \"0\"" ) == 0 &&
+			       startup_film::heard_volume( 100, 0.25f ) == 50 && startup_film::heard_volume( 70, 1.0f ) == 70 &&
+			       startup_film::heard_volume( 70, 9.0f ) == 70;
 		}
 
 		// a player always has it, a test run only when it asks.
@@ -175,7 +230,10 @@ namespace p2sr::tests {
 		    { "startup film sound", test_film_sound },
 		    { "startup film end", test_film_end },
 		    { "startup film clock", test_film_clock },
+		    { "startup film text", test_film_text },
+		    { "startup film text picture", test_film_text_picture },
 		    { "startup film volume", test_film_volume },
+		    { "startup film master volume", test_film_master_volume },
 		    { "startup film plays", test_film_plays },
 		};
 	}

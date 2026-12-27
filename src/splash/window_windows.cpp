@@ -6,6 +6,8 @@
 #include <dxgi1_3.h>
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <iterator>
 
@@ -194,16 +196,21 @@ namespace p2sr::splash {
 		m_swap_chain->SetMaximumFrameLatency( 1 );
 		m_next_draw = m_swap_chain->GetFrameLatencyWaitableObject( );
 
+		com_ptr< IDCompositionVisual > all;
 		if( FAILED( DCompositionCreateDevice( dxgi_device.Get( ), IID_PPV_ARGS( &m_composition ) ) ) ||
 		    FAILED( m_composition->CreateTargetForHwnd( m_window, TRUE, &m_composition_target ) ) ||
-		    FAILED( m_composition->CreateVisual( &m_visual ) ) )
+		    FAILED( m_composition->CreateVisual( &all ) ) || FAILED( m_composition->CreateVisual( &m_visual ) ) )
 			return false;
 
 		m_visual->SetContent( m_swap_chain.Get( ) );
 		m_visual->SetBitmapInterpolationMode( DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR );
-		m_composition_target->SetRoot( m_visual.Get( ) );
-		fit( );
+		all->AddVisual( m_visual.Get( ), FALSE, nullptr );
+		m_composition_target->SetRoot( all.Get( ) );
 
+		if( !m_options.m_caption.empty( ) )
+			make_caption( all.Get( ) );
+
+		fit( );
 		return true;
 	}
 
@@ -222,6 +229,70 @@ namespace p2sr::splash {
 		matrix._31 = ( static_cast< float >( client.right ) - scale * picture_width ) / 2.0f;
 		matrix._32 = ( static_cast< float >( client.bottom ) - scale * picture_height ) / 2.0f;
 		m_visual->SetTransform( matrix );
+		m_composition->Commit( );
+
+		// it takes a few pictures' time, and doesn't show before that anyway.
+		if( m_caption )
+			m_caption_picture = std::async( std::launch::async, &draw_caption, m_options.m_font_file, m_options.m_caption,
+			                                static_cast< std::int32_t >( client.bottom ) );
+	}
+
+	// -- the text --
+
+	// above the film, and not to be seen yet. without one the film plays as always.
+	void Window::make_caption( IDCompositionVisual* all ) {
+		if( FAILED( m_composition->CreateEffectGroup( &m_caption_look ) ) ||
+		    FAILED( m_composition->CreateVisual( &m_caption ) ) )
+			return;
+
+		m_caption_look->SetOpacity( 0.0f );
+		m_caption->SetEffect( m_caption_look.Get( ) );
+		all->AddVisual( m_caption.Get( ), TRUE, m_visual.Get( ) );
+	}
+
+	// once its picture is drawn. show_caption( ) brings it to the screen.
+	void Window::place_caption( ) {
+		if( !m_caption_picture.valid( ) ||
+		    m_caption_picture.wait_for( std::chrono::seconds{ 0 } ) != std::future_status::ready )
+			return;
+
+		const image_t picture = m_caption_picture.get( );
+		const auto    width   = static_cast< UINT >( picture.m_width );
+		const auto    height  = static_cast< UINT >( picture.m_height );
+
+		com_ptr< IDCompositionSurface > surface;
+		com_ptr< ID3D11Texture2D >      texture;
+		POINT                           place{ };
+
+		if( picture.m_pixels.empty( ) ||
+		    FAILED( m_composition->CreateSurface( width, height, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED,
+		                                          &surface ) ) ||
+		    FAILED( surface->BeginDraw( nullptr, IID_PPV_ARGS( &texture ), &place ) ) )
+			return;
+
+		const auto      left = static_cast< UINT >( place.x );
+		const auto      top  = static_cast< UINT >( place.y );
+		const D3D11_BOX box{ left, top, 0, left + width, top + height, 1 };
+		m_context->UpdateSubresource( texture.Get( ), 0, &box, picture.m_pixels.data( ), width * 4, 0 );
+		surface->EndDraw( );
+
+		// on whole pixels, so that it stays sharp.
+		RECT client{ };
+		GetClientRect( m_window, &client );
+		const float middle = static_cast< float >( client.bottom ) * caption_height;
+
+		m_caption->SetContent( surface.Get( ) );
+		m_caption->SetOffsetX( static_cast< float >( ( client.right - picture.m_width ) / 2 ) );
+		m_caption->SetOffsetY( std::round( middle - static_cast< float >( picture.m_height ) / 2.0f ) );
+		m_numbers.m_captioned = true;
+	}
+
+	void Window::show_caption( float shown ) {
+		if( !m_caption || shown == m_caption_shown )
+			return;
+
+		m_caption_shown = shown;
+		m_caption_look->SetOpacity( shown );
 		m_composition->Commit( );
 	}
 
@@ -309,6 +380,8 @@ namespace p2sr::splash {
 		}
 
 		draw_picture( *picture, opacity( now ) * left_of( picture->m_step ) );
+		place_caption( );
+		show_caption( caption_shown( picture->m_step ) );
 	}
 
 	void Window::draw_picture( const picture_t& picture, float shown ) {

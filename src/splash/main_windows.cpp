@@ -1,4 +1,5 @@
 #include "player_windows.h"
+#include "text_windows.h"
 #include "window_windows.h"
 
 #include <mfapi.h>
@@ -11,7 +12,7 @@
 
 // p2sr_splash.exe: the startup film, in a program of its own, so that a loading game never holds it up. p2sr.exe starts
 // it, and so does a game before it restarts itself (os/splash.h):
-//   p2sr_splash.exe <the film's folder> <the user data folder> <volume, 0 to 100> <the game's process>
+//   p2sr_splash.exe <the film's folder> <the user data folder> <volume, 0 to 100> <the game's process> <a text or "">
 namespace p2sr::splash {
 	namespace {
 		struct options_t {
@@ -19,12 +20,13 @@ namespace p2sr::splash {
 			std::wstring m_data;
 			float        m_volume{ };
 			DWORD        m_game{ };
+			std::wstring m_caption;
 		};
 
 		bool read_options( options_t& options ) {
 			int             count{ };
 			wchar_t** const arguments = CommandLineToArgvW( GetCommandLineW( ), &count );
-			if( !arguments || count != 5 )
+			if( !arguments || count != 6 )
 				return false;
 
 			options.m_film = arguments[ 1 ];
@@ -34,6 +36,7 @@ namespace p2sr::splash {
 			const float volume = static_cast< float >( std::clamp( _wtoi( arguments[ 3 ] ), 0, 100 ) ) / 100.0f;
 			options.m_volume   = volume * volume;
 			options.m_game     = std::wcstoul( arguments[ 4 ], nullptr, 10 );
+			options.m_caption  = arguments[ 5 ];
 			LocalFree( arguments );
 
 			return options.m_game != 0;
@@ -68,6 +71,8 @@ namespace p2sr::splash {
 			window_options_t place{ };
 			place.m_place_file = options.m_data + L"\\cache\\splash_place";
 			place.m_game       = options.m_game;
+			place.m_caption    = os::to_utf8( options.m_caption );
+			place.m_font_file  = os::to_utf8( options.m_film ) + "/../ui/theme/fonts/Inter-Medium.ttf";
 			if( !window.open( place ) )
 				return "no film: its window couldn't be opened";
 
@@ -78,10 +83,11 @@ namespace p2sr::splash {
 			char                     line[ 200 ];
 			std::snprintf( line, sizeof( line ),
 			               "on screen after %llu ms; %d pictures shown, %d skipped, left at %d; longest gap %.1f ms; decoded %s, "
-			               "paced by %s",
+			               "paced by %s; %s",
 			               ready - started, numbers.m_shown, numbers.m_skipped, numbers.m_left, numbers.m_longest,
 			               player.on_graphics_card( ) ? "on the graphics card" : "on the processor",
-			               numbers.m_composed ? "the screen" : "the clock" );
+			               numbers.m_composed ? "the screen" : "the clock",
+			               numbers.m_captioned ? "with its text" : "without text" );
 
 			return line;
 		}

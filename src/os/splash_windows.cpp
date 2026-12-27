@@ -61,7 +61,8 @@ namespace p2sr::os {
 		return true;
 	}
 
-	bool start_splash( const std::string& client_folder, const std::string& user_data, std::int32_t volume ) {
+	bool start_splash( const std::string& client_folder, const std::string& user_data, std::int32_t volume,
+	                   const std::string& caption ) {
 		if( !splash_installed( client_folder ) )
 			return false;
 
@@ -69,7 +70,8 @@ namespace p2sr::os {
 		const std::wstring film    = to_wide( client_folder ) + L"\\splash";
 
 		const std::wstring command_line = L"\"" + program + L"\" \"" + film + L"\" \"" + to_wide( user_data ) + L"\" " +
-		                                  std::to_wstring( volume ) + L" " + std::to_wstring( GetCurrentProcessId( ) );
+		                                  std::to_wstring( volume ) + L" " + std::to_wstring( GetCurrentProcessId( ) ) +
+		                                  L" \"" + to_wide( caption ) + L"\"";
 
 		// Steam's overlay is the game's: its messages would show in the film.
 		SetEnvironmentVariableW( L"SteamNoOverlayUIDrawing", L"1" );

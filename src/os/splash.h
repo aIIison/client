@@ -10,8 +10,10 @@ namespace p2sr::os {
 	// whether the film's program and its files are next to the client's.
 	bool splash_installed( const std::string& client_folder );
 
-	// starts the film for this process's game. volume is in percent. false when it isn't installed or can't start.
-	bool start_splash( const std::string& client_folder, const std::string& user_data, std::int32_t volume );
+	// starts the film for this process's game. volume is in percent, caption a line of text low on the film, without
+	// quotation marks, or empty. false when it isn't installed or can't start.
+	bool start_splash( const std::string& client_folder, const std::string& user_data, std::int32_t volume,
+	                   const std::string& caption );
 
 	// whether a film plays for this game. one that isn't on screen yet does.
 	bool splash_plays( );

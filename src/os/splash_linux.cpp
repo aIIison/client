@@ -6,7 +6,7 @@ namespace p2sr::os {
 		return false;
 	}
 
-	bool start_splash( const std::string&, const std::string&, std::int32_t ) {
+	bool start_splash( const std::string&, const std::string&, std::int32_t, const std::string& ) {
 		return false;
 	}
 

@@ -143,8 +143,8 @@ target_link_libraries(p2sr_core_lib PRIVATE sqlite3)
 # the UI (task 1.2): RmlUi, and DXVK-native's <d3d9.h> on Linux. public, so
 # ui_sandbox and the tests include the UI headers the same way.
 target_link_libraries(p2sr_core_lib PUBLIC rmlui dxvk_native_headers)
-# the world overlay's labels (#388) rasterise the theme's font with the
-# FreeType RmlUi uses.
+# the world overlay's labels (#388) and the startup film's text rasterise the
+# theme's font with the FreeType RmlUi uses.
 target_link_libraries(p2sr_core_lib PRIVATE freetype)
 # PNG pictures and progressive JPEGs (ui_png.cpp): stb_image.
 target_link_libraries(p2sr_core_lib PRIVATE stb_image)
@@ -195,7 +195,7 @@ if(WIN32)
   set_target_properties(p2sr_splash PROPERTIES WIN32_EXECUTABLE ON)
   target_compile_options(p2sr_splash PRIVATE /guard:cf)
   target_link_options(p2sr_splash PRIVATE /guard:cf)
-  target_link_libraries(p2sr_splash PRIVATE d3d11 dcomp dxgi mf mfplat mfreadwrite mfuuid xaudio2)
+  target_link_libraries(p2sr_splash PRIVATE freetype d3d11 dcomp dxgi mf mfplat mfreadwrite mfuuid xaudio2)
   target_sources(p2sr_splash PRIVATE src/boot/p2sr.rc)
 endif()
 

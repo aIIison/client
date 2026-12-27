@@ -52,7 +52,7 @@ namespace p2sr {
 	// each pixel is the mean of what it covers, or of an even share of that in a much larger picture.
 	image_t scaled_to_fill( const image_t& picture, std::int32_t width, std::int32_t height );
 
-	// the picture softened: three box blurs that each take radius pixels to every side, which together look like a
+	// the picture softened (ui_blur.cpp): three box blurs that each take radius pixels to every side, which together look like a
 	// Gaussian one. its cost grows with the pixels and the radius, so shrink a large picture first.
 	image_t blurred( image_t picture, std::int32_t radius );
 
