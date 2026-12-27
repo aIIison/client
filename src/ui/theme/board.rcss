@@ -86,8 +86,10 @@
 	align-items: baseline;
 }
 
+/* as wide as "1:02.37", and a longer time takes what it needs: no empty strip between it and the buttons. */
 .board-row .list-time {
-	flex-basis: 80dp;
+	flex-basis: auto;
+	min-width: 62dp;
 }
 
 /* room for "#9999". */
@@ -170,7 +172,7 @@
 }
 
 .board-row.coop .list-time {
-	flex-basis: 56dp;
+	min-width: 56dp;
 }
 
 /* a runner's Steam picture: a neutral square, in the player's

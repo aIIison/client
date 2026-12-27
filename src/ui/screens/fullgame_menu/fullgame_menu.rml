@@ -51,9 +51,9 @@
 			line-height: 46dp;
 		}
 
-		/* a full game time ("1:02:03.45") is wider than a chamber's. */
+		/* a full game time ("59:01.60") is wider than a chamber's. */
 		.board-row .list-time {
-			flex-basis: 92dp;
+			min-width: 74dp;
 		}
 
 		/* when it was run. */
