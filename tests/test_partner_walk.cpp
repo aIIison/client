@@ -487,10 +487,6 @@ namespace p2sr::tests {
 
 		// ---- cut short -----------------------------------------------------------------------
 
-		bool shown_after( walk_rig_t& rig, const char* what ) {
-			return expect( rig.m_shown && rig.phase( ) == way_phase_t::none, what );
-		}
-
 		// it comes to a phase of its way; changes: something shuts on its walk, so it fades.
 		bool rig_in( walk_rig_t& rig, way_phase_t wanted, bool changes ) {
 			if( changes && rig.walk_to( 420.0f ) )
