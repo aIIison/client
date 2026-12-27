@@ -266,7 +266,8 @@ what the recording can't describe, which is logged once.
 
 P stands at the takeoff when
 - a required item isn't there now. A door is, when ours has the recorded state, or when the hull's
-  sweeps along the steps past it are free: one that is open already doesn't hold P. A moving part is, when
+  sweeps along the steps past it are free, up to the landing or the end of that state: one that is open already
+  doesn't hold P. A moving part is, when
   ours has been on its way as long as the run's;
 - a trusted item isn't there and R isn't **in time** ("Ties") to make it (reason `ready`; the item's own, as "Waiting for
   the door", when P plays this part a second time and R is past every place the run's R had until it made it). Not asked for

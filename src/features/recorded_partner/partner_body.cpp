@@ -202,6 +202,17 @@ namespace p2sr::recorded_partner {
 			       world.m_gate_open( world.m_context, state, age );
 		}
 
+		// the last step of the flight past a door on which it is as the run's partner left it.
+		std::int32_t last_past( const replay_demo_t& demo, const body_item_t& item ) noexcept {
+			std::int32_t tick = item.m_tick;
+
+			while( tick < last_tick( demo ) && !on_ground_at( demo, tick ) &&
+			       ( item.m_state_end < 0 || tick + 1 < item.m_state_end ) )
+				++tick;
+
+			return tick;
+		}
+
 		// a door or moving part lets the partner by.
 		bool lets_by( const replay_demo_t& demo, const body_item_t& item, const body_world_t& world ) noexcept {
 			const demos::gate_change_t& state = state_of( demo, item );
@@ -214,8 +225,9 @@ namespace p2sr::recorded_partner {
 			if( state.m_kind == demos::gate_kind_t::mover && item.m_landing )
 				return false;
 
-			// or not in its way on any step of the flight in_way asks about it.
-			for( std::int32_t tick = state.m_tick + std::max( item.m_state_age, 0 ); tick <= item.m_tick; ++tick ) {
+			// or not in its way on any step of the flight in_way asks about it: also after its middle, up to the landing
+			// (Separation's airlock door, whose middle it passes three ticks before it reaches the leaf).
+			for( std::int32_t tick = state.m_tick + std::max( item.m_state_age, 0 ); tick <= last_past( demo, item ); ++tick ) {
 				if( !can_sweep( demo, tick, world ) )
 					continue;
 

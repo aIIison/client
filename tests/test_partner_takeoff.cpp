@@ -607,6 +607,17 @@ namespace p2sr::tests {
 					return false;
 			}
 
+			// one it only reaches after its middle, before it lands: also in the way. behind its landing it isn't.
+			for( const float from : { 130.0f, 170.0f } ) {
+				body_game_t beyond;
+				beyond.m_gate     = false;
+				beyond.m_in_way   = door_entity;
+				beyond.m_way_from = from;
+
+				if( takeoff( opening, beyond ) != ( from < 160.0f ? body_reason_t::door : body_reason_t::none ) )
+					return false;
+			}
+
 			return takeoff_needs_part( );
 		}
 
