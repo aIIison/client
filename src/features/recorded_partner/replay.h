@@ -107,8 +107,7 @@ namespace p2sr::recorded_partner {
 
 		// -- what our game says --
 
-		// where the player's own portals land, to compare with the run's (its
-		// portal outcomes).
+		// where the player's own portals land, to compare with the run's (its portal outcomes).
 		void portal( const portal_placed_event_t& event );
 
 		// an input in our game on the server's tick. the relay's (outcome) say an outcome's entity did it; a
@@ -446,6 +445,7 @@ namespace p2sr::recorded_partner {
 		// the use they need another try with, and where in its run it goes back to for that; -1 for none.
 		bool         can_leave( ) const noexcept;
 		std::int32_t gone_use( std::int32_t first, std::int32_t made_by );
+		std::int32_t missed_use( std::int32_t use );
 		std::int32_t needed_use( std::int32_t server_tick );
 		std::int32_t made_by( const touch_t& touch );
 		std::int32_t player_target( std::int32_t first );

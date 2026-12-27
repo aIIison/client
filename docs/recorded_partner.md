@@ -605,8 +605,9 @@ up again comes first ("The fall").
 - **When:** it lay still on the ground for 30 ticks (`settle_ticks`), or 180 ticks after its release
   (`fall_most`) when it never comes to rest. Neither counts while it lies there for something the player is still to bring
   (`waits_for_runner`): portals, a door, a floor or a funnel isn't there, the player is where the run's was before that
-  tick and nowhere the run's was later, and nothing P did itself is gone (`own_part_gone`). Once it is there P takes its
-  jump up again, or sets off when it can't.
+  tick and nowhere the run's was later, and nothing P did itself is gone (`own_part_gone`), nor a thing of P's that the
+  player stands before and needs first (`missed_use`): for that P gets up, and goes back for "The player's next try".
+  Once it is there P takes its jump up again, or sets off when it can't.
 - **Where to** (`find_target`): the last tick up to its fall at which the run stood on a floor that is there in our
   game now. Not in the middle of a carry, unless P holds that object. When its way needs a portal of its own that is
   gone, from before it shot that one, and the same for a pair it still has to keep for the player: else it would stand

@@ -130,10 +130,11 @@ namespace p2sr::recorded_partner {
 	}
 
 	// it lies there for something a runner who is still on their way brings: getting up wouldn't, and once it is there
-	// the jump may be taken up again. not when a thing of its own is gone.
+	// the jump may be taken up again. not when a thing of its own is gone, or one they need first: only it can make that.
 	bool Replay::waits_for_runner( std::int32_t server_tick ) {
 		const body_reason_t missing = still_missing( );
-		const bool          waits   = isnt_there( missing ) && on_the_way( m_demo, fell_at( ), m_watched ) && !own_part_gone( );
+		const bool          brings  = isnt_there( missing ) && on_the_way( m_demo, fell_at( ), m_watched );
+		const bool          waits   = brings && !own_part_gone( ) && missed_use( next_use( m_demo, m_recovery.m_next.m_used_to ) ) < 0;
 
 		if( waits && !m_recovery.m_fall.m_waits )
 			console_detail( "[p2sr] %s: stays down at track tick %d (server tick %d): the runner is still to bring what "

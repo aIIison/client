@@ -402,14 +402,12 @@ namespace p2sr::recorded_partner {
 			       opens_with( gate, value );
 		}
 		case thing_kind_t::body: {
-			// while it lies where it fell nobody knows where it will be.
-			const bool       lies  = m_fell != body_reason_t::none && m_way.m_use < 0 && m_way.m_phase != way_phase_t::rests;
 			const stand_at_t stand = stands_at( m_way, { whole_tick( ), m_player_at } );
 			const bool       stays = touch.m_end < 0 || stand.m_tick < touch.m_end;
 
 			const bool there = stays && apart( stand.m_at, touch.m_place ) <= hull_half;
 
-			return lies || there || still_kept( touch );
+			return there || still_kept( touch );
 		}
 		case thing_kind_t::object: {
 			server_entity_t found{ };
@@ -504,17 +502,19 @@ namespace p2sr::recorded_partner {
 		return ground == m_slot + 1 || ( ground >= 0 && from_pair( ground, m_slot ) ) || in_funnel( m_slot );
 	}
 
+	// what is gone of a use they wait for; -1 for none.
+	std::int32_t Replay::missed_use( std::int32_t use ) {
+		const bool waits = use >= 0 && m_watched.m_known &&
+		                   before_use( m_demo, m_demo.m_uses[ static_cast< std::size_t >( use ) ], m_watched );
+
+		return waits && !m_recovery.m_next.m_uses_it && !on_its_things( ) ? gone_use( use, whole_tick( ) ) : none;
+	}
+
 	// the use they need another try with, once they have needed it for long enough; -1 for none.
 	std::int32_t Replay::needed_use( std::int32_t server_tick ) {
 		next_try_t&        next = m_recovery.m_next;
 		const std::int32_t use  = next_use( m_demo, next.m_used_to );
-		std::int32_t       gone = none;
-
-		const bool waits = use >= 0 && m_watched.m_known &&
-		                   before_use( m_demo, m_demo.m_uses[ static_cast< std::size_t >( use ) ], m_watched );
-
-		if( waits && !next.m_uses_it && !on_its_things( ) )
-			gone = gone_use( use, whole_tick( ) );
+		const std::int32_t gone = missed_use( use );
 
 		if( gone < 0 ) {
 			next.m_since = none;

@@ -560,7 +560,10 @@ namespace p2sr::tests {
 
 		// it falls at a trip whose pair, a player's, isn't up. the run's runner walks along x, 20 a tick, ours is on it.
 		struct late_rig_t : fall_rig_t {
-			explicit late_rig_t( std::int32_t owner ) : fall_rig_t( late_run( owner ) ) {
+			explicit late_rig_t( std::int32_t owner ) : late_rig_t( late_run( owner ) ) {
+			}
+
+			explicit late_rig_t( replay_demo_t demo ) : fall_rig_t( std::move( demo ) ) {
 				m_runner.m_known = true;
 				runner_on( 620 );
 				play( 1000, released_on );
@@ -618,6 +621,37 @@ namespace p2sr::tests {
 			       expect_tick( there, released_on + 400 + settle_ticks, "with it there it sets off on" ) &&
 			       expect_tick( after, released_on + 400 + settle_ticks, "with them there it sets off on" ) &&
 			       expect_tick( at_once, sets_off_on, "for its own pair it sets off on" );
+		}
+
+		// nor for one who can't come on: they need a thing of its from before its fall, which it ended since. it gets up, and
+		// goes back for them.
+		bool test_gets_up_for_runner( ) {
+			for( const thing_kind_t kind : { thing_kind_t::portals, thing_kind_t::body } ) {
+				recorded_partner::touch_t touch = tie_at( kind, 639, 625 ).m_touch;
+				touch.m_first                   = 630;
+				touch.m_last                    = 631;
+				touch.m_end                     = 640;
+				touch.m_gates[ 0 ]              = pair_gate( "first", 1, 1, 624, 0.0f );
+				touch.m_gates[ 1 ]              = pair_gate( "second", 1, 2, 625, 1000.0f );
+				touch.m_gates[ 0 ].m_close      = 640;
+
+				replay_demo_t demo = late_rig_t::late_run( 2 );
+				demo.m_uses        = { { touch, 600, 645 } };
+
+				// it doesn't jump again without the runner's pair.
+				demo.m_flights[ 0 ].m_item_count = 1;
+				demo.m_items[ 0 ].m_verdict      = recorded_partner::body_verdict_t::required;
+
+				late_rig_t         rig( demo );
+				const std::int32_t up = rig.play_to( way_phase_t::fades_out, released_on + 1, released_on + 500 );
+				rig.play( up + 1, up + 600 );
+
+				if( !expect_tick( up, sets_off_on, "with a thing of its that they need gone it sets off on" ) ||
+				    !expect( rig.m_replay.way_counts( ).m_for_player == 1, "it doesn't go back for them then" ) )
+					return false;
+			}
+
+			return true;
 		}
 
 		// where it goes back to with a pair of its own that is gone, shot at 610 and 630, which only the runner needs still.
@@ -938,6 +972,7 @@ namespace p2sr::tests {
 		    { "partner own fall leaves object", test_leaves_object },
 		    { "partner own fall target pair", test_target_pair },
 		    { "partner own fall waits for late", test_waits_for_late },
+		    { "partner own fall gets up for runner", test_gets_up_for_runner },
 		    { "partner own fall target kept pair", test_target_kept_pair },
 		    { "partner own fall target moves", test_target_moves },
 		    { "partner own fall tries", test_tries },
