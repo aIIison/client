@@ -50,6 +50,36 @@ namespace p2sr::recorded_partner {
 					return ends_low;
 			}
 		}
+
+		// where its next step takes it toward a corner: on the floor there, so over a kerb and not through it.
+		vector_t next_step( const body_world_t& world, const vector_t& at, const vector_t& corner ) noexcept {
+			const float left = across( at, corner );
+
+			if( left <= walk_step )
+				return corner;
+
+			vector_t to = between( at, corner, walk_step / left );
+			to.m_z      = at.m_z;
+			float height{ };
+
+			if( world_floor( world, to, piece_rise, height ) )
+				to.m_z = height;
+
+			return to;
+		}
+
+		// what the runner holds is in its next step, and it doesn't stand in that already.
+		bool held_in_front( const body_world_t& world, const vector_t& at, const vector_t& to, bool ducks ) noexcept {
+			if( world.m_runner_held <= 0 )
+				return false;
+
+			const vector_t mins{ -hull_half, -hull_half, floor_over };
+			const vector_t maxs{ hull_half, hull_half, ducks ? ducked_height : player_height };
+			sweep_t        hit{ };
+
+			return world.m_sweep( world.m_context, at, to, mins, maxs, &world.m_runner_held, 1, -1, hit ) && hit.m_hit &&
+			       !hit.m_start_solid;
+		}
 	}
 
 	// -- looking for one --
@@ -72,12 +102,15 @@ namespace p2sr::recorded_partner {
 		start_phase( way_phase_t::looks, server_tick );
 	}
 
-	// our game as its feet need it: what it still has in its hands goes with it, what it put down is in its way.
+	// our game as its feet need it: what it still has in its hands goes with it, what it put down is in its way. what the
+	// runner holds makes way as they do.
 	body_world_t Replay::foot_world( ) {
 		body_world_t       world = body_world( );
 		const std::int32_t index = handle_of( m_slot + 1, touch_field( thing_kind_t::object ) );
 		world.m_held_entity      = index == m_recovery.m_let_go ? none : index;
+		world.m_runner_held      = handle_of( 2 - m_slot, touch_field( thing_kind_t::object ) );
 		world.m_dissolves        = member_callback< &Replay::dissolves >;
+		world.m_sweep_past       = member_callback< &Replay::sweep_past >;
 
 		return world;
 	}
@@ -185,7 +218,6 @@ namespace p2sr::recorded_partner {
 			m_way.m_corner = corner_after( m_way.m_corner, m_way.m_returns );
 
 		const way_corner_t& next = corners[ m_way.m_corner ];
-		const float         left = apart( m_way.m_at, next.m_at );
 		m_way.m_velocity         = { };
 
 		if( server_tick - m_way.m_began >= trip_most ) {
@@ -193,14 +225,15 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
-		if( left <= 0.0f ) {
+		if( apart( m_way.m_at, next.m_at ) <= 0.0f ) {
 			end_walk( server_tick );
 			return;
 		}
 
 		// is the rest of the piece as it was?
-		const piece_t piece = way_piece( m_demo.m_ways, foot_world( ), m_way.m_at, next.m_at );
-		const bool    low   = low_piece( corners, m_way.m_corner, m_way.m_returns );
+		const body_world_t world = foot_world( );
+		const piece_t      piece = way_piece( m_demo.m_ways, world, m_way.m_at, next.m_at );
+		const bool         low   = low_piece( corners, m_way.m_corner, m_way.m_returns );
 
 		if( piece == piece_t::blocked || ( piece == piece_t::ducked && !low ) ) {
 			give_up_walk( server_tick, "something is in its way" );
@@ -210,10 +243,14 @@ namespace p2sr::recorded_partner {
 		m_way.m_ducks = low_ahead( corners, m_way, ducks_at( m_demo, m_way.m_target ) );
 		turn_on_foot( false );
 
-		// the runner is let by.
-		const vector_t to = left <= walk_step ? next.m_at : between( m_way.m_at, next.m_at, walk_step / left );
+		// it is small before it goes where only that fits.
+		if( piece == piece_t::ducked && !m_way.m_small )
+			return;
 
-		if( runner_in_front( to ) ) {
+		// the runner is let by, with what they carry.
+		const vector_t to = next_step( world, m_way.m_at, next.m_at );
+
+		if( runner_in_front( to ) || held_in_front( world, m_way.m_at, to, m_way.m_ducks ) ) {
 			m_way.m_waits_since = m_way.m_waits_since < 0 ? server_tick : m_way.m_waits_since;
 
 			if( server_tick - m_way.m_waits_since >= room_ticks )
@@ -222,9 +259,10 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
-		m_way.m_waits_since = none;
-		m_way.m_velocity    = offset_by( { }, offset_by( to, m_way.m_at, -1.0f ), ticks_per_second );
-		m_way.m_at          = to;
+		m_way.m_waits_since  = none;
+		m_way.m_velocity     = offset_by( { }, offset_by( to, m_way.m_at, -1.0f ), ticks_per_second );
+		m_way.m_velocity.m_z = 0.0f;
+		m_way.m_at           = to;
 	}
 
 	// the runner made it without it: back over the ground it came by, or by a new way when it is on its second.

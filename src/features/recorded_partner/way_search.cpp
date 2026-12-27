@@ -13,71 +13,39 @@ namespace p2sr::recorded_partner {
 	// -- one piece --
 
 	namespace {
-		// the runner makes way, and what the partner holds or held as it dissolved: they are never in it.
-		bool passes_by( const body_world_t& world, std::int32_t entity ) noexcept {
-			if( entity <= 0 )
-				return false;
+		// both robots, what each holds, and the most that may dissolve on one piece.
+		constexpr std::size_t most_passed{ 12 };
 
-			return entity == world.m_runner_entity || entity == world.m_held_entity ||
-			       ( world.m_dissolves && world.m_dissolves( world.m_context, entity ) );
-		}
+		// what a box meets but the robots and what they hold, which are never in a way, nor is what dissolves: that is
+		// known only once it is met. false without an answer.
+		bool sweep_past( const body_world_t& world, const vector_t& from, const vector_t& to, const vector_t& mins,
+		                 const vector_t& maxs, sweep_t& hit ) noexcept {
+			constexpr std::size_t known{ 4 };
+			std::int32_t          past[ most_passed ]{ 3 - world.m_runner_entity, world.m_runner_entity, world.m_held_entity,
+			                                           world.m_runner_held };
 
-		// nothing is in a box's way from one place to another. the robot itself, the runner and what it holds aren't
-		// asked about: a sweep leaves out one entity only, so what is behind one of those is asked for from the end back,
-		// up to the robot itself, which the box is clear of the world beside.
-		bool box_free( const body_world_t& world, const vector_t& from, const vector_t& to, float top ) noexcept {
-			const std::int32_t self = 3 - world.m_runner_entity;
-			const vector_t     mins{ -hull_half, -hull_half, floor_over };
-			const vector_t     maxs{ hull_half, hull_half, top };
-			sweep_t            hit{ };
-
-			if( !world.m_sweep( world.m_context, from, to, mins, maxs, nullptr, 0, self, hit ) )
-				return false;
-
-			if( !hit.m_hit && !hit.m_start_solid )
-				return true;
-
-			const std::int32_t met = hit.m_entity;
-
-			if( !passes_by( world, met ) )
-				return false;
-
-			if( !world.m_sweep( world.m_context, to, from, mins, maxs, nullptr, 0, met, hit ) )
-				return false;
-
-			return ( !hit.m_hit && !hit.m_start_solid ) || hit.m_entity == self;
-		}
-
-		// the world's floor under a player at a place, from piece_rise over it down to a depth; false for none, or one
-		// that isn't the world's.
-		bool world_floor( const body_world_t& world, const vector_t& at, float depth, float& height ) noexcept {
-			const vector_t     from = raised( at, piece_rise );
-			const vector_t     to   = raised( at, -depth );
-			const vector_t     mins{ -hull_half, -hull_half, 0.0f };
-			const vector_t     maxs{ hull_half, hull_half, 1.0f };
-			const std::int32_t self = 3 - world.m_runner_entity;
-			sweep_t            hit{ };
-
-			if( !world.m_sweep( world.m_context, from, to, mins, maxs, nullptr, 0, self, hit ) )
-				return false;
-
-			if( passes_by( world, hit.m_entity ) ) {
-				if( !world.m_sweep( world.m_context, from, to, mins, maxs, nullptr, 0, hit.m_entity, hit ) )
+			for( std::size_t count = known; count < most_passed; ++count ) {
+				if( !world.m_sweep_past || !world.m_sweep_past( world.m_context, from, to, mins, maxs, past, count, hit ) )
 					return false;
 
-				// between the two: what the partner itself stands on.
-				if( hit.m_entity == self ) {
-					height = at.m_z;
+				const bool met = ( hit.m_hit || hit.m_start_solid ) && hit.m_entity > 0;
+
+				if( !met || !world.m_dissolves || !world.m_dissolves( world.m_context, hit.m_entity ) )
 					return true;
-				}
+
+				past[ count ] = hit.m_entity;
 			}
 
-			if( !hit.m_hit || hit.m_start_solid || hit.m_entity != 0 )
-				return false;
+			return false;
+		}
 
-			height = from.m_z + ( to.m_z - from.m_z ) * hit.m_fraction;
+		// nothing is in a player's way from one place to another, from a step over its feet to a height.
+		bool box_free( const body_world_t& world, const vector_t& from, const vector_t& to, float top ) noexcept {
+			const vector_t mins{ -hull_half, -hull_half, floor_over };
+			const vector_t maxs{ hull_half, hull_half, top };
+			sweep_t        hit{ };
 
-			return true;
+			return sweep_past( world, from, to, mins, maxs, hit ) && !hit.m_hit && !hit.m_start_solid;
 		}
 
 		// a player's box on its way from one place to another meets one of the map's.
@@ -115,20 +83,80 @@ namespace p2sr::recorded_partner {
 			       world.m_portal_near( world.m_context, raised( at, middle_height ), portal_zone );
 		}
 
-		// the world's floor, and no portal, all along a piece.
-		bool ground_free( const body_world_t& world, const vector_t& from, const vector_t& to ) noexcept {
-			const int parts = std::max( static_cast< int >( std::ceil( across( from, to ) / floor_every ) ), 1 );
-			float     height{ };
+		// the floor along a piece: its height at the start and at the end of each part.
+		struct piece_floor_t {
+			float m_heights[ static_cast< std::size_t >( piece_most / floor_every ) + 1 ];
+			int   m_parts;
+			bool  m_even;  // the straight line between its ends
+		};
 
-			for( int part = 1; part <= parts; ++part ) {
-				const vector_t at = between( from, to, static_cast< float >( part ) / static_cast< float >( parts ) );
+		vector_t part_end( const vector_t& from, const vector_t& to, const piece_floor_t& floor, int part ) noexcept {
+			return between( from, to, static_cast< float >( part ) / static_cast< float >( floor.m_parts ) );
+		}
+
+		// the world's floor all along a piece, nowhere more than a step over another part of it, and no portal.
+		bool find_floor( const body_world_t& world, const vector_t& from, const vector_t& to,
+		                 piece_floor_t& floor ) noexcept {
+			floor.m_parts        = std::max( static_cast< int >( std::ceil( across( from, to ) / floor_every ) ), 1 );
+			floor.m_heights[ 0 ] = from.m_z;
+			floor.m_even         = true;
+			float low            = std::min( from.m_z, to.m_z );
+			float high           = std::max( from.m_z, to.m_z );
+
+			for( int part = 1; part <= floor.m_parts; ++part ) {
+				const vector_t at     = part_end( from, to, floor, part );
+				float&         height = floor.m_heights[ part ];
 
 				if( !world_floor( world, at, piece_rise, height ) || portal_at( world, at ) )
 					return false;
+
+				floor.m_even = floor.m_even && std::fabs( height - at.m_z ) <= even_most;
+				low          = std::min( low, height );
+				high         = std::max( high, height );
 			}
 
-			return !portal_at( world, from );
+			return high - low <= piece_rise && !portal_at( world, from );
 		}
+
+		// a player as tall as that gets along it on its floor: past a step it is over the higher side with its head, and
+		// over the lower one with its feet.
+		bool fits( const body_world_t& world, const vector_t& from, const vector_t& to, const piece_floor_t& floor,
+		           float tall ) noexcept {
+			if( floor.m_even )
+				return box_free( world, from, to, tall );
+
+			for( int part = 1; part <= floor.m_parts; ++part ) {
+				const float before = floor.m_heights[ part - 1 ];
+				const float after  = floor.m_heights[ part ];
+				vector_t    start  = part_end( from, to, floor, part - 1 );
+				vector_t    end    = part_end( from, to, floor, part );
+				start.m_z          = std::min( before, after );
+				end.m_z            = start.m_z;
+
+				if( !box_free( world, start, end, tall + std::fabs( after - before ) ) )
+					return false;
+			}
+
+			return true;
+		}
+	}
+
+	bool world_floor( const body_world_t& world, const vector_t& at, float depth, float& height ) noexcept {
+		const vector_t from = raised( at, piece_rise );
+		const vector_t to   = raised( at, -depth );
+		const vector_t mins{ -hull_half, -hull_half, 0.0f };
+		const vector_t maxs{ hull_half, hull_half, 1.0f };
+		sweep_t        hit{ };
+
+		if( !sweep_past( world, from, to, mins, maxs, hit ) )
+			return false;
+
+		if( !hit.m_hit || hit.m_start_solid || hit.m_entity != 0 )
+			return false;
+
+		height = from.m_z + ( to.m_z - from.m_z ) * hit.m_fraction;
+
+		return true;
 	}
 
 	piece_t way_piece( const way_ground_t& ground, const body_world_t& world, const vector_t& from,
@@ -143,15 +171,15 @@ namespace p2sr::recorded_partner {
 				return piece_t::blocked;
 		}
 
-		const bool stands = box_free( world, from, to, player_height );
+		piece_floor_t floor{ };
 
-		if( !stands && !box_free( world, from, to, ducked_height ) )
+		if( !find_floor( world, from, to, floor ) )
 			return piece_t::blocked;
 
-		if( !ground_free( world, from, to ) )
-			return piece_t::blocked;
+		if( fits( world, from, to, floor, player_height ) )
+			return piece_t::free;
 
-		return stands ? piece_t::free : piece_t::ducked;
+		return fits( world, from, to, floor, ducked_height ) ? piece_t::ducked : piece_t::blocked;
 	}
 
 	// -- the search --

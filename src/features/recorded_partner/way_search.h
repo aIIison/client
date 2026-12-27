@@ -34,8 +34,16 @@ namespace p2sr::recorded_partner {
 		ducked,  // crouched only
 	};
 
-	// what a player of full size meets from one place on the ground to another: the world or anything in it but the
-	// partner, the runner and what it holds, no floor of the world's, a linked portal near, or a box of the map's.
+	// a piece whose floor is this near the straight line between its ends is walked as that line.
+	inline constexpr float even_most{ 1.0f };
+
+	// the world's floor under a player at a place, from piece_rise over it down to a depth; false for none, or one that
+	// isn't the world's.
+	bool world_floor( const body_world_t& world, const vector_t& at, float depth, float& height ) noexcept;
+
+	// what a player of full size meets from one place on the ground to another, on the floor between them: the world or
+	// anything in it but both robots and what they hold, no floor of the world's, one more than a step up or down, a
+	// linked portal near, or a box of the map's.
 	piece_t way_piece( const way_ground_t& ground, const body_world_t& world, const vector_t& from,
 	                   const vector_t& to ) noexcept;
 

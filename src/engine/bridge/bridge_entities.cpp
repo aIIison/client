@@ -31,6 +31,15 @@ namespace p2sr {
 			if( sdk::CWeaponPortalgun::fields( ).m_iPortalLinkageGroupID.known( ) )
 				found.m_linkage = gun.m_iPortalLinkageGroupID( );
 		}
+
+		// what a box meets of what a filter lets it, against what stops a player.
+		sweep_t trace_box( sdk::IEngineTrace& trace, const sdk::Ray_t& ray, sdk::ITraceFilter& filter ) noexcept {
+			sdk::trace_t met{ };
+			trace.TraceRay( ray, sdk::MASK_PLAYERSOLID, &filter, met );
+
+			return { met.DidHit( ), met.startsolid, met.fraction,
+			         met.m_pEnt ? handle_index( met.m_pEnt->GetRefEHandle( ) ) : -1 };
+		}
 	}
 
 	bool EngineBridge::server_here( ) const noexcept {
@@ -230,11 +239,21 @@ namespace p2sr {
 		if( !server_here( ) || !trace )
 			return false;
 
-		SweepFilter  filter{ only, count, skip };
-		sdk::trace_t met{ };
-		trace->TraceRay( sweep_ray( from, to, mins, maxs ), sdk::MASK_PLAYERSOLID, &filter, met );
-		out = { met.DidHit( ), met.startsolid, met.fraction,
-		        met.m_pEnt ? handle_index( met.m_pEnt->GetRefEHandle( ) ) : -1 };
+		SweepFilter filter{ only, count, skip };
+		out = trace_box( *trace, sweep_ray( from, to, mins, maxs ), filter );
+
+		return true;
+	}
+
+	bool EngineBridge::sweep_past( const vector_t& from, const vector_t& to, const vector_t& mins,
+	                               const vector_t& maxs, const std::int32_t* past, std::size_t count,
+	                               sweep_t& out ) const noexcept {
+		sdk::IEngineTrace* trace = m_interfaces.engine_trace( );
+		if( !server_here( ) || !trace )
+			return false;
+
+		SweepPastFilter filter{ past, count };
+		out = trace_box( *trace, sweep_ray( from, to, mins, maxs ), filter );
 
 		return true;
 	}

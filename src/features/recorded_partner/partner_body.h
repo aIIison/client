@@ -218,6 +218,12 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_held_entity{ -1 };
 		// an entity dissolves: what is left of it is in nobody's way either. null: nothing does.
 		bool ( *m_dissolves )( void* context, std::int32_t entity ){ };
+
+		// for its way on foot (way_search.h): a box moved past the count entities listed, and what the runner holds, which
+		// makes way as they do (-1: nothing).
+		bool ( *m_sweep_past )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins,
+		                        const vector_t& maxs, const std::int32_t* past, std::size_t count, sweep_t& out ){ };
+		std::int32_t m_runner_held{ -1 };
 	};
 
 	// -- its next step --

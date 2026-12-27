@@ -59,7 +59,9 @@ namespace p2sr::recorded_partner {
 
 	// -- each tick of it --
 
-	bool Replay::come_back( std::int32_t server_tick ) {
+	bool Replay::come_back( std::int32_t server_tick, const player_state_t& player ) {
+		m_way.m_small = player.m_ducked;
+
 		// it plays in Exact since: its fall stays one.
 		if( !recovers( ) ) {
 			leave_way( );

@@ -7,6 +7,7 @@
 #include "tests.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <utility>
@@ -89,6 +90,7 @@ namespace p2sr::tests {
 			bool         m_blocks{ true };
 			bool         m_ended{ };
 			bool         m_failed{ };
+			bool         m_upright{ };       // the game hasn't got it crouched yet
 			float        m_step{ };          // the longest step it was seen to make on its way
 			float        m_turn{ };          // and turn, in degrees
 			float        m_nearest{ 1e6f };  // how near to the runner it walked, across
@@ -123,7 +125,8 @@ namespace p2sr::tests {
 				if( fell( ) && phase( ) == way_phase_t::none )
 					player = m_loose;
 
-				player.m_known = true;
+				player.m_known  = true;
+				player.m_ducked = !m_upright && ( command( m_now ).m_buttons & sdk::IN_DUCK ) != 0;
 
 				const double beyond = m_replay.track( ) - let_go_at;
 				m_in_way            = m_blocks && beyond >= 0.0 && beyond <= 2.0 ? light_bridge : -1;
@@ -247,6 +250,41 @@ namespace p2sr::tests {
 			       expect( !lies.walk_to( 420.0f ), "it walks through a cube" );
 		}
 
+		// over a kerb it is on it, not in it, and back on the floor after that.
+		bool test_kerb( ) {
+			walk_rig_t rig;
+			rig.m_solids.push_back( { 0, { 396.0f, -400.0f, 0.0f }, { 404.0f, 400.0f, 16.0f } } );
+			bool right = rig.walk_to( 450.0f );
+
+			while( right && rig.phase( ) == way_phase_t::walks && rig.m_moved_to.m_x > 350.0f ) {
+				rig.tick( );
+				const bool on_it = std::fabs( rig.m_moved_to.m_x - 400.0f ) < 20.0f;
+				right            = std::fabs( rig.m_moved_to.m_z - ( on_it ? 16.0f : 0.0f ) ) < 0.1f;
+				right            = right && rig.m_velocity.m_z == 0.0f;
+			}
+
+			return expect( right && rig.phase( ) == way_phase_t::walks, "it walks through a kerb" ) &&
+			       finishes( rig, "it doesn't end after a kerb" );
+		}
+
+		// the first piece is low, and it still stands: it doesn't go before it is down.
+		bool test_crouches_first( ) {
+			walk_rig_t rig;
+			rig.m_solids.push_back( { 0, { 420.0f, -400.0f, 50.0f }, { 480.0f, 400.0f, 200.0f } } );
+			rig.m_upright    = true;
+			const bool walks = rig.play_to( way_phase_t::walks, set_off_by );
+			rig.play( 10 );
+			const bool waits = apart( rig.m_moved_to, fell_to ) == 0.0f;
+			const bool ducks = ( rig.command( rig.m_now + 1 ).m_buttons & sdk::IN_DUCK ) != 0;
+			rig.m_upright    = false;
+			rig.play( 10 );
+
+			return expect( walks && waits, "it walks into a low passage upright" ) &&
+			       expect( ducks, "it doesn't crouch for a low passage" ) &&
+			       expect( rig.m_moved_to.m_x < 480.0f, "it doesn't go on crouched" ) &&
+			       finishes( rig, "it doesn't end after a low passage" ) && expect( rig.m_fades == 0, "it fades there" );
+		}
+
 		// ---- the fade instead ----------------------------------------------------------------
 
 		bool test_no_way( ) {
@@ -310,6 +348,41 @@ namespace p2sr::tests {
 			return expect( waits && apart( speed, { } ) == 0.0f, "it doesn't wait for the runner" ) &&
 			       expect( rig.m_nearest >= 32.0f && rig.m_nearest <= 36.0f, "it doesn't stop at the runner" ) &&
 			       finishes( rig, "it doesn't walk on" ) && expect( rig.m_fades == 0, "it fades for one who goes on" );
+		}
+
+		solid_t cube_at( float x ) {
+			return { cube, { x - 18.0f, -18.0f, 20.0f }, { x + 18.0f, 18.0f, 56.0f } };
+		}
+
+		// with a cube in its own hands too, which is between them.
+		bool test_waits_holding( ) {
+			walk_rig_t rig;
+			rig.walk_to( 450.0f );
+			rig.set( 1, "m_hAttachedObject", cube );
+			rig.m_solids.push_back( cube_at( rig.m_moved_to.m_x - 40.0f ) );
+			rig.m_solids.push_back( { 2, { 364.0f, -16.0f, 0.0f }, { 396.0f, 16.0f, 72.0f } } );
+			stand( rig, { 380.0f, 0.0f, 0.0f } );
+			rig.play( 50 );
+
+			return expect( rig.phase( ) == way_phase_t::walks, "it doesn't wait with a cube in its hands" ) &&
+			       expect( rig.m_nearest >= 32.0f && rig.m_nearest <= 36.0f, "it stops elsewhere with a cube" );
+		}
+
+		// the runner stands beside its way, and only what they hold is in it.
+		bool test_waits_for_held( ) {
+			walk_rig_t rig;
+			rig.walk_to( 450.0f );
+			stand( rig, { 380.0f, 60.0f, 0.0f } );
+			rig.set( 2, "m_hAttachedObject", cube );
+			rig.m_solids.push_back( cube_at( 380.0f ) );
+			rig.play( 40 );
+			const bool waits = rig.phase( ) == way_phase_t::walks && rig.m_moved_to.m_x >= 414.0f;
+			const bool near  = rig.m_moved_to.m_x <= 418.0f;
+			rig.m_solids.pop_back( );
+			rig.set( 2, "m_hAttachedObject", -1 );
+
+			return expect( waits, "it doesn't wait for the runner's cube" ) && expect( near, "it waits too far off" ) &&
+			       finishes( rig, "it doesn't walk on after a cube" ) && expect( rig.m_fades == 0, "it fades for a cube" );
 		}
 
 		// they stand in it already, behind it: it walks out of them.
@@ -518,9 +591,13 @@ namespace p2sr::tests {
 		    { "partner walk walks", test_walks },
 		    { "partner walk gently", test_gently },
 		    { "partner walk dissolved", test_dissolved },
+		    { "partner walk kerb", test_kerb },
+		    { "partner walk crouches first", test_crouches_first },
 		    { "partner walk no way", test_no_way },
 		    { "partner walk changes", test_changes },
 		    { "partner walk lets by", test_lets_by },
+		    { "partner walk waits holding", test_waits_holding },
+		    { "partner walk waits for held", test_waits_for_held },
 		    { "partner walk walks out", test_walks_out },
 		    { "partner walk runner stays", test_runner_stays },
 		    { "partner walk whole way", test_whole_way },

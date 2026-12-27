@@ -502,7 +502,7 @@ namespace p2sr::recorded_partner {
 		bool begin_way( std::int32_t server_tick, const vector_t& at );
 
 		// a tick of it: false when the game refuses a placement. then each phase's own part.
-		bool          come_back( std::int32_t server_tick );
+		bool          come_back( std::int32_t server_tick, const player_state_t& player );
 		std::int32_t  target_now( );
 		bool          arrive( std::int32_t server_tick );
 		bool          look_round( std::int32_t server_tick );
@@ -862,9 +862,11 @@ namespace p2sr::recorded_partner {
 		// the portals a stretch came out of are served, its projector is on.
 		bool carrier_serves( const demos::carrier_use_t& use );
 
-		// the engine's sweep, as the body's rules call it.
+		// the engine's sweeps, as the body's rules and its way on foot call them.
 		bool sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
 		            const std::int32_t* only, std::size_t count, std::int32_t skip, sweep_t& out );
+		bool sweep_past( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
+		                 const std::int32_t* past, std::size_t count, sweep_t& out );
 
 		// our game as the body's rules read it, now.
 		body_world_t body_world( );

@@ -64,6 +64,7 @@ namespace p2sr::recorded_partner {
 		// it is up again since its fall, and crouches by this until it is put somewhere.
 		bool m_up{ };
 		bool m_ducks{ };
+		bool m_small{ };  // the game has it crouched by now
 
 		// on its way for the runner's next try: their use it is for (m_uses), or -1, and where it was: they may make it
 		// without it, and then it turns back to that tick, place and view.

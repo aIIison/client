@@ -150,13 +150,13 @@ namespace p2sr::tests {
 			vector_t               m_portal{ 0.0f, 0.0f, -9000.0f };  // one of a linked pair
 			bool                   m_answers{ true };
 			std::int32_t           m_held{ -1 };
+			std::int32_t           m_runner_held{ -1 };
 			std::int32_t           m_dissolves{ -1 };
 
-			static bool sweep( void* context, const vector_t& from, const vector_t& to, const vector_t& mins,
-			                   const vector_t& maxs, const std::int32_t*, std::size_t count, std::int32_t skip,
-			                   sweep_t& out ) {
+			static bool sweep_past( void* context, const vector_t& from, const vector_t& to, const vector_t& mins,
+			                        const vector_t& maxs, const std::int32_t* past, std::size_t count, sweep_t& out ) {
 				const game_t& game = *static_cast< game_t* >( context );
-				sweep_solids( game.m_solids, from, to, mins, maxs, count, skip, out );
+				sweep_listed( game.m_solids, from, to, mins, maxs, past, count, false, out );
 
 				return game.m_answers;
 			}
@@ -172,10 +172,11 @@ namespace p2sr::tests {
 			body_world_t world( ) {
 				body_world_t world{ };
 				world.m_context       = this;
-				world.m_sweep         = sweep;
+				world.m_sweep_past    = sweep_past;
 				world.m_portal_near   = portal_near;
 				world.m_runner_entity = runner;
 				world.m_held_entity   = m_held;
+				world.m_runner_held   = m_runner_held;
 				world.m_dissolves     = dissolves;
 
 				return world;
@@ -201,6 +202,11 @@ namespace p2sr::tests {
 			const body_world_t world = game.world( );
 
 			return way_piece( ground, world, { }, { 60.0f, 0.0f, rise } );
+		}
+
+		// one that ends nearer than the partner is wide.
+		piece_t short_piece_in( game_t game ) {
+			return way_piece( { }, game.world( ), { }, { 24.0f, 0.0f, 0.0f } );
 		}
 
 		piece_t with( std::vector< solid_t > solids, bool floor = true, float rise = 0.0f ) {
@@ -250,6 +256,38 @@ namespace p2sr::tests {
 			       expect( piece_in( holds ) == piece_t::free, "what it holds is in the way" ) &&
 			       expect( piece_in( gone ) == piece_t::free, "what is left of a cube is in the way" ) &&
 			       expect( piece_in( lies ) == piece_t::blocked, "through a cube" );
+		}
+
+		// several of them at once, and a door is still in the way behind all of them.
+		bool test_piece_several( ) {
+			game_t crowd;
+			crowd.m_held        = cube;
+			crowd.m_runner_held = cube + 1;
+			crowd.m_dissolves   = cube + 2;
+			crowd.m_solids.push_back( robot( partner, 0.0f ) );
+			crowd.m_solids.push_back( robot( runner, 50.0f ) );
+
+			for( std::int32_t held = cube; held < cube + 3; ++held )
+				crowd.m_solids.push_back( { held, { 10.0f, -20.0f, 20.0f }, { 50.0f, 20.0f, 60.0f } } );
+
+			game_t behind = crowd;
+			behind.m_solids.push_back( { door, { 38.0f, -200.0f, 0.0f }, { 39.0f, 200.0f, 200.0f } } );
+
+			return expect( piece_in( crowd ) == piece_t::free, "the runner and what they both hold are in the way" ) &&
+			       expect( piece_in( behind ) == piece_t::blocked, "through a door behind all of them" ) &&
+			       expect( short_piece_in( crowd ) == piece_t::free, "a short piece isn't free" ) &&
+			       expect( short_piece_in( behind ) == piece_t::blocked, "through a door just ahead of it" );
+		}
+
+		// what is on the floor between the ends is stepped over with the head over it too, and never both up and down.
+		bool test_piece_uneven( ) {
+			const solid_t kerb = wall( 0, 0.0f, 16.0f );
+			const solid_t dip  = floor_part( 0, 45.0f, 300.0f, -16.0f );
+
+			return expect( with( { kerb, wall( 0, 80.0f ) } ) == piece_t::ducked, "its head goes through a lintel" ) &&
+			       expect( with( { kerb, wall( 0, 50.0f ) } ) == piece_t::blocked, "it fits between a kerb and a lintel" ) &&
+			       expect( with( { floor_part( 0, -200.0f, 28.0f ), kerb, dip }, false, -16.0f ) == piece_t::blocked,
+			               "up a step and down two" );
 		}
 
 		bool test_piece_floor( ) {
@@ -434,6 +472,8 @@ namespace p2sr::tests {
 		    { "partner way piece free", test_piece_free },
 		    { "partner way piece solid", test_piece_solid },
 		    { "partner way piece behind", test_piece_behind },
+		    { "partner way piece several", test_piece_several },
+		    { "partner way piece uneven", test_piece_uneven },
 		    { "partner way piece floor", test_piece_floor },
 		    { "partner way piece portal", test_piece_portal },
 		    { "partner way piece box", test_piece_box },

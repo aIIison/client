@@ -188,6 +188,20 @@ namespace p2sr::tests {
 		}
 	}
 
+	// a sweep of the world and everything but the listed ones, or of the listed ones only.
+	inline void sweep_listed( const std::vector< solid_t >& solids, const vector_t& from, const vector_t& to,
+	                          const vector_t& mins, const vector_t& maxs, const std::int32_t* listed,
+	                          std::size_t count, bool only, sweep_t& out ) {
+		out = { false, false, 1.0f, -1 };
+
+		for( const solid_t& solid : solids ) {
+			const bool in_list = std::find( listed, listed + count, solid.m_entity ) != listed + count;
+
+			if( in_list == only )
+				meet_solid( solid, from, to, mins, maxs, out );
+		}
+	}
+
 	struct hold_rig_t {
 		struct field_t {
 			std::int32_t m_entity;
@@ -252,6 +266,7 @@ namespace p2sr::tests {
 			sources.m_entity     = entity;
 			sources.m_field      = read_field;
 			sources.m_sweep      = sweep;
+			sources.m_sweep_past = sweep_past;
 			sources.m_set_damage = set_damage;
 			sources.m_context    = this;
 			m_replay.set_sources( sources, "test" );
@@ -385,6 +400,14 @@ namespace p2sr::tests {
 				return true;
 			}
 
+			// one listed thing that is a box of the game's.
+			const auto is_listed = [ & ]( const solid_t& solid ) { return only && count == 1 && solid.m_entity == *only; };
+
+			if( std::any_of( rig.m_solids.begin( ), rig.m_solids.end( ), is_listed ) ) {
+				sweep_listed( rig.m_solids, from, to, mins, maxs, only, count, true, out );
+				return true;
+			}
+
 			out               = { };
 			const auto sought = maxs.m_x > body_half ? rig.m_under : rig.m_in_way;
 
@@ -395,6 +418,20 @@ namespace p2sr::tests {
 				out.m_hit = rig.m_floor && from.m_z >= rig.m_floor_from && maxs.m_z <= 1.0f;
 
 			out.m_entity = out.m_hit && only ? rig.m_in_way : 0;
+			return true;
+		}
+
+		static bool sweep_past( void* context, const vector_t& from, const vector_t& to, const vector_t& mins,
+		                        const vector_t& maxs, const std::int32_t* past, std::size_t count, sweep_t& out ) {
+			const hold_rig_t& rig = of( context );
+
+			if( !rig.m_trace )
+				return false;
+
+			if( rig.m_solids.empty( ) )
+				return sweep( context, from, to, mins, maxs, nullptr, 0, -1, out );
+
+			sweep_listed( rig.m_solids, from, to, mins, maxs, past, count, false, out );
 			return true;
 		}
 

@@ -349,7 +349,7 @@ namespace p2sr::recorded_partner {
 			watch_runner( server_tick );
 			keep_tick( server_tick );
 
-			if( !come_back( server_tick ) )
+			if( !come_back( server_tick, player ) )
 				return fail( );
 		}
 

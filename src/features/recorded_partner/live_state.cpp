@@ -581,6 +581,12 @@ namespace p2sr::recorded_partner {
 		return m_sources.m_sweep( m_sources.m_context, from, to, mins, maxs, only, count, skip, out );
 	}
 
+	bool Replay::sweep_past( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
+	                         const std::int32_t* past, std::size_t count, sweep_t& out ) {
+		return m_sources.m_sweep_past &&
+		       m_sources.m_sweep_past( m_sources.m_context, from, to, mins, maxs, past, count, out );
+	}
+
 	bool Replay::gate_open( const demos::gate_change_t& state, std::int32_t age ) {
 		watched_t& ours = m_game.m_change_live[ static_cast< std::size_t >( &state - m_demo.m_gate_changes.data( ) ) ];
 

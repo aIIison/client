@@ -87,6 +87,7 @@ namespace p2sr {
 		// what it stands on and walks into.
 		sources.m_paint           = engine_callback< &EngineBridge::paint_at >;
 		sources.m_sweep           = engine_callback< &EngineBridge::sweep >;
+		sources.m_sweep_past      = engine_callback< &EngineBridge::sweep_past >;
 		sources.m_players_collide = engine_callback< &EngineBridge::players_collide >;
 
 		// the tests also compare where it looks.

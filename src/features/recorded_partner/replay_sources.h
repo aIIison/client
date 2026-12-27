@@ -53,6 +53,11 @@ namespace p2sr::recorded_partner {
 		                   sweep_t& out );
 		bool ( *m_players_collide )( void* context );
 
+		// what a box meets but the count entities listed in past (EngineBridge::sweep_past). optional: without it a
+		// partner off its run finds no way on foot.
+		bool ( *m_sweep_past )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins,
+		                        const vector_t& maxs, const std::int32_t* past, std::size_t count, sweep_t& out );
+
 		// a player's m_takedamage (EngineBridge::set_player_damage), DAMAGE_NO while its run plays: a turret's spread is
 		// random. optional: without it, or without m_field, the game can kill it.
 		bool ( *m_set_damage )( void* context, std::int32_t player, std::uint8_t mode );

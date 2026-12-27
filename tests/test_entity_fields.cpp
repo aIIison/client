@@ -444,6 +444,15 @@ namespace p2sr::tests {
 			       !entities.hits( 2 ) && entities.GetTraceType( ) == sdk::TRACE_ENTITIES_ONLY;
 		}
 
+		// or the world and everything but a list.
+		bool test_sweep_past_filter( ) {
+			const std::int32_t    past[]{ 1, 298, -1 };
+			const SweepPastFilter filter{ past, 3 };
+
+			return !filter.hits( 1 ) && !filter.hits( 298 ) && filter.hits( 0 ) && filter.hits( 2 ) &&
+			       filter.GetTraceType( ) == sdk::TRACE_EVERYTHING;
+		}
+
 		// the ray is the box's centre and half size, and leads back to the place it was asked for.
 		bool test_sweep_ray( ) {
 			// a swept player box, and a point that doesn't move.
@@ -549,6 +558,7 @@ namespace p2sr::tests {
 		    { "embedded_field", test_embedded_field },
 		    { "held_by_game", test_held_by_game },
 		    { "sweep_filter", test_sweep_filter },
+		    { "sweep_past_filter", test_sweep_past_filter },
 		    { "sweep_ray", test_sweep_ray },
 		    { "server_entity_fields", test_server_entity_fields },
 		    { "server_class_fields", test_server_class_fields },

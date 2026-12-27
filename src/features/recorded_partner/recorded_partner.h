@@ -134,6 +134,11 @@ namespace p2sr::recorded_partner {
 		                   sweep_t& out );
 		bool ( *m_players_collide )( void* context );
 
+		// what a box meets but the entities listed (EngineBridge::sweep_past), as in replay_sources_t. optional: without
+		// it the partner finds no way on foot.
+		bool ( *m_sweep_past )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins,
+		                        const vector_t& maxs, const std::int32_t* past, std::size_t count, sweep_t& out );
+
 		// what may hurt a player (EngineBridge::set_player_damage), as in
 		// replay_sources_t. optional: without it the game can kill the partner.
 		bool ( *m_set_damage )( void* context, std::int32_t player, std::uint8_t mode );
