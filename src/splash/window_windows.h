@@ -64,6 +64,7 @@ namespace p2sr::splash {
 		RECT first_place( );
 		void follow_game( );
 		void place( const RECT& rect );
+		void belong_to( HWND owner );
 		void keep_above( );
 		bool game_in_front( );
 		void keep_place( ) const;
@@ -106,6 +107,8 @@ namespace p2sr::splash {
 		// the game.
 		HANDLE m_game_process{ };
 		HWND   m_game_window{ };
+		HWND   m_owner{ };        // the game's window, once the film belongs to it
+		bool   m_game_leaves{ };  // a restart: the next game's window is the one to belong to
 		RECT   m_game_rect{ };
 		bool   m_fills_monitor{ };  // it was a whole monitor, whose size may change with the game's display mode
 		HWND   m_first_front{ };    // the window in front when the film started: what the player started it from

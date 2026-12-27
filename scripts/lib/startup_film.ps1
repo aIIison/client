@@ -10,9 +10,9 @@ $startupFilmUri = 'https://github.com/aIIison/client/releases/download/startup-f
 
 # a changed file is refused: src/splash/film.h has to fit the film, so both change together.
 $startupFilmPictures = if ($IsLinux) {
-    @{ Name = 'film.webm'; Hash = 'b39787472fa1625f573cc4c6fedcfe4033c020854253d27de8108daf1bdf6bf2' }
+    @{ Name = 'film.webm'; Hash = '907826a0dc8051a9a8339acca4b8d2ca2d098a1d220690258c4d38301648a163' }
 } else {
-    @{ Name = 'film.mp4'; Hash = '54c865c47a056ca70e44e4abab35e771a03248a53252212bbb2466321e9760f6' }
+    @{ Name = 'film.mp4'; Hash = 'd86420ed1b989041559a5f889df99a29df8cb75f6a92f7a4cf80f46036aed1ea' }
 }
 $startupFilmFiles = @($startupFilmPictures, @{ Name = 'sound.flac'; Hash = '1fb2283003dc4135e4519053bb992991896e5e8a5727bece05d6218c21d37132' })
 

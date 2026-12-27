@@ -69,7 +69,7 @@ namespace p2sr::splash {
 			return info.rcMonitor;
 		}
 
-		// the windows of the game's process that matter here.
+		// the windows of the game's process that matter here. its own may not show yet.
 		struct game_windows_t {
 			DWORD m_process;
 			HWND  m_game;
@@ -78,7 +78,7 @@ namespace p2sr::splash {
 
 		BOOL CALLBACK check_window( HWND window, LPARAM context ) {
 			auto& found = *reinterpret_cast< game_windows_t* >( context );
-			if( process_of( window ) != found.m_process || !IsWindowVisible( window ) )
+			if( process_of( window ) != found.m_process )
 				return TRUE;
 
 			wchar_t name[ 32 ]{ };
@@ -86,7 +86,7 @@ namespace p2sr::splash {
 
 			if( std::wcscmp( name, L"Valve001" ) == 0 )
 				found.m_game = window;
-			else if( std::wcscmp( name, L"#32770" ) == 0 )
+			else if( std::wcscmp( name, L"#32770" ) == 0 && IsWindowVisible( window ) )
 				found.m_dialog = window;
 
 			return TRUE;
@@ -258,8 +258,9 @@ namespace p2sr::splash {
 			if( woken != WAIT_OBJECT_0 + 1 )
 				draw( );
 
+			// the game's new window has to be found before it shows.
 			const double now = seconds_now( );
-			if( ( now - looked ) * 1000.0 < look_ms )
+			if( m_owner && ( now - looked ) * 1000.0 < look_ms )
 				continue;
 
 			looked = now;
@@ -381,6 +382,17 @@ namespace p2sr::splash {
 
 		SetPropW( m_window, message::over_mark, m_window );
 		ShowWindow( m_window, SW_HIDE );
+		belong_to( nullptr );
+	}
+
+	// Windows keeps a window above its owner. a fullscreen game puts itself over every other window more than once as it
+	// starts, and would show for a moment each time.
+	void Window::belong_to( HWND owner ) {
+		if( owner == m_owner )
+			return;
+
+		m_owner = owner;
+		SetWindowLongPtrW( m_window, GWLP_HWNDPARENT, reinterpret_cast< LONG_PTR >( owner ) );
 	}
 
 	void Window::follow_game( ) {
@@ -395,7 +407,10 @@ namespace p2sr::splash {
 		}
 
 		m_game_window = windows.m_game;
-		if( !m_game_window || IsIconic( m_game_window ) )
+		if( !m_game_leaves )
+			belong_to( m_game_window );
+
+		if( !m_game_window || !IsWindowVisible( m_game_window ) || IsIconic( m_game_window ) )
 			return;
 
 		// a window that is being made moves once or twice before it stands.
@@ -437,15 +452,15 @@ namespace p2sr::splash {
 		return front == m_first_front;
 	}
 
-	// over every window while the game is in front, and again at every look: a fullscreen game puts itself there too.
-	// the player may go to another program meanwhile: then it is right above the game's window, below the others.
+	// over every window while the game is in front, or lies over them all itself. the player may go to another program
+	// meanwhile: then it is right above the game's window, below the others.
 	void Window::keep_above( ) {
-		const bool above = game_in_front( );
+		const bool above = game_in_front( ) || ( GetWindowLongPtrW( m_owner, GWL_EXSTYLE ) & WS_EX_TOPMOST ) != 0;
 		if( !above && !m_above )
 			return;
 
 		m_above              = above;
-		constexpr UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+		constexpr UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
 		if( above ) {
 			SetWindowPos( m_window, HWND_TOPMOST, 0, 0, 0, 0, flags );
 			return;
@@ -474,6 +489,7 @@ namespace p2sr::splash {
 		switch( message ) {
 		case message::game:
 			// the keyboard goes on to the new game.
+			m_game_leaves = false;
 			watch( static_cast< DWORD >( wparam ) );
 			AllowSetForegroundWindow( static_cast< DWORD >( wparam ) );
 			return 1;
@@ -529,6 +545,10 @@ namespace p2sr::splash {
 	bool Window::covers( ) {
 		if( !m_player || seconds_now( ) - m_start < fade_seconds )
 			return false;
+
+		// it would minimise and end with this game's window.
+		m_game_leaves = true;
+		belong_to( nullptr );
 
 		if( process_of( GetForegroundWindow( ) ) == m_options.m_game )
 			SetForegroundWindow( m_window );
