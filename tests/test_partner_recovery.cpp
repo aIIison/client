@@ -280,6 +280,36 @@ namespace p2sr::tests {
 			       expect_ticks( middle, { }, "in the middle of a shot" ) && expect( held == 1, "nor one half shot" );
 		}
 
+		// shot a second time, it lands where the runner's stood beside it in the run, as theirs is gone: it goes to the
+		// run's place, near as it is.
+		bool test_portal_leaves_room( ) {
+			constexpr vector_t over{ 0.0f, 504.5f, 0.0f };
+			replay_demo_t      demo       = shot_run( );
+			gate_t             gate       = named( "orange portal 1", gate_kind_t::portal );
+			gate.m_position               = { 0.0f, 565.0f, 0.0f };
+			gate.m_owner                  = 2;
+			gate.m_portal                 = 1;
+			gate.m_open                   = 605;
+			demo.m_robot                  = robot_t::blue;
+			demo.m_outcomes[ 0 ].m_angles = { };
+			demo.m_gates.push_back( gate );
+
+			back_rig_t rig( demo );
+			rig.m_replay.start( 1000 );
+			rig.play( 1000, 1040, 0 );
+			rig.m_entities[ 22 ].m_placed = false;
+			const std::size_t lines       = rig.m_signals.size( );
+			rig.m_replay.go_back( 610 );
+			rig.play( 1041, 1052, 0 );
+
+			rig.m_entities[ 22 ].m_placed   = true;
+			rig.m_entities[ 22 ].m_position = over;
+			rig.m_replay.portal( { 0, 0, over, 1052 } );
+			rig.play( 1053, 1056, 0 );
+
+			return expect( rig.lines_with( "NewLocation", lines ) == 1, "a second shot takes the runner's room" );
+		}
+
 		// with its portal buttons exchanged, the run's portal 1 is its 2.
 		bool test_swapped_portal_again( ) {
 			back_rig_t rig( shot_run( ) );
@@ -1053,6 +1083,7 @@ namespace p2sr::tests {
 		    { "partner recovery after its end", test_after_its_end },
 		    { "partner recovery after a fall", test_after_a_fall },
 		    { "partner recovery portal", test_portal_again },
+		    { "partner recovery portal room", test_portal_leaves_room },
 		    { "partner recovery portal three times", test_portal_three_times },
 		    { "partner recovery exchanged portal", test_swapped_portal_again },
 		    { "partner recovery gone portal", test_gone_portal_waits },
