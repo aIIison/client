@@ -388,6 +388,71 @@ namespace p2sr::tests {
 			       !capture_input( unknown, capture ) && !capture_input( still, capture );
 		}
 
+		// an event of a mouse button, as an open capture takes it.
+		ui_capture_t pressed_button( std::int32_t button ) {
+			os::input_event_t event{ };
+			event.m_kind   = os::input_kind_t::mouse_down;
+			event.m_button = button;
+
+			ui_capture_t capture{ };
+			capture_input( event, capture );
+			return capture;
+		}
+
+		// a page's open popup, as the client's own page writes it: does this button also press what is under the mouse,
+		// or not, as expected?
+		bool popup_is( Rml::Context& context, const char* page, std::int32_t button, bool expected ) {
+			const std::string text  = read_text( fixture_path( page ) );
+			const std::size_t start = text.find( "<div id=\"key-capture\"" );
+			if( start == std::string::npos )
+				return false;
+
+			// its tag alone: no page's data model is here.
+			std::string popup = text.substr( start, text.find( '>', start ) - start ) + "></div>";
+			for( std::size_t at = popup.find( "data-" ); at != std::string::npos; at = popup.find( "data-", at ) )
+				popup.erase( at, popup.find( "\"", popup.find( "\"", at ) + 1 ) + 1 - at );
+
+			Rml::ElementDocument* document =
+			    context.LoadDocumentFromMemory( "<rml><head></head><body>" + popup + "</body></rml>" );
+			const Rml::Element* element = document ? document->GetElementById( ui_capture::element_id ) : nullptr;
+			const bool          same    = element && passes_capture( pressed_button( button ), *element ) == expected;
+			context.UnloadDocument( document );
+
+			return same;
+		}
+
+		// a settings row's menu lets a right press through to the row under the mouse, and no other button. every other
+		// popup swallows them all.
+		bool test_press_under_popup( ) {
+			Rml::SystemInterface system;
+			list_render_t        render;
+			Rml::SetSystemInterface( &system );
+			Rml::SetRenderInterface( &render );
+			if( !Rml::Initialise( ) )
+				return false;
+
+			const char* const others[]{ "../src/ui/theme/dropdown.rml", "../src/ui/theme/colour_picker.rml",
+			                            "../src/ui/screens/game_options/custom_actions.rml",
+			                            "../src/ui/screens/game_options/game_options.rml",
+			                            "../src/ui/screens/settings/settings_bars.rml" };
+			const char* const row_menu{ "../src/ui/screens/settings/settings_row.rml" };
+
+			checks_t check;
+			if( Rml::Context* context = Rml::CreateContext( "popups", { 640, 360 } ) ) {
+				check( popup_is( *context, row_menu, ui_mouse::right, true ) );
+				check( popup_is( *context, row_menu, ui_mouse::left, false ) );
+				for( const char* page : others )
+					check( popup_is( *context, page, ui_mouse::right, false ) );
+			}
+			else
+				check( false );
+
+			Rml::RemoveContext( "popups" );
+			Rml::Shutdown( );
+
+			return check.m_passed;
+		}
+
 		// with no screen open, the moves a captured cursor's re-centring
 		// sends every frame are parked, never queued; the screen that opens
 		// gets the last one, once. Keys and clicks stay the game's.
@@ -771,6 +836,7 @@ namespace p2sr::tests {
 		    { "ui scaled steps", test_scaled_steps },
 		    { "settings keys", test_settings_keys },
 		    { "settings capture keys", test_capture_keys },
+		    { "press under an open popup", test_press_under_popup },
 		    { "parked pointer", test_parked_pointer },
 		    { "held keys don't act on the next screen", test_stale_keys_screens },
 		    { "held keys stay the game's", test_stale_keys_game },

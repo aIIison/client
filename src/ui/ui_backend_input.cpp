@@ -396,6 +396,10 @@ namespace p2sr {
 		return nullptr;
 	}
 
+	bool passes_capture( const ui_capture_t& capture, const Rml::Element& element ) {
+		return capture.m_button == ui_mouse::right && element.HasAttribute( ui_capture::right_press_through );
+	}
+
 	bool UiBackend::deliver_capture( const os::input_event_t& event ) {
 		// is it a press, and does an open screen capture those?
 		ui_capture_t capture{ };
@@ -421,7 +425,7 @@ namespace p2sr {
 			focus->Blur( );
 
 		// a menu that can move lets the right button through to what is under the mouse.
-		if( capture.m_button == ui_mouse::right && element->HasAttribute( ui_capture::right_press_through ) )
+		if( passes_capture( capture, *element ) )
 			press_button( event.m_button, static_cast< int >( event.m_modifiers ) );
 
 		// the capture gets it instead of RmlUi.

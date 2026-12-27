@@ -118,6 +118,10 @@ namespace p2sr {
 	// text and keys RmlUi has no name for.
 	bool capture_input( const os::input_event_t& event, ui_capture_t& capture ) noexcept;
 
+	// whether a press outside an open capture acts on what is under the mouse too: the right button, where the
+	// element asks for it (ui_capture::right_press_through). every other popup keeps the press to itself.
+	bool passes_capture( const ui_capture_t& capture, const Rml::Element& element );
+
 	// the file RmlUi means by path: relative to ui_folder (which ends in '/'),
 	// absolute as given, and "/p2sr/theme/<file>" in the client's theme
 	// folder from any document, a mod's included.
