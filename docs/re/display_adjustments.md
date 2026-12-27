@@ -127,8 +127,8 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   the new parameters. So the game's Brightness reaches the screen in exclusive fullscreen and
   nowhere else, which is what the maintainer saw (decisions log, 2026-12-02).
 - **Used by:** `DisplayAdjustments` reads `D3DPRESENT_PARAMETERS::Windowed` from the swap
-  chain when it attaches (`GetSwapChain( 0 )->GetPresentParameters`) and from every Reset's
-  parameters (the render hook's Reset calls `before_reset` first). `final_pass( )` applies
+  chain when it attaches (`GetSwapChain( 0 )->GetPresentParameters`) and after each successful Reset.
+  A failed Reset leaves the last accepted mode in effect (#2081). `draw_final_pass( )` applies
   the curve only when windowed (borderless windowed is a windowed swap chain too); in exclusive
   fullscreen only `p2sr_intensity`, which nothing else applies, can still run the pass, on a
   neutral curve. #497.
@@ -185,3 +185,18 @@ are the `display:` line of `p2sr_status`:
 The commit patch installed in every run (no `p2sr_status` issue for it). The test copy can't
 change the screen's mode, but `mat_setvideomode ... 0 0` still resets the device to a fullscreen
 swap chain, and the client read it from that Reset.
+
+### A refused fullscreen switch under headless Gamescope (#2128)
+
+On Linux with Gamescope 3.16.20 at 640×360, the game's DXVK 2.0 refused
+`mat_setvideomode 640 360 0 0` in `sp_a1_intro3` on a Radeon RX 7600. DXVK requested
+640×480 and logged `Failed to change display mode`. The client stayed windowed and kept
+applying brightness. After `changelevel sp_a1_intro4`, the server started the new map
+but the client saw no `map_loaded` within 60 seconds.
+
+The same stall occurred in stock Portal 2 with `-vulkan` and no client loaded.
+The server's `status` already showed an active player on the new map after 7.6 seconds.
+At 61 seconds `cl_showents` still listed no entities, down from 115 before the switch,
+and `getpos` still gave the position from the first map. Server status alone cannot
+confirm that the player has entered the level. This check covers a rejected switch
+under a headless compositor. It says nothing about successful fullscreen switches.
