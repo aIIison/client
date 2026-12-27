@@ -40,6 +40,7 @@ namespace p2sr::splash {
 		struct numbers_t {
 			std::int32_t m_shown{ };     // pictures that were on screen
 			std::int32_t m_skipped{ };   // and ones that never were, as the one after them was due
+			std::int32_t m_left{ };      // the picture it began to leave with
 			double       m_longest{ };   // the longest time between two draws, in ms
 			bool         m_composed{ };  // Windows paced the drawing
 		};

@@ -288,6 +288,9 @@ namespace p2sr::splash {
 			m_numbers.m_skipped += picture->m_step.m_number - m_number - 1;
 			++m_numbers.m_shown;
 			m_number = picture->m_step.m_number;
+
+			if( picture->m_step.m_part == part_t::fall )
+				m_numbers.m_left = m_number + 1;
 		}
 
 		draw_picture( *picture, opacity( now ) * left_of( picture->m_step ) );

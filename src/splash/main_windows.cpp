@@ -75,9 +75,9 @@ namespace p2sr::splash {
 			const Window::numbers_t& numbers = window.numbers( );
 			char                     line[ 200 ];
 			std::snprintf( line, sizeof( line ),
-			               "on screen after %llu ms; %d pictures shown, %d skipped, longest gap %.1f ms; decoded %s, "
+			               "on screen after %llu ms; %d pictures shown, %d skipped, left at %d; longest gap %.1f ms; decoded %s, "
 			               "paced by %s",
-			               ready - started, numbers.m_shown, numbers.m_skipped, numbers.m_longest,
+			               ready - started, numbers.m_shown, numbers.m_skipped, numbers.m_left, numbers.m_longest,
 			               player.on_graphics_card( ) ? "on the graphics card" : "on the processor",
 			               numbers.m_composed ? "the screen" : "the clock" );
 
