@@ -622,8 +622,8 @@ walk, so the walk never gets P stuck. `way_ground` is the ground, `way_search` f
   whole body gets through, or a crouched one, with the world's own floor under it every 16 units. In its way is
   everything but the two robots, what either holds and what dissolves: walls, doors, cubes. So is a floor that isn't the
   world's (a bridge, a lift), a linked portal within 72, and the box of any fizzler or faith plate, also one that is
-  off. No answer from the game means not free. All these are left out of one sweep (`EngineBridge::sweep_past`), so what is
-  behind them still counts.
+  off. No answer from the game means not free. All these are left out of one sweep (`EngineBridge::sweep_past`), so what
+  is behind them still counts.
   - Where the floor between its ends isn't even (a kerb, a stair, a dip), the body is asked for along that floor, its
     head over the higher side of each step. More than 18 between its highest and lowest floor isn't free.
 - **The search** tries 32 pieces a tick for at most 60 ticks, while P stands and turns toward its target. From a floor
@@ -631,15 +631,16 @@ walk, so the walk never gets P stuck. `way_ground` is the ground, `way_search` f
 - **The walk** goes from corner to corner at 175 units a second, P's view turning up to 6 degrees a tick, with its feet
   on the floor that is there: up a step in one tick, as a player is. P begins to crouch 24 ticks before a low piece, and
   doesn't go on it before the game has it crouched. The rest of the piece it is on is asked for again on every tick. A
-  player in its way, or what they hold, is given 60 ticks to leave. At the end P turns to where its run looked, and only then does its clock go back.
+  player in its way, or what they hold, is given 60 ticks to leave. At the end P turns to where its run looked, and only
+  then does its clock go back.
 - **The fade takes over** where it is when something came into its way, when the player stays in it, or 600 ticks after it
   set off.
 - **Where to** is asked again when it is there, as after the teleport. It walks on to an earlier tick twice at most, and
   fades after that.
 - **The player makes it after all:** P walks back over the ground it came by to the place it left, and plays on.
-- **A savestate** keeps no way. Loaded, a P that fell lies where it was on its way then, and gets up again. Any other P is
-  back at the place it left at once, in sight, though it was seen on its way as the savestate was made. What it set off for
-  is counted anew (the player's 60 or 300 ticks, a cube's 30), and then it sets off again.
+- **A savestate** keeps no way. Loaded, a P that fell lies where it was on its way then, and gets up again. Any other P
+  is back at the place it left at once, in sight, though it was seen on its way as the savestate was made. What it set
+  off for is counted anew (the player's 60 or 300 ticks, a cube's 30), and then it sets off again.
 
 With "Recording details" on, the log says at the load how much ground there is, and for each search how many pieces it
 tried, in how many ticks, and what they cost. `m_walks` and `m_fades` of `way_counts_t` count both.
@@ -723,9 +724,9 @@ that share its landing.
 
 - **When it is lost:** it was found in our game before, and is no more while the run still had it for more than 30 ticks
   (`lost_ticks`), up to the end of its way once dropped. A run ends its cubes in fizzlers too, and that is no loss.
-- **P goes back for it** after 30 server ticks to before its pickup (`redo_carry`). When P carried it there
-  itself, to before the first of those carries (`first_carry`): the next one starts where that one did. Never past P's
-  respawn. The chat says "Trying that again".
+- **P goes back for it** after 30 server ticks to before its pickup (`redo_carry`). When P carried it there itself, to
+  before the first of those carries (`first_carry`): the next one starts where that one did. Never past P's respawn. The
+  chat says "Trying that again".
 - **The old index is forgotten** (`forget_gone`), as another entity may have it by now. What the map does with an object
   (its relay) is set up on the next one, once.
 - **It waits for the next one** at the last tick on a floor before it presses for it, or before its flight comes
