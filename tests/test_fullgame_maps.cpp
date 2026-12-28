@@ -964,6 +964,7 @@ namespace p2sr::tests {
 
 			// the Calibration Course to its end.
 			rig.load( "mp_coop_start", 0 );
+			rig.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_start", 5 } );
 			rig.input( "teleport_start", "Enable", "", 10 );
 			transition( rig, 110 );
 			rig.level_end( 120 );
@@ -972,10 +973,10 @@ namespace p2sr::tests {
 			rig.load( "mp_coop_doors", 100 );
 			rig.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_doors", 100 } );
 			rig.level_end( 150 );
+			rig.load( "mp_coop_lobby_3", 0 );
 			const bool left = run_is( rig, 150, 2 ) && split_is( rig.m_timer, 0, "Calibration Course", 100 );
 
 			// 30 ticks there, and back into the same chamber.
-			rig.load( "mp_coop_lobby_3", 0 );
 			rig.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_lobby_3", 0 } );
 			rig.level_end( 30 );
 			rig.load( "mp_coop_doors", 100 );
