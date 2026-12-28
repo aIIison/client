@@ -215,11 +215,35 @@ scratch test that printed each demo's `NET_Tick`s against its own ticks, its tim
   tick, the old ghost was 50 to 200 units off two seconds in on all six demos.
 - **The run's clock:** each packet's position is the state on the tick after the last command
   before it (`demo_moment_t::m_command_tick` + 1). On a host that is the packet's own `NET_Tick`
-  (its commands carry the tick of the packet before, docs/re/coop.md); on a guest it is the
-  client's tick, the tick its own timer counts (`game_state_t::m_tick`). The run starts at the
-  demo's timer start; without one, `final` ticks before the last packet's tick. On the three host
-  demos this placement matches the position at each server tick exactly; the guest's are within a
-  tick of the snapshots the server sent.
+  (its commands carry the tick of the packet before, docs/re/coop.md); a guest's takes its packet's
+  `NET_Tick` instead (next section). The run starts at the demo's timer start; without one, `final`
+  ticks before the last packet's tick. On the three host demos this placement matches the position
+  at each server tick exactly.
 - **Used by:** `demos::coop_run_start` and `demos::coop_positions`, through
   `demos::read_run_positions`: the ghost (#1132) and a coop board run's splits from its demo
   (`boards::replay_demo`, #1141) share them.
+
+### Orange's clock in its own demo (#2144)
+No signatures. Read on 2026-12-28 from orange's cached board demos of 30 coop runs whose host's demo is
+there too: the host's has orange's place on every server tick (`demos::read_robot_track`), which is what
+orange's own is held against. "Ahead" is by how many ticks orange is 150 units down the start's tube
+before blue, who gets there 113.4 ticks into every run.
+
+| Run | Ghost, on its commands' ticks | Ghost, on its packets' ticks | Orange on the server |
+|---|---|---|---|
+| Rat Maze (`mp_coop_rat_maze`) | 10.7 ahead | 5.4 | 4.7 |
+| Funnel Drill (`mp_coop_tbeam_drill`) | 11.0 ahead | 6.1 | 6.2 |
+| Flings (`mp_coop_fling_3`) | 8.9 ahead | 5.7 | 5.2 |
+| Doors (`mp_coop_doors`) | 1.4 ahead | 3.4 | 3.7 |
+| Advanced Polarity (`mp_coop_tbeam_polarity3`) | 1.0 behind | 3.0 | 3.7 |
+
+- **The client's clock isn't the server's.** It is a tick or none off for most of a run, but up to 7 off
+  in the drop, either way: the full update of the demo's start holds the packets up just then. So a ghost
+  on its commands' ticks was up to 6 ticks ahead of its run in the drop, or 5 behind.
+- **The packets' ticks are right.** On them, orange's places are the host's to the unit, and the drop is
+  within a tick in all 30 (`demos::take_server_ticks`). The recorded partner was on them already.
+- **Packets without a `NET_Tick`** come while the client waits, up to 13 in a row: its clock goes on
+  alone, past the server's next tick. Those places are left out.
+- **What is left is the run's own.** Orange really dropped 1 to 7 ticks before blue in these runs: its
+  respawn runs on its own clock ([coop_spawn.md](coop_spawn.md)). In Solo Co-op and with a recorded
+  partner your orange is on the server's clock and drops with blue, so such a ghost still drops first.
