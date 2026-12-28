@@ -1052,10 +1052,8 @@ Linux, 2 on Windows.
   (`FCVAR_REPLICATED | FCVAR_HIDDEN | FCVAR_DEVELOPMENTONLY`).
 - **Used by:** the guest reads challenge mode from the same cvar as the host
   (`EngineBridge::challenge_mode`); as a replicated cvar, the host's value is sent to the guest.
-- **Confidence:** inferred (from the flag and the client's replicated cvar handling above); not
-  seen on a guest. **Status:** unverified: needs a live online coop CM run.
-- **Risks:** if the guest's copy stayed `0`, its timer would never start and `cm_timer_stop`
-  would ignore the scoreboard; the human check in #103 shows it at once.
+- **Confidence:** seen on a guest: with two games on one computer the guest's challenge mode went on with the host's
+  chamber and off again with the plain map (`tests/game/coop_hud_modes_guest.cfg`, Windows).
 
 ### A guest's own player (#428)
 
@@ -2391,7 +2389,6 @@ What starts a coop chamber's run, and what a recorded partner's run needs it hel
 | Silent detection end to end (no console line on either side) | needs two machines | the steps under "The detection channel" |
 | The guest's events and the scoreboard finish (#103): start tick, `portal_placed`, `cm_flags`, final time | no two-machine session; Steam wasn't running for the splitscreen test either | the human check in #103; `tests/game/coop_splitscreen.cfg` and `p2sr_debug_coop` for splitscreen |
 | A guest's own player and HUD (#428): position, velocity, buttons from its button commands | no two-machine session; checked in splitscreen with `p2sr_debug_client_player 1` | online coop as the guest: walk, jump and run a chamber; the HUD's speed, inputs, timer and splits move, and `p2sr_debug_client_player` prints `known 1` |
-| `sv_bonus_challenge` reaches a guest | inferred from its `FCVAR_REPLICATED` flag | `p2sr_status` on a guest in a coop CM map shows challenge mode on |
 | The progress reset in a game (#399): both players reset from one button, the stock campaign start then picks the Calibration Course | running it resets the account's real coop progress; needs an account that may lose it, and two machines for the partner | `tests/game/coop_progress_reset.cfg` on such an account; online, the human check on #399 |
 | Both coop level timing events fire on a real online guest (#395) | no two-machine session; the static facts say the server sends both commands to every client | online coop, P2SR on the guest, `p2sr_debug_events 1`: one `coop_level_resume` after each load and one `coop_level_transition` at each level's end |
 | ICvar slots 19 and 20 and the two commands on Linux (#395) | no Linux binaries on this host | `libvstdlib.so`'s `CCvar` vtable slots 19/20 and the command names in `client.so` |

@@ -82,7 +82,7 @@ namespace p2sr::fullgame {
 		const Timer*      m_timer{ };
 		ui_model_t        m_model{ invalid_model };
 
-		// the element held hidden while the timer is off; -1: tell the registry on the next frame.
+		// the element held hidden while there is no run to time; -1: tell the registry on the next frame.
 		std::int32_t m_held{ -1 };
 
 		// no split count was pushed yet.
