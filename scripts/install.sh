@@ -49,7 +49,7 @@ if [ "$uninstall" = 1 ]; then
 		cd /
 		if [ "$target" = "$(realpath -m -- "$user_data")" ]; then
 			# the client's own files; the player's settings, runs, mods and triggers stay.
-			for name in p2sr p2sr_core.so version.txt README.md LICENSE.txt THIRD_PARTY_NOTICES.md p2sr.png install.sh ui viewsnaps/base dxvk saves; do
+			for name in p2sr p2sr_core.so p2sr_splash version.txt README.md LICENSE.txt THIRD_PARTY_NOTICES.md p2sr.png install.sh ui viewsnaps/base dxvk saves splash update; do
 				rm -rf "${target:?}/$name"
 			done
 			echo "Removed P2SR Client and its menu entries. Your settings, runs, mods and triggers stay in $target; delete that folder to remove them too."
@@ -71,7 +71,7 @@ if [ "$source" != "$target" ]; then
 	# the package's folders replace the ones an older install left; in mods/
 	# triggers/ and viewsnaps/, which may be the player's too, only what the
 	# package has.
-	for name in ui dxvk saves; do
+	for name in ui dxvk saves splash; do
 		rm -rf "${target:?}/$name"
 	done
 	for name in mods triggers viewsnaps; do
@@ -82,10 +82,14 @@ if [ "$source" != "$target" ]; then
 		done
 	done
 	# written over in place, the binaries would crash a game that is running with them.
-	rm -f "$target/p2sr" "$target/p2sr_core.so"
+	rm -f "$target/p2sr" "$target/p2sr_core.so" "$target/p2sr_splash"
 	cp -R "$source/." "$target/"
 fi
 chmod +x "$target/p2sr" "$target/install.sh"
+# the startup film's player, when the package has one.
+if [ -f "$target/p2sr_splash" ]; then
+	chmod +x "$target/p2sr_splash"
+fi
 
 # a quoted Exec argument escapes " ` $ and \ with a backslash, and the file
 # format escapes every backslash once more.

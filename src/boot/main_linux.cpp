@@ -2,18 +2,23 @@
 #include "boot_launch.h"
 #include "boot_log.h"
 #include "boot_update.h"
+#include "config_file.h"
 #include "files.h"
+#include "loading/startup_film.h"
 #include "os.h"
 #include "p2sr_version.h"
 #include "relaunch.h"
 #include "restart_cover.h"
 #include "restart_cover_linux.h"
+#include "splash.h"
+#include "steam_folders_linux.h"
 #include "text.h"
 #include "user_data.h"
 
 #include <unistd.h>
 
 #include <cerrno>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -50,7 +55,7 @@ namespace p2sr::boot {
 			if( !home || !home[ 0 ] )
 				return { };
 
-			for( const char* folder : { "/.local/share/Steam", "/.steam/steam", "/.steam/root", "/snap/steam/common/.local/share/Steam" } ) {
+			for( const char* folder : os::steam_folders ) {
 				// a missing file reads as empty: no libraries but Steam's own folder.
 				const std::string root = std::string{ home } + folder;
 				std::string       folders;
@@ -171,6 +176,24 @@ namespace p2sr::boot {
 			os::set_environment_variable( list, writable_folders( listed, client_folder, data_folder ) );
 		}
 
+		// the startup film covers the start, unless a restart brought one along. without a data folder the client doesn't
+		// start, and nobody would end the film.
+		void start_film( const std::string& client_folder, const std::string& data_folder, const std::string& game_folder,
+		                 bool test_mode ) {
+			if( data_folder.empty( ) || os::splash_plays( ) || !startup_film::plays( test_mode ) )
+				return;
+
+			// without the files the volume is at its default.
+			std::string settings;
+			std::string game_config;
+			read_file( data_folder + "/" + settings_file_name, settings );
+			read_file( game_folder + "/portal2/cfg/config.cfg", game_config );
+
+			const std::int32_t volume = startup_film::read_volume( settings, game_config );
+			if( os::start_splash( client_folder, data_folder, volume, { } ) )
+				write_log( "[p2sr] the startup film plays" );
+		}
+
 		// becomes the command, with the core preloaded; returns only when that failed.
 		int run_command( std::vector< std::string >& command, const std::string& core_path ) {
 			const std::string preload = preload_with( core_path );
@@ -211,6 +234,9 @@ namespace p2sr::boot {
 			else if( !os::restart_cover_problem( ).empty( ) )
 				write_log( "[p2sr] restart: no cover window: %s", os::restart_cover_problem( ).c_str( ) );
 
+			// or the startup film does, and goes on over this game.
+			os::hand_over_splash( static_cast< std::uint32_t >( getpid( ) ) );
+
 			// a restart from the game: the one it replaces holds the core, the game's files
 			// and Steam's launch until it has exited.
 			std::string waited;
@@ -221,11 +247,12 @@ namespace p2sr::boot {
 
 			os::remember_boot( self, restart_arguments( command ) );
 
-			// the new p2sr starts over with the same arguments.
+			// the new p2sr starts over with the same arguments. under a film that a restart brought along, an update waits for
+			// the next plain start, as on Windows.
 			const std::string client_folder = folder_of( self );
 			std::string       version;
 
-			if( install_update( client_folder, version ) ) {
+			if( !os::splash_plays( ) && install_update( client_folder, version ) ) {
 				execv( ( client_folder + "/p2sr" ).c_str( ), argv );
 
 				return fail( "the update to " + version + " was installed, but its p2sr couldn't start: " +
@@ -243,8 +270,12 @@ namespace p2sr::boot {
 				return fail( "Portal 2 wasn't found. Install Portal 2 in Steam, then start P2SR Client again." );
 
 			// after a game with instant savestates, ask whether this one has them too.
-			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
+			const bool test_mode = !options.m_test_script.empty( );
+			choose_instant_savestates( data_folder, test_mode );
 
+			// the start script and the game's program are both in the game's folder.
+			const std::string game_folder = folder_of( command[ linux_game_index( command ) ] );
+			start_film( client_folder, data_folder, game_folder, test_mode );
 			keep_writable( client_folder, data_folder );
 
 			// LD_PRELOAD splits on spaces even inside quotes. The loader's search path accepts spaces.

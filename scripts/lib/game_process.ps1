@@ -220,7 +220,8 @@ function Initialize-TestConfig([string]$UserData, [int]$FpsMax = 0, [switch]$Ins
 
 # Linux: a hidden display that stays until Stop-HiddenDisplay, for -Display of
 # Start-BackgroundGame. Returns its Xvfb's process with the display's name.
-function Start-HiddenDisplay {
+# -Compositor: one of Find-Compositor's runs on it, which the startup film needs.
+function Start-HiddenDisplay([string]$Compositor = '') {
     if (-not (Get-Command Xvfb -ErrorAction SilentlyContinue)) { throw 'Xvfb is not installed; a test that restarts the game needs a display that outlives the first one.' }
     # it takes a free display and writes the number once programs can connect, or
     # ends without one. sh drops its warnings, which would end a background job.
@@ -231,11 +232,27 @@ function Start-HiddenDisplay {
     $server = [Diagnostics.Process]::Start($start)
     $number = $server.StandardOutput.ReadLine()
     if (-not $number) { throw 'Xvfb found no display to open.' }
-    return [pscustomobject]@{ Name = ":$number"; Server = $server }
+
+    # it ends with its display.
+    $composes = $null
+    if ($Compositor) {
+        $start = New-Object Diagnostics.ProcessStartInfo($Compositor)
+        $start.Environment['DISPLAY'] = ":$number"
+        $composes = [Diagnostics.Process]::Start($start)
+    }
+
+    return [pscustomobject]@{ Name = ":$number"; Server = $server; Compositor = $composes }
+}
+
+# Linux: a compositor for a hidden display; empty when none is installed.
+function Find-Compositor {
+    $found = Get-Command picom, xcompmgr -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($found) { $found.Source } else { '' }
 }
 
 # ends it, by the signal that lets Xvfb remove its lock file.
 function Stop-HiddenDisplay($Display) {
+    if ($Display.Compositor -and -not $Display.Compositor.HasExited) { & kill $Display.Compositor.Id }
     if (-not $Display.Server.HasExited) { & kill $Display.Server.Id }
     if (-not $Display.Server.WaitForExit(15000)) { Write-Warning "the hidden display $($Display.Name) (pid $($Display.Server.Id)) didn't end" }
 }
