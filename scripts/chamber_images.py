@@ -26,6 +26,7 @@ WORK_SCALE = 2       # blur at twice the output size, then downscale, for a clea
 BLUR = 2.4           # gaussian radius in output pixels (about 16dp on a 900p screen)
 SATURATION = 1.3     # blurring and the theme's dark veil wash colours out; give some back
 BRIGHTNESS = 1.12    # the chambers are dim; lift them a little so the veil keeps some light
+LIGHT = 96           # what is brighter is dimmed, as a workshop map's picture is (features/workshop/map_picture.cpp)
 QUALITY = 90         # high enough that no 8x8 block shows once the picture is scaled up 7x
 
 
@@ -39,7 +40,19 @@ def make_background(source: Path) -> Image.Image:
     work = ImageEnhance.Color(work).enhance(SATURATION)
     work = ImageEnhance.Brightness(work).enhance(BRIGHTNESS)
 
-    return work.resize((WIDTH, HEIGHT), Image.LANCZOS)
+    return dim_light_parts(work.resize((WIDTH, HEIGHT), Image.LANCZOS))
+
+
+def dim_light_parts(picture: Image.Image) -> Image.Image:
+    """above LIGHT a pixel's brightest channel rises only a fifth as fast, so text reads over a lamp or a white wall."""
+    pixels = []
+    for pixel in picture.getdata():
+        brightest = max(pixel)
+        dimmed = min(brightest, LIGHT + max(brightest - LIGHT, 0) / 5)
+        pixels.append(tuple(round(channel * dimmed / max(brightest, 1)) for channel in pixel))
+
+    picture.putdata(pixels)
+    return picture
 
 
 def main() -> int:

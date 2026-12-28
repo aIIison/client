@@ -149,7 +149,7 @@ namespace p2sr::cm {
 		struct sources_t {
 			Ui*                           m_ui;
 			const Store*                  m_store;     // may be null: an empty panel
-			Config*                       m_config;    // may be null: no Compare against
+			Config*                       m_config;    // may be null: no Race against
 			const attempts::SessionStats* m_attempts;  // may be null: no session line
 			cm_actions_t                  m_actions;
 		};

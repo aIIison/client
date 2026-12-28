@@ -59,6 +59,8 @@ namespace p2sr::cm {
 		bool          m_run;                 // this run, which is not on the board yet
 		bool          m_friend;
 		bool          m_has_demo;
+		bool          m_can_compare;  // on the board, so its splits can be raced
+		bool          m_compared;     // the timer's splits compare against it
 		bool          m_coop;
 		bool          m_roles;
 		char          m_runners[ 2 ][ leaderboard::max_name ];

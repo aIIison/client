@@ -589,6 +589,16 @@ namespace p2sr::boards {
 		return board && compared_run( board_index( *board ), timer::comparison_t::board_run, run ) && run.m_world_record;
 	}
 
+	std::int32_t Boards::compared_place( const char* map, timer::comparison_t comparison ) {
+		const map_board_t* board = enabled_board( map );
+		picked_run_t       run{ };
+
+		if( !board || !compared_run( board_index( *board ), comparison, run ) )
+			return -1;
+
+		return stands_at( *board, run, run.m_row.m_entry ) ? run.m_row.m_entry : -1;
+	}
+
 	bool Boards::view_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
 		return find_run( map, comparison, run, m_view_fetch, m_view_fetch );
 	}
@@ -717,16 +727,17 @@ namespace p2sr::boards {
 		run_note( known_run( picked.m_key, m_panel_fetch ), panel.m_compare_note, sizeof( panel.m_compare_note ) );
 
 		// mark its row.
-		const map_board_t& board = m_boards[ index ];
-
 		for( std::size_t shown = 0; shown < panel.m_count; ++shown ) {
-			board_row_t&      candidate = panel.m_rows[ shown ];
-			const std::size_t entry     = static_cast< std::size_t >( candidate.m_entry );
-			if( entry >= board.m_entries.size( ) )
-				continue;
-
-			const run_key_t key  = entry_key( index, board.m_entries[ entry ], board.m_source );
-			candidate.m_compared = same_row( picked.m_key, picked.m_row, key, candidate );
+			board_row_t& candidate = panel.m_rows[ shown ];
+			candidate.m_compared   = stands_at( m_boards[ index ], picked, candidate.m_entry );
 		}
+	}
+
+	bool Boards::stands_at( const map_board_t& board, const picked_run_t& run, std::int32_t place ) const {
+		if( place < 0 || static_cast< std::size_t >( place ) >= board.m_entries.size( ) )
+			return false;
+
+		const picked_run_t held = run_at( board_index( board ), place );
+		return same_row( run.m_key, run.m_row, held.m_key, held.m_row );
 	}
 }

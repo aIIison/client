@@ -61,8 +61,8 @@ namespace p2sr {
 		// a picture made at run time is its own source.
 		if( run_time_source( picture ) )
 			copy_text( layer.m_picture, picture );
-		else
-			chamber_picture( picture, layer.m_picture, sizeof( layer.m_picture ) );
+		else if( !chamber_picture( picture, layer.m_picture, sizeof( layer.m_picture ) ) && picture[ 0 ] )
+			chamber_picture( plain_chamber, layer.m_picture, sizeof( layer.m_picture ) );
 
 		m_pictured = layer.m_picture[ 0 ] != '\0';
 		if( m_pictured )

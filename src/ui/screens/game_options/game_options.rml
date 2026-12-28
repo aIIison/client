@@ -120,7 +120,7 @@
 	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
-			<div class="button small back" data-event-click="close()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
+			<div class="button small back" data-event-click="close()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
 			<span class="screen-title">Settings</span>
 		</div>
 		<div class="screen-actions">
@@ -139,7 +139,7 @@
 				<div class="settings-nav-list">
 					<div data-for="page : pages">
 						<div class="nav-group" data-if="page.group != ''"/>
-						<div class="nav-page" data-class-selected="page.index == nav_open" data-event-click="page(page.index)">{{ page.label }}</div>
+						<div class="nav-page" data-class-selected="page.index == nav_open &amp;&amp; !by_place" data-event-click="page(page.index)">{{ page.label }}</div>
 						<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.id != 'controls'">
 							<div data-if="page.id == 'controls'">
 								<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="section(0)">Key map</div>
@@ -162,8 +162,8 @@
 			<div class="settings-bars">
 				<div class="bar-layer" data-model="settings"><template src="p2sr-value-bind"/></div>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
-					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
-					<div class="button compact" data-event-click="cancel()">Cancel</div>
+					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it.</span>
+					<div class="button compact" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
 				</div>
 				<div class="key-capture timed-bar undo-bar reveal" data-class-hidden="!undo_shown || capturing" data-class-flip="undo_flip">
 					<span class="key-capture-text">{{ undo_text }}</span>

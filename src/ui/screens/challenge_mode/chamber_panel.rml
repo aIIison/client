@@ -127,7 +127,7 @@
 		<div class="history swap" data-class-hidden="panel_tab != 0">
 			<div class="row spread" style="align-items: baseline;">
 				<span class="session-line">Last 16 finished attempts</span>
-				<span class="caption text-5">{{ median }}</span>
+				<span class="caption text-5 swap" data-class-hidden="!shows_pb">Your PB is highlighted</span>
 			</div>
 			<div class="bars swap" data-class-hidden="bars.size == 0">
 				<div class="bar" data-for="bar : bars" data-class-pb="bar.pb" data-style-height="bar.height / 0.96 + '%'"><span/></div>
@@ -171,7 +171,7 @@
 			<span>Ghost</span><div class="toggle" data-class-on="ghost"><div class="toggle-knob"/></div>
 		</div>
 		<div class="labelled-toggle" data-class-disabled="!auto_restart_available" data-class-focused="panel_focus == 2" data-event-click="toggle(1)">
-			<span>Restart when behind</span><div class="toggle" data-class-on="auto_restart"><div class="toggle-knob"/></div>
+			<span>Restart when behind your PB</span><div class="toggle" data-class-on="auto_restart"><div class="toggle-knob"/></div>
 		</div>
 	</div>
 </body>

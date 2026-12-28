@@ -37,70 +37,9 @@
 			width: 0dp;
 		}
 
-		/* the last row, filled while it is the current one, ends the panel. */
-		#hud-content.flush {
-			padding-bottom: 0dp;
-		}
-
-		.timer-head {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			justify-content: space-between;
-			gap: 10dp;
-			height: 21.667dp;
-			margin-bottom: 3.333dp;
-			line-height: 21.667dp;
-		}
-
-		/* a workshop map's name can be a whole sentence. */
-		.chamber-name {
-			flex: 0 1 auto;
-			min-width: 0dp;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			color: #C3CACF;
-		}
 
 		.lean .chamber-name {
 			max-width: 223.333dp;
-		}
-
-		/* what the deltas are measured against (timer_compare): a runner's
-		   name gives way, the time never does. */
-		.comparison {
-			display: flex;
-			flex-direction: row;
-			flex-shrink: 0;
-			margin-left: auto;
-			font-size: 15.833dp;
-			color: #9AA4AB;
-		}
-
-		.comparison-name {
-			flex-shrink: 0;
-			max-width: 110dp;
-			padding-right: 4dp;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-		}
-
-		.timer-row {
-			display: flex;
-			flex-direction: row;
-			align-items: flex-end;
-			justify-content: space-between;
-			gap: 13.333dp;
-		}
-
-		.deltas {
-			display: flex;
-			flex-direction: column;
-			align-items: flex-end;
-			padding-bottom: 2.5dp;
-			white-space: nowrap;
 		}
 
 		.partner-pace {
@@ -132,14 +71,10 @@
 			padding-left: 4dp;
 		}
 
-		.sum-of-best {
-			margin-top: 3.333dp;
-			color: #C3CACF;
-		}
 	</style>
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel glide" data-for="view : timer_view" data-class-coop="partner_column" data-class-pills="split_pills" data-class-lean="!view.pace &amp;&amp; splits.size == 0" data-class-flush="!view.sum_of_best &amp;&amp; splits.size != 0">
+	<div id="hud-content" class="hud-panel glide" data-for="view : timer_view" data-class-coop="partner_column" data-class-pills="split_pills" data-class-lean="!view.pace &amp;&amp; splits.size == 0">
 		<div class="width-floor"/>
 		<div class="timer-head swap" data-class-hidden="!view.chamber &amp;&amp; !view.comparison"><span class="chamber-name swap" data-class-hidden="!view.chamber">{{ chamber }}</span><div class="comparison swap" data-class-hidden="!view.comparison"><span class="comparison-name">{{ comparison }}</span><span class="swap" data-class-hidden="comparison_time == ''">{{ comparison_time }}</span></div></div>
 		<div class="timer-row"><div class="hud-time">{{ time }}<span class="hud-fraction">{{ time_fraction }}</span></div><div class="deltas swap" data-class-hidden="!view.pace"><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span><span class="partner-pace swap" data-class-hidden="!partner || splits.size != 0" data-class-ahead="partner_ahead" data-class-behind="partner_behind"><span class="robot-dot" data-class-orange="partner_orange"/>Partner {{ partner_delta }}</span></div></div>

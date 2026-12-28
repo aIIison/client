@@ -143,7 +143,7 @@ namespace p2sr::pause {
 
 			// the chamber panel's (challenge_mode/chamber_panel.h): the CM browser's
 			// actions, of which the panel uses its own; the config for
-			// Compare against and the session's attempts. any may be null.
+			// Race against and the session's attempts. any may be null.
 			Config*                       m_config;
 			const attempts::SessionStats* m_attempts;
 			cm::cm_actions_t              m_chamber_actions;

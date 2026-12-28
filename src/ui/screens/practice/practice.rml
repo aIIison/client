@@ -5,12 +5,10 @@
 	<link type="text/template" href="../../theme/player_card.rml"/>
 	<link type="text/template" href="../../theme/profile_box.rml"/>
 	<link type="text/rcss" href="../../theme/player_card.rcss"/>
-	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/template" href="../../theme/number_field.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
-	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<!--
 		The Practice screen, bound to the 'practice' data model from
 		features/practice. chapter is the selected tab (single player
@@ -71,14 +69,6 @@
 			align-items: center;
 		}
 
-		.runners {
-			min-width: 0dp;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			color: #F2F4F5;
-		}
-
 		.runners.empty,
 		.demo-state {
 			color: #9AA4AB;
@@ -110,7 +100,6 @@
 		</div>
 		<div class="screen-actions">
 			<div class="button small swap" data-class-hidden="restart_offer != 2" data-event-click="game_restart()"><img src="../../theme/icons/restart.tga"/>Restart with instant savestates</div>
-			<div class="run-badge-at keyless"><template src="p2sr-run-badge"/></div>
 			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
 		</div>
 	</div>

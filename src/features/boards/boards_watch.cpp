@@ -12,7 +12,7 @@
 #include <utility>
 
 // Watch on a board run: its demo downloaded and played, the coop partner's
-// side of it, and its video page.
+// side of it.
 namespace p2sr::boards {
 	namespace {
 		// "Blue: hero", or only the name while it isn't known who was which;

@@ -724,7 +724,8 @@ namespace p2sr {
 
 		std::vector< hud_t >         m_hud;
 		std::vector< shown_toast_t > m_toasts;
-		LengthMotion                 m_toast_bottom;  // the stack's bottom offset, in pixels
+		LengthMotion                 m_toast_bottom;  // the stack's bottom and right offsets, in pixels
+		LengthMotion                 m_toast_right;
 		std::string                  m_folder;
 		void*                        m_window{ };
 		std::int32_t                 m_width{ };

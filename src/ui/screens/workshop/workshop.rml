@@ -8,7 +8,6 @@
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
-	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<!--
 		The Workshop page, bound to the 'workshop' data model from
 		features/workshop. list is the tab (list_t), players the filter beside
@@ -140,9 +139,17 @@
 			padding: 12dp 20dp;
 		}
 
-		/* a workshop map's name can be a whole sentence: two lines have their place. */
-		.detail-name {
+		/* a workshop map's name can be a whole sentence: two lines have their place, a short name the lower one. */
+		.map-title {
+			display: flex;
+			flex-direction: column;
+			justify-content: flex-end;
 			height: 84dp;
+		}
+
+		.detail-name {
+			max-height: 84dp;
+			flex-shrink: 0;
 			font-size: 38dp;
 			line-height: 42dp;
 			white-space: normal;
@@ -343,7 +350,7 @@
 	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
-			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
+			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
 			<span class="screen-title">Workshop</span>
 		</div>
 		<div class="screen-actions">
@@ -399,7 +406,7 @@
 		</div>
 
 		<div class="detail tilt-panel swap" data-class-hidden="marked &lt; 0">
-			<span class="detail-name">{{ name }}</span>
+			<div class="map-title"><div class="detail-name">{{ name }}</div></div>
 			<div class="row author-line">
 				<span class="map-author">{{ author }}</span>
 				<span class="badge accent reveal" data-class-hidden="!coop">Coop</span>
@@ -443,8 +450,8 @@
 				<span class="body-s text swap" data-class-hidden="!ours">Delete this map? The file is removed for good. Your PB and demos stay.</span>
 				<span class="body-s text swap" data-class-hidden="ours">The client never changes the game's folder, so delete this map there yourself.</span>
 				<div class="row" style="gap: 10dp;">
-					<div class="button primary" data-event-click="delete()"><span class="swap" data-class-hidden="!ours">Delete</span><span class="swap" data-class-hidden="ours">Open folder</span><span class="kbd on-accent">Del</span></div>
 					<div class="button" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+					<div class="button primary" data-event-click="delete()"><span class="swap" data-class-hidden="!ours">Delete</span><span class="swap" data-class-hidden="ours">Open folder</span><span class="kbd on-accent">Del</span></div>
 				</div>
 			</div>
 

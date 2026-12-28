@@ -16,8 +16,8 @@
 <body>
 	<template src="p2sr-value-bind"/>
 	<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
-		<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
-		<div class="button compact" data-event-click="cancel()">Cancel</div>
+		<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it.</span>
+		<div class="button compact" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
 	</div>
 	<div class="key-capture timed-bar undo-bar reveal" data-class-hidden="!undo_shown || capturing" data-class-flip="undo_flip">
 		<span class="key-capture-text">Restored the defaults</span>
@@ -26,8 +26,8 @@
 	</div>
 	<div class="key-capture timed-bar trial-bar reveal" data-class-hidden="!trial_shown" data-class-flip="trial_flip">
 		<span class="key-capture-text">Keep this display mode? It goes back in 10 s.</span>
-		<div class="button compact primary" data-event-click="keep()">Keep<span class="kbd on-accent">Enter</span></div>
 		<div class="button compact" data-event-click="revert()">Revert<span class="kbd">Esc</span></div>
+		<div class="button compact primary" data-event-click="keep()">Keep<span class="kbd on-accent">Enter</span></div>
 		<div class="countdown" data-event-animationend="revert()"/>
 	</div>
 </body>

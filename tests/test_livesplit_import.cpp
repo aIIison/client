@@ -868,7 +868,7 @@ namespace p2sr::tests {
 			// imported PB and the fastest imported finish.
 			char best[ 16 ]{ };
 			display::format_time( std::min< std::int32_t >( stats.m_pb_ticks, 9000 ), best, sizeof( best ) );
-			const bool bested = stats.m_local_pb_ticks == no_time && view.m_has_best && text_is( view.m_best, best );
+			const bool bested = stats.m_local_pb_ticks == no_time && text_is( view.m_best, best );
 
 			const bool passed = stored && graphed && viewed && bested;
 			if( !passed ) {

@@ -137,12 +137,11 @@ namespace p2sr::tests {
 				                                                       detail.m_bars[ bar ].m_height <= 94 );
 			}
 
-			return text_is( detail.m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) &&
-			       text_is( detail.m_name, "Portal Carousel" ) && text_is( detail.m_pb, "9.41" ) &&
+			return text_is( detail.m_name, "Portal Carousel" ) && text_is( detail.m_pb, "9.41" ) &&
 			       text_is( detail.m_world_record, "8.83" ) && text_is( detail.m_gap, "+0.58" ) &&
 			       text_is( detail.m_rank, "#142" ) && pb_bar && heights &&
 			       detail.m_bars[ attempts::max_graph_bars - 1 ].m_height == 94 &&
-			       std::strstr( detail.m_median, "highlighted bar is your PB" ) &&
+			       detail.m_shows_pb &&
 			       text_is( detail.m_session, "No attempts this session" ) && detail.m_reset_count == 0;
 		}
 
@@ -194,7 +193,7 @@ namespace p2sr::tests {
 			cm::build_detail( store.m_store, nullptr, false, 0, { nullptr, nullptr, nullptr }, detail );
 
 			// a chamber never played: the empty graph says it once.
-			const bool fresh = detail.m_bar_count == 0 && text_is( detail.m_median, "" ) &&
+			const bool fresh = detail.m_bar_count == 0 && !detail.m_shows_pb &&
 			                   text_is( detail.m_session, "" ) && text_is( detail.m_pb, dash );
 			cm::build_detail( store.m_store, nullptr, false, -1, { nullptr, nullptr, nullptr }, detail );
 
@@ -627,8 +626,9 @@ namespace p2sr::tests {
 
 			// show( ) doesn't wait; a map without a picture shows the plain background.
 			const bool plain = backdrop.select( "sp_a1_intro6" ) && backdrop.show( "sp_a2_bts6" ) &&
-			                   text_is( backdrop.decorator( backdrop.front( ) ), "none" ) &&
-			                   !backdrop.show( "sp_a2_bts6" );
+			                   std::strstr( backdrop.decorator( backdrop.front( ) ), "/chambers/" ) &&
+			                   !backdrop.show( "sp_a2_bts6" ) && backdrop.show( nullptr ) &&
+			                   text_is( backdrop.decorator( backdrop.front( ) ), "none" );
 
 			const bool started = backdrop.start_slideshow( "mp_coop_doors", 7u, true ) &&
 			                     text_is( backdrop.shown( ), "mp_coop_doors" ) && backdrop.cycling( ) &&

@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-28 · maintainer · The review of the new look is done in full
+**Decision:** everything the review of the new screens found is changed, with one exception: the main menu keeps leaving out
+whether demos and split triggers are on and the last chamber's attempts.
+**Means:** issue 2125. Popups share one order for their buttons and one colour, the screens share one word for each thing
+([design.md](design.md), "What holds everywhere"), and the full game timer is laid out like the chamber timer. Bright parts of a
+background picture are dimmed in the picture itself. The best and the median time are shown once.
+
 ### 2026-12-27 · maintainer · The main menu rotates through the game's own pictures
 **Decision:** the background of the main menu changes between several sharp pictures of the game instead of the blurred
 chambers. Pictures recorded for the client itself may replace them at the very end.

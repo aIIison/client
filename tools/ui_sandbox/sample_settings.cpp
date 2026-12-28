@@ -68,7 +68,7 @@ namespace p2sr::sandbox {
 	namespace {
 		void add_run_settings( Config& config ) {
 			const setting_info_t samples[]{
-			    choice( "timer_compare", "Timer", "Compare against",
+			    choice( "timer_compare", "Timer", "Race against",
 			            "What splits are measured against. Board run: the one picked there, else the world record.",
 			            "pb", comparisons, std::size( comparisons ) ),
 			    number( "auto_restart_margin", "Challenge mode", "Seconds behind your PB",

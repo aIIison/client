@@ -6,7 +6,7 @@
 #include <cstddef>
 
 // the numbers of the toasts in the bottom-right corner (ui_backend_toasts.cpp shows them): how long
-// each stays, how many show at once, and how high the stack sits to clear what is in that corner.
+// each stays, how many show at once, and where the stack sits to clear what is in that corner.
 namespace p2sr::toast_stack {
 	inline constexpr std::size_t max_shown{ 3 };         // a fourth makes the oldest leave
 	inline constexpr float       margin_dp{ 40.0f };     // from the right and bottom edges
@@ -64,5 +64,15 @@ namespace p2sr::toast_stack {
 			return bottom;
 
 		return std::max( bottom, screen_height - box.m_y + clearance_dp * dp );
+	}
+
+	// whether box is a panel along the screen's right side, an editor's: the stack stands beside it, not above.
+	constexpr bool tall( const box_t& box, float screen_width, float screen_height ) noexcept {
+		return box.m_x > screen_width * 0.5f && box.m_x < screen_width && box.m_height > screen_height * 0.5f;
+	}
+
+	// the stack's right offset in pixels, moved from right when needed to stand beside such a panel.
+	constexpr float beside( float right, const box_t& box, float screen_width, float dp ) noexcept {
+		return std::max( right, screen_width - box.m_x + clearance_dp * dp );
 	}
 }

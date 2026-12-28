@@ -34,6 +34,8 @@ namespace p2sr::cm {
 		    { "is_friend", ui_value_t::toggle, offsetof( finish_board_row_t, m_friend ), 0 },
 		    { "you", ui_value_t::toggle, offsetof( finish_board_row_t, m_you ), 0 },
 		    { "has_demo", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_demo ), 0 },
+		    { "can_compare", ui_value_t::toggle, offsetof( finish_board_row_t, m_can_compare ), 0 },
+		    { "compared", ui_value_t::toggle, offsetof( finish_board_row_t, m_compared ), 0 },
 		    { "coop", ui_value_t::toggle, offsetof( finish_board_row_t, m_coop ), 0 },
 		    { "roles", ui_value_t::toggle, offsetof( finish_board_row_t, m_roles ), 0 },
 		    { "runner", ui_value_t::text, offsetof( finish_board_row_t, m_runners[ 0 ] ),
@@ -184,6 +186,7 @@ namespace p2sr::cm {
 
 		// a run on the board, and which of its runners.
 		bind.event( "watch_board", member_callback< &CmFinishScreen::watch_board_event > );
+		bind.event< &CmFinishScreen::compare_board >( "compare_board" );
 	}
 
 	void CmFinishScreen::toggle_details( ) {

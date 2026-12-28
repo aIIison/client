@@ -387,7 +387,6 @@ namespace p2sr::cm {
 			if( !attempts::chamber_graph( store, map, timer::cm_category, graph ) )
 				return false;
 
-			bool shows_pb{ };
 			detail.m_bar_count = graph.m_count;
 
 			for( std::size_t bar = 0; bar < graph.m_count; ++bar ) {
@@ -397,14 +396,8 @@ namespace p2sr::cm {
 
 				detail.m_bars[ bar ].m_pb     = from.m_pb;
 				detail.m_bars[ bar ].m_height = from.m_pb ? pb_bar_height : bar_base + scaled;
-				shows_pb                      = shows_pb || from.m_pb;
+				detail.m_shows_pb             = detail.m_shows_pb || from.m_pb;
 			}
-
-			// the line under it.
-			char median[ 16 ]{ };
-			display::format_time( graph.m_median_ticks, median, sizeof( median ) );
-			std::snprintf( detail.m_median, sizeof( detail.m_median ),
-			               shows_pb ? "Median %s \xC2\xB7 highlighted bar is your PB" : "Median %s", median );
 
 			return true;
 		}
@@ -438,7 +431,6 @@ namespace p2sr::cm {
 		// which chamber it is.
 		const cm_map_t& map = cm_maps[ index ];
 		detail.m_index      = index;
-		format_eyebrow( index, detail.m_eyebrow, sizeof( detail.m_eyebrow ) );
 		copy_text( detail.m_name, map.m_name );
 
 		detail_times( store, map.m_file, board, detail );

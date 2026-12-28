@@ -326,7 +326,7 @@ namespace p2sr::loading {
 		if( number == 0 )
 			m_backdrop.show( m_file );
 		else
-			m_backdrop.show( m_picture[ 0 ] ? m_picture : workshop::plain_chamber );
+			m_backdrop.show( m_picture[ 0 ] ? m_picture : plain_chamber );
 	}
 
 	void LoadingScreen::start_bar( bool local_server ) {

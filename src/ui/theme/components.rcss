@@ -142,13 +142,13 @@ fit-table.turned {
    Screen frame: the header, body and footer every full-window screen
    shares, so titles, gutters and hints sit in the same place everywhere.
    <div class="row spread screen-header">
-     <div class="column screen-heading"><span class="screen-title">..</span><span class="screen-subtitle">..</span></div>
+     <span class="screen-title">..</span>
      <div class="screen-actions">..</div>
    </div>
    <div class="row grow screen-body">..</div>
    <div class="row spread screen-footer"><span class="status">..</span><div class="hints">..</div></div>
-   The gutter is 96dp, 48dp on narrower than 3:2. Hints sit at the right
-   and wrap to a second line before they would overlap.
+   The gutter is 96dp, 48dp on narrower than 3:2. Hints sit at the right,
+   on one line down to 5:4.
    --------------------------------------------------------------------- */
 .screen-header {
 	height: 136dp;
@@ -159,24 +159,11 @@ fit-table.turned {
 	align-items: flex-start;
 }
 
-.screen-heading {
-	display: flex;
-	flex-direction: column;
-	gap: 2dp;
-	min-width: 0dp;
-}
-
 .screen-title {
 	font-size: 40dp;
 	font-weight: 600;
 	white-space: nowrap;
 	line-height: 48dp;
-}
-
-.screen-subtitle {
-	font-size: 18dp;
-	color: #AEB6BC;
-	white-space: nowrap;
 }
 
 /* the right side of the header: a search, the run badge, a mode switch. */
@@ -206,8 +193,6 @@ fit-table.turned {
 	flex: 0 1 auto;
 	margin-left: auto;
 	justify-content: flex-end;
-	flex-wrap: wrap;
-	row-gap: 4dp;
 }
 
 .screen-footer .hint,
@@ -479,9 +464,8 @@ fit-table.turned {
 
 /* Focus on a rounded surface (a card's focusable part, a panel, an
    editor block): its own 1dp border turns accent and follows its radius,
-   over a faint accent fill. Square list rows use the 3dp left line
-   instead; a rounded surface never does. .focus-area is an inset part of a
-   card, 12dp inside the card's padding:
+   over a faint accent fill. List rows turn white instead. .focus-area is an
+   inset part of a card, 12dp inside the card's padding:
    <div class="focus-area" data-class-focused="..">..</div> */
 .focus-area {
 	margin: -12dp;
@@ -1561,7 +1545,8 @@ fold-row {
 
 .chapter {
 	display: block;
-	width: 36dp;
+	flex-shrink: 0;
+	width: 33dp;
 	height: 36dp;
 	line-height: 33dp;
 	text-align: center;
@@ -1960,7 +1945,8 @@ fold-row {
 }
 
 /* a segment that beat its gold (best segment), whatever the comparison. */
-.split-delta.gold {
+.split-delta.gold,
+.split-time.gold {
 	color: #F2C94C;
 }
 
@@ -2128,7 +2114,7 @@ fold-row {
    and folds away as it fades out (.leaving), so the others slide, and
    follows the toast's height when it wraps anew. The UI raises the stack
    above the HUD's corner elements and a screen's .footer, .hints and
-   .backdrop-caption.
+   .backdrop-caption, and moves it beside a tall .tool-panel at the right.
    --------------------------------------------------------------------- */
 @keyframes toast-in {
 	from {
@@ -2637,7 +2623,7 @@ fold-row {
 /* in a denser row: a value by place, a key's value, a picker's search. */
 .text-field.compact {
 	height: 30dp;
-	padding: 4dp 6dp;
+	padding: 1dp 6dp 0dp 6dp;
 }
 
 /* ---------------------------------------------------------------------

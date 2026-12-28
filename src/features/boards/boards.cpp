@@ -536,15 +536,14 @@ namespace p2sr::boards {
 		panel.m_total = static_cast< std::int32_t >( count );
 		panel.m_own   = you;
 
-		// how many runs there are, and how fresh the board is.
-		const std::int32_t rank  = you >= 0 ? entries[ static_cast< std::size_t >( you ) ].m_rank : 0;
-		const bool         known = m_profile[ 0 ] != '\0';
-		format_rank( rank, count, known, panel.m_rank, sizeof( panel.m_rank ) );
+		// how fresh the board is.
 		format_note( board->m_status, board->m_source, count > 0, now( ) - board->m_fetched_at, panel.m_note,
 		             sizeof( panel.m_note ) );
 
 		if( count == 0 && board->m_status == board_status_t::ok )
 			copy_text( panel.m_note, "No runs on this board yet" );
+		else if( !m_profile[ 0 ] && !panel.m_note[ 0 ] )
+			copy_text( panel.m_note, "Load a map once to show your place" );
 
 		compare_panel( index, comparison, panel );
 	}

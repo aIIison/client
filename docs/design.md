@@ -22,11 +22,17 @@ from. They open in a browser: `menus.html?s=menu`, `cm`, `set`, `keys` or `keys2
   is a gold.
 - **Ranks keep the boards' colours** (`ui/rank_colour.h`). Gaps and world records have none.
 - **Words before icons.** A button says what it does unless its icon is known from every player: play, compare, delete, a star.
+- **Every question and dialog ends the same way.** The button that leaves comes first, the main action last, at the far right. It
+  says Close where nothing is lost and Cancel where leaving drops something, with Esc on it wherever Esc works.
+- **One name for one thing.** Board, Your runs, Race against, Back, and Move for the arrow keys, on every screen.
 
 ## Boards
 Every board has the same row: rank, picture and name (or both names of a pair), play for its demo, compare, time. The buttons are
 always there and stand as far from the time on every board. A run without a demo leaves the place of its play button empty. There
 are no video buttons.
+
+The full game's board is the one exception. Its runs come from speedrun.com, which has no splits to race, so they have no compare;
+play stands only where the client can get both players' demos. It has no Steam pictures either.
 
 ## Main menu
 - Top left the mark and the name. Top right the run's state, then Run and Practice.
@@ -34,6 +40,8 @@ are no video buttons.
 - Bottom left the last chamber in large letters: Resume, personal best, world record, gap and rank.
 - Bottom right the player: picture, name, role, the challenge mode rank, and their full game times with ranks.
 - Behind it the game's own menu and loading pictures change slowly, read from the player's game.
+- Left out on purpose: whether demos and split triggers are on, and the last chamber's attempts. The run's state at the top says
+  when something is wrong, and Settings and the chamber's own page have the rest.
 
 ## Challenge mode
 - Left the chapters and chambers, each with PB, rank and gap.
@@ -45,6 +53,7 @@ are no video buttons.
   triggers, Demos & boards; Performance, Mods & modpacks, Import, General. The open page lists its sections.
 - In the middle the rows: name left, control right. A changed value has an arrow that resets it.
 - Bottom right, on the picture, what the picked row does and which keys change it.
+- Every control ends on the same line.
 
 ## Key map
 - The whole keyboard with what each key does on it, then the mouse or the number pad. Tags on a key say that it works in one place only

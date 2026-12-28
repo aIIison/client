@@ -3,6 +3,7 @@
 	<title>Pre-run check</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/run_badge.rml"/>
+	<link type="text/rcss" href="../../theme/dialog.rcss"/>
 	<!--
 		The pre-run check, over the menus or the pause menu, bound to
 		the 'preflight' data model from features/run. counting holds
@@ -21,17 +22,8 @@
 			background-color: #00000000;
 		}
 
-		#screen-content {
-			align-items: center;
-			justify-content: center;
-			background-color: #070A0CB8;
-			/* an overlay over the whole window, even an ultrawide one. */
-			max-width: none;
-		}
-
 		.check {
 			width: 920dp;
-			max-width: 94%;
 			max-height: 92%;
 		}
 
@@ -104,7 +96,7 @@
 	</style>
 </head>
 <body template="p2sr-screen" data-model="preflight" data-event-keydown="key(ev.key_identifier)">
-	<div class="card check">
+	<div class="card dialog check">
 		<div class="row spread" style="align-items: flex-start; gap: 16dp;">
 			<div class="card-head">
 				<span class="card-title">Pre-run check</span>

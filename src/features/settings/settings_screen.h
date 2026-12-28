@@ -199,6 +199,9 @@ namespace p2sr::settings {
 		// place, narrowed by the field's text; off goes back to the search
 		// alone. Ending the search ends it too.
 		void set_by_place( bool on );
+		bool by_place( ) const noexcept {
+			return m_by_place;
+		}
 
 		// the page showing changes: a search there is over.
 		void end_search( );
@@ -266,6 +269,11 @@ namespace p2sr::settings {
 
 		const char* about_text( ) const noexcept {
 			return m_about_text;
+		}
+
+		// what the key named beside it does on that row; "" for nothing.
+		const char* about_does( ) const noexcept {
+			return m_about_does;
 		}
 
 		// rows whose state the config doesn't hold (FeatureSettings): see
@@ -567,6 +575,7 @@ namespace p2sr::settings {
 		void publish_when_installed( );
 		void publish_page_rows( );
 		void publish_picked( SettingsModel& model );
+		void publish_hints( const row_t* row );
 		void publish_frame( );
 		void publish_bars( );
 		void dirty( const char* name );
@@ -686,6 +695,10 @@ namespace p2sr::settings {
 		std::int32_t m_picked{ -1 };
 		char         m_about_label[ sizeof( row_t::m_label ) ]{ };
 		char         m_about_text[ sizeof( row_t::m_description ) ]{ };
+		char         m_about_key[ 8 ]{ };                                  // the key that changes it; empty for none
+		char         m_about_does[ sizeof( row_t::m_action_label0 ) ]{ };  // what that key does
+		bool         m_about_resets{ };
+		bool         m_about_menu{ };
 		char         m_version[ 48 ]{ };
 
 		// bound: the undo bar and a new video mode's trial. each flip starts its countdown over (a new animation name

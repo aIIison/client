@@ -277,12 +277,13 @@ namespace p2sr {
 		// it can't list.
 		if( installed && sources.m_ui && !m_crosshair.folder( ).empty( ) ) {
 			settings::row_tool_t folder{ };
-			folder.m_setting     = crosshair::style_setting;
-			folder.m_labels[ 0 ] = "Open folder";
-			folder.m_act         = hud_callback< &HudPart::open_crosshair_folder >;
-			folder.m_note        = hud_callback< &HudPart::m_crosshair, &crosshair::Crosshair::left_out_pictures >;
-			folder.m_context     = m_client;
-			folder.m_beside      = true;
+			folder.m_setting    = crosshair::style_setting;
+			folder.m_icons[ 0 ] = "folder";
+			folder.m_tips[ 0 ]  = "Open pictures folder";
+			folder.m_act        = hud_callback< &HudPart::open_crosshair_folder >;
+			folder.m_note       = hud_callback< &HudPart::m_crosshair, &crosshair::Crosshair::left_out_pictures >;
+			folder.m_context    = m_client;
+			folder.m_beside     = true;
 			settings.set_row_tool( folder );
 
 			folder.m_setting = crosshair::quickhud_style_setting;

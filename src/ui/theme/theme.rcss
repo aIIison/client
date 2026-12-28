@@ -257,10 +257,6 @@ scrollbarcorner {
 }
 
 /* surfaces */
-.bg-ground {
-	background-color: #0B0F12;
-}
-
 .bg-surface {
 	background-color: #0D1114BD;
 }

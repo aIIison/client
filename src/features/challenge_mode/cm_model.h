@@ -122,8 +122,7 @@ namespace p2sr::cm {
 
 	// the selected chamber's panel.
 	struct detail_t {
-		std::int32_t m_index;          // into cm_maps; -1 for none
-		char         m_eyebrow[ 48 ];  // "Chamber 02 · Chapter 1"
+		std::int32_t m_index;  // into cm_maps; -1 for none
 		char         m_name[ 48 ];
 		char         m_pb[ 16 ];
 		char         m_world_record[ 16 ];
@@ -132,7 +131,7 @@ namespace p2sr::cm {
 		bool         m_has_pb;
 		bool         m_has_gap;
 		bool         m_gap_behind;
-		char         m_median[ 64 ];  // "Median 10.58 · highlighted bar is your PB"; empty without history
+		bool         m_shows_pb;  // one of the bars is the PB
 
 		std::array< bar_t, attempts::max_graph_bars > m_bars;
 		std::size_t                                   m_bar_count;

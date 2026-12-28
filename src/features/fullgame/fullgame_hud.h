@@ -8,8 +8,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// the fullgame HUD element: the category, the run's time, the last split with its delta to the PB and a short
-// gold highlight, and the category's sum of best. it is registered with the HUD, so the layouts show and place
+// the fullgame HUD element: the category with its PB, the run's time with its delta to the PB, the last split with a
+// short gold highlight, and the category's sum of best. it is registered with the HUD, so the layouts show and place
 // it like the others. pushes a value only when it changed; nothing allocates per frame.
 namespace p2sr::fullgame {
 	class FullgameHud {
@@ -39,8 +39,17 @@ namespace p2sr::fullgame {
 			return m_split;
 		}
 
+		const char* split_time_text( ) const noexcept {
+			return m_split_time;
+		}
+
 		const char* delta_text( ) const noexcept {
 			return m_delta;
+		}
+
+		// empty while the category has none.
+		const char* pb_text( ) const noexcept {
+			return m_pb;
 		}
 
 		const char* sum_of_best_text( ) const noexcept {
@@ -64,6 +73,7 @@ namespace p2sr::fullgame {
 
 		// the last split, its delta and the sum of best.
 		void show_splits( const Timer& timer );
+		void show_pb( const Timer& timer );
 		void push( const char* name );
 
 		Ui*               m_ui{ };
@@ -82,12 +92,15 @@ namespace p2sr::fullgame {
 		const category_t* m_last_category{ };
 		std::int32_t      m_last_ticks{ -1 };
 		std::size_t       m_last_splits{ no_splits };
+		std::int32_t      m_last_pb{ no_time };
 
 		// what the element shows.
 		char                  m_category[ 64 ]{ };
 		char                  m_time[ 16 ]{ "0.00" };
 		display::time_parts_t m_time_parts{ };  // m_time as the document shows it
+		char                  m_pb[ 16 ]{ };
 		char                  m_split[ 64 ]{ };
+		char                  m_split_time[ 16 ]{ };
 		char                  m_delta[ 16 ]{ };
 		bool                  m_delta_ahead{ };
 		bool                  m_delta_behind{ };

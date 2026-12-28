@@ -29,6 +29,70 @@ body {
 	gap: 13.333dp;
 }
 
+/* the timers' shared parts: the chamber or category with what it is measured
+   against, then the time with its delta beside it. */
+.timer-head {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10dp;
+	height: 21.667dp;
+	margin-bottom: 3.333dp;
+	line-height: 21.667dp;
+}
+
+/* a workshop map's name can be a whole sentence. */
+.chamber-name {
+	flex: 0 1 auto;
+	min-width: 0dp;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: #C3CACF;
+}
+
+/* what the deltas are measured against (timer_compare): a runner's
+   name gives way, the time never does. */
+.comparison {
+	display: flex;
+	flex-direction: row;
+	flex-shrink: 0;
+	margin-left: auto;
+	font-size: 15.833dp;
+	color: #9AA4AB;
+}
+
+.comparison-name {
+	flex-shrink: 0;
+	max-width: 110dp;
+	padding-right: 4dp;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.timer-row {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 13.333dp;
+}
+
+.deltas {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	padding-bottom: 2.5dp;
+	white-space: nowrap;
+}
+
+.sum-of-best {
+	margin-top: 3.333dp;
+	color: #C3CACF;
+}
+
 /* the coop partner's robot: a dot in its colour before their delta,
    blue (Atlas) unless the partner plays orange (P-body). */
 .robot-dot {

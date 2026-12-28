@@ -614,7 +614,7 @@ namespace p2sr::tests {
 			const attempts::stats_view_t& stats = screen.stats( );
 
 			const bool single = text_is( stats.m_attempts, "3" ) && text_is( stats.m_finished, "2 / 3" ) &&
-			                    text_is( stats.m_median, median ) && stats.m_has_best;
+			                    text_is( stats.m_median, median ) && !stats.m_has_best;
 
 			// they follow the selection: this chapter has none.
 			screen.select_category( static_cast< std::int32_t >( any_category( "sp_ch3" ) - fullgame::categories ) );

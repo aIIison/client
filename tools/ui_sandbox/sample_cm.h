@@ -105,7 +105,7 @@ namespace p2sr::sandbox {
 		Config           m_config;
 		Store            m_store;
 		boards::Boards   m_boards;
-		timer::Timer     m_timer;  // adds the Compare against setting the panel's dropdown shows
+		timer::Timer     m_timer;  // adds the Race against setting the panel's dropdown shows
 		feature_values_t m_values{ };
 		std::string      m_folder;
 		double           m_longer{ };  // seconds on top of every time

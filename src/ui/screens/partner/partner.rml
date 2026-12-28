@@ -8,7 +8,6 @@
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
-	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<!--
 		Starts a full coop run with a recorded partner, bound to the
 		'partner' data model from features/partner_screen. course is the
@@ -74,14 +73,6 @@
 
 		.part {
 			gap: 6dp;
-		}
-
-		.runners {
-			min-width: 0dp;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			color: #F2F4F5;
 		}
 
 		.demos-line {

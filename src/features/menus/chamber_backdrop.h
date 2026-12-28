@@ -13,6 +13,9 @@
 namespace p2sr {
 	class GamePictures;
 
+	// what shows for a map without a picture of its own: this chamber's, a calm one in greys and blues.
+	inline constexpr const char* plain_chamber{ "sp_a4_tb_catch" };
+
 	// where a chamber's picture is, as documents load it
 	// ("/p2sr/theme/chambers/47458.jpg"); false and empty for a map without one.
 	bool chamber_picture( const char* map, char* buffer, std::size_t size ) noexcept;
@@ -30,7 +33,8 @@ namespace p2sr {
 		bool bind( Ui& ui, ui_model_t model );
 
 		// crossfades to a picture now: a chamber's, by its map, or one made at run time, by its source
-		// (ui_image_source). the plain background for anything else. true when the model needs publishing.
+		// (ui_image_source). a map without one shows plain_chamber's, no map the plain background. true when the
+		// model needs publishing.
 		bool show( const char* picture );
 
 		// the same for a list's selection: a change right after another

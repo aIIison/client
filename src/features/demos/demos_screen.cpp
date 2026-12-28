@@ -123,7 +123,6 @@ namespace p2sr::demos {
 		bind.also( m_badge.bind( bind.m_ui, m_model ) );
 		bind.also( m_backdrop.bind( bind.m_ui, m_model ) );
 		bind.value( "subtitle", m_subtitle );
-		bind.value( "map_filter", m_map_filter );
 		bind.value( "search", m_search );
 		bind.value( "sort", m_sort );
 		bind.value( "descending", m_descending );
@@ -363,7 +362,7 @@ namespace p2sr::demos {
 
 		write_card( );
 		read_stamp( );
-		m_backdrop.select( m_selected >= 0 ? demo( m_selected ).m_map : nullptr );
+		m_backdrop.select( m_selected >= 0 ? demo( m_selected ).m_map : plain_chamber );
 		publish( );
 	}
 

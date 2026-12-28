@@ -198,6 +198,9 @@ namespace p2sr::cm {
 		std::size_t                                        count{ };
 		std::uint32_t                                      scripts{ };
 
+		// the run the timer's splits compare against.
+		const std::int32_t compared = m_sources.m_boards->compared_place( cm_maps[ m_cursor ].m_file, m_raced );
+
 		// did the run just set this PB? its demo is on this computer.
 		const bool new_pb_here = m_view.m_new_pb && m_can_watch && !m_picking;
 
@@ -208,6 +211,9 @@ namespace p2sr::cm {
 
 			row         = finish_row( place, *entries, m_pb );
 			row.m_place = at;
+
+			row.m_can_compare = m_sources.m_browser.m_compare_run && row.m_entry >= 0;
+			row.m_compared    = row.m_can_compare && row.m_entry == compared;
 
 			// the row of that run.
 			if( new_pb_here && row.m_you && row.m_ticks == m_view.m_ticks ) {

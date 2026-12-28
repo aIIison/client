@@ -61,6 +61,14 @@ namespace p2sr::tests {
 			const bool  menu    = footer == 720.0f - 668.8f + toast_stack::clearance_dp * dp &&
 			                  caption == 720.0f - 636.8f + toast_stack::clearance_dp * dp;
 
+			// an editor's panel along the right side: the stack stands beside it. a share panel or one at the left is
+			// no such panel.
+			const toast_stack::box_t panel{ 876.8f, 19.2f, 384.0f, 681.6f };
+			const bool               beside = toast_stack::tall( panel, 1280.0f, 720.0f ) &&
+			                    !toast_stack::tall( { 19.2f, 19.2f, 384.0f, 681.6f }, 1280.0f, 720.0f ) &&
+			                    !toast_stack::tall( { 876.8f, 19.2f, 384.0f, 200.0f }, 1280.0f, 720.0f ) &&
+			                    toast_stack::beside( start, panel, 1280.0f, dp ) == 1280.0f - 876.8f + toast_stack::clearance_dp * dp;
+
 			// a slot refits when its toast wrapped to another line or the dp
 			// changed, and not for less than half a pixel.
 			const bool refits = toast_stack::refit( 47.0f, 66.0f ) && toast_stack::refit( 66.0f, 47.0f ) &&
@@ -69,7 +77,7 @@ namespace p2sr::tests {
 
 			return times && corner == 720.0f - 560.0f + toast_stack::clearance_dp * dp &&
 			       bar == 720.0f - 570.0f + toast_stack::clearance_dp * dp && left == start && middle == start &&
-			       hidden == start && low == 300.0f && menu && refits;
+			       hidden == start && low == 300.0f && menu && beside && refits;
 		}
 
 		// a screen fades in over screen_fade_seconds, eased out, and back

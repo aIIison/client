@@ -151,11 +151,11 @@
 	position: absolute;
 	left: 0.35em;
 	right: 0em;
-	bottom: 0.25em;
-	max-height: 2em;
+	bottom: 0.2em;
+	max-height: 1.8em;
 	overflow: hidden;
 	white-space: pre-line;
-	line-height: 0.95em;
+	line-height: 0.9em;
 	font-weight: 600;
 	color: #F2F4F5;
 	transition: color 0.12s quadratic-out;

@@ -593,7 +593,7 @@ namespace p2sr {
 
 		// until then nothing moves on its own.
 		m_update_due = now + std::min( m_context->GetNextUpdateDelay( ), m_hud_context->GetNextUpdateDelay( ) );
-		if( m_folds.moving( ) || m_glides.moving( ) || ( toasts && m_toast_bottom.moving( ) ) )
+		if( m_folds.moving( ) || m_glides.moving( ) || ( toasts && ( m_toast_bottom.moving( ) || m_toast_right.moving( ) ) ) )
 			m_update_due = now;
 	}
 

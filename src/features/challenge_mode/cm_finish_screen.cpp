@@ -176,6 +176,7 @@ namespace p2sr::cm {
 			timer::comparison_named( m_sources.m_config->text( m_sources.m_config->find( timer::compare_setting ) ),
 			                         chosen );
 
+		m_raced      = chosen;
 		m_comparison = static_cast< std::int32_t >( chosen );
 		m_picked_run = chosen == timer::comparison_t::board_run;
 		compare_splits( );
@@ -472,6 +473,21 @@ namespace p2sr::cm {
 		m_watch_map  = m_cursor;
 		m_watch_demo = own ? row->m_runner_demo[ runner ] : row->m_demo;
 		leave( board_watch_after_leave );
+	}
+
+	// the run becomes what the timer compares against, and the Splits tab with it.
+	void CmFinishScreen::compare_board( std::int32_t place ) {
+		const finish_board_row_t* row     = bound_place( place );
+		const cm_actions_t&       browser = m_sources.m_browser;
+		if( !row || !row->m_can_compare )
+			return;
+
+		if( !browser.m_compare_run( browser.m_context, cm_maps[ m_cursor ].m_file, row->m_entry ) )
+			notice( "That run can't be compared against" );
+
+		read_comparison( );
+		build_board( true );
+		publish( );
 	}
 
 	void CmFinishScreen::key( std::int32_t key ) {

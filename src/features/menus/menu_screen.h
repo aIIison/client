@@ -17,8 +17,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// the main menu (docs/mockups/main.png): shown whenever the game sits at its own menu, with navigation, the Continue
-// card, this session, recent PBs, the Run/Practice switch and a status bar. What it does to the game goes through
+// the main menu (docs/design.md): shown whenever the game sits at its own menu, with navigation, the last chamber to
+// resume, the player's ranks and the Run/Practice switch. What it does to the game goes through
 // menu_actions_t, which the client provides. Everything on the game thread.
 namespace p2sr::menu {
 	// the menu's entries, in order.

@@ -3,6 +3,7 @@
 	<title>Import LiveSplit splits</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/rcss" href="../../theme/dialog.rcss"/>
 	<!--
 		The LiveSplit import's review, over Settings, bound to
 		the 'livesplit_import' data model from features/import.
@@ -31,21 +32,12 @@
 			background-color: #00000000;
 		}
 
-		#screen-content {
-			align-items: center;
-			justify-content: center;
-			background-color: #070A0CB8;
-			max-width: none;
-		}
-
 		/* one size whatever it shows, so nothing jumps as files come in. */
 		.review {
 			width: 960dp;
-			max-width: 94%;
 			height: 92%;
 			gap: 16dp;
 			padding: 28dp 32dp 24dp 32dp;
-			background-color: #11161A;
 		}
 
 		.head-actions {
@@ -112,8 +104,10 @@
 			padding-right: 10dp;
 		}
 
+		/* as far from the right as the rows, which leave room for the scrollbar. */
 		.table-head {
 			flex-shrink: 0;
+			padding-right: 30dp;
 		}
 
 		/* LiveSplit's section name, over the section's first segment: the
@@ -142,6 +136,7 @@
 		}
 
 		.table-head .col-split {
+			flex-basis: 256dp;
 			padding-right: 24dp;
 			text-align: right;
 		}
@@ -183,7 +178,7 @@
 	</style>
 </head>
 <body template="p2sr-screen" data-model="livesplit_import" data-event-keydown="key(ev.key_identifier)">
-	<div class="card review">
+	<div class="card dialog review">
 		<div class="row spread" style="align-items: flex-start; gap: 16dp;">
 			<div class="card-head">
 				<span class="card-title">Import LiveSplit splits</span>
@@ -253,8 +248,8 @@
 				<div class="meter"><div class="meter-fill" data-style-width="progress + '%'"/></div>
 			</div>
 			<div class="row" style="gap: 8dp; margin-left: auto;">
-				<div class="button small" data-class-disabled="applying" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
-				<div class="button small primary swap" data-class-hidden="empty" data-class-disabled="!can_import || busy" data-event-click="import()">{{ import_label }}<span class="kbd on-accent">Enter</span></div>
+				<div class="button" data-class-disabled="applying" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
+				<div class="button primary swap" data-class-hidden="empty" data-class-disabled="!can_import || busy" data-event-click="import()">{{ import_label }}<span class="kbd on-accent">Enter</span></div>
 			</div>
 		</div>
 	</div>

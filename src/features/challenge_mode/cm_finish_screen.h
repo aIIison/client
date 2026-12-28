@@ -191,7 +191,7 @@ namespace p2sr::cm {
 			return m_board_cursor;
 		}
 
-		// what the Splits tab compares against: the timer's Compare against (timer::compare_setting) as the screen
+		// what the Splits tab compares against: the timer's Race against (timer::compare_setting) as the screen
 		// opens, then whatever is picked on the tab, for this screen only: it never changes the setting.
 		timer::comparison_t comparison( ) const noexcept {
 			return static_cast< timer::comparison_t >( m_comparison );
@@ -204,6 +204,9 @@ namespace p2sr::cm {
 
 		// focuses a bound place of the board.
 		void pick_board( std::int32_t place );
+
+		// races a bound place's run from now on, as Compare in the browser does.
+		void compare_board( std::int32_t place );
 		void jump_board( bool wr );
 		void toggle_friends( );
 		bool friends_only( ) const noexcept {
@@ -367,9 +370,12 @@ namespace p2sr::cm {
 		bool         m_picking{ };
 		bool         m_details{ };
 		std::int32_t m_split_cursor{ };
-		std::int32_t m_comparison{ };      // a timer::comparison_t
-		bool         m_picked_run{ };      // the timer races a run picked on the board
-		bool         m_compare_turned{ };  // flips with each pick, so the columns fade in again
+		std::int32_t m_comparison{ };  // the Splits tab's, a timer::comparison_t
+
+		// the timer's own, whose run the board marks.
+		timer::comparison_t m_raced{ timer::comparison_t::personal_best };
+		bool                m_picked_run{ };      // the timer races a run picked on the board
+		bool                m_compare_turned{ };  // flips with each pick, so the columns fade in again
 
 		// the board, and how it is shown.
 		std::vector< std::uint64_t > m_friends;

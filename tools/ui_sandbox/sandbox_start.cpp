@@ -419,11 +419,12 @@ namespace p2sr::sandbox {
 
 		// both styles' folder, each with something in it that can't be listed.
 		settings::row_tool_t folder{ crosshair::style_setting };
-		folder.m_context     = this;
-		folder.m_labels[ 0 ] = "Open folder";
-		folder.m_act         = member_callback< &Sandbox::press_open_folder >;
-		folder.m_note        = []( void* ) { return "Not listed: dot (1).png (a name can only have A-Z, 0-9, spaces, dots, - and _)"; };
-		folder.m_beside      = true;
+		folder.m_context    = this;
+		folder.m_icons[ 0 ] = "folder";
+		folder.m_tips[ 0 ]  = "Open pictures folder";
+		folder.m_act        = member_callback< &Sandbox::press_open_folder >;
+		folder.m_note       = []( void* ) { return "Not listed: dot (1).png (a name can only have A-Z, 0-9, spaces, dots, - and _)"; };
+		folder.m_beside     = true;
 		m_settings.set_row_tool( folder );
 
 		folder.m_setting = crosshair::quickhud_style_setting;

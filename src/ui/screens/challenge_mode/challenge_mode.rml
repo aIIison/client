@@ -11,7 +11,7 @@
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<link type="text/rcss" href="chamber_panel.rcss"/>
 	<!--
-		The challenge mode browser (docs/mockups/challengemode.png),
+		The challenge mode browser (docs/design.md),
 		bound to the 'cm' data model from features/challenge_mode. chapter is the selected
 		tab (single player chapters, then coop courses); selected is the
 		chamber's index in the map list, which rows and the panel share.
@@ -53,7 +53,7 @@
 	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
-			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
+			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
 			<span class="screen-title">Challenge mode</span>
 		</div>
 		<div class="screen-actions">
@@ -110,9 +110,10 @@
 		<div class="hints swap" data-class-hidden="panel_focus &gt;= 0">
 			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
-			<span class="hint"><span class="kbd">Tab</span>Board and race settings</span>
+			<span class="hint"><span class="kbd">Enter</span>Play</span>
+			<span class="hint"><span class="kbd">Tab</span>Panel</span>
 			<span class="hint"><span class="kbd">G</span>Ghost</span>
-			<span class="hint"><span class="kbd">R</span>Race PB, WR or golds</span>
+			<span class="hint"><span class="kbd">R</span>Race against</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 		<div class="hints swap" data-class-hidden="panel_focus &lt; 0">

@@ -282,9 +282,9 @@
 			<div class="column confirm behind swap" data-class-hidden="!stop_prompt">
 				<span class="body-s text">Save your changes before you stop editing?</span>
 				<div class="controls">
-					<div class="button small primary" data-event-click="save_stop()">Save and stop</div>
-					<div class="button small" data-event-click="discard()">Discard</div>
 					<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+					<div class="button small" data-event-click="discard()">Discard</div>
+					<div class="button small primary" data-event-click="save_stop()">Save and stop</div>
 				</div>
 			</div>
 			<div class="controls swap" data-class-hidden="stop_prompt">
@@ -313,7 +313,7 @@
 		<div class="inputs-panel tool-panel reveal" data-class-hidden="!inputs_open || collapsed">
 			<div class="row spread">
 				<span class="text-strong">Inputs that just fired</span>
-				<div class="button small" data-event-click="inputs()">Close</div>
+				<div class="button small" data-event-click="inputs()">Close<span class="kbd">Esc</span></div>
 			</div>
 			<span class="reason swap" data-class-hidden="can_pick">{{ inputs_reason }}</span>
 			<span class="reason swap" data-class-hidden="!can_pick || input_total != 0">Play the map: entity inputs show here as they fire. Click one to split on it.</span>

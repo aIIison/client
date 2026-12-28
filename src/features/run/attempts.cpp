@@ -53,8 +53,7 @@ namespace p2sr::attempts {
 			marked   = marked || bar.m_pb;
 		}
 
-		graph.m_count        = shown;
-		graph.m_median_ticks = median_ticks( first, shown );
+		graph.m_count = shown;
 
 		return true;
 	}

@@ -24,7 +24,6 @@ namespace p2sr {
 		constexpr float text_size{ 15.0f };
 		constexpr float pill_height{ 26.0f };
 		constexpr float pill_padding{ 10.0f };
-		constexpr float pill_radius{ 0.0f };
 		constexpr float dot_size{ 7.0f };
 		constexpr float dot_gap{ 7.0f };
 		constexpr float lift{ 6.0f };         // from the label's point up to the pill
@@ -443,7 +442,9 @@ namespace p2sr {
 		const std::uint32_t   border = label.m_focus ? overlay::accent : overlay::over( hairline, ground );
 		const float           weight = label.m_focus ? std::fmax( std::round( 1.5f * scale ), 1.0f ) : 1.0f;
 		overlay::edge_point_t outline[ overlay::rounded_points ];
-		overlay::rounded_outline( left, top, right, bottom, pill_radius * scale, outline );
+
+		// square to the eye: a corner less round than its border is wide would fold over.
+		overlay::rounded_outline( left, top, right, bottom, weight, outline );
 		overlay::add_shape( sink, outline, overlay::rounded_points,
 		                    { scale_alpha( ground, opacity ), scale_alpha( border, opacity ), weight } );
 

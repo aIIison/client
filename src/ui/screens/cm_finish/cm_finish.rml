@@ -177,9 +177,20 @@
 			flex-basis: 62dp;
 		}
 
+		.board .board-rank {
+			font-weight: 600;
+		}
+
 		.board .board-rows .board-row {
 			height: 40dp;
 			gap: 0dp;
+		}
+
+		/* as on every board: the time takes the width it needs, beside its row's buttons. */
+		.board .board-row .col-time {
+			flex-basis: auto;
+			min-width: 37dp;
+			margin-left: 18dp;
 		}
 
 		.portrait {
@@ -488,10 +499,10 @@
 				</div>
 			</div>
 			<div class="column right">
-				<!-- the Leaderboard and Splits tabs, with each one's tools -->
+				<!-- the Board and Splits tabs, with each one's tools -->
 				<div class="row finish-tabs">
 					<div class="segmented tabs">
-						<div class="segment" data-class-selected="board_tab == 0" data-event-click="tab(0)">Leaderboard</div>
+						<div class="segment" data-class-selected="board_tab == 0" data-event-click="tab(0)">Board</div>
 						<div class="segment" data-class-selected="board_tab == 1" data-event-click="tab(1)">Splits</div>
 					</div>
 					<div class="row tab-tools">
@@ -503,7 +514,7 @@
 							<div class="board-tool jump" data-class-disabled="!can_wr" data-event-click="jump(1)">WR</div>
 						</div>
 						<div class="row board-tools compare-tools swap" data-class-hidden="board_tab != 1">
-							<span class="compare-label">Compare against</span>
+							<span class="compare-label">Race against</span>
 							<div class="segment" data-class-selected="comparison == 0" data-event-click="compare_with(0)">PB</div>
 							<div class="segment" data-class-selected="comparison == 2" data-event-click="compare_with(2)">WR</div>
 							<div class="segment" data-class-selected="comparison == 1" data-event-click="compare_with(1)">Golds</div>
@@ -523,7 +534,6 @@
 							<rank-label class="board-rank col-num" data-attr-rank="entry.rank" data-attrif-on-white="column == 2 &amp;&amp; board_cursor == entry.place"/>
 							<div class="portrait swap" data-class-hidden="entry.coop"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.is_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 							<span class="board-name col-name swap" data-class-hidden="entry.coop">{{ entry.name }}</span>
-							<div class="icon-slot swap" data-class-hidden="entry.coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
 							<div class="board-players swap" data-class-hidden="!entry.coop">
 								<div class="board-player" data-class-atlas="entry.roles">
 									<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.runner_avatar == ''" data-attr-src="entry.runner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
@@ -539,6 +549,10 @@
 										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 1)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
 									</div>
 								</div>
+							</div>
+							<div class="board-buttons icon-slots">
+								<div class="icon-slot swap" data-class-hidden="entry.coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
+								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.can_compare" data-class-on="entry.compared" data-event-click="compare_board(entry.place)" data-attr-tip="entry.compared ? 'Comparing' : 'Compare'"><img src="../../theme/icons/swap.tga"/></icon-button></div>
 							</div>
 							<span class="col-time lead">{{ entry.time }}</span>
 							<span class="col-count quiet" data-class-empty="!entry.has_gap">{{ entry.gap }}</span>

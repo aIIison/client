@@ -78,6 +78,114 @@
 	margin-left: -20dp;
 }
 
+/* the panel beside the list, about the picked row. A screen puts its own
+   buttons under it. */
+.detail {
+	display: flex;
+	flex-direction: column;
+	margin-top: 40dp;
+}
+
+.detail > * {
+	flex-shrink: 0;
+}
+
+.detail-name {
+	font-size: 46dp;
+	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* the page between the head and the settings takes what is left, and scrolls
+   when it doesn't fit, so the buttons always stay in view. */
+.detail .detail-body {
+	display: flex;
+	flex-direction: column;
+	gap: 14dp;
+	flex: 1 1 0dp;
+	min-height: 0dp;
+	overflow-y: auto;
+	/* the scrollbar sits beside the panel, clear of the content. */
+	margin: 0dp -14dp;
+	padding: 0dp 14dp;
+}
+
+.pb-numbers {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 16dp;
+}
+
+.pb-board {
+	gap: 24dp;
+	padding-bottom: 4dp;
+	flex-shrink: 0;
+}
+
+.session-line {
+	font-size: 20dp;
+	font-weight: 600;
+	color: #F2F4F5;
+}
+
+/* the race's settings: always in view above the screen's buttons, outside
+   the scrolling page, each a row with its control at the right. The
+   keyboard's row is the white one. */
+.run-settings {
+	display: flex;
+	flex-direction: column;
+	margin: 14dp 0dp 22dp 0dp;
+}
+
+.run-compare {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	height: 42dp;
+	margin: 0dp -14dp;
+	padding: 0dp 14dp;
+	font-size: 22dp;
+	color: #C3CACF;
+	transition: background-color color 0.12s quadratic-out;
+}
+
+.run-compare.focused {
+	background-color: #F2F4F5;
+	color: #0F1316;
+}
+
+.run-compare.focused .segment {
+	color: #0F1316;
+}
+
+.run-compare.focused .segment.selected {
+	background-color: #0F1316;
+	color: #F2F4F5;
+}
+
+.run-label {
+	white-space: nowrap;
+}
+
+.detail .actions {
+	margin-top: 12dp;
+}
+
+/* who played a run. */
+.runners {
+	min-width: 0dp;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: #F2F4F5;
+}
+
 .main .detail {
 	flex: 0 0 460dp;
 	max-width: 45%;

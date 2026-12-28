@@ -9,13 +9,11 @@
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
-	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<!--
 		The Demos screen, bound to the 'demos' data model from
 		features/demos. selected is the demo's index in the screen's
-		copy of the store's demo index, which rows and the panel share;
-		map_filter is -1 for every map, picked from a dropdown (map_rows has
-		its one row). sort is the column the rows are sorted by (sort_t, the
+		copy of the store's demo index, which rows and the panel share. The
+		map comes from a dropdown (map_rows has its one row). sort is the column the rows are sorted by (sort_t, the
 		heads' order) and descending its direction. confirm is the Delete
 		step: 0 none, 1 asking, 2 asking again for a personal best. in_run
 		says that the demo is one of a full game run's, which Delete removes
@@ -198,7 +196,7 @@
 	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
-			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
+			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
 			<span class="screen-title">Demos</span>
 		</div>
 		<div class="screen-actions">
@@ -280,8 +278,8 @@
 				<span class="body-s text swap" data-class-hidden="confirm != 2 || in_run">This is a personal best demo. Delete it anyway?</span>
 				<span class="body-s text swap" data-class-hidden="confirm != 2 || !in_run">This is a personal best run. Delete its demos anyway?</span>
 				<div class="row" style="gap: 10dp;">
-					<div class="button primary" data-event-click="delete()"><span class="swap" data-class-hidden="confirm == 2">Delete</span><span class="swap" data-class-hidden="confirm != 2 || in_run">Delete PB demo</span><span class="swap" data-class-hidden="confirm != 2 || !in_run">Delete PB run</span><span class="kbd on-accent">Del</span></div>
 					<div class="button" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+					<div class="button primary" data-event-click="delete()"><span class="swap" data-class-hidden="confirm == 2">Delete</span><span class="swap" data-class-hidden="confirm != 2 || in_run">Delete PB demo</span><span class="swap" data-class-hidden="confirm != 2 || !in_run">Delete PB run</span><span class="kbd on-accent">Del</span></div>
 				</div>
 			</div>
 

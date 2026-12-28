@@ -118,18 +118,6 @@ namespace p2sr::boards {
 		return entry.m_runners[ 0 ].m_changelog_id > 0 ? &entry.m_runners[ 0 ] : nullptr;
 	}
 
-	void format_rank( std::int32_t rank, std::size_t count, bool known_profile, char* buffer,
-	                  std::size_t size ) noexcept {
-		const std::string runs = display::count_text( count, "run", "runs" );
-
-		if( !known_profile )
-			copy_text( buffer, size, "Load a map once to show your place" );
-		else if( rank <= 0 )
-			copy_text( buffer, size, runs + ", none of them yours" );
-		else
-			copy_text( buffer, size, runs + " on the board" );
-	}
-
 	void format_note( board_status_t status, leaderboard::source_t source, bool have_entries, std::int64_t age,
 	                  char* buffer, std::size_t size ) noexcept {
 		char ago[ 32 ];

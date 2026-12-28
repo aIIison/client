@@ -343,7 +343,7 @@ namespace p2sr::tests {
 			    panel.m_own == 141 &&
 			    panel.m_first ==
 			        row_window_around( 300, static_cast< std::int32_t >( boards::max_window_rows ), 141 ) &&
-			    panel.m_rows[ window_slot( 141 ) ].m_you && std::strcmp( panel.m_rank, "300 runs on the board" ) == 0;
+			    panel.m_rows[ window_slot( 141 ) ].m_you;
 
 			const bool actions_ran =
 			    screen.panel( ).watch_run( 12, 0 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&

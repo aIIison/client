@@ -70,7 +70,6 @@ namespace p2sr::cm {
 	// the numbers, the runs tab and the toggles.
 	void ChamberPanel::bind_runs( model_binder_t& bind ) {
 		// the chamber's times.
-		bind.value( "eyebrow", m_detail.m_eyebrow );
 		bind.value( "name", m_detail.m_name );
 		bind.value( "pb", m_detail.m_pb );
 		bind.value( "has_pb", m_detail.m_has_pb );
@@ -81,7 +80,7 @@ namespace p2sr::cm {
 		bind.value( "rank", m_detail.m_rank );
 
 		// the runs tab's attempts.
-		bind.value( "median", m_detail.m_median );
+		bind.value( "shows_pb", m_detail.m_shows_pb );
 		bind.value( "session", m_detail.m_session );
 		bind.list( "bars", bar_fields, m_detail.m_bars.data( ), m_detail.m_bar_count );
 		bind.list( "resets", reset_fields, m_detail.m_resets.data( ), m_detail.m_reset_count );
@@ -103,7 +102,6 @@ namespace p2sr::cm {
 		bind.value( "panel_tab", m_tab );
 		bind.value( "panel_waiting", m_waiting );
 		bind.list( "board_rows", board_fields, m_panel.m_rows.data( ), m_panel.m_count );
-		bind.value( "board_rank", m_panel.m_rank );
 		bind.value( "board_note", m_panel.m_note );
 		bind.value( "board_coop", m_board_coop );
 

@@ -42,7 +42,7 @@
 				<div class="settings-nav-list">
 					<div data-for="page : pages">
 						<div class="nav-group" data-if="page.group != ''"/>
-						<div class="nav-page" data-class-selected="page.index == nav_open" data-event-click="page(page.index)">{{ page.label }}</div>
+						<div class="nav-page" data-class-selected="page.index == nav_open &amp;&amp; !by_place" data-event-click="page(page.index)">{{ page.label }}</div>
 						<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.id != 'viewsnaps'">
 							<div data-if="page.id == 'viewsnaps'">
 								<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">Viewsnaps</div>
@@ -85,7 +85,7 @@
 					</div>
 					<div class="setting swap" data-class-hidden="!can_make">
 						<div class="setting-text">
-							<div class="setting-label">{{ loaded }}<span class="map-name" data-if="loaded != loaded_map">{{ loaded_map }}</span><span class="badge behind">Loaded now</span></div>
+							<div class="setting-label">{{ loaded }}<span class="map-name" data-if="loaded != loaded_map">{{ loaded_map }}</span><span class="badge">Loaded now</span></div>
 							<div class="setting-description">No routes yet.</div>
 						</div>
 						<div class="setting-controls"><div class="button small" data-event-click="make()">Make a route</div><div class="icon-slot"/></div>
@@ -100,11 +100,11 @@
 							<div class="setting-label map-line">
 								{{ route.title }}<span data-if="route.name != ''"> &#183; {{ route.name }}</span><span class="map-name" data-if="route.title != route.map">{{ route.map }}</span>
 								<span class="badge accent swap" data-class-hidden="!route.in_use">In use</span>
-								<span class="badge behind swap" data-class-hidden="!route.current">Loaded now</span>
+								<span class="badge swap" data-class-hidden="!route.current">Loaded now</span>
 							</div>
 							<div class="setting-description">{{ route.detail }}</div>
 						</div>
-						<div class="setting-controls swap" data-class-hidden="confirm == route.index">
+						<div class="setting-controls ends-in-word swap" data-class-hidden="confirm == route.index">
 							<div class="button small" data-if="route.can_use" data-event-click="use(route.index)">Use</div>
 							<div class="button small" data-if="route.yours" data-event-click="edit(route.index)">Edit</div>
 							<div class="button small" data-if="route.yours" data-event-click="revert(route.index)">{{ route.revert }}</div>
@@ -113,8 +113,8 @@
 						</div>
 						<div class="setting-controls confirm action-confirm swap" data-class-hidden="confirm != route.index">
 							<span class="body-s text">{{ route.confirm }}</span>
-							<div class="button small primary" data-event-click="revert(route.index)">{{ route.revert }}</div>
 							<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+							<div class="button small primary" data-event-click="revert(route.index)">{{ route.revert }}</div>
 						</div>
 					</div>
 				</div>

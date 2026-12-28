@@ -12,9 +12,6 @@ namespace p2sr::workshop {
 	inline constexpr std::int32_t behind_width{ 256 };
 	inline constexpr std::int32_t behind_height{ 144 };
 
-	// what shows for a map without a picture: this chamber's, a calm one in greys and blues.
-	inline constexpr const char* plain_chamber{ "sp_a4_tb_catch" };
-
 	// a picture beside a map, as Steam's own servers may have it. the limits hold for what is read during a load: a
 	// larger one isn't shown.
 	inline constexpr std::size_t  max_saved_size{ 4 * 1024 * 1024 };

@@ -224,9 +224,41 @@ namespace p2sr::settings {
 		m_picked         = row ? row->m_id : -1;
 		copy_text( m_about_label, row ? row->m_label : "" );
 		copy_text( m_about_text, row ? row->m_description : "" );
+		publish_hints( row );
 
 		dirty( "picked" );
 		publish_frame( );
+	}
+
+	// only the keys that do something on the picked row (row_action).
+	void SettingsScreen::publish_hints( const row_t* row ) {
+		const bool setting = row && row->is( row_kind_t::setting ) && !row->m_locked;
+		const auto type    = [ row ]( setting_type_t wanted ) {
+            return row->m_type == static_cast< std::int32_t >( wanted );
+		};
+
+		const char* key  = "Enter";
+		const char* does = "";
+		if( row && row->is( row_kind_t::fold ) )
+			does = row->m_on ? "Close" : "Open";
+		else if( setting && row->m_type < 0 )
+			does = row->m_action_label0;
+		else if( setting && row->m_colour )
+			does = "Choose";
+		else if( setting && type( setting_type_t::key ) )
+			does = "Set the key";
+		else if( setting && type( setting_type_t::toggle ) )
+			does = "Switch";
+		else if( setting && ( type( setting_type_t::integer ) || type( setting_type_t::decimal ) ||
+		                      type( setting_type_t::choice ) ) ) {
+			key  = "\xE2\x86\x90\xE2\x86\x92";
+			does = "Change";
+		}
+
+		copy_text( m_about_key, *does ? key : "" );
+		copy_text( m_about_does, does );
+		m_about_resets = setting && !row->m_tool;
+		m_about_menu   = setting && row->m_menu;
 	}
 
 	void SettingsScreen::publish_frame( ) {
@@ -584,6 +616,10 @@ namespace p2sr::settings {
 		bind.value( "version", m_version );
 		bind.value( "about_label", m_about_label );
 		bind.value( "about_text", m_about_text );
+		bind.value( "about_key", m_about_key );
+		bind.value( "about_does", m_about_does );
+		bind.value( "about_resets", m_about_resets );
+		bind.value( "about_menu", m_about_menu );
 		bind.also( m_backdrop.bind( m_ui, m_frame ) );
 
 		return bind.m_bound;

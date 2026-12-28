@@ -347,6 +347,11 @@
 	flex-shrink: 0;
 }
 
+/* a row that ends in a word: the word's end stands where a switch's does, its padding outside. */
+.setting-controls.ends-in-word {
+	left: 12dp;
+}
+
 /* a locked row dims its label and controls, never its note. */
 .setting.disabled {
 	opacity: 1;
@@ -511,6 +516,10 @@
 	color: #0F1316B3;
 }
 
+.setting.selected .badge {
+	color: #0F1316B3;
+}
+
 .setting.selected .setting-note.conflict,
 .setting.selected .badge.behind {
 	color: #B04A00;
@@ -519,7 +528,6 @@
 .setting.selected .badge.accent {
 	color: #1C6FB8;
 }
-
 
 .setting.selected .row-star {
 	image-color: #1C6FB8;
@@ -999,7 +1007,7 @@ place-slot {
 .pick-row {
 	display: flex;
 	flex-direction: row;
-	align-items: baseline;
+	align-items: center;
 	gap: 10dp;
 	padding: 6dp 10dp;
 	font-size: 20dp;

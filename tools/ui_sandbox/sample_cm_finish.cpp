@@ -278,7 +278,7 @@ namespace p2sr::sandbox {
 		return actions;
 	}
 
-	// the timer's Compare against, which the Splits tab starts at.
+	// the timer's Race against, which the Splits tab starts at.
 	setting_id_t SampleCmFinish::add_compare_setting( ) {
 		// the timer's own setting, added here when it isn't yet.
 		const setting_id_t known = m_config.find( timer::compare_setting );
@@ -290,7 +290,7 @@ namespace p2sr::sandbox {
 		setting_info_t info{ timer::compare_setting,
 		                     "client",
 		                     "Timer",
-		                     "Compare against",
+		                     "Race against",
 		                     "",
 		                     setting_type_t::choice,
 		                     0.0,

@@ -881,7 +881,6 @@ namespace p2sr::tests {
 			screen.activate( pause::entry_t::select_chamber );
 			const bool opened = panel.selected( ) == cm::map_index( "sp_a1_intro2" ) &&
 			                    text_is( panel.detail( ).m_name, "Portal Carousel" ) &&
-			                    text_is( panel.detail( ).m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) &&
 			                    !panel.toggle_value( cm::toggle_t::pb_ghost );
 
 			screen.key( ui_key::down );

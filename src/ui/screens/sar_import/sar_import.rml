@@ -4,6 +4,7 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="sar_import_line.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
+	<link type="text/rcss" href="../../theme/dialog.rcss"/>
 	<!--
 		The SAR setup import's review, over Settings, bound to
 		the 'sar_import' data model from features/import. Seven sections,
@@ -29,21 +30,12 @@
 			background-color: #00000000;
 		}
 
-		#screen-content {
-			align-items: center;
-			justify-content: center;
-			background-color: #070A0CB8;
-			max-width: none;
-		}
-
 		/* a fixed height: a search or a fold changes what the list holds,
 		   never where the card and its buttons are. */
 		.review {
 			width: 1080dp;
-			max-width: 94%;
 			height: 88%;
 			padding: 28dp 32dp 24dp 32dp;
-			background-color: #11161A;
 		}
 
 		.review-bar {
@@ -205,7 +197,7 @@
 	</style>
 </head>
 <body template="p2sr-screen" data-model="sar_import" data-event-keydown="key(ev.key_identifier)">
-	<div class="card review">
+	<div class="card dialog review">
 		<div class="card-head">
 			<span class="card-title">Import SAR setup</span>
 			<span class="card-subtitle">Your SAR binds, settings and triggers in the client. Nothing changes until you apply.</span>
@@ -298,9 +290,9 @@
 		<div class="row spread review-footer">
 			<span class="status text-4 swap" data-class-hidden="problem != ''">{{ summary }}</span>
 			<span class="status warning-note swap" data-class-hidden="problem == ''">{{ problem }}</span>
-			<div class="row" style="gap: 16dp;">
-				<div class="button small" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
-				<div class="button small primary" data-class-disabled="empty" data-event-click="apply()">Apply<span class="kbd on-accent">Enter</span></div>
+			<div class="row" style="gap: 8dp;">
+				<div class="button" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
+				<div class="button primary" data-class-disabled="empty" data-event-click="apply()">Apply<span class="kbd on-accent">Enter</span></div>
 			</div>
 		</div>
 	</div>

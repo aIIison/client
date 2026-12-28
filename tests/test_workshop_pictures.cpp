@@ -43,7 +43,7 @@ namespace p2sr::tests {
 		bool test_picture_behind( ) {
 			checks_t check;
 
-			for( const auto& [ grey, expected ] : { std::pair{ 40, 40 }, std::pair{ 128, 128 }, std::pair{ 255, 170 } } ) {
+			for( const auto& [ grey, expected ] : { std::pair{ 40, 40 }, std::pair{ 64, 64 }, std::pair{ 255, 102 } } ) {
 				const std::string file = plain_picture( 640, 400, static_cast< std::uint8_t >( grey ) );
 
 				picture_sizes_t sizes;

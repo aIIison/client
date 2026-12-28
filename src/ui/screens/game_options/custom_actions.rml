@@ -71,6 +71,7 @@
 			</div>
 		</div>
 		<div class="action-editor appear" data-if="action.editing">
+			<keep-in-view class="whole-row" data-attrif-on="action.editing"/>
 			<!-- the editor: name, when, where and key -->
 			<div class="editor-line">
 				<span class="editor-label">Name</span>
@@ -150,7 +151,7 @@
 					<div class="picker-bar">
 						<span class="pick-prompt swap" data-class-hidden="prompt == ''">{{ prompt }}</span>
 						<input type="text" class="text-field" placeholder="Search settings, game options and game actions" data-attr-value="pick_query" data-event-change="pick_search(ev.value)"/>
-						<div class="button small" data-event-click="pick_close()">Cancel</div>
+						<div class="button small" data-event-click="pick_close()">Cancel<span class="kbd">Esc</span></div>
 					</div>
 					<div class="picker-list">
 						<div class="pick-row" data-for="pick : picks" data-class-refused="pick.refused" data-event-click="pick(pick.index)"><span>{{ pick.label }}</span><span class="pick-where">{{ pick.where }}</span></div>
@@ -167,8 +168,8 @@
 			</div>
 			<div class="editor-buttons confirm action-confirm swap" data-class-hidden="confirm != action.index">
 				<span class="body-s text">Delete {{ action.name }} and take it off its keys?</span>
-				<div class="button small primary" data-event-click="delete(action.index)">Delete</div>
 				<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+				<div class="button small primary" data-event-click="delete(action.index)">Delete</div>
 			</div>
 		</div>
 	</div>

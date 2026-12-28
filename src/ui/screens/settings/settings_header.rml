@@ -19,7 +19,7 @@
 	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
-			<div class="button small back" data-event-click="close()"><img src="/p2sr/theme/icons/chevron-left.tga"/>Menu</div>
+			<div class="button small back" data-event-click="close()"><img src="/p2sr/theme/icons/chevron-left.tga"/>Back</div>
 			<span class="screen-title">Settings</span>
 		</div>
 		<div class="screen-actions">

@@ -464,19 +464,9 @@ namespace p2sr::tests {
 			return runner && runner->m_demo_id == 166711;
 		}
 
-		// the panel's line about the player's rank, and its note about the board's age.
-		bool panel_rank_and_note( ) {
-			// the board's line says how many runs it has; the rank itself is the panel's Board rank.
-			char rank[ 48 ];
+		// a fresh board needs no note; an old or missing one says so.
+		bool panel_note( ) {
 			char note[ 96 ];
-			boards::format_rank( 142, 2311, true, rank, sizeof( rank ) );
-			const bool ranked = std::strcmp( rank, "2,311 runs on the board" ) == 0;
-			boards::format_rank( 0, 2311, true, rank, sizeof( rank ) );
-			bool unranked = std::strcmp( rank, "2,311 runs, none of them yours" ) == 0;
-			boards::format_rank( 0, 1, false, rank, sizeof( rank ) );
-			unranked = unranked && std::strcmp( rank, "Load a map once to show your place" ) == 0;
-
-			// a fresh board needs no note; an old or missing one says so.
 			boards::format_note( board_status_t::ok, leaderboard::source_t::new_boards, true, 10, note,
 			                     sizeof( note ) );
 			const bool fresh = note[ 0 ] == '\0';
@@ -487,11 +477,11 @@ namespace p2sr::tests {
 			                     sizeof( note ) );
 			const bool offline = std::strcmp( note, "The boards are offline." ) == 0;
 
-			return ranked && unranked && fresh && stale && offline;
+			return fresh && stale && offline;
 		}
 
 		bool test_panel_text( ) {
-			return board_times_round_trip( ) && board_run_links( ) && panel_rank_and_note( );
+			return board_times_round_trip( ) && board_run_links( ) && panel_note( );
 		}
 
 		bool standing_known( boards::Boards& boards ) {
@@ -557,7 +547,7 @@ namespace p2sr::tests {
 			    rig.m_network.m_urls.find( "/profile/scores/76561198254956991" ) != std::string::npos;
 			rig.m_boards.panel( "sp_a1_intro3", panel );
 			const bool shown = !panel.m_loading && panel.m_count == 8 && panel.m_rows[ 3 ].m_you &&
-			                   std::strcmp( panel.m_rank, "8 runs on the board" ) == 0 && panel.m_note[ 0 ] == '\0';
+			                   panel.m_note[ 0 ] == '\0';
 
 			// asking again within the time-to-live sends nothing.
 			for( int again = 0; again < 5; ++again )

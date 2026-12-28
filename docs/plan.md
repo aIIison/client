@@ -387,7 +387,6 @@ Endpoints the client reads (checked 2026-11-27):
 - **Watch any run.** Every board entry with a demo has a **Watch** button. The client downloads
   the demo to a cache, plays it in-game with our playback controls (play/pause, seek, speed,
   frame step, the runner's inputs on the HUD), and returns to the CM browser when it ends.
-- **Watch the video** opens the autorender or YouTube link in the browser when there is one.
 - **Race a board run (Wave 3+).** The PB ghost (3.4) also accepts a board demo, so you can race
   the WR's ghost.
 - **Submit (Wave 4, gated).** Auto-submit through the boards' SAR-compatible `/api-v2` with the

@@ -7,7 +7,6 @@
 	<link type="text/rcss" href="../../theme/player_card.rcss"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
-	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<!--
 		The coop lobby, bound to the 'coop_lobby' data model from
 		features/coop. It has the challenge mode browser's frame: the
@@ -354,8 +353,8 @@
 					<div class="column confirm swap" data-class-hidden="!confirm_reset">
 						<span class="body-s text">This resets the coop progress of everyone in this game, your partner included: every course and taunt is locked again. It can't be undone.</span>
 						<div class="row" style="gap: 10dp;">
-							<div class="button primary" data-event-click="reset()">Reset for everyone</div>
 							<div class="button" data-event-click="cancel_reset()">Cancel<span class="kbd">Esc</span></div>
+							<div class="button primary" data-event-click="reset()">Reset for everyone</div>
 						</div>
 					</div>
 				</div>

@@ -23,6 +23,7 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `typed_field.rcss` | A field the client types itself: `.field-text`, `.caret`, `.placeholder`, `.marked`, and `.newest`; the console and the chat |
 | `finish.rcss` | A finished attempt's panel over the paused game: the dimmed ground, the name, the status line, the times and the row of buttons (`.chamber-name`, `.result-status`, `.clock`, `.finish-foot`), shared by the CM finish screen and the panel at a workshop map's end |
 | `player_card.rcss` | The player card and the profile box: `player_card.rml` is the card's content, `profile_box.rml` the box in a screen's top bar that shows the card on hover |
+| `dialog.rcss` | A dialog over the menus: the overlay over the whole window and the card's colour |
 | `backdrop.rcss` | The chamber backdrop: a chamber's or workshop map's picture behind a screen, dark where text sits (#228). The main menu shows the game's own pictures, read from the player's game (`features/menus/game_pictures.h`) |
 | `chambers/` | One blurred 512x133 JPEG per chamber, `<board id>.jpg`, made by `scripts/chamber_images.py` |
 
@@ -94,8 +95,8 @@ Fluent, launcher and Big Picture menus, and how runners use LiveSplit between at
   `.tilt-list`, `.tilt-panel`, `.tilt-profile`: 4 to 7 degrees). The HUD, its editor, the keymap, dialogs and every
   panel over the running game are flat.
 - **The primary action is big and keyed** (Fitts): Play, Resume, Load chamber and Restart are the
-  widest button in their place, always at the same spot (the panel's foot, the card's top right),
-  with their key on them. Navigation rows are large; tools and secondary actions are small.
+  widest button in their place, always at the same spot, the panel's foot. Navigation rows are large;
+  tools and secondary actions are small.
 - **Few choices per view** (Hick): a screen shows one list and one panel; more lives behind tabs
   (Your runs, Board) and keys, and the footer names every key of the view.
 - **At a glance vs on demand.** The PB, WR, gap and rank are on the list and the panel's head; the
@@ -105,7 +106,8 @@ Fluent, launcher and Big Picture menus, and how runners use LiveSplit between at
   and the same chamber panel; the panel's board and the finish screen's board are the same rows
   and icon buttons. Header, footer, tables, cards, stats and buttons come from the theme.
 - **Same keys everywhere.** Esc goes back, Enter does the primary action, arrows move, Tab moves
-  to the next group, letter keys are the panel's actions (P practice, W watch, G ghost, C compare).
+  to the next group, letter keys are the panel's actions (P practice, W watch, G ghost, R race against). C is the
+  pre-run check wherever the badge shows it.
 - **A key acts once, where the page shows it.** A screen moves and presses with its own keys and
   marks the place (`.focused`). RmlUi has a focus too, which presses on Enter and Space and moves
   with Tab; here only text fields take it, and Tab goes from one to the next (`ui/elements/commit_field.h`).
@@ -137,7 +139,7 @@ RCSS has no custom properties, so the tokens are the values below, used as-is in
 
 | Token | Value | Class | Used for |
 |---|---|---|---|
-| Ground | `#0B0F12` | `.bg-ground` | Screen background, where there is no picture |
+| Ground | `#0B0F12` | | Screen background, where there is no picture |
 | Fade | `#070A0C` | | At any alpha: the dark behind text on a picture |
 | Panel | `#0D1114BD` | `.bg-surface`, `.bg-hud` | Cards, and the HUD's panels over the game |
 | Popup | `#171C20` | `.bg-raised` | Dropdown lists, toasts, dialogs |
@@ -181,7 +183,7 @@ still. Sizes: 15, 16, 18, 20, 22, 24, 27, 28, 30, 32, 40, 54, 74. Classes: `.tit
 
 | Component | Classes |
 |---|---|
-| Screen frame | `.screen-header` (`.screen-heading`, `.screen-title`, `.screen-subtitle`, `.screen-actions`; `.button.small.back` for Back), `.screen-body`, `.screen-footer` (also `.footer`, which the toast stack keeps clear of) |
+| Screen frame | `.screen-header` (`.screen-title`, `.screen-actions`; `.button.small.back` for Back), `.screen-body`, `.screen-footer` (also `.footer`, which the toast stack keeps clear of) |
 | Menu item | `.menu-item` (`.large` for the main menu's destinations and the pause menu's entries, `.menu-title`), `.menu-tag` (`.ask`) for a row's state at its right, `.menu-link` for the quiet ones at the end. One line, no icon; what a row does goes in the footer for the focused row |
 | Card | `.card` (`.compact`), `.card-head`, `.card-title`, `.card-subtitle`, `.card-section` |
 | Stat | `.stat` (`.large`, `.medium`, `.small`), `.stat-label`, `.stat-value`, `.stat-line`, `.stat-line-value` |

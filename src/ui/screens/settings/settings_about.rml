@@ -11,15 +11,15 @@
 </head>
 <body>
 	<div class="settings-about tilt-panel page-button" data-class-hidden="searching">
-		<page-turn data-model="settings_frame" data-attr-page="about_label">
+		<page-turn data-model="settings_frame" data-attr-page="about_label + about_text">
 			<div class="about-label">{{ about_label }}</div>
 			<div class="about-text">{{ about_text }}</div>
+			<div class="about-hints">
+				<span class="hint" data-if="about_key != ''"><span class="kbd">{{ about_key }}</span>{{ about_does }}</span>
+				<span class="hint" data-if="about_resets"><span class="kbd">Del</span>Reset</span>
+				<span class="hint" data-if="about_menu"><span class="kbd">Shift+Enter</span>or right-click: favourite, key, places</span>
+			</div>
 		</page-turn>
-		<div class="about-hints">
-			<span class="hint"><span class="kbd">←→</span>Change</span>
-			<span class="hint"><span class="kbd">Del</span>Reset</span>
-			<span class="hint"><span class="kbd">Right-click</span>Favourite, key and places</span>
-		</div>
 	</div>
 </body>
 </template>
