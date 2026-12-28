@@ -86,6 +86,7 @@ SCREENS = """
 --console complete
 --chat box
 --loading
+--loading hung
 --boot
 --switching
 --hud-editor options

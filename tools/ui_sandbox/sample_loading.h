@@ -18,9 +18,9 @@ namespace p2sr::sandbox {
 		SampleLoading( const SampleLoading& )            = delete;
 		SampleLoading& operator=( const SampleLoading& ) = delete;
 
-		// badge: the --badge state the tag shows; fullgame: a run's time shows; picture: a workshop map loads, and this file
-		// is its picture.
-		bool start( const std::string& badge, bool fullgame, const std::string& picture );
+		// badge: the --badge state the tag shows; fullgame: a run's time shows; hung: a coop load that stands still, with its
+		// Leave button; picture: a workshop map loads, and this file is its picture.
+		bool start( const std::string& badge, bool fullgame, bool hung, const std::string& picture );
 
 		// the boot screen, its bar easing to the stage's percentage.
 		bool start_boot( const std::string& stage );
@@ -37,6 +37,9 @@ namespace p2sr::sandbox {
 		std::string map_author( const char* level );
 		bool        read_picture( const char* level, image_t& behind );
 
+		// frames in which nothing loads, until the Leave button shows.
+		void stand_still( );
+
 		Ui&                      m_ui;
 		Events                   m_events;
 		loading::LoadingScreen   m_screen;
@@ -45,6 +48,7 @@ namespace p2sr::sandbox {
 		const char*              m_level{ "sp_a2_laser_over_goo" };
 		std::string              m_picture;
 		std::int32_t             m_stage{ };
+		bool                     m_hung{ };
 		double                   m_last_stage{ -1.0 };  // seconds, -1 before the first tick
 	};
 }

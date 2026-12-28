@@ -38,7 +38,7 @@ namespace p2sr::sandbox {
 		    "--coop-lobby [screen], --session [practice] [place]\n"
 		    "  --pause [chambers|swap|swap-off|demo], --preflight, --chapter N, --gpu "
 		    "nvidia|amd [off|on|boost]\n"
-		    "  --loading [fullgame] [workshop FILE], --boot [stage], --switching [instant], --console [state], --chat [state], "
+		    "  --loading [fullgame] [hung] [workshop FILE], --boot [stage], --switching [instant], --console [state], --chat [state], "
 		    "--toasts [one|long|stack]\n"
 		    "  --stylesheet FILE, --unstyle, --switch N, --probe A B\n" };
 
@@ -273,11 +273,12 @@ namespace p2sr::sandbox {
 			                       options.m_workshop );
 		}
 
-		// --loading [fullgame] [workshop FILE]: fullgame shows a run's time on it, workshop loads a workshop map with this
-		// picture.
+		// --loading [fullgame] [hung] [workshop FILE]: fullgame shows a run's time on it, hung is a coop load that stands
+		// still, with its Leave button, and workshop loads a workshop map with this picture.
 		void read_loading( options_t& options, arguments_t& arguments ) {
 			options.m_loading          = true;
 			options.m_loading_fullgame = arguments.take_word( "fullgame" ) || options.m_loading_fullgame;
+			options.m_loading_hung     = arguments.take_word( "hung" ) || options.m_loading_hung;
 
 			if( arguments.take_word( "workshop" ) )
 				arguments.take_name( options.m_loading_picture );

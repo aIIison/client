@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "display_format.h"
 #include "files.h"
+#include "game_state.h"
 #include "sandbox_common.h"
 #include "workshop/map_picture.h"
 
@@ -17,16 +18,27 @@ namespace p2sr::sandbox {
 			display::format_time( 225812, text, size );
 			return true;
 		}
+
+		// the sandbox has no session: the button just goes.
+		void leave_nothing( void* ) {
+		}
 	}
 
 	SampleLoading::SampleLoading( Ui& ui ) : m_ui( ui ) {
 	}
 
-	bool SampleLoading::start( const std::string& badge, bool fullgame, const std::string& picture ) {
+	bool SampleLoading::start( const std::string& badge, bool fullgame, bool hung, const std::string& picture ) {
 		// a fullgame load shows the run's time.
 		loading::LoadingScreen::sources_t sources{ };
-		sources.m_ui     = &m_ui;
-		sources.m_events = &m_events;
+		sources.m_ui      = &m_ui;
+		sources.m_events  = &m_events;
+		sources.m_context = this;
+		sources.m_leave   = &leave_nothing;
+
+		// only a coop load hangs.
+		m_hung = hung;
+		if( m_hung )
+			m_level = "mp_coop_doors";
 
 		if( fullgame )
 			sources.m_run_time = &run_time;
@@ -38,7 +50,6 @@ namespace p2sr::sandbox {
 			sources.m_names   = { member_callback< &SampleLoading::map_name >, this,
 			                      member_callback< &SampleLoading::map_author > };
 			sources.m_picture = member_callback< &SampleLoading::read_picture >;
-			sources.m_context = this;
 		}
 
 		if( !m_screen.install( sources ) )
@@ -53,7 +64,18 @@ namespace p2sr::sandbox {
 
 		m_screen.progress( m_stage );
 
+		if( m_hung )
+			stand_still( );
+
 		return true;
+	}
+
+	void SampleLoading::stand_still( ) {
+		game_state_t state{ };
+		state.m_loading = true;
+
+		while( !m_screen.can_leave( ) )
+			m_events.dispatch( frame_event_t{ 0, 0.1f, &state } );
 	}
 
 	std::string SampleLoading::map_name( const char* ) {
@@ -109,7 +131,7 @@ namespace p2sr::sandbox {
 		if( !m_screen.showing( ) )
 			return;
 
-		if( seconds - m_last_stage >= stage_seconds ) {
+		if( !m_hung && seconds - m_last_stage >= stage_seconds ) {
 			m_last_stage = seconds;
 			if( ++m_stage > last_stage ) {
 				m_stage = 0;

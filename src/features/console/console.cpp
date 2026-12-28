@@ -183,6 +183,7 @@ namespace p2sr::console {
 		// the bar, and the right click's menu.
 		bind.value( "height", m_height );
 		bind.value( "resizing", m_resizing_shown );
+		bind.value( "over_loading", m_over_loading );
 		bind.value( "menu", m_menu_shown );
 		bind.value( "menu_left", m_menu_left );
 		bind.value( "menu_top", m_menu_top );
@@ -269,6 +270,8 @@ namespace p2sr::console {
 		if( !ui.open( screen_id ) && !ui.showing( screen_id ) )
 			return false;
 
+		m_over_loading = loading( );
+
 		// the game stops under it.
 		m_open   = true;
 		m_paused = m_sources.m_pause && m_sources.m_pause( m_sources.m_context );
@@ -315,6 +318,20 @@ namespace p2sr::console {
 
 		// the next open lists what the game has registered by then.
 		m_completions.clear( );
+	}
+
+	// the console key.
+	void Console::toggle( ) {
+		const bool seen = m_open && ( m_over_loading || !loading( ) );
+		close( );
+
+		// one that a load covers comes in front of it.
+		if( !seen )
+			open( );
+	}
+
+	bool Console::loading( ) const {
+		return m_sources.m_loading && m_sources.m_loading( m_sources.m_context );
 	}
 
 	void Console::close_for_game( ) {
@@ -395,12 +412,8 @@ namespace p2sr::console {
 			refresh_height( );
 
 		// the console key.
-		if( m_toggle.exchange( false, std::memory_order_acquire ) ) {
-			if( m_open )
-				close( );
-			else
-				open( );
-		}
+		if( m_toggle.exchange( false, std::memory_order_acquire ) )
+			toggle( );
 
 		if( !m_open ) {
 			const bool to_game = m_sources.m_key_to_game && enabled && log;
