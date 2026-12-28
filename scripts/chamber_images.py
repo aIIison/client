@@ -21,8 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 WIDTH = 1200         # twice the sources' middle: as wide as an ultrawide screen shows of them
 HEIGHT = 500
-SOFTNESS = 0.5       # gaussian radius in output pixels: just enough to hide the sources' pixels
-SHARPNESS = 60       # percent, for the edges the enlarging softens
+SOFTNESS = 1.8       # gaussian radius in output pixels: the least that hides the sources' pixels and JPEG blocks
 
 LOCAL_CONTRAST = 0.5  # how much further each part stands out from what is around it
 SATURATION = 1.45
@@ -44,7 +43,6 @@ def make_background(source: Path) -> Image.Image:
 
     enlarged = middle.resize((WIDTH, HEIGHT), Image.LANCZOS)
     enlarged = enlarged.filter(ImageFilter.GaussianBlur(SOFTNESS))
-    enlarged = enlarged.filter(ImageFilter.UnsharpMask(1.2, SHARPNESS, 0))
 
     return boost(enlarged)
 
