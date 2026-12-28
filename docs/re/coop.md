@@ -2414,8 +2414,9 @@ sends the game's own command `go_to_hub`: no signature, address or hook.
   timer would take the level as finished, and a course left in its last level as done.
 - **Evidence:** open function `ev_0554d44f66a9`, layout `ev_5faf5ed17225`, mode `ev_0c3dfc11ad23`, `pre_go_to_hub`
   `ev_5e1c013fffde` and `go_to_hub` `ev_cf2c600d838b` in the client, the server's handler `ev_7de2d426e6e2`.
-- **Confidence:** observed on Windows. **Linux:** inferred, since the game's files weren't at hand; the commands and
-  the menu file are the same game content.
+- **Confidence:** observed. **Status:** in game on Windows: `go_to_hub` alone brings both players to the hub, sent by
+  the guest and by the host (`tests/game/coop_go_to_hub_host.cfg`). **Linux:** inferred, since the game's files weren't
+  at hand.
 
 ---
 
