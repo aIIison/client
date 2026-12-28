@@ -10,7 +10,7 @@
 // remove_ui_image, so no document asks for a removed picture.
 namespace p2sr {
 	// a picture's largest side; larger ones are refused.
-	inline constexpr std::int32_t max_ui_image_side{ 256 };
+	inline constexpr std::int32_t max_ui_image_side{ 512 };
 
 	// the source documents load a picture by: "?p2sr/image/<name>". RmlUi takes a source that starts with '?' as it
 	// is, without joining it to the document's folder. false when name isn't 1 to 32 letters, digits, '-' or '_', or
@@ -26,8 +26,16 @@ namespace p2sr {
 	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba,
 	                   bool nearest = false );
 
+	// the same for a whole picture as the renderer wants it: premultiplied, or a game texture's blocks. for a background,
+	// so any side a texture may have.
+	bool add_ui_image( const char* name, image_t picture );
+
 	// drop the picture, and the texture the renderer made of it.
 	void remove_ui_image( const char* name );
+
+	// free the texture of a picture that no longer shows, by its source or its file as documents load it. it is read
+	// again when a document needs it.
+	void release_ui_texture( const char* source );
 
 	// the renderer: the picture a source names, premultiplied, and whether
 	// it is drawn nearest pixel (nearest may be null). false for a source

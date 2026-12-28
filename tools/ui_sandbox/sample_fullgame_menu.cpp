@@ -253,11 +253,6 @@ namespace p2sr::sandbox {
 			return true;
 		}
 
-		bool open_url( void*, const char* url ) {
-			std::printf( "[ui_sandbox] would open %s\n", url );
-			return true;
-		}
-
 		std::shared_ptr< const os::file_pick_t > pick_file( const char* title, const char*, const char* ) {
 			std::printf( "[ui_sandbox] would ask for a file: %s\n", title );
 
@@ -391,7 +386,6 @@ namespace p2sr::sandbox {
 		sources.m_user_data           = m_folder.c_str( );
 		sources.m_user_agent          = "P2SR-Client/ui_sandbox";
 		sources.m_actions.m_play_demo = &play_demo;
-		sources.m_actions.m_open_url  = &open_url;
 
 		sources.m_actions.m_practise_partner = member_callback< &SampleFullgameMenu::practise_partner >;
 

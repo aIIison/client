@@ -78,7 +78,6 @@ namespace p2sr {
 		actions.m_demo_ends = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::demo_ends >;
 		actions.m_demo_tick =
 		    member_callback< &Client::demos, &DemosPart::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
-		actions.m_open_url = []( void*, const char* url ) { return os::open_url( url ); };
 
 		// without the partner there is nobody to practise with.
 		if( m_client->coop( ).m_recorded_partner.installed( ) )

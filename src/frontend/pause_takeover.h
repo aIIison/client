@@ -60,12 +60,20 @@ namespace p2sr {
 		// whether the game's UI is up, so the game is paused for it. false before the engine is there.
 		bool game_ui_visible( ) const noexcept;
 
+		// whether it is up without a stock menu in it, as the client has the screen.
+		bool stock_menu_closed( ) const noexcept {
+			return m_stock_menu_closed && game_ui_visible( );
+		}
+
 	private:
 		static PauseTakeover* m_instance;
 
 		static inline Hook< void( sdk::CBaseModPanel* panel ) > m_OnGameUIActivated;
 
 		void on_frame( const frame_event_t& event );
+
+		// whether the client has the screen: a panel of its own already, or its pause menu, which this opens.
+		bool keeps_stock_menu_closed( );
 
 		// hooks the function, and on Linux the delayed call too. false, having told m_failed why, when it can't.
 		bool hook( );
@@ -77,6 +85,7 @@ namespace p2sr {
 		sdk::IEngineVGui* m_engine_vgui{ };
 		std::uint32_t     m_frames{ };
 		std::atomic_bool  m_enabled{ true };
+		bool              m_stock_menu_closed{ };  // the last time the game's UI came up
 	};
 
 }

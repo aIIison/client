@@ -177,10 +177,6 @@ namespace p2sr::cm {
 				copy_text( row.m_runners[ side ], place.m_you && side == place.m_side ? "You" : runner.m_name );
 				row.m_runner_demo[ side ]     = runner.m_demo_id;
 				row.m_has_runner_demo[ side ] = runner.m_demo_id > 0;
-
-				char url[ 160 ];
-				row.m_has_runner_video[ side ] = boards::video_url( entry, static_cast< std::size_t >( side ), url,
-				                                                    sizeof( url ) );
 			}
 
 			// a runner who is not a friend has a picture too: the row's is the first runner's.

@@ -28,6 +28,12 @@ namespace p2sr::tests {
 		return index;
 	}
 
+	// what the timer compares against, and its final time.
+	inline bool compares( const hud::Hud& hud, const char* name, const char* time ) {
+		return std::strcmp( hud.comparison_text( ), name ) == 0 &&
+		       std::strcmp( hud.comparison_time_text( ), time ) == 0;
+	}
+
 	// an element's placement and options in one layout as hud_options.h
 	// writes them ("1 top_left 0.1 0.1 opacity=60"); "" for an unknown id.
 	inline std::string stored_text( const hud::HudRegistry& registry, const char* layout_name, const char* id ) {

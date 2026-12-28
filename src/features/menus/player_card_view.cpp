@@ -14,7 +14,7 @@ namespace p2sr::menu {
 		using boards::points_board_t;
 
 		// for points and players without a role.
-		constexpr const char* no_role_colour{ "#9BA1AB" };
+		constexpr const char* no_role_colour{ "#AEB6BC" };
 
 		// the fullgame categories in the few words the card has room for.
 		struct short_name_t {

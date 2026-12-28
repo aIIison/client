@@ -13,9 +13,10 @@ namespace p2sr::sdk {
 	inline constexpr std::uint32_t TEXTUREFLAGS_NOLOD{ 0x200 };
 	inline constexpr std::uint32_t TEXTUREFLAGS_EIGHTBITALPHA{ 0x2000 };
 
-	// two ImageFormats (bitmap/imageformat.h).
+	// three ImageFormats (bitmap/imageformat.h).
 	inline constexpr std::int32_t IMAGE_FORMAT_UNKNOWN{ -1 };
 	inline constexpr std::int32_t IMAGE_FORMAT_BGRA8888{ 12 };
+	inline constexpr std::int32_t IMAGE_FORMAT_DXT1{ 13 };
 
 #pragma pack( push, 1 )
 	// the header of version 7.2; the pixels follow. in the SDK it is three structures, each made of the one before it.

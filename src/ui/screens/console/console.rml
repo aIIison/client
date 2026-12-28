@@ -43,8 +43,8 @@
 			flex-direction: column;
 			flex-shrink: 1;
 			min-height: 220dp;
-			background-color: #0E0F11F2;
-			border-bottom: 1dp #5B9DFF40;
+			background-color: #070A0CF2;
+			border-bottom: 1dp #FFFFFF26;
 			transition: height 0.2s quadratic-out;
 		}
 
@@ -76,7 +76,6 @@
 			width: 48dp;
 			height: 4dp;
 			margin-left: -24dp;
-			border-radius: 2dp;
 			background-color: #FFFFFF26;
 			transition: background-color width margin-left 0.12s quadratic-out;
 		}
@@ -84,42 +83,40 @@
 		.resize-edge:hover .grip, .bar.resizing .grip {
 			width: 72dp;
 			margin-left: -36dp;
-			background-color: #5B9DFF;
+			background-color: #F2F4F5;
 		}
 
 		.header {
-			height: 52dp;
+			height: 56dp;
 			padding: 0dp 24dp;
 			flex-shrink: 0;
-			border-bottom: 1dp #FFFFFF0F;
 		}
 
 		.filter-box {
 			position: relative;
 			width: 300dp;
-			height: 36dp;
+			height: 40dp;
 			padding: 0dp 12dp 0dp 36dp;
 			box-sizing: border-box;
-			border-radius: 6dp;
-			border: 1dp #FFFFFF14;
-			background-color: #15171B;
-			line-height: 34dp;
-			font-size: 14dp;
-			color: #ECEDEF;
+			border-bottom: 2dp transparent;
+			background-color: #FFFFFF1F;
+			line-height: 36dp;
+			font-size: 20dp;
+			color: #F2F4F5;
 			transition: border-color 0.12s quadratic-out;
 		}
 
 		.filter-box.focused {
-			border-color: #5B9DFF;
+			border-bottom-color: #F2F4F5;
 		}
 
 		.filter-icon {
 			position: absolute;
 			left: 11dp;
-			top: 9dp;
+			top: 12dp;
 			width: 16dp;
 			height: 16dp;
-			image-color: #868C96;
+			image-color: #9AA4AB;
 		}
 
 		.log {
@@ -147,7 +144,7 @@
 			flex-shrink: 0;
 			min-height: 19dp;
 			font-family: "JetBrains Mono";
-			font-size: 13dp;
+			font-size: 18dp;
 			line-height: 19dp;
 			white-space: pre-wrap;
 			word-break: break-all;
@@ -168,19 +165,18 @@
 			padding: 0dp 14dp;
 			flex-shrink: 0;
 			box-sizing: border-box;
-			border-radius: 6dp;
-			border: 1dp #FFFFFF14;
-			background-color: #15171B;
-			line-height: 40dp;
+			border-bottom: 2dp transparent;
+			background-color: #FFFFFF1F;
+			line-height: 38dp;
 			font-family: "JetBrains Mono";
-			font-size: 15dp;
-			color: #ECEDEF;
+			font-size: 20dp;
+			color: #F2F4F5;
 			cursor: text;
 			transition: border-color 0.12s quadratic-out;
 		}
 
 		.input.focused {
-			border-color: #5B9DFF;
+			border-bottom-color: #F2F4F5;
 		}
 
 		.input .field-text {
@@ -188,7 +184,7 @@
 		}
 
 		.prompt {
-			color: #5B9DFF;
+			color: #9AA4AB;
 			margin-right: 10dp;
 		}
 
@@ -206,80 +202,83 @@
 		.suggestions {
 			position: absolute;
 			left: 24dp;
-			width: 960dp;
+			width: 1040dp;
 			margin-top: 6dp;
-			padding: 6dp;
-			border-radius: 8dp;
-			border: 1dp #FFFFFF12;
-			background-color: #15171BF7;
+			padding: 6dp 0dp;
+			background-color: #070A0CF2;
 		}
 
 		.suggestion {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			height: 30dp;
-			padding: 0dp 10dp 0dp 6dp;
-			border-left: 3dp transparent;
-			font-size: 13dp;
-			line-height: 18dp;
+			gap: 16dp;
+			height: 32dp;
+			padding: 0dp 14dp;
+			font-size: 18dp;
+			line-height: 30dp;
 			white-space: nowrap;
-			transition: background-color border-color 0.12s quadratic-out;
 		}
 
 		.suggestion:hover {
-			background-color: #1D2026;
-		}
-
-		.suggestion.selected {
-			border-left-color: #5B9DFF;
-			background-color: #5B9DFF1F;
+			background-color: #FFFFFF1F;
 		}
 
 		.suggestion-name {
-			width: 300dp;
+			width: 360dp;
 			flex-shrink: 0;
 			font-family: "JetBrains Mono";
-			color: #ECEDEF;
 			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 
 		.suggestion-value {
-			width: 160dp;
+			width: 140dp;
 			flex-shrink: 0;
 			font-family: "JetBrains Mono";
-			color: #5B9DFF;
+			color: #C3CACF;
 			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 
 		.suggestion-help {
 			flex: 1 1 0dp;
-			color: #9BA1AB;
+			color: #9AA4AB;
 			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		/* what Tab completes. */
+		.suggestion.selected {
+			background-color: #F2F4F5;
+			color: #0F1316;
+		}
+
+		.suggestion.selected .suggestion-value,
+		.suggestion.selected .suggestion-help {
+			color: #0F1316B3;
 		}
 
 		/* the right press's menu on the output, at the mouse. */
 		.context-menu {
 			position: absolute;
 			width: 180dp;
-			padding: 5dp;
-			border-radius: 6dp;
-			border: 1dp #FFFFFF1F;
-			background-color: #15171BFA;
+			padding: 6dp 0dp;
+			background-color: #070A0CF2;
 		}
 
 		.context-item {
-			height: 30dp;
-			line-height: 30dp;
-			padding: 0dp 12dp;
-			border-radius: 4dp;
-			font-size: 13dp;
-			color: #ECEDEF;
-			transition: background-color border-color 0.12s quadratic-out;
+			height: 34dp;
+			line-height: 32dp;
+			padding: 0dp 14dp;
+			font-size: 20dp;
+			color: #F2F4F5;
+			transition: background-color color 0.12s quadratic-out;
 		}
 
 		.context-item:hover {
-			background-color: #5B9DFF33;
+			background-color: #F2F4F5;
+			color: #0F1316;
 		}
 	</style>
 </head>
@@ -295,9 +294,9 @@
 					<img class="filter-icon" src="../../theme/icons/search.tga"/>
 					<div class="field-text" text-hit=""><span>{{ filter_before }}</span><span class="caret" data-if="focus == 1 &amp;&amp; filter_caret_first"/><span class="marked">{{ filter_marked }}</span><span class="caret" data-if="focus == 1 &amp;&amp; !filter_caret_first"/><span>{{ filter_after }}</span><span class="placeholder" data-if="!filtering">Filter the output</span></div>
 				</div>
-				<div class="button medium" data-event-click="action('copy')">Copy</div>
-				<div class="button medium" data-event-click="action('clear')">Clear</div>
-				<div class="button medium" data-event-click="action('close')">Close</div>
+				<div class="button" data-event-click="action('copy')">Copy</div>
+				<div class="button" data-event-click="action('clear')">Clear</div>
+				<div class="button" data-event-click="action('close')">Close</div>
 			</div>
 		</div>
 

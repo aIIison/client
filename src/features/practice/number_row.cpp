@@ -28,11 +28,13 @@ namespace p2sr::practice {
 	}
 
 	void NumberRow::follow( Config* config, const char* setting, std::int32_t id ) noexcept {
-		m_config       = config;
-		m_setting      = setting;
-		m_row          = { };
-		m_row.m_id     = id;
-		m_row.m_slider = true;
+		m_config   = config;
+		m_setting  = setting;
+		m_row      = { };
+		m_row.m_id = id;
+
+		// - and + beside the field: a slider wouldn't stay under the mouse on a tilted panel.
+		m_row.m_slider = false;
 	}
 
 	bool NumberRow::read( ) {

@@ -33,8 +33,7 @@
 			flex-shrink: 0;
 			height: 40dp;
 			margin-bottom: 8dp;
-			border-radius: 8dp;
-			background-color: #5B9DFF66;
+			background-color: #6DBEFF66;
 		}
 
 		.test-input {

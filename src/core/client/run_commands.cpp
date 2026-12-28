@@ -90,8 +90,8 @@ namespace p2sr {
 			// what the HUD shows of it.
 			const char* delta = hud.delta_text( );
 
-			console_print( "[p2sr] compare: hud \"%s\" time %s delta %s\n", hud.comparison_text( ), hud.time_text( ),
-			               delta[ 0 ] ? delta : "none" );
+			console_print( "[p2sr] compare: hud \"%s %s\" time %s delta %s\n", hud.comparison_text( ),
+			               hud.comparison_time_text( ), hud.time_text( ), delta[ 0 ] ? delta : "none" );
 		}
 
 		void compare_command( const sdk::CCommand& command ) {

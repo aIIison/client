@@ -176,7 +176,9 @@ namespace p2sr::cm {
 			timer::comparison_named( m_sources.m_config->text( m_sources.m_config->find( timer::compare_setting ) ),
 			                         chosen );
 
+		m_raced      = chosen;
 		m_comparison = static_cast< std::int32_t >( chosen );
+		m_picked_run = chosen == timer::comparison_t::board_run;
 		compare_splits( );
 	}
 
@@ -281,17 +283,7 @@ namespace p2sr::cm {
 		set_column( std::clamp( m_column + step, 0, column_count - 1 ) );
 	}
 
-	// the chapter, and the Splits tab's comparison: the timer's Compare
-	// against entries, as in Settings and the CM browser.
-	bool CmFinishScreen::fill_dropdown( std::int32_t owner, Dropdown& list ) {
-		if( owner == compare_owner ) {
-			for( std::size_t index = 0; index < timer::comparison_count; ++index )
-				list.add( timer::comparison_choices( )[ index ].m_label,
-				          index == static_cast< std::size_t >( m_comparison ) );
-
-			return true;
-		}
-
+	bool CmFinishScreen::fill_chapters( std::int32_t, Dropdown& list ) {
 		// the chapters of this mode, which follow each other.
 		const cm_mode_t mode = cm_chapters[ chapter( ) ].m_mode;
 		for( std::size_t index = first_chapter( mode ); index < chapter_count; ++index ) {
@@ -306,12 +298,7 @@ namespace p2sr::cm {
 		return true;
 	}
 
-	void CmFinishScreen::pick_dropdown( std::int32_t owner, std::size_t index ) {
-		if( owner == compare_owner ) {
-			choose_comparison( static_cast< std::int32_t >( index ) );
-			return;
-		}
-
+	void CmFinishScreen::pick_chapter( std::int32_t, std::size_t index ) {
 		const std::size_t first = first_chapter( cm_chapters[ chapter( ) ].m_mode );
 		select_chapter( static_cast< std::int32_t >( first + index ) );
 	}
@@ -398,10 +385,6 @@ namespace p2sr::cm {
 			count = actions.m_comparison( actions.m_context, comparison, splits.data( ), splits.size( ), final_ticks );
 
 		compare_finish( measured_against( comparison ), splits.data( ), count, final_ticks, m_view );
-
-		// the dropdown's row shows which one it is.
-		m_compare_row.m_entry = m_comparison;
-		copy_text( m_compare_row.m_value, timer::comparison_choices( )[ m_comparison ].m_label );
 	}
 
 	void CmFinishScreen::pick_board( std::int32_t place ) {
@@ -492,11 +475,30 @@ namespace p2sr::cm {
 		leave( board_watch_after_leave );
 	}
 
+	// the run becomes what the timer compares against, and the Splits tab with it.
+	void CmFinishScreen::compare_board( std::int32_t place ) {
+		const finish_board_row_t* row     = bound_place( place );
+		const cm_actions_t&       browser = m_sources.m_browser;
+		if( !row || !row->m_can_compare )
+			return;
+
+		if( !browser.m_compare_run( browser.m_context, cm_maps[ m_cursor ].m_file, row->m_entry ) )
+			notice( "That run can't be compared against" );
+
+		read_comparison( );
+		build_board( true );
+		publish( );
+	}
+
 	void CmFinishScreen::key( std::int32_t key ) {
 		switch( key ) {
 		case ui_key::space: {
 			const bool on_splits = column( ) == finish_column_t::board && board_tab( ) == finish_board_tab_t::splits;
-			m_dropdown.open( on_splits ? compare_owner : chapter_owner );
+
+			if( on_splits )
+				choose_comparison( static_cast< std::int32_t >( next_raced( comparison( ), 1 ) ) );
+			else
+				m_dropdown.open( m_choice.m_id );
 
 			break;
 		}
@@ -641,27 +643,6 @@ namespace p2sr::cm {
 			return nullptr;
 
 		return &m_board_rows[ row_window_slot( place, m_capacity ) ];
-	}
-
-	void CmFinishScreen::video_board( std::int32_t place, std::int32_t runner ) {
-		const finish_board_row_t* row     = bound_place( place );
-		const cm_actions_t&       browser = m_sources.m_browser;
-
-		// has this runner a video?
-		const bool a_runner  = runner >= 0 && runner <= 1;
-		const bool has_video = a_runner && row && row->m_entry >= 0 && row->m_has_runner_video[ runner ];
-		const bool can_open  = m_cursor >= 0 && browser.m_watch_video;
-
-		// open it.
-		const bool opened = has_video && can_open &&
-		                    browser.m_watch_video( browser.m_context, cm_maps[ m_cursor ].m_file, row->m_entry,
-		                                           runner );
-		if( !opened ) {
-			notice( "The video couldn't be opened" );
-			return;
-		}
-
-		notice( "The video opens in your browser" );
 	}
 
 	// only while open: the map ending or loading closes it, and so does its

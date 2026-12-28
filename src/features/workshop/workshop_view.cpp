@@ -87,7 +87,7 @@ namespace p2sr::workshop {
 			m_card_rest = rest_seconds;
 	}
 
-	// the marked map's picture, or a chamber's when none will come. while either may still come, what shows stays.
+	// the marked map's picture, or the game's when none will come. while either may still come, what shows stays.
 	void WorkshopScreen::write_backdrop( ) {
 		if( !m_open )
 			return;
@@ -96,7 +96,7 @@ namespace p2sr::workshop {
 
 		if( !chosen ) {
 			if( !m_asking )
-				m_backdrop.select( plain_chamber );
+				m_backdrop.select( nullptr );
 
 			return;
 		}
@@ -106,7 +106,7 @@ namespace p2sr::workshop {
 		if( picture[ 0 ] )
 			m_backdrop.select( picture );
 		else if( m_pictures.missing( { chosen->m_id, chosen->m_picture } ) )
-			m_backdrop.select( plain_chamber );
+			m_backdrop.select( nullptr );
 		else
 			m_backdrop.select( m_backdrop.shown( ) );
 	}

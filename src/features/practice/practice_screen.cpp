@@ -6,7 +6,6 @@
 #include "screen_input.h"
 #include "text.h"
 
-#include <cstdio>
 #include <cstring>
 
 // the Practice screen: its values and events, the chamber picked in it, and starting that chamber.
@@ -149,8 +148,6 @@ namespace p2sr::practice {
 		// the card of the selected map, and the switch.
 		bind.value( "subtitle", m_subtitle );
 		bind.value( "name", m_name );
-		bind.value( "file", m_file );
-		bind.value( "where", m_where );
 		bind.value( "chapter", m_chapter_value );
 		bind.value( "selected", m_selected );
 		bind.value( "coop", m_coop );
@@ -364,37 +361,23 @@ namespace p2sr::practice {
 	void PracticeScreen::build( ) {
 		m_chapter_value = static_cast< std::int32_t >( m_chapter );
 		m_row_count     = build_rows( m_chapter, m_rows.data( ), m_rows.size( ) );
-		cm::format_subtitle( m_chapter, nullptr, 0, m_subtitle, sizeof( m_subtitle ) );
+		copy_text( m_subtitle, cm_chapters[ m_chapter ].m_name );
 
-		std::size_t row = selected_row( );
-		if( row == m_row_count ) {
-			row        = 0;
+		if( selected_row( ) == m_row_count )
 			m_selected = m_row_count > 0 ? m_rows[ 0 ].m_index : -1;
-		}
 
 		m_restart_lead.read( );
 
-		// the card: the map's name, where it is and its picture.
-		m_name[ 0 ]  = '\0';
-		m_file[ 0 ]  = '\0';
-		m_where[ 0 ] = '\0';
-
-		const cm_map_t* map  = selected_map( );
-		const bool      coop = map && map->m_mode == cm_mode_t::coop;
-		m_coop               = coop;
-
-		if( map ) {
-			copy_text( m_name, map->m_name );
-			copy_text( m_file, map->m_file );
-			std::snprintf( m_where, sizeof( m_where ), "Chamber %s \xC2\xB7 %s %u", m_rows[ row ].m_number,
-			               coop ? "Coop course" : "Chapter", static_cast< unsigned >( map->m_chapter ) );
-		}
+		// the panel: the map's name and its picture.
+		const cm_map_t* map = selected_map( );
+		m_coop              = map && map->m_mode == cm_mode_t::coop;
+		copy_text( m_name, map ? map->m_name : "" );
 
 		m_backdrop.select( map ? map->m_file : nullptr );
 
 		// can it be played with a recorded partner?
 		const practice_actions_t& actions = m_sources.m_actions;
-		const bool                asked   = coop && actions.m_start_partner && actions.m_partner_offered;
+		const bool                asked   = m_coop && actions.m_start_partner && actions.m_partner_offered;
 		const bool                offered = asked && actions.m_partner_offered( actions.m_context );
 
 		m_partner = offered ? 1 : 0;

@@ -30,7 +30,6 @@ namespace p2sr::attempts {
 	struct history_graph_t {
 		std::array< graph_bar_t, max_graph_bars > m_bars{ };  // oldest first
 		std::size_t                               m_count{ };
-		std::int32_t                              m_median_ticks{ no_time };  // of the bars shown
 	};
 
 	// the median of up to max_store_history times, rounded to the nearest

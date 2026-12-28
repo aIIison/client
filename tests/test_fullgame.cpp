@@ -330,10 +330,11 @@ namespace p2sr::tests {
 			rig.load( "sp_a1_intro1", 100 );
 			rig.input( "camera_intro", "TeleportToView", "", 200 );
 			const bool empty = std::strcmp( element.sum_of_best_text( ), dash ) == 0 &&
-			                   element.split_text( )[ 0 ] == '\0';
+			                   element.split_text( )[ 0 ] == '\0' && element.pb_text( )[ 0 ] == '\0';
 			rig.level_end( 300 );
 			rig.load( "sp_a1_intro2", 1000 );
 			const bool first = std::strcmp( element.split_text( ), "Container Ride" ) == 0 &&
+			                   std::strcmp( element.split_time_text( ), "1.66" ) == 0 &&
 			                   std::strcmp( element.sum_of_best_text( ), dash ) == 0 && element.gold( ) &&
 			                   element.flash( );
 
@@ -364,7 +365,8 @@ namespace p2sr::tests {
 			rig.input( "camera_intro", "TeleportToView", "", 10 );
 			rig.level_end( 60 );
 			rig.load( "sp_a1_intro2", 0 );
-			const bool second = element.gold( ) && element.flash( ) &&
+			const bool second = element.gold( ) && element.flash( ) && std::strcmp( element.pb_text( ), "5.00" ) == 0 &&
+			                    std::strcmp( element.split_time_text( ), "0.83" ) == 0 &&
 			                    std::strcmp( element.sum_of_best_text( ), "4.16" ) == 0;
 
 			// Portal Carousel 0.50 slower than its gold: no light.

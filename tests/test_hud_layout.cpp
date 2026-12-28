@@ -670,7 +670,7 @@ namespace p2sr::tests {
 
 			const hud::HudRegistry& registry = hud.registry( );
 			bool                    passed   = stored_text( registry, "cm", "timer" ) ==
-			                  "1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0" &&
+			                  "1 bottom 0 -0.10416669 splits=0 sum_of_best=1 gold_flash=0" &&
 			              stored_text( registry, "fullgame", "timer" ) == "0 top_left 0.025 0.044" &&
 			              stored_text( registry, "cm", "status" ) == "1 top_right -0.025 0.044" &&
 			              stored_text( registry, "practice", "speed" ) == "1 bottom 0 -0.044" &&
@@ -708,7 +708,7 @@ namespace p2sr::tests {
 			TempFolder folder{ "hud_layouts_migration" };
 			write_file(
 			    folder.file( config_file_name ),
-			    "version = 2\nhud.cm.timer = \"1 bottom 0 -0.10416669 splits=0 sum_of_best=0 "
+			    "version = 2\nhud.cm.timer = \"1 bottom 0 -0.10416669 splits=0 sum_of_best=1 "
 			    "gold_flash=0\"\nhud.cm.status = \"1 top_right -0.025 0.044\"\n"
 			    "hud.practice.speed = \"1 bottom 0 -0.044\"\nhud_name.cm = \"Bottom timer\"\nhud_inputs_hold = 250\n" );
 			std::string first_text;

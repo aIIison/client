@@ -78,13 +78,14 @@ namespace p2sr::game_options {
 		    { "Timescale", "Time-\nscale" },
 		};
 
+		// what follows a colon ("Split per chapter: toggle") is only in the key's panel.
 		std::string short_name( const std::string& label ) {
 			for( const short_name_t& name : short_names ) {
 				if( label == name.m_label )
 					return name.m_short;
 			}
 
-			return label;
+			return label.substr( 0, label.find( ": " ) );
 		}
 
 		job_kind_t kind_of( const char* group ) noexcept {

@@ -26,7 +26,7 @@ namespace p2sr::workshop {
 	struct picture_sizes_t {
 		image_t m_for_row;
 		image_t m_for_card;
-		image_t m_behind;  // blurred, behind the whole page
+		image_t m_behind;  // behind the whole page
 	};
 
 	// decodes a picture of a stranger and cuts it to 16:9 in each size. false for anything that isn't a picture or has

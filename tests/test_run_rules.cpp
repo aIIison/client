@@ -310,7 +310,7 @@ namespace p2sr::tests {
 			rig.m_run_mode.watch_rules( fakes.m_watched.data( ) );
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
-			const bool outside = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
+			const bool outside = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run isn't legal" ) &&
 			                     rig.m_run_mode.badge( ).has( reason_t::rules ) &&
 			                     rig.m_run_mode.rule_value( fps ) == 1000.0f &&
 			                     status.find( "[p2sr]     - fps_max is outside the rules (allowed 30\xE2\x80\x93"
@@ -325,7 +325,7 @@ namespace p2sr::tests {
 			rig.m_run_mode.variable_changed( &cheats );
 			const bool others = rig.m_run_mode.badge( ).has( reason_t::rules );
 			rig.m_run_mode.variable_changed( &fakes.m_fakes[ fps ] );
-			const bool back = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+			const bool back = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			if( !( outside && not_per_frame && others && back ) )
 				std::printf( "  outside=%d not_per_frame=%d others=%d back=%d\n", outside, not_per_frame, others,
@@ -347,7 +347,7 @@ namespace p2sr::tests {
 			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
 			fakes.m_fakes[ fov ].m_fValue = 90.0f;
 			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
-			const bool run_start = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+			const bool run_start = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			if( !( fov_named && run_start ) )
 				std::printf( "  fov_named=%d run_start=%d\n", fov_named, run_start );
@@ -383,18 +383,18 @@ namespace p2sr::tests {
 			rule_fakes_t fakes;
 			fakes.m_fakes[ rule_index( "rate" ) ].m_fValue = 30000.0f;
 			rig.m_run_mode.watch_rules( fakes.m_watched.data( ) );
-			const bool started = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" ) &&
+			const bool started = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" ) &&
 			                     rig.m_run_mode.rule_start( rule_index( "rate" ) ) == 30000.0f;
 
 			// rate changed, then set back.
 			fakes.set( rig.m_run_mode, "rate", 50000.0f );
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
-			const bool changed = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
+			const bool changed = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run isn't legal" ) &&
 			                     status.find( "rate was changed from the game's 30000 (the rules ban changing it)" ) !=
 			                         std::string::npos;
 			fakes.set( rig.m_run_mode, "rate", 30000.0f );
-			const bool back = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+			const bool back = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			// the same for cl_cmdrate.
 			fakes.set( rig.m_run_mode, "cl_cmdrate", 100.0f );
@@ -402,7 +402,7 @@ namespace p2sr::tests {
 			fakes.set( rig.m_run_mode, "cl_cmdrate", 30.0f );
 
 			return started && changed && back && commands &&
-			       shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+			       shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 		}
 
 		// the tickrate is read as a map comes in, never per frame.
@@ -416,7 +416,7 @@ namespace p2sr::tests {
 			rig.m_state.m_interval_per_tick = default_interval_per_tick;
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro3" );
 			rig.frames( 2 );
-			const bool normal = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+			const bool normal = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			// -tickrate 100: the next map in reads it.
 			rig.m_state.m_loading = true;
@@ -426,7 +426,7 @@ namespace p2sr::tests {
 			rig.frames( 2 );
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
-			const bool changed = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
+			const bool changed = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run isn't legal" ) &&
 			                     std::fabs( rig.m_run_mode.rule_value( tickrate_rule( ) ) - 100.0f ) < 0.01f &&
 			                     status.find( "the tickrate isn't the game's 60 (the rules ban changing it)" ) !=
 			                         std::string::npos;
@@ -466,7 +466,7 @@ namespace p2sr::tests {
 			lifted = false;
 			fakes.set( rig.m_run_mode, "fps_max", 300.0f );
 			rig.frames( 1 );
-			const bool unmarked = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+			const bool unmarked = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			// the player's own value from inside a load, which stays.
 			rig.m_state.m_loading = true;
@@ -509,7 +509,7 @@ namespace p2sr::tests {
 			// no attempt going: nothing is remembered.
 			fakes.set( rig.m_run_mode, "cl_interp", 0.0f );
 			fakes.set( rig.m_run_mode, "cl_interp", 0.1f );
-			const bool live = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+			const bool live = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			// outside and back during an attempt.
 			rig.m_events.dispatch( cm_start );
@@ -519,11 +519,11 @@ namespace p2sr::tests {
 			rig.m_run_mode.print_status( &append_line, &status );
 			const badge_t& badge = rig.m_run_mode.badge( );
 			const bool     remembered =
-			    shows( badge, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && badge.has( reason_t::rules ) &&
+			    shows( badge, badge_level_t::not_legal, "Run isn't legal" ) && badge.has( reason_t::rules ) &&
 			    badge.m_rules == 0 && badge.m_rules_earlier == 1u << interp &&
 			    status.find( "earlier in this run: cl_interp was changed from the game's 0.1" ) != std::string::npos;
 			rig.m_events.dispatch( cm_reset );
-			const bool reset = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+			const bool reset = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			// outside as it starts, then set back.
 			fakes.set( rig.m_run_mode, "net_fakelag", 100.0f );
@@ -536,7 +536,7 @@ namespace p2sr::tests {
 				std::printf( "  live=%d remembered=%d reset=%d at_start=%d\n", live, remembered, reset, at_start );
 
 			return live && remembered && reset && at_start &&
-			       shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+			       shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 		}
 
 		constexpr test_t tests[]{

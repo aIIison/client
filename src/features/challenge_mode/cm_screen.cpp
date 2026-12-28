@@ -274,7 +274,11 @@ namespace p2sr::cm {
 			m_summary   = { };
 		}
 
-		format_subtitle( m_chapter, m_search, m_row_count, m_subtitle, sizeof( m_subtitle ) );
+		// the list's head: the chapter's name, or how many a search found.
+		if( m_search[ 0 ] || m_chapter >= chapter_count )
+			format_subtitle( m_chapter, m_search, m_row_count, m_subtitle, sizeof( m_subtitle ) );
+		else
+			copy_text( m_subtitle, cm_chapters[ m_chapter ].m_name );
 
 		// the selection stays when it is still listed, else the first row.
 		for( std::size_t row = 0; row < m_row_count; ++row ) {
@@ -404,6 +408,9 @@ namespace p2sr::cm {
 			break;
 		case ui_key::p:
 			practice( );
+			break;
+		case ui_key::c:
+			m_badge.open_check( );
 			break;
 		case ui_key::w:
 			watch( );

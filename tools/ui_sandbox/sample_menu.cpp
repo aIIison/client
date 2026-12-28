@@ -72,11 +72,13 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleMenu::start( const std::string& badge, menu::PlayerCard& player_card, bool invite, int import_offer ) {
+	bool SampleMenu::start( const std::string& badge, menu::PlayerCard& player_card, GamePictures& pictures, bool invite,
+	                        int import_offer ) {
 		if( !open_store( ) )
 			return false;
 
 		fill_store( );
+		m_pictures    = &pictures;
 		m_badge       = badge;
 		m_player_card = &player_card;
 
@@ -86,7 +88,6 @@ namespace p2sr::sandbox {
 		if( !install_menu( ) )
 			return false;
 
-		show_status( );
 		set_mode( sample_mode( badge ) );
 
 		// what the game will do: a CM map loads (remembered for Continue),
@@ -147,31 +148,23 @@ namespace p2sr::sandbox {
 	bool SampleMenu::install_menu( ) {
 		// what the menu reads and what its presses do.
 		menu::MenuScreen::sources_t sources{ };
-		sources.m_ui                     = &m_ui;
-		sources.m_store                  = &m_store;
-		sources.m_config                 = &m_config;
-		sources.m_events                 = &m_events;
-		sources.m_actions.m_resume       = member_callback< &SampleMenu::resume >;
-		sources.m_actions.m_open         = member_callback< &SampleMenu::open >;
-		sources.m_actions.m_set_mode     = member_callback< &SampleMenu::set_mode >;
-		sources.m_actions.m_quit         = member_callback< &SampleMenu::quit >;
-		sources.m_actions.m_world_record = &world_record;
-		sources.m_actions.m_context      = this;
-		sources.m_actions.m_open_chamber = member_callback< &SampleMenu::open_chamber >;
-		sources.m_actions.m_open_setting = member_callback< &SampleMenu::open_setting >;
-		sources.m_invite_card            = &m_invite;
-		sources.m_player_card            = m_player_card;
-		sources.m_workshop               = true;
+		sources.m_ui                 = &m_ui;
+		sources.m_store              = &m_store;
+		sources.m_config             = &m_config;
+		sources.m_events             = &m_events;
+		sources.m_actions.m_resume   = member_callback< &SampleMenu::resume >;
+		sources.m_actions.m_open     = member_callback< &SampleMenu::open >;
+		sources.m_actions.m_set_mode = member_callback< &SampleMenu::set_mode >;
+		sources.m_actions.m_quit     = member_callback< &SampleMenu::quit >;
+		sources.m_actions.m_board    = &board_entry;
+		sources.m_actions.m_context  = this;
+		sources.m_invite_card        = &m_invite;
+		sources.m_player_card        = m_player_card;
+		sources.m_workshop           = true;
+		sources.m_pictures           = m_pictures;
 
 		// then install it.
 		return m_menu.install( sources );
-	}
-
-	// the client's status items: each is a Settings row's label.
-	void SampleMenu::show_status( ) {
-		const char* status[]{ "Record every attempt", "Split triggers" };
-		const bool  on[]{ true, false };
-		m_menu.set_status( status, on, 2 );
 	}
 
 	void SampleMenu::offer_imports( bool sar ) {
@@ -200,14 +193,6 @@ namespace p2sr::sandbox {
 		return say( m_ui, "The game would load %s now", map );
 	}
 
-	bool SampleMenu::open_chamber( const char* map ) {
-		return say( m_ui, "The challenge mode browser would open at %s", map );
-	}
-
-	bool SampleMenu::open_setting( const char* label ) {
-		return say( m_ui, "Settings would open at %s", label );
-	}
-
 	bool SampleMenu::open( const char* screen ) {
 		if( std::strcmp( screen, "settings" ) != 0 )
 			return false;
@@ -225,12 +210,12 @@ namespace p2sr::sandbox {
 		m_menu.set_badge( sample_badge( m_badge, mode ) );
 	}
 
-	// Portal Carousel's WR on the public boards (2026-12), 23.63.
-	bool SampleMenu::world_record( void*, const char* map, std::int32_t& ticks ) {
+	// Portal Carousel's WR on the public boards (2026-12), 23.63, and a place of the player's.
+	bool SampleMenu::board_entry( void*, const char* map, cm::board_entry_t& entry ) {
 		if( std::strcmp( map, "sp_a1_intro2" ) != 0 )
 			return false;
 
-		ticks = ticks_from_centiseconds( 2363, default_interval_per_tick );
+		entry = { ticks_from_centiseconds( 2363, default_interval_per_tick ), 81 };
 
 		return true;
 	}

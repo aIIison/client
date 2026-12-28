@@ -27,12 +27,26 @@ namespace p2sr::sandbox {
 
 		m_device = device;
 		bind_sample_model( );
+		read_game_pictures( );
 		start_screen( );
 		add_extras( );
 		show_start_toasts( );
 		m_start = std::chrono::steady_clock::now( );
 
 		return true;
+	}
+
+	void Sandbox::read_game_pictures( ) {
+		if( m_options.m_game.empty( ) )
+			return;
+
+		// the same order each time, so shots can be compared.
+		constexpr std::uint32_t seed = 1;
+
+		m_pictures.start( m_options.m_game + "/portal2", seed );
+		m_pictures.wait( );
+		m_pictures.next( );
+		m_pictures.wait( );
 	}
 
 	bool Sandbox::attach_ui( IDirect3DDevice9* device, void* window ) {
@@ -201,7 +215,8 @@ namespace p2sr::sandbox {
 		start_player( );
 
 		const bool started = m_settings.install( ) && m_menu.start( m_options.m_badge, m_player.card( ),
-		                                                            m_options.m_invite, m_options.m_import_offer );
+		                                                            m_pictures, m_options.m_invite,
+		                                                            m_options.m_import_offer );
 		if( !started )
 			std::printf( "the main menu couldn't start\n" );
 	}
@@ -418,11 +433,12 @@ namespace p2sr::sandbox {
 
 		// both styles' folder, each with something in it that can't be listed.
 		settings::row_tool_t folder{ crosshair::style_setting };
-		folder.m_context     = this;
-		folder.m_labels[ 0 ] = "Open folder";
-		folder.m_act         = member_callback< &Sandbox::press_open_folder >;
-		folder.m_note        = []( void* ) { return "Not listed: dot (1).png (a name can only have A-Z, 0-9, spaces, dots, - and _)"; };
-		folder.m_beside      = true;
+		folder.m_context    = this;
+		folder.m_icons[ 0 ] = "folder";
+		folder.m_tips[ 0 ]  = "Open pictures folder";
+		folder.m_act        = member_callback< &Sandbox::press_open_folder >;
+		folder.m_note       = []( void* ) { return "Not listed: dot (1).png (a name can only have A-Z, 0-9, spaces, dots, - and _)"; };
+		folder.m_beside     = true;
 		m_settings.set_row_tool( folder );
 
 		folder.m_setting = crosshair::quickhud_style_setting;

@@ -8,6 +8,7 @@
 #include "game_state.h"
 #include "import_part.h"
 #include "loading_part.h"
+#include "menus_part.h"
 #include "part_callbacks.h"
 #include "run/run_mode.h"
 #include "run_part.h"
@@ -178,8 +179,8 @@ namespace p2sr {
 	// -- the front-end trims --
 
 	void GamePart::install_stock_menu( ) {
-		m_client->require( feature_t::hide_stock_menu, m_hide_stock_menu.install( m_client->events( ) ),
-		                   "hide_stock_menu couldn't start" );
+		const bool installed = m_hide_stock_menu.install( m_client->events( ), m_client->menus( ).m_pause_takeover );
+		m_client->require( feature_t::hide_stock_menu, installed, "hide_stock_menu couldn't start" );
 	}
 
 	void GamePart::install_front_end( ) {

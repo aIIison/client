@@ -387,7 +387,7 @@ namespace p2sr::settings {
 
 		// the keyboard's focus: one setting row, kept by its setting across rebuilds. move_focus goes to
 		// the previous (< 0) or next one, staying at the ends; focus_edge takes the first (< 0) or last,
-		// focus_section a section's first. showing_focus: the row shows its ring; the mouse ends it.
+		// focus_section a section's first. showing_focus: a key went there, so the row is kept in view; the mouse ends it.
 		bool move_focus( std::int32_t direction );
 		bool focus_edge( std::int32_t direction );
 		bool focus_section( std::size_t section );
@@ -398,6 +398,12 @@ namespace p2sr::settings {
 		}
 		bool showing_focus( ) const noexcept {
 			return m_focus_shown;
+		}
+
+		// the focused row; null while the list has none.
+		const row_t* focused_row( ) const noexcept {
+			const std::int32_t row = row_of_setting( m_focus );
+			return row >= 0 ? &m_rows[ static_cast< std::size_t >( row ) ] : nullptr;
 		}
 
 		const row_t* rows( ) const noexcept {

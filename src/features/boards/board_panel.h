@@ -29,11 +29,10 @@ namespace p2sr::boards {
 		std::int32_t  m_place;  // the board place, from 1
 		bool          m_you;    // the player's own place
 		bool          m_coop;
-		bool          m_roles;           // coop: the first runner is blue, the second orange
-		bool          m_has_demo[ 2 ];   // each runner's own
-		bool          m_friends[ 2 ];    // each runner is a Steam friend (the panel fills it; the board doesn't know)
-		bool          m_has_video[ 2 ];  // each runner's own YouTube or autorender video
-		bool          m_compared;        // the timer's splits compare against this run
+		bool          m_roles;          // coop: the first runner is blue, the second orange
+		bool          m_has_demo[ 2 ];  // each runner's own
+		bool          m_friends[ 2 ];   // each runner is a Steam friend (the panel fills it; the board doesn't know)
+		bool          m_compared;       // the timer's splits compare against this run
 	};
 
 	// what the panel shows for one chamber.
@@ -44,7 +43,6 @@ namespace p2sr::boards {
 		std::int32_t m_first;       // the caller asks for a window from here; kept, clamped to the board
 		std::int32_t m_total;       // the places on the board
 		std::int32_t m_own;         // the player's place (into the entries); -1 for none
-		char         m_rank[ 48 ];  // "2311 runs on the board", "2311 runs, none of them yours"
 		char         m_note[ 96 ];  // a quiet line: "Loading the board", "Offline · last loaded 3 h ago"; empty when fresh
 		bool         m_loading;     // nothing to show yet
 		bool         m_downloading;
@@ -81,17 +79,6 @@ namespace p2sr::boards {
 	// the runner a comparison reads: the first with a demo, else the first
 	// the boards may have segments for. null for none.
 	const leaderboard::runner_t* demo_runner( const leaderboard::board_entry_t& entry ) noexcept;
-
-	// a runner's video page: YouTube when they uploaded one (with
-	// its start time), else their autorender. false, with an empty buffer,
-	// when there is none or an id holds anything but an id's characters.
-	bool video_url( const leaderboard::board_entry_t& entry, std::size_t runner, char* buffer,
-	                std::size_t size ) noexcept;
-
-	// the board tab's line about the board: "2311 runs on the board", "2311 runs, none of them yours", or "Load a map
-	// once to show your place" without a profile. the player's rank itself is the panel's Board rank, shown once.
-	void format_rank( std::int32_t rank, std::size_t count, bool known_profile, char* buffer,
-	                  std::size_t size ) noexcept;
 
 	// a cached answer still holds the data; every other failure has none.
 	inline bool holds_data( board_status_t status ) noexcept {

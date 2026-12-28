@@ -881,7 +881,6 @@ namespace p2sr::tests {
 			screen.activate( pause::entry_t::select_chamber );
 			const bool opened = panel.selected( ) == cm::map_index( "sp_a1_intro2" ) &&
 			                    text_is( panel.detail( ).m_name, "Portal Carousel" ) &&
-			                    text_is( panel.detail( ).m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) &&
 			                    !panel.toggle_value( cm::toggle_t::pb_ghost );
 
 			screen.key( ui_key::down );
@@ -925,9 +924,9 @@ namespace p2sr::tests {
 			screen.open( );
 			screen.activate( pause::entry_t::select_chamber );
 
-			screen.key( ui_key::digit_0 + 2 );
-			const bool board = panel.board_shown( );
 			screen.key( ui_key::digit_0 + 1 );
+			const bool board = panel.board_shown( );
+			screen.key( ui_key::digit_0 + 2 );
 			const bool runs = !panel.board_shown( );
 
 			// Tab: the ghost is the one run setting here; the list's arrows stay off it.
@@ -1278,7 +1277,7 @@ namespace p2sr::tests {
 			return shown && gone && still && back;
 		}
 
-		// an entry's tag takes the chevron's place, not the name's: the name has the same room with and without it.
+		// an entry's tag stands beside its name: the name has the same room with and without it.
 		bool test_page_tags( ) {
 			PausePage page;
 			page.m_can_restart = true;
@@ -1287,22 +1286,31 @@ namespace p2sr::tests {
 				return false;
 
 			page.point_at( pause::entry_t::restart );
-			Rml::Element* const entry   = page.entry( pause::entry_t::restart );
-			Rml::Element* const name    = entry->QuerySelector( ".menu-title" );
-			Rml::Element* const chevron = entry->QuerySelector( ".menu-chevron" );
-			const float         room    = name->GetBox( ).GetSize( ).x;
-			const bool          acts    = chevron->GetComputedValues( ).opacity( ) == 1.0f;
+			Rml::Element* const entry       = page.entry( pause::entry_t::restart );
+			Rml::Element* const name        = entry->QuerySelector( ".menu-title" );
+			Rml::Element* const unavailable = entry->QuerySelector( ".menu-tag" );
+			Rml::Element* const ask         = entry->QuerySelector( ".menu-tag.ask" );
+			const float         room        = name->GetBox( ).GetSize( ).x;
+
+			// the tags that show, with the name's room unchanged.
+			const auto shows = [ & ]( bool greyed_tag, bool ask_tag ) {
+				return unavailable->GetComputedValues( ).opacity( ) == ( greyed_tag ? 1.0f : 0.0f ) &&
+				       ask->GetComputedValues( ).opacity( ) == ( ask_tag ? 1.0f : 0.0f ) &&
+				       name->GetBox( ).GetSize( ).x == room;
+			};
+
+			const bool acts = shows( false, false );
 
 			// asking for a second press.
 			page.m_confirm = static_cast< int >( pause::entry_t::restart );
 			page.settle( );
-			const bool asks = name->GetBox( ).GetSize( ).x == room && chevron->GetComputedValues( ).opacity( ) == 0.0f;
+			const bool asks = shows( false, true );
 
 			// greyed.
 			page.m_confirm     = -1;
 			page.m_can_restart = false;
 			page.settle( );
-			const bool greyed = name->GetBox( ).GetSize( ).x == room && chevron->GetComputedValues( ).opacity( ) == 0.0f;
+			const bool greyed = shows( true, false );
 
 			if( !( acts && asks && greyed ) )
 				std::printf( "  acts=%d asks=%d greyed=%d room=%g\n", acts, asks, greyed, room );

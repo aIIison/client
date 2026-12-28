@@ -5,6 +5,7 @@
 #include "frontend_interface.h"
 #include "game_modules.h"
 #include "game_state.h"
+#include "pause_takeover.h"
 
 #include <cstring>
 
@@ -21,10 +22,11 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool HideStockMenu::install( Events& events ) {
+	bool HideStockMenu::install( Events& events, const PauseTakeover& pause ) {
 		remove( );
 
 		m_events      = &events;
+		m_pause       = &pause;
 		m_unavailable = false;
 		m_frames      = 0;
 		events.add_listener< frame_event_t >( member_callback< &HideStockMenu::on_frame >, this );
@@ -39,6 +41,7 @@ namespace p2sr {
 			m_events->remove_listeners( this );
 
 		m_events      = nullptr;
+		m_pause       = nullptr;
 		m_panel       = nullptr;
 		m_engine_vgui = nullptr;
 		m_connected   = false;
@@ -130,15 +133,19 @@ namespace p2sr {
 		}
 	}
 
+	bool HideStockMenu::unneeded( const game_state_t& state ) const noexcept {
+		// the stock loading screen, and in a map the stock pause menu unless the client has the pause.
+		if( state.m_loading )
+			return false;
+
+		return state.m_map[ 0 ] == '\0' || m_pause->stock_menu_closed( );
+	}
+
 	void HideStockMenu::on_frame( const frame_event_t& event ) {
 		if( m_unavailable || m_load_kept )
 			return;
 
-		// a loading or running map keeps the stock loading screen and pause menu.
-		const bool in_level = event.m_state && ( event.m_state->m_map[ 0 ] != '\0' || event.m_state->m_loading );
-		const bool hide     = m_enabled.load( std::memory_order_relaxed ) && !in_level;
-
-		if( !hide ) {
+		if( !m_enabled.load( std::memory_order_relaxed ) || !unneeded( *event.m_state ) ) {
 			if( m_hiding ) {
 				show( true );
 				m_hiding = false;

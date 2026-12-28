@@ -10,7 +10,6 @@ namespace p2sr::leaderboard {
 	inline constexpr std::size_t max_name{ 64 };
 	inline constexpr std::size_t max_profile{ 24 };    // a SteamID64 as text
 	inline constexpr std::size_t max_map_id{ 16 };     // a Steam map id as text, e.g. "47458"
-	inline constexpr std::size_t max_video_id{ 48 };   // youtube ids may carry "?start=23"
 	inline constexpr std::size_t max_timestamp{ 24 };  // "2026-06-12T17:42:44"
 
 	// which board an answer came from.
@@ -45,8 +44,6 @@ namespace p2sr::leaderboard {
 		char         m_name[ max_name ];
 		std::int64_t m_demo_id;       // as the board the run came from knows its demo; 0 when none
 		std::int64_t m_changelog_id;  // the run's changelog id
-		char         m_youtube_id[ max_video_id ];
-		char         m_autorender_id[ max_video_id ];
 	};
 
 	// one place on a map's board: a single player run, or a coop run with two runners.

@@ -170,8 +170,8 @@ namespace p2sr::hud {
 	}
 
 	// a sample where the element shows no connection of its own.
-	// outside coop it shows too, dimmed and saying it is for coop
-	// only, so its frame in the editor isn't empty.
+	// outside coop it shows too, saying it is for coop only, so its frame in
+	// the editor isn't empty.
 	void Hud::preview_connection( ) {
 		if( m_connection_live )
 			return;
@@ -182,7 +182,6 @@ namespace p2sr::hud {
 			m_connection.set_status( "Coop only" );
 
 		push( "connection" );
-		push( "connection_sample" );
 	}
 
 	// the element reads afresh at the next frame it shows.
@@ -193,6 +192,5 @@ namespace p2sr::hud {
 			return;
 
 		m_connection_sample = false;
-		push( "connection_sample" );
 	}
 }

@@ -23,34 +23,9 @@ namespace p2sr::cm {
 		constexpr toggle_info_t toggles[]{
 		    { feature_t::pb_ghost, "Ghost" },
 		    { feature_t::auto_restart, "Restart when behind your PB" },
-		    { feature_t::auto_demos, "Record every attempt" },
 		};
 		static_assert( sizeof( toggles ) / sizeof( toggles[ 0 ] ) == static_cast< std::size_t >( toggle_t::count ),
 		               "one row per toggle" );
-
-		// the entries a choice setting offers now: its list ends early at a null id.
-		std::size_t offered( const setting_info_t& info ) noexcept {
-			std::size_t count{ };
-			while( info.m_choices && count < info.m_choice_count && info.m_choices[ count ].m_id )
-				++count;
-
-			return count;
-		}
-
-		// the entry the setting holds; count when it holds none of them.
-		std::size_t current_entry( const Config& config, setting_id_t setting, const setting_info_t& info ) noexcept {
-			const char* value = config.text( setting );
-			if( !value )
-				return offered( info );
-
-			const std::size_t count = offered( info );
-			for( std::size_t index = 0; index < count; ++index ) {
-				if( std::strcmp( info.m_choices[ index ].m_id, value ) == 0 )
-					return index;
-			}
-
-			return count;
-		}
 	}
 
 	bool ChamberPanel::bind( const sources_t& sources, ui_model_t model ) {
@@ -68,7 +43,7 @@ namespace p2sr::cm {
 			m_tab_setting = find_or_add(
 			    *config, { board_tab_setting, "client", "Menu", "Chamber panel on the board",
 			               "The chamber panel opens on its Board tab while on, else on Your runs.",
-			               setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
+			               setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
 
 			if( m_has_board && m_tab_setting != invalid_setting && config->toggle( m_tab_setting ) )
 				m_tab = static_cast< std::int32_t >( panel_tab_t::board );
@@ -80,8 +55,6 @@ namespace p2sr::cm {
 	}
 
 	void ChamberPanel::unbind( ) {
-		m_dropdown.close( );
-
 		// the screen it was bound into.
 		m_sources = { };
 		m_model   = invalid_model;
@@ -318,40 +291,22 @@ namespace p2sr::cm {
 		}
 	}
 
-	const setting_info_t* ChamberPanel::comparison_setting( setting_id_t& setting ) const {
-		const Config* config = m_sources.m_config;
-		setting              = config ? config->find( timer::compare_setting ) : invalid_setting;
-		if( setting == invalid_setting )
-			return nullptr;
-
-		const setting_info_t* info = config->info( setting );
-		return info && info->m_type == setting_type_t::choice ? info : nullptr;
-	}
-
 	void ChamberPanel::read_comparison( ) {
-		setting_id_t          setting{ };
-		const setting_info_t* info = comparison_setting( setting );
-		m_compare_count            = info ? 1 : 0;
+		const Config*      config  = m_sources.m_config;
+		const setting_id_t setting = config ? config->find( timer::compare_setting ) : invalid_setting;
+		m_has_comparison           = setting != invalid_setting;
 
-		if( !info )
-			return;
-
-		// a value the list doesn't offer shows as it is.
-		const std::size_t current = current_entry( *m_sources.m_config, setting, *info );
-		const bool        listed  = current < offered( *info );
-		m_compare.m_id            = static_cast< std::int32_t >( setting );
-		m_compare.m_entry         = listed ? static_cast< std::int32_t >( current ) : -1;
-		copy_text( m_compare.m_value,
-		           listed ? info->m_choices[ current ].m_label : m_sources.m_config->text( setting ) );
+		timer::comparison_t comparison{ };
+		if( m_has_comparison && timer::comparison_named( config->text( setting ), comparison ) )
+			m_comparison = static_cast< std::int32_t >( comparison );
 	}
 
-	bool ChamberPanel::choose_comparison( std::size_t index ) {
-		setting_id_t          setting{ };
-		const setting_info_t* info = comparison_setting( setting );
-		if( !info || index >= offered( *info ) )
+	bool ChamberPanel::choose_comparison( timer::comparison_t comparison ) {
+		if( !m_has_comparison || comparison >= timer::comparison_t::count )
 			return false;
 
-		if( !m_sources.m_config->set_text( setting, info->m_choices[ index ].m_id ) )
+		Config& config = *m_sources.m_config;
+		if( !config.set_text( config.find( timer::compare_setting ), timer::comparison_id( comparison ) ) )
 			return false;
 
 		read_comparison( );
@@ -361,42 +316,8 @@ namespace p2sr::cm {
 		return true;
 	}
 
-	// Compare against: the timer's setting, picked from a dropdown as in Settings.
-	bool ChamberPanel::fill_comparisons( std::int32_t, Dropdown& list ) {
-		setting_id_t          setting{ };
-		const setting_info_t* info = comparison_setting( setting );
-		if( !info )
-			return false;
-
-		const std::size_t count   = offered( *info );
-		const std::size_t current = current_entry( *m_sources.m_config, setting, *info );
-
-		for( std::size_t index = 0; index < count; ++index )
-			list.add( info->m_choices[ index ].m_label, index == current );
-
-		return count > 0;
-	}
-
 	void ChamberPanel::step_comparison( std::int32_t direction ) {
-		setting_id_t          setting{ };
-		const setting_info_t* info = comparison_setting( setting );
-
-		const std::size_t count = info ? offered( *info ) : 0;
-		if( count == 0 )
-			return;
-
-		// from a value outside the list, Left goes to the last entry and Right to the first.
-		const std::size_t current = current_entry( *m_sources.m_config, setting, *info );
-		const bool        back    = direction < 0;
-
-		if( current == count )
-			choose_comparison( back ? count - 1 : 0 );
-		else
-			choose_comparison( ( current + ( back ? count - 1 : 1 ) ) % count );
-	}
-
-	void ChamberPanel::pick_comparison( std::int32_t, std::size_t index ) {
-		choose_comparison( index );
+		choose_comparison( next_raced( comparison( ), direction ) );
 	}
 
 	void ChamberPanel::publish( ) {
@@ -419,20 +340,7 @@ namespace p2sr::cm {
 			m_sources.m_ui->toast( text, toast_t::info );
 	}
 
-	bool ChamberPanel::flip_comparison( ) {
-		if( m_compare_count == 0 )
-			return false;
-
-		const auto personal_best = static_cast< std::int32_t >( timer::comparison_t::personal_best );
-		const auto world_record  = static_cast< std::int32_t >( timer::comparison_t::world_record );
-		const auto next          = m_compare.m_entry == personal_best ? world_record : personal_best;
-
-		return choose_comparison( static_cast< std::size_t >( next ) );
-	}
-
 	void ChamberPanel::close( ) {
-		m_dropdown.close( );
-
 		// the rows let go of the pictures before they are freed: the screen
 		// is still drawn while it fades out.
 		if( m_avatars.ready( ) > 0 ) {
@@ -499,20 +407,6 @@ namespace p2sr::cm {
 		publish( );
 
 		return chosen;
-	}
-
-	bool ChamberPanel::watch_video( std::int32_t row, std::int32_t runner ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		if( m_index < 0 || !actions.m_watch_video )
-			return false;
-
-		if( !actions.m_watch_video( actions.m_context, cm_maps[ m_index ].m_file, row, runner ) ) {
-			notice( "The video couldn't be opened" );
-			return false;
-		}
-
-		notice( "The video opens in your browser" );
-		return true;
 	}
 
 	void ChamberPanel::toggle( toggle_t which ) {

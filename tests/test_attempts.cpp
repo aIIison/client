@@ -35,8 +35,7 @@ namespace p2sr::tests {
 			const std::int32_t        single[]{ 565 };
 
 			// no times make no graph.
-			if( attempts::build_graph( single, 0, 565, graph ) || graph.m_count != 0 ||
-			    graph.m_median_ticks != no_time )
+			if( attempts::build_graph( single, 0, 565, graph ) || graph.m_count != 0 )
 				return false;
 
 			if( attempts::build_graph( nullptr, 1, 565, graph ) )
@@ -44,8 +43,7 @@ namespace p2sr::tests {
 
 			// one attempt is the PB, the fastest and the slowest: height 0.
 			return attempts::build_graph( single, 1, 565, graph ) && graph.m_count == 1 &&
-			       graph.m_bars[ 0 ].m_ticks == 565 && graph.m_bars[ 0 ].m_height == 0.0f && graph.m_bars[ 0 ].m_pb &&
-			       graph.m_median_ticks == 565;
+			       graph.m_bars[ 0 ].m_ticks == 565 && graph.m_bars[ 0 ].m_height == 0.0f && graph.m_bars[ 0 ].m_pb;
 		}
 
 		// heights from the PB to the slowest shown, and the median of the bars.
@@ -60,8 +58,7 @@ namespace p2sr::tests {
 			const bool scaled = graph.m_count == 4 && graph.m_bars[ 0 ].m_height == 0.5f &&
 			                    graph.m_bars[ 1 ].m_height == 0.0f && graph.m_bars[ 2 ].m_height == 1.0f &&
 			                    graph.m_bars[ 3 ].m_height == 0.25f && graph.m_bars[ 1 ].m_pb &&
-			                    !graph.m_bars[ 0 ].m_pb && !graph.m_bars[ 2 ].m_pb && !graph.m_bars[ 3 ].m_pb &&
-			                    graph.m_median_ticks == 675;
+			                    !graph.m_bars[ 0 ].m_pb && !graph.m_bars[ 2 ].m_pb && !graph.m_bars[ 3 ].m_pb;
 
 			if( !scaled )
 				return false;
@@ -71,7 +68,7 @@ namespace p2sr::tests {
 
 			const bool older = attempts::build_graph( later, 2, 600, graph ) && graph.m_bars[ 0 ].m_height == 0.5f &&
 			                   graph.m_bars[ 1 ].m_height == 1.0f && !graph.m_bars[ 0 ].m_pb &&
-			                   !graph.m_bars[ 1 ].m_pb && graph.m_median_ticks == 750;
+			                   !graph.m_bars[ 1 ].m_pb;
 
 			if( !older )
 				return false;
@@ -92,7 +89,7 @@ namespace p2sr::tests {
 			// two attempts with the PB's time.
 			const bool tied = attempts::build_graph( times, 4, 600, graph ) && graph.m_bars[ 1 ].m_pb &&
 			                  !graph.m_bars[ 3 ].m_pb && graph.m_bars[ 1 ].m_height == 0.0f &&
-			                  graph.m_bars[ 3 ].m_height == 0.0f && graph.m_median_ticks == 625;
+			                  graph.m_bars[ 3 ].m_height == 0.0f;
 
 			if( !tied )
 				return false;
@@ -101,7 +98,7 @@ namespace p2sr::tests {
 			const std::int32_t same[]{ 600, 600, 600 };
 			const bool         flat = attempts::build_graph( same, 3, 600, graph ) && graph.m_bars[ 0 ].m_pb &&
 			                  !graph.m_bars[ 1 ].m_pb && !graph.m_bars[ 2 ].m_pb &&
-			                  graph.m_bars[ 2 ].m_height == 0.0f && graph.m_median_ticks == 600;
+			                  graph.m_bars[ 2 ].m_height == 0.0f;
 
 			return flat;
 		}
@@ -118,8 +115,7 @@ namespace p2sr::tests {
 
 			return attempts::build_graph( times, 20, 1000, graph ) && graph.m_count == attempts::max_graph_bars &&
 			       graph.m_bars[ 0 ].m_ticks == 1004 && graph.m_bars[ 15 ].m_ticks == 1019 &&
-			       graph.m_bars[ 15 ].m_height == 1.0f && graph.m_bars[ 0 ].m_height > 0.0f &&
-			       graph.m_median_ticks == 1012;
+			       graph.m_bars[ 15 ].m_height == 1.0f && graph.m_bars[ 0 ].m_height > 0.0f;
 		}
 
 		// an attempt on sp_a1_intro3 in the store, with a "Door" split when one is counted.
@@ -168,7 +164,7 @@ namespace p2sr::tests {
 
 			return attempts::chamber_graph( store, "sp_a1_intro3", timer::cm_category, graph ) && graph.m_count == 3 &&
 			       graph.m_bars[ 0 ].m_ticks == 700 && graph.m_bars[ 1 ].m_pb && graph.m_bars[ 1 ].m_ticks == 600 &&
-			       graph.m_bars[ 2 ].m_height == 1.0f && graph.m_median_ticks == 700 &&
+			       graph.m_bars[ 2 ].m_height == 1.0f &&
 			       !attempts::chamber_graph( store, "sp_a1_intro4", timer::cm_category, graph );
 		}
 
@@ -600,7 +596,7 @@ namespace p2sr::tests {
 			const bool one_finish = text_is( finished.m_attempts, "1" ) && text_is( finished.m_finished, "1 / 1" ) &&
 			                        text_is( finished.m_rate, "100%" ) && finished.m_has_median &&
 			                        text_is( finished.m_median, shown_time( 600 ).c_str( ) ) &&
-			                        text_is( finished.m_median_note, "Median of 1 finished run" ) &&
+			                        text_is( finished.m_median_note, "" ) &&
 			                        text_is( finished.m_best, shown_time( 600 ).c_str( ) ) && !finished.m_has_reset_map;
 
 			// one reset, in one segment.
@@ -612,7 +608,7 @@ namespace p2sr::tests {
 			attempts::stats_view_t reset;
 			attempts::build_stats( input, reset );
 			const bool one_segment = text_is( reset.m_finished, "0 / 1" ) && text_is( reset.m_rate, "0%" ) &&
-			                         !reset.m_has_median && text_is( reset.m_median_note, "No finished runs yet" ) &&
+			                         !reset.m_has_median && text_is( reset.m_median_note, "" ) &&
 			                         !reset.m_has_reset_map && reset.m_reset_row_count == 0;
 
 			// with a split, the same reset is broken down by segment.
@@ -726,7 +722,7 @@ namespace p2sr::tests {
 			const bool chamber = text_is( view.m_attempts, "6" ) && text_is( view.m_finished, "4 / 6" ) &&
 			                     text_is( view.m_rate, "67%" ) &&
 			                     text_is( view.m_median, shown_time( 700 ).c_str( ) ) &&
-			                     text_is( view.m_median_note, "Median of 3 finished runs" ) &&
+			                     text_is( view.m_median_note, "" ) &&
 			                     text_is( view.m_best, shown_time( 600 ).c_str( ) ) && view.m_reset_row_count == 2 &&
 			                     text_is( view.m_reset_rows[ 0 ].m_name, "Door" ) &&
 			                     text_is( view.m_reset_rows[ 1 ].m_name, "End" ) && view.m_reset_rows[ 0 ].m_most &&

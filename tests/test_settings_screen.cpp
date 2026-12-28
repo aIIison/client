@@ -993,6 +993,79 @@ namespace p2sr::tests {
 			return shown && page && again;
 		}
 
+		// the list always has a picked row: its first, then the one the mouse is over or the keys move to.
+		bool test_picked_row( ) {
+			Ui     ui;
+			Config config;
+			add_settings_fixture( config );
+			settings::SettingsScreen screen( config, ui );
+			if( !screen.install( ) || !screen.open( ) )
+				return false;
+
+			// the page after the empty Favourites.
+			screen.show_list_page( 1 );
+
+			const settings::SettingsModel& model  = screen.model( );
+			const settings::row_t*         first  = model.focused_row( );
+			const bool                     starts = first && first->m_id == screen.picked( ) && !model.showing_focus( ) &&
+			                    std::strcmp( screen.about_text( ), first->m_description ) == 0;
+
+			// its own row on another page.
+			const auto before = screen.picked( );
+			const bool turned = screen.show_list_page( 2 ) && screen.picked( ) != before && screen.picked( ) >= 0;
+
+			// the mouse, and a key from there.
+			const auto last = static_cast< setting_id_t >( screen.picked( ) );
+			screen.key( ui_key::end );
+			const auto end = screen.picked( );
+			screen.hover_row( last );
+			const bool hovered = screen.picked( ) == static_cast< std::int32_t >( last ) && !model.showing_focus( );
+
+			if( !( starts && turned && end >= 0 && hovered ) )
+				std::printf( "\n  starts=%d turned=%d end=%d hovered=%d\n", starts, turned, end, hovered );
+
+			return starts && turned && end >= 0 && hovered;
+		}
+
+		// what the hint says on a setting's row; "" when no page shows it.
+		std::string row_hint( settings::SettingsScreen& screen, setting_id_t setting ) {
+			for( std::int32_t page = 0; screen.show_list_page( page ); ++page ) {
+				if( !row_of( screen.model( ), setting ) )
+					continue;
+
+				screen.hover_row( setting );
+				return screen.about_does( );
+			}
+
+			return "";
+		}
+
+		// the hints name what the picked row's key does, and typing while the changed-by-place list shows searches
+		// every setting again.
+		bool test_row_hints( ) {
+			Ui     ui;
+			Config config;
+			add_settings_fixture( config );
+			settings::SettingsScreen screen( config, ui );
+			if( !screen.install( ) || !screen.open( ) )
+				return false;
+
+			const bool toggles = row_hint( screen, config.find( "timer_visible" ) ) == "Switch";
+			const bool numbers = row_hint( screen, config.find( "timer_digits" ) ) == "Change";
+			const bool texts   = row_hint( screen, config.find( "demo_name" ) ).empty( );
+
+			screen.set_by_place( true );
+			const bool listed = screen.by_place( );
+			screen.set_query( "timer" );
+			const bool searches = !screen.by_place( );
+
+			if( !( toggles && numbers && texts && listed && searches ) )
+				std::printf( "\n  toggles=%d numbers=%d texts=%d listed=%d searches=%d\n", toggles, numbers, texts, listed,
+				             searches );
+
+			return toggles && numbers && texts && listed && searches;
+		}
+
 		// picking a sub-section jumps there, and Page Up and Down walk over the pages' ends.
 		bool subsection_jumps_and_turns( Ui& ui, settings::SettingsScreen& screen, ui_model_t video, ui_model_t mods ) {
 			// each page is one scrolling list: picking a sub-section jumps there smoothly, a row kept in view; the
@@ -1139,6 +1212,8 @@ namespace p2sr::tests {
 		    { "settings no profiles", test_settings_no_profiles },
 		    { "settings subsections", test_settings_subsections },
 		    { "settings about", test_settings_about },
+		    { "settings picked row", test_picked_row },
+		    { "settings row hints", test_row_hints },
 		    { "ui sound picks", test_ui_sound_picks },
 		    { "ui sound requests", test_ui_sound_requests },
 		    { "settings menu sounds", test_menu_sound_settings },

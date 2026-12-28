@@ -18,7 +18,6 @@ namespace p2sr::game_options {
 		const ui_field_t key_fields[]{
 		    { "index", ui_value_t::integer, offsetof( key_view_t, m_index ), 0 },
 		    { "part", ui_value_t::integer, offsetof( key_view_t, m_part ), 0 },
-		    { "shape", ui_value_t::integer, offsetof( key_view_t, m_shape ), 0 },
 		    { "left", ui_value_t::decimal, offsetof( key_view_t, m_left ), 0 },
 		    { "top", ui_value_t::decimal, offsetof( key_view_t, m_top ), 0 },
 		    { "width", ui_value_t::decimal, offsetof( key_view_t, m_width ), 0 },

@@ -8,14 +8,17 @@
 	<!-- the strafe sync (practice only): of the ticks in the air of
 	     the current jump (the last one's once landed) where a strafe key was
 	     held or the view turned, the share where the view turned the way the
-	     key pushed. its option shows or hides the title. -->
+	     key pushed. without its title it only says "Sync". -->
+	<style>
+		.width-floor {
+			width: 136.667dp;
+		}
+	</style>
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel glide" data-for="view : strafe_sync_view">
-		<span class="hud-title swap" data-class-hidden="!view.title">Strafe sync</span>
-		<div class="readout-axes" data-for="move : movement">
-			<div class="readout-axis"><span class="readout-label text-3">Sync</span><span class="readout-value mono strong fit" data-style-width="move.sync_width * 0.6 + 'em'">{{ move.sync }}</span></div>
-		</div>
+	<div id="hud-content" class="hud-panel glide" data-for="view : strafe_sync_view" data-class-bare="!view.title">
+		<div class="width-floor"/>
+		<div class="readout-axis" data-for="move : movement"><span class="readout-label">{{ view.title ? 'Strafe sync' : 'Sync' }}</span><span class="readout-value fit" data-style-width="move.sync_width * 0.45 + 'em'">{{ move.sync }}</span></div>
 	</div>
 </body>
 </rml>

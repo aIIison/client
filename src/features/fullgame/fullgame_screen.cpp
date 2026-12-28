@@ -41,7 +41,6 @@ namespace p2sr::fullgame {
 		    { "demos", ui_value_t::integer, offsetof( board_row_t, m_demos ), 0 },
 		    { "demos_note", ui_value_t::text, offsetof( board_row_t, m_demos_note ),
 		      sizeof( board_row_t::m_demos_note ) },
-		    { "has_video", ui_value_t::toggle, offsetof( board_row_t, m_has_video ), 0 },
 		};
 
 		const ui_field_t window_fields[]{
@@ -51,43 +50,6 @@ namespace p2sr::fullgame {
 		    { "jump", ui_value_t::integer, offsetof( board_window_t, m_jump ), 0 },
 		    { "serial", ui_value_t::integer, offsetof( board_window_t, m_serial ), 0 },
 		};
-
-		// is the map in the chapter?
-		bool chapter_holds( std::size_t chapter, const char* map ) noexcept {
-			const cm_map_t* maps = game_maps( );
-
-			for( std::size_t index = 0; index < game_map_count; ++index ) {
-				if( cm::in_chapter( maps[ index ], chapter ) && std::strcmp( maps[ index ].m_file, map ) == 0 )
-					return true;
-			}
-
-			return false;
-		}
-
-		// the chapter's first chamber with a picture; null without any.
-		const char* chapter_picture_map( std::size_t chapter ) noexcept {
-			const cm_map_t* maps = game_maps( );
-			char            picture[ 48 ];
-
-			for( std::size_t index = 0; index < game_map_count; ++index ) {
-				const char* map = maps[ index ].m_file;
-				if( cm::in_chapter( maps[ index ], chapter ) && chamber_picture( map, picture, sizeof( picture ) ) )
-					return map;
-			}
-
-			return nullptr;
-		}
-
-		// the picture of the chapter the category starts in: a chapter may open on a map without one (a
-		// transition). null without any.
-		const char* category_picture_map( const category_t& category ) noexcept {
-			for( std::size_t chapter = 0; chapter < cm::chapter_count; ++chapter ) {
-				if( chapter_holds( chapter, category.m_first_map ) )
-					return chapter_picture_map( chapter );
-			}
-
-			return nullptr;
-		}
 	}
 
 	FullgameScreen::~FullgameScreen( ) {
@@ -141,7 +103,6 @@ namespace p2sr::fullgame {
 		bind.value( "sum_of_best", m_view.m_sum_of_best );
 		bind.value( "has_pb", m_view.m_has_pb );
 		bind.value( "has_sum_of_best", m_view.m_has_sum_of_best );
-		bind.value( "attempts", m_view.m_attempts );
 		bind.value( "category", m_view.m_category );
 		bind.value( "group", m_view.m_group );
 
@@ -197,7 +158,6 @@ namespace p2sr::fullgame {
 		// the Board tab's.
 		bind.event< &FullgameScreen::pick_tab >( "board" );
 		bind.event< &FullgameScreen::watch_run >( "watch_run" );
-		bind.event< &FullgameScreen::watch_video >( "watch_video" );
 		bind.event< &FullgameScreen::practise_run >( "practise_run" );
 		bind.event< &FullgameScreen::scroll_board >( "scroll_board" );
 		bind.event< &FullgameScreen::practise_partner >( "practise_partner" );
@@ -325,7 +285,7 @@ namespace p2sr::fullgame {
 		if( m_sources.m_store )
 			refresh_card( category );
 
-		m_backdrop.select( category_picture_map( category ) );
+		m_backdrop.select( nullptr );
 
 		// the Board tab: offered for a category speedrun.com has a fullgame
 		// board for, and it follows the selection.

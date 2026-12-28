@@ -138,6 +138,9 @@ namespace p2sr::tests {
 		explicit recording_rig_t( const char* name ) : m_folder( name ) {
 			std::error_code error;
 			std::filesystem::create_directories( m_root / "game", error );
+
+			// each test starts at the same time, whichever ran before it.
+			g_clock = 1700000000;
 		}
 
 		// the store's writes land; then the next prune sees them.

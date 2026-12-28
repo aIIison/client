@@ -66,19 +66,25 @@ namespace p2sr {
 				RemoveProperty( Rml::PropertyId::OverflowY );
 			}
 
+			float height_inside( ) {
+				Rml::Element* const row = GetFirstChild( );
+				return row ? row->GetBox( ).GetSize( Rml::BoxArea::Margin ).y : 0.0f;
+			}
+
 			// tweens to the height of the row inside.
 			void move( ) {
-				Rml::Element* row    = GetFirstChild( );
-				const float   height = row ? row->GetBox( ).GetSize( Rml::BoxArea::Margin ).y : 0.0f;
-
 				clip( );
 				m_length.stay( GetOffsetHeight( ) );
-				m_length.go( m_folded ? 0.0f : height );
+				m_length.go( m_folded ? 0.0f : height_inside( ) );
 				advance( );
 			}
 
 			// unfolded, the row's own height counts again, and what opens from it may reach out of it.
 			void advance( ) {
+				// a note in the row that opens or closes meanwhile changes where it goes.
+				if( !m_folded )
+					m_length.aim( height_inside( ) );
+
 				SetProperty( Rml::PropertyId::Height, Rml::Property( m_length.advance( ), Rml::Unit::PX ) );
 
 				if( m_length.moving( ) ) {

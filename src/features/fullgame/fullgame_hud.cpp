@@ -34,8 +34,11 @@ namespace p2sr::fullgame {
 		// what the element's document reads.
 		model_binder_t bind{ ui, m_model };
 		bind.value( "category", m_category );
-		bind.value( "time", m_time );
+		bind.value( "time", m_time_parts.m_whole );
+		bind.value( "time_fraction", m_time_parts.m_fraction );
+		bind.value( "pb", m_pb );
 		bind.value( "split", m_split );
+		bind.value( "split_time", m_split_time );
 		bind.value( "delta", m_delta );
 		bind.value( "delta_ahead", m_delta_ahead );
 		bind.value( "delta_behind", m_delta_behind );
@@ -106,6 +109,8 @@ namespace p2sr::fullgame {
 		m_last_category = nullptr;
 		m_last_ticks    = -1;
 		m_last_splits   = no_splits;
+		m_last_pb       = no_time;
+		m_pb[ 0 ]       = '\0';
 		m_flash         = false;
 		m_clock         = 0.0;
 	}
@@ -170,11 +175,28 @@ namespace p2sr::fullgame {
 		if( timer.ticks( ) != m_last_ticks ) {
 			m_last_ticks = timer.ticks( );
 			display::format_time( m_last_ticks, m_time, sizeof( m_time ), timer.interval_per_tick( ) );
-			push( "time" );
+
+			if( display::split_time( m_time, m_time_parts ) )
+				push( "time" );
+
+			push( "time_fraction" );
 		}
 
 		if( timer.split_count( ) != m_last_splits )
 			show_splits( timer );
+
+		if( timer.pb_ticks( ) != m_last_pb )
+			show_pb( timer );
+	}
+
+	void FullgameHud::show_pb( const Timer& timer ) {
+		m_last_pb = timer.pb_ticks( );
+		m_pb[ 0 ] = '\0';
+
+		if( m_last_pb != no_time )
+			display::format_time( m_last_pb, m_pb, sizeof( m_pb ), timer.interval_per_tick( ) );
+
+		push( "pb" );
 	}
 
 	void FullgameHud::show_splits( const Timer& timer ) {
@@ -182,18 +204,21 @@ namespace p2sr::fullgame {
 		const bool reached = m_last_splits != no_splits && timer.split_count( ) > m_last_splits;
 
 		// nothing until there is a split.
-		m_last_splits  = timer.split_count( );
-		m_split[ 0 ]   = '\0';
-		m_delta[ 0 ]   = '\0';
-		m_delta_ahead  = false;
-		m_delta_behind = false;
-		m_gold         = false;
-		m_flash        = false;
+		m_last_splits     = timer.split_count( );
+		m_split[ 0 ]      = '\0';
+		m_split_time[ 0 ] = '\0';
+		m_delta[ 0 ]      = '\0';
+		m_delta_ahead     = false;
+		m_delta_behind    = false;
+		m_gold            = false;
+		m_flash           = false;
 
 		if( m_last_splits > 0 ) {
 			// the last one, and whether it is a gold.
 			const timer::live_split_t& last = timer.splits( )[ m_last_splits - 1 ];
 			copy_text( m_split, last.m_split.m_name );
+			display::format_time( last.m_split.m_ticks, m_split_time, sizeof( m_split_time ),
+			                      timer.interval_per_tick( ) );
 
 			m_gold  = last.m_new_gold;
 			m_flash = reached && m_gold && m_gold_flash;
@@ -216,7 +241,8 @@ namespace p2sr::fullgame {
 		display::format_time( timer.sum_of_best( ), m_sum_of_best, sizeof( m_sum_of_best ),
 		                      timer.interval_per_tick( ) );
 
-		for( const char* name : { "split", "delta", "delta_ahead", "delta_behind", "gold", "flash", "sum_of_best" } )
+		for( const char* name :
+		     { "split", "split_time", "delta", "delta_ahead", "delta_behind", "gold", "flash", "sum_of_best" } )
 			push( name );
 	}
 }

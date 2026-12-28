@@ -184,7 +184,7 @@ namespace p2sr::crosshair {
 		// the rows, from the client's apply_enabled_state.
 		void set_enabled( bool crosshair, bool quickhud );
 
-		// the Open folder button beside both styles: makes the pictures folder
+		// the folder button beside both styles: makes the pictures folder
 		// if it isn't there, shows it in the file manager and lists it again.
 		// false when the folder couldn't be made or shown.
 		bool open_folder( );

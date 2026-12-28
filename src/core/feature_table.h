@@ -232,7 +232,7 @@ namespace p2sr {
 	    { "frame_queue_depth", 1, 2, "frames the render thread may run behind the game (1 = the engine's one)",
 	      run_status_t::allowed, feature_group_t::performance },
 
-	    { "hide_stock_menu", 1, 1, "hide the game's own main menu behind ours", run_status_t::allowed,
+	    { "hide_stock_menu", 1, 1, "hide the game's own menus behind ours", run_status_t::allowed,
 	      feature_group_t::frontend },
 
 	    { "main_menu", 1, 1, "show the client's main menu whenever the game is at its menu", run_status_t::allowed,

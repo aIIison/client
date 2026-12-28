@@ -1,6 +1,7 @@
 #pragma once
 
 #include "chamber_backdrop.h"
+#include "game_pictures.h"
 #include "config.h"
 #include "coop/invite_card.h"
 #include "events.h"
@@ -16,8 +17,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// the main menu (docs/mockups/main.png): shown whenever the game sits at its own menu, with navigation, the Continue
-// card, this session, recent PBs, the Run/Practice switch and a status bar. What it does to the game goes through
+// the main menu (docs/design.md): shown whenever the game sits at its own menu, with navigation, the last chamber to
+// resume, the player's ranks and the Run/Practice switch. What it does to the game goes through
 // menu_actions_t, which the client provides. Everything on the game thread.
 namespace p2sr::menu {
 	// the menu's entries, in order.
@@ -41,9 +42,8 @@ namespace p2sr::menu {
 		void ( *m_set_mode )( void* context, run_mode_t mode );
 		void ( *m_quit )( void* context );
 
-		// the chamber's world record in ticks from the boards, which
-		// the Continue card compares the PB with; false shows display::missing_text.
-		bool ( *m_world_record )( void* context, const char* map, std::int32_t& ticks );
+		// what the boards know of a chamber: its world record and the player's place.
+		bool ( *m_board )( void* context, const char* map, cm::board_entry_t& entry );
 
 		// bumped when the boards' answers changed, so the card is built again.
 		std::uint32_t ( *m_board_revision )( void* context );
@@ -52,12 +52,6 @@ namespace p2sr::menu {
 		// once it is in; null never waits.
 		bool ( *m_board_pending )( void* context, const char* map );
 		void* m_context;
-
-		// a Recent PBs row: the challenge mode browser at that chamber.
-		bool ( *m_open_chamber )( void* context, const char* map ){ };
-
-		// a status bar item: Settings at the row with that label.
-		bool ( *m_open_setting )( void* context, const char* label ){ };
 	};
 
 	// the first start's import offer: a card on the main menu with the imports a player coming from SAR or LiveSplit
@@ -86,15 +80,13 @@ namespace p2sr::menu {
 		// state, not a choice: the '.' keeps it off the Settings screen.
 		static constexpr const char* last_chamber_setting = "menu.last_chamber";
 
-		// the config setting that cycles the chamber pictures behind the
+		// the config setting that cycles the pictures behind the
 		// menu; off shows one still picture.
 		static constexpr const char* cycle_pictures_setting = "menu_cycle_pictures";
 
 		// the config setting that remembers the import offer was shown;
 		// state, so the '.' keeps it off the Settings screen.
 		static constexpr const char* import_offered_setting = "menu.import_offered";
-
-		static constexpr std::size_t max_status{ 6 };
 
 		struct sources_t {
 			Ui*            m_ui;
@@ -112,6 +104,9 @@ namespace p2sr::menu {
 
 			// the player's standing beside Continue, asked for again when the menu opens; null: it stays as it is.
 			PlayerCard* m_player_card{ };
+
+			// the game's own pictures behind the menu; null, or none of them there: it stays dark.
+			GamePictures* m_pictures{ };
 		};
 
 		MenuScreen( ) = default;
@@ -141,10 +136,6 @@ namespace p2sr::menu {
 		// rebuilds the view from the store and config.
 		void refresh( );
 
-		// the status bar: a few short items with a dot each (on or off). each
-		// text is a Settings row's label, which a click opens.
-		void set_status( const char* const* texts, const bool* on, std::size_t count );
-
 		// the run badge in the corner (run_mode.h): its text and level.
 		void set_badge( const run_mode::badge_t& badge );
 
@@ -160,10 +151,6 @@ namespace p2sr::menu {
 			return m_confirm_quit;
 		}
 
-		// a Recent PBs row's chamber, and a status item's setting.
-		bool open_recent( std::int32_t index );
-		bool open_status( std::int32_t index );
-
 		entry_t focus( ) const noexcept {
 			return static_cast< entry_t >( m_focus );
 		}
@@ -172,7 +159,7 @@ namespace p2sr::menu {
 			return m_view;
 		}
 
-		// the chamber pictures behind the menu.
+		// the pictures behind the menu.
 		const ChamberBackdrop& backdrop( ) const noexcept {
 			return m_backdrop;
 		}
@@ -197,12 +184,6 @@ namespace p2sr::menu {
 		}
 
 	private:
-		struct status_row_t {
-			std::int32_t m_index;
-			char         m_text[ 48 ];
-			bool         m_on;
-		};
-
 		// install( )'s steps.
 		void add_settings( Config& config );
 		bool bind_model( );
@@ -241,22 +222,19 @@ namespace p2sr::menu {
 		bool           m_installed{ };
 
 		// bound values.
-		menu_view_t                            m_view{ };
-		std::int32_t                           m_focus{ };
-		std::int32_t                           m_mode{ };
-		screen_badge_t                         m_badge;
-		char                                   m_version[ 24 ]{ };
-		std::array< status_row_t, max_status > m_status{ };
-		std::size_t                            m_status_count{ };
-		std::uint32_t                          m_board_revision{ };
-		std::uint32_t                          m_store_revision{ };
-		bool                                   m_waiting{ };       // bound: Continue's times are on their way
-		bool                                   m_confirm_quit{ };  // bound: Quit asks "Quit the game?"
-		bool                                   m_offer_shown{ };   // bound: the import offer's card
-		bool                                   m_offer_sar{ };     // bound: it offers the SAR setup
-		bool                                   m_offer_livesplit{ };
-		char                                   m_offer_text[ 256 ]{ };
-		ChamberBackdrop                        m_backdrop;
+		menu_view_t     m_view{ };
+		std::int32_t    m_focus{ };
+		std::int32_t    m_mode{ };
+		screen_badge_t  m_badge;
+		std::uint32_t   m_board_revision{ };
+		std::uint32_t   m_store_revision{ };
+		bool            m_waiting{ };       // bound: Continue's times are on their way
+		bool            m_confirm_quit{ };  // bound: Quit asks "Quit the game?"
+		bool            m_offer_shown{ };   // bound: the import offer's card
+		bool            m_offer_sar{ };     // bound: it offers the SAR setup
+		bool            m_offer_livesplit{ };
+		char            m_offer_text[ 256 ]{ };
+		ChamberBackdrop m_backdrop;
 
 		// bound: how many of the parts are there after a startup film, or without_film.
 		static constexpr std::int32_t without_film{ -1 };

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 namespace p2sr::display {
 	namespace {
@@ -27,6 +28,19 @@ namespace p2sr::display {
 			copy_text( buffer, size, missing_text );
 		else
 			timer::format_time( ticks, buffer, size, interval_per_tick );
+	}
+
+	bool split_time( const char* time, time_parts_t& parts ) noexcept {
+		const std::size_t length = std::strcspn( time, "." );
+		copy_text( parts.m_fraction, time + length );
+
+		char whole[ sizeof( parts.m_whole ) ];
+		copy_text( whole, sizeof( whole ), time, length );
+
+		const bool changed = std::strcmp( whole, parts.m_whole ) != 0;
+		copy_text( parts.m_whole, whole );
+
+		return changed;
 	}
 
 	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size, bool& behind,
@@ -95,6 +109,18 @@ namespace p2sr::display {
 		format_number( static_cast< std::int64_t >( whole ), whole_text, sizeof( whole_text ) );
 
 		std::snprintf( buffer, size, "%s / %s", part_text, whole_text );
+	}
+
+	void format_part( std::size_t part, std::size_t whole, char* buffer, std::size_t size ) noexcept {
+		if( !buffer || size == 0 )
+			return;
+
+		char part_text[ 32 ];
+		char whole_text[ 32 ];
+		format_number( static_cast< std::int64_t >( part ), part_text, sizeof( part_text ) );
+		format_number( static_cast< std::int64_t >( whole ), whole_text, sizeof( whole_text ) );
+
+		std::snprintf( buffer, size, "%s of %s", part_text, whole_text );
 	}
 
 	void format_share( std::uint64_t part, std::uint64_t whole, char* buffer, std::size_t size ) noexcept {

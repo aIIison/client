@@ -68,8 +68,8 @@ namespace p2sr::sandbox {
 	namespace {
 		void add_run_settings( Config& config ) {
 			const setting_info_t samples[]{
-			    choice( "timer_compare", "Timer", "Compare against",
-			            "What splits are measured against. Board run is the one picked on the Board, else the world record.",
+			    choice( "timer_compare", "Timer", "Race against",
+			            "What splits are measured against. Board run: the one picked there, else the world record.",
 			            "pb", comparisons, std::size( comparisons ) ),
 			    number( "auto_restart_margin", "Challenge mode", "Seconds behind your PB",
 			            "The chamber restarts once you are this far behind.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
@@ -239,7 +239,7 @@ namespace p2sr::sandbox {
 			            32.0, 65536.0 ),
 
 			    // the menu.
-			    toggle( "menu_cycle_pictures", "client", "Menu", "Moving chamber pictures", "Behind the main menu.",
+			    toggle( "menu_cycle_pictures", "client", "Menu", "Moving background", "Behind the main menu.",
 			            true ),
 
 			    // the core adds it before the Console feature adds its rows.

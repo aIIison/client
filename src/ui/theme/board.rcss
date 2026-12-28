@@ -10,34 +10,27 @@
    every place, and each bound row sits in it at its own place, so a row
    the window binds again is laid out alone. */
 
-/* Compare against this run: the compared row and its button take
-   the accent, fading in and out rather than switching. */
+/* the run the splits race takes the accent on its button. */
 .board-row {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 32dp;
-	padding: 0dp 8dp;
+	height: 37dp;
+	padding: 0dp 14dp;
 	gap: 8dp;
-	border-radius: 8dp;
-	border-width: 1dp;
-	border-color: #FFFFFF00;
-	font-size: 14dp;
-	color: #B4B9C1;
-	transition: background-color border-color 0.12s quadratic-out;
+	font-size: 22dp;
+	color: #C3CACF;
+	transition: background-color 0.12s quadratic-out;
 }
 
 .board-row:hover {
-	background-color: #FFFFFF0A;
+	background-color: #FFFFFF14;
 }
 
 .board-row.you {
-	background-color: #5B9DFF1F;
-	color: #ECEDEF;
-}
-
-.board-row.compared {
-	border-color: #5B9DFF59;
+	background-color: #FFFFFF26;
+	color: #F2F4F5;
+	font-weight: 600;
 }
 
 .board-rows {
@@ -47,13 +40,13 @@
 
 /* a placed row is a layout boundary (p2sr-layout-boundary): its size
    never depends on what is in it, nor on its place, so moving it lays
-   nothing out. 34dp is the pitch row-window counts with. */
+   nothing out. 37dp is the pitch row-window counts with. */
 .board-rows .board-row {
 	position: absolute;
 	top: 0dp;
 	left: 0dp;
 	width: 100%;
-	height: 34dp;
+	height: 37dp;
 	box-sizing: border-box;
 }
 
@@ -73,22 +66,16 @@
 
 /* a board's tools above its list: My PB and WR jump there. */
 .board-tool {
-	padding: 0dp 10dp;
+	padding: 0dp 8dp;
 	line-height: 32dp;
-	font-size: 14dp;
-	color: #B4B9C1;
-	border-radius: 4dp;
+	font-size: 20dp;
+	color: #C3CACF;
 	transition: color background-color opacity 0.12s quadratic-out;
 }
 
-.board-tool.jump {
-	background-color: #FFFFFF0A;
-	font-weight: 600;
-}
-
 .board-tool:hover {
-	background-color: #FFFFFF0D;
-	color: #ECEDEF;
+	background-color: #FFFFFF14;
+	color: #F2F4F5;
 }
 
 .board-tool.disabled {
@@ -99,15 +86,18 @@
 	align-items: baseline;
 }
 
+/* as wide as "8.15", and a longer time takes what it needs: the buttons stand as far from the time on every board. */
 .board-row .list-time {
-	flex-basis: 56dp;
+	flex-basis: auto;
+	min-width: 37dp;
 }
 
-/* room for "#999" in the mono face. */
+/* room for "#9999". */
 .board-rank {
-	width: 36dp;
+	width: 56dp;
 	flex-shrink: 0;
-	color: #868C96;
+	color: #9AA4AB;
+	font-weight: 600;
 }
 
 .board-name {
@@ -118,20 +108,31 @@
 	white-space: nowrap;
 }
 
-/* a row's actions (Compare, Watch, Video) are the theme's ghost icon
+/* a row's actions (Watch, Compare) are the theme's ghost icon
    buttons in .icon-slot boxes at its right: one size, one centre line,
-   even gaps, and a run with no demo or video keeps the slot empty so
+   even gaps, always in view, and a run with no demo keeps the slot empty so
    the columns line up. */
 .board-buttons {
 	gap: 4dp;
 }
 
+/* a note that waits for the row to be pointed at. */
+.board-row .on-row {
+	opacity: 0;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.board-row:hover .on-row,
+.board-row.focused .on-row {
+	opacity: 1;
+}
+
 /* a coop run: one line, its two players side by side, each with
    a small avatar and their name in their robot's colour (Atlas blue,
    P-body orange; neutral when the board doesn't know the roles), then an
-   .icon-slots row of their own Watch and Video. The run's one Compare
-   stays in the row's .board-buttons, beside its time. A player with no
-   demo or video keeps the slot empty, so the names and buttons line up. */
+   Watch of their own. The run's one Compare stays in the row's
+   .board-buttons, beside its time. A player with no demo keeps the slot
+   empty, so the names and buttons line up. */
 .board-players {
 	display: flex;
 	flex-direction: row;
@@ -146,23 +147,51 @@
 	align-items: center;
 	flex: 1 1 0dp;
 	min-width: 0dp;
+	gap: 10dp;
+	color: #F2F4F5;
+	position: relative;
+}
+
+/* two names and their buttons in the panel's width: closer together. */
+.board-row.coop {
 	gap: 6dp;
-	color: #ECEDEF;
+}
+
+.board-row.coop .board-player {
+	gap: 6dp;
+	font-size: 20dp;
+}
+
+.board-row.coop .icon-slot {
+	flex: 0 0 18dp;
+	width: 18dp;
+}
+
+/* the narrower slots and gaps, made up for: the last button and the time stand as on a single runner's row. */
+.board-row.coop .board-buttons {
+	margin-left: 4dp;
+}
+
+.board-row.coop .board-rank {
+	width: 50dp;
+}
+
+.board-row.coop .list-time {
+	margin-left: 5dp;
 }
 
 /* a runner's Steam picture: a neutral square, in the player's
    colour in a coop run, until the picture loads and fades in over it. */
 .board-avatar {
 	position: relative;
-	flex: 0 0 18dp;
-	width: 18dp;
-	height: 18dp;
+	flex: 0 0 24dp;
+	width: 24dp;
+	height: 24dp;
 }
 
 .avatar-pic {
-	width: 18dp;
-	height: 18dp;
-	border-radius: 4dp;
+	width: 24dp;
+	height: 24dp;
 	overflow: hidden;
 	background-color: #FFFFFF1A;
 }
@@ -183,40 +212,39 @@
 	height: 6dp;
 	border-width: 1dp;
 	border-color: #0C0D0F;
-	border-radius: 4dp;
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 }
 
 .friend-badge img {
 	display: block;
 	width: 6dp;
 	height: 6dp;
-	image-color: #FFFFFF;
+	image-color: #F2F4F5;
 }
 
 /* a single player's name keeps the row's colour, not a coop player's. */
 .board-player.solo {
-	color: #B4B9C1;
+	color: #C3CACF;
 }
 
 .board-row.you .board-player.solo {
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .board-player.atlas .avatar-pic {
-	background-color: #5B9DFF59;
+	background-color: #6DBEFF59;
 }
 
 .board-player.pbody .avatar-pic {
-	background-color: #FF9A4D59;
+	background-color: #FFA85059;
 }
 
 .board-player.atlas .board-name {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .board-player.pbody .board-name {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 .board-roles {
@@ -224,23 +252,22 @@
 	flex-direction: row;
 	gap: 14dp;
 	padding: 4dp 0dp 4dp 53dp;
-	font-size: 12dp;
+	font-size: 16dp;
 }
 
 .board-roles .atlas {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .board-roles .pbody {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 .board-row .button.small.icon-button.ghost.on {
-	background-color: #5B9DFF1F;
+	background-color: #FFFFFF26;
 }
 
 /* the keyboard's row (the panel's focus, the finish screen's cursor). */
 .board-row.focused {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF0F;
+	background-color: #FFFFFF33;
 }

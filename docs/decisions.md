@@ -24,6 +24,48 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-28 · maintainer · Sharp backgrounds with contrast, and a map's picture only where it belongs
+**Decision:** the game's own pictures behind the menus aren't blurred any more, and the chambers' only a little, so they
+don't look pixelated on a large screen, and as a lens does it: lights become small bright discs. A chamber's picture shows
+only where a player picks a map and while that map loads; every other screen shows one of the game's own pictures. The
+chambers' pictures come from the P2SR wiki now, whose operators agree, as the boards' were too small to look good. Both kinds
+get much more contrast and colour, without blowing out what is bright.
+**Means:** issue 2125. The pause menu stands over the paused game itself: the HUD fades out behind it, and the stock game's
+logo doesn't show there. The game's pictures are 11 now, and the client changes their contrast and colour as it reads them.
+The chambers' pictures are 1920x1080 and lightly compressed, as stronger compression showed as speckle: 24 MB in all, before
+1 MB. The client frees one as soon as it no longer shows.
+
+### 2026-12-28 · maintainer · The review of the new look is done in full
+**Decision:** everything the review of the new screens found is changed, with one exception: the main menu keeps leaving out
+whether demos and split triggers are on and the last chamber's attempts.
+**Means:** issue 2125. Popups share one order for their buttons and one colour, the screens share one word for each thing
+([design.md](design.md), "What holds everywhere"), and the full game timer is laid out like the chamber timer. Bright parts of a
+background picture are dimmed in the picture itself. The best and the median time are shown once.
+
+### 2026-12-27 · maintainer · The main menu rotates through the game's own pictures
+**Decision:** the background of the main menu changes between several sharp pictures of the game instead of the blurred
+chambers. Pictures recorded for the client itself may replace them at the very end.
+**Means:** issue 2125. The client reads the game's own menu and loading pictures from the player's installed game
+while it runs, so none of them is in this repository (`features/menus/game_pictures.h`). Without them the menu stays dark.
+
+### 2026-12-27 · maintainer · A chamber races PB, WR or golds, and boards link demos only
+**Decision:** the chamber panel and the finish screen choose between the PB, the WR and the golds with three buttons instead of
+a list. A run picked on the board can still be raced. The switch that records every attempt is no longer on the chamber
+panel. Boards have no video buttons any more, only demo buttons.
+**Means:** issue 2125. Record every attempt stays in Settings under Demos, and leaves Session settings too. A board row's
+Compare and demo buttons are always in view, not only while the row is pointed at. On every board the demo's button comes
+first, then Compare, then the time, with the same gaps. The boards' video ids aren't read any more.
+
+### 2026-12-27 · maintainer · The client's new look
+**Decision:** every screen gets one new look: one condensed typeface, an open background with text at its edges, a slight tilt
+on the menus, a white bar for what is selected and one blue for the main action. The HUD and its editor get the same clean-up
+without any tilt. Screens show only what runners need, but nothing a player can do goes away. The dark behind text lets the
+picture show through. Board ranks keep the boards'
+colours, and the chamber selection always shows the chamber's board.
+**Means:** issue 2125. The main menu no longer lists recent PBs or the session. The coop lobby's friends have a button that says
+Invite instead of an icon. [design.md](design.md) and the drawings in `mockups/` say what every screen shows. It is merged only
+when the maintainer says so.
+
 ### 2026-12-27 · betsruner · Continue the Linux checks on current main
 **Decision:** bring the checkout up to date and work through outstanding Linux issues.
 **Means:** resume the game checks in #2013. The Linux build also exposed a ghost diagnostic that lost its
@@ -233,9 +275,9 @@ doesn't document ([re/steam_ugc.md](re/steam_ugc.md)), so they may be missing wi
 `os/http.h` gained `http_post` for them, as approved in issue 939.
 
 ### 2026-12-26 · maintainer · Workshop maps show their picture behind the page and the load, and can be deleted
-**Decision:** the Workshop page has the marked map's own picture behind it, blurred like the chambers' on the other pages,
+**Decision:** the Workshop page has the marked map's own picture behind it,
 and a workshop map's loading screen shows it too, with the author's name under the map's instead of its file. A map
-without a picture gets a chamber's. Maps can be deleted from the page, with the same second step as a demo; Delete takes
+without a picture gets one of the game's. Maps can be deleted from the page, with the same second step as a demo; Delete takes
 the place of Download once a map is on this PC.
 **Means:** light parts of a picture are dimmed, so text over an all white one still reads. The client saves the picture of
 a map it downloads beside it. Only the client's own downloads are deleted, with their picture; PBs, demos and names stay.
@@ -1495,7 +1537,6 @@ apply and the demos record what is held. The timer's reset or finish lets go at 
 or at the next map change when it ends in a map (#1012's map lock still holds there). Outside an
 attempt and in Practice mode nothing changed. Wiki: Settings.
 
-
 ### 2026-12-18 · maintainer · A run's demos are recorded through its loads
 **Decision:** For approval of fullgame and chapter runs (moderator feedback, #1380), a run's
 recording must go on through every ordinary load in single player and coop, as with
@@ -1510,7 +1551,6 @@ finish or reset, a disconnect, or the game's own stop ends the chain; challenge 
 still stop at their level's end. The engine writes a negative tick count into the header of a
 file a level change closed, so tick counts come from the last packet
 (`tests/game/fullgame_demos.ps1`). docs/re/engine_events.md, "The recorder's files".
-
 
 ### 2026-12-18 · maintainer · A reset counts once, when the timer ends the attempt
 **Decision:** Each real reset counts exactly once in single player, coop (host and guest) and
@@ -1810,7 +1850,6 @@ snap hint on by default" (#1396); the reset part still holds.
   SAR import maps `viewsnap_crazy_box` and `viewsnap_secret_panel` onto those rows, and values the
   old settings kept move into `viewsnaps.picks` once. With no pick, the first route in a map's
   file arms (Secret Panel: pancake, as srconfigs' own default).
-
 
 ### 2026-12-18 · maintainer · Viewsnap route editor opens from Practice tools; own Viewsnaps page in Settings (#1325)
 
@@ -2122,7 +2161,6 @@ What-counts-as-a-legal-run.
   LiveSplit's other comparisons and best chapters from fullgame runs aren't imported: the client
   compares with the PB and golds only and has no place for another comparison, so the review
   names them as not imported.
-
 
 ### 2026-12-16 · maintainer · The SAR import's review stays quick with a big setup
 

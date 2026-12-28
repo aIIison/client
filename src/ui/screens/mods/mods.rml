@@ -9,9 +9,12 @@
 	<link type="text/template" href="../../theme/value_bind.rml"/>
 	<link type="text/template" href="../../theme/place_editor.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
+	<link type="text/template" href="../settings/settings_header.rml"/>
 	<link type="text/template" href="../settings/settings_bars.rml"/>
 	<link type="text/template" href="../settings/settings_row.rml"/>
-	<link type="text/template" href="../settings/settings_hints.rml"/>
+	<link type="text/template" href="../settings/settings_about.rml"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
 		The Mods and modpacks page in Settings: the mods, then the modpacks, one
@@ -46,33 +49,52 @@
 			flex-shrink: 0;
 		}
 
-		.mod-title .badge {
-			margin-left: 8dp;
-		}
-
 		.mod-detail {
-			font-size: 13dp;
-			color: #B4B9C1;
+			font-size: 20dp;
+			color: #C3CACF;
 		}
 
 		/* a path in it can be longer than the row. */
 		.mod-detail.error {
-			color: #FF5C5C;
+			color: #FF5A52;
 			word-break: break-word;
 		}
 
 		.mod-note {
-			font-size: 13dp;
-			color: #FF9A4D;
+			font-size: 20dp;
+			color: #FFA850;
 		}
 
 		.mod-state {
 			width: 150dp;
 			text-align: right;
+			font-size: 20dp;
+			color: #9AA4AB;
+		}
+
+		.mod-state.waiting {
+			color: #FFA850;
 		}
 
 		.mod-state.error {
-			color: #FF5C5C;
+			color: #FF5A52;
+		}
+
+		.setting.selected .mod-detail,
+		.setting.selected .mod-state,
+		.setting.selected .modpack-place {
+			color: #0F1316B3;
+		}
+
+		.setting.selected .mod-note,
+		.setting.selected .modpack-warning,
+		.setting.selected .mod-state.waiting {
+			color: #B04A00;
+		}
+
+		.setting.selected .mod-detail.error,
+		.setting.selected .mod-state.error {
+			color: #C0251D;
 		}
 
 		/* a mod without a switch, or without settings, keeps the place, so
@@ -95,7 +117,7 @@
 			flex-direction: row;
 			align-items: center;
 			gap: 8dp;
-			margin-top: 0dp;
+			padding-left: 12dp;
 		}
 
 		.mod-view-name {
@@ -106,29 +128,24 @@
 		.modpack-place {
 			width: 28dp;
 			flex-shrink: 0;
-			font-family: "JetBrains Mono";
-			font-size: 13dp;
-			color: #9BA1AB;
+			font-size: 20dp;
+			color: #AEB6BC;
 		}
 
 		.modpack-warning {
-			font-size: 13dp;
-			color: #F2C14E;
+			font-size: 20dp;
+			color: #FFA850;
 		}
 
 		/* what isn't in the list, under it and lined up with its rows. a name can be one long word. */
 		.modpacks-note {
-			padding: 12dp 15dp 0dp 15dp;
+			padding: 12dp 20dp 0dp 20dp;
 			word-break: break-word;
 		}
 
 		/* the list ends where these lines do, also while one closes: it would jump once that one is gone. */
 		.modpacks-notes {
 			overflow: hidden;
-		}
-
-		.dot.waiting {
-			background-color: #FF9A4D;
 		}
 
 		/* small screens: the small text stays readable. */
@@ -139,41 +156,43 @@
 			.map-name,
 			.modpack-place,
 			.modpack-warning {
-				font-size: 16.5dp;
+				font-size: 22dp;
 			}
 
 			.settings-notice .button.compact {
-				font-size: 15dp;
+				font-size: 20dp;
 			}
 		}
 	</style>
 </head>
-<body template="p2sr-screen" screen-group="settings" data-model="mods" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
-	<div class="settings-page">
-		<div class="settings-nav" shared-part="">
-			<div class="screen-title settings-title">Settings</div>
-			<div class="settings-nav-list">
-				<div data-for="page : pages">
-					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>
-					<div class="nav-page" data-class-selected="page.index == nav_open" data-event-click="page(page.index)">{{ page.label }}</div>
-					<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.id != 'mods'">
-						<div data-if="page.id == 'mods'">
-							<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">Mods</div>
-							<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="subsection(1)">Modpacks</div>
+<body template="p2sr-screen" class="wide-page" screen-group="settings" data-model="mods" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
+	<template src="p2sr-settings-header"/>
+
+	<div class="row grow screen-body settings-page">
+		<div class="nav-stage stage" shared-part="">
+			<div class="settings-nav tilt-list">
+				<div class="settings-nav-list">
+					<div data-for="page : pages">
+						<div class="nav-group" data-if="page.group != ''"/>
+						<div class="nav-page" data-class-selected="page.index == nav_open &amp;&amp; !by_place" data-event-click="page(page.index)">{{ page.label }}</div>
+						<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.id != 'mods'">
+							<div data-if="page.id == 'mods'">
+								<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">Mods</div>
+								<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="subsection(1)">Modpacks</div>
+							</div>
+							<div data-if="page.id != 'mods'"><div class="nav-section nav-blank" data-for="blank : nav_blanks">&nbsp;</div></div>
 						</div>
-						<div data-if="page.id != 'mods'"><div class="nav-section nav-blank" data-for="blank : nav_blanks">&nbsp;</div></div>
 					</div>
+				</div>
+				<div class="nav-links">
+					<div class="nav-link" data-class-selected="by_place" data-event-click="by_place()">Changed by place</div>
+					<div class="page-button" data-class-hidden="searching || viewing &lt; 0"><div class="nav-link" data-model="settings" data-event-click="restore()">Restore defaults</div></div>
 				</div>
 			</div>
 		</div>
 
-		<div class="settings-main">
-			<div class="settings-bar">
-				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-attrif-leave-on-enter="chosen &gt;= 0" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
-				<div class="button small" data-class-primary="by_place" data-event-click="by_place()">Changed by place</div>
-				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
-				<div class="bar-layer" data-model="settings"><template src="p2sr-settings-bars"/></div>
-			</div>
+		<div class="settings-main wide">
+			<div class="settings-bars" data-model="settings"><template src="p2sr-settings-bars"/></div>
 
 			<div class="settings-list swap" data-class-hidden="viewing &gt;= 0 &amp;&amp; !searching">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
@@ -187,37 +206,37 @@
 							<icon-button class="button small icon-button ghost" data-event-click="open_folder()" tip="Open mods folder"><img src="../../theme/icons/folder.tga"/></icon-button>
 						</div>
 					</div>
-					<div class="settings-notice">
+					<div class="settings-notice" style="padding-right: 52dp;">
 						<span class="mods-notice-text swap" data-class-hidden="confirm"><span class="status">{{ status }}</span>{{ notice }}</span>
 						<span class="mods-notice-text swap" data-class-hidden="!confirm">Quit the game now? Your mods load as switched when you start it again.</span>
 						<div class="mods-notice-actions swap" data-class-hidden="!pending || !can_quit || confirm">
 							<div class="button compact primary" data-event-click="quit()">Quit to apply</div>
 						</div>
 						<div class="mods-notice-actions swap" data-class-hidden="!confirm">
-							<div class="button compact primary" data-event-click="quit()">Quit<span class="kbd on-accent">Enter</span></div>
 							<div class="button compact" data-event-click="cancel_quit()">Cancel<span class="kbd">Esc</span></div>
+							<div class="button compact primary" data-event-click="quit()">Quit<span class="kbd on-accent">Enter</span></div>
 						</div>
 					</div>
 					<div class="empty-state swap" data-class-hidden="mods.size != 0">No mods yet. To add one, put its folder in {{ folder }}.</div>
 					<div data-for="mod : mods">
-						<div class="setting glide" data-class-focused="mod.focused &amp;&amp; focus_shown" data-event-mousedown="point(mod.index, 0)">
+						<div class="setting glide" data-class-selected="mod.focused &amp;&amp; focus_shown" data-event-mousedown="point(mod.index, 0)">
 							<div class="setting-text">
 								<div class="mod-title">
 									<keep-in-view data-attrif-on="mod.focused &amp;&amp; focus_shown"/>
-									<span class="setting-label">{{ mod.name }}</span><span class="map-name" data-if="mod.version != ''">{{ mod.version }}</span>
+									<span class="setting-label">{{ mod.name }}</span><span class="map-name" data-if="mod.version != ''">{{ mod.version }}</span><span class="map-name" data-if="mod.author != ''">by {{ mod.author }}</span>
 									<span class="badge" data-if="mod.version != '' &amp;&amp; mod.native">Native</span><span class="badge" data-if="mod.version != '' &amp;&amp; !mod.native">Content</span>
 									<span class="badge behind" data-if="mod.practice_only">Practice only</span>
 									<span class="badge" data-if="mod.first_party">Built in</span>
 									<span class="badge behind" data-if="mod.unverified">Unverified</span>
 								</div>
-								<div class="setting-description" data-if="mod.author != ''">by {{ mod.author }}</div>
 								<div class="mod-detail" data-if="mod.detail != ''" data-class-error="mod.state == 3">{{ mod.detail }}</div>
 								<div class="mod-note swap" data-class-hidden="!mod.pending">{{ mod.note }}</div>
 							</div>
 							<div class="setting-controls">
-								<span class="status mod-state" data-class-error="mod.state == 3"><span class="dot" data-class-waiting="mod.state == 1" data-class-off="mod.state == 2" data-class-recording="mod.state == 3"/>{{ mod.state_name }}</span>
+								<span class="mod-state" data-class-waiting="mod.state == 1" data-class-error="mod.state == 3">{{ mod.state_name }}</span>
 								<icon-button class="button small icon-button ghost" data-class-none="!mod.settings" data-event-click="open_settings(mod.index)" tip="Settings (Shift+Enter)"><img src="../../theme/icons/sliders.tga"/></icon-button>
 								<div class="toggle" data-class-none="!mod.switchable" data-class-on="mod.enabled" data-event-click="toggle(mod.index)"><div class="toggle-knob"/></div>
+								<div class="icon-slot"/>
 							</div>
 						</div>
 					</div>
@@ -233,18 +252,19 @@
 						</div>
 					</div>
 					<div class="settings-notice"><span><span class="status">{{ status }}</span>{{ notice }}</span></div>
-					<div class="setting glide" data-class-focused="focus == 0 &amp;&amp; focus_shown" data-event-mousedown="point(0, 0)">
+					<div class="setting glide" data-class-selected="focus == 0 &amp;&amp; focus_shown" data-event-mousedown="point(0, 0)">
 						<div class="setting-text">
 							<div class="setting-label"><keep-in-view data-attrif-on="focus == 0 &amp;&amp; focus_shown"/>Apply changes on their own</div>
 							<div class="setting-description">Reloads a modpack a moment after a file in its folder changes.</div>
 						</div>
 						<div class="setting-controls">
 							<div class="toggle" data-class-on="watch" data-event-click="watch()"><div class="toggle-knob"/></div>
+							<div class="icon-slot"/>
 						</div>
 					</div>
 					<div class="empty-state swap" data-class-hidden="modpacks.size != 0 || has_left_out">No modpacks yet. To add one, put its folder in {{ folder }}: loose files in the game's layout (materials/..., models/...) or VPKs.</div>
 					<div data-for="pack : modpacks">
-						<div class="setting appear" data-class-focused="focus == pack.index + 1 &amp;&amp; focus_shown" data-event-mousedown="point(pack.index + 1, 0)">
+						<div class="setting appear" data-class-selected="focus == pack.index + 1 &amp;&amp; focus_shown" data-event-mousedown="point(pack.index + 1, 0)">
 							<span class="modpack-place">{{ pack.index + 1 }}</span>
 							<div class="setting-text">
 								<div class="setting-label"><keep-in-view data-attrif-on="focus == pack.index + 1 &amp;&amp; focus_shown"/>{{ pack.name }}</div>
@@ -256,6 +276,7 @@
 								<icon-button class="button small icon-button ghost" data-class-disabled="pack.first" data-event-click="up(pack.index)" tip="Move up (Shift+Up)"><img src="../../theme/icons/chevron-up.tga"/></icon-button>
 								<icon-button class="button small icon-button ghost" data-class-disabled="pack.last" data-event-click="down(pack.index)" tip="Move down (Shift+Down)"><img src="../../theme/icons/chevron-down.tga"/></icon-button>
 								<div class="toggle" data-class-on="pack.enabled" data-event-click="toggle(pack.index)"><div class="toggle-knob"/></div>
+								<div class="icon-slot"/>
 							</div>
 						</div>
 					</div>
@@ -274,23 +295,22 @@
 					<div class="owner-heading mod-view-heading" spy-section="0">
 						<icon-button class="button small icon-button ghost" data-event-click="back()" tip="Back to mods (Esc)"><img src="../../theme/icons/chevron-left.tga"/></icon-button>
 						<div class="mod-view-name">{{ view_name }}<span class="map-name" data-if="view_version != ''">{{ view_version }}</span></div>
-						<div class="button small" data-model="settings" data-event-click="restore()">Restore defaults</div>
 					</div>
-					<div class="list-row page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 0 || row.kind == 3" data-attr-spy-row="row.id + 1048576"><template src="p2sr-settings-row"/></div>
+					<div class="list-row page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 0 || row.kind == 3" data-attr-spy-row="row.id + 1048576" data-event-mousemove="row_hover(row.id)"><template src="p2sr-settings-row"/></div>
 					<div data-model="settings"><template src="p2sr-place-editor"/></div>
 				</div>
 			</div>
+		</div>
 
-			<div class="swap" data-class-hidden="viewing &gt;= 0">
-				<div class="hints settings-hints">
-					<span class="hint"><span class="kbd">↑↓</span>Move</span>
-					<span class="hint"><span class="kbd">←→</span>Change</span>
-					<span class="hint"><span class="kbd">Enter</span>Select</span>
+		<div class="about-stage stage swap" data-class-hidden="viewing &lt; 0"><template src="p2sr-settings-about"/></div>
+		<div class="about-stage stage swap" data-class-hidden="viewing &gt;= 0">
+			<div class="settings-about tilt-panel page-button" data-class-hidden="searching">
+				<div class="about-hints">
+					<span class="hint"><span class="kbd">Enter</span>Switch</span>
 					<span class="hint"><span class="kbd">Shift+Enter</span>A mod's settings</span>
 					<span class="hint"><span class="kbd">Shift+↑↓</span>Order of the modpacks</span>
 				</div>
 			</div>
-			<div class="swap" data-class-hidden="viewing &lt; 0"><template src="p2sr-settings-hints"/></div>
 		</div>
 	</div>
 </body>

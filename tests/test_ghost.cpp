@@ -582,7 +582,7 @@ namespace p2sr::tests {
 			const player_pose_t sneaks = ghost_pose( sample, { 0, 60, 0 }, 0.0, 1.0f );
 
 			return models && stands.m_animation == player_animation_t::stand && near( stands.m_yaw, 90 ) &&
-			       near( stands.m_position.m_z, 3 ) && near( stands.m_cycle, 0.5f ) && stands.m_colour == 0x802E4F80u &&
+			       near( stands.m_position.m_z, 3 ) && near( stands.m_cycle, 0.5f ) && stands.m_colour == 0x80375F80u &&
 			       runs.m_animation == player_animation_t::run && near( runs.m_move_x, 1 ) &&
 			       near( runs.m_move_y, 0 ) && ( runs.m_colour >> 24 ) == ( stands.m_colour >> 24 ) / 2 &&
 			       near( strafe.m_move_x, 0 ) && near( strafe.m_move_y, 1 ) &&
@@ -598,14 +598,14 @@ namespace p2sr::tests {
 			                  std::strcmp( race_tag( race_t::board_pb ), "PB" ) == 0 &&
 			                  std::strcmp( race_tag( race_t::world_record ), "WR" ) == 0 &&
 			                  std::strcmp( race_tag( race_t::board_run ), "Board run" ) == 0;
-			const bool tints = race_colour( race_t::local_pb ) == 0xFF5B9DFFu &&
-			                   race_colour( race_t::world_record ) == 0xFFF2C14Eu &&
+			const bool tints = race_colour( race_t::local_pb ) == 0xFF6DBEFFu &&
+			                   race_colour( race_t::world_record ) == 0xFFF2C94Cu &&
 			                   race_colour( race_t::board_run ) == 0xFF7FD1B9u;
 
 			// the model's tint.
 			const sample_t sample{ 0, { 0, 0, 0 }, { 0, 0, 0 } };
 
-			const bool models = ghost_pose( sample, { }, 0.0, 1.0f, race_t::world_record ).m_colour == 0x80796127u &&
+			const bool models = ghost_pose( sample, { }, 0.0, 1.0f, race_t::world_record ).m_colour == 0x80796526u &&
 			                    ghost_pose( sample, { }, 0.0, 1.0f, race_t::board_run ).m_colour == 0x8040695Du;
 
 			// the WR's label, 200 units in front.
@@ -616,7 +616,7 @@ namespace p2sr::tests {
 			draw->frame( *frame, view, 1280, 720, 0.0 );
 			draw->frame( *frame, view, 1280, 720, 0.2 );
 			const bool labelled = frame->m_label_count == 1 && std::strcmp( frame->m_labels[ 0 ].m_text, "WR" ) == 0 &&
-			                      frame->m_labels[ 0 ].m_colour == 0xFFF2C14Eu && frame->m_labels[ 0 ].m_y < 360.0f;
+			                      frame->m_labels[ 0 ].m_colour == 0xFFF2C94Cu && frame->m_labels[ 0 ].m_y < 360.0f;
 
 			// shown from a higher opacity than it hides at.
 			const bool shown = !label_shown( false, 0.6f ) && label_shown( false, 0.8f ) && label_shown( true, 0.6f ) &&

@@ -73,7 +73,7 @@ namespace p2sr::preflight {
 	inline constexpr std::size_t max_lines = 48;
 
 	// the lines for this setup, the counting ones first, in the order of the
-	// badge's reasons; how many were written. none: the setup is Run · legal.
+	// badge's reasons; how many were written. none: the setup is Run is legal.
 	std::size_t build_lines( const setup_t& setup, line_t* lines, std::size_t capacity ) noexcept;
 
 	// -- the check before a start --

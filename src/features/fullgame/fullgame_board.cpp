@@ -311,7 +311,6 @@ namespace p2sr::fullgame {
 		// what there is to watch.
 		const demo_links_t demos = demo_links( run, row.m_demos_note, sizeof( row.m_demos_note ) );
 		row.m_demos              = static_cast< std::int32_t >( demos );
-		row.m_has_video          = !run.m_videos.empty( );
 
 		return row;
 	}

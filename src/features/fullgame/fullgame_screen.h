@@ -59,9 +59,6 @@ namespace p2sr::fullgame {
 		// the demo player's tick, for a watched run's time; null: 0.
 		std::int32_t ( *m_demo_tick )( void* context ){ };
 
-		// a web page: a run's video or its speedrun.com page; null: no links.
-		bool ( *m_open_url )( void* context, const char* url ){ };
-
 		// the recorded partner: practise with a coop run's downloaded demos as the partner set, or open the partner
 		// screen, for All Main Courses. null: not offered.
 		bool ( *m_practise_run )( void* context, const char* run_id, const std::vector< std::string >& demos ){ };
@@ -242,10 +239,8 @@ namespace p2sr::fullgame {
 		void jump_board( std::int32_t row );
 
 		// a row's run (a row is its index in the board's runs): Watch downloads its demos and plays them in
-		// order, then the screen comes back; Video opens in the browser; the practise actions as
-		// fullgame_actions_t says. false, with a notice, when it can't.
+		// order, then the screen comes back; the practise actions as fullgame_actions_t says. false, with a notice, when it can't.
 		bool watch_run( std::int32_t row );
-		bool watch_video( std::int32_t row );
 		bool practise_run( std::int32_t row );
 		bool practise_partner( );
 

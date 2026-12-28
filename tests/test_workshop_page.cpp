@@ -86,7 +86,7 @@ namespace p2sr::tests {
 
 			check( small_picture( "https://images.steamusercontent.com/ugc/1/A/?imw=5000" ) ==
 			       "https://images.steamusercontent.com/ugc/1/A/"
-			       "?imw=400&imh=400&ima=fit&impolicy=Letterbox&letterbox=false" );
+			       "?imw=512&imh=512&ima=fit&impolicy=Letterbox&letterbox=false" );
 			check( !small_picture( "https://steamuserimages-a.akamaihd.net/ugc/1/A/" ).empty( ) );
 
 			// not HTTPS, another server, and ones that only look like Steam's.

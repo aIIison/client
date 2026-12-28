@@ -25,13 +25,12 @@ namespace p2sr::speedrun {
 
 	// one run: a coop run is one run with both runners.
 	struct run_t {
-		std::string                m_id;
-		std::string                m_date;  // YYYY-MM-DD; empty when the run has none
-		std::string                m_comment;
-		std::int32_t               m_place{ };    // on its board; 0 when read on its own
-		std::int64_t               m_time_ms{ };  // the primary time
-		std::vector< runner_t >    m_runners;
-		std::vector< std::string > m_videos;  // the video links, in order
+		std::string             m_id;
+		std::string             m_date;  // YYYY-MM-DD; empty when the run has none
+		std::string             m_comment;
+		std::int32_t            m_place{ };    // on its board; 0 when read on its own
+		std::int64_t            m_time_ms{ };  // the primary time
+		std::vector< runner_t > m_runners;
 	};
 
 	// the speedrun.com board of a client fullgame category: its category and, for a subcategory, the variable

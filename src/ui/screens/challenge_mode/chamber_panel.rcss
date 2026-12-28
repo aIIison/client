@@ -1,30 +1,29 @@
-/* The chamber panel (chamber_panel.rml): the card beside the challenge
-   mode browser's table and the pause menu's chamber list. A screen places the
-   card (.detail) and puts its own buttons (.actions) under the panel. */
+/* The chamber panel (chamber_panel.rml): a chamber's board or the player's
+   runs beside the challenge mode browser's list and the pause menu's. What
+   every browser's panel shares is in theme/browser.rcss. */
 
-/* its width is every browser's detail panel's (theme/browser.rcss). */
-.detail {
-	gap: 16dp;
-	margin-bottom: 20dp;
-}
-
-/* everything between the title and the buttons scrolls when it doesn't
-   fit, so the buttons always stay inside the card. */
-.detail-body {
+/* the board or the runs, and the jumps on the board. */
+.panel-head {
 	display: flex;
-	flex-direction: column;
-	gap: 16dp;
-	flex: 1 1 auto;
-	min-height: 0dp;
-	overflow-y: auto;
-	/* the scrollbar sits in the card's right padding, clear of the content. */
-	margin-right: -18dp;
-	padding-right: 18dp;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin: 16dp 0dp 10dp 0dp;
 }
 
-/* the PB and the board's numbers on the runs; the note
-   on where the PB comes from has a line of its own, so the numbers sit the
-   same way for every chamber. */
+.panel-tabs {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+.panel-tabs .kbd {
+	margin-left: 12dp;
+}
+
+/* the PB and the board's numbers on the runs; the note on where the PB comes
+   from has a line of its own, so the numbers sit the same way for every
+   chamber. */
 .pb-summary {
 	display: flex;
 	flex-direction: column;
@@ -32,65 +31,11 @@
 	flex-shrink: 0;
 }
 
-.pb-numbers {
-	display: flex;
-	flex-direction: row;
-	align-items: flex-end;
-	justify-content: space-between;
-	gap: 16dp;
-}
-
-.pb-board {
-	gap: 24dp;
-	padding-bottom: 4dp;
-	flex-shrink: 0;
-}
-
 .pb-note {
-	height: 18dp;
+	height: 22dp;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-}
-
-/* on the board the same numbers fold into one line with
-   short labels, so more of the tab fits. */
-.pb-compact {
-	display: flex;
-	flex-direction: row;
-	align-items: baseline;
-	gap: 24dp;
-	flex-shrink: 0;
-	height: 24dp;
-}
-
-.compact-stat {
-	white-space: nowrap;
-}
-
-.compact-label {
-	font-size: 13dp;
-	color: #868C96;
-}
-
-.compact-value {
-	display: inline-block;
-	margin-left: 8dp;
-	font-size: 16dp;
-	font-weight: 600;
-	color: #ECEDEF;
-}
-
-.compact-value.ahead {
-	color: #5B9DFF;
-}
-
-.compact-value.behind {
-	color: #FF9A4D;
-}
-
-.compact-value.empty {
-	color: #868C96;
 }
 
 /* a value still on its way from the boards: a muted dash or line
@@ -105,7 +50,7 @@
 	top: 0dp;
 	right: 0dp;
 	white-space: nowrap;
-	color: #868C96;
+	color: #9AA4AB;
 	opacity: 0;
 	transition: opacity 0.12s quadratic-out;
 }
@@ -115,16 +60,13 @@
 	transition: none;
 }
 
-/* the line in place of a large or missing value. */
 .pending-text.loading {
 	left: 0dp;
 	right: auto;
-	font-family: Inter;
-	font-size: 15dp;
+	font-size: 20dp;
 	font-weight: 400;
-	letter-spacing: 0dp;
 	line-height: 24dp;
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .stat.large .pending-text.loading {
@@ -137,89 +79,24 @@
 	text-align: center;
 }
 
-/* the run settings: always in view above the screen's buttons,
-   outside the scrolling body. Their rows take the shared focus ring when
-   the keyboard is on them; the margin keeps their content in line with the
-   body's. */
-.run-settings {
-	display: flex;
-	flex-direction: column;
-	gap: 6dp;
-	flex-shrink: 0;
-	margin: -8dp -9dp 0dp -9dp;
-	padding-top: 10dp;
-	border-top: 1dp #FFFFFF12;
-}
-
-.run-compare {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF00;
-	transition: background-color border-color 0.12s quadratic-out;
-}
-
-.run-compare {
-	gap: 12dp;
-	height: 36dp;
-	padding: 0dp 8dp;
-}
-
-.run-label {
-	font-size: 14dp;
-	color: #B4B9C1;
-	white-space: nowrap;
-}
-
-.run-toggles {
-	display: flex;
-	flex-direction: row;
-	flex-wrap: wrap;
-	gap: 4dp;
-}
-
-.run-compare.focused {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF0F;
-}
-
-/* the dropdown opens upward: under it are only the screen's buttons. */
-.run-settings .dropdown-list {
-	top: auto;
-	bottom: 40dp;
-}
-
-/* the body grows, so the buttons sit at the card's foot. */
-.detail .actions {
-	flex-shrink: 0;
-	gap: 8dp;
-}
-
-/* three buttons, each with its key, fit the card's width. */
-.detail .actions .button {
-	padding: 0dp 14dp;
-	flex-shrink: 0;
-}
-
-.detail .actions .primary {
-	flex: 1 0 auto;
-}
-
-/* the runs are one page: the last attempts, the stats and the PB history,
-   each under a line, and the body scrolls when they don't all fit. */
+/* the runs are one page: the last attempts, the stats and the PB history.
+   The page scrolls when they don't all fit. */
 .history,
 .panel-stats,
 .pb-history {
 	display: flex;
 	flex-direction: column;
 	flex-shrink: 0;
-	padding-top: 18dp;
-	border-top: 1dp #FFFFFF12;
+	padding-top: 10dp;
 }
 
-.history {
+.history,
+.panel-stats {
 	gap: 10dp;
+}
+
+.pb-history {
+	gap: 2dp;
 }
 
 .bars {
@@ -233,12 +110,11 @@
 
 .bar {
 	flex: 1 1 0dp;
-	border-radius: 4dp;
-	background-color: #2C3038;
+	background-color: #FFFFFF3D;
 }
 
 .bar.pb {
-	background-color: #5B9DFF;
+	background-color: #F2F4F5;
 }
 
 .no-history {
@@ -246,14 +122,7 @@
 	line-height: 96dp;
 	text-align: center;
 	box-sizing: border-box;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF1F;
 	padding: 0dp;
-}
-
-.session-line {
-	font-size: 13dp;
-	color: #B4B9C1;
 }
 
 .reset-list {
@@ -261,25 +130,21 @@
 	flex-direction: row;
 	flex-wrap: wrap;
 	gap: 4dp 14dp;
-	font-size: 13dp;
+	font-size: 18dp;
 }
 
 .reset-count {
 	margin-left: 5dp;
 }
 
-.pb-history {
-	gap: 4dp;
-}
-
 .pb-row {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 28dp;
-	gap: 12dp;
-	font-size: 14dp;
-	color: #B4B9C1;
+	height: 32dp;
+	gap: 16dp;
+	font-size: 20dp;
+	color: #C3CACF;
 }
 
 .pb-date {
@@ -287,83 +152,43 @@
 }
 
 .pb-source {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
-/* the Compare against dropdown takes the rest of its row. */
-.compare-choice {
-	flex: 1 1 0dp;
-	min-width: 0dp;
-}
-
-.compare-choice .dropdown {
-	width: 100%;
-}
-
-/* the board fills the rest of the body, and its list scrolls in it:
-   its rows are 34dp apart (board.rcss), the pitch its row-window counts
-   with in chamber_panel.rml. */
+/* the board fills the page, and its list scrolls in it: its rows are 37dp
+   apart (board.rcss), the pitch its row-window counts with in
+   chamber_panel.rml. */
 .board {
 	display: flex;
 	flex-direction: column;
 	gap: 2dp;
 	flex: 1 0 auto;
-	padding-top: 14dp;
-	border-top: 1dp #FFFFFF12;
 }
 
 .board-list {
 	flex: 1 1 0dp;
-	min-height: 170dp;
-	margin-right: -14dp;
-	padding-right: 14dp;
+	min-height: 185dp;
+	margin: 0dp -14dp;
 	overflow-y: auto;
 }
 
 .board-jumps {
-	gap: 6dp;
+	gap: 4dp;
 }
 
-.board-jumps .board-tool {
-	line-height: 26dp;
-	font-size: 13dp;
-	padding: 0dp 8dp;
-}
-
+/* the run the splits race, when it is a picked one. */
 .compare-run {
 	display: flex;
 	flex-direction: column;
-	gap: 2dp;
-	padding: 8dp 10dp;
-	margin: 0 -10dp;
-	border-radius: 8dp;
-	background-color: #FFFFFF00;
-	transition: background-color 0.2s quadratic-out;
-}
-
-.compare-run.comparing {
-	background-color: #5B9DFF14;
+	flex-shrink: 0;
+	padding-bottom: 8dp;
 }
 
 .compare-run .board-line {
-	color: #ECEDEF;
-}
-
-.compare-run .caption {
-	opacity: 0.6;
-	transition: opacity 0.2s quadratic-out;
-}
-
-.compare-run.comparing .caption {
-	opacity: 1;
+	color: #6DBEFF;
 }
 
 .board-line {
-	font-size: 13dp;
-	color: #9BA1AB;
-}
-
-/* the attempt stats, under their own heading. */
-.panel-stats {
-	gap: 10dp;
+	font-size: 18dp;
+	color: #AEB6BC;
 }

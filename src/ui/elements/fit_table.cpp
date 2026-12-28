@@ -11,12 +11,11 @@ namespace p2sr {
 	namespace {
 		// the row heights and the gap between rows, as components.rcss sets
 		// them for .table.roomy, .table and .table.dense.
-		constexpr float roomy_row{ 56.0f };
-		constexpr float regular_row{ 40.0f };
-		constexpr float row_gap{ 2.0f };
+		constexpr float roomy_row{ 66.0f };
+		constexpr float regular_row{ 48.0f };
 
 		bool rows_fit( std::int32_t rows, float row, float height_dp ) noexcept {
-			return static_cast< float >( rows ) * ( row + row_gap ) - row_gap <= height_dp;
+			return static_cast< float >( rows ) * row <= height_dp;
 		}
 
 		class FitTable final : public PageTurn {

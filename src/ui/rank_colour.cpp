@@ -103,12 +103,17 @@ namespace p2sr {
 		}
 	}
 
-	rgba_t rank_colour( std::int32_t rank ) noexcept {
+	rgba_t rank_colour( std::int32_t rank, bool on_white ) noexcept {
+		const bool   on_scale = rank <= std::end( scale )[ -1 ].m_rank;
+		const rgba_t colour   = on_scale ? scale_colour( rank ) : beyond_scale;
+
+		if( on_white )
+			return colour;
+
 		if( rank <= 1 )
 			return first_place;
 
-		const bool on_scale = rank <= std::end( scale )[ -1 ].m_rank;
-		oklab_t    lab      = to_oklab( on_scale ? scale_colour( rank ) : beyond_scale );
+		oklab_t lab = to_oklab( colour );
 
 		// white is light without a hue.
 		lab.m_lightness += ( 1.0f - lab.m_lightness ) * lift;

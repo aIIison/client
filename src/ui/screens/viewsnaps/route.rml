@@ -35,8 +35,8 @@
 			<icon-button class="button small icon-button ghost danger swap" data-class-hidden="!editable" data-event-click="delete(route.index)" tip="Delete"><img src="../../theme/icons/delete.tga"/></icon-button>
 		</div>
 		<div class="route-tools swap" data-class-hidden="confirm != route.index">
+			<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
 			<div class="button small primary" data-event-click="delete(route.index)">Delete</div>
-			<div class="button small" data-event-click="cancel()">Cancel</div>
 		</div>
 	</div>
 

@@ -88,6 +88,33 @@ namespace p2sr {
 			return texture;
 		}
 
+		// a texture of a picture's DXT1 blocks, a row of blocks at a time.
+		IDirect3DTexture9* create_block_texture( IDirect3DDevice9* device, const image_t& picture ) {
+			IDirect3DTexture9* texture{ };
+
+			if( FAILED( device->CreateTexture( static_cast< UINT >( picture.m_width ),
+			                                   static_cast< UINT >( picture.m_height ), 1, 0, D3DFMT_DXT1,
+			                                   D3DPOOL_MANAGED, &texture, nullptr ) ) )
+				return nullptr;
+
+			D3DLOCKED_RECT locked{ };
+			if( FAILED( texture->LockRect( 0, &locked, nullptr, 0 ) ) ) {
+				texture->Release( );
+				return nullptr;
+			}
+
+			const std::size_t rows      = static_cast< std::size_t >( picture.m_height ) / 4;
+			const std::size_t row_bytes = picture.m_pixels.size( ) / rows;
+
+			for( std::size_t row = 0; row < rows; ++row )
+				std::memcpy( static_cast< std::uint8_t* >( locked.pBits ) + row * locked.Pitch,
+				             picture.m_pixels.data( ) + row * row_bytes, row_bytes );
+
+			texture->UnlockRect( 0 );
+
+			return texture;
+		}
+
 		// RmlUi's vertices into a locked buffer, in the device's format.
 		void copy_vertices( Rml::Span< const Rml::Vertex > vertices, ui_vertex_t* target ) noexcept {
 			for( const Rml::Vertex& vertex : vertices ) {
@@ -120,7 +147,7 @@ namespace p2sr {
 
 			Rml::Log::Message(
 			    Rml::Log::LT_WARNING,
-			    "can't load image %s: only PNG, TGA (uncompressed or RLE) and baseline JPEG files are supported",
+			    "can't load image %s: only PNG, TGA (uncompressed or RLE) and JPEG files are supported",
 			    source.c_str( ) );
 
 			return false;
@@ -129,11 +156,11 @@ namespace p2sr {
 
 	D3DMATRIX ui_projection( float width, float height ) noexcept {
 		// x' = 2x/w - 1 - 1/w and y' = -2y/h + 1 + 1/h: pixel centres sit on
-		// whole coordinates in D3D9, so everything shifts half a pixel.
+		// whole coordinates in D3D9, so everything shifts half a pixel. depth stays 0: a tilted element's near or far
+		// side would be cut off otherwise.
 		D3DMATRIX matrix{ };
 		matrix._11 = 2.0f / width;
 		matrix._22 = -2.0f / height;
-		matrix._33 = 1.0f;
 		matrix._41 = -1.0f - 1.0f / width;
 		matrix._42 = 1.0f + 1.0f / height;
 		matrix._44 = 1.0f;
@@ -159,6 +186,111 @@ namespace p2sr {
 		}
 
 		return combined;
+	}
+
+	namespace {
+		using point_t = std::array< float, 3 >;
+
+		// a point's x, y and w after the vertex shader.
+		point_t projected_point( float x, float y, const D3DMATRIX& projection ) noexcept {
+			return { x * projection._11 + y * projection._21 + projection._41,
+			         x * projection._12 + y * projection._22 + projection._42,
+			         x * projection._14 + y * projection._24 + projection._44 };
+		}
+	}
+
+	clip_planes_t ui_clip_planes( const RECT& area, const D3DMATRIX& projection ) noexcept {
+		// nothing is inside: every side turns everything away.
+		if( area.left >= area.right || area.top >= area.bottom ) {
+			clip_planes_t none{ };
+			none.fill( { 0.0f, 0.0f, 0.0f, -1.0f } );
+
+			return none;
+		}
+
+		const float left   = static_cast< float >( area.left );
+		const float top    = static_cast< float >( area.top );
+		const float right  = static_cast< float >( area.right );
+		const float bottom = static_cast< float >( area.bottom );
+
+		const std::array< point_t, 4 > corners{ projected_point( left, top, projection ),
+		                                        projected_point( right, top, projection ),
+		                                        projected_point( right, bottom, projection ),
+		                                        projected_point( left, bottom, projection ) };
+
+		const point_t middle = projected_point( ( left + right ) * 0.5f, ( top + bottom ) * 0.5f, projection );
+
+		// each side's plane goes through its two corners and the eye.
+		clip_planes_t planes{ };
+
+		for( std::size_t side = 0; side < corners.size( ); ++side ) {
+			const point_t& from = corners[ side ];
+			const point_t& to   = corners[ ( side + 1 ) % corners.size( ) ];
+
+			const float x = from[ 1 ] * to[ 2 ] - from[ 2 ] * to[ 1 ];
+			const float y = from[ 2 ] * to[ 0 ] - from[ 0 ] * to[ 2 ];
+			const float w = from[ 0 ] * to[ 1 ] - from[ 1 ] * to[ 0 ];
+
+			// the area's middle is on the side that stays.
+			const float sign = x * middle[ 0 ] + y * middle[ 1 ] + w * middle[ 2 ] < 0.0f ? -1.0f : 1.0f;
+			planes[ side ]   = { sign * x, sign * y, 0.0f, sign * w };
+		}
+
+		return planes;
+	}
+
+	std::optional< soft_box_t > soft_box( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices ) {
+		if( vertices.size( ) != 4 || indices.size( ) != 6 )
+			return std::nullopt;
+
+		// the box.
+		const Rml::Vertex& first = vertices[ 0 ];
+		Rml::Vector2f      low   = first.position;
+		Rml::Vector2f      high  = first.position;
+
+		for( const Rml::Vertex& vertex : vertices ) {
+			low  = Rml::Math::Min( low, vertex.position );
+			high = Rml::Math::Max( high, vertex.position );
+		}
+
+		// one colour, no picture, and a corner of the box at every vertex.
+		for( const Rml::Vertex& vertex : vertices ) {
+			const Rml::Vector2f at     = vertex.position;
+			const bool          corner = ( at.x == low.x || at.x == high.x ) && ( at.y == low.y || at.y == high.y );
+
+			if( !corner || vertex.colour != first.colour || vertex.tex_coord != first.tex_coord )
+				return std::nullopt;
+		}
+
+		// a line thinner than a pixel keeps its middle.
+		const Rml::Vector2f inset = Rml::Math::Min( ( high - low ) * 0.5f, Rml::Vector2f( 0.5f ) );
+		const Rml::Vector2f outset( 0.5f );
+
+		const auto corners = []( Rml::Vector2f from, Rml::Vector2f to ) {
+			return std::array< Rml::Vector2f, 4 >{ from, { to.x, from.y }, to, { from.x, to.y } };
+		};
+
+		const std::array< Rml::Vector2f, 4 > inner = corners( low + inset, high - inset );
+		const std::array< Rml::Vector2f, 4 > outer = corners( low - outset, high + outset );
+
+		soft_box_t box{ };
+		for( std::size_t corner = 0; corner < inner.size( ); ++corner ) {
+			box.m_vertices[ corner ]     = { inner[ corner ], first.colour, first.tex_coord };
+			box.m_vertices[ corner + 4 ] = { outer[ corner ], Rml::ColourbPremultiplied( 0, 0 ), first.tex_coord };
+		}
+
+		// the inside, then a strip along each side.
+		box.m_indices   = { 0, 1, 2, 0, 2, 3 };
+		std::size_t end = 6;
+
+		for( int side = 0; side < 4; ++side ) {
+			const int next = ( side + 1 ) % 4;
+
+			for( const int index : { side, side + 4, next + 4, side, next + 4, next } )
+				box.m_indices[ end++ ] = index;
+		}
+
+		return box;
 	}
 
 	// -- the device --
@@ -193,7 +325,6 @@ namespace p2sr {
 		m_textured_shader.reset( );
 		m_colour_shader.reset( );
 		m_hidden_shader.reset( );
-		release_backdrop( );
 		release_still( );
 		release_picture( );
 		release_scene( );
@@ -398,9 +529,7 @@ namespace p2sr {
 		if( !m_device || vertices.empty( ) || indices.empty( ) )
 			return 0;
 
-		auto geometry            = std::make_unique< geometry_t >( );
-		geometry->m_vertex_count = static_cast< UINT >( vertices.size( ) );
-		geometry->m_triangles    = static_cast< UINT >( indices.size( ) / 3 );
+		auto geometry = std::make_unique< geometry_t >( );
 
 		// how far it reaches.
 		geometry->m_left = geometry->m_right = vertices[ 0 ].position.x;
@@ -408,6 +537,15 @@ namespace p2sr {
 
 		for( const Rml::Vertex& vertex : vertices )
 			geometry->add( vertex.position );
+
+		const std::optional< soft_box_t > soft = soft_box( vertices, indices );
+		if( soft ) {
+			vertices = { soft->m_vertices.data( ), soft->m_vertices.size( ) };
+			indices  = { soft->m_indices.data( ), soft->m_indices.size( ) };
+		}
+
+		geometry->m_vertex_count = static_cast< UINT >( vertices.size( ) );
+		geometry->m_triangles    = static_cast< UINT >( indices.size( ) / 3 );
 
 		// a buffer for the vertices and one for the indices.
 		const UINT vertex_bytes = static_cast< UINT >( vertices.size( ) * sizeof( ui_vertex_t ) );
@@ -444,13 +582,7 @@ namespace p2sr {
 		const float offset[ 4 ]{ translation.x, translation.y, 0.0f, 0.0f };
 		m_device->SetVertexShaderConstantF( 4, offset, 1 );
 
-		// the backdrop draws nothing until a capture succeeded.
-		const bool backdrop = texture == backdrop_handle( );
-		if( backdrop && !m_backdrop_ready )
-			return;
-
-		IDirect3DTexture9* bound = backdrop ? m_backdrop[ 1 ].get( ) : texture_of( texture );
-		m_device->SetTexture( 0, bound );
+		m_device->SetTexture( 0, texture_of( texture ) );
 
 		// without a texture the vertex colour is used as is.
 		const bool textured = texture != 0;
@@ -463,7 +595,7 @@ namespace p2sr {
 		m_device->SetIndices( geometry->m_indices.get( ) );
 
 		// a picture drawn nearest pixel, then filtered again for the rest.
-		const bool nearest = !backdrop && ( texture & nearest_bit ) != 0;
+		const bool nearest = ( texture & nearest_bit ) != 0;
 		if( nearest )
 			set_filter( D3DTEXF_POINT );
 
@@ -488,22 +620,17 @@ namespace p2sr {
 
 	Rml::TextureHandle D3d9RenderInterface::LoadTexture( Rml::Vector2i&     texture_dimensions,
 	                                                     const Rml::String& source ) {
-		// the backdrop's handle stands for whatever texture holds it now.
-		// RmlUi passes the path without its leading slash.
-		const char*       name   = backdrop_source + 1;
-		const std::size_t length = std::strlen( name );
-		if( source.size( ) >= length && source.compare( source.size( ) - length, length, name ) == 0 ) {
-			texture_dimensions = { 16, 9 };
-			return backdrop_handle( );
-		}
-
 		// a picture made at run time (ui_images.h).
 		image_t image;
 		bool    nearest{ };
 		if( find_ui_image( source.c_str( ), image, &nearest ) ) {
-			texture_dimensions               = { image.m_width, image.m_height };
+			texture_dimensions = { image.m_shown_width ? image.m_shown_width : image.m_width, image.m_height };
+
+			if( image.m_dxt1 )
+				return m_device ? reinterpret_cast< Rml::TextureHandle >( create_block_texture( m_device, image ) ) : 0;
+
 			const Rml::TextureHandle texture = GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) },
-			                                                    texture_dimensions );
+			                                                    { image.m_width, image.m_height } );
 
 			return texture && nearest ? texture | nearest_bit : texture;
 		}
@@ -530,8 +657,7 @@ namespace p2sr {
 	}
 
 	void D3d9RenderInterface::ReleaseTexture( Rml::TextureHandle texture ) {
-		// the backdrop's handle isn't a texture RmlUi owns.
-		if( texture && texture != backdrop_handle( ) )
+		if( texture )
 			texture_of( texture )->Release( );
 	}
 
@@ -545,6 +671,35 @@ namespace p2sr {
 		m_transformed   = transform ? ui_transformed_projection( transform->data( ), m_projection ) : m_projection;
 		m_transform_set = transform != nullptr;
 		m_device->SetVertexShaderConstantF( 0, &m_transformed._11, 4 );
+	}
+
+	void D3d9RenderInterface::EnableClipMask( bool enable ) {
+		// one bit for each of the four sides.
+		if( m_device )
+			m_device->SetRenderState( D3DRS_CLIPPLANEENABLE, enable ? 0xF : 0 );
+	}
+
+	void D3d9RenderInterface::RenderToClipMask( Rml::ClipMaskOperation operation, Rml::CompiledGeometryHandle handle,
+	                                            Rml::Vector2f translation ) {
+		const auto* geometry = reinterpret_cast< const geometry_t* >( handle );
+		if( !m_in_frame || !geometry )
+			return;
+
+		RECT area = geometry->covers( translation );
+
+		// shortcut: a mask inside another one keeps both only when they share a transform, enough while no tilted element
+		// that clips holds another tilted one. a device has six planes, so more would need the stencil.
+		const bool inside = operation == Rml::ClipMaskOperation::Intersect &&
+		                    std::memcmp( &m_clip_transform, &m_transformed, sizeof( m_transformed ) ) == 0;
+		if( inside )
+			area = intersect( area, m_clip_area );
+
+		m_clip_area      = area;
+		m_clip_transform = m_transformed;
+
+		const clip_planes_t planes = ui_clip_planes( area, m_transformed );
+		for( std::size_t side = 0; side < planes.size( ); ++side )
+			m_device->SetClipPlane( static_cast< DWORD >( side ), planes[ side ].data( ) );
 	}
 
 	void D3d9RenderInterface::EnableScissorRegion( bool enable ) {

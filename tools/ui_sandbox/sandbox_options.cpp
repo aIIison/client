@@ -20,7 +20,7 @@ namespace p2sr::sandbox {
 		    "  --timeline FILE             script for --record\n"
 		    "  --jumps                     press every switch of the screen, print what moves or appears in one frame\n"
 		    "  --wait S, --width W, --height H   capture delay and window size\n"
-		    "  --game DIR                  Portal 2 folder (Linux; also P2SR_GAME)\n"
+		    "  --game DIR                  Portal 2 folder: the pictures behind the menu (Linux: also P2SR_GAME)\n"
 		    "  --mid WHAT                  change just before the capture: dropdown|toast|hover X Y|close|section "
 		    "NAME|keys LIST|menu NAME [X]|row NAME\n"
 		    "  --hud [layout|coop|long]    the HUD; --hud-editor [state]; --hud-option A B C; --hud-element DOC\n"
@@ -127,7 +127,7 @@ namespace p2sr::sandbox {
 			options.m_hud        = true;
 			options.m_hud_editor = true;
 			arguments.take_one_of( { "drag", "top", "hidden", "every", "nobar", "options", "options-end", "picker",
-			                         "search", "picker-edit", "picker-edit-right", "share", "import", "resize" },
+			                         "search", "picker-edit", "picker-edit-right", "share", "import", "resize", "ask" },
 			                       options.m_hud_editor_state );
 		}
 

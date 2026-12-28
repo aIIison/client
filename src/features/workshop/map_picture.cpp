@@ -10,12 +10,9 @@
 
 namespace p2sr::workshop {
 	namespace {
-		// about 1.4 pixels of a Gaussian blur, as wide on the screen as the chambers' (scripts/chamber_images.py).
-		constexpr std::int32_t blur_radius{ 1 };
-
 		// up to here a pixel's brightest channel stays as it is, and above it rises only a third as fast: white ends at
-		// 170. all three channels go down alike, so the hue stays.
-		constexpr std::int32_t light{ 128 };
+		// 153. all three channels go down alike, so the hue stays.
+		constexpr std::int32_t light{ 102 };
 
 		void dim_light_parts( image_t& picture ) noexcept {
 			for( std::size_t pixel = 0; pixel < picture.m_pixels.size( ); pixel += 4 ) {
@@ -34,7 +31,7 @@ namespace p2sr::workshop {
 	}
 
 	image_t picture_behind( const image_t& picture ) {
-		image_t behind = blurred( scaled_to_fill( picture, behind_width, behind_height ), blur_radius );
+		image_t behind = scaled_to_fill( picture, behind_width, behind_height );
 		dim_light_parts( behind );
 
 		return behind;

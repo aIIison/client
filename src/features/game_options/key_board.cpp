@@ -9,10 +9,10 @@
 // the key map's picture: the keys' boxes, row by row, and the way from one to the next.
 namespace p2sr::game_options {
 	namespace {
-		constexpr float key_pitch{ 66.0f };
+		constexpr float key_pitch{ 56.0f };
 		constexpr float key_gap{ 5.0f };
 
-		// a key with a name of its own. rows are counted from the letters', columns in keys.
+		// a key with a name of its own, or a mouse button. rows are counted from the letters', columns in keys.
 		struct named_key_t {
 			const char*  m_key;  // the engine's name
 			const char*  m_label;
@@ -31,10 +31,12 @@ namespace p2sr::game_options {
 		constexpr float space_row{ 5.2f };
 
 		constexpr float cursor_column{ 15.25f };
-		constexpr float pad_column{ 18.85f };
+		constexpr float pad_column{ 20.32f };
+		constexpr float button_width{ 1.8f };
 
 		constexpr board_part_t main_part{ board_part_t::keyboard };
 		constexpr board_part_t pad_part{ board_part_t::number_pad };
+		constexpr board_part_t mouse_part{ board_part_t::mouse };
 
 		// clang-format off
 		constexpr named_key_t named_keys[]{
@@ -74,10 +76,10 @@ namespace p2sr::game_options {
 		    { "DEL", "Del", main_part, top_row, cursor_column, 1.0f, 1.0f },
 		    { "END", "End", main_part, top_row, cursor_column + 1.0f, 1.0f, 1.0f },
 		    { "PGDN", "PgDn", main_part, top_row, cursor_column + 2.0f, 1.0f, 1.0f },
-		    { "UPARROW", "Up", main_part, bottom_row, cursor_column + 1.0f, 1.0f, 1.0f },
-		    { "LEFTARROW", "Left", main_part, space_row, cursor_column, 1.0f, 1.0f },
-		    { "DOWNARROW", "Down", main_part, space_row, cursor_column + 1.0f, 1.0f, 1.0f },
-		    { "RIGHTARROW", "Right", main_part, space_row, cursor_column + 2.0f, 1.0f, 1.0f },
+		    { "UPARROW", "\xE2\x86\x91", main_part, bottom_row, cursor_column + 1.0f, 1.0f, 1.0f },
+		    { "LEFTARROW", "\xE2\x86\x90", main_part, space_row, cursor_column, 1.0f, 1.0f },
+		    { "DOWNARROW", "\xE2\x86\x93", main_part, space_row, cursor_column + 1.0f, 1.0f, 1.0f },
+		    { "RIGHTARROW", "\xE2\x86\x92", main_part, space_row, cursor_column + 2.0f, 1.0f, 1.0f },
 
 		    { "NUMLOCK", "Num", pad_part, digit_row, pad_column, 1.0f, 1.0f },
 		    { "KP_SLASH", "/", pad_part, digit_row, pad_column + 1.0f, 1.0f, 1.0f },
@@ -96,38 +98,23 @@ namespace p2sr::game_options {
 		    { "KP_ENTER", "Enter", pad_part, bottom_row, pad_column + 3.0f, 1.0f, 2.0f },
 		    { "KP_INS", "0", pad_part, space_row, pad_column, 2.0f, 1.0f },
 		    { "KP_DEL", ".", pad_part, space_row, pad_column + 2.0f, 1.0f, 1.0f },
-		};
 
-		// a mouse button's box, as it is drawn on the mouse.
-		struct mouse_key_t {
-			const char* m_key;
-			const char* m_label;
-			float       m_left;
-			float       m_top;
-			float       m_width;
-			float       m_height;
-		};
-
-		constexpr mouse_key_t mouse_keys[]{
-		    { "MOUSE1", "M1", 1256.0f, 8.0f, 84.0f, 156.0f },
-		    { "MOUSE2", "M2", 1418.0f, 8.0f, 84.0f, 156.0f },
-		    { "MWHEELUP", "\xE2\x86\x91", 1345.0f, 14.0f, 68.0f, 50.0f },
-		    { "MOUSE3", "M3", 1345.0f, 69.0f, 68.0f, 46.0f },
-		    { "MWHEELDOWN", "\xE2\x86\x93", 1345.0f, 120.0f, 68.0f, 50.0f },
-		    { "MOUSE5", "M5", 1232.0f, 180.0f, 92.0f, 58.0f },
-		    { "MOUSE4", "M4", 1232.0f, 244.0f, 92.0f, 58.0f },
+		    { "MOUSE1", "Mouse 1", mouse_part, digit_row, pad_column, button_width, 3.0f },
+		    { "MWHEELUP", "Wheel up", mouse_part, digit_row, pad_column + button_width, button_width, 1.0f },
+		    { "MOUSE3", "Mouse 3", mouse_part, top_row, pad_column + button_width, button_width, 1.0f },
+		    { "MWHEELDOWN", "Wheel down", mouse_part, home_row, pad_column + button_width, button_width, 1.0f },
+		    { "MOUSE2", "Mouse 2", mouse_part, digit_row, pad_column + 2.0f * button_width, button_width, 3.0f },
+		    { "MOUSE4", "Mouse 4", mouse_part, bottom_row, pad_column, button_width, 1.0f },
+		    { "MOUSE5", "Mouse 5", mouse_part, bottom_row, pad_column + button_width, button_width, 1.0f },
 		};
 		// clang-format on
 
 		board_key_t made_key( std::int32_t code, const char* label, float row, float column ) {
-			// a little more air under the F-keys.
-			const float below = row > 1.0f ? 4.0f : 0.0f;
-
 			board_key_t key;
 			key.m_code   = code;
 			key.m_label  = label;
 			key.m_left   = column * key_pitch;
-			key.m_top    = row * key_pitch + below;
+			key.m_top    = row * key_pitch;
 			key.m_width  = key_pitch - key_gap;
 			key.m_height = key_pitch - key_gap;
 
@@ -215,18 +202,6 @@ namespace p2sr::game_options {
 			key.m_part   = named.m_part;
 			key.m_width  = named.m_width * key_pitch - key_gap;
 			key.m_height = named.m_height * key_pitch - key_gap;
-			keys.push_back( key );
-		}
-
-		for( const mouse_key_t& button : mouse_keys ) {
-			board_key_t key;
-			key.m_code   = settings::key_named( button.m_key );
-			key.m_part   = board_part_t::mouse;
-			key.m_label  = button.m_label;
-			key.m_left   = button.m_left;
-			key.m_top    = button.m_top;
-			key.m_width  = button.m_width;
-			key.m_height = button.m_height;
 			keys.push_back( key );
 		}
 

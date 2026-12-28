@@ -42,7 +42,6 @@ namespace p2sr::fullgame {
 		// what there is to watch.
 		std::int32_t m_demos;             // demo_links_t
 		char         m_demos_note[ 96 ];  // why Watch is off; empty when downloadable
-		bool         m_has_video;
 	};
 
 	// what the run's comment links, and why it can't be watched when it can't, in the player's words.

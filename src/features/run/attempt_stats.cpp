@@ -133,24 +133,14 @@ namespace p2sr::attempts {
 			copy_text( view.m_rate, display::missing_text );
 		}
 
-		// the median of the finished run-mode times the store keeps, as the
-		// chamber panel's runs tab names it, and the best. without
-		// attempts the empty state says so, once.
+		// the median of the finished run-mode times the store keeps; only a full store needs to say which.
 		const std::size_t  timed  = input.m_history ? input.m_history_count : 0;
 		const std::int32_t median = median_ticks( input.m_history, timed );
 		view.m_has_median         = median != no_time;
 		display::format_time( median, view.m_median, sizeof( view.m_median ) );
 
-		if( !view.m_has_attempts )
-			copy_text( view.m_median_note, "" );
-		else if( timed == 0 )
-			copy_text( view.m_median_note, "No finished runs yet" );
-		else if( timed == 1 )
-			copy_text( view.m_median_note, "Median of 1 finished run" );
-		else
-			std::snprintf( view.m_median_note, sizeof( view.m_median_note ),
-			               timed >= max_store_history ? "Median of the last %u finished runs"
-			                                          : "Median of %u finished runs",
+		if( timed >= max_store_history )
+			std::snprintf( view.m_median_note, sizeof( view.m_median_note ), "Median of the last %u finished runs",
 			               static_cast< unsigned >( timed ) );
 
 		// the best finished run, the player's own or another timer's
@@ -164,7 +154,8 @@ namespace p2sr::attempts {
 		if( chamber.m_pb_ticks != chamber.m_board_pb_ticks )
 			best = faster( best, chamber.m_pb_ticks );
 
-		view.m_has_best = best != no_time;
+		// the screens show the PB above these numbers, so only a best that isn't it shows here.
+		view.m_has_best = best != no_time && best != chamber.m_pb_ticks;
 		display::format_time( best, view.m_best, sizeof( view.m_best ) );
 
 		build_reset_map( input, view );

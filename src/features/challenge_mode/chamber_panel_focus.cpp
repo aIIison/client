@@ -3,21 +3,11 @@
 #include "screen_input.h"
 
 #include <algorithm>
-#include <iterator>
 
 // the chamber panel's keyboard: its keys, and the focus that walks the board's
 // rows, their buttons and the run settings.
 namespace p2sr::cm {
 	namespace {
-		// a row's buttons left to right: a single runner's Compare, Watch and
-		// Video; each of a coop run's players' Watch and Video, then the run's
-		// one Compare.
-		constexpr board_button_t single_order[]{ board_button_t::compare, board_button_t::watch,
-		                                         board_button_t::video };
-		constexpr board_button_t coop_order[]{ board_button_t::watch, board_button_t::video,
-		                                       board_button_t::watch_partner, board_button_t::video_partner,
-		                                       board_button_t::compare };
-
 		// the stop after at, of count; -1 leaves the panel. at -1 comes in from outside.
 		std::int32_t next_stop( std::int32_t at, std::int32_t count, std::int32_t step, bool leave ) noexcept {
 			if( at < 0 )
@@ -50,8 +40,8 @@ namespace p2sr::cm {
 			toggle( toggle_t::pb_ghost );
 
 			return true;
-		case ui_key::c:
-			flip_comparison( );
+		case ui_key::r:
+			step_comparison( 1 );
 
 			return true;
 		case ui_key::escape:
@@ -64,10 +54,10 @@ namespace p2sr::cm {
 			break;
 		}
 
-		// 1 and 2: the tabs, in their order.
+		// 1 and 2: the tabs, the board first.
 		const char digit = ui_key::character( key );
 		if( digit >= '1' && digit <= '2' ) {
-			show_tab( static_cast< panel_tab_t >( digit - '1' ) );
+			show_tab( digit == '1' ? panel_tab_t::board : panel_tab_t::runs );
 			return true;
 		}
 
@@ -131,11 +121,11 @@ namespace p2sr::cm {
 		publish( );
 	}
 
-	std::size_t ChamberPanel::setting_stops( std::array< std::int32_t, 4 >& stops ) const {
+	std::size_t ChamberPanel::setting_stops( std::array< std::int32_t, 3 >& stops ) const {
 		std::size_t count{ };
 
 		// only what can change.
-		if( m_compare_count > 0 )
+		if( m_has_comparison )
 			stops[ count++ ] = static_cast< std::int32_t >( panel_focus_t::compare );
 
 		for( std::size_t which = 0; which < m_toggles_available.size( ); ++which ) {
@@ -151,7 +141,7 @@ namespace p2sr::cm {
 		// the stops: the board's places, then the run settings. Tab (leave)
 		// takes the whole board as one stop, so it reaches the settings at
 		// once however long the board is.
-		std::array< std::int32_t, 4 > settings{ };
+		std::array< std::int32_t, 3 > settings{ };
 		const auto                    setting_count = static_cast< std::int32_t >( setting_stops( settings ) );
 		const std::int32_t            places        = board_shown( ) ? m_panel.m_total : 0;
 		const std::int32_t            rows          = leave ? std::min( places, 1 ) : places;
@@ -220,8 +210,7 @@ namespace p2sr::cm {
 			step_comparison( direction );
 			break;
 		case panel_focus_t::ghost:
-		case panel_focus_t::auto_restart:
-		case panel_focus_t::record_demo: {
+		case panel_focus_t::auto_restart: {
 			// Left switches off and Right on, as in Settings.
 			const auto which = static_cast< toggle_t >( m_focus - static_cast< std::int32_t >( panel_focus_t::ghost ) );
 			if( toggle_value( which ) != ( direction > 0 ) )
@@ -248,11 +237,10 @@ namespace p2sr::cm {
 		const auto focus = static_cast< panel_focus_t >( std::min( m_focus, first_row ) );
 		switch( focus ) {
 		case panel_focus_t::compare:
-			m_dropdown.open( m_compare.m_id );
+			step_comparison( 1 );
 			break;
 		case panel_focus_t::ghost:
 		case panel_focus_t::auto_restart:
-		case panel_focus_t::record_demo:
 			toggle( static_cast< toggle_t >( m_focus - static_cast< std::int32_t >( panel_focus_t::ghost ) ) );
 			break;
 		case panel_focus_t::board_row: {
@@ -275,10 +263,6 @@ namespace p2sr::cm {
 			return row.m_has_demo[ 0 ];
 		case board_button_t::watch_partner:
 			return row.m_coop && row.m_has_demo[ 1 ];
-		case board_button_t::video:
-			return row.m_has_video[ 0 ];
-		case board_button_t::video_partner:
-			return row.m_coop && row.m_has_video[ 1 ];
 		default:
 			return false;
 		}
@@ -286,27 +270,14 @@ namespace p2sr::cm {
 
 	std::int32_t ChamberPanel::next_button( const boards::board_row_t& row, std::int32_t button,
 	                                        std::int32_t step ) const noexcept {
-		const board_button_t* order = row.m_coop ? coop_order : single_order;
-		const auto            count = static_cast< std::int32_t >( row.m_coop ? std::size( coop_order )
-		                                                                      : std::size( single_order ) );
+		constexpr auto count = static_cast< std::int32_t >( board_button_t::count );
 
-		// where is the button now?
-		std::int32_t at = -1;
+		// the next one the row has. from outside (-1), forward starts at the first and back at the last.
+		std::int32_t next = button < 0 && step < 0 ? count - 1 : button + step;
 
-		for( std::int32_t place = 0; place < count; ++place ) {
-			if( static_cast< std::int32_t >( order[ place ] ) == button )
-				at = place;
-		}
-
-		// the next one the row has. from before the first (-1), forward starts at the first.
-		std::int32_t place = at + step;
-
-		if( at < 0 && step < 0 )
-			place = count - 1;
-
-		for( ; place >= 0 && place < count; place += step ) {
-			if( offers_button( row, order[ place ] ) )
-				return static_cast< std::int32_t >( order[ place ] );
+		for( ; next >= 0 && next < count; next += step ) {
+			if( offers_button( row, static_cast< board_button_t >( next ) ) )
+				return next;
 		}
 
 		return -1;
@@ -325,12 +296,6 @@ namespace p2sr::cm {
 			break;
 		case board_button_t::watch_partner:
 			watch_run( place, 1 );
-			break;
-		case board_button_t::video:
-			watch_video( place, 0 );
-			break;
-		case board_button_t::video_partner:
-			watch_video( place, 1 );
 			break;
 		default:
 			break;

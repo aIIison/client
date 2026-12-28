@@ -7,10 +7,12 @@ usage: python scripts/check_jumps.py [text]    only the screens whose arguments 
 Needs a build (scripts/build.ps1). Nothing shows on the desktop. Takes about a minute.
 """
 import concurrent.futures
+import os
 import pathlib
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -64,7 +66,7 @@ SCREENS = """
 --workshop voted
 --menu
 --menu --invite
---import-offer
+--menu --import-offer
 --mods
 --custom-actions editor
 --custom-actions map
@@ -130,10 +132,23 @@ def find_sandbox():
     sys.exit("no ui_sandbox in build/: run scripts/build.ps1 first")
 
 
+def copy_ui(sandbox):
+    """a build copies the screens only when it links the client again."""
+    for folder in ("screens", "theme"):
+        shutil.copytree(ROOT / "src/ui" / folder, sandbox.parent / "ui" / folder, dirs_exist_ok=True)
+
+
+def run_sandbox(sandbox, *arguments):
+    """its settings are in the temporary folder: with one of its own, copies side by side don't change each other's."""
+    with tempfile.TemporaryDirectory(prefix="p2sr-", ignore_cleanup_errors=True) as folder:
+        own = {**os.environ, "TMP": folder, "TEMP": folder, "TMPDIR": folder}
+        return subprocess.run([str(sandbox), *arguments], env=own, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=120)
+
+
 def check(sandbox, screen, frame_rate):
     """what the check printed for this screen, and whether nothing was wrong."""
-    command = [str(sandbox), "--jumps", "--fps", str(frame_rate), *screen.split()]
-    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    result = run_sandbox(sandbox, "--jumps", "--fps", str(frame_rate), *screen.split())
 
     jumps = [line for line in result.stdout.splitlines() if line.startswith(("after ", "    ", "jumps: ", "the UI kept"))]
     if frame_rate == FAST_FRAME_RATE and "jumps: " in result.stdout:
@@ -149,10 +164,8 @@ def main():
     screens += [f"--hud-editor options --hud-option {element} visible 1" for element in ELEMENTS.split()]
     screens = [screen for screen in screens if screen and wanted in screen]
 
-    # a build copies the screens only when it links the client again.
     sandbox = find_sandbox()
-    for folder in ("screens", "theme"):
-        shutil.copytree(ROOT / "src/ui" / folder, sandbox.parent / "ui" / folder, dirs_exist_ok=True)
+    copy_ui(sandbox)
 
     failed = 0
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:

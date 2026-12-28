@@ -163,7 +163,7 @@ namespace p2sr::tests {
 			                  screen.runs( ).m_rows[ 0 ].m_gone && screen.runs( ).m_left == 2;
 
 			return quiet && asked && waits && closed && gone && text_is( view.m_pb, "20:00.00" ) &&
-			       text_is( view.m_sum_of_best, "20:00.00" ) && text_is( view.m_attempts, "2" );
+			       text_is( view.m_sum_of_best, "20:00.00" );
 		}
 
 		// Cancel and Escape change nothing; Escape closes the question before the screen.
@@ -278,7 +278,7 @@ namespace p2sr::tests {
 
 			const fullgame::menu_view_t& view = screen.view( );
 			return first && over && last && screen.runs( ).m_left == 0 && screen.selected_run( ) == -1 && !view.m_has_pb &&
-			       !view.m_has_sum_of_best && text_is( view.m_attempts, "0" );
+			       !view.m_has_sum_of_best;
 		}
 
 		// a PB from the boards that is faster than every run here is no row's.
@@ -322,7 +322,7 @@ namespace p2sr::tests {
 				screen.key( ui_key::del );
 				screen.key( ui_key::del );
 				fixture.frame( );
-				right = screen.runs( ).m_left == ( run < 86 ? 64 : 149 - run ) && text_is( screen.view( ).m_attempts, std::to_string( 149 - run ).c_str( ) );
+				right = screen.runs( ).m_left == ( run < 86 ? 64 : 149 - run );
 			}
 
 			return full && right;

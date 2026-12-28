@@ -1,7 +1,8 @@
 <!--
 	Template for the attempt stats view (p2sr-attempt-stats): one
 	chamber's or fullgame category's attempts, finishes and finish rate, the
-	median and best of its finished times, and the reset map, where its
+	median of its finished times, the best one where that isn't the PB
+	(which the screen shows itself), and the reset map, where its
 	reset attempts ended by split (only on a route of more than one
 	segment). Inject it with an inline template element
 	whose src is p2sr-attempt-stats; the CM chamber panel's runs tab and the
@@ -27,9 +28,9 @@
 				<div class="stat small"><div class="stat-label">Finished</div><div class="stat-value" data-class-empty="!stats.has_attempts">{{ stats.finished }}</div></div>
 				<div class="stat small"><div class="stat-label">Finish rate</div><div class="stat-value" data-class-empty="!stats.has_attempts">{{ stats.rate }}</div></div>
 				<div class="stat small"><div class="stat-label">Median</div><div class="stat-value" data-class-empty="!stats.has_median">{{ stats.median }}</div></div>
-				<div class="stat small"><div class="stat-label">Best time</div><div class="stat-value" data-class-empty="!stats.has_best">{{ stats.best }}</div></div>
+				<div class="stat small swap" data-class-hidden="!stats.has_best"><div class="stat-label">Best time</div><div class="stat-value">{{ stats.best }}</div></div>
 			</div>
-			<span class="caption text-5">{{ stats.median_note }}</span>
+			<span class="caption text-5 swap" data-class-hidden="stats.median_note == ''">{{ stats.median_note }}</span>
 		</div>
 
 		<div class="empty-state swap" data-class-hidden="stats.has_attempts">No attempts yet. They show here once you play.</div>

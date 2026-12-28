@@ -696,12 +696,6 @@ namespace p2sr::settings {
 		if( at < 0 )
 			return focus_edge( -1 );
 
-		// the keyboard's first press shows where it is before it moves.
-		if( !m_focus_shown ) {
-			set_focus( m_focus, true );
-			return true;
-		}
-
 		// the next setting row that way.
 		const std::int32_t by   = direction < 0 ? -1 : 1;
 		const auto         last = static_cast< std::int32_t >( m_count );

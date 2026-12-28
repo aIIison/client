@@ -79,8 +79,8 @@ namespace p2sr::hud {
 
 		// the coop partner.
 		bind.value( "partner_column", m_partner_column );
+		bind.value( "split_pills", m_split_pills );
 		bind.value( "partner_orange", m_partner_orange );
-		bind.value( "connection_sample", m_connection_sample );
 
 		// the inputs, every element's options and the readouts.
 		bind_inputs( bind );
@@ -393,6 +393,9 @@ namespace p2sr::hud {
 		if( m_registry.switching( ) || m_registry.lifting( ) )
 			m_registry.tick( m_clock );
 
+		if( m_sources.m_covered )
+			m_registry.set_covered( m_sources.m_covered( m_sources.m_covered_context ) );
+
 		// a new map's challenge mode flag, set before it loads, picks the layout.
 		follow_challenge_mode( state );
 
@@ -482,7 +485,6 @@ namespace p2sr::hud {
 			return;
 
 		m_challenge_mode = challenge_mode;
-		push( "challenge_mode" );
 		pick_layout( );
 	}
 

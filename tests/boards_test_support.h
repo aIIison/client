@@ -78,9 +78,6 @@ namespace p2sr::tests {
 				               static_cast< unsigned >( place + 1 ) );
 				who.m_demo_id = static_cast< std::int64_t >( 700 + 2 * place + runner );
 			}
-
-			std::snprintf( entry.m_runners[ 1 ].m_youtube_id, sizeof( entry.m_runners[ 1 ].m_youtube_id ), "video%u",
-			               static_cast< unsigned >( place + 1 ) );
 		}
 
 		return entries;
@@ -188,7 +185,6 @@ namespace p2sr::tests {
 		std::string m_played;
 		std::string m_switched;
 		std::string m_title;
-		std::string m_url;
 		std::string m_local;  // the map whose local PB stood in
 	};
 
@@ -234,11 +230,6 @@ namespace p2sr::tests {
 		return true;
 	}
 
-	inline bool log_url( void* context, const char* url ) {
-		static_cast< boards_log_t* >( context )->m_url = url;
-		return true;
-	}
-
 	inline bool log_local_play( void* context, const char* map ) {
 		static_cast< boards_log_t* >( context )->m_local = map;
 		return true;
@@ -279,7 +270,7 @@ namespace p2sr::tests {
 			sources.m_clock       = &board_clock_plain;
 			sources.m_store       = &m_store;
 			sources.m_user_data   = m_folder.path( );
-			sources.m_actions     = { log_play, log_switch, log_url, log_local_play, &m_log };
+			sources.m_actions     = { log_play, log_switch, log_local_play, &m_log };
 
 			return m_boards.install( sources );
 		}

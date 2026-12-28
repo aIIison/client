@@ -194,6 +194,9 @@ namespace p2sr::hud {
 		// demo's hidden UI).
 		void set_away( bool away );
 
+		// the same while the pause menu stands over the level.
+		void set_covered( bool covered );
+
 		// are they out now? never while the HUD editor is open.
 		bool away( ) const noexcept {
 			return m_away && !m_samples;
@@ -307,6 +310,7 @@ namespace p2sr::hud {
 		float                  m_scale{ 1.0f };
 		bool                   m_switching{ };
 		bool                   m_away{ };
+		bool                   m_covered{ };
 		bool                   m_samples{ };  // the HUD editor is open (show_samples)
 		bool                   m_lifted{ };
 		bool                   m_lifting{ };

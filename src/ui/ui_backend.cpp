@@ -262,6 +262,9 @@ namespace p2sr {
 		if( !Rml::Initialise( ) )
 			return false;
 
+		// for the letters the theme's typeface hasn't got: Cyrillic and Greek names.
+		Rml::LoadFontFace( "theme/fonts/Inter-Medium.ttf", true );
+
 		// after Initialise, which puts its default in place.
 		if( !g_events )
 			g_events = new MouseEvents{ };
@@ -447,14 +450,6 @@ namespace p2sr {
 		return lock.owns_lock( ) && m_render && m_render->draw_scene_shapes( frame );
 	}
 
-	// the game's frame behind the documents that show it blurred.
-	void UiBackend::capture_backdrop( ) {
-		m_backdrop_wanted  = false;
-		const auto started = std::chrono::steady_clock::now( );
-		m_render->capture_backdrop( );
-		m_backdrop_us.store( microseconds_since( started ), std::memory_order_relaxed );
-	}
-
 	// the still a screen fades in over (p2sr-open="still"), at the frame
 	// after it opened. the screens fading out are in it, so they end at
 	// once; without a still the screen is opaque at once instead.
@@ -522,7 +517,6 @@ namespace p2sr {
 			m_context->SetDimensions( { width, height } );
 			m_hud_context->SetDimensions( { width, height } );
 			m_hud_context->SetDensityIndependentPixelRatio( ui_hud_dp_ratio( static_cast< float >( height ) ) );
-			m_backdrop_wanted = m_backdrop_wanted || m_open_screens.load( std::memory_order_relaxed ) > 0;
 		}
 
 		// the dp ratio follows the size and the player's Interface scale,
@@ -590,7 +584,7 @@ namespace p2sr {
 
 		// until then nothing moves on its own.
 		m_update_due = now + std::min( m_context->GetNextUpdateDelay( ), m_hud_context->GetNextUpdateDelay( ) );
-		if( m_folds.moving( ) || m_glides.moving( ) || ( toasts && m_toast_bottom.moving( ) ) )
+		if( m_folds.moving( ) || m_glides.moving( ) || ( toasts && ( m_toast_bottom.moving( ) || m_toast_right.moving( ) ) ) )
 			m_update_due = now;
 	}
 
@@ -638,9 +632,6 @@ namespace p2sr {
 
 		if( m_holding )
 			draw_held( );
-
-		if( m_backdrop_wanted )
-			capture_backdrop( );
 
 		// while a screen fades in over a still, the still is what is
 		// under it: the HUD, the world drawing and the screens closing

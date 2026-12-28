@@ -41,7 +41,10 @@ inferred and say so below.
   retried about once a second until both exist), then hides them with
   `IPanel::SetVisible( false )` while no map is loaded or loading. It checks `IsVisible` every
   frame and hides them again if the stock code shows them. When a map runs it shows them
-  again, so the pause menu works. A load is decided when it starts, through the load hooks
+  again, so the stock pause menu works. With the game's UI up and no window open they still draw
+  the game's logo (seen in a hidden run on 2026-12-28), so they are hidden behind the client's
+  pause menu and the screens opened from it too: `PauseTakeover` says when the UI came up without
+  the stock menu. A load is decided when it starts, through the load hooks
   (below). When the client's loading screen covers the load the panels are left as they are
   until it closes: it draws over everything, and hiding them at the start of a load in a map
   stalled the game in that load's first repaint, with DXVK waiting on the GPU (seen in three

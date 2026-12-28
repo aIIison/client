@@ -30,8 +30,8 @@ if (-not (Test-Path -LiteralPath $boot)) { Write-Host "no boot binary at $boot; 
 $boot = (Resolve-Path -LiteralPath $boot).Path
 if (-not $Game) { try { $Game = Find-GameRoot } catch { Write-Host 'Portal 2 not found; pass -Game <folder>.'; exit 2 } }
 
-# what each does before it quits: DXVK still builds pipelines right after the start, and the screens, the blurred
-# backdrop, the HUD and the partner's view all make something on the device.
+# what each does before it quits: DXVK still builds pipelines right after the start, and the screens, their
+# pictures, the HUD and the partner's view all make something on the device.
 $started = 'p2sr_wait_event level_start 180', 'p2sr_wait 120'
 $steps = [ordered]@{
     start       = @('p2sr_wait 1')

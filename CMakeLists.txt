@@ -146,7 +146,7 @@ target_link_libraries(p2sr_core_lib PUBLIC rmlui dxvk_native_headers)
 # the world overlay's labels (#388) and the startup film's text rasterise the
 # theme's font with the FreeType RmlUi uses.
 target_link_libraries(p2sr_core_lib PRIVATE freetype)
-# PNG pictures and progressive JPEGs (ui_png.cpp): stb_image.
+# PNG and JPEG pictures (ui_png.cpp): stb_image.
 target_link_libraries(p2sr_core_lib PRIVATE stb_image)
 # the demo signature (demos/demo_signature.cpp, #980): Ed25519.
 target_link_libraries(p2sr_core_lib PRIVATE monocypher)

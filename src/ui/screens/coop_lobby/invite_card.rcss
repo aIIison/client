@@ -15,8 +15,8 @@
 
 .invite-card {
 	position: absolute;
-	right: 64dp;
-	top: 92dp;
+	right: 96dp;
+	top: 124dp;
 	pointer-events: auto;
 	display: flex;
 	flex-direction: column;
@@ -25,15 +25,21 @@
 	padding: 16dp 20dp;
 }
 
+@media (max-aspect-ratio: 3/2) {
+	.invite-card {
+		right: 48dp;
+	}
+}
+
 /* the card's own border in the accent, over the tool panel's. */
 .invite-card.tool-panel {
-	border-color: #5B9DFF;
+	border-color: #F2F4F5;
 }
 
 .invite-text {
-	font-size: 16dp;
+	font-size: 22dp;
 	font-weight: 600;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .invite-actions {

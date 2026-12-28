@@ -90,6 +90,21 @@ namespace p2sr::cm {
 		       map.m_chapter == cm_chapters[ chapter ].m_number;
 	}
 
+	timer::comparison_t next_raced( timer::comparison_t from, std::int32_t direction ) noexcept {
+		// in the order the screens show them.
+		constexpr timer::comparison_t raced[]{ timer::comparison_t::personal_best, timer::comparison_t::world_record,
+		                                       timer::comparison_t::best_segments };
+		constexpr auto                count = static_cast< std::int32_t >( std::size( raced ) );
+
+		std::int32_t at = direction > 0 ? -1 : count;
+		for( std::int32_t index = 0; index < count; ++index ) {
+			if( raced[ index ] == from )
+				at = index;
+		}
+
+		return raced[ ( at + direction + count ) % count ];
+	}
+
 	void format_subtitle( std::size_t chapter, const char* search, std::size_t matches, char* buffer,
 	                      std::size_t size ) noexcept {
 		// a search says how many it found.
@@ -151,11 +166,15 @@ namespace p2sr::cm {
 			const std::int32_t    pb    = stats.m_pb_ticks;
 
 			row.m_has_pb = pb != no_time;
-			display::format_number( stats.m_attempts, row.m_attempts, sizeof( row.m_attempts ) );
 			display::format_time( pb, row.m_pb, sizeof( row.m_pb ) );
 			display::format_time( entry.m_world_record_ticks, row.m_world_record, sizeof( row.m_world_record ) );
 			row.m_has_gap = display::format_gap( pb, entry.m_world_record_ticks, row.m_gap, sizeof( row.m_gap ),
 			                                     row.m_gap_behind );
+
+			if( entry.m_rank > 0 )
+				display::format_rank( entry.m_rank, row.m_rank, sizeof( row.m_rank ) );
+			else
+				copy_text( row.m_rank, display::missing_text );
 		}
 
 		return count;
@@ -368,7 +387,6 @@ namespace p2sr::cm {
 			if( !attempts::chamber_graph( store, map, timer::cm_category, graph ) )
 				return false;
 
-			bool shows_pb{ };
 			detail.m_bar_count = graph.m_count;
 
 			for( std::size_t bar = 0; bar < graph.m_count; ++bar ) {
@@ -378,14 +396,8 @@ namespace p2sr::cm {
 
 				detail.m_bars[ bar ].m_pb     = from.m_pb;
 				detail.m_bars[ bar ].m_height = from.m_pb ? pb_bar_height : bar_base + scaled;
-				shows_pb                      = shows_pb || from.m_pb;
+				detail.m_shows_pb             = detail.m_shows_pb || from.m_pb;
 			}
-
-			// the line under it.
-			char median[ 16 ]{ };
-			display::format_time( graph.m_median_ticks, median, sizeof( median ) );
-			std::snprintf( detail.m_median, sizeof( detail.m_median ),
-			               shows_pb ? "Median %s \xC2\xB7 highlighted bar is your PB" : "Median %s", median );
 
 			return true;
 		}
@@ -419,7 +431,6 @@ namespace p2sr::cm {
 		// which chamber it is.
 		const cm_map_t& map = cm_maps[ index ];
 		detail.m_index      = index;
-		format_eyebrow( index, detail.m_eyebrow, sizeof( detail.m_eyebrow ) );
 		copy_text( detail.m_name, map.m_name );
 
 		detail_times( store, map.m_file, board, detail );

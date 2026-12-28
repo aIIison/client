@@ -15,11 +15,10 @@
 </head>
 <body>
 	<div class="invite-card tool-panel reveal" data-class-hidden="!invite_shown">
-		<span class="eyebrow">Coop invite</span>
 		<span class="invite-text">{{ invite_name }} invited you to play coop</span>
 		<div class="invite-actions">
-			<div class="button small primary" data-event-click="invite_accept()">Accept</div>
 			<div class="button small" data-event-click="invite_dismiss()">Dismiss</div>
+			<div class="button small primary" data-event-click="invite_accept()">Accept</div>
 		</div>
 	</div>
 </body>

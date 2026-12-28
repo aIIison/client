@@ -10,11 +10,13 @@
 	<link type="text/template" href="../../theme/place_editor.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
 	<link type="text/template" href="../settings/settings_row.rml"/>
-	<link type="text/template" href="../settings/settings_hints.rml"/>
+	<link type="text/template" href="../settings/settings_about.rml"/>
 	<link type="text/template" href="option_row.rml"/>
 	<link type="text/template" href="key_map_action.rml"/>
 	<link type="text/template" href="key_map.rml"/>
 	<link type="text/template" href="custom_actions.rml"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<link type="text/rcss" href="key_map.rcss"/>
 	<!--
@@ -31,7 +33,7 @@
 
 		A change of keys and Restore defaults offer Undo in a bar over the top
 		bar (undo_text) until its line runs out. highlight is the row Settings'
-		search opened, and focus the keyboard's row, with its ring while
+		search opened, and focus the keyboard's row, which is white while
 		focus_shown.
 	-->
 	<style>
@@ -43,36 +45,45 @@
 		/* a key row: each key with its own remove, then add and clear. */
 		.key-chip {
 			display: inline-block;
-			height: 32dp;
-			line-height: 30dp;
+			height: 30dp;
+			line-height: 27dp;
 			box-sizing: border-box;
 			white-space: nowrap;
-			padding: 0dp 0dp 0dp 10dp;
-			border-radius: 4dp;
-			border: 1dp #FFFFFF1F;
-			background-color: #15171B;
-			font-size: 13dp;
-			color: #ECEDEF;
+			padding: 0dp 0dp 0dp 9dp;
+			border: 1dp #FFFFFF57;
+			font-size: 20dp;
+			font-weight: 600;
+			color: #F2F4F5;
 		}
 
 		/* the remove is the chip's whole right end, top to bottom. */
 		.key-remove {
 			display: inline-block;
 			vertical-align: top;
-			margin-left: 6dp;
-			width: 30dp;
-			border-left: 1dp #FFFFFF12;
-			height: 30dp;
-			line-height: 30dp;
-			border-radius: 0dp 3dp 3dp 0dp;
+			width: 26dp;
+			height: 28dp;
+			line-height: 27dp;
 			text-align: center;
-			color: #868C96;
+			color: #9AA4AB;
 			transition: background-color color 0.12s quadratic-out;
 		}
 
 		.key-remove:hover {
-			background-color: #FF5C5C14;
-			color: #FF5C5C;
+			background-color: #FF5A5214;
+			color: #FF5A52;
+		}
+
+		.setting.selected .key-chip {
+			border-color: #0F131680;
+			color: #0F1316;
+		}
+
+		.setting.selected .key-remove {
+			color: #0F1316B3;
+		}
+
+		.setting.selected .key-other {
+			color: #B04A00;
 		}
 
 		/* what else the row's keys do, a line each with its Unbind there. */
@@ -86,48 +97,73 @@
 			align-items: center;
 			gap: 10dp;
 			margin-top: 4dp;
-			font-size: 13dp;
-			color: #FF9A4D;
+			font-size: 20dp;
+			color: #FFA850;
 		}
 
 		.key-more,
 		.key-none {
-			font-size: 13dp;
-			color: #868C96;
+			font-size: 20dp;
+			color: #9AA4AB;
 		}
 	</style>
 </head>
-<body template="p2sr-screen" held-key="tab" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
-	<div class="settings-page">
-		<div class="settings-nav" shared-part="">
-			<div class="screen-title settings-title">Settings</div>
-			<div class="settings-nav-list">
-				<div data-for="page : pages">
-					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>
-					<div class="nav-page" data-class-selected="page.index == nav_open" data-event-click="page(page.index)">{{ page.label }}</div>
-					<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.id != 'controls'">
-						<div data-if="page.id == 'controls'">
-							<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="section(0)">Key map</div>
-							<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="section(1)">Mouse</div>
-							<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="section(2)">Movement</div>
-							<div class="nav-section" data-class-selected="subsection == 3 &amp;&amp; !searching" data-event-click="section(3)">Custom actions</div>
+<body template="p2sr-screen" class="wide-page" held-key="tab" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
+	<!-- the picture and the header, as every page has them (settings_header.rml); the key map has a search of its own -->
+	<div class="backdrop settings-ground">
+		<div data-model="settings_frame">
+			<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
+			<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
+			<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-corner-right"/><div class="backdrop-corner-top"/></div>
+		</div>
+		<div class="settings-cover" data-class-hidden="!map_view || subsection != 0 || searching"/>
+	</div>
+	<div class="row spread screen-header">
+		<div class="row" style="gap: 16dp;">
+			<div class="button small back" data-event-click="close()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
+			<span class="screen-title">Settings</span>
+		</div>
+		<div class="screen-actions">
+			<span class="settings-version" data-model="settings_frame">{{ version }}</span>
+			<div class="search-box">
+				<input type="text" data-attrif-find-field="!map_view || subsection != 0 || searching" class="text-field search-field" data-attr-placeholder="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching ? 'Search all settings' : 'Search'" data-attr-value="query" data-attrif-leave-on-enter="chosen &gt;= 0" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<img class="search-icon" src="../../theme/icons/search.tga"/>
+				<span class="kbd reveal" data-class-hidden="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching">Ctrl+F</span>
+			</div>
+		</div>
+	</div>
+
+	<div class="row grow screen-body settings-page">
+		<div class="nav-stage stage" shared-part="">
+			<div class="settings-nav tilt-list">
+				<div class="settings-nav-list">
+					<div data-for="page : pages">
+						<div class="nav-group" data-if="page.group != ''"/>
+						<div class="nav-page" data-class-selected="page.index == nav_open &amp;&amp; !by_place" data-event-click="page(page.index)">{{ page.label }}</div>
+						<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.id != 'controls'">
+							<div data-if="page.id == 'controls'">
+								<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="section(0)">Key map</div>
+								<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="section(1)">Mouse</div>
+								<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="section(2)">Movement</div>
+								<div class="nav-section" data-class-selected="subsection == 3 &amp;&amp; !searching" data-event-click="section(3)">Custom actions</div>
+							</div>
+							<div data-if="page.id != 'controls'"><div class="nav-section nav-blank" data-for="blank : nav_blanks">&nbsp;</div></div>
 						</div>
-						<div data-if="page.id != 'controls'"><div class="nav-section nav-blank" data-for="blank : nav_blanks">&nbsp;</div></div>
 					</div>
+				</div>
+				<div class="nav-links">
+					<div class="nav-link swap" data-class-hidden="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching" data-class-selected="by_place" data-event-click="by_place()">Changed by place</div>
+					<div class="nav-link page-button" data-class-hidden="searching" data-event-click="restore()">Restore defaults</div>
 				</div>
 			</div>
 		</div>
 
-		<div class="settings-main">
-			<div class="settings-bar">
-				<input type="text" data-attrif-find-field="!map_view || subsection != 0 || searching" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-attrif-leave-on-enter="chosen &gt;= 0" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
-				<div class="button small swap" data-class-hidden="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching" data-class-primary="by_place" data-event-click="by_place()">Changed by place</div>
-				<div class="page-button" data-class-hidden="searching"><div class="button small" data-event-click="restore()">Restore defaults</div></div>
-				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
+		<div class="settings-main" data-class-full="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching" data-class-wide="!map_view || subsection != 0 || searching">
+			<div class="settings-bars">
 				<div class="bar-layer" data-model="settings"><template src="p2sr-value-bind"/></div>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
-					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
-					<div class="button compact" data-event-click="cancel()">Cancel</div>
+					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it.</span>
+					<div class="button compact" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
 				</div>
 				<div class="key-capture timed-bar undo-bar reveal" data-class-hidden="!undo_shown || capturing" data-class-flip="undo_flip">
 					<span class="key-capture-text">{{ undo_text }}</span>
@@ -151,26 +187,24 @@
 				<div class="swap" data-class-hidden="searching || map_view" data-for="row : rows" data-attr-spy-row="row.id"><template src="p2sr-option-row"/></div>
 
 				<!-- the settings, their sections counted on from the key map -->
-				<div class="list-row page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor &lt; 0 ? -1 : row.anchor + 1"><template src="p2sr-settings-row"/></div>
+				<div class="list-row page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor &lt; 0 ? -1 : row.anchor + 1" data-event-mousemove="row_hover(row.id)"><template src="p2sr-settings-row"/></div>
 				<div data-model="settings"><template src="p2sr-place-editor"/></div>
 
 				<div class="swap" spy-section="3" data-class-hidden="searching"><div data-model="custom_actions"><template src="p2sr-custom-actions"/></div></div>
 			</div>
 			</div>
 
-			<!-- the keys -->
-			<div class="swap" data-class-hidden="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching"><template src="p2sr-settings-hints"/></div>
-			<div class="swap" data-class-hidden="!map_view || subsection != 0 || searching">
-				<div class="hints settings-hints">
-					<span class="hint"><span class="kbd">Any key</span>Go to it</span>
-					<span class="hint"><span class="kbd">↑↓</span><span class="kbd">←→</span>Move</span>
-					<span class="hint"><span class="kbd">Enter</span>Pick an action</span>
-					<span class="hint"><span class="kbd">Del</span>Empty the key</span>
-					<span class="hint"><span class="kbd">Tab</span>Next place</span>
-					<span class="hint"><span class="kbd">Ctrl+Z</span>Undo</span>
-				</div>
+			<div class="hints map-hints swap" data-class-hidden="!map_view || subsection != 0 || searching">
+				<span class="hint"><span class="kbd">Any key</span>Go to it</span>
+				<span class="hint"><span class="kbd">↑↓</span><span class="kbd">←→</span>Move</span>
+				<span class="hint"><span class="kbd">Enter</span>Pick an action</span>
+				<span class="hint"><span class="kbd">Del</span>Empty the key</span>
+				<span class="hint"><span class="kbd">Tab</span>Next place</span>
+				<span class="hint"><span class="kbd">Ctrl+Z</span>Undo</span>
 			</div>
 		</div>
+
+		<div class="about-stage stage swap" data-class-hidden="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching"><template src="p2sr-settings-about"/></div>
 	</div>
 </body>
 </rml>
