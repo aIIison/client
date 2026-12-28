@@ -295,6 +295,13 @@ namespace p2sr::triggers {
 	// final time).
 	bool replayable_rule( const trigger_set_t& set, const rule_t& rule ) noexcept;
 
+	// which robot the player controls now, as rules name a robot and the game's state names the player and the partner.
+	// none counts as blue.
+	struct robot_source_t {
+		robot_t ( *m_robot )( void* context ){ };
+		void* m_context{ };
+	};
+
 	class Matcher {
 	public:
 		// generous: the biggest community set has about 20 rules.
@@ -304,13 +311,6 @@ namespace p2sr::triggers {
 		~Matcher( );
 		Matcher( const Matcher& )            = delete;
 		Matcher& operator=( const Matcher& ) = delete;
-
-		// which robot the player controls now, as rules name a robot and the game's state names the player and the
-		// partner. none counts as blue.
-		struct robot_source_t {
-			robot_t ( *m_robot )( void* context ){ };
-			void* m_context{ };
-		};
 
 		// listens to the engine's events; false when any listener couldn't be added.
 		bool install( Events& events, const listener_t& listener, const robot_source_t& robot = { } );

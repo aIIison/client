@@ -29,7 +29,7 @@ namespace p2sr {
 		const triggers::listener_t timer = triggers::timer_listener( m_client->run( ).m_timer );
 
 		// rules name a robot, so it needs to know whose the player's is.
-		triggers::Matcher::robot_source_t robot{ };
+		triggers::robot_source_t robot{ };
 		robot.m_robot   = engine_callback< &EngineBridge::robot >;
 		robot.m_context = m_client;
 
