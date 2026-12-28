@@ -4,7 +4,6 @@
 #include "modpacks/vpk.h"
 #include "render/ui_image.h"
 
-#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -25,6 +24,7 @@ namespace p2sr {
 		void start( const std::string& folder, std::uint32_t seed );
 
 		// the next one shows from now on, and the one after it is read. while that isn't there yet, the last one stays.
+		// a screen keeps the picture it has.
 		void next( );
 
 		// until the one being read is there, for the tests and the sandbox.
@@ -37,6 +37,10 @@ namespace p2sr {
 		void find( const std::string& folder, std::uint32_t seed );
 		void read( const std::string& folder );
 
+		// drops the pictures no screen has any more. the one a crossfade just replaced goes with the next picture, as a
+		// document may still name it.
+		void remove_unneeded( );
+
 		std::string                         m_folder;
 		std::vector< modpacks::vpk_file_t > m_files;
 		std::size_t                         m_next{ };
@@ -45,10 +49,9 @@ namespace p2sr {
 		image_t             m_picture;
 		std::atomic< bool > m_ready{ };
 
-		// the names of the pictures kept: a crossfade shows two, and a document may still name the one before them.
-		using name_t = char[ 32 ];
-		std::array< name_t, 3 > m_names{ };
-		std::uint32_t           m_count{ };
+		// the names of the pictures kept, and how many there have been.
+		std::vector< std::string > m_names;
+		std::uint32_t              m_count{ };
 
 		// last, so its thread ends before what it writes to.
 		JobQueue m_worker;

@@ -1,5 +1,6 @@
 #include "game_pictures.h"
 
+#include "chamber_backdrop.h"
 #include "files.h"
 #include "render/ui_images.h"
 
@@ -143,6 +144,14 @@ namespace p2sr {
 
 		// game thread.
 		char shown_source[ 48 ]{ };
+
+		// the one that shows now, or one a screen still has, behind another screen or closed.
+		bool needed( const std::string& name ) noexcept {
+			char source[ sizeof( shown_source ) ];
+			ui_image_source( name.c_str( ), source, sizeof( source ) );
+
+			return std::strcmp( source, shown_source ) == 0 || ChamberBackdrop::held_by_any( source );
+		}
 	}
 
 	const char* game_picture( ) noexcept {
@@ -200,16 +209,27 @@ namespace p2sr {
 		if( !m_ready.load( std::memory_order_acquire ) )
 			return;
 
-		// it takes the oldest one's place.
-		name_t& name = m_names[ m_count % m_names.size( ) ];
-		remove_ui_image( name );
+		char name[ 32 ];
 		std::snprintf( name, sizeof( name ), "menu-picture-%u", static_cast< unsigned >( ++m_count ) );
 
-		if( add_ui_image( name, std::move( m_picture ) ) )
+		if( add_ui_image( name, std::move( m_picture ) ) ) {
 			ui_image_source( name, shown_source, sizeof( shown_source ) );
+			m_names.push_back( name );
+		}
+
+		remove_unneeded( );
 
 		// the worker reads the one after it.
 		m_ready.store( false, std::memory_order_relaxed );
 		m_worker.post( [ this ] { read( m_folder ); } );
+	}
+
+	void GamePictures::remove_unneeded( ) {
+		const auto unneeded = std::partition( m_names.begin( ), m_names.end( ), &needed );
+
+		for( auto name = unneeded; name != m_names.end( ); ++name )
+			remove_ui_image( name->c_str( ) );
+
+		m_names.erase( unneeded, m_names.end( ) );
 	}
 }
