@@ -169,6 +169,30 @@ namespace p2sr::hud {
 		}
 	}
 
+	void Hud::update_warning( const game_state_t& state ) {
+		// only a partner on another machine can go silent.
+		const bool online = state.m_coop_role != coop_role_t::none && !state.m_splitscreen;
+		if( !online || state.m_demo_playback || !m_sources.m_warning ) {
+			end_warning( );
+			return;
+		}
+
+		if( m_clock < m_warning_check )
+			return;
+
+		// does it show?
+		m_warning_check = m_clock + warning_check_seconds;
+		if( m_sources.m_warning( m_sources.m_warning_context ) )
+			m_warning_until = m_clock + warning_hold_seconds;
+
+		m_registry.set_lowered( m_clock < m_warning_until );
+	}
+
+	void Hud::end_warning( ) {
+		m_warning_until = 0.0;
+		m_registry.set_lowered( false );
+	}
+
 	// a sample where the element shows no connection of its own.
 	// outside coop it shows too, saying it is for coop only, so its frame in
 	// the editor isn't empty.

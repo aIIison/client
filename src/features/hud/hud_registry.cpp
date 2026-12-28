@@ -14,6 +14,18 @@ namespace p2sr::hud {
 		// how far the playback bar (playback.rml) reaches past that margin.
 		constexpr float playback_lift{ 0.165f };
 
+		// how far the top right corner moves down from the game's connection warning, whose lines end 88 pixels below
+		// the screen's top at any resolution: past them from 540 pixels of height on, and still above the readouts.
+		constexpr float warning_drop{ 0.12f };
+
+		bool slides_up( const layout_t& place ) noexcept {
+			return anchor_y( place.m_anchor ) == 1.0f;
+		}
+
+		bool slides_down( const layout_t& place ) noexcept {
+			return place.m_anchor == anchor_t::top_right;
+		}
+
 		// a layout's older text in the config, by its name there.
 		setting_id_t old_text( Config& config, const std::string& name, const char* description ) {
 			setting_info_t info{ };
@@ -416,11 +428,13 @@ namespace p2sr::hud {
 		const float x  = anchor_x( layout.m_anchor );
 		const float y  = anchor_y( layout.m_anchor );
 
-		// one at the bottom edge moves up while the playback bar shows.
-		const float up = y == 1.0f ? playback_lift * m_lift_share : 0.0f;
+		// one at the bottom edge moves up while the playback bar shows, one in the top right corner down while the
+		// game's connection warning does.
+		const float up   = slides_up( layout ) ? playback_lift * m_lift.m_share : 0.0f;
+		const float down = slides_down( layout ) ? warning_drop * m_drop.m_share : 0.0f;
 		m_ui->set_hud_element_anchor( id, x, y );
 
-		m_ui->set_hud_element_position( id, screen_x( layout ), std::clamp( y + layout.m_y - up, 0.0f, 1.0f ) );
+		m_ui->set_hud_element_position( id, screen_x( layout ), std::clamp( y + layout.m_y - up + down, 0.0f, 1.0f ) );
 		m_ui->set_hud_element_visible( id, visible );
 		style( m_elements[ index ] );
 	}
@@ -522,21 +536,40 @@ namespace p2sr::hud {
 		if( m_switching && now >= m_switch_at )
 			apply( );
 
-		if( m_lifting )
-			step_lift( now );
+		if( sliding( ) )
+			step_slides( now );
 	}
 
-	// the lift's next step: only the elements at the bottom edge move, and
-	// nothing once it arrived.
-	void HudRegistry::step_lift( double now ) {
-		if( !m_lift_started ) {
-			m_lift_started = true;
-			m_lift.tween( m_lifted ? 1.0f : 0.0f, now );
+	void HudRegistry::slide_t::head( bool out ) noexcept {
+		if( out == m_out )
+			return;
+
+		m_out     = out;
+		m_moving  = true;
+		m_started = false;
+	}
+
+	void HudRegistry::slide_t::step( double now ) noexcept {
+		if( !m_started ) {
+			m_started = true;
+			m_tween.tween( m_out ? 1.0f : 0.0f, now );
 		}
 
-		// how far up they are now.
-		m_lift_share = m_lift.opacity( now );
-		m_lifting    = !m_lift.done( now );
+		m_share  = m_tween.opacity( now );
+		m_moving = !m_tween.done( now );
+	}
+
+	// the slides' next step: only the elements of the ones on their way
+	// move, and nothing once they arrived.
+	void HudRegistry::step_slides( double now ) {
+		const bool lifting  = m_lift.m_moving;
+		const bool lowering = m_drop.m_moving;
+
+		if( lifting )
+			m_lift.step( now );
+
+		if( lowering )
+			m_drop.step( now );
 
 		// a layout switch places every element itself when it ends.
 		if( !m_ui || m_switching )
@@ -544,7 +577,7 @@ namespace p2sr::hud {
 
 		for( entry_t& entry : m_elements ) {
 			const layout_t& place = entry.m_places[ static_cast< std::size_t >( m_layout ) ].m_layout;
-			if( anchor_y( place.m_anchor ) == 1.0f )
+			if( ( lifting && slides_up( place ) ) || ( lowering && slides_down( place ) ) )
 				apply( entry );
 		}
 	}
@@ -716,12 +749,11 @@ namespace p2sr::hud {
 	}
 
 	void HudRegistry::set_lifted( bool lifted ) {
-		if( lifted == m_lifted )
-			return;
+		m_lift.head( lifted );
+	}
 
-		m_lifted       = lifted;
-		m_lifting      = true;
-		m_lift_started = false;
+	void HudRegistry::set_lowered( bool lowered ) {
+		m_drop.head( lowered );
 	}
 
 	void HudRegistry::hold( const char* id, bool held ) {
