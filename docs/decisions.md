@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-28 · maintainer · The reset before a coop run may write each player's saved progress
+**Decision:** what makes sure that both players start an online full game run with their progress reset may write a
+player's saved coop progress on Steam, for example by each player's own client. A run never starts without a word while one
+player still has old progress.
+**Means:** this loosens the rule of 2026-12-26 ("The hub plays as in a real run when practising AMC") that the client never
+changes saved coop progress, for this reset alone: practice still never touches it. The fix needed no new way to write it.
+Start in the coop lobby asks when a player isn't reset, a reset counts only for the partner who was there, and a partner's
+client confirms only once its own game shows no finished map. Tests on a real account still never write it.
+[re/coop.md](re/coop.md), [#2147](https://github.com/aIIison/client/issues/2147).
+
 ### 2026-12-28 · maintainer · A chapter's start is chosen on its page
 **Decision:** what a chapter run starts with belongs to the chapter on the Full game screen, not to Settings: betsrighter
 for chapters 2 to 9, and the CFG (the crouch fly glitch) for chapter 9.

@@ -596,9 +596,9 @@ namespace p2sr::tests {
 			screen.cancel_reset( );
 
 			// Practice needs no reset.
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice } );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			const bool practice = screen.primary( ) && log.m_log == "start ";
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run } );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 
 			// Atlas again: the reset still counts, and the run starts at once.
 			copy_text( log.m_state.m_partner_name, "Atlas" );
