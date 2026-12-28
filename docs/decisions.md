@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-28 · maintainer · Open issues wait with nobody assigned
+**Decision:** for now, no open issue is held for anyone. Whoever wants one takes it.
+**Means:** new issues are filed `agent-ready` without an assignee, and the older ones lost theirs. An issue gets its
+assignee and `in-progress` only when somebody starts on it.
+
 ### 2026-12-28 · maintainer · A chapter's start is chosen on its page
 **Decision:** what a chapter run starts with belongs to the chapter on the Full game screen, not to Settings: betsrighter
 for chapters 2 to 9, and the CFG (the crouch fly glitch) for chapter 9.

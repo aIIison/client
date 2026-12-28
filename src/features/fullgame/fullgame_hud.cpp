@@ -149,17 +149,19 @@ namespace p2sr::fullgame {
 			push( "flash" );
 		}
 
-		// the layouts show it; while the timer is off, or a demo plays that
-		// isn't a fullgame run's, it has nothing to show.
+		// the layouts show it; while the timer is off, or a demo plays that isn't a fullgame run's, it has nothing to
+		// say. on a map that is no part of the category (single player's in coop) it would stand at zero.
 		const Timer&       timer = *m_timer;
-		const bool         shown = timer.enabled( ) && ( !playback || timer.watching( ) );
+		const bool         says  = timer.enabled( ) && ( !playback || timer.watching( ) );
+		const bool         shown = says && ( playback || timer.run_here( ) );
 		const std::int32_t held  = shown ? 0 : 1;
 		if( held != m_held && m_registry ) {
 			m_registry->hold( element_id, held != 0 );
 			m_held = held;
 		}
 
-		if( !shown )
+		// the HUD editor shows a held one too, so its texts stay right.
+		if( !says )
 			return;
 
 		// what changed since the last frame.

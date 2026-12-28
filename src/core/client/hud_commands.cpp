@@ -156,13 +156,21 @@ namespace p2sr {
 
 		// -- what the HUD shows --
 
+		// what the layout does with an element; held: it has it, but there is nothing for the element to show.
+		const char* element_state( const hud::HudRegistry& registry, std::size_t index ) {
+			if( !registry.visible( index ) )
+				return "hidden";
+
+			return registry.drawn( index ) ? "shown" : "held";
+		}
+
 		// p2sr_hud_layout: the layout the mode uses, the one shown, and each element in it
 		// (tests/game/hud_layouts.cfg).
 		void hud_layout_command( const sdk::CCommand& ) {
 			hud::Hud&               hud      = g_client.hud( ).m_hud;
 			const hud::HudRegistry& registry = hud.registry( );
 
-			// "id shown" or "id hidden" for each element, with commas between.
+			// "id shown", "id held" or "id hidden" for each element, with commas between.
 			std::string elements;
 
 			for( std::size_t index = 0; index < registry.count( ); ++index ) {
@@ -170,7 +178,8 @@ namespace p2sr {
 					elements += ", ";
 
 				elements += registry.element( index )->m_id;
-				elements += registry.visible( index ) ? " shown" : " hidden";
+				elements += " ";
+				elements += element_state( registry, index );
 			}
 
 			console_print( "[p2sr] hud layout: %s (showing %s%s): %s\n", hud::layout_name( hud.layout( ) ),
