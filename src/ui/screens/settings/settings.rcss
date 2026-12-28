@@ -216,6 +216,7 @@
 	font-size: 46dp;
 	font-weight: 600;
 	color: #F2F4F5;
+	word-break: break-word;
 }
 
 .about-text {
