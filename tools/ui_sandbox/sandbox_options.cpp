@@ -36,7 +36,7 @@ namespace p2sr::sandbox {
 		    "  --practice [partner [state] [orange]] [takeover [state]], --partner [needed|downloading|ready|missing], --demos, --workshop "
 		    "[empty|offline|download|voted|plain|white|delete|delete-game], "
 		    "--coop-lobby [screen], --session [practice] [place]\n"
-		    "  --pause [chambers|swap|swap-off|demo], --preflight, --chapter N, --gpu "
+		    "  --pause [chambers|swap|swap-off|hub|demo], --preflight, --chapter N, --gpu "
 		    "nvidia|amd [off|on|boost]\n"
 		    "  --loading [fullgame] [hung] [workshop FILE], --boot [stage], --switching [instant], --console [state], --chat [state], "
 		    "--toasts [one|long|stack]\n"
@@ -338,7 +338,7 @@ namespace p2sr::sandbox {
 			if( arguments.take_word( "chambers" ) )
 				options.m_pause_chambers = true;
 			else
-				arguments.take_one_of( { "swap", "swap-off", "demo" }, options.m_pause_state );
+				arguments.take_one_of( { "swap", "swap-off", "hub", "demo" }, options.m_pause_state );
 		}
 
 		void read_preflight( options_t& options, arguments_t& ) {

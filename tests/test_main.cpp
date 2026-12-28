@@ -150,6 +150,7 @@ namespace p2sr::tests {
 		    frontend_tests,
 		    livesplit_tests,
 		    pause_tests,
+		    pause_hub_tests,
 		    preflight_tests,
 		    loading_tests,
 		    coop_lobby_tests,

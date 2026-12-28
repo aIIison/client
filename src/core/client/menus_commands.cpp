@@ -305,6 +305,7 @@ namespace p2sr {
 			    { "exit", pause::entry_t::exit_to_menu },
 			    { "quit", pause::entry_t::quit },
 			    { "hud_layout", pause::entry_t::hud_layout },
+			    { "hub", pause::entry_t::go_to_hub },
 			};
 
 			for( const entry_name_t& entry : entries ) {
@@ -520,7 +521,7 @@ namespace p2sr {
 
 		// the pause menu and the console.
 		engine.add_word_command( "p2sr_pause", "Show the pause menu's state, or choose an entry of the open one",
-		                         "resume|restart|settings|exit|quit|hud_layout|mode|chamber <map>", &pause_command );
+		                         "resume|restart|settings|exit|quit|hud_layout|hub|mode|chamber <map>", &pause_command );
 
 		engine.add_word_command( "p2sr_console", "Show the client's console's state, or act on it",
 		                         "open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|"

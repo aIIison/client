@@ -219,6 +219,7 @@ namespace p2sr {
 		bool run_going( ) const;
 		bool load_chamber( const char* map );
 		bool load_picked_chamber( const char* map, const char* );
+		bool go_to_hub( );
 
 		// the screen the session's next map is picked on; null: in the menu itself.
 		const char* picker( ) const;

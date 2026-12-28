@@ -163,6 +163,7 @@ namespace p2sr::tests {
 	test_table_t frontend_tests( ) noexcept;
 	test_table_t livesplit_tests( ) noexcept;
 	test_table_t pause_tests( ) noexcept;
+	test_table_t pause_hub_tests( ) noexcept;
 	test_table_t preflight_tests( ) noexcept;
 	test_table_t loading_tests( ) noexcept;
 	test_table_t coop_lobby_tests( ) noexcept;

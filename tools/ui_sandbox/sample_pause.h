@@ -16,6 +16,7 @@
 // clang-format off
 // --pause swap:     an online coop chamber as the host of a partner on the client, with Swap host offered.
 // --pause swap-off: the same before the partner is in the map, greyed.
+// --pause hub:      a coop session out of challenge mode, with Go to hub and Swap host.
 // --pause demo:     over a demo, where Restart chamber and Select chamber are greyed.
 // --preflight:      the pre-run check opens at the start.
 // --badge <state>:  what the check lists; all, --preflight's default, has something on every line.
@@ -30,7 +31,7 @@ namespace p2sr::sandbox {
 
 		// badge: the --badge state the tag shows; preflight: the pre-run
 		// check opens over the menu.
-		// state: "swap", "swap-off", "demo" or "" (see above).
+		// state: "swap", "swap-off", "hub", "demo" or "" (see above).
 		bool start( const std::string& badge, bool preflight, bool invite = false, const std::string& state = { } );
 
 		// --session: the menu's entry opens this panel, and a click beside it closes it. before start( ).

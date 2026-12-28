@@ -7,6 +7,7 @@
 #include "find_or_add.h"
 #include "screen_input.h"
 #include "text.h"
+#include "workshop_map.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -17,8 +18,9 @@ namespace p2sr::pause {
 	namespace {
 		// the entries as the menu shows them, top to bottom.
 		constexpr entry_t shown[]{ entry_t::resume, entry_t::restart, entry_t::select_chamber,
-		                           entry_t::swap_host, entry_t::settings, entry_t::session_settings,
-		                           entry_t::hud_layout, entry_t::exit_to_menu, entry_t::quit };
+		                           entry_t::go_to_hub, entry_t::swap_host, entry_t::settings,
+		                           entry_t::session_settings, entry_t::hud_layout, entry_t::exit_to_menu,
+		                           entry_t::quit };
 		static_assert( std::size( shown ) == static_cast< std::size_t >( entry_t::count ),
 		               "every entry is shown once" );
 
@@ -123,6 +125,26 @@ namespace p2sr::pause {
 		return select == chamber_select_t::single_player && !cm::coop_map( map );
 	}
 
+	bool hub_offered( const game_state_t& state ) noexcept {
+		// is this a coop session that is played, out of challenge mode?
+		const bool coop = state.m_coop_role != coop_role_t::none && !state.m_demo_playback;
+		if( !coop || !state.m_map[ 0 ] || state.m_challenge_mode )
+			return false;
+
+		// "mp_coop_lobby_3", and the one from before Art Therapy.
+		const bool in_hub = starts_without_case( state.m_map, "mp_coop_lobby" );
+
+		return !in_hub && !workshop_map( state.m_map );
+	}
+
+	bool hub_open( const game_state_t& state, coop_lobby::coop_progress_t progress ) noexcept {
+		// split screen counts every map as finished.
+		if( state.m_splitscreen || std::strcmp( state.m_map, "mp_coop_start" ) != 0 )
+			return true;
+
+		return progress == coop_lobby::coop_progress_t::kept;
+	}
+
 	void build_view( const game_state_t& state, pause_view_t& view ) {
 		// the map, and what kind of session it is.
 		view = { };
@@ -138,6 +160,8 @@ namespace p2sr::pause {
 		view.m_select     = chamber_select( state );
 		view.m_can_select = state.m_map[ 0 ] && in_control;
 		copy_text( view.m_select_note, select_note( state ) );
+
+		view.m_hub_shown = hub_offered( state );
 	}
 
 	void apply_restart_plan( const game_state_t& state, const restart::reset_plan_t& plan, pause_view_t& view,
@@ -225,6 +249,8 @@ namespace p2sr::pause {
 		bind.value( "restart_run", m_view.m_restart_run );
 		bind.value( "can_select", m_view.m_can_select );
 		bind.value( "select_note", m_view.m_select_note );
+		bind.value( "hub_shown", m_view.m_hub_shown );
+		bind.value( "hub_open", m_view.m_hub_open );
 
 		// the chamber list.
 		bind.value( "picking", m_picking );
@@ -314,7 +340,7 @@ namespace p2sr::pause {
 		return m_open;
 	}
 
-	// the header, and what Restart and Select chamber can do in this session.
+	// the header, and what Restart, Select chamber and Go to hub can do in this session.
 	void PauseScreen::read_session( ) {
 		const pause_actions_t& actions = m_sources.m_actions;
 		m_view                         = { };
@@ -326,6 +352,12 @@ namespace p2sr::pause {
 			const bool instant = actions.m_instant && actions.m_instant( actions.m_context );
 			if( actions.m_restart_plan )
 				apply_restart_plan( *state, actions.m_restart_plan( actions.m_context ), m_view, instant );
+
+			auto progress = coop_lobby::coop_progress_t::unknown;
+			if( actions.m_progress )
+				progress = actions.m_progress( actions.m_context );
+
+			m_view.m_hub_open = hub_open( *state, progress );
 		}
 
 		// without the store or the client's load there is nothing to pick from.
@@ -356,7 +388,9 @@ namespace p2sr::pause {
 
 	void PauseScreen::publish( ) {
 		// the bottom line: the question, or the focused entry's note, which the chamber list shows itself.
-		if( m_confirm >= 0 )
+		if( m_confirm == static_cast< std::int32_t >( entry_t::go_to_hub ) )
+			copy_text( m_bottom_line, "Both go to the hub? What you did here is lost. Press it again to confirm" );
+		else if( m_confirm >= 0 )
 			copy_text( m_bottom_line, "Leave the run? Press it again to confirm" );
 		else
 			copy_text( m_bottom_line, m_picking ? paused_note : entry_note( focus( ) ) );
@@ -381,8 +415,8 @@ namespace p2sr::pause {
 		if( focus < 0 || focus > last_entry )
 			return;
 
-		// Swap host takes it only while it shows. a greyed entry takes it too: the bottom line says why it can't act.
-		if( static_cast< entry_t >( focus ) == entry_t::swap_host && !m_swap.m_shown )
+		// a greyed entry takes it too: the bottom line says why it can't act.
+		if( !shows( static_cast< entry_t >( focus ) ) )
 			return;
 
 		// another entry drops the question.
@@ -468,7 +502,7 @@ namespace p2sr::pause {
 		const pause_actions_t& actions = m_sources.m_actions;
 		void* const            context = actions.m_context;
 
-		// leaving a going run takes a second press.
+		// leaving a going run, or for the hub, takes a second press.
 		if( ask_first( entry ) )
 			return;
 
@@ -530,8 +564,26 @@ namespace p2sr::pause {
 		case entry_t::swap_host:
 			press_swap( );
 			break;
+		case entry_t::go_to_hub:
+			close( );
+
+			if( !actions.m_go_to_hub || !actions.m_go_to_hub( context ) )
+				notice( "Couldn't go to the hub" );
+
+			break;
 		default:
 			break;
+		}
+	}
+
+	bool PauseScreen::shows( entry_t entry ) const noexcept {
+		switch( entry ) {
+		case entry_t::swap_host:
+			return m_swap.m_shown;
+		case entry_t::go_to_hub:
+			return m_view.m_hub_shown;
+		default:
+			return true;
 		}
 	}
 
@@ -543,6 +595,8 @@ namespace p2sr::pause {
 			return m_view.m_can_select;
 		case entry_t::swap_host:
 			return m_swap.m_shown && m_swap.m_can_act;
+		case entry_t::go_to_hub:
+			return m_view.m_hub_shown && m_view.m_hub_open;
 		default:
 			return true;
 		}
@@ -557,6 +611,8 @@ namespace p2sr::pause {
 			note = m_view.m_select_note;
 		else if( entry == entry_t::swap_host )
 			note = m_swap.m_note;
+		else if( entry == entry_t::go_to_hub )
+			note = m_view.m_hub_open ? "You both leave for the hub" : "Finish the Calibration Course first";
 		else if( entry == entry_t::session_settings )
 			note = "Run options and in-play tools";
 
@@ -601,17 +657,18 @@ namespace p2sr::pause {
 			publish( );
 	}
 
-	// -- "Leave the run?" --
+	// -- "Leave the run?" and "Both go to the hub?" --
 
 	bool PauseScreen::ask_first( entry_t entry ) {
 		const pause_actions_t& actions  = m_sources.m_actions;
 		const auto             index    = static_cast< std::int32_t >( entry );
 		const bool             exits    = entry == entry_t::exit_to_menu || entry == entry_t::quit;
 		const bool             restarts = entry == entry_t::restart && m_view.m_can_restart;
+		const bool             to_hub   = entry == entry_t::go_to_hub && can_act( entry );
 
 		// the second press, or nothing to lose: the entry acts.
-		const bool asks = ( exits || restarts ) && m_confirm != index;
-		if( !asks || !run_going( actions ) ) {
+		const bool loses = to_hub || ( ( exits || restarts ) && run_going( actions ) );
+		if( !loses || m_confirm == index ) {
 			drop_question( );
 			return false;
 		}
