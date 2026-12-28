@@ -70,12 +70,12 @@ namespace p2sr::triggers {
 	}
 
 	std::size_t replay_splits( const trigger_set_t& set, const char* category, rows_t< replay_point_t > points,
-	                           split_t* splits, std::size_t capacity ) {
-		return replayable( set ) ? replay_splits( set, category, points, { }, splits, capacity ) : 0;
+	                           split_t* splits, std::size_t capacity, robot_t robot ) {
+		return replayable( set ) ? replay_splits( set, category, points, { }, splits, capacity, robot ) : 0;
 	}
 
 	std::size_t replay_splits( const trigger_set_t& set, const char* category, rows_t< replay_point_t > points,
-	                           rows_t< replay_event_t > events, split_t* splits, std::size_t capacity ) {
+	                           rows_t< replay_event_t > events, split_t* splits, std::size_t capacity, robot_t robot ) {
 		if( points.m_count == 0 || !splits || capacity == 0 )
 			return 0;
 
@@ -110,7 +110,7 @@ namespace p2sr::triggers {
 			// then where the player stood.
 			state.m_tick              = point.m_tick;
 			state.m_player.m_position = point.m_position;
-			matcher.on_state( state );
+			matcher.on_state( state, robot );
 		}
 
 		return collector.m_started ? collector.m_count : 0;
