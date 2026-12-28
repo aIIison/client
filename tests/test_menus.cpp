@@ -525,6 +525,56 @@ namespace p2sr::tests {
 			return opened && greyed && chapters && chapter && courses && edges && closed && resumable && left;
 		}
 
+		// is that chapter's page offering these setups?
+		bool offers( const fullgame::FullgameScreen& screen, bool betsrighter, bool fly ) {
+			return screen.view( ).m_offers_betsrighter == betsrighter && screen.view( ).m_offers_fly == fly;
+		}
+
+		// a chapter's setups are chosen on its page: which chapters offer which, the keys and the clicks, and the PB of
+		// the chosen variant.
+		bool test_fullgame_chapter_setups( ) {
+			fullgame_screen_t fixture;
+			if( !fixture.install( ) )
+				return false;
+
+			Config&            config      = fixture.m_config;
+			const setting_id_t betsrighter = config.add( { fullgame::betsrighter_setting, "client", "Fullgame", "", "",
+			                                               setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			const setting_id_t fly         = config.add( { fullgame::fly_setting, "client", "Fullgame", "", "",
+			                                               setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+
+			// chapter 1, the full game and coop have none: their keys change nothing.
+			fullgame::FullgameScreen& screen = fixture.m_screen;
+			bool                      none   = screen.open( );
+
+			for( const char* id : { "sp", "sp_ch1", "coop_c1" } ) {
+				config.set_text( fixture.m_category, id );
+				screen.open( );  // open already: shown again
+				screen.key( ui_key::f );
+				none = none && offers( screen, false, false ) && !screen.select_betsrighter( 0 ) &&
+				       !screen.select_fly( 0 );
+			}
+
+			// chapter 3 chooses betsrighter, with Tab or a click, and shows that variant's PB.
+			config.set_text( fixture.m_category, "sp_ch3" );
+			screen.open( );
+			const bool with = offers( screen, true, false ) && screen.view( ).m_betsrighter && !screen.view( ).m_has_pb;
+
+			screen.key( ui_key::tab );
+			const bool without = !config.toggle( betsrighter ) && !screen.view( ).m_betsrighter &&
+			                     screen.view( ).m_has_pb;
+			const bool clicked = screen.select_betsrighter( 1 ) && config.toggle( betsrighter );
+
+			// chapter 9 chooses both.
+			config.set_text( fixture.m_category, "sp_ch9" );
+			screen.open( );
+			const bool nine = offers( screen, true, true ) && config.toggle( fly );
+			screen.key( ui_key::f );
+			const bool grounded = !config.toggle( fly ) && !screen.view( ).m_fly && config.toggle( betsrighter );
+
+			return none && with && without && clicked && nine && grounded;
+		}
+
 		// speedrun.com for the Board tab: a board of 150 runs, and the requests it saw.
 		struct board_network_t {
 			std::atomic_int m_requests{ };
@@ -1324,6 +1374,7 @@ namespace p2sr::tests {
 		    { "fullgame menu starts", test_menu_starts },
 		    { "fullgame run saves", test_run_saves },
 		    { "fullgame screen", test_fullgame_screen },
+		    { "fullgame chapter setups page", test_fullgame_chapter_setups },
 		    { "fullgame screen whole board", test_fullgame_whole_board },
 		    { "fullgame stats", test_fullgame_stats },
 		    { "fullgame screen plays and practices", test_fullgame_play },

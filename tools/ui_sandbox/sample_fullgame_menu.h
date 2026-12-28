@@ -28,6 +28,7 @@ namespace p2sr::sandbox {
 		//   board: the Board tab on Cooperative: All Main Courses; board-sp: on Single Player (No SLA), with
 		//     speedrun.com's recorded answers from tests/fixtures/speedrun; board-download: a run's demos downloading.
 		//   board-long: a made-up Single Player board of long_board_runs runs, scrolled to its end.
+		//   a category's id, such as sp_ch9: that category's page.
 		// badge: the --badge state the tag shows; stats: "stats" gives the runs page its stats, "many" with 1000
 		// attempts; "livesplit", "livesplit-one", "livesplit-start" and "imported" the LiveSplit import; empty: none.
 		// clang-format on

@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-28 · maintainer · A chapter's start is chosen on its page
+**Decision:** what a chapter run starts with belongs to the chapter on the Full game screen, not to Settings: betsrighter
+for chapters 2 to 9, and the CFG (the crouch fly glitch) for chapter 9.
+**Means:** both rows left Settings, whose search still finds them and opens the Full game screen. They keep their setting
+names and stay on by default, so nothing changes for a player who chose before.
+[#2145](https://github.com/aIIison/client/issues/2145).
+
 ### 2026-12-28 · maintainer · beta.17 goes out before anyone has seen it on a Linux desktop
 **Decision:** the pre-release with the new look and the startup film doesn't wait for the look on a real Linux desktop, nor
 for the maintainer's own walk through the new screens. It is still a beta.

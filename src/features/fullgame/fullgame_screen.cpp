@@ -111,6 +111,10 @@ namespace p2sr::fullgame {
 		bind.value( "start", m_view.m_start );
 		bind.value( "has_start_note", m_view.m_has_start_note );
 		bind.value( "start_note", m_view.m_start_note );
+		bind.value( "offers_betsrighter", m_view.m_offers_betsrighter );
+		bind.value( "betsrighter", m_view.m_betsrighter );
+		bind.value( "offers_cfg", m_view.m_offers_fly );
+		bind.value( "cfg", m_view.m_fly );
 		bind.value( "has_continue", m_view.m_has_continue );
 		bind.value( "continue", m_view.m_continue );
 
@@ -150,6 +154,8 @@ namespace p2sr::fullgame {
 		bind.event< &FullgameScreen::select_group >( "group" );
 		bind.event< &FullgameScreen::select_category >( "category" );
 		bind.event< &FullgameScreen::select_start >( "start" );
+		bind.event< &FullgameScreen::select_betsrighter >( "choose_betsrighter" );
+		bind.event< &FullgameScreen::select_fly >( "choose_cfg" );
 		bind.event< &FullgameScreen::play >( "play" );
 		bind.event< &FullgameScreen::practice >( "practice" );
 		bind.event< &FullgameScreen::resume >( "resume" );
@@ -393,6 +399,26 @@ namespace p2sr::fullgame {
 		return false;
 	}
 
+	bool FullgameScreen::select_betsrighter( std::int32_t on ) {
+		return m_view.m_offers_betsrighter && choose_setup( betsrighter_setting, on != 0 );
+	}
+
+	bool FullgameScreen::select_fly( std::int32_t on ) {
+		return m_view.m_offers_fly && choose_setup( fly_setting, on != 0 );
+	}
+
+	bool FullgameScreen::choose_setup( const char* name, bool on ) {
+		const setting_id_t chosen = setting( name );
+		if( chosen == invalid_setting )
+			return false;
+
+		// kept as a setting, which the timer reads when the next run starts. the PBs are that choice's now.
+		m_sources.m_config->set_toggle( chosen, on );
+		refresh( );
+
+		return true;
+	}
+
 	// -- starting a run --
 
 	bool FullgameScreen::launch( bool practice ) {
@@ -514,11 +540,16 @@ namespace p2sr::fullgame {
 			resume( );
 			break;
 
-		// the next start.
+		// the next start, or the other way to start a chapter.
 		case ui_key::tab:
 			if( m_view.m_start_choice )
 				next_start( );
+			else
+				select_betsrighter( !m_view.m_betsrighter );
 
+			break;
+		case ui_key::f:
+			select_fly( !m_view.m_fly );
 			break;
 		case ui_key::escape:
 			// a download first, then the board, then the screen.

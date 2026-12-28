@@ -313,8 +313,10 @@ namespace p2sr::sandbox {
 		if( !add_runs( stats ) )
 			return false;
 
-		// the settings the screen reads.
+		// the settings the screen reads, on the category that was asked for.
 		add_settings( );
+		if( fullgame::find_category( stats.c_str( ), true ) )
+			m_config.set_text( m_config.find( fullgame::category_setting ), stats.c_str( ) );
 
 		// the made-up downloads, then open at the state asked for.
 		m_stage = stats;
@@ -363,6 +365,10 @@ namespace p2sr::sandbox {
 		                setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 		m_config.add( { fullgame::start_setting, "client", "Fullgame", "Single player start", "", setting_type_t::text,
 		                0.0, 0.0, 0.0, "container_ride" } );
+		m_config.add( { fullgame::betsrighter_setting, "client", "Fullgame", "Chapters start with betsrighter", "",
+		                setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+		m_config.add( { fullgame::fly_setting, "client", "Fullgame", "Chapter 9 starts with CFG", "",
+		                setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 		m_config.add( { speedrun::name_setting, "client", "Leaderboards", "Your speedrun.com name", "",
 		                setting_type_t::text, 0.0, 0.0, 0.0, "interloper" } );
 	}
