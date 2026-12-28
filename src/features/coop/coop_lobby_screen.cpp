@@ -506,9 +506,11 @@ namespace p2sr::coop_lobby {
 			return false;
 		}
 
-		// old progress is asked about first.
+		// old progress is asked about first. the question opens on the other side of the screen, so say so here.
 		if( start_needs_reset( ) ) {
 			ask_reset( true );
+			notice( "Not everyone's progress is reset yet. Reset it, or start anyway" );
+
 			return false;
 		}
 
