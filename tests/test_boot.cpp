@@ -250,6 +250,40 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// Linux: Steam's runtime goes right in front of the game, unless the command has one already.
+		bool test_boot_linux_runtime( ) {
+			const std::string script = "/s/common/SteamLinuxRuntime/steam-runtime/run.sh";
+			const std::string game   = "/s/common/Portal 2/portal2.sh";
+
+			// from the applications menu, and in Steam with its container turned off.
+			std::vector< std::string > command{ game, "-game", "portal2" };
+			if( !boot::lacks_steam_runtime( command ) )
+				return false;
+
+			boot::add_steam_runtime( command, script );
+			if( command != std::vector< std::string >{ script, game, "-game", "portal2" } )
+				return false;
+
+			command = { "/steam/reaper", "SteamLaunch", "--", game, "-steam" };
+			if( !boot::lacks_steam_runtime( command ) )
+				return false;
+
+			boot::add_steam_runtime( command, script );
+			if( command != std::vector< std::string >{ "/steam/reaper", "SteamLaunch", "--", script, game, "-steam" } )
+				return false;
+
+			// the script is there already, Steam's container is, and a command that never names the game.
+			for( const std::vector< std::string >& whole :
+			     { std::vector< std::string >{ script, game },
+			       std::vector< std::string >{ "/s/common/SteamLinuxRuntime_soldier/_v2-entry-point", "--", game },
+			       std::vector< std::string >{ "/tools/start_portal", "x" } } ) {
+				if( boot::lacks_steam_runtime( whole ) )
+					return false;
+			}
+
+			return true;
+		}
+
 		// Linux: Steam's container gets the client's two folders after those the player listed, each once.
 		bool test_boot_writable_folders( ) {
 			const std::string client = "/home/player/p2sr-client";
@@ -707,6 +741,7 @@ namespace p2sr::tests {
 		    { "boot_direct_start", test_boot_direct_start },
 		    { "boot_linux_command", test_boot_linux_command },
 		    { "boot_linux_game_part", test_boot_linux_game_part },
+		    { "boot_linux_runtime", test_boot_linux_runtime },
 		    { "boot_writable_folders", test_boot_writable_folders },
 		    { "boot_steam_files", test_boot_steam_files },
 		    { "boot_module_path", test_boot_module_path },

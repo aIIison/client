@@ -47,11 +47,13 @@ namespace p2sr::boot {
 			return file_exists( folder + "/portal2.sh" ) ? folder : std::string{ };
 		}
 
-		// the same in all of them, for running p2sr without %command%.
-		std::string find_game_in_steam( ) {
+		// every folder Steam may have games in: its own, and the libraries listed there.
+		std::vector< std::string > steam_libraries( ) {
 			const char* home = std::getenv( "HOME" );
 			if( !home || !home[ 0 ] )
 				return { };
+
+			std::vector< std::string > libraries;
 
 			for( const char* folder : os::steam_folders ) {
 				// a missing file reads as empty: no libraries but Steam's own folder.
@@ -59,14 +61,31 @@ namespace p2sr::boot {
 				std::string       folders;
 				read_file( root + "/steamapps/libraryfolders.vdf", folders );
 
-				std::vector< std::string > libraries = steam_library_folders( folders );
-				libraries.insert( libraries.begin( ), root );
+				const std::vector< std::string > listed = steam_library_folders( folders );
+				libraries.push_back( root );
+				libraries.insert( libraries.end( ), listed.begin( ), listed.end( ) );
+			}
 
-				for( const std::string& library : libraries ) {
-					const std::string game = game_in_library( library );
-					if( !game.empty( ) )
-						return game;
-				}
+			return libraries;
+		}
+
+		// for running p2sr without %command%.
+		std::string find_game_in_steam( ) {
+			for( const std::string& library : steam_libraries( ) ) {
+				const std::string game = game_in_library( library );
+				if( !game.empty( ) )
+					return game;
+			}
+
+			return { };
+		}
+
+		// the script that starts a program with Steam's libraries; empty when Steam hasn't installed them.
+		std::string find_steam_runtime( ) {
+			for( const std::string& library : steam_libraries( ) ) {
+				const std::string script = library + os::steam_runtime_tool + "/steam-runtime/run.sh";
+				if( file_exists( script ) )
+					return script;
 			}
 
 			return { };
@@ -147,6 +166,23 @@ namespace p2sr::boot {
 
 			add_default_switches( command, game_index );
 			return true;
+		}
+
+		// what this system lacks, the game takes from Steam's runtime, as in a start by Steam. one missing library would
+		// end the game at its start, another one silences the voice lines (docs/re/loader.md, "Outside of the container").
+		void give_steam_runtime( std::vector< std::string >& command ) {
+			const bool in_container = file_exists( "/run/pressure-vessel" );
+			if( in_container || !lacks_steam_runtime( command ) )
+				return;
+
+			const std::string script = find_steam_runtime( );
+			if( script.empty( ) ) {
+				write_log( "[p2sr] Steam Linux Runtime 1.0 isn't installed in Steam: the game has only this system's libraries" );
+				return;
+			}
+
+			add_steam_runtime( command, script );
+			write_log( "[p2sr] the game starts in Steam's runtime: %s", script.c_str( ) );
 		}
 
 		// Steam's container mounts the folder of a preloaded library read-only. for the core that is the client's
@@ -234,6 +270,8 @@ namespace p2sr::boot {
 
 			if( !complete_command( command ) )
 				return fail( "Portal 2 wasn't found. Install Portal 2 in Steam, then start P2SR Client again." );
+
+			give_steam_runtime( command );
 
 			// after a game with instant savestates, ask whether this one has them too.
 			const bool test_mode = !options.m_test_script.empty( );
