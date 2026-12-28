@@ -29,9 +29,9 @@ namespace p2sr {
 	}
 }
 
-// the update check and automatic updates: at every start a worker reads the releases and stages a newer signed one in
-// <client>/update/staged; the boot binary swaps it in at the next start (boot/boot_update.h). one that doesn't install
-// itself gets one quiet toast; a development build only offers the newest release.
+// the update check and automatic updates: every start swaps a newer signed release in under the startup film
+// (boot/boot_film.h). what takes too long there a worker stages while the game runs, for the next start
+// (boot/boot_update.h). one that doesn't install itself gets a quiet toast; a development build only offers the newest.
 namespace p2sr::update_check {
 	// where the releases are read: GitHub's API for the repo, newest first. the one place to change when
 	// releases move to a public endpoint; each release must carry "tag_name" (v1.2.3), "html_url" (the page the
@@ -145,6 +145,24 @@ namespace p2sr::update_check {
 	// pre-releases only when prereleases is set. package (may be null) names the asset to find. false when no
 	// release with a version tag is left.
 	bool parse_releases( const std::string& body, bool prereleases, const package_kind_t* package, release_t& out );
+
+	// -- the boot step's part --
+
+	// the Updates rows as settings.ini has them, and a scripted test's address and key (UpdateCheck, below): the boot step
+	// runs before there is a Config.
+	struct choices_t {
+		bool        m_check{ true };
+		bool        m_prereleases{ true };
+		bool        m_install{ true };
+		std::string m_test_url;
+		std::string m_test_key;
+	};
+
+	choices_t read_choices( const std::string& settings );
+
+	// asks for the newest release and keeps the answer, so that this start's check is told "not modified". blocking. false
+	// with the reason when there is none.
+	bool newest_release( const char* user_data, const check_options_t& options, release_t& release, std::string& problem );
 
 	// -- a development build's way back --
 

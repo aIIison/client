@@ -3,6 +3,7 @@
 #include "boot_log.h"
 #include "dialog.h"
 #include "loading/instant_launch.h"
+#include "splash.h"
 #include "user_data.h"
 
 namespace p2sr::boot {
@@ -23,6 +24,10 @@ namespace p2sr::boot {
 	}
 
 	void choose_instant_savestates( const std::string& folder, bool test_mode ) {
+		// an update went in behind the film that plays: the version before asked, and the answer stands.
+		if( os::splash_plays( ) && !game_restart::restarted( folder ) )
+			return;
+
 		const game_restart::launch_choice_t choice = game_restart::choose_at_boot(
 		    folder, test_mode, os::environment_variable( game_restart::test_answer_variable ), &ask );
 

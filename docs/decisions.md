@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-28 · maintainer · An update goes in while the startup film plays
+**Decision:** an update that came out since the last start is downloaded and installed while the startup film plays, and the
+player gets the new version in that same start. A line of text on the film says so, in the look of the one about instant
+savestates.
+**Means:** issue 2134. Every start waits for GitHub's answer first, a second at most. A download that takes over 30 seconds
+goes on during the game and is installed at the next start, as before. So does an update that brings another film.
+[releasing.md](releasing.md) has the details.
+
 ### 2026-12-28 · maintainer · The guide's pictures show the client itself
 **Decision:** the pictures of the wiki and the README are taken in the real client, with the maintainer's own account, and
 always of the newest screens. This replaces the rule that they come only from `ui_sandbox`.

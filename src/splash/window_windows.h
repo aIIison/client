@@ -63,6 +63,8 @@ namespace p2sr::splash {
 		void  draw( );
 		void  draw_picture( const picture_t& picture, float shown );
 		void  make_caption( IDCompositionVisual* all );
+		void  say( const std::string& text );
+		void  draw_text( );
 		void  place_caption( );
 		void  show_caption( float shown );
 		float opacity( double now ) const;
@@ -110,6 +112,7 @@ namespace p2sr::splash {
 		com_ptr< IDCompositionVisual >      m_caption;
 		com_ptr< IDCompositionEffectGroup > m_caption_look;
 		std::future< image_t >              m_caption_picture;  // as it is drawn
+		caption_time_t                      m_caption_time;
 		float                               m_caption_shown{ };
 
 		// the clock: when the first picture showed, and the last one that did.

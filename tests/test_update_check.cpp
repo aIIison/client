@@ -26,16 +26,19 @@ namespace p2sr::tests {
 	namespace {
 		using update_check::check;
 		using update_check::check_result_t;
+		using update_check::choices_t;
 		using update_check::compare_versions;
 		using update_check::dev_build;
 		using update_check::dev_install_t;
 		using update_check::linux_package;
+		using update_check::newest_release;
 		using update_check::offer;
 		using update_check::offers_t;
 		using update_check::package_for;
 		using update_check::parse_offers;
 		using update_check::parse_releases;
 		using update_check::parse_version;
+		using update_check::read_choices;
 		using update_check::read_offers;
 		using update_check::release_t;
 		using update_check::stage_release;
@@ -712,12 +715,53 @@ namespace p2sr::tests {
 			return passed;
 		}
 
+		// the boot step's own question: its answer is kept, so the check behind it is told "not modified", and has as much
+		// to say as without it.
+		bool test_boot_question( ) {
+			TempFolder      folder{ "update_boot_question" };
+			fake_releases_t releases;
+			releases.m_body = release_body( "v0.2.0" );
+			releases.m_etag = "\"one\"";
+
+			release_t      release;
+			std::string    problem;
+			check_result_t result;
+			const bool     asked = newest_release( folder.path( ), options( releases, "0.1.0", 1000 ), release, problem );
+			const bool     newer = asked && release.m_version == "0.2.0" && problem.empty( );
+
+			if( !( newer && check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) && result.m_notify &&
+			       result.m_state == update_state_t::newer && releases.m_not_modified == 1 ) )
+				return false;
+
+			// no answer: the reason, and nothing forgotten.
+			releases.m_offline = true;
+			return !newest_release( folder.path( ), options( releases, "0.1.0", 1001 ), release, problem ) &&
+			       !problem.empty( ) && check( folder.path( ), options( releases, "0.1.0", 1002 ), result ) &&
+			       result.m_latest == "0.2.0";
+		}
+
+		// the Updates rows as the boot step reads them: all on unless the file says otherwise.
+		bool test_boot_choices( ) {
+			const choices_t none = read_choices( "" );
+			const choices_t off  = read_choices( "version = 3\n\n[Updates]\nupdate_check = off\nupdate_prereleases = off\n"
+			                                      "update_install = off\n" );
+			const choices_t test = read_choices( "version = 3\n\nupdate_install = on\n"
+			                                     "update_check.test_url = \"http://127.0.0.1:80/releases\"\n"
+			                                     "update_check.test_key = \"ab12\"\n" );
+
+			return none.m_check && none.m_prereleases && none.m_install && none.m_test_url.empty( ) && !off.m_check &&
+			       !off.m_prereleases && !off.m_install && test.m_check && test.m_install &&
+			       test.m_test_url == "http://127.0.0.1:80/releases" && test.m_test_key == "ab12";
+		}
+
 		constexpr test_t tests[]{
 		    { "update check versions", &test_versions },
 		    { "update check releases answer", &test_parse_releases },
 		    { "update check every start", &test_every_start },
 		    { "update check etag", &test_etag },
 		    { "update check offline cache", &test_offline_cache },
+		    { "update boot question", &test_boot_question },
+		    { "update boot choices", &test_boot_choices },
 		    { "update check client side", &test_client_side },
 		    { "update dev offers", &test_dev_offers },
 		    { "update dev apply", &test_dev_apply },

@@ -187,6 +187,19 @@ namespace p2sr::tests {
 			       most > least + 0.3f && leaving > 0.4f && gone == 0.0f && hit == 0.0f;
 		}
 
+		// a text that is there from the film's 200th picture until its 500th.
+		float later_text_at( std::int32_t number ) {
+			return splash::caption_shown( { part_t::fall, number % 100, 100, 0, number }, { 200, 500 } );
+		}
+
+		// an update's text comes while the film plays, and goes softly when there is no update after all.
+		bool test_film_text_said( ) {
+			const bool comes = later_text_at( 100 ) == 0.0f && later_text_at( 215 ) == 0.0f && later_text_at( 230 ) > 0.0f;
+			const bool stays = later_text_at( 300 ) > 0.4f && later_text_at( 500 ) > 0.4f;
+
+			return comes && stays && later_text_at( 505 ) > 0.0f && later_text_at( 524 ) == 0.0f;
+		}
+
 		// it is as sharp as the window is large, with room for its shadow, and just isn't there without its font.
 		bool test_film_text_picture( ) {
 			const std::string font  = fixture_path( "../src/ui/theme/fonts/Inter-Medium.ttf" );
@@ -236,6 +249,7 @@ namespace p2sr::tests {
 		    { "startup film end", test_film_end },
 		    { "startup film clock", test_film_clock },
 		    { "startup film text", test_film_text },
+		    { "startup film text said later", test_film_text_said },
 		    { "startup film text picture", test_film_text_picture },
 		    { "startup film volume", test_film_volume },
 		    { "startup film master volume", test_film_master_volume },

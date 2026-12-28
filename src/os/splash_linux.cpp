@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -56,14 +57,13 @@ namespace p2sr::os {
 		}
 
 		// what the film answers; 0 without one, and before it is on screen.
-		std::int32_t ask( question_t question, std::uint32_t process = 0, int wait_ms = answer_ms ) {
+		std::int32_t ask( const message_t& message, int wait_ms = answer_ms ) {
 			const std::string film = environment_variable( film_variable );
 			if( film.empty( ) )
 				return 0;
 
 			const sockaddr_un address    = splash_message::address_of( film.c_str( ) );
 			const int         connection = make_socket( );
-			const message_t   message{ question, static_cast< std::int32_t >( process ) };
 			std::int32_t      answer{ };
 
 			// a film that is late still reads the question.
@@ -203,22 +203,29 @@ namespace p2sr::os {
 	}
 
 	bool splash_covers( ) {
-		return ask( question_t::covers ) != 0;
+		return ask( { question_t::covers } ) != 0;
 	}
 
 	void hand_over_splash( std::uint32_t process ) {
-		ask( question_t::game, process );
+		ask( { question_t::game, static_cast< std::int32_t >( process ) } );
+	}
+
+	bool say_on_splash( const std::string& text ) {
+		message_t message{ question_t::text };
+		std::snprintf( message.m_text, sizeof( message.m_text ), "%s", text.c_str( ) );
+
+		return ask( message ) != 0;
 	}
 
 	bool prepare_splash_end( ) {
-		return ask( question_t::nearly ) != 0;
+		return ask( { question_t::nearly } ) != 0;
 	}
 
 	float end_splash( ) {
-		return static_cast< float >( ask( question_t::ready, 0, ready_answer_ms ) ) / 1000.0f;
+		return static_cast< float >( ask( { question_t::ready }, ready_answer_ms ) ) / 1000.0f;
 	}
 
 	void close_splash( ) {
-		ask( question_t::close );
+		ask( { question_t::close } );
 	}
 }

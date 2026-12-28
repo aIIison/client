@@ -55,6 +55,7 @@ namespace p2sr::splash {
 
 		void         show( );
 		void         draw( );
+		void         say( const std::string& text );
 		void         draw_text( );
 		void         take_text( );
 		double       fade( double seconds ) const;
@@ -102,6 +103,7 @@ namespace p2sr::splash {
 		// the text, as it is drawn for a window of that height.
 		std::future< image_t > m_caption_picture;
 		int                    m_caption_window{ };
+		caption_time_t         m_caption_time;
 
 		// it fades out where it is in the way, and is off the screen while it is gone.
 		bool   m_wanted{ true };

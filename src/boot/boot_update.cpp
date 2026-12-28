@@ -19,6 +19,9 @@ namespace p2sr::boot {
 		// why this start couldn't install its update, for the core, when result.txt couldn't be written.
 		constexpr const char* result_variable{ "P2SR_UPDATE_RESULT" };
 
+		// the startup film's files. the program that plays them is beside p2sr.
+		constexpr const char* film_folder{ "splash" };
+
 		// one item the swap replaces, relative to the client folder.
 		struct entry_t {
 			std::string m_path;  // '/' separated: "ui", "p2sr.exe", "mods/livesplit"
@@ -68,13 +71,27 @@ namespace p2sr::boot {
 			return names;
 		}
 
+		// compared a piece at a time: the film has 70 MB.
+		bool same_file( const std::string& first, const std::string& second ) {
+			constexpr std::size_t piece{ 1024 * 1024 };
+			std::string           a, b;
+
+			for( std::size_t offset = 0;; offset += piece ) {
+				if( !read_file_part( first, offset, piece, a ) || !read_file_part( second, offset, piece, b ) || a != b )
+					return false;
+
+				if( a.size( ) < piece )
+					return true;
+			}
+		}
+
 		std::vector< entry_t > staged_entries( const std::string& client_folder ) {
 			const fs::path         staged = fs::u8path( staged_folder( client_folder ) );
 			std::vector< entry_t > entries;
 			std::error_code        error;
 
 			for( const std::string& name : sorted_names( staged ) ) {
-				if( installer_only( name ) )
+				if( installer_only( name ) || ( name == film_folder && keeps_film( client_folder ) ) )
 					continue;
 
 				if( merged_folder( name ) && fs::is_directory( staged / fs::u8path( name ), error ) ) {
@@ -292,6 +309,22 @@ namespace p2sr::boot {
 		// after the version's line.
 		const std::size_t end = text.find( '\n' );
 		return end != std::string::npos && trim( text.substr( end + 1 ) ) == "chosen";
+	}
+
+	bool keeps_film( const std::string& client_folder ) {
+		const fs::path                   installed = path_of( client_folder, film_folder );
+		const fs::path                   staged    = path_of( staged_folder( client_folder ), film_folder );
+		const std::vector< std::string > names     = sorted_names( staged );
+
+		// a package without a film replaces none.
+		if( names.empty( ) )
+			return true;
+
+		for( const std::string& name : names )
+			if( !same_file( path_text( staged / fs::u8path( name ) ), path_text( installed / fs::u8path( name ) ) ) )
+				return false;
+
+		return names == sorted_names( installed );
 	}
 
 	void discard_staged( const std::string& client_folder ) {

@@ -174,6 +174,8 @@ endif()
 add_executable(p2sr ${P2SR_BOOT_SOURCES})
 p2sr_configure_target(p2sr)
 set_target_properties(p2sr PROPERTIES OUTPUT_NAME p2sr)
+# an update's signature and its package (src/boot/boot_film.h).
+target_link_libraries(p2sr PRIVATE monocypher stb_image)
 if(MSVC)
   # the boot executable starts a GUI game; it must not open a console window.
   set_target_properties(p2sr PROPERTIES WIN32_EXECUTABLE ON)
@@ -185,7 +187,7 @@ if(MSVC)
   # the client's icon (res/p2sr.ico) on the executable.
   target_sources(p2sr PRIVATE src/boot/p2sr.rc)
 else()
-  target_link_libraries(p2sr PRIVATE ${CMAKE_DL_LIBS})
+  target_link_libraries(p2sr PRIVATE ${CMAKE_DL_LIBS} pthread)
 endif()
 
 # the startup film (src/splash/). whatever the system has to have for it is only this program's: p2sr starts without. on

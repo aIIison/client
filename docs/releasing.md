@@ -58,8 +58,8 @@ inside the Portal 2 install. The same `install.ps1` installs a build from the re
 
 ## How players get a release
 
-The client updates itself (#385, #1028, `features/update_check/`). At every start, on the
-leaderboard's network worker, it reads `update_check::releases_url` (GitHub's list of this
+The client updates itself (#385, #1028, `features/update_check/`). At every start it reads
+`update_check::releases_url` (GitHub's list of this
 repository's releases), sending only the `P2SR-Client/<version>` User-Agent, and takes the newest
 release by semver precedence that isn't a draft. Pre-releases count while *Settings > General >
 Updates > Test versions too* is on, which it is by default until there is a full release. The
@@ -71,10 +71,19 @@ request that fails (offline, or the 404 GitHub answers while the repository is p
 last answer and shows no toast. A development build (`0.0.0-dev…`) never asks, downloads or
 installs, and *Check for updates* turns all of it off.
 
+That happens twice, with the same code behind it:
+
+- **Under the startup film** (#2134, `boot/boot_film.h`): `p2sr` asks right after it started the film, waits a second at
+  most for the answer, and does steps 1 to 4 below before the core is loaded. A line of text on the film says so. The
+  new `p2sr` goes on under the same film, so the player gets the new version without another start. After 30 seconds, or
+  when anything fails, this version starts instead.
+- **While the game runs**, on the leaderboard's network worker: whatever the first one didn't get done. The update then
+  goes in at the next start.
+
 When the newest release is newer than the client and *Install by itself* is on (the
 default):
 
-1. **Download.** The same worker fetches `SHA256SUMS.txt.sig`, `SHA256SUMS.txt` and this OS's
+1. **Download.** The client fetches `SHA256SUMS.txt.sig`, `SHA256SUMS.txt` and this OS's
    package, only from the release's own asset URLs under
    `https://github.com/aIIison/client/releases/download/` (`os::http_get` follows GitHub's
    redirect to its asset host). Nothing runs per frame.
@@ -88,22 +97,24 @@ default):
    announced as before, never installed.
 3. **Staging.** The package is unpacked into `<client folder>/update/staged/` and marked with
    `update/staged.txt` last: its version, and a second line `chosen` when the player picked it on a
-   development build. The next start takes nothing without that mark. A toast says
+   development build. Nothing is installed without that mark. When a worker staged it during the game, a toast says
    "Update <version> downloaded: it installs the next time you start", and *Settings > General*
    says so too. Closing the game mid-download makes the next start try again.
-4. **Installing.** At the next start the boot binary (`boot/boot_update.h`) swaps the staged
+4. **Installing.** Behind the film, or at the next start, the boot binary (`boot/boot_update.h`) swaps the staged
    files in before it loads anything: each top-level item of the package replaces the client
    folder's item of that name (a whole folder at once), except `mods/`, `triggers/` and
    `viewsnaps/`, where each item inside replaces its namesake so the player's own files there stay
    (on Linux the client folder is also the user data folder). Old items move to
    `update/backup/` first, under a journal (`update/applying.txt`); any failure moves everything
-   back, and a start after a crash mid-swap puts the old files back first. The boot binary then
+   back, and a start after a crash mid-swap puts the old files back first. A film that plays holds the files in
+   `splash/` open, so files that are the same stay where they are; an update with another film waits for the next
+   start, where it goes in before the film. The boot binary then
    starts the new `p2sr` with the same command line (Windows: a child process it waits for,
    tied to it by a job object; Linux: `exec`), so the new boot step runs with the new core. The
    outcome goes into `update/result.txt`: the new client's toast says "Updated to version
    <version>.", or a toast says that it couldn't be installed, and *Settings > General* says why (it
    tries again at the next start). When the update folder can't be written, neither can `result.txt`:
-   the failure then goes to the core in the environment (`P2SR_UPDATE_RESULT`). The game is never
+   the failure then goes to the core in the environment (`P2SR_UPDATE_RESULT`). A running game is never
    restarted for the player, and the Portal 2 folder is never touched.
 
 With *Install by itself* off, a newer release shows one quiet toast per version and a
