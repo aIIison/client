@@ -421,6 +421,7 @@ add_executable(p2sr_tests
   tests/test_settings_session.cpp
   tests/test_custom_actions.cpp
   tests/test_sar_import.cpp
+  tests/test_sar_import_review.cpp
   tests/test_livesplit_import.cpp
   tests/test_viewsnaps.cpp
   tests/test_viewsnaps_routes.cpp

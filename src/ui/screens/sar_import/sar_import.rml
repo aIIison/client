@@ -21,7 +21,8 @@
 		a file through the system's file picker while can_pick (picking while
 		it is open). empty is true when nothing chosen would change; summary
 		counts the chosen changes or says why there are none, show_skipped()
-		opens what can't come over, problem says why the last pick or apply
+		opens what can't come over and counts skipped_jumps up, which scrolls
+		the list to it, problem says why the last pick or apply
 		failed. apply() applies the chosen lines and closes, close() closes
 		with nothing changed.
 	-->
@@ -209,6 +210,7 @@
 		</div>
 
 		<div class="column lines">
+			<scroll-spy data-attr-section="skipped_jumps == 0 ? -1 : 6" data-attr-serial="skipped_jumps"/>
 			<div class="empty-state swap" data-class-hidden="found">Nothing in this setup matches your search.</div>
 
 			<div class="column group">
@@ -271,7 +273,7 @@
 				</div>
 			</div>
 
-			<div class="column group swap" data-class-hidden="skipped.size == 0">
+			<div class="column group swap" spy-section="6" data-class-hidden="skipped.size == 0">
 				<div class="review-head" data-class-open="sections[6].open" data-class-focused="sections[6].focused" data-event-click="fold(6)">
 					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Skipped</span><span class="head-count" data-class-matched="sections[6].matched">{{ sections[6].count }}</span>
 				</div>

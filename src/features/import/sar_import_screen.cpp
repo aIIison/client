@@ -172,6 +172,7 @@ namespace p2sr::sar_import {
 		bind.value( "query", m_query );
 		bind.value( "summary", m_summary );
 		bind.value( "problem", m_problem );
+		bind.value( "skipped_jumps", m_skipped_jumps );
 
 		bind_events( bind );
 		return bind.m_bound;
@@ -216,6 +217,8 @@ namespace p2sr::sar_import {
 		m_query[ 0 ]   = '\0';
 		m_cursor       = { };
 		m_keyboard     = false;
+
+		m_skipped_jumps = 0;
 		m_left_out.clear( );
 		replan( );
 
@@ -371,6 +374,7 @@ namespace p2sr::sar_import {
 		m_section_open[ skipped ] = true;
 		m_cursor                  = { static_cast< std::int32_t >( skipped ), 0 };
 		m_keyboard                = true;
+		++m_skipped_jumps;
 		publish( );
 	}
 

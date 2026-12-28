@@ -282,8 +282,9 @@ namespace p2sr::sar_import {
 		std::array< review_section_t, section_count > m_sections{ };
 		std::size_t                                   m_section_rows{ section_count };
 		list_t                                        m_notes;
-		bool                                          m_empty{ true };  // nothing would change
-		bool                                          m_found{ true };  // the search finds something
+		bool                                          m_empty{ true };     // nothing would change
+		bool                                          m_found{ true };     // the search finds something
+		std::int32_t                                  m_skipped_jumps{ };  // Show skipped was pressed so often since open( )
 		bool                                          m_can_pick{ };
 		bool                                          m_picking{ };
 		char                                          m_query[ max_query ]{ };
