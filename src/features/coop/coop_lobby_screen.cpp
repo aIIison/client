@@ -138,6 +138,7 @@ namespace p2sr::coop_lobby {
 		bind.value( "reset_status", m_reset_status );
 		bind.value( "can_reset", m_can_reset );
 		bind.value( "confirm_reset", m_confirm_reset );
+		bind.value( "start_waits", m_start_waits );
 		bind.value( "resetting", m_resetting );
 		bind.value( "you_reset", m_you_reset );
 		bind.value( "partner_reset", m_partner_reset );
@@ -169,6 +170,7 @@ namespace p2sr::coop_lobby {
 		bind.event< &CoopLobbyScreen::leave >( "leave" );
 		bind.event< &CoopLobbyScreen::reset_progress >( "reset" );
 		bind.event< &CoopLobbyScreen::cancel_reset >( "cancel_reset" );
+		bind.event< &CoopLobbyScreen::start_anyway >( "start_anyway" );
 		bind.event< &CoopLobbyScreen::overlay_button >( "invite_overlay" );
 		bind.event< &CoopLobbyScreen::invite >( "invite" );
 		bind.event< &CoopLobbyScreen::toggle_star >( "star" );
@@ -482,7 +484,6 @@ namespace p2sr::coop_lobby {
 	}
 
 	bool CoopLobbyScreen::primary( ) {
-		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		if( !m_view.m_in_session || m_view.m_phase == static_cast< std::int32_t >( lobby_phase_t::failed ) )
 			return create_lobby( );
 
@@ -505,16 +506,45 @@ namespace p2sr::coop_lobby {
 			return false;
 		}
 
-		// start it.
+		// old progress is asked about first. the question opens on the other side of the screen, so say so here.
+		if( start_needs_reset( ) ) {
+			ask_reset( true );
+			notice( "Not everyone's progress is reset yet. Reset it, or start anyway" );
+
+			return false;
+		}
+
+		return start( );
+	}
+
+	bool CoopLobbyScreen::start_anyway( ) {
+		if( !m_confirm_reset || !m_start_waits || !m_view.m_can_start )
+			return false;
+
+		cancel_reset( );
+		return start( );
+	}
+
+	// starts the session, and says what isn't known of the players' progress.
+	bool CoopLobbyScreen::start( ) {
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		if( !actions.m_start || !actions.m_start( actions.m_context ) ) {
+			char text[ 64 ];
 			std::snprintf( text, sizeof( text ), "The %s couldn't start", what( ) );
 			notice( text );
 
 			return false;
 		}
 
-		// it starts anyway: practice needs no reset, an online run does.
-		if( m_view.m_campaign && m_can_reset && m_reset.you( ) != reset_mark_t::reset )
+		// a chamber or a workshop map needs no reset.
+		if( !m_view.m_campaign || !m_can_reset )
+			return true;
+
+		// a stock partner can't confirm, so their part stays open after every reset.
+		const reset_mark_t partner = partner_mark( );
+		if( m_reset.you( ) == reset_mark_t::reset && partner == reset_mark_t::unconfirmed )
+			notice( "Couldn't confirm your partner's reset. Ask them to check their progress" );
+		else if( m_reset.you( ) != reset_mark_t::reset || partner != reset_mark_t::reset )
 			notice( "Started without a confirmed progress reset. Online coop runs need a reset first" );
 
 		return true;

@@ -188,9 +188,10 @@ namespace p2sr::coop_lobby {
 		// with a notice.
 		bool switch_mode( );
 
-		// the primary button: create the lobby, or start it. a campaign run without a progress reset says
-		// so, and starts.
+		// the primary button: create the lobby, or start it. a full game run asks first while a player's progress isn't
+		// reset (confirming( )): start_anyway( ) goes on without the reset. any other campaign session starts and says so.
 		bool primary( );
+		bool start_anyway( );
 
 		// a workshop map: split screen without a partner, and for a guest getting the map and taking that back.
 		bool play_solo( );
@@ -213,8 +214,9 @@ namespace p2sr::coop_lobby {
 			return m_confirm_reset;
 		}
 
-		// the coop link: a P2SR host reset this guest's progress.
-		void reset_by_host( );
+		// the coop link: a P2SR host reset this guest's progress. true when the game shows it as cleared, which is what
+		// the host may be told.
+		bool reset_by_host( );
 
 		// back to the lobby when the partner is gone (partner_return.h): how long it waits for the menu
 		// before it gives up.
@@ -329,6 +331,7 @@ namespace p2sr::coop_lobby {
 
 		// its keys and buttons.
 		bool create_lobby( );
+		bool start( );
 		void pick_mode( std::int32_t mode );
 		void overlay_button( );
 		void refresh_button( );
@@ -372,6 +375,11 @@ namespace p2sr::coop_lobby {
 		void finish_reset( );
 		void reinvite( );
 		void build_reset_status( );
+
+		// the question before a reset; before_start: Start asked it, so it offers to start anyway.
+		void         ask_reset( bool before_start );
+		reset_mark_t partner_mark( ) const noexcept;
+		bool         start_needs_reset( ) const noexcept;
 
 		std::atomic_bool m_enabled{ true };
 
@@ -428,6 +436,7 @@ namespace p2sr::coop_lobby {
 		char         m_reset_status[ 112 ]{ };
 		bool         m_can_reset{ };      // Reset progress acts
 		bool         m_confirm_reset{ };  // it was pressed once and asks
+		bool         m_start_waits{ };    // Start asked, and waits for the answer
 		bool         m_resetting{ };
 		bool         m_you_reset{ };
 		std::int32_t m_partner_reset{ };  // reset_mark_t

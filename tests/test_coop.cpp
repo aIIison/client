@@ -652,6 +652,11 @@ namespace p2sr::tests {
 			const bool answer  = host.m_link.reset_confirmed( 1 ) && !host.m_link.reset_confirmed( 2 ) &&
 			                    !guest.m_link.reset_confirmed( 1 );
 
+			// a guest whose game still shows old progress takes the line and doesn't confirm it.
+			guest.m_cleared = false;
+			const bool kept = host.m_link.send_reset( 3 ) && pair.deliver( 1 ) && guest.m_resets == 2 &&
+			                  !host.m_link.reset_confirmed( 3 );
+
 			// a guest never sends one, and a host's line reaches no host.
 			const bool one_way =
 			    !guest.m_link.send_reset( 1 ) &&
@@ -670,7 +675,7 @@ namespace p2sr::tests {
 			                    !stock.m_host.m_link.reset_confirmed( 1 ) &&
 			                    !stock.deliver_text( "reset_progress 7 1" ) && stock.m_guest.m_resets == 0;
 
-			return formatted && sent && waiting && taken && answer && one_way && silent;
+			return formatted && sent && waiting && taken && answer && kept && one_way && silent;
 		}
 
 		// the guest's synced final time is the official one: recorded coop board times (centiseconds) show

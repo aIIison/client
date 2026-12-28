@@ -26,9 +26,7 @@ namespace p2sr::coop_lobby {
 
 		// it locks everyone's progress for good: the first press only asks.
 		if( !m_confirm_reset ) {
-			m_confirm_reset = true;
-			publish( );
-
+			ask_reset( false );
 			return false;
 		}
 
@@ -108,6 +106,12 @@ namespace p2sr::coop_lobby {
 		return true;
 	}
 
+	void CoopLobbyScreen::ask_reset( bool before_start ) {
+		m_confirm_reset = true;
+		m_start_waits   = before_start;
+		publish( );
+	}
+
 	void CoopLobbyScreen::cancel_reset( ) {
 		if( !m_confirm_reset )
 			return;
@@ -116,9 +120,37 @@ namespace p2sr::coop_lobby {
 		publish( );
 	}
 
-	void CoopLobbyScreen::reset_by_host( ) {
-		m_reset.reset_by_host( );
+	bool CoopLobbyScreen::reset_by_host( ) {
+		const coop_lobby_actions_t& actions  = m_sources.m_actions;
+		const lobby_state_t*        lobby    = state( );
+		const coop_progress_t       progress = actions.m_progress ? actions.m_progress( actions.m_context )
+		                                                          : coop_progress_t::unknown;
+
+		// the host is the partner it was reset with.
+		copy_text( m_reset_partner, lobby ? lobby->m_partner_name : "" );
+		m_reset.reset_by_host( progress );
 		refresh( );
+
+		return progress == coop_progress_t::cleared;
+	}
+
+	// a reset counts only for the partner who was there: another one brings their own progress.
+	reset_mark_t CoopLobbyScreen::partner_mark( ) const noexcept {
+		if( m_view.m_has_partner && std::strcmp( m_view.m_partner, m_reset_partner ) != 0 )
+			return reset_mark_t::none;
+
+		return m_reset.partner( );
+	}
+
+	// a full game run in the run mode needs both players' progress reset. a lobby without the run's name goes on with a
+	// run that is under way, or plays a single map.
+	bool CoopLobbyScreen::start_needs_reset( ) const noexcept {
+		const bool full_run = m_view.m_campaign && m_campaign_name[ 0 ] && m_mode == 0;
+		if( !full_run || !m_can_reset )
+			return false;
+
+		const auto old_progress = []( reset_mark_t mark ) { return mark == reset_mark_t::none || mark == reset_mark_t::kept; };
+		return old_progress( m_reset.you( ) ) || old_progress( partner_mark( ) );
 	}
 
 	// only while a reset pass runs.
@@ -219,13 +251,13 @@ namespace p2sr::coop_lobby {
 		// how far it is, for each player.
 		m_resetting     = m_reset.active( );
 		m_you_reset     = m_reset.you( ) == reset_mark_t::reset;
-		m_partner_reset = static_cast< std::int32_t >( m_reset.partner( ) );
+		m_partner_reset = static_cast< std::int32_t >( partner_mark( ) );
 
 		// may this player reset now?
 		const bool starting = m_view.m_phase == static_cast< std::int32_t >( lobby_phase_t::game );
 		const bool can_act  = m_view.m_campaign && !guest && !starting && !m_resetting;
 		m_can_reset         = can_act && actions.m_command && actions.m_leave_map;
-		copy_text( m_reset_status, reset_status_text( m_resetting, m_reset.you( ), m_reset.partner( ), guest ) );
+		copy_text( m_reset_status, reset_status_text( m_resetting, m_reset.you( ), partner_mark( ), guest ) );
 
 		// the question goes when the step can't act any more (a guest now, a pass running).
 		if( !m_can_reset && !hosting_map( ) )

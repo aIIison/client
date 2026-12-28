@@ -1267,6 +1267,22 @@ nothing can answer it is the lobby's old times: 1 s for a stock partner or value
 read or don't change (a session that refuses stats), 12 s for a partner on the client. Restart
 then starts the course; a level end before that drops the start.
 
+### Whose progress a reset reaches (#2147)
+
+A player's hub showed one robot's levels empty and the other's complete. The reset itself reaches both: with two games on
+one computer (Windows, `tests/game/coop_reset_partner_host.cfg`) the host's `IsPlayerLevelComplete` went from true to false
+for both players, and the guest's game got a `write_stats` with 0 for all of its maps. The cause was around it:
+
+- **Alone it reaches only the host.** With nobody in the lobby it runs in a splitscreen game of its own. A partner who
+  joined later kept their progress, and Start looked at the host's mark alone, so it said nothing. Now Start asks while either
+  player isn't reset, and the partner's mark counts only for the partner who was there (by name).
+- **A guest confirmed without looking.** It answered the link's line whether or not its game had taken the values. Without a
+  match session, or with the session's cheat mark, the game refuses them ("Cheats and stats" above). Now it answers only when
+  `maps_complete` is 0; otherwise the host says that it couldn't confirm the partner's reset.
+
+A client that clears its own progress would go through the same refusal, so it would add nothing.
+**Not seen in a game:** a guest that takes the values and confirms, as that resets a real account.
+
 ### Coop dialogue flags (#1343)
 
 The moderators asked that both reset paths (the lobby's Reset progress and a coop run's Restart)
