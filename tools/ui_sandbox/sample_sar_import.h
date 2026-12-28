@@ -17,9 +17,9 @@ namespace p2sr::sandbox {
 		SampleSarImport( const SampleSarImport& )            = delete;
 		SampleSarImport& operator=( const SampleSarImport& ) = delete;
 
-		// the settings screen and the game options pages are installed already; this opens the review over srconfigs
-		// (the tests' copy of it) and a big hand-made setup. empty: reads an empty folder; expanded: opens every file
-		// and section; off: switches a few lines off; search: searches for query.
+		// with the settings screen and the game options pages installed: opens the review over srconfigs (the tests'
+		// copy) and a big hand-made setup, or over an empty folder or a file that changes nothing (empty, nothing).
+		// expanded opens every file and section, off switches a few lines off, search searches for query.
 		bool start( const std::string& state, const std::string& query );
 
 	private:

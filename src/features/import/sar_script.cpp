@@ -5,6 +5,7 @@
 #include "sar_tables.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace p2sr::sar_import {
@@ -72,6 +73,13 @@ namespace p2sr::sar_import {
 
 			for( const condition_node_t& child : node.m_children )
 				cvar_names( child, names );
+		}
+	}
+
+	namespace {
+		std::string without_returns( std::string text ) {
+			text.erase( std::remove( text.begin( ), text.end( ), '\r' ), text.end( ) );
+			return text;
 		}
 	}
 
@@ -193,6 +201,24 @@ namespace p2sr::sar_import {
 		return effects;
 	}
 
+	// a player may have unpacked srconfigs next to its folder too: the same file there, whatever its line ends.
+	bool Interpreter::copied_from_srconfigs( const std::string& file, const std::string& text ) const {
+		std::string original;
+		if( srconfigs_file( file ) || !m_reader.m_read( m_reader.m_context, "srconfigs/" + file, original ) )
+			return false;
+
+		return without_returns( original ) == without_returns( text );
+	}
+
+	bool Interpreter::read_already( const std::string& file ) const {
+		for( const file_read_t& read : m_script.m_files ) {
+			if( equal_without_case( read.m_name, file.c_str( ) ) )
+				return true;
+		}
+
+		return false;
+	}
+
 	void Interpreter::run_file( const std::string& name, const frame_t& frame, bool optional ) {
 		const std::string file = cfg_name( name );
 		const std::string key  = lowercase( file );
@@ -212,26 +238,28 @@ namespace p2sr::sar_import {
 		// read it, and note it once.
 		std::string text;
 		const bool  found = m_reader.m_read && m_reader.m_read( m_reader.m_context, file, text );
-		bool        seen  = false;
+		const bool  copy  = found && copied_from_srconfigs( file, text );
 
-		for( const file_read_t& read : m_script.m_files )
-			seen = seen || lowercase( read.m_name ) == key;
-
-		if( !seen && ( found || !optional ) )
-			m_script.m_files.push_back( { file, found, srconfigs_file( file ), frame.m_origin.m_file } );
+		if( !read_already( file ) && ( found || !optional ) )
+			m_script.m_files.push_back( { file, found, srconfigs_file( file ), frame.m_origin.m_file, copy } );
 
 		if( !found )
 			return;
 
+		// a copy run after the original would only put the player's own svars back to srconfigs' defaults.
+		if( copy && read_already( "srconfigs/" + file ) )
+			return;
+
 		// run its lines.
-		m_script.m_srconfigs = m_script.m_srconfigs || srconfigs_file( file );
+		const bool srconfigs = copy || srconfigs_file( file );
+		m_script.m_srconfigs = m_script.m_srconfigs || srconfigs;
 		m_running.push_back( key );
 
 		for( const cfg_command_t& command : split_cfg( text ) ) {
 			frame_t inner;
 			inner.m_origin    = { file, command.m_line };
 			inner.m_sar       = frame.m_sar;
-			inner.m_srconfigs = srconfigs_file( file );
+			inner.m_srconfigs = srconfigs;
 			inner.m_depth     = frame.m_depth + 1;
 			run( command.m_words, inner );
 		}
@@ -477,8 +505,10 @@ namespace p2sr::sar_import {
 			// a trigger set's hookup goes with its set.
 			if( words.size( ) == 5 && lowercase( words[ 1 ] ) == "cond" &&
 			    lowercase( words[ 3 ] ) == "sar_speedrun_category" ) {
-				if( !shipped_triggers( frame ) )
+				if( !shipped_triggers( frame ) ) {
 					m_script.m_triggers += "sar_on_load " + join_cfg_words( words, 1 ) + "\n";
+					m_script.m_trigger_files.insert( frame.m_origin.m_file );
+				}
 
 				return true;
 			}
@@ -511,6 +541,7 @@ namespace p2sr::sar_import {
 				return true;
 
 			m_script.m_triggers += join_cfg_words( words ) + "\n";
+			m_script.m_trigger_files.insert( frame.m_origin.m_file );
 			return true;
 		}
 

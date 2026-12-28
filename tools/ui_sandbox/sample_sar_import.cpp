@@ -16,14 +16,14 @@ namespace p2sr::sandbox {
 
 		// the sample's cfg folder, in the system's temp folder so a sandbox
 		// run never leaves files in the folder it was started from.
-		std::string sample_folder( bool empty ) {
+		std::string sample_folder( const std::string& name ) {
 			std::error_code error;
 			fs::path        temp = fs::temp_directory_path( error );
 
 			if( error )
 				temp = ".";
 
-			return ( temp / "p2sr-sandbox" / ( empty ? "sar import empty" : "sar import" ) ).u8string( );
+			return ( temp / "p2sr-sandbox" / name ).u8string( );
 		}
 
 		bool write_cfg( const std::string& folder, const char* name, const char* text ) {
@@ -143,6 +143,11 @@ namespace p2sr::sandbox {
 		                              "bind f5 \"saveload route\"\n"
 		                              "sv_cheats 1\n" };
 
+		// what the client has on already, and what it can't take over.
+		constexpr const char* nothing_new{ "sar_autorecord 1\n"
+		                                   "sar_on_flags \"say gg\"\n"
+		                                   "sar_hud_bg 1\n" };
+
 		bool write_sample_cfgs( const std::string& folder ) {
 			// one file per thing the import reads.
 			const std::pair< const char*, const char* > files[]{
@@ -171,17 +176,22 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleSarImport::start( const std::string& state, const std::string& query ) {
-		// a made-up game folder with its cfgs, empty for the empty state.
-		const bool empty = state == "empty";
-		m_folder         = sample_folder( empty );
+		// a made-up game folder: empty, with one file that changes nothing, or with a whole setup.
+		const bool empty   = state == "empty";
+		const bool nothing = state == "nothing";
+		m_folder           = sample_folder( empty || nothing ? "sar import " + state : "sar import" );
 		std::error_code error;
 		fs::create_directories( fs::u8path( m_folder ), error );
 
-		if( !empty && !write_sample_cfgs( m_folder ) )
+		if( nothing && !write_cfg( m_folder, "autoexec.cfg", nothing_new ) )
 			return false;
 
-		// both kinds, unless the state is empty.
-		if( !empty && !copy_srconfigs( m_folder ) )
+		// a whole setup is hand-made files and srconfigs.
+		const bool whole = !empty && !nothing;
+		if( whole && !write_sample_cfgs( m_folder ) )
+			return false;
+
+		if( whole && !copy_srconfigs( m_folder ) )
 			std::printf( "srconfigs isn't next to the sandbox's sources; the review shows the hand-made files only\n" );
 
 		if( !open_review( ) )

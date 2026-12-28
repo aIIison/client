@@ -166,7 +166,7 @@ namespace p2sr::sandbox {
 			options.m_settings         = true;
 			options.m_settings_section = "Import";
 
-			if( !arguments.take_one_of( { "empty", "expanded", "off", "search" }, options.m_sar_import_state ) )
+			if( !arguments.take_one_of( { "empty", "nothing", "expanded", "off", "search" }, options.m_sar_import_state ) )
 				return;
 
 			if( options.m_sar_import_state == "search" && arguments.more( ) )

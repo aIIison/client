@@ -534,6 +534,7 @@ namespace p2sr::coop_lobby {
 			return false;
 		}
 
+		// a chamber or a workshop map needs no reset.
 		if( !m_view.m_campaign || !m_can_reset )
 			return true;
 

@@ -420,6 +420,56 @@ namespace p2sr::tests {
 			return first_run && second_run && options;
 		}
 
+		// loads the map: does the fullgame element draw there?
+		bool draws_on( fullgame_rig_t& rig, const hud::HudRegistry& registry, const char* map ) {
+			rig.load( map, 0 );
+			return registry.drawn( fullgame_element( registry ) );
+		}
+
+		// the element on each kind of map, for the category: only where its run could go on, or while one is going.
+		bool test_fullgame_hud_maps( ) {
+			fullgame_rig_t        rig;
+			Ui                    ui;
+			hud::HudRegistry      registry;
+			fullgame::FullgameHud element;
+
+			if( !rig.install( nullptr ) )
+				return false;
+
+			registry.install( ui, nullptr );
+			registry.select( hud::layout_id_t::fullgame, 0.0, false );
+
+			if( !element.install( ui, rig.m_events, registry, rig.m_timer ) )
+				return false;
+
+			// Single Player: not on a coop or workshop map.
+			const bool single = draws_on( rig, registry, "sp_a1_intro1" ) && !draws_on( rig, registry, "mp_coop_doors" ) &&
+			                    !draws_on( rig, registry, "workshop/1/a_map" );
+
+			// a coop category there, and none of single player's maps then.
+			rig.m_timer.set_category( "coop_amc", false );
+			const bool coop = draws_on( rig, registry, "mp_coop_doors" ) && !draws_on( rig, registry, "sp_a1_intro1" );
+
+			// a chamber in challenge mode is no part of a run.
+			rig.m_timer.set_category( "sp", false );
+			rig.m_state.m_challenge_mode = true;
+			const bool chamber           = !draws_on( rig, registry, "sp_a1_intro1" );
+			rig.m_state.m_challenge_mode = false;
+
+			// a run that is going shows its time everywhere.
+			rig.load( "sp_a1_intro1", 0 );
+			rig.input( "camera_intro", "TeleportToView", "", 10 );
+			const bool going = draws_on( rig, registry, "mp_coop_doors" );
+
+			element.remove( );
+			registry.remove( );
+
+			if( !( single && coop && chamber && going ) )
+				std::printf( "  single=%d coop=%d chamber=%d going=%d\n", single, coop, chamber, going );
+
+			return single && coop && chamber && going;
+		}
+
 		// the HUD's sum of best is the selected category's: after
 		// Cooperative: All Main Courses, Single Player shows its own, before
 		// its run starts, and the coop one comes back with its category.
@@ -1039,6 +1089,7 @@ namespace p2sr::tests {
 		    { "fullgame names", test_fullgame_names },
 		    { "fullgame hud gold", test_fullgame_hud_gold },
 		    { "fullgame hud category", test_fullgame_hud_category },
+		    { "fullgame hud maps", test_fullgame_hud_maps },
 		    { "fullgame practice golds", test_fullgame_practice_golds },
 		    { "fullgame legality", test_fullgame_legality },
 		    { "fullgame run", test_fullgame_run },

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace p2sr::sar_import {
 	namespace {
@@ -19,6 +20,15 @@ namespace p2sr::sar_import {
 			return origin.m_file;
 
 		return origin.m_file + ", line " + std::to_string( origin.m_line );
+	}
+
+	origin_t read_origin( const std::string& text ) {
+		const std::size_t at = text.rfind( ", line " );
+		if( at == std::string::npos )
+			return { text, 0 };
+
+		return { text.substr( 0, at ),
+		         static_cast< std::size_t >( std::strtoul( text.c_str( ) + at + 7, nullptr, 10 ) ) };
 	}
 
 	std::string bind_text( const bind_change_t& change, std::uint32_t action_id ) {
@@ -56,8 +66,42 @@ namespace p2sr::sar_import {
 		plan_loads( );
 		plan_triggers( );
 		plan_skipped( );
+		count_lines( );
 
 		return std::move( m_plan );
+	}
+
+	// the counts of the file a line comes from. srconfigs' svars name no file.
+	line_counts_t& Planner::counts( const std::string& from ) {
+		const bool svar = starts_with( from, "srconfigs' " );
+
+		return m_plan.m_counts[ svar ? "srconfigs/srconfigs.cfg" : lowercase( read_origin( from ).m_file ) ];
+	}
+
+	// what every file read changes. the lines that change nothing were counted on the way.
+	void Planner::count_lines( ) {
+		for( const file_read_t& file : m_script.m_files ) {
+			if( file.m_found )
+				counts( file.m_name ).m_srconfigs = file.m_srconfigs || file.m_copy;
+		}
+
+		for( const bind_change_t& change : m_plan.m_binds )
+			++counts( change.m_file ).m_changes;
+
+		for( const setting_change_t& change : m_plan.m_settings )
+			++counts( change.m_from ).m_changes;
+
+		for( const action_plan_t& action : m_plan.m_actions )
+			++counts( action.m_from ).m_changes;
+
+		for( const place_change_t& change : m_plan.m_places )
+			++counts( change.m_from ).m_changes;
+
+		if( m_plan.m_triggers.empty( ) )
+			return;
+
+		for( const std::string& file : m_script.m_trigger_files )
+			++counts( file ).m_changes;
 	}
 
 	const step_row_t* Planner::row( step_kind_t kind, const std::string& name ) const {
@@ -132,8 +176,13 @@ namespace p2sr::sar_import {
 			}
 		}
 
-		if( same_value( change.m_before, change.m_step.m_value ) )
+		if( same_value( change.m_before, change.m_step.m_value ) ) {
+			// two keys may set the same row from the same line.
+			if( m_same.insert( change.m_from + change.m_step.m_row ).second )
+				++counts( change.m_from ).m_same;
+
 			return;
+		}
 
 		m_plan.m_settings.push_back( change );
 	}
@@ -153,6 +202,7 @@ namespace p2sr::sar_import {
 		}
 
 		m_plan.m_skipped.push_back( { what, reason, from } );
+		++counts( from ).m_lost;
 	}
 
 	// every key's bind at the game's next start: the files' binds over
@@ -330,10 +380,11 @@ namespace p2sr::sar_import {
 		}
 
 		if( m_srconfigs_skipped )
-			skip( "srconfigs' own setup (" + std::to_string( m_srconfigs_skipped ) + " lines)",
+			m_plan.m_skipped.push_back(
+			    { "srconfigs' own setup (" + std::to_string( m_srconfigs_skipped ) + " lines)",
 			      "Category detection, toasts, ghost servers and demo names: the client does what runs need of "
 			      "these itself. Its viewsnap routes are built into the client.",
-			      "srconfigs/" );
+			      "srconfigs/" } );
 
 		// srconfigs' mtriggers/ is a separate download the client ships already.
 		for( const file_read_t& file : m_script.m_files ) {

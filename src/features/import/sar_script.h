@@ -60,7 +60,8 @@ namespace p2sr::sar_import {
 		std::string m_name;
 		bool        m_found{ };
 		bool        m_srconfigs{ };
-		std::string m_by;  // the file whose command ran it; empty for one run on its own
+		std::string m_by;       // the file whose command ran it; empty for one run on its own
+		bool        m_copy{ };  // a loose copy of one of srconfigs' files
 	};
 
 	// what the files set up.
@@ -73,7 +74,8 @@ namespace p2sr::sar_import {
 		std::map< std::string, bind_line_t >  m_binds;          // the files' binds, by lowercase key name
 		bool                                  m_unbind_all{ };  // a file ran unbindall: the game's binds are gone
 		std::vector< load_line_t >            m_loads;
-		std::string                           m_triggers;  // trigger set lines, as one cfg
+		std::string                           m_triggers;       // trigger set lines, as one cfg
+		std::set< std::string >               m_trigger_files;  // the files they are in
 		std::vector< note_t >                 m_skipped;
 		std::vector< file_read_t >            m_files;
 		bool                                  m_srconfigs{ };  // a srconfigs/ file was run
@@ -156,6 +158,8 @@ namespace p2sr::sar_import {
 		bool run_event( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
 		bool run_bind( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
 		void run_file( const std::string& name, const frame_t& frame, bool optional = false );
+		bool copied_from_srconfigs( const std::string& file, const std::string& text ) const;
+		bool read_already( const std::string& file ) const;
 		void define( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );
 		void run_conds( const std::vector< std::string >& words, const frame_t& frame, const frame_t& sar );
 		void run_other( const std::string& name, const std::vector< std::string >& words, const frame_t& frame );

@@ -34,6 +34,11 @@ Start in the coop lobby asks when a player isn't reset, a reset counts only for 
 client confirms only once its own game shows no finished map. Tests on a real account still never write it.
 [re/coop.md](re/coop.md), [#2147](https://github.com/aIIison/client/issues/2147).
 
+### 2026-12-28 · maintainer · Open issues wait with nobody assigned
+**Decision:** for now, no open issue is held for anyone. Whoever wants one takes it.
+**Means:** new issues are filed `agent-ready` without an assignee, and the older ones lost theirs. An issue gets its
+assignee and `in-progress` only when somebody starts on it.
+
 ### 2026-12-28 · maintainer · A chapter's start is chosen on its page
 **Decision:** what a chapter run starts with belongs to the chapter on the Full game screen, not to Settings: betsrighter
 for chapters 2 to 9, and the CFG (the crouch fly glitch) for chapter 9.

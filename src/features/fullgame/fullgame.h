@@ -177,6 +177,11 @@ namespace p2sr::fullgame {
 			return own_run( ) && !m_own_map;
 		}
 
+		// is there a run to time here: one that is going, or a map of the category's that isn't played as a chamber?
+		bool run_here( ) const noexcept {
+			return running( ) || m_own_map;
+		}
+
 		float interval_per_tick( ) const noexcept {
 			return m_interval;
 		}
