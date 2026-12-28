@@ -154,7 +154,7 @@ namespace p2sr::coop {
 		fullgame_stop,
 
 		// "reset_progress <session> <request>": comes after the reset itself on the same stream, so
-		// the guest's progress is written by then. it answers in its reset_setting; an old client never does.
+		// the guest's progress is written by then. it answers in its reset_setting once its game shows that.
 		reset_progress,
 
 		// as fullgame_level, at the coop_level_resume of a host that times by the rules
@@ -297,9 +297,9 @@ namespace p2sr::coop {
 		// the guest's answer to request came.
 		bool reset_confirmed( std::uint32_t request ) const;
 
-		// the guest's half: called when the host's reset line came, so its lobby shows the reset. null
-		// stops.
-		using reset_fn_t = void ( * )( void* context );
+		// the guest's half: called when the host's reset line came. true when this player's progress is cleared:
+		// only then the host gets its answer. null stops.
+		using reset_fn_t = bool ( * )( void* context );
 		void set_reset_listener( reset_fn_t listener, void* context ) noexcept {
 			m_reset_listener = listener;
 			m_reset_context  = context;

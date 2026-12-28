@@ -330,16 +330,16 @@ namespace p2sr::coop {
 	}
 
 	void Link::take_reset( const sync_line_t& line ) {
-		// tell the host it arrived.
+		++m_lines;
+
+		// the lobby shows it, and knows whether this player's progress really is cleared.
+		if( !m_reset_listener || !m_reset_listener( m_reset_context ) )
+			return;
+
+		// only then is the host told.
 		char answer[ 32 ];
 		format_id( line.m_session, line.m_attempt, answer, sizeof( answer ) );
 		m_sources.m_set_setting( m_sources.m_context, reset_setting, answer );
-
-		// the lobby shows this player's progress as reset.
-		if( m_reset_listener )
-			m_reset_listener( m_reset_context );
-
-		++m_lines;
 	}
 
 	bool Link::guest_attempt_receive( const sync_line_t& line ) {

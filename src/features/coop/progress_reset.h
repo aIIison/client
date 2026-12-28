@@ -163,8 +163,8 @@ namespace p2sr::coop_lobby {
 		// one frame; true on the frame the pass ended, back at the menu or failed (failure( ) says why).
 		bool frame( const reset_frame_t& frame );
 
-		// a P2SR host reset this guest's progress (the coop link's line).
-		void reset_by_host( ) noexcept;
+		// a P2SR host reset this guest's progress (the coop link's line), which now reads as progress.
+		void reset_by_host( coop_progress_t progress ) noexcept;
 
 		// a run started: progress isn't reset any more.
 		void clear( ) noexcept;

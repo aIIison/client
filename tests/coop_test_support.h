@@ -71,6 +71,7 @@ namespace p2sr::tests {
 		std::vector< std::string > m_asks;                       // request lines the guest's link sent its host
 		std::int32_t               m_protocol{ coop_protocol };  // what this side tells its partner
 		std::size_t                m_resets{ };                  // the link's reset listener calls
+		bool                       m_cleared{ true };            // this player's progress reads as cleared then
 		std::size_t                m_settings{ };
 		bool                       m_share_mode{ };  // the link shares the mode
 		run_mode_t                 m_mode{ run_mode_t::run };
@@ -146,6 +147,14 @@ namespace p2sr::tests {
 			return player.m_partner == coop_partner_t::p2sr && player.m_other ? player.m_other->m_protocol : 0;
 		}
 
+		// the lobby's answer to the host's reset.
+		static bool take_reset( void* context ) {
+			auto& player = *static_cast< player_t* >( context );
+			++player.m_resets;
+
+			return player.m_cleared;
+		}
+
 		// one player: events, timers and link for its role.
 		bool install( coop_role_t role ) {
 			m_role                      = role;
@@ -176,7 +185,7 @@ namespace p2sr::tests {
 			if( m_share_mode )
 				sources.m_mode = []( void* context ) { return static_cast< player_t* >( context )->m_mode; };
 
-			m_link.set_reset_listener( []( void* context ) { ++static_cast< player_t* >( context )->m_resets; }, this );
+			m_link.set_reset_listener( take_reset, this );
 
 			return m_store.open( m_folder.path( ) ) && m_timer.install( { &m_events, &m_store, &fixed_clock } ) &&
 			       m_link.install( sources ) && m_fullgame.install( { &m_events, &m_store, nullptr, &fixed_clock } );

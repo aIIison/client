@@ -23,7 +23,9 @@
 		Reset progress step. partner_reset is 0 not reset, 1 reset,
 		2 reset by the host's game but not confirmed by the partner's.
 		confirm_reset: Reset progress was pressed once and asks before it
-		runs, as the demos screen's Delete does. A guest (role 2) plays in
+		runs, as the demos screen's Delete does. start_waits: Start asked
+		it, as a full game run needs both players reset, and it can go on
+		without. A guest (role 2) plays in
 		the host's mode, so its mode switch is locked and its footer leaves
 		out what only the host does. The panel's bottom leaves room for
 		a toast, so one never sits on its buttons.
@@ -354,6 +356,7 @@
 						<span class="body-s text">This resets the coop progress of everyone in this game, your partner included: every course and taunt is locked again. It can't be undone.</span>
 						<div class="row" style="gap: 10dp;">
 							<div class="button" data-event-click="cancel_reset()">Cancel<span class="kbd">Esc</span></div>
+							<div class="button swap" data-class-hidden="!start_waits" data-event-click="start_anyway()">Start anyway</div>
 							<div class="button primary" data-event-click="reset()">Reset for everyone</div>
 						</div>
 					</div>
