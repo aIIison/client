@@ -382,12 +382,6 @@ namespace p2sr {
 			return m_still_us.load( std::memory_order_relaxed );
 		}
 
-		// how long the last backdrop capture (the copy and the blur passes) took on the presenting thread, in
-		// microseconds; 0 before the first.
-		std::uint32_t backdrop_us( ) const noexcept {
-			return m_backdrop_us.load( std::memory_order_relaxed );
-		}
-
 		// save the back buffer, UI included, as a 32-bit BMP once the UI has been drawing for delay_ms more
 		// milliseconds; requests run in order, each counting from the one before. time, not frames: a hidden
 		// game's frame rate swings from thousands to a handful.
@@ -574,7 +568,6 @@ namespace p2sr {
 		void          fade_shade( );
 		void          hold_picture( bool held );
 		void          draw_held( );
-		void          capture_backdrop( );
 		void          take_still( );
 		bool          still_frame( );
 		std::uint16_t traced_screen_opacity( ) const noexcept;
@@ -732,16 +725,11 @@ namespace p2sr {
 		std::int32_t                 m_height{ };
 		bool                         m_rml_started{ };
 
-		// a screen opened or the size changed while one is open: the next frame copies and blurs the game's
-		// frame for documents that show it (D3d9RenderInterface::backdrop_source). render thread only.
-		bool m_backdrop_wanted{ };
-
 		// a screen that fades in over a still of the frame before it (p2sr-open="still"): its document while
 		// the still shows under it, and whether the next frame takes the still. render thread only.
 		const Rml::ElementDocument*  m_still_document{ };
 		bool                         m_still_wanted{ };
 		std::atomic< std::uint32_t > m_still_us{ };
-		std::atomic< std::uint32_t > m_backdrop_us{ };
 		std::vector< capture_t >     m_captures;  // guarded by m_command_mutex
 
 		// the shade the game's picture fades in from (Ui::fade_in_picture), while it is there. render thread only.

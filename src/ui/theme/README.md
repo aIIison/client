@@ -24,8 +24,8 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `finish.rcss` | A finished attempt's panel over the paused game: the dimmed ground, the name, the status line, the times and the row of buttons (`.chamber-name`, `.result-status`, `.clock`, `.finish-foot`), shared by the CM finish screen and the panel at a workshop map's end |
 | `player_card.rcss` | The player card and the profile box: `player_card.rml` is the card's content, `profile_box.rml` the box in a screen's top bar that shows the card on hover |
 | `dialog.rcss` | A dialog over the menus: the overlay over the whole window and the card's colour |
-| `backdrop.rcss` | The chamber backdrop: a chamber's or workshop map's picture behind a screen, dark where text sits (#228). The main menu shows the game's own pictures, read from the player's game (`features/menus/game_pictures.h`) |
-| `chambers/` | One blurred 512x133 JPEG per chamber, `<board id>.jpg`, made by `scripts/chamber_images.py` |
+| `backdrop.rcss` | The backdrop: a sharp picture behind a screen, dark where text sits (#228). The map's picture where a player picks one and while it loads, the game's own pictures everywhere else, read from the player's game (`features/menus/game_pictures.h`) |
+| `chambers/` | One 1200x500 JPEG per chamber, `<board id>.jpg`, with more contrast and colour, made by `scripts/chamber_images.py` |
 
 Each icon has one meaning everywhere (#877): `timer` challenge mode, `flag` fullgame, `target`
 practice (on a row: go to what it means), `demo` demos, `sliders` settings, `play` resume or start, `restart` restart, `chambers`
@@ -256,8 +256,8 @@ These differ from browsers and bite anyone porting CSS:
 - **A `transform` on a part that clips works, with one limit.** The renderer clips tilted parts with the card's clip planes;
   a tilted part that clips can't hold another part with a tilt of its own that clips too. What C++ measures on the
   screen (dropdown lists, the keymap) stays outside a tilt.
-- **Images are TGA or baseline JPEG.** The render interface decodes them itself
-  (`ui/render/ui_image.h`): TGA for icons, baseline JPEG (no progressive scans) for the chamber pictures.
+- **Images are TGA or JPEG.** The render interface decodes them itself
+  (`ui/render/ui_image.h`): TGA for icons, JPEG for the chamber pictures.
 
 ## Performance
 
@@ -266,8 +266,6 @@ panels and overlays fade through `.reveal` and `.swap`, toasts rise in and fade 
 a screen fades as it opens or closes (a layer composited with a changing opacity). The chamber
 backdrop crossfades and the main menu drifts slowly. All of these animate opacity, colour, a
 transform or the toggle knob's absolute `left`, never anything that reflows, and run only while something changes, so a still screen costs nothing
-per frame and static content is laid out once. HUD readouts don't transition. The backdrop's blur is
-baked into its pictures for the same reason. The HUD panels are translucent but have no backdrop blur: a blur would cost a
-full-screen pass every frame. The pause menu's blurred game frame (`decorator: image( /p2sr/backdrop
-fill )`, #246) is blurred once when a screen opens, at a quarter of the screen's size, and then
-drawn as one textured quad; it shows nothing when the copy fails.
+per frame and static content is laid out once. HUD readouts don't transition. What the backdrop's pictures
+need in contrast and colour is worked into them before they show, for the same reason. Nothing is blurred: that would cost a
+full-screen pass every frame. The pause menu stands over the paused game as it is, and the HUD fades out behind it.

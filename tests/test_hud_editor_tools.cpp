@@ -970,10 +970,14 @@ namespace p2sr::tests {
 			const bool away = shown_while_open( rig, chip ) && registry.away( );
 			registry.set_away( false );
 
-			if( !( held && away ) )
-				std::printf( "  held=%d away=%d\n", held, away );
+			registry.set_covered( true );
+			const bool covered = shown_while_open( rig, chip ) && !registry.drawn( chip );
+			registry.set_covered( false );
 
-			return held && away && registry.drawn( chip );
+			if( !( held && away && covered ) )
+				std::printf( "  held=%d away=%d covered=%d\n", held, away, covered );
+
+			return held && away && covered && registry.drawn( chip );
 		}
 
 		constexpr test_t tests[]{

@@ -3,7 +3,6 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/render/ui_image.cpp
   src/ui/render/ui_blur.cpp
-  src/ui/render/ui_jpeg.cpp
   src/ui/render/ui_png.cpp
   src/ui/render/ui_vtf.cpp
   src/ui/render/ui_images.cpp

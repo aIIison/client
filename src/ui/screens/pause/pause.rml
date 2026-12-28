@@ -38,12 +38,9 @@
 		chamber, with Back) and the Load chamber action differ.
 	-->
 	<style>
-		/* the paused game behind the menu, blurred. The backdrop is the game's
-		   frame, blurred once when the menu opens (render_d3d9:
-		   capture_backdrop), so it costs one textured quad per frame. */
+		/* the paused game itself stands behind the menu. */
 		body {
-			background-color: #070A0CA0;
-			decorator: image( /p2sr/backdrop fill );
+			background-color: transparent;
 		}
 
 		/* over the whole window, even beside an ultrawide's capped screen. The
@@ -54,7 +51,7 @@
 			right: 0dp;
 			bottom: 0dp;
 			left: 0dp;
-			background-color: #070A0C8C;
+			background-color: #070A0C33;
 			z-index: -1;
 		}
 

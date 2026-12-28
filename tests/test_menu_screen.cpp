@@ -170,11 +170,10 @@ namespace p2sr::tests {
 			                   screen.view( ).m_has_continue &&
 			                   std::strcmp( screen.view( ).m_continue_name, "Portal Carousel" ) == 0;
 
-			// the pictures behind it start at the Continue chamber and drift.
+			// the pictures behind it drift.
 			const ChamberBackdrop& backdrop = screen.backdrop( );
 
-			const bool pictures = std::strcmp( backdrop.shown( ), "sp_a1_intro2" ) == 0 && backdrop.cycling( ) &&
-			                      backdrop.motion( backdrop.front( ) ) != 0;
+			const bool drifting = backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) != 0;
 			// in a map the menu and its pictures stop.
 			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro2" );
 			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
@@ -187,10 +186,9 @@ namespace p2sr::tests {
 			state.m_map[ 0 ] = '\0';
 			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
 			const bool still = cycle != invalid_setting && screen.showing( ) && !backdrop.cycling( ) &&
-			                   backdrop.motion( backdrop.front( ) ) == 0 &&
-			                   std::strcmp( backdrop.shown( ), "sp_a1_intro2" ) == 0;
+			                   backdrop.motion( backdrop.front( ) ) == 0;
 
-			return shown && pictures && hidden && still;
+			return shown && drifting && hidden && still;
 		}
 
 		// the keys walk the entries and the Continue card, and run them.
@@ -265,6 +263,9 @@ namespace p2sr::tests {
 			sources.m_config  = &config;
 			sources.m_events  = &events;
 			sources.m_actions = log.actions( );
+
+			GamePictures pictures;
+			sources.m_pictures = &pictures;
 
 			if( !screen.install( sources ) ||
 			    config.find( menu::MenuScreen::last_chamber_setting ) == invalid_setting ||

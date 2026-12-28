@@ -853,7 +853,7 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::show_picture( ) {
-		if( m_backdrop.show( m_picture ? m_picture( m_picture_context ) : nullptr ) )
+		if( m_backdrop.show( nullptr ) )
 			publish_frame( );
 	}
 

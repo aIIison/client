@@ -749,7 +749,7 @@ namespace p2sr::coop_lobby {
 	}
 
 	void CoopLobbyScreen::publish( ) {
-		// the picture follows the selection; a run has none.
+		// the picture follows the selection; a run shows the game's.
 		const bool  chamber = !m_view.m_campaign && !m_view.m_workshop && m_selected >= 0;
 		const char* behind  = chamber ? cm_maps[ m_selected ].m_file : nullptr;
 		m_backdrop.select( m_view.m_workshop ? m_workshop.behind( ) : behind );

@@ -51,12 +51,11 @@ namespace p2sr {
 
 		// -- what every menu asks of the game (menus_part.cpp) --
 
-		bool        resume_game( );  // gameui_hide, the stock Resume
-		bool        pause_game( );   // false when the stock pause menu would open over the client's
-		bool        leave_map( );
-		bool        quit_game( );
-		bool        open_settings( );
-		const char* settings_picture( ) const;
+		bool resume_game( );  // gameui_hide, the stock Resume
+		bool pause_game( );   // false when the stock pause menu would open over the client's
+		bool leave_map( );
+		bool quit_game( );
+		bool open_settings( );
 
 		// every screen's Play starts in Run mode, whatever the mode was. Practice
 		// switches to practice mode, and Continue keeps the mode.
@@ -82,6 +81,7 @@ namespace p2sr {
 		// -- the main menu (menus_part.cpp) --
 
 		bool                 start_menu( );
+		void                 read_pictures( const frame_event_t& event );
 		menu::menu_actions_t menu_actions( ) const;
 
 		bool open_screen( const char* screen );
@@ -270,7 +270,7 @@ namespace p2sr {
 
 		Client* m_client{ };
 
-		GamePictures                  m_pictures;  // behind the main menu
+		GamePictures                  m_pictures;  // behind the menus
 		menu::MenuScreen              m_menu;
 		menu::PlayerCard              m_player_card;      // beside Continue, and in the other screens' top bars
 		cm::CmScreen                  m_cm;               // the challenge mode browser the menu opens

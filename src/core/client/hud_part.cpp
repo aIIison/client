@@ -119,6 +119,10 @@ namespace p2sr {
 		sources.m_view_offset         = engine_callback< &EngineBridge::player_view_offset >;
 		sources.m_view_offset_context = m_client;
 
+		// the pause menu, which stands over the paused game.
+		sources.m_covered         = hud_callback< &HudPart::pause_menu_up >;
+		sources.m_covered_context = m_client;
+
 		// the performance overlay's latencies.
 		sources.m_latency         = hud_callback< &HudPart::take_latencies >;
 		sources.m_latency_context = m_client;
@@ -126,6 +130,14 @@ namespace p2sr {
 		sources.m_names = m_client->menus( ).workshop_names( );
 
 		return sources;
+	}
+
+	// from the pause menu's opening until the game goes on, so the HUD doesn't come back for a screen opened from it.
+	bool HudPart::pause_menu_up( ) {
+		const MenusPart& menus = m_client->menus( );
+
+		m_pause_menu_up = menus.m_pause_takeover.game_ui_visible( ) && ( m_pause_menu_up || menus.m_pause.showing( ) );
+		return m_pause_menu_up;
 	}
 
 	// a demo's values come from its file, when the client started it.

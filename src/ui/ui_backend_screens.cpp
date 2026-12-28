@@ -131,8 +131,7 @@ namespace p2sr {
 		// crosses over with are read as they were before.
 		const double before = ui_clock( );
 		screen.m_document->Show( );
-		screen.m_open     = true;
-		m_backdrop_wanted = true;
+		screen.m_open = true;
 		m_sounds.request( ui_sound_t::open, ui_clock( ) );
 
 		cross_over( screen, before );
@@ -307,8 +306,7 @@ namespace p2sr {
 	// once a frame while a screen fades: the time its opacity is read at,
 	// and the fades that are done end.
 	void UiBackend::update_fades( ) {
-		m_fade_now         = ui_clock( );
-		const bool screens = m_fading > 0;
+		m_fade_now = ui_clock( );
 
 		for( screen_t& screen : m_screens ) {
 			if( screen.m_fading && screen.m_fade.done( m_fade_now ) )
@@ -324,13 +322,6 @@ namespace p2sr {
 				end_fade( element );
 			else if( !scaled )
 				scale_hud( element );
-		}
-
-		// the last screen has faded out: the blurred game frame goes with it, not before, so a closing pause
-		// menu keeps its blur.
-		if( screens && m_fading == 0 && m_open_screens.load( std::memory_order_relaxed ) == 0 ) {
-			m_render->release_backdrop( );
-			m_backdrop_wanted = false;
 		}
 	}
 

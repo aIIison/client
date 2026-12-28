@@ -3,8 +3,8 @@
 
 usage: python scripts/screens.py FOLDER [text] [--size 1280x1024] [--game "<Portal 2 folder>"]
 
-One PNG a screen, only the screens whose arguments contain the text (check_jumps.py has the list). With --game the menu shows the
-game's own pictures. Needs a build (scripts/build.ps1). Nothing shows on the desktop. Takes a few seconds.
+One PNG a screen, only the screens whose arguments contain the text (check_jumps.py has the list). With --game the screens show
+the game's own pictures. Needs a build (scripts/build.ps1). Nothing shows on the desktop. Takes a few seconds.
 """
 import argparse
 import concurrent.futures

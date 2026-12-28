@@ -21,9 +21,8 @@ namespace p2sr::sandbox {
 
 		// badge: the --badge state the tag shows; the mode switch keeps it.
 		// import_offer: the first start's, 1 with a SAR setup found, 2 without; 0 none.
-		// game: the Portal 2 folder its pictures come from; empty: the chambers' show.
-		bool start( const std::string& badge, menu::PlayerCard& player_card, const std::string& game,
-		            bool invite = false, int import_offer = 0 );
+		bool start( const std::string& badge, menu::PlayerCard& player_card, GamePictures& pictures, bool invite = false,
+		            int import_offer = 0 );
 
 		// the game's frame while the menu shows, seconds after the last one:
 		// the pictures behind it move on.
@@ -56,7 +55,7 @@ namespace p2sr::sandbox {
 		Store                     m_store;
 		Events                    m_events;
 		coop_lobby::InviteCard    m_invite;
-		GamePictures              m_pictures;
+		GamePictures*             m_pictures{ };
 		menu::MenuScreen          m_menu;
 		std::string               m_folder;
 		std::string               m_badge;

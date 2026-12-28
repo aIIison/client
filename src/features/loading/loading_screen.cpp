@@ -306,7 +306,7 @@ namespace p2sr::loading {
 	}
 
 	// a chamber's picture comes with the client. a workshop map's is read from the disk and stays until another map loads,
-	// so a restart reads nothing.
+	// so a restart reads nothing. the game's own stands in for a map without one.
 	void LoadingScreen::show_picture( const char* level ) {
 		const std::uint64_t number = workshop::map_number( level );
 
@@ -326,7 +326,7 @@ namespace p2sr::loading {
 		if( number == 0 )
 			m_backdrop.show( m_file );
 		else
-			m_backdrop.show( m_picture[ 0 ] ? m_picture : plain_chamber );
+			m_backdrop.show( m_picture );
 	}
 
 	void LoadingScreen::start_bar( bool local_server ) {

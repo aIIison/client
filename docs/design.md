@@ -14,6 +14,9 @@ from. They open in a browser: `menus.html?s=menu`, `cm`, `set`, `keys` or `keys2
   shadows on boxes, rounded cards or slanted giant letters.
 - **The picture stays open.** Text stands at the edges, and only the ground behind it is darkened, so lightly that the picture
   shows through. Nothing covers the middle of a menu.
+- **Pictures are sharp and full of contrast.** Nothing is blurred. Where a player picks a map, and while it loads, the map's own
+  picture shows; every other screen shows one of the game's pictures. Both get deeper darks and more colour, but what is bright
+  keeps its detail.
 - **A slight tilt, only in the menus.** The key map, the HUD, its editor, popups and everything over the running game are flat.
 - **Only what a runner wants to see, and every function.** Labels, repeated numbers and explanations can go. Something a player
   can do never goes, and never hides until a row is pointed at.

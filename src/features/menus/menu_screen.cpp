@@ -199,13 +199,11 @@ namespace p2sr::menu {
 		refresh( );
 		m_confirm_quit = false;
 
-		// the menu comes back with another picture each time. without the game's, the chambers start at the last one played.
+		// the menu comes back with another picture each time.
 		const Config* config = m_sources.m_config;
 		const bool    cycle  = !config || m_cycle_pictures == invalid_setting || config->toggle( m_cycle_pictures );
 
-		if( m_backdrop.start_slideshow( m_view.m_has_continue ? m_view.m_continue_map : "",
-		                                static_cast< std::uint32_t >( m_sources.m_unix_time( ) ), cycle,
-		                                m_sources.m_pictures ) )
+		if( m_sources.m_pictures && m_backdrop.start_slideshow( *m_sources.m_pictures, cycle ) )
 			publish( );
 
 		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );

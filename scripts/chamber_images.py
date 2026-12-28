@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Turn the chamber pictures into the menu backgrounds the theme ships (#228).
+"""Turn the chamber pictures into the backgrounds of the screens where a player picks a chamber (#228).
 
     python scripts/chamber_images.py <folder with <board id>.jpg> [--out src/ui/theme/chambers]
 
 The sources are 960x250 screenshots, one per challenge mode chamber, named by the chamber's
-board (Steam map) id. Each is blurred, downscaled and saved as a small baseline JPEG that the
-client's own decoder reads (src/ui/render/ui_image.cpp: baseline, 4:4:4, no progressive scans). The
-blur is baked in here, so drawing the picture costs nothing per frame, and it hides how soft
-the sources are. The originals are never committed; only the output and this script are.
+board (Steam map) id. A screen shows only their middle, four times as large and more. So each is cut
+to that middle, enlarged here, where it can be done well, and given more contrast and colour. It is
+saved as a baseline JPEG, the quickest to read. The originals are never committed; only the output and this script are.
 
 Needs Python 3 and Pillow. The output is the same for the same sources, so re-running it only
 changes files whose source changed.
@@ -20,39 +19,69 @@ from PIL import Image, ImageEnhance, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 
-WIDTH = 512          # output size; the 960x250 sources keep their 3.84:1 shape
-HEIGHT = 133
-WORK_SCALE = 2       # blur at twice the output size, then downscale, for a clean result
-BLUR = 2.4           # gaussian radius in output pixels (about 16dp on a 900p screen)
-SATURATION = 1.3     # blurring and the theme's dark veil wash colours out; give some back
-BRIGHTNESS = 1.12    # the chambers are dim; lift them a little so the veil keeps some light
-LIGHT = 96           # what is brighter is dimmed, as a workshop map's picture is (features/workshop/map_picture.cpp)
-QUALITY = 90         # high enough that no 8x8 block shows once the picture is scaled up 7x
+WIDTH = 1200         # twice the sources' middle: as wide as an ultrawide screen shows of them
+HEIGHT = 500
+SOFTNESS = 0.5       # gaussian radius in output pixels: just enough to hide the sources' pixels
+SHARPNESS = 60       # percent, for the edges the enlarging softens
+
+LOCAL_CONTRAST = 0.5  # how much further each part stands out from what is around it
+SATURATION = 1.45
+LIFT = 0.85           # below 1 brings up what is dark, before the smoothstep curve
+HIGHLIGHTS = 0.001    # the share of a picture that may reach WHITE
+DIMMEST = 0.65        # one darker than this isn't brightened further, so night stays night
+WHITE = 235           # the brightest a picture gets, below the white of the text over it
+QUALITY = 70
 
 
 def make_background(source: Path) -> Image.Image:
     with Image.open(source) as opened:
         picture = opened.convert("RGB")
 
-    # blur and lift at the work size.
-    work = picture.resize((WIDTH * WORK_SCALE, HEIGHT * WORK_SCALE), Image.LANCZOS)
-    work = work.filter(ImageFilter.GaussianBlur(BLUR * WORK_SCALE))
-    work = ImageEnhance.Color(work).enhance(SATURATION)
-    work = ImageEnhance.Brightness(work).enhance(BRIGHTNESS)
+    # the middle, enlarged.
+    width = round(picture.height * WIDTH / HEIGHT)
+    left = (picture.width - width) // 2
+    middle = picture.crop((left, 0, left + width, picture.height))
 
-    return dim_light_parts(work.resize((WIDTH, HEIGHT), Image.LANCZOS))
+    enlarged = middle.resize((WIDTH, HEIGHT), Image.LANCZOS)
+    enlarged = enlarged.filter(ImageFilter.GaussianBlur(SOFTNESS))
+    enlarged = enlarged.filter(ImageFilter.UnsharpMask(1.2, SHARPNESS, 0))
+
+    return boost(enlarged)
 
 
-def dim_light_parts(picture: Image.Image) -> Image.Image:
-    """above LIGHT a pixel's brightest channel rises only a fifth as fast, so text reads over a lamp or a white wall."""
-    pixels = []
-    for pixel in picture.getdata():
-        brightest = max(pixel)
-        dimmed = min(brightest, LIGHT + max(brightest - LIGHT, 0) / 5)
-        pixels.append(tuple(round(channel * dimmed / max(brightest, 1)) for channel in pixel))
+def boost(picture: Image.Image) -> Image.Image:
+    surroundings = picture.filter(ImageFilter.GaussianBlur(HEIGHT / 12))
+    picture = Image.blend(surroundings, picture, 1 + LOCAL_CONTRAST)
 
-    picture.putdata(pixels)
-    return picture
+    # each picture uses the whole range.
+    white = brightest(picture)
+    picture = picture.point([tone(min(value / 255 / white, 1)) for value in range(256)] * 3)
+
+    return ImageEnhance.Color(picture).enhance(SATURATION)
+
+
+def brightest(picture: Image.Image) -> float:
+    """What all but the picture's highlights stay below, 0 to 1."""
+    counts = picture.convert("L").histogram()
+    left = sum(counts) * HIGHLIGHTS
+
+    for value in range(255, -1, -1):
+        left -= counts[value]
+        if left < 0:
+            return max(value / 255, DIMMEST)
+
+    return 1.0
+
+
+def tone(value: float) -> int:
+    value = value ** LIFT
+    smooth = value * value * (3 - 2 * value)
+
+    # the dark half gets the whole curve, the bright one a third of it: a white wall keeps its lines.
+    if value > 0.5:
+        smooth = value + (smooth - value) / 3
+
+    return round(smooth * WHITE)
 
 
 def main() -> int:

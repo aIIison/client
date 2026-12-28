@@ -165,11 +165,11 @@ namespace p2sr {
 		if( png_file( data, size ) )
 			return decode_png( data, size, out );
 
-		// a JPEG starts with these two bytes.
+		// a JPEG starts with these two bytes. it has no alpha to premultiply.
 		const bool large_enough = data && size >= 2;
 
 		if( large_enough && data[ 0 ] == 0xFF && data[ 1 ] == 0xD8 )
-			return decode_jpeg( data, size, out );
+			return decode_picture( data, size, max_image_side, out );
 
 		return decode_tga( data, size, out );
 	}

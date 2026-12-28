@@ -72,19 +72,13 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleMenu::start( const std::string& badge, menu::PlayerCard& player_card, const std::string& game,
-	                        bool invite, int import_offer ) {
+	bool SampleMenu::start( const std::string& badge, menu::PlayerCard& player_card, GamePictures& pictures, bool invite,
+	                        int import_offer ) {
 		if( !open_store( ) )
 			return false;
 
-		// the same order each time, so shots can be compared.
-		constexpr std::uint32_t seed = 1;
-		if( !game.empty( ) ) {
-			m_pictures.start( game + "/portal2", seed );
-			m_pictures.wait( );
-		}
-
 		fill_store( );
+		m_pictures    = &pictures;
 		m_badge       = badge;
 		m_player_card = &player_card;
 
@@ -167,7 +161,7 @@ namespace p2sr::sandbox {
 		sources.m_invite_card        = &m_invite;
 		sources.m_player_card        = m_player_card;
 		sources.m_workshop           = true;
-		sources.m_pictures           = &m_pictures;
+		sources.m_pictures           = m_pictures;
 
 		// then install it.
 		return m_menu.install( sources );

@@ -300,8 +300,8 @@ GPL-3.0 license.
 - **Source:** 108 screenshots of Portal 2's challenge mode chambers, one per chamber, supplied
   by the maintainer for this purpose. The originals are not in the repository.
 - **Content:** Portal 2 and everything shown in it are by Valve Corporation.
-- **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each blurred, downscaled to 512x133 and
-  re-encoded by `scripts/chamber_images.py`; the script is the only way they are made.
+- **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each cut to its middle, enlarged to 1200x500,
+  with more contrast and colour, by `scripts/chamber_images.py`; the script is the only way they are made.
 
 ## ChocolateLoading (adapted code)
 

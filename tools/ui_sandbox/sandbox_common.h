@@ -61,7 +61,7 @@ namespace p2sr::sandbox {
 	struct options_t {
 		std::string m_document;
 		std::string m_screenshot;
-		std::string m_game;     // the Portal 2 folder: the menu's pictures, and on Linux DXVK-native and SDL2
+		std::string m_game;     // the Portal 2 folder: the menus' pictures, and on Linux DXVK-native and SDL2
 		std::string m_badge;    // --badge: the run badge --hud and --menu show
 		std::string m_compare;  // --compare pb|best|wr: what --hud's splits compare against
 
@@ -285,6 +285,7 @@ namespace p2sr::sandbox {
 		// -- sandbox_start.cpp --
 
 		// the steps of start.
+		void read_game_pictures( );
 		bool attach_ui( IDirect3DDevice9* device, void* window );
 		void bind_sample_model( );
 		void start_screen( );
@@ -413,6 +414,9 @@ namespace p2sr::sandbox {
 
 		// who plays: the main menu's player card, and the profile box in the other screens' top bars.
 		SamplePlayer m_player;
+
+		// --game: what stands behind the screens.
+		GamePictures m_pictures;
 
 		// --menu: the main menu over a sample store; F1 opens the settings screen.
 		SampleMenu m_menu;

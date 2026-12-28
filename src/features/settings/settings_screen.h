@@ -74,14 +74,6 @@ namespace p2sr::settings {
 		bool open( );
 		void close( );
 
-		// the picture behind every page, asked for when Settings opens and kept from page to page: a chamber's map
-		// or a picture's source (ChamberBackdrop::show). null or empty: the plain ground.
-		using picture_fn_t = const char* (*)( void* context );
-		void set_picture( picture_fn_t picture, void* context ) noexcept {
-			m_picture         = picture;
-			m_picture_context = context;
-		}
-
 		const ChamberBackdrop& backdrop( ) const noexcept {
 			return m_backdrop;
 		}
@@ -663,10 +655,8 @@ namespace p2sr::settings {
 		page_row_fn_t m_page_hover{ };
 		void*         m_page_hover_context{ };
 
-		// the picture behind the pages, and where it comes from.
+		// the picture behind the pages, kept from page to page.
 		ChamberBackdrop m_backdrop;
-		picture_fn_t    m_picture{ };
-		void*           m_picture_context{ };
 
 		// what a row opens.
 		Dropdown     m_dropdown;

@@ -398,8 +398,9 @@ namespace p2sr::hud {
 	}
 
 	bool HudRegistry::shown( const entry_t& entry, layout_id_t layout ) const noexcept {
-		const bool held = entry.m_held && !m_samples;
-		if( away( ) || held || !allowed( entry, layout ) )
+		const bool held    = entry.m_held && !m_samples;
+		const bool covered = m_covered && !m_samples;
+		if( away( ) || covered || held || !allowed( entry, layout ) )
 			return false;
 
 		return entry.m_places[ static_cast< std::size_t >( layout ) ].m_visible;
@@ -702,6 +703,18 @@ namespace p2sr::hud {
 		tell_mods( );
 	}
 
+	void HudRegistry::set_covered( bool covered ) {
+		if( covered == m_covered )
+			return;
+
+		m_covered = covered;
+
+		if( m_ui )
+			apply( );
+
+		tell_mods( );
+	}
+
 	void HudRegistry::set_lifted( bool lifted ) {
 		if( lifted == m_lifted )
 			return;
@@ -731,8 +744,8 @@ namespace p2sr::hud {
 				entry.m_element.m_show_sample( entry.m_element.m_sample_context, on );
 		}
 
-		// the ones set_away hides come back for the editor.
-		if( m_away )
+		// the hidden ones come back for the editor.
+		if( m_away || m_covered )
 			tell_mods( );
 	}
 }

@@ -27,12 +27,26 @@ namespace p2sr::sandbox {
 
 		m_device = device;
 		bind_sample_model( );
+		read_game_pictures( );
 		start_screen( );
 		add_extras( );
 		show_start_toasts( );
 		m_start = std::chrono::steady_clock::now( );
 
 		return true;
+	}
+
+	void Sandbox::read_game_pictures( ) {
+		if( m_options.m_game.empty( ) )
+			return;
+
+		// the same order each time, so shots can be compared.
+		constexpr std::uint32_t seed = 1;
+
+		m_pictures.start( m_options.m_game + "/portal2", seed );
+		m_pictures.wait( );
+		m_pictures.next( );
+		m_pictures.wait( );
 	}
 
 	bool Sandbox::attach_ui( IDirect3DDevice9* device, void* window ) {
@@ -201,7 +215,7 @@ namespace p2sr::sandbox {
 		start_player( );
 
 		const bool started = m_settings.install( ) && m_menu.start( m_options.m_badge, m_player.card( ),
-		                                                            m_options.m_game, m_options.m_invite,
+		                                                            m_pictures, m_options.m_invite,
 		                                                            m_options.m_import_offer );
 		if( !started )
 			std::printf( "the main menu couldn't start\n" );
@@ -515,9 +529,6 @@ namespace p2sr::sandbox {
 	bool Sandbox::add_settings_pages( ) {
 		const std::string folder = folder_of( os::executable_path( ) );
 
-		// a chamber behind the pages, but not over a running map.
-		if( !m_options.m_in_map )
-			m_settings.set_picture( []( void* ) { return "sp_a2_bts5"; }, nullptr );
 		if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( ) )
 			return false;
 

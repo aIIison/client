@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-28 · maintainer · Sharp backgrounds with contrast, and a map's picture only where it belongs
+**Decision:** no background is blurred any more. A chamber's picture shows only where a player picks a map and while that map
+loads; every other screen shows one of the game's own pictures. Both kinds get much more contrast and colour, without blowing
+out what is bright.
+**Means:** issue 2125. The pause menu stands over the paused game itself, and the HUD fades out behind it. The game's pictures
+are 11 now, and the client changes their contrast and colour as it reads them. The chambers' pictures are larger files (about
+7.5 MB in all, before 1 MB), because they are no longer blurred.
+
 ### 2026-12-28 · maintainer · The review of the new look is done in full
 **Decision:** everything the review of the new screens found is changed, with one exception: the main menu keeps leaving out
 whether demos and split triggers are on and the last chamber's attempts.
@@ -34,9 +42,8 @@ background picture are dimmed in the picture itself. The best and the median tim
 ### 2026-12-27 · maintainer · The main menu rotates through the game's own pictures
 **Decision:** the background of the main menu changes between several sharp pictures of the game instead of the blurred
 chambers. Pictures recorded for the client itself may replace them at the very end.
-**Means:** issue 2125. The client reads 16 of the game's own menu and loading pictures from the player's installed game
-while it runs, so none of them is in this repository (`features/menus/game_pictures.h`). Without them the chambers' pictures
-show, as before.
+**Means:** issue 2125. The client reads the game's own menu and loading pictures from the player's installed game
+while it runs, so none of them is in this repository (`features/menus/game_pictures.h`). Without them the menu stays dark.
 
 ### 2026-12-27 · maintainer · A chamber races PB, WR or golds, and boards link demos only
 **Decision:** the chamber panel and the finish screen choose between the PB, the WR and the golds with three buttons instead of
@@ -265,9 +272,9 @@ doesn't document ([re/steam_ugc.md](re/steam_ugc.md)), so they may be missing wi
 `os/http.h` gained `http_post` for them, as approved in issue 939.
 
 ### 2026-12-26 · maintainer · Workshop maps show their picture behind the page and the load, and can be deleted
-**Decision:** the Workshop page has the marked map's own picture behind it, blurred like the chambers' on the other pages,
+**Decision:** the Workshop page has the marked map's own picture behind it,
 and a workshop map's loading screen shows it too, with the author's name under the map's instead of its file. A map
-without a picture gets a chamber's. Maps can be deleted from the page, with the same second step as a demo; Delete takes
+without a picture gets one of the game's. Maps can be deleted from the page, with the same second step as a demo; Delete takes
 the place of Download once a map is on this PC.
 **Means:** light parts of a picture are dimmed, so text over an all white one still reads. The client saves the picture of
 a map it downloads beside it. Only the client's own downloads are deleted, with their picture; PBs, demos and names stay.

@@ -283,13 +283,14 @@ comments, on a worker. `MapAbout` (`map_about.cpp`) keeps the last answers and h
 `stranger_text.cpp` turns Steam's formatting tags into plain text. Play goes through
 `RunPart::start_map`, or for a map for two to the coop lobby, which also starts `CoopPart::start_solo_coop`; `menus_workshop.cpp` in `src/core/client/` has what the page and the panel at a map's end do.
 
-Behind the page lies the marked map's picture, blurred and with its light parts dimmed (`picture_behind( )` in
+Behind the page lies the marked map's picture, with its light parts dimmed (`picture_behind( )` in
 `map_picture.cpp`), which `Pictures` makes on its workers. The loading screen shows the same for a workshop map: it reads the
-`thumb<item>.jpg` beside the map once as the load starts (`LoadingScreen::show_picture`). A map without a picture has a
-chamber's in both places. `ChamberBackdrop` crossfades them like the chambers' pictures.
+`thumb<item>.jpg` beside the map once as the load starts (`LoadingScreen::show_picture`). A map without a picture has one
+of the game's in both places. `ChamberBackdrop` crossfades them like the chambers' pictures.
 
-Behind the main menu, `GamePictures` shows the game's own menu and loading pictures. A worker reads them from the game's
-`pak01` one ahead, and the renderer hands their DXT1 blocks to the graphics card as they are (`ui_vtf.cpp`).
+Behind the main menu, `GamePictures` shows the game's own menu and loading pictures, and `game_picture( )` is the one that
+shows now, for every other screen that isn't about a map. A worker reads them from the game's `pak01` one ahead and gives
+their DXT1 blocks more contrast and colour, and the renderer hands the blocks to the graphics card as they are (`ui_vtf.cpp`).
 
 `LocalMaps` (`local_maps.cpp`) knows the workshop maps on this PC, for one player and for two. Its worker reads
 `maps/workshop/` in the game's folder and in `<user data>/workshop/` whenever the page asks for a list, and reads each new map's

@@ -114,7 +114,7 @@
 		<div data-model="settings_frame">
 			<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 			<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
-			<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-corner-right"/></div>
+			<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-corner-right"/><div class="backdrop-corner-top"/></div>
 		</div>
 		<div class="settings-cover" data-class-hidden="!map_view || subsection != 0 || searching"/>
 	</div>

@@ -10,7 +10,7 @@
 // remove_ui_image, so no document asks for a removed picture.
 namespace p2sr {
 	// a picture's largest side; larger ones are refused.
-	inline constexpr std::int32_t max_ui_image_side{ 256 };
+	inline constexpr std::int32_t max_ui_image_side{ 512 };
 
 	// the source documents load a picture by: "?p2sr/image/<name>". RmlUi takes a source that starts with '?' as it
 	// is, without joining it to the document's folder. false when name isn't 1 to 32 letters, digits, '-' or '_', or

@@ -160,6 +160,10 @@ namespace p2sr::hud {
 		player_state_t ( *m_demo_player )( void* context ){ };
 		void* m_demo_player_context{ };
 
+		// whether the pause menu stands over the level, which hides the HUD. may be null: it never does.
+		bool ( *m_covered )( void* context ){ };
+		void* m_covered_context{ };
+
 		// may be null: the performance overlay's latencies stay unknown.
 		latency_fn_t m_latency{ };
 		void*        m_latency_context{ };

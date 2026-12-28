@@ -1066,25 +1066,6 @@ namespace p2sr::tests {
 			return toggles && numbers && texts && listed && searches;
 		}
 
-		// the picture is asked for each time Settings opens, and none leaves the plain ground.
-		bool test_settings_picture( ) {
-			Ui                       ui;
-			Config                   config;
-			settings::SettingsScreen screen( config, ui );
-			if( !screen.install( ) )
-				return false;
-
-			const char* map = "sp_a1_intro1";
-			screen.set_picture( []( void* context ) { return *static_cast< const char** >( context ); }, &map );
-			const bool shows = screen.open( ) && std::strcmp( screen.backdrop( ).shown( ), map ) == 0;
-			screen.close( );
-
-			map              = nullptr;
-			const bool plain = screen.open( ) && !screen.backdrop( ).shown( )[ 0 ];
-
-			return shows && plain;
-		}
-
 		// picking a sub-section jumps there, and Page Up and Down walk over the pages' ends.
 		bool subsection_jumps_and_turns( Ui& ui, settings::SettingsScreen& screen, ui_model_t video, ui_model_t mods ) {
 			// each page is one scrolling list: picking a sub-section jumps there smoothly, a row kept in view; the
@@ -1233,7 +1214,6 @@ namespace p2sr::tests {
 		    { "settings about", test_settings_about },
 		    { "settings picked row", test_picked_row },
 		    { "settings row hints", test_row_hints },
-		    { "settings picture", test_settings_picture },
 		    { "ui sound picks", test_ui_sound_picks },
 		    { "ui sound requests", test_ui_sound_requests },
 		    { "settings menu sounds", test_menu_sound_settings },

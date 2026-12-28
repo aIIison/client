@@ -362,7 +362,7 @@ namespace p2sr::demos {
 
 		write_card( );
 		read_stamp( );
-		m_backdrop.select( m_selected >= 0 ? demo( m_selected ).m_map : plain_chamber );
+		m_backdrop.select( nullptr );
 		publish( );
 	}
 

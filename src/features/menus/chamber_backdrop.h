@@ -1,20 +1,16 @@
 #pragma once
 
-#include "cm_maps.h"
 #include "ui.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
-// the pictures behind the menus: a chamber's blurred picture, or one made at run time, fills the screen. two layers
-// crossfade when it changes, and on the main menu they drift and cycle. a screen binds it to its model, puts
+// the picture behind a screen: a map's where a player picks one and while it loads, else one of the game's own
+// (game_pictures.h). two layers crossfade when it changes, and drift on the main menu. a screen binds it to its model, puts
 // theme/backdrop.rcss's markup first in its body and calls tick from its frame listener.
 namespace p2sr {
 	class GamePictures;
-
-	// what shows for a map without a picture of its own: this chamber's, a calm one in greys and blues.
-	inline constexpr const char* plain_chamber{ "sp_a4_tb_catch" };
 
 	// where a chamber's picture is, as documents load it
 	// ("/p2sr/theme/chambers/47458.jpg"); false and empty for a map without one.
@@ -33,8 +29,7 @@ namespace p2sr {
 		bool bind( Ui& ui, ui_model_t model );
 
 		// crossfades to a picture now: a chamber's, by its map, or one made at run time, by its source
-		// (ui_image_source). a map without one shows plain_chamber's, no map the plain background. true when the
-		// model needs publishing.
+		// (ui_image_source). a map without one, or null, shows the game's. true when the model needs publishing.
 		bool show( const char* picture );
 
 		// the same for a list's selection: a change right after another
@@ -46,10 +41,9 @@ namespace p2sr {
 		// true: publish.
 		bool clear( );
 
-		// the main menu: the game's own pictures, or without those every chamber in an order shuffled from seed, the
-		// first one first when it has a picture. cycle moves on every slide_seconds and lets each picture drift; without
-		// it the first picture stays still. true: publish.
-		bool start_slideshow( const char* first, std::uint32_t seed, bool cycle, GamePictures* pictures = nullptr );
+		// the main menu: the game's next picture. cycle moves on every slide_seconds and lets each picture drift; without
+		// it the first one stays still. true: publish.
+		bool start_slideshow( GamePictures& pictures, bool cycle );
 
 		// ends the slideshow and the drift (the screen closes). true: publish.
 		bool stop( );
@@ -91,10 +85,7 @@ namespace p2sr {
 
 		// puts the picture on the back layer and brings it to the front; false when
 		// it already shows, unless force.
-		bool        apply( const char* picture, bool force );
-		const char* next_slide( );
-		void        shuffle( std::uint32_t seed ) noexcept;
-		void        lead_with( const char* map ) noexcept;
+		bool apply( const char* picture, bool force );
 
 		// bound values.
 		std::array< layer_t, 2 > m_layers{ { { "", "none", 0 }, { "", "none", 0 } } };
@@ -107,11 +98,9 @@ namespace p2sr {
 		bool  m_has_pending{ };
 		float m_quiet{ settle_seconds };  // since the selection last changed
 
-		// the slideshow: the game's pictures, and indexes into cm_maps.
-		GamePictures*                            m_pictures{ };
-		std::array< std::uint8_t, cm_map_count > m_order{ };
-		std::size_t                              m_next{ };
-		float                                    m_slide{ };
-		bool                                     m_cycling{ };
+		// the slideshow, while it runs.
+		GamePictures* m_pictures{ };
+		float         m_slide{ };
+		bool          m_cycling{ };
 	};
 }

@@ -91,6 +91,6 @@ Write-Host 'PASS'
 exit 0
 
 # What the pictures in <user data>/logs/ have to show (-KeepData):
-# - workshop_card_popular.bmp: the facts, the description and the comments, the map's picture blurred behind the page;
-# - workshop_card_load.bmp: the loading screen over the map's blurred picture, its author under its name;
+# - workshop_card_popular.bmp: the facts, the description and the comments, the map's picture behind the page;
+# - workshop_card_load.bmp: the loading screen over the map's picture, its author under its name;
 # - workshop_card_delete.bmp: the question before deleting; workshop_card_deleted.bmp: Download in the place of Delete.

@@ -218,8 +218,8 @@ namespace p2sr::tests {
 		bool test_jpeg_rejects( ) {
 			image_t image;
 
-			// progressive files are refused.
-			if( decode_fixture( "progressive.jpg", image ) || !image.m_pixels.empty( ) )
+			// one saved in several scans reads like any other.
+			if( !decode_fixture( "progressive.jpg", image ) || image.m_pixels.empty( ) )
 				return false;
 
 			// cut inside the tables, nothing but the start marker, and noise
@@ -231,12 +231,12 @@ namespace p2sr::tests {
 			for( std::size_t index = 2; index < sizeof( noise ); ++index )
 				noise[ index ] = static_cast< std::uint8_t >( index * 37 );
 
-			if( whole.size( ) < 300 || decode_jpeg( bytes, 100, image ) || decode_jpeg( bytes, 2, image ) ||
-			    decode_jpeg( noise, sizeof( noise ), image ) || decode_jpeg( nullptr, 0, image ) )
+			if( whole.size( ) < 300 || decode_image( bytes, 100, image ) || decode_image( bytes, 2, image ) ||
+			    decode_image( noise, sizeof( noise ), image ) || decode_image( nullptr, 0, image ) )
 				return false;
 
 			// this one only has to return.
-			decode_jpeg( bytes, whole.size( ) - 40, image );
+			decode_image( bytes, whole.size( ) - 40, image );
 			return true;
 		}
 

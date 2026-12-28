@@ -240,10 +240,8 @@ namespace p2sr {
 	void UiBackend::probe( const std::string& id, const std::string& click ) {
 		const std::string input   = wants_input( ) ? "to the UI" : "to the game";
 		const std::string screens = std::to_string( m_open_screens.load( std::memory_order_relaxed ) );
-		const std::string backdrop =
-		    m_render->backdrop_ready( ) ? "blurred in " + std::to_string( backdrop_us( ) ) + " us" : "none";
-		std::string report = "[p2sr] ui probe " + id + ": input " + input + ", " + screens +
-		                     " screens open, backdrop " + backdrop + "\n";
+		std::string       report  = "[p2sr] ui probe " + id + ": input " + input + ", " + screens +
+		                     " screens open\n";
 
 		m_context->Update( );
 

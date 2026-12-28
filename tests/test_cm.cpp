@@ -599,9 +599,9 @@ namespace p2sr::tests {
 				    ( std::string{ "../src/ui/theme/" } + ( picture + std::strlen( "/p2sr/theme/" ) ) ).c_str( ) ) );
 				image_t           image;
 
-				if( !decode_jpeg( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image ) ||
-				    image.m_width != 512 || image.m_height != 133 ) {
-					std::printf( "  %s: %s doesn't decode to 512x133\n", map.m_file, picture );
+				if( !decode_image( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image ) ||
+				    image.m_width != 1200 || image.m_height != 500 ) {
+					std::printf( "  %s: %s doesn't decode to 1200x500\n", map.m_file, picture );
 					return false;
 				}
 			}
@@ -610,8 +610,7 @@ namespace p2sr::tests {
 		}
 
 		// a change shows at once, changes right after it wait until they
-		// settle; the slideshow leads with the given chamber, never repeats
-		// within a round and drifts only while it cycles.
+		// settle.
 		bool test_chamber_backdrop( ) {
 			ChamberBackdrop backdrop;
 			const bool      first = backdrop.select( "sp_a1_intro3" ) && backdrop.front( ) == 1 &&
@@ -624,32 +623,9 @@ namespace p2sr::tests {
 			const bool settled = backdrop.tick( 0.1f ) && text_is( backdrop.shown( ), "sp_a1_intro5" ) &&
 			                     backdrop.front( ) == 0 && !backdrop.tick( 1.0f ) && !backdrop.select( "sp_a1_intro5" );
 
-			// show( ) doesn't wait; a map without a picture shows the plain background.
-			const bool plain = backdrop.select( "sp_a1_intro6" ) && backdrop.show( "sp_a2_bts6" ) &&
-			                   std::strstr( backdrop.decorator( backdrop.front( ) ), "/chambers/" ) &&
-			                   !backdrop.show( "sp_a2_bts6" ) && backdrop.show( nullptr ) &&
-			                   text_is( backdrop.decorator( backdrop.front( ) ), "none" );
-
-			const bool started = backdrop.start_slideshow( "mp_coop_doors", 7u, true ) &&
-			                     text_is( backdrop.shown( ), "mp_coop_doors" ) && backdrop.cycling( ) &&
-			                     backdrop.motion( backdrop.front( ) ) == 1;
-			std::string seen   = std::string{ backdrop.shown( ) } + ";";
-			bool        unique = true;
-			bool        drifts = true;
-
-			for( std::size_t slide = 1; slide < cm_map_count; ++slide ) {
-				const std::int32_t layer  = backdrop.front( ) == 0 ? 1 : 0;
-				const std::int32_t before = backdrop.motion( layer );
-
-				if( !backdrop.tick( ChamberBackdrop::slide_seconds ) )
-					return false;
-
-				const std::string map = std::string{ backdrop.shown( ) } + ";";
-				unique                = unique && seen.find( ";" + map ) == std::string::npos && seen.find( map ) != 0;
-				drifts                = drifts && backdrop.front( ) == layer && backdrop.motion( layer ) != before &&
-				         backdrop.motion( layer ) != 0;
-				seen += map;
-			}
+			// show( ) doesn't wait; a map without a picture, and none, show the game's.
+			const bool others = backdrop.select( "sp_a1_intro6" ) && backdrop.show( "sp_a2_bts6" ) &&
+			                    text_is( backdrop.shown( ), game_picture( ) ) && !backdrop.show( nullptr );
 
 			// a picture made at run time shows by its source. it is held until its layer has another, and clear( ) lets go
 			// of all.
@@ -662,33 +638,27 @@ namespace p2sr::tests {
 			const bool next   = mixed.select( "sp_a1_intro5" ) && !mixed.select( made ) && mixed.holds( made );
 			const bool let_go = mixed.clear( ) && !mixed.holds( made ) && text_is( mixed.shown( ), "" ) &&
 			                    text_is( mixed.decorator( 0 ), "none" ) && text_is( mixed.decorator( 1 ), "none" );
-			const bool run_time = sourced && held && next && let_go;
 
-			// stopped, nothing moves; without cycling a random still picture.
-			const bool stopped = backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 &&
-			                     !backdrop.tick( 60.0f );
-			const bool still = backdrop.start_slideshow( "sp_a2_bts6", 7u, false ) && find_cm_map( backdrop.shown( ) ) &&
-			                   !backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) == 0 &&
-			                   !backdrop.tick( 60.0f );
-
-			return first && quick && settled && plain && started && unique && drifts && run_time && stopped && still;
+			return first && quick && settled && others && sourced && held && next && let_go;
 		}
 
 		// the game's pack with two of its pictures, a broken one between them, and a file that is none.
 		bool write_game_pack( const TempFolder& folder ) {
 			sdk::VTFFileHeaderV7_2_t header{ };
 			std::memcpy( header.fileTypeString, "VTF", 4 );
-			header.width              = 4;
-			header.height             = 4;
-			header.numFrames          = 1;
-			header.imageFormat        = sdk::IMAGE_FORMAT_DXT1;
-			const std::string picture = std::string{ reinterpret_cast< const char* >( &header ), sizeof( header ) } +
-			                            std::string( 8, 'p' );
+			header.width       = 4;
+			header.height      = 4;
+			header.numFrames   = 1;
+			header.imageFormat = sdk::IMAGE_FORMAT_DXT1;
 
-			constexpr const char* names[]{ "materials/vgui/backgrounds/background01_widescreen.vtf",
-			                               "materials/vgui/loading_screens/loadingscreen_a2_1_widescreen.vtf",
+			// a pale blue and a dark red, and the four places in every row.
+			const std::string block{ "\x5F\x86\x00\x78\xE4\xE4\xE4\xE4", 8 };
+			const std::string picture = std::string{ reinterpret_cast< const char* >( &header ), sizeof( header ) } + block;
+
+			constexpr const char* names[]{ "materials/vgui/backgrounds/background04_widescreen.vtf",
+			                               "materials/vgui/loading_screens/loadingscreen_a2_3_widescreen.vtf",
 			                               "materials/vgui/loading_screens/loadingscreen_coop_1_widescreen.vtf",
-			                               "materials/vgui/backgrounds/background01.vtf" };
+			                               "materials/vgui/backgrounds/background04.vtf" };
 
 			std::vector< modpacks::vpk_file_t > files;
 			std::string                         archive;
@@ -708,45 +678,57 @@ namespace p2sr::tests {
 			       write_file( folder.file( "pak01_000.vpk" ), archive );
 		}
 
-		// the main menu shows the game's own pictures one after the other and passes over one it can't read. a game without
-		// them leaves the chambers'.
+		// the main menu shows the game's own pictures one after the other, passes over one it can't read, and lets each
+		// drift only while it cycles.
 		bool test_game_pictures( ) {
 			TempFolder folder{ "game_pictures" };
 			if( !write_game_pack( folder ) )
 				return false;
 
+			checks_t          check;
 			const std::size_t kept = ui_image_count( );
 			GamePictures      pictures;
-			const bool        nothing = text_is( pictures.next( ), "" );
+			ChamberBackdrop   backdrop;
+
+			// the menu opened before the first one was read.
+			backdrop.start_slideshow( pictures, true );
+			check( !backdrop.tick( 0.1f ) && !run_time_source( backdrop.shown( ) ) );
+
 			pictures.start( folder.path( ), 3 );
 			pictures.wait( );
+			check( backdrop.tick( 0.1f ) && text_is( backdrop.shown( ), game_picture( ) ) );
+			check( run_time_source( backdrop.shown( ) ) && backdrop.motion( backdrop.front( ) ) != 0 );
 
-			ChamberBackdrop backdrop;
-			const bool      first = backdrop.start_slideshow( "sp_a1_intro3", 7u, true, &pictures ) &&
-			                   run_time_source( backdrop.shown( ) );
+			image_t image;
+			check( find_ui_image( backdrop.shown( ), image ) && image.m_dxt1 && image.m_shown_width == 7 );
 
-			image_t    image;
-			const bool wide = find_ui_image( backdrop.shown( ), image ) && image.m_dxt1 && image.m_shown_width == 7;
+			// more light and colour: the red is now the larger one, so the two change places, and every pixel's with them.
+			check( image.m_pixels[ 1 ] >> 3 > 15 && image.m_pixels[ 0 ] == 0 && image.m_pixels[ 4 ] == 0xB1 );
 
-			// each slide is another one, and only the last three are kept.
-			bool        moves = true;
-			std::string before{ backdrop.shown( ) };
+			// each slide is another one, drifting the other way, and only the last three are kept.
 			for( int slide = 0; slide < 5; ++slide ) {
+				const std::string  before{ backdrop.shown( ) };
+				const std::int32_t layer = backdrop.front( ) == 0 ? 1 : 0;
+				const std::int32_t drift = backdrop.motion( layer );
+
 				pictures.wait( );
-				moves  = backdrop.tick( ChamberBackdrop::slide_seconds ) && before != backdrop.shown( ) && moves;
-				before = backdrop.shown( );
+				check( backdrop.tick( ChamberBackdrop::slide_seconds ) && before != backdrop.shown( ) );
+				check( backdrop.front( ) == layer && backdrop.motion( layer ) != 0 && backdrop.motion( layer ) != drift );
 			}
 
-			const bool few = ui_image_count( ) == kept + 3 && find_ui_image( backdrop.shown( ), image );
+			check( ui_image_count( ) == kept + 3 && find_ui_image( backdrop.shown( ), image ) );
 
-			GamePictures missing;
-			missing.start( folder.file( "nowhere" ), 3 );
-			missing.wait( );
-			ChamberBackdrop chambers;
-			const bool      fallback = chambers.start_slideshow( "sp_a1_intro3", 7u, true, &missing ) &&
-			                      text_is( chambers.shown( ), "sp_a1_intro3" );
+			// another screen shows the menu's. stopped, nothing moves, and without cycling the first one stays.
+			ChamberBackdrop settings;
+			check( settings.show( nullptr ) && text_is( settings.shown( ), backdrop.shown( ) ) );
 
-			return nothing && first && wide && moves && few && fallback;
+			check( backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 && !backdrop.tick( 60.0f ) );
+
+			pictures.wait( );
+			check( backdrop.start_slideshow( pictures, false ) && !settings.holds( backdrop.shown( ) ) );
+			check( backdrop.motion( backdrop.front( ) ) == 0 && !backdrop.tick( 60.0f ) );
+
+			return check.m_passed;
 		}
 
 		// the choice is hidden without a timer; with one a press applies.

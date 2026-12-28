@@ -147,7 +147,7 @@ namespace p2sr {
 
 			Rml::Log::Message(
 			    Rml::Log::LT_WARNING,
-			    "can't load image %s: only PNG, TGA (uncompressed or RLE) and baseline JPEG files are supported",
+			    "can't load image %s: only PNG, TGA (uncompressed or RLE) and JPEG files are supported",
 			    source.c_str( ) );
 
 			return false;
@@ -325,7 +325,6 @@ namespace p2sr {
 		m_textured_shader.reset( );
 		m_colour_shader.reset( );
 		m_hidden_shader.reset( );
-		release_backdrop( );
 		release_still( );
 		release_picture( );
 		release_scene( );
@@ -583,13 +582,7 @@ namespace p2sr {
 		const float offset[ 4 ]{ translation.x, translation.y, 0.0f, 0.0f };
 		m_device->SetVertexShaderConstantF( 4, offset, 1 );
 
-		// the backdrop draws nothing until a capture succeeded.
-		const bool backdrop = texture == backdrop_handle( );
-		if( backdrop && !m_backdrop_ready )
-			return;
-
-		IDirect3DTexture9* bound = backdrop ? m_backdrop[ 1 ].get( ) : texture_of( texture );
-		m_device->SetTexture( 0, bound );
+		m_device->SetTexture( 0, texture_of( texture ) );
 
 		// without a texture the vertex colour is used as is.
 		const bool textured = texture != 0;
@@ -602,7 +595,7 @@ namespace p2sr {
 		m_device->SetIndices( geometry->m_indices.get( ) );
 
 		// a picture drawn nearest pixel, then filtered again for the rest.
-		const bool nearest = !backdrop && ( texture & nearest_bit ) != 0;
+		const bool nearest = ( texture & nearest_bit ) != 0;
 		if( nearest )
 			set_filter( D3DTEXF_POINT );
 
@@ -627,15 +620,6 @@ namespace p2sr {
 
 	Rml::TextureHandle D3d9RenderInterface::LoadTexture( Rml::Vector2i&     texture_dimensions,
 	                                                     const Rml::String& source ) {
-		// the backdrop's handle stands for whatever texture holds it now.
-		// RmlUi passes the path without its leading slash.
-		const char*       name   = backdrop_source + 1;
-		const std::size_t length = std::strlen( name );
-		if( source.size( ) >= length && source.compare( source.size( ) - length, length, name ) == 0 ) {
-			texture_dimensions = { 16, 9 };
-			return backdrop_handle( );
-		}
-
 		// a picture made at run time (ui_images.h).
 		image_t image;
 		bool    nearest{ };
@@ -673,8 +657,7 @@ namespace p2sr {
 	}
 
 	void D3d9RenderInterface::ReleaseTexture( Rml::TextureHandle texture ) {
-		// the backdrop's handle isn't a texture RmlUi owns.
-		if( texture && texture != backdrop_handle( ) )
+		if( texture )
 			texture_of( texture )->Release( );
 	}
 

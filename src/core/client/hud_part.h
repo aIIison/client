@@ -34,6 +34,7 @@ namespace p2sr {
 		bool               start_hud( );
 		hud::hud_sources_t hud_sources( );
 
+		bool           pause_menu_up( );
 		player_state_t demo_player( ) const;
 		std::size_t    take_latencies( bool delay, bool render, latency_reading_t* out, std::size_t max );
 
@@ -64,6 +65,7 @@ namespace p2sr {
 		Client* m_client{ };
 
 		hud::Hud               m_hud;
+		bool                   m_pause_menu_up{ };
 		fullgame::FullgameHud  m_fullgame_hud;
 		viewsnaps::ViewsnapHud m_viewsnap_hud;
 		takeover::TakeoverHud  m_takeover_hud;

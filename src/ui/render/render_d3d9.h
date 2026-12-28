@@ -108,19 +108,6 @@ namespace p2sr {
 		// before IDirect3DDevice9::Reset: drop default-pool objects.
 		void device_lost( ) noexcept;
 
-		// the game's frame behind a screen, blurred: an image source a document's decorator names, e.g. the pause
-		// menu's "decorator: image( /p2sr/backdrop fill )". It shows the last capture_backdrop( ), or nothing until
-		// one succeeded.
-		static constexpr const char* backdrop_source{ "/p2sr/backdrop" };
-
-		// right after begin_frame, before anything is drawn: copy the back buffer at a quarter of its size and blur it
-		// in a few passes. once per call, never per frame. false when the device refused a step; the backdrop then
-		// shows nothing. a fading screen's layer (p2sr_fade) carries the backdrop, so it fades with it.
-		bool capture_backdrop( );
-
-		// free the backdrop's textures.
-		void release_backdrop( ) noexcept;
-
 		// a still of what was on screen, between begin_frame and end_frame: the frame last presented, for a screen that
 		// fades in over it. about a millisecond at 720p; the texture is the back buffer's size and lives until
 		// release_still. false when the device refused a step.
@@ -137,11 +124,6 @@ namespace p2sr {
 		void copy_picture( );
 		void draw_picture( float opacity );
 		void release_picture( ) noexcept;
-
-		// whether the backdrop holds a capture (for the game test's probe).
-		bool backdrop_ready( ) const noexcept {
-			return m_backdrop_ready;
-		}
 
 		// the filter a fading screen's document carries: its layer is
 		// composited with the opacity this source gives for the document,
@@ -260,16 +242,6 @@ namespace p2sr {
 
 		// their textures, made again after a resize; false if the device refuses.
 		bool still_texture( );
-		bool backdrop_textures( );
-
-		// the game's frame at a quarter of its size, into target.
-		bool shrink_back_buffer( IDirect3DSurface9* target );
-		void blur_backdrop( );
-
-		// one blur pass: source drawn four times into target, each offset
-		// diagonally by offset texels and sampled bilinearly, so each pass
-		// averages 16 texels.
-		void blur_pass( IDirect3DTexture9* source, IDirect3DTexture9* target, float offset );
 
 		// render_world.cpp
 
@@ -299,12 +271,6 @@ namespace p2sr {
 		static constexpr Rml::TextureHandle nearest_bit{ 1 };
 		static IDirect3DTexture9*           texture_of( Rml::TextureHandle handle ) noexcept {
             return reinterpret_cast< IDirect3DTexture9* >( handle & ~nearest_bit );
-		}
-
-		// the handle RmlUi holds for the backdrop: this object's address,
-		// never a texture, so it stays valid while the texture is remade.
-		Rml::TextureHandle backdrop_handle( ) const noexcept {
-			return reinterpret_cast< Rml::TextureHandle >( this );
 		}
 
 		IDirect3DDevice9* m_device{ };
@@ -343,15 +309,6 @@ namespace p2sr {
 		// what a fading screen's opacity comes from.
 		fade_fn_t m_fade{ };
 		void*     m_fade_context{ };
-
-		// the backdrop: two render targets the passes go back and forth
-		// between (the result ends in the second), and a full-size copy for a
-		// multisampled back buffer, which can't be scaled directly.
-		com_ptr< IDirect3DTexture9 > m_backdrop[ 2 ];
-		com_ptr< IDirect3DSurface9 > m_backdrop_resolve;
-		std::int32_t                 m_backdrop_width{ };
-		std::int32_t                 m_backdrop_height{ };
-		bool                         m_backdrop_ready{ };
 
 		// the still: the back buffer's size.
 		com_ptr< IDirect3DTexture9 > m_still;

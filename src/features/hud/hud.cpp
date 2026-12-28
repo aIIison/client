@@ -393,6 +393,9 @@ namespace p2sr::hud {
 		if( m_registry.switching( ) || m_registry.lifting( ) )
 			m_registry.tick( m_clock );
 
+		if( m_sources.m_covered )
+			m_registry.set_covered( m_sources.m_covered( m_sources.m_covered_context ) );
+
 		// a new map's challenge mode flag, set before it loads, picks the layout.
 		follow_challenge_mode( state );
 

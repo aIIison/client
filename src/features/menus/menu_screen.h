@@ -105,7 +105,7 @@ namespace p2sr::menu {
 			// the player's standing beside Continue, asked for again when the menu opens; null: it stays as it is.
 			PlayerCard* m_player_card{ };
 
-			// the game's own pictures behind the menu; null, or none of them there: the chambers'.
+			// the game's own pictures behind the menu; null, or none of them there: it stays dark.
 			GamePictures* m_pictures{ };
 		};
 
