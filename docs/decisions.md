@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-28 · maintainer · beta.17 goes out before anyone has seen it on a Linux desktop
+**Decision:** the pre-release with the new look and the startup film doesn't wait for the look on a real Linux desktop, nor
+for the maintainer's own walk through the new screens. It is still a beta.
+**Means:** [#2137](https://github.com/aIIison/client/issues/2137) stays open for Linux, and what it finds goes into the
+release after. The changelog asks Linux players to report how it looks.
+
 ### 2026-12-28 · maintainer · An update goes in while the startup film plays
 **Decision:** an update that came out since the last start is downloaded and installed while the startup film plays, and the
 player gets the new version in that same start. A line of text on the film says so, in the look of the one about instant

@@ -6,6 +6,36 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes have
 it after the install steps, and a tag without a section fails the release.
 
+## 0.1.0-beta.17
+
+**The client has a new look and a startup film.** The update is about 90 MB this time instead of 13, mostly for
+the film. Nobody has seen either on a real Linux desktop yet, so if you play on Linux, please tell us how they look.
+
+**New**
+- **A new look** for every menu, Settings and the HUD: sharper, with larger names and times and more room. The main menu
+  changes between Portal 2's own pictures, and every chamber has a new picture.
+- **A startup film** plays while the game loads and leads right into the menu. It also plays when you switch instant
+  savestates on or off. Its volume is in *Settings > General*.
+- **Updates install while the film plays.** From this version on, you start the client once and have the newest version.
+- **Practise a full coop run with a recorded partner**: *Full game*, *Cooperative: All Main Courses*. Start at any
+  level, as Blue or Orange. It isn't finished: the partner gets stuck in a few levels, and Course 5 is untested.
+
+**Changed**
+- What to race is three buttons now, in the chamber panel and on the finish screen: PB, WR or Golds.
+- Boards have demo buttons only, no video buttons. The demo and Compare buttons are always in view.
+- The main menu no longer lists your recent PBs and the session.
+- *Record every attempt* is only in Settings, under Demos.
+- In the pause menu the HUD fades out, and the Portal 2 logo no longer shows behind it.
+- Right-clicking another setting while a setting's menu is open opens that setting's menu.
+- The recorded partner spares the portals you still need when you are late, and gets through more timed doors.
+- When *Reset progress* in coop leaves finished maps, Restart no longer starts the run, and the lobby says what to do.
+
+**Fixed**
+- Solo Co-op can no longer save coop maps you haven't finished while a coop lobby or an invite is open.
+- A full game run keeps its time when a recording starts in the middle of a level.
+- A coop full game run counts the chambers its category asks for, also after a trip through the hub.
+- Linux: a chamber's time and splits no longer clear right after you finish it in coop.
+
 ## 0.1.0-beta.16
 
 **This version is mostly for Linux.** If the client never started for you there, it can't update itself: run the install
