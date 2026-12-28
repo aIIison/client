@@ -337,13 +337,14 @@ namespace p2sr::tests {
 			return refused( nullptr, sizeof( command ), "isn't a demo" ) && refused( "long_name.dem", 8, "too long" );
 		}
 
+		// whether no demo plays in that state, for a reason with that text in it.
+		bool says( const demo_player_state_t& state, const char* reason ) {
+			const char* const problem = demo_player_problem( state );
+			return problem && std::strstr( problem, reason );
+		}
+
 		// when no demo can play, and what the player reads then.
 		bool check_demo_player_problem( ) {
-			const auto says = []( const demo_player_state_t& state, const char* reason ) {
-				const char* const problem = demo_player_problem( state );
-				return problem && std::strstr( problem, reason );
-			};
-
 			demo_player_state_t state{ };
 			state.m_recorder_found = true;
 
