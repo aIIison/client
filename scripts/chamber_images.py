@@ -20,8 +20,8 @@ from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageMath
 
 ROOT = Path(__file__).resolve().parent.parent
 
-WIDTH = 1280
-HEIGHT = 720
+WIDTH = 1920
+HEIGHT = 1080
 
 LOCAL_CONTRAST = 0.35    # how much further each part stands out from what is around it
 SATURATION = 1.35
@@ -29,9 +29,9 @@ LIFT = 0.72              # below 1 brings up what is dark, before the smoothstep
 HIGHLIGHTS = 0.001       # the share of a picture that may reach WHITE
 DIMMEST = 0.65           # one darker than this isn't brightened further, so night stays night
 WHITE = 235              # the brightest a picture gets, below the white of the text over it
-QUALITY = 80
+QUALITY = 90
 
-BOKEH_RADIUS = 4         # pixels: a point of light becomes a disc of this radius
+BOKEH_RADIUS = 6         # pixels: a point of light becomes a disc of this radius
 BOKEH_LIGHT = 4          # how much more bright points count than dark ones: 1 blurs them all to grey
 WORKERS = 12             # pictures made at once
 
@@ -110,7 +110,7 @@ def disc_average(channel: Image.Image) -> Image.Image:
 
 def convert(source: Path, target: Path) -> int:
     """Write one picture, baseline and without metadata, and return its size in bytes."""
-    make_background(source).save(target, "JPEG", quality=QUALITY, optimize=True, progressive=False)
+    make_background(source).save(target, "JPEG", quality=QUALITY, subsampling="4:4:4", optimize=True, progressive=False)
     return target.stat().st_size
 
 

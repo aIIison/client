@@ -33,6 +33,10 @@ namespace p2sr {
 	// drop the picture, and the texture the renderer made of it.
 	void remove_ui_image( const char* name );
 
+	// free the texture of a picture that no longer shows, by its source or its file as documents load it. it is read
+	// again when a document needs it.
+	void release_ui_texture( const char* source );
+
 	// the renderer: the picture a source names, premultiplied, and whether
 	// it is drawn nearest pixel (nearest may be null). false for a source
 	// that isn't a picture's, or one not added.

@@ -612,6 +612,7 @@ namespace p2sr {
 		void      show_screen( screen_t& screen );
 		void      cross_over( const screen_t& screen, double before );
 		void      hide_screen( screen_t& screen );
+		bool      behind_loading( const screen_t& screen ) const;
 		void      drop_screen( screen_t& screen );
 		void      route_pointer( );
 		screen_t* top_screen( const screen_t* below = nullptr );  // the open screen in front, or the one under below

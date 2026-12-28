@@ -25,7 +25,7 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `player_card.rcss` | The player card and the profile box: `player_card.rml` is the card's content, `profile_box.rml` the box in a screen's top bar that shows the card on hover |
 | `dialog.rcss` | A dialog over the menus: the overlay over the whole window and the card's colour |
 | `backdrop.rcss` | The backdrop: a sharp picture behind a screen, dark where text sits (#228). The map's picture where a player picks one and while it loads, the game's own pictures everywhere else, read from the player's game (`features/menus/game_pictures.h`) |
-| `chambers/` | One 1280x720 JPEG per chamber, `<board id>.jpg`, with more contrast and colour and a lens's blur, made by `scripts/chamber_images.py` |
+| `chambers/` | One 1920x1080 JPEG per chamber, `<board id>.jpg`, with more contrast and colour and a lens's blur, made by `scripts/chamber_images.py` |
 
 Each icon has one meaning everywhere (#877): `timer` challenge mode, `flag` fullgame, `target`
 practice (on a row: go to what it means), `demo` demos, `sliders` settings, `play` resume or start, `restart` restart, `chambers`

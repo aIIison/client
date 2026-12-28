@@ -301,7 +301,7 @@ GPL-3.0 license.
   (https://wiki.portal2.sr, `File:Map_<map>.jpg`), used with its operators' permission as the maintainer
   states. The originals are not in the repository.
 - **Content:** Portal 2 and everything shown in it are by Valve Corporation.
-- **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each at 1280x720 with more
+- **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each at 1920x1080 with more
   contrast and colour and a lens's blur, by `scripts/chamber_images.py`; the script is the only way they are made.
 
 ## ChocolateLoading (adapted code)

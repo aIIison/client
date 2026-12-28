@@ -140,14 +140,19 @@ namespace p2sr {
 			}
 		}
 
-		// the texture RmlUi made of it goes on the presenting thread. at
-		// process exit the backend may be gone already.
-		if( !removed || !UiBackend::alive( ) )
+		if( removed )
+			release_ui_texture( source );
+	}
+
+	void release_ui_texture( const char* source ) {
+		// at process exit the backend may be gone already.
+		if( !UiBackend::alive( ) )
 			return;
 
+		// it goes on the presenting thread. RmlUi keeps a file's without the path's first slash.
 		ui_command_t release{ };
 		release.m_kind = ui_command_t::kind_t::release_image;
-		release.m_text = source;
+		release.m_text = source[ 0 ] == '/' ? source + 1 : source;
 		UiBackend::instance( ).queue( std::move( release ) );
 	}
 

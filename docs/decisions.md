@@ -32,7 +32,8 @@ chambers' pictures come from the P2SR wiki now, whose operators agree, as the bo
 get much more contrast and colour, without blowing out what is bright.
 **Means:** issue 2125. The pause menu stands over the paused game itself: the HUD fades out behind it, and the stock game's
 logo doesn't show there. The game's pictures are 11 now, and the client changes their contrast and colour as it reads them.
-The chambers' pictures are larger files (about 7 MB in all, before 1 MB), because they hold more detail.
+The chambers' pictures are 1920x1080 and lightly compressed, as stronger compression showed as speckle: 24 MB in all, before
+1 MB. The client frees one as soon as it no longer shows.
 
 ### 2026-12-28 · maintainer · The review of the new look is done in full
 **Decision:** everything the review of the new screens found is changed, with one exception: the main menu keeps leaving out

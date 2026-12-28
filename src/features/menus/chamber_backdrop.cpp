@@ -54,6 +54,13 @@ namespace p2sr {
 			const bool own = picture && ( run_time_source( picture ) || chamber_picture( picture, chamber, sizeof( chamber ) ) );
 			return own ? picture : game_picture( );
 		}
+
+		// a chamber's picture takes 8 MB while it is loaded, so none stays after it showed. one made at run time is its
+		// owner's to remove.
+		void free_chamber( const char* picture ) {
+			if( picture[ 0 ] && !run_time_source( picture ) )
+				release_ui_texture( picture );
+		}
 	}
 
 	bool ChamberBackdrop::apply( const char* picture, bool force ) {
@@ -64,11 +71,17 @@ namespace p2sr {
 		// over the front one; the old front keeps drifting as it fades out.
 		layer_t& layer = m_layers[ m_front == 0 ? 1 : 0 ];
 
+		char before[ sizeof( layer.m_picture ) ];
+		copy_text( before, layer.m_picture );
+
 		// a picture made at run time is its own source.
 		if( run_time_source( picture ) )
 			copy_text( layer.m_picture, picture );
 		else
 			chamber_picture( picture, layer.m_picture, sizeof( layer.m_picture ) );
+
+		if( !holds( before ) )
+			free_chamber( before );
 
 		m_pictured = layer.m_picture[ 0 ] != '\0';
 		if( m_pictured )
@@ -115,6 +128,7 @@ namespace p2sr {
 
 	bool ChamberBackdrop::clear( ) {
 		for( layer_t& layer : m_layers ) {
+			free_chamber( layer.m_picture );
 			layer.m_picture[ 0 ] = '\0';
 			layer.m_motion       = 0;
 			copy_text( layer.m_decorator, "none" );
