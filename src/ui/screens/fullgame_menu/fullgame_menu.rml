@@ -18,7 +18,8 @@
 		group (0 Full game, 1 Chapters, 2 Courses) and categories that group's
 		list; category is the selected category's index (categories[].index);
 		start is the chosen start (starts[].index), shown for single player's
-		full game and chapter 1. The picture of the selected category's chapter
+		full game and chapter 1; chapters 2 to 9 choose betsrighter there
+		(offers_betsrighter), and chapter 9 its CFG too (offers_cfg). The picture of the selected category's chapter
 		sits behind it all (backdrop).
 		The selected category's panel is laid out as the challenge mode browser's
 		chamber panel and styled by its sheet (chamber_panel.rcss): its name, the
@@ -270,7 +271,7 @@
 			</page-turn>
 
 			<div class="run-settings start-choice">
-				<div class="reveal" data-class-hidden="!start_choice">
+				<div class="swap" data-class-hidden="!start_choice">
 					<div class="run-compare">
 						<span class="run-label">Start<span class="kbd">Tab</span></span>
 						<div class="row">
@@ -279,6 +280,25 @@
 					</div>
 					<div class="note reveal" data-class-hidden="!has_start_note">{{ start_note }}</div>
 				</div>
+				<div class="swap" data-class-hidden="!offers_betsrighter">
+					<div class="run-compare">
+						<span class="run-label">Betsrighter<span class="kbd">Tab</span></span>
+						<div class="row">
+							<div class="segment" data-class-selected="betsrighter" data-event-click="choose_betsrighter(1)">On</div>
+							<div class="segment" data-class-selected="!betsrighter" data-event-click="choose_betsrighter(0)">Off</div>
+						</div>
+					</div>
+				</div>
+				<div class="swap" data-class-hidden="!offers_cfg">
+					<div class="run-compare">
+						<span class="run-label">CFG<span class="kbd">F</span></span>
+						<div class="row">
+							<div class="segment" data-class-selected="cfg" data-event-click="choose_cfg(1)">On</div>
+							<div class="segment" data-class-selected="!cfg" data-event-click="choose_cfg(0)">Off</div>
+						</div>
+					</div>
+				</div>
+				<div class="note swap" data-class-hidden="!offers_betsrighter">{{ offers_cfg ? 'Betsrighter: no damage. CFG: the crouch fly glitch. As in a full run, and each choice has its own PBs.' : 'No damage, as in a full run. On and off have their own PBs.' }}</div>
 			</div>
 
 			<div class="column confirm swap" data-class-hidden="!run_asks">

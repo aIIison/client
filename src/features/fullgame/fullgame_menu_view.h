@@ -110,6 +110,12 @@ namespace p2sr::fullgame {
 		bool                                          m_has_start_note;
 		char                                          m_start_note[ 640 ];  // which saves this client is missing
 
+		// what a chapter's run starts with: whether the category offers it, and what is chosen.
+		bool m_offers_betsrighter;
+		bool m_betsrighter;
+		bool m_offers_fly;
+		bool m_fly;
+
 		// Continue: "Autosave, 5 min ago", or why it's off.
 		bool m_has_continue;
 		char m_continue[ 96 ];

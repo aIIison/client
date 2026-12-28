@@ -222,10 +222,10 @@ namespace p2sr::sandbox {
 
 			// --fullgame-menu stats [many] | empty: the runs page; many has over 1000 attempts, 70 of them finished.
 			// livesplit | livesplit-one | livesplit-start | imported: the LiveSplit import. board | board-sp |
-			// board-long | board-download: the Board tab.
+			// board-long | board-download: the Board tab. sp_ch9 or another category's id: its page.
 			const std::string stage = arguments.peek( );
 
-			if( stage.rfind( "board", 0 ) == 0 ) {
+			if( stage.rfind( "board", 0 ) == 0 || stage.rfind( "sp_", 0 ) == 0 ) {
 				options.m_stats = arguments.take( );
 				return;
 			}

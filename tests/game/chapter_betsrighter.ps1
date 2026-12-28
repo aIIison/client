@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 # Chapter setups: runs tests/game/chapter_betsrighter.cfg twice through
 # scripts/game_test.ps1, each with a user data folder of its own whose
-# settings.ini picks Chapter 3, once with "Chapter runs start with betsrighter"
+# settings.ini picks Chapter 3, once with "Chapters start with betsrighter"
 # on and once off, and checks console.log:
 # - on: the hit kills in a challenge mode attempt at the chapter's first chamber,
 #   where the death reloads the level (map_loaded). in the run after it the

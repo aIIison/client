@@ -90,8 +90,8 @@ namespace p2sr::sandbox {
 			        // what the chapter runs start with.
 			        "fullgame_chapter_betsrighter", "client", "Fullgame", "Chapters start with betsrighter",
 			        "No damage in chapters 2 to 9, as in the middle of a full run. Off has its own PBs.", true ),
-			    toggle( "fullgame_chapter_fly", "client", "Fullgame", "Chapter 9 starts with crouch fly",
-			            "As a full run carries it over. Off has its own PBs.", true ),
+			    toggle( "fullgame_chapter_fly", "client", "Fullgame", "Chapter 9 starts with CFG",
+			            "The crouch fly glitch, as a full run carries it over. Off has its own PBs.", true ),
 
 			    // the pause menu adds it (pause_screen.h).
 			    toggle( "confirm_mode_switch", "client", "Interface", "Ask before switching mode",

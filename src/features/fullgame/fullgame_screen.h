@@ -175,6 +175,10 @@ namespace p2sr::fullgame {
 		// the next start choice after the selected one the client has, round the list; false without another.
 		bool next_start( );
 
+		// what the selected chapter's runs start with: 1 for on, 0 for off. false where the chapter doesn't offer it.
+		bool select_betsrighter( std::int32_t on );
+		bool select_fly( std::int32_t on );
+
 		// the selected category from its start (a map, a run save or the coop lobby): Play as a timed run in
 		// Run mode, Practice in practice mode. Continue loads the newest save in the mode the player is in.
 		bool play( );
@@ -287,6 +291,7 @@ namespace p2sr::fullgame {
 
 		// a chapter setup is on unless its setting says no.
 		bool setup_on( const char* name ) const noexcept;
+		bool choose_setup( const char* name, bool on );
 
 		// -- showing --
 
