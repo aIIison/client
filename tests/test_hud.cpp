@@ -636,6 +636,63 @@ namespace p2sr::tests {
 			return single && read && waits && again && warns && split && online && left && off && preview;
 		}
 
+		// the top right corner moves down while the game's connection warning shows and back up once its lines are
+		// gone, tweened. it is asked for now and then, and only in online coop.
+		bool test_connection_warning( ) {
+			editor_rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			const hud::HudRegistry& registry = rig.m_hud.registry( );
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "mp_coop_doors" );
+			rig.m_warning = true;
+
+			// single player and split screen never ask.
+			run_frames( rig, 100 );
+			rig.m_state.m_coop_role   = coop_role_t::host;
+			rig.m_state.m_splitscreen = true;
+			run_frames( rig, 100 );
+			const bool never = rig.m_warning_reads == 0 && !registry.lowered( ) && !registry.sliding( );
+
+			// online without a warning: asked now and then, and nothing moves.
+			rig.m_state.m_splitscreen = false;
+			rig.m_warning             = false;
+			run_frames( rig, 60 );
+			const bool still = rig.m_warning_reads > 0 && rig.m_warning_reads < 6 && !registry.sliding( ) &&
+			                   registry.drop( ) == 0.0f;
+
+			// the warning comes: down, tweened, while the bottom edge stays.
+			rig.m_warning = true;
+
+			for( int frame = 0; frame < 60 && registry.drop( ) == 0.0f; ++frame )
+				rig.frame( );
+
+			const bool tweened = registry.drop( ) > 0.0f && registry.drop( ) < 1.0f && registry.lift( ) == 0.0f;
+			run_frames( rig, 60 );
+			const bool down = registry.lowered( ) && !registry.sliding( ) && registry.drop( ) == 1.0f;
+
+			// packets again: it stays until the lines went, then goes back.
+			rig.m_warning = false;
+			run_frames( rig, 60 );
+			const bool holds = registry.lowered( ) && registry.drop( ) == 1.0f;
+			run_frames( rig, 60 );
+			const bool back = !registry.lowered( ) && !registry.sliding( ) && registry.drop( ) == 0.0f;
+
+			// the HUD editor shows every element in its own place.
+			rig.m_warning = true;
+			run_frames( rig, 60 );
+			rig.m_hud.set_preview( true );
+			run_frames( rig, 60 );
+			const bool edits = !registry.lowered( ) && registry.drop( ) == 0.0f;
+
+			if( !( never && still && tweened && down && holds && back && edits ) )
+				std::printf( "never=%d still=%d tweened=%d down=%d holds=%d back=%d edits=%d\n", never, still, tweened,
+				             down, holds, back, edits );
+
+			return never && still && tweened && down && holds && back && edits;
+		}
+
 		std::size_t lit_keys( const hud::Hud& hud ) {
 			std::size_t lit{ };
 
@@ -704,19 +761,19 @@ namespace p2sr::tests {
 			if( !registry.add( { "bottom_chip", "screens/hud/timer.rml", "Bottom chip", 0.4f, 0.9f, true } ) )
 				return false;
 
-			const bool still = !registry.lifting( ) && !registry.lifted( ) && registry.lift( ) == 0.0f;
+			const bool still = !registry.sliding( ) && !registry.lifted( ) && registry.lift( ) == 0.0f;
 			registry.set_lifted( true );
 			registry.set_lifted( true );
-			const bool waiting = registry.lifting( ) && registry.lifted( ) && registry.lift( ) == 0.0f;
+			const bool waiting = registry.sliding( ) && registry.lifted( ) && registry.lift( ) == 0.0f;
 			registry.tick( 1.0 );
-			const bool started = registry.lifting( ) && registry.lift( ) == 0.0f;
+			const bool started = registry.sliding( ) && registry.lift( ) == 0.0f;
 			registry.tick( 1.0 + screen_fade_seconds / 2.0 );
 
 			// eased out: past halfway at half the time.
 			const float half   = registry.lift( );
-			const bool  midway = registry.lifting( ) && half > 0.5f && half < 1.0f;
+			const bool  midway = registry.sliding( ) && half > 0.5f && half < 1.0f;
 			registry.tick( 1.0 + screen_fade_seconds );
-			const bool up = !registry.lifting( ) && registry.lift( ) == 1.0f;
+			const bool up = !registry.sliding( ) && registry.lift( ) == 1.0f;
 
 			// hidden: back down from the top, and turned round midway it goes
 			// back from where it is, never jumping.
@@ -726,12 +783,12 @@ namespace p2sr::tests {
 			const float going = registry.lift( );
 			registry.set_lifted( true );
 			registry.tick( 2.0 + screen_fade_seconds / 2.0 );
-			const bool turned = registry.lifting( ) && registry.lift( ) == going && going > 0.0f && going < 0.5f;
+			const bool turned = registry.sliding( ) && registry.lift( ) == going && going > 0.0f && going < 0.5f;
 			registry.tick( 3.0 );
 			registry.set_lifted( false );
 			registry.tick( 3.0 );
 			registry.tick( 3.0 + screen_fade_seconds );
-			const bool down = !registry.lifting( ) && !registry.lifted( ) && registry.lift( ) == 0.0f;
+			const bool down = !registry.sliding( ) && !registry.lifted( ) && registry.lift( ) == 0.0f;
 			registry.remove( );
 
 			return still && waiting && started && midway && up && turned && down;
@@ -745,6 +802,7 @@ namespace p2sr::tests {
 		    { "movement_practice_only", test_movement_practice_only },
 		    { "connection_monitor", test_connection_monitor },
 		    { "connection_element", test_connection_element },
+		    { "connection_warning", test_connection_warning },
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
 		    { "use_key", test_use_key },

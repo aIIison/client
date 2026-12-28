@@ -110,6 +110,8 @@ namespace p2sr {
 		// the coop connection element.
 		sources.m_connection         = engine_callback< &EngineBridge::coop_connection >;
 		sources.m_connection_context = m_client;
+		sources.m_warning            = engine_callback< &EngineBridge::connection_warning >;
+		sources.m_warning_context    = m_client;
 
 		// the player's values while a demo plays.
 		sources.m_demo_player         = hud_callback< &HudPart::demo_player >;

@@ -23,6 +23,11 @@ namespace p2sr::hud {
 	// so a connection on the edge doesn't flicker between the two.
 	inline constexpr double connection_warning_hold_seconds{ 3.0 };
 
+	// how often an online session asks for the game's own connection warning, and how long the HUD stays clear of it
+	// after the last answer that it shows: the engine's lines stay for a second after nothing sends them any more.
+	inline constexpr double warning_check_seconds{ 0.25 };
+	inline constexpr double warning_hold_seconds{ 1.5 };
+
 	// what the element shows: one row, which the HUD's model binds as a list.
 	struct connection_view_t {
 		char           m_status[ 24 ]{ };  // "Good", "Lagging", "Split screen", "No partner" or the editor's "Coop only"

@@ -155,6 +155,11 @@ namespace p2sr::hud {
 		connection_fn_t m_connection;
 		void*           m_connection_context;
 
+		// whether the game shows its own connection warning at the top right
+		// (EngineBridge::connection_warning). null: it never does.
+		bool ( *m_warning )( void* context ){ };
+		void* m_warning_context{ };
+
 		// the recording player at this moment while a demo plays;
 		// m_known false, or null here, and the HUD shows no values of theirs.
 		player_state_t ( *m_demo_player )( void* context ){ };
@@ -501,6 +506,11 @@ namespace p2sr::hud {
 		void bind_connection( model_binder_t& bind );
 		void hold_connection( bool held );
 		void update_connection( const game_state_t& state );
+
+		// the top right corner makes room for the game's own connection
+		// warning; end_warning puts it back.
+		void update_warning( const game_state_t& state );
+		void end_warning( );
 		void preview_connection( );
 		void end_connection_preview( );
 
@@ -631,6 +641,11 @@ namespace p2sr::hud {
 		bool              m_connection_held{ };
 		bool              m_connection_live{ };
 		bool              m_connection_sample{ };  // the editor's sample shows
+
+		// the game's own connection warning: when it is next asked for, and
+		// until when the top right corner stays clear of it (m_clock's time).
+		double m_warning_check{ };
+		double m_warning_until{ };
 
 		// the splits' partner column or the players' pills, which need a wider
 		// panel, and the partner's robot: orange while this player hosts.

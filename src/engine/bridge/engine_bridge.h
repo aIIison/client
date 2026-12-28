@@ -501,6 +501,10 @@ namespace p2sr {
 		// calls on the engine's own net channel, nothing sent. none outside coop.
 		coop_connection_t coop_connection( ) const;
 
+		// whether the game shows its own red connection warning at the top right: nothing arrived from the server for
+		// 4 seconds (docs/re/coop.md, "Connection warning"). two virtual calls, for an online coop session.
+		bool connection_warning( ) const;
+
 		// the host's half of the channel: one line its guest runs as "p2sr_coop_sync <line>". false unless this hosts a
 		// P2SR guest and the line is coop_line_safe. a handful per attempt, never per frame.
 		bool send_coop_sync( const char* line );

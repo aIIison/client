@@ -1781,6 +1781,40 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
   (2026-12-03) both calls returned a channel, and it read ping, loss and choke 0, as a loopback
   does. Unverified between two machines. `p2sr_debug_coop` prints the numbers.
 
+## Connection warning (#2152)
+
+The two red lines at the top right, "WARNING:  Connection Problem" and "Auto-disconnect in %.1f seconds". The HUD's
+top right corner moves down while they show.
+
+- **Module:** `engine.dll`. No signature and no hook: one more slot of the net channel's vtable.
+
+  | What | Windows |
+  |---|---|
+  | The client's send step, which writes the lines | `0x100988b0` |
+  | `Con_NXPrintf`, a line at a row of the screen, for a time | `0x100c0ce0` |
+  | The console panel's painting of those lines | `0x100bf930`, called by `0x100c0180` |
+  | `INetChannelInfo` `IsTimingOut( )`, slot 7 | `0x101b7300` |
+
+- **When:** at each packet the client sends, once it is fully connected, outside a demo, and while `IsTimingOut` of
+  its own channel to the server is true. That compares the time of the last packet received (`+0xa4`) plus a fixed
+  4 seconds with the engine's time, and is false for a channel whose timeout (`+0x420c`) is -1. Each write lasts one
+  second, so the lines stay up to a second after packets arrive again.
+- **Who sees it:** the side whose own client hears nothing from the server. A host's client is in the server's
+  process and always hears it, so in a real game only the guest gets the warning. The host's channel to its guest isn't
+  asked.
+- **Where:** rows 2 and 3 of the lines `Con_NPrintf` writes: right-aligned 10 pixels from the edge, row `n` at
+  `20 + n * ( tall + 1 )` pixels, `tall` being that of `DefaultFixedDropShadow`, the text in `DefaultSmallDropShadow`
+  (Tahoma, 13 pixels). Neither font grows with the screen. In game a row is 18 pixels, so the lines end 88 below the top.
+- **How found:** the two strings, their one reference each, and the vtable's slot 7 (`0x1c`) the function calls first.
+  The vtable is `0x1038da6c`, as in [coop_spawn.md](coop_spawn.md). Confidence: high.
+- **Used by:** `EngineBridge::connection_warning`, asked four times a second in an online coop session only.
+- **Status:** Windows, REA (Ghidra 12.2, 2026-12-28) and two hidden games with `net_fakeloss 100`
+  (`tests/game/coop_connection_warning_host.cfg`; its host reaches its own server through the sockets, which is the only
+  reason it warns there too).
+- **Linux:** unverified: needs the Linux binaries. The slot is inferred: `INetChannelInfo` has no destructor, and its
+  slots 10 to 12 are the same on both. The game's scheme gives the Linux font 14 or 11 pixels, so the lines should end
+  no lower. To confirm: slot 7 of `CNetChan`'s vtable (`0x7a7de8`) compares the last packet's time plus 4 seconds.
+
 ---
 
 ## Coop workshop maps (#1909)
