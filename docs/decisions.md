@@ -49,6 +49,11 @@ colours, and the chamber selection always shows the chamber's board.
 Invite instead of an icon. [design.md](design.md) and the drawings in `mockups/` say what every screen shows. It is merged only
 when the maintainer says so.
 
+### 2026-12-27 · betsruner · Continue the Linux checks on current main
+**Decision:** bring the checkout up to date and work through outstanding Linux issues.
+**Means:** resume the game checks in #2013. The Linux build also exposed a ghost diagnostic that lost its
+reason under a long temporary path (#2127).
+
 ### 2026-12-27 · maintainer · A restart's film says what it changes, and the film follows the master volume
 **Decision:** when a restart switches instant savestates, a line of text over the film says that it enables them for
 practice or disables them for runs. It breathes and stays unobtrusive. The film's sound is scaled by the game's master
@@ -1515,7 +1520,6 @@ apply and the demos record what is held. The timer's reset or finish lets go at 
 or at the next map change when it ends in a map (#1012's map lock still holds there). Outside an
 attempt and in Practice mode nothing changed. Wiki: Settings.
 
-
 ### 2026-12-18 · maintainer · A run's demos are recorded through its loads
 **Decision:** For approval of fullgame and chapter runs (moderator feedback, #1380), a run's
 recording must go on through every ordinary load in single player and coop, as with
@@ -1530,7 +1534,6 @@ finish or reset, a disconnect, or the game's own stop ends the chain; challenge 
 still stop at their level's end. The engine writes a negative tick count into the header of a
 file a level change closed, so tick counts come from the last packet
 (`tests/game/fullgame_demos.ps1`). docs/re/engine_events.md, "The recorder's files".
-
 
 ### 2026-12-18 · maintainer · A reset counts once, when the timer ends the attempt
 **Decision:** Each real reset counts exactly once in single player, coop (host and guest) and
@@ -1830,7 +1833,6 @@ snap hint on by default" (#1396); the reset part still holds.
   SAR import maps `viewsnap_crazy_box` and `viewsnap_secret_panel` onto those rows, and values the
   old settings kept move into `viewsnaps.picks` once. With no pick, the first route in a map's
   file arms (Secret Panel: pancake, as srconfigs' own default).
-
 
 ### 2026-12-18 · maintainer · Viewsnap route editor opens from Practice tools; own Viewsnaps page in Settings (#1325)
 
@@ -2142,7 +2144,6 @@ What-counts-as-a-legal-run.
   LiveSplit's other comparisons and best chapters from fullgame runs aren't imported: the client
   compares with the PB and golds only and has no place for another comparison, so the review
   names them as not imported.
-
 
 ### 2026-12-16 · maintainer · The SAR import's review stays quick with a big setup
 

@@ -449,16 +449,19 @@ namespace p2sr::tests {
 			    std::strcmp( status, "off" ) != 0 )
 				return false;
 
-			// a damaged file.
+			// a long path must leave the reason for ignoring a damaged ghost readable.
 			rig.m_ghost.set_enabled( true );
-			const std::string path = ghost_path( folder.path( ), "sp_a2_laser_intro", "cm" );
+			const std::string map  = "workshop/123/" + std::string( 84, 'a' );
+			const std::string path = ghost_path( folder.path( ), map.c_str( ), "cm" );
 			fs::create_directories( fs::u8path( path ).parent_path( ) );
-			write_file( path, "P2SRGHST and then nonsense" );
-			rig.load( "sp_a2_laser_intro" );
+			if( !write_file( path, "P2SRGHST and then nonsense" ) )
+				return false;
+
+			rig.load( map.c_str( ) );
 			rig.m_ghost.status( status, sizeof( status ) );
 
 			return !rig.m_ghost.ghost_ready( ) && std::strstr( status, "ignored" ) != nullptr &&
-			       std::strstr( status, "#91" ) == nullptr;
+			       std::strstr( status, "not a ghost file" ) != nullptr && std::strstr( status, "#91" ) == nullptr;
 		}
 
 		// a board run's demo as a ghost: ticks from its first position, standing where the demo's view origin is (the

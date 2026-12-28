@@ -182,7 +182,7 @@ namespace p2sr::ghost {
 
 		std::string bytes;
 		if( !read_file( job.m_path, bytes ) ) {
-			job.m_error = job.m_path + " can't be read; it is ignored";
+			job.m_error = "ignored unreadable ghost: " + job.m_path;
 			return;
 		}
 
@@ -190,9 +190,9 @@ namespace p2sr::ghost {
 		const std::string map = job.m_header.m_map;
 
 		if( !read_ghost( bytes, job.m_header, job.m_samples, job.m_error ) )
-			job.m_error = job.m_path + ": " + job.m_error + "; it is ignored";
+			job.m_error = "ignored ghost (" + job.m_error + "): " + job.m_path;
 		else if( map != job.m_header.m_map )
-			job.m_error = job.m_path + ": the ghost is for " + job.m_header.m_map + "; it is ignored";
+			job.m_error = std::string{ "ignored ghost for another map (" } + job.m_header.m_map + "): " + job.m_path;
 	}
 
 	// a board run's demo on the run's own clock, as the board run's splits (demos::read_run_positions): a single

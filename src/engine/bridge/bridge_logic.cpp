@@ -125,11 +125,6 @@ namespace p2sr {
 	                                          float interval ) noexcept {
 		cm_timer_change_t change{ };
 
-		// a player's reset reloads the level, so a lower value within one is the
-		// game counting the same attempt from zero again (coop does, at the
-		// players' full update). the attempt goes on from the new start.
-		const bool reset = seconds < m_seconds;
-
 		// the attempt goes on from the time the host's savestate has.
 		if( loaded( seconds ) ) {
 			m_finished = false;
@@ -143,6 +138,10 @@ namespace p2sr {
 		if( m_running && !challenge_mode )
 			change = stop( tick, false );
 
+		// the count can slip back one tick at the flags. coop's full update takes it back to
+		// zero or the first tick. a guest can miss those samples and see the larger drop later.
+		const bool reset = seconds < m_seconds &&
+		                   ( seconds <= interval || ticks_from_seconds( m_seconds - seconds, interval ) > 1 );
 		if( reset )
 			m_finished = false;
 
