@@ -196,7 +196,7 @@ namespace p2sr::ghost {
 	}
 
 	// a board run's demo on the run's own clock, as the board run's splits (demos::read_run_positions): a single
-	// player run from where its timer started, a coop run on its commands' ticks. the other robot's demo of a coop run
+	// player run from where its timer started, a coop run on the server's ticks. the other robot's demo of a coop run
 	// never races: it isn't the player's track.
 	void Ghost::read_demo( job_t& job ) {
 		const std::string unreadable = std::string{ "the " } + race_label( job.m_race ) +

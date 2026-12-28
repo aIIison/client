@@ -258,7 +258,7 @@ namespace p2sr::demos {
 			if( moments.empty( ) )
 				return false;
 
-			// a guest's clock runs off the server's: its packets say the server's tick.
+			// orange's client has a clock of its own: its packets say the server's tick.
 			if( robot == robot_t::orange ) {
 				std::vector< server_tick_t > ticks;
 				read_server_ticks( bytes, size, ticks, true );

@@ -66,7 +66,7 @@ namespace p2sr::demos {
 
 	// the moments from start on as positions on the run's clock, the first at start (as keep_run_from): all of them for
 	// a start below 0, none for one after the demo. each is at the tick after the last command before its packet
-	// (demo_moment_t::m_command_tick): the server's on a host, the client's on a guest, as the player's timer counts.
+	// (demo_moment_t::m_command_tick): the server's on a host, and on a guest after take_server_ticks (demo_lag.h).
 	void coop_positions( const std::vector< demo_moment_t >& moments, std::int32_t start,
 	                     std::vector< demo_position_t >& positions );
 

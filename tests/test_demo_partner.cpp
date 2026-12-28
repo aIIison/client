@@ -197,18 +197,20 @@ namespace p2sr::tests {
 		// a guest's late packet: its client's clock ran off the server's,
 		// and what ran in between is spread over its commands.
 		bool spreads_late_packet( ) {
-			// two moments around the late packet.
+			// two moments around the late packet, and one whose packet has no server tick.
 			const std::vector< demos::server_tick_t > spike{ { 1, 1010, 1002 }, { 2, 1013, 1006 } };
-			std::vector< demos::demo_moment_t >       moments( 2 );
+			std::vector< demos::demo_moment_t >       moments( 3 );
 			moments[ 0 ].m_tick         = 1;
 			moments[ 0 ].m_command_tick = 1009;
 			moments[ 1 ].m_tick         = 2;
 			moments[ 1 ].m_command_tick = 1017;
+			moments[ 2 ].m_tick         = 3;
+			moments[ 2 ].m_command_tick = 1018;
 			demos::take_server_ticks( moments, spike );
 
 			// where they and the shots between them ran.
 			const bool ran = moments[ 0 ].m_command_tick == 1009 && moments[ 1 ].m_command_tick == 1012 &&
-			                 demos::ran_tick( spike, 1004 ) == 1011 && demos::ran_tick( spike, 1006 ) == 1012 &&
+			                 moments[ 2 ].m_command_tick == 0 && demos::ran_tick( spike, 1004 ) == 1011 && demos::ran_tick( spike, 1006 ) == 1012 &&
 			                 demos::ran_tick( spike, 1002 ) == -1 && demos::ran_tick( spike, 1007 ) == -1 &&
 			                 demos::ran_tick( { }, 1004 ) == -1;
 			if( !ran )
