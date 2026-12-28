@@ -6,6 +6,31 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes have
 it after the install steps, and a tag without a section fails the release.
 
+## 0.1.0-beta.18
+
+**New**
+- **Go to hub** is in the pause menu in coop, below *Select chamber*. It takes both players there.
+- A coop load that hangs has a **Leave** button after 10 seconds, or press Esc. The console key works there too.
+- Betsrighter and CFG are chosen on the chapter's page under *Full game*, over Play, and the PB and runs there follow
+  the choice. They are no longer in Settings.
+
+**Changed**
+- In coop, a full game run asks before it starts when either player's progress isn't reset.
+- The SAR import says why nothing changes, and *Show skipped* goes right to what can't come over.
+- A demo that can't play says why.
+- The HUD's top right moves down while the game shows its "Connection Problem" warning.
+
+**Fixed**
+- Linux: voice lines play, and the game starts, on systems without the old libraries it needs.
+- Splits are the right robot's when you play Orange. Times saved before this stay as they are, so an old gold may be
+  Blue's.
+- Orange's ghost from a coop demo is no longer up to a tenth of a second off.
+- *Watch* works from a chamber's own board while your attempt is being recorded.
+- The full game timer no longer shows on maps that its category doesn't have.
+- Menu backgrounds no longer turn white after half a minute.
+- No more yellow walls when a take over starts with a longer lead-in.
+- Importing from SAR no longer puts your viewsnaps back to srconfigs' own.
+
 ## 0.1.0-beta.17
 
 **The client has a new look and a startup film.** The update is about 90 MB this time instead of 13, mostly for
