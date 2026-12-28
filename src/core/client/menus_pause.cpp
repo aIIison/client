@@ -84,6 +84,10 @@ namespace p2sr {
 		actions.m_swap_view = host_swap_callback< &coop::HostSwap::view >;
 		actions.m_swap      = host_swap_callback< &coop::HostSwap::act >;
 
+		// Go to hub.
+		actions.m_go_to_hub = menus_callback< &MenusPart::go_to_hub >;
+		actions.m_progress  = coop_callback< &CoopPart::coop_progress >;
+
 		// the menu makes room for the Session settings panel. a click beside the panel acts there and closes it.
 		actions.m_session_settings = session_panel_callback< &settings::SessionPanel::open >;
 		actions.m_panel_showing    = session_panel_callback< &settings::SessionPanel::showing >;
@@ -125,6 +129,19 @@ namespace p2sr {
 		m_client->run( ).m_takeover.stop( );
 
 		return m_client->run( ).start_map( map, m_client->game_state( ).m_challenge_mode );
+	}
+
+	// the game's own command: the host's server takes it from either player and moves both (docs/re/coop.md, "The pause
+	// menu's Go to hub").
+	bool MenusPart::go_to_hub( ) {
+		// the game has to run again before it can change the map.
+		if( !resume_game( ) )
+			return false;
+
+		// a takeover's run is the old map's.
+		m_client->run( ).m_takeover.stop( );
+
+		return m_client->run_command( "go_to_hub" );
 	}
 
 	// a workshop map isn't in the menu's own list.

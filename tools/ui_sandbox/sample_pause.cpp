@@ -86,9 +86,10 @@ namespace p2sr::sandbox {
 			return false;
 
 		// what the menu is open over.
-		const bool swap = state == "swap" || state == "swap-off";
+		const bool hub  = state == "hub";
+		const bool swap = hub || state == "swap" || state == "swap-off";
 		copy_text( m_state.m_map, swap ? "mp_coop_doors" : "sp_a1_intro2" );
-		m_state.m_challenge_mode = true;
+		m_state.m_challenge_mode = !hub;
 		m_state.m_demo_playback  = state == "demo";
 
 		// a swap needs its own frame of the lobby.
@@ -98,7 +99,7 @@ namespace p2sr::sandbox {
 		read_badge_setup( badge, preflight );
 
 		if( swap )
-			start_swap( state == "swap" );
+			start_swap( state != "swap-off" );
 
 		if( invite )
 			sample_invite( m_invite );

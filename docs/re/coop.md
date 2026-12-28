@@ -2392,6 +2392,33 @@ What starts a coop chamber's run, and what a recorded partner's run needs it hel
 
 ---
 
+## The pause menu's Go to hub (#2156)
+
+Read with REA on copies of `client.dll` (sha256 `64350581...`) and `server.dll` (sha256 `012cfbc8...`). The client
+sends the game's own command `go_to_hub`: no signature, address or hook.
+
+- **Where the game shows it:** the pause menu's layout is `ingamemainmenu_mp.res` in a multiplayer session that isn't
+  community coop (`client.dll` `0x10341ab0`, mode from `0x102748d0`), and only that file has `BtnGoToHub`. So it is
+  missing in single player and on Workshop maps. Nothing asks for the host: a guest has it too. It also shows in
+  challenge mode, where the client leaves it out.
+- **When it can act** (`0x10340bf0`, run as the menu opens): in a map with `mp_coop_lobby` in its name
+  (`0x102a10e0`) the button is "Go to Calibration Course" instead. On `mp_coop_start` it is greyed until either player
+  has finished a map (`0x102a1040`); the client looks at its own player's progress only.
+- **What it does** (`0x1033ffc3`): it asks "#Portal2UI_GoToHubQ". OK (`0x1033e6b0`) opens a wait screen, sends
+  `pre_go_to_hub` (`0x10357030`), and `go_to_hub` one second later (`0x1033e690`).
+- **The server** (`server.dll`, the player's `ClientCommand` `0x10366a00`): `pre_go_to_hub` only sends both players
+  `stopvideos` and `playvideo_end_level_transition coop_bots_load 1`. `go_to_hub` (`0x103670a6`) saves the session's
+  statistics, closes the challenge mode screens and changes the level to `mp_coop_lobby_3`. Neither checks the player,
+  the host, the map or `sv_cheats`.
+- **Why the client doesn't send `pre_go_to_hub`:** its video is the one a finished level ends with, so the full game
+  timer would take the level as finished, and a course left in its last level as done.
+- **Evidence:** open function `ev_0554d44f66a9`, layout `ev_5faf5ed17225`, mode `ev_0c3dfc11ad23`, `pre_go_to_hub`
+  `ev_5e1c013fffde` and `go_to_hub` `ev_cf2c600d838b` in the client, the server's handler `ev_7de2d426e6e2`.
+- **Confidence:** observed on Windows. **Linux:** inferred, since the game's files weren't at hand; the commands and
+  the menu file are the same game content.
+
+---
+
 ## Unverified, and how to check it
 
 | Claim | Why it's unverified | Check |
