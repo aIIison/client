@@ -25,12 +25,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 ## New entries
 
 ### 2026-12-28 · maintainer · Sharp backgrounds with contrast, and a map's picture only where it belongs
-**Decision:** no background is blurred any more, only a chamber's picture as little as hides how small its original is. That
-picture shows only where a player picks a map and while that map loads; every other screen shows one of the game's own
-pictures. Both kinds get much more contrast and colour, without blowing out what is bright.
+**Decision:** the game's own pictures behind the menus aren't blurred any more, and the chambers' only a little, so they
+don't look pixelated on a large screen, and as a lens does it: lights become small bright discs. A chamber's picture shows
+only where a player picks a map and while that map loads; every other screen shows one of the game's own pictures. The
+chambers' pictures come from the P2SR wiki now, whose operators agree, as the boards' were too small to look good. Both kinds
+get much more contrast and colour, without blowing out what is bright.
 **Means:** issue 2125. The pause menu stands over the paused game itself: the HUD fades out behind it, and the stock game's
 logo doesn't show there. The game's pictures are 11 now, and the client changes their contrast and colour as it reads them.
-The chambers' pictures are larger files (about 5.5 MB in all, before 1 MB), because they hold more detail.
+The chambers' pictures are larger files (about 7 MB in all, before 1 MB), because they hold more detail.
 
 ### 2026-12-28 · maintainer · The review of the new look is done in full
 **Decision:** everything the review of the new screens found is changed, with one exception: the main menu keeps leaving out

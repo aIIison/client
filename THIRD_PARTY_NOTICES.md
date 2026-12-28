@@ -25,7 +25,7 @@ in the files named in each section.
 | JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | portal2-mtriggers (data) | commit `a3c5992` | `src/features/triggers/base/` | Unlicense (public domain) |
 | srconfigs viewsnap routes (data) | commit `e27e63b` | `src/features/viewsnaps/base/` | Unlicense (public domain) |
-| Chamber pictures (images) | supplied 2026-11 | `src/ui/theme/chambers/` | Portal 2 screenshots: content by Valve, not under the GPL |
+| Chamber pictures (images) | P2SR wiki, 2026-12-28 | `src/ui/theme/chambers/` | Portal 2 screenshots: content by Valve, not under the GPL |
 | Run saves (data) | Vault Save (Mlugg), Container Ride Save (Canteven) | fetched by `scripts/lib/run_saves.ps1`, never committed; ships as `saves/` | save files from speedrun.com's Portal 2 resources, approved for runs |
 | Startup film (video, sound) | made for the client, 2026-12 | fetched by `scripts/lib/startup_film.ps1`, never committed; ships as `splash/` | shows models and plays sounds of Portal 2: content by Valve, not under the GPL |
 
@@ -297,11 +297,12 @@ shipped or read at runtime (docs/viewsnaps-plan.md).
 The menus' chamber backgrounds (#228). These aren't code and aren't covered by the client's
 GPL-3.0 license.
 
-- **Source:** 108 screenshots of Portal 2's challenge mode chambers, one per chamber, supplied
-  by the maintainer for this purpose. The originals are not in the repository.
+- **Source:** 108 screenshots of Portal 2's challenge mode chambers, one per chamber, from the P2SR wiki
+  (https://wiki.portal2.sr, `File:Map_<map>.jpg`), used with its operators' permission as the maintainer
+  states. The originals are not in the repository.
 - **Content:** Portal 2 and everything shown in it are by Valve Corporation.
-- **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each cut to its middle, enlarged to 1200x500,
-  with more contrast and colour, by `scripts/chamber_images.py`; the script is the only way they are made.
+- **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each at 1280x720 with more
+  contrast and colour and a lens's blur, by `scripts/chamber_images.py`; the script is the only way they are made.
 
 ## ChocolateLoading (adapted code)
 

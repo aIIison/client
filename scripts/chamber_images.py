@@ -3,48 +3,44 @@
 
     python scripts/chamber_images.py <folder with <board id>.jpg> [--out src/ui/theme/chambers]
 
-The sources are 960x250 screenshots, one per challenge mode chamber, named by the chamber's
-board (Steam map) id. A screen shows only their middle, four times as large and more. So each is cut
-to that middle, enlarged here, where it can be done well, and given more contrast and colour. It is
-saved as a baseline JPEG, the quickest to read. The originals are never committed; only the output and this script are.
+The sources are the P2SR wiki's screenshots of the maps (https://wiki.portal2.sr, File:Map_<map>.jpg),
+1280x720 for single player and 1920x1080 for coop, saved under each chamber's board (Steam map) id.
+Each gets one size, more contrast and colour and the soft look of a photo out of focus, as they are too
+small for a large screen. They are saved as baseline JPEG, the quickest to read. The originals are never committed; only the output and this script are.
 
-Needs Python 3 and Pillow. The output is the same for the same sources, so re-running it only
+Needs Python 3 and Pillow 10.3 or newer. The output is the same for the same sources, so re-running it only
 changes files whose source changed.
 """
 import argparse
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from PIL import Image, ImageEnhance, ImageFilter
+from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageMath
 
 ROOT = Path(__file__).resolve().parent.parent
 
-WIDTH = 1200         # twice the sources' middle: as wide as an ultrawide screen shows of them
-HEIGHT = 500
-SOFTNESS = 1.8       # gaussian radius in output pixels: the least that hides the sources' pixels and JPEG blocks
+WIDTH = 1280
+HEIGHT = 720
 
-LOCAL_CONTRAST = 0.5  # how much further each part stands out from what is around it
-SATURATION = 1.45
-LIFT = 0.85           # below 1 brings up what is dark, before the smoothstep curve
-HIGHLIGHTS = 0.001    # the share of a picture that may reach WHITE
-DIMMEST = 0.65        # one darker than this isn't brightened further, so night stays night
-WHITE = 235           # the brightest a picture gets, below the white of the text over it
-QUALITY = 70
+LOCAL_CONTRAST = 0.35    # how much further each part stands out from what is around it
+SATURATION = 1.35
+LIFT = 0.72              # below 1 brings up what is dark, before the smoothstep curve
+HIGHLIGHTS = 0.001       # the share of a picture that may reach WHITE
+DIMMEST = 0.65           # one darker than this isn't brightened further, so night stays night
+WHITE = 235              # the brightest a picture gets, below the white of the text over it
+QUALITY = 80
+
+BOKEH_RADIUS = 4         # pixels: a point of light becomes a disc of this radius
+BOKEH_LIGHT = 4          # how much more bright points count than dark ones: 1 blurs them all to grey
+WORKERS = 12             # pictures made at once
 
 
 def make_background(source: Path) -> Image.Image:
     with Image.open(source) as opened:
         picture = opened.convert("RGB")
 
-    # the middle, enlarged.
-    width = round(picture.height * WIDTH / HEIGHT)
-    left = (picture.width - width) // 2
-    middle = picture.crop((left, 0, left + width, picture.height))
-
-    enlarged = middle.resize((WIDTH, HEIGHT), Image.LANCZOS)
-    enlarged = enlarged.filter(ImageFilter.GaussianBlur(SOFTNESS))
-
-    return boost(enlarged)
+    return lens_blur(boost(picture.resize((WIDTH, HEIGHT), Image.LANCZOS)))
 
 
 def boost(picture: Image.Image) -> Image.Image:
@@ -82,6 +78,42 @@ def tone(value: float) -> int:
     return round(smooth * WHITE)
 
 
+def lens_blur(picture: Image.Image) -> Image.Image:
+    """Blur as a lens does: each point becomes a small disc, and what is bright stays bright."""
+    # a border from the picture itself, as what moves over one edge comes back in at the other.
+    border = BOKEH_RADIUS
+    bordered = picture.resize((WIDTH + 2 * border, HEIGHT + 2 * border))
+    bordered.paste(picture, (border, border))
+
+    channels = [disc_average(channel) for channel in bordered.split()]
+    return Image.merge("RGB", channels).crop((border, border, border + WIDTH, border + HEIGHT))
+
+
+def disc_average(channel: Image.Image) -> Image.Image:
+    reach = range(-BOKEH_RADIUS, BOKEH_RADIUS + 1)
+    disc = [(x, y) for x in reach for y in reach if x * x + y * y <= BOKEH_RADIUS ** 2]
+
+    light = ImageMath.lambda_eval(lambda at: (at["float"](at["channel"]) / 255) ** BOKEH_LIGHT, channel=channel)
+    total = Image.new("F", channel.size)
+
+    for x, y in disc:
+        moved = ImageChops.offset(light, x, y)
+        total = ImageMath.lambda_eval(lambda at: at["total"] + at["moved"], total=total, moved=moved)
+
+    # back from light to the pixels' own values.
+    def to_pixels(at):
+        value = (at["total"] / len(disc)) ** (1 / BOKEH_LIGHT)
+        return at["convert"](value * 255 + 0.5, "L")
+
+    return ImageMath.lambda_eval(to_pixels, total=total)
+
+
+def convert(source: Path, target: Path) -> int:
+    """Write one picture, baseline and without metadata, and return its size in bytes."""
+    make_background(source).save(target, "JPEG", quality=QUALITY, optimize=True, progressive=False)
+    return target.stat().st_size
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("source", type=Path, help="folder with the original <board id>.jpg pictures")
@@ -97,12 +129,10 @@ def main() -> int:
 
     # convert them all, counting what they come to.
     arguments.out.mkdir(parents=True, exist_ok=True)
-    total = 0
-    for source in sources:
-        target = arguments.out / f"{source.stem}.jpg"
-        # baseline, no chroma subsampling, no metadata: what the client's decoder reads.
-        make_background(source).save(target, "JPEG", quality=QUALITY, subsampling=0, optimize=True, progressive=False)
-        total += target.stat().st_size
+    targets = [arguments.out / f"{source.stem}.jpg" for source in sources]
+
+    with ProcessPoolExecutor(WORKERS) as workers:
+        total = sum(workers.map(convert, sources, targets))
 
     print(f"{len(sources)} pictures, {total / 1024:.0f} KiB in {arguments.out}")
     return 0

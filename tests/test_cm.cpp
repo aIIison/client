@@ -600,8 +600,8 @@ namespace p2sr::tests {
 				image_t           image;
 
 				if( !decode_image( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image ) ||
-				    image.m_width != 1200 || image.m_height != 500 ) {
-					std::printf( "  %s: %s doesn't decode to 1200x500\n", map.m_file, picture );
+				    image.m_width != 1280 || image.m_height != 720 ) {
+					std::printf( "  %s: %s doesn't decode to 1280x720\n", map.m_file, picture );
 					return false;
 				}
 			}
