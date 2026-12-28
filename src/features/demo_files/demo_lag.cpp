@@ -77,7 +77,10 @@ namespace p2sr::demos {
 
 			const bool found = tick != ticks.end( ) && tick->m_tick == moment.m_tick;
 
-			if( found && moment.m_command_tick > 0 )
+			// without a server tick its client waited for the server, and its clock ran on alone.
+			if( !found )
+				moment.m_command_tick = 0;
+			else if( moment.m_command_tick > 0 )
 				moment.m_command_tick = tick->m_server - 1;
 		}
 	}
