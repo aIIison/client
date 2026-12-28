@@ -256,10 +256,21 @@ namespace p2sr {
 	// characters that would end or split the line. false when nothing is left of it or out is too small.
 	bool second_player_name_command( const char* name, char* out, std::size_t size ) noexcept;
 
-	// the playdemo line for a demo at path; false when path doesn't end in .dem (any
-	// case) or has a character that would break the console line. the command keeps
-	// the .dem: playdemo adds it only to a name without a dot.
-	bool play_demo_command( const char* path, char* out, std::size_t size ) noexcept;
+	// the playdemo line for a demo at path. false, with problem saying why to the player, when path doesn't end in
+	// .dem (any case), has a character that would break the console line or is too long for out. the command keeps the
+	// .dem: playdemo adds it only to a name without a dot.
+	bool play_demo_command( const char* path, char* out, std::size_t size, const char*& problem ) noexcept;
+
+	// what decides whether the game can play a demo now.
+	struct demo_player_state_t {
+		bool m_closing;         // the bridge took its hooks out
+		bool m_recorder_found;  // the engine's demo recorder is known
+		bool m_recording;
+		bool m_in_map;
+	};
+
+	// why it can't, for the player; null when it can.
+	const char* demo_player_problem( const demo_player_state_t& state ) noexcept;
 
 	// ---- user commands ---------------------------------------------------
 

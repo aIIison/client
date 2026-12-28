@@ -174,6 +174,11 @@ namespace p2sr {
 			print( context, line );
 		}
 
+		if( m_demo_problem ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]   last demo      %s", m_demo_problem );
+			print( context, line );
+		}
+
 		if( m_events && state( ) == bridge_state_t::running )
 			print_events_off( print, context );
 

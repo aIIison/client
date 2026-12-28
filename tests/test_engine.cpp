@@ -302,31 +302,68 @@ namespace p2sr::tests {
 
 		// the playdemo line for a demo path; names that aren't a demo or could end the command are refused.
 		bool check_play_demo_command( ) {
-			char command[ 128 ];
+			char        command[ 128 ];
+			const char* problem{ };
 
-			if( !play_demo_command( "C:/Users/a b/p2sr/demos/run.dem", command, sizeof( command ) ) ||
+			if( !play_demo_command( "C:/Users/a b/p2sr/demos/run.dem", command, sizeof( command ), problem ) || problem ||
 			    std::strcmp( command, "playdemo \"C:/Users/a b/p2sr/demos/run.dem\"" ) != 0 )
 				return false;
 
 			// a name with another dot keeps its .dem, or playdemo would take ".83" as the extension.
 			if( !play_demo_command( "C:/p2sr/demos/sp_a1_intro3_20261201-002053_2.83.dem", command,
-			                        sizeof( command ) ) ||
+			                        sizeof( command ), problem ) ||
 			    std::strcmp( command, "playdemo \"C:/p2sr/demos/sp_a1_intro3_20261201-002053_2.83.dem\"" ) != 0 )
 				return false;
 
-			if( !play_demo_command( "/home/a/.local/share/p2sr-client/demos/RUN.DEM", command, sizeof( command ) ) )
+			if( !play_demo_command( "/home/a/.local/share/p2sr-client/demos/RUN.DEM", command, sizeof( command ),
+			                        problem ) )
 				return false;
 
-			// bad names, no name and a buffer too small.
-			char tiny[ 8 ];
+			// whether a path is refused for a reason with that text in it.
+			const auto refused = [ & ]( const char* path, std::size_t size, const char* reason ) {
+				return !play_demo_command( path, command, size, problem ) && problem && std::strstr( problem, reason );
+			};
 
-			for( const char* bad : { "", ".dem", "run.txt", "run", "a;quit.dem", "a\"b.dem", "a\nb.dem" } ) {
-				if( play_demo_command( bad, command, sizeof( command ) ) )
+			for( const char* other : { "", ".dem", "run.txt", "run" } ) {
+				if( !refused( other, sizeof( command ), "isn't a demo" ) )
 					return false;
 			}
 
-			return !play_demo_command( nullptr, command, sizeof( command ) ) &&
-			       !play_demo_command( "long_name.dem", tiny, sizeof( tiny ) );
+			for( const char* bad : { "a;quit.dem", "a\"b.dem", "a\nb.dem" } ) {
+				if( !refused( bad, sizeof( command ), "Rename the demo" ) )
+					return false;
+			}
+
+			return refused( nullptr, sizeof( command ), "isn't a demo" ) && refused( "long_name.dem", 8, "too long" );
+		}
+
+		// when no demo can play, and what the player reads then.
+		bool check_demo_player_problem( ) {
+			const auto says = []( const demo_player_state_t& state, const char* reason ) {
+				const char* const problem = demo_player_problem( state );
+				return problem && std::strstr( problem, reason );
+			};
+
+			demo_player_state_t state{ };
+			state.m_recorder_found = true;
+
+			const bool plays = !demo_player_problem( state );
+
+			// a recording ends with the map that playdemo leaves; without a map nothing ends it.
+			state.m_recording  = true;
+			const bool refused = says( state, "records another" );
+
+			state.m_in_map      = true;
+			const bool from_map = !demo_player_problem( state );
+
+			state                = { };
+			const bool not_found = says( state, "wasn't found" );
+
+			// the recorder is let go of with the hooks.
+			state.m_closing    = true;
+			const bool closing = says( state, "closing" );
+
+			return plays && refused && from_map && not_found && closing;
 		}
 
 		// the second splitscreen player's name: quotes, semicolons
@@ -373,7 +410,7 @@ namespace p2sr::tests {
 			if( steam_id_from_player_info( { } ) != 0 )
 				return false;
 
-			return check_play_demo_command( ) && check_second_player_name( );
+			return check_play_demo_command( ) && check_demo_player_problem( ) && check_second_player_name( );
 		}
 
 		// the video mode from a material system config, beside another flag.

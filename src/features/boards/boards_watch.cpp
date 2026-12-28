@@ -184,7 +184,7 @@ namespace p2sr::boards {
 		// play it, and get the partner's side of the run meanwhile.
 		if( !actions.m_play ||
 		    !actions.m_play( actions.m_context, watched.m_path.c_str( ), watched_title( ).c_str( ) ) )
-			copy_text( m_download_note, "The demo couldn't play" );
+			copy_text( m_download_note, play_problem_text( actions.m_play_problem, actions.m_context ) );
 		else
 			fetch_partner( );
 	}

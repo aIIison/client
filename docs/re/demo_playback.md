@@ -168,7 +168,9 @@ game).
   a normal map; two frames later it is.
 - **What the client does:** a `playdemo` typed or scripted while a map runs leaves the map first, and the demo plays a
   frame after the game is at its menu (`src/frontend/demo_from_map.cpp`; [frontend.md](frontend.md), "A `playdemo` from
-  a map"). The Watch buttons do the same themselves (`src/features/challenge_mode/cm_finish_screen.cpp`), and
+  a map"). That ends a recording, so `EngineBridge::play_demo` plays from a map while one runs, as the board in the
+  pause menu's Select chamber needs (#2148; read in the code, not run in the game). The finish panel's Watch buttons
+  leave the map themselves (`src/features/challenge_mode/cm_finish_screen.cpp`), and
   `src/features/demos/demos.cpp` keeps the finished demo through the level's end for them.
 - **Signature (Windows / Linux):** none; nothing scanned.
 - **How found:** a debugger (cdb) on hidden game runs, with breakpoints on the functions above and the fault's stack,

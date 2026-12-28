@@ -6,6 +6,7 @@
 #include "challenge_mode/cm_model.h"
 #include "cm_maps.h"
 #include "config.h"
+#include "demo_watch.h"
 #include "events.h"
 #include "leaderboard.h"
 #include "robot.h"
@@ -36,6 +37,8 @@ namespace p2sr::boards {
 		// plays the local PB demo of a map, when the board PB's can't be had.
 		bool ( *m_play_local_pb )( void* context, const char* map );
 		void* m_context;
+
+		play_problem_fn_t m_play_problem{ };
 	};
 
 	struct boards_sources_t {

@@ -149,10 +149,11 @@ namespace p2sr {
 		sources.m_names  = m_client->menus( ).workshop_names( );
 
 		// its buttons.
-		sources.m_actions.m_context     = m_client;
-		sources.m_actions.m_play        = demos_callback< &DemosPart::play_demo >;
-		sources.m_actions.m_delete      = demos_callback< &DemosPart::m_demos, &demos::Demos::delete_demo >;
-		sources.m_actions.m_open_folder = &open_folder;
+		sources.m_actions.m_context      = m_client;
+		sources.m_actions.m_play         = demos_callback< &DemosPart::play_demo >;
+		sources.m_actions.m_play_problem = engine_callback< &EngineBridge::demo_problem >;
+		sources.m_actions.m_delete       = demos_callback< &DemosPart::m_demos, &demos::Demos::delete_demo >;
+		sources.m_actions.m_open_folder  = &open_folder;
 
 		const bool installed = m_demos_screen.install( sources );
 
