@@ -364,7 +364,7 @@ namespace p2sr::loading {
 		m_thread         = os::current_thread_id( );
 		m_timing         = { 0, 0, -1, -1 };
 		m_left           = false;
-		offer_leave( false );
+		end_wait( );
 
 		if( m_base == 0.0f ) {
 			m_motion.start( 0.0f, m_start_us );
@@ -408,7 +408,7 @@ namespace p2sr::loading {
 		// a new stage: the bar goes there, then creeps towards the next one.
 		const std::int32_t engine = stage_percent( stage, m_local_server, m_engine );
 		if( engine != m_engine ) {
-			offer_leave( false );
+			end_wait( );
 			m_engine   = engine;
 			m_progress = continued_percent( m_base, m_engine );
 
@@ -462,16 +462,12 @@ namespace p2sr::loading {
 		m_timing.m_finished_us = now - m_start_us;
 		m_progress             = 100;
 		m_motion.finish( now );
-		offer_leave( false );
+		end_wait( );
 	}
 
 	// -- the way out of a load that hangs --
 
-	// without it the wait starts over.
 	void LoadingScreen::offer_leave( bool offered ) {
-		if( !offered )
-			m_waiting_seconds = 0.0f;
-
 		if( offered == m_can_leave )
 			return;
 
@@ -479,11 +475,17 @@ namespace p2sr::loading {
 		m_sources.m_ui->dirty( m_model, "can_leave" );
 	}
 
+	// the load moves on, or is over: another wait starts from nothing.
+	void LoadingScreen::end_wait( ) {
+		m_waiting_seconds = 0.0f;
+		offer_leave( false );
+	}
+
 	void LoadingScreen::leave( ) {
 		if( !m_can_leave )
 			return;
 
-		offer_leave( false );
+		end_wait( );
 		m_left = true;
 		m_sources.m_leave( m_sources.m_context );
 	}
@@ -502,7 +504,7 @@ namespace p2sr::loading {
 
 	// a load that ends without a finish (it failed) fills the bar too.
 	void LoadingScreen::close( ) {
-		offer_leave( false );
+		end_wait( );
 		m_motion.finish( steady_us( ) );
 		m_sources.m_ui->close( screen_id );
 		m_open               = false;

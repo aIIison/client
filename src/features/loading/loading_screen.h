@@ -227,6 +227,7 @@ namespace p2sr::loading {
 		void close( );
 		void advance( std::int64_t now_us, std::uint32_t presents );
 		void offer_leave( bool offered );
+		void end_wait( );
 		void stop_listening( );
 
 		std::atomic_bool m_enabled{ true };
