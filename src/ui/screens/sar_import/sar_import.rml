@@ -20,7 +20,8 @@
 		which files bind imported keys again, over the key binds. pick() adds
 		a file through the system's file picker while can_pick (picking while
 		it is open). empty is true when nothing chosen would change; summary
-		counts the chosen changes, problem says why the last pick or apply
+		counts the chosen changes or says why there are none, show_skipped()
+		opens what can't come over, problem says why the last pick or apply
 		failed. apply() applies the chosen lines and closes, close() closes
 		with nothing changed.
 	-->
@@ -291,6 +292,7 @@
 			<span class="status text-4 swap" data-class-hidden="problem != ''">{{ summary }}</span>
 			<span class="status warning-note swap" data-class-hidden="problem == ''">{{ problem }}</span>
 			<div class="row" style="gap: 8dp;">
+				<div class="button reveal" data-class-hidden="skipped.size == 0" data-event-click="show_skipped()">Show skipped</div>
 				<div class="button" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
 				<div class="button primary" data-class-disabled="empty" data-event-click="apply()">Apply<span class="kbd on-accent">Enter</span></div>
 			</div>

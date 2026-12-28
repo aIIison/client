@@ -129,6 +129,9 @@ namespace p2sr::sar_import {
 		void fold_section( section_t section );
 		void fold_line( section_t section, std::int32_t index );
 
+		// what can't come over, opened with the cursor on it.
+		void show_skipped( );
+
 		// the search over every section; empty shows everything again.
 		void search( const char* query );
 
@@ -139,6 +142,11 @@ namespace p2sr::sar_import {
 		// the plan Apply takes: without the lines left out.
 		plan_t chosen( ) const {
 			return chosen_plan( m_plan, m_left_out );
+		}
+
+		// the footer: what Apply would change, or why nothing would.
+		const char* summary( ) const noexcept {
+			return m_summary;
 		}
 
 		const review_section_t& section( section_t section ) const noexcept {
@@ -202,6 +210,7 @@ namespace p2sr::sar_import {
 		class SourceLines;
 		void make_entries( );
 		void list_files( );
+		void note_idle_files( );
 		void list_binds( SourceLines& lines );
 		void list_settings( SourceLines& lines );
 		void list_actions( SourceLines& lines );
@@ -215,6 +224,9 @@ namespace p2sr::sar_import {
 		void publish_line( std::size_t section, std::size_t index, const std::string& query );
 		void publish_files( );
 		void publish_summary( );
+
+		static std::string why_nothing( const line_counts_t& counts );
+		std::string        nothing_text( ) const;
 
 		bool searching( ) const noexcept {
 			return m_query[ 0 ] != '\0';

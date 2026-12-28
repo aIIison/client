@@ -1097,8 +1097,17 @@ namespace p2sr::tests {
 			SarImportScreen m_screen;
 
 			bool start( bench_t* with, const char* fixture ) {
+				return start_in( with, fixture_path( ( std::string{ "fixtures/sar_import/" } + fixture ).c_str( ) ) );
+			}
+
+			// over a cfg folder the test made.
+			bool start( bench_t* with, const TempFolder& cfg ) {
+				return start_in( with, cfg.path( ) );
+			}
+
+			bool start_in( bench_t* with, const std::string& cfg ) {
 				m_bench  = with;
-				m_folder = fixture_path( ( std::string{ "fixtures/sar_import/" } + fixture ).c_str( ) );
+				m_folder = cfg;
 				import_sources_t sources;
 				sources.m_ui       = &m_ui;
 				sources.m_context  = this;
@@ -1462,6 +1471,155 @@ namespace p2sr::tests {
 			return chosen_lines && applied && undone;
 		}
 
+		// -- why nothing changes ------------------------------------------
+
+		// the review's footer, and a file's line under its name.
+		bool footer_is( const review_t& review, const char* text ) {
+			const bool same = std::strcmp( review.m_screen.summary( ), text ) == 0;
+			if( !same )
+				std::printf( "\n  footer: %s", review.m_screen.summary( ) );
+
+			return same;
+		}
+
+		bool file_says( const review_t& review, const char* name, const char* text ) {
+			for( std::size_t index = 0; index < review.m_screen.total( section_t::files ); ++index ) {
+				const review_line_t* line = review.m_screen.line( section_t::files, index );
+				if( !line || std::strcmp( line->m_title, name ) != 0 )
+					continue;
+
+				const bool said = std::strstr( line->m_main, text ) != nullptr;
+				if( !said )
+					std::printf( "\n  %s: %s", name, line->m_main );
+
+				return said;
+			}
+
+			return false;
+		}
+
+		// a cfg folder of its own with these lines in autoexec.cfg.
+		bool review_lines( review_t& review, bench_t& bench, const TempFolder& folder, const char* lines ) {
+			if( !write_file( folder.file( "autoexec.cfg" ), lines ) )
+				return false;
+
+			return review.start( &bench, folder );
+		}
+
+		// the same setup a second time, one the client can't take over, and both in one.
+		bool test_why_nothing( ) {
+			auto bench = make_bench( );
+			if( !bench )
+				return false;
+
+			// taken over once, it is all there.
+			const TempFolder once{ "sar_once" };
+			review_t         twice;
+			const bool       first = review_lines( twice, *bench, once, "sar_prevent_ehm 1\n" ) &&
+			                   footer_is( twice, "0 key binds \xC2\xB7 1 setting \xC2\xB7 0 custom actions \xC2\xB7 0 trigger sets" ) &&
+			                   file_says( twice, "autoexec.cfg", "Runs at every start" ) && twice.m_screen.apply( );
+			const bool again = twice.m_screen.open( ) && twice.m_screen.plan( ).empty( ) &&
+			                   footer_is( twice, "Nothing to change: the client has all of it already" ) &&
+			                   file_says( twice, "autoexec.cfg", "the client has all of it already" );
+
+			// nothing like it in the client: it is one click away, a search or not.
+			const TempFolder lost{ "sar_lost" };
+			review_t         none;
+			const bool       refused = review_lines( none, *bench, lost, "sar_on_flags \"say gg\"\n" ) &&
+			                     footer_is( none, "Nothing to change: none of it can come over" ) &&
+			                     file_says( none, "autoexec.cfg", "none of it can come over" ) &&
+			                     !none.m_screen.section( section_t::skipped ).m_open;
+
+			none.m_screen.search( "nowhere" );
+			none.m_screen.show_skipped( );
+			const review_line_t* skipped = none.m_screen.line( section_t::skipped, 0 );
+			const bool           shown   = none.m_screen.section( section_t::skipped ).m_open && skipped &&
+			                   skipped->m_shown && skipped->m_focused;
+
+			// both, and a file with nothing for the client.
+			const TempFolder mixed{ "sar_mixed" };
+			review_t         both;
+			const bool       counted = review_lines( both, *bench, mixed, "sar_prevent_ehm 1\nsar_on_flags \"say gg\"\n" ) &&
+			                     footer_is( both, "Nothing to change: 1 already the same, 1 can't come over" );
+
+			const TempFolder plain{ "sar_plain" };
+			review_t         other;
+			const bool       nothing = review_lines( other, *bench, plain, "cl_fov 90\n" ) &&
+			                     footer_is( other, "Nothing to change: nothing in it for the client" );
+
+			other.m_screen.toggle_file( 0 );
+			const bool off = footer_is( other, "No file is switched on" );
+
+			return first && again && refused && shown && counted && nothing && off;
+		}
+
+		// srconfigs unpacked next to its own folder too: with every file on, the copies change nothing about the plan.
+		bool test_loose_copies( ) {
+			// a cfg folder with srconfigs, and one with the same and loose copies, with a player's line ends.
+			namespace fs = std::filesystem;
+			const TempFolder folder{ "sar_copies" };
+			const fs::path   cfg{ fs::u8path( folder.path( ) ) };
+			std::error_code  error;
+			fs::copy( fs::u8path( fixture_path( "fixtures/sar_import/srconfigs" ) ), cfg, fs::copy_options::recursive, error );
+
+			for( const char* name : { "aliases.cfg", "cm_ghost.cfg", "con_filter.cfg", "mkcats.cfg", "srconfigs.cfg", "viewsnap.cfg" } ) {
+				std::string text;
+				if( !read_file( ( cfg / "srconfigs" / name ).u8string( ), text ) )
+					return false;
+
+				// one line end more is still the same file.
+				text.insert( text.find( '\n' ), "\r" );
+				if( !write_file( folder.file( name ), text ) )
+					return false;
+			}
+
+			// the words srconfigs gives a player's keys.
+			auto bench = make_bench( );
+			if( !bench )
+				return false;
+
+			bench->m_game.m_binds[ sdk::MOUSE_WHEEL_UP ]        = "+scrollup";
+			bench->m_game.m_binds[ settings::key_named( "F" ) ] = "fullbright_toggle";
+			bench->m_game.m_binds[ settings::key_named( "G" ) ] = "useswap_toggle";
+			bench->m_game.m_binds[ settings::key_named( "V" ) ] = "viewsnap_next";
+			const plan_t alone                                  = bench->plan( "srconfigs" );
+
+			// every file on.
+			review_t review;
+			if( !review.start( bench.get( ), folder ) )
+				return false;
+
+			for( std::size_t index = 0; index < review.m_screen.total( section_t::files ); ++index ) {
+				const review_line_t* line = review.m_screen.line( section_t::files, index );
+				if( line->m_switch && !line->m_on )
+					review.m_screen.toggle_file( static_cast< std::int32_t >( index ) );
+			}
+
+			const plan_t& plan = review.m_screen.plan( );
+			const bool    same = plan.m_binds.size( ) == alone.m_binds.size( ) && bound( plan, "MWHEELUP", "+jump" ) &&
+			                  bound( plan, "F", "p2sr_toggle fullbright" ) && bound( plan, "V", "p2sr_snap next" ) &&
+			                  action_of( plan, "Use-swap" ) && plan.m_settings.size( ) == alone.m_settings.size( ) &&
+			                  plan.m_actions.size( ) == alone.m_actions.size( ) &&
+			                  plan.m_skipped.size( ) == alone.m_skipped.size( );
+			if( !same ) {
+				dump( alone );
+				dump( plan );
+			}
+
+			const char* own  = "srconfigs' own setup, which the client does itself";
+			const bool  told = file_says( review, "aliases.cfg", own ) && file_says( review, "mkcats.cfg", own );
+
+			// taken over, only srconfigs' own part is left.
+			const bool done = review.m_screen.apply( ) && review.m_screen.open( ) && review.m_screen.plan( ).empty( ) &&
+			                  std::strstr( review.m_screen.summary( ), "Nothing to change: " ) &&
+			                  std::strstr( review.m_screen.summary( ), "already the same" ) &&
+			                  std::strstr( review.m_screen.summary( ), "the rest is srconfigs' own setup" );
+			if( !done )
+				std::printf( "\n  footer: %s", review.m_screen.summary( ) );
+
+			return same && told && done;
+		}
+
 		constexpr test_t tests[]{
 		    { "sar import function expansion", &test_function_expansion },
 		    { "sar import conditions", &test_conditions },
@@ -1486,6 +1644,8 @@ namespace p2sr::tests {
 		    { "sar import review search", &test_review_search },
 		    { "sar import review folds", &test_review_folds },
 		    { "sar import review line choices", &test_review_choices },
+		    { "sar import why nothing changes", &test_why_nothing },
+		    { "sar import loose srconfigs copies", &test_loose_copies },
 		};
 	}
 

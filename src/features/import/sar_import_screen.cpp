@@ -181,6 +181,7 @@ namespace p2sr::sar_import {
 		bind.event< &SarImportScreen::toggle_line_event >( "toggle_line" );
 		bind.event< &SarImportScreen::fold_event >( "fold" );
 		bind.event< &SarImportScreen::fold_line_event >( "fold_line" );
+		bind.event< &SarImportScreen::show_skipped >( "show_skipped" );
 		bind.event< &SarImportScreen::search >( "search" );
 		bind.event< &SarImportScreen::search_key >( "search_key" );
 		bind.event< &SarImportScreen::pick >( "pick" );
@@ -358,6 +359,18 @@ namespace p2sr::sar_import {
 			m_file_open[ m_files[ file ].m_name ] = !file_open( file );
 
 		m_cursor = { 0, index };
+		publish( );
+	}
+
+	void SarImportScreen::show_skipped( ) {
+		// a search could hide them.
+		if( searching( ) )
+			search( "" );
+
+		const std::size_t skipped = static_cast< std::size_t >( section_t::skipped );
+		m_section_open[ skipped ] = true;
+		m_cursor                  = { static_cast< std::int32_t >( skipped ), 0 };
+		m_keyboard                = true;
 		publish( );
 	}
 
@@ -724,6 +737,28 @@ namespace p2sr::sar_import {
 		}
 	}
 
+	// what the footer says when Apply would change nothing.
+	std::string SarImportScreen::nothing_text( ) const {
+		if( m_files.empty( ) )
+			return "Nothing to import";
+
+		if( !m_plan.empty( ) )
+			return "Nothing to change";
+
+		if( m_plan.m_files.empty( ) )
+			return "No file is switched on";
+
+		// every file together.
+		line_counts_t all;
+		for( const auto& [ file, counts ] : m_plan.m_counts ) {
+			all.m_same += counts.m_same;
+			all.m_lost += counts.m_lost;
+			all.m_srconfigs = all.m_srconfigs || counts.m_srconfigs;
+		}
+
+		return "Nothing to change: " + why_nothing( all );
+	}
+
 	void SarImportScreen::publish_summary( ) {
 		const plan_t chosen = this->chosen( );
 		m_empty             = chosen.empty( );
@@ -740,10 +775,8 @@ namespace p2sr::sar_import {
 			if( !chosen.m_places.empty( ) )
 				summary += display::middle_dot + display::count_text( chosen.m_places.size( ), "value by place", "values by place" );
 		}
-		else if( m_files.empty( ) )
-			summary = "Nothing to import";
 		else
-			summary = "Nothing to change";
+			summary = nothing_text( );
 
 		// how much of the plan is switched off.
 		const std::size_t left = m_plan.m_binds.size( ) + m_plan.m_settings.size( ) + m_plan.m_actions.size( ) +
