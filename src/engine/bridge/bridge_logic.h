@@ -57,15 +57,15 @@ namespace p2sr {
 	class CmTimerTracker {
 	public:
 		// one server tick. the timer starts once the value counts in a
-		// challenge mode map. a value that drops while it runs counts the
-		// same attempt again from zero: a start without a stop.
+		// challenge mode map. when the game counts the same attempt again
+		// from zero, the timer reports a start without a stop.
 		cm_timer_change_t sample( bool challenge_mode, float seconds, std::int32_t tick, float interval ) noexcept;
 
 		// the player reached the end flags with this value: the chamber is done.
 		cm_timer_change_t finish( float seconds, std::int32_t tick, float interval ) noexcept;
 
 		// the player reached the level's exit with this value: an attempt that still runs is done there,
-		// and nothing starts until the next level, as the value can drop a little on the way out.
+		// and even a reset cannot start another until the next level.
 		cm_timer_change_t exit( float seconds, std::int32_t tick, float interval ) noexcept;
 
 		// the chamber is done and the game counted this many ticks: a coop
