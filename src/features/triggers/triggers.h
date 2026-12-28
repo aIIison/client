@@ -2,6 +2,7 @@
 
 #include "events.h"
 #include "game_state.h"
+#include "robot.h"
 #include "run/timer.h"
 #include "upstream.h"
 
@@ -264,9 +265,9 @@ namespace p2sr::triggers {
 
 	// the split times a set gives a recorded run, counted from the set's start. positions are all a recording gives
 	// here, so a set that isn't replayable( ) gives 0. returns the split count, 0 when the set never starts. loads the
-	// set: not for the frame path.
+	// set: not for the frame path. robot: who ran it, in coop.
 	std::size_t replay_splits( const trigger_set_t& set, const char* category, rows_t< replay_point_t > points,
-	                           split_t* splits, std::size_t capacity );
+	                           split_t* splits, std::size_t capacity, robot_t robot = robot_t::none );
 
 	// whether replay_splits can judge every rule of the set from positions,
 	// so a run's demo gives its exact split times.
@@ -286,7 +287,8 @@ namespace p2sr::triggers {
 	// matched: a rule nothing judges (judged_rule) never fires, so the caller decides whether that leaves the splits
 	// right (demo_rules.h).
 	std::size_t replay_splits( const trigger_set_t& set, const char* category, rows_t< replay_point_t > points,
-	                           rows_t< replay_event_t > events, split_t* splits, std::size_t capacity );
+	                           rows_t< replay_event_t > events, split_t* splits, std::size_t capacity,
+	                           robot_t robot = robot_t::none );
 
 	// whether positions alone judge rule: a load or zone rule, or a flags
 	// or end rule that only stops the run (skipped: the boards have the
@@ -303,8 +305,15 @@ namespace p2sr::triggers {
 		Matcher( const Matcher& )            = delete;
 		Matcher& operator=( const Matcher& ) = delete;
 
+		// which robot the player controls now, as rules name a robot and the game's state names the player and the
+		// partner. none counts as blue.
+		struct robot_source_t {
+			robot_t ( *m_robot )( void* context ){ };
+			void* m_context{ };
+		};
+
 		// listens to the engine's events; false when any listener couldn't be added.
-		bool install( Events& events, const listener_t& listener );
+		bool install( Events& events, const listener_t& listener, const robot_source_t& robot = { } );
 		void remove( );
 
 		// the set to match from now on (copied); false when it has more than
@@ -373,7 +382,7 @@ namespace p2sr::triggers {
 		void on_entity_input( const entity_input_event_t& event );
 		void on_portal( std::int32_t player, std::int32_t portal, const vector_t& position, std::int32_t tick );
 		void on_flags( std::int32_t player, std::int32_t tick );
-		void on_state( const game_state_t& state );
+		void on_state( const game_state_t& state, robot_t robot = robot_t::none );
 
 	private:
 		// per rule, sized when the set is chosen: no allocation per event.
@@ -405,9 +414,10 @@ namespace p2sr::triggers {
 		// many a tick.
 		void listen_inputs( );
 
-		Events*    m_events{ };
-		listener_t m_listener{ };
-		bool       m_listening_inputs{ };
+		Events*        m_events{ };
+		listener_t     m_listener{ };
+		robot_source_t m_robot{ };
+		bool           m_listening_inputs{ };
 
 		// the set to match.
 		trigger_set_t               m_set;
@@ -418,6 +428,6 @@ namespace p2sr::triggers {
 
 		// how far the run got.
 		bool m_running{ };
-		bool m_jump_held[ 2 ]{ };
+		bool m_jump_held[ 2 ]{ };  // blue's and orange's
 	};
 }

@@ -100,7 +100,7 @@ namespace p2sr {
 		// the portals the player placed since the last frame, as events.
 		void report_portals( const sdk::C_Portal_Player* player, std::int32_t tick );
 
-		// the end flags newly touched, as events. touched is what is known of them, the player's own first.
+		// the end flags newly touched, as events. touched is what is known of them, the host's first.
 		// true when both are in with this: the game ended the run.
 		bool report_flags( const sdk::C_Portal_Player* player, std::int32_t tick, player_flags_t& touched );
 

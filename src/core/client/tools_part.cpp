@@ -26,8 +26,14 @@ namespace p2sr {
 		}
 
 		// what the matcher sees splits that timer.
-		timer::Timer& timer     = m_client->run( ).m_timer;
-		const bool    installed = m_triggers.install( m_client->events( ), triggers::timer_listener( timer ) );
+		const triggers::listener_t timer = triggers::timer_listener( m_client->run( ).m_timer );
+
+		// rules name a robot, so it needs to know whose the player's is.
+		triggers::Matcher::robot_source_t robot{ };
+		robot.m_robot   = engine_callback< &EngineBridge::robot >;
+		robot.m_context = m_client;
+
+		const bool installed = m_triggers.install( m_client->events( ), timer, robot );
 
 		m_client->require( feature_t::triggers, installed,
 		                   "triggers couldn't start: no room for their event listeners" );

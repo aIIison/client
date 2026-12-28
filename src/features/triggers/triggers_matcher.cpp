@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 // matches the engine's events against the map's trigger set, and starts, splits and stops the run.
 namespace p2sr::triggers {
@@ -20,10 +21,11 @@ namespace p2sr::triggers {
 		remove( );
 	}
 
-	bool Matcher::install( Events& events, const listener_t& listener ) {
+	bool Matcher::install( Events& events, const listener_t& listener, const robot_source_t& robot ) {
 		remove( );
 		m_events   = &events;
 		m_listener = listener;
+		m_robot    = robot;
 
 		// everything a rule can watch; entity inputs only while a rule wants them.
 		const bool added =
@@ -376,11 +378,14 @@ namespace p2sr::triggers {
 
 	// -- every frame --
 
-	void Matcher::on_state( const game_state_t& state ) {
+	void Matcher::on_state( const game_state_t& state, robot_t robot ) {
 		if( !m_active )
 			return;
 
+		// a rule's player is a robot: 0 is blue, 1 is orange, whoever plays them.
 		const player_state_t* players[]{ &state.m_player, &state.m_partner };
+		if( robot == robot_t::orange )
+			std::swap( players[ 0 ], players[ 1 ] );
 
 		for( std::int32_t player = 0; player < 2; ++player ) {
 			const player_state_t& seen = *players[ player ];
@@ -425,6 +430,7 @@ namespace p2sr::triggers {
 	}
 
 	void Matcher::on_frame_event( const frame_event_t& event ) {
-		on_state( *event.m_state );
+		const robot_t robot = m_robot.m_robot ? m_robot.m_robot( m_robot.m_context ) : robot_t::none;
+		on_state( *event.m_state, robot );
 	}
 }
