@@ -678,6 +678,14 @@ namespace p2sr::tests {
 			       write_file( folder.file( "pak01_000.vpk" ), archive );
 		}
 
+		// lets the main menu go on by a few pictures.
+		void show_slides( ChamberBackdrop& backdrop, GamePictures& pictures, int count ) {
+			for( int slide = 0; slide < count; ++slide ) {
+				pictures.wait( );
+				backdrop.tick( ChamberBackdrop::slide_seconds );
+			}
+		}
+
 		// the main menu shows the game's own pictures one after the other, passes over one it can't read, and lets each
 		// drift only while it cycles.
 		bool test_game_pictures( ) {
@@ -721,6 +729,16 @@ namespace p2sr::tests {
 			// another screen shows the menu's. stopped, nothing moves, and without cycling the first one stays.
 			ChamberBackdrop settings;
 			check( settings.show( nullptr ) && text_is( settings.shown( ), backdrop.shown( ) ) );
+
+			// it keeps that one while the menu goes on behind it, until it has shown two others.
+			const std::string behind{ settings.shown( ) };
+
+			show_slides( backdrop, pictures, 5 );
+			check( find_ui_image( behind.c_str( ), image ) && ui_image_count( ) == kept + 4 );
+
+			check( settings.show( nullptr ) && settings.show( "sp_a1_intro3" ) );
+			show_slides( backdrop, pictures, 3 );
+			check( !find_ui_image( behind.c_str( ), image ) );
 
 			check( backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 && !backdrop.tick( 60.0f ) );
 

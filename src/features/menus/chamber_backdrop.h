@@ -25,6 +25,12 @@ namespace p2sr {
 		// how long the main menu shows each picture before the next.
 		static constexpr float slide_seconds{ 10.0f };
 
+		ChamberBackdrop( ) noexcept;
+		~ChamberBackdrop( );
+
+		ChamberBackdrop( const ChamberBackdrop& )            = delete;
+		ChamberBackdrop& operator=( const ChamberBackdrop& ) = delete;
+
 		// adds the layers' values to the screen's model: "backdrop_front" and the others.
 		bool bind( Ui& ui, ui_model_t model );
 
@@ -59,6 +65,9 @@ namespace p2sr {
 		// whether a layer has this picture, also while it fades out, or it is the next one.
 		bool holds( const char* source ) const noexcept;
 
+		// whether any screen's backdrop does, open or closed.
+		static bool held_by_any( const char* source ) noexcept;
+
 		bool cycling( ) const noexcept {
 			return m_cycling;
 		}
@@ -86,6 +95,10 @@ namespace p2sr {
 		// puts the picture on the back layer and brings it to the front; false when
 		// it already shows, unless force.
 		bool apply( const char* picture, bool force );
+
+		// every backdrop, each with the next one.
+		static ChamberBackdrop* m_first;
+		ChamberBackdrop*        m_next;
 
 		// bound values.
 		std::array< layer_t, 2 > m_layers{ { { "", "none", 0 }, { "", "none", 0 } } };

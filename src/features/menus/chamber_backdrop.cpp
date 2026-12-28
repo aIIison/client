@@ -31,6 +31,20 @@ namespace p2sr {
 		return true;
 	}
 
+	ChamberBackdrop* ChamberBackdrop::m_first{ };
+
+	ChamberBackdrop::ChamberBackdrop( ) noexcept : m_next{ m_first } {
+		m_first = this;
+	}
+
+	ChamberBackdrop::~ChamberBackdrop( ) {
+		ChamberBackdrop** link = &m_first;
+		while( *link != this )
+			link = &( *link )->m_next;
+
+		*link = m_next;
+	}
+
 	bool ChamberBackdrop::bind( Ui& ui, ui_model_t model ) {
 		layer_t&       first  = m_layers[ 0 ];
 		layer_t&       second = m_layers[ 1 ];
@@ -150,6 +164,15 @@ namespace p2sr {
 			return true;
 
 		return std::strcmp( source, m_layers[ 0 ].m_picture ) == 0 || std::strcmp( source, m_layers[ 1 ].m_picture ) == 0;
+	}
+
+	bool ChamberBackdrop::held_by_any( const char* source ) noexcept {
+		for( const ChamberBackdrop* backdrop = m_first; backdrop; backdrop = backdrop->m_next ) {
+			if( backdrop->holds( source ) )
+				return true;
+		}
+
+		return false;
 	}
 
 	bool ChamberBackdrop::start_slideshow( GamePictures& pictures, bool cycle ) {
