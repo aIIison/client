@@ -134,10 +134,11 @@ namespace p2sr {
 	}
 
 	bool HideStockMenu::unneeded( const game_state_t& state ) const noexcept {
-		// a loading or running map keeps the stock loading screen and pause menu.
-		const bool in_level = state.m_map[ 0 ] != '\0' || state.m_loading;
+		// the stock loading screen, and in a map the stock pause menu unless the client has the pause.
+		if( state.m_loading )
+			return false;
 
-		return !in_level || m_pause->stock_menu_closed( );
+		return state.m_map[ 0 ] == '\0' || m_pause->stock_menu_closed( );
 	}
 
 	void HideStockMenu::on_frame( const frame_event_t& event ) {
