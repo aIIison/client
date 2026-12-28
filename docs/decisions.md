@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-27 · betsruner · Continue the Linux checks on current main
+**Decision:** bring the checkout up to date and work through outstanding Linux issues.
+**Means:** resume the game checks in #2013. The Linux build also exposed a ghost diagnostic that lost its
+reason under a long temporary path (#2127).
+
 ### 2026-12-27 · maintainer · A restart's film says what it changes, and the film follows the master volume
 **Decision:** when a restart switches instant savestates, a line of text over the film says that it enables them for
 practice or disables them for runs. It breathes and stays unobtrusive. The film's sound is scaled by the game's master

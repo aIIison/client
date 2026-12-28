@@ -290,10 +290,9 @@ namespace p2sr::tests {
 				if( !finished || twice )
 					return false;
 
-				// a smaller count in the next tick, and the level's end.
-				const bool started = timer.sample( true, 873.9f * interval, 945, interval ).m_started;
-				const bool stopped = timer.level_end( 945 ).m_stopped;
-				if( started || stopped )
+				// neither a small drop nor a reset on the way out can start another attempt.
+				if( timer.sample( true, 873.9f * interval, 945, interval ).m_started ||
+				    timer.sample( true, interval, 946, interval ).m_started || timer.level_end( 947 ).m_stopped )
 					return false;
 
 				// the next level.
@@ -304,8 +303,26 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a reset stops the attempt unfinished and starts the next; a level
-		// end mid-attempt stops it unfinished.
+		// on Linux the count can slip back a tick after the flags, before the level's exit.
+		bool test_cm_timer_after_flags( ) {
+			constexpr float interval = default_interval_per_tick;
+			CmTimerTracker  timer;
+
+			timer.sample( true, interval, 114, interval );
+			timer.finish( 1902.0f * interval, 2015, interval );
+			if( timer.sample( true, 1901.0f * interval, 2016, interval ).m_started ||
+			    timer.sample( true, 1903.0f * interval, 2017, interval ).m_started || timer.running( ) )
+				return false;
+
+			// a reset to zero still lets the next count start.
+			if( timer.sample( true, 0.0f, 2018, interval ).m_started )
+				return false;
+
+			const cm_timer_change_t again = timer.sample( true, interval, 2019, interval );
+			return again.m_started && again.m_start_tick == 2018;
+		}
+
+		// a reset counts the same attempt again. a level end mid-attempt stops it unfinished.
 		bool test_cm_timer_reset( ) {
 			constexpr float interval = default_interval_per_tick;
 			CmTimerTracker  timer;
@@ -320,9 +337,15 @@ namespace p2sr::tests {
 			    timer.ticks( ) != 1 )
 				return false;
 
+			// a guest may first see the new count a few ticks in.
+			timer.sample( true, 6.0f * interval, 17, interval );
+			const cm_timer_change_t late = timer.sample( true, 3.0f * interval, 20, interval );
+			if( !late.m_started || late.m_start_tick != 17 || late.m_stopped )
+				return false;
+
 			// the level ends mid-attempt.
-			const cm_timer_change_t end = timer.level_end( 20 );
-			if( !end.m_stopped || end.m_finished || end.m_stop_tick != 20 || timer.running( ) )
+			const cm_timer_change_t end = timer.level_end( 21 );
+			if( !end.m_stopped || end.m_finished || end.m_stop_tick != 21 || timer.running( ) )
 				return false;
 
 			// a finished attempt starts again once the statistic is reset.
@@ -803,6 +826,7 @@ namespace p2sr::tests {
 		    { "cm_timer", test_cm_timer },
 		    { "cm_timer_exit", test_cm_timer_exit },
 		    { "cm_timer_after_exit", test_cm_timer_after_exit },
+		    { "cm_timer_after_flags", test_cm_timer_after_flags },
 		    { "cm_timer_reset", test_cm_timer_reset },
 		    { "cm timer host load", test_cm_timer_host_load },
 		    { "cm_timer_finish_ticks", test_cm_timer_finish_ticks },
