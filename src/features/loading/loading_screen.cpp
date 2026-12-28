@@ -465,8 +465,7 @@ namespace p2sr::loading {
 		end_wait( );
 	}
 
-	// -- the way out of a load that hangs --
-
+	// the way out of a load that hangs.
 	void LoadingScreen::offer_leave( bool offered ) {
 		if( offered == m_can_leave )
 			return;

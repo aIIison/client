@@ -225,7 +225,9 @@ events that belong to an exact tick.
 
 1. The engine says a load starts. `LoadHooks` (`src/frontend/load_hooks.cpp`) passes that on, and
    `LoadingScreen::begin( )` (`src/features/loading/loading_screen.cpp`) covers the picture. No
-   frames run during most of a load, so the load's progress calls move the bar and present it.
+   frames run during most of a load, so the load's progress calls move the bar and present it. While a
+   coop guest waits for the server they do run: a load that stands still then gets its Leave button
+   (`load_hangs`).
 2. If a map was running, `EngineBridge::LevelShutdown( )` sends `level_end_event_t`. Don't rely on
    whether this or step 1 comes first.
 3. The new map's objects exist: `EngineBridge::LevelInitPostEntity( )` sends `map_loaded_event_t`.

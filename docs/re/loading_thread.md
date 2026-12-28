@@ -41,6 +41,19 @@ Measured with `tests/game/loading_present.cfg` and `tests/game/loading_bench.cfg
   dialog's transition, during which the engine repaints in a loop (thousands of presents at
   0.5 ms). It is the transition that `load_screen_delays` shortens.
 
+### Which parts of a load run frames
+
+Seen on Windows with `tests/game/coop_hung_load_host.cfg` and `coop_hung_load_guest.cfg` (#2146):
+
+| Part | Frames |
+|---|---|
+| A guest's `connect` until the server answers (the bar stands at 10% to 11%; another try every 6 s, without an end) | yes, thousands a second |
+| A guest at a map change, until the host's new level answers | yes |
+| Loading the map itself | no: only the engine's progress calls, and single frames of up to 0.24 s between two stages |
+
+Keys, clicks and commands act in frames, so nothing can leave the last part. A host's and a single player load are that
+part from start to end. In the map change that went on, the guest stood still for 1.6 s at most.
+
 ### Why the stock loading screen showed on a restart
 
 The client's loading screen opened with its fade (#260) starting at opacity 0. The open is
