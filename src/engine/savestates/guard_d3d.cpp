@@ -22,6 +22,7 @@ namespace p2sr::savestates::guards::graphics {
 	// the Direct3D objects are the runtime's, the shader API's tables of them are
 	// in the arena. so each savestate holds a reference to every live object, and
 	// a load sets the counts to match (docs/re/savestates.md, "Guards").
+	// what the device is set to is the runtime's as well: each savestate keeps it.
 	namespace {
 
 		using release_fn_t = decltype( sdk::d3d9::Release )::function_fn_t;
@@ -130,7 +131,7 @@ namespace p2sr::savestates::guards::graphics {
 		}
 
 		// per savestate: the engine's reference count of each object it holds,
-		// sorted by address.
+		// sorted by address, and what the device was set to.
 		struct saved_t {
 			void* m_object;
 			long  m_references;
@@ -141,6 +142,8 @@ namespace p2sr::savestates::guards::graphics {
 			std::size_t m_count;
 			std::size_t m_capacity;
 			bool        m_intact;
+
+			IDirect3DStateBlock9* m_device_state;
 
 			bool make_room( std::size_t count ) noexcept {
 				if( m_capacity >= count )
@@ -251,8 +254,13 @@ namespace p2sr::savestates::guards::graphics {
 			for( std::size_t index = 0; index < count; ++index )
 				g_work[ index ].m_object->Release( );
 
+			slot_t& saved = g_slots[ slot ];
+			if( saved.m_device_state )
+				saved.m_device_state->Release( );
+
 			g_pinned &= ~slot_bit( slot );
-			g_slots[ slot ].m_count = 0;
+			saved.m_device_state = nullptr;
+			saved.m_count        = 0;
 		}
 
 		// before a device reset or a new device: every reference goes, and
@@ -618,6 +626,11 @@ namespace p2sr::savestates::guards::graphics {
 		// sorted, for saved_references.
 		std::sort( saved.m_objects, saved.m_objects + saved.m_count,
 		           []( const saved_t& left, const saved_t& right ) { return left.m_object < right.m_object; } );
+
+		// its textures, sampler states, shader constants and the rest.
+		if( FAILED( g_device->CreateStateBlock( D3DSBT_ALL, &saved.m_device_state ) ) )
+			g_overflow = true;
+
 		saved.m_intact = true;
 		g_pinned |= slot_bit( slot );
 	}
@@ -646,6 +659,9 @@ namespace p2sr::savestates::guards::graphics {
 			// the temporary reference: an object nothing holds dies here.
 			entry.m_object->Release( );
 		}
+
+		// the restored shader API only sends what differs from what it set last, so the device has to be set to that.
+		g_slots[ slot ].m_device_state->Apply( );
 	}
 
 	void on_drop( std::size_t slot ) {
