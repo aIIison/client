@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/main-menu.png" alt="The P2SR Client main menu: your last chamber with its PB, world record and recent PBs, and your ranks on the boards" width="100%">
+  <img src="docs/images/main-menu.png" alt="The P2SR Client main menu: your last chamber with its PB, the world record and your rank, and your places on the boards" width="100%">
 </p>
 
 <h1 align="center">P2SR Client</h1>
