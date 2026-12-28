@@ -32,6 +32,13 @@ savestates.
 goes on during the game and is installed at the next start, as before. So does an update that brings another film.
 [releasing.md](releasing.md) has the details.
 
+### 2026-12-28 · maintainer · The guide's pictures show the client itself
+**Decision:** the pictures of the wiki and the README are taken in the real client, with the maintainer's own account, and
+always of the newest screens. This replaces the rule that they come only from `ui_sandbox`.
+**Means:** a hidden game takes them. Friends and files on a player's computer are never shown, so the coop lobby and the
+import have made-up ones. The run badge looks as it does in a release, not in a test. AGENTS.md has the rule. All ten
+pictures of the wiki and the README's are new.
+
 ### 2026-12-28 · maintainer · Sharp backgrounds with contrast, and a map's picture only where it belongs
 **Decision:** the game's own pictures behind the menus aren't blurred any more, and the chambers' only a little, so they
 don't look pixelated on a large screen, and as a lens does it: lights become small bright discs. A chamber's picture shows
@@ -3429,7 +3436,7 @@ replaced decision appears only in its current form.
 - Mods over a versioned C API; `sdk/` is MIT with a GPL section 7 permission for API-only mods. [11-28](decisions-archive.md#2026-11-28--maintainer--mod-licensing-approved) (also 11-27)
 - Leaderboards and watching board runs live in the client (preview.portal2.sr). [11-27](decisions-archive.md#2026-11-27--maintainer--leaderboards-and-watching-runs-inside-the-client)
 - Coop works with stock-game partners (everything added is local); fullgame and coop fullgame get CM's care, from research into real runs. [12-01](decisions-archive.md#2026-12-01--maintainer--fullgame-and-coop-fullgame-get-the-same-care-as-challenge-mode) (also 11-27)
-- The player guide is the wiki: UI names, ui_sandbox pictures, no command but `p2sr_status`. [12-07](decisions-archive.md#2026-12-07--maintainer--the-player-guide-moves-to-the-wiki) (also 12-02)
+- The player guide is the wiki: UI names, pictures of the real client, no command but `p2sr_status`. [12-07](decisions-archive.md#2026-12-07--maintainer--the-player-guide-moves-to-the-wiki) (also 12-02)
 - Work autonomously and report testable progress; stop only for critical decisions; pick tasks, start Steam and open and ready PRs yourself. [11-30](decisions-archive.md#2026-11-30--maintainer--agents-may-start-steam-keep-working-without-waiting) (also 11-27, 11-28)
 - Push early to a draft PR and build on others' open work. [11-28](decisions-archive.md#2026-11-28--maintainer--push-work-early-work-as-a-team)
 - Record every human instruction here as a neutral summary, never a quote. [11-27](decisions-archive.md#2026-11-27--maintainer--summaries-not-quotes) (also 11-27)

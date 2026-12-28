@@ -137,8 +137,9 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
   - **Limits:** 600 words and two pictures a page, 4,500 words in all (`wc -w *.md`). Short sentences, "you", the result
     first, no history, nothing about how it works inside.
   - **To edit it:** clone `https://github.com/aIIison/client.wiki.git`, change the page (`<Page-name>.md`; pictures in
-    `images/`, from `ui_sandbox`, never from a player's screen), push to its default branch, and say in the PR which
-    pages changed. Link a page as `<Page-name>`, not as a file path. Delete a picture that no page uses any more.
+    `images/`, of the newest client, from a hidden game or `ui_sandbox`, never with a player's friends or files), push
+    to its default branch, and say in the PR which pages changed. Link a page as `<Page-name>`, not as a file path.
+    Delete a picture that no page uses any more.
 - **Write down what your human says.** Any instruction, preference or decision your human gives
   you about the project goes into `docs/decisions.md` in your PR, as a full entry under "New
   entries": date, who, a neutral summary in your own words (never their exact wording) and what
