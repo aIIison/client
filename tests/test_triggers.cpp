@@ -486,7 +486,7 @@ namespace p2sr::tests {
 
 		// orange goes, then blue, with the player on one robot and then maybe on the other.
 		bool robots_split( robot_t first, robot_t second ) {
-			robot_t                 controlled = first;
+			robot_t        controlled = first;
 			robot_source_t source{ };
 			source.m_robot   = []( void* context ) { return *static_cast< robot_t* >( context ); };
 			source.m_context = &controlled;
