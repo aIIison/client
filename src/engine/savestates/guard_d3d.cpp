@@ -19,10 +19,9 @@
 // adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::guards::graphics {
 
-	// the Direct3D objects are the runtime's, the shader API's tables of them are
-	// in the arena. so each savestate holds a reference to every live object, and
-	// a load sets the counts to match (docs/re/savestates.md, "Guards").
-	// what the device is set to is the runtime's as well: each savestate keeps it.
+	// the Direct3D objects and what the device is set to are the runtime's, the shader API's tables of them are in the
+	// arena. so each savestate holds a reference to every live object and keeps the device's state, and a load sets the
+	// counts and the state to match (docs/re/savestates.md, "Guards").
 	namespace {
 
 		using release_fn_t = decltype( sdk::d3d9::Release )::function_fn_t;
