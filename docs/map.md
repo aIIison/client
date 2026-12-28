@@ -85,8 +85,8 @@ src/
   mods/                loading mods and giving them the public API
   source_sdk/          everything of the game's and of Direct3D's and Vulkan's: classes, slots, fields, flags
                        and signatures for both systems, a folder per module
-  splash/              p2sr_splash.exe (Windows): plays the startup film in a window of its own over the game's start
-                       and over a restart; os/splash.h is how the boot program and the client talk to it
+  splash/              p2sr_splash: plays the startup film in a window of its own over the game's start and over a
+                       restart; os/splash.h is how the boot program and the client talk to it
   os/                  the client's Windows and Linux code
   util/                small helpers that know nothing about the client: text, files, hashes, JSON
     memory/            pattern scans, hooks and detours, and the types the declarations in source_sdk/ are made of
@@ -177,7 +177,7 @@ game's client.dll down first and ends with the game's main returning.
 
 ### The startup film
 
-`p2sr_splash` plays it, a program of its own, so that a loading game never holds it up. `p2sr.exe` starts it before
+`p2sr_splash` plays it, a program of its own, so that a loading game never holds it up. `p2sr` starts it before
 the core, and a restart that switches instant savestates starts it in the game that ends. A level's own loads have
 their loading screen as always.
 
@@ -191,8 +191,13 @@ A restart's film has a line of text low on it that says what the restart changes
 the film's file: it is drawn for the window's size, and is gone before the logo comes. The film's own volume is on top of
 the game's master volume.
 
-Its two files, `film.mp4` and `sound.flac`, aren't in the repository. Without them, or where it can't play, the boot
-screen and the restart's cover do its work.
+Its two files, `film.mp4` (on Linux `film.webm`, in VP9) and `sound.flac`, aren't in the repository. Without them, or
+where it can't play, the boot screen and the restart's cover do its work.
+
+On Linux nothing it needs is part of the client, and without one of these there is no film: Steam's own 32-bit FFmpeg
+(or the system's, of the same versions), X11 with a compositor, and OpenGL. It doesn't play under gamescope. While the
+player is in another program that it would hide, its window is off the screen, and the film goes on by the clock. When a
+fullscreen game ends the compositing (KWin on X11), the film is over right before its portal opens.
 
 ### One frame
 

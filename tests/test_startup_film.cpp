@@ -153,7 +153,12 @@ namespace p2sr::tests {
 			const bool again = splash::picture_to_show( 10, 10.05 ) == 10 && splash::picture_to_show( 10, 10.42 ) == 11;
 			const bool late  = splash::picture_to_show( 10, 15.2 ) == 15;
 
-			return steps && again && late;
+			// where the clock paces the pictures, waiting for the next one brings just that one.
+			const double due     = splash::next_picture_due( 10 );
+			const bool   waited  = splash::picture_to_show( 10, due + 0.01 ) == 11 && splash::picture_to_show( 10, due ) == 10;
+			const bool   no_wait = due < 10.5;
+
+			return steps && again && late && waited && no_wait;
 		}
 
 		// a restart's text comes softly, breathes without ever going away, and is gone before the logo stands.

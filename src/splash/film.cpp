@@ -4,6 +4,11 @@
 #include <cmath>
 
 namespace p2sr::splash {
+	namespace {
+		// a picture this little before its time, in pictures, is still the one from before.
+		constexpr double early = 0.1;
+	}
+
 	step_t Order::next( progress_t progress ) {
 		if( stretch_over( ) )
 			go_on( progress );
@@ -119,8 +124,7 @@ namespace p2sr::splash {
 	}
 
 	std::int32_t picture_to_show( std::int32_t shown, double due ) noexcept {
-		constexpr double early = 0.1;
-		constexpr double late  = 1.9;
+		constexpr double late = 1.9;
 
 		const double behind = due - shown;
 		if( behind <= early )
@@ -130,5 +134,9 @@ namespace p2sr::splash {
 			return shown + 1;
 
 		return shown + static_cast< std::int32_t >( std::floor( behind + early ) );
+	}
+
+	double next_picture_due( std::int32_t shown ) noexcept {
+		return shown + early;
 	}
 }

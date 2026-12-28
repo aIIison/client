@@ -4,6 +4,7 @@
 #include "restart_cover_linux.h"
 #include "restart_cover_picture.h"
 #include "user_data.h"
+#include "x11_types_linux.h"
 
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -158,37 +159,14 @@ namespace p2sr::os {
 
 		// -- the cover's window --
 
-		// Xlib's names for windows, pictures and atoms.
-		using xid_t = unsigned long;
-
-		// XSetWindowAttributes. the layout of this and of the functions below never changes, so a build needs no X headers.
-		struct x_attributes_t {
-			xid_t         m_background_pixmap;
-			unsigned long m_background_pixel;
-			xid_t         m_border_pixmap;
-			unsigned long m_border_pixel;
-			int           m_bit_gravity;
-			int           m_window_gravity;
-			int           m_backing_store;
-			unsigned long m_backing_planes;
-			unsigned long m_backing_pixel;
-			int           m_save_under;
-			long          m_event_mask;
-			long          m_do_not_propagate;
-			int           m_override_redirect;
-			xid_t         m_colormap;
-			xid_t         m_cursor;
-		};
-
 		// CWBackPixmap, CWOverrideRedirect and CWDontPropagate; ButtonPressMask and ButtonReleaseMask.
 		constexpr unsigned long attributes_mask{ 1 << 0 | 1 << 9 | 1 << 12 };
 		constexpr long          clicks{ 1 << 2 | 1 << 3 };
 
-		constexpr int          z_pixmap{ 2 };
-		constexpr unsigned int input_output{ 1 };
-		constexpr xid_t        atom_type{ 4 };
-		constexpr int          colour_depth{ 24 };
+		constexpr int z_pixmap{ 2 };
+		constexpr int colour_depth{ 24 };
 
+		// what the cover uses of Xlib.
 		struct x11_t {
 			// the display, the file it is reached by, and its screen.
 			void* ( *m_open_display )( const char* name );

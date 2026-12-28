@@ -88,7 +88,8 @@ package the way a tester would.
    - **Linux:** the game runs under `gamescope --backend headless`, or `xvfb-run` when gamescope
      isn't installed, with no sound (`-nosound`, and SDL's dummy audio driver with `-Mixer`). Nothing appears on
      the player's screen. Both end with the game they started, so `tests/game/game_restart.ps1`,
-     whose game starts itself again, brings an `Xvfb` of its own (`Start-HiddenDisplay`). The
+     whose game starts itself again, brings an `Xvfb` of its own (`Start-HiddenDisplay`), with
+     `picom` or `xcompmgr` on it for the startup film when the build has one. The
      game's profile is its own too (#868), made by `New-LinuxTestProfile` in
      `scripts/lib/game_process.ps1` under `/tmp/p2sr-test` like the Windows one: a `gameinfo.txt`
      that mounts the install's folders by absolute path, its own `cfg/` and hard links to the
