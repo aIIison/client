@@ -1,6 +1,7 @@
 #include "ffmpeg_linux.h"
 
 #include "library_functions_linux.h"
+#include "runtime_library_linux.h"
 
 #include <dlfcn.h>
 
@@ -51,24 +52,36 @@ namespace p2sr::splash {
 		unload( );
 	}
 
-	bool Ffmpeg::load( const std::string& folder, const av_versions_t& versions ) {
+	bool Ffmpeg::load( const std::string& steam, const av_versions_t& versions, std::string& problem ) {
 		unload( );
 		m_versions = versions;
 
-		// Steam's older libavcodec needs this one, and doesn't say that it is in the same folder.
-		if( !folder.empty( ) )
+		std::string folder;
+		if( !steam.empty( ) ) {
+			folder = steam + steam_libraries;
+			// Steam's FFmpeg needs libva even for software decoding. its older version also needs libvpx.
+			m_va  = runtime_library( steam, "libva.so.2" );
 			m_vpx = dlopen( ( folder + "/libvpx.so.6" ).c_str( ), RTLD_NOW );
+		}
 
 		// each needs the ones before it.
+		dlerror( );
 		m_util   = open_library( folder, "avutil", versions.m_util );
 		m_codec  = m_util ? open_library( folder, "avcodec", versions.m_codec ) : nullptr;
 		m_format = m_codec ? open_library( folder, "avformat", versions.m_codec ) : nullptr;
 
-		return m_format && find_functions( );
+		if( m_format && find_functions( ) )
+			return true;
+
+		const char* error = dlerror( );
+		if( error && problem.empty( ) )
+			problem = error;
+
+		return false;
 	}
 
 	void Ffmpeg::unload( ) {
-		for( void** const library : { &m_format, &m_codec, &m_util, &m_vpx } ) {
+		for( void** const library : { &m_format, &m_codec, &m_util, &m_vpx, &m_va } ) {
 			if( *library )
 				dlclose( *library );
 

@@ -2,8 +2,7 @@
 
 #include "library_functions_linux.h"
 #include "media_reader_linux.h"
-
-#include <dlfcn.h>
+#include "runtime_library_linux.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -16,9 +15,6 @@ namespace p2sr::splash {
 		constexpr std::uint32_t audio_part{ 0x10 };        // SDL_INIT_AUDIO
 		constexpr std::uint16_t signed_16_bits{ 0x8010 };  // AUDIO_S16LSB
 		constexpr std::uint16_t samples_at_once{ 1024 };
-
-		// where Steam's own runtime has it, below Steam's folder, for a system without one.
-		constexpr const char* steam_libraries{ "/steamapps/common/SteamLinuxRuntime/steam-runtime/usr/lib/i386-linux-gnu/" };
 	}
 
 	Sound::~Sound( ) {
@@ -51,9 +47,7 @@ namespace p2sr::splash {
 	}
 
 	bool Sound::load_sdl( const std::string& steam ) {
-		void* library = dlopen( os::sdl_library, RTLD_NOW );
-		if( !library )
-			library = dlopen( ( steam + steam_libraries + os::sdl_library ).c_str( ), RTLD_NOW );
+		void* const library = runtime_library( steam, os::sdl_library );
 
 		// SDL would take the signals that end a program.
 		setenv( "SDL_NO_SIGNAL_HANDLERS", "1", 1 );

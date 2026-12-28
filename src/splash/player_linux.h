@@ -31,6 +31,10 @@ namespace p2sr::splash {
 		// finds a decoder for the film in folder. false when nobody hands one out.
 		bool open( const std::string& folder );
 
+		const std::string& problem( ) const noexcept {
+			return m_problem;
+		}
+
 		// gets the first pictures ready. false when they can't be decoded.
 		bool start( float volume );
 
@@ -60,7 +64,7 @@ namespace p2sr::splash {
 		// where the film can go on in two ways it waits until this many pictures are left, so that it leaves the soonest.
 		static constexpr std::int32_t least_ahead{ 12 };
 
-		bool open_with( const std::string& libraries, const char* whose );
+		bool open_with( const std::string& steam, const char* whose );
 
 		// the thread.
 		void prepare( );
@@ -70,6 +74,7 @@ namespace p2sr::splash {
 		std::string m_folder;
 		std::string m_steam;
 		std::string m_decoder;
+		std::string m_problem;
 		Ffmpeg      m_ffmpeg;
 		VideoReader m_reader;
 		Sound       m_sound;

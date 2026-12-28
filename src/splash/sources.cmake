@@ -12,6 +12,7 @@ set(P2SR_SPLASH_SOURCES
   src/splash/painter_linux.cpp
   src/splash/player_windows.cpp
   src/splash/player_linux.cpp
+  src/splash/runtime_library_linux.cpp
   src/splash/sound_windows.cpp
   src/splash/sound_linux.cpp
   src/splash/window_windows.cpp
@@ -24,6 +25,11 @@ set(P2SR_SPLASH_SOURCES
   src/os/text_windows.cpp
   src/os/user_data_linux.cpp
 )
+
+# the Linux player uses the boot program's Steam library list.
+if(NOT WIN32)
+  list(APPEND P2SR_SPLASH_SOURCES src/boot/boot_launch.cpp)
+endif()
 
 # the order of the film's parts and the text over it, for the tests.
 list(APPEND P2SR_LIBRARY_SOURCES

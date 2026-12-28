@@ -73,8 +73,8 @@ namespace p2sr::splash {
 		Ffmpeg( const Ffmpeg& )            = delete;
 		Ffmpeg& operator=( const Ffmpeg& ) = delete;
 
-		// from a folder, or the system's own without one. false when a library or a function is missing.
-		bool load( const std::string& folder, const av_versions_t& versions );
+		// Steam's FFmpeg, or the system's own when steam is empty. keep the first loader error for the log.
+		bool load( const std::string& steam, const av_versions_t& versions, std::string& problem );
 		void unload( );
 
 		// how long one step of a stream's time is, in seconds.
@@ -114,6 +114,7 @@ namespace p2sr::splash {
 		bool find_functions( );
 
 		av_versions_t m_versions{ };
+		void*         m_va{ };
 		void*         m_vpx{ };
 		void*         m_util{ };
 		void*         m_codec{ };

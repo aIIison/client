@@ -1,6 +1,7 @@
 #include "player_linux.h"
 
 #include "picture_size_linux.h"
+#include "runtime_library_linux.h"
 #include "steam_folders_linux.h"
 #include "user_data.h"
 
@@ -10,9 +11,6 @@
 
 namespace p2sr::splash {
 	namespace {
-		// Steam's 32-bit libraries, below its folder.
-		constexpr const char* steam_libraries{ "/ubuntu12_32" };
-
 		// FFmpeg 8 and 4: the ones that Steam has.
 		constexpr av_versions_t versions[]{ { 60, 62 }, { 56, 58 } };
 
@@ -51,12 +49,12 @@ namespace p2sr::splash {
 		m_folder = folder;
 		m_steam  = find_steam( );
 
-		return ( !m_steam.empty( ) && open_with( m_steam + steam_libraries, "Steam's" ) ) || open_with( { }, "the system's" );
+		return ( !m_steam.empty( ) && open_with( m_steam, "Steam's" ) ) || open_with( { }, "the system's" );
 	}
 
-	bool Player::open_with( const std::string& libraries, const char* whose ) {
+	bool Player::open_with( const std::string& steam, const char* whose ) {
 		for( const av_versions_t& version : versions ) {
-			if( !m_ffmpeg.load( libraries, version ) )
+			if( !m_ffmpeg.load( steam, version, m_problem ) )
 				continue;
 
 			// H.264 is reserved in Steam's, VP9 isn't.
@@ -70,6 +68,7 @@ namespace p2sr::splash {
 
 			// what is left of the last try goes before the library does.
 			m_reader.close( );
+			m_problem = "could not decode the film files";
 		}
 
 		return false;

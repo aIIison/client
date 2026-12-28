@@ -91,7 +91,7 @@ namespace p2sr::splash {
 
 			Player player;
 			if( !player.open( options.m_film ) )
-				return "no film: no decoder for it";
+				return player.problem( ).empty( ) ? "no film: no decoder for it" : "no film: " + player.problem( );
 
 			if( !report( ) )
 				return "no film: it was too late";
