@@ -511,6 +511,8 @@ namespace p2sr::hud {
 		// warning; end_warning puts it back.
 		void update_warning( const game_state_t& state );
 		void end_warning( );
+
+		// the editor's sample.
 		void preview_connection( );
 		void end_connection_preview( );
 
