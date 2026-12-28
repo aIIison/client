@@ -221,11 +221,15 @@ namespace p2sr::demos {
 		if( timer >= 0 )
 			return timer;
 
-		// without the timer, back from the demo's end by the run's time.
-		if( moments.empty( ) || final_ticks <= 0 || moments.back( ).m_command_tick <= 0 )
+		// without the timer, back from the demo's end by the run's time: its last packet with a tick.
+		const auto last = std::find_if( moments.rbegin( ), moments.rend( ), []( const demo_moment_t& moment ) {
+			return moment.m_command_tick > 0;
+		} );
+
+		if( last == moments.rend( ) || final_ticks <= 0 )
 			return -1;
 
-		return run_tick( moments.back( ) ) - final_ticks;
+		return run_tick( *last ) - final_ticks;
 	}
 
 	// -- the run's positions --

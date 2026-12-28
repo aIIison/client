@@ -210,7 +210,8 @@ namespace p2sr::tests {
 
 			// where they and the shots between them ran.
 			const bool ran = moments[ 0 ].m_command_tick == 1009 && moments[ 1 ].m_command_tick == 1012 &&
-			                 moments[ 2 ].m_command_tick == 0 && demos::ran_tick( spike, 1004 ) == 1011 && demos::ran_tick( spike, 1006 ) == 1012 &&
+			                 moments[ 2 ].m_command_tick == 0 && demos::ran_tick( spike, 1004 ) == 1011 &&
+			                 demos::ran_tick( spike, 1006 ) == 1012 &&
 			                 demos::ran_tick( spike, 1002 ) == -1 && demos::ran_tick( spike, 1007 ) == -1 &&
 			                 demos::ran_tick( { }, 1004 ) == -1;
 			if( !ran )

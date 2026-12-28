@@ -1101,8 +1101,16 @@ namespace p2sr::tests {
 			add_coop_packet( bytes, packet );
 		}
 
-		// orange's demo of a run from server tick 150, x the run's tick. its client waits for the server at 198, then
-		// its clock is 6 ticks ahead, and later 7 behind.
+		// packets without a server tick, while its client waits for the server: only its own clock goes on.
+		void add_waiting_packets( std::vector< std::uint8_t >& bytes, std::int32_t& tick, std::int32_t command, float x ) {
+			for( int packet = 0; packet < 3; ++packet, tick += 3 ) {
+				add_tick_command( bytes, tick, command + packet * 3 );
+				add_packet( bytes, sdk::dem_packet, tick, { x, 0.0f, 0.0f }, 0 );
+			}
+		}
+
+		// orange's demo of a run from server tick 150, x the run's tick. its client waits for the server at 198 and at
+		// the end. in between its clock is 6 ticks ahead, and later 7 behind.
 		std::string oranges_coop_demo( ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_doors", 400 );
 			add_coop_start( bytes, 1 );
@@ -1111,28 +1119,22 @@ namespace p2sr::tests {
 			for( std::int32_t server = 150; server <= 198; server += 3, tick += 3 )
 				add_guest_packet( bytes, tick, server, 0 );
 
-			// no server tick while it waits: only its own clock goes on.
-			for( std::int32_t command = 200; command <= 206; command += 3, tick += 3 ) {
-				add_tick_command( bytes, tick, command );
-				add_packet( bytes, sdk::dem_packet, tick, { 48.0f, 0.0f, 0.0f }, 0 );
-			}
+			add_waiting_packets( bytes, tick, 200, 48.0f );
 
 			for( std::int32_t server = 201; server <= 450; server += 3, tick += 3 )
 				add_guest_packet( bytes, tick, server, server < 300 ? 6 : -7 );
 
+			add_waiting_packets( bytes, tick, 445, 300.0f );
 			add_frame( bytes, sdk::dem_stop, tick );
 
 			return std::string( bytes.begin( ), bytes.end( ) );
 		}
 
-		// orange's ghost is where the server had them on each tick of the run, whatever their client's clock said.
-		bool test_orange_run_clock( ) {
-			const TempFolder                      folder{ "ghost_orange_clock" };
-			const std::string                     file = std::string{ folder.path( ) } + "/orange.dem";
+		// whether orange's ghost is where the server had them on each tick of the run, which starts at the demo's timer
+		// or the run's time before its end.
+		bool runs_on_server_ticks( const std::string& file, bool by_timer ) {
 			std::vector< demos::demo_position_t > positions;
-
-			if( !write_file( file, oranges_coop_demo( ) ) ||
-			    !demos::read_run_positions_file( file, true, 300, positions ) )
+			if( !demos::read_run_positions_file( file, by_timer, 300, positions ) )
 				return false;
 
 			std::vector< sample_t > samples;
@@ -1148,6 +1150,15 @@ namespace p2sr::tests {
 			}
 
 			return true;
+		}
+
+		// whatever their client's clock said.
+		bool test_orange_run_clock( ) {
+			const TempFolder  folder{ "ghost_orange_clock" };
+			const std::string file = std::string{ folder.path( ) } + "/orange.dem";
+
+			return write_file( file, oranges_coop_demo( ) ) && runs_on_server_ticks( file, true ) &&
+			       runs_on_server_ticks( file, false );
 		}
 
 		// blue's demo and the robot the player is.
