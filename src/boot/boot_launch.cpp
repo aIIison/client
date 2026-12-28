@@ -298,6 +298,12 @@ namespace p2sr::boot {
 
 			return command.size( );
 		}
+
+		// Steam's container and its runtime's start script are both in folders of such a name.
+		bool in_steam_runtime( const std::string& path ) {
+			return path.find( "/SteamLinuxRuntime" ) != std::string::npos ||
+			       path.find( "/steam-runtime/" ) != std::string::npos;
+		}
 	}
 
 	std::vector< argument_t > split_command_line( const std::string& command_line ) {
@@ -408,6 +414,18 @@ namespace p2sr::boot {
 			command.insert( command.begin( ), { "-game", "portal2" } );
 
 		command.insert( command.begin( ), game_folder + "/portal2.sh" );
+	}
+
+	bool lacks_steam_runtime( const std::vector< std::string >& command ) {
+		const std::size_t game = find_linux_game( command );
+		if( game == command.size( ) )
+			return false;
+
+		return std::none_of( command.begin( ), command.begin( ) + static_cast< std::ptrdiff_t >( game ), &in_steam_runtime );
+	}
+
+	void add_steam_runtime( std::vector< std::string >& command, const std::string& start_script ) {
+		command.insert( command.begin( ) + static_cast< std::ptrdiff_t >( find_linux_game( command ) ), start_script );
 	}
 
 	void add_default_switches( std::vector< std::string >& command, std::size_t game_index ) {

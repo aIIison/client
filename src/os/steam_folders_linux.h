@@ -9,4 +9,7 @@ namespace p2sr::os {
 	    "/.steam/root",
 	    "/snap/steam/common/.local/share/Steam",
 	};
+
+	// below a library's folder: the runtime Portal 2 is made for, "Steam Linux Runtime 1.0 (scout)".
+	inline constexpr const char* steam_runtime_tool{ "/steamapps/common/SteamLinuxRuntime" };
 }

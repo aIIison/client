@@ -2,13 +2,12 @@
 
 #include "boot_launch.h"
 #include "files.h"
+#include "steam_folders_linux.h"
 
 #include <dlfcn.h>
 
 namespace p2sr::splash {
 	namespace {
-		constexpr const char* scout{ "/steamapps/common/SteamLinuxRuntime" };
-
 		void* from_runtime( const std::string& folder, const char* name ) {
 			const std::string path = folder + "/steam-runtime/usr/lib/i386-linux-gnu/" + name;
 			return dlopen( path.c_str( ), RTLD_NOW );
@@ -23,7 +22,7 @@ namespace p2sr::splash {
 		if( void* library = from_runtime( steam + steam_libraries, name ) )
 			return library;
 
-		if( void* library = from_runtime( steam + scout, name ) )
+		if( void* library = from_runtime( steam + os::steam_runtime_tool, name ) )
 			return library;
 
 		// SteamLinuxRuntime can be installed on a different drive.
@@ -35,7 +34,7 @@ namespace p2sr::splash {
 			if( folder.empty( ) || folder.front( ) != '/' || folder == steam )
 				continue;
 
-			if( void* library = from_runtime( folder + scout, name ) )
+			if( void* library = from_runtime( folder + os::steam_runtime_tool, name ) )
 				return library;
 		}
 

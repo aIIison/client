@@ -56,6 +56,9 @@ param(
     [switch]$HoldMouse,
     # Linux: run the mixer for sound tests. SDL still sends the output to its dummy driver.
     [switch]$Mixer,
+    # Linux: start p2sr as the applications menu does, with switches alone, so that it finds the game and Steam's
+    # runtime itself (tests/game/voice_line.ps1).
+    [switch]$FromMenu,
     # the default: a desktop of its own that is never shown. Processes the
     # boot binary starts (an updated p2sr.exe, tests/game/auto_update.ps1)
     # stay on it too. Still accepted so older callers keep working.
@@ -145,7 +148,7 @@ $started = $null
 $result = $null
 try {
     try {
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop -HoldMouse:$HoldMouse -Mixer:$Mixer
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop -HoldMouse:$HoldMouse -Mixer:$Mixer -FromMenu:$FromMenu
     } catch {
         Write-Error $_.Exception.Message -ErrorAction Continue
         exit 2
