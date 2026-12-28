@@ -268,7 +268,7 @@ namespace p2sr::sandbox {
 			    toggle( "update_prereleases", "client", "Updates", "Test versions too",
 			            "Releases that come out before a full one.", true ),
 			    toggle( "update_install", "client", "Updates", "Install by itself",
-			            "Downloads while you play, installs at the next start.", true ),
+			            "As the game starts. A slow download goes on while you play.", true ),
 			};
 
 			// in this order.

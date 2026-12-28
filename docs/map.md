@@ -188,7 +188,9 @@ their loading screen as always.
    level in it is paused.
 
 A restart's film has a line of text low on it that says what the restart changes (`src/splash/caption.cpp`). It isn't in
-the film's file: it is drawn for the window's size, and is gone before the logo comes. The film's own volume is on top of
+the film's file: it is drawn for the window's size, and is gone before the logo comes. While `p2sr` installs an update
+under the film (`src/boot/boot_film.cpp`, [releasing.md](releasing.md)), the text says that, with `os::say_on_splash( )`. The
+film's own volume is on top of
 the game's master volume.
 
 Its two files, `film.mp4` (on Linux `film.webm`, in VP9) and `sound.flac`, aren't in the repository. Without them, or

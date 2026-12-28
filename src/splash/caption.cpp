@@ -21,7 +21,7 @@ namespace p2sr::splash {
 		constexpr std::uint8_t text_colour[]{ 0xEC, 0xED, 0xEF };
 		constexpr float        shadow_strength{ 0.6f };
 
-		// it comes just after the film has faded in, and goes as the lights gather for the logo. in seconds.
+		// it comes just after the film has faded in, or a moment after it was said, and goes as the lights gather for the logo. in seconds.
 		constexpr float comes_at{ 0.3f };
 		constexpr float comes_for{ 0.7f };
 		constexpr float goes_for{ 0.4f };
@@ -167,15 +167,17 @@ namespace p2sr::splash {
 		return picture;
 	}
 
-	float caption_shown( const step_t& step ) noexcept {
+	float caption_shown( const step_t& step, const caption_time_t& time ) noexcept {
 		if( step.m_part != part_t::fall && step.m_part != part_t::gather )
 			return 0.0f;
 
-		const float seconds = static_cast< float >( step.m_number ) / pictures_per_second;
+		const float seconds = static_cast< float >( step.m_number - time.m_from ) / pictures_per_second;
 		const float come    = softly( ( seconds - comes_at ) / comes_for );
 
-		const float leaves = step.m_part == part_t::gather ? static_cast< float >( step.m_picture ) / pictures_per_second : 0;
-		const float left   = 1.0f - softly( leaves / goes_for );
+		// it leaves with the fall, or once it was taken away.
+		const std::int32_t gathered = step.m_part == part_t::gather ? step.m_picture : 0;
+		const std::int32_t leaving  = std::max( gathered, step.m_number - time.m_until );
+		const float        left     = 1.0f - softly( static_cast< float >( leaving ) / pictures_per_second / goes_for );
 
 		const float breath = 0.5f - 0.5f * std::cos( full_turn * seconds / breath_seconds );
 		return come * left * ( breathed_out + ( breathed_in - breathed_out ) * breath );

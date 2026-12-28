@@ -33,6 +33,9 @@ namespace p2sr::game_restart {
 		unavailable,  // no dialog could be shown: start without them
 	};
 
+	// this start is a restart's, which left its resume file.
+	bool restarted( const std::string& folder );
+
 	// the last game ran with instant savestates.
 	bool ran_with_instant( const std::string& folder );
 

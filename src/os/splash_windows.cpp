@@ -43,11 +43,11 @@ namespace p2sr::os {
 		}
 
 		// what the film answers; 0 without one.
-		DWORD_PTR ask( UINT message, WPARAM wparam = 0, UINT wait_ms = answer_ms ) {
+		DWORD_PTR ask( UINT message, WPARAM wparam = 0, UINT wait_ms = answer_ms, LPARAM lparam = 0 ) {
 			DWORD_PTR  answer{ };
 			const HWND window = film_window( );
 			if( window )
-				SendMessageTimeoutW( window, message, wparam, 0, SMTO_ABORTIFHUNG, wait_ms, &answer );
+				SendMessageTimeoutW( window, message, wparam, lparam, SMTO_ABORTIFHUNG, wait_ms, &answer );
 
 			return answer;
 		}
@@ -115,6 +115,15 @@ namespace p2sr::os {
 
 	void hand_over_splash( std::uint32_t process ) {
 		ask( splash_message::game, process );
+	}
+
+	bool say_on_splash( const std::string& text ) {
+		COPYDATASTRUCT said{ };
+		said.dwData = splash_message::text;
+		said.cbData = static_cast< DWORD >( text.size( ) );
+		said.lpData = const_cast< char* >( text.data( ) );
+
+		return ask( WM_COPYDATA, 0, answer_ms, reinterpret_cast< LPARAM >( &said ) ) != 0;
 	}
 
 	bool prepare_splash_end( ) {

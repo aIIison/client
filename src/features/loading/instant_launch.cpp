@@ -4,6 +4,10 @@
 #include "resume.h"
 
 namespace p2sr::game_restart {
+	bool restarted( const std::string& folder ) {
+		return file_exists( folder + "/" + file_name );
+	}
+
 	bool ran_with_instant( const std::string& folder ) {
 		return file_exists( folder + "/" + instant_mark_name );
 	}
@@ -35,7 +39,7 @@ namespace p2sr::game_restart {
 
 		// the restart's file says itself whether the game has them; one too
 		// old to use is the core's to throw away, and this start goes without.
-		if( file_exists( folder + "/" + file_name ) ) {
+		if( restarted( folder ) ) {
 			choice.m_restart = true;
 			choice.m_why     = "a restart never asks";
 			return choice;

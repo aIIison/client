@@ -24,6 +24,10 @@ namespace p2sr::os {
 	// the film goes on over another process's game: the one that a restart started.
 	void hand_over_splash( std::uint32_t process );
 
+	// a line of text low on the film, over what it said before; an empty one takes it away. false when the film doesn't
+	// know it yet, as one that isn't on screen.
+	bool say_on_splash( const std::string& text );
+
 	// what the film covers is nearly ready, by a second or two: the film may begin to leave. false when it doesn't know
 	// it yet, as a film that isn't on screen.
 	bool prepare_splash_end( );

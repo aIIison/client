@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <limits>
 #include <thread>
 #include <vector>
@@ -224,13 +225,29 @@ namespace p2sr::splash {
 		look_t look{ };
 		look.m_shown     = static_cast< float >( m_seen ) * left_of( step );
 		look.m_with_hole = step.m_part == part_t::hit;
-		look.m_caption   = static_cast< float >( m_seen ) * caption_shown( step );
+		look.m_caption   = static_cast< float >( m_seen ) * caption_shown( step, m_caption_time );
 
 		const double before = steady_seconds( );
 		m_painter.draw( m_place.m_width, m_place.m_height, look );
 
 		++m_numbers.m_draws;
 		m_numbers.m_waited += steady_seconds( ) - before >= least_wait_seconds ? 1 : 0;
+	}
+
+	// the game's side has something to say, or takes it back.
+	void Window::say( const std::string& text ) {
+		if( text.empty( ) ) {
+			m_caption_time.m_until = std::min( m_caption_time.m_until, m_number );
+			return;
+		}
+
+		if( text == m_options.m_caption )
+			return;
+
+		// drawn with the next picture.
+		m_options.m_caption = text;
+		m_caption_time      = { m_number };
+		m_caption_window    = 0;
 	}
 
 	// for the window's height, on a thread of its own: it takes a few pictures' time, and doesn't show before that anyway.
@@ -455,6 +472,9 @@ namespace p2sr::splash {
 			return ready( );
 		case question_t::close:
 			m_over = true;
+			return 1;
+		case question_t::text:
+			say( { message.m_text, strnlen( message.m_text, sizeof( message.m_text ) ) } );
 			return 1;
 		}
 

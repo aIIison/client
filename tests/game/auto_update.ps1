@@ -6,11 +6,13 @@
 #   $env:P2SR_VERSION = '0.1.1-rc.1'; pwsh -File scripts/build.ps1 -SkipTests
 #   (copy the boot binary, the core, version.txt, ui, triggers and mods from the build to a folder)
 #   $env:P2SR_VERSION = '0.1.0'; pwsh -File scripts/build.ps1 -SkipTests
-#   pwsh -File tests/game/auto_update.ps1 -NewBuild <that folder>
+#   pwsh -File tests/game/auto_update.ps1 -NewBuild <that folder> [-Film]
 param(
     [Parameter(Mandatory = $true)][string]$NewBuild,
     [string]$Build = '',
-    [string]$Game = ''
+    [string]$Game = '',
+    # the startup film plays, and the first start already installs the update behind it. -NewBuild needs p2sr_splash.
+    [switch]$Film
 )
 
 # How it works:
@@ -24,6 +26,8 @@ param(
 #   1. the installed client (-Build) downloads, checks and stages the update and says so;
 #   2. its boot binary swaps the update in at the next start and starts the new one, which says
 #      it was updated.
+# With -Film there is only the second run: its boot binary finds the update, downloads it and swaps it in
+# under the film, which goes on over the new one with a line of text about it.
 # On Windows the runs use a desktop of their own (game_test.ps1's default), which the new p2sr.exe the boot
 # starts stays on; on Linux the boot execs the new p2sr in the same process. Linux also checks
 # that the boot binary and install.sh keep their execute bit, and that the player's own files
@@ -85,6 +89,13 @@ $stage = Join-Path $folder 'stage'
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 foreach ($name in $boot, $core, 'version.txt', 'ui', 'triggers', 'mods') {
     Copy-Item -LiteralPath (Join-Path $NewBuild $name) -Destination (Join-Path $stage $name) -Recurse -Force
+}
+if ($Film) {
+    # the film that the installed client has, too, as in nearly every release.
+    . (Join-Path $repo 'scripts/lib/startup_film.ps1')
+    $player = if ($onWindows) { 'p2sr_splash.exe' } else { 'p2sr_splash' }
+    Copy-Item -LiteralPath (Join-Path $NewBuild $player) -Destination $stage
+    Copy-BundledStartupFilm -Repository $repo -ClientFolder $stage
 }
 
 if ($onWindows) {
@@ -149,67 +160,71 @@ try {
     if ($Game) { $arguments.Game = $Game }
     $logs = Join-Path $data 'logs'
 
-    # 1. the installed client stages the update.
-    & (Join-Path $repo 'scripts/game_test.ps1') @arguments | Out-Null
-    $first = $LASTEXITCODE -eq 0
-    $console = Join-Path $logs 'console.log'
-    $lines = if (Test-Path -LiteralPath $console) {
-        @(Get-Content -LiteralPath $console | Where-Object { $_ -match '^\[p2sr\]\s+update check' })
-    } else {
-        @('no console.log')
-    }
-    $stagedMark = Join-Path $client 'update/staged.txt'
-    $staged = if (Test-Path -LiteralPath $stagedMark) {
-        (Get-Content -LiteralPath $stagedMark -TotalCount 1).Trim()
-    } else {
-        ''
-    }
-    Write-Host "run 1 ($oldVersion): game test $(if ($first) { 'passed' } else { 'failed' }); staged '$staged'"
-    $lines | ForEach-Object { Write-Host "  $_" }
-    if (-not $first) { $failures++ }
-    if ($staged -ne $newVersion) { Write-Host "FAIL: $newVersion should be staged"; $failures++ }
-    if (
-        -not (
-            $lines -match [regex]::Escape("toast: Update $newVersion downloaded: it installs the next time you start.")
-        )
-    ) {
-        Write-Host 'FAIL: no download toast'; $failures++
-    }
-
-    # the staged files are the new build's.
-    $stagedCore = Join-Path $client "update/staged/$core"
-    if (
-        -not (Test-Path -LiteralPath $stagedCore) -or
-            (
-                Get-FileHash -LiteralPath $stagedCore
-            ).Hash -ne (
-                Get-FileHash -LiteralPath (Join-Path $NewBuild $core)
-            ).Hash
-    ) {
-        Write-Host 'FAIL: the staged core is not the new build'; $failures++
-    }
-    if (-not $onWindows) {
-        foreach ($name in $boot, 'install.sh') {
-            if (-not (Test-Executable (Join-Path $client "update/staged/$name"))) {
-                Write-Host "FAIL: the staged $name has no execute bit"; $failures++
-            }
+    if (-not $Film) {
+        # 1. the installed client stages the update.
+        & (Join-Path $repo 'scripts/game_test.ps1') @arguments | Out-Null
+        $first = $LASTEXITCODE -eq 0
+        $console = Join-Path $logs 'console.log'
+        $lines = if (Test-Path -LiteralPath $console) {
+            @(Get-Content -LiteralPath $console | Where-Object { $_ -match '^\[p2sr\]\s+update check' })
+        } else {
+            @('no console.log')
+        }
+        $stagedMark = Join-Path $client 'update/staged.txt'
+        $staged = if (Test-Path -LiteralPath $stagedMark) {
+            (Get-Content -LiteralPath $stagedMark -TotalCount 1).Trim()
+        } else {
+            ''
+        }
+        Write-Host "run 1 ($oldVersion): game test $(if ($first) { 'passed' } else { 'failed' }); staged '$staged'"
+        $lines | ForEach-Object { Write-Host "  $_" }
+        if (-not $first) { $failures++ }
+        if ($staged -ne $newVersion) { Write-Host "FAIL: $newVersion should be staged"; $failures++ }
+        if (
+            -not (
+                $lines -match [regex]::Escape("toast: Update $newVersion downloaded: it installs the next time you start.")
+            )
+        ) {
+            Write-Host 'FAIL: no download toast'; $failures++
         }
 
-        # on Linux the client folder is also the user data folder: files of the player's own
-        # in it, in mods/ and in triggers/ must outlast the swap.
-        $playerFiles = @(
-            'p2sr_test_player.txt', 'mods/p2sr_test_player_mod/readme.txt', 'triggers/p2sr_test_player.txt'
-        ) |
-            ForEach-Object { Join-Path $client $_ }
-        foreach ($file in $playerFiles) {
-            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file) | Out-Null
-            [IO.File]::WriteAllText($file, "the player's own`n")
+        # the staged files are the new build's.
+        $stagedCore = Join-Path $client "update/staged/$core"
+        if (
+            -not (Test-Path -LiteralPath $stagedCore) -or
+                (
+                    Get-FileHash -LiteralPath $stagedCore
+                ).Hash -ne (
+                    Get-FileHash -LiteralPath (Join-Path $NewBuild $core)
+                ).Hash
+        ) {
+            Write-Host 'FAIL: the staged core is not the new build'; $failures++
+        }
+        if (-not $onWindows) {
+            foreach ($name in $boot, 'install.sh') {
+                if (-not (Test-Executable (Join-Path $client "update/staged/$name"))) {
+                    Write-Host "FAIL: the staged $name has no execute bit"; $failures++
+                }
+            }
+
+            # on Linux the client folder is also the user data folder: files of the player's own
+            # in it, in mods/ and in triggers/ must outlast the swap.
+            $playerFiles = @(
+                'p2sr_test_player.txt', 'mods/p2sr_test_player_mod/readme.txt', 'triggers/p2sr_test_player.txt'
+            ) |
+                ForEach-Object { Join-Path $client $_ }
+            foreach ($file in $playerFiles) {
+                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file) | Out-Null
+                [IO.File]::WriteAllText($file, "the player's own`n")
+            }
         }
     }
 
     # 2. the next start installs it: game_test installs -Build into client/ again, the boot
     # binary swaps the staged files in and starts the new p2sr.exe.
+    $console = Join-Path $logs 'console.log'
     Remove-Item -LiteralPath $console -Force -ErrorAction SilentlyContinue
+    if ($Film) { $env:P2SR_STARTUP_FILM = '1' }
     & (Join-Path $repo 'scripts/game_test.ps1') @arguments | Out-Null
     $second = $LASTEXITCODE -eq 0
     $lines = if (Test-Path -LiteralPath $console) {
@@ -227,7 +242,7 @@ try {
             $bootLines += @(
                 Get-Content -LiteralPath $path |
                     Where-Object {
-                        $_ -match "$([regex]::Escape($boot)) .* starting|update .* install|updated $([regex]::Escape($boot))|core .* loaded"
+                        $_ -match "$([regex]::Escape($boot)) .* starting|update .* install|updated $([regex]::Escape($boot))|core .* loaded|film|the newest version is"
                     }
             )
         }
@@ -278,6 +293,14 @@ try {
     if (Test-Path -LiteralPath (Join-Path $client 'update/staged.txt')) {
         Write-Host 'FAIL: the update is still staged'; $failures++
     }
+    if ($Film) {
+        # one film over both starts, and it said what goes on.
+        $films = @(Get-Content -LiteralPath (Join-Path $logs 'splash.log') -ErrorAction SilentlyContinue)
+        $films | ForEach-Object { Write-Host "  film: $_" }
+        if ($films.Count -ne 1 -or $films[0] -notlike '*with its text') {
+            Write-Host 'FAIL: one film should play, with its text'; $failures++
+        }
+    }
 
     $asked = if (Test-Path -LiteralPath $requests) { @(Get-Content -LiteralPath $requests -Encoding UTF8 | Where-Object { $_ -like 'GET *' }) } else { @() }
     Write-Host "requests: $($asked -join '; ')"
@@ -285,6 +308,7 @@ try {
         Write-Host 'FAIL: the package should be downloaded exactly once'; $failures++
     }
 } finally {
+    $env:P2SR_STARTUP_FILM = $null
     Remove-Job -Job $server.Job -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue
 }

@@ -557,6 +557,38 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// an update under a film that plays: the same film stays where it is, though its files are open, and another one
+		// takes its place once they aren't.
+		bool test_apply_film( ) {
+			TempFolder              client{ "update_apply_film" };
+			const std::string       folder{ client.path( ) };
+			const std::string       film   = folder + "/splash/film.mp4";
+			std::vector< packed_t > staged = client_files( "0.2.0" );
+			staged.push_back( { "splash/film.mp4", "the film", false } );
+			install_old( folder, staged );
+			put_file( film, "the film" );
+
+			std::string version, problem;
+			{
+				const std::ifstream playing{ std::filesystem::u8path( film ), std::ios::binary };
+				if( !( playing && boot::keeps_film( folder ) && boot::mark_staged( folder, "0.2.0" ) &&
+				       boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+				           boot::apply_t::applied &&
+				       read_text( folder + "/p2sr.exe" ) == "boot 0.2.0" && read_text( film ) == "the film" ) )
+					return false;
+			}
+
+			// the next version has another one.
+			staged.back( ).m_data = "a new film";
+			for( const packed_t& file : staged )
+				put_file( boot::staged_folder( folder ) + "/" + file.m_path, file.m_data );
+
+			return !boot::keeps_film( folder ) && boot::mark_staged( folder, "0.3.0" ) &&
+			       boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			           boot::apply_t::applied &&
+			       read_text( film ) == "a new film";
+		}
+
 		// moves ui to the backup and the staged ui in, as a swap does.
 		void swap_ui_in( const std::string& folder, std::error_code& error ) {
 			std::filesystem::create_directories( std::filesystem::u8path( boot::update_folder( folder ) + "/backup" ),
@@ -723,6 +755,7 @@ namespace p2sr::tests {
 		    { "update signatures and hosts", &test_signatures },
 		    { "update staging", &test_staging },
 		    { "update apply", &test_apply },
+		    { "update apply under a film", &test_apply_film },
 		    { "update old staging", &test_old_staging },
 		    { "update rollback", &test_rollback },
 		};

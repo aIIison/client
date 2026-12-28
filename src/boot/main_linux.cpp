@@ -1,10 +1,8 @@
+#include "boot_film.h"
 #include "boot_instant.h"
 #include "boot_launch.h"
 #include "boot_log.h"
-#include "boot_update.h"
-#include "config_file.h"
 #include "files.h"
-#include "loading/startup_film.h"
 #include "os.h"
 #include "p2sr_version.h"
 #include "relaunch.h"
@@ -118,22 +116,6 @@ namespace p2sr::boot {
 			return text;
 		}
 
-		// a staged update goes in before anything else; true when it did, and the new p2sr
-		// has to run in place of this one.
-		bool install_update( const std::string& client_folder, std::string& version ) {
-			std::string   problem;
-			const apply_t update = apply_update( client_folder, P2SR_VERSION, "p2sr", core_name, version, problem );
-			if( update == apply_t::failed )
-				write_log( "[p2sr] update %s couldn't be installed, the old files are back: %s", version.c_str( ),
-				           problem.c_str( ) );
-
-			if( update != apply_t::applied )
-				return false;
-
-			write_log( "[p2sr] update %s installed; starting it", version.c_str( ) );
-			return true;
-		}
-
 		// Steam's container can't start inside itself, so a restart in there runs only the game's own part of the
 		// command (docs/re/loader.md).
 		void skip_container( std::vector< std::string >& command ) {
@@ -176,22 +158,12 @@ namespace p2sr::boot {
 			os::set_environment_variable( list, writable_folders( listed, client_folder, data_folder ) );
 		}
 
-		// the startup film covers the start, unless a restart brought one along. without a data folder the client doesn't
-		// start, and nobody would end the film.
-		void start_film( const std::string& client_folder, const std::string& data_folder, const std::string& game_folder,
-		                 bool test_mode ) {
-			if( data_folder.empty( ) || os::splash_plays( ) || !startup_film::plays( test_mode ) )
-				return;
+		// an update is in place: the new p2sr starts over with the same arguments, in this process.
+		int start_updated( const std::string& client_folder, const std::string& version, char** argv ) {
+			execv( ( client_folder + "/p2sr" ).c_str( ), argv );
 
-			// without the files the volume is at its default.
-			std::string settings;
-			std::string game_config;
-			read_file( data_folder + "/" + settings_file_name, settings );
-			read_file( game_folder + "/portal2/cfg/config.cfg", game_config );
-
-			const std::int32_t volume = startup_film::read_volume( settings, game_config );
-			if( os::start_splash( client_folder, data_folder, volume, { } ) )
-				write_log( "[p2sr] the startup film plays" );
+			return fail( "the update to " + version + " was installed, but its p2sr couldn't start: " +
+			             std::strerror( errno ) + ". Start P2SR Client again." );
 		}
 
 		// becomes the command, with the core preloaded; returns only when that failed.
@@ -247,17 +219,11 @@ namespace p2sr::boot {
 
 			os::remember_boot( self, restart_arguments( command ) );
 
-			// the new p2sr starts over with the same arguments. under a film that a restart brought along, an update waits for
-			// the next plain start, as on Windows.
+			// an update that waits goes in first. under a film that plays already it waits on, as on Windows.
 			const std::string client_folder = folder_of( self );
 			std::string       version;
-
-			if( !os::splash_plays( ) && install_update( client_folder, version ) ) {
-				execv( ( client_folder + "/p2sr" ).c_str( ), argv );
-
-				return fail( "the update to " + version + " was installed, but its p2sr couldn't start: " +
-				             std::strerror( errno ) + ". Start P2SR Client again." );
-			}
+			if( !os::splash_plays( ) && install_staged( client_folder, update_check::linux_package, version ) )
+				return start_updated( client_folder, version, argv );
 
 			const std::string core_path = client_folder + "/" + core_name;
 			if( !file_exists( core_path ) )
@@ -274,8 +240,11 @@ namespace p2sr::boot {
 			choose_instant_savestates( data_folder, test_mode );
 
 			// the start script and the game's program are both in the game's folder.
-			const std::string game_folder = folder_of( command[ linux_game_index( command ) ] );
-			start_film( client_folder, data_folder, game_folder, test_mode );
+			const folders_t folders{ client_folder, data_folder, folder_of( command[ linux_game_index( command ) ] ) };
+			if( start_film( folders, test_mode ) &&
+			    install_behind_film( folders, update_check::linux_package, test_mode, version ) )
+				return start_updated( client_folder, version, argv );
+
 			keep_writable( client_folder, data_folder );
 
 			// LD_PRELOAD splits on spaces even inside quotes. The loader's search path accepts spaces.

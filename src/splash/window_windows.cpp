@@ -207,9 +207,7 @@ namespace p2sr::splash {
 		all->AddVisual( m_visual.Get( ), FALSE, nullptr );
 		m_composition_target->SetRoot( all.Get( ) );
 
-		if( !m_options.m_caption.empty( ) )
-			make_caption( all.Get( ) );
-
+		make_caption( all.Get( ) );
 		fit( );
 		return true;
 	}
@@ -231,15 +229,12 @@ namespace p2sr::splash {
 		m_visual->SetTransform( matrix );
 		m_composition->Commit( );
 
-		// it takes a few pictures' time, and doesn't show before that anyway.
-		if( m_caption )
-			m_caption_picture = std::async( std::launch::async, &draw_caption, m_options.m_font_file, m_options.m_caption,
-			                                static_cast< std::int32_t >( client.bottom ) );
+		draw_text( );
 	}
 
 	// -- the text --
 
-	// above the film, and not to be seen yet. without one the film plays as always.
+	// above the film, and not to be seen yet. where it can't be made the film plays without a text.
 	void Window::make_caption( IDCompositionVisual* all ) {
 		if( FAILED( m_composition->CreateEffectGroup( &m_caption_look ) ) ||
 		    FAILED( m_composition->CreateVisual( &m_caption ) ) )
@@ -248,6 +243,31 @@ namespace p2sr::splash {
 		m_caption_look->SetOpacity( 0.0f );
 		m_caption->SetEffect( m_caption_look.Get( ) );
 		all->AddVisual( m_caption.Get( ), TRUE, m_visual.Get( ) );
+	}
+
+	// the game's side has something to say, or takes it back.
+	void Window::say( const std::string& text ) {
+		if( text.empty( ) ) {
+			m_caption_time.m_until = std::min( m_caption_time.m_until, m_number );
+			return;
+		}
+
+		if( text == m_options.m_caption )
+			return;
+
+		m_options.m_caption = text;
+		m_caption_time      = { m_number };
+		draw_text( );
+	}
+
+	// for the window's size, on a thread of its own: it takes a few pictures' time, and doesn't show before that anyway.
+	void Window::draw_text( ) {
+		RECT client{ };
+		if( !m_caption || m_options.m_caption.empty( ) || !GetClientRect( m_window, &client ) )
+			return;
+
+		m_caption_picture = std::async( std::launch::async, &draw_caption, m_options.m_font_file, m_options.m_caption,
+		                                static_cast< std::int32_t >( client.bottom ) );
 	}
 
 	// once its picture is drawn. show_caption( ) brings it to the screen.
@@ -381,7 +401,7 @@ namespace p2sr::splash {
 
 		draw_picture( *picture, opacity( now ) * left_of( picture->m_step ) );
 		place_caption( );
-		show_caption( caption_shown( picture->m_step ) );
+		show_caption( caption_shown( picture->m_step, m_caption_time ) );
 	}
 
 	void Window::draw_picture( const picture_t& picture, float shown ) {
@@ -577,6 +597,14 @@ namespace p2sr::splash {
 			m_over = true;
 			hide( );
 			return 1;
+		case WM_COPYDATA: {
+			const auto& said = *reinterpret_cast< const COPYDATASTRUCT* >( lparam );
+			if( said.dwData != message::text || said.cbData > message::most_text )
+				return 0;
+
+			say( said.cbData > 0 ? std::string{ static_cast< const char* >( said.lpData ), said.cbData } : std::string{ } );
+			return 1;
+		}
 		case WM_DISPLAYCHANGE:
 			// a fullscreen game took its display mode, or gave the desktop's back.
 			if( m_fills_monitor ) {

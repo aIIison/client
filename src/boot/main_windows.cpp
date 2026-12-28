@@ -1,11 +1,9 @@
+#include "boot_film.h"
 #include "boot_hooks.h"
 #include "boot_instant.h"
 #include "boot_launch.h"
 #include "boot_log.h"
-#include "boot_update.h"
-#include "config_file.h"
 #include "files.h"
-#include "loading/startup_film.h"
 #include "os.h"
 #include "p2sr_version.h"
 #include "relaunch.h"
@@ -420,62 +418,43 @@ namespace p2sr::boot {
 
 		// what this start runs from.
 		struct start_t {
-			std::string      m_command_line;   // p2sr.exe's own
-			std::string      m_client_folder;  // the one p2sr.exe is in
-			std::string      m_data_folder;    // the user data folder of this run
+			std::string      m_command_line;  // p2sr.exe's own
+			folders_t        m_folders;
 			launch_options_t m_options;
 		};
 
-		// a staged update goes in before anything is loaded; true when it did, and the new
-		// p2sr.exe has to run in place of this one.
-		bool install_update( const std::string& client_folder ) {
-			std::string version, problem;
-
-			const apply_t update = apply_update( client_folder, P2SR_VERSION, "p2sr.exe", "p2sr_core.dll", version,
-			                                     problem );
-			if( update == apply_t::failed )
-				write_log( "[p2sr] update %s couldn't be installed, the old files are back: %s", version.c_str( ),
-				           problem.c_str( ) );
-
-			if( update != apply_t::applied )
-				return false;
-
-			write_log( "[p2sr] update %s installed; starting it", version.c_str( ) );
-			return true;
-		}
-
-		// the startup film covers the start, unless a restart brought one along. without a data folder the client doesn't
-		// start, and nobody would end the film.
-		void start_film( const start_t& start, const std::string& root ) {
-			const bool test_mode = !start.m_options.m_test_script.empty( );
-			if( start.m_data_folder.empty( ) || os::splash_plays( ) || !startup_film::plays( test_mode ) )
-				return;
-
-			// without the files the volume is at its default.
-			std::string settings;
-			std::string game_config;
-			read_file( start.m_data_folder + "/" + settings_file_name, settings );
-			read_file( root + "/portal2/cfg/config.cfg", game_config );
-
-			const std::int32_t volume = startup_film::read_volume( settings, game_config );
-			if( os::start_splash( start.m_client_folder, start.m_data_folder, volume, { } ) )
-				write_log( "[p2sr] the startup film plays" );
+		// an update is in place: whoever started this process waits for the new p2sr.exe's game.
+		int start_updated( const start_t& start ) {
+			// the cover belongs to this process, which only waits now.
+			os::close_restart_cover( );
+			return run_updated( start.m_folders.m_client + "\\p2sr.exe" );
 		}
 
 		// the game, in this process: the core first, so it is in place before any game
 		// module, then the launcher.
-		int run_game( HINSTANCE instance, int show, const start_t& start ) {
-			const launch_t launch = parse_launch( start.m_command_line );
-			std::string    root;
+		int run_game( HINSTANCE instance, int show, start_t& start ) {
+			const launch_t     launch = parse_launch( start.m_command_line );
+			const std::string& root   = start.m_folders.m_game;
 
-			std::string problem = find_game( launch, root );
+			std::string problem = find_game( launch, start.m_folders.m_game );
 			if( !problem.empty( ) )
 				return fail( problem );
 
-			const std::string core_path = start.m_client_folder + "\\p2sr_core.dll";
+			const std::string& client_folder = start.m_folders.m_client;
+			const std::string  core_path     = client_folder + "\\p2sr_core.dll";
 			if( !file_exists( core_path ) )
-				return fail( "p2sr_core.dll is missing from " + start.m_client_folder +
+				return fail( "p2sr_core.dll is missing from " + client_folder +
 				             ".\n\nReinstall P2SR Client; p2sr.exe and p2sr_core.dll belong in the same folder." );
+
+			// after a game with instant savestates the player picks this
+			// start's, before anything of the game is loaded.
+			const bool test_mode = !start.m_options.m_test_script.empty( );
+			choose_instant_savestates( start.m_folders.m_data, test_mode );
+
+			std::string version;
+			if( start_film( start.m_folders, test_mode ) &&
+			    install_behind_film( start.m_folders, update_check::windows_package, test_mode, version ) )
+				return start_updated( start );
 
 			// what the game sees: its own executable and our arguments.
 			const std::string game_executable = root + "\\" + game_executable_name;
@@ -489,13 +468,8 @@ namespace p2sr::boot {
 			if( !problem.empty( ) )
 				return fail( problem );
 
-			// after a game with instant savestates the player picks this
-			// start's, before anything of the game is loaded.
-			choose_instant_savestates( start.m_data_folder, !start.m_options.m_test_script.empty( ) );
-
-			start_film( start, root );
 			log_module_loads( );
-			problem = start_core( start.m_client_folder, core_path );
+			problem = start_core( client_folder, core_path );
 			if( !problem.empty( ) )
 				return fail( problem );
 
@@ -509,17 +483,17 @@ namespace p2sr::boot {
 			// read before the hooks go in; afterwards these report the game.
 			const std::string own_path = module_path( nullptr );
 			start_t           start{ };
-			start.m_command_line  = os::to_utf8( GetCommandLineW( ) );
-			start.m_client_folder = folder_of( own_path );
-			start.m_options       = own_options( start.m_command_line );
+			start.m_command_line     = os::to_utf8( GetCommandLineW( ) );
+			start.m_folders.m_client = folder_of( own_path );
+			start.m_options          = own_options( start.m_command_line );
 
 			// a test run's -p2sr_data, else the player's.
-			start.m_data_folder = os::user_data_folder( start.m_options.m_data );
-			open_log( start.m_data_folder );
+			start.m_folders.m_data = os::user_data_folder( start.m_options.m_data );
+			open_log( start.m_folders.m_data );
 			write_log( "[p2sr] p2sr.exe %s starting", P2SR_VERSION );
 			write_log( "[p2sr] command line: %s", start.m_command_line.c_str( ) );
 
-			if( start.m_client_folder.empty( ) )
+			if( start.m_folders.m_client.empty( ) )
 				return fail( "p2sr.exe couldn't find its own folder." );
 
 			// a restart from the game: its last frame covers its place until this game's
@@ -539,12 +513,10 @@ namespace p2sr::boot {
 			// the core's restart starts this again, as it was started.
 			os::remember_boot( own_path, start.m_command_line );
 
-			// the film holds its files open: under one, an update waits for the next plain start.
-			if( !os::splash_plays( ) && install_update( start.m_client_folder ) ) {
-				// the cover belongs to this process, which only waits now.
-				os::close_restart_cover( );
-				return run_updated( start.m_client_folder + "\\p2sr.exe" );
-			}
+			// an update that waits goes in first. under a film that plays already it waits on: that may hold its files open.
+			std::string version;
+			if( !os::splash_plays( ) && install_staged( start.m_folders.m_client, update_check::windows_package, version ) )
+				return start_updated( start );
 
 			return run_game( instance, show, start );
 		}

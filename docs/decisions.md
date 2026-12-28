@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-28 · maintainer · An update goes in while the startup film plays
+**Decision:** an update that came out since the last start is downloaded and installed while the startup film plays, and the
+player gets the new version in that same start. A line of text on the film says so, in the look of the one about instant
+savestates.
+**Means:** issue 2134. Every start waits for GitHub's answer first, a second at most. A download that takes over 30 seconds
+goes on during the game and is installed at the next start, as before. So does an update that brings another film.
+[releasing.md](releasing.md) has the details.
+
 ### 2026-12-28 · maintainer · Sharp backgrounds with contrast, and a map's picture only where it belongs
 **Decision:** the game's own pictures behind the menus aren't blurred any more, and the chambers' only a little, so they
 don't look pixelated on a large screen, and as a lens does it: lights become small bright discs. A chamber's picture shows
