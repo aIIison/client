@@ -185,7 +185,8 @@ namespace p2sr::tests {
 		std::string m_played;
 		std::string m_switched;
 		std::string m_title;
-		std::string m_local;  // the map whose local PB stood in
+		std::string m_local;       // the map whose local PB stood in
+		const char* m_problem{ };  // no demo plays, and why
 	};
 
 	// polls the way the frame listener does until done( ) holds.
@@ -215,11 +216,19 @@ namespace p2sr::tests {
 
 	// what the boards ask the client to do, logged.
 	inline bool log_play( void* context, const char* path, const char* title ) {
-		auto* log     = static_cast< boards_log_t* >( context );
+		auto* log = static_cast< boards_log_t* >( context );
+
+		if( log->m_problem )
+			return false;
+
 		log->m_played = path;
 		log->m_title  = title;
 
 		return true;
+	}
+
+	inline const char* log_problem( void* context ) {
+		return static_cast< boards_log_t* >( context )->m_problem;
 	}
 
 	inline bool log_switch( void* context, const char* path, const char* title ) {
@@ -270,7 +279,7 @@ namespace p2sr::tests {
 			sources.m_clock       = &board_clock_plain;
 			sources.m_store       = &m_store;
 			sources.m_user_data   = m_folder.path( );
-			sources.m_actions     = { log_play, log_switch, log_local_play, &m_log };
+			sources.m_actions     = { log_play, log_switch, log_local_play, &m_log, log_problem };
 
 			return m_boards.install( sources );
 		}

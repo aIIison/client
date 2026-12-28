@@ -8,6 +8,11 @@
 
 // watching a demo, or a list of them, until the screen comes back.
 namespace p2sr::boards {
+	const char* play_problem_text( play_problem_fn_t problem, void* context ) {
+		const char* const why = problem ? problem( context ) : nullptr;
+		return why ? why : "The demo couldn't play";
+	}
+
 	DemoWatch::~DemoWatch( ) {
 		remove( );
 	}

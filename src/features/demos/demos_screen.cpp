@@ -584,7 +584,9 @@ namespace p2sr::demos {
 		const std::string title = demo_title( chosen, m_sources.m_names.shown( chosen.m_map ) );
 
 		if( !m_watch.play( path.c_str( ), title.c_str( ) ) ) {
-			notify( "The demo couldn't play", toast_t::info );
+			const demos_actions_t& actions = m_sources.m_actions;
+			notify( boards::play_problem_text( actions.m_play_problem, actions.m_context ), toast_t::info );
+
 			return false;
 		}
 

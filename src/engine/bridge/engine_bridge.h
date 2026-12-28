@@ -237,9 +237,14 @@ namespace p2sr {
 		// before, without the Steam API's exports, or after the hooks are out.
 		std::uint64_t steam_account_id( ) const noexcept;
 
-		// plays a demo from anywhere, the user data folder included. false while a demo records, before the engine is
-		// there, or for a path that isn't a .dem the console line can carry.
+		// plays a demo from anywhere, the user data folder included; from a map, the game leaves that first. false when
+		// it can't, and demo_problem( ) says why.
 		bool play_demo( const char* path );
+
+		// why the last play_demo( ) played nothing, for the player; null when it played.
+		const char* demo_problem( ) const noexcept {
+			return m_demo_problem;
+		}
 
 		// the recorder's custom data and the variables a demo is recorded with, for the demo stamps; null before the
 		// engine is there, after the hooks came out, or where the recorder's slot isn't known.
@@ -851,6 +856,7 @@ namespace p2sr {
 		sdk::ConVar*           m_side_speed{ };
 
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
+		const char*                         m_demo_problem{ };
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
 		Captions                            m_captions;

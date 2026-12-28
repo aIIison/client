@@ -1118,7 +1118,8 @@ The fields in `server.so`'s data maps are in [entity_fields.md](entity_fields.md
   extension `.83`, gets no `.dem`, and `CDemoFile::Open` fails (#282).
 - **Used by:** `EngineBridge::play_demo( path )`. It checks the path (`.dem`, no quote,
   semicolon or line break that would end or split the console line), refuses while a demo
-  records, and queues `playdemo "<path>"` with the `.dem` kept, so a name with another dot
+  records outside of a map (#2148: from a map, the wrapped `playdemo` leaves it first, which ends
+  the recording), and queues `playdemo "<path>"` with the `.dem` kept, so a name with another dot
   plays too. New demo names have no other dot (`demos::file_name`).
 - **Status:** verified in the game on Windows: a hidden test copy ran
   `playdemo "<absolute path outside the game folder>"`, which printed

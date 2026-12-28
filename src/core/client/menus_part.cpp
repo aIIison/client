@@ -7,6 +7,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_part.h"
+#include "part_callbacks.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "shell.h"
@@ -61,6 +62,7 @@ namespace p2sr {
 
 		// a run's demo plays through the browser's watch flow, a video in the web browser.
 		sources.m_actions.m_play          = member_callback< &Client::demos, &DemosPart::m_cm_watch, &boards::DemoWatch::play >;
+		sources.m_actions.m_play_problem  = engine_callback< &EngineBridge::demo_problem >;
 		sources.m_actions.m_switch        = member_callback< &Client::demos, &DemosPart::switch_demo >;
 		sources.m_actions.m_play_local_pb = member_callback< &Client::demos, &DemosPart::play_local_pb >;
 		sources.m_actions.m_context       = m_client;
