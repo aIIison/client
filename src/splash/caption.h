@@ -7,8 +7,8 @@
 #include <limits>
 #include <string>
 
-// the line of text low on the film that says what a restart changes, or that the client updates. small and calm, in the client's own font, and gone
-// before the logo comes. both systems draw this same picture of it.
+// the line of text low on the film that says what a restart changes, or that the client updates. small and calm, in the
+// client's own font, and gone before the logo comes. both systems draw this same picture of it.
 namespace p2sr::splash {
 	// where its middle is, as a share of the window's height. it is in the middle of the width.
 	inline constexpr float caption_height{ 0.925f };

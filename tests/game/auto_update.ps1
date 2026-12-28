@@ -4,14 +4,14 @@
 # check holds, 2 when it cannot run.
 #
 #   $env:P2SR_VERSION = '0.1.1-rc.1'; pwsh -File scripts/build.ps1 -SkipTests
-#   (copy the boot binary, the core, version.txt, ui, triggers and mods from the build to a folder)
+#   (copy the boot binary, the core, p2sr_splash, version.txt, ui, triggers and mods from the build to a folder)
 #   $env:P2SR_VERSION = '0.1.0'; pwsh -File scripts/build.ps1 -SkipTests
 #   pwsh -File tests/game/auto_update.ps1 -NewBuild <that folder> [-Film]
 param(
     [Parameter(Mandatory = $true)][string]$NewBuild,
     [string]$Build = '',
     [string]$Game = '',
-    # the startup film plays, and the first start already installs the update behind it. -NewBuild needs p2sr_splash.
+    # the first start already installs the update, behind the startup film.
     [switch]$Film
 )
 
@@ -87,16 +87,12 @@ $packageName = if ($onWindows) {
 
 $stage = Join-Path $folder 'stage'
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
-foreach ($name in $boot, $core, 'version.txt', 'ui', 'triggers', 'mods') {
+$player = if ($onWindows) { 'p2sr_splash.exe' } else { 'p2sr_splash' }
+foreach ($name in $boot, $core, $player, 'version.txt', 'ui', 'triggers', 'mods') {
     Copy-Item -LiteralPath (Join-Path $NewBuild $name) -Destination (Join-Path $stage $name) -Recurse -Force
 }
-if ($Film) {
-    # the film that the installed client has, too, as in nearly every release.
-    . (Join-Path $repo 'scripts/lib/startup_film.ps1')
-    $player = if ($onWindows) { 'p2sr_splash.exe' } else { 'p2sr_splash' }
-    Copy-Item -LiteralPath (Join-Path $NewBuild $player) -Destination $stage
-    Copy-BundledStartupFilm -Repository $repo -ClientFolder $stage
-}
+. (Join-Path $repo 'scripts/lib/startup_film.ps1')
+Copy-BundledStartupFilm -Repository $repo -ClientFolder $stage
 
 if ($onWindows) {
     Compress-Archive -LiteralPath (
@@ -224,7 +220,7 @@ try {
     # binary swaps the staged files in and starts the new p2sr.exe.
     $console = Join-Path $logs 'console.log'
     Remove-Item -LiteralPath $console -Force -ErrorAction SilentlyContinue
-    if ($Film) { $env:P2SR_STARTUP_FILM = '1' }
+    $env:P2SR_STARTUP_FILM = '1'
     & (Join-Path $repo 'scripts/game_test.ps1') @arguments | Out-Null
     $second = $LASTEXITCODE -eq 0
     $lines = if (Test-Path -LiteralPath $console) {
@@ -290,16 +286,17 @@ try {
     if (-not ($lines -match [regex]::Escape("toast: Updated to version $newVersion."))) {
         Write-Host 'FAIL: no updated toast'; $failures++
     }
+    if (-not (Test-Path -Path (Join-Path $client 'splash/film.*'))) {
+        Write-Host 'FAIL: the client folder has no startup film'; $failures++
+    }
     if (Test-Path -LiteralPath (Join-Path $client 'update/staged.txt')) {
         Write-Host 'FAIL: the update is still staged'; $failures++
     }
-    if ($Film) {
-        # one film over both starts, and it said what goes on.
-        $films = @(Get-Content -LiteralPath (Join-Path $logs 'splash.log') -ErrorAction SilentlyContinue)
-        $films | ForEach-Object { Write-Host "  film: $_" }
-        if ($films.Count -ne 1 -or $films[0] -notlike '*with its text') {
-            Write-Host 'FAIL: one film should play, with its text'; $failures++
-        }
+    # with -Film one film plays over both starts, and says what goes on.
+    $films = @(Get-Content -LiteralPath (Join-Path $logs 'splash.log') -ErrorAction SilentlyContinue)
+    $films | ForEach-Object { Write-Host "  film: $_" }
+    if ($Film -and ($films.Count -ne 1 -or $films[0] -notlike '*with its text')) {
+        Write-Host 'FAIL: one film should play, with its text'; $failures++
     }
 
     $asked = if (Test-Path -LiteralPath $requests) { @(Get-Content -LiteralPath $requests -Encoding UTF8 | Where-Object { $_ -like 'GET *' }) } else { @() }

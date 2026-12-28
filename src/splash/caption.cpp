@@ -21,7 +21,8 @@ namespace p2sr::splash {
 		constexpr std::uint8_t text_colour[]{ 0xEC, 0xED, 0xEF };
 		constexpr float        shadow_strength{ 0.6f };
 
-		// it comes just after the film has faded in, or a moment after it was said, and goes as the lights gather for the logo. in seconds.
+		// it comes just after the film has faded in, or a moment after it was said, and goes as the lights gather for the
+		// logo. in seconds.
 		constexpr float comes_at{ 0.3f };
 		constexpr float comes_for{ 0.7f };
 		constexpr float goes_for{ 0.4f };
