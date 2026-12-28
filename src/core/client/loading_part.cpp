@@ -74,6 +74,9 @@ namespace p2sr {
 		sources.m_closed   = loading_callback< &LoadingPart::load_closed >;
 		sources.m_settled  = loading_callback< &LoadingPart::bar_settled >;
 
+		// the way out of a coop load that hangs.
+		sources.m_leave = loading_callback< &LoadingPart::leave_load >;
+
 		// a workshop map's name and picture.
 		sources.m_names   = m_client->menus( ).workshop_names( );
 		sources.m_picture = member_callback< &Client::menus, &MenusPart::workshop_picture >;
@@ -157,6 +160,13 @@ namespace p2sr {
 		m_client->game( ).m_engine.search_paths( ).load_ended( );
 		m_client->game( ).m_render.set_load_presents( false );
 		console_detail( "[p2sr] loading: finished\n" );
+	}
+
+	// off the server, and out of the session too: the game may still be in it, and a new invite needs it gone.
+	void LoadingPart::leave_load( ) {
+		console_detail( "[p2sr] loading: the player left a load that hangs\n" );
+		m_client->menus( ).leave_map( );
+		m_client->coop( ).m_match_lobby.leave( );
 	}
 
 	void LoadingPart::load_closed( ) {

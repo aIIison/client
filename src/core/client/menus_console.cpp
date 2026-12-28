@@ -5,6 +5,7 @@
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
+#include "loading_part.h"
 #include "part_callbacks.h"
 #include "run/run_mode.h"
 #include "settings_part.h"
@@ -87,6 +88,9 @@ namespace p2sr {
 		sources.m_pause       = menus_callback< &MenusPart::pause_for_console >;
 		sources.m_resume      = menus_callback< &MenusPart::resume_from_console >;
 		sources.m_key_to_game = menus_callback< &MenusPart::console_key_to_game >;
+
+		// a load that hangs runs frames, so the console opens over it.
+		sources.m_loading = member_callback< &Client::loading, &LoadingPart::m_loading, &loading::LoadingScreen::showing >;
 
 		return sources;
 	}

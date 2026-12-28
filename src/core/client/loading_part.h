@@ -41,6 +41,9 @@ namespace p2sr {
 		void load_progress( std::int32_t stage );
 		void load_finished( );
 
+		// the Leave button of a load that hangs.
+		void leave_load( );
+
 		// a level's own soundfade command.
 		bool fade_sound( const char* command );
 

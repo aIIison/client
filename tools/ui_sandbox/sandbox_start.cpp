@@ -279,7 +279,7 @@ namespace p2sr::sandbox {
 			started = m_loading.start_boot( m_options.m_boot );
 
 		else
-			started = m_loading.start( m_options.m_badge, m_options.m_loading_fullgame,
+			started = m_loading.start( m_options.m_badge, m_options.m_loading_fullgame, m_options.m_loading_hung,
 			                           m_options.m_loading_picture );
 
 		if( !started )

@@ -73,6 +73,9 @@ Windows Firewall never asks and nothing is reachable from outside.
   starts after Steam has sent the player's items. A slow start, such as one with instant savestates, made
   that happen nearly every time.
 
+`tests/game/coop_hung_load_host.cfg` and `coop_hung_load_guest.cfg` check a load that hangs (#2146): with
+`net_usesocketsforloopback 0` the host never answers, so the guest's loading screen stays until the guest leaves.
+
 `tests/game/coop_savestates.ps1` uses all of this for a host's savestates (#1624): it runs its two scripts
 through `coop_test.ps1` and checks both consoles. `tests/game/coop_string_tables.ps1` (#1625) does the same and
 compares the string tables and entities both games print. `tests/game/coop_savestates_guest_asks.ps1` (#1626)

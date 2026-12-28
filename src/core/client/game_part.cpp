@@ -265,8 +265,10 @@ namespace p2sr {
 		if( !UiBackend::instance( ).wants_input( ) )
 			return false;
 
-		// a load keeps the game's cursor: the loading screen takes no clicks.
-		if( m_client->loading( ).m_loading.covering( ) )
+		// a load keeps the game's cursor, unless there is something to click: its Leave button, or the console over it.
+		const loading::LoadingScreen& loading = m_client->loading( ).m_loading;
+		const bool                    clicks  = loading.can_leave( ) || m_client->menus( ).m_console.over_loading( );
+		if( loading.covering( ) && !clicks )
 			return false;
 
 		// so does a demo with its UI or its playback bar hidden, unless it asks "Leave the demo?".
