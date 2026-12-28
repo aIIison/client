@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -56,6 +57,14 @@ namespace p2sr::sar_import {
 		std::string m_from;
 	};
 
+	// what a file's lines come to: why a file, or a whole setup, changes nothing.
+	struct line_counts_t {
+		std::size_t m_changes{ };    // they change something
+		std::size_t m_same{ };       // the client is set that way already
+		std::size_t m_lost{ };       // they can't come over
+		bool        m_srconfigs{ };  // srconfigs' own file, whose setup the client does itself
+	};
+
 	struct plan_t {
 		std::vector< bind_change_t >           m_binds;
 		std::vector< setting_change_t >        m_settings;
@@ -66,8 +75,12 @@ namespace p2sr::sar_import {
 		// for the review: each file that binds imported keys again, and that the client keeps them.
 		std::vector< std::string > m_notes;
 		std::vector< file_read_t > m_files;
-		std::size_t                m_kept{ };  // game cvars the cfgs set themselves, which keep working
-		bool                       m_srconfigs{ };
+
+		// what each file's lines come to, by its name in lowercase.
+		std::map< std::string, line_counts_t > m_counts;
+
+		std::size_t m_kept{ };  // game cvars the cfgs set themselves, which keep working
+		bool        m_srconfigs{ };
 
 		// nothing would change.
 		bool empty( ) const noexcept {
@@ -97,4 +110,7 @@ namespace p2sr::sar_import {
 
 	// "extra.cfg, line 12".
 	std::string origin_text( const origin_t& origin );
+
+	// origin_text's text taken apart again; a line of 0 when it names none.
+	origin_t read_origin( const std::string& text );
 }

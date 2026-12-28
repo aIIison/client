@@ -168,6 +168,7 @@ namespace p2sr::tests {
 		    settings_session_tests,
 		    custom_actions_tests,
 		    sar_import_tests,
+		    sar_import_review_tests,
 		    livesplit_import_tests,
 		    viewsnaps_tests,
 		    viewsnaps_routes_tests,
