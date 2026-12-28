@@ -638,8 +638,9 @@ minute each. "Verified in game" below means the run printed the event or state d
   (the console prints `player_connect_full` and `Sending full update`), it drops to zero and
   counts again. It happens on the first load and after `mp_restart_level`. A player's death in
   coop (`kill`, `cmd2 kill`) doesn't touch it. A player's own reset always reloads the level,
-  so `CmTimerTracker` takes a drop within a level as the same attempt counted from zero again
-  (`cm_timer_start` without a stop) and stops an attempt only at the level's end.
+  so `CmTimerTracker` reports the count starting over within a level as the same attempt
+  (`cm_timer_start` without a stop). It recognises a drop to zero or the first tick. A guest
+  can miss those samples, so a drop of more than one tick also counts as a reset.
 - **The end flags need it before the level spawns (#841):** see
   [The challenge mode end flags' spawner](#the-challenge-mode-end-flags-spawner-841). Setting the cvar
   at level start gives a coop map started that way a CM timer but no flags.
@@ -713,9 +714,12 @@ A single player challenge mode run ends at the end flags or at the level's exit,
   the player's seconds taken at that moment. The flags' touch handler (`0x103b0b80` in this build) reaches the same
   routine through `0x103d70e0`. So both ends read the statistic the client's timer reads.
 - **What the client does:** `EngineBridge::finish_at_exit` finishes a running timer on that input, before the game
-  handles it. Where the flags came first the timer no longer runs, so nothing stops twice. After the exit no attempt
-  starts until the next level: on Linux the statistic was once a little smaller in the tick after it
-  (sp_a2_catapult_intro), and a smaller value is otherwise a new attempt.
+  handles it. Where the flags came first the timer no longer runs, so nothing stops twice. After the exit even a
+  reset waits for the next level.
+- **A smaller count after the finish on Linux (#1729, #2132):** the count can slip back by a tick at the exit
+  (sp_a2_catapult_intro) or at the flags (Buttons). On Buttons the recorded partner heard a second start at
+  tick 114 instead of 113 immediately after the finish at 31.70, and the timer lost its splits. The tracker
+  ignores a drop of one tick or less while the count is past its first tick.
 - **Signature:** none new. The input comes through the `AcceptInput` hook, the statistic from `UpdateSecondsTaken`.
 - **How found:** the table read from the shipped `server.dll`, the triggers from the nine maps' entity lists, the
   routines decompiled in REA.
