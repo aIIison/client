@@ -53,8 +53,18 @@ namespace p2sr::recorded_partner {
 		vector_t m_waits_at{ };
 		bool     m_uses_it{ };  // in the air since they touched the thing
 
+		// the partner's track and they have both been there since this server tick, looked at every uses_every.
+		std::int32_t m_stays_tick{ -1 };
+		vector_t     m_stays_at{ };
+		std::int32_t m_stays_since{ -1 };
+
 		// the track's tick they last died or fell back at, a sign for every use of what was made by then; -1 never.
 		std::int32_t m_lost{ -1 };
+
+		// our object that a press of the partner's (m_given; -1: none did) dropped for them, and whether it is lost.
+		std::int32_t m_object{ -1 };
+		std::int32_t m_given{ -1 };
+		bool         m_gone{ };
 	};
 
 	// a demo's uses (m_uses), by their first tick, from its touches. allocates: the loader thread's.
@@ -70,6 +80,10 @@ namespace p2sr::recorded_partner {
 	// how far our runner on the ground is with them, by where the run's was: on past those behind them, and back for one
 	// who fell down again. where the run came by more than once, or never, it stays as it was.
 	void follow_uses( const replay_demo_t& demo, const player_state_t& runner, std::int32_t track,
+	                  next_try_t& next ) noexcept;
+
+	// they stand where the run's took what they lost, and it never came by there again without that: they need another.
+	void follow_gone( const replay_demo_t& demo, const player_state_t& runner, std::int32_t track,
 	                  next_try_t& next ) noexcept;
 
 	// they came back from a death at a place: one of their own, or one the run's runner died too.

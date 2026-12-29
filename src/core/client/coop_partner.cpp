@@ -288,6 +288,10 @@ namespace p2sr {
 		sources.m_level_over =
 		    coop_callback< &CoopPart::m_recorded_partner, &recorded_partner::RecordedPartner::level_over >;
 
+		// and it gets out of the partner's way.
+		sources.m_partner_blocked =
+		    coop_callback< &CoopPart::m_recorded_partner, &recorded_partner::RecordedPartner::blocked_by_player >;
+
 		const bool installed = m_test_drive.install( sources );
 
 		m_client->require( installed, "p2sr_test_drive couldn't start: no room for its event listeners" );

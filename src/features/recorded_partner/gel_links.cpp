@@ -160,6 +160,10 @@ namespace p2sr::recorded_partner {
 			if( rise - top < bounce_gain )
 				return false;
 
+			// crouching, nobody bounces off gel: the other robot's body threw it up.
+			if( ( before.m_buttons & sdk::IN_DUCK ) != 0 )
+				return false;
+
 			// a jump of its own?
 			bool jump = false;
 

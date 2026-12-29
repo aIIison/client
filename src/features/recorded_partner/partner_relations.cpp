@@ -1,5 +1,6 @@
 #include "partner_relations.h"
 
+#include "given_objects.h"
 #include "replay.h"
 #include "runner_touches.h"
 
@@ -47,11 +48,16 @@ namespace p2sr::recorded_partner {
 
 		// what do they touch, and what does the partner owe them for it?
 		find_touches( scan, io );
-		find_uses( demo, scan.m_touches, scan.m_runner_stands );
+		std::vector< touch_t > used = scan.m_touches;
+		add_given( demo, used );
+		find_uses( demo, used, scan.m_runner_stands );
 		std::vector< tie_t > ties;
 
-		for( const touch_t& touch : scan.m_touches )
-			add_ties( scan, touch, ties, untied );
+		// what it drops for them to catch waits for them, what comes to lie there doesn't.
+		for( const touch_t& touch : used ) {
+			if( !touch.m_given || touch.m_timed )
+				add_ties( scan, touch, ties, untied );
+		}
 
 		std::stable_sort( ties.begin( ), ties.end( ),
 		                  []( const tie_t& left, const tie_t& right ) { return left.m_block < right.m_block; } );
@@ -71,16 +77,20 @@ namespace p2sr::recorded_partner {
 			return none;
 		}
 
-		// the runner's last tick on the ground before the flight it was in at
-		// tick, or landed from then; -1 when it stood or walked. a touch's tick is
-		// its packet's, which shows the tick before it.
+		// the runner could wait there: on the ground, or hanging still. the packet after a tick shows where it was on it.
+		bool could_wait( const touch_scan_t& scan, std::int32_t tick ) noexcept {
+			return on_ground_at( scan.m_runner_stands, tick ) || was_still( scan.m_runner.m_moments, tick + 1 );
+		}
+
+		// the runner's last tick before the flight it was in at tick, or landed from then, where it could wait; -1 when
+		// it stood or walked. a touch's tick is its packet's, which shows the tick before it.
 		std::int32_t takeoff( const touch_scan_t& scan, std::int32_t tick ) noexcept {
 			std::int32_t from = tick - 2;
 
-			if( on_ground_at( scan.m_runner_stands, from ) )
+			if( could_wait( scan, from ) )
 				return none;
 
-			while( from > 0 && !on_ground_at( scan.m_runner_stands, from ) )
+			while( from > 0 && !could_wait( scan, from ) )
 				--from;
 
 			return from > 0 ? from : none;
@@ -216,7 +226,8 @@ namespace p2sr::recorded_partner {
 			// tie needs one: it stands before it jumps.
 			std::int32_t flown = none;
 
-			// a gate that closes by itself: nothing to keep, but it opens it no sooner than they are in time for it.
+			// a gate that closes by itself, or an object they catch: nothing to keep, but it makes it no sooner than they
+			// are in time for it.
 			if( touch.m_timed )
 				flown = touch.m_made;
 
@@ -290,24 +301,37 @@ namespace p2sr::recorded_partner {
 	}
 
 	namespace {
-		// the runner stands near where the run's was from its landing after a tie's
-		// touch on, and nowhere near where it was before.
+		// the runner stands near where the run's was from its landing after a tie's touch on, and nowhere near where it was
+		// before. a sync is only about the way there, so for that it is from the touch on.
 		bool did_without( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner ) noexcept {
 			if( tie.m_landing < 0 || !runner.m_grounded )
 				return false;
+
+			const bool         sync  = tie.m_kind == tie_kind_t::sync;
+			const std::int32_t after = sync ? tie.m_touch.m_first : tie.m_landing;
+			const std::int32_t until = sync ? tie.m_touch.m_first - 1 : tie.m_touch.m_last;
 
 			const std::vector< demos::track_moment_t >& moments = demo.m_runner_moments;
 			const std::int32_t                          first   = moments.front( ).m_tick;
 			const std::int32_t                          last    = moments.back( ).m_tick;
 
-			return was_near( moments, tie.m_landing, last, runner.m_position, ready_reach ) &&
-			       !was_near( moments, first, tie.m_touch.m_last, runner.m_position, ready_reach );
+			return was_near( moments, after, last, runner.m_position, ready_reach ) &&
+			       !was_near( moments, first, until, runner.m_position, ready_reach );
 		}
 
 		// the runner is off on a sync's flight, not in a hop before it that comes by there.
 		bool took_off( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner ) noexcept {
 			return !runner.m_grounded &&
 			       got_to( demo.m_runner_moments, tie.m_takeoff + 1, tie.m_touch.m_first, runner.m_position, 0.0f );
+		}
+
+		// they made that flight before the partner was there, and stand at its end, where they wait for what they touch.
+		bool made_it_early( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner ) noexcept {
+			const std::vector< demos::track_moment_t >& moments = demo.m_runner_moments;
+
+			return runner.m_grounded && apart( runner.m_velocity, { } ) < standing_speed &&
+			       away_at( moments, tie.m_touch.m_first - 1, runner.m_position ) <
+			           away_at( moments, tie.m_takeoff, runner.m_position );
 		}
 
 		// where they are on the run's way from one tick to another: on from where they
@@ -345,7 +369,7 @@ namespace p2sr::recorded_partner {
 		if( tie.m_kind != tie_kind_t::sync )
 			return;
 
-		if( state.m_along >= 0 || took_off( demo, tie, runner ) )
+		if( state.m_along >= 0 || took_off( demo, tie, runner ) || made_it_early( demo, tie, runner ) )
 			go_along( demo, runner, tie.m_takeoff, touch.m_first, state );
 
 		// back at the takeoff, or never off it.
@@ -381,7 +405,7 @@ namespace p2sr::recorded_partner {
 			return state.m_along < known_at( moments, now );
 
 		case tie_kind_t::sync:
-			// at rest in a funnel the two hang there: how far along the runner is their place doesn't say.
+			// at rest off the ground the two hang there: how far along the runner is their place doesn't say.
 			if( rests_at( demo, tick ) || state.m_touched )
 				return false;
 

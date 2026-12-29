@@ -510,6 +510,51 @@ namespace p2sr::tests {
 			return passed && holds_on_plate( );
 		}
 
+		// the partner lays a cube down at 90 that sends a laser to the catcher of the door at x 1000, open from 110, and
+		// takes it up again at takes. the runner passes the door around 125.
+		tie_run_t laser_run( const char* catcher, std::int32_t takes ) {
+			tie_run_t run;
+			run.runner( 0, { } );
+			run.runner( 250, { 2000.0f, 0.0f, 0.0f } );
+			run.partner( 300, { 0.0f, 600.0f, 0.0f } );
+
+			add_entity( run.m_io, catcher, "", { 500.0f, 600.0f, 0.0f }, { { "OnPowered", "door_a", "Open" } } );
+			add_entity( run.m_io, "prop_testchamber_door", "door_a", { 1000.0f, 0.0f, 0.0f } );
+			run.m_demo.m_gates.push_back( gate( "door_a", gate_kind_t::door, 110, 210, { 1000.0f, 0.0f, 0.0f } ) );
+
+			partner_held_t cube{ };
+			cube.m_entity = ball_entity;
+			cube.m_from   = 40;
+			cube.m_to     = 90;
+			run.m_demo.m_held.push_back( cube );
+			cube.m_from = takes;
+			cube.m_to   = 230;
+			run.m_demo.m_held.push_back( cube );
+			run.build( );
+
+			return run;
+		}
+
+		// it leaves the cube there until the runner is through. not one it took before the door opened, nor one that does
+		// nothing for it.
+		bool test_tie_laid_in_laser( ) {
+			const tie_run_t run   = laser_run( "prop_laser_catcher", 170 );
+			const tie_run_t early = laser_run( "prop_laser_catcher", 105 );
+			const tie_run_t other = laser_run( "logic_relay", 170 );
+			const tie_t*    keep  = run.tie( tie_kind_t::keep );
+
+			const bool stands = keep && keep->m_touch.m_kind == thing_kind_t::gate && keep->m_touch.m_made == 90 &&
+			                    keep->m_block >= 160 && keep->m_block < 170;
+
+			if( stands && early.m_demo.m_ties.empty( ) && other.m_demo.m_ties.empty( ) )
+				return true;
+
+			run.print( "a cube in the laser" );
+			early.print( "one taken before" );
+			other.print( "no laser" );
+			return false;
+		}
+
 		// the partner jumps at 80 and uses a button at 106 that has the door open from 110, for a second by its button;
 		// the demo has it closing at closes, -1 for not seen. the runner is there from 107 to 143.
 		tie_run_t timed_door_run( const char* reset_input, std::int32_t closes, bool closes_itself = true ) {
@@ -774,6 +819,48 @@ namespace p2sr::tests {
 			return tied && untied && jumps;
 		}
 
+		// where the flight of a sync begins for a runner off the ground since 10, who hangs still up to a tick, and whom no
+		// packet shows between two others.
+		std::int32_t flies_from( std::int32_t still, std::int32_t lost_from = -1, std::int32_t lost_to = -1 ) {
+			tie_run_t run;
+			run.partner( 200, { 0.0f, 600.0f, 0.0f } );
+			run.runner( 0, { 850.0f, 0.0f, 0.0f } );
+			run.runner( 20, { 850.0f, 0.0f, 50.0f } );
+			run.runner( still, { 850.0f, 0.0f, 50.0f } );
+			run.runner( 50, { 920.0f, 0.0f, 100.0f } );
+			run.runner( 69, { 980.0f, 0.0f, 20.0f } );
+			run.trip( run.m_runner, { 2020.0f, 0.0f, 20.0f } );
+			run.runner( 90, { 2200.0f, 0.0f, 0.0f } );
+			run.runner( 200, { 2200.0f, 0.0f, 0.0f } );
+			run.flies( run.m_runner, 10, 90 );
+			run.pair( 50, -1 );
+
+			std::vector< demos::track_moment_t >& moments = run.m_runner.m_moments;
+			const auto                            lost    = [ & ]( const demos::track_moment_t& one ) {
+                return one.m_tick >= lost_from && one.m_tick <= lost_to;
+			};
+			moments.erase( std::remove_if( moments.begin( ), moments.end( ), lost ), moments.end( ) );
+
+			run.build( );
+			const tie_t* sync = run.tie( tie_kind_t::sync );
+
+			return sync ? sync->m_takeoff : -1;
+		}
+
+		// in a funnel or a portal's hole they could still wait: they are off once they leave it, a tick before
+		// the packet that shows it. a jump's top is no such place.
+		bool test_tie_from_hanging( ) {
+			const std::int32_t hangs = flies_from( 40 );
+			const std::int32_t top   = flies_from( 24 );
+			const std::int32_t lost  = flies_from( 24, 30, 48 );
+
+			if( hangs != 39 || top != 9 || lost != 9 )
+				std::printf( "    a sync's flight begins at %d for one who hangs, at %d for a jump, at %d for one out of sight\n",
+				             hangs, top, lost );
+
+			return hangs == 39 && top == 9 && lost == 9;
+		}
+
 		// the slack of the ready tie for a bridge at a height, which the partner makes in the air at 44 and the runner lands
 		// on at 60. they come up past 200 until 40.
 		std::int32_t bridge_slack( float height ) {
@@ -824,6 +911,47 @@ namespace p2sr::tests {
 			run.build( );
 
 			return run;
+		}
+
+		// the partner's button at 60 drops a cube at 80 that the runner takes at a tick.
+		tie_run_t drop_run( std::int32_t rest, std::int32_t taken ) {
+			tie_run_t run;
+			run.partner( 200, { } );
+			run.runner( 200, { 300.0f, 0.0f, 0.0f } );
+			run.ball( 30, 100, rest, taken );
+			run.m_demo.m_held.clear( );
+			run.m_demo.m_drops.clear( );
+
+			recorded_partner::partner_outcome_t press{ };
+			press.m_tick = 60;
+			press.m_kind = recorded_partner::outcome_kind_t::press;
+			run.m_demo.m_outcomes.push_back( press );
+
+			recorded_partner::partner_fall_t fall{ };
+			fall.m_entity = ball_entity;
+			fall.m_path.resize( 2 );
+			fall.m_path.front( ).m_tick = 80;
+			fall.m_path.back( ).m_tick  = rest;
+			run.m_demo.m_falls.push_back( fall );
+			run.build( );
+
+			return run;
+		}
+
+		// what they catch out of a dropper it drops once they are in place, what lay there first at any time.
+		bool test_tie_dropped( ) {
+			const tie_run_t caught = drop_run( 110, 112 );
+			const tie_run_t lies   = drop_run( 110, 160 );
+			const tie_t*    ready  = caught.tie( tie_kind_t::ready );
+			const bool      waits  = ready && caught.m_demo.m_ties.size( ) == 1 && ready->m_block == 59 &&
+			                   ready->m_touch.m_first == 112 && ready->m_slack == 1;
+
+			if( !waits || !lies.m_demo.m_ties.empty( ) ) {
+				caught.print( "caught" );
+				lies.print( "lies there" );
+			}
+
+			return waits && lies.m_demo.m_ties.empty( ) && lies.m_demo.m_uses.size( ) == 1;
 		}
 
 		bool test_tie_ready( ) {
@@ -1198,12 +1326,15 @@ namespace p2sr::tests {
 		    { "partner relations touch funnel", test_touch_funnel },
 		    { "partner relations touch gate", test_touch_gate },
 		    { "partner relations tie timed gate", test_tie_timed_gate },
+		    { "partner relations tie laid in a laser", test_tie_laid_in_laser },
 		    { "partner relations tie map closes", test_tie_map_closes },
 		    { "partner relations touch body", test_touch_body },
 		    { "partner relations touch object", test_touch_object },
 		    { "partner relations tie keep", test_tie_keep },
 		    { "partner relations tie no ground", test_tie_no_ground },
 		    { "partner relations tie sync", test_tie_sync },
+		    { "partner relations tie from hanging", test_tie_from_hanging },
+		    { "partner relations tie dropped", test_tie_dropped },
 		    { "partner relations tie ready", test_tie_ready },
 		    { "partner relations tie ready bridge", test_tie_ready_bridge },
 		    { "partner relations record pairs", test_record_pairs },

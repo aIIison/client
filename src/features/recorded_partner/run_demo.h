@@ -97,8 +97,8 @@ namespace p2sr::recorded_partner {
 		std::vector< link_t >       m_links;        // by block tick (build_links, partner_links.h)
 		std::vector< press_span_t > m_press_spans;  // of each group by m_second, then m_first (build_links)
 
-		// for each tick from 0 to its last moment (build_body): on the ground or at rest in a funnel, so it can
-		// wait there; and of those, at rest in a funnel.
+		// for each tick from 0 to its last moment (build_body): on the ground or at rest off it, in a funnel or a
+		// portal's hole, so it can wait there; and of those, at rest.
 		std::vector< bool > m_on_ground;
 		std::vector< bool > m_rests;
 

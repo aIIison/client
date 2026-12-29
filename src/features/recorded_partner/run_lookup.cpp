@@ -37,6 +37,15 @@ namespace p2sr::recorded_partner {
 
 	// -- the gates --
 
+	const char* opener_name( const replay_demo_t& demo, const demos::gate_t& gate ) noexcept {
+		for( const demos::gate_change_t& change : demo.m_gate_changes ) {
+			if( change.m_tick == gate.m_open && change.m_entity == gate.m_entity )
+				return change.m_name;
+		}
+
+		return gate.m_name;
+	}
+
 	const demos::gate_t* portal_near( const std::vector< demos::gate_t >& gates, std::int32_t owner, std::int32_t tick,
 	                                  const vector_t& at ) noexcept {
 		const demos::gate_t* nearest = nullptr;

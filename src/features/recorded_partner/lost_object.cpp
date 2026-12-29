@@ -1,6 +1,7 @@
 #include "replay.h"
 
 #include "console.h"
+#include "given_objects.h"
 #include "live_read.h"
 #include "text.h"
 
@@ -134,13 +135,31 @@ namespace p2sr::recorded_partner {
 				index = -1;
 		}
 
+		next_try_t& next = m_recovery.m_next;
+		next.m_gone      = std::any_of( m_demo.m_uses.begin( ), m_demo.m_uses.end( ), [ & ]( const use_t& use ) {
+            return use.m_touch.m_given && use.m_touch.m_made == next.m_given && given_lost( use.m_touch );
+        } );
+
 		if( taken < 0 || runner_had( taken ) )
 			return;
+
+		take_given( m_demo, m_watched, taken, next );
 
 		// the newest first, the oldest goes.
 		std::copy_backward( std::begin( m_recovery.m_runners ), std::end( m_recovery.m_runners ) - 1,
 		                    std::end( m_recovery.m_runners ) );
 		m_recovery.m_runners[ 0 ] = taken;
+	}
+
+	// what the partner's button dropped for the runner is no more, or they came too late to catch it.
+	bool Replay::given_lost( const touch_t& touch ) const {
+		const std::int32_t object = m_recovery.m_next.m_object;
+		server_entity_t    found{ };
+
+		if( !read_entity( m_sources, object, found ) || !carriable( found.m_class ) )
+			return true;
+
+		return !runner_had( object ) && not_caught( touch, whole_tick( ), found.m_position );
 	}
 
 	bool Replay::runner_had( std::int32_t index ) const noexcept {
@@ -281,9 +300,9 @@ namespace p2sr::recorded_partner {
 		                m_name, held.m_from, held.m_entity, tick, m_last_tick );
 	}
 
-	// it was found in our game before: its relay is set up, or it was in its hands.
+	// it was found in our game before: its relay is set up, it was in its hands, or on the flight it catches it on.
 	bool Replay::had_object( const partner_held_t& held ) const noexcept {
-		return held.m_ours >= 0 ||
+		return held.m_ours >= 0 || held.m_had >= 0 ||
 		       std::find( m_relayed.begin( ), m_relayed.end( ), held.m_entity ) != m_relayed.end( );
 	}
 

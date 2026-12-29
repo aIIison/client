@@ -42,6 +42,12 @@ namespace p2sr::recorded_partner {
 		return on_ground_at( demo.m_rests, tick );
 	}
 
+	bool trips_on( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+		return std::any_of( demo.m_items.begin( ), demo.m_items.end( ), [ & ]( const body_item_t& item ) {
+			return item.m_kind == body_item_kind_t::trip && item.m_tick == tick;
+		} );
+	}
+
 	std::int32_t last_tick( const replay_demo_t& demo ) noexcept {
 		return static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1;
 	}
@@ -160,7 +166,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool floor_below( const replay_demo_t& demo, std::int32_t tick, float depth, bool with_world,
-	                  const body_world_t& world ) noexcept {
+	                  const body_world_t& world, std::int32_t* met ) noexcept {
 		// a floor that takes it up is still under the place it leaves: it
 		// moves in the same tick (Propulsion Retrieval's plates, 12 a tick).
 		const vector_t feet = place_beside( demo, tick, world );
@@ -184,6 +190,9 @@ namespace p2sr::recorded_partner {
 
 			if( !world.m_sweep( world.m_context, from, to, mins, maxs, nullptr, count, self, hit ) )
 				return true;
+
+			if( met )
+				*met = hit.m_entity;
 
 			if( !hit.m_start_solid )
 				return hit.m_hit;
@@ -221,8 +230,8 @@ namespace p2sr::recorded_partner {
 			if( as_in_run( state, item.m_state_age, world ) )
 				return true;
 
-			// one it lands on must have come.
-			if( state.m_kind == demos::gate_kind_t::mover && item.m_landing )
+			// one it lands on must have come, and one that held it up must have opened.
+			if( state.m_kind == demos::gate_kind_t::mover && ( item.m_landing || item.m_dropped ) )
 				return false;
 
 			// or not in its way on any step of the flight in_way asks about it: also after its middle, up to the landing
@@ -266,15 +275,28 @@ namespace p2sr::recorded_partner {
 			if( item.m_carrier >= 0 )
 				bridge = &demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ];
 
-			if( floor_below( demo, tick, bridge ? floor_under : floor_over, false, world ) )
+			// the runner in its place hides it, and is no floor unless the run's was.
+			std::int32_t met{ none };
+			const bool   below  = floor_below( demo, tick, bridge ? floor_under : floor_over, false, world, &met );
+			const bool   hidden = below && !item.m_on_runner && met >= 0 && met == world.m_runner_entity;
+
+			if( below && !hidden )
 				return true;
 
 			// a bridge out of a portal lies as far off the run's as that portal, which is near enough.
-			if( bridge && bridge->m_source >= 0 && world.m_carrier_serves( world.m_context, *bridge, tick ) )
+			const bool from_portal = bridge && bridge->m_source >= 0;
+
+			if( from_portal && world.m_carrier_serves( world.m_context, *bridge, tick ) )
 				return true;
 
 			// or it is seen through a pair.
-			return item.m_gates[ 0 ] >= 0 && pair_there( demo, item, world );
+			const bool through_pair = item.m_gates[ 0 ] >= 0;
+
+			if( through_pair && pair_there( demo, item, world ) )
+				return true;
+
+			// a hidden one that no portal makes is taken to be there.
+			return hidden && !from_portal && !through_pair;
 		}
 	}
 
@@ -686,14 +708,20 @@ namespace p2sr::recorded_partner {
 		const bool    grounded = on_ground_at( demo, tick );
 		body_reason_t reason   = step_blocked( demo, tick + 1, world );
 
-		// does it jump there? then the whole flight has to be free.
-		if( reason == body_reason_t::none && grounded && !on_ground_at( demo, tick + 1 ) ) {
+		// does it jump there? then the whole flight has to be free. what is missing for it comes before the runner in its
+		// way: without that it couldn't go if they made room either.
+		const bool goes = reason == body_reason_t::none || reason == body_reason_t::runner;
+
+		if( goes && grounded && !on_ground_at( demo, tick + 1 ) ) {
 			const auto flight =
 			    std::lower_bound( demo.m_flights.begin( ), demo.m_flights.end( ), tick,
 			                      []( const flight_t& one, std::int32_t wanted ) { return one.m_takeoff < wanted; } );
+			const bool jumps = flight != demo.m_flights.end( ) && flight->m_takeoff == tick;
 
-			if( flight != demo.m_flights.end( ) && flight->m_takeoff == tick )
-				reason = flight_blocked( demo, *flight, world );
+			const body_reason_t blocked = jumps ? flight_blocked( demo, *flight, world ) : body_reason_t::none;
+
+			if( blocked != body_reason_t::none )
+				reason = blocked;
 		}
 
 		if( reason == body_reason_t::none )

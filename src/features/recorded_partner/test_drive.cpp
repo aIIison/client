@@ -5,8 +5,10 @@
 #include "runner_way.h"
 #include "server/entities.h"
 
+#include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <limits>
 #include <system_error>
 
 // how the test mode drives a player: a drive reads its demo, starts with the next level of its map and
@@ -156,9 +158,10 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool TestDrive::miss( std::int32_t slot, std::int32_t into, std::int32_t back, std::int32_t again ) {
-		const bool driven = m_installed && ( slot == 0 || slot == 1 );
+		const bool driven    = m_installed && ( slot == 0 || slot == 1 );
+		const bool by_itself = driven && back < 0 && m_drives[ slot ].m_replay.may_go_back( );
 
-		if( !driven || back < 0 || back > into || again > back ) {
+		if( !driven || into < 0 || ( back < 0 && !by_itself ) || back > into || again > back ) {
 			console_print( "[p2sr] test_drive: player %d can't miss at %d into its run and go on from %d\n", slot, into,
 			               back );
 			return false;
@@ -182,6 +185,14 @@ namespace p2sr::recorded_partner {
 
 		console_print( "[p2sr] test_drive: the driven players %s\n",
 		               adapt ? "have a body" : "are placed on their runs' own clocks" );
+	}
+
+	void TestDrive::recover( bool recovers ) {
+		for( drive_t& drive : m_drives )
+			drive.m_replay.set_recovers( recovers );
+
+		console_print( "[p2sr] test_drive: the driven players %s\n",
+		               recovers ? "go back in their run when they have to" : "never go back in their run by themselves" );
 	}
 
 	void TestDrive::swap_portals( bool swap ) {
@@ -306,6 +317,7 @@ namespace p2sr::recorded_partner {
 		drive.m_miss.m_dead   = false;
 		drive.m_miss.m_falls  = false;
 		drive.m_miss.m_stands = false;
+		drive.m_room_until    = -1;
 		drive.m_checked       = -1;
 		drive.m_compared      = { };
 		drive.m_time          = 0.0f;
@@ -356,10 +368,35 @@ namespace p2sr::recorded_partner {
 	// -- a player who misses, or died --
 
 	std::int32_t tick_near( const replay_demo_t& demo, const vector_t& place ) noexcept {
+		std::int32_t nearest{ demo.m_run_start };
+		float        least{ ( std::numeric_limits< float >::max )( ) };
+
 		for( const demos::demo_moment_t& moment : demo.m_moments ) {
-			if( moment.m_tick >= demo.m_run_start && on_floor( demo, moment.m_tick ) &&
-			    apart( moment.m_position, place ) <= ready_reach )
+			if( moment.m_tick < demo.m_run_start || !on_floor( demo, moment.m_tick ) )
+				continue;
+
+			if( apart( moment.m_position, place ) <= ready_reach )
 				return moment.m_tick;
+
+			// a respawn is a tube over the floor.
+			const float across = std::hypot( moment.m_position.m_x - place.m_x, moment.m_position.m_y - place.m_y );
+
+			if( across < least ) {
+				least   = across;
+				nearest = moment.m_tick;
+			}
+		}
+
+		return nearest;
+	}
+
+	std::int32_t out_of_way( const replay_demo_t& demo, std::int32_t tick, std::int32_t partner ) noexcept {
+		for( ; tick > demo.m_run_start; --tick ) {
+			const bool in_way = was_near( demo.m_runner_moments, partner, partner + make_room_ticks, place_at( demo, tick ),
+			                              make_room_reach );
+
+			if( on_floor( demo, tick ) && !in_way )
+				return tick;
 		}
 
 		return demo.m_run_start;
@@ -422,6 +459,9 @@ namespace p2sr::recorded_partner {
 			miss.m_falls  = drive.m_replay.let_fall( server_tick );
 			console_print( "[p2sr] test_drive: player %d %s at run tick %d\n", drive.m_replay.slot( ),
 			               miss.m_falls ? "is let fall" : "can't be let fall", drive.m_replay.whole_tick( ) );
+
+			// one that may go back gets up by itself.
+			miss.m_falls = miss.m_falls && miss.m_back >= 0;
 			return;
 		}
 
@@ -456,6 +496,28 @@ namespace p2sr::recorded_partner {
 
 		console_print( "[p2sr] test_drive: player %d %s run tick %d\n", drive.m_replay.slot( ),
 		               back ? "stands on its run again, at" : "can't go on from", tick );
+	}
+
+	// the partner waits for it to get out of its way: as a person would, it goes back to where its run last stood clear of
+	// the partner's next steps, and comes on once they had time for them.
+	void TestDrive::make_room( drive_t& drive, std::int32_t server_tick ) {
+		Replay&            replay  = drive.m_replay;
+		void*              context = m_sources.m_replay.m_context;
+		const std::int32_t blocked = m_sources.m_partner_blocked ? m_sources.m_partner_blocked( context ) : -1;
+
+		if( blocked < 0 || !replay.recovers( ) || replay.fell( ) != body_reason_t::none ||
+		    server_tick < drive.m_room_until )
+			return;
+
+		const std::int32_t tick = out_of_way( replay.demo( ), replay.whole_tick( ), blocked );
+
+		if( !replay.put_back( tick ) )
+			return;
+
+		replay.hold( tick, make_room_ticks, true );
+		drive.m_room_until = server_tick + 2 * make_room_ticks;
+		console_print( "[p2sr] test_drive: player %d makes room for the partner, from run tick %d to %d\n", replay.slot( ),
+		               replay.whole_tick( ), tick );
 	}
 
 	// -- the events --
@@ -533,6 +595,7 @@ namespace p2sr::recorded_partner {
 			return;
 
 		fall( drive, state.m_tick, player );
+		make_room( drive, state.m_tick );
 
 		if( state.m_tick != drive.m_last_compared && replay.fell( ) == body_reason_t::none ) {
 			check( drive, state.m_tick, player );

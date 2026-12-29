@@ -19,13 +19,6 @@ namespace p2sr::recorded_partner {
 		// a block tick this little behind the track still counts as at it.
 		constexpr double same_tick{ 1e-6 };
 
-		// the partner's path goes through a portal on the step to a tick.
-		bool trips_on( const replay_demo_t& demo, std::int32_t tick ) noexcept {
-			return std::any_of( demo.m_items.begin( ), demo.m_items.end( ), [ & ]( const body_item_t& item ) {
-				return item.m_kind == body_item_kind_t::trip && item.m_tick == tick;
-			} );
-		}
-
 		// an event is kept once seen; a state is read again each tick.
 		bool kept( const link_t& link ) noexcept {
 			// a gel link's source having run, and the runner's portal before a sprayer
@@ -184,9 +177,12 @@ namespace p2sr::recorded_partner {
 	void Replay::keep_tick( std::int32_t server_tick ) {
 		const std::size_t slot = static_cast< std::size_t >( server_tick ) % track_history;
 
-		m_track_tick          = server_tick;
-		m_ring[ slot ]        = m_into;
-		m_ring_ticks[ slot ]  = server_tick;
+		m_track_tick         = server_tick;
+		m_ring[ slot ]       = m_into;
+		m_ring_ticks[ slot ] = server_tick;
+
+		// first: it compares with where they were before.
+		m_runner_still        = runner_still( ) ? m_runner_still + 1 : 0;
 		m_runner_before       = m_watched.m_position;
 		m_runner_before_known = m_watched.m_known;
 	}
@@ -469,6 +465,9 @@ namespace p2sr::recorded_partner {
 		loose_body_t&      body  = m_recovery.m_fall.m_body;
 
 		body = moved_on( body, player );
+
+		if( m_recovery.m_fall.m_misses )
+			return;
 
 		// never further on than it would be by now.
 		const double       most = std::min( track( ) + m_stood, start + stop );

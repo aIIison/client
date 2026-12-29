@@ -424,21 +424,22 @@ namespace p2sr {
 			g_client.coop( ).m_test_drive.hold( player, into, ticks );
 		}
 
-		// p2sr_test_drive_miss <player> <ticks into the run> <back to> [then back to]: the player falls there once, stands
-		// on an earlier tick of its run and goes on from there, or from one before that
-		// (tests/game/partner_recover_fling.cfg).
+		// p2sr_test_drive_miss <player> <ticks into the run> [back to] [then back to]: the player falls there once, stands
+		// on an earlier tick of its run and goes on from there, or from one before that (partner_recover_fling.cfg).
+		// without one, a player who recovers gets up by itself (amc_full_run.ps1).
 		void test_drive_miss_command( const sdk::CCommand& command ) {
 			std::int32_t player{ };
 			std::int32_t into{ };
-			std::int32_t back{ };
+			std::int32_t back{ -1 };
 			std::int32_t again{ -1 };
 
-			const bool numbers = parse_whole( command.Arg( 1 ), player ) && parse_whole( command.Arg( 2 ), into ) &&
-			                     parse_whole( command.Arg( 3 ), back );
-			const bool further = command.ArgC( ) == 5 && parse_whole( command.Arg( 4 ), again ) && again >= 0;
+			const std::int32_t given   = command.ArgC( );
+			const bool         numbers = parse_whole( command.Arg( 1 ), player ) && parse_whole( command.Arg( 2 ), into );
+			const bool         returns = given < 4 || ( parse_whole( command.Arg( 3 ), back ) && back >= 0 );
+			const bool         further = given < 5 || ( parse_whole( command.Arg( 4 ), again ) && again >= 0 );
 
-			if( !numbers || ( command.ArgC( ) != 4 && !further ) ) {
-				console_print( "[p2sr] usage: p2sr_test_drive_miss <0|1> <ticks into the run> <back to> [then back to]\n" );
+			if( given < 3 || given > 5 || !numbers || !returns || !further ) {
+				console_print( "[p2sr] usage: p2sr_test_drive_miss <0|1> <ticks into the run> [back to] [then back to]\n" );
 				return;
 			}
 
@@ -455,6 +456,12 @@ namespace p2sr {
 		// runner would (tests/game/partner_full_runs.ps1).
 		void test_drive_adaptive_command( const sdk::CCommand& command ) {
 			g_client.coop( ).m_test_drive.adapt( !argument_is( command, 1, "0" ) );
+		}
+
+		// p2sr_test_drive_recover <0|1>: the players go back in their run when they have to, as a person would
+		// (tests/game/amc_full_run.ps1).
+		void test_drive_recover_command( const sdk::CCommand& command ) {
+			g_client.coop( ).m_test_drive.recover( !argument_is( command, 1, "0" ) );
 		}
 
 		// -- a full run with a partner, for the tests --
@@ -548,7 +555,7 @@ namespace p2sr {
 
 		engine.add_command( "p2sr_test_drive_miss",
 		                    "Make a driven player miss once (test mode only): p2sr_test_drive_miss <0|1> <ticks into the "
-		                    "run> <back to> [then back to].",
+		                    "run> [back to] [then back to].",
 		                    &test_drive_miss_command );
 
 		engine.add_command(
@@ -559,6 +566,10 @@ namespace p2sr {
 		engine.add_command( "p2sr_test_drive_adaptive",
 		                    "Drive the players on the adaptive clock (test mode only): p2sr_test_drive_adaptive <0|1>.",
 		                    &test_drive_adaptive_command );
+
+		engine.add_command( "p2sr_test_drive_recover",
+		                    "Let the driven players go back in their run (test mode only): p2sr_test_drive_recover <0|1>.",
+		                    &test_drive_recover_command );
 
 		engine.add_command(
 		    "p2sr_test_partner_hold",

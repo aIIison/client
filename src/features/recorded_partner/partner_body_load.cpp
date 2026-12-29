@@ -3,6 +3,7 @@
 #include "console.h"
 #include "partner_links.h"
 #include "replay.h"
+#include "runner_way.h"
 
 #include <algorithm>
 #include <cmath>
@@ -126,32 +127,65 @@ namespace p2sr::recorded_partner {
 	}
 
 	namespace {
-		// its command and the packet say the same about its crouch.
-		bool settled( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t tick ) noexcept {
+		// a crouch is over within this many ticks.
+		constexpr std::int32_t crouch_most{ 30 };
+
+		bool wants_crouch( const replay_demo_t& demo, std::int32_t tick ) noexcept {
 			const demos::demo_usercmd_t* command = demos::usercmd_at( demo.m_commands, tick );
-			const demos::track_moment_t* moment  = moment_at( partner.m_moments, tick );
 
-			if( !command || !moment )
-				return false;
-
-			return ( ( command->m_command.m_buttons & sdk::IN_DUCK ) != 0 ) == moment->m_ducked;
+			return command && ( command->m_command.m_buttons & sdk::IN_DUCK ) != 0;
 		}
 
-		// a funnel that ends at a wall holds it still there: it can wait as on the
-		// ground, but not halfway into a crouch, which would go on without it.
+		// it isn't halfway into a crouch or out of one: its command and the packet say the same about it, or its key has
+		// been like that for long. in a portal's hole the packets never show the crouch.
+		bool settled( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t tick ) noexcept {
+			const demos::track_moment_t* moment = moment_at( partner.m_moments, tick );
+			const bool                   wants  = wants_crouch( demo, tick );
+
+			if( !moment || moment->m_ducked == wants )
+				return moment != nullptr;
+
+			for( std::int32_t before = tick - crouch_most; before < tick; ++before ) {
+				if( wants_crouch( demo, before ) != wants )
+					return false;
+			}
+
+			return true;
+		}
+
+		// still in a funnel, which ends at a wall.
+		bool still_in_funnel( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t tick ) noexcept {
+			const float moved = apart( place_at( demo, tick - max_step ), place_at( demo, tick ) );
+
+			return demos::funnel_at( partner, tick + 1 ) >= 0 &&
+			       moved * ticks_per_second < standing_speed * static_cast< float >( max_step );
+		}
+
+		// still in a portal's hole, in which nothing is under it.
+		bool still_in_hole( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t tick ) noexcept {
+			const vector_t place = place_at( demo, tick );
+
+			// the packet after a tick shows where it was on it.
+			return was_still( partner.m_moments, tick + 1 ) &&
+			       ( portal_near( demo.m_gates, 1, tick, place ) || portal_near( demo.m_gates, 2, tick, place ) );
+		}
+
+		// off the ground either can hold it still: it can wait there as on the ground, but not halfway into a crouch, which
+		// would go on without it.
 		void find_rests( replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t last ) {
 			demo.m_rests.assign( demo.m_on_ground.size( ), false );
+			std::int32_t stood = 0;
 
 			for( std::int32_t tick = max_step; tick <= last; ++tick ) {
-				// in a funnel?
-				if( on_ground_at( demo, tick ) || !settled( demo, partner, tick ) ||
-				    demos::funnel_at( partner, tick + 1 ) < 0 )
+				if( on_ground_at( demo, tick ) ) {
+					stood = tick;
 					continue;
+				}
 
-				// and still?
-				const float moved = apart( place_at( demo, tick - max_step ), place_at( demo, tick ) );
+				// just off the ground it hasn't moved yet either.
+				const bool in_hole = tick - stood > still_ticks && still_in_hole( demo, partner, tick );
 
-				if( moved * ticks_per_second >= standing_speed * static_cast< float >( max_step ) )
+				if( !settled( demo, partner, tick ) || ( !in_hole && !still_in_funnel( demo, partner, tick ) ) )
 					continue;
 
 				demo.m_rests[ static_cast< std::size_t >( tick ) ]     = true;
@@ -339,6 +373,19 @@ namespace p2sr::recorded_partner {
 			bool m_y;
 		};
 
+		// on the step to a tick it falls straight down from where it stood.
+		bool falls_straight( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+			std::int32_t stood = tick;
+
+			while( stood > 0 && !on_ground_at( demo, stood ) )
+				--stood;
+
+			const vector_t from = place_at( demo, stood );
+			const vector_t to   = place_at( demo, tick );
+
+			return to.m_z < from.m_z && std::fabs( to.m_x - from.m_x ) <= 1.0f && std::fabs( to.m_y - from.m_y ) <= 1.0f;
+		}
+
 		// the partner's middle was within a gate's on one of the axes its step passes it on.
 		bool inside( const replay_demo_t& demo, std::int32_t tick, const demos::gate_t& gate,
 		             const passed_t& passed ) noexcept {
@@ -412,9 +459,9 @@ namespace p2sr::recorded_partner {
 			} );
 		}
 
-		// the doors and moving parts the partner went past: on a step near one (meets) it passes its middle, along
-		// either axis. which of its states let it through only this says: a gate's m_open and m_close take turns with
-		// the changes, so an airlock door first seen as it is shut counts as open until it opens.
+		// the doors and moving parts the partner went past: on a step near one (meets) it passes its middle, or falls through
+		// a floor that opened. which of its states let it through only this says: m_open and m_close take turns with the
+		// changes, so an airlock door first seen as it is shut counts as open until it opens.
 		void gate_items( const replay_demo_t& demo, std::int32_t last, std::vector< body_item_t >& out ) {
 			for( const demos::gate_t& gate : demo.m_gates ) {
 				if( gate.m_kind != demos::gate_kind_t::door && gate.m_kind != demos::gate_kind_t::mover )
@@ -441,7 +488,10 @@ namespace p2sr::recorded_partner {
 					passed.m_x = ( from.m_position.m_x < middle.m_x ) != ( to.m_position.m_x < middle.m_x );
 					passed.m_y = ( from.m_position.m_y < middle.m_y ) != ( to.m_position.m_y < middle.m_y );
 
-					if( !passed.m_x && !passed.m_y )
+					const bool dropped = gate.m_kind == demos::gate_kind_t::mover && from.m_position.m_z >= middle.m_z &&
+					                     to.m_position.m_z < middle.m_z && falls_straight( demo, tick );
+
+					if( !passed.m_x && !passed.m_y && !dropped )
 						continue;
 
 					if( from.m_portal || !meets( around, to.m_position ) )
@@ -449,6 +499,7 @@ namespace p2sr::recorded_partner {
 
 					body_item_t item  = make_item( body_item_kind_t::gate, tick, tick );
 					item.m_gates[ 0 ] = index_of( demo, gate );
+					item.m_dropped    = dropped;
 					find_state( demo, gate, passed, item );
 
 					if( item.m_state >= 0 )
