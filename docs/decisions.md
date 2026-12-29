@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · A feature is one file that adds itself
+**Decision:** adding a feature must be as straightforward as possible. A feature adds itself, carries its own name, texts,
+limits and run rule, and says what it needs, from which the client works out the order. The central feature table goes.
+**Means:** issue 2206, after 2198. It starts with a trial of three features that the maintainer looks at. It reverses "not a
+self-registering global" in `docs/style.md` and the frozen `core/feature_table.h`; both change with that work, not before.
+
 ### 2026-12-29 · maintainer · The moderators' approval requirements are worked on now
 **Decision:** the seven issues in which the moderators say what a demo has to show before the client can be approved are
 started, by the maintainer's agent.
