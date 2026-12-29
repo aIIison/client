@@ -16,6 +16,7 @@ namespace p2sr::tests {
 	namespace {
 		using recorded_partner::clock_save_t;
 		using recorded_partner::done_by;
+		using recorded_partner::drop_given;
 		using recorded_partner::fade_ticks;
 		using recorded_partner::follow_respawn;
 		using recorded_partner::follow_uses;
@@ -27,9 +28,11 @@ namespace p2sr::tests {
 		using recorded_partner::need_waited;
 		using recorded_partner::next_try_t;
 		using recorded_partner::next_use;
+		using recorded_partner::not_caught;
 		using recorded_partner::outcome_kind_t;
 		using recorded_partner::partner_held_t;
 		using recorded_partner::partner_outcome_t;
+		using recorded_partner::take_given;
 		using recorded_partner::unseen_ticks;
 
 		bool expect( bool passed, const char* what ) {
@@ -1073,8 +1076,9 @@ namespace p2sr::tests {
 			       expect( given_in( dropper ).size( ) == 1, "its dropper counts as the runner's press" );
 		}
 
-		// how often it goes back for one who took the cube and stands before it again, with the cube there or gone.
-		std::int32_t went_for_given( bool gone ) {
+		// how often it goes back for one who took the cube and stands before it again, with the cube there or gone, and
+		// after a death or not.
+		std::int32_t went_for_given( bool gone, bool died = false ) {
 			replay_demo_t demo = dropping_run( );
 			find_uses( demo, given_in( demo ), stands_in_run( ) );
 			demo.m_outcomes.clear( );
@@ -1088,6 +1092,13 @@ namespace p2sr::tests {
 			rig.play( 20 );
 			rig.set( 2, "m_hAttachedObject", -1 );
 
+			// back from it, nothing of the run is behind them any more. the cube goes after that.
+			if( died ) {
+				rig.at( before_it );
+				rig.m_replay.respawned( 1 );
+				rig.play( 5 );
+			}
+
 			if( gone )
 				rig.m_entities[ 34 ].m_class = nullptr;
 
@@ -1098,9 +1109,46 @@ namespace p2sr::tests {
 			return rig.went( );
 		}
 
+		// which of ours it is: the one that falls as the run's did, or that they take where the run's runner did.
+		bool test_given_ours( ) {
+			replay_demo_t demo = dropping_run( );
+			find_uses( demo, given_in( demo ), stands_in_run( ) );
+
+			next_try_t next{ };
+			drop_given( demo, 32, 40, next );
+			const bool others = next.m_given < 0;
+			drop_given( demo, 33, 34, next );
+			take_given( demo, standing( elsewhere ), 34, next );
+			const bool falls = next.m_object == 34 && next.m_given == second_up;
+			take_given( demo, standing( elsewhere ), 40, next );
+			const bool another = next.m_object == 40 && next.m_given < 0;
+			take_given( demo, standing( before_it ), 41, next );
+			const bool taken = next.m_object == 41 && next.m_given == second_up;
+
+			return expect( others, "another object that falls is the one it gave" ) &&
+			       expect( falls, "the one that fell isn't the one it gave" ) &&
+			       expect( another, "one they took elsewhere is the one it gave" ) &&
+			       expect( taken, "one they took where the run did isn't the one it gave" );
+		}
+
+		// one they catch flies on when they are too late: it is theirs to take only near where the run's was caught.
+		bool test_given_not_caught( ) {
+			replay_demo_t demo = dropping_run( );
+			const touch_t lies = given_in( demo ).front( );
+			demo.m_falls[ 0 ].m_path.resize( 2 );
+			demo.m_falls[ 0 ].m_path[ 1 ].m_tick = trip_tick;
+			const touch_t caught                 = given_in( demo ).front( );
+
+			return expect( not_caught( caught, trip_tick + 1, elsewhere ), "one that flew on is still theirs" ) &&
+			       expect( !not_caught( caught, trip_tick, elsewhere ), "one on its way is lost" ) &&
+			       expect( !not_caught( caught, trip_tick + 1, runner_place( trip_tick ) ), "one that lies there is lost" ) &&
+			       expect( !not_caught( lies, trip_tick + 1, elsewhere ), "one the run's took from the floor is lost" );
+		}
+
 		bool test_given_gone( ) {
 			return expect_number( went_for_given( false ), 0, "for a cube that they put down it went back" ) &&
-			       expect_number( went_for_given( true ), 1, "for a cube that is no more it went back" );
+			       expect_number( went_for_given( true ), 1, "for a cube that is no more it went back" ) &&
+			       expect_number( went_for_given( true, true ), 1, "for a cube that went after their death it went back" );
 		}
 
 		bool test_body_there( ) {
@@ -1270,6 +1318,8 @@ namespace p2sr::tests {
 		    { "partner player uses gate", test_gate_there },
 		    { "partner player uses object", test_object_there },
 		    { "partner player uses given", test_given },
+		    { "partner player uses given ours", test_given_ours },
+		    { "partner player uses given not caught", test_given_not_caught },
 		    { "partner player uses given gone", test_given_gone },
 		    { "partner player uses body", test_body_there },
 		    { "partner player uses pair", test_pair_there },

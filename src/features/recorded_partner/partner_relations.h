@@ -35,7 +35,7 @@ namespace p2sr::recorded_partner {
 	struct touch_t {
 		thing_kind_t m_kind;
 		bool         m_hit;    // against it, not on, in or through it
-		bool         m_timed;  // a gate's: it closes by itself at m_end
+		bool         m_timed;  // a gate's: it closes by itself at m_end. an object's: caught as it came by
 		bool         m_given;  // an object's: out of a dropper that the partner set off (add_given, player_uses.h)
 		std::int32_t m_first;  // k
 		std::int32_t m_last;   // k_end

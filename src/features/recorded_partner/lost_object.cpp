@@ -126,7 +126,6 @@ namespace p2sr::recorded_partner {
 		const std::int32_t own   = handle_of( m_slot + 1, field );
 		const std::int32_t taken = handle_of( 2 - m_slot, field );
 		server_entity_t    found{ };
-		const std::int32_t newest = m_recovery.m_runners[ 0 ];
 
 		for( std::int32_t& index : m_recovery.m_runners ) {
 			const bool there = index >= 0 && read_entity( m_sources, index, found ) && carriable( found.m_class );
@@ -135,19 +134,31 @@ namespace p2sr::recorded_partner {
 				index = -1;
 		}
 
-		// what they had last is no more, or they have another.
-		if( taken >= 0 )
-			m_recovery.m_next.m_gone = -1;
-		else if( newest >= 0 && newest != own && m_recovery.m_runners[ 0 ] < 0 )
-			lost_given( m_demo, m_recovery.m_next );
+		next_try_t& next = m_recovery.m_next;
+		next.m_gone      = std::any_of( m_demo.m_uses.begin( ), m_demo.m_uses.end( ), [ & ]( const use_t& use ) {
+            return use.m_touch.m_given && use.m_touch.m_made == next.m_given && given_lost( use.m_touch );
+        } );
 
 		if( taken < 0 || runner_had( taken ) )
 			return;
+
+		take_given( m_demo, m_watched, taken, next );
 
 		// the newest first, the oldest goes.
 		std::copy_backward( std::begin( m_recovery.m_runners ), std::end( m_recovery.m_runners ) - 1,
 		                    std::end( m_recovery.m_runners ) );
 		m_recovery.m_runners[ 0 ] = taken;
+	}
+
+	// what the partner's button dropped for the runner is no more, or they came too late to catch it.
+	bool Replay::given_lost( const touch_t& touch ) const {
+		const std::int32_t object = m_recovery.m_next.m_object;
+		server_entity_t    found{ };
+
+		if( !read_entity( m_sources, object, found ) || !carriable( found.m_class ) )
+			return true;
+
+		return !runner_had( object ) && not_caught( touch, whole_tick( ), found.m_position );
 	}
 
 	bool Replay::runner_had( std::int32_t index ) const noexcept {

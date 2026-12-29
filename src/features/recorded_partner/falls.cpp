@@ -382,6 +382,7 @@ namespace p2sr::recorded_partner {
 		                  found.m_position.m_z - path.m_position.m_z };
 		way->m_easing = fall_look_ticks;
 		know_next( *way );
+		drop_given( m_demo, way->m_entity, way->m_ours, m_recovery.m_next );
 
 		console_detail( "[p2sr] %s: ours of %s (%d) falls at run tick %d as the run's %d did at %d: it goes the "
 		                "same way, to %d\n",

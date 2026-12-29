@@ -469,6 +469,7 @@ namespace p2sr::recorded_partner {
 		// -- an object of its that is lost, and what the runner had last (lost_object.cpp) --
 
 		void         watch_hands( );
+		bool         given_lost( const touch_t& touch ) const;
 		bool         runner_had( std::int32_t index ) const noexcept;
 		bool         theirs( std::int32_t entity ) const;
 		bool         in_no_hands( std::int32_t index ) const;

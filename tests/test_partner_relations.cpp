@@ -826,6 +826,47 @@ namespace p2sr::tests {
 			return run;
 		}
 
+		// the partner's button at 60 drops a cube at 80 that the runner takes at a tick.
+		tie_run_t drop_run( std::int32_t rest, std::int32_t taken ) {
+			tie_run_t run;
+			run.partner( 200, { } );
+			run.runner( 200, { 300.0f, 0.0f, 0.0f } );
+			run.ball( 30, 100, rest, taken );
+			run.m_demo.m_held.clear( );
+			run.m_demo.m_drops.clear( );
+
+			recorded_partner::partner_outcome_t press{ };
+			press.m_tick = 60;
+			press.m_kind = recorded_partner::outcome_kind_t::press;
+			run.m_demo.m_outcomes.push_back( press );
+
+			recorded_partner::partner_fall_t fall{ };
+			fall.m_entity = ball_entity;
+			fall.m_path.resize( 2 );
+			fall.m_path.front( ).m_tick = 80;
+			fall.m_path.back( ).m_tick  = rest;
+			run.m_demo.m_falls.push_back( fall );
+			run.build( );
+
+			return run;
+		}
+
+		// what they catch out of a dropper it drops once they are in place, what lay there first at any time.
+		bool test_tie_dropped( ) {
+			const tie_run_t caught = drop_run( 110, 112 );
+			const tie_run_t lies   = drop_run( 110, 160 );
+			const tie_t*    ready  = caught.tie( tie_kind_t::ready );
+			const bool      waits  = ready && caught.m_demo.m_ties.size( ) == 1 && ready->m_block == 59 &&
+			                   ready->m_touch.m_first == 112 && ready->m_slack == 1;
+
+			if( !waits || !lies.m_demo.m_ties.empty( ) ) {
+				caught.print( "caught" );
+				lies.print( "lies there" );
+			}
+
+			return waits && lies.m_demo.m_ties.empty( ) && lies.m_demo.m_uses.size( ) == 1;
+		}
+
 		bool test_tie_ready( ) {
 			// taken off the ground by a standing runner: ready for the throw.
 			const tie_run_t standing = throw_run( 120, 200 );
@@ -1204,6 +1245,7 @@ namespace p2sr::tests {
 		    { "partner relations tie keep", test_tie_keep },
 		    { "partner relations tie no ground", test_tie_no_ground },
 		    { "partner relations tie sync", test_tie_sync },
+		    { "partner relations tie dropped", test_tie_dropped },
 		    { "partner relations tie ready", test_tie_ready },
 		    { "partner relations tie ready bridge", test_tie_ready_bridge },
 		    { "partner relations record pairs", test_record_pairs },

@@ -52,8 +52,11 @@ namespace p2sr::recorded_partner {
 		find_uses( demo, used, scan.m_runner_stands );
 		std::vector< tie_t > ties;
 
-		for( const touch_t& touch : scan.m_touches )
-			add_ties( scan, touch, ties, untied );
+		// what it drops for them to catch waits for them, what comes to lie there doesn't.
+		for( const touch_t& touch : used ) {
+			if( !touch.m_given || touch.m_timed )
+				add_ties( scan, touch, ties, untied );
+		}
 
 		std::stable_sort( ties.begin( ), ties.end( ),
 		                  []( const tie_t& left, const tie_t& right ) { return left.m_block < right.m_block; } );
@@ -218,7 +221,8 @@ namespace p2sr::recorded_partner {
 			// tie needs one: it stands before it jumps.
 			std::int32_t flown = none;
 
-			// a gate that closes by itself: nothing to keep, but it opens it no sooner than they are in time for it.
+			// a gate that closes by itself, or an object they catch: nothing to keep, but it makes it no sooner than they
+			// are in time for it.
 			if( touch.m_timed )
 				flown = touch.m_made;
 

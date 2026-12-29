@@ -56,8 +56,10 @@ namespace p2sr::recorded_partner {
 		// the track's tick they last died or fell back at, a sign for every use of what was made by then; -1 never.
 		std::int32_t m_lost{ -1 };
 
-		// the partner's press that gave them what they took out of a dropper, and which is no more; -1 for none.
-		std::int32_t m_gone{ -1 };
+		// our object that a press of the partner's (m_given; -1: none did) dropped for them, and whether it is lost.
+		std::int32_t m_object{ -1 };
+		std::int32_t m_given{ -1 };
+		bool         m_gone{ };
 	};
 
 	// what the run's runner took out of a dropper that a press of the partner's set off, added to its touches.
@@ -78,8 +80,15 @@ namespace p2sr::recorded_partner {
 	void follow_uses( const replay_demo_t& demo, const player_state_t& runner, std::int32_t track,
 	                  next_try_t& next ) noexcept;
 
-	// what they had in hand last is no more.
-	void lost_given( const replay_demo_t& demo, next_try_t& next ) noexcept;
+	// ours of the run's object of an entity falls.
+	void drop_given( const replay_demo_t& demo, std::int32_t entity, std::int32_t ours, next_try_t& next ) noexcept;
+
+	// one that they catch as it comes by went by without them: it lies at a place now, at a tick of the partner's track.
+	bool not_caught( const touch_t& touch, std::int32_t track, const vector_t& place ) noexcept;
+
+	// they take one of ours where they stand.
+	void take_given( const replay_demo_t& demo, const player_state_t& runner, std::int32_t ours,
+	                 next_try_t& next ) noexcept;
 
 	// they stand where the run's took what they lost, and it never came by there again without that: they need another.
 	void follow_gone( const replay_demo_t& demo, const player_state_t& runner, std::int32_t track,
