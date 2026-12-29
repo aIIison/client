@@ -58,7 +58,8 @@ $client = Join-Path $folder 'client'
 $other = Join-Path $folder 'without'
 Get-ChildItem -LiteralPath (Join-Path $client 'dxvk') -File | Remove-Item
 $theirs = Invoke-Game (Join-Path $other 'logs') @{ Build = $client; DataFolder = $other }
-Test-Check "without it the game draws through the one it has ($($theirs.Version))" ($theirs.Passed -and $theirs.Version -and $theirs.Version -notmatch "v$([regex]::Escape($dxvkVersion))")
+# a game folder that p2boost was used on can have the same version.
+Test-Check "without it the game draws through the one it has ($($theirs.Version))" ($theirs.Passed -and $theirs.Version)
 Test-Check 'and p2sr_status says why' ($theirs.Status -match 'the game draws through its own, slower DXVK: .* is missing from the client folder')
 
 Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue
