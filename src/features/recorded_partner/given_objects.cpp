@@ -23,7 +23,7 @@ namespace p2sr::recorded_partner {
 			const partner_fall_t* last = nullptr;
 
 			for( const partner_fall_t& fall : demo.m_falls ) {
-				if( fall.m_entity == entity && !fall.m_lay && !fall.m_path.empty( ) && fall.m_path.front( ).m_tick < until )
+				if( fall.m_entity == entity && !fall.m_path.empty( ) && fall.m_path.front( ).m_tick < until )
 					last = &fall;
 			}
 

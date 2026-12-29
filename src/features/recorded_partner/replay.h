@@ -969,6 +969,7 @@ namespace p2sr::recorded_partner {
 		bool           m_own_view{ };        // its player is the one at the screen (set_own_view)
 		vector_t       m_runner_before{ };   // where they were at the last follow
 		bool           m_runner_before_known{ };
+		std::int32_t   m_runner_still{ };  // for how many ticks they haven't moved
 
 		// -- what it did of the run's --
 

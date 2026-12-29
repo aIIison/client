@@ -27,6 +27,8 @@ namespace p2sr::recorded_partner {
 	// its lowest point over the feet: one over the game's step height, so a
 	// stair or a floor is never in the way.
 	inline constexpr float body_lift{ 19.0f };
+	// and to ask whether its feet are in the world: the track's error, as a packet has it.
+	inline constexpr float feet_lift{ 2.0f };
 	// its highest, standing and crouched: one under the player's.
 	inline constexpr float body_top{ 71.0f };
 	inline constexpr float body_top_ducked{ 35.0f };

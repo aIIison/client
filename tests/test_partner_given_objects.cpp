@@ -63,7 +63,8 @@ namespace p2sr::tests {
 			return touches;
 		}
 
-		// what came out of a dropper after its press, and not what lay there or came after a press of the runner's.
+		// what came out of a dropper after its press, also one that lay in it from the start, and not what came after a
+		// press of the runner's.
 		bool test_given( ) {
 			const replay_demo_t          run   = dropping_run( );
 			const std::vector< touch_t > given = given_in( run );
@@ -85,7 +86,7 @@ namespace p2sr::tests {
 			return expect_number( static_cast< std::int32_t >( given.size( ) ), 1, "cubes its press gave" ) &&
 			       expect( given[ 0 ].m_given && given[ 0 ].m_made == second_up && given[ 0 ].m_first == trip_tick,
 			               "the cube it gave isn't the run's" ) &&
-			       expect( given_in( lay ).empty( ), "it gave a cube that lay there" ) &&
+			       expect( given_in( lay ).size( ) == 1, "it didn't give the cube that lay in the dropper" ) &&
 			       expect( given_in( own ).empty( ), "it gave a cube that the runner's own press dropped" ) &&
 			       expect( given_in( dropper ).size( ) == 1, "its dropper counts as the runner's press" );
 		}

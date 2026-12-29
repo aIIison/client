@@ -346,6 +346,9 @@ namespace p2sr::recorded_partner {
 		if( !recovers( ) || m_demo.m_uses.empty( ) || !m_watched.m_known )
 			return;
 
+		// one who plays a recorded run may stand in the air, before a floor that is gone.
+		m_watched.m_grounded |= m_runner_still >= uses_every;
+
 		if( next.m_respawned ) {
 			next.m_respawned = false;
 			follow_respawn( m_demo, m_watched.m_position, whole_tick( ), next );
