@@ -317,6 +317,7 @@ namespace p2sr::recorded_partner {
 		drive.m_miss.m_dead   = false;
 		drive.m_miss.m_falls  = false;
 		drive.m_miss.m_stands = false;
+		drive.m_room_until    = -1;
 		drive.m_checked       = -1;
 		drive.m_compared      = { };
 		drive.m_time          = 0.0f;
@@ -387,6 +388,18 @@ namespace p2sr::recorded_partner {
 		}
 
 		return nearest;
+	}
+
+	std::int32_t out_of_way( const replay_demo_t& demo, std::int32_t tick, std::int32_t partner ) noexcept {
+		for( ; tick > demo.m_run_start; --tick ) {
+			const bool in_way = was_near( demo.m_runner_moments, partner, partner + make_room_ticks, place_at( demo, tick ),
+			                              make_room_reach );
+
+			if( on_floor( demo, tick ) && !in_way )
+				return tick;
+		}
+
+		return demo.m_run_start;
 	}
 
 	std::int32_t run_respawn( const replay_demo_t& demo, std::int32_t died_at ) noexcept {
@@ -485,6 +498,28 @@ namespace p2sr::recorded_partner {
 		               back ? "stands on its run again, at" : "can't go on from", tick );
 	}
 
+	// the partner waits for it to get out of its way: as a person would, it goes back to where its run last stood clear of
+	// the partner's next steps, and comes on once they had time for them.
+	void TestDrive::make_room( drive_t& drive, std::int32_t server_tick ) {
+		Replay&            replay  = drive.m_replay;
+		void*              context = m_sources.m_replay.m_context;
+		const std::int32_t blocked = m_sources.m_partner_blocked ? m_sources.m_partner_blocked( context ) : -1;
+
+		if( blocked < 0 || !replay.recovers( ) || replay.fell( ) != body_reason_t::none ||
+		    server_tick < drive.m_room_until )
+			return;
+
+		const std::int32_t tick = out_of_way( replay.demo( ), replay.whole_tick( ), blocked );
+
+		if( !replay.put_back( tick ) )
+			return;
+
+		replay.hold( tick, make_room_ticks, true );
+		drive.m_room_until = server_tick + 2 * make_room_ticks;
+		console_print( "[p2sr] test_drive: player %d makes room for the partner, from run tick %d to %d\n", replay.slot( ),
+		               replay.whole_tick( ), tick );
+	}
+
 	// -- the events --
 
 	void TestDrive::on_map_loaded( const map_loaded_event_t& ) {
@@ -560,6 +595,7 @@ namespace p2sr::recorded_partner {
 			return;
 
 		fall( drive, state.m_tick, player );
+		make_room( drive, state.m_tick );
 
 		if( state.m_tick != drive.m_last_compared && replay.fell( ) == body_reason_t::none ) {
 			check( drive, state.m_tick, player );

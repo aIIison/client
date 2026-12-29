@@ -433,6 +433,23 @@ namespace p2sr::tests {
 			return step( run, 12, game ) == body_reason_t::floor;
 		}
 
+		// the runner walks through where the bridge out of their portal will be: they aren't it. one from its projector
+		// they only hide, and one it stood on them for is them.
+		bool runner_is_no_bridge( std::int32_t source, bool on_runner ) {
+			body_run_t run = jump_onto( source, 25 );
+
+			for( body_item_t& item : run.m_demo.m_items )
+				item.m_on_runner = on_runner;
+
+			body_game_t game;
+			game.m_floor_entity = runner_entity;
+			game.m_floor_solid  = 0.0f;
+			game.m_carrier      = false;
+
+			return step( run, 50, game ) ==
+			       ( source >= 0 && !on_runner ? body_reason_t::floor : body_reason_t::none );
+		}
+
 		// over the leaf of a door that lies in its doorway: there is the world's floor under it when ours lies elsewhere.
 		bool door_leaf_is_no_floor( ) {
 			constexpr std::int32_t leaf{ 270 };
@@ -480,7 +497,8 @@ namespace p2sr::tests {
 					return false;
 			}
 
-			return floor_is_through_portal( );
+			return floor_is_through_portal( ) && runner_is_no_bridge( 70, false ) && runner_is_no_bridge( -1, false ) &&
+			       runner_is_no_bridge( 70, true );
 		}
 
 		bool test_step_funnel( ) {

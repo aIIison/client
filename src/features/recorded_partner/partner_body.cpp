@@ -166,7 +166,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool floor_below( const replay_demo_t& demo, std::int32_t tick, float depth, bool with_world,
-	                  const body_world_t& world ) noexcept {
+	                  const body_world_t& world, std::int32_t* met ) noexcept {
 		// a floor that takes it up is still under the place it leaves: it
 		// moves in the same tick (Propulsion Retrieval's plates, 12 a tick).
 		const vector_t feet = place_beside( demo, tick, world );
@@ -190,6 +190,9 @@ namespace p2sr::recorded_partner {
 
 			if( !world.m_sweep( world.m_context, from, to, mins, maxs, nullptr, count, self, hit ) )
 				return true;
+
+			if( met )
+				*met = hit.m_entity;
 
 			if( !hit.m_start_solid )
 				return hit.m_hit;
@@ -272,15 +275,28 @@ namespace p2sr::recorded_partner {
 			if( item.m_carrier >= 0 )
 				bridge = &demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ];
 
-			if( floor_below( demo, tick, bridge ? floor_under : floor_over, false, world ) )
+			// the runner in its place hides it, and is no floor unless the run's was.
+			std::int32_t met{ none };
+			const bool   below  = floor_below( demo, tick, bridge ? floor_under : floor_over, false, world, &met );
+			const bool   hidden = below && !item.m_on_runner && met >= 0 && met == world.m_runner_entity;
+
+			if( below && !hidden )
 				return true;
 
 			// a bridge out of a portal lies as far off the run's as that portal, which is near enough.
-			if( bridge && bridge->m_source >= 0 && world.m_carrier_serves( world.m_context, *bridge, tick ) )
+			const bool from_portal = bridge && bridge->m_source >= 0;
+
+			if( from_portal && world.m_carrier_serves( world.m_context, *bridge, tick ) )
 				return true;
 
 			// or it is seen through a pair.
-			return item.m_gates[ 0 ] >= 0 && pair_there( demo, item, world );
+			const bool through_pair = item.m_gates[ 0 ] >= 0;
+
+			if( through_pair && pair_there( demo, item, world ) )
+				return true;
+
+			// a hidden one that no portal makes is taken to be there.
+			return hidden && !from_portal && !through_pair;
 		}
 	}
 

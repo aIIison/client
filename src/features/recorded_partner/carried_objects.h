@@ -133,7 +133,8 @@ namespace p2sr::recorded_partner {
 		// the last tick on a floor before it takes it: where the partner waits for it (find_waits); -1 none.
 		std::int32_t m_wait_at{ -1 };
 
-		std::int32_t m_had{ -1 };  // our index before it was last looked for anew (Replay::remember_objects); -1 none
+		// our index before it was last looked for anew (Replay::remember_objects), or as its flight began; -1 none.
+		std::int32_t m_had{ -1 };
 	};
 
 	// the partner holds the object on this tick of its run, picked up before it.

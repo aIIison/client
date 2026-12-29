@@ -292,6 +292,23 @@ namespace p2sr::tests {
 			return !stands;
 		}
 
+		// one who jumped before it got there and waits at the end for the portal isn't waited for.
+		bool goes_for_one_who_waits( ) {
+			play_t early( catch_run( ) );
+			early.m_speed   = 0.0f;
+			const bool goes = !early.holds( 31, { 980.0f, 0.0f, 0.0f }, true ) && !early.holds( 60, { 980.0f, 0.0f, 0.0f }, true );
+
+			play_t before( catch_run( ) );
+			before.m_speed   = 0.0f;
+			const bool waits = before.holds( 31, { 850.0f, 0.0f, 0.0f }, true );
+
+			// nor is one who only comes by there.
+			play_t       runs( catch_run( ) );
+			const bool   passes = runs.holds( 31, { 980.0f, 0.0f, 0.0f }, true );
+
+			return goes && waits && passes;
+		}
+
 		bool test_play_sync( ) {
 			// the flight itself, and how far behind they may be.
 			if( !flies_with_them( ) || !allows_commands_behind( ) || !waits_when_ahead( ) || !ignores_earlier_hop( ) )
@@ -310,7 +327,7 @@ namespace p2sr::tests {
 					return false;
 			}
 
-			return knows_they_landed_above( );
+			return knows_they_landed_above( ) && goes_for_one_who_waits( );
 		}
 
 		bool test_play_ready( ) {

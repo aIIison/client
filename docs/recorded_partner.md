@@ -211,6 +211,8 @@ has been open as long. The lifts at the end of the old Aperture levels open only
   Starting in something says nothing (the door beside it): then the player's own width decides, then the
   sweep's. A bridge is looked for only 8 deep (`floor_under`), as another one may lie 14 under a missing
   one; one out of a portal is also there when that portal serves, as it lies as far off the run's as that.
+- **The player in its place** isn't that floor, unless the run's R was: walking through where a bridge out of a portal is
+  to come, they hide that it isn't there yet. The pair says whether it is. A floor nothing else tells of is taken as there.
 - **A floor P lands on** isn't checked on its first `max_step` steps unless it is a bridge: a moving part
   comes a tick or two off the run's. Nor on its last `max_step`: P may already be on the next one. A bridge out of a
   portal P shoots as it lands (Bridge Fling's Blue at 714) may come as late as that shot and `max_step` more.
@@ -371,6 +373,8 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
 - **Along:** the nearest place on that stretch of the run's R's track within `ready_reach` (128), from
   then on only forward and within the next half second of it. On a sync's flight only once R is in the
   air and nearer to that flight than to the way before it: a hop before may come by the same places.
+  One who stands still nearer to the touch than to the takeoff made the flight before P was there, and waits for P's
+  act: P goes at once.
   Any rhythm of hops will do. The run's R's track is one tick later than P's (`runner_lag`), and a tie
   asks for its last packet up to P's tick (`known_at`): between two nobody knows how far they were.
 - **The tick R is measured at.** While P's clock asks for the step after its tick `T`, the newest command
@@ -791,7 +795,7 @@ that share its landing.
 
 `lost_object.cpp`. A cube or ball P carries, or let go of, is gone from our game: dissolved, or its dropper gave another.
 
-- **When it is lost:** it was found in our game before, and is no more while the run still had it for more than 30 ticks
+- **When it is lost:** it was found in our game before (in its hands, or on the flight it catches it on), and is no more while the run still had it for more than 30 ticks
   (`lost_ticks`), up to the end of its way once dropped. A run ends its cubes in fizzlers too, and that is no loss.
 - **P goes back for it** after 30 server ticks to before its pickup (`redo_carry`). When P carried it there itself, to
   before the first of those carries (`first_carry`): the next one starts where that one did. Never past P's respawn. The
@@ -984,6 +988,8 @@ elsewhere, never in the way.
   - **The driven player stands for a person who knows the run** (`p2sr_test_drive_recover`): they wait for P, get up after
     a fall, and go back for what P still needs of them, by the rules P has. One who runs on to the run's end without P
     says nothing about P: nobody plays so.
+  - **They get out of P's way** (`TestDrive::make_room`): when P has stood for them for `blocked_ticks` (60), they go back to
+    where their run last stood clear of P's next steps, and come on 60 ticks later.
   - **`-Late <ticks>`** makes the player late for everything by as much. **`-Death`** lets them fall once, 40% into the
     run (`-DeathAt`).
   - **The table** says how often each of the two fell and P went back. That fails nothing.

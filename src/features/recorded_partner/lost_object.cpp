@@ -300,9 +300,9 @@ namespace p2sr::recorded_partner {
 		                m_name, held.m_from, held.m_entity, tick, m_last_tick );
 	}
 
-	// it was found in our game before: its relay is set up, or it was in its hands.
+	// it was found in our game before: its relay is set up, it was in its hands, or on the flight it catches it on.
 	bool Replay::had_object( const partner_held_t& held ) const noexcept {
-		return held.m_ours >= 0 ||
+		return held.m_ours >= 0 || held.m_had >= 0 ||
 		       std::find( m_relayed.begin( ), m_relayed.end( ), held.m_entity ) != m_relayed.end( );
 	}
 

@@ -288,9 +288,9 @@ namespace p2sr::recorded_partner {
 
 	// something is under the partner at a tick, down to depth under its feet or, if
 	// the step there takes it up, under the place it leaves. with_world: a floor of
-	// the world's counts too.
+	// the world's counts too. met: the entity that is there, optional.
 	bool floor_below( const replay_demo_t& demo, std::int32_t tick, float depth, bool with_world,
-	                  const body_world_t& world ) noexcept;
+	                  const body_world_t& world, std::int32_t* met = nullptr ) noexcept;
 	// what an item needs isn't there; a floor, on the step to a tick.
 	body_reason_t missing( const replay_demo_t& demo, const body_item_t& item, std::int32_t tick,
 	                       const body_world_t& world ) noexcept;

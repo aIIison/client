@@ -321,6 +321,15 @@ namespace p2sr::recorded_partner {
 			       got_to( demo.m_runner_moments, tie.m_takeoff + 1, tie.m_touch.m_first, runner.m_position, 0.0f );
 		}
 
+		// they made that flight before the partner was there, and stand at its end, where they wait for what they touch.
+		bool made_it_early( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner ) noexcept {
+			const std::vector< demos::track_moment_t >& moments = demo.m_runner_moments;
+
+			return runner.m_grounded && apart( runner.m_velocity, { } ) < standing_speed &&
+			       away_at( moments, tie.m_touch.m_first - 1, runner.m_position ) <
+			           away_at( moments, tie.m_takeoff, runner.m_position );
+		}
+
 		// where they are on the run's way from one tick to another: on from where they
 		// were, not to another part of it that is as near.
 		void go_along( const replay_demo_t& demo, const player_state_t& runner, std::int32_t first, std::int32_t last,
@@ -356,7 +365,7 @@ namespace p2sr::recorded_partner {
 		if( tie.m_kind != tie_kind_t::sync )
 			return;
 
-		if( state.m_along >= 0 || took_off( demo, tie, runner ) )
+		if( state.m_along >= 0 || took_off( demo, tie, runner ) || made_it_early( demo, tie, runner ) )
 			go_along( demo, runner, tie.m_takeoff, touch.m_first, state );
 
 		// back at the takeoff, or never off it.

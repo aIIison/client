@@ -117,6 +117,7 @@ namespace p2sr::tests {
 		float        m_floor_missed{ };      // one this narrow is beside it
 		float        m_floor_rise{ };        // how much deeper it has to be looked for
 		float        m_floor_depth{ };       // how far it was
+		std::int32_t m_floor_entity{ -1 };
 		bool         m_pair{ true };
 		std::int32_t m_pair_until{ 1000 };  // only one placed before this tick
 		bool         m_carrier{ true };
@@ -146,6 +147,7 @@ namespace p2sr::tests {
 		                  sweep_t& out ) {
 			++m_floors;
 			m_floor_depth     = from.m_z - to.m_z;
+			out.m_entity      = m_floor_entity;
 			out.m_start_solid = maxs.m_x >= m_floor_solid;
 			out.m_hit         = out.m_start_solid || ( m_floor && maxs.m_x > m_floor_missed && skip == partner_entity &&
                                                m_floor_depth >= floor_over + floor_under + m_floor_rise );

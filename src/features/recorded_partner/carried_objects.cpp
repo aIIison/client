@@ -544,7 +544,7 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	void Replay::put_on_flight( const partner_held_t& held, const demos::demo_moment_t& start,
+	void Replay::put_on_flight( partner_held_t& held, const demos::demo_moment_t& start,
 	                            const vector_t& velocity ) {
 		// which of ours is it?
 		float              away{ };
@@ -556,6 +556,8 @@ namespace p2sr::recorded_partner {
 			                m_name, held.m_name, held.m_from );
 			return;
 		}
+
+		held.m_had = nearest;
 
 		// near enough to be caught as it is.
 		if( away <= catch_reach )
