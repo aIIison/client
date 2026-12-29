@@ -1,16 +1,14 @@
 #pragma once
 
-#include "hud/hud.h"
+#include "hud/hud_element.h"
 #include "spoken_line.h"
-#include "ui.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 
-// the subtitles on the HUD: each line in its speaker's colour, whose words fill as they are said. a HUD element like
-// the others, so the practice layout places it; the registry holds it hidden while nobody speaks.
+// the subtitles on the HUD: each line in its speaker's colour, whose words fill as they are said.
 namespace p2sr::subtitles {
 	// more than this many talking at once is noise.
 	inline constexpr std::size_t max_lines{ 3 };
@@ -22,24 +20,12 @@ namespace p2sr::subtitles {
 		position_t        m_at;
 	};
 
-	class SubtitleHud {
+	class SubtitleHud : public hud::HudElement< SubtitleHud > {
 	public:
-		static constexpr const char* element_id{ "subtitles" };
-		static constexpr const char* document{ "screens/hud/subtitles.rml" };
-
-		SubtitleHud( ) = default;
-		~SubtitleHud( );
-		SubtitleHud( const SubtitleHud& )            = delete;
-		SubtitleHud& operator=( const SubtitleHud& ) = delete;
-
-		bool install( Ui& ui, hud::HudRegistry& registry );
-		void remove( );
-
-		// whether the layout shows the element, once there is a line.
-		bool wanted( ) const noexcept;
+		SubtitleHud( );
 
 		// every frame while somebody speaks, and once with none after that. it allocates nothing but for a new line's
-		// text, and the UI hears of it only when a word moved on.
+		// text.
 		void show( const line_view_t* lines, std::size_t count );
 
 		// what is on screen, for the tests: each line up to the word being said and how much of that one is, such as
@@ -69,20 +55,21 @@ namespace p2sr::subtitles {
 			std::size_t   m_page;
 		};
 
+		// the last line stays as it is while the element fades out.
+		bool held( const hud::hud_frame_t& ) const override {
+			return !m_speaking;
+		}
+
+		void update( const hud::hud_frame_t& frame ) override;
+
 		bool same_pages( const line_view_t* lines, std::size_t count ) const noexcept;
 		void write_pages( const line_view_t* lines, std::size_t count );
 		void write_line( std::size_t index, const line_view_t& view );
 
 		// on the pages that show, only the word that is being said moves.
 		void move_words( const line_view_t* lines );
-		void show_sample( bool on );
 
-		Ui*               m_ui{ };
-		hud::HudRegistry* m_registry{ };
-		ui_model_t        m_model{ invalid_model };
-
-		bool m_live{ };    // somebody speaks
-		bool m_sample{ };  // an example shows while nobody does (the HUD editor)
+		bool m_speaking{ };  // somebody does
 
 		std::array< shown_t, max_lines >                     m_shown{ };
 		std::array< line_row_t, max_lines >                  m_lines{ };

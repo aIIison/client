@@ -2,8 +2,10 @@
 
 #include "events.h"
 #include "game_state.h"
-#include "hud/hud.h"
+#include "hud/hud_angles.h"
 #include "hud/hud_layout.h"
+#include "hud/hud_position.h"
+#include "hud/hud_velocity.h"
 #include "hud_test_support.h"
 
 #include <cmath>
@@ -147,57 +149,58 @@ namespace p2sr::tests {
 				return false;
 
 			hud::HudRegistry& registry = rig.m_hud.registry( );
-			hud::Hud&         hud      = rig.m_hud;
+			const auto&       place    = rig.get< hud::PositionElement >( );
+			const auto&       angles   = rig.get< hud::AnglesElement >( );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.m_state.m_player.m_known    = true;
 			rig.m_state.m_player.m_position = { 100.0f, -200.5f, 64.03125f };
 			rig.settle( );
 
 			// hidden: the position moves, nothing is formatted or pushed.
-			std::uint64_t before                = hud.pushes( );
+			std::uint64_t before                = rig.pushes( );
 			rig.m_state.m_player.m_position.m_x = 150.0f;
 			rig.m_state.m_player.m_angles       = { 10.0f, 20.0f, 0.0f };
 			rig.frame( );
-			const bool hidden = hud.pushes( ) == before && hud.readout_text( 0, 0 )[ 0 ] == '\0' &&
-			                    hud.readout_text( 1, 1 )[ 0 ] == '\0';
+			const bool hidden = rig.pushes( ) == before && place.text( 0 )[ 0 ] == '\0' &&
+			                    angles.text( 1 )[ 0 ] == '\0';
 
 			// shown: each axis formatted once.
 			const std::size_t position = rig.find( "position" );
 			const bool        shown    = registry.set_visible( position, true );
 			rig.frame( );
-			const bool formatted = shown && std::strcmp( hud.readout_text( 0, 0 ), "150.00" ) == 0 &&
-			                       std::strcmp( hud.readout_text( 0, 1 ), "-200.50" ) == 0 &&
-			                       std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 &&
-			                       hud.readout_text( 1, 0 )[ 0 ] == '\0';
+			const bool formatted = shown && std::strcmp( place.text( 0 ), "150.00" ) == 0 &&
+			                       std::strcmp( place.text( 1 ), "-200.50" ) == 0 &&
+			                       std::strcmp( place.text( 2 ), "64.03" ) == 0 &&
+			                       angles.text( 0 )[ 0 ] == '\0';
 
 			// a move under a hundredth formats nothing; a move past one, that axis only.
-			before                              = hud.pushes( );
+			before                              = rig.pushes( );
 			rig.m_state.m_player.m_position.m_x = 150.004f;
 			rig.frame( );
-			const bool still                    = hud.pushes( ) == before;
+			const bool still                    = rig.pushes( ) == before;
 			rig.m_state.m_player.m_position.m_y = -200.52f;
 			rig.frame( );
-			const bool one = hud.pushes( ) == before + 1 && std::strcmp( hud.readout_text( 0, 1 ), "-200.52" ) == 0;
+			const bool one = rig.pushes( ) == before + 1 && std::strcmp( place.text( 1 ), "-200.52" ) == 0;
 
 			// an axis switched off formats nothing; whole units read the rest again.
 			const hud::option_table_t table = registry.options( position );
 			const bool                off   = registry.set_value( position, table.find( "z" ), 0 ) &&
 			                 registry.set_value( position, table.find( "decimals" ), 0 );
-			before                              = hud.pushes( );
+			before                              = rig.pushes( );
 			rig.m_state.m_player.m_position.m_z = 900.0f;
 			rig.frame( );
 
-			// (each with its width, at once: the decimals changed)
-			const bool whole = off && std::strcmp( hud.readout_text( 0, 0 ), "150" ) == 0 &&
-			                   std::strcmp( hud.readout_text( 0, 1 ), "-201" ) == 0 &&
-			                   std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 && hud.pushes( ) == before + 4;
-			before = hud.pushes( );
+			// (the two options, and both axes with their widths, at once: the decimals changed)
+			const bool whole = off && std::strcmp( place.text( 0 ), "150" ) == 0 &&
+			                   std::strcmp( place.text( 1 ), "-201" ) == 0 &&
+			                   std::strcmp( place.text( 2 ), "64.03" ) == 0 && rig.pushes( ) == before + 6;
+			before = rig.pushes( );
 			rig.frame( );
-			const bool quiet = hud.pushes( ) == before;
+			const bool quiet = rig.pushes( ) == before;
 
 			if( !( hidden && formatted && still && one && whole && quiet ) )
 				std::printf( "hidden=%d formatted=%d (%s %s %s) still=%d one=%d whole=%d quiet=%d\n", hidden, formatted,
-				             hud.readout_text( 0, 0 ), hud.readout_text( 0, 1 ), hud.readout_text( 0, 2 ), still, one,
+				             place.text( 0 ), place.text( 1 ), place.text( 2 ), still, one,
 				             whole, quiet );
 
 			return hidden && formatted && still && one && whole && quiet;
@@ -212,79 +215,83 @@ namespace p2sr::tests {
 				return false;
 
 			hud::HudRegistry& registry = rig.m_hud.registry( );
-			hud::Hud&         hud      = rig.m_hud;
+			auto&             place    = static_cast< FedPosition& >( rig.get< hud::PositionElement >( ) );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.m_state.m_player.m_known    = true;
 			rig.m_state.m_player.m_position = { 100.0f, -200.5f, 0.03125f };
 			const std::size_t position      = rig.find( "position" );
 			const bool        shown         = registry.set_visible( position, true );
 			rig.settle( );
-			const bool origin = shown && std::strcmp( hud.readout_text( 0, 2 ), "0.03" ) == 0 &&
-			                    rig.m_view_offset_reads == 0;
+			const bool origin = shown && std::strcmp( place.text( 2 ), "0.03" ) == 0 &&
+			                    place.m_eye_reads == 0;
 
-			// the eye: the point changed reads it at once, then each frame it shows.
+			// the eye: read each frame it shows.
 			const std::size_t point = registry.options( position ).find( "point" );
 			const bool        set   = registry.set_value( position, point, 1 );
-			const bool        read  = rig.m_view_offset_reads == 1;
 			rig.frame( );
-			const bool eye = set && read && std::strcmp( hud.readout_text( 0, 0 ), "100.00" ) == 0 &&
-			                 std::strcmp( hud.readout_text( 0, 1 ), "-200.50" ) == 0 &&
-			                 std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 && rig.m_view_offset_reads == 2;
+			rig.frame( );
+			const bool eye = set && std::strcmp( place.text( 0 ), "100.00" ) == 0 &&
+			                 std::strcmp( place.text( 1 ), "-200.50" ) == 0 &&
+			                 std::strcmp( place.text( 2 ), "64.03" ) == 0 && place.m_eye_reads == 2;
 			const bool saved = std::strstr( stored_text( registry, "cm", "position" ).c_str( ), "point=eye" ) !=
 			                   nullptr;
 
 			// ducked: the offset follows; unknown: an em dash.
-			rig.m_view_offset.m_z = 28.0f;
+			place.m_eye.m_z = 28.0f;
 			rig.frame( );
-			const bool ducked       = std::strcmp( hud.readout_text( 0, 2 ), "28.03" ) == 0;
-			rig.m_view_offset_known = false;
+			const bool ducked = std::strcmp( place.text( 2 ), "28.03" ) == 0;
+			place.m_eye_known = false;
 			rig.frame( );
-			const bool unknown = std::strcmp( hud.readout_text( 0, 2 ), "\xE2\x80\x94" ) == 0;
+			const bool unknown = std::strcmp( place.text( 2 ), "\xE2\x80\x94" ) == 0;
 
 			// hidden: no reads; back to the origin: none either.
-			rig.m_view_offset_known    = true;
-			const std::uint32_t reads  = rig.m_view_offset_reads;
+			place.m_eye_known          = true;
+			const std::uint32_t reads  = place.m_eye_reads;
 			const bool          hidden = registry.set_visible( position, false );
 			rig.settle( );
-			const bool no_hidden = hidden && rig.m_view_offset_reads == reads;
+			const bool no_hidden = hidden && place.m_eye_reads == reads;
 			const bool back      = registry.set_visible( position, true ) && registry.set_value( position, point, 0 );
 			rig.settle( );
-			const bool feet = back && std::strcmp( hud.readout_text( 0, 2 ), "0.03" ) == 0 &&
-			                  rig.m_view_offset_reads == reads;
+			const bool feet = back && std::strcmp( place.text( 2 ), "0.03" ) == 0 &&
+			                  place.m_eye_reads == reads;
 
 			if( !( origin && eye && saved && ducked && unknown && no_hidden && feet ) )
 				std::printf( "origin=%d eye=%d (%s %u) saved=%d ducked=%d unknown=%d no_hidden=%d feet=%d (%s %u)\n",
-				             origin, eye, hud.readout_text( 0, 2 ), rig.m_view_offset_reads, saved, ducked, unknown,
-				             no_hidden, feet, hud.readout_text( 0, 2 ), rig.m_view_offset_reads );
+				             origin, eye, place.text( 2 ), place.m_eye_reads, saved, ducked, unknown,
+				             no_hidden, feet, place.text( 2 ), place.m_eye_reads );
 
 			return origin && eye && saved && ducked && unknown && no_hidden && feet;
 		}
 
-		// the editor's preview shows every readout, hidden ones too, and an
-		// option changed there shows at once.
+		// the editor's preview shows a readout that is hidden in the level once the player turns it on there, and an
+		// option changed there shows at the next frame.
 		bool test_readout_preview( ) {
 			editor_rig_t rig;
 
 			if( !rig.start( ) )
 				return false;
 
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			const auto&       velocity = rig.get< hud::VelocityElement >( );
+			const std::size_t index    = rig.find( "velocity" );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.m_state.m_player.m_known    = true;
 			rig.m_state.m_player.m_velocity = { 290.25f, -87.0f, 0.0f };
 			rig.frame( );
-			const bool none = rig.m_hud.readout_text( 2, 0 )[ 0 ] == '\0';
+			const bool none = velocity.text( 0 )[ 0 ] == '\0';
 
-			const bool opened   = rig.open( );
-			const bool previews = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.25" ) == 0 &&
-			                      std::strcmp( rig.m_hud.readout_text( 2, 1 ), "-87.00" ) == 0;
-			const std::size_t velocity = rig.find( "velocity" );
-			const bool        changed  = rig.m_hud.registry( ).set_value(
-                                     velocity, rig.m_hud.registry( ).options( velocity ).find( "decimals" ), 1 ) &&
-			                     std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.3" ) == 0;
+			const bool opened = rig.open( ) && rig.m_editor.set_shown( index, true );
+			rig.frame( );
+			const bool previews = std::strcmp( velocity.text( 0 ), "290.25" ) == 0 &&
+			                      std::strcmp( velocity.text( 1 ), "-87.00" ) == 0;
+
+			const bool set = registry.set_value( index, registry.options( index ).find( "decimals" ), 1 );
+			rig.frame( );
+			const bool changed = set && std::strcmp( velocity.text( 0 ), "290.3" ) == 0;
 
 			if( !( none && opened && previews && changed ) )
 				std::printf( "none=%d opened=%d previews=%d (%s) changed=%d\n", none, opened, previews,
-				             rig.m_hud.readout_text( 2, 0 ), changed );
+				             velocity.text( 0 ), changed );
 
 			return none && opened && previews && changed;
 		}
@@ -305,7 +312,7 @@ namespace p2sr::tests {
 			const bool        set             = registry.set_visible( shown, true ) &&
 			                 registry.set_value( shown, registry.options( shown ).find( "decimals" ), 9 );
 			level.frame( );
-			const bool level_run = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
+			const bool level_run = std::strcmp( level.get< hud::VelocityElement >( ).text( 0 ), "290.10" ) == 0;
 			level.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 
 			for( int frame = 0; frame < 120 && registry.switching( ); ++frame )
@@ -315,19 +322,19 @@ namespace p2sr::tests {
 			const bool also = !registry.switching( ) && registry.set_visible( shown, true ) &&
 			                  registry.set_value( shown, registry.options( shown ).find( "decimals" ), 9 );
 			level.frame( );
-			const bool level_practice = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.100006104" ) == 0;
+			const bool level_practice = std::strcmp( level.get< hud::VelocityElement >( ).text( 0 ), "290.100006104" ) == 0;
 			level.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 
 			for( int frame = 0; frame < 120 && registry.switching( ); ++frame )
 				level.frame( );
 
 			level.frame( );
-			const bool level_back = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
+			const bool level_back = std::strcmp( level.get< hud::VelocityElement >( ).text( 0 ), "290.10" ) == 0;
 
 			const bool level_holds = set && level_run && also && level_practice && level_back;
 			if( !level_holds )
 				std::printf( "  set=%d level_run=%d also=%d level_practice=%d level_back=%d (%s)\n", set, level_run,
-				             also, level_practice, level_back, level.m_hud.readout_text( 2, 0 ) );
+				             also, level_practice, level_back, level.get< hud::VelocityElement >( ).text( 0 ) );
 
 			return level_holds;
 		}
@@ -352,17 +359,19 @@ namespace p2sr::tests {
 			rig.m_state.m_player.m_velocity = { 290.1f, -87.0f, 0.0f };
 			rig.frame( );
 
-			const std::size_t velocity = rig.find( "velocity" );
-			const bool        nine     = rig.open( ) &&
-			                  rig.m_hud.registry( ).set_value(
-			                      velocity, rig.m_hud.registry( ).options( velocity ).find( "decimals" ), 9 );
-			const bool run = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			const auto&       velocity = rig.get< hud::VelocityElement >( );
+			const std::size_t index    = rig.find( "velocity" );
+			const bool        nine     = rig.open( ) && rig.m_editor.set_shown( index, true ) &&
+			                  registry.set_value( index, registry.options( index ).find( "decimals" ), 9 );
+			rig.frame( );
+			const bool run = std::strcmp( velocity.text( 0 ), "290.10" ) == 0;
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			rig.frame( );
-			const bool practice = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.100006104" ) == 0;
+			const bool practice = std::strcmp( velocity.text( 0 ), "290.100006104" ) == 0;
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			rig.frame( );
-			const bool back = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
+			const bool back = std::strcmp( velocity.text( 0 ), "290.10" ) == 0;
 
 			const bool level_holds = readout_run_mode_in_level( );
 

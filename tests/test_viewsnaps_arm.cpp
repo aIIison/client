@@ -4,7 +4,7 @@
 #include "config.h"
 #include "custom_actions/custom_actions.h"
 #include "events.h"
-#include "hud/hud.h"
+#include "hud_test_support.h"
 #include "settings/settings_keys.h"
 #include "tests.h"
 #include "text.h"
@@ -574,12 +574,11 @@ namespace p2sr::tests {
 
 		// a row of the card that goes keeps its text and its label while it fades out.
 		bool test_card_label( ) {
-			Ui               ui;
-			hud::HudRegistry registry;
-			ViewsnapHud      card;
-			registry.install( ui, nullptr );
-			if( !card.install( ui, registry ) )
+			hud_world_t world;
+			if( !world.start( ) )
 				return false;
+
+			auto& card = world.get< ViewsnapHud >( );
 
 			// a snap, then the card that says why none is armed.
 			hint_view_t snap;

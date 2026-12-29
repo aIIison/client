@@ -1,7 +1,11 @@
+#include "client/run_part.h"
 #include "config.h"
-#include "run/attempts.h"
-#include "hud/hud.h"
+#include "hud/hud_attempt.h"
 #include "hud/hud_options.h"
+#include "hud/hud_speed.h"
+#include "hud/hud_status.h"
+#include "hud/hud_timer.h"
+#include "run/attempts.h"
 #include "store.h"
 
 #include "hud_test_support.h"
@@ -61,21 +65,15 @@ namespace p2sr::tests {
 		// a store with a PB of 9.41 split at Entry 1.96 and Button 5.01, a
 		// timer running against it, the session stats counting its attempts
 		// (installed first, as in the client), and the HUD watching them.
-		struct hud_rig_t {
-			TempFolder             m_folder{ "hud" };
-			Events                 m_events;
-			Store                  m_store;
-			Config                 m_config;
-			Ui                     m_ui;
-			attempts::SessionStats m_attempts;
-			timer::Timer           m_timer;
-			hud::Hud               m_hud;
-			game_state_t           m_state{ };
-			std::uint64_t          m_frame{ };
-			std::int32_t           m_world_record{ no_time };
+		struct hud_rig_t : hud_world_t {
+			TempFolder              m_folder{ "hud" };
+			Store&                  m_store{ m_client.store( ) };
+			timer::Timer&           m_timer{ m_client.run( ).m_timer };
+			attempts::SessionStats& m_attempts{ m_client.run( ).m_attempts };
+			std::int32_t            m_world_record{ no_time };
 
 			~hud_rig_t( ) {
-				m_hud.remove( );
+				stop( );
 				m_timer.remove( );
 				m_attempts.remove( );
 				m_store.close( );
@@ -105,14 +103,6 @@ namespace p2sr::tests {
 				if( !m_store.open( folder.c_str( ) ) )
 					return false;
 
-				hud::hud_sources_t sources{ };
-				sources.m_ui       = &m_ui;
-				sources.m_config   = &m_config;
-				sources.m_events   = &m_events;
-				sources.m_store    = &m_store;
-				sources.m_timer    = &m_timer;
-				sources.m_attempts = &m_attempts;
-
 				// the boards' WR is m_world_record, without splits.
 				timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 				timer_sources.m_config    = &m_config;
@@ -120,7 +110,7 @@ namespace p2sr::tests {
 				timer_sources.m_context   = this;
 
 				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) ||
-				    !m_hud.install( sources ) )
+				    !hud_world_t::start( ) )
 					return false;
 
 				m_state.m_interval_per_tick = default_interval_per_tick;
@@ -130,16 +120,10 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			void frame( ) {
-				m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
-			}
-		};
-
-		// the inputs are off by default; this switches them on in every layout.
-		void show_inputs( hud::HudRegistry& registry ) {
-			for( std::size_t index = 0; index < registry.count( ); ++index ) {
-				if( registry.element( index )->m_id != "inputs" )
-					continue;
+			// an element that is off by default, in every layout.
+			void show( const char* id ) {
+				hud::HudRegistry& registry = m_hud.registry( );
+				const std::size_t index    = find( id );
 
 				for( std::size_t layout = 0; layout < hud::layout_count; ++layout ) {
 					hud::placement_t placement = registry.placement( index, static_cast< hud::layout_id_t >( layout ) );
@@ -147,7 +131,7 @@ namespace p2sr::tests {
 					registry.set_placement( index, static_cast< hud::layout_id_t >( layout ), placement );
 				}
 			}
-		}
+		};
 
 		// splits against the PB: Entry and Button reached ahead, Exit next.
 		bool hud_splits_against_pb( hud_rig_t& rig ) {
@@ -155,23 +139,24 @@ namespace p2sr::tests {
 			rig.m_timer.split( "Button", 1292 );
 			rig.m_state.m_tick = 1438;
 			rig.frame( );
-			const hud::split_row_t* rows = rig.m_hud.splits( );
+			const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
+			const hud::split_row_t*  rows  = timer.splits( );
 
-			return rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 &&
+			return timer.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 &&
 			       std::strcmp( rows[ 0 ].m_time, "1.91" ) == 0 && std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 &&
 			       rows[ 0 ].m_ahead && std::strcmp( rows[ 1 ].m_delta, "-0.15" ) == 0 && rows[ 2 ].m_current &&
 			       rows[ 2 ].m_target && std::strcmp( rows[ 2 ].m_time, "9.41" ) == 0 &&
-			       rows[ 2 ].m_delta[ 0 ] == '\0' && std::strcmp( rig.m_hud.time_text( ), "7.30" ) == 0 &&
-			       std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0;
+			       rows[ 2 ].m_delta[ 0 ] == '\0' && std::strcmp( timer.time_text( ), "7.30" ) == 0 &&
+			       std::strcmp( timer.delta_text( ), "-0.15" ) == 0;
 		}
 
 		bool test_hud_updates( ) {
 			hud_rig_t rig;
 
-			if( !rig.start( ) || rig.m_hud.registry( ).count( ) != hud::Hud::element_count )
+			if( !rig.start( ) || rig.m_hud.registry( ).count( ) != rig.elements( ).size( ) )
 				return false;
 
-			show_inputs( rig.m_hud.registry( ) );
+			rig.show( "inputs" );
 
 			// the menu: hidden, nothing pushed.
 			rig.frame( );
@@ -192,24 +177,26 @@ namespace p2sr::tests {
 			const bool shown = rig.m_hud.visible( ) && rig.m_ui.hud_visible( ) && shown_speed( rig.m_hud ) == 318;
 
 			// the same frame again pushes nothing.
-			const std::uint64_t before = rig.m_hud.pushes( );
+			const std::uint64_t before = rig.pushes( );
 			rig.frame( );
-			const bool idle = rig.m_hud.pushes( ) == before;
+			const bool idle = rig.pushes( ) == before;
 
 			// one key down: exactly that key; one tick later: exactly the time.
 			rig.m_state.m_player.m_buttons = sdk::IN_JUMP;
 			rig.frame( );
-			const bool key     = rig.m_hud.pushes( ) == before + 1;
+			const bool key     = rig.pushes( ) == before + 1;
 			rig.m_state.m_tick = 1001;
 			rig.frame( );
-			const bool tick = rig.m_hud.pushes( ) == before + 2;
+			const bool tick = rig.pushes( ) == before + 2;
 
-			const bool splits = hud_splits_against_pb( rig );
+			const hud::TimerElement& timer  = rig.get< hud::TimerElement >( );
+			hud::StatusElement&      status = rig.get< hud::StatusElement >( );
+			const bool               splits = hud_splits_against_pb( rig );
 
 			// the status chip shows the run badge it is handed.
-			rig.m_hud.set_badge( "Practice", run_mode::badge_level_t::practice );
+			status.set_badge( "Practice", run_mode::badge_level_t::practice );
 			rig.frame( );
-			const bool practice = std::strcmp( rig.m_hud.status_text( ), "Practice" ) == 0;
+			const bool practice = std::strcmp( status.text( ), "Practice" ) == 0;
 
 			// back to the menu hides it again.
 			rig.m_state.m_map[ 0 ] = '\0';
@@ -219,7 +206,7 @@ namespace p2sr::tests {
 			if( !( menu && loading && shown && idle && key && tick && splits && practice && hidden ) )
 				std::printf(
 				    "  menu=%d loading=%d shown=%d idle=%d key=%d tick=%d splits=%d practice=%d hidden=%d time=%s\n",
-				    menu, loading, shown, idle, key, tick, splits, practice, hidden, rig.m_hud.time_text( ) );
+				    menu, loading, shown, idle, key, tick, splits, practice, hidden, timer.time_text( ) );
 
 			return menu && loading && shown && idle && key && tick && splits && practice && hidden;
 		}
@@ -264,45 +251,46 @@ namespace p2sr::tests {
 
 			// best segments: Entry 1.66, Button 1.66 + 3.05 = 4.71, Exit 9.11.
 			// Button's segment (2.95) beats its gold, Entry's doesn't.
-			const hud::split_row_t* rows = rig.m_hud.splits( );
-			const bool              best = compares( rig.m_hud, "Best segments", "9.11" ) &&
-			                  rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "+0.25" ) == 0 &&
+			const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
+			const hud::split_row_t*  rows  = timer.splits( );
+			const bool               best  = compares( timer, "Best segments", "9.11" ) &&
+			                  timer.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "+0.25" ) == 0 &&
 			                  rows[ 0 ].m_behind && !rows[ 0 ].m_gold &&
 			                  std::strcmp( rows[ 1 ].m_delta, "+0.15" ) == 0 && rows[ 1 ].m_gold &&
 			                  std::strcmp( rows[ 2 ].m_time, "9.11" ) == 0 && rows[ 2 ].m_delta[ 0 ] == '\0' &&
-			                  std::strcmp( rig.m_hud.delta_text( ), "+0.15" ) == 0;
+			                  std::strcmp( timer.delta_text( ), "+0.15" ) == 0;
 
 			// nothing changed: nothing pushed but the time.
-			const std::uint64_t before = rig.m_hud.pushes( );
+			const std::uint64_t before = rig.pushes( );
 			rig.frame( );
-			const bool idle = rig.m_hud.pushes( ) == before;
+			const bool idle = rig.pushes( ) == before;
 
 			// switched to the WR mid-attempt: no split times, so a dash.
 			rig.m_timer.set_comparison( timer::comparison_t::world_record );
 			rig.frame( );
-			const bool world = compares( rig.m_hud, "WR", "9.00" ) &&
+			const bool world = compares( timer, "WR", "9.00" ) &&
 			                   std::strcmp( rows[ 0 ].m_delta, "\xE2\x80\x94" ) == 0 && !rows[ 0 ].m_ahead &&
 			                   !rows[ 0 ].m_behind && rows[ 1 ].m_gold && !rows[ 2 ].m_target &&
 			                   std::strcmp( rows[ 2 ].m_time, "\xE2\x80\x94" ) == 0 && rows[ 2 ].m_delta[ 0 ] == '\0' &&
-			                   rig.m_hud.delta_text( )[ 0 ] == '\0';
+			                   timer.delta_text( )[ 0 ] == '\0';
 
 			// the finish compares against the WR's time: 9.33 against 9.00.
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 1560, 560, true } );
 			rig.frame( );
-			const bool finished = std::strcmp( rig.m_hud.delta_text( ), "+0.33" ) == 0 &&
-			                      std::strcmp( rig.m_hud.time_text( ), "9.33" ) == 0;
+			const bool finished = std::strcmp( timer.delta_text( ), "+0.33" ) == 0 &&
+			                      std::strcmp( timer.time_text( ), "9.33" ) == 0;
 
 			// and against the PB's (9.41) once switched back.
 			rig.m_timer.set_comparison( timer::comparison_t::personal_best );
 			rig.frame( );
 
-			const bool personal = compares( rig.m_hud, "PB", "9.41" ) &&
-			                      std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
+			const bool personal = compares( timer, "PB", "9.41" ) &&
+			                      std::strcmp( timer.delta_text( ), "-0.08" ) == 0 &&
 			                      std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead;
 			if( !( best && idle && world && finished && personal ) )
 				std::printf( "  best=%d idle=%d world=%d finished=%d personal=%d label=%s delta=%s rows=%s %s %s\n",
-				             best, idle, world, finished, personal, rig.m_hud.comparison_text( ),
-				             rig.m_hud.delta_text( ), rows[ 0 ].m_delta, rows[ 1 ].m_delta, rows[ 2 ].m_delta );
+				             best, idle, world, finished, personal, timer.comparison_text( ),
+				             timer.delta_text( ), rows[ 0 ].m_delta, rows[ 1 ].m_delta, rows[ 2 ].m_delta );
 
 			return best && idle && world && finished && personal;
 		}
@@ -310,15 +298,16 @@ namespace p2sr::tests {
 		// the editor's options for the two parts, and layouts saved before.
 		bool hud_gold_options( hud_rig_t& rig ) {
 			// each part has its own option in the editor: the highlight on by default, the sum of best off.
-			const hud::option_table_t   table   = rig.m_hud.registry( ).options( 0 );
-			const hud::option_values_t* view    = rig.m_hud.view( "timer" );
-			bool                        options = view != nullptr;
+			const std::size_t          index   = rig.find( "timer" );
+			const hud::option_table_t  table   = rig.m_hud.registry( ).options( index );
+			const hud::option_values_t view    = rig.m_hud.registry( ).values( index );
+			bool                       options = true;
 
 			for( const char* id : { "sum_of_best", "gold_flash" } )
 				options = options && table.find( id ) < table.count( );
 
-			options = options && ( *view )[ table.find( "sum_of_best" ) ] == 0 &&
-			          ( *view )[ table.find( "gold_flash" ) ] == 1;
+			options = options && view[ table.find( "sum_of_best" ) ] == 0 &&
+			          view[ table.find( "gold_flash" ) ] == 1;
 
 			// the time save went with its column. layouts save options
 			// by id, so one saved with it on, or off, loads with its word
@@ -334,11 +323,12 @@ namespace p2sr::tests {
 		}
 
 		bool hud_gold_stays_unlit( hud_rig_t& rig ) {
-			const hud::option_table_t table = rig.m_hud.registry( ).options( 0 );
-			const hud::split_row_t*   rows  = rig.m_hud.splits( );
+			const std::size_t         index = rig.find( "timer" );
+			const hud::option_table_t table = rig.m_hud.registry( ).options( index );
+			const hud::split_row_t*   rows  = rig.get< hud::TimerElement >( ).splits( );
 
 			// a new attempt with the option off.
-			const bool off = rig.m_hud.registry( ).set_value( 0, table.find( "gold_flash" ), 0 );
+			const bool off = rig.m_hud.registry( ).set_value( index, table.find( "gold_flash" ), 0 );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 1400, 400, false } );
 			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
 			rig.frame( );
@@ -363,15 +353,16 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
 			rig.m_state.m_tick = 1000;
 			rig.frame( );
-			const hud::split_row_t* rows  = rig.m_hud.splits( );
-			const bool              ahead = rig.m_hud.split_count( ) == 3 &&
-			                   std::strcmp( rig.m_hud.sum_of_best_text( ), "9.41" ) == 0 && !rows[ 0 ].m_flash;
+			const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
+			const hud::split_row_t*  rows  = timer.splits( );
+			const bool               ahead = timer.split_count( ) == 3 &&
+			                   std::strcmp( timer.sum_of_best_text( ), "9.41" ) == 0 && !rows[ 0 ].m_flash;
 
 			// Entry in 1.91: a gold, lit up; the sum of best takes its 0.05.
 			rig.m_timer.split( "Entry", 1115 );
 			rig.frame( );
 			const bool gold = rows[ 0 ].m_gold && rows[ 0 ].m_flash &&
-			                  std::strcmp( rig.m_hud.sum_of_best_text( ), "9.36" ) == 0;
+			                  std::strcmp( timer.sum_of_best_text( ), "9.36" ) == 0;
 
 			// Button 22 ticks slower than its gold: no light.
 			rig.m_timer.split( "Button", 1320 );
@@ -379,18 +370,18 @@ namespace p2sr::tests {
 			const bool slower = !rows[ 1 ].m_gold && !rows[ 1 ].m_flash && rows[ 0 ].m_flash;
 
 			// still: nothing pushed while lit, once when the light goes, then nothing.
-			const std::uint64_t lit = rig.m_hud.pushes( );
+			const std::uint64_t lit = rig.pushes( );
 			rig.frame( );
-			const bool    still_lit = rig.m_hud.pushes( ) == lit;
+			const bool    still_lit = rig.pushes( ) == lit;
 			std::uint32_t frames{ };
 			while( rows[ 0 ].m_flash && ++frames < 200 )
 				rig.frame( );
 
 			// lit for gold_flash_seconds of 0.016 s frames: 75 from the gold, 2 of them above.
 			const bool          faded = !rows[ 0 ].m_flash && rows[ 0 ].m_gold && frames >= 72 && frames <= 74;
-			const std::uint64_t after = rig.m_hud.pushes( );
+			const std::uint64_t after = rig.pushes( );
 			rig.frame( );
-			const bool still = rig.m_hud.pushes( ) == after;
+			const bool still = rig.pushes( ) == after;
 
 			const bool options = hud_gold_options( rig );
 
@@ -400,7 +391,7 @@ namespace p2sr::tests {
 				std::printf( "  ahead=%d gold=%d slower=%d still_lit=%d faded=%d still=%d options=%d unlit=%d "
 				             "delta=%s/%s sum=%s frames=%u\n",
 				             ahead, gold, slower, still_lit, faded, still, options, unlit, rows[ 0 ].m_delta,
-				             rows[ 1 ].m_delta, rig.m_hud.sum_of_best_text( ), frames );
+				             rows[ 1 ].m_delta, timer.sum_of_best_text( ), frames );
 
 			return ahead && gold && slower && still_lit && faded && still && options && unlit;
 		}
@@ -453,44 +444,48 @@ namespace p2sr::tests {
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
+			rig.show( "attempt" );
 			rig.frame( );
-			const bool fresh = std::strcmp( rig.m_hud.finished_text( ), "\xE2\x80\x94" ) == 0 &&
-			                   rig.m_hud.resets( ) == 0 &&
-			                   std::strcmp( rig.m_hud.session_best_text( ), "\xE2\x80\x94" ) == 0;
+			const hud::AttemptElement& attempt = rig.get< hud::AttemptElement >( );
+			const bool                 fresh   = std::strcmp( attempt.finished_text( ), "\xE2\x80\x94" ) == 0 &&
+			                   attempt.resets( ) == 0 &&
+			                   std::strcmp( attempt.session_best_text( ), "\xE2\x80\x94" ) == 0;
 
 			// a reset on the way to Button, then a finish in 10.00.
 			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
 			rig.m_timer.split( "Entry", 1115 );
 			rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 1200 } );
 			rig.frame( );
-			const hud::reset_row_t* rows  = rig.m_hud.reset_rows( );
-			const bool              reset = std::strcmp( rig.m_hud.finished_text( ), "0 of 1" ) == 0 &&
-			                   rig.m_hud.resets( ) == 1 && rig.m_hud.reset_row_count( ) == 1 &&
+			const hud::reset_row_t* rows  = attempt.reset_rows( );
+			const bool              reset = std::strcmp( attempt.finished_text( ), "0 of 1" ) == 0 &&
+			                   attempt.resets( ) == 1 && attempt.reset_row_count( ) == 1 &&
 			                   std::strcmp( rows[ 0 ].m_name, "Button" ) == 0 && rows[ 0 ].m_count == 1;
 
 			// nothing new counted: nothing pushed.
-			const std::uint64_t before = rig.m_hud.pushes( );
+			const std::uint64_t before = rig.pushes( );
 			rig.frame( );
-			const bool idle = rig.m_hud.pushes( ) == before;
+			const bool idle = rig.pushes( ) == before;
 
 			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 2600, 600, true } );
 			rig.frame( );
-			const bool finished = std::strcmp( rig.m_hud.finished_text( ), "1 of 2" ) == 0 &&
-			                      std::strcmp( rig.m_hud.session_best_text( ), "10.00" ) == 0;
+			const bool finished = std::strcmp( attempt.finished_text( ), "1 of 2" ) == 0 &&
+			                      std::strcmp( attempt.session_best_text( ), "10.00" ) == 0;
 
 			// practice mode shows its own numbers, and run's come back after.
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			const bool practice = std::strcmp( rig.m_hud.finished_text( ), "\xE2\x80\x94" ) == 0 &&
-			                      rig.m_hud.resets( ) == 0 && rig.m_hud.reset_row_count( ) == 0;
+			rig.frame( );
+			const bool practice = std::strcmp( attempt.finished_text( ), "\xE2\x80\x94" ) == 0 &&
+			                      attempt.resets( ) == 0 && attempt.reset_row_count( ) == 0;
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			rig.frame( );
 
-			const bool run = std::strcmp( rig.m_hud.finished_text( ), "1 of 2" ) == 0 &&
-			                 rig.m_hud.resets( ) == 1;
+			const bool run = std::strcmp( attempt.finished_text( ), "1 of 2" ) == 0 &&
+			                 attempt.resets( ) == 1;
 			if( !( fresh && reset && idle && finished && practice && run ) )
 				std::printf( "  fresh=%d reset=%d idle=%d finished=%d practice=%d run=%d finished=%s best=%s\n", fresh,
-				             reset, idle, finished, practice, run, rig.m_hud.finished_text( ),
-				             rig.m_hud.session_best_text( ) );
+				             reset, idle, finished, practice, run, attempt.finished_text( ),
+				             attempt.session_best_text( ) );
 
 			return fresh && reset && idle && finished && practice && run;
 		}

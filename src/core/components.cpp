@@ -134,8 +134,7 @@ namespace p2sr {
 	// -- all of them --
 
 	Components::Components( Client& client ) : m_client( client ), m_all( make_components( ) ) {
-		const services_t services{ &client.events( ), &client.config( ), &client.store( ),
-		                           &client.ui( ), &client.game( ).m_engine, &client };
+		const services_t services = client.services( );
 
 		for( std::size_t place = 0; place < m_all.size( ); ++place ) {
 			m_all[ place ]->use( services );

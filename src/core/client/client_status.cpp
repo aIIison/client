@@ -5,8 +5,6 @@
 #include "demos_part.h"
 #include "feature_table.h"
 #include "game_part.h"
-#include "hud_part.h"
-#include "hud/hud.h"
 #include "latency/low_latency.h"
 #include "latency/mouse_reads.h"
 #include "leaderboard.h"
@@ -238,13 +236,6 @@ namespace p2sr {
 				if( const std::string text = component->status( ); !text.empty( ) )
 					output.line( "[p2sr]   %s", text.c_str( ) );
 			}
-
-			// the karaoke subtitles.
-			char subtitles[ 160 ]{ "off" };
-			if( client.feature_active( feature_t::karaoke_subtitles ) )
-				client.hud( ).m_subtitles.status( subtitles, sizeof( subtitles ) );
-
-			output.line( "[p2sr]   karaoke subtitles: %s", subtitles );
 
 			// the takeover.
 			const takeover::Takeover& takeover = client.run( ).m_takeover;

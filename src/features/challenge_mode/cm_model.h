@@ -4,7 +4,7 @@
 #include "cm_maps.h"
 #include "bridge/coop_logic.h"
 #include "game_state.h"
-#include "hud/hud.h"
+#include "hud/hud_attempt.h"
 #include "store.h"
 
 #include <array>

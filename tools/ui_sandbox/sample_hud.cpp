@@ -1,11 +1,16 @@
 #include "sample_hud.h"
 
 #include "callback.h"
-#include "hud/hud_element.h"
-#include "hud/hud_share.h"
+#include "hud/hud_connection.h"
+#include "hud/hud_performance.h"
+#include "hud/hud_position.h"
+#include "hud/hud_status.h"
 #include "sandbox_common.h"
 #include "screen_input.h"
+#include "subtitles/subtitle_hud.h"
+#include "takeover/takeover_hud.h"
 #include "text.h"
+#include "viewsnaps/viewsnap_hud.h"
 
 #include <algorithm>
 #include <chrono>
@@ -52,11 +57,56 @@ namespace p2sr::sandbox {
 			return true;
 		}
 
-		// the position's eye: a standing player's view offset.
-		bool view_offset( void*, vector_t& offset ) {
-			offset = { 0.0f, 0.0f, 64.0f };
-			return true;
-		}
+		// the eye is a standing player's.
+		class SamplePosition : public hud::PositionElement {
+			bool eye_offset( vector_t& offset ) const override {
+				offset = { 0.0f, 0.0f, 64.0f };
+				return true;
+			}
+		};
+
+		// a good link to the partner.
+		class SampleConnection : public hud::ConnectionElement {
+			coop_connection_t connection( ) const override {
+				return { coop_link_t::online, 0.042f, 0.0f, 0.0f };
+			}
+		};
+
+		// latencies that waver with the sample's frames; to_present: to the present alone, and no render time.
+		class SamplePerformance : public hud::PerformanceElement {
+		public:
+			SamplePerformance( const std::uint64_t& frame, const bool& to_present )
+			    : m_frame( frame ), m_to_present( to_present ) {
+			}
+
+		private:
+			std::size_t take_latencies( bool delay, bool render, latency_reading_t* out, std::size_t max ) override {
+				// under two frames from the input to the screen (one to the
+				// present), wavering, and late after the hitch every two seconds.
+				std::size_t  count{ };
+				const double frame = static_cast< double >( m_frame );
+
+				if( delay && count < max ) {
+					const float ms = ( m_to_present ? 0.9f : 1.6f ) * 1000.0f / 60.0f + 2.0f +
+					                 static_cast< float >( std::sin( frame * 0.37 ) * 0.9 ) +
+					                 ( m_frame % 120 == 61 ? 14.0f : 0.0f );
+					out[ count++ ] = { ms, m_to_present ? latency_kind_t::to_present : latency_kind_t::to_screen };
+				}
+
+				// the driver's times come 16 frames at once.
+				const bool driver = render && !m_to_present && m_frame % 16 == 0;
+
+				for( std::size_t index = 0; driver && index < 16 && count < max; ++index )
+					out[ count++ ] = {
+					    5.8f + static_cast< float >( std::sin( ( frame - static_cast< double >( index ) ) * 0.21 ) * 0.6 ),
+					    latency_kind_t::render };
+
+				return count;
+			}
+
+			const std::uint64_t& m_frame;
+			const bool&          m_to_present;
+		};
 
 		// a single player run's first maps, Portal Gun in three demos (two reloads), its second playing.
 		std::size_t list_run( void*, boards::list_demo_t* demos, std::size_t capacity, std::size_t& current ) {
@@ -95,29 +145,23 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SampleHud::SampleHud( Ui& ui, Config& config ) : m_ui( ui ), m_config( config ) {
-	}
-
-	bool SampleHud::join_elements( ) {
-		bool joined = true;
-
-		for( const std::unique_ptr< Component >& component : m_components ) {
-			if( hud::HudElementBase* const element = component->as_hud_element( ) )
-				joined = element->join( m_ui, m_hud ) && joined;
-		}
-
-		return joined;
+	SampleHud::SampleHud( Ui& ui ) : m_ui( ui ) {
+		m_components[ hud::PositionElement::entry( ).m_place ]   = std::make_unique< SamplePosition >( );
+		m_components[ hud::ConnectionElement::entry( ).m_place ] = std::make_unique< SampleConnection >( );
+		m_components[ hud::PerformanceElement::entry( ).m_place ] =
+		    std::make_unique< SamplePerformance >( m_frame, m_present );
 	}
 
 	SampleHud::~SampleHud( ) {
 		// removed in the reverse of the order they were installed in.
 		m_playback.remove( );
 		m_editor.remove( );
-		m_fullgame_hud.remove( );
-		m_subtitle_hud.remove( );
-		m_takeover_hud.remove( );
-		m_viewsnap_hud.remove( );
-		m_components.clear( );
+
+		for( const std::unique_ptr< Component >& component : m_components ) {
+			if( hud::HudElementBase* const element = component->as_hud_element( ) )
+				element->remove( );
+		}
+
 		m_hud.remove( );
 		m_fullgame.remove( );
 		m_link.remove( );
@@ -130,29 +174,6 @@ namespace p2sr::sandbox {
 			std::error_code error;
 			std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
 		}
-	}
-
-	std::size_t SampleHud::sample_latency( bool delay, bool render, latency_reading_t* out,
-	                                       std::size_t max ) const noexcept {
-		// under two frames from the input to the screen (one to the
-		// present), wavering, and late after the hitch every two seconds.
-		std::size_t  count{ };
-		const double frame = static_cast< double >( m_frame );
-
-		if( delay && count < max ) {
-			const float ms = ( m_present ? 0.9f : 1.6f ) * 1000.0f / 60.0f + 2.0f +
-			                 static_cast< float >( std::sin( frame * 0.37 ) * 0.9 ) +
-			                 ( m_frame % 120 == 61 ? 14.0f : 0.0f );
-			out[ count++ ] = { ms, m_present ? latency_kind_t::to_present : latency_kind_t::to_screen };
-		}
-
-		// the driver's times come 16 frames at once.
-		for( std::size_t index = 0; render && !m_present && m_frame % 16 == 0 && index < 16 && count < max; ++index )
-			out[ count++ ] = {
-			    5.8f + static_cast< float >( std::sin( ( frame - static_cast< double >( index ) ) * 0.21 ) * 0.6 ),
-			    latency_kind_t::render };
-
-		return count;
 	}
 
 	bool SampleHud::start( const std::string& badge, bool coop, bool grow, const std::string& compare,
@@ -180,7 +201,7 @@ namespace p2sr::sandbox {
 			return false;
 
 		// the HUD and what is on it.
-		if( !install_hud( coop ) )
+		if( !install_hud( ) )
 			return false;
 
 		if( layout.rfind( "viewsnap", 0 ) == 0 )
@@ -274,7 +295,7 @@ namespace p2sr::sandbox {
 
 	bool SampleHud::install_timer( ) {
 		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
-		timer_sources.m_config    = &m_config;
+		timer_sources.m_config    = &m_client.config( );
 		timer_sources.m_triggers  = &m_matcher;
 		timer_sources.m_board_run = &board_run;
 
@@ -340,35 +361,25 @@ namespace p2sr::sandbox {
 		return m_partner_pb.c_str( );
 	}
 
-	player_state_t SampleHud::demo_player( ) const {
-		return m_state.m_player;
-	}
+	// every element on the sandbox's own screen; the layouts decide where each shows.
+	bool SampleHud::install_hud( ) {
+		services_t services = m_client.services( );
+		services.m_ui       = &m_ui;
 
-	bool SampleHud::install_hud( bool coop ) {
-		// what the HUD reads.
-		hud::hud_sources_t sources{ };
-		sources.m_ui                  = &m_ui;
-		sources.m_config              = &m_config;
-		sources.m_events              = &m_events;
-		sources.m_store               = &m_store;
-		sources.m_timer               = &m_timer;
-		sources.m_triggers            = &m_matcher;
-		sources.m_attempts            = &m_attempts;
-		sources.m_link                = coop ? &m_link : nullptr;
-		sources.m_demo_player_context = this;
-		sources.m_demo_player         = member_callback< &SampleHud::demo_player >;
-		sources.m_latency_context     = this;
-		sources.m_latency             = member_callback< &SampleHud::sample_latency >;
-		sources.m_view_offset         = &view_offset;
+		if( !m_fullgame.install( { &m_events, &m_store, &m_client.config( ), nullptr } ) ||
+		    !m_hud.install( services, nullptr ) )
+			return false;
 
-		// the fullgame timer's element joins the HUD as in the client; the
-		// layouts decide where it shows.
-		const bool timers = m_hud.install( sources ) && join_elements( ) &&
-		                    m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } );
+		bool joined = true;
 
-		return timers && m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ) &&
-		       m_viewsnap_hud.install( m_ui, m_hud.registry( ) ) &&
-		       m_takeover_hud.install( m_ui, m_hud.registry( ) ) && m_subtitle_hud.install( m_ui, m_hud.registry( ) );
+		for( const std::unique_ptr< Component >& component : m_components ) {
+			component->use( services );
+
+			if( hud::HudElementBase* const element = component->as_hud_element( ) )
+				joined = element->join( m_ui, m_hud ) && joined;
+		}
+
+		return joined;
 	}
 
 	// --hud viewsnap: Crazy Box's hard route, its first snap armed, its yaw locked and mouse smoothing on.
@@ -391,7 +402,7 @@ namespace p2sr::sandbox {
 			view.m_note  = "Mouse smoothing is on: the snap may land a little off";
 		}
 
-		m_viewsnap_hud.show( view );
+		element< viewsnaps::ViewsnapHud >( ).show( view );
 	}
 
 	// --hud takeover: the run plays up to a portal; covered: it still hurries there.
@@ -405,7 +416,7 @@ namespace p2sr::sandbox {
 		// the fourth try there.
 		view.m_tries    = 3;
 		view.m_best_gap = -14;
-		m_takeover_hud.show( view );
+		element< takeover::TakeoverHud >( ).show( view );
 	}
 
 	// --hud subtitles: lines of ours, a quarter of a second a word.
@@ -426,7 +437,7 @@ namespace p2sr::sandbox {
 		const subtitles::SpokenLine plain{ subtitles::parse_subtitle( "<clr:255,201,4>Defective Turret: Is anyone there?" ), {} };
 
 		subtitles::line_view_t views[ 2 ]{ { 1, &timed, timed.at( 1.4f ) }, { 2, &plain, {} } };
-		m_subtitle_hud.show( views, state == "subtitles-two" ? 2 : 1 );
+		element< subtitles::SubtitleHud >( ).show( views, state == "subtitles-two" ? 2 : 1 );
 	}
 
 	// the badge and its mode. --hud practice and takeover: practice mode, which the badge says too.
@@ -436,7 +447,7 @@ namespace p2sr::sandbox {
 		const std::string       badge_state = badge.empty( ) && practice ? "practice" : badge;
 		const run_mode_t        mode        = sample_mode( badge_state );
 		const run_mode::badge_t shown       = sample_badge( badge_state, mode );
-		m_hud.set_badge( shown.m_text, shown.m_level );
+		element< hud::StatusElement >( ).set_badge( shown.m_text, shown.m_level );
 
 		if( mode == run_mode_t::practice )
 			m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
@@ -682,10 +693,15 @@ namespace p2sr::sandbox {
 
 	bool SampleHud::add_elements( const std::vector< std::string >& documents ) {
 		for( std::size_t index = 0; index < documents.size( ); ++index ) {
-			const std::string id = "sandbox_element_" + std::to_string( index );
+			hud::hud_element_t element{ "sandbox_element_" + std::to_string( index ),
+			                            documents[ index ],
+			                            "Sandbox element " + std::to_string( index + 1 ),
+			                            0.4f,
+			                            0.25f + 0.25f * static_cast< float >( index ),
+			                            true };
+			element.m_source = "Sandbox";
 
-			if( !m_hud.registry( ).add( { id, documents[ index ], "Sandbox element " + std::to_string( index + 1 ),
-			                              0.4f, 0.25f + 0.25f * static_cast< float >( index ), true } ) )
+			if( !m_hud.registry( ).add( element ) )
 				return false;
 		}
 

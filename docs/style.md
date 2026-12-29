@@ -223,6 +223,8 @@ void ButtonStick::install( ) {
   same event). Never rely on an order that isn't said there: a test mixes it.
 - **Off costs nothing:** what `listen` names hears nothing while the feature is off.
 - It reaches the rest of the client with `events( )`, `config( )`, `store( )`, `ui( )`, `game( )` and `get< X >( )`.
+- **A HUD element's document** reads the element's values by the names its constructor gives them, and its options as
+  `option_<id>`.
 - The bases are `Feature` (`src/core/feature.h`), `HudElement` (`src/features/hud/hud_element.h`) and `Screen`
   (`src/features/menus/screen.h`), all on `Component` (`src/core/component.h`).
 

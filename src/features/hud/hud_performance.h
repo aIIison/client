@@ -1,7 +1,7 @@
 #pragma once
 
 #include "frame_latency.h"
-#include "hud_readouts.h"
+#include "hud_element.h"
 
 #include <array>
 #include <cstddef>
@@ -9,7 +9,7 @@
 
 // the HUD's performance overlay: the frame rate and time, the input delay and render time, and graphs of them. frames
 // go into fixed rings, so a frame allocates nothing; the numbers are worked out perf_refresh_seconds apart, and only
-// those that changed are formatted. pure logic, so the tests cover it without a game.
+// those that changed are formatted. all but the element itself is plain logic, so the tests cover it without a game.
 namespace p2sr::hud {
 	// frames looked back over at most: the stats window at up to about 800 FPS.
 	inline constexpr std::size_t max_frames{ 4096 };
@@ -150,34 +150,33 @@ namespace p2sr::hud {
 	void graph_points( const column_ring_t& columns, std::size_t shown, graph_kind_t kind, float top, char* out,
 	                   std::size_t size ) noexcept;
 
-	// which parts of the overlay show, and its graphs' length and scale: the
-	// element's options.
+	// which parts of the overlay show, and its graphs' length and scale: the element's options.
 	struct perf_view_t {
-		bool         m_fps{ true };
-		bool         m_frame_time{ };
-		bool         m_low{ };
-		bool         m_min_max{ };
-		bool         m_frame_graph{ };
-		bool         m_fps_graph{ };
+		std::int32_t m_fps{ 1 };
+		std::int32_t m_frame_time{ };
+		std::int32_t m_low{ };
+		std::int32_t m_min_max{ };
+		std::int32_t m_frame_graph{ };
+		std::int32_t m_fps_graph{ };
 		std::int32_t m_graph_seconds{ 5 };
 		std::int32_t m_graph_ms{ 20 };    // the frame time graph's top
 		std::int32_t m_graph_fps{ 300 };  // the FPS graph's top
 		std::int32_t m_delay{ };          // the input delay: 0 off, 1 its average, 2 with its 1% high
-		bool         m_render{ };
-		bool         m_delay_graph{ };
+		std::int32_t m_render{ };
+		std::int32_t m_delay_graph{ };
 		std::int32_t m_graph_delay{ 40 };  // the input delay graph's top, in ms
 
-		// whether any number shows, and whether any latency: only then is one measured.
+		// whether any number shows, and whether the input delay does: only then is it measured.
 		bool numbers( ) const noexcept {
-			return m_fps || m_frame_time || m_low || m_min_max || m_delay != 0 || m_render;
+			return m_fps || m_frame_time || m_low || m_min_max || m_delay || m_render;
 		}
 
-		bool latency( ) const noexcept {
-			return m_delay != 0 || m_render || m_delay_graph;
+		bool delay( ) const noexcept {
+			return m_delay || m_delay_graph;
 		}
 	};
 
-	// the overlay's values that changed, as bits of perf_changed( ).
+	// what the overlay shows.
 	enum class perf_value_t : std::uint32_t {
 		fps,
 		frame_time,
@@ -193,26 +192,21 @@ namespace p2sr::hud {
 		count
 	};
 
-	constexpr std::uint32_t perf_bit( perf_value_t value ) noexcept {
-		return 1u << static_cast< std::uint32_t >( value );
-	}
-
 	// the numbers, fps to render, come before the graphs.
 	inline constexpr std::size_t perf_number_count{ static_cast< std::size_t >( perf_value_t::render ) + 1 };
 	inline constexpr std::size_t perf_graph_count{ static_cast< std::size_t >( perf_value_t::count ) -
 	                                               perf_number_count };
 
-	// what the overlay's numbers show: one row, which the HUD's model binds
-	// as a list so they take one of its values.
+	// what the overlay's numbers show.
 	struct perf_row_t {
-		std::array< readout_axis_t, perf_number_count > m_numbers{ };  // in perf_value_t's order
+		std::array< readout_axis_t, perf_number_count > m_numbers{ };        // in perf_value_t's order
+		char                                            m_min_max[ 52 ]{ };  // "28 / 75"
 
 		bool m_to_screen{ };     // the input delay runs to the display, else to the present
 		bool m_render_known{ };  // the render time has a source
 	};
 
-	// the overlay's state: the rings and the text bound to the HUD's model.
-	// game thread only.
+	// the overlay's state: the rings and the texts its document reads. game thread only.
 	class Performance {
 	public:
 		// forgets every frame: the numbers read as missing until the next.
@@ -220,12 +214,11 @@ namespace p2sr::hud {
 
 		// one frame of seconds (ignored unless above 0): recorded, and once perf_refresh_seconds passed since the last
 		// refresh the shown numbers are worked out and formatted again; a shown graph gets its points again when a
-		// column was completed. with all, the hidden parts too (the HUD editor's preview). the values that changed.
-		std::uint32_t frame( float seconds, const perf_view_t& view, bool all = false ) noexcept;
+		// column was completed.
+		void frame( float seconds, const perf_view_t& view ) noexcept;
 
-		// the shown numbers and graphs now (an option changed); with all,
-		// the hidden ones too (the HUD editor's preview).
-		std::uint32_t refresh( const perf_view_t& view, bool all ) noexcept;
+		// the shown numbers and graphs now (an option changed).
+		void refresh( const perf_view_t& view ) noexcept;
 
 		// a frame's latency, from the one source behind p2sr_trace: its input delay to the display or to the present,
 		// or its render time. once a display time comes the input delay runs to the display; it falls back to the
@@ -235,16 +228,17 @@ namespace p2sr::hud {
 		// what the overlay shows; "" before it first showed.
 		const char* text( perf_value_t value ) const noexcept;
 
-		// a graph's bound text, for the HUD's model; null for a number.
-		char* graph( perf_value_t value ) noexcept;
+		// what its document reads: a graph's text, and the numbers with the latencies' sources.
+		using graph_text_t = char[ max_graph_columns + 1 ];
 
-		// the numbers whose width (readout_axis_t::m_fit) changed since
-		// the last call, as perf_bit( ) bits: each number's, and min's for
-		// the min / max pair, which fits as one text. then clears them.
-		std::uint32_t take_widths( ) noexcept;
+		graph_text_t& graph( perf_value_t value ) noexcept {
+			return m_graphs[ static_cast< std::size_t >( value ) - perf_number_count ];
+		}
 
-		// the numbers, their widths and the latencies' sources, for the
-		// HUD's model.
+		perf_row_t& row( ) noexcept {
+			return m_row;
+		}
+
 		const perf_row_t& row( ) const noexcept {
 			return m_row;
 		}
@@ -255,11 +249,8 @@ namespace p2sr::hud {
 		}
 
 	private:
-		std::uint32_t numbers( const perf_view_t& view, bool all, bool at_once ) noexcept;
-		std::uint32_t graphs( const perf_view_t& view, bool all ) noexcept;
-		std::uint32_t write_graph( perf_value_t value, const column_ring_t& columns, std::size_t shown,
-		                           graph_kind_t kind, float top ) noexcept;
-		void          fit( std::uint32_t changed, bool at_once ) noexcept;
+		void numbers( const perf_view_t& view ) noexcept;
+		void graphs( const perf_view_t& view ) noexcept;
 
 		readout_axis_t& number( perf_value_t value ) noexcept {
 			return m_row.m_numbers[ static_cast< std::size_t >( value ) ];
@@ -269,7 +260,7 @@ namespace p2sr::hud {
 		frame_ring_t m_frames;
 		GraphColumns m_columns;
 		double       m_since_refresh{ };
-		double       m_clock{ };  // the frames' seconds, for the widths' hold and the latencies
+		double       m_clock{ };  // the frames' seconds, for the latencies
 
 		// the latencies.
 		latency_ring_t m_delays;        // to the display while m_row.m_to_screen, else to the present
@@ -285,9 +276,32 @@ namespace p2sr::hud {
 
 		// what shows.
 		perf_row_t    m_row{ };
-		char          m_graphs[ perf_graph_count ][ max_graph_columns + 1 ]{ };
-		std::uint32_t m_widths{ };     // changed since take_widths( ), as perf_bit( ) bits
-		double        m_narrow_at{ };  // the next width due to narrow; 0 for none
+		graph_text_t  m_graphs[ perf_graph_count ]{ };
 		std::uint64_t m_formats{ };
+	};
+
+	class PerformanceElement : public HudElement< PerformanceElement > {
+	public:
+		PerformanceElement( );
+
+		// as shown.
+		const Performance& values( ) const noexcept {
+			return m_performance;
+		}
+
+	protected:
+		// the frames' latencies since the last call, max at most: those to time from now on, the input delay and the
+		// render time. with neither the source times nothing any more.
+		virtual std::size_t take_latencies( bool delay, bool render, latency_reading_t* out, std::size_t max );
+
+	private:
+		void comes_on( ) override;
+		void goes_off( ) override;
+		void update( const hud_frame_t& frame ) override;
+		void measure_latency( bool delay, bool render );
+
+		Performance m_performance;
+		perf_view_t m_view{ };
+		bool        m_measuring{ };  // the latencies' source was last told to time
 	};
 }

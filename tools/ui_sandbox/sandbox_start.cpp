@@ -125,10 +125,6 @@ namespace p2sr::sandbox {
 		// one screen: the first the options ask for, else the document.
 		if( m_options.m_hud )
 			start_hud( );
-		else if( m_options.m_fullgame ) {
-			if( !m_fullgame.start( ) )
-				std::printf( "the fullgame HUD element couldn't start\n" );
-		}
 		else if( m_options.m_menu )
 			start_menu( );
 		else if( m_options.m_mods )

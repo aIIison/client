@@ -8,7 +8,7 @@
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "hud_part.h"
+#include "hud/hud_status.h"
 #include "latency/frame_limiter.h"
 #include "loading/load_uncap.h"
 #include "loading_part.h"
@@ -373,7 +373,7 @@ namespace p2sr {
 		MenusPart& menus = m_client->menus( );
 
 		// the chip on the HUD.
-		m_client->hud( ).m_hud.set_badge( badge.m_text, badge.m_level );
+		m_client->get< hud::StatusElement >( ).set_badge( badge.m_text, badge.m_level );
 
 		// the tag on each screen.
 		menus.m_menu.set_badge( badge );

@@ -51,7 +51,8 @@ their own.
   never stops the others. Returns false only without a user data folder.
 - `void shutdown( )`: removes features in an explicit, commented order (features first, then
   the UI, then the store so queued writes land); safe to call twice. The destructor calls it.
-- Services: `events( )`, `config( )`, `store( )`, `ui( )`, and `game_state( )` (read-only).
+- Services: `events( )`, `config( )`, `store( )`, `ui( )`, and `game_state( )` (read-only); `services( )` is all of them
+  at once, for what adds itself.
 - Parts: `game( )`, `loading( )`, `settings( )`, `mods( )`, `run( )`, `tools( )`, `hud( )`, `menus( )`,
   `demos( )`, `coop( )` and `imports( )`, each the struct that owns its area's features
   (`src/core/client/x_part.h`). They and the helpers `client.h` marks as theirs are for

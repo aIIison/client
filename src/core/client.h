@@ -140,6 +140,9 @@ namespace p2sr {
 			return static_cast< component_t& >( components( ).at( component_t::entry( ) ) );
 		}
 
+		// what the components work with, and the parts that work like them.
+		services_t services( ) noexcept;
+
 		// a console command line through the engine bridge, as if typed into the console. game thread only; false
 		// before the engine is up.
 		bool run_command( const char* command );

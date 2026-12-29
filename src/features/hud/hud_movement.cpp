@@ -1,6 +1,5 @@
 #include "hud_movement.h"
 
-#include "hud_elements.h"
 #include "text.h"
 #include "vector_maths.h"
 
@@ -9,36 +8,6 @@
 #include <cstring>
 
 namespace p2sr::hud {
-	namespace {
-		// the movement stats: the jump's values in jump_t's order,
-		// then how they show, as the readouts do.
-		constexpr option_t jump_table[]{
-		    on( "gain", "Speed gain" ),
-		    on( "takeoff", "Takeoff speed" ),
-		    on( "distance", "Distance" ),
-		    on( "height", "Height" ),
-		    readout_title,
-		    readout_labels,
-		    readout_layout,
-		};
-
-		constexpr option_t sync_table[]{ readout_title };
-
-		// the sample the editor's preview shows before any jump.
-		constexpr jump_t       sample_jump{ 312.0f, 18.0f, 248.6f, 45.3f };
-		constexpr std::int32_t sample_sync{ 82 };
-
-		// a number read again, its width following: true when it reads differently.
-		bool read_number( readout_axis_t& shown, float value, bool known, std::size_t decimals, double now,
-		                  bool force ) noexcept {
-			if( !read_axis( shown, value, known, decimals, force ) )
-				return false;
-
-			fit_axis( shown, now, force );
-			return true;
-		}
-	}
-
 	std::int32_t sync_percent( const sync_t& sync ) noexcept {
 		if( sync.m_counted <= 0 )
 			return -1;
@@ -138,8 +107,8 @@ namespace p2sr::hud {
 		return sync_percent( shown_after ) != sync_percent( shown_before );
 	}
 
-	bool read_gain( readout_axis_t& shown, float gain, bool known, bool force ) noexcept {
-		if( !read_axis( shown, gain, known, 0, force ) )
+	bool read_gain( readout_axis_t& shown, float gain, bool known ) noexcept {
+		if( !read_axis( shown, gain, known, 0 ) )
 			return false;
 
 		// a gain gets its plus sign.
@@ -153,8 +122,8 @@ namespace p2sr::hud {
 		return true;
 	}
 
-	bool read_percent( readout_axis_t& shown, std::int32_t percent, bool force ) noexcept {
-		if( !read_axis( shown, static_cast< float >( percent ), percent >= 0, 0, force ) )
+	bool read_percent( readout_axis_t& shown, std::int32_t percent ) noexcept {
+		if( !read_axis( shown, static_cast< float >( percent ), percent >= 0, 0 ) )
 			return false;
 
 		if( shown.m_steps != no_reading ) {
@@ -163,107 +132,5 @@ namespace p2sr::hud {
 		}
 
 		return true;
-	}
-
-	bool show_movement( movement_view_t& view, const jump_t* jump, std::int32_t sync, bool force,
-	                    double now ) noexcept {
-		// before the first jump there is nothing to show.
-		const bool   known   = jump != nullptr;
-		const jump_t shown   = known ? *jump : jump_t{ };
-		bool         changed = false;
-
-		// the gain, and whether it is a gain or a loss.
-		readout_axis_t& gain = view.m_jump[ 0 ];
-		if( read_gain( gain, shown.m_gain, known, force ) ) {
-			changed          = true;
-			view.m_gain_up   = gain.m_steps > 0;
-			view.m_gain_down = gain.m_steps < 0 && gain.m_steps != no_reading;
-			fit_axis( gain, now, force );
-		}
-
-		// the speed in whole units, the distance and height to a tenth.
-		changed = read_number( view.m_jump[ 1 ], shown.m_takeoff_speed, known, 0, now, force ) || changed;
-		changed = read_number( view.m_jump[ 2 ], shown.m_distance, known, 1, now, force ) || changed;
-		changed = read_number( view.m_jump[ 3 ], shown.m_height, known, 1, now, force ) || changed;
-
-		if( read_percent( view.m_sync, sync, force ) ) {
-			changed = true;
-			fit_axis( view.m_sync, now, force );
-		}
-
-		// with a jump the values have their units.
-		if( known != view.m_jumped ) {
-			changed       = true;
-			view.m_jumped = known;
-		}
-
-		return changed;
-	}
-
-	const option_table_t jump_options{ jump_table, std::size( jump_table ) };
-	const option_table_t sync_options{ sync_table, std::size( sync_table ) };
-
-	// one row, so both elements take one of the model's values.
-	void Hud::bind_movement( model_binder_t& bind ) {
-		m_jumps.clear( );
-		m_movement      = { };
-		m_movement_live = false;
-
-		// the texts, the widths, then the marks.
-		const std::size_t jump = offsetof( movement_view_t, m_jump );
-		const ui_field_t  fields[]{
-            number_text( "gain", jump ),
-            number_text( "takeoff", jump + sizeof( readout_axis_t ) ),
-            number_text( "distance", jump + 2 * sizeof( readout_axis_t ) ),
-            number_text( "height", jump + 3 * sizeof( readout_axis_t ) ),
-            number_text( "sync", offsetof( movement_view_t, m_sync ) ),
-            number_width( "gain_width", jump ),
-            number_width( "takeoff_width", jump + sizeof( readout_axis_t ) ),
-            number_width( "distance_width", jump + 2 * sizeof( readout_axis_t ) ),
-            number_width( "height_width", jump + 3 * sizeof( readout_axis_t ) ),
-            number_width( "sync_width", offsetof( movement_view_t, m_sync ) ),
-            { "gain_up", ui_value_t::toggle, offsetof( movement_view_t, m_gain_up ), 0 },
-            { "gain_down", ui_value_t::toggle, offsetof( movement_view_t, m_gain_down ), 0 },
-            { "jumped", ui_value_t::toggle, offsetof( movement_view_t, m_jumped ), 0 },
-        };
-		static_assert( jump_value_count == 4, "a field per jump value" );
-		bind.list( "movement", fields, &m_movement, m_movement_rows );
-	}
-
-	void Hud::push_movement( bool force, bool sample ) {
-		const jump_t* jump = nullptr;
-		std::int32_t  sync = sync_percent( m_jumps.sync( ) );
-
-		// the last jump, or the editor's sample before any.
-		if( m_jumps.landed( ) )
-			jump = &m_jumps.last( );
-		else if( sample ) {
-			jump = &sample_jump;
-			sync = sample_sync;
-		}
-
-		if( show_movement( m_movement, jump, sync, force, m_clock ) ) {
-			push( "movement" );
-			m_widths_moved = true;
-		}
-	}
-
-	void Hud::update_movement( const player_state_t& player, std::int32_t tick ) {
-		// nothing at all unless an element shows (in Practice: the practice
-		// layout alone shows them); they start afresh each time they come on.
-		const bool shown = m_practice_mode && ( element_shown( jump_element ) || element_shown( sync_element ) );
-		if( !shown ) {
-			m_movement_live = false;
-			return;
-		}
-
-		const bool start = !m_movement_live;
-		if( start )
-			m_jumps.clear( );
-
-		m_movement_live = true;
-
-		if( m_jumps.sample( player, tick ) || start )
-			push_movement( start, false );
 	}
 }

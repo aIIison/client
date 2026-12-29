@@ -1,12 +1,13 @@
 #include "subtitles.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
 #include "files.h"
-#include "text.h"
+#include "subtitle_hud.h"
 
 #include <algorithm>
 #include <array>
-#include <cstdio>
 #include <filesystem>
 
 namespace p2sr::subtitles {
@@ -36,73 +37,90 @@ namespace p2sr::subtitles {
 		}
 	}
 
-	Subtitles::~Subtitles( ) {
-		remove( );
+	Subtitles::Subtitles( )
+	    : Feature{ "karaoke_subtitles",
+	               "show who is speaking on the HUD, each word of the subtitle filling as it is spoken, in place of the "
+	               "game's own" } {
+		row( "Practice", "Karaoke subtitles",
+		     "Each word fills as it's spoken. Shows in place of the game's subtitles." );
+		off_by_default( );
+		practice_only( );
+
+		goes_in( stage_t::hud );
+		needs< SubtitleHud >( );
 	}
 
-	bool Subtitles::install( const subtitle_sources_t& sources ) {
-		remove( );
-		m_sources = sources;
+	void Subtitles::install( ) {
+		if( !get< SubtitleHud >( ).joined( ) ) {
+			fail( "it needs the HUD, which couldn't start" );
+			return;
+		}
 
-		Events&    events = *m_sources.m_events;
-		const bool added  = events.add_listener< map_loaded_event_t >( member_callback< &Subtitles::on_map >, this ) &&
-		                   events.add_listener< frame_event_t >( member_callback< &Subtitles::on_frame >, this );
-		if( !added )
-			remove( );
-
-		return added;
+		listen< &Subtitles::on_map >( );
+		listen< &Subtitles::on_frame >( );
 	}
 
 	void Subtitles::remove( ) {
-		if( !m_sources.m_events )
-			return;
-
-		set_enabled( false );
-		m_sources.m_events->remove_listeners( this );
-		m_sources = { };
+		if( on( ) )
+			set_enabled( false );
 	}
 
 	void Subtitles::set_enabled( bool enabled ) {
-		if( enabled == m_enabled || !m_sources.m_events )
-			return;
+		Captions& captions = game( ).captions( );
 
-		m_enabled = enabled;
-		if( m_enabled ) {
+		if( enabled ) {
 			read_texts( );
+			captions.listen( member_callback< &Subtitles::on_caption >, this );
 			return;
 		}
+
+		captions.listen( nullptr, nullptr );
 
 		// the lines point into the times, so they go first.
 		m_waiting.clear( );
 		m_lines.clear( );
-		m_sources.m_hud->show( nullptr, 0 );
+		get< SubtitleHud >( ).show( nullptr, 0 );
 
 		m_language.clear( );
 		m_texts.clear( );
 		m_times.clear( );
 	}
 
+	std::string Subtitles::game_root( ) const {
+		return Client::game_root( );
+	}
+
+	std::string Subtitles::language( ) const {
+		char language[ 32 ];
+		game( ).captions( ).language( language, sizeof( language ) );
+
+		return language;
+	}
+
+	std::string Subtitles::times_file( ) const {
+		return client( ).ui_folder( ) + "/screens/hud/subtitle_times.txt";
+	}
+
 	// the player can choose another language in the game's menu, so every map asks again.
 	void Subtitles::read_texts( ) {
-		std::array< char, 32 > language{ };
-		m_sources.m_language( m_sources.m_context, language.data( ), language.size( ) );
-		if( !language[ 0 ] || m_language == language.data( ) )
+		const std::string now = language( );
+		if( now.empty( ) || now == m_language )
 			return;
 
 		m_lines.clear( );
 		m_texts.clear( );
 		m_times.clear( );
 
-		m_language = language.data( );
-		read_language( m_sources.m_game_root( ), m_language, m_texts );
+		m_language = now;
+		read_language( game_root( ), m_language, m_texts );
 
 		std::string times;
-		if( m_language == timed_language && read_file( m_sources.m_times_file, times ) )
+		if( m_language == timed_language && read_file( times_file( ), times ) )
 			m_times.read( times );
 	}
 
 	bool Subtitles::on_caption( const caption_t& caption ) {
-		if( !m_enabled || !m_sources.m_hud->wanted( ) || m_texts.size( ) == 0 )
+		if( m_texts.size( ) == 0 || !get< SubtitleHud >( ).in_layout( ) )
 			return false;
 
 		// the others are the game's descriptions of sounds, such as a door's. they would show behind the lines.
@@ -113,15 +131,12 @@ namespace p2sr::subtitles {
 	}
 
 	void Subtitles::on_map( const map_loaded_event_t& ) {
-		if( !m_enabled )
-			return;
-
 		m_lines.clear( );
 		read_texts( );
 	}
 
 	void Subtitles::on_frame( const frame_event_t& event ) {
-		if( !m_enabled || ( m_waiting.empty( ) && m_lines.empty( ) ) )
+		if( m_waiting.empty( ) && m_lines.empty( ) )
 			return;
 
 		const std::int32_t tick     = event.m_state->m_tick;
@@ -187,14 +202,17 @@ namespace p2sr::subtitles {
 				view.m_at = line.m_spoken.at( static_cast< float >( tick - line.m_start ) * interval );
 		}
 
-		m_sources.m_hud->show( views.data( ), count );
+		get< SubtitleHud >( ).show( views.data( ), count );
 	}
 
-	void Subtitles::status( char* buffer, std::size_t size ) const {
+	std::string Subtitles::status( ) const {
+		if( !on( ) )
+			return "karaoke subtitles: off";
+
 		if( m_language.empty( ) )
-			copy_text( buffer, size, "nothing read yet" );
-		else
-			std::snprintf( buffer, size, "%zu texts (%s), %zu with word times, %u lines so far", m_texts.size( ),
-			               m_language.c_str( ), m_times.size( ), m_count );
+			return "karaoke subtitles: nothing read yet";
+
+		return "karaoke subtitles: " + std::to_string( m_texts.size( ) ) + " texts (" + m_language + "), " +
+		       std::to_string( m_times.size( ) ) + " with word times, " + std::to_string( m_count ) + " lines so far";
 	}
 }

@@ -89,9 +89,6 @@ namespace p2sr {
 		// the WR plays up to a point, then the player has the controls
 		takeover,
 
-		// subtitles: the game's subtitles on the HUD, each word filling as it is spoken
-		karaoke_subtitles,
-
 		count
 	};
 
@@ -215,9 +212,6 @@ namespace p2sr {
 	      "savestates",
 	      run_status_t::practice_only, feature_group_t::practice },
 	    { "takeover", 1, 1, "play the WR in your own view up to a point of it, then hand you the controls",
-	      run_status_t::practice_only, feature_group_t::practice },
-	    { "karaoke_subtitles", 0, 1,
-	      "show who is speaking on the HUD, each word of the subtitle filling as it is spoken, in place of the game's own",
 	      run_status_t::practice_only, feature_group_t::practice },
 	};
 

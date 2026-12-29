@@ -81,6 +81,10 @@ namespace p2sr {
 		return *m_components;
 	}
 
+	services_t Client::services( ) noexcept {
+		return { &events( ), &config( ), &store( ), &ui( ), &game( ).m_engine, this };
+	}
+
 	// -- the start --
 
 	bool Client::startup( const startup_t& startup ) {
@@ -606,7 +610,6 @@ namespace p2sr {
 		run( ).m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
 		run( ).m_restart.set_auto( feature_active( feature_t::auto_restart ) );
 		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
-		hud( ).enable_subtitles( feature_active( feature_t::karaoke_subtitles ) );
 		demos( ).m_demo_stamps.content_hud_changed( );
 		demos( ).m_demo_stamps.state_changed( );
 

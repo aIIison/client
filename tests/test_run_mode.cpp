@@ -9,7 +9,8 @@
 #include "events.h"
 #include "fake_command.h"
 #include "feature_table.h"
-#include "hud/hud.h"
+#include "hud/hud_status.h"
+#include "hud_test_support.h"
 #include "latency/frame_limiter.h"
 #include "menus/screen_shared.h"
 #include "run/run_mode.h"
@@ -878,38 +879,46 @@ namespace p2sr::tests {
 			       run == "[p2sr] run mode\n[p2sr]   badge: Run is legal\n";
 		}
 
+		// what the HUD chip pushes for a badge.
+		std::uint64_t badge_pushes( hud_world_t& world, const char* text, badge_level_t level ) {
+			auto&               status = world.get< hud::StatusElement >( );
+			const std::uint64_t before = status.pushes( );
+
+			status.set_badge( text, level );
+			world.frame( );
+
+			return status.pushes( ) - before;
+		}
+
 		// the HUD chip pushes the badge only when it changes.
 		bool test_hud_badge( ) {
-			Ui       ui;
-			hud::Hud hud;
+			hud_world_t world;
 
-			if( !hud.install(
-			        { &ui, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } ) )
+			if( !world.start( ) )
 				return false;
 
-			// the same badge twice pushes once.
-			const std::uint64_t before = hud.pushes( );
-			hud.set_badge( "Run is legal", run_mode::badge_level_t::legal );
-			hud.set_badge( "Run is legal", run_mode::badge_level_t::legal );
-			const bool once = hud.pushes( ) == before + 2 &&
-			                  std::strcmp( hud.status_text( ), "Run is legal" ) == 0;
+			auto& status             = world.get< hud::StatusElement >( );
+			world.m_state.m_map[ 0 ] = 'x';
+
+			// the same badge twice pushes its text and level once.
+			const bool once = badge_pushes( world, "Run is legal", badge_level_t::legal ) > 0 &&
+			                  badge_pushes( world, "Run is legal", badge_level_t::legal ) == 0 &&
+			                  std::strcmp( status.text( ), "Run is legal" ) == 0;
+
 			// another one pushes again.
-			hud.set_badge( "Practice", run_mode::badge_level_t::practice );
-			const bool changed  = hud.pushes( ) == before + 4 && std::strcmp( hud.status_text( ), "Practice" ) == 0;
-			const bool practice = std::strcmp( hud.status_level( ), "practice" ) == 0;
+			const bool changed = badge_pushes( world, "Practice", badge_level_t::practice ) == 2 &&
+			                     std::strcmp( status.text( ), "Practice" ) == 0;
 
 			// every level reaches the chip as the class every badge takes.
 			bool levels = true;
 
 			for( const badge_level_t level : { badge_level_t::legal, badge_level_t::unverified,
 			                                   badge_level_t::not_legal, badge_level_t::practice } ) {
-				hud.set_badge( "Run", level );
-				levels = levels && std::strcmp( hud.status_level( ), level_class( level ) ) == 0;
+				badge_pushes( world, "Run", level );
+				levels = levels && std::strcmp( status.level( ), level_class( level ) ) == 0;
 			}
 
-			hud.remove( );
-
-			return once && changed && practice && levels;
+			return once && changed && levels;
 		}
 
 		// a screen's run badge carries its level's class for the template (theme/run_badge.rml), and says it changed

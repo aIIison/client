@@ -1,7 +1,7 @@
 #include "bridge/captions.h"
 #include "events.h"
 #include "files.h"
-#include "hud/hud.h"
+#include "hud_test_support.h"
 #include "subtitles/subtitle_hud.h"
 #include "subtitles/subtitle_text.h"
 #include "subtitles/subtitles.h"
@@ -178,20 +178,35 @@ namespace p2sr::tests {
 
 		// -- the feature --
 
+		// the feature with the texts of a folder of the test's.
+		class FedSubtitles : public subtitles::Subtitles {
+		public:
+			std::string m_folder;
+			std::string m_language{ "english" };
+
+		private:
+			std::string game_root( ) const override {
+				return m_folder;
+			}
+
+			std::string language( ) const override {
+				return m_language;
+			}
+
+			std::string times_file( ) const override {
+				return m_folder + "/times.txt";
+			}
+		};
+
 		// a game with three lines, the client's times for two of them, and frames at the game's ticks.
 		struct rig_t {
-			TempFolder       m_folder{ "subtitles" };
-			Ui               m_ui;
-			Events           m_events;
-			hud::HudRegistry m_registry;
-
-			subtitles::SubtitleHud m_hud;
-			subtitles::Subtitles   m_subtitles;
-
-			std::string  m_language{ "english" };
+			TempFolder   m_folder{ "subtitles" };
+			Client       m_client;
+			FedHud       m_hud;
+			FedSubtitles m_subtitles;
 			game_state_t m_state{ };
 
-			static inline std::string s_game_root;
+			subtitles::SubtitleHud& m_element{ m_client.get< subtitles::SubtitleHud >( ) };
 
 			rig_t( ) {
 				write( "portal2", "english",
@@ -202,36 +217,28 @@ namespace p2sr::tests {
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
 			}
 
+			~rig_t( ) {
+				m_subtitles.switch_to( false );
+				m_element.remove( );
+			}
+
 			void write( const char* folder, const char* language, const texts_t& texts ) {
 				const std::string resource = m_folder.file( folder ) + "/resource";
 				std::filesystem::create_directories( std::filesystem::u8path( resource ) );
 				write_file( resource + "/subtitles_" + language + ".dat", compiled( texts ) );
 			}
 
-			static std::string game_root( ) {
-				return s_game_root;
-			}
-
-			static void language( void* context, char* out, std::size_t size ) {
-				copy_text( out, size, static_cast< const rig_t* >( context )->m_language );
-			}
-
-			bool install( hud::layout_id_t layout = hud::layout_id_t::practice ) {
-				s_game_root = m_folder.path( );
-				m_registry.install( m_ui, nullptr );
-				m_registry.select( layout, 0.0, false );
-
-				subtitles::subtitle_sources_t sources{ };
-				sources.m_events     = &m_events;
-				sources.m_hud        = &m_hud;
-				sources.m_game_root  = &game_root;
-				sources.m_times_file = m_folder.file( "times.txt" );
-				sources.m_language   = &language;
-				sources.m_context    = this;
-				if( !m_hud.install( m_ui, m_registry ) || !m_subtitles.install( sources ) )
+			bool install( run_mode_t mode = run_mode_t::practice ) {
+				if( !m_hud.install( m_client.services( ), nullptr ) || !m_element.join( m_client.ui( ), m_hud ) )
 					return false;
 
-				m_subtitles.set_enabled( true );
+				m_client.events( ).dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
+
+				m_subtitles.m_folder = m_folder.path( );
+				m_subtitles.use( m_client.services( ) );
+				m_subtitles.install( );
+				m_subtitles.switch_to( true );
+
 				return true;
 			}
 
@@ -242,8 +249,8 @@ namespace p2sr::tests {
 			// what is on screen at a tick: each line's text up to the word being said, and how much of it is.
 			std::string frame( std::int32_t tick ) {
 				m_state.m_tick = tick;
-				m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
-				return m_hud.shown_text( );
+				m_client.events( ).dispatch( frame_event_t{ 0, 0.0f, &m_state } );
+				return m_element.shown_text( );
 			}
 		};
 
@@ -296,28 +303,28 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			rig.m_language = "german";
-			rig.m_events.dispatch( map_loaded_event_t{ } );
+			rig.m_subtitles.m_language = "german";
+			rig.m_client.events( ).dispatch( map_loaded_event_t{ } );
 			if( !rig.say( "glados.a" ) || rig.frame( 10 ) != "eins zwei" )
 				return false;
 
-			rig.m_language = "french";
-			rig.m_events.dispatch( map_loaded_event_t{ } );
+			rig.m_subtitles.m_language = "french";
+			rig.m_client.events( ).dispatch( map_loaded_event_t{ } );
 			return !rig.say( "glados.a" );
 		}
 
 		// off, and in a layout that doesn't show it, the game's own subtitles stay.
 		bool test_off( ) {
 			rig_t other_layout;
-			if( !other_layout.install( hud::layout_id_t::challenge_mode ) || other_layout.say( "glados.a" ) )
+			if( !other_layout.install( run_mode_t::run ) || other_layout.say( "glados.a" ) )
 				return false;
 
 			rig_t rig;
 			if( !rig.install( ) || !rig.say( "glados.a" ) || rig.frame( 10 ).empty( ) )
 				return false;
 
-			rig.m_subtitles.set_enabled( false );
-			return rig.m_hud.shown_text( ).empty( ) && !rig.say( "glados.a" ) && rig.frame( 20 ).empty( );
+			rig.m_subtitles.switch_to( false );
+			return rig.m_element.shown_text( ).empty( ) && !rig.say( "glados.a" ) && rig.frame( 20 ).empty( );
 		}
 
 		constexpr test_t tests[]{

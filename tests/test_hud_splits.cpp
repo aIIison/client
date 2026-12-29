@@ -1,11 +1,15 @@
 #include "tests.h"
 
-#include "coop/coop_link.h"
 #include "bridge/coop_logic.h"
+#include "client/coop_part.h"
+#include "client/run_part.h"
+#include "client/tools_part.h"
+#include "coop/coop_link.h"
 #include "events.h"
 #include "game_state.h"
-#include "hud/hud.h"
+#include "hud/hud_inputs.h"
 #include "hud/hud_layout.h"
+#include "hud/hud_timer.h"
 #include "store.h"
 #include "hud_test_support.h"
 #include "test_support.h"
@@ -25,21 +29,16 @@ namespace p2sr::tests {
 	namespace {
 		// a coop host with its own PB (9.41) and a guest whose PB setting says 10.00, both on the HUD.
 		// partner is what the guest runs; with_link false is a coop link that couldn't start.
-		struct partner_rig_t {
+		struct partner_rig_t : hud_world_t {
 			TempFolder     m_folder{ "hud_partner" };
-			Events         m_events;
-			Store          m_store;
-			Ui             m_ui;
-			timer::Timer   m_timer;
-			coop::Link     m_link;
-			hud::Hud       m_hud;
-			game_state_t   m_state{ };
-			std::uint64_t  m_frame{ };
+			Store&         m_store{ m_client.store( ) };
+			timer::Timer&  m_timer{ m_client.run( ).m_timer };
+			coop::Link&    m_link{ m_client.coop( ).m_coop_link };
 			coop_partner_t m_partner{ coop_partner_t::p2sr };
 			std::string    m_setting;
 
 			~partner_rig_t( ) {
-				m_hud.remove( );
+				stop( );
 				m_link.remove( );
 				m_timer.remove( );
 				m_store.close( );
@@ -86,14 +85,8 @@ namespace p2sr::tests {
 				link.m_set_setting     = []( void*, const char*, const char* ) { return true; };
 				link.m_partner_setting = partner_setting;
 
-				hud::hud_sources_t sources{ };
-				sources.m_ui     = &m_ui;
-				sources.m_events = &m_events;
-				sources.m_timer  = &m_timer;
-
-				sources.m_link = with_link ? &m_link : nullptr;
-				if( !m_timer.install( { &m_events, &m_store, nullptr } ) || !m_link.install( link ) ||
-				    !m_hud.install( sources ) )
+				if( !m_timer.install( { &m_events, &m_store, nullptr } ) || ( with_link && !m_link.install( link ) ) ||
+				    !hud_world_t::start( ) )
 					return false;
 
 				m_state.m_interval_per_tick = default_interval_per_tick;
@@ -110,7 +103,7 @@ namespace p2sr::tests {
 
 			void frame( std::int32_t tick ) {
 				m_state.m_tick = tick;
-				m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
+				hud_world_t::frame( );
 			}
 
 			// a run to Button: Entry at 1.92, Button at 4.87, a frame after each.
@@ -135,24 +128,25 @@ namespace p2sr::tests {
 
 			rig.run( );
 
-			const hud::split_row_t* rows = rig.m_hud.splits( );
+			const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
+			const hud::split_row_t*  rows  = timer.splits( );
 
-			const bool splits = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 &&
+			const bool splits = timer.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 &&
 			                    rows[ 0 ].m_partner && std::strcmp( rows[ 0 ].m_partner_delta, "+0.08" ) == 0 &&
 			                    rows[ 0 ].m_partner_behind && !rows[ 0 ].m_partner_ahead && rows[ 1 ].m_partner &&
 			                    std::strcmp( rows[ 1 ].m_partner_delta, "-0.47" ) == 0 && rows[ 1 ].m_partner_ahead &&
 			                    !rows[ 2 ].m_partner && rows[ 2 ].m_partner_delta[ 0 ] == '\0';
-			const bool pace = std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0 &&
-			                  std::strcmp( rig.m_hud.partner_delta_text( ), "-0.47" ) == 0;
+			const bool pace = std::strcmp( timer.delta_text( ), "-0.15" ) == 0 &&
+			                  std::strcmp( timer.partner_delta_text( ), "-0.47" ) == 0;
 
 			// an unchanged frame pushes only the time.
-			const std::uint64_t before = rig.m_hud.pushes( );
+			const std::uint64_t before = rig.pushes( );
 			rig.frame( 1293 );
 
-			const bool idle = rig.m_hud.pushes( ) == before + 1;
+			const bool idle = rig.pushes( ) == before + 1;
 			if( !( splits && pace && idle ) )
 				std::printf( "  splits=%d pace=%d idle=%d partner=%s/%s pace=%s\n", splits, pace, idle,
-				             rows[ 0 ].m_partner_delta, rows[ 1 ].m_partner_delta, rig.m_hud.partner_delta_text( ) );
+				             rows[ 0 ].m_partner_delta, rows[ 1 ].m_partner_delta, timer.partner_delta_text( ) );
 
 			return splits && pace && idle;
 		}
@@ -171,13 +165,15 @@ namespace p2sr::tests {
 			stock.run( );
 			alone.run( );
 
-			bool none = stock.m_hud.partner_delta_text( )[ 0 ] == '\0' &&
-			            alone.m_hud.partner_delta_text( )[ 0 ] == '\0';
+			const hud::TimerElement& with    = stock.get< hud::TimerElement >( );
+			const hud::TimerElement& without = alone.get< hud::TimerElement >( );
 
-			for( std::size_t index = 0; index < stock.m_hud.split_count( ); ++index )
-				none = none && !stock.m_hud.splits( )[ index ].m_partner;
+			bool none = with.partner_delta_text( )[ 0 ] == '\0' && without.partner_delta_text( )[ 0 ] == '\0';
 
-			return none && stock.m_hud.split_count( ) == 3 && stock.m_hud.pushes( ) == alone.m_hud.pushes( );
+			for( std::size_t index = 0; index < with.split_count( ); ++index )
+				none = none && !with.splits( )[ index ].m_partner;
+
+			return none && with.split_count( ) == 3 && stock.pushes( ) == alone.pushes( );
 		}
 
 		// a challenge mode demo shows that HUD although playback doesn't report the mode: time, splits
@@ -195,70 +191,63 @@ namespace p2sr::tests {
 			const bool    armed = rig.m_timer.watch( "mp_coop_doors" ) &&
 			                   rig.m_timer.set_watched_run( { 0, 560, splits, 3 } );
 			rig.frame( 2000 );
-			char       line[ 128 ];
-			const bool layout = rig.m_hud.layout( ) == hud::layout_id_t::challenge_mode &&
-			                    std::strcmp( rig.m_hud.time_text( ), "0.00" ) == 0;
+
+			const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
+			char                     line[ 128 ];
+			const bool               layout = rig.m_hud.layout( ) == hud::layout_id_t::challenge_mode &&
+			                    std::strcmp( timer.time_text( ), "0.00" ) == 0;
 
 			rig.frame( 2110 );
-			rig.m_hud.format_splits( line, sizeof( line ) );
-			const bool entry = std::strcmp( rig.m_hud.time_text( ), "1.83" ) == 0 &&
-			                   std::strcmp( rig.m_hud.delta_text( ), "-0.13" ) == 0 &&
+			timer.format_splits( line, sizeof( line ) );
+			const bool entry = std::strcmp( timer.time_text( ), "1.83" ) == 0 &&
+			                   std::strcmp( timer.delta_text( ), "-0.13" ) == 0 &&
 			                   std::strcmp( line, "Entry x, Button -*, Exit -" ) == 0 &&
-			                   std::strcmp( rig.m_hud.splits( )[ 0 ].m_delta, "-0.13" ) == 0;
+			                   std::strcmp( timer.splits( )[ 0 ].m_delta, "-0.13" ) == 0;
 
 			rig.frame( 2600 );
-			rig.m_hud.format_splits( line, sizeof( line ) );
-			const bool finished = std::strcmp( rig.m_hud.time_text( ), "9.33" ) == 0 &&
-			                      std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
-			                      compares( rig.m_hud, "PB", "9.41" ) &&
+			timer.format_splits( line, sizeof( line ) );
+			const bool finished = std::strcmp( timer.time_text( ), "9.33" ) == 0 &&
+			                      std::strcmp( timer.delta_text( ), "-0.08" ) == 0 &&
+			                      compares( timer, "PB", "9.41" ) &&
 			                      std::strcmp( line, "Entry x, Button x, Exit x" ) == 0;
 
 			// a seek back loads the map again; its level start keeps the run.
 			rig.m_events.dispatch( level_start_event_t{ "mp_coop_doors", 2050 } );
 			rig.frame( 2050 );
-			rig.m_hud.format_splits( line, sizeof( line ) );
+			timer.format_splits( line, sizeof( line ) );
 
-			const bool rewound = std::strcmp( rig.m_hud.time_text( ), "0.83" ) == 0 &&
+			const bool rewound = std::strcmp( timer.time_text( ), "0.83" ) == 0 &&
 			                     std::strcmp( line, "Entry -*, Button -, Exit -" ) == 0;
 			if( !( armed && layout && entry && finished && rewound ) )
 				std::printf(
 				    "  armed=%d layout=%d entry=%d finished=%d rewound=%d time=%s delta=%s comparison=%s splits=%s\n",
-				    armed, layout, entry, finished, rewound, rig.m_hud.time_text( ), rig.m_hud.delta_text( ),
-				    rig.m_hud.comparison_text( ), line );
+				    armed, layout, entry, finished, rewound, timer.time_text( ), timer.delta_text( ),
+				    timer.comparison_text( ), line );
 
 			return armed && layout && entry && finished && rewound;
 		}
 
 		// a chamber's split triggers on the HUD, with no PB: the timer,
 		// the matcher holding the loaded map's set, and the HUD.
-		struct route_rig_t {
-			Events            m_events;
-			Ui                m_ui;
-			timer::Timer      m_timer;
-			triggers::Matcher m_matcher;
-			hud::Hud          m_hud;
-			game_state_t      m_state{ };
-			std::uint64_t     m_frame{ };
-			std::int32_t      m_tick{ 1000 };
+		struct route_rig_t : hud_world_t {
+			timer::Timer&            m_timer{ m_client.run( ).m_timer };
+			triggers::Matcher&       m_matcher{ m_client.tools( ).m_triggers };
+			const hud::TimerElement& m_element{ get< hud::TimerElement >( ) };
+			std::int32_t             m_tick{ 1000 };
 
 			~route_rig_t( ) {
-				m_hud.remove( );
+				stop( );
 				m_timer.remove( );
 			}
 
 			// store: where the PB comes from; none, no comparison.
 			bool start( Store* store = nullptr ) {
-				hud::hud_sources_t sources{ };
-				sources.m_ui                = &m_ui;
-				sources.m_events            = &m_events;
-				sources.m_timer             = &m_timer;
-				sources.m_triggers          = &m_matcher;
 				m_state.m_interval_per_tick = default_interval_per_tick;
 				m_state.m_challenge_mode    = true;
 				timer::timer_sources_t timer{ &m_events, store, nullptr };
 				timer.m_triggers = &m_matcher;
 
-				return m_timer.install( timer ) && m_hud.install( sources );
+				return m_timer.install( timer ) && hud_world_t::start( );
 			}
 
 			// a map loads with this set (none: nullptr) and its level starts.
@@ -275,13 +264,13 @@ namespace p2sr::tests {
 
 			void frame( ) {
 				m_state.m_tick = ++m_tick;
-				m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
+				hud_world_t::frame( );
 			}
 
-			// the panel as "Entry x, Button -*, Exit -" (Hud::format_splits).
+			// the panel as "Entry x, Button -*, Exit -" (TimerElement::format_splits).
 			std::string rows( ) const {
 				char line[ 256 ];
-				m_hud.format_splits( line, sizeof( line ) );
+				m_element.format_splits( line, sizeof( line ) );
 
 				return line;
 			}
@@ -336,7 +325,7 @@ namespace p2sr::tests {
 			const triggers::trigger_set_t next  = route_set( { "Gate" } );
 			const bool                    moved = rig.load( "sp_next", &next ) && rig.rows( ) == "Gate -";
 
-			const bool bare = rig.load( "sp_bare", nullptr ) && rig.m_hud.split_count( ) == 0;
+			const bool bare = rig.load( "sp_bare", nullptr ) && rig.m_element.split_count( ) == 0;
 			if( !( loaded && started && hit && restarted && moved && bare ) )
 				std::printf( "  loaded=%d started=%d hit=%d restarted=%d moved=%d bare=%d rows=%s\n", loaded, started,
 				             hit, restarted, moved, bare, rig.rows( ).c_str( ) );
@@ -365,7 +354,7 @@ namespace p2sr::tests {
 				return view.m_shown && view.m_reached == reached && std::strcmp( view.m_text, text ) == 0;
 			};
 
-			const hud::split_row_t& ground = rig.m_hud.splits( )[ 0 ];
+			const hud::split_row_t& ground = rig.m_element.splits( )[ 0 ];
 
 			const bool first = rig.rows( ) == "Ground -*, Portal -" && pill( ground.m_blue, false, "\xE2\x80\x94" ) &&
 			                   pill( ground.m_orange, true, "\xE2\x80\x94" );
@@ -374,7 +363,7 @@ namespace p2sr::tests {
 
 			const bool both = rig.rows( ) == "Ground x, Portal -*" && pill( ground.m_blue, true, "\xE2\x80\x94" ) &&
 			                  pill( ground.m_orange, true, "\xE2\x80\x94" ) &&
-			                  !rig.m_hud.splits( )[ 1 ].m_blue.m_shown && !rig.m_hud.splits( )[ 1 ].m_orange.m_shown;
+			                  !rig.m_element.splits( )[ 1 ].m_blue.m_shown && !rig.m_element.splits( )[ 1 ].m_orange.m_shown;
 			if( !( loaded && first && both ) )
 				std::printf( "  loaded=%d first=%d both=%d rows=%s blue=%s orange=%s\n", loaded, first, both,
 				             rig.rows( ).c_str( ), ground.m_blue.m_text, ground.m_orange.m_text );
@@ -456,11 +445,11 @@ namespace p2sr::tests {
 				                 "Exit Blue", "Exit Orange", "End Trigger Blue", "End Trigger Orange" } );
 				const bool              loaded = rig.load( "sp_route", &chamber );
 				const std::string       before = rig.rows( );
-				const hud::split_row_t& first  = rig.m_hud.splits( )[ 0 ];
+				const hud::split_row_t& first  = rig.m_element.splits( )[ 0 ];
 				const bool              ahead  = loaded && before == "Ground -, Exit -" && first.m_target &&
 				                   std::strcmp( first.m_time, "2.00" ) == 0 && first.m_delta[ 0 ] == '\0' &&
-				                   rig.m_hud.splits( )[ 1 ].m_target &&
-				                   std::strcmp( rig.m_hud.splits( )[ 1 ].m_time, "8.66" ) == 0;
+				                   rig.m_element.splits( )[ 1 ].m_target &&
+				                   std::strcmp( rig.m_element.splits( )[ 1 ].m_time, "8.66" ) == 0;
 
 				const std::int32_t start = rig.m_tick;
 				rig.m_events.dispatch( cm_timer_start_event_t{ start } );
@@ -468,7 +457,7 @@ namespace p2sr::tests {
 				rig.m_timer.split( "Ground Orange", start + 130 );
 				rig.m_timer.split( "Button Stick Blue", start + 200 );
 				rig.frame( );
-				const hud::split_row_t& stick = rig.m_hud.splits( )[ 1 ];
+				const hud::split_row_t& stick = rig.m_element.splits( )[ 1 ];
 
 				const bool reached = rig.rows( ) == "Ground x, Button Stick -*, Exit -" && !first.m_target &&
 				                     std::strcmp( first.m_time, "2.16" ) == 0 &&
@@ -477,7 +466,7 @@ namespace p2sr::tests {
 				                     std::strcmp( first.m_orange.m_text, "+0.16" ) == 0 && !stick.m_target &&
 				                     std::strcmp( stick.m_time, "\xE2\x80\x94" ) == 0 && stick.m_delta[ 0 ] == '\0' &&
 				                     stick.m_blue.m_reached && !stick.m_orange.m_reached &&
-				                     rig.m_hud.splits( )[ 2 ].m_target;
+				                     rig.m_element.splits( )[ 2 ].m_target;
 
 				passed = ahead && reached;
 				if( !passed )
@@ -527,114 +516,122 @@ namespace p2sr::tests {
 			return set;
 		}
 
-		// one frame at that tick, the player as CoopGuest::players hands it over.
-		void guest_frame( Events& events, ClientButtons& buttons, game_state_t& state, std::int32_t tick ) {
-			state.m_tick                  = tick;
-			state.m_player.m_known        = true;
-			state.m_player.m_buttons      = buttons.held( 0 );
-			state.m_player.m_buttons_seen = buttons.take_seen( 0 );
+		// a coop guest's HUD, with the PB above and the buttons its own commands press.
+		struct guest_rig_t : hud_world_t {
+			TempFolder               m_folder{ "hud_guest" };
+			Store&                   m_store{ m_client.store( ) };
+			timer::Timer&            m_timer{ m_client.run( ).m_timer };
+			triggers::Matcher&       m_matcher{ m_client.tools( ).m_triggers };
+			const hud::TimerElement& m_element{ get< hud::TimerElement >( ) };
+			ClientButtons            m_buttons;
 
-			// every frame has its own number, taken from the tick.
-			events.dispatch( frame_event_t{ static_cast< std::uint64_t >( tick ), 1.0f / 60.0f, &state } );
-		}
+			~guest_rig_t( ) {
+				stop( );
+				m_matcher.remove( );
+				m_timer.remove( );
+				m_store.close( );
+			}
+
+			bool start( ) {
+				if( !m_store.open( m_folder.path( ) ) || !record_guest_pb( m_store, m_folder ) )
+					return false;
+
+				if( !m_timer.install( { &m_events, &m_store, nullptr } ) ||
+				    !m_matcher.install( m_events, triggers::timer_listener( m_timer ) ) ||
+				    !m_matcher.set( guest_trigger_set( ), true, "cm" ) || !hud_world_t::start( ) )
+					return false;
+
+				m_state.m_interval_per_tick = default_interval_per_tick;
+				m_state.m_challenge_mode    = true;
+				m_state.m_coop_role         = coop_role_t::guest;
+				m_state.m_server_visible    = false;
+				std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "mp_coop_doors" );
+
+				return m_hud.registry( ).set_placement( find( "inputs" ), hud::layout_id_t::challenge_mode,
+				                                        { { }, true } );
+			}
+
+			// one frame at that tick, the player as CoopGuest::players hands it over.
+			void frame( std::int32_t tick ) {
+				m_state.m_tick                  = tick;
+				m_state.m_player.m_known        = true;
+				m_state.m_player.m_buttons      = m_buttons.held( 0 );
+				m_state.m_player.m_buttons_seen = m_buttons.take_seen( 0 );
+
+				hud_world_t::frame( 1.0f / 60.0f );
+			}
+
+			bool key( std::size_t index ) const {
+				return get< hud::InputsElement >( ).key( index );
+			}
+		};
 
 		// ScoreboardTempUpdate's finish: the guest's timer stops on it and no key stays lit.
-		bool guest_finishes( Events& events, ClientButtons& buttons, game_state_t& state, const hud::Hud& hud,
-		                     const timer::Timer& timer ) {
+		bool guest_finishes( guest_rig_t& rig ) {
 			std::size_t forward{ };
 			bool        down{ };
 			parse_button_command( "+forward", forward, down );
 
-			buttons.command( 0, forward, false, "87" );
-			events.dispatch( cm_timer_stop_event_t{ 1540, 540, true } );
+			rig.m_buttons.command( 0, forward, false, "87" );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 1540, 540, true } );
 
 			// past the inputs element's shortest press (100 ms).
 			for( std::int32_t tick = 1541; tick < 1551; ++tick )
-				guest_frame( events, buttons, state, tick );
+				rig.frame( tick );
 
-			return timer.state( ) == timer::timer_state_t::finished && std::strcmp( hud.time_text( ), "9.00" ) == 0 &&
-			       std::strcmp( hud.delta_text( ), "-0.41" ) == 0 && !hud.key( 0 );
+			return rig.m_timer.state( ) == timer::timer_state_t::finished &&
+			       std::strcmp( rig.m_element.time_text( ), "9.00" ) == 0 &&
+			       std::strcmp( rig.m_element.delta_text( ), "-0.41" ) == 0 && !rig.key( 0 );
 		}
 
 		// a coop guest has no server players: the HUD runs on the client's entity, its button commands and
 		// its own timer events, and still shows splits, the PB comparison, speed and inputs.
 		bool test_guest_hud( ) {
-			TempFolder        folder{ "hud_guest" };
-			Events            events;
-			Store             store;
-			Ui                ui;
-			timer::Timer      timer;
-			triggers::Matcher matcher;
-			hud::Hud          hud;
-			ClientButtons     buttons;
+			guest_rig_t rig;
 
-			if( !store.open( folder.path( ) ) )
+			if( !rig.start( ) )
 				return false;
 
-			if( !record_guest_pb( store, folder ) )
-				return false;
+			timer::Timer&            timer   = rig.m_timer;
+			const hud::TimerElement& element = rig.m_element;
 
-			const triggers::trigger_set_t set = guest_trigger_set( );
-
-			hud::hud_sources_t sources{ };
-			sources.m_ui       = &ui;
-			sources.m_events   = &events;
-			sources.m_timer    = &timer;
-			sources.m_store    = &store;
-			sources.m_triggers = &matcher;
-
-			if( !timer.install( { &events, &store, nullptr } ) ||
-			    !matcher.install( events, triggers::timer_listener( timer ) ) || !matcher.set( set, true, "cm" ) ||
-			    !hud.install( sources ) )
-				return false;
-
-			game_state_t state{ };
-			state.m_interval_per_tick = default_interval_per_tick;
-			state.m_challenge_mode    = true;
-			state.m_coop_role         = coop_role_t::guest;
-			state.m_server_visible    = false;
-			std::snprintf( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
 			std::size_t jump{ }, forward{ };
 			bool        down{ };
 			parse_button_command( "+jump", jump, down );
 			parse_button_command( "+forward", forward, down );
-			events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
-			events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
-			guest_frame( events, buttons, state, 1000 );
-			const bool shown = hud.visible( ) && compares( hud, "PB", "9.41" );
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			rig.m_events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
+			rig.frame( 1000 );
+			const bool shown = rig.m_hud.visible( ) && compares( element, "PB", "9.41" );
 
 			// running at 300 forward and 400 sideways, W held, a scroll-wheel
 			// jump between two frames: the guest's own button commands.
-			state.m_player.m_velocity = { 300.0f, 400.0f, 0.0f };
-			buttons.command( 0, forward, true, "87" );
-			buttons.command( 0, jump, true, "112" );
-			buttons.command( 0, jump, false, "112" );
-			events.dispatch( cm_timer_start_event_t{ 1000 } );
-			guest_frame( events, buttons, state, 1001 );
-			const bool moving = shown_speed( hud ) == 500 && hud.key( 0 ) && hud.key( hud::Hud::key_jump ) &&
+			rig.m_state.m_player.m_velocity = { 300.0f, 400.0f, 0.0f };
+			rig.m_buttons.command( 0, forward, true, "87" );
+			rig.m_buttons.command( 0, jump, true, "112" );
+			rig.m_buttons.command( 0, jump, false, "112" );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
+			rig.frame( 1001 );
+			const bool moving = shown_speed( rig.m_hud ) == 500 && rig.key( 0 ) && rig.key( hud::key_jump ) &&
 			                    timer.state( ) == timer::timer_state_t::running;
 
 			// the networked position reaches the Entry zone at 1.92.
-			guest_frame( events, buttons, state, 1114 );
-			const bool before         = std::strcmp( hud.time_text( ), "1.90" ) == 0 && timer.split_count( ) == 0;
-			state.m_player.m_position = { 100.0f, 0.0f, 5.0f };
-			guest_frame( events, buttons, state, 1115 );
-			const bool split = timer.split_count( ) == 1 && hud.split_count( ) >= 1 &&
-			                   std::strcmp( hud.splits( )[ 0 ].m_name, "Entry" ) == 0 &&
-			                   std::strcmp( hud.splits( )[ 0 ].m_delta, "-0.05" ) == 0 && hud.splits( )[ 0 ].m_ahead &&
-			                   std::strcmp( hud.delta_text( ), "-0.05" ) == 0;
+			rig.frame( 1114 );
+			const bool before               = std::strcmp( element.time_text( ), "1.90" ) == 0 && timer.split_count( ) == 0;
+			rig.m_state.m_player.m_position = { 100.0f, 0.0f, 5.0f };
+			rig.frame( 1115 );
+			const bool split = timer.split_count( ) == 1 && element.split_count( ) >= 1 &&
+			                   std::strcmp( element.splits( )[ 0 ].m_name, "Entry" ) == 0 &&
+			                   std::strcmp( element.splits( )[ 0 ].m_delta, "-0.05" ) == 0 &&
+			                   element.splits( )[ 0 ].m_ahead && std::strcmp( element.delta_text( ), "-0.05" ) == 0;
 
-			const bool finished = guest_finishes( events, buttons, state, hud, timer );
+			const bool finished = guest_finishes( rig );
 
 			if( !( shown && moving && before && split && finished ) )
 				std::printf(
 				    "  shown=%d moving=%d before=%d split=%d finished=%d time=%s delta=%s comparison=%s speed=%d\n",
-				    shown, moving, before, split, finished, hud.time_text( ), hud.delta_text( ), hud.comparison_text( ),
-				    shown_speed( hud ) );
-
-			hud.remove( );
-			timer.remove( );
-			store.close( );
+				    shown, moving, before, split, finished, element.time_text( ), element.delta_text( ),
+				    element.comparison_text( ), shown_speed( rig.m_hud ) );
 
 			return shown && moving && before && split && finished;
 		}

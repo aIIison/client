@@ -9,7 +9,6 @@
 #include "run/run_mode.h"
 #include "sample_cm.h"
 #include "sample_demos.h"
-#include "sample_fullgame.h"
 #include "sample_fullgame_menu.h"
 #include "sample_hud.h"
 #include "sample_menu.h"
@@ -129,7 +128,6 @@ namespace p2sr::sandbox {
 		bool        m_viewsnaps{ };
 		std::string m_viewsnaps_state;  // --viewsnaps [state] (SampleViewsnaps::start)
 		std::string m_by_place;         // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place
-		bool        m_fullgame{ };
 		bool        m_cm{ };
 		bool        m_cm_imported{ };  // --cm imported: the store holds only the first start's import
 		bool        m_cm_long{ };      // --cm long: hour-long times
@@ -398,7 +396,6 @@ namespace p2sr::sandbox {
 		double m_mid_at{ -1.0 };
 
 		// --hud: the in-run HUD over a sample run instead of a document.
-		Config        m_hud_config;
 		SampleHud     m_hud;
 		double        m_hud_us{ };
 		std::uint64_t m_hud_frames{ };
@@ -430,10 +427,6 @@ namespace p2sr::sandbox {
 		// --mods: Mods & modpacks in Settings, over made-up ones.
 		SampleModpacks m_modpacks;
 		SampleMods     m_mods;
-
-		// --fullgame: the fullgame HUD element over a sample run instead of a document.
-		Config         m_fullgame_config;
-		SampleFullgame m_fullgame;
 
 		// --cm: the challenge mode browser over the mockup's chapter 1.
 		SampleCm m_cm;

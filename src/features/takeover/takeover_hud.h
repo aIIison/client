@@ -1,55 +1,48 @@
 #pragma once
 
-#include "hud/hud.h"
+#include "hud/hud_element.h"
 #include "takeover.h"
-#include "ui.h"
 
 #include <cstdint>
 
 // what a takeover shows over the game: a HUD line with the point's name, the time left until the player has the
 // controls and the tries so far, and a cover over the picture while the run hurries there. both fade in and out.
 namespace p2sr::takeover {
-	class TakeoverHud {
+	class TakeoverHud : public hud::HudElement< TakeoverHud > {
 	public:
-		static constexpr const char* element_id{ "takeover" };
-		static constexpr const char* document{ "screens/hud/takeover.rml" };
 		static constexpr const char* cover_id{ "takeover_cover" };
-		static constexpr const char* cover_document{ "screens/hud/takeover_cover.rml" };
 
-		TakeoverHud( ) = default;
-		~TakeoverHud( );
-		TakeoverHud( const TakeoverHud& )            = delete;
-		TakeoverHud& operator=( const TakeoverHud& ) = delete;
+		TakeoverHud( );
 
-		bool install( Ui& ui, hud::HudRegistry& registry );
-		void remove( );
-
-		bool installed( ) const noexcept {
-			return m_registry != nullptr;
-		}
+		bool join( Ui& ui, hud::Hud& hud ) override;
+		void remove( ) override;
 
 		// every frame while the run plays: only what changed is formatted.
 		void show( const takeover_view_t& view );
 
 	private:
+		bool held( const hud::hud_frame_t& ) const override {
+			return !m_line;
+		}
+
+		// the cover names the point too.
+		bool read_elsewhere( ) const override {
+			return m_covered;
+		}
+
+		void update( const hud::hud_frame_t& frame ) override;
 		void show_line( const takeover_view_t& view );
 		void show_tries( const takeover_view_t& view );
-		void show_sample( bool on );
-
-		Ui*               m_ui{ };
-		hud::HudRegistry* m_registry{ };
-		ui_model_t        m_model{ invalid_model };
-		bool              m_cover_added{ };
 
 		// what shows now.
-		bool         m_line{ };
-		bool         m_sample{ };  // an example shows while no run plays (the HUD editor)
+		bool         m_cover_added{ };
 		bool         m_covered{ };
+		bool         m_line{ };
 		std::int32_t m_ticks{ no_time };
 		std::int32_t m_tries{ };
 		std::int32_t m_best_gap{ no_time };
 
-		// bound to both documents. they stay as they are while those fade out.
+		// both documents read these. they stay as they are while those fade out.
 		char m_name[ 64 ]{ };
 		char m_time[ 16 ]{ };
 		bool m_has_time{ };
