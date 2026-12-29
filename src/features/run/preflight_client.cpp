@@ -4,13 +4,14 @@
 #include "client/game_part.h"
 #include "client/loading_part.h"
 #include "client/menus_part.h"
-#include "client/mods_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "console.h"
 #include "coop/coop_link.h"
 #include "match_lobby.h"
 #include "menus/pause_screen.h"
+#include "mod_loader.h"
+#include "modpacks/modpacks.h"
 #include "rules.h"
 #include "text.h"
 #include "workshop/workshop_finish.h"
@@ -124,7 +125,7 @@ namespace p2sr::preflight {
 		bool any_enabled{ };
 
 		// which unverified mods run now, and is one of them still switched on?
-		for( const mods::mod_status_t& mod : client( ).mods( ).m_mods.status( ) ) {
+		for( const mods::mod_status_t& mod : get< mods::ModLoader >( ).mods( ) ) {
 			if( !marks_runs( mod ) )
 				continue;
 
@@ -137,7 +138,7 @@ namespace p2sr::preflight {
 
 	// the modpack Run mode doesn't allow. switched off, its sounds still stay until the map ends.
 	void PreflightScreen::read_modpacks( setup_t& setup ) const {
-		const modpacks::Modpacks& modpacks   = client( ).mods( ).m_modpacks;
+		const modpacks::Modpacks& modpacks   = get< modpacks::Modpacks >( );
 		const std::string&        unapproved = client( ).run( ).m_run_mode.unapproved_modpack( );
 
 		// is it still switched on?
@@ -188,7 +189,7 @@ namespace p2sr::preflight {
 	bool PreflightScreen::switch_mods_off( ) {
 		bool any_off{ };
 
-		for( const mods::mod_status_t& mod : client( ).mods( ).m_mods.status( ) ) {
+		for( const mods::mod_status_t& mod : get< mods::ModLoader >( ).mods( ) ) {
 			if( !marks_runs( mod ) || mod.m_switch == invalid_setting )
 				continue;
 
@@ -200,7 +201,7 @@ namespace p2sr::preflight {
 	}
 
 	bool PreflightScreen::switch_modpacks_off( ) {
-		modpacks::Modpacks&        modpacks = client( ).mods( ).m_modpacks;
+		modpacks::Modpacks&        modpacks = get< modpacks::Modpacks >( );
 		std::vector< std::string > names;
 
 		// take the names first: switching one off may change the list.

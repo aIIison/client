@@ -20,7 +20,6 @@ namespace p2sr {
 	struct GamePart;
 	struct LoadingPart;
 	struct SettingsPart;
-	struct ModsPart;
 	struct RunPart;
 	struct HudPart;
 	struct MenusPart;
@@ -93,10 +92,6 @@ namespace p2sr {
 
 		SettingsPart& settings( ) const noexcept {
 			return *m_settings;
-		}
-
-		ModsPart& mods( ) const noexcept {
-			return *m_mods;
 		}
 
 		RunPart& run( ) const noexcept {
@@ -301,7 +296,6 @@ namespace p2sr {
 		std::unique_ptr< GamePart >     m_game;
 		std::unique_ptr< LoadingPart >  m_loading;
 		std::unique_ptr< SettingsPart > m_settings;
-		std::unique_ptr< ModsPart >     m_mods;
 		std::unique_ptr< RunPart >      m_run;
 		std::unique_ptr< HudPart >      m_hud;
 		std::unique_ptr< MenusPart >    m_menus;

@@ -21,7 +21,7 @@
 #include "menus/menu_screen.h"
 #include "menus/pause_screen.h"
 #include "menus/screen.h"
-#include "mods_part.h"
+#include "mod_loader.h"
 #include "part_callbacks.h"
 #include "recorded_partner/recorded_partner.h"
 #include "run/preflight_screen.h"
@@ -236,7 +236,7 @@ namespace p2sr {
 		// mods load only at start.
 		m_run_mode.set_mods_source( member_callback< &mods::ModLoader::unverified_loaded >,
 		                            member_callback< &mods::ModLoader::unapproved_content_loaded >,
-		                            &m_client->mods( ).m_mods );
+		                            &m_client->get< mods::ModLoader >( ) );
 
 		// a Solo Co-op run keeps sv_cheats on for the robot switch, and only there the rules allow it.
 		m_run_mode.set_cheats_source( member_callback< &Client::solo_coop_run >, m_client );

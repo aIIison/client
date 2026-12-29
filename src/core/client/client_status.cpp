@@ -9,7 +9,6 @@
 #include "latency/mouse_reads.h"
 #include "leaderboard.h"
 #include "loading_part.h"
-#include "mods_part.h"
 #include "performance_switch.h"
 #include "run/timer.h"
 #include "run_part.h"
@@ -204,7 +203,7 @@ namespace p2sr {
 				output.line( "[p2sr]   load hooks: %s", load_hooks_state( hooks ) );
 		}
 
-		void print_update_and_mods( const Client& client, const output_t& output ) {
+		void print_update_and_boards( const Client& client, const output_t& output ) {
 			// whether a newer release is out; a release that can't be read is only noted.
 			const update_check::UpdateCheck&    check   = client.settings( ).m_update_check;
 			const update_check::check_result_t& release = check.result( );
@@ -221,8 +220,6 @@ namespace p2sr {
 			const board_submit::BoardSubmit& submit = client.get< board_submit::BoardSubmit >( );
 			output.line( "[p2sr]   board submit: %s, %s, %u waiting", submit.enabled( ) ? "on" : "off", submit.row( ).state_text( ),
 			             static_cast< unsigned >( submit.waiting_runs( ) ) );
-
-			client.mods( ).m_mods.print_status( output.m_print, output.m_context );
 		}
 
 		// -- the picture, the mouse and the sound --
@@ -418,7 +415,7 @@ namespace p2sr {
 		print_attempts( *this, m_store, output );
 		print_plugins( *this, output );
 		print_fullgame_and_screens( *this, output );
-		print_update_and_mods( *this, output );
+		print_update_and_boards( *this, output );
 		print_display( *this, output );
 		print_present( *this, output );
 		print_low_latency( *this, output );

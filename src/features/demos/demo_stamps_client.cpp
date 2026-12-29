@@ -4,7 +4,6 @@
 #include "client.h"
 #include "client/game_part.h"
 #include "client/menus_part.h"
-#include "client/mods_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "client/settings_part.h"
@@ -18,6 +17,8 @@
 #include "game_options/portal_funnel.h"
 #include "latency/frame_limiter.h"
 #include "loading/load_uncap.h"
+#include "mod_loader.h"
+#include "modpacks/modpacks.h"
 #include "os.h"
 #include "stability/entity_serials.h"
 #include "text.h"
@@ -68,7 +69,7 @@ namespace p2sr::demos {
 
 		// every loaded native mod's library, for the record of loaded plugins.
 		void stamp_native_mods( void* context, std::vector< stamp_mod_t >& loaded ) {
-			for( const mods::native_mod_t& mod : client_of( context ).mods( ).m_mods.native_mods( ) )
+			for( const mods::native_mod_t& mod : client_of( context ).get< mods::ModLoader >( ).native_mods( ) )
 				loaded.push_back( { mod.m_id, mod.m_library } );
 		}
 
@@ -83,12 +84,12 @@ namespace p2sr::demos {
 
 		// the mounted modpacks, each with its manifest's hash.
 		void stamp_modpacks( void* context, std::vector< stamp::modpack_t >& packs ) {
-			client_of( context ).mods( ).m_modpacks.visit_mounted( &add_modpack, &packs );
+			client_of( context ).get< modpacks::Modpacks >( ).visit_mounted( &add_modpack, &packs );
 		}
 
 		// the loaded content mods, each with its files' hash.
 		void stamp_content_mods( void* context, std::vector< stamp::content_mod_t >& content ) {
-			for( const mods::content_mod_t& mod : client_of( context ).mods( ).m_mods.content_mods( ) ) {
+			for( const mods::content_mod_t& mod : client_of( context ).get< mods::ModLoader >( ).content_mods( ) ) {
 				stamp::content_mod_t stamp{ mod.m_id, mod.m_approved };
 				parse_hex( mod.m_hash.c_str( ), mod.m_hash.size( ), stamp.m_hash.data( ), stamp.m_hash.size( ) );
 				content.push_back( std::move( stamp ) );
@@ -102,7 +103,7 @@ namespace p2sr::demos {
 			if( !client.feature_active( feature_t::hud ) )
 				return;
 
-			for( const mods::content_element_t& element : client.mods( ).m_mods.content_elements( ) ) {
+			for( const mods::content_element_t& element : client.get< mods::ModLoader >( ).content_elements( ) ) {
 				char place[ 64 ];
 				std::snprintf( place, sizeof( place ), "%s at %.4f %.4f", hud::anchor_name( element.m_anchor ),
 				               static_cast< double >( element.m_x ), static_cast< double >( element.m_y ) );

@@ -21,6 +21,13 @@ namespace p2sr::modpacks {
 
 	// -- installing --
 
+	Modpacks::Modpacks( )
+	    : Feature{ "modpacks",
+	               "mount the modpacks in your user data's modpacks folder over the game's files and reload what changed "
+	               "without a restart; any in Practice mode, in Run mode only those the speedrun moderators approved" } {
+		goes_in( stage_t::menus );
+	}
+
 	Modpacks::~Modpacks( ) {
 		remove( );
 	}

@@ -7,7 +7,6 @@
 #include "hud_part.h"
 #include "loading_part.h"
 #include "menus_part.h"
-#include "mods_part.h"
 #include "os.h"
 #include "run_part.h"
 #include "settings_part.h"
@@ -76,14 +75,8 @@ namespace p2sr {
 
 	void Client::remove_mods_and_fixes( ) {
 		// mods next: they hold HUD elements in the HUD's registry, settings listeners and store writes, so they
-		// unload before any feature or service they use. their page goes with them.
-		mods( ).m_mods_screen.remove( );
-		mods( ).m_mods.stop( );
-
-		// the modpacks' page asks them; their worker stops. the bridge, gone above, took their VPKs out while the
-		// file system was loaded.
-		mods( ).m_modpacks_page.remove( );
-		mods( ).m_modpacks.remove( );
+		// unload before any feature or service they use.
+		m_components->remove( stage_t::mods );
 
 		// the game options pages sit in Settings' navigation like the Mods page.
 		settings( ).m_game_options.remove( );

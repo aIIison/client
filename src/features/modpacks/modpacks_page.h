@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "modpacks.h"
 #include "settings/settings_search.h"
 #include "ui.h"
@@ -45,7 +46,7 @@ namespace p2sr::modpacks {
 		void* m_context;
 	};
 
-	class ModpacksPage {
+	class ModpacksPage : public SelfAdding< ModpacksPage, Component > {
 	public:
 		static constexpr const char* model_name = "modpacks";
 		static constexpr std::size_t max_rows{ 64 };
@@ -53,14 +54,15 @@ namespace p2sr::modpacks {
 		// room for the longest left_out_text.
 		static constexpr std::size_t max_left_out{ 2048 };
 
-		ModpacksPage( ) = default;
-		~ModpacksPage( );
-		ModpacksPage( const ModpacksPage& )            = delete;
-		ModpacksPage& operator=( const ModpacksPage& ) = delete;
+		ModpacksPage( );
+		~ModpacksPage( ) override;
+
+		void install( ) override;
+		void remove( ) override;
+		void follow( ) override;
 
 		// makes its model and reads the modpack folder once; false when the UI refused any of it.
 		bool install( const page_sources_t& sources );
-		void remove( );
 
 		// show the modpacks' list and state again.
 		void refresh( );

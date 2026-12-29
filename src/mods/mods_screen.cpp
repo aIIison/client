@@ -3,6 +3,7 @@
 
 #include "callback.h"
 #include "screen_input.h"
+#include "settings/open_settings.h"
 #include "shell.h"
 #include "text.h"
 
@@ -80,6 +81,12 @@ namespace p2sr::mods {
 
 		if( row.m_pending )
 			copy_text( row.m_note, status.m_enabled ? "Loads at the next start" : "Stays off from the next start" );
+	}
+
+	ModsScreen::ModsScreen( ) : SelfAdding{ "mods_page", stage_t::mods } {
+		needs< settings::OpenSettings >( );
+		after< ModLoader >( );
+		after< modpacks::ModpacksPage >( );  // its document shows their rows
 	}
 
 	ModsScreen::~ModsScreen( ) {

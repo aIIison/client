@@ -260,7 +260,7 @@ namespace p2sr::tests {
 
 		// the mod's line in the loader's status list.
 		std::string livesplit_status_line( rig_t& rig ) {
-			for( const mods::mod_status_t& entry : rig.m_loader.status( ) ) {
+			for( const mods::mod_status_t& entry : rig.m_loader.mods( ) ) {
 				if( entry.m_id == "livesplit" )
 					return entry.m_status_text;
 			}

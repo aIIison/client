@@ -4,7 +4,6 @@
 #include "client/hud_part.h"
 #include "client/loading_part.h"
 #include "client/menus_part.h"
-#include "client/mods_part.h"
 #include "client/run_part.h"
 #include "client/settings_part.h"
 #include "clock.h"
@@ -65,9 +64,8 @@ namespace p2sr {
 
 	Client::Client( )
 	    : m_game( std::make_unique< GamePart >( this ) ), m_loading( std::make_unique< LoadingPart >( this ) ),
-	      m_settings( std::make_unique< SettingsPart >( this ) ), m_mods( std::make_unique< ModsPart >( this ) ),
-	      m_run( std::make_unique< RunPart >( this ) ), m_hud( std::make_unique< HudPart >( this ) ),
-	      m_menus( std::make_unique< MenusPart >( this ) ) {
+	      m_settings( std::make_unique< SettingsPart >( this ) ), m_run( std::make_unique< RunPart >( this ) ),
+	      m_hud( std::make_unique< HudPart >( this ) ), m_menus( std::make_unique< MenusPart >( this ) ) {
 	}
 
 	Client::~Client( ) {
@@ -163,11 +161,9 @@ namespace p2sr {
 		components( ).install( stage_t::menus );
 		loading( ).install_splash( );
 
-		// mods start last of the features, so they see every client setting and HUD element already in place.
-		mods( ).install_mods( );
-
 		// pages that join Settings' navigation, and the screens over a level.
 		install_settings_pages( );
+		components( ).install( stage_t::mods );
 
 		// run mode reads the mods and sends its badge to the screens above.
 		run( ).install_run_mode( );
@@ -235,8 +231,7 @@ namespace p2sr {
 		require( m_events.add_listener< frame_event_t >( member_callback< &Client::connect_console >, this ),
 		         "p2sr_feature is missing: no room for its frame listener" );
 
-		// the modpacks, the performance fixes, and the demos' signature and recording.
-		mods( ).install_modpacks( );
+		// the performance fixes, and the demos' signature and recording.
 		game( ).install_fixes( );
 		components( ).install( stage_t::demos );
 
@@ -272,7 +267,6 @@ namespace p2sr {
 		settings( ).install_game_options( );
 		settings( ).install_custom_actions_page( );
 		settings( ).follow_held_keys( );
-		mods( ).install_page( );
 	}
 
 	// -- the first frame --
@@ -291,7 +285,6 @@ namespace p2sr {
 		// with them.
 		game( ).add_commands( );
 		settings( ).add_commands( );
-		mods( ).add_commands( );
 		run( ).add_commands( );
 		hud( ).add_commands( );
 	}
@@ -527,11 +520,6 @@ namespace p2sr {
 		// the loading screen and the HUD.
 		loading( ).m_loading.set_enabled( feature_active( feature_t::loading_screen ) );
 		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
-
-		// Run mode leaves out a modpack that changes collision.
-		mods( ).m_modpacks.set_approved_only( m_mode == run_mode_t::run );
-		mods( ).m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
-		mods( ).m_modpacks_page.refresh( );
 
 		// the run badge (HUD and menu) follows the mode and the features.
 		run( ).m_run_mode.update( m_mode, m_features, m_available );

@@ -4,9 +4,9 @@
 #include "client.h"
 #include "client/game_part.h"
 #include "client/menus_part.h"
-#include "client/mods_part.h"
 #include "client/settings_part.h"
 #include "fullgame/fullgame_screen.h"
+#include "mods_screen.h"
 #include "practice/practice_screen.h"
 #include "settings_keys.h"
 #include "settings_screen.h"
@@ -38,7 +38,7 @@ namespace p2sr::settings {
 			return;
 
 		SettingsPart&     settings    = client( ).settings( );
-		mods::ModsScreen& mods_screen = client( ).mods( ).m_mods_screen;
+		mods::ModsScreen& mods_screen = get< mods::ModsScreen >( );
 
 		if( ui( ).showing( SettingsScreen::screen_id ) )
 			settings.m_settings.close( );

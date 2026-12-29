@@ -45,6 +45,7 @@ namespace p2sr {
 		hud,
 		settings,  // Settings' navigation is there: pages and rows may join it
 		menus,
+		mods,         // last of what starts with the client: they see every setting and HUD element
 		first_frame,  // it patches the game, whose modules are loaded by then
 		display,      // it works with the display adjustments, which are there by then or never will be
 	};

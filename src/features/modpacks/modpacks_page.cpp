@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "render/ui_fonts.h"
 #include "screen_input.h"
+#include "settings/open_settings.h"
 #include "shell.h"
 #include "text.h"
 
@@ -101,6 +102,10 @@ namespace p2sr::modpacks {
 	}
 
 	// -- installing --
+
+	ModpacksPage::ModpacksPage( ) : SelfAdding{ "modpacks_page", stage_t::mods } {
+		needs< settings::OpenSettings >( );
+	}
 
 	ModpacksPage::~ModpacksPage( ) {
 		remove( );

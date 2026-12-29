@@ -41,8 +41,6 @@ namespace p2sr {
 		// frontend
 		// the client's loading screen
 		loading_screen,
-		// modpacks mounted and reloaded while the game runs
-		modpacks,
 
 		count
 	};
@@ -80,10 +78,6 @@ namespace p2sr {
 	    { "loading_screen", 1, 1,
 	      "cover every load with the client's loading screen: the map, its chapter and the load's progress",
 	      run_status_t::allowed, feature_group_t::frontend },
-	    { "modpacks", 1, 1,
-	      "mount the modpacks in your user data's modpacks folder over the game's files and reload what changed "
-	      "without a restart; any in Practice mode, in Run mode only those the speedrun moderators approved",
-	      run_status_t::allowed, feature_group_t::client },
 	};
 
 	static_assert( std::size( feature_table ) == static_cast< std::size_t >( feature_t::count ),

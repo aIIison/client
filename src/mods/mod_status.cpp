@@ -8,7 +8,7 @@
 namespace p2sr::mods {
 	namespace {
 		// p2sr_status's line of one mod.
-		void print_mod( const mod_status_t& mod, print_fn_t print, void* context ) {
+		std::string mod_line( const mod_status_t& mod ) {
 			// why it isn't on, else its own line.
 			const mod_state_t state = mod_state( mod );
 			std::string       detail;
@@ -30,13 +30,13 @@ namespace p2sr::mods {
 			const char* warning = unverified( mod ) ? " (unverified)" : "";
 
 			char line[ 512 ];
-			std::snprintf( line, sizeof( line ), "[p2sr]     %-24s %-8s %-8s %s%s%s%s%s", mod.m_id.c_str( ), version,
-			               kind, mod_state_name( state ), warning, separator, detail.c_str( ), change );
-			print( context, line );
+			std::snprintf( line, sizeof( line ), "  %-24s %-8s %-8s %s%s%s%s%s", mod.m_id.c_str( ), version, kind,
+			               mod_state_name( state ), warning, separator, detail.c_str( ), change );
+			return line;
 		}
 	}
 
-	std::vector< mod_status_t > ModLoader::status( ) const {
+	std::vector< mod_status_t > ModLoader::mods( ) const {
 		std::vector< mod_status_t > all = m_failed;
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
 			mod_status_t status = instance->m_status;
@@ -182,25 +182,26 @@ namespace p2sr::mods {
 		return false;
 	}
 
-	void ModLoader::print_status( print_fn_t print, void* context ) const {
-		if( !print )
-			return;
-
-		const std::vector< mod_status_t > all = status( );
+	// a summary, then a line for each mod folder.
+	std::string ModLoader::status( ) const {
+		const std::vector< mod_status_t > all = mods( );
 		std::size_t                       loaded{ };
 
 		for( const mod_status_t& mod : all )
 			loaded += mod.m_loaded ? 1 : 0;
 
-		char line[ 512 ];
-		std::snprintf( line, sizeof( line ), "[p2sr]   mods: %u found, %u loaded%s%s",
-		               static_cast< unsigned >( all.size( ) ), static_cast< unsigned >( loaded ),
-		               m_services.m_safe_mode ? ", safe mode" : "",
-		               unverified_loaded( ) || unapproved_content_loaded( ) ? ", unverified mods loaded" : "" );
-		print( context, line );
+		std::string text = "mods: " + std::to_string( all.size( ) ) + " found, " + std::to_string( loaded ) + " loaded";
+
+		if( m_services.m_safe_mode )
+			text += ", safe mode";
+
+		if( unverified_loaded( ) || unapproved_content_loaded( ) )
+			text += ", unverified mods loaded";
 
 		for( const mod_status_t& mod : all )
-			print_mod( mod, print, context );
+			text += "\n" + mod_line( mod );
+
+		return text;
 	}
 
 	// -- what a status means --

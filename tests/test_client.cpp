@@ -25,6 +25,7 @@
 #include "latency/frame_limiter.h"
 #include "loading/load_delay.h"
 #include "menus/menu_screen.h"
+#include "modpacks/modpacks.h"
 #include "pause_takeover.h"
 #include "practice/practice_rows.h"
 #include "practice/practice_screen.h"
@@ -192,7 +193,7 @@ namespace p2sr::tests {
 
 			// the boards install without asking, allowed in run mode. modpacks, on by default, await approval but count
 			// only while one is mounted: none is, so the run status stays allowed.
-			if( !client.feature_active( feature_t::modpacks ) || !client.get< boards::Boards >( ).on( ) ||
+			if( !client.get< modpacks::Modpacks >( ).on( ) || !client.get< boards::Boards >( ).on( ) ||
 			    client.run_status( ) != run_status_t::allowed )
 				return false;
 

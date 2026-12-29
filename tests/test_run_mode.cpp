@@ -13,6 +13,7 @@
 #include "hud_test_support.h"
 #include "latency/frame_limiter.h"
 #include "menus/screen_shared.h"
+#include "modpacks/modpacks.h"
 #include "practice/practice_rows.h"
 #include "run/run_mode.h"
 #include "run_mode_test_support.h"
@@ -184,7 +185,7 @@ namespace p2sr::tests {
 			const feature_flags_t available = all_available( );
 			const game_setup_t    clean{ };
 			feature_values_t      values{ };
-			constexpr auto        modpacks_row = static_cast< std::size_t >( feature_t::modpacks );
+			const auto            modpacks_row = static_cast< std::size_t >( modpacks::Modpacks::which( ) );
 
 			// the row on, nothing mounted: legal, in the badge and the run status.
 			values[ modpacks_row ] = 1;
@@ -1342,7 +1343,7 @@ namespace p2sr::tests {
 
 			// modpacks are on by default and are allowed, and none is mounted, so they leave the badge alone.
 			if( !client.startup( { temp.path( ), false, false } ) || client.mode( ) != run_mode_t::run ||
-			    !client.feature_active( feature_t::modpacks ) )
+			    !client.get< modpacks::Modpacks >( ).on( ) )
 				return false;
 
 			std::string status;
