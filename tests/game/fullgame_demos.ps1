@@ -135,6 +135,11 @@ if ($ticks.Count -eq 2 -and $null -ne $demoStart -and $null -ne $rule -and $null
 $marked = @($lines | Where-Object { $_ -match 'fps_max is outside the rules' })
 Test-Reading 'the load''s lifted frame cap doesn''t mark the run' ($marked.Count -eq 0) "$($marked.Count) lines"
 
+# what a demo says of itself, line by line.
+function Get-DemoReport([string]$path) {
+    & $validator.FullName --allow-development --report $path 2>&1 | ForEach-Object { "$_" }
+}
+
 # each file was signed when the engine closed it, before it moved, and
 # passes the moderators' checks (a development build's signature included).
 $validatorFolder = if ($Build) { $Build } else { Get-BuildFolder }
@@ -152,21 +157,27 @@ if ($validator -and $demos.Count -gt 0) {
         ($report | Where-Object { $_ -match '\.dem: ' } | ForEach-Object { Split-Path -Leaf $_ }) -join ', '
     )
 
-    # the second demo has the whole run: both visits, as long as the timer's split and total, and its rules.
-    $said = @(& $validator.FullName --allow-development --report $demos[-1].FullName 2>&1 | ForEach-Object { "$_" })
-    $visits = @($said | Where-Object { $_ -match 'run visit ' })
-    $sums = @($said | Where-Object { $_ -match 'run [0-9a-f]{32}: ' })
-    Test-Reading 'the last demo has every visit' (
-        $visits.Count -eq 2 -and
-        $visits[0] -match "1 of 1, sp_a1_intro1 \(visit 1\), split 0: $split ticks .*total $split$" -and
-        $visits[1] -match "2 of 2, sp_a1_intro2 \(visit 1\), split 1: $($timer - $split) ticks .*total $timer$"
-    ) ($visits -join ' | ')
-    Test-Reading 'the visits add up to the run''s time' (
-        $sums.Count -eq 1 -and $sums[0] -match "all 2 visits $timer, after them 0: $timer ticks"
-    ) ($sums -join ' | ')
+    # the second demo has the first visit and the time played since, as its recording stops before the level does. the
+    # next game resets the run: that demo has both visits, as long as the timer's split and total.
+    $second = @(Get-DemoReport $demos[-1].FullName)
+    $firstVisit = "1 of \d, sp_a1_intro1 \(visit 1\), split 0: $split ticks .*total $split$"
+    Test-Reading 'the second demo goes on with the run' (
+        @($second -match "run visit $firstVisit").Count -eq 1 -and
+        @($second -match "all 1 visits $split, after them $($timer - $split): $timer ticks").Count -eq 1
+    ) (($second -match 'run (visit|[0-9a-f]{32}:) ?') -join ' | ')
     Test-Reading 'the demo names the rules' (
-        @($said | Where-Object { $_ -match 'run rule start new_game at camera_intro TeleportToView' }).Count -eq 1
-    ) (@($said | Where-Object { $_ -match 'run rule' }) -join ' | ')
+        @($second -match 'run rule start new_game at camera_intro TeleportToView').Count -eq 1
+    ) (($second -match 'run rule') -join ' | ')
+
+    $next = Get-ChildItem -LiteralPath (Join-Path $data 'demos') -Filter 'sp_a1_intro1_*.dem' -File |
+        Select-Object -Last 1
+    $reset = @(if ($next) { Get-DemoReport $next.FullName })
+    $lastVisit = "2 of 2, sp_a1_intro2 \(visit 1\), split 1: $($timer - $split) ticks .*total $timer$"
+    Test-Reading 'the reset''s demo has the whole run' (
+        @($reset -match "run visit $firstVisit").Count -eq 1 -and @($reset -match "run visit $lastVisit").Count -eq 1 -and
+        @($reset -match "run state reset .* by a new game, at $timer ticks after 2 visits").Count -eq 1 -and
+        @($reset -match "all 2 visits $timer, after them 0: $timer ticks").Count -eq 1
+    ) (($reset -match 'run (visit|state|[0-9a-f]{32}:) ?') -join ' | ')
 } else {
     Test-Reading 'demo_validator is built' $false "nothing in $validatorFolder"
 }

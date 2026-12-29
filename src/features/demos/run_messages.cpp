@@ -422,10 +422,10 @@ namespace p2sr::demos::stamp {
 
 		// the first visit whose total isn't the one before it and its own ticks; 0 when all of them add up.
 		std::uint32_t wrong_visit( const told_run_t& run ) noexcept {
-			std::int32_t total = run.m_offset;
+			std::int64_t total = run.m_offset;
 
 			for( const auto& [ number, visit ] : run.m_visits ) {
-				total += visit.m_ticks + visit.m_paused + visit.m_adjusted;
+				total += std::int64_t{ visit.m_ticks } + visit.m_paused + visit.m_adjusted;
 
 				if( total != visit.m_total )
 					return number;

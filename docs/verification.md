@@ -523,8 +523,9 @@ and where the run is. Each further demo says all of that again, so the last one 
   the sum, `INCOMPLETE` with the numbers of the visits it lacks, or `DOESN'T ADD UP` with the first visit that doesn't.
   `after them` is time after the last visit: the level still played, or a load that counts. A demo of an older client
   says `not recorded`.
-- *Missing demos.* A demo's first run state says how many visits came before it. A visit in it that no demo you have
-  ends with is a missing demo.
+- *Missing demos.* A further demo lists every visit before it. Each of them ends in one of the demos you have, or is the
+  level that demo's last run state names (the recording stopped before the level did): one that is neither is a missing
+  demo.
 - *Splits.* A visit has the number of the split it is part of, whether the player splits per map or per chapter. The
   splits' names are in the `0x24` entries and the lists. The timer keeps 256 splits; visits have no limit.
 - *Where the run is.* `goes on`: the level is the run's. `waits`: it isn't (a chamber in challenge mode, a workshop
