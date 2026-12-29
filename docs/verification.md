@@ -639,8 +639,8 @@ in coop the host), the one in slot 1, or no player.
   4 slot 1). What `point_clientcommand`, `point_servercommand` and `point_broadcastclientcommand` get is a
   console command, so it is left out. In Finale 4 the shot at the moon is `@glados` getting `RunScriptCode` with
   `BBPortalPlaced()`, right before the timer's `finish`.
-- *The inputs of a level's load* are in the demo from the moment the file takes data on, which is after the
-  map's first ones.
+- *The inputs of a level's load* are in a demo whose recording comes from the level before it. One that starts
+  in the level has them from the moment the file takes data on, which is after the map's first ones.
 - *Portals* (`0x62`) are looked at once a tick, after it. A shot that opens none leaves nothing. `gone` has the
   last place of one that fizzled or that the map closed. `blue` is a pair's first portal and
   `orange` its second, whatever colours a coop player has. One that moves with its surface is told every 15

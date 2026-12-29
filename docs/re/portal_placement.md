@@ -80,9 +80,10 @@ array: name, type, offset, key):
 The Linux offsets are for reference only; the client doesn't use them (see below).
 
 `CProp_Portal`'s datamap (13 fields, builder 0x10390d40, fields at 0x1078ec1c) also has
-`m_hFiredByPlayer` (an ehandle, 0x2b4c: whose shot the portal is, which the demos record), and its inputs `SetActivatedState`, `Fizzle`,
-`NewLocation`, `Resize` and `SetLinkageGroupId`. `CWeaponPortalgun`'s (24 fields, builder
-0x103fe9c0, fields at 0x1079ea7c) has `m_bCanFirePortal1`/`2`, `m_iLastFiredPortal`,
+`m_hFiredByPlayer` (an ehandle, 0x2b4c: whose shot the portal is, which the demos record), and its
+inputs `SetActivatedState`, `Fizzle`, `NewLocation`, `Resize` and `SetLinkageGroupId`.
+`CWeaponPortalgun`'s (24 fields, builder 0x103fe9c0, fields at 0x1079ea7c) has
+`m_bCanFirePortal1`/`2`, `m_iLastFiredPortal`,
 `m_vecBluePortalPos`/`m_vecOrangePortalPos` and `m_nStartingTeamNum`, and no handle of its
 portals: the linkage group is the only tie.
 
@@ -137,7 +138,10 @@ in our game, 4 done for it, none missed, and no hold gave up.
 
 - **Observed** (static): the input's name, its parameter's format and that it ends in the
   virtual the shot's placement calls last.
-- **Observed in the game** (Windows): `tests/game/partner_vertical_flings.cfg`.
+- **Observed in the game** (Windows): `tests/game/partner_vertical_flings.cfg`. `m_hFiredByPlayer`
+  named the right one of two players for each of three shots. As a panel moved with a portal on it,
+  `m_vecAbsOrigin` was where VScript's `GetOrigin` had the portal, in the one tick before the game
+  fizzled it (`tests/game/demo_gameplay.ps1`).
 - **Linux:** `server.so` has the same input and the same four linkage fields, with the same
   names and types. The partner placed a portal on its linkage group's `prop_portal` in the
   game on Linux (#1029, above).
