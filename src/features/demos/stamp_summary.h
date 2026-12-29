@@ -29,6 +29,7 @@ namespace p2sr::demos {
 		char         m_timer[ 96 ];
 		std::int32_t m_signed;  // stamp::signed_t + 1; 0 not read yet
 		char         m_signature[ 48 ];
+		char         m_history[ 24 ];  // whether the client's messages are all there
 	};
 
 	// the summary of a read report; interval for the run's time.
@@ -37,6 +38,9 @@ namespace p2sr::demos {
 	// what the summary says of a signature: "Missing", "Development build", "Valid (release build)" or "Invalid
 	// (edited after signing)".
 	const char* signature_text( stamp::signed_t signed_state ) noexcept;
+
+	// whether the demo has every message the client had for it: "complete, ...", "INCOMPLETE, ..." or "NOT CONFIRMED, ...".
+	const char* history_text( const stamp::report_t& report ) noexcept;
 
 	// every line p2sr_demo_verify prints: the signature, every way the demo breaks the format, the signed libraries
 	// and records, the client, the snapshot, the changes, the game files, the timer and other plugins' data.

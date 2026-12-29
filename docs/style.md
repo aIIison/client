@@ -404,8 +404,8 @@ module can be loaded at. Longer ones are only for code whose bytes also show tha
 ## Tests
 - No framework. `bool test_xxx( )` functions in an anonymous namespace return `false` at the
   first failed check. `tests/test_main.cpp` runs a `test_t` table.
-- One file per subject (`tests/test_timer_watch.cpp`, `tests/test_hud_editor.cpp`, …), each exposing its own
-  table, registered in `tests.h`, `test_main.cpp` and `CMakeLists.txt`. A file that nears 1000 lines is split
+- One file per subject (`tests/test_timer_watch.cpp`, `tests/test_hud_editor.cpp`, …), each ending with
+  `const add_tests_t add{ tests };`, which adds its table to the run. A file that nears 1000 lines is split
   by subject; what the parts share goes into `<area>_test_support.h`.
 - A test that writes files does it in a `TempFolder` (`tests/test_support.h`), so two runs never share one.
 - Tests link the `p2sr_core` static library and never need the game.
@@ -453,9 +453,8 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
   `WIN32_LEAN_AND_MEAN NOMINMAX`; the version comes from the generated `p2sr_version.h`.
 - Linux: `-Wall -Wextra -Werror -fvisibility=hidden`, `-static-libstdc++ -static-libgcc`
   (the game's own runtime libraries must never clash with ours).
-- List sources explicitly (no glob). Lowercase CMake commands, 2-space indent, `P2SR_` variables.
-  One deliberate difference from p2boost: each `src/<area>/sources.cmake` lists that area's files,
-  so parallel tasks never edit the same CMake file.
+- Lowercase CMake commands, 2-space indent, `P2SR_` variables. No file lists: `CMakeLists.txt` finds the files
+  (`CONFIGURE_DEPENDS`, so a new one is built without configuring by hand).
 - Third-party code is **vendored** in `third_party/` (no FetchContent, vcpkg or submodules), kept
   byte-exact through `.gitattributes`, and listed in `THIRD_PARTY_NOTICES.md`.
 - Scripts are PowerShell 7 (`pwsh`), so the same script runs on both OSes. They start with a

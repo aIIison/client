@@ -571,7 +571,9 @@ function Test-BackgroundGameRunning($Game) {
     if ($onWindows) {
         return [GameLauncher]::Running($Game.Root)
     }
-    return [bool](Get-Process -Id $Game.Root -ErrorAction SilentlyContinue)
+    # the game can outlive the compositor it was started under, and holds its demos until it is gone.
+    $ids = @($Game.Root, (Resolve-BackgroundGameProcess $Game)) | Where-Object { $_ }
+    return [bool](Get-Process -Id $ids -ErrorAction SilentlyContinue)
 }
 
 # ends only what Start-BackgroundGame started. The game is ended, not quit:
@@ -581,7 +583,7 @@ function Stop-BackgroundGame($Game) {
         if (-not [GameLauncher]::Finish($Game.Root)) { Write-Warning "the test game (pid $($Game.Root)) didn't let go of its files; a later run removes what stays in $([IO.Path]::GetTempPath())" }
         return
     }
-    $ids = @(Get-ChildProcessId $Game.Root) + $Game.Root
+    $ids = @(Get-ChildProcessId $Game.Root) + $Game.Root + $Game.Id | Where-Object { $_ } | Select-Object -Unique
     foreach ($id in $ids) {
         Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
     }

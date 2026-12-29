@@ -174,8 +174,5 @@ namespace p2sr::tests {
 		};
 	}
 
-	// tests of what the partner's button drops go here, in this file only.
-	test_table_t partner_given_objects_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }

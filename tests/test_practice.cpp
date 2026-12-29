@@ -773,7 +773,5 @@ namespace p2sr::tests {
 	}
 
 	// practice tests go here, in this file only.
-	test_table_t practice_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }

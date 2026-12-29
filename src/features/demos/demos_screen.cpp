@@ -55,6 +55,7 @@ namespace p2sr::demos {
 			copy_text( summary.m_files, text );
 			copy_text( summary.m_timer, text );
 			copy_text( summary.m_signature, text );
+			copy_text( summary.m_history, text );
 		}
 
 		template < std::size_t size >
@@ -70,6 +71,7 @@ namespace p2sr::demos {
 		fill_missing( summary.m_settings );
 		fill_missing( summary.m_files );
 		fill_missing( summary.m_signature );
+		fill_missing( summary.m_history );
 		fill_missing( summary.m_timer );
 	}
 
@@ -156,6 +158,7 @@ namespace p2sr::demos {
 		bind.value( "stamp_timer", m_stamp.m_timer );
 		bind.value( "stamp_signed", m_stamp.m_signed );
 		bind.value( "stamp_signature", m_stamp.m_signature );
+		bind.value( "stamp_history", m_stamp.m_history );
 
 		bind.list( "rows", row_fields, m_rows.data( ), m_row_count );
 	}

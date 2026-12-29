@@ -519,7 +519,7 @@ namespace p2sr::tests {
 			return ended || told_as( told, { } );
 		}
 
-		// a long run's splits don't fit one message: the first ones are summed up, and the total stays.
+		// a long run's splits don't fit one message: they are in several, and read as one list with every split.
 		bool test_many_splits_told( ) {
 			played_run_t run{ "run_data_many", file_opens_t::before_map };
 
@@ -533,15 +533,28 @@ namespace p2sr::tests {
 				run.m_game.level_end( 50 );
 			}
 
-			// the last level's demo is still open: the one before it has every split but the last.
-			const std::string last = run.ids_and_splits( ).back( ).back( );
-			const bool        told = last.find( "the first " ) == 0 && last.find( " splits " ) != std::string::npos &&
-			                  last.find( "; total 4850 ticks" ) != std::string::npos;
+			// the demo of the last level played has every split but its own.
+			const std::string so_far = run.ids_and_splits( ).back( ).back( );
 
-			if( !told )
-				std::printf( "  %s\n", last.c_str( ) );
+			// then the run ends, and playing it reads every split of it.
+			run.load( "sp_a4_finale4", 0 );
+			run.m_game.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
 
-			return told;
+			const std::string           bytes = read_text( run.files( ).back( ) );
+			const auto*                 data  = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+			std::vector< std::int32_t > times;
+			const bool                  read = demos::stamp::run_segments( data, bytes.size( ), times );
+
+			const bool told = so_far.find( "Container Ride 100, " ) == 0 &&
+			                  std::count( so_far.begin( ), so_far.end( ), ',' ) == 95 &&
+			                  so_far.find( "; total 4850 ticks" ) != std::string::npos;
+
+			if( !told || !read || times.size( ) != 99 ) {
+				std::printf( "  %zu times, %s\n", times.size( ), so_far.c_str( ) );
+				return false;
+			}
+
+			return times.front( ) == 100 && times[ 50 ] == 50 && times.back( ) == 90;
 		}
 
 		constexpr test_t tests[]{
@@ -555,7 +568,5 @@ namespace p2sr::tests {
 		};
 	}
 
-	test_table_t run_demo_data_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }

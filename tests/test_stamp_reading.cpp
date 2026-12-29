@@ -86,7 +86,7 @@ namespace p2sr::tests {
 			add_custom( bytes, 45, nullptr, 0 );
 			add_message( bytes, 50,
 			             stamp::text_message( stamp::message_timer, "finish 2023-11-14 22:13:20.000 UTC cm 50" ) );
-			add_message( bytes, 50, stamp::speedrun( true, segs, 2 ) );
+			add_message( bytes, 50, stamp::speedrun( true, segs, 2 ).front( ) );
 			stamp::MessageWriter ghost = stamp::plugin_data( "Ghost", 3 );
 			ghost.bytes( "\x01\x02\x03", 3 );
 			add_message( bytes, 50, ghost );
@@ -607,7 +607,5 @@ namespace p2sr::tests {
 	}
 
 	// stamp reading tests go here, in this file only.
-	test_table_t stamp_reading_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }

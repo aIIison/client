@@ -162,9 +162,11 @@ namespace p2sr::demos::stamp {
 
 				messages.push_back( out );
 
-				// an item too big for any message is left out rather than loop.
-				if( count == 0 && next < items.size( ) )
-					++next;
+				// an item too big for any message makes one that isn't ok, so the demo says that it is missing.
+				if( count == 0 && next < items.size( ) ) {
+					put( out, items[ next++ ] );
+					messages.push_back( out );
+				}
 			} while( next < items.size( ) );
 
 			return messages;
@@ -189,6 +191,38 @@ namespace p2sr::demos::stamp {
 	}
 
 	// -- the client's messages --
+
+	namespace {
+		// "<yyyy-mm-dd hh:mm:ss.mmm> UTC".
+		void utc_text( char* out, std::size_t size, std::int64_t unix_milliseconds ) noexcept {
+			// seconds round down, before 1970 too.
+			const std::int64_t unix_time = unix_milliseconds >= 0 ? unix_milliseconds / 1000
+			                                                      : ( unix_milliseconds - 999 ) / 1000;
+
+			const utc_t moment       = utc( unix_time );
+			const auto  hours        = static_cast< unsigned >( moment.m_seconds / seconds_per_hour );
+			const auto  minutes      = static_cast< unsigned >( moment.m_seconds / 60 % 60 );
+			const auto  seconds      = static_cast< unsigned >( moment.m_seconds % 60 );
+			const auto  milliseconds = static_cast< unsigned >( unix_milliseconds - unix_time * 1000 );
+
+			std::snprintf( out, size, "%04d-%02u-%02u %02u:%02u:%02u.%03u UTC", moment.m_year, moment.m_month,
+			               moment.m_day, hours, minutes, seconds, milliseconds );
+		}
+
+		// "<UTC>, tick <n> of <map>", or "<UTC>" before any map.
+		void put_moment( MessageWriter& message, const moment_t& moment ) noexcept {
+			char time[ 48 ]{ };
+			utc_text( time, sizeof( time ), moment.m_unix_milliseconds );
+
+			char text[ 144 ]{ };
+
+			if( moment.m_map[ 0 ] )
+				std::snprintf( text, sizeof( text ), "%s, tick %d of %s", time, static_cast< int >( moment.m_tick ),
+				               moment.m_map );
+
+			message.text( moment.m_map[ 0 ] ? text : time );
+		}
+	}
 
 	MessageWriter text_message( message_t type, const char* value ) noexcept {
 		MessageWriter out = message( type );
@@ -290,13 +324,29 @@ namespace p2sr::demos::stamp {
 		return out;
 	}
 
-	MessageWriter dropped( std::uint32_t count, const char* from, const char* to ) noexcept {
-		MessageWriter out = message( message_dropped );
-		out.u32( count );
-		out.text( from );
-		out.text( to );
+	MessageWriter held( const moment_t& moment ) noexcept {
+		MessageWriter out = message( message_held );
+		put_moment( out, moment );
 
 		return out;
+	}
+
+	MessageWriter dropped( std::uint32_t count, const char* stream, const char* reason, const moment_t& first,
+	                       const moment_t& last ) noexcept {
+		MessageWriter out = message( message_dropped );
+		out.u32( count );
+		out.text( first.m_map );
+		out.text( last.m_map );
+		out.text( stream );
+		out.text( reason );
+		put_moment( out, first );
+		put_moment( out, last );
+
+		return out;
+	}
+
+	MessageWriter file_end( bool level_over ) noexcept {
+		return text_message( message_end, level_over ? "level over" : "stopped" );
 	}
 
 	MessageWriter run_save( const char* start, std::int32_t ticks, const char* file,
@@ -318,23 +368,47 @@ namespace p2sr::demos::stamp {
 		return out;
 	}
 
-	MessageWriter speedrun( bool finished, const segment_t* segments, std::size_t count ) noexcept {
-		MessageWriter out = message( finished ? message_speedrun : message_splits );
-		out.u32( static_cast< std::uint32_t >( count ) );
+	namespace {
+		MessageWriter splits_message( message_t type, const segment_t* segments, std::size_t count ) noexcept {
+			MessageWriter out = message( type );
+			out.u32( static_cast< std::uint32_t >( count ) );
 
-		// a split each, with one segment of the same name.
-		for( std::size_t index = 0; index < count; ++index ) {
-			out.text( segments[ index ].m_name );
+			// a split each, with one segment of the same name.
+			for( std::size_t index = 0; index < count; ++index ) {
+				out.text( segments[ index ].m_name );
+				out.u32( 1 );
+				out.text( segments[ index ].m_name );
+				out.u32( static_cast< std::uint32_t >( segments[ index ].m_ticks ) );
+			}
+
+			// the rules' version, then none.
 			out.u32( 1 );
-			out.text( segments[ index ].m_name );
-			out.u32( static_cast< std::uint32_t >( segments[ index ].m_ticks ) );
+			out.u32( 0 );
+
+			return out;
 		}
+	}
 
-		// the rules' version, then none.
-		out.u32( 1 );
-		out.u32( 0 );
+	std::vector< MessageWriter > speedrun( bool finished, const segment_t* segments, std::size_t count ) {
+		std::vector< MessageWriter > messages;
+		std::size_t                  next = 0;
 
-		return out;
+		do {
+			const message_t first = finished ? message_speedrun : message_splits;
+			const message_t type  = messages.empty( ) ? first : message_splits_more;
+
+			// as many as fit, and at least one.
+			std::size_t   fit = count - next;
+			MessageWriter out = splits_message( type, segments + next, fit );
+
+			while( !out.ok( ) && fit > 1 )
+				out = splits_message( type, segments + next, --fit );
+
+			messages.push_back( out );
+			next += fit;
+		} while( next < count );
+
+		return messages;
 	}
 
 	void timer_text( char* out, std::size_t size, const char* event, std::int64_t unix_milliseconds,
@@ -342,20 +416,11 @@ namespace p2sr::demos::stamp {
 		if( !out || size == 0 )
 			return;
 
-		// seconds round down, before 1970 too.
-		const std::int64_t unix_time = unix_milliseconds >= 0 ? unix_milliseconds / 1000
-		                                                      : ( unix_milliseconds - 999 ) / 1000;
+		const char* separator = fields && fields[ 0 ] ? " " : "";
+		char        time[ 48 ]{ };
+		utc_text( time, sizeof( time ), unix_milliseconds );
 
-		const char* separator    = fields && fields[ 0 ] ? " " : "";
-		const utc_t moment       = utc( unix_time );
-		const auto  hours        = static_cast< unsigned >( moment.m_seconds / seconds_per_hour );
-		const auto  minutes      = static_cast< unsigned >( moment.m_seconds / 60 % 60 );
-		const auto  seconds      = static_cast< unsigned >( moment.m_seconds % 60 );
-		const auto  milliseconds = static_cast< unsigned >( unix_milliseconds - unix_time * 1000 );
-
-		std::snprintf( out, size, "%s %04d-%02u-%02u %02u:%02u:%02u.%03u UTC%s%s", event ? event : "", moment.m_year,
-		               moment.m_month, moment.m_day, hours, minutes, seconds, milliseconds, separator,
-		               fields ? fields : "" );
+		std::snprintf( out, size, "%s %s%s%s", event ? event : "", time, separator, fields ? fields : "" );
 	}
 
 	// -- the signature --

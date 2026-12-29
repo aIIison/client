@@ -133,7 +133,16 @@ namespace p2sr {
 		sources.m_places   = demos_callback< &DemosPart::stamp_places >;
 		sources.m_settings = stamp_settings( );
 
+		sources.m_incomplete = demos_callback< &DemosPart::demo_incomplete >;
+
 		return sources;
+	}
+
+	// only a run's demos have to prove anything.
+	void DemosPart::demo_incomplete( ) {
+		if( m_client->mode( ) == run_mode_t::run )
+			m_client->ui( ).toast( "This recording is missing some verification data. Demos says which demo.",
+			                       toast_t::warning );
 	}
 
 	// -- the session --

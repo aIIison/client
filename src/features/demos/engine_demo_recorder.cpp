@@ -72,6 +72,16 @@ namespace p2sr::demos {
 			m_demos.m_opened( m_demos.m_context );
 	}
 
+	void EngineDemoRecorder::file_closing( bool level_over ) const {
+		if( m_stamps.m_closing )
+			m_stamps.m_closing( m_stamps.m_context, level_over );
+	}
+
+	void EngineDemoRecorder::file_rewound( ) const {
+		if( m_stamps.m_rewound )
+			m_stamps.m_rewound( m_stamps.m_context );
+	}
+
 	void EngineDemoRecorder::file_closed( const char* path, bool continues ) const {
 		if( m_stamps.m_closed )
 			m_stamps.m_closed( m_stamps.m_context, path, continues );
@@ -108,6 +118,8 @@ namespace p2sr::demos {
 		DemoRecorderData::file_listener_t listener{ };
 		listener.m_context      = this;
 		listener.m_ready        = member_callback< &EngineDemoRecorder::file_ready >;
+		listener.m_closing      = member_callback< &EngineDemoRecorder::file_closing >;
+		listener.m_rewound      = member_callback< &EngineDemoRecorder::file_rewound >;
 		listener.m_closed       = member_callback< &EngineDemoRecorder::file_closed >;
 		listener.m_ours         = member_callback< &EngineDemoRecorder::ours >;
 		listener.m_undone       = member_callback< &EngineDemoRecorder::recording_undone >;

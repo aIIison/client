@@ -33,9 +33,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-# every area lists its own files, so parallel tasks never edit the same CMake
-# file. The lists name both *_windows.cpp and *_linux.cpp files; the filter
-# below keeps the ones for the platform being built.
+# the areas' folders, for #include.
 set(P2SR_AREAS
   os
   boot
@@ -58,7 +56,7 @@ set(P2SR_INCLUDE_DIRECTORIES "${P2SR_GENERATED_DIR}")
 foreach(area IN LISTS P2SR_AREAS)
   list(APPEND P2SR_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/src/${area}")
 endforeach()
-# the game's own classes. the few of their files with code are listed in src/engine/sources.cmake.
+# the game's own classes.
 list(APPEND P2SR_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/src/source_sdk")
 
 # the version, again on every build: the header changes only with it.
@@ -70,24 +68,39 @@ add_custom_target(p2sr_version ALL
   VERBATIM
 )
 
-# P2SR_LIBRARY_SOURCES: everything the core library and the tests share.
-# P2SR_CORE_ENTRY_SOURCES: the core library's per-OS entry point only.
-# P2SR_BOOT_SOURCES: the boot executable.
-set(P2SR_LIBRARY_SOURCES)
-set(P2SR_CORE_ENTRY_SOURCES)
-set(P2SR_BOOT_SOURCES)
-foreach(area IN LISTS P2SR_AREAS)
-  include("${CMAKE_CURRENT_SOURCE_DIR}/src/${area}/sources.cmake")
-endforeach()
-set(P2SR_UI_SANDBOX_SOURCES)
-include("${CMAKE_CURRENT_SOURCE_DIR}/tools/ui_sandbox/sources.cmake")
+# a new file is built without being listed anywhere: the ones below src/ are the core library's, which the
+# tests link too. src/boot/ and src/splash/ are the two other programs', but for these, which the library has.
+set(P2SR_SHARED_PROGRAM_SOURCES
+  src/boot/boot_launch.cpp
+  src/boot/boot_update.cpp
+  src/boot/bundled_dxvk.cpp
+  src/boot/vulkan_layer_env.cpp
+  src/splash/caption.cpp
+  src/splash/film.cpp
+)
+function(p2sr_find_sources list_name)
+  file(GLOB_RECURSE found CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" ${ARGN})
+  set(${list_name} ${found} PARENT_SCOPE)
+endfunction()
+p2sr_find_sources(P2SR_LIBRARY_SOURCES src/*.cpp src/*.c)
+list(FILTER P2SR_LIBRARY_SOURCES EXCLUDE REGEX "^src/(boot|splash)/|/library_entry_")
+list(APPEND P2SR_LIBRARY_SOURCES ${P2SR_SHARED_PROGRAM_SOURCES})
+# the core library's entry point.
+p2sr_find_sources(P2SR_CORE_ENTRY_SOURCES src/core/library_entry_*.cpp)
+p2sr_find_sources(P2SR_BOOT_SOURCES src/boot/*.cpp)
+p2sr_find_sources(P2SR_SPLASH_SOURCES src/splash/*.cpp)
+list(REMOVE_ITEM P2SR_BOOT_SOURCES ${P2SR_SHARED_PROGRAM_SOURCES})
+list(REMOVE_ITEM P2SR_SPLASH_SOURCES ${P2SR_SHARED_PROGRAM_SOURCES})
+p2sr_find_sources(P2SR_UI_SANDBOX_SOURCES tools/ui_sandbox/*.cpp)
+p2sr_find_sources(P2SR_TEST_SOURCES tests/test_*.cpp)
 
+# *_windows and *_linux files are picked by the OS being built for.
 if(WIN32)
   set(P2SR_OTHER_OS_PATTERN "_linux\\.(cpp|c|S)$")
 else()
   set(P2SR_OTHER_OS_PATTERN "_windows\\.(cpp|c|asm)$")
 endif()
-foreach(list_name P2SR_LIBRARY_SOURCES P2SR_CORE_ENTRY_SOURCES P2SR_BOOT_SOURCES P2SR_SPLASH_SOURCES P2SR_UI_SANDBOX_SOURCES)
+foreach(list_name P2SR_LIBRARY_SOURCES P2SR_CORE_ENTRY_SOURCES P2SR_BOOT_SOURCES P2SR_SPLASH_SOURCES P2SR_UI_SANDBOX_SOURCES P2SR_TEST_SOURCES)
   list(FILTER ${list_name} EXCLUDE REGEX "${P2SR_OTHER_OS_PATTERN}")
 endforeach()
 
@@ -155,6 +168,19 @@ if(MSVC)
   target_compile_options(p2sr_core_lib PRIVATE /guard:cf)
 endif()
 
+# the OS a mod's manifest is checked against: a build define, not a per-OS file.
+if(WIN32)
+  set(P2SR_MOD_PLATFORM windows)
+else()
+  set(P2SR_MOD_PLATFORM linux)
+endif()
+set_source_files_properties(src/mods/mod_manifest.cpp PROPERTIES COMPILE_DEFINITIONS "P2SR_MOD_PLATFORM=\"${P2SR_MOD_PLATFORM}\"")
+# the public mod API must stay plain C: compile its check as strict C99
+# (C11 on MSVC, which has no C99 mode) with pedantic errors.
+set_source_files_properties(src/mods/mod_api_check.c PROPERTIES COMPILE_OPTIONS
+  "$<$<C_COMPILER_ID:MSVC>:/std:c11>;$<$<NOT:$<C_COMPILER_ID:MSVC>>:-std=c99;-pedantic-errors>"
+)
+
 add_library(p2sr_core SHARED ${P2SR_CORE_ENTRY_SOURCES})
 p2sr_configure_target(p2sr_core)
 target_link_libraries(p2sr_core PRIVATE p2sr_core_lib)
@@ -174,8 +200,8 @@ endif()
 add_executable(p2sr ${P2SR_BOOT_SOURCES})
 p2sr_configure_target(p2sr)
 set_target_properties(p2sr PROPERTIES OUTPUT_NAME p2sr)
-# an update's signature and its package (src/boot/boot_film.h).
-target_link_libraries(p2sr PRIVATE monocypher stb_image)
+# what it shares with the client. only what it uses of that is linked.
+target_link_libraries(p2sr PRIVATE p2sr_core_lib)
 if(MSVC)
   # the boot executable starts a GUI game; it must not open a console window.
   set_target_properties(p2sr PROPERTIES WIN32_EXECUTABLE ON)
@@ -198,10 +224,10 @@ if(WIN32)
   set_target_properties(p2sr_splash PROPERTIES WIN32_EXECUTABLE ON)
   target_compile_options(p2sr_splash PRIVATE /guard:cf)
   target_link_options(p2sr_splash PRIVATE /guard:cf)
-  target_link_libraries(p2sr_splash PRIVATE freetype d3d11 dcomp dxgi mf mfplat mfreadwrite mfuuid xaudio2)
+  target_link_libraries(p2sr_splash PRIVATE p2sr_core_lib freetype d3d11 dcomp dxgi mf mfplat mfreadwrite mfuuid xaudio2)
   target_sources(p2sr_splash PRIVATE src/boot/p2sr.rc)
 else()
-  target_link_libraries(p2sr_splash PRIVATE freetype ${CMAKE_DL_LIBS} pthread)
+  target_link_libraries(p2sr_splash PRIVATE p2sr_core_lib freetype ${CMAKE_DL_LIBS} pthread)
 endif()
 
 add_executable(ui_sandbox ${P2SR_UI_SANDBOX_SOURCES})
@@ -257,202 +283,7 @@ target_link_libraries(partner_segments PRIVATE p2sr_core_lib)
 
 enable_testing()
 
-# one file per area, all listed up front, so a task adds tests without editing this list.
-add_executable(p2sr_tests
-  ${P2SR_PARTNER_SEGMENT_SOURCES}
-  tests/test_main.cpp
-  tests/test_os.cpp
-  tests/test_restart_cover.cpp
-  tests/test_taskbar.cpp
-  tests/test_memory.cpp
-  tests/test_typed_hooks.cpp
-  tests/test_engine.cpp
-  tests/test_steam_call.cpp
-  tests/test_mixer_mute.cpp
-  tests/test_bridge.cpp
-  tests/test_coop_bridge.cpp
-  tests/test_player_fade.cpp
-  tests/test_game_config.cpp
-  tests/test_held_values.cpp
-  tests/test_world_draw.cpp
-  tests/test_entity_fields.cpp
-  tests/test_finished_courses.cpp
-  tests/test_core.cpp
-  tests/test_client.cpp
-  tests/test_boot.cpp
-  tests/test_data.cpp
-  tests/test_store_runs.cpp
-  tests/test_config.cpp
-  tests/test_timer.cpp
-  tests/test_timer_comparison.cpp
-  tests/test_timer_watch.cpp
-  tests/test_demos.cpp
-  tests/test_demo_partner.cpp
-  tests/test_demo_recording.cpp
-  tests/test_demo_folder.cpp
-  tests/test_watched_runs.cpp
-  tests/test_demo_start.cpp
-  tests/test_stamp_reading.cpp
-  tests/test_demo_stamps.cpp
-  tests/test_partner_clock.cpp
-  tests/test_partner_gates.cpp
-  tests/test_partner_outcomes.cpp
-  tests/test_partner_presses.cpp
-  tests/test_partner_flights.cpp
-  tests/test_partner_ties.cpp
-  tests/test_partner_sync.cpp
-  tests/test_partner_recovery.cpp
-  tests/test_partner_own_fall.cpp
-  tests/test_partner_given_objects.cpp
-  tests/test_partner_player_uses.cpp
-  tests/test_partner_lost_cube.cpp
-  tests/test_partner_way.cpp
-  tests/test_partner_walk.cpp
-  tests/test_triggers.cpp
-  tests/test_trigger_base.cpp
-  tests/test_trigger_editor.cpp
-  tests/test_trigger_tools.cpp
-  tests/test_restart.cpp
-  tests/test_instant_restart.cpp
-  tests/test_practice.cpp
-  tests/test_practice_saves.cpp
-  tests/test_button_stick.cpp
-  tests/test_practice_screen.cpp
-  tests/test_partner_logic.cpp
-  tests/test_recorded_partner.cpp
-  tests/test_partner_drive.cpp
-  tests/test_ghost.cpp
-  tests/test_route_line.cpp
-  tests/test_run_points.cpp
-  tests/test_subtitles.cpp
-  tests/test_takeover.cpp
-  tests/test_crosshair.cpp
-  tests/test_crosshair_pictures.cpp
-  tests/test_coop.cpp
-  tests/test_coop_fullgame.cpp
-  tests/test_coop_swap.cpp
-  tests/test_coop_link.cpp
-  tests/test_coop_savestates.cpp
-  tests/test_ui.cpp
-  tests/test_ui_images.cpp
-  tests/test_fold_motion.cpp
-  tests/test_ui_input.cpp
-  tests/test_ui_focus.cpp
-  tests/test_hud_fit.cpp
-  tests/test_hud_updates.cpp
-  tests/test_settings_screen.cpp
-  tests/test_settings_favourites.cpp
-  tests/test_settings_pages.cpp
-  tests/test_settings_search.cpp
-  tests/test_colour_picker.cpp
-  tests/test_menu_screen.cpp
-  tests/test_runner_checklist.cpp
-  tests/test_player_card.cpp
-  tests/test_startup_film.cpp
-  tests/test_display.cpp
-  tests/test_mods.cpp
-  tests/test_mod_ids.cpp
-  tests/test_mods_screen.cpp
-  tests/test_fixes.cpp
-  tests/test_frame_limiter.cpp
-  tests/test_latency.cpp
-  tests/test_fps_fixes.cpp
-  tests/test_visual_fixes.cpp
-  tests/test_raw_mouse.cpp
-  tests/test_server_fixes.cpp
-  tests/test_coop_fixes.cpp
-  tests/test_leaderboard.cpp
-  tests/test_leaderboard_requests.cpp
-  tests/test_attempts.cpp
-  tests/test_run_mode.cpp
-  tests/test_run_rules.cpp
-  tests/test_fullgame.cpp
-  tests/test_fullgame_categories.cpp
-  tests/test_fullgame_maps.cpp
-  tests/test_cm.cpp
-  tests/test_cm_finish.cpp
-  tests/test_cm_finish_board.cpp
-  tests/test_workshop.cpp
-  tests/test_workshop_about.cpp
-  tests/test_menus.cpp
-  tests/test_fullgame_runs.cpp
-  tests/test_demos_screen.cpp
-  tests/test_workshop_delete.cpp
-  tests/test_workshop_download.cpp
-  tests/test_workshop_page.cpp
-  tests/test_workshop_pictures.cpp
-  tests/test_workshop_steam.cpp
-  tests/test_hud.cpp
-  tests/test_hud_layout.cpp
-  tests/test_hud_editor.cpp
-  tests/test_hud_editor_tools.cpp
-  tests/test_hud_splits.cpp
-  tests/test_hud_options.cpp
-  tests/test_hud_readout.cpp
-  tests/test_hud_perf.cpp
-  tests/test_hud_share.cpp
-  tests/test_game_options.cpp
-  tests/test_game_options_settings.cpp
-  tests/test_key_bindings.cpp
-  tests/test_key_map.cpp
-  tests/test_key_map_screen.cpp
-  tests/test_cvar_rows.cpp
-  tests/test_board_submit.cpp
-  tests/test_boards.cpp
-  tests/test_boards_compare.cpp
-  tests/test_boards_requests.cpp
-  tests/test_boards_picked_run.cpp
-  tests/test_playback.cpp
-  tests/test_cm_board.cpp
-  tests/test_board_import.cpp
-  tests/test_demo_rules.cpp
-  tests/test_frontend.cpp
-  tests/test_livesplit.cpp
-  tests/test_pause.cpp
-  tests/test_pause_hub.cpp
-  tests/test_preflight.cpp
-  tests/test_loading.cpp
-  tests/test_coop_lobby.cpp
-  tests/test_lobby_workshop.cpp
-  tests/test_coop_reset.cpp
-  tests/test_console.cpp
-  tests/test_chat.cpp
-  tests/test_modpacks.cpp
-  tests/test_modpacks_unread.cpp
-  tests/test_folders.cpp
-  tests/test_modpacks_run.cpp
-  tests/test_update_check.cpp
-  tests/test_update_staging.cpp
-  tests/test_settings.cpp
-  tests/test_settings_row_menu.cpp
-  tests/test_settings_session.cpp
-  tests/test_custom_actions.cpp
-  tests/test_sar_import.cpp
-  tests/test_sar_import_review.cpp
-  tests/test_livesplit_import.cpp
-  tests/test_viewsnaps.cpp
-  tests/test_viewsnaps_routes.cpp
-  tests/test_viewsnaps_files.cpp
-  tests/test_viewsnaps_base.cpp
-  tests/test_viewsnaps_arm.cpp
-  tests/test_map_presses.cpp
-  tests/test_run_demo_data.cpp
-  tests/test_run_demos.cpp
-  tests/test_full_run.cpp
-  tests/test_partner_screen.cpp
-  tests/test_partner_session.cpp
-  tests/test_partner_sets.cpp
-  tests/test_partner_segments.cpp
-  tests/test_speedrun.cpp
-  tests/test_fullgame_board.cpp
-  tests/test_demo_robot_track.cpp
-  tests/test_partner_links.cpp
-  tests/test_partner_body.cpp
-  tests/test_partner_takeoff.cpp
-  tests/test_partner_aside.cpp
-  tests/test_partner_relations.cpp
-  tests/test_partner_play.cpp
-)
+add_executable(p2sr_tests ${P2SR_TEST_SOURCES} ${P2SR_PARTNER_SEGMENT_SOURCES})
 target_include_directories(p2sr_tests PRIVATE tests tools)
 p2sr_configure_target(p2sr_tests)
 p2sr_precompile_headers(p2sr_tests)

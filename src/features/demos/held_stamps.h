@@ -1,0 +1,78 @@
+#pragma once
+
+#include "stamp_format.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+// the client's messages a demo didn't take: they wait in the order they came, each with the moment it is of, and go in
+// as soon as a demo takes them. one that can't wait or can't be written is counted, and the demo says so.
+namespace p2sr::demos {
+	class StampSink;
+
+	// what a message is about. each kind waits in a room of its own, so many of one never push out another.
+	enum class stream_t : std::uint8_t {
+		libraries,  // the loaded-plugin record
+		changes,    // the client's state, its settings and the console's variables
+		run,        // which run a demo is of, and its save
+		timer,
+		input,
+		files,  // the game files' checksums
+		mods,
+		count
+	};
+
+	inline constexpr std::size_t stream_count{ static_cast< std::size_t >( stream_t::count ) };
+
+	class HeldStamps {
+	public:
+		// the most messages of one stream that wait.
+		static constexpr std::size_t max_held{ 256 };
+
+		void hold( stream_t stream, const stamp::MessageWriter& message, const stamp::moment_t& moment );
+
+		// count messages of the stream are gone, for this reason ("too long"); 0 when nobody knows how many.
+		void lose( stream_t stream, const char* reason, std::uint32_t count, const stamp::moment_t& moment );
+
+		// everything that waits goes in, then what was lost. false when the demo took less: the rest still waits.
+		bool deliver( StampSink& sink );
+
+		// what waited before this goes after it.
+		void append( HeldStamps&& later );
+
+		// the stream's messages are stale: the demo says anew what they were about.
+		void forget( stream_t stream );
+
+		bool holds( const stamp::MessageWriter& message ) const noexcept;
+
+		bool lost( ) const noexcept {
+			return !m_lost.empty( );
+		}
+
+		bool empty( ) const noexcept {
+			return m_held.empty( ) && m_lost.empty( );
+		}
+
+	private:
+		struct held_t {
+			stream_t             m_stream;
+			stamp::moment_t      m_moment;
+			stamp::MessageWriter m_message;
+		};
+
+		// one per stream and reason.
+		struct lost_t {
+			stream_t        m_stream;
+			const char*     m_reason;
+			std::uint32_t   m_count;
+			stamp::moment_t m_first;
+			stamp::moment_t m_last;
+		};
+
+		std::vector< held_t >                   m_held;
+		std::array< std::size_t, stream_count > m_counts{ };
+		std::vector< lost_t >                   m_lost;
+	};
+}

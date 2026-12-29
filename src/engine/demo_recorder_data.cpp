@@ -123,6 +123,11 @@ namespace p2sr {
 			m_file_listener.m_ready( m_file_listener.m_context );
 	}
 
+	void DemoRecorderData::closing( bool level_over ) {
+		if( m_recording.m_takes_data && m_file_listener.m_closing )
+			m_file_listener.m_closing( m_file_listener.m_context, level_over );
+	}
+
 	void DemoRecorderData::stopped( ) {
 		// before a recording's first file opens, and between two levels, there is none to close.
 		const bool without_file  = m_recording.m_number && !m_recording.m_file_open;
@@ -169,6 +174,10 @@ namespace p2sr {
 		// the file goes on from the savestate, or nothing is recorded, now and then.
 		if( same && saved.m_file == m_recording.m_file ) {
 			m_recording = saved;
+
+			if( m_recording.m_takes_data && listener.m_rewound )
+				listener.m_rewound( listener.m_context );
+
 			return true;
 		}
 

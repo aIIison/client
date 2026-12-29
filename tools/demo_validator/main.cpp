@@ -135,11 +135,10 @@ namespace {
 				std::printf( "  run save at tick %d: %s\n", static_cast< int >( entry.m_tick ),
 				             entry.m_value.c_str( ) );
 
-			// the event history may be incomplete there.
+			// the event history is incomplete there.
 			else if( entry.m_type == stamp::message_dropped )
-				std::printf(
-				    "  messages dropped at a level change (tick %d): %s; the event history there may be incomplete\n",
-				    static_cast< int >( entry.m_tick ), entry.m_value.c_str( ) );
+				std::printf( "  dropped (told at tick %d): %s\n", static_cast< int >( entry.m_tick ),
+				             entry.m_value.c_str( ) );
 		}
 	}
 
@@ -165,6 +164,9 @@ namespace {
 		const bool passed = stamp::valid( report ) && problems.empty( );
 		std::printf( "%s: %s\n  signature: %s, client binaries %08x\n", path, passed ? "PASS" : "FAIL",
 		             signed_text( report.m_signed ), static_cast< unsigned >( report.m_client_crc ) );
+
+		// apart from the verdict: what is missing is for the verifier to weigh.
+		std::printf( "  event history: %s\n", demos::history_text( report ) );
 
 		print_libraries( report );
 		print_records( report );

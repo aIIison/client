@@ -30,6 +30,22 @@ namespace p2sr::demos {
 		return "Missing";
 	}
 
+	const char* history_text( const stamp::report_t& report ) noexcept {
+		switch( stamp::history( report ) ) {
+		case stamp::history_t::complete:
+			break;
+
+		case stamp::history_t::incomplete:
+			return "INCOMPLETE, the dropped messages say what is missing";
+
+		case stamp::history_t::unknown:
+			return "NOT CONFIRMED, no end message: an older client's demo, or its last messages are missing";
+		}
+
+		return report.m_entries.back( ).m_value == "stopped" ? "complete until the recording stopped"
+		                                                     : "complete until the level was over";
+	}
+
 	// -- what the client's messages add up to --
 
 	namespace {
@@ -166,6 +182,12 @@ namespace p2sr::demos {
 			               counts.m_practice ? "Practice mode" : "Run mode", status_label( counts.m_status ) );
 		}
 
+		const char* history_label( stamp::history_t history ) noexcept {
+			static constexpr const char* labels[]{ "Complete", "Incomplete", "Not confirmed" };
+
+			return labels[ static_cast< std::size_t >( history ) ];
+		}
+
 		// the n-th space separated field of a timer entry (0 is the event).
 		std::string timer_field( const std::string& value, int index ) {
 			std::size_t start = 0;
@@ -220,7 +242,10 @@ namespace p2sr::demos {
 		copy_text( summary.m_signature, signature_text( report.m_signed ) );
 		summarize_plugins( report, summary );
 
-		// what the client wrote.
+		// what the client wrote, and whether that is everything.
+		if( stamp::find( report, stamp::message_client ) )
+			copy_text( summary.m_history, history_label( stamp::history( report ) ) );
+
 		entry_counts_t counts;
 
 		for( const stamp::entry_t& entry : report.m_entries )
@@ -300,8 +325,15 @@ namespace p2sr::demos {
 
 		void print_entry( const stamp::entry_t& entry, print_fn_t print, void* context ) {
 			const std::string tick  = std::to_string( entry.m_tick );
-			const std::string where = ( entry.m_change ? "change at tick " : "start, tick " ) + tick;
 			const std::string value = entry.m_name + " = " + entry.m_value;
+			std::string       when  = "tick " + tick;
+			std::string       where = ( entry.m_change ? "change at tick " : "start, tick " ) + tick;
+
+			// one that waited is of an earlier moment than the demo's tick.
+			if( !entry.m_held.empty( ) ) {
+				when  = "held, " + entry.m_held;
+				where = when;
+			}
 
 			switch( entry.m_type ) {
 			case stamp::message_variable:
@@ -324,7 +356,7 @@ namespace p2sr::demos {
 			case stamp::message_input: {
 				const std::string input = entry.m_name + " ran " + entry.m_value;
 
-				print_line( print, context, "tick %s: %s", tick.c_str( ), input.c_str( ) );
+				print_line( print, context, "%s: %s", when.c_str( ), input.c_str( ) );
 				break;
 			}
 
@@ -417,6 +449,8 @@ namespace p2sr::demos {
 
 		for( const std::string& problem : report.m_problems )
 			print_line( print, context, "problem: %s%s", problem.c_str( ), "" );
+
+		print_line( print, context, "event history: %s%s", history_text( report ), "" );
 
 		// what was loaded.
 		print_libraries( report, print, context );

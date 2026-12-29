@@ -351,10 +351,11 @@ namespace p2sr::demos::stamp {
 			return true;
 		}
 
-		// "<count> messages, <map> to <map>", a map "?" when it isn't known.
+		// "<count> <stream> messages, <map> to <map> (<reason>, <moment> to <moment>)", a map "?" when it isn't known. an
+		// older demo's ends after the maps.
 		bool dropped_entry( message_reader_t& reader, entry_t& entry ) {
 			std::uint32_t count{ };
-			std::string   from, to;
+			std::string   from, to, stream, reason, first, last;
 
 			if( !reader.u32( count ) || !reader.text( from ) || !reader.text( to ) )
 				return false;
@@ -365,8 +366,20 @@ namespace p2sr::demos::stamp {
 			if( to.empty( ) )
 				to = "?";
 
-			entry.m_name  = "dropped";
-			entry.m_value = std::to_string( count ) + " messages, " + from + " to " + to;
+			entry.m_name = "dropped";
+
+			if( reader.done( ) ) {
+				entry.m_value = std::to_string( count ) + " messages, " + from + " to " + to;
+				return true;
+			}
+
+			if( !reader.text( stream ) || !reader.text( reason ) || !reader.text( first ) || !reader.text( last ) )
+				return false;
+
+			const std::string number = count == 0 ? "unknown" : std::to_string( count );
+
+			entry.m_value = number + " " + stream + " messages, " + from + " to " + to;
+			entry.m_value += " (" + reason + ", " + first + " to " + last + ")";
 
 			return true;
 		}
@@ -430,6 +443,9 @@ namespace p2sr::demos::stamp {
 		case message_test_mode:
 			return named_entry( "test mode", reader, entry );
 
+		case message_end:
+			return named_entry( "end", reader, entry );
+
 		// the ones with a layout of their own.
 		case message_client:
 			return build_entry( reader, entry );
@@ -448,6 +464,9 @@ namespace p2sr::demos::stamp {
 
 		case message_splits:
 			return speedrun_entry( "splits so far", reader, entry );
+
+		case message_splits_more:
+			return speedrun_entry( "splits", reader, entry );
 
 		case message_run_id:
 			return run_id_entry( reader, entry );

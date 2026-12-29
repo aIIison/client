@@ -90,7 +90,8 @@ namespace p2sr::demos::stamp {
 		message_hash_missing = 0x2b,
 		// start, u32 ticks, file, BLAKE3 (32 bytes, zeros: unreadable): the save a fullgame run started from.
 		message_run_save = 0x2c,
-		// u32 count, from map, to map: messages the wait across a level change had no room for.
+		// u32 count (0: not known), the maps of the first and the last, stream, reason, the first's and the last's moment:
+		// messages this demo should have and doesn't. an older client's ends after the maps.
 		message_dropped = 0x2d,
 		// u8 count, then content mods (id, u8 approved, BLAKE3 of its files, zeros: unreadable): every one loaded.
 		message_content_mods = 0x2e,
@@ -107,6 +108,13 @@ namespace p2sr::demos::stamp {
 		message_content_hud = 0x32,
 		// u8 count, then elements: more of the list just before.
 		message_content_hud_more = 0x33,
+
+		// moment_text( ): the next message is of that moment, from before the demo could take it.
+		message_held = 0x34,
+		// "level over" or "stopped": the demo has every message up to here but the dropped ones, and none comes after.
+		message_end = 0x35,
+		// more splits of the 0x0a or 0x12 just before, laid out the same.
+		message_splits_more = 0x36,
 	};
 
 	// -- the loaded-plugin record --
@@ -209,9 +217,23 @@ namespace p2sr::demos::stamp {
 	// "; " between them.
 	MessageWriter input( bool pressed, const char* key, const char* actions ) noexcept;
 
-	// how many of the client's messages were dropped while a level change held them, and between which maps
-	// (empty: not known).
-	MessageWriter dropped( std::uint32_t count, const char* from, const char* to ) noexcept;
+	// when something happened: the wall clock, and the game's last tick on the map loaded then.
+	struct moment_t {
+		std::int64_t m_unix_milliseconds;
+		std::int32_t m_tick;
+		char         m_map[ 64 ];
+	};
+
+	// the next message is of this moment, not of the demo's tick.
+	MessageWriter held( const moment_t& moment ) noexcept;
+
+	// messages the demo should have and doesn't: how many (0: not known), of which stream ("timer"), why ("no room"), and
+	// the moments of the first and the last.
+	MessageWriter dropped( std::uint32_t count, const char* stream, const char* reason, const moment_t& first,
+	                       const moment_t& last ) noexcept;
+
+	// the file's last message: its level is over (the recording may have a further file), or the recording stops in it.
+	MessageWriter file_end( bool level_over ) noexcept;
 
 	// a fullgame run's save start: the start's id ("vault", "container_ride"), the time it gives the run in
 	// ticks, the save's file name and its BLAKE3 (zeros when it couldn't be read).
@@ -282,7 +304,8 @@ namespace p2sr::demos::stamp {
 		std::int32_t m_ticks;
 	};
 
-	MessageWriter speedrun( bool finished, const segment_t* segments, std::size_t count ) noexcept;
+	// message_speedrun or message_splits, then as many message_splits_more as the segments need.
+	std::vector< MessageWriter > speedrun( bool finished, const segment_t* segments, std::size_t count );
 
 	// the loaded-plugin record as messages: message_record, then as many message_record_more as its entries need.
 	std::vector< MessageWriter > record( const std::vector< plugin_entry_t >& entries );
@@ -324,7 +347,9 @@ namespace p2sr::demos::stamp {
 		message_t    m_type;
 		std::string  m_name;
 		std::string  m_value;
-		bool         m_change;  // after the file's first message: a change, not the snapshot
+		bool         m_change;     // after the file's first message: a change, not the snapshot
+		std::string  m_held{ };    // the moment a message that waited is of; empty for one of the demo's tick
+		bool         m_before{ };  // it is of before the file: what the file starts with is newer
 	};
 
 	// a loaded-plugin record, from the tick it was written.
@@ -371,7 +396,8 @@ namespace p2sr::demos::stamp {
 
 	// -- what a report says --
 
-	// the last of the client's messages of a type (and name, for variables and features), or null.
+	// the last of the client's messages of a type (and name, for variables and features) from the file's start on, or
+	// null.
 	const entry_t* find( const report_t& report, message_t type, const char* name = nullptr ) noexcept;
 
 	// a library the signature's summary lists without its hash, and why, from the client's message about it
@@ -383,6 +409,15 @@ namespace p2sr::demos::stamp {
 
 	// every one of them, in the summary's order: none means every library the demo saw was verified by its hash.
 	std::vector< missing_hash_t > missing_hashes( const report_t& report );
+
+	// whether the demo has every message the client had for it, apart from whether its signature holds.
+	enum class history_t {
+		complete,
+		incomplete,  // it says what is missing (message_dropped)
+		unknown,     // no message_end closes it: an older client's, or its last messages are missing
+	};
+
+	history_t history( const report_t& report ) noexcept;
 
 	// the presses and releases that ran more than one Action command, which the scripting rules don't allow:
 	// one line each, "tick <n>: press SPACE ran 2 Action commands: +jump; +use".

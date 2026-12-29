@@ -39,6 +39,8 @@ namespace p2sr::demos {
 		// before Demos moves it.
 		void listen( );
 		void file_ready( ) const;
+		void file_closing( bool level_over ) const;
+		void file_rewound( ) const;
 		void file_closed( const char* path, bool continues ) const;
 		void recording_undone( const char* path ) const;
 		bool recording_brought_back( const char* path ) const;

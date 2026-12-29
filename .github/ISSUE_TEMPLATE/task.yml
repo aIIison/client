@@ -16,7 +16,7 @@ body:
       description: Exact folders and files this task may create or edit. Nothing else may change.
       placeholder: |
         - src/features/run/
-        - tests/test_main.cpp (add tests only)
+        - tests/test_timer.cpp
     validations:
       required: true
   - type: textarea
