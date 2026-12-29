@@ -350,12 +350,11 @@ The on/off switch of a whole feature comes with the feature, see below.
 Example: the route line, which shows where the ghost's run goes next.
 
 1. The class, in the folder of its area: `src/features/run/route_line.h` and `src/features/run/route_line.cpp`, derived
-   from `Feature< RouteLine >`. Its constructor names its row in Settings, its default, its run rule, what it needs and
-   what it listens to. That is all: no list, table or build file has to know it.
+   from `Feature< RouteLine >`. Its constructor names its row in Settings, its default, its run rule and what it needs;
+   `install( )` starts it. That is all: no list, table or build file has to know it.
 2. Tests: `tests/test_route_line.cpp`, a file of its own that adds itself too.
 
-A rule of its own in `docs/verification.md` says whether it is fair in a run. One that isn't allowed there says
-`practice_only( )`.
+Whether it is fair in a run is recorded in `docs/verification.md`. One that isn't says `practice_only( )`.
 
 ### A HUD element
 

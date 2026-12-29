@@ -205,19 +205,20 @@ bool MenusPart::watch_pb( const char* map ) {
 A new feature, fix, HUD element or screen is one class in a file of its own, and no other file names it:
 
 ```cpp
-class RouteLine : public Feature< RouteLine > { ... };
+class ButtonStick : public Feature< ButtonStick > { ... };
 
-RouteLine::RouteLine( ) : Feature{ "route_line", "draw where the ghost's run goes next" } {
-	row( "Ghost", "Route line", "A line near the floor shows where the run you race goes next." );
-	off_by_default( );
-	needs< ghost::Ghost >( );
+ButtonStick::ButtonStick( ) : Feature{ "button_stick", "a floor button you were on for one tick ..." } {
+	practice_only( );
+}
 
-	listen< &RouteLine::on_frame >( );
+void ButtonStick::install( ) {
+	listen< &ButtonStick::on_tick >( );
 }
 ```
 
-- **The constructor says everything about it:** its name and texts, its default, what it needs, what it listens to. It
-  does nothing else: `install( )` finds what it needs in the game and calls `fail( "why" )` when it can't work.
+- **The constructor says what it is:** its name, its row in Settings, its default, its run rule and what it needs. It does
+  nothing else.
+- **`install( )` starts it:** it listens, finds its place in the game, and calls `fail( "why" )` when it can't work.
 - **The order comes from `needs< X >( )`** (X first, and this one off when X is) and `after< X >( )` (X first, both hear the
   same event). Never rely on an order that isn't said there: a test mixes it.
 - **Off costs nothing:** what `listen` names hears nothing while the feature is off.

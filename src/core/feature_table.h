@@ -101,7 +101,7 @@ namespace p2sr {
 		modpacks,
 		// the game's own challenge mode timer panel, shown on request
 		stock_cm_timer,
-		// the portal gun's sway, its shadows and its missing view model
+		// the portal gun's shadows and its missing view model
 		no_viewmodel_shadow,
 		fix_viewmodel,
 		// SourceAutoRecord's server fixes
@@ -140,7 +140,7 @@ namespace p2sr {
 		no_small_angle_decay,
 		// a wait at the end of every load, SAR's sar_load_delay
 		load_delay,
-		// a line in the world along the way of the run the splits compare against
+		// a restart without the load
 		instant_restart,
 		// the WR plays up to a point, then the player has the controls
 		takeover,
@@ -149,8 +149,6 @@ namespace p2sr {
 
 		// subtitles: the game's subtitles on the HUD, each word filling as it is spoken
 		karaoke_subtitles,
-
-		// in split screen, a one-tick hop on a floor button presses and releases it in the same tick, as online
 
 		count
 	};
