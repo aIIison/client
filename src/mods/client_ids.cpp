@@ -10,11 +10,9 @@
 #include "coop/coop_lobby_screen.h"
 #include "custom_actions/custom_actions_page.h"
 #include "demos/demos_screen.h"
-#include "fullgame/fullgame_hud.h"
 #include "fullgame/fullgame_screen.h"
 #include "game_options/game_options_screen.h"
 #include "game_options/key_map_screen.h"
-#include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "import/livesplit_import.h"
 #include "import/sar_import_screen.h"
@@ -31,7 +29,6 @@
 #include "settings/settings_screen.h"
 #include "triggers/trigger_tools.h"
 #include "triggers/triggers_page.h"
-#include "viewsnaps/viewsnap_hud.h"
 #include "viewsnaps/viewsnaps_page.h"
 #include "viewsnaps/viewsnaps_panel.h"
 #include "workshop/workshop_finish.h"
@@ -45,8 +42,6 @@ namespace p2sr::mods {
 			std::vector< std::string > all{
 			    // data models: a constant on the screen where it has one; the literals are models whose screens
 			    // have none.
-			    hud::Hud::model_name,
-			    fullgame::FullgameHud::model_name,
 			    boards::PlaybackControls::model_name,
 			    coop_lobby::CoopLobbyScreen::model_name,
 			    demos::DemosScreen::model_name,
@@ -75,14 +70,12 @@ namespace p2sr::mods {
 			    viewsnaps::ViewsnapsPage::model_name,
 			    viewsnaps::ViewsnapsPanel::model_name,
 			    game_options::KeyMapScreen::model_name,
-			    viewsnaps::ViewsnapHud::model_name,
 			    workshop::WorkshopScreen::model_name,
+			    "hud",  // the timer's, which mods' documents read
 			    "cm",
 			    "menu",
 			    "game_options",
 			    "player",
-			    "subtitles",
-			    "takeover",
 			    "crosshair_pictures",
 			    // screens.
 			    boards::PlaybackControls::screen_id,

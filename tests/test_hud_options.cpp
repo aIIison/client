@@ -259,7 +259,7 @@ namespace p2sr::tests {
 			return saved && back && reset && refused;
 		}
 
-		// an option change reaches only its element (the timer's also its view), the same value again pushes
+		// an option change reaches only its element, the same value again pushes
 		// nothing, and later frames push no more than before.
 		bool test_option_isolation( ) {
 			editor_rig_t rig;
@@ -268,45 +268,43 @@ namespace p2sr::tests {
 				return false;
 
 			hud::HudRegistry&          registry = rig.m_hud.registry( );
+			const hud::TimerElement&   element  = rig.get< hud::TimerElement >( );
 			const std::size_t          timer    = rig.find( "timer" );
+			const std::size_t          status   = rig.find( "status" );
 			const std::size_t          chip     = rig.find( "hud_value_chip" );
-			const hud::option_values_t inputs   = *rig.m_hud.view( "inputs" );
-			const hud::option_values_t status   = *rig.m_hud.view( "status" );
-			const hud::option_values_t styles[]{ registry.applied( rig.find( "inputs" ) ),
-			                                     registry.applied( rig.find( "status" ) ), registry.applied( chip ) };
+			const hud::option_values_t styles[]{ registry.applied( status ), registry.applied( chip ) };
 			const std::size_t          splits = registry.options( timer ).find( "splits" );
 
-			// frames with nothing changing push nothing, before and after.
+			// in a level, frames with nothing changing push nothing, before and after.
+			rig.m_state.m_map[ 0 ] = 'x';
+			rig.settle( );
+			const std::uint64_t idle = rig.pushes( );
 			rig.frame( );
-			const std::uint64_t idle = rig.m_hud.pushes( );
-			rig.frame( );
-			const bool quiet = rig.m_hud.pushes( ) == idle;
+			const bool quiet = rig.pushes( ) == idle;
 
-			const std::uint64_t before  = rig.m_hud.pushes( );
+			const std::uint64_t others  = idle - element.pushes( );
 			const bool          changed = registry.set_value( timer, hud::option_size, 130 ) &&
 			                     registry.set_value( timer, splits, 2 );
-			const std::uint64_t pushed     = rig.m_hud.pushes( ) - before;
-			const bool          timer_view = registry.applied( timer )[ hud::option_size ] == 130 &&
-			                        ( *rig.m_hud.view( "timer" ) )[ splits ] == 2;
-			const bool others = inputs == *rig.m_hud.view( "inputs" ) && status == *rig.m_hud.view( "status" ) &&
-			                    styles[ 0 ] == registry.applied( rig.find( "inputs" ) ) &&
-			                    styles[ 1 ] == registry.applied( rig.find( "status" ) ) &&
-			                    styles[ 2 ] == registry.applied( chip );
+			rig.frame( );
 
-			const std::uint64_t again = rig.m_hud.pushes( );
+			// the splits reach the document; the size is the registry's own.
+			const std::uint64_t pushed = rig.pushes( ) - idle;
+			const bool          view   = registry.applied( timer )[ hud::option_size ] == 130 &&
+			                  registry.applied( timer )[ splits ] == 2;
+			const bool alone = rig.pushes( ) - element.pushes( ) == others && styles[ 0 ] == registry.applied( status ) &&
+			                   styles[ 1 ] == registry.applied( chip );
+
+			const std::uint64_t again = rig.pushes( );
 			registry.set_value( timer, hud::option_size, 130 );
-			const bool same = rig.m_hud.pushes( ) == again;
-
 			rig.frame( );
-			const std::uint64_t later = rig.m_hud.pushes( );
 			rig.frame( );
-			const bool still = rig.m_hud.pushes( ) == later;
+			const bool still = rig.pushes( ) == again;
 
-			if( !( quiet && changed && pushed > 0 && timer_view && others && same && still ) )
-				std::printf( "quiet=%d changed=%d pushed=%u view=%d others=%d same=%d still=%d\n", quiet, changed,
-				             static_cast< unsigned >( pushed ), timer_view, others, same, still );
+			if( !( quiet && changed && pushed == 1 && view && alone && still ) )
+				std::printf( "quiet=%d changed=%d pushed=%u view=%d alone=%d still=%d\n", quiet, changed,
+				             static_cast< unsigned >( pushed ), view, alone, still );
 
-			return quiet && changed && pushed > 0 && timer_view && others && same && still;
+			return quiet && changed && pushed == 1 && view && alone && still;
 		}
 
 		// Settings' HUD scale, in percent, reaches the registry, and the elements keep their own size.
@@ -328,24 +326,15 @@ namespace p2sr::tests {
 		// size, opacity and background reach every element through the UI, the fullgame timer's and a mod's
 		// too, each only its own.
 		bool test_option_any_element( ) {
-			Events             events;
-			Config             config;
-			Ui                 ui;
-			hud::Hud           hud;
-			fullgame::Timer    timer;
-			hud::hud_sources_t sources{ };
-			sources.m_ui     = &ui;
-			sources.m_config = &config;
-			sources.m_events = &events;
-			fullgame::FullgameHud fullgame_hud;
+			hud_world_t world;
+			Ui&         ui = world.m_ui;
 
-			if( !hud.install( sources ) || !timer.install( { &events, nullptr, &config, nullptr } ) ||
-			    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
+			if( !world.start( ) )
 				return false;
 
-			hud::HudRegistry&          registry     = hud.registry( );
+			hud::HudRegistry&          registry     = world.m_hud.registry( );
 			const bool                 added        = registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
-			const std::size_t          fullgame     = element_index( registry, fullgame::FullgameHud::element_id );
+			const std::size_t          fullgame     = element_index( registry, "fullgame" );
 			const std::size_t          chip         = element_index( registry, "mod_chip" );
 			const hud::option_values_t timer_before = registry.applied( element_index( registry, "timer" ) );
 			const hud::option_values_t defaults     = hud::default_values( { } );
@@ -368,14 +357,10 @@ namespace p2sr::tests {
 			const bool alone = registry.applied( element_index( registry, "timer" ) ) == timer_before;
 
 			// what the registry hands the UI, the UI takes for these ids.
-			const bool taken = ui.set_hud_element_style( fullgame::FullgameHud::element_id, hud::scale_of( full_shown ),
+			const bool taken = ui.set_hud_element_style( "fullgame", hud::scale_of( full_shown ),
 			                                             hud::opacity_of( full_shown ), false ) &&
 			                   ui.set_hud_element_style( "mod_chip", hud::scale_of( chip_shown ),
 			                                             hud::opacity_of( chip_shown ), true );
-
-			fullgame_hud.remove( );
-			timer.remove( );
-			hud.remove( );
 
 			if( !( start && set && fullgame_style && chip_style && alone && taken ) )
 				std::printf( "start=%d set=%d fullgame=%d chip=%d alone=%d taken=%d\n", start, set, fullgame_style,

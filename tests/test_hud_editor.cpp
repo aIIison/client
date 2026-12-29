@@ -34,16 +34,15 @@ namespace p2sr::tests {
 			const bool closed = rig.m_measured.m_calls == 0 && !rig.m_editor.showing( ) && !rig.m_hud.preview( );
 
 			const bool opened = rig.open( ) && rig.m_editor.showing( ) &&
-			                    rig.m_ui.showing( hud::HudEditor::screen_id ) && rig.m_hud.preview( ) &&
-			                    rig.m_hud.split_count( ) == 3;
+			                    rig.m_ui.showing( hud::HudEditor::screen_id ) && rig.m_hud.preview( );
 			const std::uint32_t before = rig.m_measured.m_calls;
 			rig.frame( );
+			const bool sample = rig.get< hud::TimerElement >( ).split_count( ) == 3;
 
-			// a frame for each element shown (the readouts, the performance overlay, the movement stats, inputs, speed
-			// and attempt are off).
+			// a frame for each element shown.
 			const bool measuring = rig.m_measured.m_calls > before &&
 			                       rig.m_editor.item_count( ) == rig.shown_count( ) &&
-			                       rig.shown_count( ) == hud::Hud::element_count + 2 - 9;
+			                       rig.shown_count( ) == editor_rig_t::shown_by_default;
 
 			rig.m_editor.done( );
 			const std::uint32_t after = rig.m_measured.m_calls;
@@ -52,10 +51,10 @@ namespace p2sr::tests {
 				rig.frame( );
 
 			const bool quiet = rig.m_measured.m_calls == after && !rig.m_hud.preview( ) &&
-			                   rig.m_hud.split_count( ) == 0 && rig.m_closed == 1 && rig.m_saved &&
+			                   rig.m_closed == 1 && rig.m_saved &&
 			                   !rig.m_ui.showing( hud::HudEditor::screen_id );
 
-			return closed && opened && measuring && quiet;
+			return closed && opened && sample && measuring && quiet;
 		}
 
 		// a drag moves the element live, snaps it to the screen edge with a
@@ -361,8 +360,7 @@ namespace p2sr::tests {
 		}
 
 		// Reset all layouts, this layout only, Copy to all, then Cancel.
-		bool reset_copy_cancel( editor_rig_t& rig, std::size_t chip, std::size_t practice_only,
-		                        const hud::placement_t& cm_before ) {
+		bool reset_copy_cancel( editor_rig_t& rig, std::size_t chip, const hud::placement_t& cm_before ) {
 			using hud::layout_id_t;
 			hud::HudRegistry& registry = rig.m_hud.registry( );
 			hud::HudEditor&   editor   = rig.m_editor;
@@ -384,7 +382,7 @@ namespace p2sr::tests {
 			                                         registry.placement( chip, layout_id_t::fullgame ) );
 
 			// Copy to all: every element of the practice layout, exactly, the
-			// practice-only one hidden elsewhere.
+			// practice-only ones hidden elsewhere.
 			const bool copied = editor.copy_to_all( );
 			bool       same   = copied;
 
@@ -392,7 +390,7 @@ namespace p2sr::tests {
 				for( const layout_id_t other : { layout_id_t::challenge_mode, layout_id_t::fullgame } ) {
 					hud::placement_t expected = registry.placement( index, layout_id_t::practice );
 
-					if( index == practice_only )
+					if( registry.element( index )->m_practice_only )
 						expected.m_visible = false;
 
 					same = same && hud::same_placement( registry.placement( index, other ), expected ) &&
@@ -426,15 +424,7 @@ namespace p2sr::tests {
 			hud::HudEditor&   editor        = rig.m_editor;
 			const std::size_t chip          = rig.find( "hud_value_chip" );
 			const std::size_t timer         = rig.find( "timer" );
-			std::size_t       practice_only = registry.count( );
-
-			for( std::size_t index = 0; index < registry.count( ); ++index ) {
-				if( registry.element( index )->m_practice_only )
-					practice_only = index;
-			}
-
-			if( practice_only >= registry.count( ) )
-				return false;
+			const std::size_t practice_only = rig.find( "strafe_sync" );
 
 			// the chip differs per layout: hidden in practice, another opacity in fullgame.
 			registry.set_placement( chip, layout_id_t::practice,
@@ -451,7 +441,7 @@ namespace p2sr::tests {
 			editor.set_all_layouts( true );
 
 			const bool edits    = edits_reach_every_layout( rig, chip, timer, practice_only, cm_before );
-			const bool rest     = reset_copy_cancel( rig, chip, practice_only, cm_before );
+			const bool rest     = reset_copy_cancel( rig, chip, cm_before );
 			const bool reopened = rig.open( ) && !editor.all_layouts( );
 
 			if( !( off_at_open && edits && rest && reopened ) )

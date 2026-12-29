@@ -27,8 +27,6 @@ namespace p2sr::settings {
 	    { feature_t::load_removal, "Fullgame", "Load removal", "Pauses the timer while the game loads." },
 	    { feature_t::triggers, "Triggers", "Split triggers", "Splits a chamber where the set for its map says." },
 	    { feature_t::trigger_view, "Triggers", "Show triggers", "Draws triggers and split zones in the world." },
-	    { feature_t::karaoke_subtitles, "Practice", "Karaoke subtitles",
-	      "Each word fills as it's spoken. Shows in place of the game's subtitles." },
 	    { feature_t::hud, "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." },
 	    { feature_t::custom_crosshair, "Crosshair", "Crosshair",
 	      "Your own crosshair in place of the game's four dots." },

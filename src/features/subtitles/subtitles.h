@@ -2,8 +2,8 @@
 
 #include "bridge/captions.h"
 #include "events.h"
+#include "feature.h"
 #include "spoken_line.h"
-#include "subtitle_hud.h"
 
 #include <cstdint>
 #include <deque>
@@ -14,37 +14,28 @@
 // cue in the dialogue can be done by eye. the server says when a line starts and the game's ticks say how far it is,
 // so it works without sound, and through a pause, another timescale and a savestate load.
 namespace p2sr::subtitles {
-	struct subtitle_sources_t {
-		Events*      m_events;
-		SubtitleHud* m_hud;
-		std::string  m_times_file;  // the shipped times
-
-		// the Portal 2 folder, whose subtitles are read; and the language the game shows them in
-		// (Captions::language). both are known once the game's engine is there.
-		std::string ( *m_game_root )( );
-		void ( *m_language )( void* context, char* out, std::size_t size );
-		void* m_context;
-	};
-
-	class Subtitles {
+	class Subtitles : public Feature< Subtitles > {
 	public:
-		Subtitles( ) = default;
-		~Subtitles( );
-		Subtitles( const Subtitles& )            = delete;
-		Subtitles& operator=( const Subtitles& ) = delete;
+		Subtitles( );
 
-		// false when there is no room for a listener.
-		bool install( const subtitle_sources_t& sources );
-		void remove( );
-
-		// off, a frame costs one branch and the texts aren't kept.
-		void set_enabled( bool enabled );
+		void        install( ) override;
+		void        remove( ) override;
+		void        set_enabled( bool enabled ) override;
+		std::string status( ) const override;
 
 		// a sound with a subtitle starts. true while lines show here, so the game's own subtitles stay away.
 		bool on_caption( const caption_t& caption );
 
-		// what p2sr_status says: what was read, or why there is nothing.
-		void status( char* buffer, std::size_t size ) const;
+	protected:
+		// -- where the texts are; the tests have their own --
+
+		// the Portal 2 folder, and the language the game shows its subtitles in. both are known once its engine is
+		// there.
+		virtual std::string game_root( ) const;
+		virtual std::string language( ) const;
+
+		// the shipped times.
+		virtual std::string times_file( ) const;
 
 	private:
 		struct line_t {
@@ -67,10 +58,7 @@ namespace p2sr::subtitles {
 		void start_waiting( std::int32_t tick, float interval );
 		void show( std::int32_t tick, float interval );
 
-		subtitle_sources_t m_sources{ };
-		bool               m_enabled{ };
-
-		// what is read from the game and shipped, and the language it was read in.
+		// what is read from the game and shipped, and the language it was read in. off, none of it is kept.
 		SubtitleTexts m_texts;
 		WordTimes     m_times;
 		std::string   m_language;

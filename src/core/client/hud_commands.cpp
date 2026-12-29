@@ -3,7 +3,11 @@
 #include "boards/playback.h"
 #include "console.h"
 #include "game_part.h"
+#include "hud/hud_inputs.h"
+#include "hud/hud_performance.h"
+#include "hud/hud_position.h"
 #include "hud/hud_speed.h"
+#include "hud/hud_timer.h"
 #include "text.h"
 
 #include <cstddef>
@@ -191,38 +195,39 @@ namespace p2sr {
 		// p2sr_hud_splits: the splits panel in a line (tests/game/trigger_view.cfg).
 		void hud_splits_command( const sdk::CCommand& ) {
 			char line[ 512 ];
-			g_client.hud( ).m_hud.format_splits( line, sizeof( line ) );
+			g_client.get< hud::TimerElement >( ).format_splits( line, sizeof( line ) );
 
 			console_print( "[p2sr] hud splits: %s\n", line[ 0 ] ? line : "none" );
 		}
 
-		// p2sr_hud_values: the timer, speed, lit keys, performance overlay and position in a line
-		// (tests/game/coop_guest_hud.cfg, hud_latency.cfg, position_eye.cfg).
+		// p2sr_hud_values: the timer, speed, held keys, performance overlay and position in a line, for the game tests. a
+		// hidden element says what it showed last.
 		void hud_values_command( const sdk::CCommand& ) {
-			const hud::Hud&         hud         = g_client.hud( ).m_hud;
-			const hud::Performance& performance = hud.performance( );
+			const hud::Hud&             hud         = g_client.hud( ).m_hud;
+			const hud::TimerElement&    timer       = g_client.get< hud::TimerElement >( );
+			const hud::PositionElement& position    = g_client.get< hud::PositionElement >( );
+			const hud::Performance&     performance = g_client.get< hud::PerformanceElement >( ).values( );
 
-			// a letter for each lit key.
-			char keys[ hud::Hud::key_count + 1 ]{ };
+			// a letter for each key held.
+			char keys[ hud::key_count + 1 ]{ };
 
-			for( std::size_t index = 0; index < hud::Hud::key_count; ++index )
-				keys[ index ] = hud.key( index ) ? "FLBRJDPSU"[ index ] : '-';
+			for( std::size_t index = 0; index < hud::key_count; ++index )
+				keys[ index ] = hud::pressed( hud.player( ), index ) ? "FLBRJDPSU"[ index ] : '-';
 
 			// the texts that can be empty.
-			const char* delta      = hud.delta_text( )[ 0 ] ? hud.delta_text( ) : "none";
-			const char* comparison = hud.comparison_text( )[ 0 ] ? hud.comparison_text( ) : "nothing";
+			const char* delta      = timer.delta_text( )[ 0 ] ? timer.delta_text( ) : "none";
+			const char* comparison = timer.comparison_text( )[ 0 ] ? timer.comparison_text( ) : "nothing";
 			const char* render     = performance.row( ).m_render_known ? performance.text( hud::perf_value_t::render )
 			                                                           : "none";
 
 			console_print(
 			    "[p2sr] hud values: shown %d, time %s, delta %s, vs %s %s, speed %d, keys %s; performance fps %s, input "
 			    "to %s %s ms, 1%% high %s ms, render %s ms; position %s %s %s\n",
-			    hud.visible( ) ? 1 : 0, hud.time_text( ), delta, comparison, hud.comparison_time_text( ),
-			    static_cast< int >( hud::speed_of( hud.velocity( ) ).m_total ),
-			    keys,
+			    hud.visible( ) ? 1 : 0, timer.time_text( ), delta, comparison, timer.comparison_time_text( ),
+			    static_cast< int >( hud::speed_of( hud.player( ).m_velocity ).m_total ), keys,
 			    performance.text( hud::perf_value_t::fps ), performance.row( ).m_to_screen ? "screen" : "present",
 			    performance.text( hud::perf_value_t::delay ), performance.text( hud::perf_value_t::delay_high ), render,
-			    hud.readout_text( 0, 0 ), hud.readout_text( 0, 1 ), hud.readout_text( 0, 2 ) );
+			    position.text( 0 ), position.text( 1 ), position.text( 2 ) );
 		}
 	}
 
@@ -244,7 +249,7 @@ namespace p2sr {
 
 		engine.add_command(
 		    "p2sr_hud_values",
-		    "Print what the HUD shows: shown, time, delta, comparison, speed, the lit keys, the performance overlay's "
+		    "Print what the HUD shows: shown, time, delta, comparison, speed, the held keys, the performance overlay's "
 		    "numbers and the position.",
 		    &hud_values_command );
 	}

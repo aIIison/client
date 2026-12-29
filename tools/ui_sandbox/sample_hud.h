@@ -1,22 +1,17 @@
 #pragma once
 
-#include "run/attempts.h"
 #include "boards/playback.h"
+#include "client.h"
+#include "client/coop_part.h"
+#include "client/run_part.h"
+#include "client/tools_part.h"
 #include "components.h"
-#include "config.h"
-#include "coop/coop_link.h"
 #include "events.h"
-#include "fullgame/fullgame.h"
-#include "fullgame/fullgame_hud.h"
+#include "game_state.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "store.h"
-#include "subtitles/subtitle_hud.h"
-#include "takeover/takeover_hud.h"
-#include "run/timer.h"
-#include "triggers/triggers.h"
 #include "ui.h"
-#include "viewsnaps/viewsnap_hud.h"
 
 #include <cstdint>
 #include <memory>
@@ -40,9 +35,23 @@
 // present:     the input delay to the present alone, as without the client's Vulkan layer, and no render time.
 // clang-format on
 namespace p2sr::sandbox {
+	// a demo's player is the sample's own.
+	class SampledHud : public hud::Hud {
+	public:
+		explicit SampledHud( const game_state_t& state ) : m_state( state ) {
+		}
+
+	private:
+		player_state_t demo_player( ) const override {
+			return m_state.m_player;
+		}
+
+		const game_state_t& m_state;
+	};
+
 	class SampleHud {
 	public:
-		SampleHud( Ui& ui, Config& config );
+		explicit SampleHud( Ui& ui );
 		~SampleHud( );
 		SampleHud( const SampleHud& )            = delete;
 		SampleHud& operator=( const SampleHud& ) = delete;
@@ -88,12 +97,11 @@ namespace p2sr::sandbox {
 		void record_pb( const char* map, const char* category, std::int32_t ticks, const split_t* splits,
 		                std::size_t count );
 		bool install_timer( );
-		bool join_elements( );
 		void play_session( );
 		void play_reset( std::int32_t start, std::size_t reached );
 		void play_finish( std::int32_t start, std::int32_t ticks );
 		bool link_partner( );
-		bool install_hud( bool coop );
+		bool install_hud( );
 		void show_viewsnap( const std::string& state );
 		void show_every_element( );
 		void show_takeover( bool covered );
@@ -127,32 +135,32 @@ namespace p2sr::sandbox {
 		void hide_attempt( );
 		bool add_sample_mods( );
 
-		const char*    partner_setting( const char* name ) const;
-		player_state_t demo_player( ) const;
+		const char* partner_setting( const char* name ) const;
 
-		// the HUD's latency source (hud::latency_fn_t): sample readings.
-		std::size_t sample_latency( bool delay, bool render, latency_reading_t* out, std::size_t max ) const noexcept;
+		template < typename element_t >
+		element_t& element( ) const {
+			return static_cast< element_t& >( *m_components[ element_t::entry( ).m_place ] );
+		}
 
-		Ui&                    m_ui;
-		Config&                m_config;
-		Events                 m_events;
-		Store                  m_store;
-		attempts::SessionStats m_attempts;
-		timer::Timer           m_timer;
-		triggers::Matcher      m_matcher;  // --hud coop-long's trigger set
-		coop::Link             m_link;
-		std::string            m_partner_pb;  // the partner's p2sr_coop_pb
-		hud::Hud               m_hud;
+		// a client that isn't started: the elements read its timers, its store and so on, which the sample fills.
+		Client                  m_client;
+		Events&                 m_events{ m_client.events( ) };
+		Store&                  m_store{ m_client.store( ) };
+		attempts::SessionStats& m_attempts{ m_client.run( ).m_attempts };
+		timer::Timer&           m_timer{ m_client.run( ).m_timer };
+		fullgame::Timer&        m_fullgame{ m_client.run( ).m_fullgame };
+		triggers::Matcher&      m_matcher{ m_client.tools( ).m_triggers };  // --hud coop-long's trigger set
+		coop::Link&             m_link{ m_client.coop( ).m_coop_link };
+		std::string             m_partner_pb;  // the partner's p2sr_coop_pb
 
-		std::vector< std::unique_ptr< Component > > m_components{ make_components( ) };  // the elements of their own
+		Ui&          m_ui;
+		game_state_t m_state{ };
+		SampledHud   m_hud{ m_state };
+
+		std::vector< std::unique_ptr< Component > > m_components{ make_components( ) };
 
 		hud::HudEditor           m_editor;
 		boards::PlaybackControls m_playback;
-		fullgame::Timer          m_fullgame;
-		fullgame::FullgameHud    m_fullgame_hud;
-		viewsnaps::ViewsnapHud   m_viewsnap_hud;
-		takeover::TakeoverHud    m_takeover_hud;
-		subtitles::SubtitleHud   m_subtitle_hud;
 		bool                     m_edit{ };
 		bool                     m_grow{ };
 		bool                     m_clean{ };         // --hud clean
@@ -164,7 +172,6 @@ namespace p2sr::sandbox {
 		bool                     m_fullgame_run{ };  // --hud fullgame: the game's tick moves on
 		std::string              m_edit_state;
 		std::string              m_select{ "timer" };  // --hud-editor options: the element selected
-		game_state_t             m_state{ };
 		std::string              m_folder;
 		std::uint64_t            m_frame{ };
 	};

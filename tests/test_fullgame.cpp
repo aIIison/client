@@ -282,18 +282,9 @@ namespace p2sr::tests {
 			return cheated && loading && counted;
 		}
 
-		// the fullgame element's place in the registry, or the registry's count.
-		std::size_t fullgame_element( const hud::HudRegistry& registry ) {
-			std::size_t index = 0;
-			while( index < registry.count( ) && registry.element( index )->m_id != fullgame::FullgameHud::element_id )
-				++index;
-
-			return index;
-		}
-
 		// each part has its option, on by default.
-		bool hud_has_options( hud::HudRegistry& registry ) {
-			const std::size_t          index   = fullgame_element( registry );
+		bool hud_has_options( const hud::HudRegistry& registry ) {
+			const std::size_t          index   = registry.find( "fullgame" );
 			const hud::option_table_t  table   = registry.options( index );
 			const hud::option_values_t values  = registry.values( index );
 			bool                       options = index < registry.count( );
@@ -386,34 +377,21 @@ namespace p2sr::tests {
 		// the fullgame HUD element's sum of best, the last split's possible time save and its gold highlight, from a
 		// first run with no history and a second that sets a gold; the editor has an option for each part.
 		bool test_fullgame_hud_gold( ) {
-			// the timer, its HUD element and the layout registry.
-			TempFolder            folder{ "fullgame_hud" };
-			fullgame_rig_t        rig;
-			Ui                    ui;
-			hud::HudRegistry      registry;
-			fullgame::FullgameHud element;
+			TempFolder     folder{ "fullgame_hud" };
+			fullgame_rig_t rig;
 
-			if( !rig.install( folder.path( ) ) )
+			if( !rig.install( folder.path( ) ) || !rig.start( ) )
 				return false;
 
-			registry.install( ui, nullptr );
-
-			if( !element.install( ui, rig.m_events, registry, rig.m_timer ) )
-				return false;
-
-			const bool first_run = hud_first_run( rig, element );
+			const auto& element   = rig.get< fullgame::FullgameHud >( );
+			const bool  first_run = hud_first_run( rig, element );
 
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
 			const bool second_run = hud_second_run( rig, element );
 
-			const bool options = hud_has_options( registry );
-
-			// take the element out, then report what failed.
-			element.remove( );
-			registry.remove( );
-
+			const bool options = hud_has_options( rig.m_hud.registry( ) );
 			if( !options )
 				std::printf( "  options=0 sum=%s\n", element.sum_of_best_text( ) );
 
@@ -421,48 +399,36 @@ namespace p2sr::tests {
 		}
 
 		// loads the map: does the fullgame element draw there?
-		bool draws_on( fullgame_rig_t& rig, const hud::HudRegistry& registry, const char* map ) {
+		bool draws_on( fullgame_rig_t& rig, const char* map ) {
 			rig.load( map, 0 );
-			return registry.drawn( fullgame_element( registry ) );
+			return rig.m_hud.registry( ).drawn( rig.find( "fullgame" ) );
 		}
 
 		// the element on each kind of map, for the category: only where its run could go on, or while one is going.
 		bool test_fullgame_hud_maps( ) {
-			fullgame_rig_t        rig;
-			Ui                    ui;
-			hud::HudRegistry      registry;
-			fullgame::FullgameHud element;
+			fullgame_rig_t rig;
 
-			if( !rig.install( nullptr ) )
-				return false;
-
-			registry.install( ui, nullptr );
-			registry.select( hud::layout_id_t::fullgame, 0.0, false );
-
-			if( !element.install( ui, rig.m_events, registry, rig.m_timer ) )
+			if( !rig.install( nullptr ) || !rig.start( ) )
 				return false;
 
 			// Single Player: not on a coop or workshop map.
-			const bool single = draws_on( rig, registry, "sp_a1_intro1" ) && !draws_on( rig, registry, "mp_coop_doors" ) &&
-			                    !draws_on( rig, registry, "workshop/1/a_map" );
+			const bool single = draws_on( rig, "sp_a1_intro1" ) && !draws_on( rig, "mp_coop_doors" ) &&
+			                    !draws_on( rig, "workshop/1/a_map" );
 
 			// a coop category there, and none of single player's maps then.
 			rig.m_timer.set_category( "coop_amc", false );
-			const bool coop = draws_on( rig, registry, "mp_coop_doors" ) && !draws_on( rig, registry, "sp_a1_intro1" );
+			const bool coop = draws_on( rig, "mp_coop_doors" ) && !draws_on( rig, "sp_a1_intro1" );
 
 			// a chamber in challenge mode is no part of a run.
 			rig.m_timer.set_category( "sp", false );
 			rig.m_state.m_challenge_mode = true;
-			const bool chamber           = !draws_on( rig, registry, "sp_a1_intro1" );
+			const bool chamber           = !draws_on( rig, "sp_a1_intro1" );
 			rig.m_state.m_challenge_mode = false;
 
 			// a run that is going shows its time everywhere.
 			rig.load( "sp_a1_intro1", 0 );
 			rig.input( "camera_intro", "TeleportToView", "", 10 );
-			const bool going = draws_on( rig, registry, "mp_coop_doors" );
-
-			element.remove( );
-			registry.remove( );
+			const bool going = draws_on( rig, "mp_coop_doors" );
 
 			if( !( single && coop && chamber && going ) )
 				std::printf( "  single=%d coop=%d chamber=%d going=%d\n", single, coop, chamber, going );
@@ -470,15 +436,20 @@ namespace p2sr::tests {
 			return single && coop && chamber && going;
 		}
 
+		// switches to a category on a map of its own: whether the HUD shows that sum of best.
+		bool shows_sum( fullgame_rig_t& rig, const char* category, const char* map, const char* sum ) {
+			rig.m_timer.set_category( category, false );
+			rig.load( map, 0 );
+
+			return std::strcmp( rig.get< fullgame::FullgameHud >( ).sum_of_best_text( ), sum ) == 0;
+		}
+
 		// the HUD's sum of best is the selected category's: after
 		// Cooperative: All Main Courses, Single Player shows its own, before
 		// its run starts, and the coop one comes back with its category.
 		bool test_fullgame_hud_category( ) {
-			TempFolder            folder{ "fullgame_hud_category" };
-			fullgame_rig_t        rig;
-			Ui                    ui;
-			hud::HudRegistry      registry;
-			fullgame::FullgameHud element;
+			TempFolder     folder{ "fullgame_hud_category" };
+			fullgame_rig_t rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
@@ -490,28 +461,17 @@ namespace p2sr::tests {
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
-			// the element on screen.
-			registry.install( ui, nullptr );
-
-			if( !element.install( ui, rig.m_events, registry, rig.m_timer ) )
+			if( !rig.start( ) )
 				return false;
 
-			// switch categories and read the sum each time.
-			rig.m_timer.set_category( "coop_amc", false );
-			rig.frame( 1 );
-			const bool coop = std::strcmp( element.sum_of_best_text( ), "9.00" ) == 0;
-			rig.m_timer.set_category( "sp", false );
-			rig.frame( 2 );
-			const bool single = std::strcmp( element.sum_of_best_text( ), "3.00" ) == 0;
-			rig.m_timer.set_category( "coop_amc", false );
-			rig.frame( 3 );
-			const bool back = std::strcmp( element.sum_of_best_text( ), "9.00" ) == 0;
-
-			element.remove( );
-			registry.remove( );
+			// switch categories, each on a map of its own, and read the sum each time.
+			const bool coop   = shows_sum( rig, "coop_amc", "mp_coop_doors", "9.00" );
+			const bool single = shows_sum( rig, "sp", "sp_a1_intro1", "3.00" );
+			const bool back   = shows_sum( rig, "coop_amc", "mp_coop_doors", "9.00" );
 
 			if( !( coop && single && back ) )
-				std::printf( "  coop=%d single=%d back=%d sum=%s\n", coop, single, back, element.sum_of_best_text( ) );
+				std::printf( "  coop=%d single=%d back=%d sum=%s\n", coop, single, back,
+				             rig.get< fullgame::FullgameHud >( ).sum_of_best_text( ) );
 
 			return coop && single && back;
 		}
@@ -729,16 +689,17 @@ namespace p2sr::tests {
 		}
 
 		// three demos played in turn: the carried time, a split at the new map, and nothing kept once they stop.
-		bool demos_split_then_stop( fullgame_rig_t& rig, const TempFolder& folder, const hud::HudRegistry& registry,
-		                            const fullgame::FullgameHud& element, demos_t& demos, const std::int32_t& sent ) {
-			const std::size_t index = fullgame_element( registry );
+		bool demos_split_then_stop( fullgame_rig_t& rig, const TempFolder& folder, demos_t& demos,
+		                            const std::int32_t& sent ) {
+			const auto&             element  = rig.get< fullgame::FullgameHud >( );
+			const hud::HudRegistry& registry = rig.m_hud.registry( );
 
 			// the first demo at 60 ticks; its start rule fires and starts nothing.
 			rig.load( "sp_a1_intro1", 0 );
 			demos.m_ticks = 60;
 			rig.frame( 60 );
 			const bool first = rig.m_timer.ticks( ) == 60 && rig.m_timer.split_count( ) == 0 &&
-			                   registry.drawn( index ) && std::strcmp( element.time_text( ), "1.00" ) == 0;
+			                   registry.drawn( rig.find( "fullgame" ) ) && std::strcmp( element.time_text( ), "1.00" ) == 0;
 			rig.input( "camera_intro", "TeleportToView", "", 70 );
 			const bool no_live = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.watching( );
 
@@ -784,23 +745,11 @@ namespace p2sr::tests {
 		// demo begins against the PB, none for the same map again, nothing stored or sent and no live run meanwhile.
 		// the HUD shows it, and nothing for a lone demo.
 		bool test_fullgame_watch( ) {
-			// the timer with its HUD element, on the fullgame layout.
-			TempFolder            folder{ "fullgame_watch" };
-			fullgame_rig_t        rig;
-			Ui                    ui;
-			hud::HudRegistry      registry;
-			fullgame::FullgameHud element;
+			TempFolder     folder{ "fullgame_watch" };
+			fullgame_rig_t rig;
 
-			if( !rig.install( folder.path( ) ) )
+			if( !rig.install( folder.path( ) ) || !rig.start( ) )
 				return false;
-
-			registry.install( ui, nullptr );
-
-			if( !element.install( ui, rig.m_events, registry, rig.m_timer ) )
-				return false;
-
-			registry.select( hud::layout_id_t::fullgame, 0.0, false );
-			const std::size_t index = fullgame_element( registry );
 
 			// the PB: Container Ride at 100 ticks.
 			rig.load( "sp_a1_intro1", 100 );
@@ -821,7 +770,7 @@ namespace p2sr::tests {
 			// a lone demo has no run to show.
 			rig.m_state.m_demo_playback = true;
 			rig.frame( 50 );
-			const bool lone = index < registry.count( ) && !registry.drawn( index );
+			const bool lone = !rig.m_hud.registry( ).drawn( rig.find( "fullgame" ) );
 
 			demos_t demos{ };
 
@@ -830,15 +779,12 @@ namespace p2sr::tests {
 			                        { 0, -1, 0, { { 0, 0, 600 }, { 600, 0, 300 }, { 900, 0, 1000 } } } ) )
 				return false;
 
-			const bool played = demos_split_then_stop( rig, folder, registry, element, demos, sent );
+			const bool played = demos_split_then_stop( rig, folder, demos, sent );
 
 			// later watched runs, each with its own bounds.
 			const bool long_fall = watch_from_long_fall( rig );
 			const bool vault     = watch_timer_count( rig );
 			const bool jumps     = watch_with_jumps( rig );
-
-			element.remove( );
-			registry.remove( );
 
 			if( !lone )
 				std::printf( "  lone=0\n" );

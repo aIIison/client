@@ -218,14 +218,8 @@ namespace p2sr {
 		// the HUD layout editor edits the HUD's registry.
 		hud( ).m_hud_editor.remove( );
 
-		// the fullgame element sits in the HUD's registry and reads the fullgame timer, so it goes before both.
-		hud( ).m_fullgame_hud.remove( );
+		// the elements read the timers and sit in the HUD's registry, so they go before both.
 		tools( ).m_viewsnaps.remove( );
-		hud( ).m_viewsnap_hud.remove( );
-		hud( ).m_takeover_hud.remove( );
-		game( ).m_engine.captions( ).listen( nullptr, nullptr );
-		hud( ).m_subtitles.remove( );
-		hud( ).m_subtitle_hud.remove( );
 		m_components->remove( stage_t::hud );
 		hud( ).m_hud.remove( );
 	}

@@ -3,16 +3,13 @@
 #include "feature_table.h"
 #include "game_state.h"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 
-// the HUD's readouts: the player's position, angles and velocity, each axis a number with the element's decimal
-// places. A value is kept as the steps it shows (the number times 10^decimals, rounded), so the HUD formats an axis
-// only when what it shows changes. Pure functions on plain data, so the tests cover them without a UI.
+// the HUD's numbers. a value is kept as the steps it shows (the number times 10^decimals, rounded), so it is formatted
+// only when what it shows changes, and its width on screen follows its text. pure functions on plain data, so the tests
+// cover them without a UI.
 namespace p2sr::hud {
-	inline constexpr std::size_t readout_axes{ 3 };
-
 	// a float's full precision (its max_digits10), for routing outside runs:
 	// values of 0.1 and up read the same only when they are the same.
 	inline constexpr std::size_t max_readout_decimals{ 9 };
@@ -46,7 +43,7 @@ namespace p2sr::hud {
 	inline constexpr double fit_hold_seconds{ 2.0 };
 
 	struct fit_t {
-		std::int32_t m_width{ };      // bound to the HUD's model
+		std::int32_t m_width{ };      // the document reads this one
 		std::int32_t m_length{ };     // the text's now
 		std::int32_t m_held{ };       // the longest text since it got shorter
 		double       m_narrow_at{ };  // when it narrows to m_held; 0 for no narrowing due
@@ -63,25 +60,14 @@ namespace p2sr::hud {
 	// a narrowing that is due by now: true when m_width changed.
 	bool settle_fit( fit_t& fit, double now ) noexcept;
 
-	// the earliest of due and the fit's narrowing (0 for none on either side).
-	double next_narrowing( double due, const fit_t& fit ) noexcept;
-
-	// one axis of a readout: the text bound to the HUD's model, the steps it
-	// shows and its width.
+	// a number as shown: its text, which the document reads, and the steps in it.
 	struct readout_axis_t {
 		char         m_text[ 24 ]{ };
 		std::int64_t m_steps{ stale_reading };
-		fit_t        m_fit{ };
 	};
-
-	// the axis's fit to its text, after its text changed: true when its width changed.
-	bool fit_axis( readout_axis_t& axis, double now, bool at_once = false ) noexcept;
-
-	// one readout element's axes: x, y, z, or pitch, yaw, roll.
-	using readout_t = std::array< readout_axis_t, readout_axes >;
 
 	// the axis again from value: true, and its text formatted, when the
 	// steps it shows changed (or force); false, and nothing formatted, when
 	// it reads the same at decimals. known false reads as no_reading.
-	bool read_axis( readout_axis_t& axis, float value, bool known, std::size_t decimals, bool force ) noexcept;
+	bool read_axis( readout_axis_t& axis, float value, bool known, std::size_t decimals, bool force = false ) noexcept;
 }

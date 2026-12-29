@@ -14,7 +14,7 @@
 
 // the HUD's elements, the client's own and the mods': where each one is in every layout, whether it
 // shows and its options, read from and written to hud_layouts.json. What an element says is its
-// owner's; the client's own are in hud.h.
+// owner's (hud_element.h).
 namespace p2sr::hud {
 	// how far the client's elements sit in from the screen's edges: 2.5% of the width and 40 of 900 pixels
 	// (safe_margin_share), each anchored to the corner or edge it sits at. A feature's own element in a corner uses
@@ -28,7 +28,7 @@ namespace p2sr::hud {
 	using options_fn_t = void ( * )( void* context, const char* id, const option_values_t& values );
 
 	// one element: an RML document drawn over gameplay. Its values come from
-	// whatever data models it binds (the client's "hud" model, or a mod's own).
+	// whatever data models it binds (one of the client's elements', or a mod's own).
 	struct hud_element_t {
 		std::string m_id;        // snake_case; its key in each layout of hud_layouts.json (HudRegistry)
 		std::string m_document;  // RML path, relative to the UI folder or absolute
@@ -65,11 +65,6 @@ namespace p2sr::hud {
 		// other layouts read it as hidden and refuse to show it, and the
 		// editor's picker lists it only while the practice layout is edited.
 		bool m_practice_only{ };
-
-		// for an element that is hidden while it has nothing to show: it shows an example while the HUD editor is
-		// open, and goes back to itself after. null for one that always has something.
-		void ( *m_show_sample )( void* context, bool on ){ };
-		void* m_sample_context{ };
 	};
 
 	// an element's default place: its default anchor and offset.
@@ -101,7 +96,7 @@ namespace p2sr::hud {
 		void remove( );
 
 		// false for a bad id, an id already taken, or a document the UI refused. while migrating( ) the element's
-		// values from the config move in, and the file is written unless writes are held. a single layout's place
+		// values from the config move in, and the file is written. a single layout's place
 		// equal to its default or to old_default (an older default) isn't the player's and doesn't move.
 		bool add( const hud_element_t& element, const layout_t* old_default = nullptr );
 		bool remove_element( const char* id );
@@ -150,6 +145,9 @@ namespace p2sr::hud {
 
 		// drawn now: visible, and neither held hidden (hold) nor away.
 		bool drawn( std::size_t index ) const noexcept;
+
+		// one of the mods' is drawn now.
+		bool shows_mods( ) const noexcept;
 
 		// saved in the element's setting for the selected layout (kept here
 		// without a config) and shown. false for a bad index or an offset
@@ -202,7 +200,7 @@ namespace p2sr::hud {
 
 		// are they out now? never while the HUD editor is open.
 		bool away( ) const noexcept {
-			return m_away && !m_samples;
+			return m_away && !m_editing;
 		}
 
 		// the elements at the bottom edge move up, clear of the demo playback bar while it shows, or back in their
@@ -235,9 +233,8 @@ namespace p2sr::hud {
 		// has nothing to show (the fullgame timer while it is off).
 		void hold( const char* id, bool held );
 
-		// the HUD editor opens or closes: every element with nothing of its own shows an example meanwhile, and only the
-		// layout hides one, neither hold nor set_away. what is on screen follows with the next select( ) or apply( ).
-		void show_samples( bool on );
+		// the HUD editor opens or closes: meanwhile only the layout hides an element, neither hold nor set_away.
+		void set_editing( bool editing );
 
 		// a layout's name, the one it is shared under; "" for none.
 		const std::string& name( layout_id_t layout ) const noexcept;
@@ -252,10 +249,6 @@ namespace p2sr::hud {
 		bool migrating( ) const noexcept {
 			return m_migrating;
 		}
-
-		// while held, add( ) leaves the write to save_file( ) (the HUD's
-		// install, which adds its elements at once); release writes.
-		void hold_writes( bool held );
 
 		// told when a mod's element may show elsewhere, or not any more: added, saved, another layout, or hidden with
 		// the rest. a drag tells once, when it is dropped, and nothing tells per frame. null: nobody.
@@ -331,14 +324,13 @@ namespace p2sr::hud {
 		bool                        m_file{ };
 		bool                        m_locked{ };  // the file is there but couldn't be read: never written
 		bool                        m_migrating{ };
-		bool                        m_holding{ };
 
 		layout_id_t            m_layout{ layout_id_t::challenge_mode };
 		float                  m_scale{ 1.0f };
 		bool                   m_switching{ };
 		bool                   m_away{ };
 		bool                   m_covered{ };
-		bool                   m_samples{ };  // the HUD editor is open (show_samples)
+		bool                   m_editing{ };  // the HUD editor is open
 		slide_t                m_lift{ };
 		slide_t                m_drop{ };
 		double                 m_switch_at{ };

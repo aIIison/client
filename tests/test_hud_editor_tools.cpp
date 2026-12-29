@@ -189,14 +189,14 @@ namespace p2sr::tests {
 			rig.frame( );
 
 			const std::size_t elements = registry.count( );
-			const bool        framed   = rig.shown_count( ) == hud::Hud::element_count + 2 - 9 + 3 &&
+			const bool        framed   = rig.shown_count( ) == editor_rig_t::shown_by_default + 3 &&
 			                    editor.item_count( ) == rig.shown_count( ) && !editor.item( rig.find( "fake_50" ) );
 
-			// every element listed but the two practice-only ones, the shown
+			// every element listed but the four practice-only ones, the shown
 			// ones on; closed, nothing of it bound.
 			editor.open_picker( );
 			const hud::ElementPicker& picker   = editor.picker( );
-			const std::size_t         listable = elements - 2;
+			const std::size_t         listable = elements - 4;
 			const bool                listed   = editor.picker_open( ) && picker.count( ) == listable &&
 			                    picker.on_count( ) == rig.shown_count( ) && picker.line_count( ) == listable + 3 &&
 			                    picker.scrolls( );
@@ -970,9 +970,11 @@ namespace p2sr::tests {
 			const bool away = shown_while_open( rig, chip ) && registry.away( );
 			registry.set_away( false );
 
-			registry.set_covered( true );
+			rig.m_hud.m_covers = true;
+			rig.frame( );
 			const bool covered = shown_while_open( rig, chip ) && !registry.drawn( chip );
-			registry.set_covered( false );
+			rig.m_hud.m_covers = false;
+			rig.frame( );
 
 			if( !( held && away && covered ) )
 				std::printf( "  held=%d away=%d covered=%d\n", held, away, covered );

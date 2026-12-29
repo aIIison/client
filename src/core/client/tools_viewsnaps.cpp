@@ -4,13 +4,13 @@
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "hud_part.h"
 #include "latency/mouse_reads.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
 #include "run/run_mode.h"
 #include "settings_part.h"
 #include "ui.h"
+#include "viewsnaps/viewsnap_hud.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -54,7 +54,7 @@ namespace p2sr {
 
 		// what they show.
 		sources.m_toast = tools_part_callback< &ToolsPart::viewsnap_toast >;
-		sources.m_hint  = member_callback< &Client::hud, &HudPart::m_viewsnap_hud, &viewsnaps::ViewsnapHud::show >;
+		sources.m_hint  = member_callback< &Client::get< viewsnaps::ViewsnapHud >, &viewsnaps::ViewsnapHud::show >;
 
 		// the key a load needs to arm.
 		sources.m_arm_key_set = tools_part_callback< &ToolsPart::arm_key_set >;

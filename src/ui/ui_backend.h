@@ -231,7 +231,7 @@ namespace p2sr {
 	// taken with try_lock, and input and the screens' events go through lock-free rings.
 	class UiBackend {
 	public:
-		static constexpr std::size_t max_models{ 64 };
+		static constexpr std::size_t max_models{ 96 };
 		static constexpr std::size_t max_variables{ 80 };
 		static constexpr std::size_t input_capacity{ 1024 };  // an 8000 Hz mouse fills it in 128 ms
 

@@ -1,20 +1,15 @@
 #include "hud_part.h"
 
-#include "coop_part.h"
-#include "demos_part.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
 #include "menus/screen.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
-#include "run_part.h"
 #include "settings_part.h"
-#include "tools_part.h"
 #include "ui.h"
 #include "visuals/crosshair_scale.h"
 #include "visuals/stock_crosshair_dots.h"
-#include "vulkan_layer.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -23,158 +18,16 @@
 namespace p2sr {
 
 	namespace {
-		// the HUD's timer element; without it the HUD has nothing to show.
-		constexpr const char* hud_document{ "screens/hud/timer.rml" };
+		// how every element looks; without it none shows.
+		constexpr const char* element_style{ "screens/hud/hud_element.rcss" };
 	}
 
 	// -- the HUD --
 
 	void HudPart::install_hud( ) {
-		// the timer, speed, inputs and run status over gameplay.
-		m_client->require_ui( feature_t::hud, hud_document,
-		                      []( Client& client ) { return client.hud( ).start_hud( ); } );
-
-		// the elements below join the HUD, so they need it.
-		if( !m_client->feature_available( feature_t::hud ) )
-			return;
-
-		// the fullgame timer's own element.
-		if( m_client->feature_available( feature_t::autosplitter ) ) {
-			const bool installed = m_fullgame_hud.install( m_client->ui( ), m_client->events( ), m_hud.registry( ),
-			                                               m_client->run( ).m_fullgame );
-
-			m_client->require( installed,
-			                   "the full game HUD element couldn't start: the UI refused its document or data" );
-		}
-
-		// the viewsnap hint.
-		const bool hint_installed = m_viewsnap_hud.install( m_client->ui( ), m_hud.registry( ) );
-
-		m_client->require( hint_installed, "the viewsnap hint couldn't start: the UI refused its document or data" );
-
-		// the takeover's line and cover.
-		const bool line_installed = m_takeover_hud.install( m_client->ui( ), m_hud.registry( ) );
-
-		m_client->require( line_installed, "the takeover's line couldn't start: the UI refused its document or data" );
-
-		install_subtitles( );
-	}
-
-	void HudPart::install_subtitles( ) {
-		subtitles::subtitle_sources_t sources{ };
-		sources.m_events     = &m_client->events( );
-		sources.m_hud        = &m_subtitle_hud;
-		sources.m_game_root  = &Client::game_root;
-		sources.m_times_file = m_client->ui_folder( ) + "/screens/hud/subtitle_times.txt";
-		sources.m_language   = engine_callback< &EngineBridge::captions, &Captions::language >;
-		sources.m_context    = m_client;
-
-		const bool installed = m_subtitle_hud.install( m_client->ui( ), m_hud.registry( ) ) &&
-		                       m_subtitles.install( sources );
-		m_client->require( feature_t::karaoke_subtitles, installed,
-		                   "karaoke_subtitles couldn't start: the UI refused its document or data" );
-	}
-
-	void HudPart::enable_subtitles( bool enabled ) {
-		m_subtitles.set_enabled( enabled );
-
-		Captions& captions = m_client->game( ).m_engine.captions( );
-		if( enabled )
-			captions.listen( member_callback< &subtitles::Subtitles::on_caption >, &m_subtitles );
-		else
-			captions.listen( nullptr, nullptr );
-	}
-
-	bool HudPart::start_hud( ) {
-		return m_hud.install( hud_sources( ) );
-	}
-
-	hud::hud_sources_t HudPart::hud_sources( ) {
-		hud::hud_sources_t sources{ };
-
-		// what the HUD works with.
-		sources.m_ui        = &m_client->ui( );
-		sources.m_config    = &m_client->config( );
-		sources.m_events    = &m_client->events( );
-		sources.m_store     = &m_client->store( );
-		sources.m_user_data = m_client->user_data( ).c_str( );
-
-		// the run and its split triggers.
-		sources.m_attempts = &m_client->run( ).m_attempts;
-		sources.m_triggers = &m_client->tools( ).m_triggers;
-
-		// the timer and the coop link, when they started.
-		if( m_client->feature_available( feature_t::cm_timer ) )
-			sources.m_timer = &m_client->run( ).m_timer;
-
-		if( m_client->feature_available( feature_t::coop_link ) )
-			sources.m_link = &m_client->coop( ).m_coop_link;
-
-		// the coop connection element.
-		sources.m_connection         = engine_callback< &EngineBridge::coop_connection >;
-		sources.m_connection_context = m_client;
-		sources.m_warning            = engine_callback< &EngineBridge::connection_warning >;
-		sources.m_warning_context    = m_client;
-
-		// the player's values while a demo plays.
-		sources.m_demo_player         = hud_callback< &HudPart::demo_player >;
-		sources.m_demo_player_context = m_client;
-
-		// the position element's eye height.
-		sources.m_view_offset         = engine_callback< &EngineBridge::player_view_offset >;
-		sources.m_view_offset_context = m_client;
-
-		// the pause menu, which stands over the paused game.
-		sources.m_covered         = hud_callback< &HudPart::pause_menu_up >;
-		sources.m_covered_context = m_client;
-
-		// the performance overlay's latencies.
-		sources.m_latency         = hud_callback< &HudPart::take_latencies >;
-		sources.m_latency_context = m_client;
-
-		sources.m_names = m_client->menus( ).workshop_names( );
-
-		return sources;
-	}
-
-	// from the pause menu's opening until the game goes on, so the HUD doesn't come back for a screen opened from it.
-	bool HudPart::pause_menu_up( ) {
-		const MenusPart& menus = m_client->menus( );
-
-		m_pause_menu_up = menus.m_pause_takeover.game_ui_visible( ) && ( m_pause_menu_up || menus.m_pause.showing( ) );
-		return m_pause_menu_up;
-	}
-
-	// a demo's values come from its file, when the client started it.
-	player_state_t HudPart::demo_player( ) const {
-		DemosPart& demos = m_client->demos( );
-
-		if( !demos.m_playback.own_demo( ) )
-			return player_state_t{ };
-
-		return demos.m_demo_values.at( demos.m_demo_start_engine.playback_tick( ) );
-	}
-
-	// the frame trace's input delay, then the Vulkan layer's render time.
-	std::size_t HudPart::take_latencies( bool delay, bool render, latency_reading_t* out, std::size_t max ) {
-		FrameMetrics* metrics = m_client->game( ).m_frame_metrics.get( );
-
-		// each is timed only while the overlay shows it.
-		if( metrics )
-			metrics->set_live( delay );
-
-		vulkan_layer( ).set_live_timings( render );
-
-		// take the readings since the last call.
-		std::size_t count{ };
-
-		if( metrics && delay )
-			count += metrics->take_latencies( out, max );
-
-		if( render )
-			count += vulkan_layer( ).take_render_times( out + count, max - count );
-
-		return count;
+		m_client->require_ui( feature_t::hud, element_style, []( Client& client ) {
+			return client.hud( ).m_hud.install( services_of( client ), client.user_data( ).c_str( ) );
+		} );
 	}
 
 	// -- the layout editor --

@@ -3,8 +3,8 @@
 #include "events.h"
 #include "game_state.h"
 #include "elements/graph_element.h"
-#include "hud/hud.h"
 #include "hud/hud_layout.h"
+#include "hud/hud_performance.h"
 #include "hud_test_support.h"
 
 #include <cmath>
@@ -215,52 +215,54 @@ namespace p2sr::tests {
 				return false;
 
 			hud::HudRegistry&       registry    = rig.m_hud.registry( );
-			const hud::Performance& performance = rig.m_hud.performance( );
+			const hud::Performance& performance = rig.get< hud::PerformanceElement >( ).values( );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.settle( );
 			// off: a second of frames formats and pushes nothing.
-			std::uint64_t       pushes  = rig.m_hud.pushes( );
+			std::uint64_t       pushes  = rig.pushes( );
 			const std::uint64_t formats = performance.formats( );
 			run_frames( rig, 100, 0.01f );
-			const bool off = rig.m_hud.pushes( ) == pushes && performance.formats( ) == formats;
+			const bool off = rig.pushes( ) == pushes && performance.formats( ) == formats;
 
 			// on: a second at 100 FPS formats the frame rate once on, then at
 			// each refresh it reads differently (once here: "100" from then);
 			// its width follows when its length changes.
 			const std::size_t index = rig.find( "performance" );
 			const bool        shown = registry.set_visible( index, true );
-			pushes                  = rig.m_hud.pushes( );
+			pushes                  = rig.pushes( );
 			run_frames( rig, 100, 0.01f );
 			const std::uint64_t first = performance.formats( ) - formats;
 
 			const bool on = shown && std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 &&
-			                first >= 1 && first <= 3 && rig.m_hud.pushes( ) - pushes >= first &&
-			                rig.m_hud.pushes( ) - pushes <= 2 * first;
+			                first >= 1 && first <= 3 && rig.pushes( ) - pushes >= first &&
+			                rig.pushes( ) - pushes <= 2 * first;
 			const std::uint64_t steady = performance.formats( );
 			run_frames( rig, 100, 0.01f );
 			const bool still = performance.formats( ) == steady &&
 			                   performance.text( hud::perf_value_t::frame_time )[ 0 ] == '\0';
 
-			// the frame time turned on: formatted at once, "10.00".
-			const hud::option_table_t table = registry.options( index );
-			const bool                part  = registry.set_value( index, table.find( "frame_time" ), 1 ) &&
-			                  std::strcmp( performance.text( hud::perf_value_t::frame_time ), "10.00" ) == 0;
+			// the frame time turned on: formatted at the next frame, "10.00".
+			const hud::option_table_t table  = registry.options( index );
+			const bool                timing = registry.set_value( index, table.find( "frame_time" ), 1 );
+			run_frames( rig, 1, 0.01f );
+			const bool part = timing && std::strcmp( performance.text( hud::perf_value_t::frame_time ), "10.00" ) == 0;
 
 			// the frame time graph: points at most once per column, 30 a second.
-			pushes           = rig.m_hud.pushes( );
-			const bool graph = registry.set_value( index, table.find( "frame_graph" ), 1 ) &&
-			                   std::strlen( performance.text( hud::perf_value_t::frame_graph ) ) == 150;
+			const bool graphs = registry.set_value( index, table.find( "frame_graph" ), 1 );
+			run_frames( rig, 1, 0.01f );
+			const bool graph = graphs && std::strlen( performance.text( hud::perf_value_t::frame_graph ) ) == 150;
+			pushes           = rig.pushes( );
 			run_frames( rig, 50, 0.02f );
-			const std::uint64_t graphed = rig.m_hud.pushes( ) - pushes;
+			const std::uint64_t graphed = rig.pushes( ) - pushes;
 			const bool          drawn   = graph && graphed >= 25 && graphed <= 1 + 30 + 4 * 3 &&
 			                   performance.text( hud::perf_value_t::frame_graph )[ 149 ] == graph_point( 1.0f );
 
 			// off again: nothing.
 			const bool          hide   = registry.set_visible( index, false );
 			const std::uint64_t before = performance.formats( );
-			pushes                     = rig.m_hud.pushes( );
+			pushes                     = rig.pushes( );
 			run_frames( rig, 100, 0.005f );
-			const bool quiet = hide && rig.m_hud.pushes( ) == pushes && performance.formats( ) == before;
+			const bool quiet = hide && rig.pushes( ) == pushes && performance.formats( ) == before;
 
 			if( !( off && on && still && part && drawn && quiet ) )
 				std::printf( "off=%d on=%d (%s, %u formats) still=%d part=%d drawn=%d (%u pushes) quiet=%d\n", off, on,
@@ -270,20 +272,24 @@ namespace p2sr::tests {
 			return off && on && still && part && drawn && quiet;
 		}
 
-		// the editor's preview works the overlay out, hidden or not, with
-		// every part, so each shows as soon as the player turns it on.
+		// the editor's preview works the overlay out where no level runs, each part as soon as the player turns it on.
 		bool test_perf_preview( ) {
 			editor_rig_t rig;
 
 			if( !rig.start( ) )
 				return false;
 
-			const bool opened = rig.open( );
+			hud::HudRegistry&         registry = rig.m_hud.registry( );
+			const std::size_t         index    = rig.find( "performance" );
+			const hud::option_table_t table    = registry.options( index );
+			bool                      opened   = rig.open( ) && rig.m_editor.set_shown( index, true );
 
-			for( int frame = 0; frame < 40; ++frame )
-				rig.m_events.dispatch( frame_event_t{ 0, 0.01f, &rig.m_state } );
+			for( const char* const part : { "frame_time", "low", "min_max", "fps_graph" } )
+				opened = opened && registry.set_value( index, table.find( part ), 1 );
 
-			const hud::Performance& performance = rig.m_hud.performance( );
+			run_frames( rig, 40, 0.01f );
+
+			const hud::Performance& performance = rig.get< hud::PerformanceElement >( ).values( );
 
 			const bool parts = std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 &&
 			                   std::strcmp( performance.text( hud::perf_value_t::frame_time ), "10.00" ) == 0 &&
@@ -308,10 +314,10 @@ namespace p2sr::tests {
 			const bool held = !hud::fit_length( fit, 2, 1.5 ) && !hud::fit_length( fit, 1, 2.0 ) && fit.m_width == 3 &&
 			                  !hud::settle_fit( fit, 3.4 ) && fit.m_width == 3;
 			const bool settled = hud::settle_fit( fit, 3.5 ) && fit.m_width == 2 &&
-			                     hud::next_narrowing( 0.0, fit ) == 5.5 && hud::settle_fit( fit, 5.5 ) &&
-			                     fit.m_width == 1 && hud::next_narrowing( 0.0, fit ) == 0.0;
+			                     fit.m_narrow_at == 5.5 && hud::settle_fit( fit, 5.5 ) && fit.m_width == 1 &&
+			                     fit.m_narrow_at == 0.0;
 			const bool flicker = hud::fit_length( fit, 3, 6.0 ) && !hud::fit_length( fit, 2, 6.1 ) &&
-			                     !hud::fit_length( fit, 3, 6.2 ) && hud::next_narrowing( 0.0, fit ) == 0.0 &&
+			                     !hud::fit_length( fit, 3, 6.2 ) && fit.m_narrow_at == 0.0 &&
 			                     fit.m_width == 3;
 
 			const bool at_once = hud::fit_length( fit, 1, 7.0, true ) && fit.m_width == 1 &&
@@ -335,7 +341,7 @@ namespace p2sr::tests {
 				if( screen_ms > 0.0f )
 					performance.add_latency( { screen_ms, latency_kind_t::to_screen } );
 
-				performance.frame( 0.01f, view, false );
+				performance.frame( 0.01f, view );
 			}
 		}
 
@@ -344,10 +350,10 @@ namespace p2sr::tests {
 		bool test_perf_latency( ) {
 			hud::Performance performance;
 			hud::perf_view_t view{ };
-			view.m_fps         = false;
+			view.m_fps         = 0;
 			view.m_delay       = 2;
-			view.m_render      = true;
-			view.m_delay_graph = true;
+			view.m_render      = 1;
+			view.m_delay_graph = 1;
 			const auto text    = [ & ]( hud::perf_value_t value ) { return std::string{ performance.text( value ) }; };
 
 			// four seconds with a 100 ms spike every 40 frames, then one plain:
@@ -392,6 +398,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) )
 				return false;
 
+			auto&                     element  = static_cast< FedPerformance& >( rig.get< hud::PerformanceElement >( ) );
 			hud::HudRegistry&         registry = rig.m_hud.registry( );
 			const std::size_t         index    = rig.find( "performance" );
 			const hud::option_table_t table    = registry.options( index );
@@ -400,38 +407,38 @@ namespace p2sr::tests {
 			// shown, with the frame rate alone: never asked.
 			const bool shown = registry.set_visible( index, true );
 			run_frames( rig, 50, 0.01f );
-			const bool idle = shown && rig.m_latency_calls == 0;
+			const bool idle = shown && element.m_calls == 0;
 
 			// the input delay: asked each frame for it alone.
 			const bool delay_on = registry.set_value( index, table.find( "input_delay" ), 1 );
 			run_frames( rig, 50, 0.01f );
-			const hud::Performance& performance = rig.m_hud.performance( );
+			const hud::Performance& performance = element.values( );
 
-			const bool delay = delay_on && rig.m_latency_calls == 50 && rig.m_latency_delay && !rig.m_latency_render &&
+			const bool delay = delay_on && element.m_calls == 50 && element.m_delay && !element.m_render &&
 			                   std::strcmp( performance.text( hud::perf_value_t::delay ), "16.0" ) == 0 &&
 			                   performance.row( ).m_to_screen;
 
 			// the render time too, then both off: told once, then left alone.
 			const bool render = registry.set_value( index, table.find( "render_time" ), 1 ) &&
-			                    ( run_frames( rig, 1, 0.01f ), rig.m_latency_render );
+			                    ( run_frames( rig, 1, 0.01f ), element.m_render );
 			registry.set_value( index, table.find( "input_delay" ), 0 );
 			registry.set_value( index, table.find( "render_time" ), 0 );
-			const std::uint32_t before = rig.m_latency_calls;
+			const std::uint32_t before = element.m_calls;
 			run_frames( rig, 50, 0.01f );
-			const bool stopped = rig.m_latency_calls == before + 1 && !rig.m_latency_delay && !rig.m_latency_render;
+			const bool stopped = element.m_calls == before + 1 && !element.m_delay && !element.m_render;
 
 			// the graph alone times the input delay; hiding the overlay stops it.
 			registry.set_value( index, table.find( "delay_graph" ), 1 );
 			run_frames( rig, 5, 0.01f );
-			const bool          graph  = rig.m_latency_delay;
+			const bool          graph  = element.m_delay;
 			const bool          hidden = registry.set_visible( index, false );
-			const std::uint32_t asked  = rig.m_latency_calls;
+			const std::uint32_t asked  = element.m_calls;
 			run_frames( rig, 50, 0.01f );
-			const bool quiet = hidden && rig.m_latency_calls == asked + 1 && !rig.m_latency_delay;
+			const bool quiet = hidden && element.m_calls == asked + 1 && !element.m_delay;
 
 			if( !( idle && delay && render && stopped && graph && quiet ) )
 				std::printf( "idle=%d delay=%d render=%d stopped=%d graph=%d quiet=%d (%u calls)\n", idle, delay,
-				             render, stopped, graph, quiet, static_cast< unsigned >( rig.m_latency_calls ) );
+				             render, stopped, graph, quiet, static_cast< unsigned >( element.m_calls ) );
 
 			return idle && delay && render && stopped && graph && quiet;
 		}
@@ -440,11 +447,11 @@ namespace p2sr::tests {
 		bool test_perf_high_rate( ) {
 			hud::Performance performance;
 			hud::perf_view_t view{ };
-			view.m_low     = true;
-			view.m_min_max = true;
+			view.m_low     = 1;
+			view.m_min_max = 1;
 
 			for( int frame = 0; frame < 4000; ++frame )
-				performance.frame( 0.0004f, view, false );
+				performance.frame( 0.0004f, view );
 
 			bool whole = true;
 

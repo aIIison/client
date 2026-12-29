@@ -1,33 +1,20 @@
-#include "hud_elements.h"
+#include "hud_attempt.h"
 
+#include "client.h"
+#include "client/run_part.h"
 #include "display_format.h"
 #include "text.h"
 
+#include <cstdio>
 #include <cstring>
-#include <iterator>
 
-// the HUD's attempt element: this chamber's attempt number, and the session's best, finished
-// attempts and resets.
 namespace p2sr::hud {
-	namespace {
-		constexpr option_t attempt_table[]{
-		    on( "number", "Attempt number" ),
-		    on( "session_best", "Session best" ),
-		    on( "finished", "Finished" ),
-		    on( "resets", "Resets" ),
-		    on( "segments", "Reset segments" ),
-		};
-	}
-
-	const option_table_t attempt_options{ attempt_table, std::size( attempt_table ) };
-
 	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count,
 	                        reset_row_t* rows, std::size_t capacity ) noexcept {
 		if( !rows || ( !splits && split_count ) )
 			return 0;
 
 		// how many segments had a reset? the last of those ends the list.
-		// without splits and without a reset past one, there is one segment.
 		std::size_t used = counts.m_resets.size( );
 		while( used > 0 && counts.m_resets[ used - 1 ] == 0 )
 			--used;
@@ -82,70 +69,76 @@ namespace p2sr::hud {
 		return length;
 	}
 
-	void Hud::bind_attempt( model_binder_t& bind ) {
-		const ui_field_t reset_fields[]{
+	AttemptElement::AttemptElement( ) : HudElement{ "attempt", "Attempt" } {
+		place( anchor_t::bottom_right, -margin_x, -margin_y );
+		placed_before( 0.825f, 0.7f );
+		off_by_default( );
+		hidden_in( layout_id_t::fullgame );
+
+		option( on( "number", "Attempt number" ) );
+		option( on( "session_best", "Session best" ) );
+		option( on( "finished", "Finished" ) );
+		option( on( "resets", "Resets" ) );
+		option( on( "segments", "Reset segments" ) );
+
+		value( "attempt", m_attempt );
+		value( "session_best", m_session_best );
+		value( "finished", m_finished );
+		value( "resets", m_resets );
+
+		const ui_field_t fields[]{
 		    { "name", ui_value_t::text, offsetof( reset_row_t, m_name ), sizeof( reset_row_t::m_name ) },
 		    { "count", ui_value_t::integer, offsetof( reset_row_t, m_count ), 0 },
 		};
-
-		bind.value( "attempt", m_attempt );
-		bind.value( "session_best", m_session_best );
-		bind.value( "finished", m_finished );
-		bind.value( "resets", m_resets );
-		bind.list( "reset_rows", reset_fields, m_reset_rows.data( ), m_reset_row_count );
+		rows( "reset_rows", fields, m_rows, m_row_count );
 	}
 
-	void Hud::refresh_attempts( ) {
-		const attempts::SessionStats* session = m_sources.m_attempts;
-
-		// what is shown is as new as the session.
-		if( session )
-			m_attempts_revision = session->revision( );
-
-		if( !m_sources.m_timer || !m_sources.m_timer->map( )[ 0 ] )
+	void AttemptElement::update( const hud_frame_t& frame ) {
+		// the numbers change only when an attempt is counted. practice's never mix into a run's.
+		const std::uint32_t revision = client( ).run( ).m_attempts.revision( );
+		if( !fresh( ) && !m_level_new && revision == m_revision && frame.m_practice == m_practice )
 			return;
 
-		// the attempt number counts every attempt in this chamber, and the
-		// PB's splits name the segments.
-		const char*                             map = m_sources.m_timer->map( );
-		std::array< split_t, max_store_splits > splits{ };
-		std::size_t                             split_count{ };
+		m_level_new = false;
+		m_revision  = revision;
+		m_practice  = frame.m_practice;
+		read_session( );
 
-		if( Store* store = m_sources.m_store ) {
-			chamber_stats_t stats{ };
-			store->chamber( map, timer::cm_category, stats );
-			m_attempt   = static_cast< std::int32_t >( stats.m_attempts ) + 1;
-			split_count = store->pb_splits( map, timer::cm_category, splits.data( ), splits.size( ) );
+		// the editor shows resets even without any.
+		if( frame.m_editing && m_row_count == 0 ) {
+			m_rows[ 0 ] = { "Entry", 2 };
+			m_rows[ 1 ] = { "Button", 1 };
+			m_row_count = 2;
 		}
+	}
 
-		// this session in the current mode; practice never mixes into run.
-		const attempts::chamber_session_t  none{ };
-		const attempts::chamber_session_t* found   = session ? session->chamber( map, m_practice_mode ) : nullptr;
-		const attempts::chamber_session_t& chamber = found ? *found : none;
-		const attempts::attempt_counts_t&  counts  = chamber.m_counts;
-		display::format_time( chamber.m_best_ticks, m_session_best, sizeof( m_session_best ),
-		                      m_sources.m_timer->interval_per_tick( ) );
+	void AttemptElement::read_session( ) {
+		const RunPart&    run = client( ).run( );
+		const char* const map = run.m_timer.map( );
+		m_row_count           = 0;
+
+		if( !map[ 0 ] )
+			return;
+
+		// the attempt number counts every attempt in this chamber.
+		chamber_stats_t stats{ };
+		store( ).chamber( map, timer::cm_category, stats );
+		m_attempt = static_cast< std::int32_t >( stats.m_attempts ) + 1;
+
+		// this session in the current mode.
+		const attempts::chamber_session_t* const found   = run.m_attempts.chamber( map, m_practice );
+		const attempts::chamber_session_t        session = found ? *found : attempts::chamber_session_t{ };
+		const attempts::attempt_counts_t&        counts  = session.m_counts;
+
+		display::format_time( session.m_best_ticks, m_session_best, sizeof( m_session_best ),
+		                      run.m_timer.interval_per_tick( ) );
 		format_finished( counts, m_finished, sizeof( m_finished ) );
-		m_resets          = static_cast< std::int32_t >( counts.m_attempts - counts.m_finished );
-		m_reset_row_count = hud::reset_rows( counts, splits.data( ), split_count, m_reset_rows.data( ),
-		                                     m_reset_rows.size( ) );
+		m_resets = static_cast< std::int32_t >( counts.m_attempts - counts.m_finished );
 
-		// show it all.
-		if( m_model != invalid_model ) {
-			push( "attempt" );
-			push( "session_best" );
-			push( "finished" );
-			push( "resets" );
-			push( "reset_rows" );
-		}
-	}
+		// the PB's splits name the segments.
+		std::array< split_t, max_store_splits > splits{ };
 
-	void Hud::preview_attempt( ) {
-		if( m_reset_row_count != 0 )
-			return;
-
-		m_reset_rows[ 0 ] = { "Entry", 2 };
-		m_reset_rows[ 1 ] = { "Button", 1 };
-		m_reset_row_count = 2;
+		const std::size_t split_count = store( ).pb_splits( map, timer::cm_category, splits.data( ), splits.size( ) );
+		m_row_count                   = hud::reset_rows( counts, splits.data( ), split_count, m_rows.data( ), m_rows.size( ) );
 	}
 }

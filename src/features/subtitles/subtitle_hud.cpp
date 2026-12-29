@@ -1,10 +1,9 @@
 #include "subtitle_hud.h"
 
-#include "callback.h"
 #include "text.h"
-#include "ui_bind.h"
 
 #include <cstddef>
+#include <iterator>
 
 namespace p2sr::subtitles {
 	namespace {
@@ -20,19 +19,12 @@ namespace p2sr::subtitles {
 		}
 	}
 
-	SubtitleHud::~SubtitleHud( ) {
-		remove( );
-	}
+	SubtitleHud::SubtitleHud( ) : HudElement{ "subtitles", "Karaoke subtitles" } {
+		// low in the middle, where a film has them, clear of the elements in the corners.
+		place( hud::anchor_t::bottom, 0.0f, -0.16f );
+		practice_only( );
 
-	bool SubtitleHud::install( Ui& ui, hud::HudRegistry& registry ) {
-		remove( );
-		m_ui = &ui;
-
-		m_model = ui.create_model( element_id );
-		if( m_model == invalid_model )
-			return false;
-
-		static constexpr ui_field_t line_fields[]{
+		const ui_field_t line_fields[]{
 		    { "colour", ui_value_t::text, offsetof( line_row_t, m_colour ), sizeof( line_row_t::m_colour ) },
 		    { "text", ui_value_t::text, offsetof( line_row_t, m_text ), sizeof( line_row_t::m_text ) },
 		    { "timed", ui_value_t::toggle, offsetof( line_row_t, m_timed ), 0 },
@@ -40,78 +32,39 @@ namespace p2sr::subtitles {
 		    { "percent", ui_value_t::integer, offsetof( line_row_t, m_percent ), 0 },
 		    { "turned", ui_value_t::toggle, offsetof( line_row_t, m_turned ), 0 },
 		};
+		rows( "lines", line_fields, m_lines, m_line_count );
 
-		static constexpr ui_field_t word_fields[]{
+		const ui_field_t word_fields[]{
 		    { "text", ui_value_t::text, offsetof( word_row_t, m_text ), sizeof( word_row_t::m_text ) },
 		    { "line", ui_value_t::integer, offsetof( word_row_t, m_line ), 0 },
 		    { "place", ui_value_t::integer, offsetof( word_row_t, m_place ), 0 },
 		};
-
-		model_binder_t bind{ ui, m_model };
-		bind.list( "lines", line_fields, m_lines.data( ), m_line_count );
-		bind.list( "words", word_fields, m_words.data( ), m_word_count );
-
-		// low in the middle, where a film has them, clear of the elements in the corners.
-		hud::hud_element_t element{ };
-		element.m_id             = element_id;
-		element.m_document       = document;
-		element.m_label          = "Karaoke subtitles";
-		element.m_y              = -0.16f;
-		element.m_anchor         = hud::anchor_t::bottom;
-		element.m_practice_only  = true;
-		element.m_show_sample    = member_callback< &SubtitleHud::show_sample >;
-		element.m_sample_context = this;
-
-		if( !bind.m_bound || !registry.add( element ) ) {
-			remove( );
-			return false;
-		}
-
-		m_registry = &registry;
-		m_registry->hold( element_id, true );
-		return true;
-	}
-
-	void SubtitleHud::remove( ) {
-		if( m_registry )
-			m_registry->remove_element( element_id );
-
-		if( m_ui && m_model != invalid_model )
-			m_ui->destroy_model( m_model );
-
-		m_registry   = nullptr;
-		m_model      = invalid_model;
-		m_ui         = nullptr;
-		m_live       = false;
-		m_sample     = false;
-		m_line_count = 0;
-		m_word_count = 0;
-	}
-
-	bool SubtitleHud::wanted( ) const noexcept {
-		return m_registry && m_registry->layout_shows( element_id );
+		rows( "words", word_fields, m_words, m_word_count );
 	}
 
 	void SubtitleHud::show( const line_view_t* lines, std::size_t count ) {
-		if( !m_registry || ( count == 0 && !m_live ) )
+		const bool was_speaking = m_speaking;
+		m_speaking              = count > 0;
+
+		if( !m_speaking )
 			return;
 
-		// the last line stays as it is while the element fades out.
-		if( count == 0 ) {
-			m_live = false;
-			m_registry->hold( element_id, !m_sample );
-			return;
-		}
-
-		if( !m_live || !same_pages( lines, count ) )
-			write_pages( lines, count );
-		else
+		if( was_speaking && same_pages( lines, count ) )
 			move_words( lines );
+		else
+			write_pages( lines, count );
+	}
 
-		if( !m_live ) {
-			m_live = true;
-			m_registry->hold( element_id, false );
-		}
+	void SubtitleHud::update( const hud::hud_frame_t& frame ) {
+		if( !frame.m_editing || !fresh( ) || m_speaking )
+			return;
+
+		// the editor's.
+		const SpokenLine line{ sample_subtitle( ), { sample_times, std::size( sample_times ) } };
+		line_view_t      view{ };
+		view.m_line = &line;
+		view.m_at   = line.at( sample_time );
+		write_pages( &view, 1 );
 	}
 
 	bool SubtitleHud::same_pages( const line_view_t* lines, std::size_t count ) const noexcept {
@@ -133,27 +86,13 @@ namespace p2sr::subtitles {
 
 		for( std::size_t index = 0; index < count; ++index )
 			write_line( index, lines[ index ] );
-
-		m_ui->dirty( m_model, "lines" );
-		m_ui->dirty( m_model, "words" );
 	}
 
 	void SubtitleHud::move_words( const line_view_t* lines ) {
-		bool moved = false;
-
 		for( std::size_t index = 0; index < m_line_count; ++index ) {
-			line_row_t&       row = m_lines[ index ];
-			const position_t& at  = lines[ index ].m_at;
-			if( row.m_word == at.m_word && row.m_percent == at.m_percent )
-				continue;
-
-			row.m_word    = at.m_word;
-			row.m_percent = at.m_percent;
-			moved         = true;
+			m_lines[ index ].m_word    = lines[ index ].m_at.m_word;
+			m_lines[ index ].m_percent = lines[ index ].m_at.m_percent;
 		}
-
-		if( moved )
-			m_ui->dirty( m_model, "lines" );
 	}
 
 	void SubtitleHud::write_line( std::size_t index, const line_view_t& view ) {
@@ -194,7 +133,7 @@ namespace p2sr::subtitles {
 	std::string SubtitleHud::shown_text( ) const {
 		std::string text;
 
-		for( std::size_t index = 0; m_live && index < m_line_count; ++index ) {
+		for( std::size_t index = 0; m_speaking && index < m_line_count; ++index ) {
 			const line_row_t& line = m_lines[ index ];
 			text += index > 0 ? " | " : "";
 
@@ -212,21 +151,5 @@ namespace p2sr::subtitles {
 		}
 
 		return text;
-	}
-
-	void SubtitleHud::show_sample( bool on ) {
-		m_sample = on;
-		if( m_live )
-			return;
-
-		if( m_sample ) {
-			const SpokenLine line{ sample_subtitle( ), { sample_times, std::size( sample_times ) } };
-			line_view_t      view{ };
-			view.m_line = &line;
-			view.m_at   = line.at( sample_time );
-			write_pages( &view, 1 );
-		}
-
-		m_registry->hold( element_id, !m_sample );
 	}
 }

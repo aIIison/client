@@ -361,15 +361,16 @@ Whether it is fair in a run is recorded in `docs/verification.md`. One that isn'
 
 Example: the speed.
 
-1. The document: `src/ui/screens/hud/speed.rml`. Its name and its `data-model` are the element's id.
+1. The document: `src/ui/screens/hud/speed.rml`. Its name and its `data-model` are the element's id. (The timer's model
+   is `hud`: mods' documents read it.)
 2. The class: `src/features/hud/hud_speed.h` and `src/features/hud/hud_speed.cpp`, derived from
    `HudElement< SpeedElement >`. The constructor gives it a place, its options and its values; `update( )` works the
    values out each frame. The HUD editor, the preview in `ui_sandbox --hud-editor every` and the test that lays out
    every element have it from there.
 3. Tests, if it works something out: `tests/test_hud_options.cpp`.
 
-The other elements still share the model of `src/features/hud/hud.cpp`, each with a file of its own there and a row in
-`hud_elements.cpp`, or are a member of their area's part. They move to classes like this one.
+`src/features/hud/hud.cpp` keeps the layouts and runs the frame, and knows no element by name. An element that belongs to
+another area lives there: `takeover/takeover_hud.cpp`.
 
 ### A console command
 

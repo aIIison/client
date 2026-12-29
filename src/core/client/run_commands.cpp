@@ -3,7 +3,7 @@
 #include "command_arguments.h"
 #include "console.h"
 #include "game_part.h"
-#include "hud_part.h"
+#include "hud/hud_timer.h"
 #include "menus_part.h"
 #include "mod_loader.h"
 #include "text.h"
@@ -65,9 +65,9 @@ namespace p2sr {
 		}
 
 		void print_comparison( const char* map ) {
-			const timer::Timer& timer  = g_client.run( ).m_timer;
-			boards::Boards&     boards = g_client.menus( ).m_boards;
-			const hud::Hud&     hud    = g_client.hud( ).m_hud;
+			const timer::Timer&      timer  = g_client.run( ).m_timer;
+			boards::Boards&          boards = g_client.menus( ).m_boards;
+			const hud::TimerElement& shown  = g_client.get< hud::TimerElement >( );
 
 			char line[ 1024 ];
 
@@ -88,10 +88,10 @@ namespace p2sr {
 				console_print( "[p2sr] compare: board run %s\n", line );
 
 			// what the HUD shows of it.
-			const char* delta = hud.delta_text( );
+			const char* delta = shown.delta_text( );
 
-			console_print( "[p2sr] compare: hud \"%s %s\" time %s delta %s\n", hud.comparison_text( ),
-			               hud.comparison_time_text( ), hud.time_text( ), delta[ 0 ] ? delta : "none" );
+			console_print( "[p2sr] compare: hud \"%s %s\" time %s delta %s\n", shown.comparison_text( ),
+			               shown.comparison_time_text( ), shown.time_text( ), delta[ 0 ] ? delta : "none" );
 		}
 
 		void compare_command( const sdk::CCommand& command ) {

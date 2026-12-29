@@ -1,11 +1,13 @@
 #include "hud_performance.h"
 
+#include "client.h"
+#include "client/game_part.h"
 #include "elements/graph_element.h"
-#include "hud_elements.h"
+#include "vulkan_layer.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
+#include <cstdio>
 #include <functional>
 
 namespace p2sr::hud {
@@ -21,69 +23,24 @@ namespace p2sr::hud {
 		constexpr setting_choice_t input_delay_choices[]{
 		    { "off", "Off" }, { "average", "Average" }, { "with_high", "With 1% high" } };
 
-		constexpr option_t performance_table[]{
-		    grouped( "Frame rate", on( "fps", "FPS" ) ),
-		    off( "frame_time", "Frame time" ),
-		    off( "low", "1% low" ),
-		    off( "min_max", "Min / max" ),
-		    { "input_delay", "Input delay", option_type_t::choice, 0, 0, 0, 0, input_delay_choices, 3, nullptr,
-		      "Latency" },
-		    off( "render_time", "Render time (Reflex)" ),
-		    grouped( "Graphs", off( "frame_graph", "Frame time graph" ) ),
-		    off( "fps_graph", "FPS graph" ),
-		    off( "delay_graph", "Input delay graph" ),
-		    { "graph_length", "Graph length", option_type_t::number, 5, min_graph_seconds, max_graph_seconds, 1,
-		      nullptr, 0, "s", nullptr },
-		    { "graph_ms", "Frame time graph top", option_type_t::number, 20, 5, 100, 5, nullptr, 0, "ms", nullptr },
-		    { "graph_fps", "FPS graph top", option_type_t::number, 300, 30, 1000, 10, nullptr, 0, "FPS", nullptr },
-		    { "graph_delay", "Input delay graph top", option_type_t::number, 40, 10, 200, 5, nullptr, 0, "ms",
-		      nullptr },
-		    in_look( off( "title", "Title" ) ),
-		    in_look( on( "labels", "Labels" ) ),
-		    readout_layout,
-		};
+		constexpr option_t input_delay{
+		    "input_delay", "Input delay", option_type_t::choice, 0, 0, 0, 0, input_delay_choices, 3, nullptr, "Latency" };
 
-		// the performance overlay's graphs in the "hud" model, in perf_value_t's
-		// order; its numbers are one row, "perf" (perf_row_t).
-		// "29.0"
+		constexpr option_t graph_length{
+		    "graph_length", "Graph length", option_type_t::number, 5, min_graph_seconds, max_graph_seconds, 1,
+		    nullptr, 0, "s", nullptr };
+		constexpr option_t graph_ms{
+		    "graph_ms", "Frame time graph top", option_type_t::number, 20, 5, 100, 5, nullptr, 0, "ms", nullptr };
+		constexpr option_t graph_fps{
+		    "graph_fps", "FPS graph top", option_type_t::number, 300, 30, 1000, 10, nullptr, 0, "FPS", nullptr };
+		constexpr option_t graph_delay{
+		    "graph_delay", "Input delay graph top", option_type_t::number, 40, 10, 200, 5, nullptr, 0, "ms", nullptr };
+
+		// a latency has the room of its usual reading, "29.0", before the first one came.
 		constexpr std::size_t latency_length{ 4 };
 
-		constexpr const char* performance_graph_names[]{ "perf_frame_graph", "perf_fps_graph", "perf_delay_graph" };
-		static_assert( sizeof( performance_graph_names ) / sizeof( performance_graph_names[ 0 ] ) == perf_graph_count,
-		               "one name per graph" );
-
-		// the overlay's options as Performance reads them.
-		perf_view_t performance_view( const option_values_t& values ) noexcept {
-			const auto option = [ & ]( std::size_t index ) { return values[ common_option_count + index ]; };
-
-			// in performance_table's order.
-			perf_view_t view{ };
-			view.m_fps           = option( 0 ) != 0;
-			view.m_frame_time    = option( 1 ) != 0;
-			view.m_low           = option( 2 ) != 0;
-			view.m_min_max       = option( 3 ) != 0;
-			view.m_delay         = option( 4 );
-			view.m_render        = option( 5 ) != 0;
-			view.m_frame_graph   = option( 6 ) != 0;
-			view.m_fps_graph     = option( 7 ) != 0;
-			view.m_delay_graph   = option( 8 ) != 0;
-			view.m_graph_seconds = option( 9 );
-			view.m_graph_ms      = option( 10 );
-			view.m_graph_fps     = option( 11 );
-			view.m_graph_delay   = option( 12 );
-
-			return view;
-		}
-
-		// the overlay's row: its numbers' texts in perf_value_t's
-		// order, then their widths (min's for the min / max pair).
-		// clang-format off
-		constexpr const char* performance_ids[ perf_number_count ]{ "fps", "frame_time", "low",        "min",
-		                                                            "max", "delay",      "delay_high", "render" };
-		constexpr const char* performance_width_ids[ perf_number_count ]{
-		    "fps_width", "frame_time_width", "low_width",        "min_max_width",
-		    nullptr,     "delay_width",      "delay_high_width", "render_width" };
-		// clang-format on
+		// readings taken at once at most.
+		constexpr std::size_t max_latency_readings{ 96 };
 
 		// the slowest 1% of max_frames, rounded up.
 		constexpr std::size_t max_low_frames{ ( max_frames + 99 ) / 100 };
@@ -268,7 +225,6 @@ namespace p2sr::hud {
 		m_delay_peak    = -1.0f;
 		m_delay_last    = -1.0f;
 		m_since_refresh = 0.0;
-		m_narrow_at     = 0.0;
 	}
 
 	void Performance::add_latency( const latency_reading_t& reading ) noexcept {
@@ -299,9 +255,9 @@ namespace p2sr::hud {
 		m_delay_peak = std::max< float >( m_delay_peak, reading.m_ms / 1000.0f );
 	}
 
-	std::uint32_t Performance::frame( float seconds, const perf_view_t& view, bool all ) noexcept {
+	void Performance::frame( float seconds, const perf_view_t& view ) noexcept {
 		if( !( seconds > 0.0f ) || !std::isfinite( seconds ) )
-			return 0;
+			return;
 
 		// the frame, and the graph columns it completed.
 		m_frames.push( seconds );
@@ -319,69 +275,25 @@ namespace p2sr::hud {
 			m_delay_columns.push( { m_delay_last, m_delay_last } );
 
 		// new columns redraw the graphs, the numbers wait for their next refresh.
-		std::uint32_t changed = added ? graphs( view, all ) : 0;
+		if( added )
+			graphs( view );
+
 		m_since_refresh += seconds;
 
 		if( m_since_refresh >= perf_refresh_seconds ) {
 			m_since_refresh = 0.0;
-			changed |= numbers( view, all, false );
-		}
-
-		// a width held for a shorter number narrows once its hold is over.
-		if( m_narrow_at != 0.0 && m_clock >= m_narrow_at )
-			fit( 0, false );
-
-		return changed;
-	}
-
-	std::uint32_t Performance::refresh( const perf_view_t& view, bool all ) noexcept {
-		return numbers( view, all, true ) | graphs( view, all );
-	}
-
-	std::uint32_t Performance::take_widths( ) noexcept {
-		const std::uint32_t widths = m_widths;
-		m_widths                   = 0;
-
-		return widths;
-	}
-
-	void Performance::fit( std::uint32_t changed, bool at_once ) noexcept {
-		constexpr perf_value_t fitted[]{ perf_value_t::fps, perf_value_t::frame_time, perf_value_t::low,
-		                                 perf_value_t::min, perf_value_t::delay, perf_value_t::delay_high,
-		                                 perf_value_t::render };
-
-		// the min / max pair fits as one text, "28 / 75", in min's fit.
-		constexpr std::uint32_t pair_bits   = perf_bit( perf_value_t::min ) | perf_bit( perf_value_t::max );
-		const std::size_t       pair_length = text_length( number( perf_value_t::min ).m_text ) + 3 +
-		                                text_length( number( perf_value_t::max ).m_text );
-		m_narrow_at = 0.0;
-
-		for( const perf_value_t value : fitted ) {
-			readout_axis_t& shown  = number( value );
-			const bool      pair   = value == perf_value_t::min;
-			std::size_t     length = pair ? pair_length : text_length( shown.m_text );
-			bool            moved  = false;
-
-			// a latency has the room of its usual reading before the first one came.
-			if( value >= perf_value_t::delay )
-				length = std::max( length, latency_length );
-
-			// a new text fits at once; an old one may be due to narrow.
-			if( changed & ( pair ? pair_bits : perf_bit( value ) ) )
-				moved = fit_length( shown.m_fit, length, m_clock, at_once );
-			else
-				moved = settle_fit( shown.m_fit, m_clock );
-
-			if( moved )
-				m_widths |= perf_bit( value );
-
-			m_narrow_at = next_narrowing( m_narrow_at, shown.m_fit );
+			numbers( view );
 		}
 	}
 
-	std::uint32_t Performance::numbers( const perf_view_t& view, bool all, bool at_once ) noexcept {
-		if( !all && !view.numbers( ) )
-			return 0;
+	void Performance::refresh( const perf_view_t& view ) noexcept {
+		numbers( view );
+		graphs( view );
+	}
+
+	void Performance::numbers( const perf_view_t& view ) noexcept {
+		if( !view.numbers( ) )
+			return;
 
 		// what the frames and latencies come to.
 		const frame_stats_t   stats  = frame_stats( m_frames );
@@ -397,76 +309,52 @@ namespace p2sr::hud {
 
 		// in perf_value_t's order.
 		const number_t numbers[ perf_number_count ]{
-		    { view.m_fps, stats.m_fps, stats.m_known, 0 },
-		    { view.m_frame_time, stats.m_frame_ms, stats.m_known, 2 },
-		    { view.m_low, stats.m_low_fps, stats.m_known, 0 },
-		    { view.m_min_max, stats.m_min_fps, stats.m_known, 0 },
-		    { view.m_min_max, stats.m_max_fps, stats.m_known, 0 },
+		    { view.m_fps != 0, stats.m_fps, stats.m_known, 0 },
+		    { view.m_frame_time != 0, stats.m_frame_ms, stats.m_known, 2 },
+		    { view.m_low != 0, stats.m_low_fps, stats.m_known, 0 },
+		    { view.m_min_max != 0, stats.m_min_fps, stats.m_known, 0 },
+		    { view.m_min_max != 0, stats.m_max_fps, stats.m_known, 0 },
 		    { view.m_delay != 0, delay.m_average_ms, delay.m_known, 1 },
 		    { view.m_delay == 2, delay.m_high_ms, delay.m_known, 1 },
-		    { view.m_render, render.m_average_ms, render.m_known, 1 },
+		    { view.m_render != 0, render.m_average_ms, render.m_known, 1 },
 		};
 
 		// format the shown ones that read differently.
-		std::uint32_t changed{ };
+		const std::uint64_t formats = m_formats;
 
 		for( std::size_t index = 0; index < perf_number_count; ++index ) {
 			const number_t& now = numbers[ index ];
-			if( !all && !now.m_shown )
-				continue;
 
-			if( read_axis( m_row.m_numbers[ index ], now.m_value, now.m_known, now.m_decimals, false ) ) {
+			if( now.m_shown && read_axis( m_row.m_numbers[ index ], now.m_value, now.m_known, now.m_decimals ) )
 				++m_formats;
-				changed |= 1u << index;
-			}
 		}
+
+		// the slowest and the fastest read as one: "28 / 75".
+		if( view.m_min_max && m_formats != formats )
+			std::snprintf( m_row.m_min_max, sizeof( m_row.m_min_max ), "%s / %s", text( perf_value_t::min ),
+			               text( perf_value_t::max ) );
 
 		// the render time shows only where it has a source.
-		if( render.m_known != m_row.m_render_known ) {
-			m_row.m_render_known = render.m_known;
-			changed |= perf_bit( perf_value_t::render );
-		}
-
-		// their widths follow; every one at once when an option changed.
-		constexpr std::uint32_t every_width = ( perf_bit( perf_value_t::count ) - 1 ) & ~perf_bit( perf_value_t::max );
-		if( changed || at_once )
-			fit( at_once ? every_width : changed, at_once );
-
-		return changed;
+		m_row.m_render_known = render.m_known;
 	}
 
-	std::uint32_t Performance::graphs( const perf_view_t& view, bool all ) noexcept {
+	void Performance::graphs( const perf_view_t& view ) noexcept {
 		const std::int32_t seconds = std::clamp( view.m_graph_seconds, min_graph_seconds, max_graph_seconds );
 		const std::size_t  shown   = static_cast< std::size_t >( seconds ) * graph_columns_per_second;
-		std::uint32_t      changed{ };
 
-		if( all || view.m_frame_graph )
-			changed |= write_graph( perf_value_t::frame_graph, m_columns.columns( ), shown, graph_kind_t::frame_time,
-			                        static_cast< float >( view.m_graph_ms ) );
+		const auto write = [ & ]( perf_value_t value, const column_ring_t& columns, graph_kind_t kind,
+		                          std::int32_t top ) {
+			graph_points( columns, shown, kind, static_cast< float >( top ), graph( value ), max_graph_columns + 1 );
+		};
 
-		if( all || view.m_fps_graph )
-			changed |= write_graph( perf_value_t::fps_graph, m_columns.columns( ), shown, graph_kind_t::fps,
-			                        static_cast< float >( view.m_graph_fps ) );
+		if( view.m_frame_graph )
+			write( perf_value_t::frame_graph, m_columns.columns( ), graph_kind_t::frame_time, view.m_graph_ms );
 
-		if( all || view.m_delay_graph )
-			changed |= write_graph( perf_value_t::delay_graph, m_delay_columns, shown, graph_kind_t::frame_time,
-			                        static_cast< float >( view.m_graph_delay ) );
+		if( view.m_fps_graph )
+			write( perf_value_t::fps_graph, m_columns.columns( ), graph_kind_t::fps, view.m_graph_fps );
 
-		return changed;
-	}
-
-	// a graph's points again; its bit when they changed.
-	std::uint32_t Performance::write_graph( perf_value_t value, const column_ring_t& columns, std::size_t shown,
-	                                        graph_kind_t kind, float top ) noexcept {
-		char points[ max_graph_columns + 1 ];
-		graph_points( columns, shown, kind, top, points, sizeof( points ) );
-
-		char* bound = graph( value );
-		if( std::strcmp( points, bound ) == 0 )
-			return 0;
-
-		std::memcpy( bound, points, sizeof( points ) );
-		return perf_bit( value );
+		if( view.m_delay_graph )
+			write( perf_value_t::delay_graph, m_delay_columns, graph_kind_t::frame_time, view.m_graph_delay );
 	}
 
 	const char* Performance::text( perf_value_t value ) const noexcept {
@@ -474,103 +362,113 @@ namespace p2sr::hud {
 		if( index < perf_number_count )
 			return m_row.m_numbers[ index ].m_text;
 
-		return index < perf_number_count + perf_graph_count ? m_graphs[ index - perf_number_count ] : "";
-	}
-
-	char* Performance::graph( perf_value_t value ) noexcept {
-		const auto index = static_cast< std::size_t >( value );
-		if( index < perf_number_count || index >= perf_number_count + perf_graph_count )
-			return nullptr;
-
 		return m_graphs[ index - perf_number_count ];
 	}
 
+	// -- the element --
+
 	// the frame rate alone by default. the editor lists the options in four groups.
-	const option_table_t performance_options{ performance_table, std::size( performance_table ) };
+	PerformanceElement::PerformanceElement( ) : HudElement{ "performance", "Performance" } {
+		// at the top edge's middle, clear of the corners.
+		place( anchor_t::top, 0.0f, margin_y );
+		off_by_default( );
 
-	void Hud::bind_performance( model_binder_t& bind ) {
-		m_performance.clear( );
-		m_performance_live = false;
+		option( grouped( "Frame rate", on( "fps", "FPS" ) ), m_view.m_fps );
+		option( off( "frame_time", "Frame time" ), m_view.m_frame_time );
+		option( off( "low", "1% low" ), m_view.m_low );
+		option( off( "min_max", "Min / max" ), m_view.m_min_max );
 
-		// the graphs are values.
-		for( std::size_t graph = 0; graph < perf_graph_count; ++graph )
-			bind.also( m_sources.m_ui->bind_text(
-			    m_model, performance_graph_names[ graph ],
-			    m_performance.graph( static_cast< perf_value_t >( perf_number_count + graph ) ),
-			    max_graph_columns + 1 ) );
+		option( input_delay, m_view.m_delay );
+		option( off( "render_time", "Render time (Reflex)" ), m_view.m_render );
 
-		// the numbers and their widths, one row.
-		std::array< ui_field_t, 2 * perf_number_count + 2 > fields{ };
-		std::size_t                                         field_count{ };
+		option( grouped( "Graphs", off( "frame_graph", "Frame time graph" ) ), m_view.m_frame_graph );
+		option( off( "fps_graph", "FPS graph" ), m_view.m_fps_graph );
+		option( off( "delay_graph", "Input delay graph" ), m_view.m_delay_graph );
+		option( graph_length, m_view.m_graph_seconds );
+		option( graph_ms, m_view.m_graph_ms );
+		option( graph_fps, m_view.m_graph_fps );
+		option( graph_delay, m_view.m_graph_delay );
 
-		for( std::size_t value = 0; value < perf_number_count; ++value ) {
-			const std::size_t number = offsetof( perf_row_t, m_numbers ) + value * sizeof( readout_axis_t );
-			fields[ field_count++ ]  = number_text( performance_ids[ value ], number );
+		option( in_look( off( "title", "Title" ) ) );
+		option( in_look( on( "labels", "Labels" ) ) );
+		option( layout_option );
 
-			if( performance_width_ids[ value ] )
-				fields[ field_count++ ] = number_width( performance_width_ids[ value ], number );
-		}
+		// the numbers.
+		perf_row_t& row  = m_performance.row( );
+		const auto  text = [ & ]( perf_value_t value ) -> auto& {
+            return row.m_numbers[ static_cast< std::size_t >( value ) ].m_text;
+		};
+
+		number( "fps", text( perf_value_t::fps ) );
+		number( "frame_time", text( perf_value_t::frame_time ) );
+		number( "low", text( perf_value_t::low ) );
+		number( "min_max", row.m_min_max );
+		number( "delay", text( perf_value_t::delay ), latency_length );
+		number( "delay_high", text( perf_value_t::delay_high ), latency_length );
+		number( "render", text( perf_value_t::render ), latency_length );
 
 		// where the latencies come from.
-		fields[ field_count++ ] = { "to_screen", ui_value_t::toggle, offsetof( perf_row_t, m_to_screen ), 0 };
-		fields[ field_count++ ] = { "render_known", ui_value_t::toggle, offsetof( perf_row_t, m_render_known ), 0 };
-		bind.also( m_sources.m_ui->bind_list( m_model, "perf", fields.data( ), field_count, &m_performance.row( ),
-		                                      sizeof( perf_row_t ), &m_view_rows ) );
+		value( "to_screen", row.m_to_screen );
+		value( "render_known", row.m_render_known );
+
+		// the graphs.
+		value( "frame_graph", m_performance.graph( perf_value_t::frame_graph ) );
+		value( "fps_graph", m_performance.graph( perf_value_t::fps_graph ) );
+		value( "delay_graph", m_performance.graph( perf_value_t::delay_graph ) );
 	}
 
-	// a part turned on, or a graph's length or top changed, shows at once;
-	// the editor's preview shows every part.
-	void Hud::refresh_performance( ) {
-		const perf_view_t view = performance_view( m_views[ performance_element ] );
-		push_performance( m_performance.refresh( view, m_preview ) );
+	void PerformanceElement::comes_on( ) {
+		m_performance.clear( );
 	}
 
-	void Hud::push_performance( std::uint32_t changed ) {
-		// the graphs, each a value of its own.
-		for( std::size_t graph = 0; changed && graph < perf_graph_count; ++graph ) {
-			if( changed & perf_bit( static_cast< perf_value_t >( perf_number_count + graph ) ) )
-				push( performance_graph_names[ graph ] );
-		}
-
-		// the numbers are one row: any of them, or a width, pushes it.
-		if( m_performance.take_widths( ) || ( changed & ( perf_bit( perf_value_t::frame_graph ) - 1 ) ) )
-			push( "perf" );
-	}
-
-	void Hud::update_performance( float frame_time ) {
-		const perf_view_t view = performance_view( m_views[ performance_element ] );
-
-		// it starts afresh each time it comes on.
-		if( !m_performance_live ) {
-			m_performance.clear( );
-			m_performance_live = true;
-			push_performance( m_performance.refresh( view, m_preview ) );
-		}
-
-		measure_latency( view.m_delay != 0 || view.m_delay_graph, view.m_render );
-		push_performance( m_performance.frame( frame_time, view, m_preview ) );
-	}
-
-	void Hud::stop_performance( ) {
-		m_performance_live = false;
+	void PerformanceElement::goes_off( ) {
 		measure_latency( false, false );
 	}
 
-	void Hud::measure_latency( bool delay, bool render ) {
+	void PerformanceElement::update( const hud_frame_t& frame ) {
+		// a part turned on, or a graph's length or top changed, shows at once.
+		if( fresh( ) )
+			m_performance.refresh( m_view );
+
+		measure_latency( m_view.delay( ), m_view.m_render != 0 );
+		m_performance.frame( frame.m_seconds, m_view );
+	}
+
+	void PerformanceElement::measure_latency( bool delay, bool render ) {
 		// nothing at all while no latency shows: the source is told
 		// once that it stops, and times nothing after.
-		const bool on = delay || render;
-		if( !m_sources.m_latency || ( !on && !m_latency_on ) )
+		const bool measures = delay || render;
+		if( !measures && !m_measuring )
 			return;
 
-		m_latency_on = on;
+		m_measuring = measures;
 
 		// hand over what came since the last frame.
 		latency_reading_t readings[ max_latency_readings ];
+		const std::size_t count = take_latencies( delay, render, readings, max_latency_readings );
 
-		const std::size_t count = m_sources.m_latency( m_sources.m_latency_context, delay, render, readings,
-		                                               max_latency_readings );
 		for( std::size_t index = 0; index < count; ++index )
 			m_performance.add_latency( readings[ index ] );
+	}
+
+	// the frame trace's input delay, then the Vulkan layer's render time.
+	std::size_t PerformanceElement::take_latencies( bool delay, bool render, latency_reading_t* out, std::size_t max ) {
+		FrameMetrics* const metrics = client( ).game( ).m_frame_metrics.get( );
+
+		if( metrics )
+			metrics->set_live( delay );
+
+		vulkan_layer( ).set_live_timings( render );
+
+		// take the readings since the last call.
+		std::size_t count{ };
+
+		if( metrics && delay )
+			count += metrics->take_latencies( out, max );
+
+		if( render )
+			count += vulkan_layer( ).take_render_times( out + count, max - count );
+
+		return count;
 	}
 }

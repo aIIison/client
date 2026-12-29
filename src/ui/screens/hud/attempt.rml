@@ -29,14 +29,14 @@
 		}
 	</style>
 </head>
-<body data-model="hud">
-	<div id="hud-content" class="hud-panel glide" data-for="view : attempt_view">
-		<div class="width-floor swap" data-class-hidden="!view.number &amp;&amp; !view.session_best &amp;&amp; !view.finished &amp;&amp; !view.resets"/>
-		<div class="line swap" data-class-hidden="!view.number"><span class="text-3">Attempt</span><span class="mono strong">{{ attempt }}</span></div>
-		<div class="line swap" data-class-hidden="!view.session_best"><span class="text-3">Session best</span><span class="mono strong" data-class-empty="session_best == '—'">{{ session_best }}</span></div>
-		<div class="line swap" data-class-hidden="!view.finished"><span class="text-3">Finished</span><span class="mono strong" data-class-empty="finished == '—'">{{ finished }}</span></div>
-		<div class="line swap" data-class-hidden="!view.resets || resets == 0"><span class="text-3">Resets</span><span class="mono strong">{{ resets }}</span></div>
-		<div class="reset-list swap" data-class-hidden="!view.segments || reset_rows.size == 0">
+<body data-model="attempt">
+	<div id="hud-content" class="hud-panel glide">
+		<div class="width-floor swap" data-class-hidden="!option_number &amp;&amp; !option_session_best &amp;&amp; !option_finished &amp;&amp; !option_resets"/>
+		<div class="line swap" data-class-hidden="!option_number"><span class="text-3">Attempt</span><span class="mono strong">{{ attempt }}</span></div>
+		<div class="line swap" data-class-hidden="!option_session_best"><span class="text-3">Session best</span><span class="mono strong" data-class-empty="session_best == '—'">{{ session_best }}</span></div>
+		<div class="line swap" data-class-hidden="!option_finished"><span class="text-3">Finished</span><span class="mono strong" data-class-empty="finished == '—'">{{ finished }}</span></div>
+		<div class="line swap" data-class-hidden="!option_resets || resets == 0"><span class="text-3">Resets</span><span class="mono strong">{{ resets }}</span></div>
+		<div class="reset-list swap" data-class-hidden="!option_segments || reset_rows.size == 0">
 			<span class="appear" data-for="row : reset_rows">{{ row.name }}<span class="reset-count">{{ row.count }}</span></span>
 		</div>
 	</div>

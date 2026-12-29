@@ -74,10 +74,10 @@
 	</style>
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel glide" data-for="view : timer_view" data-class-coop="partner_column" data-class-pills="split_pills" data-class-lean="!view.pace &amp;&amp; splits.size == 0">
+	<div id="hud-content" class="hud-panel glide" data-class-coop="partner_column" data-class-pills="split_pills" data-class-lean="!option_pace &amp;&amp; splits.size == 0">
 		<div class="width-floor"/>
-		<div class="timer-head swap" data-class-hidden="!view.chamber &amp;&amp; !view.comparison"><span class="chamber-name swap" data-class-hidden="!view.chamber">{{ chamber }}</span><div class="comparison swap" data-class-hidden="!view.comparison"><span class="comparison-name">{{ comparison }}</span><span class="swap" data-class-hidden="comparison_time == ''">{{ comparison_time }}</span></div></div>
-		<div class="timer-row"><div class="hud-time">{{ time }}<span class="hud-fraction">{{ time_fraction }}</span></div><div class="deltas swap" data-class-hidden="!view.pace"><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span><span class="partner-pace swap" data-class-hidden="!partner || splits.size != 0" data-class-ahead="partner_ahead" data-class-behind="partner_behind"><span class="robot-dot" data-class-orange="partner_orange"/>Partner {{ partner_delta }}</span></div></div>
+		<div class="timer-head swap" data-class-hidden="!option_chamber &amp;&amp; !option_comparison"><span class="chamber-name swap" data-class-hidden="!option_chamber">{{ chamber }}</span><div class="comparison swap" data-class-hidden="!option_comparison"><span class="comparison-name">{{ comparison }}</span><span class="swap" data-class-hidden="comparison_time == ''">{{ comparison_time }}</span></div></div>
+		<div class="timer-row"><div class="hud-time">{{ time }}<span class="hud-fraction">{{ time_fraction }}</span></div><div class="deltas swap" data-class-hidden="!option_pace"><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span><span class="partner-pace swap" data-class-hidden="!partner || splits.size != 0" data-class-ahead="partner_ahead" data-class-behind="partner_behind"><span class="robot-dot" data-class-orange="partner_orange"/>Partner {{ partner_delta }}</span></div></div>
 		<div class="split-list swap" data-class-hidden="splits.size == 0">
 			<div class="split split-head swap" data-class-hidden="!partner_column"><span class="split-name"/><span class="split-delta">You</span><span class="split-delta split-partner"><span class="robot-dot" data-class-orange="partner_orange"/>Partner</span></div>
 			<div class="split appear" data-for="split : splits" data-class-current="split.current" data-class-gold-flash="split.flash">
@@ -87,7 +87,7 @@
 				<span class="split-delta split-partner swap" data-class-hidden="!partner_column" data-class-ahead="split.partner_ahead" data-class-behind="split.partner_behind" data-class-empty="split.partner_delta == '—'">{{ split.partner_delta }}</span>
 			</div>
 		</div>
-		<div class="split sum-of-best swap" data-class-hidden="!view.sum_of_best"><span class="split-name">Sum of best</span><span class="split-time" data-class-empty="sum_of_best == '—'">{{ sum_of_best }}</span></div>
+		<div class="split sum-of-best swap" data-class-hidden="!option_sum_of_best"><span class="split-name">Sum of best</span><span class="split-time" data-class-empty="sum_of_best == '—'">{{ sum_of_best }}</span></div>
 	</div>
 </body>
 </rml>

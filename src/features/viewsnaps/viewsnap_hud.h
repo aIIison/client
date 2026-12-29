@@ -1,26 +1,14 @@
 #pragma once
 
-#include "hud/hud.h"
-#include "ui.h"
+#include "hud/hud_element.h"
 #include "viewsnaps.h"
 
 // the viewsnap hint on the HUD (docs/viewsnaps-plan.md, "UI"): a card with the armed snap's kind and
-// place in its route, then a row per instruction. It is a HUD element like the others, so the
-// layouts place it; the registry holds it hidden while there is nothing to show.
+// place in its route, then a row per instruction.
 namespace p2sr::viewsnaps {
-	class ViewsnapHud {
+	class ViewsnapHud : public hud::HudElement< ViewsnapHud > {
 	public:
-		static constexpr const char* element_id{ "viewsnap" };
-		static constexpr const char* model_name{ "viewsnap" };
-		static constexpr const char* document{ "screens/hud/viewsnap.rml" };
-
-		ViewsnapHud( ) = default;
-		~ViewsnapHud( );
-		ViewsnapHud( const ViewsnapHud& )            = delete;
-		ViewsnapHud& operator=( const ViewsnapHud& ) = delete;
-
-		bool install( Ui& ui, hud::HudRegistry& registry );
-		void remove( );
+		ViewsnapHud( );
 
 		// Viewsnaps' hint changed.
 		void show( const hint_view_t& view );
@@ -31,17 +19,17 @@ namespace p2sr::viewsnaps {
 		}
 
 	private:
+		// with nothing to show the card fades out with the texts it has.
+		bool held( const hud::hud_frame_t& ) const override {
+			return !m_has_hint;
+		}
+
+		void update( const hud::hud_frame_t& frame ) override;
 		void write( const hint_view_t& view );
-		void show_sample( bool on );
 
-		Ui*               m_ui{ };
-		hud::HudRegistry* m_registry{ };
-		ui_model_t        m_model{ invalid_model };
+		bool m_has_hint{ };
 
-		bool m_live{ };    // there is a hint to show
-		bool m_sample{ };  // an example shows while there is none (the HUD editor)
-
-		// the card's texts, bound to the model.
+		// the card's texts.
 		char m_title[ 64 ]{ };
 		char m_count[ 16 ]{ };  // "2 of 3"
 		char m_label[ 16 ]{ };

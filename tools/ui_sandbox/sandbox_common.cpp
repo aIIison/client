@@ -35,9 +35,9 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_player( m_ui, m_config ),
+	    : m_options( options ), m_hud( m_ui ), m_settings( m_config, m_ui ), m_player( m_ui, m_config ),
 	      m_menu( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config ),
-	      m_mods( m_ui, m_config, m_settings, m_modpacks.page( ) ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ),
+	      m_mods( m_ui, m_config, m_settings, m_modpacks.page( ) ), m_cm( m_ui ),
 	      m_fullgame_menu( m_ui ), m_practice( m_ui ), m_partner( m_ui ), m_demos( m_ui ), m_workshop( m_ui ),
 	      m_game_options( m_ui, m_config, m_settings, m_menu_sounds ),
 	      m_custom_actions( m_ui, m_config, m_game_options ), m_viewsnaps( m_ui, m_config, m_settings ),
@@ -339,9 +339,6 @@ namespace p2sr::sandbox {
 		// only the screens that move on their own need a tick.
 		if( m_options.m_hud )
 			m_hud.tick( );
-
-		if( m_options.m_fullgame )
-			m_fullgame.tick( );
 
 		if( m_options.m_loading )
 			m_loading.tick( seconds );

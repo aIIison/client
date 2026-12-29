@@ -1,21 +1,16 @@
 #pragma once
 
 #include "client.h"
-#include "fullgame/fullgame_hud.h"
 #include "hud/crosshair.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
-#include "subtitles/subtitle_hud.h"
-#include "subtitles/subtitles.h"
-#include "takeover/takeover_hud.h"
-#include "viewsnaps/viewsnap_hud.h"
 
 #include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
 
-	// the HUD, its elements and layout editor, and the custom crosshair.
+	// the HUD, its layout editor, and the custom crosshair. the elements add themselves (hud/hud_element.h).
 	struct HudPart {
 		explicit HudPart( Client* client ) : m_client( client ) {
 		}
@@ -23,20 +18,9 @@ namespace p2sr {
 		// -- the install steps, in the order Client runs them --
 
 		void install_hud( );
-		void install_subtitles( );
-		void enable_subtitles( bool enabled );
 		void install_editor( );
 		void install_crosshair( );
 		void add_commands( );
-
-		// -- the HUD --
-
-		bool               start_hud( );
-		hud::hud_sources_t hud_sources( );
-
-		bool           pause_menu_up( );
-		player_state_t demo_player( ) const;
-		std::size_t    take_latencies( bool delay, bool render, latency_reading_t* out, std::size_t max );
 
 		// -- the layout editor, from Settings, the pause menu or p2sr_hud_edit --
 
@@ -64,13 +48,7 @@ namespace p2sr {
 
 		Client* m_client{ };
 
-		hud::Hud               m_hud;
-		bool                   m_pause_menu_up{ };
-		fullgame::FullgameHud  m_fullgame_hud;
-		viewsnaps::ViewsnapHud m_viewsnap_hud;
-		takeover::TakeoverHud  m_takeover_hud;
-		subtitles::SubtitleHud m_subtitle_hud;
-		subtitles::Subtitles   m_subtitles;
+		hud::Hud m_hud;
 
 		// the layout editor, and which screens it closed and brings back.
 		hud::HudEditor m_hud_editor;
