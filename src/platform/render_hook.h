@@ -47,8 +47,8 @@ namespace p2sr {
 		bool install( const char* ui_folder, const char* log_file );
 		void remove( );
 
-		// the game quits: the UI lets go of its device, and nothing is drawn any more. on Windows the device itself is
-		// kept for good. the game thread, once the engine has stopped its render thread (client_shutdown).
+		// the game quits: the UI lets go of its device, and nothing is drawn any more. the game thread, once the engine
+		// has stopped its render thread (client_shutdown).
 		void release_device( );
 
 		bool installed( ) const noexcept {

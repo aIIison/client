@@ -3,6 +3,7 @@
 #include "boot_launch.h"
 #include "boot_log.h"
 #include "files.h"
+#include "http.h"
 #include "os.h"
 #include "p2sr_version.h"
 #include "relaunch.h"
@@ -168,6 +169,38 @@ namespace p2sr::boot {
 			return true;
 		}
 
+		// becomes the command; returns only when that failed.
+		void become( std::vector< std::string >& command ) {
+			std::vector< char* > arguments;
+
+			for( std::string& argument : command )
+				arguments.push_back( argument.data( ) );
+
+			arguments.push_back( nullptr );
+			execvp( arguments[ 0 ], arguments.data( ) );
+		}
+
+		// updates come through a 32-bit libcurl, which few systems have. Steam's runtime has one, so without it p2sr starts
+		// over in there, once (docs/re/loader.md, "Outside of the container").
+		void start_over_with_libcurl( const std::string& self, const std::vector< std::string >& command ) {
+			if( os::http_available( ) )
+				return;
+
+			const std::string script = find_steam_runtime( );
+			const bool        inside = os::environment_variable( "STEAM_RUNTIME" ) == folder_of( script );
+			if( script.empty( ) || inside ) {
+				write_log( "[p2sr] no 32-bit libcurl: updates wait until the game runs" );
+				return;
+			}
+
+			std::vector< std::string > again{ script, self };
+			again.insert( again.end( ), command.begin( ), command.end( ) );
+
+			write_log( "[p2sr] no 32-bit libcurl here: starting over in Steam's runtime, which has one" );
+			become( again );
+			write_log( "[p2sr] that failed: %s", std::strerror( errno ) );
+		}
+
 		// what this system lacks, the game takes from Steam's runtime, as in a start by Steam. one missing library would
 		// end the game at its start, another one silences the voice lines (docs/re/loader.md, "Outside of the container").
 		void give_steam_runtime( std::vector< std::string >& command ) {
@@ -202,7 +235,7 @@ namespace p2sr::boot {
 			             std::strerror( errno ) + ". Start P2SR Client again." );
 		}
 
-		// becomes the command, with the core preloaded; returns only when that failed.
+		// starts the game, with the core preloaded; returns only when that failed.
 		int run_command( std::vector< std::string >& command, const std::string& core_path ) {
 			const std::string preload = preload_with( core_path );
 			if( setenv( "LD_PRELOAD", preload.c_str( ), 1 ) != 0 )
@@ -211,14 +244,7 @@ namespace p2sr::boot {
 			write_log( "[p2sr] LD_PRELOAD=%s", preload.c_str( ) );
 			write_log( "[p2sr] starting: %s", joined( command ).c_str( ) );
 
-			std::vector< char* > arguments;
-
-			for( std::string& argument : command )
-				arguments.push_back( argument.data( ) );
-
-			arguments.push_back( nullptr );
-			execvp( arguments[ 0 ], arguments.data( ) );
-
+			become( command );
 			return fail( "couldn't start " + command[ 0 ] + ": " + std::strerror( errno ) );
 		}
 
@@ -235,6 +261,7 @@ namespace p2sr::boot {
 
 			std::vector< std::string > command( argv + 1, argv + argc );
 			write_log( "[p2sr] command: %s", joined( command ).c_str( ) );
+			start_over_with_libcurl( self, command );
 
 			// a restart from the game: its last frame covers its place until this game's first is on screen.
 			if( os::open_restart_cover( ) )

@@ -182,14 +182,14 @@ Both stay inside `platform/` (AGENTS.md: only `engine/`, `platform/`, `fixes/`, 
 Because shaderapivk imports `DXVK_D3D9.DLL` by bare name, the Windows loader resolves it
 against modules already loaded under that name. When `<client>\dxvk\dxvk_d3d9.dll` is loaded by
 full path before the engine loads shaderapivk, that copy is used and `bin\dxvk_d3d9.dll` is never
-loaded. This is how *Newer DXVK* (#383, `newer_dxvk`) works without replacing the game's file:
+loaded. This is how the client brings its own (#383) without replacing the game's file:
 the core loads the copy while `p2sr.exe` starts it, before `launcher.dll`.
 
-- **Evidence:** `tests/game/newer_dxvk.ps1` on Windows (2026-12-01), two hidden runs through an
-  installed client. With the row on, the boot log's module list shows exactly one
+- **Evidence:** two hidden runs through an installed client on Windows (2026-12-01), with the
+  client's DXVK and without. With it, the boot log's module list shows exactly one
   `dxvk_d3d9.dll`, `<client>\dxvk\dxvk_d3d9.dll`, loaded right after `p2sr_core.dll`; the game
   reached the main menu and a chamber, and DXVK's log in the run's `logs/` says `DXVK: v3.0.2`.
-  With it off, the only one is `bin\DXVK_D3D9.DLL`, loaded by the engine. The 202 files in `bin\`
+  Without it, the only one is `bin\DXVK_D3D9.DLL`, loaded by the engine. The 202 files in `bin\`
   hashed the same before and after. (On that machine `bin\dxvk_d3d9.dll` was already p2boost's
   3.0.2, see the table above, so the paths and not the version tell the runs apart.)
 - **Confidence:** observed. **Status:** verified (Windows, in the game). Linux: below.
@@ -215,9 +215,9 @@ the game, before `launcher.so`, so `bin/linux32/libdxvk_d3d9.so` is never loaded
 - **Evidence:** a hidden Linux copy under WSL (virtual X display, `-ip 127.0.0.1`, no sound,
   2026-12-02), loading `sp_a1_intro1`.
   - With `dxvk/libdxvk_d3d9.so` in the client folder, the game's output says `DXVK: v3.0.2`,
-    and `p2sr_status` shows `newer_dxvk 1 active`.
+    and `p2sr_status` has nothing on it.
   - Without it, the output says `DXVK: v2.0` and `SDL2 WSI` (the game's own), and `p2sr_status`
-    shows the row off with "`dxvk/libdxvk_d3d9.so` is missing from the client folder".
+    says "`dxvk/libdxvk_d3d9.so` is missing from the client folder".
   - The files in `bin/linux32` hashed the same before and after both runs.
 - **Confidence:** observed. **Status:** verified (Linux, in the game, software-rendered).
 
@@ -383,21 +383,12 @@ no D3D9 call may run beside another ([loading_thread.md](loading_thread.md#the-d
 - **Linux: the device has to end before the connection to the X server closes.** After that, the driver closes a swap
   chain whose connection is gone: 2 of 12 hidden quits from the menu crashed in libxcb, called by Mesa through DXVK. So
   the client keeps nothing there, and step 4 ends the device, from the menu and from a level.
-- **Windows: the device mustn't end at all while its pipelines are being built.** After every start DXVK's threads build
-  what its state cache names: about a minute for the 14,845 entries on this PC, longer with fewer cores. DXVK before
-  1.9.3 destroys its pipelines first and stops those threads after that
-  ([its fix](https://github.com/doitsujin/dxvk/commit/3e64e1b3f5)), and the game's `dxvk_d3d9.dll` is 1.9.1. The threads
-  then work with freed memory, and one of them crashes, in the driver (`nvoglv32.dll` `+0xbdd62b`, version 32.0.15.9649)
-  or in DXVK. A hidden game can stay for good after that: the thread waits at Windows' error box, and the others spin on
-  its lock. Right after the start, 2 of 22 quits ended like that, and 6 of 8 on two cores. So the client takes one
-  reference on the device and never gives it back; with it, all of 40 were whole.
-  - That is what the game does itself after a level: after `sp_a1_intro3` it leaves 1758 references of its own, with the
-    client's safe mode as without it. Only a quit from the menu ended the device.
-  - The process's end stops the threads and takes the device along. DXVK stays loaded until then
-    (`D3d9RenderInterface::set_device` holds a reference on the module).
-  - Only a client that draws through the game's own DXVK was hit: with *Newer DXVK* off, or without its file, as in a
-    development build. The client's 3.0.2 has the fix. The device is kept with both, as it costs nothing: with either
-    DXVK the hidden game was gone 0.1 to 0.4 s after the client's last line, with the device kept as without.
+- **Windows: DXVK's threads still build pipelines then.** After every start they build what its state cache names: about
+  a minute for the 14,845 entries on this PC. DXVK before 1.9.3 crashes when its device ends meanwhile
+  ([its fix](https://github.com/doitsujin/dxvk/commit/3e64e1b3f5)), and the game's `dxvk_d3d9.dll` is 1.9.1: 2 of 22 quits
+  from the menu right after the start, 6 of 8 on two cores. The client's 3.0.2 has the fix, so the client does nothing
+  about it any more (#2173). After a level the device stays until the process ends with either: the game itself leaves
+  1758 references on it after `sp_a1_intro3`.
 
 ---
 

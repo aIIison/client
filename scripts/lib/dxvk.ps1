@@ -1,4 +1,4 @@
-# The newer DXVK the client offers (newer_dxvk, #383): p2boost's tested build,
+# The DXVK the client draws through (#383): p2boost's tested build,
 # the official DXVK release's 32-bit d3d9.dll on Windows, and on Linux (#389)
 # the same release's 32-bit DXVK-native libdxvk_d3d9.so. It is never
 # committed: this downloads the pinned release once into .tools/dxvk/, checks

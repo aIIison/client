@@ -59,6 +59,8 @@ param(
     # Linux: start p2sr as the applications menu does, with switches alone, so that it finds the game and Steam's
     # runtime itself (tests/game/voice_line.ps1).
     [switch]$FromMenu,
+    # Linux: a compositor on the hidden display, picom or xcompmgr, which the startup film needs.
+    [switch]$Composited,
     # the default: a desktop of its own that is never shown. Processes the
     # boot binary starts (an updated p2sr.exe, tests/game/auto_update.ps1)
     # stay on it too. Still accepted so older callers keep working.
@@ -145,10 +147,16 @@ $gameArgs += $ExtraArguments
 $job = $(if ($Fast) { 'fast-test-' } else { 'game-test-' }) + [guid]::NewGuid().ToString('N').Substring(0, 8)
 
 $started = $null
+$display = $null
 $result = $null
 try {
     try {
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop -HoldMouse:$HoldMouse -Mixer:$Mixer -FromMenu:$FromMenu
+        if ($Composited -and -not $onWindows) {
+            $compositor = Find-Compositor
+            if (-not $compositor) { throw 'Neither picom nor xcompmgr is installed; the startup film has nothing to show it.' }
+            $display = Start-HiddenDisplay $compositor
+        }
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop -HoldMouse:$HoldMouse -Mixer:$Mixer -FromMenu:$FromMenu -Display $display
     } catch {
         Write-Error $_.Exception.Message -ErrorAction Continue
         exit 2
@@ -189,6 +197,7 @@ try {
         if ($times[0] -ne $times[1]) { Write-Host "the game rewrote its sound cache, $cache" }
     }
     if ($started) { Stop-BackgroundGame $started }
+    if ($display) { Stop-HiddenDisplay $display }
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | ForEach-Object { Write-Host "  $_" } }
     if ($KeepData) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $runFolder -Recurse -Force -ErrorAction Continue }
 }

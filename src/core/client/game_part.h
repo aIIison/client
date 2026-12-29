@@ -33,7 +33,7 @@ namespace p2sr {
 
 		void install_latency_rows( );
 
-		// the newer DXVK from the client folder, before the engine loads the game's own.
+		// the client's DXVK, before the engine loads the game's own.
 		void install_bundled_dxvk( );
 
 		// the client's Vulkan layer, in the loader's environment before the renderer starts.

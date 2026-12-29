@@ -167,9 +167,9 @@ of the Portal 2 install the task was done on.
 
 ## DXVK 3.0.2 (binary, Windows)
 
-The *Newer DXVK* setting's renderer (#383): p2boost's tested build, loaded by the client from its
+What the client draws the game through (#383): p2boost's tested build, loaded by the client from its
 own folder instead of the game's `bin/dxvk_d3d9.dll`, which is never replaced
-([docs/performance.md](docs/performance.md#newer-dxvk-newer_dxvk)). It is the one third-party
+([docs/performance.md](docs/performance.md#the-clients-dxvk)). It is the one third-party
 binary the client ships, and it isn't in the repository: `scripts/lib/dxvk.ps1` downloads it
 when `scripts/install.ps1` or `scripts/package.ps1` runs.
 
@@ -191,7 +191,7 @@ when `scripts/install.ps1` or `scripts/package.ps1` runs.
 
 ## DXVK-native 3.0.2 (binary, Linux)
 
-The same *Newer DXVK* setting on Linux (#389): the same release's DXVK-native build, loaded by
+The same on Linux (#389): the same release's DXVK-native build, loaded by
 the client from its own folder instead of the game's `bin/linux32/libdxvk_d3d9.so`, which is
 never replaced. Like the Windows DLL it isn't in the repository: `scripts/lib/dxvk.ps1`
 downloads it when `scripts/install.ps1` or `scripts/package.ps1` runs on Linux.

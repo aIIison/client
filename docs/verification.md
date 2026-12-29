@@ -238,8 +238,8 @@ On stretch. The same run unelevated (`P2SR_TEST_UNELEVATED=1`, the loader's mani
 **Latency on the Performance HUD** (#1207; `tests/game/hud_latency.ps1`). With the input delay
 (and its 1% high), the render time and the input delay graph on, the HUD has the frame trace time
 frames and the layer read the driver's timings, as `p2sr_trace` and `p2sr_latency_timings` do;
-nothing in the game's timing changes. Hidden game, RTX 4070 SUPER, Windows, elevated (installed
-with Newer DXVK, so the layer runs), Reflex on, `fps_max 300`: the 20 s stretch with the readouts
+nothing in the game's timing changes. Hidden game, RTX 4070 SUPER, Windows, elevated (installed,
+with the client's DXVK, so the layer runs), Reflex on, `fps_max 300`: the 20 s stretch with the readouts
 on gave 1200 ticks (299.6 fps, 0.99935), PASS. Over the next 10 s, with the trace and the timings
 running too, the HUD read input to screen 2.2 and 2.0 ms, 1% high 6.2 and 5.1 ms, and render
 1.8 and 1.7 ms. The trace gave input to display p50 1.770 and p99 4.988 ms, and the timings
@@ -398,8 +398,8 @@ the file name (for a first-party binary its path in the game folder, with `/`), 
 32-byte BLAKE3, all zeros when the client couldn't read the file: the entry stays listed, in the
 record and the summary, and a `0x2B` message names it with the reason (#1340). The record lists the client's core library as `P2SR`, each loaded native mod's
 library (under the name it registered through the mod API, `sdk/p2sr_mod.h` 1.2), every other
-library loaded from the client's folder under no name and by its path there (the bundled DXVK
-`newer_dxvk` loads, `dxvk/dxvk_d3d9.dll`, and any helper library; #1017), every server plugin and
+library loaded from the client's folder under no name and by its path there (the bundled DXVK,
+`dxvk/dxvk_d3d9.dll`, and any helper library; #1017), every server plugin and
 every module loaded from the game's own folder. Overlays, graphics drivers (the Vulkan loader and
 GPU driver libraries DXVK pulls in), Steam's own libraries and the operating system's are left
 out, even when a listed library loads them. A native mod's own messages go under
@@ -566,7 +566,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `hide_sar_chat` | none | none; chat display only | `tests/game/coop_hud.cfg` | messages still arrive | allowed |
 | `chat_takeover` | none | none; chat display only | `test_chat.cpp`, `tests/game/chat.cfg` | the client's chat feed and box in place of the game's; a message goes out as the game's own `say` | allowed |
 | `ugc_download_guard` | R-cmd (`sar_workshop_*` banned) | none; pauses background downloads, plays no workshop map | `tests/game/ugc_download.cfg` | no gameplay effect | allowed |
-| `newer_dxvk` | R-ext, R-asset (no edited binaries) | rendering differences | `tests/game/newer_dxvk.ps1`; the game's own DXVK file is not touched | loaded from the client's folder at start | allowed (maintainer, 2026-12-04) |
+| the client's DXVK (no row; always) | R-ext, R-asset (no edited binaries) | rendering differences | `tests/game/bundled_dxvk.ps1`; the game's own DXVK file is not touched | loaded from the client's folder at start | allowed (maintainer, 2026-12-04) |
 | `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1`, `tests/game/modpacks_run_mode.cfg`, `tests/game/modpacks_demo.ps1` | any mounts in both modes, except that one with a `.phy` file isn't mounted in Run mode (#1455); in Run mode one not on the moderators' approved list (by content) and not of allowed textures only (`.vtf` at a path on rules.portal2.sr/textures) makes the badge unverified, the run still counts (#1013, #1338, #1455); the moderators approved the loader as it is (#1455); no pack approved by that | allowed; each pack still checked |
 | `stock_cm_timer` | R-time | none | `tests/game/stock_cm_timer.cfg` | the game's own panel | allowed |
 | `no_weapon_sway` | R-cmd (`sar_disable_weapon_sway`, allowed) | none; the gun model only | `tests/game/viewmodel.cfg` | as SAR | allowed (maintainer, 2026-12-03) |

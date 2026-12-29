@@ -162,8 +162,8 @@ namespace p2sr {
 	}
 
 	void stop_core( ) {
-		// on Linux the graphics device has to end with the game, before the connection to the X server closes; on Windows
-		// it stays until the process ends (docs/re/renderer.md). tests/game/quit.ps1 looks for this line.
+		// on Linux the graphics device has to end with the game, before the connection to the X server closes
+		// (docs/re/renderer.md). tests/game/quit.ps1 looks for this line.
 		if( const VulkanLayer& layer = vulkan_layer( ); layer.loaded( ) )
 			early_log( layer.device_alive( ) ? "[p2sr] the graphics device outlived the game"
 			                                 : "[p2sr] the graphics device went with the game" );
