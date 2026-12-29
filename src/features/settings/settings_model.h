@@ -538,7 +538,11 @@ namespace p2sr::settings {
 		std::vector< listed_row_t > layout_rows( const layout_section_t& section ) const;
 		std::vector< listed_row_t > own_rows( const section_key_t& key ) const;  // those no layout names
 		std::vector< listed_row_t > favourite_rows( ) const;                     // every page's
-		bool                        client_row_shown( setting_id_t setting ) const;
+
+		// the client's settings no layout names, a few of its hundreds.
+		const std::vector< setting_id_t >& unnamed_settings( ) const;
+
+		bool client_row_shown( setting_id_t setting ) const;
 
 		// where a row's name is among the favourites'; npos for one that isn't.
 		std::size_t favourite_place( setting_id_t row ) const;
@@ -603,6 +607,10 @@ namespace p2sr::settings {
 		bool            m_own_pages{ };
 		GameRows*       m_game_rows{ };
 		setting_id_t    m_favourites{ invalid_setting };
+
+		// what unnamed_settings found, among the settings before this one.
+		mutable std::vector< setting_id_t > m_unnamed;
+		mutable setting_id_t                m_unnamed_to{ };
 
 		// the rows, and how many the list keeps.
 		std::array< row_t, max_rows > m_rows{ };
