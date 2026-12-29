@@ -56,7 +56,10 @@ namespace p2sr::tests {
 		    "{ \"classname\" \"prop_floor_button\" \"origin\" \"0 500 0\" \"OnPressed\" "
 		    "\"unnamed_relay\x1bTrigger\x1b\x1b"
 		    "0\x1b-1\" }\n"
-		    "{ \"classname\" \"logic_relay\" \"targetname\" \"unnamed_relay\" }\n" };
+		    "{ \"classname\" \"logic_relay\" \"targetname\" \"unnamed_relay\" }\n"
+		    "{ \"classname\" \"math_counter\" \"targetname\" \"counter\" \"names\" \"a,b,c,d\" \"OutValue\" \"case\x1b"
+		    "InValue\x1b\x1b"
+		    "0\x1b-1\" }\n" };
 
 		bool rules_set( const char* rules, triggers::trigger_set_t& set ) {
 			const std::string text =
@@ -247,10 +250,10 @@ namespace p2sr::tests {
 			demos::map_io_t                         map;
 
 			const bool parsed = demos::parse_map_io( rules_map, sizeof( rules_map ) - 1, models, map ) &&
-			                    map.m_entities.size( ) == 14 && map.m_entities[ 1 ].m_box &&
-			                    map.m_entities[ 1 ].m_maxs.m_x == 64.0f && map.m_outputs.size( ) == 9 &&
+			                    map.m_entities.size( ) == 15 && map.m_entities[ 1 ].m_box &&
+			                    map.m_entities[ 1 ].m_maxs.m_x == 64.0f && map.m_outputs.size( ) == 10 &&
 			                    map.m_entities[ 12 ].m_origin.m_y == 500.0f && map.m_outputs[ 2 ].m_delay == 0.5f &&
-			                    map.m_outputs[ 0 ].m_times == 1;
+			                    map.m_outputs[ 0 ].m_times == 1 && map.m_outputs[ 9 ].m_input == "InValue";
 
 			triggers::trigger_set_t set;
 			const bool              read = rules_set( every_rule, set );

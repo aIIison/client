@@ -353,10 +353,9 @@ namespace p2sr::recorded_partner {
 				const char* what = link.m_gates[ 0 ].m_name[ 0 ] ? link.m_gates[ 0 ].m_name : link.m_target;
 
 				console_detail(
-				    "[p2sr] recorded_partner: %s %s link: made %d, used %d, blocks at %d (loiters from %d), "
+				    "[p2sr] recorded_partner: %s link: made %d, used %d, blocks at %d (loiters from %d), "
 				    "lag %d (%s)\n",
-				    link_kind_name( link.m_kind ), link_side_name( link.m_side ), link.m_made, link.m_used,
-				    link.m_block, link.m_loiter, link.m_lag, what );
+				    link_kind_name( link.m_kind ), link.m_made, link.m_used, link.m_block, link.m_loiter, link.m_lag, what );
 			}
 		}
 

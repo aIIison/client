@@ -227,9 +227,13 @@ namespace p2sr::recorded_partner {
 			if( awaited( one ) )
 				one.m_at = std::min( one.m_at, std::max( one.m_path.front( ).m_tick, now ) );
 
-			// the game has it again.
-			if( !falling( one, path ) || !m_sources.m_move( m_sources.m_context, one.m_ours, &path.m_position,
-			                                                &path.m_angles, &path.m_velocity ) )
+			// the game has it again, or somebody put it elsewhere: a player's throw, a portal, or a catch's flight.
+			server_entity_t found{ };
+			const bool      ours = m_sources.m_entity( m_sources.m_context, one.m_ours, found );
+
+			if( !ours || !falling( one, path ) ||
+			    apart( found.m_position, path.m_position ) > fall_reach * static_cast< float >( ran + 1 ) ||
+			    !m_sources.m_move( m_sources.m_context, one.m_ours, &path.m_position, &path.m_angles, &path.m_velocity ) )
 				one.m_ours = -1;
 		}
 	}

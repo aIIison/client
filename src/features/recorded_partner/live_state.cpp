@@ -457,7 +457,7 @@ namespace p2sr::recorded_partner {
 		return -1;
 	}
 
-	bool Replay::hands_over( std::int32_t entity ) const noexcept {
+	bool Replay::hands_over( const partner_drop_t& drop ) const noexcept {
 		if( m_exact )
 			return false;
 
@@ -467,10 +467,14 @@ namespace p2sr::recorded_partner {
 
 			// does it keep this object for them?
 			if( tie.m_kind != tie_kind_t::keep || tie.m_touch.m_kind != thing_kind_t::object ||
-			    tie.m_touch.m_entity != entity )
+			    tie.m_touch.m_entity != drop.m_entity )
 				continue;
 
 			if( state.m_touched || state.m_over )
+				continue;
+
+			// one it threw to them goes the run's way: in our game's own it can land anywhere.
+			if( tie.m_touch.m_first > drop.m_from + hit_gap )
 				continue;
 
 			// from its pickup to where it waits for them.
@@ -497,9 +501,6 @@ namespace p2sr::recorded_partner {
 			return link.m_reach >= 0.0f && near_place( m_watched, link.m_place, link.m_reach );
 
 		case link_kind_t::gate: {
-			if( link.m_side == link_side_t::ready )
-				return near_place( m_watched, link.m_place, link.m_reach );
-
 			const demos::gate_t& gate = link.m_gates[ 0 ];
 			std::int64_t         value{ };
 
@@ -523,7 +524,14 @@ namespace p2sr::recorded_partner {
 			if( link.m_reach >= 0.0f )
 				return near_place( m_watched, link.m_place, link.m_reach );
 
-			return coming( link.m_place, std::max( link.m_near, match_reach ) );
+			// one out of a dropper: is ours made yet?
+			if( link.m_target[ 0 ] ) {
+				float away{ };
+
+				return nearest_named( link.m_target, link.m_place, away ) >= 0;
+			}
+
+			return coming( link.m_place, link.m_near );
 
 		case link_kind_t::gel:
 			return gel_there( link, live.m_entity );
@@ -626,7 +634,7 @@ namespace p2sr::recorded_partner {
 		return ours.m_index < 0 || ( ours.m_moving && m_last_tick - ours.m_moved + max_step >= age );
 	}
 
-	bool Replay::carrier_serves( const demos::carrier_use_t& use ) {
+	bool Replay::carrier_serves( const demos::carrier_use_t& use, std::int32_t tick ) {
 		const std::vector< demos::gate_t >& gates = m_demo.m_gates;
 
 		const demos::gate_t* projector = gate_of( gates, demos::gate_kind_t::projector, use.m_projector, use.m_tick );
@@ -644,10 +652,21 @@ namespace p2sr::recorded_partner {
 		if( use.m_source < 0 )
 			return true;
 
-		const demos::gate_t* exit  = gate_of( gates, demos::gate_kind_t::portal, use.m_source, use.m_tick );
-		const demos::gate_t* entry = exit ? paired( gates, *exit, use.m_tick ) : nullptr;
+		// the run may have moved one of them under the ride, and ours moves a little before or after that.
+		bool known = false;
 
-		return !entry || pair_serves( *entry, *exit );
+		for( const std::int32_t one : { tick, tick + outcome_early, tick - outcome_late - max_step } ) {
+			const std::int32_t   when  = std::max( use.m_tick, one );
+			const demos::gate_t* exit  = gate_of( gates, demos::gate_kind_t::portal, use.m_source, when );
+			const demos::gate_t* entry = exit ? paired( gates, *exit, when ) : nullptr;
+
+			if( entry && pair_serves( *entry, *exit ) )
+				return true;
+
+			known = known || entry;
+		}
+
+		return !known;
 	}
 
 	bool Replay::robots_collide( ) const {

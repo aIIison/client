@@ -376,6 +376,25 @@ namespace p2sr::tests {
 			       game.m_floor_depth == floor_over + ( bridge ? floor_under : floor_over );
 		}
 
+		// a bridge out of a portal it shot as it lands may come as late as that shot's does; one the runner shot not.
+		bool own_bridge_may_come_late( std::int32_t owner ) {
+			body_run_t run;
+			run.jump( bridge_entity );
+			run.gate( "shot", gate_kind_t::portal, 40, -1, { 160.0f, 0.0f, 0.0f }, owner, 7 );
+			run.m_demo.m_carriers.push_back( { 41, 90, partner_entity, demos::carrier_kind_t::bridge, -1, -1, 7 } );
+			run.runner_at( 0, { 500.0f, 0.0f, 0.0f } );
+			run.build( );
+
+			body_game_t game;
+			game.m_floor   = false;
+			game.m_carrier = false;
+
+			const bool own = owner == partner_entity;
+
+			return step( run, 40, game ) == ( own ? body_reason_t::none : body_reason_t::floor ) &&
+			       step( run, 50, game ) == body_reason_t::floor;
+		}
+
 		// one that takes it up is looked for under the place it leaves, one that
 		// takes it down under the next (Propulsion Retrieval's plates at 884).
 		bool floor_moves_with( float rise ) {
@@ -414,7 +433,30 @@ namespace p2sr::tests {
 			return step( run, 12, game ) == body_reason_t::floor;
 		}
 
+		// over the leaf of a door that lies in its doorway: there is the world's floor under it when ours lies elsewhere.
+		bool door_leaf_is_no_floor( ) {
+			constexpr std::int32_t leaf{ 270 };
+
+			body_run_t run;
+			run.walk( 30 );
+			run.door( { 400.0f, 0.0f, 0.0f }, 1, 5, 25 );
+
+			for( demos::gate_change_t& change : run.m_demo.m_gate_changes )
+				change.m_entity = leaf;
+
+			run.m_partner.m_grounds.push_back( { 11, leaf } );
+			run.m_partner.m_grounds.push_back( { 21, 0 } );
+			run.build( );
+			body_game_t game;
+			game.m_floor = false;
+
+			return step( run, 15, game ) == body_reason_t::none && game.m_floors == 0;
+		}
+
 		bool test_step_floor( ) {
+			if( !door_leaf_is_no_floor( ) )
+				return false;
+
 			// a bridge or the runner under it, between stretches on the world.
 			for( const std::int32_t under : { bridge_entity, runner_entity } ) {
 				if( !floor_is_checked_on( under ) )
@@ -424,6 +466,11 @@ namespace p2sr::tests {
 			// a landing on a cube, a bridge, and a bridge out of a portal.
 			for( const std::int32_t source : { -2, -1, 5 } ) {
 				if( !floor_may_come_late( source ) )
+					return false;
+			}
+
+			for( const std::int32_t owner : { partner_entity, runner_entity } ) {
+				if( !own_bridge_may_come_late( owner ) )
 					return false;
 			}
 
@@ -798,7 +845,7 @@ namespace p2sr::tests {
 		}
 
 		// a carrier out of a portal is there once that portal is.
-		bool recorded_carrier_serves( void* context, const demos::carrier_use_t& use ) {
+		bool recorded_carrier_serves( void* context, const demos::carrier_use_t& use, std::int32_t ) {
 			const recorded_t& now    = *static_cast< recorded_t* >( context );
 			const auto        opened = [ & ]( const demos::gate_t& gate ) {
                 return gate.m_kind == gate_kind_t::portal && gate.m_entity == use.m_source && gate.m_open <= now.m_tick;

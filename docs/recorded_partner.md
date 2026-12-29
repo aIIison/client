@@ -88,7 +88,8 @@ has no place in the run.
 - **Between two packets** the path is a curve through both with the velocity at each (`path_at`,
   `moment_velocity`), on no axis past either: one who stopped at a wall doesn't go into it. Across a portal each side goes on with its own velocity. Which steps are portal
   trips comes from the robot's own trip count (`mark_trips`): around it, a step that is shorter through a
-  pair than straight, as a trip isn't always faster than a player. A gap of more than 30 ticks (a load) isn't filled in.
+  pair than straight, as a trip isn't always faster than a player. With packets lost, the count can come one packet after
+  the step. A gap of more than 30 ticks (a load) isn't filled in.
 
 ## Loading a track
 
@@ -175,8 +176,8 @@ P takes step `t` only if every line that applies passes, read from our game now.
 | **portals** | P's path jumps on the step | some robot's two live portals are both placed, one within reach of the recorded entry, the other of the recorded exit (`portals_serve`), or further along the same surfaces with P's way to them free ("Beside its path"). No recorded portal there: not checked |
 | **runner** | the robots collide, also near portals | a hull moved from `p(t-1)` to `p(t)` doesn't hit R; on a portal step, a hull at `p(t)` isn't in R |
 | **bridge, door** | not a portal step, and no live linked portal within `portal_zone` of either end | the same hull hits none of our light bridges, and none of the doors and moving parts P goes past in the state they are in at `t` |
-| **floor** | P is on the ground at `t`, and not on the world | a slab moved down under `p(t)` hits anything but P |
-| **funnel** | P rides a funnel at `t` whose portal the recording has | the portals its stretch came out of serve, and its projector is on |
+| **floor** | P is on the ground at `t`, and not on the world, nor on a door's leaf (under that is the floor of its doorway) | a slab moved down under `p(t)` hits anything but P |
+| **funnel** | P rides a funnel at `t` whose portal the recording has | the portals its stretch came out of at `t` serve (one it moved under the ride, as Turret Warehouse's Orange does at 1209, a little before or after that too), and its projector is on |
 
 The bridges, the doors and R are all that blocks P, as only those can differ from the recording. The
 world can't, and the error of a track filled in between packets would hold P at a wall it only grazes.
@@ -198,6 +199,8 @@ have no name, so those are swept too.
   `body_lift` when P stood on R in the run. What is left of P's width is pushed off R sideways
   (`beside`), never up or down. R is in the way when P's step hits them where they are and still does with
   R's own move in the tick taken off its end: one who flies ahead as fast isn't, nor one who comes at P.
+- **A floor P steps onto** from another one is never trusted to R: P stands on the one it has until it is there (a bridge
+  of R's that comes up under its feet).
 - **The floor's slab** is as wide as the player and the track's error (19), moved from 18 above
   (`floor_over`) to 18 under the lower end of the step: a plate that carries P up moves in the same tick,
   and a hop that lands between two packets has none on the floor (Team Retrieval's 926 is 9 over it).
@@ -205,7 +208,8 @@ have no name, so those are swept too.
   sweep's. A bridge is looked for only 8 deep (`floor_under`), as another one may lie 14 under a missing
   one; one out of a portal is also there when that portal serves, as it lies as far off the run's as that.
 - **A floor P lands on** isn't checked on its first `max_step` steps unless it is a bridge: a moving part
-  comes a tick or two off the run's. Nor on its last `max_step`: P may already be on the next one.
+  comes a tick or two off the run's. Nor on its last `max_step`: P may already be on the next one. A bridge out of a
+  portal P shoots as it lands (Bridge Fling's Blue at 714) may come as late as that shot and `max_step` more.
 - **A floor beside a linked portal** (`portal_zone`, 72: a portal's half height, the hull's half width
   and 2) may be at the other end, where no trace from here finds it: it is there too when that pair
   serves.
@@ -324,7 +328,7 @@ them (`Replay::watch_ties`, `standing_tie`) and test them.
 | R's own pair | R, so it has no sync | P's portal placed over one of its two; a pair P never ends isn't a thing |
 | a bridge or funnel out of either pair | as that pair | as that pair |
 | a gate P holds open | the press | the release |
-| a gate P opens for a time | the use | itself: its button's time is over (`OnButtonReset`, `Delay`) and closes it |
+| a gate P opens for a time | the use | itself: its button's time is over (`OnButtonReset`, `Delay`) and closes it, or the map's logic closes it as the run had it |
 | P's body, where it stands | the first tick within 16 units of its place at the touch | moving further away |
 | an object P holds, or let go of and still moving | the pickup, or the drop | P moving more than 16 units from where R took it |
 
@@ -366,9 +370,16 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
   with the run's at that tick, in the ties and the jump check. Compared with `T`, one who is exactly on
   time looks a tick late, P waits a tick for nothing and the two are a tick apart from then on.
 - **In time** for something the run's R did by a tick `t`: our R is somewhere on their track from P's tick
-  to `t`, or behind it by less than the slack, the ticks between that and P's need. One who is behind
+  to `t`, or behind it by less than the slack, the ticks between that and P's need. A ready tie's slack is how long the
+  thing lasted after the touch (`m_slack`). For a bridge that comes where the run's R had just been it is only the ticks
+  since then: one who is later has it over their head. One who is behind
   and stands still where the run's R moved isn't on their way. And R has to have **got to** that place
   (`got_to`): one who was nearer to it in the second before only came by it.
+- **A keep of a button** that P holds down with an object in its hands: P stands on its last tick whose view leaves the
+  object where the run's lay on the button (`stays_on`). A turn takes it off only some ticks later, so on the last tick
+  before that it would slide off while P waits.
+- **R's own pair** counts from the run's start, or from when the last portal of theirs was gone from one of its places:
+  a player may place it and go through it sooner than the run's did (`there_from`).
 - **A keep of a pair ends** when the pair was up and R's own shot took it down.
 - **A tie ends too** when R did without it: they stand near where the run's R came only after the touch,
   and nowhere near where it was before.
@@ -380,16 +391,15 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
 
 ## Links
 
-What P waits for that its body can't see, and what it opens for a moment only. `partner_links.{h,cpp}`:
+What P waits for that its body can't see. `partner_links.{h,cpp}`:
 `build_links` reads them at load, `Replay::passes` asks each one in our game.
 
 | Kind | P waits for | Goes on when |
 |---|---|---|
 | `portal` | one portal of R's, before a press of P's that starts a gel sprayer for a moment: the gel goes through it, no body does | the portal is there, or R is as near that place of their run as then |
-| `gate`, wait | a fizzler R switched off, before P goes through or shoots through it; a projector R switched on, before P uses its bridge or funnel | the gate has the values it had, for as long as the link's lag |
-| `gate`, ready | R near a gate the recording has closing by itself, before P opens it for them (one the map closes with its button is a tie's) | R is as near it as the run's was |
+| `gate` | a fizzler R switched off, before P goes through or shoots through it; a projector R switched on, before P uses its bridge or funnel | the gate has the values it had, for as long as the link's lag |
 | `press` | R's part of a press that needs every robot's ("Presses made together") | R's button went down, or R is as near it as the run's was |
-| `object` | an object R brought, or one the world drops on its own clock, before P takes it | ours is within 96 of its place, or as near it as the run's was at the block tick, or R is as near it as the run's was |
+| `object` | an object R brought, or one the world drops on its own clock, before P takes it | ours is within 96 of its place, or as near it as the run's was at the block tick, or R is as near it as the run's was. One still on its way then has to be as far on it as the run's was (the lag) |
 | `gel` | gel under a move only gel makes: a bounce, a run faster than walking | the sprayer runs with R's pair in its stream, or the paint is there |
 
 - **Each has** the tick it was made (`m_made`), the tick it was used (`m_used`), and its **block tick**
@@ -404,9 +414,11 @@ What P waits for that its body can't see, and what it opens for a moment only. `
   (`map_io.h`), up to 8 deep.
 - **The lag** (gates and gel, at most 60 ticks) is how long the thing had been so when P came. A door's
   swing is why. A fizzler P only shoots through is off at once.
+- **An object out of a dropper** that P catches in flight comes when somebody sets the dropper off, and a late R does so
+  late: P waits until ours of its name is made, and as old as the run's was then (`dropper_link`).
 - **Unreadable** in our game: not waited for, and logged.
 
-Each time P stands at one the log says so ("stands at track tick 1069 ... for its press wait link"), and
+Each time P stands at one the log says so ("stands at track tick 1069 ... for its press link"), and
 again when it goes on.
 
 ## The run's outcomes
@@ -426,7 +438,8 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
   entity and place.
 - **Objects** (`demos::read_carried`): the first packet in hand and the first out of it. One made during
   the run (a dropper's cube) has no place in the demo, so while held it is taken to be 64 units in front
-  of the eye (`guess_held_path`).
+  of the eye (`guess_held_path`). Where the demo can't say where it was, as while it goes through a portal, it is as
+  far in front of the eye as the last packet had it that shows both on one side (`held_in_front`).
 - **Portals:** the run's own portal gates with their place and facing.
 
 **Live** (`Replay::outcomes`):
@@ -469,8 +482,9 @@ it, as a moved object turns with the view instead of with what it touches. Where
 say where it was, it goes in front of P's eye, as far off as the run's (`held_in_front`). It is then turned as the
 run's was in its nearest packet on that side (`angles_at`): Rat Maze's cube comes out of the pair the other way round,
 passes under the laser 18 ticks later and has to send it to the catcher, which opens the exit door. An object P
-hands over stays in its hands until R takes it, and P never takes one out of R's, unless the run's P did
-(`handed_over`): there R still holds it at P's pickup in the demo, and ours is within `match_reach` of that place.
+hands over stays in its hands until R takes it (`hands_over`); one it threw to R flies the run's way (Flings' cube).
+P never takes one out of R's hands, unless the run's P did (`handed_over`): there R still holds it at P's pickup in the
+demo, and ours is within `match_reach` of that place.
 
 **What it drops** is moved along the run's path, from the tick after the last packet in hand to its rest
 (`drops_from`), as our physics carries it on differently. Ours is the entity of the run's index when it is
@@ -486,13 +500,15 @@ height and as fast; of several the one nearest in the run's time. It is as long 
 run's was that long after it left its place, as the doors that let it go push both about before; within
 15 ticks of the run's own tick it is on that tick. What it is off the way at first goes in 15 ticks. It is
 the game's again at the way's end, as fast as the run's was there (one that fell into a portal flies on), in
-a player's hands and where R stands in its way. What falls while the
+a player's hands, where R stands in its way, and when it is somewhere else than its fall has it: thrown, through a
+portal, or put on the flight of a catch. What falls while the
 run's start is still held goes its way too (Laser Crusher's and Fling Crushers' cubes).
 
 **What it catches in flight** comes on a clock of the map's own that started at the load, not at the run's
 start. Where the run's object was when the demo first saw it fly, ours of that name is put with the run's
 speed (`fly`, `flight_start`), unless it is within 48 units already. A catch is one that flew 256 units or
-more and started far from P (`catch_hold`).
+more and started far from P (`catch_hold`), and that R didn't have last: what they bring comes when they do,
+and P waits for it ("Links").
 
 ## The run's portals
 
@@ -563,8 +579,9 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 
 `Replay::go_back` puts P where the run was at an earlier tick, and P plays on from there while our game goes
 on. It does so by itself after its own fall, when the player needs another try with something it made, when the object it
-carries is lost, and when its own work is gone (below). Only `p2sr_test_partner_recover` turns this on so far:
-`Replay::set_recovers` is off, and off, P plays as if this section didn't exist. An Exact partner never goes back.
+carries is lost, and when its own work is gone (below). A full run turns this on (`Replay::set_recovers`), and
+`p2sr_test_partner_recover` does for a chamber. Off, P plays as if this section didn't exist. An Exact partner never
+goes back.
 
 - **The track goes back, our game and our timer don't.** On the next server tick P is put at the target, stands
   there for that tick, and then gets the run's next command. The server tick that stands for the run's start
@@ -774,6 +791,9 @@ that share its landing.
   can't go on from here", and tries once more after 30 s or when a portal comes up or moves. The next object from a
   dropper is no change: it came each time. They are counted at the pickup, and don't end while the object is lost.
 - When nothing gives another one, P keeps standing for it. The player can bring one.
+- **One the map has only once** (`find_only_ones`: it has a name, and no template of the map has the same) isn't gone
+  back for: P goes on without it. The painted cube at the start of the last level bounces about by itself and can be in
+  the goo before P gets there.
 
 ### Its own work undone
 
@@ -850,6 +870,8 @@ practice alone: the fullgame timer is off meanwhile, and nothing of the player's
   start for 5 s at most. Then the level goes without a partner, which is said, and its restart tries again.
 - **Its clock:** without a challenge mode timer the hold on the run's start tells when that came (`RunStartWatch`). It
   comes on the recorded run's server tick, or the partner's clock goes from where it did come.
+- **The end of the recorded run** is in the lift, before the map puts the robot into the tube for the ride out
+  (`last_in_lift`). Played on, P would be out of the lift, and with a late player the exit would never have both.
 - **The level's end** (`RecordedPartner::let_go`): the partner's robot gets its controls and its damage back, and is
   placed again only once the next level has started. That is so from the first of these on: the relay an exit runs
   through (`ends_level`; Vault Entrance has none), the game holding both robots, `coop_level_transition`. The relay is heard before it opens a
@@ -874,7 +896,7 @@ practice alone: the fullgame timer is off meanwhile, and nothing of the player's
     three. When the object it takes next isn't there: "Waiting for the cube". Once it fell, what was missing: "Fell, no portals", "Fell, you were in my way", "Fell, the
     door was shut", "Fell, a bridge was in my way", "Fell, nothing to stand on" or "Fell, no funnel";
   - after 10 s at a link (`cue_after`), what for: "Waiting for your portals", "for the fizzler", "for
-    your bridge", "for your press", "for the cube", "for you to pass", "for the gel";
+    your bridge", "for your press", "for the cube", "for the gel";
   - as it goes back for the player: "Coming back for you", once each time;
   - as it gets up after a fall, or goes back for its cube or its own work: "Trying that again", once a try. When it rests: "I can't go on from here. Restart level
     gets us both going". What is missing is in the "Fell, ..." line before it.
@@ -924,18 +946,21 @@ elsewhere, never in the way.
   - **`-Player`** drives it by someone else's slower run. Only the record's route has to work: the runs on
     another one are listed in the script (`$otherRoute`, `$unsure`) and may end as **split**, the partner
     standing for something that run never gives. **FAIL** and **fell** count against the partner.
-  - **`-Recover`** plays the same runs with recovery on, also with `-Late` and `-Player`. Nobody makes a mistake in
-    them, so any going back fails the run. The table counts each kind: its own fall, the player's next try, a lost
-    object, its own work undone. A death that P's own run has isn't one. With `-Player`, P may go back for the player's
-    next try once the driven one fell or died, and for nothing else. It also fails when the log doesn't show that
-    recovery was on.
 - **`tests/game/partner_off_recording.ps1`**: a player who does something else: absent, in the way, in
   place but not shooting.
-- **`tests/game/amc_session.ps1`**: a full run's parts, one hidden game each: starts, the first hub visit, the Hub 5
-  skip, Course 1 with a driven player, going on after a savestate, a restart or a pick, a start from the partner
-  screen, and a coop lobby, an invite and a match session during the run. None of those three is real:
-  `p2sr_test_lobby host|invite|session|off` stands in. It takes a folder with the run's demos. `p2sr_test_full_run
-  <map> <blue|orange> [drive]` starts a session in test mode, and `p2sr_status` shows it.
+- **`tests/game/amc_full_run.ps1`**: the full run's 40 levels on their own segments (`src/data/partner_segments.cpp`),
+  on both sides, one hidden game each, started through the session. The driven player has a body, and P may go back. A
+  level works when the game goes on to the next map by itself and P let its robot go.
+  - **`-Late <ticks>`** makes the player late for everything by as much. **`-Death`** lets them fall once, 40% into the
+    run (`-DeathAt`), and go on from 30% of it.
+  - **The table** says how often each of the two fell and P went back. That fails nothing.
+  - It takes a folder with the runs' demos: `tests/game/amc_session_download.cfg` makes one, with the partner screen's
+    own Download.
+- **`tests/game/amc_session.ps1`**: a full run's parts, one hidden game each: starts, the Hub 5 skip, one run from the
+  Calibration Course through the hub to the end of Course 1 with a driven player, going on after a savestate, a restart
+  or a pick, a start from the partner screen, and a coop lobby, an invite and a match session during the run. None of
+  those three is real: `p2sr_test_lobby host|invite|session|off` stands in. It takes a folder with the run's demos.
+  `p2sr_test_full_run <map> <blue|orange> [drive]` starts a session in test mode, and `p2sr_status` shows it.
 - **`tests/game/partner_*.cfg`, `recorded_partner_*.cfg`**: one case each, what to expect at the top.
 - **A person playing it** is the only test of how it feels.
 

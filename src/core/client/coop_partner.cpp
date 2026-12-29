@@ -30,7 +30,7 @@ namespace p2sr {
 		// the run's demos, level by level.
 		partner_sets::sources_t sets = partner_sets::amc_sources( );
 		sets.m_user_data             = m_client->user_data( );
-		sets.m_game_root             = Client::game_root( );
+		sets.m_game_root             = &Client::game_root;
 		m_client->require( m_partner_sets.install( std::move( sets ) ), "The AMC partner set couldn't start" );
 
 		if( m_client->test_mode( ) )

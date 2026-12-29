@@ -9,7 +9,7 @@
 // make_link starts one, finish_link says where the partner waits for it.
 namespace p2sr::recorded_partner {
 	// a link without its block tick yet, and with nothing in reach.
-	link_t make_link( link_kind_t kind, link_side_t side, std::int32_t made, std::int32_t used ) noexcept;
+	link_t make_link( link_kind_t kind, std::int32_t made, std::int32_t used ) noexcept;
 
 	// the block tick, loitering and lag of a link: block before limit; lag as
 	// its kind says.

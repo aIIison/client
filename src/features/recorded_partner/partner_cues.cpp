@@ -12,11 +12,6 @@ namespace p2sr::recorded_partner {
 		// what the partner says a link waits for; false for a link it
 		// doesn't say.
 		bool sync_wait( const link_t& link, partner_sync::wait_t& wait ) noexcept {
-			if( link.m_side == link_side_t::ready ) {
-				wait = partner_sync::wait_t::pass;
-				return true;
-			}
-
 			switch( link.m_kind ) {
 			case link_kind_t::portal:
 				wait = partner_sync::wait_t::portal;

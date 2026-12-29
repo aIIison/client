@@ -2,6 +2,7 @@
 #include "demo_files/demo_gates.h"
 #include "demo_files/demo_presses.h"
 #include "partner_gates_support.h"
+#include "recorded_partner/carried_objects.h"
 #include "recorded_partner/falls.h"
 #include "recorded_partner/press_ticks.h"
 #include "recorded_partner/replay.h"
@@ -234,6 +235,28 @@ namespace p2sr::tests {
 			         apart( rig.m_entities[ 9 ].m_position, rest ) == 0.0f;
 		}
 
+		// ours is put elsewhere while it falls the run's way (Bridge Testing's ball, on the flight of a catch): the fall
+		// leaves it there.
+		bool fall_ends_elsewhere( const partner_fall_t& fall ) {
+			hold_rig_t rig( shaft_run( fall ), true );
+			rig.m_entities[ 9 ] = server_entity_t{ "prop_weighted_cube", { 0.0f, 0.0f, 500.0f }, { }, {} };
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1050 );
+			std::int32_t into{ };
+
+			while( ++into <= 15 && !fall_is_ours( rig, 0 ) ) {
+				rig.m_entities[ 9 ].m_position.m_z = fall_height( into );
+				rig.follow( 1050 + into, 1050 + into );
+			}
+
+			const bool     falls           = fall_is_ours( rig, 0 );
+			const vector_t elsewhere       = { 400.0f, 0.0f, 400.0f };
+			rig.m_entities[ 9 ].m_position = elsewhere;
+			rig.follow( 1050 + into, 1052 + into );
+
+			return falls && !fall_is_ours( rig, 0 ) && apart( rig.m_entities[ 9 ].m_position, elsewhere ) == 0.0f;
+		}
+
 		// what a dropper lets fall: which of the run's objects fell by themselves,
 		// and ours on the same way from the tick it starts to fall.
 		bool test_falls( ) {
@@ -273,12 +296,13 @@ namespace p2sr::tests {
 			const bool left_alone = falls_left_alone( falls );
 			bool       nearer{ }, loaded{ };
 			play_shaft( falls[ 0 ], nearer, loaded );
+			const bool ends = fall_ends_elsewhere( falls[ 0 ] );
 
-			if( !( matched && same && left_alone && nearer && loaded ) )
-				std::printf( "    falls: matched %d same %d left alone %d nearer %d loaded %d\n", matched, same,
-				             left_alone, nearer, loaded );
+			if( !( matched && same && left_alone && nearer && loaded && ends ) )
+				std::printf( "    falls: matched %d same %d left alone %d nearer %d loaded %d ends %d\n", matched, same,
+				             left_alone, nearer, loaded, ends );
 
-			return matched && same && left_alone && nearer && loaded;
+			return matched && same && left_alone && nearer && loaded && ends;
 		}
 
 		// a player falling feet first at the floor.
@@ -458,16 +482,20 @@ namespace p2sr::tests {
 			std::int32_t m_moves{ };
 			std::int32_t m_moved_at{ -1 };
 			vector_t     m_velocity{ };
+			std::int32_t m_comes{ };  // the server tick it is made on
+			bool         m_there{ };
 		};
 
 		bool flight_entity( void* context, std::int32_t index, server_entity_t& entity ) {
-			if( index != 50 )
+			const auto& game = *static_cast< const flight_world_t* >( context );
+
+			if( index != 50 || !game.m_there )
 				return false;
 
 			entity            = { };
 			entity.m_class    = "prop_weighted_cube";
 			entity.m_name     = "Ball_Fake";
-			entity.m_position = static_cast< flight_world_t* >( context )->m_ball;
+			entity.m_position = game.m_ball;
 
 			return true;
 		}
@@ -486,12 +514,22 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// a floor everywhere and nothing in the way.
+		bool flight_sweep( void*, const vector_t&, const vector_t&, const vector_t&, const vector_t& maxs,
+		                   const std::int32_t* only, std::size_t, std::int32_t, sweep_t& out ) {
+			out       = { };
+			out.m_hit = !only && maxs.m_z <= 1.0f;
+
+			return true;
+		}
+
 		// the run's catch played with ours starting at this place.
 		void play_flight( const replay_demo_t& demo, const vector_t& ours, flight_world_t& world ) {
 			world.m_ball             = ours;
 			replay_sources_t sources = idle_sources( &world );
 			sources.m_entity         = flight_entity;
 			sources.m_move           = flight_move;
+			sources.m_sweep          = flight_sweep;
 
 			Replay replay;
 			replay.set_sources( sources, "test" );
@@ -505,6 +543,7 @@ namespace p2sr::tests {
 				partner.m_position = { static_cast< float >( replay.player_tick( at ) - 600 ), 0.0f, 0.0f };
 
 				const std::int32_t moves = world.m_moves;
+				world.m_there            = at >= world.m_comes;
 				replay.follow( at, partner );
 
 				if( world.m_moves != moves && world.m_moved_at < 0 )
@@ -544,6 +583,38 @@ namespace p2sr::tests {
 			return flies;
 		}
 
+		// a dropper made the ball at 620: the partner stands until ours is made too, 30 ticks later, and as old.
+		bool waits_for_dropper( replay_demo_t demo ) {
+			partner_fall_t fall{ };
+			fall.m_entity               = demo.m_held.front( ).m_entity;
+			fall.m_path                 = demo.m_held.front( ).m_coming;
+			fall.m_path.front( ).m_tick = 620;
+			demo.m_falls                = { fall };
+			demo.m_on_ground.assign( 700, true );
+			recorded_partner::build_links( demo, nullptr, nullptr );
+
+			if( demo.m_links.size( ) != 1 || demo.m_links[ 0 ].m_block != 629 || demo.m_links[ 0 ].m_lag != 9 ) {
+				std::printf( "    waits for a dropper: %zu links\n", demo.m_links.size( ) );
+				return false;
+			}
+
+			flight_world_t world;
+			world.m_comes = 1050;
+			play_flight( demo, { -768.0f, -181.0f, 37.0f }, world );
+
+			// one that lay before it fell is nobody's to make.
+			demo.m_falls.front( ).m_lay = true;
+			recorded_partner::build_links( demo, nullptr, nullptr );
+
+			if( world.m_moves == 1 && world.m_moved_at == 630 && demo.m_links.empty( ) )
+				return true;
+
+			std::printf( "    waits for a dropper: %d moves, the first at %d, %zu links\n", world.m_moves,
+			             world.m_moved_at, demo.m_links.size( ) );
+
+			return false;
+		}
+
 		// Bridge Testing's ball comes on a cycle of the map's own, so ours of its
 		// name is put on the run's flight where the run's kept flight starts;
 		// nothing is moved when ours is there already.
@@ -562,6 +633,14 @@ namespace p2sr::tests {
 			unnamed.m_name[ 0 ]    = '\0';
 			const bool needs_name  = !flight_start( demo, unnamed, start, velocity );
 
+			// one the runner had until then comes when they bring it.
+			replay_demo_t  brings = demo;
+			demos::taken_t taken{ };
+			taken.m_entity = ball.m_entity;
+			taken.m_tick   = 640;
+			brings.m_taken.push_back( taken );
+			const bool brought = !flight_start( brings, ball, start, velocity );
+
 			// ours waits at the pit's edge, or already flies in step.
 			flight_world_t waiting;
 			play_flight( demo, { -768.0f, -181.0f, 37.0f }, waiting );
@@ -572,12 +651,15 @@ namespace p2sr::tests {
 			play_flight( demo, { 95.0f, 610.0f, 40.0f }, in_step );
 			const bool left_alone = in_step.m_moves == 0;
 
-			const bool runs = world_record_ball_flies( );
+			const bool runs   = world_record_ball_flies( );
+			const bool waited = waits_for_dropper( demo );
 
-			const bool all = started && needs_name && flown && left_alone && runs;
+			const bool all = started && needs_name && brought && flown && left_alone && runs && waited;
 			if( !all )
-				std::printf( "    ball flight: started %d named %d flown %d (%d moves at %d) left alone %d runs %d\n",
-				             started, needs_name, flown, waiting.m_moves, waiting.m_moved_at, left_alone, runs );
+				std::printf( "    ball flight: started %d named %d brought %d flown %d (%d moves at %d) left alone %d "
+				             "runs %d waited %d\n",
+				             started, needs_name, brought, flown, waiting.m_moves, waiting.m_moved_at, left_alone, runs,
+				             waited );
 
 			return all;
 		}
@@ -687,6 +769,26 @@ namespace p2sr::tests {
 				             static_cast< double >( guessed.m_cube.m_x ), static_cast< double >( guessed.m_yaw ) );
 
 			return turned && left;
+		}
+
+		// let go right behind the pair: the last packet in hand still has it on the near side, the player not. ours
+		// comes out in its hands all the same (Behind the Scenes' disk, put into its slot through a portal).
+		bool test_carried_let_go_behind( ) {
+			replay_demo_t   demo = carried_through( false );
+			partner_held_t& cube = demo.m_held.front( );
+
+			while( cube.m_path.back( ).m_tick >= 650 )
+				cube.m_path.pop_back( );
+
+			demos::demo_moment_t last = cube.m_path.back( );
+			last.m_tick               = 650;
+			last.m_position.m_x       = 50.0f;
+			cube.m_path.push_back( last );
+			cube.m_to = 652;
+
+			const carried_world_t world = play_carried( demo );
+
+			return world.m_moves == 1 && std::fabs( world.m_cube.m_x - far_side - 51.0f ) <= recorded_partner::held_reach;
 		}
 
 		// the run: the lever pressed with use at 640, ours swung at 643, the other
@@ -990,6 +1092,7 @@ namespace p2sr::tests {
 		    { "partner falls", test_falls },
 		    { "partner gates ball flight", test_ball_flight },
 		    { "partner carries through turned", test_carried_through_turned },
+		    { "partner carries, let go behind a pair", test_carried_let_go_behind },
 		    { "partner gates press together", test_press_together },
 		};
 	}

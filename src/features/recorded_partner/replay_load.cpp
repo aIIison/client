@@ -4,6 +4,7 @@
 #include "demos/demos.h"
 #include "falls.h"
 #include "files.h"
+#include "level_end.h"
 #include "maths.h"
 #include "press_ticks.h"
 #include "text.h"
@@ -153,8 +154,11 @@ namespace p2sr::recorded_partner {
 					const moment_t& from = moments[ index - 1 ];
 					moment_t&       to   = moments[ index ];
 
-					// the trip's tick is its entity packet's, a tick or so from the moments'.
-					if( to.m_tick < trip - max_step || from.m_tick > trip + max_step || to.m_tick <= from.m_tick )
+					// the trip's tick is its entity packet's, a tick or so from the moments', or the packet after them.
+					const bool next_shows = index + 1 < moments.size( ) && moments[ index + 1 ].m_tick >= trip;
+					const bool past       = to.m_tick < trip - max_step && !next_shows;
+
+					if( past || from.m_tick > trip + max_step || to.m_tick <= from.m_tick )
 						continue;
 
 					const trip_pair_t pair = pair_between( gates, from, to );
@@ -487,6 +491,9 @@ namespace p2sr::recorded_partner {
 
 		take_tracks( demo, tracks );
 
+		if( io )
+			find_only_ones( *io, demo.m_held );
+
 		// what the partner needs of the world, and of the runner.
 		const demos::robot_track_t* runner_track  = tracks.m_has_runner ? &tracks.m_runner : nullptr;
 		const demos::robot_track_t* partner_track = tracks.m_has_partner ? &tracks.m_partner : nullptr;
@@ -553,6 +560,10 @@ namespace p2sr::recorded_partner {
 		m_holds.clear( );
 		std::swap( m_demo, demo );
 		m_last_command = m_demo.m_commands.empty( ) ? 0 : m_demo.m_commands.back( ).m_tick;
+
+		if( const std::int32_t lift = last_in_lift( m_demo.m_moments ); lift >= 0 )
+			m_last_command = std::min( m_last_command, lift );
+
 		press_pairs( m_demo, m_pairs );
 		find_waits( m_demo );
 

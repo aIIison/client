@@ -103,7 +103,6 @@ namespace p2sr::tests {
 			    { wait_t::object, "Waiting for the cube", nullptr, "Object" },
 			    { wait_t::contact, "Waiting for you to get in place", nullptr, "Position" },
 			    { wait_t::come_through, "Keeping this for you", nullptr, "Hold" },
-			    { wait_t::pass, "Waiting for you to pass", nullptr, "Pass" },
 			    { wait_t::bridge, "Waiting for your bridge", nullptr, "Bridge" },
 			    { wait_t::funnel, "Waiting for the funnel", "Fell, no funnel", "Funnel" },
 			    { wait_t::gel, "Waiting for the gel", nullptr, "Gel" },

@@ -521,6 +521,14 @@ namespace p2sr::recorded_partner {
 			return last;
 		}
 
+		// an entity is a door, or a leaf of one.
+		bool of_door( const replay_demo_t& demo, std::int32_t entity ) noexcept {
+			return std::any_of( demo.m_gate_changes.begin( ), demo.m_gate_changes.end( ),
+			                    [ & ]( const demos::gate_change_t& change ) {
+				                    return change.m_entity == entity && change.m_kind == demos::gate_kind_t::door;
+			                    } );
+		}
+
 		// the floors: one item for each stretch on the same one. without the
 		// host's demo a guest's ground is as old as its last packet, so its last
 		// ticks may already be on the next.
@@ -533,8 +541,12 @@ namespace p2sr::recorded_partner {
 
 			for( std::int32_t tick = 0; tick <= last; ++tick ) {
 				// 0 is the world.
-				const std::int32_t ground = on_ground_at( demo, tick ) ? stood_on( partner, tick ) : 0;
-				std::int32_t       pair[ 2 ]{ none, none };
+				std::int32_t ground = on_ground_at( demo, tick ) ? stood_on( partner, tick ) : 0;
+				std::int32_t pair[ 2 ]{ none, none };
+
+				// under a door's leaf is the floor of its doorway: the door itself is a gate it asks for.
+				if( ground > 0 && of_door( demo, ground ) )
+					ground = 0;
 
 				if( ground > 0 )
 					pair_at( demo, tick, pair );

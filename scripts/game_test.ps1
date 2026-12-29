@@ -120,7 +120,7 @@ if ($Fast) {
     $text = [IO.File]::ReadAllText($scriptPath)
     $levelStart = '(?m)^p2sr_wait_event level_start[^\r\n]*'
     if ($text -notmatch $levelStart) { Write-Error "-Fast needs a script that waits for level_start: $Script" -ErrorAction Continue; exit 2 }
-    $text = [regex]::Replace($text, $levelStart, "`$0`nfps_max 0`nhost_framerate 0.01666667")
+    $text = [regex]::Replace($text, $levelStart, "`$0`nfps_max 0`nmat_vsync 0`nhost_framerate 0.01666667")
     $text = [regex]::Replace($text, '(?m)^p2sr_wait_seconds ([\d.]+)', { param($wait) 'p2sr_wait ' + [math]::Ceiling(60 * [double]::Parse($wait.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture)) })
     $scriptPath = Join-Path $runFolder 'fast_test.cfg'
     [IO.File]::WriteAllText($scriptPath, $text)

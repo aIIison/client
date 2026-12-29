@@ -850,9 +850,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t our_object( std::int32_t entity ) const noexcept;
 		std::int32_t known_object( std::int32_t entity ) const noexcept;
 
-		// the partner has an object of the run's in its hands for the runner to
-		// take (a keep), and they haven't yet.
-		bool hands_over( std::int32_t entity ) const noexcept;
+		// the partner lets go of what the runner takes out of its hands in the run (a keep), and they haven't yet.
+		bool hands_over( const partner_drop_t& drop ) const noexcept;
 
 		// the other player is there and our game lets the two block each other.
 		bool robots_collide( ) const;
@@ -864,7 +863,7 @@ namespace p2sr::recorded_partner {
 		bool gate_open( const demos::gate_change_t& state, std::int32_t age );
 
 		// the portals a stretch came out of are served, its projector is on.
-		bool carrier_serves( const demos::carrier_use_t& use );
+		bool carrier_serves( const demos::carrier_use_t& use, std::int32_t tick );
 
 		// the engine's sweeps, as the body's rules and its way on foot call them.
 		bool sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,

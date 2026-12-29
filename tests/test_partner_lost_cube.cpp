@@ -301,6 +301,46 @@ namespace p2sr::tests {
 			       expect_number( falls.tries( ), 1, "for one lost on its way down it went back" );
 		}
 
+		// a map with a cube of its own and the template a dropper makes its cubes from.
+		demos::map_io_t one_dropper( ) {
+			demos::map_io_entity_t made;
+			made.m_class_name = "point_template";
+			made.m_values     = { { "Template01", "dropper_box" } };
+
+			demos::map_io_entity_t placed;
+			placed.m_class_name  = "prop_weighted_cube";
+			placed.m_target_name = "painted_cube";
+
+			demos::map_io_t io;
+			io.m_entities = { made, placed };
+
+			return io;
+		}
+
+		// how often it goes back for a cube of a name that is gone.
+		std::int32_t back_for( const char* name ) {
+			replay_demo_t demo = cube_run( );
+
+			for( partner_held_t& held : demo.m_held )
+				std::snprintf( held.m_name, sizeof( held.m_name ), "%s", name );
+
+			recorded_partner::find_only_ones( one_dropper( ), demo.m_held );
+
+			cube_rig_t rig( std::move( demo ) );
+			rig.play_to( 680 );
+			rig.dissolve( cube );
+			rig.play( 200 );
+
+			return rig.tries( );
+		}
+
+		// what the map has only once doesn't come again: it goes on without it.
+		bool test_only_one( ) {
+			return expect_number( back_for( "Dropper_box" ), 1, "for a dropper's it went back" ) &&
+			       expect_number( back_for( "" ), 1, "for one without a name it went back" ) &&
+			       expect_number( back_for( "painted_cube" ), 0, "for the map's only one it went back" );
+		}
+
 		// off, nothing of this happens.
 		bool test_off( ) {
 			cube_rig_t rig;
@@ -951,7 +991,7 @@ namespace p2sr::tests {
 		// what it stood at a link, or before it went back, isn't part of the 10 seconds.
 		bool test_alone_anew( ) {
 			replay_demo_t demo                      = work_run( );
-			demo.m_links                            = { link_at( link_kind_t::gate, link_side_t::wait, stuck ) };
+			demo.m_links                            = { link_at( link_kind_t::gate, stuck ) };
 			demo.m_links[ 0 ].m_gates[ 0 ].m_entity = 8;
 			copy_text( demo.m_links[ 0 ].m_gates[ 0 ].m_name, "fizzler" );
 			work_rig_t rig( demo );
@@ -1194,6 +1234,7 @@ namespace p2sr::tests {
 		    { "partner lost cube next one", test_next_cube },
 		    { "partner lost cube when", test_lost_when },
 		    { "partner lost cube off", test_off },
+		    { "partner lost cube only one", test_only_one },
 		    { "partner lost cube again", test_lost_again },
 		    { "partner lost cube first carry", test_first_carry },
 		    { "partner lost cube after respawn", test_after_respawn },

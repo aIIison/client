@@ -21,7 +21,8 @@ A Portal 2 map (`<game>/{portal2,portal2_dlc1,portal2_dlc2}/maps/<map>.bsp`) sta
 `VBSP`, its version (21), then 64 lumps of four 32-bit words each: offset, length, version and
 the length before compression (0: not compressed). Lump 0 is the entity text
 (`{ "key" "value" ... }` blocks); an output's value is target, input, parameter, delay and
-times, separated by ESC (`0x1b`). Lump 14 holds the brush models, 48 bytes each: mins, maxs,
+times, separated by ESC (`0x1b`), which is what tells an output from another key: a `math_counter`'s
+is `OutValue`, not `On...`. Lump 14 holds the brush models, 48 bytes each: mins, maxs,
 origin (three floats each), then head node, first face and face count; an entity with
 `"model" "*N"` has model N's box around its origin, turned by the entity's `angles` (pitch, yaw,
 roll, as the public SDK's `AngleMatrix`): the model lump holds it unturned, and the game turns the

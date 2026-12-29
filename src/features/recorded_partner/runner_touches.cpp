@@ -266,19 +266,23 @@ namespace p2sr::recorded_partner {
 		                   std::int32_t owner ) {
 			const std::vector< demos::gate_t >& gates = scan.m_demo.m_gates;
 
+			// a marked one says where they went in and came out.
+			const vector_t& in  = to.m_trip ? to.m_entry : from.m_position;
+			const vector_t& out = to.m_trip ? to.m_exit : to.m_position;
+
 			// placed between the runner's two packets, it is only up at the later.
 			for( const std::int32_t tick : { from.m_tick, to.m_tick } ) {
-				const demos::gate_t* entry = portal_near( gates, owner, tick, from.m_position );
-				const demos::gate_t* exit  = portal_near( gates, owner, tick, to.m_position );
+				const demos::gate_t* entry = portal_near( gates, owner, tick, in );
+				const demos::gate_t* exit  = portal_near( gates, owner, tick, out );
 
 				if( !entry || !exit || entry == exit )
 					continue;
 
-				const touch_t one = pair_touch( scan, thing_kind_t::portals, from.m_tick, from.m_tick,
-				                                { entry, exit } );
+				const std::int32_t first = std::max( { from.m_tick, entry->m_open, exit->m_open } );
+				const touch_t      one   = pair_touch( scan, thing_kind_t::portals, first, first, { entry, exit } );
 
 				// each trip is one of its own.
-				if( from.m_tick > scan.m_demo.m_run_start && partners( scan, one ) )
+				if( first > scan.m_demo.m_run_start && partners( scan, one ) )
 					scan.m_touches.push_back( one );
 
 				return true;
@@ -580,7 +584,34 @@ namespace p2sr::recorded_partner {
 				}
 			}
 		}
+	}
 
+	std::int32_t last_in_place( const touch_scan_t& scan, const touch_t& touch, std::int32_t from ) noexcept {
+		box_t bridge{ };
+
+		if( touch.m_kind != thing_kind_t::bridge ||
+		    !bridge_box( scan, touch.m_gates[ 1 ].m_entity, touch.m_first, bridge ) )
+			return none;
+
+		for( std::int32_t tick = touch.m_made; tick >= from; --tick ) {
+			const demos::track_moment_t* runner = moment_at( scan.m_runner.m_moments, tick );
+
+			// one who stands there is lifted by it.
+			if( !runner || demos::ground_at( scan.m_runner, tick ) >= 0 )
+				continue;
+
+			const box_t own = box_at( runner->m_position, runner->m_ducked );
+
+			// do the two boxes meet?
+			if( side_on( &vector_t::m_x, own, bridge ).m_gap <= 0.0f && side_on( &vector_t::m_y, own, bridge ).m_gap <= 0.0f &&
+			    side_on( &vector_t::m_z, own, bridge ).m_gap <= 0.0f )
+				return tick;
+		}
+
+		return none;
+	}
+
+	namespace {
 		// -- through a gate it opens --
 
 		// the last tick in a row, from first on, that the runner is in a volume.
@@ -617,6 +648,52 @@ namespace p2sr::recorded_partner {
 			bool         m_timed;  // and the touch's
 		};
 
+		// how far beside a button something is, in units.
+		float beside( const vector_t& at, const vector_t& button ) noexcept {
+			return apart( { at.m_x, at.m_y, button.m_z }, button );
+		}
+
+		// how far beside a button what lay on it was at most, from one tick to another.
+		float lay_beside( const partner_held_t& held, const vector_t& button, std::int32_t from,
+		                  std::int32_t until ) noexcept {
+			float most = 0.0f;
+
+			for( std::int32_t tick = from; tick <= until; ++tick ) {
+				path_t object{ };
+
+				if( path_at( held.m_path, tick, object ) )
+					most = std::max( most, beside( object.m_position, button ) );
+			}
+
+			return most;
+		}
+
+		// the last tick before a press ends at which what the partner holds on the button stays on it while it stands
+		// still: a turn takes it off the button only some ticks later. the press's end when it holds nothing there.
+		std::int32_t stays_on( const replay_demo_t& demo, const partner_outcome_t& press, std::int32_t until ) noexcept {
+			const std::int32_t lies = press.m_tick + outcome_late;
+			path_t             player{ };
+
+			for( const partner_held_t& held : demo.m_held ) {
+				if( lies >= until || !carries( held, lies ) || !path_at( demo.m_moments, lies, player ) )
+					continue;
+
+				// is it on the button, and not the partner's own feet?
+				const float reach = lay_beside( held, press.m_position, lies, until );
+
+				if( beside( player.m_position, press.m_position ) <= reach )
+					continue;
+
+				for( std::int32_t tick = until; tick >= lies; --tick ) {
+					if( on_ground_at( demo, tick ) && path_at( demo.m_moments, tick, player ) &&
+					    beside( held_in_front( demo, held, tick, player ), press.m_position ) <= reach )
+						return tick;
+				}
+			}
+
+			return until;
+		}
+
 		// it stood on the button: open until it left. false when that didn't open the gate.
 		bool held_open( const replay_demo_t& demo, const met_gate_t& met, const partner_outcome_t& press,
 		                opening_t& out ) noexcept {
@@ -625,15 +702,28 @@ namespace p2sr::recorded_partner {
 			if( release < 0 || met.m_gate.m_open < press.m_tick || met.m_gate.m_open > release )
 				return false;
 
-			out = { press.m_tick, press.m_tick, release + 1, release - outcome_early, false };
+			const std::int32_t left = stays_on( demo, press, release - outcome_early - 1 ) + 1;
+
+			out = { press.m_tick, press.m_tick, release + 1, left, false };
 			return true;
 		}
 
-		// it used a button that closes the gate again after a time. false when that didn't open it.
+		// the partner closed the gate with an act of its.
+		bool closed_by_partner( const replay_demo_t& demo, const demos::gate_t& gate ) noexcept {
+			return std::any_of(
+			    demo.m_outcomes.begin( ), demo.m_outcomes.end( ),
+			    [ & ]( const partner_outcome_t& one ) { return std::abs( one.m_tick - gate.m_close ) <= outcome_late; } );
+		}
+
+		// it used a button for a gate that closes again after a time. false when that didn't open it.
 		bool timed_open( const replay_demo_t& demo, const demos::map_io_t& io, const met_gate_t& met,
 		                 const partner_outcome_t& use, opening_t& out ) {
 			const demos::gate_t& gate  = met.m_gate;
-			const std::int32_t   lasts = opens_for( io, met.m_sources, gate, use.m_name, use.m_position );
+			std::int32_t         lasts = opens_for( io, met.m_sources, gate, use.m_name, use.m_position );
+
+			// closed by the map's own logic: as long as the run's was open.
+			if( lasts < 0 && gate.m_close >= 0 && !closed_by_partner( demo, gate ) )
+				lasts = gate.m_close - gate.m_open;
 
 			if( lasts < 0 || gate.m_open < use.m_tick || gate.m_open > use.m_tick + settle_cap )
 				return false;

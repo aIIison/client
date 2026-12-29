@@ -270,7 +270,7 @@ namespace p2sr::recorded_partner {
 				return true;
 
 			// a bridge out of a portal lies as far off the run's as that portal, which is near enough.
-			if( bridge && bridge->m_source >= 0 && world.m_carrier_serves( world.m_context, *bridge ) )
+			if( bridge && bridge->m_source >= 0 && world.m_carrier_serves( world.m_context, *bridge, tick ) )
 				return true;
 
 			// or it is seen through a pair.
@@ -293,7 +293,7 @@ namespace p2sr::recorded_partner {
 
 			const demos::carrier_use_t& use = demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ];
 
-			return world.m_carrier_serves( world.m_context, use ) ? body_reason_t::none : body_reason_t::funnel;
+			return world.m_carrier_serves( world.m_context, use, tick ) ? body_reason_t::none : body_reason_t::funnel;
 		}
 		case body_item_kind_t::floor:
 			return stands_on_it( demo, item, tick, world ) ? body_reason_t::none : body_reason_t::floor;
@@ -431,19 +431,28 @@ namespace p2sr::recorded_partner {
 	// -- a step --
 
 	namespace {
-		// a moving floor it lands on may come a few ticks later than the
-		// run's (Funnel Maze's ramp). a bridge has to be there.
+		// a moving floor it lands on may come a few ticks later than the run's (Funnel Maze's ramp), and a bridge of its
+		// own shot in the air as late as the shot may (Bridge Fling). any other bridge has to be there.
 		bool just_lands( const replay_demo_t& demo, const body_item_t& item, std::int32_t tick ) noexcept {
-			if( item.m_kind != body_item_kind_t::floor || item.m_carrier >= 0 )
+			if( item.m_kind != body_item_kind_t::floor || item.m_tick <= 0 || on_ground_at( demo, item.m_tick - 1 ) )
 				return false;
 
-			return tick < item.m_tick + max_step && item.m_tick > 0 && !on_ground_at( demo, item.m_tick - 1 );
+			if( item.m_carrier < 0 )
+				return tick < item.m_tick + max_step;
+
+			// what it makes itself in the air is ignored at the jump.
+			return item.m_verdict == body_verdict_t::ignored && item.m_trusted_until >= 0 &&
+			       tick < item.m_trusted_until + outcome_late + max_step;
 		}
 
 		// the runner had yet to make it: it is trusted for it as at the jump.
 		bool still_trusted( const replay_demo_t& demo, const body_item_t& item, std::int32_t tick,
 		                    const body_world_t& world ) noexcept {
 			if( !world.m_trusts || item.m_kind == body_item_kind_t::trip || item.m_verdict != body_verdict_t::trusted )
+				return false;
+
+			// a floor it steps onto from another it can wait for on that one (Bridge Repulsion).
+			if( item.m_kind == body_item_kind_t::floor && on_ground_at( demo, item.m_tick - 1 ) )
 				return false;
 
 			const std::int32_t now = tick - world.m_behind;

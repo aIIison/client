@@ -477,7 +477,7 @@ namespace p2sr::tests {
 			// two trips to keep its pair for, and a shut door's link.
 			replay_demo_t demo         = tied_run( { tie_at( thing_kind_t::portals, 650, 610 ) } );
 			demo.m_ties[ 0 ].m_uses    = 2;
-			demo.m_links               = { link_at( link_kind_t::gate, link_side_t::wait ) };
+			demo.m_links               = { link_at( link_kind_t::gate ) };
 			demo.m_links[ 0 ].m_loiter = 650;
 			hold_rig_t rig( demo );
 			portal_world( rig, { }, { }, true );
@@ -541,10 +541,10 @@ namespace p2sr::tests {
 		// the way, not past it.
 		bool test_clock_tie_loitering( ) {
 			// a late press, a tie, then a gate with a loitering.
-			link_t late        = link_at( link_kind_t::press, link_side_t::wait, 620 );
+			link_t late        = link_at( link_kind_t::press, 620 );
 			late.m_place       = tie_gate;
 			late.m_reach       = 10.0f;
-			link_t next        = link_at( link_kind_t::gate, link_side_t::wait, 675 );
+			link_t next        = link_at( link_kind_t::gate, 675 );
 			next.m_loiter      = 650;
 			replay_demo_t demo = tied_run( { tie_at( thing_kind_t::portals, 660, 630 ) } );
 			demo.m_links       = { late, next };
@@ -570,16 +570,20 @@ namespace p2sr::tests {
 		}
 
 		// what it hands over: the run's flight of the object isn't played before
-		// the runner has it, nor out of their hands after.
+		// the runner has it, nor out of their hands after. what it threw to them flies as in the run.
 		bool test_clock_tie_hands_over( ) {
 			bool passed = true;
 
-			// the run drops object 7, with and without a tie for it.
-			for( const bool tied : { true, false } ) {
+			// the run drops object 7 at 645: nobody takes it, out of its hands, or long after the throw.
+			for( const std::int32_t taken : { -1, 641, 660 } ) {
 				replay_demo_t demo = tied_run( { } );
+				const bool    tied = taken == 641;
 
-				if( tied )
-					demo.m_ties = { tie_at( thing_kind_t::object, 650, 640 ) };
+				if( taken >= 0 ) {
+					demo.m_ties                      = { tie_at( thing_kind_t::object, 650, 640 ) };
+					demo.m_ties[ 0 ].m_touch.m_first = taken;
+					demo.m_ties[ 0 ].m_touch.m_last  = taken;
+				}
 
 				partner_drop_t drop{ };
 				drop.m_entity = 7;
@@ -606,7 +610,7 @@ namespace p2sr::tests {
 
 				const bool theirs = rig.m_entities[ 7 ].m_position.m_y == 0.0f && rig.m_replay.track( ) > 660.0;
 				if( ( stays && theirs ) != tied ) {
-					std::printf( "    clock tie hands over: tied %d stays %d theirs %d\n", tied, stays, theirs );
+					std::printf( "    clock tie hands over: taken at %d stays %d theirs %d\n", taken, stays, theirs );
 					passed = false;
 				}
 			}
@@ -618,12 +622,12 @@ namespace p2sr::tests {
 		// hasn't is never waited for.
 		bool test_clock_gate_wait( ) {
 			// a door's sequence.
-			hold_rig_t door( linked_run( { link_at( link_kind_t::gate, link_side_t::wait ) } ) );
+			hold_rig_t door( linked_run( { link_at( link_kind_t::gate ) } ) );
 			door_world( door, 0 );
 			const bool by_value = stands_then_goes( door, [ & ] { door.m_value = 1; }, "gate wait by value" );
 
 			// a fizzler's m_bDisabled.
-			link_t fizzler              = link_at( link_kind_t::gate, link_side_t::wait );
+			link_t fizzler              = link_at( link_kind_t::gate );
 			fizzler.m_gates[ 0 ].m_prop = gate_prop_t::disabled;
 			hold_rig_t field( linked_run( { fizzler } ) );
 			door_world( field, 0 );
@@ -632,7 +636,7 @@ namespace p2sr::tests {
 			    stands_then_goes( field, [ & ] { field.m_value = 1; }, "gate wait by m_bDisabled" );
 
 			// a field the game hasn't.
-			hold_rig_t unreadable( linked_run( { link_at( link_kind_t::gate, link_side_t::wait ) } ) );
+			hold_rig_t unreadable( linked_run( { link_at( link_kind_t::gate ) } ) );
 			door_world( unreadable, 0 );
 			unreadable.m_field = "m_bSomethingElse";
 			unreadable.m_replay.start( 1000 );

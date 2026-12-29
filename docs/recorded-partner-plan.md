@@ -180,7 +180,7 @@ In challenge mode a try that goes wrong is reset, so a partner that fell stays d
 | [#2018](https://github.com/aIIison/client/issues/2018) | recoveries | PortalRex | nothing; #1419 for the fade |
 | [#1419](https://github.com/aIIison/client/issues/1419) | the engine: cutscenes, level changes, the hub's progress, the fade | PortalRex | nothing |
 | [#1427](https://github.com/aIIison/client/issues/1427) | the session | PortalRex | #1424, #1419, #2018 |
-| [#2019](https://github.com/aIIison/client/issues/2019) | the whole run in hidden games | PortalRex | all of the above |
+| [#2019](https://github.com/aIIison/client/issues/2019) | the whole run in hidden games | the maintainer | all of the above |
 
 PRs go to `main`. Nothing shows in the client until the screen lands, which is after the session works.
 

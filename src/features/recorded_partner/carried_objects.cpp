@@ -141,11 +141,32 @@ namespace p2sr::recorded_partner {
 		                  } );
 	}
 
+	bool had_since( const replay_demo_t& demo, const partner_held_t& held, std::int32_t tick ) noexcept {
+		return std::any_of( demo.m_held.begin( ), demo.m_held.end( ), [ & ]( const partner_held_t& one ) {
+			return one.m_entity == held.m_entity && one.m_from > tick && one.m_from < held.m_from;
+		} );
+	}
+
+	std::int32_t brought_by_runner( const replay_demo_t& demo, const partner_held_t& held ) noexcept {
+		std::int32_t brought = none;
+
+		for( const demos::taken_t& taken : demo.m_taken ) {
+			if( taken.m_entity == held.m_entity && taken.m_tick < held.m_from )
+				brought = taken.m_tick;
+		}
+
+		return had_since( demo, held, brought ) ? none : brought;
+	}
+
 	bool catch_hold( const replay_demo_t& demo, const partner_held_t& held, std::int32_t& tick,
 	                 vector_t& place ) noexcept {
 		const std::vector< demos::demo_moment_t >& flight = held.m_coming;
 
 		if( flight.empty( ) || held.m_from <= demo.m_run_start || held.m_path.empty( ) )
+			return false;
+
+		// what the runner brings comes when they do.
+		if( brought_by_runner( demo, held ) >= 0 )
 			return false;
 
 		// did it come from far enough?
@@ -307,16 +328,28 @@ namespace p2sr::recorded_partner {
 
 	// -- in its hands --
 
-	// the game holds an object along the view: only its distance from the eye is the run's.
-	// a moment's angles can be past a portal its position isn't yet (Bridge Testing's orange at 1527), so
-	// the run's view at then isn't used.
-	vector_t held_in_front( const path_t& then, const vector_t& object, const path_t& to ) noexcept {
-		const vector_t eye{ then.m_position.m_x, then.m_position.m_y, then.m_position.m_z + eye_height };
-		const float    distance = apart( object, eye );
-		const vector_t forward  = forward_of( to.m_angles );
+	vector_t held_in_front( const replay_demo_t& demo, const partner_held_t& held, std::int32_t tick,
+	                        const path_t& player ) noexcept {
+		float distance{ held_distance };
 
-		return { to.m_position.m_x + distance * forward.m_x, to.m_position.m_y + distance * forward.m_y,
-		         to.m_position.m_z + eye_height + distance * forward.m_z };
+		// going through a portal, one of the two is on the far side first: the last packet that shows it in reach.
+		for( const demos::demo_moment_t& packet : held.m_path ) {
+			path_t then{ };
+
+			if( packet.m_tick > tick || !path_at( demo.m_moments, packet.m_tick, then ) )
+				break;
+
+			then.m_position.m_z += eye_height;
+			const float away = apart( packet.m_position, then.m_position );
+
+			if( away <= held_reach )
+				distance = away;
+		}
+
+		const vector_t forward = forward_of( player.m_angles );
+
+		return { player.m_position.m_x + distance * forward.m_x, player.m_position.m_y + distance * forward.m_y,
+		         player.m_position.m_z + eye_height + distance * forward.m_z };
 	}
 
 	namespace {
@@ -383,10 +416,9 @@ namespace p2sr::recorded_partner {
 		if( point->m_tick > tick )
 			return;
 
-		path_t then{ }, now{ }, object{ };
+		path_t now{ }, object{ };
 
-		if( !path_at( m_demo.m_moments, point->m_tick, then ) || !path_at( m_demo.m_moments, tick, now ) ||
-		    !path_at( held.m_path, tick, object ) )
+		if( !path_at( m_demo.m_moments, tick, now ) || !path_at( held.m_path, tick, object ) )
 			return;
 
 		// can the recording say where it was? not across a teleport, past its last packet in hand or on a
@@ -396,7 +428,7 @@ namespace p2sr::recorded_partner {
 		now.m_position     = player.m_position;
 
 		const vector_t expected = known ? offset_by( object.m_position, aside_at( tick ).m_off )
-		                                : held_in_front( then, point->m_position, now );
+		                                : held_in_front( m_demo, held, tick, now );
 
 		if( !find_held( held, expected, point->m_position, tick ) ) {
 			if( had_object( held ) )
@@ -608,7 +640,7 @@ namespace p2sr::recorded_partner {
 		if( !m_exact && holds( 1 - m_slot, our_object( drop.m_entity ) ) )
 			drop.m_checked = true;
 
-		if( drop.m_checked || hands_over( drop.m_entity ) )
+		if( drop.m_checked || hands_over( drop ) )
 			return;
 
 		// where did the run have it?

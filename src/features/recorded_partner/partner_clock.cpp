@@ -52,12 +52,9 @@ namespace p2sr::recorded_partner {
 			if( track < static_cast< double >( link.m_made ) )
 				return false;
 
-			if( link.m_side == link_side_t::ready )
-				return true;
-
-			// a gate wait's lag is the gate's age: one switched well before the
+			// a lag is the thing's age: a gate switched, or a cube dropped, well before the
 			// partner came near would hold it in the open.
-			return link.m_side == link_side_t::wait && link.m_kind == link_kind_t::gate && link.m_lag > 0;
+			return link.m_lag > 0;
 		}
 
 		body_reason_t tie_reason( tie_kind_t kind ) noexcept {
@@ -223,12 +220,7 @@ namespace p2sr::recorded_partner {
 		m_recovery.m_alone_since    = -1;
 
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
-			const link_t& link = m_demo.m_links[ index ];
-
-			// where the runner has to be is read again.
-			const bool lasts = link.m_side == link_side_t::wait || kept( link );
-
-			if( lasts && link.m_made <= now )
+			if( m_demo.m_links[ index ].m_made <= now )
 				m_states[ index ].m_free = true;
 		}
 
@@ -265,9 +257,8 @@ namespace p2sr::recorded_partner {
 			state.m_free = true;
 
 			if( state.m_blocked > 0 )
-				console_detail( "[p2sr] %s: goes on from track tick %d after %d ticks standing for its %s %s link\n",
-				                m_name, link.m_block, state.m_blocked, link_kind_name( link.m_kind ),
-				                link_side_name( link.m_side ) );
+				console_detail( "[p2sr] %s: goes on from track tick %d after %d ticks standing for its %s link\n", m_name,
+				                link.m_block, state.m_blocked, link_kind_name( link.m_kind ) );
 		}
 	}
 
@@ -384,9 +375,8 @@ namespace p2sr::recorded_partner {
 		if( link != no_link ) {
 			if( m_states[ link ].m_blocked == 0 ) {
 				const link_t& blocked = m_demo.m_links[ link ];
-				console_detail( "[p2sr] %s: stands at track tick %d (server tick %d) for its %s %s link (%s)\n", m_name,
-				                blocked.m_block, server_tick, link_kind_name( blocked.m_kind ),
-				                link_side_name( blocked.m_side ), link_name( blocked ) );
+				console_detail( "[p2sr] %s: stands at track tick %d (server tick %d) for its %s link (%s)\n", m_name,
+				                blocked.m_block, server_tick, link_kind_name( blocked.m_kind ), link_name( blocked ) );
 			}
 
 			m_states[ link ].m_blocked += ran;

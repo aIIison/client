@@ -386,7 +386,7 @@ namespace p2sr::recorded_partner {
 				if( std::any_of( out.begin( ), out.end( ), same ) )
 					continue;
 
-				link_t link       = make_link( link_kind_t::portal, link_side_t::wait, first.m_open, pressed );
+				link_t link       = make_link( link_kind_t::portal, first.m_open, pressed );
 				link.m_gates[ 0 ] = first;
 				finish_link( demo, link, pressed );
 
@@ -421,7 +421,7 @@ namespace p2sr::recorded_partner {
 		gel_moves( demo.m_moments, partner, io, demo.m_run_start, moves );
 
 		for( const gel_move_t& move : moves ) {
-			link_t link  = make_link( link_kind_t::gel, link_side_t::wait, move.m_tick, move.m_tick );
+			link_t link  = make_link( link_kind_t::gel, move.m_tick, move.m_tick );
 			link.m_place = move.m_place;
 			link.m_power = move.m_power;
 			gel_source( demo, io, move, link );

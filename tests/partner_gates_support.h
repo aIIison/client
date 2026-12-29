@@ -24,7 +24,6 @@ namespace p2sr::tests {
 	using recorded_partner::body_half;
 	using recorded_partner::body_reason_t;
 	using recorded_partner::link_kind_t;
-	using recorded_partner::link_side_t;
 	using recorded_partner::link_t;
 	using recorded_partner::partner_signal_t;
 	using recorded_partner::read_replay;
@@ -506,10 +505,9 @@ namespace p2sr::tests {
 	// a link of the walking run blocking at block, made and used there, its
 	// gate a door at entity 5.
 	// a gate link's is a fizzler: a door the body asks for itself.
-	inline link_t link_at( link_kind_t kind, link_side_t side, std::int32_t block = 650 ) {
+	inline link_t link_at( link_kind_t kind, std::int32_t block = 650 ) {
 		link_t link{ };
 		link.m_kind        = kind;
-		link.m_side        = side;
 		link.m_made        = block;
 		link.m_used        = block;
 		link.m_block       = block;

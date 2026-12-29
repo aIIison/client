@@ -34,38 +34,30 @@ namespace p2sr::recorded_partner {
 
 	enum class link_kind_t : std::uint8_t {
 		portal,  // 1: one portal of the runner's, before the press that sends gel into it
-		gate,    // 3: a fizzler or projector the runner switched; 5: a gate the partner opens for them
+		gate,    // 3: a fizzler or projector the runner switched
 		press,   // 7: the partner's part of a press that needs every robot's
 		object,  // 8: what the runner brought
 		gel,     // 11: gel under a move of the partner's
 	};
 
-	// wait: the runner made it, the partner uses it. ready: the partner makes
-	// something that ends by itself. what the runner uses of the partner's is
-	// a tie (partner_relations.h).
-	enum class link_side_t : std::uint8_t {
-		wait,
-		ready,
-	};
-
-	// one link, on the track's ticks: its block tick is the last safe moment before it.
+	// one link: the runner made it, the partner uses it. what they use of the partner's is a tie
+	// (partner_relations.h). on the track's ticks: its block tick is the last safe moment before it.
 	struct link_t {
 		link_kind_t  m_kind;
-		link_side_t  m_side;
 		std::int32_t m_made;    // p: the production was complete
-		std::int32_t m_used;    // c for a wait; the runner's first use k for a ready
+		std::int32_t m_used;    // c
 		std::int32_t m_block;   // b
 		std::int32_t m_loiter;  // the first tick of the loitering before b; b when there is none
 		std::int32_t m_lag;     // server ticks the live event must be old before b may play
 
 		// a portal link's portal, a gate link's gate (in m_gates[ 0 ]), a press with
-		// the runner's mover (twin levers); and what hears a press group's press.
+		// the runner's mover (twin levers); and what hears a press group's press, or the name of an object out of a
+		// dropper.
 		demos::gate_t m_gates[ 2 ];
 		char          m_target[ 96 ];
 
-		// the place the runner's distance is taken from (the gate of a ready, the
-		// runner's next button of a press, an object's place), and that distance in
-		// the recording (-1 when not used).
+		// the place the runner's distance is taken from (their next button of a press, an object's
+		// place), and that distance in the recording (-1 when not used).
 		vector_t m_place;
 		float    m_reach;
 		// an object link's: as near as the run's was when the partner set out for it.
@@ -80,8 +72,6 @@ namespace p2sr::recorded_partner {
 
 	// the link's kind as a word: portal, gate, press, object, gel.
 	const char* link_kind_name( link_kind_t kind ) noexcept;
-	// its side as a word: wait, ready.
-	const char* link_side_name( link_side_t side ) noexcept;
 
 	// -- finding them --
 

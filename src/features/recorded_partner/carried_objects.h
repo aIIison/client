@@ -4,6 +4,7 @@
 #include "demo_files/demo_carried.h"
 #include "demo_files/demo_entities.h"
 #include "demo_files/demo_lasers.h"
+#include "demo_files/map_io.h"
 #include "demos/demo_values.h"
 #include "run_path.h"
 
@@ -127,6 +128,7 @@ namespace p2sr::recorded_partner {
 
 		bool m_flown{ };  // ours was put on its flight this level (Replay::fly)
 		bool m_done{ };   // the run's whole carry is so in our game already: it isn't carried again (Replay::finish_carry)
+		bool m_only{ };   // the map has just this one, and makes no other when it is gone (find_only_ones)
 
 		// the last tick on a floor before it takes it: where the partner waits for it (find_waits); -1 none.
 		std::int32_t m_wait_at{ -1 };
@@ -153,8 +155,17 @@ namespace p2sr::recorded_partner {
 	// where it waits for the object of each carry (lost_object.cpp).
 	void find_waits( replay_demo_t& demo ) noexcept;
 
+	// which carries took what the map has only one of: a dropper makes its cubes from a template.
+	void find_only_ones( const demos::map_io_t& io, std::vector< partner_held_t >& held ) noexcept;
+
 	// ours is looked for anew, and flies again.
 	void look_anew( partner_held_t& held ) noexcept;
+
+	// the partner had an object since a tick, before it picks it up again.
+	bool had_since( const replay_demo_t& demo, const partner_held_t& held, std::int32_t tick ) noexcept;
+
+	// the tick the runner took what the partner picks up from them, or after them; -1 when they didn't have it last.
+	std::int32_t brought_by_runner( const replay_demo_t& demo, const partner_held_t& held ) noexcept;
 
 	// the spans the demo's player held something, in pickup order.
 	void held_from( const std::vector< demos::carried_t >& carried, std::vector< partner_held_t >& held );
@@ -164,9 +175,9 @@ namespace p2sr::recorded_partner {
 	// the player's eye, one place for each of the player's moments in hand.
 	void guess_held_path( const std::vector< demos::demo_moment_t >& moments, demos::carried_t& carried );
 
-	// where an object the run's player at then held at object is held by a
-	// player at to: the same distance from its eye, along its view.
-	vector_t held_in_front( const path_t& then, const vector_t& object, const path_t& to ) noexcept;
+	// where the game holds an object for a player: along their view, as far from the eye as the run held it up to a tick.
+	vector_t held_in_front( const replay_demo_t& demo, const partner_held_t& held, std::int32_t tick,
+	                        const path_t& player ) noexcept;
 
 	// leaves the strikes, by tick, whose beam end was on what the run held then: what that object turned on
 	// happened on its laser's thinks.

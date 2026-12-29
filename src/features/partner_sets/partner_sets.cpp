@@ -385,7 +385,7 @@ namespace p2sr::partner_sets {
 		file.m_user_data         = m_sources.m_user_data;
 		file.m_files.m_path      = base + segment.m_blue;
 		file.m_files.m_other     = base + segment.m_orange;
-		file.m_files.m_game_root = m_sources.m_game_root;
+		file.m_files.m_game_root = m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ };
 		file.m_files.m_ticks     = segment.m_ticks;
 		file.m_robots.m_both     = true;
 

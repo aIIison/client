@@ -171,7 +171,7 @@ namespace p2sr::tests {
 
 		void build( ) {
 			for( const demos::track_moment_t& one : m_partner.m_moments )
-				m_demo.m_moments.push_back( { one.m_tick, one.m_position, { }, { }, 0u, 0u, one.m_tick } );
+				m_demo.m_moments.push_back( { one.m_tick, one.m_position, { }, one.m_angles, 0u, 0u, one.m_tick } );
 
 			m_demo.m_last_server = m_demo.m_moments.back( ).m_tick;
 			build_body( m_demo, m_partner, &m_runner );

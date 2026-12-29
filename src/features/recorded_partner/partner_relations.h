@@ -77,6 +77,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_landing;
 		// a keep's of portals: the runner's trips through them up to b; 0 for the rest.
 		std::int32_t m_uses;
+		// a ready's: how many ticks the runner may be late for it.
+		std::int32_t m_slack;
 	};
 
 	// the last tick of the track a tie may hold the partner on.

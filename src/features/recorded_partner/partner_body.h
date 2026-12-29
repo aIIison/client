@@ -182,8 +182,8 @@ namespace p2sr::recorded_partner {
 		                   sweep_t& out );
 		// some robot's two live portals do the recorded pair's job.
 		bool ( *m_pair_serves )( void* context, const demos::gate_t& entry, const demos::gate_t& exit );
-		// the portals the recorded stretch came out of are served, its projector is on.
-		bool ( *m_carrier_serves )( void* context, const demos::carrier_use_t& use );
+		// the portals the recorded stretch came out of at a tick of the track are served, its projector is on.
+		bool ( *m_carrier_serves )( void* context, const demos::carrier_use_t& use, std::int32_t tick );
 		// our door or moving part is as the recorded change left it, as the
 		// run's partner went past it, and has been for age ticks.
 		bool ( *m_gate_open )( void* context, const demos::gate_change_t& state, std::int32_t age );

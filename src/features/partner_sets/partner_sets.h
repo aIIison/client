@@ -32,9 +32,11 @@ namespace p2sr::partner_sets {
 
 	struct sources_t {
 		std::string               m_user_data;
-		std::string               m_game_root;
 		std::vector< segment_t >  m_segments;
 		std::vector< download_t > m_downloads;
+
+		// the folder holding bin, for the maps' own files. asked as a level is read: the client starts before the engine.
+		std::string ( *m_game_root )( ){ };
 
 		// tests answer the requests themselves.
 		run_demos::transport_fn_t m_transport{ };

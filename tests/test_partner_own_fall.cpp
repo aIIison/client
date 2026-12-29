@@ -378,7 +378,7 @@ namespace p2sr::tests {
 		// a portal of theirs that was there in the meantime counts too, but not that they stand on it.
 		bool test_way_links( ) {
 			replay_demo_t demo           = jump_run( );
-			link_t        link           = link_at( link_kind_t::portal, link_side_t::wait, 685 );
+			link_t        link           = link_at( link_kind_t::portal, 685 );
 			link.m_gates[ 0 ]            = named( "orange portal 1", gate_kind_t::portal );
 			link.m_gates[ 0 ].m_position = { 0.0f, 2000.0f, 0.0f };
 			demo.m_links.push_back( link );
@@ -556,6 +556,38 @@ namespace p2sr::tests {
 			return expect_tick( trip_target( 1, true ), 650, "with its pair up it goes back to" ) &&
 			       expect( own < 630 && own >= 610, "it doesn't go back before the shot of its missing portal" ) &&
 			       expect_tick( trip_target( 2, false ), 650, "for the runner's pair it goes back to" );
+		}
+
+		// the run moves the portal its funnel comes out of under its ride: it rides on when ours moves a little later, and
+		// falls when ours stays.
+		bool test_ride_portal_moves( ) {
+			replay_demo_t demo = jump_run( );
+			demo.m_gates       = { pair_gate( "one", 1, 1, 610, 0.0f ), pair_gate( "two", 1, 2, 630, 1000.0f ),
+			                       pair_gate( "two", 1, 2, 665, 1200.0f ) };
+
+			demo.m_gates[ 1 ].m_close  = 665;
+			demo.m_gates[ 1 ].m_entity = 23;
+			demo.m_gates[ 2 ].m_entity = 23;
+
+			demo.m_carriers.push_back( { 655, 679, 1, demos::carrier_kind_t::funnel, 60, 61, 23 } );
+			demo.m_items.push_back( item_at( body_item_kind_t::funnel, 655, 678 ) );
+			demo.m_items[ 0 ].m_carrier = 0;
+
+			bool passed = true;
+
+			for( const bool moves : { true, false } ) {
+				fall_rig_t rig( demo );
+				rig.m_blocks = false;
+				rig.play( 1000, 1068 );
+
+				if( moves )
+					rig.m_entities[ 23 ].m_position.m_x = 1200.0f;
+
+				rig.play( 1069, 1078 );
+				passed &= expect( rig.fell( ) != moves, moves ? "it falls as its portal moves" : "it rides on nothing" );
+			}
+
+			return passed;
 		}
 
 		// it falls at a trip whose pair, a player's, isn't up. the run's runner walks along x, 20 a tick, ours is on it.
@@ -971,6 +1003,7 @@ namespace p2sr::tests {
 		    { "partner own fall target carry", test_target_carry },
 		    { "partner own fall leaves object", test_leaves_object },
 		    { "partner own fall target pair", test_target_pair },
+		    { "partner own fall ride portal moves", test_ride_portal_moves },
 		    { "partner own fall waits for late", test_waits_for_late },
 		    { "partner own fall gets up for runner", test_gets_up_for_runner },
 		    { "partner own fall target kept pair", test_target_kept_pair },
