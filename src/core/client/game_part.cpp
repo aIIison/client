@@ -130,7 +130,7 @@ namespace p2sr {
 		feature_flags_t& available = m_client->available( );
 
 		// their rows become available, and their failures join the install failures.
-		for( std::size_t index = 0; index < feature_count; ++index ) {
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			if( fixes_row( index ) )
 				available[ index ] = m_fixes.available( static_cast< feature_t >( index ) );
 		}
@@ -148,6 +148,10 @@ namespace p2sr {
 
 		available[ static_cast< std::size_t >( feature_t::viewsnaps ) ] = ready && divider;
 
+		// the ones that add themselves, which come out at the game's own shutdown too.
+		m_client->components( ).install( stage_t::first_frame );
+		m_client->events( ).add_listener< client_shutdown_event_t >( game_callback< &GamePart::game_quits >, m_client );
+
 		// every fix gets its row.
 		m_client->apply_enabled_state( );
 
@@ -163,9 +167,14 @@ namespace p2sr {
 		m_client->imports( ).keep_imported_binds( );
 	}
 
+	// the modules they patch are still loaded.
+	void GamePart::game_quits( const client_shutdown_event_t& ) {
+		m_client->components( ).remove( stage_t::first_frame );
+	}
+
 	// p2sr_performance (Fixes): every performance row at once, so the fixes are reapplied once.
 	void GamePart::set_performance( const feature_values_t& values ) {
-		for( std::size_t index = 0; index < feature_count; ++index ) {
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			if( !performance_row( index ) )
 				continue;
 

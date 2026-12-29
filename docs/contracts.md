@@ -75,6 +75,10 @@ any existing public member is a contract change.
 
 ## `core/feature_table.h`
 
+The rows of the features that don't bring their own yet. A new feature is a class derived from `Feature`
+(`core/feature.h`), which carries its row; `feature_rows( )` and `feature_count( )` have both kinds, the table's first.
+The table shrinks as features move, and no row is added to it any more.
+
 One row per switchable feature, like p2boost's `fix_table.h`:
 `enum class feature_t` plus `feature_table[]` with a `static_assert` that keeps them in sync.
 Each `feature_info_t` row holds the name (used by `p2sr_feature` and the settings), the default
@@ -99,10 +103,7 @@ The table already has a row for every feature the plan names: the client feature
 tools, p2boost's performance fixes (names, defaults, maxima and help copied from
 p2boost, `pending_approval` at first and `allowed` since verifiers approved them after #580) and the front-end trims. A task implements its rows; it
 doesn't rename them or change their run status, default or maximum: that needs a `contract`
-issue, and a run status change also needs the verifiers. **Appending** a new row (and its
-`feature_t` value) at the end of the table is allowed in a feature PR, like the `Client` edit
-below; say so in the PR. Two PRs that both append resolve the conflict by rebasing, never by
-reordering.
+issue, and a run status change also needs the verifiers.
 
 ## `core/events.h`
 
@@ -132,6 +133,7 @@ Typed game events. `event_t` lists them, and each has a plain payload struct nam
 | `client_shutdown` | none | the game quits: the client's `Shutdown` is about to run and the bridge's hooks come out right after; listeners (the fixes) take their own hooks out now. Internal, not in the mod API (#234) |
 | `coop_level_resume` | map, tick | in a coop session out of challenge mode, the first time in a level that `ss_force_primary_fullscreen` goes to 0 after `stop_transition_videos_fadeout` ran: where the rules start timing a coop level (#392). Host and guest. Not in the mod API |
 | `coop_level_transition` | map, tick | in a coop session out of challenge mode, `playvideo_end_level_transition` runs (once per level): where the rules stop timing a coop level (#392). Host and guest. Not in the mod API |
+| `server_tick` | tick | the server simulated a tick, before anything of the next one. Not on a coop guest. Not in the mod API |
 | `crouch_fly` | player, tick | a player starts to crouch fly: the game counts them as in a funnel's beam, but they are in none. Once per fly (triggers, #653). Not in the mod API |
 
 Players are 0 for the local player (or splitscreen slot 0) and 1 for the partner (or slot 1).

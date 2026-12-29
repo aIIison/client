@@ -57,7 +57,7 @@ namespace p2sr {
 		int complete_features( const char* line, CompletionLines::lines_t lines ) {
 			CompletionLines offered{ line, lines };
 
-			for( const feature_info_t& feature : feature_table )
+			for( const feature_info_t& feature : feature_rows( ) )
 				offered.offer( feature.m_name );
 
 			return offered.count( );

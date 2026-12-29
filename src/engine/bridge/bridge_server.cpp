@@ -67,8 +67,7 @@ namespace p2sr {
 		if( !m_start_hold.held( ) )
 			sample_timer( tick );
 
-		if( m_tick_listener )
-			m_tick_listener( m_tick_context, tick );
+		m_events->dispatch( server_tick_event_t{ tick } );
 	}
 
 	void EngineBridge::sample_timer( std::int32_t tick ) {

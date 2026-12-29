@@ -43,7 +43,7 @@ namespace p2sr {
 
 		// switching off: remember every row, unless they are off already.
 		if( !on && !m_performance_off ) {
-			for( std::size_t index = 0; index < feature_count; ++index )
+			for( std::size_t index = 0; index < feature_count( ); ++index )
 				m_performance_saved[ index ] = client.feature( static_cast< feature_t >( index ) );
 
 			m_performance_off = true;
@@ -65,7 +65,7 @@ namespace p2sr {
 	bool Fixes::any_performance( ) const {
 		const Client& client = *m_host.m_client;
 
-		for( std::size_t index = 0; index < feature_count; ++index ) {
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			const auto which = static_cast< feature_t >( index );
 			if( !performance_row( index ) || !client.feature_active( which ) )
 				continue;

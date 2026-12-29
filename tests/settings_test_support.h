@@ -31,10 +31,10 @@ namespace p2sr::tests {
 	// the client FeatureSettings feeds: each row's value, and its state as
 	// the run stamp records it (client_engine.cpp's stamp state).
 	struct fake_client_t {
-		std::array< int, feature_count > m_values{ };
-		run_mode_t                       m_mode{ run_mode_t::run };
-		int                              m_applied{ };
-		const char*                      m_locked{ "" };  // the tool row that can't be used here
+		std::array< int, max_features > m_values{ };
+		run_mode_t                      m_mode{ run_mode_t::run };
+		int                             m_applied{ };
+		const char*                     m_locked{ "" };  // the tool row that can't be used here
 
 		static void apply( void* context, feature_t which, int value, bool ) {
 			auto& client                                           = *static_cast< fake_client_t* >( context );

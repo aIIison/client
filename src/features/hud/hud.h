@@ -26,6 +26,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // the in-run HUD: the client's own elements, fed from the game state, the frame times, the timer, the attempt stats and
 // the net channel. where they sit and what shows is the registry's (hud_registry.h). game thread only; the frame path
@@ -79,14 +80,6 @@ namespace p2sr::hud {
 	// gold-flash animation's length (components.rcss), after which the
 	// class goes so the next gold plays it again.
 	inline constexpr double gold_flash_seconds{ 1.2 };
-
-	// the speed the element shows: horizontal and vertical in units per
-	// second, rounded, and the meter's fill in percent of full (the speed
-	// element's "Meter full at", meter_speed by default).
-	inline constexpr float meter_speed{ 500.0f };
-	void                   speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical,
-	                                     std::int32_t& fill, float full = meter_speed ) noexcept;
-	std::int32_t           meter_fill( double speed, float full ) noexcept;
 
 	// a time or delta as the timer formats it ("1:02.37", "-0.04") cut to
 	// decimals places ("1:02.3", "-0.0"); text without a '.' stays as it is.
@@ -186,6 +179,15 @@ namespace p2sr::hud {
 		workshop::map_names_t m_names{ };
 	};
 
+	class HudElementBase;
+
+	// a frame as an element of its own gets it.
+	struct hud_frame_t {
+		const game_state_t& m_state;
+		player_state_t      m_player;  // whose values show: a demo's own player while one plays
+		double              m_clock;   // seconds the HUD has run
+	};
+
 	class Hud {
 	public:
 		static constexpr const char* model_name{ "hud" };
@@ -227,6 +229,10 @@ namespace p2sr::hud {
 		HudRegistry& registry( ) noexcept {
 			return m_registry;
 		}
+
+		// an element of its own (hud_element.h) comes and goes: from then on it gets the HUD's frames.
+		bool join( HudElementBase& element, const hud_element_t& info, const layout_t& placed_before );
+		void leave( HudElementBase& element, const char* id );
 
 		// the layout the mode uses (choose_layout), picked again on a mode
 		// change and when the map's challenge mode flag changes. the HUD
@@ -270,8 +276,9 @@ namespace p2sr::hud {
 			return m_sum_of_best;
 		}
 
-		std::int32_t speed( ) const noexcept {
-			return m_speed;
+		// the velocity of the player whose values show, as of the last frame shown.
+		const vector_t& velocity( ) const noexcept {
+			return m_readings[ 2 ];
 		}
 
 		// the inputs element's keys: forward, left, back, right, jump, duck, primary, secondary, use.
@@ -343,7 +350,7 @@ namespace p2sr::hud {
 		// the client's elements, in the order they are added: the readouts (position, angles, velocity), the
 		// performance overlay, the practice-only movement stats (jump stats, strafe sync), then the coop connection,
 		// last.
-		static constexpr std::size_t element_count{ 12 };
+		static constexpr std::size_t element_count{ 11 };
 
 		// the coop connection element's id: held hidden outside coop.
 		static constexpr const char* connection_id{ "coop_connection" };
@@ -389,6 +396,7 @@ namespace p2sr::hud {
 		void follow_challenge_mode( const game_state_t& state );
 		bool show_in_level( const game_state_t& state );
 		void update_partner_robot( const game_state_t& state );
+		void update_joined( const game_state_t& state );
 
 		// the player whose values show: during a demo its recording player, nobody when that isn't known.
 		player_state_t shown_player( const game_state_t& state ) const;
@@ -453,12 +461,6 @@ namespace p2sr::hud {
 		void show_status( );
 		void update_status( const game_state_t& state );
 
-		// hud_speed.cpp
-		void bind_speed( model_binder_t& bind );
-		void bind_speed_widths( model_binder_t& bind );
-		void speed_options_changed( const option_values_t& before, const option_values_t& view );
-		void update_speed( const vector_t& velocity, bool known_changed );
-
 		// hud_inputs.cpp
 		void bind_inputs( model_binder_t& bind );
 		void move_inputs_hold( Config& config );
@@ -521,6 +523,9 @@ namespace p2sr::hud {
 
 		hud_sources_t m_sources{ };
 		HudRegistry   m_registry;
+
+		std::vector< HudElementBase* > m_joined;  // the elements of their own
+
 		setting_id_t  m_scale{ invalid_setting };  // the size of all of it
 		layout_id_t   m_layout{ layout_id_t::fullgame };
 		ui_model_t    m_model{ invalid_model };
@@ -581,20 +586,9 @@ namespace p2sr::hud {
 		std::array< split_row_t, max_splits > m_splits{ };
 		std::size_t                           m_split_count{ };
 
-		// speed, and whether its element showed at the last frame (else the
-		// next pushes all of it).
-		std::int32_t m_speed{ };
-		std::int32_t m_horizontal{ };
-		std::int32_t m_vertical{ };
-		std::int32_t m_fill{ };
-		bool         m_speed_live{ };
-
-		// the speed's numbers' widths: total, horizontal, vertical; and the
-		// next of every value's narrowings due (0 for none), worked out again
-		// only after a value's text changed.
-		std::array< fit_t, 3 > m_speed_fits{ };
-		double                 m_narrow_at{ };
-		bool                   m_widths_moved{ };
+		// the next of every value's narrowings due (0 for none), worked out again only after a value's text changed.
+		double m_narrow_at{ };
+		bool   m_widths_moved{ };
 
 		// inputs: forward, left, back, right, jump, duck, primary, secondary.
 		// the clock is the frame times added up since install.

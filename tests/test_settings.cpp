@@ -4,6 +4,7 @@
 #include "game_options/cvar_rows.h"
 #include "game_options/remembered_cvar.h"
 #include "latency_rows.h"
+#include "run/ghost.h"
 #include "settings/feature_settings.h"
 #include "settings/menu_sounds.h"
 #include "settings/row_conditions.h"
@@ -133,12 +134,12 @@ namespace p2sr::tests {
 		bool test_effective_values( ) {
 			const exception_t coop{ { only_in::coop, {} }, 1.0 };
 			const exception_t fast{ { only_in::challenge_mode, {} }, 250.0 };
-			const bool        toggle = effective_value( feature_t::pb_ghost, 0, nullptr, hold_t::none ) == 0 &&
-			                    effective_value( feature_t::pb_ghost, 0, &coop, hold_t::none ) == 1;
+			const bool        toggle = effective_value( ghost::Ghost::which( ), 0, nullptr, hold_t::none ) == 0 &&
+			                    effective_value( ghost::Ghost::which( ), 0, &coop, hold_t::none ) == 1;
 			const bool number = effective_value( feature_t::partner_view_fps, 500, &fast, hold_t::none ) == 250 &&
 			                    effective_value( feature_t::partner_view_fps, 500, nullptr, hold_t::none ) == 500;
-			const bool held = effective_value( feature_t::pb_ghost, 0, nullptr, hold_t::on ) == 1 &&
-			                  effective_value( feature_t::pb_ghost, 1, &coop, hold_t::off ) == 0;
+			const bool held = effective_value( ghost::Ghost::which( ), 0, nullptr, hold_t::on ) == 1 &&
+			                  effective_value( ghost::Ghost::which( ), 1, &coop, hold_t::off ) == 0;
 
 			// held on, a practice-only row is still off in Run mode.
 			const int  noclip = effective_value( feature_t::noclip, 0, nullptr, hold_t::on );
@@ -288,8 +289,8 @@ namespace p2sr::tests {
 
 			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
 			char note[ 160 ]{ };
-			if( !( client.value( feature_t::pb_ghost ) == 0 &&
-			       stamp_is( client, feature_t::pb_ghost, "0 off allowed" ) &&
+			if( !( client.value( ghost::Ghost::which( ) ) == 0 &&
+			       stamp_is( client, ghost::Ghost::which( ), "0 off allowed" ) &&
 			       !rows.row_state( ghost, note, sizeof( note ) ) && note[ 0 ] == '\0' ) )
 				return false;
 
@@ -307,8 +308,8 @@ namespace p2sr::tests {
 			       rows.acting( ghost ) == 1.0 ) )
 				return false;
 
-			if( !( client.value( feature_t::pb_ghost ) == 1 && !config.toggle( ghost ) &&
-			       stamp_is( client, feature_t::pb_ghost, "1 active allowed" ) &&
+			if( !( client.value( ghost::Ghost::which( ) ) == 1 && !config.toggle( ghost ) &&
+			       stamp_is( client, ghost::Ghost::which( ), "1 active allowed" ) &&
 			       !rows.row_state( ghost, note, sizeof( note ) ) && text_is( note, "Coop here: On" ) ) )
 				return false;
 
@@ -322,16 +323,16 @@ namespace p2sr::tests {
 			       rows.acting( rate ) == 500.0 ) )
 				return false;
 
-			if( !( client.value( feature_t::partner_view_fps ) == 500 && client.value( feature_t::pb_ghost ) == 1 ) )
+			if( !( client.value( feature_t::partner_view_fps ) == 500 && client.value( ghost::Ghost::which( ) ) == 1 ) )
 				return false;
 
 			// set elsewhere (p2sr_feature): the row's own value is saved, the exception still counts.
-			if( !( rows.set( feature_t::pb_ghost, 0 ) && client.value( feature_t::pb_ghost ) == 1 &&
+			if( !( rows.set( ghost::Ghost::which( ), 0 ) && client.value( ghost::Ghost::which( ) ) == 1 &&
 			       config.saved( ghost ) == 0.0 ) )
 				return false;
 
 			// none again: the entry goes and the row is its own.
-			if( !( rows.set_places( ghost, { } ) && client.value( feature_t::pb_ghost ) == 0 &&
+			if( !( rows.set_places( ghost, { } ) && client.value( ghost::Ghost::which( ) ) == 0 &&
 			       config.variant_count( ghost ) == 0 && config.variant( rate, 0, variant ) &&
 			       text_is( variant.m_place, "mp_coop_doors" ) && variant.m_value == 250.0 ) )
 				return false;
@@ -367,7 +368,7 @@ namespace p2sr::tests {
 			FeatureSettings rows;
 			bool            passed = rows.install( config, client.sources( ) );
 			const auto      rate   = config.find( "feature_partner_view_fps" );
-			passed                 = passed && config.set_integer( rate, 500 ) && client.value( feature_t::pb_ghost ) == 0;
+			passed                 = passed && config.set_integer( rate, 500 ) && client.value( ghost::Ghost::which( ) ) == 0;
 
 			// follow the player, then refuse what can't be kept.
 			passed = passed && places_follow( client, config, rows ) && places_checked( config, rows );
@@ -407,7 +408,7 @@ namespace p2sr::tests {
 			passed = passed && text_is( config.text( only ), "" ) && !config.saved( late ) &&
 			         rows.places( late ).size( ) == 1 && rows.places( late )[ 0 ].m_place.m_where == only_in::coop;
 			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_doors" );
-			passed = passed && client.value( feature_t::pb_ghost ) == 1 && client.value( feature_t::partner_view_fps ) == 500 &&
+			passed = passed && client.value( ghost::Ghost::which( ) ) == 1 && client.value( feature_t::partner_view_fps ) == 500 &&
 			         config.toggle( late );
 			rows.remove( );
 
@@ -540,19 +541,19 @@ namespace p2sr::tests {
 			passed                 = passed && !config.toggle( ghost ) && config.toggle( hud );
 
 			// a held bind stands over the saved value.
-			passed = passed && rows.hold( ghost, hold_t::on ) && client.value( feature_t::pb_ghost ) == 1 &&
+			passed = passed && rows.hold( ghost, hold_t::on ) && client.value( ghost::Ghost::which( ) ) == 1 &&
 			         !config.toggle( ghost ) && rows.hold( ghost, hold_t::none ) &&
-			         client.value( feature_t::pb_ghost ) == 0;
+			         client.value( ghost::Ghost::which( ) ) == 0;
 			passed = passed && rows.hold( hud, hold_t::off ) && client.value( feature_t::hud ) == 0 && config.toggle( hud ) &&
 			         rows.hold( hud, hold_t::none ) && client.value( feature_t::hud ) == 1;
 
 			// held on where its exception doesn't hold: the hold wins.
 			passed = passed && rows.set_places( ghost, one_place( only_in::coop, 1.0 ) );
 			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
-			passed = passed && client.value( feature_t::pb_ghost ) == 0 && rows.hold( ghost, hold_t::on ) &&
-			         client.value( feature_t::pb_ghost ) == 1 && rows.hold( hud, hold_t::off );
+			passed = passed && client.value( ghost::Ghost::which( ) ) == 0 && rows.hold( ghost, hold_t::on ) &&
+			         client.value( ghost::Ghost::which( ) ) == 1 && rows.hold( hud, hold_t::off );
 			rows.release_holds( );
-			passed = passed && client.value( feature_t::pb_ghost ) == 0 && client.value( feature_t::hud ) == 1;
+			passed = passed && client.value( ghost::Ghost::which( ) ) == 0 && client.value( feature_t::hud ) == 1;
 
 			// a number row has no hold.
 			passed = passed && !rows.hold( config.find( "feature_partner_view_fps" ), hold_t::on ) &&
@@ -840,10 +841,10 @@ namespace p2sr::tests {
 			                              "re-probe", "occluder", "projected-light", "buckets" };
 
 			// no Performance or Fixes description is cut off or names engine internals.
-			for( std::size_t index = 0; index < feature_count; ++index ) {
-				const feature_group_t group = feature_table[ index ].m_group;
+			for( std::size_t index = 0; index < feature_count( ); ++index ) {
+				const feature_group_t group = feature_rows( )[ index ].m_group;
 				const setting_id_t    id =
-				    config.find( ( std::string( "feature_" ) + feature_table[ index ].m_name ).c_str( ) );
+				    config.find( ( std::string( "feature_" ) + feature_rows( )[ index ].m_name ).c_str( ) );
 
 				const setting_info_t* info = config.info( id );
 				if( !info || ( group != feature_group_t::performance && std::strcmp( info->m_section, "Fixes" ) != 0 ) )
@@ -853,7 +854,7 @@ namespace p2sr::tests {
 
 				for( const char* word : internal ) {
 					if( std::strstr( info->m_description, word ) ) {
-						std::printf( "\n  %s says %s\n", feature_table[ index ].m_name, word );
+						std::printf( "\n  %s says %s\n", feature_rows( )[ index ].m_name, word );
 						passed = false;
 					}
 				}

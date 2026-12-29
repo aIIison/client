@@ -1,9 +1,7 @@
 #pragma once
 
 #include "config.h"
-#include "events.h"
-#include "ui.h"
-#include "ui_bind.h"
+#include "menus/screen.h"
 
 #include <array>
 #include <cstddef>
@@ -11,8 +9,8 @@
 #include <string>
 
 // the runner checklist: what a runner brings along at the first start, a line each. Enter does the picked line, Down
-// skips it, and a line that is done gets a tick and hands on to the next open one. what the lines do is the client's
-// (menus_checklist.cpp). game thread only.
+// skips it, and a line that is done gets a tick and hands on to the next open one. what the lines say and do is in
+// checklist_lines.cpp. game thread only.
 namespace p2sr::menu {
 	enum class checklist_step_t : std::int32_t {
 		board_times,  // comes by itself
@@ -47,11 +45,8 @@ namespace p2sr::menu {
 		char         m_button[ 16 ];
 	};
 
-	class RunnerChecklist {
+	class RunnerChecklist : public Screen< RunnerChecklist > {
 	public:
-		static constexpr const char* screen_id = "checklist";
-		static constexpr const char* document  = "screens/checklist/checklist.rml";
-
 		// the state that remembers it was shown. its name is from the import offer it replaced: who answered that one
 		// isn't asked again.
 		static constexpr const char* shown_setting = "menu.import_offered";
@@ -59,34 +54,13 @@ namespace p2sr::menu {
 		// how often the lines are asked how they stand, while it shows.
 		static constexpr float refresh_seconds{ 0.25f };
 
-		struct sources_t {
-			Ui*     m_ui{ };
-			Config* m_config{ };  // the speedrun.com name, and whether it was shown
-			Events* m_events{ };  // null: the lines stay as they were when it opened
+		RunnerChecklist( );
 
-			checklist_state_t ( *m_state )( void* context, checklist_step_t step ){ };
-			void ( *m_act )( void* context, checklist_step_t step ){ };
+		void install( ) override;
 
-			// the keys Restart is on, "" for none.
-			std::string ( *m_restart_keys )( void* context ){ };
-			void* m_context{ };
-		};
-
-		RunnerChecklist( ) = default;
-		~RunnerChecklist( );
-		RunnerChecklist( const RunnerChecklist& )            = delete;
-		RunnerChecklist& operator=( const RunnerChecklist& ) = delete;
-
-		bool install( const sources_t& sources );
-		void remove( );
-
-		// opens at the first line from that place on that isn't done, and remembers that it was shown.
-		bool open( std::size_t from = 0 );
-		void close( );
-
-		bool showing( ) const noexcept {
-			return m_open;
-		}
+		// opens it the way a first start does: over the main menu once that is all there. the boards' own first import
+		// can take minutes, so it doesn't wait for that.
+		void open_with_menu( );
 
 		// it was shown on this config before.
 		bool shown_before( ) const noexcept;
@@ -116,27 +90,42 @@ namespace p2sr::menu {
 			return m_picked;
 		}
 
+	protected:
+		// what the client says and does (checklist_lines.cpp); tests answer themselves.
+		virtual void              add_settings_row( );
+		virtual bool              opens_by_itself( ) const;
+		virtual void              look_for_setup( );
+		virtual checklist_state_t state_of( checklist_step_t step );
+		virtual void              act( checklist_step_t step );
+		virtual std::string       restart_keys( ) const;
+
 	private:
-		bool bind_model( );
-		void frame( const frame_event_t& event );
-		void publish( );
+		void bind_values( model_binder_t& bind ) override;
+		void prepare( bool again ) override;
+		void frame( const frame_event_t& event ) override;
+		void open_first( const frame_event_t& event );
+		void show_lines( );
 
 		bool        pressable( std::size_t index ) const noexcept;
 		std::size_t next_open( std::size_t from ) const noexcept;
 		void        read_lines( );
 		void        move( std::int32_t step );
 
-		sources_t    m_sources{ };
-		ui_model_t   m_model{ invalid_model };
-		setting_id_t m_shown{ invalid_setting };
-		bool         m_installed{ };
-		bool         m_open{ };
-		float        m_age{ };  // seconds since the last refresh
+		// checklist_lines.cpp
+		void              open_from_settings( std::int32_t button );
+		checklist_state_t board_times( ) const;
+		checklist_state_t auto_submit( ) const;
+		checklist_state_t speedrun_name( ) const;
+		void              set_up_auto_submit( );
 
-		// bound values.
+		setting_id_t m_shown{ invalid_setting };
+		bool         m_hud_seen{ };  // its HUD line opened the layout editor
+		float        m_age{ };       // seconds since the last refresh
+
+		// what its document shows.
 		std::array< checklist_line_t, checklist_step_count > m_lines{ };
 		std::size_t                                          m_line_count{ checklist_step_count };
-		std::size_t                                          m_picked{ checklist_step_count };
+		std::size_t                                          m_picked{ };
 		bool                                                 m_finished{ };  // Done is picked
 		bool                                                 m_typing{ };    // the name's field takes the keys
 		char                                                 m_name[ 64 ]{ };

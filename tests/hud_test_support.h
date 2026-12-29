@@ -1,5 +1,6 @@
 #pragma once
 
+#include "components.h"
 #include "config.h"
 #include "bridge/coop_logic.h"
 #include "events.h"
@@ -7,6 +8,7 @@
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "hud/hud_layout.h"
+#include "hud/hud_speed.h"
 #include "test_support.h"
 #include "triggers/triggers.h"
 #include "ui.h"
@@ -14,7 +16,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
+#include <vector>
 
 namespace p2sr::tests {
 
@@ -46,6 +50,24 @@ namespace p2sr::tests {
 
 		return hud::format_setting( registry.placement( index, layout ), registry.options( index ),
 		                            registry.values( index, layout ) );
+	}
+
+	// a HUD with every element of its own in it (hud_element.h), which leave before the HUD goes.
+	struct joined_elements_t {
+		joined_elements_t( Ui& ui, hud::Hud& hud, const hud::hud_sources_t& sources ) : m_all_in( hud.install( sources ) ) {
+			for( const std::unique_ptr< Component >& component : m_components ) {
+				if( hud::HudElementBase* const element = component->as_hud_element( ) )
+					m_all_in = element->join( ui, hud ) && m_all_in;
+			}
+		}
+
+		std::vector< std::unique_ptr< Component > > m_components{ make_components( ) };
+		bool                                        m_all_in;
+	};
+
+	// the speed the HUD works with.
+	inline std::int32_t shown_speed( const hud::Hud& hud ) {
+		return hud::speed_of( hud.velocity( ) ).m_total;
 	}
 
 	// every element in every layout, and the layouts' names, to tell whether anything changed.
@@ -106,9 +128,11 @@ namespace p2sr::tests {
 		hud::Hud       m_hud;
 		hud::HudEditor m_editor;
 		measured_t     m_measured;
-		game_state_t   m_state{ };
-		std::uint32_t  m_closed{ };
-		bool           m_saved{ };
+
+		hud::SpeedElement m_speed;  // an element of its own
+		game_state_t      m_state{ };
+		std::uint32_t     m_closed{ };
+		bool              m_saved{ };
 
 		// the coop connection the engine would read, and how often it was read.
 		coop_connection_t m_connection{ };
@@ -131,6 +155,7 @@ namespace p2sr::tests {
 
 		~editor_rig_t( ) {
 			m_editor.remove( );
+			m_speed.remove( );
 			m_hud.remove( );
 		}
 
@@ -148,7 +173,8 @@ namespace p2sr::tests {
 			sources.m_view_offset         = &editor_rig_t::read_view_offset;
 			sources.m_view_offset_context = this;
 
-			if( !m_hud.install( sources ) || !m_editor.install( { &m_ui, &m_events, &m_hud, nullptr } ) )
+			if( !m_hud.install( sources ) || !m_speed.join( m_ui, m_hud ) ||
+			    !m_editor.install( { &m_ui, &m_events, &m_hud, nullptr } ) )
 				return false;
 
 			// a mod's element joins like the mod loader adds it, in a

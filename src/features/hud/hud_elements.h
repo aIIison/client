@@ -22,9 +22,8 @@ namespace p2sr::hud {
 	inline constexpr std::size_t timer_element{ 0 };
 	inline constexpr std::size_t status_element{ 1 };
 	inline constexpr std::size_t inputs_element{ 2 };
-	inline constexpr std::size_t speed_element{ 3 };
-	inline constexpr std::size_t attempt_element{ 4 };
-	inline constexpr std::size_t first_readout{ 5 };  // position, angles, velocity: Hud::readout_count
+	inline constexpr std::size_t attempt_element{ 3 };
+	inline constexpr std::size_t first_readout{ 4 };  // position, angles, velocity: Hud::readout_count
 	inline constexpr std::size_t performance_element{ first_readout + Hud::readout_count };
 	inline constexpr std::size_t jump_element{ performance_element + 1 };
 	inline constexpr std::size_t sync_element{ jump_element + 1 };
@@ -35,7 +34,6 @@ namespace p2sr::hud {
 	extern const option_table_t timer_options;
 	extern const option_table_t status_options;
 	extern const option_table_t inputs_options;
-	extern const option_table_t speed_options;
 	extern const option_table_t attempt_options;
 	extern const option_table_t position_options;
 	extern const option_table_t angles_options;
@@ -44,21 +42,6 @@ namespace p2sr::hud {
 	extern const option_table_t jump_options;
 	extern const option_table_t sync_options;
 	extern const option_table_t connection_options;
-
-	// a toggle that is on by default, and one that is off.
-	constexpr option_t on( const char* id, const char* label ) noexcept {
-		return { id, label, option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr };
-	}
-
-	constexpr option_t off( const char* id, const char* label ) noexcept {
-		return { id, label, option_type_t::toggle, 0, 0, 1, 0, nullptr, 0, nullptr, nullptr };
-	}
-
-	// an option that says how the element looks, next to the common ones.
-	constexpr option_t in_look( option_t option ) noexcept {
-		option.m_group = look_group;
-		return option;
-	}
 
 	// how an element of numbers shows: its title, their labels, and a column or one line.
 	inline constexpr setting_choice_t readout_layout_choices[]{ { "column", "Column" }, { "row", "Row" } };

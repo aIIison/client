@@ -611,7 +611,7 @@ namespace p2sr::tests {
 			buttons.command( 0, jump, false, "112" );
 			events.dispatch( cm_timer_start_event_t{ 1000 } );
 			guest_frame( events, buttons, state, 1001 );
-			const bool moving = hud.speed( ) == 500 && hud.key( 0 ) && hud.key( hud::Hud::key_jump ) &&
+			const bool moving = shown_speed( hud ) == 500 && hud.key( 0 ) && hud.key( hud::Hud::key_jump ) &&
 			                    timer.state( ) == timer::timer_state_t::running;
 
 			// the networked position reaches the Entry zone at 1.92.
@@ -630,7 +630,7 @@ namespace p2sr::tests {
 				std::printf(
 				    "  shown=%d moving=%d before=%d split=%d finished=%d time=%s delta=%s comparison=%s speed=%d\n",
 				    shown, moving, before, split, finished, hud.time_text( ), hud.delta_text( ), hud.comparison_text( ),
-				    hud.speed( ) );
+				    shown_speed( hud ) );
 
 			hud.remove( );
 			timer.remove( );

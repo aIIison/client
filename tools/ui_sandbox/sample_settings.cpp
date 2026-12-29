@@ -7,6 +7,7 @@
 #include "game_options/cvar_rows.h"
 #include "latency_rows.h"
 #include "recorded_partner/recorded_partner.h"
+#include "run/route_line.h"
 #include "viewsnaps/viewsnaps.h"
 #include "viewsnaps/viewsnaps_base.h"
 
@@ -385,7 +386,7 @@ namespace p2sr::sandbox {
 
 		// as core/client/settings_part.cpp's row_need says it.
 		const char* feature_need( void*, feature_t which ) {
-			if( which == feature_t::route_line && !sample_challenge_mode )
+			if( which == route_line::RouteLine::which( ) && !sample_challenge_mode )
 				return "The route line needs challenge mode";
 
 			return sample_no_savestates && which == feature_t::savestates

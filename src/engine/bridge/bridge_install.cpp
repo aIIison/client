@@ -30,6 +30,7 @@ namespace p2sr {
 			case event_t::portal_placed:
 			case event_t::cm_flags:
 			case event_t::crouch_fly:
+			case event_t::server_tick:
 				return true;
 
 			default:
@@ -393,6 +394,7 @@ namespace p2sr {
 		}
 
 		set_hooked( event_t::player_spawn );
+		set_hooked( event_t::server_tick );
 
 		// each of the rest reports its own problem and leaves the others on.
 		hook_level_init( *game_dll );

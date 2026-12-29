@@ -1,10 +1,7 @@
-#include "callback.h"
-#include "feature_table.h"
 #include "practice/button_stick.h"
 #include "tests.h"
 
 #include <cstdint>
-#include <cstring>
 #include <vector>
 
 namespace p2sr::tests {
@@ -18,37 +15,21 @@ namespace p2sr::tests {
 		constexpr std::int32_t button{ 90 };
 
 		// Team Retrieval's floor button and who plays there.
-		struct fake_level_t {
-			run_mode_t     m_mode{ run_mode_t::practice };
-			coop_partner_t m_partner{ coop_partner_t::splitscreen };
-			std::int32_t   m_recorded{ -1 };
-			bool           m_run_plays{ };
+		struct fake_level_t : ButtonStick {
+			bool m_plays_orange{ true };
 
 			// what is on the button, and the taps it got: always as the orange player.
 			std::vector< std::int32_t > m_on;
 			std::int32_t                m_reads{ };
 			std::int32_t                m_taps{ };
 
-			ButtonStick  m_stick;
 			std::int32_t m_tick{ 100 };
 
-			bool active( ) const {
-				return feature_active( feature_t::button_stick, 1, true, m_mode );
+			bool plays_orange( ) const override {
+				return m_plays_orange;
 			}
 
-			coop_partner_t partner( ) const {
-				return m_partner;
-			}
-
-			std::int32_t recorded( ) const {
-				return m_recorded;
-			}
-
-			bool run_plays( ) const {
-				return m_run_plays;
-			}
-
-			bool floor_button( std::int32_t index, floor_button_t& found ) {
+			bool read_button( std::int32_t index, floor_button_t& found ) override {
 				++m_reads;
 				if( index != button )
 					return false;
@@ -57,29 +38,16 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			bool tap( std::int32_t index, std::int32_t player ) {
-				m_taps += index == button && player == 1 ? 1 : 100;
+			bool press_and_release( std::int32_t index ) override {
+				m_taps += index == button ? 1 : 100;
 				return true;
-			}
-
-			fake_level_t( ) {
-				button_stick_sources_t sources{ };
-				sources.m_active    = member_callback< &fake_level_t::active >;
-				sources.m_partner   = member_callback< &fake_level_t::partner >;
-				sources.m_recorded  = member_callback< &fake_level_t::recorded >;
-				sources.m_run_plays = member_callback< &fake_level_t::run_plays >;
-				sources.m_button    = member_callback< &fake_level_t::floor_button >;
-				sources.m_tap       = member_callback< &fake_level_t::tap >;
-				sources.m_context   = this;
-
-				m_stick.install( sources );
 			}
 
 			// the next ticks, with that on the button.
 			void ticks( std::int32_t count, const std::vector< std::int32_t >& on ) {
 				m_on = on;
 				for( std::int32_t tick = 0; tick < count; ++tick )
-					m_stick.on_tick( m_tick++ );
+					on_tick( { m_tick++ } );
 			}
 
 			// a hop onto the free button and off it again: the taps it gave.
@@ -145,56 +113,53 @@ namespace p2sr::tests {
 			return level.hop( 1, { orange } ) == 1;
 		}
 
-		// nothing is even read in Run mode, online, in single player, and with a run that plays orange.
-		bool test_only_orange_in_practice( ) {
+		// nothing is even read while somebody else plays orange.
+		bool test_only_orange( ) {
 			fake_level_t level;
 
-			level.m_mode = run_mode_t::run;
-			if( level.hop( 1, { orange } ) != 0 )
-				return false;
-
-			level.m_mode = run_mode_t::practice;
-			for( const coop_partner_t partner :
-			     { coop_partner_t::none, coop_partner_t::unknown, coop_partner_t::stock, coop_partner_t::p2sr } ) {
-				level.m_partner = partner;
-				if( level.hop( 1, { orange } ) != 0 )
-					return false;
-			}
-
-			level.m_partner  = coop_partner_t::splitscreen;
-			level.m_recorded = 1;
-			if( level.hop( 1, { orange } ) != 0 )
-				return false;
-
-			level.m_recorded  = 0;
-			level.m_run_plays = true;
+			level.m_plays_orange = false;
 			if( level.hop( 1, { orange } ) != 0 || level.m_reads != 0 )
 				return false;
 
-			// with the partner on blue, and the takeover over, orange is the player's.
-			level.m_run_plays = false;
+			level.m_plays_orange = true;
 			return level.hop( 1, { orange } ) == 1;
+		}
+
+		// off, a feature hears nothing.
+		bool test_hears_when_on( ) {
+			Events       events;
+			fake_level_t level;
+
+			level.use( { &events } );
+			level.install( );
+
+			events.dispatch( server_tick_event_t{ 1 } );
+			const bool off = level.m_reads == 0;
+
+			level.switch_to( true );
+			events.dispatch( server_tick_event_t{ 2 } );
+
+			return off && level.m_reads > 0;
 		}
 
 		bool test_status( ) {
 			fake_level_t level;
-			char         text[ 80 ];
 
+			level.switch_to( true );
 			level.hop( 1, { orange } );
-			level.m_stick.status( text, sizeof( text ) );
-			if( std::strcmp( text, "watches 1 floor buttons, 1 sticks" ) != 0 )
+			if( level.status( ) != "button sticks: watches 1 floor buttons, 1 sticks" )
 				return false;
 
-			level.m_mode = run_mode_t::run;
-			level.m_stick.status( text, sizeof( text ) );
-			return std::strcmp( text, "nothing watched, 1 sticks" ) == 0;
+			level.switch_to( false );
+			return level.status( ) == "button sticks: nothing watched, 1 sticks";
 		}
 
 		constexpr test_t tests[]{
 		    { "button stick one tick", test_one_tick },
 		    { "button stick not alone", test_not_alone },
 		    { "button stick starts afresh", test_starts_afresh },
-		    { "button stick only orange in practice", test_only_orange_in_practice },
+		    { "button stick only orange", test_only_orange },
+		    { "button stick hears when on", test_hears_when_on },
 		    { "button stick status", test_status },
 		};
 	}

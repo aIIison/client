@@ -28,7 +28,7 @@ namespace p2sr::settings {
 
 		// a row that can't have them drops any an older file kept.
 		const feature_t which = feature_of( setting );
-		if( which != feature_t::count && !conditional_row( which ) ) {
+		if( which != no_feature && !conditional_row( which ) ) {
 			m_config->set_variants( setting, nullptr, 0 );
 			return;
 		}
@@ -103,7 +103,7 @@ namespace p2sr::settings {
 		if( setting == m_performance || group_index( setting ) != max_groups )
 			return false;
 
-		if( feature_of( setting ) != feature_t::count )
+		if( feature_of( setting ) != no_feature )
 			return false;
 
 		// a row the player can reach, whose value deletes nothing.
@@ -214,7 +214,7 @@ namespace p2sr::settings {
 
 	// every row's value where the player is now.
 	void FeatureSettings::reapply_rows( ) {
-		for( std::size_t index = 0; index < feature_count; ++index ) {
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			if( m_ids[ index ] != invalid_setting )
 				reapply( index );
 		}
@@ -277,7 +277,7 @@ namespace p2sr::settings {
 			return false;
 
 		const feature_t which = feature_of( setting );
-		return which != feature_t::count ? conditional_row( which ) : plain_row( setting );
+		return which != no_feature ? conditional_row( which ) : plain_row( setting );
 	}
 
 	std::vector< exception_t > FeatureSettings::places( setting_id_t setting ) const {
@@ -340,7 +340,7 @@ namespace p2sr::settings {
 		// what changed goes to the client.
 
 		const feature_t which = feature_of( setting );
-		if( which != feature_t::count )
+		if( which != no_feature )
 			reapply( static_cast< std::size_t >( which ) );
 		else
 			apply_plain( setting );

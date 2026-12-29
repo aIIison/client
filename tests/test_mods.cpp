@@ -41,9 +41,10 @@ namespace p2sr::tests {
 		static_assert( std::is_standard_layout_v< p2sr_frame_event_t > );
 
 		// the C mirrors use the client's numbering, so the loader converts by casting; a change to either
-		// side breaks the build here. client_shutdown, coop level timing and crouch_fly aren't mirrored.
+		// side breaks the build here. client_shutdown, coop level timing, crouch_fly and server_tick
+		// aren't mirrored.
 		static_assert( P2SR_EVENT_COUNT == static_cast< int >( event_t::client_shutdown ) &&
-		               event_count == P2SR_EVENT_COUNT + 4 );
+		               event_count == P2SR_EVENT_COUNT + 5 );
 		static_assert( P2SR_EVENT_MAP_LOADED == static_cast< int >( event_t::map_loaded ) );
 		static_assert( P2SR_EVENT_LEVEL_START == static_cast< int >( event_t::level_start ) );
 		static_assert( P2SR_EVENT_LEVEL_END == static_cast< int >( event_t::level_end ) );

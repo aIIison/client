@@ -77,7 +77,6 @@ namespace p2sr {
 		bool           m_reopen_menu{ };
 		bool           m_reopen_pause{ };
 		bool           m_reopen_settings{ };
-		bool           m_reopen_checklist{ };
 
 		// the custom crosshair and portal indicator, in place of the stock parts fixes/ hides.
 		crosshair::Crosshair m_crosshair;

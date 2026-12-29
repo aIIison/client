@@ -80,6 +80,7 @@ namespace p2sr {
 
 		// the performance fixes installed on the game thread, and p2sr_performance's switch of their rows.
 		void fixes_installed( );
+		void game_quits( const client_shutdown_event_t& event );
 		void set_performance( const feature_values_t& values );
 
 		// a hook reports what it couldn't do; p2sr_status lists it.

@@ -1,15 +1,16 @@
 #pragma once
 
 #include "events.h"
+#include "feature.h"
 #include "game_state.h"
 #include "run/ghost.h"
 #include "run/route.h"
 #include "ticks.h"
 #include "world/world_draw.h"
 
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 // the route line: a soft line near the floor shows where the run you compare against goes next, from where you are on
 // its way. the ghost has the run; the line starts at the player, not at the run's clock.
@@ -70,21 +71,20 @@ namespace p2sr::route_line {
 
 	// -- the feature --
 
-	class RouteLine {
+	// off: one branch a frame.
+	class RouteLine : public Feature< RouteLine > {
 	public:
-		RouteLine( ) = default;
-		~RouteLine( );
-		RouteLine( const RouteLine& )            = delete;
-		RouteLine& operator=( const RouteLine& ) = delete;
+		RouteLine( );
+		~RouteLine( ) override;
+
+		void        install( ) override;
+		void        remove( ) override;
+		void        follow( ) override;
+		std::string status( ) const override;
+		const char* waits_for( ) const override;
 
 		// draw is null without the UI: nothing is drawn then. false when there is no room for a listener.
 		bool install( Events& events, const ghost::Ghost& ghost, WorldDraw* draw );
-		void remove( );
-
-		// off: one branch a frame.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
 
 		// the place a savestate keeps, and back to it when one is loaded, after the timer. with another run by now, it
 		// is where that run was at the attempt's time.
@@ -112,7 +112,6 @@ namespace p2sr::route_line {
 		// whether there is a player to lead now; m_hidden says why not.
 		bool wanted( const game_state_t& state ) noexcept;
 
-		std::atomic_bool    m_enabled{ };
 		Events*             m_events{ };
 		const ghost::Ghost* m_ghost{ };
 		WorldDraw*          m_draw{ };

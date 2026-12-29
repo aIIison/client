@@ -1,6 +1,12 @@
 #include "run/ghost.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
+#include "client/game_part.h"
+#include "client/menus_part.h"
+#include "client/part_callbacks.h"
+#include "client/run_part.h"
 #include "cm_maps.h"
 #include "demo_files/demo_runner.h"
 #include "demos/demos.h"
@@ -24,10 +30,62 @@ namespace p2sr::ghost {
 		bool beats( std::int32_t ticks, std::int32_t best ) noexcept {
 			return best == no_time || ticks < best;
 		}
+
+		// the demo of the board run it races.
+		demo_state_t board_demo( void* client, const char* map, timer::comparison_t comparison, robot_t robot, char* path,
+		                         std::size_t size ) {
+			boards::Boards& boards = static_cast< Client* >( client )->menus( ).m_boards;
+
+			return RunPart::demo_state( boards.run_demo( map, comparison, robot, path, size ) );
+		}
+	}
+
+	Ghost::Ghost( ) : Feature{ "pb_ghost", "race the run your splits compare against" } {
+		row( "Challenge mode", "Ghost", "Races the run you compare against. A PB set while Ghost was off may have none." );
+		off_by_default( );
 	}
 
 	Ghost::~Ghost( ) {
 		remove( );
+	}
+
+	void Ghost::install( ) {
+		// without the timer there is no attempt to race.
+		if( !client( ).feature_available( feature_t::cm_timer ) ) {
+			fail( "it needs the CM timer, which couldn't start" );
+			return;
+		}
+
+		const GamePart& game = client( ).game( );
+		ghost_sources_t sources{ };
+		sources.m_context = &client( );
+
+		// what it follows, and where it draws. it listens after the timer, which has judged an attempt when the ghost
+		// sees it end.
+		sources.m_events    = &events( );
+		sources.m_timer     = &client( ).run( ).m_timer;
+		sources.m_user_data = client( ).user_data( ).c_str( );
+		sources.m_draw      = game.m_screen_lines ? &this->game( ).world_draw( ) : nullptr;
+
+		// the player it stands beside, and the model it wears.
+		sources.m_robot = engine_callback< &EngineBridge::robot >;
+		sources.m_model = engine_callback< &EngineBridge::show_ghost_model >;
+
+		// the run the splits compare against, unless it is the local PB; and whether that is the WR, in place of a
+		// chosen run its board doesn't have.
+		sources.m_run_demo         = &board_demo;
+		sources.m_board_revision   = boards_callback< &boards::Boards::runs_revision >;
+		sources.m_record_stands_in = boards_callback< &boards::Boards::record_stands_in >;
+
+		if( !install( sources ) )
+			fail( "there is no memory for its buffers or no room for its listeners" );
+	}
+
+	std::string Ghost::status( ) const {
+		char text[ 200 ];
+		status( text, sizeof( text ) );
+
+		return std::string{ "ghost: " } + text + game( ).ghost_model_note( );
 	}
 
 	bool Ghost::install( const ghost_sources_t& sources ) {
@@ -559,7 +617,7 @@ namespace p2sr::ghost {
 			record( state, tick );
 
 		// the route line needs the run, not the ghost.
-		if( !m_enabled.load( std::memory_order_relaxed ) ) {
+		if( !on( ) ) {
 			hide( );
 			return;
 		}
@@ -734,7 +792,7 @@ namespace p2sr::ghost {
 			               apart, m_modelled ? ", as the player model" : ", as the figure" );
 		}
 
-		if( !m_enabled.load( std::memory_order_relaxed ) ) {
+		if( !on( ) ) {
 			std::snprintf( buffer, size, "off" );
 			return;
 		}

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <vector>
 
 // which features have a row in the settings, and what it says.
 namespace p2sr::settings {
@@ -17,13 +18,12 @@ namespace p2sr::settings {
 		const char* m_description{ };
 	};
 
-	inline constexpr row_label_t row_labels[]{
+	// feature_table's. a feature of its own says its row itself (FeatureBase::row).
+	inline constexpr row_label_t table_labels[]{
 	    { feature_t::stock_cm_timer, "HUD", "Game's own timer",
 	      "Also shows the game's Portals and Time panel in challenge mode." },
 	    { feature_t::auto_restart, "Challenge mode", "Restart when behind your PB",
 	      "Restarts the chamber once you fall behind it, whatever you compare against." },
-	    { feature_t::pb_ghost, "Challenge mode", "Ghost",
-	      "Races the run you compare against. A PB set while Ghost was off may have none." },
 	    { feature_t::coop_link, "Challenge mode", "Share timer and splits",
 	      "With a partner who also uses the client." },
 	    { feature_t::load_removal, "Fullgame", "Load removal", "Pauses the timer while the game loads." },
@@ -31,8 +31,6 @@ namespace p2sr::settings {
 	      "The robot you control fills the screen." },
 	    { feature_t::triggers, "Triggers", "Split triggers", "Splits a chamber where the set for its map says." },
 	    { feature_t::trigger_view, "Triggers", "Show triggers", "Draws triggers and split zones in the world." },
-	    { feature_t::route_line, "Practice", "Route line",
-	      "In challenge mode, a soft line shows where the run you compare against goes next." },
 	    { feature_t::karaoke_subtitles, "Practice", "Karaoke subtitles",
 	      "Each word fills as it's spoken. Shows in place of the game's subtitles." },
 	    { feature_t::hud, "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." },
@@ -46,7 +44,6 @@ namespace p2sr::settings {
 	      "Eases you into a portal you walk toward. Always on in a full game run." },
 	    { feature_t::dialogue_mute, "Volume", "Mute dialogue",
 	      "Silences GLaDOS, Wheatley, the announcer and the others." },
-	    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway", "The portal gun stays still as you turn." },
 	    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun",
 	      "Draws the portal gun without the shadows that fall on it." },
 	    { feature_t::viewsnaps, "Viewsnaps", "Viewsnaps", "One count up and one right lands the view on the shot." },
@@ -146,8 +143,27 @@ namespace p2sr::settings {
 		return nullptr;
 	}
 
-	inline const row_label_t* row_of( feature_t which ) noexcept {
-		for( const row_label_t& row : row_labels ) {
+	// table_labels, and then the features' that bring their own.
+	inline std::vector< row_label_t > collect_labels( ) {
+		std::vector< row_label_t > labels{ std::begin( table_labels ), std::end( table_labels ) };
+
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
+			if( const feature_info_t& row = feature_rows( )[ index ]; row.m_label )
+				labels.push_back(
+				    { static_cast< feature_t >( index ), row.m_section, row.m_label, row.m_description } );
+		}
+
+		return labels;
+	}
+
+	// every row there is.
+	inline const std::vector< row_label_t >& row_labels( ) {
+		static const std::vector< row_label_t > all = collect_labels( );
+		return all;
+	}
+
+	inline const row_label_t* row_of( feature_t which ) {
+		for( const row_label_t& row : row_labels( ) ) {
 			if( row.m_feature == which )
 				return &row;
 		}

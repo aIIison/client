@@ -11,7 +11,6 @@
 #include "leaderboard.h"
 #include "menus/menu_screen.h"
 #include "menus/pause_screen.h"
-#include "menus/runner_checklist.h"
 #include "pause_takeover.h"
 #include "partner_screen/partner_screen.h"
 #include "practice/practice_screen.h"
@@ -50,7 +49,6 @@ namespace p2sr {
 		void install_pause( );
 		void install_console( );
 		void install_preflight( );  // after run mode: every run badge opens the check
-		void install_checklist( );  // before the imports: its row comes first in their section
 		void add_commands( );
 
 		// -- what every menu asks of the game (menus_part.cpp) --
@@ -121,22 +119,6 @@ namespace p2sr {
 		bool                        open_fullgame_board( const char* category );
 		bool                        board_entry( const char* map, cm::board_entry_t& entry );
 		bool                        board_pending( const char* map ) const;
-
-		// -- the runner checklist (menus_checklist.cpp) --
-
-		void wait_for_checklist( );
-		void open_first_checklist( const frame_event_t& event );
-		void open_checklist_row( std::int32_t action );
-		bool open_checklist( );
-
-		menu::checklist_state_t checklist_state( menu::checklist_step_t step );
-		menu::checklist_state_t board_times_state( ) const;
-		menu::checklist_state_t auto_submit_state( );
-		menu::checklist_state_t speedrun_name_state( ) const;
-
-		void        do_checklist_step( menu::checklist_step_t step );
-		void        set_up_auto_submit( );
-		std::string restart_keys( ) const;
 
 		// -- the challenge mode browser (menus_browser.cpp) --
 
@@ -321,8 +303,6 @@ namespace p2sr {
 		GamePictures                  m_pictures;  // behind the menus
 		menu::MenuScreen              m_menu;
 		menu::PlayerCard              m_player_card;      // beside Continue, and in the other screens' top bars
-		menu::RunnerChecklist         m_checklist;        // over the main menu at the first start
-		bool                          m_hud_seen{ };      // its HUD line opened the layout editor
 		cm::CmScreen                  m_cm;               // the challenge mode browser the menu opens
 		cm::CmFinishScreen            m_cm_finish;        // the run-finished panel
 		workshop::FinishScreen        m_workshop_finish;  // and a workshop map's

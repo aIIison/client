@@ -223,6 +223,8 @@ Wave 0 writes these headers and the doc that explains them. After that, changing
   object with `bool install( ... )`, idempotent `void remove( )`, `installed( )` and `set_enabled( )`.
   `install_features( )` wraps each call in `require( ok, "message" )`, so a failed feature stays
   off and is listed by `p2sr_status` instead of crashing the game.
+- **`core/component.h`**: what a feature, a HUD element or a screen derives from. Each adds itself, says what it needs and
+  carries its own row; the parts of `Client` and the table below empty as the older ones move.
 - **`core/feature_table.h`**: one row per feature (like p2boost's `fix_table.h`): name, default,
   help text, and a **run status**: `allowed`, `pending_approval` (timing-neutral, not
   yet verified) or `practice_only`. The Run-mode badge is computed from this table.

@@ -113,6 +113,9 @@ namespace p2sr::hud {
 			return m_elements.size( );
 		}
 
+		// where this element is, count( ) for nowhere.
+		std::size_t find( const char* id ) const noexcept;
+
 		// the layout shown, which the index functions below read and edit.
 		layout_id_t selected( ) const noexcept {
 			return m_layout;

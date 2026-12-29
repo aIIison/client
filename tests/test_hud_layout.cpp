@@ -141,8 +141,9 @@ namespace p2sr::tests {
 			sources.m_config = &config;
 			sources.m_events = &events;
 
-			hud::Hud hud;
-			if( !hud.install( sources ) )
+			hud::Hud          hud;
+			hud::SpeedElement speed;
+			if( !hud.install( sources ) || !speed.join( ui, hud ) )
 				return false;
 
 			const bool anchored = anchored_at( hud, "timer", hud::anchor_t::top_left, 0.025f, 0.044f ) &&
@@ -150,6 +151,7 @@ namespace p2sr::tests {
 			                      anchored_at( hud, "inputs", hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
 			                      anchored_at( hud, "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
 			                      anchored_at( hud, "attempt", hud::anchor_t::bottom_right, -0.025f, -0.044f );
+			speed.remove( );
 			hud.remove( );
 
 			return anchored;
@@ -267,6 +269,7 @@ namespace p2sr::tests {
 			Config             config;
 			Ui                 ui;
 			hud::Hud           hud;
+			hud::SpeedElement  speed;
 			fullgame::Timer    timer;
 			hud::hud_sources_t sources{ };
 			sources.m_ui     = &ui;
@@ -274,7 +277,8 @@ namespace p2sr::tests {
 			sources.m_events = &events;
 			fullgame::FullgameHud fullgame_hud;
 
-			if( !hud.install( sources ) || !timer.install( { &events, nullptr, &config, nullptr } ) ||
+			if( !hud.install( sources ) || !speed.join( ui, hud ) ||
+			    !timer.install( { &events, nullptr, &config, nullptr } ) ||
 			    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
 				return false;
 
@@ -475,6 +479,7 @@ namespace p2sr::tests {
 			Events             events;
 			Ui                 ui;
 			hud::Hud           hud;
+			hud::SpeedElement  speed;
 			fullgame::Timer    timer;
 			hud::hud_sources_t sources{ };
 			sources.m_ui        = &ui;
@@ -483,7 +488,7 @@ namespace p2sr::tests {
 			sources.m_user_data = folder.path( );
 			fullgame::FullgameHud fullgame_hud;
 
-			if( !config.load( folder.path( ) ) || !hud.install( sources ) ||
+			if( !config.load( folder.path( ) ) || !hud.install( sources ) || !speed.join( ui, hud ) ||
 			    !timer.install( { &events, nullptr, &config, nullptr } ) ||
 			    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
 				return false;
@@ -749,13 +754,14 @@ namespace p2sr::tests {
 			Events             events;
 			Ui                 ui;
 			hud::Hud           hud;
+			hud::SpeedElement  speed;
 			hud::hud_sources_t sources{ };
 			sources.m_ui        = &ui;
 			sources.m_config    = &config;
 			sources.m_events    = &events;
 			sources.m_user_data = folder.path( );
 
-			if( !config.load( folder.path( ) ) || !hud.install( sources ) )
+			if( !config.load( folder.path( ) ) || !hud.install( sources ) || !speed.join( ui, hud ) )
 				return false;
 
 			const hud::HudRegistry& registry = hud.registry( );

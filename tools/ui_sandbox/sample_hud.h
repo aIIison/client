@@ -2,6 +2,7 @@
 
 #include "run/attempts.h"
 #include "boards/playback.h"
+#include "components.h"
 #include "config.h"
 #include "coop/coop_link.h"
 #include "events.h"
@@ -18,6 +19,7 @@
 #include "viewsnaps/viewsnap_hud.h"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -86,6 +88,7 @@ namespace p2sr::sandbox {
 		void record_pb( const char* map, const char* category, std::int32_t ticks, const split_t* splits,
 		                std::size_t count );
 		bool install_timer( );
+		bool join_elements( );
 		void play_session( );
 		void play_reset( std::int32_t start, std::size_t reached );
 		void play_finish( std::int32_t start, std::int32_t ticks );
@@ -130,16 +133,19 @@ namespace p2sr::sandbox {
 		// the HUD's latency source (hud::latency_fn_t): sample readings.
 		std::size_t sample_latency( bool delay, bool render, latency_reading_t* out, std::size_t max ) const noexcept;
 
-		Ui&                      m_ui;
-		Config&                  m_config;
-		Events                   m_events;
-		Store                    m_store;
-		attempts::SessionStats   m_attempts;
-		timer::Timer             m_timer;
-		triggers::Matcher        m_matcher;  // --hud coop-long's trigger set
-		coop::Link               m_link;
-		std::string              m_partner_pb;  // the partner's p2sr_coop_pb
-		hud::Hud                 m_hud;
+		Ui&                    m_ui;
+		Config&                m_config;
+		Events                 m_events;
+		Store                  m_store;
+		attempts::SessionStats m_attempts;
+		timer::Timer           m_timer;
+		triggers::Matcher      m_matcher;  // --hud coop-long's trigger set
+		coop::Link             m_link;
+		std::string            m_partner_pb;  // the partner's p2sr_coop_pb
+		hud::Hud               m_hud;
+
+		std::vector< std::unique_ptr< Component > > m_components{ make_components( ) };  // the elements of their own
+
 		hud::HudEditor           m_editor;
 		boards::PlaybackControls m_playback;
 		fullgame::Timer          m_fullgame;

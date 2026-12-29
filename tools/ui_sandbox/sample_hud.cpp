@@ -1,6 +1,7 @@
 #include "sample_hud.h"
 
 #include "callback.h"
+#include "hud/hud_element.h"
 #include "hud/hud_share.h"
 #include "sandbox_common.h"
 #include "screen_input.h"
@@ -97,6 +98,17 @@ namespace p2sr::sandbox {
 	SampleHud::SampleHud( Ui& ui, Config& config ) : m_ui( ui ), m_config( config ) {
 	}
 
+	bool SampleHud::join_elements( ) {
+		bool joined = true;
+
+		for( const std::unique_ptr< Component >& component : m_components ) {
+			if( hud::HudElementBase* const element = component->as_hud_element( ) )
+				joined = element->join( m_ui, m_hud ) && joined;
+		}
+
+		return joined;
+	}
+
 	SampleHud::~SampleHud( ) {
 		// removed in the reverse of the order they were installed in.
 		m_playback.remove( );
@@ -105,6 +117,7 @@ namespace p2sr::sandbox {
 		m_subtitle_hud.remove( );
 		m_takeover_hud.remove( );
 		m_viewsnap_hud.remove( );
+		m_components.clear( );
 		m_hud.remove( );
 		m_fullgame.remove( );
 		m_link.remove( );
@@ -350,7 +363,7 @@ namespace p2sr::sandbox {
 
 		// the fullgame timer's element joins the HUD as in the client; the
 		// layouts decide where it shows.
-		const bool timers = m_hud.install( sources ) &&
+		const bool timers = m_hud.install( sources ) && join_elements( ) &&
 		                    m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } );
 
 		return timers && m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ) &&
