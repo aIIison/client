@@ -434,6 +434,11 @@ namespace p2sr::demos {
 				print_list( when, entry, "run visit", "; ", print, context );
 				break;
 
+			case stamp::message_state:
+				print_line( print, context, "%s: state %s = %s", where.c_str( ), entry.m_name.c_str( ),
+				            entry.m_value.c_str( ) );
+				break;
+
 			default: {
 				const std::string text = entry.m_name + ( entry.m_value.empty( ) ? "" : " " + entry.m_value );
 

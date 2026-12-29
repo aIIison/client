@@ -1045,7 +1045,7 @@ values that change what it does. `F` numbers without a line are listed in the is
 | F110 | `window_vsync` | `0x37 window_vsync` | `window width=1920 height=1080 mat_vsync=0 client_waits=off present_mode=…` |
 | F111 | `frame_pacing` | `0x37 frame_pacing`, `0x41` | `reflex low_latency=on forced_ms=0 game_priority=raised present_priority=own` |
 | F113 | `material_cache_flush` | `0x37 material_cache_flush` | `on` |
-| F114 | `hud_layout` | `0x37 hud_layout` | `shown layout=challenge_mode` |
+| F114 | `hud_layout` | `0x37 hud_layout` | `shown layout=cm` |
 | F115 | `hud_timer` | `0x37 hud_timer`, `0x37 hud_attempt`, `0x37 hud_status` | `shown splits=5 … comparison=wr comparison_ticks=573 comparison_splits=3 partner_delta=off` |
 | F117 | `hud_inputs` | `0x37 hud_inputs` | `shown movement=on … hold_ms=100` |
 | F118 | `hud_speed` | `0x37 hud_speed` | `hidden` |
