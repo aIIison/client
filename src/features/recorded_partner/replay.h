@@ -439,6 +439,7 @@ namespace p2sr::recorded_partner {
 		// what the runner did with its things, each server tick, and whether a use of the demo's (m_uses) can be made now.
 		void watch_uses( std::int32_t server_tick );
 		void watch_next_use( std::int32_t server_tick );
+		void doubt_uses( std::int32_t server_tick );
 		bool use_there( std::size_t index );
 		bool pair_there( const touch_t& touch );
 		bool still_kept( const touch_t& touch ) const noexcept;

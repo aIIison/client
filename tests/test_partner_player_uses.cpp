@@ -999,10 +999,39 @@ namespace p2sr::tests {
 			parts.m_replay.start( 1000 );
 			parts.play_until( on_run( 1190 ) );
 
-			return expect_number( open, 0, "for an open door it went back" ) &&
+			// they stand in its doorway.
+			touch_t inside  = gate_touch( );
+			inside.m_volume = recorded_partner::volume_of_box( { -50.0f, 950.0f, -50.0f }, { 50.0f, 1050.0f, 100.0f } );
+			const std::int32_t waits = went_for( inside, []( try_rig_t& rig ) { rig.m_value = 0; } );
+
+			return expect_number( waits, 1, "for one who stands at a shut door it went back" ) &&
+			       expect_number( open, 0, "for an open door it went back" ) &&
 			       expect_number( shut, 1, "for a shut door it went back" ) &&
 			       expect_number( lost, 0, "for a door it can't read it went back" ) &&
 			       expect_number( parts.went( ), 1, "for a shut door of parts it went back" );
+		}
+
+		// the run's runner comes back to where it waited for the pair: one who stands there may be done with it or not. once
+		// the partner has stood for as long they aren't.
+		bool test_in_doubt( ) {
+			replay_demo_t demo = try_run( touch_of( thing_kind_t::portals ), false );
+
+			for( demos::track_moment_t& moment : demo.m_runner_moments ) {
+				if( moment.m_tick >= 1200 )
+					moment.m_position = before_it;
+			}
+
+			try_rig_t rig( demo );
+			rig.play_until( on_run( 710 ) );
+			rig.make_it( );
+			rig.play_until( on_run( 1200 ) );
+			rig.at( before_it );
+			rig.play_until( on_run( run_end + 200 ) );
+			const std::int32_t early = rig.went( );
+			rig.play( 300 );
+
+			return expect_number( early, 0, "for one who may be done it went back" ) &&
+			       expect_number( rig.went( ), 1, "for one who still stands there it went back" );
 		}
 
 		bool test_object_there( ) {
@@ -1180,6 +1209,7 @@ namespace p2sr::tests {
 		    { "partner player uses walk saved", test_walk_saved },
 		    { "partner player uses comes back", test_comes_back },
 		    { "partner player uses gate", test_gate_there },
+		    { "partner player uses in doubt", test_in_doubt },
 		    { "partner player uses object", test_object_there },
 		    { "partner player uses body", test_body_there },
 		    { "partner player uses pair", test_pair_there },

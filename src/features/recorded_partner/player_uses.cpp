@@ -366,9 +366,40 @@ namespace p2sr::recorded_partner {
 		if( next.m_gone )
 			follow_gone( m_demo, m_watched, whole_tick( ), next );
 
+		doubt_uses( server_tick );
+
 		if( next.m_used_to != before )
 			console_detail( "[p2sr] %s: the runner is done with its things up to run tick %d, not %d (server tick %d)\n",
 			                m_name, next.m_used_to, before, server_tick );
+	}
+
+	// where the run's runner was both before a use and after it, their place doesn't say how far they are. once the partner
+	// and they have both stood for long, they need the last such one again whose thing is gone.
+	void Replay::doubt_uses( std::int32_t server_tick ) {
+		next_try_t& next = m_recovery.m_next;
+
+		if( whole_tick( ) != next.m_stays_tick || apart( m_watched.m_position, next.m_stays_at ) > ready_reach ) {
+			next.m_stays_tick  = whole_tick( );
+			next.m_stays_at    = m_watched.m_position;
+			next.m_stays_since = server_tick;
+		}
+
+		const bool on_way = m_way.m_phase != way_phase_t::none && m_way.m_phase != way_phase_t::rests;
+
+		if( on_way || server_tick - next.m_stays_since < need_waited )
+			return;
+
+		for( std::size_t index = m_demo.m_uses.size( ); index-- > 0; ) {
+			const use_t&       use   = m_demo.m_uses[ index ];
+			const std::int32_t first = use.m_touch.m_first;
+
+			if( first > next.m_used_to || !waits_for( m_demo, use, m_watched ) || use_there( index ) )
+				continue;
+
+			set_used_to( next, first - 1 );
+			next.m_lost = whole_tick( );
+			return;
+		}
 	}
 
 	// do they touch what they use next? each time is another try.
@@ -386,7 +417,10 @@ namespace p2sr::recorded_partner {
 		for( std::size_t at = static_cast< std::size_t >( index ); at < m_demo.m_uses.size( ) && !now; ++at ) {
 			const use_t& use = m_demo.m_uses[ at ];
 
-			now = use.m_landing == landing && use.m_touch.m_made <= whole_tick( ) &&
+			// at a door that is shut again they wait for it.
+			const bool shut = use.m_touch.m_kind == thing_kind_t::gate && !use_there( at );
+
+			now = use.m_landing == landing && use.m_touch.m_made <= whole_tick( ) && !shut &&
 			      touches( use.m_touch, next.m_touching, ran );
 		}
 

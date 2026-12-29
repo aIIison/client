@@ -53,6 +53,11 @@ namespace p2sr::recorded_partner {
 		vector_t m_waits_at{ };
 		bool     m_uses_it{ };  // in the air since they touched the thing
 
+		// the partner's track and they have both been there since this server tick, looked at every uses_every.
+		std::int32_t m_stays_tick{ -1 };
+		vector_t     m_stays_at{ };
+		std::int32_t m_stays_since{ -1 };
+
 		// the track's tick they last died or fell back at, a sign for every use of what was made by then; -1 never.
 		std::int32_t m_lost{ -1 };
 

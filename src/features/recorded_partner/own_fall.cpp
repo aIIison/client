@@ -414,6 +414,14 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	namespace {
+		// something is under it there: in a portal the run stood on what is at the other end, which goes with the pair.
+		bool has_ground( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
+			return world.m_portal_near( world.m_context, place_at( demo, tick ), portal_zone ) ||
+			       floor_below( demo, tick, floor_over, true, world );
+		}
+	}
+
 	// the last tick it can stand on in our game now, and not in the middle of a carry whose object it hasn't got, nor in
 	// a portal: where it only grazes the floor between two trips nothing holds it.
 	std::int32_t Replay::floor_before( std::int32_t wanted, std::int32_t first, const body_world_t& world ) const {
@@ -421,7 +429,8 @@ namespace p2sr::recorded_partner {
 			if( trips_on( m_demo, tick ) || trips_on( m_demo, tick + 1 ) || jumped( m_demo, tick ) )
 				continue;
 
-			if( on_floor( m_demo, tick ) && !misses_object( tick ) && floor_there( m_demo, tick, world ) )
+			if( on_floor( m_demo, tick ) && !misses_object( tick ) && floor_there( m_demo, tick, world ) &&
+			    has_ground( m_demo, tick, world ) )
 				return tick;
 		}
 

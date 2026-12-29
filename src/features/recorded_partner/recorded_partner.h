@@ -232,9 +232,9 @@ namespace p2sr::recorded_partner {
 
 		// the tick of its run at which it has long stood for the player to get out of its way; -1 when it doesn't.
 		std::int32_t blocked_by_player( ) const noexcept {
-			const bool blocked = m_replay.stand( ) == body_reason_t::runner && m_replay.stood( ) >= blocked_ticks;
+			const bool stands = m_replay.fell( ) == body_reason_t::none && m_replay.stand( ) == body_reason_t::runner;
 
-			return blocked ? m_replay.whole_tick( ) : -1;
+			return stands && m_replay.stood( ) >= blocked_ticks ? m_replay.whole_tick( ) : -1;
 		}
 
 		// it played the level's run to its last command, and stands there.
