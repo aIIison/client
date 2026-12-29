@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bridge/command_watch.h"
 #include "client.h"
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/custom_actions_page.h"
@@ -83,8 +84,8 @@ namespace p2sr {
 
 		// what a step asks the console for comes from its action, for the demo that records it.
 		command_asker_t step_source( ) const noexcept;
-		bool             run_step_command( const char* command );
-		void             action_ran( const custom_actions::run_t& run );
+		bool            run_step_command( const char* command );
+		void            action_ran( const custom_actions::run_t& run );
 
 		// -- where the player is, which the values by place follow (settings_part.cpp) --
 

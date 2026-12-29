@@ -39,7 +39,7 @@ namespace p2sr {
 		int              m_flags{ };  // FCVAR_*
 		bool             m_ran{ };
 		const char*      m_value{ };  // what the variable of that name is after it; null for a command
-		command_asker_t m_source;
+		command_asker_t  m_source;
 	};
 
 	// tells one listener of every command the console runs. game thread only.
@@ -63,7 +63,7 @@ namespace p2sr {
 			SourceScope& operator=( const SourceScope& ) = delete;
 
 		private:
-			CommandWatch&    m_watch;
+			CommandWatch&   m_watch;
 			command_asker_t m_before;
 		};
 
@@ -108,11 +108,11 @@ namespace p2sr {
 			std::array< char, 256 > m_text{ };
 			std::uint32_t           m_frame{ };
 			std::size_t             m_ran{ };
-			command_asker_t        m_source;
+			command_asker_t         m_source;
 		};
 
 		command_asker_t source_of( std::string_view command ) noexcept;
-		bool             runs( line_t& line, std::string_view command ) const noexcept;
+		bool            runs( line_t& line, std::string_view command ) const noexcept;
 
 		static inline CommandWatch* m_instance{ };
 
@@ -126,7 +126,7 @@ namespace p2sr {
 		seen_fn_t m_seen{ };
 		void*     m_seen_context{ };
 
-		const char* ( *m_alias )( void* context, std::string_view name ){ };
+		const char* ( *m_alias )(void* context, std::string_view name){ };
 		void* m_alias_context{ };
 
 		// what the client asks for now is from this.

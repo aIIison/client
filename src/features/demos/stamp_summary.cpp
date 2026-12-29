@@ -369,6 +369,14 @@ namespace p2sr::demos {
 				break;
 			}
 
+			case stamp::message_command:
+			case stamp::message_custom_action: {
+				const std::string what = entry.m_name + " " + entry.m_value;
+
+				print_line( print, context, "%s: %s", when.c_str( ), what.c_str( ) );
+				break;
+			}
+
 			// set by the client, not the player.
 			case stamp::message_place: {
 				const std::string place = ( entry.m_change ? "automatic by place: " : "by place: " ) + value;

@@ -349,8 +349,10 @@ namespace p2sr::demos {
 
 		bool listen( );
 
-		// one message: now, or once the demo takes data again. true when it's in the demo.
+		// one message: now, or once the demo takes data again. true when it's in the demo. write keeps it for the level's
+		// history too, when it is of something that was done; put doesn't.
 		bool            write( const stamp::MessageWriter& message, stream_t stream );
+		bool            put( const stamp::MessageWriter& message, stream_t stream );
 		bool            settle( );
 		bool            takes_data( ) const;
 		stamp::moment_t now( ) const;

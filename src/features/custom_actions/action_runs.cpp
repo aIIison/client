@@ -1,6 +1,6 @@
 #include "custom_actions.h"
 
-#include "settings/row_conditions.h"
+#include "settings/row_places.h"
 #include "settings/settings_keys.h"
 
 // a run of a custom action in words, for a demo. the action's name is the player's own, and stays out.
@@ -29,15 +29,6 @@ namespace p2sr::custom_actions {
 			const char* const key = settings::engine_key_name( trigger.m_key );
 
 			return key ? std::string{ "by key " } + key : "by a command without a key";
-		}
-
-		std::string place_text( const settings::place_t& place ) {
-			std::string text = settings::condition_words( place.m_where );
-
-			for( const std::string& map : place.m_maps )
-				text += ( text.empty( ) ? "" : " " ) + map;
-
-			return text.empty( ) ? "anywhere" : "only in " + text;
 		}
 
 		// what a step did as the action ran.
@@ -83,25 +74,29 @@ namespace p2sr::custom_actions {
 
 	// "ran, by key F; press, anywhere: cl_fov 105 asked for; +duck asked for".
 	std::string run_text( const run_t& run ) {
-		const action_t& action = *run.m_action;
-		std::string     text   = std::string{ result_text( run.m_result ) } + ", " + trigger_text( run.m_trigger );
+		const action_t&   action = *run.m_action;
+		const std::string place  = settings::place_text( action.m_place );
 
-		text += std::string{ "; " } + mode_word( action.m_mode ) + ", " + place_text( action.m_place );
+		// what the action is.
+		std::string text = std::string{ result_text( run.m_result ) } + ", " + trigger_text( run.m_trigger ) + "; ";
+		text += mode_word( action.m_mode );
+		text += place.empty( ) ? ", anywhere" : ", only in " + place;
 
+		// what each step did.
 		const char* separator = ": ";
 
 		for( std::size_t index = 0; index < run.m_steps.size( ); ++index ) {
-			const step_t&               step   = action.m_steps[ index ];
-			const run_t::step_result_t& result = run.m_steps[ index ];
-			const bool                  ran    = run.m_result == pressed_t::applied;
+			const step_t&               step     = action.m_steps[ index ];
+			const run_t::step_result_t& result   = run.m_steps[ index ];
+			const bool                  started  = run.m_result == pressed_t::applied;
+			const bool                  put_back = run.m_result == pressed_t::restored;
 
-			const std::string step_said = ran ? step_text( step, result )
-			                                  : end_text( step, result, run.m_result == pressed_t::restored );
+			const std::string said = started ? step_text( step, result ) : end_text( step, result, put_back );
 
-			if( step_said.empty( ) )
+			if( said.empty( ) )
 				continue;
 
-			text += separator + step_said;
+			text += separator + said;
 			separator = "; ";
 		}
 

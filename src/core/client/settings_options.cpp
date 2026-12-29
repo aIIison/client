@@ -344,7 +344,7 @@ namespace p2sr {
 	}
 
 	command_asker_t SettingsPart::key_source( std::string_view command ) {
-		EngineBridge&    engine = m_client->game( ).m_engine;
+		EngineBridge&   engine = m_client->game( ).m_engine;
 		command_asker_t source{ };
 
 		engine.key_releases( ).visit( [ & ]( std::int32_t code, bool pressed ) {

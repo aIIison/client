@@ -203,6 +203,10 @@ namespace p2sr::demos {
 	bool DemoStamps::write( const stamp::MessageWriter& message, stream_t stream ) {
 		remember( message, stream );
 
+		return put( message, stream );
+	}
+
+	bool DemoStamps::put( const stamp::MessageWriter& message, stream_t stream ) {
 		// without a recording only a run's own messages wait for one.
 		if( !m_recording && stream != stream_t::run && stream != stream_t::timer )
 			return false;
@@ -578,7 +582,8 @@ namespace p2sr::demos {
 	}
 
 	void DemoStamps::input( bool pressed, const char* key, const char* actions ) {
-		write( stamp::input( pressed, key, actions ), stream_t::input );
+		// the commands themselves are in the level's history.
+		put( stamp::input( pressed, key, actions ), stream_t::input );
 	}
 
 	// -- the game's events --

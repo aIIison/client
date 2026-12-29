@@ -66,12 +66,12 @@ namespace p2sr {
 			return std::exchange( m_lost, 0 );
 		}
 
+		// after a read of the game's: takes the filter's keys out of it and keeps the rest.
+		void read_keys( sdk::IInputSystem* input );
+
 	private:
 		// IInputSystem::PollInputState: lets the game read, then goes through what that brought.
 		static void PollInputState( sdk::IInputSystem* input );
-
-		// takes the filter's keys out of the read and keeps the rest.
-		void read_keys( sdk::IInputSystem* input );
 
 		static KeyReleases* m_instance;
 

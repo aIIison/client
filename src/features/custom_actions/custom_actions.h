@@ -276,8 +276,8 @@ namespace p2sr::custom_actions {
 		// tells the listener. refused has the refused steps' bits.
 		void tell( const action_t& action, pressed_t result, const trigger_t& trigger, std::uint32_t refused );
 
-		bool      changed( );                   // after every change: writes the file; always true
-		void      write( );
+		bool changed( );  // after every change: writes the file; always true
+		void write( );
 
 		std::string             m_path;  // the file; empty: in memory only
 		targets_t               m_targets{ };

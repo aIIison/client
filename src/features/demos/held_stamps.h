@@ -21,7 +21,7 @@ namespace p2sr::demos {
 		timer,
 		input,    // the keys, and the buttons' commands
 		actions,  // the other commands, the custom actions and the client's own changes
-		files,  // the game files' checksums
+		files,    // the game files' checksums
 		mods,
 		timing,  // the game's speed, its frames and its pauses
 		scripts,
