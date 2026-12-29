@@ -266,6 +266,7 @@ namespace p2sr {
 
 		// the practice tools, the split triggers, the ghost and the coop link.
 		tools( ).install_practice( );
+		tools( ).install_button_stick( );
 		loading( ).install_instant_savestates( );
 		tools( ).install_viewsnaps( );
 		tools( ).install_triggers( );

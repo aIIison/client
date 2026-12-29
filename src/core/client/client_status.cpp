@@ -276,6 +276,12 @@ namespace p2sr {
 			output.line( "[p2sr]   takeover: %s, %s", takeover.on( ) ? "on" : "off",
 			             takeover.problem( ) ? takeover.problem( ) : "its run is read" );
 
+			// the button sticks.
+			char sticks[ 80 ];
+
+			client.tools( ).m_button_stick.status( sticks, sizeof( sticks ) );
+			output.line( "[p2sr]   button sticks: %s", sticks );
+
 			// the menu cursor.
 			char cursor[ 160 ];
 

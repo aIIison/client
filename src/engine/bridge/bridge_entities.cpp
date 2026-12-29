@@ -32,6 +32,16 @@ namespace p2sr {
 				found.m_linkage = gun.m_iPortalLinkageGroupID( );
 		}
 
+		// a floor button a robot can press: the ones for a cube or a ball let nobody else in.
+		bool robot_button( const sdk::CBaseEntity& entity ) noexcept {
+			const char* name = sdk::CBaseEntity::fields( ).names_known( ) ? entity.m_iClassname( ) : nullptr;
+			if( !name )
+				return false;
+
+			return std::strcmp( name, "prop_floor_button" ) == 0 ||
+			       std::strcmp( name, "prop_under_floor_button" ) == 0;
+		}
+
 		// what a box meets of what a filter lets it, against what stops a player.
 		sweep_t trace_box( sdk::IEngineTrace& trace, const sdk::Ray_t& ray, sdk::ITraceFilter& filter ) noexcept {
 			sdk::trace_t met{ };
@@ -179,6 +189,58 @@ namespace p2sr {
 		}
 
 		return true;
+	}
+
+	bool EngineBridge::floor_button( std::int32_t index, floor_button_t& button ) {
+		const sdk::CGlobalVars* globals = readable_server( );
+		sdk::CBaseEntity* const entity  = globals ? sdk::edict_entity( *globals, index ) : nullptr;
+		if( !entity || !robot_button( *entity ) )
+			return false;
+
+		// the trigger over its plate.
+		auto* const plate = static_cast< sdk::CPropFloorButton* >( entity );
+		plate->find_fields( );
+		if( !sdk::CPropFloorButton::fields( ).m_hButtonTrigger.known( ) )
+			return floor_buttons_unknown( );
+
+		auto* const trigger = static_cast< sdk::CBaseTrigger* >( handle_entity( *globals, plate->m_hButtonTrigger( ) ) );
+		if( !trigger )
+			return false;
+
+		// what is in it.
+		trigger->find_fields( );
+		if( !sdk::CBaseTrigger::fields( ).m_hTouchingEntities.known( ) )
+			return floor_buttons_unknown( );
+
+		const sdk::CUtlVector< std::uint32_t >& touching = trigger->m_hTouchingEntities( );
+
+		button.m_count = touching.m_Size;
+		button.m_first = touching.m_Size > 0 ? handle_index( touching.m_pMemory[ 0 ] ) : -1;
+
+		return true;
+	}
+
+	// p2sr_status hears it once.
+	bool EngineBridge::floor_buttons_unknown( ) noexcept {
+		if( !m_buttons_unknown )
+			add_problem( "engine bridge: what is on a floor button wasn't found; button sticks are off" );
+
+		m_buttons_unknown = true;
+		return false;
+	}
+
+	bool EngineBridge::tap_floor_button( std::int32_t index, std::int32_t player ) {
+		const sdk::CGlobalVars* globals = readable_server( );
+		sdk::CBaseEntity* const button  = globals ? sdk::edict_entity( *globals, index ) : nullptr;
+		sdk::CBaseEntity* const robot   = globals ? player_entity( player ) : nullptr;
+		if( !button || !robot )
+			return false;
+
+		// what they set off waits in the game's event queue, which the next tick empties in this order.
+		const bool pressed  = sdk::CBaseEntity::AcceptInput( button, "PressIn", robot, robot, { }, 0 );
+		const bool released = sdk::CBaseEntity::AcceptInput( button, "PressOut", robot, robot, { }, 0 );
+
+		return pressed && released;
 	}
 
 	std::int32_t EngineBridge::most_painted( ) const noexcept {

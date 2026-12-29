@@ -1,8 +1,8 @@
 # Coop presses that need every robot's
 
 Buttons and levers whose logic goes on only once all of them are down, read from each coop map's
-entity lump (#1417, #1553). Format: [README](README.md). Nothing is hooked and no signature or
-offset is added: `demos::press_groups` (`src/features/demo_files/map_presses.cpp`) works on
+entity lump (#1417, #1553), and [button sticks](#button-sticks). Format: [README](README.md). Nothing is hooked and no
+signature or offset is added: `demos::press_groups` (`src/features/demo_files/map_presses.cpp`) works on
 `demos::read_map_io`'s entities ([demo_entity_rules.md](demo_entity_rules.md), "The map's
 entities") when a recorded partner's track is loaded, and the game folder is only read.
 
@@ -68,3 +68,32 @@ them: a shut door says it by itself.
   `vault-movie_outro PlayMovieForAllPlayers` (the AMC end).
 - **A challenge mode run** ends at the flags, which aren't in the entity lump
   ([coop.md](coop.md), "The coop CM flags").
+
+## Button sticks
+
+A stick is a hop on a floor button so short that its press and its release reach the map in the same tick, and what the
+release would undo stays done (#2167).
+
+**In the map** (Team Retrieval, `mp_coop_come_along`): `button1-button` triggers `relay_bridge_floor_open` when it is
+pressed and `relay_bridge_floor_close` when it is let go of. Each relay moves the bridge's pieces and sends the other one
+`CancelPending`. The event queue works in the order things were put into it, so with both in one tick the opening relay's
+`CancelPending` comes before anything the closing one asked for, takes all of that back, and the bridge stays open. A tick
+apart, the closing relay has already closed the first pieces.
+
+**Online and in split screen:** online, two of orange's commands can run in one server tick, one on the button and one off
+it. In split screen each robot has one command a tick, so the shortest hop is a press in one tick and a release in the
+next. `practice::ButtonStick` (`src/features/practice/button_stick.cpp`) sees such a hop after the release and sends the
+button both again, in one tick.
+- **Known limit:** the button's outputs run twice for one hop. A map that counts a button's presses would count two.
+
+**The button** (`server.dll`, SHA-256 `012cfbc8…`; the client finds all of it by name, so no offset is written down):
+- **`prop_floor_button`** and `prop_under_floor_button` take a robot; the ones for a cube or a ball don't.
+- **Inputs** `PressIn` (`0x103de810`) and `PressOut` (`0x103de830`) call the button's own press (`0x103df480`) and release
+  (`0x103df510`): the animation, the skin and `OnPressed` or `OnUnPressed`. Neither asks who is on it.
+- **Who is on it:** `m_hButtonTrigger` is its `trigger_portal_button`, which presses the button when the first entity
+  comes in and lets go of it when the last one leaves. `m_hTouchingEntities` of that trigger has the handle of each.
+- **When:** `EngineBridge::on_game_frame` runs after a tick's moves and event queue, so what a stick sends waits for the
+  next tick's queue, both halves in order.
+- **How found:** the data map of `CPropFloorButton` (`0x103df860`) and the functions its inputs point to.
+- **Linux:** the same names; seen on Windows only.
+- **Confidence:** observed. **Status:** VERIFIED on Windows (`tests/game/button_stick.cfg`).

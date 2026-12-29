@@ -379,4 +379,58 @@ namespace p2sr::sdk {
 		static inline bool     m_looked{ };
 	};
 
+	class CBaseTrigger final : public CBaseEntity {
+	public:
+		struct fields_t {
+			entity_field_t< CUtlVector< std::uint32_t > > m_hTouchingEntities;
+		};
+
+		static const fields_t& fields( ) noexcept {
+			return m_fields;
+		}
+
+		void find_fields( ) noexcept {
+			if( !m_looked )
+				find_fields( GetDataDescMap( ) );
+		}
+
+		static void find_fields( const datamap_t* map ) noexcept;
+
+		// the handles of the entities in it that its filter lets through.
+		const CUtlVector< std::uint32_t >& m_hTouchingEntities( ) const noexcept {
+			return m_fields.m_hTouchingEntities.of( this );
+		}
+
+	private:
+		static inline fields_t m_fields;
+		static inline bool     m_looked{ };
+	};
+
+	class CPropFloorButton final : public CBaseEntity {
+	public:
+		struct fields_t {
+			entity_field_t< std::uint32_t > m_hButtonTrigger;
+		};
+
+		static const fields_t& fields( ) noexcept {
+			return m_fields;
+		}
+
+		void find_fields( ) noexcept {
+			if( !m_looked )
+				find_fields( GetDataDescMap( ) );
+		}
+
+		static void find_fields( const datamap_t* map ) noexcept;
+
+		// the CBaseTrigger over its plate: it is down while something is in there (docs/re/coop_presses.md).
+		std::uint32_t m_hButtonTrigger( ) const noexcept {
+			return m_fields.m_hButtonTrigger.of( this );
+		}
+
+	private:
+		static inline fields_t m_fields;
+		static inline bool     m_looked{ };
+	};
+
 }

@@ -3,6 +3,7 @@
 #include "bridge/savestate_service.h"
 #include "callback.h"
 #include "client.h"
+#include "practice/button_stick.h"
 #include "practice/practice.h"
 #include "settings/row_conditions.h"
 #include "settings/row_places.h"
@@ -28,6 +29,7 @@ namespace p2sr {
 
 		// the install steps, in the order Client runs them.
 		void install_practice( );
+		void install_button_stick( );
 		void install_viewsnaps( );
 		void install_triggers( );
 		void install_base_sets( );
@@ -63,6 +65,7 @@ namespace p2sr {
 		bool guest_follows_mode( ) const;
 		bool splitscreen_session( ) const;
 		bool row_on( feature_t row ) const;
+		bool button_sticks( ) const;
 
 		bool        request_savestate( bool load, std::size_t slot );
 		void        drop_savestate( const char* why );
@@ -92,7 +95,8 @@ namespace p2sr {
 
 		Client* m_client{ };
 
-		practice::Practice m_practice_tools;  // bookmarks, savestates, noclip, timescale
+		practice::Practice    m_practice_tools;  // bookmarks, savestates, noclip, timescale
+		practice::ButtonStick m_button_stick;
 
 		triggers::Matcher       m_triggers;
 		triggers::BaseInstaller m_base_triggers;  // the shipped sets into user data
