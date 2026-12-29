@@ -3,7 +3,7 @@
 #include "exported.h"
 #include "game_modules.h"
 #include "interface.h"
-#include "method_table.h"
+#include "class_vmt.h"
 #include "virtual.h"
 
 #include <cstddef>
@@ -38,7 +38,7 @@ namespace p2sr::sdk {
 	// tier0's pointer to it (docs/re/fixes.md, docs/re/modpacks.md).
 	inline constexpr ExportedGlobal< IMemAlloc* > g_pMemAlloc{ tier0, "g_pMemAlloc" };
 
-	// tier0's class of it, for the time before it has made the object. nothing needs it on Linux.
-	inline MethodTable< IMemAlloc > CStdMemAlloc{ tier0, class_name( ".?AVCStdMemAlloc@@" ), nullptr };
+	// tier0's class of it, for the time before it has made the object. only Windows needs it.
+	inline VMT< IMemAlloc > CStdMemAlloc{ tier0, "CStdMemAlloc" };
 
 }

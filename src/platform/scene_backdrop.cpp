@@ -105,8 +105,8 @@ namespace p2sr {
 		if( !device )
 			return;
 
-		com_ptr< IDirect3DSurface9 > target;
-		D3DSURFACE_DESC              description{ };
+		ComPtr< IDirect3DSurface9 > target;
+		D3DSURFACE_DESC             description{ };
 		if( FAILED( device->GetRenderTarget( 0, target.put( ) ) ) || !target || FAILED( target->GetDesc( &description ) ) )
 			return;
 

@@ -27,7 +27,7 @@ namespace p2sr {
 		bool reload( );
 
 	private:
-		using reload_fn_t = function_pointer_t< Free< void( ) > >;
+		using reload_fn_t = void ( * )( );
 
 		reload_fn_t m_reload{ };
 		ModuleWatch m_owner;

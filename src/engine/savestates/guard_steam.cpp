@@ -36,13 +36,13 @@ namespace p2sr::savestates::guards::steam {
 		constexpr std::size_t max_callbacks{ 4096 };
 		constexpr std::size_t max_call_results{ 1024 };
 
-		function_hook_t g_register;
-		function_hook_t g_unregister;
-		function_hook_t g_register_result;
-		function_hook_t g_unregister_result;
-		bool            g_hooked{ };
-		bool            g_overflow{ };
-		std::mutex      g_mutex;
+		ExportHook g_register;
+		ExportHook g_unregister;
+		ExportHook g_register_result;
+		ExportHook g_unregister_result;
+		bool       g_hooked{ };
+		bool       g_overflow{ };
+		std::mutex g_mutex;
 
 		// what the current timeline has registered. call results delivered by
 		// steam_api never leave the list, so the oldest are forgotten when it

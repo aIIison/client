@@ -95,25 +95,25 @@ namespace p2sr::splash {
 		numbers_t        m_numbers;
 
 		// drawing.
-		com_ptr< ID3D11Device >           m_device;
-		com_ptr< ID3D11DeviceContext >    m_context;
-		com_ptr< ID3D11VertexShader >     m_vertex_shader;
-		com_ptr< ID3D11PixelShader >      m_pixel_shader;
-		com_ptr< ID3D11SamplerState >     m_sampler;
-		com_ptr< ID3D11Buffer >           m_constants;
-		com_ptr< IDXGISwapChain2 >        m_swap_chain;
-		com_ptr< ID3D11RenderTargetView > m_target;
-		com_ptr< IDCompositionDevice >    m_composition;
-		com_ptr< IDCompositionTarget >    m_composition_target;
-		com_ptr< IDCompositionVisual >    m_visual;        // the film's
-		HANDLE                            m_next_draw{ };  // signalled when the next picture can be drawn
+		ComPtr< ID3D11Device >           m_device;
+		ComPtr< ID3D11DeviceContext >    m_context;
+		ComPtr< ID3D11VertexShader >     m_vertex_shader;
+		ComPtr< ID3D11PixelShader >      m_pixel_shader;
+		ComPtr< ID3D11SamplerState >     m_sampler;
+		ComPtr< ID3D11Buffer >           m_constants;
+		ComPtr< IDXGISwapChain2 >        m_swap_chain;
+		ComPtr< ID3D11RenderTargetView > m_target;
+		ComPtr< IDCompositionDevice >    m_composition;
+		ComPtr< IDCompositionTarget >    m_composition_target;
+		ComPtr< IDCompositionVisual >    m_visual;        // the film's
+		HANDLE                           m_next_draw{ };  // signalled when the next picture can be drawn
 
 		// the text: a picture of its own above the film, as sharp as the screen is.
-		com_ptr< IDCompositionVisual >      m_caption;
-		com_ptr< IDCompositionEffectGroup > m_caption_look;
-		std::future< image_t >              m_caption_picture;  // as it is drawn
-		caption_time_t                      m_caption_time;
-		float                               m_caption_shown{ };
+		ComPtr< IDCompositionVisual >      m_caption;
+		ComPtr< IDCompositionEffectGroup > m_caption_look;
+		std::future< image_t >             m_caption_picture;  // as it is drawn
+		caption_time_t                     m_caption_time;
+		float                              m_caption_shown{ };
 
 		// the clock: when the first picture showed, and the last one that did.
 		double       m_start{ };

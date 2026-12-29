@@ -112,10 +112,10 @@ namespace p2sr {
 		// everything from here to the render data is read from CMaterialSystem::EndFrame's own code
 		// (materialsystem/end_frame.h), or exported by the OS and tier0. first what decides whether the frame is a
 		// queued one.
-		function_pointer_t< sdk::end_frame::in_main_thread_t > m_in_main_thread{ };
-		const int*                                             m_vprof_enabled{ };
-		sdk::ConVar**                                          m_queue_mode_cvar{ };
-		sdk::CShaderAPI**                                      m_shader_api{ };
+		sdk::end_frame::in_main_thread_t* m_in_main_thread{ };
+		const int*                        m_vprof_enabled{ };
+		sdk::ConVar**                     m_queue_mode_cvar{ };
+		sdk::CShaderAPI**                 m_shader_api{ };
 
 		// the slot that holds each thread's render context: MSVC's index, GCC's index entry.
 		decltype( &sdk::TlsGetValue )  m_tls_get_value{ };
@@ -125,32 +125,32 @@ namespace p2sr {
 		void*                          m_tls_index_entry{ };
 
 		// a queued context's life. Init is MSVC's only.
-		function_pointer_t< sdk::end_frame::context_init_t >     m_context_init{ };
-		function_pointer_t< sdk::end_frame::context_shutdown_t > m_context_shutdown{ };
-		function_pointer_t< sdk::end_frame::begin_queue_t >      m_begin_queue{ };
-		function_pointer_t< sdk::end_frame::end_queue_t >        m_end_queue{ };
-		function_pointer_t< sdk::end_frame::thread_execute_t >   m_thread_execute{ };
+		method_pointer_t< sdk::end_frame::context_init_t >     m_context_init{ };
+		method_pointer_t< sdk::end_frame::context_shutdown_t > m_context_shutdown{ };
+		method_pointer_t< sdk::end_frame::begin_queue_t >      m_begin_queue{ };
+		method_pointer_t< sdk::end_frame::end_queue_t >        m_end_queue{ };
+		method_pointer_t< sdk::end_frame::thread_execute_t >   m_thread_execute{ };
 
 		// both builds' jobs.
-		function_pointer_t< sdk::end_frame::allocate_t > m_allocate{ };
-		sdk::IThreadPool**                               m_thread_pool{ };
+		sdk::end_frame::allocate_t* m_allocate{ };
+		sdk::IThreadPool**          m_thread_pool{ };
 
 		// MSVC's jobs, and the markers around a frame's calls.
-		function_pointer_t< sdk::end_frame::job_construct_t > m_job_construct{ };
-		function_pointer_t< sdk::end_frame::job_finished_t >  m_job_finished{ };
-		function_pointer_t< sdk::end_frame::job_wait_t >      m_job_wait{ };
-		function_pointer_t< sdk::end_frame::queue_functor_t > m_queue_functor{ };
-		decltype( &sdk::WaitForSingleObject )                 m_wait_for_object{ };
-		sdk::ConVar**                                         m_priority_cvar{ };
-		void*                                                 m_begin_marker{ };
-		void*                                                 m_end_marker{ };
+		method_pointer_t< sdk::end_frame::job_construct_t > m_job_construct{ };
+		method_pointer_t< sdk::end_frame::job_finished_t >  m_job_finished{ };
+		method_pointer_t< sdk::end_frame::job_wait_t >      m_job_wait{ };
+		method_pointer_t< sdk::end_frame::queue_functor_t > m_queue_functor{ };
+		decltype( &sdk::WaitForSingleObject )               m_wait_for_object{ };
+		sdk::ConVar**                                       m_priority_cvar{ };
+		void*                                               m_begin_marker{ };
+		void*                                               m_end_marker{ };
 
 		// GCC's jobs.
-		function_pointer_t< sdk::end_frame::event_construct_t > m_event_construct{ };
-		function_pointer_t< sdk::end_frame::job_pool_t >        m_job_pool{ };
-		decltype( &sdk::CThreadSyncObject::Wait )               m_event_wait{ };
-		void*                                                   m_job_vtable{ };
-		void*                                                   m_job_vtable_secondary{ };
+		method_pointer_t< sdk::end_frame::event_construct_t > m_event_construct{ };
+		method_pointer_t< sdk::end_frame::job_pool_t >        m_job_pool{ };
+		decltype( &sdk::CThreadSyncObject::Wait )             m_event_wait{ };
+		void*                                                 m_job_vtable{ };
+		void*                                                 m_job_vtable_secondary{ };
 
 		// what frees GCC's private context.
 		sdk::IMemAlloc** m_mem_alloc{ };

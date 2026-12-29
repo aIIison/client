@@ -16,7 +16,7 @@ namespace p2sr::sdk {
 		edict_t*     m_pPev;
 
 		// whether a client can see the entity, which takes a CCheckTransmitInfo (docs/re/server_fixes.md).
-		static inline Function< bool( CServerNetworkProperty* property, const void* info ) > IsInPVS{
+		static inline Method< bool( CServerNetworkProperty* property, const void* info ) > IsInPVS{
 		    server,
 		    "55 8B EC 51 53 | 8B 5D 08 56 57 33 FF 89",
 		    "55 57 56 53 31 DB | 83 EC 0C 8B 74 24 20 8B 7C 24 24 66",

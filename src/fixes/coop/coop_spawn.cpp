@@ -101,11 +101,11 @@ namespace p2sr {
 		// the hooks find this object here, so it comes first. all three or none.
 		m_instance = this;
 
-		return m_PlayerRunCommand.install< &PlayerRunCommand >( &sdk::CPortal_Player::table->PlayerRunCommand,
+		return m_PlayerRunCommand.install< &PlayerRunCommand >( &sdk::CPortal_Player::vmt->PlayerRunCommand,
 		                                                        modules.m_server ) &&
 		       m_PreEntityPacketReceived.install< &PreEntityPacketReceived >( &prediction->PreEntityPacketReceived,
 		                                                                      modules.m_client ) &&
-		       m_PhysicsSimulate.install< &PhysicsSimulate >( &sdk::CPortal_Player::table->PhysicsSimulate,
+		       m_PhysicsSimulate.install< &PhysicsSimulate >( &sdk::CPortal_Player::vmt->PhysicsSimulate,
 		                                                      modules.m_server );
 	}
 

@@ -145,7 +145,7 @@ namespace p2sr {
 		}
 
 	private:
-		using paint_t = Free< void( const sdk::channel_indices_t* list, std::int64_t end, int kind, int rate, int divisor ) >;
+		using paint_t = void( const sdk::channel_indices_t* list, std::int64_t end, int kind, int rate, int divisor );
 
 		// the paint of one channel list. a listed channel has its volumes lowered for the call and put back after it,
 		// so its sound plays on in silence and is where it would be when the mute goes off. everything else that reads
@@ -157,8 +157,8 @@ namespace p2sr {
 		// isn't heard ducks nothing and triggers no mix layer; other channels' triggers work as before.
 		static void UpdateDucking( );
 
-		static inline Hook< paint_t >         m_PaintChannelList;
-		static inline Hook< Free< void( ) > > m_UpdateDucking;
+		static inline FunctionHook< paint_t > m_PaintChannelList;
+		static inline FunctionHook< void( ) > m_UpdateDucking;
 
 		// these run with the mixer's mutex held.
 
@@ -188,8 +188,8 @@ namespace p2sr {
 
 		static MixerMute* m_instance;
 
-		function_address_t< paint_t >         m_paint_function;
-		function_address_t< Free< void( ) > > m_duck_function;
+		function_address_t< paint_t > m_paint_function;
+		function_address_t< void( ) > m_duck_function;
 
 		sdk::IEngineSound* m_sound{ };
 		int                m_last_heard{ };   // the last sound that started before the rush

@@ -111,7 +111,7 @@ namespace p2sr::savestates {
 		// CEngine's frame clock keeps its value across a restore, or the next
 		// frame would see a huge or negative frame time.
 		bool keep_frame_clock( ) {
-			sdk::CEngine* const engine = sdk::CEngine::table.global_object( );
+			sdk::CEngine* const engine = sdk::CEngine::vmt.global_object( );
 			if( !engine )
 				return false;
 

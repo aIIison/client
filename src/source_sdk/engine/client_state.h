@@ -36,7 +36,7 @@ namespace p2sr::sdk {
 	// gives it, as CL_PreprocessEntities calls it. that reads the three fields right after: [1: ] is the offset of
 	// command_ack, [2: ] of last_command_ack and [3: ] of m_nServerTick. which register holds the prediction differs
 	// between builds.
-	inline Function< Free< CClientState*( ) > > GetBaseLocalClient{
+	inline Function< CClientState*( ) > GetBaseLocalClient{
 	    engine,
 	    "[E8 ? ? ? ?] 8D B0 [1: ? ? ? ?] E8 ? ? ? ? 8B 36 2B B0 [2: ? ? ? ?] E8 ? ? ? ? 8B B8 [3: ? ? ? ?]",
 	    "[E8 ? ? ? ?] 8B 98 [1: ? ? ? ?] E8 ? ? ? ? 2B 98 [2: ? ? ? ?] E8 ? ? ? ? 8B B0 [3: ? ? ? ?] E8 ? ? ? ? 8B",

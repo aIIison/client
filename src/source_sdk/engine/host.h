@@ -8,7 +8,7 @@ namespace p2sr::sdk {
 
 	// writes a config file under cfg/: a splitscreen player's, or with -1 the one of the whole game (docs/re/loads.md,
 	// "The config writer").
-	inline Function< Free< void( int player, const char* file ) > > Host_WriteConfiguration{
+	inline Function< void( int player, const char* file ) > Host_WriteConfiguration{
 	    engine,
 	    "55 8B EC 81 EC 4C 01 00 00 | 56 8B 75",
 	    "55 BA ? ? ? ? 89 E5 | 57 56 53 81 EC 6C",

@@ -82,7 +82,7 @@ namespace p2sr {
 
 		static SplitscreenFullscreen* m_instance;
 
-		static inline Hook< Free< void*( int, int, int, int, int ) > > m_ComputeSplitscreenRendererViewports;
+		static inline FunctionHook< void*( int, int, int, int, int ) > m_ComputeSplitscreenRendererViewports;
 
 		sdk::IVEngineClient* m_engine_client{ };
 

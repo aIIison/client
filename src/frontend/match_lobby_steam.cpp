@@ -12,7 +12,7 @@ namespace p2sr {
 		// one of Steam's interfaces, or null. the finish screen compares times with friends even with the
 		// lobby disabled, so not everything here waits for connect_steam( ).
 		template < typename interface_t >
-		interface_t* steam_interface( const Exported< Free< interface_t*( ) > >& exported ) {
+		interface_t* steam_interface( const Export< interface_t*( ) >& exported ) {
 			const auto get = &exported;
 			return get ? get( ) : nullptr;
 		}

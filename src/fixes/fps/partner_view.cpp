@@ -23,14 +23,14 @@ namespace p2sr {
 
 		// a device call queued in render-thread order. pending counts the calls not yet destroyed, so remove( ) can
 		// wait for them before unloading.
-		class device_call_t final : public sdk::Functor< device_call_t > {
+		class DeviceCall final : public sdk::Functor< DeviceCall > {
 		public:
-			device_call_t( PartnerView* owner, bool save, const RECT& rect, std::atomic_int* pending ) noexcept
+			DeviceCall( PartnerView* owner, bool save, const RECT& rect, std::atomic_int* pending ) noexcept
 			    : m_owner{ owner }, m_save{ save }, m_rect{ rect }, m_pending{ pending } {
 				m_pending->fetch_add( 1, std::memory_order_acq_rel );
 			}
 
-			~device_call_t( ) {
+			~DeviceCall( ) {
 				m_pending->fetch_sub( 1, std::memory_order_acq_rel );
 			}
 
@@ -140,7 +140,7 @@ namespace p2sr {
 
 		// where the client draws one slot's view.
 		m_instance = this;
-		return m_RenderView.install< &RenderView >( &sdk::CViewRender::table->RenderView, modules.m_client );
+		return m_RenderView.install< &RenderView >( &sdk::CViewRender::vmt->RenderView, modules.m_client );
 	}
 
 	void PartnerView::remove( ) {
@@ -224,7 +224,7 @@ namespace p2sr {
 		if( !context )
 			return false;
 
-		auto* call = new( std::nothrow ) device_call_t{ this, save, rect, &m_pending_calls };
+		auto* call = new( std::nothrow ) DeviceCall{ this, save, rect, &m_pending_calls };
 		if( !call )
 			return false;
 
@@ -317,7 +317,7 @@ namespace p2sr {
 		if( !ensure_picture( device, width_of( rect ), height_of( rect ), format ) )
 			return false;
 
-		com_ptr< IDirect3DSurface9 > surface;
+		ComPtr< IDirect3DSurface9 > surface;
 		if( FAILED( m_picture->GetSurfaceLevel( 0, surface.put( ) ) ) || !surface )
 			return false;
 

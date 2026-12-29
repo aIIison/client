@@ -16,11 +16,11 @@ namespace p2sr::splash {
 		constexpr LONGLONG time_units = 10'000'000;
 
 		// the film's file, ready to be read; null when it can't be.
-		com_ptr< IMFMediaSource > make_source( const std::wstring& path ) {
-			com_ptr< IMFSourceResolver > resolver;
-			com_ptr< IUnknown >          object;
-			com_ptr< IMFMediaSource >    source;
-			MF_OBJECT_TYPE               type{ };
+		ComPtr< IMFMediaSource > make_source( const std::wstring& path ) {
+			ComPtr< IMFSourceResolver > resolver;
+			ComPtr< IUnknown >          object;
+			ComPtr< IMFMediaSource >    source;
+			MF_OBJECT_TYPE              type{ };
 
 			if( SUCCEEDED( MFCreateSourceResolver( &resolver ) ) &&
 			    SUCCEEDED( resolver->CreateObjectFromURL( path.c_str( ), MF_RESOLUTION_MEDIASOURCE, nullptr, &type, &object ) ) )
@@ -30,10 +30,10 @@ namespace p2sr::splash {
 		}
 
 		// the next piece of a stream, and its time; null at its end or on an error.
-		com_ptr< IMFSample > next_sample( IMFSourceReader* reader, DWORD stream, LONGLONG* time = nullptr ) {
+		ComPtr< IMFSample > next_sample( IMFSourceReader* reader, DWORD stream, LONGLONG* time = nullptr ) {
 			for( ;; ) {
-				com_ptr< IMFSample > sample;
-				DWORD                flags{ };
+				ComPtr< IMFSample > sample;
+				DWORD               flags{ };
 
 				if( FAILED( reader->ReadSample( stream, 0, nullptr, &flags, time, &sample ) ) )
 					return nullptr;
@@ -53,19 +53,19 @@ namespace p2sr::splash {
 		m_height = height;
 
 		// the decoder of the graphics card, or else Windows' own.
-		com_ptr< IMFAttributes > attributes;
+		ComPtr< IMFAttributes > attributes;
 		if( FAILED( MFCreateAttributes( &attributes, 2 ) ) )
 			return false;
 
 		attributes->SetUINT32( MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, TRUE );
 		attributes->SetUnknown( MF_SOURCE_READER_D3D_MANAGER, manager );
 
-		const com_ptr< IMFMediaSource > source = m_source.get( );
+		const ComPtr< IMFMediaSource > source = m_source.get( );
 		if( !source || FAILED( MFCreateSourceReaderFromMediaSource( source.Get( ), attributes.Get( ), &m_reader ) ) )
 			return false;
 
 		// pictures as decoders make them.
-		com_ptr< IMFMediaType > type;
+		ComPtr< IMFMediaType > type;
 		if( FAILED( MFCreateMediaType( &type ) ) )
 			return false;
 
@@ -83,8 +83,8 @@ namespace p2sr::splash {
 			go_to( picture );
 
 		// after a jump the first ones may still lie before it.
-		com_ptr< IMFSample > sample;
-		std::int32_t         read = -1;
+		ComPtr< IMFSample > sample;
+		std::int32_t        read = -1;
 		while( read < picture ) {
 			LONGLONG time{ };
 			sample = next_sample( m_reader.Get( ), video_stream, &time );
@@ -100,7 +100,7 @@ namespace p2sr::splash {
 
 		m_next = picture + 1;
 
-		com_ptr< IMFMediaBuffer > buffer;
+		ComPtr< IMFMediaBuffer > buffer;
 		return SUCCEEDED( sample->GetBufferByIndex( 0, &buffer ) ) && copy( context, into, buffer.Get( ) );
 	}
 
@@ -113,14 +113,14 @@ namespace p2sr::splash {
 	}
 
 	bool VideoReader::copy( ID3D11DeviceContext* context, ID3D11Texture2D* into, IMFMediaBuffer* buffer ) {
-		com_ptr< IMFDXGIBuffer > texture_buffer;
+		ComPtr< IMFDXGIBuffer > texture_buffer;
 		m_on_graphics_card = SUCCEEDED( buffer->QueryInterface( IID_PPV_ARGS( &texture_buffer ) ) );
 		if( !m_on_graphics_card )
 			return copy_from_memory( context, into, buffer );
 
 		// one of the decoder's own textures, which are larger than the picture.
-		com_ptr< ID3D11Texture2D > texture;
-		UINT                       index{ };
+		ComPtr< ID3D11Texture2D > texture;
+		UINT                      index{ };
 
 		if( FAILED( texture_buffer->GetResource( IID_PPV_ARGS( &texture ) ) ) ||
 		    FAILED( texture_buffer->GetSubresourceIndex( &index ) ) )
@@ -133,11 +133,11 @@ namespace p2sr::splash {
 	}
 
 	bool VideoReader::copy_from_memory( ID3D11DeviceContext* context, ID3D11Texture2D* into, IMFMediaBuffer* buffer ) {
-		com_ptr< IMF2DBuffer2 > planes;
-		BYTE*                   first{ };
-		BYTE*                   start{ };
-		LONG                    pitch{ };
-		DWORD                   size{ };
+		ComPtr< IMF2DBuffer2 > planes;
+		BYTE*                  first{ };
+		BYTE*                  start{ };
+		LONG                   pitch{ };
+		DWORD                  size{ };
 
 		if( FAILED( buffer->QueryInterface( IID_PPV_ARGS( &planes ) ) ) ||
 		    FAILED( planes->Lock2DSize( MF2DBuffer_LockFlags_Read, &first, &pitch, &start, &size ) ) )
@@ -164,8 +164,8 @@ namespace p2sr::splash {
 	}
 
 	std::vector< std::int16_t > read_sound( const std::wstring& path ) {
-		com_ptr< IMFSourceReader > reader;
-		com_ptr< IMFMediaType >    type;
+		ComPtr< IMFSourceReader > reader;
+		ComPtr< IMFMediaType >    type;
 
 		if( FAILED( MFCreateSourceReaderFromURL( path.c_str( ), nullptr, &reader ) ) || FAILED( MFCreateMediaType( &type ) ) )
 			return { };
@@ -181,10 +181,10 @@ namespace p2sr::splash {
 		// all of it, piece by piece.
 		std::vector< std::int16_t > sound;
 
-		while( const com_ptr< IMFSample > sample = next_sample( reader.Get( ), audio_stream ) ) {
-			com_ptr< IMFMediaBuffer > buffer;
-			BYTE*                     bytes{ };
-			DWORD                     size{ };
+		while( const ComPtr< IMFSample > sample = next_sample( reader.Get( ), audio_stream ) ) {
+			ComPtr< IMFMediaBuffer > buffer;
+			BYTE*                    bytes{ };
+			DWORD                    size{ };
 
 			if( FAILED( sample->ConvertToContiguousBuffer( &buffer ) ) || FAILED( buffer->Lock( &bytes, nullptr, &size ) ) )
 				return { };

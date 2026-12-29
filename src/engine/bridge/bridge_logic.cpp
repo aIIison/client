@@ -395,8 +395,8 @@ namespace p2sr {
 		return true;
 	}
 
-	bool entity_field_cache_t::find( const sdk::datamap_t* map, const char* name, sdk::fieldtype_t& type,
-	                                 std::ptrdiff_t& offset ) noexcept {
+	bool EntityFieldCache::find( const sdk::datamap_t* map, const char* name, sdk::fieldtype_t& type,
+	                             std::ptrdiff_t& offset ) noexcept {
 		if( !map || !name )
 			return false;
 

@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · Short names for the SDK's declarations
+**Decision:** the types that declare the game's functions have one short name each instead of a template in a template,
+and a class that owns something is in PascalCase everywhere.
+**Means:** `Method`, `Function`, `ExportedMethod`, `Export`, `WinApi`, `VMT` (was `MethodTable`), `FunctionHook` and
+`WinApiHook`; a class's name for its VMT is written once, for both compilers; `X.mark( n )` instead of
+`X.signature( ).mark( n )`. `com_ptr` is `ComPtr`, and four more classes got such names. docs/style.md, "The game's
+functions in one place", has the list.
+
 ### 2026-12-29 · maintainer · An event has room for 128 listeners
 **Decision:** `Events::max_listeners` in the frozen `core/events.h` goes from 64 to 128.
 **Means:** issue 2222. Fixes, HUD elements and screens each listen for themselves now, and the frame event was full.

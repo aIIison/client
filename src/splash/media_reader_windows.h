@@ -38,15 +38,15 @@ namespace p2sr::splash {
 
 		void go_to( std::int32_t picture );
 
-		std::future< com_ptr< IMFMediaSource > > m_source;  // the file, as it opens
+		std::future< ComPtr< IMFMediaSource > > m_source;  // the file, as it opens
 
-		com_ptr< IMFSourceReader > m_reader;
-		std::int32_t               m_next{ };           // the picture that comes next
-		std::int64_t               m_first_time{ -1 };  // of the first picture: a file's time needn't start at 0
-		UINT                       m_width{ };
-		UINT                       m_height{ };
-		std::vector< BYTE >        m_plane;  // a picture's brightness or colours, without the decoder's padding
-		bool                       m_on_graphics_card{ };
+		ComPtr< IMFSourceReader > m_reader;
+		std::int32_t              m_next{ };           // the picture that comes next
+		std::int64_t              m_first_time{ -1 };  // of the first picture: a file's time needn't start at 0
+		UINT                      m_width{ };
+		UINT                      m_height{ };
+		std::vector< BYTE >       m_plane;  // a picture's brightness or colours, without the decoder's padding
+		bool                      m_on_graphics_card{ };
 	};
 
 	// the whole sound: 48 kHz, two channels, 16 bits. empty when it can't be read.

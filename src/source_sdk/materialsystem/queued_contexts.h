@@ -42,7 +42,7 @@ namespace p2sr::sdk {
 		};
 
 		// its constructor. GCC has it inside IMaterialSystem::CreateRenderContext, which makes one there.
-		static inline Function< void*( void* memory ) > construct{
+		static inline Method< void*( void* memory ) > construct{
 		    material_system,
 		    "56 57 8B F1 E8 ? ? ? ? 8D",
 		    nullptr,
@@ -58,14 +58,14 @@ namespace p2sr::sdk {
 	// what is behind IMaterialSystem: its state around the two queued contexts.
 	class CMaterialSystem final : public IMaterialSystem {
 	public:
-		static inline Function< void( CMaterialSystem* materials ) > EndFrame{
+		static inline Method< void( CMaterialSystem* materials ) > EndFrame{
 		    material_system,
 		    "55 8B EC 83 EC 0C 56 8B F1 FF",
 		    "55 89 E5 57 56 53 83 EC 2C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0",
 		};
 
 		// it also moves on to the other of the two render data stacks.
-		static inline Function< void( CMaterialSystem* materials, float frame_time ) > BeginFrame{
+		static inline Method< void( CMaterialSystem* materials, float frame_time ) > BeginFrame{
 		    material_system,
 		    "55 8B EC 83 EC 0C 57",
 		    "55 89 E5 57 56 53 83 EC 1C 8B 75 08 E8",
@@ -73,7 +73,7 @@ namespace p2sr::sdk {
 
 		// empties the queue and renders without it from then on. a save, a load or a config change calls it outside
 		// EndFrame. it returns at once when there is no queue, and ends the game on any thread but the main one.
-		static inline Function< void( CMaterialSystem* materials ) > ForceSingleThreaded{
+		static inline Method< void( CMaterialSystem* materials ) > ForceSingleThreaded{
 		    material_system,
 		    "57 8B F9 FF 15 ? ? ? ? | 84 C0 75",
 		    "57 56 53 83 EC 10 | 8B 74 24 20 E8 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 40 38 3D ? ? ? ? 0F 85 ? ? ? ? 8B 86 74 2A 00 00",

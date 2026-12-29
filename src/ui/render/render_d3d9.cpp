@@ -22,10 +22,10 @@ namespace p2sr {
 
 		// what CompiledGeometryHandle points to.
 		struct geometry_t {
-			com_ptr< IDirect3DVertexBuffer9 > m_vertices;
-			com_ptr< IDirect3DIndexBuffer9 >  m_indices;
-			UINT                              m_vertex_count;
-			UINT                              m_triangles;
+			ComPtr< IDirect3DVertexBuffer9 > m_vertices;
+			ComPtr< IDirect3DIndexBuffer9 >  m_indices;
+			UINT                             m_vertex_count;
+			UINT                             m_triangles;
 
 			// the vertices' extent, before translation: what a draw covers.
 			float m_left;

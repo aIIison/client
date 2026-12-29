@@ -10,7 +10,7 @@ namespace p2sr::sdk {
 	class CBaseModPanel {
 	public:
 		// opens the stock pause menu: the last thing Esc does, once the game has paused.
-		static inline Function< void( CBaseModPanel* panel ) > OnGameUIActivated{
+		static inline Method< void( CBaseModPanel* panel ) > OnGameUIActivated{
 		    client,
 		    "55 8B EC 51 83 3D ? ? ? ? 00 | 56 8B F1 74",
 		    "83 EC 1C 8B 15 ? ? ? ? | 8B 44 24 20 85",

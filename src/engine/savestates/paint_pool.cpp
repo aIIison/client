@@ -12,8 +12,8 @@ namespace p2sr::savestates::paint_pool {
 		int*               g_users{ };
 
 		// vstdlib's.
-		function_pointer_t< Free< sdk::IThreadPool*( ) > >           g_create{ };
-		function_pointer_t< Free< void( sdk::IThreadPool* pool ) > > g_destroy{ };
+		sdk::IThreadPool* ( *g_create )( ){ };
+		void ( *g_destroy )( sdk::IThreadPool* pool ){ };
 
 		// one of the users is us.
 		bool g_held{ };

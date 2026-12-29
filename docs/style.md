@@ -303,7 +303,7 @@ std::uint8_t* held_button_bits( ) noexcept {
 class CPlayer {
 public:
 	// found by its signature. the bytes before | are the ones a hook moves.
-	static inline Function< bool( CPlayer* player, int slot ) > Holds{
+	static inline Method< bool( CPlayer* player, int slot ) > Holds{
 	    server,
 	    "55 8B EC 51 53 | 8B 5D 08",
 	    "55 57 56 53 31 DB | 83 EC 0C",
@@ -323,8 +323,8 @@ public:
 static_assert( sizeof( IPanel ) == 1, "nothing may stand before a Virtual" );
 ```
 
-Where the systems differ, the first value is Windows' and the second Linux's: signatures, slots, exported names and class
-names. A value that holds on both is written once. For a system without the function, `nullptr` stands in place of its
+Where the systems differ, the first value is Windows' and the second Linux's: signatures, slots and exported names. A
+value that holds on both is written once. For a system without the function, `nullptr` stands in place of its
 signature or name, `windows_only` or `linux_only` in place of its slot: `Virtual< void( ), linux_only, 21 >`.
 
 A virtual destructor above them moves every virtual function one slot further on Linux. Such a class says
@@ -333,8 +333,18 @@ A virtual destructor above them moves every virtual function one slot further on
 Each declaration is wide, with its type and name on one line. A signature is one string. Two of them go one per line,
 Windows above Linux, with a comma after the last one.
 
-A plain function is a `Function< Free< bool( int ) > >`, a variable of the game a `Global< CInput* >`. One that a module
-exports is found by its name: `Exported< function_t >` and `ExportedGlobal< value_t >`.
+Each kind has a name of its own:
+
+| In the SDK | What it is |
+|---|---|
+| `Method< bool( CPlayer* player, int slot ) >` | a member function, by its signature; the object is its first argument |
+| `Function< bool( int slot ) >` | a function that belongs to no class, by its signature |
+| `Global< CInput* >` | a variable, by a signature of code that uses it |
+| `ExportedMethod`, `Export`, `ExportedGlobal` | the same three, by the name a module exports them under |
+| `WinApi< void*( std::uint32_t index ) >` | an exported function that is called as Windows' own are |
+| `VMT< CEngine > vmt{ engine, "CEngine" }` | the VMT of a class whose objects can't be reached, by the class's name or by signatures |
+
+A function that another one calls is found through the mark around the call: `GetPlayer{ Draw.mark( 1 ) }`.
 
 Brackets are around what a signature leads to: `[E8 ? ? ? ?]` is the function that call goes to, `[? ? ? ?]` the
 address stored there. What else a feature reads out of the code gets a number, and the comment says what each is:
@@ -360,6 +370,9 @@ m_Holds.install< &Holds >( &sdk::CPlayer::Holds );              // false when it
 m_Visible.install< &Visible >( &panel->Visible, module );       // or when the slot isn't in that module
 m_Holds.original( player, slot );                               // the game's own, or an earlier hook
 ```
+
+A function that belongs to no class is replaced with a `FunctionHook`, and a pointer that the game keeps to one of
+Windows' with a `WinApiHook`.
 
 The other places a hook can go (`src/util/memory/typed_hook.h`):
 
@@ -408,7 +421,7 @@ module can be loaded at. Longer ones are only for code whose bytes also show tha
 - `noexcept` on accessors and low-level functions.
 - **Use:** `std::vector`, `std::array`, `std::string`, atomics, `std::mutex` with
   `const std::lock_guard lock{ m };`, `std::unique_ptr` (rarely), and
-  `com_ptr< T >` (WRL `ComPtr`) for COM.
+  `ComPtr< T >` (WRL `ComPtr`) for COM.
 - **Avoid:** `std::shared_ptr`, `std::function`, `std::optional`, iostreams,
   RTTI, `NULL`, C-style casts. `std::string_view` only to compare or cut text that outlives it, never as a member.
 - Callbacks are plain function pointers with a `void* context`: `member_callback` first
@@ -460,7 +473,7 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
   with `Hook` and the game's types, which `os/` may not include.
 - **Same exception for renderer types.** `<d3d9.h>` comes from the Windows SDK on Windows and
   from DXVK-native's headers (vendored) on Linux, so D3D9-facing code itself has no `#ifdef`.
-- **Calling conventions** need no thought outside `util/memory/`: `Function`, `Virtual` and `Hook` have the right one, and
+- **Calling conventions** need no thought outside `util/memory/`: the SDK's types and the hooks have the right one, and
   what the game calls as a free function, such as a console command, is a plain function. Direct3D's methods are
   `__stdcall`.
 - **Compiler words** have MSVC's names. What MSVC has is written as it is, and the Linux build defines it. What it
