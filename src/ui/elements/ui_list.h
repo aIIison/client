@@ -10,9 +10,8 @@
 #include <string>
 #include <vector>
 
-// a bound list as RmlUi sees it: an array of row structs whose fields are
-// read straight from the producer's rows. read-only: edits come back
-// through events, so Set is never supported.
+// a bound list as RmlUi sees it: an array of row structs whose fields are read from a copy of the producer's rows, so
+// that a look at the rows can tell which changed. read-only: edits come back through events, so Set is never supported.
 namespace p2sr {
 	class UiFieldDefinition final : public Rml::VariableDefinition {
 	public:
@@ -51,6 +50,9 @@ namespace p2sr {
 		int               Size( void* ) override;
 		Rml::DataVariable Child( void*, const Rml::DataAddressEntry& address ) override;
 
+		// copies the producer's rows. which of them differ from the last copy: a row that came or went does too.
+		std::vector< bool > take_rows( );
+
 		UiRowDefinition m_row;
 
 	private:
@@ -58,6 +60,10 @@ namespace p2sr {
 		const std::uint8_t* m_rows;
 		std::size_t         m_row_size;
 		const std::size_t*  m_row_count;
+
+		// the copy RmlUi reads.
+		std::vector< std::uint8_t > m_taken_rows;
+		std::size_t                 m_taken_count{ };
 
 		// the most rows RmlUi was ever told about, and what a dropped one reads.
 		std::size_t                 m_shown_count{ };

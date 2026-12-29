@@ -38,6 +38,8 @@ public:
 	bool GetVariableInto(const DataAddress& address, Variant& out_value) const;
 
 	void DirtyVariable(const String& variable_name);
+	// p2sr patch (#2237, third_party/rmlui/P2SR_PATCHES.md): only these rows of a list changed.
+	void DirtyRows(const String& variable_name, const Vector<bool>& changed);
 	bool IsVariableDirty(const String& variable_name) const;
 	void DirtyAllVariables();
 
@@ -61,6 +63,7 @@ private:
 
 	UnorderedMap<String, DataVariable> variables;
 	DirtyVariables dirty_variables;
+	ChangedRows changed_rows;
 
 	UnorderedMap<String, UniquePtr<FuncDefinition>> function_variable_definitions;
 	UnorderedMap<String, DataEventFunc> event_callbacks;

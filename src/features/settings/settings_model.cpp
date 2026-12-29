@@ -218,26 +218,38 @@ namespace p2sr::settings {
 	// a mod's rows (all of them for no section), or the client's no layout names, as they were added.
 	std::vector< SettingsModel::listed_row_t > SettingsModel::own_rows( const section_key_t& key ) const {
 		std::vector< listed_row_t > rows;
-		const bool                  client = key.m_owner == client_owner;
+
+		if( key.m_owner == client_owner ) {
+			for( const setting_id_t setting : unnamed_settings( ) ) {
+				if( client_row_shown( setting ) && key.m_section == shown_section( *m_config.info( setting ) ) )
+					rows.push_back( { setting } );
+			}
+
+			return rows;
+		}
 
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
 			if( !info || key.m_owner != info->m_owner )
 				continue;
 
-			if( client ) {
-				const bool named = find_layout_row( info->m_name ) != nullptr;
-				if( !named && client_row_shown( setting ) && key.m_section == shown_section( *info ) )
-					rows.push_back( { setting } );
-
-				continue;
-			}
-
 			if( listed( *info ) && ( key.m_section.empty( ) || key.m_section == section_of( *info ) ) )
 				rows.push_back( { setting } );
 		}
 
 		return rows;
+	}
+
+	const std::vector< setting_id_t >& SettingsModel::unnamed_settings( ) const {
+		// a setting stays once it is added, so only the new ones are looked at.
+		for( ; m_unnamed_to < m_config.count( ); ++m_unnamed_to ) {
+			const setting_info_t* info = m_config.info( m_unnamed_to );
+
+			if( info && owned_by( *info, client_owner ) && !find_layout_row( info->m_name ) )
+				m_unnamed.push_back( m_unnamed_to );
+		}
+
+		return m_unnamed;
 	}
 
 	// a client row on Settings' own pages: not the panel's alone, and not one that waits for its tool.
@@ -295,12 +307,11 @@ namespace p2sr::settings {
 		if( layout != general_page )
 			return keys;
 
-		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
-			const setting_info_t* info = m_config.info( setting );
-			if( !info || !owned_by( *info, client_owner ) || !client_row_shown( setting ) )
+		for( const setting_id_t setting : unnamed_settings( ) ) {
+			if( !client_row_shown( setting ) )
 				continue;
 
-			const char* section = shown_section( *info );
+			const char* section = shown_section( *m_config.info( setting ) );
 			const auto  same    = [ section ]( const section_key_t& key ) { return key.m_section == section; };
 			if( !find_section( section ) && std::none_of( keys.begin( ), keys.end( ), same ) )
 				keys.push_back( { client_owner, section } );
@@ -437,6 +448,24 @@ namespace p2sr::settings {
 			if( m_count > before )
 				m_rows[ before ].m_folded = ( folded && !open ) || waiting( row.m_id );
 		}
+	}
+
+	void SettingsModel::list_every_page( ) {
+		build_pages( );
+
+		const std::string   page      = m_page_id;
+		const section_key_t selection = m_selection;
+
+		// each page once; the list keeps the rows of the longest (blank_rows).
+		for( std::size_t index = 0; index < m_page_count; ++index ) {
+			m_page_id = m_pages[ index ].m_id;
+			rebuild( );
+		}
+
+		// back to the page shown.
+		m_page_id   = page;
+		m_selection = selection;
+		rebuild( );
 	}
 
 	void SettingsModel::blank_rows( ) {

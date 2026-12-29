@@ -67,20 +67,41 @@ namespace p2sr {
 	// each data-for over the list asks for the size before it adds or removes its elements. the count never goes
 	// down: once one of them has dropped its rows, another can still have views on the same ones.
 	int UiListDefinition::Size( void* ) {
-		m_shown_count = std::max( m_shown_count, *m_row_count );
+		m_shown_count = std::max( m_shown_count, m_taken_count );
 
-		return static_cast< int >( *m_row_count );
+		return static_cast< int >( m_taken_count );
+	}
+
+	std::vector< bool > UiListDefinition::take_rows( ) {
+		const std::size_t   count  = *m_row_count;
+		const std::size_t   before = m_taken_count;
+		std::vector< bool > changed( std::max( count, before ), true );
+
+		m_taken_count = count;
+		m_taken_rows.resize( std::max( m_taken_rows.size( ), count * m_row_size ) );
+
+		for( std::size_t index = 0; index < count; ++index ) {
+			const std::uint8_t* row   = m_rows + index * m_row_size;
+			std::uint8_t*       taken = m_taken_rows.data( ) + index * m_row_size;
+
+			if( index < before && std::memcmp( taken, row, m_row_size ) == 0 )
+				changed[ index ] = false;
+			else
+				std::memcpy( taken, row, m_row_size );
+		}
+
+		return changed;
 	}
 
 	Rml::DataVariable UiListDefinition::Child( void*, const Rml::DataAddressEntry& address ) {
 		// RmlUi's own arrays answer 'size' too ({{ rows.size }}).
 		if( address.index < 0 && address.name == "size" )
-			return Rml::MakeLiteralIntVariable( static_cast< int >( *m_row_count ) );
+			return Rml::MakeLiteralIntVariable( static_cast< int >( m_taken_count ) );
 
-		// a row the producer has. RmlUi takes no const pointer, but nothing writes through it.
+		// a row the producer has.
 		const std::size_t index = static_cast< std::size_t >( address.index );
-		if( address.index >= 0 && index < *m_row_count )
-			return Rml::DataVariable( &m_row, const_cast< std::uint8_t* >( m_rows + index * m_row_size ) );
+		if( address.index >= 0 && index < m_taken_count )
+			return Rml::DataVariable( &m_row, m_taken_rows.data( ) + index * m_row_size );
 
 		// one it just dropped.
 		if( address.index >= 0 && index < m_shown_count )

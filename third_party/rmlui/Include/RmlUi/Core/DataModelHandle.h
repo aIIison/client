@@ -17,6 +17,8 @@ public:
 
 	bool IsVariableDirty(const String& variable_name);
 	void DirtyVariable(const String& variable_name);
+	// p2sr patch (#2237, third_party/rmlui/P2SR_PATCHES.md): only these rows of a list changed.
+	void DirtyRows(const String& variable_name, const Vector<bool>& changed);
 	void DirtyAllVariables();
 
 	explicit operator bool() { return model; }

@@ -4,6 +4,8 @@
 
 #include <cstring>
 #include <iterator>
+#include <string_view>
+#include <unordered_map>
 
 // which page and section each row shows on, and in what order.
 namespace p2sr::settings {
@@ -425,19 +427,38 @@ namespace p2sr::settings {
 		return nullptr;
 	}
 
-	const layout_row_t* find_layout_row( const char* name, const layout_section_t** found ) noexcept {
-		for( const layout_section_t& section : sections ) {
-			for( const layout_row_t& row : section ) {
-				if( !name || std::strcmp( row.m_name, name ) != 0 )
-					continue;
+	namespace {
+		struct row_place_t {
+			const layout_row_t*     m_row;
+			const layout_section_t* m_section;
+		};
 
-				if( found )
-					*found = &section;
-				return &row;
+		using row_places_t = std::unordered_map< std::string_view, row_place_t >;
+
+		// every row by its name: the list looks up hundreds of them whenever it is built.
+		row_places_t every_row( ) {
+			row_places_t places;
+
+			for( const layout_section_t& section : sections ) {
+				for( const layout_row_t& row : section )
+					places.try_emplace( row.m_name, row_place_t{ &row, &section } );
 			}
-		}
 
-		return nullptr;
+			return places;
+		}
+	}
+
+	const layout_row_t* find_layout_row( const char* name, const layout_section_t** found ) noexcept {
+		static const row_places_t places = every_row( );
+
+		const auto place = places.find( name ? name : "" );
+		if( place == places.end( ) )
+			return nullptr;
+
+		if( found )
+			*found = place->second.m_section;
+
+		return place->second.m_row;
 	}
 
 	std::size_t layout_page( const char* id ) noexcept {

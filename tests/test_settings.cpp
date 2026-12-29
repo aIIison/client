@@ -756,12 +756,16 @@ namespace p2sr::tests {
 			config.add(
 			    { "pool_c", "client", "HUD", "C", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 			SettingsModel model( config );
-			model.rebuild( );
+
+			// listing every page, before any was built too, shows the first with room for the longest.
+			model.list_every_page( );
+			const std::size_t longest = *model.listed_count( );
+			const bool        ahead   = model.page( ) == 0 && longest > *model.row_count( );
 
 			// on Full game every listed row is shown.
 			model.select_page( 1 );
 			const std::size_t timer = *model.row_count( );
-			const bool        first = timer > 0 && *model.listed_count( ) == timer;
+			const bool        first = timer > 0 && longest == timer && *model.listed_count( ) == timer;
 
 			// HUD has fewer rows: the list stays as long, the rest blank.
 			bool blank = model.select_page( 0 ) && *model.row_count( ) < timer && *model.listed_count( ) == timer;
@@ -781,7 +785,7 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index < timer; ++index )
 				back = back && model.rows( )[ index ].m_kind != static_cast< std::int32_t >( row_kind_t::none );
 
-			return first && blank && back;
+			return ahead && first && blank && back;
 		}
 
 		// Reset shows only on a changed row, Reset section on a heading over

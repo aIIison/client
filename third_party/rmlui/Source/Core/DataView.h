@@ -53,6 +53,10 @@ public:
 	// Returns the list of data variable name(s) which can modify this view.
 	virtual StringList GetVariableNameList() const = 0;
 
+	// p2sr patch (#2237, third_party/rmlui/P2SR_PATCHES.md): the one row of this list the view shows, so that it
+	// is left alone when only others changed; -1 to update it whenever the list is dirty.
+	virtual int GetRow(const String& /*variable_name*/) const { return -1; }
+
 	// Returns the attached element if it still exists.
 	Element* GetElement() const;
 
@@ -87,7 +91,7 @@ public:
 
 	void OnElementRemove(Element* element);
 
-	bool Update(DataModel& model, const DirtyVariables& dirty_variables);
+	bool Update(DataModel& model, const DirtyVariables& dirty_variables, const ChangedRows& changed_rows);
 
 private:
 	using DataViewList = Vector<DataViewPtr>;
@@ -101,7 +105,12 @@ private:
 	// p2sr patch (#946): the views to update again on the next update (DataView::IsPending).
 	Vector<DataView*> views_pending;
 
-	using NameViewMap = UnorderedMultimap<String, DataView*>;
+	// p2sr patch (#2237, third_party/rmlui/P2SR_PATCHES.md): with the row it shows (DataView::GetRow).
+	struct NamedView {
+		DataView* view;
+		int row;
+	};
+	using NameViewMap = UnorderedMultimap<String, NamedView>;
 	NameViewMap name_view_map;
 };
 

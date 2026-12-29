@@ -54,7 +54,7 @@ void DataViews::OnElementRemove(Element* element)
 	views.erase(range.first, range.second);
 }
 
-bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
+bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables, const ChangedRows& changed_rows)
 {
 	bool result = false;
 	size_t num_dirty_variables_prev = 0;
@@ -82,7 +82,7 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 			{
 				dirty_views.push_back(view.get());
 				for (const String& variable_name : view->GetVariableNameList())
-					name_view_map.emplace(variable_name, view.get());
+					name_view_map.emplace(variable_name, NamedView{view.get(), view->GetRow(variable_name)});
 
 				Element* element = view->GetElement();
 				views.emplace(element, std::move(view));
@@ -92,9 +92,18 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 
 		for (const String& variable_name : dirty_variables)
 		{
+			// p2sr patch (#2237, third_party/rmlui/P2SR_PATCHES.md): not the views of rows that are as they were.
+			const auto changed = changed_rows.find(variable_name);
+			const auto is_unchanged = [&](int row) {
+				return changed != changed_rows.end() && row >= 0 && size_t(row) < changed->second.size() && !changed->second[row];
+			};
+
 			auto pair = name_view_map.equal_range(variable_name);
 			for (auto it = pair.first; it != pair.second; ++it)
-				dirty_views.push_back(it->second);
+			{
+				if (!is_unchanged(it->second.row))
+					dirty_views.push_back(it->second.view);
+			}
 		}
 
 		// Remove duplicate entries
@@ -121,19 +130,23 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 		}
 
 		// Destroy views marked for destruction
-		// @performance: Horrible...
+		// p2sr patch (#2223, third_party/rmlui/P2SR_PATCHES.md): one walk for all of them, not one for each.
 		if (!views_to_remove.empty())
 		{
+			UnorderedSet<const DataView*> removed;
+			removed.reserve(views_to_remove.size());
 			for (const auto& view : views_to_remove)
+				removed.insert(view.get());
+
+			const auto is_removed = [&removed](const DataView* view) { return removed.count(view) > 0; };
+			views_pending.erase(std::remove_if(views_pending.begin(), views_pending.end(), is_removed), views_pending.end());
+
+			for (auto it = name_view_map.begin(); it != name_view_map.end();)
 			{
-				views_pending.erase(std::remove(views_pending.begin(), views_pending.end(), view.get()), views_pending.end());
-				for (auto it = name_view_map.begin(); it != name_view_map.end();)
-				{
-					if (it->second == view.get())
-						it = name_view_map.erase(it);
-					else
-						++it;
-				}
+				if (is_removed(it->second.view))
+					it = name_view_map.erase(it);
+				else
+					++it;
 			}
 
 			views_to_remove.clear();

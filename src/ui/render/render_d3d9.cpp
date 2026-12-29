@@ -5,7 +5,6 @@
 #include "ui_shaders.h"
 
 #include <RmlUi/Core/Core.h>
-#include <RmlUi/Core/FileInterface.h>
 #include <RmlUi/Core/Log.h>
 
 #include <algorithm>
@@ -68,17 +67,18 @@ namespace p2sr {
 				return nullptr;
 			}
 
-			// red and blue change places.
+			// red and blue change places, a whole pixel at a time: the compiler does several of those at once.
 			for( std::int32_t y = 0; y < height; ++y ) {
 				const std::uint8_t* source = rgba + static_cast< std::size_t >( y ) * width * 4;
 				auto*               target = static_cast< std::uint8_t* >( locked.pBits ) +
 				               static_cast< std::size_t >( y ) * locked.Pitch;
 
 				for( std::int32_t x = 0; x < width; ++x ) {
-					target[ x * 4 + 0 ] = source[ x * 4 + 2 ];
-					target[ x * 4 + 1 ] = source[ x * 4 + 1 ];
-					target[ x * 4 + 2 ] = source[ x * 4 + 0 ];
-					target[ x * 4 + 3 ] = source[ x * 4 + 3 ];
+					std::uint32_t pixel;
+					std::memcpy( &pixel, source + x * 4, sizeof( pixel ) );
+
+					pixel = ( pixel & 0xFF00FF00u ) | ( pixel >> 16 & 0xFFu ) | ( pixel & 0xFFu ) << 16;
+					std::memcpy( target + x * 4, &pixel, sizeof( pixel ) );
 				}
 			}
 
@@ -128,25 +128,14 @@ namespace p2sr {
 			}
 		}
 
-		// an image file through RmlUi's file interface; false when there is none
-		// or it can't be decoded, which the log says.
+		// an image file; the log says when it can't be read.
 		bool read_image( const Rml::String& source, image_t& image ) {
-			Rml::FileInterface*   files = Rml::GetFileInterface( );
-			const Rml::FileHandle file  = files ? files->Open( source ) : 0;
-			if( !file )
-				return false;
-
-			// the whole file, then its picture.
-			std::vector< std::uint8_t > bytes( files->Length( file ) );
-			const std::size_t           read = bytes.empty( ) ? 0 : files->Read( bytes.data( ), bytes.size( ), file );
-			files->Close( file );
-
-			if( read == bytes.size( ) && decode_image( bytes.data( ), bytes.size( ), image ) )
+			if( read_picture_file( source, image ) )
 				return true;
 
 			Rml::Log::Message(
 			    Rml::Log::LT_WARNING,
-			    "can't load image %s: only PNG, TGA (uncompressed or RLE) and JPEG files are supported",
+			    "can't load image %s: it isn't there, or no PNG, TGA (uncompressed or RLE) or JPEG file",
 			    source.c_str( ) );
 
 			return false;
@@ -304,6 +293,10 @@ namespace p2sr {
 
 		device_lost( );
 		m_device = device;
+
+		// the game quits.
+		if( !device )
+			m_reader.stop( );
 	}
 
 	void D3d9RenderInterface::device_lost( ) noexcept {
@@ -626,8 +619,8 @@ namespace p2sr {
 			return texture && nearest ? texture | nearest_bit : texture;
 		}
 
-		// a file of the theme.
-		if( !read_image( source, image ) )
+		// a file of the theme, which may be read already.
+		if( !m_reader.take( source, image ) && !read_image( source, image ) )
 			return 0;
 
 		texture_dimensions = { image.m_width, image.m_height };

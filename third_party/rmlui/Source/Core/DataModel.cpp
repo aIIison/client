@@ -328,6 +328,25 @@ void DataModel::DirtyVariable(const String& variable_name)
 	RMLUI_ASSERTMSG(allow_missing_variables || variables.count(variable_name) == 1,
 		"In DirtyVariable: Variable name not found among added variables.");
 	dirty_variables.emplace(variable_name);
+	changed_rows.erase(variable_name);
+}
+
+void DataModel::DirtyRows(const String& variable_name, const Vector<bool>& changed)
+{
+	// it is dirty as a whole already.
+	if (IsVariableDirty(variable_name) && changed_rows.count(variable_name) == 0)
+		return;
+
+	dirty_variables.emplace(variable_name);
+
+	Vector<bool>& rows = changed_rows[variable_name];
+	rows.resize(Math::Max(rows.size(), changed.size()));
+
+	for (size_t i = 0; i < changed.size(); i++)
+	{
+		if (changed[i])
+			rows[i] = true;
+	}
 }
 
 bool DataModel::IsVariableDirty(const String& variable_name) const
@@ -338,6 +357,7 @@ bool DataModel::IsVariableDirty(const String& variable_name) const
 
 void DataModel::DirtyAllVariables()
 {
+	changed_rows.clear();
 	dirty_variables.reserve(variables.size());
 	for (const auto& variable : variables)
 	{
@@ -372,10 +392,13 @@ void DataModel::OnElementRemove(Element* element)
 
 bool DataModel::Update(bool clear_dirty_variables)
 {
-	const bool result = views->Update(*this, dirty_variables);
+	const bool result = views->Update(*this, dirty_variables, changed_rows);
 
 	if (clear_dirty_variables)
+	{
 		dirty_variables.clear();
+		changed_rows.clear();
+	}
 
 	return result;
 }

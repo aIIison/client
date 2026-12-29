@@ -29,6 +29,7 @@ namespace p2sr {
 		if( screen.m_document )
 			return;
 
+		push_all_rows( );
 		screen.m_document = m_context->LoadDocument( screen.m_path );
 
 		// its screen's id, so a document added as several screens (the game
@@ -64,18 +65,33 @@ namespace p2sr {
 		queue( std::move( command ) );
 	}
 
+	bool UiBackend::picture_ready( const char* file ) {
+		// RmlUi asks for a file without the path's first slash.
+		return !attached( ) || m_render->reader( ).ready( file[ 0 ] == '/' ? file + 1 : file );
+	}
+
 	// one queued document at a time, only while open screens sit still, so a load never lands on a frame the
 	// player is watching change. with nothing open the UI doesn't draw at all, and a level is never slowed.
 	void UiBackend::preload_next( bool busy, double now ) {
 		if( busy || m_fading > 0 )
 			m_busy_at = now;
 
-		if( m_preload.empty( ) || m_open_screens.load( std::memory_order_relaxed ) == 0 )
+		const bool done = m_preload.empty( ) && m_preloaded.empty( );
+		if( done || m_open_screens.load( std::memory_order_relaxed ) == 0 )
 			return;
 
 		// nothing for a quarter of a second, and the last document's rows are made (a few each frame).
 		if( now - m_busy_at < 0.25 || Rml::HiddenRowsPending( ) )
 			return;
+
+		// the last one is styled and laid out before its first opening, which would take tens of milliseconds for it.
+		screen_t* preloaded = find_screen( m_preloaded );
+		m_preloaded.clear( );
+
+		if( preloaded && preloaded->m_document ) {
+			preloaded->m_document->UpdateDocument( );
+			return;
+		}
 
 		// the first one that is known and not loaded yet.
 		while( !m_preload.empty( ) ) {
@@ -85,6 +101,7 @@ namespace p2sr {
 			screen_t* screen = find_screen( id );
 			if( screen && !screen->m_document ) {
 				load( *screen );
+				m_preloaded = id;
 				return;
 			}
 		}

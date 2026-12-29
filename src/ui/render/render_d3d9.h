@@ -1,6 +1,7 @@
 #pragma once
 
 #include "d3d9_api.h"
+#include "picture_reader.h"
 #include "screen_lines.h"
 
 #include <RmlUi/Core/RenderInterface.h>
@@ -86,6 +87,11 @@ namespace p2sr {
 		// now; end_frame must not be called then.
 		bool begin_frame( std::int32_t width, std::int32_t height );
 		void end_frame( );
+
+		// what reads large pictures before a document shows them.
+		PictureReader& reader( ) noexcept {
+			return m_reader;
+		}
 
 		// between begin_frame and end_frame: the screens' dark background over everything drawn so far, this opaque.
 		void draw_shade( float opacity );
@@ -274,6 +280,7 @@ namespace p2sr {
 		}
 
 		IDirect3DDevice9* m_device{ };
+		PictureReader     m_reader;
 
 		// the game's state and targets during a frame.
 		ComPtr< IDirect3DStateBlock9 > m_state_block;

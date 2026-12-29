@@ -12,6 +12,8 @@
 
 namespace p2sr {
 	void UiBackend::add_hud( const std::string& id, const std::string& path ) {
+		push_all_rows( );
+
 		hud_t element{ };
 		element.m_id       = id;
 		element.m_path     = path;

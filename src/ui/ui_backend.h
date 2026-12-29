@@ -25,6 +25,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -46,6 +47,8 @@ namespace p2sr {
 	// os::key_t to RmlUi's key identifier (Rml::Input::KeyIdentifier), as int
 	// so this header needn't include RmlUi's input header. 0 is KI_UNKNOWN.
 	int rml_key( os::key_t key ) noexcept;
+
+	class UiListDefinition;
 
 	// what a key capture takes from one input event (screen_input.h):
 	// the key as RmlUi names it, a mouse button or a wheel notch.
@@ -418,6 +421,10 @@ namespace p2sr {
 		// is passed over.
 		void preload( const char* screen );
 
+		// whether a large picture's file is read, so a document can show it without a frame that waits for it
+		// (picture_reader.h). true too when nothing draws yet.
+		bool picture_ready( const char* file );
+
 		// the centre, in back buffer pixels, of the open screen's nth (from 0) shown element with that click action;
 		// false when there is none. spaces don't count, a '*' at the end matches any ending, "change:<action>" finds a
 		// text field, "<action>~<text>" only an element with the text. the render thread, between frames.
@@ -457,9 +464,8 @@ namespace p2sr {
 			// render thread only.
 			std::array< Rml::DataModelConstructor*, 2 > m_constructors{ };
 
-			// what RmlUi reads bound lists through (UiListDefinition); kept until the model goes.
-			// type-erased so this header doesn't need ui_list.h. render thread only.
-			std::vector< std::shared_ptr< void > > m_lists;
+			// what RmlUi reads bound lists through, by the list's name; kept until the model goes. render thread only.
+			std::map< std::string, std::shared_ptr< UiListDefinition > > m_lists;
 
 			bool built( ) const noexcept {
 				return m_constructors[ 0 ] != nullptr;
@@ -589,6 +595,8 @@ namespace p2sr {
 		// ui_backend_models.cpp
 		bool        apply_dirty( );                // marks what the models changed dirty in RmlUi; true when anything was
 		static bool push_dirty( model_t& model );  // the same for one model
+		static void push_rows( const model_t& model, const std::string& name, UiListDefinition& list );
+		void        push_all_rows( );  // before a document loads: it reads every list as it is now
 		void        create_model( const ui_command_t& command );
 		void        destroy_model( ui_model_t id );
 		static void free_constructors( model_t& model );
@@ -719,6 +727,7 @@ namespace p2sr {
 		// the screens to load ahead (preload), first first, and the RmlUi seconds of the last frame with a
 		// command, input or fade.
 		std::vector< std::string > m_preload;
+		std::string                m_preloaded;  // the one loaded last, while it isn't laid out yet
 		double                     m_busy_at{ };
 
 		std::vector< hud_t >         m_hud;

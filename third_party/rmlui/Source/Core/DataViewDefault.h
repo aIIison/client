@@ -18,6 +18,7 @@ public:
 	bool Initialize(DataModel& model, Element* element, const String& expression, const String& modifier) override;
 
 	StringList GetVariableNameList() const override;
+	int GetRow(const String& variable_name) const override;
 
 protected:
 	const String& GetModifier() const;
@@ -36,6 +37,9 @@ public:
 	DataViewAttribute(Element* element, String override_attribute, int sort_offset);
 
 	bool Update(DataModel& model) override;
+
+	// p2sr patch (#2237): the element may have changed the attribute itself, as a text field does.
+	int GetRow(const String& /*variable_name*/) const override { return -1; }
 };
 
 class DataViewAttributeIf final : public DataViewCommon {
@@ -43,6 +47,9 @@ public:
 	DataViewAttributeIf(Element* element);
 
 	bool Update(DataModel& model) override;
+
+	// p2sr patch (#2237): the element may have changed the attribute itself, as a text field does.
+	int GetRow(const String& /*variable_name*/) const override { return -1; }
 };
 
 class DataViewValue final : public DataViewAttribute {
@@ -55,6 +62,9 @@ public:
 	DataViewChecked(Element* element);
 
 	bool Update(DataModel& model) override;
+
+	// p2sr patch (#2237): the element may have changed the attribute itself, as a text field does.
+	int GetRow(const String& /*variable_name*/) const override { return -1; }
 };
 
 class DataViewStyle final : public DataViewCommon {
@@ -103,6 +113,7 @@ public:
 
 	bool Update(DataModel& model) override;
 	StringList GetVariableNameList() const override;
+	int GetRow(const String& variable_name) const override;
 
 protected:
 	void Release() override;

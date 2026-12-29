@@ -40,6 +40,8 @@ public:
 
 	// Available after Parse()
 	StringList GetVariableNameList() const;
+	// p2sr patch (#2237, third_party/rmlui/P2SR_PATCHES.md): DataView::GetRow.
+	int GetRow(const String& variable_name) const;
 
 private:
 	String expression;
