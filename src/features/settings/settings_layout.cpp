@@ -64,6 +64,7 @@ namespace p2sr::settings {
 		constexpr layout_row_t menu_sound_rows[]{
 		    { "p2sr_menu_sounds" },
 		    { "p2sr_menu_sounds_volume", slider },
+		    { "startup_film_volume", slider },
 		};
 
 		// -- Keys & mouse --
@@ -208,6 +209,7 @@ namespace p2sr::settings {
 		    { "feature_viewsnaps" },
 		    { "viewsnap_auto_arm", { }, "Arm at a challenge mode load" },
 		    { "viewsnap_hint", { }, "Show the snap hint" },
+		    { "viewsnaps_base_updates", { }, "Update the community viewsnap routes" },
 		};
 
 		constexpr layout_row_t viewsnap_mouse_rows[]{
@@ -215,8 +217,9 @@ namespace p2sr::settings {
 		    { "viewsnap_divider" },
 		};
 
-		constexpr layout_row_t viewsnap_route_rows[]{
-		    { "viewsnaps_base_updates", { }, "Update the community viewsnap routes" },
+		constexpr layout_row_t angle_decay_rows[]{
+		    { "feature_no_small_angle_decay" },
+		    { "feature_no_minor_angle_decay" },
 		};
 
 		// -- Split triggers --
@@ -231,7 +234,6 @@ namespace p2sr::settings {
 		constexpr layout_row_t demo_rows[]{
 		    { "feature_auto_demos", { }, "Auto demos" },
 		    { "demos_keep" },
-		    { "workshop_maps_gb", advanced },
 		    { "demo_commands_block", advanced },
 		    { "demo_commands_blocked", advanced },
 		};
@@ -241,7 +243,6 @@ namespace p2sr::settings {
 		    { "cm_finish_board_start", { }, "Leaderboard starting position" },
 		    { "speedrun_name" },
 		    { "leaderboard_old_fallback" },
-		    { "leaderboard_demo_cache_mb", advanced },
 		};
 
 		constexpr layout_row_t submit_rows[]{
@@ -251,11 +252,8 @@ namespace p2sr::settings {
 
 		// -- Performance --
 
-		constexpr layout_row_t everything_rows[]{
+		constexpr layout_row_t performance_rows[]{
 		    { "performance_fixes" },
-		};
-
-		constexpr layout_row_t speed_rows[]{
 		    { "performance_rendering" },
 		    { "performance_loading" },
 		    { "feature_raw_mouse_thread" },
@@ -266,8 +264,6 @@ namespace p2sr::settings {
 		};
 
 		constexpr layout_row_t fix_rows[]{
-		    { "feature_no_small_angle_decay" },
-		    { "feature_no_minor_angle_decay" },
 		    { "feature_frametime_uncap" },
 		    { "feature_no_focus_sleep", { }, "Don't sleep when unfocused" },
 		};
@@ -290,7 +286,6 @@ namespace p2sr::settings {
 		    { "interface_scale" },
 		    { "confirm_mode_switch", { }, "Confirm mode switches" },
 		    { "menu_cycle_pictures" },
-		    { "startup_film_volume", slider },
 		};
 
 		constexpr layout_row_t console_rows[]{
@@ -299,6 +294,11 @@ namespace p2sr::settings {
 		    { "console_notify_time", { }, "Seconds at the top left" },
 		    { "console_details", advanced, "Show client details" },
 		    { "console_filter", advanced },
+		};
+
+		constexpr layout_row_t disk_rows[]{
+		    { "workshop_maps_gb" },
+		    { "leaderboard_demo_cache_mb" },
 		};
 
 		constexpr layout_row_t update_rows[]{
@@ -347,7 +347,7 @@ namespace p2sr::settings {
 		             "Portal visibility, shadows on the portal gun, screenshots with saves" ),
 
 		    section( "Volume", audio_page, "Volume", volume_rows ),
-		    section( "Menu sounds", audio_page, "Menus", menu_sound_rows ),
+		    section( "Menu sounds", audio_page, "Menus & startup", menu_sound_rows ),
 
 		    section( "Mouse", controls_page, "Mouse", mouse_rows ),
 		    section( "Movement", controls_page, "Movement", movement_rows ),
@@ -365,16 +365,15 @@ namespace p2sr::settings {
 
 		    section( "Viewsnaps", viewsnaps_page, "Viewsnaps", viewsnap_rows ),
 		    section( "Viewsnap mouse", viewsnaps_page, "Mouse", viewsnap_mouse_rows ),
-		    section( "Viewsnap routes", viewsnaps_page, "Routes", viewsnap_route_rows ),
+		    section( "Angle decay", viewsnaps_page, "Angle decay", angle_decay_rows ),
 
 		    section( "Splitting", triggers_page, "Splitting", splitting_rows ),
 
 		    section( "Demos", demos_page, "Demos", demo_rows, "Commands in demos" ),
-		    section( "Leaderboards", demos_page, "Boards", board_rows, "Demo cache size" ),
+		    section( "Leaderboards", demos_page, "Boards", board_rows ),
 		    section( "Submitting runs", demos_page, "Submitting runs", submit_rows ),
 
-		    section( "Performance", performance_page, "Everything", everything_rows ),
-		    section( "Speed", performance_page, "Speed", speed_rows,
+		    section( "Performance", performance_page, "Performance fixes", performance_rows,
 		             "Shadow and partner view rate, render queue depth, controller probes" ),
 		    section( "Game fixes", performance_page, "Game fixes", fix_rows ),
 
@@ -383,6 +382,7 @@ namespace p2sr::settings {
 
 		    section( "Menus", general_page, "Menus", menu_rows ),
 		    section( "Console", general_page, "Console", console_rows, "Client details, filter" ),
+		    section( "Disk space", general_page, "Disk space", disk_rows ),
 		    section( updates_section, general_page, "Updates", update_rows ),
 		    section( "About", general_page, "About", about_rows ),
 

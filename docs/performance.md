@@ -44,16 +44,16 @@ shutdown, while the modules it patched are still loaded.
 Each fix is one row of `core/feature_table.h` (group `performance`, run
 status `allowed` since verifiers approved the fixes after #580, defaults and maxima copied from p2boost's fix
 table). Players switch them on the *Settings → Performance* page (#1706), but the *Steadier frame
-limiter* and *Low latency*, which are in *Settings → Video → Frame rate & latency*. *Speed* has
-*Faster rendering*, which switches `shadow_cache`, `multicore`, `flashlight_flush`,
+limiter* and *Low latency*, which are in *Settings → Video → Frame rate & latency*, and the two angle
+decay rows, which are in *Settings → Viewsnaps → Angle decay*. *Performance fixes* has *All performance
+fixes*, then *Faster rendering*, which switches `shadow_cache`, `multicore`, `flashlight_flush`,
 `occlusion_skip`, `vgui_shadow_skip` and `shadow_depth_reuse` together, *Faster loads*, which
 switches `load_screen_delays`, `load_uncap` and `wake_workers` together, and *Mouse on its own
 thread*; its *Advanced* row unfolds the shadow and partner view rates, the render queue depth and
 *Fewer controller probes*. *Game fixes* has the rest. A group's row is on while
 any of its rows is; each row keeps its own setting and `p2sr_feature` switch. A row whose fix
 didn't install is greyed with the reason (#263); a group's row only when none of its rows
-installed. The setting is saved with the config. *All performance fixes* at the top of the page
-does what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The commands below are for development and benchmarks:
+installed. The setting is saved with the config. *All performance fixes* does what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The commands below are for development and benchmarks:
 
 - `p2sr_performance 0|1` is p2boost's `p2boost_enable`, the global A/B switch:
   `0` switches every performance row off and remembers their values, `1`

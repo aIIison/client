@@ -182,7 +182,8 @@ namespace p2sr::settings {
 		const bool first = m_performance == invalid_setting;
 		if( performance_row( label.m_feature ) && first && m_sources.m_set_performance ) {
 			m_performance = add_switch_row( performance_setting, label.m_section, "All performance fixes",
-			                                "Turns them all off, or back on, to compare. They are safe in runs." );
+			                                "Turns them all off, or back on, to compare, with the two in Video, Frame rate & latency. "
+			                                "They are safe in runs." );
 			added         = m_performance != invalid_setting;
 		}
 
