@@ -89,6 +89,7 @@ namespace p2sr::tests {
 			demos::DemoStamps& stamps = run.m_stamps;
 			FakeSink&          sink   = run.m_sink;
 			g_stamp_mode              = run_mode_t::run;
+			g_stamp_clock             = 1700000000000;
 
 			// a library the test process has loaded stands in for a native mod's.
 			g_stamp_mod_library.clear( );
@@ -1076,7 +1077,5 @@ namespace p2sr::tests {
 	}
 
 	// demo stamp tests go here, in this file only.
-	test_table_t demo_stamps_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }

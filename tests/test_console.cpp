@@ -1334,7 +1334,5 @@ namespace p2sr::tests {
 		};
 	}
 
-	test_table_t console_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }

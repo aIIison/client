@@ -1100,7 +1100,5 @@ namespace p2sr::tests {
 	}
 
 	// partner own fall tests go here, in this file only.
-	test_table_t partner_own_fall_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }

@@ -104,7 +104,7 @@ holds the speedrun.com cache. The tool prints the alternatives for each level, r
 demos and writes the list for `partner_sets::amc_sources( )` only after the run times and route check out.
 
 **Includes** start at the area folder, not at `src/`: `src/features/run/timer.h` is
-`#include "run/timer.h"`. A new `.cpp` file must be added to the `sources.cmake` of its area.
+`#include "run/timer.h"`. The build finds a new `.cpp` file by itself.
 
 ### Who owns what
 
@@ -320,7 +320,7 @@ Without a download source (`page_sources_t::m_download`) the page never opens an
 
 ## Adding something
 
-If you add a file, list it in the area's `sources.cmake`. Three commands tell you whether a change is
+The build finds a new file by itself, a test file too. Three commands tell you whether a change is
 right: `pwsh scripts/build.ps1` builds and runs the unit tests, `pwsh scripts/format.ps1 -Check` checks
 the layout and the style, and `python scripts/lint.py` shows on Windows what the Linux build would warn
 about. How the code should look is in [style.md](style.md#readable-code).

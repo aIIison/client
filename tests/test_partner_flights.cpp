@@ -1098,7 +1098,5 @@ namespace p2sr::tests {
 	}
 
 	// partner flight tests go here, in this file only.
-	test_table_t partner_flights_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }
