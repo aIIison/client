@@ -447,8 +447,7 @@ namespace p2sr {
 			add_problem( "engine bridge: the game's start of a coop run wasn't found; a map's own timers are behind "
 			             "the recorded partner's run" );
 
-		const auto key_values = &sdk::KeyValuesSystem;
-		if( !m_unsaved_marks.install( m_interfaces.engine_server( ), m_modules.m_engine, key_values ? key_values( ) : nullptr ) )
+		if( !m_unsaved_marks.install( m_interfaces.engine_server( ), m_modules.m_engine, sdk::KeyValuesSystem( ) ) )
 			add_problem( "engine bridge: the engine's commands to players couldn't be hooked; with a coop lobby open, "
 			             "Solo Co-op can save coop maps as finished" );
 	}

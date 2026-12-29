@@ -4,7 +4,6 @@
 #include "game_modules.h"
 #include "global.h"
 #include "interface.h"
-#include "linux_build.h"
 #include "server/entity_list.h"
 #include "tier1/utl_containers.h"
 #include "virtual.h"
@@ -79,12 +78,12 @@ namespace p2sr::sdk {
 		    "8B 83 [1: ? ? 00 00] 83 C4 10 B9",
 		};
 
-		using RemoveShadowFromDirtyList_t = void( CClientShadowMgr* manager, std::uint16_t handle );
-
-		// what takes a light off the lists of the ones to update, by UpdateProjectedTexture's call of it.
-		static Address RemoveShadowFromDirtyList( Address UpdateProjectedTexture ) noexcept {
-			return UpdateProjectedTexture.add( os::linux_build ? 0x4e : 0x75 ).call_target( );
-		}
+		// takes a light off the lists of the ones to update. UpdateProjectedTexture calls it last.
+		static inline Method< void( CClientShadowMgr* manager, std::uint16_t handle ) > RemoveShadowFromDirtyList{
+		    client,
+		    "55 8B EC 53 56 57 8B D9 8D 45 08 50 8D 8B",
+		    "55 57 56 53 83 EC 34 8B 5C 24 48 8D 7C",
+		};
 
 		// gives a shadow to what it touches (docs/re/viewmodel.md).
 		static inline Method< void( CClientShadowMgr* manager, std::uint16_t handle, IClientRenderable* renderable, ShadowReceiver_t type ) > AddShadowToReceiver{

@@ -38,10 +38,8 @@ namespace p2sr {
 			return false;
 
 		// ApplyMouse, and in it the two calls that find the player's up vector.
-		const auto apply_mouse  = &sdk::C_Paint_Input::ApplyMouse;
-		const auto local_player = &sdk::C_BasePlayer::GetLocalPlayer;
-		const auto local_data   = &sdk::C_Portal_Player::GetPortalPlayerLocalData;
-		if( !apply_mouse || !local_player || !local_data )
+		const auto apply_mouse = &sdk::C_Paint_Input::ApplyMouse;
+		if( !apply_mouse || !&sdk::C_BasePlayer::GetLocalPlayer || !&sdk::C_Portal_Player::GetPortalPlayerLocalData )
 			return false;
 
 		// the arc cosine's call, which only the Windows game has.

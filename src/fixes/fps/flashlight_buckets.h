@@ -25,9 +25,6 @@ namespace p2sr {
 	private:
 		static void ClearAllFlashlightMaterialBuckets( sdk::CShadowMgr* manager );
 
-		// takes the two stock RemoveAll functions from the function, or from a copy of it. false without either.
-		bool take_remove_all( const found_signature_t& clear );
-
 		// replaces the function (Windows).
 		bool install_hook( );
 
@@ -40,11 +37,6 @@ namespace p2sr {
 
 		BytePatch m_first_copy;
 		BytePatch m_second_copy;
-
-		// the stock RemoveAll of each list.
-		using remove_all_fn_t = method_pointer_t< void( sdk::CUtlLinkedList* ) >;
-		remove_all_fn_t m_remove_all_elements{ };
-		remove_all_fn_t m_remove_all_sort_ids{ };
 	};
 
 }

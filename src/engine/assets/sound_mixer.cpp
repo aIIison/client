@@ -4,9 +4,7 @@ namespace p2sr {
 
 	bool sound_mixer_t::find( ) {
 		const Address stop_all = sdk::S_StopAllSounds.find( ).m_address;
-		m_lock                 = &sdk::CThreadMutex::Lock;
-		m_unlock               = &sdk::CThreadMutex::Unlock;
-		if( !stop_all || !m_lock || !m_unlock )
+		if( !stop_all || !&sdk::CThreadMutex::Lock || !&sdk::CThreadMutex::Unlock )
 			return false;
 
 		// the globals are operands in the function, and all of them are in the engine's own image.

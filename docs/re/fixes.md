@@ -236,19 +236,18 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### UpdateProjectedTexture's call that takes a shadow off the dirty lists
+### CClientShadowMgr::RemoveShadowFromDirtyList
 
-- **Declared in:** `src/source_sdk/client/shadow_manager.h`, `CClientShadowMgr::RemoveShadowFromDirtyList( )`.
-- **Module:** `portal2/bin/client.dll`; Linux: `0x96991e` in UpdateProjectedTexture, its second direct call (to `0x969760`, this and the handle).
-- **Function:** offset inside UpdateProjectedTexture of its second direct call, which removes the handle from both dirty trees (client `0x100f5690`); a cache hit still makes it.
+- **Declared in:** `src/source_sdk/client/shadow_manager.h`.
+- **Module:** `portal2/bin/client.dll`, `0x100f52d0`; Linux: `client.so`, `0x969770`.
+- **Function:** takes a shadow's handle out of both dirty trees. UpdateProjectedTexture calls it last, and a cache hit still has to.
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
-- **Signature (Windows):** n/a, 0x75 bytes into UpdateProjectedTexture.
-- **Signature (Linux):** 0x4e bytes into it (#213; found with IDA, see "Linux" above; matches once).
-- **Matches:** n/a.
-- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
-- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
-- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Signature (Windows):** `55 8B EC 53 56 57 8B D9 8D 45 08 50 8D 8B`
+- **Signature (Linux):** `55 57 56 53 83 EC 34 8B 5C 24 48 8D 7C`
+- **Matches:** once in each.
+- **How found:** it is the function that UpdateProjectedTexture (vtable slot 24, Linux 25) calls at `+0x75`, and at `+0x4e` on Linux; the client went by those two offsets before (#2242).
+- **Evidence:** the vtable by the class's RTTI name, then the call's target, read from both systems' files with capstone. No REA evidence.
+- **Confidence:** `confirmed` for the address: both signatures lead to that call's target.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
 ### r_flashlightmodels
