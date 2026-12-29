@@ -322,7 +322,7 @@ namespace p2sr {
 		// a step goes in as the row's own control does, a game action as a console command.
 		targets.m_read    = settings_callback< &SettingsPart::read_step >;
 		targets.m_write   = settings_callback< &SettingsPart::write_step >;
-		targets.m_command = member_callback< &Client::run_command >;
+		targets.m_command = settings_callback< &SettingsPart::run_step_command >;
 
 		// what goes back once a toggle or a hold ends.
 		targets.m_sent = settings_callback< &SettingsPart::sent_text >;
@@ -332,6 +332,9 @@ namespace p2sr {
 		targets.m_filter  = settings_callback< &SettingsPart::filter_keys >;
 		targets.m_here    = rows_callback< &settings::FeatureSettings::here >;
 		targets.m_playing = settings_callback< &SettingsPart::playing >;
+
+		// the demos have each run.
+		targets.m_ran = settings_callback< &SettingsPart::action_ran >;
 
 		m_custom_actions.set_targets( targets );
 
@@ -357,7 +360,28 @@ namespace p2sr {
 		return custom_actions::read_step( m_client->config( ), m_game_options.model( ), step, value );
 	}
 
+	command_asker_t SettingsPart::step_source( ) const noexcept {
+		const std::uint32_t action = m_custom_actions.running( );
+
+		if( action == 0 )
+			return { command_origin_t::client };
+
+		return { command_origin_t::action, static_cast< std::int32_t >( action ) };
+	}
+
+	bool SettingsPart::run_step_command( const char* command ) {
+		const CommandWatch::SourceScope from{ m_client->game( ).m_engine.command_watch( ), step_source( ) };
+
+		return m_client->run_command( command );
+	}
+
+	void SettingsPart::action_ran( const custom_actions::run_t& run ) {
+		m_client->demos( ).m_demo_stamps.action_ran( run.m_action->m_id, custom_actions::run_text( run ) );
+	}
+
 	bool SettingsPart::write_step( const custom_actions::step_t& step, const char* value ) {
+		const CommandWatch::SourceScope from{ m_client->game( ).m_engine.command_watch( ), step_source( ) };
+
 		return custom_actions::write_step( m_client->config( ), m_settings.model( ), m_game_options.model( ), step,
 		                                   value );
 	}
@@ -392,7 +416,7 @@ namespace p2sr {
 			return locks ? write_step( step, text ) : custom_actions::store_row( m_client->config( ), step, text );
 		}
 
-		if( !m_client->run_command( ( std::string{ name } + " \"" + text + "\"" ).c_str( ) ) )
+		if( !run_step_command( ( std::string{ name } + " \"" + text + "\"" ).c_str( ) ) )
 			return false;
 
 		// the video options are in a file of their own.

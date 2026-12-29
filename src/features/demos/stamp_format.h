@@ -178,6 +178,19 @@ namespace p2sr::demos::stamp {
 		message_run_state = 0x72,
 		// u8 coop role, u8 pairing, the id before the host's came (16 bytes, zeros: none): in each file, and on a change.
 		message_run_side = 0x73,
+
+		// 0x80 to 0x8f: what the player and the client did (input_messages.h).
+		// why it begins there, the buttons held then, what there was no room for: before all that a demo has from before
+		// its recording.
+		message_history_start = 0x80,
+		// the command, where it came from, what became of it.
+		message_command = 0x81,
+		// which of the console's commands the client hears of: at the start.
+		message_command_sight = 0x82,
+		// its number, what it is and did: a custom action ran or ended.
+		message_custom_action = 0x83,
+		// the buttons that are down: at the start and at the end.
+		message_buttons_held = 0x84,
 	};
 
 	// -- the loaded-plugin record --
@@ -286,6 +299,9 @@ namespace p2sr::demos::stamp {
 		std::int32_t m_tick;
 		char         m_map[ 64 ];
 	};
+
+	// "2027-01-05 18:20:01.250 UTC, tick 640 of sp_a1_intro3"; without a map the time alone.
+	std::string moment_text( const moment_t& moment );
 
 	// where a message that waited belongs: before the demo's file, to what is so as the file starts, or later in it.
 	enum class file_part_t : std::uint8_t {

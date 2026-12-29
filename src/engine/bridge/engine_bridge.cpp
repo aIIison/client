@@ -287,7 +287,9 @@ namespace p2sr {
 		if( !m_engine_client || m_hooks_removed || !command || !command[ 0 ] )
 			return false;
 
+		m_command_watch.asked( command );
 		m_engine_client->ClientCmd_Unrestricted( command );
+
 		return true;
 	}
 
@@ -508,6 +510,7 @@ namespace p2sr {
 		m_frame_time   = m_frame ? std::chrono::duration< float >( now - m_last_frame ).count( ) : 0.0f;
 		m_last_frame   = now;
 
+		m_command_watch.next_frame( );
 		m_cm_timer.time_passed( m_frame_time );
 		m_rush.frame( m_demo_player );
 

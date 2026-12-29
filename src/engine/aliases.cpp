@@ -83,4 +83,10 @@ namespace p2sr {
 		const expansion_t expansion{ value, value_context, visit, visit_context };
 		expansion.expand( command, 0 );
 	}
+
+	void expand_line( std::string_view line, alias_value_fn_t value, void* value_context, alias_visit_fn_t visit,
+	                  void* visit_context ) noexcept {
+		const expansion_t expansion{ value, value_context, visit, visit_context };
+		expansion.expand_text( line, 0 );
+	}
 }

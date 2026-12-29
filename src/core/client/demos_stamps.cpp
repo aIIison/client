@@ -110,6 +110,7 @@ namespace p2sr {
 
 		m_client->game( ).m_engine.script_compiler( ).listen( scripts );
 		listen_to_gameplay( );
+		listen_to_commands( );
 	}
 
 	// what happens in the level.
@@ -128,10 +129,16 @@ namespace p2sr {
 		serials.set_applied_listener( member_callback< &demos::DemoStamps::serial_applied >, &m_demo_stamps );
 	}
 
+	// what the console does, from the first command on: a recording has what led to its level's start.
+	void DemosPart::listen_to_commands( ) {
+		m_client->game( ).m_engine.command_watch( ).listen( demos_callback< &DemosPart::command_seen >, m_client );
+	}
+
 	void DemosPart::remove_stamps( ) {
 		GamePart& game = m_client->game( );
 		game.m_engine.script_compiler( ).listen( { } );
 		game.m_engine.gameplay( ).listen( { } );
+		game.m_engine.command_watch( ).listen( nullptr, nullptr );
 		m_client->get< PreventEhm >( ).serials( ).set_applied_listener( nullptr, nullptr );
 
 		m_demo_stamps.remove( );
@@ -182,6 +189,9 @@ namespace p2sr {
 		// what happens in the level.
 		sources.m_sight      = demos_callback< &DemosPart::stamp_sight >;
 		sources.m_look_again = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::gameplay, &GameplayWatch::look_again >;
+
+		// what the player and the client do.
+		sources.m_command_sight = demos_callback< &DemosPart::stamp_command_sight >;
 
 		// the settings.
 		sources.m_places   = demos_callback< &DemosPart::stamp_places >;
@@ -332,6 +342,36 @@ namespace p2sr {
 		sight.m_portals    = events.available( event_t::portal_placed )
 		                         ? m_client->game( ).m_engine.gameplay( ).portals_problem( )
 		                         : hook_reason;
+	}
+
+	// -- the commands --
+
+	void DemosPart::stamp_command_sight( const char*& problem, const char*& refusals_problem ) {
+		const CommandWatch& watch = m_client->game( ).m_engine.command_watch( );
+
+		problem          = watch.problem( );
+		refusals_problem = watch.refusals_problem( );
+	}
+
+	void DemosPart::command_seen( const seen_command_t& command ) {
+		seen_command_t seen = command;
+
+		// a key's bind looks like any other command.
+		if( seen.m_source.m_origin == command_origin_t::unknown )
+			seen.m_source = m_client->settings( ).key_source( seen.m_text );
+
+		if( seen.m_ran ) {
+			m_demo_stamps.command_seen( seen, nullptr );
+			return;
+		}
+
+		// why didn't it run?
+		const bool  guest = m_client->game_state( ).m_coop_role == coop_role_t::guest;
+		float       cheats{ };
+		const bool  known   = m_client->game( ).variable_value( "sv_cheats", cheats );
+		const char* refusal = demos::stamp::refusal_text( seen.m_flags, guest, !known || cheats != 0.0f );
+
+		m_demo_stamps.command_seen( seen, refusal );
 	}
 
 	// -- the settings --

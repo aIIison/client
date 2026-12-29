@@ -12,6 +12,7 @@
 #include <charconv>
 #include <cstring>
 #include <iterator>
+#include <utility>
 
 // the custom actions: their file, their edits, and what a key press does with one.
 namespace p2sr::custom_actions {
@@ -346,9 +347,13 @@ namespace p2sr::custom_actions {
 		m_remaps.set_sources( remaps );
 	}
 
-	void CustomActions::run_command( const char* command ) const {
+	void CustomActions::run_command( std::uint32_t id, const char* command ) {
+		const std::uint32_t before = std::exchange( m_running, id );
+
 		if( m_targets.m_command )
 			m_targets.m_command( m_targets.m_context, command );
+
+		m_running = before;
 	}
 
 	CustomActions::~CustomActions( ) {
@@ -693,8 +698,12 @@ namespace p2sr::custom_actions {
 	CustomActions::active_t CustomActions::apply( const action_t& action, bool keep, std::int32_t key ) {
 		active_t active;
 		active.m_id = action.m_id;
+		m_running   = action.m_id;
+		m_refused   = 0;
 
-		for( const step_t& step : action.m_steps ) {
+		for( std::size_t index = 0; index < action.m_steps.size( ); ++index ) {
+			const step_t& step = action.m_steps[ index ];
+
 			if( step.m_kind == step_kind_t::game_action ) {
 				const bool  held    = step.m_row[ 0 ] == '+';
 				std::string command = step.m_row;
@@ -709,6 +718,9 @@ namespace p2sr::custom_actions {
 				if( sent && held )
 					active.m_game_action = command;
 
+				if( !sent )
+					m_refused |= 1u << index;
+
 				continue;
 			}
 
@@ -718,25 +730,26 @@ namespace p2sr::custom_actions {
 				continue;
 			}
 
-			set_value( step, action.m_id, keep );
+			if( !set_value( step, action.m_id, keep ) )
+				m_refused |= 1u << index;
 		}
+
+		m_running = 0;
 
 		return active;
 	}
 
-	// a row that refused (locked, practice_only in Run mode) holds nothing.
-	void CustomActions::set_value( const step_t& step, std::uint32_t id, bool keep ) {
+	// a row that refused (locked, practice_only in Run mode) holds nothing: false.
+	bool CustomActions::set_value( const step_t& step, std::uint32_t id, bool keep ) {
 		if( !m_targets.m_write )
-			return;
+			return false;
 
 		std::string before;
 		const bool  can_hold = m_targets.m_held && m_targets.m_sent && m_targets.m_read;
 		const bool  held     = keep && can_hold && m_targets.m_read( m_targets.m_context, step, before );
 
-		if( !held ) {
-			m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) );
-			return;
-		}
+		if( !held )
+			return m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) );
 
 		// the player's own value is kept while the action has it.
 		const settings::held_kind_t kind = step.m_kind == step_kind_t::option ? settings::held_kind_t::option
@@ -745,16 +758,22 @@ namespace p2sr::custom_actions {
 
 		const settings::HeldValues::change_t change = m_targets.m_held->begin( id, kind, step.m_row.c_str( ) );
 
-		if( m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) ) )
+		const bool set = m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) );
+
+		if( set )
 			m_targets.m_sent( m_targets.m_context, step, sent );
 
 		m_targets.m_held->end( change, sent );
+
+		return set;
 	}
 
-	void CustomActions::restore( std::uint32_t id ) {
+	void CustomActions::restore( std::uint32_t id, const trigger_t& trigger ) {
 		active_t* active = find_active( id );
 		if( !active )
 			return;
+
+		m_running = id;
 
 		if( m_targets.m_held )
 			m_targets.m_held->release( id );
@@ -762,11 +781,42 @@ namespace p2sr::custom_actions {
 		if( active->m_remapped )
 			m_remaps.remove( id );
 		if( !active->m_game_action.empty( ) )
-			run_command( release_of( active->m_game_action ).c_str( ) );
+			run_command( id, release_of( active->m_game_action ).c_str( ) );
+
+		m_running = 0;
 
 		m_active.erase( std::remove_if( m_active.begin( ), m_active.end( ),
 		                                [ id ]( const active_t& each ) { return each.m_id == id; } ),
 		                m_active.end( ) );
+
+		if( const action_t* const action = find( id ) )
+			tell( *action, action->m_mode == mode_t::press ? pressed_t::released : pressed_t::restored, trigger, 0 );
+	}
+
+	void CustomActions::tell( const action_t& action, pressed_t result, const trigger_t& trigger,
+	                          std::uint32_t refused ) {
+		if( !m_targets.m_ran )
+			return;
+
+		run_t run;
+		run.m_action  = &action;
+		run.m_result  = result;
+		run.m_trigger = trigger;
+
+		// what each row is at now.
+		if( result != pressed_t::elsewhere ) {
+			for( std::size_t index = 0; index < action.m_steps.size( ); ++index ) {
+				const step_t&         step = action.m_steps[ index ];
+				run_t::step_result_t& done = run.m_steps.emplace_back( );
+
+				done.m_refused = ( refused >> index & 1u ) != 0;
+
+				if( step.m_kind == step_kind_t::setting && m_targets.m_sent )
+					m_targets.m_sent( m_targets.m_context, step, done.m_now );
+			}
+		}
+
+		m_targets.m_ran( m_targets.m_context, run );
 	}
 
 	pressed_t CustomActions::press( std::uint32_t id, bool pressed, std::int32_t key ) {
@@ -774,14 +824,15 @@ namespace p2sr::custom_actions {
 		if( !action )
 			return pressed_t::unknown;
 
-		const bool on   = active( id );
-		const bool once = action->m_mode == mode_t::press;
+		const bool      on   = active( id );
+		const bool      once = action->m_mode == mode_t::press;
+		const trigger_t trigger{ true, key };
 
 		// a toggle ends at its next press, the others as the key comes up. that works wherever the player
 		// is, so a key let go of where the condition doesn't hold still ends it.
 		const bool ends = on && pressed == ( action->m_mode == mode_t::toggle );
 		if( ends ) {
-			restore( id );
+			restore( id, trigger );
 			return once ? pressed_t::released : pressed_t::restored;
 		}
 
@@ -789,14 +840,18 @@ namespace p2sr::custom_actions {
 		if( !pressed || ( on && !once ) )
 			return pressed_t::nothing;
 
-		if( !holds( *action ) )
+		if( !holds( *action ) ) {
+			tell( *action, pressed_t::elsewhere, trigger, 0 );
 			return pressed_t::elsewhere;
+		}
 
 		// a press's steps stay; only its game action and its remaps end with the key.
-		restore( id );
+		restore( id, trigger );
 		const active_t started = apply( *action, !once, key );
 		if( !once || !started.m_game_action.empty( ) || started.m_remapped )
 			m_active.push_back( started );
+
+		tell( *action, pressed_t::applied, trigger, m_refused );
 
 		return pressed_t::applied;
 	}

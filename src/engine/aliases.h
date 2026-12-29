@@ -39,4 +39,8 @@ namespace p2sr {
 	// inside it up to max_alias_depth deep. nothing here allocates.
 	void expand_aliases( std::string_view command, alias_value_fn_t value, void* value_context, alias_visit_fn_t visit,
 	                     void* visit_context ) noexcept;
+
+	// the same for each command of a console line.
+	void expand_line( std::string_view line, alias_value_fn_t value, void* value_context, alias_visit_fn_t visit,
+	                  void* visit_context ) noexcept;
 }

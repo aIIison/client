@@ -25,6 +25,7 @@ namespace p2sr {
 			return false;
 
 		m_count    = 0;
+		m_lost     = 0;
 		m_instance = this;
 
 		if( m_PollInputState.install< &PollInputState >( &input_system->PollInputState, modules.m_input_system ) )
@@ -73,6 +74,8 @@ namespace p2sr {
 
 			if( m_count < m_keys.size( ) )
 				m_keys[ m_count++ ] = { event.m_nData, pressed };
+			else
+				++m_lost;
 		}
 	}
 

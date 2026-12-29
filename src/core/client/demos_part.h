@@ -57,6 +57,7 @@ namespace p2sr {
 		demos::stamps_sources_t    stamp_sources( );
 		demos::recorded_settings_t stamp_settings( );
 		void                       listen_to_gameplay( );
+		void                       listen_to_commands( );
 
 		void stamp_state( demos::stamp_state_t& state ) const;
 		void stamp_native_mods( std::vector< demos::stamp_mod_t >& loaded ) const;
@@ -67,6 +68,8 @@ namespace p2sr {
 		void stamp_content_hud( std::vector< demos::stamp::content_element_t >& elements ) const;
 		void stamp_frame( demos::stamp_frame_t& frame );
 		void stamp_sight( gameplay_sight_t& sight );
+		void stamp_command_sight( const char*& problem, const char*& refusals_problem );
+		void command_seen( const seen_command_t& command );
 		void stamp_places( std::vector< demos::stamp::place_t >& places );
 		void demo_incomplete( );
 		void setting_files( const char* setting, std::vector< demos::setting_file_t >& files );

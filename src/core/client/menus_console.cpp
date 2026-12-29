@@ -98,6 +98,8 @@ namespace p2sr {
 	// echoed the way the game's console echoes what is typed.
 	void MenusPart::run_typed_line( const char* line ) {
 		console_print( "] %s\n", line );
+
+		const CommandWatch::SourceScope from{ m_client->game( ).m_engine.command_watch( ), { command_origin_t::console } };
 		m_client->run_command( line );
 	}
 

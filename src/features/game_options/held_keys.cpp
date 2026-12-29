@@ -3,6 +3,7 @@
 #include "text.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string_view>
 
 // what a key's bind runs as it goes down and up, and the releases the game leaves out.
@@ -99,6 +100,41 @@ namespace p2sr::game_options {
 			const std::string_view command = take_part( sent );
 			visit( context, command.substr( 0, command.find( ' ' ) ) );
 		}
+	}
+
+	namespace {
+		// looks for a command among those a bind runs.
+		struct bind_search_t {
+			std::string_view m_command;
+			alias_value_fn_t m_alias;
+			void*            m_context;
+			bool             m_found{ };
+
+			static void compare( void* search, std::string_view command ) {
+				auto& self   = *static_cast< bind_search_t* >( search );
+				self.m_found = self.m_found || command == self.m_command;
+			}
+
+			static void visit( void* search, std::string_view command ) {
+				const auto& self = *static_cast< const bind_search_t* >( search );
+				expand_aliases( command, self.m_alias, self.m_context, &compare, search );
+			}
+		};
+	}
+
+	bool key_runs( const char* bind, bool pressed, std::int32_t code, std::string_view command, alias_value_fn_t alias,
+	               void* context ) noexcept {
+		// the bind doesn't have the code.
+		char number[ 16 ]{ };
+		std::snprintf( number, sizeof( number ), " %d", code );
+
+		if( ends_with( command, number ) )
+			command.remove_suffix( std::strlen( number ) );
+
+		bind_search_t search{ command, alias, context };
+		key_commands( bind, pressed, &bind_search_t::visit, &search );
+
+		return search.m_found;
 	}
 
 	void release_key( const held_sources_t& sources, std::int32_t code ) noexcept {

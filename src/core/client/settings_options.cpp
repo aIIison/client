@@ -290,6 +290,9 @@ namespace p2sr {
 		if( ++m_placed_frames < placed_settle_frames )
 			return;
 
+		// a demo says where their commands come from.
+		const CommandWatch::SourceScope from{ m_client->game( ).m_engine.command_watch( ), { command_origin_t::place } };
+
 		m_placed_waited = 0;
 		m_client->events( ).remove_listener< frame_event_t >( settings_callback< &SettingsPart::send_placed_options >,
 		                                                      m_client );
@@ -322,10 +325,12 @@ namespace p2sr {
 		const bool recording = m_client->mode( ) == run_mode_t::run && m_client->demos( ).m_demo_stamps.recording( );
 		const bool stamps    = recording && playing( );
 
-		m_client->game( ).m_engine.key_releases( ).take(
-		    [ this, stamps ]( std::int32_t code, bool pressed ) { key_moved( code, pressed, stamps ); } );
-
+		KeyReleases& keys = m_client->game( ).m_engine.key_releases( );
+		keys.take( [ this, stamps ]( std::int32_t code, bool pressed ) { key_moved( code, pressed, stamps ); } );
 		m_key_runs.clear( );
+
+		if( const std::uint32_t lost = keys.take_lost( ) )
+			m_client->demos( ).m_demo_stamps.keys_lost( lost );
 	}
 
 	// keys run their binds only while the game takes them, not a menu, the console or a chat box.
@@ -336,6 +341,20 @@ namespace p2sr {
 		way.m_chat_open  = m_client->coop( ).m_chat_takeover.game_box_open( );
 
 		return custom_actions::game_takes_keys( m_client->game_state( ), way );
+	}
+
+	command_asker_t SettingsPart::key_source( std::string_view command ) {
+		EngineBridge&    engine = m_client->game( ).m_engine;
+		command_asker_t source{ };
+
+		engine.key_releases( ).visit( [ & ]( std::int32_t code, bool pressed ) {
+			const char* const bind = engine.key_binding( code );
+
+			if( game_options::key_runs( bind, pressed, code, command, member_callback< &EngineBridge::alias_value >, &engine ) )
+				source = { command_origin_t::key, code };
+		} );
+
+		return source;
 	}
 
 	// the custom actions see a key before the game does. true keeps it from the game.
@@ -388,6 +407,8 @@ namespace p2sr {
 		sources.m_command = member_callback< &Client::run_command >;
 		sources.m_context = m_client;
 
+		const CommandWatch::SourceScope from{ m_client->game( ).m_engine.command_watch( ),
+		                                      { command_origin_t::release, code } };
 		game_options::release_key( sources, code );
 	}
 

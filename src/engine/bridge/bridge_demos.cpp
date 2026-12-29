@@ -53,6 +53,12 @@ namespace p2sr {
 		// a relative demo name is recorded into the game folder.
 		else if( m_engine_client )
 			m_demo_recorder_data.set_game_directory( m_engine_client->GetGameDirectory( ) );
+
+		// the console's commands, which it tells the recorder of.
+		m_command_watch.set_alias_value( member_callback< &EngineBridge::alias_value >, this );
+
+		if( !m_command_watch.install( recorder, m_interfaces.cvar( ), engine ) )
+			add_problem( "engine bridge: the console's commands can't be followed; the demos don't have them" );
 	}
 
 	bool EngineBridge::start_recording( const char* path ) {

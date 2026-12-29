@@ -7,6 +7,7 @@
 #include "callback.h"
 #include "captions.h"
 #include "client/client_dll.h"
+#include "command_watch.h"
 #include "console_capture.h"
 #include "console_commands.h"
 #include "coop_guest.h"
@@ -287,6 +288,7 @@ namespace p2sr {
 		Captions&       captions( ) noexcept;
 		ScriptCompiler& script_compiler( ) noexcept;
 		GameplayWatch&  gameplay( ) noexcept;
+		CommandWatch&   command_watch( ) noexcept;
 
 		// the game's own config, and the settings in it.
 		GameConfig& game_config( ) noexcept;
@@ -869,6 +871,7 @@ namespace p2sr {
 		const char*                         m_demo_problem{ };
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
+		CommandWatch                        m_command_watch;
 		Captions                            m_captions;
 		ScriptCompiler                      m_script_compiler;
 		Aliases                             m_aliases;

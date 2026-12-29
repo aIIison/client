@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace p2sr {
@@ -79,6 +80,11 @@ namespace p2sr {
 		bool send_held( settings::held_kind_t kind, const char* name, const char* text, bool locks );
 
 		void filter_keys( bool active );  // the custom actions see the keys only while they have some
+
+		// what a step asks the console for comes from its action, for the demo that records it.
+		command_asker_t step_source( ) const noexcept;
+		bool             run_step_command( const char* command );
+		void             action_ran( const custom_actions::run_t& run );
 
 		// -- where the player is, which the values by place follow (settings_part.cpp) --
 
@@ -157,6 +163,9 @@ namespace p2sr {
 			bool                         m_taken{ };  // the game didn't see it
 			std::vector< std::uint32_t > m_actions;   // that it ran
 		};
+
+		// the key whose bind ran this command in this frame; an unknown source for none.
+		command_asker_t key_source( std::string_view command );
 
 		bool      filter_key( std::int32_t code, bool pressed );
 		key_run_t take_key_run( std::int32_t code, bool pressed );

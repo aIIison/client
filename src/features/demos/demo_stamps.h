@@ -1,12 +1,15 @@
 #pragma once
 
 #include "blake3.h"
+#include "bridge/command_watch.h"
+#include "buttons_down.h"
 #include "events.h"
 #include "feature_table.h"
 #include "fullgame/run_history.h"
 #include "game_files.h"
 #include "gameplay_messages.h"
 #include "held_stamps.h"
+#include "input_messages.h"
 #include "job_queue.h"
 #include "plugin_data_host.h"
 #include "run/run_mode.h"
@@ -212,6 +215,10 @@ namespace p2sr::demos {
 		// what the client sees of the level, asked once a frame. null: the demos don't say.
 		void ( *m_sight )( void* context, gameplay_sight_t& sight ){ };
 
+		// why the client doesn't hear of the console's commands, and of those the game refused; null while it does. null:
+		// the demos don't say.
+		void ( *m_command_sight )( void* context, const char*& problem, const char*& refusals_problem ){ };
+
 		// a file begins, or goes on elsewhere: whoever tells of the level tells once more what is there. null: nobody does.
 		void ( *m_look_again )( void* context ){ };
 
@@ -266,6 +273,16 @@ namespace p2sr::demos {
 		// the mode or a feature row is another now: written at once, so one that is back before the next frame is in the
 		// demo too. called as the client applies its rows, never per frame.
 		void state_changed( );
+
+		// demo_stamps_input.cpp: the console ran a command, or the game refused it, for this reason. also without a
+		// recording: one that starts later in the level has it too.
+		void command_seen( const seen_command_t& command, const char* refusal );
+
+		// a custom action ran or ended (custom_actions::run_text).
+		void action_ran( std::uint32_t id, const std::string& run );
+
+		// so many keys went down or up that the client doesn't know all of them.
+		void keys_lost( std::uint32_t count );
 
 		// a key's press or release in Run mode that ran Action commands (stamp::input): at its tick. called on key events,
 		// never per frame.
@@ -348,6 +365,13 @@ namespace p2sr::demos {
 		void seal( std::string path );
 		void write_client( );
 		void tell_incomplete( );
+
+		// demo_stamps_input.cpp: what was done in the level so far, for a recording that starts later.
+		void restart_history( const char* why );
+		void remember( const stamp::MessageWriter& message, stream_t stream );
+		void add_history( HeldStamps& waited ) const;
+		void start_input( );
+		void write_buttons( );
 
 		// the client's state, and what it has changed of it.
 		void write_state( bool all );
@@ -515,6 +539,17 @@ namespace p2sr::demos {
 		content_places_t m_places;
 		GameFiles        m_files;
 		ScriptInputs     m_scripts;
+
+		// what the player and the client did since the level began to load, and with what it began.
+		struct history_start_t {
+			const char*     m_why{ "the client came in" };
+			stamp::moment_t m_moment{ };
+			ButtonsDown     m_buttons;
+		};
+
+		HeldStamps      m_history;
+		history_start_t m_history_start;
+		ButtonsDown     m_buttons;
 
 		// what waits for the demo to take data again. the runs' own messages wait for a recording to start too.
 		HeldStamps m_held;

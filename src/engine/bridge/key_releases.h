@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace p2sr {
 
@@ -53,6 +54,18 @@ namespace p2sr {
 			m_count = 0;
 		}
 
+		// the same for the keys that the next take( ) gives: their binds run about now.
+		template < typename function_t >
+		void visit( const function_t& key ) const {
+			for( std::size_t index = 0; index < m_count; ++index )
+				key( m_keys[ index ].m_code, m_keys[ index ].m_pressed );
+		}
+
+		// how many there was no room for since the last call.
+		std::uint32_t take_lost( ) noexcept {
+			return std::exchange( m_lost, 0 );
+		}
+
 	private:
 		// IInputSystem::PollInputState: lets the game read, then goes through what that brought.
 		static void PollInputState( sdk::IInputSystem* input );
@@ -69,8 +82,9 @@ namespace p2sr {
 			bool         m_pressed;
 		};
 
-		std::array< key_t, 32 > m_keys{ };  // more than that between two frames are dropped
+		std::array< key_t, 32 > m_keys{ };
 		std::size_t             m_count{ };
+		std::uint32_t           m_lost{ };  // more than that between two frames
 		filter_fn_t             m_filter{ };
 		void*                   m_filter_context{ };
 		FrameMetrics*           m_metrics{ };

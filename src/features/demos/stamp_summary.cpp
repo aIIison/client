@@ -3,6 +3,7 @@
 #include "display_format.h"
 #include "game_stamps.h"
 #include "gameplay_messages.h"
+#include "input_messages.h"
 #include "run_messages.h"
 #include "ticks.h"
 #include "text.h"
@@ -498,6 +499,7 @@ namespace p2sr::demos {
 		print_line( print, context, "game files: %s%s", stamp::files_text( report ).c_str( ), "" );
 		print_line( print, context, "scripts: %s%s", stamp::scripts_text( report ).c_str( ), "" );
 		print_line( print, context, "gameplay: %s%s", stamp::gameplay_text( report ).c_str( ), "" );
+		print_line( print, context, "commands: %s%s", stamp::commands_text( report ).c_str( ), "" );
 
 		// what was loaded.
 		print_libraries( report, print, context );

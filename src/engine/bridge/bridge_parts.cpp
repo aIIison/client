@@ -75,6 +75,10 @@ namespace p2sr {
 		return m_gameplay;
 	}
 
+	CommandWatch& EngineBridge::command_watch( ) noexcept {
+		return m_command_watch;
+	}
+
 	GameConfig& EngineBridge::game_config( ) noexcept {
 		return m_game_config;
 	}
