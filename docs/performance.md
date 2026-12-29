@@ -219,6 +219,14 @@ The intervals for multicore, flashlight flush and occlusion skipping include zer
 captures measure throughput. The input tests below exercise the mouse thread.
 Linux has no XInput, so `xinput_throttle` was unavailable.
 
+With the game capped at 120 FPS, two more pairs isolated the partner refresh rate.
+Drawing both views every frame gave 120.0 FPS with an 86.3 FPS 1% low. Refreshing the
+partner at 120 Hz gave 119.9 FPS with a 63.1 FPS 1% low. The present intervals alternated
+between roughly 3 and 13 ms. Their standard deviation rose from 1.9 to 5.2 ms.
+
+See [latency and frame pacing](benchmarking.md#on-linux) for all three display modes
+with vsync on and off.
+
 **In the world.** Five-second traces with one overlay at a time in `sp_a3_crazy_box`.
 The demo-backed traces needed a second session with access to the board. The recorded
 partner was waiting at the start of a different level, `mp_coop_doors`.
@@ -259,12 +267,30 @@ the pointer moved. A fresh game reproduced the delay at 283.70 ms
 ([#2215](https://github.com/aIIison/client/issues/2215)). Each of the six Settings page
 changes had a frame between 13.89 and 24.49 ms ([#2223](https://github.com/aIIison/client/issues/2223)).
 
-**Starting and saving.** The boot screen lasted 8.005 s with the startup film skipped.
+**Starting and saving.** With the startup film skipped, 8.104 s elapsed from the launcher
+command to the end of the boot screen, which was up for 8.005 s. The first Challenge Mode
+load of `sp_a1_intro3` took 5.391 s to reach `level_start`.
+
 Restarting with instant savestates took 9.2 s from click to map. In a separate trace on
 `sp_a1_intro3`, saving a 407 MB instant state took a 300.66 ms frame and restoring it
-took a 97.99 ms frame (96 ms in the load log). The frame with the engine's ordinary
-`save` command took 10.99 ms. That measures the interruption to play.
-The trace gives no time for the file to finish writing.
+took a 97.99 ms frame (96 ms in the load log, [#2233](https://github.com/aIIison/client/issues/2233)).
+The frame with the engine's ordinary `save` command took 10.99 ms. The trace gives no time
+for the file to finish writing.
+
+**Warm loads.** The `loads` preset timed three alternating pairs from the command to the
+first controllable frame. Both sides ran the client with `p2sr_performance` off or on.
+
+| Load | Off (ms) | On (ms) | Paired change (ms, 95% interval) |
+|---|---:|---:|---:|
+| Elevator to `sp_a1_intro4` | 6,935 | 1,386 | −5,550 ± 42 |
+| Engine save on `sp_a1_intro3` | 1,824 | 1,251 | −573 ± 56 |
+| Co-op to `mp_coop_race_2` | 2,705 | 1,516 | −1,188 ± 55 |
+| Challenge Mode restart on `sp_a1_intro3` | 1,901 | 1,154 | −747 ± 21 |
+
+The old level and level start ticks matched for the elevator, co-op and restart.
+The Challenge Mode timer started at tick 66 on both sides. The bench made a fresh
+save each time. The restored ticks varied, with six ticks from `map_loaded` to
+`level_start` in all six loads.
 
 ## Performance changes
 
