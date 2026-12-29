@@ -531,7 +531,7 @@ namespace p2sr::tests {
 		// routes that never arm in the same place may share a name, but not the picked one's: it would be picked as well.
 		bool test_picked_name( ) {
 			panel_rig_t        rig;
-			const snap_route_t slow = choice_route( "", fullgame, false, "Slow" );
+			const snap_route_t slow = choice_route( "", only_in::fullgame, false, "Slow" );
 			const snap_route_t fast = choice_route( "", challenge_mode, false, "Fast" );
 			if( !rig.start( empty_map ) || !rig.m_snaps.save_set( { slow, fast } ) || !rig.open_row( 1 ) )
 				return false;

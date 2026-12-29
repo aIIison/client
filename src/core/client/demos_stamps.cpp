@@ -1,6 +1,7 @@
 #include "demos_part.h"
 
 #include "config.h"
+#include "coop_part.h"
 #include "feature_table.h"
 #include "folders.h"
 #include "fps/frametime_uncap.h"
@@ -260,12 +261,11 @@ namespace p2sr {
 		}
 	}
 
-	// the fullgame timer's run, and whether the level is one of its own.
+	// the fullgame timer's run, and whether a partner's client was sent it.
 	void DemosPart::stamp_run( demos::stamp_run_t& run ) const {
 		const fullgame::Timer& timer = m_client->run( ).m_fullgame;
 
-		run.m_id    = timer.run_id( );
-		run.m_waits = timer.waiting( );
+		run = demos::stamp_of( timer, m_client->game_state( ), m_client->coop( ).m_coop_link.shared_run( timer.run_id( ) ) );
 	}
 
 	// the save a fullgame run starts from; false when it starts from none.

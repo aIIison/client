@@ -152,7 +152,7 @@ namespace p2sr::fullgame {
 		// a run can't go on in another category.
 		const bool changed = category != m_category;
 		if( changed && running( ) )
-			end( attempt_result_t::reset, m_ticks );
+			end( attempt_result_t::reset, m_ticks, "another category" );
 
 		m_category = category;
 

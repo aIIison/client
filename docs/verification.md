@@ -364,7 +364,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x01` record, continued | u8 count, then entries: more of the record just before | when the record needs more than one message (2048 bytes) |
 | `0x02` variable | name, value (SAR's 0x02) | the variables a demo records that aren't at their default, at the start; each change |
 | `0x08` pause | u32 ticks it lasted, u8 timed (SAR's 0x08), u32 ticks the fullgame timer counted for it (#1341; absent before) | when a pause ends, and at a file's end for the part of one that goes on (#2201). The length is measured time over the tick interval |
-| `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment, and a `finish` segment for the time after the last one (none in a fullgame run, whose last split is its end); only its time when they don't fit one message (2048 bytes) | at a finished run, in its last demo |
+| `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment, and a `finish` segment for the time after the last one (none in a fullgame run, whose last split is its end, unless it has more than 256 splits); `0x36` goes on with it when they don't fit one message (2048 bytes) | at a finished run, in its last demo |
 | `0x0B` timestamp | u16 year, u8 month (0 to 11), day, hour, minute, second, UTC (SAR's 0x0B) | at the start |
 | `0x0C` file | u32 CRC-32, path relative to the game folder (SAR's 0x0C) | at the start, or once the client has hashed them; all of them again when the game looks in other folders or VPKs |
 | `0x12` splits so far | SAR's 0x12 layout, as `0x0A`: a fullgame run's splits until now. | at the start of the level in each further demo of a running run; not in a demo of a level the run stands still in |
@@ -412,6 +412,10 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x63` crouch fly | `at tick <n>: <slot 0\|slot 1>, <active already\|not active\|acquired\|lost\|unknown>` | each player at the start, and each change |
 | `0x64` challenge finish | `at tick <n>: by <slot 0\|slot 1\|an unknown player>; <how the client knows>` | when a challenge mode run ends finished, before the timer's `finish` |
 | `0x65` entity serial | `after tick <n>: slot <n> has serial <n>, as asked for` | when a serial of Set slot serial takes effect |
+| `0x70` run rules | the run's ID (16 bytes), its category and rules, `; ` between them | in every demo of a fullgame run, and when a setting changes one (#2202) |
+| `0x71` run visits | the run's ID, u32 the start's ticks, u32 the visits so far, u32 the number of the first one here (from 1), u8 count, then visits: map, u8 end (0 level over, 1 coop transition, 2 challenge mode came on, 3 the run ended), u32 which visit to this map, u32 split (from 0), u32 own ticks, u32 paused, i32 adjusted, u32 total | each visit in the demo it ended in; all of them again in each further demo of the run, in as many messages as they need (#2202) |
+| `0x72` run state | the run's ID, u8 state (0 goes on, 1 waits, 2 finished, 3 reset), u32 visits so far, u32 the run's ticks, map, what ended it | as a further demo's level starts, at a demo's end and at the run's (#2202) |
+| `0x73` run pairing | the run's ID (zeros: none came), u8 side (0 no coop, 1 host, 2 guest), u8 pairing (0 no partner, 1 both have this ID, 2 no partner's client was sent the run, 3 the host sent no ID, 4 the host sent no run), the ID it had before the host's came (16 bytes, zeros: none) | in every demo of a fullgame run, and on a change; in a coop guest's demo of a level no run came for (#2202) |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
@@ -507,6 +511,32 @@ computer's date or time moves nothing. A length is right to one frame at each en
   - A guest has no server in its game: its idle ticks are `unknown`, not 0.
 - *Not known.* If the engine's clamp isn't found (`p2sr_status` says so), there are no `0x40` messages and the setup says
   `1 ms floor unknown`: missing clamped frames then mean nothing. A demo playing back measures nothing.
+
+*Fullgame runs* (#2202). A demo of a run says which run it is (`0x13`), what it is timed by, every visit to a map so far
+and where the run is. Each further demo says all of that again, so the last one has the whole run.
+
+- *Adding it up.* A visit is one stay on a map; a death's reload or a loaded save begins another one. The start's ticks
+  and each visit's own, paused and adjusted ticks give the total next to it, and the last total is the run's time. Paused
+  ticks are the ones the rules count on `sp_a1_wakeup`. Adjusted ticks are everything else since the visit before: loads
+  and the menu where the rules count them, and on a coop guest what the host's count put right.
+- *The check.* `p2sr_demo_verify` and `demo_validator --report` do that for each run in the demo: `all <n> visits` with
+  the sum, `INCOMPLETE` with the numbers of the visits it lacks, or `DOESN'T ADD UP` with the first visit that doesn't.
+  `after them` is time after the last visit: the level still played, or a load that counts. A demo of an older client
+  says `not recorded`.
+- *Missing demos.* A demo's first run state says how many visits came before it. A visit in it that no demo you have
+  ends with is a missing demo.
+- *Splits.* A visit has the number of the split it is part of, whether the player splits per map or per chapter. The
+  splits' names are in the `0x24` entries and the lists. The timer keeps 256 splits; visits have no limit.
+- *Where the run is.* `goes on`: the level is the run's. `waits`: it isn't (a chamber in challenge mode, a workshop
+  map), and the run's time stands still. `finished` and `reset` say what ended it: its end rule, a reset in the client, a
+  new game, another category, or the coop host. A level's end alone never ends a run.
+- *The rules* are the client's own (`fullgame_categories.h`); no player can edit them. The revision goes up when one
+  changes. The start choice, its rule and its ticks are the ones the run began with. A save's own hash is in `0x2C`.
+- *Coop.* Both players' demos have the host's ID once the host's client sent the run. `UNRESOLVED` means that this demo
+  alone can't say which one is the partner's. If the host's ID came late, the guest's demo has the earlier one too. A
+  guest counts by the host's count, so single visits can differ by some ticks from the host's; its rules say that.
+- *Not said.* The client can't tell whether a visit was played well, whether the partner's demo exists, or what happened
+  in a level nobody recorded: then there is the visit, and no demo of it.
 
 *Client settings outside the console* (#1020). The crosshair and portal indicator are set in
 the client's Settings, so the demo's console variables don't show them. Every file records

@@ -15,8 +15,8 @@ namespace p2sr::fullgame {
 
 		// a live run still going ends, a coop host's too.
 		if( running( ) ) {
+			end( attempt_result_t::reset, m_ticks, "a watched run" );
 			m_following = false;
-			end( attempt_result_t::reset, m_ticks );
 		}
 
 		m_state         = timer::timer_state_t::idle;

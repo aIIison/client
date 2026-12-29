@@ -151,6 +151,22 @@ if ($validator -and $demos.Count -gt 0) {
     ) (
         ($report | Where-Object { $_ -match '\.dem: ' } | ForEach-Object { Split-Path -Leaf $_ }) -join ', '
     )
+
+    # the second demo has the whole run: both visits, as long as the timer's split and total, and its rules.
+    $said = @(& $validator.FullName --allow-development --report $demos[-1].FullName 2>&1 | ForEach-Object { "$_" })
+    $visits = @($said | Where-Object { $_ -match 'run visit ' })
+    $sums = @($said | Where-Object { $_ -match 'run [0-9a-f]{32}: ' })
+    Test-Reading 'the last demo has every visit' (
+        $visits.Count -eq 2 -and
+        $visits[0] -match "1 of 1, sp_a1_intro1 \(visit 1\), split 0: $split ticks .*total $split$" -and
+        $visits[1] -match "2 of 2, sp_a1_intro2 \(visit 1\), split 1: $($timer - $split) ticks .*total $timer$"
+    ) ($visits -join ' | ')
+    Test-Reading 'the visits add up to the run''s time' (
+        $sums.Count -eq 1 -and $sums[0] -match "all 2 visits $timer, after them 0: $timer ticks"
+    ) ($sums -join ' | ')
+    Test-Reading 'the demo names the rules' (
+        @($said | Where-Object { $_ -match 'run rule start new_game at camera_intro TeleportToView' }).Count -eq 1
+    ) (@($said | Where-Object { $_ -match 'run rule' }) -join ' | ')
 } else {
     Test-Reading 'demo_validator is built' $false "nothing in $validatorFolder"
 }
