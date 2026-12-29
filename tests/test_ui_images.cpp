@@ -1,6 +1,7 @@
 #include "render/ui_image.h"
 #include "render/ui_fonts.h"
 #include "render/ui_images.h"
+#include "render/picture_reader.h"
 #include "render/render_d3d9.h"
 
 #include "render/world_labels.h"
@@ -8,6 +9,10 @@
 #include "tests.h"
 #include "vtf/vtf.h"
 
+#include <RmlUi/Core/Core.h>
+#include <RmlUi/Core/FileInterface.h>
+
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -478,6 +483,75 @@ namespace p2sr::tests {
 			return whole && stored && cut && !decode( other, picture ) && !decode( "VTF", picture );
 		}
 
+		// one picture, "there.tga", read from memory.
+		class OnePicture final : public Rml::FileInterface {
+		public:
+			OnePicture( ) {
+				const std::uint8_t pixel[]{ 10, 20, 30, 255 };
+
+				m_file = tga_header( 2, 1, 1, 32, 8 );
+				m_file.insert( m_file.end( ), std::begin( pixel ), std::end( pixel ) );
+				Rml::SetFileInterface( this );
+			}
+
+			~OnePicture( ) override {
+				Rml::SetFileInterface( nullptr );
+			}
+
+			Rml::FileHandle Open( const Rml::String& path ) override {
+				m_at = 0;
+				return path == "there.tga" ? 1 : 0;
+			}
+
+			void Close( Rml::FileHandle ) override {
+			}
+
+			std::size_t Read( void* buffer, std::size_t size, Rml::FileHandle ) override {
+				size = std::min( size, m_file.size( ) - m_at );
+				std::memcpy( buffer, m_file.data( ) + m_at, size );
+				m_at += size;
+
+				return size;
+			}
+
+			bool Seek( Rml::FileHandle, long offset, int origin ) override {
+				m_at = ( origin == SEEK_END ? m_file.size( ) : 0 ) + static_cast< std::size_t >( offset );
+				return true;
+			}
+
+			std::size_t Tell( Rml::FileHandle ) override {
+				return m_at;
+			}
+
+		private:
+			std::vector< std::uint8_t > m_file;
+			std::size_t                 m_at{ };
+		};
+
+		// a picture's file is read beside the frames: it isn't there when it is asked for, then it is, and it is taken once.
+		bool test_picture_reader( ) {
+			const OnePicture files;
+			PictureReader    reader;
+			image_t          picture;
+			checks_t         check;
+
+			// stop( ) lets it finish what it was asked for.
+			check( !reader.ready( "there.tga" ) );
+			reader.stop( );
+			check( reader.ready( "there.tga" ) && !reader.take( "other.tga", picture ) );
+			check( reader.take( "there.tga", picture ) && picture.m_width == 1 && picture.m_pixels[ 0 ] == 30 );
+			check( !reader.take( "there.tga", picture ) );
+
+			// a file that isn't there keeps nobody waiting, and the one asked for last counts.
+			reader.ready( "there.tga" );
+			reader.ready( "missing.tga" );
+			reader.stop( );
+			check( reader.ready( "missing.tga" ) && !reader.take( "missing.tga", picture ) );
+			check( !reader.take( "there.tga", picture ) );
+
+			return check.m_passed;
+		}
+
 		constexpr test_t tests[]{
 		    { "ui tga uncompressed", test_tga_uncompressed },
 		    { "ui tga rle", test_tga_rle },
@@ -490,6 +564,7 @@ namespace p2sr::tests {
 		    { "ui premultiply", test_premultiply },
 		    { "ui blur", test_blur },
 		    { "ui run time images", test_run_time_images },
+		    { "ui picture reader", test_picture_reader },
 		    { "ui fallback font scripts", test_font_scripts },
 		    { "ui projection", test_projection },
 		    { "ui transform projection", test_transform_projection },

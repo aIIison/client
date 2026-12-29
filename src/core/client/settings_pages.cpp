@@ -416,5 +416,9 @@ namespace p2sr {
 
 		for( std::size_t index = 0; index < m_settings.page_count( ); ++index )
 			backend.preload( m_settings.pages( )[ index ].m_screen );
+
+		// and the other screens the main menu opens.
+		for( const char* screen : { "challenge_mode", "fullgame_menu", "practice", "workshop", "demos" } )
+			backend.preload( screen );
 	}
 }

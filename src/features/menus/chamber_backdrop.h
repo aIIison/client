@@ -38,9 +38,9 @@ namespace p2sr {
 		// (ui_image_source). a map without one, or null, shows the game's. true when the model needs publishing.
 		bool show( const char* picture );
 
-		// the same for a list's selection: a change right after another
-		// waits until they settle, so scrolling loads only the picture it
-		// stops at. selecting what already shows or waits does nothing.
+		// the same for a list's selection, as soon as the picture's file is read (UiBackend::picture_ready). a change right
+		// after another waits until they settle, so scrolling loads only the picture it stops at. selecting what already
+		// shows or waits does nothing.
 		bool select( const char* picture );
 
 		// empties both layers at once, so the pictures made at run time can be removed. for a screen nobody sees.
@@ -96,6 +96,12 @@ namespace p2sr {
 		// it already shows, unless force.
 		bool apply( const char* picture, bool force );
 
+		// the selected picture, once it is due and its file is read; false until then.
+		bool show_pending( );
+
+		// whether it shows without a wait: it is made at run time, a layer has it, or its file is read.
+		bool loaded( const char* picture ) const;
+
 		// every backdrop, each with the next one.
 		static ChamberBackdrop* m_first;
 		ChamberBackdrop*        m_next;
@@ -109,6 +115,7 @@ namespace p2sr {
 		char  m_shown[ 64 ]{ };
 		char  m_pending[ 64 ]{ };
 		bool  m_has_pending{ };
+		bool  m_at_once{ };               // it was selected after a quiet moment, so it needn't settle
 		float m_quiet{ settle_seconds };  // since the selection last changed
 
 		// the slideshow, while it runs.

@@ -65,6 +65,11 @@ namespace p2sr {
 		queue( std::move( command ) );
 	}
 
+	bool UiBackend::picture_ready( const char* file ) {
+		// RmlUi asks for a file without the path's first slash.
+		return !attached( ) || m_render->reader( ).ready( file[ 0 ] == '/' ? file + 1 : file );
+	}
+
 	// one queued document at a time, only while open screens sit still, so a load never lands on a frame the
 	// player is watching change. with nothing open the UI doesn't draw at all, and a level is never slowed.
 	void UiBackend::preload_next( bool busy, double now ) {

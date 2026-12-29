@@ -4,6 +4,7 @@
 #include "game_pictures.h"
 #include "render/ui_images.h"
 #include "text.h"
+#include "ui_backend.h"
 #include "ui_bind.h"
 
 #include <cstdio>
@@ -128,16 +129,30 @@ namespace p2sr {
 			return false;
 
 		// the first change after a quiet moment shows at once, the next ones wait (tick).
-		const bool settled = m_quiet >= settle_seconds;
-		m_quiet            = 0.0f;
-
-		if( settled )
-			return show( picture );
+		m_at_once = m_quiet >= settle_seconds;
+		m_quiet   = 0.0f;
 
 		copy_text( m_pending, picture );
 		m_has_pending = true;
 
-		return false;
+		return show_pending( );
+	}
+
+	bool ChamberBackdrop::show_pending( ) {
+		const bool due = m_at_once || m_quiet >= settle_seconds;
+		if( !m_has_pending || !due || !loaded( m_pending ) )
+			return false;
+
+		m_has_pending = false;
+		return apply( m_pending, false );
+	}
+
+	bool ChamberBackdrop::loaded( const char* picture ) const {
+		char file[ 48 ];
+		if( run_time_source( picture ) || !chamber_picture( picture, file, sizeof( file ) ) )
+			return true;
+
+		return holds( file ) || UiBackend::instance( ).picture_ready( file );
 	}
 
 	bool ChamberBackdrop::clear( ) {
@@ -197,14 +212,8 @@ namespace p2sr {
 	}
 
 	bool ChamberBackdrop::tick( float seconds ) {
-		bool changed{ };
 		m_quiet += seconds;
-
-		// the list stopped: its picture shows.
-		if( m_has_pending && m_quiet >= settle_seconds ) {
-			m_has_pending = false;
-			changed       = apply( m_pending, false );
-		}
+		bool changed = show_pending( );
 
 		if( !m_pictures )
 			return changed;
