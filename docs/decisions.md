@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · A slower refactor is announced
+**Decision:** performance stays very important. Whoever is asked for a refactor that would make the client measurably slower
+says so, from what they know and predict; no benchmark is needed for that.
+**Means:** `AGENTS.md`, "Performance".
+
+### 2026-12-29 · maintainer · Checks of the game on Linux go to betsruner for now
+**Decision:** betsruner checks the game on Linux on a real computer. A merge waits for CI's Linux build and tests, not for a
+game run there.
+**Means:** the list is in [#2247](https://github.com/aIIison/client/issues/2247). A change that needs a look on Linux adds a
+line there.
+
 ### 2026-12-29 · maintainer · A refactor may change a contract
 **Decision:** a shared header is no reason to leave a refactor half done. When the behaviour stays the same, the header
 changes with it. Only a change in what it promises needs approval first.

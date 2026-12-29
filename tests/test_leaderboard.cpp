@@ -14,6 +14,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <string>
@@ -623,6 +624,29 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
+		// a form goes to no other address: a redirect ends the request with its code. a GET follows it, here to a port
+		// that nobody answers on.
+		bool test_http_redirect( ) {
+			if( !os::http_available( ) || !livesplit_os_startup( ) )
+				return true;
+
+			checks_t check;
+			for( const char* status : { "302 Found", "307 Temporary Redirect", "308 Permanent Redirect" } ) {
+				const std::string reply = std::string{ "HTTP/1.1 " } + status +
+				                          "\r\nLocation: http://127.0.0.1:1/\r\nContent-Length: 0\r\n\r\n";
+
+				const os::http_response_t posted = ask_local_server( reply, false, "key=secret" ).m_response;
+				check( posted.m_status == os::http_status_t::http_error && posted.m_code == std::atoi( status ) );
+			}
+
+			const std::string moved = "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/\r\nContent-Length: 0\r\n\r\n";
+			check( ask_local_server( moved, false ).m_response.m_status == os::http_status_t::network_error );
+
+			livesplit_os_cleanup( );
+
+			return check.m_passed;
+		}
+
 		// a body as Content-Encoding: gzip has it, here without making it smaller.
 		std::string packed_body( const std::string& body ) {
 			std::string packed( "\x1f\x8b\x08\0\0\0\0\0\0\xff", 10 );
@@ -714,6 +738,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "http answer", test_http_answer },
 		    { "http post", test_http_post },
+		    { "http redirect", test_http_redirect },
 		    { "http ending", test_http_ending },
 		    { "http cancel while waiting", test_http_cancel_while_waiting },
 		    { "json values", test_json_values },

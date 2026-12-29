@@ -95,7 +95,8 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 - **Performance.** Nothing on the per-frame path allocates, locks, touches disk or formats
   strings that aren't shown. Disabled features cost nothing. PRs labelled `performance` include
   before/after `scripts/bench.ps1` numbers: one short bench session, and none for a fix the
-  maintainer already vouches for.
+  maintainer already vouches for. When a refactor that somebody asks for would be measurably slower, tell them before
+  you do it: a prediction from the code is enough.
 - **Vulkan only.** Render code targets the `-vulkan` renderer (DXVK) on both OSes. Don't add
   native D3D9 or OpenGL renderer paths.
 - **No leaked Valve source.** Never copy from, paraphrase or consult leaked Source engine code

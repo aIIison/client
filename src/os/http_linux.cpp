@@ -299,8 +299,10 @@ namespace p2sr::os {
 				g_curl.m_easy_setopt( handle, curlopt_httpheader, headers );
 		}
 
-		// the size as well, so libcurl never reads the body as a C string.
+		// the size as well, so libcurl never reads the body as a C string. it goes to this address only, so no redirect is
+		// followed.
 		void set_body( curl_handle_t* handle, const http_post_t& post ) {
+			g_curl.m_easy_setopt( handle, curlopt_followlocation, 0L );
 			g_curl.m_easy_setopt( handle, curlopt_post, 1L );
 			g_curl.m_easy_setopt( handle, curlopt_postfieldsize, static_cast< long >( post.m_body_size ) );
 			g_curl.m_easy_setopt( handle, curlopt_postfields, post.m_body_size ? post.m_body : "" );
