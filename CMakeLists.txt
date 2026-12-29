@@ -345,6 +345,7 @@ add_executable(p2sr_tests
   tests/test_settings_search.cpp
   tests/test_colour_picker.cpp
   tests/test_menu_screen.cpp
+  tests/test_runner_checklist.cpp
   tests/test_player_card.cpp
   tests/test_startup_film.cpp
   tests/test_display.cpp
@@ -395,6 +396,7 @@ add_executable(p2sr_tests
   tests/test_key_map.cpp
   tests/test_key_map_screen.cpp
   tests/test_cvar_rows.cpp
+  tests/test_board_submit.cpp
   tests/test_boards.cpp
   tests/test_boards_compare.cpp
   tests/test_boards_requests.cpp

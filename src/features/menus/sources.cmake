@@ -8,4 +8,5 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/menus/pause_chambers.cpp
   src/features/menus/pause_screen.cpp
   src/features/menus/return_watch.cpp
+  src/features/menus/runner_checklist.cpp
 )

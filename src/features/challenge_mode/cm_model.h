@@ -69,7 +69,7 @@ namespace p2sr::cm {
 	struct history_row_t {
 		char m_time[ 16 ];
 		char m_date[ 24 ];    // "2026-11-29 14:03" UTC
-		char m_source[ 16 ];  // "Board", "Client", "Board, client"
+		char m_source[ 32 ];  // "Board", "Client", "Board, client"; "Client, submitted" while runs are submitted
 	};
 
 	// the boards' answer for a map; false (or a null lookup) shows "—".
@@ -79,6 +79,9 @@ namespace p2sr::cm {
 		bool ( *m_lookup )( void* context, const char* map, board_entry_t& entry );
 		void* m_context;
 		std::size_t ( *m_history )( void* context, const char* map, pb_record_t* records, std::size_t capacity );
+
+		// what became of a run the client submitted: "submitted", "sending"; null for nothing to say.
+		const char* ( *m_submitted )(void* context, const char* map, std::int32_t ticks){ };
 	};
 
 	// one chamber row, as RML binds it.

@@ -84,8 +84,13 @@ namespace p2sr::sandbox {
 		// --player STATE: --menu's player card: noname, unknown, offline or loading; else everything is known
 		std::string m_player;
 
-		// --import-offer [nosar]: --menu shows the first start's import offer; 1 with a SAR setup, 2 without
-		int         m_import_offer{ };
+		// --checklist [done|nosar]: --menu with the runner checklist over it, everything done or without a SAR setup
+		bool        m_checklist{ };
+		std::string m_checklist_state;
+
+		// --board-account STATE: the boards account's row of --settings demos (sample_settings.cpp has the states)
+		std::string m_board_account{ "unlinked" };
+
 		bool        m_pause_chambers{ };  // --pause chambers: the pause menu's Select chamber list
 		std::string m_pause_state;        // --pause swap|swap-off|demo: Swap host offered or greyed, or over a demo
 		int         m_chapter{ };         // --chapter n: --cm and --pause chambers show chapter n, 1 the first

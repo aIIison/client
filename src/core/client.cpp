@@ -153,6 +153,7 @@ namespace p2sr {
 
 		// the boards, before the screens that ask them.
 		menus( ).install_boards( );
+		menus( ).install_submitting( );
 		install_menus( );
 
 		// mods start last of the features, so they see every client setting and HUD element already in place.
@@ -168,6 +169,7 @@ namespace p2sr {
 		// run mode reads the mods and sends its badge to the screens above.
 		run( ).install_run_mode( );
 		menus( ).install_preflight( );
+		menus( ).install_checklist( );
 		imports( ).install_imports( );
 		tools( ).install_trigger_tools( );
 		hud( ).install_crosshair( );

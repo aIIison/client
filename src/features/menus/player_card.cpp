@@ -68,6 +68,7 @@ namespace p2sr::menu {
 		m_typed_name.clear( );
 		m_asked_at = 0;
 		m_view     = { };
+		m_found    = false;
 		m_known    = false;
 		m_waiting  = false;
 		m_sources  = { };
@@ -214,8 +215,10 @@ namespace p2sr::menu {
 	void PlayerCard::ask_runs( ) {
 		// another player's runs go at once.
 		const std::string name = speedrun_name( );
-		if( name != m_asked_name )
+		if( name != m_asked_name ) {
 			m_view.m_run_count = 0;
+			m_found            = false;
+		}
 
 		m_asked_name = name;
 		m_asked_at   = m_now;
@@ -249,6 +252,7 @@ namespace p2sr::menu {
 		case speedrun::status_t::ok:
 		case speedrun::status_t::stale:
 			fill_runs( result.m_bests, m_view );
+			m_found = true;
 
 			if( result.m_bests.empty( ) )
 				say( "No full game runs on speedrun.com yet." );
@@ -257,6 +261,8 @@ namespace p2sr::menu {
 
 			break;
 		case speedrun::status_t::not_found: {
+			m_found = false;
+
 			char note[ sizeof( m_runs_note ) ];
 			std::snprintf( note, sizeof( note ), "speedrun.com has no player called %s.", m_asked_name.c_str( ) );
 			say( note, change_name );

@@ -3,7 +3,7 @@
 #include "client.h"
 #include "import/livesplit_import.h"
 #include "import/sar_import_screen.h"
-#include "menus/menu_screen.h"
+#include "menus/runner_checklist.h"
 
 #include <cstdint>
 #include <string>
@@ -23,15 +23,13 @@ namespace p2sr {
 		void install_livesplit( );
 		void add_commands( );
 
-		// -- the first start's offer --
+		// -- the runner checklist's lines --
 
-		void offer_import_frame( const frame_event_t& event );
-		void stop_offering( );
+		void look_for_setup( );  // reads the cfg files, so only as the checklist opens
+		void open_sar_review( );
 
-		menu::import_offer_t import_offer( );
-
-		void open_offered_sar( );
-		void choose_offered_livesplit( );
+		menu::checklist_state_t sar_state( ) const;
+		menu::checklist_state_t livesplit_state( ) const;
 
 		// -- the SAR setup's row --
 
@@ -73,6 +71,7 @@ namespace p2sr {
 		sar_import::SarImportScreen m_sar_import;
 		sar_import::import_state_t  m_import;
 		std::string                 m_import_note;
+		std::string                 m_setup_found;  // what the checklist found to import; "" for nothing
 
 		// the LiveSplit import's row and the review screen it opens.
 		livesplit_import::LivesplitImport m_livesplit_import;

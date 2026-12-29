@@ -1,7 +1,6 @@
 #pragma once
 
 #include "coop/robot_switch.h"
-#include "coop/robot_switch.h"
 #include "game_options_model.h"
 #include "settings/menu_sounds.h"
 #include "settings/settings_keys.h"
@@ -159,9 +158,6 @@ namespace p2sr::game_options {
 	    { option_kind_t::key, special_t::none, "Run", "Restart",
 	      "Restarts the level in challenge mode, workshop maps and Practice, and your whole run in a full game run.",
 	      "p2sr_restart", 0, 0, false, 0, false, nullptr, 0 },
-	    { option_kind_t::key, special_t::none, "Run", "Switch robot",
-	      "Solo Co-op: hand the keyboard and mouse to the other robot, letting go of held keys first.",
-	      coop::switch_command, 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Reload level",
 	      "Loads the level again in challenge mode, workshop maps and Practice, also where Restart goes back at once.",
 	      "p2sr_restart full", 0, 0, false, 0, false, nullptr, 0 },
@@ -228,6 +224,9 @@ namespace p2sr::game_options {
 	      nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Coop", "Remote view", "Your partner's view.", "+remote_view", 0, 0,
 	      false, 0, false, nullptr, 0 },
+	    { option_kind_t::key, special_t::none, "Coop", "Switch robot",
+	      "Solo Co-op: hand the keyboard and mouse to the other robot, letting go of held keys first.",
+	      coop::switch_command, 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Coop", "Voice chat", "", "+voicerecord", 0, 0, false, 0, false, nullptr,
 	      0 },
 	    { option_kind_t::key, special_t::none, "Coop", "Chat", "", "say", 0, 0, false, 0, false, nullptr, 0 },

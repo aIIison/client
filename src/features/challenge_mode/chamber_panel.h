@@ -70,6 +70,9 @@ namespace p2sr::cm {
 		// history (boards::Boards::history); null lists the local ones only.
 		std::size_t ( *m_board_history )( void* context, const char* map, pb_record_t* records, std::size_t capacity );
 
+		// what became of a run the client submitted (BoardSubmit::history_label); null leaves it out.
+		const char* ( *m_submitted )( void* context, const char* map, std::int32_t ticks );
+
 		// a coop chamber without a partner: open the coop lobby on it
 		// to invite one. false or null: the browser only says a partner is
 		// needed.
@@ -190,7 +193,8 @@ namespace p2sr::cm {
 		// beside the panel (the pause menu's chamber list) shows the same
 		// WR and gap columns as the CM browser.
 		board_source_t board( ) const noexcept {
-			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };
+			const cm_actions_t& actions = m_sources.m_actions;
+			return { actions.m_board, actions.m_context, actions.m_board_history, actions.m_submitted };
 		}
 
 		// the panel's keys; true when the key was the panel's. 1 and 2 open the tabs, B switches between them, G

@@ -5,11 +5,9 @@
 #include "custom_actions/step_rows.h"
 #include "demos/demos.h"
 #include "display_format.h"
-#include "events.h"
 #include "feature_table.h"
 #include "find_or_add.h"
 #include "game_part.h"
-#include "menus_part.h"
 #include "run/run_mode.h"
 #include "settings/button_row.h"
 #include "settings/settings_model.h"
@@ -23,7 +21,8 @@
 #include <system_error>
 #include <vector>
 
-// bringing over a SAR setup or LiveSplit splits: the rows in Settings, the first start's offer and the import itself.
+// bringing over a SAR setup or LiveSplit splits: the rows in Settings, the runner checklist's lines and the import
+// itself.
 namespace p2sr {
 
 	namespace {
@@ -33,14 +32,6 @@ namespace p2sr {
 	void ImportPart::install_imports( ) {
 		refresh_import( );
 
-		// offer the imports at the first start, once the main menu shows.
-		if( m_client->feature_available( feature_t::main_menu ) ) {
-			const bool listens = m_client->events( ).add_listener< frame_event_t >(
-			    import_callback< &ImportPart::offer_import_frame >, m_client );
-
-			m_client->require( listens, "the first start's import offer can't show: no room for its frame listener" );
-		}
-
 		// the SAR setup's row comes first, so it is listed first.
 		if( !add_sar_row( ) )
 			return;
@@ -49,34 +40,14 @@ namespace p2sr {
 			install_livesplit( );
 	}
 
-	// -- the first start's offer --
+	// -- the runner checklist's lines --
 
-	// the main menu offers the imports once per config, then this stops listening.
-	void ImportPart::offer_import_frame( const frame_event_t& ) {
-		menu::MenuScreen& menu = m_client->menus( ).m_menu;
+	void ImportPart::look_for_setup( ) {
+		m_setup_found.clear( );
 
-		// was it answered before?
-		if( menu.import_offered( ) ) {
-			stop_offering( );
+		// imported already, or nowhere to look?
+		if( m_import.m_undo || cfg_folder( ).empty( ) )
 			return;
-		}
-
-		// wait for the menu. the boards' own first import can take minutes, so it doesn't wait for that.
-		if( !menu.showing( ) )
-			return;
-
-		menu.offer_imports( import_offer( ) );
-		stop_offering( );
-	}
-
-	void ImportPart::stop_offering( ) {
-		m_client->events( ).remove_listener< frame_event_t >( import_callback< &ImportPart::offer_import_frame >,
-		                                                      m_client );
-	}
-
-	menu::import_offer_t ImportPart::import_offer( ) {
-		menu::import_offer_t offer{ };
-		offer.m_context = m_client;
 
 		// any SAR file counts here, also the ones the import screen starts unchosen.
 		std::vector< sar_import::cfg_file_t > files = cfg_files( );
@@ -84,29 +55,48 @@ namespace p2sr {
 		for( sar_import::cfg_file_t& file : files )
 			file.m_chosen = true;
 
-		// is there a SAR setup that would change something, and wasn't imported yet?
-		const bool has_folder = !cfg_folder( ).empty( );
+		// what it would change.
+		const sar_import::plan_t plan = cfg_plan( files );
+		if( plan.empty( ) )
+			return;
 
-		offer.m_sar        = !m_import.m_undo && has_folder && !cfg_plan( files ).empty( );
-		offer.m_import_sar = import_callback< &ImportPart::open_offered_sar >;
+		std::string found;
 
-		// LiveSplit splits can always be chosen.
-		if( m_livesplit_import.installed( ) )
-			offer.m_import_livesplit = import_callback< &ImportPart::choose_offered_livesplit >;
+		if( !plan.m_binds.empty( ) )
+			found = display::count_text( plan.m_binds.size( ), "key bind", "key binds" );
 
-		return offer;
+		if( !plan.m_settings.empty( ) ) {
+			found += found.empty( ) ? "" : " and ";
+			found += display::count_text( plan.m_settings.size( ), "setting", "settings" );
+		}
+
+		if( found.empty( ) )
+			found = "a setup";
+
+		m_setup_found = "Found " + found + ". You see everything before it is applied.";
 	}
 
-	void ImportPart::open_offered_sar( ) {
+	menu::checklist_state_t ImportPart::sar_state( ) const {
+		const bool imported = m_import.m_undo;
+
+		return { imported || !m_setup_found.empty( ), imported, false, imported ? m_import_note : m_setup_found,
+		         "Import…" };
+	}
+
+	menu::checklist_state_t ImportPart::livesplit_state( ) const {
+		const bool imported = m_livesplit_import.imported( );
+
+		return { m_livesplit_import.installed( ), imported, false,
+		         imported ? m_livesplit_import.imported_note( ) : "Your PBs, golds and every attempt, from your splits files.",
+		         "Import…" };
+	}
+
+	void ImportPart::open_sar_review( ) {
 		if( m_sar_import.open( ) )
 			return;
 
 		m_client->ui( ).toast( "The SAR setup import can't open right now. Settings > Import has it too.",
 		                       toast_t::warning );
-	}
-
-	void ImportPart::choose_offered_livesplit( ) {
-		m_livesplit_import.choose_file( );
 	}
 
 	// -- the SAR setup's row, and the review screen it opens --

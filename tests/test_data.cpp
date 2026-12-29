@@ -1150,6 +1150,22 @@ namespace p2sr::tests {
 			return !write_file_durable( folder.file( "missing/state.ini" ), "x" );
 		}
 
+		// a secret is the player's own to read. Windows keeps that in the folder's rights, not the file's.
+		bool test_write_private_file( ) {
+			namespace fs = std::filesystem;
+
+			TempFolder        folder{ "private_file" };
+			const std::string path = folder.file( "secret.json" );
+			std::string       back;
+			if( !write_private_file( path, "one" ) || !write_private_file( path, "two" ) || !read_file( path, back ) || back != "two" )
+				return false;
+
+			constexpr bool  windows = fs::path::preferred_separator == '\\';
+			const fs::perms others  = fs::status( fs::u8path( path ) ).permissions( ) & ( fs::perms::group_all | fs::perms::others_all );
+
+			return windows || others == fs::perms::none;
+		}
+
 		void let_go_later( std::ifstream& held ) {
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 30 } );
 			held.close( );
@@ -1205,6 +1221,7 @@ namespace p2sr::tests {
 		    { "cm_maps", test_cm_maps },
 		    { "json_writer", test_json_writer },
 		    { "write_file_durable", test_write_file_durable },
+		    { "write_private_file", test_write_private_file },
 		    { "write_file_held", test_write_file_held },
 		};
 	}

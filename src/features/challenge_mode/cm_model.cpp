@@ -377,6 +377,12 @@ namespace p2sr::cm {
 				display::format_time( merged[ row ].m_ticks, out.m_time, sizeof( out.m_time ) );
 				display::format_date( merged[ row ].m_set_at, out.m_date, sizeof( out.m_date ) );
 				copy_text( out.m_source, source_text( merged[ row ] ) );
+
+				// what became of a run of this client's on its way to the boards.
+				const bool  asked     = merged[ row ].m_local && board.m_submitted;
+				const char* submitted = asked ? board.m_submitted( board.m_context, map, merged[ row ].m_ticks ) : nullptr;
+				if( submitted )
+					std::snprintf( out.m_source, sizeof( out.m_source ), "%s, %s", source_text( merged[ row ] ), submitted );
 			}
 		}
 

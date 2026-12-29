@@ -198,6 +198,7 @@ namespace p2sr {
 		// the Demos screen deletes through Demos (removed above); a Delete after that just fails, since it needs
 		// Demos' worker.
 		demos( ).m_demos_screen.remove( );
+		menus( ).m_checklist.remove( );
 		menus( ).m_menu.remove( );
 		menus( ).m_player_card.remove( );
 
@@ -205,6 +206,9 @@ namespace p2sr {
 		// writes into.
 		menus( ).m_boards.remove( );
 		menus( ).m_leaderboard.remove( );
+
+		// its work ran on that worker.
+		menus( ).m_board_submit.remove( );
 
 		// the HUD layout editor edits the HUD's registry.
 		hud( ).m_hud_editor.remove( );

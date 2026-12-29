@@ -86,12 +86,6 @@ namespace p2sr::menu {
 		m_cycle_pictures = find_or_add( config,
 		                                { cycle_pictures_setting, "client", "Menu", "Moving background",
 		                                  "The pictures behind the main menu drift and change.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
-
-		// the first start's import offer shows once.
-		m_import_offered =
-		    find_or_add( config, { import_offered_setting, "client", "Menu", "Import offered",
-		                           "The main menu showed the first start's import offer.", setting_type_t::toggle, 0.0,
-		                           0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
 	}
 
 	bool MenuScreen::bind_model( ) {
@@ -107,12 +101,6 @@ namespace p2sr::menu {
 		bind.also( m_badge.bind( ui, m_model ) );
 		bind.also( m_backdrop.bind( ui, m_model ) );
 		bind.also( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) );
-
-		// the import offer.
-		bind.value( "offer_shown", m_offer_shown );
-		bind.value( "offer_sar", m_offer_sar );
-		bind.value( "offer_livesplit", m_offer_livesplit );
-		bind.value( "offer_text", m_offer_text );
 
 		// the chamber to resume.
 		bind.value( "has_continue", m_view.m_has_continue );
@@ -132,7 +120,6 @@ namespace p2sr::menu {
 		bind.event< &MenuScreen::entry_pressed >( "select" );
 		bind.event< &MenuScreen::mode_pressed >( "mode" );
 		bind.event< &MenuScreen::key >( "key" );
-		bind.event( "offer", member_callback< &MenuScreen::offer_pressed > );
 	}
 
 	void MenuScreen::remove( ) {
@@ -348,8 +335,6 @@ namespace p2sr::menu {
 				m_confirm_quit = false;
 				publish( );
 			}
-			else if( m_offer_shown && all_parts_there( ) )
-				answer_offer( offer_answer_t::not_now );
 
 			break;
 		case ui_key::tab:
@@ -406,69 +391,6 @@ namespace p2sr::menu {
 
 		if( !m_confirm_quit && m_sources.m_actions.m_quit )
 			m_sources.m_actions.m_quit( m_sources.m_actions.m_context );
-	}
-
-	// -- the import offer --
-
-	bool MenuScreen::import_offered( ) const noexcept {
-		const Config* config = m_sources.m_config;
-		return config && m_import_offered != invalid_setting && config->toggle( m_import_offered );
-	}
-
-	bool MenuScreen::offer_imports( const import_offer_t& offer ) {
-		const bool sar       = offer.m_sar && offer.m_import_sar;
-		const bool livesplit = offer.m_import_livesplit != nullptr;
-		if( !sar && !livesplit )
-			return false;
-
-		if( !m_installed || m_offer_shown || import_offered( ) )
-			return false;
-
-		// shown once: remembered now, so a game closed before an answer
-		// doesn't ask again.
-		if( Config* config = m_sources.m_config; config && m_import_offered != invalid_setting )
-			config->set_toggle( m_import_offered, true );
-
-		// show the card, with what it can bring over.
-		m_offer           = offer;
-		m_offer_sar       = sar;
-		m_offer_livesplit = livesplit;
-		m_offer_shown     = true;
-		copy_text( m_offer_text, sar ? "Your SAR setup is in the game's cfg folder: bring its binds, settings and "
-		                               "split triggers over, and your PBs and golds from a LiveSplit "
-		                               "splits file."
-		                             : "Bring your PBs, golds and attempts over from a LiveSplit splits file." );
-		publish( );
-
-		return true;
-	}
-
-	// offer('sar'), offer('livesplit') and offer('close'), which sounds as going back.
-	void MenuScreen::offer_pressed( const char* const* arguments, std::size_t count ) {
-		const char* answer = text_argument( arguments, count );
-
-		if( std::strcmp( answer, "sar" ) == 0 )
-			answer_offer( offer_answer_t::sar );
-		else if( std::strcmp( answer, "livesplit" ) == 0 )
-			answer_offer( offer_answer_t::livesplit );
-		else
-			answer_offer( offer_answer_t::not_now );
-	}
-
-	void MenuScreen::answer_offer( offer_answer_t answer ) {
-		if( !m_offer_shown )
-			return;
-
-		// the card goes before the import's own review comes up.
-		m_offer_shown = false;
-		publish( );
-		const import_offer_t offer = m_offer;
-		m_offer                    = { };
-
-		if( answer == offer_answer_t::sar && m_offer_sar )
-			offer.m_import_sar( offer.m_context );
-		else if( answer == offer_answer_t::livesplit && m_offer_livesplit )
-			offer.m_import_livesplit( offer.m_context );
 	}
 
 	// -- events --

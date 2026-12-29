@@ -24,12 +24,14 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/core/client/loading_restart.cpp
   src/core/client/loading_splash.cpp
   src/core/client/menus_browser.cpp
+  src/core/client/menus_checklist.cpp
   src/core/client/menus_commands.cpp
   src/core/client/menus_console.cpp
   src/core/client/menus_fullgame.cpp
   src/core/client/menus_part.cpp
   src/core/client/menus_pause.cpp
   src/core/client/menus_preflight.cpp
+  src/core/client/menus_submit.cpp
   src/core/client/menus_workshop.cpp
   src/core/client/mods_commands.cpp
   src/core/client/mods_part.cpp

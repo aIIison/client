@@ -176,8 +176,11 @@ namespace p2sr {
 		return "Needs instant savestates, which only Practice mode's restart brings";
 	}
 
-	// the recorded partner plays in challenge mode only.
+	// submitting runs waits for the boards, and the recorded partner plays in challenge mode only.
 	const char* SettingsPart::row_lock( const char* setting ) const {
+		if( const char* why = m_client->menus( ).m_board_submit.row_lock( setting ) )
+			return why;
+
 		if( m_client->game_state( ).m_challenge_mode )
 			return nullptr;
 

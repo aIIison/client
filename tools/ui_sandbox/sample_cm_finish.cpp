@@ -351,6 +351,10 @@ namespace p2sr::sandbox {
 		if( state == "browse" )
 			m_screen.pick_level( m_view.m_next );
 
+		// submitted: once the client submits runs, this comes a few seconds later.
+		if( state == "submitted" )
+			m_screen.set_submit_line( "Submitted to portal2.sr" );
+
 		return true;
 	}
 

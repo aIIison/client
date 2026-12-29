@@ -61,9 +61,9 @@ namespace p2sr::settings {
 	    { feature_t::frametime_uncap, "Fixes", "Real frame time above 1000 fps",
 	      "Game time doesn't run ahead of real time." },
 	    { feature_t::no_minor_angle_decay, "Fixes", "No minor angle decay",
-	      "The view doesn't drift while you look straight up or down." },
+	      "The view doesn't drift while you look straight up or down, with or without a snap." },
 	    { feature_t::no_small_angle_decay, "Fixes", "No small angle decay",
-	      "The view doesn't drift while the mouse is still." },
+	      "The view doesn't drift while the mouse is still, with or without a snap." },
 
 	    { feature_t::frame_limiter, "Frame rate & latency", "Steadier frame limiter",
 	      "Runs the game right at your FPS cap." },

@@ -1,5 +1,7 @@
 #include "sample_settings.h"
 
+#include "board_submit/submit_rows.h"
+#include "board_submit/submit_rules.h"
 #include "challenge_mode/cm_finish_board.h"
 #include "console/console.h"
 #include "game_options/cvar_rows.h"
@@ -139,6 +141,10 @@ namespace p2sr::sandbox {
 			    toggle( "tool_board_import", "client", "Import times", "Leaderboards",
 			            "Your PBs, their history and golds.", false ),
 
+			    // the account on the boards, and submitting runs.
+			    board_submit::account_setting_info( ),
+			    board_submit::submit_setting_info( ),
+
 			    // the EHM tools.
 			    number( "ehm_slot", "Practice", "Entity slot", "The slot whose serial Set slot serial changes.",
 			            setting_type_t::integer, 0.0, 0.0, 8191.0 ),
@@ -237,8 +243,12 @@ namespace p2sr::sandbox {
 			    number( "leaderboard_demo_cache_mb", "Leaderboards", "Demo cache size (MB)",
 			            "For downloaded demos. The ones watched longest ago go first.", setting_type_t::integer, 1024.0,
 			            32.0, 65536.0 ),
+			    number( "workshop_maps_gb", "Workshop", "Downloaded workshop maps (GB)",
+			            "The ones not played for longest go first.", setting_type_t::integer, 5.0, 1.0, 100.0 ),
 
 			    // the menu.
+			    number( "startup_film_volume", "Menu", "Startup film volume",
+			            "How loud the film at the start is, on top of the master volume.", setting_type_t::integer, 35.0, 0.0, 100.0 ),
 			    toggle( "menu_cycle_pictures", "client", "Menu", "Moving background", "Behind the main menu.",
 			            true ),
 
@@ -256,7 +266,10 @@ namespace p2sr::sandbox {
 			    number( "chat_line_seconds", "Chat", "Seconds a chat line stays", "Before it fades.",
 			            setting_type_t::integer, 12.0, 1.0, 60.0 ),
 
-			    // the imports' rows (core/client/import_part.cpp): the SAR setup's, then LiveSplit's.
+			    // the imports' rows (core/client/import_part.cpp): the runner checklist's, the SAR setup's, then
+			    // LiveSplit's.
+			    toggle( "tool_checklist", "client", "Import", "Runner checklist",
+			            "SAR, LiveSplit, auto-submit, speedrun.com and your HUD, one after the other.", false ),
 			    toggle( "tool_sar_import", "client", "Import", "SourceAutoRecord or srconfigs",
 			            "Binds, settings and split triggers. You see everything before it is applied.", false ),
 			    toggle( "livesplit_import", "client", "Import", "LiveSplit",
@@ -385,9 +398,51 @@ namespace p2sr::sandbox {
 		}
 
 		const char* locked_reason( void*, const char* setting ) {
+			if( std::strcmp( setting, board_submit::submit_setting ) == 0 )
+				return board_submit::approval_note;
+
 			return !sample_challenge_mode && std::strcmp( setting, recorded_partner::row_setting ) == 0
 			           ? recorded_partner::needs_challenge_mode
 			           : nullptr;
+		}
+
+		// -- the boards account's row --
+
+		// how it stands, and whether the player's name is known.
+		struct sample_account_t {
+			const char*                 m_name;
+			board_submit::account_row_t m_row;
+			const char*                 m_player;
+		};
+
+		using board_submit::link_state_t;
+
+		constexpr sample_account_t sample_accounts[]{
+		    { "unlinked", { link_state_t::unlinked, false }, "" },
+		    { "sar", { link_state_t::unlinked, true }, "" },
+		    { "waiting", { link_state_t::waiting, false }, "" },
+		    { "checking", { link_state_t::checking, false }, "" },
+		    { "linked", { link_state_t::linked, false }, "" },
+		    { "named", { link_state_t::linked, false }, "Chell" },
+		    { "unreached", { link_state_t::unreached, false }, "" },
+		    { "refused", { link_state_t::refused, false }, "" },
+		};
+
+		const char* account_note( void* context ) {
+			static char note[ 160 ];
+
+			// the last characters of no key at all.
+			const auto& sample = *static_cast< const sample_account_t* >( context );
+			sample.m_row.note( sample.m_player, "\xE2\x80\xA6"
+			                                    "0000",
+			                   note, sizeof( note ) );
+
+			return note;
+		}
+
+		bool account_second_button( void* context ) {
+			const auto& sample = *static_cast< const sample_account_t* >( context );
+			return sample.m_row.action( 1 ) != board_submit::link_action_t::none;
 		}
 
 		run_mode_t sample_rows_mode( void* context ) {
@@ -453,6 +508,23 @@ namespace p2sr::sandbox {
 		                       { "save", "export" },
 		                       { "Save bookmark", "Load bookmark" } } );
 		screen.set_row_tool( { "ehm_serial", nullptr, &do_nothing, nullptr, { "check" }, { "Set slot serial" } } );
+	}
+
+	void add_sample_account_row( settings::SettingsScreen& screen, const std::string& state ) {
+		for( const sample_account_t& sample : sample_accounts ) {
+			if( state != sample.m_name )
+				continue;
+
+			settings::row_tool_t account{ board_submit::account_setting };
+			account.m_context      = const_cast< sample_account_t* >( &sample );
+			account.m_act          = &do_nothing;
+			account.m_note         = &account_note;
+			account.m_second_shown = &account_second_button;
+
+			account.m_labels[ 0 ] = sample.m_row.label( 0 );
+			account.m_labels[ 1 ] = account_second_button( account.m_context ) ? sample.m_row.label( 1 ) : "Paste key";
+			screen.set_row_tool( account );
+		}
 	}
 
 	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice,

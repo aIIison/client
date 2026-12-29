@@ -24,6 +24,37 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · A few settings move to where a player looks for them
+**Decision:** after an audit of the whole menu, the maintainer picked these moves: the angle decay rows to Viewsnaps, the
+update of the community routes beside the other viewsnap rows, one section for all performance fixes, the startup film's
+volume to Audio, the two disk limits together on General, and the Switch robot key to the coop keys. The frame rate rows
+in Game fixes and the portal gun's shadows stay where they were.
+**Means:** issue 2190, in `settings_layout.cpp` and the key rows' groups. It changes the page list of "Settings are laid
+out by what a player does" (2026-12-23) in these points only. Everything saved goes by a setting's name and stays.
+
+### 2026-12-29 · maintainer · A runner checklist at the first start
+**Decision:** a runner who comes from SAR gets a short checklist at the first start that they click through: their times
+on the boards, the SAR setup, LiveSplit's splits, auto-submit to the boards, their speedrun.com name and the HUD. Every
+line can be skipped.
+**Means:** it replaces the card of 2026-12-16 ("The imports are offered once and live in one Settings section"); the
+imports' rows in Settings stay. It opens over the main menu once its parts are there, only once, and never by itself in
+a scripted test; who was shown the card isn't asked again. *Settings > Import* opens it again. A line gets a tick by
+itself when it is done, and the SAR line shows only when a setup is found. The auto-submit line links the account and
+turns the row for submitting on, so it is all set up for the day the boards approve the client; until then nothing is
+sent, as with the entry below (`src/features/menus/runner_checklist.h`, `src/core/client/menus_checklist.cpp`).
+[#2186](https://github.com/aIIison/client/issues/2186).
+
+### 2026-12-29 · maintainer · Players can link their boards account; submitting runs waits for the verifiers
+**Decision:** the client links the player's account on the boards, as easily as it can and without copying a key by hand,
+and everything around submitting runs is built and in the client. Until the boards' verifiers approve the client, it
+submits no run under any circumstances.
+**Means:** Settings, Demos & boards has "Submitting runs". Linking takes SourceAutoRecord's key with one press, or the
+file the boards' Download button saves, or a copied key. The row for submitting shows, stays off and says what it waits
+for. `submitting_approved` (`src/features/board_submit/submit_rules.h`) is the one switch, and while it is off nothing
+is sent or queued, whatever a settings file says; the code that sends has a lock of its own. Coop runs stay out, because
+no public source says how the boards pair the two players' halves. [board_submit.md](board_submit.md),
+[#937](https://github.com/aIIison/client/issues/937).
+
 ### 2026-12-29 · maintainer · A start that fails says why on the screen, on Linux too
 **Decision:** a player who starts the client from the desktop sees why the game can't start, on both systems.
 **Means:** on Linux `p2sr` shows its reason in one dialog, zenity's or kdialog's, as well as in the log and the terminal.

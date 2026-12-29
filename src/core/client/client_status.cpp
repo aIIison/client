@@ -9,6 +9,7 @@
 #include "hud/hud.h"
 #include "leaderboard.h"
 #include "loading_part.h"
+#include "menus_part.h"
 #include "mods_part.h"
 #include "run_part.h"
 #include "settings_part.h"
@@ -373,6 +374,11 @@ namespace p2sr {
 
 			output.line( "[p2sr]   update check: %s%s%s%s", state.c_str( ), noted ? " (" : "",
 			             release.m_problem.c_str( ), noted ? ")" : "" );
+
+			// the account on the boards, without anything of its key.
+			const board_submit::BoardSubmit& submit = client.menus( ).m_board_submit;
+			output.line( "[p2sr]   board submit: %s, %s, %u waiting", submit.enabled( ) ? "on" : "off", submit.row( ).state_text( ),
+			             static_cast< unsigned >( submit.waiting_runs( ) ) );
 
 			// practice's cheats, when they couldn't be turned on.
 			if( const char* problem = client.tools( ).m_practice_tools.cheats_problem( ) )

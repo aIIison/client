@@ -103,6 +103,7 @@ namespace p2sr::tests {
 	test_table_t settings_pages_tests( ) noexcept;
 	test_table_t colour_picker_tests( ) noexcept;
 	test_table_t menu_screen_tests( ) noexcept;
+	test_table_t runner_checklist_tests( ) noexcept;
 	test_table_t player_card_tests( ) noexcept;
 	test_table_t startup_film_tests( ) noexcept;
 	test_table_t display_tests( ) noexcept;
@@ -156,6 +157,7 @@ namespace p2sr::tests {
 	test_table_t key_map_screen_tests( ) noexcept;
 	test_table_t cvar_rows_tests( ) noexcept;
 	test_table_t boards_tests( ) noexcept;
+	test_table_t board_submit_tests( ) noexcept;
 	test_table_t board_compare_tests( ) noexcept;
 	test_table_t board_request_tests( ) noexcept;
 	test_table_t board_picked_run_tests( ) noexcept;
