@@ -50,4 +50,16 @@ namespace p2sr::sdk {
 		m_fields.m_bActivated       = field_offset( map, "m_bActivated", FIELD_BOOLEAN );
 		m_fields.m_vDelayedPosition = field_offset( map, "m_vDelayedPosition", FIELD_VECTOR );
 	}
+
+	void CBaseTrigger::find_fields( const datamap_t* map ) noexcept {
+		m_looked = true;
+
+		m_fields.m_hTouchingEntities = field_offset( map, "m_hTouchingEntities", FIELD_CUSTOM );
+	}
+
+	void CPropFloorButton::find_fields( const datamap_t* map ) noexcept {
+		m_looked = true;
+
+		m_fields.m_hButtonTrigger = field_offset( map, "m_hButtonTrigger", FIELD_EHANDLE );
+	}
 }

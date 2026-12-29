@@ -325,6 +325,12 @@ namespace p2sr {
 		const char*  m_name{ };        // m_iName; null or empty when it has none
 	};
 
+	// what is on a floor button: how many robots and objects, and the entity index of the first, -1 for none.
+	struct floor_button_t {
+		std::int32_t m_count;
+		std::int32_t m_first;
+	};
+
 	// ---- game options ----------------------------------------------------
 
 	// the video mode a material system config holds: its size, whether the
