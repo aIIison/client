@@ -79,14 +79,16 @@ namespace p2sr {
 	menu::checklist_state_t ImportPart::sar_state( ) const {
 		const bool imported = m_import.m_undo;
 
-		return { imported || !m_setup_found.empty( ), imported, false, imported ? m_import_note : m_setup_found };
+		return { imported || !m_setup_found.empty( ), imported, false, imported ? m_import_note : m_setup_found,
+		         "Import…" };
 	}
 
 	menu::checklist_state_t ImportPart::livesplit_state( ) const {
 		const bool imported = m_livesplit_import.imported( );
 
 		return { m_livesplit_import.installed( ), imported, false,
-		         imported ? m_livesplit_import.imported_note( ) : "Your PBs, golds and every attempt, from your splits files." };
+		         imported ? m_livesplit_import.imported_note( ) : "Your PBs, golds and every attempt, from your splits files.",
+		         "Import…" };
 	}
 
 	void ImportPart::open_sar_review( ) {

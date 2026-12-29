@@ -27,7 +27,7 @@ namespace p2sr::sandbox {
 		    "  --badge STATE               run badge: legal|fixes|modpacks|mods|both|plugins|cheats|...\n"
 		    "  --compare pb|best|wr        what the HUD splits compare against\n"
 		    "  --settings [section] [n]    Settings (--scaling smooth|point, --colour NAME, --by-place [state], "
-		    "--sar-import [state])\n"
+		    "--sar-import [state], --board-account unlinked|sar|waiting|checking|linked|named|unreached|refused)\n"
 		    "  --menu, --in-map, --invite, --checklist [done|nosar], --available, --dropdown\n"
 		    "  --player noname|unknown|offline|loading\n"
 		    "  --mods [id], --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
@@ -351,7 +351,7 @@ namespace p2sr::sandbox {
 			options.m_cm_finish = true;
 			arguments.take_one_of( { "pb", "wr", "friends", "slower", "noboard", "cheated", "unguarded", "guest",
 			                         "partner", "partner-splits", "splits", "practice", "browse", "coop", "splits-best",
-			                         "splits-wr", "splits-run", "splits-pick" },
+			                         "splits-wr", "splits-run", "splits-pick", "submitted" },
 			                       options.m_cm_finish_state );
 		}
 
@@ -463,6 +463,7 @@ namespace p2sr::sandbox {
 		    { "--compare", &options_t::m_compare },
 		    { "--stylesheet", &options_t::m_stylesheet },
 		    { "--player", &options_t::m_player },
+		    { "--board-account", &options_t::m_board_account },
 		};
 
 		constexpr number_t numbers[]{

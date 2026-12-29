@@ -300,6 +300,10 @@ namespace p2sr::leaderboard {
 		return joined( base, "/getDemo?id=" + std::to_string( changelog_id ) );
 	}
 
+	std::string api_v2_url( const char* base, const char* endpoint ) {
+		return joined( base, std::string{ "/api-v2/" } + endpoint );
+	}
+
 	// -- parsing --
 
 	bool parse_chapters( const char* body, std::size_t size, std::vector< chapter_t >& out ) {

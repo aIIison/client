@@ -55,8 +55,8 @@
 			</div>
 			<div class="setting-controls" data-class-ends-in-word="row.type &lt; 0">
 				<icon-button class="button small icon-button ghost" data-if="row.actions &gt; 0 &amp;&amp; row.action_label0 == ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 0)" data-attr-tip="row.action_tip0"><img data-attr-src="row.action_icon0"/></icon-button>
-				<div class="button small swap" data-if="row.action_label1 != ''" data-class-hidden="row.actions &lt; 2" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 1)">{{ row.action_label1 }}</div>
-				<div class="button small" data-if="row.actions &gt; 0 &amp;&amp; row.action_label0 != ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 0)">{{ row.action_label0 }}</div>
+				<div class="button small swap" data-if="row.action_label1 != ''" data-class-hidden="row.actions &lt; 2" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 1)"><label-tween data-attr-text="row.action_label1"/></div>
+				<div class="button small" data-if="row.actions &gt; 0 &amp;&amp; row.action_label0 != ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 0)"><label-tween data-attr-text="row.action_label0"/></div>
 				<icon-button class="button small icon-button ghost" data-if="row.actions &gt; 1 &amp;&amp; row.action_label1 == ''" data-class-disabled="row.locked" data-event-click="tool_action(row.id, 1)" data-attr-tip="row.action_tip1"><img data-attr-src="row.action_icon1"/></icon-button>
 				<div class="toggle" data-if="row.type == 0" data-class-on="row.on" data-class-disabled="row.locked" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
 				<div data-if="row.type == 1 || row.type == 2"><template src="p2sr-number-field"/></div>

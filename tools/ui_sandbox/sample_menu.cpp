@@ -192,15 +192,23 @@ namespace p2sr::sandbox {
 		case menu::checklist_step_t::sar:
 			return { m_checklist_state != "nosar", done, false,
 			         done ? "Imported 2026-12-29"
-			              : "Found 41 key binds and 63 settings. You see everything before it is applied." };
+			              : "Found 41 key binds and 63 settings. You see everything before it is applied.",
+			         "Import…" };
 		case menu::checklist_step_t::livesplit:
 			return { true, done, false,
-			         done ? "Imported 2026-12-29" : "Your PBs, golds and every attempt, from your splits files." };
+			         done ? "Imported 2026-12-29" : "Your PBs, golds and every attempt, from your splits files.",
+			         "Import…" };
+		case menu::checklist_step_t::auto_submit:
+			return { true, done, false,
+			         done ? "Linked as RunnerName. Runs go there once the boards approve the client."
+			              : "Uses SAR's key. Runs go there once the boards approve the client.",
+			         done ? "" : "Use SAR's key" };
 		case menu::checklist_step_t::speedrun_name:
 			return { true, done, false,
 			         done ? "Inbounds · 1:03:27 · #81" : "Your full game times and places show on the main menu." };
 		case menu::checklist_step_t::hud:
-			return { true, done, false, "What you see while you play, and where. A SAR HUD doesn't come over." };
+			return { true, done, false, "What you see while you play, and where. A SAR HUD doesn't come over.",
+			         "Edit layout" };
 		}
 
 		return { false };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "board_submit/board_submit.h"
 #include "boards/boards.h"
 #include "challenge_mode/cm_finish_screen.h"
 #include "challenge_mode/cm_screen.h"
@@ -34,6 +35,7 @@ namespace p2sr {
 		// -- the install steps, in the order Client runs them --
 
 		void install_boards( );
+		void install_submitting( );
 		void install_menu( );
 		void install_browser( );
 		void install_finish( );
@@ -80,6 +82,26 @@ namespace p2sr {
 		void ask_steam_id( const frame_event_t& event );
 		void take_level_steam_id( const level_start_event_t& event );
 
+		// -- the account on the boards, and submitting runs (menus_submit.cpp) --
+
+		board_submit::BoardSubmit::sources_t submit_sources( );
+
+		bool add_account_row( );
+		bool add_submit_row( );
+
+		// where it looks for key files. a scripted test has folders of its own, and opens no browser.
+		std::string sar_folder( ) const;
+		std::string downloads_folder( ) const;
+		bool        open_key_page( const char* url ) const;
+		bool        read_clipboard( std::string& text ) const;
+
+		void          submitting_changed( );
+		void          press_account( std::int32_t button );
+		const char*   account_note( );
+		void          toggle_submitting( std::int32_t );
+		void          submit_finished( const timer_finish_event_t& event );
+		std::uint32_t board_revision( ) const;
+
 		// -- the main menu (menus_part.cpp) --
 
 		bool                 start_menu( );
@@ -107,11 +129,13 @@ namespace p2sr {
 		void open_checklist_row( std::int32_t action );
 		bool open_checklist( );
 
-		menu::checklist_state_t checklist_state( menu::checklist_step_t step ) const;
+		menu::checklist_state_t checklist_state( menu::checklist_step_t step );
 		menu::checklist_state_t board_times_state( ) const;
+		menu::checklist_state_t auto_submit_state( );
 		menu::checklist_state_t speedrun_name_state( ) const;
 
 		void        do_checklist_step( menu::checklist_step_t step );
+		void        set_up_auto_submit( );
 		std::string restart_keys( ) const;
 
 		// -- the challenge mode browser (menus_browser.cpp) --
@@ -310,8 +334,9 @@ namespace p2sr {
 
 		// the leaderboards row: the leaderboard client and its worker, and what
 		// the CM browser and the menu show from it.
-		Leaderboard    m_leaderboard;
-		boards::Boards m_boards;
+		Leaderboard               m_leaderboard;
+		boards::Boards            m_boards;
+		board_submit::BoardSubmit m_board_submit;
 
 		// the pause menu, its Session settings panel, and the takeover of the
 		// game's own that opens it.

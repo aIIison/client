@@ -7,8 +7,12 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
+#include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
 #include <vector>
@@ -119,5 +123,32 @@ namespace p2sr::os {
 		sdl_free( text );
 
 		return !out.empty( );
+	}
+	std::string downloads_folder( ) {
+		const char* home   = std::getenv( "HOME" );
+		const char* config = std::getenv( "XDG_CONFIG_HOME" );
+		if( !home || home[ 0 ] != '/' )
+			return { };
+
+		// the desktop keeps a list of the player's folders: XDG_DOWNLOAD_DIR="$HOME/Downloads".
+		constexpr std::string_view name{ "XDG_DOWNLOAD_DIR=\"" };
+		constexpr std::string_view home_name{ "$HOME" };
+
+		const std::string configs = config && config[ 0 ] == '/' ? config : std::string{ home } + "/.config";
+		std::ifstream     list{ configs + "/user-dirs.dirs" };
+
+		for( std::string line; std::getline( list, line ); ) {
+			if( line.compare( 0, name.size( ), name ) != 0 )
+				continue;
+
+			std::string folder = line.substr( name.size( ) );
+			folder.erase( std::min( folder.find( '"' ), folder.size( ) ) );
+			if( folder.compare( 0, home_name.size( ), home_name ) == 0 )
+				folder.replace( 0, home_name.size( ), home );
+
+			return folder;
+		}
+
+		return std::string{ home } + "/Downloads";
 	}
 }

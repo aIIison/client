@@ -45,6 +45,10 @@ namespace p2sr {
 	// cut leaves the old file or the new one, never an empty one. it waits on the disk, so not per frame.
 	bool write_file_durable( const std::string& path, const std::string& text );
 
+	// write_file for a secret: on Linux only the player's own account can read the file, from its first byte on. on
+	// Windows the user data folder is already theirs alone.
+	bool write_private_file( const std::string& path, const std::string& text );
+
 	// hands a file's first size bytes (all of them when size is larger) to take, piece by piece. false when it can't be
 	// opened or read.
 	using take_piece_fn_t = void ( * )( void* context, const void* data, std::size_t size );

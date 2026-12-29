@@ -42,6 +42,11 @@ namespace p2sr::tests {
 			}
 
 			bool install( ) {
+				// the lines with a button.
+				for( checklist_step_t step : { checklist_step_t::sar, checklist_step_t::livesplit,
+				                               checklist_step_t::auto_submit, checklist_step_t::hud } )
+					m_states[ place( step ) ].m_button = "Open";
+
 				m_config.add( { speedrun::name_setting, "client", "Leaderboards", "Your speedrun.com name", "",
 				                setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 
@@ -77,7 +82,7 @@ namespace p2sr::tests {
 			test.m_states[ place( checklist_step_t::sar ) ].m_there      = false;
 			test.m_states[ place( checklist_step_t::livesplit ) ].m_done = true;
 
-			const bool again = test.m_checklist.open( ) && test.picked( checklist_step_t::speedrun_name );
+			const bool again = test.m_checklist.open( ) && test.picked( checklist_step_t::auto_submit );
 
 			// the HUD's editor brings it back at its own line, not at one that was skipped before it.
 			test.m_checklist.close( );
@@ -104,10 +109,9 @@ namespace p2sr::tests {
 			test.m_checklist.key( ui_key::enter );
 			const bool did = test.m_asked == "1 2 ";
 
-			test.m_checklist.key( ui_key::down );
-			test.m_checklist.key( ui_key::down );
-			test.m_checklist.key( ui_key::down );
-			test.m_checklist.key( ui_key::down );
+			for( int press = 0; press < 5; ++press )
+				test.m_checklist.key( ui_key::down );
+
 			const bool at_done = test.m_checklist.picked( ) == checklist_step_count;
 
 			test.m_checklist.key( ui_key::up );
@@ -131,14 +135,23 @@ namespace p2sr::tests {
 
 			test.m_states[ place( checklist_step_t::sar ) ].m_done = true;
 			test.m_checklist.refresh( );
-			const bool moved = test.picked( checklist_step_t::speedrun_name ) &&
+			const bool moved = test.picked( checklist_step_t::auto_submit ) &&
 			                   test.m_checklist.line( checklist_step_t::sar ).m_done;
+
+			// one that has nothing to press for a while keeps its place, and hands on once it is done.
+			test.m_states[ place( checklist_step_t::auto_submit ) ].m_button = "";
+			test.m_checklist.refresh( );
+			const bool waits = test.picked( checklist_step_t::auto_submit );
+
+			test.m_states[ place( checklist_step_t::auto_submit ) ].m_done = true;
+			test.m_checklist.refresh( );
+			const bool linked = test.picked( checklist_step_t::speedrun_name );
 
 			// back on a done line, it stays there.
 			test.m_checklist.pick( place( checklist_step_t::sar ) );
 			test.m_checklist.refresh( );
 
-			return other_line && moved && test.picked( checklist_step_t::sar );
+			return other_line && moved && waits && linked && test.picked( checklist_step_t::sar );
 		}
 
 		// the name typed in its line is the setting's; an empty one or a cancelled edit changes nothing.

@@ -144,6 +144,7 @@ namespace p2sr::tests {
 		    key_map_screen_tests,
 		    cvar_rows_tests,
 		    boards_tests,
+		    board_submit_tests,
 		    board_compare_tests,
 		    board_request_tests,
 		    board_picked_run_tests,

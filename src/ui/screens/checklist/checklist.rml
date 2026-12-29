@@ -7,8 +7,8 @@
 		The runner checklist, over the main menu at the first start and from
 		Settings, bound to the 'checklist' data model from features/menus.
 		lines holds what a runner brings along: each has its label and note,
-		a button (press(index) does the line) or a text field (typed), and a
-		tick once it is done; problem marks a note that says what is wrong.
+		mostly a button (press(index) does the line) or a text field (typed),
+		and a tick once it is done; problem marks a note that says what is wrong.
 		picked is the line Enter does, finished whether that is Done. typing
 		puts the keys in the speedrun.com name's field: set_name(value) takes
 		it, name_left() says that the field lost them. footer says which key

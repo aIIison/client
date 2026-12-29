@@ -22,21 +22,17 @@ namespace p2sr::menu {
 		    { "button", ui_value_t::text, offsetof( checklist_line_t, m_button ), sizeof( checklist_line_t::m_button ) },
 		};
 
-		struct step_text_t {
-			const char* m_label;
-			const char* m_button;
-		};
-
 		// by checklist_step_t.
-		constexpr step_text_t step_texts[]{
-		    { "Your times on the boards", "" },
-		    { "SAR setup", "Import…" },
-		    { "LiveSplit splits", "Import…" },
-		    { "Your speedrun.com name", "" },
-		    { "HUD", "Edit layout" },
+		constexpr const char* labels[]{
+		    "Your times on the boards",
+		    "SAR setup",
+		    "LiveSplit splits",
+		    "Auto-submit to the boards",
+		    "Your speedrun.com name",
+		    "HUD",
 		};
 
-		static_assert( std::size( step_texts ) == checklist_step_count );
+		static_assert( std::size( labels ) == checklist_step_count );
 	}
 
 	RunnerChecklist::~RunnerChecklist( ) {
@@ -62,8 +58,7 @@ namespace p2sr::menu {
 
 			line.m_index = static_cast< std::int32_t >( index );
 			line.m_typed = static_cast< checklist_step_t >( index ) == checklist_step_t::speedrun_name;
-			copy_text( line.m_label, step_texts[ index ].m_label );
-			copy_text( line.m_button, step_texts[ index ].m_button );
+			copy_text( line.m_label, labels[ index ] );
 		}
 
 		m_model = m_sources.m_ui->create_model( screen_id );
@@ -177,6 +172,7 @@ namespace p2sr::menu {
 			line.m_done    = state.m_done;
 			line.m_problem = state.m_problem;
 			copy_text( line.m_note, state.m_note );
+			copy_text( line.m_button, state.m_button );
 		}
 
 		// the name in its field.

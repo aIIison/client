@@ -30,7 +30,7 @@ namespace p2sr {
 
 		// the row in Settings that opens it again.
 		const setting_info_t row = settings::button_row( checklist_row, "Import", "Runner checklist",
-		                                                 "SAR, LiveSplit, speedrun.com and your HUD, one after the other." );
+		                                                 "SAR, LiveSplit, auto-submit, speedrun.com and your HUD, one after the other." );
 
 		settings::row_tool_t tool{ };
 		tool.m_setting     = checklist_row;
@@ -91,7 +91,7 @@ namespace p2sr {
 
 	// -- the lines --
 
-	checklist_state_t MenusPart::checklist_state( checklist_step_t step ) const {
+	checklist_state_t MenusPart::checklist_state( checklist_step_t step ) {
 		switch( step ) {
 		case checklist_step_t::board_times:
 			return board_times_state( );
@@ -99,11 +99,13 @@ namespace p2sr {
 			return m_client->imports( ).sar_state( );
 		case checklist_step_t::livesplit:
 			return m_client->imports( ).livesplit_state( );
+		case checklist_step_t::auto_submit:
+			return auto_submit_state( );
 		case checklist_step_t::speedrun_name:
 			return speedrun_name_state( );
 		case checklist_step_t::hud:
 			return { m_client->feature_available( feature_t::hud ), m_hud_seen, false,
-			         "What you see while you play, and where. A SAR HUD doesn't come over." };
+			         "What you see while you play, and where. A SAR HUD doesn't come over.", "Edit layout" };
 		}
 
 		return { false };
@@ -143,6 +145,50 @@ namespace p2sr {
 		return state;
 	}
 
+	checklist_state_t MenusPart::auto_submit_state( ) {
+		using board_submit::link_state_t;
+
+		const link_state_t account = m_board_submit.state( );
+		const bool         wanted  = m_client->config( ).toggle( m_client->config( ).find( board_submit::submit_setting ) );
+		const std::string  when    = m_board_submit.open( ) ? "Your runs go there by themselves."
+		                                                    : "Runs go there once the boards approve the client.";
+
+		checklist_state_t state{ m_board_submit.installed( ) };
+
+		switch( account ) {
+		case link_state_t::loading:
+		case link_state_t::checking:
+			state.m_note = account_note( );
+			break;
+
+		case link_state_t::unlinked:
+			state.m_note   = ( m_board_submit.row( ).m_sar_has_key ? "Uses SAR's key. " : "Links your account. " ) + when;
+			state.m_button = m_board_submit.row( ).label( 0 );
+			break;
+
+		// a downloaded key comes by itself, a copied one with this.
+		case link_state_t::waiting:
+			state.m_note   = account_note( );
+			state.m_button = m_board_submit.row( ).label( 1 );
+			break;
+
+		// unlinking is left to Settings.
+		case link_state_t::linked:
+			state.m_done   = wanted;
+			state.m_note   = std::string{ account_note( ) } + ". " + when;
+			state.m_button = wanted ? "" : "Turn on";
+			break;
+
+		default:
+			state.m_problem = true;
+			state.m_note    = account_note( );
+			state.m_button  = m_board_submit.row( ).label( 0 );
+			break;
+		}
+
+		return state;
+	}
+
 	checklist_state_t MenusPart::speedrun_name_state( ) const {
 		const Config&      config = m_client->config( );
 		const setting_id_t name   = config.find( speedrun::name_setting );
@@ -172,12 +218,28 @@ namespace p2sr {
 		case checklist_step_t::livesplit:
 			m_client->imports( ).m_livesplit_import.open( );
 			break;
+		case checklist_step_t::auto_submit:
+			set_up_auto_submit( );
+			break;
 		case checklist_step_t::hud:
 			m_hud_seen = m_client->hud( ).open_hud_editor( );
 			break;
 		default:
 			break;
 		}
+	}
+
+	// links the account, and turns submitting on for when it may start: BoardSubmit::open holds every run back until then.
+	void MenusPart::set_up_auto_submit( ) {
+		Config& config = m_client->config( );
+		config.set_toggle( config.find( board_submit::submit_setting ), true );
+
+		const board_submit::link_state_t account = m_board_submit.state( );
+
+		if( account == board_submit::link_state_t::waiting )
+			press_account( 1 );
+		else if( account != board_submit::link_state_t::linked )
+			press_account( 0 );
 	}
 
 	std::string MenusPart::restart_keys( ) const {

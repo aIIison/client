@@ -139,6 +139,9 @@ namespace p2sr::leaderboard {
 	std::string old_chamber_url( const char* base, const char* map );
 	std::string old_demo_url( const char* base, std::int64_t changelog_id );
 
+	// the boards' form API for apps with a submit key (docs/board_submit.md): "validate-user", "current-pb", "auto-submit".
+	std::string api_v2_url( const char* base, const char* endpoint );
+
 	// -- parsing --
 	// each takes a whole response body and replaces out. false (out empty) when the body isn't the expected
 	// JSON; entries missing a required field are skipped rather than failing the whole answer.

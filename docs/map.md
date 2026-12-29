@@ -50,6 +50,7 @@ src/
     challenge_mode/    the chamber browser, the chamber panel and the run-finished panel
     workshop/          workshop maps: what ends one, an attempt's time and PB, the panel at its end, the maps on this PC,
                        their download, and the Workshop page with its pictures and its questions to Steam
+    board_submit/      linking the player's account on the boards, and submitting runs, which is held back
     boards/            leaderboard data, watching a run from the boards, the playback controls
     triggers/          split triggers: files, matching, editor, page and the sets we ship
     viewsnaps/         viewsnap routes: files, editor, page and the routes we ship
@@ -126,7 +127,7 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `run( )` | timer, restart, instant restart, ghost, route line, fullgame timer, a workshop map's time, Run mode; starting a map | `run_part`, `run_start`, `run_instant` |
 | `tools( )` | practice tools, split triggers, viewsnaps | `tools_part`, `tools_practice`, `tools_viewsnaps` |
 | `hud( )` | HUD, its editor, crosshair | `hud_part` |
-| `menus( )` | main menu, runner checklist, challenge mode browser, leaderboards; Full game, Practice and Workshop; pause menu; pre-run check; console | `menus_part`, `menus_checklist`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_workshop`, `menus_preflight`, `menus_console` |
+| `menus( )` | main menu, runner checklist, challenge mode browser, leaderboards; Full game, Practice and Workshop; pause menu; pre-run check; console | `menus_part`, `menus_checklist`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_workshop`, `menus_preflight`, `menus_submit`, `menus_console` |
 | `demos( )` | recording, the Demos screen, playback, watching, what a demo is stamped with | `demos_part`, `demos_play`, `demos_stamps` |
 | `coop( )` | coop link, Solo Co-op, lobby, host swap, chat, recorded partner | `coop_part`, `coop_lobby`, `coop_partner` |
 | `imports( )` | SAR and LiveSplit imports | `import_part` |

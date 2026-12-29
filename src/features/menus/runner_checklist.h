@@ -18,11 +18,12 @@ namespace p2sr::menu {
 		board_times,  // comes by itself
 		sar,
 		livesplit,
+		auto_submit,
 		speedrun_name,  // typed in its line
 		hud,
 	};
 
-	inline constexpr std::size_t checklist_step_count{ 5 };
+	inline constexpr std::size_t checklist_step_count{ 6 };
 
 	// how a line stands.
 	struct checklist_state_t {
@@ -30,6 +31,7 @@ namespace p2sr::menu {
 		bool        m_done{ };
 		bool        m_problem{ };  // the note says what is wrong
 		std::string m_note{ };
+		const char* m_button{ "" };  // "" when there is nothing to press
 	};
 
 	// a line as RML binds it.
@@ -42,7 +44,7 @@ namespace p2sr::menu {
 		bool         m_typed;  // it has a text field
 		char         m_label[ 32 ];
 		char         m_note[ 160 ];
-		char         m_button[ 16 ];  // "" for a line that isn't pressed
+		char         m_button[ 16 ];
 	};
 
 	class RunnerChecklist {

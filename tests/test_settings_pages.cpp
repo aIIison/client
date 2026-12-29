@@ -92,6 +92,8 @@ namespace p2sr::tests {
 		    "leaderboard_old_fallback",
 		    "leaderboard_demo_cache_mb",
 		    "tool_checklist",
+		    "tool_board_account",
+		    "board_submit",
 		    "tool_sar_import",
 		    "tool_board_import",
 		    "livesplit_import",

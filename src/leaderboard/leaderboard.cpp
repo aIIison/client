@@ -245,7 +245,6 @@ namespace p2sr {
 		return leaderboard::profile_page_url( base_url( ).c_str( ), profile );
 	}
 
-	// the boards' address in the settings, or the usual one.
 	std::string Leaderboard::base_url( ) const {
 		const std::string base = m_installed ? m_config->text( m_base_url_setting ) : std::string{ };
 		return usable_base( base ) ? base : default_base_url;

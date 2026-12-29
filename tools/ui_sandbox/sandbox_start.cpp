@@ -451,6 +451,8 @@ namespace p2sr::sandbox {
 		times.m_labels[ 0 ] = "Import…";
 		times.m_act         = member_callback< &Sandbox::press_import_times >;
 		m_settings.set_row_tool( times );
+
+		add_sample_account_row( m_settings, m_options.m_board_account );
 	}
 
 	void Sandbox::press_edit_layout( std::int32_t ) {
