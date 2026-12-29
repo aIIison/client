@@ -164,6 +164,28 @@ The game ran under headless gamescope 3.16.20 on a GNOME Wayland host. The hidde
 window measures the game and its presentation path. It cannot show how the desktop or monitor
 presents those frames.
 
+**Stock and client.** Five alternating rounds, five seconds per capture after five seconds
+of warm-up and two seconds to settle. Mesa's 32-bit overlay timed presents in fresh games at
+640×360, uncapped with vsync off. The averages and 1% lows are means of each round's figure.
+The longest frame is the worst across all rounds. Changes in average FPS use paired 95% intervals.
+
+| Map and view | Average FPS | 1% low FPS | Longest frame (ms) | vs stock |
+|---|---:|---:|---:|---:|
+| `sp_a3_jump_intro`, stock | 819.4 | 450.5 | 133.58 | — |
+| Client, HUD off | 960.6 | 372.7 | 231.64 | +17.5% ± 7.0% |
+| `mp_coop_lobby_3`, stock split screen | 180.0 | 131.2 | 16.07 | — |
+| Client, one view, HUD off | 218.9 | 147.4 | 16.84 | +21.7% ± 4.8% |
+| Client, one view, HUD on | 222.5 | 172.4 | 6.66 | +23.6% ± 2.2% |
+
+The average rose in single player but the 1% low fell. Both longest frames came in round one.
+Stock had the higher 1% low in the last three rounds ([#2218](https://github.com/aIIison/client/issues/2218)).
+The lobby used `ss_map` on both sides. By default the client fills the screen with the controlled
+robot's view, so the lobby comparison includes a change in what the game draws.
+
+The `change` preset ran two rounds with the same build on both sides as a control. With the
+HUD active on `sp_a3_jump_intro`, the four captures averaged 918.7 FPS, with a mean 1% low
+of 398.2 FPS and a longest frame of 19.88 ms. This separate run cannot isolate the HUD's cost.
+
 **Menus.** One pass of `tests/game/menu_frames.cfg` at 640×360, uncapped with vsync off.
 Each row covers a separate trace of about five seconds. The last column is the single longest
 game frame in that trace. The level, pause menu and HUD editor use `sp_a1_intro3`.
@@ -182,7 +204,9 @@ game frame in that trace. The level, pause menu and HUD editor use `sp_a1_intro3
 | HUD editor | 1,234 | 605 | 2.22 |
 
 The boot screen lasted 8.005 s without the startup film. The first slider press took one
-292 ms frame before the first drag movement. The six page changes each had a frame of 14–24 ms.
+292 ms frame before the first drag movement. A fresh game reproduced the delay at
+283.70 ms ([#2215](https://github.com/aIIison/client/issues/2215)). The six page changes each
+had a frame between 13.89 and 24.49 ms.
 
 ## Performance changes
 

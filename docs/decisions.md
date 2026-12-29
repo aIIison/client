@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · betsruner · Measure Linux performance on the Radeon
+**Decision:** finish the real-GPU checks in [#2170](https://github.com/aIIison/client/issues/2170)
+and submit the measurements for review.
+**Means:** [performance.md](performance.md#linux-on-a-radeon-rx-7600) records the Linux machine,
+the scenes and the frame times. The issue tracks the checks that need different hardware or a
+visible desktop and links to the performance problems found.
+
 ### 2026-12-29 · maintainer · The recorded partner gets through the whole co-op run
 **Decision:** a player has to be able to finish the full co-op run with a recorded partner, as either robot, also after
 they come late, fall or die in a level. Work on it goes on until every level does.
