@@ -162,6 +162,8 @@ namespace p2sr::demos {
 		m_recording      = false;
 		m_stamping       = false;
 		m_held           = { };
+		m_pause          = { };
+		m_playing        = false;
 		m_has_run_save   = false;
 		m_start_listener = nullptr;
 		m_start_context  = nullptr;
@@ -274,6 +276,7 @@ namespace p2sr::demos {
 		if( m_files.finished( ) )
 			write_files( );
 
+		start_timing( );
 		start_scripts( );
 
 		// a file that opens during a load is told once its level is known.
@@ -319,6 +322,7 @@ namespace p2sr::demos {
 
 		m_scripts.flush( );
 		write_scripts( );
+		finish_timing( );
 
 		// what comes now is for the next file.
 		const stamp::MessageWriter end = stamp::file_end( level_over );
@@ -329,6 +333,7 @@ namespace p2sr::demos {
 		m_ended = false;
 		m_held.lose( stream_t::changes, "a savestate load went back in the demo", 0, now( ) );
 		write_state( true );
+		start_timing( );
 	}
 
 	void DemoStamps::file_closed( const char* path, bool continues ) {
@@ -365,7 +370,6 @@ namespace p2sr::demos {
 			m_held = { };
 
 		m_recording = false;
-		m_paused    = false;
 	}
 
 	// the signature is appended on the worker the demos move files on, before any move.
@@ -558,20 +562,19 @@ namespace p2sr::demos {
 		const game_state_t& state = *event.m_state;
 		m_tick                    = state.m_tick;
 
-		tell_incomplete( );
+		if( state.m_interval_per_tick > 0.0f )
+			m_interval = state.m_interval_per_tick;
 
-		if( !m_stamping )
-			return;
+		tell_incomplete( );
 
 		// what the demo didn't take the last time.
 		if( takes_data( ) )
 			settle( );
 
-		if( state.m_interval_per_tick > 0.0f )
-			m_interval = state.m_interval_per_tick;
+		time_frame( event );
 
-		if( state.m_paused != m_paused )
-			pause_changed( state.m_paused );
+		if( !m_stamping )
+			return;
 
 		// the workers may have the game files and a script only now.
 		if( takes_data( ) ) {
@@ -582,36 +585,6 @@ namespace p2sr::demos {
 		}
 
 		write_state( false );
-	}
-
-	void DemoStamps::pause_changed( bool paused ) {
-		m_paused = paused;
-
-		// the ticks the timer added for the pause are by its own count: the records add up to its total.
-		const std::int64_t now     = m_sources.m_unix_milliseconds( );
-		std::int32_t       counted = 0;
-
-		if( m_sources.m_timed_pause_ticks )
-			counted = m_sources.m_timed_pause_ticks( m_sources.m_context );
-
-		if( paused ) {
-			m_paused_at      = now;
-			m_paused_counted = counted;
-			timer_entry( "pause", "" );
-			return;
-		}
-
-		// how long was it?
-		const double seconds = static_cast< double >( now - m_paused_at ) / 1000.0;
-		const auto   ticks   = static_cast< std::uint32_t >( seconds / m_interval + 0.5 );
-
-		char fields[ 32 ]{ };
-		std::snprintf( fields, sizeof( fields ), "%u", static_cast< unsigned >( ticks ) );
-		timer_entry( "resume", fields );
-
-		// a run started during the pause counts from 0.
-		const std::int32_t added = counted >= m_paused_counted ? counted - m_paused_counted : counted;
-		write( stamp::pause( ticks, static_cast< std::uint32_t >( added ) ), stream_t::timer );
 	}
 
 	void DemoStamps::on_level_start( const level_start_event_t& ) {

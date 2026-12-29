@@ -190,6 +190,9 @@ namespace p2sr::fullgame {
 		// p2sr_status and the log.
 		std::int32_t wakeup_paused_ticks( ) const noexcept;
 
+		// a pause now would count: a single player run is timed on sp_a1_wakeup, the only map the rules say it for.
+		bool counts_pauses( ) const noexcept;
+
 		// Practice was on at some point of the running (or last) run.
 		bool practice( ) const noexcept {
 			return m_practice;

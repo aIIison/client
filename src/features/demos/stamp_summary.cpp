@@ -406,6 +406,10 @@ namespace p2sr::demos {
 				print_line( print, context, "%s: compile input %s", when.c_str( ), value.c_str( ) );
 				break;
 
+			case stamp::message_clamped_frames:
+				print_list( when, entry, "clamped frame", print, context );
+				break;
+
 			default: {
 				const std::string text = entry.m_name + ( entry.m_value.empty( ) ? "" : " " + entry.m_value );
 

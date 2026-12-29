@@ -274,6 +274,10 @@ namespace p2sr {
 		bool start_pause_takeover( );
 		bool open_pause( );
 		bool keep_pause_closed( ) const;
+
+		// what holds the game paused, in words; null when it is nothing the client knows of.
+		const char* pause_cause( ) const;
+
 		bool panel_holds_pause( ) const;  // a finished attempt's panel, or the pre-run check
 
 		// -- the pre-run check (menus_preflight.cpp) --

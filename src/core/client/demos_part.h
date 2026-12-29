@@ -64,6 +64,7 @@ namespace p2sr {
 		void stamp_modpacks( std::vector< demos::stamp::modpack_t >& packs ) const;
 		void stamp_content_mods( std::vector< demos::stamp::content_mod_t >& content ) const;
 		void stamp_content_hud( std::vector< demos::stamp::content_element_t >& elements ) const;
+		void stamp_frame( demos::stamp_frame_t& frame );
 		void stamp_places( std::vector< demos::stamp::place_t >& places );
 		void demo_incomplete( );
 		void setting_files( const char* setting, std::vector< demos::setting_file_t >& files );

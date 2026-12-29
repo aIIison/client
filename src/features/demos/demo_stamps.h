@@ -15,6 +15,8 @@
 #include "stamped_files.h"
 #include "store.h"
 #include "ticks.h"
+#include "timing_messages.h"
+#include "timing_meters.h"
 
 #include <array>
 #include <atomic>
@@ -107,6 +109,23 @@ namespace p2sr::demos {
 		bool     m_waits{ };  // it stands still: the level isn't one of the run's
 	};
 
+	// what the client sees of a frame, for the timing messages.
+	struct stamp_frame_t {
+		// the seconds the engine measured for it, and what it counted them as within its limits.
+		bool  m_times_known{ };
+		float m_passed{ };
+		float m_counted{ };
+
+		// what the next one is counted under.
+		stamp::frame_setup_t m_setup{ };
+
+		// for a pause: what is counted up, whether the fullgame timer's rules count one here, and what holds the game
+		// (null: not known).
+		pause_counts_t m_pause_counts{ };
+		bool           m_pauses_count{ };
+		const char*    m_pause_cause{ };
+	};
+
 	// every callback with a context gets m_context.
 	struct stamps_sources_t {
 		Events*    m_events{ };
@@ -162,9 +181,8 @@ namespace p2sr::demos {
 		// the Settings rows' values by place holding now, written at each file's start. null: none.
 		void ( *m_places )( void* context, std::vector< stamp::place_t >& places ){ };
 
-		// the paused ticks the fullgame timer has counted in its running (or last) run: a pause's record carries
-		// what it added. null: no pause is timed.
-		std::int32_t ( *m_timed_pause_ticks )( void* context ){ };
+		// asked once a frame. null: no frame's length is known, and no pause is timed.
+		void ( *m_frame )( void* context, stamp_frame_t& frame ){ };
 
 		// the save start chosen for fullgame runs: true and save filled when the chosen start loads a save. a run
 		// that starts with it records the start, its ticks and the save's hash in every file. null: none.
@@ -327,6 +345,20 @@ namespace p2sr::demos {
 		void say_run_id( );
 		void run_so_far( );
 
+		// demo_stamps_timing.cpp: the game's speed, its frames and its pauses.
+		void start_timing( );
+		void finish_timing( );
+		void time_frame( const frame_event_t& event );
+		void keep_first_frame( const frame_event_t& event, const stamp_frame_t& frame );
+		void write_frame( const frame_event_t& event, const stamp_frame_t& frame );
+		void add_clamped( const frame_event_t& event, const stamp_frame_t& frame );
+		void write_clamped( );
+		void measure_speed( const frame_event_t& event );
+		void interrupt_speed( );
+		void follow_pause( const frame_event_t& event, const stamp_frame_t& frame, bool came_in );
+		void describe_pause( const game_state_t& state, const stamp_frame_t& frame );
+		void write_pause( bool goes_on );
+
 		// demo_stamps_record.cpp: the loaded-plugin record.
 		// the libraries it lists now, each hashed; each also joins m_seen. one that can't be read has a zero hash,
 		// and its reason in m_missing.
@@ -358,7 +390,6 @@ namespace p2sr::demos {
 		void on_level_end( const level_end_event_t& event );
 		void on_client_shutdown( const client_shutdown_event_t& event );
 		void on_setting( setting_id_t setting );
-		void pause_changed( bool paused );
 		void attempt_left( );
 
 		stamps_sources_t m_sources{ };
@@ -386,11 +417,26 @@ namespace p2sr::demos {
 		// and the content mods' HUD elements.
 		std::vector< stamp::content_element_t > m_content_hud;
 
-		// a pause going: when it started, and the timer's paused ticks then.
-		bool         m_paused{ };
-		std::int64_t m_paused_at{ };
-		std::int32_t m_paused_counted{ };
-		float        m_interval{ default_interval_per_tick };
+		// a level is played, how long its ticks are and whose they are: the server's, or a guest's own.
+		bool  m_playing{ };
+		bool  m_server_ticks{ };
+		float m_interval{ default_interval_per_tick };
+
+		// the game's speed, and the pause going.
+		SpeedMeter m_speed{ };
+		PauseMeter m_pause{ };
+
+		// what frames are counted under, and the level's first one.
+		stamp::frame_setup_t m_setup{ };
+		stamp::first_frame_t m_first_frame{ };
+		bool                 m_setup_written{ };
+		bool                 m_first_frame_written{ };
+
+		// the frames the engine clamped, until they go in together.
+		std::array< stamp::clamped_frame_t, stamp::max_clamped > m_clamped{ };
+		std::size_t                                              m_clamped_count{ };
+		double                                                   m_clamped_time{ };    // since the first of them
+		bool                                                     m_clamped_paused{ };  // they are a pause's
 
 		// a run per timer: a fullgame run goes on through the loads, and through a chamber's attempt in between.
 		run_t        m_fullgame{ };

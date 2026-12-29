@@ -116,6 +116,20 @@ namespace p2sr::demos::stamp {
 		// more splits of the 0x0a or 0x12 just before, laid out the same.
 		message_splits_more = 0x36,
 
+		// 0x40 to 0x4f: the timing (timing_messages.h).
+		// u8 paused, u8 count, then frames (u32 tick, f32 seconds it took, f32 seconds it counted as) the engine clamped.
+		message_clamped_frames = 0x40,
+		// what a frame is counted under, from the next one on: at the start, then each change.
+		message_frame_setup = 0x41,
+		// a level's first frame that is played: its length, and what it was counted under.
+		message_first_frame = 0x42,
+		// a stretch of play that was slower or faster than it should be.
+		message_speed = 0x43,
+		// how fast the file's play was in all, or that nothing was measured.
+		message_measured_speed = 0x44,
+		// a pause, or the part of it in this file, and what each clock made of it.
+		message_pause_part = 0x45,
+
 		// 0x50 to 0x5f: the game's files, VPKs and scripts (game_stamps.h).
 
 		// u8 count, then what the game looks in for its files from here on (u8 kind, name), first wins.

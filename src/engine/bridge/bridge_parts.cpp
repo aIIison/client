@@ -38,6 +38,18 @@ namespace p2sr {
 		return m_demo_player.installed( ) && !m_hooks_removed ? &m_demo_player : nullptr;
 	}
 
+	std::uint32_t EngineBridge::idle_ticks( ) const noexcept {
+		return m_idle_ticks;
+	}
+
+	bool EngineBridge::savestate_saved( std::size_t slot ) const noexcept {
+		return savestates::saved( slot, m_level.map( ) );
+	}
+
+	const char* EngineBridge::instant_savestates_problem( ) const noexcept {
+		return m_savestates.problem( );
+	}
+
 	Rush& EngineBridge::rush( ) noexcept {
 		return m_rush;
 	}
