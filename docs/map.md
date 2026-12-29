@@ -122,23 +122,28 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 
 | Part | Looking for | Files |
 |---|---|---|
-| `game( )` | renderer, engine bridge, fixes, stock menu, plugin block; Vulkan layer and latency | `game_part`, `game_display` |
+| `game( )` | renderer, engine bridge, fixes, plugin block; Vulkan layer and latency | `game_part`, `game_display` |
 | `loading( )` | loading and boot screens, instant savestates; closing and starting the game again; the startup film | `loading_part`, `loading_restart`, `loading_splash` |
 | `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_game_config`, `settings_pages` |
 | `mods( )` | mods, modpacks and their pages | `mods_part` |
 | `run( )` | starting a map, what a level start and a map load do, Restart's pre-run check, Run mode, the run-finished panel, a workshop map's time | `run_part`, `run_start` |
 | `tools( )` | the pages of split triggers and viewsnaps, opening their editors, the shipped sets | `tools_part`, `tools_viewsnaps` |
 | `hud( )` | HUD, its editor, crosshair | `hud_part` |
-| `menus( )` | main menu, runner checklist, challenge mode browser, leaderboards; Full game, Practice and Workshop; pause menu; pre-run check; console | `menus_part`, `menus_checklist`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_workshop`, `menus_preflight`, `menus_submit`, `menus_console` |
-| `demos( )` | recording, the Demos screen, playback, watching, what a demo is stamped with | `demos_part`, `demos_play`, `demos_stamps` |
+| `menus( )` | what every menu asks of the game: pausing it, leaving the map, opening a screen; the boards' worker | `menus_part` |
+| `demos( )` | recording, playback, watching, what a demo is stamped with | `demos_part`, `demos_play`, `demos_stamps` |
 | `coop( )` | coop link, Solo Co-op, lobby, host swap, chat, recorded partner | `coop_part`, `coop_lobby`, `coop_partner` |
-| `imports( )` | SAR and LiveSplit imports | `import_part` |
+| `imports( )` | the SAR setup import itself: what it changes, Apply and Undo | `import_part` |
 
 What `p2sr_status` prints is in `client_status.cpp`.
 
-What belongs to a run or to practice adds itself: the timers, restart and instant restart, the takeover, the practice
-tools (`src/features/practice/practice_rows.h` has their switches), split triggers and their editor, viewsnaps, the load
-delay and the funnel. A big one has what it asks of the client in a file beside it, `x_client.cpp`.
+These have no part, and add themselves from the folder of their feature:
+- the menus' screens, the console, the boards and submitting runs;
+- what belongs to a run or to practice: the timers, restart and instant restart, the takeover, the practice tools
+  (`src/features/practice/practice_rows.h` has their switches), split triggers and their editor, viewsnaps, the load
+  delay and the funnel.
+
+What such a class asks of the rest of the client is in its `x_client.cpp`, and its console commands are there too, or in
+an `x_commands.cpp` when there are many.
 
 ## How it runs
 
@@ -298,7 +303,7 @@ and Steam's other answers in `workshop_account.cpp`). It holds the list it shows
 `SteamDetails` (`steam_details.cpp`) asks for its facts and description, then `Comments` (`comments.cpp`) for its newest
 comments, on a worker. `MapAbout` (`map_about.cpp`) keeps the last answers and has what the card shows of them, and
 `stranger_text.cpp` turns Steam's formatting tags into plain text. Play goes through
-`RunPart::start_map`, or for a map for two to the coop lobby, which also starts `CoopPart::start_solo_coop`; `menus_workshop.cpp` in `src/core/client/` has what the page and the panel at a map's end do.
+`RunPart::start_map`, or for a map for two to the coop lobby, which also starts `CoopPart::start_solo_coop`; `workshop_screen_client.cpp` and `workshop_finish_client.cpp` have what the page and the panel at a map's end do.
 
 Behind the page lies the marked map's picture, with its light parts dimmed (`picture_behind( )` in
 `map_picture.cpp`), which `Pictures` makes on its workers. The loading screen shows the same for a workshop map: it reads the
@@ -387,9 +392,10 @@ another area lives there: `takeover/takeover_hud.cpp`.
 Example: `p2sr_preflight`, which prints the pre-run check.
 
 1. Put the work in a function of the feature: `PreflightScreen::print( )`.
-2. Add the command with `add_command( name, help, function )` in the `add_commands( )` of its part,
-   here `MenusPart::add_commands( )` in `src/core/client/menus_commands.cpp`. If only tests need it,
-   add it after the `test_mode( )` check there and call it `p2sr_test_…`.
+2. Add the command with `game( ).add_command( name, help, function )` in the class's `first_frame( )`, here in
+   `src/features/run/preflight_client.cpp`. If only tests need it, add it after a check of
+   `client( ).test_mode( )` and call it `p2sr_test_…`. What still belongs to a part has its commands in
+   `add_commands( )` of that part.
 3. Use it from a game script, as `tests/game/preflight.cfg` does.
 
 Commands are for development and tests. Whatever a player needs must also have a button, a setting
@@ -417,14 +423,12 @@ Example: the pre-run check.
 1. The document: `src/ui/screens/preflight/preflight.rml`. Build it from the components in
    `src/ui/theme/`; `src/ui/theme/README.md` lists them.
 2. The logic without any UI, so it can be tested: `src/features/run/preflight.cpp`.
-3. The screen class: `src/features/run/preflight_screen.h` and
-   `src/features/run/preflight_screen.cpp`. `install( )` creates the model, binds values and button
-   events and calls `Ui::add_screen( )`. `open( )` and `close( )` use the helpers in
-   `src/features/menus/screen_shared.h`.
-4. The owner: a member in `src/core/client/menus_part.h`, an install function that fills the screen's
-   callbacks (here `MenusPart::install_preflight( )`, `src/core/client/menus_preflight.cpp`) and is
-   called from `src/core/client.cpp` at its place in the order, and `remove( )` in
-   `src/core/client/client_shutdown.cpp`.
+3. The screen class: `src/features/run/preflight_screen.h` and `src/features/run/preflight_screen.cpp`, derived from
+   `Screen< PreflightScreen >` (`src/features/menus/screen.h`). Its name is the document's and the model's.
+   `bind_values( )` names what the document uses, `prepare( )` fills it as it opens, and `frame( )` runs while it is
+   open. The badge, the HUD editor and closing all screens reach it from there.
+4. What it asks of the client: `src/features/run/preflight_client.cpp`, with its `install( )` and its command. No list
+   and no other file has to know it, except the one with the button or the key that opens it.
 5. The preview: a sample in `tools/ui_sandbox/`. This one is in `tools/ui_sandbox/sample_pause.cpp`,
    as the check opens over the pause menu.
 6. Tests: `tests/test_preflight.cpp`.

@@ -3,6 +3,7 @@
 #include "game_maps.h"
 #include "display_format.h"
 #include "elements/row_window.h"
+#include "menus/menu_screen.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -52,14 +53,15 @@ namespace p2sr::fullgame {
 		};
 	}
 
+	FullgameScreen::FullgameScreen( ) : Screen{ screen_id } {
+		needs< menu::MenuScreen >( );
+	}
+
 	FullgameScreen::~FullgameScreen( ) {
 		remove( );
 	}
 
 	bool FullgameScreen::install( const sources_t& sources ) {
-		if( !sources.m_ui )
-			return false;
-
 		remove( );
 
 		// the texts are kept: the caller's may go.
@@ -71,31 +73,21 @@ namespace p2sr::fullgame {
 
 		// the list that plays a run's demos.
 		boards::DemoWatch::sources_t watch{ };
-		watch.m_events    = sources.m_events;
+		watch.m_events    = &events( );
 		watch.m_play      = member_callback< &FullgameScreen::play_watched >;
 		watch.m_back      = member_callback< &FullgameScreen::watch_back >;
 		watch.m_context   = this;
 		watch.m_demo_ends = member_callback< &FullgameScreen::watch_ends >;
 		m_watch.install( watch );
 
-		// the screen itself.
-		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
-
-		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
-
-		return m_installed;
+		Screen::install( );
+		return installed( );
 	}
 
-	bool FullgameScreen::bind_model( ) {
-		Ui&            ui = *m_sources.m_ui;
-		model_binder_t bind{ ui, m_model, this };
-
+	void FullgameScreen::bind_values( model_binder_t& bind ) {
 		// the parts every screen has.
-		bind.also( m_badge.bind( ui, m_model ) );
-		bind.also( m_backdrop.bind( ui, m_model ) );
+		bind_badge( bind );
+		bind.also( m_backdrop.bind( ui( ), model( ) ) );
 
 		// the selected category's card.
 		bind.value( "name", m_view.m_name );
@@ -121,13 +113,11 @@ namespace p2sr::fullgame {
 		// the lists, and the card's stats.
 		bind.list( "categories", category_fields, m_view.m_categories.data( ), m_view.m_category_count );
 		bind.list( "starts", start_fields, m_view.m_starts.data( ), m_view.m_start_count );
-		bind.also( m_stats.bind( { m_sources.m_ui, m_sources.m_store }, m_model ) );
+		bind.also( m_stats.bind( { &ui( ), m_sources.m_store }, model( ) ) );
 
 		bind_runs( bind );
 		bind_board( bind );
 		bind_events( bind );
-
-		return bind.m_bound;
 	}
 
 	void FullgameScreen::bind_board( model_binder_t& bind ) {
@@ -174,6 +164,9 @@ namespace p2sr::fullgame {
 	}
 
 	void FullgameScreen::remove( ) {
+		Screen::remove( );
+		m_stats.unbind( );
+
 		// nothing plays or downloads any more.
 		stop_fetch( );
 		m_watch.remove( );
@@ -193,21 +186,7 @@ namespace p2sr::fullgame {
 		m_run_rows     = { };
 		m_run_selected = -1;
 		m_run_asks     = false;
-
-		// the screen goes.
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
-		}
-
-		m_model     = invalid_model;
-		m_open      = false;
-		m_installed = false;
-		m_stats.unbind( );
-		m_sources = { };
+		m_sources      = { };
 	}
 
 	// -- the timer's settings --
@@ -251,38 +230,29 @@ namespace p2sr::fullgame {
 	// -- opening and refreshing --
 
 	bool FullgameScreen::open( ) {
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
-			return false;
+		if( showing( ) )
+			read_saves( );
 
-		// the save folders are read once per opening.
+		return Screen::open( );
+	}
+
+	void FullgameScreen::prepare( bool ) {
+		read_saves( );
+	}
+
+	// the save folders are read once per opening.
+	void FullgameScreen::read_saves( ) {
 		m_save  = newest_save( m_saves.c_str( ) );
 		m_found = find_run_saves( m_run_saves.c_str( ) );
 		refresh( );
-
-		if( m_open )
-			return true;
-
-		// a map that starts closes it, so it watches frames only while open.
-		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id,
-		                      member_callback< &FullgameScreen::on_frame >, this );
-
-		return m_open;
 	}
 
-	void FullgameScreen::close( ) {
-		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id,
-		             member_callback< &FullgameScreen::on_frame >, this );
-		m_open = false;
+	void FullgameScreen::closing( ) {
 		keep_asked( );
 
 		// the download's thread ends by itself and is joined later, so closing never waits on the network.
 		if( m_fetching )
 			m_fetch_cancel.store( true, std::memory_order_relaxed );
-	}
-
-	void FullgameScreen::set_badge( const run_mode::badge_t& badge ) {
-		if( m_badge.set( badge ) )
-			publish( );
 	}
 
 	void FullgameScreen::refresh( ) {
@@ -333,14 +303,8 @@ namespace p2sr::fullgame {
 			m_stats.show( category.m_first_map, key );
 	}
 
-	void FullgameScreen::publish( ) {
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
-	}
-
 	void FullgameScreen::notice( const char* text ) {
-		if( m_sources.m_ui )
-			m_sources.m_ui->toast( text, toast_t::info );
+		ui( ).toast( text, toast_t::info );
 	}
 
 	// -- choosing --
@@ -572,8 +536,8 @@ namespace p2sr::fullgame {
 		}
 	}
 
-	void FullgameScreen::on_frame( const frame_event_t& event ) {
-		if( !m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
+	void FullgameScreen::frame( const frame_event_t& event ) {
+		if( map_started( event ) ) {
 			close( );
 			return;
 		}

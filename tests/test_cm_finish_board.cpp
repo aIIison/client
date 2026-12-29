@@ -228,6 +228,7 @@ namespace p2sr::tests {
 			if( !store.fill( ) || !boards->install( { } ) )
 				return false;
 
+			boards->switch_to( true );
 			boards->set_steam_id( 10 );
 			set_finish_board( *boards, "sp_a1_intro3", "11" );
 			set_finish_board( *boards, "sp_a1_intro4", "12" );
@@ -244,7 +245,9 @@ namespace p2sr::tests {
 
 			Config config;
 
-			if( !screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ), &config } ) )
+			screen.use( { &events, nullptr, nullptr, &ui } );
+
+			if( !screen.install( { actions, &store.m_store, browser, boards.get( ), &config } ) )
 				return false;
 
 			cm::finish_input_t input{ };
@@ -271,6 +274,7 @@ namespace p2sr::tests {
 			if( !boards->install( { } ) )
 				return false;
 
+			boards->switch_to( true );
 			boards->set_board( "sp_a1_intro3", { finish_entry( "11", 2300, 1 ), finish_entry( "12", 2400, 2 ) },
 			                   board_status_t::ok, leaderboard::source_t::new_boards, 0 );
 
@@ -282,7 +286,9 @@ namespace p2sr::tests {
 			browser.m_board_panel    = finish_tabs_panel;
 			browser.m_board_revision = finish_tabs_revision;
 
-			if( !screen.install( { &ui, &events, { }, nullptr, browser, boards.get( ), nullptr } ) )
+			screen.use( { &events, nullptr, nullptr, &ui } );
+
+			if( !screen.install( { { }, nullptr, browser, boards.get( ), nullptr } ) )
 				return false;
 
 			cm::finish_input_t input{ };
@@ -361,6 +367,7 @@ namespace p2sr::tests {
 			if( !boards->install( { } ) )
 				return false;
 
+			boards->switch_to( true );
 			set_doors_board( *boards );
 			finish_coop_log_t    log{ { }, boards.get( ) };
 			cm::finish_actions_t actions{ };
@@ -368,8 +375,10 @@ namespace p2sr::tests {
 			actions.m_leave   = log_leave;
 			cm::CmFinishScreen screen;
 
+			screen.use( { &events, nullptr, nullptr, &ui } );
+
 			if( !screen.install(
-			        { &ui, &events, actions, &store.m_store, finish_coop_browser( log ), boards.get( ) } ) )
+			        { actions, &store.m_store, finish_coop_browser( log ), boards.get( ) } ) )
 				return false;
 
 			// the store's own PB on Doors is the board's first place, so the board's runs are one place lower; the run
@@ -522,7 +531,7 @@ namespace p2sr::tests {
 		}
 
 		// a coop guest can't pick a chamber, and the chapters are the finished chamber's mode's only.
-		bool columns_keep_to_the_mode( cm::CmFinishScreen& screen, Ui& ui, Events& events, finish_log_t& log,
+		bool columns_keep_to_the_mode( cm::CmFinishScreen& screen, finish_log_t& log,
 		                               cm::finish_input_t& input, cm::finish_view_t& view, cm_store_t& store,
 		                               const cm::finish_actions_t& actions, const cm::cm_actions_t& browser,
 		                               boards::Boards& boards ) {
@@ -541,7 +550,7 @@ namespace p2sr::tests {
 			// the chapters are the finished chamber's mode's only, numbered from 1,
 			// in the list and with Page Up and Page Down; an unlisted coop map
 			// has the courses too.
-			screen.install( { &ui, &events, actions, &store.m_store, browser, &boards } );
+			screen.install( { actions, &store.m_store, browser, &boards } );
 			const auto chapters = [ & ]( const char* map, bool in_coop, std::int32_t first, std::size_t count,
 			                             const char* first_label, const char* last_label ) {
 				return lists_chapters( screen, input, view, { map, in_coop, first, count, first_label, last_label } );
@@ -568,7 +577,9 @@ namespace p2sr::tests {
 			// without boards the column says why, and the rest works.
 			cm::CmFinishScreen bare;
 
-			if( !bare.install( { &ui, &events, actions, &store.m_store, {} } ) )
+			bare.use( { &events, nullptr, nullptr, &ui } );
+
+			if( !bare.install( { actions, &store.m_store, {} } ) )
 				return false;
 
 			input.m_map        = "sp_a1_intro3";
@@ -615,12 +626,14 @@ namespace p2sr::tests {
 		bool test_cm_finish_compare( ) {
 			cm_store_t store;
 			Ui         ui;
+			Events     events;
 			Config     config;
 			auto       boards = std::make_unique< boards::Boards >( );
 
 			if( !store.fill( ) || !boards->install( { } ) )
 				return false;
 
+			boards->switch_to( true );
 			set_solo_boards( *boards );
 			config.add( { timer::compare_setting, "client", "Run", "Race against", "", setting_type_t::text, 0.0, 0.0, 0.0,
 			              timer::comparison_id( timer::comparison_t::board_run ) } );
@@ -634,7 +647,9 @@ namespace p2sr::tests {
 			};
 
 			cm::CmFinishScreen screen;
-			if( !screen.install( { &ui, nullptr, { }, &store.m_store, browser, boards.get( ), &config } ) )
+			screen.use( { &events, nullptr, nullptr, &ui } );
+
+			if( !screen.install( { { }, &store.m_store, browser, boards.get( ), &config } ) )
 				return false;
 
 			cm::finish_input_t input{ };
@@ -669,6 +684,7 @@ namespace p2sr::tests {
 			if( !boards->install( { } ) )
 				return false;
 
+			boards->switch_to( true );
 			set_solo_boards( *boards );
 			cm::CmFinishScreen   screen;
 			cm::finish_actions_t actions{ };
@@ -682,7 +698,9 @@ namespace p2sr::tests {
 			browser.m_context     = boards.get( );
 			browser.m_board_panel = boards_panel;
 
-			if( !screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ) } ) )
+			screen.use( { &events, nullptr, nullptr, &ui } );
+
+			if( !screen.install( { actions, &store.m_store, browser, boards.get( ) } ) )
 				return false;
 
 			cm::finish_input_t input{ };
@@ -699,7 +717,7 @@ namespace p2sr::tests {
 
 			const bool picks = columns_pick_a_chamber( screen, events, log, view, state );
 			const bool pages = columns_page_and_watch( screen, events, log, view, state );
-			const bool mode  = columns_keep_to_the_mode( screen, ui, events, log, input, view, store, actions, browser,
+			const bool mode  = columns_keep_to_the_mode( screen, log, input, view, store, actions, browser,
 			                                             *boards );
 			const bool bare  = columns_work_without_boards( ui, events, log, input, view, store, actions );
 
@@ -787,7 +805,9 @@ namespace p2sr::tests {
 			actions.m_resume  = log_resume;
 			actions.m_paused  = log_paused;
 
-			if( !screen.install( { &ui, &events, actions } ) )
+			screen.use( { &events, nullptr, nullptr, &ui } );
+
+			if( !screen.install( { actions } ) )
 				return false;
 
 			cm::finish_input_t input{ };

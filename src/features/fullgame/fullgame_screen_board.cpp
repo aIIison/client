@@ -191,11 +191,11 @@ namespace p2sr::fullgame {
 
 	// a scroll changes the rows and the window only: the rest of the screen's model isn't read again.
 	void FullgameScreen::publish_rows( ) {
-		if( !m_sources.m_ui || m_model == invalid_model )
+		if( !installed( ) )
 			return;
 
 		for( const char* name : { "board_rows", "board_window" } )
-			m_sources.m_ui->dirty( m_model, name );
+			ui( ).dirty( model( ), name );
 	}
 
 	// -- a run of the board --

@@ -7,6 +7,7 @@
 #include "screen_input.h"
 #include "text.h"
 #include "ui_bind.h"
+#include "workshop_screen.h"
 
 // the panel at a workshop map's end: what it says, and what its buttons and keys do.
 namespace p2sr::workshop {
@@ -27,30 +28,23 @@ namespace p2sr::workshop {
 		cm::build_result( result.m_ticks, result.m_previous_pb, result.m_saved, why, fix, view );
 	}
 
+	FinishScreen::FinishScreen( ) : Screen{ screen_id } {
+		needs< WorkshopScreen >( );
+	}
+
 	FinishScreen::~FinishScreen( ) {
 		remove( );
 	}
 
-	bool FinishScreen::install( Ui* ui, Events* events, const finish_actions_t& actions ) {
-		if( !ui )
-			return false;
-
+	bool FinishScreen::install( const finish_actions_t& actions ) {
 		remove( );
-		m_ui      = ui;
-		m_events  = events;
 		m_actions = actions;
 
-		// the screen and its data model.
-		m_model = ui->create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
-
-		m_installed = bind_model( ) && ui->add_screen( screen_id, document );
-		return m_installed;
+		Screen::install( );
+		return installed( );
 	}
 
-	bool FinishScreen::bind_model( ) {
-		model_binder_t bind{ *m_ui, m_model, this };
+	void FinishScreen::bind_values( model_binder_t& bind ) {
 		cm::bind_result( bind, m_view );
 		bind.value( "name", m_view.m_name );
 		bind.value( "can_go_on", m_view.m_can_go_on );
@@ -61,50 +55,32 @@ namespace p2sr::workshop {
 		bind.event< &FinishScreen::restart >( "restart" );
 		bind.event< &FinishScreen::next >( "next" );
 		bind.event< &FinishScreen::back >( "back" );
-		bind.event< &FinishScreen::close >( "close" );
-
-		return bind.m_bound;
+		bind.event< &FinishScreen::keep_playing >( "close" );
 	}
 
 	void FinishScreen::remove( ) {
-		if( m_events )
-			m_events->remove_listeners( this );
+		Screen::remove( );
 
-		if( m_ui && m_model != invalid_model ) {
-			m_ui->close( screen_id );
-			m_ui->destroy_model( m_model );
-		}
-
-		m_ui        = nullptr;
-		m_events    = nullptr;
-		m_actions   = { };
-		m_model     = invalid_model;
-		m_installed = false;
-		m_open      = false;
-		m_pause     = { };
+		m_actions = { };
+		m_pause   = { };
 	}
 
 	bool FinishScreen::open( const result_t& result ) {
-		if( !m_installed )
+		if( !installed( ) )
 			return false;
 
 		// what it says, and whether there is a map to go on to.
 		build_finish( result, m_view );
 		copy_text( m_view.m_name, m_actions.m_names.shown( result.m_map ) );
 		read_next( );
-		m_ui->dirty_all( m_model );
+		publish( );
 
-		if( m_open )
-			return true;
+		return Screen::open( );
+	}
 
-		// the map ending or loading closes it, so it watches frames only while open.
-		m_open = show_screen( *m_ui, m_events, screen_id, member_callback< &FinishScreen::on_frame >, this );
-		if( !m_open )
-			return false;
-
-		// what the map does after its end, such as leaving, waits behind it.
+	// what the map does after its end, such as leaving, waits behind it.
+	void FinishScreen::prepare( bool ) {
 		m_pause.hold( m_actions );
-		return true;
 	}
 
 	void FinishScreen::read_next( ) {
@@ -118,28 +94,24 @@ namespace p2sr::workshop {
 	}
 
 	void FinishScreen::next_changed( ) {
-		if( !m_open )
+		if( !showing( ) )
 			return;
 
 		read_next( );
-		m_ui->dirty_all( m_model );
+		publish( );
 	}
 
-	void FinishScreen::close( ) {
+	void FinishScreen::keep_playing( ) {
 		if( m_view.m_can_go_on )
-			hide( );
+			close( );
 	}
 
-	void FinishScreen::hide( ) {
-		hide_screen( m_open ? m_ui : nullptr, m_events, screen_id, member_callback< &FinishScreen::on_frame >, this );
-		m_open = false;
-
+	void FinishScreen::closing( ) {
 		m_pause.let_go( );
 	}
 
 	void FinishScreen::notice( const char* text ) {
-		if( m_ui )
-			m_ui->toast( text, toast_t::info );
+		ui( ).toast( text, toast_t::info );
 	}
 
 	// -- what it does --
@@ -158,7 +130,7 @@ namespace p2sr::workshop {
 			back( );
 			break;
 		case ui_key::escape:
-			close( );
+			keep_playing( );
 			break;
 		default:
 			break;
@@ -169,7 +141,7 @@ namespace p2sr::workshop {
 		// over a black picture it stays with its pause until the map goes: the pre-run check may hold the restart, and be
 		// cancelled.
 		if( m_view.m_can_go_on )
-			hide( );
+			close( );
 
 		if( !m_actions.m_restart || !m_actions.m_restart( m_actions.m_context ) )
 			notice( "The map couldn't restart" );
@@ -195,21 +167,20 @@ namespace p2sr::workshop {
 
 		// the pause ends with the map, and the game's UI it raised is the menu's own.
 		m_pause.forget( );
-		hide( );
+		close( );
 	}
 
-	// only while open.
-	void FinishScreen::on_frame( const frame_event_t& event ) {
+	void FinishScreen::frame( const frame_event_t& event ) {
 		// the map ended or loads, and its pause with it.
 		if( !map_started( event ) ) {
 			m_pause.forget( );
-			hide( );
+			close( );
 
 			return;
 		}
 
 		// the game runs again without it: there is nothing to say any more, except over a black picture.
 		if( m_pause.ended( ) )
-			close( );
+			keep_playing( );
 	}
 }

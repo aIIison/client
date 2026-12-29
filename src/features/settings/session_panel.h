@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "events.h"
 #include "settings_screen.h"
 #include "ui.h"
@@ -11,7 +12,7 @@
 // is Settings' own row model showing the layout's "session" page, so the rows behave as they do there; the panel
 // only owns its screen, its keys, the line under the rows and where the player is. game thread.
 namespace p2sr::settings {
-	class SessionPanel {
+	class SessionPanel : public SelfAdding< SessionPanel, Component > {
 	public:
 		static constexpr const char* screen_id  = SettingsScreen::session_screen_id;
 		static constexpr const char* model_name = "session";
@@ -49,13 +50,13 @@ namespace p2sr::settings {
 			void ( *m_where )( void* context, session_where_t& where ){ };
 		};
 
-		SessionPanel( ) = default;
-		~SessionPanel( );
-		SessionPanel( const SessionPanel& )            = delete;
-		SessionPanel& operator=( const SessionPanel& ) = delete;
+		SessionPanel( );
+		~SessionPanel( ) override;
+
+		void install( ) override;
+		void remove( ) override;
 
 		bool install( const sources_t& sources );
-		void remove( );
 
 		bool open( );
 		void close( );
@@ -100,6 +101,10 @@ namespace p2sr::settings {
 		void            on_frame( const frame_event_t& event );
 		void            refresh_where( );
 		session_where_t where_now( ) const;
+
+		// what it asks of the client (session_panel_client.cpp).
+		void read_where( session_where_t& where ) const;
+		bool switch_mode( );  // to Practice at once, without asking; always true
 
 		sources_t       m_sources{ };
 		ui_model_t      m_model{ invalid_model };

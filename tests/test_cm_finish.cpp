@@ -344,7 +344,9 @@ namespace p2sr::tests {
 
 			cm::CmFinishScreen screen;
 
-			if( !screen.install( { &ui, &events, actions, nullptr, { }, nullptr, &config } ) )
+			screen.use( { &events, nullptr, nullptr, &ui } );
+
+			if( !screen.install( { actions, nullptr, { }, nullptr, &config } ) )
 				return false;
 
 			timer::live_split_t splits[ 2 ]{ { { "Entry", 112 }, 112, no_time, 118, true },
@@ -394,7 +396,7 @@ namespace p2sr::tests {
 			// opened without a demo: the summary has the focus, so Enter
 			// restarts; the arrows move between the columns and stop at the ends.
 			const bool opened = screen.open( view, false ) && screen.showing( ) &&
-			                    ui.showing( cm::CmFinishScreen::screen_id ) &&
+			                    ui.showing( screen.name( ) ) &&
 			                    events.listener_count( event_t::frame ) == 1 &&
 			                    screen.column( ) == cm::finish_column_t::summary;
 			frame( );
@@ -457,7 +459,7 @@ namespace p2sr::tests {
 			screen.open( view, true );
 			state.m_loading = true;
 			frame( );
-			const bool closed = !screen.showing( ) && !ui.showing( cm::CmFinishScreen::screen_id );
+			const bool closed = !screen.showing( ) && !ui.showing( screen.name( ) );
 			state.m_loading   = false;
 
 			// M leaves the map and nothing starts from the menu: the main menu is there.
@@ -532,7 +534,9 @@ namespace p2sr::tests {
 			actions.m_leave   = log_leave;
 			actions.m_watch   = log_watch;
 
-			if( !screen.install( { &ui, &events, actions } ) || events.listener_count( event_t::frame ) != 0 )
+			screen.use( { &events, nullptr, nullptr, &ui } );
+
+			if( !screen.install( { actions } ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
 
 			cm::finish_input_t input{ };

@@ -1,12 +1,10 @@
 #pragma once
 
-#include "events.h"
 #include "file_picker.h"
+#include "menus/screen.h"
 #include "sar_apply.h"
 #include "sar_files.h"
 #include "sar_plan.h"
-#include "ui.h"
-#include "ui_bind.h"
 
 #include <array>
 #include <cstddef>
@@ -67,9 +65,6 @@ namespace p2sr::sar_import {
 	};
 
 	struct import_sources_t {
-		Ui*     m_ui{ };
-		Events* m_events{ };  // null: the picker isn't polled
-
 		// the game's cfg folder, and the files in it (find_cfg_files).
 		std::string ( *m_folder )( void* context ){ };
 		std::vector< cfg_file_t > ( *m_find )( void* context ){ };
@@ -85,30 +80,19 @@ namespace p2sr::sar_import {
 		void* m_context{ };
 	};
 
-	class SarImportScreen {
+	class SarImportScreen : public Screen< SarImportScreen > {
 	public:
-		static constexpr const char* screen_id  = "sar_import";
-		static constexpr const char* model_name = "sar_import";
-		static constexpr const char* document   = "screens/sar_import/sar_import.rml";
-
 		// the most lines a section shows; the rest are counted in its last line.
 		static constexpr std::size_t max_lines{ 256 };
 		static constexpr std::size_t max_query{ 64 };
 
-		SarImportScreen( ) = default;
-		~SarImportScreen( );
-		SarImportScreen( const SarImportScreen& )            = delete;
-		SarImportScreen& operator=( const SarImportScreen& ) = delete;
+		SarImportScreen( );
+		~SarImportScreen( ) override;
+
+		void install( ) override;
+		void remove( ) override;
 
 		bool install( const import_sources_t& sources );
-		void remove( );
-
-		// finds the files, plans and shows the review.
-		bool open( );
-		void close( );
-		bool showing( ) const noexcept {
-			return m_open;
-		}
 
 		// a file's checkbox; the plan is made again.
 		void toggle_file( std::int32_t index );
@@ -194,7 +178,7 @@ namespace p2sr::sar_import {
 			std::size_t                  m_count{ };
 		};
 
-		bool bind_model( );
+		void bind_values( model_binder_t& bind ) override;
 		void bind_lines( model_binder_t& bind, const char* name, list_t& lines, std::size_t size );
 		void bind_events( model_binder_t& bind );
 
@@ -219,7 +203,7 @@ namespace p2sr::sar_import {
 		void list_skipped( SourceLines& lines );
 
 		// the entries as bound rows.
-		void publish( );
+		void publish_all( );
 		void publish_section( std::size_t section, const std::string& query );
 		void publish_line( std::size_t section, std::size_t index, const std::string& query );
 		void publish_files( );
@@ -252,12 +236,16 @@ namespace p2sr::sar_import {
 		void fold_event( std::size_t section );
 		void fold_line_event( std::size_t section, std::int32_t index );
 
-		void on_frame( const frame_event_t& event );
+		// finds the files, plans and shows the review.
+		void prepare( bool again ) override;
+		void frame( const frame_event_t& event ) override;
+		void closing( ) override;
+
+		// its row in Settings (sar_import_client.cpp).
+		bool add_settings_row( );
+		void row_action( std::int32_t action );  // 0 opens the review, 1 undoes the import
 
 		import_sources_t          m_sources{ };
-		ui_model_t                m_model{ invalid_model };
-		bool                      m_installed{ };
-		bool                      m_open{ };
 		std::vector< cfg_file_t > m_files;
 		plan_t                    m_plan;
 
@@ -284,7 +272,7 @@ namespace p2sr::sar_import {
 		list_t                                        m_notes;
 		bool                                          m_empty{ true };     // nothing would change
 		bool                                          m_found{ true };     // the search finds something
-		std::int32_t                                  m_skipped_jumps{ };  // Show skipped was pressed so often since open( )
+		std::int32_t                                  m_skipped_jumps{ };  // Show skipped was pressed so often since it opened
 		bool                                          m_can_pick{ };
 		bool                                          m_picking{ };
 		char                                          m_query[ max_query ]{ };

@@ -74,12 +74,10 @@ namespace p2sr::demos {
 			return refuse_rename( "The demo couldn't be renamed" );
 
 		// the index under the new name; the store writes it on its worker.
-		if( m_sources.m_store ) {
-			demo_t renamed = chosen;
-			copy_text( renamed.m_file, target );
-			m_sources.m_store->forget_demo( chosen.m_file );
-			m_sources.m_store->record_demo( renamed );
-		}
+		demo_t renamed = chosen;
+		copy_text( renamed.m_file, target );
+		store( ).forget_demo( chosen.m_file );
+		store( ).record_demo( renamed );
 
 		// the list.
 		copy_text( chosen.m_file, target );

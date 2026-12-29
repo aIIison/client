@@ -57,6 +57,7 @@ namespace p2sr::menu {
 		RunnerChecklist( );
 
 		void install( ) override;
+		void first_frame( ) override;
 
 		// opens it the way a first start does: over the main menu once that is all there. the boards' own first import
 		// can take minutes, so it doesn't wait for that.
@@ -114,8 +115,10 @@ namespace p2sr::menu {
 		// checklist_lines.cpp
 		void              open_from_settings( std::int32_t button );
 		checklist_state_t board_times( ) const;
+		checklist_state_t livesplit( ) const;
 		checklist_state_t auto_submit( ) const;
 		checklist_state_t speedrun_name( ) const;
+		void              open_sar_review( );
 		void              set_up_auto_submit( );
 
 		setting_id_t m_shown{ invalid_setting };

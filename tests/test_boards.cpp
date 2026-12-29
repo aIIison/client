@@ -569,7 +569,7 @@ namespace p2sr::tests {
 			                  rig.m_network.m_last_url.find( "/map/coop/" ) != std::string::npos;
 
 			// off: nothing is known or asked.
-			rig.m_boards.set_enabled( false );
+			rig.m_boards.switch_to( false );
 			const int  before = rig.m_network.m_requests;
 			const bool off    = !rig.m_boards.lookup( "sp_a1_intro4", entry ) && rig.m_network.m_requests == before;
 
@@ -664,9 +664,9 @@ namespace p2sr::tests {
 			                     !rig.m_leaderboard.online( );
 
 			// the leaderboards row off takes them out of the store; on brings them back.
-			rig.m_boards.set_enabled( false );
+			rig.m_boards.switch_to( false );
 			const bool off = stored_board_pb( rig.m_store, "sp_a2_turret_intro" ) == no_time;
-			rig.m_boards.set_enabled( true );
+			rig.m_boards.switch_to( true );
 			const bool on = stored_board_pb( rig.m_store, "sp_a2_turret_intro" ) == turret;
 
 			return dropped && offline && off && on;
@@ -874,7 +874,7 @@ namespace p2sr::tests {
 			                                                 robot_t::blue, path, sizeof( path ),
 			                                                 nullptr ) == boards::run_status_t::no_demo;
 
-			rig.m_boards.set_enabled( false );
+			rig.m_boards.switch_to( false );
 			const bool off = doors_partner( rig, robot_t::blue ) == boards::run_status_t::offline;
 
 			if( !( offline && retried && no_runs && no_board && off ) )

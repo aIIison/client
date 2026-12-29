@@ -169,6 +169,7 @@ namespace p2sr::sandbox {
 		sources.m_chamber_actions = m_chambers.actions( );
 		sources.m_invite_card     = &m_invite;
 
+		m_screen.switch_to( true );
 		return m_screen.install( sources );
 	}
 
@@ -260,7 +261,9 @@ namespace p2sr::sandbox {
 
 		g_badge_click = { member_callback< &SamplePause::open_preflight >, this };
 
-		return m_preflight.install( { &m_ui, &m_events, &m_state, actions } );
+		m_preflight.use( { &m_events, nullptr, nullptr, &m_ui } );
+
+		return m_preflight.install( { &m_state, actions } );
 	}
 
 	void SamplePause::read_setup( preflight::setup_t& setup ) const {

@@ -1,8 +1,9 @@
 #pragma once
 
 #include "client.h"
-#include "import/livesplit_import.h"
-#include "import/sar_import_screen.h"
+#include "import/sar_apply.h"
+#include "import/sar_files.h"
+#include "import/sar_plan.h"
 #include "menus/runner_checklist.h"
 
 #include <cstdint>
@@ -11,33 +12,28 @@
 
 namespace p2sr {
 
-	// Settings > Import: the SAR setup and LiveSplit imports.
+	// the SAR setup import: what its review screen, the runner checklist, the binds and the command share.
 	struct ImportPart {
 		explicit ImportPart( Client* client ) : m_client( client ) {
 		}
 
-		// -- the install steps --
-
-		void install_imports( );
-		void install_sar_screen( );
-		void install_livesplit( );
 		void add_commands( );
 
-		// -- the runner checklist's lines --
+		// -- the runner checklist's line --
 
-		void look_for_setup( );  // reads the cfg files, so only as the checklist opens
-		void open_sar_review( );
-
+		void                    look_for_setup( );  // reads the cfg files, so only as the checklist opens
 		menu::checklist_state_t sar_state( ) const;
-		menu::checklist_state_t livesplit_state( ) const;
 
-		// -- the SAR setup's row --
+		// -- the last import --
 
-		bool add_sar_row( );
-		void sar_row_action( std::int32_t action );
-		bool sar_imported( ) const;
+		bool imported( ) const noexcept {
+			return m_import.m_undo;
+		}
 
-		const char* sar_note( ) const;
+		// when it was made, "" for none.
+		const char* note( ) const noexcept {
+			return m_import_note.c_str( );
+		}
 
 		// -- the import itself --
 
@@ -67,14 +63,9 @@ namespace p2sr {
 
 		Client* m_client{ };
 
-		// the SAR setup's review, the last import, and its row's note: when it was imported.
-		sar_import::SarImportScreen m_sar_import;
-		sar_import::import_state_t  m_import;
-		std::string                 m_import_note;
-		std::string                 m_setup_found;  // what the checklist found to import; "" for nothing
-
-		// the LiveSplit import's row and the review screen it opens.
-		livesplit_import::LivesplitImport m_livesplit_import;
+		sar_import::import_state_t m_import;
+		std::string                m_import_note;
+		std::string                m_setup_found;  // what the checklist found to import; "" for nothing
 	};
 
 	// a callback that calls the imports: import_callback< &ImportPart::undo_import >.

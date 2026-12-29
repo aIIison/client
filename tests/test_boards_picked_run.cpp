@@ -41,7 +41,11 @@ namespace p2sr::tests {
 			sources.m_clock       = &board_clock_plain;
 			sources.m_user_data   = rig.m_folder.path( );
 
-			return rig.m_boards.install( sources );
+			if( !rig.m_boards.install( sources ) )
+				return false;
+
+			rig.m_boards.switch_to( true );
+			return true;
 		}
 
 		bool restart( boards_rig_t& rig ) {

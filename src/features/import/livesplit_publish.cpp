@@ -16,7 +16,7 @@ namespace p2sr::livesplit_import {
 	}
 
 	// what every state of the screen shares.
-	void LivesplitImport::publish( ) {
+	void LivesplitImport::publish_all( ) {
 		m_busy_shown     = busy( );
 		m_applying_shown = m_apply != nullptr;
 		m_empty_shown    = m_pages.empty( );
@@ -49,8 +49,7 @@ namespace p2sr::livesplit_import {
 			copy_text( m_summary, "" );
 		}
 
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+		publish( );
 	}
 
 	// one file has no tabs.

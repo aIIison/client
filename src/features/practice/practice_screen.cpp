@@ -2,6 +2,7 @@
 
 #include "display_format.h"
 #include "find_or_add.h"
+#include "menus/menu_screen.h"
 #include "run/instant_restart.h"
 #include "screen_input.h"
 #include "text.h"
@@ -81,14 +82,15 @@ namespace p2sr::practice {
 		}
 	}
 
+	PracticeScreen::PracticeScreen( ) : Screen{ screen_id } {
+		needs< menu::MenuScreen >( );
+	}
+
 	PracticeScreen::~PracticeScreen( ) {
 		remove( );
 	}
 
 	bool PracticeScreen::install( const sources_t& sources ) {
-		if( !sources.m_ui )
-			return false;
-
 		remove( );
 
 		// the chapter tabs: single player first, then the coop courses.
@@ -107,18 +109,12 @@ namespace p2sr::practice {
 		read_choices( );
 
 		m_takeover.install(
-		    { m_sources.m_ui, m_sources.m_config, m_sources.m_actions.m_takeover, m_sources.m_actions.m_context } );
+		    { &ui( ), m_sources.m_config, m_sources.m_actions.m_takeover, m_sources.m_actions.m_context } );
 
 		m_restart_lead.follow( m_sources.m_config, instant_restart::lead_setting, restart_lead_row );
 
-		// the document and the values it shows.
-		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
-
-		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
-		return m_installed;
+		Screen::install( );
+		return installed( );
 	}
 
 	void PracticeScreen::add_settings( Config& config ) {
@@ -138,12 +134,10 @@ namespace p2sr::practice {
 		              setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
 	}
 
-	bool PracticeScreen::bind_model( ) {
-		Ui&            ui = *m_sources.m_ui;
-		model_binder_t bind{ ui, m_model, this };
-		bind.also( m_badge.bind( ui, m_model ) );
-		bind.also( m_backdrop.bind( ui, m_model ) );
-		bind.also( m_takeover.bind( m_model ) );
+	void PracticeScreen::bind_values( model_binder_t& bind ) {
+		bind_badge( bind );
+		bind.also( m_backdrop.bind( ui( ), model( ) ) );
+		bind.also( m_takeover.bind( model( ) ) );
 
 		// the card of the selected map, and the switch.
 		bind.value( "subtitle", m_subtitle );
@@ -177,7 +171,6 @@ namespace p2sr::practice {
 		bind.list( "coop_chapters", tab_fields, m_tabs.data( ) + m_single_player_count, m_coop_count );
 
 		bind_events( bind );
-		return bind.m_bound;
 	}
 
 	void PracticeScreen::bind_events( model_binder_t& bind ) {
@@ -253,25 +246,14 @@ namespace p2sr::practice {
 	}
 
 	void PracticeScreen::toast( const char* text ) {
-		if( m_sources.m_ui )
-			m_sources.m_ui->toast( text, toast_t::info );
+		ui( ).toast( text, toast_t::info );
 	}
 
 	// -- opening and closing --
 
 	void PracticeScreen::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
-		}
-
-		m_model     = invalid_model;
-		m_open      = false;
-		m_installed = false;
-		m_sources   = { };
+		Screen::remove( );
+		m_sources = { };
 	}
 
 	bool PracticeScreen::open( ) {
@@ -287,7 +269,7 @@ namespace p2sr::practice {
 	}
 
 	bool PracticeScreen::show( const char* map, bool over_map ) {
-		if( !available( ) )
+		if( !can_open( ) )
 			return false;
 
 		m_over_map = over_map;
@@ -315,14 +297,7 @@ namespace p2sr::practice {
 
 		build( );
 
-		if( m_open )
-			return true;
-
-		// a map that starts closes it, so it watches frames only while open.
-		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id,
-		                      member_callback< &PracticeScreen::on_frame >, this );
-
-		return m_open;
+		return Screen::open( );
 	}
 
 	// the selected map, so the screen opens there again; saved as it
@@ -340,29 +315,16 @@ namespace p2sr::practice {
 		config->set_text( m_last_map, map->m_file );
 	}
 
-	void PracticeScreen::close( ) {
-		if( m_open && !m_over_map )
+	void PracticeScreen::closing( ) {
+		if( !m_over_map )
 			remember_map( );
 
-		if( m_open )
-			m_takeover.look_away( );
-
-		Ui* shown_in = m_installed && m_open ? m_sources.m_ui : nullptr;
-		hide_screen( shown_in, m_sources.m_events, screen_id, member_callback< &PracticeScreen::on_frame >, this );
-		m_open     = false;
 		m_over_map = false;
+		m_takeover.look_away( );
 	}
 
-	// every start here is in practice, so the badge says so whatever the
-	// mode is now; the setup's other reasons stay for its check.
 	void PracticeScreen::set_badge( const run_mode::badge_t& badge ) {
-		run_mode::badge_t shown = badge;
-		shown.m_level           = run_mode::badge_level_t::practice;
-		shown.m_text            = "Practice";
-		shown.m_reasons |= run_mode::reason_bit( run_mode::reason_t::practice );
-
-		if( m_badge.set( shown ) )
-			publish( );
+		Screen::set_badge( practice_badge( badge ) );
 	}
 
 	// -- the selected chamber --
@@ -460,11 +422,6 @@ namespace p2sr::practice {
 		m_partner_usable = demo != recorded_partner::demo_state_t::no_demo &&
 		                   demo != recorded_partner::demo_state_t::failed;
 		m_with_partner = m_partner_usable && m_prefer_partner ? 1 : 0;
-	}
-
-	void PracticeScreen::publish( ) {
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
 	}
 
 	bool PracticeScreen::starts_here( std::size_t chapter ) const noexcept {
@@ -731,12 +688,12 @@ namespace p2sr::practice {
 	// -- events --
 
 	// only while open.
-	void PracticeScreen::on_frame( const frame_event_t& event ) {
+	void PracticeScreen::frame( const frame_event_t& event ) {
 		const practice_actions_t& actions = m_sources.m_actions;
 		const bool                paused  = actions.m_paused && actions.m_paused( actions.m_context );
 
-		// a map that starts, or the end of the one it is over, closes it, and so does the switch going off.
-		if( !available( ) || screen_overtaken( event, m_over_map, paused ) ) {
+		// a map that starts, or the end of the one it is over, closes it.
+		if( screen_overtaken( event, m_over_map, paused ) ) {
 			close( );
 			return;
 		}

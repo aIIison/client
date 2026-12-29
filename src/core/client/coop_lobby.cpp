@@ -7,6 +7,7 @@
 #include "game_part.h"
 #include "game_state.h"
 #include "loading_part.h"
+#include "menus/menu_screen.h"
 #include "menus_part.h"
 #include "mod_loader.h"
 #include "part_callbacks.h"
@@ -266,13 +267,13 @@ namespace p2sr {
 		if( !m_client->loading( ).m_loading.hold( map, percent, percent + step_percent ) )
 			return false;
 
-		m_client->menus( ).m_menu.set_enabled( false );
+		m_client->get< menu::MenuScreen >( ).keep_closed( true );
 		return true;
 	}
 
 	void CoopPart::uncover_swap( ) {
 		m_client->loading( ).m_loading.release( );
-		m_client->menus( ).m_menu.set_enabled( m_client->feature_active( feature_t::main_menu ) );
+		m_client->get< menu::MenuScreen >( ).keep_closed( false );
 
 		// the lobby has missed the new session. who joined it is no news by now.
 		m_coop_lobby.changed( false );

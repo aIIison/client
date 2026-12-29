@@ -381,7 +381,8 @@ namespace p2sr::tests {
 				actions.m_paused       = game_paused;
 				actions.m_set_variable = set_variable;
 
-				return m_screen.install( { &m_ui, &m_events, &m_state, actions } );
+				m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
+				return m_screen.install( { &m_state, actions } );
 			}
 
 			void frame( ) {
@@ -404,7 +405,7 @@ namespace p2sr::tests {
 			// it listens only while open.
 			preflight::PreflightScreen& screen = rig.m_screen;
 			const bool                  opened = screen.open( ) && screen.showing( ) &&
-			                    rig.m_ui.showing( preflight::PreflightScreen::screen_id ) && rig.listeners( ) == 1;
+			                    rig.m_ui.showing( screen.name( ) ) && rig.listeners( ) == 1;
 
 			// practice (fix), plugins (next start), modpacks (fix).
 			const bool lines = screen.line_count( ) == 3 && screen.focus( ) == 0 && !screen.legal( ) &&
@@ -432,7 +433,7 @@ namespace p2sr::tests {
 
 			// Escape closes it, and removed it opens no more.
 			screen.key( ui_key::escape );
-			const bool closed = !screen.showing( ) && !rig.m_ui.showing( preflight::PreflightScreen::screen_id ) &&
+			const bool closed = !screen.showing( ) && !rig.m_ui.showing( screen.name( ) ) &&
 			                    rig.listeners( ) == 0;
 			screen.remove( );
 
@@ -600,7 +601,8 @@ namespace p2sr::tests {
 			actions.m_pause   = pause_game;
 			actions.m_resume  = resume_game;
 
-			return rig.m_screen.install( { &rig.m_ui, &rig.m_events, &rig.m_state, actions } );
+			rig.m_screen.use( { &rig.m_events, nullptr, nullptr, &rig.m_ui } );
+			return rig.m_screen.install( { &rig.m_state, actions } );
 		}
 
 		// a Run-mode chamber start with a problem waits behind the check; Play anyway, after the fixes, starts it, and

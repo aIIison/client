@@ -1,15 +1,19 @@
 #include "demos_part.h"
 
+#include "boards/boards.h"
+#include "challenge_mode/cm_finish_screen.h"
+#include "challenge_mode/cm_screen.h"
 #include "cm_maps.h"
 #include "demo_files/demo_positions.h"
 #include "demos/demo_timing.h"
 #include "display_format.h"
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
+#include "fullgame/fullgame_screen.h"
 #include "game_part.h"
 #include "hud_part.h"
-#include "menus_part.h"
 #include "part_callbacks.h"
+#include "practice/practice_screen.h"
 #include "shell.h"
 
 #include <algorithm>
@@ -21,16 +25,12 @@
 #include <system_error>
 #include <vector>
 
-// watching demos: the way back from one, the playback controls, the Demos screen and the PB demos.
+// watching demos: the way back from one, the playback controls and the PB demos.
 namespace p2sr {
 
 	namespace {
 		template < auto function >
 		constexpr auto start_callback = demos_callback< &DemosPart::m_demo_start, function >;
-
-		bool open_folder( void*, const char* folder ) {
-			return os::open_folder( folder );
-		}
 	}
 
 	// -- back from a demo --
@@ -48,7 +48,7 @@ namespace p2sr {
 
 	// the browser again, or the list of the session whose finish panel played the demo.
 	void DemosPart::return_from_demo( ) {
-		cm::CmFinishScreen& finish = m_client->menus( ).m_cm_finish;
+		cm::CmFinishScreen& finish = m_client->get< cm::CmFinishScreen >( );
 
 		// the chamber the panel showed; none when it wasn't an official one.
 		const std::int32_t index = finish.view( ).m_index;
@@ -59,11 +59,11 @@ namespace p2sr {
 
 	void DemosPart::open_chamber_list( cm::chamber_list_t list, const char* map ) {
 		// a session from the Practice screen goes back to its chamber there.
-		if( list == cm::chamber_list_t::practice && m_client->menus( ).m_practice.open_at( map ) )
+		if( list == cm::chamber_list_t::practice && m_client->get< practice::PracticeScreen >( ).open_at( map ) )
 			return;
 
 		// any other goes to the browser.
-		m_client->menus( ).m_cm.open( );
+		m_client->get< cm::CmScreen >( ).open( );
 	}
 
 	// -- the playback controls --
@@ -94,21 +94,20 @@ namespace p2sr {
 		sources.m_demo_ends   = engine_callback< &EngineBridge::demo_ends >;
 
 		// a coop run has a demo from each side.
-		sources.m_other_side      = boards_callback< &boards::Boards::other_side >;
-		sources.m_switch_side     = boards_callback< &boards::Boards::switch_side >;
-		sources.m_boards_revision = boards_callback< &boards::Boards::revision >;
+		sources.m_other_side      = component_callback< &boards::Boards::other_side >;
+		sources.m_switch_side     = component_callback< &boards::Boards::switch_side >;
+		sources.m_boards_revision = component_callback< &boards::Boards::revision >;
 
 		// a fullgame run has one for each map.
 		sources.m_list      = demos_callback< &DemosPart::fullgame_run_demos >;
-		sources.m_list_play = member_callback< &Client::menus, &MenusPart::m_fullgame_menu,
-		                                       &fullgame::FullgameScreen::watch, &boards::DemoWatch::jump >;
+		sources.m_list_play = component_callback< &fullgame::FullgameScreen::watch, &boards::DemoWatch::jump >;
 
 		return sources;
 	}
 
 	// the maps, times and splits of the fullgame run that plays; 0 when none does.
 	std::size_t DemosPart::fullgame_run_demos( boards::list_demo_t* list, std::size_t capacity, std::size_t& current ) {
-		const boards::DemoWatch&        watch  = m_client->menus( ).m_fullgame_menu.watch( );
+		const boards::DemoWatch&        watch  = m_client->get< fullgame::FullgameScreen >( ).watch( );
 		const fullgame::Timer&          timer  = m_client->get< fullgame::Timer >( );
 		const fullgame::watch_bounds_t& bounds = timer.watched_bounds( );
 
@@ -134,30 +133,6 @@ namespace p2sr {
 
 		current = watch.list_index( );
 		return count;
-	}
-
-	// -- the Demos screen --
-
-	void DemosPart::install_screen( ) {
-		demos::DemosScreen::sources_t sources{ };
-
-		// what it lists.
-		sources.m_ui     = &m_client->ui( );
-		sources.m_store  = &m_client->store( );
-		sources.m_events = &m_client->events( );
-		sources.m_folder = m_demo_folder.c_str( );
-		sources.m_names  = m_client->menus( ).workshop_names( );
-
-		// its buttons.
-		sources.m_actions.m_context      = m_client;
-		sources.m_actions.m_play         = demos_callback< &DemosPart::play_demo >;
-		sources.m_actions.m_play_problem = engine_callback< &EngineBridge::demo_problem >;
-		sources.m_actions.m_delete       = demos_callback< &DemosPart::m_demos, &demos::Demos::delete_demo >;
-		sources.m_actions.m_open_folder  = &open_folder;
-
-		const bool installed = m_demos_screen.install( sources );
-
-		m_client->require( installed, "the Demos screen couldn't start: the UI refused its document or data" );
 	}
 
 	// -- playing a demo --

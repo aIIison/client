@@ -1,6 +1,7 @@
 #pragma once
 
 #include "board_key.h"
+#include "component.h"
 #include "config.h"
 #include "http.h"
 #include "submit_form.h"
@@ -17,9 +18,7 @@
 #include <vector>
 
 namespace p2sr {
-	class Events;
 	class Leaderboard;
-	struct frame_event_t;
 }
 
 // the player's account on the boards, and submitting finished challenge mode runs under it (docs/board_submit.md).
@@ -34,7 +33,7 @@ namespace p2sr::board_submit {
 
 	// everything is called on the game thread, except where it says otherwise. the network and the disk are left to the
 	// leaderboard's worker.
-	class BoardSubmit {
+	class BoardSubmit : public SelfAdding< BoardSubmit, Component > {
 	public:
 		// a game test's fake board, read only in one (-p2sr_test).
 		static constexpr const char* test_url_setting{ "board_submit.test_url" };
@@ -73,16 +72,17 @@ namespace p2sr::board_submit {
 			std::int64_t ( *m_clock )( void* context ){ };
 		};
 
-		BoardSubmit( ) = default;
-		~BoardSubmit( );
-		BoardSubmit( const BoardSubmit& )            = delete;
-		BoardSubmit& operator=( const BoardSubmit& ) = delete;
+		BoardSubmit( );
+		~BoardSubmit( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
+
+		// after the leaderboard, whose worker may still be at something of ours.
+		void remove( ) override;
 
 		// adds the setting. the files are read from the first frame on, on the worker.
 		bool install( const sources_t& sources );
-
-		// after the leaderboard, whose worker may still be at something of ours.
-		void remove( );
 
 		// -- the account and its row (board_link.cpp) --
 
@@ -104,6 +104,7 @@ namespace p2sr::board_submit {
 		// the row's line. own_profile and name are the player's on the boards, when they are known: the line says the
 		// name of a key that is theirs, and the last characters of any other.
 		const char* note( const char* own_profile, const char* name );
+		const char* account_note( );
 
 		bool installed( ) const noexcept {
 			return m_installed;
@@ -148,6 +149,19 @@ namespace p2sr::board_submit {
 		}
 
 	private:
+		// board_submit_client.cpp: what it asks of the client, and its two rows in Settings
+		sources_t   client_sources( ) const;
+		std::string sar_folder( ) const;
+		std::string downloads_folder( ) const;
+		bool        open_key_page( const char* url ) const;
+		bool        read_clipboard( std::string& text ) const;
+		bool        add_account_row( );
+		bool        add_submit_row( );
+		void        show_state( );
+		void        press_account( std::int32_t button );
+		void        toggle_submitting( std::int32_t );
+		void        on_finish( const timer_finish_event_t& event );
+
 		// what the game thread asks of the worker, one bit each.
 		struct task_t {
 			static constexpr std::uint32_t read_files{ 1u << 0 };
@@ -202,7 +216,7 @@ namespace p2sr::board_submit {
 		// board_submit.cpp: the setting, the frames, the runs
 		bool         add_settings( Config& config );
 		void         ask( std::uint32_t tasks );
-		void         listen( bool on );
+		void         hear_frames( bool on );
 		void         on_frame( const frame_event_t& event );
 		void         start( );
 		void         look_at_clock( );
@@ -254,6 +268,7 @@ namespace p2sr::board_submit {
 		setting_id_t m_setting{ invalid_setting };
 		bool         m_open{ };
 		bool         m_installed{ };
+		const char*  m_second_label{ "" };  // the account row's second button, also while it fades away
 
 		// frames, while there is something to wait for.
 		bool  m_listening{ };

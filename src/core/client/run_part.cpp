@@ -1,5 +1,8 @@
 #include "run_part.h"
 
+#include "boards/boards.h"
+#include "challenge_mode/cm_finish_screen.h"
+#include "components.h"
 #include "console.h"
 #include "coop/coop_spawn.h"
 #include "coop_part.h"
@@ -9,17 +12,23 @@
 #include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "game_state.h"
+#include "hide_cm_popup.h"
 #include "hud/hud_status.h"
 #include "latency/frame_limiter.h"
 #include "loading/load_uncap.h"
 #include "loading_part.h"
-#include "menus_part.h"
+#include "menus/menu_screen.h"
+#include "menus/pause_screen.h"
+#include "menus/screen.h"
 #include "mods_part.h"
 #include "part_callbacks.h"
+#include "run/preflight_screen.h"
 #include "run/timer.h"
 #include "update_check/semver.h"
 #include "update_check/update_check.h"
 #include "version.h"
+#include "workshop/map_download.h"
+#include "workshop/workshop_finish.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -128,7 +137,7 @@ namespace p2sr {
 	}
 
 	void RunPart::on_level_start( const level_start_event_t& event ) {
-		m_client->menus( ).m_workshop_download.played( event.m_map );
+		m_client->get< workshop::MapDownload >( ).played( event.m_map );
 		level_started( event.m_map );
 	}
 
@@ -158,7 +167,7 @@ namespace p2sr {
 		// it counts as a chamber's attempt does, and its end opens the panel.
 		sources.m_not_legal = run_callback< &RunPart::attempt_not_legal >;
 		sources.m_finished  = run_callback< &RunPart::workshop_finished >;
-		sources.m_show      = menus_callback< &MenusPart::m_workshop_finish, &workshop::FinishScreen::open >;
+		sources.m_show      = component_callback< &workshop::FinishScreen::open >;
 
 		m_client->require( m_workshop.install( sources ),
 		                   "workshop maps aren't timed: no room for their event listeners" );
@@ -202,24 +211,22 @@ namespace p2sr {
 
 	// the badge changed: every place that shows it follows.
 	void RunPart::show_badge( const run_mode::badge_t& badge ) {
-		MenusPart& menus = m_client->menus( );
-
 		// the chip on the HUD.
 		m_client->get< hud::StatusElement >( ).set_badge( badge.m_text, badge.m_level );
 
 		// the tag on each screen.
-		menus.m_menu.set_badge( badge );
-		menus.m_cm.set_badge( badge );
-		menus.m_fullgame_menu.set_badge( badge );
-		menus.m_practice.set_badge( badge );
-		menus.m_partner_screen.set_badge( badge );
-		menus.m_workshop_page.set_badge( badge );
-		m_client->demos( ).m_demos_screen.set_badge( badge );
-		menus.m_pause.set_badge( badge );
+		for( Component* const component : m_client->components( ).in_order( ) ) {
+			if( ScreenBase* const screen = component->as_screen( ) )
+				screen->set_badge( badge );
+		}
+
+		// those that open by themselves aren't among them.
+		m_client->get< menu::MenuScreen >( ).set_badge( badge );
+		m_client->get< pause::PauseScreen >( ).set_badge( badge );
 		m_client->loading( ).m_loading.set_badge( badge );
 
 		// and the pre-run check, which lists the same reasons.
-		menus.m_preflight.refresh( );
+		m_client->get< preflight::PreflightScreen >( ).refresh( );
 	}
 
 	// what the badge judges a run by, besides the game's settings.
@@ -297,7 +304,7 @@ namespace p2sr {
 		console_detail( "[p2sr] run finished: %s %s, %s; %s%s%s\n", view.m_name, view.m_time, view.m_status,
 		                view.m_boards, view.m_partner_waited ? "; recorded partner waited " : "", view.m_partner_wait );
 
-		cm::CmFinishScreen& panel = m_client->menus( ).m_cm_finish;
+		cm::CmFinishScreen& panel = m_client->get< cm::CmFinishScreen >( );
 		panel.open( view, can_watch );
 
 		// it starts at the player's own pick, and a takeover compares with the WR.
@@ -306,7 +313,7 @@ namespace p2sr {
 
 	bool RunPart::finish_shows( ) const {
 		// the stock scoreboard shows instead when hide_cm_popup is off.
-		if( !m_client->feature_active( feature_t::hide_cm_popup ) )
+		if( !m_client->get< HideCmPopup >( ).on( ) )
 			return false;
 
 		// a demo's finish isn't the player's.
@@ -330,7 +337,7 @@ namespace p2sr {
 		// where the facts come from.
 		const game_state_t& state   = m_client->game_state( );
 		const timer::Timer& timer   = m_client->get< timer::Timer >( );
-		boards::Boards&     boards  = m_client->menus( ).m_boards;
+		boards::Boards&     boards  = m_client->get< boards::Boards >( );
 		CoopPart&           coop    = m_client->coop( );
 		const auto&         partner = coop.m_recorded_partner;
 
@@ -355,7 +362,7 @@ namespace p2sr {
 		input.m_guarded       = m_leaderboard_guard.hooked( );
 
 		// its place on the board.
-		const bool boards_on = m_client->feature_available( feature_t::leaderboards );
+		const bool boards_on = boards.works( );
 		input.m_board_known  = boards_on && boards.lookup( input.m_map, input.m_board );
 
 		// who played it.

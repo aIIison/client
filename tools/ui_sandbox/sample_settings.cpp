@@ -269,7 +269,7 @@ namespace p2sr::sandbox {
 			    number( "chat_line_seconds", "Chat", "Seconds a chat line stays", "Before it fades.",
 			            setting_type_t::integer, 12.0, 1.0, 60.0 ),
 
-			    // the imports' rows (core/client/import_part.cpp): the runner checklist's, the SAR setup's, then
+			    // the imports' rows (their *_client.cpp in features/): the runner checklist's, the SAR setup's, then
 			    // LiveSplit's.
 			    toggle( "tool_checklist", "client", "Import", "Runner checklist",
 			            "SAR, LiveSplit, auto-submit, speedrun.com and your HUD, one after the other.", false ),

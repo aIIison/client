@@ -376,10 +376,8 @@ namespace p2sr::sandbox {
 	// the screen over that store. no coop lobby here: a coop category's Play says it isn't available.
 	bool SampleFullgameMenu::install_screen( ) {
 		fullgame::FullgameScreen::sources_t sources{ };
-		sources.m_ui                 = &m_ui;
 		sources.m_store              = &m_store;
 		sources.m_config             = &m_config;
-		sources.m_events             = &m_events;
 		sources.m_saves              = m_saves.c_str( );
 		sources.m_run_saves          = m_run_saves.c_str( );
 		sources.m_actions.m_start    = member_callback< &SampleFullgameMenu::start_map >;
@@ -394,7 +392,7 @@ namespace p2sr::sandbox {
 		sources.m_actions.m_play_demo = &play_demo;
 
 		sources.m_actions.m_practise_partner = member_callback< &SampleFullgameMenu::practise_partner >;
-
+		m_screen.use( { &m_events, &m_config, &m_store, &m_ui } );
 		return m_screen.install( sources );
 	}
 
@@ -581,14 +579,9 @@ namespace p2sr::sandbox {
 
 	bool SampleFullgameMenu::start_import( const std::string& stage ) {
 		// the import's review over the same store.
-		livesplit_import::LivesplitImport::sources_t sources{ };
-		sources.m_ui     = &m_ui;
-		sources.m_events = &m_events;
-		sources.m_store  = &m_store;
-		sources.m_config = &m_config;
-		sources.m_pick   = &pick_file;
+		m_import.use( { &m_events, &m_config, &m_store, &m_ui } );
 
-		if( !m_import.install( sources ) )
+		if( !m_import.install( &pick_file ) )
 			return false;
 
 		// livesplit-start: the review before a file is in it.

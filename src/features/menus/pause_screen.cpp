@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "challenge_mode/cm_bind.h"
+#include "challenge_mode/cm_screen.h"
 #include "cm_maps.h"
 #include "demos/demos_screen.h"
 #include "find_or_add.h"
@@ -208,6 +209,15 @@ namespace p2sr::pause {
 
 	// -- set-up --
 
+	PauseScreen::PauseScreen( )
+	    : Feature{ "pause_menu", "show the client's pause menu instead of the game's own when Esc pauses a level" } {
+		goes_in( stage_t::menus );
+		frontend( );
+
+		// Select chamber's panel is the challenge mode browser's.
+		after< cm::CmScreen >( );
+	}
+
 	PauseScreen::~PauseScreen( ) {
 		remove( );
 	}
@@ -327,7 +337,7 @@ namespace p2sr::pause {
 	// -- opening and closing --
 
 	bool PauseScreen::open( ) {
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
+		if( !m_installed || !on( ) )
 			return false;
 
 		// it starts on Resume, with no list and no question.
@@ -753,7 +763,7 @@ namespace p2sr::pause {
 		const bool             in_map  = event.m_state && map_started( event );
 		const bool             paused  = !actions.m_paused || actions.m_paused( actions.m_context );
 
-		if( !m_enabled.load( std::memory_order_relaxed ) || !in_map || !paused ) {
+		if( !on( ) || !in_map || !paused ) {
 			close( );
 			return;
 		}

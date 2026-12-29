@@ -2,7 +2,7 @@
 
 This file decides how code looks here. The naming and formatting come from **p2boost**;
 [Readable code](#readable-code) and the [cross-platform rules](#cross-platform) win wherever its habits
-differ. When this file doesn't cover a case, match `src/core/client/menus_browser.cpp`.
+differ. When this file doesn't cover a case, match `src/features/challenge_mode/cm_screen_client.cpp`.
 
 `pwsh scripts/format.ps1` lays the code out (clang-format, config in `.clang-format`). With `-Check` it
 changes nothing and fails, as CI does, on:
@@ -86,28 +86,29 @@ the eyes and never look cramped. This is the default for every new line, in `src
 
 ```cpp
 // plays the faster PB: the one on the boards or the local one.
-bool MenusPart::watch_pb( const char* map ) {
+bool CmScreen::watch_pb( const char* map ) {
+	boards::Boards& boards = get< boards::Boards >( );
+	DemosPart&      demos  = client( ).demos( );
+
 	// one download at a time.
-	if( m_boards.downloading( ) ) {
-		m_client->ui( ).toast( "Another demo is still downloading", toast_t::info );
+	if( boards.downloading( ) ) {
+		notice( "Another demo is still downloading" );
 		return true;
 	}
 
 	// is there a local PB?
 	demo_t             local{ };
-	const bool         has_local   = m_client->demos( ).local_pb( map, local );
+	const bool         has_local   = demos.local_pb( map, local );
 	const std::int32_t local_ticks = has_local ? local.m_ticks : no_time;
 
 	// play the boards' PB: they only answer when theirs is faster.
-	const bool boards_on = m_client->feature_active( feature_t::leaderboards );
-
-	if( boards_on && m_boards.watch_own( map, local_ticks ) ) {
-		m_client->ui( ).toast( "Getting your PB's demo from the boards", toast_t::info );
+	if( boards.on( ) && boards.watch_own( map, local_ticks ) ) {
+		notice( "Getting your PB's demo from the boards" );
 		return true;
 	}
 
 	// play the local one.
-	return has_local && m_client->demos( ).play_local_pb( map );
+	return has_local && demos.play_local_pb( map );
 }
 ```
 

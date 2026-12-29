@@ -164,8 +164,6 @@ namespace p2sr::sandbox {
 		}
 
 		workshop::page_sources_t sources{ };
-		sources.m_ui            = &m_ui;
-		sources.m_events        = &m_events;
 		sources.m_missing       = member_callback< &SampleWorkshop::missing >;
 		sources.m_ask           = member_callback< &SampleWorkshop::ask >;
 		sources.m_pb            = member_callback< &SampleWorkshop::pb >;
@@ -181,6 +179,7 @@ namespace p2sr::sandbox {
 		sources.m_vote          = member_callback< &SampleWorkshop::vote >;
 		sources.m_read_details  = member_callback< &SampleWorkshop::read_details >;
 		sources.m_context       = this;
+		m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
 
 		if( !m_screen.install( sources ) )
 			return false;

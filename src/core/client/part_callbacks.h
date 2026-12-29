@@ -13,12 +13,10 @@ namespace p2sr {
 	template < auto... path >
 	inline constexpr auto engine_callback = member_callback< &Client::game, &GamePart::m_engine, path... >;
 
-	// one that calls what adds itself: component_callback< &takeover::Takeover::plays >.
-	template < typename component_t, typename member_t >
-	component_t owner_of( member_t component_t::* );
-
-	template < auto member >
-	inline constexpr auto component_callback = member_callback< &Client::get< decltype( owner_of( member ) ) >, member >;
+	// one that calls a component: component_callback< &boards::Boards::revision >.
+	template < auto first, auto... rest >
+	inline constexpr auto component_callback =
+	    member_callback< &Client::get< typename detail::member_owner_t< decltype( first ) >::type >, first, rest... >;
 
 	template < toast_t kind >
 	void show_toast( void* client, const char* text ) {

@@ -5,6 +5,7 @@
 #include "config.h"
 #include "coop/invite_card.h"
 #include "events.h"
+#include "feature.h"
 #include "menu_model.h"
 #include "player_card.h"
 #include "store.h"
@@ -13,7 +14,6 @@
 #include "screen_shared.h"
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -54,7 +54,7 @@ namespace p2sr::menu {
 		void* m_context;
 	};
 
-	class MenuScreen {
+	class MenuScreen : public Feature< MenuScreen > {
 	public:
 		static constexpr const char* screen_id = "main_menu";
 		static constexpr const char* document  = "screens/main_menu/main_menu.rml";
@@ -88,19 +88,21 @@ namespace p2sr::menu {
 			GamePictures* m_pictures{ };
 		};
 
-		MenuScreen( ) = default;
-		~MenuScreen( );
-		MenuScreen( const MenuScreen& )            = delete;
-		MenuScreen& operator=( const MenuScreen& ) = delete;
+		MenuScreen( );
+		~MenuScreen( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
+		void remove( ) override;
 
 		bool install( const sources_t& sources );
-		void remove( );
 
-		// off: the menu no longer opens at the game's menu, and closes if it is up.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
+		// over a session that only changes its host, the game is at its menu for a moment.
+		void keep_closed( bool closed ) noexcept {
+			m_kept_closed = closed;
 		}
 
+		// off: it no longer opens at the game's menu, and closes if it is up.
 		bool open( );
 		void close( );
 		bool showing( ) const noexcept {
@@ -153,6 +155,10 @@ namespace p2sr::menu {
 		}
 
 	private:
+		// what it does with the client (menu_screen_client.cpp).
+		menu_actions_t client_actions( ) const;
+		bool           board_pending( const char* map ) const;
+
 		// install( )'s steps.
 		void add_settings( Config& config );
 		bool bind_model( );
@@ -177,8 +183,8 @@ namespace p2sr::menu {
 		bool boards_answered( ) const;
 		bool store_changed( ) const;
 
-		// set_enabled( ): read by the frame handler.
-		std::atomic_bool m_enabled{ true };
+		// the client's own, which tests leave empty.
+		GamePictures m_pictures;
 
 		sources_t    m_sources{ };
 		ui_model_t   m_model{ invalid_model };
@@ -186,6 +192,7 @@ namespace p2sr::menu {
 		setting_id_t m_cycle_pictures{ invalid_setting };
 		bool         m_open{ };
 		bool         m_installed{ };
+		bool         m_kept_closed{ };
 
 		// bound values.
 		menu_view_t     m_view{ };

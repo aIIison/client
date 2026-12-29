@@ -1,26 +1,32 @@
 #include "loading_part.h"
 
+#include "challenge_mode/cm_screen.h"
 #include "clock.h"
 #include "cm_maps.h"
 #include "console.h"
 #include "coop_part.h"
 #include "core_start.h"
-#include "demos_part.h"
+#include "demos/demos_screen.h"
 #include "events.h"
 #include "feature_table.h"
+#include "fullgame/fullgame_screen.h"
 #include "game_maps.h"
 #include "game_part.h"
 #include "game_state.h"
+#include "menus/menu_screen.h"
 #include "menus_part.h"
 #include "practice/practice_rows.h"
+#include "practice/practice_screen.h"
 #include "relaunch.h"
 #include "restart_cover.h"
 #include "run/instant_restart.h"
 #include "run_part.h"
-#include "settings_part.h"
+#include "settings/open_settings.h"
+#include "settings/settings_screen.h"
 #include "splash.h"
 #include "ui.h"
 #include "ui_backend.h"
+#include "workshop/workshop_screen.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -84,27 +90,28 @@ namespace p2sr {
 
 		// or the screen that shows at the main menu, with its chosen chamber.
 		void resume_screen( Client& client, game_restart::resume_t& resume ) {
-			const MenusPart& menus = client.menus( );
+			const auto& browser  = client.get< cm::CmScreen >( );
+			const auto& practice = client.get< practice::PracticeScreen >( );
 
 			if( client.ui( ).showing( settings::SettingsScreen::screen_id ) )
 				resume.m_screen = settings::SettingsScreen::screen_id;
-			else if( client.demos( ).m_demos_screen.showing( ) )
+			else if( client.get< demos::DemosScreen >( ).showing( ) )
 				resume.m_screen = demos::DemosScreen::screen_id;
-			else if( menus.m_practice.showing( ) ) {
+			else if( practice.showing( ) ) {
 				resume.m_screen = practice::PracticeScreen::screen_id;
 
-				if( menus.m_practice.selected( ) >= 0 )
-					resume.m_chamber = game_maps( )[ menus.m_practice.selected( ) ].m_file;
+				if( practice.selected( ) >= 0 )
+					resume.m_chamber = game_maps( )[ practice.selected( ) ].m_file;
 			}
-			else if( menus.m_workshop_page.showing( ) )
+			else if( client.get< workshop::WorkshopScreen >( ).showing( ) )
 				resume.m_screen = workshop::WorkshopScreen::screen_id;
-			else if( menus.m_fullgame_menu.showing( ) )
+			else if( client.get< fullgame::FullgameScreen >( ).showing( ) )
 				resume.m_screen = fullgame::FullgameScreen::screen_id;
-			else if( menus.m_cm.showing( ) ) {
+			else if( browser.showing( ) ) {
 				resume.m_screen = cm::CmScreen::screen_id;
 
-				if( menus.m_cm.selected( ) >= 0 )
-					resume.m_chamber = cm_maps[ menus.m_cm.selected( ) ].m_file;
+				if( browser.selected( ) >= 0 )
+					resume.m_chamber = cm_maps[ browser.selected( ) ].m_file;
 			}
 		}
 	}
@@ -368,7 +375,7 @@ namespace p2sr {
 		if( m_resumed ) {
 			const game_state_t& state = *event.m_state;
 
-			if( state.m_loading || state.m_map[ 0 ] || !m_client->menus( ).m_menu.showing( ) )
+			if( state.m_loading || state.m_map[ 0 ] || !m_client->get< menu::MenuScreen >( ).showing( ) )
 				return;
 
 			if( ++m_resume_frames < resume_delay_frames )
@@ -424,35 +431,36 @@ namespace p2sr {
 	}
 
 	bool LoadingPart::open_resumed_screen( ) {
-		MenusPart&         menus   = m_client->menus( );
-		const std::string& screen  = m_resume.m_screen;
-		const char*        chamber = m_resume.m_chamber.c_str( );
+		auto&              browser  = m_client->get< cm::CmScreen >( );
+		auto&              practice = m_client->get< practice::PracticeScreen >( );
+		const std::string& screen   = m_resume.m_screen;
+		const char*        chamber  = m_resume.m_chamber.c_str( );
 
 		if( screen == settings::SettingsScreen::screen_id )
-			return m_client->feature_active( feature_t::settings_screen ) && m_client->settings( ).m_settings.open( );
+			return m_client->get< settings::OpenSettings >( ).open( );
 
 		if( screen == demos::DemosScreen::screen_id )
-			return m_client->demos( ).m_demos_screen.open( );
+			return m_client->get< demos::DemosScreen >( ).open( );
 
 		if( screen == practice::PracticeScreen::screen_id )
-			return chamber[ 0 ] ? menus.m_practice.open_at( chamber ) : menus.m_practice.open( );
+			return chamber[ 0 ] ? practice.open_at( chamber ) : practice.open( );
 
 		if( screen == workshop::WorkshopScreen::screen_id )
-			return menus.m_workshop_page.open( );
+			return m_client->get< workshop::WorkshopScreen >( ).open( );
 
 		if( screen == fullgame::FullgameScreen::screen_id )
-			return menus.m_fullgame_menu.open( );
+			return m_client->get< fullgame::FullgameScreen >( ).open( );
 
 		// the challenge mode browser.
-		if( screen != cm::CmScreen::screen_id || !menus.m_cm.open( ) )
+		if( screen != cm::CmScreen::screen_id || !browser.open( ) )
 			return false;
 
 		// the browser goes back to its chamber.
 		const std::int32_t index = chamber[ 0 ] ? cm::map_index( chamber ) : -1;
 
 		if( index >= 0 ) {
-			menus.m_cm.select_chapter( cm::chapter_of( chamber ) );
-			menus.m_cm.select_chamber( index );
+			browser.select_chapter( cm::chapter_of( chamber ) );
+			browser.select_chamber( index );
 		}
 
 		return true;

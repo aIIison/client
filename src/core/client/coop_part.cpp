@@ -6,6 +6,7 @@
 #include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "game_state.h"
+#include "menus/pause_screen.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
 #include "practice/practice.h"
@@ -15,6 +16,7 @@
 #include "run_part.h"
 #include "takeover/takeover.h"
 #include "text.h"
+#include "workshop/local_maps.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -218,7 +220,7 @@ namespace p2sr {
 			return coop::restart_answer_t::busy;
 
 		// is the host in a menu?
-		if( state.m_paused || m_client->menus( ).m_pause.showing( ) )
+		if( state.m_paused || m_client->get< pause::PauseScreen >( ).showing( ) )
 			return coop::restart_answer_t::busy;
 
 		// restart it.
@@ -251,12 +253,12 @@ namespace p2sr {
 	// -- starting Solo Co-op --
 
 	bool CoopPart::start_solo_coop( const char* map, bool challenge ) {
-		if( !map || !m_client->menus( ).coop_map( map ) )
+		if( !map || !m_client->get< workshop::LocalMaps >( ).for_two( map ) )
 			return false;
 
 		// a workshop map has no challenge mode, and its file may be gone.
 		const bool official = cm::coop_map( map );
-		if( !official && ( challenge || !m_client->menus( ).workshop_map_here( map ) ) )
+		if( !official && ( challenge || !m_client->get< workshop::LocalMaps >( ).here( map ) ) )
 			return false;
 
 		const game_state_t& state = m_client->game_state( );
@@ -283,7 +285,7 @@ namespace p2sr {
 
 	// the game tells a coop map by its name, which a workshop map doesn't have. what was told goes with the next map.
 	void CoopPart::prepare_level( const char* map ) {
-		const bool coop = m_client->menus( ).m_workshop_here.coop( map );
+		const bool coop = m_client->get< workshop::LocalMaps >( ).coop( map );
 
 		if( coop || m_community_coop ) {
 			m_client->game( ).m_engine.set_community_coop( coop );

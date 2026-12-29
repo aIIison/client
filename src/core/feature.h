@@ -75,6 +75,11 @@ namespace p2sr {
 			m_info.m_grouped_in = group;
 		}
 
+		// it takes the place of something of the game's own.
+		void frontend( ) noexcept {
+			m_info.m_group = feature_group_t::frontend;
+		}
+
 		// it changes gameplay: Run mode never lets it.
 		void practice_only( ) noexcept {
 			m_info.m_run_status = run_status_t::practice_only;

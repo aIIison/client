@@ -2,36 +2,30 @@
 
 #include "engine/engine_vgui.h"
 #include "events.h"
+#include "feature.h"
 #include "vgui/panel.h"
 
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
 
-	class PauseTakeover;
-
 	// hide_stock_menu: outside a level, and behind the client's pause menu, the game's own front end isn't drawn
 	// (docs/re/frontend.md). two of vgui's panels are hidden with SetVisible: CBaseModPanel, with every stock window and
 	// the game's logo, and the GameUI Background Panel. a load is told by the load hooks, as no frame runs then.
-	class HideStockMenu {
+	class HideStockMenu : public Feature< HideStockMenu > {
 	public:
 		// the panels it hides, and how deep below vgui's root they sit at most.
 		static constexpr const char* panel_names[]{ "CBaseModPanel", "GameUI Background Panel" };
 		static constexpr std::size_t panel_count{ sizeof( panel_names ) / sizeof( panel_names[ 0 ] ) };
 		static constexpr int         max_depth{ 2 };
 
-		~HideStockMenu( );
+		HideStockMenu( );
+		~HideStockMenu( ) override;
 
 		// follows the frames and the pause, and finds the game's interfaces once they are needed.
-		bool install( Events& events, const PauseTakeover& pause );
-		void remove( );
-
-		// off, the stock front end shows again from the next frame on.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
+		void install( ) override;
+		void remove( ) override;
 
 		// whether it is hiding the stock front end right now.
 		bool hiding( ) const noexcept {
@@ -49,6 +43,7 @@ namespace p2sr {
 		}
 
 	private:
+		// off, the stock front end shows again from the next frame on.
 		void on_frame( const frame_event_t& event );
 
 		// whether nothing of the stock front end is needed: at the menu, or paused with the client's own screen.
@@ -62,17 +57,14 @@ namespace p2sr {
 
 		void show( bool visible ) noexcept;
 
-		Events*              m_events{ };
-		const PauseTakeover* m_pause{ };
-		sdk::IPanel*         m_panel{ };
-		sdk::IEngineVGui*    m_engine_vgui{ };
-		sdk::VPANEL          m_panels[ panel_count ]{ };
-		bool                 m_connected{ };
-		bool                 m_unavailable{ };  // an interface is missing: stays off
-		std::atomic_bool     m_enabled{ true };
-		bool                 m_hiding{ };
-		bool                 m_load_kept{ };  // the client's loading screen covers a load
-		std::uint32_t        m_frames{ };
+		sdk::IPanel*      m_panel{ };
+		sdk::IEngineVGui* m_engine_vgui{ };
+		sdk::VPANEL       m_panels[ panel_count ]{ };
+		bool              m_connected{ };
+		bool              m_unavailable{ };  // an interface is missing: stays off
+		bool              m_hiding{ };
+		bool              m_load_kept{ };  // the client's loading screen covers a load
+		std::uint32_t     m_frames{ };
 	};
 
 }

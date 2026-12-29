@@ -1,11 +1,11 @@
 #include "takeover.h"
 
+#include "boards/boards.h"
 #include "bridge/engine_bridge.h"
 #include "client.h"
 #include "client/command_arguments.h"
 #include "client/coop_part.h"
 #include "client/demos_part.h"
-#include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "client/settings_part.h"
@@ -78,7 +78,7 @@ namespace p2sr::takeover {
 
 		demo_state_t run_demo( void* context, const char* map, const robots_t& robots, run_files_t& files ) {
 			const Client&   client = client_of( context );
-			boards::Boards& boards = client.menus( ).m_boards;
+			boards::Boards& boards = client.get< boards::Boards >( );
 
 			if( !cm::coop_map( map ) )
 				return record_demo( boards, map, files );
@@ -92,7 +92,7 @@ namespace p2sr::takeover {
 
 		std::uint32_t run_revision( void* context ) {
 			const Client&         client = client_of( context );
-			const boards::Boards& boards = client.menus( ).m_boards;
+			const boards::Boards& boards = client.get< boards::Boards >( );
 
 			return client.get< timer::Timer >( ).revision( ) + boards.revision( ) + boards.runs_revision( ) +
 			       client.coop( ).m_recorded_partner.runs_read( );

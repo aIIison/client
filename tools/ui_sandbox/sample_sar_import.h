@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "events.h"
 #include "sample_game_options.h"
 #include "import/sar_import_screen.h"
 #include "ui.h"
@@ -37,6 +38,7 @@ namespace p2sr::sandbox {
 		Ui&                         m_ui;
 		Config&                     m_config;
 		SampleGameOptions&          m_options;
+		Events                      m_events;
 		sar_import::SarImportScreen m_screen;
 		std::string                 m_folder;
 	};

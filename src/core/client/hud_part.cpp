@@ -3,8 +3,9 @@
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
+#include "menus/menu_screen.h"
+#include "menus/pause_screen.h"
 #include "menus/screen.h"
-#include "menus_part.h"
 #include "part_callbacks.h"
 #include "settings_part.h"
 #include "ui.h"
@@ -83,7 +84,7 @@ namespace p2sr {
 
 	void HudPart::close_covering_screens( ) {
 		Ui&                       ui       = m_client->ui( );
-		pause::PauseScreen&       pause    = m_client->menus( ).m_pause;
+		pause::PauseScreen&       pause    = m_client->get< pause::PauseScreen >( );
 		settings::SettingsScreen& settings = m_client->settings( ).m_settings;
 
 		// only the main menu's document: the menu stays open for itself, or its frame check would
@@ -121,7 +122,7 @@ namespace p2sr {
 
 		// the pause menu, which closes itself again if the game was resumed meanwhile.
 		if( m_reopen_pause )
-			m_client->menus( ).m_pause.open( );
+			m_client->get< pause::PauseScreen >( ).open( );
 
 		// Settings.
 		if( m_reopen_settings )

@@ -36,11 +36,6 @@ namespace p2sr::tests {
 			int  m_asked{ };
 		};
 
-		// keeps the reason a fix gives for not installing.
-		void keep_reason( void* context, const char* reason ) {
-			*static_cast< std::string* >( context ) = reason;
-		}
-
 		bool screen_open( void* context ) {
 			// counts the asking.
 			auto* screens = static_cast< screens_t* >( context );
@@ -204,11 +199,12 @@ namespace p2sr::tests {
 
 			// wrap them.
 			Events      events;
-			std::string why;
 			HideCmPopup popup;
-			const auto  no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
-			if( !popup.install( { &events, no_cvar, &keep_reason, nullptr, &why } ) || !popup.hook( engine_cvar ) ||
-			    !popup.hooked( ) || !why.empty( ) )
+			popup.use( { &events } );
+			popup.install( );
+			popup.switch_to( true );
+
+			if( popup.hook( engine_cvar ) || !popup.hooked( ) )
 				return false;
 
 			// with the row on, opening is dropped and closing goes through.
@@ -222,7 +218,7 @@ namespace p2sr::tests {
 			const bool closed = popup_cvar_t::m_open_calls == 1 && popup_cvar_t::m_show_calls == 1;
 
 			// with the row off everything goes through.
-			popup.set_enabled( false );
+			popup.switch_to( false );
 			open.m_fnCommandCallback( fake_command_t{ "leaderboard_open", "1" }.command( ) );
 			show.m_fnCommandCallback( fake_command_t{ "+leaderboard", "4" }.command( ) );
 			const bool off = popup_cvar_t::m_open_calls == 2 && popup_cvar_t::m_show_calls == 2;
@@ -248,18 +244,16 @@ namespace p2sr::tests {
 			show.m_fnCommandCallback = reinterpret_cast< sdk::ConCommand::FnCommandCallback_t >(
 			    reinterpret_cast< std::uintptr_t >( popup_cvar_t::m_not_code ) );
 			Events      events;
-			std::string why;
 			HideCmPopup popup;
+			popup.use( { &events } );
+			popup.install( );
 
 			// it wraps neither and says why.
-			const auto none    = []( void* ) -> sdk::ICvar* { return nullptr; };
-			const bool refused = popup.install( { &events, none, &keep_reason, nullptr, &why } ) &&
-			                     !popup.hook( engine_cvar ) && !popup.hooked( ) && !why.empty( ) &&
+			const bool refused = popup.hook( engine_cvar ) && !popup.hooked( ) &&
 			                     popup_cvar_t::m_open_command.m_fnCommandCallback == &popup_cvar_t::open;
 
 			// so does a missing ICvar.
-			why.clear( );
-			const bool no_cvar       = !popup.hook( nullptr ) && !why.empty( );
+			const bool no_cvar       = popup.hook( nullptr ) != nullptr;
 			show.m_fnCommandCallback = &popup_cvar_t::show;
 			popup.remove( );
 
@@ -292,17 +286,17 @@ namespace p2sr::tests {
 			using cheat_session_t = void( sdk::bf_read* );
 			const function_address_t< cheat_session_t > found{ { Address{ page }, 6, {} } };
 
-			std::string why;
-			const auto  no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
 			{
 				Events      events;
 				HideCmPopup popup;
+				popup.use( { &events } );
+				popup.install( );
+				popup.switch_to( true );
 
-				if( popup.install( { &events, no_cvar, &keep_reason, &keep_reason, &why } ) &&
-				    popup.hook_cheat_session( found ) && popup.cheat_session_hooked( ) && why.empty( ) ) {
+				if( !popup.hook_cheat_session( found ) && popup.cheat_session_hooked( ) ) {
 					handler( &calls );
 					const bool dropped = calls == 0;
-					popup.set_enabled( false );
+					popup.switch_to( false );
 					handler( &calls );
 					const bool off = calls == 1;
 					popup.remove( );
@@ -313,9 +307,8 @@ namespace p2sr::tests {
 				}
 
 				// not found: told why, nothing patched.
-				why.clear( );
-				passed = passed && popup.install( { &events, no_cvar, &keep_reason, &keep_reason, &why } ) &&
-				         !popup.hook_cheat_session( { } ) && !why.empty( ) && !popup.cheat_session_hooked( );
+				popup.install( );
+				passed = passed && popup.hook_cheat_session( { } ) && !popup.cheat_session_hooked( );
 			}
 
 			os::free_pages( page, size );

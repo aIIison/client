@@ -126,6 +126,7 @@ namespace p2sr::tests {
 				sources.m_state   = &m_state;
 				sources.m_actions = actions;
 
+				m_screen.switch_to( true );
 				return m_screen.install( sources ) && m_screen.open( );
 			}
 

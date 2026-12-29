@@ -204,6 +204,8 @@ namespace p2sr::sandbox {
 		// then open it.
 		sources.m_run = member_callback< &SampleConsole::run >;
 
+		m_console.switch_to( true );
+
 		return m_console.install( sources ) && m_console.open( );
 	}
 

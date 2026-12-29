@@ -370,7 +370,7 @@ namespace p2sr::boards {
 			return true;
 
 		// say why it can't start.
-		if( !m_enabled || !m_installed || !m_sources.m_leaderboard )
+		if( !on( ) || !m_installed || !m_sources.m_leaderboard )
 			toast( "Switch the leaderboards on to import your times", toast_t::warning );
 		else if( !m_profile[ 0 ] )
 			toast( "Your times can be imported once the game knows your Steam ID", toast_t::warning );
@@ -382,7 +382,7 @@ namespace p2sr::boards {
 
 	bool Boards::start_import( ) {
 		Store*     store      = m_sources.m_store;
-		const bool boards_on  = m_installed && m_enabled && m_sources.m_leaderboard;
+		const bool boards_on  = m_installed && on( ) && m_sources.m_leaderboard;
 		const bool store_open = store && store->opened( );
 		if( !boards_on || !store_open || !m_profile[ 0 ] )
 			return false;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "local_maps.h"
 #include "steam_call.h"
 #include "steam_functions.h"
@@ -17,7 +18,7 @@
 namespace p2sr::workshop {
 	class WorkshopScreen;
 
-	class SteamLists {
+	class SteamLists : public SelfAdding< SteamLists, Component > {
 	public:
 		static constexpr std::int32_t page_size{ 50 };
 		static constexpr std::int32_t max_pages{ 100 };  // a longer list is one to search
@@ -28,14 +29,18 @@ namespace p2sr::workshop {
 		// after this long no answer comes any more.
 		static constexpr float answer_seconds{ 20.0f };
 
-		SteamLists( ) = default;
-		~SteamLists( );
-		SteamLists( const SteamLists& )            = delete;
-		SteamLists& operator=( const SteamLists& ) = delete;
+		SteamLists( );
+		~SteamLists( ) override;
+
+		void first_frame( ) override;
 
 		// the page hears the answers, and the maps on this PC their names. false when a function is missing: then Steam
 		// counts as out of reach.
-		bool install( WorkshopScreen& page, LocalMaps& here, const steam_functions_t& functions );
+		bool connect( WorkshopScreen& page, LocalMaps& here, const steam_functions_t& functions );
+
+		bool connected( ) const noexcept {
+			return m_page;
+		}
 
 		// -- what the page asks (page_sources_t) --
 

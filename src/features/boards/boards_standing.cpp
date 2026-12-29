@@ -5,7 +5,7 @@ namespace p2sr::boards {
 	// asked for once per profile_ttl, and answered from the cache within it and when offline.
 	const leaderboard::standing_t* Boards::standing( ) {
 		Leaderboard* source = m_sources.m_leaderboard;
-		if( !m_installed || !m_enabled || !source )
+		if( !m_installed || !on( ) || !source )
 			return nullptr;
 
 		const bool fresh = m_standing_asked_at != 0 && now( ) - m_standing_asked_at < Leaderboard::profile_ttl;
@@ -28,7 +28,7 @@ namespace p2sr::boards {
 	}
 
 	bool Boards::standing_pending( ) const {
-		return m_enabled && !m_standing_known && m_standing_request != invalid_board_request;
+		return on( ) && !m_standing_known && m_standing_request != invalid_board_request;
 	}
 
 	// a failure keeps what is known; so does an answer for a player who is no longer "you".

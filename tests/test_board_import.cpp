@@ -145,7 +145,11 @@ namespace p2sr::tests {
 				sources.m_import_interval_ms = 1;
 				sources.m_first_import       = true;
 
-				return m_boards.install( sources );
+				if( !m_boards.install( sources ) )
+					return false;
+
+				m_boards.switch_to( true );
+				return true;
 			}
 
 			bool import_over( ) const {
@@ -417,7 +421,7 @@ namespace p2sr::tests {
 			// switched off while it runs: cancelled, nothing written.
 			rig.m_network.m_coop_fails = false;
 			const bool started         = rig.m_boards.import_again( ) && rig.m_boards.board_import( ).running( );
-			rig.m_boards.set_enabled( false );
+			rig.m_boards.switch_to( false );
 			const bool cancelled = started && !rig.m_boards.board_import( ).running( ) &&
 			                       rig.m_boards.board_import( ).state( ) != boards::import_state_t::done &&
 			                       untouched( ) && !rig.m_boards.import_again( ) && unmarked( );

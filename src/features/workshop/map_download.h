@@ -1,5 +1,7 @@
 #pragma once
 
+#include "component.h"
+#include "config.h"
 #include "events.h"
 #include "job_queue.h"
 #include "own_files.h"
@@ -32,7 +34,7 @@ namespace p2sr::workshop {
 	// fetches one map the player picked into the client's own folder. Steam downloads it into its own first, which tells
 	// how far it is, and then writes its copy to ours: the game's memory never holds it. a worker does the rest, the map's
 	// picture too. nothing runs per frame while nothing downloads. game thread only.
-	class MapDownload {
+	class MapDownload : public SelfAdding< MapDownload, Component > {
 	public:
 		// how often Steam is asked how far it is.
 		static constexpr float look_seconds{ 0.25f };
@@ -55,17 +57,18 @@ namespace p2sr::workshop {
 			void* m_context{ };
 		};
 
-		MapDownload( ) = default;
-		~MapDownload( );
-		MapDownload( const MapDownload& )            = delete;
-		MapDownload& operator=( const MapDownload& ) = delete;
+		MapDownload( );
+		~MapDownload( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
+		void remove( ) override;
 
 		// what an earlier session left half done is deleted.
 		void install( const sources_t& sources );
 
 		// false when a function is missing: then nothing downloads.
 		bool connect( const download_functions_t& steam );
-		void remove( );
 
 		// for the maps' pictures; tests replace it. null: os::http_get.
 		void set_picture_transport( Pictures::transport_fn_t transport, void* context ) noexcept {
@@ -130,6 +133,11 @@ namespace p2sr::workshop {
 
 		sdk::ISteamRemoteStorage* storage( ) const;
 
+		// what the client gives it (map_download_client.cpp): the size limit, a row in Settings, and the folder.
+		std::uint64_t limit( ) const;
+		bool          use_folder( );
+
+		setting_id_t             m_limit{ invalid_setting };
 		sources_t                m_sources;
 		download_functions_t     m_steam;
 		SteamCall< result_t >    m_call;

@@ -2,17 +2,17 @@
 
 #include "callback.h"
 #include "console.h"
+#include "console/console.h"
 #include "demos_part.h"
 #include "events.h"
-#include "feature_table.h"
 #include "game_modules.h"
 #include "game_profile.h"
 #include "game_state.h"
 #include "import_part.h"
 #include "latency/frame_limiter.h"
 #include "loading_part.h"
-#include "menus_part.h"
 #include "part_callbacks.h"
+#include "pause_takeover.h"
 #include "run/run_mode.h"
 #include "run_part.h"
 #include "settings_part.h"
@@ -139,25 +139,7 @@ namespace p2sr {
 
 	// -- the front-end trims --
 
-	void GamePart::install_stock_menu( ) {
-		const bool installed = m_hide_stock_menu.install( m_client->events( ), m_client->menus( ).m_pause_takeover );
-		m_client->require( feature_t::hide_stock_menu, installed, "hide_stock_menu couldn't start" );
-	}
-
 	void GamePart::install_front_end( ) {
-		// the game's own challenge mode stats popups never show. found out on the game thread: without the
-		// commands the row goes off, and p2sr_status says why.
-		HideCmPopup::sources_t popup_sources{ };
-
-		popup_sources.m_events  = &m_client->events( );
-		popup_sources.m_context = m_client;
-		popup_sources.m_cvar    = engine_callback< &EngineBridge::cvar >;
-		popup_sources.m_failed  = &Client::row_failed< feature_t::hide_cm_popup >;
-		popup_sources.m_problem = game_callback< &GamePart::popup_problem >;
-
-		m_client->require( feature_t::hide_cm_popup, m_hide_cm_popup.install( popup_sources ),
-		                   "hide_cm_popup couldn't start" );
-
 		// a `map` from a challenge mode session runs as `disconnect; map`.
 		MapFromChallenge::sources_t map_sources{ };
 
@@ -200,12 +182,6 @@ namespace p2sr {
 		    "menu cursor couldn't start" );
 	}
 
-	// without the cheated-run popup's handler the row still keeps the other popups closed; p2sr_status says which one
-	// stays.
-	void GamePart::popup_problem( const char* why ) {
-		m_client->require( false, ( std::string{ "hide_cm_popup: " } + why ).c_str( ) );
-	}
-
 	void GamePart::map_command_failed( const char* why ) {
 		m_client->require( false, ( std::string{ "map from challenge mode: " } + why ).c_str( ) );
 	}
@@ -222,13 +198,25 @@ namespace p2sr {
 		m_client->require( false, why );
 	}
 
+	std::string GamePart::ui_problem( const char* document ) const {
+		// can the UI draw at all?
+		if( !m_render.installed( ) )
+			return "the UI can't draw";
+
+		// is its document next to the core?
+		std::error_code             error;
+		const std::filesystem::path path = std::filesystem::u8path( m_client->ui_folder( ) ) / document;
+
+		return std::filesystem::is_regular_file( path, error ) ? "" : std::string{ "ui/" } + document + " is missing";
+	}
+
 	bool GamePart::cursor_wanted( ) const {
 		if( !UiBackend::instance( ).wants_input( ) )
 			return false;
 
 		// a load keeps the game's cursor, unless there is something to click: its Leave button, or the console over it.
 		const loading::LoadingScreen& loading = m_client->loading( ).m_loading;
-		const bool                    clicks  = loading.can_leave( ) || m_client->menus( ).m_console.over_loading( );
+		const bool                    clicks  = loading.can_leave( ) || m_client->get< console::Console >( ).over_loading( );
 		if( loading.covering( ) && !clicks )
 			return false;
 

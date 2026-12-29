@@ -11,10 +11,8 @@
 #include "fullgame_menu_view.h"
 #include "fullgame/run_demos.h"
 #include "fullgame/speedrun_boards.h"
+#include "menus/screen.h"
 #include "store.h"
-#include "ui.h"
-#include "ui_bind.h"
-#include "menus/screen_shared.h"
 
 #include <array>
 #include <atomic>
@@ -102,17 +100,13 @@ namespace p2sr::fullgame {
 		bool m_can_practise_partner;
 	};
 
-	class FullgameScreen {
+	class FullgameScreen : public Screen< FullgameScreen > {
 	public:
-		static constexpr const char* screen_id  = "fullgame";
-		static constexpr const char* model_name = "fullgame_menu";
-		static constexpr const char* document   = "screens/fullgame_menu/fullgame_menu.rml";
+		static constexpr const char* screen_id = "fullgame_menu";
 
 		struct sources_t {
-			Ui*     m_ui;
 			Store*  m_store;   // may be null: no PB or sum of best
 			Config* m_config;  // the category and start (the fullgame timer's settings); may be null: the defaults
-			Events* m_events;  // may be null: it never closes by itself
 
 			const char* m_saves;      // the game's save folder; null or empty: no Continue
 			const char* m_run_saves;  // the bundled run saves' folder; null or empty: no save starts
@@ -131,29 +125,17 @@ namespace p2sr::fullgame {
 			std::string ( *m_game_root )( ){ };
 		};
 
-		FullgameScreen( ) = default;
-		~FullgameScreen( );
-		FullgameScreen( const FullgameScreen& )            = delete;
-		FullgameScreen& operator=( const FullgameScreen& ) = delete;
+		FullgameScreen( );
+		~FullgameScreen( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
+		void remove( ) override;
 
 		bool install( const sources_t& sources );
-		void remove( );
 
-		// off: it doesn't open, and closes at its next frame if it is up.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
+		// an open one reads the saves again.
 		bool open( );
-
-		// a download going stops too: what it fetched isn't played once the player has left.
-		void close( );
-
-		bool showing( ) const noexcept {
-			return m_open;
-		}
-
-		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Left/Right the group, Up/Down the category, Enter Play, P Practice, C Continue, B the board,
 		// R the partner screen, Tab the next start the client has (while the start choice shows), Page Up/Down a run,
@@ -184,6 +166,13 @@ namespace p2sr::fullgame {
 		bool play( );
 		bool practice( );
 		bool resume( );
+
+		// a run from a map, from one of the client's run saves or as Solo Co-op, once the pre-run check lets it go.
+		bool play_fullgame( const char* map, bool practice );
+		bool play_run_save( const char* save, bool practice );
+		bool play_coop_fullgame( const char* map, const char* category, bool practice );
+		bool play_solo_coop( const char* map, bool practice );
+		bool continue_fullgame( const char* save );
 
 		// the selected category's attempt stats, on the card's runs page; they follow the selection while it
 		// shows.
@@ -273,13 +262,19 @@ namespace p2sr::fullgame {
 	private:
 		// fullgame_screen_board.cpp: the category's board, its rows and their runs.
 
-		bool bind_model( );
+		void bind_values( model_binder_t& bind ) override;
 		void bind_board( model_binder_t& bind );
 		void bind_events( model_binder_t& bind );
 		void bind_runs( model_binder_t& bind );
 
-		// closes the screen when a map runs or it is switched off, and publishes what came in.
-		void on_frame( const frame_event_t& event );
+		void prepare( bool again ) override;
+		void read_saves( );
+
+		// closes the screen when a map runs, and publishes what came in.
+		void frame( const frame_event_t& event ) override;
+
+		// a download going stops too: what it fetched isn't played once the player has left.
+		void closing( ) override;
 
 		// -- the fullgame timer's settings, so both always agree --
 
@@ -302,11 +297,22 @@ namespace p2sr::fullgame {
 		// the store's id of the selected run; 0 for none.
 		std::int64_t selected_id( ) const noexcept;
 
-		void publish( );
 		void notice( const char* text );
 
 		// starts the category's run as its start plan says; false, with a notice, when it can't.
 		bool launch( bool practice );
+
+		// -- what it does with the client (fullgame_screen_client.cpp) --
+
+		fullgame_actions_t client_actions( ) const;
+		void               on_finish( const timer_finish_event_t& event );
+
+		// what the pre-run check lets go.
+		bool start_run( const char* map, const char* );
+		bool start_run_save( const char* save, const char* );
+		bool start_coop_run( const char* map, const char* category );
+		bool start_solo_coop_run( const char* map, const char* );
+		bool load_save( const char* save, const char* );
 
 		// the keys of the runs list and its question; false for any other key.
 		bool run_key( std::int32_t key );
@@ -360,17 +366,11 @@ namespace p2sr::fullgame {
 		bool          watched_run( watched_t& run );
 		void          watch_back( );
 
-		std::atomic_bool m_enabled{ true };
-
 		sources_t   m_sources{ };
 		std::string m_saves;
 		std::string m_run_saves;
 		std::string m_user_data;
 		std::string m_user_agent;
-
-		ui_model_t m_model{ invalid_model };
-		bool       m_open{ };
-		bool       m_installed{ };
 
 		// the saves there were when it opened.
 		save_t        m_save{ };
@@ -378,8 +378,7 @@ namespace p2sr::fullgame {
 
 		// bound values.
 		menu_view_t         m_view{ };
-		attempts::StatsView m_stats;  // read only while the runs page shows
-		screen_badge_t      m_badge;
+		attempts::StatsView m_stats;     // read only while the runs page shows
 		ChamberBackdrop     m_backdrop;  // the picture of the selected category's chapter
 
 		// the finished runs as bound, and the store's revision the card was built from.

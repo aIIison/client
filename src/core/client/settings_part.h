@@ -38,8 +38,6 @@ namespace p2sr {
 		void install_row_menu( );
 		void install_custom_actions( );
 		void follow_places( );
-		void install_screen( );
-		void add_import_row( );
 		void install_menu_sounds( );
 		void install_about( );
 		void install_preload( );
@@ -174,10 +172,6 @@ namespace p2sr {
 		bool add_switch_rows( );
 		bool add_slot_rows( );
 		bool add_tool_row( settings::row_tool_t tool );
-
-		// Run mode: Switch to Practice on each page with practice-only rows.
-
-		void import_board_times( std::int32_t );
 
 		void toggle_noclip( std::int32_t );
 		void toggle_timescale( std::int32_t );

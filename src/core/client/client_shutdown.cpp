@@ -7,7 +7,6 @@
 #include "game_modules.h"
 #include "game_part.h"
 #include "hud_part.h"
-#include "import_part.h"
 #include "loading_part.h"
 #include "menus_part.h"
 #include "mods_part.h"
@@ -74,15 +73,7 @@ namespace p2sr {
 		// the badge goes to the HUD and the menu, so it goes before them.
 		run( ).m_run_mode.remove( );
 
-		// every badge stops opening the pre-run check before it goes.
-		g_badge_click = { };
-		menus( ).m_preflight.remove( );
-
-		// the LiveSplit import's screen and row go before the settings and the UI; a write it queued lands when
-		// the store closes.
-		imports( ).m_livesplit_import.remove( );
-
-		// the Split triggers page sits in Settings' navigation too.
+		// the Split triggers page sits in Settings' navigation.
 		tools( ).m_triggers_page.remove( );
 		hud( ).m_crosshair.remove( );
 
@@ -129,8 +120,6 @@ namespace p2sr {
 		loading( ).m_load_hooks.remove( );
 		loading( ).m_loading.remove( );
 		loading( ).m_switching.remove( );
-		game( ).m_hide_stock_menu.remove( );
-		game( ).m_hide_cm_popup.remove( );
 		game( ).m_map_from_challenge.remove( );
 		game( ).m_demo_from_map.remove( );
 		game( ).m_noclip_guard.remove( );
@@ -138,24 +127,9 @@ namespace p2sr {
 		// it only listens to frames; the UI it asks stays until the end.
 		game( ).m_menu_cursor.remove( );
 
-		// the takeover opens the pause menu, so its detour goes first; the pause menu opens the settings screen
-		// and restarts through restart.
-		menus( ).m_pause_takeover.remove( );
-		menus( ).m_session_panel.remove( );
-		menus( ).m_pause.remove( );
-
 		// the chat's takeover hands lines and binds to the chat, so it goes first.
 		coop( ).m_chat_takeover.remove( );
 		coop( ).m_chat.remove( );
-
-		// the takeover opens the console, so its hooks go first; the console's key reaches it through the UI
-		// backend, which stops calling it here.
-		menus( ).m_console_takeover.remove( );
-
-		if( UiBackend::alive( ) )
-			UiBackend::instance( ).set_shortcut_listener( nullptr, nullptr );
-
-		menus( ).m_console.remove( );
 
 		// the host swap acts through the match lobby and the link, so it stops hearing frames and lines first.
 		m_events.remove_listener< frame_event_t >( coop_callback< &CoopPart::host_swap_frame >, this );
@@ -181,38 +155,16 @@ namespace p2sr {
 	}
 
 	void Client::remove_menus( ) {
-		// the menu and the HUD read the timer and the triggers split it, so the timer goes last of them, before
-		// the store it records into. the browser reads the session stats and the store, and the menu opens it.
-		menus( ).m_workshop_finish.remove( );
-		menus( ).m_cm_finish.remove( );
-		menus( ).m_cm.remove( );
-
-		// the browser's watch flow opens it again, and the controls run engine commands, so both go with the
-		// browser.
-		demos( ).m_cm_watch.remove( );
-		demos( ).m_playback.remove( );
-		menus( ).m_partner_screen.remove( );
-		menus( ).m_fullgame_menu.remove( );
-		menus( ).m_practice.remove( );
-		menus( ).m_workshop_page.remove( );
-		menus( ).m_workshop_details.remove( );
-		menus( ).m_workshop_download.remove( );
-		menus( ).m_workshop_here.remove( );
-
-		// the Demos screen deletes through Demos (removed above); a Delete after that just fails, since it needs
-		// Demos' worker.
-		demos( ).m_demos_screen.remove( );
-		m_components->remove( stage_t::menus );
-		menus( ).m_menu.remove( );
-		menus( ).m_player_card.remove( );
-
-		// the boards after the screens that ask them; the leaderboard's worker stops before the store its cache
-		// writes into.
-		menus( ).m_boards.remove( );
+		// the leaderboard's worker stops first: it writes into the store, and works for the boards and submitting.
 		menus( ).m_leaderboard.remove( );
 
-		// its work ran on that worker.
-		menus( ).m_board_submit.remove( );
+		// the menus and the HUD read the timer, so it goes last of them, before the store it records into.
+		m_components->remove( stage_t::menus );
+		m_components->remove( stage_t::settings );
+
+		// the watch flow opens the browser again, and the controls run engine commands.
+		demos( ).m_cm_watch.remove( );
+		demos( ).m_playback.remove( );
 
 		// the HUD layout editor edits the HUD's registry.
 		hud( ).m_hud_editor.remove( );

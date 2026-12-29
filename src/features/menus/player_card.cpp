@@ -29,6 +29,9 @@ namespace p2sr::menu {
 		constexpr const char* change_name{ "Change name" };
 	}
 
+	PlayerCard::PlayerCard( ) : SelfAdding{ "player_card", stage_t::menus } {
+	}
+
 	PlayerCard::~PlayerCard( ) {
 		remove( );
 	}

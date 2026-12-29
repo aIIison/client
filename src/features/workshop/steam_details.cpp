@@ -8,7 +8,18 @@
 #include <utility>
 
 namespace p2sr::workshop {
-	void SteamDetails::install( WorkshopScreen& page, SteamLists& lists, const steam_functions_t& functions ) {
+	SteamDetails::SteamDetails( ) : SelfAdding{ "workshop_details", stage_t::menus } {
+		after< SteamLists >( );
+	}
+
+	void SteamDetails::first_frame( ) {
+		SteamLists& lists = get< SteamLists >( );
+
+		if( lists.connected( ) )
+			connect( get< WorkshopScreen >( ), lists, find_steam_functions( ) );
+	}
+
+	void SteamDetails::connect( WorkshopScreen& page, SteamLists& lists, const steam_functions_t& functions ) {
 		stop( );
 		m_steam   = functions;
 		m_page    = &page;

@@ -1,7 +1,9 @@
 #include "board_submit.h"
 
 #include "board_maps.h"
+#include "boards/boards.h"
 #include "callback.h"
+#include "challenge_mode/cm_finish_screen.h"
 #include "clock.h"
 #include "cm_maps.h"
 #include "display_format.h"
@@ -48,6 +50,13 @@ namespace p2sr::board_submit {
 		}
 	}
 
+	BoardSubmit::BoardSubmit( ) : SelfAdding{ "board_submit", stage_t::menus } {
+		needs< boards::Boards >( );
+
+		// the panel is open by the time it says what became of the run.
+		after< cm::CmFinishScreen >( );
+	}
+
 	BoardSubmit::~BoardSubmit( ) {
 		remove( );
 	}
@@ -68,7 +77,7 @@ namespace p2sr::board_submit {
 
 		// the first frame asks for the files: only then is the game's folder known.
 		m_installed = true;
-		listen( true );
+		hear_frames( true );
 
 		return m_listening;
 	}
@@ -91,7 +100,7 @@ namespace p2sr::board_submit {
 	}
 
 	void BoardSubmit::remove( ) {
-		listen( false );
+		hear_frames( false );
 		m_installed = false;
 
 		std::uint32_t left{ };
@@ -254,10 +263,10 @@ namespace p2sr::board_submit {
 		if( starts && !m_sources.m_leaderboard->run_task( &work, this ) )
 			m_working = false;
 
-		listen( true );
+		hear_frames( true );
 	}
 
-	void BoardSubmit::listen( bool on ) {
+	void BoardSubmit::hear_frames( bool on ) {
 		if( on == m_listening || !m_sources.m_events )
 			return;
 
@@ -310,7 +319,7 @@ namespace p2sr::board_submit {
 
 		// with nothing to wait for, no frame comes here any more.
 		if( !m_working && !m_has_news && !next_try )
-			listen( false );
+			hear_frames( false );
 	}
 
 	// what the worker told since.

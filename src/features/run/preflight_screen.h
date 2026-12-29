@@ -3,10 +3,8 @@
 #include "callback.h"
 #include "events.h"
 #include "game_state.h"
+#include "menus/screen.h"
 #include "run/preflight.h"
-#include "menus/screen_shared.h"
-#include "ui.h"
-#include "ui_bind.h"
 
 #include <array>
 #include <cstddef>
@@ -56,39 +54,27 @@ namespace p2sr::preflight {
 		bool m_run_goes_on{ };
 	};
 
-	class PreflightScreen {
+	class PreflightScreen : public Screen< PreflightScreen > {
 	public:
-		static constexpr const char* screen_id  = "preflight";
-		static constexpr const char* model_name = "preflight";
-		static constexpr const char* document   = "screens/preflight/preflight.rml";
-
 		struct sources_t {
-			Ui*                 m_ui;
-			Events*             m_events;  // null: it never closes by itself
-			const game_state_t* m_state;   // whether a map runs when it opens; null: none does
+			const game_state_t* m_state;  // whether a map runs when it opens; null: none does
 			preflight_actions_t m_actions;
 		};
 
-		PreflightScreen( ) = default;
-		~PreflightScreen( );
-		PreflightScreen( const PreflightScreen& )            = delete;
-		PreflightScreen& operator=( const PreflightScreen& ) = delete;
+		PreflightScreen( );
+		~PreflightScreen( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
+		void remove( ) override;
 
 		bool install( const sources_t& sources );
-		void remove( );
 
-		bool installed( ) const noexcept {
-			return m_installed;
-		}
+		// what the client gives it (preflight_client.cpp), also for a test with nothing to draw on.
+		sources_t client_sources( ) const;
 
-		// reads the setup and shows it; true when it is up.
+		// reads the setup and shows it; true when it is up. closing it drops a held start (Cancel).
 		bool open( );
-
-		// closes it; a held start is dropped (Cancel).
-		void close( );
-		bool showing( ) const noexcept {
-			return m_open;
-		}
 
 		// the badge changed: read again while open.
 		void refresh( );
@@ -102,6 +88,9 @@ namespace p2sr::preflight {
 		// true when it ran and started, or is held.
 		bool start( const start_t& start );
 
+		// the same for a start of the client's: run gets the client, target and extra.
+		bool start_checked( decltype( start_t::m_run ) run, const char* target, const char* extra = nullptr );
+
 		// Play anyway: the held start runs, and its problems are the set the
 		// player accepted. false when none is held or it didn't start.
 		bool play( );
@@ -114,7 +103,7 @@ namespace p2sr::preflight {
 		// the check paused the game for a held start (the pause takeover
 		// keeps its menu closed meanwhile).
 		bool holding_game( ) const noexcept {
-			return m_open && m_paused_game;
+			return showing( ) && m_paused_game;
 		}
 
 		// keyboard: Up/Down move through the lines with a fix (and Play
@@ -147,8 +136,14 @@ namespace p2sr::preflight {
 		void print( print_fn_t print, void* context );
 
 	private:
+		void bind_values( model_binder_t& bind ) override;
+		void prepare( bool again ) override;
+		void frame( const frame_event_t& event ) override;
+		void closing( ) override;
+
 		// the setup's lines; run_goes_on is the start's they are read for.
 		void read( bool run_goes_on = false );
+		void read_again( );
 		void publish( );
 		void move_focus( std::int32_t step );
 		void focus_line( std::int32_t index );
@@ -159,18 +154,24 @@ namespace p2sr::preflight {
 		// puts the check in front of a start, the game paused under it; false when it can't show.
 		bool hold( const start_t& start );
 		void keep( const start_t& start );
-		void release( );
 		bool map_running( ) const noexcept;
 
-		void on_frame( const frame_event_t& event );
+		// what it does with the client (preflight_client.cpp).
+		void read_setup( setup_t& setup );
+		void read_mods( setup_t& setup ) const;
+		void read_modpacks( setup_t& setup ) const;
+		bool apply_fix( fix_t fix, feature_t feature );
+		bool switch_mods_off( );
+		bool switch_modpacks_off( );
+		bool set_game_variable( const char* name, float value );
 
-		sources_t  m_sources{ };
-		ui_model_t m_model{ invalid_model };
-		bool       m_installed{ };
-		bool       m_open{ };
-		bool       m_in_map{ };       // a map ran when it opened
-		bool       m_pause_seen{ };   // the game was paused under it
-		bool       m_paused_game{ };  // m_pause paused it for a held start
+		// by the pause menu or a workshop map's panel, which a cancelled start goes back to.
+		bool paused_below( ) const;
+
+		sources_t m_sources{ };
+		bool      m_in_map{ };       // a map ran when it opened
+		bool      m_pause_seen{ };   // the game was paused under it
+		bool      m_paused_game{ };  // m_pause paused it for a held start
 
 		// the held start, its words copied, and the set of problems
 		// last played anyway this session.
@@ -190,7 +191,6 @@ namespace p2sr::preflight {
 		std::size_t                     m_counting_count{ };
 		std::array< line_t, max_lines > m_unverified{ };
 		std::size_t                     m_unverified_count{ };
-		screen_badge_t                  m_badge;
 		bool                            m_clear{ true };  // nothing to fix: Run is legal
 		std::int32_t                    m_focus{ -1 };
 	};

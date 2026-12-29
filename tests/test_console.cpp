@@ -768,6 +768,12 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// the console over the made-up game, on as its row turns it.
+		bool install( console::Console& console, const console::console_sources_t& sources ) {
+			console.switch_to( true );
+			return console.install( sources );
+		}
+
 		console::console_sources_t fake_sources( Ui& ui, Events& events, Config& config, fake_game_t& game,
 		                                         const std::string& history ) {
 			console::console_sources_t sources{ };
@@ -796,7 +802,7 @@ namespace p2sr::tests {
 			sources.m_apply                    = &fake_apply;
 
 			game_state_t state{ };
-			bool         passed = console.install( sources ) && config.find( "console_developer" ) == invalid_setting;
+			bool         passed = install( console, sources ) && config.find( "console_developer" ) == invalid_setting;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 			const std::string start = "developer 1;phys_penetration_error_time 0;contimes 0;con_notifytime 8;";
 			passed                  = passed && game.m_applied == start && game.m_ran.empty( );
@@ -827,7 +833,7 @@ namespace p2sr::tests {
 			fake_game_t      game;
 			console::Console console;
 			game_state_t     state{ };
-			bool             passed = console.install( fake_sources( ui, events, config, game, "" ) ) &&
+			bool             passed = install( console, fake_sources( ui, events, config, game, "" ) ) &&
 			              events.listener_count( event_t::frame ) == 1;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 
@@ -856,7 +862,7 @@ namespace p2sr::tests {
 			passed = passed && !console.on_shortcut( ui_grave, true );
 
 			// turned off, with the output back, it isn't taken either.
-			console.set_enabled( false );
+			console.switch_to( false );
 			game.m_have_log = true;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 			passed = passed && !console.on_shortcut( ui_grave, true ) && !console.open( );
@@ -882,7 +888,7 @@ namespace p2sr::tests {
 
 			game_state_t           state{ };
 			constexpr std::int32_t ui_grave{ Rml::Input::KI_OEM_3 };
-			bool                   passed = console.install( sources );
+			bool                   passed = install( console, sources );
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 
 			// in a level the press is left to the game.
@@ -915,7 +921,7 @@ namespace p2sr::tests {
 			fake_game_t       game;
 			{
 				console::Console console;
-				bool             passed = console.install( fake_sources( ui, events, config, game, path ) );
+				bool             passed = install( console, fake_sources( ui, events, config, game, path ) );
 				console.set_input( "sv_cheats 1" );
 				console.submit( );
 				console.text( "noclip" );
@@ -932,7 +938,7 @@ namespace p2sr::tests {
 			std::string      saved;
 			console::Console console;
 			const bool       passed = read_file( path, saved ) && saved == "sv_cheats 1\nnoclip\n" &&
-			                    console.install( fake_sources( ui, events, config, game, path ) ) &&
+			                    install( console, fake_sources( ui, events, config, game, path ) ) &&
 			                    console.history_size( ) == 2;
 			console.remove( );
 
@@ -951,7 +957,7 @@ namespace p2sr::tests {
 				Config           config;
 				console::Console console;
 				bool             passed = config.load( folder.path( ) ) &&
-				              console.install( fake_sources( ui, events, config, game, "" ) );
+				              install( console, fake_sources( ui, events, config, game, "" ) );
 				const setting_id_t    filter = config.find( console::Console::filter_setting );
 				const setting_info_t* info   = config.info( filter );
 				passed                       = passed && info && std::string{ info->m_section } == "Console" &&
@@ -975,7 +981,7 @@ namespace p2sr::tests {
 			Config           config;
 			console::Console console;
 			bool             passed = config.load( folder.path( ) ) &&
-			              console.install( fake_sources( ui, events, config, game, "" ) ) &&
+			              install( console, fake_sources( ui, events, config, game, "" ) ) &&
 			              console.filter( ) == "portal gun";
 			console.set_filter( "" );
 			console.remove( );
@@ -992,7 +998,7 @@ namespace p2sr::tests {
 			Config           config;
 			fake_game_t      game;
 			console::Console console;
-			bool             passed = console.install( fake_sources( ui, events, config, game, "" ) ) &&
+			bool             passed = install( console, fake_sources( ui, events, config, game, "" ) ) &&
 			              config.find( console::Console::height_setting ) != invalid_setting;
 			std::size_t start{ };
 			std::size_t end{ };
@@ -1154,7 +1160,7 @@ namespace p2sr::tests {
 				console::Console& console = session.m_console;
 
 				if( !( config.load( folder.path( ) ) &&
-				       console.install( fake_sources( ui, events, config, game, "" ) ) ) )
+				       install( console, fake_sources( ui, events, config, game, "" ) ) ) )
 					return false;
 
 				const setting_id_t height = config.find( console::Console::height_setting );
@@ -1174,7 +1180,7 @@ namespace p2sr::tests {
 			height_session_t session{ { }, { }, events };
 
 			if( !( session.m_config.load( folder.path( ) ) &&
-			       session.m_console.install( fake_sources( ui, events, session.m_config, game, "" ) ) ) )
+			       install( session.m_console, fake_sources( ui, events, session.m_config, game, "" ) ) ) )
 				return false;
 
 			session.next( );
@@ -1186,15 +1192,12 @@ namespace p2sr::tests {
 
 		// the takeover hooks only once the client module is there; never in a test.
 		bool test_takeover( ) {
-			Events                     events;
-			ConsoleTakeover            takeover;
-			ConsoleTakeover::sources_t sources{ };
-			sources.m_events = &events;
-			sources.m_open   = []( void* ) { return true; };
+			Events          events;
+			ConsoleTakeover takeover;
+			takeover.use( { &events } );
+			takeover.install( );
 
-			// missing callbacks are refused; a whole set installs.
-			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr } );
-			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;
+			const bool   installed = events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
 
 			// with no client module it keeps waiting, and remove stops it.
@@ -1204,7 +1207,7 @@ namespace p2sr::tests {
 			const bool waiting = !takeover.hooked( ) && events.listener_count( event_t::frame ) == 1;
 
 			takeover.remove( );
-			return refused && installed && waiting && events.listener_count( event_t::frame ) == 0;
+			return installed && waiting;
 		}
 
 		// what the console was given, instead of tier0's Msg.

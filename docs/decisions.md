@@ -117,7 +117,7 @@ imports' rows in Settings stay. It opens over the main menu once its parts are t
 a scripted test; who was shown the card isn't asked again. *Settings > Import* opens it again. A line gets a tick by
 itself when it is done, and the SAR line shows only when a setup is found. The auto-submit line links the account and
 turns the row for submitting on, so it is all set up for the day the boards approve the client; until then nothing is
-sent, as with the entry below (`src/features/menus/runner_checklist.h`, `src/core/client/menus_checklist.cpp`).
+sent, as with the entry below (`src/features/menus/runner_checklist.h`, `src/features/menus/checklist_lines.cpp`).
 [#2186](https://github.com/aIIison/client/issues/2186).
 
 ### 2026-12-29 · maintainer · Players can link their boards account; submitting runs waits for the verifiers

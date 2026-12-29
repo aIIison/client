@@ -1,38 +1,33 @@
 #include "console_takeover.h"
 
-#include "callback.h"
+#include "client.h"
 #include "console.h"
+#include "console/console.h"
 #include "frontend_interface.h"
 #include "game_modules.h"
+
+#include <string>
 
 namespace p2sr {
 
 	ConsoleTakeover* ConsoleTakeover::m_instance{ };
 
+	ConsoleTakeover::ConsoleTakeover( ) : SelfAdding{ "console_takeover", stage_t::menus } {
+		needs< console::Console >( );
+	}
+
 	ConsoleTakeover::~ConsoleTakeover( ) {
 		remove( );
 	}
 
-	bool ConsoleTakeover::install( const sources_t& sources ) {
-		if( m_instance && m_instance != this )
-			return false;
-
-		if( !sources.m_events || !sources.m_open )
-			return false;
-
-		remove( );
-
-		m_sources  = sources;
+	void ConsoleTakeover::install( ) {
 		m_frames   = 0;
 		m_instance = this;
 
-		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &ConsoleTakeover::on_frame >, this );
+		listen< &ConsoleTakeover::on_frame >( );
 	}
 
 	void ConsoleTakeover::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
 		// the hooks come out in the reverse order.
 		m_IsConsoleVisible.remove( );
 		m_HideConsole.remove( );
@@ -42,7 +37,6 @@ namespace p2sr {
 		if( m_instance == this )
 			m_instance = nullptr;
 
-		m_sources     = { };
 		m_engine_vgui = nullptr;
 	}
 
@@ -65,20 +59,21 @@ namespace p2sr {
 		return true;
 	}
 
-	void ConsoleTakeover::fail( const char* why ) {
-		console_print( "[p2sr] console: %s\n", why );
+	// the client's console still opens with its key; only a scripted showconsole may show the game's panel.
+	void ConsoleTakeover::hook_failed( const char* why ) {
+		const std::string problem = std::string{ "console: " } + why;
 
-		if( m_sources.m_failed )
-			m_sources.m_failed( m_sources.m_context, why );
+		console_print( "[p2sr] %s\n", problem.c_str( ) );
+		client( ).require( false, problem.c_str( ) );
 	}
 
 	bool ConsoleTakeover::take( ) const {
-		return m_enabled.load( std::memory_order_relaxed ) && m_sources.m_open &&
-		       m_sources.m_open( m_sources.m_context );
+		auto& console = get< console::Console >( );
+		return console.on( ) && console.open( );
 	}
 
 	bool ConsoleTakeover::holding( ) const {
-		return m_sources.m_holding && m_sources.m_hide && m_sources.m_holding( m_sources.m_context );
+		return get< console::Console >( ).holding_pause( );
 	}
 
 	// without these hooks toggleconsole leaves the client's console open, but its own close still ends the
@@ -99,8 +94,8 @@ namespace p2sr {
 		auto* const engine_vgui = frontend::find_interface< sdk::IEngineVGui >( sdk::engine( ) );
 		auto* const panel       = frontend::find_interface< sdk::IGameConsole >( sdk::client( ) );
 		if( !engine_vgui || !panel ) {
-			fail( "the engine's VEngineVGui001 or the client's GameConsole004 wasn't found; the game's own console "
-			      "stays" );
+			hook_failed( "the engine's VEngineVGui001 or the client's GameConsole004 wasn't found; the game's own console "
+			             "stays" );
 
 			return false;
 		}
@@ -110,7 +105,7 @@ namespace p2sr {
 		    !m_Activate.install< &Activate >( &panel->Activate, sdk::client( ) ) ) {
 			m_Activate.remove( );
 			m_ShowConsole.remove( );
-			fail(
+			hook_failed(
 			    "IEngineVGui::ShowConsole or IGameConsole::Activate couldn't be hooked; the game's own console stays" );
 
 			return false;
@@ -139,7 +134,7 @@ namespace p2sr {
 			return;
 
 		// it is loaded: hook it, and stop looking.
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &ConsoleTakeover::on_frame >, this );
+		events( ).remove_listeners( this );
 		hook( );
 	}
 
@@ -167,7 +162,7 @@ namespace p2sr {
 	void ConsoleTakeover::HideConsole( sdk::IEngineVGui* engine_vgui ) {
 		const ConsoleTakeover* takeover = m_instance;
 		if( takeover && takeover->holding( ) ) {
-			takeover->m_sources.m_hide( takeover->m_sources.m_context );
+			takeover->get< console::Console >( ).close_for_game( );
 			return;
 		}
 

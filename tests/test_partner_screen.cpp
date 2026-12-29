@@ -101,11 +101,7 @@ namespace p2sr::tests {
 			}
 
 			bool install( ) {
-				PartnerScreen::sources_t sources{ };
-				sources.m_ui     = &m_ui;
-				sources.m_events = &m_events;
-
-				actions_t& actions  = sources.m_actions;
+				actions_t actions{ };
 				actions.m_context   = this;
 				actions.m_state     = member_callback< &partner_menu_t::state >;
 				actions.m_level     = member_callback< &partner_menu_t::level >;
@@ -115,8 +111,9 @@ namespace p2sr::tests {
 				actions.m_start     = member_callback< &partner_menu_t::start >;
 				actions.m_robot     = member_callback< &partner_menu_t::robot >;
 				actions.m_set_robot = member_callback< &partner_menu_t::set_robot >;
+				m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
 
-				return m_screen.install( sources );
+				return m_screen.install( actions );
 			}
 
 			void frame( ) {

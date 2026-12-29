@@ -3,9 +3,9 @@
 #include "client/user_messages.h"
 #include "console_commands.h"
 #include "events.h"
+#include "feature.h"
 #include "typed_hook.h"
 
-#include <atomic>
 #include <cstdint>
 
 namespace p2sr {
@@ -13,40 +13,14 @@ namespace p2sr {
 	// hide_cm_popup: the game's own challenge mode popups never show (docs/re/frontend.md, "Challenge mode popups").
 	// the client module's commands that open them, `+leaderboard 4` and `leaderboard_open 1`, are wrapped, and the
 	// ChallengeModeCheatSession message's handler is detoured. the score isn't touched. game thread only.
-	class HideCmPopup {
+	class HideCmPopup : public Feature< HideCmPopup > {
 	public:
-		// why something couldn't go in, as one sentence.
-		using failed_fn_t = void ( * )( void* context, const char* why );
-
-		// the engine's console, or null while it can't be reached yet.
-		using cvar_fn_t = sdk::ICvar* (*)( void* context );
-
-		struct sources_t {
-			Events*   m_events;
-			cvar_fn_t m_cvar;
-
-			// the commands couldn't be wrapped, so the row does nothing. may be null.
-			failed_fn_t m_failed;
-
-			// only the popup after a run with cheats stays. may be null.
-			failed_fn_t m_problem;
-
-			void* m_context;
-		};
-
-		HideCmPopup( ) = default;
-		~HideCmPopup( );
-		HideCmPopup( const HideCmPopup& )            = delete;
-		HideCmPopup& operator=( const HideCmPopup& ) = delete;
+		HideCmPopup( );
+		~HideCmPopup( ) override;
 
 		// waits for the client module, then puts everything in once.
-		bool install( const sources_t& sources );
-		void remove( );
-
-		// off, the stock popups open again, from the next command on.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
+		void install( ) override;
+		void remove( ) override;
 
 		// both commands are wrapped.
 		bool hooked( ) const noexcept {
@@ -57,14 +31,13 @@ namespace p2sr {
 		// `+leaderboard`.
 		static bool drops_open( const sdk::CCommand& command ) noexcept;
 
-		// wraps both commands. false, having told m_failed why, when one is missing.
-		bool hook( sdk::ICvar* cvar );
+		// wraps both commands, or says why not; null once they are.
+		const char* hook( sdk::ICvar* cvar );
 
 		using cheat_session_t = void( sdk::bf_read* message );
 
-		// detours the ChallengeModeCheatSession handler. false, having told m_problem why, when it is null or can't be
-		// patched.
-		bool hook_cheat_session( const function_address_t< cheat_session_t >& handler );
+		// detours the ChallengeModeCheatSession handler, or says why not; null once it is.
+		const char* hook_cheat_session( const function_address_t< cheat_session_t >& handler );
 
 		// the cheated-run popup's handler is detoured.
 		bool cheat_session_hooked( ) const noexcept {
@@ -81,18 +54,12 @@ namespace p2sr {
 
 		void on_frame( const frame_event_t& event );
 
-		// says in the console and to the sources what couldn't go in.
-		void fail( const char* why );
-		void problem( const char* why );
-
 		// a wrapped command ran: drops it, or lets the game have it.
 		void run( const sdk::CCommand& command, const CommandWrap& wrap ) const;
 
-		sources_t        m_sources{ };
-		CommandWrap      m_open;  // leaderboard_open
-		CommandWrap      m_show;  // +leaderboard
-		std::uint32_t    m_frames{ };
-		std::atomic_bool m_enabled{ true };
+		CommandWrap   m_open;  // leaderboard_open
+		CommandWrap   m_show;  // +leaderboard
+		std::uint32_t m_frames{ };
 	};
 
 }

@@ -1,5 +1,6 @@
 #include "cm_screen.h"
 
+#include "boards/boards.h"
 #include "callback.h"
 #include "cm_bind.h"
 #include "find_or_add.h"
@@ -12,14 +13,16 @@
 // the challenge mode browser: opening it, its chamber table, and what its
 // buttons and keys do.
 namespace p2sr::cm {
+	CmScreen::CmScreen( ) : Screen{ screen_id } {
+		needs< menu::MenuScreen >( );
+		after< boards::Boards >( );
+	}
+
 	CmScreen::~CmScreen( ) {
 		remove( );
 	}
 
 	bool CmScreen::install( const sources_t& sources ) {
-		if( !sources.m_ui )
-			return false;
-
 		remove( );
 		m_sources   = sources;
 		m_can_watch = m_sources.m_actions.m_watch != nullptr;
@@ -40,27 +43,16 @@ namespace p2sr::cm {
 			                           setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 		}
 
-		// the mode picks which session the panel shows; the frame listener
-		// is added only while the browser is open.
-		if( Events* events = m_sources.m_events ) {
-			if( !events->add_listener< mode_changed_event_t >( member_callback< &CmScreen::on_mode_changed >, this ) )
-				return false;
-		}
+		// the mode picks which session the panel shows.
+		listen< &CmScreen::on_mode_changed >( );
 
-		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( "cm" );
-		if( m_model == invalid_model )
-			return false;
-
-		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
-		return m_installed;
+		Screen::install( );
+		return installed( );
 	}
 
-	bool CmScreen::bind_model( ) {
-		Ui&            ui = *m_sources.m_ui;
-		model_binder_t bind{ ui, m_model, this };
-		bind.also( m_badge.bind( ui, m_model ) );
-		bind.also( m_backdrop.bind( ui, m_model ) );
+	void CmScreen::bind_values( model_binder_t& bind ) {
+		bind_badge( bind );
+		bind.also( m_backdrop.bind( ui( ), model( ) ) );
 
 		// the list and its search.
 		bind.value( "subtitle", m_subtitle );
@@ -76,17 +68,16 @@ namespace p2sr::cm {
 
 		// the selected chamber's panel, and what only the browser shows with it.
 		ChamberPanel::sources_t panel{ };
-		panel.m_ui       = &ui;
+		panel.m_ui       = &ui( );
 		panel.m_store    = m_sources.m_store;
 		panel.m_config   = m_sources.m_config;
 		panel.m_attempts = m_sources.m_attempts;
 		panel.m_actions  = m_sources.m_actions;
-		bind.also( m_panel.bind( panel, m_model ) );
+		bind.also( m_panel.bind( panel, model( ) ) );
 		bind.value( "needs_partner", m_needs_partner );
 		bind.value( "can_watch", m_can_watch );
 
 		bind_events( bind );
-		return bind.m_bound;
 	}
 
 	void CmScreen::bind_events( model_binder_t& bind ) {
@@ -111,34 +102,30 @@ namespace p2sr::cm {
 	}
 
 	void CmScreen::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
-		}
+		Screen::remove( );
 
 		m_panel.unbind( );
-		m_model     = invalid_model;
-		m_open      = false;
-		m_installed = false;
-		m_built     = false;
-		m_searching = false;
-		m_sources   = { };
+		m_built   = false;
+		m_sources = { };
 	}
 
 	bool CmScreen::open( ) {
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
-			return false;
-
-		if( m_open ) {
+		if( showing( ) )
 			refresh( );
-			return true;
-		}
 
-		// open where the player was: the chamber it showed last, else the one
-		// Continue offers.
+		return Screen::open( );
+	}
+
+	void CmScreen::prepare( bool again ) {
+		if( !again )
+			select_start( );
+
+		m_waiting = true;
+		refresh( );
+	}
+
+	// where the player was: the chamber it showed last, else the one Continue offers.
+	void CmScreen::select_start( ) {
 		const Config* config  = m_sources.m_config;
 		const char*   chamber = config && m_browsed != invalid_setting ? config->text( m_browsed ) : nullptr;
 
@@ -151,31 +138,13 @@ namespace p2sr::cm {
 			m_chapter  = chapter_of( chamber );
 			m_selected = map_index( chamber );
 		}
-
-		m_waiting = true;
-		refresh( );
-
-		// the store and the game are watched only while it is open.
-		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, member_callback< &CmScreen::on_frame >,
-		                      this );
-		return m_open;
 	}
 
-	void CmScreen::close( ) {
-		if( m_open )
-			remember_browsed( );
-
+	void CmScreen::closing( ) {
+		remember_browsed( );
 		m_panel.close( );
 		hold( false );
-		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id,
-		             member_callback< &CmScreen::on_frame >, this );
-		m_open      = false;
 		m_searching = false;
-	}
-
-	void CmScreen::set_badge( const run_mode::badge_t& badge ) {
-		if( m_badge.set( badge ) )
-			publish( );
 	}
 
 	void CmScreen::hold( bool hold ) {
@@ -227,7 +196,7 @@ namespace p2sr::cm {
 
 	void CmScreen::refresh( ) {
 		// other chambers: what waited is let in, and theirs are waited for.
-		if( m_open && list_changed( ) ) {
+		if( showing( ) && list_changed( ) ) {
 			m_waiting = true;
 			hold( false );
 		}
@@ -315,14 +284,8 @@ namespace p2sr::cm {
 		return true;
 	}
 
-	void CmScreen::publish( ) {
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
-	}
-
 	void CmScreen::notice( const char* text ) {
-		if( m_sources.m_ui )
-			m_sources.m_ui->toast( text, toast_t::info );
+		ui( ).toast( text, toast_t::info );
 	}
 
 	void CmScreen::select_chapter( std::size_t chapter ) {
@@ -526,16 +489,15 @@ namespace p2sr::cm {
 	void CmScreen::on_mode_changed( const mode_changed_event_t& event ) {
 		m_panel.set_practice( event.m_mode == run_mode_t::practice );
 
-		if( m_open ) {
+		if( showing( ) ) {
 			build_detail( );
 			publish( );
 		}
 	}
 
-	// only while open: a map that runs (Play started it) or the switch going
-	// off closes the browser, and a store that caught up rebuilds it.
-	void CmScreen::on_frame( const frame_event_t& event ) {
-		if( !m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
+	// a map that runs (Play started it) closes the browser, and a store that caught up rebuilds it.
+	void CmScreen::frame( const frame_event_t& event ) {
+		if( map_started( event ) ) {
 			close( );
 			return;
 		}

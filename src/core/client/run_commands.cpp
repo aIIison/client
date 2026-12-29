@@ -1,10 +1,10 @@
 #include "run_part.h"
 
+#include "boards/boards.h"
 #include "command_arguments.h"
 #include "console.h"
 #include "game_part.h"
 #include "hud/hud_timer.h"
-#include "menus_part.h"
 #include "mod_loader.h"
 #include "run/timer.h"
 #include "text.h"
@@ -32,7 +32,7 @@ namespace p2sr {
 		bool pick_board_run( const char* map, const char* argument ) {
 			std::int32_t row{ };
 
-			if( parse_whole( argument, row ) && g_client.menus( ).m_boards.compare( map, row ) )
+			if( parse_whole( argument, row ) && g_client.get< boards::Boards >( ).compare( map, row ) )
 				return true;
 
 			console_print( "[p2sr] compare: no row %s on the board of %s yet (a board not loaded yet is "
@@ -44,7 +44,7 @@ namespace p2sr {
 
 		void print_comparison( const char* map ) {
 			const timer::Timer&      timer  = g_client.get< timer::Timer >( );
-			boards::Boards&          boards = g_client.menus( ).m_boards;
+			boards::Boards&          boards = g_client.get< boards::Boards >( );
 			const hud::TimerElement& shown  = g_client.get< hud::TimerElement >( );
 
 			char line[ 1024 ];
@@ -106,7 +106,7 @@ namespace p2sr {
 
 			// become that row's runner.
 			std::int32_t row{ };
-			const bool   found = parse_whole( command.Arg( 1 ), row ) && g_client.menus( ).m_boards.be_row( map, row );
+			const bool   found = parse_whole( command.Arg( 1 ), row ) && g_client.get< boards::Boards >( ).be_row( map, row );
 
 			console_print( found ? "[p2sr] test you: %s on the board of %s\n"
 			                     : "[p2sr] test you: no row %s on the board of %s yet\n",

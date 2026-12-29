@@ -48,13 +48,10 @@ namespace p2sr::cm {
 		};
 	}
 
-	bool CmFinishScreen::bind_model( ) {
-		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+	void CmFinishScreen::bind_values( model_binder_t& bind ) {
 		bind_columns( bind );
 		bind_finish( bind );
 		bind_events( bind );
-
-		return bind.m_bound;
 	}
 
 	// the screen's own state: its columns, the level select and the board.
@@ -166,7 +163,7 @@ namespace p2sr::cm {
 		dropdown.m_context = this;
 		dropdown.m_fill    = member_callback< &CmFinishScreen::fill_chapters >;
 		dropdown.m_pick    = member_callback< &CmFinishScreen::pick_chapter >;
-		bind.also( m_dropdown.bind( *m_sources.m_ui, m_model, dropdown ) );
+		bind.also( m_dropdown.bind( ui( ), model( ), dropdown ) );
 
 		// the level select.
 		bind.event< &CmFinishScreen::pick_level >( "pick" );
@@ -200,7 +197,7 @@ namespace p2sr::cm {
 	}
 
 	void CmFinishScreen::scroll_board( std::int32_t first ) {
-		if( !m_open || first == m_first )
+		if( !showing( ) || first == m_first )
 			return;
 
 		show_window( first );

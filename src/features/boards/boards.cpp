@@ -36,6 +36,12 @@ namespace p2sr::boards {
 
 	// -- installing it --
 
+	Boards::Boards( )
+	    : Feature{ "leaderboards", "show the challenge mode boards and download runs to watch" } {
+		goes_in( stage_t::menus );
+		row( "Leaderboards", "Leaderboards", "Shows the challenge mode boards, and downloads runs to watch." );
+	}
+
 	Boards::~Boards( ) {
 		remove( );
 	}
@@ -141,11 +147,6 @@ namespace p2sr::boards {
 	}
 
 	void Boards::set_enabled( bool enabled ) {
-		if( enabled == m_enabled )
-			return;
-
-		m_enabled = enabled;
-
 		if( !enabled ) {
 			cancel_import( );
 			cancel_download( );
@@ -206,7 +207,7 @@ namespace p2sr::boards {
 	}
 
 	Boards::map_board_t* Boards::enabled_board( const char* map ) noexcept {
-		return m_enabled ? find_board( map ) : nullptr;
+		return on( ) ? find_board( map ) : nullptr;
 	}
 
 	std::size_t Boards::board_index( const map_board_t& board ) const noexcept {
@@ -225,7 +226,7 @@ namespace p2sr::boards {
 	void Boards::ask( std::size_t index, bool cache_only ) {
 		map_board_t& board  = m_boards[ index ];
 		Leaderboard* source = m_sources.m_leaderboard;
-		if( !m_installed || !m_enabled || !source )
+		if( !m_installed || !on( ) || !source )
 			return;
 
 		// is what we have good enough?
@@ -286,7 +287,7 @@ namespace p2sr::boards {
 
 	bool Boards::pending( const char* map, bool changes ) const {
 		const std::size_t index = map_slot( map );
-		if( !m_enabled || index >= cm_map_count )
+		if( !on( ) || index >= cm_map_count )
 			return false;
 
 		const map_board_t& board = m_boards[ index ];
@@ -316,7 +317,7 @@ namespace p2sr::boards {
 	// store's board PBs), so they are asked for as soon as the player is known.
 	void Boards::ask_scores( ) {
 		Leaderboard* source = m_sources.m_leaderboard;
-		if( !m_installed || !m_enabled || !source )
+		if( !m_installed || !on( ) || !source )
 			return;
 
 		if( !m_profile[ 0 ] || m_scores_request != invalid_board_request )
@@ -341,7 +342,7 @@ namespace p2sr::boards {
 	void Boards::ask_changes( std::size_t index ) {
 		map_board_t& board  = m_boards[ index ];
 		Leaderboard* source = m_sources.m_leaderboard;
-		if( !m_installed || !m_enabled || !source )
+		if( !m_installed || !on( ) || !source )
 			return;
 
 		if( !m_profile[ 0 ] || board.m_changes_request != invalid_board_request )
@@ -388,7 +389,7 @@ namespace p2sr::boards {
 		// gather the times the boards gave.
 		std::vector< board_pb_t > pbs;
 
-		for( std::size_t index = 0; m_enabled && index < cm_map_count; ++index ) {
+		for( std::size_t index = 0; on( ) && index < cm_map_count; ++index ) {
 			const map_board_t& board = m_boards[ index ];
 			if( board.m_pb_ticks == no_time )
 				continue;
@@ -491,8 +492,8 @@ namespace p2sr::boards {
 
 		map_board_t* board = enabled_board( map );
 		if( !board ) {
-			copy_text( panel.m_note, m_enabled ? "This chamber has no board"
-			                                   : "The boards are switched off (Settings > Demos & boards)" );
+			copy_text( panel.m_note, on( ) ? "This chamber has no board"
+			                               : "The boards are switched off (Settings > Demos & boards)" );
 
 			return;
 		}

@@ -1,9 +1,13 @@
 #include "coop_part.h"
 
 #include "game_part.h"
-#include "menus_part.h"
 #include "part_callbacks.h"
+#include "run/preflight_screen.h"
 #include "run_part.h"
+#include "workshop/local_maps.h"
+#include "workshop/map_download.h"
+#include "workshop/workshop_finish.h"
+#include "workshop/workshop_screen.h"
 #include "workshop_map.h"
 
 #include <string>
@@ -30,7 +34,7 @@ namespace p2sr {
 		sources.m_tell_host  = link_callback< &coop::Link::ask_workshop >;
 		sources.m_ended      = run_callback< &RunPart::m_workshop, &workshop::WorkshopRun::host_finished >;
 		sources.m_has_map    = coop_callback< &CoopPart::workshop_number_here >;
-		sources.m_answered   = menus_callback< &MenusPart::m_workshop_finish, &workshop::FinishScreen::next_changed >;
+		sources.m_answered   = component_callback< &workshop::FinishScreen::next_changed >;
 
 		m_workshop_partner.install( sources );
 		m_coop_link.set_workshop_listener( &m_workshop_partner );
@@ -44,7 +48,7 @@ namespace p2sr {
 	}
 
 	bool CoopPart::workshop_number_here( std::uint64_t number ) const {
-		return !m_client->menus( ).m_workshop_here.file_now( number ).empty( );
+		return !m_client->get< workshop::LocalMaps >( ).file_now( number ).empty( );
 	}
 
 	coop_lobby::workshop_actions_t CoopPart::workshop_actions( ) const {
@@ -53,16 +57,16 @@ namespace p2sr {
 		actions.m_usable  = coop_callback< &CoopPart::m_community_hold, &CommunityCoopHold::holding >;
 
 		// the map on this PC.
-		actions.m_file  = menus_callback< &MenusPart::m_workshop_here, &workshop::LocalMaps::file_now >;
-		actions.m_known = menus_callback< &MenusPart::m_workshop_here, &workshop::LocalMaps::about >;
+		actions.m_file  = component_callback< &workshop::LocalMaps::file_now >;
+		actions.m_known = component_callback< &workshop::LocalMaps::about >;
 		actions.m_solo  = coop_callback< &CoopPart::play_workshop_solo >;
 
 		// the map on the Workshop.
 		actions.m_ask           = coop_callback< &CoopPart::m_workshop_item, &workshop::ItemQuery::ask >;
 		actions.m_answer        = coop_callback< &CoopPart::workshop_answer >;
-		actions.m_download      = menus_callback< &MenusPart::m_workshop_download, &workshop::MapDownload::start >;
-		actions.m_cancel        = menus_callback< &MenusPart::m_workshop_download, &workshop::MapDownload::cancel >;
-		actions.m_read_download = menus_callback< &MenusPart::m_workshop_download, &workshop::MapDownload::read >;
+		actions.m_download      = component_callback< &workshop::MapDownload::start >;
+		actions.m_cancel        = component_callback< &workshop::MapDownload::cancel >;
+		actions.m_read_download = component_callback< &workshop::MapDownload::read >;
 
 		// the partner.
 		actions.m_offer         = coop_callback< &CoopPart::m_match_lobby, &MatchLobby::offer_map >;
@@ -78,8 +82,7 @@ namespace p2sr {
 	}
 
 	bool CoopPart::play_workshop_solo( const char* map ) {
-		MenusPart& menus = m_client->menus( );
-
-		return menus.start_checked( menus_callback< &MenusPart::start_workshop_map >, map );
+		return m_client->get< preflight::PreflightScreen >( )
+		    .start_checked( component_callback< &workshop::WorkshopScreen::start_map >, map );
 	}
 }

@@ -14,13 +14,16 @@
 #include "clock.h"
 #include "config.h"
 #include "console.h"
+#include "console/console.h"
 #include "core_start.h"
 #include "events.h"
 #include "feature_table.h"
 #include "files.h"
 #include "fullgame/fullgame.h"
 #include "game_modules.h"
+#include "menus/menu_screen.h"
 #include "os.h"
+#include "settings/open_settings.h"
 #include "store_schema.h"
 #include "text.h"
 #include "ui.h"
@@ -156,14 +159,12 @@ namespace p2sr {
 		// the HUD reads the timers; Settings lists every setting added so far.
 		hud( ).install_hud( );
 		components( ).install( stage_t::hud );
-		settings( ).install_screen( );
+		components( ).install( stage_t::settings );
 		hud( ).install_editor( );
-		settings( ).add_import_row( );
 		settings( ).install_menu_sounds( );
 
-		// the boards, before the screens that ask them.
-		menus( ).install_boards( );
-		menus( ).install_submitting( );
+		// the boards, the menus and the screens they open.
+		components( ).install( stage_t::menus );
 		install_menus( );
 
 		// mods start last of the features, so they see every client setting and HUD element already in place.
@@ -171,18 +172,13 @@ namespace p2sr {
 
 		// pages that join Settings' navigation, and the screens over a level.
 		install_settings_pages( );
-		menus( ).install_pause( );
 		coop( ).install_coop_lobby( );
-		menus( ).install_console( );
 		coop( ).install_chat( );
 
 		// run mode reads the mods and sends its badge to the screens above.
 		run( ).install_run_mode( );
-		menus( ).install_preflight( );
-		components( ).install( stage_t::menus );
-		imports( ).install_imports( );
 
-		if( feature_available( feature_t::settings_screen ) )
+		if( get< settings::OpenSettings >( ).works( ) )
 			tools( ).install_triggers_page( );
 
 		hud( ).install_crosshair( );
@@ -256,7 +252,6 @@ namespace p2sr {
 		demos( ).install_recording( );
 
 		// the front-end trims, and the loading screens with them.
-		game( ).install_stock_menu( );
 		loading( ).install_loading_screen( );
 		loading( ).install_boot_screen( );
 		loading( ).install_load_hooks( );
@@ -289,30 +284,20 @@ namespace p2sr {
 		run( ).install_workshop( );
 	}
 
-	// the main menu and the screens it opens.
+	// the start-up film over the main menu, and the demos' screens it opens.
 	void Client::install_menus( ) {
-		menus( ).install_menu( );
 		loading( ).install_splash( );
 
-		if( !feature_available( feature_t::main_menu ) )
+		if( !feature_available( menu::MenuScreen::which( ) ) )
 			return;
 
-		// the screens the menu opens.
 		demos( ).install_watch( );
 		demos( ).install_playback( );
-		menus( ).install_browser( );
-		menus( ).install_finish( );
-		menus( ).install_workshop_finish( );
-		menus( ).install_fullgame( );
-		menus( ).install_practice( );
-		menus( ).install_partner_screen( );
-		menus( ).install_workshop_page( );
-		demos( ).install_screen( );
 	}
 
 	// the pages that join Settings' navigation.
 	void Client::install_settings_pages( ) {
-		if( !feature_available( feature_t::settings_screen ) )
+		if( !feature_available( settings::OpenSettings::which( ) ) )
 			return;
 
 		settings( ).install_game_options( );
@@ -333,7 +318,6 @@ namespace p2sr {
 
 		// SDL has the player's layout only once the game's window is there.
 		settings( ).read_keyboard( );
-		menus( ).connect_workshop_page( );
 		coop( ).connect_workshop( );
 
 		// without the console the bridge already lists that p2sr_status and its other commands are missing; these go
@@ -343,7 +327,6 @@ namespace p2sr {
 		mods( ).add_commands( );
 		run( ).add_commands( );
 		hud( ).add_commands( );
-		menus( ).add_commands( );
 		demos( ).add_commands( );
 		coop( ).add_commands( );
 		imports( ).add_commands( );
@@ -471,17 +454,8 @@ namespace p2sr {
 	void Client::require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) ) {
 		const std::string name = feature_info( which ).m_name;
 
-		// can the UI draw at all?
-		if( !game( ).m_render.installed( ) ) {
-			m_errors.emplace_back( name + " unavailable: the UI can't draw" );
-			return;
-		}
-
-		// is its document next to the core?
-		std::error_code error;
-
-		if( !std::filesystem::is_regular_file( std::filesystem::u8path( m_ui_folder ) / document, error ) ) {
-			m_errors.emplace_back( name + " unavailable: ui/" + document + " is missing" );
+		if( const std::string problem = game( ).ui_problem( document ); !problem.empty( ) ) {
+			m_errors.emplace_back( name + " unavailable: " + problem );
 			return;
 		}
 
@@ -586,37 +560,22 @@ namespace p2sr {
 	void Client::apply_enabled_state( ) noexcept {
 		components( ).follow( );
 
-		const bool menu_on = feature_active( feature_t::main_menu );
-
-		// the demos, the HUD and the game's own menus and popups.
+		// the demos, the loading screen and the HUD.
 		demos( ).m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
-		game( ).m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
 		loading( ).m_loading.set_enabled( feature_active( feature_t::loading_screen ) );
-		game( ).m_hide_cm_popup.set_enabled( feature_active( feature_t::hide_cm_popup ) );
 		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
 		demos( ).m_demo_stamps.content_hud_changed( );
 		demos( ).m_demo_stamps.state_changed( );
 
-		// the main menu's row covers every screen it opens.
-		menus( ).m_menu.set_enabled( menu_on );
-		menus( ).m_cm.set_enabled( menu_on );
-		menus( ).m_fullgame_menu.set_enabled( menu_on );
-		menus( ).m_practice.set_enabled( menu_on );
-		menus( ).m_partner_screen.set_enabled( menu_on );
-		menus( ).m_workshop_page.set_enabled( menu_on );
-		demos( ).m_demos_screen.set_enabled( menu_on );
-		demos( ).m_playback.set_enabled( menu_on );
+		// the main menu's row covers the playback controls too.
+		demos( ).m_playback.set_enabled( feature_active( menu::MenuScreen::which( ) ) );
 
-		// the boards, and what else shows in the level.
-		menus( ).m_boards.set_enabled( feature_active( feature_t::leaderboards ) );
 		hud( ).m_crosshair.set_enabled( feature_active( feature_t::custom_crosshair ),
 		                                feature_active( feature_t::custom_quickhud ) );
 		coop( ).m_recorded_partner.set_enabled( feature_active( feature_t::recorded_partner ) );
 		hud( ).update_stock_crosshair( );
 
-		// the pause menu, the coop screens and the console.
-		menus( ).m_pause_takeover.set_enabled( feature_active( feature_t::pause_menu ) );
-		menus( ).m_pause.set_enabled( feature_active( feature_t::pause_menu ) );
+		// the coop screens.
 		coop( ).m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
 		coop( ).m_coop_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
 		coop( ).m_community_hold.set_enabled( feature_active( feature_t::coop_lobby ) );
@@ -625,8 +584,6 @@ namespace p2sr {
 		// the host swap talks over the link and acts through the lobby.
 		coop( ).m_host_swap.set_enabled( feature_active( feature_t::coop_lobby ) &&
 		                                 feature_active( feature_t::coop_link ) );
-		menus( ).m_console_takeover.set_enabled( feature_active( feature_t::console ) );
-		menus( ).m_console.set_enabled( feature_active( feature_t::console ) );
 
 		// Run mode leaves out a modpack that changes collision.
 		mods( ).m_modpacks.set_approved_only( m_mode == run_mode_t::run );
@@ -634,7 +591,7 @@ namespace p2sr {
 		mods( ).m_modpacks_page.refresh( );
 
 		// the settings screen has no switch: off, it just closes.
-		if( !feature_active( feature_t::settings_screen ) )
+		if( !feature_active( settings::OpenSettings::which( ) ) )
 			close_settings_screens( );
 
 		// the run badge (HUD and menu) follows the mode and the features.

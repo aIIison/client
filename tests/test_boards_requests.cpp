@@ -247,7 +247,9 @@ namespace p2sr::tests {
 			browser.m_context     = &rig.m_boards;
 			browser.m_board_panel = record_panel;
 
-			if( !screen.install( { &ui, &events, { }, &rig.m_store, browser, &rig.m_boards, nullptr } ) )
+			screen.use( { &events, nullptr, nullptr, &ui } );
+
+			if( !screen.install( { { }, &rig.m_store, browser, &rig.m_boards, nullptr } ) )
 				return false;
 
 			// Portal Gun is finished: the board's one run and the player's own are listed.
@@ -453,8 +455,8 @@ namespace p2sr::tests {
 			rig.m_network.m_slow = true;
 			show_board( rig, "sp_a2_ricochet" );
 			const bool asked = wait_sent( rig, 1 );
-			rig.m_boards.set_enabled( false );
-			rig.m_boards.set_enabled( true );
+			rig.m_boards.switch_to( false );
+			rig.m_boards.switch_to( true );
 			rig.m_network.m_slow = false;
 
 			return asked && wait_note( rig, "sp_a2_ricochet", "4 splits from the board" );

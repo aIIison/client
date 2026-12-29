@@ -281,7 +281,11 @@ namespace p2sr::tests {
 			sources.m_user_data   = m_folder.path( );
 			sources.m_actions     = { log_play, log_switch, log_local_play, &m_log, log_problem };
 
-			return m_boards.install( sources );
+			if( !m_boards.install( sources ) )
+				return false;
+
+			m_boards.switch_to( true );
+			return true;
 		}
 	};
 

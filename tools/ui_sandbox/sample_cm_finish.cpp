@@ -323,7 +323,9 @@ namespace p2sr::sandbox {
 		    timer::comparison_named( state.c_str( ) + 7, named ) )
 			m_config.set_text( compare_id, timer::comparison_id( named ) );
 
-		if( !m_screen.install( { &m_ui, &m_events, make_actions( ), &m_chambers.store( ), browser,
+		m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
+
+		if( !m_screen.install( { make_actions( ), &m_chambers.store( ), browser,
 		                         &m_chambers.boards( ), &m_config } ) )
 			return false;
 

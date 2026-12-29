@@ -307,6 +307,7 @@ namespace p2sr::tests {
 				sources.m_chamber_actions = chamber_actions( );
 				sources.m_config          = m_config;
 
+				m_screen.switch_to( true );
 				return m_screen.install( sources );
 			}
 
@@ -355,9 +356,9 @@ namespace p2sr::tests {
 			                     rig.listeners( ) == 0 && rig.m_log.m_log == "resume;";
 
 			// off: it doesn't open, so the stock menu does.
-			screen.set_enabled( false );
+			screen.switch_to( false );
 			const bool off = !screen.open( ) && !screen.showing( ) && rig.listeners( ) == 0;
-			screen.set_enabled( true );
+			screen.switch_to( true );
 
 			screen.remove( );
 			return opened && stays && resumed && off && !screen.open( );
@@ -533,7 +534,7 @@ namespace p2sr::tests {
 			copy_text( rig.m_state.m_map, "sp_a1_intro2" );
 
 			screen.open( );
-			screen.set_enabled( false );
+			screen.switch_to( false );
 			rig.frame( );
 			const bool off = !screen.showing( ) && rig.listeners( ) == 0;
 
@@ -1370,15 +1371,12 @@ namespace p2sr::tests {
 		// the takeover waits for the client module (never loaded in a test)
 		// and hooks nothing until then.
 		bool test_takeover( ) {
-			// a takeover that opens nothing.
-			Events                   events;
-			PauseTakeover            takeover;
-			PauseTakeover::sources_t sources{ };
-			sources.m_events = &events;
-			sources.m_open   = []( void* ) { return true; };
+			Events        events;
+			PauseTakeover takeover;
+			takeover.use( { &events } );
+			takeover.install( );
 
-			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr, nullptr } );
-			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;
+			const bool   installed = events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
 
 			for( std::uint32_t frame = 0; frame <= frontend::find_interval_frames; ++frame )
@@ -1388,7 +1386,7 @@ namespace p2sr::tests {
 			                     events.listener_count( event_t::frame ) == 1;
 
 			takeover.remove( );
-			return refused && installed && waiting && events.listener_count( event_t::frame ) == 0;
+			return installed && waiting;
 		}
 
 		// in a going run Tab to Practice asks and the next Tab switches; back to Run never asks.

@@ -1,5 +1,6 @@
 #include "config.h"
 #include "config_file.h"
+#include "menus/menu_screen.h"
 #include "run/ghost.h"
 #include "settings/about_rows.h"
 #include "settings/feature_settings.h"
@@ -433,7 +434,7 @@ namespace p2sr::tests {
 			const int applied = client.m_applied;
 
 			if( !( rows.set( ghost::Ghost::which( ), 0 ) && !config.toggle( ghost ) && client.m_applied == applied &&
-			       !rows.set( feature_t::main_menu, 0 ) ) )
+			       !rows.set( menu::MenuScreen::which( ), 0 ) ) )
 				return false;
 
 			// a row that couldn't start: locked, with why.

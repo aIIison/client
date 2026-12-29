@@ -4,6 +4,7 @@
 #include "demos.h"
 #include "display_format.h"
 #include "game_maps.h"
+#include "menus/menu_screen.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -36,8 +37,6 @@ namespace p2sr::demos {
 		    { "value", ui_value_t::text, offsetof( DemosScreen::map_row_t, m_value ),
 		      sizeof( DemosScreen::map_row_t::m_value ) },
 		};
-
-		// the rows Page Up and Page Down move by.
 	}
 
 	// -- the card's verification lines --
@@ -77,12 +76,16 @@ namespace p2sr::demos {
 
 	// -- installing --
 
+	DemosScreen::DemosScreen( ) : Screen{ screen_id } {
+		needs< menu::MenuScreen >( );
+	}
+
 	DemosScreen::~DemosScreen( ) {
 		remove( );
 	}
 
 	bool DemosScreen::install( const sources_t& sources ) {
-		if( !sources.m_ui || !sources.m_folder )
+		if( !sources.m_folder )
 			return false;
 
 		remove( );
@@ -97,33 +100,20 @@ namespace p2sr::demos {
 
 		// playing a demo, and coming back after it.
 		boards::DemoWatch::sources_t watch{ };
-		watch.m_events  = m_sources.m_events;
+		watch.m_events  = &events( );
 		watch.m_play    = member_callback< &DemosScreen::play_path >;
 		watch.m_back    = member_callback< &DemosScreen::open >;
 		watch.m_context = this;
 		m_watch.install( watch );
 
-		// the document and what it shows.
-		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( model_name );
-
-		if( m_model == invalid_model )
-			return false;
-
-		model_binder_t bind{ ui, m_model, this };
-		bind_values( bind );
-		bind_card( bind );
-		bind_map_list( bind );
-		bind_events( bind );
-		m_installed = bind.m_bound && ui.add_screen( screen_id, document );
-
-		return m_installed;
+		Screen::install( );
+		return installed( );
 	}
 
 	// the list, its filters and its order.
 	void DemosScreen::bind_values( model_binder_t& bind ) {
-		bind.also( m_badge.bind( bind.m_ui, m_model ) );
-		bind.also( m_backdrop.bind( bind.m_ui, m_model ) );
+		bind_badge( bind );
+		bind.also( m_backdrop.bind( ui( ), model( ) ) );
 		bind.value( "subtitle", m_subtitle );
 		bind.value( "search", m_search );
 		bind.value( "sort", m_sort );
@@ -135,6 +125,10 @@ namespace p2sr::demos {
 		bind.value( "selected", m_selected );
 		bind.value( "confirm", m_confirm );
 		bind.value( "can_open_folder", m_can_open_folder );
+
+		bind_card( bind );
+		bind_map_list( bind );
+		bind_events( bind );
 	}
 
 	// the selected demo's card with its verification lines, and the rows.
@@ -171,7 +165,7 @@ namespace p2sr::demos {
 		maps.m_context = this;
 
 		bind.list( "map_rows", map_row_fields, &m_map_row, m_map_row_count );
-		bind.also( m_map_list.bind( bind.m_ui, m_model, maps ) );
+		bind.also( m_map_list.bind( ui( ), model( ), maps ) );
 	}
 
 	void DemosScreen::bind_events( model_binder_t& bind ) {
@@ -192,18 +186,8 @@ namespace p2sr::demos {
 
 	void DemosScreen::remove( ) {
 		m_watch.remove( );
+		Screen::remove( );
 
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
-		}
-
-		m_model       = invalid_model;
-		m_open        = false;
-		m_installed   = false;
 		m_index_count = 0;
 		m_row_count   = 0;
 		m_sources     = { };
@@ -211,45 +195,27 @@ namespace p2sr::demos {
 
 	// -- opening and closing --
 
-	bool DemosScreen::open( ) {
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
-			return false;
-
+	void DemosScreen::prepare( bool again ) {
 		// a demo it still waits for doesn't bring it back any more.
 		m_watch.cancel( );
+
+		if( again )
+			return;
 
 		// the list as it is now, with nothing half done.
 		read_index( );
 		m_searching    = false;
 		m_rename_focus = false;
 		build( );
-
-		if( m_open )
-			return true;
-
-		// a map that starts closes it, so it watches frames only while open.
-		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, member_callback< &DemosScreen::on_frame >,
-		                      this );
-
-		return m_open;
 	}
 
-	void DemosScreen::close( ) {
+	void DemosScreen::closing( ) {
 		m_map_list.close( );
-		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id,
-		             member_callback< &DemosScreen::on_frame >, this );
-		m_open = false;
 	}
 
-	void DemosScreen::set_badge( const run_mode::badge_t& badge ) {
-		if( m_badge.set( badge ) )
-			publish( );
-	}
-
-	// only while open: a map that runs or the switch going off closes it, and a quick run of selections shows its
-	// last map's picture once it settles.
-	void DemosScreen::on_frame( const frame_event_t& event ) {
-		if( !m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
+	// a map that runs closes it, and a quick run of selections shows its last map's picture once it settles.
+	void DemosScreen::frame( const frame_event_t& event ) {
+		if( map_started( event ) ) {
 			close( );
 			return;
 		}
@@ -274,8 +240,7 @@ namespace p2sr::demos {
 		// the question was about a demo of the last list.
 		ask( confirm_t::none );
 
-		if( m_sources.m_store )
-			m_index = stored_demos( *m_sources.m_store );
+		m_index = stored_demos( store( ) );
 
 		list_newest( );
 	}
@@ -424,14 +389,8 @@ namespace p2sr::demos {
 		set_lines( m_stamp, path.empty( ) ? display::missing_text : checking_text );
 	}
 
-	void DemosScreen::publish( ) {
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
-	}
-
 	void DemosScreen::notify( const char* text, toast_t kind ) {
-		if( m_sources.m_ui )
-			m_sources.m_ui->toast( text, kind );
+		ui( ).toast( text, kind );
 	}
 
 	// -- the selection --
@@ -606,7 +565,7 @@ namespace p2sr::demos {
 	}
 
 	bool DemosScreen::play_file( const char* file ) {
-		if( !m_installed || !file )
+		if( !installed( ) || !file )
 			return false;
 
 		read_index( );

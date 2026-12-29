@@ -3,15 +3,8 @@
 #include "config.h"
 #include "console.h"
 #include "custom_actions/step_rows.h"
-#include "demos/demos.h"
 #include "display_format.h"
-#include "feature_table.h"
-#include "find_or_add.h"
-#include "fullgame/fullgame.h"
 #include "game_part.h"
-#include "run/run_mode.h"
-#include "settings/button_row.h"
-#include "settings/settings_model.h"
 #include "settings_part.h"
 #include "ui.h"
 
@@ -19,29 +12,12 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
-#include <system_error>
 #include <vector>
 
-// bringing over a SAR setup or LiveSplit splits: the rows in Settings, the runner checklist's lines and the import
-// itself.
+// bringing over a SAR setup: what it would change, the changes and Undo.
 namespace p2sr {
 
-	namespace {
-		constexpr const char* import_setting{ "tool_sar_import" };
-	}
-
-	void ImportPart::install_imports( ) {
-		refresh_import( );
-
-		// the SAR setup's row comes first, so it is listed first.
-		if( !add_sar_row( ) )
-			return;
-
-		if( m_client->get< fullgame::Timer >( ).works( ) )
-			install_livesplit( );
-	}
-
-	// -- the runner checklist's lines --
+	// -- the runner checklist's line --
 
 	void ImportPart::look_for_setup( ) {
 		m_setup_found.clear( );
@@ -82,129 +58,6 @@ namespace p2sr {
 
 		return { imported || !m_setup_found.empty( ), imported, false, imported ? m_import_note : m_setup_found,
 		         "Import…" };
-	}
-
-	menu::checklist_state_t ImportPart::livesplit_state( ) const {
-		const bool imported = m_livesplit_import.imported( );
-
-		return { m_livesplit_import.installed( ), imported, false,
-		         imported ? m_livesplit_import.imported_note( ) : "Your PBs, golds and every attempt, from your splits files.",
-		         "Import…" };
-	}
-
-	void ImportPart::open_sar_review( ) {
-		if( m_sar_import.open( ) )
-			return;
-
-		m_client->ui( ).toast( "The SAR setup import can't open right now. Settings > Import has it too.",
-		                       toast_t::warning );
-	}
-
-	// -- the SAR setup's row, and the review screen it opens --
-
-	bool ImportPart::add_sar_row( ) {
-		const setting_info_t row =
-		    settings::button_row( import_setting, livesplit_import::row_section, "SourceAutoRecord or srconfigs",
-		                          "Binds, settings and split triggers. You see everything before it is applied." );
-
-		if( find_or_add( m_client->config( ), row ) == invalid_setting ) {
-			m_client->require( false, "the SAR setup import's row couldn't be added" );
-			return false;
-		}
-
-		install_sar_screen( );
-
-		// its buttons. Undo shows only while there is an import.
-		settings::row_tool_t tool{ };
-
-		tool.m_setting      = import_setting;
-		tool.m_context      = m_client;
-		tool.m_labels[ 0 ]  = "Import…";
-		tool.m_labels[ 1 ]  = "Undo";
-		tool.m_act          = import_callback< &ImportPart::sar_row_action >;
-		tool.m_second_shown = import_callback< &ImportPart::sar_imported >;
-		tool.m_note         = import_callback< &ImportPart::sar_note >;
-
-		m_client->settings( ).m_settings.set_row_tool( tool );
-		return true;
-	}
-
-	void ImportPart::sar_row_action( std::int32_t action ) {
-		if( action == 0 )
-			m_sar_import.open( );
-		else
-			undo_import( );
-	}
-
-	bool ImportPart::sar_imported( ) const {
-		return m_import.m_undo;
-	}
-
-	const char* ImportPart::sar_note( ) const {
-		return m_import_note.c_str( );
-	}
-
-	void ImportPart::install_sar_screen( ) {
-		// can the UI draw, and is the screen's document there?
-		if( !m_client->game( ).m_render.installed( ) )
-			return;
-
-		const std::filesystem::path folder   = std::filesystem::u8path( m_client->ui_folder( ) );
-		const std::filesystem::path document = folder / sar_import::SarImportScreen::document;
-		std::error_code             error;
-
-		if( !std::filesystem::is_regular_file( document, error ) )
-			return;
-
-		sar_import::import_sources_t sources{ };
-
-		// what the screen works with.
-		sources.m_ui      = &m_client->ui( );
-		sources.m_events  = &m_client->events( );
-		sources.m_context = m_client;
-
-		// the import's steps: find the files, plan the changes, apply them.
-		sources.m_folder = []( void* ) { return cfg_folder( ); };
-		sources.m_find   = import_callback< &ImportPart::cfg_files >;
-		sources.m_plan   = import_callback< &ImportPart::cfg_plan >;
-		sources.m_apply  = import_callback< &ImportPart::apply_import >;
-
-		const bool installed = m_sar_import.install( sources );
-
-		m_client->require( installed,
-		                   "the SAR setup import's screen couldn't start: the UI refused its document or data" );
-	}
-
-	// -- the LiveSplit import's row --
-
-	void ImportPart::install_livesplit( ) {
-		livesplit_import::LivesplitImport::sources_t sources{ };
-
-		// what the import works with; it asks for a file through the system's picker.
-		sources.m_ui     = &m_client->ui( );
-		sources.m_events = &m_client->events( );
-		sources.m_store  = &m_client->store( );
-		sources.m_config = &m_client->config( );
-
-		const bool installed = m_livesplit_import.install( sources );
-
-		m_client->require( installed, "the LiveSplit import couldn't start: the UI refused its document or data" );
-
-		if( !m_livesplit_import.installed( ) )
-			return;
-
-		// its buttons, as the SAR setup's.
-		settings::row_tool_t tool{ };
-
-		tool.m_setting      = livesplit_import::row_setting;
-		tool.m_context      = &m_livesplit_import;
-		tool.m_labels[ 0 ]  = "Import…";
-		tool.m_labels[ 1 ]  = "Undo";
-		tool.m_act          = member_callback< &livesplit_import::LivesplitImport::row_action >;
-		tool.m_second_shown = member_callback< &livesplit_import::LivesplitImport::imported >;
-		tool.m_note         = member_callback< &livesplit_import::LivesplitImport::imported_note >;
-
-		m_client->settings( ).m_settings.set_row_tool( tool );
 	}
 
 	// -- the import itself --

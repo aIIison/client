@@ -1,10 +1,10 @@
 #include "run/ghost.h"
 
+#include "boards/boards.h"
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
 #include "client/game_part.h"
-#include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "cm_maps.h"
@@ -34,7 +34,7 @@ namespace p2sr::ghost {
 		// the demo of the board run it races.
 		demo_state_t board_demo( void* client, const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 		                         std::size_t size ) {
-			boards::Boards& boards = static_cast< Client* >( client )->menus( ).m_boards;
+			boards::Boards& boards = static_cast< Client* >( client )->get< boards::Boards >( );
 
 			return RunPart::demo_state( boards.run_demo( map, comparison, robot, path, size ) );
 		}
@@ -70,8 +70,8 @@ namespace p2sr::ghost {
 		// the run the splits compare against, unless it is the local PB; and whether that is the WR, in place of a
 		// chosen run its board doesn't have.
 		sources.m_run_demo         = &board_demo;
-		sources.m_board_revision   = boards_callback< &boards::Boards::runs_revision >;
-		sources.m_record_stands_in = boards_callback< &boards::Boards::record_stands_in >;
+		sources.m_board_revision   = component_callback< &boards::Boards::runs_revision >;
+		sources.m_record_stands_in = component_callback< &boards::Boards::record_stands_in >;
 
 		if( !install( sources ) )
 			fail( "there is no memory for its buffers or no room for its listeners" );

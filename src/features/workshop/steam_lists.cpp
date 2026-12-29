@@ -1,6 +1,9 @@
 #include "steam_lists.h"
 
 #include "callback.h"
+#include "client.h"
+#include "local_maps.h"
+#include "map_download.h"
 #include "workshop_screen.h"
 
 #include <algorithm>
@@ -39,11 +42,25 @@ namespace p2sr::workshop {
 
 	// -- installing --
 
+	SteamLists::SteamLists( ) : SelfAdding{ "workshop_lists", stage_t::menus } {
+		after< LocalMaps >( );
+		after< MapDownload >( );
+	}
+
 	SteamLists::~SteamLists( ) {
 		stop( );
 	}
 
-	bool SteamLists::install( WorkshopScreen& page, LocalMaps& here, const steam_functions_t& functions ) {
+	// without them the page still shows the maps on this PC, and says that Steam can't be reached.
+	void SteamLists::first_frame( ) {
+		WorkshopScreen& page = get< WorkshopScreen >( );
+
+		if( page.available( ) )
+			client( ).require( connect( page, get< LocalMaps >( ), find_steam_functions( ) ),
+			                   "the Workshop page has no lists: Steam's library lacks a function" );
+	}
+
+	bool SteamLists::connect( WorkshopScreen& page, LocalMaps& here, const steam_functions_t& functions ) {
 		stop( );
 		m_page = nullptr;
 

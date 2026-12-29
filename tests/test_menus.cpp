@@ -414,10 +414,8 @@ namespace p2sr::tests {
 				m_start    = m_config.add( { fullgame::start_setting, "client", "Fullgame", "Single player start", "",
 				                             setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_start } );
 				fullgame::FullgameScreen::sources_t sources{ };
-				sources.m_ui                 = &m_ui;
 				sources.m_store              = &m_store.m_store;
 				sources.m_config             = &m_config;
-				sources.m_events             = &m_events;
 				sources.m_saves              = m_saves.path( );
 				sources.m_run_saves          = m_run_saves.path( );
 				sources.m_actions            = { &fullgame_log_t::start, &fullgame_log_t::load,
@@ -426,7 +424,7 @@ namespace p2sr::tests {
 				sources.m_actions.m_continue = &fullgame_log_t::resume;
 				sources.m_timer              = m_screen_timer;
 				sources.m_user_data          = user_data;
-
+				m_screen.use( { &m_events, &m_config, &m_store.m_store, &m_ui } );
 				return m_store.fill( ) && m_screen.install( sources );
 			}
 

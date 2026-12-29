@@ -12,10 +12,12 @@
 #include "menus_part.h"
 #include "part_callbacks.h"
 #include "run/instant_restart.h"
+#include "run/preflight_screen.h"
 #include "run/restart.h"
 #include "settings_part.h"
 #include "text.h"
 #include "tools_part.h"
+#include "workshop/local_maps.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -47,11 +49,11 @@ namespace p2sr {
 
 	bool RunPart::start_map( const char* map, bool challenge ) {
 		// is it an official map, or a workshop map on this PC? those have no challenge mode either.
-		if( !can_start( map, challenge ) && ( challenge || !m_client->menus( ).workshop_map_here( map ) ) )
+		if( !can_start( map, challenge ) && ( challenge || !m_client->get< workshop::LocalMaps >( ).here( map ) ) )
 			return false;
 
 		EngineBridge& engine = m_client->game( ).m_engine;
-		const bool    coop   = m_client->menus( ).coop_map( map );
+		const bool    coop   = m_client->get< workshop::LocalMaps >( ).for_two( map );
 
 		// a coop map never starts in single player.
 		if( coop && !partner_ready( ) )
@@ -104,7 +106,7 @@ namespace p2sr {
 		start.m_context = m_client;
 		start.m_target  = map;
 
-		return m_client->menus( ).m_preflight.start( start );
+		return m_client->get< preflight::PreflightScreen >( ).start( start );
 	}
 
 	bool RunPart::start_chamber( const char* map, const char* ) {
@@ -145,7 +147,7 @@ namespace p2sr {
 			break;
 		}
 
-		return m_client->menus( ).m_preflight.start( start );
+		return m_client->get< preflight::PreflightScreen >( ).start( start );
 	}
 
 	bool RunPart::restart_now( const char*, const char* ) {

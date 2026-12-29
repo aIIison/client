@@ -78,6 +78,16 @@ namespace p2sr {
 		}
 	};
 
+	// the badge of a screen whose starts are all in practice says so whatever the mode is now; the setup's other reasons
+	// stay for its check.
+	inline run_mode::badge_t practice_badge( run_mode::badge_t badge ) noexcept {
+		badge.m_level = run_mode::badge_level_t::practice;
+		badge.m_text  = "Practice";
+		badge.m_reasons |= run_mode::reason_bit( run_mode::reason_t::practice );
+
+		return badge;
+	}
+
 	// how far Page Up and Page Down move the selection in a list of runs or maps.
 	inline constexpr std::int32_t page_rows{ 8 };
 

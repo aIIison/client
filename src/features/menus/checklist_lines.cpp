@@ -1,13 +1,18 @@
 #include "runner_checklist.h"
 
+#include "board_submit/board_submit.h"
+#include "boards/boards.h"
 #include "client.h"
 #include "client/hud_part.h"
 #include "client/import_part.h"
-#include "client/menus_part.h"
 #include "client/settings_part.h"
 #include "display_format.h"
 #include "feature_table.h"
 #include "find_or_add.h"
+#include "import/livesplit_import.h"
+#include "import/sar_import_screen.h"
+#include "menu_screen.h"
+#include "player_card.h"
 #include "settings/button_row.h"
 #include "settings/settings_model.h"
 
@@ -49,7 +54,7 @@ namespace p2sr::menu {
 	}
 
 	void RunnerChecklist::open_first( const frame_event_t& ) {
-		if( !client( ).menus( ).m_menu.ready( ) )
+		if( !get< MenuScreen >( ).ready( ) )
 			return;
 
 		open( );
@@ -73,7 +78,7 @@ namespace p2sr::menu {
 		case checklist_step_t::sar:
 			return client( ).imports( ).sar_state( );
 		case checklist_step_t::livesplit:
-			return client( ).imports( ).livesplit_state( );
+			return livesplit( );
 		case checklist_step_t::auto_submit:
 			return auto_submit( );
 		case checklist_step_t::speedrun_name:
@@ -86,8 +91,17 @@ namespace p2sr::menu {
 		return { false };
 	}
 
+	checklist_state_t RunnerChecklist::livesplit( ) const {
+		const auto& import   = get< livesplit_import::LivesplitImport >( );
+		const bool  imported = import.imported( );
+
+		return { import.installed( ), imported, false,
+		         imported ? import.imported_note( ) : "Your PBs, golds and every attempt, from your splits files.",
+		         "Import…" };
+	}
+
 	checklist_state_t RunnerChecklist::board_times( ) const {
-		const boards::Boards&      boards = client( ).menus( ).m_boards;
+		const boards::Boards&      boards = get< boards::Boards >( );
 		const boards::BoardImport& import = boards.board_import( );
 		checklist_state_t          state{ boards.installed( ) };
 
@@ -124,19 +138,18 @@ namespace p2sr::menu {
 	checklist_state_t RunnerChecklist::auto_submit( ) const {
 		using board_submit::link_state_t;
 
-		MenusPart&                       menus   = client( ).menus( );
-		const board_submit::BoardSubmit& submit  = menus.m_board_submit;
-		const link_state_t               account = submit.state( );
-		const bool                       wanted  = config( ).toggle( config( ).find( board_submit::submit_setting ) );
-		const std::string                when    = submit.open( ) ? "Your runs go there by themselves."
-		                                                          : "Runs go there once the boards approve the client.";
+		board_submit::BoardSubmit& submit  = get< board_submit::BoardSubmit >( );
+		const link_state_t         account = submit.state( );
+		const bool                 wanted  = config( ).toggle( config( ).find( board_submit::submit_setting ) );
+		const std::string          when    = submit.open( ) ? "Your runs go there by themselves."
+		                                                    : "Runs go there once the boards approve the client.";
 
 		checklist_state_t state{ submit.installed( ) };
 
 		switch( account ) {
 		case link_state_t::loading:
 		case link_state_t::checking:
-			state.m_note = menus.account_note( );
+			state.m_note = submit.account_note( );
 			break;
 
 		case link_state_t::unlinked:
@@ -146,20 +159,20 @@ namespace p2sr::menu {
 
 		// a downloaded key comes by itself, a copied one with this.
 		case link_state_t::waiting:
-			state.m_note   = menus.account_note( );
+			state.m_note   = submit.account_note( );
 			state.m_button = submit.row( ).label( 1 );
 			break;
 
 		// unlinking is left to Settings.
 		case link_state_t::linked:
 			state.m_done   = wanted;
-			state.m_note   = std::string{ menus.account_note( ) } + ". " + when;
+			state.m_note   = std::string{ submit.account_note( ) } + ". " + when;
 			state.m_button = wanted ? "" : "Turn on";
 			break;
 
 		default:
 			state.m_problem = true;
-			state.m_note    = menus.account_note( );
+			state.m_note    = submit.account_note( );
 			state.m_button  = submit.row( ).label( 0 );
 			break;
 		}
@@ -175,7 +188,7 @@ namespace p2sr::menu {
 			return { name != invalid_setting, false, false, "Your full game times and places show on the main menu." };
 
 		// the player card asked for it: their best run, or why there is none.
-		const PlayerCard&         player = client( ).menus( ).m_player_card;
+		const PlayerCard&         player = get< PlayerCard >( );
 		const player_card_view_t& card   = player.view( );
 
 		if( player.runner_found( ) && card.m_run_count > 0 ) {
@@ -191,10 +204,10 @@ namespace p2sr::menu {
 	void RunnerChecklist::act( checklist_step_t step ) {
 		switch( step ) {
 		case checklist_step_t::sar:
-			client( ).imports( ).open_sar_review( );
+			open_sar_review( );
 			break;
 		case checklist_step_t::livesplit:
-			client( ).imports( ).m_livesplit_import.open( );
+			get< livesplit_import::LivesplitImport >( ).open( );
 			break;
 		case checklist_step_t::auto_submit:
 			set_up_auto_submit( );
@@ -207,16 +220,21 @@ namespace p2sr::menu {
 		}
 	}
 
+	void RunnerChecklist::open_sar_review( ) {
+		if( !get< sar_import::SarImportScreen >( ).open( ) )
+			ui( ).toast( "The SAR setup import can't open right now. Settings > Import has it too.", toast_t::warning );
+	}
+
 	// links the account, and turns submitting on for when it may start: BoardSubmit::open holds every run back until then.
 	void RunnerChecklist::set_up_auto_submit( ) {
 		config( ).set_toggle( config( ).find( board_submit::submit_setting ), true );
 
-		MenusPart&                       menus   = client( ).menus( );
-		const board_submit::link_state_t account = menus.m_board_submit.state( );
+		board_submit::BoardSubmit&       submit  = get< board_submit::BoardSubmit >( );
+		const board_submit::link_state_t account = submit.state( );
 
 		if( account == board_submit::link_state_t::waiting )
-			menus.press_account( 1 );
+			submit.press( 1 );
 		else if( account != board_submit::link_state_t::linked )
-			menus.press_account( 0 );
+			submit.press( 0 );
 	}
 }

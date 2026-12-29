@@ -1,8 +1,8 @@
 #include "screen.h"
 
 #include "callback.h"
-#include "screen_shared.h"
 
+#include <string>
 #include <utility>
 
 namespace p2sr {
@@ -23,18 +23,36 @@ namespace p2sr {
 
 			if( binder.m_bound && ui( ).add_screen( name( ), document.c_str( ) ) )
 				return;
+
+			ui( ).destroy_model( m_model );
+			m_model = invalid_model;
 		}
 
 		fail( "the UI refused its document or its values" );
 	}
 
+	void ScreenBase::bind_badge( model_binder_t& bind ) {
+		bind.also( m_badge.bind( ui( ), m_model ) );
+	}
+
+	void ScreenBase::set_badge( const run_mode::badge_t& badge ) {
+		if( m_badge.set( badge ) )
+			publish( );
+	}
+
 	void ScreenBase::remove( ) {
+		if( !installed( ) )
+			return;
+
 		close( );
+		events( ).remove_listeners( this );
 
-		if( m_model != invalid_model )
-			ui( ).destroy_model( m_model );
-
+		ui( ).destroy_model( m_model );
 		m_model = invalid_model;
+	}
+
+	void ScreenBase::follow( ) {
+		set_enabled( needed_are_on( ) );
 	}
 
 	bool ScreenBase::open( ) {
@@ -42,13 +60,22 @@ namespace p2sr {
 	}
 
 	bool ScreenBase::show( bool again ) {
-		if( m_model == invalid_model || m_open )
-			return m_open;
+		if( !can_open( ) )
+			return false;
 
+		if( m_open )
+			return true;
+
+		// an answer it asks for now may come at once, so it counts as open from here on.
+		m_open = true;
 		prepare( again );
 		publish( );
 
 		m_open = show_screen( ui( ), &events( ), name( ), member_callback< &ScreenBase::on_frame >, this );
+
+		if( !m_open )
+			closing( );
+
 		return m_open;
 	}
 
@@ -56,6 +83,7 @@ namespace p2sr {
 		if( !m_open )
 			return;
 
+		closing( );
 		m_open = false;
 		hide_screen( &ui( ), &events( ), name( ), member_callback< &ScreenBase::on_frame >, this );
 	}
@@ -71,10 +99,14 @@ namespace p2sr {
 	}
 
 	void ScreenBase::publish( ) {
-		ui( ).dirty_all( m_model );
+		if( m_model != invalid_model )
+			ui( ).dirty_all( m_model );
 	}
 
 	void ScreenBase::on_frame( const frame_event_t& event ) {
-		frame( event );
+		if( m_enabled )
+			frame( event );
+		else
+			close( );
 	}
 }

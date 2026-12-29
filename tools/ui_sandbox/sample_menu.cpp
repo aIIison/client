@@ -162,6 +162,8 @@ namespace p2sr::sandbox {
 		sources.m_pictures           = m_pictures;
 
 		// then install it.
+		m_menu.switch_to( true );
+
 		return m_menu.install( sources );
 	}
 

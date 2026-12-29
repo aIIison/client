@@ -72,9 +72,7 @@ namespace p2sr::sandbox {
 	bool SamplePractice::install_screen( bool partner ) {
 		// the screen's presses go to the members below.
 		practice::PracticeScreen::sources_t sources{ };
-		sources.m_ui                      = &m_ui;
 		sources.m_config                  = &m_config;
-		sources.m_events                  = &m_events;
 		sources.m_actions.m_start         = member_callback< &SamplePractice::start_map >;
 		sources.m_actions.m_context       = this;
 		sources.m_actions.m_edit_triggers = member_callback< &SamplePractice::edit_triggers >;
@@ -93,7 +91,7 @@ namespace p2sr::sandbox {
 		// as instant restarts add it.
 		m_config.add( { instant_restart::lead_setting, "client", "Practice", "Wait after a restart", "",
 		                setting_type_t::decimal, 3.0, 0.0, 15.0, nullptr } );
-
+		m_screen.use( { &m_events, &m_config, nullptr, &m_ui } );
 		return m_screen.install( sources );
 	}
 

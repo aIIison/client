@@ -1,8 +1,8 @@
 #include "sar_import_screen.h"
 
 #include "display_format.h"
+#include "menus/runner_checklist.h"
 #include "screen_input.h"
-#include "menus/screen_shared.h"
 #include "text.h"
 
 #include <algorithm>
@@ -108,25 +108,20 @@ namespace p2sr::sar_import {
 		}
 	}
 
+	SarImportScreen::SarImportScreen( ) : Screen{ "sar_import" } {
+		after< menu::RunnerChecklist >( );
+	}
+
 	SarImportScreen::~SarImportScreen( ) {
 		remove( );
 	}
 
 	bool SarImportScreen::install( const import_sources_t& sources ) {
-		if( !sources.m_ui )
-			return false;
-
 		remove( );
 		m_sources = sources;
-		Ui& ui    = *m_sources.m_ui;
 
-		// the model, then the screen with it.
-		m_model = ui.create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
-
-		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
-		return m_installed;
+		Screen::install( );
+		return installed( );
 	}
 
 	void SarImportScreen::bind_lines( model_binder_t& bind, const char* name, list_t& lines, std::size_t size ) {
@@ -150,9 +145,7 @@ namespace p2sr::sar_import {
 			fold_line( static_cast< section_t >( section ), index );
 	}
 
-	bool SarImportScreen::bind_model( ) {
-		model_binder_t bind{ *m_sources.m_ui, m_model, this };
-
+	void SarImportScreen::bind_values( model_binder_t& bind ) {
 		// the lists.
 		bind_lines( bind, "notes", m_notes, 8 );
 
@@ -175,7 +168,6 @@ namespace p2sr::sar_import {
 		bind.value( "skipped_jumps", m_skipped_jumps );
 
 		bind_events( bind );
-		return bind.m_bound;
 	}
 
 	void SarImportScreen::bind_events( model_binder_t& bind ) {
@@ -192,26 +184,17 @@ namespace p2sr::sar_import {
 	}
 
 	void SarImportScreen::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
+		Screen::remove( );
 
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
-		}
-
-		m_model     = invalid_model;
-		m_open      = false;
-		m_installed = false;
-		m_pick      = { };
-		m_sources   = { };
+		m_pick    = { };
+		m_sources = { };
 	}
 
-	bool SarImportScreen::open( ) {
-		if( !m_installed )
-			return false;
+	// a fresh review of the files as they are now.
+	void SarImportScreen::prepare( bool again ) {
+		if( again )
+			return;
 
-		// a fresh review of the files as they are now.
 		m_files        = m_sources.m_find ? m_sources.m_find( m_sources.m_context ) : std::vector< cfg_file_t >{ };
 		m_problem[ 0 ] = '\0';
 		m_query[ 0 ]   = '\0';
@@ -221,20 +204,9 @@ namespace p2sr::sar_import {
 		m_skipped_jumps = 0;
 		m_left_out.clear( );
 		replan( );
-
-		if( m_open )
-			return true;
-
-		// already up: it only needs the new plan.
-		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, member_callback< &SarImportScreen::on_frame >,
-		                      this );
-		return m_open;
 	}
 
-	void SarImportScreen::close( ) {
-		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id,
-		             member_callback< &SarImportScreen::on_frame >, this );
-		m_open    = false;
+	void SarImportScreen::closing( ) {
 		m_pick    = { };
 		m_picking = false;
 	}
@@ -264,7 +236,7 @@ namespace p2sr::sar_import {
 
 		m_pick    = os::pick_file( "Add a SAR config", "Config files", "cfg" );
 		m_picking = true;
-		publish( );
+		publish_all( );
 	}
 
 	bool SarImportScreen::apply( ) {
@@ -278,7 +250,7 @@ namespace p2sr::sar_import {
 
 		if( !m_sources.m_apply( m_sources.m_context, plan, result, error ) ) {
 			copy_text( m_problem, error.c_str( ) );
-			publish( );
+			publish_all( );
 
 			return false;
 		}
@@ -292,7 +264,7 @@ namespace p2sr::sar_import {
 			text += " " + display::count_text( result.m_failed.size( ), "change was", "changes were" ) +
 			        " refused: " + result.m_failed[ 0 ];
 
-		m_sources.m_ui->toast( text.c_str( ), result.m_failed.empty( ) ? toast_t::success : toast_t::warning );
+		ui( ).toast( text.c_str( ), result.m_failed.empty( ) ? toast_t::success : toast_t::warning );
 		close( );
 
 		return true;
@@ -329,7 +301,7 @@ namespace p2sr::sar_import {
 		if( !m_left_out.erase( entry.m_id ) )
 			m_left_out.insert( entry.m_id );
 
-		publish( );
+		publish_all( );
 	}
 
 	void SarImportScreen::fold_section( section_t section ) {
@@ -337,7 +309,7 @@ namespace p2sr::sar_import {
 		bool&             open  = searching( ) ? m_search_section_open[ index ] : m_section_open[ index ];
 		open                    = !open;
 		m_cursor                = { static_cast< std::int32_t >( index ), -1 };
-		publish( );
+		publish_all( );
 	}
 
 	bool SarImportScreen::folds( section_t section, std::int32_t line ) const noexcept {
@@ -362,7 +334,7 @@ namespace p2sr::sar_import {
 			m_file_open[ m_files[ file ].m_name ] = !file_open( file );
 
 		m_cursor = { 0, index };
-		publish( );
+		publish_all( );
 	}
 
 	void SarImportScreen::show_skipped( ) {
@@ -375,13 +347,13 @@ namespace p2sr::sar_import {
 		m_cursor                  = { static_cast< std::int32_t >( skipped ), 0 };
 		m_keyboard                = true;
 		++m_skipped_jumps;
-		publish( );
+		publish_all( );
 	}
 
 	void SarImportScreen::search( const char* query ) {
 		copy_text( m_query, query ? query : "" );
 		run_search( );
-		publish( );
+		publish_all( );
 	}
 
 	const review_line_t* SarImportScreen::line( section_t section, std::size_t index ) const noexcept {
@@ -452,7 +424,7 @@ namespace p2sr::sar_import {
 		m_plan = m_sources.m_plan ? m_sources.m_plan( m_sources.m_context, m_files ) : plan_t{ };
 		make_entries( );
 		run_search( );
-		publish( );
+		publish_all( );
 	}
 
 	void SarImportScreen::run_search( ) {
@@ -550,7 +522,7 @@ namespace p2sr::sar_import {
 		// the first press shows where the keyboard is.
 		if( !m_keyboard ) {
 			m_keyboard = true;
-			publish( );
+			publish_all( );
 
 			return;
 		}
@@ -572,13 +544,13 @@ namespace p2sr::sar_import {
 		// step from there, staying in the list.
 		const std::int32_t last = static_cast< std::int32_t >( all.size( ) ) - 1;
 		m_cursor                = all[ static_cast< std::size_t >( std::clamp( ( at < 0 ? 0 : at ) + step, 0, last ) ) ];
-		publish( );
+		publish_all( );
 	}
 
 	void SarImportScreen::act( std::int32_t key ) {
 		if( !m_keyboard ) {
 			m_keyboard = true;
-			publish( );
+			publish_all( );
 
 			return;
 		}
@@ -611,7 +583,7 @@ namespace p2sr::sar_import {
 			fold_line( section, m_cursor.m_line );
 	}
 
-	void SarImportScreen::on_frame( const frame_event_t& ) {
+	void SarImportScreen::frame( const frame_event_t& ) {
 		if( !m_pick || m_pick->m_status.load( ) == os::pick_status_t::waiting )
 			return;
 
@@ -628,10 +600,10 @@ namespace p2sr::sar_import {
 		if( pick->m_status == os::pick_status_t::unavailable )
 			copy_text( m_problem, "The file picker couldn't open: " + pick->m_problem );
 
-		publish( );
+		publish_all( );
 	}
 
-	void SarImportScreen::publish( ) {
+	void SarImportScreen::publish_all( ) {
 		const std::string query = lowercase( trim( m_query ) );
 		m_found                 = !searching( );
 
@@ -654,8 +626,7 @@ namespace p2sr::sar_import {
 
 		publish_summary( );
 
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+		publish( );
 	}
 
 	void SarImportScreen::publish_section( std::size_t section, const std::string& query ) {

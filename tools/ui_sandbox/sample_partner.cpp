@@ -16,22 +16,19 @@ namespace p2sr::sandbox {
 	bool SamplePartner::start( const std::string& stage ) {
 		m_stage = stage;
 
-		partner_screen::PartnerScreen::sources_t sources{ };
-		sources.m_ui     = &m_ui;
-		sources.m_events = &m_events;
+		partner_screen::actions_t actions{ };
+		actions.m_context   = this;
+		actions.m_state     = member_callback< &SamplePartner::state >;
+		actions.m_level     = member_callback< &SamplePartner::level >;
+		actions.m_download  = member_callback< &SamplePartner::download >;
+		actions.m_cancel    = member_callback< &SamplePartner::cancel >;
+		actions.m_blocked   = member_callback< &SamplePartner::blocked >;
+		actions.m_start     = member_callback< &SamplePartner::start_run >;
+		actions.m_robot     = member_callback< &SamplePartner::robot >;
+		actions.m_set_robot = member_callback< &SamplePartner::set_robot >;
+		m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
 
-		partner_screen::actions_t& actions = sources.m_actions;
-		actions.m_context                  = this;
-		actions.m_state                    = member_callback< &SamplePartner::state >;
-		actions.m_level                    = member_callback< &SamplePartner::level >;
-		actions.m_download                 = member_callback< &SamplePartner::download >;
-		actions.m_cancel                   = member_callback< &SamplePartner::cancel >;
-		actions.m_blocked                  = member_callback< &SamplePartner::blocked >;
-		actions.m_start                    = member_callback< &SamplePartner::start_run >;
-		actions.m_robot                    = member_callback< &SamplePartner::robot >;
-		actions.m_set_robot                = member_callback< &SamplePartner::set_robot >;
-
-		if( !m_screen.install( sources ) )
+		if( !m_screen.install( actions ) )
 			return false;
 
 		// Team Building.

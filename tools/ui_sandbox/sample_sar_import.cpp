@@ -204,12 +204,13 @@ namespace p2sr::sandbox {
 
 	bool SampleSarImport::open_review( ) {
 		sar_import::import_sources_t sources;
-		sources.m_ui      = &m_ui;
 		sources.m_context = this;
 		sources.m_folder  = member_callback< &SampleSarImport::folder >;
 		sources.m_find    = member_callback< &SampleSarImport::find_files >;
 		sources.m_plan    = member_callback< &SampleSarImport::plan >;
 		sources.m_apply   = &refuse_apply;
+
+		m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
 
 		return m_screen.install( sources ) && m_screen.open( );
 	}

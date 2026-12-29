@@ -2,11 +2,11 @@
 
 #include "boards/boards.h"
 #include "callback.h"
+#include "cm_screen.h"
 #include "display_format.h"
 #include "elements/row_window.h"
 #include "find_or_add.h"
 #include "screen_input.h"
-#include "menus/screen_shared.h"
 #include "text.h"
 #include "run/timer.h"
 
@@ -39,14 +39,15 @@ namespace p2sr::cm {
 		}
 	}
 
+	CmFinishScreen::CmFinishScreen( ) : Screen{ "cm_finish" } {
+		needs< CmScreen >( );
+	}
+
 	CmFinishScreen::~CmFinishScreen( ) {
 		remove( );
 	}
 
 	bool CmFinishScreen::install( const sources_t& sources ) {
-		if( !sources.m_ui )
-			return false;
-
 		remove( );
 		m_sources = sources;
 
@@ -59,34 +60,16 @@ namespace p2sr::cm {
 
 		m_avatars.set_source( sources.m_actions.m_avatar, sources.m_actions.m_context );
 
-		// the screen and its data model.
-		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
-
-		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
-		return m_installed;
+		Screen::install( );
+		return installed( );
 	}
 
 	void CmFinishScreen::remove( ) {
-		m_dropdown.close( );
-		m_avatars.release( );
+		Screen::remove( );
 
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
-		}
-
-		m_model     = invalid_model;
-		m_open      = false;
-		m_installed = false;
-		m_pause     = { };
-		m_leaving   = false;
-		m_sources   = { };
+		m_pause   = { };
+		m_leaving = false;
+		m_sources = { };
 	}
 
 	bool CmFinishScreen::can( finish_action_t action ) const noexcept {
@@ -105,7 +88,7 @@ namespace p2sr::cm {
 	}
 
 	bool CmFinishScreen::open( const finish_view_t& view, bool can_watch ) {
-		if( !m_installed )
+		if( !installed( ) )
 			return false;
 
 		// the finished run and what surrounds it.
@@ -123,18 +106,12 @@ namespace p2sr::cm {
 		build_board( );
 		publish( );
 
-		if( m_open )
-			return true;
+		return Screen::open( );
+	}
 
-		// the map ending or loading closes it, so it watches frames only while open.
-		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id,
-		                      member_callback< &CmFinishScreen::on_frame >, this );
-		if( !m_open )
-			return false;
-
-		// the game pauses behind it, as behind the stock scoreboard.
+	// the game pauses behind it, as behind the stock scoreboard.
+	void CmFinishScreen::prepare( bool ) {
 		m_pause.hold( m_sources.m_actions );
-		return true;
 	}
 
 	// takes over the finished attempt, and starts every column on it.
@@ -197,7 +174,7 @@ namespace p2sr::cm {
 	}
 
 	// closed by the player or an action: the game runs again.
-	void CmFinishScreen::close( ) {
+	void CmFinishScreen::closing( ) {
 		m_dropdown.close( );
 
 		// the rows let go of their pictures first.
@@ -209,10 +186,6 @@ namespace p2sr::cm {
 		}
 
 		m_avatars.release( );
-		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id,
-		             member_callback< &CmFinishScreen::on_frame >, this );
-		m_open = false;
-
 		m_pause.let_go( );
 	}
 
@@ -221,24 +194,15 @@ namespace p2sr::cm {
 		publish( );
 	}
 
-	void CmFinishScreen::publish( ) {
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
-	}
-
 	// a scroll or an arrived picture changes the board's rows and window
 	// only: the rest of the model isn't read again.
 	void CmFinishScreen::publish_rows( ) {
-		if( !m_sources.m_ui || m_model == invalid_model )
-			return;
-
-		m_sources.m_ui->dirty( m_model, "board_rows" );
-		m_sources.m_ui->dirty( m_model, "board_first" );
+		ui( ).dirty( model( ), "board_rows" );
+		ui( ).dirty( model( ), "board_first" );
 	}
 
 	void CmFinishScreen::notice( const char* text ) {
-		if( m_sources.m_ui )
-			m_sources.m_ui->toast( text, toast_t::info );
+		ui( ).toast( text, toast_t::info );
 	}
 
 	// the chapter's chambers with their times, the cursor kept where it is
@@ -615,11 +579,11 @@ namespace p2sr::cm {
 		// wait for the menu, and act there.
 		m_after_leave = next;
 
-		if( m_sources.m_events && !m_leaving ) {
+		if( !m_leaving ) {
 			m_leaving = true;
 			m_at_menu = false;
 			m_left    = false;
-			m_sources.m_events->add_listener< frame_event_t >( member_callback< &CmFinishScreen::on_leaving >, this );
+			events( ).add_listener< frame_event_t >( member_callback< &CmFinishScreen::on_leaving >, this );
 		}
 	}
 
@@ -654,7 +618,7 @@ namespace p2sr::cm {
 	// only while open: the map ending or loading closes it, and so does its
 	// pause ending without it (a second Esc the engine took): either way
 	// there is nothing left to unpause.
-	void CmFinishScreen::on_frame( const frame_event_t& event ) {
+	void CmFinishScreen::frame( const frame_event_t& event ) {
 		if( !map_started( event ) ) {
 			m_pause.forget( );
 			close( );
@@ -693,7 +657,7 @@ namespace p2sr::cm {
 			return;
 
 		m_leaving = false;
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &CmFinishScreen::on_leaving >, this );
+		events( ).remove_listener< frame_event_t >( member_callback< &CmFinishScreen::on_leaving >, this );
 
 		if( ready )
 			act_at_menu( );
