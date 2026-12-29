@@ -470,6 +470,9 @@ namespace p2sr::recorded_partner {
 
 		body = moved_on( body, player );
 
+		if( m_recovery.m_fall.m_misses )
+			return;
+
 		// never further on than it would be by now.
 		const double       most = std::min( track( ) + m_stood, start + stop );
 		const std::int32_t last = static_cast< std::int32_t >( std::floor( most ) );

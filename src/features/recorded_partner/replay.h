@@ -155,6 +155,10 @@ namespace p2sr::recorded_partner {
 		void set_recovers( bool recovers ) noexcept {
 			m_recovers = recovers;
 		}
+		bool may_go_back( ) const noexcept {
+			return m_recovers;
+		}
+		// it does, this level: not in Exact.
 		bool recovers( ) const noexcept {
 			return m_recovers && m_adapts && !m_exact;
 		}
@@ -171,7 +175,8 @@ namespace p2sr::recorded_partner {
 		// player (0, 1) came back from a death.
 		void respawned( std::int32_t slot ) noexcept;
 
-		// the test drive's runner falls, and is put on its run again at any tick, also in Exact. false as for go_back.
+		// the test drive's runner falls: in Exact, or one that may go back, which gets up by itself. it is put on its run
+		// again at any tick, also in Exact. false as for go_back.
 		bool let_fall( std::int32_t server_tick );
 		bool put_back( std::int32_t tick );
 

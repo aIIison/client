@@ -157,8 +157,9 @@ namespace p2sr::recorded_partner {
 
 	bool TestDrive::miss( std::int32_t slot, std::int32_t into, std::int32_t back, std::int32_t again ) {
 		const bool driven = m_installed && ( slot == 0 || slot == 1 );
+		const bool by_itself = driven && back < 0 && m_drives[ slot ].m_replay.may_go_back( );
 
-		if( !driven || back < 0 || back > into || again > back ) {
+		if( !driven || into < 0 || ( back < 0 && !by_itself ) || back > into || again > back ) {
 			console_print( "[p2sr] test_drive: player %d can't miss at %d into its run and go on from %d\n", slot, into,
 			               back );
 			return false;
@@ -182,6 +183,14 @@ namespace p2sr::recorded_partner {
 
 		console_print( "[p2sr] test_drive: the driven players %s\n",
 		               adapt ? "have a body" : "are placed on their runs' own clocks" );
+	}
+
+	void TestDrive::recover( bool recovers ) {
+		for( drive_t& drive : m_drives )
+			drive.m_replay.set_recovers( recovers );
+
+		console_print( "[p2sr] test_drive: the driven players %s\n",
+		               recovers ? "go back in their run when they have to" : "never go back in their run by themselves" );
 	}
 
 	void TestDrive::swap_portals( bool swap ) {
@@ -422,6 +431,9 @@ namespace p2sr::recorded_partner {
 			miss.m_falls  = drive.m_replay.let_fall( server_tick );
 			console_print( "[p2sr] test_drive: player %d %s at run tick %d\n", drive.m_replay.slot( ),
 			               miss.m_falls ? "is let fall" : "can't be let fall", drive.m_replay.whole_tick( ) );
+
+			// one that may go back gets up by itself.
+			miss.m_falls = miss.m_falls && miss.m_back >= 0;
 			return;
 		}
 

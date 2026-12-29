@@ -207,6 +207,20 @@ namespace p2sr::tests {
 			return expect( !rig.fell( ) && rig.m_fades == 0 && rig.m_replay.redo_until( ) < 0, "a jump isn't taken up" );
 		}
 
+		// the test drive's player is let fall in the middle of its jump: it doesn't take that up again, and gets up.
+		bool test_let_fall( ) {
+			fall_rig_t rig;
+			rig.m_blocks = false;
+			rig.play( 1000, released_on );
+			const bool falls   = rig.m_replay.let_fall( released_on );
+			rig.m_loose.m_position = { 60.0f, 0.0f, 0.0f };
+			const std::int32_t up  = rig.play_to( way_phase_t::fades_out, released_on + 1, 1400 );
+			rig.play( up + 1, 1400 );
+
+			return expect( falls, "it isn't let fall" ) && expect_tick( up, sets_off_on, "let fall it sets off on" ) &&
+			       expect( !rig.fell( ) && rig.m_ended, "let fall it doesn't go on" );
+		}
+
 		// off, a fall ends the try as ever.
 		bool test_off( ) {
 			fall_rig_t rig;
@@ -1068,6 +1082,7 @@ namespace p2sr::tests {
 		    { "partner own fall lies first", test_lies_first },
 		    { "partner own fall never rests", test_never_rests },
 		    { "partner own fall takes up first", test_takes_up_first },
+		    { "partner own fall let fall", test_let_fall },
 		    { "partner own fall off", test_off },
 		    { "partner own fall way", test_way },
 		    { "partner own fall under way", test_under_way },

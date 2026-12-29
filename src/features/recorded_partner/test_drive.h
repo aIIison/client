@@ -176,8 +176,9 @@ namespace p2sr::recorded_partner {
 
 		// player slot's run misses once, at into ticks into it, lies where it landed for lie_ticks and stands at back; then
 		// it goes on from there, or from again (-1: not), as one who returns to an earlier button. set before or after
-		// drive( ), for its demo, and only on its run's own clock (not adapt( )).
-		bool miss( std::int32_t slot, std::int32_t into, std::int32_t back, std::int32_t again = -1 );
+		// drive( ), for its demo, and only on its run's own clock (not adapt( )), or for one that may go back (recover( )):
+		// that one gets up by itself, and back is -1.
+		bool miss( std::int32_t slot, std::int32_t into, std::int32_t back = -1, std::int32_t again = -1 );
 
 		// the driven players' two portal buttons exchanged: each
 		// recorded shot fires the other portal of the pair.
@@ -187,6 +188,10 @@ namespace p2sr::recorded_partner {
 		// only where our game lets them, and stand or fall otherwise, instead of being placed on their run's own clock
 		// (Exact playback, the default). for the drives started after it.
 		void adapt( bool adapt );
+
+		// the driven players go back in their run as the partner does (recovery.h): after a fall, for what they lost, and
+		// for what the partner still needs of them, as a person would. for the drives started after it, with adapt( ).
+		void recover( bool recovers );
 
 		// every drive stops, and the players get their own controls back.
 		void stop( );

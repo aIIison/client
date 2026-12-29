@@ -962,10 +962,13 @@ elsewhere, never in the way.
 - **`tests/game/partner_off_recording.ps1`**: a player who does something else: absent, in the way, in
   place but not shooting.
 - **`tests/game/amc_full_run.ps1`**: the full run's 40 levels on their own segments (`src/data/partner_segments.cpp`),
-  on both sides, one hidden game each, started through the session. The driven player has a body, and P may go back. A
+  on both sides, one hidden game each, started through the session. The driven player has a body, and both may go back. A
   level works when the game goes on to the next map by itself and P let its robot go.
+  - **The driven player stands for a person who knows the run** (`p2sr_test_drive_recover`): they wait for P, get up after
+    a fall, and go back for what P still needs of them, by the rules P has. One who runs on to the run's end without P
+    says nothing about P: nobody plays so.
   - **`-Late <ticks>`** makes the player late for everything by as much. **`-Death`** lets them fall once, 40% into the
-    run (`-DeathAt`), and go on from 30% of it.
+    run (`-DeathAt`).
   - **The table** says how often each of the two fell and P went back. That fails nothing.
   - It takes a folder with the runs' demos: `tests/game/amc_session_download.cfg` makes one, with the partner screen's
     own Download.
@@ -986,6 +989,7 @@ Practice screen does, the others exist only with `-p2sr_test`:
 | `p2sr_test_drive_hold <0\|1> <ticks into the run> <ticks>` | makes the driven player wait there |
 | `p2sr_test_drive_miss <0\|1> <ticks into the run> <back to> [then back to]` | lets the driven player (not an adaptive one) fall there, once. 120 ticks after it landed it is on its run again at `back to`, stands there for 300 ticks, in that try only, and goes on, from `then back to` when that is given. One that died goes on from where its run first stood near its respawn, the same way; one that died where its run did (`run_respawn`) at once from that run's own respawn |
 | `p2sr_test_drive_adaptive <0\|1>` | the driven players have a body, as P has |
+| `p2sr_test_drive_recover <0\|1>` | those with a body go back in their run as P does. `p2sr_test_drive_miss <0\|1> <ticks into the run>` lets such a one fall there, and it gets up by itself |
 | `p2sr_test_drive_swap_portals <0\|1>` | they shoot each portal with the other button |
 | `p2sr_test_partner_hold <ticks into the run> <ticks>` | makes P stand there |
 | `p2sr_test_partner_recover <0\|1>` | P may go back in its run, from the next level start on |

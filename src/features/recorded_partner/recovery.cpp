@@ -37,7 +37,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool Replay::let_fall( std::int32_t server_tick ) {
-		const bool plays = m_source_set && m_exact && m_track_tick >= 0 && !m_ended;
+		const bool plays = m_source_set && ( m_exact || recovers( ) ) && m_track_tick >= 0 && !m_ended;
 
 		if( !plays || m_fell != body_reason_t::none )
 			return false;
@@ -47,6 +47,7 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		let_go( body_reason_t::floor, server_tick );
+		m_recovery.m_fall.m_misses = true;
 
 		return true;
 	}
