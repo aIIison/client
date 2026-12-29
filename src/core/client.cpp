@@ -81,10 +81,6 @@ namespace p2sr {
 		return *m_components;
 	}
 
-	services_t Client::services( ) noexcept {
-		return { &events( ), &config( ), &store( ), &ui( ), &game( ).m_engine, this };
-	}
-
 	// -- the start --
 
 	bool Client::startup( const startup_t& startup ) {

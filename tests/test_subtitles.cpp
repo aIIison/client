@@ -229,13 +229,13 @@ namespace p2sr::tests {
 			}
 
 			bool install( run_mode_t mode = run_mode_t::practice ) {
-				if( !m_hud.install( m_client.services( ), nullptr ) || !m_element.join( m_client.ui( ), m_hud ) )
+				if( !m_hud.install( services_of( m_client ), nullptr ) || !m_element.join( m_client.ui( ), m_hud ) )
 					return false;
 
 				m_client.events( ).dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
 
 				m_subtitles.m_folder = m_folder.path( );
-				m_subtitles.use( m_client.services( ) );
+				m_subtitles.use( services_of( m_client ) );
 				m_subtitles.install( );
 				m_subtitles.switch_to( true );
 

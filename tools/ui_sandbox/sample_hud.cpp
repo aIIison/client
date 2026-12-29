@@ -363,7 +363,7 @@ namespace p2sr::sandbox {
 
 	// every element on the sandbox's own screen; the layouts decide where each shows.
 	bool SampleHud::install_hud( ) {
-		services_t services = m_client.services( );
+		services_t services = services_of( m_client );
 		services.m_ui       = &m_ui;
 
 		if( !m_fullgame.install( { &m_events, &m_store, &m_client.config( ), nullptr } ) ||

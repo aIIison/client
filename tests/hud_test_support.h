@@ -146,7 +146,7 @@ namespace p2sr::tests {
 			replace< FedPosition >( );
 
 			for( const std::unique_ptr< Component >& component : m_components )
-				component->use( m_client.services( ) );
+				component->use( services_of( m_client ) );
 		}
 
 		~hud_world_t( ) {
@@ -154,7 +154,7 @@ namespace p2sr::tests {
 		}
 
 		bool start( const char* user_data = nullptr ) {
-			bool started = m_hud.install( m_client.services( ), user_data );
+			bool started = m_hud.install( services_of( m_client ), user_data );
 
 			for( hud::HudElementBase* const element : elements( ) )
 				started = element->join( m_ui, m_hud ) && started;

@@ -26,7 +26,7 @@ namespace p2sr {
 
 	void HudPart::install_hud( ) {
 		m_client->require_ui( feature_t::hud, element_style, []( Client& client ) {
-			return client.hud( ).m_hud.install( client.services( ), client.user_data( ).c_str( ) );
+			return client.hud( ).m_hud.install( services_of( client ), client.user_data( ).c_str( ) );
 		} );
 	}
 

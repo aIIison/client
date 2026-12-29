@@ -55,6 +55,9 @@ namespace p2sr {
 		Client*       m_client{ };
 	};
 
+	// a client's own, for its components and the parts that work like them.
+	services_t services_of( Client& client ) noexcept;
+
 	class Component {
 	public:
 		virtual ~Component( )                    = default;
