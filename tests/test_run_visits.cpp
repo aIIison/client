@@ -43,9 +43,9 @@ namespace p2sr::tests {
 			// what the client tells the demos of the run.
 			static void run_now( void* context, demos::stamp_run_t& run ) {
 				const auto& recording = *static_cast< const recording_t* >( context );
-				const bool  shared    = recording.m_link && recording.m_link->shared_run( recording.m_timer.run_id( ) );
+				const bool  sent      = recording.m_link && recording.m_link->sent_run( recording.m_timer.run_id( ) );
 
-				run = demos::stamp_of( recording.m_timer, recording.m_state, shared );
+				run = demos::stamp_of( recording.m_timer, recording.m_state, sent );
 			}
 
 			void open( ) {
@@ -552,8 +552,8 @@ namespace p2sr::tests {
 				    !ends_as( guest, run_state_t::goes_on, ticks, file + 1 ) )
 					return false;
 
-				if( !says( host, stamp::message_run_side, "host: both players' clients" ) ||
-				    !says( guest, stamp::message_run_side, "guest: both players' clients" ) )
+				if( !says( host, stamp::message_run_side, "host: sent this run id" ) ||
+				    !says( guest, stamp::message_run_side, "guest: got this run id from the host" ) )
 					return false;
 			}
 
@@ -605,7 +605,7 @@ namespace p2sr::tests {
 			// nothing comes, then the start without an id.
 			two.load( "mp_coop_start" );
 			two.level_end( 50 );
-			const bool nothing = says( two.m_guest.m_reports.back( ), stamp::message_run_side, "UNRESOLVED, the host sent no run" );
+			const bool nothing = says( two.m_guest.m_reports.back( ), stamp::message_run_side, "UNRESOLVED, no run came from the host" );
 
 			two.load( "mp_coop_start" );
 			two.start( 100 );
@@ -618,8 +618,11 @@ namespace p2sr::tests {
 			const std::deque< stamp::report_t >& files = two.m_guest.m_reports;
 			const bool                           own   = last_run( files[ 1 ] ).m_id == last_run( files[ 2 ] ).m_id &&
 			                 last_run( files[ 1 ] ).m_id != last_run( two.m_host.m_reports.back( ) ).m_id;
-			const bool said = says( files[ 1 ], stamp::message_run_side, "UNRESOLVED, the host sent no run id" ) &&
-			                  says( files[ 2 ], stamp::message_run_side, "UNRESOLVED, the host sent no run id" );
+			const bool said = says( files[ 1 ], stamp::message_run_side, "UNRESOLVED, no run id came from the host" ) &&
+			                  says( files[ 2 ], stamp::message_run_side, "UNRESOLVED, no run id came from the host" );
+
+			// the host sent the id, and says no more than that.
+			const bool host = says( two.m_host.m_reports.back( ), stamp::message_run_side, "host: sent this run id" );
 
 			// a partner without the client is never sent a run.
 			recorded_pair_t stock;
@@ -632,7 +635,7 @@ namespace p2sr::tests {
 			stock.start( 100 );
 			stock.level_end( 200 );
 
-			return nothing && own && said &&
+			return nothing && own && said && host &&
 			       says( stock.m_host.m_reports.back( ), stamp::message_run_side, "host: UNRESOLVED, no partner's client" );
 		}
 

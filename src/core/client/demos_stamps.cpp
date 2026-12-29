@@ -265,7 +265,7 @@ namespace p2sr {
 	void DemosPart::stamp_run( demos::stamp_run_t& run ) const {
 		const fullgame::Timer& timer = m_client->run( ).m_fullgame;
 
-		run = demos::stamp_of( timer, m_client->game_state( ), m_client->coop( ).m_coop_link.shared_run( timer.run_id( ) ) );
+		run = demos::stamp_of( timer, m_client->game_state( ), m_client->coop( ).m_coop_link.sent_run( timer.run_id( ) ) );
 	}
 
 	// the save a fullgame run starts from; false when it starts from none.

@@ -124,8 +124,8 @@ namespace p2sr::demos {
 		bool m_unknown{ };  // while no run goes: a coop guest whose host may have one it didn't send
 	};
 
-	// the timer's. shared: this coop host's partner was sent it.
-	stamp_run_t stamp_of( const fullgame::Timer& timer, const game_state_t& game, bool shared );
+	// the timer's. sent: this coop host sent it to its partner.
+	stamp_run_t stamp_of( const fullgame::Timer& timer, const game_state_t& game, bool sent );
 
 	// what the client sees of a frame, for the timing messages.
 	struct stamp_frame_t {

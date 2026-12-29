@@ -415,7 +415,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x70` run rules | the run's ID (16 bytes), its category and rules, `; ` between them | in every demo of a fullgame run, and when a setting changes one (#2202) |
 | `0x71` run visits | the run's ID, u32 the start's ticks, u32 the visits so far, u32 the number of the first one here (from 1), u8 count, then visits: map, u8 end (0 level over, 1 coop transition, 2 challenge mode came on, 3 the run ended), u32 which visit to this map, u32 split (from 0), u32 own ticks, u32 paused, i32 adjusted, u32 total | each visit in the demo it ended in; all of them again in each further demo of the run, in as many messages as they need (#2202) |
 | `0x72` run state | the run's ID, u8 state (0 goes on, 1 waits, 2 finished, 3 reset), u32 visits so far, u32 the run's ticks, map, what ended it | as a further demo's level starts, at a demo's end and at the run's (#2202) |
-| `0x73` run pairing | the run's ID (zeros: none came), u8 side (0 no coop, 1 host, 2 guest), u8 pairing (0 no partner, 1 both have this ID, 2 no partner's client was sent the run, 3 the host sent no ID, 4 the host sent no run), the ID it had before the host's came (16 bytes, zeros: none) | in every demo of a fullgame run, and on a change; in a coop guest's demo of a level no run came for (#2202) |
+| `0x73` run pairing | the run's ID (zeros: none came), u8 side (0 no coop, 1 host, 2 guest), u8 pairing (0 no partner; the host's: 1 it sent the run and this ID, 2 no partner's client was sent the run; the guest's: 3 this ID came from the host, 4 no ID came, 5 no run came), the ID it had before the host's came (16 bytes, zeros: none) | in every demo of a fullgame run, and on a change; in a coop guest's demo of a level no run came for (#2202) |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
@@ -533,9 +533,10 @@ and where the run is. Each further demo says all of that again, so the last one 
   new game, another category, or the coop host. A level's end alone never ends a run.
 - *The rules* are the client's own (`fullgame_categories.h`); no player can edit them. The revision goes up when one
   changes. The start choice, its rule and its ticks are the ones the run began with. A save's own hash is in `0x2C`.
-- *Coop.* Both players' demos have the host's ID once the host's client sent the run. `UNRESOLVED` means that this demo
-  alone can't say which one is the partner's. If the host's ID came late, the guest's demo has the earlier one too. A
-  guest counts by the host's count, so single visits can differ by some ticks from the host's; its rules say that.
+- *Coop.* Each side says what it knows: the host that it sent the run's ID, the guest that it got one from the host. The
+  host can't tell whether it arrived, so two demos are of one run only when both have the same ID. `UNRESOLVED` means
+  that nothing ties this demo to the partner's. If the host's ID came late, the guest's demo has the earlier one too.
+  A guest counts by the host's count, so single visits can differ by some ticks from the host's; its rules say that.
 - *Not said.* The client can't tell whether a visit was played well, whether the partner's demo exists, or what happened
   in a level nobody recorded: then there is the visit, and no demo of it.
 

@@ -271,17 +271,20 @@ namespace p2sr::demos::stamp {
 			case pairing_t::alone:
 				break;
 
-			case pairing_t::shared:
-				return "both players' clients have this run id";
+			case pairing_t::sent:
+				return "sent this run id to the partner's client";
 
 			case pairing_t::not_sent:
 				return "UNRESOLVED, no partner's client was sent the run";
 
+			case pairing_t::received:
+				return "got this run id from the host";
+
 			case pairing_t::own_id:
-				return "UNRESOLVED, the host sent no run id, this one is the guest's own";
+				return "UNRESOLVED, no run id came from the host, this one is the guest's own";
 
 			case pairing_t::no_run:
-				return "UNRESOLVED, the host sent no run";
+				return "UNRESOLVED, no run came from the host";
 			}
 
 			return "no partner";

@@ -11,28 +11,28 @@ namespace p2sr::demos {
 		namespace fs = std::filesystem;
 
 		// the host knows whether it sent the run, the guest whether it came with an id.
-		stamp::pairing_t pairing_of( const fullgame::Timer& timer, const game_state_t& game, bool shared ) noexcept {
+		stamp::pairing_t pairing_of( const fullgame::Timer& timer, const game_state_t& game, bool sent ) noexcept {
 			if( game.m_coop_role == coop_role_t::none || game.m_splitscreen )
 				return stamp::pairing_t::alone;
 
 			if( game.m_coop_role == coop_role_t::host )
-				return shared ? stamp::pairing_t::shared : stamp::pairing_t::not_sent;
+				return sent ? stamp::pairing_t::sent : stamp::pairing_t::not_sent;
 
 			if( !timer.following( ) )
 				return stamp::pairing_t::no_run;
 
-			return timer.host_gave_id( ) ? stamp::pairing_t::shared : stamp::pairing_t::own_id;
+			return timer.host_gave_id( ) ? stamp::pairing_t::received : stamp::pairing_t::own_id;
 		}
 	}
 
-	stamp_run_t stamp_of( const fullgame::Timer& timer, const game_state_t& game, bool shared ) {
+	stamp_run_t stamp_of( const fullgame::Timer& timer, const game_state_t& game, bool sent ) {
 		stamp_run_t run{ };
 		run.m_id      = timer.run_id( );
 		run.m_waits   = timer.waiting( );
 		run.m_ticks   = timer.ticks( );
 		run.m_history = &timer.history( );
 		run.m_rules   = timer.rules( );
-		run.m_side    = { game.m_coop_role, pairing_of( timer, game, shared ), timer.earlier_id( ) };
+		run.m_side    = { game.m_coop_role, pairing_of( timer, game, sent ), timer.earlier_id( ) };
 
 		// a chamber in challenge mode needs no run.
 		run.m_unknown = game.m_coop_role == coop_role_t::guest && !game.m_challenge_mode;

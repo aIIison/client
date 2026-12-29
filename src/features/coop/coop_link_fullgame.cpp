@@ -68,7 +68,7 @@ namespace p2sr::coop {
 		m_host_fullgame.m_start_sent = host_send( line );
 
 		if( m_host_fullgame.m_start_sent )
-			m_shared_run = timer.run_id( );
+			m_sent_run = timer.run_id( );
 
 		return m_host_fullgame.m_start_sent;
 	}

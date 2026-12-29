@@ -34,13 +34,14 @@ namespace p2sr::demos::stamp {
 
 	MessageWriter run_state( const run_id_t& id, const run_place_t& place ) noexcept;
 
-	// whether the partner's demos have the run's id too.
+	// what this side knows of the run's id on the other one. only both players' demos together show that it is the same.
 	enum class pairing_t : std::uint8_t {
 		alone,     // there is no partner: single player, or both robots on this computer
-		shared,    // both have the host's
+		sent,      // the host's: it sent the run and its id, which says nothing of their arrival
 		not_sent,  // the host's: no client of a partner's was sent the run
-		own_id,    // the guest's: the host sent no id, so the run has one of this client's
-		no_run,    // the guest's: the host sent no run
+		received,  // the guest's: the id is the host's
+		own_id,    // the guest's: no id of the host's came, so the run has one of this client's
+		no_run,    // the guest's: no run of the host's came
 	};
 
 	// whose recording it is.
