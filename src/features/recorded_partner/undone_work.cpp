@@ -156,8 +156,9 @@ namespace p2sr::recorded_partner {
 
 			const bool stays = came_to_rest( *drop ) && drop->m_to <= whole_tick( ) && !taken_since( m_demo, held, whole_tick( ) );
 
-			return stays && !theirs( held.m_entity ) && !rests_after( held, held ) ? static_cast< std::int32_t >( index )
-			                                                                       : -1;
+			const bool there = theirs( held.m_entity ) || rests_after( held, held );
+
+			return stays && !there && !gone_for_good( held ) ? static_cast< std::int32_t >( index ) : -1;
 		}
 
 		return -1;

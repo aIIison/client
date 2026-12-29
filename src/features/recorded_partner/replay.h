@@ -98,8 +98,7 @@ namespace p2sr::recorded_partner {
 		// the run's tick it is for, -1 for none.
 		double view( std::int32_t server_tick, float frame_time );
 
-		// the player gets its own controls back; the demo stays for the next
-		// start.
+		// the player gets its own controls back; the demo stays for the next start.
 		void release( );
 
 		// release( ), and the demo and a read in progress go.
@@ -480,6 +479,7 @@ namespace p2sr::recorded_partner {
 		bool         takes_again( const partner_held_t& held ) const noexcept;
 		void         know_next( const partner_fall_t& fall ) noexcept;
 		bool         awaits_object( std::int32_t tick );
+		bool         gone_for_good( const partner_held_t& held ) const;
 		bool         lies_there( const partner_held_t& held ) const;
 		std::int32_t brought( const partner_held_t& held ) const;
 		bool         known_as( std::int32_t index, std::int32_t entity ) const noexcept;

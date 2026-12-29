@@ -797,10 +797,12 @@ that share its landing.
 - **Its tries** are those of a fall: two, then two from an act of its further back, then P rests before the pickup, says "I
   can't go on from here", and tries once more after 30 s or when a portal comes up or moves. The next object from a
   dropper is no change: it came each time. They are counted at the pickup, and don't end while the object is lost.
-- When nothing gives another one, P keeps standing for it. The player can bring one.
-- **One the map has only once** (`find_only_ones`: it has a name, and no template of the map has the same) isn't gone
-  back for: P goes on without it. The painted cube at the start of the last level bounces about by itself and can be in
-  the goo before P gets there.
+- When its dropper gives no other one, P keeps standing for it. The player can bring one.
+- **One the map has only once** (`find_only_ones`: no template of the map has its name, or it has none, as the cubes that
+  Lasers and Rat Maze have from the start) isn't gone back for: P goes on without it. The painted cube at the start of
+  the last level bounces about by itself and can be in the goo before P gets there. P waits for no such one that is gone
+  either (`gone_for_good`): not when it comes there later or a second time, nor as its own work that is undone. What it
+  was for may then stay shut, and P says what it stands for.
 
 ### Its own work undone
 
