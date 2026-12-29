@@ -375,7 +375,7 @@ namespace p2sr::tests {
 			}
 
 			page_routes_t page{ routes, community, picks };
-			page.m_here     = { single_player | ( in_challenge ? challenge_mode : fullgame ), map };
+			page.m_here     = { single_player | ( in_challenge ? challenge_mode : only_in::fullgame ), map };
 			page.m_category = srconfigs_category( in_challenge, false, false );
 			page.m_arms     = route_for( routes, page.m_here, page.m_category, picks_get( picks, map ) );
 
@@ -459,7 +459,7 @@ namespace p2sr::tests {
 			    { "sp_a1_intro7",
 			      2,
 			      { choice_route( "pancake", anywhere, true ), choice_route( "syrup", anywhere, true ),
-			        choice_route( "waffle", fullgame, true ), choice_route( "waffle", challenge_mode, true ) } },
+			        choice_route( "waffle", only_in::fullgame, true ), choice_route( "waffle", challenge_mode, true ) } },
 			    { "mp_coop_tbeam_polarity",
 			      2,
 			      { choice_route( "", orange, true, "Coop Polarity" ),
@@ -533,13 +533,13 @@ namespace p2sr::tests {
 			    { "sp_a1_intro7",
 			      3,
 			      { choice_route( "pancake", anywhere, true ), choice_route( "syrup", anywhere, true ),
-			        choice_route( "waffle", fullgame, true ), choice_route( "waffle", challenge_mode, true ) } } };
+			        choice_route( "waffle", only_in::fullgame, true ), choice_route( "waffle", challenge_mode, true ) } } };
 
 			// without a pick, the second one arms in challenge mode.
 			const std::vector< route_file_t > slow{
 			    { "sp_a1_intro7",
 			      3,
-			      { choice_route( "", fullgame, true, "Slow" ), choice_route( "", anywhere, true, "My route" ) } } };
+			      { choice_route( "", only_in::fullgame, true, "Slow" ), choice_route( "", anywhere, true, "My route" ) } } };
 
 			const loaded_case_t cases[]{
 			    { &panel, "", true, "auuu" },
@@ -689,10 +689,10 @@ namespace p2sr::tests {
 		    { coop, coop | blue, true },
 		    // Practice goes with the mode a chamber was loaded in.
 		    { settings::only_in::practice, challenge_mode, true },
-		    { fullgame, settings::only_in::practice, true },
+		    { only_in::fullgame, settings::only_in::practice, true },
 		    // never at once.
 		    { blue, orange, false },
-		    { fullgame, challenge_mode, false },
+		    { only_in::fullgame, challenge_mode, false },
 		    { single_player, coop, false },
 		};
 
@@ -752,7 +752,7 @@ namespace p2sr::tests {
 				return false;
 
 			// Record snap makes a route too when none of the player's is for here: it gets a free name as well.
-			if( !rig.m_snaps.save_set( { choice_route( "", fullgame, false, "My route" ) } ) )
+			if( !rig.m_snaps.save_set( { choice_route( "", only_in::fullgame, false, "My route" ) } ) )
 				return false;
 
 			return rig.m_snaps.record( ) && rig.m_snaps.record( ) &&
@@ -800,7 +800,7 @@ namespace p2sr::tests {
 			// the map's row shows the route that arms after that, not the first one, which is for the full game.
 			panel_rig_t mixed;
 			if( !( mixed.start( "sp_a1_intro1" ) &&
-			       mixed.m_snaps.save_set( { choice_route( "", fullgame, false, "Slow" ) } ) && mixed.new_route( 90.0f ) &&
+			       mixed.m_snaps.save_set( { choice_route( "", only_in::fullgame, false, "Slow" ) } ) && mixed.new_route( 90.0f ) &&
 			       mixed.new_route( -90.0f ) && mixed.tries( 2, "right" ) ) )
 				return false;
 

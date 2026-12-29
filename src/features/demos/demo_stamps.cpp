@@ -331,6 +331,7 @@ namespace p2sr::demos {
 
 		m_scripts.flush( );
 		write_scripts( );
+		close_run( );
 		finish_timing( );
 
 		// what comes now is for the next file.
@@ -344,6 +345,12 @@ namespace p2sr::demos {
 		m_held.lose( stream_t::changes, "a savestate load went back in the demo", 0, now( ) );
 		write_state( true );
 		start_timing( );
+
+		// what it said of the run may be gone too.
+		m_id_written = false;
+
+		if( m_in_level )
+			run_so_far( );
 	}
 
 	void DemoStamps::file_closed( const char* path, bool continues ) {
@@ -586,6 +593,8 @@ namespace p2sr::demos {
 
 		if( !m_stamping )
 			return;
+
+		follow_run( );
 
 		// the workers may have the game files and a script only now.
 		if( takes_data( ) ) {

@@ -294,7 +294,7 @@ namespace p2sr::fullgame {
 		const std::int32_t ticks = m_level_ticks + extra_ticks( );
 
 		if( first_map )
-			end( attempt_result_t::reset, ticks );
+			end( attempt_result_t::reset, ticks, "a new game" );
 		else
 			map_split( m_map, ticks );
 	}
@@ -348,8 +348,10 @@ namespace p2sr::fullgame {
 		// a followed run stops counting until the next level; the host's count for the level that ended is
 		// done with.
 		if( m_following && running( ) ) {
-			if( m_in_level && m_counting )
+			if( m_in_level && m_counting ) {
 				m_ticks = followed_ticks( tick );
+				end_visit( followed_visit( m_ticks ), m_ticks, visit_end_t::level_over );
+			}
 
 			m_counting = false;
 
@@ -364,7 +366,7 @@ namespace p2sr::fullgame {
 			if( m_sources.m_state )
 				check_setup( *m_sources.m_state );
 
-			finish_level( tick );
+			finish_level( tick, visit_end_t::level_over );
 
 			// what the run counted paused on Wakeup, for verifiers.
 			if( m_wakeup_paused_seconds > 0.0 && std::strcmp( m_map, wakeup_map ) == 0 )
@@ -509,8 +511,10 @@ namespace p2sr::fullgame {
 
 		// a followed run holds the time until the host's split.
 		if( m_following ) {
-			if( running( ) && m_in_level && m_counting )
+			if( running( ) && m_in_level && m_counting ) {
 				m_ticks = followed_ticks( tick );
+				end_visit( followed_visit( m_ticks ), m_ticks, visit_end_t::transition );
+			}
 
 			m_counting = false;
 			return;
@@ -521,7 +525,7 @@ namespace p2sr::fullgame {
 			return;
 
 		if( running( ) && m_in_level && m_own_map )
-			finish_level( tick );
+			finish_level( tick, visit_end_t::transition );
 
 		m_in_level = false;
 	}
@@ -538,9 +542,10 @@ namespace p2sr::fullgame {
 		return m_level_ticks + this_level + extra_ticks( );
 	}
 
-	void Timer::finish_level( std::int32_t tick ) {
+	void Timer::finish_level( std::int32_t tick, visit_end_t how ) {
 		m_level_ticks += elapsed( tick );
 		m_ticks = m_level_ticks + extra_ticks( );
+		end_visit( elapsed( tick ), m_ticks, how );
 	}
 
 	std::int32_t Timer::seconds_ticks( double seconds ) const noexcept {
@@ -597,7 +602,7 @@ namespace p2sr::fullgame {
 	void Timer::leave_to_chamber( std::int32_t tick ) {
 		// what was played of the level before that is the run's time.
 		if( own_run( ) && m_in_level )
-			finish_level( tick );
+			finish_level( tick, visit_end_t::chamber );
 
 		// from here on the map isn't the run's.
 		judge_map( );
@@ -605,7 +610,7 @@ namespace p2sr::fullgame {
 
 		// a run still on its first map can't be told from one this chamber began.
 		if( own_run( ) && std::strcmp( m_run_map, m_category->m_first_map ) == 0 )
-			end( attempt_result_t::reset, m_ticks );
+			end( attempt_result_t::reset, m_ticks, "challenge mode on its first map" );
 	}
 
 	// a start or finish input can arrive between two frame events.
@@ -621,7 +626,7 @@ namespace p2sr::fullgame {
 			return;
 
 		// nothing of the last run stays.
-		m_following             = false;
+		m_following             = m_host_starts;
 		m_follow_set            = false;
 		m_counting              = false;
 		m_end_pending           = false;
@@ -634,7 +639,12 @@ namespace p2sr::fullgame {
 		m_skipped_map           = false;
 		m_from_transition       = false;
 		m_visited.reset( );
-		m_run_id = m_host_run_id == run_id_t{ } ? new_run_id( ) : m_host_run_id;
+
+		// which run it is.
+		const run_id_t before = m_run_id;
+		m_host_id             = m_host_run_id != run_id_t{ };
+		m_run_id              = m_host_id ? m_host_run_id : new_run_id( );
+		m_earlier_id          = { };
 
 		if( m_sources.m_state )
 			check_setup( *m_sources.m_state );
@@ -654,6 +664,7 @@ namespace p2sr::fullgame {
 
 		// what the run is stored as: the setups chosen now are its variant.
 		m_run_setup  = setup( );
+		m_run_start  = m_start_choice;
 		m_run_coop   = m_coop;
 		m_practice   = m_practice_mode;
 		m_started_at = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
@@ -665,6 +676,7 @@ namespace p2sr::fullgame {
 		m_segment_chapter = map_chapter( m_map );
 
 		load_comparison( m_run_setup );
+		start_history( before );
 
 		if( !m_sources.m_events )
 			return;
@@ -685,7 +697,7 @@ namespace p2sr::fullgame {
 		if( !own_run( ) )
 			return false;
 
-		end( attempt_result_t::reset, m_ticks );
+		end( attempt_result_t::reset, m_ticks, "a reset in the client" );
 
 		return true;
 	}
@@ -706,7 +718,7 @@ namespace p2sr::fullgame {
 			return;
 
 		segment_split( ticks );
-		end( attempt_result_t::finished, ticks );
+		end( attempt_result_t::finished, ticks, "its end rule" );
 	}
 
 	bool Timer::missing_chambers( ) const noexcept {
@@ -722,7 +734,7 @@ namespace p2sr::fullgame {
 		return false;
 	}
 
-	void Timer::end( attempt_result_t result, std::int32_t ticks ) {
+	void Timer::end( attempt_result_t result, std::int32_t ticks, const char* why ) {
 		const bool finished = result == attempt_result_t::finished;
 
 		if( m_in_level && m_sources.m_state )
@@ -731,8 +743,10 @@ namespace p2sr::fullgame {
 		if( finished && missing_chambers( ) )
 			m_skipped_map = true;
 
-		m_ticks = ticks;
 		m_state = finished ? timer::timer_state_t::finished : timer::timer_state_t::idle;
+		end_last_visit( ticks );
+		m_history.m_over = why;
+		m_ticks          = ticks;
 
 		// a run that the setup or a skipped map kept from counting is never stored: not as a PB, a gold or an attempt,
 		// the same as a cm attempt.

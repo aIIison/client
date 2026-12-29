@@ -66,6 +66,10 @@ namespace p2sr::coop {
 		copy_text( line.m_name, timer.category( ).m_id );
 
 		m_host_fullgame.m_start_sent = host_send( line );
+
+		if( m_host_fullgame.m_start_sent )
+			m_sent_run = timer.run_id( );
+
 		return m_host_fullgame.m_start_sent;
 	}
 
@@ -167,6 +171,11 @@ namespace p2sr::coop {
 		switch( line.m_kind ) {
 		case sync_kind_t::fullgame_id:
 			run.m_id = line.m_run_id;
+
+			// it came after the start it belongs to.
+			if( run.m_start_applied )
+				m_sources.m_fullgame->follow_id( run.m_id );
+
 			break;
 
 		case sync_kind_t::fullgame_start:
@@ -274,7 +283,8 @@ namespace p2sr::coop {
 		const bool splits_done = run.m_applied >= static_cast< std::size_t >( run.m_stop_splits );
 		if( run.m_stop && !run.m_stop_applied && splits_done ) {
 			run.m_stop_applied = true;
-			timer.follow_stop( run.m_stop_ticks, run.m_stop_finished );
+			timer.follow_stop( run.m_stop_ticks, run.m_stop_finished,
+			                   run.m_stop_finished ? "the coop host's finish" : "the coop host's reset" );
 		}
 	}
 
@@ -305,7 +315,7 @@ namespace p2sr::coop {
 		// reset.
 		fullgame::Timer* timer = m_sources.m_fullgame;
 		if( timer && timer->following( ) && timer->state( ) == timer::timer_state_t::running )
-			timer->follow_stop( timer->ticks( ), false );
+			timer->follow_stop( timer->ticks( ), false, "losing the coop host" );
 
 		// at a map change the host's own client is off its server for a moment: its run goes on, and all of
 		// it goes out again. a guest that has it already takes only what is new.

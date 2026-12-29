@@ -5,6 +5,7 @@
 #include "config.h"
 #include "events.h"
 #include "fullgame/fullgame_categories.h"
+#include "fullgame/run_history.h"
 #include "run/timer.h"
 #include "run_id.h"
 #include "store.h"
@@ -239,6 +240,13 @@ namespace p2sr::fullgame {
 		// why the rules can't fire (they don't on a coop guest); null when they can.
 		const char* problem( ) const noexcept;
 
+		// the running (or last) run visit by visit, and what it is timed by.
+		const run_history_t& history( ) const noexcept {
+			return m_history;
+		}
+
+		run_rules_t rules( ) const noexcept;
+
 		// p2sr_status's fullgame line.
 		void print_status( print_fn_t print, void* context ) const;
 
@@ -263,9 +271,12 @@ namespace p2sr::fullgame {
 		// the host's split: its name and the run's time at it.
 		bool follow_split( const char* name, std::int32_t ticks );
 
+		// the host's id for the run came after its start: the run going has that one from now on.
+		bool follow_id( const run_id_t& id );
+
 		// the host's end of the run with its final time; not finished is a reset. the category setting
-		// applies again afterwards.
-		bool follow_stop( std::int32_t ticks, bool finished );
+		// applies again afterwards. why: what ended it.
+		bool follow_stop( std::int32_t ticks, bool finished, const char* why );
 
 		// the running (or last) run's id: a new one each run, a coop guest's is the host's.
 		const run_id_t& run_id( ) const noexcept {
@@ -275,6 +286,16 @@ namespace p2sr::fullgame {
 		// the running (or last) run follows a coop host.
 		bool following( ) const noexcept {
 			return m_following;
+		}
+
+		// its id is the host's; false for one of this client's own.
+		bool host_gave_id( ) const noexcept {
+			return m_host_id;
+		}
+
+		// the id it had before the host's came; zeros: none.
+		const run_id_t& earlier_id( ) const noexcept {
+			return m_earlier_id;
 		}
 
 		// -- watching a run's demos --
@@ -388,11 +409,25 @@ namespace p2sr::fullgame {
 
 		// end rule index fired with the run at ticks.
 		void end_fired( std::size_t index, std::int32_t ticks );
-		void end( attempt_result_t result, std::int32_t ticks );
+		void end( attempt_result_t result, std::int32_t ticks, const char* why );
 		void store_run( attempt_result_t result, std::int32_t ticks );
 
 		// the category's PB, its splits and the golds, with these setups.
 		void load_comparison( const chapter_setup_t& setup );
+
+		// -- its visits (fullgame_splits.cpp) --
+
+		// a new run's history; a coop host's run that is known already goes on with the visits it had.
+		void start_history( const run_id_t& before );
+
+		// a level that counted ends with the run at total, after ticks of its own.
+		void end_visit( std::int32_t ticks, std::int32_t total, visit_end_t how );
+
+		// what a followed level counted of its own, with the run at ticks.
+		std::int32_t followed_visit( std::int32_t ticks ) const noexcept;
+
+		// the run ends at total, in a level that counts or between two.
+		void end_last_visit( std::int32_t total );
 
 		// -- its splits --
 
@@ -412,7 +447,7 @@ namespace p2sr::fullgame {
 		std::int32_t run_ticks( std::int32_t tick ) const noexcept;
 
 		// a level that counted stops counting at tick.
-		void finish_level( std::int32_t tick );
+		void finish_level( std::int32_t tick, visit_end_t how );
 
 		// seconds of frame time in ticks.
 		std::int32_t seconds_ticks( double seconds ) const noexcept;
@@ -511,6 +546,10 @@ namespace p2sr::fullgame {
 		double m_extra_seconds{ };
 		double m_wakeup_paused_seconds{ };
 
+		// the run's visits, and the start it was begun with.
+		run_history_t         m_history;
+		const start_choice_t* m_run_start{ &start_choices[ 0 ] };
+
 		// what the run is stored as.
 		bool          m_practice{ };
 		std::uint32_t m_not_legal{ };
@@ -541,8 +580,11 @@ namespace p2sr::fullgame {
 
 		// a followed run: the host's latest count, for the level on m_follow_map.
 		bool         m_following{ };
-		run_id_t     m_host_run_id{ };  // the followed run about to start has this one
+		bool         m_host_starts{ };  // the run about to start is a host's, with this id
+		run_id_t     m_host_run_id{ };
+		bool         m_host_id{ };  // the run's id is the host's
 		run_id_t     m_run_id{ };
+		run_id_t     m_earlier_id{ };
 		bool         m_follow_set{ };
 		std::int32_t m_follow_ticks{ };
 		std::int32_t m_follow_tick{ };
@@ -553,6 +595,7 @@ namespace p2sr::fullgame {
 		bool         m_counting{ };
 		std::int32_t m_count_ticks{ };
 		std::int32_t m_count_tick{ };
+		std::int32_t m_counted_before{ };  // the level's ticks by the counts before this one
 
 		// a watched run: its poll, its bounds and each demo's split.
 		bool                        m_watching{ };

@@ -3,13 +3,10 @@
 #include "text.h"
 
 #include <cstdio>
-#include <filesystem>
 
-// the runs in a demo: each timer entry, a fullgame run's id and save in every file of it, and a finished run's result.
+// the timers in a demo: each entry of theirs, and a finished run's result.
 namespace p2sr::demos {
 	namespace {
-		namespace fs = std::filesystem;
-
 		const char* timer_name( timer_kind_t timer ) noexcept {
 			return timer == timer_kind_t::fullgame ? "fullgame" : "cm";
 		}
@@ -38,7 +35,7 @@ namespace p2sr::demos {
 		run.m_start_tick    = event.m_tick;
 
 		if( event.m_timer == timer_kind_t::fullgame )
-			run_id_start( event.m_category );
+			start_run( text_or_empty( event.m_category ) );
 
 		char fields[ 200 ]{ };
 		std::snprintf( fields, sizeof( fields ), "%s %d %s %s", timer_name( event.m_timer ),
@@ -48,46 +45,6 @@ namespace p2sr::demos {
 
 		if( event.m_timer == timer_kind_t::fullgame )
 			run_save_start( );
-	}
-
-	// a new run's id goes before its start.
-	void DemoStamps::run_id_start( const char* category ) {
-		stamp_run_t run{ };
-
-		if( m_sources.m_run )
-			m_sources.m_run( m_sources.m_context, run );
-
-		m_run_id     = stamp::run_id( run.m_id, text_or_empty( category ) );
-		m_id_written = false;
-		say_run_id( );
-	}
-
-	// once in each file.
-	void DemoStamps::say_run_id( ) {
-		if( m_sources.m_run && !m_id_written && !m_held.holds( m_run_id ) )
-			m_id_written = write( m_run_id, stream_t::run );
-	}
-
-	// a further file of the run going: its id, the save it started from and its splits so far. not in a level that isn't
-	// the run's.
-	void DemoStamps::run_so_far( ) {
-		if( !m_fullgame.m_running || m_id_written )
-			return;
-
-		stamp_run_t run{ };
-
-		if( m_sources.m_run )
-			m_sources.m_run( m_sources.m_context, run );
-
-		if( run.m_waits )
-			return;
-
-		say_run_id( );
-
-		if( m_has_run_save )
-			write( m_run_save, stream_t::run );
-
-		write_splits( m_fullgame, false );
 	}
 
 	// a run's splits, and what is after the last one when the run doesn't end on it.
@@ -103,24 +60,6 @@ namespace p2sr::demos {
 
 		for( const stamp::MessageWriter& message : stamp::speedrun( finished, segments.data( ), count ) )
 			write( message, stream_t::timer );
-	}
-
-	// a save start: which, its ticks and the save's hash, here and in every later file of the run.
-	void DemoStamps::run_save_start( ) {
-		stamp_run_save_t save{ };
-		m_has_run_save = m_sources.m_run_save && m_sources.m_run_save( m_sources.m_context, save );
-
-		if( !m_has_run_save )
-			return;
-
-		blake3_digest_t digest{ };
-		hash( save.m_path, digest );
-
-		const std::string file = fs::u8path( save.m_path ).filename( ).u8string( );
-
-		m_run_save = stamp::run_save( save.m_start, save.m_ticks, file.c_str( ), digest );
-
-		write( m_run_save, stream_t::run );
 	}
 
 	void DemoStamps::on_timer_split( const timer_split_event_t& event ) {
@@ -170,9 +109,8 @@ namespace p2sr::demos {
 
 		run.m_running = false;
 
-		// the file with the end is one of the run's, whichever level it is of.
 		if( fullgame )
-			say_run_id( );
+			end_run( finished, ticks );
 
 		char fields[ 64 ]{ };
 		std::snprintf( fields, sizeof( fields ), "%s %d", timer_name( timer ), static_cast< int >( ticks ) );

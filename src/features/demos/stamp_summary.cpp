@@ -3,6 +3,7 @@
 #include "display_format.h"
 #include "game_stamps.h"
 #include "gameplay_messages.h"
+#include "run_messages.h"
 #include "ticks.h"
 #include "text.h"
 
@@ -415,6 +416,14 @@ namespace p2sr::demos {
 				print_list( when, entry, "input", "\n", print, context );
 				break;
 
+			case stamp::message_run_rules:
+				print_list( when, entry, "run rule", "; ", print, context );
+				break;
+
+			case stamp::message_run_visits:
+				print_list( when, entry, "run visit", "; ", print, context );
+				break;
+
 			default: {
 				const std::string text = entry.m_name + ( entry.m_value.empty( ) ? "" : " " + entry.m_value );
 
@@ -509,6 +518,9 @@ namespace p2sr::demos {
 			print_line( print, context, "flag: %s%s", flag.c_str( ), "" );
 
 		print_pauses( report, print, context );
+
+		for( const std::string& run : stamp::run_lines( report ) )
+			print_line( print, context, "%s%s", run.c_str( ), "" );
 
 		// the other plugins' data.
 		for( const stamp::plugin_message_t& message : report.m_plugin_data ) {

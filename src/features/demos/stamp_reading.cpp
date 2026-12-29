@@ -3,6 +3,7 @@
 #include "demo_files/demo_reader.h"
 #include "demos.h"
 #include "files.h"
+#include "run_messages.h"
 #include "stamp_messages.h"
 
 #include <algorithm>
@@ -332,6 +333,7 @@ namespace p2sr::demos::stamp {
 
 			// any other message is an entry.
 			entry_t entry{ tick, static_cast< message_t >( type ), { }, { }, false, moment };
+			tell_run( type, reader, report.m_runs );
 
 			if( !client_entry( type, reader, entry ) ) {
 				problem( report, tick, "a client message of type " + std::to_string( type ) + " that doesn't read" );

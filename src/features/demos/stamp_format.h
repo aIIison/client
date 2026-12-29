@@ -3,6 +3,7 @@
 #include "blake3.h"
 #include "demo_signature.h"
 #include "run_id.h"
+#include "told_runs.h"
 
 #include <array>
 #include <cstddef>
@@ -166,6 +167,17 @@ namespace p2sr::demos::stamp {
 		message_challenge_finish = 0x64,
 		// an entity slot got the serial the player asked for.
 		message_entity_serial = 0x65,
+
+		// 0x70 to 0x7f: the fullgame run (run_messages.h). each starts with the run's id (16 bytes).
+		// the category and the rules it is timed by: in each of its files, and when they change.
+		message_run_rules = 0x70,
+		// u32 the start's ticks, u32 all visits so far, u32 the first's number, u8 count, then visits (map, u8 end, u32 time
+		// here, u32 split, u32 ticks, paused, adjusted and total): each as it ends, and all of them in each further file.
+		message_run_visits = 0x71,
+		// u8 state, u32 visits, u32 ticks, map, what ended it: at a level's start, a file's end and the run's.
+		message_run_state = 0x72,
+		// u8 coop role, u8 pairing, the id before the host's came (16 bytes, zeros: none): in each file, and on a change.
+		message_run_side = 0x73,
 	};
 
 	// -- the loaded-plugin record --
@@ -438,6 +450,7 @@ namespace p2sr::demos::stamp {
 		std::vector< record_t >         m_records;
 		std::vector< entry_t >          m_entries;
 		std::vector< plugin_message_t > m_plugin_data;
+		std::vector< told_run_t >       m_runs;  // the fullgame runs they tell of
 
 		// what's wrong.
 		std::vector< std::string > m_problems;   // every way the demo breaks the format; empty for a valid one

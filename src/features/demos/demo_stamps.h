@@ -3,6 +3,7 @@
 #include "blake3.h"
 #include "events.h"
 #include "feature_table.h"
+#include "fullgame/run_history.h"
 #include "game_files.h"
 #include "gameplay_messages.h"
 #include "held_stamps.h"
@@ -10,6 +11,7 @@
 #include "plugin_data_host.h"
 #include "run/run_mode.h"
 #include "run_id.h"
+#include "run_messages.h"
 #include "script_inputs.h"
 #include "setting_stamps.h"
 #include "stamp_format.h"
@@ -27,6 +29,10 @@
 #include <mutex>
 #include <string>
 #include <vector>
+
+namespace p2sr::fullgame {
+	class Timer;
+}
 
 // the client's demo data: every demo the game records, the client's or not, carries what a verifier needs, in
 // the moderators' Plugin Demo Data format (stamp_format.h). DemoStamps::install( ) starts it; from then on it
@@ -106,9 +112,20 @@ namespace p2sr::demos {
 
 	// the fullgame timer's running (or last) run.
 	struct stamp_run_t {
-		run_id_t m_id{ };
-		bool     m_waits{ };  // it stands still: the level isn't one of the run's
+		run_id_t     m_id{ };
+		bool         m_waits{ };  // it stands still: the level isn't one of the run's
+		std::int32_t m_ticks{ };  // its time now
+
+		// its visits (null: not known), what it is timed by, and whose recording this is.
+		const fullgame::run_history_t* m_history{ };
+		fullgame::run_rules_t          m_rules{ };
+		stamp::run_side_t              m_side{ };
+
+		bool m_unknown{ };  // while no run goes: a coop guest whose host may have one it didn't send
 	};
+
+	// the timer's. sent: this coop host sent it to its partner.
+	stamp_run_t stamp_of( const fullgame::Timer& timer, const game_state_t& game, bool sent );
 
 	// what the client sees of a frame, for the timing messages.
 	struct stamp_frame_t {
@@ -356,10 +373,19 @@ namespace p2sr::demos {
 		void timer_entry( const char* event, const char* fields );
 		void speedrun( timer_kind_t timer, bool finished, std::int32_t ticks );
 		void write_splits( const run_t& run, bool finished, std::int32_t rest = 0 );
-		void run_save_start( );
-		void run_id_start( const char* category );
-		void say_run_id( );
-		void run_so_far( );
+
+		// demo_stamps_run.cpp: the fullgame run the demo is of.
+		stamp_run_t run_now( ) const;
+		void        start_run( const char* category );
+		void        run_save_start( );
+		void        end_run( bool finished, std::int32_t ticks );
+		void        run_so_far( );
+		void        close_run( );
+		void        follow_run( );
+		void        write_run( const stamp_run_t& run );
+		void        write_visits( const stamp_run_t& run );
+		void        write_run_state( const stamp_run_t& run, stamp::run_state_t state, std::int32_t ticks );
+		bool        run_written( ) const noexcept;
 
 		// demo_stamps_timing.cpp: the game's speed, its frames and its pauses.
 		void start_timing( );
@@ -477,9 +503,12 @@ namespace p2sr::demos {
 		stamp::MessageWriter m_run_save{ };
 		bool                 m_has_run_save{ };
 
-		// its id, once in every file of the run.
+		// its id, once in every file of the run, and what this file has of it.
 		stamp::MessageWriter m_run_id{ };
+		char                 m_run_category[ max_store_category ]{ };
 		bool                 m_id_written{ };
+		stamp_run_t          m_run_told{ };
+		std::size_t          m_visits_written{ };
 		bool                 m_in_level{ };
 
 		// what the game looks in as the client last knew it, what it found there, and the scripts.

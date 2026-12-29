@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
-// the timer's splits, and the runs it compares them with and keeps.
+// the timer's visits and splits, and the runs it compares them with and keeps.
 namespace p2sr::fullgame {
 	// -- the store --
 
@@ -58,6 +58,64 @@ namespace p2sr::fullgame {
 		store->record_attempt( attempt, splits.data( ), m_split_count );
 	}
 
+	// -- the visits --
+
+	run_rules_t Timer::rules( ) const noexcept {
+		run_rules_t rules{ };
+		rules.m_category       = m_category;
+		rules.m_start          = m_run_start;
+		rules.m_setup          = m_run_setup;
+		rules.m_chapter_splits = m_chapter_splits;
+		rules.m_loads_count    = !m_load_removal;
+		rules.m_coop_levels    = m_category->m_coop && coop_events( );
+		rules.m_followed       = m_following;
+
+		return rules;
+	}
+
+	void Timer::start_history( const run_id_t& before ) {
+		// a guest that comes back to the host's run takes its splits anew, but was in its levels only once.
+		const bool goes_on = m_host_id && m_run_id == before;
+
+		if( !goes_on )
+			m_history = { };
+
+		m_history.m_offset = m_level_ticks;
+		m_history.m_splits = 0;
+		m_history.m_over   = "";
+		m_counted_before   = 0;
+	}
+
+	void Timer::end_visit( std::int32_t ticks, std::int32_t total, visit_end_t how ) {
+		visit_t visit{ };
+		copy_text( visit.m_map, m_map );
+		visit.m_end   = how;
+		visit.m_split = m_history.m_splits;
+		visit.m_ticks = ticks;
+		visit.m_total = total;
+
+		// a finish splits first, and the last split is this level's.
+		if( m_state == timer::timer_state_t::finished && visit.m_split > 0 )
+			--visit.m_split;
+
+		add_visit( m_history, visit, wakeup_paused_ticks( ) );
+	}
+
+	std::int32_t Timer::followed_visit( std::int32_t ticks ) const noexcept {
+		return m_counted_before + std::max( ticks - m_count_ticks, 0 );
+	}
+
+	void Timer::end_last_visit( std::int32_t total ) {
+		if( !m_in_level )
+			return;
+
+		// a followed one counted up to its last frame.
+		if( m_following && m_counting )
+			end_visit( followed_visit( m_ticks ), total, visit_end_t::run_over );
+		else if( !m_following && m_own_map )
+			end_visit( total - m_level_ticks - extra_ticks( ), total, visit_end_t::run_over );
+	}
+
 	// -- the splits --
 
 	void Timer::map_split( const char* map, std::int32_t ticks ) {
@@ -89,6 +147,8 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::split( const char* name, std::int32_t ticks ) {
+		++m_history.m_splits;
+
 		if( m_split_count >= m_splits.size( ) )
 			return;
 

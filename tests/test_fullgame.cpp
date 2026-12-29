@@ -1066,11 +1066,11 @@ namespace p2sr::tests {
 			const bool levels = followed_levels_keep_host_time( rig );
 
 			// the host stops it, once.
-			const bool stopped = rig.m_timer.follow_stop( 600, true ) &&
+			const bool stopped = rig.m_timer.follow_stop( 600, true, "" ) &&
 			                     rig.m_timer.state( ) == timer::timer_state_t::finished &&
 			                     rig.m_timer.ticks( ) == 600 &&
 			                     std::strcmp( rig.m_timer.category( ).m_id, "coop_all" ) == 0 &&
-			                     !rig.m_timer.follow_stop( 700, true );
+			                     !rig.m_timer.follow_stop( 700, true, "" );
 
 			// it is stored as the guest's own run.
 			chamber_stats_t stats{ };
