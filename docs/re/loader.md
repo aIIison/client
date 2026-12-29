@@ -307,6 +307,11 @@ launches.
   the game (`give_steam_runtime`) unless the command has a part of the runtime already or the start is inside of the
   container (`/run/pressure-vessel`). Without that tool in Steam the game has the system's libraries alone, which
   `p2sr`'s log says.
+- **`p2sr` itself in that runtime** (#2137): the update that goes in under the startup film comes through a 32-bit
+  libcurl, which a desktop system rarely has (Ubuntu 26.04 has only the 64-bit one). The runtime has
+  `usr/lib/i386-linux-gnu/libcurl.so.4`, so without one `p2sr` starts itself again through `run.sh` (`start_over_with_libcurl`),
+  which takes 0.05 s. `run.sh` sets `STEAM_RUNTIME` to its folder; that ends it after one try. Steam's container takes
+  that folder out of `LD_LIBRARY_PATH` again (`_v2-entry-point`).
 - **In the container:** the processes, the network, `/tmp`, `/dev/shm`, the home folder and the environment are the
   host's, `LD_PRELOAD` included. The file system view (mount namespace) is its own.
 - **A restart from the game** (`src/os/relaunch_linux.cpp`): the core starts `p2sr` again as a child of the game, so that
