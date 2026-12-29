@@ -466,6 +466,9 @@ namespace p2sr::recorded_partner {
 	                           const body_world_t& world ) {
 		const double       start = static_cast< double >( m_demo.m_run_start );
 		const std::int32_t at    = whole_tick( );
+		loose_body_t&      body  = m_recovery.m_fall.m_body;
+
+		body = moved_on( body, player );
 
 		// never further on than it would be by now.
 		const double       most = std::min( track( ) + m_stood, start + stop );
@@ -485,7 +488,7 @@ namespace p2sr::recorded_partner {
 			from = at;
 
 		// where can it go on?
-		const std::int32_t up = takes_up( m_demo, from, last, player.m_position, player.m_grounded, world );
+		const std::int32_t up = takes_up( m_demo, from, last, body, world );
 
 		if( up < 0 )
 			return;

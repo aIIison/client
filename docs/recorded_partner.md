@@ -298,6 +298,10 @@ released: it stands at its takeoff.
   further on than it would be by now. Back on the ground it does so where it landed as the run's did (a
   bridge that came a few ticks late), also when it was released on that landing itself. Two robots that bump lose a few ticks and fly on. Where the run's
   robots touched in the air, R is in nobody's way.
+- **A lift that isn't where the run's was** (Repulsion Jumps, a player who fell after P had jumped for it): P lies on
+  ours, or under it, and rides along. It goes on with its run at the first place of the ride (`nearest_riding`) that
+  ours takes it to going the same way: as high as the run's was, within one tick's rise. One that sinks past there
+  first has to turn.
 - **Otherwise it stays down** where it comes to rest, and it says in the chat what was missing. In challenge mode
   the player resets then anyway. A run start, a restart or a savestate load puts it back on its track. Only a P that
   may recover gets up by itself ("Recoveries").
@@ -624,7 +628,7 @@ in game yet.
 up again comes first ("The fall").
 
 - **When:** it lay still on the ground for 30 ticks (`settle_ticks`), or 180 ticks after its release
-  (`fall_most`) when it never comes to rest. Neither counts while it lies there for something the player is still to bring
+  (`fall_most`) when it never comes to rest. On a lift on its way it doesn't lie still. Neither counts while it lies there for something the player is still to bring
   (`waits_for_runner`): portals, a door, a floor or a funnel isn't there, the player is where the run's was before that
   tick and nowhere the run's was later, and nothing P did itself is gone (`own_part_gone`), nor a thing of P's that the
   player stands before and needs first (`missed_use`): for that P gets up, and goes back for "The player's next try".

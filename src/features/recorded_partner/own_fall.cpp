@@ -4,6 +4,7 @@
 #include "live_read.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -157,10 +158,11 @@ namespace p2sr::recorded_partner {
 		} );
 	}
 
-	// long enough to be seen to miss; or what it fell into never lets it rest.
+	// long enough to be seen to miss, and not on a lift on its way; or what it fell into never lets it rest.
 	bool Replay::lies_still( std::int32_t server_tick, const player_state_t& player ) noexcept {
 		own_fall_t& own   = m_recovery.m_fall;
-		const bool  still = player.m_grounded && apart( player.m_velocity, { } ) < standing_speed;
+		const bool  still = player.m_grounded && apart( player.m_velocity, { } ) < standing_speed &&
+		                   std::fabs( own.m_body.m_rise ) < lies_rise;
 
 		// after a savestate's load both count from here.
 		if( own.m_since < 0 )

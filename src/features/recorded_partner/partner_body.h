@@ -257,11 +257,25 @@ namespace p2sr::recorded_partner {
 	// there): only of one that stands.
 	bool floor_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
 
-	// where one released in the air at a tick takes its jump up again: the tick of the same flight, up to last, nearest
-	// to where it is now. -1 while that is farther than jump_reach, something is in the way, or the step after it isn't
-	// free. one on the ground again takes it up at the flight's landing only.
-	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at,
-	                       bool grounded, const body_world_t& world ) noexcept;
+	// one off its track, as the game moves it.
+	struct loose_body_t {
+		vector_t m_at{ };
+		bool     m_grounded{ };
+		bool     m_lay{ };   // on the ground a tick ago too
+		float    m_rise{ };  // how far what it lies on took it up since
+	};
+
+	// it a tick later.
+	loose_body_t moved_on( const loose_body_t& before, const player_state_t& player ) noexcept;
+
+	// what rises or sinks less than this in a tick is at rest.
+	inline constexpr float lies_rise{ 0.1f };
+
+	// where one released at a tick goes on with its run: the tick of its jump, up to last, nearest to where it is now. on
+	// the ground only the jump's landing, or the ride there on a moving part once ours is as high and goes the same way.
+	// -1 while that is farther than jump_reach, something is in the way, or the step after it isn't free.
+	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const loose_body_t& body,
+	                       const body_world_t& world ) noexcept;
 
 	// -- the parts of it that a way beside its path asks too --
 

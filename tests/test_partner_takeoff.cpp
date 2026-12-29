@@ -476,12 +476,12 @@ namespace p2sr::tests {
 			// the tick it takes the jump up at, by where it was released.
 			game.m_floor  = true;
 			const auto up = [ & ]( std::int32_t last, float x, float z = 40.0f, bool grounded = false ) {
-				return takes_up( run.m_demo, 24, last, { x, 0.0f, z }, grounded, game.world( ) );
+				return takes_up( run.m_demo, 24, last, { { x, 0.0f, z }, grounded }, game.world( ) );
 			};
 
 			if( up( 24, 96.0f ) != 24 || up( 30, 112.0f ) != 28 || up( 26, 112.0f ) != 26 ||
 			    up( 30, 96.0f, 40.0f - jump_reach ) != 24 || up( 30, 96.0f, 39.0f - jump_reach ) != -1 ||
-			    takes_up( run.m_demo, 45, 45, { 180.0f, 0.0f, 0.0f }, false, game.world( ) ) != -1 )
+			    takes_up( run.m_demo, 45, 45, { { 180.0f, 0.0f, 0.0f } }, game.world( ) ) != -1 )
 				return false;
 
 			// on the ground again it is on its landing at 40, as high as that, or nowhere.

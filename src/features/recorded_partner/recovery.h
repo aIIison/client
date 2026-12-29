@@ -60,6 +60,7 @@ namespace p2sr::recorded_partner {
 		bool          m_looked{ };          // at what was missing then
 		body_reason_t m_missing{ };
 		bool          m_waits{ };  // for what a late runner is still to bring
+		loose_body_t  m_body;      // where it is
 	};
 
 	// its tries at getting past one place of its run: the tick it fell at there.
