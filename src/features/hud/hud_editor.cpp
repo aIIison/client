@@ -77,7 +77,7 @@ namespace p2sr::hud {
 		// a frame's width or height after the UI measured another one. rescaled: the element's size option changed. the
 		// UI tweens that, so the frame does too, or goes on as resize( ) sent it. what is in it changes its size
 		// frame by frame, and the frame follows at once.
-		void follow( screen_fade_t& size, float measured, bool rescaled, double now ) noexcept {
+		void follow_size( screen_fade_t& size, float measured, bool rescaled, double now ) noexcept {
 			if( !rescaled && size.done( now ) )
 				size.settle( measured, now );
 			else if( std::fabs( measured - size.m_to ) > 0.5f )
@@ -624,8 +624,8 @@ namespace p2sr::hud {
 
 		// the same measure again says nothing new: the UI hasn't drawn what resize( ) started yet.
 		if( width != size.m_measured_width || height != size.m_measured_height ) {
-			follow( size.m_width, width, size.m_rescaled, now );
-			follow( size.m_height, height, size.m_rescaled, now );
+			follow_size( size.m_width, width, size.m_rescaled, now );
+			follow_size( size.m_height, height, size.m_rescaled, now );
 			size.m_measured_width  = width;
 			size.m_measured_height = height;
 			size.m_rescaled        = false;
