@@ -17,7 +17,8 @@ namespace p2sr::tests {
 	namespace {
 		// how many classes in our sources add themselves.
 		std::size_t classes_in_sources( ) {
-			const std::regex adds_itself{ "class \\w+ : public (Feature|HudElement|Screen)< " };
+			const std::regex adds_itself{
+			    "class \\w+ : public (Feature< |HudElement< |Screen< |SelfAdding< \\w+, Component >)" };
 			std::size_t      found{ };
 
 			for( const auto& file : std::filesystem::recursive_directory_iterator( fixture_path( "../src" ) ) ) {
@@ -67,7 +68,7 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// what starts, and what the client says went wrong, in this order.
+		// what starts, and what the client says went wrong, in this order. outside the game the fixes say so.
 		std::vector< std::string > started( std::uint32_t seed ) {
 			const TempFolder folder{ "components" };
 			Components::shuffled = seed;
@@ -75,11 +76,15 @@ namespace p2sr::tests {
 			Client                     client;
 			std::vector< std::string > result;
 			client.startup( { folder.path( ), false, false } );
+			client.components( ).install( stage_t::first_frame );
+			client.components( ).install( stage_t::display );
 
 			for( const Component* component : client.components( ).in_order( ) )
 				result.push_back( component->name( ) + std::string{ component->works( ) ? " works" : " is off" } );
 
 			result.insert( result.end( ), client.errors( ).begin( ), client.errors( ).end( ) );
+			client.components( ).remove( stage_t::display );
+			client.components( ).remove( stage_t::first_frame );
 			client.shutdown( );
 
 			Components::shuffled = 0;

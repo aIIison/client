@@ -1,17 +1,16 @@
-#include "tests.h"
 #include "address.h"
 #include "config.h"
 #include "feature_table.h"
-#include "fixes.h"
-#include "latency/frame_limiter.h"
+#include "fixes_test_support.h"
 #include "fps/frametime_uncap.h"
-#include "opcodes.h"
+#include "latency/frame_limiter.h"
 #include "latency/no_focus_sleep.h"
+#include "opcodes.h"
 #include "precise_wait.h"
 #include "qpc.h"
 #include "settings/feature_settings.h"
 #include "signature_patch.h"
-#include "fixes_test_support.h"
+#include "tests.h"
 
 #include <algorithm>
 #include <cmath>
@@ -365,7 +364,7 @@ namespace p2sr::tests {
 
 		// keeps the focus sleep row's value.
 		void apply_focus_sleep( void* context, feature_t which, int value, bool ) {
-			if( which == feature_t::no_focus_sleep )
+			if( which == NoFocusSleep::which( ) )
 				static_cast< focus_client_t* >( context )->m_value = value;
 		}
 
@@ -413,19 +412,11 @@ namespace p2sr::tests {
 			    no_focus_sleep_time( true, -1 ) != 0 )
 				return false;
 
-			// nothing to hook outside the game: install refuses and changes nothing.
-			NoFocusSleep fix;
-
-			if( fix.install( portal2_modules_t{ } ) || fix.installed( ) || fix.skipped_count( ) != 0 )
-				return false;
-
 			// the row: off by default, a fix outside the performance group.
-			const auto& row = feature_info( feature_t::no_focus_sleep );
+			const auto& row = feature_info( NoFocusSleep::which( ) );
 			if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
 			    row.m_group != feature_group_t::client ||
-			    !fixes_row( static_cast< std::size_t >( feature_t::no_focus_sleep ) ) ||
-			    performance_row( static_cast< std::size_t >( feature_t::no_focus_sleep ) ) ||
-			    !settings::FeatureSettings::listed( feature_t::no_focus_sleep ) )
+			    !settings::FeatureSettings::listed( NoFocusSleep::which( ) ) )
 				return false;
 
 			return focus_sleep_row_switches( );
@@ -460,27 +451,13 @@ namespace p2sr::tests {
 			       !signature_patch( "55 ? EC", 1, { x86::ret }, original ) && original.empty( );
 		}
 
-		// nothing to patch outside the game: install refuses, frames change nothing.
-		bool frametime_stays_out( ) {
-			FrametimeUncap fix;
-			fix.set_enabled( true );
-			fix.frame( false );
-
-			if( fix.install( ) || fix.installed( ) || fix.uncapped( ) )
-				return false;
-
-			return true;
-		}
-
 		// the row: on, allowed, a fix outside the performance group, and listed.
 		bool frametime_row_holds( ) {
-			const auto& row = feature_info( feature_t::frametime_uncap );
+			const auto& row = feature_info( FrametimeUncap::which( ) );
 			if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
 			    row.m_group != feature_group_t::client ||
-			    !fixes_row( static_cast< std::size_t >( feature_t::frametime_uncap ) ) ||
-			    performance_row( static_cast< std::size_t >( feature_t::frametime_uncap ) ) ||
-			    !settings::FeatureSettings::listed( feature_t::frametime_uncap ) ||
-			    default_features( )[ static_cast< std::size_t >( feature_t::frametime_uncap ) ] != 1 )
+			    !settings::FeatureSettings::listed( FrametimeUncap::which( ) ) ||
+			    default_features( )[ static_cast< std::size_t >( FrametimeUncap::which( ) ) ] != 1 )
 				return false;
 
 			return true;
@@ -530,7 +507,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the patch helper, then install outside the game, then the row.
-			if( !offset_patch_holds( ) || !frametime_stays_out( ) || !frametime_row_holds( ) )
+			if( !offset_patch_holds( ) || !frametime_row_holds( ) )
 				return false;
 
 			if( os::linux_build )

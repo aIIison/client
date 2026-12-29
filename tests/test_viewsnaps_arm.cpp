@@ -12,6 +12,7 @@
 #include "viewsnaps/viewsnap_hud.h"
 #include "viewsnaps/viewsnaps.h"
 #include "viewsnaps_test_support.h"
+#include "visuals/crosshair_scale.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -1204,7 +1205,7 @@ namespace p2sr::tests {
 			rig.load( "sp_a2_column_blocker", in_practice, in_challenge );
 
 			const bool routed    = rig.m_client->tools( ).m_viewsnaps.route( ) != nullptr;
-			const int  pixels    = rig.m_client->feature( feature_t::crosshair_pixels );
+			const int  pixels    = rig.m_client->feature( CrosshairScale::which( ) );
 			const bool route     = routed == in_challenge;
 			const bool row       = pixels == ( in_practice ? 48 : 32 );
 			const bool action    = rig.works( settings::only_in::practice ) == in_practice;

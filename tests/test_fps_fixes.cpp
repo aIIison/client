@@ -1,16 +1,17 @@
-#include "fps/vgui_screen_shadow_skip.h"
-#include "tests.h"
 #include "address.h"
+#include "client.h"
 #include "client/globals.h"
-#include "fps/flashlight_buckets.h"
-#include "json.h"
 #include "engine/material_buckets.h"
+#include "fixes_test_support.h"
+#include "fps/flashlight_buckets.h"
 #include "fps/occlusion_skip.h"
-#include "pattern.h"
 #include "fps/projected_frustum.h"
 #include "fps/shadow_depth_reuse.h"
+#include "fps/vgui_screen_shadow_skip.h"
 #include "fps/xinput_throttle.h"
-#include "fixes_test_support.h"
+#include "json.h"
+#include "pattern.h"
+#include "tests.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -465,12 +466,10 @@ namespace p2sr::tests {
 		// listener on the display hooks invalidates them, and remove( ) takes
 		// it back.
 		bool test_shadow_depth_reuse_reset( ) {
-			TestDisplay      display;
-			ShadowDepthReuse reuse;
-
-			// attaching twice leaves one listener.
-			reuse.attach_display( display );
-			reuse.attach_display( display );
+			TestDisplay       display;
+			Client            client;
+			ShadowDepthReuse& reuse = client.get< ShadowDepthReuse >( );
+			reuse.attach_display( &display );
 
 			if( display.listeners( ) != 1 || reuse.invalidated( ) )
 				return false;

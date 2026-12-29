@@ -12,12 +12,19 @@
 #include "elements/keep_in_view.h"
 #include "elements/scroll_spy.h"
 
+#include "fps/multicore.h"
+#include "fps/occlusion_skip.h"
+#include "fps/partner_view.h"
+#include "fps/projected_shadow_cache.h"
+#include "fps/queued_frames.h"
 #include "ui_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 #include "ui.h"
 #include "ui_sounds.h"
 #include "version.h"
+#include "visuals/crosshair_scale.h"
+#include "visuals/hold_fov.h"
 
 #include <cmath>
 #include <cstddef>
@@ -288,9 +295,9 @@ namespace p2sr::tests {
 			const std::vector< std::string > errors{ "hold_fov_extra: not this one", "hold_fov: the reset wasn't found",
 			                                         "hud unavailable: the UI can't draw",
 			                                         "performance fixes: no signatures for this OS yet" };
-			const char*                      fov         = settings::feature_reason( feature_t::hold_fov, errors );
+			const char*                      fov         = settings::feature_reason( HoldFov::which( ), errors );
 			const char*                      hud         = settings::feature_reason( feature_t::hud, errors );
-			const char*                      performance = settings::feature_reason( feature_t::shadow_cache, errors );
+			const char*                      performance = settings::feature_reason( ProjectedShadowCache::which( ), errors );
 
 			return fov && std::strcmp( fov, "the reset wasn't found" ) == 0 && hud &&
 			       std::strcmp( hud, "the UI can't draw" ) == 0 && performance &&
@@ -483,14 +490,14 @@ namespace p2sr::tests {
 			       model.toggle( faster ) && !config.toggle( faster ) &&
 			       !config.toggle( config.find( "feature_shadow_cache" ) ) &&
 			       !config.toggle( config.find( "feature_shadow_depth_reuse" ) ) &&
-			       client.m_values[ static_cast< std::size_t >( feature_t::multicore ) ] == 0 &&
+			       client.m_values[ static_cast< std::size_t >( Multicore::which( ) ) ] == 0 &&
 			       config.toggle( loads ) && config.toggle( config.find( "feature_load_uncap" ) ) ) )
 				return false;
 
-			if( !( rows.set( feature_t::multicore, 1 ) && config.toggle( faster ) &&
-			       rows.set( feature_t::multicore, 0 ) && !config.toggle( faster ) && model.toggle( faster ) &&
+			if( !( rows.set( Multicore::which( ), 1 ) && config.toggle( faster ) &&
+			       rows.set( Multicore::which( ), 0 ) && !config.toggle( faster ) && model.toggle( faster ) &&
 			       config.toggle( faster ) &&
-			       client.m_values[ static_cast< std::size_t >( feature_t::occlusion_skip ) ] == 1 ) )
+			       client.m_values[ static_cast< std::size_t >( OcclusionSkip::which( ) ) ] == 1 ) )
 				return false;
 
 			// a locked row can't be reset either.
@@ -500,7 +507,7 @@ namespace p2sr::tests {
 			// the switch for all performance rows: off switches every one
 			// off, and it follows the rows (one row on is on again).
 			const setting_id_t all     = config.find( settings::FeatureSettings::performance_setting );
-			const auto         rate_at = static_cast< std::size_t >( feature_t::partner_view_fps );
+			const auto         rate_at = static_cast< std::size_t >( PartnerView::which( ) );
 			model.reveal( all );
 			const settings::row_t* all_row = settings_row( model, "All performance fixes" );
 
@@ -510,8 +517,8 @@ namespace p2sr::tests {
 			       !config.toggle( config.find( "feature_shadow_cache" ) ) ) )
 				return false;
 
-			if( !( rows.set( feature_t::shadow_cache, 1 ) && config.toggle( all ) &&
-			       rows.set( feature_t::shadow_cache, 0 ) && !config.toggle( all ) && model.toggle( all ) &&
+			if( !( rows.set( ProjectedShadowCache::which( ), 1 ) && config.toggle( all ) &&
+			       rows.set( ProjectedShadowCache::which( ), 0 ) && !config.toggle( all ) && model.toggle( all ) &&
 			       config.toggle( all ) && client.m_values[ rate_at ] == 120 && config.integer( rate ) == 120 ) )
 				return false;
 
@@ -552,7 +559,7 @@ namespace p2sr::tests {
 			       arm_row->m_locked && !arm_row->m_note[ 0 ] && std::strcmp( heading_note, note ) == 0 &&
 			       !other_note[ 0 ] && !model.toggle( crosshair ) && !model.set_value( arm_id, "9" ) &&
 			       config.integer( arm_id ) == 6 && rows.section_lock( feature_t::custom_crosshair ) == note &&
-			       rows.section_lock( feature_t::crosshair_pixels ) == note &&
+			       rows.section_lock( CrosshairScale::which( ) ) == note &&
 			       !rows.section_lock( ghost::Ghost::which( ) ) && !rows.hold( crosshair, settings::hold_t::on ) &&
 			       model.toggle( ghost ) ) )
 				return false;
@@ -639,7 +646,7 @@ namespace p2sr::tests {
 			bool                       passed = config.load( folder.path( ) ) && client.install( config );
 
 			// the row runs from 1 to 2, and the 0 loaded as 1.
-			const auto            at   = static_cast< std::size_t >( feature_t::frame_queue_depth );
+			const auto            at   = static_cast< std::size_t >( QueuedFrames::which( ) );
 			const setting_id_t    row  = config.find( "feature_frame_queue_depth" );
 			const setting_id_t    all  = config.find( settings::FeatureSettings::performance_setting );
 			const setting_info_t* info = config.info( row );
@@ -649,16 +656,16 @@ namespace p2sr::tests {
 
 			// p2sr_feature and the switch for every performance row: 0 is 1,
 			// and the switch reads off with the row at 1.
-			passed = passed && rows.set( feature_t::frame_queue_depth, 2 ) && config.integer( row ) == 2 &&
-			         rows.set( feature_t::frame_queue_depth, 0 ) && config.integer( row ) == 1 &&
+			passed = passed && rows.set( QueuedFrames::which( ), 2 ) && config.integer( row ) == 2 &&
+			         rows.set( QueuedFrames::which( ), 0 ) && config.integer( row ) == 1 &&
 			         client.m_values[ at ] == 1 && !config.set_integer( row, 0 ) && config.integer( row ) == 1;
-			passed = passed && rows.set( feature_t::frame_queue_depth, 2 ) && config.toggle( all ) &&
+			passed = passed && rows.set( QueuedFrames::which( ), 2 ) && config.toggle( all ) &&
 			         config.set_toggle( all, false ) && !config.toggle( all ) && config.integer( row ) == 1 &&
 			         client.m_values[ at ] == 1 && config.set_toggle( all, true ) && config.toggle( all ) &&
 			         config.integer( row ) == 1;
 
 			// Reset goes back to the default, 1.
-			passed = passed && rows.set( feature_t::frame_queue_depth, 2 ) && config.reset( row ) &&
+			passed = passed && rows.set( QueuedFrames::which( ), 2 ) && config.reset( row ) &&
 			         config.integer( row ) == 1 && client.m_values[ at ] == 1;
 			rows.remove( );
 

@@ -45,6 +45,9 @@ namespace p2sr {
 			m_max_fps.store( fps < 0 ? 0 : fps, std::memory_order_relaxed );
 		}
 
+		// the display adjustments, null for none: after a device Reset no depth texture holds what was drawn into it.
+		void attach_display( DisplayHooks* display );
+
 		// forgets every recorded map: level loads and device restores can leave a depth texture's contents undefined.
 		void invalidate( ) noexcept {
 			m_invalidate.store( true, std::memory_order_release );

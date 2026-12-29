@@ -44,13 +44,13 @@ namespace p2sr {
 
 		std::string detail( ) const override;
 
-	private:
-		// CServerNetworkProperty::IsInPVS: yes for a heavy entity while active, or else what the game's own test says.
-		static bool IsInPVS( sdk::CServerNetworkProperty* property, const void* info );
-
 		bool active( ) const noexcept {
 			return heavy_entities_active( on( ), m_role.load( std::memory_order_relaxed ) );
 		}
+
+	private:
+		// CServerNetworkProperty::IsInPVS: yes for a heavy entity while active, or else what the game's own test says.
+		static bool IsInPVS( sdk::CServerNetworkProperty* property, const void* info );
 
 		// the property's server entity is heavy; reads only, on the server.
 		bool heavy( const sdk::CServerNetworkProperty& property ) const noexcept;

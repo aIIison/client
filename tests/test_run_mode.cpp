@@ -5,10 +5,12 @@
 #include "client/run_part.h"
 #include "console.h"
 #include "console_commands.h"
+#include "coop/coop_spawn.h"
 #include "events.h"
 #include "fake_command.h"
 #include "feature_table.h"
 #include "hud/hud.h"
+#include "latency/frame_limiter.h"
 #include "menus/screen_shared.h"
 #include "run/run_mode.h"
 #include "run_mode_test_support.h"
@@ -19,6 +21,7 @@
 #include "ui.h"
 #include "update_check/semver.h"
 #include "version.h"
+#include "visuals/viewmodel_shadow.h"
 
 #include <chrono>
 #include <cstdio>
@@ -120,7 +123,7 @@ namespace p2sr::tests {
 				return false;
 
 			// no shadows on the portal gun is allowed.
-			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
+			values[ static_cast< std::size_t >( ViewmodelShadow::which( ) ) ] = 1;
 
 			if( !shows_legal( make_badge( run_mode_t::run, values, available, false, false, clean ) ) )
 				return false;
@@ -1180,8 +1183,8 @@ namespace p2sr::tests {
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
-			CoopSpawn&    spawn   = client.game( ).m_fixes.coop_spawn( );
-			FrameLimiter& limiter = client.game( ).m_fixes.frame_limiter( );
+			CoopSpawn&    spawn   = client.get< CoopSpawn >( );
+			FrameLimiter& limiter = client.get< FrameLimiter >( );
 			const auto    marked  = [ & ] { return client.run( ).m_run_mode.badge( ).has( reason_t::development ); };
 
 			// each on its own marks the run and is off once run mode is on.

@@ -98,13 +98,15 @@ namespace p2sr {
 
 		cache.set_view_listener( member_callback< &ShadowDepthReuse::begin_view >, this );
 
-		// after a device Reset no depth texture holds what was drawn into it.
-		m_display = client( ).game( ).m_display_handover.display( );
+		attach_display( client( ).game( ).m_display_handover.display( ) );
+		listen< &ShadowDepthReuse::on_map_loaded >( );
+	}
+
+	void ShadowDepthReuse::attach_display( DisplayHooks* display ) {
+		m_display = display;
 
 		if( m_display )
 			m_display->add_reset_listener( member_callback< &ShadowDepthReuse::invalidate >, this );
-
-		listen< &ShadowDepthReuse::on_map_loaded >( );
 	}
 
 	void ShadowDepthReuse::remove( ) {
