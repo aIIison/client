@@ -135,7 +135,7 @@ function Invoke-Level($level, [string]$side) {
     [IO.File]::WriteAllText($script, @"
 p2sr_toggle console_details
 p2sr_mode practice
-p2sr_wait_seconds 45
+p2sr_wait_seconds 20
 p2sr_test_drive_adaptive $(if ($Death) { 0 } else { 1 })
 $trouble
 p2sr_test_full_run $($level.Map) $player drive
