@@ -235,6 +235,18 @@ The `*_qpc` columns are the steady clock's ticks (QueryPerformanceCounter on Win
 nanoseconds on both OSes. How each point is found, and how a present is paired with its frame,
 is in [re/latency.md](re/latency.md). Nothing is timed while the trace is off.
 
+### The menus and what is drawn in the world
+Two scripts trace the client's own frames for a few seconds a thing (#2170); the stock game can't be timed this way.
+`tests/game/menu_frames.cfg` does the menus: standing still, a list that scrolls, a slider that is dragged, pages that
+change, the pause menu and the HUD editor. `tests/game/world_frames.cfg` does the ghost, the route line, the map's
+triggers, the viewsnaps and a recorded partner, each on its own and nothing before them.
+
+```powershell
+pwsh scripts/game_test.ps1 -Script tests/game/menu_frames.cfg -KeepData -TimeoutSeconds 600
+```
+
+`logs/console.log` in the folder it keeps then has a "trace summary" after each name.
+
 ### Present path
 Whether a mode presents by **independent flip** or is **composed** by DWM is up to Windows and the
 driver, and only PresentMon sees it. Neither script runs or ships it. To check, with the game in
