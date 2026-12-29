@@ -20,6 +20,7 @@ for Windows and Linux, each with a note in [re/fixes.md](re/fixes.md). Its
 
 - [How the client applies the fixes](#how-the-client-applies-the-fixes)
 - [Measuring performance](#measuring-performance)
+  - [Windows on an RTX 4070 SUPER](#windows-on-an-rtx-4070-super)
   - [Linux on a Radeon RX 7600](#linux-on-a-radeon-rx-7600)
 - [Performance changes](#performance-changes)
 - [Loads](#loads)
@@ -132,28 +133,22 @@ Test system for the numbers below: i7-14700KF, RTX 4070 SUPER, 2560x1440,
 DXVK 3.0.2. Absolute FPS varies between sessions; compare deltas from the
 same run.
 
-### First measurement in the client
+### Windows on an RTX 4070 SUPER
 
-`scripts/game_test.ps1` with `-p2sr_test` scripts, Windows, the shipped DXVK. The game ran in
-the split-screen co-op lobby (`ss_map mp_coop_lobby_3`, `fps_max 0`). There were 600 frames of
-warm-up, then 3000 frames of `p2sr_trace`, one run with `p2sr_performance 0` and one with
-`p2sr_performance 1`.
+2026-12-29, `scripts/bench.ps1 -Preset overhead` with the build of #2252 (`9ea560c4`): the stock game against the client, a
+fresh game per capture, three alternating rounds of 8 s, uncapped, at a player's priority, 1280×720 on a hidden desktop.
+Averages and 1% lows with 95% intervals over the rounds; the longest frame is the worst of all three.
 
-| | `p2sr_performance 0` | `p2sr_performance 1` |
-|---|---|---|
-| mean frame time | 52.98 ms (18.9 FPS) | 52.47 ms (19.1 FPS) |
-| median | 52.51 ms | 52.44 ms |
-| 1% low | 16.3 FPS | 18.5 FPS |
-| projected-shadow update time | 0.129 ms/frame | 0.001 ms/frame |
-| shadow updates / cache hits | 1173 / 0 | 3001 / 3001 |
+| Map and view | Average FPS | 1% low FPS | Longest frame (ms) | vs stock |
+|---|---:|---:|---:|---:|
+| `sp_a3_jump_intro`, stock | 1,155.8 ± 73.9 | 652.0 | 9.5 | — |
+| Client, HUD hidden | 1,701.7 ± 67.0 | 806.5 | 2.6 | +47.3% ± 14.8% |
+| `sp_a3_jump_intro`, stock | 1,165.6 ± 37.0 | 676.7 | 2.3 | — |
+| Client, HUD shown | 1,706.9 ± 75.7 | 809.0 | 1.6 | +46.4% ± 6.1% |
+| `mp_coop_doors`, split screen, stock | 818.4 ± 50.9 | 514.9 | 3.7 | — |
+| Client, HUD hidden | 1,947.2 ± 17.2 | 879.5 | 2.1 | +138.0% ± 15.5% |
 
-These runs only show that the fixes run and that their counters move. They aren't a
-performance comparison yet:
-- The test runner starts the game hidden, at below-normal CPU, GPU and memory priority, so it
-  never gets in the player's way. That caps the copy at about 19 FPS whatever the fixes do.
-- There was one run per side, not interleaved rounds.
-
-Repeating p2boost's Windows comparison needs a normal, visible start.
+No frame of the client took 3 ms or more. The HUD costs nothing that these rounds can show.
 
 ### Linux on a Radeon RX 7600
 
