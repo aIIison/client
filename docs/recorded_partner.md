@@ -865,6 +865,8 @@ practice alone: the fullgame timer is off meanwhile, and nothing of the player's
   start for 5 s at most. Then the level goes without a partner, which is said, and its restart tries again.
 - **Its clock:** without a challenge mode timer the hold on the run's start tells when that came (`RunStartWatch`). It
   comes on the recorded run's server tick, or the partner's clock goes from where it did come.
+- **The end of the recorded run** is in the lift, before the map puts the robot into the tube for the ride out
+  (`last_in_lift`). Played on, P would be out of the lift, and with a late player the exit would never have both.
 - **The level's end** (`RecordedPartner::let_go`): the partner's robot gets its controls and its damage back, and is
   placed again only once the next level has started. That is so from the first of these on: the relay an exit runs
   through (`ends_level`; Vault Entrance has none), the game holding both robots, `coop_level_transition`. The relay is heard before it opens a

@@ -8,6 +8,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 // a full coop run with a recorded partner: where it can start, which level comes next and when one is over. a whole
 // session is in test_full_run.cpp.
@@ -165,6 +166,22 @@ namespace p2sr::tests {
 			       !ends_level( { nullptr, "logic_relay", "Trigger", "", 0 } );
 		}
 
+		// the last tick in its lift of a robot that is somewhere else from 100 to the end.
+		std::int32_t last_of( float step, std::int32_t end ) {
+			std::vector< demos::demo_moment_t > moments;
+
+			for( std::int32_t tick = 90; tick <= end; ++tick )
+				moments.push_back( { tick, { tick < 100 ? 0.0f : step, 0.0f, 0.0f }, { }, { }, 0, 0, tick } );
+
+			return recorded_partner::last_in_lift( moments );
+		}
+
+		// put into the tube it is; not when it only walks there, or the ride is too short to be one.
+		bool test_last_in_lift( ) {
+			return last_of( 116.0f, 616 ) == 98 && last_of( 5.0f, 616 ) == -1 && last_of( 116.0f, 200 ) == -1 &&
+			       recorded_partner::last_in_lift( { } ) == -1;
+		}
+
 		// the held start came on its tick, a later one when the frame sees it, and one that never waited isn't told.
 		bool test_run_start_watch( ) {
 			recorded_partner::RunStartWatch held;
@@ -201,6 +218,7 @@ namespace p2sr::tests {
 		    { "partner session picks", test_picks },
 		    { "partner session hub visits", test_hub_visits },
 		    { "partner session level ends", test_level_ends },
+		    { "partner session last in lift", test_last_in_lift },
 		    { "partner session run start", test_run_start_watch },
 		};
 	}

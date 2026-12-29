@@ -4,6 +4,7 @@
 #include "demos/demos.h"
 #include "falls.h"
 #include "files.h"
+#include "level_end.h"
 #include "maths.h"
 #include "press_ticks.h"
 #include "text.h"
@@ -556,6 +557,10 @@ namespace p2sr::recorded_partner {
 		m_holds.clear( );
 		std::swap( m_demo, demo );
 		m_last_command = m_demo.m_commands.empty( ) ? 0 : m_demo.m_commands.back( ).m_tick;
+
+		if( const std::int32_t lift = last_in_lift( m_demo.m_moments ); lift >= 0 )
+			m_last_command = std::min( m_last_command, lift );
+
 		press_pairs( m_demo, m_pairs );
 		find_waits( m_demo );
 
