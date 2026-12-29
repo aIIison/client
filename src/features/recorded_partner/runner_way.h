@@ -30,8 +30,11 @@ namespace p2sr::recorded_partner {
 	bool was_near( const std::vector< demos::track_moment_t >& moments, std::int32_t from, std::int32_t to,
 	               const vector_t& place, float reach ) noexcept;
 
-	// a robot (its moments) hadn't moved for some ticks up to one. off the ground that is no jump, whose top it is only
-	// a moment at: it hangs in a funnel, or stands in a portal's hole.
+	// how long a robot hasn't moved when it is still.
+	inline constexpr std::int32_t still_ticks{ 10 };
+
+	// a robot (its moments) hadn't moved for still_ticks up to a tick. off the ground that is no jump, whose top it is
+	// only a moment at: it hangs in a funnel, or stands in a portal's hole.
 	bool was_still( const std::vector< demos::track_moment_t >& moments, std::int32_t tick ) noexcept;
 
 	// the tick of the partner's track at which the run's runner was where ours

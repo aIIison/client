@@ -838,7 +838,7 @@ namespace p2sr::tests {
 			std::vector< demos::track_moment_t >& moments = run.m_runner.m_moments;
 			const auto                            lost    = [ & ]( const demos::track_moment_t& one ) {
                 return one.m_tick >= lost_from && one.m_tick <= lost_to;
-            };
+			};
 			moments.erase( std::remove_if( moments.begin( ), moments.end( ), lost ), moments.end( ) );
 
 			run.build( );

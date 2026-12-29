@@ -127,15 +127,30 @@ namespace p2sr::recorded_partner {
 	}
 
 	namespace {
-		// its command and the packet say the same about its crouch.
-		bool settled( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t tick ) noexcept {
+		// a crouch is over within this many ticks.
+		constexpr std::int32_t crouch_most{ 30 };
+
+		bool wants_crouch( const replay_demo_t& demo, std::int32_t tick ) noexcept {
 			const demos::demo_usercmd_t* command = demos::usercmd_at( demo.m_commands, tick );
-			const demos::track_moment_t* moment  = moment_at( partner.m_moments, tick );
 
-			if( !command || !moment )
-				return false;
+			return command && ( command->m_command.m_buttons & sdk::IN_DUCK ) != 0;
+		}
 
-			return ( ( command->m_command.m_buttons & sdk::IN_DUCK ) != 0 ) == moment->m_ducked;
+		// it isn't halfway into a crouch or out of one: its command and the packet say the same about it, or its key has
+		// been like that for long. in a portal's hole the packets never show the crouch.
+		bool settled( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t tick ) noexcept {
+			const demos::track_moment_t* moment = moment_at( partner.m_moments, tick );
+			const bool                   wants  = wants_crouch( demo, tick );
+
+			if( !moment || moment->m_ducked == wants )
+				return moment != nullptr;
+
+			for( std::int32_t before = tick - crouch_most; before < tick; ++before ) {
+				if( wants_crouch( demo, before ) != wants )
+					return false;
+			}
+
+			return true;
 		}
 
 		// still in a funnel, which ends at a wall.
@@ -146,19 +161,28 @@ namespace p2sr::recorded_partner {
 			       moved * ticks_per_second < standing_speed * static_cast< float >( max_step );
 		}
 
-		// off the ground something else can hold it still, a funnel or a portal's hole: it can wait there as on the ground,
-		// but not halfway into a crouch, which would go on without it. it isn't in the tube a level starts in any more.
+		// still in a portal's hole, in which nothing is under it.
+		bool still_in_hole( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t tick ) noexcept {
+			const vector_t place = place_at( demo, tick );
+
+			return was_still( partner.m_moments, tick ) &&
+			       ( portal_near( demo.m_gates, 1, tick, place ) || portal_near( demo.m_gates, 2, tick, place ) );
+		}
+
+		// off the ground either can hold it still: it can wait there as on the ground, but not halfway into a crouch, which
+		// would go on without it.
 		void find_rests( replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t last ) {
 			demo.m_rests.assign( demo.m_on_ground.size( ), false );
-			bool stood = false;
+			std::int32_t stood = 0;
 
 			for( std::int32_t tick = max_step; tick <= last; ++tick ) {
 				if( on_ground_at( demo, tick ) ) {
-					stood = true;
+					stood = tick;
 					continue;
 				}
 
-				const bool in_hole = stood && !dead_at( demo, tick ) && was_still( partner.m_moments, tick );
+				// just off the ground it hasn't moved yet either.
+				const bool in_hole = tick - stood > still_ticks && still_in_hole( demo, partner, tick );
 
 				if( !settled( demo, partner, tick ) || ( !in_hole && !still_in_funnel( demo, partner, tick ) ) )
 					continue;

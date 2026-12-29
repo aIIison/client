@@ -31,7 +31,9 @@ What the game does with a second split-screen player, its pings and what a demo 
   its crouch key and its body agree (a crouch it has begun goes on by itself and can take it through a
   portal there). It can wait here, so everything below takes it as on the ground, with the funnel for
   its floor. Only where P's place says how far along R is, or what they touch, it isn't: they hang there
-  together.
+  together. **In a portal's hole** nothing is under it either: it rests there once it hasn't moved for
+  `still_ticks` (10). The packets don't show its crouch there, so its key has to have been as it is for
+  `crouch_most` (30) ticks instead.
 - **World ground**: ground entity 0. It can't be missing, so nothing checks it. Next to a portal a
   robot stands on the portal's own copy of the world round it (`CPSCollisionEntity`), which the track
   reads as 0 too.
@@ -365,7 +367,7 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
 | Tie | When | What P does |
 |---|---|---|
 | **keep**: "Keeping this for you" | P ended the thing after the touch began | stands on its last ground tick before that act, until R's touch is over, or as far along as the run's R was at that tick. A pair asks for as many trips as the run's R had made |
-| **sync**: "Waiting for your jump" | R touched it in a flight, and P made it during that flight | from the first ground tick after R's takeoff (none at rest in a funnel) to the touch, it is never further than R is along that flight. Still at the end of a funnel, R could wait as on the ground (`could_wait`): the flight begins as they leave it |
+| **sync**: "Waiting for your jump" | R touched it in a flight, and P made it during that flight | from the first ground tick after R's takeoff (none at rest in a funnel) to the touch, it is never further than R is along that flight. Hanging still, at the end of a funnel or in a portal's hole, R could wait as on the ground (`could_wait`): the flight begins as they leave it |
 | **ready**: "Waiting for you to get in place" | P threw R an object; or it opened a gate that closes by itself; or it did the act of a keep or sync in the air, with no ground to stand on; or R goes through a pair once more after the keep | stands on its last ground tick before the act until R is in time for the touch |
 
 - **The measure** is the record's pace: both push along a way they know and trust the other to be there. A
@@ -414,7 +416,7 @@ What P waits for that its body can't see. `partner_links.{h,cpp}`:
 | `gate` | a fizzler R switched off, before P goes through or shoots through it; a projector R switched on, before P uses its bridge or funnel | the gate has the values it had, for as long as the link's lag |
 | `press` | R's part of a press that needs every robot's ("Presses made together") | R's button went down, or R is as near it as the run's was |
 | `object` | an object R brought, or one the world drops on its own clock, before P takes it | ours is within 96 of its place, or as near it as the run's was at the block tick, or R is as near it as the run's was. One still on its way then has to be as far on it as the run's was (the lag) |
-| `gel` | gel under a move only gel makes: a bounce, a run faster than walking | the sprayer runs with R's pair in its stream, or the paint is there |
+| `gel` | gel under a move only gel makes: a bounce (not while it crouches, when gel throws nobody up: the other robot's body did), a run faster than walking | the sprayer runs with R's pair in its stream, or the paint is there |
 
 - **Each has** the tick it was made (`m_made`), the tick it was used (`m_used`), and its **block tick**
   (`m_block`): P's last ground tick before that use, after P's last outcome and never before the run's

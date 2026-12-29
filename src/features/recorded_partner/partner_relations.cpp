@@ -405,7 +405,7 @@ namespace p2sr::recorded_partner {
 			return state.m_along < known_at( moments, now );
 
 		case tie_kind_t::sync:
-			// at rest in a funnel the two hang there: how far along the runner is their place doesn't say.
+			// at rest off the ground the two hang there: how far along the runner is their place doesn't say.
 			if( rests_at( demo, tick ) || state.m_touched )
 				return false;
 

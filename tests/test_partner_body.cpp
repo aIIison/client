@@ -569,7 +569,7 @@ namespace p2sr::tests {
 		}
 
 		// in a portal's hole nothing is under it, and no funnel holds it. it can wait there once it was still for a while, but
-		// not in the tube a level starts in.
+		// not in a level's tube, where there is no portal.
 		bool test_rest_hole( ) {
 			body_run_t run;
 			run.walk( 20 );
@@ -587,12 +587,24 @@ namespace p2sr::tests {
 
 			body_run_t tube = run;
 			run.m_partner.m_grounds.push_back( { 22, -1 } );
+			run.gate( "one", gate_kind_t::portal, 5, -1, { 80.0f, 0.0f, 72.0f }, 2 );
+
+			// one that crouches there from 25 on: its packets don't show it, so it has to be over for sure.
+			body_run_t crouched = run;
+
+			for( std::size_t tick = 25; tick <= 80; ++tick )
+				crouched.m_demo.m_commands[ tick ].m_command.m_buttons = sdk::IN_DUCK;
+
 			run.build( );
-			tube.m_partner.m_grounds = { { 0, -1 } };
+			crouched.build( );
+			tube.m_partner.m_grounds.push_back( { 22, -1 } );
 			tube.build( );
 
-			return !rests_at( run.m_demo, 25 ) && rests_at( run.m_demo, 40 ) && rests_at( run.m_demo, 59 ) &&
-			       !rests_at( run.m_demo, 60 ) && !rests_at( tube.m_demo, 40 );
+			const bool rested = !rests_at( run.m_demo, 25 ) && rests_at( run.m_demo, 40 ) && rests_at( run.m_demo, 59 ) &&
+			                    !rests_at( run.m_demo, 60 );
+			const bool settled = !rests_at( crouched.m_demo, 40 ) && rests_at( crouched.m_demo, 58 );
+
+			return rested && settled && !rests_at( tube.m_demo, 40 );
 		}
 
 		// the tick a portal is due, when its shot was made at made and missed.

@@ -149,10 +149,10 @@ namespace p2sr::recorded_partner {
 	// false outside it.
 	bool on_ground_at( const std::vector< bool >& on_ground, std::int32_t tick ) noexcept;
 	bool on_ground_at( const replay_demo_t& demo, std::int32_t tick ) noexcept;
-	// at rest in a funnel at a tick: not on a floor.
+	// at rest in a funnel or a portal's hole at a tick: not on a floor.
 	bool rests_at( const replay_demo_t& demo, std::int32_t tick ) noexcept;
 
-	// it stands on a floor, not at rest in a funnel.
+	// it stands on a floor, not at rest off it.
 	inline bool on_floor( const replay_demo_t& demo, std::int32_t tick ) noexcept {
 		return on_ground_at( demo, tick ) && !rests_at( demo, tick );
 	}
