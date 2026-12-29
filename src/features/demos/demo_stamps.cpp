@@ -294,6 +294,7 @@ namespace p2sr::demos {
 		write_content_mods( );
 		write_content_hud( true );
 		write_places( );
+		write_ready_actions( );
 
 		// what the game looks in, and the files in there once the worker has them: now, or on a later frame.
 		follow_mounts( );
@@ -606,6 +607,16 @@ namespace p2sr::demos {
 			place.m_trigger = "holding at the start";
 			write( stamp::place( place ), stream_t::changes );
 		}
+	}
+
+	void DemoStamps::write_ready_actions( ) {
+		std::vector< stamp::MessageWriter > actions;
+
+		if( m_sources.m_ready_actions )
+			m_sources.m_ready_actions( m_sources.m_context, actions );
+
+		for( const stamp::MessageWriter& action : actions )
+			write( action, stream_t::changes );
 	}
 
 	void DemoStamps::place_changed( const stamp::place_t& change ) {

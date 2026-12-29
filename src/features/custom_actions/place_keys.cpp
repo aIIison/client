@@ -152,6 +152,8 @@ namespace p2sr::custom_actions {
 		if( !m_targets.m_here )
 			return;
 
+		find_ready( );
+
 		const settings::here_t here = m_targets.m_here( m_targets.m_context );
 
 		// restoring one takes it out of the list.

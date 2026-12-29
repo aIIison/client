@@ -6,6 +6,7 @@
 #include "game_options/game_options_model.h"
 #include "game_options/portal_funnel.h"
 #include "game_options_test_support.h"
+#include "report_test_support.h"
 #include "settings/feature_settings.h"
 #include "settings/row_steps.h"
 #include "settings/settings_keys.h"
@@ -18,6 +19,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -63,6 +65,7 @@ namespace p2sr::tests {
 			std::string                    m_commands;    // the game actions sent, ';' after each
 			std::uint32_t                  m_running{ };  // the action the last one was sent for
 			std::vector< std::string >     m_runs;        // each run and end, in words
+			std::vector< std::string >     m_ready;       // each action that could run from then on, or not any more
 
 			int                   m_remap_changes{ };  // how often the key hook was told a remap came on or went off
 			bool                  m_remapping{ };
@@ -122,6 +125,10 @@ namespace p2sr::tests {
 
 			static void record_run( void* context, const custom_actions::run_t& run ) {
 				static_cast< bench_t* >( context )->m_runs.push_back( custom_actions::run_text( run ) );
+			}
+
+			static void record_ready( void* context, const custom_actions::ready_action_t& action ) {
+				static_cast< bench_t* >( context )->m_ready.push_back( std::to_string( action.m_id ) + " " + action.m_text );
 			}
 
 			static const settings::here_t& here_now( void* context ) {
@@ -190,6 +197,7 @@ namespace p2sr::tests {
 				targets.m_filter  = &count_remapping;
 				targets.m_here    = &here_now;
 				targets.m_ran     = &record_run;
+				targets.m_ready   = &record_ready;
 				m_actions.set_targets( targets );
 
 				return m_held.install( m_config, { this, &read_held, &send_held } ) &&
@@ -1037,8 +1045,125 @@ namespace p2sr::tests {
 			return expect.m_passed;
 		}
 
+		// -- what a demo has before any press --
+
+		// what became ready, or not any more, since the last time.
+		bool became_ready( bench_t& bench, const std::vector< std::string >& expected ) {
+			const std::vector< std::string > found = std::exchange( bench.m_ready, { } );
+
+			if( found == expected )
+				return true;
+
+			for( const std::string& each : found )
+				std::printf( "  %s\n", each.c_str( ) );
+
+			return false;
+		}
+
+		// an action that only a command calls, one that takes a key from its bind in coop, and one that runs beside it. the
+		// place changes what each key does without a press, and nothing private or without a part in a run is told.
+		bool test_ready_actions( ) {
+			const auto bench = make_bench( );
+			if( !bench )
+				return false;
+
+			auto&              list = bench->m_actions;
+			const std::int32_t key  = settings::key_named( "f" );
+			checks_t           expect;
+
+			expect( list.ready( ).empty( ) );
+			expect( states_of( list )[ "custom_actions" ] == "none count=0 actions=none can_run=0" );
+
+			const std::uint32_t direct = list.add( "PLACEHOLDER" );
+			expect( list.add_step( direct, { step_kind_t::game_action, "+duck", "" } ) );
+			expect( became_ready( *bench, { "1 can run; press, anywhere: +duck" } ) );
+
+			// only for coop, so not yet.
+			const std::uint32_t coop = list.add( "PLACEHOLDER too" );
+			expect( list.set_condition( coop, settings::only_in::coop ) );
+			expect( list.set_mode( coop, mode_t::hold ) );
+			expect( list.add_step( coop, { step_kind_t::key_remap, "MWHEELUP", "+jump" } ) );
+			expect( list.add_key( coop, key ) );
+			expect( became_ready( *bench, { } ) );
+
+			// beside the key's bind, with a row that is the player's own business.
+			const std::uint32_t beside = list.add( "Third" );
+			expect( list.add_step( beside, { step_kind_t::setting, "test_size", "7" } ) );
+			expect( became_ready( *bench, { } ) );
+			expect( list.add_step( beside, { step_kind_t::setting, "feature_funnel_into_portals", "0" } ) );
+			expect( list.add_key( beside, key ) && list.set_runs_too( beside, true ) );
+			bench->m_ready.clear( );
+
+			// the player joins a coop game.
+			bench->m_possible = settings::only_in::coop;
+			list.place_changed( );
+			expect( became_ready( *bench, { "2 can run, by key f instead of its bind; hold, only in coop: "
+			                                "key MWHEELUP does +jump" } ) );
+			expect( list.ready( ).back( ).m_text == "can run, by key f beside its other job; press, anywhere: "
+			                                        "feature_funnel_into_portals 0; 1 other step" );
+
+			// ready isn't on.
+			expect( states_of( list )[ "custom_actions" ] == "none count=0 actions=none can_run=3" );
+			expect( list.press( coop, true ) == pressed_t::applied );
+			expect( states_of( list )[ "custom_actions" ] == "active count=1 actions=2 can_run=3" );
+
+			bench->m_possible = settings::only_in::single_player;
+			list.place_changed( );
+			expect( became_ready( *bench, { "2 can't run here any more" } ) );
+
+			return expect.m_passed;
+		}
+
+		// the newest remap of a key holds. once it ends, the one below it is what the key does, without a press of it.
+		bool test_remaps_in_a_state( ) {
+			const auto bench = make_bench( );
+			if( !bench )
+				return false;
+
+			auto&    list = bench->m_actions;
+			checks_t expect;
+
+			const char* const does[]{ "+jump", "+duck" };
+
+			for( const char* const action : does ) {
+				const std::uint32_t id = list.add( "Remap" );
+				expect( list.set_mode( id, mode_t::hold ) );
+				expect( list.add_step( id, { step_kind_t::key_remap, "MWHEELUP", action } ) );
+				expect( list.press( id, true ) == pressed_t::applied );
+			}
+
+			expect( states_of( list )[ "key_remaps" ] == "replacing key=MWHEELUP_does_+duck_by_2 overridden=1 left_out=0" );
+			expect( list.press( 2, false ) == pressed_t::restored );
+			expect( states_of( list )[ "key_remaps" ] == "replacing key=MWHEELUP_does_+jump_by_1 overridden=0 left_out=0" );
+			expect( list.press( 1, false ) == pressed_t::restored );
+			expect( states_of( list )[ "key_remaps" ] == "none overridden=0 left_out=0" );
+
+			// more keys than a state has room for: the newest are there, and how many aren't.
+			const char* const keys[]{ "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l",
+			                          "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x" };
+			std::uint32_t     id{ };
+
+			for( std::size_t index = 0; index < std::size( keys ); ++index ) {
+				if( index % CustomActions::max_steps == 0 ) {
+					id = list.add( "Many" );
+					expect( list.set_mode( id, mode_t::toggle ) );
+				}
+
+				expect( list.add_step( id, { step_kind_t::key_remap, keys[ index ], "+jump" } ) );
+			}
+
+			expect( list.press( id - 1, true ) == pressed_t::applied && list.press( id, true ) == pressed_t::applied );
+			const std::string many = states_of( list )[ "key_remaps" ];
+			expect( many.rfind( "replacing key=x_does_+jump_by_4 ", 0 ) == 0 );
+			expect( many.find( " overridden=0 left_out=8" ) != std::string::npos );
+
+			return expect.m_passed;
+		}
+
 		constexpr test_t tests[]{
 		    { "custom actions runs in words", &test_runs_in_words },
+		    { "custom actions ready in a demo", &test_ready_actions },
+		    { "custom actions remaps in a demo", &test_remaps_in_a_state },
 		    { "custom actions bind command", &test_bind_command },
 		    { "custom actions storage", &test_storage },
 		    { "custom actions held file", &test_held_file },

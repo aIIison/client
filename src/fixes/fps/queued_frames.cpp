@@ -70,6 +70,33 @@ namespace p2sr {
 		}
 	}
 
+	// -- what a demo says of it --
+
+	frame_flip_t flip_of( int thread_mode, bool ring ) noexcept {
+		// 2 is the engine's queued mode.
+		if( thread_mode != 2 )
+			return frame_flip_t::synchronous;
+
+		return ring ? frame_flip_t::ring : frame_flip_t::engine;
+	}
+
+	void report_flip( Report& report, bool works, frame_flip_t flip, int asked ) {
+		struct said_t {
+			const char* m_word;
+			const char* m_frames;  // in flight at most
+		};
+
+		// by frame_flip_t.
+		static constexpr said_t said[]{ { "unknown", "unknown" }, { "synchronous", "0" }, { "queued", "1" }, { "queued", "2" } };
+		const said_t&           now = said[ static_cast< std::size_t >( flip ) ];
+
+		report.state( "frame_queue_depth", works ? now.m_word : "unavailable" );
+		report.value( "frames", works ? now.m_frames : "unknown" );
+		report.value( "asked", asked );
+	}
+
+	// -- the row --
+
 	QueuedFrames::~QueuedFrames( ) {
 		remove( );
 	}
@@ -113,11 +140,7 @@ namespace p2sr {
 	}
 
 	void QueuedFrames::report( Report& report ) const {
-		const bool        queued = m_materials && m_materials->thread_mode( ) == 2;
-		const char* const word   = queued ? "queued" : "inactive";
-
-		report.state( "frame_queue_depth", works( ) ? word : "unavailable" );
-		report.value( "frames", queued ? m_depth.load( std::memory_order_relaxed ) : 0 );
+		report_flip( report, works( ), m_flip.load( std::memory_order_relaxed ), m_depth.load( std::memory_order_relaxed ) );
 	}
 
 	void QueuedFrames::on_frame( const frame_event_t& ) {
@@ -139,12 +162,15 @@ namespace p2sr {
 		// a queued frame flip goes over the ring, once there is a third context.
 		if( ring && ring->fast_path_allowed( materials ) && ( ring->m_private || ring->make_context( materials ) ) ) {
 			ring->run_ring( materials );
+			ring->m_flip.store( flip_of( materials->thread_mode( ), ring->m_active ), std::memory_order_relaxed );
 			return;
 		}
 
 		// anything else is the engine's.
-		if( ring )
+		if( ring ) {
 			ring->drain( materials );
+			ring->m_flip.store( flip_of( materials->thread_mode( ), false ), std::memory_order_relaxed );
+		}
 
 		m_EndFrame.original( materials );
 	}

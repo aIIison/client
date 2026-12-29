@@ -24,7 +24,8 @@ namespace p2sr::demos::stamp {
 	// what the client hears of the console: a null problem is all of it.
 	MessageWriter command_sight( const char* problem, const char* refusals_problem );
 
-	// a custom action ran or ended: its number, and what it is and did (custom_actions::run_text).
+	// a custom action ran, ended or could run: its number, and what it is and did (custom_actions::run_text and
+	// ready_actions).
 	MessageWriter custom_action( std::uint32_t id, const std::string& run ) noexcept;
 
 	// the buttons that are down as the file starts or ends.

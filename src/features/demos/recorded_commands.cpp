@@ -120,21 +120,6 @@ namespace p2sr::demos {
 			       name_starts( plain, "p2sr_setting_" );
 		}
 
-		// whether a key for a setting is told whole: a row of the feature table, or a gameplay option. any other is the
-		// player's own business.
-		bool gameplay_setting( std::string_view arguments ) noexcept {
-			const std::string_view setting = arguments.substr( 0, arguments.find( ' ' ) );
-
-			const auto kept = [ setting ]( const game_options::kept_option_t& option ) {
-				return same_name( setting, option.m_option->m_setting );
-			};
-
-			return name_starts( setting, "feature_" ) || gameplay_name( setting, 0 ) ||
-			       same_name( setting, game_options::CvarRows::slow_walk_setting ) ||
-			       same_name( setting, game_options::CvarRows::fullbright_setting ) ||
-			       std::any_of( std::begin( game_options::kept_options ), std::end( game_options::kept_options ), kept );
-		}
-
 		// a key's code, or a custom action's number and that.
 		bool only_numbers( std::string_view arguments ) noexcept {
 			return arguments.find_first_not_of( "0123456789 " ) == std::string_view::npos;
@@ -164,6 +149,19 @@ namespace p2sr::demos {
 
 			return false;
 		}
+	}
+
+	bool gameplay_setting( std::string_view setting ) noexcept {
+		const std::string_view name = setting.substr( 0, setting.find( ' ' ) );
+
+		const auto kept = [ name ]( const game_options::kept_option_t& option ) {
+			return same_name( name, option.m_option->m_setting );
+		};
+
+		return name_starts( name, "feature_" ) || gameplay_name( name, 0 ) ||
+		       same_name( name, game_options::CvarRows::slow_walk_setting ) ||
+		       same_name( name, game_options::CvarRows::fullbright_setting ) ||
+		       std::any_of( std::begin( game_options::kept_options ), std::end( game_options::kept_options ), kept );
 	}
 
 	recorded_t recorded( std::string_view name, std::string_view arguments, int flags ) noexcept {

@@ -16,6 +16,10 @@ namespace p2sr::demos {
 	// name and what follows it, as the console got them. flags are the game's FCVAR_* values of it.
 	recorded_t recorded( std::string_view name, std::string_view arguments, int flags ) noexcept;
 
+	// whether a setting is told: a row of the feature table, or a gameplay option. any other is the player's own
+	// business. what follows the first space isn't looked at.
+	bool gameplay_setting( std::string_view setting ) noexcept;
+
 	// a button's command: "+attack" or "-attack".
 	inline bool button_command( std::string_view name ) noexcept {
 		return name.size( ) > 1 && ( name.front( ) == '+' || name.front( ) == '-' );

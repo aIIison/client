@@ -25,6 +25,7 @@
 #include "loading/wake_workers.h"
 #include "materialsystem/queued_contexts.h"
 #include "pattern.h"
+#include "report_test_support.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
 #include "signature_patch.h"
@@ -517,12 +518,51 @@ namespace p2sr::tests {
 			       calls_to_sleep( 1, functions ) == "lu" && worker_pause_signatures( );
 		}
 
+		// -- what a demo says of the frame queue --
+
+		// a player who asked for two frames in flight, and the last frame's way to the render thread.
+		struct frame_queue_t {
+			bool         m_works{ true };
+			frame_flip_t m_flip{ frame_flip_t::unseen };
+
+			void report( Report& report ) const {
+				report_flip( report, m_works, m_flip, 2 );
+			}
+
+			// after a frame that ended in this thread mode, with or without the ring.
+			std::string after( int thread_mode, bool ring ) {
+				m_flip = flip_of( thread_mode, ring );
+
+				return states_of( *this )[ "frame_queue_depth" ];
+			}
+		};
+
+		// the row stays at two while the frames go another way, and back, without a change of the settings.
+		bool test_frame_queue_state( ) {
+			frame_queue_t queue;
+			const bool    unseen = states_of( queue )[ "frame_queue_depth" ] == "unknown frames=unknown asked=2";
+
+			// the ring runs, the profiler or a third context that couldn't be made keeps a frame off it, and it runs again.
+			const bool ring   = queue.after( 2, true ) == "queued frames=2 asked=2";
+			const bool engine = queue.after( 2, false ) == "queued frames=1 asked=2";
+			const bool again  = queue.after( 2, true ) == "queued frames=2 asked=2";
+
+			// a load renders on the game's own thread.
+			const bool synchronous = queue.after( 0, false ) == "synchronous frames=0 asked=2";
+
+			queue.m_works      = false;
+			const bool missing = states_of( queue )[ "frame_queue_depth" ] == "unavailable frames=unknown asked=2";
+
+			return unseen && ring && engine && again && synchronous && missing;
+		}
+
 		constexpr test_t tests[]{
 		    { "fixes_load_trace", test_load_trace },
 		    { "fixes_load_uncap", test_load_uncap },
 		    { "fixes_wake_workers", test_wake_workers },
 		    { "fixes_load_screen_delays", test_load_screen_delays },
 		    { "queued_frames_signatures", test_queued_frames_signatures },
+		    { "queued_frames_state", test_frame_queue_state },
 		    { "fixes_off_outside_the_game", test_fixes_off_outside_the_game },
 		    { "fixes_performance_rows", test_performance_rows },
 		    { "fixes_stock_cm_timer", test_stock_cm_timer },

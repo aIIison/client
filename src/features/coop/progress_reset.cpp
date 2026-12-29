@@ -2,6 +2,7 @@
 
 #include "report.h"
 
+#include <algorithm>
 #include <cmath>
 
 // the coop progress reset: the commands, the wait for them to arrive, and the pass around both.
@@ -66,7 +67,67 @@ namespace p2sr::coop_lobby {
 		}
 	}
 
-	reset_result_t reset_progress( const reset_calls_t& calls ) {
+	// -- the dialogue --
+
+	void DialogueReset::begin( ) noexcept {
+		m_globals      = { };
+		m_level_loaded = false;
+	}
+
+	bool DialogueReset::clear( const reset_calls_t& calls ) {
+		bool all = true;
+
+		for( std::size_t index = 0; index < m_globals.size( ); ++index ) {
+			global_reset_t& outcome = m_globals[ index ];
+
+			if( !calls.m_set_global )
+				outcome = global_reset_t::unavailable;
+			else if( calls.m_set_global( calls.m_context, reset_progress_globals[ index ], 0 ) )
+				outcome = global_reset_t::cleared;
+			else
+				outcome = global_reset_t::failed;
+
+			all = all && outcome == global_reset_t::cleared;
+		}
+
+		return all;
+	}
+
+	void DialogueReset::level_loaded( ) noexcept {
+		if( m_level_loaded )
+			m_globals = { };
+
+		m_level_loaded = true;
+	}
+
+	void DialogueReset::report( Report& report, const char* name, bool guest ) const {
+		static constexpr const char* outcomes[]{ "not_tried", "unavailable", "failed", "cleared" };
+
+		const auto count = [ this ]( global_reset_t outcome ) {
+			return static_cast< std::size_t >( std::count( m_globals.begin( ), m_globals.end( ), outcome ) );
+		};
+
+		// all of them, or some.
+		const char* word = "kept";
+
+		if( guest )
+			word = "unknown";
+		else if( count( global_reset_t::not_tried ) == m_globals.size( ) )
+			word = "none";
+		else if( count( global_reset_t::cleared ) == m_globals.size( ) )
+			word = "reset";
+
+		report.state( name, word );
+
+		for( std::size_t index = 0; index < m_globals.size( ) && !guest; ++index )
+			report.value( reset_progress_globals[ index ], outcomes[ static_cast< std::size_t >( m_globals[ index ] ) ] );
+	}
+
+	// -- the reset --
+
+	reset_result_t reset_progress( const reset_calls_t& calls, DialogueReset& dialogue ) {
+		dialogue.begin( );
+
 		// the game's own commands.
 		for( const char* command : reset_progress_commands ) {
 			if( !calls.m_command || !calls.m_command( calls.m_context, command ) )
@@ -74,11 +135,7 @@ namespace p2sr::coop_lobby {
 		}
 
 		// the server's global states; all of them, or the dialogue is kept.
-		bool cleared = calls.m_set_global != nullptr;
-		for( const char* name : reset_progress_globals )
-			cleared = calls.m_set_global && calls.m_set_global( calls.m_context, name, 0 ) && cleared;
-
-		return cleared ? reset_result_t::done : reset_result_t::dialogue_kept;
+		return dialogue.clear( calls ) ? reset_result_t::done : reset_result_t::dialogue_kept;
 	}
 
 	void ResetWait::begin( ) noexcept {
@@ -135,7 +192,8 @@ namespace p2sr::coop_lobby {
 		if( active( ) || !m_actions.m_command || !m_actions.m_leave_map )
 			return false;
 
-		clear( );
+		clear_marks( );
+		m_dialogue.begin( );
 		m_phase         = reset_phase_t::loading;
 		m_failure       = "";
 		m_elapsed       = 0.0f;
@@ -189,7 +247,7 @@ namespace p2sr::coop_lobby {
 		calls.m_set_global = m_actions.m_set_global;
 		calls.m_context    = m_actions.m_context;
 
-		const reset_result_t result = reset_progress( calls );
+		const reset_result_t result = reset_progress( calls, m_dialogue );
 		if( result == reset_result_t::refused ) {
 			fail( "The reset couldn't run: the game refused its command" );
 			return;
@@ -233,7 +291,7 @@ namespace p2sr::coop_lobby {
 			m_actions.m_leave_map( m_actions.m_context );
 	}
 
-	void ProgressReset::report( Report& report ) const {
+	void ProgressReset::report( Report& report, bool guest ) const {
 		static constexpr const char* phases[]{ "idle", "loading", "settling", "leaving" };
 		static constexpr const char* marks[]{ "none", "reset", "unconfirmed", "kept" };
 
@@ -242,13 +300,7 @@ namespace p2sr::coop_lobby {
 		report.value( "partner", marks[ static_cast< std::size_t >( m_partner ) ] );
 		report.value( "failed", m_failure[ 0 ] != '\0' );
 
-		// the dialogue's flags go with this player's progress, where the server let them be set.
-		const char* dialogue = m_you == reset_mark_t::none ? "none" : "reset";
-
-		if( m_dialogue_kept )
-			dialogue = "kept";
-
-		report.state( "coop_dialogue_reset", dialogue );
+		m_dialogue.report( report, "coop_dialogue_reset", guest );
 	}
 
 	void ProgressReset::reset_by_host( coop_progress_t progress ) noexcept {
@@ -256,7 +308,12 @@ namespace p2sr::coop_lobby {
 		m_partner = reset_mark_t::reset;
 	}
 
-	void ProgressReset::clear( ) noexcept {
+	void ProgressReset::run_started( ) noexcept {
+		clear_marks( );
+		m_dialogue.level_loaded( );
+	}
+
+	void ProgressReset::clear_marks( ) noexcept {
 		m_you     = reset_mark_t::none;
 		m_partner = reset_mark_t::none;
 	}

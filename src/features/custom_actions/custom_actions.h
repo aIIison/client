@@ -117,6 +117,18 @@ namespace p2sr::custom_actions {
 	// a run in words, for a demo: what the action is, without its name, and what became of each step (action_runs.cpp).
 	std::string run_text( const run_t& run );
 
+	// an action that a key or a command could run where the player is.
+	struct ready_action_t {
+		std::uint32_t m_id{ };
+		std::string   m_text;  // what it is, what its own keys do here, and each of its steps that matters for a run
+	};
+
+	// those of the actions with such a step, for a demo (action_runs.cpp).
+	std::vector< ready_action_t > ready_actions( const std::vector< action_t >& actions, const settings::here_t& here );
+
+	// for one that was ready before.
+	inline constexpr const char* not_ready_text{ "can't run here any more" };
+
 	// where a step's row goes: the same calls its own controls make.
 	struct targets_t {
 		void* m_context;
@@ -151,6 +163,9 @@ namespace p2sr::custom_actions {
 
 		// told of each run and each end. null: nobody listens.
 		void ( *m_ran )( void* context, const run_t& run );
+
+		// told of each action that could run from now on, or not any more. null: nobody listens.
+		void ( *m_ready )( void* context, const ready_action_t& action );
 	};
 
 	class CustomActions : public SelfAdding< CustomActions, Component > {
@@ -194,6 +209,11 @@ namespace p2sr::custom_actions {
 
 		// the player is somewhere else: a toggle turned on by its own key ends where that key does its normal job.
 		void place_changed( );
+
+		// the actions that could run now, as a demo has them.
+		const std::vector< ready_action_t >& ready( ) const noexcept {
+			return m_ready;
+		}
 
 		const std::vector< action_t >& actions( ) const noexcept {
 			return m_actions;
@@ -260,6 +280,7 @@ namespace p2sr::custom_actions {
 	private:
 		bool sent_text( const step_t& step, std::string& text );
 		void action_ran( const run_t& run );
+		void action_ready( const ready_action_t& action );
 
 		// what a step asks the console for comes from its action, for the demo that records it.
 		command_asker_t step_source( ) const noexcept;
@@ -272,6 +293,9 @@ namespace p2sr::custom_actions {
 			bool          m_own_key{ };   // turned on by a key of its own
 			std::uint32_t m_refused{ };   // a bit for each step that its row or the game refused
 		};
+
+		// looks for the actions that could run now, and tells what changed.
+		void find_ready( );
 
 		// an action's command, and whether key_event wants the keys now.
 		void run_command( std::uint32_t id, const char* command );
@@ -302,6 +326,8 @@ namespace p2sr::custom_actions {
 		KeyRemaps               m_remaps;
 		std::vector< action_t > m_actions;
 		std::vector< active_t > m_active;
+
+		std::vector< ready_action_t > m_ready;
 
 		// the actions' own keys that are down, and whether key_event gets the keys.
 		std::vector< held_key_t > m_held_keys;

@@ -545,13 +545,35 @@ namespace p2sr::viewsnaps {
 		update_route( );
 	}
 
-	bool Viewsnaps::load_arms( ) const {
+	Viewsnaps::load_answer_t Viewsnaps::judge_load( ) const {
 		settings::here_t here;
 		bool             challenge{ };
 		std::string      category;
 		m_sources.m_where( m_sources.m_context, here, challenge, category );
 
-		return load_may_arm( challenge ) && m_sources.m_config->toggle( m_auto_arm );
+		if( !load_may_arm( challenge ) )
+			return load_answer_t::not_challenge_mode;
+
+		if( !m_sources.m_config->toggle( m_auto_arm ) )
+			return load_answer_t::switched_off;
+
+		if( !m_route || !m_route->m_auto_arm )
+			return load_answer_t::no_route;
+
+		return arm_key_set( ) ? load_answer_t::armed : load_answer_t::no_key;
+	}
+
+	bool Viewsnaps::arm_at_load( armed_by_t by ) {
+		if( m_load_answer != load_answer_t::armed )
+			return false;
+
+		if( !arm( 0, true ) ) {
+			m_load_answer = load_answer_t::failed;
+			return false;
+		}
+
+		m_armed_by = by;
+		return true;
 	}
 
 	// a challenge mode load arms its first snap here, while the game still loads, so the player's very
@@ -568,25 +590,23 @@ namespace p2sr::viewsnaps {
 	}
 
 	void Viewsnaps::level_loads( ) {
-		m_load_armed = false;
+		m_load_armed  = false;
+		m_load_answer = load_answer_t::none;
 		update_route( );
 
 		if( !m_enabled || !m_ready )
 			return;
 
-		// a snap that an earlier load armed was for that level. the player's own stays, unless this load arms one.
-		const bool arms    = load_arms( );
+		m_load_answer = judge_load( );
+
+		// a snap that an earlier load armed was for that level. the player's own stays, unless loads arm here.
+		const bool arms    = load_allowed( );
 		const bool by_load = m_armed_by != armed_by_t::player;
 
 		if( m_armed >= 0 && ( arms || by_load ) )
 			restore( );
 
-		if( !arms )
-			return;
-
-		m_load_armed = m_route && m_route->m_auto_arm && arm_key_set( ) && arm( 0, true );
-		if( m_load_armed )
-			m_armed_by = armed_by_t::map_load;
+		m_load_armed = arm_at_load( armed_by_t::map_load );
 	}
 
 	void Viewsnaps::level_started( const level_start_event_t& event ) {
@@ -599,7 +619,11 @@ namespace p2sr::viewsnaps {
 		const bool armed_at_load = m_load_armed;
 		m_load_armed             = false;
 
-		if( armed_at_load || !m_enabled || !m_ready || !load_arms( ) )
+		if( armed_at_load || !m_enabled || !m_ready )
+			return;
+
+		m_load_answer = judge_load( );
+		if( !load_allowed( ) )
 			return;
 
 		if( m_armed >= 0 )
@@ -607,12 +631,10 @@ namespace p2sr::viewsnaps {
 
 		// the map load couldn't arm: for want of a key, which the player reads, or because viewsnaps came on with this
 		// level's rows. then the start arms.
-		const bool first_arms = m_route && m_route->m_auto_arm;
-
-		if( first_arms && !arm_key_set( ) )
+		if( m_load_answer == load_answer_t::no_key )
 			show_unarmed( event.m_map );
-		else if( first_arms && arm( 0, true ) )
-			m_armed_by = armed_by_t::level_start;
+		else
+			arm_at_load( armed_by_t::level_start );
 
 		show( );
 	}

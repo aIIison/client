@@ -18,6 +18,20 @@
 
 namespace p2sr {
 
+	// how the last frame went to the render thread.
+	enum class frame_flip_t : std::uint8_t {
+		unseen,       // there was none yet
+		synchronous,  // it didn't: the game rendered it itself
+		engine,       // the engine's way, with one frame in flight
+		ring,         // over the client's ring, with two
+	};
+
+	// from the material system's thread mode as the frame ended, and whether the ring is in use.
+	frame_flip_t flip_of( int thread_mode, bool ring ) noexcept;
+
+	// what a demo says of it. asked is how many frames the player wants in flight, which the engine's way can't do.
+	void report_flip( Report& report, bool works, frame_flip_t flip, int asked );
+
 	// frame_queue_depth: lets two recorded frames wait for the render thread instead of one (docs/performance.md). with
 	// mat_queue_mode 2 CMaterialSystem::EndFrame flips between two queued contexts; this flips over a ring of three. in
 	// any other state it drains the ring and lets the engine flip.
@@ -142,6 +156,7 @@ namespace p2sr {
 		bool                                           m_active{ };
 
 		std::atomic_int              m_depth{ 1 };
+		std::atomic< frame_flip_t >  m_flip{ frame_flip_t::unseen };
 		std::atomic< std::uint64_t > m_ring_frames{ };
 		std::atomic< std::uint64_t > m_drained{ };
 	};

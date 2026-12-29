@@ -420,7 +420,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x80` history | what it begins with (`the level before it ended`, `the game left the menu`, `the client came in`), the buttons held then as in `0x84`, what there was no room for (empty: nothing) | in a recording's first file, before all that is of before the recording, after a `0x34` with the moment it begins (#2203, as all below) |
 | `0x81` command | the command, where it came from, its result | each command the game's console ran or refused; one of before the recording after a `0x34` with its moment |
 | `0x82` commands | `seen, with the refused ones`, `seen, the refused ones not (<why>)` or `not seen (<why>)` | at the start |
-| `0x83` custom action | its number, then `<result>, <what made it run>; <mode>, <place>: <each step and what became of it>` | each time a custom action runs, ends or isn't at its place |
+| `0x83` custom action | its number, then `<result>, <what made it run>; <mode>, <place>: <each step and what became of it>` | each time a custom action runs, ends or isn't at its place; `can run` at the start and on a change, for each that could |
 | `0x84` buttons held | the `+` commands that no `-` has ended, `; ` between them, or `none` | at the start and at the end |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
@@ -726,6 +726,9 @@ console's commands, the custom actions, the values by place, and each change of 
 - *A custom action* (`0x83`) comes with its steps as they were when it ran, so a later edit doesn't matter. `asked for` is
   what the client sent, `refused` a row that didn't take it, `now` a client row's value after it. An option of the game's is
   a command, and the `0x81` after it says what became of it. The action's name is the player's own and isn't there.
+- *A custom action that could run* (`0x83`, `can run`) works where the player is and has a step that matters for a run. It is
+  there at a file's start, and again when its place or an edit changes what it does: `can't run here any more` ends it. Any
+  other steps are only counted. `by key` is a key of the action's own; a normal bind to one is told as it is pressed.
 - *Buttons.* A press or release is the command `+attack <key code>` or `-attack <key code>`; of a bind with several, only the
   last one has the code. As a key with several goes up, the game lets go of the first and presses the others once more, and
   the client's releases follow. A bind that changes while its key is
@@ -998,7 +1001,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F24 | `vgui_shadow_skip` | `0x23 vgui_shadow_skip` | `1 active allowed` |
 | F25 | `shadow_depth_reuse` | `0x23 shadow_depth_reuse`, `0x23 shadow_depth_fps` | `1 active allowed`; `60 active allowed` |
 | F26 | `partner_view_fps` | `0x37 partner_view_fps` | `on fps=30 remote_view=on split_view=off` |
-| F28 | `frame_queue_depth` | `0x37 frame_queue_depth` | `queued frames=1` |
+| F28 | `frame_queue_depth` | `0x37 frame_queue_depth` | `queued frames=1 asked=2`: the last frame went the engine's way, though two are asked for |
 | F32 | `pause_menu` | `0x37 pause_menu`, `0x08` | `suppressed open=off game_ui=on client_takes_input=on` |
 | F33 | `load_screen_delays` | `0x37 load_screen_delays` | `on last_load=skipped`: all three waits or none |
 | F34 | `loading_screen` | `0x37 loading_screen` | `on last_load=client workshop_map_for_two=off` |
@@ -1024,7 +1027,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F63 | `funnel_into_portals` | `0x37 funnel_into_portals` | `forced_off` |
 | F64 | `dialogue_mute` | `0x23 dialogue_mute` | `1 active allowed` |
 | F65 | `raw_mouse_thread` | `0x37 raw_mouse_thread` | `running` |
-| F67 | `viewsnaps` | `0x37 viewsnaps` | `ready route=Crazy_Box digest=51d0c7e4a9b36f28 steps=3 loads_arm=on`; the player's own route is `own` |
+| F67 | `viewsnaps` | `0x37 viewsnaps` | `ready route=Crazy_Box digest=51d0c7e4a9b36f28 steps=3 loads_arm=on last_load=no_key`; the player's own route is `own` |
 | F68 | `no_minor_angle_decay` | `0x23 no_minor_angle_decay` | `1 active allowed` |
 | F69 | `no_small_angle_decay` | `0x23 no_small_angle_decay` | `1 active allowed` |
 | F70 | `load_delay` | `0x37 load_delay` | `on ms=500 waited_ms=500` |
@@ -1035,8 +1038,8 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F80 | `slow_walk` | `0x37 slow_walk` | `on speed=100` |
 | F81 | `multi_action_release` | `0x37 multi_action_release`, `0x30` | `on` |
 | F82 | `setting_binds` | `0x81`, `0x84` | `+p2sr_setting_second fps_max 60 300 17 from key …`: what the key switches, between what, and whether it is held |
-| F83 | `custom_actions` | `0x37 custom_actions`, `0x83` | `active count=1 action=4`; `applied, key …; hold, anywhere: …` |
-| F84 | `key_remaps` | `0x37 key_remaps`, `0x83` | `replacing keys=1 action=4 does=+jump`; which key it is stands in the action's run |
+| F83 | `custom_actions` | `0x37 custom_actions`, `0x83` | `active count=1 actions=4 can_run=2`; `ran, by key f; hold, anywhere: …`; `can run, by key f instead of its bind; hold, only in coop: +duck` |
+| F84 | `key_remaps` | `0x37 key_remaps`, `0x83` | `replacing key=MWHEELUP_does_+jump_by_4 overridden=1 left_out=0` |
 | F85 | `by_place` | `0x31` | `setting fps_max, 60, in sp_a1_intro3, holding at the start` |
 | F88 | `viewsnap_armed` | `0x37 viewsnap_armed` | `by_load step=1 kind=Snap divider_x=40 divider_y=25 auto_divider=on sensitivity=1 yaw=0.022 from_pitch=89 …` |
 | F90 | `viewsnap_hint` | `0x37 viewsnap_hint` | `on card=step` |
@@ -1044,7 +1047,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F94 | `coop_remote_view` | `0x37 coop_remote_view` | `held` |
 | F95 | `coop_demo_hold` | `0x37 coop_demo_hold` | `holding pause_picture_hidden=on` |
 | F96 | `coop_progress_reset` | `0x37 coop_progress_reset`, `0x37 coop_run_reset` | `idle own=reset partner=unconfirmed failed=off` |
-| F97 | `coop_dialogue_reset` | `0x37 coop_dialogue_reset` | `kept` |
+| F97 | `coop_dialogue_reset` | `0x37 coop_dialogue_reset`, `0x37 coop_run_dialogue_reset` | `kept glados_spoken_flags0=cleared glados_spoken_flags1=failed …` |
 | F99 | `coop_transition_skip` | `0x37 coop_transition_skip` | `on` |
 | F100 | `coop_intro_skip` | `0x37 coop_intro_skip` | `on` |
 | F101 | `clear_cheat_mark` | `0x02 sv_cheats_flagged`, `0x81` | `0` |
@@ -1097,9 +1100,21 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F162 | `player_state_source` | `0x37 player_state_source` | `normal slot=-1` |
 | F163 | `automatic_pause` | `0x37 automatic_pause`, `0x08` | `holding startup_film=off cm_results=on workshop_results=off` |
 
-Three things a state leaves out. Whether *Arm next snap* has a key isn't looked for each tick: `viewsnap_armed` says what
-a load armed, and `card=why_not_armed` that it had no key. What another native mod draws can't be known, so `mod_hud` says
-`unknown`. LiveSplit's address is the player's own, and the client can't tell who looks at it.
+Four states tell a request from what came of it:
+
+- `frame_queue_depth`: `frames` is how many the last frame's way to the render thread allows in flight, `asked` the row.
+  `synchronous`: the game drew that frame without a queue. `unknown`: there was none yet.
+- `viewsnaps`: `loads_arm` is the route and the row, `last_load` what the last load did, whatever the hint shows or the
+  player does later: `armed`, `no_key` (*Arm next snap* has none), `not_challenge_mode`, `switched_off`, `no_route`,
+  `failed`, or `none` before any load. `viewsnap_armed` is the step that is armed now, and by whom.
+- `coop_dialogue_reset` (the lobby's *Reset progress*) and `coop_run_dialogue_reset` (*Restart* of a coop run): each flag is
+  `cleared`, `failed`, `unavailable` or `not_tried`, and the state is `reset` with all of them cleared, `kept` with one that
+  isn't and `none` without a reset. The first level after the reset has it, a later one has `none`. A guest has `unknown`.
+- `key_remaps`: what each remapped key does now, the newest first. `overridden` counts older remaps of the same keys, which
+  hold again once the newer one ends, and `left_out` the keys there was no room for.
+
+Two things a state leaves out. What another native mod draws can't be known, so `mod_hud` says `unknown`. LiveSplit's
+address is the player's own, and the client can't tell who looks at it.
 
 A few numbers are the same in every build, so no demo has them. A coop spawn is 6 ticks of lead and 71 of drop, commands are
 paced for the 90 ticks after it, and a coop demo's start is held for more than 0.2 and at most 10 seconds

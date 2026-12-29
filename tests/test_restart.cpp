@@ -5,6 +5,7 @@
 #include "files.h"
 #include "loading/instant_launch.h"
 #include "loading/resume.h"
+#include "report_test_support.h"
 #include "run/restart.h"
 #include "test_support.h"
 #include "tests.h"
@@ -12,6 +13,7 @@
 #include "run/timer.h"
 #include "ticks.h"
 
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <string>
@@ -472,6 +474,7 @@ namespace p2sr::tests {
 			std::vector< std::string > m_loaded;
 			std::vector< std::string > m_toasts;
 			std::vector< std::string > m_globals;  // the server global states set, "name=counter"
+			std::string                m_refused_global;
 			bool                       m_save_there{ true };
 			run_mode_t                 m_mode{ run_mode_t::run };
 			bool                       m_p2sr_host{ };  // a guest's host runs the client
@@ -514,9 +517,10 @@ namespace p2sr::tests {
 			}
 
 			static bool set_global( void* context, const char* name, std::int32_t counter ) {
-				from( context ).m_globals.emplace_back( std::string{ name } + "=" + std::to_string( counter ) );
+				reset_rig_t& rig = from( context );
+				rig.m_globals.emplace_back( std::string{ name } + "=" + std::to_string( counter ) );
 
-				return true;
+				return rig.m_refused_global != name;
 			}
 
 			static coop_lobby::coop_progress_t coop_progress( void* context ) {
@@ -897,6 +901,54 @@ namespace p2sr::tests {
 			       reset_as_coop_guest( rig );
 		}
 
+		// what a demo that opens on the course the reset started has of the dialogue.
+		std::string dialogue_after_restart( reset_rig_t& rig, const char* refused ) {
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.m_progress          = coop_lobby::coop_progress_t::cleared;
+			rig.m_refused_global    = refused;
+			rig.m_restart.request( );
+			rig.frames( 90 );
+
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 10 } );
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+
+			return states_of( rig.m_restart )[ "coop_run_dialogue_reset" ];
+		}
+
+		// Restart's own reset has each flag's outcome in the course's first demo, and in no other.
+		bool test_dialogue_after_restart( ) {
+			const TempFolder folder{ "restart_dialogue" };
+			reset_rig_t      rig;
+
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			copy_text( rig.m_state.m_map, "mp_coop_doors" );
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.m_fullgame.set_category( "coop_c1", false );
+
+			const std::string partial = dialogue_after_restart( rig, "glados_spoken_flags1" );
+			const bool        failed  = partial == "kept glados_spoken_flags0=cleared glados_spoken_flags1=failed "
+			                                       "glados_spoken_flags2=cleared glados_spoken_flags3=cleared "
+			                                       "have_seen_dlc_tubes_reveal=cleared";
+
+			// a later reset has its own.
+			const bool all = dialogue_after_restart( rig, "" ).rfind( "reset glados_spoken_flags0=cleared ", 0 ) == 0;
+
+			// a guest's demo says nothing of its host's server, and the next level had no reset.
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			const bool guest        = states_of( rig.m_restart )[ "coop_run_dialogue_reset" ] == "unknown";
+
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_race_2" } );
+			const bool later = states_of( rig.m_restart )[ "coop_run_dialogue_reset" ].rfind( "none ", 0 ) == 0;
+
+			if( !failed )
+				std::printf( "\n  %s\n", partial.c_str( ) );
+
+			return failed && all && guest && later;
+		}
+
 		game_restart::resume_t full_resume( ) {
 			game_restart::resume_t written{ };
 			written.m_instant      = true;
@@ -1146,6 +1198,7 @@ namespace p2sr::tests {
 		    { "restart reset plans", test_reset_plans },
 		    { "restart plans that reset a run", test_resets_run },
 		    { "restart fullgame reset", test_fullgame_reset },
+		    { "restart dialogue reset in demos", test_dialogue_after_restart },
 		    { "restart progress timeout", test_restart_progress_timeout },
 		    { "restart Solo Co-op run", test_solo_reset },
 		    { "restart level as an online host", test_online_host_restart },
