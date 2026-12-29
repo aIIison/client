@@ -198,6 +198,9 @@ namespace p2sr::settings {
 		// config, the selected page and the capture state.
 		void rebuild( );
 
+		// lists as many rows as the biggest page has, before anyone turns to it: a page turn then makes none.
+		void list_every_page( );
+
 		// the pages with rows, in the navigation's order (settings_layout.h).
 		const list_page_t* pages( ) const noexcept {
 			return m_pages.data( );

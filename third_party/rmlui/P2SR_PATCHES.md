@@ -137,3 +137,11 @@ Why: the context's root starts the list of those that had the focus, and what it
 last. So the focus stayed on the hidden document, though that was off the list. When the document showed
 again, RmlUi saw no change of document and didn't put it back on that list. So the next screen that closed over it gave
 the focus to nobody, and the keys of the one that showed did nothing until a click on it.
+
+## Removed views leave the list in one walk (#2223)
+
+`Source/Core/DataView.cpp`, `DataViews::Update`: the views of removed elements are taken out of the list of variables and
+their views in one walk over it, not in one for each view.
+
+Why: a page of Settings that needs other rows than the last one removes hundreds of views at once, and the list holds
+every view of the document. Walking it for each took 5 to 9 ms of the page's one frame.

@@ -121,19 +121,23 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 		}
 
 		// Destroy views marked for destruction
-		// @performance: Horrible...
+		// p2sr patch (#2223, third_party/rmlui/P2SR_PATCHES.md): one walk for all of them, not one for each.
 		if (!views_to_remove.empty())
 		{
+			UnorderedSet<const DataView*> removed;
+			removed.reserve(views_to_remove.size());
 			for (const auto& view : views_to_remove)
+				removed.insert(view.get());
+
+			const auto is_removed = [&removed](const DataView* view) { return removed.count(view) > 0; };
+			views_pending.erase(std::remove_if(views_pending.begin(), views_pending.end(), is_removed), views_pending.end());
+
+			for (auto it = name_view_map.begin(); it != name_view_map.end();)
 			{
-				views_pending.erase(std::remove(views_pending.begin(), views_pending.end(), view.get()), views_pending.end());
-				for (auto it = name_view_map.begin(); it != name_view_map.end();)
-				{
-					if (it->second == view.get())
-						it = name_view_map.erase(it);
-					else
-						++it;
-				}
+				if (is_removed(it->second))
+					it = name_view_map.erase(it);
+				else
+					++it;
 			}
 
 			views_to_remove.clear();

@@ -407,6 +407,9 @@ namespace p2sr {
 		// the game's options are read before the pages load, from the game's values, which are there by now.
 		m_game_options.fill( );
 
+		// the list with the rows of its biggest page.
+		m_settings.model( ).list_every_page( );
+
 		// the screen, then each page.
 		UiBackend& backend = UiBackend::instance( );
 		backend.preload( settings::SettingsScreen::screen_id );

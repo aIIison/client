@@ -439,6 +439,22 @@ namespace p2sr::settings {
 		}
 	}
 
+	void SettingsModel::list_every_page( ) {
+		const std::string   page      = m_page_id;
+		const section_key_t selection = m_selection;
+
+		// each page once; the list keeps the rows of the longest (blank_rows).
+		for( std::size_t index = 0; index < m_page_count; ++index ) {
+			m_page_id = m_pages[ index ].m_id;
+			rebuild( );
+		}
+
+		// back to the page shown.
+		m_page_id   = page;
+		m_selection = selection;
+		rebuild( );
+	}
+
 	void SettingsModel::blank_rows( ) {
 		for( std::size_t index = m_count; index < m_listed; ++index ) {
 			row_t& row   = m_rows[ index ];
