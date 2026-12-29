@@ -107,7 +107,7 @@ names, for the whole model. The client calls it once before it looks anything up
   `ev_eb978b3452bd`, `ev_70a75fb35954`), in `research/rea/ghost_animations_2171_windows.evidence.json`. Linux: a
   plain disassembly (capstone), not REA, whose Ghidra provider opens no ELF files on Windows.
 - **Confidence:** observed on both.
-- **Status:** Windows `verified`, not run in the game yet. Linux `unverified: read without REA, and not run`.
+- **Status:** Windows `verified in game` (2026-12-29, below). Linux `unverified: read without REA, and not run`.
 - **Risks:** a game update. Without it the ghost is the plain figure, and `p2sr_status` says why.
 
 #### `C_BaseAnimating::ScriptSetPoseParameter`
@@ -128,7 +128,7 @@ names, for the whole model. The client calls it once before it looks anything up
 - **Evidence:** Windows: REA `procedure_pseudo_code` (`ev_aa63ff2b581d`, and `ev_1c1e45cda8eb` for the range) and
   `procedure_assembly` (`ev_3152b10e7821`), in the same file as above. Linux: the plain disassembly.
 - **Confidence:** observed on both.
-- **Status:** Windows `verified`, not run in the game yet. Linux `unverified: read without REA, and not run`.
+- **Status:** Windows `verified in game` (2026-12-29, below). Linux `unverified: read without REA, and not run`.
 - **Risks:** as above.
 
 The game's own way, LookupPoseParameter (Windows `0x1005c1d0`, Linux `0x97fef0`), wants the entity's `CStudioHdr`, and
@@ -207,6 +207,10 @@ Ricochet): the ghost ran as Chell, animated, untextured and see-through in the a
 loaded 481 samples over 979 ticks from the record's demo. Before and after the restart,
 `p2sr_status` reported the race in progress and the player model selected. The early
 captures did not establish the model's appearance or animation (#2013).
+
+**Any model (#2171)**, `tests/game/ghost_wr.cfg` on Windows, hidden, on 2026-12-29, with a camera beside the path: Chell
+and the player of the Keel modpack both stand with the gun in the lift, and both hold one leg up in the air as the WR
+jumps out and on.
 
 ### Models and animations
 `GetModel` of `VModelInfoClient004` is the slot before `GetModelIndex` (docs/re/coop.md). The model is

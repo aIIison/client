@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · The ghost moves right with every player model
+**Decision:** the ghost has to move like a player also with a modpack's player model, and has to look airborne while it
+is in the air.
+**Means:** it finds its animations by what the game plays them for, not by the names in Valve's models, and a ghost read
+from a demo has the jumps and crouches of the run in it. A model without any of a player's animations gives the plain
+figure instead of a pose with its arms out. [re/ghost.md](re/ghost.md), [#2171](https://github.com/aIIison/client/issues/2171).
+
 ### 2026-12-28 · maintainer · The reset before a coop run may write each player's saved progress
 **Decision:** what makes sure that both players start an online full game run with their progress reset may write a
 player's saved coop progress on Steam, for example by each player's own client. A run never starts without a word while one
