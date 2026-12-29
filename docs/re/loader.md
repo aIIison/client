@@ -312,6 +312,10 @@ launches.
   `usr/lib/i386-linux-gnu/libcurl.so.4`, so without one `p2sr` starts itself again through `run.sh` (`start_over_with_libcurl`),
   which takes 0.05 s. `run.sh` sets `STEAM_RUNTIME` to its folder; that ends it after one try. Steam's container takes
   that folder out of `LD_LIBRARY_PATH` again (`_v2-entry-point`).
+- **Requests at the same time** (#2013): the runtime's libcurl uses OpenSSL 1.0.1, which takes its locks from the program.
+  The client set none, so requests on two threads at once broke the state of its random numbers, and the game crashed in
+  its first second, in SHA-1 (`libcrypto.so.1.0.0+0x506e5`). `os/http_linux.cpp` sets them now (`lock_openssl`). Measured
+  with that file in a small program that starts eight requests at once: 80 of 300 starts crashed before, none after.
 - **Without Steam** (#2013) the game opens its window for 0.3 s and closes, with the reason only in its console log.
   `steam_api` reads the number of Steam's process from `~/.steam/steam.pid`, and so does `p2sr` before the start
   (`steam_was_closed`).
