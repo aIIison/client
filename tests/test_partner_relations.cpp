@@ -434,13 +434,13 @@ namespace p2sr::tests {
 			return carrier_touched( demos::carrier_kind_t::funnel, thing_kind_t::funnel );
 		}
 
-		// the partner stands on the plate from 100 to 202; the door it holds
+		// the partner stands on the plate from 100 to 202, or beside it; the door that holds
 		// open is at x 1000, where the runner passes.
-		bool test_touch_gate( ) {
+		tie_run_t plate_run( float beside ) {
 			tie_run_t run;
 			run.runner( 0, { } );
 			run.runner( 250, { 2000.0f, 0.0f, 0.0f } );
-			run.partner( 300, { 0.0f, 600.0f, 0.0f } );
+			run.partner( 300, { 0.0f, 600.0f - beside, 0.0f } );
 
 			// the map's plate and door.
 			add_entity( run.m_io, "prop_floor_button", "plate", { 0.0f, 600.0f, 0.0f },
@@ -453,6 +453,42 @@ namespace p2sr::tests {
 			run.m_demo.m_outcomes.push_back( outcome( 202, outcome_kind_t::release, "plate", 9 ) );
 			run.m_demo.m_presses.push_back( press( 100, true, "plate" ) );
 			run.m_demo.m_presses.push_back( press( 202, false, "plate" ) );
+
+			for( partner_outcome_t& one : run.m_demo.m_outcomes )
+				one.m_position = { 0.0f, 600.0f, 0.0f };
+
+			return run;
+		}
+
+		// it holds a ball on the plate, and looks away from 150 on, with the ball there up to its end: it waits before
+		// that, or standing still it would take the ball off.
+		bool holds_on_plate( ) {
+			tie_run_t run = plate_run( 60.0f );
+
+			for( demos::track_moment_t& one : run.m_partner.m_moments )
+				one.m_angles = one.m_tick < 150 ? vector_t{ 36.0f, 90.0f, 0.0f } : vector_t{ 36.0f, 180.0f, 0.0f };
+
+			partner_held_t ball{ };
+			ball.m_entity = ball_entity;
+			ball.m_from   = 50;
+			ball.m_to     = 230;
+
+			for( std::int32_t tick = 51; tick < 230; ++tick )
+				ball.m_path.push_back( { tick, { tick % 2 ? 3.0f : -3.0f, 600.0f, 20.0f }, { }, { }, 0u, 0u, tick } );
+
+			run.m_demo.m_held.push_back( ball );
+			run.build( );
+			const tie_t* keep = run.tie( tie_kind_t::keep );
+
+			if( keep && keep->m_block >= 145 && keep->m_block < 150 )
+				return true;
+
+			run.print( "ball on the plate" );
+			return false;
+		}
+
+		bool test_touch_gate( ) {
+			tie_run_t run = plate_run( 0.0f );
 			run.build( );
 			const touch_t* one = run.touched( );
 
@@ -463,7 +499,7 @@ namespace p2sr::tests {
 			if( !passed )
 				run.print( "gate" );
 
-			return passed;
+			return passed && holds_on_plate( );
 		}
 
 		// the partner jumps at 80 and uses a button at 106 that has the door open from 110, for a second by its button;

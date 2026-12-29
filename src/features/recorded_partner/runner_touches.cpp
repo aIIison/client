@@ -617,6 +617,52 @@ namespace p2sr::recorded_partner {
 			bool         m_timed;  // and the touch's
 		};
 
+		// how far beside a button something is, in units.
+		float beside( const vector_t& at, const vector_t& button ) noexcept {
+			return apart( { at.m_x, at.m_y, button.m_z }, button );
+		}
+
+		// how far beside a button what lay on it was at most, from one tick to another.
+		float lay_beside( const partner_held_t& held, const vector_t& button, std::int32_t from,
+		                  std::int32_t until ) noexcept {
+			float most = 0.0f;
+
+			for( std::int32_t tick = from; tick <= until; ++tick ) {
+				path_t object{ };
+
+				if( path_at( held.m_path, tick, object ) )
+					most = std::max( most, beside( object.m_position, button ) );
+			}
+
+			return most;
+		}
+
+		// the last tick before a press ends at which what the partner holds on the button stays on it while it stands
+		// still: a turn takes it off the button only some ticks later. the press's end when it holds nothing there.
+		std::int32_t stays_on( const replay_demo_t& demo, const partner_outcome_t& press, std::int32_t until ) noexcept {
+			const std::int32_t lies = press.m_tick + outcome_late;
+			path_t             player{ };
+
+			for( const partner_held_t& held : demo.m_held ) {
+				if( lies >= until || !carries( held, lies ) || !path_at( demo.m_moments, lies, player ) )
+					continue;
+
+				// is it on the button, and not the partner's own feet?
+				const float reach = lay_beside( held, press.m_position, lies, until );
+
+				if( beside( player.m_position, press.m_position ) <= reach )
+					continue;
+
+				for( std::int32_t tick = until; tick >= lies; --tick ) {
+					if( on_ground_at( demo, tick ) && path_at( demo.m_moments, tick, player ) &&
+					    beside( held_in_front( demo, held, tick, player ), press.m_position ) <= reach )
+						return tick;
+				}
+			}
+
+			return until;
+		}
+
 		// it stood on the button: open until it left. false when that didn't open the gate.
 		bool held_open( const replay_demo_t& demo, const met_gate_t& met, const partner_outcome_t& press,
 		                opening_t& out ) noexcept {
@@ -625,7 +671,9 @@ namespace p2sr::recorded_partner {
 			if( release < 0 || met.m_gate.m_open < press.m_tick || met.m_gate.m_open > release )
 				return false;
 
-			out = { press.m_tick, press.m_tick, release + 1, release - outcome_early, false };
+			const std::int32_t left = stays_on( demo, press, release - outcome_early - 1 ) + 1;
+
+			out = { press.m_tick, press.m_tick, release + 1, left, false };
 			return true;
 		}
 

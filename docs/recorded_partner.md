@@ -370,6 +370,11 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
   to `t`, or behind it by less than the slack, the ticks between that and P's need. One who is behind
   and stands still where the run's R moved isn't on their way. And R has to have **got to** that place
   (`got_to`): one who was nearer to it in the second before only came by it.
+- **A keep of a button** that P holds down with an object in its hands: P stands on its last tick whose view leaves the
+  object where the run's lay on the button (`stays_on`). A turn takes it off only some ticks later, so on the last tick
+  before that it would slide off while P waits.
+- **R's own pair** counts from the run's start, or from when the last portal of theirs was gone from one of its places:
+  a player may place it and go through it sooner than the run's did (`there_from`).
 - **A keep of a pair ends** when the pair was up and R's own shot took it down.
 - **A tie ends too** when R did without it: they stand near where the run's R came only after the touch,
   and nowhere near where it was before.
