@@ -370,7 +370,9 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
   with the run's at that tick, in the ties and the jump check. Compared with `T`, one who is exactly on
   time looks a tick late, P waits a tick for nothing and the two are a tick apart from then on.
 - **In time** for something the run's R did by a tick `t`: our R is somewhere on their track from P's tick
-  to `t`, or behind it by less than the slack, the ticks between that and P's need. One who is behind
+  to `t`, or behind it by less than the slack, the ticks between that and P's need. A ready tie's slack is how long the
+  thing lasted after the touch (`m_slack`). For a bridge that comes where the run's R had just been it is only the ticks
+  since then: one who is later has it over their head. One who is behind
   and stands still where the run's R moved isn't on their way. And R has to have **got to** that place
   (`got_to`): one who was nearer to it in the second before only came by it.
 - **A keep of a button** that P holds down with an object in its hands: P stands on its last tick whose view leaves the

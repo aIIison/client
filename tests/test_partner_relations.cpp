@@ -774,6 +774,39 @@ namespace p2sr::tests {
 			return tied && untied && jumps;
 		}
 
+		// the slack of the ready tie for a bridge at a height, which the partner makes in the air at 44 and the runner lands
+		// on at 60. they come up past 200 until 40.
+		std::int32_t bridge_slack( float height ) {
+			tie_run_t run;
+			run.partner( 200, { 0.0f, 600.0f, 0.0f } );
+			run.runner( 20, { } );
+			run.runner( 50, { 0.0f, 0.0f, 300.0f } );
+			run.runner( 60, { 0.0f, 0.0f, height } );
+			run.runner( 200, { 0.0f, 0.0f, height } );
+			run.flies( run.m_runner, 21, 60 );
+			run.flies( run.m_partner, 10, 80 );
+			run.pair( 50, 160 );
+			run.bridge( 50, 160, height );
+			run.carried( demos::carrier_kind_t::bridge, 60, 100 );
+			run.build( );
+			const tie_t* ready = run.tie( tie_kind_t::ready );
+
+			return ready ? ready->m_slack : -1;
+		}
+
+		// later than they were out of its place, they would have it over their head. a higher one is in nobody's way.
+		bool test_tie_ready_bridge( ) {
+			const std::int32_t through = bridge_slack( 200.0f );
+			const std::int32_t over    = bridge_slack( 400.0f );
+
+			if( through == 4 && over > 40 )
+				return true;
+
+			std::printf( "    tie ready bridge: slack %d through its place, %d under it\n", through, over );
+
+			return false;
+		}
+
 		// the partner lets go at 100 (its press at 94), the ball rolls to 130.
 		tie_run_t throw_run( std::int32_t taken, std::int32_t takeoff ) {
 			tie_run_t run;
@@ -1172,6 +1205,7 @@ namespace p2sr::tests {
 		    { "partner relations tie no ground", test_tie_no_ground },
 		    { "partner relations tie sync", test_tie_sync },
 		    { "partner relations tie ready", test_tie_ready },
+		    { "partner relations tie ready bridge", test_tie_ready_bridge },
 		    { "partner relations record pairs", test_record_pairs },
 		};
 	}

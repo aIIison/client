@@ -585,6 +585,34 @@ namespace p2sr::recorded_partner {
 			}
 		}
 
+	}
+
+	std::int32_t last_in_place( const touch_scan_t& scan, const touch_t& touch, std::int32_t from ) noexcept {
+		box_t bridge{ };
+
+		if( touch.m_kind != thing_kind_t::bridge ||
+		    !bridge_box( scan, touch.m_gates[ 1 ].m_entity, touch.m_first, bridge ) )
+			return none;
+
+		for( std::int32_t tick = touch.m_made; tick >= from; --tick ) {
+			const demos::track_moment_t* runner = moment_at( scan.m_runner.m_moments, tick );
+
+			// one who stands there is lifted by it.
+			if( !runner || demos::ground_at( scan.m_runner, tick ) >= 0 )
+				continue;
+
+			const box_t own = box_at( runner->m_position, runner->m_ducked );
+
+			// do the two boxes meet?
+			if( side_on( &vector_t::m_x, own, bridge ).m_gap <= 0.0f && side_on( &vector_t::m_y, own, bridge ).m_gap <= 0.0f &&
+			    side_on( &vector_t::m_z, own, bridge ).m_gap <= 0.0f )
+				return tick;
+		}
+
+		return none;
+	}
+
+	namespace {
 		// -- through a gate it opens --
 
 		// the last tick in a row, from first on, that the runner is in a volume.

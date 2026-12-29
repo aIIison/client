@@ -121,6 +121,19 @@ namespace p2sr::recorded_partner {
 			return one;
 		}
 
+		// how late the runner may be for what the partner makes: as long as it lasted after the touch, but never so late
+		// that they are still where a bridge comes.
+		std::int32_t slack_for( const touch_scan_t& scan, const tie_t& tie ) noexcept {
+			const touch_t&     touch = tie.m_touch;
+			const std::int32_t there = last_in_place( scan, touch, tie.m_block );
+			std::int32_t       slack = ( std::numeric_limits< std::int32_t >::max )( );
+
+			if( touch.m_end >= 0 )
+				slack = touch.m_end - touch.m_last;
+
+			return there < 0 ? slack : std::min( slack, touch.m_made - there );
+		}
+
 		void add_tie( const touch_scan_t& scan, tie_t one, std::vector< tie_t >& ties ) {
 			const touch_t touch = one.m_touch;
 
@@ -137,6 +150,7 @@ namespace p2sr::recorded_partner {
 			}
 
 			one.m_landing = landing( scan, one.m_touch.m_last );
+			one.m_slack   = slack_for( scan, one );
 			ties.push_back( one );
 		}
 
@@ -377,13 +391,8 @@ namespace p2sr::recorded_partner {
 
 			return !in_time( moments, known_at( moments, now ), touch.m_first, 1, runner );
 
-		case tie_kind_t::ready: {
-			// as much too early as the thing lasted after the touch.
-			const std::int32_t slack = touch.m_end < 0 ? ( std::numeric_limits< std::int32_t >::max )( )
-			                                           : touch.m_end - touch.m_last;
-
-			return !in_time( moments, now, touch.m_last, slack, runner );
-		}
+		case tie_kind_t::ready:
+			return !in_time( moments, now, touch.m_last, tie.m_slack, runner );
 		}
 
 		return false;
