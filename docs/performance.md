@@ -224,6 +224,10 @@ Drawing both views every frame gave 120.0 FPS with an 86.3 FPS 1% low. Refreshin
 partner at 120 Hz gave 119.9 FPS with a 63.1 FPS 1% low. The present intervals alternated
 between roughly 3 and 13 ms. Their standard deviation rose from 1.9 to 5.2 ms.
 
+The client traced three more pairs with Low latency off and on. The median time
+from the last input read to driver-reported presentation was 7.68 ms off and
+7.76 ms on. The 99th percentile went from 10.87 to 10.57 ms. This gave no clear
+advantage in the uncapped lobby ([#2235](https://github.com/aIIison/client/issues/2235)).
 See [latency and frame pacing](benchmarking.md#on-linux) for all three display modes
 with vsync on and off.
 
@@ -267,6 +271,31 @@ the pointer moved. A fresh game reproduced the delay at 283.70 ms
 ([#2215](https://github.com/aIIison/client/issues/2215)). Each of the six Settings page
 changes had a frame between 13.89 and 24.49 ms ([#2223](https://github.com/aIIison/client/issues/2223)).
 
+**Menu interactions.** Further traces used the game's test pointer and UI probes.
+The chamber board had 24 rows with pictures and Workshop's Popular list had 50 maps.
+The board tabs switch between Your runs and Board. Workshop switches between Popular
+and New. Each tab test made six changes.
+
+| Action | Average FPS | 1% low FPS | Longest frame (ms) |
+|---|---:|---:|---:|
+| Scroll the board | 1,028 | 152 | 32.27 |
+| Scroll the board while paused | 681 | 102 | 48.76 |
+| Switch board tabs | 901 | 76 | 25.60 |
+| Switch board tabs while paused | 619 | 64 | 26.28 |
+| Scroll Workshop | 1,278 | 423 | 4.54 |
+| Switch Workshop tabs | 845 | 71 | 184.98 |
+| Drag Field of view, 1,000 moves/s | 327 | 49 | 22.29 |
+| Drag Field of view while paused, 1,000 moves/s | 235 | 41 | 24.77 |
+| Change Settings pages while paused | 627 | 107 | 17.89 |
+
+The board had long frames both scrolling and switching tabs
+([#2224](https://github.com/aIIison/client/issues/2224)). Workshop had one large
+stall per tab test, 102.86 ms with the probe and 184.98 ms with the pointer
+([#2236](https://github.com/aIIison/client/issues/2236)). Dragging at y = 356 changed
+the field of view from 90 through 122 to 53. That trace had 187 frames over 16.67 ms.
+At 125 and 8,000 moves/s the counts were 190 and 197
+([#2237](https://github.com/aIIison/client/issues/2237)).
+
 **Starting and saving.** With the startup film skipped, 8.104 s elapsed from the launcher
 command to the end of the boot screen, which was up for 8.005 s. The first Challenge Mode
 load of `sp_a1_intro3` took 5.391 s to reach `level_start`.
@@ -283,7 +312,7 @@ first controllable frame. Both sides ran the client with `p2sr_performance` off 
 | Load | Off (ms) | On (ms) | Paired change (ms, 95% interval) |
 |---|---:|---:|---:|
 | Elevator to `sp_a1_intro4` | 6,935 | 1,386 | −5,550 ± 42 |
-| Engine save on `sp_a1_intro3` | 1,824 | 1,251 | −573 ± 56 |
+| Loading an engine save on `sp_a1_intro3` | 1,824 | 1,251 | −573 ± 56 |
 | Co-op to `mp_coop_race_2` | 2,705 | 1,516 | −1,188 ± 55 |
 | Challenge Mode restart on `sp_a1_intro3` | 1,901 | 1,154 | −747 ± 21 |
 
@@ -291,6 +320,11 @@ The old level and level start ticks matched for the elevator, co-op and restart.
 The Challenge Mode timer started at tick 66 on both sides. The bench made a fresh
 save each time. The restored ticks varied, with six ticks from `map_loaded` to
 `level_start` in all six loads.
+
+Switching one row at a time at a 60 FPS cap, `wake_workers` saved 755 ± 9 ms per
+Challenge Mode restart and `load_uncap` saved 61 ± 16 ms. The difference with
+`load_screen_delays` was +8.6 ± 8.9 ms ([#2239](https://github.com/aIIison/client/issues/2239)).
+All three tests used three pairs and had identical timing ticks.
 
 ## Performance changes
 
@@ -930,9 +964,8 @@ exact value back, unless something else set `fps_max` meanwhile. Switching the r
 signature, so it works on every OS the fixes start on. SourceAutoRecord's `sar_loads_uncap` does
 the same (reference only).
 
-**Timing.** Not measured: the maintainer confirmed from experience that loads are faster with
-the cap lifted and asked for no benchmark (decisions log, 2026-12-01, "Spend as little time as possible"). The ticks a load counts
-come from the tick rate, not the frame rate, so the cap doesn't change them.
+**Timing.** At a 60 FPS cap, the [Linux measurements](#linux-on-a-radeon-rx-7600) found
+a shorter Challenge Mode restart with the same timing ticks.
 
 **In the game.** `tests/game/load_uncap.ps1` prints `fps_max` before, during and after a
 changelevel, a save load, a CM restart, a config write and a disconnect in the middle of a load,
