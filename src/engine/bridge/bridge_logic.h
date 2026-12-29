@@ -193,6 +193,10 @@ namespace p2sr {
 			return started;
 		}
 
+		bool flying( ) const noexcept {
+			return m_flying;
+		}
+
 	private:
 		bool m_flying{ };
 	};

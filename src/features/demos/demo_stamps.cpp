@@ -174,6 +174,7 @@ namespace p2sr::demos {
 		m_missing.clear( );
 		m_modpacks.clear( );
 		m_content_hud.clear( );
+		m_inputs.clear( );
 		m_places = { };
 
 		const std::lock_guard lock{ m_hash_mutex };
@@ -206,6 +207,9 @@ namespace p2sr::demos {
 		}
 
 		// what came before it goes in first.
+		if( stream != stream_t::entity_inputs )
+			write_inputs( );
+
 		if( takes_data( ) && settle( ) && m_sources.m_sink->write( message.data( ), message.size( ) ) )
 			return true;
 
@@ -238,6 +242,7 @@ namespace p2sr::demos {
 	void DemoStamps::file_ready( ) {
 		// a recording that goes through a level change has a file per level.
 		const bool continued = m_recording;
+		write_inputs( );
 
 		if( !continued )
 			m_told_incomplete = false;
@@ -279,6 +284,7 @@ namespace p2sr::demos {
 
 		start_timing( );
 		start_scripts( );
+		start_gameplay( );
 
 		// a file that opens during a load is told once its level is known.
 		if( m_in_level )
@@ -334,6 +340,7 @@ namespace p2sr::demos {
 
 	void DemoStamps::file_rewound( ) {
 		m_ended = false;
+		start_gameplay( );
 		m_held.lose( stream_t::changes, "a savestate load went back in the demo", 0, now( ) );
 		write_state( true );
 		start_timing( );
@@ -372,6 +379,7 @@ namespace p2sr::demos {
 		if( m_recording )
 			m_held = { };
 
+		m_inputs.clear( );
 		m_recording = false;
 	}
 
@@ -587,6 +595,7 @@ namespace p2sr::demos {
 			write_scripts( );
 		}
 
+		follow_gameplay( );
 		write_state( false );
 	}
 

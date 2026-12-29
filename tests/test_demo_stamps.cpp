@@ -926,7 +926,7 @@ namespace p2sr::tests {
 			const bool lines = printed.find( "start, tick 2: content mod broken not approved unreadable\n" ) !=
 			                       std::string::npos &&
 			                   printed.find( "change at tick 20: content HUD none\n" ) != std::string::npos &&
-			                   printed.find( "not recorded" ) == std::string::npos &&
+			                   printed.find( "content mods: not recorded" ) == std::string::npos &&
 			                   old.find( "content mods: not recorded\n" ) != std::string::npos;
 
 			if( !( installed && read && same && lines ) )

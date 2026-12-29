@@ -150,6 +150,22 @@ namespace p2sr::demos::stamp {
 		message_script = 0x56,
 		// "observed" or "not observed", reason: whether the client hears of such texts.
 		message_script_watch = 0x57,
+
+		// 0x60 to 0x6f: what happens in the level (gameplay_messages.h).
+
+		// what the client sees of it, and why it doesn't see the rest: at the start, then each change.
+		message_gameplay_sight = 0x60,
+		// map, u32 tick, u8 count, then texts (u8 length, bytes), u8 count, then inputs (u16 ticks after that tick, u8 each
+		// for the target's, class', input's and parameter's text, u8 the parameter's kind and, times 16, who set it off).
+		message_entity_inputs = 0x61,
+		// a portal that is there, was placed, opened or moved, or is gone.
+		message_portal = 0x62,
+		// a player's crouch fly: how it is at the start, then each beginning and end.
+		message_crouch_fly = 0x63,
+		// who finished a challenge mode run, and how the client knows; before the timer's finish.
+		message_challenge_finish = 0x64,
+		// an entity slot got the serial the player asked for.
+		message_entity_serial = 0x65,
 	};
 
 	// -- the loaded-plugin record --

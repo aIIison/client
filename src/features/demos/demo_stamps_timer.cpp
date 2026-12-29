@@ -147,6 +147,7 @@ namespace p2sr::demos {
 	}
 
 	void DemoStamps::on_timer_finish( const timer_finish_event_t& event ) {
+		partner_finished( event );
 		speedrun( event.m_timer, true, event.m_ticks );
 	}
 
@@ -155,6 +156,8 @@ namespace p2sr::demos {
 	void DemoStamps::on_cm_timer_stop( const cm_timer_stop_event_t& event ) {
 		if( event.m_finished )
 			speedrun( timer_kind_t::challenge_mode, true, event.m_ticks );
+
+		m_finish_told = false;
 	}
 
 	// the run's end as a timer entry, and a finished one's result.

@@ -410,13 +410,8 @@ namespace p2sr {
 		if( team != sdk::coop_team_first && team != sdk::coop_team_second )
 			return false;
 
-		// the flags of each player, in the server's order.
-		const bool own_first = team == sdk::coop_team_first;
-		bool       now[ 2 ]{ };
-		now[ own_number ]     = own_first ? flags.m_first : flags.m_second;
-		now[ 1 - own_number ] = own_first ? flags.m_second : flags.m_first;
-
-		bool changed{ };
+		const player_flags_t now = flags_by_player( flags, team == sdk::coop_team_first );
+		bool                 changed{ };
 
 		for( std::int32_t number = 0; number < 2; ++number ) {
 			if( now[ number ] == touched[ number ] )

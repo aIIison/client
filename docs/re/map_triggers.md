@@ -211,7 +211,7 @@ still go through `teleport` with no position, which is what VScript's `SetAngles
 ## Crouch fly (#653)
 
 `crouch_fly` fires when a player starts to crouch fly: the game counts them as in a funnel's beam,
-but they hold no beam, so they float without being carried. `EngineBridge::sample_crouch_fly`
+but they hold no beam, so they float without being carried. `GameplayWatch::sample_crouch_fly`
 reads two fields of both server players once per server tick and reports the step into that state
 (`CrouchFlyTracker`). Nothing is hooked or scanned.
 
@@ -225,7 +225,7 @@ reads two fields of both server players once per server tick and reports the ste
     one off; with a count left, the game looks for another beam the player is in and holds that.
   - So a crouch fly is a beam counted once too often: the player left every beam, but the count
     isn't 0, and their gravity stays off.
-- **Used by:** `EngineBridge::sample_crouch_fly`. `m_PortalLocal` (`FIELD_EMBEDDED`, 10) and, in its
+- **Used by:** `GameplayWatch::sample_crouch_fly`. `m_PortalLocal` (`FIELD_EMBEDDED`, 10) and, in its
   own data map, `m_hTractorBeam` (13) are found by name (`field_offset`, `m_PortalLocal.m_hTractorBeam`).
 - **Signature (Windows):** n/a (found by name).
   - `m_PortalLocal` is at `0x13c4` (its entry is filled in at `0x10362a71`, its own map is

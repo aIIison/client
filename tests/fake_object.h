@@ -1,8 +1,12 @@
 #pragma once
 
 #include "abi.h"
+#include "server/datamap.h"
+#include "server/variant.h"
 
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 
 // a stand-in for one of the game's C++ objects, for tests of the declarations
 // in source_sdk/.
@@ -64,4 +68,22 @@ namespace p2sr::tests {
 		return note_call( self, slot, first );
 	}
 
+	// a server entity laid out by the test: its bytes, and the data map that says what is where in them.
+	template < typename value_t >
+	void put( std::uint8_t* base, std::ptrdiff_t offset, value_t value ) {
+		std::memcpy( base + offset, &value, sizeof( value ) );
+	}
+
+	inline sdk::typedescription_t data_field( const char* name, sdk::fieldtype_t type, std::int32_t offset,
+	                                          const sdk::datamap_t* embedded   = nullptr,
+	                                          const void*           operations = nullptr ) {
+		sdk::typedescription_t field{ };
+		field.fieldType       = type;
+		field.fieldName       = name;
+		field.fieldOffset     = offset;
+		field.pSaveRestoreOps = operations;
+		field.td              = embedded;
+
+		return field;
+	}
 }
