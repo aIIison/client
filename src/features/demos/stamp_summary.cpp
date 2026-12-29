@@ -117,6 +117,7 @@ namespace p2sr::demos {
 				case stamp::message_content_mods:
 				case stamp::message_content_hud:
 				case stamp::message_feature:
+				case stamp::message_state:
 					m_changes += entry.m_change ? 1 : 0;
 					break;
 

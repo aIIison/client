@@ -116,6 +116,9 @@ namespace p2sr::demos::stamp {
 		message_end = 0x35,
 		// more splits of the 0x0a or 0x12 just before, laid out the same.
 		message_splits_more = 0x36,
+		// name, "<word> <value>=<...>": what a piece of the client is really doing (report.h), all at the start, then each
+		// change.
+		message_state = 0x37,
 
 		// 0x40 to 0x4f: the timing (timing_messages.h).
 		// u8 paused, u8 count, then frames (u32 tick, f32 seconds it took, f32 seconds it counted as) the engine clamped.

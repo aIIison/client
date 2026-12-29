@@ -13,6 +13,7 @@
 #include "input_messages.h"
 #include "job_queue.h"
 #include "plugin_data_host.h"
+#include "report.h"
 #include "run/run_mode.h"
 #include "run_id.h"
 #include "run_messages.h"
@@ -180,6 +181,9 @@ namespace p2sr::demos {
 
 		// wall clock in milliseconds; null uses the system clock.
 		std::int64_t ( *m_unix_milliseconds )( ){ };
+
+		// what the client's pieces are really doing now. null: the demos don't say.
+		void ( *m_report )( void* context, Report& report ){ };
 
 		// the loaded native mods (the mod loader's). null: none.
 		void ( *m_native_mods )( void* context, std::vector< stamp_mod_t >& mods ){ };
@@ -382,6 +386,8 @@ namespace p2sr::demos {
 
 		// the client's state, and what it has changed of it.
 		void write_state( bool all );
+		void write_reports( bool all );
+		void write_report( const char* name, const char* text );
 		void write_badge( const run_mode::badge_t& badge );
 		void write_settings( );
 		void write_modpacks( bool always );
@@ -491,6 +497,8 @@ namespace p2sr::demos {
 		bool                            m_files_written{ };
 		stamp_state_t                   m_state{ };
 		std::vector< stamp::modpack_t > m_modpacks;
+		Report                          m_report;
+		std::int32_t                    m_reported_tick{ };
 		bool                            m_badge_written{ };
 		run_mode::badge_level_t         m_badge_level{ };
 		std::uint32_t                   m_badge_reasons{ };

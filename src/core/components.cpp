@@ -141,6 +141,20 @@ namespace p2sr {
 		return client( ).feature( m_which );
 	}
 
+	const char* FeatureBase::state_word( ) const noexcept {
+		if( !works( ) )
+			return "unavailable";
+
+		if( on( ) )
+			return "on";
+
+		return value( ) ? "blocked" : "off";
+	}
+
+	const char* FeatureBase::server_word( ) const noexcept {
+		return client( ).game_state( ).m_coop_role == coop_role_t::guest ? "unknown" : state_word( );
+	}
+
 	void FeatureBase::switch_to( bool on ) {
 		if( m_on.exchange( on, std::memory_order_relaxed ) != on )
 			set_enabled( on );
@@ -290,5 +304,10 @@ namespace p2sr {
 			if( component->m_works )
 				component->follow( );
 		}
+	}
+
+	void Components::report( Report& report ) const {
+		for( const Component* const component : m_order )
+			component->report( report );
 	}
 }

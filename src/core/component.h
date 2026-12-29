@@ -18,6 +18,7 @@ namespace p2sr {
 	class Config;
 	class EngineBridge;
 	class FeatureBase;
+	class Report;
 	class ScreenBase;
 	class Store;
 	class Ui;
@@ -116,6 +117,11 @@ namespace p2sr {
 		// what p2sr_status says of it, "" for nothing: "ghost: off". one that says more has a line for each.
 		virtual std::string status( ) const {
 			return { };
+		}
+
+		// what it is really doing now, for the demos (report.h): from what is in effect, not from what is set. it is asked once
+		// a tick while a demo records, also when it couldn't start.
+		virtual void report( Report& ) const {
 		}
 
 		// what kind it is; null when it isn't that one.

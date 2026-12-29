@@ -70,6 +70,10 @@ namespace p2sr::demos {
 				funnel.m_active = true;
 		}
 
+		void stamp_reports( void* context, Report& report ) {
+			client_of( context ).report( report );
+		}
+
 		// every loaded native mod's library, for the record of loaded plugins.
 		void stamp_native_mods( void* context, std::vector< stamp_mod_t >& loaded ) {
 			for( const mods::native_mod_t& mod : client_of( context ).get< mods::ModLoader >( ).native_mods( ) )
@@ -314,6 +318,7 @@ namespace p2sr::demos {
 
 		// what runs in this session.
 		sources.m_state       = &stamp_state;
+		sources.m_report      = &stamp_reports;
 		sources.m_test_mode   = member_callback< &Client::run, &RunPart::m_run_mode, &run_mode::RunMode::test_mode >;
 		sources.m_native_mods = &stamp_native_mods;
 		sources.m_modpacks    = &stamp_modpacks;
