@@ -11,6 +11,7 @@
 #include "hud/crosshair.h"
 #include "loading_part.h"
 #include "menus_part.h"
+#include "performance_switch.h"
 #include "recorded_partner/recorded_partner.h"
 #include "run_part.h"
 #include "settings/setting_binds.h"
@@ -149,8 +150,8 @@ namespace p2sr {
 		m_client->features( )[ row ] = value;
 
 		// a performance row set by hand ends what switching them all off remembered.
-		if( chosen && performance_row( row ) )
-			m_client->game( ).m_fixes.forget_saved_performance( );
+		if( chosen && performance_row( which ) )
+			m_client->get< PerformanceSwitch >( ).forget( );
 
 		// during start-up, startup( ) applies them all at the end.
 		if( m_client->started( ) )
@@ -201,8 +202,10 @@ namespace p2sr {
 	}
 
 	void SettingsPart::set_performance( bool on ) {
-		if( m_client->game( ).m_fixes.installed( ) )
-			m_client->game( ).m_fixes.set_performance( on );
+		PerformanceSwitch& performance = m_client->get< PerformanceSwitch >( );
+
+		if( performance.works( ) )
+			performance.set( on );
 	}
 
 	void SettingsPart::follow_coop_session( const frame_event_t& event ) {

@@ -1,9 +1,10 @@
 #pragma once
 
 #include "address.h"
+#include "feature.h"
 #include "hook.h"
 #include "linux_build.h"
-#include "portal2_context.h"
+#include "module.h"
 
 #include <array>
 #include <cstddef>
@@ -12,8 +13,8 @@
 
 namespace p2sr {
 
-	// the cvars the client's split-screen layout update writes, which a HoldFov keeps from being put back
-	// on every load (docs/re/fov.md).
+	// the cvars the client's split-screen layout update writes, which a CvarHold keeps from being put
+	// back on every load (docs/re/fov.md).
 	enum class held_cvar_t : std::uint8_t {
 		fov,            // cl_fov
 		viewmodel_fov,  // cl_viewmodelfov, the portal gun's
@@ -40,7 +41,7 @@ namespace p2sr {
 	// what replaces the call of such a write. it is as long, and leaves the stack as the call would.
 	std::vector< std::uint8_t > skipped_call( bool linux_client = os::linux_build );
 
-	// the bytes of the call a HoldFov skips. false when skip isn't as long, or one of them is open.
+	// the bytes of the call a CvarHold skips. false when skip isn't as long, or one of them is open.
 	bool cvar_write_patch( const cvar_write_t& write, const std::vector< std::uint8_t >& skip,
 	                       std::vector< std::uint8_t >& original );
 
@@ -50,21 +51,19 @@ namespace p2sr {
 	Address cvar_write_call( Address function, Address image_begin, Address image_end,
 	                         const cvar_write_t& write ) noexcept;
 
-	// hold_fov and hold_viewmodel_fov: the field of view the player sets, for the game or the portal gun, holds through
-	// every load. the client's split-screen layout sets both to fixed values on every load and respawn; while the row
-	// is on, that SetValue is skipped in each copy of it (two on Windows, one on Linux).
-	class HoldFov {
+	// skips one of those writes in each copy of the update (two on Windows, one on Linux).
+	class CvarHold {
 	public:
 		static constexpr std::size_t copy_count{ 2 };
 
-		HoldFov( ) = default;
-		~HoldFov( );
-		HoldFov( const HoldFov& )            = delete;
-		HoldFov& operator=( const HoldFov& ) = delete;
+		CvarHold( ) = default;
+		~CvarHold( );
+		CvarHold( const CvarHold& )            = delete;
+		CvarHold& operator=( const CvarHold& ) = delete;
 
 		// finds the cvar's write in every copy, but patches nothing until set_enabled( true ). false when a
 		// copy doesn't match.
-		bool install( const portal2_modules_t& modules, held_cvar_t cvar );
+		bool install( const Module& client, held_cvar_t cvar );
 		void remove( );
 
 		// on patches every copy, off puts the game's bytes back. all or none: when one refuses, the others
@@ -93,6 +92,33 @@ namespace p2sr {
 		std::vector< std::uint8_t >       m_original;
 		std::vector< std::uint8_t >       m_skip;
 		BytePatch                         m_patches[ copy_count ];
+	};
+
+	// hold_fov: the field of view the player sets holds through every load. the client's split-screen layout sets it to
+	// a fixed value on every load and respawn; while the row is on, that is skipped.
+	class HoldFov : public Feature< HoldFov > {
+	public:
+		HoldFov( );
+
+		void install( ) override;
+		void remove( ) override;
+		void set_enabled( bool on ) override;
+
+	private:
+		CvarHold m_hold;
+	};
+
+	// hold_viewmodel_fov: the same for the portal gun's.
+	class HoldViewmodelFov : public Feature< HoldViewmodelFov > {
+	public:
+		HoldViewmodelFov( );
+
+		void install( ) override;
+		void remove( ) override;
+		void set_enabled( bool on ) override;
+
+	private:
+		CvarHold m_hold;
 	};
 
 }

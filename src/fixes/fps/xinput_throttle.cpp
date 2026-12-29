@@ -20,14 +20,18 @@ namespace p2sr {
 		return absent && now < next_probe;
 	}
 
+	XInputThrottle::XInputThrottle( )
+	    : Feature{ "xinput_throttle", "re-probe empty controller slots once per second" } {
+		row( "Input", "Fewer controller probes", "Looks for new controllers once a second instead of every frame." );
+		performance( );
+		goes_in( stage_t::first_frame );
+	}
+
 	XInputThrottle::~XInputThrottle( ) {
 		remove( );
 	}
 
-	bool XInputThrottle::install( ) {
-		if( m_instance || installed( ) )
-			return false;
-
+	void XInputThrottle::install( ) {
 		// ask every slot the first time.
 		for( std::uint32_t index = 0; index < slot_count; ++index ) {
 			m_absent[ index ]     = false;
@@ -36,20 +40,20 @@ namespace p2sr {
 
 		m_instance = this;
 
-		if( !m_XInputGetState.install< &XInputGetState >( &sdk::XInputGetState, sdk::input_system( ) ) ) {
-			m_instance = nullptr;
-			return false;
-		}
-
-		return true;
+		if( !m_XInputGetState.install< &XInputGetState >( &sdk::XInputGetState, sdk::input_system( ) ) )
+			fail( sdk::XInputGetState.signature( ).ported( ) ? "inputsystem XInput signature mismatch"
+			                                                 : "not applicable here: this OS has no XInput" );
 	}
 
 	void XInputThrottle::remove( ) {
 		m_XInputGetState.remove( );
-		m_enabled.store( false, std::memory_order_relaxed );
 
 		if( m_instance == this )
 			m_instance = nullptr;
+	}
+
+	std::string XInputThrottle::detail( ) const {
+		return std::to_string( m_skipped.load( std::memory_order_relaxed ) ) + " probes skipped";
 	}
 
 	std::uint32_t XInputThrottle::XInputGetState( std::uint32_t slot, void* state ) {
@@ -61,7 +65,7 @@ namespace p2sr {
 
 		// still empty a moment ago? PollXDevices acts on a not-connected result only for a slot it still considers
 		// connected, so repeating it for an absent slot changes nothing.
-		if( slot < slot_count && instance->enabled( ) &&
+		if( slot < slot_count && instance->on( ) &&
 		    xinput_probe_skippable( instance->m_absent[ slot ], now, instance->m_next_probe[ slot ] ) ) {
 			instance->m_skipped.fetch_add( 1, std::memory_order_relaxed );
 			return xinput_device_not_connected;

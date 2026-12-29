@@ -48,26 +48,26 @@ namespace p2sr::settings {
 		// and its tuning. a practice_only feature's are locked in Run mode, as its row is.
 		struct owned_setting_t {
 			const char* m_setting;
-			feature_t   m_feature;
+			const char* m_feature;  // its row's name
 		};
 
 		constexpr owned_setting_t owned_settings[]{
-		    { "instant_restart_lead", feature_t::instant_restart },
-		    { "tool_noclip", feature_t::noclip },
-		    { "tool_timescale", feature_t::timescale },
-		    { "practice_timescale", feature_t::timescale },
-		    { "savestate_slot", feature_t::savestates },
-		    { "bookmark_slot", feature_t::teleports },
-		    { "guest_bookmarks", feature_t::teleports },
-		    { "guest_savestates", feature_t::savestates },
-		    { "ehm_slot", feature_t::custom_ehm },
-		    { "ehm_serial", feature_t::custom_ehm },
-		    { "trigger_view_every_trigger", feature_t::trigger_view },
-		    { "takeover_point", feature_t::takeover },
-		    { "takeover_lead_in", feature_t::takeover },
-		    { "tool_recorded_partner", feature_t::recorded_partner },
-		    { "recorded_partner_robot", feature_t::recorded_partner },
-		    { "recorded_partner_timing", feature_t::recorded_partner },
+		    { "instant_restart_lead", "instant_restart" },
+		    { "tool_noclip", "noclip" },
+		    { "tool_timescale", "timescale" },
+		    { "practice_timescale", "timescale" },
+		    { "savestate_slot", "savestates" },
+		    { "bookmark_slot", "teleports" },
+		    { "guest_bookmarks", "teleports" },
+		    { "guest_savestates", "savestates" },
+		    { "ehm_slot", "custom_ehm" },
+		    { "ehm_serial", "custom_ehm" },
+		    { "trigger_view_every_trigger", "trigger_view" },
+		    { "takeover_point", "takeover" },
+		    { "takeover_lead_in", "takeover" },
+		    { "tool_recorded_partner", "recorded_partner" },
+		    { "recorded_partner_robot", "recorded_partner" },
+		    { "recorded_partner_timing", "recorded_partner" },
 		};
 
 		// a reason's length without a closing "unavailable" ("optional shadow-depth reuse unavailable"):
@@ -165,7 +165,7 @@ namespace p2sr::settings {
 	feature_t FeatureSettings::owner_of( const char* setting ) noexcept {
 		for( const owned_setting_t& owned : owned_settings ) {
 			if( setting && std::strcmp( owned.m_setting, setting ) == 0 )
-				return owned.m_feature;
+				return row_named( owned.m_feature );
 		}
 
 		return no_feature;
@@ -256,22 +256,22 @@ namespace p2sr::settings {
 				return false;
 		}
 
-		return note_unavailable( feature_t::frame_limiter, note, size );
+		return note_unavailable( row_named( "frame_limiter" ), note, size );
 	}
 
 	// a group's row works while any member does, and waits for the verifiers while any member does.
 	bool FeatureSettings::group_state( std::size_t slot, char* note, std::size_t size ) const {
-		const group_row_t& group = group_rows[ slot ];
-		bool               works{ };
-		bool               pending{ };
+		const std::vector< feature_t > members = members_of( slot );
+		bool                           works{ };
+		bool                           pending{ };
 
-		for( const feature_t member : group ) {
+		for( const feature_t member : members ) {
 			works   = works || available( member );
 			pending = pending || feature_info( member ).m_run_status == run_status_t::pending_approval;
 		}
 
 		if( !works )
-			return note_unavailable( group.m_members[ 0 ], note, size );
+			return note_unavailable( members.front( ), note, size );
 
 		if( pending )
 			copy_text( note, size, pending_note );

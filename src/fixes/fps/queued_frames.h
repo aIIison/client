@@ -1,6 +1,7 @@
 #pragma once
 
-#include "console_commands.h"
+#include "events.h"
+#include "feature.h"
 #include "materialsystem/end_frame.h"
 #include "materialsystem/queued_contexts.h"
 #include "portal2_context.h"
@@ -10,62 +11,49 @@
 #include "typed_hook.h"
 #include "vstdlib/job_thread.h"
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
 
 	// frame_queue_depth: lets two recorded frames wait for the render thread instead of one (docs/performance.md). with
 	// mat_queue_mode 2 CMaterialSystem::EndFrame flips between two queued contexts; this flips over a ring of three. in
 	// any other state it drains the ring and lets the engine flip.
-	class QueuedFrames {
+	class QueuedFrames : public Feature< QueuedFrames > {
 	public:
-		~QueuedFrames( );
+		QueuedFrames( );
+		~QueuedFrames( ) override;
 
-		QueuedFrames( )                                = default;
-		QueuedFrames( const QueuedFrames& )            = delete;
-		QueuedFrames& operator=( const QueuedFrames& ) = delete;
-
-		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces );
-		void remove( );
-
-		// each frame while a savestate waits for the engine's threads: lets the third context go. on Linux it first has
-		// the material system make its worker, so that every savestate has it (docs/re/savestates.md, "The render
-		// queue's worker").
-		void prepare_savestate( );
+		void install( ) override;
+		void remove( ) override;
 
 		// frames in flight on the render thread: 1 is the engine's behaviour.
-		void set_depth( int depth ) noexcept {
-			m_depth.store( std::clamp( depth, 1, 2 ), std::memory_order_relaxed );
-		}
+		void follow( ) override;
 
-		int depth( ) const noexcept {
-			return m_depth.load( std::memory_order_relaxed );
-		}
+		std::string detail( ) const override;
 
-		bool installed( ) const noexcept {
-			return m_EndFrame.installed( );
-		}
-
-		std::uint64_t ring_frames( ) const noexcept {
-			return m_ring_frames.load( std::memory_order_relaxed );
-		}
-
-		std::uint64_t drained_count( ) const noexcept {
-			return m_drained.load( std::memory_order_relaxed );
-		}
+		// each frame while a savestate waits for the engine's threads (Multicore::hold), whatever the row says: lets the
+		// third context go. on Linux it first has the material system make its worker, so that every savestate has it
+		// (docs/re/savestates.md, "The render queue's worker").
+		void on_frame( const frame_event_t& event );
 
 		// a frame job, on the worker thread: finishes the frame before this one, then replays this one.
 		void execute_job( sdk::CMatQueuedRenderContext* context, sdk::CJob* previous_job );
 
 	private:
+		bool hears( ) const noexcept override {
+			return true;
+		}
+
 		static void EndFrame( sdk::CMaterialSystem* materials );
 		static void BeginFrame( sdk::CMaterialSystem* materials, float frame_time );
 		static void ForceSingleThreaded( sdk::CMaterialSystem* materials );
 
-		// install( )'s steps, in their order; false: this build doesn't match. code: EndFrame's.
+		// finds everything and hooks it; false: this build doesn't match. its steps come after it, in their order. code:
+		// EndFrame's.
+		bool set_up( const portal2_modules_t& modules, const Portal2Interfaces& interfaces );
 		bool find_os_functions( );
 		bool find_render_data( const Module& module );
 		bool read_end_frame( const portal2_modules_t& modules, Address code );
@@ -187,7 +175,7 @@ namespace p2sr {
 		int                                            m_order{ };
 		bool                                           m_active{ };
 
-		std::atomic_int              m_depth{ 2 };
+		std::atomic_int              m_depth{ 1 };
 		std::atomic< std::uint64_t > m_ring_frames{ };
 		std::atomic< std::uint64_t > m_drained{ };
 	};

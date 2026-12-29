@@ -1,5 +1,7 @@
 #include "help_text.h"
 
+#include "client.h"
+#include "fixes.h"
 #include "signature_patch.h"
 
 #include <cstdint>
@@ -8,13 +10,22 @@
 
 namespace p2sr {
 
+	HelpText::HelpText( ) : SelfAdding{ "help_text", stage_t::first_frame } {
+		needs< Fixes >( );
+	}
+
 	HelpText::~HelpText( ) {
 		remove( );
 	}
 
-	bool HelpText::install( const portal2_modules_t& modules ) {
-		remove( );
+	void HelpText::install( ) {
+		// one of the two still helps.
+		client( ).require( patch( get< Fixes >( ).modules( ) ),
+		                   "help text: the engine's or vstdlib's help format wasn't found on this build; descriptions "
+		                   "printed with it stop after 80 characters" );
+	}
 
+	bool HelpText::patch( const portal2_modules_t& modules ) {
 		// the end of the format, and what replaces it.
 		const std::vector< std::uint8_t > full( std::begin( help_format_full ), std::end( help_format_full ) );
 		std::vector< std::uint8_t >       original;

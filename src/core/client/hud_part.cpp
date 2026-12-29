@@ -12,6 +12,8 @@
 #include "settings_part.h"
 #include "tools_part.h"
 #include "ui.h"
+#include "visuals/crosshair_scale.h"
+#include "visuals/stock_crosshair_dots.h"
 #include "vulkan_layer.h"
 
 #include <cstddef>
@@ -362,8 +364,11 @@ namespace p2sr {
 	void HudPart::update_stock_crosshair( ) {
 		const int height = m_crosshair.resolution( ) ? static_cast< int >( crosshair::resolution_height ) : 0;
 
-		m_client->game( ).m_fixes.stock_crosshair( m_crosshair.drawing_crosshair( ), m_crosshair.hiding_brackets( ),
-		                                           height );
+		m_client->get< StockCrosshairDots >( ).set_hidden( m_crosshair.drawing_crosshair( ) );
+
+		CrosshairScale& stock = m_client->get< CrosshairScale >( );
+		stock.set_hide_brackets( m_crosshair.hiding_brackets( ) );
+		stock.set_reference_height( height );
 	}
 
 	// the portal gun this split-screen player holds.

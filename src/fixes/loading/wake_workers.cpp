@@ -20,15 +20,33 @@ namespace p2sr {
 		functions.m_unlock( &queue.m_mutex );
 	}
 
+	WakeWorkers::WakeWorkers( )
+	    : Feature{ "wake_workers",
+	               "wake the game's worker threads when a load pauses them, instead of waiting up to 100 ms each time "
+	               "until they look (Linux; Windows has no such wait)" } {
+		row( "Loading", "No wait for sleeping threads",
+		     "Wakes the game's worker threads when a load needs them. Windows does so by itself." );
+		performance( "performance_loading" );
+		goes_in( stage_t::first_frame );
+	}
+
 	WakeWorkers::~WakeWorkers( ) {
 		remove( );
 	}
 
-	bool WakeWorkers::install( ) {
+	void WakeWorkers::install( ) {
+		if( !hook( ) )
+			fail( sdk::CThreadPool::SuspendExecution.signature( ).ported( )
+			          ? "vstdlib's thread pools aren't the ones we know on this build; loads wait for their sleeping "
+			            "threads"
+			          : "not applicable here: this OS's threads answer a pause at once" );
+	}
+
+	bool WakeWorkers::hook( ) {
 		using pool_t = sdk::CThreadPool;
 
 		// the pools, their threads and the queue look the way we know them.
-		if( m_instance || !pool_t::thread_sleep.find( ) || !pool_t::take_job.find( ) )
+		if( !pool_t::thread_sleep.find( ) || !pool_t::take_job.find( ) )
 			return false;
 
 		m_functions = { &sdk::CThreadEvent::Set, &sdk::CThreadEvent::Reset, &sdk::CThreadMutex::Lock, &sdk::CThreadMutex::Unlock };
@@ -39,15 +57,10 @@ namespace p2sr {
 		m_pauses.store( 0, std::memory_order_relaxed );
 		m_instance = this;
 
-		if( m_SuspendExecution.install< &SuspendExecution >( &pool_t::SuspendExecution ) )
-			return true;
-
-		m_instance = nullptr;
-		return false;
+		return m_SuspendExecution.install< &SuspendExecution >( &pool_t::SuspendExecution );
 	}
 
 	void WakeWorkers::remove( ) {
-		m_enabled.store( false, std::memory_order_relaxed );
 		if( m_instance != this )
 			return;
 
@@ -55,11 +68,15 @@ namespace p2sr {
 		m_instance = nullptr;
 	}
 
+	std::string WakeWorkers::detail( ) const {
+		return std::to_string( m_pauses.load( std::memory_order_relaxed ) ) + " pauses without a sleep";
+	}
+
 	int WakeWorkers::SuspendExecution( sdk::CThreadPool* pool ) {
 		WakeWorkers* const fix     = m_instance;
 		const int          threads = pool->m_threads.m_Size;
 
-		if( !fix || !fix->m_enabled.load( std::memory_order_relaxed ) || threads <= 0 )
+		if( !fix || !fix->on( ) || threads <= 0 )
 			return m_SuspendExecution.original( pool );
 
 		// a pool's threads share one queue.

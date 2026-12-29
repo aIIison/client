@@ -3,7 +3,6 @@
 #include "cm_maps.h"
 #include "coop_part.h"
 #include "feature_table.h"
-#include "fixes.h"
 #include "game_state.h"
 #include "hud_part.h"
 #include "loading_part.h"

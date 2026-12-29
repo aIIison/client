@@ -100,6 +100,9 @@ namespace p2sr {
 		std::vector< restored_flags_t >                   m_restored_flags;
 	};
 
+	// a command's one argument, 0 or 1; false for anything else.
+	bool parse_toggle( const sdk::CCommand& command, bool& enabled ) noexcept;
+
 	// the command's callback is code, not a callback interface. a ConVar has a VMT where a command has its callback,
 	// and that is in read-only data.
 	bool callback_is_code( const sdk::ConCommand& command ) noexcept;

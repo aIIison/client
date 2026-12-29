@@ -1,5 +1,6 @@
 #include "queued_frames.h"
 
+#include "fps/multicore.h"
 #include "tier1/functor.h"
 #include "linux_build.h"
 
@@ -101,7 +102,19 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	void QueuedFrames::prepare_savestate( ) {
+	void QueuedFrames::follow( ) {
+		m_depth.store( on( ) ? value( ) : 1, std::memory_order_relaxed );
+	}
+
+	std::string QueuedFrames::detail( ) const {
+		return std::to_string( m_ring_frames.load( std::memory_order_relaxed ) ) + " ring frames, " +
+		       std::to_string( m_drained.load( std::memory_order_relaxed ) ) + " drains";
+	}
+
+	void QueuedFrames::on_frame( const frame_event_t& ) {
+		if( !get< Multicore >( ).held( ) )
+			return;
+
 		if( m_job_pool && m_materials )
 			m_job_pool( m_materials );
 
@@ -192,7 +205,7 @@ namespace p2sr {
 	// EndFrame's own decision: queued threaded mode now and after this frame, no profiler scope to balance, and a frame
 	// the engine would process at all.
 	bool QueuedFrames::fast_path_allowed( sdk::CMaterialSystem* materials ) const noexcept {
-		if( depth( ) < 2 || !m_in_main_thread( ) || materials->thread_mode( ) != 2 )
+		if( m_depth.load( std::memory_order_relaxed ) < 2 || !m_in_main_thread( ) || materials->thread_mode( ) != 2 )
 			return false;
 
 		if( !materials->can_end_frame( ) )

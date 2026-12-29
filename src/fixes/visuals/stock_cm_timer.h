@@ -1,7 +1,7 @@
 #pragma once
 
 #include "client/hud.h"
-#include "portal2_context.h"
+#include "feature.h"
 #include "typed_hook.h"
 
 #include <atomic>
@@ -12,26 +12,14 @@ namespace p2sr {
 	// stock_cm_timer: the game's own Portals and Time panel (CHUDChallengeStats) in challenge mode draws
 	// only while the row is on, which it isn't by default. the game's own draw test still runs every frame,
 	// and its yes becomes a no while the row is off. only this client's HUD changes. game thread only.
-	class StockCmTimer {
+	class StockCmTimer : public Feature< StockCmTimer > {
 	public:
-		StockCmTimer( ) = default;
-		~StockCmTimer( );
-		StockCmTimer( const StockCmTimer& )            = delete;
-		StockCmTimer& operator=( const StockCmTimer& ) = delete;
+		StockCmTimer( );
+		~StockCmTimer( ) override;
 
-		// replaces the panel's ShouldDraw slot. false, changing nothing, when the signature isn't on this
-		// OS or doesn't match, and then the panel draws as the game has it.
-		bool install( const portal2_modules_t& modules );
-		void remove( );
-
-		// on: the panel draws whenever the game would draw it.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		bool installed( ) const noexcept {
-			return m_ShouldDraw.installed( );
-		}
+		// replaces the panel's ShouldDraw slot.
+		void install( ) override;
+		void remove( ) override;
 
 		// the hooked test's answer.
 		static bool draws( bool enabled, bool stock ) noexcept {
@@ -56,7 +44,6 @@ namespace p2sr {
 
 		static inline Hook< bool( sdk::CHUDChallengeStats* ) > m_ShouldDraw;
 
-		std::atomic_bool      m_enabled{ };
 		std::atomic< seen_t > m_seen{ seen_t::nothing };
 	};
 

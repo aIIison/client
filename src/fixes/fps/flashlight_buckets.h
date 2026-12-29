@@ -1,9 +1,8 @@
 #pragma once
 
 #include "engine/shadow_manager.h"
+#include "feature.h"
 #include "typed_hook.h"
-
-#include <atomic>
 
 namespace p2sr {
 
@@ -15,24 +14,13 @@ namespace p2sr {
 	// flashlight_flush: empties the flashlights' material buckets without scanning every slot they ever used. replaces
 	// CShadowMgr::ClearAllFlashlightMaterialBuckets, which runs twice per world-list draw in every view and walks the
 	// most elements a bucket ever held.
-	class FlashlightBuckets {
+	class FlashlightBuckets : public Feature< FlashlightBuckets > {
 	public:
-		~FlashlightBuckets( );
+		FlashlightBuckets( );
+		~FlashlightBuckets( ) override;
 
-		bool install( );
-		void remove( );
-
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		bool enabled( ) const noexcept {
-			return m_enabled.load( std::memory_order_relaxed );
-		}
-
-		bool installed( ) const noexcept {
-			return m_ClearAllFlashlightMaterialBuckets.installed( ) || m_first_copy.installed( );
-		}
+		void install( ) override;
+		void remove( ) override;
 
 	private:
 		static void ClearAllFlashlightMaterialBuckets( sdk::CShadowMgr* manager );
@@ -57,8 +45,6 @@ namespace p2sr {
 		using remove_all_fn_t = function_pointer_t< void( sdk::CUtlLinkedList* ) >;
 		remove_all_fn_t m_remove_all_elements{ };
 		remove_all_fn_t m_remove_all_sort_ids{ };
-
-		std::atomic_bool m_enabled{ };
 	};
 
 }

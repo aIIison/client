@@ -24,6 +24,10 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · An event has room for 128 listeners
+**Decision:** `Events::max_listeners` in the frozen `core/events.h` goes from 64 to 128.
+**Means:** issue 2222. Fixes, HUD elements and screens each listen for themselves now, and the frame event was full.
+
 ### 2026-12-29 · maintainer · A game class says that it has a virtual destructor
 **Decision:** a class in `src/source_sdk/` whose functions sit one slot later on Linux only because of its virtual
 destructor says so once, in a line right before them that reads like C++. Their Linux slots are then not written out.

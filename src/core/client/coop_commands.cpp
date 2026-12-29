@@ -9,6 +9,7 @@
 #include "shell.h"
 #include "text.h"
 #include "ticks.h"
+#include "visuals/splitscreen_fullscreen.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -26,7 +27,7 @@ namespace p2sr {
 				return;
 
 			// the view follows the controls: this runs after the switch, which is queued before it.
-			if( g_client.feature_active( feature_t::ss_fullscreen_active ) )
+			if( g_client.get< SplitscreenFullscreen >( ).on( ) )
 				g_client.run_command( SplitscreenFullscreen::relayout_command );
 		}
 

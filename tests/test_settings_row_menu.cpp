@@ -16,6 +16,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "visuals/crosshair_scale.h"
 
 #include <cstdio>
 #include <cstring>
@@ -441,7 +442,7 @@ namespace p2sr::tests {
 			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro1" );
 			rows.hold_section_places( );
 			passed = passed && !rows.section_places_held( ) && config.integer( size ) == 6 &&
-			         client.value( feature_t::crosshair_pixels ) == 48;
+			         client.value( CrosshairScale::which( ) ) == 48;
 
 			// the attempt's transition: the Crosshair rows keep the first map's.
 			rows.set_locked_section( "Crosshair", "locked" );
@@ -451,14 +452,14 @@ namespace p2sr::tests {
 			passed            = passed && rows.section_places_held( ) && menu.empty( ) && wakeup.size( ) == 1 &&
 			         wakeup[ 0 ].m_setting == ghost && client.value( ghost::Ghost::which( ) ) == 1 &&
 			         config.integer( size ) == 6 && rows.acting( size ) == 6.0 && !rows.holding_here( size ) &&
-			         client.value( feature_t::crosshair_pixels ) == 48 && rows.acting( scale ) == 48.0 &&
+			         client.value( CrosshairScale::which( ) ) == 48 && rows.acting( scale ) == 48.0 &&
 			         rows.holding_here( scale ) && rows.holding_here( scale )->m_value == 48.0;
 
 			// let go: Wakeup's size comes and the first map's scale goes.
 			const auto released = rows.release_section_places( );
 
 			passed = passed && !rows.section_places_held( ) && released.size( ) == 2 && config.integer( size ) == 18 &&
-			         client.value( feature_t::crosshair_pixels ) == 21 && rows.release_section_places( ).empty( );
+			         client.value( CrosshairScale::which( ) ) == 21 && rows.release_section_places( ).empty( );
 			rows.set_locked_section( nullptr, nullptr );
 			rows.remove( );
 

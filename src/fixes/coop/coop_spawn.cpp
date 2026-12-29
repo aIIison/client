@@ -1,8 +1,11 @@
 #include "coop_spawn.h"
 
+#include "client.h"
+#include "client/run_part.h"
 #include "console.h"
 #include "engine/client_state.h"
 #include "engine/net_channel.h"
+#include "fixes.h"
 #include "interface_factory.h"
 #include "loading/load_screen_delays.h"
 #include "server/edict.h"
@@ -41,15 +44,38 @@ namespace p2sr {
 
 	CoopSpawn* CoopSpawn::m_instance{ };
 
+	CoopSpawn::CoopSpawn( )
+	    : Feature{ "coop_spawn_fix",
+	               "when hosting online coop with a partner whose client follows (P2SR), the partner respawns 6 ticks "
+	               "before you and drops in exactly 71 ticks every attempt; above 200 ms ping the game holds still a "
+	               "moment while the partner's demo starts, with no pause screen" } {
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+	}
+
 	CoopSpawn::~CoopSpawn( ) {
 		remove( );
 	}
 
-	bool CoopSpawn::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
-	                         ConsoleCommandRegistry& commands ) {
-		if( m_instance || installed( ) )
-			return false;
+	void CoopSpawn::install( ) {
+		Fixes& fixes = get< Fixes >( );
+		fixes.commands( ).add( "p2sr_coop_spawn_test",
+		                       "Development: treat a split-screen partner as a remote one that follows coop_spawn_fix's "
+		                       "schedules: p2sr_coop_spawn_test 0|1.",
+		                       &test_command );
 
+		if( !hook( fixes.modules( ), fixes.interfaces( ), fixes.commands( ) ) ) {
+			fail( "the server's player, the engine's client state or the client's prediction wasn't found on this "
+			      "build; coop plays as stock" );
+			return;
+		}
+
+		listen< &CoopSpawn::on_frame >( );
+		listen< &CoopSpawn::on_level_end >( );
+	}
+
+	bool CoopSpawn::hook( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
+	                      ConsoleCommandRegistry& commands ) {
 		if( !interfaces.engine_server( ) || !interfaces.engine_client( ) || !find_client_state( ) )
 			return false;
 
@@ -75,17 +101,12 @@ namespace p2sr {
 		// the hooks find this object here, so it comes first. all three or none.
 		m_instance = this;
 
-		if( !m_PlayerRunCommand.install< &PlayerRunCommand >( &sdk::CPortal_Player::table->PlayerRunCommand,
-		                                                      modules.m_server ) ||
-		    !m_PreEntityPacketReceived.install< &PreEntityPacketReceived >( &prediction->PreEntityPacketReceived,
-		                                                                    modules.m_client ) ||
-		    !m_PhysicsSimulate.install< &PhysicsSimulate >( &sdk::CPortal_Player::table->PhysicsSimulate,
-		                                                    modules.m_server ) ) {
-			remove( );
-			return false;
-		}
-
-		return true;
+		return m_PlayerRunCommand.install< &PlayerRunCommand >( &sdk::CPortal_Player::table->PlayerRunCommand,
+		                                                        modules.m_server ) &&
+		       m_PreEntityPacketReceived.install< &PreEntityPacketReceived >( &prediction->PreEntityPacketReceived,
+		                                                                      modules.m_client ) &&
+		       m_PhysicsSimulate.install< &PhysicsSimulate >( &sdk::CPortal_Player::table->PhysicsSimulate,
+		                                                      modules.m_server );
 	}
 
 	void CoopSpawn::remove( ) {
@@ -172,7 +193,7 @@ namespace p2sr {
 	}
 
 	spawn_simulate_t CoopSpawn::simulate( sdk::CBasePlayer* player ) {
-		if( !m_enabled.load( std::memory_order_relaxed ) || m_role != coop_role_t::host || player != partner( ) )
+		if( !on( ) || m_role != coop_role_t::host || player != partner( ) )
 			return { };
 
 		// once a server tick, before the partner's commands.
@@ -237,7 +258,7 @@ namespace p2sr {
 	void CoopSpawn::PlayerRunCommand( sdk::CBasePlayer* player, sdk::CUserCmd* command, void* move_helper ) {
 		// only the host paces.
 		CoopSpawn* self = m_instance;
-		if( !self || !self->m_enabled.load( std::memory_order_relaxed ) || self->m_role != coop_role_t::host ) {
+		if( !self || !self->on( ) || self->m_role != coop_role_t::host ) {
 			m_PlayerRunCommand.original( player, command, move_helper );
 			return;
 		}
@@ -296,7 +317,7 @@ namespace p2sr {
 
 	void CoopSpawn::PreEntityPacketReceived( sdk::IPrediction* prediction, int acknowledged, int world_update,
 	                                         int ticks_elapsed ) {
-		if( CoopSpawn* self = m_instance; self && self->m_enabled.load( std::memory_order_relaxed ) )
+		if( CoopSpawn* self = m_instance; self && self->on( ) )
 			self->correct( acknowledged );
 
 		m_PreEntityPacketReceived.original( prediction, acknowledged, world_update, ticks_elapsed );
@@ -321,13 +342,10 @@ namespace p2sr {
 		m_last_tick = -1;
 	}
 
-	void CoopSpawn::frame( const game_state_t& state, float frame_time ) {
-		if( !installed( ) )
-			return;
-
-		const bool        enabled = m_enabled.load( std::memory_order_relaxed );
-		const coop_role_t role    = state.m_demo_playback ? coop_role_t::none : state.m_coop_role;
-		const bool        remote  = role != coop_role_t::none && ( !state.m_splitscreen || m_test );
+	void CoopSpawn::on_frame( const frame_event_t& event ) {
+		const game_state_t& state  = *event.m_state;
+		const coop_role_t   role   = state.m_demo_playback ? coop_role_t::none : state.m_coop_role;
+		const bool          remote = role != coop_role_t::none && ( !state.m_splitscreen || m_test );
 
 		// a new session, or the end of one.
 		if( role != m_role ) {
@@ -341,15 +359,15 @@ namespace p2sr {
 		// who follows changes rarely, so this looks only now and then.
 		if( --m_read_frames <= 0 ) {
 			m_read_frames = spawn_read_frames;
-			exchange_follows( enabled, remote );
+			exchange_follows( on( ), remote );
 		}
 
-		if( !enabled || role != coop_role_t::guest )
+		if( !on( ) || role != coop_role_t::guest )
 			m_following = false;
 
 		// the hold is the host's, and never outlives what it is for.
 		if( role == coop_role_t::host && m_follows && !m_test )
-			hold_frame( frame_time );
+			hold_frame( event.m_frame_time );
 		else if( m_holding || m_noticed >= 0 )
 			end_hold( m_holding );
 
@@ -449,7 +467,7 @@ namespace p2sr {
 		set_paused_image( false );
 	}
 
-	void CoopSpawn::level_end( ) {
+	void CoopSpawn::on_level_end( const level_end_event_t& ) {
 		// the level's entities go, so nothing of theirs is put back.
 		m_pacer.reset( );
 		m_pacer.take_stop( );
@@ -485,7 +503,7 @@ namespace p2sr {
 	}
 
 	bool CoopSpawn::receive( std::int32_t count, const char* const* arguments ) {
-		if( !installed( ) || !m_enabled.load( std::memory_order_relaxed ) || m_role != coop_role_t::guest )
+		if( !on( ) || m_role != coop_role_t::guest )
 			return false;
 
 		if( count < 1 || !arguments || !arguments[ 0 ] )
@@ -538,10 +556,24 @@ namespace p2sr {
 		return m_follows ? "hosting a partner that follows" : "hosting a partner that doesn't follow (stock)";
 	}
 
-	void CoopSpawn::describe( char* out, std::size_t size ) const {
-		std::snprintf( out, size, "%s%s; %u respawns, %u schedules, %u holds, %u corrections, last drop %d ticks",
-		               role_text( ), m_test ? " (test)" : "", m_respawns, m_schedules, m_holds, m_corrections,
-		               m_pacer.drop_ticks( ) );
+	std::string CoopSpawn::detail( ) const {
+		char text[ 160 ]{ };
+		std::snprintf( text, sizeof( text ),
+		               "%s%s; %u respawns, %u schedules, %u holds, %u corrections, last drop %d ticks", role_text( ),
+		               m_test ? " (test)" : "", m_respawns, m_schedules, m_holds, m_corrections, m_pacer.drop_ticks( ) );
+
+		return text;
+	}
+
+	void CoopSpawn::test_command( const sdk::CCommand& command ) {
+		CoopSpawn& fix = g_client.get< CoopSpawn >( );
+
+		// turning it on is refused in run mode. off works in every mode.
+		bool on{ };
+		if( parse_toggle( command, on ) && ( !on || g_client.run( ).allow_development( "p2sr_coop_spawn_test" ) ) )
+			fix.set_test( on );
+
+		console_print( "[p2sr] coop_spawn_fix test %s (p2sr_coop_spawn_test 0|1)\n", fix.test( ) ? "on" : "off" );
 	}
 
 }

@@ -1,11 +1,14 @@
 #pragma once
 
+#include "events.h"
+#include "feature.h"
 #include "game_state.h"
 #include "server/network_property.h"
 #include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
 
@@ -28,38 +31,21 @@ namespace p2sr {
 	// send_heavy_entities: the server sends a heavy entity to every client all the time (docs/re/server_fixes.md).
 	// stock sends it only while in the client's PVS, so a coop partner who turns a corner gets many at once, a lag
 	// spike. only what the host sends changes, never what happens. the server's thread.
-	class HeavyEntities {
+	class HeavyEntities : public Feature< HeavyEntities > {
 	public:
-		HeavyEntities( ) = default;
-		~HeavyEntities( );
-		HeavyEntities( const HeavyEntities& )            = delete;
-		HeavyEntities& operator=( const HeavyEntities& ) = delete;
+		HeavyEntities( );
+		~HeavyEntities( ) override;
 
-		// false, changing nothing, when the server's PVS test isn't found.
-		bool install( );
-		void remove( );
-
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
+		void install( ) override;
+		void remove( ) override;
 
 		// our side of the session, each frame.
-		void set_role( coop_role_t role ) noexcept {
-			m_role.store( role, std::memory_order_relaxed );
-		}
+		void on_frame( const frame_event_t& event );
+
+		std::string detail( ) const override;
 
 		bool active( ) const noexcept {
-			return heavy_entities_active( m_enabled.load( std::memory_order_relaxed ),
-			                              m_role.load( std::memory_order_relaxed ) );
-		}
-
-		bool installed( ) const noexcept {
-			return m_IsInPVS.installed( );
-		}
-
-		// heavy entities sent outside a client's PVS so far.
-		std::uint64_t sent_count( ) const noexcept {
-			return m_sent.load( std::memory_order_relaxed );
+			return heavy_entities_active( on( ), m_role.load( std::memory_order_relaxed ) );
 		}
 
 	private:
@@ -73,9 +59,8 @@ namespace p2sr {
 
 		static inline Hook< bool( sdk::CServerNetworkProperty* property, const void* info ) > m_IsInPVS;
 
-		std::atomic_bool             m_enabled{ };
 		std::atomic< coop_role_t >   m_role{ coop_role_t::none };
-		std::atomic< std::uint64_t > m_sent{ };
+		std::atomic< std::uint64_t > m_sent{ };  // outside a client's PVS
 	};
 
 }

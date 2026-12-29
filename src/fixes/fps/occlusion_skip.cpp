@@ -9,14 +9,24 @@ namespace p2sr {
 		return world_brush && world_brush->numoccluders <= 0;
 	}
 
+	OcclusionSkip::OcclusionSkip( )
+	    : Feature{ "occlusion_skip", "skip the occlusion pass on maps without occluders" } {
+		row( "Rendering", "Skip empty occlusion pass",
+		     "Skips a hidden-object check on maps that have nothing to hide behind." );
+		performance( "performance_rendering" );
+		goes_in( stage_t::first_frame );
+	}
+
 	OcclusionSkip::~OcclusionSkip( ) {
 		remove( );
 	}
 
-	bool OcclusionSkip::install( ) {
-		if( m_instance || installed( ) )
-			return false;
+	void OcclusionSkip::install( ) {
+		if( !hook( ) )
+			fail( "occlusion-pass signature mismatch" );
+	}
 
+	bool OcclusionSkip::hook( ) {
 		const marked_code_t call = sdk::CClientLeafSystem::extract_occluded_call.find( ).mark( 1 );
 		if( !sdk::client( ).contains( call.lead( ) ) )
 			return false;
@@ -27,23 +37,19 @@ namespace p2sr {
 
 		m_instance = this;
 
-		if( !m_ExtractOccludedRenderables.install_at_call< &ExtractOccludedRenderables >( call ) ) {
-			m_instance    = nullptr;
-			m_world_brush = nullptr;
-
-			return false;
-		}
-
-		return true;
+		return m_ExtractOccludedRenderables.install_at_call< &ExtractOccludedRenderables >( call );
 	}
 
 	void OcclusionSkip::remove( ) {
 		m_ExtractOccludedRenderables.remove( );
-		m_enabled.store( false, std::memory_order_relaxed );
 		m_world_brush = nullptr;
 
 		if( m_instance == this )
 			m_instance = nullptr;
+	}
+
+	std::string OcclusionSkip::detail( ) const {
+		return std::to_string( m_skipped.load( std::memory_order_relaxed ) ) + " passes skipped";
 	}
 
 	int OcclusionSkip::ExtractOccludedRenderables( sdk::CClientLeafSystem* leaf_system, int count, void* renderables,
@@ -51,7 +57,7 @@ namespace p2sr {
 		// with no occluders every candidate survives in place, so the input count is exactly what the stock pass
 		// would return.
 		OcclusionSkip* instance = m_instance;
-		if( instance && instance->enabled( ) && occlusion_pass_redundant( *instance->m_world_brush ) ) {
+		if( instance && instance->on( ) && occlusion_pass_redundant( *instance->m_world_brush ) ) {
 			instance->m_skipped.fetch_add( 1, std::memory_order_relaxed );
 			return count;
 		}

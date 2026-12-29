@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/trace.h"
+#include "feature.h"
 #include "server/entity_list.h"
 #include "typed_hook.h"
 
@@ -8,8 +9,12 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
+	namespace sdk {
+		class CCommand;
+	}
 
 	// a slot of the server's entity list counts its removals in a serial number. at this one a handle to the slot's
 	// entity is misread: entity handle misinterpretation (EHM; docs/re/server_fixes.md).
@@ -24,9 +29,9 @@ namespace p2sr {
 	// a whole number from 0 to maximum, for p2sr_slot_serial's arguments: digits only, at most nine, which always fit.
 	bool parse_bounded( const char* text, std::int32_t maximum, std::int32_t& value ) noexcept;
 
-	// prevent_ehm and custom_ehm (docs/re/server_fixes.md): the server's entity list calls OnRemoveEntity just before a
-	// removal adds one to the slot's serial, so its vtable slot is replaced. prevent_ehm skips 16384, so EHM can't
-	// happen; custom_ehm, a practice tool, sets the serial p2sr_slot_serial asked for. game thread only.
+	// what prevent_ehm and custom_ehm do to the serials (docs/re/server_fixes.md): the server's entity list calls
+	// OnRemoveEntity just before a removal adds one to the slot's serial, so its vtable slot is replaced. game thread
+	// only.
 	class EntitySerials {
 	public:
 		// how many requests can wait at once.
@@ -89,6 +94,40 @@ namespace p2sr {
 		std::size_t                           m_request_count{ };
 		std::uint32_t                         m_prevented{ };
 		std::uint32_t                         m_customized{ };
+	};
+
+	// prevent_ehm: the serials skip 16384, so EHM can't happen. it owns what both rows use.
+	class PreventEhm : public Feature< PreventEhm > {
+	public:
+		PreventEhm( );
+
+		void install( ) override;
+		void remove( ) override;
+		void set_enabled( bool on ) override;
+
+		std::string detail( ) const override;
+
+		EntitySerials& serials( ) noexcept {
+			return m_serials;
+		}
+
+	private:
+		EntitySerials m_serials;
+	};
+
+	// custom_ehm, a practice tool: sets the serial p2sr_slot_serial asked for.
+	class CustomEhm : public Feature< CustomEhm > {
+	public:
+		CustomEhm( );
+
+		void install( ) override;
+		void set_enabled( bool on ) override;
+
+		std::string detail( ) const override;
+
+	private:
+		// p2sr_slot_serial <slot> <serial>, which the Set slot serial key runs (practice/practice_actions.cpp).
+		static void slot_serial_command( const sdk::CCommand& command );
 	};
 
 }

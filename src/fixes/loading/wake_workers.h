@@ -1,11 +1,13 @@
 #pragma once
 
+#include "feature.h"
 #include "tier0/threads.h"
 #include "typed_hook.h"
 #include "vstdlib/job_thread.h"
 
 #include <atomic>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
 
@@ -30,40 +32,29 @@ namespace p2sr {
 	// wake_workers: a pool's threads pause as soon as the game asks for it (docs/re/loads.md, "The threads that sleep
 	// through a pause"). on Linux a thread without a job sleeps for 100 ms at a time and looks only in between, and
 	// whoever pauses the pool waits for that. each level load does so 7 or 8 times, an instant savestate 4 times.
-	class WakeWorkers {
+	class WakeWorkers : public Feature< WakeWorkers > {
 	public:
-		WakeWorkers( ) = default;
-		~WakeWorkers( );
-		WakeWorkers( const WakeWorkers& )            = delete;
-		WakeWorkers& operator=( const WakeWorkers& ) = delete;
+		WakeWorkers( );
+		~WakeWorkers( ) override;
 
-		// false, changing nothing, when the pools aren't the ones we know. Windows' threads wake up by themselves.
-		bool install( );
-		void remove( );
+		// Windows' threads wake up by themselves.
+		void install( ) override;
+		void remove( ) override;
 
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		bool installed( ) const noexcept {
-			return m_SuspendExecution.installed( );
-		}
-
-		// pauses it woke the threads for so far.
-		std::uint64_t pause_count( ) const noexcept {
-			return m_pauses.load( std::memory_order_relaxed );
-		}
+		std::string detail( ) const override;
 
 	private:
 		static int SuspendExecution( sdk::CThreadPool* pool );
+
+		// false when the pools aren't the ones we know.
+		bool hook( );
 
 		static WakeWorkers* m_instance;
 
 		static inline Hook< int( sdk::CThreadPool* pool ) > m_SuspendExecution;
 
 		worker_event_functions_t     m_functions;
-		std::atomic_bool             m_enabled{ };
-		std::atomic< std::uint64_t > m_pauses{ };
+		std::atomic< std::uint64_t > m_pauses{ };  // it woke the threads for
 	};
 
 }

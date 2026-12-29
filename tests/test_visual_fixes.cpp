@@ -6,7 +6,6 @@
 #include "client/view_model.h"
 #include "config.h"
 #include "feature_table.h"
-#include "fixes.h"
 #include "fixes_test_support.h"
 #include "linux_build.h"
 #include "opcodes.h"
@@ -215,20 +214,18 @@ namespace p2sr::tests {
 				return false;
 
 			// nothing is patched before install, nor without the game's client.
-			HoldFov hold;
+			CvarHold hold;
 			hold.set_enabled( true );
 
-			if( hold.installed( ) || hold.enabled( ) || hold.install( portal2_modules_t{ }, held_cvar_t::fov ) ||
-			    hold.install( portal2_modules_t{ }, held_cvar_t::viewmodel_fov ) )
+			if( hold.installed( ) || hold.enabled( ) || hold.install( Module{ }, held_cvar_t::fov ) ||
+			    hold.install( Module{ }, held_cvar_t::viewmodel_fov ) )
 				return false;
 
-			// a row of its own: on by default, allowed in runs, served by
-			// Fixes but outside what p2sr_performance switches.
-			const auto  index = static_cast< std::size_t >( feature_t::hold_fov );
-			const auto& row   = feature_info( feature_t::hold_fov );
+			// a row of its own: on by default, allowed in runs, outside what p2sr_performance switches.
+			const auto& row = feature_info( HoldFov::which( ) );
 
 			return row.m_default == 1 && row.m_maximum == 1 && row.m_run_status == run_status_t::allowed &&
-			       row.m_group == feature_group_t::client && fixes_row( index ) && !performance_row( index );
+			       row.m_group == feature_group_t::client;
 		}
 
 		// -- hold_viewmodel_fov --
@@ -294,11 +291,10 @@ namespace p2sr::tests {
 				return false;
 
 			// its own row, like hold_fov's, and the Video page row unlocked.
-			const auto  index = static_cast< std::size_t >( feature_t::hold_viewmodel_fov );
-			const auto& row   = feature_info( feature_t::hold_viewmodel_fov );
+			const auto& row = feature_info( HoldViewmodelFov::which( ) );
 
 			return row.m_default == 1 && row.m_maximum == 1 && row.m_run_status == run_status_t::allowed &&
-			       row.m_group == feature_group_t::client && fixes_row( index ) && !performance_row( index );
+			       row.m_group == feature_group_t::client;
 		}
 
 		// C_BaseViewModel::CalcViewModelLag, 0x100512d0, up to its first
@@ -379,7 +375,7 @@ namespace p2sr::tests {
 
 			if( which == ViewmodelSway::which( ) )
 				self.m_sway = value;
-			else if( which == feature_t::no_viewmodel_shadow )
+			else if( which == ViewmodelShadow::which( ) )
 				self.m_shadow = value;
 		}
 
@@ -420,18 +416,17 @@ namespace p2sr::tests {
 		bool viewmodel_option_rows_hold( ) {
 			// no_weapon_sway does what SAR's allowed sar_disable_weapon_sway does,
 			// so it counts in runs; the verifiers approved the shadow row.
-			for( const feature_t which : { ViewmodelSway::which( ), feature_t::no_viewmodel_shadow } ) {
+			for( const feature_t which : { ViewmodelSway::which( ), ViewmodelShadow::which( ) } ) {
 				const auto& row = feature_info( which );
 				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
 				    row.m_group != feature_group_t::client || !settings::FeatureSettings::listed( which ) )
 					return false;
 			}
 
-			const auto& fix = feature_info( feature_t::fix_viewmodel );
+			const auto& fix = feature_info( ViewmodelRestore::which( ) );
 			if( fix.m_default != 1 || fix.m_maximum != 1 || fix.m_run_status != run_status_t::allowed ||
 			    fix.m_group != feature_group_t::client ||
-			    !fixes_row( static_cast< std::size_t >( feature_t::fix_viewmodel ) ) ||
-			    settings::FeatureSettings::listed( feature_t::fix_viewmodel ) )
+			    settings::FeatureSettings::listed( ViewmodelRestore::which( ) ) )
 				return false;
 
 			return true;
@@ -531,11 +526,10 @@ namespace p2sr::tests {
 				return false;
 
 			// the row: on, allowed, a fix, and listed.
-			const auto& row = feature_info( feature_t::ss_fullscreen_active );
+			const auto& row = feature_info( SplitscreenFullscreen::which( ) );
 			return row.m_default == 1 && row.m_maximum == 1 && row.m_run_status == run_status_t::allowed &&
 			       row.m_group == feature_group_t::client &&
-			       fixes_row( static_cast< std::size_t >( feature_t::ss_fullscreen_active ) ) &&
-			       settings::FeatureSettings::listed( feature_t::ss_fullscreen_active );
+			       settings::FeatureSettings::listed( SplitscreenFullscreen::which( ) );
 		}
 
 		// ss_pipsplit is held at 2 while wanted and the player's own value comes back afterwards; a player already on 2
@@ -651,11 +645,10 @@ namespace p2sr::tests {
 			// the row: the stock 21 pixels across by default, up to 256.
 			const crosshair_sizes_t stock{ 10, 6, 10, 1.0f };
 
-			const auto& row = feature_info( feature_t::crosshair_pixels );
+			const auto& row = feature_info( CrosshairScale::which( ) );
 			return row.m_default == 2 * stock.m_dot_gap + 1 && row.m_maximum == 256 &&
 			       row.m_run_status == run_status_t::allowed && row.m_group == feature_group_t::client &&
-			       fixes_row( static_cast< std::size_t >( feature_t::crosshair_pixels ) ) &&
-			       settings::FeatureSettings::listed( feature_t::crosshair_pixels );
+			       settings::FeatureSettings::listed( CrosshairScale::which( ) );
 		}
 
 		// the stock crosshair's dots helper against both clients; the rows are off by default, allowed in runs, client
@@ -678,7 +671,7 @@ namespace p2sr::tests {
 			for( const feature_t which : { feature_t::custom_crosshair, feature_t::custom_quickhud } ) {
 				const auto& row = feature_info( which );
 				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
-				    row.m_group != feature_group_t::client || fixes_row( static_cast< std::size_t >( which ) ) ||
+				    row.m_group != feature_group_t::client ||
 				    !settings::FeatureSettings::listed( which ) )
 					return false;
 			}

@@ -5,6 +5,7 @@
 #include "coop_part.h"
 #include "demos_part.h"
 #include "feature_table.h"
+#include "fps/multicore.h"
 #include "game_part.h"
 #include "hud_part.h"
 #include "menus_part.h"
@@ -176,11 +177,11 @@ namespace p2sr {
 
 	// at the start of a later frame, as the player's own savestates.
 	bool RunPart::request_lead_in( bool load ) {
-		GamePart&            game      = m_client->game( );
+		EngineBridge&        engine    = m_client->game( ).m_engine;
 		const savestate_op_t operation = load ? savestate_op_t::load : savestate_op_t::save;
 
-		if( !game.m_engine.request_savestate( operation, savestates::lead_in_slot,
-		                                      run_callback< &RunPart::lead_in_done >, m_client ) )
+		if( !engine.request_savestate( operation, savestates::lead_in_slot, run_callback< &RunPart::lead_in_done >,
+		                               m_client ) )
 			return false;
 
 		// a demo still being written would come back with every retry, over the file of its finish: a taken over
@@ -193,7 +194,7 @@ namespace p2sr {
 			m_client->coop( ).m_robot_switch.level_restarts( );
 
 		// the multicore fix leaves the render mode alone until it is done.
-		game.m_fixes.hold_render_threading( true );
+		m_client->get< Multicore >( ).hold( true );
 		return true;
 	}
 

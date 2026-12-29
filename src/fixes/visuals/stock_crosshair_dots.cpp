@@ -1,27 +1,28 @@
 #include "stock_crosshair_dots.h"
 
+#include "client.h"
 #include "console.h"
 
 namespace p2sr {
 
 	StockCrosshairDots* StockCrosshairDots::m_instance{ };
 
+	StockCrosshairDots::StockCrosshairDots( ) : SelfAdding{ "stock_crosshair_dots", stage_t::first_frame } {
+	}
+
 	StockCrosshairDots::~StockCrosshairDots( ) {
 		remove( );
 	}
 
-	bool StockCrosshairDots::install( ) {
-		if( m_instance || installed( ) )
-			return false;
-
+	void StockCrosshairDots::install( ) {
 		// the hook finds this object through m_instance, so that comes first.
 		m_instance = this;
 		m_reported = false;
 
-		if( !m_DrawDots.install< &DrawDots >( &sdk::CHUDQuickInfo::DrawDots ) )
-			m_instance = nullptr;
-
-		return installed( );
+		// custom_crosshair's row works without it.
+		client( ).require( m_DrawDots.install< &DrawDots >( &sdk::CHUDQuickInfo::DrawDots ),
+		                   "custom_crosshair: the stock crosshair's dots weren't found on this build; they show under a "
+		                   "custom crosshair" );
 	}
 
 	void StockCrosshairDots::remove( ) {

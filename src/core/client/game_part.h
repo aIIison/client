@@ -5,10 +5,10 @@
 #include "client.h"
 #include "demo_from_map.h"
 #include "display_adjustments.h"
-#include "fixes.h"
 #include "frame_metrics.h"
 #include "hide_cm_popup.h"
 #include "hide_stock_menu.h"
+#include "latency/display_handover.h"
 #include "latency_rows.h"
 #include "map_from_challenge.h"
 #include "noclip_guard.h"
@@ -24,7 +24,7 @@
 
 namespace p2sr {
 
-	// the game: the render hook, the engine bridge, the performance fixes and the front-end trims.
+	// the game: the render hook, the engine bridge, when the fixes go in and out, and the front-end trims.
 	struct GamePart {
 		explicit GamePart( Client* client ) : m_client( client ) {
 		}
@@ -64,8 +64,11 @@ namespace p2sr {
 		void stop_attaching_display( );
 		void display_failed( const char* why );
 
-		// the game's client shuts down: what the client has on the device goes while the game still has it.
-		void leave_device( const client_shutdown_event_t& event );
+		// they are on the device (display), or never will be (null).
+		void display_known( DisplayHooks* display );
+
+		// the game's client shuts down: what the client has on the device and in the game goes while both are still there.
+		void game_quits( const client_shutdown_event_t& event );
 
 		// every frame: the window's place, and a window's vsync through the Vulkan layer, from mat_vsync.
 		void follow_window( const frame_event_t& event );
@@ -78,10 +81,9 @@ namespace p2sr {
 
 		// -- the fixes and the front end --
 
-		// the performance fixes installed on the game thread, and p2sr_performance's switch of their rows.
-		void fixes_installed( );
-		void game_quits( const client_shutdown_event_t& event );
-		void set_performance( const feature_values_t& values );
+		// the first frame, once, on the game thread: the fixes go in, and what waited for them follows.
+		void put_fixes_in( const frame_event_t& event );
+		void offer_viewsnaps( );
 
 		// a hook reports what it couldn't do; p2sr_status lists it.
 		void popup_problem( const char* why );
@@ -120,7 +122,9 @@ namespace p2sr {
 		DisplayAdjustments             m_display;
 		EngineBridge                   m_engine;
 		std::unique_ptr< ScreenLines > m_screen_lines;  // world drawing's lines, engine to UI
-		Fixes                          m_fixes;
+
+		// says when the components that work with the display adjustments go in (stage_t::display), and hands those over.
+		DisplayHandover m_display_handover;
 
 		// p2sr_trace.
 		std::unique_ptr< FrameMetrics > m_frame_metrics;   // the frame trace

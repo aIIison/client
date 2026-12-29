@@ -1,6 +1,7 @@
 #include "vgui_screen_shadow_skip.h"
 
 #include "client/globals.h"
+#include "fixes.h"
 
 #include <cstring>
 
@@ -12,43 +13,53 @@ namespace p2sr {
 
 	VguiScreenShadowSkip* VguiScreenShadowSkip::m_instance{ };
 
+	VguiScreenShadowSkip::VguiScreenShadowSkip( )
+	    : Feature{ "vgui_shadow_skip", "keep in-world VGUI screens out of shadow-depth maps" } {
+		row( "Rendering", "No shadows from in-world screens",
+		     "Leaves in-world screens out of shadow drawing in the coop hub, the only map where it matters." );
+		performance( "performance_rendering" );
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+	}
+
 	VguiScreenShadowSkip::~VguiScreenShadowSkip( ) {
 		remove( );
 	}
 
-	bool VguiScreenShadowSkip::install( const portal2_modules_t& modules ) {
-		if( m_instance || installed( ) )
-			return false;
-
+	void VguiScreenShadowSkip::install( ) {
 		m_current_view_id = &sdk::g_CurrentViewID;
-		if( !m_current_view_id )
-			return false;
-
-		m_instance = this;
+		m_instance        = this;
 
 		// DrawModel is in one method table only: C_VGuiScreen's, as a renderable.
-		if( !m_DrawModel.install_in_table< &DrawModel >( &sdk::C_VGuiScreen::DrawModel, modules.m_client ) ) {
-			m_instance        = nullptr;
-			m_current_view_id = nullptr;
-
-			return false;
+		if( !m_current_view_id || !m_DrawModel.install_in_table< &DrawModel >( &sdk::C_VGuiScreen::DrawModel,
+		                                                                       get< Fixes >( ).modules( ).m_client ) ) {
+			fail( "vgui-screen shadow-skip signature mismatch" );
+			return;
 		}
 
-		return true;
+		listen< &VguiScreenShadowSkip::on_map_loaded >( );
 	}
 
 	void VguiScreenShadowSkip::remove( ) {
 		m_DrawModel.remove( );
-		m_enabled.store( false, std::memory_order_relaxed );
 		m_current_view_id = nullptr;
 
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
 
+	void VguiScreenShadowSkip::on_map_loaded( const map_loaded_event_t& event ) {
+		m_map_allowed.store( vgui_shadow_skip_map( event.m_map ), std::memory_order_relaxed );
+	}
+
+	std::string VguiScreenShadowSkip::detail( ) const {
+		return std::to_string( m_skipped.load( std::memory_order_relaxed ) ) + " draws skipped, " +
+		       ( map_allowed( ) ? "acting on this map" : "idle: acts only in the co-op hub" );
+	}
+
 	int VguiScreenShadowSkip::DrawModel( sdk::IClientRenderable* renderable, int flags, const void* instance ) {
 		VguiScreenShadowSkip* skip = m_instance;
-		const bool            acts = skip && skip->enabled( ) && skip->map_allowed( );
+		const bool            acts = skip && skip->on( ) && skip->map_allowed( );
 
 		// a depth-only pass can't use the painted panel: report nothing drawn, exactly as the stock method does for an
 		// inactive screen.

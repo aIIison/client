@@ -1,7 +1,7 @@
 #pragma once
 
+#include "component.h"
 #include "materialsystem/queued_contexts.h"
-#include "portal2_context.h"
 #include "typed_hook.h"
 
 #include <cstdint>
@@ -11,20 +11,13 @@ namespace p2sr {
 	// runs the render queue before IMaterialSystem::CacheUsedMaterials, as the engine's own ReloadMaterials does
 	// (docs/re/fixes.md, CacheUsedMaterials). with mat_queue_mode 2 its texture pass queues draws of textures that may
 	// be gone when they run, which crashed the render thread.
-	class MaterialCacheFlush {
+	class MaterialCacheFlush : public SelfAdding< MaterialCacheFlush, Component > {
 	public:
-		MaterialCacheFlush( ) = default;
-		~MaterialCacheFlush( );
-		MaterialCacheFlush( const MaterialCacheFlush& )            = delete;
-		MaterialCacheFlush& operator=( const MaterialCacheFlush& ) = delete;
+		MaterialCacheFlush( );
+		~MaterialCacheFlush( ) override;
 
-		// on the game thread. false, changing nothing, when it or ForceSingleThreaded isn't found.
-		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces );
-		void remove( );
-
-		bool installed( ) const noexcept {
-			return m_CacheUsedMaterials.installed( );
-		}
+		void install( ) override;
+		void remove( ) override;
 
 	private:
 		static void CacheUsedMaterials( sdk::CMaterialSystem* materials );

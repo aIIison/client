@@ -1,7 +1,11 @@
 #include "shadow_depth_reuse.h"
 
 #include "callback.h"
+#include "client.h"
+#include "client/game_part.h"
 #include "client/globals.h"
+#include "fixes.h"
+#include "fps/projected_shadow_cache.h"
 #include "projected_frustum.h"
 
 #include <algorithm>
@@ -61,57 +65,78 @@ namespace p2sr {
 		return key;
 	}
 
-	ShadowDepthReuse::~ShadowDepthReuse( ) {
-		remove( );
+	ShadowDepthReuse::ShadowDepthReuse( )
+	    : Feature{ "shadow_depth_reuse", "reuse depth maps another view rendered this frame" } {
+		row( "Rendering", "Reuse shadow depth maps",
+		     "Reuses shadow work the game already did this frame instead of doing it again." );
+		performance( "performance_rendering" );
+		goes_in( stage_t::display );
+		needs< Fixes >( );
 	}
 
-	bool ShadowDepthReuse::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
-		if( m_instance || installed( ) )
-			return false;
-
-		m_globals = &sdk::gpGlobals;
-		if( !m_globals )
-			return false;
-
-		m_materials = interfaces.material_system( );
-		m_entries   = { };
-		m_instance  = this;
-
-		// where the client draws one light's depth map.
-		if( !m_UpdateShadowDepthTexture.install< &UpdateShadowDepthTexture >(
-		        &sdk::CViewRender::table->UpdateShadowDepthTexture, modules.m_client ) ) {
-			m_instance = nullptr;
-			m_globals  = nullptr;
-
-			return false;
+	void ShadowDepthReuse::install( ) {
+		// the cache says whose view each depth map is for. without that every view would count as the same viewer,
+		// which is wrong in split screen.
+		ProjectedShadowCache& cache = get< ProjectedShadowCache >( );
+		if( !cache.works( ) ) {
+			fail( "needs shadow_cache (it tells reuse whose view a depth map is for), which isn't installed" );
+			return;
 		}
 
-		return true;
+		const Fixes& fixes = get< Fixes >( );
+		m_globals          = &sdk::gpGlobals;
+		m_materials        = fixes.interfaces( ).material_system( );
+		m_entries          = { };
+		m_instance         = this;
+
+		// where the client draws one light's depth map.
+		if( !m_globals || !m_UpdateShadowDepthTexture.install< &UpdateShadowDepthTexture >(
+		                      &sdk::CViewRender::table->UpdateShadowDepthTexture, fixes.modules( ).m_client ) ) {
+			fail( "optional shadow-depth reuse unavailable" );
+			return;
+		}
+
+		cache.set_view_listener( member_callback< &ShadowDepthReuse::begin_view >, this );
+
+		attach_display( client( ).game( ).m_display_handover.display( ) );
+		listen< &ShadowDepthReuse::on_map_loaded >( );
+	}
+
+	void ShadowDepthReuse::attach_display( DisplayHooks* display ) {
+		m_display = display;
+
+		if( m_display )
+			m_display->add_reset_listener( member_callback< &ShadowDepthReuse::invalidate >, this );
 	}
 
 	void ShadowDepthReuse::remove( ) {
-		detach_display( );
+		ProjectedShadowCache& cache = get< ProjectedShadowCache >( );
+		cache.set_view_listener( nullptr, nullptr );
+		cache.set_stable_depth_order( false );
+
+		if( m_display )
+			m_display->remove_reset_listener( this );
+
 		m_UpdateShadowDepthTexture.remove( );
-		m_enabled.store( false, std::memory_order_relaxed );
+		m_display   = nullptr;
 		m_globals   = nullptr;
 		m_materials = nullptr;
 		m_viewer    = nullptr;
 		m_entries   = { };
-
-		if( m_instance == this )
-			m_instance = nullptr;
+		m_instance  = nullptr;
 	}
 
-	void ShadowDepthReuse::attach_display( DisplayHooks& display ) noexcept {
-		if( !m_display && display.add_reset_listener( member_callback< &ShadowDepthReuse::invalidate >, this ) )
-			m_display = &display;
+	void ShadowDepthReuse::set_enabled( bool on ) {
+		get< ProjectedShadowCache >( ).set_stable_depth_order( on );
 	}
 
-	void ShadowDepthReuse::detach_display( ) noexcept {
-		if( m_display )
-			m_display->remove_reset_listener( this );
+	std::string ShadowDepthReuse::detail( ) const {
+		return std::to_string( m_rendered.load( std::memory_order_relaxed ) ) + " rendered, " +
+		       std::to_string( m_reused.load( std::memory_order_relaxed ) ) + " reused";
+	}
 
-		m_display = nullptr;
+	void ShadowDepthReuse::on_map_loaded( const map_loaded_event_t& ) {
+		invalidate( );
 	}
 
 	void ShadowDepthReuse::begin_view( const sdk::CViewSetup* view ) noexcept {
@@ -190,7 +215,7 @@ namespace p2sr {
 
 		// the same light, still fresh and the same for this view: leave the texture as it is.
 		const bool same_light = entry != reuse->m_entries.end( ) && entry->m_frame >= 0 && entry->m_key == key;
-		const bool reusable   = same_light && reuse->enabled( ) && reuse->fresh( *entry, frame, now );
+		const bool reusable   = same_light && reuse->on( ) && reuse->fresh( *entry, frame, now );
 
 		if( reusable && reuse->shareable( *view, *entry ) ) {
 			reuse->repeat_draw_state( );
@@ -218,6 +243,29 @@ namespace p2sr {
 		entry->m_viewer_eye = reuse->m_viewer_eye;
 
 		return rendered;
+	}
+
+	// -- shadow_depth_fps --
+
+	ShadowDepthRate::ShadowDepthRate( )
+	    : Feature{ "shadow_depth_fps",
+	               "also reuse shadow-depth maps across frames, refreshed this often (0 = off; Run mode needs 30 or "
+	               "more)" } {
+		row( "Rendering", "Shadow refresh rate",
+		     "Times a second shadows are redrawn. Lower is faster, 0 redraws every frame. Runs: 0, or 30 and up." );
+		performance( );
+		range( 0, 1000, 120 );
+		run_minimum( 30 );
+		goes_in( stage_t::display );
+		needs< ShadowDepthReuse >( );
+	}
+
+	void ShadowDepthRate::follow( ) {
+		get< ShadowDepthReuse >( ).set_max_fps( on( ) ? value( ) : 0 );
+	}
+
+	std::string ShadowDepthRate::detail( ) const {
+		return get< ShadowDepthReuse >( ).detail( );
 	}
 
 }

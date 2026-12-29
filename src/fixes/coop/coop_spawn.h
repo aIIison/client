@@ -3,6 +3,8 @@
 #include "client/prediction.h"
 #include "console_commands.h"
 #include "engine/engine_server.h"
+#include "events.h"
+#include "feature.h"
 #include "game_state.h"
 #include "portal2_context.h"
 #include "server/entities.h"
@@ -10,9 +12,9 @@
 #include "server/user_command.h"
 #include "typed_hook.h"
 
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
 
@@ -208,44 +210,30 @@ namespace p2sr {
 		void* m_context;
 	};
 
-	// the fix in the game, on both sides. game thread only.
-	class CoopSpawn {
+	// coop_spawn_fix in the game, on both sides. game thread only.
+	class CoopSpawn : public Feature< CoopSpawn > {
 	public:
-		CoopSpawn( ) = default;
-		~CoopSpawn( );
-		CoopSpawn( const CoopSpawn& )            = delete;
-		CoopSpawn& operator=( const CoopSpawn& ) = delete;
+		CoopSpawn( );
+		~CoopSpawn( ) override;
 
-		// hooks the server's player (PhysicsSimulate, PlayerRunCommand) and the client's prediction
-		// (PreEntityPacketReceived). false, changing nothing, when a signature doesn't match.
-		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
-		              ConsoleCommandRegistry& commands );
-		void remove( );
+		void install( ) override;
+		void remove( ) override;
 
-		bool installed( ) const noexcept {
-			return m_PhysicsSimulate.installed( );
-		}
-
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
+		std::string detail( ) const override;
 
 		void set_link( const coop_spawn_link_t& link ) noexcept {
 			m_link = link;
 		}
 
-		// once per frame: the session, what the partner follows, and the hold. frame_time is in seconds.
-		void frame( const game_state_t& state, float frame_time );
+		// the session, what the partner follows, and the hold.
+		void on_frame( const frame_event_t& event );
 
-		// the level ends, and nothing carries over.
-		void level_end( );
+		// nothing carries over.
+		void on_level_end( const level_end_event_t& event );
 
 		// orange's client got a line from the host: the words after the link's kind. false when it isn't a
 		// valid one.
 		bool receive( std::int32_t count, const char* const* arguments );
-
-		// what it did so far, for p2sr_feature.
-		void describe( char* out, std::size_t size ) const;
 
 		// for development (p2sr_coop_spawn_test): a split-screen partner counts as remote and following, so
 		// a hidden test game shows the respawn and the drop.
@@ -258,6 +246,19 @@ namespace p2sr {
 		}
 
 	private:
+		// switched off, it still lets go of the partner.
+		bool hears( ) const noexcept override {
+			return true;
+		}
+
+		// hooks the server's player (PhysicsSimulate, PlayerRunCommand) and the client's prediction
+		// (PreEntityPacketReceived). false when something isn't found.
+		bool hook( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
+		           ConsoleCommandRegistry& commands );
+
+		// p2sr_coop_spawn_test 0|1.
+		static void test_command( const sdk::CCommand& command );
+
 		static void PhysicsSimulate( sdk::CBasePlayer* player );
 		static void PlayerRunCommand( sdk::CBasePlayer* player, sdk::CUserCmd* command, void* move_helper );
 		static void PreEntityPacketReceived( sdk::IPrediction* prediction, int acknowledged, int world_update,
@@ -302,11 +303,10 @@ namespace p2sr {
 		void hold_frame( float frame_time );
 		void end_hold( bool unpause );
 
-		// this client's role in words, for describe( ).
+		// this client's role in words, for detail( ).
 		const char* role_text( ) const noexcept;
 
-		std::atomic_bool m_enabled{ };
-		bool             m_test{ };
+		bool m_test{ };
 
 		// the game.
 		sdk::CGlobalVars*    m_globals{ };
@@ -337,7 +337,7 @@ namespace p2sr {
 		bool             m_following{ };
 		spawn_schedule_t m_schedule{ };
 
-		// what happened so far, for describe( ).
+		// what happened so far, for detail( ).
 		std::uint32_t m_respawns{ };
 		std::uint32_t m_schedules{ };
 		std::uint32_t m_holds{ };

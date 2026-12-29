@@ -2,8 +2,6 @@
 
 #include "console.h"
 
-#include <cstdio>
-
 namespace p2sr {
 
 	UgcDownloadGuard* UgcDownloadGuard::m_instance{ };
@@ -22,32 +20,29 @@ namespace p2sr {
 		return mode == ugc_guard_mode_t::dropped && enabled && !io_failure;
 	}
 
-	void ugc_guard_status( ugc_guard_mode_t mode, std::uint32_t dropped, char* out, std::size_t size ) noexcept {
-		if( !out || !size )
-			return;
+	std::string ugc_guard_status( ugc_guard_mode_t mode, std::uint32_t dropped ) {
+		if( mode == ugc_guard_mode_t::paused )
+			return "the game's own workshop sync is paused";
 
-		// the mode in words, or nothing while no hook is in.
-		switch( mode ) {
-		case ugc_guard_mode_t::paused:
-			std::snprintf( out, size, "the game's own workshop sync is paused" );
-			break;
-		case ugc_guard_mode_t::dropped:
-			std::snprintf( out, size, "fallback, %u finished downloads dropped unread", dropped );
-			break;
-		default:
-			out[ 0 ] = '\0';
-			break;
-		}
+		if( mode == ugc_guard_mode_t::dropped )
+			return "fallback, " + std::to_string( dropped ) + " finished downloads dropped unread";
+
+		// no hook is in.
+		return { };
+	}
+
+	UgcDownloadGuard::UgcDownloadGuard( )
+	    : Feature{ "ugc_download_guard",
+	               "the game doesn't download your subscribed workshop maps by itself while the client runs; the ones "
+	               "you pick still download" } {
+		goes_in( stage_t::first_frame );
 	}
 
 	UgcDownloadGuard::~UgcDownloadGuard( ) {
 		remove( );
 	}
 
-	bool UgcDownloadGuard::install( ) {
-		if( m_instance || installed( ) )
-			return false;
-
+	void UgcDownloadGuard::install( ) {
 		// the hooks find this object through m_instance, so that comes first.
 		m_dropped.store( 0, std::memory_order_relaxed );
 		m_paused_logged = false;
@@ -55,14 +50,14 @@ namespace p2sr {
 
 		// hold the workshop manager, when its update is found.
 		if( m_Update.install< &Update >( &sdk::CWorkshopManager::Update ) )
-			return true;
+			return;
 
 		// else Steam still fetches each file, but the game never reads one.
 		if( m_Steam_OnUGCDownload.install< &Steam_OnUGCDownload >( &sdk::CUGCFileRequest::Steam_OnUGCDownload ) )
-			return true;
+			return;
 
-		m_instance = nullptr;
-		return false;
+		fail( "neither the game's workshop update nor its download-finished handler was found on this build; workshop "
+		      "maps download and a big one can stop the game" );
 	}
 
 	void UgcDownloadGuard::remove( ) {
@@ -73,10 +68,14 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
+	std::string UgcDownloadGuard::detail( ) const {
+		return ugc_guard_status( mode( ), m_dropped.load( std::memory_order_relaxed ) );
+	}
+
 	void UgcDownloadGuard::Update( sdk::CWorkshopManager* manager ) {
 		// on hold: the queued requests wait, and Steam is asked for nothing.
 		UgcDownloadGuard* guard = m_instance;
-		if( guard && guard->m_enabled.load( std::memory_order_relaxed ) ) {
+		if( guard && guard->on( ) ) {
 			if( !guard->m_paused_logged ) {
 				console_detail( "[p2sr] ugc_download_guard: the game's own workshop sync is paused; only maps you "
 				                "pick are downloaded\n" );
@@ -91,10 +90,9 @@ namespace p2sr {
 
 	void UgcDownloadGuard::Steam_OnUGCDownload( sdk::CUGCFileRequest* request, const void* result, bool io_failure ) {
 		// a failed download makes the handler log its error, drop the request and read nothing.
-		UgcDownloadGuard* guard   = m_instance;
-		const bool        enabled = guard && guard->m_enabled.load( std::memory_order_relaxed );
+		UgcDownloadGuard* guard = m_instance;
 
-		if( guard && ugc_drop_finished( guard->mode( ), enabled, io_failure ) ) {
+		if( guard && ugc_drop_finished( guard->mode( ), guard->on( ), io_failure ) ) {
 			guard->m_dropped.fetch_add( 1, std::memory_order_relaxed );
 			console_detail( "[p2sr] ugc_download_guard: dropped a finished workshop download of the game's own unread; only maps "
 			                "you pick are downloaded\n" );

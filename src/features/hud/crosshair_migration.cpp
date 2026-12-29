@@ -235,7 +235,7 @@ namespace p2sr::crosshair {
 		// pixels. a window height H drew the stock crosshair stock × screen / H, so
 		// stock × 1080 / H; a picture its width, with the size mode × screen / H.
 		value_t pixels( const value_t* values, const picture_widths_t& widths ) {
-			const feature_info_t& row    = feature_info( feature_t::crosshair_pixels );
+			const feature_info_t& row    = feature_info( row_named( "crosshair_pixels" ) );
 			const double          height = values[ 1 ].m_number;
 			const std::string&    style  = values[ 3 ].m_text;
 

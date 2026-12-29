@@ -1,13 +1,24 @@
-#include "tests.h"
 #include "callback.h"
+#include "client.h"
+#include "components.h"
 #include "config.h"
 #include "detour.h"
 #include "dialogue_mute.h"
 #include "feature_table.h"
-#include "fixes.h"
-#include "visuals/help_text.h"
-#include "visuals/hold_fov.h"
+#include "fixes_test_support.h"
+#include "fps/flashlight_buckets.h"
+#include "fps/multicore.h"
+#include "fps/occlusion_skip.h"
+#include "fps/partner_view.h"
+#include "fps/projected_shadow_cache.h"
+#include "fps/queued_frames.h"
+#include "fps/shadow_depth_reuse.h"
+#include "fps/vgui_screen_shadow_skip.h"
+#include "fps/xinput_throttle.h"
 #include "json.h"
+#include "latency/frame_limiter.h"
+#include "latency/low_latency.h"
+#include "latency/mouse_reads.h"
 #include "loading/load_screen_delays.h"
 #include "loading/load_trace.h"
 #include "loading/load_uncap.h"
@@ -17,8 +28,11 @@
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
 #include "signature_patch.h"
+#include "tests.h"
+#include "visuals/help_text.h"
+#include "visuals/hold_fov.h"
+#include "visuals/splitscreen_fullscreen.h"
 #include "visuals/stock_cm_timer.h"
-#include "fixes_test_support.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -59,63 +73,60 @@ namespace p2sr::tests {
 			       holds( force ) && prologue >= Detour::min_prologue && prologue <= Detour::max_prologue;
 		}
 
-		// the fixes report nothing available before they installed, the way a
-		// Linux build (or a failed engine bridge) leaves them.
-		bool test_fixes_unavailable_before_install( ) {
-			Fixes fixes;
+		// outside the game nothing of it is found: no fix that patches it goes in, each says why, and what the client
+		// does with all of them, switching and taking them out, is safe.
+		bool test_fixes_off_outside_the_game( ) {
+			Client      client;
+			Components& components = client.components( );
+			components.install( stage_t::first_frame );
+			components.install( stage_t::display );
 
-			// no feature is available.
+			client.apply_enabled_state( );
+			client.get< ProjectedShadowCache >( ).invalidate_all( );
+			client.get< ShadowDepthReuse >( ).invalidate( );
+			client.get< PartnerView >( ).invalidate( );
+			client.get< SplitscreenFullscreen >( ).lay_out( );
+
+			bool passed = true;
+
 			for( std::size_t index = 0; index < feature_count( ); ++index ) {
-				if( fixes.available( static_cast< feature_t >( index ) ) )
-					return false;
+				const FeatureBase* const fix = components.feature( static_cast< feature_t >( index ) );
+
+				if( !fix || fix->stage( ) == stage_t::run || !fix->works( ) )
+					continue;
+
+				std::printf( "  %s goes in outside the game\n", fix->name( ) );
+				passed = false;
 			}
 
-			// display hooks that attach before the fixes install wait: nothing
-			// registers on them, and giving them back is safe.
-			TestDisplay display;
-			fixes.attach_display( &display );
-			fixes.release_display( );
-
-			if( display.listeners( ) != 0 || fixes.available( feature_t::partner_view_fps ) )
-				return false;
-
-			// applying any state to fixes that never installed is a safe no-op.
-			fixes.apply( default_features( ) );
-			fixes.invalidate_render_caches( );
-			char detail[ 64 ]{ 'x' };
-			fixes.describe( feature_t::frame_limiter, detail, sizeof( detail ) );
-
-			return !fixes.installed( ) && fixes.problem_count( ) == 0 && detail[ 0 ] == '\0';
+			components.remove( stage_t::display );
+			components.remove( stage_t::first_frame );
+			return passed && !client.errors( ).empty( );
 		}
 
-		// the p2boost performance rows the client keeps, in its order, then the rows added after them: all allowed in
-		// runs and in the performance group.
+		// the performance rows, which p2sr_performance switches: all allowed in runs, and no other row is in the group.
 		bool test_performance_rows( ) {
 			const feature_t rows[]{
-			    feature_t::frame_limiter, feature_t::shadow_cache, feature_t::multicore,
-			    feature_t::flashlight_flush, feature_t::xinput_throttle, feature_t::occlusion_skip,
-			    feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse, feature_t::partner_view_fps,
-			    feature_t::shadow_depth_fps, feature_t::frame_queue_depth, feature_t::load_screen_delays,
-			    feature_t::load_uncap, feature_t::low_latency, feature_t::raw_mouse_thread,
-			    feature_t::wake_workers };
+			    FrameLimiter::which( ), ProjectedShadowCache::which( ), Multicore::which( ),
+			    FlashlightBuckets::which( ), XInputThrottle::which( ), OcclusionSkip::which( ),
+			    VguiScreenShadowSkip::which( ), ShadowDepthReuse::which( ), PartnerView::which( ),
+			    ShadowDepthRate::which( ), QueuedFrames::which( ), LoadScreenDelays::which( ),
+			    LoadUncap::which( ), LowLatency::which( ), RawMouseThread::which( ),
+			    WakeWorkers::which( ) };
 
-			// no other row is in the group, and the old eleven stay in their places.
 			std::size_t count = 0;
 
 			for( std::size_t index = 0; index < feature_count( ); ++index ) {
-				if( feature_rows( )[ index ].m_group == feature_group_t::performance )
+				if( performance_row( static_cast< feature_t >( index ) ) )
 					++count;
 			}
 
 			for( const feature_t row : rows ) {
-				if( feature_info( row ).m_group != feature_group_t::performance ||
-				    feature_info( row ).m_run_status != run_status_t::allowed )
+				if( !performance_row( row ) || feature_info( row ).m_run_status != run_status_t::allowed )
 					return false;
 			}
 
-			return count == std::size( rows ) && static_cast< std::size_t >( feature_t::frame_queue_depth ) -
-			                                             static_cast< std::size_t >( feature_t::frame_limiter ) ==
-			                                         10;
+			return count == std::size( rows );
 		}
 
 		// what the stock timer's row told the client.
@@ -126,7 +137,7 @@ namespace p2sr::tests {
 
 		// keeps the stock timer row's value and counts the switches.
 		void apply_stock_timer( void* context, feature_t which, int value, bool ) {
-			if( which != feature_t::stock_cm_timer )
+			if( which != StockCmTimer::which( ) )
 				return;
 
 			auto& self   = *static_cast< timer_client_t* >( context );
@@ -189,10 +200,10 @@ namespace p2sr::tests {
 				return false;
 
 			// the row: off by default, a fix.
-			const auto  index = static_cast< std::size_t >( feature_t::stock_cm_timer );
-			const auto& row   = feature_info( feature_t::stock_cm_timer );
+			const auto  index = static_cast< std::size_t >( StockCmTimer::which( ) );
+			const auto& row   = feature_info( StockCmTimer::which( ) );
 			if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
-			    row.m_group != feature_group_t::client || !fixes_row( index ) || default_features( )[ index ] != 0 )
+			    row.m_group != feature_group_t::client || default_features( )[ index ] != 0 )
 				return false;
 
 			// drawn only when the game says yes and the row is on.
@@ -235,20 +246,17 @@ namespace p2sr::tests {
 			if( std::string{ after } != "name" + std::string( 76, ' ' ) + " - " + long_help + "\n" )
 				return false;
 
-			// the bytes come back; outside the game nothing installs.
-			HelpText fix;
-			return patch.remove( ) && std::memcmp( format, stock, sizeof( stock ) ) == 0 &&
-			       !fix.install( portal2_modules_t{ } );
+			// the bytes come back.
+			return patch.remove( ) && std::memcmp( format, stock, sizeof( stock ) ) == 0;
 		}
 
 		bool test_dialogue_mute_row( ) {
 			// off by default, allowed in runs, a fix, listed; its groups are srconfigs' six.
-			const auto& row = feature_info( feature_t::dialogue_mute );
+			const auto& row = feature_info( DialogueMute::which( ) );
 			return row.m_default == 0 && row.m_maximum == 1 && row.m_run_status == run_status_t::allowed &&
 			       row.m_group == feature_group_t::client &&
-			       fixes_row( static_cast< std::size_t >( feature_t::dialogue_mute ) ) &&
-			       settings::FeatureSettings::listed( feature_t::dialogue_mute ) &&
-			       dialogue_mute::mixgroup_count == 6 && std::strcmp( dialogue_mute::mixgroups[ 1 ], "gladosVO" ) == 0;
+			       settings::FeatureSettings::listed( DialogueMute::which( ) ) &&
+			       DialogueMute::mixgroup_count == 6 && std::strcmp( DialogueMute::mixgroups[ 1 ], "gladosVO" ) == 0;
 		}
 
 		// a marked load with the CM timer landing after level_start.
@@ -490,7 +498,7 @@ namespace p2sr::tests {
 		    { "fixes_wake_workers", test_wake_workers },
 		    { "fixes_load_screen_delays", test_load_screen_delays },
 		    { "queued_frames_signatures", test_queued_frames_signatures },
-		    { "fixes_unavailable_before_install", test_fixes_unavailable_before_install },
+		    { "fixes_off_outside_the_game", test_fixes_off_outside_the_game },
 		    { "fixes_performance_rows", test_performance_rows },
 		    { "fixes_stock_cm_timer", test_stock_cm_timer },
 		    { "fixes_help_text", test_help_text },

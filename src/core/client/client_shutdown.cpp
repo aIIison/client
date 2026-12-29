@@ -4,12 +4,14 @@
 #include "coop_part.h"
 #include "demos_part.h"
 #include "events.h"
+#include "game_modules.h"
 #include "game_part.h"
 #include "hud_part.h"
 #include "import_part.h"
 #include "loading_part.h"
 #include "menus_part.h"
 #include "mods_part.h"
+#include "os.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "tools_part.h"
@@ -105,10 +107,12 @@ namespace p2sr {
 		// the game options pages sit in Settings' navigation like the Mods page.
 		settings( ).m_game_options.remove( );
 
-		// the performance fixes hand mat_queue_mode back and take their patches out; no other feature depends on
-		// them.
-		m_components->remove( stage_t::first_frame );
-		game( ).m_fixes.remove( );
+		// the fixes take their patches out. after the game's own shutdown they are out already (GamePart::game_quits), and
+		// its modules may be gone: those aren't touched.
+		if( os::find_module( sdk::module_files::client ) ) {
+			m_components->remove( stage_t::display );
+			m_components->remove( stage_t::first_frame );
+		}
 
 		// the plugin block's call goes back; the engine loads no more plugins by now.
 		game( ).m_plugin_block.remove( );
