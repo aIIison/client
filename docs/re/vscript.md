@@ -48,7 +48,8 @@ destroyed and made again before the demo's file of the old level is closed, so a
   order they came in.
 
 **Confidence:** the Windows slots are observed. The Linux ones follow from the header's order and the way GCC lays out a
-vtable, and aren't read in a Linux file. `tests/test_script_inputs.cpp` declares the public classes and reaches each method
-through the client's slots, which checks the count on both compilers, but not that the Linux game has the same methods.
+vtable, and `tests/game/demo_stamps.ps1` got the texts of a level's load through them in the Linux game.
+`tests/test_script_inputs.cpp` declares the public classes and reaches each method through the client's slots, which checks
+the count on both compilers.
 When the machine isn't `Squirrel` by its slot 5, or a slot isn't in the module, nothing is hooked and the demo says that
 the scripts weren't observed.
