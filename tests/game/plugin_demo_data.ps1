@@ -49,73 +49,10 @@ $text = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'plugin_demo_data.cfg
 $arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 480 }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
-$run = Start-Job -ScriptBlock {
-    param($gameTest, $arguments)
-    & $gameTest @arguments 6>&1 | ForEach-Object { "$_" }
-    "game test exit $LASTEXITCODE"
-} -ArgumentList (Join-Path $repo 'scripts/game_test.ps1'), $arguments
+& (Join-Path $repo 'scripts/game_test.ps1') @arguments
 
-# "record" writes into the game folder: the test profile's, which goes when
-# the game closes. the profile is the one whose console.log names this run;
-# at each of the cfg's markers its demos are copied out, and pdd_quit,
-# signed as the game quits, as long as the profile is there.
+# game_test.ps1 keeps what `record` wrote here, once the game has closed.
 $copied = Join-Path $data 'recorded'
-New-Item -ItemType Directory -Force -Path $copied | Out-Null
-$deadline = (Get-Date).AddSeconds(470)
-$profiles = Join-Path ([IO.Path]::GetTempPath()) 'p2sr-test'
-$profile = $null
-$quitLength = -1
-while ((Get-Date) -lt $deadline -and $run.State -eq 'Running') {
-    Start-Sleep -Milliseconds 100
-    if (-not $profile) {
-        if (-not (Test-Path -LiteralPath $profiles)) { continue }
-        foreach ($folder in Get-ChildItem -LiteralPath $profiles -Directory -ErrorAction SilentlyContinue) {
-            $console = Join-Path $folder.FullName 'portal2/console.log'
-            if (
-                (Test-Path -LiteralPath $console) -and
-                    (Select-String -LiteralPath $console -SimpleMatch $leaf -Quiet -ErrorAction SilentlyContinue)
-            ) {
-                $profile = Join-Path $folder.FullName 'portal2'; break
-            }
-        }
-        continue
-    }
-    $console = Join-Path $profile 'console.log'
-    foreach (
-        $marker in @{
-            Name = 'pdd_copy_level'; Files = 'pdd_level*.dem'
-        }, @{
-            Name = 'pdd_copy_stop'; Files = 'pdd_stop.dem'
-        }, @{
-            Name = 'pdd_copy_load'; Files = 'pdd_load.dem'
-        }
-    ) {
-        $done = Join-Path $copied ($marker.Name + '.done')
-        if (
-            (Test-Path -LiteralPath $done) -or
-                -not (
-                    Select-String -LiteralPath $console -SimpleMatch "$($marker.Name) $leaf" -Quiet -ErrorAction SilentlyContinue
-                )
-        ) {
-            continue
-        }
-        Get-ChildItem -LiteralPath $profile -Filter $marker.Files | Copy-Item -Destination $copied
-        New-Item -ItemType File -Path $done | Out-Null
-    }
-    # the game writes the file to its end, then the client appends the
-    # signature as it quits: keep the newest whole copy.
-    $quit = Join-Path $profile 'pdd_quit.dem'
-    try {
-        $length = (Get-Item -LiteralPath $quit -ErrorAction Stop).Length
-        if ($length -ne $quitLength) {
-            Copy-Item -LiteralPath $quit -Destination $copied -ErrorAction Stop; $quitLength = $length
-        }
-    } catch { }
-}
-
-$output = Receive-Job -Job $run -Wait
-Remove-Job -Job $run
-$output | ForEach-Object { Write-Host $_ }
 
 $failed = $false
 # the cfg ends with "quit" rather than p2sr_pass, so the run reports no PASS:
