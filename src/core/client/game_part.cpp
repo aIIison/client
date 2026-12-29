@@ -64,11 +64,11 @@ namespace p2sr {
 		vulkan_layer( ).set_metrics( m_frame_metrics.get( ) );
 		m_render.set_present_timing( &m_fixes.present_timing( ) );
 
-		// a window's vsync.
-		const bool follows_vsync = m_client->events( ).add_listener< frame_event_t >(
-		    game_callback< &GamePart::follow_window_vsync >, m_client );
+		// the window's place, and its vsync.
+		const bool follows_window = m_client->events( ).add_listener< frame_event_t >(
+		    game_callback< &GamePart::follow_window >, m_client );
 
-		m_client->require( follows_vsync, "mat_vsync in a window is unavailable: no room for its frame listener" );
+		m_client->require( follows_window, "mat_vsync in a window is unavailable: no room for its frame listener" );
 
 		// world drawing: the bridge projects its shapes into these lines every frame and the UI draws them.
 		m_screen_lines.reset( new( std::nothrow ) ScreenLines{ } );

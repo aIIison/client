@@ -1,10 +1,15 @@
 #include "submit_rules.h"
 
+#include "board_key.h"
 #include "challenge_mode/cm_finish.h"
 #include "json.h"
 
 // the rules a run is held against before it goes to the boards, and reading what the boards say.
 namespace p2sr::board_submit {
+	bool runs_may_go_to( const std::string& base ) noexcept {
+		return submitting_approved || fake_board( base );
+	}
+
 	const char* refusal( const run_check_t& check ) noexcept {
 		// the player's choices.
 		if( !check.m_enabled )

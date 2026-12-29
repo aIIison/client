@@ -725,6 +725,12 @@ namespace p2sr::tests {
 			if constexpr( submitting_approved )
 				return true;
 
+			// no run is sent to the real boards, whatever else goes wrong.
+			for( const char* boards : { "https://preview.portal2.sr", "https://board.portal2.sr", "https://portal2.sr", "" } ) {
+				if( runs_may_go_to( boards ) )
+					return false;
+			}
+
 			rig_t rig{ "board_submit_hold" };
 
 			// files edited by hand: submitting on, a fake board, an account, and a run that is due.

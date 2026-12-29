@@ -1,6 +1,7 @@
 #include "raw_input.h"
 
 #include "library_functions_linux.h"
+#include "x11_types_linux.h"
 
 #include <cerrno>
 #include <cstdio>
@@ -86,16 +87,8 @@ namespace p2sr::os {
 			valuator_t** m_classes;  // of other kinds too: m_type says
 		};
 
-		// SDL2's public, stable ABI (SDL_syswm.h).
-		constexpr int           sdl_on_x11{ 2 };
+		// SDL_INIT_VIDEO.
 		constexpr std::uint32_t sdl_video{ 0x20 };
-
-		struct sdl_window_info_t {
-			std::uint8_t m_version[ 3 ]{ 2, 0, 0 };
-			int          m_system{ };
-			void*        m_display{ };
-			std::uint8_t m_rest[ 64 ]{ };
-		};
 
 		struct sdl_t {
 			void* ( *m_keyboard_focus )( );

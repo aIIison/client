@@ -4,7 +4,9 @@ The client can link the player's account on the Portal 2 boards, and submit a fi
 under it, the way SourceAutoRecord's auto-submit does. **Linking works. Submitting is held back** until the boards'
 verifiers approve the client: `submitting_approved` in `src/features/board_submit/submit_rules.h` is `false`, and while
 it is, nothing goes to `auto-submit`, no run is put into the queue and the queue's file isn't even read, whatever a
-settings file says. Only a scripted test with a fake board on this computer gets past it.
+settings file says. Only a scripted test with a fake board on this computer gets past it. The hold is in two places that
+don't depend on each other: the queue never opens, and `BoardSubmit::post` lets nothing about a run out to a real board,
+whoever asks for it. There is no setting, command or start option for it: only a new build can change it.
 
 ## Switching it on
 
