@@ -75,8 +75,16 @@ namespace p2sr::demos {
 		// what was found is out of date: a look will follow.
 		void ask( );
 
-		// looks at everything; what hasn't changed since the last time isn't read again. a worker's; stop ends it early.
-		void look( const content_places_t& places, const std::atomic_bool& stop );
+		// what a look has to read, in this order.
+		struct listing_t {
+			std::vector< std::string > m_archives;
+			file_list_t                m_files;
+		};
+
+		// looks at everything: lists it, then reads what has changed since the last time. a worker's; stop ends it early.
+		void      look( const content_places_t& places, const std::atomic_bool& stop );
+		listing_t list( const content_places_t& places );
+		void      read( const listing_t& listing, const std::atomic_bool& stop );
 
 		// what the last look has found so far. any thread; the worker waits meanwhile.
 		using visit_fn_t = void ( * )( void* context, const content_scan_t& scan );
@@ -105,13 +113,18 @@ namespace p2sr::demos {
 
 		static bool version_of( const std::string& path, version_t& version );
 
-		void open_scan( const content_places_t& places, const file_list_t& files, const std::vector< std::string >& archives,
-		                std::vector< unread_t > unread );
+		void open_scan( const content_places_t& places, const listing_t& listing, std::vector< unread_t > unread );
 		void set_finished( bool finished );
 
-		// one file, by its place in the scan.
-		void check_file( const std::string& path, std::size_t index );
-		void read_archive( const std::string& path, std::size_t index, std::size_t& room );
+		// false when another look was asked for since this one was: the scan isn't this one's any more. under the lock.
+		bool latest( ) const noexcept {
+			return m_looked + 1 == m_asked;
+		}
+
+		// one file, by its place in the scan. false when the scan isn't this look's any more.
+		bool check_file( const std::string& path, std::size_t index );
+		bool read_archive( const std::string& path, std::size_t index, std::size_t& room );
+		void read_all( const listing_t& listing, const std::atomic_bool& stop );
 
 		// the worker's: a whole path -> what was in it.
 		std::map< std::string, known_t< std::uint32_t > >    m_known_files;

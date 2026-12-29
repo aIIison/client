@@ -335,6 +335,7 @@ namespace p2sr::demos {
 		void write_scan( const content_scan_t& scan );
 		void start_scripts( );
 		void write_scripts( );
+		void lose_scripts( std::uint32_t count );
 
 		// demo_stamps_timer.cpp: the timer's entries.
 		void timer_entry( const char* event, const char* fields );
@@ -399,6 +400,7 @@ namespace p2sr::demos {
 		bool m_recording{ };
 		bool m_stamping{ };
 		bool m_ended{ };
+		bool m_opening{ };  // what the file starts with is being written
 
 		// a closed demo lacks something the player hasn't been told of (also the worker's word), and whether they were
 		// told of one in this recording.

@@ -30,6 +30,13 @@ namespace p2sr::tests {
 			return crc32( text.data( ), text.size( ) );
 		}
 
+		std::string crc_text_of( const std::string& path ) {
+			std::uint32_t crc{ };
+			file_crc32( path, crc );
+
+			return stamp::crc_text( crc );
+		}
+
 		// a game folder, the client's own data and a folder elsewhere, all of which the game looks in.
 		struct game_t {
 			game_t( ) {
@@ -45,9 +52,14 @@ namespace p2sr::tests {
 
 			// one look, as the worker does it.
 			demos::content_scan_t look( ) {
-				demos::content_scan_t scan;
 				m_files.ask( );
 				m_files.look( m_places, m_stop );
+
+				return scan( );
+			}
+
+			demos::content_scan_t scan( ) const {
+				demos::content_scan_t scan;
 				m_files.visit( &copy_scan, &scan );
 
 				return scan;
@@ -331,6 +343,52 @@ namespace p2sr::tests {
 			             { "archive portal2_dlc3/pak02_dir.vpk", "archive portal2_dlc3/pak01_dir.vpk" } );
 		}
 
+		// the mounts change after a look has listed everything: what it reads from there on goes nowhere, whether that is a
+		// VPK or a file, and the next look has what is mounted now.
+		bool overtaken_look( bool with_packs ) {
+			game_t            game;
+			const std::string first = game.m_game.file( "portal2_dlc3/pak01_dir.vpk" );
+			const std::string next  = game.m_game.file( "portal2_dlc3/pak02_dir.vpk" );
+
+			if( !write_packs( game ) || !put_file( game.m_game.file( "portal2/scripts/a.nut" ), "a" ) )
+				return false;
+
+			game.mount( game.m_game.file( "portal2" ) );
+
+			if( with_packs )
+				game.m_places.m_mounted.m_archives = { first, next };
+
+			game.m_files.ask( );
+			const demos::GameFiles::listing_t listing = game.m_files.list( game.m_places );
+			const bool                        listed  = !game.scan( ).m_files.empty( );
+
+			// the first pack goes.
+			game.m_places.m_mounted.m_archives = { next };
+			game.m_files.ask( );
+			game.m_files.read( listing, game.m_stop );
+
+			const demos::content_scan_t between = game.scan( );
+			const bool                  open    = result_is( between, "unfinished" ) && !game.m_files.finished( ) && between.m_files.empty( ) &&
+			                  between.m_archives.empty( ) &&
+			                  same( "between", unread_lines( between ), { "mounts of the game: not listed yet" } );
+
+			// the worker comes to the second one.
+			game.m_files.look( game.m_places, game.m_stop );
+			const demos::content_scan_t whole = game.scan( );
+
+			return listed && open && result_is( whole, "complete" ) &&
+			       same( "the packs now", archive_lines( whole ),
+			             { "portal2_dlc3/pak02_dir.vpk, 3, every entry is listed" } ) &&
+			       same( "the files now", file_lines( whole ),
+			             { "portal2/scripts/a.nut: " + stamp::crc_text( crc_of( "a" ) ),
+			               "portal2_dlc3/pak01_dir.vpk: " + crc_text_of( first ),
+			               "portal2_dlc3/pak02_dir.vpk: " + crc_text_of( next ) } );
+		}
+
+		bool test_overtaken_look( ) {
+			return overtaken_look( true ) && overtaken_look( false );
+		}
+
 		// a damaged directory, a file that is no VPK, and one that is mounted and gone. each is named, with what there is.
 		bool test_broken_archives( ) {
 			game_t      game;
@@ -442,13 +500,6 @@ namespace p2sr::tests {
 			file_blake3( path, hash );
 
 			return blake3_hex( hash );
-		}
-
-		std::string crc_text_of( const std::string& path ) {
-			std::uint32_t crc{ };
-			file_crc32( path, crc );
-
-			return stamp::crc_text( crc );
 		}
 
 		// the lines p2sr_demo_verify prints that start with one of these, without the tick.
@@ -577,6 +628,7 @@ namespace p2sr::tests {
 		    { "game files linked folders", test_linked_folders },
 		    { "game files unfinished look", test_unfinished_look },
 		    { "game files VPKs", test_archives },
+		    { "game files overtaken look", test_overtaken_look },
 		    { "game files broken VPKs", test_broken_archives },
 		    { "game files many VPK entries", test_many_entries },
 		    { "game files unknown mounts", test_unknown_mounts },

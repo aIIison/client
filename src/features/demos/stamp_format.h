@@ -109,7 +109,7 @@ namespace p2sr::demos::stamp {
 		// u8 count, then elements: more of the list just before.
 		message_content_hud_more = 0x33,
 
-		// moment_text( ): the next message is of that moment, from before the demo could take it.
+		// moment_text( ), u8 file_part_t: the next message is of that moment, from before the demo could take it.
 		message_held = 0x34,
 		// "level over" or "stopped": the demo has every message up to here but the dropped ones, and none comes after.
 		message_end = 0x35,
@@ -259,8 +259,16 @@ namespace p2sr::demos::stamp {
 		char         m_map[ 64 ];
 	};
 
+	// where a message that waited belongs: before the demo's file, to what is so as the file starts, or later in it.
+	enum class file_part_t : std::uint8_t {
+		before,
+		start,
+		later,
+		count
+	};
+
 	// the next message is of this moment, not of the demo's tick.
-	MessageWriter held( const moment_t& moment ) noexcept;
+	MessageWriter held( const moment_t& moment, file_part_t part ) noexcept;
 
 	// messages the demo should have and doesn't: how many (0: not known), of which stream ("timer"), why ("no room"), and
 	// the moments of the first and the last.

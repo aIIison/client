@@ -273,43 +273,36 @@ namespace p2sr::demos {
 	}
 
 	void GameFiles::look( const content_places_t& places, const std::atomic_bool& stop ) {
+		read( list( places ), stop );
+	}
+
+	GameFiles::listing_t GameFiles::list( const content_places_t& places ) {
 		// which files are there?
-		file_list_t             files;
+		listing_t               listing;
 		std::vector< unread_t > unread;
-		list_folders( places, files, unread );
+		list_folders( places, listing.m_files, unread );
 
 		if( !places.m_mounts_known )
 			unread.push_back( { stamp::content_mounts, "of the game", "the game didn't say what is mounted" } );
 
 		// and which VPKs? without the game's word, those of the folders.
-		std::vector< std::string > archives = places.m_mounted.m_archives;
+		listing.m_archives = places.m_mounted.m_archives;
 
-		for( const auto& [ name, path ] : files ) {
+		for( const auto& [ name, path ] : listing.m_files ) {
 			if( !places.m_mounts_known && ends_with( lowercase( name ), "_dir.vpk" ) )
-				archives.push_back( path );
+				listing.m_archives.push_back( path );
 		}
 
-		open_scan( places, files, archives, std::move( unread ) );
+		open_scan( places, listing, std::move( unread ) );
 
-		// the VPKs first: a directory is small, and says the most.
-		std::size_t room  = max_entries;
-		std::size_t index = 0;
+		return listing;
+	}
 
-		for( const std::string& archive : archives ) {
-			if( stop )
-				return;
+	void GameFiles::read( const listing_t& listing, const std::atomic_bool& stop ) {
+		read_all( listing, stop );
 
-			read_archive( archive, index++, room );
-		}
-
-		index = 0;
-
-		for( const auto& [ name, path ] : files ) {
-			if( stop )
-				return;
-
-			check_file( path, index++ );
-		}
+		if( stop )
+			return;
 
 		// a look that was asked for meanwhile is still to come.
 		const std::lock_guard lock{ m_mutex };
@@ -317,18 +310,39 @@ namespace p2sr::demos {
 		set_finished( m_looked == m_asked );
 	}
 
+	// ends early when another look was asked for: that one finds everything itself.
+	void GameFiles::read_all( const listing_t& listing, const std::atomic_bool& stop ) {
+		// the VPKs first: a directory is small, and says the most.
+		std::size_t room  = max_entries;
+		std::size_t index = 0;
+
+		for( const std::string& archive : listing.m_archives ) {
+			if( stop || !read_archive( archive, index++, room ) )
+				return;
+		}
+
+		index = 0;
+
+		for( const auto& [ name, path ] : listing.m_files ) {
+			if( stop || !check_file( path, index++ ) )
+				return;
+		}
+	}
+
 	// everything is open until it is read.
-	void GameFiles::open_scan( const content_places_t& places, const file_list_t& files,
-	                           const std::vector< std::string >& archives, std::vector< unread_t > unread ) {
+	void GameFiles::open_scan( const content_places_t& places, const listing_t& listing, std::vector< unread_t > unread ) {
 		const std::lock_guard lock{ m_mutex };
+
+		if( !latest( ) )
+			return;
 
 		m_scan          = { };
 		m_scan.m_unread = std::move( unread );
 
-		for( const auto& [ name, path ] : files )
+		for( const auto& [ name, path ] : listing.m_files )
 			m_scan.m_files.push_back( { name, 0, not_read_yet } );
 
-		for( const std::string& path : archives ) {
+		for( const std::string& path : listing.m_archives ) {
 			stamp::archive_t archive;
 			archive.m_name   = places.name( path );
 			archive.m_result = not_read_yet;
@@ -346,7 +360,7 @@ namespace p2sr::demos {
 		return !size_error && !time_error;
 	}
 
-	void GameFiles::check_file( const std::string& path, std::size_t index ) {
+	bool GameFiles::check_file( const std::string& path, std::size_t index ) {
 		version_t                 version;
 		const bool                versioned = version_of( path, version );
 		known_t< std::uint32_t >& known     = m_known_files[ path ];
@@ -358,8 +372,14 @@ namespace p2sr::demos {
 		}
 
 		const std::lock_guard lock{ m_mutex };
+
+		if( !latest( ) )
+			return false;
+
 		m_scan.m_files[ index ].m_crc     = known.m_content;
 		m_scan.m_files[ index ].m_problem = problem;
+
+		return true;
 	}
 
 	// -- the VPKs --
@@ -402,7 +422,7 @@ namespace p2sr::demos {
 		}
 	}
 
-	void GameFiles::read_archive( const std::string& path, std::size_t index, std::size_t& room ) {
+	bool GameFiles::read_archive( const std::string& path, std::size_t index, std::size_t& room ) {
 		version_t                    version;
 		const bool                   versioned = version_of( path, version );
 		known_t< stamp::archive_t >& known     = m_known_archives[ path ];
@@ -419,7 +439,13 @@ namespace p2sr::demos {
 		room -= archive.m_files.size( );
 
 		const std::lock_guard lock{ m_mutex };
+
+		if( !latest( ) )
+			return false;
+
 		archive.m_name             = m_scan.m_archives[ index ].m_name;
 		m_scan.m_archives[ index ] = std::move( archive );
+
+		return true;
 	}
 }

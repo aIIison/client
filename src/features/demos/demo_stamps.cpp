@@ -209,7 +209,7 @@ namespace p2sr::demos {
 		if( takes_data( ) && settle( ) && m_sources.m_sink->write( message.data( ), message.size( ) ) )
 			return true;
 
-		m_held.hold( stream, message, now( ) );
+		m_held.hold( stream, message, now( ), m_opening ? stamp::file_part_t::start : stamp::file_part_t::later );
 
 		return false;
 	}
@@ -245,6 +245,7 @@ namespace p2sr::demos {
 		m_recording     = true;
 		m_stamping      = true;
 		m_ended         = false;
+		m_opening       = true;
 		m_badge_written = false;
 		m_record.clear( );
 		m_seen.clear( );
@@ -282,6 +283,8 @@ namespace p2sr::demos {
 		// a file that opens during a load is told once its level is known.
 		if( m_in_level )
 			run_so_far( );
+
+		m_opening = false;
 
 		// from here on each change of a variable.
 		if( !continued )
