@@ -287,6 +287,9 @@ function Start-BackgroundGame {
         [switch]$SameDesktop,
         # the default now; still accepted so older callers keep working.
         [switch]$OwnDesktop,
+        # Windows: a run that measures the game keeps the priority a player's
+        # game has, instead of a lowered one.
+        [switch]$FullSpeed,
         # environment variables for the game alone (a test's own APPDATA): set
         # once Steam is up, so a Steam started here never gets them, and put
         # back as they were once the game has started.
@@ -324,7 +327,7 @@ function Start-BackgroundGame {
             $saved[$name] = [Environment]::GetEnvironmentVariable($name)
             [Environment]::SetEnvironmentVariable($name, $Environment[$name])
         }
-        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -ProfileFiles $ProfileFiles -HoldMouse:$HoldMouse -Mixer:$Mixer -FromMenu:$FromMenu -OwnDisplay:([bool]$Display)
+        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -FullSpeed:$FullSpeed -ProfileFiles $ProfileFiles -HoldMouse:$HoldMouse -Mixer:$Mixer -FromMenu:$FromMenu -OwnDisplay:([bool]$Display)
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
         $turn.ReleaseMutex()
@@ -333,7 +336,7 @@ function Start-BackgroundGame {
 }
 
 # Start-BackgroundGame's launch, once Steam is up and the game's environment is set.
-function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [string]$ProfileFiles = '', [switch]$HoldMouse, [switch]$OwnDisplay, [switch]$Mixer, [switch]$FromMenu) {
+function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [switch]$FullSpeed, [string]$ProfileFiles = '', [switch]$HoldMouse, [switch]$OwnDisplay, [switch]$Mixer, [switch]$FromMenu) {
     # the game's sockets (its server, client and HLTV ports) bind to the ip
     # ConVar's address, or to every address without one (engine
     # NET_OpenSocket). -ip sets it in NET_Init, before any socket opens (+ip
@@ -363,7 +366,7 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
         # for the stock game is portal2.exe with its own path as one extra,
         # ignored argument.
         $program = if ($Boot) { $Boot } else { Join-Path $GameRoot 'portal2.exe' }
-        $id = [GameLauncher]::Launch($GameRoot, $program, $Job, [string[]]$ArgumentList, (-not $SameDesktop), $ProfileFiles)
+        $id = [GameLauncher]::Launch($GameRoot, $program, $Job, [string[]]$ArgumentList, (-not $SameDesktop), $ProfileFiles, [bool]$FullSpeed)
         return [pscustomobject]@{ Id = $id; Root = $id; Profile = Join-Path (Get-TestProfileRoot $Job) 'portal2' }
     }
 

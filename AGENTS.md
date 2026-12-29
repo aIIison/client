@@ -92,7 +92,8 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 - **Windows and Linux.** No `#ifdef _WIN32` outside `src/os/`. No MSVC-only constructs outside
   `src/os/`. Calling conventions have MSVC's names on both (`os/abi.h`). Signatures are added for both OSes, or
   for one OS with a linked port issue labelled for the other.
-- **Performance.** Nothing on the per-frame path allocates, locks, touches disk or formats
+- **Performance.** The client is nowhere slower than the stock game, and nothing makes a frame hitch: either is a bug.
+  Nothing on the per-frame path allocates, locks, touches disk or formats
   strings that aren't shown. Disabled features cost nothing. PRs labelled `performance` include
   before/after `scripts/bench.ps1` numbers: one short bench session, and none for a fix the
   maintainer already vouches for. When a refactor that somebody asks for would be measurably slower, tell them before
@@ -160,7 +161,10 @@ their way.
   on a desktop of its own that is never shown, and end it if a window of it ever reaches the
   user's desktop or foreground; `ui_sandbox` captures use `--hidden` (implied by `--screenshot` and `--record`); `ui_sandbox --help` lists its flags, and an unknown flag errors out without a window.
   `-SameDesktop` is only for a check that truly needs exclusive fullscreen or an unfocused game.
+  A benchmark that measures less while hidden is the one exception: it may run in front.
   Anything new that starts a process or opens a window follows the same rule.
+- **Measure at full speed.** A run that measures frames passes `-FullSpeed` (`bench.ps1` and `latency_bench.ps1` do): a test
+  game's lowered priority costs it a third of its frame rate. Build and test nothing else meanwhile.
 - **Keep it lean.** Test just enough to show the change works: unit tests, plus one hidden game
   run per acceptance check. Rerun once only when a known flaky crash (#193) killed the run. No
   repeated run series, long benchmarks or investigations beyond the issue.

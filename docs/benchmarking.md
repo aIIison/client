@@ -7,11 +7,13 @@ numbers from before and after the change (plan section 3.1, style guide "Perform
 
 The script runs in Windows PowerShell 5.1 and in PowerShell 7 (`pwsh`, the only option on Linux).
 
-## It never gets in your way
+## It measures the game at its full speed
 The game starts through `scripts/lib/game_process.ps1`, the same helper `scripts/game_test.ps1`
 uses (see [testing.md](testing.md)):
-- **Windows:** `scripts/lib/game_launcher.cs` starts it muted, at lower CPU, GPU and memory
-  priority, on a desktop of its own that is never switched to (the default for every test game). Nothing
+- **Windows:** `scripts/lib/game_launcher.cs` starts it muted, at the priority a player's game has
+  (`-FullSpeed`), on a desktop of its own that is never switched to (the default for every test game).
+  Being hidden costs nothing: in split screen the same build drew 572 fps there and 553 in front of
+  everything (#2218, RTX 4070 SUPER). The lower priority that test games have does: 365 fps. Nothing
   on that desktop can appear, take focus or capture the cursor. There the game is the active
   window, which matters: an unfocused Source game throttles itself to about 18 fps, and Portal 2
   has no cvar to stop that. `game_test.ps1` instead runs the game on your desktop with its focus
@@ -34,9 +36,10 @@ uses (see [testing.md](testing.md)):
   folder inside that folder (`-p2sr_data`), so a benchmark never touches your run history and
   loads none of your mods.
 
-Because the game runs at lower priority next to whatever else you're doing, close heavy programs
-for numbers you'll publish. Both variants run under the same conditions, but noise widens the
-intervals.
+Close heavy programs, and build nothing meanwhile: they share the processor and the graphics card with
+the game. Every variant runs under the same conditions, but noise widens the intervals.
+
+A run of `scripts/game_test.ps1` that measures frames (`p2sr_trace`) needs `-FullSpeed` too.
 ## What it measures
 A **variant** is `name=command;command` or `name@target=command;command`. The target says which
 game runs:
@@ -100,17 +103,23 @@ until the console has printed the check's result, or give it those seconds, befo
 
 | Capture | OS | Sees | Columns |
 |---|---|---|---|
+| `counter` | Windows | any target, from outside the game | frame times only; CPU/GPU busy are `NaN` |
 | `presentmon` | Windows | any target, from outside the game | all, including CPU and GPU busy |
 | `mesa` | Linux | any target, from outside the game | frame times only; CPU/GPU busy are `NaN` |
 | `client` | both | client targets only: the client's frame log (`p2sr_trace`, `logs/frame_metrics.csv` in its user data) | frame times only; CPU/GPU busy are `NaN` |
-| `auto` (default) | | `mesa` on Linux, `presentmon` when PresentMon is found, else `client` | |
+| `auto` (default) | | `counter` on Windows, `mesa` on Linux | |
 
-The stock game has no client log, so a stock variant needs an outside capture: PresentMon on
+The stock game has no client log, so a stock variant needs an outside capture: the frame counter on
 Windows, Mesa's overlay layer on Linux. The client log works for client-only comparisons
 (`-Preset change`, feature switches). `p2sr_trace` is the engine bridge's command, so it works on Windows and Linux, with
 the performance fixes on, off (`p2sr_performance 0`) or unavailable. When a client build has no
 `p2sr_trace` (older builds, or the bridge never reached the console), `-Capture client` stops
 with a message instead of measuring nothing.
+
+### The frame counter (Windows)
+`scripts/lib/frame_times.py` reads the engine's own frame count (the client's `gpGlobals->framecount`) out of
+the game's memory, over and over, and writes down when it went up. It puts nothing into the game and needs
+only Python. It keeps one processor thread busy, so it needs one that the game doesn't use.
 
 ### Getting PresentMon (Windows)
 PresentMon is Intel's open-source frame-time tool (MIT). Download the console build,
@@ -123,7 +132,7 @@ PresentMon is Intel's open-source frame-time tool (MIT). Download the console bu
 PresentMon reads ETW events. That needs an elevated shell, or your account in the
 "Performance Log Users" group (sign out and back in after adding it). With `-vulkan`, DXVK's
 presents show up as `DXGI` / `Composed: Flip`, and PresentMon times them for the hidden window
-too.
+too. With NVIDIA's driver 621.24 it saw no frame of a game on a desktop of its own; `counter` does.
 
 ### Mesa's overlay layer (Linux)
 `VK_LAYER_MESA_overlay` comes with Mesa's Vulkan drivers and works with any driver, NVIDIA's too.
@@ -341,7 +350,7 @@ again, up to three times. The summary lists it.
   through `$env:P2SR_GAME_ROOT`.
 - `-LaunchOption`: extra game arguments (default `-vulkan`). The script always adds `-nosound`
   and the net console switches, and the launcher adds its own (windowed, `-novid`). p2boost's
-  `-high` is left out, so the game never competes with your own programs at a raised priority.
+  `-high` is left out: a player's game doesn't have it either.
 
 ## Differences from p2boost's bench.ps1
 - It launches through `p2sr` instead of loading a plugin. p2boost's `-Plugin` (copying a DLL into
@@ -349,9 +358,9 @@ again, up to three times. The summary lists it.
   the `baseline` target instead.
 - Targets, the per-capture relaunch for mixed targets, and the `overhead` and `change` presets
   are new.
-- The game is never brought to the front (`set-game-foreground.ps1` is gone). It runs hidden at
-  lower priority on a desktop of its own, through the shared launcher, where it is the active
-  window and doesn't throttle itself.
+- The game is never brought to the front (`set-game-foreground.ps1` is gone). It runs hidden on a
+  desktop of its own, through the shared launcher, where it is the active window and doesn't
+  throttle itself.
 - Server plugins that your configs load are unloaded before measuring.
 - `-ProfileSeconds` (an ETW CPU profile from p2boost's research scripts) isn't ported.
 - The summary line names the OS, the capture source, whether each capture had its own game, and

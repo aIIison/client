@@ -63,13 +63,15 @@ public static class GameLauncher {
 	// the player's desktop with its focus calls blocked, for the few checks
 	// that need that (a fullscreen Reset fails on a desktop of its own).
 	public static int Launch(string game, string boot, string job, string[] gameArgs, bool ownDesktop) {
-		return Launch(game, boot, job, gameArgs, ownDesktop, null);
+		return Launch(game, boot, job, gameArgs, ownDesktop, null, false);
 	}
 
 	// profileFiles: a folder of the test's own whose files are copied into
 	// the profile before the game starts. The profile is the game's first
 	// search path, so the game finds them as its own (an addons/*.vdf, #933).
-	public static int Launch(string game, string boot, string job, string[] gameArgs, bool ownDesktop, string profileFiles) {
+	// fullSpeed: a run that measures the game keeps the priority a player's
+	// game has. Lowered, it draws about a third fewer frames.
+	public static int Launch(string game, string boot, string job, string[] gameArgs, bool ownDesktop, string profileFiles, bool fullSpeed) {
 		game = Path.GetFullPath(game);
 		string profile = Path.Combine(Root, job, "portal2");
 		// never create a profile (and the folders above it) for something that isn't an install
@@ -106,7 +108,7 @@ public static class GameLauncher {
 		}
 		Process proc;
 		try {
-			proc = Child.Start(Path.GetFullPath(boot), commandLine, game, desktopName, out focusBlocked);
+			proc = Child.Start(Path.GetFullPath(boot), commandLine, game, desktopName, fullSpeed, out focusBlocked);
 		} catch {
 			Child.CloseDesktop(desktop);
 			throw;
@@ -120,8 +122,10 @@ public static class GameLauncher {
 			throw new InvalidOperationException("the test game's focus calls couldn't be blocked, so it was ended before it could show on your desktop; run again, or without -SameDesktop.");
 		}
 		new Thread(() => Audio.MuteWhenReady(proc)) { IsBackground = true }.Start();
-		Child.LowerMemoryPriority(proc);
-		new Thread(() => Child.LowerGpuPriority(proc)) { IsBackground = true }.Start();
+		if (!fullSpeed) {
+			Child.LowerMemoryPriority(proc);
+			new Thread(() => Child.LowerGpuPriority(proc)) { IsBackground = true }.Start();
+		}
 		new Thread(() => Child.UntagHelperUntilExit(proc, reason => Intrude(proc.Id, reason))) { IsBackground = true }.Start();
 		return proc.Id;
 	}
@@ -322,7 +326,7 @@ static class Child {
 		}
 		return false;
 	}
-	const int CREATE_NO_WINDOW = 0x08000000, CREATE_UNICODE_ENVIRONMENT = 0x400, BELOW_NORMAL_PRIORITY_CLASS = 0x4000;
+	const int CREATE_NO_WINDOW = 0x08000000, CREATE_UNICODE_ENVIRONMENT = 0x400, NORMAL_PRIORITY_CLASS = 0x20, BELOW_NORMAL_PRIORITY_CLASS = 0x4000;
 
 	[DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
 	static extern IntPtr CreateDesktopW(string name, IntPtr device, IntPtr mode, int flags, uint access, IntPtr attributes);
@@ -366,7 +370,7 @@ static class Child {
 
 	// desktop: null for the player's desktop with the focus calls blocked, or
 	// the name of a desktop from CreateDesktop, where nothing needs blocking.
-	public static Process Start(string exe, string args, string workingDir, string desktop, out bool focusBlocked) {
+	public static Process Start(string exe, string args, string workingDir, string desktop, bool fullSpeed, out bool focusBlocked) {
 		var si = new StartupInfo { cb = Marshal.SizeOf(typeof(StartupInfo)), desktop = desktop, flags = STARTF_USESHOWWINDOW, showWindow = SW_SHOWNOACTIVATE };
 		var env = new StringBuilder();
 		string dxvkLog = null;
@@ -384,7 +388,7 @@ static class Child {
 		IntPtr token = UnelevatedToken();
 		try {
 			ProcessInformation pi;
-			int flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | BELOW_NORMAL_PRIORITY_CLASS | (desktop == null ? NoFocus.DEBUG_ONLY_THIS_PROCESS : 0);
+			int flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | (fullSpeed ? NORMAL_PRIORITY_CLASS : BELOW_NORMAL_PRIORITY_CLASS) | (desktop == null ? NoFocus.DEBUG_ONLY_THIS_PROCESS : 0);
 			bool started = token != IntPtr.Zero
 				? CreateProcessAsUser(token, exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, flags, block, workingDir, ref si, out pi)
 				: CreateProcess(exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, flags, block, workingDir, ref si, out pi);

@@ -75,7 +75,8 @@ package the way a tester would.
      whose focus calls couldn't be blocked is ended before it runs. Either way the launcher
      ends the game at once if a window of it ever shows on the player's desktop or takes their
      foreground, and the run fails with the reason. It runs at below-normal CPU, GPU and memory
-     priority, and it is muted in the Windows mixer from its first sound. It also stays out of
+     priority (`-FullSpeed`, for a run that measures frames, leaves it at a player's), and it is
+     muted in the Windows mixer from its first sound. It also stays out of
      the way of other Source games: they would otherwise make each other reload their GPU
      resources whenever one of them creates its device. See `scripts/lib/game_launcher.cs`.
    - **Both:** the game's network sockets bind to 127.0.0.1 only (`-ip 127.0.0.1`, added by
