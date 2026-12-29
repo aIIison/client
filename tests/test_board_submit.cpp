@@ -103,6 +103,7 @@ namespace p2sr::tests {
 			std::string  m_profile{ "76561190000000001" };  // whose it is
 			std::int64_t m_pb{ };                           // their time in centiseconds; 0 for none
 			bool         m_down{ };                         // no connection
+			bool         m_blocked{ };                      // something in front of it says 403 to everybody
 			std::int32_t m_submit_code{ };                  // auto-submit answers with this error
 
 			// what it was sent.
@@ -131,6 +132,9 @@ namespace p2sr::tests {
 			m_agents.emplace_back( post.m_request.m_user_agent );
 			if( m_down )
 				return { };
+
+			if( m_blocked )
+				return answer( post, 403, "" );
 
 			// who is it?
 			const std::string            body{ static_cast< const char* >( post.m_body ), post.m_body_size };
@@ -694,13 +698,23 @@ namespace p2sr::tests {
 			if( !unreached || !rig.press( 0 ) || rig.m_submit.state( ) != link_state_t::unreached )
 				return false;
 
-			rig.m_board.m_down = false;
+			// something in front of them refuses everybody: that says nothing about the key.
+			rig.m_board.m_down    = false;
+			rig.m_board.m_blocked = true;
+			if( !rig.press( 0 ) || rig.m_submit.state( ) != link_state_t::unreached )
+				return false;
+
+			rig.m_board.m_blocked = false;
 			if( !rig.restart( ) || rig.m_submit.state( ) != link_state_t::linked || rig.m_pastes != 3 )
 				return false;
 
-			// unlinked, the key is gone from the disk.
-			return rig.press( 0 ) && rig.m_submit.state( ) == link_state_t::unlinked &&
-			       rig.file( BoardSubmit::account_file ).empty( ) && !rig.leaked( fake_key );
+			// unlinked, the key is gone from the disk, also when the client closes at once.
+			rig.m_submit.press( 0 );
+			rig.m_leaderboard.remove( );
+			rig.m_submit.remove( );
+
+			return rig.m_submit.state( ) == link_state_t::unlinked && rig.file( BoardSubmit::account_file ).empty( ) &&
+			       !rig.leaked( fake_key );
 		}
 
 		// -- submitting --
@@ -762,7 +776,7 @@ namespace p2sr::tests {
 
 			// a test that names the real boards has none, and no page to make a key on.
 			rig.m_config.set_text( rig.m_config.find( BoardSubmit::test_url_setting ), "https://preview.portal2.sr" );
-			if( !rig.restart( ) || rig.m_submit.open( ) || !rig.press( 0 ) || !rig.m_opened.empty( ) )
+			if( !rig.restart( ) || rig.m_submit.open( ) != submitting_approved || !rig.press( 0 ) || !rig.m_opened.empty( ) )
 				return false;
 
 			// a player's client opens the boards' own.
@@ -791,7 +805,7 @@ namespace p2sr::tests {
 
 			// on, it waits for its demo to be in place, then goes.
 			rig.m_submit.toggle( );
-			if( rig.finish( 565 ) || !same( rig.m_submit.finish_line( ), "Sending it to the boards" ) ||
+			if( rig.finish( 565 ) || !same( rig.m_submit.finish_line( ), "Sending it to portal2.sr" ) ||
 			    !same( rig.m_submit.history_label( map, 565 ), "sending" ) )
 				return false;
 
@@ -805,13 +819,13 @@ namespace p2sr::tests {
 			    value_of( sent, "demoFile" ) != read_text( rig.demo( ) ) || sent.back( ).m_file_name != "sp_a1_intro3_9-41.dem" )
 				return false;
 
-			if( !same( rig.m_submit.finish_line( ), "Submitted to the boards" ) ||
+			if( !same( rig.m_submit.finish_line( ), "Submitted to portal2.sr" ) ||
 			    !same( rig.m_submit.history_label( map, 565 ), "submitted" ) || rig.leaked( fake_key ) )
 				return false;
 
 			// the same time again isn't sent.
 			if( rig.finish( 565 ) || !rig.pass( 2 ) || rig.submits( ) != 1 ||
-			    !same( rig.m_submit.finish_line( ), "Not submitted: your time on the boards is as fast" ) )
+			    !same( rig.m_submit.finish_line( ), "Not submitted to portal2.sr: your time there is as fast" ) )
 				return false;
 
 			// nor is one the boards refuse tried again.

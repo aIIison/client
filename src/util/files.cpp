@@ -199,22 +199,19 @@ namespace p2sr {
 				return false;
 
 			// a secret isn't written before nobody else can read it.
-			if( how == write_t::secret ) {
-				constexpr fs::perms owner_only = fs::perms::owner_read | fs::perms::owner_write;
-
-				std::error_code error;
-				fs::permissions( temporary, owner_only, error );
-				if( error )
-					return false;
-			}
+			std::error_code open_to_others;
+			if( how == write_t::secret )
+				fs::permissions( temporary, fs::perms::owner_read | fs::perms::owner_write, open_to_others );
 
 			// write the text beside the file. a full disk may show only as it is closed.
-			file.write( text.data( ), static_cast< std::streamsize >( text.size( ) ) );
+			if( !open_to_others )
+				file.write( text.data( ), static_cast< std::streamsize >( text.size( ) ) );
+
 			file.close( );
 
 			// for a durable write it has to be on the disk before it gets the file's name.
 			const bool durable = how == write_t::durable;
-			const bool written = file && ( !durable || os::sync_file( temporary.u8string( ) ) );
+			const bool written = file && !open_to_others && ( !durable || os::sync_file( temporary.u8string( ) ) );
 
 			// put it in the file's place. one that didn't get there doesn't stay.
 			if( !written || !rename_over( temporary, target ) ) {

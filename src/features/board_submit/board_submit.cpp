@@ -93,6 +93,19 @@ namespace p2sr::board_submit {
 	void BoardSubmit::remove( ) {
 		listen( false );
 		m_installed = false;
+
+		std::uint32_t left{ };
+		{
+			const std::lock_guard lock{ m_mutex };
+			left = std::exchange( m_tasks, 0u );
+		}
+
+		// what the worker didn't get to any more: a key that was unlinked goes from the disk, and the queue stays true.
+		if( left & task::write_account )
+			write_account_file( m_account );
+
+		if( left & task::write_queue )
+			write_queue_file( );
 	}
 
 	bool BoardSubmit::enabled( ) const {
@@ -156,7 +169,7 @@ namespace p2sr::board_submit {
 
 		if( const char* why = refusal( check ) ) {
 			if( check.m_enabled )
-				std::snprintf( m_finish_line, sizeof( m_finish_line ), "Not submitted: %s", why );
+				std::snprintf( m_finish_line, sizeof( m_finish_line ), "Not submitted to portal2.sr: %s", why );
 
 			return why;
 		}
@@ -180,7 +193,7 @@ namespace p2sr::board_submit {
 
 		// the panel says so, and its answer later.
 		m_finish_id = queued.m_id;
-		copy_text( m_finish_line, "Sending it to the boards" );
+		copy_text( m_finish_line, "Sending it to portal2.sr" );
 		say( nullptr, ( run_text( queued ) + " queued" ).c_str( ) );
 		ask( task::write_queue );
 
@@ -363,26 +376,26 @@ namespace p2sr::board_submit {
 
 		switch( run.m_state ) {
 		case run_state_t::queued:
-			line = "The boards don't answer. The client tries again";
+			line = "portal2.sr doesn't answer. The client tries again";
 			break;
 
 		case run_state_t::submitted:
 			toast = "Submitted to the boards: " + name;
-			line  = "Submitted to the boards";
+			line  = "Submitted to portal2.sr";
 			break;
 
 		case run_state_t::not_pb:
-			line = "Not submitted: your time on the boards is as fast";
+			line = "Not submitted to portal2.sr: your time there is as fast";
 			break;
 
 		case run_state_t::rejected:
 			toast = "The boards didn't take " + name;
-			line  = "The boards didn't take it";
+			line  = "portal2.sr didn't take it";
 			break;
 
 		default:
 			toast = "Couldn't submit " + name + ": " + run.m_note;
-			line  = "It couldn't be submitted";
+			line  = "It couldn't be submitted to portal2.sr";
 			break;
 		}
 

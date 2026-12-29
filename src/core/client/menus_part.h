@@ -337,6 +337,7 @@ namespace p2sr {
 		Leaderboard               m_leaderboard;
 		boards::Boards            m_boards;
 		board_submit::BoardSubmit m_board_submit;
+		const char*               m_account_button{ "" };  // the account row's second one, also while it fades away
 
 		// the pause menu, its Session settings panel, and the takeover of the
 		// game's own that opens it.

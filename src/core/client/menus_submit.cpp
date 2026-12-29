@@ -23,11 +23,11 @@ namespace p2sr {
 	}
 
 	void MenusPart::install_submitting( ) {
-		const bool installed = m_client->feature_available( feature_t::leaderboards ) &&
-		                       m_board_submit.install( submit_sources( ) );
-		const bool rows = installed && add_account_row( ) && add_submit_row( );
+		if( !m_client->feature_available( feature_t::leaderboards ) )
+			return;
 
-		m_client->require( rows, "submitting runs unavailable: no boards, or its rows couldn't be added" );
+		const bool installed = m_board_submit.install( submit_sources( ) ) && add_account_row( ) && add_submit_row( );
+		m_client->require( installed, "the boards account's rows couldn't be added" );
 	}
 
 	BoardSubmit::sources_t MenusPart::submit_sources( ) {
@@ -95,14 +95,16 @@ namespace p2sr {
 	}
 
 	void MenusPart::submitting_changed( ) {
-		// the account's buttons. the second keeps a label while it fades away.
-		const char* second = m_board_submit.row( ).label( 1 );
+		// the second button keeps its label while it fades away.
+		if( m_board_submit.second_button( ) )
+			m_account_button = m_board_submit.row( ).label( 1 );
 
+		// the account's buttons as they are now.
 		settings::row_tool_t account{ };
 		account.m_setting      = board_submit::account_setting;
 		account.m_act          = menus_callback< &MenusPart::press_account >;
 		account.m_labels[ 0 ]  = m_board_submit.row( ).label( 0 );
-		account.m_labels[ 1 ]  = second[ 0 ] ? second : "Paste key";
+		account.m_labels[ 1 ]  = m_account_button;
 		account.m_second_shown = submit_callback< &BoardSubmit::second_button >;
 		account.m_note         = menus_callback< &MenusPart::account_note >;
 		m_client->settings( ).add_tool_row( account );
