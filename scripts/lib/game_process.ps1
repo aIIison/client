@@ -237,6 +237,8 @@ function Start-HiddenDisplay([string]$Compositor = '') {
     $composes = $null
     if ($Compositor) {
         $start = New-Object Diagnostics.ProcessStartInfo($Compositor)
+        # picom doesn't start without a backend named, since version 12. this one needs no graphics card.
+        if ((Split-Path -Leaf $Compositor) -eq 'picom') { '--backend', 'xrender' | ForEach-Object { $start.ArgumentList.Add($_) } }
         $start.Environment['DISPLAY'] = ":$number"
         $composes = [Diagnostics.Process]::Start($start)
     }
