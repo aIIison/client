@@ -146,10 +146,6 @@ namespace p2sr {
 	void SettingsPart::apply_row( feature_t which, int value, bool chosen ) {
 		const auto row = static_cast< std::size_t >( which );
 
-		// some rows are what this run loaded: their setting waits for the next start.
-		if( settings::start_only( which ) && m_client->started( ) )
-			return;
-
 		m_client->features( )[ row ] = value;
 
 		// a performance row set by hand ends what switching them all off remembered.

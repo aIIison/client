@@ -3,7 +3,6 @@
 #include "d3d9_util.h"
 #include "frame_metrics.h"
 #include "game_modules.h"
-#include "linux_build.h"
 #include "portal2_context.h"
 #include "ui_backend.h"
 #include "user_data.h"
@@ -115,15 +114,8 @@ namespace p2sr {
 	void RenderHook::release_device( ) {
 		// no device is looked for any more, and Present and Reset go straight through.
 		m_stop.store( true, std::memory_order_relaxed );
-		IDirect3DDevice9* const device = m_device.exchange( nullptr, std::memory_order_acq_rel );
+		m_device.store( nullptr, std::memory_order_release );
 		m_scene_backdrop.set_device( nullptr );
-
-		// on Windows the device stays until the process ends, as after a level: the game's old DXVK crashes when it ends
-		// a device whose pipelines are still being built (docs/re/renderer.md). the first attempt to attach has made
-		// sure that DXVK stays loaded.
-		const bool tried = m_attached.load( std::memory_order_relaxed ) || m_attach_failed.load( std::memory_order_relaxed );
-		if( !os::linux_build && device && tried )
-			device->AddRef( );
 
 		if( UiBackend::alive( ) )
 			UiBackend::instance( ).release_device( );

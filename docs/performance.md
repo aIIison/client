@@ -47,8 +47,8 @@ table). Players switch them on the *Settings → Performance* page (#1706), but 
 limiter* and *Low latency*, which are in *Settings → Video → Frame rate & latency*. *Speed* has
 *Faster rendering*, which switches `shadow_cache`, `multicore`, `flashlight_flush`,
 `occlusion_skip`, `vgui_shadow_skip` and `shadow_depth_reuse` together, *Faster loads*, which
-switches `load_screen_delays`, `load_uncap` and `wake_workers` together, *Mouse on its own thread* and
-*Newer DXVK*; its *Advanced* row unfolds the shadow and partner view rates, the render queue depth and
+switches `load_screen_delays`, `load_uncap` and `wake_workers` together, and *Mouse on its own
+thread*; its *Advanced* row unfolds the shadow and partner view rates, the render queue depth and
 *Fewer controller probes*. *Game fixes* has the rest. A group's row is on while
 any of its rows is; each row keeps its own setting and `p2sr_feature` switch. A row whose fix
 didn't install is greyed with the reason (#263); a group's row only when none of its rows
@@ -89,7 +89,6 @@ Performance and Video row, on the numbers already taken (no new runs):
 | Faster rendering (six rows) | on | +3% to +11% fps each in the lit lobby, the picture unchanged |
 | Shadow depth refresh rate (`shadow_depth_fps`) | 120 | +10% fps in the split-screen lobby; a moving caster's shadow is at most about 8 ms old |
 | Partner view rate (`partner_view_fps`) | 120 | 270 → 400 fps with remote view; only the partner's picture is capped |
-| Newer DXVK (`newer_dxvk`) | on | 2.03x fps in CPU-bound scenes, unchanged elsewhere; 3.2.1 lost to 3.0.2 (#1183) |
 | Mouse on its own thread (`raw_mouse_thread`) | on (unchanged) | the maintainer's call: no cost and identical input on any mouse, and it removes the frame rate drop of 4000/8000 Hz mice. On Linux 8000 reports a second cost the main thread 2.5 ms/s instead of 14.8 ([re/raw_mouse.md](re/raw_mouse.md)) |
 | Fewer controller probes (`xinput_throttle`) | on | +10.7% fps without a controller; a new one is found within a second |
 | Faster loads (`load_screen_delays`, `load_uncap`, `wake_workers`) | on | CM restart 5.8 → 0.6 s, same ticks; lifting the cap confirmed by the maintainer; on Linux another 0.5 to 0.7 s less per load, same ticks |
@@ -159,7 +158,7 @@ The comparison p2boost made (above) needs a normal, visible start and is still t
 
 ## Performance changes
 
-### Newer DXVK (`newer_dxvk`)
+### The client's DXVK
 
 **Problem.** Portal 2 ships a DXVK of 2021 (1.9.1) whose per-draw translation cost
 dominates CPU-bound scenes. GPU utilization stays low while the CPU feeds
@@ -174,16 +173,13 @@ there (#383). `scripts/lib/dxvk.ps1` downloads the pinned release, checks the
 archive's and the DLL's hashes, and `scripts/install.ps1` and `scripts/package.ps1`
 copy it into the client folder with DXVK's license; it is never committed.
 
-The row is on by default (#424), allowed in runs (#720), and in *Settings → Performance →
-Speed* as *Newer DXVK*. It applies at the next start: the core reads it
-while `p2sr.exe` starts it, before `launcher.dll`, and loads
-`<client>/dxvk/dxvk_d3d9.dll` by full path. `shaderapivk.dll` imports
+The game always draws through it (#2173); it is allowed in runs (#720). Until 0.1.0-beta.18 a
+row of Settings could switch it off. While `p2sr.exe` starts the core, before `launcher.dll`,
+the core loads `<client>/dxvk/dxvk_d3d9.dll` by full path. `shaderapivk.dll` imports
 `dxvk_d3d9.dll` by bare name, so when the engine loads it later the Windows
 loader binds that import to the module already loaded under that name and
 never opens `bin\dxvk_d3d9.dll` ([re/renderer.md](re/renderer.md#loading-a-different-dxvk-without-touching-the-game-folder)).
-From then on the row says whether this run renders through it (what the run
-badge reads), and the setting says what the next start loads; switching it in
-a session changes only the setting. If the file is missing or the loader
+If the file is missing or the loader
 refuses it, the game loads its own DXVK as usual and `p2sr_status` says why
 under `issues:`. A game that doesn't end up on the `-vulkan` renderer (the boot
 step always adds `-vulkan`, but `-noshaderapi` or gamepad UI mode with `-dx9`
@@ -1022,6 +1018,6 @@ save 1–2%.
   shares them with the display adjustments (#497).
 - `src/core/client.cpp` and `client_status.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).
 - `src/boot/bundled_dxvk.*`, `GamePart::install_bundled_dxvk` (`game_display.cpp`) and
-  `scripts/lib/dxvk.ps1`: `newer_dxvk`.
+  `scripts/lib/dxvk.ps1`: the client's DXVK.
 - `tests/test_fixes.cpp`, `tests/test_fps_fixes.cpp` and `tests/test_frame_limiter.cpp`: p2boost's tests for the
   exact algorithms and the signature shapes.

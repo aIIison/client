@@ -61,16 +61,6 @@ namespace p2sr::tests {
 			            "{ \"checked_at\": " + std::to_string( unix_time( ) ) + " }\n" );
 		}
 
-		// whether a client started without install problems. Newer DXVK is on
-		// by default, and next to the tests there is no bundled DXVK:
-		// that one problem is expected.
-		bool clean_start( const std::vector< std::string >& errors ) {
-			return std::all_of( errors.begin( ), errors.end( ), []( const std::string& error ) {
-				return error.rfind( "newer_dxvk: ", 0 ) == 0 &&
-				       error.find( boot::bundled_dxvk_file ) != std::string::npos;
-			} );
-		}
-
 		// the toasts that wait for the UI, which a test never draws.
 		std::ptrdiff_t waiting_toasts( ) {
 			const auto commands = UiBackend::instance( ).queued_commands( );
@@ -89,7 +79,7 @@ namespace p2sr::tests {
 			const std::string folder = ( root / "data" ).u8string( );
 			skip_trigger_update( folder );
 			const std::ptrdiff_t toasts = waiting_toasts( );
-			const bool           passed = fresh->startup( { folder.c_str( ), false, false } ) && clean_start( fresh->errors( ) ) &&
+			const bool           passed = fresh->startup( { folder.c_str( ), false, false } ) && fresh->errors( ).empty( ) &&
 			                    fs::is_directory( root / "data" ) && waiting_toasts( ) == toasts;
 
 			// a started client has a store session.
@@ -257,59 +247,13 @@ namespace p2sr::tests {
 			       refused.find( "frame_limiter is unavailable" ) != std::string::npos;
 		}
 
-		// newer_dxvk: next to the tests there is no bundled DXVK, so the row stays off and switchable, p2sr_status says
-		// why, and the badge stays legal. switching it later only changes the next start.
-		bool test_client_newer_dxvk( ) {
-			// a saved config with the row on.
+		// a client folder without its DXVK: loading it fails and says which file.
+		bool test_client_without_dxvk( ) {
 			const TempFolder temp{ "client_dxvk" };
-			write_file( temp.file( config_file_name ), "version = 2\nfeature_newer_dxvk = 1\n" );
+			std::string      problem;
 
-			// loading the bundled DXVK fails and says which file.
-			std::string problem;
-
-			if( boot::load_bundled_dxvk( temp.path( ), problem ) ||
-			    problem.find( boot::bundled_dxvk_file ) == std::string::npos )
-				return false;
-
-			// the Client's end finishes the file write.
-			{
-				Client client;
-
-				if( !client.startup( { temp.path( ), false, false } ) ||
-				    !settings::FeatureSettings::listed( feature_t::newer_dxvk ) )
-					return false;
-
-				// modpacks count only while one is mounted: only newer_dxvk counts here.
-				if( client.feature( feature_t::newer_dxvk ) != 0 ||
-				    !client.feature_available( feature_t::newer_dxvk ) ||
-				    client.run_status( ) != run_status_t::allowed )
-					return false;
-
-				std::string status;
-				client.print_status( &collect_line, &status );
-
-				if( status.find( std::string{ "newer_dxvk: " } + boot::bundled_dxvk_file +
-				                 " is missing from the client folder" ) == std::string::npos ||
-				    status.find( "the game's own DXVK runs" ) == std::string::npos )
-					return false;
-
-				// the setting follows, the row doesn't.
-				const setting_id_t setting = client.config( ).find( "feature_newer_dxvk" );
-				if( !client.set_feature( feature_t::newer_dxvk, 0 ) || client.config( ).toggle( setting ) ||
-				    client.feature( feature_t::newer_dxvk ) != 0 )
-					return false;
-
-				if( !client.config( ).set_toggle( setting, true ) || client.feature( feature_t::newer_dxvk ) != 0 ||
-				    client.run_status( ) != run_status_t::allowed || !client.config( ).save( ) )
-					return false;
-
-				client.shutdown( );
-			}
-
-			// on is the default, so the saved file leaves it out.
-			const std::string text = read_text( temp.file( settings_file_name ) );
-			return text.find( "version = 3\n" ) != std::string::npos &&
-			       text.find( "feature_newer_dxvk" ) == std::string::npos;
+			return !boot::load_bundled_dxvk( temp.path( ), problem ) &&
+			       problem.find( boot::bundled_dxvk_file ) != std::string::npos;
 		}
 
 		// the client's chat has no row; a saved file that still has the old switch off loads, and the chat is the
@@ -379,14 +323,15 @@ namespace p2sr::tests {
 		}
 
 		// Settings lists player choices only: what the client keeps for itself and the boards' address are off the list
-		// under their new names, and Newer DXVK is on by default.
+		// under their new names.
 		bool test_client_settings_rows( ) {
 			const TempFolder temp{ "client_settings_rows" };
 			skip_trigger_update( temp.path( ) );
 
 			// a removed row's saved value loads without a problem and
-			// is kept in the file, unread.
-			write_file( temp.file( config_file_name ), "version = 2\nfeature_load_progress_fps = 4\n" );
+			// is kept in the file, unread; a retired one leaves it.
+			write_file( temp.file( config_file_name ),
+			            "version = 2\nfeature_load_progress_fps = 4\nfeature_newer_dxvk = 0\n" );
 
 			// on the heap, so the end of the Client lands its last write.
 			auto    client_owner = std::make_unique< Client >( );
@@ -398,7 +343,7 @@ namespace p2sr::tests {
 			bool          rows   = true;
 
 			for( const char* removed : { "menu_last_chamber", "practice_last_map", "leaderboard_steam_id",
-			                             "leaderboard_base_url", "feature_load_progress_fps" } )
+			                             "leaderboard_base_url", "feature_load_progress_fps", "feature_newer_dxvk" } )
 				rows = rows && config.find( removed ) == invalid_setting;
 
 			std::string status;
@@ -416,17 +361,13 @@ namespace p2sr::tests {
 				}
 			}
 
-			const setting_id_t    dxvk_id = config.find( "feature_newer_dxvk" );
-			const setting_info_t* dxvk    = config.info( dxvk_id );
-
-			const bool on = default_features( )[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] == 1 && dxvk &&
-			                dxvk->m_default == 1.0 && config.toggle( dxvk_id );
+			rows = rows && client.errors( ).empty( );
 			client.shutdown( );
 			client_owner.reset( );
-			const bool kept = read_text( temp.file( settings_file_name ) ).find( "feature_load_progress_fps = 4" ) !=
-			                  std::string::npos;
+			const std::string saved = read_text( temp.file( settings_file_name ) );
 
-			return rows && on && kept;
+			return rows && saved.find( "feature_load_progress_fps = 4" ) != std::string::npos &&
+			       saved.find( "newer_dxvk" ) == std::string::npos;
 		}
 
 		// the Client saves the settings: a change is written at the
@@ -577,7 +518,7 @@ namespace p2sr::tests {
 			// the client starts with the run features active.
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) || !clean_start( client.errors( ) ) )
+			if( !client.startup( { temp.path( ), false, false } ) || !client.errors( ).empty( ) )
 				return false;
 
 			for( const feature_t which : { feature_t::cm_timer, feature_t::triggers, feature_t::hud,
@@ -1381,7 +1322,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "client_lifecycle", test_client_lifecycle },
 		    { "client_feature_command", test_client_feature_command },
-		    { "client_newer_dxvk", test_client_newer_dxvk },
+		    { "client_without_dxvk", test_client_without_dxvk },
 		    { "client_chat_always", test_client_chat_always },
 		    { "client_invoked_tools_no_row", test_client_invoked_tools_no_row },
 		    { "client_settings_rows", test_client_settings_rows },

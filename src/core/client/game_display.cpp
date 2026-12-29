@@ -38,12 +38,7 @@ namespace p2sr {
 		void place_layer_under_dxvk( ) {
 			const std::uintptr_t dxvk = os::find_module( os::dxvk_module_name );
 
-			if( !dxvk ) {
-				leave_layer_out( "in a game run as administrator the client's Vulkan layer needs Newer DXVK on" );
-				return;
-			}
-
-			if( !vulkan_layer( ).place_under( dxvk ) )
+			if( !dxvk || !vulkan_layer( ).place_under( dxvk ) )
 				leave_layer_out(
 				    "the client's Vulkan layer couldn't be put under DXVK in a game run as administrator" );
 		}
@@ -150,19 +145,13 @@ namespace p2sr {
 
 	// -- the bundled DXVK --
 
-	// it loads now or not at all: the engine, and the game's own DXVK with it, loads after the client starts. the
-	// row stays switchable, and a failure leaves the game's own DXVK and says why in p2sr_status.
+	// it loads now or not at all: the engine, and the game's own DXVK with it, loads after the client starts. without
+	// ours the game draws through its own, and p2sr_status says why.
 	void GamePart::install_bundled_dxvk( ) {
-		int&        row = m_client->features( )[ static_cast< std::size_t >( feature_t::newer_dxvk ) ];
 		std::string problem;
+		const bool  loaded = boot::load_bundled_dxvk( Client::core_folder( ), problem );
 
-		// from here the row says whether this run renders through it, which the run badge reads; its setting says
-		// what the next start loads.
-		row = row && boot::load_bundled_dxvk( Client::core_folder( ), problem ) ? 1 : 0;
-
-		m_client->require( feature_t::newer_dxvk, true, "" );
-
-		m_client->require( problem.empty( ), ( "newer_dxvk: " + problem + "; the game's own DXVK runs" ).c_str( ) );
+		m_client->require( loaded, ( "the game draws through its own, slower DXVK: " + problem ).c_str( ) );
 	}
 
 	// -- the client's Vulkan layer --

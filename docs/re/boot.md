@@ -205,10 +205,8 @@ process ends (`docs/map.md`, "When the game ends").
 The window's close button ends the same way: `engine.dll`'s window procedure (`0x101fd720`, Windows, found
 with REA through the references to `"quit\n"`) runs the game's own `quit` on `WM_SYSCOMMAND` with `SC_CLOSE`.
 
-DXVK has to stay loaded until the process ends. The game unloads it when it shuts down, but on Windows its device
-stays, with DXVK's threads ([renderer.md](renderer.md#quitting-who-ends-the-device)). So the UI holds a reference on that
-module (`D3d9RenderInterface::set_device`); without it, a game that never loaded a map unloaded DXVK under the client's
-own call and crashed as it stopped.
+DXVK stays loaded until the process ends: the client loaded it first and never frees it (`boot::load_bundled_dxvk`), so
+its threads outlive the game's own unloading of it.
 
 Hidden split screen run, `mp_coop_tbeam_polarity3`:
 

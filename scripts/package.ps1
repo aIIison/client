@@ -67,7 +67,7 @@ if (Test-Path -LiteralPath $player) {
     Copy-Item -LiteralPath $player -Destination $stage -Force
     Copy-BundledStartupFilm -Repository $repo -ClientFolder $stage
 }
-# the newer DXVK the Newer DXVK setting loads (#383), with its license.
+# the DXVK the client draws through (#383), with its license.
 Copy-BundledDxvk -Repository $repo -ClientFolder $stage
 # the approved Vault and Container Ride saves the Fullgame screen starts from (#398).
 Copy-BundledRunSaves -Repository $repo -ClientFolder $stage
