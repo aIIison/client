@@ -20,6 +20,7 @@ for Windows and Linux, each with a note in [re/fixes.md](re/fixes.md). Its
 
 - [How the client applies the fixes](#how-the-client-applies-the-fixes)
 - [Measuring performance](#measuring-performance)
+  - [Linux on a Radeon RX 7600](#linux-on-a-radeon-rx-7600)
 - [Performance changes](#performance-changes)
 - [Loads](#loads)
 - [Investigated and rejected](#investigated-and-rejected)
@@ -152,8 +153,7 @@ performance comparison yet:
   never gets in the player's way. That caps the copy at about 19 FPS whatever the fixes do.
 - There was one run per side, not interleaved rounds.
 
-The comparison p2boost made (above) needs a normal, visible start and is still to do.
-
+Repeating p2boost's Windows comparison needs a normal, visible start.
 
 ### Linux on a Radeon RX 7600
 
@@ -182,9 +182,32 @@ Stock had the higher 1% low in the last three rounds ([#2218](https://github.com
 The lobby used `ss_map` on both sides. By default the client fills the screen with the controlled
 robot's view, so the lobby comparison includes a change in what the game draws.
 
+With both views visible (`ss_fullscreen_active 0`), a separate five-round run in one
+game gave 251.1 FPS with the HUD off and 252.0 with it on (+0.4% ± 4.0%). The 1% lows
+were 120.0 and 118.5 FPS and the worst frames 15.71 and 18.93 ms. The partner view
+was capped at 120 FPS. This run had no paired stock captures.
+
 The `change` preset ran two rounds with the same build on both sides as a control. With the
 HUD active on `sp_a3_jump_intro`, the four captures averaged 918.7 FPS, with a mean 1% low
 of 398.2 FPS and a longest frame of 19.88 ms. This separate run cannot isolate the HUD's cost.
+
+**In the world.** Five-second traces with one overlay at a time in `sp_a3_crazy_box`.
+The demo-backed traces needed a second session with access to the board. The recorded
+partner was waiting at the start of a different level, `mp_coop_doors`.
+
+| Drawing | Average FPS | 1% low FPS | Longest frame (ms) |
+|---|---:|---:|---:|
+| None | 393.2 | 213.1 | 6.00 |
+| World record ghost | 390.6 | 222.3 | 9.68 |
+| Route line | 389.5 | 240.8 | 5.65 |
+| Triggers | 394.8 | 248.6 | 5.55 |
+| Viewsnaps | 385.0 | 230.6 | 6.76 |
+| Recorded partner | 794.8 | 437.4 | 5.88 |
+
+**Mouse input.** In `tests/game/mouse_cost.ps1`, moving input to its own thread cut
+the added main-thread cost from 2.64 to 0.24 ms/s at 1,000 reports/s, 8.28 to 0.97 at
+4,000 and 14.64 to 1.78 at 8,000. The synthetic feed's counts matched in every case
+except both 8,000/s trials with the thread off ([#2225](https://github.com/aIIison/client/issues/2225)).
 
 **Menus.** One pass of `tests/game/menu_frames.cfg` at 640×360, uncapped with vsync off.
 Each row covers a separate trace of about five seconds. The last column is the single longest
@@ -197,16 +220,23 @@ game frame in that trace. The level, pause menu and HUD editor use `sp_a1_intro3
 | Scrolling chapters | 2,343 | 1,176 | 5.71 |
 | Workshop | 2,598 | 1,810 | 1.22 |
 | Settings | 1,220 | 982 | 4.00 |
-| Dragging a slider at 1,000 moves/s | 1,065 | 137 | 292.14 |
+| First press and drag in Settings, 1,000 moves/s | 1,065 | 137 | 292.14 |
 | Changing Settings pages | 1,405 | 134 | 24.49 |
 | In the level | 1,402 | 647 | 2.16 |
 | Pause menu | 1,421 | 977 | 1.86 |
 | HUD editor | 1,234 | 605 | 2.22 |
 
-The boot screen lasted 8.005 s without the startup film. The first slider press took one
-292 ms frame before the first drag movement. A fresh game reproduced the delay at
-283.70 ms ([#2215](https://github.com/aIIison/client/issues/2215)). The six page changes each
-had a frame between 13.89 and 24.49 ms.
+The first press landed on the View heading at (290, 336). The 292 ms frame came before
+the pointer moved. A fresh game reproduced the delay at 283.70 ms
+([#2215](https://github.com/aIIison/client/issues/2215)). Each of the six Settings page
+changes had a frame between 13.89 and 24.49 ms ([#2223](https://github.com/aIIison/client/issues/2223)).
+
+**Starting and saving.** The boot screen lasted 8.005 s with the startup film skipped.
+Restarting with instant savestates took 9.2 s from click to map. In a separate trace on
+`sp_a1_intro3`, saving a 407 MB instant state took a 300.66 ms frame and restoring it
+took a 97.99 ms frame (96 ms in the load log). The frame with the engine's ordinary
+`save` command took 10.99 ms. That measures the interruption to play, not when the file
+finished writing.
 
 ## Performance changes
 

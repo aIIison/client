@@ -130,7 +130,8 @@ too.
 The game is 32-bit, so its 32-bit build has to be there: `mesa-vulkan-drivers:i386` on Ubuntu and
 Debian, `lib32-vulkan-mesa-layers` on Arch. The bench switches it on for its own games only, with
 nothing on screen: it writes one line for each present. MangoHud does the same job, but Ubuntu 26.04
-has no 32-bit build of it.
+has no 32-bit build of it. The [Radeon measurements](performance.md#linux-on-a-radeon-rx-7600)
+used the Mesa layer for both the stock game and the client.
 
 ## Latency and frame pacing
 `scripts/latency_bench.ps1` (#1161) is the measuring tool for the `perf-latency` work (#1158). A
@@ -242,8 +243,10 @@ is in [re/latency.md](re/latency.md). Nothing is timed while the trace is off.
 
 ### The menus and what is drawn in the world
 Two scripts trace the client's own frames for a few seconds a thing (#2170); the stock game can't be timed this way.
-`tests/game/menu_frames.cfg` does the menus: standing still, a list that scrolls, a slider that is dragged, pages that
-change, the pause menu and the HUD editor. `tests/game/world_frames.cfg` does the ghost, the route line, the map's
+`tests/game/menu_frames.cfg` covers still menus, scrolling, a pointer drag, page changes, the pause menu
+and the HUD editor. Check the drag target in the game's own capture. At 640×360 on `f1bf1777`,
+the press at (290, 336) hit the View heading and left the field of view unchanged.
+`tests/game/world_frames.cfg` does the ghost, the route line, the map's
 triggers, the viewsnaps and a recorded partner, each on its own and nothing before them.
 
 ```powershell
