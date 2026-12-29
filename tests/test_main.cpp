@@ -10,6 +10,7 @@ namespace p2sr::tests {
 		constexpr test_table_t ( *areas[] )( ) noexcept {
 		    os_tests,
 		    restart_cover_tests,
+		    taskbar_tests,
 		    memory_tests,
 		    typed_hooks_tests,
 		    engine_tests,
@@ -61,6 +62,8 @@ namespace p2sr::tests {
 		    instant_restart_tests,
 		    practice_tests,
 		    practice_saves_tests,
+		    button_stick_tests,
+		    practice_screen_tests,
 		    partner_logic_tests,
 		    recorded_partner_tests,
 		    partner_drive_tests,

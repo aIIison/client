@@ -308,11 +308,11 @@ namespace p2sr::recorded_partner {
 		}
 
 		// for the Practice screen, in partner_run.cpp: the robot the player plays (You play; the partner plays the
-		// other), and how far the demo the partner would play on a map got. asking starts its download, unless the
-		// partner in play still waits for another map's.
+		// other), and how far the demo got that the partner would play on a map beside a player with that robot.
+		// asking starts its download, unless the partner in play still waits for another map's.
 		robot_t      player_robot( ) const noexcept;
 		void         set_player_robot( robot_t robot );
-		demo_state_t demo( const char* map ) const;
+		demo_state_t demo( const char* map, robot_t player ) const;
 
 		// an instant savestate of slot (1 to 9, or a takeover's lead-in) was saved or loaded: the partner's clock and
 		// links' states are kept with it, and put back.

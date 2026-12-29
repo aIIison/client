@@ -109,6 +109,8 @@ EOF
 }
 write_entry "$entry" "P2SR Client" "Start Portal 2 with P2SR Client" ""
 write_entry "$safe_entry" "P2SR Client (safe mode)" "Start Portal 2 with P2SR Client and every mod off" " -p2sr_safe"
+# the class of the game's window (src/os/taskbar_linux.cpp), for the desktop to know the running game as this entry.
+echo "StartupWMClass=p2sr-client" >>"$entry"
 
 version=""
 if [ -f "$target/version.txt" ]; then

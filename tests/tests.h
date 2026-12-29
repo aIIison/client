@@ -23,6 +23,7 @@ namespace p2sr::tests {
 
 	test_table_t os_tests( ) noexcept;
 	test_table_t restart_cover_tests( ) noexcept;
+	test_table_t taskbar_tests( ) noexcept;
 	test_table_t memory_tests( ) noexcept;
 	test_table_t typed_hooks_tests( ) noexcept;
 	test_table_t engine_tests( ) noexcept;
@@ -74,6 +75,8 @@ namespace p2sr::tests {
 	test_table_t instant_restart_tests( ) noexcept;
 	test_table_t practice_tests( ) noexcept;
 	test_table_t practice_saves_tests( ) noexcept;
+	test_table_t button_stick_tests( ) noexcept;
+	test_table_t practice_screen_tests( ) noexcept;
 	test_table_t partner_logic_tests( ) noexcept;
 	test_table_t recorded_partner_tests( ) noexcept;
 	test_table_t partner_drive_tests( ) noexcept;

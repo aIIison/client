@@ -102,6 +102,14 @@ namespace p2sr {
 		return event.m_state->m_map[ 0 ] != '\0' && !event.m_state->m_loading;
 	}
 
+	// whether a screen has to close: over a paused map once that or its pause ended, at the menu once a map took over.
+	inline bool screen_overtaken( const frame_event_t& event, bool over_map, bool paused ) noexcept {
+		if( over_map )
+			return !paused || !map_started( event );
+
+		return map_started( event );
+	}
+
 	// shows the UI screen and watches frames while it is open, so on_frame
 	// can close it; whether it is open now.
 	inline bool show_screen( Ui& ui, Events* events, const char* id, void ( *on_frame )( void*, const frame_event_t& ),

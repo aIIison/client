@@ -233,6 +233,7 @@ namespace p2sr {
 		run( ).m_restart.remove( );
 		run( ).m_instant_restart.remove( );
 		tools( ).m_practice_tools.remove( );
+		game( ).m_engine.set_tick_listener( nullptr, nullptr );  // the button sticks'
 
 		// they hand the players' controls back before the bridge goes.
 		run( ).m_takeover.remove( );

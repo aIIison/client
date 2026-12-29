@@ -57,6 +57,16 @@ namespace p2sr::pause {
 	// coop, single player ones in single player, none for a guest or a demo.
 	bool chamber_fits( chamber_select_t select, const char* map ) noexcept;
 
+	// where Select chamber picks the next map.
+	enum class picker_t : std::uint8_t {
+		list,      // the menu's own list
+		workshop,  // the Workshop page, for the maps that aren't in the list
+		practice,  // the Practice screen, which has a recorded partner's options
+	};
+
+	// partner: the session has a recorded one, chosen chamber by chamber.
+	picker_t picker_for( const game_state_t& state, bool partner ) noexcept;
+
 	// Go to hub shows here, on the maps where the game's own pause menu has it: in coop, but not in a workshop map
 	// or in the hub. in challenge mode the game has it too, the client doesn't.
 	bool hub_offered( const game_state_t& state ) noexcept;
@@ -109,8 +119,8 @@ namespace p2sr::pause {
 		// Session settings panel beside it closes. null: nothing.
 		void ( *m_clicked )( void* context ){ };
 
-		// the screen with the maps like this one, such as "Workshop page": Select chamber opens it over the menu
-		// (m_open_picker) in place of this list. null: the list.
+		// the screen the session's next map is picked on, such as "Workshop page": Select chamber opens it over the
+		// menu (m_open_picker) in place of this list. null: the list.
 		const char* ( *m_picker )(void* context){ };
 		bool ( *m_open_picker )( void* context ){ };
 
@@ -253,7 +263,7 @@ namespace p2sr::pause {
 			return m_beside_panel;
 		}
 
-		// Select chamber opens a screen of its own, for a map that isn't in the list.
+		// Select chamber opens a screen of its own (picker_for).
 		bool to_picker( ) const noexcept {
 			return m_picker != nullptr;
 		}

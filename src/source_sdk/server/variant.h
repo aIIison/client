@@ -19,6 +19,7 @@ namespace p2sr::sdk {
 		FIELD_CHARACTER       = 8,
 		FIELD_COLOR32         = 9,
 		FIELD_EMBEDDED        = 10,
+		FIELD_CUSTOM          = 11,
 		FIELD_EHANDLE         = 13,
 		FIELD_POSITION_VECTOR = 15,
 		FIELD_TIME            = 16,

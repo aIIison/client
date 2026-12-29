@@ -59,6 +59,9 @@ namespace p2sr {
 
 		if( !m_start_hold.held( ) )
 			sample_timer( tick );
+
+		if( m_tick_listener )
+			m_tick_listener( m_tick_context, tick );
 	}
 
 	void EngineBridge::sample_timer( std::int32_t tick ) {

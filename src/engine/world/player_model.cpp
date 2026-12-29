@@ -6,6 +6,7 @@
 #include "materialsystem/material_system.h"
 
 #include <algorithm>
+#include <iterator>
 #include <limits>
 
 namespace p2sr {
@@ -15,21 +16,19 @@ namespace p2sr {
 		// is 0 (docs/re/ghost.md).
 		constexpr float our_time{ 1048577.0f };
 
-		// the player models' pose parameters that the animations blend by. each is kept as 0 to 1 over its range of -1
-		// to 1.
-		constexpr std::size_t move_y_parameter{ 4 };
-		constexpr std::size_t move_x_parameter{ 5 };
-
-		// the animations by name; the second is another model's name for it.
-		constexpr const char* animation_names[][ 2 ]{
-		    { "portalgun_standing_idle", nullptr },
-		    { "portalgun_run", nullptr },
-		    { "portalgun_crouch_idle", nullptr },
-		    { "portalgun_crouchWalk", nullptr },
-		    { "portalgun_jump_float", "portalgun_jumpfloat" },
+		// what to look for in a model for each animation, from the best to the nearest: the activities the game plays a
+		// player's animations by, as a mod's model has its own names (docs/re/ghost.md). Valve's have several animations
+		// for standing and running, so theirs come first, by name: the ghost always moves the same.
+		// clang-format off
+		constexpr const char* animation_names[][ 5 ]{
+		    { "portalgun_standing_idle",   "ACT_MP_STAND_PRIMARY", "ACT_MP_STAND_IDLE" },
+		    { "portalgun_run",             "ACT_MP_RUN_PRIMARY",   "ACT_MP_RUN",             "ACT_MP_WALK_PRIMARY", "ACT_MP_WALK" },
+		    { "ACT_MP_CROUCH_PRIMARY",     "ACT_MP_CROUCH_IDLE" },
+		    { "ACT_MP_CROUCHWALK_PRIMARY", "ACT_MP_CROUCHWALK",    "ACT_MP_CROUCH_PRIMARY",  "ACT_MP_CROUCH_IDLE" },
+		    { "ACT_MP_JUMP_FLOAT_PRIMARY", "ACT_MP_JUMP_FLOAT",    "ACT_MP_AIRWALK_PRIMARY", "ACT_MP_AIRWALK",      "ACT_MP_JUMP_START_PRIMARY" },
 		};
-		static_assert( sizeof( animation_names ) / sizeof( animation_names[ 0 ] ) ==
-		               static_cast< std::size_t >( player_animation_t::count ) );
+		// clang-format on
+		static_assert( std::size( animation_names ) == player_animation_count );
 
 		// the game's own untextured, see-through material: UnlitGeneric in white at half alpha, tinted by the
 		// model's colour and alpha (docs/re/ghost.md).
@@ -46,8 +45,20 @@ namespace p2sr {
 		// everything the model is posed with.
 		bool poses_found( ) {
 			return &sdk::C_BaseEntity::SetAbsOrigin && &sdk::C_BaseEntity::SetAbsAngles &&
-			       &sdk::C_BaseAnimating::LookupSequence && &sdk::C_BaseAnimating::SetSequence &&
-			       &sdk::C_BaseAnimating::SetCycle;
+			       &sdk::C_BaseAnimating::LookupSequence && &sdk::C_BaseAnimating::SelectWeightedSequence &&
+			       &sdk::C_BaseAnimating::SetSequence && &sdk::C_BaseAnimating::SetCycle &&
+			       &sdk::C_BaseAnimating::ScriptSetPoseParameter;
+		}
+
+		// the first of the names that the model has; -1 when it has none.
+		int find_sequence( sdk::C_BaseAnimating* entity, const char* const ( &names )[ 5 ] ) {
+			for( const char* name : names ) {
+				const int found = name ? sdk::C_BaseAnimating::LookupSequence( entity, name ) : -1;
+				if( found >= 0 )
+					return found;
+			}
+
+			return -1;
 		}
 	}
 
@@ -217,20 +228,37 @@ namespace p2sr {
 	}
 
 	void PlayerModel::find_sequences( ) {
-		constexpr auto count = static_cast< std::size_t >( player_animation_t::count );
+		// a model gets the numbers of its activities the first time the game picks an animation by one. until then
+		// LookupSequence finds none of them.
+		sdk::C_BaseAnimating::SelectWeightedSequence( m_entity, sdk::ACT_RESET );
 
-		for( std::size_t animation = 0; animation < count; ++animation ) {
-			const auto& names = animation_names[ animation ];
-			int&        found = m_sequences[ animation ];
+		for( std::size_t animation = 0; animation < player_animation_count; ++animation )
+			m_sequences[ animation ] = find_sequence( m_entity, animation_names[ animation ] );
 
-			found = sdk::C_BaseAnimating::LookupSequence( m_entity, names[ 0 ] );
-			if( found < 0 && names[ 1 ] )
-				found = sdk::C_BaseAnimating::LookupSequence( m_entity, names[ 1 ] );
+		// for one that the model doesn't have it stands still, or does the first thing it can.
+		m_missing = static_cast< std::size_t >( std::count( std::begin( m_sequences ), std::end( m_sequences ), -1 ) );
+		if( m_missing == player_animation_count )
+			return;
 
-			// a model without it stands.
-			if( found < 0 )
-				found = animation > 0 ? m_sequences[ 0 ] : 0;
+		const int stands = *std::find_if( std::begin( m_sequences ), std::end( m_sequences ),
+		                                  []( int sequence ) { return sequence >= 0; } );
+		std::replace( std::begin( m_sequences ), std::end( m_sequences ), -1, stands );
+	}
+
+	// the game sets a parameter by its name, but doesn't say which one that is: the one that differs between -1 and 1.
+	PlayerModel::pose_parameter_t PlayerModel::find_pose_parameter( const char* name ) {
+		sdk::C_BaseAnimating::pose_parameters_t& parameters = m_entity->m_flPoseParameter( );
+
+		sdk::C_BaseAnimating::ScriptSetPoseParameter( m_entity, name, -1.0f );
+		const sdk::C_BaseAnimating::pose_parameters_t backward = parameters;
+		sdk::C_BaseAnimating::ScriptSetPoseParameter( m_entity, name, 1.0f );
+
+		for( std::size_t index = 0; index < parameters.size( ); ++index ) {
+			if( parameters[ index ] != backward[ index ] )
+				return { &parameters[ index ], backward[ index ], parameters[ index ] };
 		}
+
+		return { };
 	}
 
 	bool PlayerModel::spawn( const void* model, const vector_t& position, const vector_t& angles ) {
@@ -252,6 +280,8 @@ namespace p2sr {
 			alpha->SetRenderFX( sdk::kRenderFxNone, sdk::kRenderTransTexture, ( std::numeric_limits< float >::max )( ), 0.0f );
 
 		find_sequences( );
+		m_move_x = find_pose_parameter( "move_x" );
+		m_move_y = find_pose_parameter( "move_y" );
 		return true;
 	}
 
@@ -265,9 +295,12 @@ namespace p2sr {
 		// material is half alpha itself, so it is doubled; below 255 the model stays in the see-through pass, which
 		// draws it through DrawModel.
 		const unsigned doubled = std::min( 254u, ( colour >> 24 ) * 2u );
+		set_alpha( static_cast< std::uint8_t >( doubled ) );
+	}
 
-		if( sdk::IClientAlphaProperty* alpha = m_entity->GetClientAlphaProperty( ) )
-			alpha->SetAlphaModulation( static_cast< std::uint8_t >( doubled ) );
+	void PlayerModel::set_alpha( std::uint8_t alpha ) {
+		if( sdk::IClientAlphaProperty* property = m_entity->GetClientAlphaProperty( ) )
+			property->SetAlphaModulation( alpha );
 	}
 
 	bool PlayerModel::show( const player_pose_t& pose, const sdk::C_BaseAnimating* player, robot_t robot ) {
@@ -290,18 +323,36 @@ namespace p2sr {
 				return false;
 		}
 
+		// without one animation the model could only stand there with its arms out: the figure is drawn in its place.
+		if( m_missing == player_animation_count ) {
+			set_alpha( 0 );
+			return false;
+		}
+
 		// where it stands and what it does.
 		sdk::C_BaseEntity::SetAbsOrigin( m_entity, pose.m_position );
 		sdk::C_BaseEntity::SetAbsAngles( m_entity, angles );
 		sdk::C_BaseAnimating::SetSequence( m_entity, m_sequences[ static_cast< std::size_t >( pose.m_animation ) ] );
 		sdk::C_BaseAnimating::SetCycle( m_entity, pose.m_cycle );
 
-		auto& parameters               = m_entity->m_flPoseParameter( );
-		parameters[ move_x_parameter ] = pose.m_move_x * 0.5f + 0.5f;
-		parameters[ move_y_parameter ] = pose.m_move_y * 0.5f + 0.5f;
+		m_move_x.set( pose.m_move_x );
+		m_move_y.set( pose.m_move_y );
 
 		tint( pose.m_colour );
 		return true;
+	}
+
+	const char* PlayerModel::note( ) const noexcept {
+		if( !m_entity )
+			return "";
+
+		if( m_missing == player_animation_count )
+			return "; the player's model has none of a player's animations";
+
+		if( m_missing > 0 )
+			return "; the player's model lacks some of a player's animations and stands still for them";
+
+		return m_default ? "; with the game's own model, the player's isn't known" : "";
 	}
 
 	// the game takes it away on its next unpaused frame; until then it is invisible.
@@ -309,9 +360,7 @@ namespace p2sr {
 		if( installed( ) && alive( ) ) {
 			make_textured( );
 			m_entity->die( ) = 0.0f;
-
-			if( sdk::IClientAlphaProperty* alpha = m_entity->GetClientAlphaProperty( ) )
-				alpha->SetAlphaModulation( 0 );
+			set_alpha( 0 );
 		}
 
 		m_entity = nullptr;

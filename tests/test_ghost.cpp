@@ -32,6 +32,7 @@ namespace p2sr::tests {
 		using ghost::ghost_pose;
 		using ghost::ghost_source_t;
 		using ghost::ghost_sources_t;
+		using ghost::in_air;
 		using ghost::label_shown;
 		using ghost::lerp_angle;
 		using ghost::race_colour;
@@ -578,6 +579,8 @@ namespace p2sr::tests {
 			sample.m_airborne          = true;
 			const player_pose_t jumps  = ghost_pose( sample, { 0, 175, 100 }, 0.0, 1.0f );
 			sample.m_ducked            = true;
+			const player_pose_t tucks  = ghost_pose( sample, { 0, 175, 100 }, 0.0, 1.0f );
+			sample.m_airborne          = false;
 			const player_pose_t ducks  = ghost_pose( sample, { }, 0.0, 1.0f );
 			const player_pose_t sneaks = ghost_pose( sample, { 0, 60, 0 }, 0.0, 1.0f );
 
@@ -586,8 +589,63 @@ namespace p2sr::tests {
 			       runs.m_animation == player_animation_t::run && near( runs.m_move_x, 1 ) &&
 			       near( runs.m_move_y, 0 ) && ( runs.m_colour >> 24 ) == ( stands.m_colour >> 24 ) / 2 &&
 			       near( strafe.m_move_x, 0 ) && near( strafe.m_move_y, 1 ) &&
-			       jumps.m_animation == player_animation_t::air && ducks.m_animation == player_animation_t::crouch &&
+			       jumps.m_animation == player_animation_t::air && tucks.m_animation == player_animation_t::air &&
+			       ducks.m_animation == player_animation_t::crouch &&
 			       sneaks.m_animation == player_animation_t::crouch_walk;
+		}
+
+		// whether the ghost of a run that was in the air ('a') or on the ground ('g') on each tick is shown so.
+		std::string shown_stances( const char* run ) {
+			std::vector< sample_t > samples;
+
+			for( std::int32_t tick = 0; run[ tick ]; ++tick )
+				samples.push_back( { tick, { }, { }, false, run[ tick ] == 'a' } );
+
+			std::string shown;
+
+			for( std::size_t at = 0; at < samples.size( ); ++at )
+				shown += in_air( samples.data( ), samples.size( ), at ) ? 'a' : 'g';
+
+			return shown;
+		}
+
+		// a jump shows from its first tick to its last. a step down, and the moment on the ground between two hops, don't.
+		bool test_ghost_in_air( ) {
+			const bool jump = shown_stances( "ggggggggaaaaaaaaaaaagggggggg" ) == "ggggggggaaaaaaaaaaaagggggggg";
+			const bool step = shown_stances( "ggggggggaaagggggggg" ) == "ggggggggggggggggggg";
+			const bool hops = shown_stances( "gggggggaaaaaaaaaggaaaaaaaaa" ) == "gggggggaaaaaaaaaaaaaaaaaaaa";
+
+			return jump && step && hops;
+		}
+
+		// a demo's places know how the player stood: its packets' ticks, here 500 behind the server's, say when. what
+		// comes after the last state read stays on the ground.
+		bool test_ghost_demo_stances( ) {
+			std::vector< demos::runner_state_t >  states;
+			std::vector< demos::server_tick_t >   ticks;
+			std::vector< demos::demo_position_t > positions;
+
+			for( std::int32_t tick = 0; tick < 10; ++tick ) {
+				const bool grounded = tick < 3 || tick > 5;
+				if( tick < 9 )
+					states.push_back( { tick + 500, 0.0f, tick == 7, grounded } );
+
+				ticks.push_back( { tick, tick + 500 } );
+				positions.push_back( { tick, {} } );
+			}
+
+			demos::take_stances( states, ticks, positions );
+			std::vector< sample_t > samples;
+			demo_samples( positions.data( ), positions.size( ), samples );
+
+			std::string stances;
+
+			for( const sample_t& sample : samples ) {
+				const char below = sample.m_ducked ? 'd' : 'g';
+				stances += sample.m_airborne ? 'a' : below;
+			}
+
+			return stances == "gggaaagdgg";
 		}
 
 		// each race has its own tint and label. the model takes the colour at half its brightness; the label shows once
@@ -1291,6 +1349,8 @@ namespace p2sr::tests {
 		    { "ghost clock", test_ghost_clock },
 		    { "ghost races", test_ghost_races },
 		    { "ghost demo samples", test_demo_samples },
+		    { "ghost in the air", test_ghost_in_air },
+		    { "ghost demo stances", test_ghost_demo_stances },
 		    { "ghost route", test_ghost_route },
 		    { "ghost format", test_format },
 		    { "ghost replay", test_replay },

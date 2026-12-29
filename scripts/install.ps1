@@ -54,6 +54,51 @@ function Invoke-LinuxEntries([string]$Folder, [string[]]$Arguments) {
     }
 }
 
+# gives a shortcut the running game's app ID (src/os/taskbar_windows.cpp), so that on the taskbar the two are one button.
+function Set-AppId([string]$Path) {
+    if (-not ('P2srShortcut' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class P2srShortcut {
+    [StructLayout(LayoutKind.Sequential, Pack = 4)] struct Key { public Guid Format; public int Id; }
+
+    // PROPVARIANT, 16 bytes in a 32-bit process and 24 in a 64-bit one.
+    [StructLayout(LayoutKind.Sequential)] struct Value { public short Type, A, B, C; public IntPtr Text, D; }
+
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPropertyStore {
+        void GetCount(out int count);
+        void GetAt(int index, out Key key);
+        void GetValue(ref Key key, out Value value);
+        void SetValue(ref Key key, ref Value value);
+        void Commit();
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+    static extern void SHGetPropertyStoreFromParsingName(string path, IntPtr context, int flags, ref Guid type, out IPropertyStore store);
+
+    public static void SetAppId(string path, string id) {
+        const int ReadWrite = 2;
+        const short Text = 31;
+        Key key = new Key { Format = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Id = 5 };
+        Value value = new Value { Type = Text, Text = Marshal.StringToCoTaskMemUni(id) };
+        Guid type = typeof(IPropertyStore).GUID;
+        IPropertyStore store;
+
+        SHGetPropertyStoreFromParsingName(path, IntPtr.Zero, ReadWrite, ref type, out store);
+        store.SetValue(ref key, ref value);
+        store.Commit();
+        Marshal.ReleaseComObject(store);
+        Marshal.FreeCoTaskMem(value.Text);
+    }
+}
+'@
+    }
+    [P2srShortcut]::SetAppId($Path, 'P2SR.Client')
+}
+
 # a Windows shortcut (.lnk) to a file in the client folder.
 function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments, [string]$Description) {
     New-Item -ItemType Directory -Force (Split-Path -Parent $Path) | Out-Null
@@ -243,6 +288,9 @@ if ($IsLinux) {
 $client = Join-Path $target $boot
 New-Shortcut (Join-Path $DesktopFolder "$appName.lnk") $client '' 'Start Portal 2 with P2SR Client'
 New-Shortcut (Join-Path $MenuFolder "$appName.lnk") $client '' 'Start Portal 2 with P2SR Client'
+# not the safe mode's: it is another button, or a pin of the game could be taken for it.
+Set-AppId (Join-Path $DesktopFolder "$appName.lnk")
+Set-AppId (Join-Path $MenuFolder "$appName.lnk")
 New-Shortcut (Join-Path $MenuFolder "$appName (safe mode).lnk") $client '-p2sr_safe' 'Start Portal 2 with P2SR Client and every mod off'
 New-Shortcut (Join-Path $MenuFolder "Uninstall $appName.lnk") (Join-Path $target 'Uninstall.cmd') '' 'Remove P2SR Client and its shortcuts'
 Write-Host "Start it with the $appName shortcut on your desktop or in the Start menu; $appName (safe mode) there starts it with every mod off."

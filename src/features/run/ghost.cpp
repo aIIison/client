@@ -602,6 +602,7 @@ namespace p2sr::ghost {
 		sample_t sample          = m_ghost[ m_cursor ];
 		sample.m_position        = position;
 		sample.m_angles          = angles;
+		sample.m_airborne        = in_air( m_ghost.data( ), m_ghost.size( ), m_cursor );
 		const player_pose_t pose = ghost_pose( sample, velocity, m_clock * m_interval, opacity, m_race );
 
 		m_modelled = m_sources.m_model && m_sources.m_model( m_sources.m_context, &pose );

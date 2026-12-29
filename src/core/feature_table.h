@@ -152,6 +152,9 @@ namespace p2sr {
 		// subtitles: the game's subtitles on the HUD, each word filling as it is spoken
 		karaoke_subtitles,
 
+		// in split screen, a one-tick hop on a floor button presses and releases it in the same tick, as online
+		button_stick,
+
 		count
 	};
 
@@ -398,6 +401,10 @@ namespace p2sr {
 	      run_status_t::allowed, feature_group_t::performance },
 	    { "karaoke_subtitles", 0, 1,
 	      "show who is speaking on the HUD, each word of the subtitle filling as it is spoken, in place of the game's own",
+	      run_status_t::practice_only, feature_group_t::practice },
+	    { "button_stick", 1, 1,
+	      "when you practise orange alone in split screen, a floor button you were on for one tick gets its press and its "
+	      "release in the same tick, as happens online",
 	      run_status_t::practice_only, feature_group_t::practice },
 	};
 

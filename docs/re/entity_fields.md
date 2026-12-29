@@ -42,6 +42,8 @@ disassembly; nothing reads them.
 | `CProp_Portal` | `m_bActivated` | boolean (6) | `0x2b0c` | `0x2b24` |
 | `CProp_Portal` | `m_iLinkageGroupID` | character (8) | `0x2b44` | `0x2b5c` |
 | `CWeaponPortalgun` | `m_iPortalLinkageGroupID` | character (8) | `0x604` | `0x61c` |
+| `CPropFloorButton` | `m_hButtonTrigger` | handle (13) | `0x6dc` | not read yet |
+| `CBaseTrigger` | `m_hTouchingEntities` (a `CUtlVector` of handles) | custom (11) | `0x470` | not read yet |
 
 **Not in the data map**, so their offsets are written down in `src/source_sdk/server/entities.h`: `m_LastCmd`
 ([engine_events.md](engine_events.md#player-and-entity-offsets)), `m_nTickBase`, `m_bGamePaused`

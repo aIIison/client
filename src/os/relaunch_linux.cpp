@@ -152,13 +152,17 @@ namespace p2sr::os {
 		return !first.empty( ) && !own.empty( ) && own != first;
 	}
 
+	std::string boot_program( ) {
+		return environment_variable( boot_path_variable );
+	}
+
 	bool can_relaunch( ) {
-		const std::string path = environment_variable( boot_path_variable );
+		const std::string path = boot_program( );
 		return !path.empty( ) && std::getenv( boot_arguments_variable ) && access( path.c_str( ), X_OK ) == 0;
 	}
 
 	bool relaunch_after_exit( std::uint32_t& id, std::string& problem ) {
-		const std::string path = environment_variable( boot_path_variable );
+		const std::string path = boot_program( );
 		if( path.empty( ) || !std::getenv( boot_arguments_variable ) ) {
 			problem = "the game wasn't started through p2sr";
 			return false;

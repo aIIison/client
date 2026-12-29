@@ -10,10 +10,6 @@
 #include <cstring>
 
 namespace p2sr::practice {
-	namespace {
-		constexpr const char* needs_challenge{ "A takeover needs challenge mode." };
-	}
-
 	const char* takeover_demo_text( const takeover_run_t& run ) noexcept {
 		switch( run.m_demo ) {
 		case ghost::demo_state_t::downloading:
@@ -92,21 +88,21 @@ namespace p2sr::practice {
 
 	// -- what it shows --
 
-	void TakeoverCard::show( const char* map, bool challenge, bool partner ) {
+	void TakeoverCard::show( const char* map, const char* refusal, bool partner ) {
 		const takeover_actions_t& actions = m_sources.m_actions;
 
 		// an open list has the points of the run before.
 		if( m_map != map )
 			m_points.close( );
 
-		m_map       = map;
-		m_challenge = challenge;
-		m_partner   = partner;
-		m_offered   = map && actions.m_offered && actions.m_offered( m_sources.m_context );
+		m_map     = map;
+		m_refusal = refusal;
+		m_partner = partner;
+		m_offered = map && actions.m_offered && actions.m_offered( m_sources.m_context );
 
 		const Config* config = m_sources.m_config;
 		const bool    wanted = config && m_start_setting != invalid_setting && config->toggle( m_start_setting );
-		m_chosen             = m_offered && m_challenge && wanted;
+		m_chosen             = m_offered && !m_refusal && wanted;
 
 		// without a takeover no demo is downloaded for one.
 		if( m_chosen )
@@ -159,7 +155,7 @@ namespace p2sr::practice {
 	}
 
 	void TakeoverCard::refresh( ) {
-		show( m_map, m_challenge, m_partner );
+		show( m_map, m_refusal, m_partner );
 		publish( );
 	}
 
@@ -170,7 +166,7 @@ namespace p2sr::practice {
 
 		// the points may be another run's now.
 		m_points.close( );
-		show( m_map, m_challenge, m_partner );
+		show( m_map, m_refusal, m_partner );
 		return true;
 	}
 
@@ -180,8 +176,8 @@ namespace p2sr::practice {
 		if( !m_offered )
 			return;
 
-		if( take_over && !m_challenge ) {
-			toast( needs_challenge );
+		if( take_over && m_refusal ) {
+			toast( m_refusal );
 			return;
 		}
 
