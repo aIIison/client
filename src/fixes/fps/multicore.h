@@ -47,7 +47,7 @@ namespace p2sr {
 
 		bool m_held{ };
 		bool m_forced{ };
-		int  m_original{ };        // the game's own, while it is forced
+		int  m_original{ };      // the game's own, while it is forced
 		int  m_last_seen{ -1 };  // the last value after it was set, so each change is told once
 	};
 

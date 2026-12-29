@@ -184,8 +184,8 @@ namespace p2sr::settings {
 		const std::size_t slot = group_of( label.m_feature );
 		if( slot != max_groups && m_groups[ slot ] == invalid_setting ) {
 			const group_row_t& group = group_rows[ slot ];
-			m_groups[ slot ] = add_switch_row( group.m_setting, label.m_section, group.m_label, group.m_description );
-			added            = added && m_groups[ slot ] != invalid_setting;
+			m_groups[ slot ]         = add_switch_row( group.m_setting, label.m_section, group.m_label, group.m_description );
+			added                    = added && m_groups[ slot ] != invalid_setting;
 		}
 
 		return added;

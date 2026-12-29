@@ -108,7 +108,10 @@ namespace p2sr {
 		modules.refresh( );
 
 		// a game nobody knows gets none.
-		if( game::active( ) || game::detect( modules ) ) {
+		const bool known = game::active( ) || game::detect( modules );
+		m_client->require( known, "performance fixes: the running game wasn't recognized; every fix is off" );
+
+		if( known ) {
 			components.install( stage_t::first_frame );
 
 			if( m_display_handover.fixes_installed( ) )
@@ -117,8 +120,7 @@ namespace p2sr {
 			// they come out at the game's own shutdown (game_quits), while the modules they patch are still loaded.
 			m_client->require( events.available( event_t::client_shutdown ),
 			                   "performance fixes: the engine bridge has no client_shutdown event; fixes stay in at quit" );
-		} else
-			m_client->require( false, "performance fixes: the running game wasn't recognized; every fix is off" );
+		}
 
 		offer_viewsnaps( );
 

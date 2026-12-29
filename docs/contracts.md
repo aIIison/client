@@ -140,7 +140,7 @@ Players are 0 for the local player (or splitscreen slot 0) and 1 for the partner
 Strings and pointers in a payload are borrowed for the duration of the call.
 
 `Events` keeps listeners as a function pointer plus a `void* context` (p2boost's callback
-style) in fixed tables of `max_listeners` (64, #539) per event:
+style) in fixed tables of `max_listeners` (128, #2206) per event:
 `add_listener< payload_t >( fn, context )`, `remove_listener< payload_t >( fn, context )`,
 `remove_listeners( context )`, `dispatch( payload )`. Adding, removing and dispatching never
 allocate; a listener may remove itself during dispatch. `available( event )` /

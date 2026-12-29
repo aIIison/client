@@ -19,7 +19,7 @@ namespace p2sr::tests {
 		std::size_t classes_in_sources( ) {
 			const std::regex adds_itself{
 			    "class \\w+ : public (Feature< |HudElement< |Screen< |SelfAdding< \\w+, Component >)" };
-			std::size_t      found{ };
+			std::size_t found{ };
 
 			for( const auto& file : std::filesystem::recursive_directory_iterator( fixture_path( "../src" ) ) ) {
 				if( file.path( ).extension( ) != ".h" )
