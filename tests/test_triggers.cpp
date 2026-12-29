@@ -450,6 +450,84 @@ namespace p2sr::tests {
 			return reports_rules( matcher, events, recorder ) && refuses_too_many( matcher, set );
 		}
 
+		// a place to stand in and to jump from for each robot, both the same.
+		trigger_set_t robot_set( ) {
+			trigger_set_t set;
+			set.m_name           = "Robots";
+			set.m_maps           = { "mp_coop_test" };
+			set.m_default_action = action_t::split;
+			add_rule( set, "Start", rule_kind_t::load, action_t::force_start );
+
+			const zone_t place{ { 0.0f, 0.0f, 0.0f }, { 100.0f, 100.0f, 100.0f }, 0.0f };
+			add_rule( set, "Blue In", rule_kind_t::zone ).m_player     = 0;
+			set.m_rules.back( ).m_zone                                 = place;
+			add_rule( set, "Orange In", rule_kind_t::zone ).m_player   = 1;
+			set.m_rules.back( ).m_zone                                 = place;
+			add_rule( set, "Blue Jump", rule_kind_t::jump ).m_player   = 0;
+			set.m_rules.back( ).m_zone                                 = place;
+			add_rule( set, "Orange Jump", rule_kind_t::jump ).m_player = 1;
+			set.m_rules.back( ).m_zone                                 = place;
+
+			return set;
+		}
+
+		// that robot walks into the place and jumps on the next tick; the state names the player and the partner.
+		void walk_in( Events& events, robot_t controlled, robot_t walker, std::int32_t tick ) {
+			game_state_t    state = state_at( tick, { 900.0f, 0.0f, 0.0f }, { 900.0f, 0.0f, 0.0f } );
+			player_state_t& seen  = walker == controlled ? state.m_player : state.m_partner;
+			seen.m_position       = { 0.0f, 0.0f, 0.0f };
+			seen.m_grounded       = true;
+			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+
+			state.m_tick   = tick + 1;
+			seen.m_buttons = sdk::IN_JUMP;
+			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+		}
+
+		// orange goes, then blue, with the player on one robot and then maybe on the other.
+		bool robots_split( robot_t first, robot_t second ) {
+			robot_t        controlled = first;
+			robot_source_t source{ };
+			source.m_robot   = []( void* context ) { return *static_cast< robot_t* >( context ); };
+			source.m_context = &controlled;
+
+			Events     events;
+			recorder_t recorder;
+			Matcher    matcher;
+			if( !matcher.install( events, recorder.listener( ), source ) || !matcher.set( robot_set( ), true, "cm" ) )
+				return false;
+
+			events.dispatch( level_start_event_t{ "mp_coop_test", 0 } );
+			walk_in( events, controlled, robot_t::orange, 10 );
+
+			controlled = second;
+			walk_in( events, controlled, robot_t::blue, 20 );
+
+			const bool split = recorder.m_log == "start@0 Orange In@10 Orange Jump@11 Blue In@20 Blue Jump@21 ";
+			if( !split )
+				std::printf( "  got: %s\n", recorder.m_log.c_str( ) );
+
+			return split;
+		}
+
+		// a rule for one robot is that robot's, whoever plays it.
+		bool test_matcher_robots( ) {
+			const bool live = robots_split( robot_t::blue, robot_t::blue ) &&
+			                  robots_split( robot_t::orange, robot_t::orange ) &&
+			                  robots_split( robot_t::blue, robot_t::orange ) &&
+			                  robots_split( robot_t::orange, robot_t::blue );
+
+			// a recorded run is one robot's.
+			trigger_set_t set = robot_set( );
+			set.m_rules.resize( 3 );  // the jumps go: positions don't show them
+
+			const replay_point_t points[]{ { 0, { 900.0f, 0.0f, 0.0f } }, { 5, { 0.0f, 0.0f, 0.0f } } };
+			split_t              splits[ 4 ]{ };
+			const std::size_t    count = replay_splits( set, "cm", { points, 2 }, splits, 4, robot_t::orange );
+
+			return live && count == 1 && std::strcmp( splits[ 0 ].m_name, "Orange In" ) == 0 && splits[ 0 ].m_ticks == 5;
+		}
+
 		// the user file replaces the base file for its map.
 		bool test_loading( ) {
 			TempFolder        root{ "triggers" };
@@ -579,6 +657,7 @@ namespace p2sr::tests {
 		    { "triggers matcher doors", test_matcher_doors },
 		    { "triggers matcher progress", test_matcher_progress },
 		    { "triggers matcher rules", test_matcher_rules },
+		    { "triggers matcher robots", test_matcher_robots },
 		    { "triggers matcher route", test_matcher_route },
 		    { "triggers loading", test_loading },
 		    { "triggers load map", test_load_map },

@@ -38,4 +38,6 @@ client interface. Format: [README](README.md).
   ordinary console path.
 - **Evidence:** IDA (idalib) on a copy of `client.dll`: the string's one xref and the call's
   disassembly. In the game: `map sp_a1_intro3` from a test script loads the map.
-- **Confidence:** observed. **Status:** verified in game (Windows); Linux static only.
+- **Confidence:** observed. **Status:** verified in game on Windows and Linux. On Linux
+  `tests/game/smoke.cfg` queued `map sp_a1_intro3` in the installed beta.16 build, saw
+  `map_loaded` and `level_start`, and checked the map name and loading state (#2013).

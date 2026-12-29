@@ -49,8 +49,9 @@ namespace p2sr {
 		if( m_instance == this )
 			m_instance = nullptr;
 
-		m_sources     = { };
-		m_engine_vgui = nullptr;
+		m_sources           = { };
+		m_engine_vgui       = nullptr;
+		m_stock_menu_closed = false;
 	}
 
 	bool PauseTakeover::game_ui_visible( ) const noexcept {
@@ -126,16 +127,21 @@ namespace p2sr {
 	void PauseTakeover::OnGameUIActivated( sdk::CBaseModPanel* panel ) {
 		PauseTakeover* takeover = m_instance;
 		if( takeover ) {
-			// a client screen that holds the pause keeps both menus closed, with the row off too.
-			const sources_t& sources = takeover->m_sources;
-			if( sources.m_keep_closed && sources.m_keep_closed( sources.m_context ) )
-				return;
+			takeover->m_stock_menu_closed = takeover->keeps_stock_menu_closed( );
 
-			if( takeover->m_enabled.load( std::memory_order_relaxed ) && sources.m_open( sources.m_context ) )
+			if( takeover->m_stock_menu_closed )
 				return;
 		}
 
 		m_OnGameUIActivated.original( panel );
+	}
+
+	bool PauseTakeover::keeps_stock_menu_closed( ) {
+		// a client screen that holds the pause keeps both menus closed, with the row off too.
+		if( m_sources.m_keep_closed && m_sources.m_keep_closed( m_sources.m_context ) )
+			return true;
+
+		return m_enabled.load( std::memory_order_relaxed ) && m_sources.m_open( m_sources.m_context );
 	}
 
 	void PauseTakeover::on_frame( const frame_event_t& ) {

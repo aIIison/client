@@ -9,10 +9,12 @@
 	<link type="text/template" href="../../theme/value_bind.rml"/>
 	<link type="text/template" href="../../theme/place_editor.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
+	<link type="text/template" href="../settings/settings_header.rml"/>
 	<link type="text/template" href="../settings/settings_bars.rml"/>
-	<link type="text/template" href="../settings/settings_bar.rml"/>
 	<link type="text/template" href="../settings/settings_row.rml"/>
-	<link type="text/template" href="../settings/settings_hints.rml"/>
+	<link type="text/template" href="../settings/settings_about.rml"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
 		The Split triggers page in Settings: its settings, then a row for every
@@ -27,45 +29,51 @@
 		the row (confirm is the row asking, -1 for none).
 	-->
 </head>
-<body template="p2sr-screen" screen-group="settings" data-model="triggers" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
-	<div class="settings-page">
-		<div class="settings-nav" shared-part="">
-			<div class="screen-title settings-title">Settings</div>
-			<div class="settings-nav-list">
-				<div data-for="page : pages">
-					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>
-					<div class="nav-page" data-class-selected="page.index == nav_open" data-event-click="page(page.index)">{{ page.label }}</div>
-					<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.id != 'triggers'">
-						<div data-if="page.id == 'triggers'">
-							<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">Splitting</div>
-							<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="subsection(1)">Your sets</div>
-							<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="subsection(2)">Community sets</div>
+<body template="p2sr-screen" class="wide-page" screen-group="settings" data-model="triggers" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
+	<template src="p2sr-settings-header"/>
+
+	<div class="row grow screen-body settings-page">
+		<div class="nav-stage stage" shared-part="">
+			<div class="settings-nav tilt-list">
+				<div class="settings-nav-list">
+					<div data-for="page : pages">
+						<div class="nav-group" data-if="page.group != ''"/>
+						<div class="nav-page" data-class-selected="page.index == nav_open &amp;&amp; !by_place" data-event-click="page(page.index)">{{ page.label }}</div>
+						<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.id != 'triggers'">
+							<div data-if="page.id == 'triggers'">
+								<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">Splitting</div>
+								<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="subsection(1)">Your sets</div>
+								<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="subsection(2)">Community sets</div>
+							</div>
+							<div data-if="page.id != 'triggers'"><div class="nav-section nav-blank" data-for="blank : nav_blanks">&nbsp;</div></div>
 						</div>
-						<div data-if="page.id != 'triggers'"><div class="nav-section nav-blank" data-for="blank : nav_blanks">&nbsp;</div></div>
 					</div>
+				</div>
+				<div class="nav-links">
+					<div class="nav-link" data-class-selected="by_place" data-event-click="by_place()">Changed by place</div>
+					<div class="page-button" data-class-hidden="searching"><div class="nav-link" data-model="settings" data-event-click="restore()">Restore defaults</div></div>
 				</div>
 			</div>
 		</div>
 
-		<div class="settings-main">
-			<template src="p2sr-settings-bar"/>
-			<div class="status page-counts" data-class-hidden="searching">Your sets: {{ yours }} &#183; Community sets: {{ sets.size - yours }}</div>
+		<div class="settings-main wide">
+			<div class="settings-bars" data-model="settings"><template src="p2sr-settings-bars"/></div>
 
 			<div class="settings-list page-turn" data-class-turned="turned" data-class-searching="searching">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
 
 				<!-- the settings -->
-				<div class="list-row page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
+				<div class="list-row page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor" data-event-mousemove="row_hover(row.id)"><template src="p2sr-settings-row"/></div>
 				<div data-model="settings"><template src="p2sr-place-editor"/></div>
 
 				<!-- the player's own sets, and the map loaded now while it has none -->
 				<div class="swap" spy-section="1" data-class-hidden="searching">
-					<div class="owner-heading">Your sets</div>
+					<div class="owner-heading">Your sets<span class="heading-count">{{ yours }}</span></div>
 					<div class="empty-state swap" data-class-hidden="yours != 0 || can_make">None yet. Make a community set yours to change it.</div>
 					<div class="setting swap" data-class-hidden="!can_make">
 						<div class="setting-text">
-							<div class="setting-label">{{ loaded }}<span class="map-name" data-if="loaded != loaded_map">{{ loaded_map }}</span><span class="badge behind map-tag">Loaded now</span></div>
+							<div class="setting-label">{{ loaded }}<span class="map-name" data-if="loaded != loaded_map">{{ loaded_map }}</span><span class="badge">Loaded now</span></div>
 							<div class="setting-description">No set yet.</div>
 						</div>
 						<div class="setting-controls"><div class="button small" data-event-click="make()">Make a set</div><div class="icon-slot"/></div>
@@ -74,17 +82,16 @@
 
 				<!-- every map's set: the player's, then the community's under their heading -->
 				<div class="swap" data-class-hidden="searching" data-for="set : sets" data-attr-spy-row="set.index" data-attr-spy-section="set.index == yours ? 2 : -1">
-					<div class="owner-heading" data-if="set.index == yours">Community sets</div>
+					<div class="owner-heading" data-if="set.index == yours">Community sets<span class="heading-count">{{ sets.size - yours }}</span></div>
 					<div class="setting" data-class-highlighted="set.index == jump_row">
 						<div class="setting-text">
 							<div class="setting-label map-line">
 								{{ set.title }}<span class="map-name" data-if="set.title != set.map">{{ set.map }}</span>
-								<span class="badge map-tag" data-class-accent="set.user">{{ set.user ? 'Your set' : 'Community set' }}</span>
-								<span class="badge behind map-tag swap" data-class-hidden="!set.current">Loaded now</span>
+								<span class="badge swap" data-class-hidden="!set.current">Loaded now</span>
 							</div>
 							<div class="setting-description">{{ set.detail }}</div>
 						</div>
-						<div class="setting-controls swap" data-class-hidden="confirm == set.index">
+						<div class="setting-controls ends-in-word swap" data-class-hidden="confirm == set.index">
 							<div class="button small" data-if="set.user" data-event-click="edit(set.index)">Edit</div>
 							<div class="button small" data-if="set.user" data-event-click="revert(set.index)">{{ set.revert }}</div>
 							<div class="button small" data-if="!set.user" data-event-click="make_yours(set.index)">Make it yours</div>
@@ -92,8 +99,8 @@
 						</div>
 						<div class="setting-controls confirm action-confirm swap" data-class-hidden="confirm != set.index">
 							<span class="body-s text">{{ set.confirm }}</span>
-							<div class="button small primary" data-event-click="revert(set.index)">{{ set.revert }}</div>
 							<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+							<div class="button small primary" data-event-click="revert(set.index)">{{ set.revert }}</div>
 						</div>
 					</div>
 				</div>
@@ -102,9 +109,9 @@
 					<div class="empty-state">No community sets yet.</div>
 				</div>
 			</div>
-
-			<template src="p2sr-settings-hints"/>
 		</div>
+
+		<div class="about-stage stage"><template src="p2sr-settings-about"/></div>
 	</div>
 </body>
 </rml>

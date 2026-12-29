@@ -64,7 +64,8 @@ server ran its commands a round trip after their `tick_count`.
 Everything is on the run's server clock: `to_run_clock` puts a command on the tick the run's server
 ran it (its `tick_count` plus the demo's lag) and a packet's position on the tick of the command before
 it, as that is what the client had predicted up to. A guest's positions take their packets' server ticks
-(`demos::take_server_ticks`): its client's clock runs a few ticks off the server's.
+(`demos::take_server_ticks`): its client's clock runs a few ticks off the server's. A packet without one
+has no place in the run.
 
 - **The lag** (`demos::command_lag`): every packet names the newest command the server had by then. The
   fewest ticks late in each second of packets, and the median of those over the run. A host's demo and

@@ -5,8 +5,11 @@
 #include "config.h"
 #include "events.h"
 #include "menus/chamber_backdrop.h"
+#include "menus/game_pictures.h"
 #include "menus/menu_screen.h"
+#include "modpacks/vpk.h"
 #include "render/ui_image.h"
+#include "render/ui_images.h"
 #include "run/attempts.h"
 #include "run/timer.h"
 #include "screen_input.h"
@@ -15,12 +18,14 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "vtf/vtf.h"
 
 #include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -60,11 +65,11 @@ namespace p2sr::tests {
 			const bool chapter = count == 9 && rows[ 0 ].m_index == 0 && text_is( rows[ 0 ].m_number, "01" ) &&
 			                     text_is( rows[ 0 ].m_name, "Container Ride" ) && rows[ 0 ].m_has_pb &&
 			                     text_is( rows[ 0 ].m_world_record, dash ) && !rows[ 0 ].m_has_gap &&
-			                     text_is( rows[ 0 ].m_gap, dash ) && text_is( rows[ 0 ].m_attempts, "1" ) &&
+			                     text_is( rows[ 0 ].m_gap, dash ) && text_is( rows[ 0 ].m_rank, dash ) &&
 			                     text_is( rows[ 1 ].m_pb, "9.41" ) && text_is( rows[ 1 ].m_world_record, "8.83" ) &&
 			                     rows[ 1 ].m_has_gap && rows[ 1 ].m_gap_behind && text_is( rows[ 1 ].m_gap, "+0.58" ) &&
-			                     text_is( rows[ 1 ].m_attempts, "3" ) && !rows[ 7 ].m_has_pb && text_is( rows[ 7 ].m_pb, dash ) &&
-			                     text_is( rows[ 7 ].m_attempts, "0" ) && text_is( rows[ 8 ].m_name, "Incinerator" ) &&
+			                     !rows[ 7 ].m_has_pb && text_is( rows[ 7 ].m_pb, dash ) &&
+			                     text_is( rows[ 8 ].m_name, "Incinerator" ) &&
 			                     text_is( rows[ 8 ].m_number, "09" );
 
 			// no boards: every WR and gap is "—".
@@ -132,12 +137,11 @@ namespace p2sr::tests {
 				                                                       detail.m_bars[ bar ].m_height <= 94 );
 			}
 
-			return text_is( detail.m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) &&
-			       text_is( detail.m_name, "Portal Carousel" ) && text_is( detail.m_pb, "9.41" ) &&
+			return text_is( detail.m_name, "Portal Carousel" ) && text_is( detail.m_pb, "9.41" ) &&
 			       text_is( detail.m_world_record, "8.83" ) && text_is( detail.m_gap, "+0.58" ) &&
 			       text_is( detail.m_rank, "#142" ) && pb_bar && heights &&
 			       detail.m_bars[ attempts::max_graph_bars - 1 ].m_height == 94 &&
-			       std::strstr( detail.m_median, "highlighted bar is your PB" ) &&
+			       detail.m_shows_pb &&
 			       text_is( detail.m_session, "No attempts this session" ) && detail.m_reset_count == 0;
 		}
 
@@ -182,14 +186,14 @@ namespace p2sr::tests {
 			events.dispatch( cm_timer_start_event_t{ 200 } );
 			events.dispatch( cm_timer_stop_event_t{ 800, 600, true } );
 			cm::build_detail( store.m_store, &session, false, 1, { nullptr, nullptr, nullptr }, detail );
-			const bool played = text_is( detail.m_session, "This session 1 / 2 \xC2\xB7 50% \xC2\xB7 best 10.00" ) &&
+			const bool played = text_is( detail.m_session, "This session 1 of 2 \xC2\xB7 best 10.00" ) &&
 			                    text_is( detail.m_rank, dash ) && text_is( detail.m_gap, dash ) && !detail.m_has_gap;
 
 			// a chamber never played, and no chamber.
 			cm::build_detail( store.m_store, nullptr, false, 0, { nullptr, nullptr, nullptr }, detail );
 
 			// a chamber never played: the empty graph says it once.
-			const bool fresh = detail.m_bar_count == 0 && text_is( detail.m_median, "" ) &&
+			const bool fresh = detail.m_bar_count == 0 && !detail.m_shows_pb &&
 			                   text_is( detail.m_session, "" ) && text_is( detail.m_pb, dash );
 			cm::build_detail( store.m_store, nullptr, false, -1, { nullptr, nullptr, nullptr }, detail );
 
@@ -267,7 +271,7 @@ namespace p2sr::tests {
 			const bool table = cm::build_rows( store.m_store, 0, "", source, rows, cm::max_rows ) == 9 &&
 			                   text_is( rows[ 0 ].m_pb, board_time ) && text_is( rows[ 1 ].m_pb, "9.41" ) &&
 			                   rows[ 2 ].m_has_pb && text_is( rows[ 2 ].m_pb, board_only ) &&
-			                   text_is( rows[ 2 ].m_world_record, dash ) && text_is( rows[ 2 ].m_attempts, "0" ) &&
+			                   text_is( rows[ 2 ].m_world_record, dash ) &&
 			                   !rows[ 3 ].m_has_pb;
 
 			cm::summary_t summary{ };
@@ -374,8 +378,7 @@ namespace p2sr::tests {
 			const bool opened = screen.open( ) && ui.showing( cm::CmScreen::screen_id ) && screen.chapter( ) == 0 &&
 			                    screen.selected( ) == 2 && screen.row_count( ) == 9 &&
 			                    events.listener_count( event_t::frame ) == 1 &&
-			                    !screen.panel( ).toggle_value( cm::toggle_t::pb_ghost ) &&
-			                    screen.panel( ).toggle_value( cm::toggle_t::record_demo );
+			                    !screen.panel( ).toggle_value( cm::toggle_t::pb_ghost );
 			screen.close( );
 			const bool closed = !ui.showing( cm::CmScreen::screen_id ) && events.listener_count( event_t::frame ) == 0;
 			screen.open( );
@@ -416,9 +419,7 @@ namespace p2sr::tests {
 			screen.key( 18 );
 			const bool ghost = screen.panel( ).toggle_value( cm::toggle_t::pb_ghost );
 			screen.panel( ).toggle( cm::toggle_t::auto_restart );
-			screen.panel( ).toggle( cm::toggle_t::record_demo );
-			const bool switches = !screen.panel( ).toggle_value( cm::toggle_t::auto_restart ) &&
-			                      !screen.panel( ).toggle_value( cm::toggle_t::record_demo );
+			const bool switches = !screen.panel( ).toggle_value( cm::toggle_t::auto_restart );
 			screen.select_chamber( 3 );
 			screen.practice( );
 			const bool practiced = std::strcmp( config.text( last ), "sp_a1_intro2" ) == 0 && !screen.watch( );
@@ -508,7 +509,7 @@ namespace p2sr::tests {
 				return false;
 
 			const std::string expected =
-			    "play:sp_a1_intro2 set:pb_ghost=1 set:auto_restart=1 set:auto_demos=0 practice:sp_a1_intro4 ";
+			    "play:sp_a1_intro2 set:pb_ghost=1 set:auto_restart=1 practice:sp_a1_intro4 ";
 			const bool moves    = screen_opens_and_moves( screen, ui, events );
 			const bool acts     = screen_plays_and_toggles( screen, config, last, log, expected );
 			const bool rebuilds = screen_rebuilds_and_closes( screen, store, ui, events );
@@ -598,9 +599,9 @@ namespace p2sr::tests {
 				    ( std::string{ "../src/ui/theme/" } + ( picture + std::strlen( "/p2sr/theme/" ) ) ).c_str( ) ) );
 				image_t           image;
 
-				if( !decode_jpeg( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image ) ||
-				    image.m_width != 512 || image.m_height != 133 ) {
-					std::printf( "  %s: %s doesn't decode to 512x133\n", map.m_file, picture );
+				if( !decode_image( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image ) ||
+				    image.m_width != 1920 || image.m_height != 1080 ) {
+					std::printf( "  %s: %s doesn't decode to 1920x1080\n", map.m_file, picture );
 					return false;
 				}
 			}
@@ -609,8 +610,7 @@ namespace p2sr::tests {
 		}
 
 		// a change shows at once, changes right after it wait until they
-		// settle; the slideshow leads with the given chamber, never repeats
-		// within a round and drifts only while it cycles.
+		// settle.
 		bool test_chamber_backdrop( ) {
 			ChamberBackdrop backdrop;
 			const bool      first = backdrop.select( "sp_a1_intro3" ) && backdrop.front( ) == 1 &&
@@ -623,31 +623,9 @@ namespace p2sr::tests {
 			const bool settled = backdrop.tick( 0.1f ) && text_is( backdrop.shown( ), "sp_a1_intro5" ) &&
 			                     backdrop.front( ) == 0 && !backdrop.tick( 1.0f ) && !backdrop.select( "sp_a1_intro5" );
 
-			// show( ) doesn't wait; a map without a picture shows the plain background.
-			const bool plain = backdrop.select( "sp_a1_intro6" ) && backdrop.show( "sp_a2_bts6" ) &&
-			                   text_is( backdrop.decorator( backdrop.front( ) ), "none" ) &&
-			                   !backdrop.show( "sp_a2_bts6" );
-
-			const bool started = backdrop.start_slideshow( "mp_coop_doors", 7u, true ) &&
-			                     text_is( backdrop.shown( ), "mp_coop_doors" ) && backdrop.cycling( ) &&
-			                     backdrop.motion( backdrop.front( ) ) == 1;
-			std::string seen   = std::string{ backdrop.shown( ) } + ";";
-			bool        unique = true;
-			bool        drifts = true;
-
-			for( std::size_t slide = 1; slide < cm_map_count; ++slide ) {
-				const std::int32_t layer  = backdrop.front( ) == 0 ? 1 : 0;
-				const std::int32_t before = backdrop.motion( layer );
-
-				if( !backdrop.tick( ChamberBackdrop::slide_seconds ) )
-					return false;
-
-				const std::string map = std::string{ backdrop.shown( ) } + ";";
-				unique                = unique && seen.find( ";" + map ) == std::string::npos && seen.find( map ) != 0;
-				drifts                = drifts && backdrop.front( ) == layer && backdrop.motion( layer ) != before &&
-				         backdrop.motion( layer ) != 0;
-				seen += map;
-			}
+			// show( ) doesn't wait; a map without a picture, and none, show the game's.
+			const bool others = backdrop.select( "sp_a1_intro6" ) && backdrop.show( "sp_a2_bts6" ) &&
+			                    text_is( backdrop.shown( ), game_picture( ) ) && !backdrop.show( nullptr );
 
 			// a picture made at run time shows by its source. it is held until its layer has another, and clear( ) lets go
 			// of all.
@@ -660,23 +638,123 @@ namespace p2sr::tests {
 			const bool next   = mixed.select( "sp_a1_intro5" ) && !mixed.select( made ) && mixed.holds( made );
 			const bool let_go = mixed.clear( ) && !mixed.holds( made ) && text_is( mixed.shown( ), "" ) &&
 			                    text_is( mixed.decorator( 0 ), "none" ) && text_is( mixed.decorator( 1 ), "none" );
-			const bool run_time = sourced && held && next && let_go;
 
-			// stopped, nothing moves; without cycling a random still picture.
-			const bool stopped = backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 &&
-			                     !backdrop.tick( 60.0f );
-			const bool still = backdrop.start_slideshow( "sp_a2_bts6", 7u, false ) && find_cm_map( backdrop.shown( ) ) &&
-			                   !backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) == 0 &&
-			                   !backdrop.tick( 60.0f );
-
-			return first && quick && settled && plain && started && unique && drifts && run_time && stopped && still;
+			return first && quick && settled && others && sourced && held && next && let_go;
 		}
 
-		// the row is hidden without a timer, and lists the comparisons with one; a pick applies.
-		bool compare_row_lists_and_picks( cm::CmScreen& screen, Events& events, Config& config, cm_store_t& store,
-		                                  timer::Timer& timer ) {
-			const bool hidden = screen.panel( ).comparison_text( )[ 0 ] == '\0' &&
-			                    !screen.panel( ).choose_comparison( 0 ) && !screen.panel( ).dropdown( ).open( 0 );
+		// the game's pack with two of its pictures, a broken one between them, and a file that is none.
+		bool write_game_pack( const TempFolder& folder ) {
+			sdk::VTFFileHeaderV7_2_t header{ };
+			std::memcpy( header.fileTypeString, "VTF", 4 );
+			header.width       = 4;
+			header.height      = 4;
+			header.numFrames   = 1;
+			header.imageFormat = sdk::IMAGE_FORMAT_DXT1;
+
+			// a pale blue and a dark red, and the four places in every row.
+			const std::string block{ "\x5F\x86\x00\x78\xE4\xE4\xE4\xE4", 8 };
+			const std::string picture = std::string{ reinterpret_cast< const char* >( &header ), sizeof( header ) } + block;
+
+			constexpr const char* names[]{ "materials/vgui/backgrounds/background04_widescreen.vtf",
+			                               "materials/vgui/loading_screens/loadingscreen_a2_3_widescreen.vtf",
+			                               "materials/vgui/loading_screens/loadingscreen_coop_1_widescreen.vtf",
+			                               "materials/vgui/backgrounds/background04.vtf" };
+
+			std::vector< modpacks::vpk_file_t > files;
+			std::string                         archive;
+
+			for( const char* name : names ) {
+				const std::string bytes = files.size( ) == 1 ? std::string( picture.size( ), 'x' ) : picture;
+
+				modpacks::vpk_file_t file{ };
+				file.m_path   = name;
+				file.m_size   = static_cast< std::uint32_t >( bytes.size( ) );
+				file.m_offset = static_cast< std::uint32_t >( archive.size( ) );
+				files.push_back( file );
+				archive += bytes;
+			}
+
+			return write_file( folder.file( "pak01_dir.vpk" ), modpacks::write_vpk_directory( files ) ) &&
+			       write_file( folder.file( "pak01_000.vpk" ), archive );
+		}
+
+		// lets the main menu go on by a few pictures.
+		void show_slides( ChamberBackdrop& backdrop, GamePictures& pictures, int count ) {
+			for( int slide = 0; slide < count; ++slide ) {
+				pictures.wait( );
+				backdrop.tick( ChamberBackdrop::slide_seconds );
+			}
+		}
+
+		// the main menu shows the game's own pictures one after the other, passes over one it can't read, and lets each
+		// drift only while it cycles.
+		bool test_game_pictures( ) {
+			TempFolder folder{ "game_pictures" };
+			if( !write_game_pack( folder ) )
+				return false;
+
+			checks_t          check;
+			const std::size_t kept = ui_image_count( );
+			GamePictures      pictures;
+			ChamberBackdrop   backdrop;
+
+			// the menu opened before the first one was read.
+			backdrop.start_slideshow( pictures, true );
+			check( !backdrop.tick( 0.1f ) && !run_time_source( backdrop.shown( ) ) );
+
+			pictures.start( folder.path( ), 3 );
+			pictures.wait( );
+			check( backdrop.tick( 0.1f ) && text_is( backdrop.shown( ), game_picture( ) ) );
+			check( run_time_source( backdrop.shown( ) ) && backdrop.motion( backdrop.front( ) ) != 0 );
+
+			image_t image;
+			check( find_ui_image( backdrop.shown( ), image ) && image.m_dxt1 && image.m_shown_width == 7 );
+
+			// more light and colour: the red is now the larger one, so the two change places, and every pixel's with them.
+			check( image.m_pixels[ 1 ] >> 3 > 15 && image.m_pixels[ 0 ] == 0 && image.m_pixels[ 4 ] == 0xB1 );
+
+			// each slide is another one, drifting the other way, and only the last three are kept.
+			for( int slide = 0; slide < 5; ++slide ) {
+				const std::string  before{ backdrop.shown( ) };
+				const std::int32_t layer = backdrop.front( ) == 0 ? 1 : 0;
+				const std::int32_t drift = backdrop.motion( layer );
+
+				pictures.wait( );
+				check( backdrop.tick( ChamberBackdrop::slide_seconds ) && before != backdrop.shown( ) );
+				check( backdrop.front( ) == layer && backdrop.motion( layer ) != 0 && backdrop.motion( layer ) != drift );
+			}
+
+			check( ui_image_count( ) == kept + 3 && find_ui_image( backdrop.shown( ), image ) );
+
+			// another screen shows the menu's. stopped, nothing moves, and without cycling the first one stays.
+			ChamberBackdrop settings;
+			check( settings.show( nullptr ) && text_is( settings.shown( ), backdrop.shown( ) ) );
+
+			// it keeps that one while the menu goes on behind it, until it has shown two others.
+			const std::string behind{ settings.shown( ) };
+
+			show_slides( backdrop, pictures, 5 );
+			check( find_ui_image( behind.c_str( ), image ) && ui_image_count( ) == kept + 4 );
+
+			check( settings.show( nullptr ) && settings.show( "sp_a1_intro3" ) );
+			show_slides( backdrop, pictures, 3 );
+			check( !find_ui_image( behind.c_str( ), image ) );
+
+			check( backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 && !backdrop.tick( 60.0f ) );
+
+			pictures.wait( );
+			check( backdrop.start_slideshow( pictures, false ) && !settings.holds( backdrop.shown( ) ) );
+			check( backdrop.motion( backdrop.front( ) ) == 0 && !backdrop.tick( 60.0f ) );
+
+			return check.m_passed;
+		}
+
+		// the choice is hidden without a timer; with one a press applies.
+		bool compare_row_picks( cm::CmScreen& screen, Events& events, Config& config, cm_store_t& store,
+		                        timer::Timer& timer ) {
+			const cm::ChamberPanel& panel  = screen.panel( );
+			const bool              hidden = !panel.comparison_shown( ) &&
+			                    !screen.panel( ).choose_comparison( timer::comparison_t::personal_best );
 			screen.close( );
 
 			timer::timer_sources_t timer_sources{ &events, &store.m_store, nullptr };
@@ -685,50 +763,38 @@ namespace p2sr::tests {
 			if( !timer.install( timer_sources ) || !screen.open( ) )
 				return false;
 
-			const setting_id_t setting = config.find( timer::compare_setting );
-			const auto         owner   = static_cast< std::int32_t >( setting );
-			const bool         shown   = std::strcmp( screen.panel( ).comparison_text( ), "Personal best" ) == 0;
+			const bool shown = panel.comparison_shown( ) && panel.comparison( ) == timer::comparison_t::personal_best;
 
-			// the list holds the entries with the current one marked; a pick applies.
-			const bool listed = screen.panel( ).dropdown( ).open( owner ) &&
-			                    screen.panel( ).dropdown( ).count( ) == timer::comparison_count &&
-			                    std::strcmp( screen.panel( ).dropdown( ).label( 1 ), "Best segments" ) == 0 &&
-			                    screen.panel( ).dropdown( ).highlighted( ) == 0;
-			screen.panel( ).dropdown( ).pick( 2 );
-			const bool picked = std::strcmp( screen.panel( ).comparison_text( ), "World record" ) == 0 &&
-			                    std::strcmp( config.text( setting ), "wr" ) == 0 &&
-			                    timer.comparison( ) == timer::comparison_t::world_record &&
-			                    !screen.panel( ).dropdown( ).showing( );
+			const bool picked = screen.panel( ).choose_comparison( timer::comparison_t::world_record ) &&
+			                    panel.comparison( ) == timer::comparison_t::world_record &&
+			                    timer.comparison( ) == timer::comparison_t::world_record;
 
-			return all_checks( "compare row", { hidden, shown, listed, picked } );
+			return all_checks( "compare row", { hidden, shown, picked } );
 		}
 
-		// the arrows step through the comparisons; a change elsewhere shows on reopening.
+		// the arrows step through PB, WR and golds; a change elsewhere shows on reopening.
 		bool compare_row_steps( cm::CmScreen& screen, timer::Timer& timer ) {
-			// Tab goes to the row; Right steps to the chosen board run, then
-			// wraps to the first entry; Left goes back.
 			screen.key( ui_key::tab );
 			screen.key( ui_key::right );
-			const bool run = timer.comparison( ) == timer::comparison_t::board_run &&
-			                 std::strcmp( screen.panel( ).comparison_text( ), "Board run" ) == 0;
+			const bool golds = timer.comparison( ) == timer::comparison_t::best_segments;
 			screen.key( ui_key::right );
-			const bool stepped = run && timer.comparison( ) == timer::comparison_t::personal_best &&
-			                     std::strcmp( screen.panel( ).comparison_text( ), "Personal best" ) == 0;
+			const bool around = timer.comparison( ) == timer::comparison_t::personal_best;
 			screen.key( ui_key::left );
-			const bool back = timer.comparison( ) == timer::comparison_t::board_run &&
-			                  !screen.panel( ).choose_comparison( timer::comparison_count );
+			const bool back = timer.comparison( ) == timer::comparison_t::best_segments &&
+			                  !screen.panel( ).choose_comparison( timer::comparison_t::count );
 
-			// a change elsewhere (Settings, p2sr_compare) shows when the browser opens again.
+			// a run picked on the board is none of the three: Right goes to the first.
 			screen.close( );
-			timer.set_comparison( timer::comparison_t::best_segments );
-			const bool reopened = screen.open( ) &&
-			                      std::strcmp( screen.panel( ).comparison_text( ), "Best segments" ) == 0;
+			timer.set_comparison( timer::comparison_t::board_run );
+			const bool reopened = screen.open( ) && screen.panel( ).comparison( ) == timer::comparison_t::board_run;
+			screen.key( ui_key::right );
+			const bool first = timer.comparison( ) == timer::comparison_t::personal_best;
 			screen.close( );
 
-			return all_checks( "compare steps", { stepped, back, reopened } );
+			return all_checks( "compare steps", { golds, around, back, reopened, first } );
 		}
 
-		// the panel's Compare against dropdown is the timer's setting:
+		// the panel's Race against is the timer's setting:
 		// hidden without it, and a pick or a step changes the timer's comparison.
 		bool test_cm_compare( ) {
 			cm_store_t store;
@@ -752,7 +818,7 @@ namespace p2sr::tests {
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
 
-			const bool listed  = compare_row_lists_and_picks( screen, events, config, store, timer );
+			const bool listed  = compare_row_picks( screen, events, config, store, timer );
 			const bool stepped = listed && compare_row_steps( screen, timer );
 			screen.close( );
 			timer.remove( );
@@ -760,23 +826,23 @@ namespace p2sr::tests {
 			return stepped;
 		}
 
-		// P practises, 1 opens the runs tab and C switches what the delta compares against.
+		// P practises, 2 opens the runs tab and R switches what the delta compares against.
 		bool keys_reach_the_actions( cm::CmScreen& screen, cm_actions_log_t& log, timer::Timer& timer ) {
 			cm::ChamberPanel& panel = screen.panel( );
 			screen.key( ui_key::p );
 			screen.key( ui_key::w );
 			const bool practised = log.m_log == "practice:sp_a1_intro1 ";
 
-			// no board action: 2 keeps the runs, 3 is no tab.
-			screen.key( ui_key::digit_0 + 2 );
-			const bool kept = !panel.board_shown( );
+			// no board action: 1 keeps the runs, 3 is no tab.
 			screen.key( ui_key::digit_0 + 1 );
+			const bool kept = !panel.board_shown( );
+			screen.key( ui_key::digit_0 + 2 );
 			const bool tabs = kept && !panel.key( ui_key::digit_0 + 3 ) && !panel.board_shown( );
 
-			screen.key( ui_key::c );
+			screen.key( ui_key::r );
 			const bool versus_wr = timer.comparison( ) == timer::comparison_t::world_record;
-			screen.key( ui_key::c );
-			const bool versus = versus_wr && timer.comparison( ) == timer::comparison_t::personal_best;
+			screen.key( ui_key::r );
+			const bool versus = versus_wr && timer.comparison( ) == timer::comparison_t::best_segments;
 
 			return all_checks( "keys actions", { practised, tabs, versus } );
 		}
@@ -784,42 +850,37 @@ namespace p2sr::tests {
 		// Tab walks the run settings that can change; the arrows, Enter and Escape are then the panel's.
 		bool keys_walk_the_run_settings( cm::CmScreen& screen, cm_actions_log_t& log, timer::Timer& timer ) {
 			cm::ChamberPanel& panel = screen.panel( );
-			// Tab: Compare against, the ghost, then Record every attempt; past the end
+			// Tab: Race against, then the ghost; past the end
 			// back to the list. Shift+Tab from the list starts at the end.
 			log.m_log.clear( );
 			screen.key( ui_key::tab );
 			const bool compare = panel.focus( ) == cm::panel_focus_t::compare;
 			screen.key( ui_key::right );
-			const bool stepped = timer.comparison( ) == timer::comparison_t::best_segments;
+			const bool stepped = timer.comparison( ) == timer::comparison_t::personal_best;
 			screen.key( ui_key::tab );
 			const bool ghost = panel.focus( ) == cm::panel_focus_t::ghost;
 			screen.key( ui_key::left );
 			screen.key( ui_key::right );
 			screen.key( ui_key::right );
 			screen.key( ui_key::tab );
-			const bool record = panel.focus( ) == cm::panel_focus_t::record_demo;
-			screen.key( ui_key::enter );
-			screen.key( ui_key::tab );
 			const bool out = panel.focus( ) == cm::panel_focus_t::none;
 			screen.key( ui_key::tab, true );
-			const bool last = panel.focus( ) == cm::panel_focus_t::record_demo;
-			screen.key( ui_key::up );
+			const bool last = panel.focus( ) == cm::panel_focus_t::ghost;
 			screen.key( ui_key::up );
 			screen.key( ui_key::up );
 			const bool top = panel.focus( ) == cm::panel_focus_t::compare && screen.selected( ) == 0;
 			screen.key( ui_key::enter );
-			const bool opened = panel.dropdown( ).showing( ) && log.m_log == "set:pb_ghost=1 set:auto_demos=1 ";
-			panel.dropdown( ).close( );
+			const bool entered = timer.comparison( ) == timer::comparison_t::world_record && log.m_log == "set:pb_ghost=1 ";
 			screen.key( ui_key::escape );
 			const bool back = panel.focus( ) == cm::panel_focus_t::none && screen.showing( );
 			screen.key( ui_key::escape );
 			const bool closed = !screen.showing( );
 
 			return all_checks( "keys settings",
-			                   { compare, stepped, ghost, record, out, last, top, opened, back, closed } );
+			                   { compare, stepped, ghost, out, last, top, entered, back, closed } );
 		}
 
-		// every action has a key: P practises, 1 and 2 open the tabs, C switches vs PB and WR, and Tab walks
+		// every action has a key: P practises, 1 and 2 open the tabs, R switches what the run races, and Tab walks
 		// the run settings that can change (not auto_restart), where the arrows, Enter and Escape are the panel's.
 		bool test_cm_keys( ) {
 			cm_store_t store;
@@ -880,7 +941,6 @@ namespace p2sr::tests {
 			panel.read_settings( );
 			const bool shown = panel.selected( ) == cm::map_index( "sp_a1_intro2" ) &&
 			                   std::strcmp( panel.detail( ).m_name, "Portal Carousel" ) == 0 &&
-			                   panel.toggle_value( cm::toggle_t::record_demo ) &&
 			                   !panel.toggle_value( cm::toggle_t::pb_ghost );
 
 			// no board action: B keeps the runs; no download: Escape isn't the panel's.
@@ -937,6 +997,7 @@ namespace p2sr::tests {
 		    { "chamber panel", test_chamber_panel },
 		    { "chamber pictures", test_chamber_pictures },
 		    { "chamber backdrop", test_chamber_backdrop },
+		    { "game pictures", test_game_pictures },
 		    { "cm rows", test_cm_rows },
 		    { "cm chapters", test_cm_chapters },
 		    { "cm detail", test_cm_detail },

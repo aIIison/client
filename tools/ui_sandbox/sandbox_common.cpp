@@ -18,7 +18,7 @@ namespace p2sr::sandbox {
 		available.fill( true );
 
 		if( state == "fixes" || state == "both" )
-			values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
+			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
 
 		run_mode::game_setup_t game{ };
 		game.m_plugins           = state == "plugins";
@@ -256,8 +256,8 @@ namespace p2sr::sandbox {
 
 		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
 
-		// --pause and --console: a stand-in for the game's frame, with hard edges, so the blurred backdrop behind the
-		// pause menu, the map behind a finished attempt's panel and the game below the console's bar can be seen.
+		// --pause and --console: a stand-in for the game's frame, so the game behind the pause menu and behind a
+		// finished attempt's panel, and below the console's bar, can be seen.
 		const bool panels = m_options.m_console || m_options.m_cm_finish || m_options.m_workshop_finish || m_options.m_chat;
 
 		if( m_options.m_pause || panels )
@@ -518,10 +518,9 @@ namespace p2sr::sandbox {
 
 		// only the runs that measure it print it.
 		if( m_options.m_pause && m_hud_frames > 0 )
-			std::printf(
-			    "pause frame: %.1f us average over %llu frames (UI update and draw); backdrop capture: %u us, once\n",
-			    m_hud_us / static_cast< double >( m_hud_frames ), static_cast< unsigned long long >( m_hud_frames ),
-			    backend.backdrop_us( ) );
+			std::printf( "pause frame: %.1f us average over %llu frames (UI update and draw)\n",
+			             m_hud_us / static_cast< double >( m_hud_frames ),
+			             static_cast< unsigned long long >( m_hud_frames ) );
 
 		print_probe( );
 		std::printf( "ui warnings: %u\n", backend.warnings( ) );

@@ -72,7 +72,7 @@ namespace p2sr::splash {
 			place.m_place_file = options.m_data + L"\\cache\\splash_place";
 			place.m_game       = options.m_game;
 			place.m_caption    = os::to_utf8( options.m_caption );
-			place.m_font_file  = os::to_utf8( options.m_film ) + "/../ui/theme/fonts/Inter-Medium.ttf";
+			place.m_font_file  = os::to_utf8( options.m_film ) + "/../ui/theme/fonts/BarlowCondensed-Medium.ttf";
 			if( !window.open( place ) )
 				return "no film: its window couldn't be opened";
 

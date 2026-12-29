@@ -5,6 +5,7 @@
 #include <RmlUi/Core/Factory.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace p2sr {
 	namespace {
@@ -90,12 +91,12 @@ namespace p2sr {
 				rows->SetProperty( Rml::PropertyId::Height, Rml::Property( height, Rml::Unit::DP ) );
 			}
 
-			// scrolls the list to the index's row: centred, or with nearest only
-			// as far as shows all of it.
+			// scrolls the list to the index's row: near the middle with a whole row at the top, or with
+			// nearest only as far as shows all of it.
 			void jump( Rml::Element& list, float pitch ) {
 				const int   row    = GetAttribute< int >( "index", 0 );
 				const float centre = ( static_cast< float >( row ) + 0.5f ) * pitch;
-				float       target = centre - m_height * 0.5f;
+				float       target = std::floor( ( centre - m_height * 0.5f ) / pitch ) * pitch;
 
 				if( HasAttribute( "nearest" ) )
 					target = std::clamp( list.GetScrollTop( ), centre + pitch * 0.5f - std::max( m_height, pitch ),

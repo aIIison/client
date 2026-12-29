@@ -15,24 +15,22 @@
 <body>
 	<div class="row player-head focus-area" data-class-waiting="standing_waiting" data-event-click="profile()">
 		<div class="player-avatar"><img class="reveal" data-class-hidden="player_avatar == ''" data-attr-src="player_avatar"/></div>
-		<div class="column" style="gap: 2dp;">
+		<div class="column" >
 			<span class="player-title late">{{ player_name }}</span>
 			<span class="body-s swap" data-class-hidden="player_role == ''" data-style-color="player_role_colour">{{ player_role }}</span>
 		</div>
 	</div>
 
-	<div class="divider"/>
 	<div class="column standing focus-area" data-class-waiting="standing_waiting" data-event-click="challenge_mode()">
-		<span class="eyebrow">Challenge mode</span>
 		<div class="column swap" style="gap: 6dp;" data-class-hidden="!standing_known &amp;&amp; !standing_waiting">
 			<div class="row spread standing-lead">
-				<div class="stat large"><div class="stat-label">Overall</div><div class="stat-value"><rank-label class="late" trophy="none" data-attr-rank="overall_rank"/></div></div>
-				<div class="stat overall-points"><div class="stat-label">Points</div><div class="stat-value late" data-style-color="overall_colour">{{ overall_points }}</div></div>
+				<div class="stat large"><div class="stat-label">Challenge mode rank</div><div class="stat-value"><rank-label class="late" trophy="none" data-attr-rank="overall_rank"/></div></div>
+				<div class="stat overall-points standing-more"><div class="stat-label">Points</div><div class="stat-value late" data-style-color="overall_colour">{{ overall_points }}</div></div>
 			</div>
-			<div class="column" style="gap: 2dp;">
+			<div class="column standing-more">
 				<div class="player-row" data-for="board : standing_boards"><span class="row-name">{{ board.name }}</span><span class="row-value late" data-style-color="board.colour">{{ board.points }}</span><rank-label class="row-rank late" trophy="none" data-attr-rank="board.rank"/></div>
 			</div>
-			<div class="row player-counts">
+			<div class="row player-counts standing-more">
 				<div class="stat-line"><span>WRs</span><span class="stat-line-value first-places late">{{ world_records }}</span></div>
 				<div class="stat-line"><span>Top 10</span><span class="stat-line-value late">{{ top_ten }}</span></div>
 				<div class="stat-line"><span>Chambers</span><span class="stat-line-value late">{{ maps_ranked }}</span></div>
@@ -41,9 +39,8 @@
 		<div class="empty-state swap" data-class-hidden="standing_known || standing_waiting">Your points and places show here once the boards answer.</div>
 	</div>
 
-	<div class="divider"/>
-	<div class="column" style="gap: 2dp;">
-		<span class="eyebrow">Full game</span>
+	<div class="column">
+		<span class="player-heading">Full game</span>
 		<div class="player-row link appear" data-for="run : fullgame_runs" data-event-click="fullgame_run(run.index)"><span class="row-name">{{ run.name }}</span><span class="row-value">{{ run.time }}</span><rank-label class="row-rank" data-attr-rank="run.rank"/></div>
 		<div class="body-s text-3 swap" data-class-hidden="!fullgame_noted">{{ fullgame_note }}</div>
 	</div>

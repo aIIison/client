@@ -85,14 +85,13 @@ namespace p2sr::sandbox {
 		void add_partner( std::int32_t place, leaderboard::board_entry_t& entry ) const;
 		void set_own_times( );
 
-		// the panel's actions; Watch and Video say what the game would do, the toggles switch made-up feature rows.
+		// the panel's actions; Watch says what the game would do, the toggles switch made-up feature rows.
 		bool          board( const char* map, cm::board_entry_t& entry );
 		int           feature( feature_t which, bool& available ) const;
 		bool          set_feature( feature_t which, int value );
 		void          panel( const char* map, boards::board_panel_t& panel );
 		bool          picked_row( const char* map, std::int32_t row, std::int32_t runner, boards::board_row_t& picked );
 		bool          watch_run( const char* map, std::int32_t row, std::int32_t runner );
-		bool          watch_video( const char* map, std::int32_t row, std::int32_t runner );
 		bool          compare_run( const char* map, std::int32_t row );
 		std::uint32_t revision( );
 		bool          pending( const char* map, bool changes ) const;
@@ -106,7 +105,7 @@ namespace p2sr::sandbox {
 		Config           m_config;
 		Store            m_store;
 		boards::Boards   m_boards;
-		timer::Timer     m_timer;  // adds the Compare against setting the panel's dropdown shows
+		timer::Timer     m_timer;  // adds the Race against setting the panel's dropdown shows
 		feature_values_t m_values{ };
 		std::string      m_folder;
 		double           m_longer{ };  // seconds on top of every time

@@ -281,7 +281,6 @@ namespace p2sr::sandbox {
 		actions.m_set_feature    = member_callback< &SampleChambers::set_feature >;
 		actions.m_board_panel    = member_callback< &SampleChambers::panel >;
 		actions.m_watch_run      = member_callback< &SampleChambers::watch_run >;
-		actions.m_watch_video    = member_callback< &SampleChambers::watch_video >;
 		actions.m_compare_run    = member_callback< &SampleChambers::compare_run >;
 		actions.m_board_revision = member_callback< &SampleChambers::revision >;
 		actions.m_board_history  = member_callback< &SampleChambers::history >;
@@ -310,7 +309,6 @@ namespace p2sr::sandbox {
 			return false;
 
 		// open it in the badge's mode.
-		// and the screen over the chambers.
 		const run_mode_t mode = sample_mode( badge );
 		m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
 		m_screen.set_badge( sample_badge( badge, mode ) );
@@ -319,8 +317,7 @@ namespace p2sr::sandbox {
 		if( !m_screen.open( ) )
 			return false;
 
-		if( board )
-			m_screen.panel( ).show_board( true );
+		m_screen.panel( ).show_board( board || stats.empty( ) );
 
 		if( press_play ) {
 			m_cheats   = true;
@@ -489,7 +486,7 @@ namespace p2sr::sandbox {
 		else
 			name_runner( chamber, place, runner );
 
-		// most runs have a demo; some a video too.
+		// most runs have a demo.
 		runner.m_demo_id = place % 7 == 3 ? 0 : 100000 + place;
 
 		// the faster runs are the older ones.
@@ -500,10 +497,6 @@ namespace p2sr::sandbox {
 		// coop runs have two, whose host older ones don't name.
 		if( std::strncmp( chamber.m_map, "mp_", 3 ) == 0 )
 			add_partner( place, entry );
-
-		if( place % 3 == 0 )
-			std::snprintf( runner.m_autorender_id, sizeof( runner.m_autorender_id ), "sample%04d",
-			               static_cast< int >( place ) );
 	}
 
 	// made-up profiles, never the player's.
@@ -539,11 +532,6 @@ namespace p2sr::sandbox {
 		partner.m_demo_id              = 200000 + place;
 		std::snprintf( partner.m_profile, sizeof( partner.m_profile ), "7656119800020%04d",
 		               static_cast< int >( place ) );
-
-		// some partners uploaded a video of their own.
-		if( place % 4 == 1 )
-			std::snprintf( partner.m_youtube_id, sizeof( partner.m_youtube_id ), "partner%04d",
-			               static_cast< int >( place ) );
 	}
 
 	// the player's board times and Portal Carousel's changelog, as the boards would answer them.
@@ -642,16 +630,6 @@ namespace p2sr::sandbox {
 			return false;
 
 		return say( m_ui, "The game would download %s's run and play it now", picked.m_runners[ runner ] );
-	}
-
-	bool SampleChambers::watch_video( const char* map, std::int32_t row, std::int32_t runner ) {
-		boards::board_row_t picked{ };
-
-		if( !picked_row( map, row, runner, picked ) || !picked.m_has_video[ runner ] )
-			return false;
-
-		return say( m_ui, "The browser would open %s's video now",
-		            picked.m_coop ? picked.m_runners[ runner ] : picked.m_name );
 	}
 
 	std::uint32_t SampleChambers::revision( ) {

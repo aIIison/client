@@ -74,17 +74,24 @@ namespace p2sr::sandbox {
 
 	// options: the element selected once it has a size; with the picker open, the timer, or for
 	// picker-edit-right a mod's element in the right half, so the options panel goes past the picker.
-	// options-end: its last option focused too, which a panel taller than the screen allows scrolls into view.
+	// options-end: its last option focused too, so a long panel scrolls to it. ask: nudged, then Escape.
 	void SampleHud::select_options( ) {
 		const bool options_end = m_edit_state == "options-end";
 
 		if( options_end && m_frame == 30 && m_editor.option_count( ) > 0 )
 			m_editor.focus_option( m_editor.option_count( ) - 1 );
 
+		const bool ask = m_edit_state == "ask";
+
+		if( ask && m_frame == 30 ) {
+			m_editor.key( ui_key::right, false );
+			m_editor.key( ui_key::escape, false );
+		}
+
 		// the states that select an element.
 		const bool picker_edit = m_edit_state == "picker-edit" || m_edit_state == "picker-edit-right";
 
-		const bool wanted = m_edit_state == "options" || options_end || picker_edit;
+		const bool wanted = m_edit_state == "options" || options_end || picker_edit || ask;
 
 		if( !wanted || m_frame != 20 )
 			return;

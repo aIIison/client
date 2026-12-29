@@ -97,8 +97,6 @@ namespace p2sr {
 		load_uncap,
 		// the game's workshop downloads, paused
 		ugc_download_guard,
-		// p2boost's tested DXVK, loaded from the client folder at start
-		newer_dxvk,
 		// modpacks mounted and reloaded while the game runs
 		modpacks,
 		// the game's own challenge mode timer panel, shown on request
@@ -232,7 +230,7 @@ namespace p2sr {
 	    { "frame_queue_depth", 1, 2, "frames the render thread may run behind the game (1 = the engine's one)",
 	      run_status_t::allowed, feature_group_t::performance },
 
-	    { "hide_stock_menu", 1, 1, "hide the game's own main menu behind ours", run_status_t::allowed,
+	    { "hide_stock_menu", 1, 1, "hide the game's own menus behind ours", run_status_t::allowed,
 	      feature_group_t::frontend },
 
 	    { "main_menu", 1, 1, "show the client's main menu whenever the game is at its menu", run_status_t::allowed,
@@ -275,10 +273,6 @@ namespace p2sr {
 	    { "ugc_download_guard", 1, 1,
 	      "the game doesn't download your subscribed workshop maps by itself while the client runs; the ones you pick "
 	      "still download",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "newer_dxvk", 1, 1,
-	      "render through DXVK 3.0.2, p2boost's tested build that comes with the client, instead of the game's older "
-	      "DXVK, from the next start; the game's own file stays as it is",
 	      run_status_t::allowed, feature_group_t::client },
 	    { "modpacks", 1, 1,
 	      "mount the modpacks in your user data's modpacks folder over the game's files and reload what changed "

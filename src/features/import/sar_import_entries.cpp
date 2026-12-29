@@ -7,7 +7,6 @@
 #include "text.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <filesystem>
 #include <map>
 #include <utility>
@@ -35,17 +34,6 @@ namespace p2sr::sar_import {
 			return out;
 		}
 
-		// where a line of the plan comes from (origin_text's "extra.cfg, line
-		// 12"), taken apart again; a line of 0 when it names none.
-		origin_t origin_of( const std::string& from ) {
-			const std::size_t at = from.rfind( ", line " );
-			if( at == std::string::npos )
-				return { from, 0 };
-
-			return { from.substr( 0, at ),
-			         static_cast< std::size_t >( std::strtoul( from.c_str( ) + at + 7, nullptr, 10 ) ) };
-		}
-
 		// "binds.cfg:12".
 		std::string where_text( const origin_t& origin ) {
 			return origin.m_line ? origin.m_file + ":" + std::to_string( origin.m_line ) : origin.m_file;
@@ -62,7 +50,7 @@ namespace p2sr::sar_import {
 		// where the entry comes from, and that line itself.
 		void place( entry_t& entry, const std::string& text ) {
 			// a place that names no file ("the alias") isn't shown.
-			const origin_t origin = origin_of( text );
+			const origin_t origin = read_origin( text );
 			if( origin.m_line == 0 && !ends_with( lowercase( origin.m_file ), ".cfg" ) )
 				return;
 
@@ -145,6 +133,52 @@ namespace p2sr::sar_import {
 		}
 	}
 
+	// why lines with these counts change nothing, for a file's row and the footer.
+	std::string SarImportScreen::why_nothing( const line_counts_t& counts ) {
+		const bool same = counts.m_same > 0;
+		const bool lost = counts.m_lost > 0;
+
+		// one reason for all of it.
+		if( same && !lost && !counts.m_srconfigs )
+			return "the client has all of it already";
+
+		if( lost && !same && !counts.m_srconfigs )
+			return "none of it can come over";
+
+		if( !same && !lost )
+			return counts.m_srconfigs ? "srconfigs' own setup, which the client does itself"
+			                          : "nothing in it for the client";
+
+		// or how much each is behind.
+		std::string out;
+		if( same )
+			out += std::to_string( counts.m_same ) + " already the same";
+
+		if( lost )
+			out += ( out.empty( ) ? "" : ", " ) + std::to_string( counts.m_lost ) + " can't come over";
+
+		return counts.m_srconfigs ? out + ", the rest is srconfigs' own setup" : out;
+	}
+
+	// a file that was read and changes nothing says why.
+	void SarImportScreen::note_idle_files( ) {
+		std::vector< entry_t >& files = entries( section_t::files );
+
+		for( entry_t& entry : files ) {
+			const auto found = m_plan.m_counts.find( lowercase( entry.m_title ) );
+			if( found == m_plan.m_counts.end( ) || found->second.m_changes > 0 )
+				continue;
+
+			// one that only runs others does its part.
+			const line_counts_t& counts = found->second;
+			const bool           bare   = counts.m_same + counts.m_lost == 0 && !counts.m_srconfigs;
+			if( bare && entry.m_below > 0 )
+				continue;
+
+			entry.m_main += display::middle_dot + why_nothing( counts );
+		}
+	}
+
 	// the files, each under the one that runs it.
 	void SarImportScreen::list_files( ) {
 		std::vector< entry_t >& files = entries( section_t::files );
@@ -170,6 +204,8 @@ namespace p2sr::sar_import {
 			     above              = files[ static_cast< std::size_t >( above ) ].m_parent )
                 ++files[ static_cast< std::size_t >( above ) ].m_below;
 		}
+
+		note_idle_files( );
 	}
 
 	void SarImportScreen::list_binds( SourceLines& lines ) {

@@ -76,7 +76,6 @@ namespace p2sr::partner_screen {
 		bind.value( "subtitle", m_subtitle );
 		bind.value( "course", m_course );
 		bind.value( "selected", m_selected );
-		bind.value( "where", m_where );
 		bind.value( "name", m_name );
 		bind.value( "goes_on", m_goes_on );
 		bind.list( "rows", row_fields, m_rows.data( ), m_row_count );
@@ -248,13 +247,10 @@ namespace p2sr::partner_screen {
 
 		if( whole ) {
 			copy_text( m_subtitle, "The whole run" );
-			copy_text( m_where, "The whole run" );
 			copy_text( m_goes_on, "Goes through the hub and all five courses, to the end of the run." );
 		}
 		else {
-			std::snprintf( m_subtitle, sizeof( m_subtitle ), "Course %u%s%s", point->m_course, display::middle_dot,
-			               point->m_course_name );
-			copy_text( m_where, m_subtitle );
+			copy_text( m_subtitle, point->m_course_name );
 			std::snprintf( m_goes_on, sizeof( m_goes_on ), "Goes on to the end of %s.", point->m_course_name );
 		}
 
@@ -462,6 +458,9 @@ namespace p2sr::partner_screen {
 		case ui_key::enter:
 		case ui_key::numpad_enter:
 			start( );
+			break;
+		case ui_key::c:
+			m_badge.open_check( );
 			break;
 		case ui_key::escape:
 			close( );

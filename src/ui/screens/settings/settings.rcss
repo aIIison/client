@@ -1,47 +1,77 @@
-/* The layout every Settings page shares: the navigation on the left (the
-   settings list's page with its sections, then each page from
-   SettingsScreen::add_page) and the page's own content on the right. settings.rml and each page's document
-   (screens/mods/mods.rml) link it after the screen template. */
-body {
-	background-color: #0E0F11;
-}
-
-/* like every screen's frame (theme/screen.rml), the page stays 2048dp
-   wide in the middle of an ultrawide window. */
+/* The layout every Settings page shares, over the picture: the pages at the
+   left with the open one's sections, the page's rows beside them, and what
+   the picked row does at the bottom right. settings.rml and each page's
+   document link it after the screen template, theme/backdrop.rcss and
+   theme/browser.rcss. Only the pages and the picked row's words are tilted:
+   what floats over the rows is placed by C++. */
 .settings-page {
-	display: flex;
-	flex-direction: row;
-	flex: 1 1 auto;
-	width: 100%;
-	max-width: 2048dp;
-	margin: 0dp auto;
-	padding-right: 40dp;
-	gap: 32dp;
-	box-sizing: border-box;
-	height: 100%;
+	position: relative;
+	align-items: stretch;
 }
 
+/* the two tilted columns, each seen from the middle of the screen. */
+.nav-stage,
+.about-stage {
+	display: flex;
+	flex: 0 0 266dp;
+	margin-left: -20dp;
+	perspective-origin: 330% 50%;
+}
+
+.about-stage {
+	flex: 0 1 380dp;
+	margin-left: auto;
+	min-width: 300dp;
+	perspective-origin: -130% 50%;
+}
+
+/* the picture stays open beside the rows, which end further right on a page of wide rows (its body is a wide-page) and on a small screen. */
+.settings-ground .backdrop-fade-left {
+	width: 82%;
+}
+
+.wide-page .settings-ground .backdrop-fade-left {
+	width: 116%;
+}
+
+.settings-ground .backdrop-corner-right {
+	width: 80%;
+	height: 84%;
+}
+
+/* a page as wide as the screen (the key map) covers it. */
+.settings-cover {
+	position: absolute;
+	left: 0dp;
+	top: 0dp;
+	width: 100%;
+	height: 100%;
+	background-color: #070A0CC7;
+	pointer-events: none;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.settings-cover.hidden {
+	opacity: 0;
+}
+
+.settings-version {
+	font-size: 20dp;
+	color: #9AA4AB;
+}
+
+
+/* -- the pages -- */
 .settings-nav {
 	display: flex;
 	flex-direction: column;
-	flex: 0 0 280dp;
-	padding: 14dp 16dp 16dp 25dp;
-	background-color: #15171B;
-	border-right: 1dp #FFFFFF0F;
-	gap: 12dp;
-	min-width: 0dp;
+	flex: 1 1 0dp;
+	padding: 42dp 0dp 64dp 0dp;
+	box-sizing: border-box;
 }
 
-/* the screen's title lines up with the pages under it. */
-.settings-title {
-	flex-shrink: 0;
-	padding-left: 15dp;
-	line-height: 36dp;
-}
-
-/* the pages and the sections under the open one: one line each, never
-   squeezed, all of them in view at 1600x900 and 1280x720; a list
-   too long for the screen scrolls. */
+/* all of them in view at 1600x900 and 1280x720; a list too long for the
+   screen scrolls. */
 .settings-nav-list {
 	flex: 1 1 0dp;
 	min-height: 0dp;
@@ -49,50 +79,53 @@ body {
 }
 
 .nav-page,
-.nav-section {
+.nav-section,
+.nav-link {
 	display: block;
 	white-space: nowrap;
 	overflow: hidden;
-	transition: background-color border-color color 0.12s quadratic-out;
+	color: #C3CACF;
+	transition: background-color color 0.12s quadratic-out;
 }
 
-/* the caption over a group of pages. */
+/* a new group of pages. */
 .nav-group {
-	padding: 14dp 14dp 0dp 17dp;
-	line-height: 24dp;
-	font-size: 14dp;
-	color: #868C96;
+	height: 18dp;
 }
 
-/* the pages at the body-l size on 38dp rows, the sections a step
-   smaller under the open one. */
 .nav-page {
-	padding: 0dp 14dp;
+	padding: 0dp 20dp 2dp 20dp;
 	line-height: 38dp;
-	border-left: 3dp transparent;
-	font-size: 16dp;
-	font-weight: 600;
-	color: #C9CDD3;
-}
-
-.nav-page:hover {
-	color: #FFFFFF;
-	background-color: #FFFFFF0A;
+	font-size: 25dp;
+	font-weight: 500;
 }
 
 .nav-page.selected {
+	background-color: #FFFFFF26;
+	font-weight: 600;
+	color: #F2F4F5;
+}
+
+.nav-page:hover,
+.nav-section:hover,
+.nav-link:hover {
 	color: #FFFFFF;
-	background-color: #5B9DFF1F;
-	border-left-color: #5B9DFF;
+}
+
+.nav-sections {
+	padding: 5dp 0dp 7dp 0dp;
 }
 
 .nav-section {
-	margin-left: 15dp;
-	padding: 0dp 14dp;
-	line-height: 30dp;
-	border-left: 2dp #FFFFFF14;
-	font-size: 14dp;
-	color: #9BA1AB;
+	padding: 0dp 20dp 0dp 36dp;
+	line-height: 28dp;
+	font-size: 20dp;
+	color: #9AA4AB;
+}
+
+.nav-section.selected {
+	font-weight: 600;
+	color: #F2F4F5;
 }
 
 /* the sub-sections of a page this document has no names for (another document's, or the page the list just left): only
@@ -106,93 +139,462 @@ body {
 	pointer-events: none;
 }
 
-.nav-section:hover {
-	color: #ECEDEF;
-}
-
-.nav-section.selected {
-	color: #5B9DFF;
-	border-left-color: #5B9DFF;
-}
-
-/* the keys under the list, outside its scrolling. */
-.settings-hints {
+/* what is done to the page, under the pages. */
+.nav-links {
 	flex-shrink: 0;
-	flex-wrap: wrap;
-	row-gap: 8dp;
-	padding-top: 16dp;
-	border-top: 1dp #FFFFFF12;
 }
 
-/* the page takes the width the navigation leaves: sized from that, not
-   from its content, which a flex box would lay out once more, the whole
-   list with it, only to measure it. It fills the width beside the
-   navigation. */
+.nav-link {
+	padding: 0dp 20dp;
+	line-height: 36dp;
+	font-size: 22dp;
+}
+
+.nav-link.selected {
+	background-color: #FFFFFF26;
+	color: #F2F4F5;
+}
+
+/* it goes with the page behind a search's results, and keeps its place. */
+.page-button {
+	transition: opacity 0.12s quadratic-out;
+}
+
+.page-button.hidden {
+	opacity: 0;
+	pointer-events: none;
+}
+
+/* -- the rows -- */
+
+/* sized from the room it gets, not from its content, which a flex box would
+   lay out once more, the whole list with it, only to measure it. */
 .settings-main {
+	position: relative;
 	display: flex;
 	flex-direction: column;
-	flex: 1 1 0dp;
-	gap: 12dp;
-	padding: 14dp 0dp 16dp 0dp;
+	flex: 0 1 584dp;
+	margin-left: 18dp;
+	padding-top: 18dp;
 	min-width: 0dp;
 }
 
-/* relative: a key capture's prompt lies over it. */
-.settings-bar {
+/* rows with more on them than a value. */
+.settings-main.wide {
+	flex-basis: 860dp;
+}
+
+.settings-main.full {
+	flex: 1 1 0dp;
+}
+
+.settings-list {
+	position: relative;
+	flex: 1 1 0dp;
+	min-height: 0dp;
+	overflow-y: auto;
+	padding: 0dp 18dp 48dp 0dp;
+}
+
+.settings-list scrollbarvertical sliderbar {
+	margin: 24dp 3dp 2dp 4dp;
+	background-color: #FFFFFF4D;
+}
+
+/* what the picked row does, at the bottom right. */
+.settings-about {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	flex: 1 1 0dp;
+	padding-bottom: 72dp;
+	box-sizing: border-box;
+}
+
+.about-label {
+	line-height: 52dp;
+	font-size: 46dp;
+	font-weight: 600;
+	color: #F2F4F5;
+	word-break: break-word;
+}
+
+.about-text {
+	margin-top: 14dp;
+	line-height: 32dp;
+	font-size: 25dp;
+	color: #C3CACF;
+}
+
+.about-hints {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 14dp 28dp;
+	margin-top: 32dp;
+}
+
+.about-hints .hint {
+	font-size: 22dp;
+	color: #DCE1E4;
+	white-space: nowrap;
+}
+
+/* the page's sub-section, over its rows; while searching, a page's name. */
+.owner-heading {
+	min-height: 26dp;
+	margin: 24dp 0dp 6dp 0dp;
+	padding-left: 20dp;
+	line-height: 26dp;
+	font-size: 20dp;
+	color: #9AA4AB;
+}
+
+/* how many it has. */
+.heading-count {
+	margin-left: 10dp;
+	color: #C3CACF;
+}
+
+.section-heading {
+	margin: 14dp 0dp 4dp 0dp;
+	padding-left: 20dp;
+	line-height: 24dp;
+	font-size: 18dp;
+	font-weight: 500;
+}
+
+/* in line with the rows' controls. */
+.heading-buttons {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+	margin: -4dp 16dp -4dp 0dp;
+}
+
+/* the text on the page while a list has nothing. */
+.settings-list .empty-state {
+	padding: 10dp 20dp;
+	line-height: 28dp;
+	font-size: 22dp;
+}
+
+/* a setting: its label, and its control at the right. The picked one is
+   white, one opened from the search stays marked. */
+.setting {
+	min-height: 51dp;
+	padding: 4dp 16dp 4dp 20dp;
+	box-sizing: border-box;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.setting.highlighted {
+	background-color: #FFFFFF26;
+}
+
+.setting:hover {
+	background-color: #FFFFFF14;
+}
+
+.setting.selected,
+.setting.selected:hover {
+	background-color: #F2F4F5;
+}
+
+/* a row's text stacks as plain blocks, not the theme's flex column: laying
+   the rows out (ending a search, turning a page) then costs a quarter less. */
+.setting-text {
+	display: block;
+	flex: 1 1 0dp;
+	min-width: 0dp;
+}
+
+.setting-label {
+	font-size: 26dp;
+	font-weight: 500;
+	transition: color 0.12s quadratic-out;
+}
+
+.setting-description,
+.setting-range,
+/* a line high even once its text went: it closes with the row, not before it. */
+.setting-note {
+	min-height: 24dp;
+	font-size: 20dp;
+	color: #9AA4AB;
+	transition: color 0.12s quadratic-out;
+}
+
+/* what the row does stands at the screen's side. */
+.list-row .setting-description {
+	display: none;
+}
+
+.setting-note.conflict {
+	color: #FFA850;
+}
+
+.setting-note.locked {
+	color: #C3CACF;
+}
+
+.setting-controls {
 	position: relative;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 	gap: 12dp;
-	min-height: 36dp;
+	flex-shrink: 0;
 }
 
-/* a button or the counts for the page behind a search's results: they fade out while those show, and keep their
-   place. */
-.page-button,
-.page-counts {
-	transition: opacity 0.12s quadratic-out;
+/* a row that ends in a word: the word's end stands where a switch's does, its padding outside. */
+.setting-controls.ends-in-word {
+	left: 12dp;
 }
 
-.page-button.hidden,
-.page-counts.hidden {
+/* a locked row dims its label and controls, never its note. */
+.setting.disabled {
+	opacity: 1;
+}
+
+.setting.disabled .setting-label,
+.setting.disabled .setting-controls {
+	opacity: 0.4;
+}
+
+/* a value: plain text, its field's ground only under the pointer. */
+.setting .dropdown-button,
+.setting .number-field .text-field.number,
+.setting .number-field .button.stepper {
+	background-color: transparent;
+	font-size: 24dp;
+	font-weight: 500;
+	transition: background-color color 0.12s quadratic-out;
+}
+
+.setting .number-field .text-field.number {
+	width: 68dp;
+	padding: 3dp 0dp 5dp 0dp;
+	text-align: center;
+}
+
+/* after a slider the numbers line up at the right. */
+.setting .number-field .text-field.number.wide {
+	text-align: right;
+}
+
+.setting .number-field .text-field.number:hover,
+.setting .number-field .text-field.number:focus {
+	background-color: #FFFFFF1F;
+}
+
+.setting .number-field .button.stepper {
+	width: 28dp;
+	color: #C3CACF;
+}
+
+/* its sign in line with the other values. */
+.setting .number-field .text-field.number + .button.stepper {
+	margin-right: -8dp;
+}
+
+.setting .number-field .button.stepper:hover {
+	color: #FFFFFF;
+}
+
+.setting .number-field {
+	gap: 4dp;
+}
+
+.setting number-slider {
+	width: 140dp;
+}
+
+.setting .slider-fill {
+	background-color: #F2F4F5;
+}
+
+.setting .dropdown {
+	width: 220dp;
+}
+
+.setting .text-field {
+	width: 240dp;
+	font-size: 22dp;
+}
+
+/* a favourite's star; and beside a name, a row's values by place ("CM: 60"),
+   or whether a file is in use or loaded. */
+.row-star {
+	width: 17dp;
+	height: 17dp;
+	margin-left: 14dp;
+	vertical-align: middle;
+	image-color: #6DBEFF;
+}
+
+.setting .badge {
+	margin-left: 12dp;
+	padding: 0dp;
+	background-color: transparent;
+	font-size: 20dp;
+	font-weight: 500;
+}
+
+/* a file's own name after its label: a route's, a mod's version. */
+.map-name {
+	margin-left: 12dp;
+	font-size: 20dp;
+	color: #9AA4AB;
+}
+
+/* a map's set or route: its names and tags stay on one line, so the row keeps its height while it asks a question. */
+.map-line {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+
+/* Reset, and a heading's Reset section, fade in only when they'd change
+   something, and keep their place so nothing moves. */
+.reset,
+.reset-section {
+	transition: opacity background-color color 0.12s quadratic-out;
+}
+
+.reset.unchanged,
+.reset-section.unchanged {
 	opacity: 0;
 	pointer-events: none;
 }
 
-/* the list takes the room the bar and the hints leave: sized from that,
-   not from its rows, which would be laid out once more to measure them. */
-.settings-list {
-	flex: 1 1 0dp;
-	min-height: 0dp;
-	overflow-y: auto;
-	padding-right: 12dp;
+.setting .button.small.icon-button.ghost img {
+	image-color: #DCE1E4;
 }
 
-/* a row's text field (the theme's .text-field), and the bar's search
-   field on every page that searches its settings. */
-.setting .text-field {
-	width: 240dp;
+/* a row's buttons are words until the pointer is on them; only its main action is filled. */
+.setting .button.small,
+.setting .button.compact {
+	background-color: transparent;
+	font-size: 20dp;
 }
 
-.search {
-	flex: 1 1 auto;
-	width: auto;
+.setting .button.small:hover,
+.setting .button.compact:hover {
+	background-color: #FFFFFF1F;
 }
 
-/* the sub-section shown, over its rows; while searching, each sub-section
-   with a match under a smaller heading. */
-.owner-heading {
-	font-size: 18dp;
-	font-weight: 600;
+.setting .button.small.primary {
+	background-color: #1C86E0;
 	color: #FFFFFF;
-	margin: 16dp 0dp 4dp 0dp;
-	padding-bottom: 8dp;
-	border-bottom: 1dp #FFFFFF1F;
 }
 
-.section-heading {
-	margin: 16dp 0dp 4dp 4dp;
+.setting .button.small.primary:hover {
+	background-color: #3598EC;
+}
+
+/* -- the picked row's parts, dark on its white -- */
+.setting.selected .setting-label,
+.setting.selected .dropdown-button,
+.setting.selected .number-field .text-field.number,
+.setting.selected .number-field .button.stepper,
+.setting.selected .button.small {
+	color: #0F1316;
+}
+
+.setting.selected .setting-label {
+	font-weight: 600;
+}
+
+.setting.selected .setting-description,
+.setting.selected .setting-range,
+.setting.selected .setting-note,
+.setting.selected .map-name,
+.setting.selected .key-none,
+.setting.selected .key-more {
+	color: #0F1316B3;
+}
+
+.setting.selected .badge {
+	color: #0F1316B3;
+}
+
+.setting.selected .setting-note.conflict,
+.setting.selected .badge.behind {
+	color: #B04A00;
+}
+
+.setting.selected .badge.accent {
+	color: #1C6FB8;
+}
+
+.setting.selected .row-star {
+	image-color: #1C6FB8;
+}
+
+.setting.selected .dropdown-button img,
+.setting.selected .button.small.icon-button.ghost img,
+.setting.selected.advanced-row img,
+.setting.selected .search-result-go {
+	image-color: #0F1316;
+}
+
+.setting.selected .button.small,
+.setting.selected .button.compact {
+	background-color: #0F13161F;
+	color: #0F1316;
+}
+
+.setting.selected .button.small:hover,
+.setting.selected .button.compact:hover {
+	background-color: #0F131633;
+}
+
+.setting.selected .button.small.stepper,
+.setting.selected .button.small.icon-button.ghost {
+	background-color: transparent;
+}
+
+.setting.selected .button.small.primary {
+	background-color: #1C86E0;
+	color: #FFFFFF;
+}
+
+.setting.selected .text-field {
+	background-color: #0F131614;
+	color: #0F1316;
+}
+
+.setting.selected .number-field .text-field.number {
+	background-color: transparent;
+}
+
+.setting.selected .number-field .text-field.number:hover,
+.setting.selected .number-field .text-field.number:focus {
+	background-color: #0F13161F;
+}
+
+.setting.selected .slider-track,
+.setting.selected .toggle,
+.setting.selected:hover .toggle {
+	background-color: #0F131640;
+}
+
+.setting.selected .toggle.on,
+.setting.selected:hover .toggle.on {
+	background-color: #1C86E0;
+}
+
+.setting.selected .slider-fill,
+.setting.selected .slider-knob {
+	background-color: #0F1316;
+}
+
+.setting.selected .kbd {
+	border-color: #0F131680;
+	color: #0F1316;
 }
 
 /* the crosshair on three walls, under its row. the picture is drawn
@@ -201,15 +603,13 @@ body {
 	display: flex;
 	flex-direction: row;
 	gap: 14dp;
-	padding: 14dp 0dp 14dp 15dp;
-	border-bottom: 1dp #FFFFFF0A;
+	padding: 14dp 16dp 14dp 20dp;
 }
 
 .wall {
 	position: relative;
 	flex: 1 1 0dp;
 	height: 170dp;
-	border-radius: 6dp;
 	text-align: center;
 }
 
@@ -223,8 +623,8 @@ body {
 	position: absolute;
 	left: 12dp;
 	bottom: 10dp;
-	font-size: 13dp;
-	color: #ECEDEF;
+	font-size: 18dp;
+	color: #F2F4F5;
 }
 
 .wall.white {
@@ -262,14 +662,17 @@ keep-in-view.whole-row {
    ends: the button is as wide for "Press a key" as for any key's
    name, and the prompt lies over the bar at the top instead of pushing
    the list down. */
-.key-button {
+.setting .key-button {
 	width: 132dp;
+	padding: 0dp 8dp;
 	overflow: hidden;
+	text-align: right;
 }
 
-.key-button.capturing {
-	border-color: #5B9DFF;
-	color: #5B9DFF;
+.setting .button.small.key-button.capturing {
+	text-align: center;
+	background-color: #1C86E0;
+	color: #FFFFFF;
 }
 
 .key-capture {
@@ -283,43 +686,51 @@ keep-in-view.whole-row {
 	flex-direction: row;
 	align-items: center;
 	gap: 12dp;
-	padding: 0dp 6dp 0dp 16dp;
+	padding: 0dp 10dp 0dp 20dp;
 	box-sizing: border-box;
-	border-radius: 6dp;
-	border: 1dp #5B9DFF59;
-	background-color: #15171B;
-	font-size: 14dp;
-	color: #B4B9C1;
+	background-color: #171C20;
+	font-size: 20dp;
+	color: #DCE1E4;
+	pointer-events: auto;
 }
 
-/* Settings' own bars (the value bar, a key capture) on a page with its
-   own model (Video's client rows, a mod's settings on Mods): a layer over
-   the page's bar, in the settings model, that takes no clicks itself. */
+/* the bars that show for a moment, between the header and the rows. it
+   takes no clicks itself. */
+.settings-bars {
+	position: absolute;
+	top: -10dp;
+	left: 0dp;
+	right: 18dp;
+	max-width: 780dp;
+	height: 44dp;
+	z-index: 3;
+	pointer-events: none;
+}
+
 .bar-layer {
 	position: absolute;
 	top: 0dp;
 	bottom: 0dp;
 	left: 0dp;
 	right: 0dp;
+}
+
+.settings-bars .key-capture.hidden {
 	pointer-events: none;
 }
 
-.bar-layer .value-bind,
-.bar-layer .key-capture {
-	pointer-events: auto;
-}
-
-.bar-layer .value-bind.hidden,
-.bar-layer .key-capture.hidden {
-	pointer-events: none;
+/* the Session settings panel's place for them. */
+.settings-bar {
+	position: relative;
+	min-height: 36dp;
 }
 
 .key-capture-text {
 	flex: 1 1 auto;
 }
 
-/* the undo and keep bars: the key capture's place over the top bar,
-   with a line along the bottom that runs out. */
+/* the undo and keep bars: the key capture's place, with a line along the
+   bottom that runs out. */
 .timed-bar {
 	overflow: hidden;
 }
@@ -336,7 +747,7 @@ keep-in-view.whole-row {
 	right: 0dp;
 	bottom: 0dp;
 	height: 2dp;
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 	transform-origin: left;
 	transform: scaleX(0);
 }
@@ -388,7 +799,7 @@ keep-in-view.whole-row {
 	flex-direction: column;
 	align-items: stretch;
 	gap: 12dp;
-	padding: 12dp 16dp;
+	padding: 12dp 20dp 16dp 20dp;
 }
 
 .value-bind-line {
@@ -409,8 +820,8 @@ keep-in-view.whole-row {
 .value-bind-note {
 	flex: 1 1 auto;
 	text-align: right;
-	font-size: 13dp;
-	color: #868C96;
+	font-size: 18dp;
+	color: #9AA4AB;
 }
 
 /* a row's values by place (theme/place_editor.rml): unfolded under
@@ -419,10 +830,6 @@ keep-in-view.whole-row {
    row's text, in the menus' panel colour. A line is a place and its value
    with the row's own controls, then Move up, Move down and Remove; the
    picked line's place opens under it, the map search under its maps. */
-.settings-list {
-	position: relative;
-}
-
 place-slot {
 	display: block;
 	height: 0px;
@@ -440,11 +847,8 @@ place-slot {
 	display: flex;
 	flex-direction: column;
 	gap: 2dp;
-	margin: 0dp 0dp 0dp 15dp;
-	padding: 6dp 10dp 10dp 12dp;
-	border-left: 2dp #5B9DFF66;
-	border-bottom: 1dp #FFFFFF0A;
-	background-color: #15171B;
+	padding: 6dp 10dp 12dp 16dp;
+	background-color: #0B0F12E6;
 }
 
 .place-row {
@@ -454,12 +858,11 @@ place-slot {
 	gap: 8dp;
 	min-height: 36dp;
 	padding: 0dp 4dp;
-	border-radius: 6dp;
 	transition: background-color 0.12s quadratic-out;
 }
 
 .place-row.selected {
-	background-color: #FFFFFF0A;
+	background-color: #FFFFFF14;
 }
 
 .place-where {
@@ -469,13 +872,13 @@ place-slot {
 	gap: 6dp;
 	flex: 1 1 auto;
 	min-width: 0dp;
-	font-size: 15dp;
-	color: #ECEDEF;
+	font-size: 20dp;
+	color: #F2F4F5;
 }
 
 .place-own .place-where {
 	padding-left: 20dp;
-	color: #9BA1AB;
+	color: #AEB6BC;
 }
 
 .place-pickable {
@@ -484,18 +887,18 @@ place-slot {
 }
 
 .place-pickable:hover {
-	color: #FFFFFF;
+	color: #F2F4F5;
 }
 
 .place-pickable.draft {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 /* the picked line's chevron points down at its place. */
 .place-fold {
 	width: 14dp;
 	height: 14dp;
-	image-color: #9BA1AB;
+	image-color: #AEB6BC;
 	transition: transform 0.12s quadratic-out;
 	transform: rotate(0deg);
 }
@@ -516,8 +919,8 @@ place-slot {
 }
 
 .place-value-text {
-	font-size: 15dp;
-	color: #9BA1AB;
+	font-size: 20dp;
+	color: #AEB6BC;
 }
 
 .place-tools {
@@ -527,7 +930,6 @@ place-slot {
 	gap: 8dp;
 	flex: 0 0 88dp;
 }
-
 
 .place-editor .text-field.number {
 	width: 72dp;
@@ -556,20 +958,20 @@ place-slot {
 
 .place-name {
 	flex: 0 0 64dp;
-	font-size: 14dp;
-	color: #9BA1AB;
+	font-size: 20dp;
+	color: #AEB6BC;
 }
 
 .place-text {
 	flex: 0 1 auto;
-	font-size: 14dp;
-	color: #ECEDEF;
+	font-size: 20dp;
+	color: #F2F4F5;
 }
 
 .place-note {
 	margin-left: 76dp;
-	font-size: 13dp;
-	color: #868C96;
+	font-size: 18dp;
+	color: #9AA4AB;
 }
 
 /* a list to pick from, with its search: maps, or a custom action's next
@@ -579,9 +981,7 @@ place-slot {
 	flex-direction: column;
 	gap: 8dp;
 	padding: 8dp;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF14;
-	background-color: #0E0F11;
+	background-color: #0B0F12;
 }
 
 .picker-bar {
@@ -608,17 +1008,16 @@ place-slot {
 .pick-row {
 	display: flex;
 	flex-direction: row;
-	align-items: baseline;
+	align-items: center;
 	gap: 10dp;
 	padding: 6dp 10dp;
-	border-radius: 6dp;
-	font-size: 14dp;
-	color: #ECEDEF;
+	font-size: 20dp;
+	color: #F2F4F5;
 	transition: background-color 0.12s quadratic-out;
 }
 
 .pick-row:hover {
-	background-color: #FFFFFF0A;
+	background-color: #FFFFFF14;
 }
 
 .pick-row img {
@@ -633,8 +1032,8 @@ place-slot {
 }
 
 .pick-where {
-	font-size: 13dp;
-	color: #9BA1AB;
+	font-size: 18dp;
+	color: #AEB6BC;
 }
 
 /* the search: a match is a row that opens its page (a click, or Enter on
@@ -647,12 +1046,12 @@ place-slot {
 	display: block;
 	position: relative;
 	min-height: 0dp;
-	padding: 10dp 54dp 10dp 10dp;
+	padding: 5dp 54dp 8dp 20dp;
 }
 
 .setting.search-result.single {
-	padding-top: 13dp;
-	padding-bottom: 13dp;
+	padding-top: 10dp;
+	padding-bottom: 10dp;
 }
 
 .search-result.single .setting-description {
@@ -679,7 +1078,7 @@ place-slot {
 }
 
 .search-result:hover {
-	background-color: #FFFFFF0A;
+	background-color: #FFFFFF14;
 }
 
 .search-result-go {
@@ -689,69 +1088,11 @@ place-slot {
 	width: 16dp;
 	height: 16dp;
 	margin-top: -8dp;
-	image-color: #9BA1AB;
+	image-color: #AEB6BC;
 }
 
 .search-more {
-	padding: 12dp 4dp;
-}
-
-/* a setting row: its text grows, its controls keep their size. A row
-   opened from the search is highlighted until the page shows something
-   else; the keyboard's row has the selection mark. */
-.setting {
-	min-height: 44dp;
-	padding: 6dp 10dp 6dp 12dp;
-	border-bottom: 1dp #FFFFFF0A;
-	border-left: 3dp transparent;
-	transition: background-color border-color 0.12s quadratic-out;
-}
-
-.setting.highlighted,
-.setting.focused {
-	border-left-color: #5B9DFF;
-	background-color: #5B9DFF1F;
-}
-
-/* a row's text stacks as plain blocks, not the theme's flex column, with
-   the same 2dp between its lines: laying the rows out (ending a search,
-   turning a page) then costs a quarter less. */
-.setting-text {
-	display: block;
-	flex: 1 1 auto;
-}
-
-.setting-text > div + div {
-	margin-top: 2dp;
-}
-
-.setting-controls {
-	position: relative;
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 12dp;
-	flex-shrink: 0;
-}
-
-/* a file's own name after its label: a route's, a mod's version. */
-.map-name {
-	margin-left: 10dp;
-	font-family: "JetBrains Mono";
-	font-size: 13dp;
-	color: #9BA1AB;
-}
-
-/* a map's set or route: its names and tags stay on one line, so the row keeps its height while it asks a question. */
-.map-line {
-	overflow: hidden;
-	white-space: nowrap;
-}
-
-/* whose it is, and whether it is in use or loaded: badges after its names. */
-.map-tag {
-	margin-left: 8dp;
-	vertical-align: middle;
+	padding: 12dp 20dp;
 }
 
 /* rows of the settings model on a page with its own: the page's search
@@ -759,25 +1100,6 @@ place-slot {
 .settings-list.searching .page-row {
 	display: none;
 	opacity: 0;
-}
-
-/* a row's values by place ("CM: 60 · +2"), after its label: the
-   accent badge, in the row's own case, as its values and map names read. */
-.row-tag {
-	margin-left: 8dp;
-	vertical-align: middle;
-	font-size: 12dp;
-	letter-spacing: 0dp;
-	text-transform: none;
-}
-
-/* a favourite's star. */
-.row-star {
-	width: 14dp;
-	height: 14dp;
-	margin-left: 8dp;
-	vertical-align: middle;
-	image-color: #5B9DFF;
 }
 
 /* a row's menu (Favourites, Key & conditions): the theme's dropdown list under
@@ -790,7 +1112,7 @@ place-slot {
 	align-self: stretch;
 	flex: 0 0 0dp;
 	width: 0dp;
-	margin: -6dp 0dp -6dp -16dp;
+	margin: -4dp 0dp -4dp -16dp;
 }
 
 .row-menu-list {
@@ -819,58 +1141,6 @@ place-slot {
 	opacity: 1;
 }
 
-/* a line under a row's label, and a row's note: read once, in the text's
-   own grey; a key that clashes with another in the theme's orange. a locked
-   row dims its label and controls, never its note. */
-.setting-range,
-.setting-note {
-	font-size: 13dp;
-	color: #868C96;
-}
-
-.setting-note.conflict {
-	color: #FF9A4D;
-}
-
-.setting-note.locked {
-	color: #B4B9C1;
-}
-
-.setting.disabled {
-	opacity: 1;
-}
-
-.setting.disabled .setting-label,
-.setting.disabled .setting-description,
-.setting.disabled .setting-controls {
-	opacity: 0.4;
-}
-
-/* Reset, and a heading's Reset section, fade in only when they'd change
-   something, and keep their place so nothing moves. */
-.reset,
-.reset-section {
-	transition: opacity background-color border-color color 0.12s quadratic-out;
-}
-
-.reset.unchanged,
-.reset-section.unchanged {
-	opacity: 0;
-	pointer-events: none;
-}
-
-/* in line with the rows' controls, inside their padding and border. */
-.heading-buttons {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 12dp;
-	margin-right: 10dp;
-}
-
-/* a row's icon button: Reset, square like the steppers. Its name
-   shows in a tip to its left while the mouse is over it; the hints under
-   the list name its key. */
 /* the list's scroll spy (ui/elements/scroll_spy.h) takes no place. */
 scroll-spy {
 	display: none;
@@ -880,64 +1150,48 @@ scroll-spy {
 .row-menu-about {
 	display: block;
 	padding: 8dp 10dp 4dp 10dp;
-	font-size: 13dp;
-	color: #9BA1AB;
+	font-size: 18dp;
+	color: #AEB6BC;
 }
 
-/* Status and pending actions stay above the scroll area. */
+/* what a list waits for, and the button that does it. */
 .settings-notice {
 	display: flex;
 	align-items: center;
 	flex-shrink: 0;
 	gap: 16dp;
-	min-height: 44dp;
-	padding: 4dp 8dp 4dp 16dp;
+	min-height: 40dp;
+	padding: 0dp 16dp 0dp 20dp;
 	box-sizing: border-box;
-	background-color: #15171B;
-	font-size: 14dp;
-	color: #B4B9C1;
+	font-size: 20dp;
+	color: #C3CACF;
 }
 
 .settings-notice .status {
 	margin-right: 12dp;
+	font-size: 20dp;
 	font-weight: 600;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
-@media (max-aspect-ratio: 3/2) {
-	.settings-page {
-		padding-right: 24dp;
-		gap: 24dp;
-	}
-
-	.settings-nav {
-		flex-basis: 240dp;
-		padding-left: 13dp;
-		padding-right: 12dp;
-	}
-}
-
-/* small screens: the UI scales with the window's height, so below
-   900 pixels the small text is set larger to stay at least 13 pixels. */
 /* a list row's editor (Custom actions, Viewsnaps): the row asking to
    delete, the editor under it, its lines and step rows. */
 /* the second press: the row's buttons give way to the question. the
    negative margin keeps the row's height, so nothing below moves. */
 .action-confirm {
 	gap: 16dp;
-	margin: -7dp 0dp;
-	padding: 6dp 6dp 6dp 16dp;
+	margin: -4dp 0dp;
+	padding: 5dp 6dp 5dp 16dp;
+	font-size: 20dp;
 }
 
 .action-editor {
 	display: flex;
 	flex-direction: column;
 	gap: 4dp;
-	margin: 4dp 0dp 16dp 0dp;
-	padding: 12dp 20dp 16dp 20dp;
-	border-radius: 6dp;
-	border: 1dp #5B9DFF;
-	background-color: #15171B;
+	margin-bottom: 16dp;
+	padding: 6dp 20dp 16dp 20dp;
+	background-color: #0B0F12E6;
 }
 
 .editor-line {
@@ -946,13 +1200,12 @@ scroll-spy {
 	align-items: center;
 	gap: 16dp;
 	min-height: 44dp;
-	border-bottom: 1dp #FFFFFF0F;
 }
 
 .editor-label {
 	flex: 0 0 200dp;
-	font-size: 15dp;
-	color: #B4B9C1;
+	font-size: 22dp;
+	color: #C3CACF;
 }
 
 .editor-value {
@@ -969,8 +1222,8 @@ scroll-spy {
 }
 
 .editor-keys {
-	font-size: 15dp;
-	color: #ECEDEF;
+	font-size: 20dp;
+	color: #F2F4F5;
 }
 
 .editor-steps {
@@ -983,22 +1236,30 @@ scroll-spy {
 	flex-direction: row;
 	align-items: center;
 	gap: 16dp;
-	padding: 8dp 0dp;
-	border-bottom: 1dp #FFFFFF0F;
+	padding: 6dp 0dp;
 }
 
 .step-row .setting-text {
 	flex: 1 1 auto;
 }
 
+.step-row .text-field.number {
+	width: 72dp;
+}
+
+.step-row .badge {
+	background-color: transparent;
+	font-size: 20dp;
+}
+
 .step-row.missing .setting-label {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .editor-note {
 	margin-top: 8dp;
-	font-size: 14dp;
-	color: #FF9A4D;
+	font-size: 20dp;
+	color: #FFA850;
 }
 
 .editor-buttons {
@@ -1008,79 +1269,95 @@ scroll-spy {
 	margin-top: 12dp;
 }
 
+@media (max-aspect-ratio: 3/2) {
+	.settings-ground .backdrop-fade-left {
+		width: 104%;
+	}
+
+	.wide-page .settings-ground .backdrop-fade-left {
+		width: 134%;
+	}
+
+	.about-stage {
+		flex-basis: 320dp;
+	}
+}
+
+/* small screens: the pages stand closer, and the small text is larger. */
 @media (max-height: 860px) {
-	.settings-notice,
+	.settings-ground .backdrop-fade-left {
+		width: 104%;
+	}
+
+	.wide-page .settings-ground .backdrop-fade-left {
+		width: 134%;
+	}
+
+	.settings-nav {
+		padding: 16dp 0dp 36dp 0dp;
+	}
+
+	.settings-main {
+		padding-top: 0dp;
+	}
+
+	.settings-about {
+		padding-bottom: 48dp;
+	}
+
+	.settings-bars {
+		top: -26dp;
+	}
+
+	.nav-page {
+		line-height: 31dp;
+	}
+
+	.nav-section {
+		line-height: 26dp;
+	}
+
+	.nav-group {
+		height: 12dp;
+	}
+
+	.nav-link {
+		line-height: 32dp;
+	}
+
+	.owner-heading,
+	.nav-section,
 	.setting-description,
-	.page-counts,
 	.setting-range,
 	.setting-note,
-	.row-menu-about,
+	.settings-notice,
+	.settings-notice .status,
 	.key-capture,
 	.value-bind-note,
+	.row-menu-about,
+	.setting .badge,
+	.map-name,
 	.place-name,
 	.place-text,
 	.place-note,
 	.place-where,
 	.place-value-text,
-	.pick-row,
-	.pick-where,
 	.place-editor .segment,
 	.place-editor .button.compact,
 	.picker-bar .text-field,
-	.place-editor .text-field.number,
-	.hint,
-	.search-more,
-	.search,
-	.setting .dropdown-button {
-		font-size: 16.5dp;
-	}
-
-	.setting-label {
-		font-size: 18dp;
-	}
-
-	.row-tag {
-		font-size: 14dp;
-	}
-
+	.pick-row,
+	.pick-where,
+	.wall span,
+	.editor-note,
 	.setting .button.small,
-	.heading-buttons .button.small,
-	.settings-bar .button.small {
-		font-size: 16.5dp;
-	}
-
-	.hint .kbd,
-	.settings-bar .kbd {
-		font-size: 14dp;
+	.heading-buttons .button.small {
+		font-size: 22dp;
 	}
 
 	.icon-tip span {
 		height: 32dp;
 		line-height: 30dp;
-		font-size: 16.5dp;
-	}
-
-	/* the navigation holds every section and page without scrolling. */
-	.nav-section {
-		line-height: 26dp;
-		font-size: 16.5dp;
-	}
-
-	.nav-page {
-		line-height: 32dp;
-		font-size: 17dp;
-	}
-
-	.nav-group {
-		padding-top: 8dp;
-		font-size: 16.5dp;
-	}
-
-	.wall span {
-		font-size: 16.5dp;
-	}
-
-	.editor-note {
-		font-size: 16.5dp;
+		font-size: 22dp;
 	}
 }
+

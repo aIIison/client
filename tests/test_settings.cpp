@@ -350,9 +350,8 @@ namespace p2sr::tests {
 			       rows.set_places( ghost, one_place( only_in::coop, 7.0 ) ) && rows.places( ghost )[ 0 ].m_value == 1.0 ) )
 				return false;
 
-			// a row that can't have one: newer_dxvk, settings that aren't rows, too many.
-			if( !( !rows.set_places( config.find( "feature_newer_dxvk" ), one_place( only_in::coop, 1.0 ) ) &&
-			       !rows.set_places( invalid_setting, one_place( only_in::coop, 1.0 ) ) &&
+			// a setting that isn't a row can't have one, and no row has too many.
+			if( !( !rows.set_places( invalid_setting, one_place( only_in::coop, 1.0 ) ) &&
 			       !rows.set_places( ghost, std::vector< exception_t >( max_exceptions + 1,
 			                                                            exception_t{ { only_in::coop, {} }, 1.0 } ) ) ) )
 				return false;
@@ -719,11 +718,10 @@ namespace p2sr::tests {
 			// an edit rebuilds the rows: the ring stays on its setting.
 			const bool kept = model.toggle( third ) && ringed( model ) == third;
 
-			// the mouse takes the row without the ring; a key shows it before it moves.
+			// the mouse takes the row without the ring, and the keys go on from it.
 			model.set_focus( second, false );
 			const bool mouse = ringed( model ) == invalid_setting && model.focused( ) == second &&
-			                   model.move_focus( 1 ) && ringed( model ) == second && model.move_focus( 1 ) &&
-			                   ringed( model ) == third;
+			                   model.move_focus( 1 ) && ringed( model ) == third;
 
 			// another page: the focused row isn't there, so a key starts at its first.
 			const bool other = model.select_page( 0 ) && ringed( model ) == invalid_setting && model.move_focus( 1 ) &&

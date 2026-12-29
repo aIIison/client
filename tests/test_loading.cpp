@@ -6,6 +6,7 @@
 #include "loading/progress_bar.h"
 #include "loading/startup_files.h"
 #include "render/present_trace.h"
+#include "screen_input.h"
 #include "test_support.h"
 #include "tests.h"
 #include "ui.h"
@@ -410,7 +411,7 @@ namespace p2sr::tests {
 				return false;
 
 			// a load of an official map opens it.
-			screen.set_badge( { run_mode::badge_level_t::legal, "Run \xC2\xB7 legal", 0, 0 } );
+			screen.set_badge( { run_mode::badge_level_t::legal, "Run is legal", 0, 0 } );
 			const bool opened = screen.begin( "sp_a1_intro4", true ) &&
 			                    ui.showing( loading::LoadingScreen::screen_id ) &&
 			                    events.listener_count( event_t::frame ) == 1 &&
@@ -472,6 +473,107 @@ namespace p2sr::tests {
 			all( screen.hold( "mp_coop_doors", 0, 8 ) );
 			screen.release( );
 			all( !screen.showing( ) && closed == 2 );
+
+			return all.m_passed;
+		}
+
+		// seconds of frames at 60 a second while the game loads.
+		void dispatch_loading( Events& events, float seconds ) {
+			game_state_t state{ };
+			state.m_loading = true;
+
+			for( float passed = 0.0f; passed < seconds; passed += 0.016f )
+				events.dispatch( frame_event_t{ 1, 0.016f, &state } );
+		}
+
+		// a coop load that stands still for a while offers the way out, by its button and its key, and starts the wait
+		// over once it moves on.
+		bool test_leave_hung_load( ) {
+			checks_t all;
+			Ui       ui;
+			Events   events;
+			int      left = 0;
+
+			loading::LoadingScreen            screen;
+			loading::LoadingScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_events  = &events;
+			sources.m_leave   = &count_close;
+			sources.m_context = &left;
+			all( screen.install( sources ) );
+
+			// a guest waits for the server. before the button shows, neither it nor its key does anything.
+			all( screen.begin( nullptr, false ) );
+			dispatch_loading( events, loading::leave_seconds - 1.0f );
+			screen.key( ui_key::escape );
+			screen.leave( );
+			all( !screen.can_leave( ) && left == 0 );
+			dispatch_loading( events, 1.5f );
+			all( screen.can_leave( ) );
+
+			// it moves on: the button goes, and comes back only after another wait.
+			screen.progress( 12 );
+			screen.key( ui_key::escape );
+			all( !screen.can_leave( ) && left == 0 );
+			dispatch_loading( events, loading::leave_seconds - 1.0f );
+			all( !screen.can_leave( ) );
+			dispatch_loading( events, 1.5f );
+
+			// another key leaves it; Escape ends the session once.
+			screen.key( ui_key::enter );
+			all( screen.can_leave( ) && left == 0 );
+			screen.key( ui_key::escape );
+			screen.key( ui_key::escape );
+			all( !screen.can_leave( ) && left == 1 );
+
+			// the screen goes with the load.
+			game_state_t menu{ };
+			events.dispatch( frame_event_t{ 1, loading::spawn_seconds, &menu } );
+			all( !screen.showing( ) );
+
+			return all.m_passed;
+		}
+
+		// loads that may take as long as they like: single player, a host swap's wait, and a slow computer's, whose frames
+		// load a part of the map each.
+		bool test_no_way_out( ) {
+			checks_t all;
+			Ui       ui;
+			Events   events;
+			int      left = 0;
+
+			loading::LoadingScreen            screen;
+			loading::LoadingScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_events  = &events;
+			sources.m_leave   = &count_close;
+			sources.m_context = &left;
+			all( screen.install( sources ) );
+
+			const float long_wait = 2.0f * loading::leave_seconds;
+
+			// a host swap, before its map loads.
+			all( screen.hold( "mp_coop_doors", 0, 8 ) );
+			dispatch_loading( events, long_wait );
+			all( !screen.can_leave( ) );
+
+			// that map's load: the wait counts from its start.
+			all( screen.begin( "mp_coop_doors", true ) );
+			dispatch_loading( events, loading::leave_seconds - 1.0f );
+			all( !screen.can_leave( ) );
+
+			// single player.
+			all( screen.begin( "sp_a1_intro4", true ) );
+			dispatch_loading( events, long_wait );
+			all( !screen.can_leave( ) );
+
+			// a slow computer.
+			float waiting = 0.0f;
+			for( int frame = 0; frame < 100; ++frame )
+				all( !loading::load_hangs( loading::busy_frame_seconds, waiting ) );
+
+			screen.key( ui_key::escape );
+			all( left == 0 );
 
 			return all.m_passed;
 		}
@@ -652,6 +754,8 @@ namespace p2sr::tests {
 		    { "progress_bar", &test_progress_bar },
 		    { "bar_motion", &test_bar_motion },
 		    { "loading_screen", &test_loading_screen },
+		    { "leave_hung_load", &test_leave_hung_load },
+		    { "loading_no_way_out", &test_no_way_out },
 		    { "loading_held", &test_held_screen },
 		    { "restart_screens", &test_restart_screens },
 		    { "load_hooks_listeners", &test_load_hooks_listeners },

@@ -131,8 +131,7 @@ namespace p2sr {
 		// crosses over with are read as they were before.
 		const double before = ui_clock( );
 		screen.m_document->Show( );
-		screen.m_open     = true;
-		m_backdrop_wanted = true;
+		screen.m_open = true;
 		m_sounds.request( ui_sound_t::open, ui_clock( ) );
 
 		cross_over( screen, before );
@@ -197,6 +196,8 @@ namespace p2sr {
 	// RmlUi hides a closed screen at once, so its hide handlers run and the focus moves on; then it is drawn
 	// again to fade out, out of the mouse's reach.
 	void UiBackend::hide_screen( screen_t& screen ) {
+		const bool covered = behind_loading( screen );
+
 		// RmlUi gives the focus to the screen behind and pulls that one to the
 		// front, over the screen that has yet to fade out.
 		const Rml::Element* focused = m_context->GetFocusElement( );
@@ -214,6 +215,27 @@ namespace p2sr {
 		screen.m_document->UpdateDocument( );
 		route_pointer( );
 		start_fade( screen, 0.0f );
+
+		// nobody saw it, and a loading screen that fades out right now would let it through: it goes at once.
+		if( covered )
+			screen.m_fade.settle( 0.0f, m_fade_now );
+	}
+
+	// is a screen that covers a load (p2sr-open="still") in front of it, or one that is just fading out?
+	bool UiBackend::behind_loading( const screen_t& screen ) const {
+		for( int index = m_context->GetNumDocuments( ) - 1; index >= 0; --index ) {
+			const Rml::ElementDocument* document = m_context->GetDocument( index );
+			if( document == screen.m_document )
+				return false;
+
+			for( const screen_t& other : m_screens ) {
+				const bool drawn = other.m_document == document && ( other.m_open || other.m_fading );
+				if( drawn && document->GetAttribute< Rml::String >( "p2sr-open", "" ) == "still" )
+					return true;
+			}
+		}
+
+		return false;
 	}
 
 	// a screen going away: out of the open count and the fades, its
@@ -307,8 +329,7 @@ namespace p2sr {
 	// once a frame while a screen fades: the time its opacity is read at,
 	// and the fades that are done end.
 	void UiBackend::update_fades( ) {
-		m_fade_now         = ui_clock( );
-		const bool screens = m_fading > 0;
+		m_fade_now = ui_clock( );
 
 		for( screen_t& screen : m_screens ) {
 			if( screen.m_fading && screen.m_fade.done( m_fade_now ) )
@@ -324,13 +345,6 @@ namespace p2sr {
 				end_fade( element );
 			else if( !scaled )
 				scale_hud( element );
-		}
-
-		// the last screen has faded out: the blurred game frame goes with it, not before, so a closing pause
-		// menu keeps its blur.
-		if( screens && m_fading == 0 && m_open_screens.load( std::memory_order_relaxed ) == 0 ) {
-			m_render->release_backdrop( );
-			m_backdrop_wanted = false;
 		}
 	}
 

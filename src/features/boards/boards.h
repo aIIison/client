@@ -6,6 +6,7 @@
 #include "challenge_mode/cm_model.h"
 #include "cm_maps.h"
 #include "config.h"
+#include "demo_watch.h"
 #include "events.h"
 #include "leaderboard.h"
 #include "robot.h"
@@ -33,12 +34,11 @@ namespace p2sr::boards {
 		// moment.
 		bool ( *m_switch )( void* context, const char* path, const char* title );
 
-		// open a web page in the system browser (os::open_url).
-		bool ( *m_open_url )( void* context, const char* url );
-
 		// plays the local PB demo of a map, when the board PB's can't be had.
 		bool ( *m_play_local_pb )( void* context, const char* map );
 		void* m_context;
+
+		play_problem_fn_t m_play_problem{ };
 	};
 
 	struct boards_sources_t {
@@ -174,6 +174,9 @@ namespace p2sr::boards {
 			return m_runs_revision;
 		}
 
+		// the board place (into the entries) of the run a comparison measures against; -1 for none.
+		std::int32_t compared_place( const char* map, timer::comparison_t comparison );
+
 		// the status of a board run's splits, for p2sr_compare: false when
 		// no run is compared against on that map.
 		bool board_run_status( const char* map, timer::comparison_t comparison, char* line, std::size_t size );
@@ -227,10 +230,6 @@ namespace p2sr::boards {
 		// came; no_time, and no segments, for any other demo. the segments are asked for before the demo, so they are
 		// in by the time it plays.
 		std::int32_t watched_run( const char* path, std::vector< leaderboard::segment_t >& segments ) const;
-
-		// Watch video on a board place: opens that runner's video page in
-		// the browser.
-		bool watch_video( const char* map, std::int32_t row, std::int32_t runner );
 
 		void cancel_download( );
 
@@ -374,6 +373,7 @@ namespace p2sr::boards {
 		bool                compared_run( std::size_t index, timer::comparison_t comparison, picked_run_t& run ) const;
 		bool                chosen_run( std::size_t index, picked_run_t& run ) const;
 		bool                own_run( std::size_t index, picked_run_t& run ) const;
+		bool                stands_at( const map_board_t& board, const picked_run_t& run, std::int32_t place ) const;
 		const cached_run_t* known_run( const run_key_t& key, run_fetch_t& fetch );
 		void                release_run( run_fetch_t& fetch );
 		void                fetch_run( run_fetch_t& fetch );

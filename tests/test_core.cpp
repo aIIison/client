@@ -244,13 +244,6 @@ namespace p2sr::tests {
 			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
-			// and so is Newer DXVK.
-			values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
-
-			if( feature_info( feature_t::newer_dxvk ).m_run_status != run_status_t::allowed ||
-			    strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
-				return false;
-
 			// and no shadows on the portal gun.
 			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
 

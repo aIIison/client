@@ -28,6 +28,12 @@ namespace p2sr::tests {
 		return index;
 	}
 
+	// what the timer compares against, and its final time.
+	inline bool compares( const hud::Hud& hud, const char* name, const char* time ) {
+		return std::strcmp( hud.comparison_text( ), name ) == 0 &&
+		       std::strcmp( hud.comparison_time_text( ), time ) == 0;
+	}
+
 	// an element's placement and options in one layout as hud_options.h
 	// writes them ("1 top_left 0.1 0.1 opacity=60"); "" for an unknown id.
 	inline std::string stored_text( const hud::HudRegistry& registry, const char* layout_name, const char* id ) {
@@ -108,6 +114,10 @@ namespace p2sr::tests {
 		coop_connection_t m_connection{ };
 		std::uint32_t     m_connection_reads{ };
 
+		// whether the game shows its own connection warning, and how often that was asked.
+		bool          m_warning{ };
+		std::uint32_t m_warning_reads{ };
+
 		// the latency source: how often it was asked, what it was
 		// last asked to time, and the input delay it gives, to the screen.
 		std::uint32_t m_latency_calls{ };
@@ -131,6 +141,8 @@ namespace p2sr::tests {
 			sources.m_events              = &m_events;
 			sources.m_connection          = &editor_rig_t::read_connection;
 			sources.m_connection_context  = this;
+			sources.m_warning             = &editor_rig_t::read_warning;
+			sources.m_warning_context     = this;
 			sources.m_latency             = &editor_rig_t::read_latency;
 			sources.m_latency_context     = this;
 			sources.m_view_offset         = &editor_rig_t::read_view_offset;
@@ -158,6 +170,13 @@ namespace p2sr::tests {
 			++rig->m_connection_reads;
 
 			return rig->m_connection;
+		}
+
+		static bool read_warning( void* context ) {
+			auto* rig = static_cast< editor_rig_t* >( context );
+			++rig->m_warning_reads;
+
+			return rig->m_warning;
 		}
 
 		static std::size_t read_latency( void* context, bool delay, bool render, latency_reading_t* out,

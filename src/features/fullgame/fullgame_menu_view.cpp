@@ -131,17 +131,7 @@ namespace p2sr::fullgame {
 			category_row_t row{ };
 			row.m_index = static_cast< std::int32_t >( index );
 			copy_text( row.m_name, categories[ index ].m_name );
-
-			// never finished.
-			if( stats.m_pb_ticks == no_time ) {
-				copy_text( row.m_pb, "No PB yet" );
-				return row;
-			}
-
-			// its PB.
-			char pb[ 16 ]{ };
-			display::format_time( stats.m_pb_ticks, pb, sizeof( pb ) );
-			std::snprintf( row.m_pb, sizeof( row.m_pb ), "PB %s", pb );
+			display::format_time( stats.m_pb_ticks, row.m_pb, sizeof( row.m_pb ) );
 
 			return row;
 		}
@@ -155,7 +145,6 @@ namespace p2sr::fullgame {
 
 			// how its runs went.
 			view.m_has_pb = stats.m_pb_ticks != no_time;
-			display::format_number( stats.m_attempts, view.m_attempts, sizeof( view.m_attempts ) );
 			display::format_time( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
 
 			// the golds along the PB's splits, added up.
@@ -202,6 +191,16 @@ namespace p2sr::fullgame {
 			view.m_has_start_note = view.m_start_choice && used > 0;
 		}
 
+		// a chapter's setups: the ones it can start with, and the player's choice of each.
+		void show_setups( const menu_choices_t& choices, menu_view_t& view ) {
+			const chapter_setup_t offered = chapter_setup( *choices.m_category, true, true );
+			view.m_offers_betsrighter     = offered.m_betsrighter;
+			view.m_offers_fly             = offered.m_fly;
+
+			view.m_betsrighter = choices.m_betsrighter;
+			view.m_fly         = choices.m_fly;
+		}
+
 		// Continue: the newest save, and how old it is.
 		void show_continue( const save_t& save, menu_view_t& view ) {
 			view.m_has_continue = save.m_found;
@@ -213,8 +212,7 @@ namespace p2sr::fullgame {
 
 			char ago[ 32 ]{ };
 			display::format_ago( save.m_age_seconds, ago, sizeof( ago ) );
-			std::snprintf( view.m_continue, sizeof( view.m_continue ), "%s \xC2\xB7 %s", save_label( save.m_name ),
-			               ago );
+			std::snprintf( view.m_continue, sizeof( view.m_continue ), "%s, %s", save_label( save.m_name ), ago );
 		}
 	}
 
@@ -291,6 +289,7 @@ namespace p2sr::fullgame {
 		}
 
 		show_starts( choices, view );
+		show_setups( choices, view );
 		show_continue( choices.m_save, view );
 	}
 }

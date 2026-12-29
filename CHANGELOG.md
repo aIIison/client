@@ -6,6 +6,61 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes have
 it after the install steps, and a tag without a section fails the release.
 
+## 0.1.0-beta.18
+
+**New**
+- **Go to hub** is in the pause menu in coop, below *Select chamber*. It takes both players there.
+- A coop load that hangs has a **Leave** button after 10 seconds, or press Esc. The console key works there too.
+- Betsrighter and CFG are chosen on the chapter's page under *Full game*, over Play, and the PB and runs there follow
+  the choice. They are no longer in Settings.
+
+**Changed**
+- In coop, a full game run asks before it starts when either player's progress isn't reset.
+- The SAR import says why nothing changes, and *Show skipped* goes right to what can't come over.
+- A demo that can't play says why.
+- The HUD's top right moves down while the game shows its "Connection Problem" warning.
+
+**Fixed**
+- Linux: voice lines play, and the game starts, on systems without the old libraries it needs.
+- Splits are the right robot's when you play Orange. Times saved before this stay as they are, so an old gold may be
+  Blue's.
+- Orange's ghost from a coop demo is no longer up to a tenth of a second off.
+- *Watch* works from a chamber's own board while your attempt is being recorded.
+- The full game timer no longer shows on maps that its category doesn't have.
+- Menu backgrounds no longer turn white after half a minute.
+- No more yellow walls when a take over starts with a longer lead-in.
+- Importing from SAR no longer puts your viewsnaps back to srconfigs' own.
+
+## 0.1.0-beta.17
+
+**The client has a new look and a startup film.** The update is about 90 MB this time instead of 13, mostly for
+the film. Nobody has seen either on a real Linux desktop yet, so if you play on Linux, please tell us how they look.
+
+**New**
+- **A new look** for every menu, Settings and the HUD: sharper, with larger names and times and more room. The main menu
+  changes between Portal 2's own pictures, and every chamber has a new picture.
+- **A startup film** plays while the game loads and leads right into the menu. It also plays when you switch instant
+  savestates on or off. Its volume is in *Settings > General*.
+- **Updates install while the film plays.** From this version on, you start the client once and have the newest version.
+- **Practise a full coop run with a recorded partner**: *Full game*, *Cooperative: All Main Courses*. Start at any
+  level, as Blue or Orange. It isn't finished: the partner gets stuck in a few levels, and Course 5 is untested.
+
+**Changed**
+- What to race is three buttons now, in the chamber panel and on the finish screen: PB, WR or Golds.
+- Boards have demo buttons only, no video buttons. The demo and Compare buttons are always in view.
+- The main menu no longer lists your recent PBs and the session.
+- *Record every attempt* is only in Settings, under Demos.
+- In the pause menu the HUD fades out, and the Portal 2 logo no longer shows behind it.
+- Right-clicking another setting while a setting's menu is open opens that setting's menu.
+- The recorded partner spares the portals you still need when you are late, and gets through more timed doors.
+- When *Reset progress* in coop leaves finished maps, Restart no longer starts the run, and the lobby says what to do.
+
+**Fixed**
+- Solo Co-op can no longer save coop maps you haven't finished while a coop lobby or an invite is open.
+- A full game run keeps its time when a recording starts in the middle of a level.
+- A coop full game run counts the chambers its category asks for, also after a trip through the hub.
+- Linux: a chamber's time and splits no longer clear right after you finish it in coop.
+
 ## 0.1.0-beta.16
 
 **This version is mostly for Linux.** If the client never started for you there, it can't update itself: run the install

@@ -98,8 +98,8 @@ namespace p2sr::fullgame {
 		m_betsrighter_setting      = find_or_add( config, betsrighter );
 
 		// only chapter 9 has this one.
-		setting_info_t fly = setting_row( fly_setting, "Chapter 9 starts with crouch fly",
-		                                  "As a full run carries it over. Off has its own PBs." );
+		setting_info_t fly = setting_row( fly_setting, "Chapter 9 starts with CFG",
+		                                  "The crouch fly glitch, as a full run carries it over. Off has its own PBs." );
 		fly.m_default      = 1.0;
 		m_fly_setting      = find_or_add( config, fly );
 	}

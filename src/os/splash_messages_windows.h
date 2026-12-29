@@ -2,8 +2,11 @@
 
 #include <Windows.h>
 
+#include <cstddef>
+
 // how the game's side (splash_windows.cpp) talks to the startup film's window (src/splash/window_windows.cpp), which
-// belongs to another process.
+// belongs to another process. an update may start a newer game under the film of the version before, so no message may
+// change what it means.
 namespace p2sr::os::splash_message {
 	inline constexpr const wchar_t* window_class{ L"P2SRSplash" };
 
@@ -21,6 +24,10 @@ namespace p2sr::os::splash_message {
 
 	// ends the film at once: something below it needs the player.
 	inline constexpr UINT close{ WM_APP + 5 };
+
+	// what WM_COPYDATA has: a line of text low on the film, in UTF-8. an empty one takes it away.
+	inline constexpr ULONG_PTR   text{ 1 };
+	inline constexpr std::size_t most_text{ 200 };
 
 	// a property of the window once the film is over: its sound may ring on, and one that has no mark yet plays or is
 	// about to.

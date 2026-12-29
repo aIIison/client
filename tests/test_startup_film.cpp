@@ -153,7 +153,12 @@ namespace p2sr::tests {
 			const bool again = splash::picture_to_show( 10, 10.05 ) == 10 && splash::picture_to_show( 10, 10.42 ) == 11;
 			const bool late  = splash::picture_to_show( 10, 15.2 ) == 15;
 
-			return steps && again && late;
+			// where the clock paces the pictures, waiting for the next one brings just that one.
+			const double due     = splash::next_picture_due( 10 );
+			const bool   waited  = splash::picture_to_show( 10, due + 0.01 ) == 11 && splash::picture_to_show( 10, due ) == 10;
+			const bool   no_wait = due < 10.5;
+
+			return steps && again && late && waited && no_wait;
 		}
 
 		// a restart's text comes softly, breathes without ever going away, and is gone before the logo stands.
@@ -180,6 +185,19 @@ namespace p2sr::tests {
 
 			return soft && splash::caption_shown( { part_t::fall, 0, 120 } ) == 0.0f && least > 0.4f && most < 0.9f &&
 			       most > least + 0.3f && leaving > 0.4f && gone == 0.0f && hit == 0.0f;
+		}
+
+		// a text that is there from the film's 200th picture until its 500th.
+		float later_text_at( std::int32_t number ) {
+			return splash::caption_shown( { part_t::fall, number % 100, 100, 0, number }, { 200, 500 } );
+		}
+
+		// an update's text comes while the film plays, and goes softly when there is no update after all.
+		bool test_film_text_said( ) {
+			const bool comes = later_text_at( 100 ) == 0.0f && later_text_at( 215 ) == 0.0f && later_text_at( 230 ) > 0.0f;
+			const bool stays = later_text_at( 300 ) > 0.4f && later_text_at( 500 ) > 0.4f;
+
+			return comes && stays && later_text_at( 505 ) > 0.0f && later_text_at( 524 ) == 0.0f;
 		}
 
 		// it is as sharp as the window is large, with room for its shadow, and just isn't there without its font.
@@ -231,6 +249,7 @@ namespace p2sr::tests {
 		    { "startup film end", test_film_end },
 		    { "startup film clock", test_film_clock },
 		    { "startup film text", test_film_text },
+		    { "startup film text said later", test_film_text_said },
 		    { "startup film text picture", test_film_text_picture },
 		    { "startup film volume", test_film_volume },
 		    { "startup film master volume", test_film_master_volume },

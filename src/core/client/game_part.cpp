@@ -8,6 +8,7 @@
 #include "game_state.h"
 #include "import_part.h"
 #include "loading_part.h"
+#include "menus_part.h"
 #include "part_callbacks.h"
 #include "run/run_mode.h"
 #include "run_part.h"
@@ -178,8 +179,8 @@ namespace p2sr {
 	// -- the front-end trims --
 
 	void GamePart::install_stock_menu( ) {
-		m_client->require( feature_t::hide_stock_menu, m_hide_stock_menu.install( m_client->events( ) ),
-		                   "hide_stock_menu couldn't start" );
+		const bool installed = m_hide_stock_menu.install( m_client->events( ), m_client->menus( ).m_pause_takeover );
+		m_client->require( feature_t::hide_stock_menu, installed, "hide_stock_menu couldn't start" );
 	}
 
 	void GamePart::install_front_end( ) {
@@ -264,8 +265,10 @@ namespace p2sr {
 		if( !UiBackend::instance( ).wants_input( ) )
 			return false;
 
-		// a load keeps the game's cursor: the loading screen takes no clicks.
-		if( m_client->loading( ).m_loading.covering( ) )
+		// a load keeps the game's cursor, unless there is something to click: its Leave button, or the console over it.
+		const loading::LoadingScreen& loading = m_client->loading( ).m_loading;
+		const bool                    clicks  = loading.can_leave( ) || m_client->menus( ).m_console.over_loading( );
+		if( loading.covering( ) && !clicks )
 			return false;
 
 		// so does a demo with its UI or its playback bar hidden, unless it asks "Leave the demo?".

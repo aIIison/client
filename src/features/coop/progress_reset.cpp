@@ -4,13 +4,29 @@
 
 // the coop progress reset: the commands, the wait for them to arrive, and the pass around both.
 namespace p2sr::coop_lobby {
+	namespace {
+		// what this player's progress says after a reset.
+		reset_mark_t mark_of( coop_progress_t progress ) noexcept {
+			switch( progress ) {
+			case coop_progress_t::kept:
+				return reset_mark_t::kept;
+
+			case coop_progress_t::cleared:
+				return reset_mark_t::reset;
+
+			default:
+				return reset_mark_t::unconfirmed;
+			}
+		}
+	}
 
 	const char* reset_status_text( bool resetting, reset_mark_t you, reset_mark_t partner, bool guest ) noexcept {
 		if( resetting )
 			return "Resetting: the run's first map loads, then the lobby comes back";
 
 		if( you == reset_mark_t::kept )
-			return "Progress still shows completed maps. Reset again before starting a run";
+			return guest ? "Your progress still shows completed maps. Ask the host to reset again"
+			             : "Progress still shows completed maps. Reset again before starting a run";
 
 		if( you == reset_mark_t::unconfirmed )
 			return "Couldn't confirm your progress reset. Check it before starting a run";
@@ -22,7 +38,7 @@ namespace p2sr::coop_lobby {
 			return "Yours is reset. Ask your partner to check their progress before starting";
 
 		if( you == reset_mark_t::reset )
-			return "Yours is reset. Reset again once your partner is in, for both of you";
+			return "Yours is reset, your partner's isn't: reset again with them in the lobby";
 
 		if( guest )
 			return "Not reset: the host resets progress for both of you";
@@ -192,12 +208,9 @@ namespace p2sr::coop_lobby {
 		if( frame.m_host_in_map && !arrived )
 			return;
 
-		if( m_wait.progress( ) == coop_progress_t::kept )
-			m_you = reset_mark_t::kept;
-		else
-			m_you = m_wait.progress( ) == coop_progress_t::cleared ? reset_mark_t::reset : reset_mark_t::unconfirmed;
+		// what is known of both players?
+		m_you = mark_of( m_wait.progress( ) );
 
-		// what is known of the partner?
 		if( partner == coop_partner_t::splitscreen )
 			m_partner = m_you;
 		else if( m_wait.confirmed( ) )
@@ -213,8 +226,8 @@ namespace p2sr::coop_lobby {
 			m_actions.m_leave_map( m_actions.m_context );
 	}
 
-	void ProgressReset::reset_by_host( ) noexcept {
-		m_you     = reset_mark_t::reset;
+	void ProgressReset::reset_by_host( coop_progress_t progress ) noexcept {
+		m_you     = mark_of( progress );
 		m_partner = reset_mark_t::reset;
 	}
 

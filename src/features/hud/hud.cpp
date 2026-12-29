@@ -79,8 +79,8 @@ namespace p2sr::hud {
 
 		// the coop partner.
 		bind.value( "partner_column", m_partner_column );
+		bind.value( "split_pills", m_split_pills );
 		bind.value( "partner_orange", m_partner_orange );
-		bind.value( "connection_sample", m_connection_sample );
 
 		// the inputs, every element's options and the readouts.
 		bind_inputs( bind );
@@ -153,8 +153,10 @@ namespace p2sr::hud {
 
 		// the mode's layout: the elements added later (the fullgame timer's,
 		// mods') take their place in it as they come.
-		m_clock  = 0.0;
-		m_layout = choose_layout( m_practice_mode ? run_mode_t::practice : run_mode_t::run, m_challenge_mode );
+		m_clock         = 0.0;
+		m_warning_check = 0.0;
+		m_warning_until = 0.0;
+		m_layout        = choose_layout( m_practice_mode ? run_mode_t::practice : run_mode_t::run, m_challenge_mode );
 		m_registry.select( m_layout, m_clock, false );
 		hold_chamber( );
 
@@ -351,6 +353,7 @@ namespace p2sr::hud {
 		refresh_performance( );
 		push_movement( true, true );
 		preview_connection( );
+		end_warning( );
 		m_registry.show_samples( true );
 		m_sources.m_ui->set_hud_visible( true );
 	}
@@ -387,11 +390,14 @@ namespace p2sr::hud {
 		if( m_model == invalid_model )
 			return;
 
-		// move a layout switch and the lift on, in the editor's preview too.
+		// move a layout switch and the slides on, in the editor's preview too.
 		m_clock += frame_time > 0.0f ? frame_time : 0.0f;
 
-		if( m_registry.switching( ) || m_registry.lifting( ) )
+		if( m_registry.switching( ) || m_registry.sliding( ) )
 			m_registry.tick( m_clock );
+
+		if( m_sources.m_covered )
+			m_registry.set_covered( m_sources.m_covered( m_sources.m_covered_context ) );
 
 		// a new map's challenge mode flag, set before it loads, picks the layout.
 		follow_challenge_mode( state );
@@ -434,6 +440,7 @@ namespace p2sr::hud {
 		update_readouts( player );
 		update_movement( player, state.m_tick );
 		update_connection( state );
+		update_warning( state );
 		update_inputs( player );
 		update_partner_robot( state );
 		update_status( state );
@@ -482,7 +489,6 @@ namespace p2sr::hud {
 			return;
 
 		m_challenge_mode = challenge_mode;
-		push( "challenge_mode" );
 		pick_layout( );
 	}
 
@@ -506,6 +512,7 @@ namespace p2sr::hud {
 		m_connection_live = false;
 		m_speed_live      = false;
 		m_inputs_live     = false;
+		end_warning( );
 		stop_performance( );
 
 		return false;

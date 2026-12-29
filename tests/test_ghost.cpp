@@ -449,16 +449,19 @@ namespace p2sr::tests {
 			    std::strcmp( status, "off" ) != 0 )
 				return false;
 
-			// a damaged file.
+			// a long path must leave the reason for ignoring a damaged ghost readable.
 			rig.m_ghost.set_enabled( true );
-			const std::string path = ghost_path( folder.path( ), "sp_a2_laser_intro", "cm" );
+			const std::string map  = "workshop/123/" + std::string( 84, 'a' );
+			const std::string path = ghost_path( folder.path( ), map.c_str( ), "cm" );
 			fs::create_directories( fs::u8path( path ).parent_path( ) );
-			write_file( path, "P2SRGHST and then nonsense" );
-			rig.load( "sp_a2_laser_intro" );
+			if( !write_file( path, "P2SRGHST and then nonsense" ) )
+				return false;
+
+			rig.load( map.c_str( ) );
 			rig.m_ghost.status( status, sizeof( status ) );
 
 			return !rig.m_ghost.ghost_ready( ) && std::strstr( status, "ignored" ) != nullptr &&
-			       std::strstr( status, "#91" ) == nullptr;
+			       std::strstr( status, "not a ghost file" ) != nullptr && std::strstr( status, "#91" ) == nullptr;
 		}
 
 		// a board run's demo as a ghost: ticks from its first position, standing where the demo's view origin is (the
@@ -579,7 +582,7 @@ namespace p2sr::tests {
 			const player_pose_t sneaks = ghost_pose( sample, { 0, 60, 0 }, 0.0, 1.0f );
 
 			return models && stands.m_animation == player_animation_t::stand && near( stands.m_yaw, 90 ) &&
-			       near( stands.m_position.m_z, 3 ) && near( stands.m_cycle, 0.5f ) && stands.m_colour == 0x802E4F80u &&
+			       near( stands.m_position.m_z, 3 ) && near( stands.m_cycle, 0.5f ) && stands.m_colour == 0x80375F80u &&
 			       runs.m_animation == player_animation_t::run && near( runs.m_move_x, 1 ) &&
 			       near( runs.m_move_y, 0 ) && ( runs.m_colour >> 24 ) == ( stands.m_colour >> 24 ) / 2 &&
 			       near( strafe.m_move_x, 0 ) && near( strafe.m_move_y, 1 ) &&
@@ -595,14 +598,14 @@ namespace p2sr::tests {
 			                  std::strcmp( race_tag( race_t::board_pb ), "PB" ) == 0 &&
 			                  std::strcmp( race_tag( race_t::world_record ), "WR" ) == 0 &&
 			                  std::strcmp( race_tag( race_t::board_run ), "Board run" ) == 0;
-			const bool tints = race_colour( race_t::local_pb ) == 0xFF5B9DFFu &&
-			                   race_colour( race_t::world_record ) == 0xFFF2C14Eu &&
+			const bool tints = race_colour( race_t::local_pb ) == 0xFF6DBEFFu &&
+			                   race_colour( race_t::world_record ) == 0xFFF2C94Cu &&
 			                   race_colour( race_t::board_run ) == 0xFF7FD1B9u;
 
 			// the model's tint.
 			const sample_t sample{ 0, { 0, 0, 0 }, { 0, 0, 0 } };
 
-			const bool models = ghost_pose( sample, { }, 0.0, 1.0f, race_t::world_record ).m_colour == 0x80796127u &&
+			const bool models = ghost_pose( sample, { }, 0.0, 1.0f, race_t::world_record ).m_colour == 0x80796526u &&
 			                    ghost_pose( sample, { }, 0.0, 1.0f, race_t::board_run ).m_colour == 0x8040695Du;
 
 			// the WR's label, 200 units in front.
@@ -613,7 +616,7 @@ namespace p2sr::tests {
 			draw->frame( *frame, view, 1280, 720, 0.0 );
 			draw->frame( *frame, view, 1280, 720, 0.2 );
 			const bool labelled = frame->m_label_count == 1 && std::strcmp( frame->m_labels[ 0 ].m_text, "WR" ) == 0 &&
-			                      frame->m_labels[ 0 ].m_colour == 0xFFF2C14Eu && frame->m_labels[ 0 ].m_y < 360.0f;
+			                      frame->m_labels[ 0 ].m_colour == 0xFFF2C94Cu && frame->m_labels[ 0 ].m_y < 360.0f;
 
 			// shown from a higher opacity than it hides at.
 			const bool shown = !label_shown( false, 0.6f ) && label_shown( false, 0.8f ) && label_shown( true, 0.6f ) &&
@@ -1080,6 +1083,84 @@ namespace p2sr::tests {
 			return starts && host && guest && none;
 		}
 
+		// a packet of orange's demo: its client made its last command for lead ticks after the server's own.
+		void add_guest_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::int32_t server,
+		                       std::int32_t lead ) {
+			add_tick_command( bytes, tick, server - 1 + lead );
+
+			coop_packet_t packet{ };
+			packet.m_tick        = tick;
+			packet.m_server_tick = static_cast< std::uint32_t >( server );
+			packet.m_origin      = { static_cast< float >( server - 150 ), 0.0f, 0.0f };
+			packet.m_conditions  = -1;
+
+			// the run's timer, 12 ticks in.
+			if( server == 162 )
+				packet.m_seconds = 12.0f / 60.0f;
+
+			add_coop_packet( bytes, packet );
+		}
+
+		// packets without a server tick, while its client waits for the server: only its own clock goes on.
+		void add_waiting_packets( std::vector< std::uint8_t >& bytes, std::int32_t& tick, std::int32_t command, float x ) {
+			for( int packet = 0; packet < 3; ++packet, tick += 3 ) {
+				add_tick_command( bytes, tick, command + packet * 3 );
+				add_packet( bytes, sdk::dem_packet, tick, { x, 0.0f, 0.0f }, 0 );
+			}
+		}
+
+		// orange's demo of a run from server tick 150, x the run's tick. its client waits for the server at 198 and at
+		// the end. in between its clock is 6 ticks ahead, and later 7 behind.
+		std::string oranges_coop_demo( ) {
+			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_doors", 400 );
+			add_coop_start( bytes, 1 );
+			std::int32_t tick{ 1 };
+
+			for( std::int32_t server = 150; server <= 198; server += 3, tick += 3 )
+				add_guest_packet( bytes, tick, server, 0 );
+
+			add_waiting_packets( bytes, tick, 200, 48.0f );
+
+			for( std::int32_t server = 201; server <= 450; server += 3, tick += 3 )
+				add_guest_packet( bytes, tick, server, server < 300 ? 6 : -7 );
+
+			add_waiting_packets( bytes, tick, 445, 300.0f );
+			add_frame( bytes, sdk::dem_stop, tick );
+
+			return std::string( bytes.begin( ), bytes.end( ) );
+		}
+
+		// whether orange's ghost is where the server had them on each tick of the run, which starts at the demo's timer
+		// or the run's time before its end.
+		bool runs_on_server_ticks( const std::string& file, bool by_timer ) {
+			std::vector< demos::demo_position_t > positions;
+			if( !demos::read_run_positions_file( file, by_timer, 300, positions ) )
+				return false;
+
+			std::vector< sample_t > samples;
+			demo_samples( positions.data( ), positions.size( ), samples );
+
+			for( std::int32_t tick = 0; tick <= 300; ++tick ) {
+				const float x = x_at( samples, tick );
+
+				if( !near( x, static_cast< float >( tick ) ) ) {
+					std::printf( "  at %.1f on tick %d of the run\n", static_cast< double >( x ), tick );
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		// whatever their client's clock said.
+		bool test_orange_run_clock( ) {
+			const TempFolder  folder{ "ghost_orange_clock" };
+			const std::string file = std::string{ folder.path( ) } + "/orange.dem";
+
+			return write_file( file, oranges_coop_demo( ) ) && runs_on_server_ticks( file, true ) &&
+			       runs_on_server_ticks( file, false );
+		}
+
 		// blue's demo and the robot the player is.
 		struct coop_context_t {
 			fake_boards_t* m_boards;
@@ -1200,6 +1281,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "ghost coop run clock", test_coop_run_clock },
 		    { "ghost coop demo", test_coop_demo },
+		    { "ghost orange's run clock", test_orange_run_clock },
 		    { "ghost timeline", test_ghost_timeline },
 		    { "ghost run clock", test_ghost_run_clock },
 		    { "ghost race choice", test_race_choice },

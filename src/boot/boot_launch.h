@@ -91,6 +91,13 @@ namespace p2sr::boot {
 	// Steam's own line does: on Linux the engine starts "hl2" without a -game.
 	void add_linux_game( std::vector< std::string >& command, const std::string& game_folder );
 
+	// whether the game in such a command would get this system's libraries alone: nothing of Steam's runtime stands in
+	// front of it. false for a command without the game.
+	bool lacks_steam_runtime( const std::vector< std::string >& command );
+
+	// puts the runtime's start script right in front of the game.
+	void add_steam_runtime( std::vector< std::string >& command, const std::string& start_script );
+
 	// inserts the default switches the game's arguments (those after
 	// game_index) lack right after the game, so the user's own arguments keep
 	// the last word.

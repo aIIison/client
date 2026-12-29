@@ -4,6 +4,7 @@
 #include "hud/hud_options.h"
 #include "store.h"
 
+#include "hud_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 #include "ui.h"
@@ -259,7 +260,7 @@ namespace p2sr::tests {
 			// best segments: Entry 1.66, Button 1.66 + 3.05 = 4.71, Exit 9.11.
 			// Button's segment (2.95) beats its gold, Entry's doesn't.
 			const hud::split_row_t* rows = rig.m_hud.splits( );
-			const bool              best = std::strcmp( rig.m_hud.comparison_text( ), "vs Best segments 9.11" ) == 0 &&
+			const bool              best = compares( rig.m_hud, "Best segments", "9.11" ) &&
 			                  rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "+0.25" ) == 0 &&
 			                  rows[ 0 ].m_behind && !rows[ 0 ].m_gold &&
 			                  std::strcmp( rows[ 1 ].m_delta, "+0.15" ) == 0 && rows[ 1 ].m_gold &&
@@ -274,7 +275,7 @@ namespace p2sr::tests {
 			// switched to the WR mid-attempt: no split times, so a dash.
 			rig.m_timer.set_comparison( timer::comparison_t::world_record );
 			rig.frame( );
-			const bool world = std::strcmp( rig.m_hud.comparison_text( ), "vs WR 9.00" ) == 0 &&
+			const bool world = compares( rig.m_hud, "WR", "9.00" ) &&
 			                   std::strcmp( rows[ 0 ].m_delta, "\xE2\x80\x94" ) == 0 && !rows[ 0 ].m_ahead &&
 			                   !rows[ 0 ].m_behind && rows[ 1 ].m_gold && !rows[ 2 ].m_target &&
 			                   std::strcmp( rows[ 2 ].m_time, "\xE2\x80\x94" ) == 0 && rows[ 2 ].m_delta[ 0 ] == '\0' &&
@@ -290,7 +291,7 @@ namespace p2sr::tests {
 			rig.m_timer.set_comparison( timer::comparison_t::personal_best );
 			rig.frame( );
 
-			const bool personal = std::strcmp( rig.m_hud.comparison_text( ), "vs PB 9.41" ) == 0 &&
+			const bool personal = compares( rig.m_hud, "PB", "9.41" ) &&
 			                      std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
 			                      std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead;
 			if( !( best && idle && world && finished && personal ) )
@@ -303,21 +304,24 @@ namespace p2sr::tests {
 
 		// the editor's options for the two parts, and layouts saved before.
 		bool hud_gold_options( hud_rig_t& rig ) {
-			// each part has its own option in the editor, on by default.
+			// each part has its own option in the editor: the highlight on by default, the sum of best off.
 			const hud::option_table_t   table   = rig.m_hud.registry( ).options( 0 );
 			const hud::option_values_t* view    = rig.m_hud.view( "timer" );
 			bool                        options = view != nullptr;
 
 			for( const char* id : { "sum_of_best", "gold_flash" } )
-				options = options && table.find( id ) < table.count( ) && ( *view )[ table.find( id ) ] == 1;
+				options = options && table.find( id ) < table.count( );
+
+			options = options && ( *view )[ table.find( "sum_of_best" ) ] == 0 &&
+			          ( *view )[ table.find( "gold_flash" ) ] == 1;
 
 			// the time save went with its column. layouts save options
 			// by id, so one saved with it on, or off, loads with its word
 			// skipped and every other option where it was.
 			const hud::option_values_t old =
-			    hud::parse_options( table, " splits=5 decimals=1 time_save=0 sum_of_best=0 gold_flash=0" );
+			    hud::parse_options( table, " splits=5 decimals=1 time_save=0 sum_of_best=1 gold_flash=0" );
 			const bool old_layout = table.find( "time_save" ) == table.count( ) && old[ table.find( "splits" ) ] == 5 &&
-			                        old[ table.find( "decimals" ) ] == 0 && old[ table.find( "sum_of_best" ) ] == 0 &&
+			                        old[ table.find( "decimals" ) ] == 0 && old[ table.find( "sum_of_best" ) ] == 1 &&
 			                        old[ table.find( "gold_flash" ) ] == 0 && old[ table.find( "pace" ) ] == 1 &&
 			                        hud::parse_options( table, " time_save=1" ) == hud::default_values( table );
 
@@ -424,7 +428,7 @@ namespace p2sr::tests {
 			char       text[ 32 ]{ };
 			char       short_text[ 4 ]{ };
 			const bool finished = hud::format_finished( counts, text, sizeof( text ) ) > 0 &&
-			                      std::strcmp( text, "7 / 12 \xC2\xB7 58%" ) == 0 &&
+			                      std::strcmp( text, "7 of 12" ) == 0 &&
 			                      hud::format_finished( attempts::attempt_counts_t{ }, text, sizeof( text ) ) == 3 &&
 			                      std::strcmp( text, "\xE2\x80\x94" ) == 0 &&
 			                      hud::format_finished( counts, short_text, sizeof( short_text ) ) == 0 &&
@@ -455,7 +459,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 1200 } );
 			rig.frame( );
 			const hud::reset_row_t* rows  = rig.m_hud.reset_rows( );
-			const bool              reset = std::strcmp( rig.m_hud.finished_text( ), "0 / 1 \xC2\xB7 0%" ) == 0 &&
+			const bool              reset = std::strcmp( rig.m_hud.finished_text( ), "0 of 1" ) == 0 &&
 			                   rig.m_hud.resets( ) == 1 && rig.m_hud.reset_row_count( ) == 1 &&
 			                   std::strcmp( rows[ 0 ].m_name, "Button" ) == 0 && rows[ 0 ].m_count == 1;
 
@@ -467,7 +471,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 2600, 600, true } );
 			rig.frame( );
-			const bool finished = std::strcmp( rig.m_hud.finished_text( ), "1 / 2 \xC2\xB7 50%" ) == 0 &&
+			const bool finished = std::strcmp( rig.m_hud.finished_text( ), "1 of 2" ) == 0 &&
 			                      std::strcmp( rig.m_hud.session_best_text( ), "10.00" ) == 0;
 
 			// practice mode shows its own numbers, and run's come back after.
@@ -476,7 +480,7 @@ namespace p2sr::tests {
 			                      rig.m_hud.resets( ) == 0 && rig.m_hud.reset_row_count( ) == 0;
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 
-			const bool run = std::strcmp( rig.m_hud.finished_text( ), "1 / 2 \xC2\xB7 50%" ) == 0 &&
+			const bool run = std::strcmp( rig.m_hud.finished_text( ), "1 of 2" ) == 0 &&
 			                 rig.m_hud.resets( ) == 1;
 			if( !( fresh && reset && idle && finished && practice && run ) )
 				std::printf( "  fresh=%d reset=%d idle=%d finished=%d practice=%d run=%d finished=%s best=%s\n", fresh,

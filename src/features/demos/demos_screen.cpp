@@ -123,7 +123,6 @@ namespace p2sr::demos {
 		bind.also( m_badge.bind( bind.m_ui, m_model ) );
 		bind.also( m_backdrop.bind( bind.m_ui, m_model ) );
 		bind.value( "subtitle", m_subtitle );
-		bind.value( "map_filter", m_map_filter );
 		bind.value( "search", m_search );
 		bind.value( "sort", m_sort );
 		bind.value( "descending", m_descending );
@@ -363,7 +362,7 @@ namespace p2sr::demos {
 
 		write_card( );
 		read_stamp( );
-		m_backdrop.select( m_selected >= 0 ? demo( m_selected ).m_map : nullptr );
+		m_backdrop.select( nullptr );
 		publish( );
 	}
 
@@ -382,7 +381,7 @@ namespace p2sr::demos {
 		}
 
 		const char* newest = m_index.size( ) > m_index_count ? "The newest " : "";
-		copy_text( m_subtitle, newest + display::count_text( m_index_count, "demo", "demos" ) + display::middle_dot +
+		copy_text( m_subtitle, newest + display::count_text( m_index_count, "demo", "demos" ) + ", " +
 		                           display::count_text( pbs.size( ), "personal best", "personal bests" ) );
 	}
 
@@ -585,7 +584,9 @@ namespace p2sr::demos {
 		const std::string title = demo_title( chosen, m_sources.m_names.shown( chosen.m_map ) );
 
 		if( !m_watch.play( path.c_str( ), title.c_str( ) ) ) {
-			notify( "The demo couldn't play", toast_t::info );
+			const demos_actions_t& actions = m_sources.m_actions;
+			notify( boards::play_problem_text( actions.m_play_problem, actions.m_context ), toast_t::info );
+
 			return false;
 		}
 
@@ -688,6 +689,11 @@ namespace p2sr::demos {
 
 		case ui_key::o:
 			open_folder( );
+			break;
+
+		// the screen.
+		case ui_key::c:
+			m_badge.open_check( );
 			break;
 		case ui_key::escape:
 			if( confirm( ) != confirm_t::none )

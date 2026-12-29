@@ -87,7 +87,7 @@ if(WIN32)
 else()
   set(P2SR_OTHER_OS_PATTERN "_windows\\.(cpp|c|asm)$")
 endif()
-foreach(list_name P2SR_LIBRARY_SOURCES P2SR_CORE_ENTRY_SOURCES P2SR_BOOT_SOURCES P2SR_UI_SANDBOX_SOURCES)
+foreach(list_name P2SR_LIBRARY_SOURCES P2SR_CORE_ENTRY_SOURCES P2SR_BOOT_SOURCES P2SR_SPLASH_SOURCES P2SR_UI_SANDBOX_SOURCES)
   list(FILTER ${list_name} EXCLUDE REGEX "${P2SR_OTHER_OS_PATTERN}")
 endforeach()
 
@@ -146,7 +146,7 @@ target_link_libraries(p2sr_core_lib PUBLIC rmlui dxvk_native_headers)
 # the world overlay's labels (#388) and the startup film's text rasterise the
 # theme's font with the FreeType RmlUi uses.
 target_link_libraries(p2sr_core_lib PRIVATE freetype)
-# PNG pictures and progressive JPEGs (ui_png.cpp): stb_image.
+# PNG and JPEG pictures (ui_png.cpp): stb_image.
 target_link_libraries(p2sr_core_lib PRIVATE stb_image)
 # the demo signature (demos/demo_signature.cpp, #980): Ed25519.
 target_link_libraries(p2sr_core_lib PRIVATE monocypher)
@@ -174,6 +174,8 @@ endif()
 add_executable(p2sr ${P2SR_BOOT_SOURCES})
 p2sr_configure_target(p2sr)
 set_target_properties(p2sr PROPERTIES OUTPUT_NAME p2sr)
+# an update's signature and its package (src/boot/boot_film.h).
+target_link_libraries(p2sr PRIVATE monocypher stb_image)
 if(MSVC)
   # the boot executable starts a GUI game; it must not open a console window.
   set_target_properties(p2sr PROPERTIES WIN32_EXECUTABLE ON)
@@ -185,18 +187,21 @@ if(MSVC)
   # the client's icon (res/p2sr.ico) on the executable.
   target_sources(p2sr PRIVATE src/boot/p2sr.rc)
 else()
-  target_link_libraries(p2sr PRIVATE ${CMAKE_DL_LIBS})
+  target_link_libraries(p2sr PRIVATE ${CMAKE_DL_LIBS} pthread)
 endif()
 
-# the startup film (src/splash/). whatever Windows has to have for it is only this program's: p2sr.exe starts without.
+# the startup film (src/splash/). whatever the system has to have for it is only this program's: p2sr starts without. on
+# Linux it finds all of that when it runs.
+add_executable(p2sr_splash ${P2SR_SPLASH_SOURCES})
+p2sr_configure_target(p2sr_splash)
 if(WIN32)
-  add_executable(p2sr_splash ${P2SR_SPLASH_SOURCES})
-  p2sr_configure_target(p2sr_splash)
   set_target_properties(p2sr_splash PROPERTIES WIN32_EXECUTABLE ON)
   target_compile_options(p2sr_splash PRIVATE /guard:cf)
   target_link_options(p2sr_splash PRIVATE /guard:cf)
   target_link_libraries(p2sr_splash PRIVATE freetype d3d11 dcomp dxgi mf mfplat mfreadwrite mfuuid xaudio2)
   target_sources(p2sr_splash PRIVATE src/boot/p2sr.rc)
+else()
+  target_link_libraries(p2sr_splash PRIVATE freetype ${CMAKE_DL_LIBS} pthread)
 endif()
 
 add_executable(ui_sandbox ${P2SR_UI_SANDBOX_SOURCES})
@@ -398,6 +403,7 @@ add_executable(p2sr_tests
   tests/test_frontend.cpp
   tests/test_livesplit.cpp
   tests/test_pause.cpp
+  tests/test_pause_hub.cpp
   tests/test_preflight.cpp
   tests/test_loading.cpp
   tests/test_coop_lobby.cpp
@@ -416,6 +422,7 @@ add_executable(p2sr_tests
   tests/test_settings_session.cpp
   tests/test_custom_actions.cpp
   tests/test_sar_import.cpp
+  tests/test_sar_import_review.cpp
   tests/test_livesplit_import.cpp
   tests/test_viewsnaps.cpp
   tests/test_viewsnaps_routes.cpp
@@ -468,7 +475,7 @@ endif()
 # against the system's own libraries runs on that system, so it isn't checked.
 if(UNIX AND CMAKE_SYSROOT)
   add_test(NAME oldest_glibc COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/check_glibc.sh 2.35
-    $<TARGET_FILE:p2sr> $<TARGET_FILE:p2sr_core> $<TARGET_FILE:livesplit>)
+    $<TARGET_FILE:p2sr> $<TARGET_FILE:p2sr_splash> $<TARGET_FILE:p2sr_core> $<TARGET_FILE:livesplit>)
 endif()
 
 # the native mod the mod loader's tests load (examples/mods/test_mod, task 2.9).

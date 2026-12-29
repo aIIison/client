@@ -799,7 +799,8 @@ namespace p2sr::tests {
 			log.m_state.m_partner       = true;
 			log.m_state.m_partner_ready = true;
 			screen.changed( );
-			const bool started = screen.primary( ) && log.m_log == "host:mp_coop_start:campaign start ";
+			const bool started = !screen.primary( ) && screen.start_anyway( ) &&
+			                     log.m_log == "host:mp_coop_start:campaign start ";
 			screen.leave( );
 
 			// Chapter select's course 2 opens on its first map, a chamber,

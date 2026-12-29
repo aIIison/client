@@ -34,6 +34,8 @@ namespace p2sr::demos {
 		// play a demo file, by its absolute path; title names it for the playback controls.
 		bool ( *m_play )( void* context, const char* path, const char* title );
 
+		boards::play_problem_fn_t m_play_problem;
+
 		// delete a demo, or the whole run it is of: the files and their index rows. false when any of them is left.
 		bool ( *m_delete )( void* context, const char* file );
 

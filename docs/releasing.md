@@ -27,7 +27,7 @@ crashing.
 | `p2sr-client-<version>-setup.exe` | the Windows setup: the zip's files, installed with a double-click (below) |
 | `Install-P2SR-Client.desktop` | Linux: a double-click runs `scripts/get.sh`, which installs the newest tarball (below). The same file in every release |
 | `p2sr-client-<version>-win32.zip` | `p2sr.exe`, `p2sr_core.dll`, `ui/`, `triggers/`, `mods/`, `viewsnaps/`, `dxvk/` (DXVK 3.0.2's `dxvk_d3d9.dll` with its zlib license, #383), `saves/` (the approved Vault and Container Ride saves, #398), `p2sr_splash.exe` and `splash/` (the startup film, #2107), `version.txt`, `README.md`, `LICENSE.txt`, `THIRD_PARTY_NOTICES.md`, `p2sr.png`, `install.ps1` and `Install.cmd` |
-| `p2sr-client-<version>-linux-x86.tar.gz` | the same for Linux (`p2sr`, `p2sr_core.so`, `saves/` too), with DXVK-native's `libdxvk_d3d9.so` in `dxvk/` (#389) and `install.sh` in place of `install.ps1` and `Install.cmd`; a tarball, so `p2sr` and `install.sh` stay executable |
+| `p2sr-client-<version>-linux-x86.tar.gz` | the same for Linux (`p2sr`, `p2sr_core.so`, `p2sr_splash`, `saves/` and `splash/` too), with DXVK-native's `libdxvk_d3d9.so` in `dxvk/` (#389) and `install.sh` in place of `install.ps1` and `Install.cmd`; a tarball, so `p2sr`, `p2sr_splash` and `install.sh` stay executable |
 | `p2sr-sdk-<mod API version>.zip` | named after the API in `sdk/p2sr_mod.h`, e.g. 1.2, so the name changes only when that does: `sdk/`, the example mods `hud_theme` and `hud_value`, `docs/modding.md` and `docs/licensing-mods.md` |
 | `SHA256SUMS.txt` | every file's SHA-256, for `sha256sum -c SHA256SUMS.txt` |
 | `SHA256SUMS.txt.sig` | the release key's signature of `SHA256SUMS.txt` (tag builds only), which automatic updates check |
@@ -58,8 +58,8 @@ inside the Portal 2 install. The same `install.ps1` installs a build from the re
 
 ## How players get a release
 
-The client updates itself (#385, #1028, `features/update_check/`). At every start, on the
-leaderboard's network worker, it reads `update_check::releases_url` (GitHub's list of this
+The client updates itself (#385, #1028, `features/update_check/`). At every start it reads
+`update_check::releases_url` (GitHub's list of this
 repository's releases), sending only the `P2SR-Client/<version>` User-Agent, and takes the newest
 release by semver precedence that isn't a draft. Pre-releases count while *Settings > General >
 Updates > Test versions too* is on, which it is by default until there is a full release. The
@@ -71,10 +71,19 @@ request that fails (offline, or the 404 GitHub answers while the repository is p
 last answer and shows no toast. A development build (`0.0.0-dev…`) never asks, downloads or
 installs, and *Check for updates* turns all of it off.
 
+That happens twice, with the same code behind it:
+
+- **Under the startup film** (#2134, `boot/boot_film.h`): `p2sr` asks right after it started the film, waits a second at
+  most for the answer, and does steps 1 to 4 below before the core is loaded. A line of text on the film says so. The
+  new `p2sr` goes on under the same film, so the player gets the new version without another start. After 30 seconds, or
+  when anything fails, this version starts instead.
+- **While the game runs**, on the leaderboard's network worker: whatever the first one didn't get done. The update then
+  goes in at the next start.
+
 When the newest release is newer than the client and *Install by itself* is on (the
 default):
 
-1. **Download.** The same worker fetches `SHA256SUMS.txt.sig`, `SHA256SUMS.txt` and this OS's
+1. **Download.** The client fetches `SHA256SUMS.txt.sig`, `SHA256SUMS.txt` and this OS's
    package, only from the release's own asset URLs under
    `https://github.com/aIIison/client/releases/download/` (`os::http_get` follows GitHub's
    redirect to its asset host). Nothing runs per frame.
@@ -88,22 +97,24 @@ default):
    announced as before, never installed.
 3. **Staging.** The package is unpacked into `<client folder>/update/staged/` and marked with
    `update/staged.txt` last: its version, and a second line `chosen` when the player picked it on a
-   development build. The next start takes nothing without that mark. A toast says
+   development build. Nothing is installed without that mark. When a worker staged it during the game, a toast says
    "Update <version> downloaded: it installs the next time you start", and *Settings > General*
    says so too. Closing the game mid-download makes the next start try again.
-4. **Installing.** At the next start the boot binary (`boot/boot_update.h`) swaps the staged
+4. **Installing.** Behind the film, or at the next start, the boot binary (`boot/boot_update.h`) swaps the staged
    files in before it loads anything: each top-level item of the package replaces the client
    folder's item of that name (a whole folder at once), except `mods/`, `triggers/` and
    `viewsnaps/`, where each item inside replaces its namesake so the player's own files there stay
    (on Linux the client folder is also the user data folder). Old items move to
    `update/backup/` first, under a journal (`update/applying.txt`); any failure moves everything
-   back, and a start after a crash mid-swap puts the old files back first. The boot binary then
+   back, and a start after a crash mid-swap puts the old files back first. A film that plays holds the files in
+   `splash/` open, so files that are the same stay where they are; an update with another film waits for the next
+   start, where it goes in before the film. The boot binary then
    starts the new `p2sr` with the same command line (Windows: a child process it waits for,
    tied to it by a job object; Linux: `exec`), so the new boot step runs with the new core. The
    outcome goes into `update/result.txt`: the new client's toast says "Updated to version
    <version>.", or a toast says that it couldn't be installed, and *Settings > General* says why (it
    tries again at the next start). When the update folder can't be written, neither can `result.txt`:
-   the failure then goes to the core in the environment (`P2SR_UPDATE_RESULT`). The game is never
+   the failure then goes to the core in the environment (`P2SR_UPDATE_RESULT`). A running game is never
    restarted for the player, and the Portal 2 folder is never touched.
 
 With *Install by itself* off, a newer release shows one quiet toast per version and a
@@ -216,7 +227,7 @@ so the player sees nothing at all. That is why CI doesn't build against its own 
 
 - `scripts/linux_sysroot.sh` unpacks the 32-bit C and C++ libraries of Ubuntu 22.04 into a folder. The build takes it
   from the variable `P2SR_SYSROOT` (`CMakePresets.json`). The compiler stays the CI system's.
-- The CTest `oldest_glibc` (`scripts/check_glibc.sh`) fails when `p2sr`, `p2sr_core.so` or `livesplit.so` asks for a
+- The CTest `oldest_glibc` (`scripts/check_glibc.sh`) fails when `p2sr`, `p2sr_core.so`, `p2sr_splash` or `livesplit.so` asks for a
   newer glibc, in CI and in a release.
 - CI then starts `p2sr` with nothing but those libraries around it, up to "Portal 2 wasn't found".
 

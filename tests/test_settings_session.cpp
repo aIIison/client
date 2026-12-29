@@ -249,7 +249,7 @@ namespace p2sr::tests {
 			rows.use_session( &session );
 			bool           passed = rows.install( config, client.sources( ) );
 			setting_info_t compare_info{
-			    "timer_compare", "client", "Timer", "Compare against", "", setting_type_t::choice, 0.0, 0.0, 0.0,
+			    "timer_compare", "client", "Timer", "Race against", "", setting_type_t::choice, 0.0, 0.0, 0.0,
 			    "personal_best" };
 			compare_info.m_choices      = choices;
 			compare_info.m_choice_count = std::size( choices );

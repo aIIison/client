@@ -1,32 +1,31 @@
 /* ---------------------------------------------------------------------
-   The backdrop: a blurred picture behind a screen, fading into the
-   ground. A chamber's was blurred when it was made (scripts/chamber_images.py),
-   a workshop map's when it was loaded, and its light parts were dimmed
-   (features/workshop/map_picture.h).
+   The backdrop: a sharp picture behind a screen, dark where text stands.
+   Where a player picks a map it is the map's: a chamber's comes with the
+   client (scripts/chamber_images.py), a workshop map's is loaded, and its
+   light parts are dimmed (features/workshop/map_picture.h). The loading
+   screen shows the same. Every other screen shows one of the game's own
+   pictures (features/menus/game_pictures.h).
    features/menus/chamber_backdrop.h drives it through the model values
-   backdrop_a / _b, backdrop_front, backdrop_name_a / _b and
+   backdrop_a / _b, backdrop_front and
    backdrop_motion_a / _b. A screen links this file and puts the backdrop
    first in its body:
 
 	<div class="backdrop">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
-		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-right"/><div class="backdrop-fade-bottom"/></div>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-right"/></div>
 	</div>
 
-   The picture is strongest at the top left and gives way to the ground
-   towards the right and the bottom, where panels sit; a screen whose content
-   sits on the left uses .backdrop-fade-left instead (.wide for a wide list). The
+   The picture stays open in its middle; the fades darken it only where text sits: a list at the
+   left, a panel at the right, and in the main menu three corners (.backdrop-corner-left / -right / -top). The
    shade shows only over a picture. The pause menu has no backdrop: it shows
    the paused game. .backdrop.instant
    switches without a crossfade (the loading screen). The main
    menu's .backdrop.slideshow crossfades slowly, lets each picture drift
    (data-class-drift / drift-back from backdrop_motion_a / _b, the second
-   layer marked .second), shades the left where the menu sits instead of
-   the right, and names the chamber in a .backdrop-caption.
+   layer marked .second).
 
-   Cost: each picture is one quad and the shade a few vertex-coloured
-   gradients, built once. Only a crossfade (an opacity transition) or a
+   Cost: each picture and each fade is one quad. Only a crossfade (an opacity transition) or a
    drift (a transform animation, no layout) changes anything per frame,
    and both stop by themselves.
    --------------------------------------------------------------------- */
@@ -54,15 +53,13 @@
 	opacity: 1;
 }
 
-/* an even veil, so text on the picture keeps its contrast; the fades are
-   gradient layers inside it. */
+/* the fades: over a picture alone. */
 .backdrop-shade {
 	position: absolute;
 	left: 0dp;
 	top: 0dp;
 	width: 100%;
 	height: 100%;
-	background-color: #0E0F1166;
 	opacity: 0;
 	transition: opacity 0.5s cubic-in-out;
 }
@@ -76,39 +73,69 @@
 	transition: none;
 }
 
+.backdrop-fade-left,
 .backdrop-fade-right {
 	position: absolute;
 	top: 0dp;
-	right: 0dp;
-	width: 60%;
-	height: 100%;
-	decorator: horizontal-gradient( #0E0F1100 #0E0F11FF );
-}
-
-.backdrop-fade-left {
-	position: absolute;
-	top: 0dp;
 	left: 0dp;
-	width: 55%;
+	width: 58%;
 	height: 100%;
-	decorator: horizontal-gradient( #0E0F11D9 #0E0F1100 );
+	decorator: image( fades/side.tga none fill );
+	image-color: #070A0C;
 }
 
-/* screens with a wide list on the left (the CM browser, the coop lobby):
-   the same fade as the main menu's, reaching past the list so every
-   column stays readable. */
+.backdrop-fade-right {
+	left: auto;
+	right: 0dp;
+	width: 48%;
+	decorator: image( fades/side.tga flip-horizontal fill );
+}
+
+/* a list that reaches the middle of the screen. */
 .backdrop-fade-left.wide {
-	width: 85%;
-	decorator: horizontal-gradient( #0E0F11E6 #0E0F1100 );
+	width: 74%;
 }
 
-.backdrop-fade-bottom {
+/* a narrow window has less room between the two, so the text reaches further in. */
+@media (max-aspect-ratio: 3/2) {
+	.backdrop-fade-left,
+	.backdrop-fade-left.wide {
+		width: 76%;
+	}
+
+	.backdrop-fade-right {
+		width: 68%;
+	}
+}
+
+.backdrop-corner-left,
+.backdrop-corner-right {
 	position: absolute;
 	left: 0dp;
 	bottom: 0dp;
-	width: 100%;
-	height: 40%;
-	decorator: vertical-gradient( #0E0F1100 #0E0F11F2 );
+	width: 66%;
+	height: 50%;
+	decorator: image( fades/corner.tga none fill );
+	image-color: #070A0C;
+}
+
+.backdrop-corner-right {
+	left: auto;
+	right: 0dp;
+	width: 54%;
+	height: 70%;
+	decorator: image( fades/corner.tga flip-horizontal fill );
+}
+
+/* behind the switches at the top right. */
+.backdrop-corner-top {
+	position: absolute;
+	right: 0dp;
+	top: 0dp;
+	width: 44%;
+	height: 26%;
+	decorator: image( fades/corner.tga rotate-180 fill );
+	image-color: #070A0C;
 }
 
 /* the main menu: a long crossfade, and a picture a little larger than the
@@ -121,8 +148,10 @@
 	transition: opacity 2.5s cubic-in-out;
 }
 
-.backdrop.slideshow .backdrop-shade {
-	background-color: #0E0F1173;
+/* its list is narrow. */
+.backdrop.slideshow .backdrop-fade-left {
+	width: 36%;
+	opacity: 0.85;
 }
 
 /* four slow drifts, two per layer (no space before a transform
@@ -163,32 +192,4 @@
 
 .backdrop-picture.second.drift-back {
 	animation: 14s linear backdrop-drift-4;
-}
-
-/* the chamber's name, quietly in the bottom right corner above the footer. */
-.backdrop-caption {
-	position: absolute;
-	right: 40dp;
-	bottom: 64dp;
-	font-size: 11dp;
-	font-weight: 500;
-	letter-spacing: 1dp;
-	text-transform: uppercase;
-	color: #9BA1AB;
-	opacity: 0;
-	transition: opacity 0.8s cubic-in-out;
-}
-
-/* the old name goes first and the new one follows, so the two never
-   overlap while the pictures crossfade. */
-/* in the screen frame's gutter, above its footer. */
-@media (max-aspect-ratio: 3/2) {
-	.backdrop-caption {
-		right: 28dp;
-	}
-}
-
-.backdrop-caption.shown {
-	opacity: 0.8;
-	transition: opacity 1.2s 1s cubic-in-out;
 }

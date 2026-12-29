@@ -128,13 +128,13 @@ namespace p2sr::hud {
 			return m_switching;
 		}
 
-		// the lift (set_lifted) is on its way.
-		bool lifting( ) const noexcept {
-			return m_lifting;
+		// the lift (set_lifted) or the drop (set_lowered) is on its way.
+		bool sliding( ) const noexcept {
+			return m_lift.m_moving || m_drop.m_moving;
 		}
 
 		// while switching( ): ends the switch once its time came. while
-		// lifting( ): the elements at the bottom edge move one step on.
+		// sliding( ): the elements that slide move one step on.
 		void tick( double now );
 
 		// the HUD layout editor's view of the selected layout, by index in
@@ -194,6 +194,9 @@ namespace p2sr::hud {
 		// demo's hidden UI).
 		void set_away( bool away );
 
+		// the same while the pause menu stands over the level.
+		void set_covered( bool covered );
+
 		// are they out now? never while the HUD editor is open.
 		bool away( ) const noexcept {
 			return m_away && !m_samples;
@@ -205,12 +208,24 @@ namespace p2sr::hud {
 		void set_lifted( bool lifted );
 
 		bool lifted( ) const noexcept {
-			return m_lifted;
+			return m_lift.m_out;
 		}
 
 		// how far up they are now: 0 in their places, 1 clear of the bar.
 		float lift( ) const noexcept {
-			return m_lift_share;
+			return m_lift.m_share;
+		}
+
+		// the same for the elements in the top right corner: they move down, clear of the game's own connection
+		// warning (docs/re/coop.md, "Connection warning") while it shows.
+		void set_lowered( bool lowered );
+
+		bool lowered( ) const noexcept {
+			return m_drop.m_out;
+		}
+
+		float drop( ) const noexcept {
+			return m_drop.m_share;
 		}
 
 		// an element kept hidden whatever the layout says, while its owner
@@ -264,12 +279,24 @@ namespace p2sr::hud {
 			bool            m_styled{ };
 		};
 
+		// elements on their way out of something's way, or back into their places.
+		struct slide_t {
+			bool          m_out{ };      // where they go: out of the way, or back
+			bool          m_moving{ };   // not there yet
+			bool          m_started{ };  // the tween runs, from the first step on
+			screen_fade_t m_tween{ };
+			float         m_share{ };  // how far they are now: 0 in their places, 1 out of the way
+
+			void head( bool out ) noexcept;
+			void step( double now ) noexcept;
+		};
+
 		option_table_t table( const entry_t& entry ) const noexcept {
 			return { entry.m_element.m_options, entry.m_element.m_option_count };
 		}
 
 		void        apply( entry_t& entry );
-		void        step_lift( double now );
+		void        step_slides( double now );
 		void        style( entry_t& entry );
 		void        style_in_ui( const entry_t& entry ) const;
 		bool        shown( const entry_t& entry, layout_id_t layout ) const noexcept;
@@ -307,12 +334,10 @@ namespace p2sr::hud {
 		float                  m_scale{ 1.0f };
 		bool                   m_switching{ };
 		bool                   m_away{ };
+		bool                   m_covered{ };
 		bool                   m_samples{ };  // the HUD editor is open (show_samples)
-		bool                   m_lifted{ };
-		bool                   m_lifting{ };
-		bool                   m_lift_started{ };
-		screen_fade_t          m_lift{ };
-		float                  m_lift_share{ };
+		slide_t                m_lift{ };
+		slide_t                m_drop{ };
 		double                 m_switch_at{ };
 		std::vector< entry_t > m_elements;
 

@@ -365,6 +365,96 @@ namespace p2sr::tests {
 			return story == 0 && preview == 2 && after == 0 && challenge == 2 && run == 0 && again == 0 && kept;
 		}
 
+		// what a coop session is played as.
+		struct coop_mode_t {
+			run_mode_t       m_run_mode;
+			bool             m_challenge_mode;
+			hud::layout_id_t m_layout;
+			bool             m_chamber;  // the CM timer shows
+			bool             m_run;      // the full game timer shows
+		};
+
+		// only the mode's layout draws: its own timer, and nothing another layout has.
+		bool only_mode_draws( const hud::HudRegistry& registry, const coop_mode_t& mode ) {
+			bool passed = registry.selected( ) == mode.m_layout && !registry.switching( ) &&
+			              registry.drawn( element_index( registry, "timer" ) ) == mode.m_chamber &&
+			              registry.drawn( element_index( registry, "fullgame" ) ) == mode.m_run;
+
+			for( std::size_t index = 0; index < registry.count( ); ++index )
+				passed = passed && ( !registry.drawn( index ) || registry.placement( index, mode.m_layout ).m_visible );
+
+			return passed;
+		}
+
+		// the session goes on in the mode: the pause menu's switch, then the map as it is played now.
+		void play_as( Events& events, game_state_t& state, const coop_mode_t& mode, run_mode_t& mode_now ) {
+			if( mode.m_run_mode != mode_now )
+				events.dispatch( mode_changed_event_t{ mode.m_run_mode, mode_now } );
+
+			mode_now               = mode.m_run_mode;
+			state.m_challenge_mode = mode.m_challenge_mode;
+
+			events.dispatch( map_loaded_event_t{ state.m_map } );
+			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+		}
+
+		// a coop session goes from every mode to every other, on the host and the guest, also when the next change
+		// comes while the last one still fades.
+		bool test_coop_modes( ) {
+			using hud::layout_id_t;
+			Events                events;
+			Ui                    ui;
+			hud::Hud              hud;
+			fullgame::Timer       timer;
+			fullgame::FullgameHud fullgame_hud;
+			game_state_t          state{ };
+
+			hud::hud_sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_events = &events;
+
+			fullgame::fullgame_sources_t run{ &events, nullptr, nullptr, nullptr };
+			run.m_state = &state;
+
+			if( !hud.install( sources ) || !timer.install( run ) || !timer.set_category( "coop_amc", false ) ||
+			    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
+				return false;
+
+			const coop_mode_t modes[]{
+			    { run_mode_t::run, true, layout_id_t::challenge_mode, true, false },
+			    { run_mode_t::run, false, layout_id_t::fullgame, false, true },
+			    { run_mode_t::practice, true, layout_id_t::practice, true, false },
+			    { run_mode_t::practice, false, layout_id_t::practice, false, false },
+			};
+
+			std::snprintf( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
+			run_mode_t mode_now = run_mode_t::run;
+			bool       passed   = true;
+
+			for( const coop_role_t role : { coop_role_t::host, coop_role_t::guest } ) {
+				state.m_coop_role = role;
+
+				for( const coop_mode_t& from : modes ) {
+					for( const coop_mode_t& to : modes ) {
+						// at once, then after the fade.
+						play_as( events, state, from, mode_now );
+						play_as( events, state, to, mode_now );
+
+						for( int step = 0; step < 20; ++step )
+							events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+
+						passed = passed && only_mode_draws( hud.registry( ), to );
+					}
+				}
+			}
+
+			fullgame_hud.remove( );
+			timer.remove( );
+			hud.remove( );
+
+			return passed;
+		}
+
 		// is this element so placed in that layout?
 		bool placed_at( const hud::HudRegistry& registry, const char* id, hud::layout_id_t layout, bool visible,
 		                hud::anchor_t anchor, float x, float y ) {
@@ -670,7 +760,7 @@ namespace p2sr::tests {
 
 			const hud::HudRegistry& registry = hud.registry( );
 			bool                    passed   = stored_text( registry, "cm", "timer" ) ==
-			                  "1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0" &&
+			                  "1 bottom 0 -0.10416669 splits=0 sum_of_best=1 gold_flash=0" &&
 			              stored_text( registry, "fullgame", "timer" ) == "0 top_left 0.025 0.044" &&
 			              stored_text( registry, "cm", "status" ) == "1 top_right -0.025 0.044" &&
 			              stored_text( registry, "practice", "speed" ) == "1 bottom 0 -0.044" &&
@@ -708,7 +798,7 @@ namespace p2sr::tests {
 			TempFolder folder{ "hud_layouts_migration" };
 			write_file(
 			    folder.file( config_file_name ),
-			    "version = 2\nhud.cm.timer = \"1 bottom 0 -0.10416669 splits=0 sum_of_best=0 "
+			    "version = 2\nhud.cm.timer = \"1 bottom 0 -0.10416669 splits=0 sum_of_best=1 "
 			    "gold_flash=0\"\nhud.cm.status = \"1 top_right -0.025 0.044\"\n"
 			    "hud.practice.speed = \"1 bottom 0 -0.044\"\nhud_name.cm = \"Bottom timer\"\nhud_inputs_hold = 250\n" );
 			std::string first_text;
@@ -723,6 +813,7 @@ namespace p2sr::tests {
 		    { "layout_choice", test_layout_choice },
 		    { "layout_defaults", test_layout_defaults },
 		    { "practice out of challenge mode shows no chamber timer", test_practice_out_of_challenge },
+		    { "a coop session shows its mode's layout only", test_coop_modes },
 		    { "single_layout_migration", test_single_layout_migration },
 		    { "layouts_file", test_layouts_file },
 		    { "layouts_migration", test_layouts_migration },

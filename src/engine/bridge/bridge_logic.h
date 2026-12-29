@@ -57,15 +57,15 @@ namespace p2sr {
 	class CmTimerTracker {
 	public:
 		// one server tick. the timer starts once the value counts in a
-		// challenge mode map. a value that drops while it runs counts the
-		// same attempt again from zero: a start without a stop.
+		// challenge mode map. when the game counts the same attempt again
+		// from zero, the timer reports a start without a stop.
 		cm_timer_change_t sample( bool challenge_mode, float seconds, std::int32_t tick, float interval ) noexcept;
 
 		// the player reached the end flags with this value: the chamber is done.
 		cm_timer_change_t finish( float seconds, std::int32_t tick, float interval ) noexcept;
 
 		// the player reached the level's exit with this value: an attempt that still runs is done there,
-		// and nothing starts until the next level, as the value can drop a little on the way out.
+		// and even a reset cannot start another until the next level.
 		cm_timer_change_t exit( float seconds, std::int32_t tick, float interval ) noexcept;
 
 		// the chamber is done and the game counted this many ticks: a coop
@@ -256,10 +256,21 @@ namespace p2sr {
 	// characters that would end or split the line. false when nothing is left of it or out is too small.
 	bool second_player_name_command( const char* name, char* out, std::size_t size ) noexcept;
 
-	// the playdemo line for a demo at path; false when path doesn't end in .dem (any
-	// case) or has a character that would break the console line. the command keeps
-	// the .dem: playdemo adds it only to a name without a dot.
-	bool play_demo_command( const char* path, char* out, std::size_t size ) noexcept;
+	// the playdemo line for a demo at path. false, with problem saying why to the player, when path doesn't end in
+	// .dem (any case), has a character that would break the console line or is too long for out. the command keeps the
+	// .dem: playdemo adds it only to a name without a dot.
+	bool play_demo_command( const char* path, char* out, std::size_t size, const char*& problem ) noexcept;
+
+	// what decides whether the game can play a demo now.
+	struct demo_player_state_t {
+		bool m_closing;         // the bridge took its hooks out
+		bool m_recorder_found;  // the engine's demo recorder is known
+		bool m_recording;
+		bool m_in_map;
+	};
+
+	// why it can't, for the player; null when it can.
+	const char* demo_player_problem( const demo_player_state_t& state ) noexcept;
 
 	// ---- user commands ---------------------------------------------------
 

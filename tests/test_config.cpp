@@ -621,7 +621,7 @@ namespace p2sr::tests {
 			setting_info_t info{ "timer_compare",
 			                     "client",
 			                     "Timer",
-			                     "Compare against",
+			                     "Race against",
 			                     "What splits are measured against.",
 			                     setting_type_t::choice,
 			                     0.0,

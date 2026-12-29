@@ -5,6 +5,7 @@
 #include "game_state.h"
 #include "http.h"
 #include "loading/loading_screen.h"
+#include "menus/game_pictures.h"
 #include "render/ui_image.h"
 #include "render/ui_images.h"
 #include "test_support.h"
@@ -39,11 +40,11 @@ namespace p2sr::tests {
 			return encode_png( rows.data( ), width, height, static_cast< std::size_t >( width ) * 4 );
 		}
 
-		// small and opaque. what is light is dimmed, so text over an all white picture still reads.
+		// opaque. what is light is dimmed, so text over an all white picture still reads.
 		bool test_picture_behind( ) {
 			checks_t check;
 
-			for( const auto& [ grey, expected ] : { std::pair{ 40, 40 }, std::pair{ 128, 128 }, std::pair{ 255, 170 } } ) {
+			for( const auto& [ grey, expected ] : { std::pair{ 40, 40 }, std::pair{ 102, 102 }, std::pair{ 255, 153 } } ) {
 				const std::string file = plain_picture( 640, 400, static_cast< std::uint8_t >( grey ) );
 
 				picture_sizes_t sizes;
@@ -137,7 +138,7 @@ namespace p2sr::tests {
 			}
 		};
 
-		// the marked map's picture, once it is there; a chamber's for a map that will never have one, and an empty list.
+		// the marked map's picture, once it is there; the game's for a map that will never have one, and an empty list.
 		bool test_page_backdrop( ) {
 			page_rig_t rig;
 			rig.add( 1, std::string{ server_address } + "1/" );
@@ -149,10 +150,10 @@ namespace p2sr::tests {
 			checks_t          check;
 			const std::size_t before = ui_image_count( );
 
-			// nothing shows until the first one is there.
-			check( rig.start( ) && rig.shown( ).empty( ) );
+			// the game's shows until the first one is there.
+			check( rig.start( ) && rig.shown( ) == game_picture( ) );
 			rig.frame( WorkshopScreen::rest_seconds );
-			check( rig.changes_from( "" ) && run_time_source( rig.shown( ).c_str( ) ) );
+			check( rig.changes_from( game_picture( ) ) && run_time_source( rig.shown( ).c_str( ) ) );
 
 			// one without an address, one from another server, and one that couldn't be fetched.
 			const std::string first = rig.shown( );
@@ -162,7 +163,7 @@ namespace p2sr::tests {
 				rig.frame( 1.0f );
 				check( rig.shown( ) == first );
 				rig.m_screen.mark( row );
-				check( rig.changes_from( first ) && rig.shown( ) == plain_chamber );
+				check( rig.changes_from( first ) && rig.shown( ) == game_picture( ) );
 			}
 
 			// the search leaves nothing.
@@ -170,11 +171,11 @@ namespace p2sr::tests {
 			rig.frame( 1.0f );
 			rig.m_screen.search( "nothing like it" );
 			rig.frame( 1.0f );
-			check( rig.shown( ) == plain_chamber );
+			check( rig.shown( ) == game_picture( ) );
 
 			// closed, it lets go of every picture once it has faded out.
 			rig.m_screen.close( );
-			check( rig.shown( ) == plain_chamber && ui_image_count( ) > before );
+			check( rig.shown( ) == game_picture( ) && ui_image_count( ) > before );
 			rig.frame( 1.0f );
 			check( rig.shown( ).empty( ) && ui_image_count( ) == before );
 
@@ -279,7 +280,7 @@ namespace p2sr::tests {
 
 			// one without a picture.
 			screen.begin( "workshop/9/map", true );
-			check( text_is( screen.backdrop( ).shown( ), plain_chamber ) && ui_image_count( ) == before && rig.m_reads == 2 );
+			check( text_is( screen.backdrop( ).shown( ), game_picture( ) ) && ui_image_count( ) == before && rig.m_reads == 2 );
 
 			// removed, nothing is left.
 			screen.begin( "workshop/8/sp_a1_intro3", true );

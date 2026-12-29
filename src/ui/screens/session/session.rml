@@ -49,8 +49,7 @@
 			height: 100%;
 			flex-shrink: 0;
 			box-sizing: border-box;
-			background-color: #15171B;
-			border-left: 1dp #FFFFFF12;
+			background-color: #0B0F12E0;
 		}
 
 		.session-panel .screen-header,
@@ -66,6 +65,11 @@
 			box-sizing: border-box;
 			gap: 8dp;
 			padding: 12dp 12dp 0dp 24dp;
+		}
+
+		.session-panel .screen-header {
+			height: 92dp;
+			align-items: center;
 		}
 
 		.session-panel .screen-footer .hints {
@@ -94,12 +98,9 @@
 			flex-direction: row;
 			align-items: center;
 			gap: 12dp;
-			padding: 8dp 12dp;
-			margin-top: 4dp;
-			border-radius: 8dp;
-			background-color: #FFFFFF0A;
-			color: #B4B9C1;
-			font-size: 13dp;
+			padding: 0dp 12dp 12dp 12dp;
+			color: #C3CACF;
+			font-size: 20dp;
 		}
 
 		.session-mode .text {
@@ -128,7 +129,7 @@
 
 		.session-panel .owner-heading,
 		.session-panel .section-heading {
-			padding-top: 8dp;
+			padding: 8dp 0dp 0dp 12dp;
 		}
 
 		/* its size is fixed, so a new sentence doesn't lay the rows out again
@@ -138,14 +139,13 @@
 			padding: 0dp 24dp;
 			flex-shrink: 0;
 			white-space: nowrap;
-			border-top: 1dp #FFFFFF12;
 		}
 
 		/* small screens: the small text stays readable, and the longest
 		   sentence still fits. */
 		@media (max-height: 860px) {
 			.session-sentence .caption {
-				font-size: 15dp;
+				font-size: 20dp;
 			}
 		}
 	</style>
@@ -153,10 +153,7 @@
 <body template="p2sr-screen" pass-under="" data-model="session" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
 	<div class="session-panel">
 		<div class="row spread screen-header">
-			<div class="screen-heading">
-				<span class="screen-title">Session settings</span>
-				<span class="screen-subtitle">What you change while playing</span>
-			</div>
+			<span class="screen-title">Session settings</span>
 			<div class="screen-actions">
 				<div class="button small" data-event-click="close()">Back<span class="kbd">Esc</span></div>
 			</div>

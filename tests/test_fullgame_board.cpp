@@ -63,7 +63,7 @@ namespace p2sr::tests {
 				return false;
 
 			if( !text_is( first.m_name, "Led_Astray & Rattlery" ) || !text_is( first.m_time, "25:00.15" ) ||
-			    !text_is( first.m_date, "2026-12-17" ) || !first.m_has_video )
+			    !text_is( first.m_date, "2026-12-17" ) )
 				return false;
 
 			if( first.m_demos != static_cast< std::int32_t >( demo_links_t::downloadable ) || first.m_demos_note[ 0 ] )
@@ -117,7 +117,7 @@ namespace p2sr::tests {
 
 			// over an hour, in the slot asked for.
 			const board_row_t row = board_row( run, 3 );
-			if( row.m_run != 3 || !text_is( row.m_time, "1:02:03.45" ) || !text_is( row.m_name, "solo" ) || row.m_has_video )
+			if( row.m_run != 3 || !text_is( row.m_time, "1:02:03.45" ) || !text_is( row.m_name, "solo" ) )
 				return false;
 
 			// the head line with runs and without.

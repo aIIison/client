@@ -85,7 +85,7 @@ the row is off in Run mode, as if it were 0. It is 0 (no limit) for every row bu
 `shadow_depth_fps` and `partner_view_fps` (#1011), whose minimum is 30.
 
 - `run_status_t`: `allowed`, `pending_approval` (timing-neutral but not yet approved by
-  verifiers, e.g. Newer DXVK or modpacks) or `practice_only` (changes gameplay; always off in
+  verifiers, e.g. modpacks) or `practice_only` (changes gameplay; always off in
   run mode). `feature_active` is false in Run mode for a `practice_only` row and for a value
   under the row's Run mode minimum.
 - `run_mode_t`: `run` or `practice`.

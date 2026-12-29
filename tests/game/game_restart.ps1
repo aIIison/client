@@ -33,7 +33,7 @@ param(
 #   -BackToRuns:  start 2 restarts for runs instead of quitting, and start 3
 #                 is that restart's: on the map's start in run mode, without
 #                 instant savestates (the launch that asks isn't run then).
-# With the startup film next to the build (splash/, p2sr_splash.exe) it goes on
+# With the startup film next to the build (splash/, p2sr_splash) it goes on
 # over the restart instead: no switching screen, no cover window, and the
 # level waits until the film is over.
 # The settings start 1 changes right before its restart and start 2 right
@@ -45,7 +45,8 @@ param(
 # the p2sr.exe a restart starts inherits. On Linux starts 1 and 2 share an
 # Xvfb of the test's own. The cover is a process of its own there, which has
 # to be gone once the boot screen has closed it: Steam would count it as the
-# game.
+# game. The film needs a compositor on that Xvfb, picom or xcompmgr: without
+# one installed it isn't expected, and the cover is.
 
 $ErrorActionPreference = 'Stop'
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
@@ -55,7 +56,13 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $Build) { $Build = Get-BuildFolder }
 
 $boot = (Resolve-Path -LiteralPath (Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' }))).Path
-$film = $onWindows -and (Test-Path -LiteralPath (Join-Path $Build 'splash/film.mp4'))
+$filmPlayer = Join-Path $Build $(if ($onWindows) { 'p2sr_splash.exe' } else { 'p2sr_splash' })
+$film = (Test-Path -Path (Join-Path $Build 'splash/film.*')) -and (Test-Path -LiteralPath $filmPlayer)
+$compositor = if ($film -and -not $onWindows) { Find-Compositor } else { '' }
+if ($film -and -not $onWindows -and -not $compositor) {
+    Write-Host 'the build has the startup film, but there is no picom or xcompmgr to show it with: the cover is tested instead'
+    $film = $false
+}
 if (-not $Game) {
     try { $Game = Find-GameRoot } catch { Write-Error 'Portal 2 not found; pass -Game <folder>.' -ErrorAction Continue; exit 2 }
 }
@@ -134,7 +141,7 @@ $coverSeen = $false
 $coversLeft = $null
 $failures = 0
 try {
-    if (-not $onWindows) { $display = Start-HiddenDisplay }
+    if (-not $onWindows) { $display = Start-HiddenDisplay $compositor }
     $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList @(
         '-p2sr_data', $data, '-p2sr_test', $scripts.default
     ) -Job $job -Environment $answer -Display $display
@@ -332,7 +339,7 @@ foreach ($name in $restarted) {
     }
 }
 
-if (-not $onWindows) {
+if (-not $onWindows -and -not $film) {
     if ($coverSeen -and $coversLeft -eq 0) {
         Write-Host 'ok: the cover''s process was there, and gone once the boot screen had closed it'
     } else {

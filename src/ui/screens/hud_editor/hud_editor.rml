@@ -17,16 +17,15 @@
 		picker (Add element, hud_picker.h) lists every element in a window of
 		rows that scrolls with the wheel, grouped under headings; Close (or
 		Escape) on it closes it, and the elements stay editable beside it.
-		Share on the
-		bar opens the shared Share panel (share_panel.rml) over the
-		middle, exporting or importing the layout edited.
+		Share on the bar opens the shared Share panel (share_panel.rml) over
+		the middle, exporting or importing the layout edited.
 		The bar's contents never change with the selection: what is
 		about the selected element (its place, Reset, Copy to all, Remove) is
-		in the options panel. On a screen narrower than 3:2 the bar's two
-		halves go on two rows, so it fits at 1024x768 (editor_bar_strip). The
-		tip under the bar lists the keys. Cancel asks in its place while there
-		are changes (asking). The selected frame has a resize handle at its
-		bottom-right corner.
+		in the options panel. On a screen too narrow for one row its two
+		halves go on two (editor_bar_strip). The keys are listed between the
+		bar and the screen's edge. Cancel asks on the bar's other side while
+		there are changes (asking). The selected frame has a resize handle at
+		its bottom-right corner.
 	-->
 	<style>
 		body {
@@ -39,7 +38,6 @@
 			top: 0dp;
 			width: 100%;
 			height: 100%;
-			background-color: #0E0F1133;
 			cursor: move;
 		}
 
@@ -59,12 +57,9 @@
 
 		/* the frame fades in and out with its element (.reveal), so the
 		   transition names its opacity too. The box is the element's own;
-		   its outline sits 3dp outside it, rounded 11dp: the HUD panel's 8dp
-		   plus the 3dp, so the corners are concentric. It is 1dp wide, the
-		   width of every focus ring, in the accent when selected. The frames are
-		   in vh at the HUD's own scale (a dp is 1/900 of the height,
-		   ui_hud_dp_ratio: 3dp is 0.3333vh), so they stay concentric with the
-		   elements at any Interface scale. */
+		   its outline sits a little outside it. The frames are in vh, at
+		   the HUD's own scale, so they keep to the elements at any Interface
+		   scale: 0.0926vh is a pixel at 1080p. */
 		.item {
 			position: absolute;
 			box-sizing: border-box;
@@ -73,64 +68,61 @@
 
 		.item-outline {
 			position: absolute;
-			left: -0.3333vh;
-			top: -0.3333vh;
-			right: -0.3333vh;
-			bottom: -0.3333vh;
-			border: 0.1111vh #FFFFFF59;
-			border-radius: 1.2222vh;
-			background-color: #5B9DFF0F;
-			transition: background-color border-color 0.12s quadratic-out;
+			left: -0.3704vh;
+			top: -0.3704vh;
+			right: -0.3704vh;
+			bottom: -0.3704vh;
+			border: 1px #FFFFFF73;
+			transition: border-color 0.12s quadratic-out;
 		}
 
 		.item:hover .item-outline {
-			border-color: #FFFFFFA6;
+			border-color: #FFFFFFB3;
 		}
 
 		.item.selected .item-outline {
-			border-color: #5B9DFF;
-			background-color: #5B9DFF1F;
+			border: 0.1852vh #F2F4F5;
 		}
 
-		/* the name is as wide as its text, also over a narrower frame: its line has room of its own. */
+		/* the name is as wide as its text, also over a narrower frame: its
+		   line has room of its own. it shows on the selected element and the
+		   one under the pointer. */
 		.item-name {
 			position: absolute;
-			left: -0.3333vh;
-			top: -3vh;
+			left: -0.3704vh;
+			top: -2.9630vh;
 			width: 40vh;
 			pointer-events: none;
 		}
 
 		.item-label {
 			display: inline-block;
-			height: 2.2222vh;
-			line-height: 2.2222vh;
-			padding: 0vh 0.8889vh;
-			border-radius: 0.6667vh;
-			background-color: #0E0F11D9;
-			font-size: 1.3333vh;
-			color: #C9CDD3;
+			height: 2.5926vh;
+			line-height: 2.4vh;
+			padding: 0vh 0.9259vh;
+			background-color: #F2F4F5;
+			font-size: 1.9444vh;
+			font-weight: 600;
+			color: #0F1316;
 			white-space: nowrap;
+			opacity: 0;
+			transition: opacity 0.12s quadratic-out;
 		}
 
+		.item:hover .item-label,
 		.item.selected .item-label {
-			background-color: #5B9DFF;
-			color: #0B0C0E;
-			font-weight: 600;
+			opacity: 1;
 		}
 
 		/* the resize handle: on the selected frame's bottom-right
 		   corner, which a drag moves (HudEditor::press). */
 		.handle {
 			position: absolute;
-			right: -1vh;
-			bottom: -1vh;
-			width: 1.3333vh;
-			height: 1.3333vh;
-			box-sizing: border-box;
-			border-radius: 0.3333vh;
-			border: 0.1111vh #ECEDEF;
-			background-color: #5B9DFF;
+			right: -0.8333vh;
+			bottom: -0.8333vh;
+			width: 1.2037vh;
+			height: 1.2037vh;
+			background-color: #F2F4F5;
 			opacity: 0;
 			transition: opacity 0.12s quadratic-out;
 		}
@@ -139,9 +131,15 @@
 			opacity: 1;
 		}
 
+		/* neither outlives its fading frame. */
+		.item.hidden .item-label,
+		.item.hidden .handle {
+			opacity: 0;
+		}
+
 		.guide {
 			position: absolute;
-			background-color: #5B9DFF;
+			background-color: #1C86E0;
 		}
 
 		.guide.vertical {
@@ -156,21 +154,18 @@
 			height: 1px;
 		}
 
-		/* the info bar: one line at the top centre, or the bottom when the
-		   element it is about is up there. it fades out and lets clicks
-		   through while an element is dragged or it is hidden (H). its
-		   track spans the screen inside the 12dp gap and takes no clicks;
-		   the row centring the bar slides along it between the edges. every
-		   change tweens in the screen fade's time and easing. the
-		   centring is the row's flex, not a translate: RmlUi keeps a
-		   tweened percentage in the pixels of the width it started from. */
+		/* the bar: along the bottom, or the top when the element it is about
+		   is down there. it fades out and lets clicks through while an
+		   element is dragged or it is hidden (H). its track takes no clicks;
+		   the row slides along it between the edges. every change tweens in
+		   the screen fade's time and easing. */
 		.bar-track {
 			position: absolute;
 			z-index: 1;
-			left: 0dp;
-			right: 0dp;
-			top: 12dp;
-			bottom: 12dp;
+			left: 48dp;
+			right: 48dp;
+			top: 47dp;
+			bottom: 47dp;
 			pointer-events: none;
 		}
 
@@ -180,9 +175,6 @@
 			right: 0dp;
 			top: 0%;
 			transform: translateY(0%);
-			display: flex;
-			flex-direction: row;
-			justify-content: center;
 			transition: top transform 0.12s quadratic-out;
 		}
 
@@ -197,80 +189,106 @@
 			transition: opacity 0.12s quadratic-out;
 			display: flex;
 			flex-direction: row;
-			align-items: center;
-			gap: 8dp;
-			min-height: 46dp;
-			padding: 6dp 8dp;
+			justify-content: space-between;
 			white-space: nowrap;
 		}
 
 		.bar-part {
 			display: flex;
 			flex-direction: row;
-			align-items: center;
-			gap: 8dp;
+			flex-shrink: 0;
 		}
 
-		/* narrower than 3:2 (4:3, 5:4): the halves on two rows. */
-		@media (max-aspect-ratio: 3/2) {
+		/* too narrow for one row: the halves on two (editor_bar_wrap_dp). */
+		@media (max-width: 1580dp) {
 			.bar {
 				flex-direction: column;
-				gap: 6dp;
 			}
 
-			.bar-join {
-				display: none;
+			.bar-part.right {
+				align-self: flex-end;
 			}
 		}
 
-		/* the keys, under the bar (over it at the bottom edge). it never
-		   changes with the selection, and goes with the bar. */
-		.bar-tip-row {
+		/* a layout's tab. Edit all layouts: the other layouts an edit lands
+		   in are lit too, fainter than the one edited. */
+		.layout {
+			color: #C3CACF;
+		}
+
+		.layout.affected {
+			background-color: #FFFFFF26;
+			color: #F2F4F5;
+		}
+
+		/* the layout the mode uses now. */
+		.in-use {
+			display: inline-block;
+			width: 9dp;
+			height: 9dp;
+			margin-top: 3dp;
+			border-radius: 4.5dp;
+			background-color: #1C86E0;
+		}
+
+		/* the keys, between the bar and the screen's edge, straight on the
+		   game's picture. they never change with the selection, and go with
+		   the bar. */
+		.tips {
 			position: absolute;
 			left: 0dp;
-			right: 0dp;
-			top: 100%;
-			margin-top: 6dp;
-			display: flex;
-			flex-direction: row;
-			justify-content: center;
-			pointer-events: none;
-			transition: opacity display top margin-top 0.12s quadratic-out;
-		}
-
-		/* over the bar: as far up as the tip (29dp) and the gap are high. */
-		.bar-row.bottom .bar-tip-row {
-			top: 0%;
-			margin-top: -35dp;
-		}
-
-		.bar-tip {
+			top: -35dp;
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			gap: 14dp;
-			padding: 4dp 10dp;
-			border-radius: 8dp;
-			background-color: #0E0F11B8;
+			gap: 24dp;
+			height: 24dp;
+			white-space: nowrap;
+			transition: opacity display top 0.12s quadratic-out;
 		}
 
-		/* Cancel's question, in the tip's place: 42dp high. */
-		.bar-row.bottom .bar-tip-row.ask {
-			margin-top: -48dp;
+		.bar-row.bottom .tips {
+			top: 100%;
+			margin-top: 11dp;
 		}
 
+		.tips .hint,
+		.bar-hint {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			font-size: 19dp;
+			color: #C3CACF;
+			font-effect: glow( 0dp 2dp 0dp 1dp #000000D9 );
+		}
+
+		.tips .in-use {
+			margin: 0dp 8dp 0dp 0dp;
+		}
+
+		/* Cancel's question, on the bar's other side, over its last actions. */
 		.bar-ask {
+			position: absolute;
+			right: 0dp;
+			top: 100%;
+			margin-top: 12dp;
 			pointer-events: auto;
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			gap: 8dp;
-			padding: 6dp 8dp 6dp 12dp;
 			white-space: nowrap;
+			transition: opacity display 0.12s quadratic-out;
+		}
+
+		.bar-row.bottom .bar-ask {
+			top: 0%;
+			margin-top: -68dp;
 		}
 
 		.bar-question {
-			margin-right: 4dp;
+			padding: 0dp 13dp 2dp 20dp;
+			font-size: 21dp;
+			color: #C3CACF;
 		}
 
 		.bar.passive {
@@ -278,89 +296,29 @@
 			pointer-events: none;
 		}
 
-		/* a disabled button's own opacity stands in for the bar's or the
-		   panel's (RmlUi hands opacity down instead of multiplying it), so
-		   it fades out with them by itself. */
-		.bar .button.disabled,
-		.options .button.disabled {
-			transition: opacity 0.12s quadratic-out;
-		}
-
-		.bar.passive .button.disabled,
-		.options.hidden .button.disabled {
-			opacity: 0;
-		}
-
-		.bar-gap {
-			width: 1dp;
-			height: 26dp;
-			background-color: #FFFFFF1F;
-		}
-
-		/* the layout picker is the theme's segmented control, the
-		   bar's height. the dot marks the layout the mode uses now. it shows by its colour,
-		   not opacity: RmlUi hands opacity down instead of multiplying it, so
-		   a dot with its own would stay when the bar fades.
-
-		   Edit all layouts: the other layouts an edit lands in are
-		   lit too, fainter than the one edited. */
-		.segmented.compact .segment.affected {
-			background-color: #ECEDEF2E;
-			color: #ECEDEF;
-		}
-
-		/* the switch itself, lit in the accent while on. */
-		.button.compact.all-on {
-			border-color: #5B9DFF;
-			background-color: #5B9DFF2E;
-		}
-
-		.in-use {
-			display: inline-block;
-			width: 6dp;
-			height: 6dp;
-			margin-left: 6dp;
-			margin-bottom: 2dp;
-			border-radius: 3dp;
-			background-color: #5B9DFF00;
-			transition: background-color 0.12s quadratic-out;
-		}
-
-		.in-use.on {
-			background-color: #5B9DFF;
-		}
-
-		.hint .in-use {
-			margin-left: 0dp;
-			margin-right: 6dp;
-		}
-
-		/* while the bar is hidden: how to bring it back, in the corner on
-		   the bar's edge. it fades in and out and slides with the bar. */
+		/* while the bar is hidden: how to bring it back, where its keys
+		   were. it fades in and out and slides with the bar. */
 		.hint-track {
 			position: absolute;
 			z-index: 1;
-			left: 0dp;
-			right: 6dp;
-			top: 6dp;
-			bottom: 6dp;
+			left: 48dp;
+			right: 48dp;
+			top: 12dp;
+			bottom: 12dp;
 			pointer-events: none;
 		}
 
 		.bar-hint {
 			position: absolute;
-			right: 0dp;
+			left: 0dp;
 			top: 0%;
 			transform: translateY(0%);
-			padding: 4dp 8dp;
-			border-radius: 8dp;
-			background-color: #0E0F11B8;
 			opacity: 0;
 			transition: top transform opacity 0.12s quadratic-out;
 		}
 
 		.bar-hint.on {
-			opacity: 0.8;
+			opacity: 1;
 		}
 
 		.bar-hint.bottom {
@@ -372,17 +330,23 @@
 		   when the selected element is in the right half, sliding between
 		   them like the bar does between the top and the bottom. it fades
 		   in with a selection and out while dragging or with the bar. the
-		   track keeps clear of the bar and its tip at the top and the
-		   bottom (a wrapped bar's strip, editor_bar_strip, and the tip
-		   under it), so the panel never reaches either. */
+		   track keeps clear of the bar's strip (editor_bar_strip) at the top
+		   and the bottom, so the panel never reaches it. */
 		.options-track {
 			position: absolute;
 			z-index: 1;
-			left: 12dp;
-			right: 12dp;
-			top: 140dp;
-			bottom: 140dp;
+			left: 48dp;
+			right: 48dp;
+			top: 118dp;
+			bottom: 118dp;
 			pointer-events: none;
+		}
+
+		@media (max-width: 1580dp) {
+			.options-track {
+				top: 174dp;
+				bottom: 174dp;
+			}
 		}
 
 		/* the side moves by left and margin-left (the panel's width), never
@@ -394,8 +358,8 @@
 			top: 0dp;
 			bottom: 0dp;
 			left: 100%;
-			width: 384dp;
-			margin-left: -384dp;
+			width: 330dp;
+			margin-left: -330dp;
 			display: flex;
 			flex-direction: column;
 			justify-content: center;
@@ -407,10 +371,8 @@
 			margin-left: 0dp;
 		}
 
-		/* wide enough for the longest label beside the widest control (a
-		   three-way choice, a number with its steps) at the Settings rows'
-		   sizes (the theme's .panel-option); a row that still
-		   doesn't fit puts its control under its label. */
+		/* a row whose control doesn't fit beside its label puts it under it
+		   (the theme's .panel-option). */
 		.options {
 			pointer-events: auto;
 			display: flex;
@@ -418,8 +380,42 @@
 			flex: 0 1 auto;
 			min-height: 0dp;
 			max-height: 100%;
-			width: 384dp;
-			padding: 16dp 16dp 12dp 16dp;
+			width: 330dp;
+			padding: 15dp 22dp 18dp 22dp;
+		}
+
+		.panel-title {
+			white-space: nowrap;
+			font-size: 29dp;
+			line-height: 34dp;
+			font-weight: 600;
+		}
+
+		/* the element's name and its place, on two lines when they need
+		   them. */
+		.options-head {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 0dp 12dp;
+		}
+
+		.options-detail {
+			white-space: nowrap;
+			font-size: 19dp;
+			line-height: 24dp;
+			color: #9AA4AB;
+		}
+
+		/* the selected element's own actions, under its name. */
+		.options-actions {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			margin-top: 8dp;
 		}
 
 		/* the options under the element's name and actions, which stay:
@@ -430,8 +426,8 @@
 			flex: 0 1 auto;
 			min-height: 0dp;
 			overflow-y: auto;
-			margin-right: -12dp;
-			padding-right: 12dp;
+			margin-right: -16dp;
+			padding-right: 16dp;
 		}
 
 		/* a focused option scrolls into view whole, with its group's
@@ -441,43 +437,19 @@
 			position: absolute;
 		}
 
-		.options-detail {
-			display: block;
-			margin-top: 2dp;
-		}
-
-		/* the selected element's own actions, under its name. the
-		   head ends in a line, as a Settings page's heading does; the rows
-		   under it are the theme's .panel-option. */
-		.options-actions {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 8dp;
-			margin-top: 12dp;
-			padding-bottom: 14dp;
-			border-bottom: 1dp #FFFFFF1F;
-		}
-
-		/* the options panel on the left moves past the open picker,
-		   so both stay usable side by side. */
-		.options-row.left.past-picker {
-			margin-left: 332dp;
-		}
-
-		/* the element picker: at the left edge's middle, a panel like the
-		   options one, which moves past it. the list is a window of
-		   ten rows of one height, so the panel keeps its size as the search
-		   and the scroll change what it shows. the track centres it by its
-		   flex, not a translate: half its height in a translate could be
+		/* the element picker: right of where the options panel goes when it
+		   is on the left, so both stay usable side by side. the list is a
+		   window of rows of one height, so the panel keeps its size as the
+		   search and the scroll change what it shows. the track centres it by
+		   its flex, not a translate: half its height in a translate could be
 		   half a pixel, which blurred its text and its toggles' edges. */
 		.picker-track {
 			position: absolute;
 			z-index: 1;
-			left: 12dp;
+			left: 396dp;
 			top: 0dp;
 			bottom: 0dp;
-			width: 320dp;
+			width: 360dp;
 			display: flex;
 			flex-direction: column;
 			justify-content: center;
@@ -486,8 +458,8 @@
 
 		.picker {
 			pointer-events: auto;
-			width: 320dp;
-			padding: 16dp;
+			width: 360dp;
+			padding: 15dp 22dp 18dp 22dp;
 		}
 
 		.picker-head {
@@ -495,65 +467,84 @@
 			flex-direction: row;
 			align-items: center;
 			justify-content: space-between;
-			gap: 8dp;
-			margin-bottom: 10dp;
 		}
 
-		.picker-title {
-			display: flex;
-			flex-direction: column;
-			gap: 2dp;
+		.picker-scope {
+			font-size: 19dp;
+			color: #9AA4AB;
 		}
 
-		.picker .text-field {
+		.picker-search {
+			position: relative;
+			margin: 6dp 0dp 6dp 0dp;
+		}
+
+		.picker-search .text-field {
 			display: block;
 			width: 100%;
-			margin-bottom: 8dp;
+			height: 40dp;
+			padding: 0dp 28dp 2dp 0dp;
+			background-color: transparent;
+			border-bottom: 1dp #FFFFFF57;
+			font-size: 21dp;
 		}
 
+		.picker-search .text-field:focus {
+			border-bottom-color: #F2F4F5;
+		}
+
+		.picker-search img {
+			position: absolute;
+			right: 0dp;
+			top: 11dp;
+			width: 17dp;
+			height: 17dp;
+			image-color: #C3CACF;
+			pointer-events: none;
+		}
+
+		/* thirteen rows of 37dp (ElementPicker::shown_rows). */
 		.picker-list {
 			position: relative;
-			height: 360dp;
-		}
-
-		.picker-row {
-			display: block;
-			height: 36dp;
-			margin-right: 12dp;
+			height: 481dp;
 		}
 
 		.picker-heading {
 			display: flex;
 			flex-direction: row;
-			align-items: flex-end;
+			align-items: center;
 			justify-content: space-between;
-			height: 36dp;
-			padding: 0dp 0dp 6dp 0dp;
-			border-bottom: 1dp #FFFFFF1F;
-			box-sizing: border-box;
+			height: 37dp;
+			font-size: 21dp;
+			font-weight: 600;
 		}
 
-		/* the hover fill keeps the theme's row inset: 10dp clear of
-		   the label and the toggle, the margin giving back what the padding
-		   adds, so neither moves. */
+		.picker-count {
+			font-size: 19dp;
+			font-weight: 500;
+			color: #9AA4AB;
+		}
+
+		/* the hover fill reaches the panel's edges. */
 		.picker .setting {
-			height: 36dp;
+			height: 37dp;
+			min-height: 0dp;
 			gap: 12dp;
-			margin: 0dp -6dp;
-			padding: 0dp 10dp;
-			border-radius: 6dp;
+			margin: 0dp -22dp;
+			padding: 0dp 22dp;
 			transition: background-color 0.12s quadratic-out;
 		}
 
 		.picker .setting:hover {
-			background-color: #FFFFFF0A;
+			background-color: #FFFFFF14;
 		}
 
 		.picker-label {
-			font-size: 13dp;
-			color: #C9CDD3;
+			font-size: 21dp;
+			color: #C3CACF;
 			white-space: nowrap;
 			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 
 		.picker .empty-state {
@@ -561,6 +552,13 @@
 			left: 0dp;
 			right: 0dp;
 			top: 0dp;
+			padding: 8dp 0dp;
+		}
+
+		.picker .dropdown-track {
+			top: 0dp;
+			bottom: 0dp;
+			right: -13dp;
 		}
 	</style>
 </head>
@@ -580,57 +578,52 @@
 	</div>
 
 	<div class="bar-track">
-		<div class="bar-row" data-class-bottom="bar_bottom"><div class="bar tool-panel" data-class-passive="bar_passive">
-			<div class="bar-part">
-				<div class="segmented compact">
-					<div class="segment" data-class-selected="layout == 0" data-class-affected="all_layouts &amp;&amp; layout != 0" data-event-click="pick_layout(0)">Challenge mode<span class="in-use" data-class-on="active_layout == 0"/></div>
-					<div class="segment" data-class-selected="layout == 1" data-class-affected="all_layouts &amp;&amp; layout != 1" data-event-click="pick_layout(1)">Full game<span class="in-use" data-class-on="active_layout == 1"/></div>
-					<div class="segment" data-class-selected="layout == 2" data-class-affected="all_layouts &amp;&amp; layout != 2" data-event-click="pick_layout(2)">Practice<span class="in-use" data-class-on="active_layout == 2"/></div>
+		<div class="bar-row" data-class-bottom="bar_bottom">
+			<div class="bar tool-panel" data-class-passive="bar_passive">
+				<div class="bar-part">
+					<div class="bar-action filled layout" data-class-selected="layout == 0" data-class-affected="all_layouts &amp;&amp; layout != 0" data-event-click="pick_layout(0)"><span>Challenge mode</span><span class="in-use swap" data-class-hidden="active_layout != 0"/></div>
+					<div class="bar-action filled layout" data-class-selected="layout == 1" data-class-affected="all_layouts &amp;&amp; layout != 1" data-event-click="pick_layout(1)"><span>Full game</span><span class="in-use swap" data-class-hidden="active_layout != 1"/></div>
+					<div class="bar-action filled layout" data-class-selected="layout == 2" data-class-affected="all_layouts &amp;&amp; layout != 2" data-event-click="pick_layout(2)"><span>Practice</span><span class="in-use swap" data-class-hidden="active_layout != 2"/></div>
+					<div class="bar-action filled" style="margin-left: 14dp;" data-event-click="toggle_all_layouts()"><div class="toggle" data-class-on="all_layouts"><div class="toggle-knob"/></div><span>Edit all layouts</span></div>
+					<div class="bar-action filled" data-event-click="reset_all()"><span class="swap" data-class-hidden="all_layouts">Reset layout</span><span class="swap" data-class-hidden="!all_layouts">Reset all layouts</span></div>
+					<div class="bar-action filled" data-event-click="copy_to_all()"><span>Copy to all layouts</span></div>
 				</div>
-				<div class="button small compact" data-class-all-on="all_layouts" data-event-click="toggle_all_layouts()">Edit all layouts</div>
-				<div class="button small compact" data-event-click="reset_all()"><span class="swap" data-class-hidden="all_layouts">Reset layout</span><span class="swap" data-class-hidden="!all_layouts">Reset all layouts</span></div>
-				<div class="button small compact" data-event-click="copy_to_all()">Copy to all layouts</div>
+				<div class="bar-part right">
+					<div class="bar-action filled" data-class-selected="picker_shown" data-event-click="picker()"><span>Add element</span></div>
+					<div class="bar-action filled" data-class-selected="share_mode != 0" data-event-click="share('toggle')"><span>Share</span></div>
+					<div class="bar-action filled" data-class-disabled="!can_undo || share_mode != 0" data-event-click="undo()"><span>Undo</span><span class="kbd">Ctrl+Z</span></div>
+					<div class="bar-action filled" data-event-click="toggle_bar()"><span>Hide</span><span class="kbd">H</span></div>
+					<div class="bar-action filled" data-event-click="cancel()"><span>Cancel</span><span class="kbd">Esc</span></div>
+					<div class="bar-action filled main" style="margin-left: 8dp;" data-event-click="done()"><span>Done</span><span class="kbd on-accent">Enter</span></div>
+				</div>
 			</div>
-			<div class="bar-gap bar-join"/>
-			<div class="bar-part">
-				<div class="button small compact" data-class-selected="picker_shown" data-event-click="picker()">Add element</div>
-				<div class="button small compact" data-class-selected="share_mode != 0" data-event-click="share('toggle')">Share</div>
-				<div class="bar-gap"/>
-				<div class="button small compact" data-class-disabled="!can_undo || share_mode != 0" data-event-click="undo()">Undo</div>
-				<div class="button small compact" data-event-click="toggle_bar()"><span class="kbd">H</span>Hide</div>
-				<div class="button small compact" data-event-click="cancel()">Cancel</div>
-				<div class="button small compact primary" data-event-click="done()">Done</div>
+			<div class="tips reveal" data-class-hidden="bar_passive">
+				<span class="hint"><span class="kbd">Tab</span><span>next element</span></span>
+				<span class="hint"><span class="kbd">Arrows</span><span>nudge</span></span>
+				<span class="hint"><span class="kbd">Alt</span><span>no snapping</span></span>
+				<span class="hint"><span class="in-use"/><span>in use now</span></span>
 			</div>
-		</div><div class="bar-tip-row reveal" data-class-hidden="bar_passive || asking"><div class="bar-tip">
-			<span class="hint"><span class="kbd">Tab</span>Next</span>
-			<span class="hint"><span class="kbd">←↑↓→</span>Nudge</span>
-			<span class="hint"><span class="kbd">Alt</span>No snapping</span>
-			<span class="hint"><span class="kbd">Ctrl+Z</span>Undo</span>
-			<span class="hint"><span class="kbd">Enter</span>Done</span>
-			<span class="hint"><span class="kbd">Esc</span>Cancel</span>
-			<span class="hint"><span class="in-use on"/>In use now</span>
-		</div></div><div class="bar-tip-row ask"><div class="bar-ask tool-panel reveal" data-class-hidden="bar_passive || !asking">
-			<span class="bar-question body-s text">Save your changes before you close the editor?</span>
-			<div class="button small compact primary" data-event-click="done()"><span class="kbd on-accent">Enter</span>Save and close</div>
-			<div class="button small compact" data-event-click="discard()">Discard</div>
-			<div class="button small compact" data-event-click="back()"><span class="kbd">Esc</span>Keep editing</div>
-		</div></div></div>
+			<div class="bar-ask tool-panel reveal" data-class-hidden="bar_passive || !asking">
+				<span class="bar-question">Save your changes before you close the editor?</span>
+				<div class="bar-action filled" data-event-click="back()"><span>Keep editing</span><span class="kbd">Esc</span></div>
+				<div class="bar-action filled" data-event-click="discard()"><span>Discard</span></div>
+				<div class="bar-action filled main" style="margin-left: 8dp;" data-event-click="done()"><span>Save and close</span><span class="kbd on-accent">Enter</span></div>
+			</div>
+		</div>
 	</div>
-	<div class="hint-track"><div class="bar-hint hint" data-class-on="bar_hidden" data-class-bottom="bar_bottom"><span class="kbd">H</span>Show the bar</div></div>
+	<div class="hint-track"><div class="bar-hint hint" data-class-on="bar_hidden" data-class-bottom="bar_bottom"><span class="kbd">H</span><span>Show the bar</span></div></div>
 
 	<div class="picker-track">
 		<div class="picker tool-panel reveal" data-class-hidden="!picker_shown" data-event-mousescroll="picker_scroll(ev.wheel_delta_y)">
 			<div class="picker-head">
-				<div class="picker-title">
-					<span class="title-s">Add element</span>
-					<span class="mono caption text-4">{{ picker_total }} on<span class="swap" data-class-hidden="!all_layouts"> in all layouts</span></span>
-				</div>
-				<div class="button small" data-event-click="picker('close')">Close<span class="kbd">Esc</span></div>
+				<span class="panel-title">Add element</span>
+				<div class="bar-action" data-event-click="picker('close')"><span>Close</span><span class="kbd">Esc</span></div>
 			</div>
-			<input type="text" find-field="" class="text-field" placeholder="Search elements" data-attr-value="picker_query" data-event-change="picker_search(ev.value)" data-event-focus="picker_searching(1)" data-event-blur="picker_searching(0)"/>
+			<span class="picker-scope swap" data-class-hidden="!all_layouts">In all layouts</span>
+			<div class="picker-search"><input type="text" find-field="" class="text-field" placeholder="Search elements" data-attr-value="picker_query" data-event-change="picker_search(ev.value)" data-event-focus="picker_searching(1)" data-event-blur="picker_searching(0)"/><img src="../../theme/icons/search.tga"/></div>
 			<div class="picker-list">
-				<div class="picker-row" data-for="row : picker_rows">
-					<div class="picker-heading" data-if="row.heading"><span class="eyebrow">{{ row.label }}</span><span class="mono caption text-5">{{ row.count }}</span></div>
+				<div data-for="row : picker_rows">
+					<div class="picker-heading" data-if="row.heading"><span>{{ row.label }}</span><span class="picker-count">{{ row.count }} on</span></div>
 					<div class="setting" data-if="!row.heading" data-event-click="picker_toggle(row.element)"><span class="picker-label">{{ row.label }}</span><div class="toggle" data-class-on="row.on"><div class="toggle-knob"/></div></div>
 				</div>
 				<div class="empty-state swap" data-class-hidden="!picker_empty">No element matches. Try another search.</div>
@@ -640,19 +633,18 @@
 	</div>
 
 	<div class="options-track">
-		<div class="options-row" data-class-left="options_left" data-class-past-picker="picker_shown"><page-turn class="options tool-panel glide reveal" data-attr-page="selected_label" data-class-hidden="!options_shown">
-			<span class="title-s">{{ selected_label }}</span>
-			<span class="mono caption text-3 options-detail">{{ selected_detail }}</span>
+		<div class="options-row" data-class-left="options_left"><page-turn class="options tool-panel glide reveal" data-attr-page="selected_label" data-class-hidden="!options_shown">
+			<div class="options-head"><span class="panel-title">{{ selected_label }}</span><span class="options-detail">{{ selected_detail }}</span></div>
 			<div class="options-actions">
-				<div class="button small compact" data-event-click="reset()"><span class="kbd">R</span>Reset</div>
-				<div class="button small compact swap" data-class-hidden="all_layouts" data-event-click="apply_all()">Copy to all</div>
-				<div class="button small compact" data-event-click="remove()"><span class="kbd">Del</span>Remove</div>
+				<div class="bar-action" data-event-click="reset()"><span>Reset</span><span class="kbd">R</span></div>
+				<div class="bar-action" data-event-click="remove()"><span>Remove</span><span class="kbd">Del</span></div>
+				<div class="bar-action swap" data-class-hidden="all_layouts" data-event-click="apply_all()"><span>Copy to all</span></div>
 			</div>
 			<div class="options-scroll">
 			<div><keep-in-view data-attr-on="options_serial"/></div>
 			<div data-for="option : options">
 				<keep-in-view data-attrif-on="option.focused"/>
-				<span class="eyebrow panel-option-heading" data-if="option.heading != ''">{{ option.heading }}</span>
+				<span class="panel-option-heading" data-if="option.heading != ''">{{ option.heading }}</span>
 				<div class="panel-option" number-row="" data-event-mousedown="option_focus(option.index)">
 					<span class="panel-option-label">{{ option.label }}</span>
 					<div class="toggle" data-if="option.type == 0" data-class-on="option.on" data-event-click="option_step(option.index, 1)"><div class="toggle-knob"/></div>

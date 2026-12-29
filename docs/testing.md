@@ -54,8 +54,8 @@ run's folder (`scripts/install.ps1`) and started without `-p2sr_data`, so the cl
 default user data folder. The game alone gets `APPDATA` (`XDG_DATA_HOME` on Linux) pointing at the
 run's folder, so that default is `<run folder>/P2SR Client` (`p2sr-client` on Linux), laid out like
 the player's own. `tests/game/history.ps1` uses it to check the run history across a restart (#354).
-`tests/game/newer_dxvk.ps1` uses it to check which `dxvk_d3d9.dll` the game loads with *Newer DXVK*
-on and off, and that nothing in the game's `bin/` changes (#383).
+`tests/game/bundled_dxvk.ps1` uses it to check that the game draws through the client's DXVK, or
+through its own when that is missing, and that nothing in the game's `bin/` changes (#383).
 With `-Build` set to an extracted release package (docs/releasing.md), it installs and boots the
 package the way a tester would.
 
@@ -88,7 +88,8 @@ package the way a tester would.
    - **Linux:** the game runs under `gamescope --backend headless`, or `xvfb-run` when gamescope
      isn't installed, with no sound (`-nosound`, and SDL's dummy audio driver with `-Mixer`). Nothing appears on
      the player's screen. Both end with the game they started, so `tests/game/game_restart.ps1`,
-     whose game starts itself again, brings an `Xvfb` of its own (`Start-HiddenDisplay`). The
+     whose game starts itself again, brings an `Xvfb` of its own (`Start-HiddenDisplay`), with
+     `picom` or `xcompmgr` on it for the startup film when the build has one. The
      game's profile is its own too (#868), made by `New-LinuxTestProfile` in
      `scripts/lib/game_process.ps1` under `/tmp/p2sr-test` like the Windows one: a `gameinfo.txt`
      that mounts the install's folders by absolute path, its own `cfg/` and hard links to the
@@ -194,7 +195,8 @@ commands help scripts that show the client in use (the showcase's in-game footag
   console), `glide handle <name> <dx> <dy> [ms]`
   (the trigger editor's handle of the selected zone: right, left, front, back, top, bottom,
   centre), `press`, `release`, `click` (`right`/`middle` too), `wait <ms>`, `key <name>
-  [shift|ctrl|alt]`, `type <text>` and `hide`. Wait in the script (`p2sr_wait_seconds`) for the
+  [shift|ctrl|alt]`, `type <text>`, `hide` and `rate <moves a second>` (glides then send as many moves
+  as such a mouse, instead of one a frame). Wait in the script (`p2sr_wait_seconds`) for the
   steps to play.
 - `p2sr_test_record <name> [fps] [seconds]` (and `p2sr_test_record stop`) records the game as
   the player sees it into `logs/<name>_<n>.qoi` without throttling it, unlike

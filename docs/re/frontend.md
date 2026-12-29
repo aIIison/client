@@ -41,7 +41,10 @@ inferred and say so below.
   retried about once a second until both exist), then hides them with
   `IPanel::SetVisible( false )` while no map is loaded or loading. It checks `IsVisible` every
   frame and hides them again if the stock code shows them. When a map runs it shows them
-  again, so the pause menu works. A load is decided when it starts, through the load hooks
+  again, so the stock pause menu works. With the game's UI up and no window open they still draw
+  the game's logo (seen in a hidden run on 2026-12-28), so they are hidden behind the client's
+  pause menu and the screens opened from it too: `PauseTakeover` says when the UI came up without
+  the stock menu. A load is decided when it starts, through the load hooks
   (below). When the client's loading screen covers the load the panels are left as they are
   until it closes: it draws over everything, and hiding them at the start of a load in a map
   stalled the game in that load's first repaint, with DXVK waiting on the GPU (seen in three
@@ -411,7 +414,10 @@ logged in the running game.
   pops).
 - **Confidence:** observed on Windows and on Linux (statically).
 - **Status:** Windows verified statically; not yet seen in the game (the maintainer checks by
-  hand, #177). Linux verified statically (#179); not run in the game there.
+  hand, #177). Linux's stack slots were verified statically (#179). In the Linux game,
+  `tests/game/menu_cursor.ps1` confirmed that SDL showed the cursor and released the mouse in
+  the main menu, pause menu and trigger editor, then hid it and held the mouse in the level
+  (#2010, #2013). The stack alone cannot change SDL's cursor, as described above.
 - **Risks:** a game update that reorders `IInputStackSystem`, or a context the game pushes
   after start-up (it would sit above ours and win while enabled). Without the interface the
   cursor stays the game's and `p2sr_status` says why; it never crashes the game.

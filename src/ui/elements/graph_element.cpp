@@ -7,13 +7,9 @@
 
 namespace p2sr {
 	namespace {
-		// the line's width and its soft edge, in dp, and how strong the fill
-		// (at the graph's top, fading evenly to nothing at the bottom) and
-		// the middle guide are.
+		// the line's width and its soft edge, in dp.
 		constexpr float line_width{ 1.5f };
 		constexpr float edge_width{ 0.75f };
-		constexpr float fill_alpha{ 0.4f };
-		constexpr float guide_alpha{ 0.18f };
 
 		// a join's offset may grow this much past half the line's width.
 		constexpr float miter_limit{ 3.0f };
@@ -60,41 +56,6 @@ namespace p2sr {
 			}
 		};
 
-		// the guide across the middle: one pixel, on a whole pixel.
-		void add_guide( Rml::Mesh& mesh, const plot_t& plot ) {
-			const float                     middle = std::floor( plot.m_size.y * 0.5f );
-			const Rml::ColourbPremultiplied guide  = plot.m_colour.ToPremultiplied( plot.m_opacity * guide_alpha );
-			const int                       first  = static_cast< int >( mesh.vertices.size( ) );
-			add_vertex( mesh, { 0.0f, middle }, guide );
-			add_vertex( mesh, { plot.m_size.x, middle }, guide );
-			add_vertex( mesh, { 0.0f, middle + 1.0f }, guide );
-			add_vertex( mesh, { plot.m_size.x, middle + 1.0f }, guide );
-			add_quad( mesh, first, first + 1, first + 2, first + 3 );
-		}
-
-		// the fill under a run of points, down to the bottom. its strength goes
-		// with the height alone, the same in every column, so a spike leaves no
-		// streak in it.
-		void add_fill( Rml::Mesh& mesh, const plot_t& plot, std::size_t start, std::size_t end ) {
-			const float                     bottom = plot.m_size.y;
-			const Rml::ColourbPremultiplied none   = plot.m_colour.ToPremultiplied( 0.0f );
-			const int                       first  = static_cast< int >( mesh.vertices.size( ) );
-
-			for( std::size_t index = start; index < end; ++index ) {
-				// a column: the line, stronger the higher it is, down to nothing at the bottom.
-				const Rml::Vector2f at       = plot.point( index );
-				const float         strength = std::clamp( 1.0f - at.y / bottom, 0.0f, 1.0f );
-				add_vertex( mesh, at, plot.m_colour.ToPremultiplied( plot.m_opacity * fill_alpha * strength ) );
-				add_vertex( mesh, { at.x, bottom }, none );
-
-				// joined to the column before it.
-				if( index > start ) {
-					const int vertex = first + static_cast< int >( ( index - start ) * 2 );
-					add_quad( mesh, vertex - 2, vertex, vertex - 1, vertex + 1 );
-				}
-			}
-		}
-
 		// the line through a run of points, its two soft edges fading out.
 		void add_line( Rml::Mesh& mesh, const plot_t& plot, std::size_t start, std::size_t end ) {
 			const Rml::ColourbPremultiplied line  = plot.m_colour.ToPremultiplied( plot.m_opacity );
@@ -131,7 +92,7 @@ namespace p2sr {
 			}
 		}
 
-		// the fill and the line of every run of points; a point alone draws nothing.
+		// the line of every run of points; a point alone draws nothing.
 		void add_runs( Rml::Mesh& mesh, const plot_t& plot ) {
 			std::size_t start = 0;
 			while( start < plot.count( ) ) {
@@ -144,10 +105,8 @@ namespace p2sr {
 					++end;
 
 				// a line needs two points.
-				if( end - start >= 2 ) {
-					add_fill( mesh, plot, start, end );
+				if( end - start >= 2 )
 					add_line( mesh, plot, start, end );
-				}
 
 				start = end;
 			}
@@ -199,8 +158,7 @@ namespace p2sr {
 				return &attribute->GetReference< Rml::String >( );
 			}
 
-			// the guide, the fill and the line, into the mesh the last build
-			// used (its storage is kept).
+			// the line, into the mesh the last build used (its storage is kept).
 			void build( ) {
 				m_dirty = false;
 
@@ -225,7 +183,6 @@ namespace p2sr {
 				if( plot.m_size.x <= 0.0f || plot.m_size.y <= 0.0f )
 					return;
 
-				add_guide( mesh, plot );
 				add_runs( mesh, plot );
 
 				m_geometry = render->MakeGeometry( std::move( mesh ) );

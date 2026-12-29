@@ -1,6 +1,7 @@
 #pragma once
 
 #include "callback.h"
+#include "menus/chamber_backdrop.h"
 #include "elements/colour_picker.h"
 #include "config.h"
 #include "elements/dropdown.h"
@@ -47,6 +48,9 @@ namespace p2sr::settings {
 		static constexpr const char* screen_id = "settings";
 		static constexpr const char* document  = "screens/settings/settings.rml";
 
+		// what stands around every page's rows: the picture behind them, the version and the picked row's help.
+		static constexpr const char* frame_model_name = "settings_frame";
+
 		// the Session settings panel's screen (session_panel.h), which shows
 		// its rows as a page with its own document does (show_page_rows with session_page_id).
 		static constexpr const char* session_screen_id = "session";
@@ -69,6 +73,13 @@ namespace p2sr::settings {
 
 		bool open( );
 		void close( );
+
+		const ChamberBackdrop& backdrop( ) const noexcept {
+			return m_backdrop;
+		}
+
+		// the client's version, in every page's header.
+		void set_version( const char* version );
 
 		// closes whatever a row opened over the rows: a dropdown, the colour
 		// picker, a row's menu, the value bar and the place editor. A page
@@ -180,6 +191,9 @@ namespace p2sr::settings {
 		// place, narrowed by the field's text; off goes back to the search
 		// alone. Ending the search ends it too.
 		void set_by_place( bool on );
+		bool by_place( ) const noexcept {
+			return m_by_place;
+		}
 
 		// the page showing changes: a search there is over.
 		void end_search( );
@@ -236,8 +250,23 @@ namespace p2sr::settings {
 			return m_highlight;
 		}
 
-		// the keys go on from it: it becomes the keyboard's row.
+		// the keys go on from it: the row is picked already.
 		void take_highlight( );
+
+		// the picked row (a setting id): the one the keys work on, white, with what it does at the screen's side. -1
+		// for none.
+		std::int32_t picked( ) const noexcept {
+			return m_picked;
+		}
+
+		const char* about_text( ) const noexcept {
+			return m_about_text;
+		}
+
+		// what the key named beside it does on that row; "" for nothing.
+		const char* about_does( ) const noexcept {
+			return m_about_does;
+		}
 
 		// rows whose state the config doesn't hold (FeatureSettings): see
 		// SettingsModel::set_row_state. The pages with their own document too.
@@ -337,8 +366,8 @@ namespace p2sr::settings {
 			m_page_press_context = context;
 		}
 
-		// the pointer moves over a page's row (its document's row_hover) or presses one: the Session settings panel
-		// says what that row does.
+		// the pointer moves over a row (its document's row_hover) or presses one: that row is picked. the Session
+		// settings panel, while it hears of it here, only says what the row does.
 		void set_page_hover( page_row_fn_t hover, void* context ) noexcept {
 			m_page_hover         = hover;
 			m_page_hover_context = context;
@@ -493,6 +522,7 @@ namespace p2sr::settings {
 		Dropdown::source_t     dropdown_source( );
 		ColourPicker::source_t colour_source( );
 		bool                   bind_model( );
+		bool                   bind_frame( );
 		void                   bind_popups( model_binder_t& bind );
 		void                   bind_row_events( model_binder_t& bind );
 		void                   bind_capture_events( model_binder_t& bind );
@@ -536,6 +566,9 @@ namespace p2sr::settings {
 		void publish( );
 		void publish_when_installed( );
 		void publish_page_rows( );
+		void publish_picked( SettingsModel& model );
+		void publish_hints( const row_t* row );
+		void publish_frame( );
 		void publish_bars( );
 		void dirty( const char* name );
 
@@ -550,6 +583,11 @@ namespace p2sr::settings {
 		// the list's model, or a page's own rows' while that page shows.
 		SettingsModel& shown_model( ) noexcept;
 		bool           page_shown( ) const;
+
+		// opens the list's document; whether one of Settings' pages shows, and the picture behind them as they open.
+		bool open_list( );
+		bool open_somewhere( ) const;
+		void show_picture( );
 
 		// what takes a key before the rows: a video mode on trial, and what is open over them. close_innermost is
 		// Escape's: false when nothing is.
@@ -602,6 +640,7 @@ namespace p2sr::settings {
 		Config&       m_config;
 		Ui&           m_ui;
 		ui_model_t    m_handle{ invalid_model };
+		ui_model_t    m_frame{ invalid_model };  // around the rows: the picture, the version and the picked row's words
 		bool          m_listening{ };
 		bool          m_stale{ };  // a setting or a game's value changed while Settings was closed
 		setting_id_t  m_interface_scale{ invalid_setting };
@@ -615,6 +654,9 @@ namespace p2sr::settings {
 		void*         m_page_press_context{ };
 		page_row_fn_t m_page_hover{ };
 		void*         m_page_hover_context{ };
+
+		// the picture behind the pages, kept from page to page.
+		ChamberBackdrop m_backdrop;
 
 		// what a row opens.
 		Dropdown     m_dropdown;
@@ -638,6 +680,16 @@ namespace p2sr::settings {
 		bool         m_capturing{ };
 		std::int32_t m_highlight{ -1 };
 		std::int32_t m_field_key{ -1 };  // the key a text field had, on its way to key( )
+
+		// bound: the picked row and what it does, and the client's version.
+		std::int32_t m_picked{ -1 };
+		char         m_about_label[ sizeof( row_t::m_label ) ]{ };
+		char         m_about_text[ sizeof( row_t::m_description ) ]{ };
+		char         m_about_key[ 8 ]{ };                                  // the key that changes it; empty for none
+		char         m_about_does[ sizeof( row_t::m_action_label0 ) ]{ };  // what that key does
+		bool         m_about_resets{ };
+		bool         m_about_menu{ };
+		char         m_version[ 48 ]{ };
 
 		// bound: the undo bar and a new video mode's trial. each flip starts its countdown over (a new animation name
 		// restarts it), once per new edit or mode (the serials).

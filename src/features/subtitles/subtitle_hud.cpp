@@ -16,7 +16,7 @@ namespace p2sr::subtitles {
 		constexpr float       sample_time{ 0.6f };
 
 		subtitle_t sample_subtitle( ) {
-			return { "", "#5B9DFF", { "Each", "word", "fills", "as", "it's", "said." } };
+			return { "", "#6DBEFF", { "Each", "word", "fills", "as", "it's", "said." } };
 		}
 	}
 

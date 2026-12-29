@@ -12,19 +12,30 @@
 	<!--
 		The Demos screen, bound to the 'demos' data model from
 		features/demos. selected is the demo's index in the screen's
-		copy of the store's demo index, which rows and the card share;
-		map_filter is -1 for every map, picked from a dropdown (map_rows has
-		its one row). sort is the column the rows are sorted by (sort_t, the
+		copy of the store's demo index, which rows and the panel share. The
+		map comes from a dropdown (map_rows has its one row). sort is the column the rows are sorted by (sort_t, the
 		heads' order) and descending its direction. confirm is the Delete
 		step: 0 none, 1 asking, 2 asking again for a personal best. in_run
 		says that the demo is one of a full game run's, which Delete removes
-		whole. The card's name field renames the file; rename_focus is F2
+		whole. The panel's name field renames the file; rename_focus is F2
 		putting the focus in it. The selected demo's map picture sits behind
 		it all (backdrop).
 	-->
 	<style>
+		/* the map to show the demos of. */
+		.map-choice {
+			margin-left: auto;
+			gap: 12dp;
+			font-size: 23dp;
+			color: #C3CACF;
+		}
+
 		.map-choice .dropdown {
-			width: 260dp;
+			width: 230dp;
+		}
+
+		.map-choice .dropdown-button {
+			font-size: 23dp;
 		}
 
 		/* a head sorts by its column; the arrow shows which and which way. */
@@ -33,11 +44,11 @@
 		}
 
 		.sort-head:hover {
-			color: #C9CDD3;
+			color: #DCE1E4;
 		}
 
 		.sort-head.sorted {
-			color: #ECEDEF;
+			color: #F2F4F5;
 		}
 
 		.sort-arrow {
@@ -45,7 +56,7 @@
 			width: 12dp;
 			height: 12dp;
 			margin: 0dp 4dp;
-			image-color: #5B9DFF;
+			image-color: #F2F4F5;
 			opacity: 0;
 			transition: opacity transform 0.12s quadratic-out;
 		}
@@ -75,20 +86,31 @@
 			text-align: right;
 		}
 
-		/* the cells; the head keeps the theme's header type. */
-		.table-row .col-category {
-			font-size: 13dp;
-			color: #B4B9C1;
-		}
-
+		.table-row .col-category,
 		.table-row .col-date,
 		.table-row .col-size {
-			font-size: 13dp;
-			color: #9BA1AB;
+			font-size: 20dp;
+			color: #C3CACF;
+			transition: color 0.12s quadratic-out;
 		}
 
-		.col-size.missing {
-			color: #FF9A4D;
+		.table-row .col-size.missing {
+			color: #FFA850;
+		}
+
+		.table-row.selected .col-category,
+		.table-row.selected .col-date,
+		.table-row.selected .col-size {
+			color: #0F1316B3;
+		}
+
+		.table-row.selected .col-size.missing {
+			color: #B4530A;
+		}
+
+		.table-row.selected .badge {
+			background-color: #0F131626;
+			color: #0F1316;
 		}
 
 		/* a workshop map's name can be a whole sentence: it is cut before the PB mark. */
@@ -114,29 +136,25 @@
 			margin-right: 12dp;
 		}
 
-		/* the shared detail panel's width (browser.rcss). */
-		.detail {
-			gap: 22dp;
-			margin-bottom: 20dp;
+		.detail .detail-body {
+			margin-top: 12dp;
+		}
+
+		.detail-body > * {
+			flex-shrink: 0;
 		}
 
 		.rename-row {
-			margin-top: 6dp;
-			gap: 8dp;
+			gap: 10dp;
 		}
 
 		.rename-field {
 			flex: 1 1 0dp;
 		}
 
-		.facts {
-			justify-content: space-between;
-		}
-
 		.verification {
-			gap: 12dp;
-			padding-top: 18dp;
-			border-top: 1dp #FFFFFF1F;
+			gap: 4dp;
+			padding-top: 10dp;
 		}
 
 		/* checking, or nothing to say: the theme's empty value colour. */
@@ -146,42 +164,26 @@
 		}
 
 		.verdict.empty {
-			color: #868C96;
+			color: #9AA4AB;
 		}
 
-		.actions {
-			margin-top: auto;
-			padding-top: 16dp;
-			border-top: 1dp #FFFFFF12;
-			gap: 10dp;
-		}
-
-		.actions .primary {
-			flex: 1 1 0dp;
-		}
-
-		/* a 4:3 window is 1200dp wide: the columns leave the names room, and
-		   the hints sit closer. */
+		/* a 4:3 window is 1200dp wide: the columns leave the names room. */
 		@media (max-aspect-ratio: 3/2) {
-			.col-size {
-				width: 72dp;
+			.main .col-size {
+				width: 70dp;
 			}
 
-			.col-category {
-				width: 104dp;
+			.main .col-category {
+				width: 112dp;
 			}
 
-			.col-date {
-				width: 140dp;
-				margin-left: 16dp;
+			.main .col-date {
+				width: 136dp;
+				margin-left: 14dp;
 			}
 
-			.footer .hints {
-				column-gap: 8dp;
-			}
-
-			.footer .wide-only {
-				display: none;
+			.map-choice .dropdown {
+				width: 180dp;
 			}
 		}
 	</style>
@@ -190,39 +192,35 @@
 	<div class="backdrop">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
-		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-right"/></div>
 	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
-			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
-			<div class="screen-heading">
-				<span class="screen-title">Demos</span>
-				<span class="screen-subtitle">{{ subtitle }}</span>
-			</div>
+			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
+			<span class="screen-title">Demos</span>
 		</div>
 		<div class="screen-actions">
-			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+			<div class="search-box">
+				<input type="text" find-field="" class="text-field search-field" placeholder="Search" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
+				<img class="search-icon" src="../../theme/icons/search.tga"/>
+				<span class="kbd">Ctrl+F</span>
+			</div>
+			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
 			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
 		</div>
 	</div>
 
-	<div class="row spread browser-tools screen-body">
-		<div class="row" style="gap: 14dp; align-items: center;">
-			<div class="search-box">
-				<input type="text" find-field="" class="text-field search-field" placeholder="Search demos" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
-				<img class="search-icon" src="../../theme/icons/search.tga"/>
+	<div class="row grow main screen-body stage">
+		<div class="column list tilt-list">
+			<div class="row browser-tools">
+				<div class="segment" data-class-selected="!pbs_only" data-event-click="pbs_only(0)">All demos</div>
+				<div class="segment" data-class-selected="pbs_only" data-event-click="pbs_only(1)">PBs only</div>
+				<span class="kbd">P</span>
+				<div class="row map-choice">
+					<span>Map</span><span class="kbd">M</span>
+					<div data-for="row : map_rows"><template src="p2sr-dropdown"/></div>
+				</div>
 			</div>
-			<span class="eyebrow" style="margin-left: 14dp;">Map</span>
-			<div class="map-choice" data-for="row : map_rows"><template src="p2sr-dropdown"/></div>
-		</div>
-		<div class="segmented">
-			<div class="segment" data-class-selected="!pbs_only" data-event-click="pbs_only(0)">All demos</div>
-			<div class="segment" data-class-selected="pbs_only" data-event-click="pbs_only(1)">PBs only</div>
-		</div>
-	</div>
-
-	<div class="row grow main screen-body">
-		<div class="column grow list">
 			<div class="table-head">
 				<span class="col-name sort-head" data-class-sorted="sort == 0" data-class-ascending="!descending" data-event-click="sort(0)">Map<img class="sort-arrow" src="../../theme/icons/chevron-down.tga"/></span>
 				<span class="col-category sort-head" data-class-sorted="sort == 1" data-class-ascending="!descending" data-event-click="sort(1)">Category<img class="sort-arrow" src="../../theme/icons/chevron-down.tga"/></span>
@@ -243,36 +241,36 @@
 			</page-turn>
 		</div>
 
-		<div class="card detail swap" data-class-hidden="selected &lt; 0">
-			<div class="column" style="gap: 4dp;">
-				<span class="eyebrow">{{ category }}</span>
-				<span class="card-title detail-name">{{ name }}<span class="badge accent pb-mark swap" data-class-hidden="!pb">PB</span></span>
+		<div class="detail tilt-panel swap" data-class-hidden="selected &lt; 0">
+			<span class="detail-name">{{ name }}</span>
+			<div class="detail-body">
 				<div class="row rename-row" number-row="">
 					<input type="text" class="text-field rename-field" placeholder="Name" data-attr-value="rename_name" data-attrif-disabled="missing" data-event-commit="rename(ev.value)" data-event-blur="rename_left()"/>
-					<span class="caption text-5 mono">.dem</span>
+					<span class="caption text-5">.dem</span><span class="kbd">F2</span>
 					<focus-field data-attrif-on="rename_focus"/>
 				</div>
-			</div>
 
-			<div class="row facts">
-				<div class="stat small"><div class="stat-label">Time</div><div class="stat-value">{{ time }}</div></div>
-				<div class="stat small"><div class="stat-label">Recorded (UTC)</div><div class="stat-value">{{ date }}</div></div>
-				<div class="stat small"><div class="stat-label">Size</div><div class="stat-value" data-class-behind="missing">{{ file_size }}</div></div>
-			</div>
+				<div class="pb-numbers">
+					<div class="stat large"><div class="stat-label">{{ category }}<span class="badge accent pb-mark swap" data-class-hidden="!pb">PB</span></div><div class="stat-value">{{ time }}</div></div>
+					<div class="row pb-board">
+						<div class="stat small"><div class="stat-label">Recorded (UTC)</div><div class="stat-value">{{ date }}</div></div>
+						<div class="stat small"><div class="stat-label">Size</div><div class="stat-value" data-class-behind="missing">{{ file_size }}</div></div>
+					</div>
+				</div>
 
-			<div class="column verification swap" data-class-hidden="missing">
-				<span class="eyebrow">Verification</span>
-				<div class="stat-line"><span>Signature</span><span class="body-s text verdict" data-class-ahead="stamp_signed == 3" data-class-behind="stamp_signed == 4" data-class-empty="stamp_signed == 0">{{ stamp_signature }}</span></div>
-				<div class="stat-line"><span>Plugins</span><span class="body-s text verdict" data-class-ahead="stamp_verdict == 2" data-class-behind="stamp_verdict == 3" data-class-empty="stamp_plugins == '—' || stamp_plugins == 'Checking…'">{{ stamp_plugins }}</span></div>
-				<div class="stat-line"><span>Client</span><span class="body-s text verdict" data-class-empty="stamp_client == '—' || stamp_client == 'Checking…'">{{ stamp_client }}</span></div>
-				<div class="stat-line"><span>Settings</span><span class="body-s text verdict" data-class-empty="stamp_settings == '—' || stamp_settings == 'Checking…'">{{ stamp_settings }}</span></div>
-				<div class="stat-line"><span>Game files</span><span class="body-s text verdict" data-class-empty="stamp_files == '—' || stamp_files == 'Checking…'">{{ stamp_files }}</span></div>
-				<div class="stat-line"><span>Timer</span><span class="body-s text verdict" data-class-empty="stamp_timer == '—' || stamp_timer == 'Checking…'">{{ stamp_timer }}</span></div>
-			</div>
+				<div class="column verification swap" data-class-hidden="missing">
+					<span class="session-line">Verification</span>
+					<div class="stat-line"><span>Signature</span><span class="body-s text verdict" data-class-ahead="stamp_signed == 3" data-class-behind="stamp_signed == 4" data-class-empty="stamp_signed == 0">{{ stamp_signature }}</span></div>
+					<div class="stat-line"><span>Plugins</span><span class="body-s text verdict" data-class-ahead="stamp_verdict == 2" data-class-behind="stamp_verdict == 3" data-class-empty="stamp_plugins == '—' || stamp_plugins == 'Checking…'">{{ stamp_plugins }}</span></div>
+					<div class="stat-line"><span>Client</span><span class="body-s text verdict" data-class-empty="stamp_client == '—' || stamp_client == 'Checking…'">{{ stamp_client }}</span></div>
+					<div class="stat-line"><span>Settings</span><span class="body-s text verdict" data-class-empty="stamp_settings == '—' || stamp_settings == 'Checking…'">{{ stamp_settings }}</span></div>
+					<div class="stat-line"><span>Game files</span><span class="body-s text verdict" data-class-empty="stamp_files == '—' || stamp_files == 'Checking…'">{{ stamp_files }}</span></div>
+					<div class="stat-line"><span>Timer</span><span class="body-s text verdict" data-class-empty="stamp_timer == '—' || stamp_timer == 'Checking…'">{{ stamp_timer }}</span></div>
+				</div>
 
-			<span class="note problem swap" data-class-hidden="!missing || in_run">The file isn't in the demos folder any more. Delete removes it from this list.</span>
-			<span class="note problem swap" data-class-hidden="!missing || !in_run">The file isn't in the demos folder any more. Delete removes the whole run.</span>
-			<span class="note swap" data-class-hidden="missing">You'll return here after playback.</span>
+				<span class="note problem swap" data-class-hidden="!missing || in_run">The file isn't in the demos folder any more. Delete removes it from this list.</span>
+				<span class="note problem swap" data-class-hidden="!missing || !in_run">The file isn't in the demos folder any more. Delete removes the whole run.</span>
+			</div>
 
 			<div class="column confirm swap" data-class-hidden="confirm == 0">
 				<span class="body-s text swap" data-class-hidden="confirm != 1 || in_run">Delete this demo? The file is removed for good.</span>
@@ -280,31 +278,29 @@
 				<span class="body-s text swap" data-class-hidden="confirm != 2 || in_run">This is a personal best demo. Delete it anyway?</span>
 				<span class="body-s text swap" data-class-hidden="confirm != 2 || !in_run">This is a personal best run. Delete its demos anyway?</span>
 				<div class="row" style="gap: 10dp;">
-					<div class="button primary" data-event-click="delete()"><span class="swap" data-class-hidden="confirm == 2">Delete</span><span class="swap" data-class-hidden="confirm != 2 || in_run">Delete PB demo</span><span class="swap" data-class-hidden="confirm != 2 || !in_run">Delete PB run</span><span class="kbd on-accent">Del</span></div>
 					<div class="button" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+					<div class="button primary" data-event-click="delete()"><span class="swap" data-class-hidden="confirm == 2">Delete</span><span class="swap" data-class-hidden="confirm != 2 || in_run">Delete PB demo</span><span class="swap" data-class-hidden="confirm != 2 || !in_run">Delete PB run</span><span class="kbd on-accent">Del</span></div>
 				</div>
 			</div>
 
-			<div class="row actions swap" data-class-hidden="confirm != 0">
-				<div class="button primary" data-class-disabled="missing" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
-				<div class="button swap" data-class-hidden="!can_open_folder" data-event-click="folder()">Open folder</div>
-				<div class="button" data-event-click="delete()">Delete</div>
+			<div class="column swap" data-class-hidden="confirm != 0">
+				<div class="button primary main-action" data-class-disabled="missing" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play</div>
+				<div class="row spread actions">
+					<div class="button plain" data-event-click="delete()"><span class="kbd">Del</span>Delete</div>
+					<div class="button plain swap" data-class-hidden="!can_open_folder" data-event-click="folder()"><span class="kbd">O</span>Open folder</div>
+				</div>
 			</div>
 		</div>
 	</div>
 
 	<div class="row spread footer screen-footer">
+		<span class="status">{{ subtitle }}</span>
 		<div class="hints">
-			<span class="hint"><span class="kbd">↑↓</span>Select</span>
-			<span class="hint"><span class="kbd">←→</span><span class="kbd">M</span>Map</span>
+			<span class="hint"><span class="kbd">↑↓</span>Demo</span>
+			<span class="hint"><span class="kbd">←→</span>Map</span>
 			<span class="hint"><span class="kbd">S</span>Sort</span>
-			<span class="hint wide-only"><span class="kbd">Shift+S</span>Reverse</span>
-			<span class="hint"><span class="kbd">P</span>PBs only</span>
-			<span class="hint"><span class="kbd">Ctrl+F</span>Search</span>
-			<span class="hint"><span class="kbd">F2</span>Rename</span>
+			<span class="hint"><span class="kbd">Shift+S</span>Reverse</span>
 			<span class="hint"><span class="kbd">Enter</span>Play</span>
-			<span class="hint"><span class="kbd">Del</span>Delete</span>
-			<span class="hint swap" data-class-hidden="!can_open_folder"><span class="kbd">O</span>Open folder</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 	</div>

@@ -113,6 +113,10 @@ namespace p2sr::settings {
 		const bool stale = m_stale;
 		refresh( );
 
+		// typing over the list of values by place searches every setting again.
+		if( *query )
+			m_by_place = false;
+
 		// every page in the navigation's order.
 		publish_navigation( );
 		std::array< search_page_t, 2 * layout_page_count + max_pages > pages{ };
@@ -151,9 +155,10 @@ namespace p2sr::settings {
 		}
 	}
 
+	// it lists all of them, until something is typed (set_query).
 	void SettingsScreen::set_by_place( bool on ) {
 		m_by_place = on;
-		set_query( m_search.query( ) );
+		set_query( "" );
 	}
 
 	void SettingsScreen::end_search( ) {
@@ -283,6 +288,7 @@ namespace p2sr::settings {
 			turn_page( m_handle );
 
 		m_highlight = static_cast< std::int32_t >( setting );
+		m_model.set_focus( setting, false );
 		publish( );
 
 		return true;

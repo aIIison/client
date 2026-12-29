@@ -1052,10 +1052,8 @@ Linux, 2 on Windows.
   (`FCVAR_REPLICATED | FCVAR_HIDDEN | FCVAR_DEVELOPMENTONLY`).
 - **Used by:** the guest reads challenge mode from the same cvar as the host
   (`EngineBridge::challenge_mode`); as a replicated cvar, the host's value is sent to the guest.
-- **Confidence:** inferred (from the flag and the client's replicated cvar handling above); not
-  seen on a guest. **Status:** unverified: needs a live online coop CM run.
-- **Risks:** if the guest's copy stayed `0`, its timer would never start and `cm_timer_stop`
-  would ignore the scoreboard; the human check in #103 shows it at once.
+- **Confidence:** seen on a guest: with two games on one computer the guest's challenge mode went on with the host's
+  chamber and off again with the plain map (`tests/game/coop_hud_modes_guest.cfg`, Windows).
 
 ### A guest's own player (#428)
 
@@ -1268,6 +1266,22 @@ before 0.1 s, as with nothing to clear the count can't show that the messages we
 nothing can answer it is the lobby's old times: 1 s for a stock partner or values that can't be
 read or don't change (a session that refuses stats), 12 s for a partner on the client. Restart
 then starts the course; a level end before that drops the start.
+
+### Whose progress a reset reaches (#2147)
+
+A player's hub showed one robot's levels empty and the other's complete. The reset itself reaches both: with two games on
+one computer (Windows, `tests/game/coop_reset_partner_host.cfg`) the host's `IsPlayerLevelComplete` went from true to false
+for both players, and the guest's game got a `write_stats` with 0 for all of its maps. The cause was around it:
+
+- **Alone it reaches only the host.** With nobody in the lobby it runs in a splitscreen game of its own. A partner who
+  joined later kept their progress, and Start looked at the host's mark alone, so it said nothing. Now Start asks while either
+  player isn't reset, and the partner's mark counts only for the partner who was there (by name).
+- **A guest confirmed without looking.** It answered the link's line whether or not its game had taken the values. Without a
+  match session, or with the session's cheat mark, the game refuses them ("Cheats and stats" above). Now it answers only when
+  `maps_complete` is 0; otherwise the host says that it couldn't confirm the partner's reset.
+
+A client that clears its own progress would go through the same refusal, so it would add nothing.
+**Not seen in a game:** a guest that takes the values and confirms, as that resets a real account.
 
 ### Coop dialogue flags (#1343)
 
@@ -1766,6 +1780,40 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
 - **Status:** verified static on both OSes. In a hidden split screen run on Windows
   (2026-12-03) both calls returned a channel, and it read ping, loss and choke 0, as a loopback
   does. Unverified between two machines. `p2sr_debug_coop` prints the numbers.
+
+## Connection warning (#2152)
+
+The two red lines at the top right, "WARNING:  Connection Problem" and "Auto-disconnect in %.1f seconds". The HUD's
+top right corner moves down while they show.
+
+- **Module:** `engine.dll`. No signature and no hook: one more slot of the net channel's vtable.
+
+  | What | Windows |
+  |---|---|
+  | The client's send step, which writes the lines | `0x100988b0` |
+  | `Con_NXPrintf`, a line at a row of the screen, for a time | `0x100c0ce0` |
+  | The console panel's painting of those lines | `0x100bf930`, called by `0x100c0180` |
+  | `INetChannelInfo` `IsTimingOut( )`, slot 7 | `0x101b7300` |
+
+- **When:** at each packet the client sends, once it is fully connected, outside a demo, and while `IsTimingOut` of
+  its own channel to the server is true. That compares the time of the last packet received (`+0xa4`) plus a fixed
+  4 seconds with the engine's time, and is false for a channel whose timeout (`+0x420c`) is -1. Each write lasts one
+  second, so the lines stay up to a second after packets arrive again.
+- **Who sees it:** the side whose own client hears nothing from the server. A host's client is in the server's
+  process and always hears it, so in a real game only the guest gets the warning. The host's channel to its guest isn't
+  asked.
+- **Where:** rows 2 and 3 of the lines `Con_NPrintf` writes: right-aligned 10 pixels from the edge, row `n` at
+  `20 + n * ( tall + 1 )` pixels, `tall` being that of `DefaultFixedDropShadow`, the text in `DefaultSmallDropShadow`
+  (Tahoma, 13 pixels). Neither font grows with the screen. In game a row is 18 pixels, so the lines end 88 below the top.
+- **How found:** the two strings, their one reference each, and the vtable's slot 7 (`0x1c`) the function calls first.
+  The vtable is `0x1038da6c`, as in [coop_spawn.md](coop_spawn.md). Confidence: high.
+- **Used by:** `EngineBridge::connection_warning`, asked four times a second in an online coop session only.
+- **Status:** Windows, REA (Ghidra 12.2, 2026-12-28) and two hidden games with `net_fakeloss 100`
+  (`tests/game/coop_connection_warning_host.cfg`; its host reaches its own server through the sockets, which is the only
+  reason it warns there too).
+- **Linux:** unverified: needs the Linux binaries. The slot is inferred: `INetChannelInfo` has no destructor, and its
+  slots 10 to 12 are the same on both. The game's scheme gives the Linux font 14 or 11 pixels, so the lines should end
+  no lower. To confirm: slot 7 of `CNetChan`'s vtable (`0x7a7de8`) compares the last packet's time plus 4 seconds.
 
 ---
 
@@ -2378,6 +2426,34 @@ What starts a coop chamber's run, and what a recorded partner's run needs it hel
 
 ---
 
+## The pause menu's Go to hub (#2156)
+
+Read with REA on copies of `client.dll` (sha256 `64350581...`) and `server.dll` (sha256 `012cfbc8...`). The client
+sends the game's own command `go_to_hub`: no signature, address or hook.
+
+- **Where the game shows it:** the pause menu's layout is `ingamemainmenu_mp.res` in a multiplayer session that isn't
+  community coop (`client.dll` `0x10341ab0`, mode from `0x102748d0`), and only that file has `BtnGoToHub`. So it is
+  missing in single player and on Workshop maps. Nothing asks for the host: a guest has it too. It also shows in
+  challenge mode, where the client leaves it out.
+- **When it can act** (`0x10340bf0`, run as the menu opens): in a map with `mp_coop_lobby` in its name
+  (`0x102a10e0`) the button is "Go to Calibration Course" instead. On `mp_coop_start` it is greyed until either player
+  has finished a map (`0x102a1040`); the client looks at its own player's progress only.
+- **What it does** (`0x1033ffc3`): it asks "#Portal2UI_GoToHubQ". OK (`0x1033e6b0`) opens a wait screen, sends
+  `pre_go_to_hub` (`0x10357030`), and `go_to_hub` one second later (`0x1033e690`).
+- **The server** (`server.dll`, the player's `ClientCommand` `0x10366a00`): `pre_go_to_hub` only sends both players
+  `stopvideos` and `playvideo_end_level_transition coop_bots_load 1`. `go_to_hub` (`0x103670a6`) saves the session's
+  statistics, closes the challenge mode screens and changes the level to `mp_coop_lobby_3`. Neither checks the player,
+  the host, the map or `sv_cheats`.
+- **Why the client doesn't send `pre_go_to_hub`:** its video is the one a finished level ends with, so the full game
+  timer would take the level as finished, and a course left in its last level as done.
+- **Evidence:** open function `ev_0554d44f66a9`, layout `ev_5faf5ed17225`, mode `ev_0c3dfc11ad23`, `pre_go_to_hub`
+  `ev_5e1c013fffde` and `go_to_hub` `ev_cf2c600d838b` in the client, the server's handler `ev_7de2d426e6e2`.
+- **Confidence:** observed. **Status:** in game on Windows: `go_to_hub` alone brings both players to the hub, sent by
+  the guest and by the host (`tests/game/coop_go_to_hub_host.cfg`). **Linux:** inferred, since the game's files weren't
+  at hand.
+
+---
+
 ## Unverified, and how to check it
 
 | Claim | Why it's unverified | Check |
@@ -2391,7 +2467,6 @@ What starts a coop chamber's run, and what a recorded partner's run needs it hel
 | Silent detection end to end (no console line on either side) | needs two machines | the steps under "The detection channel" |
 | The guest's events and the scoreboard finish (#103): start tick, `portal_placed`, `cm_flags`, final time | no two-machine session; Steam wasn't running for the splitscreen test either | the human check in #103; `tests/game/coop_splitscreen.cfg` and `p2sr_debug_coop` for splitscreen |
 | A guest's own player and HUD (#428): position, velocity, buttons from its button commands | no two-machine session; checked in splitscreen with `p2sr_debug_client_player 1` | online coop as the guest: walk, jump and run a chamber; the HUD's speed, inputs, timer and splits move, and `p2sr_debug_client_player` prints `known 1` |
-| `sv_bonus_challenge` reaches a guest | inferred from its `FCVAR_REPLICATED` flag | `p2sr_status` on a guest in a coop CM map shows challenge mode on |
 | The progress reset in a game (#399): both players reset from one button, the stock campaign start then picks the Calibration Course | running it resets the account's real coop progress; needs an account that may lose it, and two machines for the partner | `tests/game/coop_progress_reset.cfg` on such an account; online, the human check on #399 |
 | Both coop level timing events fire on a real online guest (#395) | no two-machine session; the static facts say the server sends both commands to every client | online coop, P2SR on the guest, `p2sr_debug_events 1`: one `coop_level_resume` after each load and one `coop_level_transition` at each level's end |
 | ICvar slots 19 and 20 and the two commands on Linux (#395) | no Linux binaries on this host | `libvstdlib.so`'s `CCvar` vtable slots 19/20 and the command names in `client.so` |

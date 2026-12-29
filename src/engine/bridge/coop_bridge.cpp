@@ -560,6 +560,14 @@ namespace p2sr {
 		return read_coop_connection( m_role, splitscreen, channel );
 	}
 
+	bool EngineBridge::connection_warning( ) const {
+		if( m_hooks_removed || !m_engine_client )
+			return false;
+
+		sdk::INetChannelInfo* const server = m_engine_client->GetNetChannelInfo( );
+		return server && server->IsTimingOut( );
+	}
+
 	void EngineBridge::print_coop_status( print_fn_t print, void* context ) const {
 		if( m_role == coop_role_t::none )
 			return;

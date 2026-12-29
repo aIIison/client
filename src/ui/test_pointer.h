@@ -33,6 +33,7 @@ namespace p2sr {
 			key,      // m_key down and up, with m_modifiers held
 			type,     // m_text, a character every type_step seconds
 			hide,     // the drawn cursor goes away
+			rate,     // glides send m_rate moves a second from here on
 		};
 
 		kind_t        m_kind{ };
@@ -42,6 +43,7 @@ namespace p2sr {
 		std::int32_t  m_button{ };  // 0 left, 1 right, 2 middle
 		os::key_t     m_key{ };
 		std::uint32_t m_modifiers{ };  // os::modifier_* bits
+		double        m_rate{ };       // moves a second, as a fast mouse sends them (0: one a frame)
 		std::string   m_text;
 
 		// glide to an element instead (m_screen not empty): the centre of the open screen's m_nth (from 0)
@@ -54,7 +56,7 @@ namespace p2sr {
 	// adds the step these words name; click adds a press, a wait and a release. false with what's wrong
 	// in error. an action is written without its spaces, and its #n counts from 1:
 	//   glide <x> <y> [ms]    glide @<screen> <action>[#n] [ms]    press|release|click [right|middle]
-	//   wait <ms>    key <name> [shift|ctrl|alt]    type <text>    hide
+	//   wait <ms>    key <name> [shift|ctrl|alt]    type <text>    hide    rate <moves a second>
 	// clang-format on
 	bool parse_test_pointer( const std::vector< std::string >& words, std::vector< test_pointer_step_t >& steps,
 	                         std::string& error );
@@ -109,6 +111,7 @@ namespace p2sr {
 		bool run_step( const test_pointer_step_t& step, double elapsed, std::vector< os::input_event_t >& events );
 		bool glide( const test_pointer_step_t& step, double elapsed, std::vector< os::input_event_t >& events );
 		bool type( const test_pointer_step_t& step, double elapsed, std::vector< os::input_event_t >& events );
+		void glide_to( const test_pointer_step_t& step, double seconds, std::vector< os::input_event_t >& events );
 		void move_to( float x, float y, std::vector< os::input_event_t >& events );
 		void press( const test_pointer_step_t& step, std::vector< os::input_event_t >& events );
 
@@ -116,6 +119,8 @@ namespace p2sr {
 		std::deque< test_pointer_step_t > m_steps;
 		double                            m_started{ -1.0 };  // the front step's start; -1 before it starts
 		std::size_t                       m_typed{ };         // type: characters sent
+		double                            m_glided{ };        // glide: the seconds of it whose moves are sent
+		double                            m_rate{ };          // the last rate step's
 		std::uint32_t                     m_misses{ };
 
 		// where the step under way started, and where the pointer is.

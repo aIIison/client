@@ -951,6 +951,45 @@ namespace p2sr::tests {
 			return start && rig.m_timer.not_legal( ) == 5 && !rig.m_timer.counts( );
 		}
 
+		// the pause menu's Go to hub ends the level without its video: the run counts on, with its time and splits.
+		// (a course's last level left this way: test_fullgame_course_end.)
+		bool test_fullgame_go_to_hub( ) {
+			fullgame_rig_t rig;
+			rig.m_events.set_available( event_t::coop_level_resume, true );
+			rig.m_events.set_available( event_t::coop_level_transition, true );
+			rig.m_state.m_coop_role = coop_role_t::host;
+
+			if( !rig.install( nullptr ) || !rig.m_timer.set_category( "coop_any", false ) )
+				return false;
+
+			// the Calibration Course to its end.
+			rig.load( "mp_coop_start", 0 );
+			rig.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_start", 5 } );
+			rig.input( "teleport_start", "Enable", "", 10 );
+			transition( rig, 110 );
+			rig.level_end( 120 );
+
+			// 50 ticks of a chamber, then to the hub.
+			rig.load( "mp_coop_doors", 100 );
+			rig.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_doors", 100 } );
+			rig.level_end( 150 );
+			rig.load( "mp_coop_lobby_3", 0 );
+			const bool left = run_is( rig, 150, 2 ) && split_is( rig.m_timer, 0, "Calibration Course", 100 );
+
+			// 30 ticks there, and back into the same chamber.
+			rig.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_lobby_3", 0 } );
+			rig.level_end( 30 );
+			rig.load( "mp_coop_doors", 100 );
+			const bool back = run_is( rig, 180, 3 ) && rig.m_timer.counts( );
+
+			if( !( left && back ) )
+				std::printf( "  left=%d back=%d ticks=%d splits=%d\n", left, back,
+				             static_cast< int >( rig.m_timer.ticks( ) ),
+				             static_cast< int >( rig.m_timer.split_count( ) ) );
+
+			return left && back;
+		}
+
 		constexpr test_t tests[]{
 		    { "fullgame run maps", test_fullgame_run_maps },
 		    { "fullgame leads to", test_fullgame_leads_to },
@@ -974,6 +1013,7 @@ namespace p2sr::tests {
 		    { "fullgame any transition", test_fullgame_any_transition },
 		    { "fullgame required courses", test_fullgame_required_courses },
 		    { "fullgame boundary checks", test_fullgame_boundary_checks },
+		    { "fullgame go to hub", test_fullgame_go_to_hub },
 		    { "fullgame skipped finish", test_fullgame_skipped_finish },
 		    { "fullgame skipped guest", test_fullgame_skipped_guest },
 		};

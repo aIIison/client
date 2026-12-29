@@ -306,7 +306,7 @@ namespace p2sr::tests {
 			return opened && record && picked && named;
 		}
 
-		// Doors' board: four runs of two players, the orange one with a demo and a video.
+		// Doors' board: four runs of two players, the orange one with a demo.
 		void set_doors_board( boards::Boards& boards ) {
 			std::vector< leaderboard::board_entry_t > entries;
 
@@ -318,7 +318,6 @@ namespace p2sr::tests {
 				copy_text( entry.m_runners[ 1 ].m_profile, ( "9" + std::to_string( rank ) ).c_str( ) );
 				copy_text( entry.m_runners[ 1 ].m_name, "Partner" );
 				entry.m_runners[ 1 ].m_demo_id = 600 + rank;
-				copy_text( entry.m_runners[ 1 ].m_youtube_id, "partnervid" );
 				entries.push_back( entry );
 			}
 
@@ -339,24 +338,16 @@ namespace p2sr::tests {
 			return static_cast< finish_coop_log_t* >( context )->m_boards->revision( );
 		}
 
-		bool finish_coop_video( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
-			const std::string asked = std::string( "video " ) + map + " " + std::to_string( row ) + " " +
-			                          std::to_string( runner );
-
-			return finish_action( &static_cast< finish_coop_log_t* >( context )->m_finish, asked.c_str( ) );
-		}
-
 		cm::cm_actions_t finish_coop_browser( finish_coop_log_t& log ) {
 			cm::cm_actions_t browser{ };
 			browser.m_context        = &log;
 			browser.m_board_panel    = finish_coop_panel;
 			browser.m_board_revision = finish_coop_revision;
-			browser.m_watch_video    = finish_coop_video;
 
 			return browser;
 		}
 
-		// a coop board on the finish screen: each player's Video passes that player.
+		// a coop board on the finish screen: each player's own demo shows.
 		bool test_cm_finish_coop_players( ) {
 			cm_store_t store;
 
@@ -395,15 +386,11 @@ namespace p2sr::tests {
 			const auto& rows  = screen.board_rows( );
 			const auto& first = rows[ row_window_slot( 1, static_cast< std::int32_t >( cm::max_finish_board_rows ) ) ];
 			const bool  shown = screen.board_total( ) == 5 && first.m_coop && first.m_entry == 0 &&
-			                   !first.m_has_runner_video[ 0 ] && first.m_has_runner_video[ 1 ];
+			                   first.m_runner_demo[ 0 ] == 501 && first.m_runner_demo[ 1 ] == 601;
 
-			// each player's video, by the run's place on the board.
-			screen.video_board( 2, 1 );
-			screen.video_board( 2, 0 );
-			const bool videos = screen.showing( ) && log.m_finish.m_log == "video mp_coop_doors 1 1;";
 			screen.remove( );
 
-			return all_checks( "finish coop players", { shown, videos } );
+			return shown;
 		}
 
 		// the chapter's chambers with the one just run, and Enter loading another or restarting it.
@@ -611,6 +598,62 @@ namespace p2sr::tests {
 				boards.set_board( map, entries, board_status_t::ok, leaderboard::source_t::new_boards, 0 );
 		}
 
+		// the runs marked as the one to race, by their place on the boards.
+		std::string raced_places( const cm::CmFinishScreen& screen ) {
+			std::string places;
+
+			for( std::size_t at = 0; at < screen.board_count( ); ++at ) {
+				const cm::finish_board_row_t& row = screen.board_rows( )[ at ];
+				if( row.m_compared )
+					places += std::to_string( row.m_entry ) + ";";
+			}
+
+			return places;
+		}
+
+		// Compare on a row of the board: that run, and only that one, is marked as the one to race.
+		bool test_cm_finish_compare( ) {
+			cm_store_t store;
+			Ui         ui;
+			Config     config;
+			auto       boards = std::make_unique< boards::Boards >( );
+
+			if( !store.fill( ) || !boards->install( { } ) )
+				return false;
+
+			set_solo_boards( *boards );
+			config.add( { timer::compare_setting, "client", "Run", "Race against", "", setting_type_t::text, 0.0, 0.0, 0.0,
+			              timer::comparison_id( timer::comparison_t::board_run ) } );
+
+			cm::cm_actions_t browser{ };
+			browser.m_board       = fake_board;
+			browser.m_context     = boards.get( );
+			browser.m_board_panel = boards_panel;
+			browser.m_compare_run = []( void* context, const char* map, std::int32_t row ) {
+				return static_cast< boards::Boards* >( context )->compare( map, row );
+			};
+
+			cm::CmFinishScreen screen;
+			if( !screen.install( { &ui, nullptr, { }, &store.m_store, browser, boards.get( ), &config } ) )
+				return false;
+
+			cm::finish_input_t input{ };
+			input.m_map   = "sp_a1_intro3";
+			input.m_ticks = 1460;
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+			screen.open( view, true );
+			screen.jump_board( true );
+
+			// the WR stands in until a run is picked.
+			const bool                    record = raced_places( screen ) == "0;";
+			const cm::finish_board_row_t& row    = screen.board_rows( )[ 4 ];
+			screen.compare_board( row.m_place );
+			const bool picked = row.m_entry > 0 && raced_places( screen ) == std::to_string( row.m_entry ) + ";" && screen.showing( );
+
+			return all_checks( "finish compare", { record, picked } );
+		}
+
 		// selection, scrolling a full board and watching a demo on another chamber.
 		bool test_cm_finish_columns( ) {
 			cm_store_t store;
@@ -773,6 +816,7 @@ namespace p2sr::tests {
 		    { "cm finish tabs", test_cm_finish_tabs },
 		    { "cm finish names the WR that stands in", test_cm_finish_stand_in },
 		    { "cm finish columns", test_cm_finish_columns },
+		    { "cm finish compare", test_cm_finish_compare },
 		    { "cm finish coop players", test_cm_finish_coop_players },
 		};
 	}

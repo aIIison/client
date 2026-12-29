@@ -81,11 +81,11 @@ namespace p2sr {
 		// -- the main menu (menus_part.cpp) --
 
 		bool                 start_menu( );
+		void                 read_pictures( const frame_event_t& event );
 		menu::menu_actions_t menu_actions( ) const;
 
 		bool open_screen( const char* screen );
 		bool open_elsewhere( const char* section );
-		bool open_chamber( const char* map );
 		bool open_setting( const char* label );
 
 		// the player card, on every screen's model "player" (features/menus/player_card.h).
@@ -95,8 +95,8 @@ namespace p2sr {
 		bool                        open_profile( );
 		bool                        open_browser( );
 		bool                        open_fullgame_board( const char* category );
-		bool                        world_record( const char* map, std::int32_t& ticks );
-		bool                        world_record_pending( const char* map ) const;
+		bool                        board_entry( const char* map, cm::board_entry_t& entry );
+		bool                        board_pending( const char* map ) const;
 
 		// -- the challenge mode browser (menus_browser.cpp) --
 
@@ -219,6 +219,7 @@ namespace p2sr {
 		bool run_going( ) const;
 		bool load_chamber( const char* map );
 		bool load_picked_chamber( const char* map, const char* );
+		bool go_to_hub( );
 
 		// the screen the session's next map is picked on; null: in the menu itself.
 		const char* picker( ) const;
@@ -270,6 +271,7 @@ namespace p2sr {
 
 		Client* m_client{ };
 
+		GamePictures                  m_pictures;  // behind the menus
 		menu::MenuScreen              m_menu;
 		menu::PlayerCard              m_player_card;      // beside Continue, and in the other screens' top bars
 		cm::CmScreen                  m_cm;               // the challenge mode browser the menu opens

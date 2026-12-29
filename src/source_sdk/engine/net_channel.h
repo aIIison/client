@@ -73,6 +73,10 @@ namespace p2sr::sdk {
 
 		// it has no destructor, so GCC's slots are the same.
 		union {
+			// nothing arrived for 4 seconds, on a channel that can time out: on the client's own channel, that is
+			// when the game shows its connection warning (docs/re/coop.md, "Connection warning").
+			Virtual< bool( ), 7 > IsTimingOut;
+
 			// seconds from a packet going out to its answer: net_graph's ping.
 			Virtual< float( int flow ), 10 > GetAvgLatency;
 

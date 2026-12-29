@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-// fallback faces for text the theme's fonts can't draw: Inter and JetBrains Mono cover Latin, Greek and Cyrillic, so
+// fallback faces for text the theme's fonts can't draw: Barlow Condensed and Inter cover Latin, Greek and Cyrillic, so
 // a Steam friend's name in Chinese, Japanese, Korean or another script would show boxes. A font the OS already has
 // is loaded as a fallback face the first time text needs it; nothing is shipped. Game thread.
 namespace p2sr {

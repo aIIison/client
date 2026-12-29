@@ -64,6 +64,9 @@ namespace p2sr::console {
 		// bind then opens the console, so the pause comes at the stock moment.
 		bool ( *m_key_to_game )( void* context ){ };
 
+		// whether the loading screen shows.
+		bool ( *m_loading )( void* context ){ };
+
 		void* m_context;
 
 		std::string m_history_path;  // empty: the history isn't kept
@@ -146,6 +149,11 @@ namespace p2sr::console {
 
 		bool showing( ) const noexcept {
 			return m_open;
+		}
+
+		// open, and in front of the loading screen: it was opened while that showed. a load that starts later covers it.
+		bool over_loading( ) const noexcept {
+			return m_open && m_over_loading;
 		}
 
 		// open, and opening it paused the game (m_sources.m_pause).
@@ -257,6 +265,8 @@ namespace p2sr::console {
 		void complete( std::size_t index );
 		void action( const char* action );
 
+		void toggle( );
+		bool loading( ) const;
 		void on_frame( const frame_event_t& event );
 		void on_setting( setting_id_t setting );
 
@@ -350,6 +360,8 @@ namespace p2sr::console {
 
 		// opening it paused the game: closing resumes it.
 		bool m_paused{ };
+
+		bool m_over_loading{ };
 
 		// engine key codes (below 128) that toggle the console.
 		std::atomic< std::uint64_t > m_keys[ 2 ]{ };

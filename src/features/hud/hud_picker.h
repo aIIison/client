@@ -11,7 +11,7 @@
 // Plain data and no UI, so the tests cover it; it changes only on input, never per frame.
 namespace p2sr::hud {
 	// the group of the client's own elements; a mod's are under its name.
-	inline constexpr const char* client_source{ "P2SR Client" };
+	inline constexpr const char* client_source{ "P2SR client" };
 
 	// one element as the picker lists it.
 	struct picker_entry_t {
@@ -28,13 +28,13 @@ namespace p2sr::hud {
 		bool         m_heading;
 		bool         m_on;
 		char         m_label[ 48 ];
-		char         m_count[ 24 ];  // a heading's elements on of all: "3 / 40"
+		char         m_count[ 24 ];  // a heading's elements on of all: "3 of 40"
 	};
 
 	class ElementPicker {
 	public:
 		// rows in view at once; the rest scroll.
-		static constexpr std::size_t shown_rows{ 10 };
+		static constexpr std::size_t shown_rows{ 13 };
 
 		// the elements to list, any order: grouped by source, the client's
 		// first and then the mods' by name, each group by label. the search

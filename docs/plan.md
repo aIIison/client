@@ -20,7 +20,7 @@ How to pick up and ship a task is in [AGENTS.md](../AGENTS.md) and [CONTRIBUTING
 - **Instant**: boot straight into our menu. No intro videos, no menu background map.
 - **Both platforms**: Windows and Linux are both first-class. A feature isn't done until it
   works on both.
-- **Professional**: one design system, quiet HUD, no "cheat menu" look. See the [mockups](mockups/).
+- **Professional**: one design system, quiet HUD, no "cheat menu" look. See [design.md](design.md).
 - **Runner-first**: CM chamber browser with PBs and WR gaps, instant restart, attempt history,
   PB ghost, auto demos, autosplits and load removal for fullgame.
 - **Honest**: a clear Run mode vs Practice mode. Run mode locks out anything not legal for runs
@@ -87,14 +87,8 @@ the same power with a much easier workflow.
   only for now; game profiles stay a struct so a mod profile can be added later.
 
 ### Mockups
-| Screen | Preview | Source |
-|---|---|---|
-| Main menu | [main.png](mockups/main.png) | [Main.dc.html](mockups/Main.dc.html) |
-| Challenge Mode browser | [challengemode.png](mockups/challengemode.png) | [ChallengeMode.dc.html](mockups/ChallengeMode.dc.html) |
-| In-run HUD | [hud.png](mockups/hud.png) | [Hud.dc.html](mockups/Hud.dc.html) |
-
-The `.dc.html` files open directly in a browser (`support.js` renders them). All numbers in them
-are sample data.
+The menus are drawn in [menus.html](mockups/menus.html), the HUD and its editor in [hud.html](mockups/hud.html); both open in a
+browser. [design.md](design.md) says what every screen shows. All numbers in the drawings are sample data.
 
 ---
 
@@ -297,7 +291,7 @@ each fix is one class, one feature-table row, signature-checked and fail-closed.
   log, 2026-12-03). A single `p2sr_performance 0|1` switch still turns them all off at once.
 - **Measured, not assumed.** p2boost's benchmark harness (`bench.ps1`) is ported to run on both
   OSes. Any new fix comes with numbers, the same way p2boost's do.
-- **DXVK upgrade.** p2boost's tested DXVK build (3.0.2) is an option, *Newer DXVK* (#383): the
+- **DXVK upgrade.** p2boost's tested DXVK build (3.0.2) is the one the game draws through (#383, #2173): the
   core loads it from the client folder while `p2sr.exe` starts, before `launcher.dll` and so
   before the game asks for its own copy. The game's `bin/dxvk_d3d9.dll` is never replaced (see
   "The game install is never modified"). Windows first; Linux in #389.
@@ -350,7 +344,7 @@ however its author likes, never merged into the client.
   isn't loaded and shows why. A mod's failures never disable client features.
 - **Safe mode:** launch with `-p2sr_safe` to start with every mod disabled.
 - **Run legality:** a content mod whose files aren't on the approved list marks the run unverified
-  (#1758). While a native mod is loaded no attempt counts, and the badge says "Run · unverified
+  (#1758). While a native mod is loaded no attempt counts, and the badge says "Unverified
   mods", unless it's first-party or on a verifier-approved list (a later decision). A mod that
   declares itself `practice_only` gets no events or commands in Run mode.
 - **Distribution is the author's business:** a mod is a folder or a zip. A mod index or browser
@@ -393,7 +387,6 @@ Endpoints the client reads (checked 2026-11-27):
 - **Watch any run.** Every board entry with a demo has a **Watch** button. The client downloads
   the demo to a cache, plays it in-game with our playback controls (play/pause, seek, speed,
   frame step, the runner's inputs on the HUD), and returns to the CM browser when it ends.
-- **Watch the video** opens the autorender or YouTube link in the browser when there is one.
 - **Race a board run (Wave 3+).** The PB ghost (3.4) also accepts a board demo, so you can race
   the WR's ghost.
 - **Submit (Wave 4, gated).** Auto-submit through the boards' SAR-compatible `/api-v2` with the

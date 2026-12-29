@@ -120,7 +120,6 @@ namespace p2sr::settings {
 	    { "feature_auto_restart", run_section, true },
 	    { "auto_restart_margin", run_section, true, session_when::always,
 	      "feature_auto_restart" },  // restart::margin_setting
-	    { "feature_auto_demos", run_section, true },
 
 	    // the fixed divider shows only while Automatic divider is off.
 	    { "feature_viewsnaps", "Viewsnaps", true },

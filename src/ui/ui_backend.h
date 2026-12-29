@@ -72,6 +72,10 @@ namespace p2sr {
 		bool              m_repeat;  // the press of a key that was down already (StaleKeys::repeats)
 	};
 
+	// whether a move is over before anything saw it: of moves in a row only the last counts. a mouse sends up to 8000 a
+	// second, and each one makes RmlUi look for what is under it and a dragged slider change its setting.
+	bool overtaken( const os::input_event_t& event, const os::input_event_t& next ) noexcept;
+
 	// whether the screens get an event. a key that does something there (Enter, Space, Del, Esc, Tab, a letter) acts once
 	// per press, however long it is held. but for Enter, Esc and Ctrl+Z they repeat while they edit a text, and the one a
 	// screen names repeats there (<body held-key="f">). focus: the element with the focus, or null.
@@ -229,7 +233,7 @@ namespace p2sr {
 	public:
 		static constexpr std::size_t max_models{ 64 };
 		static constexpr std::size_t max_variables{ 80 };
-		static constexpr std::size_t input_capacity{ 256 };
+		static constexpr std::size_t input_capacity{ 1024 };  // an 8000 Hz mouse fills it in 128 ms
 
 		// bound events waiting for the game thread; past this many, new
 		// ones are dropped and counted in warnings( ).
@@ -380,12 +384,6 @@ namespace p2sr {
 		// microseconds, for the load's detail line.
 		std::uint32_t still_us( ) const noexcept {
 			return m_still_us.load( std::memory_order_relaxed );
-		}
-
-		// how long the last backdrop capture (the copy and the blur passes) took on the presenting thread, in
-		// microseconds; 0 before the first.
-		std::uint32_t backdrop_us( ) const noexcept {
-			return m_backdrop_us.load( std::memory_order_relaxed );
 		}
 
 		// save the back buffer, UI included, as a 32-bit BMP once the UI has been drawing for delay_ms more
@@ -574,7 +572,6 @@ namespace p2sr {
 		void          fade_shade( );
 		void          hold_picture( bool held );
 		void          draw_held( );
-		void          capture_backdrop( );
 		void          take_still( );
 		bool          still_frame( );
 		std::uint16_t traced_screen_opacity( ) const noexcept;
@@ -619,6 +616,7 @@ namespace p2sr {
 		void      show_screen( screen_t& screen );
 		void      cross_over( const screen_t& screen, double before );
 		void      hide_screen( screen_t& screen );
+		bool      behind_loading( const screen_t& screen ) const;
 		void      drop_screen( screen_t& screen );
 		void      route_pointer( );
 		screen_t* top_screen( const screen_t* below = nullptr );  // the open screen in front, or the one under below
@@ -724,23 +722,19 @@ namespace p2sr {
 
 		std::vector< hud_t >         m_hud;
 		std::vector< shown_toast_t > m_toasts;
-		LengthMotion                 m_toast_bottom;  // the stack's bottom offset, in pixels
+		LengthMotion                 m_toast_bottom;  // the stack's bottom and right offsets, in pixels
+		LengthMotion                 m_toast_right;
 		std::string                  m_folder;
 		void*                        m_window{ };
 		std::int32_t                 m_width{ };
 		std::int32_t                 m_height{ };
 		bool                         m_rml_started{ };
 
-		// a screen opened or the size changed while one is open: the next frame copies and blurs the game's
-		// frame for documents that show it (D3d9RenderInterface::backdrop_source). render thread only.
-		bool m_backdrop_wanted{ };
-
 		// a screen that fades in over a still of the frame before it (p2sr-open="still"): its document while
 		// the still shows under it, and whether the next frame takes the still. render thread only.
 		const Rml::ElementDocument*  m_still_document{ };
 		bool                         m_still_wanted{ };
 		std::atomic< std::uint32_t > m_still_us{ };
-		std::atomic< std::uint32_t > m_backdrop_us{ };
 		std::vector< capture_t >     m_captures;  // guarded by m_command_mutex
 
 		// the shade the game's picture fades in from (Ui::fade_in_picture), while it is there. render thread only.

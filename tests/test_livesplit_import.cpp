@@ -492,7 +492,7 @@ namespace p2sr::tests {
 			                             false,
 			                             false },
 			                           view );
-			const bool screen = view.m_has_pb && std::strcmp( view.m_pb, "2:30.00" ) == 0 && std::strcmp( view.m_attempts, "7" ) == 0 &&
+			const bool screen = view.m_has_pb && std::strcmp( view.m_pb, "2:30.00" ) == 0 &&
 			                    !view.m_has_sum_of_best;
 
 			// a run compares its first split with the imported PB split and gold.
@@ -868,7 +868,7 @@ namespace p2sr::tests {
 			// imported PB and the fastest imported finish.
 			char best[ 16 ]{ };
 			display::format_time( std::min< std::int32_t >( stats.m_pb_ticks, 9000 ), best, sizeof( best ) );
-			const bool bested = stats.m_local_pb_ticks == no_time && view.m_has_best && text_is( view.m_best, best );
+			const bool bested = stats.m_local_pb_ticks == no_time && text_is( view.m_best, best );
 
 			const bool passed = stored && graphed && viewed && bested;
 			if( !passed ) {

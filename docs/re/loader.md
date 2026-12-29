@@ -297,8 +297,21 @@ launches.
   'GameInfo.txt' doesn't exist in subdirectory 'hl2'" (`observed`, not traced in `launcher.so`); Windows needs none.
   `-steam` is left out on both. Seen in WSL (2026-12-26, `portal2.sh` unchanged): the menu entry's command and a
   non-Steam game in Steam, in and out of its container, all reach a level.
-- **Outside of the container** the game uses the system's own 32-bit libraries. Where `libuuid.so.1`, `libpng12.so.0`
-  or `libopenal.so.1` is missing, it ends with "Unable to load module engine.so!" or `vguimatsurface.so`.
+- **Outside of the container** the game uses the system's own 32-bit libraries. Where `libSDL2-2.0.so.0`,
+  `libuuid.so.1` or `libpng12.so.0` is missing, it ends with "Unable to load module engine.so!" or
+  `vguimatsurface.so`. Where only `libopenal.so.1` is missing, it runs without voice lines: `libMiles.so`, which
+  `vaudio_miles.so` needs for every MP3, doesn't load, and each line ends in "Failed to load sound '…'. Can't create
+  mixer." Seen on Ubuntu 26.04 (2026-12-28, `ldd` on every library in `bin/linux32`, and runs with and without it).
+- **Steam's runtime outside of the container** (#2157): `SteamLinuxRuntime/steam-runtime/run.sh` starts a program with
+  the runtime's libraries behind the system's own, so it only fills in what the system lacks. `p2sr` puts it in front of
+  the game (`give_steam_runtime`) unless the command has a part of the runtime already or the start is inside of the
+  container (`/run/pressure-vessel`). Without that tool in Steam the game has the system's libraries alone, which
+  `p2sr`'s log says.
+- **`p2sr` itself in that runtime** (#2137): the update that goes in under the startup film comes through a 32-bit
+  libcurl, which a desktop system rarely has (Ubuntu 26.04 has only the 64-bit one). The runtime has
+  `usr/lib/i386-linux-gnu/libcurl.so.4`, so without one `p2sr` starts itself again through `run.sh` (`start_over_with_libcurl`),
+  which takes 0.05 s. `run.sh` sets `STEAM_RUNTIME` to its folder; that ends it after one try. Steam's container takes
+  that folder out of `LD_LIBRARY_PATH` again (`_v2-entry-point`).
 - **In the container:** the processes, the network, `/tmp`, `/dev/shm`, the home folder and the environment are the
   host's, `LD_PRELOAD` included. The file system view (mount namespace) is its own.
 - **A restart from the game** (`src/os/relaunch_linux.cpp`): the core starts `p2sr` again as a child of the game, so that

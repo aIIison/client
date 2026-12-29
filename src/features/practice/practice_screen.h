@@ -273,9 +273,7 @@ namespace p2sr::practice {
 
 		// the selected map's card.
 		char            m_name[ 48 ]{ };
-		char            m_file[ 48 ]{ };
-		char            m_where[ 64 ]{ };  // "Chamber 03 · Chapter 1"
-		bool            m_challenge{ };    // the Challenge mode switch
+		bool            m_challenge{ };  // the Challenge mode switch
 		screen_badge_t  m_badge;
 		ChamberBackdrop m_backdrop;  // its picture
 		TakeoverCard    m_takeover;

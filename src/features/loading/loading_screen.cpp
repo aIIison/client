@@ -1,11 +1,13 @@
 #include "loading_screen.h"
 
 #include "callback.h"
+#include "challenge_mode/cm_model.h"
 #include "game_maps.h"
 #include "game_state.h"
 #include "os.h"
 #include "render/present_trace.h"
 #include "render/ui_fonts.h"
+#include "screen_input.h"
 #include "text.h"
 #include "ui_bind.h"
 #include "workshop/map_files.h"
@@ -165,6 +167,15 @@ namespace p2sr::loading {
 		return idle_seconds >= ( finished ? spawn_seconds : abandon_seconds );
 	}
 
+	bool load_hangs( float frame_time, float& waiting_seconds ) noexcept {
+		if( frame_time >= busy_frame_seconds )
+			waiting_seconds = 0.0f;
+		else
+			waiting_seconds += frame_time;
+
+		return waiting_seconds >= leave_seconds;
+	}
+
 	std::int32_t continued_percent( float base, std::int32_t percent ) noexcept {
 		const float bar = base + ( 100.0f - base ) * static_cast< float >( percent ) / 100.0f;
 		return bar >= 100.0f ? 100 : static_cast< std::int32_t >( bar );
@@ -195,8 +206,11 @@ namespace p2sr::loading {
 		bind.value( "run_time", m_run_time );
 		bind.value( "progress", m_shown );
 		bind.value( "bar", m_bar );
+		bind.value( "can_leave", m_can_leave );
 		bind.also( m_badge.bind( ui, m_model ) );
 		bind.also( m_backdrop.bind( ui, m_model ) );
+		bind.event< &LoadingScreen::leave >( "leave" );
+		bind.event< &LoadingScreen::key >( "key" );
 
 		m_installed = bind.m_bound && ui.add_screen( screen_id, document );
 		return m_installed;
@@ -221,6 +235,7 @@ namespace p2sr::loading {
 		m_model         = invalid_model;
 		m_open          = false;
 		m_held          = false;
+		m_can_leave     = false;
 		m_settle_frames = 0;
 		m_installed     = false;
 		m_sources       = { };
@@ -237,6 +252,9 @@ namespace p2sr::loading {
 
 		m_held = false;
 		start_bar( local_server );
+
+		// nobody can keep a single player load waiting.
+		m_coop = !local_server || cm::coop_map( m_file );
 
 		return show( );
 	}
@@ -306,7 +324,7 @@ namespace p2sr::loading {
 	}
 
 	// a chamber's picture comes with the client. a workshop map's is read from the disk and stays until another map loads,
-	// so a restart reads nothing.
+	// so a restart reads nothing. the game's own stands in for a map without one.
 	void LoadingScreen::show_picture( const char* level ) {
 		const std::uint64_t number = workshop::map_number( level );
 
@@ -326,7 +344,7 @@ namespace p2sr::loading {
 		if( number == 0 )
 			m_backdrop.show( m_file );
 		else
-			m_backdrop.show( m_picture[ 0 ] ? m_picture : workshop::plain_chamber );
+			m_backdrop.show( m_picture );
 	}
 
 	void LoadingScreen::start_bar( bool local_server ) {
@@ -345,6 +363,8 @@ namespace p2sr::loading {
 		m_last_update_us = m_start_us;
 		m_thread         = os::current_thread_id( );
 		m_timing         = { 0, 0, -1, -1 };
+		m_left           = false;
+		end_wait( );
 
 		if( m_base == 0.0f ) {
 			m_motion.start( 0.0f, m_start_us );
@@ -388,6 +408,7 @@ namespace p2sr::loading {
 		// a new stage: the bar goes there, then creeps towards the next one.
 		const std::int32_t engine = stage_percent( stage, m_local_server, m_engine );
 		if( engine != m_engine ) {
+			end_wait( );
 			m_engine   = engine;
 			m_progress = continued_percent( m_base, m_engine );
 
@@ -441,6 +462,36 @@ namespace p2sr::loading {
 		m_timing.m_finished_us = now - m_start_us;
 		m_progress             = 100;
 		m_motion.finish( now );
+		end_wait( );
+	}
+
+	// the way out of a load that hangs.
+	void LoadingScreen::offer_leave( bool offered ) {
+		if( offered == m_can_leave )
+			return;
+
+		m_can_leave = offered;
+		m_sources.m_ui->dirty( m_model, "can_leave" );
+	}
+
+	// the load moves on, or is over: another wait starts from nothing.
+	void LoadingScreen::end_wait( ) {
+		m_waiting_seconds = 0.0f;
+		offer_leave( false );
+	}
+
+	void LoadingScreen::leave( ) {
+		if( !m_can_leave )
+			return;
+
+		end_wait( );
+		m_left = true;
+		m_sources.m_leave( m_sources.m_context );
+	}
+
+	void LoadingScreen::key( std::int32_t key ) {
+		if( key == ui_key::escape )
+			leave( );
 	}
 
 	void LoadingScreen::set_badge( const run_mode::badge_t& badge ) {
@@ -452,6 +503,7 @@ namespace p2sr::loading {
 
 	// a load that ends without a finish (it failed) fills the bar too.
 	void LoadingScreen::close( ) {
+		end_wait( );
 		m_motion.finish( steady_us( ) );
 		m_sources.m_ui->close( screen_id );
 		m_open               = false;
@@ -480,10 +532,16 @@ namespace p2sr::loading {
 		if( m_held )
 			return;
 
-		// is the load over without a level having started?
+		// is the load over without a level having started? one that the player left is, once the game says so.
 		const bool loading = event.m_state && event.m_state->m_loading;
-		if( load_over( m_finished, loading, event.m_frame_time, m_idle_seconds ) )
+		if( load_over( m_finished || m_left, loading, event.m_frame_time, m_idle_seconds ) ) {
 			close( );
+			return;
+		}
+
+		// does it still go on?
+		if( m_coop && m_sources.m_leave )
+			offer_leave( load_hangs( event.m_frame_time, m_waiting_seconds ) );
 	}
 
 	// the first playable frame after the load: the screen fades into it.

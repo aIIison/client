@@ -5,6 +5,11 @@
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="hud_element.rcss"/>
 	<link type="text/rcss" href="readout.rcss"/>
+	<style>
+		.width-floor {
+			width: 136.667dp;
+		}
+	</style>
 	<!-- the last jump (practice only): the horizontal speed gained or
 	     lost in the air, the takeoff speed, in units per second, and how far
 	     and how high it went, in units. its options pick the values,
@@ -12,13 +17,14 @@
 	     the first jump each value is an em dash without its unit. -->
 </head>
 <body data-model="hud">
-	<page-turn id="hud-content" class="hud-panel glide" data-for="view : jump_stats_view" data-class-line="view.layout == 1" data-attr-page="view.layout">
-		<span class="hud-title swap" data-class-hidden="!view.title">Jump</span>
+	<page-turn id="hud-content" class="hud-panel glide" data-for="view : jump_stats_view" data-class-one-line="view.layout == 1" data-class-bare="!view.labels" data-attr-page="view.layout">
+		<div class="width-floor"/>
+		<div class="readout-head swap" data-class-hidden="!view.title"><span class="hud-title">Jump</span></div>
 		<div class="readout-axes swap" data-for="move : movement" data-class-hidden="!view.gain &amp;&amp; !view.takeoff &amp;&amp; !view.distance &amp;&amp; !view.height">
-			<div class="readout-axis swap" data-class-hidden="!view.gain"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Gain</span><span class="readout-value mono strong fit" data-style-width="move.gain_width * 0.6 + 'em'" data-class-ahead="move.gain_up" data-class-behind="move.gain_down">{{ move.gain }}</span><span class="readout-unit text-4" data-class-blank="!move.jumped">u/s</span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.takeoff"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Takeoff</span><span class="readout-value mono strong fit" data-style-width="move.takeoff_width * 0.6 + 'em'">{{ move.takeoff }}</span><span class="readout-unit text-4" data-class-blank="!move.jumped">u/s</span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.distance"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Distance</span><span class="readout-value mono strong fit" data-style-width="move.distance_width * 0.6 + 'em'">{{ move.distance }}</span><span class="readout-unit text-4" data-class-blank="!move.jumped">u</span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.height"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Height</span><span class="readout-value mono strong fit" data-style-width="move.height_width * 0.6 + 'em'">{{ move.height }}</span><span class="readout-unit text-4" data-class-blank="!move.jumped">u</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.gain"><span class="readout-label swap" data-class-hidden="!view.labels">Gain</span><span class="readout-value fit" data-style-width="move.gain_width * 0.45 + 'em'" data-class-ahead="move.gain_up" data-class-behind="move.gain_down">{{ move.gain }}</span><span class="readout-unit" data-class-blank="!move.jumped">u/s</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.takeoff"><span class="readout-label swap" data-class-hidden="!view.labels">Takeoff</span><span class="readout-value fit" data-style-width="move.takeoff_width * 0.45 + 'em'">{{ move.takeoff }}</span><span class="readout-unit" data-class-blank="!move.jumped">u/s</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.distance"><span class="readout-label swap" data-class-hidden="!view.labels">Distance</span><span class="readout-value fit" data-style-width="move.distance_width * 0.45 + 'em'">{{ move.distance }}</span><span class="readout-unit" data-class-blank="!move.jumped">u</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.height"><span class="readout-label swap" data-class-hidden="!view.labels">Height</span><span class="readout-value fit" data-style-width="move.height_width * 0.45 + 'em'">{{ move.height }}</span><span class="readout-unit" data-class-blank="!move.jumped">u</span></div>
 		</div>
 	</page-turn>
 </body>

@@ -322,7 +322,7 @@ namespace p2sr::tests {
 			return 2;
 		}
 
-		// the Splits tab opens at the timer's Compare against, and a
+		// the Splits tab opens at the timer's Race against, and a
 		// comparison picked on it changes only the tab: the setting, the
 		// timer and the next opening keep theirs.
 		bool test_cm_finish_compare( ) {

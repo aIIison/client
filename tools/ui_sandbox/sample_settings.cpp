@@ -68,8 +68,8 @@ namespace p2sr::sandbox {
 	namespace {
 		void add_run_settings( Config& config ) {
 			const setting_info_t samples[]{
-			    choice( "timer_compare", "Timer", "Compare against",
-			            "What splits are measured against. Board run is the one picked on the Board, else the world record.",
+			    choice( "timer_compare", "Timer", "Race against",
+			            "What splits are measured against. Board run: the one picked there, else the world record.",
 			            "pb", comparisons, std::size( comparisons ) ),
 			    number( "auto_restart_margin", "Challenge mode", "Seconds behind your PB",
 			            "The chamber restarts once you are this far behind.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
@@ -90,8 +90,8 @@ namespace p2sr::sandbox {
 			        // what the chapter runs start with.
 			        "fullgame_chapter_betsrighter", "client", "Fullgame", "Chapters start with betsrighter",
 			        "No damage in chapters 2 to 9, as in the middle of a full run. Off has its own PBs.", true ),
-			    toggle( "fullgame_chapter_fly", "client", "Fullgame", "Chapter 9 starts with crouch fly",
-			            "As a full run carries it over. Off has its own PBs.", true ),
+			    toggle( "fullgame_chapter_fly", "client", "Fullgame", "Chapter 9 starts with CFG",
+			            "The crouch fly glitch, as a full run carries it over. Off has its own PBs.", true ),
 
 			    // the pause menu adds it (pause_screen.h).
 			    toggle( "confirm_mode_switch", "client", "Interface", "Ask before switching mode",
@@ -239,7 +239,7 @@ namespace p2sr::sandbox {
 			            32.0, 65536.0 ),
 
 			    // the menu.
-			    toggle( "menu_cycle_pictures", "client", "Menu", "Moving chamber pictures", "Behind the main menu.",
+			    toggle( "menu_cycle_pictures", "client", "Menu", "Moving background", "Behind the main menu.",
 			            true ),
 
 			    // the core adds it before the Console feature adds its rows.
@@ -268,7 +268,7 @@ namespace p2sr::sandbox {
 			    toggle( "update_prereleases", "client", "Updates", "Test versions too",
 			            "Releases that come out before a full one.", true ),
 			    toggle( "update_install", "client", "Updates", "Install by itself",
-			            "Downloads while you play, installs at the next start.", true ),
+			            "As the game starts. A slow download goes on while you play.", true ),
 			};
 
 			// in this order.

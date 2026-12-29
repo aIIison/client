@@ -495,6 +495,26 @@ namespace p2sr::tests {
 			return made;
 		}
 
+		// of moves in a row only the last counts; clicks, the wheel and keys between them keep their order and place.
+		bool test_moves_in_a_row( ) {
+			using kind_t = os::input_kind_t;
+
+			constexpr kind_t sent[]{ kind_t::mouse_move, kind_t::mouse_move, kind_t::mouse_down, kind_t::mouse_move,
+			                         kind_t::mouse_move, kind_t::mouse_move, kind_t::mouse_up, kind_t::mouse_wheel,
+			                         kind_t::mouse_move, kind_t::key_down, kind_t::mouse_move, kind_t::mouse_move };
+
+			// which of them count.
+			std::vector< std::size_t > counted;
+
+			for( std::size_t index = 0; index < std::size( sent ); ++index ) {
+				const bool last = index + 1 == std::size( sent );
+				if( last || !overtaken( input_event( sent[ index ] ), input_event( sent[ index + 1 ] ) ) )
+					counted.push_back( index );
+			}
+
+			return counted == std::vector< std::size_t >{ 1, 2, 5, 6, 7, 8, 9, 11 };
+		}
+
 		// a key held when a screen opens acts on it only once let go
 		// and pressed again; its repeats and their text are dropped. A key
 		// pressed while the screen shows keeps repeating into it.
@@ -838,6 +858,7 @@ namespace p2sr::tests {
 		    { "settings capture keys", test_capture_keys },
 		    { "press under an open popup", test_press_under_popup },
 		    { "parked pointer", test_parked_pointer },
+		    { "moves in a row", test_moves_in_a_row },
 		    { "held keys don't act on the next screen", test_stale_keys_screens },
 		    { "held keys stay the game's", test_stale_keys_game },
 		    { "held keys repeat until they are let go", test_key_repeats },

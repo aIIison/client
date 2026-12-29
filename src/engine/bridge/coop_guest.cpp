@@ -19,6 +19,9 @@ namespace p2sr {
 		// a placement whose portal never shows moving is dropped after this.
 		constexpr std::uint32_t portal_wait_frames{ 120 };
 
+		// the guest's place among the server's players, which events name: the host is 0 (robot.h).
+		constexpr std::int32_t own_number{ 1 };
+
 		// what the end flags are read from: the end node's looks and the player's team.
 		bool end_node_known( ) noexcept {
 			const auto& node = sdk::C_BaseAnimating::fields( );
@@ -347,7 +350,7 @@ namespace p2sr {
 
 			--m_pending_portals;
 			const std::int32_t number = portal->m_bIsPortal2( ) ? 1 : 0;
-			m_sources.m_events->dispatch( portal_placed_event_t{ 0, number, origin, tick } );
+			m_sources.m_events->dispatch( portal_placed_event_t{ own_number, number, origin, tick } );
 		}
 
 		if( m_pending_portals && ++m_pending_frames > portal_wait_frames )
@@ -407,9 +410,12 @@ namespace p2sr {
 		if( team != sdk::coop_team_first && team != sdk::coop_team_second )
 			return false;
 
-		// the flags of the guest and of its partner.
-		const bool now[ 2 ]{ team == sdk::coop_team_first ? flags.m_first : flags.m_second,
-		                     team == sdk::coop_team_first ? flags.m_second : flags.m_first };
+		// the flags of each player, in the server's order.
+		const bool own_first = team == sdk::coop_team_first;
+		bool       now[ 2 ]{ };
+		now[ own_number ]     = own_first ? flags.m_first : flags.m_second;
+		now[ 1 - own_number ] = own_first ? flags.m_second : flags.m_first;
+
 		bool changed{ };
 
 		for( std::int32_t number = 0; number < 2; ++number ) {

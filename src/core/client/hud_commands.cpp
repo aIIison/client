@@ -156,13 +156,21 @@ namespace p2sr {
 
 		// -- what the HUD shows --
 
+		// what the layout does with an element; held: it has it, but there is nothing for the element to show.
+		const char* element_state( const hud::HudRegistry& registry, std::size_t index ) {
+			if( !registry.visible( index ) )
+				return "hidden";
+
+			return registry.drawn( index ) ? "shown" : "held";
+		}
+
 		// p2sr_hud_layout: the layout the mode uses, the one shown, and each element in it
 		// (tests/game/hud_layouts.cfg).
 		void hud_layout_command( const sdk::CCommand& ) {
 			hud::Hud&               hud      = g_client.hud( ).m_hud;
 			const hud::HudRegistry& registry = hud.registry( );
 
-			// "id shown" or "id hidden" for each element, with commas between.
+			// "id shown", "id held" or "id hidden" for each element, with commas between.
 			std::string elements;
 
 			for( std::size_t index = 0; index < registry.count( ); ++index ) {
@@ -170,7 +178,8 @@ namespace p2sr {
 					elements += ", ";
 
 				elements += registry.element( index )->m_id;
-				elements += registry.visible( index ) ? " shown" : " hidden";
+				elements += " ";
+				elements += element_state( registry, index );
 			}
 
 			console_print( "[p2sr] hud layout: %s (showing %s%s): %s\n", hud::layout_name( hud.layout( ) ),
@@ -200,14 +209,15 @@ namespace p2sr {
 
 			// the texts that can be empty.
 			const char* delta      = hud.delta_text( )[ 0 ] ? hud.delta_text( ) : "none";
-			const char* comparison = hud.comparison_text( )[ 0 ] ? hud.comparison_text( ) : "no comparison";
+			const char* comparison = hud.comparison_text( )[ 0 ] ? hud.comparison_text( ) : "nothing";
 			const char* render     = performance.row( ).m_render_known ? performance.text( hud::perf_value_t::render )
 			                                                           : "none";
 
 			console_print(
-			    "[p2sr] hud values: shown %d, time %s, delta %s, %s, speed %d, keys %s; performance fps %s, input "
+			    "[p2sr] hud values: shown %d, time %s, delta %s, vs %s %s, speed %d, keys %s; performance fps %s, input "
 			    "to %s %s ms, 1%% high %s ms, render %s ms; position %s %s %s\n",
-			    hud.visible( ) ? 1 : 0, hud.time_text( ), delta, comparison, hud.speed( ), keys,
+			    hud.visible( ) ? 1 : 0, hud.time_text( ), delta, comparison, hud.comparison_time_text( ), hud.speed( ),
+			    keys,
 			    performance.text( hud::perf_value_t::fps ), performance.row( ).m_to_screen ? "screen" : "present",
 			    performance.text( hud::perf_value_t::delay ), performance.text( hud::perf_value_t::delay_high ), render,
 			    hud.readout_text( 0, 0 ), hud.readout_text( 0, 1 ), hud.readout_text( 0, 2 ) );

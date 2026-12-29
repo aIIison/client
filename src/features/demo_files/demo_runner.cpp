@@ -1,6 +1,7 @@
 #include "demo_runner.h"
 
 #include "demo_entities.h"
+#include "demo_lag.h"
 #include "demo_messages.h"
 #include "demo_reader.h"
 #include "demos/demos.h"
@@ -220,11 +221,15 @@ namespace p2sr::demos {
 		if( timer >= 0 )
 			return timer;
 
-		// without the timer, back from the demo's end by the run's time.
-		if( moments.empty( ) || final_ticks <= 0 || moments.back( ).m_command_tick <= 0 )
+		// without the timer, back from the demo's end by the run's time: its last packet with a tick.
+		const auto last = std::find_if( moments.rbegin( ), moments.rend( ), []( const demo_moment_t& moment ) {
+			return moment.m_command_tick > 0;
+		} );
+
+		if( last == moments.rend( ) || final_ticks <= 0 )
 			return -1;
 
-		return run_tick( moments.back( ) ) - final_ticks;
+		return run_tick( *last ) - final_ticks;
 	}
 
 	// -- the run's positions --
@@ -248,14 +253,21 @@ namespace p2sr::demos {
 	}
 
 	namespace {
-		// a coop demo's positions, on its commands' ticks; false for one without a moment.
-		bool read_coop_positions( const std::uint8_t* bytes, std::size_t size, bool by_timer, std::int32_t final_ticks,
-		                          std::vector< demo_position_t >& positions ) {
+		// a coop demo's positions, on the server's ticks; false for one without a moment.
+		bool read_coop_positions( const std::uint8_t* bytes, std::size_t size, robot_t robot, bool by_timer,
+		                          std::int32_t final_ticks, std::vector< demo_position_t >& positions ) {
 			std::vector< demo_moment_t > moments;
 			read_moments( bytes, size, moments );
 
 			if( moments.empty( ) )
 				return false;
+
+			// orange's client has a clock of its own: its packets say the server's tick.
+			if( robot == robot_t::orange ) {
+				std::vector< server_tick_t > ticks;
+				read_server_ticks( bytes, size, ticks, true );
+				take_server_ticks( moments, ticks );
+			}
 
 			std::vector< runner_state_t > states;
 
@@ -284,8 +296,10 @@ namespace p2sr::demos {
 	                         std::vector< demo_position_t >& positions ) {
 		positions.clear( );
 
-		if( recorded_robot( bytes, size ) != robot_t::none )
-			return read_coop_positions( bytes, size, by_timer, final_ticks, positions );
+		const robot_t robot = recorded_robot( bytes, size );
+
+		if( robot != robot_t::none )
+			return read_coop_positions( bytes, size, robot, by_timer, final_ticks, positions );
 
 		if( !read_positions( bytes, size, positions ) )
 			return false;

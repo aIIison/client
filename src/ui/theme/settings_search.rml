@@ -22,7 +22,7 @@
 		<div class="search-row" data-class-turned="result.turned" data-for="result : results">
 			<div class="owner-heading" data-if="result.kind == 0">{{ result.label }}</div>
 			<div class="eyebrow section-heading" data-if="result.kind == 1">{{ result.label }}</div>
-			<div class="setting search-result" data-if="result.kind == 2" data-class-single="result.description == ''" data-class-focused="result.index == chosen" data-event-click="result(result.index)">
+			<div class="setting search-result" data-if="result.kind == 2" data-class-single="result.description == ''" data-class-selected="result.index == chosen" data-event-click="result(result.index)">
 				<keep-in-view class="whole-row" data-attrif-on="result.index == chosen"/>
 				<div class="setting-text">
 					<div class="setting-label">{{ result.label }}</div>

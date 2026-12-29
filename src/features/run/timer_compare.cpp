@@ -172,7 +172,7 @@ namespace p2sr::timer {
 		info.m_name         = compare_setting;
 		info.m_owner        = "client";
 		info.m_section      = "Timer";
-		info.m_label        = "Compare against";
+		info.m_label        = "Race against";
 		info.m_description  = "What splits are measured against. Board run: the one picked there, else the world record.";
 		info.m_type         = setting_type_t::choice;
 		info.m_default_text = comparison_id( comparison_t::personal_best );

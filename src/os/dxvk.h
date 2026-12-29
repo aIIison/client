@@ -1,6 +1,6 @@
 #pragma once
 
-// the names the bundled DXVK goes by on each OS (newer_dxvk).
+// the names the bundled DXVK goes by on each OS.
 namespace p2sr::os {
 	// the module name shaderapivk imports DXVK by. the bundled copy keeps it, so the
 	// loader hands the game the copy already loaded.

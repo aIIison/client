@@ -33,6 +33,7 @@ $ErrorActionPreference = 'Stop'
 
 $boot = if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' }
 $core = if ($IsLinux) { 'p2sr_core.so' } else { 'p2sr_core.dll' }
+$splash = if ($IsLinux) { 'p2sr_splash' } else { 'p2sr_splash.exe' }
 $appName = 'P2SR Client'
 if (-not $IsLinux) {
     if (-not $DesktopFolder) { $DesktopFolder = [Environment]::GetFolderPath('Desktop') }
@@ -144,12 +145,12 @@ $target = (Resolve-Path -LiteralPath $Destination).Path.TrimEnd('\', '/')
 if ($source -ne $target) {
     # the binaries, the version and, from a package, its notices and icon;
     # the debug symbols when a build has them.
-    foreach ($name in $boot, $core, 'p2sr_splash.exe', 'version.txt', 'p2sr_core.pdb', 'README.md', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.md', 'p2sr.png') {
+    foreach ($name in $boot, $core, $splash, 'version.txt', 'p2sr_core.pdb', 'README.md', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.md', 'p2sr.png') {
         $file = Join-Path $source $name
         if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination (Join-Path $target $name) -Force }
     }
     # the UI documents, styles and fonts, the base trigger sets and
-    # viewsnap routes, the first-party mods (the LiveSplit bridge, #174), the newer
+    # viewsnap routes, the first-party mods (the LiveSplit bridge, #174), the
     # DXVK (#383), the approved run saves (#398) and the startup film sit next to the core; each
     # replaces the one an older install left. On Linux mods/, triggers/ and
     # viewsnaps/ may hold the player's own files (the client folder is the
@@ -193,7 +194,7 @@ if ($source -ne $target) {
     }
     # nor the startup film. without it the build still installs, and the boot screen shows.
     $filmScript = Join-Path $PSScriptRoot 'lib/startup_film.ps1'
-    $filmMissing = (Test-Path -LiteralPath (Join-Path $source 'p2sr_splash.exe')) -and -not (Test-Path -LiteralPath (Join-Path $source 'splash'))
+    $filmMissing = (Test-Path -LiteralPath (Join-Path $source $splash)) -and -not (Test-Path -LiteralPath (Join-Path $source 'splash'))
     if ($filmMissing -and (Test-Path -LiteralPath $filmScript)) {
         . $filmScript
         try {
@@ -213,6 +214,7 @@ if ((Resolve-Path -LiteralPath $PSScriptRoot).Path.TrimEnd('\', '/') -ne $target
 }
 if ($IsLinux) {
     & chmod +x (Join-Path $target $boot) (Join-Path $target $installer)
+    if (Test-Path -LiteralPath (Join-Path $target $splash)) { & chmod +x (Join-Path $target $splash) }
 } else {
     $uninstaller = @(
         '@echo off',

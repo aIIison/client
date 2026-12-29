@@ -20,6 +20,15 @@ namespace p2sr::display {
 	void format_time( std::int32_t ticks, char* buffer, std::size_t size,
 	                  float interval_per_tick = default_interval_per_tick ) noexcept;
 
+	// a time as a large timer shows it, its fraction smaller: "1:35" and ".13".
+	struct time_parts_t {
+		char m_whole[ 16 ]{ "0" };
+		char m_fraction[ 8 ]{ ".00" };
+	};
+
+	// time's parts; true when the whole changed, which most ticks leave alone.
+	bool split_time( const char* time, time_parts_t& parts ) noexcept;
+
 	// a time against another ("+0.59", "-0.14"), behind when it is slower; missing_text and false when either
 	// is no_time. the gap to the WR, the delta to the PB.
 	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size, bool& behind,
@@ -42,6 +51,9 @@ namespace p2sr::display {
 
 	// part of a whole: "7 / 1,200".
 	void format_count( std::size_t part, std::size_t whole, char* buffer, std::size_t size ) noexcept;
+
+	// the same in words, for the HUD: "2 of 6".
+	void format_part( std::size_t part, std::size_t whole, char* buffer, std::size_t size ) noexcept;
 
 	// a share of a whole in whole percent, rounded: "34%". a share that rounds to nothing says "<1%", one that
 	// rounds to everything without being all of it ">99%"; "0%" for an empty whole.

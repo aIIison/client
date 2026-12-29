@@ -11,6 +11,12 @@
 // (a fullgame run's, one per level) plays as one watch: each that plays to its own end starts the next. it listens to
 // frames only while it waits. game thread only.
 namespace p2sr::boards {
+	// why the last demo didn't play, for the player; null when that isn't known.
+	using play_problem_fn_t = const char* (*)( void* context );
+
+	// what a screen says about it. problem may be null.
+	const char* play_problem_text( play_problem_fn_t problem, void* context );
+
 	class DemoWatch {
 	public:
 		// the frames a played demo may take to start before the wait gives

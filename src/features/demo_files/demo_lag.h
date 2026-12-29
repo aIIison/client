@@ -25,8 +25,8 @@ namespace p2sr::demos {
 	                          const std::vector< server_tick_t >&  ticks );
 
 	// a guest's moments on the ticks their packets show (server tick S shows what ran up to S - 1), where its client's
-	// clock ran off the server's: a late packet's stood 5 ticks late (Bridge Fling's orange at 1012). moments and
-	// ticks as read_moments and read_server_ticks give them.
+	// clock ran off the server's: a late packet's stood 5 ticks late (Bridge Fling's orange at 1012). one whose packet
+	// has no server tick gets 0, no tick. moments and ticks as read_moments and read_server_ticks (every) give them.
 	void take_server_ticks( std::vector< demo_moment_t >& moments, const std::vector< server_tick_t >& ticks );
 
 	// -- one command --

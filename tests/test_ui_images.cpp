@@ -6,6 +6,7 @@
 #include "render/world_labels.h"
 #include "test_support.h"
 #include "tests.h"
+#include "vtf/vtf.h"
 
 #include <cmath>
 #include <cstddef>
@@ -13,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -216,8 +218,8 @@ namespace p2sr::tests {
 		bool test_jpeg_rejects( ) {
 			image_t image;
 
-			// progressive files are refused.
-			if( decode_fixture( "progressive.jpg", image ) || !image.m_pixels.empty( ) )
+			// one saved in several scans reads like any other.
+			if( !decode_fixture( "progressive.jpg", image ) || image.m_pixels.empty( ) )
 				return false;
 
 			// cut inside the tables, nothing but the start marker, and noise
@@ -229,12 +231,12 @@ namespace p2sr::tests {
 			for( std::size_t index = 2; index < sizeof( noise ); ++index )
 				noise[ index ] = static_cast< std::uint8_t >( index * 37 );
 
-			if( whole.size( ) < 300 || decode_jpeg( bytes, 100, image ) || decode_jpeg( bytes, 2, image ) ||
-			    decode_jpeg( noise, sizeof( noise ), image ) || decode_jpeg( nullptr, 0, image ) )
+			if( whole.size( ) < 300 || decode_image( bytes, 100, image ) || decode_image( bytes, 2, image ) ||
+			    decode_image( noise, sizeof( noise ), image ) || decode_image( nullptr, 0, image ) )
 				return false;
 
 			// this one only has to return.
-			decode_jpeg( bytes, whole.size( ) - 40, image );
+			decode_image( bytes, whole.size( ) - 40, image );
 			return true;
 		}
 
@@ -255,6 +257,63 @@ namespace p2sr::tests {
 			const float     plain_x = 800.5f * projection._11 + projection._41;
 
 			return std::fabs( clip_x - plain_x ) < 1e-5f;
+		}
+
+		// is a point on the side that stays of all four planes?
+		bool inside( const RECT& area, const D3DMATRIX& matrix, float x, float y ) {
+			const float clip_x = x * matrix._11 + y * matrix._21 + matrix._41;
+			const float clip_y = x * matrix._12 + y * matrix._22 + matrix._42;
+			const float clip_w = x * matrix._14 + y * matrix._24 + matrix._44;
+
+			for( const std::array< float, 4 >& plane : ui_clip_planes( area, matrix ) ) {
+				if( plane[ 0 ] * clip_x + plane[ 1 ] * clip_y + plane[ 3 ] * clip_w < 0.0f )
+					return false;
+			}
+
+			return true;
+		}
+
+		// a mask's planes keep what is inside its area, drawn straight or turned about its left side with perspective.
+		bool test_clip_planes( ) {
+			const D3DMATRIX projection = ui_projection( 1600.0f, 900.0f );
+			const RECT      area{ 200, 100, 600, 700 };
+
+			// column-major: x shrinks, and w grows with it.
+			const float     turned[ 16 ]{ 0.99f, 0, 0, 0.0001f, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+			const D3DMATRIX matrices[]{ projection, ui_transformed_projection( turned, projection ) };
+
+			for( const D3DMATRIX& matrix : matrices ) {
+				const bool kept = inside( area, matrix, 201.0f, 101.0f ) && inside( area, matrix, 599.0f, 699.0f );
+				const bool cut  = !inside( area, matrix, 199.0f, 400.0f ) && !inside( area, matrix, 601.0f, 400.0f ) &&
+				                 !inside( area, matrix, 400.0f, 99.0f ) && !inside( area, matrix, 400.0f, 701.0f );
+
+				// a list's row scrolled out of view: nothing is left of it.
+				const RECT outside{ 200, 300, 600, 100 };
+				const bool gone = !inside( outside, matrix, 400.0f, 200.0f );
+
+				if( !kept || !cut || !gone )
+					return false;
+			}
+
+			return true;
+		}
+
+		// a plain box gets its soft edge half a pixel to each side; a picture stays as it is.
+		bool test_soft_box( ) {
+			const Rml::ColourbPremultiplied white( 255, 255 );
+			const int                       indices[]{ 0, 3, 1, 1, 3, 2 };
+			Rml::Vertex                     plain[]{ { { 10, 20 }, white, {} },
+			                                         { { 60, 20 }, white, {} },
+			                                         { { 60, 21 }, white, {} },
+			                                         { { 10, 21 }, white, {} } };
+
+			const std::optional< soft_box_t > box = soft_box( { plain, 4 }, { indices, 6 } );
+			plain[ 2 ].tex_coord                  = { 1.0f, 1.0f };
+
+			return box && box->m_vertices[ 0 ].position == Rml::Vector2f( 10.5f, 20.5f ) &&
+			       box->m_vertices[ 6 ].position == Rml::Vector2f( 60.5f, 21.5f ) &&
+			       box->m_vertices[ 0 ].colour == white && box->m_vertices[ 6 ].colour.alpha == 0 &&
+			       !soft_box( { plain, 4 }, { indices, 6 } );
 		}
 
 		bool test_premultiply( ) {
@@ -382,6 +441,43 @@ namespace p2sr::tests {
 			return order[ 0 ] == 2 && order[ 1 ] == 1 && order[ 2 ] == 3 && order[ 3 ] == 0;
 		}
 
+		// a game texture stays in its blocks: the last level in the file is the full picture. kept as an image it comes back
+		// whole, with the shape it is drawn in.
+		bool test_game_texture( ) {
+			sdk::VTFFileHeaderV7_2_t header{ };
+			std::memcpy( header.fileTypeString, "VTF", 4 );
+			header.width       = 8;
+			header.height      = 4;
+			header.numFrames   = 1;
+			header.imageFormat = sdk::IMAGE_FORMAT_DXT1;
+
+			// a smaller level of one block, then the picture's two.
+			std::string file{ reinterpret_cast< const char* >( &header ), sizeof( header ) };
+			file += std::string( 8, 's' ) + std::string( 8, 'l' ) + std::string( 8, 'r' );
+			const auto decode = []( const std::string& bytes, image_t& out ) {
+				return decode_vtf( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), out );
+			};
+
+			image_t    picture;
+			const bool whole = decode( file, picture ) && picture.m_dxt1 && picture.m_width == 8 &&
+			                   picture.m_height == 4 && picture.m_pixels.size( ) == 16 &&
+			                   picture.m_pixels.front( ) == 'l' && picture.m_pixels.back( ) == 'r';
+
+			picture.m_shown_width = 7;
+			image_t    kept;
+			const bool stored = add_ui_image( "game-texture", picture ) && !add_ui_image( "empty", image_t{ } ) &&
+			                    find_ui_image( "?p2sr/image/game-texture", kept ) && kept.m_dxt1 &&
+			                    kept.m_shown_width == 7 && kept.m_pixels == picture.m_pixels;
+			remove_ui_image( "game-texture" );
+
+			// cut short, in another format, or not a texture at all.
+			const bool  cut                                            = !decode( file.substr( 0, sizeof( header ) + 15 ), picture ) && picture.m_pixels.empty( );
+			std::string other                                          = file;
+			other[ offsetof( sdk::VTFFileHeaderV7_2_t, imageFormat ) ] = sdk::IMAGE_FORMAT_BGRA8888;
+
+			return whole && stored && cut && !decode( other, picture ) && !decode( "VTF", picture );
+		}
+
 		constexpr test_t tests[]{
 		    { "ui tga uncompressed", test_tga_uncompressed },
 		    { "ui tga rle", test_tga_rle },
@@ -390,12 +486,15 @@ namespace p2sr::tests {
 		    { "ui jpeg quadrants", test_jpeg_quadrants },
 		    { "ui jpeg restart and grey", test_jpeg_restart_and_grey },
 		    { "ui jpeg rejects", test_jpeg_rejects },
+		    { "ui game texture", test_game_texture },
 		    { "ui premultiply", test_premultiply },
 		    { "ui blur", test_blur },
 		    { "ui run time images", test_run_time_images },
 		    { "ui fallback font scripts", test_font_scripts },
 		    { "ui projection", test_projection },
 		    { "ui transform projection", test_transform_projection },
+		    { "ui clip planes", test_clip_planes },
+		    { "ui soft box", test_soft_box },
 		    { "ui colour", test_colour },
 		    { "ui world label order", test_label_order },
 		};

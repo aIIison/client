@@ -61,7 +61,7 @@ namespace p2sr::sandbox {
 	struct options_t {
 		std::string m_document;
 		std::string m_screenshot;
-		std::string m_game;     // Linux: the Portal 2 folder DXVK-native and SDL2 come from
+		std::string m_game;     // the Portal 2 folder: the menus' pictures, and on Linux DXVK-native and SDL2
 		std::string m_badge;    // --badge: the run badge --hud and --menu show
 		std::string m_compare;  // --compare pb|best|wr: what --hud's splits compare against
 
@@ -115,7 +115,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_mods{ };
 		std::string                                          m_mods_view;  // --mods <id>: that mod's settings
 
-		// --sar-import [empty | expanded | off | search <text>]: Settings > Import with the import's review
+		// --sar-import [empty | nothing | expanded | off | search <text>]: Settings > Import with the import's review
 		bool        m_sar_import{ };
 		std::string m_sar_import_state;  // and how it shows (sample_sar_import.h)
 		std::string m_sar_import_query;
@@ -162,12 +162,13 @@ namespace p2sr::sandbox {
 
 		// --hud-editor
 		// [drag|top|hidden|every|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|
-		// resize]
+		// resize|ask]
 		std::string m_hud_editor_state;
 		bool        m_dropdown{ };  // --dropdown: --settings opens its first choice row's dropdown
 		std::string m_colour;       // --colour NAME: --settings opens that colour row's picker
 		bool        m_loading{ };
 		bool        m_loading_fullgame{ };  // --loading fullgame: a fullgame run's time on it
+		bool        m_loading_hung{ };      // --loading hung: a coop load that stands still
 		std::string m_loading_picture;      // --loading workshop: a workshop map's picture
 		std::string m_boot;                 // --boot: the start-up stage its bar is at
 		std::string m_switching;            // --switching: "runs" or "instant"
@@ -285,6 +286,7 @@ namespace p2sr::sandbox {
 		// -- sandbox_start.cpp --
 
 		// the steps of start.
+		void read_game_pictures( );
 		bool attach_ui( IDirect3DDevice9* device, void* window );
 		void bind_sample_model( );
 		void start_screen( );
@@ -413,6 +415,9 @@ namespace p2sr::sandbox {
 
 		// who plays: the main menu's player card, and the profile box in the other screens' top bars.
 		SamplePlayer m_player;
+
+		// --game: what stands behind the screens.
+		GamePictures m_pictures;
 
 		// --menu: the main menu over a sample store; F1 opens the settings screen.
 		SampleMenu m_menu;

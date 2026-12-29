@@ -1,19 +1,23 @@
+#include "boot_film.h"
 #include "boot_instant.h"
 #include "boot_launch.h"
 #include "boot_log.h"
-#include "boot_update.h"
 #include "files.h"
+#include "http.h"
 #include "os.h"
 #include "p2sr_version.h"
 #include "relaunch.h"
 #include "restart_cover.h"
 #include "restart_cover_linux.h"
+#include "splash.h"
+#include "steam_folders_linux.h"
 #include "text.h"
 #include "user_data.h"
 
 #include <unistd.h>
 
 #include <cerrno>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -44,26 +48,45 @@ namespace p2sr::boot {
 			return file_exists( folder + "/portal2.sh" ) ? folder : std::string{ };
 		}
 
-		// the same in all of them, for running p2sr without %command%.
-		std::string find_game_in_steam( ) {
+		// every folder Steam may have games in: its own, and the libraries listed there.
+		std::vector< std::string > steam_libraries( ) {
 			const char* home = std::getenv( "HOME" );
 			if( !home || !home[ 0 ] )
 				return { };
 
-			for( const char* folder : { "/.local/share/Steam", "/.steam/steam", "/.steam/root", "/snap/steam/common/.local/share/Steam" } ) {
+			std::vector< std::string > libraries;
+
+			for( const char* folder : os::steam_folders ) {
 				// a missing file reads as empty: no libraries but Steam's own folder.
 				const std::string root = std::string{ home } + folder;
 				std::string       folders;
 				read_file( root + "/steamapps/libraryfolders.vdf", folders );
 
-				std::vector< std::string > libraries = steam_library_folders( folders );
-				libraries.insert( libraries.begin( ), root );
+				const std::vector< std::string > listed = steam_library_folders( folders );
+				libraries.push_back( root );
+				libraries.insert( libraries.end( ), listed.begin( ), listed.end( ) );
+			}
 
-				for( const std::string& library : libraries ) {
-					const std::string game = game_in_library( library );
-					if( !game.empty( ) )
-						return game;
-				}
+			return libraries;
+		}
+
+		// for running p2sr without %command%.
+		std::string find_game_in_steam( ) {
+			for( const std::string& library : steam_libraries( ) ) {
+				const std::string game = game_in_library( library );
+				if( !game.empty( ) )
+					return game;
+			}
+
+			return { };
+		}
+
+		// the script that starts a program with Steam's libraries; empty when Steam hasn't installed them.
+		std::string find_steam_runtime( ) {
+			for( const std::string& library : steam_libraries( ) ) {
+				const std::string script = library + os::steam_runtime_tool + "/steam-runtime/run.sh";
+				if( file_exists( script ) )
+					return script;
 			}
 
 			return { };
@@ -113,22 +136,6 @@ namespace p2sr::boot {
 			return text;
 		}
 
-		// a staged update goes in before anything else; true when it did, and the new p2sr
-		// has to run in place of this one.
-		bool install_update( const std::string& client_folder, std::string& version ) {
-			std::string   problem;
-			const apply_t update = apply_update( client_folder, P2SR_VERSION, "p2sr", core_name, version, problem );
-			if( update == apply_t::failed )
-				write_log( "[p2sr] update %s couldn't be installed, the old files are back: %s", version.c_str( ),
-				           problem.c_str( ) );
-
-			if( update != apply_t::applied )
-				return false;
-
-			write_log( "[p2sr] update %s installed; starting it", version.c_str( ) );
-			return true;
-		}
-
 		// Steam's container can't start inside itself, so a restart in there runs only the game's own part of the
 		// command (docs/re/loader.md).
 		void skip_container( std::vector< std::string >& command ) {
@@ -162,6 +169,55 @@ namespace p2sr::boot {
 			return true;
 		}
 
+		// becomes the command; returns only when that failed.
+		void become( std::vector< std::string >& command ) {
+			std::vector< char* > arguments;
+
+			for( std::string& argument : command )
+				arguments.push_back( argument.data( ) );
+
+			arguments.push_back( nullptr );
+			execvp( arguments[ 0 ], arguments.data( ) );
+		}
+
+		// updates come through a 32-bit libcurl, which few systems have. Steam's runtime has one, so without it p2sr starts
+		// over in there, once (docs/re/loader.md, "Outside of the container").
+		void start_over_with_libcurl( const std::string& self, const std::vector< std::string >& command ) {
+			if( os::http_available( ) )
+				return;
+
+			const std::string script = find_steam_runtime( );
+			const bool        inside = os::environment_variable( "STEAM_RUNTIME" ) == folder_of( script );
+			if( script.empty( ) || inside ) {
+				write_log( "[p2sr] no 32-bit libcurl: updates wait until the game runs" );
+				return;
+			}
+
+			std::vector< std::string > again{ script, self };
+			again.insert( again.end( ), command.begin( ), command.end( ) );
+
+			write_log( "[p2sr] no 32-bit libcurl here: starting over in Steam's runtime, which has one" );
+			become( again );
+			write_log( "[p2sr] that failed: %s", std::strerror( errno ) );
+		}
+
+		// what this system lacks, the game takes from Steam's runtime, as in a start by Steam. one missing library would
+		// end the game at its start, another one silences the voice lines (docs/re/loader.md, "Outside of the container").
+		void give_steam_runtime( std::vector< std::string >& command ) {
+			const bool in_container = file_exists( "/run/pressure-vessel" );
+			if( in_container || !lacks_steam_runtime( command ) )
+				return;
+
+			const std::string script = find_steam_runtime( );
+			if( script.empty( ) ) {
+				write_log( "[p2sr] Steam Linux Runtime 1.0 isn't installed in Steam: the game has only this system's libraries" );
+				return;
+			}
+
+			add_steam_runtime( command, script );
+			write_log( "[p2sr] the game starts in Steam's runtime: %s", script.c_str( ) );
+		}
+
 		// Steam's container mounts the folder of a preloaded library read-only. for the core that is the client's
 		// folder, and by default the player's data is in it too, so both go on the container's list of writable
 		// folders.
@@ -171,7 +227,15 @@ namespace p2sr::boot {
 			os::set_environment_variable( list, writable_folders( listed, client_folder, data_folder ) );
 		}
 
-		// becomes the command, with the core preloaded; returns only when that failed.
+		// an update is in place: the new p2sr starts over with the same arguments, in this process.
+		int start_updated( const std::string& client_folder, const std::string& version, char** argv ) {
+			execv( ( client_folder + "/p2sr" ).c_str( ), argv );
+
+			return fail( "the update to " + version + " was installed, but its p2sr couldn't start: " +
+			             std::strerror( errno ) + ". Start P2SR Client again." );
+		}
+
+		// starts the game, with the core preloaded; returns only when that failed.
 		int run_command( std::vector< std::string >& command, const std::string& core_path ) {
 			const std::string preload = preload_with( core_path );
 			if( setenv( "LD_PRELOAD", preload.c_str( ), 1 ) != 0 )
@@ -180,14 +244,7 @@ namespace p2sr::boot {
 			write_log( "[p2sr] LD_PRELOAD=%s", preload.c_str( ) );
 			write_log( "[p2sr] starting: %s", joined( command ).c_str( ) );
 
-			std::vector< char* > arguments;
-
-			for( std::string& argument : command )
-				arguments.push_back( argument.data( ) );
-
-			arguments.push_back( nullptr );
-			execvp( arguments[ 0 ], arguments.data( ) );
-
+			become( command );
 			return fail( "couldn't start " + command[ 0 ] + ": " + std::strerror( errno ) );
 		}
 
@@ -204,12 +261,16 @@ namespace p2sr::boot {
 
 			std::vector< std::string > command( argv + 1, argv + argc );
 			write_log( "[p2sr] command: %s", joined( command ).c_str( ) );
+			start_over_with_libcurl( self, command );
 
 			// a restart from the game: its last frame covers its place until this game's first is on screen.
 			if( os::open_restart_cover( ) )
 				write_log( "[p2sr] restart: the cover window shows the last frame of the game before" );
 			else if( !os::restart_cover_problem( ).empty( ) )
 				write_log( "[p2sr] restart: no cover window: %s", os::restart_cover_problem( ).c_str( ) );
+
+			// or the startup film does, and goes on over this game.
+			os::hand_over_splash( static_cast< std::uint32_t >( getpid( ) ) );
 
 			// a restart from the game: the one it replaces holds the core, the game's files
 			// and Steam's launch until it has exited.
@@ -221,16 +282,11 @@ namespace p2sr::boot {
 
 			os::remember_boot( self, restart_arguments( command ) );
 
-			// the new p2sr starts over with the same arguments.
+			// an update that waits goes in first. under a film that plays already it waits on, as on Windows.
 			const std::string client_folder = folder_of( self );
 			std::string       version;
-
-			if( install_update( client_folder, version ) ) {
-				execv( ( client_folder + "/p2sr" ).c_str( ), argv );
-
-				return fail( "the update to " + version + " was installed, but its p2sr couldn't start: " +
-				             std::strerror( errno ) + ". Start P2SR Client again." );
-			}
+			if( !os::splash_plays( ) && install_staged( client_folder, update_check::linux_package, version ) )
+				return start_updated( client_folder, version, argv );
 
 			const std::string core_path = client_folder + "/" + core_name;
 			if( !file_exists( core_path ) )
@@ -242,8 +298,17 @@ namespace p2sr::boot {
 			if( !complete_command( command ) )
 				return fail( "Portal 2 wasn't found. Install Portal 2 in Steam, then start P2SR Client again." );
 
+			give_steam_runtime( command );
+
 			// after a game with instant savestates, ask whether this one has them too.
-			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
+			const bool test_mode = !options.m_test_script.empty( );
+			choose_instant_savestates( data_folder, test_mode );
+
+			// the start script and the game's program are both in the game's folder.
+			const folders_t folders{ client_folder, data_folder, folder_of( command[ linux_game_index( command ) ] ) };
+			if( start_film( folders, test_mode ) &&
+			    install_behind_film( folders, update_check::linux_package, test_mode, version ) )
+				return start_updated( client_folder, version, argv );
 
 			keep_writable( client_folder, data_folder );
 

@@ -3,7 +3,7 @@
 #include <string>
 
 // a staged update in <client>/update/ (docs/releasing.md, "Installing"): the core stages it,
-// and the boot step applies it at the next start before it loads the core.
+// and the boot step applies it before it loads the core.
 namespace p2sr::boot {
 	// <client>/update.
 	std::string update_folder( const std::string& client_folder );
@@ -20,6 +20,9 @@ namespace p2sr::boot {
 
 	// whether the staged update is one the player chose (mark_staged).
 	bool staged_chosen( const std::string& client_folder );
+
+	// whether the staged update leaves the startup film's files as they are: a film that plays holds them open.
+	bool keeps_film( const std::string& client_folder );
 
 	// drops a staged update, whole or not: staged/ and its mark.
 	void discard_staged( const std::string& client_folder );

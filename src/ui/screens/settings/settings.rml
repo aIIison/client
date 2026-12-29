@@ -9,10 +9,12 @@
 	<link type="text/template" href="../../theme/value_bind.rml"/>
 	<link type="text/template" href="../../theme/place_editor.rml"/>
 	<link type="text/template" href="../../theme/settings_search.rml"/>
+	<link type="text/template" href="settings_header.rml"/>
 	<link type="text/template" href="settings_bars.rml"/>
-	<link type="text/template" href="settings_bar.rml"/>
 	<link type="text/template" href="settings_row.rml"/>
-	<link type="text/template" href="settings_hints.rml"/>
+	<link type="text/template" href="settings_about.rml"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="settings.rcss"/>
 	<!--
 		The settings list: every page whose rows are all settings. The rows
@@ -20,8 +22,8 @@
 		features/settings/settings_layout.h, in the 'settings' data model
 		(features/settings/settings_screen.h).
 
-		The navigation lists the pages by group (page.group is the caption over
-		a group's first page); the page shown (nav_open, the list's own: list_page) has its sections
+		The navigation lists the pages, with room before a group's first one
+		(page.group); the page shown (nav_open, the list's own: list_page) has its sections
 		under it. The pages with a document of their own (Keys & mouse,
 		Viewsnaps, Split triggers, Mods & modpacks) share this screen group, so
 		going between pages switches in place, without a fade.
@@ -30,38 +32,47 @@
 		carries spy-section (row.anchor): the scroll-spy scrolls to the section
 		picked (jump_*) and reports the one in view (spied). The search's
 		results (features/settings/settings_search.h) take the rows' place
-		while searching.
+		while searching. One row is picked (the settings model's picked): the
+		one the pointer or the keys were on last, whose words stand at the
+		right.
 	-->
 </head>
 <body template="p2sr-screen" screen-group="settings" data-model="settings" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
-	<div class="settings-page">
-		<div class="settings-nav" shared-part="">
-			<div class="screen-title settings-title">Settings</div>
-			<div class="settings-nav-list">
-				<div data-for="page : pages">
-					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>
-					<div class="nav-page" data-class-selected="page.index == nav_open" data-event-click="page(page.index)">{{ page.label }}</div>
-					<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.index != list_page">
-						<div data-if="!page.list"><div class="nav-section nav-blank" data-for="blank : nav_blanks">&nbsp;</div></div>
-						<div data-if="page.list"><div class="nav-section" data-for="entry : sections" data-class-selected="entry.index == section" data-event-click="section(entry.index)"><keep-in-view data-attrif-on="entry.index == section"/>{{ entry.label }}</div></div>
+	<template src="p2sr-settings-header"/>
+
+	<div class="row grow screen-body settings-page">
+		<div class="nav-stage stage" shared-part="">
+			<div class="settings-nav tilt-list">
+				<div class="settings-nav-list">
+					<div data-for="page : pages">
+						<div class="nav-group" data-if="page.group != ''"/>
+						<div class="nav-page" data-class-selected="page.index == nav_open &amp;&amp; !by_place" data-event-click="page(page.index)">{{ page.label }}</div>
+						<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.index != list_page">
+							<div data-if="!page.list"><div class="nav-section nav-blank" data-for="blank : nav_blanks">&nbsp;</div></div>
+							<div data-if="page.list"><div class="nav-section" data-for="entry : sections" data-class-selected="entry.index == section" data-event-click="section(entry.index)"><keep-in-view data-attrif-on="entry.index == section"/>{{ entry.label }}</div></div>
+						</div>
 					</div>
+				</div>
+				<div class="nav-links">
+					<div class="nav-link" data-class-selected="by_place" data-event-click="by_place()">Changed by place</div>
+					<div class="nav-link page-button" data-class-hidden="searching" data-event-click="restore()">Restore defaults</div>
 				</div>
 			</div>
 		</div>
 
 		<div class="settings-main">
-			<template src="p2sr-settings-bar"/>
+			<div class="settings-bars"><template src="p2sr-settings-bars"/></div>
 
 			<div class="settings-list page-turn" data-class-turned="turned">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
 				<div class="empty-state swap" data-class-hidden="searching || !empty">Nothing here yet. Right-click a setting on any page and pick Add to favourites.</div>
-				<div class="list-row" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.index" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
+				<div class="list-row" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.index" data-attr-spy-section="row.anchor" data-event-mousemove="row_hover(row.id)"><template src="p2sr-settings-row"/></div>
 				<template src="p2sr-place-editor"/>
 			</div>
-
-			<template src="p2sr-settings-hints"/>
 		</div>
+
+		<div class="about-stage stage"><template src="p2sr-settings-about"/></div>
 	</div>
 </body>
 </rml>

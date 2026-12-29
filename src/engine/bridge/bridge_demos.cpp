@@ -19,7 +19,7 @@ namespace p2sr {
 		sdk::CDemoRecorder* const* const found    = &sdk::demorecorder;
 		sdk::CDemoRecorder* const        recorder = found ? *found : nullptr;
 		if( !rtti::made_by( m_modules.m_engine, recorder ) ) {
-			add_problem( "engine bridge: the demo recorder wasn't found; demo_start and demo_stop are off" );
+			add_problem( "engine bridge: the demo recorder wasn't found; no demo plays, demo_start and demo_stop are off" );
 			return;
 		}
 
@@ -31,7 +31,7 @@ namespace p2sr {
 			m_StartRecording.remove( );
 			m_StopRecording.remove( );
 			m_SetSignonState.remove( );
-			add_problem( "engine bridge: the demo recorder couldn't be hooked; demo_start and demo_stop are off" );
+			add_problem( "engine bridge: the demo recorder couldn't be hooked; no demo plays, demo_start and demo_stop are off" );
 
 			return;
 		}
@@ -188,15 +188,27 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::play_demo( const char* path ) {
+		demo_player_state_t state{ };
+		state.m_closing        = m_hooks_removed;
+		state.m_recorder_found = m_demo_recorder != nullptr;
+		state.m_recording      = m_demo_recorder && m_demo_recorder->IsRecording( );
+		state.m_in_map         = m_game_state && m_game_state->m_map[ 0 ];
+
+		m_demo_problem = demo_player_problem( state );
+
+		if( m_demo_problem )
+			return false;
+
+		// the path may not fit the console line.
 		char command[ 600 ];
 
-		if( !m_demo_recorder || m_hooks_removed || !play_demo_command( path, command, sizeof( command ) ) )
+		if( !play_demo_command( path, command, sizeof( command ), m_demo_problem ) )
 			return false;
 
-		if( m_demo_recorder->IsRecording( ) )
-			return false;
+		if( !run_command( command ) )
+			m_demo_problem = "The game didn't take the demo. Restart the game and try again";
 
-		return run_command( command );
+		return !m_demo_problem;
 	}
 
 	int EngineBridge::StartRecording( sdk::CDemoRecorder* recorder, const char* name, bool continuously ) {

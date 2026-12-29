@@ -12,7 +12,7 @@
 #include <utility>
 
 // Watch on a board run: its demo downloaded and played, the coop partner's
-// side of it, and its video page.
+// side of it.
 namespace p2sr::boards {
 	namespace {
 		// "Blue: hero", or only the name while it isn't known who was which;
@@ -184,7 +184,7 @@ namespace p2sr::boards {
 		// play it, and get the partner's side of the run meanwhile.
 		if( !actions.m_play ||
 		    !actions.m_play( actions.m_context, watched.m_path.c_str( ), watched_title( ).c_str( ) ) )
-			copy_text( m_download_note, "The demo couldn't play" );
+			copy_text( m_download_note, play_problem_text( actions.m_play_problem, actions.m_context ) );
 		else
 			fetch_partner( );
 	}
@@ -292,26 +292,6 @@ namespace p2sr::boards {
 
 		if( wanted )
 			switch_side( m_watched[ m_watched_side ].m_path.c_str( ) );
-	}
-
-	bool Boards::watch_video( const char* map, std::int32_t row, std::int32_t runner ) {
-		map_board_t* board = enabled_board( map );
-		if( !board || !board->m_known || !m_sources.m_actions.m_open_url )
-			return false;
-
-		if( row < 0 || runner < 0 )
-			return false;
-
-		if( static_cast< std::size_t >( row ) >= board->m_entries.size( ) )
-			return false;
-
-		const leaderboard::board_entry_t& entry = board->m_entries[ static_cast< std::size_t >( row ) ];
-		char                              url[ 160 ];
-
-		if( !video_url( entry, static_cast< std::size_t >( runner ), url, sizeof( url ) ) )
-			return false;
-
-		return m_sources.m_actions.m_open_url( m_sources.m_actions.m_context, url );
 	}
 
 	void Boards::cancel_download( ) {

@@ -153,17 +153,34 @@ namespace p2sr {
 		// backdrop's caption. made once, so looking for them never allocates.
 		const Rml::String clear_classes[]{ "footer", "hints", "backdrop-caption" };
 
-		// the stack's bottom offset as it rises above one element after another, in pixels.
+		// a panel over the game; a tall one at the right moves the stack to its side.
+		const Rml::String panel_class{ "tool-panel" };
+
+		// the stack's offsets as it clears one element after another, in pixels.
 		struct stack_place_t {
 			float m_bottom;
+			float m_right;
 			float m_screen_width;
 			float m_screen_height;
 			float m_dp;
 
+			static toast_stack::box_t box_of( Rml::Element* element, const Rml::Vector2f& size ) {
+				const Rml::Vector2f offset = element->GetAbsoluteOffset( Rml::BoxArea::Border );
+				return { offset.x, offset.y, size.x, size.y };
+			}
+
 			void clear( Rml::Element* element, const Rml::Vector2f& size ) {
-				const Rml::Vector2f      offset = element->GetAbsoluteOffset( Rml::BoxArea::Border );
-				const toast_stack::box_t box{ offset.x, offset.y, size.x, size.y };
-				m_bottom = toast_stack::clear( m_bottom, box, m_screen_width, m_screen_height, m_dp );
+				m_bottom = toast_stack::clear( m_bottom, box_of( element, size ), m_screen_width, m_screen_height, m_dp );
+			}
+
+			// false when the element isn't a tall panel at the right.
+			bool stand_beside( Rml::Element* element ) {
+				const toast_stack::box_t box = box_of( element, element->GetBox( ).GetSize( Rml::BoxArea::Border ) );
+				if( !toast_stack::tall( box, m_screen_width, m_screen_height ) )
+					return false;
+
+				m_right = toast_stack::beside( m_right, box, m_screen_width, m_dp );
+				return true;
 			}
 		};
 
@@ -180,8 +197,22 @@ namespace p2sr {
 				return;
 			}
 
+			if( element->IsClassSet( panel_class ) && place.stand_beside( element ) )
+				return;
+
 			for( int index = 0, count = element->GetNumChildren( ); index < count; ++index )
 				clear_marked( element->GetChild( index ), place );
+		}
+
+		// slides one of the stack's offsets to where it belongs, at once when jump.
+		void move_stack( Rml::Element& stack, Rml::PropertyId side, LengthMotion& motion, float to, bool jump ) {
+			if( jump )
+				motion.stay( to );
+			else if( std::abs( to - motion.to( ) ) >= 0.5f )
+				motion.go( to );
+
+			if( jump || motion.moving( ) )
+				stack.SetProperty( side, Rml::Property( motion.advance( ), Rml::Unit::PX ) );
 		}
 	}
 
@@ -198,7 +229,8 @@ namespace p2sr {
 	}
 
 	// while toasts show: the stack rises above the HUD's elements in the bottom-right corner and what
-	// clear_marked finds on the open screens, and slides there when they change. at once when jump.
+	// clear_marked finds on the open screens, stands beside an editor's panel, and slides when they change. at once
+	// when jump.
 	void UiBackend::place_toasts( bool jump ) {
 		Rml::Element* container = m_toast_document ? m_toast_document->GetElementById( "toasts" ) : nullptr;
 		if( !container || m_toasts.empty( ) )
@@ -209,6 +241,7 @@ namespace p2sr {
 		stack_place_t place{ };
 		place.m_dp            = m_context->GetDensityIndependentPixelRatio( );
 		place.m_bottom        = toast_stack::margin_dp * place.m_dp;
+		place.m_right         = place.m_bottom;
 		place.m_screen_width  = static_cast< float >( m_width );
 		place.m_screen_height = static_cast< float >( m_height );
 
@@ -220,19 +253,13 @@ namespace p2sr {
 			}
 		}
 
-		// above the open screens' key hints.
+		// clear of the open screens' key hints and panels.
 		for( const screen_t& screen : m_screens ) {
 			if( screen.m_open && screen.m_document )
 				clear_marked( screen.m_document, place );
 		}
 
-		if( jump )
-			m_toast_bottom.stay( place.m_bottom );
-		else if( std::abs( place.m_bottom - m_toast_bottom.to( ) ) >= 0.5f )
-			m_toast_bottom.go( place.m_bottom );
-
-		if( jump || m_toast_bottom.moving( ) )
-			container->SetProperty( Rml::PropertyId::Bottom,
-			                        Rml::Property( m_toast_bottom.advance( ), Rml::Unit::PX ) );
+		move_stack( *container, Rml::PropertyId::Bottom, m_toast_bottom, place.m_bottom, jump );
+		move_stack( *container, Rml::PropertyId::Right, m_toast_right, place.m_right, jump );
 	}
 }

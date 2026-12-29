@@ -59,7 +59,7 @@ namespace p2sr::pause {
 		m_chapter              = chapter;
 		m_row_count            = cm::build_rows( *m_sources.m_store, index, "", m_panel.board( ), m_rows.data( ), m_rows.size( ) );
 		m_built_board_revision = m_panel.board_revision( );
-		cm::format_subtitle( index, "", m_row_count, m_chapter_title, sizeof( m_chapter_title ) );
+		copy_text( m_chapter_title, cm_chapters[ index ].m_name );
 
 		// the pick stays when the chapter holds it, else it moves to the first chamber.
 		bool kept{ };

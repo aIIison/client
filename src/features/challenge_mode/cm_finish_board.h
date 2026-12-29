@@ -59,14 +59,15 @@ namespace p2sr::cm {
 		bool          m_run;                 // this run, which is not on the board yet
 		bool          m_friend;
 		bool          m_has_demo;
+		bool          m_can_compare;  // on the board, so its splits can be raced
+		bool          m_compared;     // the timer's splits compare against it
 		bool          m_coop;
 		bool          m_roles;
 		char          m_runners[ 2 ][ leaderboard::max_name ];
 		bool          m_has_runner_demo[ 2 ];
 		std::int64_t  m_runner_demo[ 2 ];
-		bool          m_has_runner_video[ 2 ];  // each runner's own video
-		std::int32_t  m_entry;                  // into the board's entries; -1 for a local PB
-		std::int32_t  m_place;                  // its place in the list, as the board cursor counts
+		std::int32_t  m_entry;  // into the board's entries; -1 for a local PB
+		std::int32_t  m_place;  // its place in the list, as the board cursor counts
 	};
 
 	// one bar of the PB history's sparkline.

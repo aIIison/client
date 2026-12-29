@@ -20,7 +20,7 @@ namespace p2sr::sandbox {
 		    "  --timeline FILE             script for --record\n"
 		    "  --jumps                     press every switch of the screen, print what moves or appears in one frame\n"
 		    "  --wait S, --width W, --height H   capture delay and window size\n"
-		    "  --game DIR                  Portal 2 folder (Linux; also P2SR_GAME)\n"
+		    "  --game DIR                  Portal 2 folder: the pictures behind the menu (Linux: also P2SR_GAME)\n"
 		    "  --mid WHAT                  change just before the capture: dropdown|toast|hover X Y|close|section "
 		    "NAME|keys LIST|menu NAME [X]|row NAME\n"
 		    "  --hud [layout|coop|long]    the HUD; --hud-editor [state]; --hud-option A B C; --hud-element DOC\n"
@@ -36,9 +36,9 @@ namespace p2sr::sandbox {
 		    "  --practice [partner [state] [orange]] [takeover [state]], --partner [needed|downloading|ready|missing], --demos, --workshop "
 		    "[empty|offline|download|voted|plain|white|delete|delete-game], "
 		    "--coop-lobby [screen], --session [practice] [place]\n"
-		    "  --pause [chambers|swap|swap-off|demo], --preflight, --chapter N, --gpu "
+		    "  --pause [chambers|swap|swap-off|hub|demo], --preflight, --chapter N, --gpu "
 		    "nvidia|amd [off|on|boost]\n"
-		    "  --loading [fullgame] [workshop FILE], --boot [stage], --switching [instant], --console [state], --chat [state], "
+		    "  --loading [fullgame] [hung] [workshop FILE], --boot [stage], --switching [instant], --console [state], --chat [state], "
 		    "--toasts [one|long|stack]\n"
 		    "  --stylesheet FILE, --unstyle, --switch N, --probe A B\n" };
 
@@ -127,7 +127,7 @@ namespace p2sr::sandbox {
 			options.m_hud        = true;
 			options.m_hud_editor = true;
 			arguments.take_one_of( { "drag", "top", "hidden", "every", "nobar", "options", "options-end", "picker",
-			                         "search", "picker-edit", "picker-edit-right", "share", "import", "resize" },
+			                         "search", "picker-edit", "picker-edit-right", "share", "import", "resize", "ask" },
 			                       options.m_hud_editor_state );
 		}
 
@@ -166,7 +166,7 @@ namespace p2sr::sandbox {
 			options.m_settings         = true;
 			options.m_settings_section = "Import";
 
-			if( !arguments.take_one_of( { "empty", "expanded", "off", "search" }, options.m_sar_import_state ) )
+			if( !arguments.take_one_of( { "empty", "nothing", "expanded", "off", "search" }, options.m_sar_import_state ) )
 				return;
 
 			if( options.m_sar_import_state == "search" && arguments.more( ) )
@@ -222,10 +222,10 @@ namespace p2sr::sandbox {
 
 			// --fullgame-menu stats [many] | empty: the runs page; many has over 1000 attempts, 70 of them finished.
 			// livesplit | livesplit-one | livesplit-start | imported: the LiveSplit import. board | board-sp |
-			// board-long | board-download: the Board tab.
+			// board-long | board-download: the Board tab. sp_ch9 or another category's id: its page.
 			const std::string stage = arguments.peek( );
 
-			if( stage.rfind( "board", 0 ) == 0 ) {
+			if( stage.rfind( "board", 0 ) == 0 || stage.rfind( "sp_", 0 ) == 0 ) {
 				options.m_stats = arguments.take( );
 				return;
 			}
@@ -273,11 +273,12 @@ namespace p2sr::sandbox {
 			                       options.m_workshop );
 		}
 
-		// --loading [fullgame] [workshop FILE]: fullgame shows a run's time on it, workshop loads a workshop map with this
-		// picture.
+		// --loading [fullgame] [hung] [workshop FILE]: fullgame shows a run's time on it, hung is a coop load that stands
+		// still, with its Leave button, and workshop loads a workshop map with this picture.
 		void read_loading( options_t& options, arguments_t& arguments ) {
 			options.m_loading          = true;
 			options.m_loading_fullgame = arguments.take_word( "fullgame" ) || options.m_loading_fullgame;
+			options.m_loading_hung     = arguments.take_word( "hung" ) || options.m_loading_hung;
 
 			if( arguments.take_word( "workshop" ) )
 				arguments.take_name( options.m_loading_picture );
@@ -337,7 +338,7 @@ namespace p2sr::sandbox {
 			if( arguments.take_word( "chambers" ) )
 				options.m_pause_chambers = true;
 			else
-				arguments.take_one_of( { "swap", "swap-off", "demo" }, options.m_pause_state );
+				arguments.take_one_of( { "swap", "swap-off", "hub", "demo" }, options.m_pause_state );
 		}
 
 		void read_preflight( options_t& options, arguments_t& ) {

@@ -6,6 +6,7 @@
 #include "config.h"
 #include "coop/host_swap.h"
 #include "coop/invite_card.h"
+#include "coop/progress_reset.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
@@ -36,6 +37,7 @@ namespace p2sr::pause {
 		select_chamber,
 		swap_host,         // press Swap host: ask, agree or withdraw
 		session_settings,  // the Session settings panel: the in-play tools, and the trigger editor
+		go_to_hub,         // both players to the coop hub, as the game's own entry does
 		count
 	};
 
@@ -54,6 +56,13 @@ namespace p2sr::pause {
 	// the chamber (a challenge mode map) suits the session: coop chambers in
 	// coop, single player ones in single player, none for a guest or a demo.
 	bool chamber_fits( chamber_select_t select, const char* map ) noexcept;
+
+	// Go to hub shows here, on the maps where the game's own pause menu has it: in coop, but not in a workshop map
+	// or in the hub. in challenge mode the game has it too, the client doesn't.
+	bool hub_offered( const game_state_t& state ) noexcept;
+
+	// it can act. in the Calibration Course only a player who has finished a map gets to the hub this way.
+	bool hub_open( const game_state_t& state, coop_lobby::coop_progress_t progress ) noexcept;
 
 	// what the screen asks of the client. any may be null.
 	struct pause_actions_t {
@@ -83,6 +92,11 @@ namespace p2sr::pause {
 		void ( *m_swap_view )( void* context, coop::swap_view_t& view );
 		bool ( *m_swap )( void* context );
 
+		// Go to hub, and this player's coop progress, which it asks for in the
+		// Calibration Course. null: not known.
+		bool ( *m_go_to_hub )( void* context ){ };
+		coop_lobby::coop_progress_t ( *m_progress )( void* context ){ };
+
 		// a run's timer is going in Run mode: Restart, Exit, Quit and the
 		// switch to Practice ask first. null: never.
 		bool ( *m_run_going )( void* context ){ };
@@ -107,8 +121,8 @@ namespace p2sr::pause {
 		workshop::map_names_t m_names{ };
 	};
 
-	// the header: where the player is, and whether Restart and Select
-	// chamber can act.
+	// the header: where the player is, and whether Restart, Select
+	// chamber and Go to hub can act.
 	struct pause_view_t {
 		char             m_map[ workshop::max_shown_name ];  // the map's display name
 		char             m_detail[ 48 ];                     // "Challenge mode", "Coop", "Single player", "Demo"
@@ -118,6 +132,8 @@ namespace p2sr::pause {
 		chamber_select_t m_select;
 		bool             m_can_select;         // Select chamber can act
 		char             m_select_note[ 64 ];  // for the bottom line: what it does, or why it can't
+		bool             m_hub_shown;          // Go to hub shows (hub_offered)
+		bool             m_hub_open;           // and can act (hub_open)
 	};
 
 	void build_view( const game_state_t& state, pause_view_t& view );
@@ -143,7 +159,7 @@ namespace p2sr::pause {
 
 			// the chamber panel's (challenge_mode/chamber_panel.h): the CM browser's
 			// actions, of which the panel uses its own; the config for
-			// Compare against and the session's attempts. any may be null.
+			// Race against and the session's attempts. any may be null.
 			Config*                       m_config;
 			const attempts::SessionStats* m_attempts;
 			cm::cm_actions_t              m_chamber_actions;
@@ -246,8 +262,8 @@ namespace p2sr::pause {
 			return m_mode == 0 ? run_mode_t::run : run_mode_t::practice;
 		}
 
-		// the entry that asks "Leave the run?" and acts on its next press;
-		// entry_t::count for none.
+		// the entry that asks ("Leave the run?", or whether both go to the hub) and
+		// acts on its next press; entry_t::count for none.
 		entry_t confirming( ) const noexcept {
 			return m_confirm < 0 ? entry_t::count : static_cast< entry_t >( m_confirm );
 		}
@@ -285,6 +301,9 @@ namespace p2sr::pause {
 		void entry_key( std::int32_t key );
 		void picker_key( std::int32_t key );
 
+		// Swap host and Go to hub only show where they mean something.
+		bool shows( entry_t entry ) const noexcept;
+
 		// an entry that can't act is greyed, and its note says why.
 		bool        can_act( entry_t entry ) const noexcept;
 		const char* entry_note( entry_t entry ) const noexcept;
@@ -305,8 +324,8 @@ namespace p2sr::pause {
 		// reads whether the Session settings panel shows; true when that changed.
 		bool read_panel( );
 
-		// the entry leaves a going run: its first press asks; true when it
-		// asked now, so the entry waits.
+		// the entry leaves a going run, or takes both players to the hub: its first
+		// press asks; true when it asked now, so the entry waits.
 		bool ask_first( entry_t entry );
 
 		// drops a question; true when one was up.
@@ -328,7 +347,7 @@ namespace p2sr::pause {
 		coop::swap_view_t m_swap{ };
 		std::int32_t      m_focus{ };
 		std::int32_t      m_mode{ };
-		std::int32_t      m_confirm{ -1 };      // bound: the entry asking "Leave the run?"; -1 none
+		std::int32_t      m_confirm{ -1 };      // bound: the entry that asks; -1 none
 		const char*       m_picker{ };          // the screen Select chamber opens; null: its own list
 		bool              m_confirm_switch{ };  // bound: the switch to Practice asks
 		bool              m_beside_panel{ };    // bound: the Session settings panel shows

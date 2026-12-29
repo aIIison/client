@@ -50,6 +50,12 @@ namespace p2sr::loading {
 	inline constexpr float abandon_seconds{ 2.0f };
 	bool                   load_over( bool finished, bool loading, float frame_time, float& idle_seconds ) noexcept;
 
+	// whether a load has stood still long enough for the Leave button: leave_seconds of frames, none of which worked on
+	// it. a frame of busy_frame_seconds did, since the engine loads inside a frame. waiting_seconds counts the others.
+	inline constexpr float leave_seconds{ 10.0f };
+	inline constexpr float busy_frame_seconds{ 0.25f };
+	bool                   load_hangs( float frame_time, float& waiting_seconds ) noexcept;
+
 	// the bar's percentage when a load that continues another (it started
 	// while the screen was still up) reached percent of its own: the rest
 	// of the bar from base on, so one bar covers both.
@@ -103,6 +109,9 @@ namespace p2sr::loading {
 			// map without one. may be null.
 			workshop::map_names_t m_names{ };
 			bool ( *m_picture )( void* context, const char* level, image_t& behind ){ };
+
+			// ends the session for the main menu: the Leave button of a coop load that hangs. null: there is none.
+			void ( *m_leave )( void* context ){ };
 		};
 
 		LoadingScreen( ) = default;
@@ -142,6 +151,15 @@ namespace p2sr::loading {
 		void finish( );
 
 		void set_badge( const run_mode::badge_t& badge );
+
+		// the Leave button shows, and Escape does the same.
+		bool can_leave( ) const noexcept {
+			return m_can_leave;
+		}
+
+		// both do nothing while the button doesn't show.
+		void leave( );
+		void key( std::int32_t key );
 
 		bool showing( ) const noexcept {
 			return m_open;
@@ -208,6 +226,8 @@ namespace p2sr::loading {
 
 		void close( );
 		void advance( std::int64_t now_us, std::uint32_t presents );
+		void offer_leave( bool offered );
+		void end_wait( );
 		void stop_listening( );
 
 		std::atomic_bool m_enabled{ true };
@@ -231,6 +251,12 @@ namespace p2sr::loading {
 		std::int64_t  m_start_us{ };
 		std::int64_t  m_last_update_us{ };
 		load_timing_t m_timing{ };
+
+		// the way out of a load that hangs.
+		bool  m_coop{ };  // this load may wait for the other player or the server
+		bool  m_can_leave{ };
+		bool  m_left{ };  // the player took it
+		float m_waiting_seconds{ };
 
 		// the bar.
 		std::int32_t m_engine{ };    // the engine's percentage for this load

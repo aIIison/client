@@ -638,8 +638,9 @@ minute each. "Verified in game" below means the run printed the event or state d
   (the console prints `player_connect_full` and `Sending full update`), it drops to zero and
   counts again. It happens on the first load and after `mp_restart_level`. A player's death in
   coop (`kill`, `cmd2 kill`) doesn't touch it. A player's own reset always reloads the level,
-  so `CmTimerTracker` takes a drop within a level as the same attempt counted from zero again
-  (`cm_timer_start` without a stop) and stops an attempt only at the level's end.
+  so `CmTimerTracker` reports the count starting over within a level as the same attempt
+  (`cm_timer_start` without a stop). It recognises a drop to zero or the first tick. A guest
+  can miss those samples, so a drop of more than one tick also counts as a reset.
 - **The end flags need it before the level spawns (#841):** see
   [The challenge mode end flags' spawner](#the-challenge-mode-end-flags-spawner-841). Setting the cvar
   at level start gives a coop map started that way a CM timer but no flags.
@@ -713,9 +714,12 @@ A single player challenge mode run ends at the end flags or at the level's exit,
   the player's seconds taken at that moment. The flags' touch handler (`0x103b0b80` in this build) reaches the same
   routine through `0x103d70e0`. So both ends read the statistic the client's timer reads.
 - **What the client does:** `EngineBridge::finish_at_exit` finishes a running timer on that input, before the game
-  handles it. Where the flags came first the timer no longer runs, so nothing stops twice. After the exit no attempt
-  starts until the next level: on Linux the statistic was once a little smaller in the tick after it
-  (sp_a2_catapult_intro), and a smaller value is otherwise a new attempt.
+  handles it. Where the flags came first the timer no longer runs, so nothing stops twice. After the exit even a
+  reset waits for the next level.
+- **A smaller count after the finish on Linux (#1729, #2132):** the count can slip back by a tick at the exit
+  (sp_a2_catapult_intro) or at the flags (Buttons). On Buttons the recorded partner heard a second start at
+  tick 114 instead of 113 immediately after the finish at 31.70, and the timer lost its splits. The tracker
+  ignores a drop of one tick or less while the count is past its first tick.
 - **Signature:** none new. The input comes through the `AcceptInput` hook, the statistic from `UpdateSecondsTaken`.
 - **How found:** the table read from the shipped `server.dll`, the triggers from the nine maps' entity lists, the
   routines decompiled in REA.
@@ -1114,7 +1118,8 @@ The fields in `server.so`'s data maps are in [entity_fields.md](entity_fields.md
   extension `.83`, gets no `.dem`, and `CDemoFile::Open` fails (#282).
 - **Used by:** `EngineBridge::play_demo( path )`. It checks the path (`.dem`, no quote,
   semicolon or line break that would end or split the console line), refuses while a demo
-  records, and queues `playdemo "<path>"` with the `.dem` kept, so a name with another dot
+  records outside of a map (#2148: from a map, the wrapped `playdemo` leaves it first, which ends
+  the recording), and queues `playdemo "<path>"` with the `.dem` kept, so a name with another dot
   plays too. New demo names have no other dot (`demos::file_name`).
 - **Status:** verified in the game on Windows: a hidden test copy ran
   `playdemo "<absolute path outside the game folder>"`, which printed
@@ -1152,8 +1157,12 @@ The fields in `server.so`'s data maps are in [entity_fields.md](entity_fields.md
   - on a physics prop (#914, `tests/game/recorded_partner_drops.cfg`): the partner's dropped
     cube on Lasers followed the run's recorded path each tick and came to rest where the run's
     did, within 0.1 units.
-  - Linux: static only. Slot 114 and the fields are the ones the player's teleport already uses
-    there; nothing new to port.
+- **Linux (#2013):** `tests/game/teleport.ps1` turned cheats off after entering Practice, which
+  enables them. The first move was refused. With cheats on, the server reported a move to
+  100 200 300 and `getpos` confirmed x and y within 0.01 units.
+  In `tests/game/recorded_partner_drops.cfg` the first cube on Lasers followed the recorded
+  path from tick 639 to 686 and rested within 0.1 units at tick 705. The partner then waited
+  for the other player's portals, so this run checked only the first drop.
 
 ### `IVEngineClient::WorldToScreenMatrix` (37) (#91)
 

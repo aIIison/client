@@ -13,6 +13,7 @@
 namespace p2sr {
 	namespace {
 		const Rml::String rank_attribute{ "rank" };
+		const Rml::String white_attribute{ "on-white" };
 
 		// as every screen names the theme's files, from its own folder.
 		const Rml::String trophy{ "<img src=\"../../theme/icons/trophy.tga\"/>" };
@@ -31,17 +32,19 @@ namespace p2sr {
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
 
-				if( changed.count( rank_attribute ) == 0 )
+				if( changed.count( rank_attribute ) == 0 && changed.count( white_attribute ) == 0 )
 					return;
 
-				const Rml::String text = GetAttribute< Rml::String >( rank_attribute, "" );
-				if( text != m_text )
-					show( text );
+				const Rml::String text     = GetAttribute< Rml::String >( rank_attribute, "" );
+				const bool        on_white = HasAttribute( white_attribute );
+				if( text != m_text || on_white != m_on_white )
+					show( text, on_white );
 			}
 
 		private:
-			void show( const Rml::String& text ) {
-				m_text = text;
+			void show( const Rml::String& text, bool on_white ) {
+				m_text     = text;
+				m_on_white = on_white;
 
 				const int  place = place_in( text );
 				const bool first = place == 1 && GetAttribute< Rml::String >( "trophy", "" ) != "none";
@@ -53,7 +56,7 @@ namespace p2sr {
 				}
 
 				// the text's colour, or the trophy's.
-				const rgba_t        colour = rank_colour( place );
+				const rgba_t        colour = rank_colour( place, on_white );
 				const Rml::Property tint{ Rml::Colourb( colour.m_r, colour.m_g, colour.m_b ), Rml::Unit::COLOUR };
 				SetProperty( Rml::PropertyId::Color, tint );
 
@@ -62,6 +65,7 @@ namespace p2sr {
 			}
 
 			Rml::String m_text;
+			bool        m_on_white{ };
 		};
 	}
 

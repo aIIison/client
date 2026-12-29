@@ -10,132 +10,440 @@
 	     baselines and a gutter instead of separate cards or rules. -->
 	<style>
 		.finish-window {
-			width: 1024dp;
+			width: 1064dp;
 			max-width: 96%;
 			height: 796dp;
 			max-height: 94%;
 			padding: 32dp;
-			gap: 28dp;
+			gap: 26dp;
 		}
-		.finish-head, .finish-body { gap: 48dp; }
-		.finish-head, .finish-foot, .finish-tabs, .table-head, .map-choice, .note { flex-shrink: 0; }
+
+		.finish-head,
+		.finish-body {
+			gap: 52dp;
+		}
+
+		.finish-head,
+		.finish-foot,
+		.finish-tabs,
+		.table-head,
+		.map-choice,
+		.note {
+			flex-shrink: 0;
+		}
+
 		.finish-body {
 			flex: 1 1 0dp;
 			align-items: stretch;
 			min-height: 0dp;
 		}
-		.left { flex: 0 0 34%; min-width: 0dp; }
-		.right { flex: 1 1 0dp; min-width: 0dp; }
-		.result-status { transition: color 0.12s quadratic-out; }
-		.result-status:hover { color: #FFFFFF; }
-		.finish-head .right { gap: 20dp; align-items: center; }
-		.clock { flex: 1 1 0dp; }
-		.records { gap: 6dp; min-width: 178dp; }
-		.records .stat-line { gap: 12dp; }
-		.finish-tabs, .map-choice { height: 40dp; margin-bottom: 8dp; }
-		.map-choice .dropdown { width: 100%; }
-		.map-choice .dropdown-button {
-			background-color: #00000000;
-			border-left-width: 0dp;
-			border-right-width: 0dp;
-			border-color: #00000000;
-			padding: 0dp 20dp 0dp 0dp;
-			font-size: 16dp;
-			font-weight: 600;
+
+		.left {
+			flex: 0 0 34%;
+			min-width: 0dp;
 		}
-		/* Align the visible chevron with PB, accounting for the icon's transparent edge. */
-		.map-choice .dropdown-button img { right: -2dp; }
-		.map-choice .dropdown-button:hover, .map-choice .dropdown-button.open { color: #5B9DFF; }
-		.finish-tabs { gap: 28dp; }
-		.finish-tabs .tabs { flex: 0 0 180dp; }
-		.scroll { min-height: 0dp; overflow-y: auto; flex: 0 1 auto; }
-		.results { flex: 1 1 0dp; min-height: 0dp; }
-		.table, .table-head { margin: 0dp -10dp; }
+
+		.right {
+			flex: 1 1 0dp;
+			min-width: 0dp;
+		}
+
+		.result-status {
+			transition: color 0.12s quadratic-out;
+		}
+
+		.result-status:hover {
+			color: #F2F4F5;
+		}
+
+		.finish-head .right {
+			gap: 20dp;
+			align-items: center;
+		}
+
+		.clock {
+			flex: 1 1 0dp;
+		}
+
+		.records {
+			gap: 6dp;
+			min-width: 178dp;
+		}
+
+		.records .stat-line {
+			gap: 12dp;
+		}
+
+		.finish-tabs,
+		.map-choice {
+			height: 40dp;
+			margin-bottom: 4dp;
+		}
+
+		.map-choice .dropdown {
+			width: 100%;
+		}
+
+		.map-choice .dropdown-button {
+			font-size: 23dp;
+		}
+
+		/* the visible chevron ends where the PBs under it do, whatever its picture's empty edge. */
+		.map-choice .dropdown-button img {
+			right: -2dp;
+		}
+
+		.finish-tabs .tabs {
+			flex-shrink: 0;
+		}
+
+		.results {
+			flex: 1 1 0dp;
+			min-height: 0dp;
+		}
+
+		.scroll {
+			flex: 0 1 auto;
+			min-height: 0dp;
+			overflow-y: auto;
+		}
+
+		/* the rows' text stands on the columns' edges, and a marked row
+		   reaches past them. */
+		.table,
+		.table-head {
+			margin: 0dp -12dp;
+		}
+
 		/* a list's scrollbar takes no width and sits right of the rows, so they
 		   stay under their column heads when the list scrolls. */
-		.table.scroll { margin-right: -20dp; padding-right: 10dp; }
-		.table.scroll scrollbarvertical { margin-left: -10dp; }
-		.table-head { padding: 0dp 10dp; height: 38dp; }
-		.table-row {
-			height: 44dp;
-			padding: 0dp 10dp 0dp 7dp;
-			border-radius: 6dp;
+		.table.scroll {
+			margin-right: -22dp;
+			padding-right: 10dp;
 		}
-		.table-row .col-name { font-size: 16dp; }
-		.table-row .col-time { font-size: 16dp; }
-		.col-num { flex: 0 0 40dp; }
-		.col-time, .col-count { flex: 0 0 94dp; }
-		.board .col-num { flex-basis: 54dp; }
-		.board .board-rows .board-row { height: 48dp; gap: 0dp; border-top-width: 0dp; border-bottom-width: 0dp; border-right-width: 0dp; }
-		.table-row.picked { background-color: #5B9DFF1F; }
-		.table-row.picked .col-num, .table-row.picked .col-name, .table-row.picked .col-time { color: #5B9DFF; }
-		.table-row.picked .col-name { font-weight: 600; }
-		.table-row.current .col-num { color: #5B9DFF; }
-		.portrait { position: relative; width: 28dp; height: 28dp; margin-right: 12dp; }
-		.portrait .avatar-pic { width: 28dp; height: 28dp; background-color: #2C3038; border-radius: 4dp; overflow: hidden; }
-		.portrait img { width: 28dp; height: 28dp; }
-		.portrait .friend-badge { width: 11dp; height: 11dp; right: -4dp; bottom: -4dp; border-radius: 7dp; }
-		.portrait .friend-badge img { width: 11dp; height: 11dp; }
-		.watch-slot { flex: 0 0 30dp; margin-left: 12dp; }
-		.note { gap: 8dp; }
-		.split-info { margin-top: 14dp; }
+
+		.table.scroll scrollbarvertical {
+			margin-left: -10dp;
+		}
+
+		.table-head {
+			height: 34dp;
+			padding: 0dp 12dp;
+		}
+
+		.table-row {
+			height: 40dp;
+			padding: 0dp 12dp;
+		}
+
+		.table-row .col-name,
+		.table-row .col-time,
+		.table-row .col-count {
+			font-size: 22dp;
+		}
+
+		.col-num {
+			flex: 0 0 40dp;
+		}
+
+		.col-time,
+		.col-count {
+			flex: 0 0 94dp;
+		}
+
+		/* the picked chamber, and the player's own run; the row the keys are on is white. */
+		.table-row.picked:not(.selected) {
+			background-color: #FFFFFF26;
+		}
+
+		.table-row.picked .col-name {
+			font-weight: 600;
+		}
+
+		.table-row.picked:not(.selected) .col-name,
+		.table-row.current:not(.selected) .col-num {
+			color: #FFFFFF;
+		}
+
+		.board .table {
+			gap: 0dp;
+		}
+
+		.board .empty-state {
+			padding: 8dp 0dp;
+		}
+
+		.board .col-num {
+			flex-basis: 62dp;
+		}
+
+		.board .board-rank {
+			font-weight: 600;
+		}
+
+		.board .board-rows .board-row {
+			height: 40dp;
+			gap: 0dp;
+		}
+
+		/* as on every board: the time takes the width it needs, beside its row's buttons. */
+		.board .board-row .col-time {
+			flex-basis: auto;
+			min-width: 37dp;
+			margin-left: 18dp;
+		}
+
+		.portrait {
+			position: relative;
+			width: 24dp;
+			height: 24dp;
+			margin-right: 12dp;
+		}
+
+		.portrait .friend-badge {
+			width: 11dp;
+			height: 11dp;
+			right: -4dp;
+			bottom: -4dp;
+		}
+
+		.portrait .friend-badge img {
+			width: 11dp;
+			height: 11dp;
+		}
+
+		.board-row.selected .board-player .board-name {
+			color: #0F1316;
+		}
+
+		.table-row.selected .button.small.icon-button.ghost img {
+			image-color: #0F1316;
+		}
+
+		.note {
+			gap: 8dp;
+		}
+
 		/* either tab's tools: one goes as the other comes, at the right end. */
-		.tab-tools { margin-left: auto; }
-		.board-tools { gap: 8dp; }
-		.board-tool.filter { gap: 8dp; margin-right: 6dp; }
-		.board-tool.active { background-color: #5B9DFF1F; color: #5B9DFF; }
-		.board .table { gap: 0dp; }
+		.tab-tools {
+			margin-left: auto;
+		}
+
+		.board-tools {
+			gap: 8dp;
+		}
+
+		.board-tool.filter {
+			gap: 8dp;
+			margin-right: 6dp;
+		}
+
+		.compare-tools {
+			gap: 4dp;
+		}
+
+		.compare-label {
+			margin-right: 8dp;
+			font-size: 20dp;
+			color: #C3CACF;
+			white-space: nowrap;
+		}
+
 		/* the Splits tab's rows are the theme's table rows, like the lists
 		   beside them, with the timer's split cells in them. */
-		.finish-splits .table-row, .finish-splits .table-head { gap: 10dp; }
-		.finish-splits .split-name { font-size: 16dp; color: #ECEDEF; }
-		.finish-splits .split-time, .finish-splits .split-delta { font-size: 15dp; }
-		.finish-splits .split-time, .finish-splits .split-delta, .finish-splits .column-head {
-			flex: 0 0 76dp; min-width: 0dp; text-align: right; white-space: nowrap;
+		.finish-splits .table-row,
+		.finish-splits .table-head {
+			gap: 10dp;
 		}
-		.compare-tools { gap: 12dp; }
-		.compare-label { font-size: 14dp; color: #B4B9C1; white-space: nowrap; }
-		.compare-choice .dropdown { width: 172dp; }
-		.split-info { flex-wrap: wrap; gap: 10dp 22dp; }
-		.finish-splits .note { margin-top: 16dp; }
+
+		.finish-splits .split-name {
+			font-size: 22dp;
+			color: #F2F4F5;
+		}
+
+		.finish-splits .split-time,
+		.finish-splits .split-delta {
+			font-size: 20dp;
+		}
+
+		.finish-splits .split-time,
+		.finish-splits .split-delta,
+		.finish-splits .column-head {
+			flex: 0 0 76dp;
+			min-width: 0dp;
+			text-align: right;
+			white-space: nowrap;
+		}
+
+		.finish-splits .selected .split-name,
+		.finish-splits .selected .split-time {
+			color: #0F1316;
+		}
+
+		.finish-splits .selected .split-time.target {
+			color: #0F1316B3;
+		}
+
+		.finish-splits .selected .split-delta.ahead {
+			color: #0F62A6;
+		}
+
+		.finish-splits .selected .split-delta.behind {
+			color: #B4530A;
+		}
+
+		.finish-splits .selected .split-delta.gold {
+			color: #8A6400;
+		}
+
+		.split-info {
+			flex-wrap: wrap;
+			gap: 10dp 22dp;
+			margin-top: 14dp;
+		}
+
+		.finish-splits .note {
+			margin-top: 16dp;
+		}
+
 		/* the partner's waits' head sits in the list, which already has the head's margins. */
-		.finish-splits .partner-head { margin: 0dp; }
-		.finish-splits .partner-head.after-splits { margin-top: 12dp; }
-		.spark-bars { height: 32dp; gap: 6dp; align-items: flex-end; }
-		.spark-bar { flex: 1 1 0dp; background-color: #2C3038; border-radius: 4dp; }
-		.spark-bar.pb { background-color: #5B9DFF; }
-		.buttons { flex: 1 1 0dp; flex-wrap: wrap; }
-		@media (max-width: 1100dp) {
-			.finish-window { padding: 24dp; gap: 22dp; }
-			.finish-head, .finish-body { gap: 32dp; }
-			.clock .stat.large .stat-value { font-size: 40dp; }
-			.clock, .finish-head .right { gap: 12dp; }
-			.finish-tabs { gap: 20dp; }
-			.col-time, .col-count { flex-basis: 82dp; }
-			.finish-foot, .buttons { gap: 8dp; }
+		.finish-splits .partner-head {
+			margin: 0dp;
 		}
+
+		.finish-splits .partner-head.after-splits {
+			margin-top: 12dp;
+		}
+
+		.spark-bars {
+			height: 32dp;
+			gap: 6dp;
+			align-items: flex-end;
+		}
+
+		.spark-bar {
+			flex: 1 1 0dp;
+			background-color: #FFFFFF3D;
+		}
+
+		.spark-bar.pb {
+			background-color: #F2F4F5;
+		}
+
+		@media (max-width: 1100dp) {
+			.finish-window {
+				padding: 24dp;
+				gap: 20dp;
+			}
+
+			.finish-head,
+			.finish-body {
+				gap: 36dp;
+			}
+
+			.clock .stat.large .stat-value {
+				font-size: 54dp;
+			}
+
+			.clock,
+			.finish-head .right {
+				gap: 12dp;
+			}
+
+			.col-time,
+			.col-count {
+				flex-basis: 82dp;
+			}
+
+			.buttons {
+				gap: 24dp;
+			}
+		}
+
 		@media (max-width: 900dp) {
-			.finish-window { padding: 16dp; gap: 14dp; }
-			.finish-head, .finish-body { gap: 22dp; }
-			.table-row { height: 36dp; }
-			.board-tool { font-size: 12dp; padding: 0dp 5dp; }
-			.board-tools { gap: 3dp; }
-			.board-tool.filter { margin-right: 0dp; gap: 4dp; }
-			.table-row .col-name, .table-row .col-time { font-size: 14dp; }
-			.finish-tabs { gap: 16dp; }
-			.records { min-width: 146dp; }
-			.records .stat-line { font-size: 12dp; gap: 8dp; }
-			.stat-line-value { font-size: 14dp; }
-			.chamber-name { font-size: 22dp; }
-			.clock .stat.large .stat-value { font-size: 30dp; }
-			.button { padding: 0dp 10dp; }
-			.quiet .kbd, .button img { display: none; }
-			.finish-splits .table-row, .finish-splits .table-head { gap: 6dp; }
-			.finish-splits .split-name { font-size: 14dp; }
-			.finish-splits .split-time, .finish-splits .split-delta { font-size: 13dp; flex-basis: 60dp; }
-			.finish-splits .column-head { flex-basis: 60dp; }
-			.compare-label { display: none; }
-			.compare-choice .dropdown { width: 150dp; }
+			.finish-window {
+				padding: 16dp;
+				gap: 14dp;
+			}
+
+			.finish-head,
+			.finish-body {
+				gap: 26dp;
+			}
+
+			.board-tool {
+				padding: 0dp 5dp;
+				font-size: 16dp;
+			}
+
+			.board-tools {
+				gap: 3dp;
+			}
+
+			.board-tool.filter {
+				gap: 4dp;
+				margin-right: 0dp;
+			}
+
+			.table-row .col-name,
+			.table-row .col-time,
+			.table-row .col-count {
+				font-size: 20dp;
+			}
+
+			.records {
+				min-width: 146dp;
+			}
+
+			.records .stat-line {
+				gap: 8dp;
+				font-size: 16dp;
+			}
+
+			.stat-line-value {
+				font-size: 20dp;
+			}
+
+			.chamber-name {
+				font-size: 32dp;
+			}
+
+			.clock .stat.large .stat-value {
+				font-size: 40dp;
+			}
+
+			.finish-splits .table-row,
+			.finish-splits .table-head {
+				gap: 6dp;
+			}
+
+			.finish-splits .split-name {
+				font-size: 20dp;
+			}
+
+			.finish-splits .split-time,
+			.finish-splits .split-delta,
+			.finish-splits .column-head {
+				flex-basis: 60dp;
+				font-size: 18dp;
+			}
+
+			.compare-label {
+				display: none;
+			}
+
+			.finish-foot .main-action {
+				padding: 0dp 18dp;
+				font-size: 23dp;
+			}
+
+			.finish-foot .plain {
+				font-size: 20dp;
+			}
+
+			.buttons {
+				gap: 18dp;
+			}
 		}
 	</style>
 </head>
@@ -181,7 +489,7 @@
 			<!-- the chambers to start next -->
 			<div class="column left">
 				<div class="map-choice" data-for="row : chapters"><template src="p2sr-dropdown"/></div>
-				<div class="table-head"><span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span></div>
+				<div class="table-head"><span class="col-num"/><span class="col-name">Chamber</span><span class="col-time">PB</span></div>
 				<div class="table scroll">
 					<div class="table-row" data-for="row : levels" data-class-picked="row.index == cursor" data-class-selected="column == 0 &amp;&amp; row.index == cursor" data-class-current="row.index == current" data-event-click="pick(row.index)" data-event-dblclick="load(row.index)">
 						<span class="col-num">{{ row.number }}</span>
@@ -191,23 +499,26 @@
 				</div>
 			</div>
 			<div class="column right">
-				<!-- the Leaderboard and Splits tabs, with each one's tools -->
+				<!-- the Board and Splits tabs, with each one's tools -->
 				<div class="row finish-tabs">
 					<div class="segmented tabs">
-						<div class="segment" data-class-selected="board_tab == 0" data-event-click="tab(0)">Leaderboard</div>
+						<div class="segment" data-class-selected="board_tab == 0" data-event-click="tab(0)">Board</div>
 						<div class="segment" data-class-selected="board_tab == 1" data-event-click="tab(1)">Splits</div>
 					</div>
 					<div class="row tab-tools">
 						<div class="row board-tools swap" data-class-hidden="board_tab != 0">
-							<div class="row board-tool filter" data-class-active="friends_only" data-class-disabled="!steam" data-event-click="friends()">
+							<div class="row board-tool filter" data-class-disabled="!steam" data-event-click="friends()">
 								<div class="toggle" data-class-on="friends_only"><div class="toggle-knob"/></div><span>Friends only</span>
 							</div>
 							<div class="board-tool jump" data-class-disabled="!has_pb" data-event-click="jump(0)">My PB</div>
 							<div class="board-tool jump" data-class-disabled="!can_wr" data-event-click="jump(1)">WR</div>
 						</div>
 						<div class="row board-tools compare-tools swap" data-class-hidden="board_tab != 1">
-							<span class="compare-label">Compare against</span>
-							<div class="compare-choice" data-for="row : compare_rows"><template src="p2sr-dropdown"/></div>
+							<span class="compare-label">Race against</span>
+							<div class="segment" data-class-selected="comparison == 0" data-event-click="compare_with(0)">PB</div>
+							<div class="segment" data-class-selected="comparison == 2" data-event-click="compare_with(2)">WR</div>
+							<div class="segment" data-class-selected="comparison == 1" data-event-click="compare_with(1)">Golds</div>
+							<div class="segment swap" data-class-hidden="!picked_run" data-class-selected="comparison == 3" data-event-click="compare_with(3)">Picked run</div>
 						</div>
 					</div>
 				</div>
@@ -215,22 +526,20 @@
 				<!-- the board -->
 				<div class="column board results swap" data-class-hidden="board_tab == 1">
 					<span class="card-title swap" data-class-hidden="!picking">{{ picked }}</span>
-					<div class="table-head swap" data-class-hidden="!has_board"><span class="col-num">#</span><span class="col-name">Runner</span><span class="col-time">Time</span><span class="col-count">vs PB</span><span class="watch-slot swap" data-class-hidden="board_coop"/><span class="watch-slot swap" data-class-hidden="board_coop"/></div>
+					<div class="table-head swap" data-class-hidden="!has_board"><span class="col-num"/><span class="col-name">Runner</span><span class="col-time">Time</span><span class="col-count">vs PB</span></div>
 					<div class="table scroll swap" data-class-hidden="!has_board">
-						<row-window data-attr-rows="board_total" data-attr-first="board_first" data-attr-capacity="board_capacity" data-attr-index="board_cursor" data-attr-serial="board_serial" data-attrif-nearest="nearest" data-event-windowchange="scroll_board(ev.first)" pitch="48"/>
+						<row-window data-attr-rows="board_total" data-attr-first="board_first" data-attr-capacity="board_capacity" data-attr-index="board_cursor" data-attr-serial="board_serial" data-attrif-nearest="nearest" data-event-windowchange="scroll_board(ev.first)" pitch="40"/>
 						<div class="board-rows">
-						<div class="board-row table-row" data-for="entry : board_rows" p2sr-layout-boundary="1" data-style-top="(entry.place * 48) + 'dp'" data-class-selected="column == 2 &amp;&amp; board_cursor == entry.place" data-class-picked="entry.you" data-event-click="pick_board(entry.place)">
-							<rank-label class="board-rank col-num" data-attr-rank="entry.rank"/>
+						<div class="board-row table-row" data-for="entry : board_rows" p2sr-layout-boundary="1" data-style-top="(entry.place * 40) + 'dp'" data-class-selected="column == 2 &amp;&amp; board_cursor == entry.place" data-class-picked="entry.you" data-event-click="pick_board(entry.place)">
+							<rank-label class="board-rank col-num" data-attr-rank="entry.rank" data-attrif-on-white="column == 2 &amp;&amp; board_cursor == entry.place"/>
 							<div class="portrait swap" data-class-hidden="entry.coop"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.is_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 							<span class="board-name col-name swap" data-class-hidden="entry.coop">{{ entry.name }}</span>
-							<div class="icon-slot swap" data-class-hidden="entry.coop || !board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
 							<div class="board-players swap" data-class-hidden="!entry.coop">
 								<div class="board-player" data-class-atlas="entry.roles">
 									<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.runner_avatar == ''" data-attr-src="entry.runner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 									<span class="board-name">{{ entry.runner }}</span>
 									<div class="icon-slots">
 										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 0)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
-										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_video" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="video_board(entry.place, 0)" tip="Video"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 									</div>
 								</div>
 								<div class="board-player" data-class-pbody="entry.roles">
@@ -238,14 +547,15 @@
 									<span class="board-name">{{ entry.partner }}</span>
 									<div class="icon-slots">
 										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 1)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
-										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_video" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="video_board(entry.place, 1)" tip="Video"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 									</div>
 								</div>
 							</div>
+							<div class="board-buttons icon-slots">
+								<div class="icon-slot swap" data-class-hidden="entry.coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
+								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.can_compare" data-class-on="entry.compared" data-event-click="compare_board(entry.place)" data-attr-tip="entry.compared ? 'Comparing' : 'Compare'"><img src="../../theme/icons/swap.tga"/></icon-button></div>
+							</div>
 							<span class="col-time lead">{{ entry.time }}</span>
-							<span class="col-count" data-class-behind="entry.has_gap &amp;&amp; entry.gap_behind" data-class-ahead="entry.has_gap &amp;&amp; !entry.gap_behind" data-class-empty="!entry.has_gap">{{ entry.gap }}</span>
-							<div class="watch-slot swap" data-class-hidden="board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
-							<div class="watch-slot swap" data-class-hidden="board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_video" data-event-click="video_board(entry.place, 0)" tip="Video"><img src="../../theme/icons/demo.tga"/></icon-button></div>
+							<span class="col-count quiet" data-class-empty="!entry.has_gap">{{ entry.gap }}</span>
 						</div>
 						</div>
 					</div>
@@ -277,7 +587,7 @@
 						<span>{{ golds }}</span><span class="swap" data-class-hidden="!golds_shown">Sum of best {{ sum_of_best }}</span><span class="page-turn" data-class-turned="compare_turned" data-class-behind="saved &amp;&amp; has_gap &amp;&amp; gap_behind" data-class-ahead="saved &amp;&amp; has_gap &amp;&amp; !gap_behind">{{ gap_label }} {{ gap }}</span>
 					</div>
 					<div class="column note swap" data-class-hidden="!has_spark">
-						<span>PB history · {{ spark_note }}</span>
+						<div class="row" style="gap: 14dp;"><span class="text">PB history</span><span>{{ spark_note }}</span></div>
 						<div class="row spark-bars"><div class="spark-bar" data-for="bar : bars" data-class-pb="bar.pb" data-style-height="bar.height + '%'" data-attr-title="bar.time"><span/></div></div>
 					</div>
 				</div>
@@ -287,12 +597,12 @@
 		<span class="note swap" data-class-hidden="!coop_guest">Your host picks the next chamber.</span>
 		<div class="row spread finish-foot">
 			<div class="row buttons">
-				<div class="button" data-class-primary="!picking || coop_guest" data-event-click="select(0)"><img src="../../theme/icons/restart.tga"/>Restart<span class="kbd" data-class-on-accent="!picking || coop_guest">R</span></div>
-				<div class="button swap" data-class-hidden="picking &amp;&amp; !coop_guest" data-class-disabled="!can_next" data-event-click="select(1)"><img src="../../theme/icons/chevron-right.tga"/>{{ next_label }}<span class="kbd">N</span></div>
-				<div class="button primary swap" data-class-hidden="!picking || coop_guest" data-event-click="play_selected()"><img src="../../theme/icons/play.tga"/>Play {{ picked }}<span class="kbd on-accent swap" data-class-hidden="column != 0">Enter</span></div>
-				<div class="button" data-class-disabled="!can_watch" data-event-click="select(3)"><img src="../../theme/icons/play.tga"/>Watch demo<span class="kbd">W</span></div>
+				<div class="button" data-class-primary="!picking || coop_guest" data-class-main-action="!picking || coop_guest" data-class-plain="picking &amp;&amp; !coop_guest" data-event-click="select(0)"><span class="kbd" data-class-on-accent="!picking || coop_guest">R</span>Restart</div>
+				<div class="button primary main-action swap" data-class-hidden="!picking || coop_guest" data-event-click="play_selected()"><span class="kbd on-accent swap" data-class-hidden="column != 0">Enter</span>Play {{ picked }}</div>
+				<div class="button plain swap" data-class-hidden="picking &amp;&amp; !coop_guest" data-class-disabled="!can_next" data-event-click="select(1)"><span class="kbd">N</span>{{ next_label }}</div>
+				<div class="button plain" data-class-disabled="!can_watch" data-event-click="select(3)"><span class="kbd">W</span>Watch demo</div>
 			</div>
-			<div class="button quiet" data-event-click="select(2)"><img src="../../theme/icons/chambers.tga"/>Main menu<span class="kbd">M</span></div>
+			<div class="button plain" data-event-click="select(2)"><span class="kbd">M</span>Main menu</div>
 		</div>
 	</div>
 </body>

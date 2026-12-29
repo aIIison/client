@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -279,11 +280,17 @@ namespace p2sr::sar_import {
 		// one row toggled (or held) between a value and the one it goes back to.
 		part_t one_row( const step_t& step, const std::string& back, bool hold ) const;
 
+		// -- what each file's lines come to --
+
+		line_counts_t& counts( const std::string& from );
+		void           count_lines( );
+
 		const script_t&            m_script;
 		reader_t                   m_reader;
 		const plan_sources_t&      m_sources;
 		plan_t                     m_plan;
 		std::vector< bound_key_t > m_keys;
 		std::size_t                m_srconfigs_skipped{ };
+		std::set< std::string >    m_same;  // the lines and rows counted as the same already
 	};
 }

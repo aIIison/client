@@ -15,6 +15,7 @@
 
 . (Join-Path $PSScriptRoot 'build_folder.ps1')
 . (Join-Path $PSScriptRoot 'test_settings.ps1')
+. (Join-Path $PSScriptRoot 'dxvk.ps1')
 
 # Windows PowerShell 5.1 has no $IsWindows; it only runs on Windows.
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
@@ -220,7 +221,8 @@ function Initialize-TestConfig([string]$UserData, [int]$FpsMax = 0, [switch]$Ins
 
 # Linux: a hidden display that stays until Stop-HiddenDisplay, for -Display of
 # Start-BackgroundGame. Returns its Xvfb's process with the display's name.
-function Start-HiddenDisplay {
+# -Compositor: one of Find-Compositor's runs on it, which the startup film needs.
+function Start-HiddenDisplay([string]$Compositor = '') {
     if (-not (Get-Command Xvfb -ErrorAction SilentlyContinue)) { throw 'Xvfb is not installed; a test that restarts the game needs a display that outlives the first one.' }
     # it takes a free display and writes the number once programs can connect, or
     # ends without one. sh drops its warnings, which would end a background job.
@@ -231,11 +233,29 @@ function Start-HiddenDisplay {
     $server = [Diagnostics.Process]::Start($start)
     $number = $server.StandardOutput.ReadLine()
     if (-not $number) { throw 'Xvfb found no display to open.' }
-    return [pscustomobject]@{ Name = ":$number"; Server = $server }
+
+    # it ends with its display.
+    $composes = $null
+    if ($Compositor) {
+        $start = New-Object Diagnostics.ProcessStartInfo($Compositor)
+        # picom doesn't start without a backend named, since version 12. this one needs no graphics card.
+        if ((Split-Path -Leaf $Compositor) -eq 'picom') { '--backend', 'xrender' | ForEach-Object { $start.ArgumentList.Add($_) } }
+        $start.Environment['DISPLAY'] = ":$number"
+        $composes = [Diagnostics.Process]::Start($start)
+    }
+
+    return [pscustomobject]@{ Name = ":$number"; Server = $server; Compositor = $composes }
+}
+
+# Linux: a compositor for a hidden display; empty when none is installed.
+function Find-Compositor {
+    $found = Get-Command picom, xcompmgr -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($found) { $found.Source } else { '' }
 }
 
 # ends it, by the signal that lets Xvfb remove its lock file.
 function Stop-HiddenDisplay($Display) {
+    if ($Display.Compositor -and -not $Display.Compositor.HasExited) { & kill $Display.Compositor.Id }
     if (-not $Display.Server.HasExited) { & kill $Display.Server.Id }
     if (-not $Display.Server.WaitForExit(15000)) { Write-Warning "the hidden display $($Display.Name) (pid $($Display.Server.Id)) didn't end" }
 }
@@ -273,6 +293,8 @@ function Start-BackgroundGame {
         [switch]$HoldMouse,
         # Linux: let the game mix sounds into the dummy driver.
         [switch]$Mixer,
+        # Linux: the boot binary finds the game and Steam's runtime itself.
+        [switch]$FromMenu,
         # Linux: the test's own display (Start-HiddenDisplay).
         $Display = $null
     )
@@ -283,6 +305,11 @@ function Start-BackgroundGame {
     if (-not $mine) { $turn.Dispose(); throw "other test games kept starting for $WaitSeconds s; run again once they are done." }
     $saved = @{}
     try {
+        # a build has no DXVK of its own: it gets the one a player's client has.
+        $folder = if ($Boot) { Split-Path -Parent $Boot }
+        if ($folder -and -not (Test-Path -LiteralPath (Join-Path $folder 'dxvk'))) {
+            Copy-BundledDxvk -Repository (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) -ClientFolder $folder
+        }
         Wait-NoOtherGame $WaitSeconds $Beside
         Wait-SteamReady
         # the game's window opens on that display or not at all: SDL would try the user's Wayland session next.
@@ -291,7 +318,7 @@ function Start-BackgroundGame {
             $saved[$name] = [Environment]::GetEnvironmentVariable($name)
             [Environment]::SetEnvironmentVariable($name, $Environment[$name])
         }
-        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -ProfileFiles $ProfileFiles -HoldMouse:$HoldMouse -Mixer:$Mixer -OwnDisplay:([bool]$Display)
+        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -ProfileFiles $ProfileFiles -HoldMouse:$HoldMouse -Mixer:$Mixer -FromMenu:$FromMenu -OwnDisplay:([bool]$Display)
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
         $turn.ReleaseMutex()
@@ -300,7 +327,7 @@ function Start-BackgroundGame {
 }
 
 # Start-BackgroundGame's launch, once Steam is up and the game's environment is set.
-function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [string]$ProfileFiles = '', [switch]$HoldMouse, [switch]$OwnDisplay, [switch]$Mixer) {
+function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [string]$ProfileFiles = '', [switch]$HoldMouse, [switch]$OwnDisplay, [switch]$Mixer, [switch]$FromMenu) {
     # the game's sockets (its server, client and HLTV ports) bind to the ip
     # ConVar's address, or to every address without one (engine
     # NET_OpenSocket). -ip sets it in NET_Init, before any socket opens (+ip
@@ -344,8 +371,9 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
     } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $runtime) { Remove-TestProfile $Job; throw "Steam's Linux runtime (SteamLinuxRuntime) isn't installed; install it in Steam." }
     if (-not $Mixer) { $ArgumentList = @('-nosound') + $ArgumentList }
-    $command = @($runtime, (Join-Path $GameRoot 'portal2.sh'), '-game', $profileFolder, '-novid', '-condebug',
-        '-windowed', '-w', '640', '-h', '360') + $(if ($HoldMouse) { @() } else { @('-nomousegrab') }) + $ArgumentList
+    $program = if (-not $FromMenu) { @($runtime, (Join-Path $GameRoot 'portal2.sh')) }
+    $window = @('-windowed', '-w', '640', '-h', '360') + $(if (-not $HoldMouse) { @('-nomousegrab') })
+    $command = @($program) + @('-game', $profileFolder, '-novid', '-condebug') + $window + $ArgumentList
     if ($Boot) {
         $command = @($Boot) + $command
     }

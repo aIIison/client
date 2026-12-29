@@ -85,8 +85,8 @@ src/
   mods/                loading mods and giving them the public API
   source_sdk/          everything of the game's and of Direct3D's and Vulkan's: classes, slots, fields, flags
                        and signatures for both systems, a folder per module
-  splash/              p2sr_splash.exe (Windows): plays the startup film in a window of its own over the game's start
-                       and over a restart; os/splash.h is how the boot program and the client talk to it
+  splash/              p2sr_splash: plays the startup film in a window of its own over the game's start and over a
+                       restart; os/splash.h is how the boot program and the client talk to it
   os/                  the client's Windows and Linux code
   util/                small helpers that know nothing about the client: text, files, hashes, JSON
     memory/            pattern scans, hooks and detours, and the types the declarations in source_sdk/ are made of
@@ -177,7 +177,7 @@ game's client.dll down first and ends with the game's main returning.
 
 ### The startup film
 
-`p2sr_splash` plays it, a program of its own, so that a loading game never holds it up. `p2sr.exe` starts it before
+`p2sr_splash` plays it, a program of its own, so that a loading game never holds it up. `p2sr` starts it before
 the core, and a restart that switches instant savestates starts it in the game that ends. A level's own loads have
 their loading screen as always.
 
@@ -188,11 +188,18 @@ their loading screen as always.
    level in it is paused.
 
 A restart's film has a line of text low on it that says what the restart changes (`src/splash/caption.cpp`). It isn't in
-the film's file: it is drawn for the window's size, and is gone before the logo comes. The film's own volume is on top of
+the film's file: it is drawn for the window's size, and is gone before the logo comes. While `p2sr` installs an update
+under the film (`src/boot/boot_film.cpp`, [releasing.md](releasing.md)), the text says that, with `os::say_on_splash( )`. The
+film's own volume is on top of
 the game's master volume.
 
-Its two files, `film.mp4` and `sound.flac`, aren't in the repository. Without them, or where it can't play, the boot
-screen and the restart's cover do its work.
+Its two files, `film.mp4` (on Linux `film.webm`, in VP9) and `sound.flac`, aren't in the repository. Without them, or
+where it can't play, the boot screen and the restart's cover do its work.
+
+On Linux nothing it needs is part of the client, and without one of these there is no film: Steam's own 32-bit FFmpeg
+(or the system's, of the same versions), X11 with a compositor, and OpenGL. It doesn't play under gamescope. While the
+player is in another program that it would hide, its window is off the screen, and the film goes on by the clock. When a
+fullscreen game ends the compositing (KWin on X11), the film is over right before its portal opens.
 
 ### One frame
 
@@ -218,7 +225,9 @@ events that belong to an exact tick.
 
 1. The engine says a load starts. `LoadHooks` (`src/frontend/load_hooks.cpp`) passes that on, and
    `LoadingScreen::begin( )` (`src/features/loading/loading_screen.cpp`) covers the picture. No
-   frames run during most of a load, so the load's progress calls move the bar and present it.
+   frames run during most of a load, so the load's progress calls move the bar and present it. While a
+   coop guest waits for the server they do run: a load that stands still then gets its Leave button
+   (`load_hangs`).
 2. If a map was running, `EngineBridge::LevelShutdown( )` sends `level_end_event_t`. Don't rely on
    whether this or step 1 comes first.
 3. The new map's objects exist: `EngineBridge::LevelInitPostEntity( )` sends `map_loaded_event_t`.
@@ -278,10 +287,14 @@ comments, on a worker. `MapAbout` (`map_about.cpp`) keeps the last answers and h
 `stranger_text.cpp` turns Steam's formatting tags into plain text. Play goes through
 `RunPart::start_map`, or for a map for two to the coop lobby, which also starts `CoopPart::start_solo_coop`; `menus_workshop.cpp` in `src/core/client/` has what the page and the panel at a map's end do.
 
-Behind the page lies the marked map's picture, blurred and with its light parts dimmed (`picture_behind( )` in
+Behind the page lies the marked map's picture, with its light parts dimmed (`picture_behind( )` in
 `map_picture.cpp`), which `Pictures` makes on its workers. The loading screen shows the same for a workshop map: it reads the
-`thumb<item>.jpg` beside the map once as the load starts (`LoadingScreen::show_picture`). A map without a picture has a
-chamber's in both places. `ChamberBackdrop` crossfades them like the chambers' pictures.
+`thumb<item>.jpg` beside the map once as the load starts (`LoadingScreen::show_picture`). A map without a picture has one
+of the game's in both places. `ChamberBackdrop` crossfades them like the chambers' pictures.
+
+Behind the main menu, `GamePictures` shows the game's own menu and loading pictures, and `game_picture( )` is the one that
+shows now, for every other screen that isn't about a map. A worker reads them from the game's `pak01` one ahead and gives
+their DXT1 blocks more contrast and colour, and the renderer hands the blocks to the graphics card as they are (`ui_vtf.cpp`).
 
 `LocalMaps` (`local_maps.cpp`) knows the workshop maps on this PC, for one player and for two. Its worker reads
 `maps/workshop/` in the game's folder and in `<user data>/workshop/` whenever the page asks for a list, and reads each new map's

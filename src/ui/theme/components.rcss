@@ -142,39 +142,28 @@ fit-table.turned {
    Screen frame: the header, body and footer every full-window screen
    shares, so titles, gutters and hints sit in the same place everywhere.
    <div class="row spread screen-header">
-     <div class="column screen-heading"><span class="screen-title">..</span><span class="screen-subtitle">..</span></div>
-     ..the screen's own controls, 36dp high..
+     <span class="screen-title">..</span>
+     <div class="screen-actions">..</div>
    </div>
    <div class="row grow screen-body">..</div>
    <div class="row spread screen-footer"><span class="status">..</span><div class="hints">..</div></div>
-   The gutter is 40dp, 28dp on narrower than 3:2. Hints sit at the right
-   and wrap to a second line before they would overlap.
+   The gutter is 96dp, 48dp on narrower than 3:2. Hints sit at the right,
+   on one line down to 5:4.
    --------------------------------------------------------------------- */
 .screen-header {
-	height: 64dp;
-	padding: 0dp 40dp;
+	height: 136dp;
+	padding: 46dp 96dp 0dp 96dp;
 	flex-shrink: 0;
-	gap: 16dp;
-	border-bottom: 1dp #FFFFFF12;
-}
-
-.screen-heading {
-	display: flex;
-	flex-direction: column;
-	gap: 2dp;
-	min-width: 0dp;
+	gap: 20dp;
+	box-sizing: border-box;
+	align-items: flex-start;
 }
 
 .screen-title {
-	font-size: 20dp;
+	font-size: 40dp;
 	font-weight: 600;
 	white-space: nowrap;
-}
-
-.screen-subtitle {
-	font-size: 13dp;
-	color: #9BA1AB;
-	white-space: nowrap;
+	line-height: 48dp;
 }
 
 /* the right side of the header: a search, the run badge, a mode switch. */
@@ -182,28 +171,28 @@ fit-table.turned {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12dp;
+	gap: 28dp;
 	flex-shrink: 0;
+	height: 48dp;
 }
 
 .screen-body {
-	padding: 0dp 40dp;
+	padding: 0dp 96dp;
 	min-height: 0dp;
 }
 
 .screen-footer {
-	height: 48dp;
-	padding: 0dp 40dp;
+	height: 76dp;
+	padding: 0dp 96dp 20dp 96dp;
 	flex-shrink: 0;
 	gap: 24dp;
-	border-top: 1dp #FFFFFF12;
+	box-sizing: border-box;
 }
 
 .screen-footer .hints {
-	flex: 1 1 auto;
+	flex: 0 1 auto;
+	margin-left: auto;
 	justify-content: flex-end;
-	flex-wrap: wrap;
-	row-gap: 4dp;
 }
 
 .screen-footer .hint,
@@ -212,16 +201,51 @@ fit-table.turned {
 	flex-shrink: 0;
 }
 
+/* ---------------------------------------------------------------------
+   Tilt: the menus' columns stand turned a little towards the middle of the
+   screen. .stage holds them and is the eye they are seen with; what floats
+   over a screen or is measured by C++ (dropdown lists, the key map) stays
+   outside one. The HUD has no tilt.
+   --------------------------------------------------------------------- */
+.stage {
+	perspective: 1800dp;
+	perspective-origin: 50% 50%;
+}
+
+.tilt-menu {
+	transform-origin: 0% 50%;
+	transform: rotateY(7deg);
+}
+
+.tilt-list {
+	transform-origin: 0% 50%;
+	transform: rotateY(4.2deg);
+}
+
+.tilt-panel {
+	transform-origin: 100% 50%;
+	transform: rotateY(-5.6deg);
+}
+
+.tilt-profile {
+	transform-origin: 100% 50%;
+	transform: rotateY(-7deg);
+}
+
 /* Back sits in the header as navigation, not as an action. */
 .screen-header .button.small.back {
 	margin-left: -8dp;
-	border-color: transparent;
 	background-color: transparent;
+	padding: 0dp 8dp;
+	height: 48dp;
+	line-height: 50dp;
+	font-size: 22dp;
+	color: #C3CACF;
 }
 
 .screen-header .button.small.back:hover,
 .screen-header .button.small.back.is-hover {
-	background-color: #FFFFFF0A;
+	background-color: transparent;
 	color: #FFFFFF;
 }
 
@@ -229,8 +253,8 @@ fit-table.turned {
 	.screen-header,
 	.screen-body,
 	.screen-footer {
-		padding-left: 28dp;
-		padding-right: 28dp;
+		padding-left: 48dp;
+		padding-right: 48dp;
 	}
 
 	.screen-footer .hints {
@@ -239,12 +263,11 @@ fit-table.turned {
 }
 
 /* ---------------------------------------------------------------------
-   Menu item: a main menu entry with an icon, title and optional subtitle.
+   Menu item: an entry of a menu or a check list, with an icon where it says a state.
    <div class="menu-item">
      <div class="menu-icon"><img src="icons/timer.tga"/></div>
      <div class="menu-text"><div class="menu-title">..</div></div>
      <span class="menu-tag">Practice only</span>
-     <img class="menu-chevron" src="icons/chevron-right.tga"/>
    </div>
    --------------------------------------------------------------------- */
 .menu-item {
@@ -253,10 +276,9 @@ fit-table.turned {
 	align-items: center;
 	gap: 12dp;
 	min-height: 40dp;
-	padding: 6dp 12dp;
+	padding: 6dp 15dp;
 	box-sizing: border-box;
-	border-left: 3dp transparent;
-	color: #C9CDD3;
+	color: #DCE1E4;
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
@@ -272,7 +294,7 @@ fit-table.turned {
 .menu-icon img {
 	width: 20dp;
 	height: 20dp;
-	image-color: #9BA1AB;
+	image-color: #AEB6BC;
 	transition: image-color 0.12s quadratic-out;
 }
 
@@ -284,7 +306,7 @@ fit-table.turned {
 }
 
 .menu-title {
-	font-size: 16dp;
+	font-size: 22dp;
 	font-weight: 600;
 }
 
@@ -292,9 +314,10 @@ fit-table.turned {
    entries) is the one place that stays big at every scale: confident rows
    with clear icons. Panels and tables keep the denser sizes. */
 .menu-item.large {
-	min-height: 54dp;
-	padding: 10dp 16dp;
+	padding: 0dp 20dp 3dp 20dp;
 	gap: 16dp;
+	height: 54dp;
+	margin-left: -20dp;
 }
 
 .menu-item.large .menu-icon,
@@ -304,36 +327,22 @@ fit-table.turned {
 }
 
 .menu-item.large .menu-title {
-	font-size: 21dp;
-}
-
-.menu-item.large .menu-chevron {
-	width: 18dp;
-	height: 18dp;
+	font-size: 35dp;
+	font-weight: 500;
 }
 
 /* a second line is only for check lists such as the pre-run check, whose
    lines explain themselves; menu rows use .menu-tag instead. */
 .menu-subtitle {
-	font-size: 13dp;
-	color: #9BA1AB;
+	font-size: 18dp;
+	color: #AEB6BC;
 	transition: color 0.12s quadratic-out;
-}
-
-/* the chevron only shows on the selected item; it fades, so it keeps
-   its place on every item. */
-.menu-chevron {
-	width: 16dp;
-	height: 16dp;
-	image-color: #FFFFFF;
-	opacity: 0;
-	transition: opacity 0.12s quadratic-out;
 }
 
 .menu-item:hover,
 .menu-item.is-hover {
 	background-color: #FFFFFF0A;
-	color: #FFFFFF;
+	color: #F2F4F5;
 }
 
 .menu-item:active,
@@ -342,26 +351,25 @@ fit-table.turned {
 }
 
 .menu-item.selected {
-	color: #FFFFFF;
-	background-color: #5B9DFF1F;
-	border-left-color: #5B9DFF;
+	color: #0F1316;
+	background-color: #F2F4F5;
 }
 
 .menu-item.selected:active,
 .menu-item.selected.is-active {
-	background-color: #5B9DFF2E;
+	background-color: #DCE1E4;
 }
 
 .menu-item.selected .menu-icon img {
-	image-color: #5B9DFF;
+	image-color: #0F1316;
+}
+
+.menu-item.selected .menu-title {
+	font-weight: 600;
 }
 
 .menu-item.selected .menu-subtitle {
-	color: #B4B9C1;
-}
-
-.menu-item.selected .menu-chevron {
-	opacity: 1;
+	color: #0F1316;
 }
 
 .menu-item.disabled,
@@ -376,24 +384,24 @@ fit-table.turned {
 .menu-link {
 	display: block;
 	padding: 8dp 15dp;
-	font-size: 14dp;
+	font-size: 20dp;
 	font-weight: 500;
-	color: #9BA1AB;
+	color: #AEB6BC;
 	transition: color 0.12s quadratic-out;
 }
 
 .menu-link:hover,
 .menu-link.is-hover {
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .menu-link.focused {
-	color: #5B9DFF;
+	color: #FFFFFF;
 }
 
 .menu-link:active,
 .menu-link.is-active {
-	color: #FFFFFF;
+	color: #F2F4F5;
 }
 
 .menu-link.disabled {
@@ -411,21 +419,20 @@ fit-table.turned {
 	height: 22dp;
 	line-height: 22dp;
 	padding: 0dp 8dp;
-	border-radius: 4dp;
 	background-color: #FFFFFF0A;
-	color: #868C96;
-	font-size: 12dp;
+	color: #9AA4AB;
+	font-size: 16dp;
 	font-weight: 500;
 	white-space: nowrap;
 }
 
 .menu-tag.ask,
 .ask {
-	color: #F2C14E;
+	color: #F2C94C;
 }
 
 .menu-tag.ask {
-	background-color: #F2C14E1F;
+	background-color: #F2C94C1F;
 }
 
 /* in a text link the tag sits at the row's right too. */
@@ -440,12 +447,6 @@ fit-table.turned {
 	margin-top: -11dp;
 }
 
-.menu-separator {
-	height: 1dp;
-	margin: 8dp 15dp;
-	background-color: #FFFFFF12;
-}
-
 /* ---------------------------------------------------------------------
    Card: the surface that holds stats and lists.
    .card-head holds an eyebrow, a title and a subtitle; .card-section is a
@@ -457,29 +458,26 @@ fit-table.turned {
 	gap: 16dp;
 	padding: 20dp;
 	box-sizing: border-box;
-	border-radius: 8dp;
-	border: 1dp #FFFFFF12;
-	background-color: #15171B;
+	background-color: #0D1114BD;
+	border: 1dp transparent;
 }
 
 /* Focus on a rounded surface (a card's focusable part, a panel, an
    editor block): its own 1dp border turns accent and follows its radius,
-   over a faint accent fill. Square list rows use the 3dp left line
-   instead; a rounded surface never does. .focus-area is an inset part of a
-   card, 12dp inside the card's padding:
+   over a faint accent fill. List rows turn white instead. .focus-area is an
+   inset part of a card, 12dp inside the card's padding:
    <div class="focus-area" data-class-focused="..">..</div> */
 .focus-area {
 	margin: -12dp;
 	padding: 11dp;
 	border: 1dp transparent;
-	border-radius: 6dp;
 	transition: background-color border-color 0.12s quadratic-out;
 }
 
 .focus-area.focused,
 .card.focused {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF0F;
+	border-color: #F2F4F5;
+	background-color: #FFFFFF14;
 }
 
 /* Rank label: a board place in the colour the boards give it, first place as a
@@ -494,9 +492,7 @@ rank-label img {
 /* Floating controls above a game or editor viewport. */
 .tool-panel {
 	box-sizing: border-box;
-	border-radius: 8dp;
-	border: 1dp #FFFFFF1F;
-	background-color: #0E0F11F2;
+	background-color: #070A0CF2;
 }
 
 .card.compact {
@@ -511,14 +507,14 @@ rank-label img {
 }
 
 .card-title {
-	font-size: 20dp;
+	font-size: 27dp;
 	font-weight: 600;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .card-subtitle {
-	font-size: 14dp;
-	color: #9BA1AB;
+	font-size: 20dp;
+	color: #AEB6BC;
 }
 
 .card-section {
@@ -543,16 +539,14 @@ rank-label img {
 }
 
 .stat-label {
-	font-size: 13dp;
-	color: #868C96;
+	font-size: 18dp;
+	color: #9AA4AB;
 }
 
 .stat-value {
-	font-family: "JetBrains Mono";
-	line-height: 1.32;
-	font-size: 22dp;
+	font-size: 30dp;
 	font-weight: 600;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .stat.medium,
@@ -561,18 +555,18 @@ rank-label img {
 }
 
 .stat.medium .stat-value {
-	font-size: 32dp;
+	font-size: 43dp;
 	line-height: 1;
 }
 
 @media (max-aspect-ratio: 5/4) {
 	.stat.medium .stat-value {
-		font-size: 30dp;
+		font-size: 40dp;
 	}
 }
 
 .stat.large .stat-value {
-	font-size: 40dp;
+	font-size: 54dp;
 	line-height: 1;
 	letter-spacing: -1dp;
 }
@@ -584,19 +578,19 @@ rank-label img {
 }
 
 .stat.small .stat-value {
-	font-size: 16dp;
+	font-size: 22dp;
 }
 
 .stat-value.ahead {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .stat-value.behind {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 .stat-value.empty {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 /* one label / value line in a list card ("Attempts 64"). */
@@ -606,28 +600,26 @@ rank-label img {
 	align-items: baseline;
 	justify-content: space-between;
 	gap: 12dp;
-	font-size: 14dp;
-	color: #B4B9C1;
+	font-size: 20dp;
+	color: #C3CACF;
 }
 
 .stat-line-value {
-	font-family: "JetBrains Mono";
-	font-size: 16dp;
+	font-size: 22dp;
 	font-weight: 600;
-	line-height: 1.32;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .stat-line-value.ahead {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .stat-line-value.behind {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 .stat-line-value.empty {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 /* ---------------------------------------------------------------------
@@ -639,15 +631,13 @@ rank-label img {
 .button {
 	display: inline-block;
 	height: 40dp;
-	line-height: 38dp;
+	line-height: 39dp;
 	padding: 0dp 16dp;
 	text-align: center;
 	box-sizing: border-box;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF1A;
-	background-color: #1D2026;
-	color: #ECEDEF;
-	font-size: 14dp;
+	background-color: #FFFFFF1F;
+	color: #F2F4F5;
+	font-size: 20dp;
 	font-weight: 500;
 	white-space: nowrap;
 	transition: background-color border-color color 0.12s quadratic-out;
@@ -659,7 +649,7 @@ rank-label img {
 	height: 16dp;
 	margin-right: 8dp;
 	vertical-align: middle;
-	image-color: #ECEDEF;
+	image-color: #F2F4F5;
 	transition: image-color 0.12s quadratic-out;
 }
 
@@ -670,59 +660,87 @@ rank-label img {
 
 .button:hover,
 .button.is-hover {
-	background-color: #23272E;
-	border-color: #FFFFFF24;
+	background-color: #FFFFFF2B;
 }
 
 .button:active,
 .button.is-active {
-	background-color: #181A1F;
-	border-color: #FFFFFF1A;
+	background-color: #FFFFFF17;
 }
 
 .button.primary {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF;
-	color: #0B0C0E;
-	font-size: 14dp;
+	background-color: #1C86E0;
+	color: #FFFFFF;
+	font-size: 20dp;
 	font-weight: 600;
 }
 
 /* the panel it opens is open. */
 .button.selected {
-	border-color: #5B9DFF;
+	background-color: #F2F4F5;
+	color: #0F1316;
 }
 
 .button.primary img {
-	image-color: #0B0C0E;
+	image-color: #FFFFFF;
 }
 
 .button.primary:hover,
 .button.primary.is-hover {
-	border-color: #78AFFF;
-	background-color: #78AFFF;
+	background-color: #3598EC;
 }
 
 .button.primary:active,
 .button.primary.is-active {
-	border-color: #4A8AEB;
-	background-color: #4A8AEB;
+	background-color: #1874C6;
+}
+
+/* the screen's one main action, over the smaller ones: a key and its word. */
+.button.main-action {
+	height: 66dp;
+	line-height: 62dp;
+	font-size: 31dp;
+}
+
+.button.main-action img {
+	width: 18dp;
+	height: 18dp;
+	margin-right: 13dp;
+}
+
+.button.plain {
+	height: 40dp;
+	line-height: 38dp;
+	padding: 0dp;
+	background-color: transparent;
+	font-size: 23dp;
+}
+
+.button.plain .kbd {
+	margin: 0dp 12dp 0dp 0dp;
+}
+
+.button.plain:hover,
+.button.plain.is-hover,
+.button.plain:active,
+.button.plain.is-active {
+	background-color: transparent;
+	color: #FFFFFF;
 }
 
 .button.medium {
 	height: 36dp;
-	line-height: 34dp;
+	line-height: 35dp;
 	padding: 0dp 10dp 0dp 14dp;
 }
 
 .button.small {
 	height: 32dp;
-	line-height: 30dp;
+	line-height: 31dp;
 	padding: 0dp 12dp 0dp 8dp;
-	border-color: #FFFFFF14;
-	background-color: #15171B;
-	color: #C9CDD3;
-	font-size: 13dp;
+	background-color: #FFFFFF1F;
+	color: #DCE1E4;
+	font-size: 18dp;
 	font-weight: 500;
 }
 
@@ -730,10 +748,9 @@ rank-label img {
    instead of filling its height. */
 .button.compact {
 	height: 28dp;
-	line-height: 26dp;
+	line-height: 27dp;
 	padding: 0dp 12dp;
-	border-radius: 4dp;
-	font-size: 13dp;
+	font-size: 18dp;
 }
 
 /* a stepper's - and +, beside a number: square, the sign centred. */
@@ -741,7 +758,7 @@ rank-label img {
 	width: 32dp;
 	padding: 0dp;
 	text-align: center;
-	font-size: 18dp;
+	font-size: 24dp;
 }
 
 .button.compact .kbd {
@@ -756,50 +773,114 @@ rank-label img {
 	width: 16dp;
 	height: 16dp;
 	margin-right: 6dp;
-	image-color: #C9CDD3;
+	image-color: #DCE1E4;
 }
 
 .button.small:hover,
 .button.small.is-hover {
-	background-color: #1A1D22;
-	border-color: #FFFFFF1F;
-	color: #ECEDEF;
+	background-color: #FFFFFF2B;
+	color: #F2F4F5;
 }
 
 .button.small:active,
 .button.small.is-active {
-	background-color: #121418;
+	background-color: #FFFFFF12;
 }
 
 /* a small primary button keeps the accent fill. */
 .button.small.primary {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF;
-	color: #0B0C0E;
+	background-color: #1C86E0;
+	color: #FFFFFF;
 	font-weight: 600;
 }
 
 .button.small.primary img {
-	image-color: #0B0C0E;
+	image-color: #FFFFFF;
 }
 
 .button.small.primary:hover,
 .button.small.primary.is-hover {
-	border-color: #78AFFF;
-	background-color: #78AFFF;
-	color: #0B0C0E;
+	background-color: #3598EC;
+	color: #FFFFFF;
 }
 
 .button.small.primary:active,
 .button.small.primary.is-active {
-	border-color: #4A8AEB;
-	background-color: #4A8AEB;
+	background-color: #1874C6;
 }
 
 .button.disabled,
 .button:disabled {
 	opacity: 0.4;
 	pointer-events: none;
+}
+
+/* ---------------------------------------------------------------------
+   Bar action: a word and its key without a box, in a bar or a panel over
+   the game (the HUD editor, the playback bar). Its texts are spans.
+   <div class="bar-action"><span>Hide</span><span class="kbd">H</span></div>
+   .filled is as high as the bar and lights up; there .selected is what is
+   open and .main the bar's one main action.
+   --------------------------------------------------------------------- */
+.bar-action {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 9dp;
+	white-space: nowrap;
+	font-size: 21dp;
+	font-weight: 500;
+	color: #F2F4F5;
+	transition: background-color color 0.12s quadratic-out;
+}
+
+.bar-action:hover {
+	color: #FFFFFF;
+}
+
+.bar-action.filled {
+	height: 56dp;
+	padding: 0dp 13dp 2dp 13dp;
+	box-sizing: border-box;
+}
+
+.bar-action.filled:hover {
+	background-color: #FFFFFF14;
+}
+
+/* by colour: an opacity of its own would stand in for the bar's while that
+   fades (RmlUi hands opacity down, it doesn't multiply). */
+.bar-action.disabled {
+	pointer-events: none;
+	color: #FFFFFF57;
+}
+
+.bar-action.disabled .kbd {
+	border-color: #FFFFFF26;
+	color: #FFFFFF57;
+}
+
+.bar-action.selected {
+	background-color: #F2F4F5;
+	color: #0F1316;
+	font-weight: 600;
+}
+
+.bar-action.selected .kbd {
+	border-color: #0F131640;
+	color: #0F1316;
+}
+
+.bar-action.main {
+	padding: 0dp 20dp 2dp 20dp;
+	background-color: #1C86E0;
+	color: #FFFFFF;
+	font-weight: 600;
+}
+
+.bar-action.main:hover {
+	background-color: #3598EC;
 }
 
 /* ---------------------------------------------------------------------
@@ -824,7 +905,7 @@ rank-label img {
 }
 
 .button.small.icon-button:hover img {
-	image-color: #FFFFFF;
+	image-color: #F2F4F5;
 }
 
 /* the tip is a wide see-through strip ending left of the button, with its
@@ -846,15 +927,13 @@ rank-label img {
 	display: inline-block;
 	vertical-align: middle;
 	height: 32dp;
-	line-height: 30dp;
+	line-height: 31dp;
 	padding: 0dp 10dp;
 	box-sizing: border-box;
 	white-space: nowrap;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF1F;
-	background-color: #1A1D22;
-	font-size: 13dp;
-	color: #ECEDEF;
+	background-color: #171C20;
+	font-size: 18dp;
+	color: #F2F4F5;
 }
 
 .icon-tip.shown {
@@ -904,7 +983,7 @@ rank-label img {
 .button.small.icon-button.ghost img {
 	width: 16dp;
 	height: 16dp;
-	image-color: #868C96;
+	image-color: #9AA4AB;
 }
 
 .button.small.icon-button.ghost:hover,
@@ -915,19 +994,19 @@ rank-label img {
 .button.small.icon-button.ghost:hover img,
 .button.small.icon-button.ghost.is-hover img,
 .button.small.icon-button.ghost.on img {
-	image-color: #5B9DFF;
+	image-color: #6DBEFF;
 }
 
 /* a destructive action (Delete, Remove) turns the danger colour on hover;
    its confirm step stays. */
 .button.small.icon-button.ghost.danger:hover,
 .button.small.icon-button.ghost.danger.is-hover {
-	background-color: #FF5C5C1F;
+	background-color: #FF5A521F;
 }
 
 .button.small.icon-button.ghost.danger:hover img,
 .button.small.icon-button.ghost.danger.is-hover img {
-	image-color: #FF5C5C;
+	image-color: #FF5A52;
 }
 
 .icon-tip.ghost {
@@ -938,7 +1017,7 @@ rank-label img {
 	height: 24dp;
 	line-height: 22dp;
 	padding: 0dp 8dp;
-	font-size: 12dp;
+	font-size: 16dp;
 }
 
 /* ---------------------------------------------------------------------
@@ -950,31 +1029,25 @@ rank-label img {
 	flex-direction: row;
 	/* keeps its width next to long text; its labels never wrap. */
 	flex-shrink: 0;
-	gap: 2dp;
-	padding: 3dp;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF14;
-	background-color: #15171B;
 }
 
 .segment {
 	display: block;
 	white-space: nowrap;
-	height: 28dp;
-	line-height: 28dp;
+	height: 34dp;
+	line-height: 32dp;
 	text-align: center;
-	padding: 0dp 14dp;
-	border-radius: 4dp;
-	color: #9BA1AB;
-	font-size: 13dp;
-	font-weight: 600;
+	padding: 0dp 13dp;
+	color: #AEB6BC;
+	font-size: 20dp;
+	font-weight: 500;
 	transition: background-color color 0.12s quadratic-out;
 }
 
 .segment:hover,
 .segment.is-hover {
 	background-color: #FFFFFF0A;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .segment:active,
@@ -983,35 +1056,9 @@ rank-label img {
 }
 
 .segment.selected {
-	background-color: #ECEDEF;
-	color: #0B0C0E;
-}
-
-/* Tabs navigate between views. Keep the solid selected segment for
-   controls that set a value. */
-.segmented.tabs {
-	padding: 0dp;
-	gap: 0dp;
-	background-color: transparent;
-	border: 0dp transparent;
-	border-bottom: 1dp #FFFFFF1F;
-	border-radius: 0dp;
-}
-
-.tabs .segment {
-	flex: 1 1 0dp;
-	height: 36dp;
-	line-height: 36dp;
-	padding: 0dp;
-	border-radius: 0dp;
-	border-bottom: 2dp transparent;
-	transition: background-color border-color color 0.12s quadratic-out;
-}
-
-.tabs .segment.selected {
-	background-color: transparent;
-	border-bottom-color: #5B9DFF;
-	color: #FFFFFF;
+	background-color: #F2F4F5;
+	color: #0F1316;
+	font-weight: 600;
 }
 
 .segment.disabled {
@@ -1023,61 +1070,64 @@ rank-label img {
    Toggle: an on/off switch. Bind the state with data-class-on.
    <div class="toggle on"><div class="toggle-knob"/></div>
    .setting is the full row: a label, a description and the toggle.
-   The track and the knob are pictures with soft edges (shapes/, made by
-   scripts/toggle_shapes.py), tinted with image-color: RmlUi draws a
-   rounded background with hard edges, which stepped along the pill's
-   curves at every scale. Their colours below are image-colors.
    --------------------------------------------------------------------- */
 .toggle {
 	display: block;
 	position: relative;
 	flex-shrink: 0;
-	width: 36dp;
-	height: 20dp;
-	decorator: image( shapes/toggle-track.tga fill );
-	image-color: #2C3038;
-	transition: image-color 0.12s quadratic-out;
+	width: 32dp;
+	height: 16dp;
+	transition: background-color 0.12s quadratic-out;
+	background-color: #FFFFFF3D;
 }
 
 /* the knob slides; only it moves, nothing around it lays out again. */
 .toggle-knob {
 	position: absolute;
-	top: 3dp;
-	left: 3dp;
-	width: 14dp;
-	height: 14dp;
-	decorator: image( shapes/toggle-knob.tga fill );
-	image-color: #FFFFFF;
-	transition: left image-color 0.12s quadratic-out;
+	top: 2dp;
+	left: 2dp;
+	width: 12dp;
+	height: 12dp;
+	transition: left background-color 0.12s quadratic-out;
+	background-color: #F2F4F5;
 }
 
 .toggle.on {
-	image-color: #5B9DFF;
+	background-color: #1C86E0;
 }
 
 .toggle.on .toggle-knob {
-	left: 19dp;
+	left: 18dp;
 }
 
 .toggle:hover,
 .toggle.is-hover,
 .setting:hover .toggle,
 .setting.is-hover .toggle {
-	image-color: #353A43;
+	background-color: #FFFFFF52;
 }
 
 .toggle.on:hover,
 .toggle.on.is-hover,
 .setting:hover .toggle.on,
 .setting.is-hover .toggle.on {
-	image-color: #78AFFF;
+	background-color: #3598EC;
+}
+
+/* on a white row the switch that is off needs a dark track. */
+.selected .toggle {
+	background-color: #0F131640;
+}
+
+.selected .toggle.on {
+	background-color: #1C86E0;
 }
 
 .toggle:active .toggle-knob,
 .toggle.is-active .toggle-knob,
 .setting:active .toggle-knob,
 .setting.is-active .toggle-knob {
-	image-color: #DADDE2;
+	background-color: #DCE1E4;
 }
 
 .toggle.disabled,
@@ -1104,14 +1154,14 @@ rank-label img {
 }
 
 .setting-label {
-	font-size: 14dp;
+	font-size: 20dp;
 	font-weight: 500;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .setting-description {
-	font-size: 13dp;
-	color: #868C96;
+	font-size: 18dp;
+	color: #9AA4AB;
 }
 
 /* ---------------------------------------------------------------------
@@ -1151,35 +1201,33 @@ number-slider {
 	top: 14dp;
 	left: 0dp;
 	height: 4dp;
-	border-radius: 2dp;
 	pointer-events: none;
 }
 
 .slider-track {
 	width: 100%;
-	background-color: #2C3038;
+	background-color: #FFFFFF3D;
 	transition: background-color 0.12s quadratic-out;
 }
 
 .slider-fill {
 	width: 0%;
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 }
 
 .slider-knob {
 	position: absolute;
-	top: 8dp;
+	top: 7dp;
 	left: 0%;
-	width: 16dp;
-	height: 16dp;
-	margin-left: -8dp;
-	decorator: image( shapes/toggle-knob.tga fill );
-	image-color: #FFFFFF;
+	width: 8dp;
+	height: 18dp;
+	margin-left: -4dp;
 	pointer-events: none;
+	background-color: #F2F4F5;
 }
 
 number-slider:hover .slider-track {
-	background-color: #353A43;
+	background-color: #FFFFFF52;
 }
 
 /* ---------------------------------------------------------------------
@@ -1200,7 +1248,7 @@ fold-row {
 	width: 14dp;
 	height: 14dp;
 	flex-shrink: 0;
-	image-color: #9BA1AB;
+	image-color: #AEB6BC;
 	transition: transform 0.12s quadratic-out;
 	transform: rotate(0deg);
 }
@@ -1211,28 +1259,30 @@ fold-row {
 
 .advanced-row .setting-label {
 	flex-shrink: 0;
-	color: #C9CDD3;
+	color: #DCE1E4;
 	transition: color 0.12s quadratic-out;
 }
 
 .advanced-row:hover .setting-label {
-	color: #FFFFFF;
+	color: #F2F4F5;
 }
 
 /* ---------------------------------------------------------------------
    Option rows: a floating panel's settings (the HUD layout editor's
-   element options), in the Settings rows' metrics so a panel reads like a
-   Settings page: a row is at least 44dp, 6dp above and below its
-   content, with a faint line under it; its label is 14dp, 16dp from its
-   control at the right; a group's .eyebrow heading has 20dp over it. A
-   control that doesn't fit beside its label goes under it, at the right.
-   <span class="eyebrow panel-option-heading">Look</span>
+   element options): its label at the left, its control at the right, a
+   group's heading over it. A control that doesn't fit beside its label goes
+   under it, at the right.
+   <span class="panel-option-heading">Look</span>
    <div class="panel-option"><span class="panel-option-label">Background</span><div class="toggle on"><div class="toggle-knob"/></div></div>
    A number is .panel-option-number: a .stepper on each side of a .text-field.number.
    --------------------------------------------------------------------- */
 .panel-option-heading {
 	display: block;
-	margin: 20dp 0dp 4dp 0dp;
+	margin: 10dp 0dp 3dp 0dp;
+	font-size: 21dp;
+	line-height: 30dp;
+	font-weight: 600;
+	color: #F2F4F5;
 }
 
 .panel-option {
@@ -1241,51 +1291,67 @@ fold-row {
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 8dp 16dp;
-	min-height: 44dp;
-	padding: 6dp 0dp;
-	box-sizing: border-box;
-	border-bottom: 1dp #FFFFFF0A;
+	gap: 0dp 16dp;
+	min-height: 37dp;
 }
 
 .panel-option-label {
-	font-size: 14dp;
+	font-size: 21dp;
 	font-weight: 500;
-	color: #ECEDEF;
+	color: #C3CACF;
 	white-space: nowrap;
 }
 
 .panel-option > .toggle,
 .panel-option > .segmented,
 .panel-option > .panel-option-number {
-	margin-left: auto;
-}
-
-.panel-option-number {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 8dp;
 }
 
-/* room for a value with its unit ("1000 FPS"). */
+/* the signs and the value stand free; the field shows itself when it is
+   used. room for a value with its unit ("1000 FPS"). */
+.panel-option-number .stepper {
+	width: 26dp;
+	height: 30dp;
+	line-height: 27dp;
+	background-color: transparent;
+	color: #C3CACF;
+}
+
 .panel-option-number .text-field.number {
-	width: 80dp;
-	padding: 8dp 6dp;
+	width: 76dp;
+	height: 30dp;
+	padding: 0dp;
+	background-color: transparent;
+	font-size: 21dp;
+	font-weight: 600;
 }
 
-/* a choice's segments are a little narrower than elsewhere, so a three-way
-   choice fits beside its label in a panel; a short one ("1", "2") keeps a
-   square-ish segment. */
+.panel-option-number .stepper:hover,
+.panel-option-number .text-field.number:hover {
+	background-color: #FFFFFF14;
+}
+
+/* a choice's segments are smaller than elsewhere, so a three-way choice
+   fits beside its label in a panel. */
 .panel-option .segment {
-	min-width: 20dp;
-	padding: 0dp 10dp;
+	height: 30dp;
+	line-height: 27dp;
+	padding: 0dp 11dp;
+	font-size: 21dp;
+	color: #C3CACF;
+}
+
+.panel-option .segment.selected {
+	color: #0F1316;
 }
 
 /* ---------------------------------------------------------------------
    Table: the chamber list. A .table-head and .table-row share the column
    classes, so headers line up with the cells.
-   Rows are 40dp, .dense 36dp, .roomy 56dp for a short list. .col-num 48dp, .col-name fills, .col-time
+   Rows are 48dp, .dense 36dp, .roomy 66dp for a short list. .col-num 48dp, .col-name fills, .col-time
    120dp, .col-count 120dp: room
    for an hour-long time or gap (+1:23:45.67), so times never touch. A name
    that doesn't fit ends in an ellipsis first.
@@ -1293,7 +1359,6 @@ fold-row {
 .table {
 	display: flex;
 	flex-direction: column;
-	gap: 2dp;
 }
 
 .table-head,
@@ -1306,27 +1371,23 @@ fold-row {
 }
 
 .table-head {
-	height: 32dp;
-	padding: 0dp 15dp;
-	font-size: 12dp;
-	font-weight: 600;
-	letter-spacing: 1dp;
-	text-transform: uppercase;
-	color: #868C96;
+	height: 34dp;
+	padding: 0dp 20dp;
+	font-size: 19dp;
+	font-weight: 500;
+	color: #9AA4AB;
 }
 
-/* Match the header's 15dp insets including the selection mark. */
 .table-row {
-	height: 40dp;
-	padding: 0dp 15dp 0dp 12dp;
+	height: 48dp;
+	padding: 0dp 20dp;
 	box-sizing: border-box;
-	border-left: 3dp transparent;
-	color: #ECEDEF;
+	color: #F2F4F5;
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
 .col-num {
-	flex: 0 0 48dp;
+	flex: 0 0 54dp;
 }
 
 .col-name {
@@ -1349,72 +1410,93 @@ fold-row {
 	flex: 0 0 88dp;
 	text-align: right;
 	white-space: nowrap;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .table-row .col-num {
-	font-family: "JetBrains Mono";
-	font-size: 13dp;
+	font-size: 20dp;
 	font-weight: 500;
-	color: #868C96;
+	color: #9AA4AB;
 	transition: color 0.12s quadratic-out;
 }
 
 .table-row .col-name {
-	font-size: 14dp;
+	font-size: 24dp;
 	font-weight: 500;
 }
 
 .table-row .col-time,
 .table-row .col-count {
-	font-family: "JetBrains Mono";
-	font-size: 14dp;
+	font-size: 24dp;
 	font-weight: 500;
-	color: #B4B9C1;
+	color: #C3CACF;
 }
 
 /* the leading time of a row (the PB) is bright and bold. */
 .table-row .col-time.lead {
 	font-weight: 600;
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .table-row .ahead {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .table-row .behind {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 .table-row .empty,
 .table-row .col-time.lead.empty {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .table-row:hover,
 .table-row.is-hover {
-	background-color: #FFFFFF0A;
+	background-color: #FFFFFF14;
 }
 
 .table-row:active,
 .table-row.is-active {
-	background-color: #FFFFFF0D;
+	background-color: #FFFFFF1F;
 }
 
 .table-row.selected {
-	background-color: #5B9DFF1F;
-	border-left-color: #5B9DFF;
+	background-color: #F2F4F5;
+	color: #0F1316;
 }
 
 .table-row.selected:active,
 .table-row.selected.is-active {
-	background-color: #5B9DFF2E;
+	background-color: #DCE1E4;
+}
+
+.table-row.selected .col-num,
+.table-row.selected .col-name,
+.table-row.selected .col-time,
+.table-row.selected .col-count {
+	color: #0F1316;
+}
+
+/* what only goes with it stays quieter. */
+.table-row.selected .col-num,
+.table-row.selected .quiet {
+	color: #0F1316B3;
+}
+
+.table-row.selected .col-name {
+	font-weight: 600;
 }
 
 .table.dense .table-row,
 .table-row.dense {
 	height: 36dp;
+}
+
+.table.dense .table-row .col-name,
+.table.dense .table-row .col-time,
+.table.dense .table-row .col-count {
+	font-size: 20dp;
 }
 
 /* a list whose rows all fit with room to spare (a chapter's chambers):
@@ -1423,20 +1505,20 @@ fold-row {
    picks .roomy, the default or .dense from its measured height, never from
    its row count alone. A long list (the demos) keeps the default rows. */
 .table.roomy .table-row {
-	height: 56dp;
+	height: 66dp;
 }
 
 .table.roomy .table-row .col-name {
-	font-size: 16dp;
+	font-size: 29dp;
 }
 
 .table.roomy .table-row .col-time,
 .table.roomy .table-row .col-count {
-	font-size: 15dp;
+	font-size: 29dp;
 }
 
 .table.roomy .table-row .col-num {
-	font-size: 14dp;
+	font-size: 23dp;
 }
 
 .table-row.disabled {
@@ -1451,44 +1533,45 @@ fold-row {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 4dp;
+	gap: 0dp;
 }
 
 .chapters .eyebrow {
-	margin-right: 10dp;
+	margin-right: 12dp;
+	font-size: 23dp;
+	font-weight: 500;
+	color: #C3CACF;
 }
 
 .chapter {
 	display: block;
-	width: 36dp;
-	height: 32dp;
-	line-height: 30dp;
+	flex-shrink: 0;
+	width: 33dp;
+	height: 36dp;
+	line-height: 33dp;
 	text-align: center;
 	box-sizing: border-box;
-	border-bottom: 2dp #FFFFFF24;
-	color: #C9CDD3;
-	font-family: "JetBrains Mono";
-	font-size: 13dp;
-	font-weight: 600;
+	color: #C3CACF;
+	font-size: 23dp;
+	font-weight: 500;
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
 .chapter:hover,
 .chapter.is-hover {
-	background-color: #FFFFFF0A;
-	border-bottom-color: #ECEDEF;
-	color: #ECEDEF;
+	background-color: #FFFFFF14;
+	color: #F2F4F5;
 }
 
 .chapter:active,
 .chapter.is-active {
-	background-color: #1A1D22;
+	background-color: #171C20;
 }
 
 .chapter.selected {
-	border-bottom-color: #5B9DFF;
-	background-color: #5B9DFF1F;
-	color: #FFFFFF;
+	background-color: #F2F4F5;
+	color: #0F1316;
+	font-weight: 600;
 }
 
 .chapter.disabled {
@@ -1502,29 +1585,29 @@ fold-row {
    --------------------------------------------------------------------- */
 .kbd {
 	display: inline-block;
-	height: 20dp;
-	line-height: 18dp;
+	height: 24dp;
+	line-height: 21dp;
 	padding: 0dp 6dp;
 	box-sizing: border-box;
-	border-radius: 4dp;
-	border: 1dp #FFFFFF24;
-	color: #C9CDD3;
-	font-family: "JetBrains Mono";
-	font-size: 12dp;
-	font-weight: 500;
+	border: 1dp #FFFFFF57;
+	color: #DCE1E4;
+	font-size: 16dp;
+	font-weight: 600;
+	min-width: 24dp;
+	text-align: center;
 }
 
 /* on an accent fill (the primary button) the cap darkens instead. */
 .kbd.on-accent {
-	border-color: #00000040;
-	color: #0B0C0E;
+	border-color: #FFFFFF99;
+	color: #FFFFFF;
 	font-weight: 600;
 }
 
 .hint {
 	display: inline-block;
-	font-size: 13dp;
-	color: #9BA1AB;
+	font-size: 18dp;
+	color: #AEB6BC;
 }
 
 .hint .kbd {
@@ -1545,36 +1628,32 @@ fold-row {
    --------------------------------------------------------------------- */
 .badge {
 	display: inline-block;
-	padding: 3dp 7dp;
-	border-radius: 4dp;
-	background-color: #FFFFFF14;
-	color: #C9CDD3;
-	font-size: 11dp;
-	font-weight: 700;
-	letter-spacing: 1dp;
-	text-transform: uppercase;
+	padding: 1dp 7dp 2dp 7dp;
+	background-color: #FFFFFF1F;
+	color: #DCE1E4;
+	font-size: 16dp;
+	font-weight: 600;
 }
 
 .badge.accent {
-	background-color: #5B9DFF1F;
-	color: #5B9DFF;
+	background-color: #FFFFFF26;
+	color: #6DBEFF;
 }
 
 .badge.behind {
-	background-color: #FF9A4D1F;
-	color: #FF9A4D;
+	background-color: #FFA8501F;
+	color: #FFA850;
 }
 
 .tag {
 	display: inline-block;
 	height: 32dp;
-	line-height: 32dp;
+	line-height: 31dp;
 	padding: 0dp 12dp;
 	box-sizing: border-box;
-	border-radius: 6dp;
-	background-color: #5B9DFF1F;
-	color: #5B9DFF;
-	font-size: 13dp;
+	background-color: #FFFFFF1F;
+	color: #6DBEFF;
+	font-size: 18dp;
 	font-weight: 600;
 	white-space: nowrap;
 }
@@ -1584,7 +1663,7 @@ fold-row {
 	height: 16dp;
 	margin-right: 8dp;
 	vertical-align: middle;
-	image-color: #5B9DFF;
+	image-color: #6DBEFF;
 }
 
 .tag .dot {
@@ -1597,39 +1676,45 @@ fold-row {
 	line-height: 36dp;
 }
 
-/* the run badge (template p2sr-run-badge in run_badge.rml): a dark chip,
-   opaque enough to read over any backdrop, in its level's colour: accent
+/* the run badge (template p2sr-run-badge in run_badge.rml): plain words, white
    for legal, warning for unverified, behind for not legal, text for
    practice. Only legal shows the check mark, which fades and folds away
-   for the others. It opens the pre-run check: a chevron after the
-   text says so, and it lights up under the pointer. In a .run-badge-at
-   element, .large is the 36dp size and .static neither clicks nor shows
-   the chevron. The level's colours and the check's fold are the
-   .run-state rules below, which the HUD's status chip shares. */
+   for the others. A click or C opens the pre-run check, so the key stands
+   beside it; in a .run-badge-at.static element it does neither. The level's
+   colours and the check's fold are the .run-state rules below, which the
+   HUD's status chip shares. */
+.run-badge-at {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+	flex-shrink: 0;
+}
+
 .tag.run-badge {
-	line-height: 30dp;
-	border: 1dp #5B9DFF59;
-	background-color: #15171BEB;
-	transition: color border-color background-color 0.12s quadratic-out;
+	padding: 0dp;
+	background-color: transparent;
+	font-size: 21dp;
+	font-weight: 500;
+	cursor: pointer;
 }
 
-.run-badge-at.large .tag.run-badge {
-	height: 36dp;
-	line-height: 34dp;
+.tag.run-badge .run-badge-check {
+	width: 18dp;
+	height: 18dp;
 }
 
-.tag.run-badge:hover,
-.tag.run-badge.is-hover {
-	background-color: #1D2026F2;
+.run-badge-at.static {
+	pointer-events: none;
 }
 
-.tag.run-badge:active,
-.tag.run-badge.is-active {
-	background-color: #2C3038F2;
+.run-badge-at.static .kbd {
+	display: none;
 }
 
-.tag.run-state img {
-	transition: image-color 0.12s quadratic-out;
+.tag.run-state {
+	color: #F2F4F5;
+	transition: color background-color 0.12s quadratic-out;
 }
 
 .tag.run-state .run-badge-check {
@@ -1637,30 +1722,11 @@ fold-row {
 }
 
 .tag.run-state.unverified {
-	border-color: #F2C14E59;
-	color: #F2C14E;
-}
-
-.tag.run-state.unverified img {
-	image-color: #F2C14E;
+	color: #F2C94C;
 }
 
 .tag.run-state.not-legal {
-	border-color: #FF9A4D59;
-	color: #FF9A4D;
-}
-
-.tag.run-state.not-legal img {
-	image-color: #FF9A4D;
-}
-
-.tag.run-state.practice {
-	border-color: #FFFFFF24;
-	color: #C9CDD3;
-}
-
-.tag.run-state.practice img {
-	image-color: #C9CDD3;
+	color: #FFA850;
 }
 
 .tag.run-state.unverified .run-badge-check,
@@ -1671,40 +1737,35 @@ fold-row {
 	opacity: 0;
 }
 
-.tag .tag-chevron {
-	width: 14dp;
-	height: 14dp;
-	margin-right: 0dp;
-	margin-left: 6dp;
-}
-
-.run-badge-at.static .tag.run-badge {
-	pointer-events: none;
-}
-
-.run-badge-at.static .tag-chevron {
-	display: none;
-}
-
-/* the HUD's version: a dark chip with a hairline. A status chip adds
-   .run-state and takes the badge's level colours. */
+/* the HUD's version, on the HUD's panel colour. A status chip adds
+   .run-state and takes the badge's level colours; a run that isn't legal
+   fills it. */
 .tag.hud {
-	height: 36dp;
-	line-height: 34dp;
-	padding: 0dp 12dp;
-	border: 1dp #FFFFFF14;
-	background-color: #0C0D0FCC;
-	color: #ECEDEF;
-	font-size: 13dp;
+	height: 30dp;
+	line-height: 28dp;
+	padding: 0dp 11.667dp;
+	background-color: #0D1114BD;
+	color: #F2F4F5;
+	font-size: 17.5dp;
+	font-weight: 500;
 }
 
-.tag.hud.accent {
-	color: #5B9DFF;
+.tag.hud.not-legal {
+	background-color: #FFA850;
+	color: #0F1316;
+	font-weight: 600;
 }
 
 .tag.hud img {
 	width: 14dp;
 	height: 14dp;
+	margin-right: 6.667dp;
+}
+
+.tag.hud .dot {
+	width: 7.5dp;
+	height: 7.5dp;
+	margin-right: 6.667dp;
 }
 
 .dot {
@@ -1712,7 +1773,7 @@ fold-row {
 	width: 8dp;
 	height: 8dp;
 	border-radius: 4dp;
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 }
 
 /* a hollow ring: 6dp inside a 1dp border keeps the 8dp size. RmlUi
@@ -1721,18 +1782,18 @@ fold-row {
 .dot.off {
 	width: 6dp;
 	height: 6dp;
-	border: 1dp #868C96;
+	border: 1dp #9AA4AB;
 	background-color: transparent;
 }
 
 .dot.recording {
-	background-color: #FF5C5C;
+	background-color: #FF5A52;
 }
 
 .status {
 	display: inline-block;
-	font-size: 13dp;
-	color: #9BA1AB;
+	font-size: 18dp;
+	color: #AEB6BC;
 }
 
 .status .dot {
@@ -1748,13 +1809,12 @@ fold-row {
 .hud-panel {
 	display: flex;
 	flex-direction: column;
-	gap: 12dp;
-	padding: 18dp 20dp;
+	padding: 10dp 15dp 11.667dp 15dp;
 	box-sizing: border-box;
-	border-radius: 8dp;
-	border: 1dp #FFFFFF14;
-	background-color: #0C0D0FCC;
-	color: #ECEDEF;
+	background-color: #0D1114BD;
+	color: #F2F4F5;
+	font-size: 17.5dp;
+	line-height: 23.333dp;
 }
 
 /* on its way to a wider size (ui/size_motion.h) its text is wider than it: that must not wrap. */
@@ -1768,13 +1828,8 @@ fold-row {
 	align-items: flex-start;
 }
 
-.hud-panel.compact {
-	gap: 10dp;
-	padding: 16dp 20dp;
-}
-
 .hud-panel.tight {
-	padding: 14dp;
+	padding: 7.5dp 13.333dp 8.333dp 13.333dp;
 }
 
 /* a HUD element without its panel (the HUD editor's Background off): the
@@ -1788,30 +1843,43 @@ fold-row {
 }
 
 .hud-bare .hud-panel,
-.hud-bare .tag.hud {
-	background-color: #0C0D0F00;
-	border-color: #FFFFFF00;
-	font-effect: shadow( 0dp 1dp #000000B3 );
+.hud-bare .tag.hud,
+.hud-bare .key {
+	background-color: #0D111400;
+	font-effect: glow( 0dp 2dp 0dp 1dp #000000D9 );
+}
+
+.hud-bare .split.current {
+	background-color: #FFFFFF00;
+}
+
+/* without its fill the chip says it in its colour. */
+.hud-bare .tag.hud.not-legal {
+	color: #FFA850;
 }
 
 .hud-title {
 	white-space: nowrap;
-	font-size: 14dp;
-	font-weight: 500;
-	color: #C9CDD3;
+	font-weight: 600;
+	color: #F2F4F5;
 }
 
+/* a large time, its fraction smaller after it (.hud-fraction). */
 .hud-time {
-	font-family: "JetBrains Mono";
-	font-size: 56dp;
-	line-height: 1;
+	font-size: 61.667dp;
+	line-height: 56.667dp;
 	font-weight: 600;
-	letter-spacing: -1dp;
+	white-space: nowrap;
+}
+
+.hud-fraction {
+	font-size: 0.62em;
+	line-height: 1;
 }
 
 .hud-delta {
-	font-family: "JetBrains Mono";
-	font-size: 18dp;
+	font-size: 26.667dp;
+	line-height: 1;
 	font-weight: 600;
 }
 
@@ -1820,18 +1888,20 @@ fold-row {
 	background-color: #FFFFFF14;
 }
 
-/* one split: name, time, delta. .current is the split being run. */
+/* one split: name, time, delta. .current is the split being run: its row
+   is filled to the panel's edges, as a gold lights it up. */
 .split {
 	display: flex;
 	flex-direction: row;
-	align-items: baseline;
-	gap: 10dp;
-	font-size: 14dp;
-	/* room around the text for the gold highlight, taken back by the
-	   margin so the row sits where it would without it. */
-	margin: -2dp -6dp;
-	padding: 2dp 6dp;
-	border-radius: 6dp;
+	align-items: center;
+	height: 23.333dp;
+	margin: 0dp -15dp;
+	padding: 0dp 15dp;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.split.current {
+	background-color: #FFFFFF21;
 }
 
 .split-name {
@@ -1840,131 +1910,132 @@ fold-row {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	color: #B4B9C1;
+	color: #C3CACF;
 }
 
 /* time and delta grow for a longer value instead of spilling into the
    next column: min-width is a floor, not a cap. */
 .split-time {
-	min-width: 56dp;
+	min-width: 55dp;
+	padding-left: 8dp;
+	box-sizing: border-box;
 	flex-shrink: 0;
 	text-align: right;
 	white-space: nowrap;
-	font-family: "JetBrains Mono";
 	font-weight: 600;
 }
 
 .split-delta {
-	min-width: 52dp;
+	min-width: 55dp;
+	padding-left: 8dp;
+	box-sizing: border-box;
 	flex-shrink: 0;
 	text-align: right;
 	white-space: nowrap;
-	font-family: "JetBrains Mono";
-	font-weight: 500;
-	color: #9BA1AB;
+	font-weight: 600;
+	color: #AEB6BC;
 }
 
 .split-delta.ahead {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .split-delta.behind {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 /* a segment that beat its gold (best segment), whatever the comparison. */
-.split-delta.gold {
-	color: #F2C14E;
+.split-delta.gold,
+.split-time.gold {
+	color: #F2C94C;
 }
 
 /* a dash for a value that isn't there, on the HUD. */
 .split-time.empty,
 .split-delta.empty,
 .hud-panel .mono.empty {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 /* a split's time not reached yet: the comparison's time there,
    the target, muted so it doesn't read as this attempt's. */
 .split-time.target {
-	color: #868C96;
-	font-weight: 500;
+	color: #9AA4AB;
 }
 
-/* a split's name with the coop players' pills on a line under it:
-   the row keeps the solo columns, so the panel keeps its solo
-   width; the name ellipsises on its line and the pills never widen it. */
+/* a split's name and the coop players' pills beside it: the name
+   ellipsises, the pills never do. */
 .split-label {
 	flex: 1 1 0dp;
 	min-width: 0dp;
 	display: flex;
-	flex-direction: column;
-	gap: 3dp;
+	flex-direction: row;
+	align-items: center;
+	gap: 8dp;
 }
 
 .split-label .split-name {
-	flex: 0 0 auto;
+	flex: 0 1 auto;
 }
 
 .split-pills {
 	display: flex;
 	flex-direction: row;
-	gap: 4dp;
-	overflow: hidden;
+	flex-shrink: 0;
+	gap: 3.333dp;
 }
 
-/* one coop player at a split: a compact pill in their robot's
-   colour, blue (Atlas) or .orange (P-body), with no letter; blue always
-   comes first. It holds only their own delta against the same player in
-   the comparison, sign kept, in a light tint of the same colour (.gold for
-   a new best segment). .muted is a player who hasn't reached it yet: a
-   dash, dimmed but still tinted. A dash pill is as wide as a delta's, so
-   nothing moves when the player gets there; colours tween. */
+/* one coop player at a split: a chip in their robot's colour, blue (Atlas)
+   or .orange (P-body), with no letter; blue always comes first. It holds
+   only their own delta against the same player in the comparison, sign kept.
+   A new best segment is gold on dark between two edges of the colour.
+   .muted is a player who hasn't reached it yet: a dash. A dash chip is as
+   wide as a delta's, so nothing moves when the player gets there; colours
+   tween. */
 .player-pill {
 	display: inline-block;
 	flex-shrink: 0;
-	min-width: 44dp;
-	height: 15dp;
-	line-height: 13dp;
-	padding: 0dp 5dp;
+	min-width: 45dp;
+	height: 19dp;
+	line-height: 18dp;
+	padding: 0dp 3dp;
 	box-sizing: border-box;
-	border-radius: 4dp;
-	border: 1dp #5B9DFF66;
-	background-color: #5B9DFF2E;
-	font-family: "JetBrains Mono";
-	font-size: 11dp;
+	background-color: #1C86E0;
+	font-size: 16dp;
 	font-weight: 600;
 	text-align: center;
 	white-space: nowrap;
-	color: #A9CBFF;
+	color: #FFFFFF;
 	/* opacity too: a .swap pill keeps its fade. */
-	transition: opacity color border-color background-color 0.12s quadratic-out;
+	transition: opacity color background-color 0.12s quadratic-out;
 }
 
 .player-pill.orange {
-	border-color: #FF9A4D66;
-	background-color: #FF9A4D2E;
-	color: #FFC59A;
+	background-color: #FFA850;
+	color: #0F1316;
 }
 
 .player-pill .pill-value {
-	transition: color 0.12s quadratic-out;
+	display: block;
+	height: 19dp;
+	padding: 0dp 3dp;
+	transition: color background-color 0.12s quadratic-out;
 }
 
 .player-pill .pill-value.gold {
-	color: #F2C14E;
+	background-color: #0F1316;
+	color: #F2C94C;
 }
 
 .player-pill.muted {
-	border-color: #5B9DFF2E;
-	background-color: #5B9DFF12;
-	color: #868C96;
+	background-color: #1C86E059;
+	color: #C3CACF;
 	font-weight: 500;
 }
 
 .player-pill.orange.muted {
-	border-color: #FF9A4D2E;
-	background-color: #FF9A4D12;
+	background-color: #FFA85040;
+	color: #C3CACF;
 }
 
 /* a split that just set a gold: the row lights up gold for a moment
@@ -1973,13 +2044,13 @@ fold-row {
    again. */
 @keyframes gold-flash {
 	0% {
-		background-color: #F2C14E00;
+		background-color: #F2C94C00;
 	}
 	10% {
-		background-color: #F2C14E38;
+		background-color: #F2C94C38;
 	}
 	100% {
-		background-color: #F2C14E00;
+		background-color: #F2C94C00;
 	}
 }
 
@@ -1989,58 +2060,51 @@ fold-row {
 }
 
 .split.current .split-name {
-	color: #ECEDEF;
+	color: #F2F4F5;
 	font-weight: 600;
 }
 
 .split.current .split-time {
-	color: #9BA1AB;
-	font-weight: 500;
+	color: #9AA4AB;
+	font-weight: 600;
 }
 
 .key {
 	display: block;
-	width: 44dp;
-	height: 44dp;
-	line-height: 42dp;
+	width: 38.333dp;
+	height: 38.333dp;
+	line-height: 37dp;
 	text-align: center;
 	box-sizing: border-box;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF1F;
-	background-color: #FFFFFF0F;
-	color: #C9CDD3;
-	font-family: "JetBrains Mono";
-	font-size: 14dp;
+	background-color: #0D1114BD;
+	color: #C3CACF;
+	font-size: 16.667dp;
 	font-weight: 600;
 }
 
 .key.down {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF;
-	color: #0B0C0E;
+	background-color: #F2F4F5;
+	color: #0F1316;
+	font-effect: none;
 }
 
 .key.short {
-	height: 30dp;
-	line-height: 28dp;
-	font-size: 12dp;
+	height: 28.333dp;
+	line-height: 27dp;
 }
 
 .key.mouse {
-	width: 52dp;
-	font-size: 12dp;
+	width: 48.333dp;
 }
 
 .meter {
 	height: 4dp;
-	border-radius: 2dp;
 	background-color: #FFFFFF1A;
 }
 
 .meter-fill {
 	height: 4dp;
-	border-radius: 2dp;
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 }
 
 /* ---------------------------------------------------------------------
@@ -2050,7 +2114,7 @@ fold-row {
    and folds away as it fades out (.leaving), so the others slide, and
    follows the toast's height when it wraps anew. The UI raises the stack
    above the HUD's corner elements and a screen's .footer, .hints and
-   .backdrop-caption.
+   .backdrop-caption, and moves it beside a tall .tool-panel at the right.
    --------------------------------------------------------------------- */
 @keyframes toast-in {
 	from {
@@ -2098,11 +2162,9 @@ fold-row {
 	max-width: 420dp;
 	padding: 12dp 14dp;
 	box-sizing: border-box;
-	border-radius: 8dp;
-	border: 1dp #FFFFFF14;
-	background-color: #15171B;
-	color: #ECEDEF;
-	font-size: 14dp;
+	background-color: #171C20F2;
+	color: #F2F4F5;
+	font-size: 20dp;
 	animation: 0.2s quadratic-out toast-in;
 	transition: opacity 0.2s quadratic-out;
 }
@@ -2116,7 +2178,7 @@ fold-row {
 	width: 8dp;
 	height: 8dp;
 	border-radius: 4dp;
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 }
 
 .toast-text {
@@ -2128,15 +2190,15 @@ fold-row {
 }
 
 .toast.warning .toast-mark {
-	background-color: #FF9A4D;
+	background-color: #FFA850;
 }
 
 .toast.error .toast-mark {
-	background-color: #FF5C5C;
+	background-color: #FF5A52;
 }
 
 .toast.error {
-	border-color: #FF5C5C59;
+	border-color: #FF5A5259;
 }
 
 /* ---------------------------------------------------------------------
@@ -2154,38 +2216,35 @@ fold-row {
 .dropdown-button {
 	display: block;
 	height: 36dp;
-	line-height: 34dp;
-	padding: 0dp 36dp 0dp 12dp;
+	line-height: 35dp;
+	padding: 0dp 24dp 0dp 0dp;
 	box-sizing: border-box;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF14;
-	background-color: #15171B;
-	color: #ECEDEF;
-	font-size: 14dp;
+	color: #F2F4F5;
+	font-size: 21dp;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	transition: background-color border-color 0.12s quadratic-out;
+	text-align: right;
 }
 
 .dropdown-button:hover,
 .dropdown-button.is-hover {
-	background-color: #1A1D22;
-	border-color: #FFFFFF1F;
+	color: #FFFFFF;
 }
 
 /* open: the accent border every control in use has. */
 .dropdown-button.open {
-	border-color: #5B9DFF;
+	color: #FFFFFF;
 }
 
 .dropdown-button img {
 	position: absolute;
-	right: 12dp;
+	right: 0dp;
 	top: 9dp;
 	width: 16dp;
 	height: 16dp;
-	image-color: #9BA1AB;
+	image-color: #AEB6BC;
 }
 
 /* a row that can't change now: the dropdown sits in a .disabled element. */
@@ -2203,21 +2262,18 @@ fold-row {
 	right: 0dp;
 	z-index: 100;
 	clip: none;
-	padding: 4dp;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF1F;
-	background-color: #1A1D22;
+	padding: 0dp;
+	background-color: #171C20;
 }
 
 .dropdown-item {
 	display: block;
-	height: 32dp;
+	height: 34dp;
 	line-height: 32dp;
-	padding: 0dp 10dp 0dp 6dp;
+	padding: 0dp 12dp;
 	margin-right: 8dp;
-	border-left: 3dp transparent;
-	color: #C9CDD3;
-	font-size: 14dp;
+	color: #DCE1E4;
+	font-size: 20dp;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -2225,18 +2281,17 @@ fold-row {
 }
 
 .dropdown-item.current {
-	color: #5B9DFF;
+	color: #6DBEFF;
 	font-weight: 600;
 }
 
 .dropdown-item.highlighted {
-	border-left-color: #5B9DFF;
-	background-color: #5B9DFF1F;
-	color: #FFFFFF;
+	background-color: #F2F4F5;
+	color: #0F1316;
 }
 
 .dropdown-item.current.highlighted {
-	color: #5B9DFF;
+	color: #0F1316;
 }
 
 /* where the shown entries sit in a longer list. */
@@ -2252,7 +2307,6 @@ fold-row {
 	position: absolute;
 	left: 0dp;
 	right: 0dp;
-	border-radius: 2dp;
 	background-color: #FFFFFF33;
 }
 
@@ -2275,8 +2329,7 @@ fold-row {
 .colour-field > .text-field.colour-hex {
 	flex: 1 1 auto;
 	width: 196dp;
-	font-family: "JetBrains Mono";
-	font-size: 13dp;
+	font-size: 18dp;
 }
 
 .colour-fill {
@@ -2285,7 +2338,6 @@ fold-row {
 	right: 0dp;
 	bottom: 0dp;
 	left: 0dp;
-	border-radius: 4dp;
 }
 
 .colour-swatch {
@@ -2294,9 +2346,8 @@ fold-row {
 	width: 36dp;
 	height: 36dp;
 	box-sizing: border-box;
-	border-radius: 6dp;
 	border: 1dp #FFFFFF14;
-	background-color: #0E0F11;
+	background-color: #0B0F12;
 	transition: border-color 0.12s quadratic-out;
 }
 
@@ -2313,7 +2364,7 @@ fold-row {
 }
 
 .colour-swatch.open {
-	border-color: #5B9DFF;
+	border-color: #F2F4F5;
 }
 
 .disabled .colour-field {
@@ -2329,9 +2380,7 @@ fold-row {
 	width: 280dp;
 	padding: 12dp;
 	box-sizing: border-box;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF1F;
-	background-color: #1A1D22;
+	background-color: #171C20;
 }
 
 /* saturation across, value down: the hue under a white fade and a black
@@ -2341,7 +2390,6 @@ fold-row {
 	position: relative;
 	display: block;
 	height: 152dp;
-	border-radius: 4dp;
 	drag: drag;
 }
 
@@ -2352,7 +2400,6 @@ fold-row {
 	right: 0dp;
 	bottom: 0dp;
 	left: 0dp;
-	border-radius: 4dp;
 }
 
 .colour-area-white {
@@ -2369,7 +2416,6 @@ fold-row {
 	height: 12dp;
 	box-sizing: border-box;
 	margin-top: 12dp;
-	border-radius: 3dp;
 	drag: drag;
 }
 
@@ -2383,7 +2429,6 @@ fold-row {
 }
 
 .colour-hue-part.red-yellow {
-	border-radius: 3dp 0dp 0dp 3dp;
 	decorator: horizontal-gradient( #FF0000 #FFFF00 );
 }
 
@@ -2404,13 +2449,12 @@ fold-row {
 }
 
 .colour-hue-part.magenta-red {
-	border-radius: 0dp 3dp 3dp 0dp;
 	decorator: horizontal-gradient( #FF00FF #FF0000 );
 }
 
 /* the alpha strip: the colour from none to solid over the ground. */
 .colour-alpha {
-	background-color: #0E0F11;
+	background-color: #0B0F12;
 	border: 1dp #FFFFFF14;
 }
 
@@ -2420,21 +2464,18 @@ fold-row {
 	right: 0dp;
 	bottom: 0dp;
 	left: 0dp;
-	border-radius: 2dp;
 }
 
 /* where the colour is: a white ring round the colour there, with a dark
-   line between, seen on any colour. Discs are the toggle knob's soft-edged
-   picture (shapes/), tinted: RmlUi draws a round box with hard edges.
+   line between, seen on any colour.
    Measurements move it at once. */
 .colour-knob {
 	position: absolute;
 	width: 16dp;
 	height: 16dp;
 	margin: -8dp 0dp 0dp -8dp;
-	decorator: image( shapes/toggle-knob.tga fill );
-	image-color: #FFFFFF;
 	pointer-events: none;
+	background-color: #F2F4F5;
 }
 
 .colour-strip .colour-knob {
@@ -2444,7 +2485,6 @@ fold-row {
 .colour-knob-line,
 .colour-knob-fill {
 	position: absolute;
-	decorator: image( shapes/toggle-knob.tga fill );
 }
 
 .colour-knob-line {
@@ -2452,7 +2492,7 @@ fold-row {
 	right: 2dp;
 	bottom: 2dp;
 	left: 2dp;
-	image-color: #0000008C;
+	background-color: #0000008C;
 }
 
 .colour-knob-fill {
@@ -2475,12 +2515,7 @@ fold-row {
 	flex: 0 0 auto;
 	width: 36dp;
 	height: 36dp;
-	border-radius: 6dp;
-	background-color: #0E0F11;
-}
-
-.colour-preview .colour-fill {
-	border-radius: 6dp;
+	background-color: #0B0F12;
 }
 
 .colour-popover .colour-inputs .text-field.colour-hex {
@@ -2504,10 +2539,9 @@ fold-row {
 
 .colour-channel-label {
 	margin-bottom: 4dp;
-	font-size: 11dp;
+	font-size: 15dp;
 	font-weight: 600;
-	letter-spacing: 1dp;
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .colour-popover .colour-channels .colour-channel .text-field.number {
@@ -2517,7 +2551,7 @@ fold-row {
 /* text that is no colour: the field says so, the colour stays as it was. */
 .text-field.invalid,
 .text-field.invalid:focus {
-	border-color: #FF5C5C;
+	border-color: #FF5A52;
 }
 
 .colour-presets {
@@ -2532,7 +2566,6 @@ fold-row {
 	width: 22dp;
 	height: 22dp;
 	box-sizing: border-box;
-	border-radius: 6dp;
 	border: 2dp transparent;
 	transition: border-color 0.12s quadratic-out;
 }
@@ -2542,7 +2575,6 @@ fold-row {
 	right: 2dp;
 	bottom: 2dp;
 	left: 2dp;
-	border-radius: 3dp;
 	border: 1dp #FFFFFF1F;
 }
 
@@ -2551,7 +2583,7 @@ fold-row {
 }
 
 .colour-preset.current {
-	border-color: #5B9DFF;
+	border-color: #F2F4F5;
 }
 
 /* ---------------------------------------------------------------------
@@ -2561,39 +2593,37 @@ fold-row {
    --------------------------------------------------------------------- */
 .text-field {
 	height: 36dp;
-	padding: 8dp 12dp 6dp 12dp;
+	padding: 6dp 12dp 4dp 12dp;
 	box-sizing: border-box;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF14;
-	background-color: #15171B;
-	color: #ECEDEF;
-	font-size: 14dp;
+	background-color: #FFFFFF1F;
+	color: #F2F4F5;
+	font-size: 20dp;
 	transition: background-color border-color 0.12s quadratic-out;
+	border-bottom: 2dp transparent;
 }
 
 /* what an empty field asks for. */
 .text-field:placeholder-shown {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .text-field:hover {
-	border-color: #FFFFFF1F;
+	background-color: #FFFFFF2B;
 }
 
 .text-field:focus {
-	border-color: #5B9DFF;
+	border-bottom-color: #F2F4F5;
 }
 
 .text-field.number {
-	font-family: "JetBrains Mono";
-	font-size: 13dp;
+	font-size: 18dp;
 	text-align: center;
 }
 
 /* in a denser row: a value by place, a key's value, a picker's search. */
 .text-field.compact {
 	height: 30dp;
-	padding: 4dp 6dp;
+	padding: 1dp 6dp 0dp 6dp;
 }
 
 /* ---------------------------------------------------------------------
@@ -2603,18 +2633,18 @@ fold-row {
    --------------------------------------------------------------------- */
 .empty-state {
 	padding: 12dp 15dp;
-	font-size: 14dp;
-	color: #868C96;
+	font-size: 20dp;
+	color: #9AA4AB;
 }
 
 /* a line of explanation beside a control; .problem for what is wrong. */
 .note {
-	font-size: 13dp;
-	color: #B4B9C1;
+	font-size: 18dp;
+	color: #C3CACF;
 }
 
 .note.problem {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 /* the box that asks before something is deleted for good; .behind asks
@@ -2622,14 +2652,11 @@ fold-row {
 .confirm {
 	gap: 12dp;
 	padding: 16dp;
-	border-radius: 6dp;
-	border: 1dp #FF5C5C59;
-	background-color: #FF5C5C14;
+	background-color: #FF5A5229;
 }
 
 .confirm.behind {
-	border-color: #FF9A4D59;
-	background-color: #FF9A4D14;
+	background-color: #FFA85029;
 }
 
 /* a switch with its label beside it, in one row that takes the click. */
@@ -2638,26 +2665,26 @@ fold-row {
 	flex-direction: row;
 	align-items: center;
 	gap: 10dp;
-	height: 36dp;
-	padding: 0dp 8dp;
-	border-radius: 6dp;
-	border: 1dp #FFFFFF00;
-	font-size: 14dp;
-	color: #ECEDEF;
+	height: 42dp;
+	padding: 0dp 14dp;
+	font-size: 22dp;
+	color: #C3CACF;
 	white-space: nowrap;
-	transition: background-color border-color 0.12s quadratic-out;
+	transition: background-color color 0.12s quadratic-out;
+	margin: 0dp -14dp;
+	justify-content: space-between;
 }
 
 .labelled-toggle:hover {
-	background-color: #FFFFFF0A;
+	background-color: #FFFFFF14;
 }
 
 .labelled-toggle:hover .toggle {
-	image-color: #353A43;
+	background-color: #FFFFFF52;
 }
 
 .labelled-toggle:hover .toggle.on {
-	image-color: #78AFFF;
+	background-color: #3598EC;
 }
 
 .labelled-toggle.disabled {
@@ -2666,8 +2693,16 @@ fold-row {
 }
 
 .labelled-toggle.focused {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF0F;
+	background-color: #F2F4F5;
+	color: #0F1316;
+}
+
+.labelled-toggle.focused .toggle {
+	background-color: #0F131640;
+}
+
+.labelled-toggle.focused .toggle.on {
+	background-color: #1C86E0;
 }
 
 /* ---------------------------------------------------------------------
@@ -2675,19 +2710,25 @@ fold-row {
    colours fade beside its opacity. last, so that it wins over theirs.
    --------------------------------------------------------------------- */
 .button.swap,
+.bar-action.swap,
 .segment.swap,
 .menu-item.swap,
 .focus-area.swap,
 .setting.swap,
+.setting-note.swap,
+.split.swap,
 .toggle.swap {
 	transition: opacity 0.12s 0.08s quadratic-out, background-color border-color color image-color 0.12s quadratic-out;
 }
 
 .button.swap.hidden,
+.bar-action.swap.hidden,
 .segment.swap.hidden,
 .menu-item.swap.hidden,
 .focus-area.swap.hidden,
 .setting.swap.hidden,
+.setting-note.swap.hidden,
+.split.swap.hidden,
 .toggle.swap.hidden {
 	transition: opacity 0.08s quadratic-out;
 }

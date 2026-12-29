@@ -45,6 +45,9 @@ namespace p2sr::splash {
 	// the hit's picture that is behind the portal: from here on only the menu is there.
 	inline constexpr std::int32_t through_picture{ 118 };
 
+	// the hit's first picture with an open spot. where nothing can be see-through, the film is over here.
+	inline constexpr std::int32_t first_open_picture{ 73 };
+
 	// the logo is in the corner by then. the menu has its own there, a map has none: the film's fades out over these last
 	// pictures.
 	inline constexpr std::int32_t fading_pictures{ 12 };
@@ -111,4 +114,7 @@ namespace p2sr::splash {
 	// which picture shows at a screen refresh: shown is the last one, due where the clock is, in pictures. it takes one
 	// step at a time while the two are close, so a screen whose rate is nearly the film's never skips back and forth.
 	std::int32_t picture_to_show( std::int32_t shown, double due ) noexcept;
+
+	// where the clock is, in pictures, when that gives another one than shown.
+	double next_picture_due( std::int32_t shown ) noexcept;
 }

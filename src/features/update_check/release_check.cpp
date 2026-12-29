@@ -1,4 +1,5 @@
 #include "boot_update.h"
+#include "config_file.h"
 #include "files.h"
 #include "http_body.h"
 #include "json.h"
@@ -469,6 +470,49 @@ namespace p2sr::update_check {
 		}
 
 		return found;
+	}
+
+	choices_t read_choices( const std::string& settings ) {
+		choices_t      choices;
+		ini_document_t document{ };
+		if( parse_ini( settings, settings_file_version, false, document ) == ini_parse_t::unusable )
+			return choices;
+
+		for( const ini_line_t& line : document.m_lines ) {
+			double     value{ };
+			const bool toggle = parse_config_number( setting_type_t::toggle, line.m_value, value );
+			const bool on     = value != 0.0;
+
+			// the rows, and then the test's.
+			if( toggle && line.m_name == UpdateCheck::setting_name )
+				choices.m_check = on;
+			else if( toggle && line.m_name == UpdateCheck::prereleases_setting )
+				choices.m_prereleases = on;
+			else if( toggle && line.m_name == UpdateCheck::install_setting )
+				choices.m_install = on;
+			else if( line.m_name == UpdateCheck::test_url_setting )
+				choices.m_test_url = line.m_value;
+			else if( line.m_name == UpdateCheck::test_key_setting )
+				choices.m_test_key = line.m_value;
+		}
+
+		return choices;
+	}
+
+	bool newest_release( const char* user_data, const check_options_t& options, release_t& release,
+	                     std::string& problem ) {
+		const std::string path = cache_file( user_data, cache_name );
+		cache_t           cache;
+		read_cache( path, cache );
+
+		if( !fetch_releases( cache_file( user_data, releases_name ), options, cache, release ) ) {
+			problem = cache.m_problem;
+			return false;
+		}
+
+		// one that can't be written is the check's to report.
+		write_cache( path, cache );
+		return true;
 	}
 
 	bool stage_release( const check_options_t& options, const release_t& release, std::string& problem,

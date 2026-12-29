@@ -110,6 +110,8 @@ namespace p2sr {
 		// the coop connection element.
 		sources.m_connection         = engine_callback< &EngineBridge::coop_connection >;
 		sources.m_connection_context = m_client;
+		sources.m_warning            = engine_callback< &EngineBridge::connection_warning >;
+		sources.m_warning_context    = m_client;
 
 		// the player's values while a demo plays.
 		sources.m_demo_player         = hud_callback< &HudPart::demo_player >;
@@ -119,6 +121,10 @@ namespace p2sr {
 		sources.m_view_offset         = engine_callback< &EngineBridge::player_view_offset >;
 		sources.m_view_offset_context = m_client;
 
+		// the pause menu, which stands over the paused game.
+		sources.m_covered         = hud_callback< &HudPart::pause_menu_up >;
+		sources.m_covered_context = m_client;
+
 		// the performance overlay's latencies.
 		sources.m_latency         = hud_callback< &HudPart::take_latencies >;
 		sources.m_latency_context = m_client;
@@ -126,6 +132,14 @@ namespace p2sr {
 		sources.m_names = m_client->menus( ).workshop_names( );
 
 		return sources;
+	}
+
+	// from the pause menu's opening until the game goes on, so the HUD doesn't come back for a screen opened from it.
+	bool HudPart::pause_menu_up( ) {
+		const MenusPart& menus = m_client->menus( );
+
+		m_pause_menu_up = menus.m_pause_takeover.game_ui_visible( ) && ( m_pause_menu_up || menus.m_pause.showing( ) );
+		return m_pause_menu_up;
 	}
 
 	// a demo's values come from its file, when the client started it.
@@ -277,12 +291,13 @@ namespace p2sr {
 		// it can't list.
 		if( installed && sources.m_ui && !m_crosshair.folder( ).empty( ) ) {
 			settings::row_tool_t folder{ };
-			folder.m_setting     = crosshair::style_setting;
-			folder.m_labels[ 0 ] = "Open folder";
-			folder.m_act         = hud_callback< &HudPart::open_crosshair_folder >;
-			folder.m_note        = hud_callback< &HudPart::m_crosshair, &crosshair::Crosshair::left_out_pictures >;
-			folder.m_context     = m_client;
-			folder.m_beside      = true;
+			folder.m_setting    = crosshair::style_setting;
+			folder.m_icons[ 0 ] = "folder";
+			folder.m_tips[ 0 ]  = "Open pictures folder";
+			folder.m_act        = hud_callback< &HudPart::open_crosshair_folder >;
+			folder.m_note       = hud_callback< &HudPart::m_crosshair, &crosshair::Crosshair::left_out_pictures >;
+			folder.m_context    = m_client;
+			folder.m_beside     = true;
 			settings.set_row_tool( folder );
 
 			folder.m_setting = crosshair::quickhud_style_setting;

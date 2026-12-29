@@ -69,6 +69,7 @@ namespace p2sr::mods {
 		    preflight::PreflightScreen::model_name,
 		    sar_import::SarImportScreen::model_name,
 		    settings::SessionPanel::model_name,
+		    settings::SettingsScreen::frame_model_name,
 		    viewsnaps::ViewsnapsPage::model_name,
 		    viewsnaps::ViewsnapsPanel::model_name,
 		    game_options::KeyMapScreen::model_name,

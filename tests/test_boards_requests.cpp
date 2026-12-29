@@ -345,6 +345,18 @@ namespace p2sr::tests {
 			       rig.m_log.m_played.find( "board_900.dem" ) != std::string::npos;
 		}
 
+		// a demo that is there and still doesn't play: the browser says why.
+		bool test_boards_watch_refused( ) {
+			boards_rig_t rig;
+
+			if( !start_two_chambers( rig ) )
+				return false;
+
+			rig.m_log.m_problem = "the reason";
+
+			return watch_says( rig, "sp_a1_intro3" ) == "the reason";
+		}
+
 		// whether the ghost's demo and the recorded partner's have both failed.
 		bool ghosts_failed( boards_rig_t& rig ) {
 			const auto record = timer::comparison_t::world_record;
@@ -457,6 +469,7 @@ namespace p2sr::tests {
 		    { "boards fetch nothing for a run's time alone", test_boards_time_only },
 		    { "boards compare again after a failure", test_boards_compare_again },
 		    { "boards watch says that a demo can't be saved", test_boards_watch_full_disk },
+		    { "boards watch says why a demo doesn't play", test_boards_watch_refused },
 		    { "boards ask once for a ghost that can't be saved", test_boards_ghost_full_disk },
 		    { "boards let runs wait for the reader", test_boards_runs_wait },
 		    { "boards ask again once they are switched on", test_boards_switched_on },

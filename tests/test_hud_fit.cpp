@@ -450,8 +450,8 @@ namespace p2sr::tests {
 				return false;
 			}
 
-			const bool  fonts = load_fonts( { "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold",
-			                                  "JetBrainsMono-Medium", "JetBrainsMono-SemiBold" } );
+			const bool  fonts = load_fonts( { "BarlowCondensed-Regular", "BarlowCondensed-Medium",
+			                                  "BarlowCondensed-SemiBold", "Inter-Medium" } );
 			std::size_t checked{ }, failures{ };
 
 			Rml::Context*           context  = fonts ? Rml::CreateContext( "hud_every_part", { 1280, 720 } ) : nullptr;
@@ -764,8 +764,8 @@ namespace p2sr::tests {
 
 			register_keep_in_view_element( );
 
-			const bool fonts = load_fonts( { "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "JetBrainsMono-Medium",
-			                                 "JetBrainsMono-SemiBold" } );
+			const bool fonts = load_fonts( { "BarlowCondensed-Regular", "BarlowCondensed-Medium",
+			                                 "BarlowCondensed-SemiBold", "Inter-Medium" } );
 
 			std::size_t failures = fonts ? 0 : 1;
 			const int   screens[][ 2 ]{ { 1280, 720 }, { 1920, 1080 } };

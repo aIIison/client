@@ -2,8 +2,8 @@
 # Quits the game, hidden: right after its start, from the main menu, from a level with the pause menu open and from a
 # split screen game, each a few times. Every game has to end by itself, without a crash, and stop the client to the end.
 # On Linux its graphics device has to go with it: one that something of the client's still holds goes only after the
-# connection to the X server has closed, and a driver can crash then. On Windows the device has to stay until the process
-# ends (docs/re/renderer.md). Exit code 0 when every check holds, 2 when it can't run.
+# connection to the X server has closed, and a driver can crash then (docs/re/renderer.md). Exit code 0 when every check
+# holds, 2 when it can't run.
 #
 #   pwsh tests/game/quit.ps1 [-Times 2] [-From menu] [-KeepData]
 #
@@ -30,8 +30,8 @@ if (-not (Test-Path -LiteralPath $boot)) { Write-Host "no boot binary at $boot; 
 $boot = (Resolve-Path -LiteralPath $boot).Path
 if (-not $Game) { try { $Game = Find-GameRoot } catch { Write-Host 'Portal 2 not found; pass -Game <folder>.'; exit 2 } }
 
-# what each does before it quits: DXVK still builds pipelines right after the start, and the screens, the blurred
-# backdrop, the HUD and the partner's view all make something on the device.
+# what each does before it quits: DXVK still builds pipelines right after the start, and the screens, their
+# pictures, the HUD and the partner's view all make something on the device.
 $started = 'p2sr_wait_event level_start 180', 'p2sr_wait 120'
 $steps = [ordered]@{
     start       = @('p2sr_wait 1')
@@ -73,7 +73,7 @@ function Invoke-Quit([string[]]$lines) {
 }
 
 $failures = 0
-$device = if ($onWindows) { 'the graphics device outlived the game' } else { 'the graphics device went with the game' }
+$device = 'the graphics device went with the game'
 foreach ($place in $places) {
     for ($time = 1; $time -le $Times; $time++) {
         $run = Invoke-Quit $steps[$place]
@@ -82,7 +82,7 @@ foreach ($place in $places) {
             if ($run.ExitCode) { "it ended with exit code $($run.ExitCode)" }
             if ($run.Log -match 'test FAIL: .*') { $Matches[0].Trim() }
             if ($run.Log -notmatch 'client stopped: everything is saved') { 'the client didn''t stop to the end' }
-            if ($run.Log -notmatch $device) { "the log doesn't say ""$device""" }
+            if (-not $onWindows -and $run.Log -notmatch $device) { "the log doesn't say ""$device""" }
         )
         if ($wrong) {
             Write-Host "FAIL: $place ${time}: $($wrong -join ', ')"; $failures++

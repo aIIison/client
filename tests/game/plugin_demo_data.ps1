@@ -148,8 +148,8 @@ foreach ($demo in $demos) {
             @($report -match '^  library: registered TestMod test_mod\.(dll|so) ').Count -eq 1
     ) $detail
     Test-Check "$name carries test_mod's own data" (@($report -match 'data from TestMod').Count -eq 1) $detail
-    # the bundled DXVK the client loads from its folder (newer_dxvk, on by
-    # default) is listed as the client's, by its path there.
+    # the bundled DXVK the client loads from its folder is listed as the
+    # client's, by its path there.
     if ($dxvk) {
         Test-Check "$name lists the bundled DXVK from the client folder" (
             @($report -match "^  library: registered $([regex]::Escape($dxvk)) [0-9a-f]{64}$").Count -eq 1

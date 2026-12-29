@@ -357,12 +357,19 @@ namespace p2sr::tests {
 			coop_lobby::ProgressReset& reset = rig.m_reset;
 
 			// a guest's host reset it; a run starting clears the marks.
-			reset.reset_by_host( );
+			reset.reset_by_host( coop_lobby::coop_progress_t::cleared );
 			const bool guest = reset.you( ) == coop_lobby::reset_mark_t::reset &&
 			                   reset.partner( ) == coop_lobby::reset_mark_t::reset;
 			reset.clear( );
 			const bool cleared = reset.you( ) == coop_lobby::reset_mark_t::none &&
 			                     reset.partner( ) == coop_lobby::reset_mark_t::none;
+
+			// a guest whose own progress still shows maps isn't reset, whatever the host's game did.
+			reset.reset_by_host( coop_lobby::coop_progress_t::kept );
+			const bool kept = reset.you( ) == coop_lobby::reset_mark_t::kept &&
+			                  text_is( coop_lobby::reset_status_text( false, reset.you( ), reset.partner( ), true ),
+			                           "Your progress still shows completed maps. Ask the host to reset again" );
+			reset.clear( );
 
 			// a silent partner might run the client too.
 			const bool words = text_is( coop_lobby::reset_notice( coop_lobby::reset_mark_t::unconfirmed, true ),
@@ -376,7 +383,7 @@ namespace p2sr::tests {
 			                                                           coop_lobby::reset_mark_t::reset, true ),
 			                            "Reset by the host, for both of you" );
 
-			return guest && cleared && words;
+			return guest && cleared && kept && words;
 		}
 
 		// the reset pass alone: it waits for map and partner, runs the two commands, waits for a client
@@ -408,7 +415,7 @@ namespace p2sr::tests {
 			rig.m_actions.m_command   = append_line;
 			rig.m_actions.m_leave_map = append_menu;
 			rig.m_actions.m_progress  = []( void* ) { return coop_progress_t::kept; };
-			rig.m_reset.reset_by_host( );
+			rig.m_reset.reset_by_host( coop_progress_t::cleared );
 
 			for( reset_mark_t expected : { reset_mark_t::kept, reset_mark_t::unconfirmed, reset_mark_t::reset } ) {
 				rig.m_reset.set_actions( rig.m_actions );
@@ -522,12 +529,14 @@ namespace p2sr::tests {
 			events.dispatch( map_loaded_event_t{ "mp_coop_start" } );
 			const bool fresh = screen.progress( ).you( ) == coop_lobby::reset_mark_t::none;
 
-			// without a reset, Start still starts.
+			// without a reset Start asks, and Start anyway starts. only Start's own question offers that.
 			log.m_log         = "";
-			const bool anyway = screen.primary( ) && log.m_log == "start ";
+			const bool asks   = !screen.primary( ) && screen.confirming( ) && log.m_log.empty( );
+			const bool anyway = screen.start_anyway( ) && !screen.confirming( ) && log.m_log == "start ";
+			const bool refuse = !screen.start_anyway( ) && !screen.reset_progress( ) && !screen.start_anyway( );
 			screen.leave( );
 
-			return ran && asked && again && start && fresh && anyway;
+			return ran && asked && again && start && fresh && asks && anyway && refuse;
 		}
 
 		// alone it resets in a splitscreen game.
@@ -552,10 +561,82 @@ namespace p2sr::tests {
 			                 screen.progress( ).you( ) == coop_lobby::reset_mark_t::reset &&
 			                 screen.progress( ).partner( ) == coop_lobby::reset_mark_t::none &&
 			                 text_is( screen.reset_status( ),
-			                          "Yours is reset. Reset again once your partner is in, for both of you" );
-			screen.leave( );
+			                          "Yours is reset, your partner's isn't: reset again with them in the lobby" );
 
 			return own && alone;
+		}
+
+		// a reset counts only for the partner who was there: whoever joins later isn't reset by it.
+		bool reset_before_the_partner( screen_rig_t& rig ) {
+			lobby_log_t&                 log    = rig.m_log;
+			coop_lobby::CoopLobbyScreen& screen = rig.m_screen;
+
+			// reset alone, then the partner joins: Start asks, and Reset for everyone resets with them.
+			log.m_state.m_partner       = true;
+			log.m_state.m_partner_ready = true;
+			copy_text( log.m_state.m_partner_name, "Atlas" );
+			screen.changed( );
+			log.m_log       = "";
+			const bool asks = !screen.primary( ) && screen.confirming( ) && log.m_log.empty( );
+			const bool runs = screen.reset_progress( ) && screen.progress( ).active( ) && log.m_log == "start ";
+
+			// the host's server resets both, and Atlas confirms.
+			log.m_confirmed = true;
+			host_map( rig.m_game, "mp_coop_start", true );
+			run_frames( rig.m_events, rig.m_game, 15, 0.1f );
+			at_menu( rig.m_game );
+			run_frames( rig.m_events, rig.m_game, 1, 0.1f );
+			const bool both = text_is( screen.reset_status( ), "Reset for both of you" );
+
+			// somebody else in Atlas's place wasn't there.
+			copy_text( log.m_state.m_partner_name, "P-body" );
+			screen.changed( );
+			log.m_log          = "";
+			const bool another = !screen.primary( ) && screen.confirming( ) && log.m_log.empty( );
+			screen.cancel_reset( );
+
+			// Practice needs no reset.
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const bool practice = screen.primary( ) && log.m_log == "start ";
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+
+			// Atlas again: the reset still counts, and the run starts at once.
+			copy_text( log.m_state.m_partner_name, "Atlas" );
+			screen.changed( );
+			log.m_log        = "";
+			const bool start = screen.primary( ) && log.m_log == "start ";
+			screen.leave( );
+
+			return asks && runs && both && another && practice && start;
+		}
+
+		// a stock partner's reset can't be confirmed, however often it is repeated: the run starts.
+		bool reset_with_stock_partner( screen_rig_t& rig ) {
+			lobby_log_t&                 log    = rig.m_log;
+			coop_lobby::CoopLobbyScreen& screen = rig.m_screen;
+
+			// the lobby with them.
+			screen.open( "mp_coop_start", "Cooperative: All Main Courses" );
+			log.m_partner               = coop_partner_t::stock;
+			log.m_state.m_partner       = true;
+			log.m_state.m_partner_ready = true;
+			copy_text( log.m_state.m_partner_name, "Atlas" );
+			screen.changed( );
+
+			// the reset.
+			screen.reset_progress( );
+			screen.reset_progress( );
+			host_map( rig.m_game, "mp_coop_start", true );
+			run_frames( rig.m_events, rig.m_game, 15, 0.1f );
+			at_menu( rig.m_game );
+			run_frames( rig.m_events, rig.m_game, 1, 0.1f );
+			const bool open_part = screen.progress( ).partner( ) == coop_lobby::reset_mark_t::unconfirmed;
+
+			log.m_log        = "";
+			const bool start = screen.primary( ) && log.m_log == "start ";
+			screen.leave( );
+
+			return open_part && start;
 		}
 
 		// a guest can't reset; its host's shows on it.
@@ -577,8 +658,8 @@ namespace p2sr::tests {
 			log.m_log        = "";
 			const bool guest = screen.showing( ) && !screen.can_reset( ) && !screen.reset_progress( ) &&
 			                   !screen.confirming( ) && log.m_log.empty( );
-			screen.reset_by_host( );
-			const bool by_host = text_is( screen.reset_status( ), "Reset by the host, for both of you" );
+			const bool cleared = screen.reset_by_host( );
+			const bool by_host = cleared && text_is( screen.reset_status( ), "Reset by the host, for both of you" );
 
 			screen.remove( );
 			return guest && by_host;
@@ -596,7 +677,8 @@ namespace p2sr::tests {
 				return false;
 
 			return reset_step_offered( rig ) && reset_asks_first( rig ) && reset_runs_for_both( rig ) &&
-			       reset_alone( rig ) && reset_by_the_host( rig );
+			       reset_alone( rig ) && reset_before_the_partner( rig ) && reset_with_stock_partner( rig ) &&
+			       reset_by_the_host( rig );
 		}
 
 		constexpr test_t tests[]{

@@ -20,13 +20,12 @@ namespace p2sr::sandbox {
 		SampleMenu& operator=( const SampleMenu& ) = delete;
 
 		// badge: the --badge state the tag shows; the mode switch keeps it.
-		// import_offer: the first start's import offer, 1 with a SAR
-		// setup found, 2 without; 0 none.
-		bool start( const std::string& badge, menu::PlayerCard& player_card, bool invite = false,
+		// import_offer: the first start's, 1 with a SAR setup found, 2 without; 0 none.
+		bool start( const std::string& badge, menu::PlayerCard& player_card, GamePictures& pictures, bool invite = false,
 		            int import_offer = 0 );
 
 		// the game's frame while the menu shows, seconds after the last one:
-		// the chamber pictures behind it move on.
+		// the pictures behind it move on.
 		void frame( float seconds );
 
 	private:
@@ -38,20 +37,17 @@ namespace p2sr::sandbox {
 		void fill_store( );
 		void record_finish( const char* map, std::int32_t ticks, std::int64_t at );
 		bool install_menu( );
-		void show_status( );
 		void offer_imports( bool sar );
 
 		// the menu's actions: Settings opens the settings screen, the mode switch fires mode_changed, the rest say
 		// what they would do.
 		bool        resume( const char* map );
 		bool        open( const char* screen );
-		bool        open_chamber( const char* map );
-		bool        open_setting( const char* label );
 		void        set_mode( run_mode_t mode );
 		void        import_sar( );
 		void        import_livesplit( );
 		void        quit( );
-		static bool world_record( void* context, const char* map, std::int32_t& ticks );
+		static bool board_entry( void* context, const char* map, cm::board_entry_t& entry );
 
 		Ui&                       m_ui;
 		Config&                   m_config;
@@ -59,6 +55,7 @@ namespace p2sr::sandbox {
 		Store                     m_store;
 		Events                    m_events;
 		coop_lobby::InviteCard    m_invite;
+		GamePictures*             m_pictures{ };
 		menu::MenuScreen          m_menu;
 		std::string               m_folder;
 		std::string               m_badge;

@@ -122,7 +122,7 @@ namespace p2sr::update_check {
 		    setting_row( setting_name, "Check for updates", "Each time the client starts." ),
 		    setting_row( prereleases_setting, "Test versions too", "Releases that come out before a full one." ),
 		    setting_row( install_setting, "Install by itself",
-		                 "Downloads while you play, installs at the next start." ),
+		                 "As the game starts. A slow download goes on while you play." ),
 		};
 
 		// add them, or find them from an earlier install.

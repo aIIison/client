@@ -29,7 +29,7 @@ namespace p2sr::workshop {
 		// the size, as Steam's own workshop pages ask for it. Valve doesn't document it: if it ends, the original
 		// comes, which is too large, and the box stays.
 		return address.substr( 0, address.find_first_of( "?#" ) ) +
-		       "?imw=400&imh=400&ima=fit&impolicy=Letterbox&letterbox=false";
+		       "?imw=512&imh=512&ima=fit&impolicy=Letterbox&letterbox=false";
 	}
 
 	bool read_picture( const std::string& file, picture_sizes_t& sizes ) {

@@ -30,11 +30,11 @@ namespace p2sr::attempts {
 		bool         m_has_attempts;
 		char         m_median[ 16 ];  // "—" without a finished time
 		bool         m_has_median;
-		char         m_median_note[ 48 ];  // "Median of 16 finished runs"; empty without attempts
+		char         m_median_note[ 48 ];  // "Median of the last 64 finished runs"; empty while the store has all of them
 		char         m_best[ 16 ];         // "—" without a finished time
-		bool         m_has_best;
-		bool         m_has_reset_map;  // where resets ended is known, on a route of more than one segment
-		std::int32_t m_resets;         // reset attempts, every one in the map
+		bool         m_has_best;           // and it isn't the PB
+		bool         m_has_reset_map;      // where resets ended is known, on a route of more than one segment
+		std::int32_t m_resets;             // reset attempts, every one in the map
 
 		std::array< reset_map_row_t, reset_segment_count > m_reset_rows;
 		std::size_t                                        m_reset_row_count;

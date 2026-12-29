@@ -91,6 +91,12 @@ map drops them.
   savestate notes the engine's own reference count of each object, and a load sets it back, plus one for each
   savestate that holds it. A device reset needs every default-pool resource released: the references go, and those
   savestates can't be loaded any more.
+- *The device's state (#2139):* the shader API notes in the arena what it last set on the device (textures, sampler
+  states, shader constants) and doesn't send it again. A load puts the notes back but not the device, so each savestate
+  has a state block of everything, and a load applies it. Before, a takeover's lead-in in sp_a2_catapult_intro loaded with
+  flat yellow walls until the level changed its projected light. **How found:** the device's state read at the save and after
+  the load differed in 26 sampler states, 7 textures and over 70 shader constants, and `r_flashlightdepthtexture 0`,
+  which sets the projected light up anew, ended the yellow.
 - *Steam:* without the guard, a notification would call into an object that the load freed or reverted.
 - *MP3 decoders:* a destroyed one frees its stream, and a restored channel would point at it (a crash in
   mssmp3.asi).

@@ -125,11 +125,6 @@ namespace p2sr {
 	                                          float interval ) noexcept {
 		cm_timer_change_t change{ };
 
-		// a player's reset reloads the level, so a lower value within one is the
-		// game counting the same attempt from zero again (coop does, at the
-		// players' full update). the attempt goes on from the new start.
-		const bool reset = seconds < m_seconds;
-
 		// the attempt goes on from the time the host's savestate has.
 		if( loaded( seconds ) ) {
 			m_finished = false;
@@ -143,6 +138,10 @@ namespace p2sr {
 		if( m_running && !challenge_mode )
 			change = stop( tick, false );
 
+		// the count can slip back one tick at the flags. coop's full update takes it back to
+		// zero or the first tick. a guest can miss those samples and see the larger drop later.
+		const bool reset = seconds < m_seconds &&
+		                   ( seconds <= interval || ticks_from_seconds( m_seconds - seconds, interval ) > 1 );
 		if( reset )
 			m_finished = false;
 
@@ -292,7 +291,9 @@ namespace p2sr {
 		return written > 0 && static_cast< std::size_t >( written ) < size;
 	}
 
-	bool play_demo_command( const char* path, char* out, std::size_t size ) noexcept {
+	bool play_demo_command( const char* path, char* out, std::size_t size, const char*& problem ) noexcept {
+		problem = "This file can't play: it isn't a demo (.dem)";
+
 		if( !path || !out || size == 0 )
 			return false;
 
@@ -302,7 +303,7 @@ namespace p2sr {
 		// a quote, semicolon, newline or carriage return would end or split the console line.
 		constexpr char forbidden[]{ 34, 59, 10, 13, 0 };
 
-		if( length <= 4 || std::strpbrk( path, forbidden ) )
+		if( length <= 4 )
 			return false;
 
 		for( std::size_t index = 0; index < 4; ++index ) {
@@ -311,8 +312,34 @@ namespace p2sr {
 				return false;
 		}
 
+		if( std::strpbrk( path, forbidden ) ) {
+			problem = "Rename the demo or its folder: names with a quote, semicolon or line break can't play";
+			return false;
+		}
+
 		const int written = std::snprintf( out, size, "playdemo \"%s\"", path );
-		return written > 0 && static_cast< std::size_t >( written ) < size;
+
+		if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
+			problem = "The demo can't play: the path to its file is too long. Move it to a shorter one";
+			return false;
+		}
+
+		problem = nullptr;
+		return true;
+	}
+
+	const char* demo_player_problem( const demo_player_state_t& state ) noexcept {
+		if( state.m_closing )
+			return "The demo can't play: the game is closing";
+
+		if( !state.m_recorder_found )
+			return "Demos can't play: the game's demo part wasn't found. Restart the game or update the client";
+
+		// playdemo leaves a map first (frontend/demo_from_map.h), and the recording ends with the map.
+		if( state.m_recording && !state.m_in_map )
+			return "The demo can't play while the game records another. Stop that recording first";
+
+		return nullptr;
 	}
 
 	std::uint32_t batch_buttons( const sdk::CUserCmd* commands, std::int32_t count, std::int32_t total,

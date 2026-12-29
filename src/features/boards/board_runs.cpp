@@ -373,7 +373,8 @@ namespace p2sr::boards {
 			if( judged_enough( set, judged ) )
 				run.m_count = triggers::replay_splits( set, timer::cm_category, { points.data( ), points.size( ) },
 				                                       { events.data( ), events.size( ) }, demo.m_splits,
-				                                       demo.m_capacity );
+				                                       demo.m_capacity,
+				                                       demos::recorded_robot( data, bytes.size( ) ) );
 			else
 				judged.assign( set.m_rules.size( ), judgement_t::unjudged );
 

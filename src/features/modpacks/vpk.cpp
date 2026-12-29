@@ -119,13 +119,12 @@ namespace p2sr::modpacks {
 		// what follows a file's name: its numbers, then its preload bytes.
 		bool tree_reader_t::read_entry( vpk_file_t& file ) {
 			std::uint16_t preload{ };
-			std::uint16_t archive{ };
 			std::uint32_t length{ };
 			std::uint16_t terminator{ };
 
 			bool whole = read_value( m_bytes, m_at, file.m_crc );
 			whole      = whole && read_value( m_bytes, m_at, preload );
-			whole      = whole && read_value( m_bytes, m_at, archive );
+			whole      = whole && read_value( m_bytes, m_at, file.m_archive );
 			whole      = whole && read_value( m_bytes, m_at, file.m_offset );
 			whole      = whole && read_value( m_bytes, m_at, length );
 			whole      = whole && read_value( m_bytes, m_at, terminator );

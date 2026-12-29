@@ -373,9 +373,8 @@ and its log.
 - **Only one way per game:** a game the loader reads the variables in gets them and no import
   change, a game it ignores them in gets the import change and no variables, so the layer is
   never in the chain twice.
-- **Fail closed:** with the game's own DXVK (Newer DXVK off) the module isn't loaded when the
-  client starts, so an elevated game has no layer and `p2sr_status` says it needs Newer DXVK;
-  without the import the layer stays out and says so. Either way the probe fills the Video
+- **Fail closed:** when the client's DXVK couldn't be loaded, or doesn't have the import, an
+  elevated game has no layer, and `p2sr_status` says so. Either way the probe fills the Video
   page's list, as without the layer.
 - **Evidence:** RTX 4070 SUPER, driver 621.24, a hidden game started from an elevated shell with
   `video_reflex = boost`: `p2sr_latency_mode` lists `video_reflex boost (shown)`, `p2sr_status`

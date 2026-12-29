@@ -24,6 +24,105 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · The client always draws through its own DXVK
+**Decision:** the switch for the newer DXVK goes. Every player gets the one that comes with the client, and code that is
+there only for the game's older one goes too.
+**Means:** the *Newer DXVK* row, its feature and its setting are gone; a saved setting is dropped without a word, also
+one that was off. The game's own file stays untouched and is used only when the client's can't be loaded, which
+`p2sr_status` reports. Test games and benchmarks draw through the client's as well. On Windows the client no longer keeps
+the graphics device alive when the game quits, which only the old version needed. This replaces the option of 2026-12-01.
+[performance.md](performance.md#the-clients-dxvk), [#2173](https://github.com/aIIison/client/issues/2173).
+
+### 2026-12-28 · maintainer · The reset before a coop run may write each player's saved progress
+**Decision:** what makes sure that both players start an online full game run with their progress reset may write a
+player's saved coop progress on Steam, for example by each player's own client. A run never starts without a word while one
+player still has old progress.
+**Means:** this loosens the rule of 2026-12-26 ("The hub plays as in a real run when practising AMC") that the client never
+changes saved coop progress, for this reset alone: practice still never touches it. The fix needed no new way to write it.
+Start in the coop lobby asks when a player isn't reset, a reset counts only for the partner who was there, and a partner's
+client confirms only once its own game shows no finished map. Tests on a real account still never write it.
+[re/coop.md](re/coop.md), [#2147](https://github.com/aIIison/client/issues/2147).
+
+### 2026-12-28 · maintainer · Open issues wait with nobody assigned
+**Decision:** for now, no open issue is held for anyone. Whoever wants one takes it.
+**Means:** new issues are filed `agent-ready` without an assignee, and the older ones lost theirs. An issue gets its
+assignee and `in-progress` only when somebody starts on it.
+
+### 2026-12-28 · maintainer · A chapter's start is chosen on its page
+**Decision:** what a chapter run starts with belongs to the chapter on the Full game screen, not to Settings: betsrighter
+for chapters 2 to 9, and the CFG (the crouch fly glitch) for chapter 9.
+**Means:** both rows left Settings, whose search still finds them and opens the Full game screen. They keep their setting
+names and stay on by default, so nothing changes for a player who chose before.
+[#2145](https://github.com/aIIison/client/issues/2145).
+
+### 2026-12-28 · maintainer · beta.17 goes out before anyone has seen it on a Linux desktop
+**Decision:** the pre-release with the new look and the startup film doesn't wait for the look on a real Linux desktop, nor
+for the maintainer's own walk through the new screens. It is still a beta.
+**Means:** [#2137](https://github.com/aIIison/client/issues/2137) stays open for Linux, and what it finds goes into the
+release after. The changelog asks Linux players to report how it looks.
+
+### 2026-12-28 · maintainer · An update goes in while the startup film plays
+**Decision:** an update that came out since the last start is downloaded and installed while the startup film plays, and the
+player gets the new version in that same start. A line of text on the film says so, in the look of the one about instant
+savestates.
+**Means:** issue 2134. Every start waits for GitHub's answer first, a second at most. A download that takes over 30 seconds
+goes on during the game and is installed at the next start, as before. So does an update that brings another film.
+[releasing.md](releasing.md) has the details.
+
+### 2026-12-28 · maintainer · The guide's pictures show the client itself
+**Decision:** the pictures of the wiki and the README are taken in the real client, with the maintainer's own account, and
+always of the newest screens. This replaces the rule that they come only from `ui_sandbox`.
+**Means:** a hidden game takes them. Friends and files on a player's computer are never shown, so the coop lobby and the
+import have made-up ones. The run badge looks as it does in a release, not in a test. AGENTS.md has the rule. All ten
+pictures of the wiki and the README's are new.
+
+### 2026-12-28 · maintainer · Sharp backgrounds with contrast, and a map's picture only where it belongs
+**Decision:** the game's own pictures behind the menus aren't blurred any more, and the chambers' only a little, so they
+don't look pixelated on a large screen, and as a lens does it: lights become small bright discs. A chamber's picture shows
+only where a player picks a map and while that map loads; every other screen shows one of the game's own pictures. The
+chambers' pictures come from the P2SR wiki now, whose operators agree, as the boards' were too small to look good. Both kinds
+get much more contrast and colour, without blowing out what is bright.
+**Means:** issue 2125. The pause menu stands over the paused game itself: the HUD fades out behind it, and the stock game's
+logo doesn't show there. The game's pictures are 11 now, and the client changes their contrast and colour as it reads them.
+The chambers' pictures are 1920x1080 and lightly compressed, as stronger compression showed as speckle: 24 MB in all, before
+1 MB. The client frees one as soon as it no longer shows.
+
+### 2026-12-28 · maintainer · The review of the new look is done in full
+**Decision:** everything the review of the new screens found is changed, with one exception: the main menu keeps leaving out
+whether demos and split triggers are on and the last chamber's attempts.
+**Means:** issue 2125. Popups share one order for their buttons and one colour, the screens share one word for each thing
+([design.md](design.md), "What holds everywhere"), and the full game timer is laid out like the chamber timer. Bright parts of a
+background picture are dimmed in the picture itself. The best and the median time are shown once.
+
+### 2026-12-27 · maintainer · The main menu rotates through the game's own pictures
+**Decision:** the background of the main menu changes between several sharp pictures of the game instead of the blurred
+chambers. Pictures recorded for the client itself may replace them at the very end.
+**Means:** issue 2125. The client reads the game's own menu and loading pictures from the player's installed game
+while it runs, so none of them is in this repository (`features/menus/game_pictures.h`). Without them the menu stays dark.
+
+### 2026-12-27 · maintainer · A chamber races PB, WR or golds, and boards link demos only
+**Decision:** the chamber panel and the finish screen choose between the PB, the WR and the golds with three buttons instead of
+a list. A run picked on the board can still be raced. The switch that records every attempt is no longer on the chamber
+panel. Boards have no video buttons any more, only demo buttons.
+**Means:** issue 2125. Record every attempt stays in Settings under Demos, and leaves Session settings too. A board row's
+Compare and demo buttons are always in view, not only while the row is pointed at. On every board the demo's button comes
+first, then Compare, then the time, with the same gaps. The boards' video ids aren't read any more.
+
+### 2026-12-27 · maintainer · The client's new look
+**Decision:** every screen gets one new look: one condensed typeface, an open background with text at its edges, a slight tilt
+on the menus, a white bar for what is selected and one blue for the main action. The HUD and its editor get the same clean-up
+without any tilt. Screens show only what runners need, but nothing a player can do goes away. The dark behind text lets the
+picture show through. Board ranks keep the boards'
+colours, and the chamber selection always shows the chamber's board.
+**Means:** issue 2125. The main menu no longer lists recent PBs or the session. The coop lobby's friends have a button that says
+Invite instead of an icon. [design.md](design.md) and the drawings in `mockups/` say what every screen shows. It is merged only
+when the maintainer says so.
+
+### 2026-12-27 · betsruner · Continue the Linux checks on current main
+**Decision:** bring the checkout up to date and work through outstanding Linux issues.
+**Means:** resume the game checks in #2013. The Linux build also exposed a ghost diagnostic that lost its
+reason under a long temporary path (#2127).
+
 ### 2026-12-27 · maintainer · A restart's film says what it changes, and the film follows the master volume
 **Decision:** when a restart switches instant savestates, a line of text over the film says that it enables them for
 practice or disables them for runs. It breathes and stays unobtrusive. The film's sound is scaled by the game's master
@@ -228,9 +327,9 @@ doesn't document ([re/steam_ugc.md](re/steam_ugc.md)), so they may be missing wi
 `os/http.h` gained `http_post` for them, as approved in issue 939.
 
 ### 2026-12-26 · maintainer · Workshop maps show their picture behind the page and the load, and can be deleted
-**Decision:** the Workshop page has the marked map's own picture behind it, blurred like the chambers' on the other pages,
+**Decision:** the Workshop page has the marked map's own picture behind it,
 and a workshop map's loading screen shows it too, with the author's name under the map's instead of its file. A map
-without a picture gets a chamber's. Maps can be deleted from the page, with the same second step as a demo; Delete takes
+without a picture gets one of the game's. Maps can be deleted from the page, with the same second step as a demo; Delete takes
 the place of Download once a map is on this PC.
 **Means:** light parts of a picture are dimmed, so text over an all white one still reads. The client saves the picture of
 a map it downloads beside it. Only the client's own downloads are deleted, with their picture; PBs, demos and names stay.
@@ -1490,7 +1589,6 @@ apply and the demos record what is held. The timer's reset or finish lets go at 
 or at the next map change when it ends in a map (#1012's map lock still holds there). Outside an
 attempt and in Practice mode nothing changed. Wiki: Settings.
 
-
 ### 2026-12-18 · maintainer · A run's demos are recorded through its loads
 **Decision:** For approval of fullgame and chapter runs (moderator feedback, #1380), a run's
 recording must go on through every ordinary load in single player and coop, as with
@@ -1505,7 +1603,6 @@ finish or reset, a disconnect, or the game's own stop ends the chain; challenge 
 still stop at their level's end. The engine writes a negative tick count into the header of a
 file a level change closed, so tick counts come from the last packet
 (`tests/game/fullgame_demos.ps1`). docs/re/engine_events.md, "The recorder's files".
-
 
 ### 2026-12-18 · maintainer · A reset counts once, when the timer ends the attempt
 **Decision:** Each real reset counts exactly once in single player, coop (host and guest) and
@@ -1805,7 +1902,6 @@ snap hint on by default" (#1396); the reset part still holds.
   SAR import maps `viewsnap_crazy_box` and `viewsnap_secret_panel` onto those rows, and values the
   old settings kept move into `viewsnaps.picks` once. With no pick, the first route in a map's
   file arms (Secret Panel: pancake, as srconfigs' own default).
-
 
 ### 2026-12-18 · maintainer · Viewsnap route editor opens from Practice tools; own Viewsnaps page in Settings (#1325)
 
@@ -2117,7 +2213,6 @@ What-counts-as-a-legal-run.
   LiveSplit's other comparisons and best chapters from fullgame runs aren't imported: the client
   compares with the PB and golds only and has no place for another comparison, so the review
   names them as not imported.
-
 
 ### 2026-12-16 · maintainer · The SAR import's review stays quick with a big setup
 
@@ -3378,7 +3473,7 @@ replaced decision appears only in its current form.
 - Mods over a versioned C API; `sdk/` is MIT with a GPL section 7 permission for API-only mods. [11-28](decisions-archive.md#2026-11-28--maintainer--mod-licensing-approved) (also 11-27)
 - Leaderboards and watching board runs live in the client (preview.portal2.sr). [11-27](decisions-archive.md#2026-11-27--maintainer--leaderboards-and-watching-runs-inside-the-client)
 - Coop works with stock-game partners (everything added is local); fullgame and coop fullgame get CM's care, from research into real runs. [12-01](decisions-archive.md#2026-12-01--maintainer--fullgame-and-coop-fullgame-get-the-same-care-as-challenge-mode) (also 11-27)
-- The player guide is the wiki: UI names, ui_sandbox pictures, no command but `p2sr_status`. [12-07](decisions-archive.md#2026-12-07--maintainer--the-player-guide-moves-to-the-wiki) (also 12-02)
+- The player guide is the wiki: UI names, pictures of the real client, no command but `p2sr_status`. [12-07](decisions-archive.md#2026-12-07--maintainer--the-player-guide-moves-to-the-wiki) (also 12-02)
 - Work autonomously and report testable progress; stop only for critical decisions; pick tasks, start Steam and open and ready PRs yourself. [11-30](decisions-archive.md#2026-11-30--maintainer--agents-may-start-steam-keep-working-without-waiting) (also 11-27, 11-28)
 - Push early to a draft PR and build on others' open work. [11-28](decisions-archive.md#2026-11-28--maintainer--push-work-early-work-as-a-team)
 - Record every human instruction here as a neutral summary, never a quote. [11-27](decisions-archive.md#2026-11-27--maintainer--summaries-not-quotes) (also 11-27)
@@ -3415,11 +3510,11 @@ replaced decision appears only in its current form.
 - Own shortcuts start the client; Steam's entry is untouched; players never add `-vulkan`. [12-02](decisions-archive.md#2026-12-02--maintainer--the-client-starts-from-its-own-shortcut-not-portal-2s-launch-option)
 - Dev builds report `0.0.0-dev.<count>+<hash>`; desktop icons on a dark tile, menu logo bare. [12-07](decisions-archive.md#2026-12-07--maintainer--dev-builds-say-which-commit-they-are) (also 12-02, 12-01)
 - The Vault and Container Ride saves ship, pinned by hash; no custom saves. [12-01](decisions-archive.md#2026-12-01--maintainer--the-approved-run-saves-ship-with-the-client)
-- Newer DXVK loads from the client folder, pinned and fetched by script. [12-01](decisions-archive.md#2026-12-01--maintainer--p2boosts-dxvk-is-an-option-loaded-from-the-client-folder)
+- The game always draws through the client's DXVK, loaded from the client folder, pinned and fetched by script; no switch. [12-29](#2026-12-29--maintainer--the-client-always-draws-through-its-own-dxvk) (also [12-01](decisions-archive.md#2026-12-01--maintainer--p2boosts-dxvk-is-an-option-loaded-from-the-client-folder))
 
 ### Run mode and legality
 - Run mode allows exactly what the speedrun rules allow; each feature has a measured verdict, and a fix that would be practice-only is removed. [12-03](decisions-archive.md#2026-12-03--maintainer--every-feature-is-checked-against-the-speedrun-rules-with-measurements) (also 12-01)
-- All performance rows, Newer DXVK, no weapon sway, Prevent EHM, no gun shadow, Render scale and Intensity are allowed; modpacks too since 2026-12-19, the loader only, each pack still checked. [12-08](decisions-archive.md#2026-12-08--maintainer--render-scale-and-intensity-count-as-verified) (also 12-03, 12-04, 12-05)
+- All performance rows, the client's DXVK, no weapon sway, Prevent EHM, no gun shadow, Render scale and Intensity are allowed; modpacks too since 2026-12-19, the loader only, each pack still checked. [12-08](decisions-archive.md#2026-12-08--maintainer--render-scale-and-intensity-count-as-verified) (also 12-03, 12-04, 12-05)
 - The client as a whole isn't approved for submissions; unapproved fixes never stop a run counting. [12-03](decisions-archive.md#2026-12-03--maintainer--the-performance-fixes-are-allowed-in-runs) (also 12-01)
 - Only attempts legal throughout count and get saved or submitted; test runs never do. [12-01](decisions-archive.md#2026-12-01--maintainer--a-finished-chamber-ends-like-the-stock-game-and-only-legal-runs-count)
 - The badge reads cheats, timescale and plugins; the client starts in Run mode; cheats at any point keep the run not legal. [12-08](decisions-archive.md#2026-12-08--maintainer--a-run-that-had-cheats-on-stays-not-legal) (also 11-28)
@@ -3431,7 +3526,7 @@ replaced decision appears only in its current form.
 - Fixes that only correct the game have no Settings row, except the Steam logon fix and the frame time uncap ([12-11](#2026-12-11--maintainer--the-speedrun-moderators-settings-requests-are-done)); the coop stats popup needs no verification. [12-01](decisions-archive.md#2026-12-01--maintainer--settings-switch-categories-in-place-number-fields-take-typing-placement-stays-in-the-hud-editor) (also 12-03)
 
 ### Performance and loading
-- Performance fixes and Newer DXVK stay on by default. [12-02](decisions-archive.md#2026-12-02--maintainer--performance-fixes-and-newer-dxvk-stay-on-by-default)
+- Performance fixes stay on by default. [12-02](decisions-archive.md#2026-12-02--maintainer--performance-fixes-and-newer-dxvk-stay-on-by-default)
 - Loads run uncapped; no frame time floor above 1000 fps; "Don't sleep when unfocused" row. [12-01](decisions-archive.md#2026-12-01--maintainer--loads-run-uncapped) (also 12-02)
 - The client's own loading screen, on the game's one device. [12-01](decisions-archive.md#2026-12-01--maintainer--the-loading-screen-doesnt-wait-for-the-game-thread) (also 11-30)
 - Lean mounts are dropped. [12-01](decisions-archive.md#2026-12-01--maintainer--lean-mounts-are-dropped)

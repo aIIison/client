@@ -50,7 +50,7 @@
 	flex-direction: column;
 	gap: 10dp;
 	padding: 12dp;
-	background-color: #15171B;
+	background-color: #0D1114BD;
 	border-top: 1dp #FFFFFF1F;
 }
 
@@ -64,6 +64,6 @@
 
 .message {
 	min-height: 18dp;
-	font-size: 13dp;
-	color: #FF9A4D;
+	font-size: 18dp;
+	color: #FFA850;
 }

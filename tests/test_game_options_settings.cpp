@@ -176,7 +176,7 @@ namespace p2sr::tests {
 			const bool again = open_match( settings, "fps_max" );
 			settings.press_row( option_row( screen, "display_mode" ), 0 );
 			settings.key( ui_key::down );
-			const bool pressed = model.focused( ) == option_row( screen, "display_mode" ) && model.showing_focus( );
+			const bool pressed = model.focused( ) == option_row( screen, "resolution" ) && model.showing_focus( );
 
 			const bool all = opened && next && back && scale && stepped && again && pressed;
 			if( !all )
@@ -232,8 +232,7 @@ namespace p2sr::tests {
 		bool keys_step_display_rows( game_pages_t& pages ) {
 			auto& [ ui, config, settings, game, screen ] = pages;
 
-			// Video's Display: Display mode first, then Resolution and Render scale.
-			settings.key( ui_key::down );
+			// Video's Display: Display mode, picked from the start, then Resolution and Render scale.
 			const bool first = settings.model( ).focused( ) == option_row( screen, "display_mode" );
 			settings.key( ui_key::down );
 			settings.key( ui_key::down );
@@ -636,7 +635,6 @@ namespace p2sr::tests {
 			const settings::SettingsModel& model = settings.model( );
 
 			settings.press_row( option_row( screen, "cl_viewmodelfov" ), 0 );
-			settings.key( ui_key::down );
 			settings.key( ui_key::down );
 
 			// the focus reaches the row.

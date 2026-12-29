@@ -11,13 +11,13 @@
 <head>
 </head>
 <body>
-	<div class="action-heading" data-if="row.heading"><span class="kind-dot" data-style-background-color="row.colour"/>{{ row.label }}</div>
+	<div class="action-heading" data-if="row.heading"><span class="kind-mark" data-style-background-color="row.colour"/>{{ row.label }}</div>
 	<div class="action-row" data-if="!row.heading" data-class-added="row.added" data-class-lit="row.lit" data-class-focused="row.index == action_focus" data-event-dragstart="drag_action(row.index)" data-event-dragend="end_drag()">
 		<keep-in-view data-attrif-on="row.index == action_focus"/>
 		<div class="action-name" data-event-click="click_action(row.index)">{{ row.label }}</div>
 		<div class="action-keys" data-class-waiting="row.waiting" data-event-click="ask_key(row.index)">
 			<span class="action-none" data-if="row.waiting">Press a key</span>
-			<span class="action-none" data-if="!row.waiting &amp;&amp; !row.added &amp;&amp; row.key == ''">Not bound</span>
+			<span class="action-none unbound" data-if="!row.waiting &amp;&amp; !row.added &amp;&amp; row.key == ''">Not bound</span>
 			<span class="kbd" data-if="row.added">+</span>
 			<span class="kbd" data-if="!row.waiting &amp;&amp; row.key != ''">{{ row.key }}</span>
 			<span class="kbd" data-if="!row.waiting &amp;&amp; row.second_key != ''">{{ row.second_key }}</span>

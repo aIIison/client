@@ -111,11 +111,6 @@ namespace p2sr::settings {
 		constexpr layout_row_t fullgame_timer_rows[]{
 		    { "fullgame_chapter_splits", { }, "Autosplitter" },
 		    { "feature_load_removal" },
-		};
-
-		constexpr layout_row_t fullgame_start_rows[]{
-		    { "fullgame_chapter_betsrighter", { }, "Chapter runs start with betsrighter" },
-		    { "fullgame_chapter_fly" },
 		    { "fullgame_experimental", advanced },
 		};
 
@@ -203,6 +198,8 @@ namespace p2sr::settings {
 		constexpr layout_row_t fullgame_run_rows[]{
 		    { "fullgame_category" },
 		    { "fullgame_start", { }, "Single player start" },
+		    { "fullgame_chapter_betsrighter", { }, "Chapter runs start with betsrighter" },
+		    { "fullgame_chapter_fly", { }, "Chapter 9 starts with crouch fly" },
 		};
 
 		// -- Viewsnaps --
@@ -257,7 +254,6 @@ namespace p2sr::settings {
 		    { "performance_rendering" },
 		    { "performance_loading" },
 		    { "feature_raw_mouse_thread" },
-		    { "feature_newer_dxvk" },
 		    { "feature_shadow_depth_fps", advanced, "Shadow depth refresh rate" },
 		    { "feature_partner_view_fps", advanced },
 		    { "feature_frame_queue_depth", advanced },
@@ -287,7 +283,7 @@ namespace p2sr::settings {
 		constexpr layout_row_t menu_rows[]{
 		    { "interface_scale" },
 		    { "confirm_mode_switch", { }, "Confirm mode switches" },
-		    { "menu_cycle_pictures", { }, "Cycle chamber pictures" },
+		    { "menu_cycle_pictures" },
 		    { "startup_film_volume", slider },
 		};
 
@@ -355,9 +351,7 @@ namespace p2sr::settings {
 		             "Scale with resolution, scaling, size of the game's crosshair" ),
 		    section( indicator_section, hud_page, "Portal indicator", indicator_rows ),
 
-		    section( "Full game timer", fullgame_page, "Timer", fullgame_timer_rows ),
-		    section( "Full game start", fullgame_page, "Where a run starts", fullgame_start_rows,
-		             "Experimental categories" ),
+		    section( "Full game timer", fullgame_page, "Timer", fullgame_timer_rows, "Experimental categories" ),
 
 		    section( "Partner", coop_page, "Partner", partner_rows ),
 		    section( "Solo Co-op", coop_page, "Solo Co-op", solo_coop_rows ),

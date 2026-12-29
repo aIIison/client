@@ -4,6 +4,7 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="sar_import_line.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
+	<link type="text/rcss" href="../../theme/dialog.rcss"/>
 	<!--
 		The SAR setup import's review, over Settings, bound to
 		the 'sar_import' data model from features/import. Seven sections,
@@ -19,7 +20,9 @@
 		which files bind imported keys again, over the key binds. pick() adds
 		a file through the system's file picker while can_pick (picking while
 		it is open). empty is true when nothing chosen would change; summary
-		counts the chosen changes, problem says why the last pick or apply
+		counts the chosen changes or says why there are none, show_skipped()
+		opens what can't come over and counts skipped_jumps up, which scrolls
+		the list to it, problem says why the last pick or apply
 		failed. apply() applies the chosen lines and closes, close() closes
 		with nothing changed.
 	-->
@@ -29,19 +32,12 @@
 			background-color: #00000000;
 		}
 
-		#screen-content {
-			align-items: center;
-			justify-content: center;
-			background-color: #0E0F11B8;
-			max-width: none;
-		}
-
 		/* a fixed height: a search or a fold changes what the list holds,
 		   never where the card and its buttons are. */
 		.review {
 			width: 1080dp;
-			max-width: 94%;
 			height: 88%;
+			padding: 28dp 32dp 24dp 32dp;
 		}
 
 		.review-bar {
@@ -70,9 +66,7 @@
 			gap: 8dp;
 			min-height: 36dp;
 			padding: 0dp 12dp 0dp 4dp;
-			border-bottom: 1dp #FFFFFF1F;
-			border-left: 3dp transparent;
-			transition: background-color border-color 0.12s quadratic-out;
+			transition: background-color 0.12s quadratic-out;
 		}
 
 		.review-head:hover {
@@ -80,25 +74,34 @@
 		}
 
 		.review-head.focused {
-			border-left-color: #5B9DFF;
-			background-color: #5B9DFF1F;
+			background-color: #F2F4F5;
+		}
+
+		.review-head.focused .eyebrow,
+		.review-head.focused .head-count {
+			color: #0F1316;
+		}
+
+		.review-head.focused .fold-arrow,
+		.setting.selected .fold-arrow {
+			image-color: #0F1316;
 		}
 
 		.head-count {
-			font-size: 13dp;
-			color: #868C96;
+			font-size: 18dp;
+			color: #9AA4AB;
 			transition: color 0.12s quadratic-out;
 		}
 
 		.head-count.matched {
-			color: #5B9DFF;
+			color: #6DBEFF;
 		}
 
 		/* the arrow turns down when its section or file is open. */
 		.fold-arrow {
 			width: 16dp;
 			height: 16dp;
-			image-color: #9BA1AB;
+			image-color: #AEB6BC;
 			transform: rotate(0deg);
 			transition: transform opacity image-color 0.12s quadratic-out;
 		}
@@ -109,7 +112,7 @@
 		}
 
 		.fold-arrow:hover {
-			image-color: #FFFFFF;
+			image-color: #F2F4F5;
 		}
 
 		.fold-slot {
@@ -150,15 +153,24 @@
 
 		/* the search's matches. */
 		.hit {
-			color: #FFFFFF;
-			background-color: #5B9DFF40;
+			color: #F2F4F5;
+			background-color: #6DBEFF40;
 		}
 
 		/* where the line comes from; its tip is the cfg line itself. */
 		.where {
-			font-size: 13dp;
-			color: #9BA1AB;
+			font-size: 18dp;
+			color: #AEB6BC;
 			white-space: nowrap;
+		}
+
+		.setting.selected .where,
+		.setting.selected .folded {
+			color: #0F1316B3;
+		}
+
+		.setting.selected .hit {
+			color: #0F1316;
 		}
 
 		.notice {
@@ -178,18 +190,16 @@
 		}
 
 		.review-footer {
-			padding-top: 16dp;
-			border-top: 1dp #FFFFFF12;
 			gap: 16dp;
 		}
 
 		.warning-note {
-			color: #F2C14E;
+			color: #FFA850;
 		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="sar_import" data-event-keydown="key(ev.key_identifier)">
-	<div class="card review">
+	<div class="card dialog review">
 		<div class="card-head">
 			<span class="card-title">Import SAR setup</span>
 			<span class="card-subtitle">Your SAR binds, settings and triggers in the client. Nothing changes until you apply.</span>
@@ -200,6 +210,7 @@
 		</div>
 
 		<div class="column lines">
+			<scroll-spy data-attr-section="skipped_jumps == 0 ? -1 : 6" data-attr-serial="skipped_jumps"/>
 			<div class="empty-state swap" data-class-hidden="found">Nothing in this setup matches your search.</div>
 
 			<div class="column group">
@@ -262,7 +273,7 @@
 				</div>
 			</div>
 
-			<div class="column group swap" data-class-hidden="skipped.size == 0">
+			<div class="column group swap" spy-section="6" data-class-hidden="skipped.size == 0">
 				<div class="review-head" data-class-open="sections[6].open" data-class-focused="sections[6].focused" data-event-click="fold(6)">
 					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Skipped</span><span class="head-count" data-class-matched="sections[6].matched">{{ sections[6].count }}</span>
 				</div>
@@ -282,9 +293,10 @@
 		<div class="row spread review-footer">
 			<span class="status text-4 swap" data-class-hidden="problem != ''">{{ summary }}</span>
 			<span class="status warning-note swap" data-class-hidden="problem == ''">{{ problem }}</span>
-			<div class="row" style="gap: 16dp;">
-				<div class="button small" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
-				<div class="button small primary" data-class-disabled="empty" data-event-click="apply()">Apply<span class="kbd on-accent">Enter</span></div>
+			<div class="row" style="gap: 8dp;">
+				<div class="button reveal" data-class-hidden="skipped.size == 0" data-event-click="show_skipped()">Show skipped</div>
+				<div class="button" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
+				<div class="button primary" data-class-disabled="empty" data-event-click="apply()">Apply<span class="kbd on-accent">Enter</span></div>
 			</div>
 		</div>
 	</div>

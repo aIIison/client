@@ -10,12 +10,13 @@
 	     point, the title, the axis labels and the layout. -->
 </head>
 <body data-model="hud">
-	<page-turn id="hud-content" class="hud-panel glide" data-for="view : position_view" data-class-line="view.layout == 1" data-attr-page="view.layout">
-		<span class="hud-title swap" data-class-hidden="!view.title">Position</span>
+	<page-turn id="hud-content" class="hud-panel glide" data-for="view : position_view" data-class-one-line="view.layout == 1" data-class-bare="!view.labels" data-attr-page="view.layout">
+		<div class="width-floor"/>
+		<div class="readout-head swap" data-class-hidden="!view.title"><span class="hud-title">Position</span></div>
 		<div class="readout-axes swap" data-for="w : position_widths" data-class-hidden="!view.x &amp;&amp; !view.y &amp;&amp; !view.z">
-			<div class="readout-axis swap" data-class-hidden="!view.x"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">X</span><span class="readout-value mono strong fit" data-style-width="w.x * 0.6 + 'em'">{{ position_x }}</span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.y"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Y</span><span class="readout-value mono strong fit" data-style-width="w.y * 0.6 + 'em'">{{ position_y }}</span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.z"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Z</span><span class="readout-value mono strong fit" data-style-width="w.z * 0.6 + 'em'">{{ position_z }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.x"><span class="readout-label swap" data-class-hidden="!view.labels">X</span><span class="readout-value fit" data-style-width="w.x * 0.45 + 'em'">{{ position_x }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.y"><span class="readout-label swap" data-class-hidden="!view.labels">Y</span><span class="readout-value fit" data-style-width="w.y * 0.45 + 'em'">{{ position_y }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.z"><span class="readout-label swap" data-class-hidden="!view.labels">Z</span><span class="readout-value fit" data-style-width="w.z * 0.45 + 'em'">{{ position_z }}</span></div>
 		</div>
 	</page-turn>
 </body>

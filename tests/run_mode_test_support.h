@@ -51,7 +51,7 @@ namespace p2sr::tests {
 	}
 
 	inline bool shows_not_legal( const badge_t& badge ) {
-		return shows( badge, badge_level_t::not_legal, "Run \xC2\xB7 not legal" );
+		return shows( badge, badge_level_t::not_legal, "Run isn't legal" );
 	}
 
 	// stands in for the client: p2sr_mode's switch comes back through update( ), and every badge handed out is
