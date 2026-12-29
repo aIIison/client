@@ -105,7 +105,7 @@ namespace p2sr::modpacks {
 		}
 
 		// how many are on.
-		const char* status( ) const noexcept {
+		const char* summary( ) const noexcept {
 			return m_status;
 		}
 
