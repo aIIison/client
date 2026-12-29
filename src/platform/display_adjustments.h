@@ -184,10 +184,10 @@ namespace p2sr {
 		sdk::ConVar*                            m_monitor_gamma{ };
 		sdk::ConVar*                            m_viewport_scale{ };
 		IDirect3DDevice9*                       m_device{ };
-		com_ptr< IDirect3DTexture9 >            m_copy_texture;
-		com_ptr< IDirect3DTexture9 >            m_upscale_texture;
-		com_ptr< IDirect3DPixelShader9 >        m_gamma_shader;
-		com_ptr< IDirect3DStateBlock9 >         m_state_block;
+		ComPtr< IDirect3DTexture9 >             m_copy_texture;
+		ComPtr< IDirect3DTexture9 >             m_upscale_texture;
+		ComPtr< IDirect3DPixelShader9 >         m_gamma_shader;
+		ComPtr< IDirect3DStateBlock9 >          m_state_block;
 		unsigned int                            m_copy_width{ };
 		unsigned int                            m_copy_height{ };
 		unsigned int                            m_upscale_width{ };

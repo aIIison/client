@@ -54,7 +54,7 @@ namespace p2sr {
 	}
 
 	bool ChatTakeover::hook( ) {
-		const sdk::CHudChat* const chat = sdk::CHudChat::table.find( );
+		const sdk::CHudChat* const chat = sdk::CHudChat::vmt.find( );
 		if( !chat->valid( ) ) {
 			fail( "the client's CHudChat wasn't found; the game's own chat stays" );
 			return false;

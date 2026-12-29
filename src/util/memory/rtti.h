@@ -1,8 +1,10 @@
 #pragma once
 
+#include "linux_build.h"
 #include "module.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 // finding a class's vtable, and a global object of the class, by the class's name in the image's RTTI. only the
@@ -138,10 +140,16 @@ namespace p2sr::rtti {
 		return before ? reinterpret_cast< void** >( before + 8 ) : nullptr;
 	}
 
-	// either, by the name's form: MSVC's begin with a '.'.
-	inline void** find_vtable( const Module& module, const char* type_name ) noexcept {
-		const bool msvc = type_name && type_name[ 0 ] == '.';
-		return msvc ? find_msvc_vtable( module, type_name ) : find_gcc_vtable( module, type_name );
+	// the vtable of a class of the game by its plain name, which each compiler writes down in its own way:
+	// ".?AVCEngine@@" or "7CEngine".
+	inline void** find_vtable( const Module& module, const char* class_name ) noexcept {
+		char type_name[ 128 ];
+		if( os::linux_build )
+			std::snprintf( type_name, sizeof( type_name ), "%zu%s", std::strlen( class_name ), class_name );
+		else
+			std::snprintf( type_name, sizeof( type_name ), ".?AV%s@@", class_name );
+
+		return os::linux_build ? find_gcc_vtable( module, type_name ) : find_msvc_vtable( module, type_name );
 	}
 
 	// whether an object's class is the module's, by the type data in front of its method table. a copy of the table

@@ -39,19 +39,19 @@ namespace p2sr::board_submit {
 		while( !cancel && self.next_job( job ) ) {
 			const std::string host = host_of( job.m_place.m_base );
 
-			if( job.m_tasks & task::read_files )
+			if( job.m_tasks & task_t::read_files )
 				self.read_files( job );
 
-			if( job.m_tasks & task::write_account )
+			if( job.m_tasks & task_t::write_account )
 				self.write_account_file( job.m_account );
 
-			if( job.m_tasks & task::check_key )
+			if( job.m_tasks & task_t::check_key )
 				self.tell( self.check_key( job, cancel ) );
 
-			if( job.m_tasks & task::take_sar_key )
+			if( job.m_tasks & task_t::take_sar_key )
 				self.tell( { news_t::sar_key, { host, sar_key( job.m_place.m_game_folder, host ), {} } } );
 
-			if( job.m_tasks & task::look_in_downloads ) {
+			if( job.m_tasks & task_t::look_in_downloads ) {
 				const place_t&    place = job.m_place;
 				const std::string file  = newest_key_file( place.m_downloads, key_file_name( host ), place.m_pressed );
 				self.tell( { news_t::downloaded_key, { host, read_key_file( file, host ), {} } } );
@@ -60,7 +60,7 @@ namespace p2sr::board_submit {
 			if( job.m_run.m_id )
 				self.send_run( job, cancel );
 
-			if( job.m_tasks & task::write_queue )
+			if( job.m_tasks & task_t::write_queue )
 				self.write_queue_file( );
 		}
 
@@ -308,7 +308,7 @@ namespace p2sr::board_submit {
 				return;
 
 			*waiting = run;
-			m_tasks |= task::write_queue;
+			m_tasks |= task_t::write_queue;
 		}
 
 		tell( { news_t::run_tried, { }, { }, false, run } );

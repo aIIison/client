@@ -348,7 +348,7 @@ namespace p2sr {
 	// where a named field of one class's data map sits and what type it is, looked up once and
 	// kept, so the recorded partner can read a gate's own state (docs/re/entity_fields.md). a
 	// field the map doesn't have is kept too, so it isn't looked for again. game thread only.
-	class entity_field_cache_t {
+	class EntityFieldCache {
 	public:
 		// the field called name (dotted through embedded structures, as field_offset) in map or its base maps, when
 		// it has a type entity_field_value reads: from the cache, or looked up and kept. false for none. never

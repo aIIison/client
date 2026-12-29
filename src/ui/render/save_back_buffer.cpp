@@ -14,8 +14,8 @@
 namespace p2sr {
 	namespace {
 		// the back buffer copied to memory the CPU reads; null when it can't be.
-		com_ptr< IDirect3DSurface9 > read_back( IDirect3DDevice9* device, D3DSURFACE_DESC& description ) {
-			com_ptr< IDirect3DSurface9 > back_buffer;
+		ComPtr< IDirect3DSurface9 > read_back( IDirect3DDevice9* device, D3DSURFACE_DESC& description ) {
+			ComPtr< IDirect3DSurface9 > back_buffer;
 
 			if( FAILED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) ||
 			    FAILED( back_buffer->GetDesc( &description ) ) )
@@ -27,8 +27,8 @@ namespace p2sr {
 
 			// GetRenderTargetData can't read a multisampled surface (the game's
 			// back buffer usually is), so it is resolved into a plain target first.
-			IDirect3DSurface9*           source = back_buffer.get( );
-			com_ptr< IDirect3DSurface9 > resolved;
+			IDirect3DSurface9*          source = back_buffer.get( );
+			ComPtr< IDirect3DSurface9 > resolved;
 
 			if( description.MultiSampleType != D3DMULTISAMPLE_NONE ) {
 				if( FAILED( device->CreateRenderTarget( description.Width, description.Height, description.Format,
@@ -40,7 +40,7 @@ namespace p2sr {
 				source = resolved.get( );
 			}
 
-			com_ptr< IDirect3DSurface9 > copy;
+			ComPtr< IDirect3DSurface9 > copy;
 
 			if( FAILED( device->CreateOffscreenPlainSurface( description.Width, description.Height, description.Format,
 			                                                 D3DPOOL_SYSTEMMEM, copy.put( ), nullptr ) ) ||
@@ -88,7 +88,7 @@ namespace p2sr {
 		D3DSURFACE_DESC description{ };
 		D3DLOCKED_RECT  locked{ };
 
-		const com_ptr< IDirect3DSurface9 > copy = read_back( device, description );
+		const ComPtr< IDirect3DSurface9 > copy = read_back( device, description );
 		if( !copy || FAILED( copy->LockRect( &locked, nullptr, D3DLOCK_READONLY ) ) )
 			return false;
 

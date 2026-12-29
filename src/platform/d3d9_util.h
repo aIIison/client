@@ -6,8 +6,8 @@
 
 namespace p2sr {
 	// the swap chain's back buffer, or null.
-	inline com_ptr< IDirect3DSurface9 > back_buffer( IDirect3DDevice9* device ) noexcept {
-		com_ptr< IDirect3DSurface9 > surface;
+	inline ComPtr< IDirect3DSurface9 > back_buffer( IDirect3DDevice9* device ) noexcept {
+		ComPtr< IDirect3DSurface9 > surface;
 
 		if( FAILED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, surface.put( ) ) ) )
 			surface.reset( );
@@ -17,24 +17,24 @@ namespace p2sr {
 
 	// the back buffer's description; false when it cannot be read.
 	inline bool back_buffer_description( IDirect3DDevice9* device, D3DSURFACE_DESC& description ) noexcept {
-		const com_ptr< IDirect3DSurface9 > surface = back_buffer( device );
+		const ComPtr< IDirect3DSurface9 > surface = back_buffer( device );
 		return surface && SUCCEEDED( surface->GetDesc( &description ) );
 	}
 
 	// whether render target 0 is the back buffer; fills its description if so.
 	inline bool back_buffer_is_target( IDirect3DDevice9* device, D3DSURFACE_DESC& description ) noexcept {
-		com_ptr< IDirect3DSurface9 > target;
+		ComPtr< IDirect3DSurface9 > target;
 
 		if( FAILED( device->GetRenderTarget( 0, target.put( ) ) ) || !target )
 			return false;
 
-		const com_ptr< IDirect3DSurface9 > surface = back_buffer( device );
+		const ComPtr< IDirect3DSurface9 > surface = back_buffer( device );
 		return surface && target.get( ) == surface.get( ) && SUCCEEDED( surface->GetDesc( &description ) );
 	}
 
 	// the swap chain's present parameters as they are now; false when they can't be read.
 	inline bool present_parameters( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS& parameters ) noexcept {
-		com_ptr< IDirect3DSwapChain9 > swap_chain;
+		ComPtr< IDirect3DSwapChain9 > swap_chain;
 		return SUCCEEDED( device->GetSwapChain( 0, swap_chain.put( ) ) ) && swap_chain &&
 		       SUCCEEDED( swap_chain->GetPresentParameters( &parameters ) );
 	}

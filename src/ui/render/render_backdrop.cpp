@@ -19,9 +19,9 @@ namespace p2sr {
 		// the frame last presented, which only the swap chain's front buffer
 		// still holds: the back buffer may hold the engine's next drawing
 		// already (docs/re/loading_thread.md).
-		com_ptr< IDirect3DSwapChain9 > chain;
-		com_ptr< IDirect3DSurface9 >   copy;
-		com_ptr< IDirect3DSurface9 >   level;
+		ComPtr< IDirect3DSwapChain9 > chain;
+		ComPtr< IDirect3DSurface9 >   copy;
+		ComPtr< IDirect3DSurface9 >   level;
 
 		// read back into system memory for this one copy, then up into the texture.
 		if( FAILED( m_device->GetSwapChain( 0, chain.put( ) ) ) ||
@@ -88,7 +88,7 @@ namespace p2sr {
 			return;
 
 		// without alpha, so it is as opaque as it is drawn.
-		com_ptr< IDirect3DSurface9 > surface;
+		ComPtr< IDirect3DSurface9 > surface;
 
 		const bool made = SUCCEEDED( m_device->CreateTexture( static_cast< UINT >( m_width ),
 		                                                      static_cast< UINT >( m_height ), 1, D3DUSAGE_RENDERTARGET,

@@ -21,7 +21,7 @@ namespace p2sr::savestates {
 	// a function library exports, taken over right after the library was mapped: an inline hook on Windows. on Linux,
 	// where GCC's position-independent code can't be moved, the game's modules import the replacement instead, so only
 	// the game's own calls reach it.
-	class function_hook_t {
+	class ExportHook {
 	public:
 		bool install( std::uintptr_t library, const char* name, void* replacement );
 

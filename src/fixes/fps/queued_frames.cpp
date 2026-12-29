@@ -24,9 +24,9 @@ namespace p2sr {
 		constexpr int after_all{ ( std::numeric_limits< int >::max )( ) };
 
 		// what a frame job runs: replay one recorded context after the job before it.
-		class frame_functor_t final : public sdk::Functor< frame_functor_t > {
+		class FrameFunctor final : public sdk::Functor< FrameFunctor > {
 		public:
-			frame_functor_t( QueuedFrames* owner, sdk::CMatQueuedRenderContext* context, sdk::CJob* previous ) noexcept
+			FrameFunctor( QueuedFrames* owner, sdk::CMatQueuedRenderContext* context, sdk::CJob* previous ) noexcept
 			    : m_owner{ owner }, m_context{ context }, m_previous{ previous } {
 			}
 
@@ -551,7 +551,7 @@ namespace p2sr {
 		if( previous )
 			previous->AddRef( );
 
-		auto*      functor = new( std::nothrow ) frame_functor_t( this, context, previous );
+		auto*      functor = new( std::nothrow ) FrameFunctor( this, context, previous );
 		sdk::CJob* job     = functor ? build_job( functor ) : nullptr;
 
 		// no job: nothing will run the functor.

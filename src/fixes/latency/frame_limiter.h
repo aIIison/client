@@ -173,7 +173,7 @@ namespace p2sr {
 		static FrameLimiter* m_instance;
 
 		// the names are ours.
-		static inline Hook< Free< void( float accumulated ) > >                              m_HostFrame;
+		static inline FunctionHook< void( float accumulated ) >                              m_HostFrame;
 		static inline Hook< bool( sdk::CEngine* engine, float accumulated, float* target ) > m_FrameReady;
 
 		// everything below is the engine thread's only, except the atomics and what present_timing( ) hands out.
@@ -183,7 +183,7 @@ namespace p2sr {
 		float m_carried{ };
 
 		// tier0's clock; null without the wait.
-		function_pointer_t< Free< double( ) > > m_float_time{ };
+		double ( *m_float_time )( ){ };
 
 		// the wait. m_last_start: when the last frame ran; m_returned_at: when the check last said "not yet" after a
 		// wait, 0 if it didn't.

@@ -175,9 +175,9 @@ namespace p2sr {
 
 	private:
 		struct layer_t {
-			com_ptr< IDirect3DTexture9 > m_texture;
-			com_ptr< IDirect3DSurface9 > m_surface;
-			RECT                         m_drawn{ };  // what was drawn on since it was cleared; empty for nothing
+			ComPtr< IDirect3DTexture9 > m_texture;
+			ComPtr< IDirect3DSurface9 > m_surface;
+			RECT                        m_drawn{ };  // what was drawn on since it was cleared; empty for nothing
 		};
 
 		// what a world overlay's view is drawn against (render_world.cpp).
@@ -187,8 +187,8 @@ namespace p2sr {
 			RECT m_area{ };  // the view's part of the screen
 
 			// the depth stencil bound now, or null, and whether it is this view's.
-			com_ptr< IDirect3DSurface9 > m_depth;
-			bool                         m_tested{ };
+			ComPtr< IDirect3DSurface9 > m_depth;
+			bool                        m_tested{ };
 
 			// what our own picture has to be made with.
 			D3DMULTISAMPLE_TYPE m_samples{ D3DMULTISAMPLE_NONE };
@@ -276,28 +276,28 @@ namespace p2sr {
 		IDirect3DDevice9* m_device{ };
 
 		// the game's state and targets during a frame.
-		com_ptr< IDirect3DStateBlock9 > m_state_block;
-		com_ptr< IDirect3DSurface9 >    m_saved_target;
-		com_ptr< IDirect3DSurface9 >    m_saved_depth;
+		ComPtr< IDirect3DStateBlock9 > m_state_block;
+		ComPtr< IDirect3DSurface9 >    m_saved_target;
+		ComPtr< IDirect3DSurface9 >    m_saved_depth;
 
-		com_ptr< IDirect3DVertexShader9 > m_vertex_shader;
-		com_ptr< IDirect3DPixelShader9 >  m_textured_shader;
-		com_ptr< IDirect3DPixelShader9 >  m_colour_shader;
-		com_ptr< IDirect3DPixelShader9 >  m_hidden_shader;
+		ComPtr< IDirect3DVertexShader9 > m_vertex_shader;
+		ComPtr< IDirect3DPixelShader9 >  m_textured_shader;
+		ComPtr< IDirect3DPixelShader9 >  m_colour_shader;
+		ComPtr< IDirect3DPixelShader9 >  m_hidden_shader;
 
 		// the frame: its back buffer, and what RmlUi set.
-		bool                         m_in_frame{ };
-		com_ptr< IDirect3DSurface9 > m_back_buffer;
-		std::int32_t                 m_width{ };
-		std::int32_t                 m_height{ };
-		D3DMATRIX                    m_projection{ };     // without a transform
-		D3DMATRIX                    m_transformed{ };    // what the vertex shader has now
-		bool                         m_transform_set{ };  // RmlUi's transform isn't the identity
-		RECT                         m_scissor{ };
-		bool                         m_scissor_enabled{ };
-		RECT                         m_clip_area{ };  // the clip mask, and the matrix it was drawn with
-		D3DMATRIX                    m_clip_transform{ };
-		bool                         m_textured{ true };  // the textured pixel shader is set
+		bool                        m_in_frame{ };
+		ComPtr< IDirect3DSurface9 > m_back_buffer;
+		std::int32_t                m_width{ };
+		std::int32_t                m_height{ };
+		D3DMATRIX                   m_projection{ };     // without a transform
+		D3DMATRIX                   m_transformed{ };    // what the vertex shader has now
+		bool                        m_transform_set{ };  // RmlUi's transform isn't the identity
+		RECT                        m_scissor{ };
+		bool                        m_scissor_enabled{ };
+		RECT                        m_clip_area{ };  // the clip mask, and the matrix it was drawn with
+		D3DMATRIX                   m_clip_transform{ };
+		bool                        m_textured{ true };  // the textured pixel shader is set
 
 		// layer k (1-based) draws to m_layers[ k - 1 ]; m_stack holds the
 		// pushed layers' handles, which repeat one below when a layer
@@ -311,13 +311,13 @@ namespace p2sr {
 		void*     m_fade_context{ };
 
 		// the still: the back buffer's size.
-		com_ptr< IDirect3DTexture9 > m_still;
-		std::int32_t                 m_still_width{ };
-		std::int32_t                 m_still_height{ };
-		bool                         m_still_ready{ };
+		ComPtr< IDirect3DTexture9 > m_still;
+		std::int32_t                m_still_width{ };
+		std::int32_t                m_still_height{ };
+		bool                        m_still_ready{ };
 
 		// the picture held on screen, at the back buffer's size.
-		com_ptr< IDirect3DTexture9 > m_picture;
+		ComPtr< IDirect3DTexture9 > m_picture;
 
 		// the world overlay's triangles on their way to the device: 3 vertices
 		// each, ScreenLines::triangle_capacity triangles.
@@ -326,14 +326,14 @@ namespace p2sr {
 		// the world overlay drawn against the scene's depth: a texture the
 		// size of the back buffer and, when the depth is multisampled, a
 		// target with its samples, resolved into the texture.
-		com_ptr< IDirect3DTexture9 > m_scene_texture;
-		com_ptr< IDirect3DSurface9 > m_scene_level;         // the texture's surface
-		com_ptr< IDirect3DSurface9 > m_scene_multisampled;  // or null
-		UINT                         m_scene_width{ };
-		UINT                         m_scene_height{ };
-		D3DMULTISAMPLE_TYPE          m_scene_samples{ };
-		DWORD                        m_scene_quality{ };
-		bool                         m_scene_shown{ };    // the texture holds triangles to composite
-		bool                         m_scene_cleared{ };  // split screen: an earlier view of this frame cleared it
+		ComPtr< IDirect3DTexture9 > m_scene_texture;
+		ComPtr< IDirect3DSurface9 > m_scene_level;         // the texture's surface
+		ComPtr< IDirect3DSurface9 > m_scene_multisampled;  // or null
+		UINT                        m_scene_width{ };
+		UINT                        m_scene_height{ };
+		D3DMULTISAMPLE_TYPE         m_scene_samples{ };
+		DWORD                       m_scene_quality{ };
+		bool                        m_scene_shown{ };    // the texture holds triangles to composite
+		bool                        m_scene_cleared{ };  // split screen: an earlier view of this frame cleared it
 	};
 }

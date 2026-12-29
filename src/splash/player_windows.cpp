@@ -12,7 +12,7 @@ namespace p2sr::splash {
 
 		// what one plane of the picture is read as.
 		bool make_view( ID3D11Device* device, ID3D11Texture2D* texture, DXGI_FORMAT format,
-		                com_ptr< ID3D11ShaderResourceView >& view ) {
+		                ComPtr< ID3D11ShaderResourceView >& view ) {
 			D3D11_SHADER_RESOURCE_VIEW_DESC description{ };
 			description.Format              = format;
 			description.ViewDimension       = D3D11_SRV_DIMENSION_TEXTURE2D;

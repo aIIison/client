@@ -60,7 +60,7 @@ namespace p2sr {
 		// wraps both commands. false, having told m_failed why, when one is missing.
 		bool hook( sdk::ICvar* cvar );
 
-		using cheat_session_t = Free< void( sdk::bf_read* message ) >;
+		using cheat_session_t = void( sdk::bf_read* message );
 
 		// detours the ChallengeModeCheatSession handler. false, having told m_problem why, when it is null or can't be
 		// patched.
@@ -76,8 +76,8 @@ namespace p2sr {
 		static void         leaderboard_open( const sdk::CCommand& command );
 		static void         show_leaderboard( const sdk::CCommand& command );
 
-		static void                           MsgFunc_ChallengeModeCheatSession( sdk::bf_read* message );
-		static inline Hook< cheat_session_t > m_MsgFunc_ChallengeModeCheatSession;
+		static void                                   MsgFunc_ChallengeModeCheatSession( sdk::bf_read* message );
+		static inline FunctionHook< cheat_session_t > m_MsgFunc_ChallengeModeCheatSession;
 
 		void on_frame( const frame_event_t& event );
 

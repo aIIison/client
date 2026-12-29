@@ -289,7 +289,7 @@ namespace p2sr::tests {
 			bool       passed  = false;
 
 			// what its signature finds: the code, and the first six bytes to move.
-			using cheat_session_t = Free< void( sdk::bf_read* ) >;
+			using cheat_session_t = void( sdk::bf_read* );
 			const function_address_t< cheat_session_t > found{ { Address{ page }, 6, {} } };
 
 			std::string why;

@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · Short names for the SDK's declarations
+**Decision:** the types that declare the game's functions have one short name each instead of a template in a template,
+and a class that owns something is in PascalCase everywhere.
+**Means:** `Method`, `Function`, `ExportedMethod`, `Export`, `WinApi`, `VMT` (was `MethodTable`), `FunctionHook` and
+`WinApiHook`; a class's name for its VMT is written once, for both compilers; `X.mark( n )` instead of
+`X.signature( ).mark( n )`. `com_ptr` is `ComPtr`, and four more classes got such names. docs/style.md, "The game's
+functions in one place", has the list.
+
 ### 2026-12-29 · betsruner · Measure Linux performance on the Radeon
 **Decision:** finish the real-GPU checks in [#2170](https://github.com/aIIison/client/issues/2170)
 and submit the measurements for review.

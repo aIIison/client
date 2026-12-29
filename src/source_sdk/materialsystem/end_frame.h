@@ -61,7 +61,7 @@ namespace p2sr::sdk::end_frame {
 	// -- both builds' --
 
 	// tier0's ThreadInMainThread, which GCC calls directly.
-	using in_main_thread_t                    = Free< bool( ) >;
+	using in_main_thread_t                    = bool( );
 	inline constexpr operand_t in_main_thread = operand( { 0x0b, x86::call_absolute }, { 0x0d, x86::call_rel32 } );
 
 	// VProf's profile.
@@ -91,7 +91,7 @@ namespace p2sr::sdk::end_frame {
 	inline constexpr operand_t thread_execute = operand( { 0x215, x86::mov_eax_imm32 }, { 0x5c2, 16 } );
 
 	// the allocator.
-	using allocate_t                    = Free< void*( std::size_t size ) >;
+	using allocate_t                    = void*( std::size_t size );
 	inline constexpr operand_t allocate = operand( { 0x1ff, x86::call_rel32 }, { 0x5db, x86::call_rel32 } );
 
 	// each thread's render context. MSVC: the variable with its TLS index. GCC: a relocated address, the constant that

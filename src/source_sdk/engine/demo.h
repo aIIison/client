@@ -14,7 +14,7 @@ namespace p2sr::sdk {
 	class CDemoFile {
 	public:
 		// opening one says nothing of it when that fails: only this does.
-		static inline Function< bool( CDemoFile* file ) > IsOpen{
+		static inline Method< bool( CDemoFile* file ) > IsOpen{
 		    engine,
 		    "83 B9 34 05 00",
 		    "8B 44 24 04 8B 80 34 05 00 00 85 C0 74 12 8B 10 89 44 24 04 FF 62 10",

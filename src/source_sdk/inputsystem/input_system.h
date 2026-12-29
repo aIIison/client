@@ -87,8 +87,8 @@ namespace p2sr::sdk {
 
 	// XInputGetState, which answers 0 for a controller that is there. the input system looks it up once, in
 	// XInput1_3.dll, and keeps this pointer to it (docs/re/fixes.md). Windows only.
-	using XInputGetState_t = WinApi< std::uint32_t( std::uint32_t slot, void* state ) >;
-	inline Global< function_pointer_t< XInputGetState_t > > XInputGetState{
+	using XInputGetState_t = std::uint32_t( std::uint32_t slot, void* state );
+	inline Global< winapi_pointer_t< XInputGetState_t > > XInputGetState{
 	    input_system,
 	    "0C 51 53 FF 15 [? ? ? ?]",
 	    nullptr,

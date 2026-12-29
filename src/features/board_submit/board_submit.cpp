@@ -101,10 +101,10 @@ namespace p2sr::board_submit {
 		}
 
 		// what the worker didn't get to any more: a key that was unlinked goes from the disk, and the queue stays true.
-		if( left & task::write_account )
+		if( left & task_t::write_account )
 			write_account_file( m_account );
 
-		if( left & task::write_queue )
+		if( left & task_t::write_queue )
 			write_queue_file( );
 	}
 
@@ -195,7 +195,7 @@ namespace p2sr::board_submit {
 		m_finish_id = queued.m_id;
 		copy_text( m_finish_line, "Sending it to portal2.sr" );
 		say( nullptr, ( run_text( queued ) + " queued" ).c_str( ) );
-		ask( task::write_queue );
+		ask( task_t::write_queue );
 
 		return nullptr;
 	}
@@ -292,12 +292,12 @@ namespace p2sr::board_submit {
 			m_place.m_game_folder = m_sources.m_game_folder( m_sources.m_context );
 		}
 
-		ask( task::read_files );
+		ask( task_t::read_files );
 	}
 
 	void BoardSubmit::look_at_clock( ) {
 		if( m_row.m_state == link_state_t::waiting ) {
-			ask( task::look_in_downloads );
+			ask( task_t::look_in_downloads );
 			return;
 		}
 

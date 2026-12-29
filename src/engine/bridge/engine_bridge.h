@@ -932,8 +932,8 @@ namespace p2sr {
 		// what portal_fields reads of each class. weapon_of: -1 without a weapon.
 		std::int32_t weapon_of( sdk::CBasePlayer* player ) const noexcept;
 
-		void                         portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
-		mutable entity_field_cache_t m_entity_fields;  // server_entity_field's
+		void                     portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
+		mutable EntityFieldCache m_entity_fields;  // server_entity_field's
 
 		// the gel with the most texels in m_paint_colors, as the player's movement picks it; no_gel
 		// (bridge_entities.cpp) without one.

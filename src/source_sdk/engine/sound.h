@@ -85,7 +85,7 @@ namespace p2sr::sdk {
 
 	// finds a sound by its name, or precaches it: null while the sound system is off. it is what EmitAmbientSound calls
 	// first. the name is ours.
-	inline Function< Free< CSfxTable*( const char* name ) > > FindOrPrecacheSound{
+	inline Function< CSfxTable*( const char* name ) > FindOrPrecacheSound{
 	    engine,
 	    "FC 8B 45 08 56 50 [E8 ? ? ? ?]",
 	    "0C FF B4 24 90 00 00 00 [E8 ? ? ? ?]",
@@ -250,14 +250,14 @@ namespace p2sr::sdk {
 
 	// both are called with the mixer's mutex held, and the names are ours. MIX_PaintChannels calls the first for each
 	// kind and rate of channel, up to that sample.
-	inline Function< Free< void( const channel_indices_t* list, std::int64_t end, int kind, int rate, int divisor ) > > PaintChannelList{
+	inline Function< void( const channel_indices_t* list, std::int64_t end, int kind, int rate, int divisor ) > PaintChannelList{
 	    engine,
 	    "55 8B EC 83 EC 10 | B8 44",
 	    "55 89 E5 57 56 53 83 EC 2C | A1 ? ? ? ? F3",
 	};
 
 	// what the mix groups' ducking and layers follow: it sums each group's channels.
-	inline Function< Free< void( ) > > UpdateDucking{
+	inline Function< void( ) > UpdateDucking{
 	    engine,
 	    "55 8B EC A1 ? ? ? ? | 81 EC 98",
 	    "A1 ? ? ? ? 8B 40 30 | 85 C0 0F 85 ? ? ? ? 55",
@@ -265,7 +265,7 @@ namespace p2sr::sdk {
 
 	// a mix group's id by its name, -1 when there is none. it is what S_GetMixGroupIndex calls, without its warning.
 	// the name is ours.
-	inline Function< Free< int( const char* name ) > > FindMixGroup{
+	inline Function< int( const char* name ) > FindMixGroup{
 	    engine,
 	    "75 08 56 [E8 ? ? ? ?] 83 C4 04 83",
 	    "1C 53 [E8 ? ? ? ?] 83 C4 10 83 F8 7F",

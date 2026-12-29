@@ -131,68 +131,68 @@ namespace p2sr::sdk {
 
 	class ISteamUGC {
 	public:
-		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t* items, std::uint32_t count ) > > CreateQueryUGCDetailsRequest{ steam_api, "SteamAPI_ISteamUGC_CreateQueryUGCDetailsRequest" };
+		static constexpr Export< std::uint64_t( ISteamUGC* ugc, std::uint64_t* items, std::uint32_t count ) > CreateQueryUGCDetailsRequest{ steam_api, "SteamAPI_ISteamUGC_CreateQueryUGCDetailsRequest" };
 
 		// account is the lower half of the player's SteamID. a page has up to 50 items, from page 1 on.
-		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint32_t account, std::int32_t list, std::int32_t type, std::int32_t order, std::uint32_t creator_app, std::uint32_t consumer_app, std::uint32_t page ) > > CreateQueryUserUGCRequest{ steam_api, "SteamAPI_ISteamUGC_CreateQueryUserUGCRequest" };
+		static constexpr Export< std::uint64_t( ISteamUGC* ugc, std::uint32_t account, std::int32_t list, std::int32_t type, std::int32_t order, std::uint32_t creator_app, std::uint32_t consumer_app, std::uint32_t page ) > CreateQueryUserUGCRequest{ steam_api, "SteamAPI_ISteamUGC_CreateQueryUserUGCRequest" };
 
-		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::int32_t order, std::int32_t type, std::uint32_t creator_app, std::uint32_t consumer_app, std::uint32_t page ) > > CreateQueryAllUGCRequestPage{ steam_api, "SteamAPI_ISteamUGC_CreateQueryAllUGCRequestPage" };
+		static constexpr Export< std::uint64_t( ISteamUGC* ugc, std::int32_t order, std::int32_t type, std::uint32_t creator_app, std::uint32_t consumer_app, std::uint32_t page ) > CreateQueryAllUGCRequestPage{ steam_api, "SteamAPI_ISteamUGC_CreateQueryAllUGCRequestPage" };
 
 		// what else a query asks for, before it is sent.
-		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, const char* tag ) > >    AddRequiredTag{ steam_api, "SteamAPI_ISteamUGC_AddRequiredTag" };
-		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, const char* tag ) > >    AddExcludedTag{ steam_api, "SteamAPI_ISteamUGC_AddExcludedTag" };
-		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, const char* text ) > >   SetSearchText{ steam_api, "SteamAPI_ISteamUGC_SetSearchText" };
-		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t days ) > > SetRankedByTrendDays{ steam_api, "SteamAPI_ISteamUGC_SetRankedByTrendDays" };
+		static constexpr Export< bool( ISteamUGC* ugc, std::uint64_t query, const char* tag ) >    AddRequiredTag{ steam_api, "SteamAPI_ISteamUGC_AddRequiredTag" };
+		static constexpr Export< bool( ISteamUGC* ugc, std::uint64_t query, const char* tag ) >    AddExcludedTag{ steam_api, "SteamAPI_ISteamUGC_AddExcludedTag" };
+		static constexpr Export< bool( ISteamUGC* ugc, std::uint64_t query, const char* text ) >   SetSearchText{ steam_api, "SteamAPI_ISteamUGC_SetSearchText" };
+		static constexpr Export< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t days ) > SetRankedByTrendDays{ steam_api, "SteamAPI_ISteamUGC_SetRankedByTrendDays" };
 
 		// the whole description comes with each item, instead of its first 255 bytes.
-		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, bool whole ) > > SetReturnLongDescription{ steam_api, "SteamAPI_ISteamUGC_SetReturnLongDescription" };
+		static constexpr Export< bool( ISteamUGC* ugc, std::uint64_t query, bool whole ) > SetReturnLongDescription{ steam_api, "SteamAPI_ISteamUGC_SetReturnLongDescription" };
 
 		// answers with a SteamUGCQueryCompleted_t.
-		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t query ) > > SendQueryUGCRequest{ steam_api, "SteamAPI_ISteamUGC_SendQueryUGCRequest" };
+		static constexpr Export< std::uint64_t( ISteamUGC* ugc, std::uint64_t query ) > SendQueryUGCRequest{ steam_api, "SteamAPI_ISteamUGC_SendQueryUGCRequest" };
 
-		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t index, SteamUGCDetails_t* details ) > > GetQueryUGCResult{ steam_api, "SteamAPI_ISteamUGC_GetQueryUGCResult" };
+		static constexpr Export< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t index, SteamUGCDetails_t* details ) > GetQueryUGCResult{ steam_api, "SteamAPI_ISteamUGC_GetQueryUGCResult" };
 
 		// the address of an item's picture.
-		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t index, char* url, std::uint32_t size ) > > GetQueryUGCPreviewURL{ steam_api, "SteamAPI_ISteamUGC_GetQueryUGCPreviewURL" };
+		static constexpr Export< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t index, char* url, std::uint32_t size ) > GetQueryUGCPreviewURL{ steam_api, "SteamAPI_ISteamUGC_GetQueryUGCPreviewURL" };
 
 		// one of an item's numbers, by its EItemStatistic.
-		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t index, std::int32_t statistic, std::uint64_t* value ) > > GetQueryUGCStatistic{ steam_api, "SteamAPI_ISteamUGC_GetQueryUGCStatistic" };
+		static constexpr Export< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t index, std::int32_t statistic, std::uint64_t* value ) > GetQueryUGCStatistic{ steam_api, "SteamAPI_ISteamUGC_GetQueryUGCStatistic" };
 
 		// every query that was made has to be given back.
-		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query ) > > ReleaseQueryUGCRequest{ steam_api, "SteamAPI_ISteamUGC_ReleaseQueryUGCRequest" };
+		static constexpr Export< bool( ISteamUGC* ugc, std::uint64_t query ) > ReleaseQueryUGCRequest{ steam_api, "SteamAPI_ISteamUGC_ReleaseQueryUGCRequest" };
 
 		// the player's own account. each answers with its struct above.
-		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t item ) > >          SubscribeItem{ steam_api, "SteamAPI_ISteamUGC_SubscribeItem" };
-		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t item ) > >          UnsubscribeItem{ steam_api, "SteamAPI_ISteamUGC_UnsubscribeItem" };
-		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t item, bool up ) > > SetUserItemVote{ steam_api, "SteamAPI_ISteamUGC_SetUserItemVote" };
-		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t item ) > >          GetUserItemVote{ steam_api, "SteamAPI_ISteamUGC_GetUserItemVote" };
+		static constexpr Export< std::uint64_t( ISteamUGC* ugc, std::uint64_t item ) >          SubscribeItem{ steam_api, "SteamAPI_ISteamUGC_SubscribeItem" };
+		static constexpr Export< std::uint64_t( ISteamUGC* ugc, std::uint64_t item ) >          UnsubscribeItem{ steam_api, "SteamAPI_ISteamUGC_UnsubscribeItem" };
+		static constexpr Export< std::uint64_t( ISteamUGC* ugc, std::uint64_t item, bool up ) > SetUserItemVote{ steam_api, "SteamAPI_ISteamUGC_SetUserItemVote" };
+		static constexpr Export< std::uint64_t( ISteamUGC* ugc, std::uint64_t item ) >          GetUserItemVote{ steam_api, "SteamAPI_ISteamUGC_GetUserItemVote" };
 
 		// the items the player is subscribed to, without asking Steam's servers.
-		static constexpr Exported< Free< std::uint32_t( ISteamUGC* ugc ) > >                                           GetNumSubscribedItems{ steam_api, "SteamAPI_ISteamUGC_GetNumSubscribedItems" };
-		static constexpr Exported< Free< std::uint32_t( ISteamUGC* ugc, std::uint64_t* items, std::uint32_t most ) > > GetSubscribedItems{ steam_api, "SteamAPI_ISteamUGC_GetSubscribedItems" };
+		static constexpr Export< std::uint32_t( ISteamUGC* ugc ) >                                           GetNumSubscribedItems{ steam_api, "SteamAPI_ISteamUGC_GetNumSubscribedItems" };
+		static constexpr Export< std::uint32_t( ISteamUGC* ugc, std::uint64_t* items, std::uint32_t most ) > GetSubscribedItems{ steam_api, "SteamAPI_ISteamUGC_GetSubscribedItems" };
 	};
 
 	class ISteamRemoteStorage {
 	public:
 		// both answer with a RemoteStorageDownloadUGCResult_t. a priority of 0 starts at once. the first keeps the file in
 		// Steam's own folder, the second writes it to a whole path in UTF-8, out of Steam's copy when there is one.
-		static constexpr Exported< Free< std::uint64_t( ISteamRemoteStorage* storage, std::uint64_t file, std::uint32_t priority ) > >                       UGCDownload{ steam_api, "SteamAPI_ISteamRemoteStorage_UGCDownload" };
-		static constexpr Exported< Free< std::uint64_t( ISteamRemoteStorage* storage, std::uint64_t file, const char* location, std::uint32_t priority ) > > UGCDownloadToLocation{ steam_api, "SteamAPI_ISteamRemoteStorage_UGCDownloadToLocation" };
+		static constexpr Export< std::uint64_t( ISteamRemoteStorage* storage, std::uint64_t file, std::uint32_t priority ) >                       UGCDownload{ steam_api, "SteamAPI_ISteamRemoteStorage_UGCDownload" };
+		static constexpr Export< std::uint64_t( ISteamRemoteStorage* storage, std::uint64_t file, const char* location, std::uint32_t priority ) > UGCDownloadToLocation{ steam_api, "SteamAPI_ISteamRemoteStorage_UGCDownloadToLocation" };
 
 		// how far UGCDownload is. false, or 0 of 0, while Steam doesn't say.
-		static constexpr Exported< Free< bool( ISteamRemoteStorage* storage, std::uint64_t file, std::int32_t* downloaded, std::int32_t* expected ) > > GetUGCDownloadProgress{ steam_api, "SteamAPI_ISteamRemoteStorage_GetUGCDownloadProgress" };
+		static constexpr Export< bool( ISteamRemoteStorage* storage, std::uint64_t file, std::int32_t* downloaded, std::int32_t* expected ) > GetUGCDownloadProgress{ steam_api, "SteamAPI_ISteamRemoteStorage_GetUGCDownloadProgress" };
 
 		// reads Steam's copy. k_EUGCRead_Close with nothing to read only lets go of it.
-		static constexpr Exported< Free< std::int32_t( ISteamRemoteStorage* storage, std::uint64_t file, void* data, std::int32_t size, std::uint32_t offset, std::int32_t action ) > > UGCRead{ steam_api, "SteamAPI_ISteamRemoteStorage_UGCRead" };
+		static constexpr Export< std::int32_t( ISteamRemoteStorage* storage, std::uint64_t file, void* data, std::int32_t size, std::uint32_t offset, std::int32_t action ) > UGCRead{ steam_api, "SteamAPI_ISteamRemoteStorage_UGCRead" };
 	};
 
 	// null without Steam.
-	inline constexpr Exported< Free< ISteamRemoteStorage*( ) > > SteamRemoteStorage{ steam_api, "SteamAPI_SteamRemoteStorage_v016" };
+	inline constexpr Export< ISteamRemoteStorage*( ) > SteamRemoteStorage{ steam_api, "SteamAPI_SteamRemoteStorage_v016" };
 
 	// EUGCReadAction.
 	inline constexpr std::int32_t k_EUGCRead_Close{ 2 };
 
 	// null without Steam.
-	inline constexpr Exported< Free< ISteamUGC*( ) > > SteamUGC{ steam_api, "SteamAPI_SteamUGC_v016" };
+	inline constexpr Export< ISteamUGC*( ) > SteamUGC{ steam_api, "SteamAPI_SteamUGC_v016" };
 
 }

@@ -89,12 +89,12 @@ namespace p2sr::sdk {
 
 		// where the player's ragdoll copy takes the player's place and starts its animation: these two, and the three
 		// of C_BaseAnimating (docs/re/ghost.md).
-		static inline Function< void( C_BaseEntity* entity, const vector_t& origin ) > SetAbsOrigin{
+		static inline Method< void( C_BaseEntity* entity, const vector_t& origin ) > SetAbsOrigin{
 		    client,
 		    "[E8 ? ? ? ?] 8B 07 8B 50 08 8B CF FF D2 50 8B CE [1: E8 ? ? ? ?] 8D 86 ? ? ? ? 50 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE [2: E8 ? ? ? ?] 83 F8 FF 75 02 33 C0 50 8B CE [3: E8 ? ? ? ?] 0F 57 C0 51 8B CE F3 0F 11 04 24 [4: E8 ? ? ? ?]",
 		    "[E8 ? ? ? ?] 8B 03 83 C4 10 8B 80 ? ? ? ? 3D ? ? ? ? 0F 85 ? ? ? ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 89 C2 B8 ? ? ? ? 84 D2 75 07 89 D8 E8 ? ? ? ? 83 EC 08 50 56 [1: E8 ? ? ? ?] 59 8D 86 ? ? ? ? 5D 50 56 E8 ? ? ? ? 58 5A 68 ? ? ? ? 56 [2: E8 ? ? ? ?] 59 BA 00 00 00 00 5D 83 F8 FF 0F 44 C2 50 56 [3: E8 ? ? ? ?] 58 5A 6A 00 56 [4: E8 ? ? ? ?]",
 		};
-		static inline Function< void( C_BaseEntity* entity, const vector_t& angles ) > SetAbsAngles{ SetAbsOrigin.signature( ).mark( 1 ) };
+		static inline Method< void( C_BaseEntity* entity, const vector_t& angles ) > SetAbsAngles{ SetAbsOrigin.mark( 1 ) };
 
 	private:
 		static inline fields_t m_fields;
@@ -145,20 +145,20 @@ namespace p2sr::sdk {
 
 		// an animation's number by its name, or one of an activity by the activity's; -1 when the model has none of that
 		// name (docs/re/ghost.md).
-		static inline Function< int( C_BaseAnimating* entity, const char* name ) > LookupSequence{ SetAbsOrigin.signature( ).mark( 2 ) };
-		static inline Function< void( C_BaseAnimating* entity, int sequence ) >    SetSequence{ SetAbsOrigin.signature( ).mark( 3 ) };
-		static inline Function< void( C_BaseAnimating* entity, float cycle ) >     SetCycle{ SetAbsOrigin.signature( ).mark( 4 ) };
+		static inline Method< int( C_BaseAnimating* entity, const char* name ) > LookupSequence{ SetAbsOrigin.mark( 2 ) };
+		static inline Method< void( C_BaseAnimating* entity, int sequence ) >    SetSequence{ SetAbsOrigin.mark( 3 ) };
+		static inline Method< void( C_BaseAnimating* entity, float cycle ) >     SetCycle{ SetAbsOrigin.mark( 4 ) };
 
 		// one of an activity's animations, at random by their weights; -1 when the model has none. it numbers the
 		// activities of a model that has no numbers for them yet.
-		static inline Function< int( C_BaseAnimating* entity, int activity ) > SelectWeightedSequence{
+		static inline Method< int( C_BaseAnimating* entity, int activity ) > SelectWeightedSequence{
 		    client,
 		    "[E8 ? ? ? ?] 83 F8 FF 0F 95",
 		    "[E8 ? ? ? ?] 5A 59 89 43 54 6A",
 		};
 
 		// a pose parameter by its name, in the model's own range. nothing happens when the model has none of that name.
-		static inline Function< void( C_BaseAnimating* entity, const char* name, float value ) > ScriptSetPoseParameter{
+		static inline Method< void( C_BaseAnimating* entity, const char* name, float value ) > ScriptSetPoseParameter{
 		    client,
 		    "B8 [? ? ? ?] 50 C1 E6 04 03",
 		    "[? ? ? ?] C7 43 2C 01 00 00 00 FF",
@@ -172,7 +172,7 @@ namespace p2sr::sdk {
 	class C_BasePlayer : public C_BaseAnimating {
 	public:
 		// of a split-screen slot, or of the active one for -1.
-		static inline Function< Free< C_BasePlayer*( int slot ) > > GetLocalPlayer{ C_Paint_Input::ApplyMouse.signature( ).mark( 1 ) };
+		static inline Function< C_BasePlayer*( int slot ) > GetLocalPlayer{ C_Paint_Input::ApplyMouse.mark( 1 ) };
 
 		// the entity handles of what the player wears, a hat or a flag: each an entity of this client alone, which the
 		// client makes from the player's items (docs/re/coop_campaign.md). only once find_wearables( ) found it.
@@ -211,7 +211,7 @@ namespace p2sr::sdk {
 
 	class C_Portal_Player final : public C_BasePlayer {
 	public:
-		static inline Function< const C_PortalPlayerLocalData*( C_Portal_Player* player ) > GetPortalPlayerLocalData{ C_Paint_Input::ApplyMouse.signature( ).mark( 2 ) };
+		static inline Method< const C_PortalPlayerLocalData*( C_Portal_Player* player ) > GetPortalPlayerLocalData{ C_Paint_Input::ApplyMouse.mark( 2 ) };
 
 		struct fields_t {
 			entity_field_t< float >         fNumSecondsTaken;    // m_StatsThisLevel.fNumSecondsTaken

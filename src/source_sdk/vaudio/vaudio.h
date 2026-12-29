@@ -2,7 +2,7 @@
 
 #include "game_modules.h"
 #include "interface.h"
-#include "method_table.h"
+#include "class_vmt.h"
 #include "virtual.h"
 
 namespace p2sr::sdk {
@@ -20,6 +20,6 @@ namespace p2sr::sdk {
 	};
 	static_assert( sizeof( IVAudio ) == 1, "nothing may stand before a Virtual" );
 
-	inline MethodTable< IVAudio > CVAudio{ audio, class_name( ".?AVCVAudio@@" ), "7CVAudio" };
+	inline VMT< IVAudio > CVAudio{ audio, "CVAudio" };
 
 }

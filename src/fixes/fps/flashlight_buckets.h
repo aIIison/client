@@ -42,7 +42,7 @@ namespace p2sr {
 		BytePatch m_second_copy;
 
 		// the stock RemoveAll of each list.
-		using remove_all_fn_t = function_pointer_t< void( sdk::CUtlLinkedList* ) >;
+		using remove_all_fn_t = method_pointer_t< void( sdk::CUtlLinkedList* ) >;
 		remove_all_fn_t m_remove_all_elements{ };
 		remove_all_fn_t m_remove_all_sort_ids{ };
 	};

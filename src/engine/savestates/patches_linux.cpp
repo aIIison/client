@@ -37,12 +37,12 @@ namespace p2sr::savestates {
 		return os::elf_export( library, name );
 	}
 
-	bool function_hook_t::install( std::uintptr_t library, const char* name, void* replacement ) {
+	bool ExportHook::install( std::uintptr_t library, const char* name, void* replacement ) {
 		m_original = os::elf_export( library, name );
 		return m_original && replace_import( name, replacement );
 	}
 
-	void* function_hook_t::original( ) noexcept {
+	void* ExportHook::original( ) noexcept {
 		return m_original;
 	}
 

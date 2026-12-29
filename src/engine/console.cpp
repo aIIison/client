@@ -26,7 +26,7 @@ namespace p2sr {
 		    { 255, 220, 120, 255 },  // yellow
 		};
 
-		using color_msg_fn_t = function_pointer_t< Free< void( const sdk::Color&, const char*, ... ) > >;
+		using color_msg_fn_t = void ( * )( const sdk::Color&, const char*, ... );
 
 		// tier0's spew exports, found by console_connect. a worker thread can print while the game thread connects, so
 		// they are atomic.

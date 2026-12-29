@@ -42,7 +42,7 @@ namespace p2sr::sdk {
 	struct CShadowMgr {
 		// empties the material buckets of every flashlight: 1 and 2 are its calls of RemoveAll for a bucket's elements
 		// and for its sort ids. Windows only: Linux has it inside two other functions (docs/re/fixes.md).
-		static inline Function< void( CShadowMgr* manager ) > ClearAllFlashlightMaterialBuckets{
+		static inline Method< void( CShadowMgr* manager ) > ClearAllFlashlightMaterialBuckets{
 		    engine,
 		    "53 8B D9 80 BB B8 41 01 00 00 | 75 59 0F B7 83 9C 41 01 00 B9 FF FF 00 00 66 3B C1 74 48 8B 8B 90 41 01 00 56 57 0F B7 C0 8D 34 40 C1 E6 08 FF 84 31 8C 02 00 00 8D BC 31 40 02 00 00 8D 4F 30 [1: E8 ? ? ? ?] 8B CF [2: E8 ? ? ? ?] 8B 8B 90 41 01 00 0F B7 84 31 F2 02 00 00 BA FF FF 00 00 66 3B C2 75 C2 5F 5E 5B C3",
 		    nullptr,

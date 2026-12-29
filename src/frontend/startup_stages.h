@@ -51,7 +51,7 @@ namespace p2sr {
 		static StartupStages* m_instance;
 
 		static void                                                   COM_TimestampedLog( const char* format, ... );
-		static inline Hook< Free< void( const char* format, ... ) > > m_COM_TimestampedLog;
+		static inline FunctionHook< void( const char* format, ... ) > m_COM_TimestampedLog;
 
 		static void library_loaded( const char* name, std::uintptr_t base, std::size_t size, void* context );
 

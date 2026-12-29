@@ -10,7 +10,7 @@ namespace p2sr::sdk {
 	public:
 		// both players are in: their statistics start from nothing, and the robots come out (docs/re/coop.md, "The
 		// run's start"). the name is ours.
-		static inline Function< void( CPortalMPGameRules* rules ) > StartRun{
+		static inline Method< void( CPortalMPGameRules* rules ) > StartRun{
 		    server,
 		    "55 8B EC 51 A1 ? ? ? ? | 53 BB 01 00 00 00 89 4D",
 		    "55 57 56 53 83 EC 1C | A1 ? ? ? ? 8B 48",

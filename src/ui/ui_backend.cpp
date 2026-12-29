@@ -506,8 +506,8 @@ namespace p2sr {
 	// real size is read whenever there is something to draw; the arguments are only the fallback.
 	bool UiBackend::follow_size( std::int32_t width, std::int32_t height ) {
 		// ask the back buffer itself.
-		com_ptr< IDirect3DSurface9 > back_buffer;
-		D3DSURFACE_DESC              description{ };
+		ComPtr< IDirect3DSurface9 > back_buffer;
+		D3DSURFACE_DESC             description{ };
 
 		if( SUCCEEDED( m_render->device( )->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) &&
 		    SUCCEEDED( back_buffer->GetDesc( &description ) ) ) {

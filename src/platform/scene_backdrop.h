@@ -32,13 +32,13 @@ namespace p2sr {
 		std::atomic_bool                 m_refused{ };
 
 		// at least as large as every render target so far, in the format of the last one.
-		com_ptr< IDirect3DTexture9 >    m_copy;
-		com_ptr< IDirect3DSurface9 >    m_copy_surface;
-		com_ptr< IDirect3DStateBlock9 > m_state;
-		D3DFORMAT                       m_format{ D3DFMT_UNKNOWN };
-		UINT                            m_width{ };
-		UINT                            m_height{ };
-		bool                            m_kept{ };
+		ComPtr< IDirect3DTexture9 >    m_copy;
+		ComPtr< IDirect3DSurface9 >    m_copy_surface;
+		ComPtr< IDirect3DStateBlock9 > m_state;
+		D3DFORMAT                      m_format{ D3DFMT_UNKNOWN };
+		UINT                           m_width{ };
+		UINT                           m_height{ };
+		bool                           m_kept{ };
 	};
 
 }

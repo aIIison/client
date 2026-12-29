@@ -124,7 +124,7 @@ namespace p2sr::tests {
 			                                             0x89, 0x58, 0x10, 0x3b, 0xf3, 0x74, 0x1b, 0xb9, 0x90,
 			                                             0xf7, 0x09, 0x10, 0x85, 0xc9, 0x74, 0x12, 0x6a, 0x71 };
 
-			const Signature& deny_table = sdk::CSteam3ClientDenyCallback::table.signature( );
+			const Signature& deny_table = sdk::CSteam3ClientDenyCallback::vmt.signature( );
 
 			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), in_pvs, 5 ) &&
 			       fits_recorded( sdk::CGlobalEntityList::OnRemoveEntity.signature( ), on_remove ) &&
@@ -152,7 +152,7 @@ namespace p2sr::tests {
 			    0x85, 0xdb, 0x0f, 0x84, 0x9a, 0x01, 0x00, 0x00, 0x8d, 0x43, 0x5c, 0x83, 0xec, 0x08,
 			    0x89, 0x5b, 0x68, 0xc7, 0x43, 0x6c, 0x20, 0x5b, 0x3c, 0x00, 0x6a, 0x71 };
 
-			const Signature& deny_table = sdk::CSteam3ClientDenyCallback::table.signature( );
+			const Signature& deny_table = sdk::CSteam3ClientDenyCallback::vmt.signature( );
 
 			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), linux_in_pvs, 6 ) &&
 			       fits_recorded( sdk::CGlobalEntityList::OnRemoveEntity.signature( ), linux_on_remove ) &&

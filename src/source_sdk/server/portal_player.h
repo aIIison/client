@@ -2,7 +2,7 @@
 
 #include "game_modules.h"
 #include "interface.h"
-#include "method_table.h"
+#include "class_vmt.h"
 #include "virtual.h"
 
 namespace p2sr::sdk {
@@ -38,7 +38,7 @@ namespace p2sr::sdk {
 		};
 
 		// its constructor stores it. GCC has the constructors of its bases in there too.
-		static inline MethodTable< CPortal_Player > table{
+		static inline VMT< CPortal_Player > vmt{
 		    server,
 		    "EC 51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 [? ? ? ?]",
 		    "45 08 83 EC 0C C7 00 [? ? ? ?] 05",

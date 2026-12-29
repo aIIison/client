@@ -5,7 +5,7 @@
 
 namespace p2sr {
 
-	// something that one of the game's modules exports, by its name there. what both classes below are made of.
+	// something that one of the game's modules exports, by its name there. what the classes below are made of.
 	class ExportedName {
 	public:
 		constexpr ExportedName( find_module_fn_t module, const char* name ) noexcept
@@ -38,22 +38,34 @@ namespace p2sr {
 		const char*      m_name;
 	};
 
-	// a function.
-	template < typename function_t >
-	class Exported : public ExportedName {
+	// a function of any kind, by the type of a pointer to it.
+	template < typename pointer_t >
+	class ExportedFunction : public ExportedName {
 	public:
 		using ExportedName::ExportedName;
 
 		// where it is, or null. it looks each time, so only an install asks.
-		function_pointer_t< function_t > operator&( ) const {
-			return find< function_pointer_t< function_t > >( );
+		pointer_t operator&( ) const {
+			return find< pointer_t >( );
 		}
 
 		// the same before the game is known: then only the caller has the module.
-		function_pointer_t< function_t > in( const Module& module ) const {
-			return find_in< function_pointer_t< function_t > >( module );
+		pointer_t in( const Module& module ) const {
+			return find_in< pointer_t >( module );
 		}
 	};
+
+	// a function that belongs to no class, as in Export< double( ) >.
+	template < typename function_t >
+	using Export = ExportedFunction< function_t* >;
+
+	// a member function; the object is its first argument.
+	template < typename function_t >
+	using ExportedMethod = ExportedFunction< method_pointer_t< function_t > >;
+
+	// a function that is called as those of Windows' own libraries are.
+	template < typename function_t >
+	using WinApi = ExportedFunction< winapi_pointer_t< function_t > >;
 
 	// a variable.
 	template < typename value_t >
