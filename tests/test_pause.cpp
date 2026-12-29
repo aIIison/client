@@ -827,6 +827,40 @@ namespace p2sr::tests {
 			return noted && over_menu && listed;
 		}
 
+		// only a coop chamber played with a recorded partner, and nobody else, picks the next one on the Practice screen.
+		bool test_picker_by_session( ) {
+			using pause::picker_for;
+			using pause::picker_t;
+
+			game_state_t alone{ };
+			copy_text( alone.m_map, "sp_a2_bts6" );
+			alone.m_challenge_mode = true;
+
+			game_state_t solo_coop = alone;
+			copy_text( solo_coop.m_map, "mp_coop_doors" );
+			solo_coop.m_coop_role   = coop_role_t::host;
+			solo_coop.m_splitscreen = true;
+
+			game_state_t host  = solo_coop;
+			host.m_splitscreen = false;
+
+			game_state_t guest = host;
+			guest.m_coop_role  = coop_role_t::guest;
+
+			game_state_t workshop = alone;
+			copy_text( workshop.m_map, "workshop/123456789/my_map" );
+
+			const bool partner = picker_for( solo_coop, true ) == picker_t::practice;
+			const bool without = picker_for( solo_coop, false ) == picker_t::list &&
+			                     picker_for( alone, false ) == picker_t::list;
+			const bool online = picker_for( host, true ) == picker_t::list &&
+			                    picker_for( guest, true ) == picker_t::list;
+			const bool page = picker_for( workshop, false ) == picker_t::workshop &&
+			                  picker_for( workshop, true ) == picker_t::workshop;
+
+			return partner && without && online && page;
+		}
+
 		// coop: the host's list holds the coop courses only, and the pick
 		// loads through the client (its changelevel); a guest's entry is
 		// off and says the host picks, and nothing loads.
@@ -1467,6 +1501,7 @@ namespace p2sr::tests {
 		    { "pause select chamber per session", &test_chamber_select },
 		    { "pause select chamber in single player", &test_screen_select_single_player },
 		    { "pause select chamber on a workshop map", &test_screen_select_workshop },
+		    { "pause select chamber by session", &test_picker_by_session },
 		    { "pause select chamber in coop", &test_screen_select_coop },
 		    { "pause select chamber panel", &test_screen_select_panel },
 		    { "pause select chamber panel keys", &test_screen_select_panel_keys },

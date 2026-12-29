@@ -221,8 +221,11 @@ namespace p2sr {
 		bool load_picked_chamber( const char* map, const char* );
 		bool go_to_hub( );
 
-		// the screen the session's next map is picked on; null: in the menu itself.
-		const char* picker( ) const;
+		// where Select chamber picks the session's next map: that screen's name, null for the menu's own list, and
+		// opening it.
+		pause::picker_t picker_screen( ) const;
+		const char*     picker( ) const;
+		bool            open_picker( );
 
 		bool start_session_panel( );
 		void read_session_where( settings::session_where_t& where ) const;

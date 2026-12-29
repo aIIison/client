@@ -987,11 +987,14 @@ namespace p2sr::tests {
 
 		void card_partner_run( void* context, const char* map, practice::partner_run_t& run ) {
 			auto& card = *static_cast< partner_card_t* >( context );
-			card.m_log += std::string( map ) + ";";
-			run.m_player = card.m_player;
-			run.m_demo   = card.m_demo;
-			run.m_ticks  = 1054;
+			card.m_log += std::string( map ) + ( run.m_player == robot_t::orange ? " orange;" : ";" );
+			run.m_demo  = card.m_demo;
+			run.m_ticks = 1054;
 			copy_text( run.m_runners, "a & b (WR)" );
+		}
+
+		robot_t card_robot( void* context ) {
+			return static_cast< partner_card_t* >( context )->m_player;
 		}
 
 		void set_card_robot( void* context, robot_t robot ) {
@@ -1062,6 +1065,7 @@ namespace p2sr::tests {
 			sources.m_actions.m_retry_partner    = &retry_card_partner;
 			sources.m_actions.m_partner_offered  = &partner_offered;
 			sources.m_actions.m_partner_run      = &card_partner_run;
+			sources.m_actions.m_player_robot     = &card_robot;
 			sources.m_actions.m_set_player_robot = &set_card_robot;
 			sources.m_actions.m_partner_revision = &card_revision;
 
@@ -1081,7 +1085,7 @@ namespace p2sr::tests {
 			// You play Orange: asked again, for the other robot.
 			screen.set_player_robot( robot_t::orange );
 			const bool orange = card.m_player == robot_t::orange && screen.partner_run( ).m_player == robot_t::orange &&
-			                    card.m_log == "mp_coop_doors;mp_coop_doors;";
+			                    card.m_log == "mp_coop_doors;mp_coop_doors orange;";
 
 			// frames ask again only once the revision moves.
 			game_state_t state{ };
@@ -1092,7 +1096,7 @@ namespace p2sr::tests {
 			card.m_demo     = recorded_partner::demo_state_t::ready;
 			++card.m_revision;
 			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
-			const bool ready = card.m_log == "mp_coop_doors;" &&
+			const bool ready = card.m_log == "mp_coop_doors orange;" &&
 			                   screen.partner_run( ).m_demo == recorded_partner::demo_state_t::ready;
 
 			const bool choice = start_choice_follows_demo( screen, events, card, sources );
@@ -1365,6 +1369,134 @@ namespace p2sr::tests {
 			return with_partner && alone && online;
 		}
 
+		// a session with a recorded partner, in which the player is Orange: what its settings are, and what the screen
+		// over its pause menu starts.
+		struct partner_session_t {
+			std::string m_log;
+			robot_t     m_player{ robot_t::orange };
+			bool        m_paused{ true };
+
+			bool start( const char* map, bool challenge ) {
+				m_log += std::string( map ) + ( challenge ? " alone cm;" : " alone;" );
+				return true;
+			}
+
+			bool start_partner( const char* map ) {
+				m_log += std::string( map ) + ( m_player == robot_t::orange ? " as orange;" : " as blue;" );
+				return true;
+			}
+
+			bool partner_offered( ) {
+				return true;
+			}
+
+			void partner_run( const char*, practice::partner_run_t& run ) {
+				run.m_demo = recorded_partner::demo_state_t::ready;
+			}
+
+			robot_t player_robot( ) {
+				return m_player;
+			}
+
+			void set_player_robot( robot_t robot ) {
+				m_player = robot;
+			}
+
+			bool paused( ) {
+				return m_paused;
+			}
+		};
+
+		practice::practice_actions_t session_actions( partner_session_t& session ) {
+			practice::practice_actions_t actions{ };
+			actions.m_context          = &session;
+			actions.m_start            = member_callback< &partner_session_t::start >;
+			actions.m_start_partner    = member_callback< &partner_session_t::start_partner >;
+			actions.m_partner_offered  = member_callback< &partner_session_t::partner_offered >;
+			actions.m_partner_run      = member_callback< &partner_session_t::partner_run >;
+			actions.m_player_robot     = member_callback< &partner_session_t::player_robot >;
+			actions.m_set_player_robot = member_callback< &partner_session_t::set_player_robot >;
+			actions.m_paused           = member_callback< &partner_session_t::paused >;
+
+			// a takeover is there, but not from here.
+			actions.m_takeover.m_offered   = []( void* ) { return true; };
+			actions.m_takeover.m_look_away = []( void* ) {};
+
+			return actions;
+		}
+
+		// over the pause menu it shows the session's chamber and choices. what is changed there touches the partner in
+		// play only once a chamber starts.
+		bool test_practice_over_map( ) {
+			// the player left the Practice screen's switches off, and its last map elsewhere.
+			Ui                ui;
+			Config            config;
+			Events            events;
+			partner_session_t session;
+			const auto        timing = config.add( recorded_partner::timing_setting_info( ) );
+
+			practice::PracticeScreen screen;
+
+			if( !screen.install( { &ui, &config, &events, session_actions( session ) } ) )
+				return false;
+
+			const auto last         = config.find( practice::PracticeScreen::last_map_setting );
+			const auto with_partner = config.find( practice::PracticeScreen::with_partner_setting );
+			config.set_text( last, "sp_a1_intro3" );
+			config.set_text( timing, "strict" );
+			config.set_toggle( with_partner, false );
+			config.set_toggle( config.find( practice::TakeoverCard::start_setting ), true );
+
+			// it opens at the chamber, as it is played, without the takeover chosen at the main menu.
+			const std::int32_t doors  = static_cast< std::int32_t >( game_index( "mp_coop_doors" ) );
+			const bool         opened = screen.open_over_map( "mp_coop_doors" ) && screen.selected( ) == doors &&
+			                    screen.start_with_partner( ) && screen.partner_run( ).m_player == robot_t::orange &&
+			                    !screen.takeover( ).chosen( );
+
+			// single player and a takeover don't start from here.
+			screen.select_chapter( 0 );
+			screen.key( ui_key::t );
+			const bool refused = screen.selected( ) == doors && !screen.takeover( ).chosen( );
+
+			// other choices, and Escape: nothing changed.
+			screen.key( ui_key::p );
+			screen.key( ui_key::e );
+			screen.key( ui_key::tab );
+			screen.key( ui_key::down );
+			screen.key( ui_key::escape );
+			const bool left = !screen.showing( ) && session.m_player == robot_t::orange && session.m_log.empty( ) &&
+			                  text_is( config.text( timing ), "strict" ) &&
+			                  text_is( config.text( last ), "sp_a1_intro3" ) && !config.toggle( with_partner );
+
+			// it starts the next chamber as chosen, and then without the partner.
+			screen.open_over_map( "mp_coop_doors" );
+			screen.key( ui_key::p );
+			screen.key( ui_key::e );
+			screen.key( ui_key::down );
+			screen.key( ui_key::enter );
+			const bool started = session.m_log == "mp_coop_race_2 as blue;" &&
+			                     text_is( config.text( timing ), "adaptive" ) &&
+			                     text_is( config.text( last ), "mp_coop_race_2" );
+			session.m_log.clear( );
+			screen.key( ui_key::tab );
+			screen.key( ui_key::enter );
+			const bool alone = session.m_log == "mp_coop_race_2 alone cm;";
+
+			// it stays while the map is paused, and goes with the pause.
+			game_state_t state{ };
+			copy_text( state.m_map, "mp_coop_doors" );
+			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+			const bool stays = screen.showing( );
+			session.m_paused = false;
+			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+			const bool goes = !screen.showing( );
+
+			std::printf( "    practice over a map: opened %d refused %d left %d started %d alone %d stays %d goes %d (%s)\n",
+			             opened, refused, left, started, alone, stays, goes, session.m_log.c_str( ) );
+
+			return opened && refused && left && started && alone && stays && goes;
+		}
+
 		constexpr test_t tests[]{
 		    { "game maps", test_game_maps },
 		    { "practice rows", test_practice_rows },
@@ -1386,6 +1518,7 @@ namespace p2sr::tests {
 		    { "practice screen takeover", test_practice_takeover },
 		    { "practice partner needs challenge mode", test_practice_partner_needs_challenge },
 		    { "practice partner by default", test_practice_partner_default },
+		    { "practice screen over a map", test_practice_over_map },
 		};
 	}
 

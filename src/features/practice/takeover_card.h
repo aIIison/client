@@ -66,8 +66,9 @@ namespace p2sr::practice {
 		void install( const sources_t& sources );
 		bool bind( ui_model_t model );
 
-		// the card shows this map, started so; null for none.
-		void show( const char* map, bool challenge, bool partner );
+		// the card shows this map, started so; null for none. refusal is why it can't start with a takeover; null when
+		// it can.
+		void show( const char* map, const char* refusal, bool partner );
 
 		// nothing is asked for any more: the screen closed.
 		void look_away( );
@@ -129,8 +130,8 @@ namespace p2sr::practice {
 
 		// the chamber shown.
 		const char* m_map{ };
+		const char* m_refusal{ };
 		bool        m_partner{ };
-		bool        m_challenge{ };
 
 		// bound values.
 		bool           m_offered{ };

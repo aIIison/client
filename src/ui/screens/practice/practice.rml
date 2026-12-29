@@ -23,6 +23,9 @@
 		timing (partner_exact), shown while the partner has its
 		setting. With the Challenge mode switch off (challenge) the start is
 		alone and one line stands in for all of it but the choice.
+		Over a paused map (over_map: Select chamber of a session with a
+		recorded partner) only the coop courses start, without a takeover.
+		The single player tabs are greyed and say why when picked.
 		The Takeover block (takeover) is built the same way: its start choice
 		(take_over), then the point and the lead-in, each a list of one row
 		for the theme's templates. The run is always the WR, and its lines
@@ -31,6 +34,10 @@
 	<style>
 		.main .list {
 			flex-basis: 640dp;
+		}
+
+		.chapter.greyed {
+			color: #C9CDD366;
 		}
 
 		.col-file {
@@ -108,7 +115,7 @@
 		<div class="column list tilt-list">
 			<div class="chapters browser-tools">
 				<span class="eyebrow">Chapter</span>
-				<div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
+				<div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter" data-class-greyed="over_map" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
 				<span class="eyebrow group-label">Coop</span>
 				<div class="chapter" data-for="tab : coop_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
 			</div>
@@ -188,10 +195,11 @@
 						<span class="run-label">Start<span class="kbd">T</span></span>
 						<div class="row">
 							<div class="segment" data-class-selected="!take_over" data-event-click="start_at(0)">From the beginning</div>
-							<div class="segment" data-class-selected="take_over" data-class-disabled="!challenge" data-event-click="start_at(1)">Take over</div>
+							<div class="segment" data-class-selected="take_over" data-class-disabled="!challenge || over_map" data-event-click="start_at(1)">Take over</div>
 						</div>
 					</div>
-					<span class="note swap" data-class-hidden="challenge">A takeover needs challenge mode.</span>
+					<span class="note swap" data-class-hidden="challenge || over_map">A takeover needs challenge mode.</span>
+					<span class="note swap" data-class-hidden="!over_map">A takeover starts from the main menu.</span>
 					<div class="column swap" data-class-hidden="!take_over">
 						<span class="note">The world record plays up to a point, then you go on.</span>
 						<div class="run-compare">

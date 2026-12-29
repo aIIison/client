@@ -26,12 +26,13 @@ namespace p2sr::sandbox {
 		practice::takeover_actions_t takeover_actions( );
 
 		// the screen's actions: each says what the game would do.
-		bool edit_triggers( const char* map, bool challenge );
-		bool start_map( const char* map, bool challenge );
-		bool start_partner( const char* map );
-		void partner_run( const char* map, practice::partner_run_t& run );
-		void set_player_robot( robot_t robot );
-		void takeover_run( const char* map, bool partner, practice::takeover_run_t& run );
+		bool    edit_triggers( const char* map, bool challenge );
+		bool    start_map( const char* map, bool challenge );
+		bool    start_partner( const char* map );
+		void    partner_run( const char* map, practice::partner_run_t& run );
+		robot_t player_robot( ) const;
+		void    set_player_robot( robot_t robot );
+		void    takeover_run( const char* map, bool partner, practice::takeover_run_t& run );
 
 		Ui&                            m_ui;
 		Config                         m_config;

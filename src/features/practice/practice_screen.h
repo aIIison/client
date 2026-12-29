@@ -20,7 +20,8 @@
 
 // the Practice screen the main menu opens: every official single player map and coop course map by chapter
 // (data/game_maps.h), started in practice mode, in challenge mode or not as its switch says. It remembers the map last
-// started, the switch and the start choice. While it is closed no frame reaches it. Everything on the game thread.
+// started, the switch and the start choice. In a session with a recorded partner the pause menu opens it over the map.
+// While it is closed no frame reaches it. Everything on the game thread.
 namespace p2sr::practice {
 	// the longest chapter (single player chapter 8) has 11 maps.
 	inline constexpr std::size_t max_rows{ 16 };
@@ -43,7 +44,7 @@ namespace p2sr::practice {
 	// the run a recorded partner would play on a map, as the card
 	// shows it.
 	struct partner_run_t {
-		robot_t                        m_player;          // You play; the partner plays the other
+		robot_t                        m_player;          // You play, as chosen on the card; the partner plays the other
 		recorded_partner::demo_state_t m_demo;            // how far its demo got
 		std::int32_t                   m_ticks;           // the run's time; no_time while unknown
 		char                           m_runners[ 160 ];  // "a & b (WR)"; empty while unknown
@@ -64,11 +65,12 @@ namespace p2sr::practice {
 		bool ( *m_start_partner )( void* context, const char* map ){ };
 		bool ( *m_partner_offered )( void* context ){ };
 
-		// the partner's run on a map and the player's robot; null
-		// shows neither. asking may start its demo's download.
+		// the partner's run on a map beside a player with run's robot; null
+		// shows none. asking may start its demo's download.
 		void ( *m_partner_run )( void* context, const char* map, partner_run_t& run ){ };
 
-		// You play on the card: the partner plays the other robot.
+		// You play, as the client has it: the partner plays the other robot.
+		robot_t ( *m_player_robot )( void* context ){ };
 		void ( *m_set_player_robot )( void* context, robot_t robot ){ };
 
 		// moves when the partner's run or demo may have changed; null never.
@@ -83,6 +85,9 @@ namespace p2sr::practice {
 
 		// a start with a takeover; all null: none is offered.
 		takeover_actions_t m_takeover{ };
+
+		// the map the screen opened over is still paused; null: it opens over none.
+		bool ( *m_paused )( void* context ){ };
 	};
 
 	class PracticeScreen {
@@ -121,12 +126,20 @@ namespace p2sr::practice {
 			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
 
+		bool available( ) const noexcept {
+			return m_installed && m_enabled.load( std::memory_order_relaxed );
+		}
+
 		// opens at the last map started here, when there is one.
 		bool open( );
 
 		// opens at the map, an official one, else as open( ) does: where a
 		// session started here comes back to its chamber list.
 		bool open_at( const char* map );
+
+		// over the pause menu of a coop map with a recorded partner, at that map and with that partner chosen. what is
+		// chosen there counts once a chamber starts, and closing it changes nothing.
+		bool open_over_map( const char* map );
 
 		void close( );
 		bool showing( ) const noexcept {
@@ -215,6 +228,13 @@ namespace p2sr::practice {
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
 
+		bool show( const char* map, bool over_map );
+
+		// the card's choices, from the client and back to it.
+		void read_choices( );
+		void keep_choices( );
+		void choices_changed( );
+
 		// builds the rows and the card from the selection, and shows them.
 		void build( );
 		void build_choices( );
@@ -227,6 +247,9 @@ namespace p2sr::practice {
 
 		// its row; m_row_count when it isn't in the chapter shown.
 		std::size_t selected_row( ) const noexcept;
+
+		// the session of the map it is over goes on, so only the coop courses start there.
+		bool starts_here( std::size_t chapter ) const noexcept;
 
 		void toast( const char* text );
 
@@ -252,12 +275,14 @@ namespace p2sr::practice {
 		ui_model_t       m_model{ invalid_model };
 		std::atomic_bool m_enabled{ true };
 		bool             m_open{ };
+		bool             m_over_map{ };  // bound: it is over the pause menu, not at the main menu
 		bool             m_installed{ };
 
 		// what it remembers.
 		setting_id_t m_last_map{ invalid_setting };
 		setting_id_t m_challenge_setting{ invalid_setting };
 		setting_id_t m_with_partner_setting{ invalid_setting };
+		setting_id_t m_timing_setting{ invalid_setting };  // the partner's
 		bool         m_prefer_partner{ };  // the start choice the player made, kept while the partner can't be chosen
 
 		// bound values: the chapter tabs and the chapter's maps.
