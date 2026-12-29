@@ -439,6 +439,10 @@ namespace p2sr::os {
 		return post == key_post_t::press || PostMessageW( handle, WM_KEYUP, key, up );
 	}
 
+	// where the game puts its window is left alone here.
+	void keep_window_place( void* ) noexcept {
+	}
+
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept {
 		RECT rect{ };
 		if( !window || !GetClientRect( static_cast< HWND >( window ), &rect ) )

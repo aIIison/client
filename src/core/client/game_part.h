@@ -67,8 +67,8 @@ namespace p2sr {
 		// the game's client shuts down: what the client has on the device goes while the game still has it.
 		void leave_device( const client_shutdown_event_t& event );
 
-		// a window's vsync through the Vulkan layer, from mat_vsync every frame.
-		void follow_window_vsync( const frame_event_t& event );
+		// every frame: the window's place, and a window's vsync through the Vulkan layer, from mat_vsync.
+		void follow_window( const frame_event_t& event );
 
 		// the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows, which show once the game's device says which
 		// path it has.
@@ -111,7 +111,7 @@ namespace p2sr {
 		LatencyRows        m_latency_rows;
 		bool               m_latency_offered{ };
 		std::uint32_t      m_latency_frames{ };
-		const sdk::ConVar* m_mat_vsync{ };  // follow_window_vsync's, once the engine has it
+		const sdk::ConVar* m_mat_vsync{ };  // follow_window's, once the engine has it
 
 		// the display adjustments are mat_monitorgamma, mat_viewportscale and p2sr_intensity under Vulkan; their
 		// passes run from the render hook's Present.
