@@ -107,6 +107,7 @@ namespace p2sr {
 
 		// the performance fixes hand mat_queue_mode back and take their patches out; no other feature depends on
 		// them.
+		m_components->remove( stage_t::first_frame );
 		game( ).m_fixes.remove( );
 
 		// the plugin block's call goes back; the engine loads no more plugins by now.
@@ -198,7 +199,7 @@ namespace p2sr {
 		// the Demos screen deletes through Demos (removed above); a Delete after that just fails, since it needs
 		// Demos' worker.
 		demos( ).m_demos_screen.remove( );
-		menus( ).m_checklist.remove( );
+		m_components->remove( stage_t::menus );
 		menus( ).m_menu.remove( );
 		menus( ).m_player_card.remove( );
 
@@ -221,6 +222,7 @@ namespace p2sr {
 		game( ).m_engine.captions( ).listen( nullptr, nullptr );
 		hud( ).m_subtitles.remove( );
 		hud( ).m_subtitle_hud.remove( );
+		m_components->remove( stage_t::hud );
 		hud( ).m_hud.remove( );
 	}
 
@@ -237,7 +239,6 @@ namespace p2sr {
 		run( ).m_restart.remove( );
 		run( ).m_instant_restart.remove( );
 		tools( ).m_practice_tools.remove( );
-		game( ).m_engine.set_tick_listener( nullptr, nullptr );  // the button sticks'
 
 		// they hand the players' controls back before the bridge goes.
 		run( ).m_takeover.remove( );
@@ -249,11 +250,8 @@ namespace p2sr {
 		// the partner view's setting listener goes before the config does.
 		coop( ).m_remote_view.remove( );
 
-		// the route line reads the ghost.
-		run( ).m_route_line.remove( );
-
-		// the ghost reads the timer, so it goes before it; its queued writes land first.
-		run( ).m_ghost.remove( );
+		// they read the timer, so they go before it.
+		m_components->remove( stage_t::run );
 
 		// the coop link follows the timer; the bridge, removed first, no longer calls it.
 		coop( ).m_coop_link.remove( );

@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "board_maps.h"
+#include "run/ghost.h"
 #include "sample_coop_lobby.h"
 #include "boards/board_import.h"
 #include "clock.h"
@@ -255,8 +256,8 @@ namespace p2sr::sandbox {
 		if( !m_timer.install( timer_sources ) )
 			return false;
 
-		m_values[ static_cast< std::size_t >( feature_t::pb_ghost ) ]   = 1;
-		m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
+		m_values[ static_cast< std::size_t >( ghost::Ghost::which( ) ) ] = 1;
+		m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ]  = 1;
 
 		// boards without a leaderboard: their answers are set by hand.
 		boards::boards_sources_t board_sources{ };

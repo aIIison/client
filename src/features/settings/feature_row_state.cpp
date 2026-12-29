@@ -106,17 +106,17 @@ namespace p2sr::settings {
 
 	const char* feature_reason( feature_t which, const std::vector< std::string >& errors ) noexcept {
 		const auto index = static_cast< std::size_t >( which );
-		if( index >= feature_count )
+		if( index >= feature_count( ) )
 			return nullptr;
 
 		// what the feature itself said.
 		for( const std::string& error : errors ) {
-			if( const char* rest = after_prefix( error.c_str( ), feature_table[ index ].m_name ) )
+			if( const char* rest = after_prefix( error.c_str( ), feature_rows( )[ index ].m_name ) )
 				return rest;
 		}
 
 		// a whole group that didn't install says so once.
-		if( feature_table[ index ].m_group == feature_group_t::performance ) {
+		if( feature_rows( )[ index ].m_group == feature_group_t::performance ) {
 			for( const std::string& error : errors ) {
 				if( const char* rest = after_prefix( error.c_str( ), "performance fixes" ) )
 					return rest;
@@ -168,7 +168,7 @@ namespace p2sr::settings {
 				return owned.m_feature;
 		}
 
-		return feature_t::count;
+		return no_feature;
 	}
 
 	bool FeatureSettings::run_mode( ) const {
@@ -177,8 +177,8 @@ namespace p2sr::settings {
 
 	bool FeatureSettings::practice_locked( setting_id_t setting ) const {
 		const setting_info_t* info  = m_installed ? m_config->info( setting ) : nullptr;
-		const feature_t       owner = info ? owner_of( info->m_name ) : feature_t::count;
-		if( owner == feature_t::count )
+		const feature_t       owner = info ? owner_of( info->m_name ) : no_feature;
+		if( owner == no_feature )
 			return false;
 
 		return feature_info( owner ).m_run_status == run_status_t::practice_only && run_mode( );
@@ -186,7 +186,7 @@ namespace p2sr::settings {
 
 	const char* FeatureSettings::section_lock( feature_t which ) const noexcept {
 		const auto index = static_cast< std::size_t >( which );
-		return index < feature_count ? section_lock( m_ids[ index ] ) : nullptr;
+		return index < feature_count( ) ? section_lock( m_ids[ index ] ) : nullptr;
 	}
 
 	// -- a row's menu --
@@ -197,7 +197,7 @@ namespace p2sr::settings {
 
 		// a feature's row.
 		const feature_t which = feature_of( setting );
-		if( which != feature_t::count ) {
+		if( which != no_feature ) {
 			if( !conditional_row( which ) )
 				return 0;
 
@@ -242,7 +242,7 @@ namespace p2sr::settings {
 			return group_state( slot, note, size );
 
 		const feature_t which = feature_of( setting );
-		if( which == feature_t::count )
+		if( which == no_feature )
 			return plain_state( setting, note, size );
 
 		return feature_state( which, setting, note, size );
@@ -250,7 +250,7 @@ namespace p2sr::settings {
 
 	// the switch for all of them works while any of them does.
 	bool FeatureSettings::performance_state( char* note, std::size_t size ) const {
-		for( std::size_t index = 0; index < feature_count; ++index ) {
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			const auto which = static_cast< feature_t >( index );
 			if( performance_row( which ) && m_ids[ index ] != invalid_setting && available( which ) )
 				return false;
@@ -389,7 +389,7 @@ namespace p2sr::settings {
 
 	// what a feature that works still needs.
 	bool FeatureSettings::note_need( feature_t owner, char* note, std::size_t size ) const {
-		if( owner == feature_t::count || !m_sources.m_need )
+		if( owner == no_feature || !m_sources.m_need )
 			return false;
 
 		const char* need = m_sources.m_need( m_sources.m_context, owner );

@@ -14,12 +14,13 @@ in [style.md](style.md); the headers you may not change without asking are in
 - `EngineBridge` turns those hooks into **events** ("a map loaded", "a frame", "the challenge mode
   timer stopped") and a snapshot of the game, `game_state_t`. Features listen to events and read the
   snapshot. They never hook anything themselves.
-- `Client` (one object, `g_client`) owns every feature, in one **part** per area. It creates them in a
-  fixed order and passes each one what it needs.
+- `Client` (one object, `g_client`) owns every feature. A newer one is a class in a file of its own that
+  **adds itself** and says what it needs, from which the client works out the order (`src/core/component.h`). The older
+  ones sit in one **part** per area, which creates them in a fixed order and passes each one what it needs.
 - Screens and HUD elements are RML and RCSS files, close to HTML and CSS, drawn by RmlUi. The C++
   side gives them values under a name, the **data model**.
 
-Two words you will meet everywhere: a feature has an `install( )` and a `remove( )`, and gets a
+Two words you will meet everywhere: an older feature has an `install( )` and a `remove( )`, and gets a
 `sources_t`, a struct with the objects and callbacks it may use. A callback is a plain function
 pointer with a `void*` context, which is nearly always the `Client`.
 
@@ -342,27 +343,32 @@ Example: "Seconds behind your PB", `auto_restart_margin`.
    exactly one page. Test it in the feature's test file, here `tests/test_restart.cpp`, or in
    `tests/test_settings.cpp` for how the row shows.
 
-An on/off switch for a whole feature is a **feature row** instead. It also says whether the feature is
-allowed in Run mode. Append it to both lists in `src/core/feature_table.h`, give it a section and
-label in `src/features/settings/feature_settings.cpp`, and act on it in
-`Client::apply_enabled_state( )` (`src/core/client.cpp`).
+The on/off switch of a whole feature comes with the feature, see below.
+
+### A feature
+
+Example: the route line, which shows where the ghost's run goes next.
+
+1. The class, in the folder of its area: `src/features/run/route_line.h` and `src/features/run/route_line.cpp`, derived
+   from `Feature< RouteLine >`. Its constructor names its row in Settings, its default, its run rule and what it needs;
+   `install( )` starts it. That is all: no list, table or build file has to know it.
+2. Tests: `tests/test_route_line.cpp`, a file of its own that adds itself too.
+
+Whether it is fair in a run is recorded in `docs/verification.md`. One that isn't says `practice_only( )`.
 
 ### A HUD element
 
-Example: the viewsnap hint, a card with a few lines of text.
+Example: the speed.
 
-1. The document: `src/ui/screens/hud/viewsnap.rml`. Its `data-model` names the values it shows.
-2. The class: `src/features/viewsnaps/viewsnap_hud.h` and `src/features/viewsnaps/viewsnap_hud.cpp`.
-   `install( )` creates the model, binds the values and adds the element to the `HudRegistry`, which
-   gives it a place in the HUD editor. `show( )` changes the values and marks them dirty.
-3. The owner: a member in `src/core/client/hud_part.h`, `install( )` in `HudPart::install_hud( )`
-   (`src/core/client/hud_part.cpp`), `remove( )` in `src/core/client/client_shutdown.cpp`.
-4. The preview: `tools/ui_sandbox/sample_hud.cpp`, so it can be seen without the game.
-5. Tests: `tests/test_hud.cpp`.
+1. The document: `src/ui/screens/hud/speed.rml`. Its name and its `data-model` are the element's id.
+2. The class: `src/features/hud/hud_speed.h` and `src/features/hud/hud_speed.cpp`, derived from
+   `HudElement< SpeedElement >`. The constructor gives it a place, its options and its values; `update( )` works the
+   values out each frame. The HUD editor, the preview in `ui_sandbox --hud-editor every` and the test that lays out
+   every element have it from there.
+3. Tests, if it works something out: `tests/test_hud_options.cpp`.
 
-The built-in elements (timer, speed, inputs and so on) share the model of `src/features/hud/hud.cpp`.
-Each has a file of its own there, `hud_<element>.cpp`, and a row in `hud_elements.cpp`. Add one that
-way only if it needs their values.
+The other elements still share the model of `src/features/hud/hud.cpp`, each with a file of its own there and a row in
+`hud_elements.cpp`, or are a member of their area's part. They move to classes like this one.
 
 ### A console command
 
@@ -387,13 +393,10 @@ Example: `xinput_throttle`, which stops the game from looking for missing contro
 2. The place in the game: `XInputGetState` in `src/source_sdk/inputsystem/input_system.h`, with the
    signature for each system ([style.md](style.md), "The game's functions in one place"), and a note on
    how it was found, here in `docs/re/fixes.md`.
-3. The row: append it to `src/core/feature_table.h`, with a label in
-   `src/features/settings/feature_settings.cpp` if players may switch it.
-4. The owner: a member in `src/fixes/fixes.h`, then `install_fixes( )` and `remove_hooks( )` in
-   `src/fixes/fixes_install.cpp`, and `available( )`, `apply( )` and `describe( )` in
-   `src/fixes/fixes.cpp`. A row outside the performance group also goes into `fixes_row( )` in
-   `src/fixes/fixes.h`.
-5. Tests: `tests/test_fps_fixes.cpp`. Whether it is fair in a run is recorded in `docs/verification.md`.
+3. A new one is a `Feature` that goes in at the first frame, like `src/fixes/visuals/viewmodel_sway.cpp`: its row is in
+   its constructor, and nothing else has to know it. The older ones have their row in `src/core/feature_table.h` and
+   their owner in `src/fixes/fixes.h`, and move one by one.
+4. Tests: `tests/test_fps_fixes.cpp`. Whether it is fair in a run is recorded in `docs/verification.md`.
 
 ### A screen
 

@@ -1,5 +1,6 @@
 #include "config.h"
 #include "feature_table.h"
+#include "run/ghost.h"
 #include "screen_input.h"
 #include "settings/feature_settings.h"
 #include "settings/row_conditions.h"
@@ -286,7 +287,7 @@ namespace p2sr::tests {
 
 			// each tuning setting belongs to its feature.
 			passed = passed && FeatureSettings::owner_of( "practice_timescale" ) == feature_t::timescale &&
-			         FeatureSettings::owner_of( "plain_number" ) == feature_t::count;
+			         FeatureSettings::owner_of( "plain_number" ) == no_feature;
 			passed = passed && model.locked( timescale ) && model.locked( noclip ) && model.locked( wait ) &&
 			         !model.locked( plain );
 			passed = passed && !model.step( timescale, 1.0 ) && config.decimal( timescale ) == 0.5 && !model.toggle( noclip ) &&
@@ -344,8 +345,8 @@ namespace p2sr::tests {
 
 			// what a row offers to bind, and toggling it.
 			passed = passed && ( model.offers( ghost ) & row_offer::toggle_bind ) && model.toggle( ghost ) &&
-			         client.value( feature_t::pb_ghost ) == 1 && model.toggle( ghost ) &&
-			         client.value( feature_t::pb_ghost ) == 0;
+			         client.value( ghost::Ghost::which( ) ) == 1 && model.toggle( ghost ) &&
+			         client.value( ghost::Ghost::which( ) ) == 0;
 			passed = passed && !model.toggle( funnel ) && config.toggle( funnel );
 			passed = passed && model.offers( rate ) == ( row_offer::places | row_offer::value_bind ) &&
 			         model.offers( plain ) == ( row_offer::places | row_offer::toggle_bind | row_offer::hold_binds ) &&
@@ -448,7 +449,7 @@ namespace p2sr::tests {
 			const auto menu   = rows.set_context( possible_conditions( { } ), "" );
 			const auto wakeup = rows.set_context( in_level( false, false, false, false, false ), "sp_a1_wakeup" );
 			passed            = passed && rows.section_places_held( ) && menu.empty( ) && wakeup.size( ) == 1 &&
-			         wakeup[ 0 ].m_setting == ghost && client.value( feature_t::pb_ghost ) == 1 &&
+			         wakeup[ 0 ].m_setting == ghost && client.value( ghost::Ghost::which( ) ) == 1 &&
 			         config.integer( size ) == 6 && rows.acting( size ) == 6.0 && !rows.holding_here( size ) &&
 			         client.value( feature_t::crosshair_pixels ) == 48 && rows.acting( scale ) == 48.0 &&
 			         rows.holding_here( scale ) && rows.holding_here( scale )->m_value == 48.0;
@@ -492,9 +493,9 @@ namespace p2sr::tests {
 			const auto      ghost  = config.find( "feature_pb_ghost" );
 			passed                 = passed && rows.places( ghost ).size( ) == 1 &&
 			         rows.places( ghost )[ 0 ].m_place.m_maps == std::vector< std::string >{ "sp_a1_intro3" } &&
-			         client.value( feature_t::pb_ghost ) == 0;
+			         client.value( ghost::Ghost::which( ) ) == 0;
 			rows.set_context( in_level( false, false, false, false, true ), "sp_a1_intro3" );
-			passed = passed && client.value( feature_t::pb_ghost ) == 1;
+			passed = passed && client.value( ghost::Ghost::which( ) ) == 1;
 			rows.remove( );
 
 			return passed;

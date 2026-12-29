@@ -77,16 +77,16 @@ namespace p2sr::preflight {
 		void add_fixes( const setup_t& setup, LineWriter& writer ) {
 			const std::size_t before = writer.count( );
 
-			for( std::size_t index = 0; index < feature_count; ++index ) {
+			for( std::size_t index = 0; index < feature_count( ); ++index ) {
 				const auto which = static_cast< feature_t >( index );
 
-				if( feature_table[ index ].m_run_status != run_status_t::pending_approval )
+				if( feature_rows( )[ index ].m_run_status != run_status_t::pending_approval )
 					continue;
 
 				if( !feature_active( which, setup.m_values[ index ], setup.m_available[ index ], setup.m_mode ) )
 					continue;
 
-				line_t* line = writer.add( fix_t::feature_off, false, feature_table[ index ].m_name,
+				line_t* line = writer.add( fix_t::feature_off, false, feature_rows( )[ index ].m_name,
 				                           "Verifiers haven't approved it yet. Times still count.", "Turn off" );
 				if( line )
 					line->m_feature = static_cast< std::int32_t >( index );

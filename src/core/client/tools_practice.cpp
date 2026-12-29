@@ -29,26 +29,6 @@ namespace p2sr {
 		m_client->require( installed, "practice tools unavailable: their key settings or listeners couldn't be added" );
 	}
 
-	void ToolsPart::install_button_stick( ) {
-		practice::button_stick_sources_t sources{ };
-		sources.m_context = m_client;
-
-		// who plays.
-		sources.m_active    = tools_part_callback< &ToolsPart::button_sticks >;
-		sources.m_partner   = engine_callback< &EngineBridge::coop_partner >;
-		sources.m_recorded  = coop_callback< &CoopPart::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
-		sources.m_run_plays = run_callback< &RunPart::m_takeover, &takeover::Takeover::plays >;
-
-		// the floor buttons.
-		sources.m_button = engine_callback< &EngineBridge::floor_button >;
-		sources.m_tap    = engine_callback< &EngineBridge::tap_floor_button >;
-
-		m_button_stick.install( sources );
-		m_client->game( ).m_engine.set_tick_listener(
-		    tools_part_callback< &ToolsPart::m_button_stick, &practice::ButtonStick::on_tick >, m_client );
-		m_client->require( feature_t::button_stick, true, "" );
-	}
-
 	practice::practice_sources_t ToolsPart::practice_sources( ) {
 		practice::practice_sources_t sources{ };
 		sources.m_context = m_client;
@@ -79,7 +59,7 @@ namespace p2sr {
 		sources.m_instant_problem = tools_part_callback< &ToolsPart::instant_problem >;
 		sources.m_timer           = &m_client->run( ).m_timer;
 		sources.m_triggers        = &m_triggers;
-		sources.m_route_line      = &m_client->run( ).m_route_line;
+		sources.m_route_line      = &m_client->get< route_line::RouteLine >( );
 
 		// a coop guest's bookmarks: only its host's server can move a player.
 		sources.m_host_problem   = tools_part_callback< &ToolsPart::host_problem >;
@@ -135,10 +115,6 @@ namespace p2sr {
 	// switched on and working, whatever the mode.
 	bool ToolsPart::row_on( feature_t row ) const {
 		return m_client->feature( row ) != 0 && m_client->feature_available( row );
-	}
-
-	bool ToolsPart::button_sticks( ) const {
-		return m_client->feature_active( feature_t::button_stick );
 	}
 
 	// -- instant savestates --

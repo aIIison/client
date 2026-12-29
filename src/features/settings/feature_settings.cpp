@@ -20,11 +20,11 @@ namespace p2sr::settings {
 	namespace {
 		// what the config keeps a pointer to for as long as it lives, so it is static: the setting names
 		// ("feature_<row>") and the descriptions (the row's own, or its help as a sentence).
-		char g_setting_names[ feature_count ][ 48 ]{ };
-		char g_descriptions[ feature_count ][ 256 ]{ };
+		char g_setting_names[ max_features ][ 48 ]{ };
+		char g_descriptions[ max_features ][ 256 ]{ };
 
 		void fill_texts( std::size_t index, const char* description ) noexcept {
-			const feature_info_t& row = feature_table[ index ];
+			const feature_info_t& row = feature_rows( )[ index ];
 			std::snprintf( g_setting_names[ index ], sizeof( g_setting_names[ index ] ), "feature_%s", row.m_name );
 
 			char( &text )[ 256 ] = g_descriptions[ index ];
@@ -41,11 +41,11 @@ namespace p2sr::settings {
 
 	int effective_value( feature_t which, int value, const exception_t* place, hold_t hold ) noexcept {
 		const auto index = static_cast< std::size_t >( which );
-		if( index >= feature_count )
+		if( index >= feature_count( ) )
 			return value;
 
 		// a hold comes first, then the exception that holds, then the row's own value.
-		const feature_info_t& row = feature_table[ index ];
+		const feature_info_t& row = feature_rows( )[ index ];
 		if( hold == hold_t::on )
 			return row.m_maximum;
 
@@ -148,7 +148,7 @@ namespace p2sr::settings {
 
 		// a row for every feature a player switches.
 		bool added{ true };
-		for( const row_label_t& label : row_labels ) {
+		for( const row_label_t& label : row_labels( ) ) {
 			added = add_leading_rows( label ) && added;
 			added = add_feature_row( label ) && added;
 		}
@@ -202,7 +202,7 @@ namespace p2sr::settings {
 	// a feature's own row, with its saved value to the client. false when the config refused it.
 	bool FeatureSettings::add_feature_row( const row_label_t& label ) {
 		const auto            index  = static_cast< std::size_t >( label.m_feature );
-		const feature_info_t& row    = feature_table[ index ];
+		const feature_info_t& row    = feature_rows( )[ index ];
 		const bool            toggle = row.m_maximum <= 1;
 		fill_texts( index, label.m_description );
 
@@ -277,14 +277,14 @@ namespace p2sr::settings {
 
 	feature_t FeatureSettings::feature_of( setting_id_t setting ) const noexcept {
 		if( setting == invalid_setting )
-			return feature_t::count;
+			return no_feature;
 
 		const auto found = std::find( m_ids.begin( ), m_ids.end( ), setting );
-		return static_cast< feature_t >( found - m_ids.begin( ) );
+		return found == m_ids.end( ) ? no_feature : static_cast< feature_t >( found - m_ids.begin( ) );
 	}
 
 	int FeatureSettings::value( std::size_t index ) const noexcept {
-		if( feature_table[ index ].m_maximum <= 1 )
+		if( feature_rows( )[ index ].m_maximum <= 1 )
 			return m_config->toggle( m_ids[ index ] ) ? 1 : 0;
 
 		return m_config->integer( m_ids[ index ] );
@@ -315,7 +315,7 @@ namespace p2sr::settings {
 			return 0.0;
 
 		const feature_t which = feature_of( setting );
-		if( which != feature_t::count )
+		if( which != no_feature )
 			return effective( static_cast< std::size_t >( which ) );
 
 		switch( info->m_type ) {
@@ -340,7 +340,7 @@ namespace p2sr::settings {
 			return false;
 
 		const feature_t which = feature_of( setting );
-		if( which == feature_t::count ) {
+		if( which == no_feature ) {
 			const auto same = [ setting ]( const plain_hold_t& held ) { return held.m_setting == setting; };
 			const auto rest = std::remove_if( m_plain_holds.begin( ), m_plain_holds.end( ), same );
 			m_plain_holds.erase( rest, m_plain_holds.end( ) );
@@ -361,7 +361,7 @@ namespace p2sr::settings {
 
 	void FeatureSettings::release_holds( ) {
 		// the features' rows, then the others.
-		for( std::size_t index = 0; index < feature_count; ++index ) {
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			if( m_holds[ index ] == hold_t::none )
 				continue;
 
@@ -383,7 +383,7 @@ namespace p2sr::settings {
 
 		// on while any performance row is.
 		bool on{ };
-		for( std::size_t index = 0; index < feature_count; ++index ) {
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			const auto which = static_cast< feature_t >( index );
 			on               = on || ( performance_row( which ) && switched_on( which ) );
 		}
@@ -429,7 +429,7 @@ namespace p2sr::settings {
 
 	bool FeatureSettings::set( feature_t which, int value ) {
 		const auto index = static_cast< std::size_t >( which );
-		if( !m_installed || index >= feature_count || m_ids[ index ] == invalid_setting )
+		if( !m_installed || index >= feature_count( ) || m_ids[ index ] == invalid_setting )
 			return false;
 
 		// off is the row's minimum.
@@ -454,7 +454,7 @@ namespace p2sr::settings {
 		if( m_session && m_session->session( setting ) )
 			return m_session->set( setting, value );
 
-		if( feature_table[ index ].m_maximum <= 1 )
+		if( feature_rows( )[ index ].m_maximum <= 1 )
 			return m_config->set_toggle( setting, value != 0 );
 
 		return m_config->set_integer( setting, value );
@@ -481,7 +481,7 @@ namespace p2sr::settings {
 
 		// a feature's own row; the switches over it follow.
 		const feature_t which = feature_of( setting );
-		if( which == feature_t::count )
+		if( which == no_feature )
 			return;
 
 		apply( static_cast< std::size_t >( which ), true );

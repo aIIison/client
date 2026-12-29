@@ -3,6 +3,7 @@
 #include "boards/playback.h"
 #include "console.h"
 #include "game_part.h"
+#include "hud/hud_speed.h"
 #include "text.h"
 
 #include <cstddef>
@@ -216,7 +217,8 @@ namespace p2sr {
 			console_print(
 			    "[p2sr] hud values: shown %d, time %s, delta %s, vs %s %s, speed %d, keys %s; performance fps %s, input "
 			    "to %s %s ms, 1%% high %s ms, render %s ms; position %s %s %s\n",
-			    hud.visible( ) ? 1 : 0, hud.time_text( ), delta, comparison, hud.comparison_time_text( ), hud.speed( ),
+			    hud.visible( ) ? 1 : 0, hud.time_text( ), delta, comparison, hud.comparison_time_text( ),
+			    static_cast< int >( hud::speed_of( hud.velocity( ) ).m_total ),
 			    keys,
 			    performance.text( hud::perf_value_t::fps ), performance.row( ).m_to_screen ? "screen" : "present",
 			    performance.text( hud::perf_value_t::delay ), performance.text( hud::perf_value_t::delay_high ), render,

@@ -1,6 +1,12 @@
 #include "run/route_line.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
+#include "client/game_part.h"
+#include "game_state.h"
+#include "run/ghost.h"
+#include "text.h"
 #include "vector_maths.h"
 
 #include <algorithm>
@@ -149,8 +155,46 @@ namespace p2sr::route_line {
 
 	// -- the feature --
 
+	RouteLine::RouteLine( )
+	    : Feature{ "route_line", "draw a line in the world where the run your splits compare against goes next" } {
+		row( "Practice", "Route line",
+		     "In challenge mode, a soft line shows where the run you compare against goes next." );
+		off_by_default( );
+		practice_only( );
+
+		needs< ghost::Ghost >( );  // it has the run
+	}
+
 	RouteLine::~RouteLine( ) {
 		remove( );
+	}
+
+	void RouteLine::install( ) {
+		WorldDraw* const draw = client( ).game( ).m_screen_lines ? &game( ).world_draw( ) : nullptr;
+
+		if( !install( events( ), get< ghost::Ghost >( ), draw ) )
+			fail( "there is no room for its listeners" );
+	}
+
+	// while its row is on, the ghost keeps its run in Run mode too: a PB set there leads through practice.
+	void RouteLine::follow( ) {
+		get< ghost::Ghost >( ).set_needed( value( ) != 0 );
+	}
+
+	const char* RouteLine::waits_for( ) const {
+		const game_state_t& state = client( ).game_state( );
+
+		return state.m_map[ 0 ] && !state.m_challenge_mode ? "The route line needs challenge mode" : nullptr;
+	}
+
+	std::string RouteLine::status( ) const {
+		char text[ 240 ];
+		copy_text( text, value( ) != 0 ? "0 shapes: off in Run mode" : "0 shapes: off" );
+
+		if( on( ) )
+			status( text, sizeof( text ) );
+
+		return std::string{ "route line: " } + text;
 	}
 
 	bool RouteLine::install( Events& events, const ghost::Ghost& ghost, WorldDraw* draw ) {
@@ -246,7 +290,7 @@ namespace p2sr::route_line {
 
 	void RouteLine::on_frame( const frame_event_t& event ) {
 		// switched off: this branch is the whole cost, after one frame that takes a showing line away.
-		if( !m_enabled.load( std::memory_order_relaxed ) ) {
+		if( !on( ) ) {
 			if( m_shapes > 0 )
 				hide( );
 

@@ -152,8 +152,8 @@ namespace p2sr::tests {
 			feature_values_t      values{ };
 			std::size_t           rows{ };
 
-			for( std::size_t index = 0; index < feature_count; ++index ) {
-				if( feature_table[ index ].m_run_status != run_status_t::practice_only )
+			for( std::size_t index = 0; index < feature_count( ); ++index ) {
+				if( feature_rows( )[ index ].m_run_status != run_status_t::practice_only )
 					continue;
 
 				// off in run mode, on in practice.

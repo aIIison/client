@@ -122,6 +122,13 @@ namespace p2sr::hud {
 		m_holding   = false;
 	}
 
+	std::size_t HudRegistry::find( const char* id ) const noexcept {
+		const auto found = std::find_if( m_elements.begin( ), m_elements.end( ),
+		                                 [ id ]( const entry_t& entry ) { return entry.m_element.m_id == id; } );
+
+		return static_cast< std::size_t >( found - m_elements.begin( ) );
+	}
+
 	bool HudRegistry::add( const hud_element_t& element, const layout_t* old_default ) {
 		// can it be added at all?
 		if( !m_ui || !valid_identifier( element.m_id, 1, 32 ) || element.m_document.empty( ) )

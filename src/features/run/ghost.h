@@ -2,6 +2,7 @@
 
 #include "demo_files/demo_positions.h"
 #include "events.h"
+#include "feature.h"
 #include "game_state.h"
 #include "world/player_model.h"
 #include "robot.h"
@@ -217,23 +218,19 @@ namespace p2sr::ghost {
 		void* m_context{ };
 	};
 
-	class Ghost {
+	// off: nothing is drawn, and unless the route line needs the run, nothing recorded or loaded: one branch per frame.
+	class Ghost : public Feature< Ghost > {
 	public:
-		Ghost( ) = default;
-		~Ghost( );
-		Ghost( const Ghost& )            = delete;
-		Ghost& operator=( const Ghost& ) = delete;
+		Ghost( );
+		~Ghost( ) override;
+
+		void        install( ) override;
+		void        remove( ) override;
+		std::string status( ) const override;
 
 		// allocates both buffers, starts the file worker and listens to the
 		// events. false when any of that failed.
 		bool install( const ghost_sources_t& sources );
-		void remove( );
-
-		// off: nothing is drawn, and unless the route line needs the run, nothing recorded or loaded: one branch per
-		// frame.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
 
 		// the route line follows the same run: it is recorded and loaded with the ghost off too.
 		void set_needed( bool needed ) noexcept {
@@ -359,10 +356,9 @@ namespace p2sr::ghost {
 		void set_robot( robot_t robot );
 
 		bool active( ) const noexcept {
-			return m_enabled.load( std::memory_order_relaxed ) || m_needed.load( std::memory_order_relaxed );
+			return on( ) || m_needed.load( std::memory_order_relaxed );
 		}
 
-		std::atomic_bool m_enabled{ };
 		std::atomic_bool m_needed{ };  // by the route line
 		ghost_sources_t  m_sources{ };
 		std::string      m_user_data;

@@ -48,7 +48,6 @@
 #include "visuals/stock_crosshair_dots.h"
 #include "visuals/viewmodel_restore.h"
 #include "visuals/viewmodel_shadow.h"
-#include "visuals/viewmodel_sway.h"
 
 #include <cstddef>
 #include <memory>
@@ -59,7 +58,7 @@ namespace p2sr {
 
 	// a row of the performance group, which p2sr_performance switches.
 	inline bool performance_row( std::size_t index ) noexcept {
-		return feature_table[ index ].m_group == feature_group_t::performance;
+		return feature_rows( )[ index ].m_group == feature_group_t::performance;
 	}
 
 	// a row Fixes::apply reads: every performance row, and the fixes that aren't about performance, which
@@ -72,7 +71,6 @@ namespace p2sr {
 		case feature_t::hide_sar_chat:
 		case feature_t::ugc_download_guard:
 		case feature_t::stock_cm_timer:
-		case feature_t::no_weapon_sway:
 		case feature_t::no_viewmodel_shadow:
 		case feature_t::fix_viewmodel:
 		case feature_t::send_heavy_entities:
@@ -355,7 +353,6 @@ namespace p2sr {
 		StockCmTimer m_stock_cm_timer;
 
 		// the portal gun's sway, its shadows and its missing view model.
-		ViewmodelSway    m_viewmodel_sway;
 		ViewmodelShadow  m_viewmodel_shadow;
 		ViewmodelRestore m_viewmodel_restore;
 

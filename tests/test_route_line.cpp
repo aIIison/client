@@ -329,7 +329,7 @@ namespace p2sr::tests {
 			// the line and an attempt start, at the run's start.
 			void start( ) {
 				m_ghost.set_needed( true );
-				m_line.set_enabled( true );
+				m_line.switch_to( true );
 				m_events.dispatch( cm_timer_start_event_t{ m_state.m_tick } );
 			}
 
@@ -384,7 +384,7 @@ namespace p2sr::tests {
 			rig.m_state.m_demo_playback = false;
 			const bool back             = rig.frames( 5 ) > 0;
 
-			rig.m_line.set_enabled( false );
+			rig.m_line.switch_to( false );
 			return shows && outside && demo && back && rig.frames( 1 ) == 0;
 		}
 

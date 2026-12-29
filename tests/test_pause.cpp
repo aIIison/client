@@ -5,6 +5,7 @@
 #include "menus/pause_screen.h"
 #include "pause_takeover.h"
 #include "config.h"
+#include "run/ghost.h"
 #include "settings/session_panel.h"
 #include "settings/settings_screen.h"
 #include "screen_input.h"
@@ -252,12 +253,12 @@ namespace p2sr::tests {
 		}
 
 		int feature_answer( void* context, feature_t which, bool& available ) {
-			available = which == feature_t::pb_ghost;
+			available = which == ghost::Ghost::which( );
 			return available ? static_cast< const log_t* >( context )->m_ghost : 0;
 		}
 
 		bool set_feature_action( void* context, feature_t which, int value ) {
-			if( which != feature_t::pb_ghost )
+			if( which != ghost::Ghost::which( ) )
 				return false;
 
 			static_cast< log_t* >( context )->m_ghost = value;

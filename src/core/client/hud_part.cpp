@@ -5,6 +5,7 @@
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
+#include "menus/screen.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
 #include "run_part.h"
@@ -226,10 +227,9 @@ namespace p2sr {
 	}
 
 	void HudPart::close_covering_screens( ) {
-		Ui&                       ui        = m_client->ui( );
-		pause::PauseScreen&       pause     = m_client->menus( ).m_pause;
-		menu::RunnerChecklist&    checklist = m_client->menus( ).m_checklist;
-		settings::SettingsScreen& settings  = m_client->settings( ).m_settings;
+		Ui&                       ui       = m_client->ui( );
+		pause::PauseScreen&       pause    = m_client->menus( ).m_pause;
+		settings::SettingsScreen& settings = m_client->settings( ).m_settings;
 
 		// only the main menu's document: the menu stays open for itself, or its frame check would
 		// open it again at once.
@@ -244,9 +244,10 @@ namespace p2sr {
 		if( m_reopen_pause )
 			pause.close( );
 
-		// the runner checklist.
-		m_reopen_checklist = checklist.showing( );
-		checklist.close( );
+		for( Component* const component : m_client->components( ).in_order( ) ) {
+			if( ScreenBase* const screen = component->as_screen( ) )
+				screen->step_aside( );
+		}
 
 		// Settings.
 		m_reopen_settings = ui.showing( settings::SettingsScreen::screen_id );
@@ -271,16 +272,15 @@ namespace p2sr {
 		if( m_reopen_settings )
 			m_client->settings( ).m_settings.open( );
 
-		// the runner checklist, over them and where it was.
-		menu::RunnerChecklist& checklist = m_client->menus( ).m_checklist;
+		// the screens over them.
+		for( Component* const component : m_client->components( ).in_order( ) ) {
+			if( ScreenBase* const screen = component->as_screen( ) )
+				screen->come_back( );
+		}
 
-		if( m_reopen_checklist )
-			checklist.open( checklist.picked( ) );
-
-		m_reopen_menu      = false;
-		m_reopen_pause     = false;
-		m_reopen_settings  = false;
-		m_reopen_checklist = false;
+		m_reopen_menu     = false;
+		m_reopen_pause    = false;
+		m_reopen_settings = false;
 	}
 
 	// -- the custom crosshair --

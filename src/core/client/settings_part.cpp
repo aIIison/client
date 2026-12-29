@@ -161,11 +161,10 @@ namespace p2sr {
 		return settings::feature_reason( which, m_client->errors( ) );
 	}
 
-	// the route line in a map outside challenge mode, and savestates in a start without instant savestates.
+	// savestates in a start without instant savestates; a feature of its own says what it waits for.
 	const char* SettingsPart::row_need( feature_t which ) const {
-		const game_state_t& state = m_client->game_state( );
-		if( which == feature_t::route_line && state.m_map[ 0 ] && !state.m_challenge_mode )
-			return "The route line needs challenge mode";
+		if( const FeatureBase* const feature = m_client->components( ).feature( which ) )
+			return feature->waits_for( );
 
 		if( which != feature_t::savestates || !m_client->loading( ).savestates_need( ) )
 			return nullptr;

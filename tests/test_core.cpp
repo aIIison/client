@@ -188,11 +188,9 @@ namespace p2sr::tests {
 
 		// every row has a unique name, help text, and a default within range.
 		bool test_feature_table( ) {
-			static_assert( std::size( feature_table ) == feature_count );
-
 			// every row is named, described and in range.
-			for( std::size_t index = 0; index < feature_count; ++index ) {
-				const feature_info_t& info = feature_table[ index ];
+			for( std::size_t index = 0; index < feature_count( ); ++index ) {
+				const feature_info_t& info = feature_rows( )[ index ];
 				if( !info.m_name || !info.m_name[ 0 ] || !info.m_help || !info.m_help[ 0 ] )
 					return false;
 
@@ -200,7 +198,7 @@ namespace p2sr::tests {
 					return false;
 
 				for( std::size_t other = 0; other < index; ++other )
-					if( std::strcmp( feature_table[ other ].m_name, info.m_name ) == 0 )
+					if( std::strcmp( feature_rows( )[ other ].m_name, info.m_name ) == 0 )
 						return false;
 
 				// verifiers approved the first performance fixes; the ones added since are allowed with the client's
@@ -293,10 +291,10 @@ namespace p2sr::tests {
 			// every other row keeps its whole range in Run mode.
 			bool others = true;
 
-			for( std::size_t index = 0; index < feature_count; ++index ) {
+			for( std::size_t index = 0; index < feature_count( ); ++index ) {
 				const auto which = static_cast< feature_t >( index );
 				if( which != feature_t::shadow_depth_fps && which != feature_t::partner_view_fps &&
-				    feature_table[ index ].m_run_minimum != 0 )
+				    feature_rows( )[ index ].m_run_minimum != 0 )
 					others = false;
 			}
 

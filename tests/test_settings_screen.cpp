@@ -1,5 +1,6 @@
 #include "config.h"
 #include "config_file.h"
+#include "run/ghost.h"
 #include "settings/about_rows.h"
 #include "settings/feature_settings.h"
 #include "hud/hud.h"
@@ -294,8 +295,8 @@ namespace p2sr::tests {
 			return fov && std::strcmp( fov, "the reset wasn't found" ) == 0 && hud &&
 			       std::strcmp( hud, "the UI can't draw" ) == 0 && performance &&
 			       std::strcmp( performance, "no signatures for this OS yet" ) == 0 &&
-			       !settings::feature_reason( feature_t::pb_ghost, errors ) &&
-			       !settings::feature_reason( feature_t::count, errors );
+			       !settings::feature_reason( ghost::Ghost::which( ), errors ) &&
+			       !settings::feature_reason( no_feature, errors );
 		}
 
 		// the client behind the feature rows: its values, its mode and what it was told to apply.
@@ -330,11 +331,11 @@ namespace p2sr::tests {
 			static void set_performance( void* context, bool on ) {
 				feature_client_t& self = *static_cast< feature_client_t* >( context );
 
-				for( std::size_t index = 0; index < feature_count; ++index ) {
-					if( feature_table[ index ].m_group != feature_group_t::performance )
+				for( std::size_t index = 0; index < feature_count( ); ++index ) {
+					if( feature_rows( )[ index ].m_group != feature_group_t::performance )
 						continue;
 
-					self.m_values[ index ] = on ? feature_table[ index ].m_default : 0;
+					self.m_values[ index ] = on ? feature_rows( )[ index ].m_default : 0;
 					self.m_rows.set( static_cast< feature_t >( index ), self.m_values[ index ] );
 				}
 			}
@@ -359,7 +360,7 @@ namespace p2sr::tests {
 			// downside. every saved value went to the client.
 			std::size_t listed = 0;
 
-			for( std::size_t index = 0; index < feature_count; ++index )
+			for( std::size_t index = 0; index < feature_count( ); ++index )
 				listed += settings::FeatureSettings::listed( static_cast< feature_t >( index ) ) ? 1 : 0;
 
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
@@ -368,7 +369,7 @@ namespace p2sr::tests {
 			bool passed = ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting &&
 			              config.find( "feature_settings_screen" ) == invalid_setting &&
 			              config.find( "feature_pause_menu" ) == invalid_setting &&
-			              client.m_applied == static_cast< int >( listed ) && listed == feature_count - 30;
+			              client.m_applied == static_cast< int >( listed ) && listed == feature_count( ) - 30;
 			const setting_info_t* rate_info = config.info( rate );
 
 			passed = passed && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 &&
@@ -418,13 +419,13 @@ namespace p2sr::tests {
 			// the player's edit, through the settings list.
 			model.reveal( ghost );
 			if( !( model.toggle( ghost ) &&
-			       client.m_values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] == 1 ) )
+			       client.m_values[ static_cast< std::size_t >( ghost::Ghost::which( ) ) ] == 1 ) )
 				return false;
 
 			// p2sr_feature: the setting follows, nothing is applied again.
 			const int applied = client.m_applied;
 
-			if( !( rows.set( feature_t::pb_ghost, 0 ) && !config.toggle( ghost ) && client.m_applied == applied &&
+			if( !( rows.set( ghost::Ghost::which( ), 0 ) && !config.toggle( ghost ) && client.m_applied == applied &&
 			       !rows.set( feature_t::main_menu, 0 ) ) )
 				return false;
 
@@ -552,7 +553,7 @@ namespace p2sr::tests {
 			       !other_note[ 0 ] && !model.toggle( crosshair ) && !model.set_value( arm_id, "9" ) &&
 			       config.integer( arm_id ) == 6 && rows.section_lock( feature_t::custom_crosshair ) == note &&
 			       rows.section_lock( feature_t::crosshair_pixels ) == note &&
-			       !rows.section_lock( feature_t::pb_ghost ) && !rows.hold( crosshair, settings::hold_t::on ) &&
+			       !rows.section_lock( ghost::Ghost::which( ) ) && !rows.hold( crosshair, settings::hold_t::on ) &&
 			       model.toggle( ghost ) ) )
 				return false;
 
@@ -607,9 +608,9 @@ namespace p2sr::tests {
 			static void set_performance( void* context, bool on ) {
 				queue_client_t& self = *static_cast< queue_client_t* >( context );
 
-				for( std::size_t index = 0; index < feature_count; ++index ) {
-					if( feature_table[ index ].m_group == feature_group_t::performance )
-						self.m_rows.set( static_cast< feature_t >( index ), on ? feature_table[ index ].m_default : 0 );
+				for( std::size_t index = 0; index < feature_count( ); ++index ) {
+					if( feature_rows( )[ index ].m_group == feature_group_t::performance )
+						self.m_rows.set( static_cast< feature_t >( index ), on ? feature_rows( )[ index ].m_default : 0 );
 				}
 			}
 

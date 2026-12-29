@@ -1,6 +1,7 @@
 #include "client.h"
 #include "config.h"
 #include "feature_table.h"
+#include "run/ghost.h"
 #include "screen_input.h"
 #include "settings/feature_settings.h"
 #include "settings/row_conditions.h"
@@ -211,12 +212,12 @@ namespace p2sr::tests {
 				return false;
 
 			// the chamber panel's switch: the panel shows it, and it is saved.
-			if( !( rows.set( feature_t::pb_ghost, 1 ) && panel.stored( ghost ) == 1.0 &&
+			if( !( rows.set( ghost::Ghost::which( ), 1 ) && panel.stored( ghost ) == 1.0 &&
 			       config.saved( ghost ) == 1.0 ) )
 				return false;
 
 			// the panel's switch: the feature (what the chamber panel reads) follows, saved.
-			if( !( panel.toggle( ghost ) && client.value( feature_t::pb_ghost ) == 0 &&
+			if( !( panel.toggle( ghost ) && client.value( ghost::Ghost::which( ) ) == 0 &&
 			       config.saved( ghost ) == 0.0 ) )
 				return false;
 
@@ -436,7 +437,7 @@ namespace p2sr::tests {
 
 			panel.key( ui_key::enter );
 			if( !( config.toggle( ghost ) != before && config.saved( ghost ) == ( before ? 0.0 : 1.0 ) &&
-			       rig.m_client.value( feature_t::pb_ghost ) == ( before ? 0 : 1 ) ) )
+			       rig.m_client.value( ghost::Ghost::which( ) ) == ( before ? 0 : 1 ) ) )
 				return false;
 
 			panel.key( ui_key::down );

@@ -94,7 +94,7 @@ namespace p2sr::tests {
 			bool unheld = false;
 
 			for( const kept_option_t& option : kept_options )
-				unheld = unheld || ( option.m_option == &remembered_fps_max && option.m_hold == feature_t::count );
+				unheld = unheld || ( option.m_option == &remembered_fps_max && option.m_hold == no_feature );
 
 			if( !( cap && unheld ) )
 				std::printf( "  cap=%d unheld=%d\n", cap, unheld );
@@ -190,7 +190,7 @@ namespace p2sr::tests {
 
 			for( const kept_option_t& option : kept_options ) {
 				if( ( option.m_option == &remembered_portal_pvs || option.m_option == &remembered_save_screenshot ) &&
-				    option.m_hold == feature_t::count )
+				    option.m_hold == no_feature )
 					++held;
 			}
 
@@ -661,8 +661,8 @@ namespace p2sr::tests {
 			feature_flags_t  available{ };
 
 			// every feature at its default and available,
-			for( std::size_t index = 0; index < feature_count; ++index ) {
-				values[ index ]    = feature_table[ index ].m_default;
+			for( std::size_t index = 0; index < feature_count( ); ++index ) {
+				values[ index ]    = feature_rows( )[ index ].m_default;
 				available[ index ] = true;
 			}
 

@@ -249,7 +249,7 @@ namespace p2sr::preflight {
 			return actions.m_set_variable && actions.m_set_variable( actions.m_context, name, line.m_value );
 		}
 
-		const feature_t feature = line.m_feature >= 0 ? static_cast< feature_t >( line.m_feature ) : feature_t::count;
+		const feature_t feature = line.m_feature >= 0 ? static_cast< feature_t >( line.m_feature ) : no_feature;
 		return actions.m_fix && actions.m_fix( actions.m_context, fix, feature );
 	}
 

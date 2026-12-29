@@ -7,6 +7,7 @@
 #include "elements/keep_in_view.h"
 
 #include "ui_test_support.h"
+#include "hud_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 #include "ui.h"
@@ -36,14 +37,14 @@ namespace p2sr::tests {
 				return read_text( fixture_path( file ) ).find( text ) != std::string::npos;
 			};
 
-			return holds( "../src/ui/screens/hud/speed.rml", "data-class-metered=\"view.meter\"" ) &&
+			return holds( "../src/ui/screens/hud/speed.rml", "data-class-metered=\"meter\"" ) &&
 			       holds( "../src/ui/screens/hud/speed.rml", "#hud-content.metered" ) &&
 			       holds( "../src/ui/screens/hud/timer.rml", "data-class-lean=" ) &&
 			       holds( "../src/ui/screens/hud/timer.rml", ".lean .width-floor" );
 		}
 
 		// a data-class expression of a HUD document, read the way the
-		// "hud" model would: view.<option> from the option values, anything
+		// element's model would: <option> or view.<option> from the option values, anything
 		// else as shown (a number 1, a list of one, a non-empty text).
 		struct hud_expression_t {
 			const std::string&                           m_text;
@@ -90,7 +91,7 @@ namespace p2sr::tests {
 				if( !word.empty( ) && std::isdigit( static_cast< unsigned char >( word[ 0 ] ) ) )
 					return std::atof( word.c_str( ) );
 
-				const auto found = word.rfind( "view.", 0 ) == 0 ? m_view.find( word.substr( 5 ) ) : m_view.end( );
+				const auto found = m_view.find( word.rfind( "view.", 0 ) == 0 ? word.substr( 5 ) : word );
 				return found != m_view.end( ) ? found->second : 1.0;
 			}
 
@@ -437,7 +438,8 @@ namespace p2sr::tests {
 			sources.m_config = &config;
 			sources.m_events = &events;
 
-			if( !hud.install( sources ) )
+			const joined_elements_t joined{ ui, hud, sources };
+			if( !joined.m_all_in )
 				return false;
 
 			moving_clock_t log;

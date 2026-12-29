@@ -43,7 +43,7 @@ namespace p2sr::tests {
 			// and attempt are off).
 			const bool measuring = rig.m_measured.m_calls > before &&
 			                       rig.m_editor.item_count( ) == rig.shown_count( ) &&
-			                       rig.shown_count( ) == hud::Hud::element_count + 1 - 9;
+			                       rig.shown_count( ) == hud::Hud::element_count + 2 - 9;
 
 			rig.m_editor.done( );
 			const std::uint32_t after = rig.m_measured.m_calls;

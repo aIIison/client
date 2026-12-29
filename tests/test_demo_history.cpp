@@ -2,6 +2,7 @@
 #include "demos/demo_stamps.h"
 #include "demos/stamp_summary.h"
 #include "events.h"
+#include "run/ghost.h"
 #include "test_support.h"
 #include "tests.h"
 
@@ -100,7 +101,7 @@ namespace p2sr::tests {
 				const bool ghost = static_cast< Recording* >( context )->m_ghost;
 				state.m_mode     = run_mode_t::run;
 
-				state.m_features[ static_cast< std::size_t >( feature_t::pb_ghost ) ] = { ghost, true, ghost };
+				state.m_features[ static_cast< std::size_t >( ghost::Ghost::which( ) ) ] = { ghost, true, ghost };
 			}
 
 			static void run_now( void*, demos::stamp_run_t& run ) {

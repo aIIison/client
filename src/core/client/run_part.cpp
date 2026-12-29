@@ -213,69 +213,6 @@ namespace p2sr {
 		return coop.solo_category_chosen( ) ? coop.start_solo_coop( map ) : start_map( map, false );
 	}
 
-	// -- the ghost --
-
-	void RunPart::install_ghost( ) {
-		// without the timer there is no attempt to race.
-		if( !m_client->feature_available( feature_t::cm_timer ) ) {
-			m_client->require( feature_t::pb_ghost, false,
-			                   "pb_ghost unavailable: it needs the CM timer, which couldn't start" );
-
-			return;
-		}
-
-		// it listens after the timer, which has judged an attempt when the ghost sees it end.
-		const bool installed = m_ghost.install( ghost_sources( ) );
-
-		m_client->require( feature_t::pb_ghost, installed,
-		                   "pb_ghost couldn't start: no memory for its buffers or no room for its listeners" );
-	}
-
-	ghost::ghost_sources_t RunPart::ghost_sources( ) const {
-		GamePart& game = m_client->game( );
-
-		ghost::ghost_sources_t sources{ };
-		sources.m_context = m_client;
-
-		// what it follows, and where it draws.
-		sources.m_events    = &m_client->events( );
-		sources.m_timer     = &m_timer;
-		sources.m_user_data = m_client->user_data( ).c_str( );
-		sources.m_draw      = game.m_screen_lines ? &game.m_engine.world_draw( ) : nullptr;
-
-		// the player it stands beside, and the model it wears.
-		sources.m_robot = engine_callback< &EngineBridge::robot >;
-		sources.m_model = engine_callback< &EngineBridge::show_ghost_model >;
-
-		// the run the splits compare against, unless it is the local PB.
-		sources.m_run_demo       = run_callback< &RunPart::ghost_demo >;
-		sources.m_board_revision = boards_callback< &boards::Boards::runs_revision >;
-
-		// whether that is the WR, in place of a chosen run its board doesn't have.
-		sources.m_record_stands_in = boards_callback< &boards::Boards::record_stands_in >;
-
-		return sources;
-	}
-
-	void RunPart::install_route_line( ) {
-		// the ghost has the run it leads along.
-		if( !m_client->feature_available( feature_t::pb_ghost ) ) {
-			m_client->require( feature_t::route_line, false, "route_line unavailable: it needs the ghost's run" );
-			return;
-		}
-
-		GamePart&  game      = m_client->game( );
-		WorldDraw* draw      = game.m_screen_lines ? &game.m_engine.world_draw( ) : nullptr;
-		const bool installed = m_route_line.install( m_client->events( ), m_ghost, draw );
-
-		m_client->require( feature_t::route_line, installed, "route_line couldn't start: no room for its listeners" );
-	}
-
-	ghost::demo_state_t RunPart::ghost_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
-	                                         std::size_t size ) {
-		return demo_state( m_client->menus( ).m_boards.run_demo( map, comparison, robot, path, size ) );
-	}
-
 	ghost::demo_state_t RunPart::demo_state( boards::run_status_t status ) noexcept {
 		switch( status ) {
 		case boards::run_status_t::ready:

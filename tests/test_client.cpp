@@ -16,6 +16,8 @@
 #include "game_options/remembered_cvar.h"
 #include "menus/menu_screen.h"
 #include "practice/practice_screen.h"
+#include "run/ghost.h"
+#include "run/route_line.h"
 #include "run_mode_test_support.h"
 #include "screen_input.h"
 #include "settings/settings_model.h"
@@ -211,7 +213,7 @@ namespace p2sr::tests {
 			std::string one;
 			client.feature_command( 2, "cm_timer", "", &collect_line, &one );
 
-			if( one.find( feature_table[ static_cast< std::size_t >( feature_t::cm_timer ) ].m_help ) ==
+			if( one.find( feature_rows( )[ static_cast< std::size_t >( feature_t::cm_timer ) ].m_help ) ==
 			    std::string::npos )
 				return false;
 
@@ -311,10 +313,10 @@ namespace p2sr::tests {
 
 			// the switches that change something on their own stay.
 			if( !( settings::FeatureSettings::listed( feature_t::trigger_view ) &&
-			       settings::FeatureSettings::listed( feature_t::route_line ) &&
+			       settings::FeatureSettings::listed( route_line::RouteLine::which( ) ) &&
 			       settings::FeatureSettings::listed( feature_t::funnel_into_portals ) &&
 			       settings::FeatureSettings::listed( feature_t::prevent_ehm ) &&
-			       settings::FeatureSettings::listed( feature_t::pb_ghost ) ) )
+			       settings::FeatureSettings::listed( ghost::Ghost::which( ) ) ) )
 				return false;
 
 			client.shutdown( );

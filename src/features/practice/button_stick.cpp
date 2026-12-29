@@ -1,9 +1,11 @@
 #include "button_stick.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
+#include "client/coop_part.h"
+#include "client/run_part.h"
 #include "console.h"
 #include "server/edict.h"
-
-#include <cstdio>
 
 namespace p2sr::practice {
 	namespace {
@@ -33,15 +35,31 @@ namespace p2sr::practice {
 
 	// -- the feature --
 
-	bool ButtonStick::watches( ) const {
-		void* const context = m_sources.m_context;
+	ButtonStick::ButtonStick( )
+	    : Feature{ "button_stick",
+	               "when you practise orange alone in split screen, a floor button you were on for one tick gets its press "
+	               "and its release in the same tick, as happens online" } {
+		practice_only( );
+	}
 
-		// practising in split screen?
-		if( !m_sources.m_active( context ) || m_sources.m_partner( context ) != coop_partner_t::splitscreen )
+	void ButtonStick::install( ) {
+		listen< &ButtonStick::on_tick >( );
+	}
+
+	bool ButtonStick::plays_orange( ) const {
+		if( game( ).coop_partner( ) != coop_partner_t::splitscreen )
 			return false;
 
 		// a run that plays orange already does what it did.
-		return m_sources.m_recorded( context ) != orange_player && !m_sources.m_run_plays( context );
+		return client( ).coop( ).m_recorded_partner.slot( ) != orange_player && !client( ).run( ).m_takeover.plays( );
+	}
+
+	bool ButtonStick::read_button( std::int32_t index, floor_button_t& button ) {
+		return game( ).floor_button( index, button );
+	}
+
+	bool ButtonStick::press_and_release( std::int32_t index ) {
+		return game( ).tap_floor_button( index, orange_player );
 	}
 
 	void ButtonStick::find_buttons( ) {
@@ -49,44 +67,41 @@ namespace p2sr::practice {
 
 		for( std::int32_t index = 0; index < static_cast< std::int32_t >( sdk::MAX_EDICTS ); ++index ) {
 			floor_button_t button{ };
-			if( m_sources.m_button( m_sources.m_context, index, button ) )
+			if( read_button( index, button ) )
 				m_buttons.push_back( { index, {} } );
 		}
 	}
 
-	void ButtonStick::on_tick( std::int32_t tick ) {
-		if( !watches( ) )
+	void ButtonStick::on_tick( const server_tick_event_t& event ) {
+		if( !plays_orange( ) )
 			return;
 
 		// a level's start, a restart, a loaded savestate or a time it didn't watch: afresh.
-		if( tick != m_last_tick + 1 )
+		if( event.m_tick != m_last_tick + 1 )
 			find_buttons( );
 
-		m_last_tick = tick;
+		m_last_tick = event.m_tick;
 
 		for( button_t& button : m_buttons ) {
 			floor_button_t now{ };
-			if( !m_sources.m_button( m_sources.m_context, button.m_index, now ) )
+			if( !read_button( button.m_index, now ) )
 				continue;
 
 			// did orange just hop off it?
-			if( !button.m_watch.hop_ended( who_is_on( now ) ) )
-				continue;
-
-			if( !m_sources.m_tap( m_sources.m_context, button.m_index, orange_player ) )
+			if( !button.m_watch.hop_ended( who_is_on( now ) ) || !press_and_release( button.m_index ) )
 				continue;
 
 			++m_sticks;
 			console_detail( "[p2sr] button stick: floor button %d pressed and released at once, tick %d\n",
-			                button.m_index, tick );
+			                button.m_index, event.m_tick );
 		}
 	}
 
-	void ButtonStick::status( char* text, std::size_t size ) const {
-		if( watches( ) )
-			std::snprintf( text, size, "watches %u floor buttons, %u sticks", static_cast< unsigned >( m_buttons.size( ) ),
-			               static_cast< unsigned >( m_sticks ) );
-		else
-			std::snprintf( text, size, "nothing watched, %u sticks", static_cast< unsigned >( m_sticks ) );
+	std::string ButtonStick::status( ) const {
+		const std::string watched = on( ) && plays_orange( )
+		                                ? "watches " + std::to_string( m_buttons.size( ) ) + " floor buttons"
+		                                : "nothing watched";
+
+		return "button sticks: " + watched + ", " + std::to_string( m_sticks ) + " sticks";
 	}
 }
