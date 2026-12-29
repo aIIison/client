@@ -54,21 +54,20 @@ namespace p2sr::game_options {
 	    "save_screenshot", "game_options.save_screenshot", "Remembered screenshots with saves", 0.0f, 1.0f, true };
 
 	// the options the client keeps, each with the row that holds it through loads: without that hold
-	// the game's next load resets the cvar anyway, so nothing is kept. no_feature: no hold
-	// needed, always kept.
+	// the game's next load resets the cvar anyway, so nothing is kept. null: no hold needed, always kept.
 	struct kept_option_t {
 		const remembered_cvar_t* m_option;
-		feature_t                m_hold;
+		const char*              m_hold{ };  // the row's name
 	};
 
 	inline constexpr kept_option_t kept_options[]{
-	    { &remembered_fov, feature_t::hold_fov },
-	    { &remembered_viewmodel_fov, feature_t::hold_viewmodel_fov },
-	    { &remembered_fps_max, no_feature },
-	    { &remembered_render_scale, no_feature },
-	    { &remembered_intensity, no_feature },
-	    { &remembered_portal_pvs, no_feature },
-	    { &remembered_save_screenshot, no_feature },
+	    { &remembered_fov, "hold_fov" },
+	    { &remembered_viewmodel_fov, "hold_viewmodel_fov" },
+	    { &remembered_fps_max },
+	    { &remembered_render_scale },
+	    { &remembered_intensity },
+	    { &remembered_portal_pvs },
+	    { &remembered_save_screenshot },
 	};
 	inline constexpr std::size_t kept_option_count{ std::size( kept_options ) };
 

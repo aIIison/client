@@ -376,7 +376,7 @@ namespace p2sr::sandbox {
 		}
 
 		bool feature_available( void*, feature_t which ) {
-			return sample_all_available || ( which != feature_t::auto_demos && which != feature_t::shadow_depth_fps );
+			return sample_all_available || ( which != feature_t::auto_demos && which != row_named( "shadow_depth_fps" ) );
 		}
 
 		const char* feature_reason( void*, feature_t which ) {

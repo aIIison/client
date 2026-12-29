@@ -1,7 +1,8 @@
 #include "crosshair_scale.h"
 
 #include "console.h"
-#include "feature_table.h"
+#include "engine/engine_client.h"
+#include "fixes.h"
 
 #include <cmath>
 #include <cstring>
@@ -9,12 +10,6 @@
 namespace p2sr {
 
 	CrosshairScale* CrosshairScale::m_instance{ };
-
-	namespace {
-		// the stock crosshair's extent, the row's default (feature_table.h).
-		constexpr int stock_extent =
-		    feature_table[ static_cast< std::size_t >( feature_t::crosshair_pixels ) ].m_default;
-	}
 
 	float crosshair_scale_for( int pixels, int stock_pixels, int reference_height, int screen_height ) noexcept {
 		if( pixels <= 0 || stock_pixels <= 0 )
@@ -41,14 +36,32 @@ namespace p2sr {
 		return sizes;
 	}
 
+	CrosshairScale::CrosshairScale( )
+	    : Feature{ "crosshair_pixels",
+	               "draw the game's crosshair, and a crosshair picture, this many pixels across, in 1080p pixels while "
+	               "the crosshair scales with resolution; 21 is the stock size (0 = the game's own size, untouched)" } {
+		row( "Crosshair", "Size of the game's crosshair",
+		     "In pixels, for a crosshair picture too. 21 is the game's own size, 0 leaves it alone." );
+		range( 0, 256, stock_extent );
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+	}
+
 	CrosshairScale::~CrosshairScale( ) {
 		remove( );
 	}
 
-	bool CrosshairScale::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
-		if( m_instance || installed( ) )
-			return false;
+	void CrosshairScale::install( ) {
+		if( !hook( ) ) {
+			fail( "the crosshair panel's sizes weren't found on this build; the crosshair keeps its stock size" );
+			return;
+		}
 
+		// panels built until now need the brackets as they were asked for.
+		refresh( );
+	}
+
+	bool CrosshairScale::hook( ) {
 		// ApplySchemeSettings stores each size with an instruction that has the field's offset in it
 		// (docs/re/crosshair.md).
 		const auto apply_scheme = &sdk::CHUDQuickInfo::ApplySchemeSettings;
@@ -62,19 +75,13 @@ namespace p2sr {
 		}
 
 		// from here on every panel comes through us.
-		m_interfaces = &interfaces;
-		m_panels     = { };
-		m_reported   = -1.0f;
-		m_instance   = this;
+		const Fixes& fixes = get< Fixes >( );
+		m_interfaces       = &fixes.interfaces( );
+		m_panels           = { };
+		m_reported         = -1.0f;
+		m_instance         = this;
 
-		if( !m_ApplySchemeSettings.install_in_table< &ApplySchemeSettings >( apply_scheme, modules.m_client ) ) {
-			remove( );
-			return false;
-		}
-
-		// a saved setting is there before the fixes are, so panels built until now need it too.
-		refresh( );
-		return true;
+		return m_ApplySchemeSettings.install_in_table< &ApplySchemeSettings >( apply_scheme, fixes.modules( ).m_client );
 	}
 
 	void CrosshairScale::remove( ) {
@@ -88,9 +95,13 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	void CrosshairScale::set_pixels( int pixels ) {
-		if( m_pixels.exchange( pixels, std::memory_order_relaxed ) != pixels )
-			refresh( );
+	void CrosshairScale::follow( ) {
+		const int pixels = on( ) ? value( ) : 0;
+		if( m_pixels == pixels )
+			return;
+
+		m_pixels = pixels;
+		refresh( );
 	}
 
 	void CrosshairScale::set_reference_height( int height ) {
@@ -110,7 +121,7 @@ namespace p2sr {
 	}
 
 	void CrosshairScale::refresh( ) {
-		if( !installed( ) )
+		if( !m_ApplySchemeSettings.installed( ) )
 			return;
 
 		// the panels that are known.
@@ -134,7 +145,7 @@ namespace p2sr {
 	}
 
 	bool CrosshairScale::resized( ) const noexcept {
-		return pixels( ) > 0 && ( pixels( ) != stock_extent || m_reference > 0 );
+		return m_pixels > 0 && ( m_pixels != stock_extent || m_reference > 0 );
 	}
 
 	CrosshairScale::panel_t* CrosshairScale::remember( sdk::CHUDQuickInfo* panel ) noexcept {
@@ -175,7 +186,7 @@ namespace p2sr {
 		if( sdk::IVEngineClient* engine_client = m_interfaces ? m_interfaces->engine_client( ) : nullptr )
 			engine_client->GetScreenSize( width, height );
 
-		const float       scale = crosshair_scale_for( pixels( ), stock_extent, m_reference, height );
+		const float       scale = crosshair_scale_for( m_pixels, stock_extent, m_reference, height );
 		crosshair_sizes_t sizes = scaled_crosshair( panel.m_stock, scale );
 
 		if( m_hide_brackets )

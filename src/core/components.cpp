@@ -258,7 +258,7 @@ namespace p2sr {
 	void Components::follow( ) {
 		for( Component* const component : m_order ) {
 			if( FeatureBase* const feature = component->as_feature( ) )
-				feature->switch_to( m_client.feature_active( feature->m_which ) );
+				feature->switch_to( component->m_works && m_client.feature_active( feature->m_which ) );
 		}
 
 		for( Component* const component : m_order ) {

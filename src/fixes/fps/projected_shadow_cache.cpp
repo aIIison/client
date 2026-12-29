@@ -1,6 +1,9 @@
 #include "projected_shadow_cache.h"
 
 #include "address.h"
+#include "client.h"
+#include "client/game_part.h"
+#include "fixes.h"
 #include "frame_metrics.h"
 #include "qpc.h"
 
@@ -18,13 +21,38 @@ namespace p2sr {
 		}
 	}
 
+	ProjectedShadowCache::ProjectedShadowCache( )
+	    : Feature{ "shadow_cache", "skip unchanged projected-light receiver rebuilds" } {
+		row( "Rendering", "Shadow receiver cache",
+		     "Skips redrawing light shadows on surfaces that haven't changed, for a higher frame rate in lit rooms." );
+		performance( "performance_rendering" );
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+	}
+
 	ProjectedShadowCache::~ProjectedShadowCache( ) {
 		remove( );
 	}
 
-	bool ProjectedShadowCache::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
-	                                    FrameMetrics* metrics ) {
-		if( m_instance || !modules.m_client || !modules.m_engine )
+	void ProjectedShadowCache::install( ) {
+		const Fixes& fixes = get< Fixes >( );
+		if( !hook( fixes.modules( ), fixes.interfaces( ) ) ) {
+			fail( "projected-shadow signature mismatch" );
+			return;
+		}
+
+		// the client's frame trace (p2sr_trace), which it adds its work to.
+		m_metrics = client( ).game( ).m_frame_metrics.get( );
+
+		listen< &ProjectedShadowCache::on_frame >( );
+		listen< &ProjectedShadowCache::on_player_spawn >( );
+		listen< &ProjectedShadowCache::on_restart >( );
+		listen< &ProjectedShadowCache::on_map_loaded >( );
+		listen< &ProjectedShadowCache::on_level_end >( );
+	}
+
+	bool ProjectedShadowCache::hook( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
+		if( !modules.m_client || !modules.m_engine )
 			return false;
 
 		// VClient016 tells the client's updates apart on every machine; the server's GameFrame doesn't run for the
@@ -65,23 +93,16 @@ namespace p2sr {
 		if( !find_globals( ) )
 			return false;
 
-		m_metrics = metrics;
 		m_states.reserve( 16 );
 		m_instance = this;
 
-		// all five hooks, or none.
-		if( !m_ChangeInstance.install< &ChangeInstance >( &model_render->ChangeInstance, modules.m_engine ) ||
-		    !m_DestroyShadow.install< &DestroyShadow >( &manager->DestroyShadow, modules.m_client ) ||
-		    !m_UpdateProjectedTexture.install< &UpdateProjectedTexture >( &manager->UpdateProjectedTexture,
-		                                                                  modules.m_client ) ||
-		    !m_BuildActiveShadowDepthList.install_at_call< &BuildActiveShadowDepthList >( build_active ) ||
-		    !m_FrameStageNotify.install_on_top< &FrameStageNotify >( &base_client->FrameStageNotify,
-		                                                             modules.m_client ) ) {
-			remove( );
-			return false;
-		}
-
-		return true;
+		return m_ChangeInstance.install< &ChangeInstance >( &model_render->ChangeInstance, modules.m_engine ) &&
+		       m_DestroyShadow.install< &DestroyShadow >( &manager->DestroyShadow, modules.m_client ) &&
+		       m_UpdateProjectedTexture.install< &UpdateProjectedTexture >( &manager->UpdateProjectedTexture,
+		                                                                    modules.m_client ) &&
+		       m_BuildActiveShadowDepthList.install_at_call< &BuildActiveShadowDepthList >( build_active ) &&
+		       m_FrameStageNotify.install_on_top< &FrameStageNotify >( &base_client->FrameStageNotify,
+		                                                               modules.m_client );
 	}
 
 	bool ProjectedShadowCache::find_globals( ) {
@@ -120,7 +141,6 @@ namespace p2sr {
 		m_remove_dirty             = nullptr;
 		m_shadow_manager           = nullptr;
 
-		m_enabled.store( false, std::memory_order_relaxed );
 		m_hits.store( 0, std::memory_order_relaxed );
 
 		if( m_instance == this )
@@ -177,7 +197,7 @@ namespace p2sr {
 		// cache only reorders it.
 		const int selected = m_BuildActiveShadowDepthList.original( manager, view, maximum, handles,
 		                                                            high_priority_count );
-		if( !cache || !cache->m_enabled.load( std::memory_order_relaxed ) )
+		if( !cache || !cache->on( ) )
 			return selected;
 
 		if( selected <= 0 || !handles || !high_priority_count )
@@ -237,10 +257,39 @@ namespace p2sr {
 		++m_epoch;
 	}
 
-	void ProjectedShadowCache::set_enabled( bool enabled ) noexcept {
-		// what was cached before the switch must not be used after it.
-		if( m_enabled.exchange( enabled, std::memory_order_relaxed ) != enabled )
-			invalidate_all( );
+	// what was cached before the switch must not be used after it.
+	void ProjectedShadowCache::set_enabled( bool ) {
+		invalidate_all( );
+	}
+
+	std::string ProjectedShadowCache::detail( ) const {
+		return std::to_string( m_hits.load( std::memory_order_relaxed ) ) + " hits";
+	}
+
+	// a light aimed at an entity walks its children, so its receivers can't be kept once entities come or go. nothing
+	// here says when they do, so those lights are rebuilt every frame. lights that aren't aimed at one stay cached.
+	void ProjectedShadowCache::on_frame( const frame_event_t& ) {
+		invalidate( );
+	}
+
+	// a player who joins brings new things that take shadows.
+	void ProjectedShadowCache::on_player_spawn( const player_spawn_event_t& ) {
+		invalidate( );
+	}
+
+	// a restart makes every entity anew.
+	void ProjectedShadowCache::on_restart( const restart_event_t& ) {
+		invalidate( );
+	}
+
+	// a new map has new shadow receivers.
+	void ProjectedShadowCache::on_map_loaded( const map_loaded_event_t& ) {
+		invalidate_all( );
+	}
+
+	// let go of what belongs to the level before the engine destroys it.
+	void ProjectedShadowCache::on_level_end( const level_end_event_t& ) {
+		invalidate_all( );
 	}
 
 	bool ProjectedShadowCache::reusable( std::uint16_t handle, const sdk::ClientShadow_t& entry,
@@ -290,8 +339,7 @@ namespace p2sr {
 			epoch      = cache->m_epoch;
 
 			// unchanged: only take it off the dirty lists.
-			if( cache->m_enabled.load( std::memory_order_relaxed ) &&
-			    cache->reusable( handle, manager->m_Shadows[ handle ], models_value ) ) {
+			if( cache->on( ) && cache->reusable( handle, manager->m_Shadows[ handle ], models_value ) ) {
 				cache->m_remove_dirty( manager, handle );
 				cache->m_hits.fetch_add( 1, std::memory_order_relaxed );
 

@@ -1,6 +1,7 @@
 #include "frame_limiter.h"
 
 #include "abi.h"
+#include "client.h"
 #include "engine/engine.h"
 #include "stack.h"
 #include "tier0/platform.h"
@@ -9,6 +10,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 namespace p2sr {
@@ -49,16 +51,35 @@ namespace p2sr {
 		}
 	}
 
+	// -- set-up --
+
+	FrameLimiter::FrameLimiter( )
+	    : Feature{ "frame_limiter",
+	               "carry fps_max deadline overshoot instead of dropping it, and wait for the next frame on a "
+	               "high-resolution timer and a short spin instead of the engine's sleeps and spin" } {
+		row( "Frame rate & latency", "Steadier frame limiter", "Runs the game right at your FPS cap." );
+		performance( );
+		goes_in( stage_t::first_frame );
+	}
+
 	FrameLimiter::~FrameLimiter( ) {
 		remove( );
 	}
 
-	// -- set-up --
+	void FrameLimiter::install( ) {
+		if( !install_carry( ) ) {
+			fail( "frame-limiter signature mismatch" );
+			return;
+		}
 
-	bool FrameLimiter::install( ) {
-		if( m_instance || m_frame_complete.installed( ) )
-			return false;
+		// the carry works without the wait.
+		install_wait( );
+		client( ).require( wait_available( ),
+		                   "frame_limiter: the fps_max check or tier0's Plat_FloatTime wasn't found on this build; the "
+		                   "engine's own wait holds the cap" );
+	}
 
+	bool FrameLimiter::install_carry( ) {
 		// a carry goes through the call of the host frame too: it would otherwise be simulated twice, and game time
 		// would run ahead of real time by the overshoot, about 2% at fps_max 300.
 		const marked_code_t clear      = sdk::CEngine::frame_tail.find( ).mark( 1 );
@@ -74,15 +95,9 @@ namespace p2sr {
 		m_carried  = 0.0f;
 
 		// the host call first: a carry must never reach a frame time unchecked.
-		if( !m_HostFrame.install_at_call< &HostFrame >( host_frame ) ||
-		    !m_frame_complete.install( clear.m_start.as< void* >( ), clears,
-		                               reinterpret_cast< void* >( &FrameCompleteHook ) ) ) {
-			remove( );
-			return false;
-		}
-
-		install_wait( );
-		return true;
+		return m_HostFrame.install_at_call< &HostFrame >( host_frame ) &&
+		       m_frame_complete.install( clear.m_start.as< void* >( ), clears,
+		                                 reinterpret_cast< void* >( &FrameCompleteHook ) );
 	}
 
 	// the precise wait and the pacing. optional: without the fps_max check and tier0's clock the engine's own wait
@@ -110,7 +125,6 @@ namespace p2sr {
 		m_carried = 0.0f;
 
 		// nothing asks for anything any more.
-		m_enabled.store( false, std::memory_order_relaxed );
 		m_low_latency.store( false, std::memory_order_relaxed );
 		m_timing.m_enabled.store( false, std::memory_order_relaxed );
 		m_timing.m_raise_priority.store( false, std::memory_order_relaxed );
@@ -129,6 +143,18 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
+	std::string FrameLimiter::detail( ) const {
+		if( !wait_available( ) )
+			return { };
+
+		char         text[ 96 ]{ };
+		const double margin = static_cast< double >( m_wait.margin( ).count( ) ) / 1000.0;
+		std::snprintf( text, sizeof( text ), "precise wait, %llu frames held, spin margin %.0f us",
+		               static_cast< unsigned long long >( m_waits.load( std::memory_order_relaxed ) ), margin );
+
+		return text;
+	}
+
 	// -- the frame's end and its host call --
 
 	void FrameCompleteDispatch( void* host_state, void* caller_frame ) {
@@ -139,7 +165,7 @@ namespace p2sr {
 		// carry only where the fps_max check is hooked: it holds the next frame until enough new time has passed. the
 		// engine's own check would start that frame early.
 		const float target  = sdk::CEngine::target_interval( caller );
-		const bool  carries = limiter && limiter->enabled( ) && limiter->wait_available( );
+		const bool  carries = limiter && limiter->on( ) && limiter->wait_available( );
 
 		engine->m_accumulated_time = carry_frame_overshoot( engine->m_accumulated_time, target, carries );
 
@@ -179,7 +205,7 @@ namespace p2sr {
 	bool FrameLimiter::frame_ready( sdk::CEngine* engine, float accumulated, float* target ) noexcept {
 		// the engine's own answer, and what the rows ask for.
 		const bool ready       = m_FrameReady.original( engine, accumulated, target );
-		const bool precise     = enabled( );
+		const bool precise     = on( );
 		const bool low_latency = m_low_latency.load( std::memory_order_relaxed );
 		bool       marked{ };
 		const bool vendor = follow_latency_rows( low_latency, marked );

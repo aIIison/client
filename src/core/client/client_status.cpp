@@ -7,10 +7,13 @@
 #include "game_part.h"
 #include "hud_part.h"
 #include "hud/hud.h"
+#include "latency/low_latency.h"
+#include "latency/mouse_reads.h"
 #include "leaderboard.h"
 #include "loading_part.h"
 #include "menus_part.h"
 #include "mods_part.h"
+#include "performance_switch.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "text.h"
@@ -61,19 +64,6 @@ namespace p2sr {
 			return true;
 		}
 
-		// the feature with this name, or feature_count( ) for none.
-		std::size_t find_feature( const char* name ) noexcept {
-			if( !name )
-				return feature_count( );
-
-			std::size_t index = 0;
-
-			while( index < feature_count( ) && std::strcmp( feature_rows( )[ index ].m_name, name ) != 0 )
-				++index;
-
-			return index;
-		}
-
 		const char* feature_state( const Client& client, feature_t which ) {
 			if( !client.feature_available( which ) )
 				return "unavailable";
@@ -85,37 +75,32 @@ namespace p2sr {
 		}
 
 		// one row, as p2sr_status and p2sr_feature list it. detail comes last; "" for none.
-		void print_feature_row( const Client& client, std::size_t index, const char* detail, const output_t& output ) {
-			const feature_info_t& row   = feature_rows( )[ index ];
-			const auto            which = static_cast< feature_t >( index );
+		void print_feature_row( const Client& client, feature_t which, const std::string& detail,
+		                        const output_t& output ) {
+			const feature_info_t& row = feature_info( which );
 
 			output.line( "[p2sr]   %-18s %4d  %-16s %s%s%s", row.m_name, client.feature( which ),
-			             feature_state( client, which ), run_status_name( row.m_run_status ), detail[ 0 ] ? ", " : "",
-			             detail );
+			             feature_state( client, which ), run_status_name( row.m_run_status ),
+			             detail.empty( ) ? "" : ", ", detail.c_str( ) );
 		}
 
-		// the row, with what a performance fix says about itself.
-		void print_described_row( const Client& client, std::size_t index, const output_t& output ) {
-			const auto which = static_cast< feature_t >( index );
-			char       detail[ 256 ]{ };
+		// the row, with what the feature says it has done.
+		void print_described_row( const Client& client, feature_t which, const output_t& output ) {
+			const FeatureBase* const feature = client.components( ).feature( which );
+			const std::string        detail  = feature && feature->works( ) ? feature->detail( ) : "";
 
-			if( performance_row( index ) && client.feature_available( which ) )
-				client.game( ).m_fixes.describe( which, detail, sizeof( detail ) );
-
-			print_feature_row( client, index, detail, output );
+			print_feature_row( client, which, detail, output );
 		}
 
 		// sets the row to the value typed; false, with the reason printed, when it can't be.
-		bool set_row( Client& client, std::size_t index, const char* value, const output_t& output ) {
-			const feature_info_t& row   = feature_rows( )[ index ];
-			const auto            which = static_cast< feature_t >( index );
+		bool set_row( Client& client, feature_t which, const char* value, const output_t& output ) {
+			const feature_info_t& row = feature_info( which );
 
 			// is it a number the row takes?
 			int number{ };
 
 			if( !parse_value( value, number ) || number > row.m_maximum ) {
-				output.line( "[p2sr] usage: p2sr_feature %s <%d..%d>", row.m_name, settings::row_minimum( which ),
-				             row.m_maximum );
+				output.line( "[p2sr] usage: p2sr_feature %s <%d..%d>", row.m_name, row.m_minimum, row.m_maximum );
 
 				return false;
 			}
@@ -138,8 +123,8 @@ namespace p2sr {
 			}
 
 			// a performance row set by hand ends what p2sr_performance 0 remembered.
-			if( performance_row( index ) )
-				client.game( ).m_fixes.forget_saved_performance( );
+			if( performance_row( which ) )
+				client.get< PerformanceSwitch >( ).forget( );
 
 			return true;
 		}
@@ -427,17 +412,15 @@ namespace p2sr {
 		// what Low latency holds frames back with: a vendor's path through the client's Vulkan layer, or the
 		// client's pacing and why.
 		void print_low_latency( const Client& client, const output_t& output ) {
-			char detail[ 256 ]{ };
+			const LowLatency& low_latency = client.get< LowLatency >( );
+			const std::string detail      = low_latency.works( ) ? low_latency.detail( ) : "";
 
-			if( client.feature_available( feature_t::low_latency ) )
-				client.game( ).m_fixes.describe( feature_t::low_latency, detail, sizeof( detail ) );
-
-			output.line( "[p2sr]   low latency: %s", detail[ 0 ] ? detail : "off" );
+			output.line( "[p2sr]   low latency: %s", detail.empty( ) ? "off" : detail.c_str( ) );
 		}
 
 		// the viewsnaps' count divider on the game's mouse read (docs/viewsnaps-plan.md).
 		void print_count_divider( const Client& client, const output_t& output ) {
-			const RawMouse&     mouse   = client.game( ).m_fixes.raw_mouse( );
+			const RawMouse&     mouse   = client.get< MouseReads >( ).mouse( );
 			const CountDivider& divider = mouse.count_divider( );
 
 			if( !mouse.divider_installed( ) ) {
@@ -515,32 +498,31 @@ namespace p2sr {
 		// no name: every row.
 		if( arguments <= 1 ) {
 			for( std::size_t index = 0; index < feature_count( ); ++index )
-				print_described_row( *this, index, output );
+				print_described_row( *this, static_cast< feature_t >( index ), output );
 
 			output.line( "[p2sr]   p2sr_feature <name> says what one does" );
 			return;
 		}
 
 		// which row is it?
-		const std::size_t index = find_feature( name );
+		const feature_t which = row_named( name );
 
-		if( index == feature_count( ) || arguments > 3 ) {
+		if( which == no_feature || arguments > 3 ) {
 			output.line( "[p2sr] usage: p2sr_feature [name] [value]; run p2sr_feature for the list" );
 			return;
 		}
 
 		// a value: set the row first.
-		if( arguments == 3 && !set_row( *this, index, value, output ) )
+		if( arguments == 3 && !set_row( *this, which, value, output ) )
 			return;
 
-		print_described_row( *this, index, output );
+		print_described_row( *this, which, output );
 
 		// only a name: what the row does.
 		if( arguments == 2 ) {
-			const feature_info_t& row = feature_rows( )[ index ];
+			const feature_info_t& row = feature_info( which );
 
-			output.line( "[p2sr]   %s (%d..%d, default %d)", row.m_help,
-			             settings::row_minimum( static_cast< feature_t >( index ) ), row.m_maximum, row.m_default );
+			output.line( "[p2sr]   %s (%d..%d, default %d)", row.m_help, row.m_minimum, row.m_maximum, row.m_default );
 		}
 	}
 
@@ -561,7 +543,7 @@ namespace p2sr {
 
 		// every feature row.
 		for( std::size_t index = 0; index < feature_count( ); ++index )
-			print_feature_row( *this, index, "", output );
+			print_feature_row( *this, static_cast< feature_t >( index ), "", output );
 
 		// what each area is doing.
 		print_timer( *this, m_store, output );

@@ -54,19 +54,6 @@ namespace p2sr {
 		trigger_view,
 		trigger_editor,
 
-		// performance, ported from p2boost
-		frame_limiter,
-		shadow_cache,
-		multicore,
-		flashlight_flush,
-		xinput_throttle,
-		occlusion_skip,
-		vgui_shadow_skip,
-		shadow_depth_reuse,
-		partner_view_fps,
-		shadow_depth_fps,
-		frame_queue_depth,
-
 		// frontend
 		hide_stock_menu,
 
@@ -75,50 +62,16 @@ namespace p2sr {
 		settings_screen,
 		pause_menu,
 
-		// faster loads
-		load_screen_delays,
-
 		// the client's loading screen
 		loading_screen,
 		// the game's own challenge mode popups
 		hide_cm_popup,
 		// the coop lobby
 		coop_lobby,
-		// the game's cl_fov reset
-		hold_fov,
 		// the client's console in place of the game's
 		console,
-		// the game's cl_viewmodelfov reset
-		hold_viewmodel_fov,
-		// the game's coop score panel and SAR's chat sync lines
-		hide_coop_score,
-		hide_sar_chat,
-		// fps_max lifted while a level loads
-		load_uncap,
-		// the game's workshop downloads, paused
-		ugc_download_guard,
 		// modpacks mounted and reloaded while the game runs
 		modpacks,
-		// the game's own challenge mode timer panel, shown on request
-		stock_cm_timer,
-		// the portal gun's shadows and its missing view model
-		no_viewmodel_shadow,
-		fix_viewmodel,
-		// SourceAutoRecord's server fixes
-		send_heavy_entities,
-		keep_steam_logon,
-		prevent_ehm,
-		custom_ehm,
-		// no CPU yield while the game window isn't focused
-		no_focus_sleep,
-		// game time follows real time above 1000 fps
-		frametime_uncap,
-		// coop's partner respawns and drops on the same ticks every attempt
-		coop_spawn_fix,
-		// split-screen coop shows the controlled robot on the whole screen
-		ss_fullscreen_active,
-		// the game's crosshair drawn a chosen number of pixels across
-		crosshair_pixels,
 		// a custom crosshair and portal indicator in place of the stock ones
 		custom_crosshair,
 		custom_quickhud,
@@ -127,25 +80,14 @@ namespace p2sr {
 		chat_takeover,
 		// the game's player funnel into portals, which a run keeps on
 		funnel_into_portals,
-		// the voice lines silenced at the mixer, still playing
-		dialogue_mute,
-		// the mouse's raw input read on a client thread
-		raw_mouse_thread,
-		// frame starts paced to the GPU and display, raised thread priorities
-		low_latency,
 		// viewsnaps: a route's snaps armed through the raw mouse read's count divider
 		viewsnaps,
-		// the view's drift while the mouse is still, SAR's minor and small angle decay patches
-		no_minor_angle_decay,
-		no_small_angle_decay,
 		// a wait at the end of every load, SAR's sar_load_delay
 		load_delay,
 		// a restart without the load
 		instant_restart,
 		// the WR plays up to a point, then the player has the controls
 		takeover,
-		// loads don't wait for the game's sleeping worker threads
-		wake_workers,
 
 		// subtitles: the game's subtitles on the HUD, each word filling as it is spoken
 		karaoke_subtitles,
@@ -211,34 +153,6 @@ namespace p2sr {
 	    { "trigger_editor", 1, 1, "make and edit split triggers in-game", run_status_t::practice_only,
 	      feature_group_t::practice },
 
-	    { "frame_limiter", 1, 1,
-	      "carry fps_max deadline overshoot instead of dropping it, and wait for the next frame on a high-resolution "
-	      "timer and a short spin instead of the engine's sleeps and spin",
-	      run_status_t::allowed, feature_group_t::performance },
-	    { "shadow_cache", 1, 1, "skip unchanged projected-light receiver rebuilds", run_status_t::allowed,
-	      feature_group_t::performance },
-	    { "multicore", 1, 1, "keep mat_queue_mode 2 (multicore rendering)", run_status_t::allowed,
-	      feature_group_t::performance },
-	    { "flashlight_flush", 1, 1, "flush flashlight surface buckets in O(used)", run_status_t::allowed,
-	      feature_group_t::performance },
-	    { "xinput_throttle", 1, 1, "re-probe empty controller slots once per second", run_status_t::allowed,
-	      feature_group_t::performance },
-	    { "occlusion_skip", 1, 1, "skip the occlusion pass on maps without occluders", run_status_t::allowed,
-	      feature_group_t::performance },
-	    { "vgui_shadow_skip", 1, 1, "keep in-world VGUI screens out of shadow-depth maps", run_status_t::allowed,
-	      feature_group_t::performance },
-	    { "shadow_depth_reuse", 1, 1, "reuse depth maps another view rendered this frame", run_status_t::allowed,
-	      feature_group_t::performance },
-	    { "partner_view_fps", 120, 1000,
-	      "co-op partner's view (+remote_view, or the split-screen player not in control) renders per second (0 = "
-	      "every frame; Run mode needs 0 or 30 and more)",
-	      run_status_t::allowed, feature_group_t::performance, 30 },
-	    { "shadow_depth_fps", 120, 1000,
-	      "also reuse shadow-depth maps across frames, refreshed this often (0 = off; Run mode needs 30 or more)",
-	      run_status_t::allowed, feature_group_t::performance, 30 },
-	    { "frame_queue_depth", 1, 2, "frames the render thread may run behind the game (1 = the engine's one)",
-	      run_status_t::allowed, feature_group_t::performance },
-
 	    { "hide_stock_menu", 1, 1, "hide the game's own menus behind ours", run_status_t::allowed,
 	      feature_group_t::frontend },
 
@@ -248,8 +162,6 @@ namespace p2sr {
 	      feature_group_t::client },
 	    { "pause_menu", 1, 1, "show the client's pause menu instead of the game's own when Esc pauses a level",
 	      run_status_t::allowed, feature_group_t::frontend },
-	    { "load_screen_delays", 1, 1, "skip the loading screen's fade-in and minimum time on map changes and restarts",
-	      run_status_t::allowed, feature_group_t::performance },
 	    { "loading_screen", 1, 1,
 	      "cover every load with the client's loading screen: the map, its chapter and the load's progress",
 	      run_status_t::allowed, feature_group_t::frontend },
@@ -259,82 +171,13 @@ namespace p2sr {
 	    { "coop_lobby", 1, 1,
 	      "host, invite, join and start coop chambers from the client's coop lobby instead of the game's own",
 	      run_status_t::allowed, feature_group_t::frontend },
-	    { "hold_fov", 1, 1,
-	      "keep the field of view you set (cl_fov) through every load instead of the game putting it back to 90",
-	      run_status_t::allowed, feature_group_t::client },
 	    { "console", 1, 1,
 	      "show the client's own console instead of the game's: its output with a filter, a command history and "
 	      "completion",
 	      run_status_t::allowed, feature_group_t::frontend },
-	    { "hold_viewmodel_fov", 1, 1,
-	      "keep the portal gun field of view you set (cl_viewmodelfov) through every load instead of the game putting "
-	      "it back to 50",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "hide_coop_score", 1, 1,
-	      "never draw the game's coop score panel (portals and steps) in coop maps and coop demos",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "hide_sar_chat", 1, 1,
-	      "keep the sync messages a partner's SourceAutoRecord sends over chat out of the chat and the console; they "
-	      "still arrive",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "load_uncap", 1, 1, "lift the frame cap (fps_max) while a level loads and put your value back when it's over",
-	      run_status_t::allowed, feature_group_t::performance },
-	    { "ugc_download_guard", 1, 1,
-	      "the game doesn't download your subscribed workshop maps by itself while the client runs; the ones you pick "
-	      "still download",
-	      run_status_t::allowed, feature_group_t::client },
 	    { "modpacks", 1, 1,
 	      "mount the modpacks in your user data's modpacks folder over the game's files and reload what changed "
 	      "without a restart; any in Practice mode, in Run mode only those the speedrun moderators approved",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "stock_cm_timer", 0, 1,
-	      "show the game's own challenge mode timer (its Portals and Time panel) in challenge mode chambers, next to "
-	      "the client's",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "no_viewmodel_shadow", 0, 1,
-	      "the portal gun receives no shadows: projected lights and the shadows of things in front of it no longer "
-	      "fall on it",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "fix_viewmodel", 1, 1,
-	      "bring the portal gun back when a single player level starts without it, as the player's spawn would",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "send_heavy_entities", 1, 1,
-	      "when hosting coop (as blue), always send large entities that seldom change (dynamic props, their bone "
-	      "followers and portal bumpers) to the partner, not only while they can see them, so they don't all arrive at "
-	      "once and stall the game",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "keep_steam_logon", 1, 1,
-	      "keep a coop partner connected when Steam fails to confirm their logon or answers too late, instead of "
-	      "dropping them with No Steam logon",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "prevent_ehm", 1, 1,
-	      "never let an entity slot's serial number reach 16384, so entity handle misinterpretation (EHM) can't happen",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "custom_ehm", 1, 1,
-	      "set an entity slot's serial number the next time its entity is removed (the Set slot serial key), to set up "
-	      "entity handle misinterpretation (EHM) on purpose",
-	      run_status_t::practice_only, feature_group_t::practice },
-	    { "no_focus_sleep", 0, 1,
-	      "keep the game running at full speed while its window isn't focused, instead of pausing a little every frame "
-	      "to save power",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "frametime_uncap", 1, 1,
-	      "above 1000 fps, count each frame as the time that really passed instead of at least 1 ms, so game time and "
-	      "physics don't run ahead of real time",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "coop_spawn_fix", 1, 1,
-	      "when hosting online coop with a partner whose client follows (P2SR), the partner respawns 6 ticks before "
-	      "you and drops in exactly 71 ticks every attempt; above 200 ms ping the game holds still a moment while the "
-	      "partner's demo starts, with no pause screen",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "ss_fullscreen_active", 1, 1,
-	      "in split-screen coop (Solo Co-op), show only the robot you control, on the whole screen; the Switch robot "
-	      "key switches the view with the controls",
-	      run_status_t::allowed, feature_group_t::client },
-	    // 21: the stock dots' extent, 10 pixels each way of the centre pixel (docs/re/crosshair.md).
-	    { "crosshair_pixels", 21, 256,
-	      "draw the game's crosshair, and a crosshair picture, this many pixels across, in 1080p pixels while the "
-	      "crosshair scales with resolution; 21 is the stock size (0 = the game's own size, untouched)",
 	      run_status_t::allowed, feature_group_t::client },
 	    { "custom_crosshair", 0, 1,
 	      "draw your own crosshair in place of the game's dots: its style, size, gap, thickness, outline, colour and "
@@ -358,34 +201,10 @@ namespace p2sr {
 	      "the game's own help that eases the player into a portal they walk toward (sv_player_funnel_into_portals); "
 	      "off, they must line up; switching it off changes gameplay, so runs keep it on",
 	      run_status_t::practice_only, feature_group_t::client },
-	    { "dialogue_mute", 0, 1,
-	      "silence the voice lines (GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and the potato) and keep "
-	      "other sounds from ducking under them; the lines play on in silence, so scenes, captions and their timing "
-	      "are unchanged and switching it off mid-line brings the rest of the line back",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "raw_mouse_thread", 1, 1,
-	      "read the mouse on a thread of its own, so a 4000 or 8000 Hz mouse no longer costs frame rate; the game gets "
-	      "the same mouse movement on the same frames, and menus, clicks and the wheel work as before (with m_rawinput "
-	      "1)",
-	      run_status_t::allowed, feature_group_t::performance },
-	    { "low_latency", 1, 1,
-	      "start each frame just in time when frames would queue behind the GPU or the display, so less time passes "
-	      "between reading your input and showing the frame, and raise the game's and the renderer's thread priority; "
-	      "only when frames start changes, never game time; steps aside while NVIDIA Reflex or AMD Anti-Lag 2 (Video) "
-	      "runs",
-	      run_status_t::allowed, feature_group_t::performance },
 	    { "viewsnaps", 1, 1,
 	      "arm a map's viewsnaps from srconfigs' routes: a key sets sensitivity, m_yaw and the raw mouse read's count "
 	      "divider so one count up and one right lands the view on the snap, and Reset mouse puts your values back; "
 	      "the client never moves the view (Windows, with m_rawinput 1)",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "no_minor_angle_decay", 1, 1,
-	      "stop the view drifting from the pitch clamp: the game's pitch arc cosine is computed precisely in float, as "
-	      "SAR's sar_patch_minor_angle_decay does (Windows)",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "no_small_angle_decay", 1, 1,
-	      "stop the view drifting after small turns: an axis the mouse didn't move this frame keeps its angle, as "
-	      "SAR's sar_patch_small_angle_decay does",
 	      run_status_t::allowed, feature_group_t::client },
 	    { "load_delay", 0, 5000,
 	      "wait this many milliseconds at the end of every load before the game goes on, as SAR's sar_load_delay does; "
@@ -397,10 +216,6 @@ namespace p2sr {
 	      run_status_t::practice_only, feature_group_t::practice },
 	    { "takeover", 1, 1, "play the WR in your own view up to a point of it, then hand you the controls",
 	      run_status_t::practice_only, feature_group_t::practice },
-	    { "wake_workers", 1, 1,
-	      "wake the game's worker threads when a load pauses them, instead of waiting up to 100 ms each time until they "
-	      "look (Linux; Windows has no such wait)",
-	      run_status_t::allowed, feature_group_t::performance },
 	    { "karaoke_subtitles", 0, 1,
 	      "show who is speaking on the HUD, each word of the subtitle filling as it is spoken, in place of the game's own",
 	      run_status_t::practice_only, feature_group_t::practice },

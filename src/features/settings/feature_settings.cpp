@@ -181,18 +181,17 @@ namespace p2sr::settings {
 		// the switch for every performance row leads their section.
 		const bool first = m_performance == invalid_setting;
 		if( performance_row( label.m_feature ) && first && m_sources.m_set_performance ) {
-			m_performance = add_switch_row( performance_setting, label.m_section, "All performance fixes",
+			m_performance = add_switch_row( performance_setting, "Frame rate & latency", "All performance fixes",
 			                                "Turns them all off, or back on, to compare, with the two in Video, Frame rate & latency. "
 			                                "They are safe in runs." );
 			added         = m_performance != invalid_setting;
 		}
 
 		// a group's row leads its members, in their section.
-		const group_row_t* group = group_of( label.m_feature );
-		if( group && group->m_members[ 0 ] == label.m_feature ) {
-			const auto slot  = static_cast< std::size_t >( group - group_rows );
-			m_groups[ slot ] = add_switch_row( group->m_setting, label.m_section, group->m_label,
-			                                   group->m_description );
+		const std::size_t slot = group_of( label.m_feature );
+		if( slot != max_groups && m_groups[ slot ] == invalid_setting ) {
+			const group_row_t& group = group_rows[ slot ];
+			m_groups[ slot ] = add_switch_row( group.m_setting, label.m_section, group.m_label, group.m_description );
 			added            = added && m_groups[ slot ] != invalid_setting;
 		}
 
@@ -214,7 +213,7 @@ namespace p2sr::settings {
 		info.m_description = g_descriptions[ index ];
 		info.m_type        = toggle ? setting_type_t::toggle : setting_type_t::integer;
 		info.m_default     = row.m_default;
-		info.m_minimum     = row_minimum( label.m_feature );
+		info.m_minimum     = row.m_minimum;
 		info.m_maximum     = toggle ? 0.0 : row.m_maximum;
 
 		// a client started again finds its settings still there.
@@ -398,7 +397,7 @@ namespace p2sr::settings {
 				continue;
 
 			bool on{ };
-			for( const feature_t member : group_rows[ slot ] )
+			for( const feature_t member : members_of( slot ) )
 				on = on || switched_on( member );
 
 			written = write_switch( m_groups[ slot ], on ) || written;
@@ -410,7 +409,7 @@ namespace p2sr::settings {
 	// whether a row has a setting that is above its off.
 	bool FeatureSettings::switched_on( feature_t which ) const noexcept {
 		const auto index = static_cast< std::size_t >( which );
-		return m_ids[ index ] != invalid_setting && value( index ) > row_minimum( which );
+		return m_ids[ index ] != invalid_setting && value( index ) > feature_info( which ).m_minimum;
 	}
 
 	// a switch follows its rows; the own listener stays out. true when it changed.
@@ -434,7 +433,7 @@ namespace p2sr::settings {
 
 		// off is the row's minimum.
 		m_writing         = true;
-		const bool stored = store( index, std::max< int >( value, row_minimum( which ) ) );
+		const bool stored = store( index, std::max( value, feature_info( which ).m_minimum ) );
 		m_writing         = false;
 		follow_performance( );
 
@@ -494,7 +493,7 @@ namespace p2sr::settings {
 	// a group's row switches every member, as the player's edit of each would.
 	void FeatureSettings::switch_group( std::size_t slot ) {
 		const bool on = m_config->toggle( m_groups[ slot ] );
-		for( const feature_t member : group_rows[ slot ] ) {
+		for( const feature_t member : members_of( slot ) ) {
 			const auto index = static_cast< std::size_t >( member );
 			if( m_ids[ index ] == invalid_setting )
 				continue;

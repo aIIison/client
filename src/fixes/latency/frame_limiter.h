@@ -1,5 +1,6 @@
 #pragma once
 
+#include "feature.h"
 #include "hook.h"
 #include "latency_pacer.h"
 #include "precise_wait.h"
@@ -9,6 +10,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
 
@@ -85,31 +87,23 @@ namespace p2sr {
 	// earlier frame already simulated. never below 0.
 	float host_frame_time( float accumulated, float carried ) noexcept;
 
-	// frame_limiter and low_latency: fps_max on a fixed schedule, waited for precisely (docs/re/latency.md, "What the
+	// frame_limiter: fps_max on a fixed schedule, waited for precisely (docs/re/latency.md, "What the
 	// client does instead"). each frame is due one interval after the last one was due, not after it started, so the
-	// real rate is fps_max instead of about 2% below it. game time stays exactly real time.
-	class FrameLimiter {
+	// real rate is fps_max instead of about 2% below it. game time stays exactly real time. low_latency's pacing is in the
+	// same wait.
+	class FrameLimiter : public Feature< FrameLimiter > {
 	public:
-		~FrameLimiter( );
+		FrameLimiter( );
+		~FrameLimiter( ) override;
 
-		bool install( );
-		void remove( );
+		void install( ) override;
+		void remove( ) override;
 
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		bool enabled( ) const noexcept {
-			return m_enabled.load( std::memory_order_relaxed );
-		}
-
-		bool installed( ) const noexcept {
-			return m_frame_complete.installed( ) && m_HostFrame.installed( );
-		}
+		std::string detail( ) const override;
 
 		// the precise wait and the pacing need the fps_max check and tier0's clock; false where they weren't found.
 		bool wait_available( ) const noexcept {
-			return installed( ) && m_FrameReady.installed( );
+			return m_FrameReady.installed( );
 		}
 
 		// Low latency: the pacing and the raised priorities.
@@ -126,18 +120,9 @@ namespace p2sr {
 			return m_timing;
 		}
 
-		// for p2sr_feature: frames held by the wait, and by the pacing or the driver's own wait, the wait's spin margin
-		// and the pacing's interval.
-		std::uint64_t waits( ) const noexcept {
-			return m_waits.load( std::memory_order_relaxed );
-		}
-
+		// for p2sr_feature: frames held by the pacing or the driver's own wait, and the pacing's interval.
 		std::uint64_t paced( ) const noexcept {
 			return m_paced.load( std::memory_order_relaxed );
-		}
-
-		double margin_us( ) const noexcept {
-			return static_cast< double >( m_wait.margin( ).count( ) ) / 1000.0;
 		}
 
 		float pace_interval_ms( ) const noexcept {
@@ -172,6 +157,8 @@ namespace p2sr {
 		// CEngine::Frame's fps_max check: whether a frame may run in this call.
 		static bool FrameReady( sdk::CEngine* engine, float accumulated, float* target );
 
+		// the carry: its two places in CEngine::Frame. false when this build doesn't match.
+		bool install_carry( );
 		void install_wait( );
 
 		// the check's steps, in their order.
@@ -191,8 +178,7 @@ namespace p2sr {
 		static inline Hook< bool( sdk::CEngine* engine, float accumulated, float* target ) > m_FrameReady;
 
 		// everything below is the engine thread's only, except the atomics and what present_timing( ) hands out.
-		CallSitePatch    m_frame_complete;
-		std::atomic_bool m_enabled{ };
+		CallSitePatch m_frame_complete;
 
 		// what the last frame's tail left in the accumulator; read and cleared by the next host call.
 		float m_carried{ };

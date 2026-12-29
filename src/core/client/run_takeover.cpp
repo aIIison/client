@@ -5,6 +5,7 @@
 #include "coop_part.h"
 #include "demos_part.h"
 #include "feature_table.h"
+#include "fps/multicore.h"
 #include "game_part.h"
 #include "hud_part.h"
 #include "menus_part.h"
@@ -193,7 +194,7 @@ namespace p2sr {
 			m_client->coop( ).m_robot_switch.level_restarts( );
 
 		// the multicore fix leaves the render mode alone until it is done.
-		game.m_fixes.hold_render_threading( true );
+		m_client->get< Multicore >( ).hold( true );
 		return true;
 	}
 

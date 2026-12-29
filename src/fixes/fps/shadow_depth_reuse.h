@@ -2,8 +2,9 @@
 
 #include "client/view.h"
 #include "display_hooks.h"
+#include "events.h"
+#include "feature.h"
 #include "math_types.h"
-#include "portal2_context.h"
 #include "qpc.h"
 #include "server/global_vars.h"
 #include "typed_hook.h"
@@ -11,42 +12,29 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
 
 	// shadow_depth_reuse: draws a flashlight's shadow-depth map once a frame, not once per split-screen view
 	// (docs/performance.md). it is drawn from the light, not the camera, so a second time changes nothing. with the
 	// stable depth order (ProjectedShadowCache) every view gives a light the same slot.
-	class ShadowDepthReuse {
+	class ShadowDepthReuse : public Feature< ShadowDepthReuse > {
 	public:
-		~ShadowDepthReuse( );
+		ShadowDepthReuse( );
 
-		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces );
-		void remove( );
+		void install( ) override;
+		void remove( ) override;
+		void set_enabled( bool on ) override;
+
+		std::string detail( ) const override;
+
+		// a new map has new textures, whether it reuses them now or not.
+		void on_map_loaded( const map_loaded_event_t& event );
 
 		// main thread: the view whose depth maps render next (its CViewSetup in CViewRender, one per split-screen slot;
 		// its origin is the eye).
 		void begin_view( const sdk::CViewSetup* view ) noexcept;
-
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		bool enabled( ) const noexcept {
-			return m_enabled.load( std::memory_order_relaxed );
-		}
-
-		bool installed( ) const noexcept {
-			return m_UpdateShadowDepthTexture.installed( );
-		}
-
-		std::uint64_t rendered_count( ) const noexcept {
-			return m_rendered.load( std::memory_order_relaxed );
-		}
-
-		std::uint64_t reused_count( ) const noexcept {
-			return m_reused.load( std::memory_order_relaxed );
-		}
 
 		// also reuses a light's map across frames, refreshing it at most this many times per second (0: same frame
 		// only). a light whose view changes re-renders at once; a moving caster's shadow lags by under 1/fps s.
@@ -64,16 +52,16 @@ namespace p2sr {
 			return m_invalidate.load( std::memory_order_acquire );
 		}
 
-		// invalidates on every device Reset too. detach_display( ) and remove( ) take it back.
-		void attach_display( DisplayHooks& display ) noexcept;
-		void detach_display( ) noexcept;
-
 		// the view-setup fields ComputeShadowDepthTextures writes for a light, one after the other.
 		static constexpr std::size_t key_size{ 0x80 };
 		using key_t = std::array< std::uint8_t, key_size >;
 		static key_t make_key( const sdk::CViewSetup& view ) noexcept;
 
 	private:
+		bool hears( ) const noexcept override {
+			return true;
+		}
+
 		// what one depth texture holds: which light, from when, and for which player's view.
 		struct entry_t {
 			const void* m_texture{ };
@@ -110,11 +98,20 @@ namespace p2sr {
 		// the maps seen last, one per depth texture.
 		std::array< entry_t, 32 > m_entries{ };
 
-		std::atomic_bool             m_enabled{ };
 		std::atomic_bool             m_invalidate{ };
 		std::atomic_int              m_max_fps{ };
 		std::atomic< std::uint64_t > m_rendered{ };
 		std::atomic< std::uint64_t > m_reused{ };
+	};
+
+	// shadow_depth_fps: how often a map reused across frames is drawn anew.
+	class ShadowDepthRate : public Feature< ShadowDepthRate > {
+	public:
+		ShadowDepthRate( );
+
+		void follow( ) override;
+
+		std::string detail( ) const override;
 	};
 
 }

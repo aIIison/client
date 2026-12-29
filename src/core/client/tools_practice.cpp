@@ -2,6 +2,10 @@
 
 #include "coop_part.h"
 #include "feature_table.h"
+#include "fps/multicore.h"
+#include "fps/partner_view.h"
+#include "fps/projected_shadow_cache.h"
+#include "fps/shadow_depth_reuse.h"
 #include "game_part.h"
 #include "game_state.h"
 #include "hud/hud.h"
@@ -10,6 +14,7 @@
 #include "run_part.h"
 #include "settings_part.h"
 #include "ui.h"
+#include "visuals/splitscreen_fullscreen.h"
 
 #include <cstddef>
 
@@ -137,7 +142,7 @@ namespace p2sr {
 			m_client->run( ).m_instant_restart.player_placed( );
 
 		// the multicore fix leaves the render mode alone until it is done.
-		game.m_fixes.hold_render_threading( true );
+		m_client->get< Multicore >( ).hold( true );
 		return true;
 	}
 
@@ -173,18 +178,18 @@ namespace p2sr {
 
 	// after any savestate, the player's or a level's start; loaded: the game is another moment's now.
 	void ToolsPart::savestate_ran( bool loaded ) {
-		Fixes& fixes = m_client->game( ).m_fixes;
-
 		// the multicore fix may go on.
-		fixes.hold_render_threading( false );
+		m_client->get< Multicore >( ).hold( false );
 
 		if( !loaded )
 			return;
 
 		// what the fixes keep of the frames before a load isn't the game's any more.
-		fixes.invalidate_render_caches( );
+		m_client->get< ProjectedShadowCache >( ).invalidate_all( );
+		m_client->get< ShadowDepthReuse >( ).invalidate( );
+		m_client->get< PartnerView >( ).invalidate( );
 		m_client->settings( ).put_options_back( );
-		fixes.lay_out_splitscreen( );
+		m_client->get< SplitscreenFullscreen >( ).lay_out( );
 	}
 
 	// why there are no instant savestates now; null while there are.

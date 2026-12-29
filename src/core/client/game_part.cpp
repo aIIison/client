@@ -5,8 +5,12 @@
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
+#include "game_modules.h"
+#include "game_profile.h"
 #include "game_state.h"
 #include "import_part.h"
+#include "latency/frame_limiter.h"
+#include "latency/mouse_reads.h"
 #include "loading_part.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
@@ -23,21 +27,8 @@
 #include <string>
 #include <system_error>
 
-// the engine bridge, the performance fixes and the front-end trims: how they install, and what they tell the client.
+// the engine bridge, the fixes and the front-end trims: how they install, and what they tell the client.
 namespace p2sr {
-
-	namespace {
-		// the display adjustments reached the fixes after they installed (attach_display): partner_view_fps follows.
-		void display_handed( Client& client, const char* problem ) {
-			client.available( )[ static_cast< std::size_t >( feature_t::partner_view_fps ) ] =
-			    client.game( ).m_fixes.available( feature_t::partner_view_fps );
-
-			if( problem )
-				client.require( false, problem );
-
-			client.apply_enabled_state( );
-		}
-	}
 
 	// -- the engine --
 
@@ -62,7 +53,7 @@ namespace p2sr {
 		m_engine.set_frame_trace( m_frame_metrics.get( ), game_callback< &GamePart::trace >, m_client );
 		m_render.set_frame_trace( m_frame_metrics.get( ) );
 		vulkan_layer( ).set_metrics( m_frame_metrics.get( ) );
-		m_render.set_present_timing( &m_fixes.present_timing( ) );
+		m_render.set_present_timing( &m_client->get< FrameLimiter >( ).present_timing( ) );
 
 		// the window's place, and its vsync.
 		const bool follows_window = m_client->events( ).add_listener< frame_event_t >(
@@ -99,58 +90,37 @@ namespace p2sr {
 		                   "its folder (see the engine bridge above)" );
 	}
 
-	// -- the performance fixes --
+	// -- the fixes --
 
 	void GamePart::install_fixes( ) {
-		// they install on the game thread at the first frame (Fixes::start), so every performance row stays
-		// unavailable until fixes_installed( ) fills them in from what actually installed.
-		Fixes::host_t host{ };
+		const bool waits = m_client->events( ).add_listener< frame_event_t >( game_callback< &GamePart::put_fixes_in >,
+		                                                                      m_client );
 
-		host.m_client          = m_client;
-		host.m_installed       = []( Client& client ) { client.game( ).fixes_installed( ); };
-		host.m_set_performance = []( Client& client, const feature_values_t& values ) {
-			client.game( ).set_performance( values );
-		};
-
-		host.m_metrics        = m_frame_metrics.get( );
-		host.m_rush           = &m_engine.rush( );
-		host.m_load_hooks     = &m_client->loading( ).m_load_hooks;
-		host.m_display_handed = &display_handed;
-
-		// p2sr_coop_spawn_test is development: off in Run mode.
-		host.m_development = []( Client& client, const char* command ) {
-			return client.run( ).m_run_mode.allow_development( command, &console_print_line, nullptr );
-		};
-
-		m_client->require( m_fixes.start( m_client->events( ), host ), "performance fixes couldn't start" );
+		m_client->require( waits, "performance fixes couldn't start" );
 	}
 
-	// on the game thread: every fix has installed or failed.
-	void GamePart::fixes_installed( ) {
-		feature_flags_t& available = m_client->available( );
+	void GamePart::put_fixes_in( const frame_event_t& ) {
+		Events&     events     = m_client->events( );
+		Components& components = m_client->components( );
+		events.remove_listener< frame_event_t >( game_callback< &GamePart::put_fixes_in >, m_client );
 
-		// their rows become available, and their failures join the install failures.
-		for( std::size_t index = 0; index < feature_count( ); ++index ) {
-			if( fixes_row( index ) )
-				available[ index ] = m_fixes.available( static_cast< feature_t >( index ) );
-		}
+		portal2_modules_t modules;
+		modules.refresh( );
 
-		for( std::size_t index = 0; index < m_fixes.problem_count( ); ++index )
-			m_client->require( false, m_fixes.problem( index ) );
+		// a game nobody knows gets none.
+		if( game::active( ) || game::detect( modules ) ) {
+			components.install( stage_t::first_frame );
 
-		// viewsnaps need the count divider on the game's mouse read.
-		const bool ready   = m_client->tools( ).m_viewsnaps_ready;
-		const bool divider = m_fixes.raw_mouse( ).divider_installed( );
+			if( m_display_handover.fixes_installed( ) )
+				components.install( stage_t::display );
 
-		if( ready && !divider )
-			m_client->require(
-			    false, "viewsnaps unavailable: they need the game's mouse read, which isn't hooked on this build" );
+			// they come out at the game's own shutdown (game_quits), while the modules they patch are still loaded.
+			m_client->require( events.available( event_t::client_shutdown ),
+			                   "performance fixes: the engine bridge has no client_shutdown event; fixes stay in at quit" );
+		} else
+			m_client->require( false, "performance fixes: the running game wasn't recognized; every fix is off" );
 
-		available[ static_cast< std::size_t >( feature_t::viewsnaps ) ] = ready && divider;
-
-		// the ones that add themselves, which come out at the game's own shutdown too.
-		m_client->components( ).install( stage_t::first_frame );
-		m_client->events( ).add_listener< client_shutdown_event_t >( game_callback< &GamePart::game_quits >, m_client );
+		offer_viewsnaps( );
 
 		// every fix gets its row.
 		m_client->apply_enabled_state( );
@@ -167,22 +137,16 @@ namespace p2sr {
 		m_client->imports( ).keep_imported_binds( );
 	}
 
-	// the modules they patch are still loaded.
-	void GamePart::game_quits( const client_shutdown_event_t& ) {
-		m_client->components( ).remove( stage_t::first_frame );
-	}
+	// they need the count divider on the game's mouse read.
+	void GamePart::offer_viewsnaps( ) {
+		const bool ready   = m_client->tools( ).m_viewsnaps_ready;
+		const bool divider = m_client->get< MouseReads >( ).mouse( ).divider_installed( );
 
-	// p2sr_performance (Fixes): every performance row at once, so the fixes are reapplied once.
-	void GamePart::set_performance( const feature_values_t& values ) {
-		for( std::size_t index = 0; index < feature_count( ); ++index ) {
-			if( !performance_row( index ) )
-				continue;
+		if( ready && !divider )
+			m_client->require(
+			    false, "viewsnaps unavailable: they need the game's mouse read, which isn't hooked on this build" );
 
-			m_client->features( )[ index ] = values[ index ];
-			m_client->settings( ).m_feature_settings.set( static_cast< feature_t >( index ), values[ index ] );
-		}
-
-		m_client->apply_enabled_state( );
+		m_client->available( )[ static_cast< std::size_t >( feature_t::viewsnaps ) ] = ready && divider;
 	}
 
 	// -- the front-end trims --

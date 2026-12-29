@@ -665,17 +665,6 @@ namespace p2sr {
 
 		// the run badge (HUD and menu) follows the mode and the features.
 		run( ).m_run_mode.update( m_mode, m_features, m_available );
-
-		// the rows fixes/ serves (the performance rows and hold_fov): each fix gets its row's value while the row is
-		// active (on, installed, allowed in this mode), else 0.
-		feature_values_t fixes{ };
-
-		for( std::size_t index = 0; index < feature_count( ); ++index ) {
-			if( fixes_row( index ) && feature_active( static_cast< feature_t >( index ) ) )
-				fixes[ index ] = m_features[ index ];
-		}
-
-		game( ).m_fixes.apply( fixes );
 	}
 
 	// Settings and the pages in its navigation, whichever is open.

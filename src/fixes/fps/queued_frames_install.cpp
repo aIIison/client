@@ -1,6 +1,8 @@
 #include "queued_frames.h"
 
 #include "address.h"
+#include "fixes.h"
+#include "fps/material_cache_flush.h"
 #include "linux_build.h"
 #include "vmt.h"
 
@@ -27,10 +29,29 @@ namespace p2sr {
 		}
 	}
 
-	bool QueuedFrames::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
-		if( m_instance || m_EndFrame.installed( ) )
-			return false;
+	QueuedFrames::QueuedFrames( )
+	    : Feature{ "frame_queue_depth", "frames the render thread may run behind the game (1 = the engine's one)" } {
+		row( "Frame rate & latency", "Render queue depth",
+		     "Frames the renderer may work behind the game. 1 is the game's own, 2 can be smoother." );
+		performance( );
+		range( 1, 2, 1 );
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
 
+		// its hook changes the bytes that one finds ForceSingleThreaded by.
+		after< MaterialCacheFlush >( );
+	}
+
+	void QueuedFrames::install( ) {
+		const Fixes& fixes = get< Fixes >( );
+
+		if( set_up( fixes.modules( ), fixes.interfaces( ) ) )
+			listen< &QueuedFrames::on_frame >( );
+		else
+			fail( "optional frame-queue ring unavailable" );
+	}
+
+	bool QueuedFrames::set_up( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
 		if( !modules.m_material_system || !modules.m_tier0 )
 			return false;
 

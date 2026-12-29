@@ -18,7 +18,7 @@ namespace p2sr::sandbox {
 		available.fill( true );
 
 		if( state == "fixes" || state == "both" )
-			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
+			values[ static_cast< std::size_t >( row_named( "no_viewmodel_shadow" ) ) ] = 1;
 
 		run_mode::game_setup_t game{ };
 		game.m_plugins           = state == "plugins";

@@ -3,6 +3,7 @@
 #include "console.h"
 #include "coop_part.h"
 #include "feature_table.h"
+#include "fps/multicore.h"
 #include "game_part.h"
 #include "game_state.h"
 #include "loading_part.h"
@@ -103,29 +104,27 @@ namespace p2sr {
 	}
 
 	bool RunPart::save_start( instant_restart::start_t start ) {
-		GamePart&  game = m_client->game( );
 		const auto done = run_callback< &RunPart::start_done >;
 
-		if( !game.m_engine.request_savestate( savestate_op_t::save, start_slot( start ), done, m_client ) )
+		if( !m_client->game( ).m_engine.request_savestate( savestate_op_t::save, start_slot( start ), done, m_client ) )
 			return false;
 
 		// the multicore fix leaves the render mode alone until it is done.
-		game.m_fixes.hold_render_threading( true );
+		m_client->get< Multicore >( ).hold( true );
 		return true;
 	}
 
 	bool RunPart::load_start( instant_restart::start_t start ) {
-		GamePart&  game = m_client->game( );
 		const auto done = run_callback< &RunPart::start_done >;
 
-		if( !game.m_engine.request_restart( start_slot( start ), done, m_client ) )
+		if( !m_client->game( ).m_engine.request_restart( start_slot( start ), done, m_client ) )
 			return false;
 
 		// the snap for the level's start is set before the player is there, as in a real restart.
 		m_client->tools( ).m_viewsnaps.level_loads( );
 		m_client->coop( ).m_robot_switch.level_restarts( );
 
-		game.m_fixes.hold_render_threading( true );
+		m_client->get< Multicore >( ).hold( true );
 		return true;
 	}
 
