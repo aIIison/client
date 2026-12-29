@@ -11,6 +11,7 @@
 #include "restart_cover_linux.h"
 #include "splash.h"
 #include "steam_folders_linux.h"
+#include "taskbar.h"
 #include "text.h"
 #include "user_data.h"
 
@@ -311,6 +312,7 @@ namespace p2sr::boot {
 				return start_updated( client_folder, version, argv );
 
 			keep_writable( client_folder, data_folder );
+			os::claim_taskbar_button( );
 
 			// LD_PRELOAD splits on spaces even inside quotes. The loader's search path accepts spaces.
 			if( client_folder.find_first_of( ":;" ) != std::string::npos )

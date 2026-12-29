@@ -35,6 +35,23 @@ and a takeover start only from the main menu, and say so there. This narrows "Se
 run with the partner, which goes from level to level by itself. [recorded_partner.md](recorded_partner.md),
 [#2166](https://github.com/aIIison/client/issues/2166).
 
+### 2026-12-29 · maintainer · A pin of the running game is a pin of the client
+**Decision:** a pin that the player makes on the taskbar while in game starts the client as its shortcut does, with the
+startup film and the update check. Pins made before that work as well, without pinning again. Portal 2's own pins stay as
+they are.
+**Means:** [#2168](https://github.com/aIIison/client/issues/2168). The game's window says that it is the client's: on Windows
+with an app ID, `P2SR.Client`, which the client's shortcuts have too, on Linux with a window class, `p2sr-client`, which is
+its menu entry's name. All of them change together (`src/os/taskbar_*.cpp`, `scripts/setup.iss`, `scripts/install.ps1`,
+`scripts/install.sh`). The safe mode's shortcut has no such ID, so a pin made in safe mode starts the client normally. At
+its start the client gives an older pin of its own the ID: only one that starts this very client without arguments.
+
+### 2026-12-29 · maintainer · The ghost moves right with every player model
+**Decision:** the ghost has to move like a player also with a modpack's player model, and has to look airborne while it
+is in the air.
+**Means:** it finds its animations by what the game plays them for, not by the names in Valve's models, and a ghost read
+from a demo has the jumps and crouches of the run in it. A model without any of a player's animations gives the plain
+figure instead of a pose with its arms out. [re/ghost.md](re/ghost.md), [#2171](https://github.com/aIIison/client/issues/2171).
+
 ### 2026-12-29 · maintainer · The client always draws through its own DXVK
 **Decision:** the switch for the newer DXVK goes. Every player gets the one that comes with the client, and code that is
 there only for the game's older one goes too.

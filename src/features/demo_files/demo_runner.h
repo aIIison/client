@@ -70,6 +70,11 @@ namespace p2sr::demos {
 	void coop_positions( const std::vector< demo_moment_t >& moments, std::int32_t start,
 	                     std::vector< demo_position_t >& positions );
 
+	// how the player stood at each of a single player demo's positions: crouched, and in the air. the demo's own ticks
+	// aren't the server's, so its packets (ticks) say which state belongs to which.
+	void take_stances( const std::vector< runner_state_t >& states, const std::vector< server_tick_t >& ticks,
+	                   std::vector< demo_position_t >& positions ) noexcept;
+
 	// a run's demo's positions on the run's own timeline: a coop demo (it names its player's robot) by coop_positions,
 	// a single player one from its timer's start (keep_run_from) when by_timer. without the timer, final_ticks place
 	// either (keep_run). false as read_positions. reads the whole demo: never per frame.

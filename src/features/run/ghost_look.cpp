@@ -132,6 +132,25 @@ namespace p2sr::ghost {
 		}
 	}
 
+	bool in_air( const sample_t* samples, std::size_t count, std::size_t at ) noexcept {
+		const bool air = samples[ at ].m_airborne;
+
+		// from where it has been so, but no further back than it takes to count.
+		std::size_t first = at;
+		while( first > 0 && samples[ first - 1 ].m_airborne == air &&
+		       samples[ at ].m_tick - samples[ first ].m_tick < settled_ticks )
+			--first;
+
+		// to where that changes.
+		std::size_t after = at + 1;
+		while( after < count && samples[ after ].m_airborne == air &&
+		       samples[ after ].m_tick - samples[ first ].m_tick < settled_ticks )
+			++after;
+
+		const bool settled = after == count || samples[ after ].m_tick - samples[ first ].m_tick >= settled_ticks;
+		return settled ? air : !air;
+	}
+
 	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity,
 	                          race_t race ) noexcept {
 		player_pose_t pose{ };
@@ -150,10 +169,10 @@ namespace p2sr::ghost {
 		}
 
 		// what it does there.
-		if( sample.m_ducked )
-			pose.m_animation = moving ? player_animation_t::crouch_walk : player_animation_t::crouch;
-		else if( sample.m_airborne )
+		if( sample.m_airborne )
 			pose.m_animation = player_animation_t::air;
+		else if( sample.m_ducked )
+			pose.m_animation = moving ? player_animation_t::crouch_walk : player_animation_t::crouch;
 		else
 			pose.m_animation = moving ? player_animation_t::run : player_animation_t::stand;
 
