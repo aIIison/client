@@ -161,8 +161,8 @@ Repeating p2boost's Windows comparison needs a normal, visible start.
 `f1bf1777`, Portal 2 build 27196539, Ryzen 5 3600, 30 GiB usable RAM, Ubuntu 26.04.1
 (kernel 7.0.0-48-generic), Radeon RX 7600 with 32-bit RADV 26.3.2 and DXVK-native 3.0.2.
 The game ran under headless gamescope 3.16.20 on a GNOME Wayland host. The hidden Xwayland
-window measures the game and its presentation path. It cannot show how the desktop or monitor
-presents those frames.
+window lets us time the game and its presentation path. It cannot show how the desktop or
+monitor presents those frames.
 
 **Stock and client.** Five alternating rounds, five seconds per capture after five seconds
 of warm-up and two seconds to settle. Mesa's 32-bit overlay timed presents in fresh games at
@@ -249,9 +249,20 @@ the added main-thread cost from 2.64 to 0.24 ms/s at 1,000 reports/s, 8.28 to 0.
 4,000 and 14.64 to 1.78 at 8,000. The synthetic feed's counts matched in every case
 except both 8,000/s trials with the thread off ([#2225](https://github.com/aIIison/client/issues/2225)).
 
-**Menus.** One pass of `tests/game/menu_frames.cfg` at 640×360, uncapped with vsync off.
-Each row covers a separate trace of about five seconds. The last column is the single longest
-game frame in that trace. The level, pause menu and HUD editor use `sp_a1_intro3`.
+**Menus.** Mesa timed presents for the stock and client menus. One capture per
+menu at 640×360, uncapped with vsync off, after five seconds to settle. The pause
+menu was over `sp_a1_intro3`. The client's longest paused frame was an isolated
+20.59 ms interval. The next longest was 2.52 ms.
+
+| Menu | Average FPS | 1% low FPS | Longest interval (ms) |
+|---|---:|---:|---:|
+| Stock main | 3,929 | 399 | 38.07 |
+| Client main | 3,755 | 1,827 | 6.78 |
+| Stock pause | 1,282 | 878 | 1.84 |
+| Client pause | 1,516 | 795 | 20.59 |
+
+The next two tables use the client's own game-thread clock. In `tests/game/menu_frames.cfg`
+each trace lasted about four to five seconds. The level, pause menu and HUD editor use `sp_a1_intro3`.
 
 | Scene | Average FPS | 1% low FPS | Longest frame (ms) |
 |---|---:|---:|---:|
@@ -266,8 +277,8 @@ game frame in that trace. The level, pause menu and HUD editor use `sp_a1_intro3
 | Pause menu | 1,421 | 977 | 1.86 |
 | HUD editor | 1,234 | 605 | 2.22 |
 
-The first press landed on the View heading at (290, 336). The 292 ms frame came before
-the pointer moved. A fresh game reproduced the delay at 283.70 ms
+The scripted drag began on the View heading at (290, 336). The 292 ms frame came
+before the pointer moved. A fresh game reproduced the delay at 283.70 ms
 ([#2215](https://github.com/aIIison/client/issues/2215)). Each of the six Settings page
 changes had a frame between 13.89 and 24.49 ms ([#2223](https://github.com/aIIison/client/issues/2223)).
 
@@ -284,9 +295,11 @@ and New. Each tab test made six changes.
 | Switch board tabs while paused | 619 | 64 | 26.28 |
 | Scroll Workshop | 1,278 | 423 | 4.54 |
 | Switch Workshop tabs | 845 | 71 | 184.98 |
+| Open Settings from the main menu | 576 | 69 | 41.17 |
 | Drag Field of view, 1,000 moves/s | 327 | 49 | 22.29 |
 | Drag Field of view while paused, 1,000 moves/s | 235 | 41 | 24.77 |
 | Change Settings pages while paused | 627 | 107 | 17.89 |
+| Drag the HUD timer in the editor opened from pause | 1,121 | 223 | 8.89 |
 
 The board had long frames both scrolling and switching tabs
 ([#2224](https://github.com/aIIison/client/issues/2224)). Workshop had one large
@@ -325,6 +338,19 @@ Switching one row at a time at a 60 FPS cap, `wake_workers` saved 755 ± 9 ms pe
 Challenge Mode restart and `load_uncap` saved 61 ± 16 ms. The difference with
 `load_screen_delays` was +8.6 ± 8.9 ms ([#2239](https://github.com/aIIison/client/issues/2239)).
 All three tests used three pairs and had identical timing ticks.
+
+**Half an hour of restarts.** After one warm-up restart in Challenge Mode on
+`sp_a1_intro3`, the game restarted every 12 seconds. The load counter advanced
+on all 150 restarts. The player stayed still. Each five-second trace started
+about four seconds after the restart, so it excludes the load itself.
+
+| Point | Resident memory (MiB) | `p2sr.log` (bytes) | Average FPS | 1% low FPS | Longest frame (ms) |
+|---|---:|---:|---:|---:|---:|
+| Start | 575.56 | 1,690 | 1,502.6 | 642.9 | 2.140 |
+| After 30 minutes | 590.05 | 1,690 | 1,502.9 | 651.5 | 2.110 |
+
+Resident memory grew by 14.49 MiB, including 11.13 MiB in the first six minutes.
+The log stayed the same size and the two traces showed no slowdown.
 
 ## Performance changes
 

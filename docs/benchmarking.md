@@ -140,14 +140,14 @@ short hidden game run (through `scripts/game_test.ps1`) loads a fixed scene (`-M
 windowed, borderless and fullscreen) switches to it with `mat_setvideomode`, traces `-Seconds`
 (default 10) with `p2sr_trace` and keeps the trace's summary.
 
-On Windows the windowed modes run in one game
-on a desktop of its own (every test game's default). A fullscreen Reset fails there and the game quits, so
+On Windows the windowed modes run in one game on a desktop of its own. A fullscreen
+Reset fails there and the game quits, so
 fullscreen runs in a second game on your desktop, never shown, with its focus calls blocked, as
 `tests/game/display_fullscreen.cfg` does. `-SameDesktop` runs every mode in that one game on your
 desktop instead; use it to compare fullscreen with the windowed modes. A desktop of its own is
 never shown, so nothing composes its frames, and there a screen-sized window costs nothing to
 present, which it does on yours. Borderless and fullscreen take the
-screen's size, the window 1024x576 (#1167): the test copy can't
+screen's size. The window is 1024x576 (#1167). The test copy can't
 change the screen's mode, so a smaller fullscreen would present into a screen-sized swapchain,
 scaled every frame, and measure that scaling ([re/latency.md](re/latency.md#why-fullscreen-measured-slower-in-1163s-bench)).
 After each mode the bench runs `p2sr_status`, and the summary lists its `present:` line: the mode,
@@ -231,10 +231,9 @@ in the two windows where DXVK logged IMMEDIATE. The client's Vulkan layer overri
 that request. At the same resolution, borderless took about 19 ms longer than fullscreen
 at the median with vsync on ([#2234](https://github.com/aIIison/client/issues/2234)).
 
-**Earlier run in WSL2** under `xvfb-run` (no GPU for Vulkan there, so DXVK used llvmpipe): every mode
-passed, and each traced frame paired its input read and its render end with its Present (89, 69
-and 68 frames, all of them paired). Its rates (7 to 9 fps) are the software rasterizer's, not a
-player's.
+**Earlier run in WSL2.** With no GPU available under `xvfb-run`, DXVK used llvmpipe.
+All three modes passed and every traced frame paired its input read and render end
+with its Present. The 7 to 9 FPS below reflect software rendering.
 
 | Mode | Frames | Avg FPS | Input to present p50 / p99 ms | Present mode | Images |
 |---|---:|---:|---|---|---:|
