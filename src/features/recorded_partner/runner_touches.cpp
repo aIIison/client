@@ -266,19 +266,23 @@ namespace p2sr::recorded_partner {
 		                   std::int32_t owner ) {
 			const std::vector< demos::gate_t >& gates = scan.m_demo.m_gates;
 
+			// a marked one says where they went in and came out.
+			const vector_t& in  = to.m_trip ? to.m_entry : from.m_position;
+			const vector_t& out = to.m_trip ? to.m_exit : to.m_position;
+
 			// placed between the runner's two packets, it is only up at the later.
 			for( const std::int32_t tick : { from.m_tick, to.m_tick } ) {
-				const demos::gate_t* entry = portal_near( gates, owner, tick, from.m_position );
-				const demos::gate_t* exit  = portal_near( gates, owner, tick, to.m_position );
+				const demos::gate_t* entry = portal_near( gates, owner, tick, in );
+				const demos::gate_t* exit  = portal_near( gates, owner, tick, out );
 
 				if( !entry || !exit || entry == exit )
 					continue;
 
-				const touch_t one = pair_touch( scan, thing_kind_t::portals, from.m_tick, from.m_tick,
-				                                { entry, exit } );
+				const std::int32_t first = std::max( { from.m_tick, entry->m_open, exit->m_open } );
+				const touch_t      one   = pair_touch( scan, thing_kind_t::portals, first, first, { entry, exit } );
 
 				// each trip is one of its own.
-				if( from.m_tick > scan.m_demo.m_run_start && partners( scan, one ) )
+				if( first > scan.m_demo.m_run_start && partners( scan, one ) )
 					scan.m_touches.push_back( one );
 
 				return true;

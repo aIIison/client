@@ -153,8 +153,11 @@ namespace p2sr::recorded_partner {
 					const moment_t& from = moments[ index - 1 ];
 					moment_t&       to   = moments[ index ];
 
-					// the trip's tick is its entity packet's, a tick or so from the moments'.
-					if( to.m_tick < trip - max_step || from.m_tick > trip + max_step || to.m_tick <= from.m_tick )
+					// the trip's tick is its entity packet's, a tick or so from the moments', or the packet after them.
+					const bool next_shows = index + 1 < moments.size( ) && moments[ index + 1 ].m_tick >= trip;
+					const bool past       = to.m_tick < trip - max_step && !next_shows;
+
+					if( past || from.m_tick > trip + max_step || to.m_tick <= from.m_tick )
 						continue;
 
 					const trip_pair_t pair = pair_between( gates, from, to );

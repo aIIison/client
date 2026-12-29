@@ -88,7 +88,8 @@ has no place in the run.
 - **Between two packets** the path is a curve through both with the velocity at each (`path_at`,
   `moment_velocity`), on no axis past either: one who stopped at a wall doesn't go into it. Across a portal each side goes on with its own velocity. Which steps are portal
   trips comes from the robot's own trip count (`mark_trips`): around it, a step that is shorter through a
-  pair than straight, as a trip isn't always faster than a player. A gap of more than 30 ticks (a load) isn't filled in.
+  pair than straight, as a trip isn't always faster than a player. With packets lost, the count can come one packet after
+  the step. A gap of more than 30 ticks (a load) isn't filled in.
 
 ## Loading a track
 

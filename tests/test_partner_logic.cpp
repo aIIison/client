@@ -158,7 +158,15 @@ namespace p2sr::tests {
 			       path.m_portal && path.m_position.m_z == 0.0f ) )
 				return false;
 
-			return true;
+			// packets lost: the count comes with the packet after the one that shows the trip (Propulsion Crushers).
+			std::vector< demos::demo_moment_t > lost;
+
+			for( const std::int32_t tick : { 10, 33, 56, 57 } )
+				lost.push_back( { tick, { tick < 33 ? 0.0f : 5000.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 0 } );
+
+			mark_trips( lost, { 53 }, { } );
+
+			return lost[ 1 ].m_portal && !lost[ 2 ].m_portal && !lost[ 3 ].m_portal;
 		}
 
 		// slower than that (135 units in 3 ticks) it is a trip when it is shorter through a pair, and
