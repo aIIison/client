@@ -101,8 +101,7 @@ namespace p2sr {
 	// the player with this number on the server; unknown for no player's number.
 	actor_t player_actor( std::int32_t number ) noexcept;
 
-	// on a guest: whose flag came last, by the ones that were touched before, the guest's own first. the guest is the
-	// server's second player.
+	// on a guest: whose flag came last, now that both are in, by the ones that were touched before, in the server's order.
 	actor_t guest_finisher( const std::array< bool, 2 >& touched_before ) noexcept;
 
 	// one portal from tick to tick.

@@ -73,7 +73,8 @@ namespace p2sr {
 		if( touched_before[ 0 ] == touched_before[ 1 ] )
 			return actor_t::unknown;
 
-		return touched_before[ 0 ] ? actor_t::first : actor_t::second;
+		// one was in, so the other player ended the run.
+		return touched_before[ 0 ] ? actor_t::second : actor_t::first;
 	}
 
 	// -- a portal --

@@ -1,3 +1,4 @@
+#include "bridge/coop_logic.h"
 #include "bridge/gameplay_watch.h"
 #include "demo_support.h"
 #include "demos/demo_stamps.h"
@@ -544,18 +545,38 @@ namespace p2sr::tests {
 			RecordedLevel exit{ "sp_a2_core" };
 			RecordedLevel message{ "mp_coop_doors", 2 };
 
-			// on a guest, whose own flag is the first one here.
-			const bool guest = guest_finisher( { true, false } ) == actor_t::first &&
-			                   guest_finisher( { false, true } ) == actor_t::second &&
-			                   guest_finisher( { false, false } ) == actor_t::unknown;
-
-			return guest &&
-			       same( "flags", finish_of( flags, { finish_source_t::flag, player_actor( 0 ) } ),
+			return same( "flags", finish_of( flags, { finish_source_t::flag, player_actor( 0 ) } ),
 			             { "at tick 50: by slot 0; the client saw the end flags" } ) &&
 			       same( "exit", finish_of( exit, { finish_source_t::exit, actor_t::first } ),
 			             { "at tick 50: by slot 0; worked out from the level's exit" } ) &&
 			       same( "message", finish_of( message, { finish_source_t::result } ),
 			             { "at tick 50: by an unknown player; the game's result message" } );
+		}
+
+		// what a guest's demo says when the end node goes from one skin to the one with both flags in.
+		texts_t guest_finish( std::int32_t skin_before, bool guest_in_first_team ) {
+			cm_end_flags_t flags{ };
+			cm_end_flags_from_skin( skin_before, flags );
+
+			RecordedLevel level{ "mp_coop_doors", 2 };
+			return finish_of( level, { finish_source_t::flag, guest_finisher( flags_by_player( flags, guest_in_first_team ) ) } );
+		}
+
+		// a guest is the server's second player, slot 1, and may be on either team.
+		bool test_guest_finisher( ) {
+			constexpr std::int32_t none{ 3 };
+			constexpr std::int32_t first_team{ 1 };
+			constexpr std::int32_t second_team{ 2 };
+
+			const texts_t slot_0{ "at tick 50: by slot 0; the client saw the end flags" };
+			const texts_t slot_1{ "at tick 50: by slot 1; the client saw the end flags" };
+			const texts_t unknown{ "at tick 50: by an unknown player; the client saw the end flags" };
+
+			return same( "the host, then the guest", guest_finish( first_team, false ), slot_1 ) &&
+			       same( "the guest, then the host", guest_finish( second_team, false ), slot_0 ) &&
+			       same( "the host, then the guest, other teams", guest_finish( second_team, true ), slot_1 ) &&
+			       same( "the guest, then the host, other teams", guest_finish( first_team, true ), slot_0 ) &&
+			       same( "both in one look", guest_finish( none, false ), unknown );
 		}
 
 		// a guest's run is ended by the partner's client first, then the guest sees the flags itself.
@@ -687,6 +708,7 @@ namespace p2sr::tests {
 		    { "gameplay portal shots", test_portal_shots },
 		    { "gameplay portal moves", test_portal_moves },
 		    { "gameplay finisher", test_finisher },
+		    { "gameplay guest finisher", test_guest_finisher },
 		    { "gameplay partner said so", test_partner_said_so },
 		    { "gameplay crouch fly", test_crouch_fly },
 		    { "gameplay entity serials", test_serials },
