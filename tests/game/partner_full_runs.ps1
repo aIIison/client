@@ -416,7 +416,7 @@ function ConvertTo-Ticks([string]$time) {
 }
 
 # how a game against another run ended. $stand is the link the partner stands at
-# for good ('gate wait @exit_door'), '' for none; its body's reason comes before it.
+# for good ('gate @exit_door'), '' for none; its body's reason comes before it.
 function Get-Verdict([string[]]$lines, [bool]$finished, [bool]$ended, [string]$stand, [string]$route) {
     # a robot that falls and doesn't take its jump up again stays down until the player resets,
     # so the first such fall before the finish ends the run.
@@ -458,7 +458,7 @@ foreach ($case in @(
         @('FAIL: the game ended early', @($stands), $false, $false, '', 'other'),
         @('FAIL: no finish, and it stands for nothing', @($stands, $goesOn), $false, $true, '', 'other'),
         @('split: portals', @($stands), $false, $true, '', 'other'),
-        @('split: portals, gate wait a', @($stands), $false, $true, 'gate wait a', 'other'),
+        @('split: portals, gate a', @($stands), $false, $true, 'gate a', 'other'),
         @('fell bridge@7', @($falls, 'run finished: Doors 9.00, x'), $true, $true, '', 'other'),
         @('finished', @('run finished: Doors 9.00, x', $falls), $true, $true, '', 'record'),
         @(
@@ -478,9 +478,9 @@ foreach ($case in @(
             ), $false, $true, '', 'record'
         ),
         @(
-            "FAIL: stands for gate wait a, the player's body stands for door", @(
+            "FAIL: stands for gate a, the player's body stands for door", @(
                 'test_drive: its body stands at track tick 5 (server tick 6): door'
-            ), $false, $true, 'gate wait a', 'record'
+            ), $false, $true, 'gate a', 'record'
         ),
         @("look: stands for portals, the player's run not at its end", @($stands), $false, $true, '', 'unsure'))) {
     $got = Get-Verdict $case[1] $case[2] $case[3] $case[4] $case[5]
@@ -594,7 +594,7 @@ p2sr_pass
         $placed = Get-All $lines 'recorded_partner: placed (\d+) units away by a teleport at run tick (\d+)'
         $off = Get-All $lines 'recorded_partner: off its run after each server tick: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most at run tick (\d+); (\d+) portal trips'
         $refused = Get-All $lines 'recorded_partner: the game refused to place it'
-        $stood = Get-All $lines 'recorded_partner: stands at track tick (\d+) \(server tick \d+\) for its (\w+ \w+) link \((.*)\)'
+        $stood = Get-All $lines 'recorded_partner: stands at track tick (\d+) \(server tick \d+\) for its (\w+) link \((.*)\)'
         $wentOn = Get-All $lines 'recorded_partner: goes on from track tick (\d+) after (\d+) ticks standing'
 
         # a stand it never went on from: it stood for good.

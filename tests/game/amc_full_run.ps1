@@ -178,7 +178,7 @@ function Get-Falls([string[]]$lines, [string]$who) {
 function Get-Stand([string[]]$lines) {
     $stand = ''
     foreach ($line in $lines) {
-        if ($line -match '^\[p2sr\] recorded_partner: stands at track tick (\d+) .*? for its (\S+ \S+) link') {
+        if ($line -match '^\[p2sr\] recorded_partner: stands at track tick (\d+) .*? for its (\S+) link') {
             $stand = "$($Matches[2]) link @$($Matches[1])"
         } elseif ($line -match '^\[p2sr\] recorded_partner: its body stands at track tick (\d+) .*?: (\w+)') {
             $stand = "$($Matches[2]) @$($Matches[1])"
