@@ -141,6 +141,7 @@ namespace p2sr::tests {
 
 			// each test starts at the same time, whichever ran before it.
 			g_clock = 1700000000;
+			m_demos.switch_to( true );
 		}
 
 		// the store's writes land; then the next prune sees them.

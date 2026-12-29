@@ -13,6 +13,9 @@ namespace p2sr::coop_lobby {
 		                                "menu, then try again" };
 	}
 
+	LobbyGate::LobbyGate( ) : SelfAdding{ "lobby_gate", stage_t::menus } {
+	}
+
 	LobbyGate::~LobbyGate( ) {
 		remove( );
 	}

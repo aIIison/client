@@ -6,6 +6,7 @@
 #include "board_submit/submit_rules.h"
 #include "challenge_mode/cm_finish_board.h"
 #include "console/console.h"
+#include "demos/demos.h"
 #include "game_options/cvar_rows.h"
 #include "latency_rows.h"
 #include "recorded_partner/recorded_partner.h"
@@ -378,12 +379,12 @@ namespace p2sr::sandbox {
 		}
 
 		bool feature_available( void*, feature_t which ) {
-			return sample_all_available || ( which != feature_t::auto_demos && which != row_named( "shadow_depth_fps" ) );
+			return sample_all_available || ( which != demos::Demos::which( ) && which != row_named( "shadow_depth_fps" ) );
 		}
 
 		const char* feature_reason( void*, feature_t which ) {
-			return which == feature_t::auto_demos ? "the demo recorder's hook wasn't found on this build"
-			                                      : "optional shadow-depth reuse unavailable";
+			return which == demos::Demos::which( ) ? "the demo recorder's hook wasn't found on this build"
+			                                       : "optional shadow-depth reuse unavailable";
 		}
 
 		// as core/client/settings_part.cpp's row_need says it.

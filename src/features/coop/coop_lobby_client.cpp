@@ -1,0 +1,172 @@
+#include "coop_lobby_screen.h"
+
+#include "bridge/engine_bridge.h"
+#include "client.h"
+#include "client/menus_part.h"
+#include "client/part_callbacks.h"
+#include "community_coop_hold.h"
+#include "coop_link.h"
+#include "fullgame/fullgame.h"
+#include "host_swap.h"
+#include "lobby_gate.h"
+#include "match_lobby.h"
+#include "run/preflight_screen.h"
+#include "workshop/item_query.h"
+#include "workshop/local_maps.h"
+#include "workshop/map_download.h"
+#include "workshop/workshop_screen.h"
+
+#include <cstring>
+
+// what the coop lobby asks of the client: the match session behind it, the friends, and a workshop map.
+namespace p2sr::coop_lobby {
+	// the browser's coop Play and Practice open it, and so does a session joined from the
+	// Steam overlay. where it can't work, the row is unavailable and the stock flow stays.
+	void CoopLobbyScreen::install( ) {
+		std::string problem = client( ).game( ).ui_problem( document );
+
+		if( problem.empty( ) && !install( client_sources( ) ) )
+			problem = "the UI refused its document or data";
+
+		if( !problem.empty( ) ) {
+			fail( problem );
+			return;
+		}
+
+		// a host's progress reset is the guest's too.
+		if( coop::Link& link = get< coop::Link >( ); link.works( ) )
+			link.set_reset_listener( member_callback< &CoopLobbyScreen::reset_by_host >, this );
+	}
+
+	CoopLobbyScreen::sources_t CoopLobbyScreen::client_sources( ) const {
+		coop_lobby_actions_t actions{ };
+		actions.m_context = &client( );
+
+		// the session.
+		actions.m_state    = component_callback< &CoopLobbyScreen::game_session >;
+		actions.m_host     = component_callback< &LobbyGate::host >;
+		actions.m_start    = component_callback< &CoopLobbyScreen::start_session >;
+		actions.m_join     = component_callback< &LobbyGate::join >;
+		actions.m_leave    = component_callback< &MatchLobby::leave >;
+		actions.m_set_mode = member_callback< &Client::set_mode >;
+
+		// the friends to invite.
+		actions.m_friends        = component_callback< &MatchLobby::friends >;
+		actions.m_avatar         = component_callback< &MatchLobby::avatar >;
+		actions.m_invite         = component_callback< &MatchLobby::invite >;
+		actions.m_invites        = component_callback< &MatchLobby::invites >;
+		actions.m_invite_overlay = component_callback< &MatchLobby::invite_overlay >;
+
+		// the progress reset, through the game's own commands.
+		actions.m_command    = member_callback< &Client::run_command >;
+		actions.m_leave_map  = menus_callback< &MenusPart::leave_map >;
+		actions.m_set_global = engine_callback< &EngineBridge::set_server_global >;
+		actions.m_partner    = engine_callback< &EngineBridge::coop_partner >;
+		actions.m_progress   = component_callback< &CoopLobbyScreen::saved_progress >;
+
+		actions.m_workshop = workshop_actions( );
+
+		// and a partner on the client resets with it.
+		if( get< coop::Link >( ).works( ) ) {
+			actions.m_send_reset      = component_callback< &coop::Link::send_reset >;
+			actions.m_reset_confirmed = component_callback< &coop::Link::reset_confirmed >;
+		}
+
+		sources_t sources{ };
+		sources.m_ui      = &ui( );
+		sources.m_events  = &events( );
+		sources.m_state   = &client( ).game_state( );
+		sources.m_config  = &config( );
+		sources.m_actions = actions;
+
+		return sources;
+	}
+
+	workshop_actions_t CoopLobbyScreen::workshop_actions( ) const {
+		workshop_actions_t actions{ };
+		actions.m_context = &client( );
+		actions.m_usable  = component_callback< &CommunityCoopHold::holding >;
+
+		// the map on this PC.
+		actions.m_file  = component_callback< &workshop::LocalMaps::file_now >;
+		actions.m_known = component_callback< &workshop::LocalMaps::about >;
+		actions.m_solo  = component_callback< &CoopLobbyScreen::play_workshop_solo >;
+
+		// the map on the Workshop.
+		actions.m_ask           = component_callback< &workshop::ItemQuery::ask >;
+		actions.m_answer        = component_callback< &CoopLobbyScreen::workshop_answer >;
+		actions.m_download      = component_callback< &workshop::MapDownload::start >;
+		actions.m_cancel        = component_callback< &workshop::MapDownload::cancel >;
+		actions.m_read_download = component_callback< &workshop::MapDownload::read >;
+
+		// the partner.
+		actions.m_offer         = component_callback< &MatchLobby::offer_map >;
+		actions.m_send_progress = component_callback< &MatchLobby::send_progress >;
+		actions.m_send_ready    = component_callback< &MatchLobby::send_ready >;
+
+		return actions;
+	}
+
+	const workshop::item_t* CoopLobbyScreen::workshop_answer( float seconds ) {
+		workshop::ItemQuery& steam = get< workshop::ItemQuery >( );
+
+		steam.tick( seconds );
+		return steam.answer( );
+	}
+
+	bool CoopLobbyScreen::play_workshop_solo( const char* map ) {
+		return get< preflight::PreflightScreen >( )
+		    .start_checked( component_callback< &workshop::WorkshopScreen::start_map >, map );
+	}
+
+	// -- the match session --
+
+	const lobby_state_t* CoopLobbyScreen::game_session( ) const {
+		const MatchLobby& match = get< MatchLobby >( );
+
+		return match.connected( ) ? &match.state( ) : nullptr;
+	}
+
+	bool CoopLobbyScreen::start_session( ) {
+		MatchLobby& match = get< MatchLobby >( );
+
+		const bool new_run = begins_run( match.state( ) );
+		const bool started = match.start( );
+		client( ).menus( ).end_run_after( started && new_run );
+
+		return started;
+	}
+
+	bool CoopLobbyScreen::begins_run( const lobby_state_t& session ) const {
+		const fullgame::category_t& category = get< fullgame::Timer >( ).category( );
+
+		return campaign_session( session ) && std::strcmp( session.m_map, category.m_first_map ) == 0;
+	}
+
+	// the loading screen hides a host swap, and nothing else may show then.
+	void CoopLobbyScreen::session_changed( ) {
+		if( !get< coop::HostSwap >( ).hidden( ) )
+			changed( );
+	}
+
+	// takes the player back to the lobby, unless a host swap moves both players itself.
+	void CoopLobbyScreen::partner_gone( disconnect_reason_t reason, const lobby_state_t& before ) {
+		const bool swapping = get< coop::HostSwap >( ).phase( ) != coop::swap_phase_t::idle;
+
+		disconnected( reason, before, swapping );
+	}
+
+	void CoopLobbyScreen::session_failed( const char* why ) {
+		client( ).feature_failed( which( ), why );
+	}
+
+	coop_progress_t CoopLobbyScreen::saved_progress( ) const {
+		const std::int32_t complete = get< MatchLobby >( ).maps_complete( );
+
+		// the game couldn't say.
+		if( complete < 0 )
+			return coop_progress_t::unknown;
+
+		return complete ? coop_progress_t::kept : coop_progress_t::cleared;
+	}
+}

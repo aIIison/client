@@ -4,12 +4,12 @@
 #include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_finish_screen.h"
 #include "client.h"
-#include "client/demos_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "client/settings_part.h"
 #include "console.h"
+#include "demos/demos.h"
 #include "find_or_add.h"
 #include "run/timer.h"
 #include "shell.h"
@@ -168,7 +168,7 @@ namespace p2sr::board_submit {
 		const auto      board = known ? stats.m_board_pb_ticks : no_time;
 		check.m_faster        = board == no_time || event.m_ticks < board;
 
-		const run_t run{ map, event.m_ticks, event.m_interval_per_tick, client( ).demos( ).m_demos.finished_demo( ) };
+		const run_t run{ map, event.m_ticks, event.m_interval_per_tick, get< demos::Demos >( ).finished_demo( ) };
 		const char* why = submit( check, run );
 
 		if( why && enabled( ) )

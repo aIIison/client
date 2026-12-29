@@ -133,6 +133,7 @@ namespace p2sr::sandbox {
 	bool SampleCoopLobby::start( const std::string& screen ) {
 		const coop_lobby::coop_lobby_actions_t actions = make_actions( );
 
+		m_screen.switch_to( true );
 		if( !m_screen.install( { &m_ui, &m_events, &m_state, actions, &m_config } ) )
 			return false;
 

@@ -3,6 +3,7 @@
 #include "blake3.h"
 #include "bridge/command_watch.h"
 #include "buttons_down.h"
+#include "component.h"
 #include "events.h"
 #include "feature_table.h"
 #include "fullgame/run_history.h"
@@ -236,18 +237,19 @@ namespace p2sr::demos {
 
 	// writes the client's data into every demo file, and the native mods' own (PluginDataHost). game thread;
 	// files are hashed on a worker.
-	class DemoStamps final : public PluginDataHost {
+	class DemoStamps final : public SelfAdding< DemoStamps, Component >, public PluginDataHost {
 	public:
 		// the most splits one run's result lists.
 		static constexpr std::size_t max_segments{ max_store_splits };
 
-		DemoStamps( ) = default;
+		DemoStamps( );
 		~DemoStamps( ) override;
-		DemoStamps( const DemoStamps& )            = delete;
-		DemoStamps& operator=( const DemoStamps& ) = delete;
 
+		void install( ) override;
 		bool install( const stamps_sources_t& sources );
-		void remove( );
+		void remove( ) override;
+		void first_frame( ) override;
+		void follow( ) override;
 
 		// what is mounted of the modpacks may have changed: a recording writes the list again when it did.
 		// called on the modpacks' changes, never per frame.
@@ -297,10 +299,6 @@ namespace p2sr::demos {
 			demos::print_settings( m_sources.m_settings, print, context );
 		}
 
-		bool installed( ) const noexcept {
-			return m_installed;
-		}
-
 		// a demo file takes the client's data now.
 		bool stamping( ) const noexcept {
 			return m_stamping;
@@ -346,6 +344,13 @@ namespace p2sr::demos {
 			std::string  m_name;
 			std::uint8_t m_version;
 		};
+
+		// demo_stamps_client.cpp: what it hears of the game and asks of the client.
+		stamps_sources_t client_sources( ) const;
+		void             listen_to_scripts( );
+		void             listen_to_gameplay( );
+		void             leave_game( );
+		void             command_ran( const seen_command_t& command );
 
 		bool listen( );
 
@@ -468,6 +473,7 @@ namespace p2sr::demos {
 
 		stamps_sources_t m_sources{ };
 		bool             m_installed{ };
+		bool             m_hears_game{ };  // the game's listeners are its own
 
 		// a recording runs (m_recording), and its file takes data now, until its last message (m_ended).
 		bool m_recording{ };

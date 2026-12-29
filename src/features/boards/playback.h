@@ -1,5 +1,7 @@
 #pragma once
 
+#include "component.h"
+#include "demos/demo_values.h"
 #include "events.h"
 #include "ticks.h"
 #include "ui.h"
@@ -77,7 +79,7 @@ namespace p2sr::boards {
 	std::size_t list_rows( const list_demo_t* demos, std::size_t count, std::size_t current, list_row_t* rows,
 	                       std::size_t capacity ) noexcept;
 
-	class PlaybackControls {
+	class PlaybackControls : public SelfAdding< PlaybackControls, Component > {
 	public:
 		static constexpr const char* screen_id  = "playback";
 		static constexpr const char* model_name = "playback";
@@ -139,13 +141,23 @@ namespace p2sr::boards {
 			bool         m_played;
 		};
 
-		PlaybackControls( ) = default;
-		~PlaybackControls( );
-		PlaybackControls( const PlaybackControls& )            = delete;
-		PlaybackControls& operator=( const PlaybackControls& ) = delete;
+		PlaybackControls( );
+		~PlaybackControls( ) override;
 
+		void install( ) override;
 		bool install( const sources_t& sources );
-		void remove( );
+		void remove( ) override;
+		void first_frame( ) override;
+		void follow( ) override;
+
+		// plays a demo file (an absolute path) with the controls over it; title names it there.
+		bool play( const char* path, const char* title );
+
+		// the same run from the partner's side, on from the same moment.
+		bool play_other_side( const char* path, const char* title );
+
+		// what the recording player did in the demo that plays, when the client started it.
+		player_state_t player( );
 
 		// off: the controls don't show, and close at the next frame.
 		void set_enabled( bool enabled ) noexcept {
@@ -267,6 +279,11 @@ namespace p2sr::boards {
 		bool command( const char* control, const char* value );
 
 	private:
+		// playback_client.cpp: what it asks of the client.
+		sources_t   client_sources( ) const;
+		std::size_t fullgame_run_demos( list_demo_t* list, std::size_t capacity, std::size_t& current ) const;
+		bool        play_file( const char* path );
+
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
 
@@ -335,7 +352,9 @@ namespace p2sr::boards {
 		std::string  m_next_path;
 
 		// the playing demo's file; empty when the client didn't start it.
-		std::string   m_path;
+		std::string       m_path;
+		demos::DemoValues m_values;  // what its player did
+
 		std::uint32_t m_boards_revision{ };
 		std::int32_t  m_switch_tick{ -1 };  // where the demo switched to goes on; -1: none
 		bool          m_switch_loading{ };  // the demo before it stopped

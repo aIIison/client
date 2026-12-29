@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "bridge/coop_logic.h"
 #include "events.h"
+#include "feature.h"
 #include "fullgame/fullgame.h"
 #include "game_state.h"
 #include "run_id.h"
@@ -11,10 +12,10 @@
 #include "workshop_partner.h"
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 
 // the coop link (docs/re/coop.md, "Timer and split sync"): when both coop players run the client,
 // the guest's timer follows the host's, for CM attempts and fullgame runs, and each side can
@@ -265,25 +266,22 @@ namespace p2sr::coop {
 		bool ( *m_ask )( void* context, const char* line ){ };
 	};
 
-	class Link {
+	// while it is off the host sends nothing and the guest takes no line, so each player times alone.
+	class Link : public Feature< Link > {
 	public:
-		Link( ) = default;
-		~Link( );
-		Link( const Link& )            = delete;
-		Link& operator=( const Link& ) = delete;
+		Link( );
+		~Link( ) override;
+
+		void        install( ) override;
+		void        remove( ) override;
+		std::string status( ) const override;
 
 		// listens to the timer's and the level's events; false when a source is missing or a listener
 		// couldn't be added.
 		bool install( const link_sources_t& sources );
-		void remove( );
 
 		bool installed( ) const noexcept {
 			return m_sources.m_events != nullptr;
-		}
-
-		// off: the host sends nothing and the guest takes no line, so each player times alone.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
 
 		// the guest's half: one host line, its arguments after the command name. false when it wasn't
@@ -468,19 +466,26 @@ namespace p2sr::coop {
 			return m_dropped;
 		}
 
-		// one line for p2sr_status.
-		void print_status( print_fn_t print, void* context ) const;
-
 	private:
+		// coop_link_client.cpp: what it asks of the client, and who gets what comes over it.
+		link_sources_t         client_sources( ) const;
+		coop_role_t            player_role( ) const;
+		void                   connect( );
+		void                   connect_spawn_fix( );
+		restart_answer_t       restart_for_guest( );
+		coop_teleport_answer_t load_guest_bookmark( const teleport_request_t& request );
+		coop_savestate_reply_t use_guest_savestate( const savestate_request_t& request );
+		void                   follow_host_savestate( coop_savestate_news_t news, std::size_t slot, const char* why );
+
 		// coop_link_requests.cpp: what the players ask each other for: a restart, a mode, a map, a teleport, a host swap.
 		// coop_link_savestates.cpp: savestates in coop.
 		// coop_link_fullgame.cpp: a fullgame run on both screens.
 
 		bool listen( Events& events );
 
-		// print_status's lines.
-		void print_link( coop_role_t role, coop_partner_t partner, print_fn_t print, void* context ) const;
-		void print_restarts( coop_role_t role, coop_partner_t partner, print_fn_t print, void* context ) const;
+		// status's lines.
+		std::string timer_status( coop_role_t role, coop_partner_t partner ) const;
+		std::string restart_status( coop_role_t role, coop_partner_t partner ) const;
 
 		// the timer's and the level's events.
 		void on_map_loaded( const map_loaded_event_t& event );
@@ -580,8 +585,7 @@ namespace p2sr::coop {
 		// a request's id, "<session>.<request>", into buffer.
 		void format_id( std::uint32_t session, std::uint32_t request, char* buffer, std::size_t size ) const;
 
-		std::atomic_bool m_enabled{ true };
-		link_sources_t   m_sources{ };
+		link_sources_t m_sources{ };
 
 		// who is told what the other player asked for.
 		reset_fn_t       m_reset_listener{ };

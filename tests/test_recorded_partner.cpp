@@ -179,7 +179,7 @@ namespace p2sr::tests {
 			if( !( !partner.arm( "mp_coop_doors" ) ) )
 				return false;
 
-			partner.set_enabled( true );
+			partner.switch_to( true );
 			if( !( !partner.arm( "sp_a1_intro1" ) && partner.arm( "mp_coop_doors" ) ) )
 				return false;
 
@@ -284,7 +284,7 @@ namespace p2sr::tests {
 			if( !partner.install( rig.sources( events, config ) ) )
 				return false;
 
-			partner.set_enabled( true );
+			partner.switch_to( true );
 			const setting_id_t timing = config.find( recorded_partner::timing_setting );
 			if( !( timing != invalid_setting && std::strcmp( config.text( timing ), "adaptive" ) == 0 &&
 			       recorded_partner::timing_setting_info( ).m_default_text == std::string( "adaptive" ) ) )
@@ -322,7 +322,7 @@ namespace p2sr::tests {
 				return false;
 
 			// without a run to go back in.
-			partner.set_enabled( true );
+			partner.switch_to( true );
 			partner.set_recovers( true );
 
 			if( partner.test_back( 50 ) )
@@ -423,7 +423,7 @@ namespace p2sr::tests {
 			if( !partner.install( sources ) )
 				return false;
 
-			partner.set_enabled( true );
+			partner.switch_to( true );
 			partner.set_recovers( true );
 
 			if( !partner.arm( "mp_coop_doors" ) || !partner_drives( events, rig, "mp_coop_doors", 1000 ) )
@@ -471,7 +471,7 @@ namespace p2sr::tests {
 			    config.find( "recorded_partner_pings" ) != invalid_setting )
 				return false;
 
-			partner.set_enabled( true );
+			partner.switch_to( true );
 			partner.arm( "mp_coop_doors" );
 
 			if( !partner_drives( events, rig, "mp_coop_doors", 1000 ) )
@@ -675,7 +675,7 @@ namespace p2sr::tests {
 				return false;
 
 			partner.arm( "mp_coop_doors" );
-			partner.set_enabled( false );
+			partner.switch_to( false );
 			if( !( !partner.session( ) && !partner.armed( ) ) )
 				return false;
 
@@ -700,7 +700,7 @@ namespace p2sr::tests {
 			if( !partner.install( rig.sources( events, config ) ) )
 				return false;
 
-			partner.set_enabled( true );
+			partner.switch_to( true );
 
 			if( !( follows_maps( events, rig, partner ) && goes_on_without_demo( events, rig, partner ) &&
 			       ends_at_menu_until_map( events, rig, partner ) && survives_menu_before_load( events, partner ) &&
@@ -729,7 +729,7 @@ namespace p2sr::tests {
 			if( !partner.install( rig.sources( events, config ) ) )
 				return false;
 
-			partner.set_enabled( true );
+			partner.switch_to( true );
 
 			if( !partner.arm( map ) || !partner_drives( events, rig, map, 1000 ) || partner.runs_read( ) != 1 )
 				return false;
@@ -770,7 +770,7 @@ namespace p2sr::tests {
 			if( !config.load( folder.path( ) ) || !partner.install( rig.sources( events, config ) ) )
 				return false;
 
-			partner.set_enabled( true );
+			partner.switch_to( true );
 
 			const setting_id_t    setting = config.find( recorded_partner::robot_setting );
 			const setting_info_t* info    = config.info( setting );
@@ -904,7 +904,7 @@ namespace p2sr::tests {
 			if( !partner.install( rig.sources( events, config ) ) )
 				return false;
 
-			partner.set_enabled( true );
+			partner.switch_to( true );
 			rig.m_partner = &partner;
 
 			game_state_t state{ };

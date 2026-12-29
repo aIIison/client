@@ -5,6 +5,7 @@
 #include "demo_folder.h"
 #include "demofile/demoformat.h"
 #include "events.h"
+#include "feature.h"
 #include "job_queue.h"
 #include "store.h"
 #include "ticks.h"
@@ -183,19 +184,19 @@ namespace p2sr::demos {
 		void ( *m_level_demo )( void* context, const char* name ){ };
 	};
 
-	class Demos {
+	// off, no new recording starts; one that runs finishes as usual.
+	class Demos : public Feature< Demos > {
 	public:
-		Demos( ) = default;
-		~Demos( );
-		Demos( const Demos& )            = delete;
-		Demos& operator=( const Demos& ) = delete;
+		Demos( );
+		~Demos( ) override;
 
+		void install( ) override;
 		bool install( const demos_sources_t& sources );
-		void remove( );
+		void remove( ) override;
 
-		// off: no new recording starts; one that runs finishes as usual.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled = enabled;
+		// <user data>/demos.
+		const std::string& folder( ) const noexcept {
+			return m_folder;
 		}
 
 		// how many non-PB attempts to keep, from the next demo on: changing it deletes nothing.
@@ -206,6 +207,9 @@ namespace p2sr::demos {
 		// takes that number from the "demos_keep" setting, now and at every change until remove( ). false when config
 		// has no room for the listener: then it is only taken now.
 		bool follow_keep( Config& config );
+
+		// the demo of a chamber's PB. without its file it doesn't count, so the one on the boards can play instead.
+		bool local_pb( const char* map, demo_t& pb ) const;
 
 		// deletes a demo of the index (file as the index names it), a run's with all the others of the run: their files,
 		// their rows and the run's folder. nothing the index doesn't name is touched. at once, so the player gets a
@@ -245,6 +249,10 @@ namespace p2sr::demos {
 		}
 
 	private:
+		// demos_client.cpp: what it asks of the client.
+		demos_sources_t client_sources( ) const;
+		bool            in_run_map( const char* map ) const;
+
 		// how the attempt that is recorded ended, while its recording stops.
 		struct attempt_end_t {
 			std::int32_t m_ticks{ -1 };  // -1: a reset
@@ -289,7 +297,7 @@ namespace p2sr::demos {
 
 		demos_sources_t m_sources{ };
 		Config*         m_config{ };  // follow_keep( )'s
-		bool            m_enabled{ true };
+		std::string     m_folder;
 
 		// what the game does.
 		bool        m_in_level{ };         // between level_start and level_end

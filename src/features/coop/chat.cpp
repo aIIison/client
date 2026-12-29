@@ -28,6 +28,9 @@ namespace p2sr::chat {
 		};
 	}
 
+	Chat::Chat( ) : SelfAdding{ "chat", stage_t::menus } {
+	}
+
 	Chat::~Chat( ) {
 		remove( );
 	}

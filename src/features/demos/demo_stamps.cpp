@@ -1,6 +1,7 @@
 #include "demo_stamps.h"
 
 #include "callback.h"
+#include "engine_demo_recorder.h"
 #include "text.h"
 
 #include <algorithm>
@@ -62,6 +63,10 @@ namespace p2sr::demos {
 	}
 
 	// -- starting and stopping --
+
+	DemoStamps::DemoStamps( ) : SelfAdding{ "demo_stamps", stage_t::demos } {
+		needs< EngineDemoRecorder >( );
+	}
 
 	DemoStamps::~DemoStamps( ) {
 		remove( );
@@ -141,6 +146,8 @@ namespace p2sr::demos {
 
 	void DemoStamps::remove( ) {
 		// nothing calls us any more.
+		leave_game( );
+
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 

@@ -4,6 +4,8 @@
 #include "demos/demos_screen.h"
 #include "display_format.h"
 #include "game_maps.h"
+#include "lobby_gate.h"
+#include "match_lobby.h"
 #include "partner_name.h"
 #include "screen_input.h"
 #include "text.h"
@@ -51,6 +53,17 @@ namespace p2sr::coop_lobby {
 			const transition_map_t* transition = map ? find_transition_map( map ) : nullptr;
 			return coop_map_index( map ) >= 0 || ( transition && transition->m_mode == cm_mode_t::coop );
 		}
+	}
+
+	CoopLobbyScreen::CoopLobbyScreen( )
+	    : Feature{ "coop_lobby",
+	               "host, invite, join and start coop chambers from the client's coop lobby instead of the game's own" } {
+		frontend( );
+		goes_in( stage_t::menus );
+
+		// the game's match session behind it, and what goes before one.
+		needs< MatchLobby >( );
+		needs< LobbyGate >( );
 	}
 
 	CoopLobbyScreen::~CoopLobbyScreen( ) {
@@ -201,7 +214,7 @@ namespace p2sr::coop_lobby {
 
 		m_card.refresh( );
 
-		// nothing is kept but the switch that turned it off.
+		// nothing is kept.
 		m_friend_count = 0;
 		m_friend_focus = -1;
 		m_stars.clear( );
@@ -224,7 +237,7 @@ namespace p2sr::coop_lobby {
 
 	bool CoopLobbyScreen::open( const char* map, const char* campaign ) {
 		const lobby_state_t* lobby = state( );
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) || !lobby )
+		if( !m_installed || !on( ) || !lobby )
 			return false;
 
 		m_friend_focus = -1;
@@ -367,7 +380,7 @@ namespace p2sr::coop_lobby {
 		const bool          in_map = game && game->m_map[ 0 ] != '\0';
 
 		// in a map the toast says where the card is.
-		if( m_enabled.load( std::memory_order_relaxed ) && m_invite_count > invites_before ) {
+		if( on( ) && m_invite_count > invites_before ) {
 			char text[ 112 ];
 			std::snprintf( text, sizeof( text ),
 			               in_map ? "%s invited you to coop: accept it in the pause menu" : "%s invited you to coop",
@@ -802,7 +815,7 @@ namespace p2sr::coop_lobby {
 	void CoopLobbyScreen::on_frame( const frame_event_t& event ) {
 		// a map running (the session started it) or the row going off closes it.
 		const bool playing = event.m_state && ( event.m_state->m_map[ 0 ] != '\0' || event.m_state->m_loading );
-		if( !m_enabled.load( std::memory_order_relaxed ) || playing ) {
+		if( !on( ) || playing ) {
 			close( );
 			return;
 		}

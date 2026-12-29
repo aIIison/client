@@ -1,19 +1,36 @@
 #include "remote_view.h"
 
-#include "find_or_add.h"
 #include "challenge_mode/cm_model.h"
+#include "client.h"
+#include "find_or_add.h"
 
 #include <cstdio>
 
 // keeps the coop partner's view open while a coop map is played.
 namespace p2sr::coop {
+	RemoteView::RemoteView( ) : SelfAdding{ "coop_partner_view", stage_t::run } {
+	}
+
 	RemoteView::~RemoteView( ) {
 		remove( );
 	}
 
+	// held through the console, and let go of while a demo plays.
+	void RemoteView::install( ) {
+		remote_view_sources_t sources{ };
+		sources.m_events  = &events( );
+		sources.m_config  = &config( );
+		sources.m_state   = &client( ).game_state( );
+		sources.m_run     = member_callback< &Client::run_command >;
+		sources.m_context = &client( );
+
+		if( !install( sources ) )
+			fail( "its setting or listeners couldn't be added" );
+	}
+
 	bool RemoteView::install( const remote_view_sources_t& sources ) {
 		remove( );
-		if( !sources.m_events || !sources.m_config || !sources.m_run || !sources.m_demo )
+		if( !sources.m_events || !sources.m_config || !sources.m_state || !sources.m_run )
 			return false;
 
 		m_sources = sources;
@@ -30,7 +47,7 @@ namespace p2sr::coop {
 		m_setting          = find_or_add( *sources.m_config, info );
 
 		// on from here, or not at all.
-		m_installed = m_setting != invalid_setting && listen( );
+		m_installed = m_setting != invalid_setting && listen_to_all( );
 		if( !m_installed ) {
 			remove( );
 			return false;
@@ -39,7 +56,7 @@ namespace p2sr::coop {
 		return true;
 	}
 
-	bool RemoteView::listen( ) {
+	bool RemoteView::listen_to_all( ) {
 		Events& events = *m_sources.m_events;
 		return m_sources.m_config->add_listener( member_callback< &RemoteView::on_setting >, this ) &&
 		       events.add_listener< map_loaded_event_t >( member_callback< &RemoteView::on_map_loaded >, this ) &&
@@ -86,7 +103,7 @@ namespace p2sr::coop {
 			return;
 
 		// should it be held here? never while a demo plays back.
-		const bool hold = wanted( ) && m_coop_map && !m_sources.m_demo( m_sources.m_context );
+		const bool hold = wanted( ) && m_coop_map && !m_sources.m_state->m_demo_playback;
 		if( hold && ( again || !m_held ) )
 			m_held = m_sources.m_run( m_sources.m_context, hold_command );
 		else if( !hold && m_held ) {
@@ -95,21 +112,19 @@ namespace p2sr::coop {
 		}
 	}
 
-	void RemoteView::status( std::uint32_t player_buttons, std::uint32_t partner_buttons, char* out,
-	                         std::size_t size ) const {
-		if( !out || !size )
-			return;
+	std::string RemoteView::status( ) const {
+		if( !m_installed )
+			return "coop partner view: not installed";
 
-		if( !m_installed ) {
-			std::snprintf( out, size, "not installed" );
-			return;
-		}
+		const game_state_t& state   = *m_sources.m_state;
+		const int           player  = ( state.m_player.m_buttons & sdk::IN_REMOTE_VIEW ) ? 1 : 0;
+		const int           partner = ( state.m_partner.m_buttons & sdk::IN_REMOTE_VIEW ) ? 1 : 0;
 
-		const int player  = ( player_buttons & sdk::IN_REMOTE_VIEW ) ? 1 : 0;
-		const int partner = ( partner_buttons & sdk::IN_REMOTE_VIEW ) ? 1 : 0;
+		char line[ 120 ];
+		std::snprintf( line, sizeof( line ), "coop partner view: %s, %s; remote view in the players' commands: %d %d",
+		               wanted( ) ? "on" : "off", m_held ? "held" : "not held", player, partner );
 
-		std::snprintf( out, size, "%s, %s; remote view in the players' commands: %d %d", wanted( ) ? "on" : "off",
-		               m_held ? "held" : "not held", player, partner );
+		return line;
 	}
 
 	void RemoteView::on_setting( setting_id_t changed ) {

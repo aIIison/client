@@ -2,11 +2,14 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/game_part.h"
 #include "client/part_callbacks.h"
+#include "coop/coop_link.h"
+#include "coop/host_swap.h"
+#include "coop/remote_view.h"
 #include "fps/multicore.h"
 #include "practice_rows.h"
+#include "recorded_partner/recorded_partner.h"
 #include "run/instant_restart.h"
 #include "server/entities.h"
 #include "takeover/takeover.h"
@@ -22,7 +25,7 @@ namespace p2sr::practice {
 		}
 
 		coop::Link& link_of( void* context ) {
-			return client_of( context ).coop( ).m_coop_link;
+			return client_of( context ).get< coop::Link >( );
 		}
 
 		// -- the player --
@@ -59,7 +62,7 @@ namespace p2sr::practice {
 			const Client& client = client_of( context );
 
 			// is there a link?
-			if( !client.coop( ).m_coop_link.installed( ) )
+			if( !client.get< coop::Link >( ).installed( ) )
 				return false;
 
 			// is this the host?
@@ -85,7 +88,7 @@ namespace p2sr::practice {
 
 		// why the host can't load one now; null when it can.
 		const char* host_problem( void* context ) {
-			if( !client_of( context ).feature_available( feature_t::coop_link ) )
+			if( !client_of( context ).get< coop::Link >( ).works( ) )
 				return "the coop link couldn't start, and only the host's game can move a player";
 
 			return link_of( context ).teleport_problem( );
@@ -104,7 +107,7 @@ namespace p2sr::practice {
 
 		// why this partner's game couldn't follow one; null when it can.
 		const char* partner_problem( void* context ) {
-			if( !client_of( context ).feature_available( feature_t::coop_link ) )
+			if( !client_of( context ).get< coop::Link >( ).works( ) )
 				return "the coop link couldn't start, so your partner's game couldn't follow";
 
 			return link_of( context ).savestate_problem( );
@@ -203,18 +206,17 @@ namespace p2sr::practice {
 	}
 
 	void Practice::savestate_done( const savestate_done_t& result ) {
-		CoopPart&         coop   = client( ).coop( );
 		const bool        loaded = result.m_op == savestate_op_t::load;
 		const std::size_t slot   = result.m_slot + 1;
 
 		get< Savestates >( ).savestate_ran( loaded && result.m_worked );
 
 		if( loaded && result.m_worked )
-			coop.m_host_swap.savestate_loaded( );
+			get< coop::HostSwap >( ).savestate_loaded( );
 
 		// the load let go of every held button, the partner view's too.
-		coop.m_remote_view.savestate_done( loaded, result.m_worked );
-		coop.m_recorded_partner.savestate_done( loaded, slot, result.m_worked );
+		get< coop::RemoteView >( ).savestate_done( loaded, result.m_worked );
+		get< recorded_partner::RecordedPartner >( ).savestate_done( loaded, slot, result.m_worked );
 
 		// tell the player how it went.
 		instant_done_t done{ };

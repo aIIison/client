@@ -1,28 +1,27 @@
 #include "community_coop_hold.h"
 
+#include "client.h"
+#include "coop/coop_lobby_screen.h"
+#include "match_lobby.h"
+
 #include <utility>
 
 namespace p2sr {
 	CommunityCoopHold* CommunityCoopHold::m_instance{ };
 
+	CommunityCoopHold::CommunityCoopHold( ) : SelfAdding{ "community_coop", stage_t::first_frame } {
+	}
+
 	CommunityCoopHold::~CommunityCoopHold( ) {
 		remove( );
 	}
 
-	bool CommunityCoopHold::install( history_fn_t history, void* context ) {
-		if( m_instance )
-			return false;
-
+	void CommunityCoopHold::install( ) {
 		// the hook finds this object through m_instance, so that comes first.
-		m_history  = history;
-		m_context  = context;
 		m_instance = this;
 
-		if( m_Update.install< &Update >( &sdk::C_CommunityCoopManager::Update ) )
-			return true;
-
-		m_instance = nullptr;
-		return false;
+		if( !m_Update.install< &Update >( &sdk::C_CommunityCoopManager::Update ) )
+			fail( "the game's own way through a coop workshop map wasn't found, so the coop lobby has none" );
 	}
 
 	void CommunityCoopHold::remove( ) {
@@ -31,6 +30,10 @@ namespace p2sr {
 
 		m_Update.remove( );
 		m_instance = nullptr;
+	}
+
+	bool CommunityCoopHold::holding( ) const {
+		return m_Update.installed( ) && get< coop_lobby::CoopLobbyScreen >( ).on( );
 	}
 
 	bool CommunityCoopHold::stop( sdk::C_CommunityCoopManager& manager ) noexcept {
@@ -46,8 +49,8 @@ namespace p2sr {
 			return;
 		}
 
-		if( stop( *manager ) && hold->m_history )
-			hold->m_history( hold->m_context );
+		// the game would send the maps this player played now, which its host waits for before it names the map.
+		if( stop( *manager ) )
+			hold->get< MatchLobby >( ).send_history_end( );
 	}
-
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "callback.h"
+#include "component.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
@@ -52,15 +53,16 @@ namespace p2sr::coop {
 		void*      m_print_context;
 	};
 
-	class RobotSwitch {
+	class RobotSwitch : public SelfAdding< RobotSwitch, Component > {
 	public:
-		RobotSwitch( ) = default;
-		~RobotSwitch( );
-		RobotSwitch( const RobotSwitch& )            = delete;
-		RobotSwitch& operator=( const RobotSwitch& ) = delete;
+		RobotSwitch( );
+		~RobotSwitch( ) override;
+
+		void install( ) override;
+		void remove( ) override;
+		void first_frame( ) override;
 
 		bool install( const robot_switch_sources_t& sources );
-		void remove( );
 
 		// the key: the other robot gets the controls. false, with one line saying why, when it can't.
 		bool request( );
@@ -69,12 +71,22 @@ namespace p2sr::coop {
 		// it holds, or it would walk off by itself once it gets the controls back.
 		void level_restarts( );
 
+		// the Full game screen's category is a Solo Co-op one.
+		bool solo_category_chosen( ) const;
+
 		// sv_cheats is on because the key turned it on.
 		bool cheats_on( ) const noexcept {
 			return m_cheats_on;
 		}
 
 	private:
+		// robot_switch_client.cpp: what it asks of the client.
+		robot_switch_sources_t client_sources( ) const;
+		bool                   in_splitscreen_level( ) const;
+		bool                   level_loads( ) const;
+		bool                   game_cheats_on( ) const;
+		void                   release_held_buttons( );
+
 		void on_map_loaded( const map_loaded_event_t& event );
 
 		void say( const char* why );

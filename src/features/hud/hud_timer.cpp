@@ -2,7 +2,7 @@
 
 #include "checkpoints.h"
 #include "client.h"
-#include "client/coop_part.h"
+#include "coop/coop_link.h"
 #include "text.h"
 #include "triggers/split_triggers.h"
 #include "workshop/local_maps.h"
@@ -169,7 +169,7 @@ namespace p2sr::hud {
 	}
 
 	const coop::Link& TimerElement::link( ) const noexcept {
-		return client( ).coop( ).m_coop_link;
+		return get< coop::Link >( );
 	}
 
 	TimerElement::basis_t TimerElement::basis( ) const noexcept {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "board.h"
+#include "component.h"
 #include "stamp_format.h"
 #include "store.h"
 #include "run/timer.h"
@@ -56,17 +57,17 @@ namespace p2sr::demos {
 		void* m_context{ };
 	};
 
-	class WatchedRun {
+	class WatchedRun : public SelfAdding< WatchedRun, Component > {
 	public:
-		WatchedRun( ) = default;
-		~WatchedRun( );
-		WatchedRun( const WatchedRun& )            = delete;
-		WatchedRun& operator=( const WatchedRun& ) = delete;
+		WatchedRun( );
+		~WatchedRun( ) override;
+
+		void install( ) override;
 
 		// false without a timer. it listens to no event: the timer asks it for the splits on its own frames
 		// (timer::watched_poll_fn_t).
 		bool install( const watched_run_sources_t& sources );
-		void remove( );
+		void remove( ) override;
 
 		// the demo at path counts as started: the timer watches it when it is a challenge mode run's demo, and its
 		// splits follow once read. false for any other demo, or an unreadable one; a watch still running then ends.
@@ -76,9 +77,9 @@ namespace p2sr::demos {
 		// waits until the splits are read (tests); the timer takes them at its next frame.
 		void flush( );
 
-		// where the watched run's splits came from, and the split rules no data of the demo judges, for p2sr_status:
-		// "sp_a1_intro3: 5 splits from the demo; can't judge Exit". empty before any watch.
-		void status( char* line, std::size_t size ) const;
+		// where the watched run's splits came from, and the split rules no data of the demo judges: "watched demo's splits:
+		// sp_a1_intro3: 5 splits from the demo; can't judge Exit".
+		std::string status( ) const override;
 
 	private:
 		// what the worker found out.

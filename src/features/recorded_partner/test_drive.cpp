@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "console.h"
+#include "recorded_partner.h"
 #include "runner_way.h"
 #include "server/entities.h"
 
@@ -15,6 +16,11 @@
 // follows its run each frame. how it is measured is in drive_report.cpp.
 namespace p2sr::recorded_partner {
 	// -- set up --
+
+	TestDrive::TestDrive( ) : SelfAdding{ "test_drive", stage_t::run } {
+		// it starts with the partner's clock, so the partner hears of a level first.
+		after< RecordedPartner >( );
+	}
 
 	TestDrive::~TestDrive( ) {
 		remove( );

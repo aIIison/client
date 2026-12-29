@@ -2,14 +2,16 @@
 
 #include "challenge_mode/cm_screen.h"
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/game_part.h"
 #include "client/hud_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
+#include "coop/coop_lobby_screen.h"
+#include "coop/host_swap.h"
 #include "pause_takeover.h"
 #include "practice/practice_screen.h"
+#include "recorded_partner/recorded_partner.h"
 #include "run/instant_restart.h"
 #include "run/preflight_screen.h"
 #include "run/restart.h"
@@ -23,10 +25,6 @@
 
 // what the pause menu asks of the client: what its entries do, and the screens they open.
 namespace p2sr::pause {
-	namespace {
-		template < auto function >
-		constexpr auto host_swap_callback = member_callback< &Client::coop, &CoopPart::m_host_swap, function >;
-	}
 
 	// Esc in a level opens it in place of the game's own, once the game paused the stock way
 	// (frontend/pause_takeover.h).
@@ -54,7 +52,7 @@ namespace p2sr::pause {
 
 		// Select chamber's panel is the challenge mode browser's, with its actions.
 		sources.m_chamber_actions = get< cm::CmScreen >( ).actions( );
-		sources.m_invite_card     = &client( ).coop( ).m_coop_lobby.invite_card( );
+		sources.m_invite_card     = &get< coop_lobby::CoopLobbyScreen >( ).invite_card( );
 
 		return sources;
 	}
@@ -84,12 +82,12 @@ namespace p2sr::pause {
 		actions.m_open_picker  = component_callback< &PauseScreen::open_picker_screen >;
 
 		// Swap host shows in online coop, greyed with why while it can't act.
-		actions.m_swap_view = host_swap_callback< &coop::HostSwap::view >;
-		actions.m_swap      = host_swap_callback< &coop::HostSwap::act >;
+		actions.m_swap_view = component_callback< &coop::HostSwap::view >;
+		actions.m_swap      = component_callback< &coop::HostSwap::act >;
 
 		// Go to hub.
 		actions.m_go_to_hub = component_callback< &PauseScreen::go_to_hub >;
-		actions.m_progress  = coop_callback< &CoopPart::coop_progress >;
+		actions.m_progress  = component_callback< &coop_lobby::CoopLobbyScreen::saved_progress >;
 
 		// the menu makes room for the Session settings panel. a click beside the panel acts there and closes it.
 		actions.m_session_settings = component_callback< &settings::SessionPanel::open >;
@@ -149,7 +147,7 @@ namespace p2sr::pause {
 
 	picker_t PauseScreen::session_picker( ) const {
 		// a full run's partner goes from level to level by itself.
-		const recorded_partner::RecordedPartner& partner = client( ).coop( ).m_recorded_partner;
+		const recorded_partner::RecordedPartner& partner = get< recorded_partner::RecordedPartner >( );
 		const bool                               chosen  = partner.session( ) && !partner.full_run( );
 
 		return picker_for( client( ).game_state( ), chosen );

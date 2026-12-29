@@ -1,5 +1,12 @@
 #include "workshop_partner.h"
 
+#include "client.h"
+#include "client/part_callbacks.h"
+#include "client/run_part.h"
+#include "coop_link.h"
+#include "workshop/local_maps.h"
+#include "workshop/workshop_finish.h"
+
 #include <charconv>
 #include <cstdio>
 #include <cstring>
@@ -29,6 +36,33 @@ namespace p2sr::coop {
 			value = number == 1;
 			return true;
 		}
+	}
+
+	WorkshopPartner::WorkshopPartner( ) : SelfAdding{ "workshop_partner", stage_t::run } {
+		needs< Link >( );
+	}
+
+	// its lines go over the coop link.
+	void WorkshopPartner::install( ) {
+		sources_t sources{ };
+		sources.m_context    = &client( );
+		sources.m_tell_guest = component_callback< &Link::send_workshop >;
+		sources.m_tell_host  = component_callback< &Link::ask_workshop >;
+		sources.m_ended      = run_callback< &RunPart::m_workshop, &workshop::WorkshopRun::host_finished >;
+		sources.m_has_map    = component_callback< &WorkshopPartner::map_here >;
+		sources.m_answered   = component_callback< &workshop::FinishScreen::next_changed >;
+
+		install( sources );
+		get< Link >( ).set_workshop_listener( this );
+	}
+
+	void WorkshopPartner::remove( ) {
+		get< Link >( ).set_workshop_listener( nullptr );
+		m_sources = { };
+	}
+
+	bool WorkshopPartner::map_here( std::uint64_t number ) const {
+		return !get< workshop::LocalMaps >( ).file_now( number ).empty( );
 	}
 
 	bool WorkshopPartner::install( const sources_t& sources ) {

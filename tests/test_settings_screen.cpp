@@ -1,9 +1,11 @@
 #include "config.h"
 #include "config_file.h"
+#include "demos/demos.h"
 #include "menus/menu_screen.h"
 #include "run/ghost.h"
 #include "settings/about_rows.h"
 #include "settings/feature_settings.h"
+#include "hud/crosshair.h"
 #include "hud/hud.h"
 #include "settings/menu_sounds.h"
 #include "settings/settings_keys.h"
@@ -323,11 +325,11 @@ namespace p2sr::tests {
 
 			// auto demos is the one row that couldn't start.
 			static bool available( void*, feature_t which ) {
-				return which != feature_t::auto_demos;
+				return which != demos::Demos::which( );
 			}
 
 			static const char* reason( void*, feature_t which ) {
-				return which == feature_t::auto_demos ? "the demo hook wasn't found" : nullptr;
+				return which == demos::Demos::which( ) ? "the demo hook wasn't found" : nullptr;
 			}
 
 			static run_mode_t mode( void* context ) {
@@ -559,7 +561,7 @@ namespace p2sr::tests {
 			if( !( crosshair_row && crosshair_row->m_locked && !crosshair_row->m_note[ 0 ] && arm_row &&
 			       arm_row->m_locked && !arm_row->m_note[ 0 ] && std::strcmp( heading_note, note ) == 0 &&
 			       !other_note[ 0 ] && !model.toggle( crosshair ) && !model.set_value( arm_id, "9" ) &&
-			       config.integer( arm_id ) == 6 && rows.section_lock( feature_t::custom_crosshair ) == note &&
+			       config.integer( arm_id ) == 6 && rows.section_lock( crosshair::Crosshair::which( ) ) == note &&
 			       rows.section_lock( CrosshairScale::which( ) ) == note &&
 			       !rows.section_lock( ghost::Ghost::which( ) ) && !rows.hold( crosshair, settings::hold_t::on ) &&
 			       model.toggle( ghost ) ) )

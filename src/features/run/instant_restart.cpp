@@ -2,6 +2,7 @@
 
 #include "console.h"
 #include "find_or_add.h"
+#include "recorded_partner/recorded_partner.h"
 #include "run/restart.h"
 #include "text.h"
 
@@ -32,6 +33,9 @@ namespace p2sr::instant_restart {
 
 		// auto-restart asks for one in the frame it falls behind.
 		after< restart::Restart >( );
+
+		// a recorded partner hears of a level's start first, so it is there to be put into the start's savestate.
+		after< recorded_partner::RecordedPartner >( );
 	}
 
 	InstantRestart::~InstantRestart( ) {

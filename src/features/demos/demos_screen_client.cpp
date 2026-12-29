@@ -1,10 +1,11 @@
 #include "demos_screen.h"
 
+#include "boards/playback.h"
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/demos_part.h"
 #include "client/part_callbacks.h"
 #include "console.h"
+#include "demos.h"
 #include "shell.h"
 #include "workshop/local_maps.h"
 
@@ -27,14 +28,14 @@ namespace p2sr::demos {
 
 	void DemosScreen::install( ) {
 		sources_t sources{ };
-		sources.m_folder = client( ).demos( ).m_demo_folder.c_str( );
+		sources.m_folder = get< Demos >( ).folder( ).c_str( );
 		sources.m_names  = get< workshop::LocalMaps >( ).names( );
 
 		// its buttons.
 		sources.m_actions.m_context      = &client( );
-		sources.m_actions.m_play         = demos_callback< &DemosPart::play_demo >;
+		sources.m_actions.m_play         = component_callback< &boards::PlaybackControls::play >;
 		sources.m_actions.m_play_problem = engine_callback< &EngineBridge::demo_problem >;
-		sources.m_actions.m_delete       = demos_callback< &DemosPart::m_demos, &Demos::delete_demo >;
+		sources.m_actions.m_delete       = component_callback< &Demos::delete_demo >;
 		sources.m_actions.m_open_folder  = &open_in_explorer;
 
 		install( sources );

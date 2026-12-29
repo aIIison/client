@@ -4,7 +4,6 @@
 #include "clock.h"
 #include "cm_maps.h"
 #include "console.h"
-#include "coop_part.h"
 #include "core_start.h"
 #include "demos/demos_screen.h"
 #include "events.h"
@@ -416,7 +415,7 @@ namespace p2sr {
 		// split screen starts as the menus start it, both players in this game. a run starts the way the menus start
 		// one too, through the pre-run check.
 		if( m_resume.m_coop == game_restart::coop_t::splitscreen )
-			started = m_client->coop( ).start_solo_coop( map, challenge );
+			started = m_client->run( ).start_solo_coop( map, challenge );
 		else if( m_resume.m_mode == run_mode_t::run && challenge )
 			started = m_client->run( ).play_chamber( map );
 		else

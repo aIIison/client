@@ -2,15 +2,16 @@
 
 #include "cm_maps.h"
 #include "console.h"
-#include "coop_part.h"
 #include "feature_table.h"
 #include "game_maps.h"
 #include "game_options/old_keys.h"
 #include "game_part.h"
 #include "game_state.h"
 #include "import/sar_import.h"
+#include "match_lobby.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
+#include "recorded_partner/recorded_partner.h"
 #include "run/instant_restart.h"
 #include "run/preflight_screen.h"
 #include "run/restart.h"
@@ -94,6 +95,38 @@ namespace p2sr {
 		return cm::coop_partner_ready( role, partner );
 	}
 
+	bool RunPart::start_solo_coop( const char* map, bool challenge ) {
+		const workshop::LocalMaps& maps = m_client->get< workshop::LocalMaps >( );
+
+		if( !map || !maps.for_two( map ) )
+			return false;
+
+		// a workshop map has no challenge mode, and its file may be gone.
+		const bool official = cm::coop_map( map );
+		if( !official && ( challenge || !maps.here( map ) ) )
+			return false;
+
+		const game_state_t& state = m_client->game_state( );
+
+		// a Solo Co-op session changes its level: leaving it first loads the map and never joins it.
+		if( state.m_map[ 0 ] && state.m_splitscreen )
+			return m_client->menus( ).resume_game( ) && start_map( map, challenge );
+
+		// any other session is left first, as in start_map.
+		char command[ 96 ];
+		std::snprintf( command, sizeof( command ), "disconnect; ss_map %s", map );
+
+		if( !m_client->run_command( command ) )
+			return false;
+
+		// challenge mode is set once the level starts, and before it spawns for the end flags.
+		copy_text( m_start_map, map );
+		m_start_challenge = challenge;
+		m_client->game( ).m_engine.challenge_at_level_init( map, challenge );
+
+		return true;
+	}
+
 	void RunPart::forget_start_map( ) {
 		m_start_map[ 0 ] = '\0';
 		m_client->game( ).m_engine.challenge_at_level_init( nullptr, false );
@@ -168,7 +201,7 @@ namespace p2sr {
 		SettingsPart& settings = m_client->settings( );
 
 		// a clean level takes the session's cheat mark away.
-		m_client->coop( ).clear_session_cheats( map );
+		m_client->get< MatchLobby >( ).clear_cheats_at( map );
 
 		// the player's options, which the level start may have reset.
 		settings.remember_options( );
@@ -256,7 +289,7 @@ namespace p2sr {
 
 	// a recorded partner's session doesn't go on out of challenge mode.
 	void RunPart::end_partner_session( const char* map ) {
-		recorded_partner::RecordedPartner& partner = m_client->coop( ).m_recorded_partner;
+		recorded_partner::RecordedPartner& partner = m_client->get< recorded_partner::RecordedPartner >( );
 
 		// is there a session to end? a full run's is never in challenge mode.
 		if( !partner.session( ) || partner.full_run( ) )

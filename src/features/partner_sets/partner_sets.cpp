@@ -2,6 +2,8 @@
 
 #include "cache.h"
 #include "callback.h"
+#include "client.h"
+#include "partner_segments.h"
 #include "takeover/run_loader.h"
 #include "version.h"
 
@@ -406,8 +408,19 @@ namespace p2sr::partner_sets {
 
 	// -- the session and screen --
 
-	PartnerSets::PartnerSets( )  = default;
+	PartnerSets::PartnerSets( ) : SelfAdding{ "partner_sets", stage_t::run } {
+	}
+
 	PartnerSets::~PartnerSets( ) = default;
+
+	void PartnerSets::install( ) {
+		sources_t sources   = amc_sources( );
+		sources.m_user_data = client( ).user_data( );
+		sources.m_game_root = &Client::game_root;
+
+		if( !install( std::move( sources ) ) )
+			fail( "its list of demos is wrong, or it has no thread to read them on" );
+	}
 
 	bool PartnerSets::install( sources_t sources ) {
 		remove( );

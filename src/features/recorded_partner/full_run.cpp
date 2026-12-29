@@ -13,7 +13,7 @@ namespace p2sr::recorded_partner {
 	// -- the runs --
 
 	bool RecordedPartner::begin_full_run( robot_t partner ) {
-		if( !m_installed || !m_enabled || partner == robot_t::none )
+		if( !m_installed || !on( ) || partner == robot_t::none )
 			return false;
 
 		stop( );

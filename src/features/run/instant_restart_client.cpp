@@ -2,13 +2,15 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/loading_part.h"
 #include "client/part_callbacks.h"
 #include "console.h"
+#include "coop/robot_switch.h"
 #include "fps/multicore.h"
+#include "partner_session/partner_session.h"
 #include "practice/practice.h"
 #include "practice/practice_rows.h"
+#include "recorded_partner/recorded_partner.h"
 #include "savestates/savestates.h"
 #include "takeover/takeover.h"
 #include "ui.h"
@@ -73,7 +75,7 @@ namespace p2sr::instant_restart {
 			return false;
 
 		// a full run's hub has to load again: that load is a visit of its own.
-		if( client( ).coop( ).m_partner_session.in_hub( ) )
+		if( get< partner_session::PartnerSession >( ).in_hub( ) )
 			return false;
 
 		const game_state_t& state   = client( ).game_state( );
@@ -88,7 +90,7 @@ namespace p2sr::instant_restart {
 		if( const std::int32_t taken = get< takeover::Takeover >( ).own_slot( ); taken >= 0 )
 			return taken;
 
-		return client( ).coop( ).m_recorded_partner.slot( ) == 0 ? 1 : 0;
+		return get< recorded_partner::RecordedPartner >( ).slot( ) == 0 ? 1 : 0;
 	}
 
 	bool InstantRestart::start_kept( start_t start ) const {
@@ -114,7 +116,7 @@ namespace p2sr::instant_restart {
 
 		// the snap for the level's start is set before the player is there, as in a real restart.
 		get< viewsnaps::Viewsnaps >( ).level_loads( );
-		client( ).coop( ).m_robot_switch.level_restarts( );
+		get< coop::RobotSwitch >( ).level_restarts( );
 
 		get< Multicore >( ).hold( true );
 		return true;

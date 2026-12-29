@@ -3,7 +3,9 @@
 #include "cm_maps.h"
 #include "game_maps.h"
 #include "callback.h"
+#include "console.h"
 #include "partner_sets/partner_sets.h"
+#include "recorded_partner/test_drive.h"
 
 #include <cstdio>
 #include <cstring>
@@ -63,6 +65,15 @@ namespace p2sr::partner_session {
 	}
 
 	// -- set up --
+
+	PartnerSession::PartnerSession( ) : SelfAdding{ "partner_session", stage_t::run } {
+		// without the partner there is nobody to play it with. the partner and a driven player hear each event first.
+		needs< recorded_partner::RecordedPartner >( );
+		after< recorded_partner::TestDrive >( );
+
+		// they are asked until the session is gone.
+		after< partner_sets::PartnerSets >( );
+	}
 
 	PartnerSession::~PartnerSession( ) {
 		remove( );
@@ -432,14 +443,9 @@ namespace p2sr::partner_session {
 		               reveals_said );
 	}
 
-	void PartnerSession::print_status( print_fn_t print, void* context ) const {
-		if( !print )
-			return;
-
-		if( !m_active ) {
-			print( context, "[p2sr]   full run with a partner: none" );
-			return;
-		}
+	std::string PartnerSession::status( ) const {
+		if( !m_active )
+			return "full run with a partner: none";
 
 		const run_level_t level = m_plan.level( );
 		const run_level_t next  = m_plan.next( );
@@ -450,9 +456,10 @@ namespace p2sr::partner_session {
 
 		char line[ 256 ];
 		std::snprintf( line, sizeof( line ),
-		               "[p2sr]   full run with a partner: %s, visit %d, partner %s, next %s, visit %d",
+		               "full run with a partner: %s, visit %d, partner %s, next %s, visit %d",
 		               level.m_map ? level.m_map : "starting", level.m_visit, state, next.m_map ? next.m_map : "none",
 		               next.m_visit );
-		print( context, line );
+
+		return line;
 	}
 }

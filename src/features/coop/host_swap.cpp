@@ -690,25 +690,18 @@ namespace p2sr::coop {
 		view.m_shown = true;
 	}
 
-	void HostSwap::print_status( print_fn_t print, void* context ) const {
-		if( !print )
-			return;
-
+	std::string HostSwap::status( ) const {
 		static constexpr const char* phases[]{ "idle", "asking", "asked", "agreed", "handing over", "hosting", "joining" };
 		const char*                  why = unavailable( );
 		char                         line[ 320 ];
 
-		std::snprintf( line, sizeof( line ), "[p2sr]   coop host swap: %s%s; %s%s",
-		               phases[ static_cast< std::size_t >( m_phase ) ], m_fallback ? " (falling back)" : "",
-		               why[ 0 ] ? "not offered: " : "offered: Swap host in the pause menu or p2sr_coop_swap_host",
-		               why );
-		print( context, line );
+		std::snprintf( line, sizeof( line ), "coop host swap: %s%s; %s%s", phases[ static_cast< std::size_t >( m_phase ) ],
+		               m_fallback ? " (falling back)" : "",
+		               why[ 0 ] ? "not offered: " : "offered: Swap host in the pause menu or p2sr_coop_swap_host", why );
 
-		// how the last one ended.
-		if( m_result[ 0 ] ) {
-			std::snprintf( line, sizeof( line ), "[p2sr]     last host swap: %s", m_result );
-			print( context, line );
-		}
+		// and how the last one ended.
+		const std::string last = m_result[ 0 ] ? std::string{ "\n  last host swap: " } + m_result : std::string{ };
+
+		return line + last;
 	}
-
 }

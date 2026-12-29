@@ -1,14 +1,16 @@
 #include "cm_finish_screen.h"
 
 #include "boards/boards.h"
+#include "boards/chamber_watch.h"
 #include "client.h"
-#include "client/coop_part.h"
-#include "client/demos_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "cm_screen.h"
 #include "console.h"
+#include "demos/demos.h"
+#include "match_lobby.h"
+#include "recorded_partner/recorded_partner.h"
 #include "run/timer.h"
 
 #include <string>
@@ -44,8 +46,8 @@ namespace p2sr::cm {
 		// the run it compares with, and the players on the board.
 		actions.m_comparison  = component_callback< &timer::Timer::comparison_splits >;
 		actions.m_watch_board = component_callback< &Boards::watch_demo >;
-		actions.m_friend_ids  = coop_callback< &CoopPart::m_match_lobby, &MatchLobby::friend_ids >;
-		actions.m_avatar      = coop_callback< &CoopPart::m_match_lobby, &MatchLobby::avatar >;
+		actions.m_friend_ids  = component_callback< &MatchLobby::friend_ids >;
+		actions.m_avatar      = component_callback< &MatchLobby::avatar >;
 
 		return actions;
 	}
@@ -61,8 +63,8 @@ namespace p2sr::cm {
 
 	bool CmFinishScreen::next_chamber( const char* map ) {
 		// leaving to the menu ended the session with a recorded partner: this carries it on.
-		if( client( ).coop( ).m_recorded_partner.left_to_menu( ) )
-			return client( ).coop( ).start_partner( map );
+		if( get< recorded_partner::RecordedPartner >( ).left_to_menu( ) )
+			return get< recorded_partner::RecordedPartner >( ).start( map );
 
 		// starting a chamber sets the list it returns to; the session keeps the one it had.
 		const chamber_list_t list    = m_chamber_list;
@@ -74,7 +76,7 @@ namespace p2sr::cm {
 
 	bool CmFinishScreen::watch_demo( const char* title ) {
 		// wait until the demo is in its folder.
-		demos::Demos& demos = client( ).demos( ).m_demos;
+		demos::Demos& demos = get< demos::Demos >( );
 		demos.flush( );
 
 		// was this run recorded?
@@ -84,7 +86,7 @@ namespace p2sr::cm {
 			return false;
 
 		// play it, and say in the console whether that worked.
-		const bool played = client( ).demos( ).m_cm_watch.play( path.c_str( ), title );
+		const bool played = get< boards::ChamberWatch >( ).watch( ).play( path.c_str( ), title );
 
 		if( played )
 			console_detail( "[p2sr] run finished: watch demo plays: %s\n", path.c_str( ) );

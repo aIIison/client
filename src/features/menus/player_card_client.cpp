@@ -2,10 +2,10 @@
 #include "challenge_mode/cm_finish_screen.h"
 #include "challenge_mode/cm_screen.h"
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "fullgame/fullgame_screen.h"
+#include "match_lobby.h"
 #include "player_card.h"
 #include "settings/open_settings.h"
 #include "shell.h"
@@ -33,7 +33,7 @@ namespace p2sr::menu {
 		sources.m_standing_pending = component_callback< &boards::Boards::standing_pending >;
 		sources.m_board_revision   = component_callback< &boards::Boards::revision >;
 		sources.m_steam_id         = component_callback< &PlayerCard::steam_id >;
-		sources.m_avatar           = coop_callback< &CoopPart::m_match_lobby, &MatchLobby::medium_avatar >;
+		sources.m_avatar           = component_callback< &MatchLobby::medium_avatar >;
 
 		// its rows and its button.
 		sources.m_open_profile  = component_callback< &PlayerCard::open_board_profile >;

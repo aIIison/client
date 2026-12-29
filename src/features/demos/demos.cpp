@@ -151,7 +151,7 @@ namespace p2sr::demos {
 
 	// a recording for the level that runs.
 	void Demos::begin_recording( ) {
-		if( !m_enabled || m_recording || m_other_recording )
+		if( !on( ) || m_recording || m_other_recording )
 			return;
 
 		if( !m_sources.m_recorder || m_map.empty( ) )
@@ -244,7 +244,7 @@ namespace p2sr::demos {
 		// a run going keeps its recording, as it does when the setting goes off.
 		const bool of_run = records_run( );
 
-		if( !m_enabled && !of_run )
+		if( !on( ) && !of_run )
 			return false;
 
 		// the first one was recorded under the same name, and may still be on its way out.

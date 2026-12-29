@@ -2,8 +2,6 @@
 
 #include "board_submit/board_submit.h"
 #include "callback.h"
-#include "coop_part.h"
-#include "demos_part.h"
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
 #include "game_part.h"
@@ -27,6 +25,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <sstream>
 #include <string>
 
 // what p2sr_status and p2sr_feature print.
@@ -163,51 +162,16 @@ namespace p2sr {
 			             static_cast< unsigned >( guard.passed( ) ) );
 		}
 
-		void print_plugins_and_demo( const Client& client, const output_t& output ) {
+		void print_plugins( const Client& client, const output_t& output ) {
 			// the server plugins the engine was kept from loading.
 			const PluginBlock& block = client.game( ).m_plugin_block;
 			char               plugins[ 400 ];
 
 			plugin_block_status( block.blocked( ), block.hooked( ), block.problem( ), plugins, sizeof( plugins ) );
 			output.line( "[p2sr]   server plugins: %s", plugins );
-
-			// a watched demo's splits.
-			char watched[ 256 ];
-
-			client.demos( ).m_watched_run.status( watched, sizeof( watched ) );
-			output.line( "[p2sr]   watched demo's splits: %s", watched[ 0 ] ? watched : "no demo watched" );
-		}
-
-		void print_coop( const Client& client, const output_t& output ) {
-			const CoopPart& coop = client.coop( );
-
-			// the link to the partner, the host swap and the lobby.
-			coop.m_coop_link.print_status( output.m_print, output.m_context );
-			coop.m_host_swap.print_status( output.m_print, output.m_context );
-			coop.m_coop_lobby.print_status( output.m_print, output.m_context );
-
-			// the partner's view, kept open.
-			const game_state_t& state = client.game_state( );
-			char                remote_view[ 120 ];
-
-			coop.m_remote_view.status( state.m_player.m_buttons, state.m_partner.m_buttons, remote_view,
-			                           sizeof( remote_view ) );
-			output.line( "[p2sr]   coop partner view: %s", remote_view );
-
-			// the recorded partner's body.
-			char body[ 40 ];
-
-			coop.m_recorded_partner.body_status( body, sizeof( body ) );
-			output.line( "[p2sr]   partner body: %s", body );
-			coop.m_partner_session.print_status( output.m_print, output.m_context );
 		}
 
 		// -- the screens over the game --
-
-		const char* chat_state( const Client& client ) {
-			return client.coop( ).m_chat_takeover.hooked( ) ? "the client's feed and chat box"
-			                                                : "the game's own until the client's chat HUD is hooked";
-		}
 
 		// they go in at the first frame.
 		const char* load_hooks_state( const LoadHooks& hooks ) {
@@ -218,10 +182,12 @@ namespace p2sr {
 			// the fullgame timer.
 			client.get< fullgame::Timer >( ).print_status( output.m_print, output.m_context );
 
-			// what adds itself, each with its own line.
+			// what adds itself, each with its own lines.
 			for( const Component* component : client.components( ).in_order( ) ) {
-				if( const std::string text = component->status( ); !text.empty( ) )
-					output.line( "[p2sr]   %s", text.c_str( ) );
+				std::istringstream lines{ component->status( ) };
+
+				for( std::string line; std::getline( lines, line ); )
+					output.line( "[p2sr]   %s", line.c_str( ) );
 			}
 
 			// the menu cursor.
@@ -229,9 +195,6 @@ namespace p2sr {
 
 			client.game( ).m_menu_cursor.status( cursor, sizeof( cursor ) );
 			output.line( "[p2sr]   menu cursor: %s", cursor );
-
-			// the client's chat; a hook it couldn't find is among the problems below.
-			output.line( "[p2sr]   chat: %s", chat_state( client ) );
 
 			// the load hooks.
 			const LoadHooks& hooks = client.loading( ).m_load_hooks;
@@ -515,8 +478,7 @@ namespace p2sr {
 
 		// what each area is doing.
 		print_attempts( *this, m_store, output );
-		print_plugins_and_demo( *this, output );
-		print_coop( *this, output );
+		print_plugins( *this, output );
 		print_fullgame_and_screens( *this, output );
 		print_base_sets( *this, output );
 		print_update_and_mods( *this, output );

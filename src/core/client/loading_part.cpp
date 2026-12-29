@@ -2,7 +2,6 @@
 
 #include "callback.h"
 #include "console.h"
-#include "coop_part.h"
 #include "core_start.h"
 #include "display_format.h"
 #include "feature_table.h"
@@ -10,6 +9,7 @@
 #include "game_part.h"
 #include "hide_stock_menu.h"
 #include "loading/instant_launch.h"
+#include "match_lobby.h"
 #include "menus/menu_screen.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
@@ -134,13 +134,13 @@ namespace p2sr {
 		game.m_engine.search_paths( ).load_began( level, cm::coop_map( level ) );
 
 		if( local_server && level )
-			m_client->coop( ).prepare_level( level );
+			tell_coop_map( level );
 
 		HideStockMenu& stock_menu = m_client->get< HideStockMenu >( );
 		const bool     hidden     = stock_menu.hiding( );
 
 		// a guest's first load has no name, but its lobby knows the map.
-		const char* const map   = level || local_server ? level : m_client->coop( ).session_workshop_map( );
+		const char* const map   = level || local_server ? level : m_client->get< MatchLobby >( ).joined_workshop_map( );
 		const bool        shown = m_loading.begin( map, local_server );
 
 		// its presents are traced, and the UI presents on its own while the engine runs no frames.
@@ -160,6 +160,20 @@ namespace p2sr {
 		                server, front_end, screen );
 	}
 
+	// the game tells a coop map by its name, which a workshop map doesn't have. what was told goes with the next map.
+	void LoadingPart::tell_coop_map( const char* level ) {
+		const bool coop = m_client->get< workshop::LocalMaps >( ).coop( level );
+
+		if( coop || m_told_coop ) {
+			m_client->game( ).m_engine.set_community_coop( coop );
+
+			// a guest is sent the text, which only the console keeps in step.
+			m_client->run_command( coop ? "cm_is_current_community_map_coop 1" : "cm_is_current_community_map_coop 0" );
+		}
+
+		m_told_coop = coop;
+	}
+
 	void LoadingPart::load_finished( ) {
 		m_loading.finish( );
 		m_client->game( ).m_engine.search_paths( ).load_ended( );
@@ -171,7 +185,7 @@ namespace p2sr {
 	void LoadingPart::leave_load( ) {
 		console_detail( "[p2sr] loading: the player left a load that hangs\n" );
 		m_client->menus( ).leave_map( );
-		m_client->coop( ).m_match_lobby.leave( );
+		m_client->get< MatchLobby >( ).leave( );
 	}
 
 	void LoadingPart::load_closed( ) {

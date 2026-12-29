@@ -1,10 +1,11 @@
 #include "workshop_screen.h"
 
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
+#include "coop/coop_lobby_screen.h"
+#include "coop/workshop_partner.h"
 #include "local_maps.h"
 #include "map_download.h"
 #include "map_files.h"
@@ -105,8 +106,8 @@ namespace p2sr::workshop {
 		get< MapDownload >( ).played( map );
 
 		// a map for two goes to the lobby, which has Solo Co-op too.
-		const bool lobby = get< LocalMaps >( ).for_two( map ) && client( ).feature_active( feature_t::coop_lobby );
-		if( lobby && client( ).coop( ).m_coop_lobby.open( map ) )
+		const bool lobby = get< LocalMaps >( ).for_two( map ) && get< coop_lobby::CoopLobbyScreen >( ).on( );
+		if( lobby && get< coop_lobby::CoopLobbyScreen >( ).open( map ) )
 			return true;
 
 		return get< preflight::PreflightScreen >( ).start_checked( component_callback< &WorkshopScreen::start_map >,
@@ -139,7 +140,7 @@ namespace p2sr::workshop {
 			return "That map is for one player: leave the session to play it";
 
 		// it starts for both only when the partner has it too.
-		switch( client( ).coop( ).m_workshop_partner.partner_has( map_number( map ) ) ) {
+		switch( get< coop::WorkshopPartner >( ).partner_has( map_number( map ) ) ) {
 		case coop::partner_map_t::unknown:
 			return "Asking whether your partner has that map: press Play again in a moment";
 		case coop::partner_map_t::missing:
@@ -154,7 +155,7 @@ namespace p2sr::workshop {
 	// a map for two starts in split screen; with a partner, the coop lobby starts it.
 	bool WorkshopScreen::start_map( const char* map, const char* ) {
 		if( get< LocalMaps >( ).for_two( map ) )
-			return client( ).menus( ).end_run_after( client( ).coop( ).start_solo_coop( map ) );
+			return client( ).menus( ).end_run_after( client( ).run( ).start_solo_coop( map ) );
 
 		return client( ).menus( ).end_run_after( client( ).run( ).start_map( map, false ) );
 	}

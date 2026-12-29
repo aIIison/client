@@ -1,7 +1,6 @@
 #include "hud_part.h"
 
 #include "feature_table.h"
-#include "game_part.h"
 #include "game_state.h"
 #include "menus/menu_screen.h"
 #include "menus/pause_screen.h"
@@ -9,13 +8,11 @@
 #include "part_callbacks.h"
 #include "settings_part.h"
 #include "ui.h"
-#include "visuals/crosshair_scale.h"
-#include "visuals/stock_crosshair_dots.h"
 
 #include <cstddef>
 #include <cstdint>
 
-// the HUD, its layout editor and the custom crosshair: what they read from the client.
+// the HUD and its layout editor: what they read from the client.
 namespace p2sr {
 
 	namespace {
@@ -137,144 +134,5 @@ namespace p2sr {
 		m_reopen_menu     = false;
 		m_reopen_pause    = false;
 		m_reopen_settings = false;
-	}
-
-	// -- the custom crosshair --
-
-	void HudPart::install_crosshair( ) {
-		settings::SettingsScreen& settings = m_client->settings( ).m_settings;
-
-		const crosshair::crosshair_sources_t sources   = crosshair_sources( );
-		const bool                           installed = m_crosshair.install( sources );
-
-		// the crosshair and the portal indicator are one feature behind two rows.
-		const char* why = m_client->game( ).m_screen_lines
-		                      ? "the custom crosshair couldn't start: its settings or listeners were refused"
-		                      : "the custom crosshair is unavailable: world drawing is";
-
-		m_client->require( feature_t::custom_crosshair, installed, why );
-		m_client->require( feature_t::custom_quickhud, installed, why );
-
-		// a button beside both styles opens the folder of the player's own pictures; a line under each names the ones
-		// it can't list.
-		if( installed && sources.m_ui && !m_crosshair.folder( ).empty( ) ) {
-			settings::row_tool_t folder{ };
-			folder.m_setting    = crosshair::style_setting;
-			folder.m_icons[ 0 ] = "folder";
-			folder.m_tips[ 0 ]  = "Open pictures folder";
-			folder.m_act        = hud_callback< &HudPart::open_crosshair_folder >;
-			folder.m_note       = hud_callback< &HudPart::m_crosshair, &crosshair::Crosshair::left_out_pictures >;
-			folder.m_context    = m_client;
-			folder.m_beside     = true;
-			settings.set_row_tool( folder );
-
-			folder.m_setting = crosshair::quickhud_style_setting;
-			folder.m_note    = hud_callback< &HudPart::m_crosshair, &crosshair::Crosshair::left_out_sets >;
-			settings.set_row_tool( folder );
-		}
-
-		// the colours take two more digits for their opacity, which the picker's alpha strip edits.
-		for( const char* colour : { crosshair::colour_setting, crosshair::blue_setting, crosshair::orange_setting } )
-			settings.set_colour_alpha( colour, nullptr );
-	}
-
-	void HudPart::open_crosshair_folder( std::int32_t ) {
-		m_crosshair.open_folder( );
-	}
-
-	crosshair::crosshair_sources_t HudPart::crosshair_sources( ) const {
-		GamePart&                      game = m_client->game( );
-		crosshair::crosshair_sources_t sources{ };
-
-		// what the crosshair works with. it draws nothing without the screen lines, and no pictures
-		// without the UI.
-		sources.m_events    = &m_client->events( );
-		sources.m_config    = &m_client->config( );
-		sources.m_draw      = game.m_screen_lines ? &game.m_engine.world_draw( ) : nullptr;
-		sources.m_ui        = game.m_render.installed( ) ? &m_client->ui( ) : nullptr;
-		sources.m_user_data = m_client->user_data( ).c_str( );
-		sources.m_context   = m_client;
-
-		// the game: the portal gun held, and whether the stock crosshair would show.
-		sources.m_portal_gun = hud_callback< &HudPart::held_portal_gun >;
-		sources.m_game_draws = hud_callback< &HudPart::game_draws_crosshair >;
-		sources.m_quickinfo  = hud_callback< &HudPart::quickinfo_on >;
-
-		// the window, and each split-screen player's view in it.
-		sources.m_window_height   = hud_callback< &HudPart::window_height >;
-		sources.m_controlled_slot = engine_callback< &EngineBridge::controlled_slot >;
-		sources.m_view_centre     = engine_callback< &EngineBridge::split_view_centre >;
-
-		// Settings: the preview under the crosshair's row, and the pictures read again while it is open.
-		sources.m_set_preview   = hud_callback< &HudPart::set_crosshair_preview >;
-		sources.m_settings_open = hud_callback< &HudPart::settings_open >;
-
-		// the stock crosshair follows the custom one.
-		sources.m_stock_changed = hud_callback< &HudPart::update_stock_crosshair >;
-
-		return sources;
-	}
-
-	void HudPart::update_stock_crosshair( ) {
-		const int height = m_crosshair.resolution( ) ? static_cast< int >( crosshair::resolution_height ) : 0;
-
-		m_client->get< StockCrosshairDots >( ).set_hidden( m_crosshair.drawing_crosshair( ) );
-
-		CrosshairScale& stock = m_client->get< CrosshairScale >( );
-		stock.set_hide_brackets( m_crosshair.hiding_brackets( ) );
-		stock.set_reference_height( height );
-	}
-
-	// the portal gun this split-screen player holds.
-	bool HudPart::held_portal_gun( std::int32_t slot, crosshair::quickhud_state_t& out ) const {
-		portal_gun_t gun{ };
-
-		if( !m_client->game( ).m_engine.portal_gun( slot, gun ) )
-			return false;
-
-		out.m_held = gun.m_held;
-
-		// blue, then orange.
-		for( std::size_t side = 0; side < 2; ++side ) {
-			out.m_can_fire[ side ] = gun.m_can_fire[ side ];
-			out.m_placed[ side ]   = gun.m_placed[ side ];
-		}
-
-		return true;
-	}
-
-	float HudPart::window_height( ) const {
-		view_matrix_t matrix{ };
-		float         width{ };
-		float         height{ };
-
-		return m_client->game( ).m_engine.view( matrix, width, height ) ? height : 0.0f;
-	}
-
-	// yes while the game doesn't say.
-	bool HudPart::game_draws_crosshair( std::int32_t slot ) const {
-		bool shown = true;
-		m_client->game( ).m_engine.crosshair_drawn( slot, shown );
-
-		return shown;
-	}
-
-	// the player's hud_quickinfo, only read.
-	bool HudPart::quickinfo_on( ) const {
-		static const sdk::ConVar* quickinfo{ };
-
-		// find it once.
-		if( !quickinfo )
-			quickinfo = m_client->game( ).m_engine.find_variable( "hud_quickinfo" );
-
-		return !quickinfo || quickinfo->GetInt( ) != 0;
-	}
-
-	void HudPart::set_crosshair_preview( const char* picture ) {
-		m_client->settings( ).m_settings.set_row_image( "feature_custom_crosshair", picture );
-	}
-
-	bool HudPart::settings_open( ) const {
-		return m_client->ui( ).showing( settings::SettingsScreen::screen_id );
 	}
 }

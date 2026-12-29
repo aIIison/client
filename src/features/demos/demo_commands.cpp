@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "console.h"
 #include "demo_files/demo_reader.h"
+#include "demo_player.h"
 #include "demos.h"
 #include "find_or_add.h"
 #include "text.h"
@@ -187,8 +188,18 @@ namespace p2sr::demos {
 
 	// -- the feature --
 
+	CommandBlock::CommandBlock( ) : SelfAdding{ "demo_commands", stage_t::demos } {
+	}
+
 	CommandBlock::~CommandBlock( ) {
 		remove( );
+	}
+
+	void CommandBlock::install( ) {
+		if( install( config( ) ) )
+			DemoPlayer::set_command_filter( &filter_command, this );
+		else
+			fail( "the config refused its settings" );
 	}
 
 	bool CommandBlock::install( Config& config ) {
@@ -239,8 +250,10 @@ namespace p2sr::demos {
 	}
 
 	void CommandBlock::remove( ) {
-		if( m_config )
+		if( m_config ) {
+			DemoPlayer::set_command_filter( nullptr, nullptr );
 			m_config->remove_listener( member_callback< &CommandBlock::setting_changed >, this );
+		}
 
 		m_config  = nullptr;
 		m_mode_id = m_list_id = invalid_setting;

@@ -1,8 +1,6 @@
 #include "client.h"
 
 #include "config.h"
-#include "coop_part.h"
-#include "demos_part.h"
 #include "events.h"
 #include "game_modules.h"
 #include "game_part.h"
@@ -75,7 +73,6 @@ namespace p2sr {
 
 		// the Split triggers page sits in Settings' navigation.
 		tools( ).m_triggers_page.remove( );
-		hud( ).m_crosshair.remove( );
 
 		// About sits in Settings' navigation like the pages above. the update check's frame listener goes with
 		// it; its task on the leaderboard's worker ends when the worker stops below.
@@ -107,12 +104,9 @@ namespace p2sr {
 		// the plugin block's call goes back; the engine loads no more plugins by now.
 		game( ).m_plugin_block.remove( );
 
-		// a recording still running stops when the game disconnects; Demos moves what it has and its worker
-		// finishes.
-		demos( ).m_demos.remove( );
-
-		// after the demos: a recording's signature went on their worker, and the mods are gone by now.
-		demos( ).remove_stamps( );
+		// a recording still running stops when the game disconnects. the demo stamps write for the mods too, which are
+		// gone by now.
+		m_components->remove( stage_t::demos );
 	}
 
 	void Client::remove_level_screens( ) {
@@ -127,31 +121,8 @@ namespace p2sr {
 		// it only listens to frames; the UI it asks stays until the end.
 		game( ).m_menu_cursor.remove( );
 
-		// the chat's takeover hands lines and binds to the chat, so it goes first.
-		coop( ).m_chat_takeover.remove( );
-		coop( ).m_chat.remove( );
-
-		// the host swap acts through the match lobby and the link, so it stops hearing frames and lines first.
-		m_events.remove_listener< frame_event_t >( coop_callback< &CoopPart::host_swap_frame >, this );
 		m_events.remove_listener< frame_event_t >( &SettingsPart::held_keys_frame, this );
 		m_events.remove_listener< frame_event_t >( &SettingsPart::preload_frame, this );
-		coop( ).m_coop_link.set_swap_listener( nullptr, nullptr );
-		coop( ).m_coop_link.set_spawn_listener( nullptr, nullptr );
-		coop( ).m_coop_link.set_workshop_listener( nullptr );
-		coop( ).m_coop_link.set_mode_listener( nullptr, nullptr );
-		coop( ).m_coop_link.set_restart_listener( nullptr, nullptr );
-		coop( ).m_coop_link.set_restart_answer_listener( nullptr, nullptr );
-		coop( ).m_coop_link.set_teleport_listener( nullptr, nullptr );
-		coop( ).m_coop_link.set_teleport_answer_listener( nullptr, nullptr );
-		coop( ).m_host_swap.set_actions( { } );
-
-		// the match lobby tells the lobby screen of changes, so it goes first; it leaves any session to the game,
-		// which ends it at its own shutdown.
-		coop( ).m_community_hold.remove( );
-		coop( ).m_lobby_gate.remove( );
-		coop( ).m_match_lobby.remove( );
-		coop( ).m_coop_lobby.remove( );
-		coop( ).m_workshop_item.stop( );
 	}
 
 	void Client::remove_menus( ) {
@@ -161,10 +132,6 @@ namespace p2sr {
 		// the menus and the HUD read the timer, so it goes last of them, before the store it records into.
 		m_components->remove( stage_t::menus );
 		m_components->remove( stage_t::settings );
-
-		// the watch flow opens the browser again, and the controls run engine commands.
-		demos( ).m_cm_watch.remove( );
-		demos( ).m_playback.remove( );
 
 		// the HUD layout editor edits the HUD's registry.
 		hud( ).m_hud_editor.remove( );
@@ -182,27 +149,8 @@ namespace p2sr {
 		// the session stats read the timer's attempts.
 		run( ).m_attempts.remove( );
 
-		// what belongs to a run or to practice reads the timer too. its takeover hands the players' controls back, and
-		// so do these after it.
+		// what belongs to a run or to practice reads the timer too.
 		m_components->remove( stage_t::run );
-		coop( ).m_test_drive.remove( );
-		coop( ).m_partner_session.remove( );
-		coop( ).m_recorded_partner.remove( );
-		coop( ).m_partner_sets.remove( );
-
-		// the partner view's setting listener goes before the config does.
-		coop( ).m_remote_view.remove( );
-
-		// the coop link follows the timer; the bridge, removed first, no longer calls it.
-		coop( ).m_coop_link.remove( );
-
-		// it starts the watched run, and puts sv_alternateticks back.
-		demos( ).m_demo_start.remove( );
-		DemoPlayer::set_command_filter( nullptr, nullptr );
-		demos( ).m_demo_commands.remove( );
-
-		// it hands the timer a watched demo's splits.
-		demos( ).m_watched_run.remove( );
 		m_components->remove( stage_t::timer );
 
 		// the fullgame timer and the workshop maps' record into the store too.

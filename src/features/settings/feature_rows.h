@@ -20,14 +20,7 @@ namespace p2sr::settings {
 
 	// feature_table's. a feature of its own says its row itself (FeatureBase::row).
 	inline constexpr row_label_t table_labels[]{
-	    { feature_t::coop_link, "Challenge mode", "Share timer and splits",
-	      "With a partner who also uses the client." },
 	    { feature_t::hud, "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." },
-	    { feature_t::custom_crosshair, "Crosshair", "Crosshair",
-	      "Your own crosshair in place of the game's four dots." },
-	    { feature_t::custom_quickhud, "Crosshair", "Portal indicator",
-	      "Which portals are placed, on the left and right of the crosshair." },
-	    { feature_t::auto_demos, "Demos", "Record every attempt", "PB demos are kept forever." },
 	};
 
 	// switches that stand for several rows: fixes that do one job share a row, which leads their section and is on while

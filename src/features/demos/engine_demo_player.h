@@ -1,15 +1,14 @@
 #pragma once
 
+#include "component.h"
 #include "demo_start.h"
 #include "bridge/engine_bridge.h"
 
 // the demo start fix's engine: the bridge's demo player (engine/demo_player.h), its console and its variables.
-// connect( ) it to the bridge first.
 namespace p2sr::demos {
-	class EngineStartFix final : public StartFixEngine {
+	class EngineStartFix final : public SelfAdding< EngineStartFix, Component >, public StartFixEngine {
 	public:
-		void connect( EngineBridge* engine ) noexcept {
-			m_engine = engine;
+		EngineStartFix( ) : SelfAdding{ "demo_player", stage_t::demos } {
 		}
 
 		bool         ready( ) override;
@@ -21,9 +20,7 @@ namespace p2sr::demos {
 
 	private:
 		DemoPlayer* demo_player( ) const noexcept {
-			return m_engine ? m_engine->demo_player( ) : nullptr;
+			return game( ).demo_player( );
 		}
-
-		EngineBridge* m_engine{ };
 	};
 }

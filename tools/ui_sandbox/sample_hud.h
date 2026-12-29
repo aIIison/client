@@ -2,9 +2,9 @@
 
 #include "boards/playback.h"
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/run_part.h"
 #include "components.h"
+#include "coop/coop_link.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "game_state.h"
@@ -152,7 +152,7 @@ namespace p2sr::sandbox {
 		timer::Timer&           m_timer{ m_client.get< timer::Timer >( ) };
 		fullgame::Timer&        m_fullgame{ m_client.get< fullgame::Timer >( ) };
 		triggers::Matcher&      m_matcher{ m_client.get< triggers::SplitTriggers >( ).matcher( ) };  // --hud coop-long's trigger set
-		coop::Link&             m_link{ m_client.coop( ).m_coop_link };
+		coop::Link&             m_link{ m_client.get< coop::Link >( ) };
 		std::string             m_partner_pb;  // the partner's p2sr_coop_pb
 
 		Ui&          m_ui;

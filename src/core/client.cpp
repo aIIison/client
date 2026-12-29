@@ -1,7 +1,5 @@
 #include "client.h"
 
-#include "client/coop_part.h"
-#include "client/demos_part.h"
 #include "client/game_part.h"
 #include "client/hud_part.h"
 #include "client/loading_part.h"
@@ -14,7 +12,9 @@
 #include "config.h"
 #include "console.h"
 #include "console/console.h"
+#include "coop/coop_link.h"
 #include "core_start.h"
+#include "demos/stamp_format.h"
 #include "events.h"
 #include "feature_table.h"
 #include "files.h"
@@ -68,8 +68,7 @@ namespace p2sr {
 	    : m_game( std::make_unique< GamePart >( this ) ), m_loading( std::make_unique< LoadingPart >( this ) ),
 	      m_settings( std::make_unique< SettingsPart >( this ) ), m_mods( std::make_unique< ModsPart >( this ) ),
 	      m_run( std::make_unique< RunPart >( this ) ), m_tools( std::make_unique< ToolsPart >( this ) ),
-	      m_hud( std::make_unique< HudPart >( this ) ), m_menus( std::make_unique< MenusPart >( this ) ),
-	      m_demos( std::make_unique< DemosPart >( this ) ), m_coop( std::make_unique< CoopPart >( this ) ) {
+	      m_hud( std::make_unique< HudPart >( this ) ), m_menus( std::make_unique< MenusPart >( this ) ) {
 	}
 
 	Client::~Client( ) {
@@ -165,19 +164,11 @@ namespace p2sr {
 		components( ).install( stage_t::menus );
 		loading( ).install_splash( );
 
-		// the demos' screens that the menus open.
-		if( feature_available( menu::MenuScreen::which( ) ) ) {
-			demos( ).install_watch( );
-			demos( ).install_playback( );
-		}
-
 		// mods start last of the features, so they see every client setting and HUD element already in place.
 		mods( ).install_mods( );
 
 		// pages that join Settings' navigation, and the screens over a level.
 		install_settings_pages( );
-		coop( ).install_coop_lobby( );
-		coop( ).install_chat( );
 
 		// run mode reads the mods and sends its badge to the screens above.
 		run( ).install_run_mode( );
@@ -185,7 +176,6 @@ namespace p2sr {
 		if( get< settings::OpenSettings >( ).works( ) )
 			tools( ).install_triggers_page( );
 
-		hud( ).install_crosshair( );
 		settings( ).install_about( );
 		settings( ).install_preload( );
 		settings( ).m_feature_settings.rows_added( );
@@ -252,8 +242,7 @@ namespace p2sr {
 		// the modpacks, the performance fixes, and the demos' signature and recording.
 		mods( ).install_modpacks( );
 		game( ).install_fixes( );
-		demos( ).install_stamps( );
-		demos( ).install_recording( );
+		components( ).install( stage_t::demos );
 
 		// the front-end trims, and the loading screens with them.
 		loading( ).install_loading_screen( );
@@ -263,22 +252,14 @@ namespace p2sr {
 	}
 
 	void Client::install_run( ) {
-		// the timer's attempts, a watched demo's splits, and what keeps a run from the boards.
-		demos( ).install_start( );
+		// the timer's attempts, and what keeps a run from the boards.
 		run( ).install_attempts( );
 		components( ).install( stage_t::timer );
-		demos( ).install_watched_run( );
 		run( ).install_guard( );
 
-		// the partner: the robot you play, their view, and a recorded one.
-		coop( ).install_robot_switch( );
-		coop( ).install_remote_view( );
-		coop( ).install_recorded_partner( );
-
-		// what belongs to a run or to practice, and the coop link.
+		// what belongs to a run or to practice, the coop partner among it.
 		loading( ).install_instant_savestates( );
 		components( ).install( stage_t::run );
-		coop( ).install_link( );
 
 		// they hear a map load and a level start after everything above.
 		run( ).follow_maps( );
@@ -311,7 +292,6 @@ namespace p2sr {
 
 		// SDL has the player's layout only once the game's window is there.
 		settings( ).read_keyboard( );
-		coop( ).connect_workshop( );
 
 		// without the console the bridge already lists that p2sr_status and its other commands are missing; these go
 		// with them.
@@ -320,8 +300,6 @@ namespace p2sr {
 		mods( ).add_commands( );
 		run( ).add_commands( );
 		hud( ).add_commands( );
-		demos( ).add_commands( );
-		coop( ).add_commands( );
 	}
 
 	// the server plugins kept out while the engine started: told once, now the console and the UI are there.
@@ -477,7 +455,7 @@ namespace p2sr {
 			return;
 
 		// in coop the P2SR host's mode is both players'.
-		if( coop( ).m_coop_link.host_leads_mode( ) ) {
+		if( get< coop::Link >( ).host_leads_mode( ) ) {
 			m_ui.toast( "In coop, the host picks Run or Practice mode", toast_t::info );
 			return;
 		}
@@ -552,30 +530,9 @@ namespace p2sr {
 	void Client::apply_enabled_state( ) noexcept {
 		components( ).follow( );
 
-		// the demos, the loading screen and the HUD.
-		demos( ).m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
+		// the loading screen and the HUD.
 		loading( ).m_loading.set_enabled( feature_active( feature_t::loading_screen ) );
 		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
-		demos( ).m_demo_stamps.content_hud_changed( );
-		demos( ).m_demo_stamps.state_changed( );
-
-		// the main menu's row covers the playback controls too.
-		demos( ).m_playback.set_enabled( feature_active( menu::MenuScreen::which( ) ) );
-
-		hud( ).m_crosshair.set_enabled( feature_active( feature_t::custom_crosshair ),
-		                                feature_active( feature_t::custom_quickhud ) );
-		coop( ).m_recorded_partner.set_enabled( feature_active( feature_t::recorded_partner ) );
-		hud( ).update_stock_crosshair( );
-
-		// the coop screens.
-		coop( ).m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
-		coop( ).m_coop_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
-		coop( ).m_community_hold.set_enabled( feature_active( feature_t::coop_lobby ) );
-		coop( ).m_coop_link.set_enabled( feature_active( feature_t::coop_link ) );
-
-		// the host swap talks over the link and acts through the lobby.
-		coop( ).m_host_swap.set_enabled( feature_active( feature_t::coop_lobby ) &&
-		                                 feature_active( feature_t::coop_link ) );
 
 		// Run mode leaves out a modpack that changes collision.
 		mods( ).m_modpacks.set_approved_only( m_mode == run_mode_t::run );

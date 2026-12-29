@@ -1,12 +1,13 @@
 #pragma once
 
-#include "console.h"
+#include "component.h"
 #include "events.h"
 #include "recorded_partner/recorded_partner.h"
 #include "robot.h"
 #include "run_plan.h"
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace p2sr::partner_sets {
@@ -75,16 +76,17 @@ namespace p2sr::partner_session {
 		                   std::int32_t level_tick ){ };
 	};
 
-	class PartnerSession {
+	class PartnerSession : public SelfAdding< PartnerSession, Component > {
 	public:
-		PartnerSession( ) = default;
-		~PartnerSession( );
-		PartnerSession( const PartnerSession& )            = delete;
-		PartnerSession& operator=( const PartnerSession& ) = delete;
+		PartnerSession( );
+		~PartnerSession( ) override;
 
-		// after the recorded partner's own, so it hears each event first.
+		void        install( ) override;
+		void        remove( ) override;
+		void        first_frame( ) override;
+		std::string status( ) const override;
+
 		bool install( const sources_t& sources );
-		void remove( );
 
 		// starts the level with the player as robot and the partner as the other one. null once it is on its way,
 		// otherwise one line for the player that says why it can't. the segments have to be downloaded before.
@@ -119,10 +121,15 @@ namespace p2sr::partner_session {
 			m_drives = drive;
 		}
 
-		// p2sr_status's line.
-		void print_status( print_fn_t print, void* context ) const;
-
 	private:
+		// partner_session_client.cpp: what it asks of the client.
+		sources_t   client_sources( ) const;
+		const char* leave_lobby( );
+		bool        match_session( ) const;
+		bool        practise( );
+		bool        start_level( const char* map );
+		void        run_changed( bool active );
+
 		void on_map_loaded( const map_loaded_event_t& event );
 		void on_level_start( const level_start_event_t& event );
 		void on_frame( const frame_event_t& event );

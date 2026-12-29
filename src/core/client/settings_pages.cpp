@@ -3,7 +3,6 @@
 #include "clock.h"
 #include "config.h"
 #include "console.h"
-#include "coop_part.h"
 #include "demos/demos.h"
 #include "events.h"
 #include "find_or_add.h"
@@ -15,6 +14,7 @@
 #include "os.h"
 #include "part_callbacks.h"
 #include "practice/practice.h"
+#include "recorded_partner/recorded_partner.h"
 #include "run_part.h"
 #include "run/run_mode.h"
 #include "settings/button_row.h"
@@ -140,7 +140,7 @@ namespace p2sr {
 	}
 
 	bool SettingsPart::partner_plays( ) const {
-		const recorded_partner::RecordedPartner& partner = m_client->coop( ).m_recorded_partner;
+		const recorded_partner::RecordedPartner& partner = m_client->get< recorded_partner::RecordedPartner >( );
 
 		return partner.session( ) || partner.armed( );
 	}
@@ -149,14 +149,14 @@ namespace p2sr {
 	void SettingsPart::toggle_partner( std::int32_t ) {
 		// off stops the one that plays.
 		if( partner_plays( ) ) {
-			m_client->coop( ).m_recorded_partner.stop( );
+			m_client->get< recorded_partner::RecordedPartner >( ).stop( );
 			return;
 		}
 
 		// only a coop chamber with a board run has one.
 		const char* map = m_client->game_state( ).m_map;
 
-		if( !cm::coop_map( map ) || !m_client->coop( ).start_partner( map ) )
+		if( !cm::coop_map( map ) || !m_client->get< recorded_partner::RecordedPartner >( ).start( map ) )
 			m_client->ui( ).toast( "A recorded partner plays in a coop chamber with a board run", toast_t::info );
 	}
 

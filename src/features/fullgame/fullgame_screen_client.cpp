@@ -1,18 +1,21 @@
 #include "fullgame_screen.h"
 
+#include "boards/playback.h"
 #include "challenge_mode/cm_finish.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client/coop_part.h"
-#include "client/demos_part.h"
 #include "client/game_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "console.h"
+#include "coop/coop_lobby_screen.h"
+#include "demos/engine_demo_player.h"
 #include "fullgame.h"
+#include "match_lobby.h"
 #include "os.h"
 #include "partner_screen/partner_screen.h"
+#include "recorded_partner/recorded_partner.h"
 #include "run/preflight_screen.h"
 #include "user_data.h"
 #include "version.h"
@@ -75,13 +78,12 @@ namespace p2sr::fullgame {
 		actions.m_continue    = component_callback< &FullgameScreen::continue_fullgame >;
 
 		// watch a run from the board: its demos one after another, or its video.
-		actions.m_play_demo = member_callback< &Client::demos, &DemosPart::play_demo >;
+		actions.m_play_demo = component_callback< &boards::PlaybackControls::play >;
 		actions.m_demo_ends = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::demo_ends >;
-		actions.m_demo_tick =
-		    member_callback< &Client::demos, &DemosPart::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
+		actions.m_demo_tick = component_callback< &demos::EngineStartFix::playback_tick >;
 
 		// without the partner there is nobody to practise with.
-		if( client( ).coop( ).m_recorded_partner.installed( ) )
+		if( get< recorded_partner::RecordedPartner >( ).installed( ) )
 			actions.m_practise_partner = component_callback< &partner_screen::PartnerScreen::open >;
 
 		return actions;
@@ -142,15 +144,13 @@ namespace p2sr::fullgame {
 	}
 
 	bool FullgameScreen::start_coop_run( const char* map, const char* category ) {
-		CoopPart& coop = client( ).coop( );
-
 		// without a partner, the coop lobby hosts the campaign on this map. its Start ends a run that is going.
 		if( !client( ).run( ).partner_ready( ) )
-			return client( ).feature_active( feature_t::coop_lobby ) && coop.m_coop_lobby.open( map, category );
+			return get< coop_lobby::CoopLobbyScreen >( ).open( map, category );
 
 		// an online session becomes a campaign first: a challenge mode one would load the map in that mode.
-		if( coop.m_match_lobby.state( ).m_role == lobby_role_t::host )
-			coop.m_match_lobby.host( map, lobby_mode_t::campaign );
+		if( MatchLobby& match = get< MatchLobby >( ); match.state( ).m_role == lobby_role_t::host )
+			match.host( map, lobby_mode_t::campaign );
 
 		return client( ).menus( ).end_run_after( client( ).run( ).start_map( map, false ) );
 	}
@@ -167,7 +167,7 @@ namespace p2sr::fullgame {
 	}
 
 	bool FullgameScreen::start_solo_coop_run( const char* map, const char* ) {
-		return client( ).menus( ).end_run_after( client( ).coop( ).start_solo_coop( map ) );
+		return client( ).menus( ).end_run_after( client( ).run( ).start_solo_coop( map ) );
 	}
 
 	// a full game run has no panel, so one that doesn't count says so here.

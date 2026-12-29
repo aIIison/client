@@ -612,8 +612,8 @@ namespace p2sr::tests {
 				return false;
 
 			// with the link off nothing is sent or taken.
-			off.m_host.m_link.set_enabled( false );
-			off.m_guest.m_link.set_enabled( false );
+			off.m_host.m_link.switch_to( false );
+			off.m_guest.m_link.switch_to( false );
 			off.m_host.start( 100 );
 			const bool quiet = off.m_host.m_sends == 0 && !off.deliver_text( "start 7 1 100 -1" );
 

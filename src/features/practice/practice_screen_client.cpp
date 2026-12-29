@@ -3,12 +3,12 @@
 #include "boards/boards.h"
 #include "challenge_mode/cm_finish_screen.h"
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "client/tools_part.h"
 #include "console.h"
+#include "recorded_partner/recorded_partner.h"
 #include "takeover/takeover.h"
 #include "text.h"
 
@@ -73,8 +73,8 @@ namespace p2sr::practice {
 		actions.m_partner_offered  = component_callback< &PracticeScreen::partner_offered >;
 		actions.m_partner_run      = component_callback< &PracticeScreen::read_partner_run >;
 		actions.m_partner_revision = component_callback< &PracticeScreen::partner_revision >;
-		actions.m_player_robot     = coop_callback< &CoopPart::m_recorded_partner, &recorded_partner::RecordedPartner::player_robot >;
-		actions.m_set_player_robot = coop_callback< &CoopPart::m_recorded_partner, &recorded_partner::RecordedPartner::set_player_robot >;
+		actions.m_player_robot     = component_callback< &recorded_partner::RecordedPartner::player_robot >;
+		actions.m_set_player_robot = component_callback< &recorded_partner::RecordedPartner::set_player_robot >;
 		actions.m_retry_partner    = component_callback< &boards::Boards::retry_partner_demo >;
 
 		actions.m_takeover = takeover_actions( );
@@ -108,12 +108,12 @@ namespace p2sr::practice {
 
 		// practice, without the recorded partner or takeover of an earlier start.
 		client( ).set_mode( run_mode_t::practice );
-		client( ).coop( ).m_recorded_partner.stop( );
+		get< recorded_partner::RecordedPartner >( ).stop( );
 		get< takeover::Takeover >( ).stop( );
 
 		// a coop map outside a coop session starts as Solo Co-op.
 		if( cm::practice_solo_coop( map, client( ).game_state( ).m_coop_role ) )
-			return client( ).coop( ).start_solo_coop( map, challenge );
+			return client( ).run( ).start_solo_coop( map, challenge );
 
 		// a paused game has to run again before it can change the map.
 		if( client( ).game_state( ).m_map[ 0 ] && !client( ).menus( ).resume_game( ) )
@@ -142,14 +142,14 @@ namespace p2sr::practice {
 		get< cm::CmFinishScreen >( ).set_chamber_list( cm::chamber_list_t::practice );
 		get< takeover::Takeover >( ).stop( );
 
-		return client( ).coop( ).start_partner( map );
+		return get< recorded_partner::RecordedPartner >( ).start( map );
 	}
 
 	// -- the cards --
 
 	// the run the partner would play: the WR.
 	void PracticeScreen::read_partner_run( const char* map, partner_run_t& run ) {
-		run.m_demo = client( ).coop( ).m_recorded_partner.demo( map, run.m_player );
+		run.m_demo = get< recorded_partner::RecordedPartner >( ).demo( map, run.m_player );
 
 		// its time and players, once the boards know them.
 		timer::board_run_t board{ };
@@ -165,9 +165,7 @@ namespace p2sr::practice {
 		if( client( ).menus( ).online_coop( ) )
 			return false;
 
-		return client( ).coop( ).m_recorded_partner.installed( ) &&
-		       client( ).feature_available( feature_t::recorded_partner ) &&
-		       client( ).feature( feature_t::recorded_partner ) != 0;
+		return get< recorded_partner::RecordedPartner >( ).switched_on( );
 	}
 
 	std::uint32_t PracticeScreen::partner_revision( ) const {
@@ -188,7 +186,7 @@ namespace p2sr::practice {
 		takeover::robots_t robots{ };
 
 		if( cm::coop_map( map ) ) {
-			robots.m_slot = client( ).coop( ).m_recorded_partner.player_robot( ) == robot_t::orange ? 1 : 0;
+			robots.m_slot = get< recorded_partner::RecordedPartner >( ).player_robot( ) == robot_t::orange ? 1 : 0;
 			robots.m_both = !partner;
 		}
 

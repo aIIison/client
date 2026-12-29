@@ -1,63 +1,65 @@
 #include "chat_takeover.h"
 
-#include "callback.h"
+#include "client.h"
 #include "console.h"
+#include "coop/chat.h"
 #include "frontend_interface.h"
 #include "game_modules.h"
 
 #include <cstdarg>
 #include <cstdio>
+#include <string>
 
 namespace p2sr {
 
 	ChatTakeover* ChatTakeover::m_instance{ };
 
+	ChatTakeover::ChatTakeover( )
+	    : Feature{ "chat_takeover",
+	               "show coop chat in the client's own chat feed and chat box, in place of the game's: lines fade in and "
+	               "out, the box selects, copies and pastes, and lines the client causes (the recorded partner's name "
+	               "changes) or that only mods read (SourceAutoRecord's sync lines) never show" } {
+		frontend( );
+		goes_in( stage_t::menus );
+		needs< chat::Chat >( );
+	}
+
 	ChatTakeover::~ChatTakeover( ) {
 		remove( );
 	}
 
-	bool ChatTakeover::install( const sources_t& sources ) {
-		if( m_instance && m_instance != this )
-			return false;
-
-		if( !sources.m_events || !sources.m_line || !sources.m_open )
-			return false;
-
-		remove( );
-
-		m_sources  = sources;
+	void ChatTakeover::install( ) {
 		m_frames   = 0;
 		m_instance = this;
 
-		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &ChatTakeover::on_frame >, this );
+		listen< &ChatTakeover::on_frame >( );
 	}
 
 	void ChatTakeover::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
 		m_StartMessageMode.remove( );
 		m_ChatPrintf.remove( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
 
-		m_sources   = { };
 		m_game_chat = nullptr;
 	}
 
-	void ChatTakeover::fail( const char* why ) {
-		console_print( "[p2sr] chat: %s\n", why );
-
-		if( m_sources.m_failed )
-			m_sources.m_failed( m_sources.m_context, why );
+	std::string ChatTakeover::status( ) const {
+		return std::string{ "chat: " } + ( hooked( ) ? "the client's feed and chat box"
+		                                             : "the game's own until the client's chat HUD is hooked" );
 	}
 
-	bool ChatTakeover::hook( ) {
+	void ChatTakeover::hook_failed( const char* why ) {
+		console_print( "[p2sr] chat: %s\n", why );
+		client( ).feature_failed( which( ), why );
+	}
+
+	void ChatTakeover::hook( ) {
 		const sdk::CHudChat* const chat = sdk::CHudChat::vmt.find( );
 		if( !chat->valid( ) ) {
-			fail( "the client's CHudChat wasn't found; the game's own chat stays" );
-			return false;
+			hook_failed( "the client's CHudChat wasn't found; the game's own chat stays" );
+			return;
 		}
 
 		// both hooks or none.
@@ -65,13 +67,12 @@ namespace p2sr {
 		    !m_StartMessageMode.install< &StartMessageMode >( &chat->StartMessageMode, sdk::client( ) ) ) {
 			m_StartMessageMode.remove( );
 			m_ChatPrintf.remove( );
-			fail( "CHudChat's ChatPrintf or StartMessageMode couldn't be hooked; the game's own chat stays" );
+			hook_failed( "CHudChat's ChatPrintf or StartMessageMode couldn't be hooked; the game's own chat stays" );
 
-			return false;
+			return;
 		}
 
 		console_detail( "[p2sr] chat: the client's chat shows the game's chat\n" );
-		return true;
 	}
 
 	bool ChatTakeover::game_box_open( ) const noexcept {
@@ -86,7 +87,7 @@ namespace p2sr {
 			return;
 
 		// it is loaded: hook it, and stop looking.
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &ChatTakeover::on_frame >, this );
+		events( ).remove_listeners( this );
 		hook( );
 	}
 
@@ -103,8 +104,7 @@ namespace p2sr {
 
 		// the client's chat may take it.
 		ChatTakeover* takeover = m_instance;
-		if( takeover && takeover->m_sources.m_line &&
-		    takeover->m_sources.m_line( takeover->m_sources.m_context, player, filter, text, chat ) )
+		if( takeover && takeover->get< chat::Chat >( ).receive( player, filter, text, chat ) )
 			return;
 
 		// else it goes on to the game's, as finished text.
@@ -116,8 +116,7 @@ namespace p2sr {
 
 	void ChatTakeover::StartMessageMode( sdk::CHudChat* chat, int mode ) {
 		ChatTakeover* takeover = m_instance;
-		if( takeover && takeover->m_sources.m_open &&
-		    takeover->m_sources.m_open( takeover->m_sources.m_context, mode == sdk::CHudChat::MM_SAY_TEAM ) )
+		if( takeover && takeover->get< chat::Chat >( ).open( mode == sdk::CHudChat::MM_SAY_TEAM ) )
 			return;
 
 		if( takeover )

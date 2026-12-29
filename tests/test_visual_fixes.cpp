@@ -7,6 +7,7 @@
 #include "config.h"
 #include "feature_table.h"
 #include "fixes_test_support.h"
+#include "hud/crosshair.h"
 #include "linux_build.h"
 #include "opcodes.h"
 #include "server/entities.h"
@@ -668,7 +669,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the two rows: off by default, client rows, listed.
-			for( const feature_t which : { feature_t::custom_crosshair, feature_t::custom_quickhud } ) {
+			for( const feature_t which : { crosshair::Crosshair::which( ), crosshair::CustomQuickhud::which( ) } ) {
 				const auto& row = feature_info( which );
 				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
 				    row.m_group != feature_group_t::client ||

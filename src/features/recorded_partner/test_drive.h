@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "events.h"
 #include "game_state.h"
 #include "replay.h"
@@ -161,15 +162,16 @@ namespace p2sr::recorded_partner {
 	// each player (0, 1) has a drive of its own, placed on its run as the recorded partner is. the run starts where
 	// its timer did, which our timer's start stands for. a demo without its timer takes the run's time when given,
 	// else the recorded partner's clock if both are of one run (share_clock), else it starts at its first packet.
-	class TestDrive {
+	class TestDrive : public SelfAdding< TestDrive, Component > {
 	public:
-		TestDrive( ) = default;
-		~TestDrive( );
-		TestDrive( const TestDrive& )            = delete;
-		TestDrive& operator=( const TestDrive& ) = delete;
+		TestDrive( );
+		~TestDrive( ) override;
+
+		void install( ) override;
+		void remove( ) override;
+		void first_frame( ) override;
 
 		bool install( const test_drive_sources_t& sources );
-		void remove( );
 
 		// player slot (0, 1) plays the demo at path from the next level start of its map; run_ticks is the run's time,
 		// 0 when not known, other the other robot's demo of the run, empty for none. false, saying why, when slot
@@ -213,6 +215,8 @@ namespace p2sr::recorded_partner {
 		}
 
 	private:
+		test_drive_sources_t client_sources( ) const;
+
 		// how the player's drawn view (each frame) and crouch (each tick)
 		// compared with the run's.
 		struct comparison_t {

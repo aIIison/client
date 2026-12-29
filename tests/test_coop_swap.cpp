@@ -168,7 +168,7 @@ namespace p2sr::tests {
 			Config                     m_config;
 			coop::RemoteView           m_view;
 			std::vector< std::string > m_log;
-			bool                       m_demo{ };
+			game_state_t               m_state{ };
 		};
 
 		// every command is logged.
@@ -182,11 +182,9 @@ namespace p2sr::tests {
 			coop::remote_view_sources_t sources{ };
 			sources.m_events  = &rig.m_events;
 			sources.m_config  = &rig.m_config;
+			sources.m_state   = &rig.m_state;
 			sources.m_context = &rig;
 			sources.m_run     = run_view_command;
-
-			// demo playback from the rig.
-			sources.m_demo = []( void* context ) { return static_cast< view_rig_t* >( context )->m_demo; };
 
 			return rig.m_view.install( sources );
 		}
@@ -243,11 +241,11 @@ namespace p2sr::tests {
 			// a coop demo plays: not held.
 			rig.m_log.clear( );
 			rig.m_events.dispatch( level_end_event_t{ coop_map, 50 } );
-			rig.m_demo = true;
+			rig.m_state.m_demo_playback = true;
 			rig.m_events.dispatch( map_loaded_event_t{ coop_map } );
 			rig.m_events.dispatch( level_start_event_t{ coop_map, 1 } );
-			const bool demo = rig.m_log == std::vector< std::string >{ release } && !rig.m_view.held( );
-			rig.m_demo      = false;
+			const bool demo             = rig.m_log == std::vector< std::string >{ release } && !rig.m_view.held( );
+			rig.m_state.m_demo_playback = false;
 			rig.m_events.dispatch( map_loaded_event_t{ coop_map } );
 
 			// off again: only the client's place is let go of, once.
@@ -258,9 +256,9 @@ namespace p2sr::tests {
 			const bool stays_off = rig.m_log.size( ) == 1;
 
 			// the status line.
-			char line[ 120 ];
-			rig.m_view.status( sdk::IN_REMOTE_VIEW, 0, line, sizeof( line ) );
-			const bool status = text_is( line, "off, not held; remote view in the players' commands: 1 0" );
+			rig.m_state.m_player.m_buttons = sdk::IN_REMOTE_VIEW;
+			const bool status              = rig.m_view.status( ) ==
+			                    "coop partner view: off, not held; remote view in the players' commands: 1 0";
 
 			return single && level && demo && off && stays_off && status;
 		}

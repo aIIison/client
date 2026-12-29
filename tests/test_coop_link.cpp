@@ -35,8 +35,8 @@ namespace p2sr::tests {
 				return false;
 
 			// the link's timer sync off.
-			pair.m_host.m_link.set_enabled( false );
-			pair.m_guest.m_link.set_enabled( false );
+			pair.m_host.m_link.switch_to( false );
+			pair.m_guest.m_link.switch_to( false );
 
 			spawn_heard_t heard;
 
@@ -149,8 +149,8 @@ namespace p2sr::tests {
 				return false;
 
 			// the link's timer sync off.
-			pair.m_host.m_link.set_enabled( false );
-			pair.m_guest.m_link.set_enabled( false );
+			pair.m_host.m_link.switch_to( false );
+			pair.m_guest.m_link.switch_to( false );
 
 			mode_heard_t heard;
 			return mode_reaches_guest( pair, heard ) && mode_stops_with_partner( pair );

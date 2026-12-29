@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "events.h"
 
 #include <cstdint>
@@ -146,19 +147,19 @@ namespace p2sr::demos {
 		void* m_context;
 	};
 
-	class DemoStart {
+	class DemoStart : public SelfAdding< DemoStart, Component > {
 	public:
-		DemoStart( ) = default;
-		~DemoStart( );
-		DemoStart( const DemoStart& )            = delete;
-		DemoStart& operator=( const DemoStart& ) = delete;
+		DemoStart( );
+		~DemoStart( ) override;
+
+		void install( ) override;
 
 		// false without events or room for the frame listener. install it before the timer, so started( ) reaches
 		// the timer on the frame the fix ends.
 		bool install( const demo_start_sources_t& sources );
 
 		// a fix running ends: sv_alternateticks back, the demo's commands free.
-		void remove( );
+		void remove( ) override;
 
 		// the client plays the demo at path (it was just asked for): a single-player one starts aligned, any other
 		// at once. a fix still running for the demo before ends first.

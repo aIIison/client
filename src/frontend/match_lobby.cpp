@@ -132,7 +132,7 @@ namespace p2sr {
 		forget_partner( );
 	}
 
-	void MatchLobby::fail( const char* why ) {
+	void MatchLobby::give_up( const char* why ) {
 		m_gave_up = true;
 		console_print( "[p2sr] coop_lobby: %s\n", why );
 
@@ -148,7 +148,7 @@ namespace p2sr {
 		// the game's match framework.
 		m_framework = frontend::find_interface< sdk::IMatchFramework >( matchmaking );
 		if( !m_framework ) {
-			fail( "the game's match framework wasn't found; the stock coop lobby stays" );
+			give_up( "the game's match framework wasn't found; the stock coop lobby stays" );
 			return false;
 		}
 
@@ -156,7 +156,7 @@ namespace p2sr {
 		m_key_values_system = sdk::KeyValuesSystem( );
 		if( !m_key_values_system ) {
 			m_framework = nullptr;
-			fail( "the game's KeyValues system wasn't found; the stock coop lobby stays" );
+			give_up( "the game's KeyValues system wasn't found; the stock coop lobby stays" );
 
 			return false;
 		}
@@ -167,7 +167,7 @@ namespace p2sr {
 		sdk::IMatchEventsSubscription* subscription = m_framework->GetEventsSubscription( );
 		if( !subscription ) {
 			m_framework = nullptr;
-			fail( "the match framework's events weren't found; the stock coop lobby stays" );
+			give_up( "the match framework's events weren't found; the stock coop lobby stays" );
 
 			return false;
 		}

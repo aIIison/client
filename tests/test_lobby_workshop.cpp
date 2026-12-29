@@ -423,6 +423,7 @@ namespace p2sr::tests {
 
 			coop_lobby::coop_lobby_actions_t actions = rig.m_log.actions( );
 			actions.m_workshop                       = client.actions( );
+			rig.m_screen.switch_to( true );
 			if( !rig.m_screen.install( { &rig.m_ui, &rig.m_events, &rig.m_game, actions, nullptr } ) )
 				return false;
 
@@ -448,6 +449,7 @@ namespace p2sr::tests {
 
 			coop_lobby::coop_lobby_actions_t actions = rig.m_log.actions( );
 			actions.m_workshop                       = client.actions( );
+			rig.m_screen.switch_to( true );
 			if( !rig.m_screen.install( { &rig.m_ui, &rig.m_events, &rig.m_game, actions, nullptr } ) )
 				return false;
 

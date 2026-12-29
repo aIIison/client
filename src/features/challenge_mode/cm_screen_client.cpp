@@ -2,13 +2,15 @@
 
 #include "board_submit/board_submit.h"
 #include "boards/boards.h"
+#include "boards/chamber_watch.h"
 #include "client.h"
-#include "client/coop_part.h"
-#include "client/demos_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "cm_finish_screen.h"
+#include "coop/coop_lobby_screen.h"
+#include "demos/demos.h"
+#include "match_lobby.h"
 #include "practice/practice_screen.h"
 #include "run/preflight_screen.h"
 #include "run/timer.h"
@@ -53,7 +55,7 @@ namespace p2sr::cm {
 		actions.m_board_hold      = component_callback< &CmScreen::hold_boards >;
 		actions.m_watch_run       = component_callback< &Boards::watch >;
 		actions.m_cancel_download = component_callback< &Boards::cancel_download >;
-		actions.m_avatar          = coop_callback< &CoopPart::m_match_lobby, &MatchLobby::avatar >;
+		actions.m_avatar          = component_callback< &MatchLobby::avatar >;
 
 		// without the boards, the browser keeps its own panel only.
 		if( get< Boards >( ).works( ) ) {
@@ -90,7 +92,7 @@ namespace p2sr::cm {
 	// without a partner, the coop lobby hosts the chamber and starts the map.
 	bool CmScreen::host_in_lobby( const char* map ) {
 		// is the lobby switched on?
-		if( !client( ).feature_active( feature_t::coop_lobby ) )
+		if( !get< coop_lobby::CoopLobbyScreen >( ).on( ) )
 			return false;
 
 		get< CmFinishScreen >( ).set_chamber_list( chamber_list_t::browser );
@@ -101,13 +103,12 @@ namespace p2sr::cm {
 	}
 
 	bool CmScreen::open_lobby_at( const char* map, const char* ) {
-		return client( ).coop( ).m_coop_lobby.open( map );
+		return get< coop_lobby::CoopLobbyScreen >( ).open( map );
 	}
 
 	// plays the faster PB: the one on the boards or the local one.
 	bool CmScreen::watch_pb( const char* map ) {
 		boards::Boards& boards = get< boards::Boards >( );
-		DemosPart&      demos  = client( ).demos( );
 
 		// one download at a time.
 		if( boards.downloading( ) ) {
@@ -117,7 +118,7 @@ namespace p2sr::cm {
 
 		// is there a local PB?
 		demo_t             local{ };
-		const bool         has_local   = demos.local_pb( map, local );
+		const bool         has_local   = get< demos::Demos >( ).local_pb( map, local );
 		const std::int32_t local_ticks = has_local ? local.m_ticks : no_time;
 
 		// play the boards' PB: they only answer when theirs is faster.
@@ -127,7 +128,7 @@ namespace p2sr::cm {
 		}
 
 		// play the local one.
-		return has_local && demos.play_local_pb( map );
+		return has_local && get< boards::ChamberWatch >( ).play_local_pb( map );
 	}
 
 	int CmScreen::feature_switch( feature_t which, bool& available ) const {

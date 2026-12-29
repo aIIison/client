@@ -25,8 +25,6 @@ namespace p2sr {
 	struct ToolsPart;
 	struct HudPart;
 	struct MenusPart;
-	struct DemosPart;
-	struct CoopPart;
 
 	namespace demos::stamp {
 		struct place_t;
@@ -116,14 +114,6 @@ namespace p2sr {
 
 		MenusPart& menus( ) const noexcept {
 			return *m_menus;
-		}
-
-		DemosPart& demos( ) const noexcept {
-			return *m_demos;
-		}
-
-		CoopPart& coop( ) const noexcept {
-			return *m_coop;
 		}
 
 		// what adds itself (component.h), and one of them by its class. made at the first use: the client itself is
@@ -245,12 +235,6 @@ namespace p2sr {
 		// a feature found out on the game thread that it can't work: its row goes off and p2sr_status says why.
 		void feature_failed( feature_t which, const char* why );
 
-		// the same as a failure callback of the void* context shape.
-		template < feature_t which >
-		static void row_failed( void* client, const char* why ) {
-			static_cast< Client* >( client )->feature_failed( which, why );
-		}
-
 		// the folder the core library is in: ui/ (the documents and the theme), triggers/base/ and the first-party mods
 		// sit there.
 		static std::string core_folder( );
@@ -327,8 +311,6 @@ namespace p2sr {
 		std::unique_ptr< ToolsPart >    m_tools;
 		std::unique_ptr< HudPart >      m_hud;
 		std::unique_ptr< MenusPart >    m_menus;
-		std::unique_ptr< DemosPart >    m_demos;
-		std::unique_ptr< CoopPart >     m_coop;
 
 		mutable std::unique_ptr< Components > m_components;
 	};
