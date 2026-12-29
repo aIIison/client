@@ -973,7 +973,7 @@ These settings of the client's pages aren't in the feature table. Each sets some
 One line for each field of #2199: the record that proves it, and what it looks like. A `0x37` state begins with a word
 for what the feature is doing now. `off`: the player has it off. `blocked`: it is on, and Run mode or the level keeps it
 off. `unavailable`: this game can't have it. `unknown`: it is the coop host's, and a guest can't see it. Then come the
-values that change what it does. To look at them all takes 26.5 microseconds a tick, only while a demo records.
+values that change what it does. Asking for 90 of them took 26.5 microseconds a tick, only while a demo records.
 
 | Field | Name | Record | Example |
 |---|---|---|---|
