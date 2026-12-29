@@ -1,6 +1,7 @@
 #include "pause_takeover.h"
 
 #include "abi.h"
+#include "challenge_mode/cm_finish_screen.h"
 #include "client.h"
 #include "client/menus_part.h"
 #include "console.h"
@@ -9,7 +10,11 @@
 #include "frontend_interface.h"
 #include "game_modules.h"
 #include "load_hooks.h"
+#include "loading/startup_film_client.h"
 #include "menus/pause_screen.h"
+#include "report.h"
+#include "ui_backend.h"
+#include "workshop/workshop_finish.h"
 
 #include <cstdint>
 #include <vector>
@@ -140,6 +145,33 @@ namespace p2sr {
 			return true;
 
 		return get< pause::PauseScreen >( ).on( ) && open_menu( );
+	}
+
+	void PauseTakeover::report( Report& report ) const {
+		const pause::PauseScreen& menu = get< pause::PauseScreen >( );
+
+		// what Esc opens now.
+		const char* word = "stock";
+
+		if( screen_holds_pause( ) )
+			word = "suppressed";
+		else if( hooked( ) && menu.on( ) )
+			word = "client";
+
+		report.state( "pause_menu", word );
+		report.value( "open", menu.showing( ) );
+		report.value( "game_ui", game_ui_visible( ) );
+		report.value( "client_takes_input", UiBackend::instance( ).wants_input( ) );
+
+		// the screens that pause a level by themselves.
+		const bool film     = get< startup_film::StartupFilm >( ).holding( );
+		const bool chamber  = get< cm::CmFinishScreen >( ).holding( );
+		const bool workshop = get< workshop::FinishScreen >( ).holding( );
+
+		report.state( "automatic_pause", film || chamber || workshop ? "holding" : "none" );
+		report.value( "startup_film", film );
+		report.value( "cm_results", chamber );
+		report.value( "workshop_results", workshop );
 	}
 
 	// what paused the game the stock way stays the only thing over it.

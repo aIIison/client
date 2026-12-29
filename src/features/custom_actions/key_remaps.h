@@ -4,6 +4,10 @@
 #include <string>
 #include <vector>
 
+namespace p2sr {
+	class Report;
+}
+
 // the keys a custom action's "Key does..." steps remap while the action is on: in the key hook,
 // never in the game's binds, so a crash can't leave a key remapped. a remap only takes a press it
 // saw, so a key already down still ends its own bind. portable; game thread only.
@@ -39,6 +43,8 @@ namespace p2sr::custom_actions {
 		bool active( ) const noexcept {
 			return !m_remaps.empty( );
 		}
+
+		void report( Report& report ) const;
 
 		// a key event, by its engine code: true when a remap took it (the
 		// game must not see it) and ran the action instead.

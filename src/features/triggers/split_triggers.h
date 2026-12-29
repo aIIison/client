@@ -17,6 +17,7 @@ namespace p2sr::triggers {
 		void        remove( ) override;
 		void        set_enabled( bool enabled ) override;
 		std::string status( ) const override;
+		void        report( Report& report ) const override;
 
 		// the player's set changed on the disk: it is read at once, for the next attempt.
 		void reload( );

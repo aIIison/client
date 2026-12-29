@@ -353,6 +353,16 @@ namespace p2sr::triggers {
 			return m_revision;
 		}
 
+		// load_map( )'s set, while it applies here: "user" (the player's file) or "base", and its hash
+		// (short_blake3). both are empty for none.
+		const char* origin( ) const noexcept {
+			return m_active ? m_origin : "";
+		}
+
+		const char* digest( ) const noexcept {
+			return m_active ? m_digest.c_str( ) : "";
+		}
+
 		// how far the set got, as a savestate saw it: the practice
 		// tools keep one per savestate, and a load puts it back so the rules
 		// that fired after the save fire again.
@@ -425,6 +435,8 @@ namespace p2sr::triggers {
 		std::uint32_t               m_revision{ };
 		bool                        m_active{ };
 		char                        m_status[ 160 ]{ };
+		const char*                 m_origin{ "" };
+		std::string                 m_digest;
 
 		// how far the run got.
 		bool m_running{ };

@@ -1,6 +1,8 @@
 #include "triggers.h"
 
+#include "blake3.h"
 #include "callback.h"
+#include "files.h"
 #include "text.h"
 
 #include <cstdio>
@@ -172,8 +174,17 @@ namespace p2sr::triggers {
 			return false;
 		}
 
+		// which set it is.
+		const std::string text   = write_set( set );
+		const char* const origin = file_exists( user_path( user_data, map ) ) ? "user" : "base";
+
 		// match it, and say how that went.
-		if( !this->set( set, coop, category ) )
+		const bool taken = this->set( set, coop, category );
+
+		m_origin = origin;
+		m_digest = short_blake3( text );
+
+		if( !taken )
 			std::snprintf( m_status, sizeof( m_status ), "%s for %s has more than %u rules", set.m_name.c_str( ), map,
 			               static_cast< unsigned >( max_rules ) );
 		else if( !m_active )

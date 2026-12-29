@@ -80,6 +80,8 @@ namespace p2sr::modpacks {
 		// on: mounts the enabled modpacks. off: takes them all out.
 		void set_enabled( bool active ) override;
 
+		void report( Report& report ) const override;
+
 		bool enabled( ) const noexcept {
 			return m_enabled;
 		}

@@ -146,6 +146,8 @@ namespace p2sr::viewsnaps {
 		// off puts the player's values back.
 		void set_enabled( bool enabled ) override;
 
+		void report( Report& report ) const override;
+
 		// the binds: next, prev, reset or record. false for an unknown action.
 		bool action( const char* name );
 
@@ -341,6 +343,11 @@ namespace p2sr::viewsnaps {
 		void hide_unarmed( );
 		void count_down( const frame_event_t& event );
 
+		// what they are doing now (viewsnaps_client.cpp).
+		void report_route( Report& report ) const;
+		void report_armed( Report& report ) const;
+		void report_hint( Report& report ) const;
+
 		// the hint.
 		const char* note( ) const;
 		hint_view_t make_hint( ) const;
@@ -432,6 +439,7 @@ namespace p2sr::viewsnaps {
 
 		// the route that arms, and the map it was looked for on.
 		const snap_route_t* m_route{ };
+		std::string         m_route_digest;  // short_blake3
 		std::string         m_map;
 
 		// the armed step, and what it set.

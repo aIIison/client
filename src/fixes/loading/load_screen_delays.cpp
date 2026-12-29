@@ -2,6 +2,7 @@
 
 #include "bridge/command_watch.h"
 #include "fixes.h"
+#include "report.h"
 #include "tier1/convar.h"
 
 #include <cstdio>
@@ -51,6 +52,7 @@ namespace p2sr {
 		}
 
 		m_engine_client = engine_client;
+		listen< &LoadScreenDelays::on_map_loaded >( );
 	}
 
 	void LoadScreenDelays::remove( ) {
@@ -62,6 +64,16 @@ namespace p2sr {
 
 	void LoadScreenDelays::set_enabled( bool on ) {
 		set_all( on );
+	}
+
+	// nobody reaches the row while a level loads.
+	void LoadScreenDelays::on_map_loaded( const map_loaded_event_t& ) {
+		m_last_load = on( ) ? "skipped" : "stock";
+	}
+
+	void LoadScreenDelays::report( Report& report ) const {
+		report.state( "load_screen_delays", state_word( ) );
+		report.value( "last_load", m_last_load );
 	}
 
 	void LoadScreenDelays::set_all( bool zero ) noexcept {

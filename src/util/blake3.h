@@ -41,6 +41,9 @@ namespace p2sr {
 	// the digest as 64 lowercase hex digits.
 	std::string blake3_hex( const blake3_digest_t& digest );
 
+	// a text's first 16 hex digits: enough to tell one from another.
+	std::string short_blake3( const std::string& text );
+
 	// the hash of a whole file, read in pieces; false when it can't be
 	// opened or read.
 	bool file_blake3( const std::string& path, blake3_digest_t& digest );

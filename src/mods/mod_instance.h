@@ -94,6 +94,16 @@ namespace p2sr::mods {
 			return false;
 		}
 
+		// a text it published; null without one.
+		const char* text_value( const char* name ) const noexcept {
+			for( const value_t& value : m_values ) {
+				if( value.m_type == P2SR_VALUE_TEXT && value.m_name == name )
+					return value.m_text.data( );
+			}
+
+			return nullptr;
+		}
+
 		std::string prefixed( const char* name ) const {
 			return m_manifest.m_id + "_" + name;
 		}

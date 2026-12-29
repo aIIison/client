@@ -204,6 +204,13 @@ namespace p2sr {
 		return hex_text( digest.data( ), digest.size( ) );
 	}
 
+	std::string short_blake3( const std::string& text ) {
+		Blake3 hash;
+		hash.update( text.data( ), text.size( ) );
+
+		return blake3_hex( hash.finish( ) ).substr( 0, 16 );
+	}
+
 	bool file_blake3( const std::string& path, blake3_digest_t& digest ) {
 		digest = { };
 

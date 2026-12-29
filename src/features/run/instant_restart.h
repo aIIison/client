@@ -82,11 +82,16 @@ namespace p2sr::instant_restart {
 		void install( ) override;
 		void remove( ) override;
 
+		void report( Report& report ) const override;
+
 		// adds the setting and listens to the events. false when either failed.
 		bool install( const sources_t& sources );
 
 		// the Restart key doesn't load the level where the player is now.
 		bool restarts_here( ) const;
+
+		// the same, but for the row and the game's part in it.
+		bool fits_here( ) const;
 
 		// the person's own player on the server, whoever plays the other one.
 		std::int32_t own_player( ) const;

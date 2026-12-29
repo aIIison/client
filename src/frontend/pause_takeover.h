@@ -23,6 +23,8 @@ namespace p2sr {
 		void install( ) override;
 		void remove( ) override;
 
+		void report( Report& report ) const override;
+
 		// whether the detour is in, and on Linux the delayed activation's call too.
 		bool hooked( ) const noexcept {
 			return m_OnGameUIActivated.installed( );

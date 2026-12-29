@@ -570,6 +570,22 @@ namespace p2sr::tests {
 			               "command save [the rest left out]", "command save [the rest left out]" } );
 		}
 
+		// a key that switches a setting names it when it is a run's, and any other stays unnamed.
+		bool test_setting_commands( ) {
+			const auto text = []( const char* name, const char* arguments ) {
+				return demos::recorded_text( name, arguments, 0 );
+			};
+
+			return text( "p2sr_toggle", "feature_viewsnaps" ) == "p2sr_toggle feature_viewsnaps" &&
+			       text( "+p2sr_hold", "slow_walk 17" ) == "+p2sr_hold slow_walk 17" &&
+			       text( "-p2sr_setting_second", "fps_max 60 300 17" ) == "-p2sr_setting_second fps_max 60 300 17" &&
+			       text( "p2sr_setting_switch", "game_options.fov 90 110" ) ==
+			           "p2sr_setting_switch game_options.fov 90 110" &&
+			       text( "p2sr_toggle", "menu_music" ) == "p2sr_toggle [the rest left out]" &&
+			       text( "+p2sr_setting_first", "volume 0.1 1 17" ) == "+p2sr_setting_first [the rest left out]" &&
+			       text( "p2sr_toggle", "feature_x C:\\PLACEHOLDER" ) == "p2sr_toggle [the rest left out]";
+		}
+
 		// -- keys --
 
 		// one button on a key, and two: the game lets go of the first one and presses the other again, which the client
@@ -848,6 +864,7 @@ namespace p2sr::tests {
 		    { "input history: what there is no room for is counted", &test_bounds },
 		    { "input history: keys lost before the recording", &test_keys_lost_before },
 		    { "input history: nothing private", &test_private_input },
+		    { "input history: a key for a setting", &test_setting_commands },
 		    { "input history: two buttons on one key", &test_two_buttons_on_a_key },
 		    { "input history: a bind that changes while held", &test_bind_changes_while_held },
 		    { "input history: an alias is its key's", &test_alias_and_taken_key },

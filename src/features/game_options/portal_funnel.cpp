@@ -41,7 +41,7 @@ namespace p2sr::game_options {
 	}
 
 	void PortalFunnel::report( Report& report ) const {
-		const bool forced_off = client( ).settings( ).m_cvar_rows.applied( "sv_player_funnel_into_portals" );
+		const bool forced_off = get< CvarRows >( ).applied( "sv_player_funnel_into_portals" );
 
 		report.state( "funnel_into_portals", forced_off ? "forced_off" : "stock" );
 	}

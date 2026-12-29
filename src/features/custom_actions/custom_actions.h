@@ -184,6 +184,8 @@ namespace p2sr::custom_actions {
 		bool install( Config& config, const std::string& folder = { } );
 		void remove( ) override;
 
+		void report( Report& report ) const override;
+
 		void set_targets( const targets_t& targets ) noexcept;
 
 		// a key event, by its engine code: true when the game must not see it, as a remap or an action with the key

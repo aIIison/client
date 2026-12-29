@@ -178,6 +178,7 @@ namespace p2sr::mods {
 		void        install( ) override;
 		void        remove( ) override;
 		std::string status( ) const override;
+		void        report( Report& report ) const override;
 
 		// what the client gives them.
 		mod_services_t client_services( ) const;

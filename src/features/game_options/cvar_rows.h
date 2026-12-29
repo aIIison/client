@@ -74,7 +74,7 @@ namespace p2sr::game_options {
 		void restore( );
 
 		// slow_walk, fullbright: what they set in the game now.
-		void report( Report& report ) const;
+		void report( Report& report ) const override;
 
 		// whether a cvar is set by a row right now.
 		bool applied( const char* cvar ) const noexcept;

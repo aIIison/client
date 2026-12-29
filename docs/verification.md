@@ -718,7 +718,7 @@ console's commands, the custom actions, the values by place, and each change of 
   the value it was given. `asked, and is <value>`: it has another one. `blocked (<why>)`: the game refused it.
   `unknown (sent to the host)`: a coop guest's, which the host's game decides.
 - *How much of a command.* What follows the name is there for gameplay commands only: cheats, the
-  run rules' settings, the Action commands, the options the client itself changes, saves, loads, maps, restarts, portals and coop
+  run rules' settings, the Action commands, a key that switches a feature's row or a gameplay option, the options the client itself changes, saves, loads, maps, restarts, portals and coop
   (`demos/recorded_commands.cpp` has the list). Any other has `[the rest left out]`, and so has one whose
   rest looks like a path, an address or another command, and a `script` command, which is free text. More than 160 bytes are cut (`[cut here]`). Never there, not even by name: chat, `connect`,
   passwords, `rcon` and the like, what the game itself keeps out of demos (`FCVAR_DONTRECORD`, `FCVAR_PROTECTED`),
@@ -973,14 +973,14 @@ These settings of the client's pages aren't in the feature table. Each sets some
 One line for each field of #2199: the record that proves it, and what it looks like. A `0x37` state begins with a word
 for what the feature is doing now. `off`: the player has it off. `blocked`: it is on, and Run mode or the level keeps it
 off. `unavailable`: this game can't have it. `unknown`: it is the coop host's, and a guest can't see it. Then come the
-values that change what it does. The fields of triggers, viewsnaps, modpacks, custom actions, loading and the pause menu
-aren't in yet.
+values that change what it does. To look at them all takes 26.5 microseconds a tick, only while a demo records.
 
 | Field | Name | Record | Example |
 |---|---|---|---|
 | F1 | `cm_timer` | `0x24`, `0x23 cm_timer` | `start …`, `finish …` |
 | F2 | `autosplitter` | `0x37 autosplitter` | `timing category=sp start=vault splits=chapters host_run=off` |
 | F3 | `load_removal` | `0x37 load_removal` | `unknown clock_owner=host` |
+| F4 | `triggers` | `0x37 triggers` | `matching set=user digest=7c4f0a9be2d51386` |
 | F5 | `auto_demos` | `0x23 auto_demos`, `0x2D`, `0x34`, `0x35` | `1 active allowed`; `level over` |
 | F7 | `pb_ghost` | `0x37 pb_ghost` | `drawn source=world_record robot=none run_ticks=573 as=figure` |
 | F8 | `auto_restart` | `0x37 auto_restart` | `armed margin_ticks=30` |
@@ -988,6 +988,7 @@ aren't in yet.
 | F12 | `teleports` | `0x37 teleports`, `0x37 coop_peer` | `on guest_allowed=on` |
 | F13 | `noclip` | `0x37 noclip` | `on flying=on` |
 | F14 | `timescale` | `0x37 timescale`, `0x02 host_timescale` | `on`; `0.5` |
+| F15 | `trigger_view` | `0x37 trigger_view` | `on scope=every_trigger drawn=on editing=off previewing=off` |
 | F18 | `frame_limiter` | `0x37 frame_limiter`, `0x41` | `precise carry=on` |
 | F19 | `shadow_cache` | `0x37 shadow_cache` | `on stable_order=on` |
 | F20 | `multicore` | `0x37 multicore` | `enforcing queue_mode=2 own_queue_mode=-1` |
@@ -998,10 +999,15 @@ aren't in yet.
 | F25 | `shadow_depth_reuse` | `0x23 shadow_depth_reuse`, `0x23 shadow_depth_fps` | `1 active allowed`; `60 active allowed` |
 | F26 | `partner_view_fps` | `0x37 partner_view_fps` | `on fps=30 remote_view=on split_view=off` |
 | F28 | `frame_queue_depth` | `0x37 frame_queue_depth` | `queued frames=1` |
+| F32 | `pause_menu` | `0x37 pause_menu`, `0x08` | `suppressed open=off game_ui=on client_takes_input=on` |
+| F33 | `load_screen_delays` | `0x37 load_screen_delays` | `on last_load=skipped`: all three waits or none |
+| F34 | `loading_screen` | `0x37 loading_screen` | `on last_load=client workshop_map_for_two=off` |
 | F37 | `hold_fov` | `0x23 hold_fov`, `0x02 cl_fov` | `1 active allowed`; `90` |
 | F39 | `hold_viewmodel_fov` | `0x23 hold_viewmodel_fov`, `0x02 cl_viewmodelfov` | `1 active allowed`; `70` |
 | F41 | `chat_takeover` | `0x37 chat_takeover` | `client takes_keys=off` |
+| F42 | `load_uncap` | `0x37 load_uncap`, `0x02 fps_max` | `ready cap=300 last_for=load lifts=3`; the cap it put back |
 | F44 | `dxvk_runtime` | `0x00` | `dxvk/dxvk_d3d9.dll` and its hash; without it the game's own runs |
+| F45 | `modpacks` | `0x37 modpacks`, `0x29`, `0x2A` | `on mounts=2 change_waits=off waits_for_level_end=off waits_for_run=off old_sounds=0` |
 | F47 | `no_weapon_sway` | `0x23 no_weapon_sway` | `1 active allowed` |
 | F48 | `no_viewmodel_shadow` | `0x23 no_viewmodel_shadow` | `1 active allowed` |
 | F49 | `fix_viewmodel` | `0x37 fix_viewmodel` | `restored` |
@@ -1018,6 +1024,7 @@ aren't in yet.
 | F63 | `funnel_into_portals` | `0x37 funnel_into_portals` | `forced_off` |
 | F64 | `dialogue_mute` | `0x23 dialogue_mute` | `1 active allowed` |
 | F65 | `raw_mouse_thread` | `0x37 raw_mouse_thread` | `running` |
+| F67 | `viewsnaps` | `0x37 viewsnaps` | `ready route=Crazy_Box digest=51d0c7e4a9b36f28 steps=3 loads_arm=on`; the player's own route is `own` |
 | F68 | `no_minor_angle_decay` | `0x23 no_minor_angle_decay` | `1 active allowed` |
 | F69 | `no_small_angle_decay` | `0x23 no_small_angle_decay` | `1 active allowed` |
 | F70 | `load_delay` | `0x37 load_delay` | `on ms=500 waited_ms=500` |
@@ -1027,8 +1034,13 @@ aren't in yet.
 | F79 | `timer_source` | `0x37 timer_source` | `following chamber=host full_game=own` |
 | F80 | `slow_walk` | `0x37 slow_walk` | `on speed=100` |
 | F81 | `multi_action_release` | `0x37 multi_action_release`, `0x30` | `on` |
+| F82 | `setting_binds` | `0x81`, `0x84` | `+p2sr_setting_second fps_max 60 300 17 from key …`: what the key switches, between what, and whether it is held |
+| F83 | `custom_actions` | `0x37 custom_actions`, `0x83` | `active count=1 action=4`; `applied, key …; hold, anywhere: …` |
+| F84 | `key_remaps` | `0x37 key_remaps`, `0x83` | `replacing keys=1 action=4 does=+jump`; which key it is stands in the action's run |
 | F85 | `by_place` | `0x31` | `setting fps_max, 60, in sp_a1_intro3, holding at the start` |
-| F91 | `coop_peer` | `0x37 coop_peer`, `0x02 ui_lobby_noautostart` | `guest partner=p2sr protocol=9 challenge=on mode_owner=host …` |
+| F88 | `viewsnap_armed` | `0x37 viewsnap_armed` | `by_load step=1 kind=Snap divider_x=40 divider_y=25 auto_divider=on sensitivity=1 yaw=0.022 from_pitch=89 …` |
+| F90 | `viewsnap_hint` | `0x37 viewsnap_hint` | `on card=step` |
+| F91 | `coop_peer` | `0x37 coop_peer`, `0x37 workshop_coop`, `0x02 ui_lobby_noautostart` | `guest partner=p2sr protocol=9 challenge=on mode_owner=host …`; `client`: a coop workshop map is loaded without the game's own way there and its history |
 | F94 | `coop_remote_view` | `0x37 coop_remote_view` | `held` |
 | F95 | `coop_demo_hold` | `0x37 coop_demo_hold` | `holding pause_picture_hidden=on` |
 | F96 | `coop_progress_reset` | `0x37 coop_progress_reset`, `0x37 coop_run_reset` | `idle own=reset partner=unconfirmed failed=off` |
@@ -1047,7 +1059,7 @@ aren't in yet.
 | F111 | `frame_pacing` | `0x37 frame_pacing`, `0x41` | `reflex low_latency=on forced_ms=0 game_priority=raised present_priority=raised` |
 | F113 | `material_cache_flush` | `0x37 material_cache_flush` | `on` |
 | F114 | `hud_layout` | `0x37 hud_layout`; an element without a field of its own: `0x37 hud_viewsnap` | `shown layout=cm` |
-| F115 | `hud_timer` | `0x37 hud_timer`, `0x37 hud_attempt`, `0x37 hud_status`, `0x37 hud_fullgame` | `shown chamber=on pace=on … comparison=pb comparison_ticks=1371 comparison_splits=6 partner_delta=off` |
+| F115 | `hud_timer` | `0x37 hud_timer`, `0x37 hud_attempt`, `0x37 hud_status`, `0x37 hud_fullgame`, `0x37 livesplit` | `shown chamber=on pace=on … comparison=pb comparison_ticks=1371 comparison_splits=6 partner_delta=off`; `loaded says=LiveSplit_connected` |
 | F117 | `hud_inputs` | `0x37 hud_inputs` | `shown movement=on …` |
 | F118 | `hud_speed` | `0x37 hud_speed` | `hidden` |
 | F120 | `hud_position` | `0x37 hud_position` | `shown x=on y=on z=on … decimals_shown=2` |
@@ -1062,7 +1074,9 @@ aren't in yet.
 | F132 | `server_plugin_block` | `0x00` | every server plugin that is loaded; none with the block |
 | F134 | `cvar_access_overrides` | `0x37 cvar_access_overrides` | `changed cl_forwardspeed=16384 …`: the engine flags it has no more |
 | F135 | `route_line` | `0x37 route_line` | `drawn why_hidden=none` |
+| F136 | `instant_restart` | `0x37 instant_restart` | `armed start=landing landing_ticks=212 lead_seconds=0.5 refused=off` |
 | F137 | `takeover` | `0x37 takeover`, `0x37 hud_takeover` | `playing blue=on orange=off target=900 lead_in=780 run_ticks=1100 retry_kept=on rushed=off` |
+| F138 | `mod_hud` | `0x37 mod_hud`, `0x2E`, `0x32` | `unknown native_mods=2 allowed=2 elements=1`: another native mod than the client's own may draw what it likes |
 | F141 | `replay_damage_protection` | `0x37 replay_damage_protection` | `on blue=off orange=on` |
 | F142 | `coop_replay_start_hold` | `0x37 coop_replay_start_hold` | `held tick=212 level_held=off` |
 | F143 | `simulation_rush` | `0x37 simulation_rush`, `0x41` | `rushing run_start=off takeover=on demo_skip=off start_held=off`; `fixed step 166.667 ms` |
@@ -1081,6 +1095,11 @@ aren't in yet.
 | F160 | `command_source` | `0x37 command_source` | `replaced blue=human orange=client debug_ticks=0 debug_placed=off` |
 | F161 | `replay_player_correction` | `0x37 replay_player_correction` | `on blue=off orange=on blue_own_view=off orange_own_view=off` |
 | F162 | `player_state_source` | `0x37 player_state_source` | `normal slot=-1` |
+| F163 | `automatic_pause` | `0x37 automatic_pause`, `0x08` | `holding startup_film=off cm_results=on workshop_results=off` |
+
+Three things a state leaves out. Whether *Arm next snap* has a key isn't looked for each tick: `viewsnap_armed` says what
+a load armed, and `card=why_not_armed` that it had no key. What another native mod draws can't be known, so `mod_hud` says
+`unknown`. LiveSplit's address is the player's own, and the client can't tell who looks at it.
 
 A few numbers are the same in every build, so no demo has them. A coop spawn is 6 ticks of lead and 71 of drop, commands are
 paced for the 90 ticks after it, and a coop demo's start is held for more than 0.2 and at most 10 seconds

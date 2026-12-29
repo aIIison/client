@@ -3,6 +3,7 @@
 #include "client.h"
 #include "coop/coop_lobby_screen.h"
 #include "match_lobby.h"
+#include "report.h"
 
 #include <utility>
 
@@ -30,6 +31,11 @@ namespace p2sr {
 
 		m_Update.remove( );
 		m_instance = nullptr;
+	}
+
+	// the game's own way there also puts the map into the player's Workshop history.
+	void CommunityCoopHold::report( Report& report ) const {
+		report.state( "workshop_coop", holding( ) ? "client" : "stock" );
 	}
 
 	bool CommunityCoopHold::holding( ) const {

@@ -16,6 +16,8 @@ namespace p2sr {
 		void install( ) override;
 		void remove( ) override;
 
+		void report( Report& report ) const override;
+
 		// whether the client takes a partner through such a map now.
 		bool holding( ) const;
 

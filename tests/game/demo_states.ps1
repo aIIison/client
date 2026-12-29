@@ -48,6 +48,15 @@ function Test-Words([string]$state, [string]$expected) {
 Test-Words 'frame_limiter' 'precise off precise'
 Test-Words 'render_scale' 'full scaled full'
 Test-Words 'noclip' 'blocked on blocked'
+Test-Words 'trigger_view' 'off on blocked'
+
+# what the level before the recording left: whose loading screen it had.
+$loads = $lines | Where-Object { $_ -match ': state loading_screen = on last_load=client ' }
+Test-Check 'the last load had the client''s screen' (@($loads).Count -gt 0) ''
+
+# a command that switches a row, with the row's name.
+$toggles = $lines | Where-Object { $_ -match ': command p2sr_toggle feature_frame_limiter from ' }
+Test-Check 'a toggle names its row' (@($toggles).Count -gt 0) ''
 
 # the layout is another one in practice, and the HUD was off once.
 $layouts = $lines |

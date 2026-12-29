@@ -13,6 +13,7 @@
 #include "load_hooks.h"
 #include "load_log.h"
 #include "match_lobby.h"
+#include "report.h"
 #include "startup_film_client.h"
 #include "ui_backend.h"
 #include "workshop/local_maps.h"
@@ -111,6 +112,8 @@ namespace p2sr::loading {
 		const char* const map   = level || local_server ? level : get< MatchLobby >( ).joined_workshop_map( );
 		const bool        shown = begin( map, local_server );
 
+		m_last_load = shown ? "client" : "stock";
+
 		// its presents are traced, and the UI presents on its own while the engine runs no frames.
 		UiBackend::instance( ).trace_presents( shown ? screen_id : nullptr );
 		client( ).game( ).m_render.set_load_presents( shown );
@@ -126,6 +129,12 @@ namespace p2sr::loading {
 
 		console_detail( "[p2sr] loading: %s started (%s server); the stock front end was %s; %s loading screen\n", name,
 		                server, front_end, screen );
+	}
+
+	void LoadingScreen::report( Report& report ) const {
+		report.state( "loading_screen", state_word( ) );
+		report.value( "last_load", m_last_load );
+		report.value( "workshop_map_for_two", m_told_coop );
 	}
 
 	// the game tells a coop map by its name, which a workshop map doesn't have. what was told goes with the next map.

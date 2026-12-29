@@ -11,6 +11,7 @@
 #include "practice/practice.h"
 #include "practice/practice_rows.h"
 #include "recorded_partner/recorded_partner.h"
+#include "report.h"
 #include "savestates/savestates.h"
 #include "takeover/takeover.h"
 #include "ui.h"
@@ -71,6 +72,10 @@ namespace p2sr::instant_restart {
 	// in practice, with nobody online, in a game with instant savestates. not during a takeover, whose run plays from
 	// the level's very start.
 	bool InstantRestart::restarts_here( ) const {
+		return fits_here( ) && on( ) && !get< practice::Savestates >( ).instant_problem( );
+	}
+
+	bool InstantRestart::fits_here( ) const {
 		if( get< takeover::Takeover >( ).running( ) )
 			return false;
 
@@ -81,7 +86,37 @@ namespace p2sr::instant_restart {
 		const game_state_t& state   = client( ).game_state( );
 		const bool          offline = state.m_coop_role == coop_role_t::none || state.m_splitscreen;
 
-		return offline && !state.m_demo_playback && on( ) && !get< practice::Savestates >( ).instant_problem( );
+		return offline && !state.m_demo_playback;
+	}
+
+	// what the Restart key would do now, or does.
+	void InstantRestart::report( Report& report ) const {
+		const bool  landing_ready = m_installed && landing_kept( );
+		const bool  arrival_ready = m_installed && arrival_kept( );
+		const char* word          = "loads_level";
+
+		if( !on( ) )
+			word = state_word( );
+		else if( m_step == step_t::loading )
+			word = "loading_start";
+		else if( making( ) )
+			word = "keeping_start";
+		else if( !fits_here( ) || !game( ).instant_savestates( ) )
+			word = "inhibited";
+		else if( landing_ready || arrival_ready )
+			word = "armed";
+
+		// the kept landing is the later one, and the first that is taken.
+		const char* start = arrival_ready ? "arrival" : "none";
+
+		if( landing_ready )
+			start = m_sources.m_state->m_coop_role == coop_role_t::none ? "landing" : "coop_drop";
+
+		report.state( "instant_restart", word );
+		report.value( "start", start );
+		report.value( "landing_ticks", m_landing );
+		report.value( "lead_seconds", m_installed ? static_cast< double >( config( ).decimal( m_lead_setting ) ) : 0.0 );
+		report.value( "refused", m_refused );
 	}
 
 	// a recorded partner that is the first player leaves the person the second, and a takeover of both robots the one
