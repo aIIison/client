@@ -71,12 +71,22 @@ namespace p2sr {
 		if( busy || m_fading > 0 )
 			m_busy_at = now;
 
-		if( m_preload.empty( ) || m_open_screens.load( std::memory_order_relaxed ) == 0 )
+		const bool done = m_preload.empty( ) && m_preloaded.empty( );
+		if( done || m_open_screens.load( std::memory_order_relaxed ) == 0 )
 			return;
 
 		// nothing for a quarter of a second, and the last document's rows are made (a few each frame).
 		if( now - m_busy_at < 0.25 || Rml::HiddenRowsPending( ) )
 			return;
+
+		// the last one is styled and laid out before its first opening, which would take tens of milliseconds for it.
+		screen_t* preloaded = find_screen( m_preloaded );
+		m_preloaded.clear( );
+
+		if( preloaded && preloaded->m_document ) {
+			preloaded->m_document->UpdateDocument( );
+			return;
+		}
 
 		// the first one that is known and not loaded yet.
 		while( !m_preload.empty( ) ) {
@@ -86,6 +96,7 @@ namespace p2sr {
 			screen_t* screen = find_screen( id );
 			if( screen && !screen->m_document ) {
 				load( *screen );
+				m_preloaded = id;
 				return;
 			}
 		}

@@ -440,6 +440,8 @@ namespace p2sr::settings {
 	}
 
 	void SettingsModel::list_every_page( ) {
+		build_pages( );
+
 		const std::string   page      = m_page_id;
 		const section_key_t selection = m_selection;
 

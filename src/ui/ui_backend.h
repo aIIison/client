@@ -723,6 +723,7 @@ namespace p2sr {
 		// the screens to load ahead (preload), first first, and the RmlUi seconds of the last frame with a
 		// command, input or fade.
 		std::vector< std::string > m_preload;
+		std::string                m_preloaded;  // the one loaded last, while it isn't laid out yet
 		double                     m_busy_at{ };
 
 		std::vector< hud_t >         m_hud;

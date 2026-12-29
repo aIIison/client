@@ -756,13 +756,11 @@ namespace p2sr::tests {
 			config.add(
 			    { "pool_c", "client", "HUD", "C", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 			SettingsModel model( config );
-			model.rebuild( );
 
-			// listing every page leaves the one shown, with room for the longest.
-			const std::int32_t page = model.page( );
+			// listing every page, before any was built too, shows the first with room for the longest.
 			model.list_every_page( );
 			const std::size_t longest = *model.listed_count( );
-			const bool        ahead   = model.page( ) == page && longest > *model.row_count( );
+			const bool        ahead   = model.page( ) == 0 && longest > *model.row_count( );
 
 			// on Full game every listed row is shown.
 			model.select_page( 1 );
