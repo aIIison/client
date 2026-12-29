@@ -404,6 +404,8 @@ What P waits for that its body can't see. `partner_links.{h,cpp}`:
   (`map_io.h`), up to 8 deep.
 - **The lag** (gates and gel, at most 60 ticks) is how long the thing had been so when P came. A door's
   swing is why. A fizzler P only shoots through is off at once.
+- **An object out of a dropper** that P catches in flight comes when somebody sets the dropper off, and a late R does so
+  late: P waits until ours of its name is made, and as old as the run's was then (`dropper_link`).
 - **Unreadable** in our game: not waited for, and logged.
 
 Each time P stands at one the log says so ("stands at track tick 1069 ... for its press link"), and

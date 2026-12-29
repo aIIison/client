@@ -524,6 +524,13 @@ namespace p2sr::recorded_partner {
 			if( link.m_reach >= 0.0f )
 				return near_place( m_watched, link.m_place, link.m_reach );
 
+			// one out of a dropper: is ours made yet?
+			if( link.m_target[ 0 ] ) {
+				float away{ };
+
+				return nearest_named( link.m_target, link.m_place, away ) >= 0;
+			}
+
 			return coming( link.m_place, link.m_near );
 
 		case link_kind_t::gel:

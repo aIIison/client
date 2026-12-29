@@ -459,16 +459,20 @@ namespace p2sr::tests {
 			std::int32_t m_moves{ };
 			std::int32_t m_moved_at{ -1 };
 			vector_t     m_velocity{ };
+			std::int32_t m_comes{ };  // the server tick it is made on
+			bool         m_there{ };
 		};
 
 		bool flight_entity( void* context, std::int32_t index, server_entity_t& entity ) {
-			if( index != 50 )
+			const auto& game = *static_cast< const flight_world_t* >( context );
+
+			if( index != 50 || !game.m_there )
 				return false;
 
 			entity            = { };
 			entity.m_class    = "prop_weighted_cube";
 			entity.m_name     = "Ball_Fake";
-			entity.m_position = static_cast< flight_world_t* >( context )->m_ball;
+			entity.m_position = game.m_ball;
 
 			return true;
 		}
@@ -487,12 +491,22 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// a floor everywhere and nothing in the way.
+		bool flight_sweep( void*, const vector_t&, const vector_t&, const vector_t&, const vector_t& maxs,
+		                   const std::int32_t* only, std::size_t, std::int32_t, sweep_t& out ) {
+			out       = { };
+			out.m_hit = !only && maxs.m_z <= 1.0f;
+
+			return true;
+		}
+
 		// the run's catch played with ours starting at this place.
 		void play_flight( const replay_demo_t& demo, const vector_t& ours, flight_world_t& world ) {
 			world.m_ball             = ours;
 			replay_sources_t sources = idle_sources( &world );
 			sources.m_entity         = flight_entity;
 			sources.m_move           = flight_move;
+			sources.m_sweep          = flight_sweep;
 
 			Replay replay;
 			replay.set_sources( sources, "test" );
@@ -506,6 +520,7 @@ namespace p2sr::tests {
 				partner.m_position = { static_cast< float >( replay.player_tick( at ) - 600 ), 0.0f, 0.0f };
 
 				const std::int32_t moves = world.m_moves;
+				world.m_there            = at >= world.m_comes;
 				replay.follow( at, partner );
 
 				if( world.m_moves != moves && world.m_moved_at < 0 )
@@ -545,6 +560,38 @@ namespace p2sr::tests {
 			return flies;
 		}
 
+		// a dropper made the ball at 620: the partner stands until ours is made too, 30 ticks later, and as old.
+		bool waits_for_dropper( replay_demo_t demo ) {
+			partner_fall_t fall{ };
+			fall.m_entity               = demo.m_held.front( ).m_entity;
+			fall.m_path                 = demo.m_held.front( ).m_coming;
+			fall.m_path.front( ).m_tick = 620;
+			demo.m_falls                = { fall };
+			demo.m_on_ground.assign( 700, true );
+			recorded_partner::build_links( demo, nullptr, nullptr );
+
+			if( demo.m_links.size( ) != 1 || demo.m_links[ 0 ].m_block != 629 || demo.m_links[ 0 ].m_lag != 9 ) {
+				std::printf( "    waits for a dropper: %zu links\n", demo.m_links.size( ) );
+				return false;
+			}
+
+			flight_world_t world;
+			world.m_comes = 1050;
+			play_flight( demo, { -768.0f, -181.0f, 37.0f }, world );
+
+			// one that lay before it fell is nobody's to make.
+			demo.m_falls.front( ).m_lay = true;
+			recorded_partner::build_links( demo, nullptr, nullptr );
+
+			if( world.m_moves == 1 && world.m_moved_at == 630 && demo.m_links.empty( ) )
+				return true;
+
+			std::printf( "    waits for a dropper: %d moves, the first at %d, %zu links\n", world.m_moves,
+			             world.m_moved_at, demo.m_links.size( ) );
+
+			return false;
+		}
+
 		// Bridge Testing's ball comes on a cycle of the map's own, so ours of its
 		// name is put on the run's flight where the run's kept flight starts;
 		// nothing is moved when ours is there already.
@@ -581,13 +628,15 @@ namespace p2sr::tests {
 			play_flight( demo, { 95.0f, 610.0f, 40.0f }, in_step );
 			const bool left_alone = in_step.m_moves == 0;
 
-			const bool runs = world_record_ball_flies( );
+			const bool runs   = world_record_ball_flies( );
+			const bool waited = waits_for_dropper( demo );
 
-			const bool all = started && needs_name && brought && flown && left_alone && runs;
+			const bool all = started && needs_name && brought && flown && left_alone && runs && waited;
 			if( !all )
 				std::printf( "    ball flight: started %d named %d brought %d flown %d (%d moves at %d) left alone %d "
-				             "runs %d\n",
-				             started, needs_name, brought, flown, waiting.m_moves, waiting.m_moved_at, left_alone, runs );
+				             "runs %d waited %d\n",
+				             started, needs_name, brought, flown, waiting.m_moves, waiting.m_moved_at, left_alone, runs,
+				             waited );
 
 			return all;
 		}

@@ -567,6 +567,36 @@ namespace p2sr::recorded_partner {
 			return ticks;
 		}
 
+		// what it catches out of a dropper: whoever sets that off may be late, and then nothing of ours is there yet to
+		// put on its way (Turret Ninja).
+		void dropper_link( const replay_demo_t& demo, const partner_held_t& held, std::vector< link_t >& out ) {
+			demos::demo_moment_t start{ };
+			vector_t             velocity{ };
+
+			if( !flight_start( demo, held, start, velocity ) )
+				return;
+
+			// was it made in the air, on this fall?
+			const auto fell = std::find_if( demo.m_falls.begin( ), demo.m_falls.end( ), [ & ]( const partner_fall_t& fall ) {
+				return fall.m_entity == held.m_entity && !fall.m_lay && fall.m_path.front( ).m_tick <= start.m_tick &&
+				       fall.m_path.back( ).m_tick >= start.m_tick;
+			} );
+
+			if( fell == demo.m_falls.end( ) )
+				return;
+
+			link_t link = make_link( link_kind_t::object, fell->m_path.front( ).m_tick, held.m_from );
+			copy_text( link.m_target, sizeof( link.m_target ), held.m_name );
+			finish_link( demo, link, start.m_tick );
+
+			// as old as the run's was there, and no sooner.
+			link.m_lag    = link.m_block - link.m_made;
+			link.m_loiter = link.m_block;
+
+			if( link.m_lag >= 0 )
+				out.push_back( link );
+		}
+
 		void object_links( const replay_demo_t& demo, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
 			for( const partner_held_t& held : demo.m_held ) {
 				if( held.m_from <= demo.m_run_start || held.m_path.empty( ) )
@@ -574,8 +604,10 @@ namespace p2sr::recorded_partner {
 
 				const std::int32_t brought = brought_at( demo, held );
 
-				if( brought < 0 )
+				if( brought < 0 ) {
+					dropper_link( demo, held, out );
 					continue;
+				}
 
 				link_t link  = make_link( link_kind_t::object, brought, held.m_from );
 				link.m_place = held.m_path.front( ).m_position;

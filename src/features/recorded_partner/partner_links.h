@@ -51,7 +51,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_lag;     // server ticks the live event must be old before b may play
 
 		// a portal link's portal, a gate link's gate (in m_gates[ 0 ]), a press with
-		// the runner's mover (twin levers); and what hears a press group's press.
+		// the runner's mover (twin levers); and what hears a press group's press, or the name of an object out of a
+		// dropper.
 		demos::gate_t m_gates[ 2 ];
 		char          m_target[ 96 ];
 
