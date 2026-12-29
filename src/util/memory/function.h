@@ -48,7 +48,7 @@ namespace p2sr {
 	template < typename function_t >
 	using method_address_t = found_function_t< method_pointer_t< function_t > >;
 
-	// a function of the game, found by its signature. what Function and Method below are made of.
+	// finds a function by its signature. & gives where it is, for a hook.
 	template < typename pointer_t >
 	class FoundFunction {
 	public:
@@ -104,15 +104,16 @@ namespace p2sr {
 		std::atomic_bool         m_looked_for{ };
 	};
 
-	// a function that belongs to no class. it is called like any function, and & gives where it is, for a hook. a call
-	// of one that isn't found does nothing and returns an empty value.
-	template < typename function_t >
-	class Function;
+	// a function of the game, called with the arguments it is declared with. found_t is the way to find it: by its
+	// signature (above) or by its exported name (exported.h). a call of one that isn't found does nothing and returns an
+	// empty value.
+	template < typename function_t, typename found_t >
+	class GameFunction;
 
-	template < typename return_t, typename... args_t >
-	class Function< return_t( args_t... ) > : public FoundFunction< return_t ( * )( args_t... ) > {
+	template < typename return_t, typename... args_t, typename found_t >
+	class GameFunction< return_t( args_t... ), found_t > : public found_t {
 	public:
-		using Function::FoundFunction::FoundFunction;
+		using found_t::found_t;
 
 		return_t operator( )( args_t... arguments ) {
 			const auto function = this->function( );
@@ -120,28 +121,25 @@ namespace p2sr {
 		}
 	};
 
-	// one that takes a format and what goes into it. nothing calls such a one yet, so it is only there to be hooked.
-	template < typename return_t, typename... args_t >
-	class Function< return_t( args_t..., ... ) >
-	    : public FoundFunction< return_t ( * )( args_t..., ... ) > {
+	// one that takes a format and what goes into it.
+	template < typename return_t, typename... args_t, typename found_t >
+	class GameFunction< return_t( args_t..., ... ), found_t > : public found_t {
 	public:
-		using Function::FoundFunction::FoundFunction;
-	};
+		using found_t::found_t;
 
-	// a member function, the same way; the object is its first argument.
-	template < typename function_t >
-	class Method;
-
-	template < typename return_t, typename object_t, typename... args_t >
-	class Method< return_t( object_t*, args_t... ) >
-	    : public FoundFunction< method_pointer_t< return_t( object_t*, args_t... ) > > {
-	public:
-		using Method::FoundFunction::FoundFunction;
-
-		return_t operator( )( object_t* object, args_t... arguments ) {
+		template < typename... values_t >
+		return_t operator( )( args_t... arguments, values_t... values ) {
 			const auto function = this->function( );
-			return function ? function( object, arguments... ) : return_t( );
+			return function ? function( arguments..., values... ) : return_t( );
 		}
 	};
+
+	// one that belongs to no class.
+	template < typename function_t >
+	using Function = GameFunction< function_t, FoundFunction< function_t* > >;
+
+	// a member function; the object is its first argument.
+	template < typename function_t >
+	using Method = GameFunction< function_t, FoundFunction< method_pointer_t< function_t > > >;
 
 }

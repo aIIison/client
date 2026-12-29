@@ -118,8 +118,8 @@ namespace p2sr::sdk {
 	// the engine's own one.
 	inline constexpr ExportedGlobal< IThreadPool* > g_pThreadPool{ vstdlib, "g_pThreadPool" };
 
-	inline constexpr Export< IThreadPool*( ) >           CreateNewThreadPool{ vstdlib, "CreateNewThreadPool" };
-	inline constexpr Export< void( IThreadPool* pool ) > DestroyThreadPool{ vstdlib, "DestroyThreadPool" };
+	inline Export< IThreadPool*( ) >           CreateNewThreadPool{ vstdlib, "CreateNewThreadPool" };
+	inline Export< void( IThreadPool* pool ) > DestroyThreadPool{ vstdlib, "DestroyThreadPool" };
 
 	// -- GCC's build: what a pool's threads sleep on (docs/re/loads.md, "The threads that sleep through a pause") --
 

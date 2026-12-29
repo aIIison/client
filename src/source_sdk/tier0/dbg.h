@@ -16,9 +16,9 @@ namespace p2sr::sdk {
 	};
 	static_assert( sizeof( Color ) == 4, "Color ABI changed" );
 
-	inline constexpr Export< void( const char* format, ... ) > Msg{ tier0, "Msg" };
+	inline Export< void( const char* format, ... ) > Msg{ tier0, "Msg" };
 
 	// it has C++ linkage, so its name is what each compiler makes of it.
-	inline constexpr Export< void( const Color& color, const char* format, ... ) > ConColorMsg{ tier0, "?ConColorMsg@@YAXABVColor@@PBDZZ", "_Z11ConColorMsgRK5ColorPKcz" };
+	inline Export< void( const Color& color, const char* format, ... ) > ConColorMsg{ tier0, "?ConColorMsg@@YAXABVColor@@PBDZZ", "_Z11ConColorMsgRK5ColorPKcz" };
 
 }

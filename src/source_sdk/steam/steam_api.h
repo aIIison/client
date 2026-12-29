@@ -82,61 +82,61 @@ namespace p2sr::sdk {
 	// the player's friends, their pictures, and the Steam overlay.
 	class ISteamFriends {
 	public:
-		static constexpr Export< int( ISteamFriends* friends, int flags ) > GetFriendCount{ steam_api, "SteamAPI_ISteamFriends_GetFriendCount" };
+		static inline Export< int( ISteamFriends* friends, int flags ) > GetFriendCount{ steam_api, "SteamAPI_ISteamFriends_GetFriendCount" };
 
-		static constexpr Export< std::uint64_t( ISteamFriends* friends, int index, int flags ) > GetFriendByIndex{ steam_api, "SteamAPI_ISteamFriends_GetFriendByIndex" };
+		static inline Export< std::uint64_t( ISteamFriends* friends, int index, int flags ) > GetFriendByIndex{ steam_api, "SteamAPI_ISteamFriends_GetFriendByIndex" };
 
 		// an EFriendRelationship.
-		static constexpr Export< int( ISteamFriends* friends, std::uint64_t id ) > GetFriendRelationship{ steam_api, "SteamAPI_ISteamFriends_GetFriendRelationship" };
+		static inline Export< int( ISteamFriends* friends, std::uint64_t id ) > GetFriendRelationship{ steam_api, "SteamAPI_ISteamFriends_GetFriendRelationship" };
 
-		static constexpr Export< const char*( ISteamFriends* friends, std::uint64_t id ) > GetFriendPersonaName{ steam_api, "SteamAPI_ISteamFriends_GetFriendPersonaName" };
+		static inline Export< const char*( ISteamFriends* friends, std::uint64_t id ) > GetFriendPersonaName{ steam_api, "SteamAPI_ISteamFriends_GetFriendPersonaName" };
 
 		// an EPersonaState.
-		static constexpr Export< int( ISteamFriends* friends, std::uint64_t id ) > GetFriendPersonaState{ steam_api, "SteamAPI_ISteamFriends_GetFriendPersonaState" };
+		static inline Export< int( ISteamFriends* friends, std::uint64_t id ) > GetFriendPersonaState{ steam_api, "SteamAPI_ISteamFriends_GetFriendPersonaState" };
 
 		// false when the friend plays nothing.
-		static constexpr Export< bool( ISteamFriends* friends, std::uint64_t id, FriendGameInfo_t* info ) > GetFriendGamePlayed{ steam_api, "SteamAPI_ISteamFriends_GetFriendGamePlayed" };
+		static inline Export< bool( ISteamFriends* friends, std::uint64_t id, FriendGameInfo_t* info ) > GetFriendGamePlayed{ steam_api, "SteamAPI_ISteamFriends_GetFriendGamePlayed" };
 
-		static constexpr Export< void( ISteamFriends* friends, std::uint64_t lobby ) > ActivateGameOverlayInviteDialog{ steam_api, "SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog" };
+		static inline Export< void( ISteamFriends* friends, std::uint64_t lobby ) > ActivateGameOverlayInviteDialog{ steam_api, "SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog" };
 
-		static constexpr Export< bool( ISteamFriends* friends, std::uint64_t id, bool name_only ) > RequestUserInformation{ steam_api, "SteamAPI_ISteamFriends_RequestUserInformation" };
+		static inline Export< bool( ISteamFriends* friends, std::uint64_t id, bool name_only ) > RequestUserInformation{ steam_api, "SteamAPI_ISteamFriends_RequestUserInformation" };
 
 		// an image of ISteamUtils, 32 or 64 pixels wide. 0 until Steam has the picture, which it fetches on this call.
-		static constexpr Export< int( ISteamFriends* friends, std::uint64_t id ) > GetSmallFriendAvatar{ steam_api, "SteamAPI_ISteamFriends_GetSmallFriendAvatar" };
+		static inline Export< int( ISteamFriends* friends, std::uint64_t id ) > GetSmallFriendAvatar{ steam_api, "SteamAPI_ISteamFriends_GetSmallFriendAvatar" };
 
-		static constexpr Export< int( ISteamFriends* friends, std::uint64_t id ) > GetMediumFriendAvatar{ steam_api, "SteamAPI_ISteamFriends_GetMediumFriendAvatar" };
+		static inline Export< int( ISteamFriends* friends, std::uint64_t id ) > GetMediumFriendAvatar{ steam_api, "SteamAPI_ISteamFriends_GetMediumFriendAvatar" };
 	};
 
 	// the signed-in player.
 	class ISteamUser {
 	public:
 		// false without a connection to Steam's servers.
-		static constexpr Export< bool( ISteamUser* user ) > BLoggedOn{ steam_api, "SteamAPI_ISteamUser_BLoggedOn" };
+		static inline Export< bool( ISteamUser* user ) > BLoggedOn{ steam_api, "SteamAPI_ISteamUser_BLoggedOn" };
 
-		static constexpr Export< std::uint64_t( ISteamUser* user ) > GetSteamID{ steam_api, "SteamAPI_ISteamUser_GetSteamID" };
+		static inline Export< std::uint64_t( ISteamUser* user ) > GetSteamID{ steam_api, "SteamAPI_ISteamUser_GetSteamID" };
 	};
 
 	// Steam's own lobbies.
 	class ISteamMatchmaking {
 	public:
-		static constexpr Export< bool( ISteamMatchmaking* matchmaking, std::uint64_t lobby, std::uint64_t invitee ) > InviteUserToLobby{ steam_api, "SteamAPI_ISteamMatchmaking_InviteUserToLobby" };
+		static inline Export< bool( ISteamMatchmaking* matchmaking, std::uint64_t lobby, std::uint64_t invitee ) > InviteUserToLobby{ steam_api, "SteamAPI_ISteamMatchmaking_InviteUserToLobby" };
 	};
 
 	class ISteamUtils {
 	public:
-		static constexpr Export< bool( ISteamUtils* utils ) > IsOverlayEnabled{ steam_api, "SteamAPI_ISteamUtils_IsOverlayEnabled" };
+		static inline Export< bool( ISteamUtils* utils ) > IsOverlayEnabled{ steam_api, "SteamAPI_ISteamUtils_IsOverlayEnabled" };
 
-		static constexpr Export< bool( ISteamUtils* utils, int image, std::uint32_t* width, std::uint32_t* height ) > GetImageSize{ steam_api, "SteamAPI_ISteamUtils_GetImageSize" };
+		static inline Export< bool( ISteamUtils* utils, int image, std::uint32_t* width, std::uint32_t* height ) > GetImageSize{ steam_api, "SteamAPI_ISteamUtils_GetImageSize" };
 
 		// size is in bytes, four for each pixel.
-		static constexpr Export< bool( ISteamUtils* utils, int image, std::uint8_t* buffer, int size ) > GetImageRGBA{ steam_api, "SteamAPI_ISteamUtils_GetImageRGBA" };
+		static inline Export< bool( ISteamUtils* utils, int image, std::uint8_t* buffer, int size ) > GetImageRGBA{ steam_api, "SteamAPI_ISteamUtils_GetImageRGBA" };
 	};
 
 	// the interfaces themselves; each is null without Steam.
-	inline constexpr Export< ISteamUser*( ) >        SteamUser{ steam_api, "SteamAPI_SteamUser_v021" };
-	inline constexpr Export< ISteamFriends*( ) >     SteamFriends{ steam_api, "SteamAPI_SteamFriends_v017" };
-	inline constexpr Export< ISteamMatchmaking*( ) > SteamMatchmaking{ steam_api, "SteamAPI_SteamMatchmaking_v009" };
-	inline constexpr Export< ISteamUtils*( ) >       SteamUtils{ steam_api, "SteamAPI_SteamUtils_v010" };
+	inline Export< ISteamUser*( ) >        SteamUser{ steam_api, "SteamAPI_SteamUser_v021" };
+	inline Export< ISteamFriends*( ) >     SteamFriends{ steam_api, "SteamAPI_SteamFriends_v017" };
+	inline Export< ISteamMatchmaking*( ) > SteamMatchmaking{ steam_api, "SteamAPI_SteamMatchmaking_v009" };
+	inline Export< ISteamUtils*( ) >       SteamUtils{ steam_api, "SteamAPI_SteamUtils_v010" };
 
 	// what Steam calls for one kind of event. a compiler puts the two Runs in an order of its own (MSVC the last one
 	// first), which is the order that Steam's library for the same OS expects.
@@ -160,11 +160,11 @@ namespace p2sr::sdk {
 		~CCallbackBase( ) = default;
 	};
 
-	inline constexpr Export< void( CCallbackBase* callback, std::int32_t event ) > SteamAPI_RegisterCallback{ steam_api, "SteamAPI_RegisterCallback" };
-	inline constexpr Export< void( CCallbackBase* callback ) >                     SteamAPI_UnregisterCallback{ steam_api, "SteamAPI_UnregisterCallback" };
+	inline Export< void( CCallbackBase* callback, std::int32_t event ) > SteamAPI_RegisterCallback{ steam_api, "SteamAPI_RegisterCallback" };
+	inline Export< void( CCallbackBase* callback ) >                     SteamAPI_UnregisterCallback{ steam_api, "SteamAPI_UnregisterCallback" };
 
 	// the same for the answer to one call.
-	inline constexpr Export< void( CCallbackBase* callback, std::uint64_t call ) > SteamAPI_RegisterCallResult{ steam_api, "SteamAPI_RegisterCallResult" };
-	inline constexpr Export< void( CCallbackBase* callback, std::uint64_t call ) > SteamAPI_UnregisterCallResult{ steam_api, "SteamAPI_UnregisterCallResult" };
+	inline Export< void( CCallbackBase* callback, std::uint64_t call ) > SteamAPI_RegisterCallResult{ steam_api, "SteamAPI_RegisterCallResult" };
+	inline Export< void( CCallbackBase* callback, std::uint64_t call ) > SteamAPI_UnregisterCallResult{ steam_api, "SteamAPI_UnregisterCallResult" };
 
 }
