@@ -77,9 +77,9 @@ namespace p2sr::recorded_partner {
 			return none;
 		}
 
-		// the runner could wait there: on the ground, or hanging still.
+		// the runner could wait there: on the ground, or hanging still. the packet after a tick shows where it was on it.
 		bool could_wait( const touch_scan_t& scan, std::int32_t tick ) noexcept {
-			return on_ground_at( scan.m_runner_stands, tick ) || was_still( scan.m_runner.m_moments, tick );
+			return on_ground_at( scan.m_runner_stands, tick ) || was_still( scan.m_runner.m_moments, tick + 1 );
 		}
 
 		// the runner's last tick before the flight it was in at tick, or landed from then, where it could wait; -1 when

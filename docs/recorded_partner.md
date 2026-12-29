@@ -255,7 +255,8 @@ For the track tick `T` P is on, after the ties and links:
   Bridge Fling): our game doesn't have it yet. P goes on for as long as R in time couldn't have made it either,
   if R is in time for it ("Ties"). Not through a portal, which has to be there, and not to take a jump up again.
 - **On the ground**, step `T+1` fails: stand, with that line as the reason. `T+1` is off the ground: the
-  jump check. Else go.
+  jump check. Else go. With R in the way of a jump, what the jump is missing is the reason: P couldn't go
+  without that if R made room either.
 - **In the air**, step `T+1` fails: released. Else go.
 
 ### The jump check

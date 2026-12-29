@@ -847,17 +847,18 @@ namespace p2sr::tests {
 			return sync ? sync->m_takeoff : -1;
 		}
 
-		// in a funnel or a portal's hole they could still wait: they are off once they leave it. a jump's top is no such place.
+		// in a funnel or a portal's hole they could still wait: they are off once they leave it, a tick before
+		// the packet that shows it. a jump's top is no such place.
 		bool test_tie_from_hanging( ) {
 			const std::int32_t hangs = flies_from( 40 );
 			const std::int32_t top   = flies_from( 24 );
 			const std::int32_t lost  = flies_from( 24, 30, 48 );
 
-			if( hangs != 40 || top != 9 || lost != 9 )
+			if( hangs != 39 || top != 9 || lost != 9 )
 				std::printf( "    a sync's flight begins at %d for one who hangs, at %d for a jump, at %d for one out of sight\n",
 				             hangs, top, lost );
 
-			return hangs == 40 && top == 9 && lost == 9;
+			return hangs == 39 && top == 9 && lost == 9;
 		}
 
 		// the slack of the ready tie for a bridge at a height, which the partner makes in the air at 44 and the runner lands

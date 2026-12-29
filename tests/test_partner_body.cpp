@@ -569,7 +569,7 @@ namespace p2sr::tests {
 		}
 
 		// in a portal's hole nothing is under it, and no funnel holds it. it can wait there once it was still for a while, but
-		// not in a level's tube, where there is no portal.
+		// not in a level's tube, where there is no portal. a packet shows it a tick late.
 		bool test_rest_hole( ) {
 			body_run_t run;
 			run.walk( 20 );
@@ -600,8 +600,8 @@ namespace p2sr::tests {
 			tube.m_partner.m_grounds.push_back( { 22, -1 } );
 			tube.build( );
 
-			const bool rested = !rests_at( run.m_demo, 25 ) && rests_at( run.m_demo, 40 ) && rests_at( run.m_demo, 59 ) &&
-			                    !rests_at( run.m_demo, 60 );
+			const bool rested = !rests_at( run.m_demo, 25 ) && rests_at( run.m_demo, 40 ) && rests_at( run.m_demo, 58 ) &&
+			                    !rests_at( run.m_demo, 59 );
 			const bool settled = !rests_at( crouched.m_demo, 40 ) && rests_at( crouched.m_demo, 58 );
 
 			return rested && settled && !rests_at( tube.m_demo, 40 );
@@ -840,9 +840,16 @@ namespace p2sr::tests {
 			game.m_pair   = true;
 			game.m_in_way = runner_entity;
 
-			return is( next( 5, game ), body_choice_t::stand, body_reason_t::runner ) &&
-			       is( next( 25, game ), body_choice_t::release, body_reason_t::runner ) &&
-			       is( next( last, game ), body_choice_t::go, body_reason_t::none );
+			if( !is( next( 5, game ), body_choice_t::stand, body_reason_t::runner ) ||
+			    !is( next( 20, game ), body_choice_t::stand, body_reason_t::runner ) ||
+			    !is( next( 25, game ), body_choice_t::release, body_reason_t::runner ) ||
+			    !is( next( last, game ), body_choice_t::go, body_reason_t::none ) )
+				return false;
+
+			// it isn't them it waits for while the pair of its jump is missing too.
+			game.m_pair = false;
+
+			return is( next( 20, game ), body_choice_t::stand, body_reason_t::portals );
 		}
 
 		// ---- the world record demos ------------------------------------------------------

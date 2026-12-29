@@ -708,14 +708,20 @@ namespace p2sr::recorded_partner {
 		const bool    grounded = on_ground_at( demo, tick );
 		body_reason_t reason   = step_blocked( demo, tick + 1, world );
 
-		// does it jump there? then the whole flight has to be free.
-		if( reason == body_reason_t::none && grounded && !on_ground_at( demo, tick + 1 ) ) {
+		// does it jump there? then the whole flight has to be free. what is missing for it comes before the runner in its
+		// way: without that it couldn't go if they made room either.
+		const bool goes = reason == body_reason_t::none || reason == body_reason_t::runner;
+
+		if( goes && grounded && !on_ground_at( demo, tick + 1 ) ) {
 			const auto flight =
 			    std::lower_bound( demo.m_flights.begin( ), demo.m_flights.end( ), tick,
 			                      []( const flight_t& one, std::int32_t wanted ) { return one.m_takeoff < wanted; } );
+			const bool jumps = flight != demo.m_flights.end( ) && flight->m_takeoff == tick;
 
-			if( flight != demo.m_flights.end( ) && flight->m_takeoff == tick )
-				reason = flight_blocked( demo, *flight, world );
+			const body_reason_t blocked = jumps ? flight_blocked( demo, *flight, world ) : body_reason_t::none;
+
+			if( blocked != body_reason_t::none )
+				reason = blocked;
 		}
 
 		if( reason == body_reason_t::none )

@@ -165,7 +165,8 @@ namespace p2sr::recorded_partner {
 		bool still_in_hole( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t tick ) noexcept {
 			const vector_t place = place_at( demo, tick );
 
-			return was_still( partner.m_moments, tick ) &&
+			// the packet after a tick shows where it was on it.
+			return was_still( partner.m_moments, tick + 1 ) &&
 			       ( portal_near( demo.m_gates, 1, tick, place ) || portal_near( demo.m_gates, 2, tick, place ) );
 		}
 
