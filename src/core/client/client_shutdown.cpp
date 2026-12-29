@@ -3,8 +3,11 @@
 #include "config.h"
 #include "events.h"
 #include "game_modules.h"
+#include "game_options/cvar_rows.h"
+#include "game_options/kept_options.h"
 #include "game_part.h"
 #include "hud_part.h"
+#include "leaderboard.h"
 #include "menus_part.h"
 #include "os.h"
 #include "run_part.h"
@@ -38,12 +41,9 @@ namespace p2sr {
 
 	void Client::remove_game_side( ) {
 		// the options the player ends the session with, before the engine goes.
-		settings( ).remember_options( );
-
-		for( game_options::RememberedCvar& option : settings( ).m_remembered )
-			option.remove( );
-
-		settings( ).m_cvar_rows.remove( );
+		get< game_options::KeptOptions >( ).remember( );
+		get< game_options::KeptOptions >( ).remove( );
+		get< game_options::CvarRows >( ).remove( );
 
 		// the engine bridge goes first: no game event reaches a feature that is being removed. features go next,
 		// in the reverse of their install order, so none of them runs against the shared services below after
@@ -53,32 +53,21 @@ namespace p2sr {
 	}
 
 	void Client::remove_pages( ) {
-		// the pages in Settings' navigation, and what follows the settings' rows.
-		settings( ).m_custom_actions_page.remove( );
-		settings( ).m_custom_actions.remove( );
+		// what follows the settings' rows.
 		settings( ).m_feature_settings.remove( );
 		m_config.remove_listener( member_callback< &Client::follow_console_details >, this );
-		m_config.remove_listener( &SettingsPart::follow_placed_option, this );
 
 		// the guard asks the timer and run mode, so it goes before them.
 		run( ).m_leaderboard_guard.remove( );
 
 		// the badge goes to the HUD and the menu, so it goes before them.
 		run( ).m_run_mode.remove( );
-
-		// About sits in Settings' navigation like the pages above. the update check's frame listener goes with
-		// it; its task on the leaderboard's worker ends when the worker stops below.
-		settings( ).m_update_check.remove( );
-		settings( ).m_about.remove( );
 	}
 
 	void Client::remove_mods_and_fixes( ) {
 		// mods next: they hold HUD elements in the HUD's registry, settings listeners and store writes, so they
 		// unload before any feature or service they use.
 		m_components->remove( stage_t::mods );
-
-		// the game options pages sit in Settings' navigation like the Mods page.
-		settings( ).m_game_options.remove( );
 
 		// the fixes take their patches out. after the game's own shutdown they are out already (GamePart::game_quits), and
 		// its modules may be gone: those aren't touched.
@@ -103,14 +92,12 @@ namespace p2sr {
 
 		// it only listens to frames; the UI it asks stays until the end.
 		game( ).m_menu_cursor.remove( );
-
-		m_events.remove_listener< frame_event_t >( &SettingsPart::held_keys_frame, this );
-		m_events.remove_listener< frame_event_t >( &SettingsPart::preload_frame, this );
 	}
 
 	void Client::remove_menus( ) {
-		// the leaderboard's worker stops first: it writes into the store, and works for the boards and submitting.
-		menus( ).m_leaderboard.remove( );
+		// the leaderboard's worker stops first: it writes into the store, and works for the boards, submitting and the
+		// update check, which finish what it didn't get to.
+		get< Leaderboard >( ).remove( );
 
 		// the menus and the HUD read the timer, so it goes last of them, before the store it records into.
 		m_components->remove( stage_t::menus );

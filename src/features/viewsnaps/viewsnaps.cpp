@@ -1,6 +1,7 @@
 #include "viewsnaps.h"
 
 #include "find_or_add.h"
+#include "settings/held_values.h"
 #include "viewsnaps_base.h"
 #include "text.h"
 
@@ -76,6 +77,7 @@ namespace p2sr::viewsnaps {
 	               "arm a map's viewsnaps from srconfigs' routes: a key sets sensitivity, m_yaw and the raw mouse read's "
 	               "count divider so one count up and one right lands the view on the snap, and Reset mouse puts your "
 	               "values back; the client never moves the view (Windows, with m_rawinput 1)" } {
+		after< settings::HeldValues >( );
 		row( section, "Viewsnaps", "One count up and one right lands the view on the shot." );
 	}
 

@@ -55,6 +55,9 @@ namespace p2sr::settings {
 		}
 	}
 
+	HeldValues::HeldValues( ) : SelfAdding{ "held_values", stage_t::run } {
+	}
+
 	bool HeldValues::install( Config& config, const held_sources_t& sources ) {
 		remove( );
 

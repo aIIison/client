@@ -9,6 +9,7 @@
 #include "client/settings_part.h"
 #include "config.h"
 #include "coop/coop_link.h"
+#include "custom_actions/key_runs.h"
 #include "demos.h"
 #include "engine_demo_recorder.h"
 #include "feature_table.h"
@@ -349,7 +350,7 @@ namespace p2sr::demos {
 
 		// a key's bind looks like any other command.
 		if( seen.m_source.m_origin == command_origin_t::unknown )
-			seen.m_source = client( ).settings( ).key_source( seen.m_text );
+			seen.m_source = get< custom_actions::KeyRuns >( ).key_source( seen.m_text );
 
 		if( seen.m_ran ) {
 			command_seen( seen, nullptr );

@@ -1,6 +1,8 @@
 #include "cvar_rows.h"
 
 #include "callback.h"
+#include "client.h"
+#include "client/game_part.h"
 #include "find_or_add.h"
 
 #include <cstdio>
@@ -8,11 +10,25 @@
 
 // the settings behind the rows, and the cvars each sets and puts back.
 namespace p2sr::game_options {
+	CvarRows::CvarRows( ) : SelfAdding{ "cvar_rows", stage_t::settings } {
+	}
+
 	CvarRows::~CvarRows( ) {
 		remove( );
 	}
 
 	// -- adding the rows --
+
+	// nothing is sent to the game before its first frame.
+	void CvarRows::install( ) {
+		cvar_sources_t sources{ };
+		sources.m_context = &client( );
+		sources.m_read    = member_callback< &Client::game, &GamePart::variable_value >;
+		sources.m_command = member_callback< &Client::run_command >;
+
+		if( !install( config( ), sources ) )
+			fail( "slow walk and fullbright: the config refused a row's setting" );
+	}
 
 	bool CvarRows::install( Config& config, const cvar_sources_t& sources ) {
 		remove( );

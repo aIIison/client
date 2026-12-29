@@ -9,7 +9,6 @@
 #include "config.h"
 #include "console.h"
 #include "console/console.h"
-#include "coop/coop_link.h"
 #include "core_start.h"
 #include "demos/stamp_format.h"
 #include "events.h"
@@ -17,9 +16,7 @@
 #include "files.h"
 #include "fullgame/fullgame.h"
 #include "game_modules.h"
-#include "menus/menu_screen.h"
 #include "os.h"
-#include "settings/open_settings.h"
 #include "store_schema.h"
 #include "text.h"
 #include "ui.h"
@@ -127,11 +124,9 @@ namespace p2sr {
 		install_config( );
 
 		// the rows of Settings, before any feature adds its own.
-		settings( ).install_options( );
 		settings( ).install_rows( );
 		game( ).install_latency_rows( );
 		settings( ).install_row_menu( );
-		settings( ).install_custom_actions( );
 		settings( ).follow_places( );
 
 		// these reach into the game, which a test's client runs without. the DXVK goes in before the engine loads.
@@ -154,20 +149,16 @@ namespace p2sr {
 		components( ).install( stage_t::hud );
 		components( ).install( stage_t::settings );
 		hud( ).install_editor( );
-		settings( ).install_menu_sounds( );
 
 		// the boards, the menus and the screens they open.
 		components( ).install( stage_t::menus );
 
-		// pages that join Settings' navigation, and the screens over a level.
-		install_settings_pages( );
+		// the pages that join Settings' navigation, and the screens over a level.
 		components( ).install( stage_t::mods );
 
 		// run mode reads the mods and sends its badge to the screens above.
 		run( ).install_run_mode( );
 
-		settings( ).install_about( );
-		settings( ).install_preload( );
 		settings( ).m_feature_settings.rows_added( );
 	}
 
@@ -254,16 +245,6 @@ namespace p2sr {
 		run( ).install_workshop( );
 	}
 
-	// the pages that join Settings' navigation.
-	void Client::install_settings_pages( ) {
-		if( !feature_available( settings::OpenSettings::which( ) ) )
-			return;
-
-		settings( ).install_game_options( );
-		settings( ).install_custom_actions_page( );
-		settings( ).follow_held_keys( );
-	}
-
 	// -- the first frame --
 
 	void Client::connect_console( const frame_event_t& ) {
@@ -272,9 +253,6 @@ namespace p2sr {
 
 		game( ).install_save_redirect( );
 		tell_blocked_plugins( );
-
-		// SDL has the player's layout only once the game's window is there.
-		settings( ).read_keyboard( );
 
 		// without the console the bridge already lists that p2sr_status and its other commands are missing; these go
 		// with them.

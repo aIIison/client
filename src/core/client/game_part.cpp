@@ -6,6 +6,8 @@
 #include "console/console.h"
 #include "events.h"
 #include "game_modules.h"
+#include "game_options/cvar_rows.h"
+#include "game_options/kept_options.h"
 #include "game_profile.h"
 #include "game_state.h"
 #include "import/sar_import.h"
@@ -15,7 +17,8 @@
 #include "pause_takeover.h"
 #include "run/run_mode.h"
 #include "run_part.h"
-#include "settings_part.h"
+#include "settings/held_values.h"
+#include "settings/menu_sounds.h"
 #include "ui_backend.h"
 #include "vulkan_layer.h"
 
@@ -127,11 +130,11 @@ namespace p2sr {
 
 		// the options of the last session come back, now that hold_fov and hold_viewmodel_fov are known to be
 		// active. this is the first frame, once: the game's config has run, and runs again once Steam has answered.
-		m_client->settings( ).restore_options( false );
-		m_client->settings( ).m_cvar_rows.set_ready( );
+		m_client->get< game_options::KeptOptions >( ).restore( false );
+		m_client->get< game_options::CvarRows >( ).set_ready( );
 
 		// what a snap or a custom action held as the last game ended.
-		m_client->settings( ).m_held_values.put_back_record( );
+		m_client->get< settings::HeldValues >( ).put_back_record( );
 
 		// a cfg the game ran at its start bound imported keys again.
 		m_client->get< sar_import::SarImport >( ).keep_imported_binds( );
@@ -236,7 +239,7 @@ namespace p2sr {
 		}
 
 		// the menu sounds' rows are the client's settings.
-		if( m_client->settings( ).m_menu_sounds.value( name, value ) )
+		if( m_client->get< settings::MenuSounds >( ).value( name, value ) )
 			return true;
 
 		const sdk::ConVar* variable = m_engine.find_variable( name );

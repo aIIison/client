@@ -4,13 +4,13 @@
 #include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_finish_screen.h"
 #include "client.h"
-#include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "client/settings_part.h"
 #include "console.h"
 #include "demos/demos.h"
 #include "find_or_add.h"
+#include "leaderboard.h"
 #include "run/timer.h"
 #include "shell.h"
 #include "ticks.h"
@@ -50,11 +50,17 @@ namespace p2sr::board_submit {
 			                     &test_board_account_command );
 	}
 
+	// the account on the boards, without anything of its key.
+	std::string BoardSubmit::status( ) const {
+		return std::string{ "board submit: " } + ( enabled( ) ? "on, " : "off, " ) + row( ).state_text( ) + ", " +
+		       std::to_string( waiting_runs( ) ) + " waiting";
+	}
+
 	BoardSubmit::sources_t BoardSubmit::client_sources( ) const {
 		sources_t sources{ };
 
 		// what it works with.
-		sources.m_leaderboard = &client( ).menus( ).m_leaderboard;
+		sources.m_leaderboard = &get< Leaderboard >( );
 		sources.m_events      = &events( );
 		sources.m_config      = &config( );
 		sources.m_user_data   = client( ).user_data( ).c_str( );
@@ -106,8 +112,9 @@ namespace p2sr::board_submit {
 		submit.m_setting = submit_setting;
 		submit.m_state   = component_callback< &BoardSubmit::enabled >;
 		submit.m_act     = component_callback< &BoardSubmit::toggle_submitting >;
+		submit.m_context = &client( );
 
-		return client( ).settings( ).add_tool_row( submit );
+		return client( ).settings( ).m_settings.set_row_tool( submit );
 	}
 
 	void BoardSubmit::show_state( ) {
@@ -123,7 +130,8 @@ namespace p2sr::board_submit {
 		account.m_labels[ 1 ]  = m_second_label;
 		account.m_second_shown = component_callback< &BoardSubmit::second_button >;
 		account.m_note         = component_callback< &BoardSubmit::account_note >;
-		client( ).settings( ).add_tool_row( account );
+		account.m_context      = &client( );
+		client( ).settings( ).m_settings.set_row_tool( account );
 
 		// what became of the run the panel is about.
 		if( get< cm::CmFinishScreen >( ).showing( ) )

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "board.h"
+#include "component.h"
 #include "config.h"
 #include "http.h"
 
@@ -62,7 +63,7 @@ namespace p2sr {
 	// reads the challenge mode boards: the new boards first, the old ones as a fallback for single player boards and
 	// demos. every network and disk access runs on one worker thread; the game thread only queues requests and picks up
 	// results. answers are cached in the store with a time-to-live.
-	class Leaderboard {
+	class Leaderboard : public SelfAdding< Leaderboard, Component > {
 	public:
 		// performs one request; tests replace it to answer from fixtures.
 		using transport_fn_t = os::http_response_t ( * )( void* context, const os::http_request_t& request );
@@ -88,15 +89,16 @@ namespace p2sr {
 		static constexpr const char* default_base_url{ "https://preview.portal2.sr" };
 		static constexpr const char* old_base_url{ "https://board.portal2.sr" };
 
-		~Leaderboard( );
-		Leaderboard( )                               = default;
-		Leaderboard( const Leaderboard& )            = delete;
-		Leaderboard& operator=( const Leaderboard& ) = delete;
+		Leaderboard( );
+		~Leaderboard( ) override;
+
+		// in the client: without the player's folder or a thread there are no boards.
+		void install( ) override;
 
 		// add the settings, prepare <user data>/demo_cache and start the worker. store may be closed; answers
 		// are then just not cached. false without a user data folder or when the worker can't start.
 		bool install( Config& config, Store& store, const char* user_data );
-		void remove( );
+		void remove( ) override;
 
 		bool installed( ) const noexcept {
 			return m_installed;

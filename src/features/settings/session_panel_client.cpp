@@ -7,6 +7,7 @@
 #include "menus/pause_screen.h"
 #include "open_settings.h"
 #include "session_panel.h"
+#include "session_tools.h"
 #include "takeover/takeover.h"
 #include "text.h"
 #include "triggers/trigger_tools.h"
@@ -41,7 +42,7 @@ namespace p2sr::settings {
 		sources.m_where    = component_callback< &SessionPanel::read_where >;
 
 		// the panel, then its tools' rows.
-		if( !install( sources ) || !client( ).settings( ).add_tool_rows( ) )
+		if( !install( sources ) || !add_tool_rows( client( ) ) )
 			fail( "the UI refused its document or data" );
 	}
 

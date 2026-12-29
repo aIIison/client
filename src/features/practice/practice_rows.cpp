@@ -2,7 +2,6 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/settings_part.h"
 #include "core_start.h"
 #include "fps/multicore.h"
 #include "fps/partner_view.h"
@@ -143,7 +142,7 @@ namespace p2sr::practice {
 		get< ProjectedShadowCache >( ).invalidate_all( );
 		get< ShadowDepthReuse >( ).invalidate( );
 		get< PartnerView >( ).invalidate( );
-		client( ).settings( ).put_options_back( );
+		game( ).game_config( ).put_back( );
 		get< SplitscreenFullscreen >( ).lay_out( );
 	}
 }

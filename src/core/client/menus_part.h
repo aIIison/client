@@ -1,7 +1,6 @@
 #pragma once
 
 #include "client.h"
-#include "leaderboard.h"
 #include "menus/held_pause.h"
 
 namespace p2sr {
@@ -51,9 +50,6 @@ namespace p2sr {
 		bool screen_up( ) const noexcept;
 
 		Client* m_client{ };
-
-		// the leaderboard client and its worker, for the boards, submitting runs and the update check.
-		Leaderboard m_leaderboard;
 	};
 
 	// a callback that calls the menus: menus_callback< &MenusPart::leave_map >.

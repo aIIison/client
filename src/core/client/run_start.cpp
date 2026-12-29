@@ -4,7 +4,9 @@
 #include "console.h"
 #include "feature_table.h"
 #include "game_maps.h"
-#include "game_options/old_keys.h"
+#include "game_options/cvar_rows.h"
+#include "game_options/game_options_screen.h"
+#include "game_options/kept_options.h"
 #include "game_part.h"
 #include "game_state.h"
 #include "import/sar_import.h"
@@ -15,7 +17,6 @@
 #include "run/instant_restart.h"
 #include "run/preflight_screen.h"
 #include "run/restart.h"
-#include "settings_part.h"
 #include "text.h"
 #include "workshop/local_maps.h"
 
@@ -197,46 +198,19 @@ namespace p2sr {
 	// -- a level starts --
 
 	void RunPart::level_started( const char* map ) {
-		SettingsPart& settings = m_client->settings( );
+		game_options::KeptOptions& options = m_client->get< game_options::KeptOptions >( );
 
 		// a clean level takes the session's cheat mark away.
 		m_client->get< MatchLobby >( ).clear_cheats_at( map );
 
 		// the player's options, which the level start may have reset.
-		settings.remember_options( );
-		settings.restore_options( true );
-		settings.m_cvar_rows.level_started( );
+		options.remember( );
+		options.restore( true );
+		m_client->get< game_options::CvarRows >( ).level_started( );
 
 		// what waited for this start.
-		move_old_keys_once( );
+		m_client->get< game_options::GameOptionsScreen >( ).move_old_keys( );
 		keep_challenge_mode( map );
-	}
-
-	// the client's old key settings become game binds, and a first start gives Restart its key. at the first frame it
-	// would be too early: the game's config runs a second time a little later and starts with unbindall.
-	void RunPart::move_old_keys_once( ) {
-		SettingsPart& settings = m_client->settings( );
-
-		// once per session.
-		if( settings.m_old_keys_moved )
-			return;
-
-		settings.m_old_keys_moved = true;
-
-		// how to read a bind and set one.
-		game_options::sources_t binds{ };
-		binds.m_context = m_client;
-		binds.m_binding = engine_callback< &EngineBridge::key_binding >;
-		binds.m_command = member_callback< &Client::run_command >;
-
-		// move them.
-		game_options::move_old_commands( binds );
-		const std::size_t moved = game_options::move_old_keys( m_client->config( ), binds );
-
-		// tell the player how many keys changed.
-		if( moved > 0 )
-			console_detail( "[p2sr] binds: %u key%s got the client's commands (the Keys & mouse page lists them)\n",
-			                static_cast< unsigned >( moved ), moved == 1 ? "" : "s" );
 	}
 
 	// every start of the map from start_map sets challenge mode again, a restart too. another map ends that.

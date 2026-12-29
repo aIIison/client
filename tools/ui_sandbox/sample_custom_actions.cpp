@@ -124,7 +124,7 @@ namespace p2sr::sandbox {
 		return m_options.screen( ).clear_setting_bind( command );
 	}
 
-	// as the client joins them (SettingsPart::set_game_option_owners).
+	// as the client joins them (GameOptionsScreen::install).
 	void SampleCustomActions::set_owners( ) {
 		using custom_actions::CustomActionsPage;
 

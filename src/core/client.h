@@ -228,7 +228,6 @@ namespace p2sr {
 		void install_store( );
 		void install_engine( );
 		void install_run( );
-		void install_settings_pages( );
 
 		// client_shutdown.cpp: shutdown's steps, in order.
 		void remove_game_side( );

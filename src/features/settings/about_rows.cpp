@@ -17,6 +17,9 @@ namespace p2sr::settings {
 		constexpr const char licence_page[]{ "https://github.com/aIIison/client/blob/main/LICENSE" };
 	}
 
+	AboutRows::AboutRows( ) : SelfAdding{ "about", stage_t::menus } {
+	}
+
 	AboutRows::~AboutRows( ) {
 		remove( );
 	}

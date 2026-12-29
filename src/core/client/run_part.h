@@ -109,7 +109,6 @@ namespace p2sr {
 		bool restart_now( const char*, const char* );
 		bool reload_now( const char*, const char* );
 		bool resume_and_restart( const char*, const char* );
-		void move_old_keys_once( );
 		void keep_challenge_mode( const char* map );
 		void end_partner_session( const char* map );
 

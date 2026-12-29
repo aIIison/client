@@ -2,10 +2,11 @@
 
 #include "board_submit/board_submit.h"
 #include "config.h"
-#include "custom_actions/step_rows.h"
+#include "custom_actions/custom_actions.h"
 #include "demos/demo_stamps.h"
 #include "events.h"
 #include "feature_table.h"
+#include "game_options/game_options_screen.h"
 #include "game_options/portal_funnel.h"
 #include "game_part.h"
 #include "game_state.h"
@@ -14,6 +15,7 @@
 #include "performance_switch.h"
 #include "recorded_partner/recorded_partner.h"
 #include "run_part.h"
+#include "settings/held_values.h"
 #include "settings/open_settings.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
@@ -26,7 +28,7 @@
 #include <string>
 #include <vector>
 
-// the feature rows as settings rows: their menus, the custom actions, and their values by place.
+// the feature rows as settings rows: their menus, and their values by place.
 namespace p2sr {
 
 	namespace {
@@ -262,7 +264,7 @@ namespace p2sr {
 			return;
 
 		const std::string command = settings::setting_bind( kind, name.c_str( ) );
-		m_game_options.capture_setting_bind( command.c_str( ) );
+		m_client->get< game_options::GameOptionsScreen >( ).capture_setting_bind( command.c_str( ) );
 	}
 
 	bool SettingsPart::bound_keys( setting_id_t setting, settings::bind_kind_t kind, char* keys, std::size_t size ) {
@@ -286,139 +288,16 @@ namespace p2sr {
 		if( name.empty( ) )
 			return false;
 
-		const row_binds_t binds = row_binds( m_client->game( ).m_engine, kind, name.c_str( ) );
-		bool              any_cleared{ };
+		game_options::GameOptionsScreen& options = m_client->get< game_options::GameOptionsScreen >( );
+		const row_binds_t                binds   = row_binds( m_client->game( ).m_engine, kind, name.c_str( ) );
+		bool                             any_cleared{ };
 
 		for( const std::string& command : binds.m_commands ) {
-			const bool cleared = m_game_options.clear_setting_bind( command.c_str( ) );
+			const bool cleared = options.clear_setting_bind( command.c_str( ) );
 			any_cleared        = any_cleared || cleared;
 		}
 
 		return any_cleared;
-	}
-
-	// -- the custom actions --
-
-	void SettingsPart::install_custom_actions( ) {
-		custom_actions::targets_t targets{ };
-		targets.m_context = m_client;
-
-		// a step goes in as the row's own control does, a game action as a console command.
-		targets.m_read    = settings_callback< &SettingsPart::read_step >;
-		targets.m_write   = settings_callback< &SettingsPart::write_step >;
-		targets.m_command = settings_callback< &SettingsPart::run_step_command >;
-
-		// what goes back once a toggle or a hold ends.
-		targets.m_sent = settings_callback< &SettingsPart::sent_text >;
-		targets.m_held = &m_held_values;
-
-		// the keys the actions have themselves, and where the player is, for an action's place.
-		targets.m_filter  = settings_callback< &SettingsPart::filter_keys >;
-		targets.m_here    = rows_callback< &settings::FeatureSettings::here >;
-		targets.m_playing = settings_callback< &SettingsPart::playing >;
-
-		// the demos have each run.
-		targets.m_ran = settings_callback< &SettingsPart::action_ran >;
-
-		m_custom_actions.set_targets( targets );
-
-		// their values from before, kept through a crash.
-		const settings::held_sources_t held{ m_client, settings_callback< &SettingsPart::read_held >,
-		                                     settings_callback< &SettingsPart::send_held > };
-
-		m_client->require( m_held_values.install( m_client->config( ), held ),
-		                   "held values: the config refused their setting" );
-
-		// load the player's actions.
-		const bool installed = m_custom_actions.install( m_client->config( ), m_client->user_data( ) );
-
-		m_client->require( installed, "custom actions: the config refused their setting" );
-
-		// a number's two values, once chosen, wait for their key on Keys & mouse.
-		m_settings.set_value_capture(
-		    settings_callback< &SettingsPart::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >,
-		    m_client );
-	}
-
-	bool SettingsPart::read_step( const custom_actions::step_t& step, std::string& value ) {
-		return custom_actions::read_step( m_client->config( ), m_game_options.model( ), step, value );
-	}
-
-	command_asker_t SettingsPart::step_source( ) const noexcept {
-		const std::uint32_t action = m_custom_actions.running( );
-
-		if( action == 0 )
-			return { command_origin_t::client };
-
-		return { command_origin_t::action, static_cast< std::int32_t >( action ) };
-	}
-
-	bool SettingsPart::run_step_command( const char* command ) {
-		const CommandWatch::SourceScope from{ m_client->game( ).m_engine.command_watch( ), step_source( ) };
-
-		return m_client->run_command( command );
-	}
-
-	void SettingsPart::action_ran( const custom_actions::run_t& run ) {
-		m_client->get< demos::DemoStamps >( ).action_ran( run.m_action->m_id, custom_actions::run_text( run ) );
-	}
-
-	bool SettingsPart::write_step( const custom_actions::step_t& step, const char* value ) {
-		const CommandWatch::SourceScope from{ m_client->game( ).m_engine.command_watch( ), step_source( ) };
-
-		return custom_actions::write_step( m_client->config( ), m_settings.model( ), m_game_options.model( ), step,
-		                                   value );
-	}
-
-	bool SettingsPart::sent_text( const custom_actions::step_t& step, std::string& text ) {
-		return custom_actions::sent_text( m_client->config( ), m_game_options.model( ), step, text );
-	}
-
-	bool SettingsPart::read_held( settings::held_kind_t kind, const char* name, std::string& text ) {
-		if( kind == settings::held_kind_t::row )
-			return read_step( { custom_actions::step_kind_t::setting, name, "" }, text );
-
-		const GamePart& game = m_client->game( );
-
-		if( game.variable_text( name, text ) )
-			return true;
-
-		// a row with a command of the client's behind it.
-		float value{ };
-
-		if( !game.variable_value( name, value ) )
-			return false;
-
-		text = format_decimal( value );
-		return true;
-	}
-
-	bool SettingsPart::send_held( settings::held_kind_t kind, const char* name, const char* text, bool locks ) {
-		if( kind == settings::held_kind_t::row ) {
-			const custom_actions::step_t step{ custom_actions::step_kind_t::setting, name, "" };
-
-			return locks ? write_step( step, text ) : custom_actions::store_row( m_client->config( ), step, text );
-		}
-
-		if( !run_step_command( ( std::string{ name } + " \"" + text + "\"" ).c_str( ) ) )
-			return false;
-
-		// the video options are in a file of their own.
-		const game_options::GameOptionsModel& options = m_game_options.model( );
-
-		if( options.in_video_config( options.find( name ) ) )
-			m_client->run_command( "mat_savechanges" );
-
-		return true;
-	}
-
-	void SettingsPart::filter_keys( bool active ) {
-		KeyReleases::filter_fn_t filter{ };
-
-		if( active )
-			filter = settings_callback< &SettingsPart::filter_key >;
-
-		m_client->game( ).m_engine.key_releases( ).set_filter( filter, m_client );
 	}
 
 	// -- where the player is, which the values by place follow --
@@ -487,7 +366,7 @@ namespace p2sr {
 		stamp_places( changes, trigger );
 
 		// the keys may do something else here.
-		m_custom_actions.place_changed( );
+		m_client->get< custom_actions::CustomActions >( ).place_changed( );
 	}
 
 	// a demo records each value by place that starts or stops holding, with what made it.
@@ -510,7 +389,7 @@ namespace p2sr {
 	}
 
 	void SettingsPart::level_started( const level_start_event_t& event ) {
-		m_held_values.end_record( );
+		m_client->get< settings::HeldValues >( ).end_record( );
 		follow_play( event.m_map, true, std::string{ "level " } + event.m_map + " started" );
 	}
 
@@ -525,7 +404,7 @@ namespace p2sr {
 		follow_play( "", false, "level ended" );
 		follow_crosshair_lock( false, true );
 
-		m_held_values.look( );
+		m_client->get< settings::HeldValues >( ).look( );
 
 		// the load that follows hides the write. a demo may set what it likes.
 		if( !m_client->game_state( ).m_demo_playback )

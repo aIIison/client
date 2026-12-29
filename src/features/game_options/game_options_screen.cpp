@@ -1,6 +1,7 @@
 #include "game_options_screen.h"
 
 #include "display.h"
+#include "settings/open_settings.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -56,6 +57,10 @@ namespace p2sr::game_options {
 
 		static_assert( row_keys == 4 && row_others == 3,
 		               "one code and key field per shown key, one field per other command" );
+	}
+
+	GameOptionsScreen::GameOptionsScreen( ) : SelfAdding{ "game_options", stage_t::menus } {
+		needs< settings::OpenSettings >( );
 	}
 
 	GameOptionsScreen::~GameOptionsScreen( ) {

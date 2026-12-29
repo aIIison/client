@@ -10,7 +10,9 @@
 #include "client/settings_part.h"
 #include "console.h"
 #include "core_start.h"
+#include "custom_actions/custom_actions.h"
 #include "latency/mouse_reads.h"
+#include "settings/held_values.h"
 #include "ui.h"
 #include "viewsnap_hud.h"
 #include "viewsnaps_base.h"
@@ -79,10 +81,11 @@ namespace p2sr::viewsnaps {
 		}
 
 		bool arm_key_bound( void* context ) {
-			const SettingsPart& part = client_of( context ).settings( );
+			const Client& client = client_of( context );
 
 			return arm_key_set( engine_callback< &EngineBridge::key_binding >, context,
-			                    part.m_custom_actions.actions( ), part.m_feature_settings.here( ) );
+			                    client.get< custom_actions::CustomActions >( ).actions( ),
+			                    client.settings( ).m_feature_settings.here( ) );
 		}
 
 		void toast_line( void* context, const char* text, bool warning ) {
@@ -173,7 +176,7 @@ namespace p2sr::viewsnaps {
 		// the game's console.
 		sources.m_run  = member_callback< &Client::run_command >;
 		sources.m_cvar = member_callback< &Client::game, &GamePart::variable_value >;
-		sources.m_held = &client( ).settings( ).m_held_values;
+		sources.m_held = &get< settings::HeldValues >( );
 
 		// the player.
 		sources.m_where    = &where_player;

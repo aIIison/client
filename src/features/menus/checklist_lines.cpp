@@ -8,6 +8,7 @@
 #include "display_format.h"
 #include "feature_table.h"
 #include "find_or_add.h"
+#include "game_options/game_options_screen.h"
 #include "import/livesplit_import.h"
 #include "import/sar_import.h"
 #include "import/sar_import_screen.h"
@@ -66,7 +67,7 @@ namespace p2sr::menu {
 	}
 
 	std::string RunnerChecklist::restart_keys( ) const {
-		return client( ).settings( ).m_game_options.model( ).key_labels_of( "p2sr_restart" );
+		return get< game_options::GameOptionsScreen >( ).model( ).key_labels_of( "p2sr_restart" );
 	}
 
 	// -- how they stand --

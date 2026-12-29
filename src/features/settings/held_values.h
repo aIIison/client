@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "config.h"
 #include "player_cvar.h"
 
@@ -27,7 +28,7 @@ namespace p2sr::settings {
 	// the one place that knows the player's own value of what an armed snap or a custom action sets only for a
 	// while, whoever came first and whoever lets go first. a value nobody here set is the player's: it stays, and
 	// nothing goes back. game thread only.
-	class HeldValues {
+	class HeldValues : public SelfAdding< HeldValues, Component > {
 	public:
 		// who holds a value: a custom action by its id, which starts at 1, or the armed snap.
 		using holder_t = std::uint32_t;
@@ -36,9 +37,13 @@ namespace p2sr::settings {
 		// what is held as the game ends, for the next start: a crash, or a quit whose commands never run.
 		static constexpr const char* record_setting{ "held_values" };
 
+		HeldValues( );
+
+		void install( ) override;
+
 		// false when the config refused the record's setting.
 		bool install( Config& config, const held_sources_t& sources );
-		void remove( );
+		void remove( ) override;
 
 		// who sets what, and its value before.
 		struct change_t {
@@ -86,6 +91,10 @@ namespace p2sr::settings {
 		void end_rows( );
 
 	private:
+		// how the client reads and sets one (held_values_client.cpp).
+		bool read_held( held_kind_t kind, const char* name, std::string& text );
+		bool send_held( held_kind_t kind, const char* name, const char* text, bool locks );
+
 		struct layer_t {
 			holder_t    m_holder;
 			std::string m_text;

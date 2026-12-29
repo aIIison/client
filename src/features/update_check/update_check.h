@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "config.h"
 #include "http.h"
 #include "semver.h"
@@ -236,7 +237,7 @@ namespace p2sr::update_check {
 	// the client's side: the "update_check" setting and its two companions. install queues the check once on a worker;
 	// a frame listener, which exists only while it runs, takes its answer. a development build reads the offers
 	// instead, for the Updates heading's button. game thread, except where it says otherwise.
-	class UpdateCheck {
+	class UpdateCheck : public SelfAdding< UpdateCheck, Component > {
 	public:
 		static constexpr const char* section{ settings::updates_section };
 		static constexpr const char* setting_name{ "update_check" };
@@ -271,17 +272,18 @@ namespace p2sr::update_check {
 			void ( *m_log )( void* context, const char* line );
 		};
 
-		UpdateCheck( ) = default;
-		~UpdateCheck( );
-		UpdateCheck( const UpdateCheck& )            = delete;
-		UpdateCheck& operator=( const UpdateCheck& ) = delete;
+		UpdateCheck( );
+		~UpdateCheck( ) override;
+
+		void        install( ) override;
+		std::string status( ) const override;
 
 		// adds the setting and, when it is on and this is a release, queues the check. false when the setting
 		// can't be added or the worker won't take the check; the About line then says the check is off.
 		bool install( const sources_t& sources );
 
-		// remove after the leaderboard, whose worker may still run the check.
-		void remove( );
+		// the leaderboard's worker, which may still run the check, stops before it.
+		void remove( ) override;
 
 		// the last answer; valid once done( ).
 		bool done( ) const noexcept {

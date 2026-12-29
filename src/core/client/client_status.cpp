@@ -1,19 +1,16 @@
 #include "client.h"
 
-#include "board_submit/board_submit.h"
 #include "callback.h"
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "latency/low_latency.h"
 #include "latency/mouse_reads.h"
-#include "leaderboard.h"
 #include "performance_switch.h"
 #include "run/timer.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "text.h"
-#include "ui_backend.h"
 #include "version.h"
 #include "vulkan_layer.h"
 
@@ -189,25 +186,6 @@ namespace p2sr {
 			output.line( "[p2sr]   menu cursor: %s", cursor );
 		}
 
-		void print_update_and_boards( const Client& client, const output_t& output ) {
-			// whether a newer release is out; a release that can't be read is only noted.
-			const update_check::UpdateCheck&    check   = client.settings( ).m_update_check;
-			const update_check::check_result_t& release = check.result( );
-			const bool                          noted   = !release.m_problem.empty( );
-
-			const std::string state = check.enabled( ) && !check.done( )
-			                              ? "checking"
-			                              : update_check::UpdateCheck::about_line( release, check.enabled( ) );
-
-			output.line( "[p2sr]   update check: %s%s%s%s", state.c_str( ), noted ? " (" : "",
-			             release.m_problem.c_str( ), noted ? ")" : "" );
-
-			// the account on the boards, without anything of its key.
-			const board_submit::BoardSubmit& submit = client.get< board_submit::BoardSubmit >( );
-			output.line( "[p2sr]   board submit: %s, %s, %u waiting", submit.enabled( ) ? "on" : "off", submit.row( ).state_text( ),
-			             static_cast< unsigned >( submit.waiting_runs( ) ) );
-		}
-
 		// -- the picture, the mouse and the sound --
 
 		void print_display( const Client& client, const output_t& output ) {
@@ -298,27 +276,6 @@ namespace p2sr {
 			    reads, static_cast< unsigned long long >( mouse.map_read( ) ) );
 		}
 
-		// the menus' sounds go through the engine's sound system once the bridge found it, in the pause menu too.
-		const char* menu_sounds_state( const UiSounds& sounds, const EngineBridge& engine ) {
-			if( !sounds.enabled( ) )
-				return "off";
-
-			if( !engine.ui_sound_available( ) )
-				return "on, but the engine's sound interface (IEngineSoundClient003) wasn't found";
-
-			return engine.ui_sound_plays_paused( ) ? "on" : "on, but held while the game is paused";
-		}
-
-		void print_sounds_and_engine( const Client& client, const output_t& output ) {
-			const EngineBridge& engine = client.game( ).m_engine;
-			const UiSounds&     sounds = UiBackend::instance( ).sounds( );
-
-			output.line( "[p2sr]   menu sounds: %s, volume %.0f%%", menu_sounds_state( sounds, engine ),
-			             sounds.volume( ) * 100.0f );
-
-			engine.print_status( output.m_print, output.m_context );
-		}
-
 		// -- what went wrong --
 
 		void print_issues( const Client& client, const output_t& output ) {
@@ -400,12 +357,11 @@ namespace p2sr {
 		print_attempts( *this, m_store, output );
 		print_plugins( *this, output );
 		print_fullgame_and_screens( *this, output );
-		print_update_and_boards( *this, output );
 		print_display( *this, output );
 		print_present( *this, output );
 		print_low_latency( *this, output );
 		print_count_divider( *this, output );
-		print_sounds_and_engine( *this, output );
+		game( ).m_engine.print_status( print, context );
 
 		print_issues( *this, output );
 	}
