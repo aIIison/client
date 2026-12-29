@@ -123,9 +123,9 @@ namespace p2sr {
 			m_file_listener.m_ready( m_file_listener.m_context );
 	}
 
-	void DemoRecorderData::closing( bool continues ) {
+	void DemoRecorderData::closing( bool level_over ) {
 		if( m_recording.m_takes_data && m_file_listener.m_closing )
-			m_file_listener.m_closing( m_file_listener.m_context, continues );
+			m_file_listener.m_closing( m_file_listener.m_context, level_over );
 	}
 
 	void DemoRecorderData::stopped( ) {

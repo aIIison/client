@@ -70,11 +70,11 @@ namespace p2sr::tests {
 			}
 
 			// the file closes, and nothing takes data until the next one opens.
-			stamp::report_t close( bool goes_on ) {
+			stamp::report_t close( bool continues ) {
 				const std::string path = m_folder.file( "demo.dem" );
 				stamp::report_t   report;
 
-				m_sink.close( path, goes_on );
+				m_sink.close( path, continues );
 				m_sink.m_takes = false;
 				m_stamps.flush_hashes( );
 				m_valid = stamp::read_file( path, report ) && stamp::valid( report ) && m_valid;
@@ -199,7 +199,7 @@ namespace p2sr::tests {
 			const bool histories = history_is( "first", first, stamp::history_t::complete ) &&
 			                       history_is( "second", second, stamp::history_t::complete ) &&
 			                       demos::history_text( first ) ==
-			                           std::string{ "complete, the recording goes on in its next demo" };
+			                           std::string{ "complete until the level was over" };
 
 			// the variable is at its default again when the file starts, which lists it no more.
 			const bool now = !stamp::find( second, stamp::message_variable, "probe" ) &&
@@ -314,7 +314,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a recording that stops in a load has no file for what came after its last one: that one says it goes on.
+		// a recording that stops in a load has no file for what came after its last one: that one says its level was over.
 		bool test_stop_in_a_load( ) {
 			Recording run;
 			run.open( );
@@ -328,8 +328,8 @@ namespace p2sr::tests {
 			run.open( );
 			const stamp::report_t next = run.close( false );
 
-			return run.valid( ) && stamp::find( last, stamp::message_end )->m_value == "goes on" &&
-			       demos::history_text( next ) == std::string{ "complete, the recording stopped here" } &&
+			return run.valid( ) && stamp::find( last, stamp::message_end )->m_value == "level over" &&
+			       demos::history_text( next ) == std::string{ "complete until the recording stopped" } &&
 			       same( "the next", entries_of( next, stamp::message_feature, "pb_ghost" ), { "2: 1 active allowed" } );
 		}
 

@@ -39,9 +39,8 @@ namespace p2sr::demos {
 			void ( *m_ready )( void* context ){ };
 			void ( *m_closed )( void* context, const char* path, bool continues ){ };
 
-			// the file takes its last messages now: its level ends and the recording goes on into another file, or it
-			// stops.
-			void ( *m_closing )( void* context, bool continues ){ };
+			// the file takes its last messages now: its level is over, or the recording stops in it.
+			void ( *m_closing )( void* context, bool level_over ){ };
 
 			// a savestate load took the file back to an earlier tick: what was written after it is gone.
 			void ( *m_rewound )( void* context ){ };
@@ -279,7 +278,7 @@ namespace p2sr::demos {
 
 		// a demo file from its start to its end.
 		void file_ready( );
-		void file_closing( bool continues );
+		void file_closing( bool level_over );
 		void file_rewound( );
 		void file_closed( const char* path, bool continues );
 		void recording_undone( );

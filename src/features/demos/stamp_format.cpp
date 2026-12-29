@@ -345,8 +345,8 @@ namespace p2sr::demos::stamp {
 		return out;
 	}
 
-	MessageWriter file_end( bool goes_on ) noexcept {
-		return text_message( message_end, goes_on ? "goes on" : "stopped" );
+	MessageWriter file_end( bool level_over ) noexcept {
+		return text_message( message_end, level_over ? "level over" : "stopped" );
 	}
 
 	MessageWriter run_save( const char* start, std::int32_t ticks, const char* file,

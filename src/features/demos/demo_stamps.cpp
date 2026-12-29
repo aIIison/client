@@ -296,7 +296,7 @@ namespace p2sr::demos {
 	}
 
 	// the file's last messages. one without the end says by that that some may be missing.
-	void DemoStamps::file_closing( bool continues ) {
+	void DemoStamps::file_closing( bool level_over ) {
 		// a stop during the load: the end it has stays.
 		if( !m_stamping || !m_sources.m_sink->ready( ) )
 			return;
@@ -313,7 +313,7 @@ namespace p2sr::demos {
 		m_files_written = true;
 
 		// what comes now is for the next file.
-		const stamp::MessageWriter end = stamp::file_end( continues );
+		const stamp::MessageWriter end = stamp::file_end( level_over );
 		m_ended                        = settle( ) && m_sources.m_sink->write( end.data( ), end.size( ) );
 	}
 

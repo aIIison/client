@@ -42,8 +42,8 @@ namespace p2sr::demos {
 			return "NOT CONFIRMED, no end message: an older client's demo, or its last messages are missing";
 		}
 
-		return report.m_entries.back( ).m_value == "stopped" ? "complete, the recording stopped here"
-		                                                     : "complete, the recording goes on in its next demo";
+		return report.m_entries.back( ).m_value == "stopped" ? "complete until the recording stopped"
+		                                                     : "complete until the level was over";
 	}
 
 	// -- what the client's messages add up to --

@@ -111,7 +111,7 @@ namespace p2sr::demos::stamp {
 
 		// moment_text( ): the next message is of that moment, from before the demo could take it.
 		message_held = 0x34,
-		// "stopped" or "goes on": the demo has every message up to here but the dropped ones, and none comes after.
+		// "level over" or "stopped": the demo has every message up to here but the dropped ones, and none comes after.
 		message_end = 0x35,
 		// more splits of the 0x0a or 0x12 just before, laid out the same.
 		message_splits_more = 0x36,
@@ -232,8 +232,8 @@ namespace p2sr::demos::stamp {
 	MessageWriter dropped( std::uint32_t count, const char* stream, const char* reason, const moment_t& first,
 	                       const moment_t& last ) noexcept;
 
-	// the file's last message. goes_on: the recording has a further file.
-	MessageWriter file_end( bool goes_on ) noexcept;
+	// the file's last message: its level is over (the recording may have a further file), or the recording stops in it.
+	MessageWriter file_end( bool level_over ) noexcept;
 
 	// a fullgame run's save start: the start's id ("vault", "container_ride"), the time it gives the run in
 	// ticks, the save's file name and its BLAKE3 (zeros when it couldn't be read).

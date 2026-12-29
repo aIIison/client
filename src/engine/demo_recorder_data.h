@@ -30,9 +30,9 @@ namespace p2sr {
 			// the recording, or its file for the next level, takes custom data from now on.
 			void ( *m_ready )( void* context ){ };
 
-			// the file still takes data, for the last time: its level ends (the recording goes on into the next level's
-			// file, unless it stops too), or the recording stops.
-			void ( *m_closing )( void* context, bool continues ){ };
+			// the file still takes data, for the last time: its level is over (whether the recording goes on into
+			// another isn't known yet), or the recording stops in it.
+			void ( *m_closing )( void* context, bool level_over ){ };
 
 			// the engine closed a file, and its own stop ran. path is the full one, borrowed for the call; continues
 			// when the recording goes on into the next level's file.
@@ -96,9 +96,9 @@ namespace p2sr {
 		void signon_state( int state, bool recording );
 		void stopped( );
 
-		// from the bridge as the level ends, after everyone heard of it (continues), and before the engine's own
+		// from the bridge as the level ends, after everyone heard of it (level_over), and before the engine's own
 		// StopRecording.
-		void closing( bool continues );
+		void closing( bool level_over );
 
 		// in place of signon_state, when the engine couldn't open the file at that full update: there is no recording.
 		void failed( );

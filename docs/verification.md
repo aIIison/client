@@ -390,7 +390,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x32` content HUD | u8 count (0: none), then each HUD element of a content mod that shows: its id, `<anchor> at <x> <y>` | at the start; each change (#1758) |
 | `0x33` content HUD, continued | u8 count, then elements: more of the list just before | when the list needs more than one message |
 | `0x34` held | a moment: `<yyyy-mm-dd hh:mm:ss.mmm> UTC, tick <n> of <map>`, the game's tick (only the time before any map) | before a message that waited: the next message is of that moment, not of the demo's tick (#2198) |
-| `0x35` end | `goes on` (the recording has a further file) or `stopped` | the client's last message in every file (#2198) |
+| `0x35` end | `level over` or `stopped` | the client's last message in every file (#2198) |
 | `0x36` more splits | SAR's 0x12 layout: more of the `0x0A` or `0x12` just before, whose list and total go on here | when the splits need more than one message (#2198) |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
@@ -432,9 +432,9 @@ the format: it is for the verifier to weigh, and never fails a demo.
   funnel row, are looked at once a frame: they only say what follows from the mode, the rows and the
   level. A variable changed on another thread than the game's shows at the next file's start.
 - *The end.* `0x35` goes in as the level ends, once everything has heard of it, or right before the
-  recording stops. What comes after it is the next file's. A recording that stops during the load
-  has no next file: its last one says `goes on`, so what happened in that load isn't known. Nobody
-  can play then.
+  recording stops. What comes after it is the next file's. A recording that ends with its level (the
+  game quits, or it is stopped during the load) has no next file: its last one says `level over`, and
+  what happened after that isn't known. Nobody can play then.
 - *The game's files* (`0x0C`) are read in the background. A demo that closes before they are says so
   (`unknown game file messages`, `not read yet`).
 - *A savestate load* (Practice mode) takes the open demo back to an earlier tick, and what was

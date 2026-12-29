@@ -72,9 +72,9 @@ namespace p2sr::demos {
 			m_demos.m_opened( m_demos.m_context );
 	}
 
-	void EngineDemoRecorder::file_closing( bool continues ) const {
+	void EngineDemoRecorder::file_closing( bool level_over ) const {
 		if( m_stamps.m_closing )
-			m_stamps.m_closing( m_stamps.m_context, continues );
+			m_stamps.m_closing( m_stamps.m_context, level_over );
 	}
 
 	void EngineDemoRecorder::file_rewound( ) const {
