@@ -12,7 +12,7 @@
 	     it has faded. The element is anchored at its bottom left, so it
 	     grows upwards as lines come. -->
 </head>
-<body class="hud" data-model="chat">
+<body class="hud chat-lines" data-model="chat">
 	<div class="chat-line feed-line" data-for="row : feed" data-class-faded="row.faded"><span class="chat-name" data-class-orange="row.player == 2" data-class-server="row.player == 0">{{ row.name_before }}</span><span>{{ row.before }}</span></div>
 </body>
 </rml>
