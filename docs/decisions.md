@@ -24,10 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
-### 2026-12-29 · maintainer · A feature is one file that adds itself
+### 2026-12-29 · maintainer · Features, HUD elements and screens are one file each and add themselves
 **Decision:** adding a feature must be as straightforward as possible. A feature adds itself, carries its own name, texts,
 limits and run rule, and says what it needs, from which the client works out the order. The central feature table goes.
-**Means:** issue 2206, after 2198. It starts with a trial of three features that the maintainer looks at. It reverses "not a
+HUD elements work the same way, and so does everything else that needs a row of install lines today.
+**Means:** issue 2206, after 2198. It starts with a trial of one of each kind that the maintainer looks at. It reverses "not a
 self-registering global" in `docs/style.md` and the frozen `core/feature_table.h`; both change with that work, not before.
 
 ### 2026-12-29 · maintainer · The moderators' approval requirements are worked on now
