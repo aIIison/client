@@ -189,7 +189,7 @@ namespace p2sr::practice {
 		const Config* config = m_sources.m_config;
 
 		report.state( "savestates", get< Savestates >( ).state_word( ) );
-		report.value( "ready", m_installed && !get< Savestates >( ).instant_problem( ) );
+		report.value( "ready", m_installed && game( ).instant_savestates( ) );
 		report.value( "guest_allowed", m_installed && config->toggle( m_guest_savestates_setting ) );
 		report.value( "asked_host", m_host_load_slot != 0 );
 
