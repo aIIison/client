@@ -52,9 +52,9 @@ namespace p2sr::recorded_partner {
 			if( track < static_cast< double >( link.m_made ) )
 				return false;
 
-			// a gate link's lag is the gate's age: one switched well before the
+			// a lag is the thing's age: a gate switched, or a cube dropped, well before the
 			// partner came near would hold it in the open.
-			return link.m_kind == link_kind_t::gate && link.m_lag > 0;
+			return link.m_lag > 0;
 		}
 
 		body_reason_t tie_reason( tie_kind_t kind ) noexcept {

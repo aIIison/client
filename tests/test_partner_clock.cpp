@@ -134,26 +134,36 @@ namespace p2sr::tests {
 			return stands && lagging && goes && after;
 		}
 
-		// a gate wait is watched from its p, and one whose check holds and is old
+		// a link with a lag is watched from its p, and one whose check holds and is old
 		// enough by the time the track gets there doesn't slow it.
 		bool test_clock_aging( ) {
-			// an open door watched since 610.
-			link_t door = link_at( link_kind_t::gate );
-			door.m_made = 610;
-			door.m_lag  = 40;
-			hold_rig_t rig( linked_run( { door } ) );
-			door_world( rig, 1 );
-			rig.m_replay.start( 1000 );
+			// a door open, and a cube out of its dropper, since 610.
+			link_t door   = link_at( link_kind_t::gate );
+			link_t cube   = link_at( link_kind_t::object );
+			bool   passed = true;
+			copy_text( cube.m_target, sizeof( cube.m_target ), "cube" );
 
-			// it is old enough and never waited for.
-			const bool on = on_time( rig, 1000, 1060 ) && rig.m_replay.link_states( )[ 0 ].m_free &&
-			                rig.m_replay.waited( ) == 0;
+			for( link_t link : { door, cube } ) {
+				link.m_made = 610;
+				link.m_lag  = 40;
+				hold_rig_t rig( linked_run( { link } ) );
+				door_world( rig, 1 );
+				rig.m_entities[ 6 ].m_class = "prop_weighted_cube";
+				rig.m_entities[ 6 ].m_name  = "cube";
+				rig.m_replay.start( 1000 );
 
-			if( !on )
-				std::printf( "    clock aging: %.2f since %d\n", rig.m_replay.track( ),
-				             rig.m_replay.link_states( )[ 0 ].m_since );
+				// it is old enough and never waited for.
+				const bool on = on_time( rig, 1000, 1060 ) && rig.m_replay.link_states( )[ 0 ].m_free &&
+				                rig.m_replay.waited( ) == 0;
 
-			return on;
+				if( !on )
+					std::printf( "    clock aging, %s: %.2f since %d\n", recorded_partner::link_kind_name( link.m_kind ),
+					             rig.m_replay.track( ), rig.m_replay.link_states( )[ 0 ].m_since );
+
+				passed = passed && on;
+			}
+
+			return passed;
 		}
 
 		// a walk with a jump at 650, in the air to 679, its shot at 655.
