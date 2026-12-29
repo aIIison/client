@@ -105,6 +105,7 @@ namespace p2sr::recorded_partner {
 
 		bool         m_on_runner{ };         // a floor: the runner
 		bool         m_landing{ };           // a moving part's: the flight lands on it
+		bool         m_dropped{ };           // a moving part's: it opened under it
 		std::int32_t m_trusted_until{ -1 };  // a trusted one: the tick the runner had made it
 
 		// a trip's; -1 not known.
@@ -153,6 +154,8 @@ namespace p2sr::recorded_partner {
 	inline bool on_floor( const replay_demo_t& demo, std::int32_t tick ) noexcept {
 		return on_ground_at( demo, tick ) && !rests_at( demo, tick );
 	}
+	// its path goes through a portal on the step to a tick.
+	bool trips_on( const replay_demo_t& demo, std::int32_t tick ) noexcept;
 	// the last tick of its track.
 	std::int32_t last_tick( const replay_demo_t& demo ) noexcept;
 

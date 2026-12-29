@@ -40,7 +40,7 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t stand_ticks{ 300 };
 
 	// the tick of a run a player who came back from a death at a place goes on from: the first one it stood near there,
-	// else its first.
+	// else the one it stood nearest to under that.
 	std::int32_t tick_near( const replay_demo_t& demo, const vector_t& place ) noexcept;
 
 	// the tick its run respawned at, when that died too where ours died at a tick; -1 when it didn't.

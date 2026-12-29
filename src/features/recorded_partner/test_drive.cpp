@@ -5,8 +5,10 @@
 #include "runner_way.h"
 #include "server/entities.h"
 
+#include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <limits>
 #include <system_error>
 
 // how the test mode drives a player: a drive reads its demo, starts with the next level of its map and
@@ -365,13 +367,26 @@ namespace p2sr::recorded_partner {
 	// -- a player who misses, or died --
 
 	std::int32_t tick_near( const replay_demo_t& demo, const vector_t& place ) noexcept {
+		std::int32_t nearest{ demo.m_run_start };
+		float        least{ ( std::numeric_limits< float >::max )( ) };
+
 		for( const demos::demo_moment_t& moment : demo.m_moments ) {
-			if( moment.m_tick >= demo.m_run_start && on_floor( demo, moment.m_tick ) &&
-			    apart( moment.m_position, place ) <= ready_reach )
+			if( moment.m_tick < demo.m_run_start || !on_floor( demo, moment.m_tick ) )
+				continue;
+
+			if( apart( moment.m_position, place ) <= ready_reach )
 				return moment.m_tick;
+
+			// a respawn is a tube over the floor.
+			const float across = std::hypot( moment.m_position.m_x - place.m_x, moment.m_position.m_y - place.m_y );
+
+			if( across < least ) {
+				least   = across;
+				nearest = moment.m_tick;
+			}
 		}
 
-		return demo.m_run_start;
+		return nearest;
 	}
 
 	std::int32_t run_respawn( const replay_demo_t& demo, std::int32_t died_at ) noexcept {

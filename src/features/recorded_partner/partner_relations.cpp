@@ -290,18 +290,22 @@ namespace p2sr::recorded_partner {
 	}
 
 	namespace {
-		// the runner stands near where the run's was from its landing after a tie's
-		// touch on, and nowhere near where it was before.
+		// the runner stands near where the run's was from its landing after a tie's touch on, and nowhere near where it was
+		// before. a sync is only about the way there, so for that it is from the touch on.
 		bool did_without( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner ) noexcept {
 			if( tie.m_landing < 0 || !runner.m_grounded )
 				return false;
+
+			const bool         sync  = tie.m_kind == tie_kind_t::sync;
+			const std::int32_t after = sync ? tie.m_touch.m_first : tie.m_landing;
+			const std::int32_t until = sync ? tie.m_touch.m_first - 1 : tie.m_touch.m_last;
 
 			const std::vector< demos::track_moment_t >& moments = demo.m_runner_moments;
 			const std::int32_t                          first   = moments.front( ).m_tick;
 			const std::int32_t                          last    = moments.back( ).m_tick;
 
-			return was_near( moments, tie.m_landing, last, runner.m_position, ready_reach ) &&
-			       !was_near( moments, first, tie.m_touch.m_last, runner.m_position, ready_reach );
+			return was_near( moments, after, last, runner.m_position, ready_reach ) &&
+			       !was_near( moments, first, until, runner.m_position, ready_reach );
 		}
 
 		// the runner is off on a sync's flight, not in a hop before it that comes by there.

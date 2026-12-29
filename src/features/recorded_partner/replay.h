@@ -430,6 +430,7 @@ namespace p2sr::recorded_partner {
 
 		std::int32_t try_target( );  // the run's tick a try goes back to
 		std::int32_t find_target( std::int32_t goal, std::int32_t wanted );
+		std::int32_t find_target( std::int32_t goal, std::int32_t wanted, std::int32_t first );
 		std::int32_t floor_before( std::int32_t wanted, std::int32_t first, const body_world_t& world ) const;
 		std::int32_t own_pair_made( std::int32_t from, std::int32_t goal );
 		std::int32_t kept_pair_made( std::int32_t from );

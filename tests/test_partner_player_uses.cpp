@@ -733,6 +733,19 @@ namespace p2sr::tests {
 			       expect( rig.went( ) == 1 && rig.m_ends == 1 && !rig.m_failed, "it doesn't end after that" );
 		}
 
+		// its own death in between doesn't keep it from going back for what they need.
+		bool test_past_own_death( ) {
+			replay_demo_t demo = try_run( touch_of( thing_kind_t::portals ), false );
+			demo.m_deaths      = { 850 };
+			try_rig_t rig( demo );
+			rig.play_until( on_run( 950 ) );
+			rig.m_replay.respawned( 1 );
+			rig.play_to( way_phase_t::fades_out, 400 );
+			const std::int32_t target = rig.m_replay.way_back( ).m_target;
+
+			return expect( target > 600 && target < second_up, "past its own death it doesn't go back" );
+		}
+
 		partner_outcome_t shot_at( std::int32_t tick, std::int32_t number, const vector_t& at ) {
 			partner_outcome_t made = outcome( tick, outcome_kind_t::portal, number == 1 ? "one" : "two", -1, at );
 			made.m_portal          = number;
@@ -900,6 +913,32 @@ namespace p2sr::tests {
 			demo.m_held.push_back( held );
 
 			return demo;
+		}
+
+		// it left from the middle of a carry, and stands at a door that is shut now: once they are done with the pair it goes
+		// on to its pickup, not to where it left.
+		bool test_got_on_carry( ) {
+			replay_demo_t demo = carrying_run( );
+			demo.m_links       = { link_at( link_kind_t::gate, 640 ) };
+			demo.m_ties        = { };
+
+			try_rig_t rig( demo );
+			give_cube( rig );
+			rig.m_value = 1;
+			rig.m_replay.hold( 850, 5000 );
+			rig.play_until( on_run( 900 ) );
+			rig.m_value = 0;
+			rig.m_replay.respawned( 1 );
+			rig.play_to( way_phase_t::fades_out, 400 );
+			rig.set( 1, "m_hAttachedObject", -1 );
+			rig.m_entities[ 33 ].m_position = { 230.0f, 0.0f, 0.0f };
+			rig.play( 2000 );
+			const bool waits = rig.went( ) == 1 && rig.m_replay.track( ) == 640.0;
+			rig.at( { 1500.0f, 1000.0f, 0.0f } );
+			rig.play_to( way_phase_t::fades_out, 200 );
+
+			return expect( waits, "it doesn't stand at the door after leaving its carry" ) &&
+			       expect_number( rig.m_replay.way_back( ).m_target, 830 - 6 - 1, "with a cube to pick up again it goes on to" );
 		}
 
 		// saved as it leaves the middle of a carry, and loaded as they don't need it any more: the cube lies there.
@@ -1361,6 +1400,8 @@ namespace p2sr::tests {
 		    { "partner player uses waits in the air", test_waits_in_air },
 		    { "partner player uses flies by", test_flies_by },
 		    { "partner player uses got on", test_got_on },
+		    { "partner player uses got on, carry", test_got_on_carry },
+		    { "partner player uses past own death", test_past_own_death },
 		    { "partner player uses late again", test_late_again },
 		    { "partner player uses late for lasting", test_late_for_lasting },
 		    { "partner player uses places lost", test_places_lost },

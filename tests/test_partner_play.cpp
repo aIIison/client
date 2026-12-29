@@ -345,6 +345,12 @@ namespace p2sr::tests {
 			play.m_run.m_demo.m_ties.push_back( play.tie( ) );
 			play.m_run.m_demo.m_ties.back( ).m_touch.m_first = play.tie( ).m_landing + 1;
 
+			// thrown somewhere by the partner's portal, they are past the way there, wherever the run's landed.
+			play_t thrown( catch_run( ) );
+
+			if( !thrown.holds( 31, elsewhere, true ) || thrown.holds( 31, { 2030.0f, 0.0f, 0.0f }, true ) )
+				return false;
+
 			// where the run's went before it too, nowhere, or in the air: not yet.
 			return play.holds( 99, { 800.0f, 0.0f, 0.0f }, true ) && play.holds( 99, elsewhere, true ) &&
 			       play.holds( 99, { 2100.0f, 0.0f, 0.0f }, false ) &&

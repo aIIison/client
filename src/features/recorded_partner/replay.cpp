@@ -680,8 +680,8 @@ namespace p2sr::recorded_partner {
 		return to;
 	}
 
-	// standing, it looks where the run looked there, or at the other player
-	// when they come near, turning slowly.
+	// standing, it looks where the run looked there, or at the other player when they come near, turning slowly. what
+	// it carries turns with its view, off the button it holds down with it: then it goes on looking there.
 	void Replay::idle( bool standing, std::int32_t tick, const player_state_t& player ) {
 		// once it goes on, its view eases back to the run's.
 		if( !standing ) {
@@ -704,7 +704,10 @@ namespace p2sr::recorded_partner {
 			m_view.m_idle_easing = 0;
 		}
 
-		const bool     watching = m_watched.m_known && apart( m_watched.m_position, player.m_position ) <= idle_watch_reach;
+		const bool     carrying = std::any_of( m_demo.m_held.begin( ), m_demo.m_held.end( ),
+		                                       [ & ]( const partner_held_t& held ) { return carries( held, tick ); } );
+		const bool     watching = m_watched.m_known && !carrying &&
+		                      apart( m_watched.m_position, player.m_position ) <= idle_watch_reach;
 		const vector_t wanted   = watching ? facing( player.m_position, m_watched.m_position ) : m_view.m_idle_run;
 
 		m_view.m_idle_now = turned_toward( m_view.m_idle_now, wanted, idle_turn );

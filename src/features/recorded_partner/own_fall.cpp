@@ -377,8 +377,11 @@ namespace p2sr::recorded_partner {
 	// from a wanted tick back to one it can go on from up to the goal: with its own portals up, or still to shoot, also
 	// those it keeps for the runner.
 	std::int32_t Replay::find_target( std::int32_t goal, std::int32_t wanted ) {
+		return find_target( goal, wanted, first_floor( m_demo, goal ) );
+	}
+
+	std::int32_t Replay::find_target( std::int32_t goal, std::int32_t wanted, std::int32_t first ) {
 		const body_world_t world  = body_world( );
-		const std::int32_t first  = first_floor( m_demo, goal );
 		std::int32_t       target = floor_before( wanted, first, world );
 
 		// each of its portals moves it once at most.
@@ -396,9 +399,13 @@ namespace p2sr::recorded_partner {
 		return target;
 	}
 
-	// the last tick it can stand on in our game now, and not in the middle of a carry whose object it hasn't got.
+	// the last tick it can stand on in our game now, and not in the middle of a carry whose object it hasn't got, nor in
+	// a portal: where it only grazes the floor between two trips nothing holds it.
 	std::int32_t Replay::floor_before( std::int32_t wanted, std::int32_t first, const body_world_t& world ) const {
 		for( std::int32_t tick = wanted; tick > first; --tick ) {
+			if( trips_on( m_demo, tick ) || trips_on( m_demo, tick + 1 ) )
+				continue;
+
 			if( on_floor( m_demo, tick ) && !misses_object( tick ) && floor_there( m_demo, tick, world ) )
 				return tick;
 		}

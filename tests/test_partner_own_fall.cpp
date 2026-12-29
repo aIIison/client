@@ -494,7 +494,13 @@ namespace p2sr::tests {
 			left.m_floor = false;
 			left.play( released_on + 1, sets_off_on );
 
+			// where it jumps from, it only grazes the floor on its way out of a portal.
+			replay_demo_t portal = jump_run( );
+			portal.m_items.push_back( item_at( body_item_kind_t::trip, 650, 650 ) );
+			fall_rig_t grazes( portal );
+
 			return expect_tick( first_target( plain ), 650, "from its jump it goes back to" ) &&
+			       expect_tick( first_target( grazes ), 648, "from a jump out of a portal it goes back to" ) &&
 			       expect_tick( first_target( rides ), 640, "from a funnel it goes back to" ) &&
 			       expect( left.m_replay.way_back( ).m_target < 631, "it goes back onto a lift that left" );
 		}

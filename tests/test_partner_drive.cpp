@@ -907,12 +907,12 @@ namespace p2sr::tests {
 			const bool back = rig.track( ) == 540.0;
 			rig.play( stand_ticks + 20 );
 
-			// the first tick on the floor near there, not in the air.
+			// the first tick on the floor near there, not in the air; from a tube far over it the one nearest under that.
 			replay_demo_t demo = straight_run( );
 			demo.m_on_ground.assign( 700, true );
 			std::fill( demo.m_on_ground.begin( ), demo.m_on_ground.begin( ) + 610, false );
 			const bool near_it = tick_near( demo, { 0.0f, 0.0f, 0.0f } ) == 610 &&
-			                     tick_near( demo, { 0.0f, 9000.0f, 0.0f } ) == 600;
+			                     tick_near( demo, { 50.0f, 0.0f, 500.0f } ) == 650;
 
 			if( !( waits && back && near_it && rig.track( ) > 550.0 ) )
 				std::printf( "    drive dead: waits %d back %d near %d, track %.1f\n", waits, back, near_it, rig.track( ) );

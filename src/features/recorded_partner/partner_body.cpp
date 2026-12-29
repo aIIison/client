@@ -42,6 +42,12 @@ namespace p2sr::recorded_partner {
 		return on_ground_at( demo.m_rests, tick );
 	}
 
+	bool trips_on( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+		return std::any_of( demo.m_items.begin( ), demo.m_items.end( ), [ & ]( const body_item_t& item ) {
+			return item.m_kind == body_item_kind_t::trip && item.m_tick == tick;
+		} );
+	}
+
 	std::int32_t last_tick( const replay_demo_t& demo ) noexcept {
 		return static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1;
 	}
@@ -221,8 +227,8 @@ namespace p2sr::recorded_partner {
 			if( as_in_run( state, item.m_state_age, world ) )
 				return true;
 
-			// one it lands on must have come.
-			if( state.m_kind == demos::gate_kind_t::mover && item.m_landing )
+			// one it lands on must have come, and one that held it up must have opened.
+			if( state.m_kind == demos::gate_kind_t::mover && ( item.m_landing || item.m_dropped ) )
 				return false;
 
 			// or not in its way on any step of the flight in_way asks about it: also after its middle, up to the landing

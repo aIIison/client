@@ -339,6 +339,19 @@ namespace p2sr::recorded_partner {
 			bool m_y;
 		};
 
+		// on the step to a tick it falls straight down from where it stood.
+		bool falls_straight( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+			std::int32_t stood = tick;
+
+			while( stood > 0 && !on_ground_at( demo, stood ) )
+				--stood;
+
+			const vector_t from = place_at( demo, stood );
+			const vector_t to   = place_at( demo, tick );
+
+			return to.m_z < from.m_z && std::fabs( to.m_x - from.m_x ) <= 1.0f && std::fabs( to.m_y - from.m_y ) <= 1.0f;
+		}
+
 		// the partner's middle was within a gate's on one of the axes its step passes it on.
 		bool inside( const replay_demo_t& demo, std::int32_t tick, const demos::gate_t& gate,
 		             const passed_t& passed ) noexcept {
@@ -413,7 +426,7 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the doors and moving parts the partner went past: on a step near one (meets) it passes its middle, along
-		// either axis. which of its states let it through only this says: a gate's m_open and m_close take turns with
+		// either axis, or down through a floor that opened under it (the old lifts' at a level's end). which of its states let it through only this says: a gate's m_open and m_close take turns with
 		// the changes, so an airlock door first seen as it is shut counts as open until it opens.
 		void gate_items( const replay_demo_t& demo, std::int32_t last, std::vector< body_item_t >& out ) {
 			for( const demos::gate_t& gate : demo.m_gates ) {
@@ -441,7 +454,10 @@ namespace p2sr::recorded_partner {
 					passed.m_x = ( from.m_position.m_x < middle.m_x ) != ( to.m_position.m_x < middle.m_x );
 					passed.m_y = ( from.m_position.m_y < middle.m_y ) != ( to.m_position.m_y < middle.m_y );
 
-					if( !passed.m_x && !passed.m_y )
+					const bool dropped = gate.m_kind == demos::gate_kind_t::mover && from.m_position.m_z >= middle.m_z &&
+					                     to.m_position.m_z < middle.m_z && falls_straight( demo, tick );
+
+					if( !passed.m_x && !passed.m_y && !dropped )
 						continue;
 
 					if( from.m_portal || !meets( around, to.m_position ) )
@@ -449,6 +465,7 @@ namespace p2sr::recorded_partner {
 
 					body_item_t item  = make_item( body_item_kind_t::gate, tick, tick );
 					item.m_gates[ 0 ] = index_of( demo, gate );
+					item.m_dropped    = dropped;
 					find_state( demo, gate, passed, item );
 
 					if( item.m_state >= 0 )

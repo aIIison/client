@@ -968,7 +968,7 @@ namespace p2sr::tests {
 
 		// ---- the silent stretch ------------------------------------------------------
 
-		// what it said isn't said again; what is still to come is, and its death takes no portal down twice.
+		// what it said isn't said again; what is still to come is. its death takes down what stands then, a second time too.
 		bool test_silent_stretch( ) {
 			replay_demo_t demo = shot_run( );
 			demo.m_deaths      = { 640 };
@@ -981,7 +981,7 @@ namespace p2sr::tests {
 			const std::size_t closed = rig.done_since( 0 );
 			rig.m_replay.go_back( 620 );
 			rig.play( 1051, 1099, 0 );
-			const bool silent = rig.pings( ) == 1 && rig.done_since( 0 ) == closed;
+			const bool silent = rig.pings( ) == 1 && rig.done_since( 0 ) == closed + 2;
 
 			// one it went back before is still to come.
 			back_rig_t early( walking_run( ) );
@@ -991,7 +991,7 @@ namespace p2sr::tests {
 			early.play( 1026, 1060, 0 );
 
 			return expect( first, "nothing is said or closed the first time" ) &&
-			       expect( silent, "it is said or closed again" ) &&
+			       expect( silent, "it is said again, or its portals stay up" ) &&
 			       expect( early.pings( ) == 1, "what is still to come isn't said" );
 		}
 

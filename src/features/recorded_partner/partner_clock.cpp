@@ -19,13 +19,6 @@ namespace p2sr::recorded_partner {
 		// a block tick this little behind the track still counts as at it.
 		constexpr double same_tick{ 1e-6 };
 
-		// the partner's path goes through a portal on the step to a tick.
-		bool trips_on( const replay_demo_t& demo, std::int32_t tick ) noexcept {
-			return std::any_of( demo.m_items.begin( ), demo.m_items.end( ), [ & ]( const body_item_t& item ) {
-				return item.m_kind == body_item_kind_t::trip && item.m_tick == tick;
-			} );
-		}
-
 		// an event is kept once seen; a state is read again each tick.
 		bool kept( const link_t& link ) noexcept {
 			// a gel link's source having run, and the runner's portal before a sprayer
