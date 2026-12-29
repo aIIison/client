@@ -389,7 +389,8 @@ Added by task 2.10 (#24) next to `os/os.h`, which stays unchanged. In namespace 
   `ETag` and `Last-Modified`, and a short error text. Only a 2xx body reaches the sink.
 - `http_post( http_post_t )` (contract #939, approved 2026-12-09) performs one POST the same way. `m_request` gives the
   URL, `User-Agent`, timeout, sink, progress and cancel; its conditional headers aren't sent. `m_content_type` is the
-  `Content-Type` header, `m_body` and `m_body_size` the body, borrowed for the call.
+  `Content-Type` header, `m_body` and `m_body_size` the body, borrowed for the call. It never follows a redirect (#2189):
+  a 3xx is an `http_error` with its code, so a secret in the body reaches no other address.
 - `http_status_name( )` for logs.
 
 Asynchronous use (a queue, a worker, caching) is portable code in the feature that needs it; see

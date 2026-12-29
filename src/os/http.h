@@ -66,7 +66,8 @@ namespace p2sr::os {
 		std::size_t    m_body_size;
 	};
 
-	// perform one POST and wait for it, as http_get does. the answer's body reaches the sink only for a 2xx.
+	// perform one POST and wait for it, as http_get does. the answer's body reaches the sink only for a 2xx. a redirect
+	// is an http_error with its code, never followed: the body may hold a secret that only this address may get.
 	http_response_t http_post( const http_post_t& post );
 
 	// the name of a status, for logs and p2sr_status.

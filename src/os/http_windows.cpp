@@ -390,6 +390,11 @@ namespace p2sr::os {
 			if( !pending )
 				return failure( request, response, "request", GetLastError( ) );
 
+			// a POST's body goes to this address only.
+			DWORD redirects{ WINHTTP_DISABLE_REDIRECTS };
+			if( post && !WinHttpSetOption( pending.get( ), WINHTTP_OPTION_DISABLE_FEATURE, &redirects, sizeof( redirects ) ) )
+				return failure( request, response, "redirects", GetLastError( ) );
+
 			if( !pending.send( headers, post ) )
 				return failure( request, response, "send", pending.error( ) );
 
