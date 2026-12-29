@@ -70,4 +70,13 @@ namespace p2sr::os {
 		problem = "no dialog could be shown: install zenity or kdialog";
 		return choice_t::unavailable;
 	}
+
+	void show_error( const char* title, const std::string& text ) {
+		const program_result_t zenity = run_desktop_program(
+		    { "zenity", "--error", std::string{ "--title=" } + title, "--text=" + escaped( text ), "--width=480" } );
+		if( zenity.m_ran )
+			return;
+
+		run_desktop_program( { "kdialog", "--title", title, "--error", text } );
+	}
 }

@@ -94,7 +94,9 @@ package the way a tester would.
      `scripts/lib/game_process.ps1` under `/tmp/p2sr-test` like the Windows one: a `gameinfo.txt`
      that mounts the install's folders by absolute path, its own `cfg/` and hard links to the
      workshop maps. The engine lowercases the paths it opens, so a `TMPDIR` with capitals is
-     refused.
+     refused. Without a graphics card (llvmpipe) a level runs at about 0.6 frames a second, in the
+     stock game too, and both get slower while it runs: wait with `p2sr_wait_seconds`, or for few
+     frames.
 3. Waits for `[p2sr] test PASS` or `[p2sr] test FAIL: ...` in `logs/test.log` of that user data
    folder, or for the game to exit.
 4. Closes the game it started (only that process), deletes its profile and, without `-KeepData`,

@@ -1,10 +1,13 @@
 #include "desktop_linux.h"
 
+#include "user_data.h"
+
 #include <fcntl.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
@@ -24,6 +27,12 @@ namespace p2sr::os {
 			return list;
 		}
 
+		// PATH from before the Steam Runtime put its folders in front.
+		std::string system_path( ) {
+			const std::string saved = environment_variable( "SYSTEM_PATH" );
+			return saved.empty( ) ? environment_variable( "PATH" ) : saved;
+		}
+
 		// everything until the other end closes.
 		std::string read_all( int file ) {
 			std::string text;
@@ -40,20 +49,36 @@ namespace p2sr::os {
 	}
 
 	std::vector< std::string > desktop_environment( ) {
-		const char*                system_path = std::getenv( "SYSTEM_LD_LIBRARY_PATH" );
-		std::vector< std::string > out;
+		const std::string          libraries = environment_variable( "SYSTEM_LD_LIBRARY_PATH" );
+		std::vector< std::string > out{ "PATH=" + system_path( ) };
+
+		if( !libraries.empty( ) )
+			out.push_back( "LD_LIBRARY_PATH=" + libraries );
 
 		for( char** entry = environ; entry && *entry; ++entry ) {
-			if( std::strncmp( *entry, "LD_PRELOAD=", 11 ) == 0 || std::strncmp( *entry, "LD_LIBRARY_PATH=", 16 ) == 0 )
-				continue;
-
-			out.emplace_back( *entry );
+			const bool replaced = std::strncmp( *entry, "PATH=", 5 ) == 0 || std::strncmp( *entry, "LD_PRELOAD=", 11 ) == 0 ||
+			                      std::strncmp( *entry, "LD_LIBRARY_PATH=", 16 ) == 0;
+			if( !replaced )
+				out.emplace_back( *entry );
 		}
 
-		if( system_path && system_path[ 0 ] )
-			out.emplace_back( std::string{ "LD_LIBRARY_PATH=" } + system_path );
-
 		return out;
+	}
+
+	std::string find_desktop_program( const std::string& name ) {
+		const std::string folders = system_path( );
+		std::size_t       from    = 0;
+
+		while( from < folders.size( ) ) {
+			const std::size_t end     = std::min( folders.find( ':', from ), folders.size( ) );
+			std::string       program = folders.substr( from, end - from ) + "/" + name;
+			if( access( program.c_str( ), X_OK ) == 0 )
+				return program;
+
+			from = end + 1;
+		}
+
+		return { };
 	}
 
 	program_result_t run_desktop_program( std::vector< std::string > arguments ) {
@@ -61,6 +86,10 @@ namespace p2sr::os {
 		std::vector< char* >       envp        = pointers( environment );
 		std::vector< char* >       argv        = pointers( arguments );
 		program_result_t           result;
+
+		const std::string program = find_desktop_program( arguments[ 0 ] );
+		if( program.empty( ) )
+			return result;
 
 		int output[ 2 ]{ };
 
@@ -74,7 +103,7 @@ namespace p2sr::os {
 		posix_spawn_file_actions_addopen( &actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0 );
 
 		pid_t     child{ };
-		const int spawned = posix_spawnp( &child, argv[ 0 ], &actions, nullptr, argv.data( ), envp.data( ) );
+		const int spawned = posix_spawn( &child, program.c_str( ), &actions, nullptr, argv.data( ), envp.data( ) );
 		posix_spawn_file_actions_destroy( &actions );
 
 		// only the child writes, so its end closes the pipe.

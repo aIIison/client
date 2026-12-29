@@ -312,6 +312,17 @@ launches.
   `usr/lib/i386-linux-gnu/libcurl.so.4`, so without one `p2sr` starts itself again through `run.sh` (`start_over_with_libcurl`),
   which takes 0.05 s. `run.sh` sets `STEAM_RUNTIME` to its folder; that ends it after one try. Steam's container takes
   that folder out of `LD_LIBRARY_PATH` again (`_v2-entry-point`).
+- **Requests at the same time** (#2013): the runtime's libcurl uses OpenSSL 1.0.1, which takes its locks from the program.
+  The client set none, so requests on two threads at once broke the state of its random numbers, and the game crashed in
+  its first second, in SHA-1 (`libcrypto.so.1.0.0+0x506e5`). `os/http_linux.cpp` sets them now (`lock_openssl`). Measured
+  with that file in a small program that starts eight requests at once: 80 of 300 starts crashed before, none after.
+- **Without Steam** (#2013) the game opens its window for 0.3 s and closes, with the reason only in its console log.
+  `steam_api` reads the number of Steam's process from `~/.steam/steam.pid`, and so does `p2sr` before the start
+  (`steam_was_closed`).
+- **The runtime's own programs** (#2013): `run.sh` also puts its `usr/bin` in front of `PATH` and keeps the old one in
+  `SYSTEM_PATH`. A zenity of GTK 2 is in there, which ends with 127 without the runtime's libraries, and a desktop
+  program doesn't get those. So `run_desktop_program` and `xdg_open` look their programs up in `SYSTEM_PATH`
+  (`find_desktop_program`).
 - **In the container:** the processes, the network, `/tmp`, `/dev/shm`, the home folder and the environment are the
   host's, `LD_PRELOAD` included. The file system view (mount namespace) is its own.
 - **A restart from the game** (`src/os/relaunch_linux.cpp`): the core starts `p2sr` again as a child of the game, so that

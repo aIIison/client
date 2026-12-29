@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · A start that fails says why on the screen, on Linux too
+**Decision:** a player who starts the client from the desktop sees why the game can't start, on both systems.
+**Means:** on Linux `p2sr` shows its reason in one dialog, zenity's or kdialog's, as well as in the log and the terminal.
+A Portal 2 that Steam has only for Proton gets a reason of its own, with what to change in Steam
+(`src/boot/main_linux.cpp`, `scripts/test_boot.sh`). [#2013](https://github.com/aIIison/client/issues/2013).
+
 ### 2026-12-29 · maintainer · Button sticks are possible in split screen practice
 **Decision:** a button stick is a trick of orange's in online coop, and split screen practice gets it too, so it can be
 practised alone. It is always on there, has no switch, and never works in Run mode.

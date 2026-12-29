@@ -27,11 +27,12 @@ param(
     [switch]$SinglePlayer,
     [int]$FpsMax = 0,
     # Where frame times come from. "presentmon" (Windows) times presents from
-    # outside the game and sees every target. "client" reads the client's own
-    # frame log (p2sr_trace, logs/frame_metrics.csv in its user data), which
-    # only client targets have. "auto" picks PresentMon when it is found, else
-    # the client log.
-    [ValidateSet('auto', 'presentmon', 'client')][string]$Capture = 'auto',
+    # outside the game and sees every target, and so does "mesa" (Linux), the
+    # overlay layer that comes with Mesa's Vulkan drivers. "client" reads the
+    # client's own frame log (p2sr_trace, logs/frame_metrics.csv in its user
+    # data), which only client targets have. "auto" picks mesa on Linux,
+    # PresentMon when it is found, else the client log.
+    [ValidateSet('auto', 'presentmon', 'mesa', 'client')][string]$Capture = 'auto',
     # PresentMon's console build; else $env:PRESENTMON, PresentMon on PATH,
     # or .tools/PresentMon.exe in this repository (docs/benchmarking.md).
     [string]$PresentMon = '',
@@ -65,12 +66,8 @@ $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib/netcon.ps1')
 
 if ($Preset -eq 'overhead') {
-    # every client UI element is hidden until something opens it, and nothing
-    # does in a map yet. Commands that hide UI which shows by default (the
-    # HUD, the menu shell) go here as those land, so the client variant keeps
-    # measuring the client with nothing on screen.
-    $hideUi = @()
-    $Variant = @('stock@stock=', ('client@client=' + ($hideUi -join ';')))
+    # in a map only the HUD shows by itself.
+    $Variant = @('stock@stock=', 'client@client=p2sr_feature hud 0')
 } elseif ($Preset -eq 'change') {
     $Variant = @('before@baseline=', 'after@client=')
 } elseif ($Preset -eq 'loads' -and -not $PSBoundParameters.ContainsKey('Variant')) {
@@ -186,14 +183,17 @@ if ($timeLoads) {
 
 # pick the capture and refuse the pairs that can't work.
 if ($Capture -eq 'auto') {
-    $Capture = if ($presentMonPath) { 'presentmon' } else { 'client' }
+    $Capture = if (-not $onWindows) { 'mesa' } elseif ($presentMonPath) { 'presentmon' } else { 'client' }
 }
 if ($Capture -eq 'presentmon' -and -not $presentMonPath) {
     if ($onWindows) { throw 'PresentMon was not found; see docs/benchmarking.md or pass -PresentMon.' }
-    throw 'PresentMon is Windows only; use -Capture client.'
+    throw 'PresentMon is Windows only; use -Capture mesa.'
+}
+if ($Capture -eq 'mesa' -and $onWindows) {
+    throw '-Capture mesa is Linux only; use -Capture presentmon.'
 }
 if ($Capture -eq 'client' -and 'stock' -in $targets) {
-    throw 'The stock game has no client frame-time log; a stock variant needs an outside capture (-Capture presentmon on Windows). See docs/benchmarking.md.'
+    throw 'The stock game has no client frame-time log; a stock variant needs an outside capture (-Capture presentmon on Windows, mesa on Linux). See docs/benchmarking.md.'
 }
 
 # every client that runs has to be built.
@@ -203,6 +203,15 @@ foreach ($target in @($targets | Where-Object { $_ -ne 'stock' })) {
             throw "$path is missing; run scripts/build.ps1 or pass -ClientDirectory / -BaselineClientDirectory."
         }
     }
+}
+
+# Mesa's overlay layer, showing nothing: a line in its file for every present,
+# with the microseconds since the one before.
+$mesaLog = Join-Path $output 'mesa-frames.txt'
+$gameEnvironment = @{}
+if ($Capture -eq 'mesa') {
+    $gameEnvironment.VK_INSTANCE_LAYERS = 'VK_LAYER_MESA_overlay'
+    $gameEnvironment.VK_LAYER_MESA_OVERLAY_CONFIG = "output_file=$mesaLog,fps_sampling_period=0,frame_timing=1,no_display=1"
 }
 
 # The net console accepts commands from the main menu, unlike RCON, which only
@@ -281,6 +290,16 @@ function Measure-ClientCapture([string]$Path) {
     }
     return Measure-Frames ([double[]]$frames.ToArray()) @() @() $Path
 }
+
+# the presents since the log had $Skip lines: "device, format, fps, frame_timing(us)".
+function Measure-MesaCapture([int]$Skip, [string]$Path) {
+    $rows = @(Get-Content -LiteralPath $mesaLog | Select-Object -Skip $Skip)
+    Set-Content -LiteralPath $Path -Value (@('device, format, fps, frame_timing(us)') + $rows)
+
+    $frames = [double[]]@($rows | ForEach-Object { [double]($_ -split ',')[3] / 1000.0 })
+    return Measure-Frames $frames @() @() $Path
+}
+
 function Get-Interval([double[]]$Values) {
     $count = $Values.Count
     $mean = ($Values | Measure-Object -Average).Average
@@ -339,7 +358,7 @@ function Start-Session([string]$Target) {
     # the log never holds the net console's password.
     $binary = if ($boot) { $boot } else { 'stock' }
     Write-BenchLog ("starting $Target`: $binary $($arguments -join ' ')").Replace($password, '<password>')
-    $script:game = Start-BackgroundGame -GameRoot $GameRoot -Boot $boot -ArgumentList $arguments -WaitSeconds $WaitForGameSeconds -OwnDesktop
+    $script:game = Start-BackgroundGame -GameRoot $GameRoot -Boot $boot -ArgumentList $arguments -WaitSeconds $WaitForGameSeconds -Environment $gameEnvironment -OwnDesktop
     $script:traceQpc = 0.0
     $script:gameTarget = $Target
     Connect-Netcon -Port $NetconPort -Password $password -Running { Test-BackgroundGameRunning $script:game }
@@ -410,9 +429,9 @@ function Start-Session([string]$Target) {
         throw "Map $Map did not load."
     }
 
-    # fps_max isn't saved to the game's config.
+    # neither is saved to the game's config. a window follows mat_vsync with the client only, so it is off for all.
     Write-BenchLog 'map loaded'
-    Invoke-Game @("fps_max $FpsMax") | Out-Null
+    Invoke-Game @("fps_max $FpsMax", 'mat_vsync 0') | Out-Null
     if ($Capture -eq 'client' -and -not (Test-GameCommand 'p2sr_trace')) {
         throw 'This client build has no p2sr_trace (the frame log of #69 and #72); use -Capture presentmon on Windows.'
     }
@@ -447,6 +466,14 @@ function Invoke-Capture($Entry, [int]$Round) {
             throw "PresentMon exited with $($recorder.ExitCode)"
         }
         $metrics = Measure-PresentMonCapture $path
+    } elseif ($Capture -eq 'mesa') {
+        if (-not (Test-Path -LiteralPath $mesaLog)) {
+            throw "Mesa's overlay layer isn't in the game: install its 32-bit build (docs/benchmarking.md) or use -Capture client."
+        }
+        $path = Join-Path $output "$name.csv"
+        $before = @(Get-Content -LiteralPath $mesaLog).Count
+        [Threading.Thread]::Sleep($Seconds * 1000)
+        $metrics = Measure-MesaCapture $before $path
     } else {
         $started = Invoke-Game @('p2sr_trace 1')
         if ($started -notmatch 'tracing frames') {
