@@ -198,6 +198,7 @@ namespace p2sr {
 		// the Demos screen deletes through Demos (removed above); a Delete after that just fails, since it needs
 		// Demos' worker.
 		demos( ).m_demos_screen.remove( );
+		menus( ).m_checklist.remove( );
 		menus( ).m_menu.remove( );
 		menus( ).m_player_card.remove( );
 

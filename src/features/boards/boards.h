@@ -112,6 +112,9 @@ namespace p2sr::boards {
 			return m_import;
 		}
 
+		// the player's data was imported, now or at an earlier start.
+		bool imported( ) const noexcept;
+
 		const char* profile( ) const noexcept {
 			return m_profile;
 		}

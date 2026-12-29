@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · A runner checklist at the first start
+**Decision:** a runner who comes from SAR gets a short checklist at the first start that they click through: their times
+on the boards, the SAR setup, LiveSplit's splits, their speedrun.com name, the HUD, and the boards' account once that can
+be linked. Every line can be skipped.
+**Means:** it replaces the card of 2026-12-16 ("The imports are offered once and live in one Settings section"); the
+imports' rows in Settings stay. It opens over the main menu once its parts are there, only once, and never by itself in
+a scripted test; who was shown the card isn't asked again. *Settings > Import* opens it again. A line gets a tick by
+itself when it is done, and the SAR line shows only when a setup is found
+(`src/features/menus/runner_checklist.h`, `src/core/client/menus_checklist.cpp`).
+[#2186](https://github.com/aIIison/client/issues/2186).
+
 ### 2026-12-29 · maintainer · A start that fails says why on the screen, on Linux too
 **Decision:** a player who starts the client from the desktop sees why the game can't start, on both systems.
 **Means:** on Linux `p2sr` shows its reason in one dialog, zenity's or kdialog's, as well as in the log and the terminal.

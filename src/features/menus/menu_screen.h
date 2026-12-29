@@ -54,23 +54,6 @@ namespace p2sr::menu {
 		void* m_context;
 	};
 
-	// the first start's import offer: a card on the main menu with the imports a player coming from SAR or LiveSplit
-	// may want, and Not now. Each import opens its own review, as Settings > Import does. A null import
-	// isn't offered.
-	struct import_offer_t {
-		bool m_sar{ };  // a SAR setup is in the game's cfg folder
-		void ( *m_import_sar )( void* context ){ };
-		void ( *m_import_livesplit )( void* context ){ };
-		void* m_context{ };
-	};
-
-	// the card's buttons.
-	enum class offer_answer_t : std::int32_t {
-		sar,
-		livesplit,
-		not_now
-	};
-
 	class MenuScreen {
 	public:
 		static constexpr const char* screen_id = "main_menu";
@@ -83,10 +66,6 @@ namespace p2sr::menu {
 		// the config setting that cycles the pictures behind the
 		// menu; off shows one still picture.
 		static constexpr const char* cycle_pictures_setting = "menu_cycle_pictures";
-
-		// the config setting that remembers the import offer was shown;
-		// state, so the '.' keeps it off the Settings screen.
-		static constexpr const char* import_offered_setting = "menu.import_offered";
 
 		struct sources_t {
 			Ui*            m_ui;
@@ -128,6 +107,11 @@ namespace p2sr::menu {
 			return m_open;
 		}
 
+		// it shows with all of its parts: the startup film is over.
+		bool ready( ) const noexcept {
+			return m_open && all_parts_there( );
+		}
+
 		// the startup film is over the menu: only its background is there, until the player falls through the film's portal
 		// into it. then its parts pop up one after another: arrive gives the seconds until all are there.
 		void  hold( );
@@ -140,8 +124,8 @@ namespace p2sr::menu {
 		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Up/Down move through the entries, Left/Right between them and the Continue card, Enter activates,
-		// Tab switches the mode, C opens the pre-run check, F1 opens the settings, Escape drops Quit's question, else
-		// the import offer. key is RmlUi's key identifier.
+		// Tab switches the mode, C opens the pre-run check, F1 opens the settings, Escape drops Quit's question. key is
+		// RmlUi's key identifier.
 		void key( std::int32_t key );
 
 		// Quit asks first: its second press quits.
@@ -168,21 +152,6 @@ namespace p2sr::menu {
 			return m_mode == 0 ? run_mode_t::run : run_mode_t::practice;
 		}
 
-		// the import offer. offered: it was shown on this config before. offer_imports shows the card once and
-		// remembers it; false when it was shown before or there is nothing to offer. A button (or Escape, for Not now)
-		// answers it and the card fades out.
-		bool import_offered( ) const noexcept;
-		bool offer_imports( const import_offer_t& offer );
-		void answer_offer( offer_answer_t answer );
-
-		bool offering( ) const noexcept {
-			return m_offer_shown;
-		}
-
-		const char* offer_text( ) const noexcept {
-			return m_offer_text;
-		}
-
 	private:
 		// install( )'s steps.
 		void add_settings( Config& config );
@@ -199,7 +168,6 @@ namespace p2sr::menu {
 		// what the buttons send.
 		void entry_pressed( std::int32_t entry );
 		void mode_pressed( std::int32_t mode );
-		void offer_pressed( const char* const* arguments, std::size_t count );
 
 		void map_loaded( const map_loaded_event_t& event );
 		void mode_changed( const mode_changed_event_t& event );
@@ -212,14 +180,12 @@ namespace p2sr::menu {
 		// set_enabled( ): read by the frame handler.
 		std::atomic_bool m_enabled{ true };
 
-		sources_t      m_sources{ };
-		ui_model_t     m_model{ invalid_model };
-		setting_id_t   m_last_chamber{ invalid_setting };
-		setting_id_t   m_cycle_pictures{ invalid_setting };
-		setting_id_t   m_import_offered{ invalid_setting };
-		import_offer_t m_offer{ };
-		bool           m_open{ };
-		bool           m_installed{ };
+		sources_t    m_sources{ };
+		ui_model_t   m_model{ invalid_model };
+		setting_id_t m_last_chamber{ invalid_setting };
+		setting_id_t m_cycle_pictures{ invalid_setting };
+		bool         m_open{ };
+		bool         m_installed{ };
 
 		// bound values.
 		menu_view_t     m_view{ };
@@ -230,10 +196,6 @@ namespace p2sr::menu {
 		std::uint32_t   m_store_revision{ };
 		bool            m_waiting{ };       // bound: Continue's times are on their way
 		bool            m_confirm_quit{ };  // bound: Quit asks "Quit the game?"
-		bool            m_offer_shown{ };   // bound: the import offer's card
-		bool            m_offer_sar{ };     // bound: it offers the SAR setup
-		bool            m_offer_livesplit{ };
-		char            m_offer_text[ 256 ]{ };
 		ChamberBackdrop m_backdrop;
 
 		// bound: how many of the parts are there after a startup film, or without_film.

@@ -335,107 +335,10 @@ namespace p2sr::tests {
 			return listed && gone && screen.arrive( ) == 0.0f;
 		}
 
-		// what the import offer's buttons asked for.
-		struct import_answers_t {
-			std::string m_log;
-
-			menu::import_offer_t offer( ) {
-				menu::import_offer_t out;
-				out.m_sar        = true;
-				out.m_context    = this;
-				out.m_import_sar = []( void* context ) {
-					static_cast< import_answers_t* >( context )->m_log += "sar ";
-				};
-
-				out.m_import_livesplit = []( void* context ) {
-					static_cast< import_answers_t* >( context )->m_log += "livesplit ";
-				};
-
-				return out;
-			}
-		};
-
-		// after answering: a fresh config is offered SAR, and remembers the answer.
-		bool import_offer_dismissed( menu::MenuScreen& screen, menu::MenuScreen::sources_t& sources,
-		                             import_answers_t& answers ) {
-			const menu::import_offer_t offer = answers.offer( );
-
-			// a fresh config: SAR is offered; Escape is Not now and imports nothing.
-			Config fresh;
-			sources.m_config = &fresh;
-
-			if( !screen.install( sources ) )
-				return false;
-
-			const bool with_sar = screen.offer_imports( offer ) &&
-			                      std::strstr( screen.offer_text( ), "SAR" ) != nullptr;
-
-			// after the startup film the offer comes last: Escape doesn't answer it unseen.
-			screen.hold( );
-			screen.key( 81 );
-			const bool unseen = screen.offering( );
-			screen.arrive( );
-
-			screen.key( 81 );
-			const bool dismissed = !screen.offering( ) && answers.m_log == "livesplit ";
-
-			// an answer after that does nothing.
-			screen.answer_offer( menu::offer_answer_t::sar );
-			const bool late = answers.m_log == "livesplit ";
-			screen.remove( );
-
-			// the next start remembers it (a later install, the same config).
-			if( !screen.install( sources ) )
-				return false;
-
-			const bool remembered = screen.import_offered( ) && !screen.offer_imports( offer );
-			screen.remove( );
-
-			return with_sar && unseen && dismissed && late && remembered;
-		}
-
-		bool test_menu_import_offer( ) {
-			Ui                         ui;
-			Config                     config;
-			Events                     events;
-			import_answers_t           answers;
-			const menu::import_offer_t offer = answers.offer( );
-
-			// a menu on a config that was never offered anything.
-			menu::MenuScreen            screen;
-			menu::MenuScreen::sources_t sources{ };
-			sources.m_ui     = &ui;
-			sources.m_config = &config;
-			sources.m_events = &events;
-
-			if( !screen.install( sources ) || screen.import_offered( ) || screen.offering( ) )
-				return false;
-
-			// nothing to offer: no card, and the next start asks again.
-			const bool nothing = !screen.offer_imports( { true, nullptr, nullptr, &answers } ) && !screen.offering( ) &&
-			                     !screen.import_offered( );
-
-			// no SAR setup found: only LiveSplit.
-			menu::import_offer_t without = offer;
-			without.m_sar                = false;
-			const bool livesplit_only    = screen.offer_imports( without ) && screen.offering( ) &&
-			                            screen.import_offered( ) &&
-			                            std::strstr( screen.offer_text( ), "SAR" ) == nullptr;
-
-			// once: it isn't offered again, even with a SAR setup.
-			const bool once = !screen.offer_imports( offer );
-			screen.answer_offer( menu::offer_answer_t::livesplit );
-			const bool answered = !screen.offering( ) && answers.m_log == "livesplit ";
-			screen.remove( );
-
-			return nothing && livesplit_only && once && answered && import_offer_dismissed( screen, sources, answers );
-		}
-
 		constexpr test_t tests[]{
 		    { "menu view", test_menu_view },
 		    { "menu screen", test_menu_screen },
 		    { "menu deleted run", test_menu_deleted_run },
-		    { "menu import offer", test_menu_import_offer },
 		};
 	}
 

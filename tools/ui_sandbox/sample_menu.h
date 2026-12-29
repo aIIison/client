@@ -3,6 +3,7 @@
 #include "config.h"
 #include "events.h"
 #include "menus/menu_screen.h"
+#include "menus/runner_checklist.h"
 #include "settings/settings_screen.h"
 #include "store.h"
 #include "ui.h"
@@ -20,9 +21,11 @@ namespace p2sr::sandbox {
 		SampleMenu& operator=( const SampleMenu& ) = delete;
 
 		// badge: the --badge state the tag shows; the mode switch keeps it.
-		// import_offer: the first start's, 1 with a SAR setup found, 2 without; 0 none.
-		bool start( const std::string& badge, menu::PlayerCard& player_card, GamePictures& pictures, bool invite = false,
-		            int import_offer = 0 );
+		bool start( const std::string& badge, menu::PlayerCard& player_card, GamePictures& pictures,
+		            bool invite = false );
+
+		// the runner checklist over it. state: "done" with every line ticked, "nosar" without a SAR setup.
+		bool open_checklist( const std::string& state );
 
 		// the game's frame while the menu shows, seconds after the last one:
 		// the pictures behind it move on.
@@ -37,17 +40,19 @@ namespace p2sr::sandbox {
 		void fill_store( );
 		void record_finish( const char* map, std::int32_t ticks, std::int64_t at );
 		bool install_menu( );
-		void offer_imports( bool sar );
 
 		// the menu's actions: Settings opens the settings screen, the mode switch fires mode_changed, the rest say
 		// what they would do.
-		bool        resume( const char* map );
-		bool        open( const char* screen );
-		void        set_mode( run_mode_t mode );
-		void        import_sar( );
-		void        import_livesplit( );
-		void        quit( );
-		static bool board_entry( void* context, const char* map, cm::board_entry_t& entry );
+		bool resume( const char* map );
+		bool open( const char* screen );
+		void set_mode( run_mode_t mode );
+		void quit( );
+
+		// the checklist's lines, and what they would do.
+		menu::checklist_state_t checklist_line( menu::checklist_step_t step ) const;
+		void                    press_line( menu::checklist_step_t step );
+		std::string             restart_keys( ) const;
+		static bool             board_entry( void* context, const char* map, cm::board_entry_t& entry );
 
 		Ui&                       m_ui;
 		Config&                   m_config;
@@ -57,6 +62,8 @@ namespace p2sr::sandbox {
 		coop_lobby::InviteCard    m_invite;
 		GamePictures*             m_pictures{ };
 		menu::MenuScreen          m_menu;
+		menu::RunnerChecklist     m_checklist;
+		std::string               m_checklist_state;
 		std::string               m_folder;
 		std::string               m_badge;
 		menu::PlayerCard*         m_player_card{ };

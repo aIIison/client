@@ -62,6 +62,7 @@ namespace p2sr::sandbox {
 	}
 
 	SampleMenu::~SampleMenu( ) {
+		m_checklist.remove( );
 		m_menu.remove( );
 		m_store.close( );
 
@@ -72,8 +73,8 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleMenu::start( const std::string& badge, menu::PlayerCard& player_card, GamePictures& pictures, bool invite,
-	                        int import_offer ) {
+	bool SampleMenu::start( const std::string& badge, menu::PlayerCard& player_card, GamePictures& pictures,
+	                        bool invite ) {
 		if( !open_store( ) )
 			return false;
 
@@ -95,9 +96,6 @@ namespace p2sr::sandbox {
 		m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
 		game_state_t at_menu{ };
 		m_events.dispatch( frame_event_t{ 1, 0.0f, &at_menu } );
-
-		if( import_offer )
-			offer_imports( import_offer == 1 );
 
 		return m_menu.showing( );
 	}
@@ -167,21 +165,53 @@ namespace p2sr::sandbox {
 		return m_menu.install( sources );
 	}
 
-	void SampleMenu::offer_imports( bool sar ) {
-		menu::import_offer_t offer;
-		offer.m_sar              = sar;
-		offer.m_context          = this;
-		offer.m_import_sar       = member_callback< &SampleMenu::import_sar >;
-		offer.m_import_livesplit = member_callback< &SampleMenu::import_livesplit >;
-		m_menu.offer_imports( offer );
+	// -- the runner checklist --
+
+	bool SampleMenu::open_checklist( const std::string& state ) {
+		m_checklist_state = state;
+
+		menu::RunnerChecklist::sources_t sources{ };
+		sources.m_ui           = &m_ui;
+		sources.m_config       = &m_config;
+		sources.m_events       = &m_events;
+		sources.m_state        = member_callback< &SampleMenu::checklist_line >;
+		sources.m_act          = member_callback< &SampleMenu::press_line >;
+		sources.m_restart_keys = member_callback< &SampleMenu::restart_keys >;
+		sources.m_context      = this;
+
+		return m_checklist.install( sources ) && m_checklist.open( );
 	}
 
-	void SampleMenu::import_sar( ) {
-		m_ui.toast( "The SAR setup import's review would open now", toast_t::success );
+	menu::checklist_state_t SampleMenu::checklist_line( menu::checklist_step_t step ) const {
+		const bool done = m_checklist_state == "done";
+
+		switch( step ) {
+		case menu::checklist_step_t::board_times:
+			return { true, done, false,
+			         done ? "61 PBs and 48 golds came over by themselves." : "On their way · 34 / 108 chambers" };
+		case menu::checklist_step_t::sar:
+			return { m_checklist_state != "nosar", done, false,
+			         done ? "Imported 2026-12-29"
+			              : "Found 41 key binds and 63 settings. You see everything before it is applied." };
+		case menu::checklist_step_t::livesplit:
+			return { true, done, false,
+			         done ? "Imported 2026-12-29" : "Your PBs, golds and every attempt, from your splits files." };
+		case menu::checklist_step_t::speedrun_name:
+			return { true, done, false,
+			         done ? "Inbounds · 1:03:27 · #81" : "Your full game times and places show on the main menu." };
+		case menu::checklist_step_t::hud:
+			return { true, done, false, "What you see while you play, and where. A SAR HUD doesn't come over." };
+		}
+
+		return { false };
 	}
 
-	void SampleMenu::import_livesplit( ) {
-		m_ui.toast( "The system's file picker would open now", toast_t::success );
+	void SampleMenu::press_line( menu::checklist_step_t ) {
+		m_ui.toast( "What this line does would open now", toast_t::success );
+	}
+
+	std::string SampleMenu::restart_keys( ) const {
+		return "R";
 	}
 
 	void SampleMenu::frame( float seconds ) {
