@@ -294,6 +294,15 @@ namespace p2sr::tests {
 			const bool same = detail.m_pb_source == cm::pb_source_t::both &&
 			                  text_is( detail.m_pb_note, "Set with the client, on the boards" ) &&
 			                  detail.m_history_count == 1 && text_is( detail.m_history[ 0 ].m_source, "Client" );
+
+			// the client's own says what became of it on the way to the boards.
+			cm::board_source_t submitting = source;
+			submitting.m_submitted        = []( void*, const char*, std::int32_t ) { return "submitted"; };
+			cm::build_detail( store.m_store, nullptr, false, 1, submitting, detail );
+			const bool submitted = text_is( detail.m_history[ 0 ].m_source, "Client, submitted" );
+			cm::build_detail( store.m_store, nullptr, false, 0, submitting, detail );
+			const bool boards_own = text_is( detail.m_history[ 0 ].m_source, "Board" );
+
 			cm::build_detail( store.m_store, nullptr, false, 2, source, detail );
 			const bool only = detail.m_pb_source == cm::pb_source_t::board && detail.m_has_pb &&
 			                  detail.m_history_count == 0;
@@ -301,7 +310,7 @@ namespace p2sr::tests {
 			const bool none = detail.m_pb_source == cm::pb_source_t::none && detail.m_pb_note[ 0 ] == '\0' &&
 			                  !detail.m_has_pb;
 
-			return table && sum && board_pb && same && only && none;
+			return table && sum && board_pb && same && submitted && boards_own && only && none;
 		}
 
 		// where the store's PB (the better of the local and board PB) comes

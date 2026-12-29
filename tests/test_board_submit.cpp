@@ -689,9 +689,9 @@ namespace p2sr::tests {
 			// the boards are away: the key is kept, and checked again when the player asks or at the next start.
 			rig.m_board.m_down   = true;
 			const bool unreached = !rig.link( ) && rig.m_submit.state( ) == link_state_t::unreached &&
-			                       same( rig.m_submit.row( ).label( 0 ), "Unlink" ) && same( rig.m_submit.row( ).label( 1 ), "Check again" ) &&
+			                       same( rig.m_submit.row( ).label( 0 ), "Check again" ) && same( rig.m_submit.row( ).label( 1 ), "Unlink" ) &&
 			                       rig.file( BoardSubmit::account_file ).find( fake_key ) != std::string::npos;
-			if( !unreached || !rig.press( 1 ) || rig.m_submit.state( ) != link_state_t::unreached )
+			if( !unreached || !rig.press( 0 ) || rig.m_submit.state( ) != link_state_t::unreached )
 				return false;
 
 			rig.m_board.m_down = false;

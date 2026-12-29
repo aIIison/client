@@ -115,13 +115,14 @@ $stub = Start-Job -ArgumentList $port, $requests -ScriptBlock {
 }
 
 # the player: makes a key on the page and presses its Download button.
-$download = Start-Job -ArgumentList $console, (Join-Path $data 'downloads'), "127.0.0.1:$port`n$key`n" -ScriptBlock {
-    param($console, $downloads, $keyFile)
-    while (-not (Select-String -LiteralPath $console -SimpleMatch 'pressed "Link account"' -Quiet -ErrorAction SilentlyContinue)) {
+$download = Start-Job -ArgumentList $data, "127.0.0.1:$port`n$key`n" -ScriptBlock {
+    param($data, $keyFile)
+    # the client's own log, which it writes line by line. the game's comes after the run.
+    while (-not (Select-String -Path (Join-Path $data 'logs/*.log') -SimpleMatch 'test: p2sr_test_board_account 1' -Quiet -ErrorAction SilentlyContinue)) {
         Start-Sleep -Milliseconds 200
     }
     Start-Sleep -Seconds 1
-    [IO.File]::WriteAllText((Join-Path $downloads 'autosubmit_beta.key'), $keyFile)
+    [IO.File]::WriteAllText((Join-Path $data 'downloads/autosubmit_beta.key'), $keyFile)
 }
 
 $failures = 0

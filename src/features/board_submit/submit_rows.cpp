@@ -37,7 +37,8 @@ namespace p2sr::board_submit {
 
 	setting_info_t account_setting_info( ) {
 		return settings::button_row( account_setting, rows_section, "Boards account",
-		                             "Links the client to you on portal2.sr. A new key stops your old one." );
+		                             "Links the client to your account on portal2.sr. If you make a new key there, your old one stops "
+		                             "working, also in SAR." );
 	}
 
 	setting_info_t submit_setting_info( ) {
@@ -76,7 +77,7 @@ namespace p2sr::board_submit {
 			return right ? link_action_t::unlink : link_action_t::none;
 
 		case link_state_t::unreached:
-			return right ? link_action_t::unlink : link_action_t::check_again;
+			return right ? link_action_t::check_again : link_action_t::unlink;
 
 		default:
 			break;
@@ -98,7 +99,7 @@ namespace p2sr::board_submit {
 
 		switch( m_state ) {
 		case link_state_t::waiting:
-			text = "Make a key on the page that opened and press Download there. Did you copy it? Paste key";
+			text = "Make a key in your browser, then press Download there";
 			break;
 
 		case link_state_t::checking:
