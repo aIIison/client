@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · Benchmarks run at full speed, and the client is never slower than the game
+**Decision:** a benchmark measures the game at the best it can do. It stays hidden only because, and as long as, that costs no
+performance; when it does, the benchmark runs in front, even if that interrupts whoever is at the computer. The client should
+be as fast as it can be and free of hitches, and nowhere slower than the game without it.
+**Means:** test games keep their lowered priority, benchmarks don't have it any more (`-FullSpeed`: 572 fps instead of 365 in
+split screen, as much as in front). `AGENTS.md`, "Testing in the game" and "Performance"; `docs/benchmarking.md`. A place where
+the client is slower than the stock game is a bug.
+
 ### 2026-12-29 · maintainer · A slower refactor is announced
 **Decision:** performance stays very important. Whoever is asked for a refactor that would make the client measurably slower
 says so, from what they know and predict; no benchmark is needed for that.

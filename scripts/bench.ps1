@@ -26,13 +26,15 @@ param(
     [string]$Map = 'mp_coop_lobby_3',
     [switch]$SinglePlayer,
     [int]$FpsMax = 0,
-    # Where frame times come from. "presentmon" (Windows) times presents from
-    # outside the game and sees every target, and so does "mesa" (Linux), the
-    # overlay layer that comes with Mesa's Vulkan drivers. "client" reads the
-    # client's own frame log (p2sr_trace, logs/frame_metrics.csv in its user
-    # data), which only client targets have. "auto" picks mesa on Linux,
-    # PresentMon when it is found, else the client log.
-    [ValidateSet('auto', 'presentmon', 'mesa', 'client')][string]$Capture = 'auto',
+    # Where frame times come from. "counter" (Windows) reads the engine's own
+    # frame count from outside the game (lib/frame_times.py) and sees every
+    # target. So does "mesa" (Linux), the overlay layer that comes with Mesa's
+    # Vulkan drivers, and "presentmon" (Windows), which times presents and has
+    # the CPU's and GPU's share, but with some drivers sees none of a game on a
+    # desktop of its own. "client" reads the client's own frame log (p2sr_trace,
+    # logs/frame_metrics.csv in its user data), which only client targets have.
+    # "auto" is counter on Windows and mesa on Linux.
+    [ValidateSet('auto', 'counter', 'presentmon', 'mesa', 'client')][string]$Capture = 'auto',
     # PresentMon's console build; else $env:PRESENTMON, PresentMon on PATH,
     # or .tools/PresentMon.exe in this repository (docs/benchmarking.md).
     [string]$PresentMon = '',
@@ -172,7 +174,7 @@ function Find-PresentMon {
     }
     return ''
 }
-$presentMonPath = if ($onWindows -and -not $timeLoads) { Find-PresentMon } else { '' }
+$presentMonPath = if ($Capture -eq 'presentmon' -and $onWindows) { Find-PresentMon } else { '' }
 if ($timeLoads) {
     # loads are timed by the client's own load trace (p2sr_loads).
     if ('stock' -in $targets) {
@@ -183,17 +185,20 @@ if ($timeLoads) {
 
 # pick the capture and refuse the pairs that can't work.
 if ($Capture -eq 'auto') {
-    $Capture = if (-not $onWindows) { 'mesa' } elseif ($presentMonPath) { 'presentmon' } else { 'client' }
+    $Capture = if ($onWindows) { 'counter' } else { 'mesa' }
 }
 if ($Capture -eq 'presentmon' -and -not $presentMonPath) {
     if ($onWindows) { throw 'PresentMon was not found; see docs/benchmarking.md or pass -PresentMon.' }
     throw 'PresentMon is Windows only; use -Capture mesa.'
 }
+if ($Capture -eq 'counter' -and -not $onWindows) {
+    throw '-Capture counter is Windows only; use -Capture mesa.'
+}
 if ($Capture -eq 'mesa' -and $onWindows) {
-    throw '-Capture mesa is Linux only; use -Capture presentmon.'
+    throw '-Capture mesa is Linux only; use -Capture counter.'
 }
 if ($Capture -eq 'client' -and 'stock' -in $targets) {
-    throw 'The stock game has no client frame-time log; a stock variant needs an outside capture (-Capture presentmon on Windows, mesa on Linux). See docs/benchmarking.md.'
+    throw 'The stock game has no client frame-time log; a stock variant needs an outside capture (-Capture counter on Windows, mesa on Linux). See docs/benchmarking.md.'
 }
 
 # every client that runs has to be built.
@@ -267,6 +272,12 @@ function Measure-PresentMonCapture([string]$Path) {
     $cpu = [double[]]@($rows | ForEach-Object { [double]$_.CPUBusy })
     $gpu = [double[]]@($rows | Where-Object { $_.GPUBusy -ne 'NA' } | ForEach-Object { [double]$_.GPUBusy })
     return Measure-Frames $frames $cpu $gpu $Path
+}
+
+# lib/frame_times.py's rows: when a frame began, and how long it took.
+function Measure-CounterCapture([string]$Path) {
+    $frames = [double[]]@(Import-Csv -LiteralPath $Path | ForEach-Object { [double]$_.frame_ms })
+    return Measure-Frames $frames @() @() $Path
 }
 
 # p2sr_trace 0 writes every frame it kept since the game started
@@ -358,7 +369,7 @@ function Start-Session([string]$Target) {
     # the log never holds the net console's password.
     $binary = if ($boot) { $boot } else { 'stock' }
     Write-BenchLog ("starting $Target`: $binary $($arguments -join ' ')").Replace($password, '<password>')
-    $script:game = Start-BackgroundGame -GameRoot $GameRoot -Boot $boot -ArgumentList $arguments -WaitSeconds $WaitForGameSeconds -Environment $gameEnvironment -OwnDesktop
+    $script:game = Start-BackgroundGame -GameRoot $GameRoot -Boot $boot -ArgumentList $arguments -WaitSeconds $WaitForGameSeconds -Environment $gameEnvironment -FullSpeed
     $script:traceQpc = 0.0
     $script:gameTarget = $Target
     Connect-Netcon -Port $NetconPort -Password $password -Running { Test-BackgroundGameRunning $script:game }
@@ -429,9 +440,7 @@ function Start-Session([string]$Target) {
         throw "Map $Map did not load."
     }
 
-    # neither is saved to the game's config. a window follows mat_vsync with the client only, so it is off for all.
     Write-BenchLog 'map loaded'
-    Invoke-Game @("fps_max $FpsMax", 'mat_vsync 0') | Out-Null
     if ($Capture -eq 'client' -and -not (Test-GameCommand 'p2sr_trace')) {
         throw 'This client build has no p2sr_trace (the frame log of #69 and #72); use -Capture presentmon on Windows.'
     }
@@ -449,9 +458,20 @@ function Stop-Session {
     }
 }
 
+# the frame cap a capture runs at. The client lifts fps_max for a load and puts it back a moment after the map
+# started, so it is set right before a capture, and read again after the settling.
+function Assert-FrameCap {
+    $cap = Invoke-Game @('fps_max')
+    if ($cap -notmatch ('"fps_max"\s*=\s*"{0}(\.0+)?"' -f $FpsMax)) {
+        throw "fps_max isn't $FpsMax for the capture: $cap"
+    }
+}
+
 function Invoke-Capture($Entry, [int]$Round) {
-    Invoke-Game $Entry.Commands | Out-Null
+    # neither is saved to the game's config. a window follows mat_vsync with the client only, so it is off for all.
+    Invoke-Game (@("fps_max $FpsMax", 'mat_vsync 0') + @($Entry.Commands)) | Out-Null
     [Threading.Thread]::Sleep([int]($SettleSeconds * 1000))
+    Assert-FrameCap
     Test-Foreground
     $name = '{0}-r{1}' -f $Entry.Name, $Round
     Write-BenchLog "capturing $name"
@@ -466,6 +486,13 @@ function Invoke-Capture($Entry, [int]$Round) {
             throw "PresentMon exited with $($recorder.ExitCode)"
         }
         $metrics = Measure-PresentMonCapture $path
+    } elseif ($Capture -eq 'counter') {
+        $path = Join-Path $output "$name.csv"
+        & python (Join-Path $PSScriptRoot 'lib/frame_times.py') $script:game.Id $Seconds $path
+        if ($LASTEXITCODE -ne 0) {
+            throw "lib/frame_times.py ended with $LASTEXITCODE"
+        }
+        $metrics = Measure-CounterCapture $path
     } elseif ($Capture -eq 'mesa') {
         if (-not (Test-Path -LiteralPath $mesaLog)) {
             throw "Mesa's overlay layer isn't in the game: install its 32-bit build (docs/benchmarking.md) or use -Capture client."

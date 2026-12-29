@@ -164,6 +164,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
         Script         = $scriptPath
         DataFolder     = $data
         SameDesktop    = (-not $OwnDesktop)
+        FullSpeed      = $true
         TimeoutSeconds = $timeout
     }
     if ($Build) { $arguments.Build = $Build }

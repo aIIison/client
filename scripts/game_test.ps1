@@ -43,6 +43,9 @@ param(
     # check that needs it (exclusive fullscreen, an unfocused game); the
     # game is ended if a window of it ever shows there.
     [switch]$SameDesktop,
+    # Windows: the game keeps the priority a player's game has. For a run that measures frames: lowered, as it is
+    # without this, the game draws about a third fewer of them.
+    [switch]$FullSpeed,
     # from the script's level_start on, every frame is one server tick and
     # the frame rate isn't capped, so a map plays as fast as this computer
     # draws it, and p2sr_wait_seconds counts game time. never more than one
@@ -156,7 +159,7 @@ try {
             if (-not $compositor) { throw 'Neither picom nor xcompmgr is installed; the startup film has nothing to show it.' }
             $display = Start-HiddenDisplay $compositor
         }
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop -HoldMouse:$HoldMouse -Mixer:$Mixer -FromMenu:$FromMenu -Display $display
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop -FullSpeed:$FullSpeed -HoldMouse:$HoldMouse -Mixer:$Mixer -FromMenu:$FromMenu -Display $display
     } catch {
         Write-Error $_.Exception.Message -ErrorAction Continue
         exit 2
