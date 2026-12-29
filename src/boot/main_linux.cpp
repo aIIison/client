@@ -183,6 +183,19 @@ namespace p2sr::boot {
 			return true;
 		}
 
+		// whether Steam was closed: its process's number stays behind in this file. the game's steam_api looks there, too, and
+		// without Steam the game closes again at once. SteamGameId says that Steam itself starts the game.
+		bool steam_was_closed( ) {
+			if( !os::environment_variable( "SteamGameId" ).empty( ) )
+				return false;
+
+			std::string process;
+			read_file( os::environment_variable( "HOME" ) + "/.steam/steam.pid", process );
+			process = process.substr( 0, process.find( '\n' ) );
+
+			return !process.empty( ) && !file_exists( "/proc/" + process );
+		}
+
 		// becomes the command; returns only when that failed.
 		void become( std::vector< std::string >& command ) {
 			std::vector< char* > arguments;
@@ -195,24 +208,22 @@ namespace p2sr::boot {
 		}
 
 		// updates come through a 32-bit libcurl, which few systems have. Steam's runtime has one, so without it p2sr starts
-		// over in there, once (docs/re/loader.md, "Outside of the container").
-		void start_over_with_libcurl( const std::string& self, const std::vector< std::string >& command ) {
+		// over in there, once (docs/re/loader.md, "Outside of the container"). returns why it didn't, for the log: that
+		// opens only afterwards, or the second start would move the last game's log away.
+		std::string start_over_with_libcurl( const std::string& self, const std::vector< std::string >& command ) {
 			if( os::http_available( ) )
-				return;
+				return { };
 
 			const std::string script = find_steam_runtime( );
 			const bool        inside = os::environment_variable( "STEAM_RUNTIME" ) == folder_of( script );
-			if( script.empty( ) || inside ) {
-				write_log( "[p2sr] no 32-bit libcurl: updates wait until the game runs" );
-				return;
-			}
+			if( script.empty( ) || inside )
+				return "no 32-bit libcurl: updates wait until the game runs";
 
 			std::vector< std::string > again{ script, self };
 			again.insert( again.end( ), command.begin( ), command.end( ) );
 
-			write_log( "[p2sr] no 32-bit libcurl here: starting over in Steam's runtime, which has one" );
 			become( again );
-			write_log( "[p2sr] that failed: %s", std::strerror( errno ) );
+			return std::string( "no 32-bit libcurl, and starting over in Steam's runtime failed: " ) + std::strerror( errno );
 		}
 
 		// what this system lacks, the game takes from Steam's runtime, as in a start by Steam. one missing library would
@@ -266,16 +277,19 @@ namespace p2sr::boot {
 			// a test run's -p2sr_data, which the game gets too, else the player's folder.
 			const launch_options_t options     = parse_launch_options( std::vector< std::string >( argv, argv + argc ) );
 			const std::string      data_folder = os::user_data_folder( options.m_data );
-			open_log( data_folder );
-			write_log( "[p2sr] p2sr %s starting", P2SR_VERSION );
-
-			const std::string self = os::executable_path( );
-			if( self.empty( ) )
-				return fail( "couldn't find its own path (/proc/self/exe)." );
 
 			std::vector< std::string > command( argv + 1, argv + argc );
+			const std::string          self       = os::executable_path( );
+			const std::string          no_libcurl = self.empty( ) ? std::string{ } : start_over_with_libcurl( self, command );
+
+			open_log( data_folder );
+			write_log( "[p2sr] p2sr %s starting", P2SR_VERSION );
 			write_log( "[p2sr] command: %s", joined( command ).c_str( ) );
-			start_over_with_libcurl( self, command );
+			if( !no_libcurl.empty( ) )
+				write_log( "[p2sr] %s", no_libcurl.c_str( ) );
+
+			if( self.empty( ) )
+				return fail( "couldn't find its own path (/proc/self/exe)." );
 
 			// a restart from the game: its last frame covers its place until this game's first is on screen.
 			if( os::open_restart_cover( ) )
@@ -312,6 +326,9 @@ namespace p2sr::boot {
 			// Steam's line for Proton starts the game for Windows, which can't load the client.
 			if( std::any_of( command.begin( ), command.end( ), &game_executable ) )
 				return fail( needs_linux_game );
+
+			if( steam_was_closed( ) )
+				return fail( "Steam isn't running. Start Steam, then start P2SR Client again." );
 
 			if( !complete_command( command ) ) {
 				const bool for_proton = !find_game_in_steam( game_executable_name ).empty( );

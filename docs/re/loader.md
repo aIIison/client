@@ -312,6 +312,9 @@ launches.
   `usr/lib/i386-linux-gnu/libcurl.so.4`, so without one `p2sr` starts itself again through `run.sh` (`start_over_with_libcurl`),
   which takes 0.05 s. `run.sh` sets `STEAM_RUNTIME` to its folder; that ends it after one try. Steam's container takes
   that folder out of `LD_LIBRARY_PATH` again (`_v2-entry-point`).
+- **Without Steam** (#2013) the game opens its window for 0.3 s and closes, with the reason only in its console log.
+  `steam_api` reads the number of Steam's process from `~/.steam/steam.pid`, and so does `p2sr` before the start
+  (`steam_was_closed`).
 - **The runtime's own programs** (#2013): `run.sh` also puts its `usr/bin` in front of `PATH` and keeps the old one in
   `SYSTEM_PATH`. A zenity of GTK 2 is in there, which ends with 127 without the runtime's libraries, and a desktop
   program doesn't get those. So `run_desktop_program` and `xdg_open` look their programs up in `SYSTEM_PATH`

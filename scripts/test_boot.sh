@@ -9,7 +9,7 @@ root="$(mktemp -d)"
 trap 'rm -rf "$root"' EXIT
 export HOME="$root/home" XDG_DATA_HOME="$root/data" root
 export client="$root/Client Folder"
-unset LD_PRELOAD LD_LIBRARY_PATH STEAM_RUNTIME SYSTEM_PATH SteamAppId PRESSURE_VESSEL_FILESYSTEMS_RW DISPLAY WAYLAND_DISPLAY
+unset LD_PRELOAD LD_LIBRARY_PATH STEAM_RUNTIME SYSTEM_PATH SteamAppId SteamGameId PRESSURE_VESSEL_FILESYSTEMS_RW DISPLAY WAYLAND_DISPLAY
 apps="$HOME/snap/steam/common/.local/share/Steam/steamapps"
 game="$apps/common/Portal 2"
 runtime="$apps/common/SteamLinuxRuntime/steam-runtime"
@@ -68,12 +68,23 @@ grep -qF "STEAM_RUNTIME=$runtime" "$root/log" || fail "the game isn't in Steam's
 expected="$expected -p2sr_safe"
 starts -p2sr_safe
 
+# the log of the start before is still there, also where p2sr had to start itself again in Steam's runtime.
+previous="$XDG_DATA_HOME/p2sr-client/logs/p2sr.previous.log"
+grep -qF "portal2.sh -novid" "$previous" || fail "the log of the start before is lost" "$previous"
+
 # "p2sr %command%", with Steam's wrappers in front of the game.
 export SteamAppId=620
 expected="-novid -nomenuvid -vulkan -game portal2 -steam +map x"
 starts "$root/steam_tool" SteamLaunch AppId=620 -- "$root/steam_tool" --verb=waitforexitandrun -- "$game/portal2.sh" -game portal2 -steam +map x
 
-# the same for Proton, the game installed for Proton alone, and no game.
+# Steam closed: no process can have this number.
+mkdir "$HOME/.steam"
+echo 4194305 >"$HOME/.steam/steam.pid"
+refuses "Steam isn't running"
+SteamGameId=620 starts "$game/portal2.sh" -game portal2 -steam +map x
+rm "$HOME/.steam/steam.pid"
+
+# Steam's line for Proton, the game installed for Proton alone, and no game.
 refuses "Linux version" "$root/steam_tool" SteamLaunch AppId=620 -- /steam/proton waitforexitandrun "$game/portal2.exe" -game portal2
 mv "$game/portal2.sh" "$game/portal2.exe"
 refuses "Linux version"
