@@ -99,6 +99,9 @@ namespace p2sr::sdk {
 	};
 	static_assert( sizeof( C_BaseEntity ) == 1, "nothing may stand before a Virtual" );
 
+	// the first of the activities. no player's animation has it.
+	inline constexpr int ACT_RESET{ 0 };
+
 	class C_BaseAnimating : public C_BaseEntity {
 	public:
 		using pose_parameters_t = std::array< float, 24 >;
@@ -138,10 +141,26 @@ namespace p2sr::sdk {
 			return m_fields.m_flPoseParameter.of( this );
 		}
 
-		// an animation's number by its name; -1 when the model has none of that name.
+		// an animation's number by its name, or one of an activity by the activity's; -1 when the model has none of that
+		// name (docs/re/ghost.md).
 		static inline Function< int( C_BaseAnimating* entity, const char* name ) > LookupSequence{ SetAbsOrigin.signature( ).mark( 2 ) };
 		static inline Function< void( C_BaseAnimating* entity, int sequence ) >    SetSequence{ SetAbsOrigin.signature( ).mark( 3 ) };
 		static inline Function< void( C_BaseAnimating* entity, float cycle ) >     SetCycle{ SetAbsOrigin.signature( ).mark( 4 ) };
+
+		// one of an activity's animations, at random by their weights; -1 when the model has none. it numbers the
+		// activities of a model that has no numbers for them yet.
+		static inline Function< int( C_BaseAnimating* entity, int activity ) > SelectWeightedSequence{
+		    client,
+		    "[E8 ? ? ? ?] 83 F8 FF 0F 95",
+		    "[E8 ? ? ? ?] 5A 59 89 43 54 6A",
+		};
+
+		// a pose parameter by its name, in the model's own range. nothing happens when the model has none of that name.
+		static inline Function< void( C_BaseAnimating* entity, const char* name, float value ) > ScriptSetPoseParameter{
+		    client,
+		    "B8 [? ? ? ?] 50 C1 E6 04 03",
+		    "[? ? ? ?] C7 43 2C 01 00 00 00 FF",
+		};
 
 	private:
 		static inline fields_t           m_fields;

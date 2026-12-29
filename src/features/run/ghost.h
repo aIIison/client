@@ -146,6 +146,13 @@ namespace p2sr::ghost {
 	// never covers the view, and a little with distance. 0 to 1.
 	float ghost_opacity( float distance ) noexcept;
 
+	// how long the ghost has to be in the air, or on the ground, to be shown so: a tenth of a second.
+	inline constexpr std::int32_t settled_ticks{ 6 };
+
+	// whether the ghost is shown in the air at a sample (at is below count). a step down, or the moment on the ground
+	// between two hops, doesn't make its animation flicker.
+	bool in_air( const sample_t* samples, std::size_t count, std::size_t at ) noexcept;
+
 	// how the player model stands for a ghost there: faces its yaw, and stands, runs, crouches or floats as the sample
 	// and its velocity (units a second) say. seconds drives the animation. its colour is the figure's fill: the model
 	// is drawn untextured in it.
