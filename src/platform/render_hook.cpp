@@ -69,8 +69,11 @@ namespace p2sr {
 			return false;
 
 		m_ui_folder = ui_folder;
-		m_log_file  = log_file ? log_file : "";
-		m_instance  = this;
+
+		if( log_file )
+			m_log.open( log_file );
+
+		m_instance = this;
 		m_stop.store( false, std::memory_order_relaxed );
 		set_state( render_state_t::waiting_for_modules );
 
@@ -139,9 +142,6 @@ namespace p2sr {
 	}
 
 	void RenderHook::log( const char* format, ... ) {
-		if( m_log_file.empty( ) )
-			return;
-
 		const std::string prefixed = std::string{ "[p2sr] render: " } + format;
 		char              line[ 512 ]{ };
 		std::va_list      arguments;
@@ -149,9 +149,7 @@ namespace p2sr {
 		const std::size_t length = os::format_log_line( line, sizeof( line ), prefixed.c_str( ), arguments );
 		va_end( arguments );
 
-		// the path is UTF-8; a user name may have any letter in it.
-		const std::lock_guard lock{ m_log_mutex };
-		os::append_file( m_log_file, line, length );
+		m_log.write( line, length );
 	}
 
 	void RenderHook::watch( ) {

@@ -5,13 +5,13 @@
 #include "render/d3d9_api.h"
 #include "display_adjustments.h"
 #include "hook.h"
+#include "log_file.h"
 #include "present_timing.h"
 #include "present_path.h"
 #include "scene_backdrop.h"
 
 #include <atomic>
 #include <cstdint>
-#include <mutex>
 #include <string>
 #include <thread>
 
@@ -174,8 +174,7 @@ namespace p2sr {
 		std::int64_t                       m_ui_present_us{ };    // present_ui's thread only
 		void*                              m_window{ };
 		std::string                        m_ui_folder;
-		std::string                        m_log_file;
-		std::mutex                         m_log_mutex;
+		os::LogFile                        m_log;
 		bool                               m_installed{ };
 	};
 }
