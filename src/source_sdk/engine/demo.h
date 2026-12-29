@@ -37,12 +37,13 @@ namespace p2sr::sdk {
 
 	class CDemoPlayer final : public Interface {
 	public:
-		// each a slot later on Linux, after GCC's second destructor.
+		using VirtualDtor::Virtual;
+
 		union {
-			Virtual< bool( ), 9, 10 > IsSkipping;
+			Virtual< bool( ), 9 > IsSkipping;
 
 			// what every demo_gototick ends in.
-			Virtual< void( int tick, bool relative, bool pause ), 14, 15 > SkipToTick;
+			Virtual< void( int tick, bool relative, bool pause ), 14 > SkipToTick;
 		};
 
 		// in its ReadPacket: where that has CDemoFile::ReadConsoleCommand read a console command.

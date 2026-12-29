@@ -16,8 +16,10 @@ namespace p2sr::sdk {
 
 	class IServerUnknown final : public Interface {
 	public:
+		using VirtualDtor::Virtual;
+
 		union {
-			Virtual< CBaseEntity*( ), 5, 6 > GetBaseEntity;
+			Virtual< CBaseEntity*( ), 5 > GetBaseEntity;
 		};
 	};
 	static_assert( sizeof( IServerUnknown ) == 1, "nothing may stand before a Virtual" );

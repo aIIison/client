@@ -29,8 +29,10 @@ namespace p2sr::sdk {
 	// all of them.
 	class CTempEnts final : public Interface {
 	public:
+		using VirtualDtor::Virtual;
+
 		union {
-			Virtual< C_LocalTempEntity*( const void* model, const vector_t& origin, const vector_t& angles, const vector_t& velocity, float life, int flags ), 11, 12 > SpawnTempModel;
+			Virtual< C_LocalTempEntity*( const void* model, const vector_t& origin, const vector_t& angles, const vector_t& velocity, float life, int flags ), 11 > SpawnTempModel;
 		};
 
 		// a list of C_LocalTempEntity*.

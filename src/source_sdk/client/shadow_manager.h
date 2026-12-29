@@ -3,6 +3,7 @@
 #include "function.h"
 #include "game_modules.h"
 #include "global.h"
+#include "interface.h"
 #include "linux_build.h"
 #include "server/entity_list.h"
 #include "tier1/utl_containers.h"
@@ -51,14 +52,16 @@ namespace p2sr::sdk {
 	};
 
 	// the client's CClientShadowMgr: its shadows by handle, and the depth textures flashlights draw into.
-	struct CClientShadowMgr {
+	struct CClientShadowMgr : public Interface {
+		using VirtualDtor::Virtual;
+
 		union {
 			void* m_vmt;
 
-			Virtual< void( std::uint16_t handle ), 17, 18 > DestroyShadow;
+			Virtual< void( std::uint16_t handle ), 17 > DestroyShadow;
 
 			// projects a light again, without force only when something about it changed.
-			Virtual< void( std::uint16_t handle, bool force ), 24, 25 > UpdateProjectedTexture;
+			Virtual< void( std::uint16_t handle, bool force ), 24 > UpdateProjectedTexture;
 		};
 
 		// ComputeShadowDepthTextures, where it calls BuildActiveShadowDepthList: 1. that picks the lights that get a

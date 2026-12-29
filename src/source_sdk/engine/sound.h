@@ -40,13 +40,14 @@ namespace p2sr::sdk {
 	static_assert( sizeof( IEngineSound ) == 1, "nothing may stand before a Virtual" );
 
 	// where a sound's data comes from: its header, and its data in the wave data cache or streamed from the open file.
-	// GCC gives its virtual destructor two slots.
 	class CAudioSource final : public Interface {
 	public:
+		using VirtualDtor::Virtual;
+
 		union {
 			// the destructor. with 1 it frees the memory too, which GCC's second one always does.
-			Virtual< void( int flags ), 0, 1 > destroy;
-			Virtual< void( ), 17, 18 >         CacheUnload;
+			Virtual< void( int flags ), 0 > destroy;
+			Virtual< void( ), 17 >          CacheUnload;
 		};
 	};
 	static_assert( sizeof( CAudioSource ) == 1, "nothing may stand before a Virtual" );
