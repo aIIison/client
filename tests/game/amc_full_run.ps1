@@ -128,8 +128,9 @@ function Invoke-Level($level, [string]$side) {
         ''
     }
 
-    # the run's own time, and a minute for the start, the waits and the exit.
+    # the run's own time, a minute for the start, the waits and the exit, and the movie after the last level.
     $limit = [math]::Ceiling(($level.Ticks + $Late) / 60) + $(if ($Death) { 120 } else { 60 })
+    if ($level.Map -eq $all[-1].Map) { $limit += 120 }
     $script = Join-Path $data 'amc_full_run.cfg'
     [IO.File]::WriteAllText($script, @"
 p2sr_toggle console_details
