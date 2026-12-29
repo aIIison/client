@@ -791,6 +791,9 @@ that share its landing.
   can't go on from here", and tries once more after 30 s or when a portal comes up or moves. The next object from a
   dropper is no change: it came each time. They are counted at the pickup, and don't end while the object is lost.
 - When nothing gives another one, P keeps standing for it. The player can bring one.
+- **One the map has only once** (`find_only_ones`: it has a name, and no template of the map has the same) isn't gone
+  back for: P goes on without it. The painted cube at the start of the last level bounces about by itself and can be in
+  the goo before P gets there.
 
 ### Its own work undone
 

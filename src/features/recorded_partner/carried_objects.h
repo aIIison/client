@@ -4,6 +4,7 @@
 #include "demo_files/demo_carried.h"
 #include "demo_files/demo_entities.h"
 #include "demo_files/demo_lasers.h"
+#include "demo_files/map_io.h"
 #include "demos/demo_values.h"
 #include "run_path.h"
 
@@ -127,6 +128,7 @@ namespace p2sr::recorded_partner {
 
 		bool m_flown{ };  // ours was put on its flight this level (Replay::fly)
 		bool m_done{ };   // the run's whole carry is so in our game already: it isn't carried again (Replay::finish_carry)
+		bool m_only{ };   // the map has just this one, and makes no other when it is gone (find_only_ones)
 
 		// the last tick on a floor before it takes it: where the partner waits for it (find_waits); -1 none.
 		std::int32_t m_wait_at{ -1 };
@@ -152,6 +154,9 @@ namespace p2sr::recorded_partner {
 
 	// where it waits for the object of each carry (lost_object.cpp).
 	void find_waits( replay_demo_t& demo ) noexcept;
+
+	// which carries took what the map has only one of: a dropper makes its cubes from a template.
+	void find_only_ones( const demos::map_io_t& io, std::vector< partner_held_t >& held ) noexcept;
 
 	// ours is looked for anew, and flies again.
 	void look_anew( partner_held_t& held ) noexcept;

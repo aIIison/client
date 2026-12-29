@@ -491,6 +491,9 @@ namespace p2sr::recorded_partner {
 
 		take_tracks( demo, tracks );
 
+		if( io )
+			find_only_ones( *io, demo.m_held );
+
 		// what the partner needs of the world, and of the runner.
 		const demos::robot_track_t* runner_track  = tracks.m_has_runner ? &tracks.m_runner : nullptr;
 		const demos::robot_track_t* partner_track = tracks.m_has_partner ? &tracks.m_partner : nullptr;

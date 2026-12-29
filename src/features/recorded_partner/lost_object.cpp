@@ -2,6 +2,7 @@
 
 #include "console.h"
 #include "live_read.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -89,11 +90,29 @@ namespace p2sr::recorded_partner {
 			else
 				known.m_gone = true;
 		}
+
+		// a template of the map makes objects of a name.
+		bool makes( const demos::map_io_entity_t& entity, const char* name ) noexcept {
+			return equal_without_case( entity.m_class_name, "point_template" ) &&
+			       std::any_of( entity.m_values.begin( ), entity.m_values.end( ), [ & ]( const auto& value ) {
+				       return starts_without_case( value.first.c_str( ), "Template" ) && equal_without_case( value.second, name );
+			       } );
+		}
 	}
 
 	void find_waits( replay_demo_t& demo ) noexcept {
 		for( partner_held_t& held : demo.m_held )
 			held.m_wait_at = held.m_path.empty( ) ? -1 : wait_before( demo, held );
+	}
+
+	void find_only_ones( const demos::map_io_t& io, std::vector< partner_held_t >& held ) noexcept {
+		for( partner_held_t& one : held ) {
+			const bool again = std::any_of( io.m_entities.begin( ), io.m_entities.end( ),
+			                                [ & ]( const demos::map_io_entity_t& entity ) { return makes( entity, one.m_name ); } );
+
+			// one made during the run may have no name in the demo.
+			one.m_only = one.m_name[ 0 ] && !again;
+		}
 	}
 
 	// -- whose it is --
@@ -238,9 +257,9 @@ namespace p2sr::recorded_partner {
 	// -- it is gone --
 
 	// ours of what a carry took is no more, seen at a tick of it or of its way once dropped. one the run itself had no
-	// longer than this, or the runner has, isn't lost.
+	// longer than this, or the runner has, isn't lost. one the map makes no other of is, for good: it goes on without it.
 	void Replay::lose( const partner_held_t& held, std::int32_t tick ) {
-		if( !recovers( ) || held.m_done || theirs( held.m_entity ) )
+		if( !recovers( ) || held.m_done || held.m_only || theirs( held.m_entity ) )
 			return;
 
 		const partner_drop_t* drop = drop_of( m_demo, held );
