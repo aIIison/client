@@ -85,8 +85,8 @@ src/
   data/                what is kept on disk: settings files, run history (SQLite), and the lists of maps
   leaderboard/         downloading and caching the online boards
   mods/                loading mods and giving them the public API
-  source_sdk/          everything of the game's and of Direct3D's and Vulkan's: classes, slots, fields, flags
-                       and signatures for both systems, a folder per module
+  source_sdk/          everything of the game's and of Direct3D's and Vulkan's: classes, functions, slots, fields,
+                       flags and signatures for both systems, a folder per module. nowhere else has any of it
   splash/              p2sr_splash: plays the startup film in a window of its own over the game's start and over a
                        restart; os/splash.h is how the boot program and the client talk to it
   os/                  the client's Windows and Linux code

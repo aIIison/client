@@ -31,6 +31,14 @@ changes with it. Only a change in what it promises needs approval first.
 (`sdk/p2sr_mod.h`) stays append-only, as mods that others built depend on its layout. What issue 2206 left in place only
 because of `core/client.h` goes too.
 
+### 2026-12-29 · maintainer · Everything that describes the game is declared in the SDK
+**Decision:** signatures, offsets into the game's code and the types of its functions stand only in `src/source_sdk/`. The
+code outside calls the game's functions by their names there and keeps no pointers to them.
+**Means:** [#2242](https://github.com/aIIison/client/issues/2242). One class template calls every kind of declared function,
+and the exported ones can be called directly too. The offsets into `CMaterialSystem::EndFrame` are declarations now.
+`scripts/check_style.py` finds what stands elsewhere; docs/style.md, "The game's functions in one place", has the rule and
+its one exception, a struct that a test fills.
+
 ### 2026-12-29 · maintainer · Short names for the SDK's declarations
 **Decision:** the types that declare the game's functions have one short name each instead of a template in a template,
 and a class that owns something is in PascalCase everywhere.

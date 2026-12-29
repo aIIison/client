@@ -60,6 +60,16 @@ CONSTANT = re.compile(r'\bconstexpr\b[^(){}=;]*?\b(\w+)\s*(?:\[[^\]]*\]\s*)*[{=]
 ENUMERATOR = re.compile(r'(?m)^\t+([A-Z][A-Z0-9_]{3,})\b\s*(?:=[^,\n]*)?,')
 # the public SDK's headers that a comment names beside a value of the engine's.
 SDK_HEADER = re.compile(r'\b(?:const|shareddefs|bspfile|bspflags|protocol|dt_common|in_buttons|demofile|studio|iconvar)\.h\b')
+
+# where the game's functions, variables and code are described; a test has made-up ones.
+GAME_FOLDERS = ('src/source_sdk/', 'src/util/memory/', 'tests/')
+GAME_POINTER = re.compile(r'\b(?:method|winapi)_pointer_t\b')
+GAME_DECLARATION = re.compile(
+    r'\b(?:Signature|(?:Function|Method|Global|Export|ExportedMethod|ExportedGlobal|WinApi|VMT)\s*<[^;{}]*>)'
+    r'\s+(\w+)\s*(?:\[\w*\]\s*)?\{')
+SIGNATURE_MARK = re.compile(r'\[(?:[1-4]:)?|[\]|]')
+SIGNATURE_BYTE = re.compile(r'[0-9A-F]{2}|\?')
+
 FUNCTION = re.compile(
     r'^\t*(?!(?:namespace|struct|class|enum|union|if|for|while|switch|else|do|case|catch|return)\b)[^=;\[]*\)[^=;\[]*\{$')
 
@@ -242,6 +252,23 @@ def engine_values(code_lines, comments, engine):
                 yield number, 'a value of the engine\'s: declare it in src/source_sdk/ under the SDK\'s name'
 
 
+def game_descriptions(text, code):
+    """What describes the game outside src/source_sdk: where it stands, and what to do instead."""
+    for match in GAME_POINTER.finditer(code):
+        yield code.count('\n', 0, match.start()) + 1, f'{match[0]}: call the function that src/source_sdk/ declares, and keep no pointer to it'
+
+    for match in GAME_DECLARATION.finditer(code):
+        yield code.count('\n', 0, match.start()) + 1, f'{match[1]}: declare what the game has in src/source_sdk/, in its class'
+
+    for match in TOKEN.finditer(text):
+        if match[0][0] != '"':
+            continue
+
+        words = SIGNATURE_MARK.sub(' ', match[0][1:-1]).split()
+        if len(words) >= 5 and all(map(SIGNATURE_BYTE.fullmatch, words)):
+            yield text.count('\n', 0, match.start()) + 1, 'bytes of the game\'s code: they are a Signature in src/source_sdk/'
+
+
 def check(text, name='', engine={}):
     """The places in one file that break a rule: line number, and the rule with what to do instead."""
     lines = text.split('\n')
@@ -271,6 +298,9 @@ def check(text, name='', engine={}):
 
     if not name.startswith('src/source_sdk/'):
         found.extend(engine_values(code_lines, comments, engine))
+
+    if not name.startswith(GAME_FOLDERS):
+        found.extend(game_descriptions(text, code))
 
     for match in LIMIT.finditer(code):
         found.append((line_of(match.start()), f'{match[0]}: put it in parentheses, ( std::numeric_limits< int >::max )( )'))
@@ -337,6 +367,11 @@ def self_test():
         'NULL': 'step( NULL );\n',
         'use sdk::FL_DUCKING': 'inline constexpr int fl_ducking{ 2 };\n',
         'under the SDK': '// LIFE_ALIVE in shareddefs.h.\ninline constexpr int alive{ 0 };\n',
+        'keep no pointer': 'method_pointer_t< void( int* ) > m_step{ };\n',
+        'winapi_pointer_t': 'winapi_pointer_t< int( ) > m_wait{ };\n',
+        'run_frame: declare': 'static inline Method< void( CMap< int >* map ) > run_frame{ engine, nullptr };\n',
+        'places: declare': 'static Signature places[]{ a, b };\n',
+        'code: they are': 'step( "8B 0D [1: ? ? ? ?] FF" );\n',
         'constexpr in a header': 'namespace a::b {\n\tstruct c_t {\n\t};\n\tconstexpr list_t< int( ) > d{ };\n}\n',
     }
     right = (
@@ -352,6 +387,8 @@ def self_test():
         '\tif( a ) {\n\t\t// why.\n\t\tstep( );\n\t}\n\n\tif( a ) {\n\t\tstep( );\n\t\tstep( );\n\t}\n',
         '\tif( a )\n\t\treturn b;\n\telse if( c )\n\t\treturn d;\n\n\tstep( );\n',
         'int a{ ( std::numeric_limits< int >::max )( ) };\n// the flags of const.h.\nint b = c;\n',
+        'const auto a = &sdk::B::C;\ndecltype( &sdk::B::C ) m_c{ };\nconst Signature& d{ a };\nbool e{ b.signature( ) };\n',
+        'step( "FF 00", "a 00 11 22 33 44", "2024 12 29 10 20" );\n// "8B 0D 11 22 33 44"\n',
         'int list[ 2 ]{ 1, 2 };\ncase_t cases[]{ { a, []( ) { b( ); } }, { c, []( ) { d( ); } } };\nbool history{ };\n',
     )
 
@@ -362,6 +399,7 @@ def self_test():
     for text in right:
         assert not check(text, 'a.h', engine), (text, check(text, 'a.h', engine))
     assert not check('constexpr int only_here{ };\n', 'a.cpp')
+    assert not check('inline Method< void( int* ) > a{ engine, "8B 0D 11 22 33 44" };\n', 'src/source_sdk/a.h')
     assert check('int a;\n/* two\nlines */ con_var_t b;\n')[0][0] == 3
 
 
