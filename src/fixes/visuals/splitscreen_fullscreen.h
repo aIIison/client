@@ -56,6 +56,7 @@ namespace p2sr {
 
 		void install( ) override;
 		void remove( ) override;
+		void report( Report& report ) const override;
 
 		// a split-screen game shows the change at once.
 		void set_enabled( bool on ) override;

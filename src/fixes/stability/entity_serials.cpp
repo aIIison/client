@@ -3,6 +3,7 @@
 #include "client.h"
 #include "console.h"
 #include "fixes.h"
+#include "report.h"
 
 #include <cstring>
 
@@ -182,6 +183,10 @@ namespace p2sr {
 		return std::to_string( m_serials.prevented_count( ) ) + " serials kept off " + std::to_string( ehm_serial );
 	}
 
+	void PreventEhm::report( Report& report ) const {
+		report.state( "prevent_ehm", server_word( ) );
+	}
+
 	// -- custom_ehm --
 
 	CustomEhm::CustomEhm( )
@@ -211,6 +216,10 @@ namespace p2sr {
 
 	std::string CustomEhm::detail( ) const {
 		return std::to_string( get< PreventEhm >( ).serials( ).custom_count( ) ) + " serials set";
+	}
+
+	void CustomEhm::report( Report& report ) const {
+		report.state( "custom_ehm", server_word( ) );
 	}
 
 	void CustomEhm::slot_serial_command( const sdk::CCommand& command ) {

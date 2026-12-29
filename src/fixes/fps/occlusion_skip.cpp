@@ -1,5 +1,7 @@
 #include "occlusion_skip.h"
 
+#include "report.h"
+
 namespace p2sr {
 
 	OcclusionSkip* OcclusionSkip::m_instance{ };
@@ -50,6 +52,13 @@ namespace p2sr {
 
 	std::string OcclusionSkip::detail( ) const {
 		return std::to_string( m_skipped.load( std::memory_order_relaxed ) ) + " passes skipped";
+	}
+
+	void OcclusionSkip::report( Report& report ) const {
+		const bool        skips = on( ) && m_world_brush && occlusion_pass_redundant( *m_world_brush );
+		const char* const word  = skips ? "skipping" : "held_for_map";
+
+		report.state( "occlusion_skip", on( ) ? word : state_word( ) );
 	}
 
 	int OcclusionSkip::ExtractOccludedRenderables( sdk::CClientLeafSystem* leaf_system, int count, void* renderables,

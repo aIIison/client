@@ -99,6 +99,7 @@ namespace p2sr {
 		void remove( ) override;
 
 		std::string detail( ) const override;
+		void report( Report& report ) const override;
 
 		// the precise wait and the pacing need the fps_max check and tier0's clock; false where they weren't found.
 		bool wait_available( ) const noexcept {
@@ -116,6 +117,10 @@ namespace p2sr {
 
 		// what the presenting thread reports to the pacing; the render hook takes it (RenderHook::set_present_timing).
 		present_timing_t& present_timing( ) noexcept {
+			return m_timing;
+		}
+
+		const present_timing_t& present_timing( ) const noexcept {
 			return m_timing;
 		}
 

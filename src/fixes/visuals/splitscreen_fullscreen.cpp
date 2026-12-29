@@ -5,6 +5,7 @@
 #include "console.h"
 #include "engine/engine_client.h"
 #include "fixes.h"
+#include "report.h"
 
 #include <cstdio>
 #include <string>
@@ -117,6 +118,13 @@ namespace p2sr {
 
 		if( m_instance == this )
 			m_instance = nullptr;
+	}
+
+	void SplitscreenFullscreen::report( Report& report ) const {
+		const char* const word = m_local_split ? "fullscreen" : "inactive";
+
+		report.state( "ss_fullscreen_active", on( ) ? word : state_word( ) );
+		report.value( "slot", m_force_user && m_force_user->GetInt( ) == 1 ? 1 : 0 );
 	}
 
 	void* SplitscreenFullscreen::ComputeSplitscreenRendererViewports( int count, int x, int y, int width, int height ) {

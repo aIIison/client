@@ -69,6 +69,9 @@ namespace p2sr::game_options {
 		// more, which is fine: none of the cvars is archived (docs/re/loads.md, "The config writer").
 		void restore( );
 
+		// slow_walk, fullbright: what they set in the game now.
+		void report( Report& report ) const;
+
 		// whether a cvar is set by a row right now.
 		bool applied( const char* cvar ) const noexcept;
 

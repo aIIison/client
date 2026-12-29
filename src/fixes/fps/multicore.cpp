@@ -5,6 +5,7 @@
 #include "engine/engine_client.h"
 #include "fixes.h"
 #include "fps/queued_frames.h"
+#include "report.h"
 
 #include <string>
 
@@ -48,6 +49,14 @@ namespace p2sr {
 
 	std::string Multicore::detail( ) const {
 		return "mat_queue_mode " + std::to_string( m_queue_mode->GetInt( ) );
+	}
+
+	void Multicore::report( Report& report ) const {
+		const char* const word = m_held ? "held" : "enforcing";
+
+		report.state( "multicore", on( ) ? word : state_word( ) );
+		report.value( "queue_mode", m_queue_mode ? m_queue_mode->GetInt( ) : -1 );
+		report.value( "own_queue_mode", m_forced ? m_original : -1 );
 	}
 
 	// the map may have set it back since the last frame.

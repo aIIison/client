@@ -2,6 +2,7 @@
 
 #include "fixes.h"
 #include "os.h"
+#include "report.h"
 
 namespace p2sr {
 
@@ -34,6 +35,10 @@ namespace p2sr {
 
 		if( m_instance == this )
 			m_instance = nullptr;
+	}
+
+	void MaterialCacheFlush::report( Report& report ) const {
+		report.state( "material_cache_flush", works( ) ? "on" : "unavailable" );
 	}
 
 	void MaterialCacheFlush::CacheUsedMaterials( sdk::CMaterialSystem* materials ) {

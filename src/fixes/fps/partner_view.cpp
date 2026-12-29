@@ -6,6 +6,7 @@
 #include "client/game_part.h"
 #include "client/split_screen.h"
 #include "fixes.h"
+#include "report.h"
 #include "tier1/functor.h"
 
 #include <algorithm>
@@ -178,6 +179,16 @@ namespace p2sr {
 	std::string PartnerView::detail( ) const {
 		return std::to_string( m_rendered.load( std::memory_order_relaxed ) ) + " rendered, " +
 		       std::to_string( m_reused.load( std::memory_order_relaxed ) ) + " reused";
+	}
+
+	void PartnerView::report( Report& report ) const {
+		const int  slot   = partner_slot( );
+		const bool remote = slot >= 0 && slot_is_remote( slot );
+
+		report.state( "partner_view_fps", state_word( ) );
+		report.value( "fps", m_max_fps.load( std::memory_order_relaxed ) );
+		report.value( "remote_view", remote );
+		report.value( "split_view", slot >= 0 && !remote );
 	}
 
 	void PartnerView::on_map_loaded( const map_loaded_event_t& ) {

@@ -23,6 +23,7 @@ namespace p2sr {
 		void set_enabled( bool on ) override;
 
 		std::string detail( ) const override;
+		void report( Report& report ) const override;
 
 		void on_frame( const frame_event_t& event );
 		void on_map_loaded( const map_loaded_event_t& event );

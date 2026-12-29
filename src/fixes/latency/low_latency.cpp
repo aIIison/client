@@ -5,12 +5,21 @@
 #include "console.h"
 #include "fixes.h"
 #include "latency/frame_limiter.h"
+#include "report.h"
 #include "vulkan_layer.h"
 
 #include <cstdio>
 #include <cstdlib>
 
 namespace p2sr {
+	namespace {
+		const char* priority_word( bool wanted, bool raised ) noexcept {
+			if( !wanted )
+				return "own";
+
+			return raised ? "raised" : "failed";
+		}
+	}
 
 	LowLatency::LowLatency( )
 	    : Feature{ "low_latency",
@@ -72,6 +81,33 @@ namespace p2sr {
 		               why );
 
 		return text;
+	}
+
+	const char* LowLatency::pacing_word( const FrameLimiter& limiter ) const noexcept {
+		if( !works( ) )
+			return "unavailable";
+
+		switch( limiter.latency_path( ) ) {
+		case latency_path_t::reflex:
+			return vulkan_layer( ).boosting( ) ? "reflex_boost" : "reflex";
+
+		case latency_path_t::anti_lag:
+			return "anti_lag_2";
+
+		default:
+			return on( ) ? "client" : state_word( );
+		}
+	}
+
+	void LowLatency::report( Report& report ) const {
+		const FrameLimiter& limiter = get< FrameLimiter >( );
+		const double        forced  = limiter.forced_pace_interval( ) * 1000.0;
+
+		report.state( "frame_pacing", pacing_word( limiter ) );
+		report.value( "low_latency", on( ) );
+		report.value( "forced_ms", forced );
+		report.value( "game_priority", priority_word( on( ), limiter.priority_raised( ) ) );
+		report.value( "present_priority", priority_word( on( ), limiter.present_timing( ).m_priority_raised ) );
 	}
 
 	// -- the commands --

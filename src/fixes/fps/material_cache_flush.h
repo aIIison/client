@@ -18,6 +18,7 @@ namespace p2sr {
 
 		void install( ) override;
 		void remove( ) override;
+		void report( Report& report ) const override;
 
 	private:
 		static void CacheUsedMaterials( sdk::CMaterialSystem* materials );

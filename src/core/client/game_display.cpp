@@ -5,6 +5,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "os.h"
+#include "report.h"
 #include "run/run_mode.h"
 #include "ui_backend.h"
 #include "update_check/update_check.h"
@@ -195,6 +196,24 @@ namespace p2sr {
 
 		if( path.empty( ) || !boot::install_vulkan_layer( path, folder.u8string( ), problem ) )
 			leave_layer_out( "the client's Vulkan layer manifest couldn't be written" );
+	}
+
+	void GamePart::report( Report& report ) const {
+		m_display.report( report );
+
+		// what presents wait for: in a window the client's Vulkan layer decides, not the game's device.
+		const present_path_t path     = m_render.present_path( );
+		const VulkanLayer&   layer    = vulkan_layer( );
+		const bool           vsync    = m_mat_vsync && m_mat_vsync->GetInt( ) != 0;
+		const char* const    display  = path.m_windowed ? "window" : "fullscreen";
+		const bool           replaces = path.m_windowed && vsync && layer.window_vsync_possible( );
+
+		report.state( "window_vsync", path.m_known ? display : "unknown" );
+		report.value( "width", path.m_width );
+		report.value( "height", path.m_height );
+		report.value( "mat_vsync", vsync );
+		report.value( "client_waits", replaces );
+		report.value( "present_mode", layer.presented_mode( ) );
 	}
 
 	void GamePart::follow_window( const frame_event_t& ) {

@@ -33,6 +33,7 @@ namespace p2sr {
 		void follow( ) override;
 
 		std::string detail( ) const override;
+		void report( Report& report ) const override;
 
 		// each frame while a savestate waits for the engine's threads (Multicore::hold), whatever the row says: lets the
 		// third context go. on Linux it first has the material system make its worker, so that every savestate has it

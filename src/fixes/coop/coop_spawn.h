@@ -220,6 +220,7 @@ namespace p2sr {
 		void remove( ) override;
 
 		std::string detail( ) const override;
+		void report( Report& report ) const override;
 
 		void set_link( const coop_spawn_link_t& link ) noexcept {
 			m_link = link;
@@ -302,6 +303,9 @@ namespace p2sr {
 		// the host's hold: one frame of it, and its end.
 		void hold_frame( float frame_time );
 		void end_hold( bool unpause );
+
+		// for report( ): why nothing of it can act in this session; null when it can.
+		const char* idle_word( ) const noexcept;
 
 		// this client's role in words, for detail( ).
 		const char* role_text( ) const noexcept;

@@ -100,6 +100,9 @@ namespace p2sr {
 
 		// -- what the other parts read --
 
+		// how the game's picture is made and shown now, for the demos (report.h).
+		void report( Report& report ) const;
+
 		// a game cvar's value; false when it isn't found.
 		bool variable_value( const char* name, float& value ) const;
 

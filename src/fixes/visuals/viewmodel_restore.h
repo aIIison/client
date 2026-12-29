@@ -25,13 +25,23 @@ namespace p2sr {
 		// finds CreateViewModel and the server's globals.
 		void install( ) override;
 		void remove( ) override;
+		void report( Report& report ) const override;
 
 		// makes the view model if the player has none.
 		void on_level_start( const level_start_event_t& event );
 
 	private:
+		// report( ) says what it did at this level's start, off or on.
+		bool hears( ) const noexcept override {
+			return true;
+		}
+
 		const sdk::CBaseEntityList* const* m_entity_list{ };
 		const sdk::CGlobalVars*            m_globals{ };
+
+		// at the start of the level that is played: it looked for a missing view model, and made one.
+		bool m_looked{ };
+		bool m_made{ };
 	};
 
 }

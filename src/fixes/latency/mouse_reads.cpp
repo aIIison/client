@@ -1,6 +1,7 @@
 #include "mouse_reads.h"
 
 #include "fixes.h"
+#include "report.h"
 
 #include <cstdio>
 
@@ -64,6 +65,12 @@ namespace p2sr {
 
 		return std::to_string( thread.reports( ) ) + " reports in " + std::to_string( thread.batches( ) ) +
 		       " batches, " + std::to_string( mouse.reads( ) ) + " reads, " + shared;
+	}
+
+	void RawMouseThread::report( Report& report ) const {
+		const char* const word = get< MouseReads >( ).mouse( ).running( ) ? "running" : "not_running";
+
+		report.state( "raw_mouse_thread", on( ) ? word : state_word( ) );
 	}
 
 }

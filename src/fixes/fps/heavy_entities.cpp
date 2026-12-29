@@ -1,6 +1,7 @@
 #include "heavy_entities.h"
 
 #include "console.h"
+#include "report.h"
 #include "server/edict.h"
 #include "server/entities.h"
 
@@ -69,6 +70,12 @@ namespace p2sr {
 		const std::string role = active( ) ? "hosting coop, " : "not hosting coop, ";
 
 		return role + std::to_string( m_sent.load( std::memory_order_relaxed ) ) + " sent without a PVS test";
+	}
+
+	void HeavyEntities::report( Report& report ) const {
+		const bool alone = m_role.load( std::memory_order_relaxed ) == coop_role_t::none;
+
+		report.state( "send_heavy_entities", on( ) && alone ? "inactive" : server_word( ) );
 	}
 
 	bool HeavyEntities::heavy( const sdk::CServerNetworkProperty& property ) const noexcept {

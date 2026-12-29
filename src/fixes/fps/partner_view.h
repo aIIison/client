@@ -33,6 +33,7 @@ namespace p2sr {
 		void follow( ) override;
 
 		std::string detail( ) const override;
+		void report( Report& report ) const override;
 
 		// a new map has new textures and panels.
 		void on_map_loaded( const map_loaded_event_t& event );

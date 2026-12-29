@@ -43,6 +43,7 @@ namespace p2sr {
 		void on_frame( const frame_event_t& event );
 
 		std::string detail( ) const override;
+		void report( Report& report ) const override;
 
 		bool active( ) const noexcept {
 			return heavy_entities_active( on( ), m_role.load( std::memory_order_relaxed ) );
