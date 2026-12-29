@@ -556,6 +556,9 @@ map's outputs ([re/coop_presses.md](re/coop_presses.md)), and twin levers that h
   each other, at least one by P's use. P's own that didn't move 4 ticks after its press, or whose twin
   moved later than the run's lead and 10 ticks allow, is pressed again with `Open`: 3 times at most, 10
   ticks apart (`Replay::press_together`).
+- **Two buttons of P's own** in one group (the race of Buttons needs all four within 8 s): the second only counts while
+  the first still does (`m_press_spans`). The first can run out in our game while P waits before the second for a player
+  who is late. P then stops before the second one and uses the first again ("Its own work undone").
 
 ## Pings, countdowns and taunts
 
@@ -815,14 +818,18 @@ that share its landing.
   the door it was.
 - **For a dropper with a button** that it pressed itself, P presses it again when no cube comes. Not while the player
   has any object: the dropper would take that one away.
+- **The first of two buttons that ran out** ("Presses made together", `ran_out_before`) it presses again at once, before
+  the second. One of its presses that it makes again later starts from the first too.
 - **With none of those** it is the player's part. P waits, and a player who is only late never makes it go back.
 - **Where to:** 12 ticks (`use_lead`) before that act, or before the cube's pickup. Its tries and its rest are those of a
   fall, counted where it stood. The rest ends at once when what it stood for is there, or something else is missing, but
   not for a player who walks by.
 
 **Seen in game** (`tests/game/partner_recover_cube.cfg`, hidden, Windows): on Buttons, Orange's cube dissolves in its hands.
-Orange goes back, stands before the dropper with "Waiting for the cube", takes its next cube, and both finish. Not seen in
-game yet: its own work undone, which only the unit tests cover.
+Orange goes back, stands before the dropper with "Waiting for the cube", takes its next cube, and both finish. With a
+player who falls at 40% of the same chamber's run (`amc_full_run.ps1 -Death`), Orange's first button runs out while it
+waits before its second: it presses both again, and both finish. Not seen in game yet: the rest of its own work undone,
+which only the unit tests cover.
 
 ## The session
 

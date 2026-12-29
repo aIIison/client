@@ -363,6 +363,18 @@ namespace p2sr::recorded_partner {
 			held = index;
 		}
 
+		// or a button of its own that ran out, before the next one of its group: it is pressed again first.
+		for( const press_span_t& span : m_demo.m_press_spans ) {
+			const double block = static_cast< double >( span.m_block );
+
+			if( !recovers( ) || block < track - same_tick || block >= stop || !ran_out( m_demo, span, m_last_tick ) )
+				continue;
+
+			stop = block;
+			link = no_link;
+			held = no_link;
+		}
+
 		into = stop - static_cast< double >( m_demo.m_run_start );
 
 		return stop < no_stop;

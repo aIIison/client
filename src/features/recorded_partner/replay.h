@@ -495,6 +495,7 @@ namespace p2sr::recorded_partner {
 		stood_for_t   stands_for( );
 		bool          may_redo( const partner_outcome_t& outcome, const stood_for_t& what );
 		body_reason_t still_undone( );
+		bool          ran_out_before( redo_t& redo ) const;
 		bool          undone_work( std::int32_t server_tick, redo_t& redo );
 		bool          go_for_work( std::int32_t server_tick, const vector_t& at );
 
@@ -745,7 +746,7 @@ namespace p2sr::recorded_partner {
 		                   const body_world_t& world );
 
 		// the first link the partner may not pass, at or ahead of the track: its block tick into the run and the
-		// link (its index; no_link for a test's hold, which is held_at). none: false.
+		// link (its index; no_link for a test's hold, which is held_at, or a button that ran out). none: false.
 		bool next_stop( double& into, std::size_t& link, std::size_t& held ) const noexcept;
 
 		// ran ticks stood at a link, or at a test's hold.
