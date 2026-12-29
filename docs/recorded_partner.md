@@ -494,7 +494,8 @@ run's start is still held goes its way too (Laser Crusher's and Fling Crushers' 
 **What it catches in flight** comes on a clock of the map's own that started at the load, not at the run's
 start. Where the run's object was when the demo first saw it fly, ours of that name is put with the run's
 speed (`fly`, `flight_start`), unless it is within 48 units already. A catch is one that flew 256 units or
-more and started far from P (`catch_hold`).
+more and started far from P (`catch_hold`), and that R didn't have last: what they bring comes when they do,
+and P waits for it ("Links").
 
 ## The run's portals
 

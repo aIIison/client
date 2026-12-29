@@ -156,6 +156,12 @@ namespace p2sr::recorded_partner {
 	// ours is looked for anew, and flies again.
 	void look_anew( partner_held_t& held ) noexcept;
 
+	// the partner had an object since a tick, before it picks it up again.
+	bool had_since( const replay_demo_t& demo, const partner_held_t& held, std::int32_t tick ) noexcept;
+
+	// the tick the runner took what the partner picks up from them, or after them; -1 when they didn't have it last.
+	std::int32_t brought_by_runner( const replay_demo_t& demo, const partner_held_t& held ) noexcept;
+
 	// the spans the demo's player held something, in pickup order.
 	void held_from( const std::vector< demos::carried_t >& carried, std::vector< partner_held_t >& held );
 

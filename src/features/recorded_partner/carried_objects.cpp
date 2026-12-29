@@ -141,11 +141,32 @@ namespace p2sr::recorded_partner {
 		                  } );
 	}
 
+	bool had_since( const replay_demo_t& demo, const partner_held_t& held, std::int32_t tick ) noexcept {
+		return std::any_of( demo.m_held.begin( ), demo.m_held.end( ), [ & ]( const partner_held_t& one ) {
+			return one.m_entity == held.m_entity && one.m_from > tick && one.m_from < held.m_from;
+		} );
+	}
+
+	std::int32_t brought_by_runner( const replay_demo_t& demo, const partner_held_t& held ) noexcept {
+		std::int32_t brought = none;
+
+		for( const demos::taken_t& taken : demo.m_taken ) {
+			if( taken.m_entity == held.m_entity && taken.m_tick < held.m_from )
+				brought = taken.m_tick;
+		}
+
+		return had_since( demo, held, brought ) ? none : brought;
+	}
+
 	bool catch_hold( const replay_demo_t& demo, const partner_held_t& held, std::int32_t& tick,
 	                 vector_t& place ) noexcept {
 		const std::vector< demos::demo_moment_t >& flight = held.m_coming;
 
 		if( flight.empty( ) || held.m_from <= demo.m_run_start || held.m_path.empty( ) )
+			return false;
+
+		// what the runner brings comes when they do.
+		if( brought_by_runner( demo, held ) >= 0 )
 			return false;
 
 		// did it come from far enough?

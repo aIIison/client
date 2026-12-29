@@ -574,25 +574,14 @@ namespace p2sr::recorded_partner {
 
 		// the tick somebody else had brought what the partner picks up; -1 when nobody did.
 		std::int32_t brought_at( const replay_demo_t& demo, const partner_held_t& held ) noexcept {
-			std::int32_t brought = none;
-
-			// the runner had it last?
-			for( const demos::taken_t& taken : demo.m_taken ) {
-				if( taken.m_entity == held.m_entity && taken.m_tick < held.m_from )
-					brought = taken.m_tick;
-			}
-
-			// not when the partner itself had it since.
-			const bool ours_since =
-			    std::any_of( demo.m_held.begin( ), demo.m_held.end( ), [ & ]( const partner_held_t& one ) {
-				    return one.m_entity == held.m_entity && one.m_from > brought && one.m_from < held.m_from;
-			    } );
-
-			if( ours_since )
-				return none;
+			std::int32_t brought = brought_by_runner( demo, held );
 
 			if( brought >= 0 )
 				return brought;
+
+			// its own.
+			if( had_since( demo, held, none ) )
+				return none;
 
 			// what it catches in flight is put on its way for it.
 			std::int32_t tick{ };

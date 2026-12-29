@@ -562,6 +562,14 @@ namespace p2sr::tests {
 			unnamed.m_name[ 0 ]    = '\0';
 			const bool needs_name  = !flight_start( demo, unnamed, start, velocity );
 
+			// one the runner had until then comes when they bring it.
+			replay_demo_t  brings = demo;
+			demos::taken_t taken{ };
+			taken.m_entity = ball.m_entity;
+			taken.m_tick   = 640;
+			brings.m_taken.push_back( taken );
+			const bool brought = !flight_start( brings, ball, start, velocity );
+
 			// ours waits at the pit's edge, or already flies in step.
 			flight_world_t waiting;
 			play_flight( demo, { -768.0f, -181.0f, 37.0f }, waiting );
@@ -574,10 +582,11 @@ namespace p2sr::tests {
 
 			const bool runs = world_record_ball_flies( );
 
-			const bool all = started && needs_name && flown && left_alone && runs;
+			const bool all = started && needs_name && brought && flown && left_alone && runs;
 			if( !all )
-				std::printf( "    ball flight: started %d named %d flown %d (%d moves at %d) left alone %d runs %d\n",
-				             started, needs_name, flown, waiting.m_moves, waiting.m_moved_at, left_alone, runs );
+				std::printf( "    ball flight: started %d named %d brought %d flown %d (%d moves at %d) left alone %d "
+				             "runs %d\n",
+				             started, needs_name, brought, flown, waiting.m_moves, waiting.m_moved_at, left_alone, runs );
 
 			return all;
 		}
