@@ -253,6 +253,7 @@ namespace p2sr::custom_actions {
 			std::string   m_game_action;  // "+duck 17" while it is held; empty for none
 			bool          m_remapped{ };  // its key remaps are on
 			bool          m_own_key{ };   // turned on by a key of its own
+			std::uint32_t m_refused{ };   // a bit for each step that its row or the game refused
 		};
 
 		// an action's command, and whether key_event wants the keys now.
@@ -290,7 +291,6 @@ namespace p2sr::custom_actions {
 		bool                      m_filtering{ };
 
 		std::uint32_t m_running{ };
-		std::uint32_t m_refused{ };  // a bit for each step of the last apply that its row refused
 
 		std::uint32_t m_serial{ };
 		bool          m_read_only{ };  // the file is from a newer client or couldn't be read: never written

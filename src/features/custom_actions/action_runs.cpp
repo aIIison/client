@@ -52,8 +52,11 @@ namespace p2sr::custom_actions {
 			return "key " + step.m_row + " does " + step.m_value;
 		}
 
-		// and as it ended. empty for one that stays: a press's rows, and a command that holds nothing.
+		// and as it ended. empty for one that did nothing or stays: a press's rows, and a command that holds nothing.
 		std::string end_text( const step_t& step, const run_t::step_result_t& result, bool put_back ) {
+			if( result.m_refused )
+				return { };
+
 			switch( step.m_kind ) {
 			case step_kind_t::setting:
 				return put_back ? step.m_row + " put back, now " + result.m_now : "";

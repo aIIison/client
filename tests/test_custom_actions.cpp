@@ -1009,8 +1009,7 @@ namespace p2sr::tests {
 
 			expect( list.press( id, true, settings::key_named( "f" ) ) == pressed_t::restored );
 			expect( told( *bench, { "ended and put the values back, by key f; toggle, anywhere: cl_fov put back; "
-			                        "test_size put back, now 5; feature_funnel_into_portals put back, now 1; "
-			                        "-duck asked for" } ) );
+			                        "test_size put back, now 5; -duck asked for" } ) );
 
 			// an edit ends it, and the next run has the edited steps.
 			expect( list.press( id, true ) == pressed_t::applied );

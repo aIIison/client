@@ -699,7 +699,6 @@ namespace p2sr::custom_actions {
 		active_t active;
 		active.m_id = action.m_id;
 		m_running   = action.m_id;
-		m_refused   = 0;
 
 		for( std::size_t index = 0; index < action.m_steps.size( ); ++index ) {
 			const step_t& step = action.m_steps[ index ];
@@ -719,7 +718,7 @@ namespace p2sr::custom_actions {
 					active.m_game_action = command;
 
 				if( !sent )
-					m_refused |= 1u << index;
+					active.m_refused |= 1u << index;
 
 				continue;
 			}
@@ -731,7 +730,7 @@ namespace p2sr::custom_actions {
 			}
 
 			if( !set_value( step, action.m_id, keep ) )
-				m_refused |= 1u << index;
+				active.m_refused |= 1u << index;
 		}
 
 		m_running = 0;
@@ -785,12 +784,13 @@ namespace p2sr::custom_actions {
 
 		m_running = 0;
 
+		const std::uint32_t refused = active->m_refused;
 		m_active.erase( std::remove_if( m_active.begin( ), m_active.end( ),
 		                                [ id ]( const active_t& each ) { return each.m_id == id; } ),
 		                m_active.end( ) );
 
 		if( const action_t* const action = find( id ) )
-			tell( *action, action->m_mode == mode_t::press ? pressed_t::released : pressed_t::restored, trigger, 0 );
+			tell( *action, action->m_mode == mode_t::press ? pressed_t::released : pressed_t::restored, trigger, refused );
 	}
 
 	void CustomActions::tell( const action_t& action, pressed_t result, const trigger_t& trigger,
@@ -851,7 +851,7 @@ namespace p2sr::custom_actions {
 		if( !once || !started.m_game_action.empty( ) || started.m_remapped )
 			m_active.push_back( started );
 
-		tell( *action, pressed_t::applied, trigger, m_refused );
+		tell( *action, pressed_t::applied, trigger, started.m_refused );
 
 		return pressed_t::applied;
 	}
