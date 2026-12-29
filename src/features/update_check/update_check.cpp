@@ -58,6 +58,11 @@ namespace p2sr::update_check {
 		}
 	}
 
+	UpdateCheck::UpdateCheck( ) : SelfAdding{ "update_check", stage_t::menus } {
+		after< Leaderboard >( );
+		after< settings::AboutRows >( );
+	}
+
 	UpdateCheck::~UpdateCheck( ) {
 		remove( );
 	}

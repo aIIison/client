@@ -2,11 +2,11 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/loading_part.h"
 #include "client/part_callbacks.h"
 #include "console.h"
 #include "coop/robot_switch.h"
 #include "fps/multicore.h"
+#include "loading/startup_film_client.h"
 #include "partner_session/partner_session.h"
 #include "practice/practice.h"
 #include "practice/practice_rows.h"
@@ -59,7 +59,7 @@ namespace p2sr::instant_restart {
 
 		// what the player sees of it.
 		sources.m_run          = member_callback< &Client::run_command >;
-		sources.m_fade_sound   = loading_callback< &LoadingPart::fade_sound >;
+		sources.m_fade_sound   = component_callback< &startup_film::StartupFilm::fade_sound >;
 		sources.m_fade_in      = member_callback< &Client::ui, &Ui::fade_in_picture >;
 		sources.m_hold_picture = member_callback< &Client::ui, &Ui::hold_picture >;
 		sources.m_notice       = &show_toast< toast_t::warning >;

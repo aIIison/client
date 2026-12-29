@@ -3,11 +3,13 @@
 #include "client.h"
 #include "client/game_part.h"
 #include "clock.h"
+#include "loading/game_restart.h"
 #include "loading/instant_launch.h"
 #include "loading/resume.h"
 #include "log_file.h"
 #include "match_lobby.h"
 #include "os.h"
+#include "practice/practice_rows.h"
 #include "test_mode.h"
 #include "ui_backend.h"
 #include "user_data.h"
@@ -37,7 +39,7 @@ namespace p2sr {
 			if( !game_restart::take( user_data, unix_time( ), resume ) )
 				return false;
 
-			g_client.resume_after_restart( resume );
+			g_client.get< game_restart::GameRestart >( ).came_from( resume );
 			early_log( "[p2sr] restart: back from a restart, %s instant savestates",
 			           resume.m_instant ? "with" : "without" );
 
@@ -131,7 +133,7 @@ namespace p2sr {
 		const bool             resumed = take_resume( user_data, resume );
 		const bool             asked   = take_instant_answer( );
 
-		g_client.start_instant( resumed ? resume.m_instant : asked );
+		g_client.get< practice::Savestates >( ).ask_for( resumed ? resume.m_instant : asked );
 
 		// a test run's restart names the script the new start runs.
 		std::string test_script = options.m_test_script;

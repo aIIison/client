@@ -6,8 +6,10 @@
 #include "client/settings_part.h"
 #include "config.h"
 #include "console.h"
+#include "custom_actions/custom_actions.h"
 #include "custom_actions/step_rows.h"
 #include "display_format.h"
+#include "game_options/game_options_screen.h"
 #include "ui.h"
 
 #include <cstddef>
@@ -123,7 +125,7 @@ namespace p2sr::sar_import {
 	                               const std::vector< cfg_file_t >& files ) {
 		// every row there is, with its value now.
 		const std::vector< custom_actions::step_row_t > rows =
-		    custom_actions::step_rows( config( ), client( ).settings( ).m_game_options.model( ) );
+		    custom_actions::step_rows( config( ), get< game_options::GameOptionsScreen >( ).model( ) );
 
 		// what the plan compares the files with.
 		plan_sources_t sources{ };
@@ -172,8 +174,8 @@ namespace p2sr::sar_import {
 		targets.m_bind    = component_callback< &SarImport::bind_key >;
 
 		// the settings rows.
-		targets.m_read  = settings_callback< &SettingsPart::read_step >;
-		targets.m_write = settings_callback< &SettingsPart::write_step >;
+		targets.m_read  = component_callback< &custom_actions::CustomActions::read_step >;
+		targets.m_write = component_callback< &custom_actions::CustomActions::write_step >;
 		targets.m_store = component_callback< &SarImport::store_step >;
 
 		// their values by place.
@@ -181,14 +183,14 @@ namespace p2sr::sar_import {
 		targets.m_set_places = component_callback< &SarImport::set_places >;
 
 		// the custom actions, and the folder the triggers and the snapshot for Undo go to.
-		targets.m_actions   = &client( ).settings( ).m_custom_actions;
+		targets.m_actions   = &get< custom_actions::CustomActions >( );
 		targets.m_user_data = client( ).user_data( );
 
 		return targets;
 	}
 
 	bool SarImport::bind_key( std::int32_t code, const char* command ) {
-		return client( ).settings( ).m_game_options.model( ).bind( code, command );
+		return get< game_options::GameOptionsScreen >( ).model( ).bind( code, command );
 	}
 
 	bool SarImport::store_step( const custom_actions::step_t& step, const char* value ) {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "config.h"
 #include "events.h"
 #include "hud.h"
@@ -91,7 +92,7 @@ namespace p2sr::hud {
 		float m_position;
 	};
 
-	class HudEditor {
+	class HudEditor : public SelfAdding< HudEditor, Component > {
 	public:
 		static constexpr const char* screen_id  = "hud_editor";
 		static constexpr const char* model_name = "hud_editor";
@@ -119,18 +120,22 @@ namespace p2sr::hud {
 			const char* m_user_data;  // where shared files go; null: none
 		};
 
-		HudEditor( ) = default;
-		~HudEditor( );
-		HudEditor( const HudEditor& )            = delete;
-		HudEditor& operator=( const HudEditor& ) = delete;
+		HudEditor( );
+		~HudEditor( ) override;
+
+		void install( ) override;
 
 		bool install( const sources_t& sources );
-		void remove( );
+		void remove( ) override;
 
 		// opens over the HUD. closed( context, saved ) runs when it closes, to
 		// bring back the screen that opened it. false when not installed or
 		// the UI refused the screen.
 		bool open( closed_fn_t closed = nullptr, void* context = nullptr );
+
+		// from Settings, the pause menu or p2sr_hud_edit: the screens that would cover the HUD close while it is open, and
+		// come back when it closes (hud_editor_client.cpp).
+		bool edit_layout( );
 
 		// keep the layouts and write them; or put back the ones from when it opened.
 		void done( );
@@ -347,6 +352,15 @@ namespace p2sr::hud {
 		}
 
 	private:
+		void press_edit( std::int32_t );  // its row's button
+		void close_covering_screens( );
+		void open_covered_screens( bool );
+
+		// which screens it closed.
+		bool m_reopen_menu{ };
+		bool m_reopen_pause{ };
+		bool m_reopen_settings{ };
+
 		// hud_editor_edits.cpp: undo, showing and hiding, resetting, and copying between layouts.
 
 		// an element in every layout.

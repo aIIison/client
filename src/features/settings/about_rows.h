@@ -1,24 +1,25 @@
 #pragma once
 
+#include "component.h"
 #include "settings_screen.h"
 
 // Settings > General > About: the client's version (core/version.h, from the release tag) and whether a newer one is
 // out (update_check/), the folder it runs from and its licenses. game thread, never per frame.
 namespace p2sr::settings {
-	class AboutRows {
+	class AboutRows : public SelfAdding< AboutRows, Component > {
 	public:
 		static constexpr const char* client_row{ "about_client" };
 		static constexpr const char* folder_row{ "about_folder" };
 		static constexpr const char* licence_row{ "about_licence" };
 
-		AboutRows( ) = default;
-		~AboutRows( );
-		AboutRows( const AboutRows& )            = delete;
-		AboutRows& operator=( const AboutRows& ) = delete;
+		AboutRows( );
+		~AboutRows( ) override;
+
+		void install( ) override;
 
 		// adds the rows; version and folder are copied. false when the config or Settings refused any of them.
 		bool install( Config& config, SettingsScreen& settings, const char* version, const char* folder );
-		void remove( );
+		void remove( ) override;
 
 		// "P2SR Client 0.4.0", and the folder.
 		const char* version( ) const noexcept {

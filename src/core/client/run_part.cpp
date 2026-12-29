@@ -15,14 +15,16 @@
 #include "hide_cm_popup.h"
 #include "hud/hud_status.h"
 #include "latency/frame_limiter.h"
+#include "loading/game_restart.h"
 #include "loading/load_uncap.h"
-#include "loading_part.h"
+#include "loading/loading_screen.h"
 #include "match_lobby.h"
 #include "menus/menu_screen.h"
 #include "menus/pause_screen.h"
 #include "menus/screen.h"
-#include "mods_part.h"
+#include "mod_loader.h"
 #include "part_callbacks.h"
+#include "practice/practice_rows.h"
 #include "recorded_partner/recorded_partner.h"
 #include "run/preflight_screen.h"
 #include "run/timer.h"
@@ -225,7 +227,7 @@ namespace p2sr {
 		// those that open by themselves aren't among them.
 		m_client->get< menu::MenuScreen >( ).set_badge( badge );
 		m_client->get< pause::PauseScreen >( ).set_badge( badge );
-		m_client->loading( ).m_loading.set_badge( badge );
+		m_client->get< loading::LoadingScreen >( ).set_badge( badge );
 
 		// and the pre-run check, which lists the same reasons.
 		m_client->get< preflight::PreflightScreen >( ).refresh( );
@@ -236,7 +238,7 @@ namespace p2sr {
 		// mods load only at start.
 		m_run_mode.set_mods_source( member_callback< &mods::ModLoader::unverified_loaded >,
 		                            member_callback< &mods::ModLoader::unapproved_content_loaded >,
-		                            &m_client->mods( ).m_mods );
+		                            &m_client->get< mods::ModLoader >( ) );
 
 		// a Solo Co-op run keeps sv_cheats on for the robot switch, and only there the rules allow it.
 		m_run_mode.set_cheats_source( member_callback< &Client::solo_coop_run >, m_client );
@@ -249,15 +251,8 @@ namespace p2sr {
 		m_run_mode.set_development_build( update_check::dev_build( version( ) ) );
 
 		// nor is a session with instant savestates: the badge offers the restart that ends it.
-		LoadingPart& loading = m_client->loading( );
-		loading.offer_restart( );
-
-		// a restarted game goes back to where the player was.
-		const bool resumes = !loading.m_resumed ||
-		                     m_client->events( ).add_listener< frame_event_t >(
-		                         member_callback< &Client::loading, &LoadingPart::resume_frame >, m_client );
-
-		m_client->require( resumes, "the restart can't go back where you were: no room for its frame listener" );
+		m_run_mode.set_instant_savestates( m_client->get< practice::Savestates >( ).in_this_game( ),
+		                                   m_client->get< game_restart::GameRestart >( ).can_restart( ) );
 
 		// Run mode refuses development commands, and one left on from practice marks the run.
 		m_run_mode.set_development_source( run_callback< &RunPart::development_on >, m_client );

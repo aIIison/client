@@ -22,9 +22,11 @@
 #include "game_maps.h"
 #include "game_options/portal_funnel.h"
 #include "game_options/remembered_cvar.h"
+#include "hud/hud.h"
 #include "latency/frame_limiter.h"
 #include "loading/load_delay.h"
 #include "menus/menu_screen.h"
+#include "modpacks/modpacks.h"
 #include "pause_takeover.h"
 #include "practice/practice_rows.h"
 #include "practice/practice_screen.h"
@@ -192,7 +194,7 @@ namespace p2sr::tests {
 
 			// the boards install without asking, allowed in run mode. modpacks, on by default, await approval but count
 			// only while one is mounted: none is, so the run status stays allowed.
-			if( !client.feature_active( feature_t::modpacks ) || !client.get< boards::Boards >( ).on( ) ||
+			if( !client.get< modpacks::Modpacks >( ).on( ) || !client.get< boards::Boards >( ).on( ) ||
 			    client.run_status( ) != run_status_t::allowed )
 				return false;
 
@@ -546,7 +548,7 @@ namespace p2sr::tests {
 			if( !client.startup( { temp.path( ), false, false } ) || !client.errors( ).empty( ) )
 				return false;
 
-			for( const feature_t which : { timer::Timer::which( ), triggers::SplitTriggers::which( ), feature_t::hud,
+			for( const feature_t which : { timer::Timer::which( ), triggers::SplitTriggers::which( ), hud::Hud::which( ),
 			                               menu::MenuScreen::which( ), settings::OpenSettings::which( ) } ) {
 				if( !client.feature_active( which ) )
 					return false;

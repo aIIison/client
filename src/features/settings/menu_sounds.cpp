@@ -8,6 +8,9 @@
 
 // the menus' sounds as settings, and what the Audio page's rows read and set.
 namespace p2sr::settings {
+	MenuSounds::MenuSounds( ) : SelfAdding{ "menu_sounds", stage_t::settings } {
+	}
+
 	MenuSounds::~MenuSounds( ) {
 		remove( );
 	}

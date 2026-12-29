@@ -2,13 +2,13 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/loading_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "console.h"
 #include "coop_link.h"
 #include "coop_lobby_screen.h"
 #include "fullgame/fullgame.h"
+#include "loading/loading_screen.h"
 #include "match_lobby.h"
 #include "menus/menu_screen.h"
 #include "ui.h"
@@ -120,7 +120,7 @@ namespace p2sr::coop {
 		constexpr std::int32_t step_percent{ 8 };
 
 		const std::int32_t percent = step * step_percent;
-		if( !client( ).loading( ).m_loading.hold( map, percent, percent + step_percent ) )
+		if( !get< loading::LoadingScreen >( ).hold( map, percent, percent + step_percent ) )
 			return false;
 
 		get< menu::MenuScreen >( ).keep_closed( true );
@@ -128,7 +128,7 @@ namespace p2sr::coop {
 	}
 
 	void HostSwap::uncover_map( ) {
-		client( ).loading( ).m_loading.release( );
+		get< loading::LoadingScreen >( ).release( );
 		get< menu::MenuScreen >( ).keep_closed( false );
 
 		// the lobby has missed the new session. who joined it is no news by now.

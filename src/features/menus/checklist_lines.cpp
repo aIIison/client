@@ -3,11 +3,12 @@
 #include "board_submit/board_submit.h"
 #include "boards/boards.h"
 #include "client.h"
-#include "client/hud_part.h"
 #include "client/settings_part.h"
 #include "display_format.h"
-#include "feature_table.h"
 #include "find_or_add.h"
+#include "game_options/game_options_screen.h"
+#include "hud/hud.h"
+#include "hud/hud_editor.h"
 #include "import/livesplit_import.h"
 #include "import/sar_import.h"
 #include "import/sar_import_screen.h"
@@ -66,7 +67,7 @@ namespace p2sr::menu {
 	}
 
 	std::string RunnerChecklist::restart_keys( ) const {
-		return client( ).settings( ).m_game_options.model( ).key_labels_of( "p2sr_restart" );
+		return get< game_options::GameOptionsScreen >( ).model( ).key_labels_of( "p2sr_restart" );
 	}
 
 	// -- how they stand --
@@ -84,7 +85,7 @@ namespace p2sr::menu {
 		case checklist_step_t::speedrun_name:
 			return speedrun_name( );
 		case checklist_step_t::hud:
-			return { client( ).feature_available( feature_t::hud ), m_hud_seen, false,
+			return { get< hud::Hud >( ).works( ), m_hud_seen, false,
 			         "What you see while you play, and where. A SAR HUD doesn't come over.", "Edit layout" };
 		}
 
@@ -213,7 +214,7 @@ namespace p2sr::menu {
 			set_up_auto_submit( );
 			break;
 		case checklist_step_t::hud:
-			m_hud_seen = client( ).hud( ).open_hud_editor( );
+			m_hud_seen = get< hud::HudEditor >( ).edit_layout( );
 			break;
 		default:
 			break;

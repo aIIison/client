@@ -1,14 +1,14 @@
-#include "mods_part.h"
-
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "console.h"
-#include "game_part.h"
+#include "modpacks.h"
 #include "text.h"
 
 #include <cstdint>
 #include <cstring>
 
 // the modpacks' console commands, for development and the game tests (tests/game/modpacks.cfg).
-namespace p2sr {
+namespace p2sr::modpacks {
 
 	namespace {
 		// anything but 0 switches on.
@@ -17,11 +17,11 @@ namespace p2sr {
 		}
 
 		void modpacks_command( const sdk::CCommand& ) {
-			g_client.mods( ).m_modpacks.print( &console_print_line, nullptr );
+			g_client.get< Modpacks >( ).print( &console_print_line, nullptr );
 		}
 
 		void modpacks_reload_command( const sdk::CCommand& ) {
-			const bool reloading = g_client.mods( ).m_modpacks.reload( );
+			const bool reloading = g_client.get< Modpacks >( ).reload( );
 
 			console_print( reloading ? "[p2sr] modpacks: reloading\n"
 			                         : "[p2sr] modpacks: off; the list is read again only\n" );
@@ -31,7 +31,7 @@ namespace p2sr {
 			const char* name = command.Arg( 1 );
 			const bool  on   = on_argument( command.Arg( 2 ) );
 
-			if( !g_client.mods( ).m_modpacks.set_pack_enabled( name, on ) ) {
+			if( !g_client.get< Modpacks >( ).set_pack_enabled( name, on ) ) {
 				console_print( "[p2sr] modpacks: no modpack %s in the list yet (p2sr_modpacks lists them)\n", name );
 				return;
 			}
@@ -40,7 +40,7 @@ namespace p2sr {
 		}
 
 		void modpacks_watch_command( const sdk::CCommand& command ) {
-			modpacks::Modpacks& modpacks = g_client.mods( ).m_modpacks;
+			Modpacks& modpacks = g_client.get< Modpacks >( );
 
 			modpacks.set_watch_enabled( on_argument( command.Arg( 1 ) ) );
 
@@ -54,7 +54,7 @@ namespace p2sr {
 
 			const bool has_places = parse_whole( command.Arg( 2 ), places );
 
-			if( !has_places || !g_client.mods( ).m_modpacks.move_pack( name, places ) ) {
+			if( !has_places || !g_client.get< Modpacks >( ).move_pack( name, places ) ) {
 				console_print( "[p2sr] modpacks: no modpack %s in the list, or no number of places\n", name );
 				return;
 			}
@@ -65,23 +65,17 @@ namespace p2sr {
 		// for the maintainers, who add a modpack the moderators approved.
 		void modpacks_manifest_command( const sdk::CCommand& command ) {
 			const char* name    = command.Arg( 1 );
-			const bool  mounted = g_client.mods( ).m_modpacks.print_manifest( name, &console_print_line, nullptr );
+			const bool  mounted = g_client.get< Modpacks >( ).print_manifest( name, &console_print_line, nullptr );
 
 			if( !mounted )
 				console_print( "[p2sr] modpacks: %s isn't a mounted modpack (switch it on in Practice mode first)\n",
 				               name );
 		}
-
-		// the page over whatever shows, for the game test that clicks its switch.
-		void modpacks_page_command( const sdk::CCommand& ) {
-			if( !g_client.mods( ).m_mods_screen.open( ) )
-				console_print( "[p2sr] modpacks: the Mods & modpacks page isn't there\n" );
-		}
 	}
 
 	// players use the Mods & modpacks page in Settings, which does the same.
-	void ModsPart::add_commands( ) {
-		EngineBridge& engine = m_client->game( ).m_engine;
+	void Modpacks::first_frame( ) {
+		EngineBridge& engine = game( );
 
 		engine.add_command( "p2sr_modpacks", "List the modpacks, their state and what is mounted.", &modpacks_command );
 
@@ -102,7 +96,5 @@ namespace p2sr {
 		    "p2sr_modpacks_manifest",
 		    "Print a mounted modpack's files and hashes as an approved list entry: p2sr_modpacks_manifest <name>.",
 		    &modpacks_manifest_command );
-
-		engine.add_command( "p2sr_modpacks_page", "Open the Mods & modpacks page.", &modpacks_page_command );
 	}
 }

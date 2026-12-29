@@ -1,6 +1,5 @@
 #include "load_hooks.h"
 
-#include "callback.h"
 #include "frontend_interface.h"
 #include "game_modules.h"
 
@@ -8,37 +7,37 @@ namespace p2sr {
 
 	LoadHooks* LoadHooks::m_instance{ };
 
+	LoadHooks::LoadHooks( ) : SelfAdding{ "load_hooks", stage_t::loading } {
+	}
+
 	LoadHooks::~LoadHooks( ) {
 		remove( );
 	}
 
-	bool LoadHooks::install( Events& events ) {
-		if( m_instance && m_instance != this )
-			return false;
-
-		remove( );
-
-		m_events  = &events;
-		m_problem = nullptr;
-
-		return events.add_listener< frame_event_t >( member_callback< &LoadHooks::on_frame >, this );
+	// the engine is there by the first frame.
+	void LoadHooks::first_frame( ) {
+		m_hook_problem = nullptr;
+		m_hooked       = hook( );
 	}
 
 	void LoadHooks::remove( ) {
-		if( m_events )
-			m_events->remove_listeners( this );
-
-		m_events = nullptr;
-
 		// the hooks come out in the reverse order.
 		m_UpdateProgressBar.remove( );
 		m_OnLevelLoadingFinished.remove( );
 		m_OnLevelLoadingStarted.remove( );
-		m_hooked  = false;
-		m_loading = false;
+		m_hooked         = false;
+		m_loading        = false;
+		m_listener_count = 0;
 
 		if( m_instance == this )
 			m_instance = nullptr;
+	}
+
+	std::string LoadHooks::status( ) const {
+		if( m_hook_problem )
+			return std::string{ "load hooks: unavailable, " } + m_hook_problem;
+
+		return m_hooked ? "load hooks: hooked" : "load hooks: waiting for the engine";
 	}
 
 	bool LoadHooks::add_listener( const load_listener_t& listener ) noexcept {
@@ -69,7 +68,7 @@ namespace p2sr {
 		const Module engine      = sdk::engine( );
 		auto* const  engine_vgui = frontend::find_interface< sdk::IEngineVGui >( engine );
 		if( !engine_vgui ) {
-			m_problem = "the engine's VEngineVGui001 wasn't found";
+			m_hook_problem = "the engine's VEngineVGui001 wasn't found";
 			return false;
 		}
 
@@ -83,19 +82,13 @@ namespace p2sr {
 			m_UpdateProgressBar.remove( );
 			m_OnLevelLoadingFinished.remove( );
 			m_OnLevelLoadingStarted.remove( );
-			m_instance = nullptr;
-			m_problem  = "IEngineVGui's loading screen methods couldn't be hooked";
+			m_instance     = nullptr;
+			m_hook_problem = "IEngineVGui's loading screen methods couldn't be hooked";
 
 			return false;
 		}
 
 		return true;
-	}
-
-	// the engine is there by the first frame, so one is enough.
-	void LoadHooks::on_frame( const frame_event_t& ) {
-		m_events->remove_listener< frame_event_t >( member_callback< &LoadHooks::on_frame >, this );
-		m_hooked = hook( );
 	}
 
 	// the listeners hear of the start first, before the engine opens its loading dialog.

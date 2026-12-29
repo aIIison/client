@@ -2,6 +2,7 @@
 
 #include "../../sdk/p2sr_mod.h"
 #include "callback.h"
+#include "component.h"
 #include "config.h"
 #include "content_files.h"
 #include "events.h"
@@ -169,12 +170,17 @@ namespace p2sr::mods {
 		float         m_y;
 	};
 
-	class ModLoader {
+	class ModLoader : public SelfAdding< ModLoader, Component > {
 	public:
 		ModLoader( );
-		~ModLoader( );
-		ModLoader( const ModLoader& )            = delete;
-		ModLoader& operator=( const ModLoader& ) = delete;
+		~ModLoader( ) override;
+
+		void        install( ) override;
+		void        remove( ) override;
+		std::string status( ) const override;
+
+		// what the client gives them.
+		mod_services_t client_services( ) const;
 
 		// find and load every mod; false only without an Events table.
 		bool start( const mod_services_t& services );
@@ -183,7 +189,7 @@ namespace p2sr::mods {
 		void stop( );
 
 		// one entry per mod folder, sorted by folder name.
-		std::vector< mod_status_t > status( ) const;
+		std::vector< mod_status_t > mods( ) const;
 
 		// any native mod but a first-party one is loaded: the badge says "Unverified mods".
 		bool unverified_loaded( ) const noexcept;
@@ -204,9 +210,6 @@ namespace p2sr::mods {
 		// tools, never the frame path.
 		bool value_text( const char* mod, const char* name, std::string& text ) const;
 
-		// p2sr_status's mod lines: a summary, then one line per mod folder.
-		void print_status( print_fn_t print, void* context ) const;
-
 		// the table every mod gets.
 		const p2sr_api_t& api( ) const noexcept;
 
@@ -220,6 +223,9 @@ namespace p2sr::mods {
 			std::string m_reason;
 			bool        m_error{ true };
 		};
+
+		// one toast, however many failed.
+		void tell_failed( ) const;
 
 		// load and its steps; a refused mod is listed too.
 		void                       load( const std::string& root, const std::string& folder_name, bool client_folder );

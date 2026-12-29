@@ -1,5 +1,6 @@
 #pragma once
 
+#include "events.h"
 #include "feature.h"
 
 // the switch over Settings, and how the rest of the client opens it.
@@ -20,5 +21,8 @@ namespace p2sr::settings {
 		// a match of Settings' search whose row is set on another screen: that screen, for a section one has. false when
 		// nothing opened.
 		bool open_elsewhere( const char* section );
+
+	private:
+		void preload_pages( const frame_event_t& );
 	};
 }

@@ -22,7 +22,7 @@ holds (`renderer.md`) and the progress slot the load hooks already swap (`fronte
 
 Measured with `tests/game/loading_present.cfg` and `tests/game/loading_bench.cfg` on Windows
 (hidden 640x360 test copy, `p2sr_performance 0`). Each load logs one
-`[p2sr] loading: presents ...` line (`LoadingPart::log_load`, from `UiBackend::trace_presents` and
+`[p2sr] loading: presents ...` line (`LoadingScreen::load_closed`, from `UiBackend::trace_presents` and
 `LoadingScreen::timing`).
 
 | Load | Total | Engine presents | Presents apart (avg / max) | Engine progress calls | Longest gap between them |

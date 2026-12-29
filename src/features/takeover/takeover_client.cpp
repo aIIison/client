@@ -131,7 +131,7 @@ namespace p2sr::takeover {
 		bool can_cover( void* context ) {
 			const Client& client = client_of( context );
 
-			return client.get< TakeoverHud >( ).works( ) && client.feature_active( feature_t::hud );
+			return client.get< TakeoverHud >( ).works( ) && client.get< hud::Hud >( ).on( );
 		}
 
 		// -- its lead-in, kept for the retries --

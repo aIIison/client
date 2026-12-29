@@ -107,15 +107,15 @@ namespace p2sr::tests {
 			services.m_user_data = user.path( );
 
 			const bool started = loader.start( services );
-			const bool hashed  = loader.status( ).size( ) == 1 && !loader.status( )[ 0 ].m_content_hash.empty( );
+			const bool hashed  = loader.mods( ).size( ) == 1 && !loader.mods( )[ 0 ].m_content_hash.empty( );
 			loader.stop( );
 
 			// now one of the mod's own.
 			const bool within = write_unnamed( inside( user, "mods/theme" ), L"art/panel\xD800.png" );
 			const bool again  = loader.start( services );
-			const bool loaded = loader.status( ).size( ) == 1 && loader.status( )[ 0 ].m_loaded;
+			const bool loaded = loader.mods( ).size( ) == 1 && loader.mods( )[ 0 ].m_loaded;
 			const bool counts = loaded && !loader.unapproved_content_loaded( );
-			const bool whole  = loaded && !loader.status( )[ 0 ].m_content_hash.empty( );
+			const bool whole  = loaded && !loader.mods( )[ 0 ].m_content_hash.empty( );
 			loader.stop( );
 
 			const std::string problem = mods::read_content( user.file( "mods/theme" ), manifest ).m_problem;

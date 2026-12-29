@@ -1,7 +1,8 @@
 #pragma once
 
-#include "menus/chamber_backdrop.h"
 #include "events.h"
+#include "feature.h"
+#include "menus/chamber_backdrop.h"
 #include "progress_bar.h"
 #include "menus/screen_shared.h"
 #include "ui.h"
@@ -74,7 +75,7 @@ namespace p2sr::loading {
 		std::int64_t  m_closed_us;    // -1 while the screen is up
 	};
 
-	class LoadingScreen {
+	class LoadingScreen : public Feature< LoadingScreen > {
 	public:
 		static constexpr const char* screen_id  = "loading";
 		static constexpr const char* model_name = "loading";
@@ -114,16 +115,15 @@ namespace p2sr::loading {
 			void ( *m_leave )( void* context ){ };
 		};
 
-		LoadingScreen( ) = default;
-		~LoadingScreen( );
-		LoadingScreen( const LoadingScreen& )            = delete;
-		LoadingScreen& operator=( const LoadingScreen& ) = delete;
+		LoadingScreen( );
+		~LoadingScreen( ) override;
 
+		void install( ) override;
 		bool install( const sources_t& sources );
-		void remove( );
+		void remove( ) override;
 
 		// off: the next load keeps the stock loading screen.
-		void set_enabled( bool enabled ) noexcept {
+		void set_enabled( bool enabled ) noexcept override {
 			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
 
@@ -189,7 +189,7 @@ namespace p2sr::loading {
 			return m_motion;
 		}
 
-		const char* name( ) const noexcept {
+		const char* map_name( ) const noexcept {
 			return m_text.m_name;
 		}
 
@@ -214,6 +214,26 @@ namespace p2sr::loading {
 		}
 
 	private:
+		// -- in the client (loading_screen_client.cpp) --
+
+		// what the load hooks say, on the game thread. level may be null.
+		void load_started( const char* level, bool local_server );
+		void load_progress( std::int32_t stage );
+		void load_finished( );
+		void tell_coop_map( const char* level );
+
+		// the sources' calls.
+		bool run_time_text( char* text, std::size_t size ) const;
+		void leave_load( );
+		void load_closed( );
+		void bar_settled( );
+
+		const char* load_name( ) const noexcept {
+			return m_file[ 0 ] ? m_file : "load";
+		}
+
+		// -- the screen --
+
 		void on_frame( const frame_event_t& event );
 		void on_level_start( const level_start_event_t& event );
 
@@ -222,7 +242,7 @@ namespace p2sr::loading {
 		void show_picture( const char* level );
 		void start_bar( bool local_server );
 		bool show( );
-		void listen( );
+		void start_listening( );
 
 		void close( );
 		void advance( std::int64_t now_us, std::uint32_t presents );
@@ -231,6 +251,7 @@ namespace p2sr::loading {
 		void stop_listening( );
 
 		std::atomic_bool m_enabled{ true };
+		bool             m_told_coop{ };  // the game was told that its workshop map is for two
 
 		sources_t  m_sources{ };
 		ui_model_t m_model{ invalid_model };

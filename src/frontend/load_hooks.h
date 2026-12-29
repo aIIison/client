@@ -1,11 +1,12 @@
 #pragma once
 
+#include "component.h"
 #include "engine/engine_vgui.h"
-#include "events.h"
 #include "typed_hook.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
 
@@ -28,19 +29,18 @@ namespace p2sr {
 
 	// tells its listeners about every load, through hooks on IEngineVGui's OnLevelLoadingStarted,
 	// OnLevelLoadingFinished and UpdateProgressBar (docs/re/frontend.md, "The load hooks"), which run only for a load.
-	// when they can't go in, the stock loading screen works and problem( ) says why.
-	class LoadHooks {
+	// when they can't go in, the stock loading screen works and p2sr_status says why.
+	class LoadHooks : public SelfAdding< LoadHooks, Component > {
 	public:
 		static constexpr std::size_t max_listeners{ 4 };
 
-		LoadHooks( ) = default;
-		~LoadHooks( );
-		LoadHooks( const LoadHooks& )            = delete;
-		LoadHooks& operator=( const LoadHooks& ) = delete;
+		LoadHooks( );
+		~LoadHooks( ) override;
 
-		// hooks the methods at the next frame, when the engine is there. false while another LoadHooks has them.
-		bool install( Events& events );
-		void remove( );
+		// hooks the methods, once the engine is there. a remove( ) forgets the listeners too.
+		void        first_frame( ) override;
+		void        remove( ) override;
+		std::string status( ) const override;
 
 		// false when there is no room, or the listener has no function at all.
 		bool add_listener( const load_listener_t& listener ) noexcept;
@@ -56,11 +56,6 @@ namespace p2sr {
 			return m_loading;
 		}
 
-		// why nothing is hooked, or null.
-		const char* problem( ) const noexcept {
-			return m_problem;
-		}
-
 	private:
 		static LoadHooks* m_instance;
 
@@ -74,15 +69,12 @@ namespace p2sr {
 		static inline Hook< void( sdk::IEngineVGui* engine_vgui ) >            m_OnLevelLoadingFinished;
 		static inline Hook< void( sdk::IEngineVGui* engine_vgui, int stage ) > m_UpdateProgressBar;
 
-		void on_frame( const frame_event_t& event );
-
 		// hooks all three methods. false, with the problem set, when it can't.
 		bool hook( );
 
-		Events*         m_events{ };
 		load_listener_t m_listeners[ max_listeners ]{ };
 		std::size_t     m_listener_count{ };
-		const char*     m_problem{ };
+		const char*     m_hook_problem{ };  // why nothing is hooked, or null
 		bool            m_hooked{ };
 		bool            m_loading{ };
 	};

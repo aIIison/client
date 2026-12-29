@@ -2,7 +2,6 @@
 
 #include "callback.h"
 #include "client.h"
-#include "client/settings_part.h"
 #include "cvar_rows.h"
 
 namespace p2sr::game_options {
@@ -31,7 +30,7 @@ namespace p2sr::game_options {
 	void PortalFunnel::follow( ) {
 		const bool challenge = client( ).game_state( ).m_challenge_mode;
 
-		client( ).settings( ).m_cvar_rows.set_funnel_off( funnel_off( value( ), client( ).mode( ), challenge ) );
+		get< CvarRows >( ).set_funnel_off( funnel_off( value( ), client( ).mode( ), challenge ) );
 	}
 
 	bool PortalFunnel::run_allowed( ) const {

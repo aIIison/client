@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "elements/number_steps.h"
+#include "game_options/game_options_screen.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -49,6 +50,10 @@ namespace p2sr::custom_actions {
 	}
 
 	// -- installing --
+
+	CustomActionsPage::CustomActionsPage( ) : SelfAdding{ "custom_actions_page", stage_t::menus } {
+		needs< game_options::GameOptionsScreen >( );
+	}
 
 	CustomActionsPage::~CustomActionsPage( ) {
 		remove( );

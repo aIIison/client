@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "custom_actions.h"
 #include "settings/row_menu.h"
 #include "settings/settings_search.h"
@@ -70,23 +71,23 @@ namespace p2sr::custom_actions {
 		void* m_context;
 	};
 
-	class CustomActionsPage {
+	class CustomActionsPage : public SelfAdding< CustomActionsPage, Component > {
 	public:
 		static constexpr const char* model_name{ "custom_actions" };
 
 		// the most matches the step search lists; typing narrows them.
 		static constexpr std::size_t max_picks{ 48 };
 
-		CustomActionsPage( ) = default;
-		~CustomActionsPage( );
-		CustomActionsPage( const CustomActionsPage& )            = delete;
-		CustomActionsPage& operator=( const CustomActionsPage& ) = delete;
+		CustomActionsPage( );
+		~CustomActionsPage( ) override;
+
+		void install( ) override;
 
 		// makes the data model, which the page's document binds
 		// (screens/game_options/custom_actions.rml): before that loads.
 		// false when the UI refused it.
 		bool install( const page_sources_t& sources );
-		void remove( );
+		void remove( ) override;
 
 		// reads the rows and the keys again and shows the list, as the page opens.
 		void refresh( );
@@ -170,6 +171,10 @@ namespace p2sr::custom_actions {
 		}
 
 	private:
+		// every row a step can set, and an action's keys, as Keys & mouse has them (custom_actions_client.cpp).
+		std::vector< step_row_t > client_rows( );
+		std::string               key_labels( const char* command );
+
 		// custom_actions_editor.cpp: changing the open action, its steps and its key.
 
 		bool bind_model( );

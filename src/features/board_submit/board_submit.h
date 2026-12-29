@@ -75,8 +75,9 @@ namespace p2sr::board_submit {
 		BoardSubmit( );
 		~BoardSubmit( ) override;
 
-		void install( ) override;
-		void first_frame( ) override;
+		void        install( ) override;
+		void        first_frame( ) override;
+		std::string status( ) const override;
 
 		// after the leaderboard, whose worker may still be at something of ours.
 		void remove( ) override;

@@ -5,12 +5,12 @@
 #include "bridge/engine_bridge.h"
 #include "client.h"
 #include "client/game_part.h"
-#include "client/loading_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
-#include "client/settings_part.h"
 #include "console_takeover.h"
+#include "custom_actions/custom_actions.h"
 #include "game_state.h"
+#include "loading/loading_screen.h"
 #include "menus/pause_screen.h"
 #include "pause_takeover.h"
 #include "ui_backend.h"
@@ -39,7 +39,7 @@ namespace p2sr::console {
 				return nullptr;
 
 			const custom_actions::action_t* action =
-			    static_cast< Client* >( context )->settings( ).m_custom_actions.find( id );
+			    static_cast< Client* >( context )->get< custom_actions::CustomActions >( ).find( id );
 			return action ? action->m_name.c_str( ) : nullptr;
 		}
 	}
@@ -93,7 +93,7 @@ namespace p2sr::console {
 		sources.m_key_to_game = component_callback< &Console::key_to_game >;
 
 		// a load that hangs runs frames, so the console opens over it.
-		sources.m_loading = member_callback< &Client::loading, &LoadingPart::m_loading, &loading::LoadingScreen::showing >;
+		sources.m_loading = component_callback< &loading::LoadingScreen::showing >;
 
 		return sources;
 	}

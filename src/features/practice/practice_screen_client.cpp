@@ -6,11 +6,11 @@
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
-#include "client/tools_part.h"
 #include "console.h"
 #include "recorded_partner/recorded_partner.h"
 #include "takeover/takeover.h"
 #include "text.h"
+#include "triggers/trigger_tools.h"
 
 #include <string_view>
 
@@ -124,16 +124,16 @@ namespace p2sr::practice {
 
 	// Edit triggers starts the map the same way, and its trigger editor opens there.
 	bool PracticeScreen::start_with_triggers( const char* map, bool challenge ) {
-		ToolsPart& tools = client( ).tools( );
+		triggers::TriggerTools& tools = get< triggers::TriggerTools >( );
 
-		// remember the map before it starts.
-		copy_text( tools.m_edit_triggers_map, map );
+		// it waits for the map before that starts.
+		tools.open_in_next_level( map );
 
 		if( start_practice( map, challenge ) )
 			return true;
 
 		// it didn't start, so no editor waits for it.
-		tools.m_edit_triggers_map[ 0 ] = '\0';
+		tools.open_in_next_level( "" );
 		return false;
 	}
 

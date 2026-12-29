@@ -3,14 +3,16 @@
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/settings_part.h"
-#include "client/tools_part.h"
 #include "cm_maps.h"
 #include "menus/pause_screen.h"
 #include "open_settings.h"
 #include "session_panel.h"
+#include "session_tools.h"
 #include "takeover/takeover.h"
 #include "text.h"
+#include "triggers/trigger_tools.h"
 #include "viewsnaps/viewsnaps.h"
+#include "viewsnaps/viewsnaps_panel.h"
 
 // what the Session settings panel asks of the client: its editors, the menu under it, and where the player is.
 namespace p2sr::settings {
@@ -30,8 +32,8 @@ namespace p2sr::settings {
 		sources.m_context  = &client( );
 
 		// its two editors.
-		sources.m_edit_triggers  = member_callback< &Client::tools, &ToolsPart::open_trigger_editor >;
-		sources.m_edit_viewsnaps = member_callback< &Client::tools, &ToolsPart::open_viewsnap_editor >;
+		sources.m_edit_triggers  = component_callback< &triggers::TriggerTools::open_in_level >;
+		sources.m_edit_viewsnaps = component_callback< &viewsnaps::ViewsnapsPanel::open_in_level >;
 
 		// what it follows: the menu under it, the mode and where the player is.
 		sources.m_active   = component_callback< &pause::PauseScreen::showing >;
@@ -40,7 +42,7 @@ namespace p2sr::settings {
 		sources.m_where    = component_callback< &SessionPanel::read_where >;
 
 		// the panel, then its tools' rows.
-		if( !install( sources ) || !client( ).settings( ).add_tool_rows( ) )
+		if( !install( sources ) || !add_tool_rows( client( ) ) )
 			fail( "the UI refused its document or data" );
 	}
 

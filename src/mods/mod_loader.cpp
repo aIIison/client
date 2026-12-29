@@ -20,8 +20,14 @@ namespace p2sr::mods {
 		namespace fs = std::filesystem;
 	}
 
-	ModLoader::ModLoader( )  = default;
+	ModLoader::ModLoader( ) : SelfAdding{ "mods", stage_t::mods } {
+	}
+
 	ModLoader::~ModLoader( ) = default;
+
+	void ModLoader::remove( ) {
+		stop( );
+	}
 
 	// -- the client's events --
 

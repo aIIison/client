@@ -199,8 +199,14 @@ namespace p2sr::triggers {
 		// aims there. false when nothing is edited or it is off screen.
 		bool handle_on_screen( const char* name, float& x, float& y ) const;
 
-		// the panel, unfolded; edit( ) is the way in for the menus
-		// (Client::open_trigger_editor) and the keys.
+		// edit( ) over the running game, from a menu: what covers it closes and it resumes, so the player can walk to
+		// where a zone goes. the menus stay when the editor refused.
+		bool open_in_level( );
+
+		// the same once this map starts; any other map ends the wait, and "" too.
+		void open_in_next_level( const char* map ) noexcept;
+
+		// the panel, unfolded; edit( ) is the way in for the keys.
 		bool open( );
 		void close( );
 
@@ -252,6 +258,7 @@ namespace p2sr::triggers {
 		void on_map_loaded( const map_loaded_event_t& event );
 		void on_level_start( const level_start_event_t& event );
 		void on_level_end( const level_end_event_t& event );
+		void open_awaited( const char* map );
 		void on_frame( const frame_event_t& event );
 		void on_setting( setting_id_t setting );
 		void on_entity_input( const entity_input_event_t& event );
@@ -335,7 +342,8 @@ namespace p2sr::triggers {
 		bool             m_installed{ };
 		std::atomic_bool m_editor_enabled{ };
 		std::atomic_bool m_view_enabled{ };
-		char             m_map[ max_map_name ]{ };  // the map loaded last
+		char             m_map[ max_map_name ]{ };          // the map loaded last
+		char             m_awaited_map[ max_map_name ]{ };  // the editor opens once it starts (open_in_next_level)
 
 		// the edit.
 		Editor   m_editor;

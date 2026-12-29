@@ -1,16 +1,13 @@
 #include "settings_part.h"
 
-#include "command_arguments.h"
 #include "config.h"
 #include "console.h"
+#include "game_options/game_options_screen.h"
 #include "game_part.h"
-#include "run/run_mode.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_model.h"
 
 #include <cstddef>
-#include <cstdint>
-#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -63,47 +60,11 @@ namespace p2sr {
 			return offered.count( );
 		}
 
-		// the player's custom actions by number; the client's console shows their names beside it.
-		int complete_actions( const char* line, CompletionLines::lines_t lines ) {
-			CompletionLines offered{ line, lines };
-
-			for( const custom_actions::action_t& action : g_client.settings( ).m_custom_actions.actions( ) )
-				offered.offer( std::to_string( action.m_id ) );
-
-			return offered.count( );
-		}
-
 		// -- features and options --
 
 		void feature_command( const sdk::CCommand& command ) {
 			g_client.feature_command( command.ArgC( ), command.Arg( 1 ), command.Arg( 2 ), &console_print_line,
 			                          nullptr );
-		}
-
-		// p2sr_options: the game options pages' reads and edits (tests/game/options.cfg).
-		void options_command( const sdk::CCommand& command ) {
-			const auto arguments = arguments_of< 5 >( command );
-
-			g_client.settings( ).m_game_options.command( command.ArgC( ), arguments.data( ), &console_print_line,
-			                                             nullptr );
-		}
-
-		// Settings > Audio's menu sound rows run these, as the game's rows run their cvars.
-		void menu_sounds_command( const sdk::CCommand& command ) {
-			settings::MenuSounds& sounds    = g_client.settings( ).m_menu_sounds;
-			const char*           name      = command.Arg( 0 );
-			const bool            has_value = command.ArgC( ) >= 2;
-
-			if( has_value && !sounds.set( name, command.Arg( 1 ) ) ) {
-				console_print( "[p2sr] usage: %s <0..1>\n", name );
-				return;
-			}
-
-			// the value it has now.
-			float value{ };
-
-			if( sounds.value( name, value ) )
-				console_print( "[p2sr] %s = %g\n", name, value );
 		}
 
 		// -- what a row's binds run --
@@ -159,7 +120,7 @@ namespace p2sr {
 
 			const bool changed = settings::parse_value_pair( words, pair ) &&
 			                     ( part.m_settings.press_value( kind, pair, pressed ) ||
-			                       part.m_game_options.press_value( kind, pair, pressed ) );
+			                       g_client.get< game_options::GameOptionsScreen >( ).press_value( kind, pair, pressed ) );
 
 			if( !changed )
 				console_print( "[p2sr] %s: %s isn't a number that can change now\n", name, setting );
@@ -207,47 +168,6 @@ namespace p2sr {
 			}
 
 			console_print( "[p2sr] %s: %s %s\n", name, setting, answer );
-		}
-
-		// +p2sr_action <id>: a custom action's key. the engine adds the key's code, and runs the '-' command with
-		// the same id when the key goes up.
-		void custom_action_command( const sdk::CCommand& command ) {
-			const char*       name    = command.Arg( 0 );
-			const bool        pressed = name[ 0 ] == '+';
-			const std::string bind    = std::string{ custom_actions::press_command } + " " + command.Arg( 1 );
-			std::uint32_t     id{ };
-
-			if( !custom_actions::parse_action_bind( bind.c_str( ), id ) ) {
-				console_print( "[p2sr] %s: give an action's number: %s <id>\n", name, custom_actions::press_command );
-				return;
-			}
-
-			const std::int32_t key = std::atoi( command.Arg( 2 ) );
-
-			switch( g_client.settings( ).m_custom_actions.press( id, pressed, key ) ) {
-			case custom_actions::pressed_t::applied:
-				console_detail( "[p2sr] custom action %u: set\n", id );
-				break;
-
-			case custom_actions::pressed_t::restored:
-				console_detail( "[p2sr] custom action %u: put back\n", id );
-				break;
-
-			case custom_actions::pressed_t::released:
-				console_detail( "[p2sr] custom action %u: let go\n", id );
-				break;
-
-			case custom_actions::pressed_t::elsewhere:
-				console_detail( "[p2sr] custom action %u: not here (only in...)\n", id );
-				break;
-
-			case custom_actions::pressed_t::unknown:
-				console_print( "[p2sr] custom action %u: there is no such action\n", id );
-				break;
-
-			case custom_actions::pressed_t::nothing:
-				break;
-			}
 		}
 
 		// -- values by place --
@@ -338,39 +258,6 @@ namespace p2sr {
 			               settings.m_crosshair_lock ? "locks" : "stays free" );
 		}
 
-		// anything but hold or toggle is press.
-		custom_actions::mode_t action_mode( const std::string& name ) {
-			if( name == "hold" )
-				return custom_actions::mode_t::hold;
-
-			if( name == "toggle" )
-				return custom_actions::mode_t::toggle;
-
-			return custom_actions::mode_t::press;
-		}
-
-		// p2sr_test_remap <hold|toggle|press> <key> <+action>: makes a custom action with one "Key
-		// does..." step, and prints its number for +p2sr_action (tests/game/key_remap.cfg).
-		void test_remap_command( const sdk::CCommand& command ) {
-			custom_actions::CustomActions& actions = g_client.settings( ).m_custom_actions;
-
-			// the action.
-			const std::string   name = actions.free_name( "Test remap" );
-			const std::uint32_t id   = actions.add( name.c_str( ) );
-
-			// its step.
-			custom_actions::step_t step{ };
-
-			step.m_kind  = custom_actions::step_kind_t::key_remap;
-			step.m_row   = command.Arg( 2 );
-			step.m_value = command.Arg( 3 );
-
-			const custom_actions::mode_t mode = action_mode( command.Arg( 1 ) );
-			const bool                   made = id && actions.set_mode( id, mode ) && actions.add_step( id, step );
-
-			console_print(
-			    made ? "[p2sr] test remap: action %u\n" : "[p2sr] test remap: couldn't make the action (%u)\n", id );
-		}
 	}
 
 	void SettingsPart::add_commands( ) {
@@ -379,15 +266,6 @@ namespace p2sr {
 		// features and options.
 		engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].",
 		                    &feature_command, &complete_features );
-
-		engine.add_word_command( settings::MenuSounds::enabled_command, "Menu sounds on or off", "0|1",
-		                         &menu_sounds_command );
-
-		engine.add_command( settings::MenuSounds::volume_command,
-		                    "The menu sounds' volume: p2sr_menu_sounds_volume [0..1].", &menu_sounds_command );
-
-		engine.add_word_command( "p2sr_options", "Check or change the game options pages",
-		                         "refresh|check|set|bind|clear|keys|give", &options_command );
 
 		// what a row's binds run.
 		engine.add_command( settings::toggle_command,
@@ -433,14 +311,6 @@ namespace p2sr {
 		engine.add_old_command( settings::old_hold_on_command, "Now +p2sr_hold.", &hold_setting_command );
 		engine.add_old_command( settings::old_hold_on_release, "Now -p2sr_hold.", &hold_setting_command );
 
-		// a custom action's key.
-		engine.add_command( custom_actions::press_command,
-		                    "Run a custom action, as its key on Keys & mouse does: +p2sr_action <id>.",
-		                    &custom_action_command, &complete_actions );
-
-		engine.add_command( custom_actions::release_command,
-		                    "Let go of +p2sr_action: a held action puts its values back.", &custom_action_command );
-
 		// a row's values by place.
 		engine.add_command(
 		    "p2sr_by_place",
@@ -448,7 +318,7 @@ namespace p2sr {
 		    "place is cm, coop+orange, @sp_a1_intro3 or cm@map1,map2.",
 		    &by_place_command );
 
-		// the rest only for a scripted check.
+		// only for a scripted check.
 		if( !m_client->test_mode( ) )
 			return;
 
@@ -456,11 +326,5 @@ namespace p2sr {
 		                    "Lock the Crosshair section while a map is loaded, or not (test mode only): "
 		                    "p2sr_test_crosshair_lock <0|1>.",
 		                    &test_crosshair_lock_command );
-
-		engine.add_command(
-		    "p2sr_test_remap",
-		    "Make a custom action of one Key does step (test mode only): p2sr_test_remap <press|toggle|hold> <key> "
-		    "<+action>.",
-		    &test_remap_command );
 	}
 }

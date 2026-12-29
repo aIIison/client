@@ -1,22 +1,16 @@
 #include "client.h"
 
-#include "board_submit/board_submit.h"
 #include "callback.h"
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "latency/low_latency.h"
 #include "latency/mouse_reads.h"
-#include "leaderboard.h"
-#include "loading_part.h"
-#include "mods_part.h"
 #include "performance_switch.h"
 #include "run/timer.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "text.h"
-#include "tools_part.h"
-#include "ui_backend.h"
 #include "version.h"
 #include "vulkan_layer.h"
 
@@ -173,11 +167,6 @@ namespace p2sr {
 
 		// -- the screens over the game --
 
-		// they go in at the first frame.
-		const char* load_hooks_state( const LoadHooks& hooks ) {
-			return hooks.hooked( ) ? "hooked" : "waiting for the engine";
-		}
-
 		void print_fullgame_and_screens( const Client& client, const output_t& output ) {
 			// the fullgame timer.
 			client.get< fullgame::Timer >( ).print_status( output.m_print, output.m_context );
@@ -195,96 +184,6 @@ namespace p2sr {
 
 			client.game( ).m_menu_cursor.status( cursor, sizeof( cursor ) );
 			output.line( "[p2sr]   menu cursor: %s", cursor );
-
-			// the load hooks.
-			const LoadHooks& hooks = client.loading( ).m_load_hooks;
-
-			if( hooks.problem( ) )
-				output.line( "[p2sr]   load hooks: unavailable, %s", hooks.problem( ) );
-			else
-				output.line( "[p2sr]   load hooks: %s", load_hooks_state( hooks ) );
-		}
-
-		// -- the sets the client ships and updates --
-
-		// a feature's base set: name is the feature, sets what its files are called, and own names the player's
-		// own sets.
-		struct base_set_t {
-			const char* m_name;
-			const char* m_sets;
-			const char* m_own;
-		};
-
-		// a folder that can't be written leaves the player's own sets working.
-		void print_installed_base( const Client& client, const upstream::Installer& installer, const base_set_t& set,
-		                           const output_t& output ) {
-			const upstream::install_t& base = installer.result( );
-
-			// still on its way, or it went wrong.
-			if( !installer.done( ) ) {
-				output.line( "[p2sr]   %s base: %s", set.m_name, client.started( ) ? "installing" : "not installed" );
-				return;
-			}
-
-			if( !base.m_problem.empty( ) ) {
-				output.line( "[p2sr]   %s base: %s; %s still load", set.m_name, base.m_problem.c_str( ), set.m_own );
-				return;
-			}
-
-			// what is installed.
-			output.line( "[p2sr]   %s base: %u %s at %.7s%s, %u updated this start", set.m_name,
-			             static_cast< unsigned >( base.m_sets ), set.m_sets, base.m_commit.c_str( ),
-			             base.m_kept_newer ? " (downloaded)" : "", static_cast< unsigned >( base.m_updated ) );
-		}
-
-		// a failed online update leaves the sets as they were.
-		void print_base_update( const upstream::Installer& installer, const base_set_t& set, const output_t& output ) {
-			const upstream::result_t& update = installer.update_result( );
-
-			if( !installer.update_asked( ) )
-				output.line( "[p2sr]   %s update: off", set.m_name );
-			else if( !installer.done( ) )
-				output.line( "[p2sr]   %s update: checking", set.m_name );
-			else if( !update.m_problem.empty( ) )
-				output.line( "[p2sr]   %s update: failed, the installed %s stay: %s", set.m_name, set.m_sets,
-				             update.m_problem.c_str( ) );
-			else if( update.m_updated )
-				output.line( "[p2sr]   %s update: updated to %.7s", set.m_name, update.m_commit.c_str( ) );
-			else
-				output.line( "[p2sr]   %s update: %s", set.m_name,
-				             update.m_checked ? "up to date" : "checked within the last day" );
-		}
-
-		void print_base_sets( const Client& client, const output_t& output ) {
-			const base_set_t triggers{ "triggers", "sets", "your own sets in triggers/user" };
-			const base_set_t viewsnaps{ "viewsnaps", "route files", "your own routes in viewsnaps/user" };
-
-			print_installed_base( client, client.tools( ).m_base_triggers, triggers, output );
-			print_base_update( client.tools( ).m_base_triggers, triggers, output );
-
-			print_installed_base( client, client.tools( ).m_base_viewsnaps, viewsnaps, output );
-			print_base_update( client.tools( ).m_base_viewsnaps, viewsnaps, output );
-		}
-
-		void print_update_and_mods( const Client& client, const output_t& output ) {
-			// whether a newer release is out; a release that can't be read is only noted.
-			const update_check::UpdateCheck&    check   = client.settings( ).m_update_check;
-			const update_check::check_result_t& release = check.result( );
-			const bool                          noted   = !release.m_problem.empty( );
-
-			const std::string state = check.enabled( ) && !check.done( )
-			                              ? "checking"
-			                              : update_check::UpdateCheck::about_line( release, check.enabled( ) );
-
-			output.line( "[p2sr]   update check: %s%s%s%s", state.c_str( ), noted ? " (" : "",
-			             release.m_problem.c_str( ), noted ? ")" : "" );
-
-			// the account on the boards, without anything of its key.
-			const board_submit::BoardSubmit& submit = client.get< board_submit::BoardSubmit >( );
-			output.line( "[p2sr]   board submit: %s, %s, %u waiting", submit.enabled( ) ? "on" : "off", submit.row( ).state_text( ),
-			             static_cast< unsigned >( submit.waiting_runs( ) ) );
-
-			client.mods( ).m_mods.print_status( output.m_print, output.m_context );
 		}
 
 		// -- the picture, the mouse and the sound --
@@ -377,27 +276,6 @@ namespace p2sr {
 			    reads, static_cast< unsigned long long >( mouse.map_read( ) ) );
 		}
 
-		// the menus' sounds go through the engine's sound system once the bridge found it, in the pause menu too.
-		const char* menu_sounds_state( const UiSounds& sounds, const EngineBridge& engine ) {
-			if( !sounds.enabled( ) )
-				return "off";
-
-			if( !engine.ui_sound_available( ) )
-				return "on, but the engine's sound interface (IEngineSoundClient003) wasn't found";
-
-			return engine.ui_sound_plays_paused( ) ? "on" : "on, but held while the game is paused";
-		}
-
-		void print_sounds_and_engine( const Client& client, const output_t& output ) {
-			const EngineBridge& engine = client.game( ).m_engine;
-			const UiSounds&     sounds = UiBackend::instance( ).sounds( );
-
-			output.line( "[p2sr]   menu sounds: %s, volume %.0f%%", menu_sounds_state( sounds, engine ),
-			             sounds.volume( ) * 100.0f );
-
-			engine.print_status( output.m_print, output.m_context );
-		}
-
 		// -- what went wrong --
 
 		void print_issues( const Client& client, const output_t& output ) {
@@ -470,7 +348,6 @@ namespace p2sr {
 		output.line( "[p2sr]   user data  %s", m_user_data.empty( ) ? "(none)" : m_user_data.c_str( ) );
 
 		run( ).m_run_mode.print_status( print, context );
-		loading( ).print_instant_status( print, context );
 
 		// every feature row.
 		for( std::size_t index = 0; index < feature_count( ); ++index )
@@ -480,13 +357,11 @@ namespace p2sr {
 		print_attempts( *this, m_store, output );
 		print_plugins( *this, output );
 		print_fullgame_and_screens( *this, output );
-		print_base_sets( *this, output );
-		print_update_and_mods( *this, output );
 		print_display( *this, output );
 		print_present( *this, output );
 		print_low_latency( *this, output );
 		print_count_divider( *this, output );
-		print_sounds_and_engine( *this, output );
+		game( ).m_engine.print_status( print, context );
 
 		print_issues( *this, output );
 	}

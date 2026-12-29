@@ -356,6 +356,9 @@ namespace p2sr::custom_actions {
 		m_running = before;
 	}
 
+	CustomActions::CustomActions( ) : SelfAdding{ "custom_actions", stage_t::settings } {
+	}
+
 	CustomActions::~CustomActions( ) {
 		remove( );
 	}

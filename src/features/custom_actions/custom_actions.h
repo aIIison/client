@@ -1,5 +1,7 @@
 #pragma once
 
+#include "bridge/command_watch.h"
+#include "component.h"
 #include "config.h"
 #include "key_remaps.h"
 #include "place_keys.h"
@@ -151,7 +153,7 @@ namespace p2sr::custom_actions {
 		void ( *m_ran )( void* context, const run_t& run );
 	};
 
-	class CustomActions {
+	class CustomActions : public SelfAdding< CustomActions, Component > {
 	public:
 		// every action, in <user data>/custom_actions.json. a hidden text setting held them before; install
 		// moves its list to the file once.
@@ -170,16 +172,17 @@ namespace p2sr::custom_actions {
 		static constexpr const char* same_key{ "That key is remapped by this action already." };
 		static constexpr const char* no_such_key{ "That key can't be remapped." };
 
-		CustomActions( ) = default;
-		~CustomActions( );
-		CustomActions( const CustomActions& )            = delete;
-		CustomActions& operator=( const CustomActions& ) = delete;
+		CustomActions( );
+		~CustomActions( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
 
 		// reads the actions from folder's file, or moves the old setting's list there; false when the
 		// config refused that setting. without a folder the list lives in memory only. a file from a newer
 		// client is read but never written.
 		bool install( Config& config, const std::string& folder = { } );
-		void remove( );
+		void remove( ) override;
 
 		void set_targets( const targets_t& targets ) noexcept;
 
@@ -246,7 +249,19 @@ namespace p2sr::custom_actions {
 		// whether an action's toggle or hold is on, or a press's game action held.
 		bool active( std::uint32_t id ) const noexcept;
 
+		// -- its steps in the client, which the imports and the held values use too (custom_actions_client.cpp) --
+
+		bool read_step( const step_t& step, std::string& value );
+		bool write_step( const step_t& step, const char* value );
+		bool run_step_command( const char* command );
+
 	private:
+		bool sent_text( const step_t& step, std::string& text );
+		void action_ran( const run_t& run );
+
+		// what a step asks the console for comes from its action, for the demo that records it.
+		command_asker_t step_source( ) const noexcept;
+
 		// an action that is on, with what ends it.
 		struct active_t {
 			std::uint32_t m_id{ };

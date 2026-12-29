@@ -1,13 +1,13 @@
-#include "hud_part.h"
-
-#include "boards/playback.h"
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "console.h"
-#include "game_part.h"
-#include "hud/hud_inputs.h"
-#include "hud/hud_performance.h"
-#include "hud/hud_position.h"
-#include "hud/hud_speed.h"
-#include "hud/hud_timer.h"
+#include "hud.h"
+#include "hud_editor.h"
+#include "hud_inputs.h"
+#include "hud_performance.h"
+#include "hud_position.h"
+#include "hud_speed.h"
+#include "hud_timer.h"
 #include "text.h"
 
 #include <cstddef>
@@ -16,8 +16,7 @@
 #include <string_view>
 
 // the HUD's console commands, for development and the game tests.
-namespace p2sr {
-
+namespace p2sr::hud {
 	namespace {
 		// -- the layout editor --
 
@@ -46,7 +45,7 @@ namespace p2sr {
 			return true;
 		}
 
-		bool drag_in_editor( hud::HudEditor& editor, const sdk::CCommand& command ) {
+		bool drag_in_editor( HudEditor& editor, const sdk::CCommand& command ) {
 			// is there an editor to drag in, and a drag to make?
 			drag_t drag{ };
 
@@ -72,7 +71,7 @@ namespace p2sr {
 		}
 
 		// false when the words make no sense, which it says.
-		bool act_on_editor( hud::HudEditor& editor, const sdk::CCommand& command ) {
+		bool act_on_editor( HudEditor& editor, const sdk::CCommand& command ) {
 			const std::string_view action = command.Arg( 1 );
 			const std::string_view value  = command.Arg( 2 );
 			const bool             pair   = command.ArgC( ) == 3;
@@ -80,7 +79,7 @@ namespace p2sr {
 
 			// no action opens it.
 			if( action.empty( ) ) {
-				if( !g_client.hud( ).open_hud_editor( ) )
+				if( !editor.edit_layout( ) )
 					console_print( "[p2sr] the HUD layout editor isn't available: see p2sr_status\n" );
 
 				return true;
@@ -101,9 +100,9 @@ namespace p2sr {
 			}
 
 			// edit another layout, or all of them.
-			hud::layout_id_t layout{ };
+			layout_id_t layout{ };
 
-			if( action == "layout" && pair && hud::layout_named( command.Arg( 2 ), layout ) ) {
+			if( action == "layout" && pair && layout_named( command.Arg( 2 ), layout ) ) {
 				editor.pick_layout( layout );
 				return true;
 			}
@@ -126,30 +125,30 @@ namespace p2sr {
 			return false;
 		}
 
-		void print_editor_item( const hud::editor_item_t& item ) {
-			const hud::HudRegistry& registry = g_client.hud( ).m_hud.registry( );
-			const auto              index    = static_cast< std::size_t >( item.m_index );
-			const hud::layout_t     layout   = registry.layout( index );
+		void print_editor_item( const editor_item_t& item ) {
+			const HudRegistry& registry = g_client.get< Hud >( ).registry( );
+			const auto         index    = static_cast< std::size_t >( item.m_index );
+			const layout_t     layout   = registry.layout( index );
 
 			console_print( "[p2sr]   %s: %s at %.0f,%.0f %.0fx%.0f, %s %+.4f %+.4f%s\n",
 			               registry.element( index )->m_id.c_str( ), item.m_measured ? "measured" : "not measured",
-			               item.m_left, item.m_top, item.m_width, item.m_height, hud::anchor_name( layout.m_anchor ),
+			               item.m_left, item.m_top, item.m_width, item.m_height, anchor_name( layout.m_anchor ),
 			               layout.m_x, layout.m_y, item.m_shown ? "" : ", hidden" );
 		}
 
 		// p2sr_hud_edit [action]: opens the layout editor or acts in the open one, then prints its state
 		// and every element (tests/game/hud_editor.cfg, hud_all_layouts.cfg).
 		void hud_edit_command( const sdk::CCommand& command ) {
-			hud::Hud&       hud    = g_client.hud( ).m_hud;
-			hud::HudEditor& editor = g_client.hud( ).m_hud_editor;
+			Hud&       hud    = g_client.get< Hud >( );
+			HudEditor& editor = g_client.get< HudEditor >( );
 
 			if( !act_on_editor( editor, command ) )
 				return;
 
 			console_print( "[p2sr] hud editor: %s, %u elements, screen %.0fx%.0f, editing %s%s, in use %s\n",
 			               editor.showing( ) ? "open" : "closed", static_cast< unsigned >( hud.registry( ).count( ) ),
-			               editor.screen_width( ), editor.screen_height( ), hud::layout_name( editor.layout( ) ),
-			               editor.all_layouts( ) ? " (all layouts)" : "", hud::layout_name( hud.layout( ) ) );
+			               editor.screen_width( ), editor.screen_height( ), layout_name( editor.layout( ) ),
+			               editor.all_layouts( ) ? " (all layouts)" : "", layout_name( hud.layout( ) ) );
 
 			// a closed editor measured nothing.
 			if( !editor.showing( ) )
@@ -162,7 +161,7 @@ namespace p2sr {
 		// -- what the HUD shows --
 
 		// what the layout does with an element; held: it has it, but there is nothing for the element to show.
-		const char* element_state( const hud::HudRegistry& registry, std::size_t index ) {
+		const char* element_state( const HudRegistry& registry, std::size_t index ) {
 			if( !registry.visible( index ) )
 				return "hidden";
 
@@ -172,8 +171,8 @@ namespace p2sr {
 		// p2sr_hud_layout: the layout the mode uses, the one shown, and each element in it
 		// (tests/game/hud_layouts.cfg).
 		void hud_layout_command( const sdk::CCommand& ) {
-			hud::Hud&               hud      = g_client.hud( ).m_hud;
-			const hud::HudRegistry& registry = hud.registry( );
+			Hud&               hud      = g_client.get< Hud >( );
+			const HudRegistry& registry = hud.registry( );
 
 			// "id shown", "id held" or "id hidden" for each element, with commas between.
 			std::string elements;
@@ -187,15 +186,15 @@ namespace p2sr {
 				elements += element_state( registry, index );
 			}
 
-			console_print( "[p2sr] hud layout: %s (showing %s%s): %s\n", hud::layout_name( hud.layout( ) ),
-			               hud::layout_name( registry.selected( ) ), registry.switching( ) ? ", switching" : "",
+			console_print( "[p2sr] hud layout: %s (showing %s%s): %s\n", layout_name( hud.layout( ) ),
+			               layout_name( registry.selected( ) ), registry.switching( ) ? ", switching" : "",
 			               elements.empty( ) ? "no elements" : elements.c_str( ) );
 		}
 
 		// p2sr_hud_splits: the splits panel in a line (tests/game/trigger_view.cfg).
 		void hud_splits_command( const sdk::CCommand& ) {
 			char line[ 512 ];
-			g_client.get< hud::TimerElement >( ).format_splits( line, sizeof( line ) );
+			g_client.get< TimerElement >( ).format_splits( line, sizeof( line ) );
 
 			console_print( "[p2sr] hud splits: %s\n", line[ 0 ] ? line : "none" );
 		}
@@ -203,36 +202,36 @@ namespace p2sr {
 		// p2sr_hud_values: the timer, speed, held keys, performance overlay and position in a line, for the game tests. a
 		// hidden element says what it showed last.
 		void hud_values_command( const sdk::CCommand& ) {
-			const hud::Hud&             hud         = g_client.hud( ).m_hud;
-			const hud::TimerElement&    timer       = g_client.get< hud::TimerElement >( );
-			const hud::PositionElement& position    = g_client.get< hud::PositionElement >( );
-			const hud::Performance&     performance = g_client.get< hud::PerformanceElement >( ).values( );
+			const Hud&             hud         = g_client.get< Hud >( );
+			const TimerElement&    timer       = g_client.get< TimerElement >( );
+			const PositionElement& position    = g_client.get< PositionElement >( );
+			const Performance&     performance = g_client.get< PerformanceElement >( ).values( );
 
 			// a letter for each key held.
-			char keys[ hud::key_count + 1 ]{ };
+			char keys[ key_count + 1 ]{ };
 
-			for( std::size_t index = 0; index < hud::key_count; ++index )
-				keys[ index ] = hud::pressed( hud.player( ), index ) ? "FLBRJDPSU"[ index ] : '-';
+			for( std::size_t index = 0; index < key_count; ++index )
+				keys[ index ] = pressed( hud.player( ), index ) ? "FLBRJDPSU"[ index ] : '-';
 
 			// the texts that can be empty.
 			const char* delta      = timer.delta_text( )[ 0 ] ? timer.delta_text( ) : "none";
 			const char* comparison = timer.comparison_text( )[ 0 ] ? timer.comparison_text( ) : "nothing";
-			const char* render     = performance.row( ).m_render_known ? performance.text( hud::perf_value_t::render )
+			const char* render     = performance.row( ).m_render_known ? performance.text( perf_value_t::render )
 			                                                           : "none";
 
 			console_print(
 			    "[p2sr] hud values: shown %d, time %s, delta %s, vs %s %s, speed %d, keys %s; performance fps %s, input "
 			    "to %s %s ms, 1%% high %s ms, render %s ms; position %s %s %s\n",
 			    hud.visible( ) ? 1 : 0, timer.time_text( ), delta, comparison, timer.comparison_time_text( ),
-			    static_cast< int >( hud::speed_of( hud.player( ).m_velocity ).m_total ), keys,
-			    performance.text( hud::perf_value_t::fps ), performance.row( ).m_to_screen ? "screen" : "present",
-			    performance.text( hud::perf_value_t::delay ), performance.text( hud::perf_value_t::delay_high ), render,
+			    static_cast< int >( speed_of( hud.player( ).m_velocity ).m_total ), keys,
+			    performance.text( perf_value_t::fps ), performance.row( ).m_to_screen ? "screen" : "present",
+			    performance.text( perf_value_t::delay ), performance.text( perf_value_t::delay_high ), render,
 			    position.text( 0 ), position.text( 1 ), position.text( 2 ) );
 		}
 	}
 
-	void HudPart::add_commands( ) {
-		EngineBridge& engine = m_client->game( ).m_engine;
+	void Hud::first_frame( ) {
+		EngineBridge& engine = game( );
 
 		engine.add_word_command( "p2sr_hud_edit",
 		                         "Open the HUD layout editor, close it, drag in it or edit another layout",

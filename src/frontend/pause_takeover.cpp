@@ -2,13 +2,13 @@
 
 #include "abi.h"
 #include "client.h"
-#include "client/loading_part.h"
 #include "client/menus_part.h"
 #include "console.h"
 #include "console/console.h"
 #include "console_takeover.h"
 #include "frontend_interface.h"
 #include "game_modules.h"
+#include "load_hooks.h"
 #include "menus/pause_screen.h"
 
 #include <cstdint>
@@ -159,7 +159,7 @@ namespace p2sr {
 
 		// a load brings up the game's UI before the state says it loads. true keeps the stock menu
 		// closed; the client's stays closed too, under the loading screen.
-		if( client( ).loading( ).m_load_hooks.loading( ) )
+		if( get< LoadHooks >( ).loading( ) )
 			return true;
 
 		return get< pause::PauseScreen >( ).open( );

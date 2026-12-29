@@ -354,4 +354,44 @@ namespace p2sr::upstream {
 		if( m_thread.joinable( ) )
 			m_thread.join( );
 	}
+
+	// -- p2sr_status --
+
+	std::string Installer::status( const set_names_t& names, bool started ) const {
+		return install_status( names, started ) + "\n" + update_status( names );
+	}
+
+	std::string Installer::install_status( const set_names_t& names, bool started ) const {
+		const std::string line = std::string{ names.m_name } + " base: ";
+
+		// still on its way, or it went wrong.
+		if( !done( ) )
+			return line + ( started ? "installing" : "not installed" );
+
+		if( !m_result.m_problem.empty( ) )
+			return line + m_result.m_problem + "; " + names.m_own + " still load";
+
+		return line + std::to_string( m_result.m_sets ) + " " + names.m_sets + " at " + m_result.m_commit.substr( 0, 7 ) +
+		       ( m_result.m_kept_newer ? " (downloaded)" : "" ) + ", " + std::to_string( m_result.m_updated ) +
+		       " updated this start";
+	}
+
+	std::string Installer::update_status( const set_names_t& names ) const {
+		const std::string line = std::string{ names.m_name } + " update: ";
+
+		if( !m_update_asked )
+			return line + "off";
+
+		if( !done( ) )
+			return line + "checking";
+
+		// a failed one leaves the sets as they were.
+		if( !m_update_result.m_problem.empty( ) )
+			return line + "failed, the installed " + names.m_sets + " stay: " + m_update_result.m_problem;
+
+		if( m_update_result.m_updated )
+			return line + "updated to " + m_update_result.m_commit.substr( 0, 7 );
+
+		return line + ( m_update_result.m_checked ? "up to date" : "checked within the last day" );
+	}
 }

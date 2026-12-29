@@ -4,10 +4,10 @@
 #include "chamber_watch.h"
 #include "client.h"
 #include "client/game_part.h"
-#include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/settings_part.h"
 #include "find_or_add.h"
+#include "leaderboard.h"
 #include "playback.h"
 #include "settings/button_row.h"
 
@@ -19,13 +19,10 @@ namespace p2sr::boards {
 		constexpr const char* import_row{ "tool_board_import" };
 	}
 
-	// the worker starts here, but asks nothing until a screen wants a board.
+	// they ask nothing until a screen wants a board.
 	void Boards::install( ) {
-		Leaderboard& worker  = client( ).menus( ).m_leaderboard;
-		const bool   started = worker.install( config( ), store( ), client( ).user_data( ).c_str( ) );
-
-		if( !started || !install( client_sources( ) ) ) {
-			fail( "the board worker couldn't start or no room for its frame listener" );
+		if( !install( client_sources( ) ) ) {
+			fail( "no room for their frame listener" );
 			return;
 		}
 
@@ -52,8 +49,9 @@ namespace p2sr::boards {
 		tool.m_setting     = import_row;
 		tool.m_labels[ 0 ] = "Import…";
 		tool.m_act         = component_callback< &Boards::press_import >;
+		tool.m_context     = &client( );
 
-		return find_or_add( config( ), row ) != invalid_setting && client( ).settings( ).add_tool_row( tool );
+		return find_or_add( config( ), row ) != invalid_setting && client( ).settings( ).m_settings.set_row_tool( tool );
 	}
 
 	void Boards::press_import( std::int32_t ) {
@@ -64,7 +62,7 @@ namespace p2sr::boards {
 		boards_sources_t sources{ };
 
 		// what the boards work with.
-		sources.m_leaderboard = &client( ).menus( ).m_leaderboard;
+		sources.m_leaderboard = &get< Leaderboard >( );
 		sources.m_events      = &events( );
 		sources.m_config      = &config( );
 		sources.m_store       = &store( );

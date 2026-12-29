@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "config.h"
 #include "feature_table.h"
 #include "player_size.h"
@@ -32,7 +33,7 @@ namespace p2sr::game_options {
 		return row_value == 0 && ( mode == run_mode_t::practice || funnel_run_allowed( challenge_mode ) );
 	}
 
-	class CvarRows {
+	class CvarRows : public SelfAdding< CvarRows, Component > {
 	public:
 		static constexpr const char* slow_walk_setting  = "slow_walk";
 		static constexpr const char* slow_speed_setting = "slow_walk_speed";
@@ -44,15 +45,15 @@ namespace p2sr::game_options {
 		static constexpr const char* movement_section   = "Movement";
 		static constexpr const char* fullbright_section = "Quality";
 
-		CvarRows( ) = default;
-		~CvarRows( );
-		CvarRows( const CvarRows& )            = delete;
-		CvarRows& operator=( const CvarRows& ) = delete;
+		CvarRows( );
+		~CvarRows( ) override;
+
+		void install( ) override;
 
 		// adds the four settings and follows their changes. Nothing is sent
 		// to the game before set_ready. false when the config refused one.
 		bool install( Config& config, const cvar_sources_t& sources );
-		void remove( ) noexcept;
+		void remove( ) noexcept override;
 
 		// the game ran its config: the rows act from now on, and set what
 		// they hold. The values the game has now are the player's own.

@@ -4,6 +4,7 @@
 #include "challenge_mode/cm_model.h"
 #include "game_maps.h"
 #include "game_state.h"
+#include "load_hooks.h"
 #include "os.h"
 #include "render/present_trace.h"
 #include "render/ui_fonts.h"
@@ -181,6 +182,14 @@ namespace p2sr::loading {
 		return bar >= 100.0f ? 100 : static_cast< std::int32_t >( bar );
 	}
 
+	LoadingScreen::LoadingScreen( )
+	    : Feature{ "loading_screen",
+	               "cover every load with the client's loading screen: the map, its chapter and the load's progress" } {
+		frontend( );
+		goes_in( stage_t::loading );
+		needs< LoadHooks >( );
+	}
+
 	LoadingScreen::~LoadingScreen( ) {
 		remove( );
 	}
@@ -297,7 +306,7 @@ namespace p2sr::loading {
 			return false;
 
 		m_settle_frames = 0;
-		listen( );
+		start_listening( );
 
 		return true;
 	}
@@ -381,7 +390,7 @@ namespace p2sr::loading {
 
 	// frames don't run while the engine loads; the first ones after it close the
 	// screen, so it listens only while open, settling or filling the bar.
-	void LoadingScreen::listen( ) {
+	void LoadingScreen::start_listening( ) {
 		if( m_listening )
 			return;
 

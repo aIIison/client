@@ -5,6 +5,7 @@
 #include "clock.h"
 #include "display_format.h"
 #include "find_or_add.h"
+#include "leaderboard.h"
 #include "text.h"
 #include "ticks.h"
 #include "run/timer.h"
@@ -39,6 +40,7 @@ namespace p2sr::boards {
 	Boards::Boards( )
 	    : Feature{ "leaderboards", "show the challenge mode boards and download runs to watch" } {
 		goes_in( stage_t::menus );
+		needs< Leaderboard >( );
 		row( "Leaderboards", "Leaderboards", "Shows the challenge mode boards, and downloads runs to watch." );
 	}
 

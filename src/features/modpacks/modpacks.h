@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "config.h"
 #include "events.h"
+#include "feature.h"
 #include "folder_watch.h"
 #include "level_reload.h"
 #include "modpack_scan.h"
@@ -55,7 +56,7 @@ namespace p2sr::modpacks {
 		bool m_sounds_live{ };  // a played sound that changed is dropped once no map is loaded
 	};
 
-	class Modpacks {
+	class Modpacks : public Feature< Modpacks > {
 	public:
 		static constexpr const char* order_setting = "modpacks.order";
 		static constexpr const char* watch_setting = "modpacks.watch";
@@ -63,20 +64,21 @@ namespace p2sr::modpacks {
 		// more changed files than this reload everything at once.
 		static constexpr std::size_t max_live_files{ 4096 };
 
-		Modpacks( ) = default;
-		~Modpacks( );
-		Modpacks( const Modpacks& )            = delete;
-		Modpacks& operator=( const Modpacks& ) = delete;
+		Modpacks( );
+		~Modpacks( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
+		void follow( ) override;
 
 		bool install( const modpacks_sources_t& sources );
 
 		// waits for the worker. the engine bridge takes the VPKs out of the game when it goes (it goes
 		// first).
-		void remove( );
+		void remove( ) override;
 
-		// the feature row is active (on and available, in either mode): mounts the
-		// enabled modpacks, or takes them all out.
-		void set_enabled( bool active );
+		// on: mounts the enabled modpacks. off: takes them all out.
+		void set_enabled( bool active ) override;
 
 		bool enabled( ) const noexcept {
 			return m_enabled;
@@ -154,10 +156,16 @@ namespace p2sr::modpacks {
 
 		std::string folder( ) const;
 
+		// why none is mounted, for the page; null while they are on.
+		const char* off_reason( ) const;
+
 		// p2sr_modpacks: the state, every modpack, the ones left out and what is mounted.
 		void print( print_fn_t print, void* context ) const;
 
 	private:
+		// modpacks_client.cpp: the page, the run badge and the demos hear of a change.
+		void tell_others( );
+
 		// modpacks_apply.cpp: putting the picked modpacks into the running game and taking them out.
 
 		std::ptrdiff_t place_of( const std::string& name ) const;  // in the player's order

@@ -9,18 +9,13 @@
 
 // which features have a row in the settings, and what it says.
 namespace p2sr::settings {
-	// a feature's section and label, and what it says instead of the feature table's help. settings_layout.h says where
+	// a feature's section and label, and what it says instead of its help (FeatureBase::row). settings_layout.h says where
 	// it shows. what isn't here has no row: the timers, fixes with nothing to lose, and tools that a bind or a button starts.
 	struct row_label_t {
 		feature_t   m_feature;
 		const char* m_section;
 		const char* m_label;
 		const char* m_description{ };
-	};
-
-	// feature_table's. a feature of its own says its row itself (FeatureBase::row).
-	inline constexpr row_label_t table_labels[]{
-	    { feature_t::hud, "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." },
 	};
 
 	// switches that stand for several rows: fixes that do one job share a row, which leads their section and is on while
@@ -65,9 +60,8 @@ namespace p2sr::settings {
 		return members;
 	}
 
-	// table_labels, and then the features' that bring their own.
 	inline std::vector< row_label_t > collect_labels( ) {
-		std::vector< row_label_t > labels{ std::begin( table_labels ), std::end( table_labels ) };
+		std::vector< row_label_t > labels;
 
 		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			if( const feature_info_t& row = feature_rows( )[ index ]; row.m_label )

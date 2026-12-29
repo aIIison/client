@@ -3,11 +3,13 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
+#include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "find_or_add.h"
 #include "run/run_mode.h"
 #include "split_triggers.h"
 #include "text.h"
+#include "triggers_page.h"
 
 #include <cmath>
 #include <cstdio>
@@ -340,6 +342,34 @@ namespace p2sr::triggers {
 		}
 
 		return open( );
+	}
+
+	bool TriggerTools::open_in_level( ) {
+		if( !edit( ) )
+			return false;
+
+		// what covers the game goes, the page it may have been opened from too.
+		client( ).menus( ).close_menus( );
+		get< TriggersPage >( ).close( );
+		client( ).menus( ).resume_game( );
+
+		return true;
+	}
+
+	void TriggerTools::open_in_next_level( const char* map ) noexcept {
+		copy_text( m_awaited_map, map );
+	}
+
+	void TriggerTools::open_awaited( const char* map ) {
+		if( !m_awaited_map[ 0 ] )
+			return;
+
+		// it waits for one level only.
+		const bool arrived = std::strcmp( map, m_awaited_map ) == 0;
+		m_awaited_map[ 0 ] = '\0';
+
+		if( arrived )
+			open_in_level( );
 	}
 
 	void TriggerTools::stop( ) {
@@ -800,7 +830,9 @@ namespace p2sr::triggers {
 		redraw( );
 	}
 
-	void TriggerTools::on_level_start( const level_start_event_t& ) {
+	void TriggerTools::on_level_start( const level_start_event_t& event ) {
+		open_awaited( event.m_map );
+
 		m_level_running = true;
 
 		// nothing is read while the view and the editor are off.

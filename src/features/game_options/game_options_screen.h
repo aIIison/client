@@ -1,6 +1,7 @@
 #pragma once
 
 #include "callback.h"
+#include "component.h"
 #include "game_options_model.h"
 #include "key_map_screen.h"
 #include "settings/settings_layout.h"
@@ -35,7 +36,7 @@ namespace p2sr::game_options {
 		void* m_context;
 	};
 
-	class GameOptionsScreen {
+	class GameOptionsScreen : public SelfAdding< GameOptionsScreen, Component > {
 	public:
 		static constexpr const char* document  = "screens/game_options/game_options.rml";
 		static constexpr const char* page_id   = settings::layout_pages[ settings::controls_page ].m_id;
@@ -46,15 +47,16 @@ namespace p2sr::game_options {
 		static constexpr std::int32_t key_section{ 0 };
 		static constexpr std::int32_t first_settings_section{ 1 };
 
-		GameOptionsScreen( ) = default;
-		~GameOptionsScreen( );
-		GameOptionsScreen( const GameOptionsScreen& )            = delete;
-		GameOptionsScreen& operator=( const GameOptionsScreen& ) = delete;
+		GameOptionsScreen( );
+		~GameOptionsScreen( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
 
 		// registers the screen and the model, adds the page to Settings and the values to its rows; false when the UI
 		// or Settings refused any of it.
 		bool install( const sources_t& sources, Ui& ui, settings::SettingsScreen& settings );
-		void remove( );
+		void remove( ) override;
 
 		// reads the game's values and makes the rows before any page opened, so the documents, loaded ahead, have
 		// them. opening a page reads the values again.
@@ -147,7 +149,22 @@ namespace p2sr::game_options {
 			return m_focus;
 		}
 
+		// the client's old key settings become game binds, once a session, as its first level starts.
+		void move_old_keys( );
+
 	private:
+		// -- in the client (game_options_client.cpp) --
+
+		sources_t   client_sources( ) const;
+		bool        video_mode( video_mode_t& mode ) const;
+		void        option_changed( const char* variable, float value );
+		bool        setting_text( const char* setting, const char*& label, const char*& description ) const;
+		const char* setting_section( const char* setting ) const;
+
+		bool m_old_keys_moved{ };
+
+		// -- the page --
+
 		// options_command.cpp: p2sr_options, for tests.
 		// page_setting_binds.cpp: the keys of the client's own settings.
 

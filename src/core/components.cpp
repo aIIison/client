@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <iterator>
 #include <random>
 #include <utility>
 
@@ -20,7 +19,7 @@ namespace p2sr {
 
 		// what the components say of themselves, the same in every client: asked once, of one of each.
 		struct known_t {
-			std::vector< feature_info_t > m_rows{ std::begin( feature_table ), std::end( feature_table ) };
+			std::vector< feature_info_t > m_rows;
 			std::vector< std::string >    m_names;   // by place
 			std::vector< feature_t >      m_row_of;  // and no_feature for what isn't a feature
 		};

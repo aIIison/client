@@ -3,12 +3,12 @@
 #include "challenge_mode/cm_screen.h"
 #include "client.h"
 #include "client/game_part.h"
-#include "client/hud_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "coop/coop_lobby_screen.h"
 #include "coop/host_swap.h"
+#include "hud/hud_editor.h"
 #include "pause_takeover.h"
 #include "practice/practice_screen.h"
 #include "recorded_partner/recorded_partner.h"
@@ -67,7 +67,7 @@ namespace p2sr::pause {
 		actions.m_instant      = component_callback< &instant_restart::InstantRestart::restarts_here >;
 		actions.m_restart_plan = component_callback< &restart::Restart::plan >;
 		actions.m_settings     = component_callback< &settings::OpenSettings::open >;
-		actions.m_hud_layout   = member_callback< &Client::hud, &HudPart::open_hud_editor >;
+		actions.m_hud_layout   = component_callback< &hud::HudEditor::edit_layout >;
 		actions.m_exit         = menus_callback< &MenusPart::leave_map >;
 		actions.m_quit         = menus_callback< &MenusPart::quit_game >;
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "config.h"
 #include "events.h"
 #include "game_state.h"
@@ -69,13 +70,13 @@ namespace p2sr::viewsnaps {
 		Config*                   m_config;
 		Viewsnaps*                m_viewsnaps;
 
-		// opens the route editor on the map loaded now, closing Settings
-		// (Client::open_viewsnap_editor); false when it was refused. null: no Edit.
+		// opens the route editor on the map loaded now, closing Settings (ViewsnapsPanel::open_in_level); false when it
+		// was refused. null: no Edit.
 		bool ( *m_edit )( void* context );
 		void* m_context;
 	};
 
-	class ViewsnapsPage {
+	class ViewsnapsPage : public SelfAdding< ViewsnapsPage, Component > {
 	public:
 		static constexpr const char* page_id    = "viewsnaps";
 		static constexpr const char* screen_id  = "viewsnaps_page";
@@ -89,15 +90,15 @@ namespace p2sr::viewsnaps {
 		static constexpr std::int32_t yours_section{ 3 };
 		static constexpr std::int32_t community_section{ 4 };
 
-		ViewsnapsPage( ) = default;
-		~ViewsnapsPage( );
-		ViewsnapsPage( const ViewsnapsPage& )            = delete;
-		ViewsnapsPage& operator=( const ViewsnapsPage& ) = delete;
+		ViewsnapsPage( );
+		~ViewsnapsPage( ) override;
+
+		void install( ) override;
+		void remove( ) override;
 
 		// registers the screen and its model, and adds the page to Settings;
 		// false when the UI or Settings refused any of it.
 		bool install( const page_sources_t& sources );
-		void remove( );
 
 		// shows the routes as they are now, the player's files read again.
 		void refresh( );

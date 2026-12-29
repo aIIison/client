@@ -43,6 +43,9 @@ namespace p2sr {
 		constexpr std::chrono::milliseconds wait_poll{ 100 };
 	}
 
+	Leaderboard::Leaderboard( ) : SelfAdding{ "leaderboard_worker", stage_t::menus } {
+	}
+
 	Leaderboard::~Leaderboard( ) {
 		remove( );
 	}

@@ -23,7 +23,7 @@ namespace p2sr::tests {
 			std::size_t found{ };
 
 			for( const auto& file : std::filesystem::recursive_directory_iterator( fixture_path( "../src" ) ) ) {
-				if( file.path( ).extension( ) != ".h" )
+				if( file.path( ).extension( ) != ".h" && file.path( ).extension( ) != ".cpp" )
 					continue;
 
 				const std::string text = read_text( file.path( ).u8string( ) );

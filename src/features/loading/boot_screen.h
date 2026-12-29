@@ -1,7 +1,10 @@
 #pragma once
 
+#include "component.h"
 #include "events.h"
 #include "progress_bar.h"
+#include "startup_picture.h"
+#include "startup_stages.h"
 #include "ui.h"
 
 #include <cstdint>
@@ -34,7 +37,7 @@ namespace p2sr::loading {
 	// menu never says it is ready.
 	inline constexpr float give_up_seconds{ 20.0f };
 
-	class BootScreen {
+	class BootScreen : public SelfAdding< BootScreen, Component > {
 	public:
 		static constexpr const char* screen_id  = "boot";
 		static constexpr const char* model_name = "boot";
@@ -75,15 +78,16 @@ namespace p2sr::loading {
 			void* m_context;
 		};
 
-		BootScreen( ) = default;
-		~BootScreen( );
-		BootScreen( const BootScreen& )            = delete;
-		BootScreen& operator=( const BootScreen& ) = delete;
+		BootScreen( );
+		~BootScreen( ) override;
+
+		// over the real game's start, while the loading screen's row is on: that is its row too.
+		void install( ) override;
 
 		// opens the screen at once: the UI shows it at its first frame. a
 		// caption (a restart's) shows above the mark; null for none.
 		bool install( const sources_t& sources, const char* caption = nullptr );
-		void remove( );
+		void remove( ) override;
 
 		// an engine start-up stage on the main thread.
 		void stage( const char* stage );
@@ -116,8 +120,21 @@ namespace p2sr::loading {
 		}
 
 	private:
+		// -- in the client (boot_screen_client.cpp) --
+
+		void follow_start( );
+		void show_startup_picture( );
+		void start_reached( const char* stage );
+
+		// the sources' calls.
+		float cover_bar( ) const;
+		bool  menu_ready( ) const;
+		void  boot_closed( std::int64_t shown_us );
+
+		// -- the screen --
+
 		void on_frame( const frame_event_t& event );
-		void first_frame( std::int64_t now_us );
+		void engine_runs( std::int64_t now_us );
 
 		// the bar.
 		void set_progress( std::int32_t percent, std::int64_t now_us );
@@ -151,12 +168,16 @@ namespace p2sr::loading {
 		char m_caption[ 64 ]{ };
 		bool m_cover_checked{ };
 		bool m_cover_open{ };
+
+		// what the engine does before its first frame, and its own picture meanwhile.
+		StartupStages  m_stages;
+		StartupPicture m_picture;
 	};
 
 	// a restart's last frames in the game it replaces: the boot screen's look with the caption and the bar at
 	// switching_percent, faded in over a still of the game. once that is all on screen, ready says so and the client
 	// takes the picture the cover window shows and starts the next game. no listener while closed.
-	class SwitchingScreen {
+	class SwitchingScreen : public SelfAdding< SwitchingScreen, Component > {
 	public:
 		static constexpr const char* screen_id  = "switching";
 		static constexpr const char* model_name = "switching";
@@ -165,13 +186,12 @@ namespace p2sr::loading {
 		// the fade (screen_fade_seconds) and a frame to spare.
 		static constexpr float settle_seconds{ 0.15f };
 
-		SwitchingScreen( ) = default;
-		~SwitchingScreen( );
-		SwitchingScreen( const SwitchingScreen& )            = delete;
-		SwitchingScreen& operator=( const SwitchingScreen& ) = delete;
+		SwitchingScreen( );
+		~SwitchingScreen( ) override;
 
+		void install( ) override;
 		bool install( Ui& ui, Events& events );
-		void remove( );
+		void remove( ) override;
 
 		bool open( const char* caption );
 		void close( );

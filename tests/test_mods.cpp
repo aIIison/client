@@ -391,14 +391,6 @@ namespace p2sr::tests {
 			return store.mod_get( "test_mod", key, value ) ? value : std::string( "(none)" );
 		}
 
-		// what p2sr_status prints about the mods.
-		std::string printed_status( mods::ModLoader& loader ) {
-			std::string printed;
-			loader.print_status( &append_line, &printed );
-
-			return printed;
-		}
-
 		const mods::mod_status_t* find_mod( const std::vector< mods::mod_status_t >& status, const char* id ) {
 			for( const mods::mod_status_t& entry : status ) {
 				if( entry.m_id == id )
@@ -464,7 +456,7 @@ namespace p2sr::tests {
 			mods::ModLoader& loader = bench.m_loader;
 
 			// the folders, sorted, each with its outcome.
-			const std::vector< mods::mod_status_t > status = loader.status( );
+			const std::vector< mods::mod_status_t > status = loader.mods( );
 
 			const bool statuses = status.size( ) == 9 && find_mod( status, "test_mod" ) &&
 			                      find_mod( status, "test_mod" )->m_loaded &&
@@ -584,11 +576,11 @@ namespace p2sr::tests {
 			     stored( store, "timer_split" ) == "0 Door 1 300 120 1" && stored( store, "timer_reset" ) == "1 45" &&
 			     stored( store, "timer_finish" ) == "0 600 10.000 0" && stored( store, "last_input" ) == "door Open 33";
 
-			for( const mods::mod_status_t& entry : loader.status( ) )
+			for( const mods::mod_status_t& entry : loader.mods( ) )
 				on = on && ( entry.m_id != "test_mod" || ( entry.m_active && entry.m_status_text == "ready" ) );
 
 			// status says it is loaded, unverified.
-			on = on && printed_status( loader ).find( "loaded (unverified): ready" ) != std::string::npos;
+			on = on && loader.status( ).find( "loaded (unverified): ready" ) != std::string::npos;
 
 			return on;
 		}
@@ -651,7 +643,7 @@ namespace p2sr::tests {
 			// start and stop a second time.
 			bool restarted = loader.start( services );
 
-			for( const mods::mod_status_t& entry : loader.status( ) )
+			for( const mods::mod_status_t& entry : loader.mods( ) )
 				restarted = restarted && ( entry.m_id != "test_mod" || entry.m_loaded );
 
 			loader.stop( );
@@ -718,9 +710,9 @@ namespace p2sr::tests {
 			services.m_safe_mode      = true;
 
 			mods::ModLoader loader;
-			const bool      safe = loader.start( services ) && loader.status( ).size( ) == 1 &&
-			                  !loader.status( )[ 0 ].m_loaded &&
-			                  loader.status( )[ 0 ].m_off.find( "safe mode" ) != std::string::npos &&
+			const bool      safe = loader.start( services ) && loader.mods( ).size( ) == 1 &&
+			                  !loader.mods( )[ 0 ].m_loaded &&
+			                  loader.mods( )[ 0 ].m_off.find( "safe mode" ) != std::string::npos &&
 			                  console.m_commands.empty( ) && events.listener_count( event_t::frame ) == 0;
 			loader.stop( );
 
@@ -730,7 +722,7 @@ namespace p2sr::tests {
 			services.m_user_data = nullptr;
 
 			// no mod listens to entity inputs, so the loader doesn't either.
-			const bool empty = none.start( services ) && none.status( ).empty( ) &&
+			const bool empty = none.start( services ) && none.mods( ).empty( ) &&
 			                   events.listener_count( event_t::frame ) == 0 &&
 			                   events.listener_count( event_t::entity_input ) == 0;
 
@@ -741,7 +733,7 @@ namespace p2sr::tests {
 		// both loaded: the theme as content, the value mod's library with its settings and HUD element.
 		bool examples_are_registered( mods::ModLoader& loader, const hud::HudRegistry& registry,
 		                              const Config& config ) {
-			const std::vector< mods::mod_status_t > status = loader.status( );
+			const std::vector< mods::mod_status_t > status = loader.mods( );
 
 			return !status[ 0 ].m_native && status[ 1 ].m_native && loader.unverified_loaded( ) &&
 			       registry.count( ) == 2 && config.find( "hud_hud_value_top_speed_visible" ) != invalid_setting &&
@@ -810,7 +802,7 @@ namespace p2sr::tests {
 
 		bool both_examples_loaded( mods::ModLoader& loader ) {
 			// both are listed and loaded.
-			const std::vector< mods::mod_status_t > status = loader.status( );
+			const std::vector< mods::mod_status_t > status = loader.mods( );
 			if( status.size( ) != 2 || status[ 0 ].m_id != "hud_theme" || status[ 1 ].m_id != "hud_value" ) {
 				std::printf( "  %u mods\n", static_cast< unsigned >( status.size( ) ) );
 				return false;
@@ -874,7 +866,7 @@ namespace p2sr::tests {
 			const bool restarted = top_speed_after( loader, events, 0.0f, 1.0f ) == "1";
 
 			// p2sr_status names both.
-			const std::string lines = printed_status( loader );
+			const std::string lines = loader.status( );
 
 			const bool printed = lines.find( "2 found, 2 loaded, unverified mods loaded" ) != std::string::npos &&
 			                     lines.find( "hud_theme" ) != std::string::npos &&
@@ -913,19 +905,19 @@ namespace p2sr::tests {
 			// it starts on; switching it off waits for the next start.
 			loader.start( services );
 			const setting_id_t on     = config.find( "mods.theme" );
-			const bool         loaded = on != invalid_setting && config.toggle( on ) && loader.status( )[ 0 ].m_loaded;
+			const bool         loaded = on != invalid_setting && config.toggle( on ) && loader.mods( )[ 0 ].m_loaded;
 
-			const bool switched = config.set_toggle( on, false ) && mods::switch_pending( loader.status( )[ 0 ] ) &&
-			                      !loader.status( )[ 0 ].m_enabled;
+			const bool switched = config.set_toggle( on, false ) && mods::switch_pending( loader.mods( )[ 0 ] ) &&
+			                      !loader.mods( )[ 0 ].m_enabled;
 
 			// the next start reads it.
 			loader.start( services );
-			const mods::mod_status_t off  = loader.status( )[ 0 ];
+			const mods::mod_status_t off  = loader.mods( )[ 0 ];
 			const bool               kept = mods::mod_state( off ) == mods::mod_state_t::off &&
 			                  off.m_off.find( "switched off" ) != std::string::npos && !mods::switch_pending( off ) &&
 			                  config.find( "mods.theme" ) == on;
 			config.set_toggle( on, true );
-			const bool back = mods::switch_pending( loader.status( )[ 0 ] ) && loader.status( )[ 0 ].m_enabled;
+			const bool back = mods::switch_pending( loader.mods( )[ 0 ] ) && loader.mods( )[ 0 ].m_enabled;
 			loader.stop( );
 
 			// the settings list leaves out the mod switches: one section, one setting.
@@ -965,9 +957,9 @@ namespace p2sr::tests {
 		bool only_user_mods_load( mods::ModLoader& loader, mods::mod_services_t services ) {
 			services.m_client_folder = nullptr;
 			loader.start( services );
-			bool only_user = loader.status( ).size( ) == 2;
+			bool only_user = loader.mods( ).size( ) == 2;
 
-			for( const mods::mod_status_t& mod : loader.status( ) )
+			for( const mods::mod_status_t& mod : loader.mods( ) )
 				only_user = only_user && !mod.m_first_party && mod.m_loaded;
 
 			loader.stop( );
@@ -1001,16 +993,16 @@ namespace p2sr::tests {
 
 			// without user data it can't load.
 			loader.start( bare );
-			const bool no_data = loader.status( ).size( ) == 1 && !loader.status( )[ 0 ].m_loaded &&
-			                     loader.status( )[ 0 ].m_error.find( "user data" ) != std::string::npos;
+			const bool no_data = loader.mods( ).size( ) == 1 && !loader.mods( )[ 0 ].m_loaded &&
+			                     loader.mods( )[ 0 ].m_error.find( "user data" ) != std::string::npos;
 
 			// with it, it is first-party and verified.
 			const mod_folder_t empty_user;
 			const std::string  empty_path = empty_user.path( );
 			bare.m_user_data              = empty_path.c_str( );
 			loader.start( bare );
-			const bool verified = loader.status( ).size( ) == 1 && loader.status( )[ 0 ].m_loaded &&
-			                      loader.status( )[ 0 ].m_first_party && !loader.unverified_loaded( );
+			const bool verified = loader.mods( ).size( ) == 1 && loader.mods( )[ 0 ].m_loaded &&
+			                      loader.mods( )[ 0 ].m_first_party && !loader.unverified_loaded( );
 			loader.stop( );
 
 			// as a user's mod off the list it is unverified.
@@ -1018,7 +1010,7 @@ namespace p2sr::tests {
 			bare.m_user_data        = native_path.c_str( );
 			bare.m_first_party_mods = none;
 			loader.start( bare );
-			const bool unverified = loader.status( ).size( ) == 1 && loader.status( )[ 0 ].m_loaded &&
+			const bool unverified = loader.mods( ).size( ) == 1 && loader.mods( )[ 0 ].m_loaded &&
 			                        loader.unverified_loaded( );
 			loader.stop( );
 
@@ -1051,7 +1043,7 @@ namespace p2sr::tests {
 			if( !loader.start( services ) )
 				return false;
 
-			const std::vector< mods::mod_status_t > all     = loader.status( );
+			const std::vector< mods::mod_status_t > all     = loader.mods( );
 			const mods::mod_status_t*               builtin = find_party( all, "builtin", true );
 			const mods::mod_status_t*               shared  = find_party( all, "shared", true );
 			const mods::mod_status_t*               clash   = find_party( all, "shared", false );
@@ -1092,7 +1084,7 @@ namespace p2sr::tests {
 			if( !loader.start( services ) )
 				return false;
 
-			const std::vector< mods::mod_status_t > all    = loader.status( );
+			const std::vector< mods::mod_status_t > all    = loader.mods( );
 			const mods::mod_status_t*               own    = find_party( all, "own", false );
 			const mods::mod_status_t*               native = find_party( all, "test_mod", true );
 			const bool                              loaded = own && own->m_loaded && native && native->m_loaded;
@@ -1132,7 +1124,7 @@ namespace p2sr::tests {
 
 		// the one loaded mod is test_mod, first-party or not, and everything that reports it agrees.
 		bool only_test_mod( mods::ModLoader& loader, bool first_party ) {
-			const std::vector< mods::mod_status_t > all    = loader.status( );
+			const std::vector< mods::mod_status_t > all    = loader.mods( );
 			const std::vector< mods::native_mod_t > native = loader.native_mods( );
 			mods::mod_row_t                         row{ };
 
@@ -1159,7 +1151,7 @@ namespace p2sr::tests {
 
 		// the loader's one content mod is loaded, and approved or not as wanted, wherever that is said.
 		bool only_theme( const mods::ModLoader& loader, bool approved, bool read = true ) {
-			const std::vector< mods::mod_status_t >  all     = loader.status( );
+			const std::vector< mods::mod_status_t >  all     = loader.mods( );
 			const std::vector< mods::content_mod_t > content = loader.content_mods( );
 			mods::mod_row_t                          row{ };
 
@@ -1235,7 +1227,7 @@ namespace p2sr::tests {
 			const bool unlisted  = bench.starts( user_path, nullptr, other ) && only_theme( loader, false );
 			const bool in_client = bench.starts( empty_path, client_path.c_str( ), other ) &&
 			                       only_theme( loader, false );
-			const bool said = printed_status( loader ).find( "loaded (unverified)" ) != std::string::npos;
+			const bool said = loader.status( ).find( "loaded (unverified)" ) != std::string::npos;
 
 			// one file edited, one added, and one too large to read, all under the approved id.
 			user.write( "theme", "art/panel.rcss", "body { color: #000; }" );

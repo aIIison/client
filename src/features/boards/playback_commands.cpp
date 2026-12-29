@@ -3,8 +3,8 @@
 #include "bridge/engine_bridge.h"
 #include "client.h"
 #include "client/command_arguments.h"
-#include "client/hud_part.h"
 #include "console.h"
+#include "hud/hud.h"
 
 // the playback controls from the console.
 namespace p2sr::boards {
@@ -24,7 +24,7 @@ namespace p2sr::boards {
 			// where they are.
 			const int  position = static_cast< int >( playback.position( ) );
 			const int  length   = static_cast< int >( playback.length( ) );
-			const auto lift     = static_cast< double >( g_client.hud( ).m_hud.registry( ).lift( ) );
+			const auto lift     = static_cast< double >( g_client.get< hud::Hud >( ).registry( ).lift( ) );
 
 			// the game.
 			const int   tick    = static_cast< int >( state.m_tick );

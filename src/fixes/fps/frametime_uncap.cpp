@@ -1,8 +1,8 @@
 #include "frametime_uncap.h"
 
-#include "client/loading_part.h"
 #include "console.h"
 #include "fixes.h"
+#include "load_hooks.h"
 
 #include <iterator>
 
@@ -68,7 +68,7 @@ namespace p2sr {
 
 	void FrametimeUncap::on_frame( const frame_event_t& event ) {
 		// does anything change this frame?
-		const bool loading = event.m_state->m_loading || client( ).loading( ).m_load_hooks.loading( );
+		const bool loading = event.m_state->m_loading || get< LoadHooks >( ).loading( );
 		const bool uncap   = m_site && uncaps_frametime( on( ), loading );
 		if( uncap == m_patch.installed( ) )
 			return;

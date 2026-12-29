@@ -772,7 +772,7 @@ namespace p2sr::tests {
 			if( !( rig.m_modpacks.set_pack_enabled( "pack 9", true ) && rig.settle( ) ) )
 				return false;
 
-			if( !( page.row_count( ) == ModpacksPage::max_rows && text_is( page.status( ), "1 of 66 on" ) ) )
+			if( !( page.row_count( ) == ModpacksPage::max_rows && text_is( page.summary( ), "1 of 66 on" ) ) )
 				return false;
 
 			if( !( text_is( page.left_out( ), left_out_text( { "HD Textures (v2)" } ).c_str( ) ) &&
@@ -794,7 +794,7 @@ namespace p2sr::tests {
 				fs::remove_all( fs::u8path( folder.file( name ) ), error );
 
 			rig.m_modpacks.reload( );
-			if( !( rig.settle( ) && text_is( page.status( ), "1 of 64 on" ) ) )
+			if( !( rig.settle( ) && text_is( page.summary( ), "1 of 64 on" ) ) )
 				return false;
 
 			return text_is( page.left_out( ), "" ) && text_is( page.not_shown( ), "" );

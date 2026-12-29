@@ -4,6 +4,7 @@
 #include "display_format.h"
 #include "screen_input.h"
 #include "settings/keyboard.h"
+#include "settings/open_settings.h"
 #include "settings/settings_keys.h"
 #include "settings/row_places.h"
 #include "text.h"
@@ -153,6 +154,10 @@ namespace p2sr::viewsnaps {
 	}
 
 	// -- set-up --
+
+	ViewsnapsPanel::ViewsnapsPanel( ) : SelfAdding{ "viewsnaps_panel", stage_t::menus } {
+		needs< settings::OpenSettings >( );
+	}
 
 	ViewsnapsPanel::~ViewsnapsPanel( ) {
 		remove( );

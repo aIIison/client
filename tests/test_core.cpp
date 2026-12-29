@@ -9,6 +9,7 @@
 #include "frame_metrics.h"
 #include "job_queue.h"
 #include "latency/frame_limiter.h"
+#include "modpacks/modpacks.h"
 #include "practice/practice_rows.h"
 #include "sha256.h"
 #include "spsc_ring.h"
@@ -256,15 +257,15 @@ namespace p2sr::tests {
 				return false;
 
 			// modpacks load in runs too, and are approved.
-			values[ static_cast< std::size_t >( feature_t::modpacks ) ] = 1;
+			values[ static_cast< std::size_t >( modpacks::Modpacks::which( ) ) ] = 1;
 
-			if( feature_info( feature_t::modpacks ).m_run_status != run_status_t::allowed ||
-			    !feature_active( feature_t::modpacks, 1, true, run_mode_t::run ) ||
+			if( feature_info( modpacks::Modpacks::which( ) ).m_run_status != run_status_t::allowed ||
+			    !feature_active( modpacks::Modpacks::which( ), 1, true, run_mode_t::run ) ||
 			    strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
 			// a row that failed to install doesn't count.
-			available[ static_cast< std::size_t >( feature_t::modpacks ) ] = false;
+			available[ static_cast< std::size_t >( modpacks::Modpacks::which( ) ) ] = false;
 			return strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed;
 		}
 

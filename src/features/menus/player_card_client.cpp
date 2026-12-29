@@ -5,6 +5,7 @@
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "fullgame/fullgame_screen.h"
+#include "leaderboard.h"
 #include "match_lobby.h"
 #include "player_card.h"
 #include "settings/open_settings.h"
@@ -51,7 +52,7 @@ namespace p2sr::menu {
 
 	// false until the player's account is known.
 	bool PlayerCard::open_board_profile( ) {
-		return os::open_url( client( ).menus( ).m_leaderboard.profile_page( get< boards::Boards >( ).profile( ) ).c_str( ) );
+		return os::open_url( get< Leaderboard >( ).profile_page( get< boards::Boards >( ).profile( ) ).c_str( ) );
 	}
 
 	bool PlayerCard::open_challenge_mode( ) {

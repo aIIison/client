@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "config.h"
 #include "events.h"
 #include "mod_loader.h"
@@ -64,7 +65,7 @@ namespace p2sr::mods {
 		modpacks::ModpacksPage* m_modpacks;
 	};
 
-	class ModsScreen {
+	class ModsScreen : public SelfAdding< ModsScreen, Component > {
 	public:
 		static constexpr const char* page_id    = "mods";
 		static constexpr const char* screen_id  = "mods";
@@ -72,15 +73,16 @@ namespace p2sr::mods {
 		static constexpr const char* document   = "screens/mods/mods.rml";
 		static constexpr std::size_t max_mods{ 64 };
 
-		ModsScreen( ) = default;
-		~ModsScreen( );
-		ModsScreen( const ModsScreen& )            = delete;
-		ModsScreen& operator=( const ModsScreen& ) = delete;
+		ModsScreen( );
+		~ModsScreen( ) override;
+
+		void install( ) override;
+		void remove( ) override;
+		void first_frame( ) override;
 
 		// registers the screen and its model, and adds the page to Settings; false when the UI or
 		// Settings refused any of it.
 		bool install( const mods_sources_t& sources );
-		void remove( );
 
 		// read the status again and show it.
 		void refresh( );

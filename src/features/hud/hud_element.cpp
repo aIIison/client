@@ -1,8 +1,6 @@
 #include "hud_element.h"
 
 #include "callback.h"
-#include "client.h"
-#include "client/hud_part.h"
 
 #include <algorithm>
 #include <cstring>
@@ -29,6 +27,8 @@ namespace p2sr::hud {
 		m_element.m_id       = id;
 		m_element.m_document = std::string{ "screens/hud/" } + id + ".rml";
 		m_element.m_label    = label;
+
+		after< Hud >( );
 
 		value( "player_known", m_player_known );
 	}
@@ -89,10 +89,12 @@ namespace p2sr::hud {
 
 	void HudElementBase::install( ) {
 		// without a HUD there is nothing to join, and its row says why.
-		if( !client( ).feature_available( feature_t::hud ) )
+		Hud& hud = get< Hud >( );
+
+		if( !hud.works( ) )
 			return;
 
-		if( !join( ui( ), client( ).hud( ).m_hud ) )
+		if( !join( ui( ), hud ) )
 			fail( "the UI refused its document or its values" );
 	}
 

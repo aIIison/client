@@ -1,13 +1,9 @@
 #include "client.h"
 
 #include "client/game_part.h"
-#include "client/hud_part.h"
-#include "client/loading_part.h"
 #include "client/menus_part.h"
-#include "client/mods_part.h"
 #include "client/run_part.h"
 #include "client/settings_part.h"
-#include "client/tools_part.h"
 #include "clock.h"
 #include "config.h"
 #include "console.h"
@@ -20,9 +16,7 @@
 #include "files.h"
 #include "fullgame/fullgame.h"
 #include "game_modules.h"
-#include "menus/menu_screen.h"
 #include "os.h"
-#include "settings/open_settings.h"
 #include "store_schema.h"
 #include "text.h"
 #include "ui.h"
@@ -65,10 +59,9 @@ namespace p2sr {
 	Client g_client;
 
 	Client::Client( )
-	    : m_game( std::make_unique< GamePart >( this ) ), m_loading( std::make_unique< LoadingPart >( this ) ),
-	      m_settings( std::make_unique< SettingsPart >( this ) ), m_mods( std::make_unique< ModsPart >( this ) ),
-	      m_run( std::make_unique< RunPart >( this ) ), m_tools( std::make_unique< ToolsPart >( this ) ),
-	      m_hud( std::make_unique< HudPart >( this ) ), m_menus( std::make_unique< MenusPart >( this ) ) {
+	    : m_game( std::make_unique< GamePart >( this ) ),
+	      m_settings( std::make_unique< SettingsPart >( this ) ), m_run( std::make_unique< RunPart >( this ) ),
+	      m_menus( std::make_unique< MenusPart >( this ) ) {
 	}
 
 	Client::~Client( ) {
@@ -131,11 +124,9 @@ namespace p2sr {
 		install_config( );
 
 		// the rows of Settings, before any feature adds its own.
-		settings( ).install_options( );
 		settings( ).install_rows( );
 		game( ).install_latency_rows( );
 		settings( ).install_row_menu( );
-		settings( ).install_custom_actions( );
 		settings( ).follow_places( );
 
 		// these reach into the game, which a test's client runs without. the DXVK goes in before the engine loads.
@@ -154,30 +145,18 @@ namespace p2sr {
 		install_run( );
 
 		// the HUD reads the timers; Settings lists every setting added so far.
-		hud( ).install_hud( );
 		components( ).install( stage_t::hud );
 		components( ).install( stage_t::settings );
-		hud( ).install_editor( );
-		settings( ).install_menu_sounds( );
 
-		// the boards, the menus and the screens they open, and the start-up film over the main menu.
+		// the boards, the menus and the screens they open.
 		components( ).install( stage_t::menus );
-		loading( ).install_splash( );
 
-		// mods start last of the features, so they see every client setting and HUD element already in place.
-		mods( ).install_mods( );
-
-		// pages that join Settings' navigation, and the screens over a level.
-		install_settings_pages( );
+		// the pages that join Settings' navigation, and the screens over a level.
+		components( ).install( stage_t::mods );
 
 		// run mode reads the mods and sends its badge to the screens above.
 		run( ).install_run_mode( );
 
-		if( get< settings::OpenSettings >( ).works( ) )
-			tools( ).install_triggers_page( );
-
-		settings( ).install_about( );
-		settings( ).install_preload( );
 		settings( ).m_feature_settings.rows_added( );
 	}
 
@@ -239,15 +218,12 @@ namespace p2sr {
 		require( m_events.add_listener< frame_event_t >( member_callback< &Client::connect_console >, this ),
 		         "p2sr_feature is missing: no room for its frame listener" );
 
-		// the modpacks, the performance fixes, and the demos' signature and recording.
-		mods( ).install_modpacks( );
+		// the performance fixes, and the demos' signature and recording.
 		game( ).install_fixes( );
 		components( ).install( stage_t::demos );
 
-		// the front-end trims, and the loading screens with them.
-		loading( ).install_loading_screen( );
-		loading( ).install_boot_screen( );
-		loading( ).install_load_hooks( );
+		// the loading screens, and the front-end trims with them.
+		components( ).install( stage_t::loading );
 		game( ).install_front_end( );
 	}
 
@@ -258,27 +234,13 @@ namespace p2sr {
 		run( ).install_guard( );
 
 		// what belongs to a run or to practice, the coop partner among it.
-		loading( ).install_instant_savestates( );
 		components( ).install( stage_t::run );
 
 		// they hear a map load and a level start after everything above.
 		run( ).follow_maps( );
-		tools( ).install_base_sets( );
 		run( ).follow_levels( );
 		components( ).install( stage_t::fullgame );
 		run( ).install_workshop( );
-	}
-
-	// the pages that join Settings' navigation.
-	void Client::install_settings_pages( ) {
-		if( !feature_available( settings::OpenSettings::which( ) ) )
-			return;
-
-		settings( ).install_game_options( );
-		settings( ).install_custom_actions_page( );
-		tools( ).install_viewsnaps_pages( );
-		settings( ).follow_held_keys( );
-		mods( ).install_page( );
 	}
 
 	// -- the first frame --
@@ -290,16 +252,11 @@ namespace p2sr {
 		game( ).install_save_redirect( );
 		tell_blocked_plugins( );
 
-		// SDL has the player's layout only once the game's window is there.
-		settings( ).read_keyboard( );
-
 		// without the console the bridge already lists that p2sr_status and its other commands are missing; these go
 		// with them.
 		game( ).add_commands( );
 		settings( ).add_commands( );
-		mods( ).add_commands( );
 		run( ).add_commands( );
-		hud( ).add_commands( );
 	}
 
 	// the server plugins kept out while the engine started: told once, now the console and the UI are there.
@@ -378,17 +335,6 @@ namespace p2sr {
 		return { info ? info->m_name : "", value, where, trigger };
 	}
 
-	// -- a restart's start, before startup --
-
-	void Client::resume_after_restart( const game_restart::resume_t& resume ) {
-		loading( ).m_resume  = resume;
-		loading( ).m_resumed = true;
-	}
-
-	void Client::start_instant( bool instant ) noexcept {
-		loading( ).m_instant_start = instant;
-	}
-
 	// -- the folders --
 
 	std::string Client::core_folder( ) {
@@ -421,25 +367,9 @@ namespace p2sr {
 
 	// -- what installed and what didn't --
 
-	void Client::require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) ) {
-		const std::string name = feature_info( which ).m_name;
-
-		if( const std::string problem = game( ).ui_problem( document ); !problem.empty( ) ) {
-			m_errors.emplace_back( name + " unavailable: " + problem );
-			return;
-		}
-
-		require( which, install( *this ), ( name + " couldn't start: the UI refused its document or data" ).c_str( ) );
-	}
-
 	void Client::require( bool installed, const char* error ) {
 		if( !installed )
 			m_errors.emplace_back( error );
-	}
-
-	void Client::require( feature_t which, bool installed, const char* error ) {
-		m_available[ static_cast< std::size_t >( which ) ] = installed;
-		require( installed, error );
 	}
 
 	void Client::feature_failed( feature_t which, const char* why ) {
@@ -526,18 +456,8 @@ namespace p2sr {
 		return run_mode::setup_run_status( m_mode, m_features, m_available );
 	}
 
-	// the classes that add themselves follow by themselves; each member still has its line here.
 	void Client::apply_enabled_state( ) noexcept {
 		components( ).follow( );
-
-		// the loading screen and the HUD.
-		loading( ).m_loading.set_enabled( feature_active( feature_t::loading_screen ) );
-		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
-
-		// Run mode leaves out a modpack that changes collision.
-		mods( ).m_modpacks.set_approved_only( m_mode == run_mode_t::run );
-		mods( ).m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
-		mods( ).m_modpacks_page.refresh( );
 
 		// the run badge (HUD and menu) follows the mode and the features.
 		run( ).m_run_mode.update( m_mode, m_features, m_available );

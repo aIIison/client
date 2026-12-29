@@ -1,16 +1,20 @@
 #include "open_settings.h"
 
+#include "callback.h"
 #include "challenge_mode/cm_screen.h"
 #include "client.h"
 #include "client/game_part.h"
 #include "client/menus_part.h"
-#include "client/mods_part.h"
 #include "client/settings_part.h"
 #include "fullgame/fullgame_screen.h"
+#include "game_options/game_options_screen.h"
+#include "menus/menu_screen.h"
+#include "mods_screen.h"
 #include "practice/practice_screen.h"
 #include "settings_keys.h"
 #include "settings_screen.h"
 #include "ui.h"
+#include "ui_backend.h"
 
 #include <cstddef>
 #include <string>
@@ -28,8 +32,44 @@ namespace p2sr::settings {
 		if( problem.empty( ) && !client( ).settings( ).m_settings.install( ) )
 			problem = "the UI refused its document or data";
 
-		if( !problem.empty( ) )
+		if( !problem.empty( ) ) {
 			fail( problem );
+			return;
+		}
+
+		// the first visit to a page would otherwise wait for its document, up to 450 ms in the game.
+		const bool listens =
+		    events( ).add_listener< frame_event_t >( member_callback< &OpenSettings::preload_pages >, this );
+
+		client( ).require( listens, "Settings' pages load when first opened: no room for their frame listener" );
+	}
+
+	void OpenSettings::preload_pages( const frame_event_t& ) {
+		// wait for the main menu: the UI loads them while it sits still.
+		const auto& menu = get< menu::MenuScreen >( );
+
+		if( menu.works( ) && !menu.showing( ) )
+			return;
+
+		events( ).remove_listener< frame_event_t >( member_callback< &OpenSettings::preload_pages >, this );
+
+		// the game's options are read before the pages load, from the game's values, which are there by now.
+		get< game_options::GameOptionsScreen >( ).fill( );
+
+		// the list with the rows of its biggest page.
+		SettingsScreen& settings = client( ).settings( ).m_settings;
+		settings.model( ).list_every_page( );
+
+		// the screen, then each page.
+		UiBackend& backend = UiBackend::instance( );
+		backend.preload( SettingsScreen::screen_id );
+
+		for( std::size_t index = 0; index < settings.page_count( ); ++index )
+			backend.preload( settings.pages( )[ index ].m_screen );
+
+		// and the other screens the main menu opens.
+		for( const char* screen : { "challenge_mode", "fullgame_menu", "practice", "workshop", "demos" } )
+			backend.preload( screen );
 	}
 
 	// off, Settings and the pages in its navigation close, whichever is open.
@@ -37,17 +77,17 @@ namespace p2sr::settings {
 		if( on( ) )
 			return;
 
-		SettingsPart&     settings    = client( ).settings( );
-		mods::ModsScreen& mods_screen = client( ).mods( ).m_mods_screen;
+		mods::ModsScreen&                mods_screen = get< mods::ModsScreen >( );
+		game_options::GameOptionsScreen& options     = get< game_options::GameOptionsScreen >( );
 
 		if( ui( ).showing( SettingsScreen::screen_id ) )
-			settings.m_settings.close( );
+			client( ).settings( ).m_settings.close( );
 
 		if( ui( ).showing( mods::ModsScreen::screen_id ) )
 			mods_screen.close( );
 
-		if( settings.m_game_options.showing( ) )
-			settings.m_game_options.close( );
+		if( options.showing( ) )
+			options.close( );
 	}
 
 	bool OpenSettings::open( ) {
