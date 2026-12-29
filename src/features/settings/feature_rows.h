@@ -23,7 +23,6 @@ namespace p2sr::settings {
 	    { feature_t::coop_link, "Challenge mode", "Share timer and splits",
 	      "With a partner who also uses the client." },
 	    { feature_t::hud, "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." },
-	    { feature_t::auto_demos, "Demos", "Record every attempt", "PB demos are kept forever." },
 	};
 
 	// switches that stand for several rows: fixes that do one job share a row, which leads their section and is on while

@@ -2,7 +2,7 @@
 
 #include "config.h"
 #include "console.h"
-#include "demos_part.h"
+#include "demos/demo_start.h"
 #include "game_state.h"
 #include "loading_part.h"
 #include "run/run_mode.h"
@@ -75,7 +75,7 @@ namespace p2sr {
 			const char* name = command.Arg( 1 );
 
 			// a demo whose start is still being aligned hasn't started yet: its frames aren't the run's.
-			if( g_client.demos( ).m_demo_start.starting( ) ) {
+			if( g_client.get< demos::DemoStart >( ).starting( ) ) {
 				console_print( "[p2sr] test capture: %s not saved, the demo's start is still being aligned\n", name );
 				return;
 			}

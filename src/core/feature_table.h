@@ -36,7 +36,6 @@ namespace p2sr {
 	// is a class instead (feature.h), whose row comes after these. the named ones move there area by area.
 	enum class feature_t {
 		// client
-		auto_demos,
 		hud,
 		coop_link,
 
@@ -79,8 +78,6 @@ namespace p2sr {
 	};
 
 	inline constexpr feature_info_t feature_table[]{
-	    { "auto_demos", 1, 1, "record every attempt to a demo and keep PB demos forever", run_status_t::allowed,
-	      feature_group_t::client },
 	    { "hud", 1, 1, "draw the in-run HUD: timer, splits, speed, inputs and status", run_status_t::allowed,
 	      feature_group_t::client },
 	    { "coop_link", 1, 1, "share the timer and splits with a coop partner who also uses the client",

@@ -1,5 +1,6 @@
 #include "config.h"
 #include "config_file.h"
+#include "demos/demos.h"
 #include "menus/menu_screen.h"
 #include "run/ghost.h"
 #include "settings/about_rows.h"
@@ -324,11 +325,11 @@ namespace p2sr::tests {
 
 			// auto demos is the one row that couldn't start.
 			static bool available( void*, feature_t which ) {
-				return which != feature_t::auto_demos;
+				return which != demos::Demos::which( );
 			}
 
 			static const char* reason( void*, feature_t which ) {
-				return which == feature_t::auto_demos ? "the demo hook wasn't found" : nullptr;
+				return which == demos::Demos::which( ) ? "the demo hook wasn't found" : nullptr;
 			}
 
 			static run_mode_t mode( void* context ) {

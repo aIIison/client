@@ -599,10 +599,10 @@ namespace p2sr::tests {
 			if( !rig.m_demos.install( sources ) )
 				return false;
 
-			rig.m_demos.set_enabled( false );
+			rig.m_demos.switch_to( false );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 20 } );
 			const bool disabled = name.empty( );
-			rig.m_demos.set_enabled( true );
+			rig.m_demos.switch_to( true );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 40 } );
 
 			return disabled && !name.empty( ) && name == rig.m_recorder.m_name;

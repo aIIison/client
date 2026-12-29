@@ -1,9 +1,9 @@
 #include "game_part.h"
 
+#include "boards/playback.h"
 #include "callback.h"
 #include "console.h"
 #include "console/console.h"
-#include "demos_part.h"
 #include "events.h"
 #include "game_modules.h"
 #include "game_profile.h"
@@ -221,9 +221,9 @@ namespace p2sr {
 			return false;
 
 		// so does a demo with its UI or its playback bar hidden, unless it asks "Leave the demo?".
-		const DemosPart& demos = m_client->demos( );
+		const boards::PlaybackControls& playback = m_client->get< boards::PlaybackControls >( );
 
-		return !demos.m_playback.bar_out_of_sight( ) || demos.m_playback.asking( );
+		return !playback.bar_out_of_sight( ) || playback.asking( );
 	}
 
 	// -- the game's cvars --

@@ -4,7 +4,7 @@
 #include "config.h"
 #include "coop_part.h"
 #include "custom_actions/place_keys.h"
-#include "demos_part.h"
+#include "demos/demo_stamps.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_part.h"
@@ -323,7 +323,7 @@ namespace p2sr {
 
 	void SettingsPart::release_keys( ) {
 		// does a demo record this run?
-		const bool recording = m_client->mode( ) == run_mode_t::run && m_client->demos( ).m_demo_stamps.recording( );
+		const bool recording = m_client->mode( ) == run_mode_t::run && m_client->get< demos::DemoStamps >( ).recording( );
 		const bool stamps    = recording && playing( );
 
 		KeyReleases& keys = m_client->game( ).m_engine.key_releases( );
@@ -331,7 +331,7 @@ namespace p2sr {
 		m_key_runs.clear( );
 
 		if( const std::uint32_t lost = keys.take_lost( ) )
-			m_client->demos( ).m_demo_stamps.keys_lost( lost );
+			m_client->get< demos::DemoStamps >( ).keys_lost( lost );
 	}
 
 	// keys run their binds only while the game takes them, not a menu, the console or a chat box.
@@ -434,6 +434,6 @@ namespace p2sr {
 		}
 
 		if( record.m_length > 0 )
-			m_client->demos( ).m_demo_stamps.input( run.m_pressed, key, record.m_text );
+			m_client->get< demos::DemoStamps >( ).input( run.m_pressed, key, record.m_text );
 	}
 }

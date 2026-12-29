@@ -2,13 +2,14 @@
 
 #include "board_submit/board_submit.h"
 #include "boards/boards.h"
+#include "boards/chamber_watch.h"
 #include "client.h"
 #include "client/coop_part.h"
-#include "client/demos_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "cm_finish_screen.h"
+#include "demos/demos.h"
 #include "practice/practice_screen.h"
 #include "run/preflight_screen.h"
 #include "run/timer.h"
@@ -107,7 +108,6 @@ namespace p2sr::cm {
 	// plays the faster PB: the one on the boards or the local one.
 	bool CmScreen::watch_pb( const char* map ) {
 		boards::Boards& boards = get< boards::Boards >( );
-		DemosPart&      demos  = client( ).demos( );
 
 		// one download at a time.
 		if( boards.downloading( ) ) {
@@ -117,7 +117,7 @@ namespace p2sr::cm {
 
 		// is there a local PB?
 		demo_t             local{ };
-		const bool         has_local   = demos.local_pb( map, local );
+		const bool         has_local   = get< demos::Demos >( ).local_pb( map, local );
 		const std::int32_t local_ticks = has_local ? local.m_ticks : no_time;
 
 		// play the boards' PB: they only answer when theirs is faster.
@@ -127,7 +127,7 @@ namespace p2sr::cm {
 		}
 
 		// play the local one.
-		return has_local && demos.play_local_pb( map );
+		return has_local && get< boards::ChamberWatch >( ).play_local_pb( map );
 	}
 
 	int CmScreen::feature_switch( feature_t which, bool& available ) const {

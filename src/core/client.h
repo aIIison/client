@@ -25,7 +25,6 @@ namespace p2sr {
 	struct ToolsPart;
 	struct HudPart;
 	struct MenusPart;
-	struct DemosPart;
 	struct CoopPart;
 
 	namespace demos::stamp {
@@ -116,10 +115,6 @@ namespace p2sr {
 
 		MenusPart& menus( ) const noexcept {
 			return *m_menus;
-		}
-
-		DemosPart& demos( ) const noexcept {
-			return *m_demos;
 		}
 
 		CoopPart& coop( ) const noexcept {
@@ -327,7 +322,6 @@ namespace p2sr {
 		std::unique_ptr< ToolsPart >    m_tools;
 		std::unique_ptr< HudPart >      m_hud;
 		std::unique_ptr< MenusPart >    m_menus;
-		std::unique_ptr< DemosPart >    m_demos;
 		std::unique_ptr< CoopPart >     m_coop;
 
 		mutable std::unique_ptr< Components > m_components;

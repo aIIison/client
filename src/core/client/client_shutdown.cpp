@@ -2,7 +2,6 @@
 
 #include "config.h"
 #include "coop_part.h"
-#include "demos_part.h"
 #include "events.h"
 #include "game_modules.h"
 #include "game_part.h"
@@ -106,12 +105,9 @@ namespace p2sr {
 		// the plugin block's call goes back; the engine loads no more plugins by now.
 		game( ).m_plugin_block.remove( );
 
-		// a recording still running stops when the game disconnects; Demos moves what it has and its worker
-		// finishes.
-		demos( ).m_demos.remove( );
-
-		// after the demos: a recording's signature went on their worker, and the mods are gone by now.
-		demos( ).remove_stamps( );
+		// a recording still running stops when the game disconnects. the demo stamps write for the mods too, which are
+		// gone by now.
+		m_components->remove( stage_t::demos );
 	}
 
 	void Client::remove_level_screens( ) {
@@ -157,10 +153,6 @@ namespace p2sr {
 		m_components->remove( stage_t::menus );
 		m_components->remove( stage_t::settings );
 
-		// the watch flow opens the browser again, and the controls run engine commands.
-		demos( ).m_cm_watch.remove( );
-		demos( ).m_playback.remove( );
-
 		// the HUD layout editor edits the HUD's registry.
 		hud( ).m_hud_editor.remove( );
 
@@ -191,13 +183,6 @@ namespace p2sr {
 		// the coop link follows the timer; the bridge, removed first, no longer calls it.
 		coop( ).m_coop_link.remove( );
 
-		// it starts the watched run, and puts sv_alternateticks back.
-		demos( ).m_demo_start.remove( );
-		DemoPlayer::set_command_filter( nullptr, nullptr );
-		demos( ).m_demo_commands.remove( );
-
-		// it hands the timer a watched demo's splits.
-		demos( ).m_watched_run.remove( );
 		m_components->remove( stage_t::timer );
 
 		// the fullgame timer and the workshop maps' record into the store too.

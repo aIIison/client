@@ -128,15 +128,17 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `mods( )` | mods, modpacks and their pages | `mods_part` |
 | `run( )` | starting a map, what a level start and a map load do, Restart's pre-run check, Run mode, the run-finished panel, a workshop map's time | `run_part`, `run_start` |
 | `tools( )` | the pages of split triggers and viewsnaps, opening their editors, the shipped sets | `tools_part`, `tools_viewsnaps` |
-| `hud( )` | HUD, its editor, crosshair | `hud_part` |
+| `hud( )` | HUD, its editor | `hud_part` |
 | `menus( )` | what every menu asks of the game: pausing it, leaving the map, opening a screen; the boards' worker | `menus_part` |
-| `demos( )` | recording, playback, watching, what a demo is stamped with | `demos_part`, `demos_play`, `demos_stamps` |
 | `coop( )` | coop link, Solo Co-op, lobby, host swap, chat, recorded partner | `coop_part`, `coop_lobby`, `coop_partner` |
 
 What `p2sr_status` prints is in `client_status.cpp`.
 
 These have no part, and add themselves from the folder of their feature:
 - the menus' screens, the console, the boards, submitting runs and the SAR setup import;
+- the demos: recording them (`demos.h`), what goes into each (`demo_stamps.h`), starting one aligned (`demo_start.h`),
+  its run on the timer (`watched_run.h`), and in `src/features/boards/` the controls over it (`playback.h`) and the way
+  back to the browser (`chamber_watch.h`);
 - what belongs to a run or to practice: the timers, restart and instant restart, the takeover, the practice tools
   (`src/features/practice/practice_rows.h` has their switches), split triggers and their editor, viewsnaps, the load
   delay and the funnel.

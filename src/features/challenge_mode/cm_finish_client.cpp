@@ -1,14 +1,15 @@
 #include "cm_finish_screen.h"
 
 #include "boards/boards.h"
+#include "boards/chamber_watch.h"
 #include "client.h"
 #include "client/coop_part.h"
-#include "client/demos_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "cm_screen.h"
 #include "console.h"
+#include "demos/demos.h"
 #include "run/timer.h"
 
 #include <string>
@@ -74,7 +75,7 @@ namespace p2sr::cm {
 
 	bool CmFinishScreen::watch_demo( const char* title ) {
 		// wait until the demo is in its folder.
-		demos::Demos& demos = client( ).demos( ).m_demos;
+		demos::Demos& demos = get< demos::Demos >( );
 		demos.flush( );
 
 		// was this run recorded?
@@ -84,7 +85,7 @@ namespace p2sr::cm {
 			return false;
 
 		// play it, and say in the console whether that worked.
-		const bool played = client( ).demos( ).m_cm_watch.play( path.c_str( ), title );
+		const bool played = get< boards::ChamberWatch >( ).watch( ).play( path.c_str( ), title );
 
 		if( played )
 			console_detail( "[p2sr] run finished: watch demo plays: %s\n", path.c_str( ) );

@@ -136,7 +136,7 @@ namespace p2sr::tests {
 			// switched off (auto_demos 0): nothing starts.
 			state.m_demo_recording = false;
 			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
-			demos.set_enabled( false );
+			demos.switch_to( false );
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
 			const bool disabled = !demos.recording( ) && recorder.m_starts == 4;
 
@@ -176,6 +176,7 @@ namespace p2sr::tests {
 			Events       events;
 			FakeRecorder recorder( root / "game" );
 			demos::Demos demos;
+			demos.switch_to( true );
 			g_finish_clock = 1700000000;
 			bool passed =
 			    demos.install( { &events, nullptr, &recorder, user + "/demos", 0, []( ) { return g_finish_clock; } } );
@@ -261,7 +262,7 @@ namespace p2sr::tests {
 			const bool clean = !fs::exists( fs::u8path( undone ) ) && fs::is_empty( rig.m_root / "game" );
 
 			// with auto demos off since, the recording stays stopped.
-			rig.m_demos.set_enabled( false );
+			rig.m_demos.switch_to( false );
 			const bool stays_stopped = !recorder.load_savestate( saved ) && !rig.m_demos.recording( );
 			rig.m_demos.remove( );
 
@@ -547,6 +548,7 @@ namespace p2sr::tests {
 			Events       events;
 			FakeRecorder recorder( root / "game" );
 			demos::Demos demos;
+			demos.switch_to( true );
 			g_run_clock = 1700000000;
 			bool passed =
 			    demos.install( { &events, nullptr, &recorder, user + "/demos", 0, []( ) { return g_run_clock; } } );
@@ -600,6 +602,7 @@ namespace p2sr::tests {
 			Store        store;
 			FakeRecorder recorder( root / "game" );
 			demos::Demos demos;
+			demos.switch_to( true );
 			g_run_clock = 1700000000;
 			bool passed = store.open( user.c_str( ) ) && demos.install( { &events, &store, &recorder, user + "/demos", 0,
 			                                                              []( ) { return g_run_clock; } } );

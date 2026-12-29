@@ -6,7 +6,7 @@
 #include "console.h"
 #include "coop/coop_spawn.h"
 #include "coop_part.h"
-#include "demos_part.h"
+#include "demos/demos.h"
 #include "events.h"
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
@@ -176,7 +176,7 @@ namespace p2sr {
 	// its demo ends with it, and a partner's client hears of it.
 	void RunPart::workshop_finished( const workshop::result_t& result ) {
 		const bool faster = result.m_previous_pb == no_time || result.m_ticks < result.m_previous_pb;
-		m_client->demos( ).m_demos.finish_workshop( result.m_ticks, result.m_saved && faster, result.m_last_part );
+		m_client->get< demos::Demos >( ).finish_workshop( result.m_ticks, result.m_saved && faster, result.m_last_part );
 
 		if( !result.m_coop )
 			return;
@@ -298,7 +298,7 @@ namespace p2sr {
 		cm::build_finish( finish_input( players ), view );
 
 		// the attempt's demo was filed at the game's finish, just before this.
-		const bool can_watch = !m_client->demos( ).m_demos.finished_demo( ).empty( );
+		const bool can_watch = !m_client->get< demos::Demos >( ).finished_demo( ).empty( );
 
 		// say it in the console, then show it.
 		console_detail( "[p2sr] run finished: %s %s, %s; %s%s%s\n", view.m_name, view.m_time, view.m_status,

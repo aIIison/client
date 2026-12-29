@@ -1,6 +1,5 @@
 #include "callback.h"
 #include "client.h"
-#include "client/demos_part.h"
 #include "demos/demos.h"
 #include "demos/demos_screen.h"
 #include "display_format.h"
@@ -726,10 +725,12 @@ namespace p2sr::tests {
 			flush( client.store( ) );
 
 			// without its file, and with it.
+			const demos::Demos& demos = client.get< demos::Demos >( );
+
 			demo_t     found{ };
-			const bool gone = !client.demos( ).local_pb( pb.m_map, found );
-			write_file( client.demos( ).m_demo_folder + "/" + pb.m_file, "demo" );
-			const bool there = client.demos( ).local_pb( pb.m_map, found ) && text_is( found.m_file, pb.m_file );
+			const bool gone = !demos.local_pb( pb.m_map, found );
+			write_file( demos.folder( ) + "/" + pb.m_file, "demo" );
+			const bool there = demos.local_pb( pb.m_map, found ) && text_is( found.m_file, pb.m_file );
 			client.shutdown( );
 
 			if( !( gone && there ) )

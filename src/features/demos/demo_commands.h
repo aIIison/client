@@ -1,6 +1,7 @@
 #pragma once
 
 #include "bridge/coop_logic.h"
+#include "component.h"
 #include "config.h"
 
 #include <cstddef>
@@ -68,20 +69,21 @@ namespace p2sr::demos {
 	// -- the feature --
 
 	// its two settings in the Demos section, and the filter the engine's demo player calls. game thread only.
-	class CommandBlock {
+	class CommandBlock : public SelfAdding< CommandBlock, Component > {
 	public:
 		static constexpr const char* mode_setting{ "demo_commands_block" };
 		static constexpr const char* list_setting{ "demo_commands_blocked" };
 
-		CommandBlock( ) = default;
-		~CommandBlock( );
-		CommandBlock( const CommandBlock& )            = delete;
-		CommandBlock& operator=( const CommandBlock& ) = delete;
+		CommandBlock( );
+		~CommandBlock( ) override;
+
+		// a demo's commands pass it on their way to the console.
+		void install( ) override;
 
 		// adds the settings (a client started again finds them there) and follows the player's edits.
 		// false when the config refused one.
 		bool install( Config& config );
-		void remove( );
+		void remove( ) override;
 
 		// the command line to run in place of the demo's: line itself when nothing in it is blocked.
 		// what is blocked goes to the console.

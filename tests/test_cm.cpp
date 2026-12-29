@@ -3,6 +3,7 @@
 #include "challenge_mode/cm_screen.h"
 #include "cm_test_support.h"
 #include "config.h"
+#include "demos/demos.h"
 #include "events.h"
 #include "menus/chamber_backdrop.h"
 #include "menus/game_pictures.h"
@@ -501,7 +502,7 @@ namespace p2sr::tests {
 			Config           config;
 			Events           events;
 			cm_actions_log_t log;
-			log.m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
+			log.m_values[ static_cast< std::size_t >( demos::Demos::which( ) ) ] = 1;
 
 			const setting_id_t last = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu",
 			                                        "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
@@ -930,8 +931,8 @@ namespace p2sr::tests {
 
 			Ui               ui;
 			cm_actions_log_t log;
-			log.m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
-			const ui_model_t model                                              = ui.create_model( "panel_test" );
+			log.m_values[ static_cast< std::size_t >( demos::Demos::which( ) ) ] = 1;
+			const ui_model_t model                                               = ui.create_model( "panel_test" );
 
 			cm::ChamberPanel            panel;
 			cm::ChamberPanel::sources_t sources{ };

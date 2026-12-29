@@ -5,11 +5,11 @@
 #include "client.h"
 #include "client/command_arguments.h"
 #include "client/coop_part.h"
-#include "client/demos_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "client/settings_part.h"
 #include "console.h"
+#include "demos/demos.h"
 #include "fps/multicore.h"
 #include "practice/practice_rows.h"
 #include "run/instant_restart.h"
@@ -138,7 +138,7 @@ namespace p2sr::takeover {
 			const Client& client = client_of( context );
 
 			// a demo that isn't ours goes on: every retry would cut its file.
-			const bool other_demo = client.game( ).m_engine.recording( ) && !client.demos( ).m_demos.recording( );
+			const bool other_demo = client.game( ).m_engine.recording( ) && !client.get< demos::Demos >( ).recording( );
 
 			return !other_demo && !client.get< practice::Savestates >( ).instant_problem( );
 		}
@@ -261,7 +261,7 @@ namespace p2sr::takeover {
 		// a demo still being written would come back with every retry, over the file of its finish: a taken over
 		// attempt has none.
 		if( !load )
-			client( ).demos( ).m_demos.stop_recording( );
+			get< demos::Demos >( ).stop_recording( );
 
 		// the other robot lets go of what it holds: the player is back on their own.
 		if( load )

@@ -1,7 +1,6 @@
 #include "client.h"
 
 #include "client/coop_part.h"
-#include "client/demos_part.h"
 #include "client/game_part.h"
 #include "client/hud_part.h"
 #include "client/loading_part.h"
@@ -69,7 +68,7 @@ namespace p2sr {
 	      m_settings( std::make_unique< SettingsPart >( this ) ), m_mods( std::make_unique< ModsPart >( this ) ),
 	      m_run( std::make_unique< RunPart >( this ) ), m_tools( std::make_unique< ToolsPart >( this ) ),
 	      m_hud( std::make_unique< HudPart >( this ) ), m_menus( std::make_unique< MenusPart >( this ) ),
-	      m_demos( std::make_unique< DemosPart >( this ) ), m_coop( std::make_unique< CoopPart >( this ) ) {
+	      m_coop( std::make_unique< CoopPart >( this ) ) {
 	}
 
 	Client::~Client( ) {
@@ -165,12 +164,6 @@ namespace p2sr {
 		components( ).install( stage_t::menus );
 		loading( ).install_splash( );
 
-		// the demos' screens that the menus open.
-		if( feature_available( menu::MenuScreen::which( ) ) ) {
-			demos( ).install_watch( );
-			demos( ).install_playback( );
-		}
-
 		// mods start last of the features, so they see every client setting and HUD element already in place.
 		mods( ).install_mods( );
 
@@ -250,8 +243,7 @@ namespace p2sr {
 		// the modpacks, the performance fixes, and the demos' signature and recording.
 		mods( ).install_modpacks( );
 		game( ).install_fixes( );
-		demos( ).install_stamps( );
-		demos( ).install_recording( );
+		components( ).install( stage_t::demos );
 
 		// the front-end trims, and the loading screens with them.
 		loading( ).install_loading_screen( );
@@ -261,11 +253,9 @@ namespace p2sr {
 	}
 
 	void Client::install_run( ) {
-		// the timer's attempts, a watched demo's splits, and what keeps a run from the boards.
-		demos( ).install_start( );
+		// the timer's attempts, and what keeps a run from the boards.
 		run( ).install_attempts( );
 		components( ).install( stage_t::timer );
-		demos( ).install_watched_run( );
 		run( ).install_guard( );
 
 		// the partner: the robot you play, their view, and a recorded one.
@@ -318,7 +308,6 @@ namespace p2sr {
 		mods( ).add_commands( );
 		run( ).add_commands( );
 		hud( ).add_commands( );
-		demos( ).add_commands( );
 		coop( ).add_commands( );
 	}
 
@@ -550,15 +539,9 @@ namespace p2sr {
 	void Client::apply_enabled_state( ) noexcept {
 		components( ).follow( );
 
-		// the demos, the loading screen and the HUD.
-		demos( ).m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
+		// the loading screen and the HUD.
 		loading( ).m_loading.set_enabled( feature_active( feature_t::loading_screen ) );
 		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
-		demos( ).m_demo_stamps.content_hud_changed( );
-		demos( ).m_demo_stamps.state_changed( );
-
-		// the main menu's row covers the playback controls too.
-		demos( ).m_playback.set_enabled( feature_active( menu::MenuScreen::which( ) ) );
 
 		coop( ).m_recorded_partner.set_enabled( feature_active( feature_t::recorded_partner ) );
 

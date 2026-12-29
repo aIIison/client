@@ -1,15 +1,16 @@
 #include "fullgame_screen.h"
 
+#include "boards/playback.h"
 #include "challenge_mode/cm_finish.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
 #include "client/coop_part.h"
-#include "client/demos_part.h"
 #include "client/game_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "console.h"
+#include "demos/engine_demo_player.h"
 #include "fullgame.h"
 #include "os.h"
 #include "partner_screen/partner_screen.h"
@@ -75,10 +76,9 @@ namespace p2sr::fullgame {
 		actions.m_continue    = component_callback< &FullgameScreen::continue_fullgame >;
 
 		// watch a run from the board: its demos one after another, or its video.
-		actions.m_play_demo = member_callback< &Client::demos, &DemosPart::play_demo >;
+		actions.m_play_demo = component_callback< &boards::PlaybackControls::play >;
 		actions.m_demo_ends = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::demo_ends >;
-		actions.m_demo_tick =
-		    member_callback< &Client::demos, &DemosPart::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
+		actions.m_demo_tick = component_callback< &demos::EngineStartFix::playback_tick >;
 
 		// without the partner there is nobody to practise with.
 		if( client( ).coop( ).m_recorded_partner.installed( ) )

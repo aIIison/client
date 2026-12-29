@@ -3,7 +3,6 @@
 #include "board_submit/board_submit.h"
 #include "callback.h"
 #include "coop_part.h"
-#include "demos_part.h"
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
 #include "game_part.h"
@@ -163,19 +162,13 @@ namespace p2sr {
 			             static_cast< unsigned >( guard.passed( ) ) );
 		}
 
-		void print_plugins_and_demo( const Client& client, const output_t& output ) {
+		void print_plugins( const Client& client, const output_t& output ) {
 			// the server plugins the engine was kept from loading.
 			const PluginBlock& block = client.game( ).m_plugin_block;
 			char               plugins[ 400 ];
 
 			plugin_block_status( block.blocked( ), block.hooked( ), block.problem( ), plugins, sizeof( plugins ) );
 			output.line( "[p2sr]   server plugins: %s", plugins );
-
-			// a watched demo's splits.
-			char watched[ 256 ];
-
-			client.demos( ).m_watched_run.status( watched, sizeof( watched ) );
-			output.line( "[p2sr]   watched demo's splits: %s", watched[ 0 ] ? watched : "no demo watched" );
 		}
 
 		void print_coop( const Client& client, const output_t& output ) {
@@ -507,7 +500,7 @@ namespace p2sr {
 
 		// what each area is doing.
 		print_attempts( *this, m_store, output );
-		print_plugins_and_demo( *this, output );
+		print_plugins( *this, output );
 		print_coop( *this, output );
 		print_fullgame_and_screens( *this, output );
 		print_base_sets( *this, output );

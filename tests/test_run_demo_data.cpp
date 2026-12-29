@@ -141,6 +141,7 @@ namespace p2sr::tests {
 
 		struct played_run_t {
 			explicit played_run_t( const char* name, file_opens_t opens ) : m_folder( name ), m_opens( opens ) {
+				m_demos.switch_to( true );
 			}
 
 			// the demos and their data hear of each event before the timer, as in the client.

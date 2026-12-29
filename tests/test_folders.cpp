@@ -9,11 +9,11 @@
 
 #include "boot_update.h"
 #include "client.h"
-#include "client/demos_part.h"
 #include "config.h"
 #include "config_file.h"
 #include "content_files.h"
 #include "demos/game_files.h"
+#include "demos/setting_stamps.h"
 #include "events.h"
 #include "folders.h"
 #include "fullgame/fullgame_menu_view.h"
@@ -143,7 +143,8 @@ namespace p2sr::tests {
 			const bool chosen = config.set_text( config.find( crosshair::style_setting ), "picture:Dot" );
 
 			std::vector< demos::setting_file_t > files;
-			client.demos( ).setting_files( crosshair::style_setting, files );
+			const demos::recorded_settings_t     recorded = demos::crosshair_settings( client );
+			recorded.m_files( recorded.m_context, crosshair::style_setting, files );
 			client.shutdown( );
 
 			return written && chosen && files.size( ) == 1 && files[ 0 ].m_name == "Dot.PNG";

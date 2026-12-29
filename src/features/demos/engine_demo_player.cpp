@@ -24,12 +24,12 @@ namespace p2sr::demos {
 	}
 
 	std::string EngineStartFix::alternate_ticks( ) {
-		const char* value = m_engine ? m_engine->console_variable( "sv_alternateticks" ) : nullptr;
+		const char* value = game( ).console_variable( "sv_alternateticks" );
 
 		return value ? value : "";
 	}
 
 	bool EngineStartFix::run( const char* command_line ) {
-		return m_engine && m_engine->run_command( command_line );
+		return game( ).run_command( command_line );
 	}
 }

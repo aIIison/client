@@ -1,13 +1,14 @@
 #include "boards.h"
 
 #include "bridge/engine_bridge.h"
+#include "chamber_watch.h"
 #include "client.h"
-#include "client/demos_part.h"
 #include "client/game_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/settings_part.h"
 #include "find_or_add.h"
+#include "playback.h"
 #include "settings/button_row.h"
 
 #include <cstdint>
@@ -70,10 +71,10 @@ namespace p2sr::boards {
 		sources.m_user_data   = client( ).user_data( ).c_str( );
 
 		// a run's demo plays through the browser's watch flow, a video in the web browser.
-		sources.m_actions.m_play          = member_callback< &Client::demos, &DemosPart::m_cm_watch, &DemoWatch::play >;
+		sources.m_actions.m_play          = component_callback< &ChamberWatch::watch, &DemoWatch::play >;
 		sources.m_actions.m_play_problem  = engine_callback< &EngineBridge::demo_problem >;
-		sources.m_actions.m_switch        = member_callback< &Client::demos, &DemosPart::switch_demo >;
-		sources.m_actions.m_play_local_pb = member_callback< &Client::demos, &DemosPart::play_local_pb >;
+		sources.m_actions.m_switch        = component_callback< &PlaybackControls::play_other_side >;
+		sources.m_actions.m_play_local_pb = component_callback< &ChamberWatch::play_local_pb >;
 		sources.m_actions.m_context       = &client( );
 
 		// the first start imports the player's data once the game told their Steam ID.

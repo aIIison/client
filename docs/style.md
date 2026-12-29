@@ -88,7 +88,6 @@ the eyes and never look cramped. This is the default for every new line, in `src
 // plays the faster PB: the one on the boards or the local one.
 bool CmScreen::watch_pb( const char* map ) {
 	boards::Boards& boards = get< boards::Boards >( );
-	DemosPart&      demos  = client( ).demos( );
 
 	// one download at a time.
 	if( boards.downloading( ) ) {
@@ -98,7 +97,7 @@ bool CmScreen::watch_pb( const char* map ) {
 
 	// is there a local PB?
 	demo_t             local{ };
-	const bool         has_local   = demos.local_pb( map, local );
+	const bool         has_local   = get< demos::Demos >( ).local_pb( map, local );
 	const std::int32_t local_ticks = has_local ? local.m_ticks : no_time;
 
 	// play the boards' PB: they only answer when theirs is faster.
@@ -108,7 +107,7 @@ bool CmScreen::watch_pb( const char* map ) {
 	}
 
 	// play the local one.
-	return has_local && demos.play_local_pb( map );
+	return has_local && get< boards::ChamberWatch >( ).play_local_pb( map );
 }
 ```
 

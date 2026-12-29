@@ -2,9 +2,13 @@
 
 #include "callback.h"
 #include "challenge_mode/cm_model.h"
+#include "client.h"
+#include "client/part_callbacks.h"
 #include "console.h"
 #include "demo_files/demo_positions.h"
 #include "demos.h"
+#include "engine_demo_player.h"
+#include "watched_run.h"
 
 #include <algorithm>
 #include <climits>
@@ -287,8 +291,25 @@ namespace p2sr::demos {
 
 	// -- the feature --
 
+	// it is in before the timer, so the timer follows the demo from the frame it is aligned.
+	DemoStart::DemoStart( ) : SelfAdding{ "demo_start", stage_t::demos } {
+		needs< EngineStartFix >( );
+	}
+
 	DemoStart::~DemoStart( ) {
 		remove( );
+	}
+
+	// a demo counts as started once its start is aligned; the watched run goes on from there.
+	void DemoStart::install( ) {
+		demo_start_sources_t sources{ };
+		sources.m_context = &client( );
+		sources.m_events  = &events( );
+		sources.m_engine  = &get< EngineStartFix >( );
+		sources.m_started = component_callback< &WatchedRun::watch >;
+
+		if( !install( sources ) )
+			fail( "there is no room for its listeners" );
 	}
 
 	bool DemoStart::install( const demo_start_sources_t& sources ) {

@@ -1,21 +1,22 @@
 #pragma once
 
+#include "component.h"
 #include "demo_stamps.h"
 #include "demos.h"
 #include "bridge/engine_bridge.h"
 
-#include <string>
+#include <filesystem>
 
-// the engine's demo recorder, for Demos and the demo stamps. connect( ) it to the bridge first.
+// the engine's demo recorder, for Demos and the demo stamps.
 namespace p2sr::demos {
 	// Demos records through it into <user data>/demos/recording, outside the game folder, and moves each finished
 	// file into <user data>/demos under its final name. the stamps write through it into every recording the engine
 	// makes.
-	class EngineDemoRecorder final : public DemoRecorder, public StampSink {
+	class EngineDemoRecorder final : public SelfAdding< EngineDemoRecorder, Component >,
+	                                 public DemoRecorder,
+	                                 public StampSink {
 	public:
-		void connect( EngineBridge* engine, const std::string& folder ) {
-			m_engine = engine;
-			m_folder = folder;
+		EngineDemoRecorder( ) : SelfAdding{ "demo_recorder", stage_t::demos } {
 		}
 
 		// DemoRecorder: Demos' recordings.
@@ -32,7 +33,7 @@ namespace p2sr::demos {
 
 	private:
 		DemoRecorderData* data( ) const noexcept {
-			return m_engine ? m_engine->demo_recorder_data( ) : nullptr;
+			return game( ).demo_recorder_data( );
 		}
 
 		// the bridge has one file listener: the stamps' and Demos' in turn, so a closed file's signature is queued
@@ -45,11 +46,9 @@ namespace p2sr::demos {
 		void recording_undone( const char* path ) const;
 		bool recording_brought_back( const char* path ) const;
 
-		// a file in our folder: Demos recorded it.
-		bool ours( const char* path ) const;
-
-		EngineBridge* m_engine{ };
-		std::string   m_folder;
+		// where Demos' recordings go, and whether a file is there.
+		std::filesystem::path folder( ) const;
+		bool                  ours( const char* path ) const;
 
 		// who hears of a file: the stamps, then Demos.
 		file_listener_t      m_stamps{ };

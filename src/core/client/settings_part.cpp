@@ -3,7 +3,7 @@
 #include "board_submit/board_submit.h"
 #include "config.h"
 #include "custom_actions/step_rows.h"
-#include "demos_part.h"
+#include "demos/demo_stamps.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_options/portal_funnel.h"
@@ -361,7 +361,7 @@ namespace p2sr {
 	}
 
 	void SettingsPart::action_ran( const custom_actions::run_t& run ) {
-		m_client->demos( ).m_demo_stamps.action_ran( run.m_action->m_id, custom_actions::run_text( run ) );
+		m_client->get< demos::DemoStamps >( ).action_ran( run.m_action->m_id, custom_actions::run_text( run ) );
 	}
 
 	bool SettingsPart::write_step( const custom_actions::step_t& step, const char* value ) {
@@ -493,7 +493,7 @@ namespace p2sr {
 
 	// a demo records each value by place that starts or stops holding, with what made it.
 	void SettingsPart::stamp_places( const place_changes_t& changes, const std::string& trigger ) {
-		demos::DemoStamps& stamps = m_client->demos( ).m_demo_stamps;
+		demos::DemoStamps& stamps = m_client->get< demos::DemoStamps >( );
 
 		for( const auto& change : changes )
 			stamps.place_changed( Client::place_stamp( m_client->config( ), m_feature_settings, change.m_setting,

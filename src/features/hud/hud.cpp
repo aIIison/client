@@ -1,9 +1,9 @@
 #include "hud.h"
 
+#include "boards/playback.h"
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
-#include "client/demos_part.h"
 #include "find_or_add.h"
 #include "hud_element.h"
 #include "menus/pause_screen.h"
@@ -233,12 +233,7 @@ namespace p2sr::hud {
 
 	// a demo's values come from its file, when the client started it.
 	player_state_t Hud::demo_player( ) const {
-		DemosPart& demos = m_services.m_client->demos( );
-
-		if( !demos.m_playback.own_demo( ) )
-			return { };
-
-		return demos.m_demo_values.at( demos.m_demo_start_engine.playback_tick( ) );
+		return m_services.m_client->get< boards::PlaybackControls >( ).player( );
 	}
 
 	// from the pause menu's opening until the game goes on, so the HUD doesn't come back for a screen opened from it.

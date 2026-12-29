@@ -1,7 +1,10 @@
 #include "watched_run.h"
 
 #include "boards/board_runs.h"
+#include "boards/boards.h"
 #include "callback.h"
+#include "client.h"
+#include "client/part_callbacks.h"
 #include "cm_maps.h"
 #include "console.h"
 #include "demo_files/demo_positions.h"
@@ -124,8 +127,30 @@ namespace p2sr::demos {
 
 	// -- starting and stopping --
 
+	WatchedRun::WatchedRun( ) : SelfAdding{ "watched_run", stage_t::timer } {
+		needs< timer::Timer >( );
+	}
+
 	WatchedRun::~WatchedRun( ) {
 		remove( );
+	}
+
+	// read from the file, never stored.
+	void WatchedRun::install( ) {
+		watched_run_sources_t sources{ };
+		sources.m_context = &client( );
+
+		// the timer that shows it, and the files it is read with.
+		sources.m_timer     = &get< timer::Timer >( );
+		sources.m_store     = &store( );
+		sources.m_folder    = get< Demos >( ).folder( );
+		sources.m_user_data = client( ).user_data( );
+		sources.m_game_root = &Client::game_root;
+
+		// a board run's time is the board's.
+		sources.m_board_run = component_callback< &boards::Boards::watched_run >;
+
+		install( sources );
 	}
 
 	bool WatchedRun::install( const watched_run_sources_t& sources ) {
@@ -278,14 +303,11 @@ namespace p2sr::demos {
 			m_thread.join( );
 	}
 
-	void WatchedRun::status( char* line, std::size_t size ) const {
-		if( !line || size == 0 )
-			return;
+	std::string WatchedRun::status( ) const {
+		const bool        reading = m_reading && !m_done.load( std::memory_order_acquire );
+		const char* const found   = m_status[ 0 ] ? m_status : "no demo watched";
 
-		if( m_reading && !m_done.load( std::memory_order_acquire ) )
-			copy_text( line, size, "reading the watched demo" );
-		else
-			copy_text( line, size, m_status );
+		return std::string{ "watched demo's splits: " } + ( reading ? "reading the watched demo" : found );
 	}
 
 	// -- the worker --

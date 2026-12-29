@@ -1,7 +1,7 @@
 #include "mods_part.h"
 
 #include "console.h"
-#include "demos_part.h"
+#include "demos/demo_stamps.h"
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
 #include "game_part.h"
@@ -31,7 +31,7 @@ namespace p2sr {
 		// a recording follows what the content mods show on the HUD.
 		hud::HudRegistry& elements = m_client->hud( ).m_hud.registry( );
 		elements.set_mods_listener( member_callback< &demos::DemoStamps::content_hud_changed >,
-		                            &m_client->demos( ).m_demo_stamps );
+		                            &m_client->get< demos::DemoStamps >( ) );
 
 		tell_failed_mods( );
 	}
@@ -66,8 +66,8 @@ namespace p2sr {
 		if( m_client->get< fullgame::Timer >( ).works( ) )
 			services.m_fullgame_timer = &m_client->get< fullgame::Timer >( );
 
-		if( m_client->demos( ).m_demo_stamps.installed( ) )
-			services.m_demo_data = &m_client->demos( ).m_demo_stamps;
+		if( m_client->get< demos::DemoStamps >( ).works( ) )
+			services.m_demo_data = &m_client->get< demos::DemoStamps >( );
 
 		return services;
 	}
@@ -151,7 +151,7 @@ namespace p2sr {
 		m_client->get< instant_restart::InstantRestart >( ).forget( );
 
 		// a recording writes what is mounted now.
-		m_client->demos( ).m_demo_stamps.modpacks_changed( );
+		m_client->get< demos::DemoStamps >( ).modpacks_changed( );
 	}
 
 	// before the page itself, whose document shows its rows. without the feature it says why there are none.

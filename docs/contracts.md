@@ -56,8 +56,8 @@ their own.
 - `void shutdown( )`: removes features in an explicit, commented order (features first, then
   the UI, then the store so queued writes land); safe to call twice. The destructor calls it.
 - Services: `events( )`, `config( )`, `store( )`, `ui( )`, and `game_state( )` (read-only).
-- Parts: `game( )`, `loading( )`, `settings( )`, `mods( )`, `run( )`, `tools( )`, `hud( )`, `menus( )`,
-  `demos( )` and `coop( )`, each the struct that owns its area's features
+- Parts: `game( )`, `loading( )`, `settings( )`, `mods( )`, `run( )`, `tools( )`, `hud( )`, `menus( )`
+  and `coop( )`, each the struct that owns its area's features
   (`src/core/client/x_part.h`). They and the helpers `client.h` marks as theirs are for
   `src/core/client/` and tests, not for features.
 - Run mode: `mode( )`, `set_mode( run_mode_t )` reapplies every feature and fires `mode_changed`.
