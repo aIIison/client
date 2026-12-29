@@ -1,30 +1,39 @@
 # Submitting runs to the boards
 
-Issue #937. The client can submit a finished challenge mode run, with its demo, to the Portal 2
-boards under the player's account, the way SourceAutoRecord's auto-submit does. It is **off by
-default** and doesn't ship until verifiers approve the client for submissions (decisions log,
-2026-12-09).
+The client can link the player's account on the Portal 2 boards, and submit a finished challenge mode run with its demo
+under it, the way SourceAutoRecord's auto-submit does. **Linking works. Submitting is held back** until the boards'
+verifiers approve the client: `submitting_approved` in `src/features/board_submit/submit_rules.h` is `false`, and while
+it is, nothing goes to `auto-submit`, no run is put into the queue and the queue's file isn't even read, whatever a
+settings file says. Only a scripted test with a fake board on this computer gets past it.
 
-## What the boards offer (checked 2026-12-09)
+## Switching it on
 
-Public pages and the boards' public source only; nothing was signed in to and no key was made.
+1. Set `submitting_approved` to `true`. The row in Settings then works for every linked account; it starts off.
+2. Take the sentences about the hold out of this page and `docs/plan.md`.
+
+`test_hold` in `tests/test_board_submit.cpp` proves the hold and has nothing left to prove then: delete it, with
+`approval_note` and its use in `BoardSubmit`.
+
+## What the boards offer (checked 2026-12-29)
+
+Public pages, their public scripts and public source only; nothing was signed in to and no key was made.
 
 **Keys.** A player signs in through Steam and opens Settings, Account
-(`https://preview.portal2.sr/more/settings?tab=account`). The "SAR auto-submit" section makes a
-key (`POST /api/v1/user/submit-key`, signed in by the session cookie), shows it **once** with a
-Copy button and a Download button, and can remove it (`DELETE`) or make a new one, which stops the
-old one working. The download is SAR's key file: `autosubmit_beta.key` on preview.portal2.sr,
-`autosubmit.key` on board.portal2.sr, holding a host line and a key line per board
-(`preview.portal2.sr\n<key>\n`). The old boards (board.portal2.sr, `p2sr/Portal2Boards`) show the
-key ("auth hash", 32 letters and digits) on the profile editor, with Copy and Regenerate.
+(`https://preview.portal2.sr/more/settings?tab=account`). The page makes a key, shows it **once** with a Copy and a
+Download button, and can remove it or make a new one. **A new key stops the old one**, and the page asks before it does.
+Copy and Download give the same text, SourceAutoRecord's key file: a host line and a key line per board. The file is
+`autosubmit_beta.key` on preview.portal2.sr and `autosubmit.key` on board.portal2.sr; those are two keys, for two boards.
 
-**No hand-back.** Neither site can give a key to an app by itself: the settings page takes no
-redirect or callback parameter (its only search parameter is `tab`), there is no device-code
-endpoint, no URL scheme, and the key only ever reaches the page that made it. One-click linking
-needs a change on the boards (the proposal below).
+**No hand-back.** Neither site can give a key to an app by itself (preview.portal2.sr's build of 2026-12-13): the
+settings page takes no parameter but `tab`, and there is no redirect or callback, no device code and no URL scheme. The
+key only ever reaches the page that made it. The proposal below is what we'd ask for.
 
-**The SAR API** (`/api-v2`, form posts, `multipart/form-data`, every call with the key as
-`auth_hash`):
+**SourceAutoRecord's file.** The boards' page tells players to save it in `Portal 2/portal2`. SAR's public source reads
+`autosubmit.key` through the game's search paths and then from the game's folder; only the boards' page names
+`autosubmit_beta.key`, which SAR's beta build reads. The file can also hold a token for lp.portal2.sr, which is no key of
+the boards' and is never taken.
+
+**The SAR API** (`/api-v2`, form posts, `multipart/form-data`, every call with the key as `auth_hash`):
 
 | Endpoint | Takes | Answers |
 |---|---|---|
@@ -33,62 +42,62 @@ needs a change on the boards (the proposal below).
 | `auto-submit` | `auth_hash`, `mapId` (the Steam map id), `score` (centiseconds), `demoFile` (the `.dem`), optional `comment` | 200 the new changelog row; 400 for a missing field |
 | `top-scores` | `auth_hash`, `mapId`, `before`, `after` | the board around the player (not used) |
 
-## What the client does
+**Coop.** The client refuses coop runs. On the old boards each player's auto-submit files a run of their own, with the
+partner's name as its comment. On the new ones a coop run is one run of both players: the partner is read from the demo,
+and the run is pending until the partner adds theirs. How `auto-submit` pairs the two halves there isn't in any public
+source, and a wrong guess would file wrong runs under two names. Ask the boards before changing it.
 
-**Linking.** Settings, Demos & boards, "Submitting runs": the section's heading button reads
-**Link account**. It opens the boards' key page in the browser and turns into **Paste key**. The
-player makes the key there and presses Copy (or keeps the downloaded key file open and copies its
-text); one press of Paste key reads the clipboard once, takes the key out of it (a bare key, or
-the key file's text, from which the line for this board is used), checks its form (16 to 128
-letters and digits) and asks the boards' `validate-user` whether it works. The clipboard is read
-only on that press, never in the background. Linked, the button reads **Unlink**, and the toggle
-row's note says which key it is by its last four characters. Unlink forgets the key at once.
+## Linking
 
-**The key** is kept in `<user data>/board_account.json` with the board's host it was made for,
-and is only ever sent to that host. It is never logged, never written into `config.ini` and never
-shown whole. A key for preview.portal2.sr doesn't go to board.portal2.sr after the boards move:
-the player links again.
+The row "Boards account" in Settings, Demos & boards (`submit_rows.cpp` has its texts for every state). A key comes from:
 
-**Which runs.** Only a run that counts, all of these, with any doubt a refusal:
-- the "Submit runs to the boards" setting is on and an account is linked;
-- Run mode, the timer's attempt is legal (no practice tools, cheats or reason bits) and saved, and
-  every active feature is `allowed` (the Run-mode badge shows no "pending approval");
-- a finished single player challenge mode attempt on a chamber the boards know, with its demo
-  recorded (coop runs aren't submitted yet: the boards pair the two runners' submissions, which
-  needs the partner and is left to a follow-up);
-- faster than the player's time on the boards when the client knows it, and the boards' own
-  `current-pb` says it is faster than the PB there, just before the post;
-- never from a scripted test (`-p2sr_test`), unless that test pointed the client at its own fake
-  server on 127.0.0.1 (`board_submit.test_url` in `config.ini`, honoured only with `-p2sr_test`).
+- **SAR's file.** With one in the game's folder (`portal2/` first, then the folder itself) the row offers
+  **Use SAR's key**. The file is only ever read, and only its line for this board is used. Nothing is made anew, so SAR
+  keeps working.
+- **The Download button.** **Link account** opens the boards' key page. For five minutes the client looks every two
+  seconds in the player's Downloads folder for a key file newer than the press, also as `autosubmit_beta (1).key`. It
+  reads files of that name only and deletes none. It stops with the key, with Cancel or when the time is over.
+- **The clipboard.** **Paste key** takes a copied key, or the whole text the Copy button gives. The clipboard is read at
+  that press only.
 
-**Sending.** Each run goes into a queue in `<user data>/board_submit.json`, which survives a
-restart. The leaderboard's network worker sends it, never the game thread: `current-pb`, then
-`auto-submit` with the demo. The first try waits two seconds, while the finished demo moves into
-the demos folder on the demos' own worker; a demo that still can't be read is tried twice more as
-soon, then given up. A network failure, a timeout or a 5xx tries again after 30 s, 1, 2,
-4 ... minutes, at most an hour apart, eight times in all; a 4xx is the boards' answer and isn't
-tried again. The last finished entries stay in the file for the history.
+A key is 16 to 128 letters and digits. `validate-user` says whose it is: linked, the row shows the player's name when it
+is the account the client knows, else the key's last four characters. A key the boards refuse is forgotten. When they
+don't answer, the key is kept and checked at the next start or with **Check again**. **Unlink** forgets it at once.
 
-**What the player sees.** A quiet toast when a run was submitted, isn't a PB on the boards or
-couldn't be sent; a line in the run-finished panel ("Sending to the boards", then the answer);
-and, in the chamber's PB history, "submitted", "sending" or "not sent" beside a PB set with the
-client. `p2sr_status` prints whether it is on, the account's state by the key's last four
-characters, and how many runs wait.
+**The key stays secret.** It is in `<user data>/board_account.json` and in no other file of ours, owner-only on Linux. It goes
+only to the board it was made for, over https, and only to portal2.sr. It is in no log, status, toast or settings file, so
+neither in an export nor in a demo; mods can't ask for it. `p2sr_status` says only how the account stands.
+
+## Submitting, once it is approved
+
+**Which runs.** Only a run that counts (`submit_rules.cpp`, and any doubt is a refusal): the row is on and the account
+linked; the player's own finished single player attempt, in Run mode, legal and saved, with nothing on that isn't
+verified; on a chamber the boards know, with its demo; and faster than the player's time there, as far as the client
+knows it.
+
+**Sending.** Each run goes into `<user data>/board_submit.json`, which survives a restart. The leaderboard's network
+worker sends it, never the game thread: `current-pb` once more, then `auto-submit` with the demo when the run is faster.
+The first try waits two seconds, until the finished demo is in the demos folder. With no answer it tries again after
+30 s, 1, 2, 4 ... minutes, at most an hour apart and eight times in all. A 4xx is the boards' answer and isn't tried
+again. A key that stopped working makes the run wait for the same player's next one; it never goes under another account.
+
+**What the player sees.** A line on the run-finished panel and, in the chamber's history, "submitted", "sending" or
+"not sent" beside a PB set with the client. A toast says when a run was submitted or couldn't be.
 
 ## Tests
 
-- `tests/test_board_submit.cpp`: the key, the form, the rules, the files and the answers, then
-  linking, submitting, retries with backoff, the queue across a restart, giving up and unlinking,
-  all against an in-memory fake of `/api-v2` and a fake clock. Every key is made up.
-- `tests/game/board_submit.ps1`: one hidden game run (`scripts/game_test.ps1`) that finishes
-  Portal Gun in challenge mode with the client pointed at a fake board this script serves on
-  127.0.0.1, and checks that the fake board got `current-pb` and then `auto-submit` with the key,
-  the chamber's id, the time in centiseconds and the demo, and that the key shows in no log.
+- `tests/test_board_submit.cpp`: the parts, every way to link, the hold, sending, retries, the queue across a restart,
+  refusals and that no key leaks, against a fake `/api-v2` in memory and a fake clock. Every key is made up.
+- `tests/game/board_submit.ps1`: one hidden game run against a fake board on 127.0.0.1. It links with SAR's key, unlinks,
+  links with a downloaded one, and submits a finished Portal Gun attempt with its demo.
+
+A scripted test has folders of its own for the game's and for Downloads (`game/` and `downloads/` in its user data), opens
+no browser, reads no clipboard and can't reach the real boards: without `board_submit.test_url` it has no board at all.
 
 ## Proposal for the boards: a key for an app in one click
 
-For the one-click linking the maintainer asked for, the boards would need one of these. The first
-is the one we'd ask for; both are standard and small.
+With one of these the client would get its key without a file or the clipboard. The first is the one we'd ask for; both
+are standard and small.
 
 ### A. A loopback redirect with a one-time code (RFC 8252, with PKCE)
 
@@ -116,5 +125,4 @@ Today an account has one key and making a new one stops the old one. A key made 
 would then break the player's SAR auto-submit file. Keys per app (named, listed on the Account tab,
 each removable on its own) avoid that. The `/api-v2` endpoints wouldn't change.
 
-Once the boards have either, the client's Link account starts it instead of opening the key page,
-and Paste key stays as the fallback.
+Once the boards have either, Link account starts it instead of opening the key page, and Paste key stays beside it.
