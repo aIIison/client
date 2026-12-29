@@ -299,7 +299,7 @@ namespace p2sr::tests {
 			                                         "hud unavailable: the UI can't draw",
 			                                         "performance fixes: no signatures for this OS yet" };
 			const char*                      fov         = settings::feature_reason( HoldFov::which( ), errors );
-			const char*                      hud         = settings::feature_reason( feature_t::hud, errors );
+			const char*                      hud         = settings::feature_reason( hud::Hud::which( ), errors );
 			const char*                      performance = settings::feature_reason( ProjectedShadowCache::which( ), errors );
 
 			return fov && std::strcmp( fov, "the reset wasn't found" ) == 0 && hud &&

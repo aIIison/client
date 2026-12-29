@@ -1,5 +1,5 @@
 #include "client.h"
-#include "client/hud_part.h"
+#include "hud/hud.h"
 #include "console.h"
 #include "demos/demo_stamps.h"
 #include "fullgame/fullgame.h"
@@ -18,7 +18,7 @@ namespace p2sr::mods {
 			fail( "the loader couldn't start" );
 
 		// a recording follows what the content mods show on the HUD.
-		client( ).hud( ).m_hud.registry( ).set_mods_listener(
+		get< hud::Hud >( ).registry( ).set_mods_listener(
 		    member_callback< &demos::DemoStamps::content_hud_changed >, &get< demos::DemoStamps >( ) );
 
 		tell_failed( );
@@ -45,8 +45,8 @@ namespace p2sr::mods {
 		if( store( ).opened( ) )
 			services.m_store = &store( );
 
-		if( client( ).feature_available( feature_t::hud ) )
-			services.m_hud = &client( ).hud( ).m_hud.registry( );
+		if( get< hud::Hud >( ).works( ) )
+			services.m_hud = &get< hud::Hud >( ).registry( );
 
 		if( get< timer::Timer >( ).works( ) )
 			services.m_cm_timer = &get< timer::Timer >( );

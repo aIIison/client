@@ -6,7 +6,6 @@
 #include "game_options/cvar_rows.h"
 #include "game_options/kept_options.h"
 #include "game_part.h"
-#include "hud_part.h"
 #include "leaderboard.h"
 #include "menus_part.h"
 #include "os.h"
@@ -103,12 +102,8 @@ namespace p2sr {
 		m_components->remove( stage_t::menus );
 		m_components->remove( stage_t::settings );
 
-		// the HUD layout editor edits the HUD's registry.
-		hud( ).m_hud_editor.remove( );
-
-		// the elements read the timers and sit in the HUD's registry, so they go before both.
+		// the elements read the timers.
 		m_components->remove( stage_t::hud );
-		hud( ).m_hud.remove( );
 	}
 
 	void Client::remove_run( ) {

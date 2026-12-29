@@ -1,8 +1,8 @@
 #pragma once
 
-#include "component.h"
 #include "config.h"
 #include "events.h"
+#include "feature.h"
 #include "game_state.h"
 #include "hud_layout.h"
 #include "hud_registry.h"
@@ -34,20 +34,21 @@ namespace p2sr::hud {
 		bool                  m_challenge_mode;  // a watched run's, too
 	};
 
-	class Hud {
+	class Hud : public Feature< Hud > {
 	public:
-		Hud( ) = default;
-		virtual ~Hud( );
-		Hud( const Hud& )            = delete;
-		Hud& operator=( const Hud& ) = delete;
+		Hud( );
+		~Hud( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;  // its commands and the editor's (hud_commands.cpp)
 
 		// listens to the frame, level and mode events; the elements join after it. user_data is the folder with
 		// hud_layouts.json; null: the layouts are never written.
 		bool install( const services_t& services, const char* user_data );
-		void remove( );
+		void remove( ) override;
 
 		// off: the HUD layer stays hidden and nothing is pushed.
-		void set_enabled( bool enabled ) noexcept {
+		void set_enabled( bool enabled ) override {
 			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
 

@@ -4,13 +4,12 @@
 #include "bridge/engine_bridge.h"
 #include "chamber_watch.h"
 #include "client.h"
-#include "client/hud_part.h"
 #include "client/part_callbacks.h"
 #include "demo_files/demo_positions.h"
 #include "demos/demo_start.h"
 #include "demos/demo_timing.h"
 #include "demos/engine_demo_player.h"
-#include "feature_table.h"
+#include "hud/hud.h"
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_screen.h"
 #include "menus/menu_screen.h"
@@ -39,7 +38,7 @@ namespace p2sr::boards {
 
 	PlaybackControls::sources_t PlaybackControls::client_sources( ) const {
 		using demos::DemoStart;
-		const bool hud_on = client( ).feature_available( feature_t::hud );
+		hud::Hud& hud = get< hud::Hud >( );
 
 		sources_t sources{ };
 		sources.m_context = &client( );
@@ -47,7 +46,7 @@ namespace p2sr::boards {
 		// where they show, over any demo.
 		sources.m_ui      = &ui( );
 		sources.m_events  = &events( );
-		sources.m_hud     = hud_on ? &client( ).hud( ).m_hud.registry( ) : nullptr;
+		sources.m_hud     = hud.works( ) ? &hud.registry( ) : nullptr;
 		sources.m_command = member_callback< &Client::run_command >;
 
 		// they wait until a demo's start is aligned, and open at its tick.

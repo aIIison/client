@@ -13,6 +13,7 @@
 #include "demos.h"
 #include "engine_demo_recorder.h"
 #include "feature_table.h"
+#include "hud/hud.h"
 #include "fps/frametime_uncap.h"
 #include "fullgame/fullgame.h"
 #include "game_options/portal_funnel.h"
@@ -101,7 +102,7 @@ namespace p2sr::demos {
 		void stamp_content_hud( void* context, std::vector< stamp::content_element_t >& elements ) {
 			Client& client = client_of( context );
 
-			if( !client.feature_active( feature_t::hud ) )
+			if( !client.get< hud::Hud >( ).on( ) )
 				return;
 
 			for( const mods::content_element_t& element : client.get< mods::ModLoader >( ).content_elements( ) ) {

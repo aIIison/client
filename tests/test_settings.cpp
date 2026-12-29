@@ -2,6 +2,7 @@
 #include "fps/partner_view.h"
 #include "fps/shadow_depth_reuse.h"
 #include "hud/crosshair.h"
+#include "hud/hud.h"
 #include "feature_table.h"
 #include "game_options/cvar_rows.h"
 #include "game_options/remembered_cvar.h"
@@ -548,8 +549,8 @@ namespace p2sr::tests {
 			passed = passed && rows.hold( ghost, hold_t::on ) && client.value( ghost::Ghost::which( ) ) == 1 &&
 			         !config.toggle( ghost ) && rows.hold( ghost, hold_t::none ) &&
 			         client.value( ghost::Ghost::which( ) ) == 0;
-			passed = passed && rows.hold( hud, hold_t::off ) && client.value( feature_t::hud ) == 0 && config.toggle( hud ) &&
-			         rows.hold( hud, hold_t::none ) && client.value( feature_t::hud ) == 1;
+			passed = passed && rows.hold( hud, hold_t::off ) && client.value( hud::Hud::which( ) ) == 0 && config.toggle( hud ) &&
+			         rows.hold( hud, hold_t::none ) && client.value( hud::Hud::which( ) ) == 1;
 
 			// held on where its exception doesn't hold: the hold wins.
 			passed = passed && rows.set_places( ghost, one_place( only_in::coop, 1.0 ) );
@@ -557,7 +558,7 @@ namespace p2sr::tests {
 			passed = passed && client.value( ghost::Ghost::which( ) ) == 0 && rows.hold( ghost, hold_t::on ) &&
 			         client.value( ghost::Ghost::which( ) ) == 1 && rows.hold( hud, hold_t::off );
 			rows.release_holds( );
-			passed = passed && client.value( ghost::Ghost::which( ) ) == 0 && client.value( feature_t::hud ) == 1;
+			passed = passed && client.value( ghost::Ghost::which( ) ) == 0 && client.value( hud::Hud::which( ) ) == 1;
 
 			// a number row has no hold.
 			passed = passed && !rows.hold( config.find( "feature_partner_view_fps" ), hold_t::on ) &&

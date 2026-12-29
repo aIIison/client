@@ -4,6 +4,7 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
+#include "client/game_part.h"
 #include "find_or_add.h"
 #include "hud_element.h"
 #include "menus/pause_screen.h"
@@ -11,9 +12,13 @@
 #include "run/timer.h"
 
 #include <algorithm>
+#include <string>
 
 namespace p2sr::hud {
 	namespace {
+		// how every element looks; without it none shows.
+		constexpr const char* element_style{ "screens/hud/hud_element.rcss" };
+
 		// each element's own size comes on top (option_size).
 		constexpr setting_info_t scale_setting{ "hud_scale",
 		                                        "client",
@@ -27,8 +32,26 @@ namespace p2sr::hud {
 		                                        nullptr };
 	}
 
+	Hud::Hud( ) : Feature{ "hud", "draw the in-run HUD: timer, splits, speed, inputs and status" } {
+		goes_in( stage_t::hud );
+		row( "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." );
+	}
+
 	Hud::~Hud( ) {
 		remove( );
+	}
+
+	void Hud::install( ) {
+		// until its row says so.
+		set_enabled( false );
+
+		std::string problem = client( ).game( ).ui_problem( element_style );
+
+		if( problem.empty( ) && !install( services_of( client( ) ), client( ).user_data( ).c_str( ) ) )
+			problem = "the UI refused its document or data";
+
+		if( !problem.empty( ) )
+			fail( problem );
 	}
 
 	bool Hud::install( const services_t& services, const char* user_data ) {

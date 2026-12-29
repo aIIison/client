@@ -3,7 +3,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <vector>
 
 // the switchable features: what each is called, its limits, and whether a run may use it.
@@ -32,13 +31,9 @@ namespace p2sr {
 		frontend,
 	};
 
-	// a feature's row, by its index in feature_rows( ). the ones named here have theirs in feature_table; a new feature
-	// is a class instead (feature.h), whose row comes after these. the named ones move there area by area.
+	// a feature's row, by its index in feature_rows( ): each feature is a class of its own that knows its row
+	// (Feature::which).
 	enum class feature_t {
-		// client
-		hud,
-
-		count
 	};
 
 	struct feature_info_t {
@@ -53,8 +48,7 @@ namespace p2sr {
 		// were 0. 0 for rows with no such limit.
 		int m_run_minimum{ };
 
-		// a class's row in Settings (FeatureBase::row); null for none, and for feature_table's, whose are in
-		// settings/feature_rows.h.
+		// its row in Settings (FeatureBase::row); null for none.
 		const char* m_section{ };
 		const char* m_label{ };
 		const char* m_description{ };
@@ -67,15 +61,7 @@ namespace p2sr {
 		const char* m_grouped_in{ };
 	};
 
-	inline constexpr feature_info_t feature_table[]{
-	    { "hud", 1, 1, "draw the in-run HUD: timer, splits, speed, inputs and status", run_status_t::allowed,
-	      feature_group_t::client },
-	};
-
-	static_assert( std::size( feature_table ) == static_cast< std::size_t >( feature_t::count ),
-	               "every feature needs a table entry" );
-
-	// every row there is: feature_table's, then the classes' by name. the same for as long as the client runs.
+	// every row there is, by name. the same for as long as the client runs.
 	const std::vector< feature_info_t >& feature_rows( );
 
 	// the row of a class that is a feature.

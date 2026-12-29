@@ -143,6 +143,9 @@ namespace p2sr::hud {
 
 	// -- setting up --
 
+	HudEditor::HudEditor( ) : SelfAdding{ "hud_editor", stage_t::settings } {
+	}
+
 	HudEditor::~HudEditor( ) {
 		remove( );
 	}

@@ -22,6 +22,7 @@
 #include "game_maps.h"
 #include "game_options/portal_funnel.h"
 #include "game_options/remembered_cvar.h"
+#include "hud/hud.h"
 #include "latency/frame_limiter.h"
 #include "loading/load_delay.h"
 #include "menus/menu_screen.h"
@@ -547,7 +548,7 @@ namespace p2sr::tests {
 			if( !client.startup( { temp.path( ), false, false } ) || !client.errors( ).empty( ) )
 				return false;
 
-			for( const feature_t which : { timer::Timer::which( ), triggers::SplitTriggers::which( ), feature_t::hud,
+			for( const feature_t which : { timer::Timer::which( ), triggers::SplitTriggers::which( ), hud::Hud::which( ),
 			                               menu::MenuScreen::which( ), settings::OpenSettings::which( ) } ) {
 				if( !client.feature_active( which ) )
 					return false;

@@ -3,7 +3,7 @@
 #include "client.h"
 #include "client/game_part.h"
 #include "client/part_callbacks.h"
-#include "feature_table.h"
+#include "hud/hud.h"
 #include "text.h"
 
 // what the chat asks of the client: the say lines it runs, the game's own filter, and whether the HUD shows.
@@ -18,7 +18,7 @@ namespace p2sr::chat {
 		}
 
 		bool hud_on( void* context ) {
-			return static_cast< Client* >( context )->feature_active( feature_t::hud );
+			return static_cast< Client* >( context )->get< hud::Hud >( ).on( );
 		}
 	}
 

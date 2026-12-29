@@ -20,7 +20,6 @@ namespace p2sr {
 	struct GamePart;
 	struct SettingsPart;
 	struct RunPart;
-	struct HudPart;
 	struct MenusPart;
 
 	namespace demos::stamp {
@@ -87,10 +86,6 @@ namespace p2sr {
 
 		RunPart& run( ) const noexcept {
 			return *m_run;
-		}
-
-		HudPart& hud( ) const noexcept {
-			return *m_hud;
 		}
 
 		MenusPart& menus( ) const noexcept {
@@ -199,11 +194,6 @@ namespace p2sr {
 
 		// an install failed: p2sr_status lists why, and the row goes off.
 		void require( bool installed, const char* error );
-		void require( feature_t which, bool installed, const char* error );
-
-		// a UI feature installs only when the UI can draw and its document is next to the core; otherwise its row says
-		// why it's off.
-		void require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) );
 
 		// a feature found out on the game thread that it can't work: its row goes off and p2sr_status says why.
 		void feature_failed( feature_t which, const char* why );
@@ -273,12 +263,10 @@ namespace p2sr {
 		bool                       m_started{ };
 		std::vector< std::string > m_errors;
 
-		// the parts. they go in the reverse of this order: the leaderboard (menus) before the update check (settings),
-		// which runs on its worker.
+		// the parts.
 		std::unique_ptr< GamePart >     m_game;
 		std::unique_ptr< SettingsPart > m_settings;
 		std::unique_ptr< RunPart >      m_run;
-		std::unique_ptr< HudPart >      m_hud;
 		std::unique_ptr< MenusPart >    m_menus;
 
 		mutable std::unique_ptr< Components > m_components;

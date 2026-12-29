@@ -1,7 +1,6 @@
 #include "client.h"
 
 #include "client/game_part.h"
-#include "client/hud_part.h"
 #include "client/menus_part.h"
 #include "client/run_part.h"
 #include "client/settings_part.h"
@@ -61,7 +60,7 @@ namespace p2sr {
 	Client::Client( )
 	    : m_game( std::make_unique< GamePart >( this ) ),
 	      m_settings( std::make_unique< SettingsPart >( this ) ), m_run( std::make_unique< RunPart >( this ) ),
-	      m_hud( std::make_unique< HudPart >( this ) ), m_menus( std::make_unique< MenusPart >( this ) ) {
+	      m_menus( std::make_unique< MenusPart >( this ) ) {
 	}
 
 	Client::~Client( ) {
@@ -145,10 +144,8 @@ namespace p2sr {
 		install_run( );
 
 		// the HUD reads the timers; Settings lists every setting added so far.
-		hud( ).install_hud( );
 		components( ).install( stage_t::hud );
 		components( ).install( stage_t::settings );
-		hud( ).install_editor( );
 
 		// the boards, the menus and the screens they open.
 		components( ).install( stage_t::menus );
@@ -259,7 +256,6 @@ namespace p2sr {
 		game( ).add_commands( );
 		settings( ).add_commands( );
 		run( ).add_commands( );
-		hud( ).add_commands( );
 	}
 
 	// the server plugins kept out while the engine started: told once, now the console and the UI are there.
@@ -370,25 +366,9 @@ namespace p2sr {
 
 	// -- what installed and what didn't --
 
-	void Client::require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) ) {
-		const std::string name = feature_info( which ).m_name;
-
-		if( const std::string problem = game( ).ui_problem( document ); !problem.empty( ) ) {
-			m_errors.emplace_back( name + " unavailable: " + problem );
-			return;
-		}
-
-		require( which, install( *this ), ( name + " couldn't start: the UI refused its document or data" ).c_str( ) );
-	}
-
 	void Client::require( bool installed, const char* error ) {
 		if( !installed )
 			m_errors.emplace_back( error );
-	}
-
-	void Client::require( feature_t which, bool installed, const char* error ) {
-		m_available[ static_cast< std::size_t >( which ) ] = installed;
-		require( installed, error );
 	}
 
 	void Client::feature_failed( feature_t which, const char* why ) {
@@ -475,11 +455,8 @@ namespace p2sr {
 		return run_mode::setup_run_status( m_mode, m_features, m_available );
 	}
 
-	// the classes that add themselves follow by themselves; each member still has its line here.
 	void Client::apply_enabled_state( ) noexcept {
 		components( ).follow( );
-
-		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
 
 		// the run badge (HUD and menu) follows the mode and the features.
 		run( ).m_run_mode.update( m_mode, m_features, m_available );

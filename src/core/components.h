@@ -39,7 +39,7 @@ namespace p2sr {
 			return *m_all[ entry.m_place ];
 		}
 
-		// a row's feature, null for one of feature_table's.
+		// a row's feature, null for no row.
 		FeatureBase* feature( feature_t which ) const noexcept;
 
 		// every one, as they go in.
