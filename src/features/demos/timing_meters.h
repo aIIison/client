@@ -27,8 +27,8 @@ namespace p2sr::demos {
 		tick_span_t m_worst;
 	};
 
-	// the game's speed while it is played. every window of at least 30 ticks is looked at, wherever it starts, so one
-	// that SourceAutoRecord would report is always among them.
+	// the game's speed while it is played. SourceAutoRecord looks at one window of 30 ticks after the other. here a window
+	// starts in every frame, so what it would report is found wherever its windows lie.
 	class SpeedMeter {
 	public:
 		// the limits are SourceAutoRecord's: a speed on one of them is still fine.

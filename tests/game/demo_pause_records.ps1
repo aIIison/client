@@ -60,7 +60,8 @@ Test-Reading 'the ordinary pause is untimed' (
 ) (
     $firstPauses -join ' | '
 )
-$counted = (Get-Matches $secondPauses 'timed: (\d+) ticks counted$' | Measure-Object -Sum).Sum
+$credits = Get-Matches $secondPauses 'timed: (\d+) ticks counted$'
+$counted = ($credits | Measure-Object -Sum).Sum
 Test-Reading 'the Wakeup pauses are timed with the timer''s ticks' (
     $secondPauses.Count -eq 2 -and $counted -eq $timerTicks
 ) ($secondPauses -join ' | ')
@@ -96,8 +97,8 @@ Test-Reading 'the fast stretch is found' (@($timing -match 'speed [2-9]\.|speed 
 
 # with the floor in, every frame under 1 ms counts as one, and the game goes on by just that much.
 $clamped = @($second | Where-Object { $_ -match 'clamped frame .*\(floor\)$' })
-$ticks = @(Get-Matches $clamped 'at tick (\d+)' | ForEach-Object { [int]$_ })
-$went = if ($ticks.Count) { ($ticks[-1] - $ticks[0]) * 1000 / 60 } else { 0 }
+$ticks = Get-Matches $clamped 'at tick (\d+)'
+$went = if ($ticks.Count) { ([int]$ticks[-1] - [int]$ticks[0]) * 1000 / 60 } else { 0 }
 Test-Reading 'the clamped frames add up to the game''s time' (
     $clamped.Count -gt 3000 -and [math]::Abs($went / $clamped.Count - 1) -lt 0.1
 ) "$($clamped.Count) frames of 1 ms, $([math]::Round($went)) ms of ticks"

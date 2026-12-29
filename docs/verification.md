@@ -457,9 +457,12 @@ computer's date or time moves nothing. A length is right to one frame at each en
 
 - *Speed* (`0x43`, `0x44`) is the ticks the game went on, times the tick interval, over the real time they took: 1 is
   normal. Limits, warm-up and window are SourceAutoRecord's: below 0.9 or above 1.1 counts (0.9 and 1.1 themselves
-  don't), a level's first 60 ticks aren't measured, and a window has at least 30 ticks. The client looks at the window
-  that ends in each frame, so one that SourceAutoRecord reports is always among them. It can also find more: a single
-  hitch of about 60 ms over the engine's 100 ms ceiling is enough.
+  don't), a level's first 60 ticks aren't measured, and a window has at least 30 ticks. SourceAutoRecord takes one
+  window after the other. The client looks at the one that ends in each frame, so it also finds what falls between two
+  of those. Only a window that begins or ends between two ticks of one frame isn't looked at, which can matter below
+  about 12 fps.
+  - One frame of more than about 75 ms is enough. The game catches up on its ticks in the frame after it, so it shows as
+    a slow stretch and a fast one right after it. Whether time was lost is in the clamped frames and the file's total.
   - A pause, a load and a demo's start close the window, and the next one starts after them. Their time is in no speed.
     An earlier tick in the same level is a level that started over, with a new warm-up.
   - Stretches of fewer than 30 ticks between two of those are in the file's total and make no departure.
