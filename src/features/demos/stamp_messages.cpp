@@ -1,6 +1,7 @@
 #include "stamp_messages.h"
 
 #include "bytes.h"
+#include "game_stamps.h"
 #include "text.h"
 
 #include <cstdio>
@@ -142,19 +143,18 @@ namespace p2sr::demos::stamp {
 
 	// -- the client's messages --
 
+	std::string crc_text( std::uint32_t crc ) {
+		char text[ 12 ]{ };
+		std::snprintf( text, sizeof( text ), "%08x", static_cast< unsigned >( crc ) );
+
+		return text;
+	}
+
+	std::string digest_text( const blake3_digest_t& digest ) {
+		return digest == blake3_digest_t{ } ? std::string{ "unreadable" } : blake3_hex( digest );
+	}
+
 	namespace {
-		std::string hex( std::uint32_t value ) {
-			char text[ 12 ]{ };
-			std::snprintf( text, sizeof( text ), "%08x", static_cast< unsigned >( value ) );
-
-			return text;
-		}
-
-		// a file's BLAKE3 as a message carries it: all zero when it couldn't be read.
-		std::string digest_text( const blake3_digest_t& digest ) {
-			return digest == blake3_digest_t{ } ? std::string{ "unreadable" } : blake3_hex( digest );
-		}
-
 		// a message whose text is all it says, under a name of ours.
 		bool named_entry( const char* name, message_reader_t& reader, entry_t& entry ) {
 			entry.m_name = name;
@@ -171,7 +171,7 @@ namespace p2sr::demos::stamp {
 				return false;
 
 			entry.m_name  = "client";
-			entry.m_value = version + " (" + build + " build), binaries " + hex( crc );
+			entry.m_value = version + " (" + build + " build), binaries " + crc_text( crc );
 
 			return true;
 		}
@@ -203,7 +203,7 @@ namespace p2sr::demos::stamp {
 			if( !reader.u32( crc ) || !reader.text( entry.m_name ) )
 				return false;
 
-			entry.m_value = hex( crc );
+			entry.m_value = crc_text( crc );
 
 			return true;
 		}
@@ -496,7 +496,7 @@ namespace p2sr::demos::stamp {
 			return run_save_entry( reader, entry );
 
 		default:
-			return false;
+			return game_entry( type, reader, entry );
 		}
 	}
 }

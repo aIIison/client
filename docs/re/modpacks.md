@@ -107,6 +107,18 @@ closed archive. Materials and textures are read whole when they load, so a VPK h
 those can come out at any time. A sound the game streams keeps its handle open for as long as
 it plays, so a VPK that may hold sounds must not come out while a map is loaded.
 
+### `GetSearchPath` and `GetVPKFileNames`: what is mounted
+
+A demo lists what the game looks in (#2204, `SearchPaths::mounted`). Read with a plain disassembly (capstone) of
+`filesystem_stdio.dll`, SHA-256 `78d4c8050ccb838cfaaa616a3d8029810a8bf52d9f0782f8369bbcfc426617a6`, build 27196539.
+
+- Slot 16 (`0x1000bcf0`), `GetSearchPath( id, with map packs, out, size )`: the folders of a path ID in their order,
+  `;` between them. It returns the whole length, also when that didn't fit.
+- Slot 112 (`0x10008f00`), `GetVPKFileNames( CUtlVector< CUtlString >& )`: the name of every VPK of the list, first wins.
+  The texts and the list are from `g_pMemAlloc` (`tier0`), so the client frees them there.
+- **Linux:** taken to be the same numbers and not read in a Linux file. Slots 10, 11, 18 and 19 around the first and 110
+  and 111 before the second are the same there, and this vtable has no destructor slots before them.
+
 ### `AddSearchPath` and `RemoveSearchPath` (not for modpacks)
 
 Slot 10 `AddSearchPath` (`0x1000b330`) and slot 11 `RemoveSearchPath` (`0x10009610`) are what

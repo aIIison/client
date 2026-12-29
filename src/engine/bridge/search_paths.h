@@ -1,6 +1,7 @@
 #pragma once
 
 #include "filesystem/file_system.h"
+#include "mounted_content.h"
 
 #include <cstddef>
 
@@ -30,6 +31,9 @@ namespace p2sr {
 		}
 
 		void set_recorded( const char* folder ) noexcept;
+
+		// what the game's own search paths and VPKs are now. false when the file system doesn't say.
+		bool mounted( mounted_content_t& content ) const;
 
 		// -- workshop maps --
 

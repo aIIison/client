@@ -6,20 +6,17 @@
 #include <string>
 #include <vector>
 
-// which files a demo's data names: the game files a run depends on (run_files), and the loaded libraries its
-// record lists (classify). demo_stamps.h hashes them and writes them into the demo.
+// which files a demo's data names: the game files a run depends on (run_file), and the loaded libraries its
+// record lists (classify). game_files.h and demo_stamps.h hash them.
 namespace p2sr::demos {
 	// a path folded for comparing: '/' separators, lower case.
 	std::string fold_path( const std::string& path );
 
 	// -- the game's files --
 
-	// the game files a run's checksums cover, as SourceAutoRecord picks them: paths relative to game_root with
-	// '/', found under its portal2* and update folders. reads the disk: a worker's.
-	std::vector< std::string > run_files( const std::string& game_root );
-
-	// whether a path (with '/') is one run_files( ) takes: scripts, talker files, the DLC folders' VPKs past the
-	// two Valve shipped, and the VPK directories of the base game and those two, which hold every stock map's CRC.
+	// whether a run's checksums cover the file at a path (with '/'), as SourceAutoRecord picks them: scripts, talker
+	// files, the DLC folders' VPKs past the two Valve shipped, and the VPK directories of the base game, those two and
+	// the update, which hold every stock map's CRC.
 	bool run_file( const std::string& path ) noexcept;
 
 	// -- the loaded libraries --

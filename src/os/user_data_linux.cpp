@@ -27,6 +27,10 @@ namespace p2sr::os {
 		return folder;
 	}
 
+	std::string path_from_game( const std::string& path ) {
+		return path;
+	}
+
 	void local_time_text( char ( &out )[ 32 ] ) noexcept {
 		timespec now{ };
 		clock_gettime( CLOCK_REALTIME, &now );

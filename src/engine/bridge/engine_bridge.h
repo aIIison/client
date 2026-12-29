@@ -35,6 +35,7 @@
 #include "rush.h"
 #include "save_redirect.h"
 #include "savestate_service.h"
+#include "script_compiler.h"
 #include "search_paths.h"
 #include "server/entities.h"
 #include "server/global_vars.h"
@@ -287,6 +288,9 @@ namespace p2sr {
 		KeyReleases& key_releases( ) noexcept;
 
 		Captions& captions( ) noexcept;
+
+		// what the game gives its script machines to compile.
+		ScriptCompiler& script_compiler( ) noexcept;
 
 		// the game's own config, and the settings in it.
 		GameConfig& game_config( ) noexcept;
@@ -879,6 +883,7 @@ namespace p2sr {
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
 		Captions                            m_captions;
+		ScriptCompiler                      m_script_compiler;
 		Aliases                             m_aliases;
 		PlayerModel                         m_player_model;
 		DemoRecorderData                    m_demo_recorder_data;

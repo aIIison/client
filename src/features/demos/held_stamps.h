@@ -21,6 +21,7 @@ namespace p2sr::demos {
 		input,
 		files,  // the game files' checksums
 		mods,
+		scripts,
 		count
 	};
 

@@ -45,6 +45,23 @@ namespace p2sr::tests {
 		return static_cast< bool >( error );
 	}
 
+	// a file that a listing shows and nobody can read, by the same means; name is its name's start. true when it is so.
+	inline bool make_closed_file( const std::filesystem::path& folder, const std::string& name, const char* extension,
+	                              std::filesystem::path& closed ) {
+		const std::string rest = os::linux_build ? std::string{ } : std::string( 240 - name.size( ), 'n' );
+
+		closed = os::linux_build ? std::filesystem::path{ } : std::filesystem::path{ "\\\\?\\" };
+		closed += std::filesystem::path{ folder / ( name + rest + extension ) }.make_preferred( );
+
+		std::error_code error;
+		std::filesystem::create_directories( folder, error );
+		std::ofstream{ closed } << "x";
+		if( os::linux_build )
+			std::filesystem::permissions( closed, std::filesystem::perms::none, error );
+
+		return !std::ifstream{ folder / closed.filename( ) };
+	}
+
 	// so that the test's folder can be deleted.
 	inline void delete_closed_folder( const std::filesystem::path& closed ) {
 		std::error_code error;

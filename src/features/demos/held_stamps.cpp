@@ -11,7 +11,7 @@
 namespace p2sr::demos {
 	namespace {
 		// what a demo calls them: "3 timer messages".
-		constexpr const char* stream_names[]{ "library", "change", "run", "timer", "input", "game file", "mod" };
+		constexpr const char* stream_names[]{ "library", "change", "run", "timer", "input", "game file", "mod", "script" };
 
 		static_assert( std::size( stream_names ) == stream_count );
 

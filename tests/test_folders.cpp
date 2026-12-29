@@ -13,7 +13,7 @@
 #include "config.h"
 #include "config_file.h"
 #include "content_files.h"
-#include "demos/stamped_files.h"
+#include "demos/game_files.h"
 #include "events.h"
 #include "folders.h"
 #include "fullgame/fullgame_menu_view.h"
@@ -71,8 +71,14 @@ namespace p2sr::tests {
 			fs::path          closed;
 			passed = make_closed_folder( inside( folder, "portal2/scripts" ) / deep / deep, "inside.nut", closed ) && passed;
 
-			const std::vector< std::string > files = demos::run_files( folder.path( ) );
+			demos::file_list_t             listed;
+			std::vector< demos::unread_t > unread;
+			demos::list_folders( { folder.path( ) }, listed, unread );
 			delete_closed_folder( closed );
+
+			std::vector< std::string > files;
+			for( const auto& [ name, path ] : listed )
+				files.push_back( name );
 
 			for( const std::string& file : files )
 				std::printf( "%s", files.size( ) == 3 ? "" : ( "  " + file + "\n" ).c_str( ) );

@@ -5,7 +5,6 @@
 #include "folders.h"
 #include "text.h"
 #include "vpk.h"
-#include "vpklib/packedstore.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -24,9 +23,6 @@ namespace p2sr::modpacks {
 
 		constexpr const char* folder_suffix{ "_dir.vpk" };
 		constexpr const char* archive_suffix{ "_000.vpk" };
-
-		// a VPK's directory lists every file it holds: a big texture pack's is a few megabytes.
-		constexpr std::size_t max_directory{ 64 * 1024 * 1024 };
 
 		// one loose file, read whole while it is written into the archive.
 		constexpr std::size_t max_loose_file{ 512 * 1024 * 1024 };
@@ -319,23 +315,6 @@ namespace p2sr::modpacks {
 
 		// -- a modpack's own VPKs --
 
-		// a VPK's header and tree, and none of its data: a single file VPK holds its data after the tree.
-		bool read_vpk_tree( const fs::path& path, std::string& bytes, vpk_header_t& header ) {
-			const std::string name = path_text( path );
-			if( !read_file_part( name, 0, sdk::vpk_header_v2_size, bytes ) )
-				return false;
-
-			if( !read_vpk_header( bytes, header ) || header.m_tree_size > max_directory )
-				return false;
-
-			// the tree goes on past what was read with the header.
-			const std::size_t length = header.m_size + header.m_tree_size;
-			if( length <= bytes.size( ) )
-				return true;
-
-			return read_file_part( name, 0, length, bytes ) && bytes.size( ) == length;
-		}
-
 		// changes when any of a VPK's files does, so it mounts again from a new copy.
 		std::int64_t vpk_stamp( const pack_vpk_t& vpk, std::size_t directory_size ) {
 			std::vector< fs::path > parts{ vpk.m_file };
@@ -363,7 +342,7 @@ namespace p2sr::modpacks {
 			std::vector< vpk_file_t > files;
 
 			// only what the game itself can read.
-			if( !read_vpk_tree( vpk.m_file, bytes, header ) || !read_vpk_directory( bytes, files ) ) {
+			if( !read_vpk_tree( path_text( vpk.m_file ), bytes, header ) || !read_vpk_directory( bytes, files ) ) {
 				error = name + " isn't a VPK the game reads";
 				return false;
 			}

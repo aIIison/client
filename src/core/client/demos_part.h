@@ -28,6 +28,7 @@ namespace p2sr {
 
 		// the install steps, in the order Client runs them.
 		void install_stamps( );
+		void remove_stamps( );
 		void install_recording( );
 		void install_start( );
 		void install_watched_run( );

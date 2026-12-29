@@ -1,6 +1,7 @@
 #include "stamp_summary.h"
 
 #include "display_format.h"
+#include "game_stamps.h"
 #include "ticks.h"
 #include "text.h"
 
@@ -77,6 +78,11 @@ namespace p2sr::demos {
 
 			void add( const stamp::entry_t& entry ) {
 				switch( entry.m_type ) {
+				// something else is mounted: every file is listed again.
+				case stamp::message_mounts:
+					m_files = 0;
+					break;
+
 				case stamp::message_file:
 					++m_files;
 					break;
@@ -305,8 +311,8 @@ namespace p2sr::demos {
 		}
 
 		// a line per item of a list, "<one> <item>" ("modpack <name> <manifest BLAKE3 hash>"), or "<list> none".
-		void print_list( const std::string& where, const stamp::entry_t& list, const std::string& one, print_fn_t print,
-		                 void* context ) {
+		void print_list( const std::string& where, const stamp::entry_t& list, const std::string& one,
+		                 std::string_view separator, print_fn_t print, void* context ) {
 			const std::string& items = list.m_value;
 
 			if( items == "none" ) {
@@ -315,11 +321,11 @@ namespace p2sr::demos {
 			}
 
 			for( std::size_t start = 0; start < items.size( ); ) {
-				const std::size_t end  = std::min( items.find( "; ", start ), items.size( ) );
+				const std::size_t end  = std::min( items.find( separator, start ), items.size( ) );
 				const std::string item = one + " " + items.substr( start, end - start );
 
 				print_line( print, context, "%s: %s", where.c_str( ), item.c_str( ) );
-				start = end + 2;
+				start = end + separator.size( );
 			}
 		}
 
@@ -369,15 +375,35 @@ namespace p2sr::demos {
 			}
 
 			case stamp::message_modpacks:
-				print_list( where, entry, "modpack", print, context );
+				print_list( where, entry, "modpack", "; ", print, context );
 				break;
 
 			case stamp::message_content_mods:
-				print_list( where, entry, "content mod", print, context );
+				print_list( where, entry, "content mod", "; ", print, context );
 				break;
 
 			case stamp::message_content_hud:
-				print_list( where, entry, "content HUD element", print, context );
+				print_list( where, entry, "content HUD element", "; ", print, context );
+				break;
+
+			case stamp::message_mounts:
+				print_list( where, entry, "mounted", "\n", print, context );
+				break;
+
+			case stamp::message_archive:
+				print_line( print, context, "%s: VPK %s", where.c_str( ), value.c_str( ) );
+				break;
+
+			case stamp::message_archive_files:
+				print_list( where, entry, "VPK entry", "\n", print, context );
+				break;
+
+			case stamp::message_unread:
+				print_line( print, context, "%s: not read: %s", where.c_str( ), value.c_str( ) );
+				break;
+
+			case stamp::message_script:
+				print_line( print, context, "%s: compile input %s", when.c_str( ), value.c_str( ) );
 				break;
 
 			default: {
@@ -451,6 +477,8 @@ namespace p2sr::demos {
 			print_line( print, context, "problem: %s%s", problem.c_str( ), "" );
 
 		print_line( print, context, "event history: %s%s", history_text( report ), "" );
+		print_line( print, context, "game files: %s%s", stamp::files_text( report ).c_str( ), "" );
+		print_line( print, context, "scripts: %s%s", stamp::scripts_text( report ).c_str( ), "" );
 
 		// what was loaded.
 		print_libraries( report, print, context );

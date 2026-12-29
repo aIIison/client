@@ -44,6 +44,10 @@ namespace p2sr::demos::stamp {
 	// a run's splits (message_speedrun, SAR's 0x0a): the segments of all of them, in order.
 	bool speedrun_segments( message_reader_t& reader, std::vector< run_segment_t >& segments );
 
+	// a file's CRC-32, and its BLAKE3 as a message carries it: all zero when it couldn't be read.
+	std::string crc_text( std::uint32_t crc );
+	std::string digest_text( const blake3_digest_t& digest );
+
 	// one of the client's messages, after its type byte, as an entry. false for a type this reader doesn't
 	// know, or a message that doesn't read.
 	bool client_entry( std::uint8_t type, message_reader_t& reader, entry_t& entry );

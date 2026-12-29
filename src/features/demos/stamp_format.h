@@ -115,6 +115,27 @@ namespace p2sr::demos::stamp {
 		message_end = 0x35,
 		// more splits of the 0x0a or 0x12 just before, laid out the same.
 		message_splits_more = 0x36,
+
+		// 0x50 to 0x5f: the game's files, VPKs and scripts (game_stamps.h).
+
+		// u8 count, then what the game looks in for its files from here on (u8 kind, name), first wins.
+		message_mounts = 0x50,
+		// u8 count, then mounts: more of the list just before.
+		message_mounts_more = 0x51,
+		// u8 kind, name, reason: a file without a checksum, or a folder whose files the client doesn't know.
+		message_unread = 0x52,
+		// name, u32 entries, BLAKE3 of its directory file (zeros: unreadable), result: a VPK.
+		message_archive = 0x53,
+		// u8 count, then entries of the VPK just before (path, u32 CRC-32), as its directory has them.
+		message_archive_files = 0x54,
+		// result, u32 files with a checksum, u32 without, u32 folders not listed, u32 VPKs, u32 VPKs without a whole list:
+		// what the messages above add up to, after the last of them.
+		message_files_result = 0x55,
+		// machine, u32 number, phase, name, u32 bytes, BLAKE3 (zeros without one), problem: a text the game gave a script
+		// machine to compile, under the moment (0x34) it did.
+		message_script = 0x56,
+		// "observed" or "not observed", reason: whether the client hears of such texts.
+		message_script_watch = 0x57,
 	};
 
 	// -- the loaded-plugin record --

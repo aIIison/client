@@ -97,6 +97,8 @@ namespace p2sr::demos {
 		// hash the client's files and the game's ahead of the first demo.
 		m_stop      = false;
 		m_installed = true;
+		m_scripts.start( );
+		m_files.ask( );
 		m_hashing.start( );
 		m_hashing.post( [ this ] { hash_files( ); } );
 
@@ -152,6 +154,7 @@ namespace p2sr::demos {
 		// the worker ends before what it reads goes.
 		m_stop = true;
 		m_hashing.stop( );
+		m_scripts.stop( );
 
 		// back to the state from before install.
 		m_sources        = { };
@@ -169,8 +172,7 @@ namespace p2sr::demos {
 		m_missing.clear( );
 		m_modpacks.clear( );
 		m_content_hud.clear( );
-		m_files.clear( );
-		m_files_ready = false;
+		m_places = { };
 
 		const std::lock_guard lock{ m_hash_mutex };
 		m_hashes.clear( );
@@ -264,11 +266,15 @@ namespace p2sr::demos {
 		write_content_hud( true );
 		write_places( );
 
-		// the game files once the worker has them: now, or on a later frame.
+		// what the game looks in, and the files in there once the worker has them: now, or on a later frame.
+		follow_mounts( );
+		write_mounts( );
 		m_files_written = false;
 
-		if( m_files_ready.load( std::memory_order_acquire ) )
+		if( m_files.finished( ) )
 			write_files( );
+
+		start_scripts( );
 
 		// a file that opens during a load is told once its level is known.
 		if( m_in_level )
@@ -303,14 +309,16 @@ namespace p2sr::demos {
 
 		m_ended = false;
 
-		// the worker may still be at the game's files.
-		if( !m_files_written && m_files_ready.load( std::memory_order_acquire ) )
+		// the worker may still be at the game's files: the demo says how far it is.
+		if( !m_files_written ) {
+			if( !m_files.finished( ) )
+				m_held.lose( stream_t::files, "not read yet", 0, now( ) );
+
 			write_files( );
+		}
 
-		if( !m_files_written )
-			m_held.lose( stream_t::files, "not read yet", 0, now( ) );
-
-		m_files_written = true;
+		m_scripts.flush( );
+		write_scripts( );
 
 		// what comes now is for the next file.
 		const stamp::MessageWriter end = stamp::file_end( level_over );
@@ -437,13 +445,6 @@ namespace p2sr::demos {
 		       stream_t::changes );
 	}
 
-	void DemoStamps::write_files( ) {
-		m_files_written = true;
-
-		for( const file_sum_t& file : m_files )
-			write( stamp::file_checksum( file.m_crc, file.m_path.c_str( ) ), stream_t::files );
-	}
-
 	void DemoStamps::write_variable( const char* name, const char* value ) {
 		write( stamp::variable( name, value ), stream_t::changes );
 	}
@@ -487,6 +488,8 @@ namespace p2sr::demos {
 	void DemoStamps::modpacks_changed( ) {
 		if( m_recording )
 			write_modpacks( false );
+
+		mounts_changed( );
 	}
 
 	// mods load only at start, so each file says it once.
@@ -548,6 +551,7 @@ namespace p2sr::demos {
 	void DemoStamps::on_map_loaded( const map_loaded_event_t& event ) {
 		copy_text( m_map, event.m_map );
 		prefetch( );
+		mounts_changed( );
 	}
 
 	void DemoStamps::on_frame( const frame_event_t& event ) {
@@ -569,9 +573,13 @@ namespace p2sr::demos {
 		if( state.m_paused != m_paused )
 			pause_changed( state.m_paused );
 
-		// the worker may have the game files only now.
-		if( !m_files_written && m_files_ready.load( std::memory_order_acquire ) )
-			write_files( );
+		// the workers may have the game files and a script only now.
+		if( takes_data( ) ) {
+			if( !m_files_written && m_files.finished( ) )
+				write_files( );
+
+			write_scripts( );
+		}
 
 		write_state( false );
 	}
@@ -608,6 +616,7 @@ namespace p2sr::demos {
 
 	void DemoStamps::on_level_start( const level_start_event_t& ) {
 		m_in_level = true;
+		m_scripts.level_started( );
 
 		if( takes_data( ) )
 			run_so_far( );

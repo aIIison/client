@@ -1,18 +1,11 @@
 #include "stamped_files.h"
 
-#include "folders.h"
 #include "text.h"
 
 #include <algorithm>
-#include <filesystem>
-#include <system_error>
 
 // which game files and loaded libraries a demo's data names.
 namespace p2sr::demos {
-	namespace {
-		namespace fs = std::filesystem;
-	}
-
 	std::string fold_path( const std::string& path ) {
 		return forward_slashes( lowercase( path ) );
 	}
@@ -20,10 +13,10 @@ namespace p2sr::demos {
 	// -- the game's files --
 
 	namespace {
-		// the base game's and the two shipped DLCs' directories hold every stock map's CRC.
+		// the base game's, the two shipped DLCs' and the update's directories hold every stock map's CRC.
 		bool stock_directory( const std::string& lower ) noexcept {
 			return ends_with( lower, "/portal2/pak01_dir.vpk" ) || ends_with( lower, "/portal2_dlc1/pak01_dir.vpk" ) ||
-			       ends_with( lower, "/portal2_dlc2/pak01_dir.vpk" );
+			       ends_with( lower, "/portal2_dlc2/pak01_dir.vpk" ) || ends_with( lower, "/update/pak01_dir.vpk" );
 		}
 
 		// any other DLC folder is a mod's.
@@ -32,29 +25,6 @@ namespace p2sr::demos {
 
 			return dlc != std::string::npos && lower.find( "/portal2_dlc1/" ) == std::string::npos &&
 			       lower.find( "/portal2_dlc2/" ) == std::string::npos;
-		}
-
-		// the run files below one of the game's folders.
-		void add_run_files( const fs::path& root, const fs::path& folder, std::vector< std::string >& files ) {
-			constexpr auto options = fs::directory_options::skip_permission_denied;
-
-			std::error_code                  error;
-			fs::recursive_directory_iterator entry{ folder, options, error }, last;
-
-			for( ; !error && entry != last; entry.increment( error ) ) {
-				// a folder that can't be opened would end the walk: it is passed over.
-				if( entry->is_directory( error ) && listing_error( entry->path( ) ) )
-					entry.disable_recursion_pending( );
-
-				if( !entry->is_regular_file( error ) )
-					continue;
-
-				// relative to the game folder: a demo never carries where the player installed the game.
-				std::string path = path_text( entry->path( ).lexically_relative( root ) );
-
-				if( run_file( "/" + path ) )
-					files.push_back( std::move( path ) );
-			}
 		}
 	}
 
@@ -69,27 +39,6 @@ namespace p2sr::demos {
 			return false;
 
 		return stock_directory( lower ) || in_mod_folder( lower );
-	}
-
-	std::vector< std::string > run_files( const std::string& game_root ) {
-		std::vector< std::string > files;
-		std::error_code            error;
-		const fs::path             root = fs::u8path( game_root );
-
-		// the game's own folders: portal2, its DLCs and the update.
-		for( fs::directory_iterator folder{ root, error }, end; !error && folder != end; folder.increment( error ) ) {
-			const std::string name = path_text( folder->path( ).filename( ) );
-
-			if( !folder->is_directory( error ) || ( !starts_with( name, "portal2" ) && name != "update" ) )
-				continue;
-
-			add_run_files( root, folder->path( ), files );
-			error.clear( );
-		}
-
-		std::sort( files.begin( ), files.end( ) );
-
-		return files;
 	}
 
 	// -- the loaded libraries --

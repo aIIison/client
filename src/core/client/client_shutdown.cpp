@@ -117,7 +117,7 @@ namespace p2sr {
 		demos( ).m_demos.remove( );
 
 		// after the demos: a recording's signature went on their worker, and the mods are gone by now.
-		demos( ).m_demo_stamps.remove( );
+		demos( ).remove_stamps( );
 	}
 
 	void Client::remove_level_screens( ) {
