@@ -42,11 +42,6 @@ namespace p2sr {
 			m_hashes.clear( );
 		}
 
-		// the states of this pass so far.
-		std::size_t states( ) const noexcept {
-			return m_place + ( m_name ? 1 : 0 );
-		}
-
 		// a state had more values than there is room for.
 		bool overflowed( ) const noexcept {
 			return m_overflowed;
