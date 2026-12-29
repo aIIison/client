@@ -121,9 +121,10 @@ namespace p2sr {
 		listener.m_finish     = member_callback< &demos::DemoStamps::challenge_finished >;
 		listener.m_context    = &m_demo_stamps;
 
-		GamePart& game = m_client->game( );
-		game.m_engine.gameplay( ).listen( listener );
-		m_client->get< PreventEhm >( ).serials( ).set_applied_listener( member_callback< &demos::DemoStamps::serial_applied >, &m_demo_stamps );
+		m_client->game( ).m_engine.gameplay( ).listen( listener );
+
+		EntitySerials& serials = m_client->get< PreventEhm >( ).serials( );
+		serials.set_applied_listener( member_callback< &demos::DemoStamps::serial_applied >, &m_demo_stamps );
 	}
 
 	void DemosPart::remove_stamps( ) {
