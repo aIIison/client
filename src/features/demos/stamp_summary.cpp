@@ -407,7 +407,7 @@ namespace p2sr::demos {
 				break;
 
 			case stamp::message_clamped_frames:
-				print_list( when, entry, "clamped frame", print, context );
+				print_list( when, entry, "clamped frame", "; ", print, context );
 				break;
 
 			default: {
