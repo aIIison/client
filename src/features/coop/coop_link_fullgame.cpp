@@ -315,7 +315,7 @@ namespace p2sr::coop {
 		// reset.
 		fullgame::Timer* timer = m_sources.m_fullgame;
 		if( timer && timer->following( ) && timer->state( ) == timer::timer_state_t::running )
-			timer->follow_stop( timer->ticks( ), false, "the coop host is gone" );
+			timer->follow_stop( timer->ticks( ), false, "losing the coop host" );
 
 		// at a map change the host's own client is off its server for a moment: its run goes on, and all of
 		// it goes out again. a guest that has it already takes only what is new.

@@ -232,7 +232,7 @@ namespace p2sr::demos::stamp {
 				return "reset on " + place.m_map + " by " + place.m_why;
 			}
 
-			return "goes on on " + place.m_map;
+			return "goes on in " + place.m_map;
 		}
 
 		bool state_entry( message_reader_t& reader, entry_t& entry ) {

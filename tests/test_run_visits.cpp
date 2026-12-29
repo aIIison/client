@@ -261,7 +261,7 @@ namespace p2sr::tests {
 			}
 
 			const run_id_t                            id{ 1 };
-			std::vector< stamp::MessageWriter > const parts = stamp::run_visits( id, history, 0 );
+			const std::vector< stamp::MessageWriter > parts = stamp::run_visits( id, history, 0 );
 			stamp::report_t                           whole, middle, end;
 
 			// the bytes past a message's head and type, as the reader gets them.
@@ -651,7 +651,7 @@ namespace p2sr::tests {
 			two.level_end( 400 );
 			const stamp::report_t& lost = two.m_guest.m_reports.back( );
 			const bool             gone = ends_as( lost, run_state_t::reset, 300, 1 ) &&
-			                  says( lost, stamp::message_run_state, "by the coop host is gone" );
+			                  says( lost, stamp::message_run_state, "by losing the coop host" );
 
 			// back in the next level: the host sends the run anew.
 			two.m_pair.m_guest.m_role = coop_role_t::guest;
