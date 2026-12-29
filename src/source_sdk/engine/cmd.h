@@ -37,7 +37,7 @@ namespace p2sr::sdk {
 	inline Function< const ConCommandBase*( int slot, const CCommand& command, cmd_source_t source, int client_slot ) > Cmd_ExecuteCommand{
 	    engine,
 	    "55 8B EC 57 8B 7D 0C | 8B 07 85 C0 74 48 B8",
-	    nullptr,
+	    "55 89 E5 57 56 | 53 83 EC 2C 8B 75 0C 8B 3E",
 	};
 
 }

@@ -489,7 +489,8 @@ and binds and scripts that name them keep working (#1771).
 
 Demos say which commands ran and which the game refused, so the client listens where the console is done with one.
 
-- **Module:** `engine.dll` (Windows), `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f`.
+- **Modules:** `engine.dll` (Windows), `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f`; `engine.so` (Linux),
+  `1825b391ab3ac1c9…` (first 16). The addresses are Windows' unless they say otherwise.
 - **`Cmd_ExecuteCommand`** (`0x10158f70`, cdecl: the split-screen slot, the `CCommand`, the source, the client's slot) runs
   one command. The source is 0 for a connected client's string command and 1 for the console's own. It returns the
   command that ran, or the variable it handled, also when the variable kept its value. Null: an empty command, an alias (it
@@ -504,12 +505,13 @@ Demos say which commands ran and which the game refused, so the client listens w
   what was refused.
 - **Declared in:** `src/source_sdk/engine/cmd.h` (`Cmd_ExecuteCommand`), `src/source_sdk/engine/demo.h` (`RecordCommand`).
 - **Signature (Windows):** `55 8B EC 57 8B 7D 0C 8B 07 85 C0 74 48 B8`, one match. Slot 8 needs none.
-- **Signature (Linux):** missing for `Cmd_ExecuteCommand`: Linux demos have the commands that ran and say that the refused ones
-  aren't seen. Slot 8 is the same there: `IDemoRecorder` has no destructor in its table, and slots 7 and 14 are the same too
-  ([engine_events.md](engine_events.md)).
-- **How found:** REA (Ghidra) from the text `Unknown command "%s"\n` (above), then its callers.
+- **Signature (Linux):** `55 89 E5 57 56 53 83 EC 2C 8B 75 0C 8B 3E`, one match, `0x3dab10`. It has the same four arguments, all
+  on the stack. Slot 8 is the same there: `0x3db160`, which `Cbuf_Execute` and `exec` share, runs a command with source 1,
+  asks for `FCVAR_DONTRECORD` and calls the recorder at `+0x20` with the text at `+8` of the `CCommand`.
+- **How found:** REA (Ghidra) from the text `Unknown command "%s"\n` (above), then its callers. Linux: the one function that uses the
+  same text and its two callers, read with capstone, since REA on Windows doesn't open ELF files.
 - **Evidence:** `ev_a761c4910761` (pseudocode), `ev_afecd95f98b8` (assembly), `ev_a7e13d4612ca` (bytes), `ev_9bf170091c0c` and
   `ev_e9a3c18839f4` (callers), `ev_538ffbcfcb19` (`Cbuf_Execute`), `ev_cf89601725b7` (`exec`), `ev_376da6c9b57f` (`RecordCommand`),
   `ev_036eed46ee3f` (the recorder's table).
-- **Confidence:** `observed` (Windows), inferred from the order of the slots (Linux, slot 8).
+- **Confidence:** `observed`.
 - **Risks:** without slot 8 a demo says `commands: not seen` and why.

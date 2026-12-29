@@ -735,7 +735,7 @@ console's commands, the custom actions, the values by place, and each change of 
 - *During a load* the console runs nothing until its turn comes, so a key pressed then has the moment its command ran.
 - *Next to the demo's own console commands:* the game writes each command that ran while it records as a frame of its own
   (`dem_consolecmd`), without a source or a result. The same commands are there as `0x81`, less the private ones.
-- *On Linux* the client doesn't hear of refused commands, and `0x82` says so. No `0x82` at all means an older client: `commands: not recorded`.
+- No `0x82` at all means an older client: `commands: not recorded`.
 
 *Next to SourceAutoRecord*, which writes a CRC-32 of the same files: a demo also names what it couldn't
 read, what is mounted and in which order, the entries of a VPK that isn't the game's, and the scripts'
