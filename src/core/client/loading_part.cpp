@@ -6,11 +6,11 @@
 #include "core_start.h"
 #include "display_format.h"
 #include "feature_table.h"
+#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "loading/instant_launch.h"
 #include "menus_part.h"
 #include "restart_cover.h"
-#include "run_part.h"
 #include "ui_backend.h"
 
 #include <algorithm>
@@ -90,7 +90,7 @@ namespace p2sr {
 
 	// a fullgame run's time, standing still under load removal.
 	bool LoadingPart::run_time( char* text, std::size_t size ) const {
-		const fullgame::Timer& run = m_client->run( ).m_fullgame;
+		const fullgame::Timer& run = m_client->get< fullgame::Timer >( );
 
 		if( run.state( ) != timer::timer_state_t::running )
 			return false;
@@ -341,10 +341,8 @@ namespace p2sr {
 		if( installed || !m_instant_start )
 			return;
 
-		// asked for, but they didn't go in.
+		// asked for, but they didn't go in: the savestates' row says so.
 		m_instant_problem = std::string{ "instant savestates couldn't start: " } + error;
-
-		m_client->require( feature_t::savestates, false, ( "savestates unavailable: " + m_instant_problem ).c_str( ) );
 	}
 
 	// one line that shows which of instant savestates' hooks this start has: none of them in a default start, and

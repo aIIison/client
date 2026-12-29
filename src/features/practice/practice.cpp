@@ -1,6 +1,7 @@
 #include "practice.h"
 
 #include "console.h"
+#include "practice_rows.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
 #include "text.h"
@@ -14,6 +15,9 @@ namespace p2sr::practice {
 	void Practice::say( print_fn_t print, void* context, const char* line ) {
 		if( print )
 			print( context, line );
+	}
+
+	Practice::Practice( ) : SelfAdding{ "practice_tools", stage_t::run } {
 	}
 
 	Practice::~Practice( ) {
@@ -141,7 +145,7 @@ namespace p2sr::practice {
 	}
 
 	bool Practice::save_bookmark( std::size_t slot, print_fn_t print, void* context ) {
-		if( !allowed( feature_t::teleports, "bookmarks", print, context, true ) ||
+		if( !allowed( Teleports::which( ), "bookmarks", print, context, true ) ||
 		    !host_takes_bookmarks( print, context ) )
 			return false;
 
@@ -158,7 +162,7 @@ namespace p2sr::practice {
 	}
 
 	bool Practice::load_bookmark( std::size_t slot, print_fn_t print, void* context ) {
-		if( !allowed( feature_t::teleports, "bookmarks", print, context, true ) ||
+		if( !allowed( Teleports::which( ), "bookmarks", print, context, true ) ||
 		    !host_takes_bookmarks( print, context ) )
 			return false;
 
@@ -211,7 +215,7 @@ namespace p2sr::practice {
 
 		// are bookmarks on here?
 		if( !m_installed || !m_sources.m_teleport_guest ||
-		    !m_sources.m_row( m_sources.m_context, feature_t::teleports ) )
+		    !m_sources.m_row( m_sources.m_context, Teleports::which( ) ) )
 			return coop_teleport_answer_t::off;
 
 		// does this host let its guest load them now?
@@ -297,7 +301,7 @@ namespace p2sr::practice {
 	// -- noclip and timescale --
 
 	void Practice::noclip( int count, const char* const* arguments, print_fn_t print, void* context ) {
-		if( !allowed( feature_t::noclip, "noclip", print, context, true ) )
+		if( !allowed( Noclip::which( ), "noclip", print, context, true ) )
 			return;
 
 		// on or off as asked, or the other way round.
@@ -341,7 +345,7 @@ namespace p2sr::practice {
 			return;
 		}
 
-		if( !allowed( feature_t::timescale, "timescale", print, context ) || !cheats_on( print, context ) )
+		if( !allowed( Timescale::which( ), "timescale", print, context ) || !cheats_on( print, context ) )
 			return;
 
 		// set it.

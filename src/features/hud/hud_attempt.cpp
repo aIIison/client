@@ -3,6 +3,7 @@
 #include "client.h"
 #include "client/run_part.h"
 #include "display_format.h"
+#include "run/timer.h"
 #include "text.h"
 
 #include <cstdio>
@@ -113,9 +114,9 @@ namespace p2sr::hud {
 	}
 
 	void AttemptElement::read_session( ) {
-		const RunPart&    run = client( ).run( );
-		const char* const map = run.m_timer.map( );
-		m_row_count           = 0;
+		const timer::Timer& timer = get< timer::Timer >( );
+		const char* const   map   = timer.map( );
+		m_row_count               = 0;
 
 		if( !map[ 0 ] )
 			return;
@@ -126,12 +127,12 @@ namespace p2sr::hud {
 		m_attempt = static_cast< std::int32_t >( stats.m_attempts ) + 1;
 
 		// this session in the current mode.
-		const attempts::chamber_session_t* const found   = run.m_attempts.chamber( map, m_practice );
+		const attempts::chamber_session_t* const found   = client( ).run( ).m_attempts.chamber( map, m_practice );
 		const attempts::chamber_session_t        session = found ? *found : attempts::chamber_session_t{ };
 		const attempts::attempt_counts_t&        counts  = session.m_counts;
 
 		display::format_time( session.m_best_ticks, m_session_best, sizeof( m_session_best ),
-		                      run.m_timer.interval_per_tick( ) );
+		                      timer.interval_per_tick( ) );
 		format_finished( counts, m_finished, sizeof( m_finished ) );
 		m_resets = static_cast< std::int32_t >( counts.m_attempts - counts.m_finished );
 

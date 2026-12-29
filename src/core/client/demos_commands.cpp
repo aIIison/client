@@ -3,11 +3,11 @@
 #include "command_arguments.h"
 #include "console.h"
 #include "demos/stamp_summary.h"
+#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "hud_part.h"
 #include "menus_part.h"
 #include "mod_loader.h"
-#include "run_part.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -199,7 +199,7 @@ namespace p2sr {
 			const std::vector< std::string > paths = watch_list_paths( command );
 
 			// where the run starts and ends. this reads the demos on the game thread, which a test may.
-			const auto&                    category = g_client.run( ).m_fullgame.category( );
+			const auto&                    category = g_client.get< fullgame::Timer >( ).category( );
 			const fullgame::watch_bounds_t bounds   = fullgame::watch_bounds( category, paths, Client::game_root( ) );
 
 			console_print( "[p2sr] fullgame watch list: starts at %d ticks, ends on demo %d tick %d\n",

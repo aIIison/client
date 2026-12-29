@@ -12,8 +12,10 @@
 #include "game_part.h"
 #include "game_state.h"
 #include "menus_part.h"
+#include "practice/practice_rows.h"
 #include "relaunch.h"
 #include "restart_cover.h"
+#include "run/instant_restart.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "splash.h"
@@ -516,7 +518,7 @@ namespace p2sr {
 	void LoadingPart::resume_place_frame( const frame_event_t& ) {
 		// only Practice mode teleports, and only while its feature is on.
 		const bool practice = m_client->mode( ) == run_mode_t::practice;
-		const bool allowed  = practice && m_client->feature_active( feature_t::teleports );
+		const bool allowed  = practice && m_client->get< practice::Teleports >( ).on( );
 		const bool placed   = allowed && place_players( );
 
 		// try again next frame.
@@ -552,7 +554,7 @@ namespace p2sr {
 
 	// with the engine's teleport that bookmarks use; false when the server didn't take one.
 	bool LoadingPart::place_players( ) {
-		m_client->run( ).m_instant_restart.player_placed( );
+		m_client->get< instant_restart::InstantRestart >( ).player_placed( );
 
 		for( std::size_t index = 0; index < m_resume.m_player_count; ++index ) {
 			const game_restart::player_t& player = m_resume.m_players[ index ];

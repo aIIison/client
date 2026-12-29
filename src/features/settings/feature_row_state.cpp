@@ -1,5 +1,9 @@
 #include "feature_rows.h"
+#include "fullgame/fullgame.h"
 #include "game_options/cvar_rows.h"
+#include "game_options/portal_funnel.h"
+#include "loading/load_delay.h"
+#include "run/timer.h"
 #include "settings_layout.h"
 #include "settings_model.h"
 #include "text.h"
@@ -102,6 +106,14 @@ namespace p2sr::settings {
 
 			return rest;
 		}
+	}
+
+	bool always_on( feature_t which ) {
+		return which == timer::Timer::which( ) || which == fullgame::Timer::which( );
+	}
+
+	bool conditional_row( feature_t which ) {
+		return which != LoadDelay::which( );
 	}
 
 	const char* feature_reason( feature_t which, const std::vector< std::string >& errors ) noexcept {
@@ -328,7 +340,7 @@ namespace p2sr::settings {
 		if( status == run_status_t::practice_only && mode == run_mode_t::run && !run_allowed ) {
 			// locked; the Session settings panel says why once. the funnel is a run option, so its row says it
 			// itself.
-			if( which == feature_t::funnel_into_portals )
+			if( which == game_options::PortalFunnel::which( ) )
 				copy_text( note, size, funnel_note );
 
 			return true;

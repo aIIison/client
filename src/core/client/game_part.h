@@ -83,7 +83,6 @@ namespace p2sr {
 
 		// the first frame, once, on the game thread: the fixes go in, and what waited for them follows.
 		void put_fixes_in( const frame_event_t& event );
-		void offer_viewsnaps( );
 
 		// a hook reports what it couldn't do; p2sr_status lists it.
 		void popup_problem( const char* why );

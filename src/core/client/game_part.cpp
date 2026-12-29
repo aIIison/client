@@ -10,14 +10,12 @@
 #include "game_state.h"
 #include "import_part.h"
 #include "latency/frame_limiter.h"
-#include "latency/mouse_reads.h"
 #include "loading_part.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
 #include "run/run_mode.h"
 #include "run_part.h"
 #include "settings_part.h"
-#include "tools_part.h"
 #include "ui_backend.h"
 #include "vulkan_layer.h"
 
@@ -122,7 +120,7 @@ namespace p2sr {
 			                   "performance fixes: the engine bridge has no client_shutdown event; fixes stay in at quit" );
 		}
 
-		offer_viewsnaps( );
+		components.first_frame( );
 
 		// every fix gets its row.
 		m_client->apply_enabled_state( );
@@ -137,18 +135,6 @@ namespace p2sr {
 
 		// a cfg the game ran at its start bound imported keys again.
 		m_client->imports( ).keep_imported_binds( );
-	}
-
-	// they need the count divider on the game's mouse read.
-	void GamePart::offer_viewsnaps( ) {
-		const bool ready   = m_client->tools( ).m_viewsnaps_ready;
-		const bool divider = m_client->get< MouseReads >( ).mouse( ).divider_installed( );
-
-		if( ready && !divider )
-			m_client->require(
-			    false, "viewsnaps unavailable: they need the game's mouse read, which isn't hooked on this build" );
-
-		m_client->available( )[ static_cast< std::size_t >( feature_t::viewsnaps ) ] = ready && divider;
 	}
 
 	// -- the front-end trims --

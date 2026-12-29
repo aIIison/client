@@ -11,10 +11,11 @@
 #include "import_part.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
+#include "run/instant_restart.h"
+#include "run/restart.h"
 #include "settings_part.h"
 #include "text.h"
 #include "tools_part.h"
-#include "ui.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -114,18 +115,19 @@ namespace p2sr {
 
 	bool RunPart::request_restart( restart_t how ) {
 		// the key again, while the level goes back to its start.
-		if( m_instant_restart.busy( ) )
+		if( m_client->get< instant_restart::InstantRestart >( ).busy( ) )
 			return true;
 
-		const restart::reset_kind_t kind = m_restart.plan( ).m_kind;
+		restart::Restart&           restart = m_client->get< restart::Restart >( );
+		const restart::reset_kind_t kind    = restart.plan( ).m_kind;
 
 		// nothing to restart: the restart says why, and nothing waits.
 		if( kind == restart::reset_kind_t::unavailable )
-			return m_restart.request( );
+			return restart.request( );
 
 		// Reload level leaves a full game run alone and says so.
 		if( how == restart_t::reload && restart::resets_run( kind ) )
-			return m_restart.request_reload( );
+			return restart.request_reload( );
 
 		// the check restarts it once nothing holds the run.
 		preflight::start_t start{ };
@@ -147,15 +149,15 @@ namespace p2sr {
 	}
 
 	bool RunPart::restart_now( const char*, const char* ) {
-		return m_restart.request_quick( );
+		return m_client->get< restart::Restart >( ).request_quick( );
 	}
 
 	bool RunPart::reload_now( const char*, const char* ) {
-		return m_restart.request_reload( );
+		return m_client->get< restart::Restart >( ).request_reload( );
 	}
 
 	bool RunPart::resume_and_restart( const char*, const char* ) {
-		return m_client->menus( ).resume_game( ) && m_restart.request( );
+		return m_client->menus( ).resume_game( ) && m_client->get< restart::Restart >( ).request( );
 	}
 
 	// -- a level starts --
@@ -248,9 +250,6 @@ namespace p2sr {
 
 		// a cfg the player ran by hand may have bound imported keys again.
 		m_client->imports( ).keep_imported_binds( );
-
-		// the map's split triggers.
-		load_triggers( map );
 	}
 
 	// a recorded partner's session doesn't go on out of challenge mode.
@@ -268,26 +267,5 @@ namespace p2sr {
 		// without challenge mode the partner goes.
 		if( !challenge )
 			partner.stop( );
-	}
-
-	// reads the map's set from disk, so only here, never during the level.
-	void RunPart::load_triggers( const char* map ) {
-		triggers::Matcher& triggers  = m_client->tools( ).m_triggers;
-		const char*        user_data = m_client->user_data( ).c_str( );
-
-		// with the row off, no map has a set.
-		const bool active = m_client->feature_active( feature_t::triggers );
-		const bool coop   = m_client->game_state( ).m_coop_role != coop_role_t::none;
-
-		// read it.
-		if( triggers.load_map( user_data, active ? map : nullptr, coop, timer::cm_category ) )
-			return;
-
-		// a broken file is the player's to fix, so they hear about it.
-		console_print( "[p2sr] triggers: %s\n", triggers.status( ) );
-
-		char toast[ 192 ];
-		std::snprintf( toast, sizeof( toast ), "This map's split triggers couldn't be read: %s", triggers.status( ) );
-		m_client->ui( ).toast( toast, toast_t::warning );
 	}
 }

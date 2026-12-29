@@ -254,7 +254,7 @@ namespace p2sr::sandbox {
 			return false;
 
 		// draw the zones and follow the map.
-		m_tools.set_editor_enabled( true );
+		m_tools.set_enabled( true );
 		m_tools.set_view_enabled( true );
 		m_events.set_available( event_t::entity_input, true );
 		m_events.dispatch( map_loaded_event_t{ m_state.m_map } );

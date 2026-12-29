@@ -7,6 +7,7 @@
 #include "display_format.h"
 #include "feature_table.h"
 #include "find_or_add.h"
+#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "run/run_mode.h"
 #include "settings/button_row.h"
@@ -36,7 +37,7 @@ namespace p2sr {
 		if( !add_sar_row( ) )
 			return;
 
-		if( m_client->feature_available( feature_t::autosplitter ) )
+		if( m_client->get< fullgame::Timer >( ).works( ) )
 			install_livesplit( );
 	}
 

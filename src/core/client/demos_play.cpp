@@ -5,11 +5,11 @@
 #include "demos/demo_timing.h"
 #include "display_format.h"
 #include "feature_table.h"
+#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "hud_part.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
-#include "run_part.h"
 #include "shell.h"
 
 #include <algorithm>
@@ -109,7 +109,7 @@ namespace p2sr {
 	// the maps, times and splits of the fullgame run that plays; 0 when none does.
 	std::size_t DemosPart::fullgame_run_demos( boards::list_demo_t* list, std::size_t capacity, std::size_t& current ) {
 		const boards::DemoWatch&        watch  = m_client->menus( ).m_fullgame_menu.watch( );
-		const fullgame::Timer&          timer  = m_client->run( ).m_fullgame;
+		const fullgame::Timer&          timer  = m_client->get< fullgame::Timer >( );
 		const fullgame::watch_bounds_t& bounds = timer.watched_bounds( );
 
 		// does a run play, and does the timer follow it?

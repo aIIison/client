@@ -4,9 +4,8 @@
 #include "client.h"
 #include "client/coop_part.h"
 #include "client/menus_part.h"
-#include "client/run_part.h"
-#include "client/tools_part.h"
 #include "text.h"
+#include "triggers/split_triggers.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -166,7 +165,7 @@ namespace p2sr::hud {
 	}
 
 	const timer::Timer& TimerElement::cm_timer( ) const noexcept {
-		return client( ).run( ).m_timer;
+		return get< timer::Timer >( );
 	}
 
 	const coop::Link& TimerElement::link( ) const noexcept {
@@ -176,7 +175,7 @@ namespace p2sr::hud {
 	TimerElement::basis_t TimerElement::basis( ) const noexcept {
 		const timer::Timer& timer = cm_timer( );
 
-		return { timer.state( ), timer.split_count( ), timer.revision( ), client( ).tools( ).m_triggers.revision( ),
+		return { timer.state( ), timer.split_count( ), timer.revision( ), get< triggers::SplitTriggers >( ).matcher( ).revision( ),
 		         link( ).partner_pb_ticks( ) };
 	}
 
@@ -369,7 +368,7 @@ namespace p2sr::hud {
 
 		// the map's split triggers from its load, hit or not.
 		const char*       rules[ max_splits ];
-		const std::size_t rule_count = client( ).tools( ).m_triggers.split_names( rules, max_splits );
+		const std::size_t rule_count = get< triggers::SplitTriggers >( ).matcher( ).split_names( rules, max_splits );
 
 		std::array< split_t, max_splits > names{ };
 		std::array< split_t, max_splits > route{ };

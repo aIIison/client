@@ -111,7 +111,8 @@ demos and writes the list for `partner_sets::amc_sources( )` only after the run 
 
 `Client` is declared in `src/core/client.h`. It holds the shared services (events, config, store, UI)
 and one part per area; a part is a struct that owns its area's features, installs them and adds their
-console commands. `g_client.run( ).m_timer` is the challenge mode timer. The order everything starts in
+console commands. What adds itself is asked for by its class: `g_client.get< timer::Timer >( )` is the challenge mode
+timer. The order everything starts in
 is `Client::install_features( )` and the functions it calls in `src/core/client.cpp`; the order it stops
 in is `Client::shutdown( )` in `src/core/client/client_shutdown.cpp`. Both orders matter, and the
 comments there say why.
@@ -125,8 +126,8 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `loading( )` | loading and boot screens, instant savestates; closing and starting the game again; the startup film | `loading_part`, `loading_restart`, `loading_splash` |
 | `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_game_config`, `settings_pages` |
 | `mods( )` | mods, modpacks and their pages | `mods_part` |
-| `run( )` | timer, restart, instant restart, ghost, route line, fullgame timer, a workshop map's time, Run mode; starting a map | `run_part`, `run_start`, `run_instant` |
-| `tools( )` | practice tools, split triggers, viewsnaps | `tools_part`, `tools_practice`, `tools_viewsnaps` |
+| `run( )` | starting a map, what a level start and a map load do, Restart's pre-run check, Run mode, the run-finished panel, a workshop map's time | `run_part`, `run_start` |
+| `tools( )` | the pages of split triggers and viewsnaps, opening their editors, the shipped sets | `tools_part`, `tools_viewsnaps` |
 | `hud( )` | HUD, its editor, crosshair | `hud_part` |
 | `menus( )` | main menu, runner checklist, challenge mode browser, leaderboards; Full game, Practice and Workshop; pause menu; pre-run check; console | `menus_part`, `menus_checklist`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_workshop`, `menus_preflight`, `menus_submit`, `menus_console` |
 | `demos( )` | recording, the Demos screen, playback, watching, what a demo is stamped with | `demos_part`, `demos_play`, `demos_stamps` |
@@ -134,6 +135,10 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `imports( )` | SAR and LiveSplit imports | `import_part` |
 
 What `p2sr_status` prints is in `client_status.cpp`.
+
+What belongs to a run or to practice adds itself: the timers, restart and instant restart, the takeover, the practice
+tools (`src/features/practice/practice_rows.h` has their switches), split triggers and their editor, viewsnaps, the load
+delay and the funnel. A big one has what it asks of the client in a file beside it, `x_client.cpp`.
 
 ## How it runs
 
@@ -155,7 +160,8 @@ What `p2sr_status` prints is in `client_status.cpp`.
    version, finds the interfaces and puts in the other hooks.
 6. The first frame event finishes the work that needed the engine: the window's input,
    `Client::connect_console( )` has every part add its console commands, and `GamePart::put_fixes_in( )`
-   (`src/core/client/game_part.cpp`) puts the fixes in, then switches on the rows that worked. The few that need the
+   (`src/core/client/game_part.cpp`) puts the fixes in, calls every component's `first_frame( )` (their commands go in
+   there), then switches on the rows that worked. The few that need the
    display adjustments go in once those are on the graphics device (`GamePart::display_known( )`).
 7. `MenuScreen::frame( )` (`src/features/menus/menu_screen.cpp`) sees that no map is running and
    opens the main menu.
@@ -237,7 +243,7 @@ events that belong to an exact tick.
 2. If a map was running, `EngineBridge::LevelShutdown( )` sends `level_end_event_t`. Don't rely on
    whether this or step 1 comes first.
 3. The new map's objects exist: `EngineBridge::LevelInitPostEntity( )` sends `map_loaded_event_t`.
-   `RunPart::map_loaded( )` reads the map's split triggers, and the timer looks up the chamber's PB.
+   `SplitTriggers::load( )` reads the map's split triggers, and the timer looks up the chamber's PB.
    Slow work such as reading a file belongs here, not in a frame.
 4. The load finishes, and `LoadingScreen::finish( )` lets the cover go.
 5. The first frame in the level sends `level_start_event_t`. `RunPart::level_started( )` puts the

@@ -1,5 +1,6 @@
 #include "practice.h"
 
+#include "practice_rows.h"
 #include "run/route_line.h"
 #include "run/timer.h"
 #include "text.h"
@@ -99,7 +100,7 @@ namespace p2sr::practice {
 	}
 
 	bool Practice::use_savestate( bool load, std::size_t slot, print_fn_t print, void* context ) {
-		if( !allowed( feature_t::savestates, "savestates", print, context, true ) )
+		if( !allowed( Savestates::which( ), "savestates", print, context, true ) )
 			return false;
 
 		// a guest's are its host's.
@@ -192,7 +193,7 @@ namespace p2sr::practice {
 		const game_state_t& state = *m_sources.m_state;
 
 		// are savestates on here?
-		if( !m_installed || !m_sources.m_row( m_sources.m_context, feature_t::savestates ) )
+		if( !m_installed || !m_sources.m_row( m_sources.m_context, Savestates::which( ) ) )
 			return { coop_savestate_answer_t::off, "" };
 
 		// does this host let its guest use them now?

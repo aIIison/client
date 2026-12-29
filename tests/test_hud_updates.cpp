@@ -6,6 +6,7 @@
 #include "hud/hud_status.h"
 #include "hud/hud_timer.h"
 #include "run/attempts.h"
+#include "run/timer.h"
 #include "store.h"
 
 #include "hud_test_support.h"
@@ -68,7 +69,7 @@ namespace p2sr::tests {
 		struct hud_rig_t : hud_world_t {
 			TempFolder              m_folder{ "hud" };
 			Store&                  m_store{ m_client.store( ) };
-			timer::Timer&           m_timer{ m_client.run( ).m_timer };
+			timer::Timer&           m_timer{ m_client.get< timer::Timer >( ) };
 			attempts::SessionStats& m_attempts{ m_client.run( ).m_attempts };
 			std::int32_t            m_world_record{ no_time };
 

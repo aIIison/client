@@ -1,9 +1,12 @@
 #pragma once
 
+#include "bridge/savestate_service.h"
 #include "config.h"
 #include "events.h"
+#include "feature.h"
 #include "game_state.h"
 #include "point_list.h"
+#include "practice/practice.h"
 #include "recorded_partner/replay.h"
 #include "run/ghost.h"
 #include "run_loader.h"
@@ -94,19 +97,21 @@ namespace p2sr::takeover {
 
 	inline constexpr const char* not_a_chamber{ "Takeover is for challenge mode chambers, alone or in Solo Co-op." };
 
-	class Takeover {
+	class Takeover : public Feature< Takeover > {
 	public:
-		Takeover( ) = default;
-		~Takeover( );
-		Takeover( const Takeover& )            = delete;
-		Takeover& operator=( const Takeover& ) = delete;
+		Takeover( );
+		~Takeover( ) override;
+
+		void        install( ) override;
+		void        remove( ) override;
+		void        first_frame( ) override;
+		std::string status( ) const override;
 
 		// adds its settings and listens to the events. false when any of that failed.
 		bool install( const takeover_sources_t& sources );
-		void remove( );
 
 		// off (the row, or Run mode) ends it and costs a branch a frame.
-		void set_enabled( bool enabled );
+		void set_enabled( bool enabled ) override;
 
 		// the Take over key: starts it, takes the controls while the run plays, and after that plays up to the point
 		// again.
@@ -131,7 +136,8 @@ namespace p2sr::takeover {
 		void kept( bool worked, const char* why );
 		void loaded( bool worked, const char* why );
 
-		bool on( ) const noexcept {
+		// one goes on, from its start to its end.
+		bool running( ) const noexcept {
 			return m_phase != phase_t::off;
 		}
 
@@ -142,7 +148,7 @@ namespace p2sr::takeover {
 
 		// its run is read and the chamber is the takeover's: from here on the splits compare with that run.
 		bool started( ) const noexcept {
-			return on( ) && m_phase != phase_t::reading;
+			return running( ) && m_phase != phase_t::reading;
 		}
 
 		// the run has the robots, or gets them back with the level or savestate on its way.
@@ -152,11 +158,11 @@ namespace p2sr::takeover {
 
 		// the player's own robot while it plays both; -1 otherwise.
 		std::int32_t own_slot( ) const noexcept {
-			return on( ) && m_robots.m_both ? m_robots.m_slot : -1;
+			return running( ) && m_robots.m_both ? m_robots.m_slot : -1;
 		}
 
 		// why there is no run to take over from here; null when there is one.
-		const char* problem( ) const noexcept {
+		const char* run_problem( ) const noexcept {
 			return m_problem;
 		}
 
@@ -193,6 +199,14 @@ namespace p2sr::takeover {
 
 		bool add_settings( );
 		bool listen( );
+
+		// takeover_client.cpp: what it asks of the client.
+		takeover_sources_t client_sources( );
+		bool               request_lead_in( bool load );
+		bool               ask_to_keep( );
+		bool               ask_to_load( );
+		void               lead_in_done( const savestate_done_t& result );
+		void               show_state( );
 
 		void on_frame( const frame_event_t& event );
 		void on_level_start( const level_start_event_t& event );
@@ -294,6 +308,9 @@ namespace p2sr::takeover {
 		recorded_partner::clock_save_t m_kept_clock;
 		recorded_partner::clock_save_t m_kept_other;
 		bool                           m_refused{ };  // none could be kept: the retries play the run again
+
+		// what is kept with it besides the game.
+		practice::Practice::instant_slot_t m_lead_in_attempt{ };
 
 		// how often the player took over at a point, and the least they finished behind the run from there.
 		std::int32_t m_tried_target{ -1 };

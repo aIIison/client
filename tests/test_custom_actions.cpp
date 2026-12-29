@@ -4,6 +4,7 @@
 #include "custom_actions/step_rows.h"
 #include "feature_table.h"
 #include "game_options/game_options_model.h"
+#include "game_options/portal_funnel.h"
 #include "game_options_test_support.h"
 #include "settings/feature_settings.h"
 #include "settings/row_steps.h"
@@ -490,7 +491,7 @@ namespace p2sr::tests {
 			// practice_only: funnel's row refuses in Run mode, and nothing is put back.
 			const std::uint32_t funnel = list.add( "Funnel" );
 
-			if( !( feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only &&
+			if( !( feature_info( game_options::PortalFunnel::which( ) ).m_run_status == run_status_t::practice_only &&
 			       list.set_mode( funnel, mode_t::toggle ) &&
 			       list.add_step( funnel, { step_kind_t::setting, "feature_funnel_into_portals", "0" } ) ) )
 				return false;

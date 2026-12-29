@@ -6,6 +6,7 @@
 #include "game_options/cvar_rows.h"
 #include "game_options/remembered_cvar.h"
 #include "latency_rows.h"
+#include "practice/practice_rows.h"
 #include "run/ghost.h"
 #include "settings/feature_settings.h"
 #include "settings/menu_sounds.h"
@@ -18,6 +19,7 @@
 #include "settings_test_support.h"
 #include "test_support.h"
 #include "tests.h"
+#include "triggers/trigger_tools.h"
 
 #include <algorithm>
 #include <cmath>
@@ -144,9 +146,9 @@ namespace p2sr::tests {
 			                  effective_value( ghost::Ghost::which( ), 1, &coop, hold_t::off ) == 0;
 
 			// held on, a practice-only row is still off in Run mode.
-			const int  noclip = effective_value( feature_t::noclip, 0, nullptr, hold_t::on );
-			const bool run    = noclip == 1 && !feature_active( feature_t::noclip, noclip, true, run_mode_t::run ) &&
-			                 feature_active( feature_t::noclip, noclip, true, run_mode_t::practice );
+			const int  noclip = effective_value( practice::Noclip::which( ), 0, nullptr, hold_t::on );
+			const bool run    = noclip == 1 && !feature_active( practice::Noclip::which( ), noclip, true, run_mode_t::run ) &&
+			                 feature_active( practice::Noclip::which( ), noclip, true, run_mode_t::practice );
 
 			return toggle && number && held && run;
 		}
@@ -516,17 +518,17 @@ namespace p2sr::tests {
 			bool            passed = rows.install( config, client.sources( ) );
 			const auto      view   = config.find( "feature_trigger_view" );
 			passed                 = passed && config.set_toggle( view, false ) && rows.hold( view, hold_t::on ) &&
-			         client.value( feature_t::trigger_view ) == 1 &&
-			         stamp_is( client, feature_t::trigger_view, "1 off practice_only" );
+			         client.value( triggers::TriggerView::which( ) ) == 1 &&
+			         stamp_is( client, triggers::TriggerView::which( ), "1 off practice_only" );
 			client.m_mode = run_mode_t::practice;
-			passed        = passed && stamp_is( client, feature_t::trigger_view, "1 active practice_only" );
+			passed        = passed && stamp_is( client, triggers::TriggerView::which( ), "1 active practice_only" );
 
 			// an exception doesn't turn it on in Run mode either.
 			client.m_mode = run_mode_t::run;
 			passed        = passed && rows.hold( view, hold_t::none ) && rows.set_places( view, one_place( only_in::practice, 1.0 ) );
 			rows.set_context( in_level( false, false, false, false, true ), "sp_a1_intro3" );
-			passed = passed && client.value( feature_t::trigger_view ) == 1 &&
-			         stamp_is( client, feature_t::trigger_view, "1 off practice_only" );
+			passed = passed && client.value( triggers::TriggerView::which( ) ) == 1 &&
+			         stamp_is( client, triggers::TriggerView::which( ), "1 off practice_only" );
 			rows.remove( );
 
 			return passed;

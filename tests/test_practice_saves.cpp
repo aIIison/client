@@ -3,6 +3,7 @@
 #include "events.h"
 #include "practice/practice.h"
 #include "practice/practice_logic.h"
+#include "practice/practice_rows.h"
 #include "practice_support.h"
 #include "recorded_partner/recorded_partner.h"
 #include "recorded_partner/test_drive.h"
@@ -40,7 +41,7 @@ namespace p2sr::tests {
 			const char* save[ 3 ]{ "p2sr_savestate", "save", "2" };
 			const char* load[ 3 ]{ "p2sr_savestate", "load", "2" };
 
-			if( !( feature_info( feature_t::savestates ).m_default == 1 ) )
+			if( !( feature_info( practice::Savestates::which( ) ).m_default == 1 ) )
 				return false;
 
 			// // nothing in run mode.

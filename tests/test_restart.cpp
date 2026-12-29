@@ -155,7 +155,7 @@ namespace p2sr::tests {
 			rig.frames( 1000, 1700 );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 1600, 600, true } );
 			flush( rig.m_store );
-			rig.m_restart.set_auto( true );
+			rig.m_restart.set_enabled( true );
 			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
 			rig.frames( 2000, 2630 );  // PB 600 + 30 ticks of margin: not yet
 
@@ -169,7 +169,7 @@ namespace p2sr::tests {
 
 			// switched off again, a slow attempt runs on.
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 2700, 700, false } );
-			rig.m_restart.set_auto( false );
+			rig.m_restart.set_enabled( false );
 			rig.m_events.dispatch( cm_timer_start_event_t{ 3000 } );
 			rig.frames( 3000, 3800 );
 
@@ -186,7 +186,7 @@ namespace p2sr::tests {
 
 			// auto-restart, past the PB.
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 3800, 800, false } );
-			rig.m_restart.set_auto( true );
+			rig.m_restart.set_enabled( true );
 			rig.m_events.dispatch( cm_timer_start_event_t{ 4000 } );
 			rig.frames( 4000, 4700 );
 
@@ -204,7 +204,7 @@ namespace p2sr::tests {
 
 		// an attempt a takeover started goes on however late it is, also once the takeover has ended.
 		bool auto_restart_leaves_takeovers( rig_t& rig ) {
-			rig.m_restart.set_auto( true );
+			rig.m_restart.set_enabled( true );
 			rig.m_taken_over = true;
 			rig.m_events.dispatch( cm_timer_start_event_t{ 4000 } );
 			rig.m_taken_over = false;

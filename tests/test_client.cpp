@@ -13,21 +13,30 @@
 #include "events.h"
 #include "feature_table.h"
 #include "fps/partner_view.h"
+#include "fullgame/fullgame.h"
 #include "game_maps.h"
+#include "game_options/portal_funnel.h"
 #include "game_options/remembered_cvar.h"
 #include "latency/frame_limiter.h"
+#include "loading/load_delay.h"
 #include "menus/menu_screen.h"
+#include "practice/practice_rows.h"
 #include "practice/practice_screen.h"
 #include "run/ghost.h"
+#include "run/restart.h"
 #include "run/route_line.h"
+#include "run/timer.h"
 #include "run_mode_test_support.h"
 #include "screen_input.h"
 #include "settings/settings_model.h"
 #include "stability/entity_serials.h"
 #include "store_schema.h"
+#include "takeover/takeover.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "triggers/split_triggers.h"
+#include "triggers/trigger_tools.h"
 #include "ui_backend.h"
 #include "visuals/crosshair_scale.h"
 
@@ -202,7 +211,7 @@ namespace p2sr::tests {
 			Client            client;
 
 			if( !client.startup( { folder.c_str( ), false, false } ) ||
-			    !client.feature_available( feature_t::cm_timer ) )
+			    !client.feature_available( timer::Timer::which( ) ) )
 				return false;
 
 			// no name lists the rows.
@@ -217,7 +226,7 @@ namespace p2sr::tests {
 			std::string one;
 			client.feature_command( 2, "cm_timer", "", &collect_line, &one );
 
-			if( one.find( feature_rows( )[ static_cast< std::size_t >( feature_t::cm_timer ) ].m_help ) ==
+			if( one.find( feature_rows( )[ static_cast< std::size_t >( timer::Timer::which( ) ) ].m_help ) ==
 			    std::string::npos )
 				return false;
 
@@ -225,7 +234,7 @@ namespace p2sr::tests {
 			std::string set;
 			client.feature_command( 3, "auto_restart", "1", &collect_line, &set );
 
-			if( client.feature( feature_t::auto_restart ) != 1 || set.find( "auto_restart" ) == std::string::npos )
+			if( client.feature( restart::Restart::which( ) ) != 1 || set.find( "auto_restart" ) == std::string::npos )
 				return false;
 
 			// the two timers never go off.
@@ -233,8 +242,8 @@ namespace p2sr::tests {
 			client.feature_command( 3, "cm_timer", "0", &collect_line, &kept );
 			client.feature_command( 3, "autosplitter", "0", &collect_line, &kept );
 
-			if( client.set_feature( feature_t::cm_timer, 0 ) || !client.feature_active( feature_t::cm_timer ) ||
-			    !client.feature_active( feature_t::autosplitter ) ||
+			if( client.set_feature( timer::Timer::which( ), 0 ) || !client.feature_active( timer::Timer::which( ) ) ||
+			    !client.feature_active( fullgame::Timer::which( ) ) ||
 			    kept.find( "autosplitter is always on" ) == std::string::npos )
 				return false;
 
@@ -248,7 +257,7 @@ namespace p2sr::tests {
 			client.feature_command( 3, "frame_limiter", "1", &collect_line, &refused );
 			client.feature_command( 3, "auto_restart", "0", nullptr, nullptr );
 
-			return client.feature( feature_t::auto_restart ) == 1 &&
+			return client.feature( restart::Restart::which( ) ) == 1 &&
 			       refused.find( "usage: p2sr_feature auto_restart <0..1>" ) != std::string::npos &&
 			       refused.find( "frame_limiter is unavailable" ) != std::string::npos;
 		}
@@ -303,9 +312,9 @@ namespace p2sr::tests {
 			client.print_status( &collect_line, &status );
 			bool passed = client.mode( ) == run_mode_t::run;
 
-			for( const feature_t which : { feature_t::savestates, feature_t::teleports, feature_t::noclip,
-			                               feature_t::timescale, CustomEhm::which( ), feature_t::trigger_editor,
-			                               feature_t::recorded_partner, feature_t::takeover } ) {
+			for( const feature_t which : { practice::Savestates::which( ), practice::Teleports::which( ), practice::Noclip::which( ),
+			                               practice::Timescale::which( ), CustomEhm::which( ), triggers::TriggerTools::which( ),
+			                               feature_t::recorded_partner, takeover::Takeover::which( ) } ) {
 				char name[ 48 ];
 				std::snprintf( name, sizeof( name ), "feature_%s", feature_info( which ).m_name );
 				if( !( !settings::FeatureSettings::listed( which ) &&
@@ -316,9 +325,9 @@ namespace p2sr::tests {
 			}
 
 			// the switches that change something on their own stay.
-			if( !( settings::FeatureSettings::listed( feature_t::trigger_view ) &&
+			if( !( settings::FeatureSettings::listed( triggers::TriggerView::which( ) ) &&
 			       settings::FeatureSettings::listed( route_line::RouteLine::which( ) ) &&
-			       settings::FeatureSettings::listed( feature_t::funnel_into_portals ) &&
+			       settings::FeatureSettings::listed( game_options::PortalFunnel::which( ) ) &&
 			       settings::FeatureSettings::listed( PreventEhm::which( ) ) &&
 			       settings::FeatureSettings::listed( ghost::Ghost::which( ) ) ) )
 				return false;
@@ -500,7 +509,7 @@ namespace p2sr::tests {
 		// the practice trigger view is off in a fresh config, and a
 		// config that has it on starts it off again: it is a session row.
 		bool test_client_trigger_view_default( ) {
-			const bool fresh = default_features( )[ static_cast< std::size_t >( feature_t::trigger_view ) ] == 0 &&
+			const bool fresh = default_features( )[ static_cast< std::size_t >( triggers::TriggerView::which( ) ) ] == 0 &&
 			                   trigger_view_default( nullptr ) == 0;
 			const bool kept = trigger_view_default( "version = 2\nfeature_trigger_view = 1\n" ) == 0;
 
@@ -527,7 +536,7 @@ namespace p2sr::tests {
 			if( !client.startup( { temp.path( ), false, false } ) || !client.errors( ).empty( ) )
 				return false;
 
-			for( const feature_t which : { feature_t::cm_timer, feature_t::triggers, feature_t::hud,
+			for( const feature_t which : { timer::Timer::which( ), triggers::SplitTriggers::which( ), feature_t::hud,
 			                               feature_t::main_menu, feature_t::settings_screen } ) {
 				if( !client.feature_active( which ) )
 					return false;
@@ -588,7 +597,7 @@ namespace p2sr::tests {
 			Client client;
 
 			if( !client.startup( { temp.path( ), false, false } ) ||
-			    !client.feature_available( feature_t::load_delay ) )
+			    !client.feature_available( LoadDelay::which( ) ) )
 				return false;
 
 			game_state_t state{ };
@@ -598,12 +607,12 @@ namespace p2sr::tests {
 			// the bridge hears map loads: the first frame keeps the feature.
 			client.events( ).set_available( event_t::map_loaded, true );
 
-			bool passed = client.set_feature( feature_t::load_delay, 400 ) &&
+			bool passed = client.set_feature( LoadDelay::which( ), 400 ) &&
 			              time_map_load( client, "sp_a1_intro3" ) < wait;
 
 			// a coop session starts: the value from before it is gone.
 			coop_frame( client, state, coop_role_t::host );
-			if( !( client.feature( feature_t::load_delay ) == 0 && client.set_feature( feature_t::load_delay, 400 ) &&
+			if( !( client.feature( LoadDelay::which( ) ) == 0 && client.set_feature( LoadDelay::which( ), 400 ) &&
 			       time_map_load( client, "mp_coop_doors" ) >= wait ) )
 				return false;
 
@@ -614,13 +623,13 @@ namespace p2sr::tests {
 			coop_frame( client, state, coop_role_t::host );
 			state.m_loading = false;
 			if( !( time_map_load( client, "mp_coop_doors" ) >= wait &&
-			       client.feature( feature_t::load_delay ) == 400 ) )
+			       client.feature( LoadDelay::which( ) ) == 400 ) )
 				return false;
 
 			// the client leaves the session (disconnect, Exit to menu, the partner's return to the lobby).
 			state.m_splitscreen = false;
 			coop_frame( client, state, coop_role_t::none );
-			if( !( client.feature( feature_t::load_delay ) == 0 && time_map_load( client, "mp_coop_doors" ) < wait ) )
+			if( !( client.feature( LoadDelay::which( ) ) == 0 && time_map_load( client, "mp_coop_doors" ) < wait ) )
 				return false;
 
 			client.shutdown( );
@@ -918,7 +927,7 @@ namespace p2sr::tests {
 			const std::string printed  = at == std::string::npos ? "" : g_console.substr( at );
 
 			const RunPart& part     = runs.m_client.run( );
-			const bool     finished = part.m_fullgame.state( ) == timer::timer_state_t::finished;
+			const bool     finished = runs.m_client.get< fullgame::Timer >( ).state( ) == timer::timer_state_t::finished;
 			const bool     practice = part.m_run_mode.badge( ).has( run_mode::reason_t::practice_earlier );
 			const bool     right    = finished && printed == expected && practice == run.m_practice;
 
@@ -949,7 +958,7 @@ namespace p2sr::tests {
 			// a reset, of a run that wouldn't count.
 			g_console.clear( );
 			runs.begin( &marked_runs_t::visit_practice );
-			const bool reset = runs.m_client.run( ).m_fullgame.reset_run( ) &&
+			const bool reset = runs.m_client.get< fullgame::Timer >( ).reset_run( ) &&
 			                   g_console.find( "doesn't count" ) == std::string::npos;
 
 			console_connect( nullptr );
@@ -980,7 +989,7 @@ namespace p2sr::tests {
 			events.dispatch( level_start_event_t{ state.m_map, 1 } );
 			events.dispatch( player_spawn_event_t{ 0, 2 } );
 			events.dispatch( level_end_event_t{ state.m_map, 3 } );
-			client.run( ).m_fullgame.reset_run( );
+			client.get< fullgame::Timer >( ).reset_run( );
 
 			return g_console.find( "setups couldn't be given" ) != std::string::npos;
 		}
@@ -1040,13 +1049,15 @@ namespace p2sr::tests {
 			frame_at( events, runs.m_state, runs.m_frame, 60 );
 			const bool legal = unmarked( badge );
 			events.dispatch( cm_timer_stop_event_t{ 110, 100, true } );
-			const bool counts = part.m_timer.counts( ) && part.m_timer.saved( );
+
+			const timer::Timer& timer  = runs.m_client.get< timer::Timer >( );
+			const bool          counts = timer.counts( ) && timer.saved( );
 
 			// back at the main menu.
 			end_level( events, runs.m_state, runs.m_frame, 120 );
 			runs.m_state.m_challenge_mode = false;
 			runs.frame( );
-			const bool back = part.m_fullgame.state( ) == timer::timer_state_t::running &&
+			const bool back = runs.m_client.get< fullgame::Timer >( ).state( ) == timer::timer_state_t::running &&
 			                  run_mode::same_badge( badge, before ) &&
 			                  unmarked( before ) == ( run.m_why == nullptr );
 
@@ -1149,7 +1160,7 @@ namespace p2sr::tests {
 			runs.m_cheats.m_nValue = 1;
 			runs.frame( );
 
-			const fullgame::Timer& timer     = client.run( ).m_fullgame;
+			const fullgame::Timer& timer     = client.get< fullgame::Timer >( );
 			const bool             waits     = run_waits( timer );
 			const bool             cancelled = cancel_keeps_run( menus, timer );
 			const bool             failed    = failed_start_keeps_run( menus, timer );
@@ -1269,10 +1280,11 @@ namespace p2sr::tests {
 
 			runs.begin( nullptr );
 
-			RunPart&   run     = runs.m_client.run( );
-			const bool refused = !run.request_restart( RunPart::restart_t::reload );
-			const bool goes_on = run.m_fullgame.state( ) == timer::timer_state_t::running &&
-			                     run.m_fullgame.ticks( ) == 100 && !runs.m_client.menus( ).m_preflight.showing( );
+			const fullgame::Timer& timer = runs.m_client.get< fullgame::Timer >( );
+
+			const bool refused = !runs.m_client.run( ).request_restart( RunPart::restart_t::reload );
+			const bool goes_on = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 100 &&
+			                     !runs.m_client.menus( ).m_preflight.showing( );
 			runs.stop( );
 
 			return refused && goes_on;

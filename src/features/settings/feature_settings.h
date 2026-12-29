@@ -28,9 +28,7 @@ namespace p2sr::settings {
 	int effective_value( feature_t which, int value, const exception_t* place, hold_t hold ) noexcept;
 
 	// the two timers: every run is timed and split, so nothing switches them off. the HUD editor hides one.
-	constexpr bool always_on( feature_t which ) noexcept {
-		return which == feature_t::cm_timer || which == feature_t::autosplitter;
-	}
+	bool always_on( feature_t which );
 
 	struct row_label_t;
 

@@ -4,8 +4,9 @@
 #include "elements/row_window.h"
 #include "find_or_add.h"
 #include "run/ghost.h"
-#include "text.h"
+#include "run/restart.h"
 #include "run/timer.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -25,7 +26,7 @@ namespace p2sr::cm {
 			if( toggle == static_cast< std::size_t >( toggle_t::pb_ghost ) )
 				return { ghost::Ghost::which( ), "Ghost" };
 
-			return { feature_t::auto_restart, "Restart when behind your PB" };
+			return { restart::Restart::which( ), "Restart when behind your PB" };
 		}
 	}
 

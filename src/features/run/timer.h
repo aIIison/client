@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "events.h"
+#include "feature.h"
 #include "run/comparison.h"
 #include "store.h"
 #include "ticks.h"
@@ -10,6 +11,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // the challenge mode timer: time in game ticks from the engine's events, its splits and what they are measured against.
@@ -169,19 +171,20 @@ namespace p2sr::timer {
 		void* m_context{ };
 	};
 
-	class Timer {
+	class Timer : public Feature< Timer > {
 	public:
-		Timer( ) = default;
-		~Timer( );
-		Timer( const Timer& )            = delete;
-		Timer& operator=( const Timer& ) = delete;
+		Timer( );
+		~Timer( ) override;
+
+		void        install( ) override;
+		void        remove( ) override;
+		std::string status( ) const override;
 
 		// listens to the events; false when any listener couldn't be added.
 		bool install( const timer_sources_t& sources );
-		void remove( );
 
 		// off: no new attempt starts; one already running still ends.
-		void set_enabled( bool enabled ) noexcept {
+		void set_enabled( bool enabled ) noexcept override {
 			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
 
@@ -510,7 +513,7 @@ namespace p2sr::timer {
 
 		// whether a player's split still waits for its partner's: not reached yet, but in the trigger set
 		// (names) or the comparison.
-		bool waits_for( const char* partner, const char* const* names, std::size_t name_count ) const noexcept;
+		bool waits_for_partner( const char* partner, const char* const* names, std::size_t name_count ) const noexcept;
 
 		// works checkpoints( ) out from the splits.
 		void update_checkpoints( ) noexcept;

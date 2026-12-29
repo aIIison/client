@@ -7,7 +7,7 @@
 #include "loading_part.h"
 #include "run/run_mode.h"
 #include "settings/settings_model.h"
-#include "tools_part.h"
+#include "triggers/trigger_tools.h"
 #include "ui_backend.h"
 
 #include <algorithm>
@@ -98,7 +98,7 @@ namespace p2sr {
 			float x{ };
 			float y{ };
 
-			if( !g_client.tools( ).m_trigger_tools.handle_on_screen( words[ 2 ].c_str( ), x, y ) )
+			if( !g_client.get< triggers::TriggerTools >( ).handle_on_screen( words[ 2 ].c_str( ), x, y ) )
 				return false;
 
 			// where it is, moved by the distances asked for.

@@ -1,9 +1,11 @@
 #pragma once
 
 #include "bridge/bridge_logic.h"
+#include "bridge/savestate_service.h"
 #include "callback.h"
 #include "config.h"
 #include "events.h"
+#include "feature.h"
 #include "game_state.h"
 #include "run/start_moment.h"
 
@@ -72,16 +74,22 @@ namespace p2sr::instant_restart {
 		void ( *m_notice )( void* context, const char* text );
 	};
 
-	class InstantRestart {
+	class InstantRestart : public Feature< InstantRestart > {
 	public:
-		InstantRestart( ) = default;
-		~InstantRestart( );
-		InstantRestart( const InstantRestart& )            = delete;
-		InstantRestart& operator=( const InstantRestart& ) = delete;
+		InstantRestart( );
+		~InstantRestart( ) override;
+
+		void install( ) override;
+		void remove( ) override;
 
 		// adds the setting and listens to the events. false when either failed.
 		bool install( const sources_t& sources );
-		void remove( );
+
+		// the Restart key doesn't load the level where the player is now.
+		bool restarts_here( ) const;
+
+		// the person's own player on the server, whoever plays the other one.
+		std::int32_t own_player( ) const;
 
 		// the Restart key or auto-restart: true when the level's start loads now. false: the level has to load, and
 		// its start is kept on the way.
@@ -125,7 +133,13 @@ namespace p2sr::instant_restart {
 		void on_run_start( const cm_timer_start_event_t& event );
 		void on_spawn( const player_spawn_event_t& event );
 
-		bool         works( ) const;
+		// instant_restart_client.cpp: what it asks of the client.
+		bool start_kept( start_t start ) const;
+		bool save_start( start_t start );
+		bool bring_start( start_t start );
+		void start_done( const savestate_done_t& result );
+
+		bool         can_restart( ) const;
 		bool         moment_known( ) const;
 		std::int32_t landing( ) const;
 		bool         lands_later( ) const;

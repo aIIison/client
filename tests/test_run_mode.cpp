@@ -13,6 +13,7 @@
 #include "hud_test_support.h"
 #include "latency/frame_limiter.h"
 #include "menus/screen_shared.h"
+#include "practice/practice_rows.h"
 #include "run/run_mode.h"
 #include "run_mode_test_support.h"
 #include "store.h"
@@ -227,7 +228,7 @@ namespace p2sr::tests {
 				return false;
 
 			// practice stays practice; a practice_only row still wins there.
-			values[ static_cast< std::size_t >( feature_t::noclip ) ] = 1;
+			values[ static_cast< std::size_t >( practice::Noclip::which( ) ) ] = 1;
 
 			return shows( make_badge( run_mode_t::practice, values, available, false, true, clean ),
 			              badge_level_t::practice, "Practice" ) &&

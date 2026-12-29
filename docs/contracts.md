@@ -105,7 +105,7 @@ as off, and `m_grouped_in` the switch in Settings that stands for the row and a 
 
 The table had a row for every feature the plan names. p2boost's performance fixes (names, defaults, maxima and help
 copied from p2boost, `pending_approval` at first and `allowed` since verifiers approved them after #580) and the other
-fixes have moved to their classes. A task implements its rows; it
+fixes have moved to their classes, and so has what belongs to a run or to practice. A task implements its rows; it
 doesn't rename them or change their run status, default or maximum: that needs a `contract`
 issue, and a run status change also needs the verifiers.
 

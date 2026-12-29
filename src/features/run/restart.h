@@ -5,6 +5,7 @@
 #include "coop/coop_link.h"
 #include "coop/progress_reset.h"
 #include "events.h"
+#include "feature.h"
 #include "fullgame/fullgame.h"
 #include "game_state.h"
 #include "run/timer.h"
@@ -124,19 +125,20 @@ namespace p2sr::restart {
 		void* m_instant_context{ };
 	};
 
-	class Restart {
+	// the row switches auto-restart only: p2sr_restart always works, as a game bind runs it.
+	class Restart : public Feature< Restart > {
 	public:
-		Restart( ) = default;
-		~Restart( );
-		Restart( const Restart& )            = delete;
-		Restart& operator=( const Restart& ) = delete;
+		Restart( );
+		~Restart( ) override;
+
+		void install( ) override;
+		void remove( ) override;
 
 		// adds auto_restart_margin and listens to the events. false when any of that failed.
 		bool install( const restart_sources_t& sources );
-		void remove( );
 
-		// the auto_restart row: off costs nothing per frame.
-		void set_auto( bool enabled ) noexcept {
+		// off costs nothing per frame.
+		void set_enabled( bool enabled ) noexcept override {
 			m_auto.store( enabled, std::memory_order_relaxed );
 		}
 

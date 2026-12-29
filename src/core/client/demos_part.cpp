@@ -2,11 +2,12 @@
 
 #include "console.h"
 #include "feature_table.h"
+#include "fullgame/fullgame.h"
 #include "fullgame/fullgame_categories.h"
 #include "game_part.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
-#include "run_part.h"
+#include "run/timer.h"
 
 // recording demos, and following the ones the client plays.
 namespace p2sr {
@@ -26,11 +27,11 @@ namespace p2sr {
 		sources.m_notice   = &show_toast< toast_t::warning >;
 
 		// which ones can be a PB: a chamber's attempt or a run that counts.
-		sources.m_counts     = member_callback< &Client::run, &RunPart::m_timer, &timer::Timer::counts >;
-		sources.m_run_counts = member_callback< &Client::run, &RunPart::m_fullgame, &fullgame::Timer::counts >;
+		sources.m_counts     = component_callback< &timer::Timer::counts >;
+		sources.m_run_counts = component_callback< &fullgame::Timer::counts >;
 
 		// only the demo requested with the level can set its first tick.
-		sources.m_level_demo = member_callback< &Client::run, &RunPart::m_fullgame, &fullgame::Timer::expect_level_demo >;
+		sources.m_level_demo = component_callback< &fullgame::Timer::expect_level_demo >;
 
 		// which maps are the run's.
 		sources.m_run_map = demos_callback< &DemosPart::in_run_map >;
@@ -54,7 +55,7 @@ namespace p2sr {
 
 	// an attempt at a chamber is none of the run's, whatever map it is on.
 	bool DemosPart::in_run_map( const char* map ) const {
-		const fullgame::category_t& category = m_client->run( ).m_fullgame.category( );
+		const fullgame::category_t& category = m_client->get< fullgame::Timer >( ).category( );
 
 		return !m_client->game_state( ).m_challenge_mode && fullgame::run_map( category, map );
 	}
@@ -83,7 +84,7 @@ namespace p2sr {
 		sources.m_context = m_client;
 
 		// the timer that shows it, and the files it is read with.
-		sources.m_timer     = &m_client->run( ).m_timer;
+		sources.m_timer     = &m_client->get< timer::Timer >( );
 		sources.m_store     = &m_client->store( );
 		sources.m_folder    = m_demo_folder;
 		sources.m_user_data = m_client->user_data( );

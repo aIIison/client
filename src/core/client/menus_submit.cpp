@@ -5,7 +5,7 @@
 #include "feature_table.h"
 #include "find_or_add.h"
 #include "part_callbacks.h"
-#include "run_part.h"
+#include "run/timer.h"
 #include "settings_part.h"
 #include "shell.h"
 #include "ticks.h"
@@ -130,7 +130,7 @@ namespace p2sr {
 	// -- a finished run --
 
 	void MenusPart::submit_finished( const timer_finish_event_t& event ) {
-		const timer::Timer& timer = m_client->run( ).m_timer;
+		const timer::Timer& timer = m_client->get< timer::Timer >( );
 		const char*         map   = timer.map( );
 
 		// a demo's finish isn't the player's, and a coop guest's time is the host's.

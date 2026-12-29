@@ -3,9 +3,14 @@
 #include "console.h"
 #include "demos_part.h"
 #include "feature_table.h"
+#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "hud_part.h"
 #include "menus_part.h"
+#include "part_callbacks.h"
+#include "run/instant_restart.h"
+#include "run/restart.h"
+#include "run/timer.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "ui.h"
@@ -55,11 +60,11 @@ namespace p2sr {
 		if( m_client->feature_available( feature_t::hud ) )
 			services.m_hud = &m_client->hud( ).m_hud.registry( );
 
-		if( m_client->feature_available( feature_t::cm_timer ) )
-			services.m_cm_timer = &m_client->run( ).m_timer;
+		if( m_client->get< timer::Timer >( ).works( ) )
+			services.m_cm_timer = &m_client->get< timer::Timer >( );
 
-		if( m_client->feature_available( feature_t::autosplitter ) )
-			services.m_fullgame_timer = &m_client->run( ).m_fullgame;
+		if( m_client->get< fullgame::Timer >( ).works( ) )
+			services.m_fullgame_timer = &m_client->get< fullgame::Timer >( );
 
 		if( m_client->demos( ).m_demo_stamps.installed( ) )
 			services.m_demo_data = &m_client->demos( ).m_demo_stamps;
@@ -126,7 +131,7 @@ namespace p2sr {
 
 		// a change applied in a map loads the level again: a chamber as the pause menu's Restart does, any
 		// other map with its restart command. never on its own while a run's timer goes.
-		sources.m_restart   = member_callback< &Client::run, &RunPart::m_restart, &restart::Restart::request >;
+		sources.m_restart   = component_callback< &restart::Restart::request >;
 		sources.m_run       = member_callback< &Client::run_command >;
 		sources.m_run_going = member_callback< &Client::run, &RunPart::timer_running >;
 
@@ -143,7 +148,7 @@ namespace p2sr {
 		m_client->run( ).m_run_mode.set_unapproved_modpack( m_modpacks.unapproved_mounted( ) );
 
 		// a kept level start has the files from before the change, also one that waits for the level's end.
-		m_client->run( ).m_instant_restart.forget( );
+		m_client->get< instant_restart::InstantRestart >( ).forget( );
 
 		// a recording writes what is mounted now.
 		m_client->demos( ).m_demo_stamps.modpacks_changed( );

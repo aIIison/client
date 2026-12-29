@@ -4,6 +4,7 @@
 #include "cm_maps.h"
 #include "config.h"
 #include "events.h"
+#include "feature.h"
 #include "fullgame/fullgame_categories.h"
 #include "fullgame/run_history.h"
 #include "run/timer.h"
@@ -95,23 +96,24 @@ namespace p2sr::fullgame {
 		void* m_not_legal_context{ };
 	};
 
-	class Timer {
+	// the autosplitter row.
+	class Timer : public Feature< Timer > {
 	public:
-		Timer( ) = default;
-		~Timer( );
-		Timer( const Timer& )            = delete;
-		Timer& operator=( const Timer& ) = delete;
+		Timer( );
+		~Timer( ) override;
+
+		void install( ) override;
+		void remove( ) override;
 
 		// listens to the events and adds the settings; false when a listener couldn't be added.
 		bool install( const fullgame_sources_t& sources );
-		void remove( );
 
 		bool installed( ) const noexcept {
 			return m_sources.m_events != nullptr;
 		}
 
-		// the autosplitter row: off, no new run starts; one already running still ends.
-		void set_enabled( bool enabled ) noexcept {
+		// off, no new run starts; one already running still ends.
+		void set_enabled( bool enabled ) noexcept override {
 			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
 
@@ -238,7 +240,7 @@ namespace p2sr::fullgame {
 		}
 
 		// why the rules can't fire (they don't on a coop guest); null when they can.
-		const char* problem( ) const noexcept;
+		const char* rules_problem( ) const noexcept;
 
 		// the running (or last) run visit by visit, and what it is timed by.
 		const run_history_t& history( ) const noexcept {
@@ -620,5 +622,13 @@ namespace p2sr::fullgame {
 
 		std::array< timer::live_split_t, max_store_splits > m_splits{ };
 		std::size_t                                         m_split_count{ };
+	};
+
+	// the load_removal row: how that timer counts the time between maps.
+	class LoadRemoval : public Feature< LoadRemoval > {
+	public:
+		LoadRemoval( );
+
+		void follow( ) override;
 	};
 }

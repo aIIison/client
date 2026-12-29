@@ -6,6 +6,7 @@
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
+#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "game_state.h"
 #include "hud/hud_status.h"
@@ -15,8 +16,7 @@
 #include "menus_part.h"
 #include "mods_part.h"
 #include "part_callbacks.h"
-#include "tools_part.h"
-#include "ui.h"
+#include "run/timer.h"
 #include "update_check/semver.h"
 #include "update_check/update_check.h"
 #include "version.h"
@@ -24,46 +24,18 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <string>
-#include <system_error>
 
 // the run's features: what each one is given, and what it asks of the client.
 namespace p2sr {
 
-	// -- the challenge mode timer --
+	// -- the attempts --
 
+	// the session's stats count attempts as the timer ends them, so they listen before it does.
 	void RunPart::install_attempts( ) {
-		// the session's stats count attempts as the timer ends them.
-		const bool counted = m_attempts.install( { &m_client->events( ), &m_timer } );
+		const bool counted = m_attempts.install( { &m_client->events( ), &m_client->get< timer::Timer >( ) } );
 
 		m_client->require( counted, "session attempt stats unavailable: no room for their event listeners" );
-
-		const bool timed = m_timer.install( timer_sources( ) );
-
-		m_client->require( feature_t::cm_timer, timed, "cm_timer couldn't start: no room for its event listeners" );
-	}
-
-	timer::timer_sources_t RunPart::timer_sources( ) const {
-		timer::timer_sources_t sources{ };
-		sources.m_context = m_client;
-
-		// what it follows, and where it records attempts.
-		sources.m_events   = &m_client->events( );
-		sources.m_store    = &m_client->store( );
-		sources.m_config   = &m_client->config( );
-		sources.m_triggers = &m_client->tools( ).m_triggers;
-
-		// the board run that the splits compare against. the boards install
-		// later, but nobody asks them before an attempt starts.
-		sources.m_board_run      = boards_callback< &boards::Boards::board_run >;
-		sources.m_view_board_run = boards_callback< &boards::Boards::view_run >;
-		sources.m_board_revision = boards_callback< &boards::Boards::runs_revision >;
-
-		// an attempt counts only while its run badge is legal.
-		sources.m_not_legal = run_callback< &RunPart::attempt_not_legal >;
-
-		return sources;
 	}
 
 	// why an attempt or a full game run doesn't count. without run mode nothing vouches for one.
@@ -109,111 +81,10 @@ namespace p2sr {
 	}
 
 	cm::upload_check_t RunPart::upload_check( ) const noexcept {
-		const bool attempt = m_timer.state( ) != timer::timer_state_t::idle;
+		const timer::Timer& timer   = m_client->get< timer::Timer >( );
+		const bool          attempt = timer.state( ) != timer::timer_state_t::idle;
 
-		return { m_client->test_mode( ), attempt, m_timer.practice( ), m_timer.not_legal( ) };
-	}
-
-	// -- restart --
-
-	// the row switches auto-restart only: p2sr_restart always works, as a game bind runs it.
-	void RunPart::install_restart( ) {
-		// it listens after the timer, which has loaded the PB by then.
-		const bool installed = m_restart.install( restart_sources( ) );
-
-		m_client->require( feature_t::auto_restart, installed,
-		                   "restart unavailable: its settings or listeners couldn't be added" );
-	}
-
-	restart::restart_sources_t RunPart::restart_sources( ) {
-		restart::restart_sources_t sources{ };
-
-		// what it reads, and the two timers it restarts.
-		sources.m_events   = &m_client->events( );
-		sources.m_config   = &m_client->config( );
-		sources.m_state    = &m_client->game_state( );
-		sources.m_timer    = &m_timer;
-		sources.m_fullgame = &m_fullgame;
-		sources.m_reset    = reset_actions( );
-
-		// it restarts through the console.
-		sources.m_run         = member_callback< &Client::run_command >;
-		sources.m_run_context = m_client;
-
-		// in practice any level restarts.
-		sources.m_mode         = member_callback< &Client::mode >;
-		sources.m_mode_context = m_client;
-
-		// a coop guest's reset is asked of the host's client.
-		sources.m_ask_host    = link_callback< &coop::Link::request_restart >;
-		sources.m_ask_context = m_client;
-
-		// an attempt a takeover started doesn't restart by itself.
-		sources.m_taken_over         = run_callback< &RunPart::m_takeover, &takeover::Takeover::on >;
-		sources.m_taken_over_context = m_client;
-
-		// where it says why it can't.
-		sources.m_print         = &console_print_line;
-		sources.m_toast         = &show_toast< toast_t::info >;
-		sources.m_toast_context = m_client;
-
-		// in practice from a savestate.
-		sources.m_instant         = run_callback< &RunPart::restart_at_once >;
-		sources.m_instant_context = m_client;
-
-		return sources;
-	}
-
-	// out of challenge mode, Restart starts the fullgame category again, in the
-	// mode the player is in: from a run save or on the first map.
-	restart::reset_actions_t RunPart::reset_actions( ) const {
-		restart::reset_actions_t actions{ };
-		actions.m_context = m_client;
-
-		// where the run starts again.
-		actions.m_load    = run_callback< &RunPart::load_run_save >;
-		actions.m_start   = run_callback< &RunPart::start_run_map >;
-		actions.m_partner = engine_callback< &EngineBridge::coop_partner >;
-
-		// a coop run resets the players' progress, as the coop lobby does.
-		actions.m_coop.m_context    = m_client;
-		actions.m_coop.m_command    = member_callback< &Client::run_command >;
-		actions.m_coop.m_set_global = engine_callback< &EngineBridge::set_server_global >;
-
-		// the course starts once that reset has arrived.
-		actions.m_coop_wait.m_context   = m_client;
-		actions.m_coop_wait.m_progress  = coop_callback< &CoopPart::coop_progress >;
-		actions.m_coop_wait.m_send      = link_callback< &coop::Link::send_reset >;
-		actions.m_coop_wait.m_confirmed = link_callback< &coop::Link::reset_confirmed >;
-
-		return actions;
-	}
-
-	bool RunPart::load_run_save( const char* save ) {
-		// the save is in the client folder's saves/.
-		const std::filesystem::path folder = std::filesystem::u8path( Client::run_saves_folder( ) );
-		const std::filesystem::path file   = folder / ( std::string{ save } + ".sav" );
-
-		std::error_code error;
-
-		// is it there?
-		if( !std::filesystem::is_regular_file( file, error ) )
-			return false;
-
-		char command[ 96 ];
-
-		// load it out of challenge mode.
-		if( !fullgame::load_line( save, command, sizeof( command ) ) )
-			return false;
-
-		return m_client->run_command( command );
-	}
-
-	bool RunPart::start_run_map( const char* map ) {
-		CoopPart& coop = m_client->coop( );
-
-		// a Solo Co-op run starts in splitscreen, as from Play.
-		return coop.solo_category_chosen( ) ? coop.start_solo_coop( map ) : start_map( map, false );
+		return { m_client->test_mode( ), attempt, timer.practice( ), timer.not_legal( ) };
 	}
 
 	ghost::demo_state_t RunPart::demo_state( boards::run_status_t status ) noexcept {
@@ -241,7 +112,7 @@ namespace p2sr {
 		const bool followed =
 		    m_client->events( ).add_listener< map_loaded_event_t >( run_callback< &RunPart::on_map_loaded >, m_client );
 
-		m_client->require( followed, "map loads go unheard: no trigger set loads" );
+		m_client->require( followed, "map loads go unheard: a recorded partner's session goes on where it should end" );
 	}
 
 	void RunPart::follow_levels( ) {
@@ -261,48 +132,9 @@ namespace p2sr {
 		level_started( event.m_map );
 	}
 
-	// -- the fullgame timer --
-
-	// the autosplitter row is the timer, which goes on across maps. the
-	// load_removal row is how it counts the time between them.
-	void RunPart::install_fullgame( ) {
-		fullgame::fullgame_sources_t sources{ };
-
-		// what it follows, and where it records runs.
-		sources.m_events = &m_client->events( );
-		sources.m_store  = &m_client->store( );
-		sources.m_config = &m_client->config( );
-		sources.m_state  = &m_client->game_state( );
-
-		// what a chapter run starts with.
-		sources.m_give_setup   = run_callback< &RunPart::give_chapter_setup >;
-		sources.m_give_context = m_client;
-
-		// a run counts the same way as an attempt.
-		sources.m_not_legal         = run_callback< &RunPart::fullgame_not_legal >;
-		sources.m_not_legal_context = m_client;
-
-		// the autosplitter row.
-		const bool installed = m_fullgame.install( sources );
-
-		m_client->require( feature_t::autosplitter, installed,
-		                   "autosplitter couldn't start: no room for its event listeners" );
-
-		// the load_removal row needs that one.
-		const bool timed = m_client->feature_available( feature_t::autosplitter );
-
-		m_client->require( feature_t::load_removal, timed,
-		                   "load_removal unavailable: the full game timer couldn't start" );
-	}
-
-	// what a chapter run starts with goes to the server's player.
-	bool RunPart::give_chapter_setup( const fullgame::chapter_setup_t& setup, const char*& why ) {
-		return m_client->game( ).m_engine.give_chapter_setup( setup.m_betsrighter, setup.m_fly, why );
-	}
-
 	bool RunPart::timer_running( ) const noexcept {
-		const bool attempt = m_timer.state( ) == timer::timer_state_t::running;
-		const bool run     = m_fullgame.state( ) == timer::timer_state_t::running;
+		const bool attempt = m_client->get< timer::Timer >( ).state( ) == timer::timer_state_t::running;
+		const bool run     = m_client->get< fullgame::Timer >( ).state( ) == timer::timer_state_t::running;
 
 		return attempt || run;
 	}
@@ -401,7 +233,7 @@ namespace p2sr {
 		m_run_mode.set_cheats_source( member_callback< &Client::solo_coop_run >, m_client );
 
 		// the cap that a load lifts isn't the player's.
-		m_run_mode.set_load_uncap_source( member_callback< &Client::get< LoadUncap >, &LoadUncap::lifted >, m_client );
+		m_run_mode.set_load_uncap_source( component_callback< &LoadUncap::lifted >, m_client );
 
 		// a game test and a development build are never legal.
 		m_run_mode.set_test_mode( m_client->test_mode( ) );
@@ -469,7 +301,7 @@ namespace p2sr {
 		panel.open( view, can_watch );
 
 		// it starts at the player's own pick, and a takeover compares with the WR.
-		panel.choose_comparison( static_cast< std::int32_t >( m_timer.comparison( ) ) );
+		panel.choose_comparison( static_cast< std::int32_t >( m_client->get< timer::Timer >( ).comparison( ) ) );
 	}
 
 	bool RunPart::finish_shows( ) const {
@@ -482,20 +314,22 @@ namespace p2sr {
 			return false;
 
 		// the timer may have ended the attempt another way.
-		return m_timer.state( ) == timer::timer_state_t::finished;
+		return m_client->get< timer::Timer >( ).state( ) == timer::timer_state_t::finished;
 	}
 
 	void RunPart::split_players( finish_players_t& players ) {
-		const timer::live_split_t* splits = m_timer.checkpoints( );
-		const std::size_t          count  = std::min< std::size_t >( players.size( ), m_timer.checkpoint_count( ) );
+		const timer::Timer&        timer  = m_client->get< timer::Timer >( );
+		const timer::live_split_t* splits = timer.checkpoints( );
+		const std::size_t          count  = std::min< std::size_t >( players.size( ), timer.checkpoint_count( ) );
 
 		for( std::size_t index = 0; index < count; ++index )
-			m_timer.players( splits[ index ].m_split.m_name, players[ index ] );
+			timer.players( splits[ index ].m_split.m_name, players[ index ] );
 	}
 
 	cm::finish_input_t RunPart::finish_input( const finish_players_t& players ) {
 		// where the facts come from.
 		const game_state_t& state   = m_client->game_state( );
+		const timer::Timer& timer   = m_client->get< timer::Timer >( );
 		boards::Boards&     boards  = m_client->menus( ).m_boards;
 		CoopPart&           coop    = m_client->coop( );
 		const auto&         partner = coop.m_recorded_partner;
@@ -503,16 +337,16 @@ namespace p2sr {
 		cm::finish_input_t input{ };
 
 		// the attempt.
-		input.m_map         = m_timer.map( );
-		input.m_ticks       = m_timer.ticks( );
-		input.m_previous_pb = m_timer.pb_ticks( );
-		input.m_saved       = m_timer.saved( );
+		input.m_map         = timer.map( );
+		input.m_ticks       = timer.ticks( );
+		input.m_previous_pb = timer.pb_ticks( );
+		input.m_saved       = timer.saved( );
 
 		// its splits.
-		input.m_splits      = m_timer.checkpoints( );
-		input.m_split_count = m_timer.checkpoint_count( );
+		input.m_splits      = timer.checkpoints( );
+		input.m_split_count = timer.checkpoint_count( );
 		input.m_players     = players.data( );
-		input.m_sum_of_best = m_timer.chamber_sum_of_best( );
+		input.m_sum_of_best = timer.chamber_sum_of_best( );
 
 		// whether it goes to the boards. only this game's server reads its
 		// session's cheat mark: a guest's copy decides nothing.
@@ -526,7 +360,7 @@ namespace p2sr {
 
 		// who played it.
 		input.m_coop           = state.m_coop_role != coop_role_t::none;
-		input.m_coop_guest     = m_timer.following( );
+		input.m_coop_guest     = timer.following( );
 		input.m_partner_waited = partner.waited( );
 		input.m_partner_sync   = partner.armed( ) ? &coop.m_partner_waits : nullptr;
 

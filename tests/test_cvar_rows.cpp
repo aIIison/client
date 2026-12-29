@@ -3,6 +3,7 @@
 #include "game_options/cvar_rows.h"
 #include "game_options/game_options_model.h"
 #include "game_options/old_keys.h"
+#include "game_options/portal_funnel.h"
 #include "game_options/remembered_cvar.h"
 #include "game_options_test_support.h"
 #include "run/run_mode.h"
@@ -539,8 +540,8 @@ namespace p2sr::tests {
 			// without a run exception, and it says why.
 			char       note[ 160 ]{ };
 			const bool locked =
-			    feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only &&
-			    feature_info( feature_t::funnel_into_portals ).m_default == 1 &&
+			    feature_info( game_options::PortalFunnel::which( ) ).m_run_status == run_status_t::practice_only &&
+			    feature_info( game_options::PortalFunnel::which( ) ).m_default == 1 &&
 			    rows.row_state( config.find( "feature_funnel_into_portals" ), note,
 			                    sizeof( note ) );
 
@@ -619,7 +620,7 @@ namespace p2sr::tests {
 		}
 
 		bool funnel_allowed_there( void* context, feature_t which ) {
-			return which == feature_t::funnel_into_portals &&
+			return which == game_options::PortalFunnel::which( ) &&
 			       game_options::funnel_run_allowed( static_cast< run_place_t* >( context )->m_challenge_mode );
 		}
 
@@ -667,7 +668,7 @@ namespace p2sr::tests {
 			}
 
 			// and the funnel off.
-			values[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = 0;
+			values[ static_cast< std::size_t >( game_options::PortalFunnel::which( ) ) ] = 0;
 
 			const run_mode::badge_t badge = run_mode::make_badge( run_mode_t::run, values, available, false, false,
 			                                                      run_mode::game_setup_t{ } );
@@ -679,9 +680,9 @@ namespace p2sr::tests {
 		// the demo records it allowed in a challenge mode run, practice only elsewhere.
 		bool funnel_demo_stamped( ) {
 			char text[ 64 ]{ };
-			demos::feature_text( text, sizeof( text ), feature_t::funnel_into_portals, { 0, true, false, true } );
+			demos::feature_text( text, sizeof( text ), game_options::PortalFunnel::which( ), { 0, true, false, true } );
 			const bool stamp_cm = std::strcmp( text, "0 off allowed" ) == 0;
-			demos::feature_text( text, sizeof( text ), feature_t::funnel_into_portals, { 0, true, false, false } );
+			demos::feature_text( text, sizeof( text ), game_options::PortalFunnel::which( ), { 0, true, false, false } );
 			const bool stamp_fullgame = std::strcmp( text, "0 off practice_only" ) == 0;
 
 			if( !( stamp_cm && stamp_fullgame ) )

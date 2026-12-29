@@ -1,6 +1,7 @@
 #include "coop_part.h"
 
 #include "feature_table.h"
+#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "game_state.h"
 #include "menus_part.h"
@@ -8,7 +9,7 @@
 #include "partner_segments.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
-#include "run_part.h"
+#include "takeover/takeover.h"
 #include "ui.h"
 #include "update_check/update_check.h"
 
@@ -61,7 +62,7 @@ namespace p2sr {
 		sources.m_problem = coop_callback< &CoopPart::partner_problem >;
 
 		// a takeover of the other half of its run.
-		sources.m_in_step = run_callback< &RunPart::m_takeover, &takeover::Takeover::in_run >;
+		sources.m_in_step = component_callback< &takeover::Takeover::in_run >;
 
 		add_engine_sources( sources );
 		return sources;
@@ -242,19 +243,19 @@ namespace p2sr {
 
 	// never in challenge mode, and without a takeover of an earlier start.
 	bool CoopPart::start_run_level( const char* map ) {
-		m_client->run( ).m_takeover.stop( );
+		m_client->get< takeover::Takeover >( ).stop( );
 
 		return start_solo_coop( map, false );
 	}
 
 	// it is practice alone: a fullgame run that goes ends as a reset, and none starts meanwhile.
 	void CoopPart::full_run_changed( bool active ) {
-		fullgame::Timer& timer = m_client->run( ).m_fullgame;
+		fullgame::Timer& timer = m_client->get< fullgame::Timer >( );
 
 		if( active )
 			timer.reset_run( );
 
-		timer.set_enabled( !active && m_client->feature_active( feature_t::autosplitter ) );
+		timer.set_enabled( !active && timer.on( ) );
 	}
 
 	// -- p2sr_test_drive --

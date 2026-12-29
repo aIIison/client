@@ -2,8 +2,6 @@
 
 #include "bridge/coop_logic.h"
 #include "client/coop_part.h"
-#include "client/run_part.h"
-#include "client/tools_part.h"
 #include "coop/coop_link.h"
 #include "events.h"
 #include "game_state.h"
@@ -15,7 +13,7 @@
 #include "test_support.h"
 #include "run/timer.h"
 #include "ticks.h"
-#include "triggers/triggers.h"
+#include "triggers/split_triggers.h"
 #include "ui.h"
 
 #include <cstdint>
@@ -32,7 +30,7 @@ namespace p2sr::tests {
 		struct partner_rig_t : hud_world_t {
 			TempFolder     m_folder{ "hud_partner" };
 			Store&         m_store{ m_client.store( ) };
-			timer::Timer&  m_timer{ m_client.run( ).m_timer };
+			timer::Timer&  m_timer{ m_client.get< timer::Timer >( ) };
 			coop::Link&    m_link{ m_client.coop( ).m_coop_link };
 			coop_partner_t m_partner{ coop_partner_t::p2sr };
 			std::string    m_setting;
@@ -230,8 +228,8 @@ namespace p2sr::tests {
 		// a chamber's split triggers on the HUD, with no PB: the timer,
 		// the matcher holding the loaded map's set, and the HUD.
 		struct route_rig_t : hud_world_t {
-			timer::Timer&            m_timer{ m_client.run( ).m_timer };
-			triggers::Matcher&       m_matcher{ m_client.tools( ).m_triggers };
+			timer::Timer&            m_timer{ m_client.get< timer::Timer >( ) };
+			triggers::Matcher&       m_matcher{ m_client.get< triggers::SplitTriggers >( ).matcher( ) };
 			const hud::TimerElement& m_element{ get< hud::TimerElement >( ) };
 			std::int32_t             m_tick{ 1000 };
 
@@ -520,8 +518,8 @@ namespace p2sr::tests {
 		struct guest_rig_t : hud_world_t {
 			TempFolder               m_folder{ "hud_guest" };
 			Store&                   m_store{ m_client.store( ) };
-			timer::Timer&            m_timer{ m_client.run( ).m_timer };
-			triggers::Matcher&       m_matcher{ m_client.tools( ).m_triggers };
+			timer::Timer&            m_timer{ m_client.get< timer::Timer >( ) };
+			triggers::Matcher&       m_matcher{ m_client.get< triggers::SplitTriggers >( ).matcher( ) };
 			const hud::TimerElement& m_element{ get< hud::TimerElement >( ) };
 			ClientButtons            m_buttons;
 

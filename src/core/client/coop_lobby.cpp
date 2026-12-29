@@ -3,13 +3,13 @@
 #include "console.h"
 #include "events.h"
 #include "feature_table.h"
+#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "game_state.h"
 #include "loading_part.h"
 #include "menus_part.h"
 #include "mod_loader.h"
 #include "part_callbacks.h"
-#include "run_part.h"
 #include "text.h"
 #include "ui.h"
 #include "update_check/update_check.h"
@@ -151,7 +151,7 @@ namespace p2sr {
 	// whether this session starts the full game category again. on another map a run goes on, as it does when its
 	// partner comes back.
 	bool CoopPart::begins_run( const lobby_state_t& session ) const {
-		const fullgame::category_t& category = m_client->run( ).m_fullgame.category( );
+		const fullgame::category_t& category = m_client->get< fullgame::Timer >( ).category( );
 
 		return campaign_session( session ) && std::strcmp( session.m_map, category.m_first_map ) == 0;
 	}
@@ -223,7 +223,7 @@ namespace p2sr {
 		actions.m_read = link_callback< &coop::Link::partner_swap >;
 
 		// leave the old session. a host's fullgame run ends as a reset; an attempt ends with its level.
-		actions.m_end_run    = member_callback< &Client::run, &RunPart::m_fullgame, &fullgame::Timer::reset_run >;
+		actions.m_end_run    = component_callback< &fullgame::Timer::reset_run >;
 		actions.m_leave      = lobby_callback< &MatchLobby::leave >;
 		actions.m_disconnect = member_callback< &Client::menus, &MenusPart::leave_map >;
 

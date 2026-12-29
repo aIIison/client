@@ -6,6 +6,7 @@
 #include "hud/hud_timer.h"
 #include "menus_part.h"
 #include "mod_loader.h"
+#include "run/timer.h"
 #include "text.h"
 
 #include <cstdint>
@@ -25,29 +26,6 @@ namespace p2sr {
 			run_mode.mode_command( command.ArgC( ), command.Arg( 1 ), &console_print_line, nullptr );
 		}
 
-		// p2sr_takeover: what the Take over bind runs. game tests also print the points, and pick one by its number.
-		void takeover_command( const sdk::CCommand& command ) {
-			takeover::Takeover& takeover = g_client.run( ).m_takeover;
-
-			if( command.ArgC( ) < 2 ) {
-				takeover.press( );
-				return;
-			}
-
-			Config&                 config  = g_client.config( );
-			const setting_choice_t* choices = takeover.points( ).choices( );
-			std::int32_t            picked{ -1 };
-
-			parse_whole( command.Arg( 1 ), picked );
-
-			for( std::size_t index = 0; index < takeover::PointList::choice_count && choices[ index ].m_id; ++index ) {
-				console_print( "[p2sr] takeover: %zu %s\n", index, choices[ index ].m_label );
-
-				if( static_cast< std::int32_t >( index ) == picked )
-					config.set_text( config.find( takeover::point_setting ), choices[ index ].m_id );
-			}
-		}
-
 		// -- p2sr_compare: what the timer's splits compare against --
 
 		// run <row>: a row of the loaded chamber's board, as the Board tab's Compare picks it.
@@ -65,7 +43,7 @@ namespace p2sr {
 		}
 
 		void print_comparison( const char* map ) {
-			const timer::Timer&      timer  = g_client.run( ).m_timer;
+			const timer::Timer&      timer  = g_client.get< timer::Timer >( );
 			boards::Boards&          boards = g_client.menus( ).m_boards;
 			const hud::TimerElement& shown  = g_client.get< hud::TimerElement >( );
 
@@ -95,7 +73,7 @@ namespace p2sr {
 		}
 
 		void compare_command( const sdk::CCommand& command ) {
-			timer::Timer& timer = g_client.run( ).m_timer;
+			timer::Timer& timer = g_client.get< timer::Timer >( );
 			const char*   map   = timer.map( );
 
 			// a row of the board.
@@ -124,7 +102,7 @@ namespace p2sr {
 		void test_you_command( const sdk::CCommand& command ) {
 			// the map given, else the one loaded.
 			const char* given = command.Arg( 2 );
-			const char* map   = given[ 0 ] ? given : g_client.run( ).m_timer.map( );
+			const char* map   = given[ 0 ] ? given : g_client.get< timer::Timer >( ).map( );
 
 			// become that row's runner.
 			std::int32_t row{ };
@@ -155,11 +133,6 @@ namespace p2sr {
 		engine.add_word_command( "p2sr_mode",
 		                         "Print the mode and the run badge, or switch between run and practice mode",
 		                         "run|practice", &mode_command );
-
-		engine.add_word_command( "p2sr_takeover",
-		                         "Practice: start a takeover, take the controls, or play up to the point again; with "
-		                         "a word, list the run's points or pick one",
-		                         "points|<n>", &takeover_command );
 
 		engine.add_word_command( "p2sr_compare", "Show or pick what the timer's splits compare against",
 		                         "pb|best|wr|run [board row]", &compare_command );

@@ -1,13 +1,91 @@
 #include "run/restart.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
+#include "client/coop_part.h"
+#include "client/part_callbacks.h"
+#include "client/run_part.h"
+#include "console.h"
 #include "find_or_add.h"
+#include "run/instant_restart.h"
+#include "takeover/takeover.h"
+#include "ui.h"
 #include "workshop_map.h"
 
 #include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <string>
+#include <system_error>
 
 // restarting the chamber or the fullgame run, by key or once the attempt is too far behind.
 namespace p2sr::restart {
+	namespace {
+		// -- what it asks of the client, which is their context --
+
+		// a run save is in the client folder's saves/.
+		bool load_run_save( void* client, const char* save ) {
+			const std::filesystem::path folder = std::filesystem::u8path( Client::run_saves_folder( ) );
+			const std::filesystem::path file   = folder / ( std::string{ save } + ".sav" );
+
+			std::error_code error;
+
+			// is it there?
+			if( !std::filesystem::is_regular_file( file, error ) )
+				return false;
+
+			char command[ 96 ];
+
+			// load it out of challenge mode.
+			if( !fullgame::load_line( save, command, sizeof( command ) ) )
+				return false;
+
+			return static_cast< Client* >( client )->run_command( command );
+		}
+
+		// a Solo Co-op run starts in splitscreen, as from Play.
+		bool start_run_map( void* context, const char* map ) {
+			Client&   client = *static_cast< Client* >( context );
+			CoopPart& coop   = client.coop( );
+
+			return coop.solo_category_chosen( ) ? coop.start_solo_coop( map ) : client.run( ).start_map( map, false );
+		}
+
+		// a takeover goes back to its lead-in, anything else to the level's start. false when the level has to load.
+		bool restart_at_once( void* context ) {
+			const Client&       client   = *static_cast< Client* >( context );
+			takeover::Takeover& takeover = client.get< takeover::Takeover >( );
+
+			return takeover.running( ) ? takeover.retry( ) : client.get< instant_restart::InstantRestart >( ).restart( );
+		}
+
+		// out of challenge mode, Restart starts the fullgame category again, in the mode the player is in: from a run
+		// save or on the first map.
+		reset_actions_t reset_actions( Client& client ) {
+			reset_actions_t actions{ };
+			actions.m_context = &client;
+
+			// where the run starts again.
+			actions.m_load    = &load_run_save;
+			actions.m_start   = &start_run_map;
+			actions.m_partner = engine_callback< &EngineBridge::coop_partner >;
+
+			// a coop run resets the players' progress, as the coop lobby does.
+			actions.m_coop.m_context    = &client;
+			actions.m_coop.m_command    = member_callback< &Client::run_command >;
+			actions.m_coop.m_set_global = engine_callback< &EngineBridge::set_server_global >;
+
+			// the course starts once that reset has arrived.
+			actions.m_coop_wait.m_context   = &client;
+			actions.m_coop_wait.m_progress  = coop_callback< &CoopPart::coop_progress >;
+			actions.m_coop_wait.m_send      = link_callback< &coop::Link::send_reset >;
+			actions.m_coop_wait.m_confirmed = link_callback< &coop::Link::reset_confirmed >;
+
+			return actions;
+		}
+	}
+
 	bool behind_pace( std::int32_t ticks, std::int32_t pb_ticks, const timer::live_split_t* splits,
 	                  std::size_t split_count, std::int32_t margin_ticks ) noexcept {
 		if( pb_ticks == no_time || pb_ticks < 0 )
@@ -100,8 +178,57 @@ namespace p2sr::restart {
 		}
 	}
 
+	Restart::Restart( ) : Feature{ "auto_restart", "restart the chamber once you fall behind PB pace" } {
+		row( "Challenge mode", "Restart when behind your PB",
+		     "Restarts the chamber once you fall behind it, whatever you compare against." );
+		off_by_default( );
+
+		// the timer has loaded the PB by then.
+		after< timer::Timer >( );
+	}
+
 	Restart::~Restart( ) {
 		remove( );
+	}
+
+	void Restart::install( ) {
+		restart_sources_t sources{ };
+
+		// what it reads, and the two timers it restarts.
+		sources.m_events   = &events( );
+		sources.m_config   = &config( );
+		sources.m_state    = &client( ).game_state( );
+		sources.m_timer    = &get< timer::Timer >( );
+		sources.m_fullgame = &get< fullgame::Timer >( );
+		sources.m_reset    = reset_actions( client( ) );
+
+		// it restarts through the console.
+		sources.m_run         = member_callback< &Client::run_command >;
+		sources.m_run_context = &client( );
+
+		// in practice any level restarts.
+		sources.m_mode         = member_callback< &Client::mode >;
+		sources.m_mode_context = &client( );
+
+		// a coop guest's reset is asked of the host's client.
+		sources.m_ask_host    = link_callback< &coop::Link::request_restart >;
+		sources.m_ask_context = &client( );
+
+		// an attempt a takeover started doesn't restart by itself.
+		sources.m_taken_over         = component_callback< &takeover::Takeover::running >;
+		sources.m_taken_over_context = &client( );
+
+		// where it says why it can't.
+		sources.m_print         = &console_print_line;
+		sources.m_toast         = &show_toast< toast_t::info >;
+		sources.m_toast_context = &client( );
+
+		// in practice from a savestate.
+		sources.m_instant         = &restart_at_once;
+		sources.m_instant_context = &client( );
+
+		if( !install( sources ) )
+			fail( "its settings or listeners couldn't be added" );
 	}
 
 	bool Restart::install( const restart_sources_t& sources ) {

@@ -3,7 +3,7 @@
 #include "callback.h"
 #include "config.h"
 #include "events.h"
-#include "feature_table.h"
+#include "feature.h"
 #include "routes.h"
 #include "snap_math.h"
 #include "settings/held_values.h"
@@ -130,20 +130,21 @@ namespace p2sr::viewsnaps {
 		bool ( *m_view )( void* context, float& pitch, float& yaw ){ };
 	};
 
-	class Viewsnaps {
+	class Viewsnaps : public Feature< Viewsnaps > {
 	public:
-		Viewsnaps( ) = default;
-		~Viewsnaps( );
-		Viewsnaps( const Viewsnaps& )            = delete;
-		Viewsnaps& operator=( const Viewsnaps& ) = delete;
+		Viewsnaps( );
+		~Viewsnaps( ) override;
+
+		void install( ) override;
+		void remove( ) override;
+		void first_frame( ) override;
 
 		// reads the routes, adds the rows and listens to loads and the
 		// rows. false when a setting or listener couldn't be added.
 		bool install( const sources_t& sources );
-		void remove( );
 
-		// the row is active. off puts the player's values back.
-		void set_enabled( bool enabled );
+		// off puts the player's values back.
+		void set_enabled( bool enabled ) override;
 
 		// the binds: next, prev, reset or record. false for an unknown action.
 		bool action( const char* name );
@@ -303,6 +304,9 @@ namespace p2sr::viewsnaps {
 	private:
 		// viewsnaps_sets.cpp: the maps' routes: reading, merging and keeping them, and the one that is picked.
 		// viewsnaps_old_files.cpp: what older versions kept of them.
+		// viewsnaps_client.cpp: what they ask of the client.
+
+		sources_t client_sources( );
 
 		// install( )'s steps.
 		void read_sets( );
@@ -392,7 +396,7 @@ namespace p2sr::viewsnaps {
 		void level_started( const level_start_event_t& event );
 		void map_restarted( const restart_event_t& event );
 		void run_reset( const timer_reset_event_t& event );
-		void first_frame( const frame_event_t& event );
+		void console_ready( const frame_event_t& event );
 
 		// who armed the snap: the player, or a load by itself, at the map load or only at the level's start.
 		enum class armed_by_t : std::uint8_t {
@@ -409,6 +413,10 @@ namespace p2sr::viewsnaps {
 		};
 
 		sources_t m_sources{ };
+
+		// where the client's base set and the player's own files are.
+		std::string m_base_folder;
+		std::string m_user_folder;
 
 		bool m_enabled{ };
 		bool m_installed{ };

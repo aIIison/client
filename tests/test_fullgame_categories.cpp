@@ -508,12 +508,12 @@ namespace p2sr::tests {
 			rig.m_state.m_coop_role = coop_role_t::guest;
 			rig.m_timer.set_category( "coop_c3", false );
 			rig.load( "mp_coop_wall_intro", 100 );
-			const bool own = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.problem( ) != nullptr;
+			const bool own = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.rules_problem( ) != nullptr;
 
 			// the host's run is followed.
 			const bool followed = rig.m_timer.follow_start( "coop_c3", 100 ) && rig.m_timer.following( ) &&
 			                      std::strcmp( rig.m_timer.category( ).m_id, "coop_c3" ) == 0 &&
-			                      rig.m_timer.problem( ) == nullptr;
+			                      rig.m_timer.rules_problem( ) == nullptr;
 			rig.frame( 160 );
 			const bool counting = rig.m_timer.ticks( ) == 60;
 

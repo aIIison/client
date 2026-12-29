@@ -1,5 +1,6 @@
 #include "config.h"
 #include "feature_table.h"
+#include "practice/practice_rows.h"
 #include "run/ghost.h"
 #include "screen_input.h"
 #include "settings/feature_settings.h"
@@ -48,7 +49,7 @@ namespace p2sr::tests {
 
 		// savestates that miss something.
 		const char* savestates_need( void*, feature_t which ) {
-			return which == feature_t::savestates ? "Needs something" : nullptr;
+			return which == practice::Savestates::which( ) ? "Needs something" : nullptr;
 		}
 
 		// an undo there is only sometimes, with a note.
@@ -287,7 +288,7 @@ namespace p2sr::tests {
 			model.set_heading_state( member_callback< &FeatureSettings::heading_state >, &rows );
 
 			// each tuning setting belongs to its feature.
-			passed = passed && FeatureSettings::owner_of( "practice_timescale" ) == feature_t::timescale &&
+			passed = passed && FeatureSettings::owner_of( "practice_timescale" ) == practice::Timescale::which( ) &&
 			         FeatureSettings::owner_of( "plain_number" ) == no_feature;
 			passed = passed && model.locked( timescale ) && model.locked( noclip ) && model.locked( wait ) &&
 			         !model.locked( plain );

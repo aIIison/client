@@ -4,6 +4,7 @@
 #include "coop_part.h"
 #include "demos_part.h"
 #include "feature_table.h"
+#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "latency/low_latency.h"
 #include "latency/mouse_reads.h"
@@ -12,6 +13,7 @@
 #include "menus_part.h"
 #include "mods_part.h"
 #include "performance_switch.h"
+#include "run/timer.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "text.h"
@@ -129,19 +131,9 @@ namespace p2sr {
 
 		// -- the run --
 
-		void print_timer( const Client& client, const Store& store, const output_t& output ) {
+		void print_attempts( const Client& client, const Store& store, const output_t& output ) {
 			const RunPart&      run   = client.run( );
-			const timer::Timer& timer = run.m_timer;
-
-			// what the challenge mode run is doing right now.
-			const char* const timer_states[]{ "idle", "running", "finished" };
-			char              time[ 16 ];
-
-			timer::format_time( timer.ticks( ), time, sizeof( time ), timer.interval_per_tick( ) );
-
-			output.line( "[p2sr]   timer: %s%s%s, %s, %u splits",
-			             timer_states[ static_cast< std::size_t >( timer.state( ) ) ], timer.map( )[ 0 ] ? " on " : "",
-			             timer.map( ), time, static_cast< unsigned >( timer.split_count( ) ) );
+			const timer::Timer& timer = client.get< timer::Timer >( );
 
 			// the map's stored attempts.
 			char history[ 512 ];
@@ -171,18 +163,13 @@ namespace p2sr {
 			             static_cast< unsigned >( guard.passed( ) ) );
 		}
 
-		void print_plugins_and_triggers( const Client& client, const output_t& output ) {
+		void print_plugins_and_demo( const Client& client, const output_t& output ) {
 			// the server plugins the engine was kept from loading.
 			const PluginBlock& block = client.game( ).m_plugin_block;
 			char               plugins[ 400 ];
 
 			plugin_block_status( block.blocked( ), block.hooked( ), block.problem( ), plugins, sizeof( plugins ) );
 			output.line( "[p2sr]   server plugins: %s", plugins );
-
-			// the map's split triggers.
-			const char* triggers = client.tools( ).m_triggers.status( );
-
-			output.line( "[p2sr]   triggers: %s", triggers[ 0 ] ? triggers : "no map loaded" );
 
 			// a watched demo's splits.
 			char watched[ 256 ];
@@ -229,19 +216,13 @@ namespace p2sr {
 
 		void print_fullgame_and_screens( const Client& client, const output_t& output ) {
 			// the fullgame timer.
-			client.run( ).m_fullgame.print_status( output.m_print, output.m_context );
+			client.get< fullgame::Timer >( ).print_status( output.m_print, output.m_context );
 
 			// what adds itself, each with its own line.
 			for( const Component* component : client.components( ).in_order( ) ) {
 				if( const std::string text = component->status( ); !text.empty( ) )
 					output.line( "[p2sr]   %s", text.c_str( ) );
 			}
-
-			// the takeover.
-			const takeover::Takeover& takeover = client.run( ).m_takeover;
-
-			output.line( "[p2sr]   takeover: %s, %s", takeover.on( ) ? "on" : "off",
-			             takeover.problem( ) ? takeover.problem( ) : "its run is read" );
 
 			// the menu cursor.
 			char cursor[ 160 ];
@@ -339,10 +320,6 @@ namespace p2sr {
 			const board_submit::BoardSubmit& submit = client.menus( ).m_board_submit;
 			output.line( "[p2sr]   board submit: %s, %s, %u waiting", submit.enabled( ) ? "on" : "off", submit.row( ).state_text( ),
 			             static_cast< unsigned >( submit.waiting_runs( ) ) );
-
-			// practice's cheats, when they couldn't be turned on.
-			if( const char* problem = client.tools( ).m_practice_tools.cheats_problem( ) )
-				output.line( "[p2sr]   practice cheats: not turned on: %s", problem );
 
 			client.mods( ).m_mods.print_status( output.m_print, output.m_context );
 		}
@@ -537,8 +514,8 @@ namespace p2sr {
 			print_feature_row( *this, static_cast< feature_t >( index ), "", output );
 
 		// what each area is doing.
-		print_timer( *this, m_store, output );
-		print_plugins_and_triggers( *this, output );
+		print_attempts( *this, m_store, output );
+		print_plugins_and_demo( *this, output );
 		print_coop( *this, output );
 		print_fullgame_and_screens( *this, output );
 		print_base_sets( *this, output );
