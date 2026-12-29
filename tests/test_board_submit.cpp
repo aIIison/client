@@ -776,7 +776,7 @@ namespace p2sr::tests {
 
 			// a test that names the real boards has none, and no page to make a key on.
 			rig.m_config.set_text( rig.m_config.find( BoardSubmit::test_url_setting ), "https://preview.portal2.sr" );
-			if( !rig.restart( ) || rig.m_submit.open( ) || !rig.press( 0 ) || !rig.m_opened.empty( ) )
+			if( !rig.restart( ) || rig.m_submit.open( ) != submitting_approved || !rig.press( 0 ) || !rig.m_opened.empty( ) )
 				return false;
 
 			// a player's client opens the boards' own.
