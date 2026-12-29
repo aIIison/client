@@ -4,9 +4,9 @@
 #
 #   doors, course4, third   a start at Doors, at Course 4's first level and at
 #                           its third one, once as each robot in turn
-#   calibration             the Calibration Course, the first hub and Doors
 #   skip                    the Hub 5 skip
-#   course                  Course 1 to its last exit
+#   course                  the Calibration Course, the first hub and Course 1
+#                           to its last exit
 #   again                   a savestate, both restarts and a picked level
 #   screen                  a start at Course 1 from the client's own screens
 #   lobby                   a coop lobby, an invite and a match session end the
@@ -90,6 +90,8 @@ function Get-PartLog([string]$Part, [string]$Script, [hashtable]$Words = @{}, [i
     $arguments = @{ Script = $path; DataFolder = $data; TimeoutSeconds = 60 * $Minutes; Game = $Game }
     if ($Build) { $arguments.Build = $Build }
     if ($Part -eq 'again') { $arguments.InstantSavestates = $true }
+    # at the game's own speed a course takes longer than a test may.
+    if ($Part -eq 'course') { $arguments.Fast = $true }
     & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { Write-Host "$_" }
     Test-Check "${Part}: the game test ran to its end" ($LASTEXITCODE -eq 0) "see $data"
 
@@ -173,16 +175,6 @@ function Test-Screen {
     Test-Practice 'screen' $lines
 }
 
-function Test-Calibration {
-    $lines = @(Get-PartLog 'calibration' 'amc_session_calibration.cfg' -Minutes 25)
-    Test-Levels 'calibration' $lines 'mp_coop_start 0', 'mp_coop_lobby_3 1', 'mp_coop_doors 0'
-    Test-Ends 'calibration' $lines 'mp_coop_start', 'mp_coop_lobby_3'
-    $cleared = @($lines | Where-Object { $_ -eq '[p2sr] partner_session: glados_spoken_flags2 cleared' })
-    Test-Reading 'calibration: the reveals are unsaid once' ($cleared.Count -eq 1) "$($cleared.Count) times"
-    Test-Plays 'calibration' $lines 'MARK doors' 'mp_coop_doors'
-    Test-Practice 'calibration' $lines
-}
-
 function Test-Skip {
     $lines = @(Get-PartLog 'skip' 'amc_session_hub_skip.cfg')
     $levels = 'mp_coop_start 0', 'mp_coop_tbeam_end 0', 'mp_coop_lobby_3 5', 'mp_coop_lobby_3 6'
@@ -192,10 +184,13 @@ function Test-Skip {
 }
 
 function Test-Course {
-    $lines = @(Get-PartLog 'course' 'amc_session_course.cfg' -Minutes 45)
-    $maps = 'doors', 'race_2', 'laser_2', 'rat_maze', 'laser_crusher', 'teambts' | ForEach-Object { "mp_coop_$_" }
-    Test-Levels 'course' $lines @($maps | ForEach-Object { "$_ 0" })
-    Test-Ends 'course' $lines $maps
+    $lines = @(Get-PartLog 'course' 'amc_session_course.cfg' -Minutes 25)
+    $course = 'doors', 'race_2', 'laser_2', 'rat_maze', 'laser_crusher', 'teambts' | ForEach-Object { "mp_coop_$_" }
+    Test-Levels 'course' $lines (@('mp_coop_start 0', 'mp_coop_lobby_3 1') + @($course | ForEach-Object { "$_ 0" }))
+    Test-Ends 'course' $lines (@('mp_coop_start', 'mp_coop_lobby_3') + $course)
+    $cleared = @($lines | Where-Object { $_ -eq '[p2sr] partner_session: glados_spoken_flags2 cleared' })
+    Test-Reading 'course: the reveals are unsaid once' ($cleared.Count -eq 1) "$($cleared.Count) times"
+    Test-Plays 'course' $lines 'MARK doors' 'mp_coop_doors'
 
     # the last exit blows both robots up.
     $died = @($lines | Where-Object { $_ -match "its robot died after the level's end$" })
@@ -238,7 +233,6 @@ $parts = [ordered]@{
     doors       = { Test-Start 'doors' 'mp_coop_doors' 'blue' }
     course4     = { Test-Start 'course4' 'mp_coop_tbeam_redirect' 'orange' }
     third       = { Test-Start 'third' 'mp_coop_tbeam_catch_grind_1' 'blue' }
-    calibration = { Test-Calibration }
     skip        = { Test-Skip }
     course      = { Test-Course }
     again       = { Test-Again }

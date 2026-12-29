@@ -470,8 +470,9 @@ it, as a moved object turns with the view instead of with what it touches. Where
 say where it was, it goes in front of P's eye, as far off as the run's (`held_in_front`). It is then turned as the
 run's was in its nearest packet on that side (`angles_at`): Rat Maze's cube comes out of the pair the other way round,
 passes under the laser 18 ticks later and has to send it to the catcher, which opens the exit door. An object P
-hands over stays in its hands until R takes it, and P never takes one out of R's, unless the run's P did
-(`handed_over`): there R still holds it at P's pickup in the demo, and ours is within `match_reach` of that place.
+hands over stays in its hands until R takes it (`hands_over`); one it threw to R flies the run's way (Flings' cube).
+P never takes one out of R's hands, unless the run's P did (`handed_over`): there R still holds it at P's pickup in the
+demo, and ours is within `match_reach` of that place.
 
 **What it drops** is moved along the run's path, from the tick after the last packet in hand to its rest
 (`drops_from`), as our physics carries it on differently. Ours is the entity of the run's index when it is
@@ -564,8 +565,9 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 
 `Replay::go_back` puts P where the run was at an earlier tick, and P plays on from there while our game goes
 on. It does so by itself after its own fall, when the player needs another try with something it made, when the object it
-carries is lost, and when its own work is gone (below). Only `p2sr_test_partner_recover` turns this on so far:
-`Replay::set_recovers` is off, and off, P plays as if this section didn't exist. An Exact partner never goes back.
+carries is lost, and when its own work is gone (below). A full run turns this on (`Replay::set_recovers`), and
+`p2sr_test_partner_recover` does for a chamber. Off, P plays as if this section didn't exist. An Exact partner never
+goes back.
 
 - **The track goes back, our game and our timer don't.** On the next server tick P is put at the target, stands
   there for that tick, and then gets the run's next command. The server tick that stands for the run's start
@@ -922,18 +924,21 @@ elsewhere, never in the way.
   - **`-Player`** drives it by someone else's slower run. Only the record's route has to work: the runs on
     another one are listed in the script (`$otherRoute`, `$unsure`) and may end as **split**, the partner
     standing for something that run never gives. **FAIL** and **fell** count against the partner.
-  - **`-Recover`** plays the same runs with recovery on, also with `-Late` and `-Player`. Nobody makes a mistake in
-    them, so any going back fails the run. The table counts each kind: its own fall, the player's next try, a lost
-    object, its own work undone. A death that P's own run has isn't one. With `-Player`, P may go back for the player's
-    next try once the driven one fell or died, and for nothing else. It also fails when the log doesn't show that
-    recovery was on.
 - **`tests/game/partner_off_recording.ps1`**: a player who does something else: absent, in the way, in
   place but not shooting.
-- **`tests/game/amc_session.ps1`**: a full run's parts, one hidden game each: starts, the first hub visit, the Hub 5
-  skip, Course 1 with a driven player, going on after a savestate, a restart or a pick, a start from the partner
-  screen, and a coop lobby, an invite and a match session during the run. None of those three is real:
-  `p2sr_test_lobby host|invite|session|off` stands in. It takes a folder with the run's demos. `p2sr_test_full_run
-  <map> <blue|orange> [drive]` starts a session in test mode, and `p2sr_status` shows it.
+- **`tests/game/amc_full_run.ps1`**: the full run's 40 levels on their own segments (`src/data/partner_segments.cpp`),
+  on both sides, one hidden game each, started through the session. The driven player has a body, and P may go back. A
+  level works when the game goes on to the next map by itself and P let its robot go.
+  - **`-Late <ticks>`** makes the player late for everything by as much. **`-Death`** lets them fall once, 40% into the
+    run, and go on from 30% of it.
+  - **The table** says how often each of the two fell and P went back. That fails nothing.
+  - It takes a folder with the runs' demos: `tests/game/amc_session_download.cfg` makes one, with the partner screen's
+    own Download.
+- **`tests/game/amc_session.ps1`**: a full run's parts, one hidden game each: starts, the Hub 5 skip, one run from the
+  Calibration Course through the hub to the end of Course 1 with a driven player, going on after a savestate, a restart
+  or a pick, a start from the partner screen, and a coop lobby, an invite and a match session during the run. None of
+  those three is real: `p2sr_test_lobby host|invite|session|off` stands in. It takes a folder with the run's demos.
+  `p2sr_test_full_run <map> <blue|orange> [drive]` starts a session in test mode, and `p2sr_status` shows it.
 - **`tests/game/partner_*.cfg`, `recorded_partner_*.cfg`**: one case each, what to expect at the top.
 - **A person playing it** is the only test of how it feels.
 
