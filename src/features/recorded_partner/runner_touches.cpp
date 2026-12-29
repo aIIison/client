@@ -584,7 +584,6 @@ namespace p2sr::recorded_partner {
 				}
 			}
 		}
-
 	}
 
 	std::int32_t last_in_place( const touch_scan_t& scan, const touch_t& touch, std::int32_t from ) noexcept {
