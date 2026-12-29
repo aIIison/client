@@ -10,6 +10,7 @@
 #include "coop/coop_lobby_screen.h"
 #include "coop/robot_switch.h"
 #include "find_or_add.h"
+#include "report.h"
 #include "run/instant_restart.h"
 #include "takeover/takeover.h"
 #include "ui.h"
@@ -278,6 +279,18 @@ namespace p2sr::restart {
 		m_armed     = false;
 		m_waiting   = false;
 		m_reset_map = nullptr;
+	}
+
+	void Restart::report( Report& report ) const {
+		const char* word = state_word( );
+
+		if( on( ) )
+			word = m_armed ? "armed" : "waiting";
+
+		report.state( "auto_restart", word );
+
+		if( m_armed )
+			report.value( "margin_ticks", m_margin );
 	}
 
 	void Restart::say_once( const char* why ) {

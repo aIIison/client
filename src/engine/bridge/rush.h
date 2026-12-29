@@ -5,6 +5,7 @@
 #include <cstdint>
 
 namespace p2sr {
+	class Report;
 
 	class DemoPlayer;
 	namespace sdk {
@@ -48,6 +49,8 @@ namespace p2sr {
 
 		// ends them all, at once.
 		void remove( );
+
+		void report( Report& report ) const;
 
 		void set( rush_t reason, bool rushes );
 

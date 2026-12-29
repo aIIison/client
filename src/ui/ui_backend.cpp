@@ -448,12 +448,15 @@ namespace p2sr {
 		return 0;
 	}
 
-	bool UiBackend::draw_scene( const screen_frame_t& frame ) {
+	scene_draw_t UiBackend::draw_scene( const screen_frame_t& frame ) {
 		if( !m_attached.load( std::memory_order_acquire ) )
-			return false;
+			return scene_draw_t::refused;
 
 		const std::unique_lock lock{ m_frame_mutex, std::try_to_lock };
-		return lock.owns_lock( ) && m_render && m_render->draw_scene_shapes( frame );
+		if( !lock.owns_lock( ) || !m_render )
+			return scene_draw_t::refused;
+
+		return m_render->draw_scene_shapes( frame );
 	}
 
 	// the still a screen fades in over (p2sr-open="still"), at the frame

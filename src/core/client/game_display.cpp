@@ -199,6 +199,7 @@ namespace p2sr {
 	}
 
 	void GamePart::report( Report& report ) const {
+		m_engine.report( report );
 		m_display.report( report );
 
 		// what presents wait for: in a window the client's Vulkan layer decides, not the game's device.

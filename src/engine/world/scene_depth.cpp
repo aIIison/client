@@ -123,13 +123,35 @@ namespace p2sr {
 		rearm( );
 	}
 
+	const char* SceneDepth::state_word( bool split ) const noexcept {
+		const std::size_t  first_view  = split ? 1 : 0;
+		const std::size_t  second_view = split ? 2 : 0;
+		const scene_draw_t first       = m_views_drawn[ first_view ].load( std::memory_order_relaxed );
+		const scene_draw_t second      = m_views_drawn[ second_view ].load( std::memory_order_relaxed );
+
+		// a view with nothing in it says nothing.
+		const auto over_everything = []( scene_draw_t how ) { return how != scene_draw_t::tested && how != scene_draw_t::empty; };
+		const bool whole           = over_everything( first ) || over_everything( second );
+		const bool tested          = first == scene_draw_t::tested || second == scene_draw_t::tested;
+
+		if( whole && tested )
+			return "mixed";
+
+		return whole ? "full_strength" : "depth_tested";
+	}
+
 	void SceneDepth::FrameCall::Run( ) {
 		screen_frame_t* frame = m_frame.exchange( nullptr, std::memory_order_acq_rel );
 		SceneDepth*     owner = m_owner;
 		if( !frame || !owner )
 			return;
 
-		const bool drawn = owner->m_draw && owner->m_draw( owner->m_draw_context, *frame );
+		const scene_draw_t how   = owner->m_draw ? owner->m_draw( owner->m_draw_context, *frame ) : scene_draw_t::refused;
+		const bool         drawn = how != scene_draw_t::refused;
+
+		if( frame->m_view < owner->m_views_drawn.size( ) )
+			owner->m_views_drawn[ frame->m_view ].store( how, std::memory_order_relaxed );
+
 		( drawn ? owner->m_drawn : owner->m_whole ).fetch_add( 1, std::memory_order_relaxed );
 		owner->m_lines->show( frame, drawn );
 	}

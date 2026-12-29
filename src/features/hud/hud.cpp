@@ -9,6 +9,7 @@
 #include "hud_element.h"
 #include "menus/pause_screen.h"
 #include "pause_takeover.h"
+#include "report.h"
 #include "run/timer.h"
 
 #include <algorithm>
@@ -100,6 +101,18 @@ namespace p2sr::hud {
 		m_clock         = 0.0;
 		m_warning_check = 0.0;
 		m_warning_until = 0.0;
+	}
+
+	void Hud::report( Report& report ) const {
+		const char* word = m_visible ? "shown" : "hidden";
+
+		if( !m_enabled.load( std::memory_order_relaxed ) )
+			word = "off";
+		else if( m_preview )
+			word = "editing";
+
+		report.state( "hud_layout", word );
+		report.value( "layout", layout_name( m_layout ) );
 	}
 
 	void Hud::on_setting( setting_id_t setting ) {

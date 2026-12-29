@@ -8,6 +8,7 @@
 #include <cstdint>
 
 namespace p2sr {
+	class Report;
 
 	namespace sdk {
 		class CCommand;
@@ -38,6 +39,8 @@ namespace p2sr {
 
 		// the drawing, a drive, a fade or the client player's view is on.
 		bool on( ) const noexcept;
+
+		void report( Report& report ) const;
 
 		// ends those and both logs; false when nothing went on.
 		bool stop( );
@@ -76,6 +79,9 @@ namespace p2sr {
 		static void fade_command( const sdk::CCommand& command );
 
 	private:
+		// "human", "debug", or "client" for one of the client's features.
+		const char* source_word( std::int32_t player ) const noexcept;
+
 		// p2sr_debug_drive's walk.
 		struct drive_t {
 			std::int32_t m_player{ -1 };

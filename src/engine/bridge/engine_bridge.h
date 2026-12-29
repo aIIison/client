@@ -62,6 +62,8 @@
 #include <vector>
 
 namespace p2sr {
+	class Report;
+
 	namespace sdk {
 		class CChallengeModeEndNode;
 		class CDemoRecorder;
@@ -555,6 +557,9 @@ namespace p2sr {
 		// shutdown already does this while its modules are still loaded.
 		void remove( );
 
+		// what it is doing now, for the demos.
+		void report( Report& report ) const;
+
 		bool installed( ) const noexcept {
 			return m_installed;
 		}
@@ -801,6 +806,10 @@ namespace p2sr {
 		void remove_coop_level_timing( );
 		bool coop_level_timed( ) const noexcept;
 		void coop_frame( bool playing );
+
+		// bridge_report.cpp
+		void report_level( Report& report ) const;
+		void report_world_draw( Report& report ) const;
 		void coop_game_frame( );
 
 		// a guest's events, from what its client sees.

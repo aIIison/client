@@ -1,5 +1,7 @@
 #include "hud_readout_element.h"
 
+#include "report.h"
+
 namespace p2sr::hud {
 	namespace {
 		constexpr option_t decimals_option{ "decimals",
@@ -49,5 +51,12 @@ namespace p2sr::hud {
 			if( m_shows[ axis ] )
 				read_axis( m_axes[ axis ], values[ axis ], known, decimals, again );
 		}
+	}
+
+	void ReadoutElement::report( Report& report ) const {
+		HudElementBase::report( report );
+
+		// a run shows fewer places than the option asks for.
+		report.value( "decimals_shown", static_cast< int >( m_shown_decimals ) );
 	}
 }

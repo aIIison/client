@@ -10,6 +10,7 @@
 #include <vector>
 
 namespace p2sr {
+	class Report;
 
 	// writes the lines of a command's completion callback: the command's name with each word offered that starts with
 	// what is typed after it.
@@ -75,6 +76,9 @@ namespace p2sr {
 		}
 
 		void disconnect( );
+
+		// the commands and variables whose restrictions are off, for the demos.
+		void report( Report& report ) const;
 
 		~ConsoleCommandRegistry( ) {
 			disconnect( );

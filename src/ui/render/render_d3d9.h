@@ -105,7 +105,7 @@ namespace p2sr {
 		// the world overlay against the scene's depth, where the 3D view ended, into a picture of its own; what the
 		// depth hides is dimmed with dashed edges. the game's state is put back. false, with nothing drawn, when the
 		// depth or the viewport doesn't cover the view. a split-screen view is drawn without the depth.
-		bool draw_scene_shapes( const screen_frame_t& frame );
+		scene_draw_t draw_scene_shapes( const screen_frame_t& frame );
 
 		// between begin_frame and end_frame: the last draw_scene_shapes'
 		// picture over the back buffer. nothing when it drew no triangles.

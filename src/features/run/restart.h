@@ -133,6 +133,7 @@ namespace p2sr::restart {
 
 		void install( ) override;
 		void remove( ) override;
+		void report( Report& report ) const override;
 
 		// adds auto_restart_margin and listens to the events. false when any of that failed.
 		bool install( const restart_sources_t& sources );

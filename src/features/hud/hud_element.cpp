@@ -1,6 +1,7 @@
 #include "hud_element.h"
 
 #include "callback.h"
+#include "report.h"
 
 #include <algorithm>
 #include <cstring>
@@ -23,7 +24,7 @@ namespace p2sr::hud {
 	}
 
 	HudElementBase::HudElementBase( const char* id, const char* label )
-	    : Component( id, stage_t::hud ), m_model_name( id ) {
+	    : Component( id, stage_t::hud ), m_state_name( std::string{ "hud_" } + id ), m_model_name( id ) {
 		m_element.m_id       = id;
 		m_element.m_document = std::string{ "screens/hud/" } + id + ".rml";
 		m_element.m_label    = label;
@@ -273,6 +274,31 @@ namespace p2sr::hud {
 
 			m_fresh                    = m_fresh || *m_option_values[ option ] != value;
 			*m_option_values[ option ] = value;
+		}
+	}
+
+	void HudElementBase::report( Report& report ) const {
+		// where the player can see it, and not only because something else reads it.
+		const bool shows = m_live && in_layout( ) && !m_held;
+		report.state( m_state_name.c_str( ), shows ? "shown" : "hidden" );
+
+		if( !shows )
+			return;
+
+		// what it shows, but not how that looks.
+		for( std::size_t index = 0; index < m_options.size( ); ++index ) {
+			const option_t&    option = m_options[ index ];
+			const std::int32_t value  = *m_option_values[ index ];
+
+			if( option.m_group && std::strcmp( option.m_group, look_group ) == 0 )
+				continue;
+
+			if( option.m_type == option_type_t::toggle )
+				report.value( option.m_id, value != 0 );
+			else if( option.m_type == option_type_t::choice )
+				report.value( option.m_id, option.m_choices[ value ].m_id );
+			else
+				report.value( option.m_id, value );
 		}
 	}
 }

@@ -25,6 +25,7 @@ namespace p2sr::hud {
 
 		void install( ) override;
 		void remove( ) override;
+		void report( Report& report ) const override;
 
 		HudElementBase* as_hud_element( ) noexcept final {
 			return this;
@@ -187,6 +188,7 @@ namespace p2sr::hud {
 		void take_options( const char* id, const option_values_t& values );
 
 		hud_element_t m_element;
+		std::string   m_state_name;  // in the demos: "hud_<id>"
 		layout_t      m_placed_before{ };
 		std::string   m_model_name;
 		bool          m_mods_read_it{ };

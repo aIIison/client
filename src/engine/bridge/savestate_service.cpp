@@ -1,5 +1,7 @@
 #include "savestate_service.h"
 
+#include "report.h"
+
 namespace p2sr {
 
 	namespace {
@@ -19,6 +21,17 @@ namespace p2sr {
 
 		char error[ 160 ];
 		return savestates::attach( engine, error, sizeof( error ) );
+	}
+
+	void SavestateService::report( Report& report ) const {
+		const char* word = available( ) ? "installed" : "unavailable";
+
+		if( m_pending )
+			word = m_op == savestate_op_t::load ? "loading" : "saving";
+
+		// while one waits, the game's own threads are off.
+		report.state( "instant_savestate_support", word );
+		report.value( "threads_off", m_forced );
 	}
 
 	void SavestateService::force_threading( bool off ) {

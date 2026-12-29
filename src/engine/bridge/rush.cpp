@@ -3,6 +3,7 @@
 #include "console.h"
 #include "demo_player.h"
 #include "console_commands.h"
+#include "report.h"
 #include "ticks.h"
 
 #include <cstdlib>
@@ -91,6 +92,20 @@ namespace p2sr {
 		const bool to_point = goes( rush_t::takeover ) && !m_wait.m_waits;
 
 		return to_start || to_point;
+	}
+
+	void Rush::report( Report& report ) const {
+		const char* word = m_frame == 0.0f ? "off" : "stepping";
+
+		if( hurries( ) )
+			word = "rushing";
+
+		// the frame setup's record has the seconds each frame counts.
+		report.state( "simulation_rush", word );
+		report.value( "run_start", goes( rush_t::run_start ) );
+		report.value( "takeover", goes( rush_t::takeover ) );
+		report.value( "demo_skip", goes( rush_t::demo_skip ) );
+		report.value( "start_held", m_wait.m_held );
 	}
 
 	void Rush::follow_speed( ) noexcept {
