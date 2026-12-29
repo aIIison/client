@@ -1060,11 +1060,17 @@ namespace p2sr::tests {
 			change.m_down   = true;
 			own.m_presses.push_back( change );
 
+			// what moves elsewhere is the dropper itself.
+			replay_demo_t dropper                = own;
+			own.m_presses.back( ).m_position     = before_it;
+			dropper.m_presses.back( ).m_position = elsewhere;
+
 			return expect_number( static_cast< std::int32_t >( given.size( ) ), 1, "cubes its press gave" ) &&
 			       expect( given[ 0 ].m_given && given[ 0 ].m_made == second_up && given[ 0 ].m_first == trip_tick,
 			               "the cube it gave isn't the run's" ) &&
 			       expect( given_in( lay ).empty( ), "it gave a cube that lay there" ) &&
-			       expect( given_in( own ).empty( ), "it gave a cube that the runner's own press dropped" );
+			       expect( given_in( own ).empty( ), "it gave a cube that the runner's own press dropped" ) &&
+			       expect( given_in( dropper ).size( ) == 1, "its dropper counts as the runner's press" );
 		}
 
 		// how often it goes back for one who took the cube and stands before it again, with the cube there or gone.

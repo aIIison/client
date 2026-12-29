@@ -32,7 +32,7 @@ namespace p2sr::recorded_partner {
 					fell = fall.m_path.front( ).m_tick;
 			}
 
-			// the last press before that, of either player's.
+			// the last press before that, unless the runner was at another since. a dropper moves like a button too.
 			const partner_outcome_t* press = nullptr;
 
 			for( const partner_outcome_t& outcome : demo.m_outcomes ) {
@@ -48,7 +48,8 @@ namespace p2sr::recorded_partner {
 			const bool theirs = std::any_of(
 			    demo.m_presses.begin( ), demo.m_presses.end( ), [ & ]( const demos::press_change_t& change ) {
 				    return change.m_down && change.m_entity != press->m_entity && change.m_tick > press->m_tick &&
-				           change.m_tick <= fell;
+				           change.m_tick <= fell &&
+				           away_at( demo.m_runner_moments, change.m_tick, change.m_position ) <= ready_reach;
 			    } );
 
 			return theirs ? none : press->m_tick;
