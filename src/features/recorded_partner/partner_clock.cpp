@@ -440,16 +440,11 @@ namespace p2sr::recorded_partner {
 		const bool on_ground = on_track && on_ground_at( m_demo, at );
 
 		m_floorless = floor || !stood ? 0 : m_floorless + ran;
+		m_floored   = on_ground && ( floor || m_floored );
 
-		if( !on_ground )
-			m_floored = -1;
-		else if( floor )
-			m_floored = at;
-
-		// one it comes onto may be a few ticks later than the run's: a lift, whose button thinks every 6 ticks
-		// (Propulsion Retrieval), or the runner's bridge under its feet (Bridge Repulsion).
-		const bool         same     = m_floored >= 0 && !other_floor( m_demo, m_floored, at );
-		const std::int32_t patience = same ? 0 : outcome_late;
+		// a lift may come a few ticks later than the run's: the map's button that
+		// starts it thinks every 6 (Propulsion Retrieval).
+		const std::int32_t patience = m_floored ? 0 : outcome_late;
 
 		if( m_floorless > patience && !( recovers( ) && dead_at( m_demo, at ) ) )
 			let_go( rests_at( m_demo, at ) ? body_reason_t::funnel : body_reason_t::floor, server_tick );

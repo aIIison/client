@@ -451,6 +451,10 @@ namespace p2sr::recorded_partner {
 			if( !world.m_trusts || item.m_kind == body_item_kind_t::trip || item.m_verdict != body_verdict_t::trusted )
 				return false;
 
+			// a floor it steps onto from another it can wait for on that one (Bridge Repulsion).
+			if( item.m_kind == body_item_kind_t::floor && on_ground_at( demo, item.m_tick - 1 ) )
+				return false;
+
 			const std::int32_t now = tick - world.m_behind;
 
 			return item.m_trusted_until > now &&
@@ -723,12 +727,6 @@ namespace p2sr::recorded_partner {
 			       step_blocked( demo, tick + 1, world ) == body_reason_t::none;
 
 		return all_there( demo, body_item_kind_t::floor, tick, max_step, world );
-	}
-
-	bool other_floor( const replay_demo_t& demo, std::int32_t from, std::int32_t tick ) noexcept {
-		return std::any_of( demo.m_items.begin( ), demo.m_items.end( ), [ & ]( const body_item_t& item ) {
-			return item.m_kind == body_item_kind_t::floor && item.m_tick > from && item.m_tick <= tick;
-		} );
 	}
 
 	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at,

@@ -379,9 +379,9 @@ namespace p2sr::tests {
 			return stands && rig.m_replay.track( ) == 652.0;
 		}
 
-		// the runner's bridge comes under its feet as it stands (Bridge Repulsion), a few ticks late or not at all: it
-		// waits for that as for a lift, though the floor it stood on had been there.
-		bool steps_onto_late( bool comes ) {
+		// the runner's bridge comes under its feet as it stands (Bridge Repulsion), however late: until then it stays on
+		// the floor it has, though they are where the run's was.
+		bool steps_onto_late( ) {
 			replay_demo_t demo = walking_run( );
 			demo.m_on_ground.assign( 700, true );
 			body_item_t bridge{ };
@@ -400,19 +400,19 @@ namespace p2sr::tests {
 			rig.m_runner.m_grounded = true;
 			rig.m_runner.m_position = { 500.0f, 0.0f, 0.0f };
 			rig.m_replay.start( 1000 );
-			rig.follow( 1000, 1079 );
+			// the step onto it is asked for a tick ahead.
+			rig.follow( 1000, 1078 );
 			rig.m_floor = false;
-			rig.follow( 1080, 1083 );
-			const bool waits = rig.m_replay.fell( ) == body_reason_t::none && rig.m_replay.track( ) == 680.0;
-			rig.m_floor      = comes;
-			rig.follow( 1084, 1095 );
+			rig.follow( 1079, 1160 );
+			const double stood = rig.m_replay.track( );
+			const bool   waits = rig.m_replay.fell( ) == body_reason_t::none && stood == 679.0;
+			rig.m_floor        = true;
+			rig.follow( 1161, 1171 );
 
-			const body_reason_t fell = comes ? body_reason_t::none : body_reason_t::floor;
-
-			if( waits && rig.m_replay.fell( ) == fell && ( rig.m_replay.track( ) > 680.0 ) == comes )
+			if( waits && rig.m_replay.fell( ) == body_reason_t::none && rig.m_replay.track( ) > 680.0 )
 				return true;
 
-			std::printf( "    clock steps onto a late bridge: comes %d waits %d (%.2f, %s)\n", comes, waits,
+			std::printf( "    clock steps onto a late bridge: stood at %.2f, then %.2f, %s\n", stood,
 			             rig.m_replay.track( ), body_reason_name( rig.m_replay.fell( ) ) );
 
 			return false;
@@ -471,7 +471,7 @@ namespace p2sr::tests {
 				}
 			}
 
-			return stays && steps_onto_late( true ) && steps_onto_late( false );
+			return stays && steps_onto_late( );
 		}
 
 		// a savestate taken off its track loads off it; one taken on it, on it.

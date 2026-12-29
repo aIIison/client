@@ -256,8 +256,6 @@ namespace p2sr::recorded_partner {
 	// free: the world always is. up to its takeoff, which step_blocked doesn't ask for (the recorded floor is late
 	// there): only of one that stands.
 	bool floor_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
-	// between two ticks of its track it comes onto another thing to stand on.
-	bool other_floor( const replay_demo_t& demo, std::int32_t from, std::int32_t tick ) noexcept;
 
 	// where one released in the air at a tick takes its jump up again: the tick of the same flight, up to last, nearest
 	// to where it is now. -1 while that is farther than jump_reach, something is in the way, or the step after it isn't

@@ -199,6 +199,8 @@ have no name, so those are swept too.
   `body_lift` when P stood on R in the run. What is left of P's width is pushed off R sideways
   (`beside`), never up or down. R is in the way when P's step hits them where they are and still does with
   R's own move in the tick taken off its end: one who flies ahead as fast isn't, nor one who comes at P.
+- **A floor P steps onto** from another one is never trusted to R: P stands on the one it has until it is there (a bridge
+  of R's that comes up under its feet).
 - **The floor's slab** is as wide as the player and the track's error (19), moved from 18 above
   (`floor_over`) to 18 under the lower end of the step: a plate that carries P up moves in the same tick,
   and a hop that lands between two packets has none on the floor (Team Retrieval's 926 is 9 over it).
@@ -208,8 +210,6 @@ have no name, so those are swept too.
 - **A floor P lands on** isn't checked on its first `max_step` steps unless it is a bridge: a moving part
   comes a tick or two off the run's. Nor on its last `max_step`: P may already be on the next one. A bridge out of a
   portal P shoots as it lands (Bridge Fling's Blue at 714) may come as late as that shot and `max_step` more.
-- **A floor P steps onto** from another one may be `outcome_late` (6) ticks late too: a lift, or R's bridge. One it
-  stands on already and that goes away lets it fall at once (`watch_floor`).
 - **A floor beside a linked portal** (`portal_zone`, 72: a portal's half height, the hull's half width
   and 2) may be at the other end, where no trace from here finds it: it is there too when that pair
   serves.
