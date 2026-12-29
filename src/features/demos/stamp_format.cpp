@@ -284,9 +284,10 @@ namespace p2sr::demos::stamp {
 		return out;
 	}
 
-	MessageWriter held( const moment_t& moment ) noexcept {
+	MessageWriter held( const moment_t& moment, file_part_t part ) noexcept {
 		MessageWriter out = message( message_held );
 		put_moment( out, moment );
+		out.byte( static_cast< std::uint8_t >( part ) );
 
 		return out;
 	}

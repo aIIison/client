@@ -399,6 +399,7 @@ namespace p2sr::demos {
 		bool m_recording{ };
 		bool m_stamping{ };
 		bool m_ended{ };
+		bool m_opening{ };  // what the file starts with is being written
 
 		// a closed demo lacks something the player hasn't been told of (also the worker's word), and whether they were
 		// told of one in this recording.

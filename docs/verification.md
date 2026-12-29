@@ -389,7 +389,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x31` by place | setting, value, place (as `settings.ini` writes it; empty: the row's own value is back), trigger | each value by place holding at the start (trigger `holding at the start`); each one the client starts or stops by itself, with what made it (#1339) |
 | `0x32` content HUD | u8 count (0: none), then each HUD element of a content mod that shows: its id, `<anchor> at <x> <y>` | at the start; each change (#1758) |
 | `0x33` content HUD, continued | u8 count, then elements: more of the list just before | when the list needs more than one message |
-| `0x34` held | a moment: `<yyyy-mm-dd hh:mm:ss.mmm> UTC, tick <n> of <map>`, the game's tick (only the time before any map) | before a message that waited: the next message is of that moment, not of the demo's tick (#2198) |
+| `0x34` held | a moment: `<yyyy-mm-dd hh:mm:ss.mmm> UTC, tick <n> of <map>`, the game's tick (only the time before any map); u8 what the message is of: 0 from before the file, 1 what is so as the file starts, 2 later in it | before a message that waited: the next message is of that moment, not of the demo's tick (#2198) |
 | `0x35` end | `level over` or `stopped` | the client's last message in every file (#2198) |
 | `0x36` more splits | SAR's 0x12 layout: more of the `0x0A` or `0x12` just before, whose list and total go on here | when the splits need more than one message (#2198) |
 | `0x40` clamped frames | u8 paused, u8 count (up to 160), then each frame the engine counted as another length than it had: u32 tick, f32 seconds it had, f32 seconds it counted as | in play and pauses, in their order; together, once a second at most or when 160 are there (#2201) |
@@ -433,9 +433,10 @@ the format: it is for the verifier to weigh, and never fails a demo.
 
 - *What waits.* A message the demo doesn't take, because of a load or because the engine refused the
   write, goes in as soon as the demo takes it, in the order they came, each after a `0x34` with its
-  own moment. Up to 256 of each kind wait (the kinds `0x2D` names), so variables that a script sets
-  in a load never push out the run's ID or its timer. The ones without room are counted (`no room`),
-  and so is one longer than a message can be (`too long`).
+  own moment. Only the loaded-plugin record and its `0x2B` have none, as nobody is listed before it.
+  Up to 256 of each kind wait (the kinds `0x2D` names), so variables that a script sets in a load
+  never push out the run's ID or its timer. The ones without room are counted (`no room`), and so is
+  one longer than a message can be (`too long`).
 - *Order in a file.* The loaded-plugin record comes first, then what waited from before the file,
   then what is so as the file starts. So the last line about a setting is what it is. Before the
   first file only a run's ID, its save and its timer's entries wait: everything else is in what that

@@ -21,7 +21,8 @@ namespace p2sr::demos {
 		}
 	}
 
-	void HeldStamps::hold( stream_t stream, const stamp::MessageWriter& message, const stamp::moment_t& moment ) {
+	void HeldStamps::hold( stream_t stream, const stamp::MessageWriter& message, const stamp::moment_t& moment,
+	                       stamp::file_part_t part ) {
 		std::size_t& count = m_counts[ static_cast< std::size_t >( stream ) ];
 
 		if( count == max_held ) {
@@ -30,7 +31,7 @@ namespace p2sr::demos {
 		}
 
 		++count;
-		m_held.push_back( { stream, moment, message } );
+		m_held.push_back( { stream, moment, part, message } );
 	}
 
 	void HeldStamps::lose( stream_t stream, const char* reason, std::uint32_t count, const stamp::moment_t& moment ) {
@@ -50,9 +51,15 @@ namespace p2sr::demos {
 	bool HeldStamps::deliver( StampSink& sink ) {
 		std::size_t written = 0;
 
-		// each after the moment it is of.
+		// each after the moment it is of. the loaded-plugin record has none: before it, the demo lists nobody whose
+		// message that could be.
 		for( const held_t& held : m_held ) {
-			if( !put( sink, stamp::held( held.m_moment ) ) || !put( sink, held.m_message ) )
+			const bool has_moment = held.m_stream != stream_t::libraries;
+
+			if( has_moment && !put( sink, stamp::held( held.m_moment, held.m_part ) ) )
+				break;
+
+			if( !put( sink, held.m_message ) )
 				break;
 
 			--m_counts[ static_cast< std::size_t >( held.m_stream ) ];
@@ -78,14 +85,18 @@ namespace p2sr::demos {
 		return true;
 	}
 
-	void HeldStamps::append( HeldStamps&& later ) {
-		m_held.insert( m_held.end( ), later.m_held.begin( ), later.m_held.end( ) );
-		m_lost.insert( m_lost.end( ), later.m_lost.begin( ), later.m_lost.end( ) );
+	void HeldStamps::append( HeldStamps&& earlier ) {
+		for( held_t& held : earlier.m_held ) {
+			held.m_part = stamp::file_part_t::before;
+			m_held.push_back( held );
+		}
+
+		m_lost.insert( m_lost.end( ), earlier.m_lost.begin( ), earlier.m_lost.end( ) );
 
 		for( std::size_t stream = 0; stream < stream_count; ++stream )
-			m_counts[ stream ] += later.m_counts[ stream ];
+			m_counts[ stream ] += earlier.m_counts[ stream ];
 
-		later = { };
+		earlier = { };
 	}
 
 	void HeldStamps::forget( stream_t stream ) {

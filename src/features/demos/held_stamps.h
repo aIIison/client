@@ -33,7 +33,8 @@ namespace p2sr::demos {
 		// the most messages of one stream that wait.
 		static constexpr std::size_t max_held{ 256 };
 
-		void hold( stream_t stream, const stamp::MessageWriter& message, const stamp::moment_t& moment );
+		void hold( stream_t stream, const stamp::MessageWriter& message, const stamp::moment_t& moment,
+		           stamp::file_part_t part = stamp::file_part_t::later );
 
 		// count messages of the stream are gone, for this reason ("too long"); 0 when nobody knows how many.
 		void lose( stream_t stream, const char* reason, std::uint32_t count, const stamp::moment_t& moment );
@@ -41,8 +42,8 @@ namespace p2sr::demos {
 		// everything that waits goes in, then what was lost. false when the demo took less: the rest still waits.
 		bool deliver( StampSink& sink );
 
-		// what waited before this goes after it.
-		void append( HeldStamps&& later );
+		// what waited from before the file goes after this.
+		void append( HeldStamps&& earlier );
 
 		// the stream's messages are stale: the demo says anew what they were about.
 		void forget( stream_t stream );
@@ -61,6 +62,7 @@ namespace p2sr::demos {
 		struct held_t {
 			stream_t             m_stream;
 			stamp::moment_t      m_moment;
+			stamp::file_part_t   m_part;
 			stamp::MessageWriter m_message;
 		};
 
