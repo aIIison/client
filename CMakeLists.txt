@@ -315,11 +315,8 @@ add_executable(p2sr_tests
   tests/test_instant_restart.cpp
   tests/test_practice.cpp
   tests/test_practice_saves.cpp
-<<<<<<< HEAD
   tests/test_button_stick.cpp
-=======
   tests/test_practice_screen.cpp
->>>>>>> origin/main
   tests/test_partner_logic.cpp
   tests/test_recorded_partner.cpp
   tests/test_partner_drive.cpp
