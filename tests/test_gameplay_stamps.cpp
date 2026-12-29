@@ -42,7 +42,7 @@ namespace p2sr::tests {
 				put( m_bytes, name_at, name );
 				put( m_bytes, shooter_at, sdk::INVALID_EHANDLE_INDEX );
 
-				constexpr std::size_t slot = os::linux_build ? 6 : 5;
+				constexpr std::size_t slot  = os::linux_build ? 6 : 5;
 				m_unknown.m_table[ slot ]   = reinterpret_cast< void* >( &note0< slot > );
 				m_unknown.m_results[ slot ] = m_bytes;
 			}
@@ -248,11 +248,11 @@ namespace p2sr::tests {
 				sight = static_cast< RecordedLevel* >( context )->m_sight;
 			}
 
-			const char*                      m_map;
-			std::array< sdk::edict_t, 32 >   m_edicts{ };
-			sdk::CGlobalVars                 m_globals{ };
-			std::uint64_t                    m_frames{ };
-			TempFolder                       m_folder{ "recorded_level" };
+			const char*                    m_map;
+			std::array< sdk::edict_t, 32 > m_edicts{ };
+			sdk::CGlobalVars               m_globals{ };
+			std::uint64_t                  m_frames{ };
+			TempFolder                     m_folder{ "recorded_level" };
 		};
 
 		// every message of the type, a list's items each.
@@ -583,7 +583,7 @@ namespace p2sr::tests {
 		// -- crouch fly --
 
 		bool test_crouch_fly( ) {
-			RecordedLevel       level{ "mp_coop_doors", 2 };
+			RecordedLevel        level{ "mp_coop_doors", 2 };
 			sdk::tractor_beam_t& own     = level.m_beams[ 0 ];
 			sdk::tractor_beam_t& partner = level.m_beams[ 1 ];
 
@@ -656,7 +656,7 @@ namespace p2sr::tests {
 			static_cast< texts_t* >( lines )->push_back( line );
 		}
 
-		bool has_line( const stamp::report_t& report, const char* line ) {
+		bool says( const stamp::report_t& report, const char* line ) {
 			texts_t lines;
 			demos::print_report( report, &add_line, &lines );
 
@@ -672,10 +672,10 @@ namespace p2sr::tests {
 			level.input( "logic_relay", "relay", "Trigger", nullptr, nullptr );
 			level.input( "logic_relay", "relay", "Trigger", nullptr, nullptr );
 
-			return has_line( level.close( ),
-			                 "gameplay: single player, entity inputs seen, portals not seen (the portals' fields weren't "
-			                 "found), crouch fly seen; 2 entity inputs" ) &&
-			       has_line( { }, "gameplay: not recorded" );
+			return says( level.close( ),
+			             "gameplay: single player, entity inputs seen, portals not seen (the portals' fields weren't "
+			             "found), crouch fly seen; 2 entity inputs" ) &&
+			       says( { }, "gameplay: not recorded" );
 		}
 
 		constexpr test_t tests[]{

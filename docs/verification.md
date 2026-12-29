@@ -648,6 +648,8 @@ in coop the host), the one in slot 1, or no player.
   (`moved without a shot`), and so does the input (`0x61`). Coordinates have every digit of the game's own numbers.
 - *Crouch fly* (`0x63`): `active already` and `not active` say how it was as the file started or the player came
   in; `acquired` and `lost` are changes the client saw. `unknown`: there is no player, or it can't be read.
+  It is the glitch in the game's own count of funnels; the setup that a chapter 9 run may start with is another
+  thing and isn't here.
 - *Who finished* (`0x64`) is the player whose touch of the end flags ended the run, so the last one in coop.
   `the client saw the end flags` is the surest. `the game's result message` and `the partner's client said so`
   don't name a player. `worked out from the level's exit` is for the chambers without flags. A guest can have two:

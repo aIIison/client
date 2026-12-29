@@ -19,7 +19,7 @@ namespace p2sr {
 			                    [ class_name ]( const char* name ) { return std::strcmp( name, class_name ) == 0; } );
 		}
 
-		bool is_portal( const sdk::CBaseEntity& entity ) noexcept {
+		bool prop_portal( const sdk::CBaseEntity& entity ) noexcept {
 			const char* const name = sdk::CBaseEntity::fields( ).names_known( ) ? entity.m_iClassname( ) : nullptr;
 			return name && std::strcmp( name, "prop_portal" ) == 0;
 		}
@@ -152,9 +152,8 @@ namespace p2sr {
 		// the parameter: a string as it is, however long, anything else as a map writes it.
 		char number[ 64 ]{ };
 
-		if( takes_commands( input.m_class ) ) {
+		if( takes_commands( input.m_class ) )
 			input.m_kind = parameter_t::left_out;
-		}
 		else if( value.fieldType == sdk::FIELD_STRING ) {
 			input.m_kind      = parameter_t::text;
 			input.m_parameter = text_of( value.iszVal );
@@ -166,7 +165,7 @@ namespace p2sr {
 		}
 
 		// it may open a portal the client doesn't follow yet.
-		if( is_portal( entity ) )
+		if( prop_portal( entity ) )
 			m_search = true;
 
 		m_listener.m_input( m_listener.m_context, input );
@@ -211,7 +210,7 @@ namespace p2sr {
 		for( std::int32_t index = 0; index < globals.maxEntities; ++index ) {
 			sdk::CBaseEntity* const entity = sdk::edict_entity( globals, index );
 
-			if( !entity || !is_portal( *entity ) )
+			if( !entity || !prop_portal( *entity ) )
 				continue;
 
 			// the first portal shows where the fields are.
@@ -248,7 +247,7 @@ namespace p2sr {
 
 	void GameplayWatch::look_at( const sdk::CGlobalVars& globals, portal_t& portal ) {
 		const sdk::CBaseEntity* const entity = sdk::edict_entity( globals, portal.m_seen.m_entity );
-		const bool                    exists = entity == portal.m_entity && is_portal( *entity );
+		const bool                    exists = entity == portal.m_entity && prop_portal( *entity );
 		PortalTracker::look_t         now{ };
 
 		if( exists ) {
@@ -283,9 +282,8 @@ namespace p2sr {
 			started = flight.m_tracker.sample( beam->m_count, beam->m_handle );
 			state   = flight.m_tracker.flying( ) ? crouch_fly_t::on : crouch_fly_t::off;
 		}
-		else {
+		else
 			flight.m_tracker = { };
-		}
 
 		if( !m_listener.m_crouch_fly || !listened( ) ) {
 			flight.m_begins = true;

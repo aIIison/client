@@ -50,9 +50,9 @@ namespace p2sr::demos::stamp {
 		static constexpr std::size_t max_count{ 255 };
 
 		struct input_t {
-			std::uint16_t                 m_after;    // ticks since the first one
+			std::uint16_t                 m_after;     // ticks since the first one
 			std::array< std::uint8_t, 4 > m_texts{ };  // target, class, input and parameter
-			std::uint8_t                  m_flags;    // the parameter's kind, and in the bits from 4 on who set it off
+			std::uint8_t                  m_flags;     // the parameter's kind, and in the bits from 4 on who set it off
 		};
 
 		bool put_text( const char* text, std::uint8_t& index ) noexcept;

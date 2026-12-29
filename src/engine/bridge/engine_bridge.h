@@ -914,16 +914,16 @@ namespace p2sr {
 		std::chrono::steady_clock::time_point m_last_frame{ };
 		float                                 m_frame_time{ };  // the last frame's length, in seconds
 
-		bool             m_server_active{ };  // GameFrame ran since the level loaded
-		bool             m_server_seen{ };    // GameFrame ran since the client connected: the role is host
-		std::uint32_t    m_idle_ticks{ };     // GameFrame's calls that simulated nothing
-		coop_role_t      m_role{ coop_role_t::none };
-		player_state_t   m_server_players[ 2 ]{ };
-		bool             m_alive[ 2 ]{ };
-		GameplayWatch    m_gameplay;
-		bool             m_fields_checked{ };      // check_found_fields ran
-		bool             m_places_players{ };      // SetAbsOrigin and SetAbsVelocity were found
-		bool             m_sets_global_states{ };  // and the functions of the server's global states
+		bool           m_server_active{ };  // GameFrame ran since the level loaded
+		bool           m_server_seen{ };    // GameFrame ran since the client connected: the role is host
+		std::uint32_t  m_idle_ticks{ };     // GameFrame's calls that simulated nothing
+		coop_role_t    m_role{ coop_role_t::none };
+		player_state_t m_server_players[ 2 ]{ };
+		bool           m_alive[ 2 ]{ };
+		GameplayWatch  m_gameplay;
+		bool           m_fields_checked{ };      // check_found_fields ran
+		bool           m_places_players{ };      // SetAbsOrigin and SetAbsVelocity were found
+		bool           m_sets_global_states{ };  // and the functions of the server's global states
 
 		// a floor button's fields weren't found: p2sr_status says so. false.
 		bool floor_buttons_unknown( ) noexcept;

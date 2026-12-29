@@ -58,7 +58,11 @@ namespace p2sr {
 		vector_t      m_position{ };
 	};
 
-	enum class crouch_fly_t : std::uint8_t { unknown, off, on };
+	enum class crouch_fly_t : std::uint8_t {
+		unknown,
+		off,
+		on
+	};
 
 	struct seen_crouch_fly_t {
 		std::int32_t m_tick{ };
@@ -197,13 +201,13 @@ namespace p2sr {
 
 		listener_t m_listener{ };
 
-		std::array< portal_t, max_portals >          m_portals{ };
-		std::array< const sdk::CBaseEntity*, 4 >     m_shots{ };  // this tick's
-		std::size_t                                  m_shot_count{ };
-		std::int32_t                                 m_next_search{ };
-		bool                                         m_search{ true };
-		bool                                         m_begins{ true };  // what the next search finds was there before
-		const char*                                  m_portals_problem{ };
+		std::array< portal_t, max_portals >      m_portals{ };
+		std::array< const sdk::CBaseEntity*, 4 > m_shots{ };  // this tick's
+		std::size_t                              m_shot_count{ };
+		std::int32_t                             m_next_search{ };
+		bool                                     m_search{ true };
+		bool                                     m_begins{ true };  // what the next search finds was there before
+		const char*                              m_portals_problem{ };
 
 		struct flight_t {
 			CrouchFlyTracker m_tracker;
