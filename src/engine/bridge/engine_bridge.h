@@ -257,9 +257,9 @@ namespace p2sr {
 		// with no pose it goes. false when it can't be drawn (p2sr_status says why).
 		bool show_ghost_model( const player_pose_t* pose );
 
-		// it shows the game's own model, as the player's wasn't known.
-		bool ghost_model_default( ) const noexcept {
-			return m_player_model.uses_default( );
+		// what p2sr_status adds about that model; empty when there is nothing to say.
+		const char* ghost_model_note( ) const noexcept {
+			return m_player_model.note( );
 		}
 
 		// fades a player's (0 blue, 1 orange) model and gun out on this client alone, or back in, until the level ends

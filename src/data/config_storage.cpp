@@ -26,6 +26,7 @@ namespace p2sr {
 		    "viewsnaps.saved",         // held_values has them
 		    "feature_cm_timer",        // the two timers are always on
 		    "feature_autosplitter",
+		    "feature_newer_dxvk",  // the client always draws through its own DXVK
 		};
 
 		// legacy lines that no setting claims are written under this heading.

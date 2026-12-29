@@ -27,6 +27,8 @@ namespace p2sr {
 		count,
 	};
 
+	inline constexpr auto player_animation_count = static_cast< std::size_t >( player_animation_t::count );
+
 	struct player_pose_t {
 		vector_t           m_position;  // the feet
 		float              m_yaw;       // where the body faces, in degrees
@@ -65,10 +67,9 @@ namespace p2sr {
 		bool show( const player_pose_t& pose, const sdk::C_BaseAnimating* player, robot_t robot );
 		void hide( );
 
-		// the model shown is the robot's own, not read from a player.
-		bool uses_default( ) const noexcept {
-			return m_entity && m_default;
-		}
+		// what p2sr_status adds about the model: animations it lacks, or that it isn't the player's own. empty when
+		// there is nothing to say.
+		const char* note( ) const noexcept;
 
 	private:
 		// a renderable's method table with the type data in front of it.
@@ -83,14 +84,31 @@ namespace p2sr {
 		static inline Hook< int( sdk::IClientRenderable*, int flags, const void* instance ) > m_DrawModel;
 		static inline Hook< void*( sdk::IClientRenderable* ) >                                m_GetClientModelRenderable;
 
+		// one of the numbers that a model's animations blend by, found when the model is made.
+		struct pose_parameter_t {
+			float* m_value{ };  // in the entity; null for a model without it
+
+			// what the game keeps there for -1 and for 1: 0 to 1 over the model's own range.
+			float m_backward{ };
+			float m_forward{ };
+
+			// from -1 to 1.
+			void set( float value ) const noexcept {
+				if( m_value )
+					*m_value = m_backward + ( value * 0.5f + 0.5f ) * ( m_forward - m_backward );
+			}
+		};
+
 		// the game still has our model: a level change takes them all away.
 		bool        alive( ) const noexcept;
 		const void* model_for( const sdk::C_BaseAnimating* player, robot_t robot );
 
 		// the steps of show( ).
-		bool spawn( const void* model, const vector_t& position, const vector_t& angles );
-		void find_sequences( );
-		void tint( std::uint32_t colour );
+		bool             spawn( const void* model, const vector_t& position, const vector_t& angles );
+		void             find_sequences( );
+		pose_parameter_t find_pose_parameter( const char* name );
+		void             tint( std::uint32_t colour );
+		void             set_alpha( std::uint8_t alpha );
 
 		// gives m_entity our copy of its renderable's method table, or the game's own back. the first is false when it
 		// has another table than the one copied, or our copy can't be changed.
@@ -107,9 +125,13 @@ namespace p2sr {
 		void*           m_table_copy[ renderable_words ]{ };
 
 		sdk::C_LocalTempEntity* m_entity{ };
-		const void*             m_model{ };  // what m_entity shows
-		int                     m_sequences[ static_cast< std::size_t >( player_animation_t::count ) ]{ };
-		bool                    m_default{ };
+		const void*             m_model{ };    // what m_entity shows
+		bool                    m_default{ };  // the robot's own, not read from a player
+
+		int              m_sequences[ player_animation_count ]{ };
+		std::size_t      m_missing{ };  // how many of them the model doesn't have
+		pose_parameter_t m_move_x;
+		pose_parameter_t m_move_y;
 	};
 
 }

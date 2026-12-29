@@ -248,12 +248,9 @@ namespace p2sr {
 			client.run( ).m_fullgame.print_status( output.m_print, output.m_context );
 
 			// the ghost.
-			const bool default_model = client.game( ).m_engine.ghost_model_default( );
-			char       ghost[ 200 ];
-
+			char ghost[ 200 ];
 			client.run( ).m_ghost.status( ghost, sizeof( ghost ) );
-			output.line( "[p2sr]   ghost: %s%s", ghost,
-			             default_model ? "; with the game's own model, the player's isn't known" : "" );
+			output.line( "[p2sr]   ghost: %s%s", ghost, client.game( ).m_engine.ghost_model_note( ) );
 
 			// the route line.
 			char       route[ 240 ]{ "0 shapes: off" };

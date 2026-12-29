@@ -34,6 +34,22 @@ its menu entry's name. All of them change together (`src/os/taskbar_*.cpp`, `scr
 `scripts/install.sh`). The safe mode's shortcut has no such ID, so a pin made in safe mode starts the client normally. At
 its start the client gives an older pin of its own the ID: only one that starts this very client without arguments.
 
+### 2026-12-29 · maintainer · The ghost moves right with every player model
+**Decision:** the ghost has to move like a player also with a modpack's player model, and has to look airborne while it
+is in the air.
+**Means:** it finds its animations by what the game plays them for, not by the names in Valve's models, and a ghost read
+from a demo has the jumps and crouches of the run in it. A model without any of a player's animations gives the plain
+figure instead of a pose with its arms out. [re/ghost.md](re/ghost.md), [#2171](https://github.com/aIIison/client/issues/2171).
+
+### 2026-12-29 · maintainer · The client always draws through its own DXVK
+**Decision:** the switch for the newer DXVK goes. Every player gets the one that comes with the client, and code that is
+there only for the game's older one goes too.
+**Means:** the *Newer DXVK* row, its feature and its setting are gone; a saved setting is dropped without a word, also
+one that was off. The game's own file stays untouched and is used only when the client's can't be loaded, which
+`p2sr_status` reports. Test games and benchmarks draw through the client's as well. On Windows the client no longer keeps
+the graphics device alive when the game quits, which only the old version needed. This replaces the option of 2026-12-01.
+[performance.md](performance.md#the-clients-dxvk), [#2173](https://github.com/aIIison/client/issues/2173).
+
 ### 2026-12-28 · maintainer · The reset before a coop run may write each player's saved progress
 **Decision:** what makes sure that both players start an online full game run with their progress reset may write a
 player's saved coop progress on Steam, for example by each player's own client. A run never starts without a word while one
@@ -3511,11 +3527,11 @@ replaced decision appears only in its current form.
 - Own shortcuts start the client; Steam's entry is untouched; players never add `-vulkan`. [12-02](decisions-archive.md#2026-12-02--maintainer--the-client-starts-from-its-own-shortcut-not-portal-2s-launch-option)
 - Dev builds report `0.0.0-dev.<count>+<hash>`; desktop icons on a dark tile, menu logo bare. [12-07](decisions-archive.md#2026-12-07--maintainer--dev-builds-say-which-commit-they-are) (also 12-02, 12-01)
 - The Vault and Container Ride saves ship, pinned by hash; no custom saves. [12-01](decisions-archive.md#2026-12-01--maintainer--the-approved-run-saves-ship-with-the-client)
-- Newer DXVK loads from the client folder, pinned and fetched by script. [12-01](decisions-archive.md#2026-12-01--maintainer--p2boosts-dxvk-is-an-option-loaded-from-the-client-folder)
+- The game always draws through the client's DXVK, loaded from the client folder, pinned and fetched by script; no switch. [12-29](#2026-12-29--maintainer--the-client-always-draws-through-its-own-dxvk) (also [12-01](decisions-archive.md#2026-12-01--maintainer--p2boosts-dxvk-is-an-option-loaded-from-the-client-folder))
 
 ### Run mode and legality
 - Run mode allows exactly what the speedrun rules allow; each feature has a measured verdict, and a fix that would be practice-only is removed. [12-03](decisions-archive.md#2026-12-03--maintainer--every-feature-is-checked-against-the-speedrun-rules-with-measurements) (also 12-01)
-- All performance rows, Newer DXVK, no weapon sway, Prevent EHM, no gun shadow, Render scale and Intensity are allowed; modpacks too since 2026-12-19, the loader only, each pack still checked. [12-08](decisions-archive.md#2026-12-08--maintainer--render-scale-and-intensity-count-as-verified) (also 12-03, 12-04, 12-05)
+- All performance rows, the client's DXVK, no weapon sway, Prevent EHM, no gun shadow, Render scale and Intensity are allowed; modpacks too since 2026-12-19, the loader only, each pack still checked. [12-08](decisions-archive.md#2026-12-08--maintainer--render-scale-and-intensity-count-as-verified) (also 12-03, 12-04, 12-05)
 - The client as a whole isn't approved for submissions; unapproved fixes never stop a run counting. [12-03](decisions-archive.md#2026-12-03--maintainer--the-performance-fixes-are-allowed-in-runs) (also 12-01)
 - Only attempts legal throughout count and get saved or submitted; test runs never do. [12-01](decisions-archive.md#2026-12-01--maintainer--a-finished-chamber-ends-like-the-stock-game-and-only-legal-runs-count)
 - The badge reads cheats, timescale and plugins; the client starts in Run mode; cheats at any point keep the run not legal. [12-08](decisions-archive.md#2026-12-08--maintainer--a-run-that-had-cheats-on-stays-not-legal) (also 11-28)
@@ -3527,7 +3543,7 @@ replaced decision appears only in its current form.
 - Fixes that only correct the game have no Settings row, except the Steam logon fix and the frame time uncap ([12-11](#2026-12-11--maintainer--the-speedrun-moderators-settings-requests-are-done)); the coop stats popup needs no verification. [12-01](decisions-archive.md#2026-12-01--maintainer--settings-switch-categories-in-place-number-fields-take-typing-placement-stays-in-the-hud-editor) (also 12-03)
 
 ### Performance and loading
-- Performance fixes and Newer DXVK stay on by default. [12-02](decisions-archive.md#2026-12-02--maintainer--performance-fixes-and-newer-dxvk-stay-on-by-default)
+- Performance fixes stay on by default. [12-02](decisions-archive.md#2026-12-02--maintainer--performance-fixes-and-newer-dxvk-stay-on-by-default)
 - Loads run uncapped; no frame time floor above 1000 fps; "Don't sleep when unfocused" row. [12-01](decisions-archive.md#2026-12-01--maintainer--loads-run-uncapped) (also 12-02)
 - The client's own loading screen, on the game's one device. [12-01](decisions-archive.md#2026-12-01--maintainer--the-loading-screen-doesnt-wait-for-the-game-thread) (also 11-30)
 - Lean mounts are dropped. [12-01](decisions-archive.md#2026-12-01--maintainer--lean-mounts-are-dropped)

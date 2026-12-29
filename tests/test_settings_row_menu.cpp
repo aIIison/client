@@ -350,7 +350,6 @@ namespace p2sr::tests {
 			passed = passed && model.offers( rate ) == ( row_offer::places | row_offer::value_bind ) &&
 			         model.offers( plain ) == ( row_offer::places | row_offer::toggle_bind | row_offer::hold_binds ) &&
 			         model.toggle( plain ) && config.toggle( plain ) &&
-			         model.offers( config.find( "feature_newer_dxvk" ) ) == 0 &&
 			         model.offers( config.find( FeatureSettings::places_setting ) ) == 0;
 
 			// the row shows its first place, then how many more.
@@ -1119,12 +1118,12 @@ namespace p2sr::tests {
 			source.m_context = &rows;
 			screen.set_row_menu( member_callback< &FeatureSettings::row_menu >, &rows, source );
 			const auto ghost = config.find( "feature_pb_ghost" );
-			const auto dxvk  = config.find( "feature_newer_dxvk" );
+			const auto plain = config.find( FeatureSettings::places_setting );
 
 			// a left press opens nothing, nor does a row without a menu; a right press opens it.
 			screen.press_row( ghost, 0 );
 			passed = passed && !screen.menu( ).showing( );
-			screen.press_row( dxvk, 1 );
+			screen.press_row( plain, 1 );
 			passed = passed && !screen.menu( ).showing( );
 			screen.press_row( ghost, 1 );
 			passed = passed && screen.menu( ).showing( ) && screen.menu( ).owner( ) == static_cast< std::int32_t >( ghost ) &&

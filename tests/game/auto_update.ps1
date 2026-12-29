@@ -154,6 +154,7 @@ try {
         Script = (Join-Path $PSScriptRoot 'auto_update.cfg'); DataFolder = $run; Installed = $true; Build = $Build
     }
     if ($Game) { $arguments.Game = $Game }
+    if ($Film) { $arguments.Composited = $true }
     $logs = Join-Path $data 'logs'
 
     if (-not $Film) {

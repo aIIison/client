@@ -195,7 +195,7 @@ if ($source -ne $target) {
         if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination (Join-Path $target $name) -Force }
     }
     # the UI documents, styles and fonts, the base trigger sets and
-    # viewsnap routes, the first-party mods (the LiveSplit bridge, #174), the newer
+    # viewsnap routes, the first-party mods (the LiveSplit bridge, #174), the
     # DXVK (#383), the approved run saves (#398) and the startup film sit next to the core; each
     # replaces the one an older install left. On Linux mods/, triggers/ and
     # viewsnaps/ may hold the player's own files (the client folder is the
