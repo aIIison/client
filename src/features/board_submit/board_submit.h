@@ -84,10 +84,6 @@ namespace p2sr::board_submit {
 		// after the leaderboard, whose worker may still be at something of ours.
 		void remove( );
 
-		bool installed( ) const noexcept {
-			return m_installed;
-		}
-
 		// -- the account and its row (board_link.cpp) --
 
 		link_state_t state( ) const noexcept {

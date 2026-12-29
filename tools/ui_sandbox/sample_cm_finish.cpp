@@ -353,7 +353,7 @@ namespace p2sr::sandbox {
 
 		// submitted: once the client submits runs, this comes a few seconds later.
 		if( state == "submitted" )
-			m_screen.set_submit_line( "Submitted to the boards" );
+			m_screen.set_submit_line( "Submitted to portal2.sr" );
 
 		return true;
 	}

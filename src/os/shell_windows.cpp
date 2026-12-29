@@ -120,6 +120,7 @@ namespace p2sr::os {
 
 		return !out.empty( );
 	}
+
 	std::string downloads_folder( ) {
 		PWSTR       path{ };
 		std::string folder;

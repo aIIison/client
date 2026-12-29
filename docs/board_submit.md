@@ -61,8 +61,8 @@ The row "Boards account" in Settings, Demos & boards (`submit_rows.cpp` has its 
   that press only.
 
 A key is 16 to 128 letters and digits. `validate-user` says whose it is: linked, the row shows the player's name when it
-is the account the client knows, else the key's last four characters. A key the boards refuse is forgotten. When they
-don't answer, the key is kept and checked at the next start or with **Check again**. **Unlink** forgets it at once.
+is the account the client knows, else the key's last four characters. A key the boards refuse (400 or 401) is forgotten. When they
+don't answer, or something in front of them does, the key is kept and checked at the next start or with **Check again**. **Unlink** forgets it at once.
 
 **The key stays secret.** It is in `<user data>/board_account.json` and in no other file of ours, owner-only on Linux. It goes
 only to the board it was made for, over https, and only to portal2.sr. It is in no log, status, toast or settings file, so

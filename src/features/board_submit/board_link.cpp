@@ -134,7 +134,7 @@ namespace p2sr::board_submit {
 					run.m_note  = "the account was unlinked";
 
 					if( run.m_id == m_finish_id )
-						copy_text( m_finish_line, "Not submitted: the account was unlinked" );
+						copy_text( m_finish_line, "Not submitted to portal2.sr: the account was unlinked" );
 				}
 			}
 		}

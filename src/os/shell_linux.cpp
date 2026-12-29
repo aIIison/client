@@ -124,6 +124,7 @@ namespace p2sr::os {
 
 		return !out.empty( );
 	}
+
 	std::string downloads_folder( ) {
 		const char* home   = std::getenv( "HOME" );
 		const char* config = std::getenv( "XDG_CONFIG_HOME" );
@@ -134,6 +135,7 @@ namespace p2sr::os {
 		constexpr std::string_view name{ "XDG_DOWNLOAD_DIR=\"" };
 		constexpr std::string_view home_name{ "$HOME" };
 
+		// it is with the player's other configs.
 		const std::string configs = config && config[ 0 ] == '/' ? config : std::string{ home } + "/.config";
 		std::ifstream     list{ configs + "/user-dirs.dirs" };
 
@@ -141,6 +143,7 @@ namespace p2sr::os {
 			if( line.compare( 0, name.size( ), name ) != 0 )
 				continue;
 
+			// up to the closing quote, from the player's home.
 			std::string folder = line.substr( name.size( ) );
 			folder.erase( std::min( folder.find( '"' ), folder.size( ) ) );
 			if( folder.compare( 0, home_name.size( ), home_name ) == 0 )

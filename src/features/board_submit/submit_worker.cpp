@@ -63,11 +63,9 @@ namespace p2sr::board_submit {
 				self.write_queue_file( );
 		}
 
-		// the client closes: the queue's last changes still reach the disk.
-		if( cancel ) {
-			self.write_queue_file( );
+		// the client closes: remove( ) writes what is left.
+		if( cancel )
 			self.m_working = false;
-		}
 	}
 
 	// the next pass, with a copy of what it needs. false when there is nothing to do, and the worker is done with us.
@@ -171,8 +169,10 @@ namespace p2sr::board_submit {
 	BoardSubmit::message_t BoardSubmit::check_key( const job_t& job, const std::atomic_bool& cancel ) const {
 		message_t message{ news_t::key_checked, job.m_account, link_state_t::unreached };
 
+		// the boards say 400 to a key they don't know. any other error may come from something in front of them, and
+		// costs nobody a key that is shown only once.
 		const answer_t answer = post( job, "validate-user", { }, cancel );
-		if( answer.m_outcome == outcome_t::refused )
+		if( answer.m_code == 400 || answer.m_code == 401 )
 			message.m_state = link_state_t::refused;
 
 		// an answer without a player isn't the boards'.
@@ -225,7 +225,12 @@ namespace p2sr::board_submit {
 		if( answer.m_outcome == outcome_t::refused ) {
 			message_t checked = check_key( job, cancel );
 
-			if( checked.m_state != link_state_t::refused ) {
+			if( checked.m_state == link_state_t::unreached ) {
+				try_again( run, "the boards don't answer" );
+				return false;
+			}
+
+			if( checked.m_state == link_state_t::linked ) {
 				run.m_state = run_state_t::rejected;
 				run.m_note  = "http " + std::to_string( answer.m_code );
 				return false;
