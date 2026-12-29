@@ -1,6 +1,5 @@
 #include "hold_fov.h"
 
-#include "client/split_screen.h"
 #include "fixes.h"
 #include "opcodes.h"
 #include "pattern.h"
@@ -13,22 +12,6 @@
 namespace p2sr {
 
 	namespace {
-		// Windows. the two copies test for the second ref's first use in different ways, so only the end they share is
-		// matched, which is there for every cvar.
-		constexpr cvar_write_t windows_fov{
-		    "cl_fov", "F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 [1: ? ? ? ?] B9 [2: ? ? ? ?] E8",
-		    "8B 0D [1: ? ? ? ?] 8B 11 F3 0F 10 45 F8 8B 42 08 83 C4 14 F3 0F 11 04 24 [2: FF D0]", 0x400 };
-		constexpr cvar_write_t windows_viewmodel_fov{
-		    "cl_viewmodelfov", "68 [1: ? ? ? ?] B9 [2: ? ? ? ?] E8",
-		    "8B 0D [1: ? ? ? ?] 8B 11 F3 0F 10 45 F4 8B 42 08 51 F3 0F 11 04 24 [2: FF D0]", 0x400 };
-
-		// Linux.
-		constexpr const char*  linux_cvar_ref{ "83 EC 08 68 [1: ? ? ? ?] 68 [2: ? ? ? ?] E8" };
-		constexpr cvar_write_t linux_fov{
-		    "cl_fov", linux_cvar_ref, "A1 [1: ? ? ? ?] 83 C4 18 8B 10 FF 75 BC 50 [2: FF 52 04]", 0x500 };
-		constexpr cvar_write_t linux_viewmodel_fov{ "cl_viewmodelfov", linux_cvar_ref,
-		                                            "A1 [1: ? ? ? ?] 59 5B 8B 10 FF 75 C0 50 [2: FF 52 04]", 0x500 };
-
 		// the one match of signature in [start, start + length), or null for none or more than one.
 		Address find_once( Address start, std::size_t length, const std::string& signature ) {
 			const pattern::bytes_t bytes = pattern::parse( signature );
@@ -61,7 +44,7 @@ namespace p2sr {
 		}
 
 		// where the copy builds the ConVarRef for the write's cvar, or null for nowhere or more than once.
-		Address find_construction( Address function, Address image_begin, Address image_end, const cvar_write_t& write,
+		Address find_construction( Address function, Address image_begin, Address image_end, const sdk::cvar_write_t& write,
 		                           const marked_signature_t& cvar_ref ) {
 			const pattern::bytes_t bytes  = pattern::parse( cvar_ref.m_bytes );
 			const std::size_t      length = write.m_search_length;
@@ -87,11 +70,11 @@ namespace p2sr {
 		}
 	}
 
-	cvar_write_t held_write( held_cvar_t cvar, bool linux_client ) noexcept {
+	const sdk::cvar_write_t& held_write( held_cvar_t cvar, bool linux_client ) noexcept {
 		if( cvar == held_cvar_t::viewmodel_fov )
-			return linux_client ? linux_viewmodel_fov : windows_viewmodel_fov;
+			return linux_client ? sdk::linux_viewmodel_fov_write : sdk::windows_viewmodel_fov_write;
 
-		return linux_client ? linux_fov : windows_fov;
+		return linux_client ? sdk::linux_fov_write : sdk::windows_fov_write;
 	}
 
 	std::vector< std::uint8_t > skipped_call( bool linux_client ) {
@@ -102,7 +85,7 @@ namespace p2sr {
 		return { x86::pop_eax, x86::nop };
 	}
 
-	bool cvar_write_patch( const cvar_write_t& write, const std::vector< std::uint8_t >& skip,
+	bool cvar_write_patch( const sdk::cvar_write_t& write, const std::vector< std::uint8_t >& skip,
 	                       std::vector< std::uint8_t >& original ) {
 		// all of the call has to go.
 		const marked_bytes_t call = parse_marks( write.m_write ).m_numbered[ 1 ];
@@ -110,7 +93,7 @@ namespace p2sr {
 	}
 
 	Address cvar_write_call( Address function, Address image_begin, Address image_end,
-	                         const cvar_write_t& write ) noexcept {
+	                         const sdk::cvar_write_t& write ) noexcept {
 		// the copy has to lie in the module.
 		if( !function || !inside( function.as< std::uintptr_t >( ), write.m_search_length, image_begin, image_end ) )
 			return { };
@@ -150,8 +133,8 @@ namespace p2sr {
 		remove( );
 
 		// the bytes to skip, the same in every copy.
-		const cvar_write_t write = held_write( cvar );
-		m_skip                   = skipped_call( );
+		const sdk::cvar_write_t& write = held_write( cvar );
+		m_skip                         = skipped_call( );
 		if( !cvar_write_patch( write, m_skip, m_original ) )
 			return false;
 

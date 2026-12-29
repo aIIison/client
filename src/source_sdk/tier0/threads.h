@@ -20,6 +20,9 @@ namespace p2sr::sdk {
 	// what a thread sets for the ones that wait for it. GCC's build wakes one of them with each Set.
 	class CThreadEvent {
 	public:
+		// its constructor.
+		static inline ExportedMethod< void( void* memory, bool manual_reset ) > construct{ tier0, nullptr, "_ZN12CThreadEventC1Eb" };
+
 		static inline ExportedMethod< bool( CThreadEvent* event ) > Set{ tier0, nullptr, "_ZN12CThreadEvent3SetEv" };
 		static inline ExportedMethod< bool( CThreadEvent* event ) > Reset{ tier0, nullptr, "_ZN12CThreadEvent5ResetEv" };
 	};
@@ -35,6 +38,8 @@ namespace p2sr::sdk {
 		static inline ExportedMethod< void( CThreadMutex* mutex ) > Lock{ mutex_functions, "?Lock@CThreadMutex@@QAEXXZ", "pthread_mutex_lock" };
 		static inline ExportedMethod< void( CThreadMutex* mutex ) > Unlock{ mutex_functions, "?Unlock@CThreadMutex@@QAEXXZ", "pthread_mutex_unlock" };
 	};
+
+	inline Export< bool( ) > ThreadInMainThread{ tier0, "ThreadInMainThread" };
 
 	// the systems' own modules: each is empty on the other one.
 	inline Module kernel32( ) {

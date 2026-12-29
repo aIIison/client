@@ -1,5 +1,8 @@
 #pragma once
 
+#include "game_modules.h"
+#include "signature.h"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -157,5 +160,14 @@ namespace p2sr::sdk {
 	static_assert( sizeof( ConCommandBase ) == 24, "Portal 2 ConCommandBase ABI changed" );
 	static_assert( sizeof( ConCommand ) == 36, "Portal 2 ConCommand ABI changed" );
 	static_assert( sizeof( ConVar ) == 52, "Portal 2 ConVar ABI changed" );
+
+	// -- the help texts --
+
+	// the format of ConVar_PrintDescription, "%-80s - %.80s\n". two modules have that function: the engine for help and for
+	// a variable typed without a value, and vstdlib for find. 1 is the part for the help text (docs/re/console.md).
+	inline constexpr Signature help_formats[]{
+	    { engine, "25 2D 38 30 73 20 2D 20 [1: 25 2E 38 30 73 0A 00]" },
+	    { vstdlib, "25 2D 38 30 73 20 2D 20 [1: 25 2E 38 30 73 0A 00]" },
+	};
 
 }

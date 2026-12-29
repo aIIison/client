@@ -1,6 +1,8 @@
 #pragma once
 
+#include "class_vmt.h"
 #include "exported.h"
+#include "function.h"
 #include "game_modules.h"
 #include "interface.h"
 #include "linux_build.h"
@@ -16,7 +18,7 @@
 namespace p2sr::sdk {
 
 	// a job, as CMaterialSystem::EndFrame makes and waits for one. MSVC and GCC lay it out differently, and only GCC's
-	// build does it with the fields themselves (docs/re/fixes.md, "The layout").
+	// build does it with the fields themselves (docs/re/fixes.md, "What EndFrame uses").
 	class CJob final : public Interface {
 	public:
 		// a CFunctorJob, the kind EndFrame makes.
@@ -37,7 +39,7 @@ namespace p2sr::sdk {
 			field< std::uint8_t >( 0x1c ) |= JF_QUEUE;
 		}
 
-		// GCC's build: whether it has still to finish.
+		// whether it has still to finish.
 		bool waiting( ) noexcept {
 			const std::int32_t status = field< std::int32_t >( 0x0c );
 
@@ -55,10 +57,10 @@ namespace p2sr::sdk {
 			field< std::uint32_t >( 0x20 ) = 0xffffffff;
 		}
 
-		// GCC's build: and after it.
-		void set_functor( void* vtable, void* secondary_vtable, void* functor ) noexcept {
-			field< void* >( 0 )               = vtable;
-			field< void* >( sizeof( void* ) ) = secondary_vtable;
+		// GCC's build: and after it. its second VMT comes after the eight functions of the first and two more words.
+		void set_functor( void** functor_job_vmt, void* functor ) noexcept {
+			field< void* >( 0 )               = functor_job_vmt;
+			field< void* >( sizeof( void* ) ) = functor_job_vmt + 10;
 			field< void* >( 0x7c )            = functor;
 			field< bool >( 0x80 )             = false;
 		}
@@ -72,6 +74,19 @@ namespace p2sr::sdk {
 		static constexpr std::int32_t JOB_STATUS_UNSERVICED{ 4 };
 	};
 	static_assert( sizeof( CJob ) == 1, "nothing may stand before a Virtual" );
+
+	// a job that runs a functor.
+	class CFunctorJob {
+	public:
+		// its constructor, which GCC has inside EndFrame.
+		static inline Method< CJob*( void* memory, void* functor, const char* description ) > construct{
+		    material_system,
+		    "55 8B EC 53 56 8B F1 B9",
+		    nullptr,
+		};
+
+		static inline VMT< CJob > vmt{ material_system, "CFunctorJob" };
+	};
 
 	// a yes, a no, or as the other side likes (basetypes.h).
 	enum ThreeState_t : int {
@@ -108,7 +123,7 @@ namespace p2sr::sdk {
 			Virtual< int( ), 9 >  SuspendExecution;
 			Virtual< int( ), 10 > ResumeExecution;
 
-			Virtual< int( CJob** jobs, int count, bool wait_all, std::uint32_t timeout ), 12 > YieldWait;
+			Virtual< int( CJob** jobs, int count, bool wait_all, std::uint32_t timeout ), 11, 12 > YieldWait;
 
 			Virtual< void( CJob* job ), 14 > AddJob;
 		};

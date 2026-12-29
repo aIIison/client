@@ -68,11 +68,16 @@ namespace p2sr::pattern {
 			return expected.m_wildcard || value == expected.m_value;
 		};
 
-		auto*       begin = start.as< std::uint8_t* >( );
-		auto*       end   = begin + length;
-		auto* const found = std::search( begin, end, signature.begin( ), signature.end( ), fits );
+		// wildcards at the start fit everywhere, so the search is for what comes after them.
+		std::size_t open{ };
+		while( open < signature.size( ) && signature[ open ].m_wildcard )
+			++open;
 
-		return found == end ? Address{ } : Address{ found };
+		auto*       begin = start.as< std::uint8_t* >( ) + open;
+		auto*       end   = start.as< std::uint8_t* >( ) + length;
+		auto* const found = std::search( begin, end, signature.begin( ) + open, signature.end( ), fits );
+
+		return found == end ? Address{ } : Address{ found - open };
 	}
 
 	// the one place in an image the signature fits; null for none, and for more than one, so a weak signature can

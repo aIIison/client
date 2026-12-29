@@ -35,7 +35,8 @@ because of `core/client.h` goes too.
 **Decision:** signatures, offsets into the game's code and the types of its functions stand only in `src/source_sdk/`. The
 code outside calls the game's functions by their names there and keeps no pointers to them.
 **Means:** [#2242](https://github.com/aIIison/client/issues/2242). One class template calls every kind of declared function,
-and the exported ones can be called directly too. The offsets into `CMaterialSystem::EndFrame` are declarations now.
+and the exported ones can be called directly too. The offsets into `CMaterialSystem::EndFrame` are declarations now, so
+the byte in front of each is no longer compared either.
 `scripts/check_style.py` finds what stands elsewhere; docs/style.md, "The game's functions in one place", has the rule and
 its one exception, a struct that a test fills.
 

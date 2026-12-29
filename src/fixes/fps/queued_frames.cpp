@@ -75,7 +75,7 @@ namespace p2sr {
 
 	void QueuedFrames::remove( ) {
 		// back to the engine's two contexts first, while its functions are still there.
-		if( m_active && m_in_main_thread( ) )
+		if( m_active && sdk::ThreadInMainThread( ) )
 			drain( m_materials );
 
 		m_BeginFrame.remove( );
@@ -115,8 +115,9 @@ namespace p2sr {
 		if( !get< Multicore >( ).held( ) )
 			return;
 
-		if( m_job_pool && m_materials )
-			m_job_pool( m_materials );
+		// Windows has no such worker, and the call does nothing there.
+		if( m_materials )
+			sdk::CMaterialSystem::job_pool( m_materials );
 
 		release_context( );
 	}
@@ -194,7 +195,7 @@ namespace p2sr {
 		const bool    running = ring && ring->m_active && materials == ring->m_materials;
 
 		// so wait for every job and replay that frame first, in order.
-		if( running && ring->m_in_main_thread( ) )
+		if( running && sdk::ThreadInMainThread( ) )
 			ring->drain( materials );
 
 		m_ForceSingleThreaded.original( materials );
@@ -205,17 +206,17 @@ namespace p2sr {
 	// EndFrame's own decision: queued threaded mode now and after this frame, no profiler scope to balance, and a frame
 	// the engine would process at all.
 	bool QueuedFrames::fast_path_allowed( sdk::CMaterialSystem* materials ) const noexcept {
-		if( m_depth.load( std::memory_order_relaxed ) < 2 || !m_in_main_thread( ) || materials->thread_mode( ) != 2 )
+		if( m_depth.load( std::memory_order_relaxed ) < 2 || !sdk::ThreadInMainThread( ) || materials->thread_mode( ) != 2 )
 			return false;
 
 		if( !materials->can_end_frame( ) )
 			return false;
 
-		if( m_vprof_enabled && *m_vprof_enabled != 0 )
+		if( m_profiler->IsEnabled( ) )
 			return false;
 
 		// the mode the next frame asks for.
-		int desired = ( *m_queue_mode_cvar )->m_nValue;
+		int desired = m_queue_mode->m_nValue;
 		if( desired < 0 )
 			desired = materials->default_thread_mode( );
 
@@ -267,15 +268,17 @@ namespace p2sr {
 		// the newest job is the one this frame's job must follow.
 		sdk::CJob* const newest = newest_job( );
 
-		// flip. MSVC's EndFrame brackets each frame's calls with marker functors; GCC's has none.
+		// flip. only MSVC's EndFrame has two calls of the shader API around each frame's.
 		sdk::CShaderAPI* shader_api = *m_shader_api;
-		if( m_queue_functor )
-			m_queue_functor( recording->own_call_queue( ), shader_api, m_end_marker );
+		if( !os::linux_build )
+			sdk::CMatCallQueue::QueueCall( recording->own_call_queue( ), shader_api,
+			                               ( &shader_api->end_frame_calls ).function( ).as< void* >( ) );
 
-		m_begin_queue( m_contexts[ next ], recording );
+		sdk::CMatQueuedRenderContext::BeginQueue( m_contexts[ next ], recording );
 
-		if( m_queue_functor )
-			m_queue_functor( m_contexts[ next ]->own_call_queue( ), shader_api, m_begin_marker );
+		if( !os::linux_build )
+			sdk::CMatCallQueue::QueueCall( m_contexts[ next ]->own_call_queue( ), shader_api,
+			                               ( &shader_api->begin_frame_calls ).function( ).as< void* >( ) );
 
 		set_recording_context( m_contexts[ next ] );
 
@@ -365,9 +368,9 @@ namespace p2sr {
 			const int                     index  = materials->current_context_index( ) & 1;
 			sdk::CMatQueuedRenderContext* engine = m_contexts[ static_cast< std::size_t >( index ) ];
 
-			m_begin_queue( engine, m_private );
+			sdk::CMatQueuedRenderContext::BeginQueue( engine, m_private );
 			set_recording_context( materials->hardware_context( ) );
-			m_end_queue( m_private, true );
+			sdk::CMatQueuedRenderContext::EndQueue( m_private, true );
 			set_recording_context( engine );
 			materials->current_context_index( ) = index;
 		}
@@ -429,15 +432,15 @@ namespace p2sr {
 
 	// -- the contexts --
 
-	void* QueuedFrames::tls_context( ) const noexcept {
-		if( m_tls_get_addr )
-			return *m_tls_get_addr( m_tls_index_entry );
+	void* QueuedFrames::thread_context( ) const noexcept {
+		if( os::linux_build )
+			return *sdk::tls_get_addr( m_context_index.as< void* >( ) );
 
-		return m_tls_get_value( m_tls_index );
+		return sdk::TlsGetValue( *m_context_index.as< const std::uint32_t* >( ) );
 	}
 
 	sdk::CMatQueuedRenderContext* QueuedFrames::recording_context( ) const noexcept {
-		const void* current = tls_context( );
+		const void* current = thread_context( );
 
 		for( sdk::CMatQueuedRenderContext* context : m_contexts )
 			if( context && context == current )
@@ -447,10 +450,10 @@ namespace p2sr {
 	}
 
 	void QueuedFrames::set_recording_context( void* context ) noexcept {
-		if( m_tls_get_addr )
-			*m_tls_get_addr( m_tls_index_entry ) = context;
+		if( os::linux_build )
+			*sdk::tls_get_addr( m_context_index.as< void* >( ) ) = context;
 		else
-			m_tls_set_value( m_tls_index, context );
+			sdk::TlsSetValue( *m_context_index.as< const std::uint32_t* >( ), context );
 	}
 
 	bool QueuedFrames::make_context( sdk::CMaterialSystem* materials ) {
@@ -480,7 +483,7 @@ namespace p2sr {
 
 		std::memset( memory, 0, size );
 		sdk::CMatQueuedRenderContext::construct( memory );
-		m_context_init( memory, materials, materials->hardware_context( ) );
+		sdk::CMatQueuedRenderContext::Init( memory, materials, materials->hardware_context( ) );
 
 		return static_cast< sdk::CMatQueuedRenderContext* >( memory );
 	}
@@ -489,16 +492,15 @@ namespace p2sr {
 		if( !m_private || m_active )
 			return;
 
-		if( m_context_shutdown )
-			m_context_shutdown( m_private );
+		sdk::CMatQueuedRenderContext::Shutdown( m_private );
 
 		// what its destructor would let go and Shutdown doesn't: the call queue's 8 MB reservation. a savestate
 		// releases the context each time, and the leak ran a 32-bit game out of memory.
 		sdk::CMemoryStack::Term( m_private->call_stack( ) );
 
-		// CreateRenderContext took it from the engine's allocator.
-		if( m_mem_alloc )
-			( *m_mem_alloc )->Free( m_private );
+		// CreateRenderContext took it from the engine's allocator, construct_context( ) from ours.
+		if( os::linux_build )
+			( *m_allocator )->Free( m_private );
 		else
 			::operator delete( m_private, context_alignment );
 
@@ -536,13 +538,13 @@ namespace p2sr {
 	void QueuedFrames::execute_job( sdk::CMatQueuedRenderContext* context, sdk::CJob* previous_job ) {
 		// the frame before this one has to be done first.
 		if( previous_job ) {
-			if( !job_finished( previous_job ) )
+			if( previous_job->waiting( ) )
 				wait_job_event( previous_job );
 
 			previous_job->Release( );
 		}
 
-		m_thread_execute( m_materials, context );
+		sdk::CMaterialSystem::ThreadExecute( m_materials, context );
 	}
 
 	// a job around our functor, exactly as EndFrame builds its own.
@@ -566,14 +568,14 @@ namespace p2sr {
 	}
 
 	sdk::CJob* QueuedFrames::build_job( void* functor ) noexcept {
-		void* memory = m_allocate( sdk::CJob::size );
+		void* memory = ( *m_allocator )->Alloc( sdk::CJob::size );
 		if( !memory )
 			return nullptr;
 
 		// MSVC's EndFrame calls CFunctorJob's constructor and may mark the job for the queue.
-		if( m_job_construct ) {
-			sdk::CJob* job = m_job_construct( memory, functor, nullptr );
-			if( *m_priority_cvar && ( *m_priority_cvar )->m_nValue != 0 )
+		if( !os::linux_build ) {
+			sdk::CJob* job = sdk::CFunctorJob::construct( memory, functor, nullptr );
+			if( m_queue_priority && m_queue_priority->m_nValue != 0 )
 				job->set_queue_flag( );
 
 			return job;
@@ -584,8 +586,8 @@ namespace p2sr {
 
 		auto* job = static_cast< sdk::CJob* >( memory );
 		job->set_first_fields( );
-		m_event_construct( job->m_CompleteEvent( ), true );
-		job->set_functor( m_job_vtable, m_job_vtable_secondary, functor );
+		sdk::CThreadEvent::construct( job->m_CompleteEvent( ), true );
+		job->set_functor( m_job_vmt, functor );
 
 		return job;
 	}
@@ -593,12 +595,8 @@ namespace p2sr {
 	// a job goes to the thread pool EndFrame uses: g_pThreadPool on MSVC, the material system's own one-thread pool on
 	// GCC.
 	void QueuedFrames::add_job( sdk::CMaterialSystem* materials, sdk::CJob* job ) {
-		sdk::IThreadPool* pool = m_job_pool ? m_job_pool( materials ) : *m_thread_pool;
+		sdk::IThreadPool* pool = os::linux_build ? sdk::CMaterialSystem::job_pool( materials ) : *m_thread_pool;
 		pool->AddJob( job );
-	}
-
-	bool QueuedFrames::job_finished( sdk::CJob* job ) const noexcept {
-		return m_job_finished ? m_job_finished( job ) : !job->waiting( );
 	}
 
 	void QueuedFrames::finish_job( std::size_t index ) {
@@ -609,16 +607,9 @@ namespace p2sr {
 
 	// the main thread's wait, as EndFrame's.
 	void QueuedFrames::wait_job( sdk::CJob* job ) const {
-		if( job_finished( job ) )
+		if( !job->waiting( ) )
 			return;
 
-		// MSVC's calls the job's own WaitForFinish.
-		if( m_job_wait ) {
-			m_job_wait( job, sdk::TT_INFINITE );
-			return;
-		}
-
-		// GCC's calls g_pThreadPool's YieldWait.
 		sdk::IThreadPool* pool = *m_thread_pool;
 		if( !pool ) {
 			wait_job_event( job );
@@ -627,7 +618,7 @@ namespace p2sr {
 
 		pool->YieldWait( &job, 1, true, sdk::TT_INFINITE );
 
-		while( !job_finished( job ) )
+		while( job->waiting( ) )
 			std::this_thread::yield( );
 	}
 
@@ -636,12 +627,12 @@ namespace p2sr {
 	void QueuedFrames::wait_job_event( sdk::CJob* job ) const {
 		void* event = job->m_CompleteEvent( );
 
-		if( m_event_wait )
-			m_event_wait( event, sdk::TT_INFINITE );
+		if( os::linux_build )
+			sdk::CThreadSyncObject::Wait( event, sdk::TT_INFINITE );
 		else if( void* handle = *static_cast< void** >( event ) )
-			m_wait_for_object( handle, sdk::TT_INFINITE );
+			sdk::WaitForSingleObject( handle, sdk::TT_INFINITE );
 
-		while( !job_finished( job ) )
+		while( job->waiting( ) )
 			std::this_thread::yield( );
 	}
 

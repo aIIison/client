@@ -48,11 +48,9 @@ signature they belong to matched, so a Linux build never reads them.
   layouts, `static_assert`ed (`m_elements` at 0x30, `m_flush_count` at 0x4c).
   The flush algorithm over them is unit-tested against a transcription of the
   public tier1 list behavior (`tests/test_fps_fixes.cpp`).
-- `source_sdk/materialsystem/queued_contexts.h` and `end_frame.h`, `vstdlib/job_thread.h` and
+- `source_sdk/materialsystem/queued_contexts.h`, `vstdlib/job_thread.h` and
   `tier1/memory_stack.h`: CMaterialSystem fields around the queued-context ring, CJob and
-  CMemoryStack layouts, internal vtable slots and the operand positions inside EndFrame. Each
-  operand is checked against the opcode byte before it at install. Status: unverified in the client
-  (p2boost).
+  CMemoryStack layouts and internal vtable slots. Status: unverified in the client (p2boost).
 - `xinput_device_not_connected` (`1167`, `fixes/fps/xinput_throttle.h`):
   ERROR_DEVICE_NOT_CONNECTED, a public Windows value.
 
@@ -968,9 +966,9 @@ the next frame.
 
 ### CMaterialSystem::EndFrame
 
-- **Declared in:** `src/source_sdk/materialsystem/queued_contexts.h`; what its code names: `src/source_sdk/materialsystem/end_frame.h`.
+- **Declared in:** `src/source_sdk/materialsystem/queued_contexts.h`.
 - **Module:** `bin/materialsystem.dll`; Linux: `bin/linux32/materialsystem.so` `0x4bba0`.
-- **Function:** CMaterialSystem::EndFrame; the ring reads every operand it needs from the body (`sdk::end_frame`, each checked against its opcode byte) and hooks the live vtable entry that holds this address.
+- **Function:** CMaterialSystem::EndFrame; the ring hooks the live vtable entry that holds this address. What it calls and reads is under "What EndFrame uses".
 - **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `55 8B EC 83 EC 0C 56 8B F1 FF`
 - **Signature (Linux):** `55 89 E5 57 56 53 83 EC 2C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0` (#216; one match in IDA's byte search; the call and the `cmp eax, imm` are relocated, so wildcards).
@@ -1189,7 +1187,7 @@ the next frame.
 ### The OS functions
 
 - **Declared in:** `src/source_sdk/tier0/threads.h`, and `src/source_sdk/tier0/memory.h` for `g_pMemAlloc`.
-- **Module:** Windows: `kernel32.dll`. Linux: `ld-linux.so.2` (the dynamic linker, the game's `PT_INTERP`) for `__tls_get_addr`, `bin/linux32/libtier0.so` for the other two. All are looked up in modules that are loaded already; the client loads none.
+- **Module:** Windows: `kernel32.dll`. Linux: `ld-linux.so.2` (the dynamic linker, the game's `PT_INTERP`) for `__tls_get_addr`, `bin/linux32/libtier0.so` for the others. All are looked up in modules that are loaded already; the client loads none.
 - **Function:** what the engine keeps its render context per thread with, and waits for a job's event with:
 
   | What the ring does | Windows | Linux |
@@ -1212,12 +1210,11 @@ GCC lays CMaterialSystem, its contexts and its jobs out differently, and does mo
 work in place. Each value stands for both OSes where it belongs: the classes in
 `src/source_sdk/materialsystem/queued_contexts.h`, `CJob` and `IThreadPool` in
 `src/source_sdk/vstdlib/job_thread.h`, `CMemoryStack` in `src/source_sdk/tier1/memory_stack.h`, and
-what `EndFrame`'s code names in `src/source_sdk/materialsystem/end_frame.h`. Windows' are p2boost's,
-unchanged. Every Linux value was read in IDA 9 (idalib) on
+what `EndFrame` calls and reads under "What EndFrame uses" below. Windows' are p2boost's, unchanged. Every Linux value was read in IDA 9 (idalib) on
 `materialsystem.so` (`b3926e4624570bac`, first 16) and `libtier0.so` from the Linux install.
 REA's Ghidra provider reads only PE files on this host, so the evidence is IDA's, by address.
 
-#### The layout
+#### The fields
 
 `CMaterialSystem::EndFrame` (`0x4bba0`, the one function with the VPROF name
 `CMaterialSystem::EndFrame`, `0x117971`) was read end to end. Each value is observed there,
@@ -1248,32 +1245,61 @@ rendering (`client.so` `0xb65d30`) on the null allocation from stack 2's real sl
 | Windows calls | GCC's EndFrame | The ring on Linux |
 |---|---|---|
 | `CJob::IsFinished` | reads the status at `+0x0c` (`0x4bcdc`) | the same read (`CJob::waiting`) |
-| `CJob::WaitForFinish` | `g_pThreadPool->YieldWait( &job, 1, true, -1 )`, slot 12 (`0x4c6af`) | the same call; `end_frame::thread_pool` is that `mov eax, [g_pThreadPool]` |
+| `CJob::WaitForFinish` | `g_pThreadPool->YieldWait( &job, 1, true, -1 )`, slot 12 (`0x4c6af`) | the same call, on both systems: Windows' `WaitForFinish` (`0xcef0`) is `YieldWait` too, slot 11 |
 | `CFunctorJob`'s constructor | `0x316c0( 0x90 )` (`g_pMemAlloc->Alloc`), then the fields, `CThreadEvent::CThreadEvent( job + 0x28, true )` (`0x4c1d2`), vtables `0x11974c` / `0x119774` (`0x4c1da`, `0x4c1e0`), functor at `+0x7c`, `+0x80` = 0 | the same steps: the allocator, `CJob::set_first_fields`, the event's constructor, `CJob::set_functor`. The fields that stay 0 aren't written: the memory is zeroed first |
-| AddJob on `g_pThreadPool` | AddJob (slot 14) on the material system's own one-thread "MatQueue" pool, which `0x46d00( this )` creates on first use (`0x4c1fa`) | the same (`end_frame::job_pool`), then slot 14 |
+| AddJob on `g_pThreadPool` | AddJob (slot 14) on the material system's own one-thread "MatQueue" pool, which `0x46d00( this )` creates on first use (`0x4c1fa`) | the same (`CMaterialSystem::job_pool`), then slot 14 |
 | end and begin marker functors, priority cvar | none | skipped |
-| kernel32 TLS slot | `___tls_get_addr` on the TLS index at GOT `- 0x30`; the GOT is `mov ebx, 0x4bbf5` (relocated) `+ 0x13440b` (`0x4bbf0`) | the dynamic linker's cdecl `__tls_get_addr` on the same index (`end_frame::tls`, `tls_got`, `tls_index`); install checks the relocated address is the next instruction's |
+| kernel32 TLS slot | `___tls_get_addr` on the TLS index at GOT `- 0x30`; the GOT is `mov ebx, 0x4bbf5` (relocated) `+ 0x13440b` (`0x4bbf0`) | the dynamic linker's cdecl `__tls_get_addr` on the same index (`CMaterialSystem::thread_context_index`), which has to lie in the module |
 | `WaitForSingleObject` on the event's handle | (the worker's wait is the ring's own) | tier0's `CThreadSyncObject::Wait( job + 0x28, -1 )` |
 | the queued context's constructor and Init | inlined | `CreateRenderContext( MATERIAL_QUEUED_CONTEXT )`, slot 118 (`0x47070`): allocates, builds, Inits and begins the queue from the hardware context; the ring begins it again from the recording context before using it. On remove, the context's Shutdown, then `g_pMemAlloc->Free` (slot 2) |
 
-`materialsystem.so` has text relocations (`DT_TEXTREL`), so each operand read at run time is
-the resolved address, as on Windows: `call ThreadInMainThread` (`0x4bbac`) reaches tier0 directly,
-and `mov eax, [g_VProfCurrentProfile + 0x100c]` (`0x4bbe0`) is the profiler's enabled flag
-itself. Each operand's opcode byte is checked at install, every code target must lie in
-`materialsystem.so` (the event constructor and `ThreadInMainThread` in `libtier0.so`). An operand
-that this OS's build doesn't have is `end_frame::not_there`. The tier0 exports are `ThreadInMainThread`, `_ZN17CThreadSyncObject4WaitEj`,
-`_ZN12CThreadEventC1Eb` and `g_pMemAlloc` (`readelf --dyn-syms` on `libtier0.so`).
+#### What EndFrame uses
 
-Linux `EndFrame` operand offsets (opcode byte before each): `ThreadInMainThread` `+0x0d` (`e8`),
-VProf `+0x41` (`a1`), TLS `+0x51` (`bb`), `+0x57` (`c3`), `+0x5e` (`1d`), mat_queue_mode `+0x8b`
-(`a1`), shader API `+0x9e` (`a1`), EndQueue `+0x1d0` (`e8`), BeginQueue `+0x56b` (`e8`), the
-replay `0x42380` `+0x5c2` (`10`, the functor's `mov [eax+10h], imm`), allocator `+0x5db` (`e8`),
-event constructor `+0x633` (`e8`), job vtables `+0x63c` (`00`) and `+0x643` (`04`), job pool
-`+0x65b` (`e8`), Shutdown `+0x83a` (`e8`), `g_pThreadPool` `+0xb10` (`a1`).
+Until #2242 the ring read these out of `EndFrame`'s body, by how far into it each operand is. Each is a
+declaration of its own now. A script resolved every old offset and every new declaration in both files
+(`materialsystem.dll` `80f5257f8e9f710f`, `EndFrame` at `0x12a70`; `materialsystem.so` `b3926e4624570bac`, `0x4bba0`):
+**each pair leads to the same address**, the one below. Every signature fits in one place of its file.
 
-**Risks:** the job is built field by field as this build's `EndFrame` does. A game update that
-moves `EndFrame`'s code fails the signature or an operand check and leaves the row off, but a
-`CJob` whose fields change while that code keeps its shape would not be caught. A Linux check with a GPU
+| Declaration | Windows: offset, address, signature | Linux: offset, address, signature |
+|---|---|---|
+| `CMatQueuedRenderContext::BeginQueue` | `+0x1a9`, `0x236a0`: `55 8B EC 56 57 8B 7D 08 8B F1 85 FF 75` | `+0x56b`, `0x6f590`: `56 53 83 EC 04 8B 74 24 14 8B 5C 24 10 85 F6 74 6F` |
+| `CMatQueuedRenderContext::EndQueue` | `+0x3ba`, `0x25080`: `55 8B EC 53 33 DB 56 8B F1 38` | `+0x1d0`, `0x6f750`: `56 53 83 EC 04 80 7C` |
+| `CMatQueuedRenderContext::Shutdown` | `+0x536`, `0x235f0`: `56 57 8B F1 33 FF 39 BE 38` | `+0x83a`, `0x6f460`: `53 83 EC 08 8B 5C 24 10 8B 83 30` |
+| `CMatQueuedRenderContext::Init` | `+0x476`, `0x24a90`: `55 8B EC 53 56 57 8B F9 E8` | none: inlined |
+| `CMaterialSystem::ThreadExecute` | `+0x215`, `0xf3f0`: `55 8B EC 53 56 57 8B F1 FF` | `+0x5c2`, `0x42380`: `56 53 BB ? ? ? ? 81 C3 79 DC` |
+| `CFunctorJob::construct` | `+0x227`, `0xeeb0`: `55 8B EC 53 56 8B F1 B9` | none: inlined |
+| `CFunctorJob::vmt`, by its RTTI name | not needed | `+0x63c`, `0x11974c`; the second one, `+0x643`, `0x119774`, is 10 words after it |
+| `CMatCallQueue::QueueCall` | `+0x186`, `0x12200`: `D2 8B C8 [E8 ? ? ? ?] EB`, a call of it | none: inlined |
+| `CMaterialSystem::job_pool` | none: `g_pThreadPool` | `+0x65b`, `0x46d00`: `53 81 EC 28 01 00 00 8B 9C 24 30 01 00 00 8B` |
+| `g_pShaderAPI` | `+0x09f`, `0x120720`: `[? ? ? ?] 8B 11 8B 86 48` | `+0x09e`, `0x18f59c`: `8B 1D [? ? ? ?] 8B 03 8B B0` |
+| `CMaterialSystem::thread_context_index` | `+0x059`, `0x10b398`: `56 57 8B F9 B9 [1: ? ? ? ?]` | `+0x051`, `+0x057`, `+0x05e`, `0x17ffd0`: `24 14 BB [1: ? ? ? ?] 81 C3 [2: ? ? ? ?] 8D 04 1D [3: ? ? ? ?]` |
+
+The others needed no signature. They were read in the same two files:
+
+| What | Windows | Linux |
+|---|---|---|
+| `ThreadInMainThread`, `g_VProfCurrentProfile` (enabled at `+0x100c`), `g_pThreadPool` | `+0x00b`, `+0x02d`, `+0x247`: imports of these names | `+0x00d`, `+0x041`, `+0xb10`: the same names |
+| the queue mode | `+0x084`, `0x10b5d4`: the parent of the ConVar `mat_queue_mode` | `+0x08b`, `0x184c5c`: the same; its constructor's call is at `0x2fa6b` |
+| the job priority | `+0x237`, `0x10ec2c`: the parent of `mat_queue_priority` | none |
+| the allocator | `+0x1ff`, `0x35cd0`: `g_pMemAlloc->Alloc( size )`, slot 1 | `+0x5db`, `0x316c0`: the same, slot 0 |
+| whether a job is finished | `+0x124`, `0xaeb0`: its status at `+0x0c` isn't 1, 2 or 4 (`CJob::waiting`) | inlined, the same |
+| the wait for a job | `+0x131`, `0xcef0`: `g_pThreadPool->YieldWait( &job, 1, true, timeout )`, slot 11 | inlined, slot 12 |
+| the calls around a frame's | `+0x1c9`, `0xced0` and `+0x171`, `0xcee0`: jumps to the shader API's slots 211 and 212 | none |
+| the constructor of a job's event | in the job's constructor | `+0x633`: tier0's `_ZN12CThreadEventC1Eb` |
+
+- **Module:** `materialsystem`. **Used by:** `src/fixes/fps/queued_frames_install.cpp` and `queued_frames.cpp`.
+- **How found:** from the old offsets, with capstone on both files; the slots, the ConVars' names and the RTTI name were
+  read there.
+- **Confidence:** `observed`. **Status:** `verified` against the files; the game run on Windows is in #2242's PR.
+- **The cost of finding them:** the scans of `materialsystem.dll` for the ring take 13 ms, once, instead of 9.
+
+`materialsystem.so` has text relocations (`DT_TEXTREL`), so an address in its code is the resolved one at run time, as on
+Windows. The tier0 exports are in `readelf --dyn-syms` of `libtier0.so`.
+
+**Risks:** the job is built field by field as this build's `EndFrame` does. A game update that moves
+one of these functions fails its signature and leaves the row off, but fields of `CMaterialSystem`, a context or a
+`CJob` that change while the signatures still fit would not be caught, except for the ones that `EndFrame`'s and
+`ForceSingleThreaded`'s own signatures show on Linux, and the recording thread's context, which install checks. A Linux check with a GPU
 is still owed: the hidden WSL copy renders in software at a few frames a second. There, in queued
 mode on `sp_a1_intro3`, the ring ran 331 frames, a save drained it, depth 1 and back to 2 worked
 and the level unloaded without a crash.

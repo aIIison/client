@@ -63,7 +63,7 @@ namespace p2sr::tests {
 				std::memcpy( &m_bytes[ offset ], &value, sizeof( value ) );
 			}
 
-			Address find( const cvar_write_t& wanted ) const noexcept {
+			Address find( const sdk::cvar_write_t& wanted ) const noexcept {
 				return cvar_write_call( m_bytes.data( ), m_bytes.data( ), m_bytes.data( ) + m_bytes.size( ), wanted );
 			}
 		};
@@ -98,11 +98,11 @@ namespace p2sr::tests {
 		// -- hold_fov --
 
 		// the Windows client's two writes, which the images are like.
-		cvar_write_t fov_write( ) noexcept {
+		sdk::cvar_write_t fov_write( ) noexcept {
 			return held_write( held_cvar_t::fov, false );
 		}
 
-		cvar_write_t viewmodel_write( ) noexcept {
+		sdk::cvar_write_t viewmodel_write( ) noexcept {
 			return held_write( held_cvar_t::viewmodel_fov, false );
 		}
 
@@ -126,13 +126,13 @@ namespace p2sr::tests {
 		}
 
 		// the write is found in the copy.
-		bool fov_write_found( const cvar_write_t& write ) {
+		bool fov_write_found( const sdk::cvar_write_t& write ) {
 			const fov_image_t image;
 			return image.find( write ).as< std::uintptr_t >( ) == image.address( fov_image_t::write + 24 );
 		}
 
 		// every copy that leaves a doubt about the write is refused.
-		bool fov_write_refused( const cvar_write_t& write ) {
+		bool fov_write_refused( const sdk::cvar_write_t& write ) {
 			{
 				// another ConVarRef built in the same copy (cl_viewmodelfov,
 				// fov_desired on Linux) is passed over for the one named cl_fov.
@@ -192,7 +192,7 @@ namespace p2sr::tests {
 			{
 				// the copy reaches past the module's end.
 				const fov_image_t image;
-				cvar_write_t      longer = write;
+				sdk::cvar_write_t longer = write;
 				longer.m_search_length   = 0x700;
 
 				if( image.find( longer ) )
@@ -231,7 +231,7 @@ namespace p2sr::tests {
 		// -- hold_viewmodel_fov --
 
 		// both writes are found in one copy; a doubtful or too distant viewmodel write is refused.
-		bool viewmodel_write_found( const cvar_write_t& write ) {
+		bool viewmodel_write_found( const sdk::cvar_write_t& write ) {
 			{
 				// both writes found in the same copy, each at its own call.
 				const viewmodel_image_t image;
@@ -274,7 +274,7 @@ namespace p2sr::tests {
 			{
 				// beyond the search length: not found.
 				const viewmodel_image_t image;
-				cvar_write_t            shorter = write;
+				sdk::cvar_write_t       shorter = write;
 				shorter.m_search_length         = 0x100;
 
 				if( image.find( shorter ) )

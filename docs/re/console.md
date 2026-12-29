@@ -435,7 +435,7 @@ moving.
 - **Risks:** the walk reads only the head global and each entry's three fields; a name of 32
   bytes or more is never matched, as the game cuts names there.
 
-### Help text in full (`help_format`, `help_format_text`, `help_format_full`, #1630)
+### Help text in full (`help_formats`, `help_format_full`, #1630)
 
 - **Module:** `engine.dll` and `vstdlib.dll` (Windows); `engine.so` and `libvstdlib.so` (Linux). These
   copies, in `research/rea/bin/help-text/`: `engine.dll`
@@ -450,8 +450,9 @@ moving.
   from their default (`0x101684f0`); in vstdlib `find` (`0x100068d0`), its one caller. Both copies are
   needed.
 - **Used by:** `src/fixes/visuals/help_text.cpp` (`HelpText`), always on.
-- **Signature (Windows):** `25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00`, the whole text with its end.
-  `help_format_text = 8`: from there `help_format_full` (`"%s\n"` and its end) replaces
+- **Declared in:** `src/source_sdk/tier1/convar.h`, once for each of the two modules.
+- **Signature (Windows):** `25 2D 38 30 73 20 2D 20 [1: 25 2E 38 30 73 0A 00]`, the whole text with its end.
+  From mark 1 on, `help_format_full` (`"%s\n"` and its end) replaces
   `%.80`. The new text is shorter, so it stays within the old one.
 - **Signature (Linux):** the same text, once each in `engine.so` (`1825b391…`, `0x7d7b8c`) and `libvstdlib.so`
   (`e75a31dd…`, `0x46955`). One function in each uses it: `0x5b6320`, called by `help` (`0x4060a0`), the list of
