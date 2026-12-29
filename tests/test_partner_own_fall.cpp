@@ -986,8 +986,6 @@ namespace p2sr::tests {
 			       loads_at( 1040, sets_off_on + 5, "saved before its fall" );
 		}
 
-		// ---- the tests ---------------------------------------------------------------
-
 		// ---- on a lift --------------------------------------------------------------
 
 		constexpr std::int32_t lands{ 680 };
@@ -1062,6 +1060,8 @@ namespace p2sr::tests {
 			       expect( rig.m_ended, "it doesn't ride to its run's end" ) &&
 			       expect( up > 0 && stays.phase( ) != way_phase_t::none, "it lies on a lift that stays up for good" );
 		}
+
+		// ---- the tests ---------------------------------------------------------------
 
 		constexpr test_t tests[]{
 		    { "partner own fall lift", test_lift },
