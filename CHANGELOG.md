@@ -6,6 +6,33 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes have
 it after the install steps, and a tag without a section fails the release.
 
+## 0.1.0-beta.19
+
+**New**
+- **A short checklist at the first start**: SAR import, LiveSplit's splits, your boards account, your speedrun.com name
+  and the HUD. Already have the client? Open it in *Settings > Import*.
+- **Link your boards account** in *Settings > Demos & boards*, with SAR's key or a new one. The client doesn't submit
+  any runs yet: that stays off until the boards approve it.
+- In split screen practice, a one-tick hop on a button as Orange is a button stick, as it is online.
+- In practice with a partner, *Select chamber* opens the Practice screen, so you can change robot, timing or partner.
+- A pin of the running game starts the client, with its film and updates. Unpin and pin it again if you get two buttons.
+
+**Changed**
+- **A full co-op run with a recorded partner can be finished**, as either robot. The partner waits when you are late and
+  goes back for you after a fall. It can still get stuck in a few levels after you fall or die; that's being worked on.
+- The client always draws through its own newer DXVK, so that switch is gone.
+- In Settings, angle decay is with the viewsnaps, the startup film's volume is under Audio, disk space is under General,
+  and all performance fixes are in one section. What you had set stays.
+
+**Fixed**
+- The ghost moves with modpack player models instead of standing with its arms out, and it looks airborne in the air.
+- Long chat messages have a background behind every line and no longer overlap.
+- Linux: the game no longer crashes now and then in its first second, and a start that fails says why.
+- Linux: the window is back in its place after borderless and fullscreen.
+- Sliders and dragging in the menus keep up with mice that report very often. On Linux they could lag.
+- Linux: updates install during the startup film on systems without a 32-bit libcurl too.
+- Linux: GNOME's search lists the client before its safe mode.
+
 ## 0.1.0-beta.18
 
 **New**
