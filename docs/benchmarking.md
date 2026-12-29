@@ -20,9 +20,10 @@ uses (see [testing.md](testing.md)):
   so your own `autoexec.cfg`, plugins and saves don't load and nothing is written to the install.
   The launcher's window is 1280x720. The script also checks the foreground window during the
   run, and the summary has a warning if the game ever owned it.
-- **Linux:** the game runs inside `gamescope --backend headless` (or `xvfb-run`), so nothing
-  reaches your display, with a throwaway profile under `/tmp/p2sr-test` like the Windows one
-  (#868).
+- **Linux:** the game runs in a 640x360 window inside `gamescope --backend headless` (or
+  `xvfb-run`), so nothing reaches your display, with a throwaway profile under `/tmp/p2sr-test`
+  like the Windows one (#868). Install gamescope to measure a graphics card: Xvfb has none, so
+  every frame would be copied to it through the memory.
 - The game is driven over its net console (`-netconport`, with a random password per run) and
   measured from outside. There are no screenshots and no input.
 - If Portal 2 is already running (yours or another agent's), the script waits for it to close
@@ -57,14 +58,13 @@ commands switch between them, as in p2boost. When the targets differ, every capt
 game of its own, in the same ABBA order, with `-WarmupSeconds` after the map loads.
 
 Every session loads `-Map` (`mp_coop_lobby_3` through `ss_map` by default, `-SinglePlayer` uses
-`map`) and sets `fps_max` (`-FpsMax`, 0 = uncapped). The client target must answer `p2sr_status`. The
+`map`) and sets `fps_max` (`-FpsMax`, 0 = uncapped) and `mat_vsync 0`. The client target must answer `p2sr_status`. The
 stock target must not answer it, which proves it really is stock.
 
 ### Presets
-- `-Preset overhead`: `stock@stock` against `client@client` with all of the client's UI hidden.
-  This is the client's whole cost per frame, the budget plan section 3.1 polices. Today nothing
-  of ours is on screen in a map unless something opens it. When the HUD or the menu shell start
-  showing by default, the commands that hide them go into the preset (`$hideUi` in the script).
+- `-Preset overhead`: `stock@stock` against `client@client` with the HUD off, the only thing of
+  ours that shows in a map by itself. This is the client's whole cost per frame, the budget plan
+  section 3.1 polices.
 - `-Preset change`: `before@baseline` against `after@client`, two client builds, for PRs that
   change per-frame code.
 - `-Preset loads`: times loads instead of frames (#146). Each round runs every
@@ -101,13 +101,13 @@ until the console has printed the check's result, or give it those seconds, befo
 | Capture | OS | Sees | Columns |
 |---|---|---|---|
 | `presentmon` | Windows | any target, from outside the game | all, including CPU and GPU busy |
+| `mesa` | Linux | any target, from outside the game | frame times only; CPU/GPU busy are `NaN` |
 | `client` | both | client targets only: the client's frame log (`p2sr_trace`, `logs/frame_metrics.csv` in its user data) | frame times only; CPU/GPU busy are `NaN` |
-| `auto` (default) | | `presentmon` when PresentMon is found, else `client` | |
+| `auto` (default) | | `mesa` on Linux, `presentmon` when PresentMon is found, else `client` | |
 
-The stock game has no client log, so a stock variant needs an outside capture. On Windows that is
-PresentMon. On Linux there is no outside capture yet, so `-Preset overhead` stops with a message
-saying so. The client log works for client-only comparisons (`-Preset change`, feature
-switches). `p2sr_trace` is the engine bridge's command, so it works on Windows and Linux, with
+The stock game has no client log, so a stock variant needs an outside capture: PresentMon on
+Windows, Mesa's overlay layer on Linux. The client log works for client-only comparisons
+(`-Preset change`, feature switches). `p2sr_trace` is the engine bridge's command, so it works on Windows and Linux, with
 the performance fixes on, off (`p2sr_performance 0`) or unavailable. When a client build has no
 `p2sr_trace` (older builds, or the bridge never reached the console), `-Capture client` stops
 with a message instead of measuring nothing.
@@ -124,6 +124,13 @@ PresentMon reads ETW events. That needs an elevated shell, or your account in th
 "Performance Log Users" group (sign out and back in after adding it). With `-vulkan`, DXVK's
 presents show up as `DXGI` / `Composed: Flip`, and PresentMon times them for the hidden window
 too.
+
+### Mesa's overlay layer (Linux)
+`VK_LAYER_MESA_overlay` comes with Mesa's Vulkan drivers and works with any driver, NVIDIA's too.
+The game is 32-bit, so its 32-bit build has to be there: `mesa-vulkan-drivers:i386` on Ubuntu and
+Debian, `lib32-vulkan-mesa-layers` on Arch. The bench switches it on for its own games only, with
+nothing on screen: it writes one line for each present. MangoHud does the same job, but Ubuntu 26.04
+has no 32-bit build of it.
 
 ## Latency and frame pacing
 `scripts/latency_bench.ps1` (#1161) is the measuring tool for the `perf-latency` work (#1158). A
@@ -202,16 +209,6 @@ player's; measure on a Linux desktop with a GPU before comparing paths.
 | borderless | 69 | 6.9 | 144.2 / 156.0 | IMMEDIATE | 3 |
 | fullscreen | 68 | 6.7 | 144.9 / 188.0 | IMMEDIATE | 3 |
 
-**MangoHud** times the frames from outside the game, as PresentMon does on Windows. It's a Vulkan
-layer, so it needs its 32-bit build (`mangohud:i386`, or `lib32-mangohud`) for the 32-bit game. The
-game inherits the bench's environment, so a run next to the bench's own trace is:
-```sh
-MANGOHUD=1 MANGOHUD_CONFIG=no_display,autostart_log=1,log_duration=20,output_folder=$PWD/artifacts/mangohud \
-  pwsh scripts/latency_bench.ps1 -Mode borderless -Seconds 20
-```
-Its CSV in `artifacts/mangohud` has a frame time per row, to set beside the trace's
-`frame_metrics-<run>.csv`.
-
 The test copy can't change the screen's mode, so "fullscreen" there is the swapchain the game and
 DXVK make for it, not a mode change on your monitor. The game has no focus and no input, so mouse
 messages stay near 0 and the numbers are a hidden window's: compare runs with each other, not with
@@ -238,7 +235,7 @@ The `*_qpc` columns are the steady clock's ticks (QueryPerformanceCounter on Win
 nanoseconds on both OSes. How each point is found, and how a present is paired with its frame,
 is in [re/latency.md](re/latency.md). Nothing is timed while the trace is off.
 
-### Present path: PresentMon (Windows), MangoHud (Linux)
+### Present path
 Whether a mode presents by **independent flip** or is **composed** by DWM is up to Windows and the
 driver, and only PresentMon sees it. Neither script runs or ships it. To check, with the game in
 front as you play (a hidden game says nothing about your screen):
@@ -251,8 +248,7 @@ front as you play (a hidden game says nothing about your screen):
 On NVIDIA the driver's "Vulkan/OpenGL present method" decides it: "Prefer layered on DXGI
 swapchain" gives independent flip, "Prefer native" a composed copy (#1158 section 6).
 
-On Linux, MangoHud logs the frame times (see "On Linux" above), and `DXVK_HUD=fps,frametimes`
-gives a quick look. DXVK's own log (`DXVK_LOG_PATH`, which `game_test.ps1` points at the run's
+On Linux, `DXVK_HUD=fps,frametimes` gives a quick look at the frame times. DXVK's own log (`DXVK_LOG_PATH`, which `game_test.ps1` points at the run's
 `logs/`) has the swapchain's present mode and image count on both OSes.
 
 ## Output
@@ -310,12 +306,3 @@ again, up to three times. The summary lists it.
 - `-ProfileSeconds` (an ETW CPU profile from p2boost's research scripts) isn't ported.
 - The summary line names the OS, the capture source, whether each capture had its own game, and
   the core's SHA-256 instead of the plugin's.
-
-## Linux status
-`latency_bench.ps1` has run on Linux (#1164, "On Linux" above), through `game_test.ps1` under
-`xvfb-run`; that also starts the game through the Steam runtime, finds `portal2_linux` and ends
-it. This script's own Linux paths are written but **haven't been run yet**. That covers starting the game under
-gamescope through the Steam runtime (the same command `game_test.ps1` uses), finding
-`portal2_linux` under it, ending the process tree, unloading plugins, and the stock target
-(`portal2.sh` outside Steam with `SteamAppId` set). The first person to run them on Linux should
-attach the output to #22's follow-ups and fix what breaks. `-Capture client` on Linux needs #72.
