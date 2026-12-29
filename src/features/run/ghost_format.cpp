@@ -274,7 +274,7 @@ namespace p2sr::ghost {
 			if( !samples.empty( ) && tick <= samples.back( ).m_tick )
 				continue;
 
-			samples.push_back( { tick, { position.m_origin.m_x, position.m_origin.m_y, position.m_origin.m_z }, {} } );
+			samples.push_back( { tick, position.m_origin, { }, position.m_ducked, position.m_airborne } );
 		}
 
 		// facing the way to the next sample; a step under a unit keeps the

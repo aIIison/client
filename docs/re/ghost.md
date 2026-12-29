@@ -67,6 +67,73 @@ SetSequence is sure on both: it prints `%s : %s : SetSequence`.
 crouching, jumping), Atlas for blue and P-body for orange in splitscreen. Linux was read in the
 binary only, not run.
 
+### The animations and pose parameters of any model (#2171)
+A mod's player model has its own names for its animations, and its pose parameters in another order. What it shares
+with Valve's is the **activity** of each animation, as the game picks a player's animations by it.
+
+These addresses are from:
+
+| OS | File | SHA-256 |
+|---|---|---|
+| Windows | `portal2/bin/client.dll` | `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` |
+| Linux | `portal2/bin/linux32/client.so` | `4fac338d52f587c0582eae527e6f1ecb000dbed19d160e75209b60bf3e603d76` |
+
+**LookupSequence takes an activity's name too.** (`C_BaseAnimating::LookupSequence`, the table above; Windows
+`0x1005e360`, Linux `0x9800b0` in these files.) It hands the name to a function (Windows `0x1003fc70`, Linux
+`0x77ef30`) that compares it with every animation's name. When none is the same, it looks for an animation whose
+activity has that name (Windows `0x1003efd0`, Linux `0x77d6e0`), takes the activity's number from it and picks one of
+the activity's animations. Upper and lower case are the same. -1 when there is neither, 0 in a model without animations.
+
+**A model's activities have no numbers at first.** In a model's file each number is -1 (read from Valve's and
+Keel's), and LookupSequence answers -1 for an activity while that is so. SelectWeightedSequence fills them in, from the
+names, for the whole model. The client calls it once before it looks anything up.
+
+#### `C_BaseAnimating::SelectWeightedSequence`
+- **Declared in:** `src/source_sdk/client/entities.h`.
+- **Module:** `client.dll` (Windows), `client.so` (Linux).
+- **Function:** `( activity )` returns one of the activity's animations, at random by their weights, or -1. Windows
+  `0x1005e2b0` (RVA `0x5e2b0`), Linux `0x97fe00`. Both get the entity's model and hand it on with -1 for the current
+  animation (Windows `0x1003fb60`, Linux `0x77ecf0`). That one first numbers the model's activities when the model's
+  version of them is older than the game's (Windows `0x1003f7e0`, Linux `0x77dda0`).
+- **Used by:** `src/engine/world/player_model.cpp: find_sequences` (#2171), for the numbers alone.
+- **Signature (Windows):** `[E8 ? ? ? ?] 83 F8 FF 0F 95`, at `0x103dd995`: a function that only answers whether the
+  model has activity 0xd3.
+- **Signature (Linux):** `[E8 ? ? ? ?] 5A 59 89 43 54 6A`, at `0x79dde8`: the animation state's look for activity 1.
+- **What it leads to:** the call at +0 on both.
+- **Matches:** one in each file, at every load address (`scripts/check_signatures.py`).
+- **How found:** Windows: the text `Client SelectWeightedSequence` is in `0x1003fb60`, and `0x1005e2b0` is the caller
+  that takes the model from the entity. Linux: the same text is in `0x77ecf0`, with the same caller.
+- **Evidence:** Windows: REA `procedure_pseudo_code` and `batch_decompile` (`ev_5c8f4758e964`, `ev_0e4e1d6e4bf1`,
+  `ev_eb978b3452bd`, `ev_70a75fb35954`), in `research/rea/ghost_animations_2171_windows.evidence.json`. Linux: a
+  plain disassembly (capstone), not REA, whose Ghidra provider opens no ELF files on Windows.
+- **Confidence:** observed on both.
+- **Status:** Windows `verified in game` (2026-12-29, below). Linux: read without REA, `verified in game` the same day.
+- **Risks:** a game update. Without it the ghost is the plain figure, and `p2sr_status` says why.
+
+#### `C_BaseAnimating::ScriptSetPoseParameter`
+- **Declared in:** `src/source_sdk/client/entities.h`.
+- **Module:** `client.dll` (Windows), `client.so` (Linux).
+- **Function:** `( name, value )`, which the game gives to its scripts as `SetPoseParameter`. It finds the parameter by
+  its name, turns the value into 0 to 1 over the parameter's own range, cut off at both ends, and writes it to
+  `m_flPoseParameter`. Nothing happens in a model without that name. Windows `0x1005ccc0` (RVA `0x5ccc0`), Linux
+  `0x97abe0`.
+- **Used by:** `src/engine/world/player_model.cpp: find_pose_parameter` (#2171).
+- **Signature (Windows):** `B8 [? ? ? ?] 50 C1 E6 04 03`, at `0x100676dd`.
+- **Signature (Linux):** `[? ? ? ?] C7 43 2C 01 00 00 00 FF`, at `0x984919`.
+- **What it leads to:** the function's address, at +1 on Windows and +0 on Linux. Both are in the code that lists the
+  entity's functions for the scripts.
+- **Matches:** one in each file, at every load address (`scripts/check_signatures.py`).
+- **How found:** the texts `ScriptSetPoseParameter` and `Set the specified pose parameter to the specified value` are
+  written to the same entry of that list as the function's address.
+- **Evidence:** Windows: REA `procedure_pseudo_code` (`ev_aa63ff2b581d`, and `ev_1c1e45cda8eb` for the range) and
+  `procedure_assembly` (`ev_3152b10e7821`), in the same file as above. Linux: the plain disassembly.
+- **Confidence:** observed on both.
+- **Status:** Windows `verified in game` (2026-12-29, below). Linux: read without REA, `verified in game` the same day.
+- **Risks:** as above.
+
+The game's own way, LookupPoseParameter (Windows `0x1005c1d0`, Linux `0x97fef0`), wants the entity's `CStudioHdr`, and
+on Linux no function gives that: GetModelPtr is inlined everywhere.
+
 ### Untextured: the ghost look (#806)
 The model is drawn in the game's own `debug/debugtranslucentsinglecolor` material in place of its
 own: UnlitGeneric, `$color "[ 1.00 1.00 1.00 ]"`, `$alpha 0.50`, no texture, in the base
@@ -141,15 +208,40 @@ loaded 481 samples over 979 ticks from the record's demo. Before and after the r
 `p2sr_status` reported the race in progress and the player model selected. The early
 captures did not establish the model's appearance or animation (#2013).
 
+**Any model (#2171)**, `tests/game/ghost_wr.cfg` on Windows, hidden, on 2026-12-29, with a camera beside the path: Chell
+and the player of the Keel modpack both stand with the gun in the lift, and both hold one leg up in the air as the WR
+jumps out and on. On Linux both stand with the gun in the lift of `sp_a3_jump_intro`; the way they look in
+the air was not filmed there.
+
 ### Models and animations
 `GetModel` of `VModelInfoClient004` is the slot before `GetModelIndex` (docs/re/coop.md). The model is
-the one the player in control has (`m_nModelIndex`), so a modded player keeps its look. Chell's,
-Atlas' and P-body's models include animation models that share names (`portalgun_standing_idle`,
-`portalgun_run`, `portalgun_crouch_idle`, `portalgun_crouchWalk`, `portalgun_jump_float`, for Atlas
-`portalgun_jumpfloat`) and pose parameters in the same order (4 `move_y`, 5 `move_x`).
+the one the player in control has (`m_nModelIndex`), so a modded player keeps its look.
 
-A board run's demo holds where the player was, not whether they crouched or jumped, so a ghost from
-a demo stands and runs. A ghost of your own attempt has both.
+**The animations** are looked up when the model is made, each in a list from the best to the nearest
+(`animation_names`). The lists are of activities, as Chell's, Atlas' and P-body's models and Keel's have them:
+
+| | Chell, Atlas, P-body | Keel (`male_anims.mdl`, the air from the model itself) |
+|---|---|---|
+| stand, `ACT_MP_STAND_PRIMARY` | `portalgun_standing_idle` | `Idle_PORTALGUN` |
+| run, `ACT_MP_RUN_PRIMARY` | `portalgun_run` | `Run_PORTALGUN` |
+| crouch, `ACT_MP_CROUCH_PRIMARY` | `portalgun_crouch_idle` | `IdleCROUCH_PORTALGUN` |
+| crouch walk, `ACT_MP_CROUCHWALK_PRIMARY` | `portalgun_crouchWalk` | `Crouch_walk_PORTALGUN` |
+| air, `ACT_MP_JUMP_FLOAT_PRIMARY` | `portalgun_jump_float`, for Atlas `portalgun_jumpfloat` | `p2_portalgun_float` |
+
+- **Two are asked for by name first.** Chell has a second run (`portalgun_speedrun`) and the robots two more ways to
+  stand under the same activity, and the game picks one at random. By name the ghost always has the same.
+- **An animation that the model lacks** is its standing one, or the first of the five that it has. A model with none of
+  them is not drawn: animation 0 is often `ragdoll`, a T-pose, so the ghost is the plain figure. `p2sr_status` says both.
+
+**The pose parameters** `move_x` and `move_y` are 5 and 4 in Valve's models, 3 and 2 in Keel's. The game sets one by its
+name but doesn't say which it is, so the client sets it to -1 and to 1 when the model is made: the one that differs is it.
+What the game wrote for the two are the ends that a ghost's -1 to 1 lies between, whatever the model's own range is. (A
+range narrower than that is stretched over all of it.) A model without the parameter is drawn without.
+
+A board run's demo says in every packet whether the player crouched (`m_bDucked`, `m_fFlags`) and stood
+on the ground (`FL_ONGROUND`), so a ghost from a demo crouches and jumps as one of your own attempt does
+(`demos::take_stances`). In the air it always floats, crouched or not, as the game's own players do. A
+change that lasts under a tenth of a second doesn't show (`ghost::in_air`).
 
 ## Coop demos
 What a board run's demo says about a coop run, for the ghost of the robot you play (#664). Read
