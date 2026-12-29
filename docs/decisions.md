@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · The moderators' approval requirements are worked on now
+**Decision:** the seven issues in which the moderators say what a demo has to show before the client can be approved are
+started, by the maintainer's agent.
+**Means:** issues 2198 to 2204. The delivery of the demo data (2198) goes first, since the rest builds on it. What each
+demo carries stays documented in `docs/verification.md`. Submitting runs stays off until the client is approved.
+
 ### 2026-12-29 · maintainer · beta.19 goes out without the partner fixes still in progress
 **Decision:** the next pre-release is cut from what is on `main`. It doesn't wait for the rest of the recorded partner's
 recoveries.

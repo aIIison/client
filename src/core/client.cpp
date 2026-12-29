@@ -600,6 +600,7 @@ namespace p2sr {
 		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
 		hud( ).enable_subtitles( feature_active( feature_t::karaoke_subtitles ) );
 		demos( ).m_demo_stamps.content_hud_changed( );
+		demos( ).m_demo_stamps.state_changed( );
 
 		// while the route line's row is on, its run is kept in Run mode too: a PB set there leads through practice.
 		run( ).m_route_line.set_enabled( feature_active( feature_t::route_line ) );

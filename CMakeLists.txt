@@ -293,6 +293,7 @@ add_executable(p2sr_tests
   tests/test_watched_runs.cpp
   tests/test_demo_start.cpp
   tests/test_stamp_reading.cpp
+  tests/test_demo_history.cpp
   tests/test_demo_stamps.cpp
   tests/test_partner_clock.cpp
   tests/test_partner_gates.cpp

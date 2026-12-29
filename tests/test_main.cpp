@@ -41,6 +41,7 @@ namespace p2sr::tests {
 		    demo_start_tests,
 		    stamp_reading_tests,
 		    demo_stamps_tests,
+		    demo_history_tests,
 		    partner_clock_tests,
 		    partner_gates_tests,
 		    partner_outcomes_tests,

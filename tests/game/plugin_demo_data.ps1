@@ -142,6 +142,9 @@ foreach ($demo in $demos) {
     $report | ForEach-Object { Write-Host "  $_" }
     $detail = ($report | Select-Object -First 6) -join ' | '
     Test-Check "$name passes the validator" $passed $detail
+    # the first of the two levels goes on in the second's file.
+    $end = if ($name -eq 'pdd_level.dem') { 'the recording goes on in its next demo' } else { 'the recording stopped here' }
+    Test-Check "$name has every message of the client's" ($report -contains "  event history: complete, $end") $detail
     Test-Check "$name lists the client, the engine and test_mod as TestMod" (
         @($report -match '^  library: registered P2SR ').Count -eq 1 -and
             @($report -match '^  library: first-party bin/(linux32/)?engine\.(dll|so) ').Count -eq 1 -and

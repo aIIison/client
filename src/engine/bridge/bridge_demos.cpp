@@ -269,6 +269,7 @@ namespace p2sr {
 				bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->current_tick( ) } );
 
 			bridge->m_demo_waiting = false;
+			bridge->m_demo_recorder_data.closing( false );
 		}
 
 		// the file is closed now: nothing more goes into it.

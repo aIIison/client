@@ -319,7 +319,7 @@ namespace p2sr {
 
 	void SettingsPart::release_keys( ) {
 		// does a demo record this run?
-		const bool recording = m_client->mode( ) == run_mode_t::run && m_client->demos( ).m_demo_stamps.stamping( );
+		const bool recording = m_client->mode( ) == run_mode_t::run && m_client->demos( ).m_demo_stamps.recording( );
 		const bool stamps    = recording && playing( );
 
 		m_client->game( ).m_engine.key_releases( ).take(

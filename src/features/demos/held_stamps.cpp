@@ -1,0 +1,104 @@
+#include "held_stamps.h"
+
+#include "demo_stamps.h"
+
+#include <algorithm>
+#include <cstring>
+#include <iterator>
+#include <utility>
+
+// keeps the messages a demo didn't take, and what was lost of them.
+namespace p2sr::demos {
+	namespace {
+		// what a demo calls them: "3 timer messages".
+		constexpr const char* stream_names[]{ "library", "change", "run", "timer", "input", "game file", "mod" };
+
+		static_assert( std::size( stream_names ) == stream_count );
+
+		bool put( StampSink& sink, const stamp::MessageWriter& message ) {
+			return sink.write( message.data( ), message.size( ) );
+		}
+	}
+
+	void HeldStamps::hold( stream_t stream, const stamp::MessageWriter& message, const stamp::moment_t& moment ) {
+		std::size_t& count = m_counts[ static_cast< std::size_t >( stream ) ];
+
+		if( count == max_held ) {
+			lose( stream, "no room", 1, moment );
+			return;
+		}
+
+		++count;
+		m_held.push_back( { stream, moment, message } );
+	}
+
+	void HeldStamps::lose( stream_t stream, const char* reason, std::uint32_t count, const stamp::moment_t& moment ) {
+		const auto same = std::find_if( m_lost.begin( ), m_lost.end( ), [ & ]( const lost_t& lost ) {
+			return lost.m_stream == stream && std::strcmp( lost.m_reason, reason ) == 0;
+		} );
+
+		if( same == m_lost.end( ) ) {
+			m_lost.push_back( { stream, reason, count, moment, moment } );
+			return;
+		}
+
+		same->m_count += count;
+		same->m_last = moment;
+	}
+
+	bool HeldStamps::deliver( StampSink& sink ) {
+		std::size_t written = 0;
+
+		// each after the moment it is of.
+		for( const held_t& held : m_held ) {
+			if( !put( sink, stamp::held( held.m_moment ) ) || !put( sink, held.m_message ) )
+				break;
+
+			--m_counts[ static_cast< std::size_t >( held.m_stream ) ];
+			++written;
+		}
+
+		m_held.erase( m_held.begin( ), m_held.begin( ) + static_cast< std::ptrdiff_t >( written ) );
+
+		if( !m_held.empty( ) )
+			return false;
+
+		// then what is missing.
+		while( !m_lost.empty( ) ) {
+			const lost_t& lost = m_lost.front( );
+			const char*   name = stream_names[ static_cast< std::size_t >( lost.m_stream ) ];
+
+			if( !put( sink, stamp::dropped( lost.m_count, name, lost.m_reason, lost.m_first, lost.m_last ) ) )
+				return false;
+
+			m_lost.erase( m_lost.begin( ) );
+		}
+
+		return true;
+	}
+
+	void HeldStamps::append( HeldStamps&& later ) {
+		m_held.insert( m_held.end( ), later.m_held.begin( ), later.m_held.end( ) );
+		m_lost.insert( m_lost.end( ), later.m_lost.begin( ), later.m_lost.end( ) );
+
+		for( std::size_t stream = 0; stream < stream_count; ++stream )
+			m_counts[ stream ] += later.m_counts[ stream ];
+
+		later = { };
+	}
+
+	void HeldStamps::forget( stream_t stream ) {
+		const auto of_stream = [ stream ]( const auto& item ) { return item.m_stream == stream; };
+
+		m_held.erase( std::remove_if( m_held.begin( ), m_held.end( ), of_stream ), m_held.end( ) );
+		m_lost.erase( std::remove_if( m_lost.begin( ), m_lost.end( ), of_stream ), m_lost.end( ) );
+		m_counts[ static_cast< std::size_t >( stream ) ] = 0;
+	}
+
+	bool HeldStamps::holds( const stamp::MessageWriter& message ) const noexcept {
+		return std::any_of( m_held.begin( ), m_held.end( ), [ & ]( const held_t& held ) {
+			return held.m_message.size( ) == message.size( ) &&
+			       std::memcmp( held.m_message.data( ), message.data( ), message.size( ) ) == 0;
+		} );
+	}
+}

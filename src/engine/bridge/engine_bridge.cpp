@@ -914,6 +914,7 @@ namespace p2sr {
 		std::memcpy( map, m_level.map( ), sizeof( map ) );
 		m_level.level_shutdown( );
 		m_events->dispatch( level_end_event_t{ map, tick } );
+		m_demo_recorder_data.closing( true );  // the demo has everything of the level now
 	}
 
 	void EngineBridge::LevelShutdown( sdk::IBaseClientDLL* client ) {

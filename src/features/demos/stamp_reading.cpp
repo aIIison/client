@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 // reads the data and the signature in a demo back and checks them against the format, as a verifier does.
 // a broken file is a problem in the report, never an error.
@@ -250,10 +251,42 @@ namespace p2sr::demos::stamp {
 				report.m_entries.back( ).m_value += "; " + more.m_value;
 		}
 
-		// a message of the client's own, from its type byte on.
-		void read_client_message( std::int32_t tick, std::uint8_t version, message_reader_t& reader,
+		// "<splits>; total <n> ticks" without the total, which it gives.
+		std::string splits_alone( const std::string& value, std::int64_t& total ) {
+			constexpr std::string_view label{ "; total " };
+			const std::size_t          at = value.rfind( label );
+
+			if( at == std::string::npos )
+				return { };
+
+			total += std::strtoll( value.c_str( ) + at + label.size( ), nullptr, 10 );
+
+			return value.substr( 0, at );
+		}
+
+		// more of the run's splits just before: they are one list, with one total.
+		void add_splits( std::int32_t tick, const entry_t& more, report_t& report ) {
+			const message_t before = report.m_entries.empty( ) ? message_record : report.m_entries.back( ).m_type;
+
+			if( before != message_speedrun && before != message_splits ) {
+				problem( report, tick, "more splits without a run's just before" );
+				return;
+			}
+
+			std::int64_t      total{ };
+			std::string&      splits = report.m_entries.back( ).m_value;
+			const std::string head   = splits_alone( splits, total );
+			const std::string rest   = splits_alone( more.m_value, total );
+
+			splits = head + ", " + rest + "; total " + std::to_string( total ) + " ticks";
+		}
+
+		// a message of the client's own, from its type byte on. held: the moment it is of, when it waited; a
+		// message_held sets it for the next one.
+		void read_client_message( std::int32_t tick, std::uint8_t version, message_reader_t& reader, std::string& held,
 		                          report_t& report ) {
-			std::uint8_t type{ };
+			const std::string moment = std::exchange( held, { } );
+			std::uint8_t      type{ };
 
 			if( version != format_version || !reader.byte( type ) ) {
 				problem( report, tick,
@@ -267,11 +300,23 @@ namespace p2sr::demos::stamp {
 				return;
 			}
 
+			if( type == message_held ) {
+				if( !reader.text( held ) )
+					problem( report, tick, "a moment that doesn't read" );
+
+				return;
+			}
+
 			// any other message is an entry.
-			entry_t entry{ tick, static_cast< message_t >( type ), { }, { }, false };
+			entry_t entry{ tick, static_cast< message_t >( type ), { }, { }, false, moment };
 
 			if( !client_entry( type, reader, entry ) ) {
 				problem( report, tick, "a client message of type " + std::to_string( type ) + " that doesn't read" );
+				return;
+			}
+
+			if( type == message_splits_more ) {
+				add_splits( tick, entry, report );
 				return;
 			}
 
@@ -280,8 +325,12 @@ namespace p2sr::demos::stamp {
 				return;
 			}
 
+			// the ones that waited from before the file come first in it.
+			const bool first = report.m_entries.empty( );
+			entry.m_before   = !moment.empty( ) && ( first || report.m_entries.back( ).m_before );
+
 			// the ones at the first tick are the snapshot, later ones its changes.
-			entry.m_change = !report.m_entries.empty( ) && tick > report.m_entries.front( ).m_tick;
+			entry.m_change = !moment.empty( ) || ( !first && tick > report.m_entries.front( ).m_tick );
 			report.m_entries.push_back( std::move( entry ) );
 		}
 
@@ -297,7 +346,7 @@ namespace p2sr::demos::stamp {
 
 		// steps 5 and 6: a custom data frame before the stop. every PLUGIN_DATA comes from a name the record in
 		// effect lists.
-		void read_plugin_data( const frame_t& frame, report_t& report ) {
+		void read_plugin_data( const frame_t& frame, std::string& held, report_t& report ) {
 			message_reader_t reader{ frame.m_body, frame.m_body_size, cursor_bytes };
 
 			if( !holds_plugin_data( frame, reader, report ) )
@@ -325,11 +374,12 @@ namespace p2sr::demos::stamp {
 				             "\", which the loaded-plugin record in effect doesn't list" );
 
 			if( from_client ) {
-				read_client_message( frame.m_tick, plugin.m_version, reader, report );
+				read_client_message( frame.m_tick, plugin.m_version, reader, held, report );
 				return;
 			}
 
 			// another plugin's data is kept as it is.
+			held.clear( );
 			plugin.m_data.assign( frame.m_body + reader.m_offset, frame.m_body + frame.m_body_size );
 			report.m_plugin_data.push_back( std::move( plugin ) );
 		}
@@ -424,8 +474,10 @@ namespace p2sr::demos::stamp {
 		// the signature first, then the messages, then one against the other.
 		check_end( bytes, size, frames.m_after, keys, report );
 
+		std::string held;
+
 		for( const frame_t& frame : frames.m_data )
-			read_plugin_data( frame, report );
+			read_plugin_data( frame, held, report );
 
 		check_records( report );
 
@@ -451,7 +503,7 @@ namespace p2sr::demos::stamp {
 
 	const entry_t* find( const report_t& report, message_t type, const char* name ) noexcept {
 		for( auto entry = report.m_entries.rbegin( ); entry != report.m_entries.rend( ); ++entry ) {
-			if( entry->m_type == type && ( !name || entry->m_name == name ) )
+			if( !entry->m_before && entry->m_type == type && ( !name || entry->m_name == name ) )
 				return &*entry;
 		}
 
@@ -475,6 +527,17 @@ namespace p2sr::demos::stamp {
 		}
 
 		return missing;
+	}
+
+	history_t history( const report_t& report ) noexcept {
+		for( const entry_t& entry : report.m_entries ) {
+			if( entry.m_type == message_dropped )
+				return history_t::incomplete;
+		}
+
+		const bool ended = !report.m_entries.empty( ) && report.m_entries.back( ).m_type == message_end;
+
+		return ended ? history_t::complete : history_t::unknown;
 	}
 
 	namespace {
@@ -501,9 +564,13 @@ namespace p2sr::demos::stamp {
 
 			const std::size_t actions = count_actions( entry.m_value );
 
-			if( actions > 1 )
-				flags.push_back( "tick " + std::to_string( entry.m_tick ) + ": " + entry.m_name + " ran " +
-				                 std::to_string( actions ) + " Action commands: " + entry.m_value );
+			if( actions <= 1 )
+				continue;
+
+			const std::string when = entry.m_held.empty( ) ? "tick " + std::to_string( entry.m_tick ) : entry.m_held;
+
+			flags.push_back( when + ": " + entry.m_name + " ran " + std::to_string( actions ) +
+			                 " Action commands: " + entry.m_value );
 		}
 
 		return flags;
@@ -512,11 +579,10 @@ namespace p2sr::demos::stamp {
 	// -- a run's demo times --
 
 	namespace {
-		// a PLUGIN_DATA message of the client's that ends a finished run; reader is past its type byte then.
-		bool client_speedrun( std::uint8_t id, message_reader_t& reader ) {
+		// a PLUGIN_DATA message of the client's that has a run's splits; reader is past its type byte then.
+		bool client_speedrun( std::uint8_t id, message_reader_t& reader, std::uint8_t& type ) {
 			std::string  name;
 			std::uint8_t version{ };
-			std::uint8_t type{ };
 
 			if( id != plugin_data_id )
 				return false;
@@ -527,47 +593,49 @@ namespace p2sr::demos::stamp {
 			if( !reader.byte( version ) || version != format_version )
 				return false;
 
-			return reader.byte( type ) && type == message_speedrun;
+			return reader.byte( type ) &&
+			       ( type == message_speedrun || type == message_splits || type == message_splits_more );
 		}
 
-		// a finished run's end, written by SourceAutoRecord or the client: its segments replace ticks.
-		bool read_segments( const frame_t& frame, std::vector< std::int32_t >& ticks ) {
-			if( frame.m_command != sdk::dem_customdata || frame.m_number != 0 || frame.m_body_size <= cursor_bytes )
-				return false;
-
-			message_reader_t reader{ frame.m_body, frame.m_body_size, cursor_bytes };
-			std::uint8_t     id{ };
-
-			reader.byte( id );
-
-			// SAR's legacy message id is the client's type byte too.
-			if( id != message_speedrun && !client_speedrun( id, reader ) )
-				return false;
-
-			std::vector< run_segment_t > segments;
-
-			if( !speedrun_segments( reader, segments ) )
-				return false;
-
-			ticks.clear( );
-
-			for( const run_segment_t& segment : segments )
-				ticks.push_back( segment.m_ticks );
-
-			return true;
-		}
-
-		// the last run's end wins.
+		// the last run's end wins, written by SourceAutoRecord or the client.
 		struct run_end_t {
 			std::vector< std::int32_t >& m_ticks;
 			bool                         m_found{ };
+			bool                         m_ended{ };  // the splits before are a finished run's, not the ones so far
 
 			// always true: every frame is looked at.
 			bool take( const frame_t& frame ) {
-				if( read_segments( frame, m_ticks ) )
-					m_found = true;
+				if( frame.m_command == sdk::dem_customdata && frame.m_number == 0 && frame.m_body_size > cursor_bytes )
+					take_message( { frame.m_body, frame.m_body_size, cursor_bytes } );
 
 				return true;
+			}
+
+		private:
+			void take_message( message_reader_t reader ) {
+				std::uint8_t id{ };
+				std::uint8_t type{ message_speedrun };
+				reader.byte( id );
+
+				// SAR's legacy message id is the client's type byte too.
+				if( id != message_speedrun && !client_speedrun( id, reader, type ) )
+					return;
+
+				if( type != message_splits_more )
+					m_ended = type == message_speedrun;
+
+				std::vector< run_segment_t > segments;
+
+				if( !m_ended || !speedrun_segments( reader, segments ) )
+					return;
+
+				if( type == message_speedrun )
+					m_ticks.clear( );
+
+				for( const run_segment_t& segment : segments )
+					m_ticks.push_back( segment.m_ticks );
+
+				m_found = true;
 			}
 		};
 	}

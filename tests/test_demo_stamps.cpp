@@ -40,58 +40,6 @@
 
 namespace p2sr::tests {
 	namespace {
-		// what the stamps write, kept as the frames of one demo file at a time.
-		class FakeSink final : public demos::StampSink {
-		public:
-			bool ready( ) override {
-				return m_takes;
-			}
-
-			bool write( const void* data, std::size_t size ) override {
-				add_custom( m_bytes, m_tick, static_cast< const std::uint8_t* >( data ), size );
-				++m_writes;
-
-				return true;
-			}
-
-			void visit_variables( variable_fn_t visit, void* context ) override {
-				visit( context, "sv_cheats", "0" );
-				visit( context, "fps_max", "300" );
-			}
-
-			void set_variable_listener( variable_fn_t listener, void* context ) override {
-				m_listener = listener;
-				m_context  = context;
-			}
-
-			void set_file_listener( const file_listener_t& listener ) override {
-				m_files = listener;
-			}
-
-			// the engine opens a file for the level.
-			void open( ) {
-				m_bytes = demo_bytes( "sp_a1_intro3", 60 );
-				m_files.m_ready( m_files.m_context );
-			}
-
-			// the engine writes its stop and closes the file at path.
-			void close( const std::string& path, bool continues ) {
-				add_frame( m_bytes, sdk::dem_stop, m_tick );
-				write_file( path, std::string( m_bytes.begin( ), m_bytes.end( ) ) );
-				m_files.m_closed( m_files.m_context, path.c_str( ), continues );
-			}
-
-			std::vector< std::uint8_t > m_bytes;
-			std::int32_t                m_tick{ };
-			bool                        m_takes{ true };  // false: a level change winds the file down
-			std::size_t                 m_writes{ };
-			variable_fn_t               m_listener{ };
-			void*                       m_context{ };
-			file_listener_t             m_files{ };
-		};
-
-		std::int64_t g_stamp_clock{ 1700000000000 };
-
 		bool g_stamp_test_mode{ };
 
 		std::int32_t g_stamp_timed_pauses{ };  // the timer's paused ticks on Wakeup
@@ -99,18 +47,6 @@ namespace p2sr::tests {
 		std::string g_stamp_mod_library;  // a library loaded in the test, as a native mod's
 
 		run_mode_t g_stamp_mode{ run_mode_t::run };
-
-		// what every stamp test installs with: its events, the sink, and Run mode.
-		demos::stamps_sources_t stamp_sources( Events& events, FakeSink& sink ) {
-			demos::stamps_sources_t sources{ };
-			sources.m_events         = &events;
-			sources.m_sink           = &sink;
-			sources.m_version        = "test";
-			sources.m_client_library = os::executable_path( );
-			sources.m_state          = []( void*, demos::stamp_state_t& state ) { state.m_mode = run_mode_t::run; };
-
-			return sources;
-		}
 
 		// stops at the first loaded library with a file to hash (not the test itself, not Linux's vDSO).
 		bool find_mod_library( const os::module_info_t& module, void* ) {
@@ -205,13 +141,13 @@ namespace p2sr::tests {
 			events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 100 } );
 			const bool waited = sink.m_writes == 0;
 
-			// the file opens: the record, the snapshot (time, client, mode, status, badge, features, test mode,
-			// variables, modpacks, content mods and their HUD elements: none), the timer entry that waited and the
-			// mod's start.
+			// the file opens: the record, the timer entry that waited and its moment, the snapshot (time, client, mode,
+			// status, badge, features, test mode, variables, modpacks, content mods and their HUD elements: none) and
+			// the mod's start.
 			sink.m_tick = 2;
 			sink.open( );
 			const bool snapshot = stamps.stamping( ) && stamps.recording( ) && sink.m_listener &&
-			                      sink.m_writes == 1 + 1 + 1 + 3 + feature_count + 1 + 2 + 1 + 2 + 1 + 1;
+			                      sink.m_writes == 1 + 2 + 1 + 1 + 3 + feature_count + 1 + 2 + 1 + 2 + 1;
 
 			// a frame that changes nothing writes nothing.
 			sink.m_tick              = 3;
@@ -259,9 +195,10 @@ namespace p2sr::tests {
 			const std::string& first   = run.m_first;
 			const std::string& second  = run.m_second;
 
-			// the old file stops taking data (its tick below 0), the engine closes it and it is signed;
-			// what comes before the next one takes data waits for it.
-			sink.m_tick                     = 40;
+			// the level ends, and the old file stops taking data (its tick below 0). the engine closes it and it is
+			// signed; what comes before the next one takes data waits for it.
+			sink.m_tick = 40;
+			sink.m_files.m_closing( sink.m_files.m_context, true );
 			sink.m_takes                    = false;
 			const std::size_t closed_writes = sink.m_writes;
 			events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "Hall", 1, 40, 10, true } );
@@ -448,22 +385,28 @@ namespace p2sr::tests {
 			return result ? result->m_value : "";
 		}
 
-		// a run's result lists every split; when their names don't fit one message it has the run's time alone.
-		bool test_long_run_stamps( ) {
-			const std::string listed = long_run_result( "Map" );
-			const std::string alone  = long_run_result( std::string( 40, 'x' ) );
-
+		// the same with this name on every split.
+		std::string every_split( const std::string& split_name ) {
 			std::string expected;
 
 			for( int split = 0; split < 100; ++split )
-				expected += "Map 10, ";
+				expected += split_name + " 10, ";
 
-			expected += "finish 5; total 1005 ticks";
+			return expected + "finish 5; total 1005 ticks";
+		}
 
-			if( listed != expected || alone != "finish 1005; total 1005 ticks" )
-				std::printf( "  %s | %s\n", listed.c_str( ), alone.c_str( ) );
+		// a run's result lists every split, over several messages when their names don't fit one.
+		bool test_long_run_stamps( ) {
+			for( const std::string& name : { std::string{ "Map" }, std::string( 40, 'x' ) } ) {
+				const std::string listed = long_run_result( name );
 
-			return listed == expected && alone == "finish 1005; total 1005 ticks";
+				if( listed != every_split( name ) ) {
+					std::printf( "  %s\n", listed.c_str( ) );
+					return false;
+				}
+			}
+
+			return true;
 		}
 
 		// the folder the test's picture files resolve in.
@@ -711,9 +654,9 @@ namespace p2sr::tests {
 
 		// a level change that holds this many variable changes while no file takes data.
 		void change_level( Events& events, FakeSink& sink, const char* map, int changes, const std::string& closing ) {
-			sink.m_tick  = 40;
-			sink.m_takes = false;
+			sink.m_tick = 40;
 			sink.close( closing, true );
+			sink.m_takes = false;
 
 			for( int index = 0; index < changes; ++index )
 				sink.m_listener( sink.m_context, "sv_cheats", std::to_string( index ).c_str( ) );
@@ -735,13 +678,15 @@ namespace p2sr::tests {
 			return entry ? std::to_string( entry->m_tick ) + " " + entry->m_value : std::string{ "none" };
 		}
 
-		// a level change keeps 32 waiting messages and counts the rest; a change with room drops nothing.
+		// a level change keeps 256 waiting messages of a kind and counts the rest; a change with room drops nothing.
 		bool test_dropped_stamps( ) {
-			const TempFolder  folder{ "dropped_stamps" };
-			Events            events;
-			FakeSink          sink;
-			demos::DemoStamps stamps;
-			const bool        installed = stamps.install( stamp_sources( events, sink ) );
+			const TempFolder        folder{ "dropped_stamps" };
+			Events                  events;
+			FakeSink                sink;
+			demos::DemoStamps       stamps;
+			demos::stamps_sources_t sources = stamp_sources( events, sink );
+			sources.m_unix_milliseconds     = []( ) -> std::int64_t { return 1700000000000; };
+			const bool installed            = stamps.install( sources );
 
 			// three levels: too many changes before the second, few before the third.
 			const std::string first = folder.file( "01.dem" ), second = folder.file( "02.dem" ),
@@ -750,8 +695,8 @@ namespace p2sr::tests {
 			events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
 			sink.m_tick = 2;
 			sink.open( );
-			change_level( events, sink, "sp_a1_intro2", 40, first );
-			change_level( events, sink, "sp_a1_intro3", 10, second );
+			change_level( events, sink, "sp_a1_intro2", 264, first );
+			change_level( events, sink, "sp_a1_intro3", 256, second );
 			sink.m_tick = 20;
 			sink.close( third, false );
 			stamps.flush_hashes( );
@@ -761,8 +706,11 @@ namespace p2sr::tests {
 			const std::string in_first = dropped_entry( first ), in_second = dropped_entry( second ),
 			                  in_third = dropped_entry( third );
 
-			const bool passed = installed && in_first == "none" &&
-			                    in_second == "2 8 messages, sp_a1_intro1 to sp_a1_intro2" && in_third == "none";
+			const std::string moment = "2023-11-14 22:13:20.000 UTC, tick 0 of sp_a1_intro1";
+			const bool        passed = installed && in_first == "none" &&
+			                    in_second == "2 8 change messages, sp_a1_intro1 to sp_a1_intro1 (no room, " + moment +
+			                                     " to " + moment + ")" &&
+			                    in_third == "none";
 			if( !passed )
 				std::printf( "  installed=%d first=%s second=%s third=%s\n", installed, in_first.c_str( ),
 				             in_second.c_str( ), in_third.c_str( ) );

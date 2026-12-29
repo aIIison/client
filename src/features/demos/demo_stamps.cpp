@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <utility>
 
 // writes the client's data into every demo the game records: what the client is and does at each file's start,
 // each change after it, the timer's entries, and the signature once the file is closed.
@@ -15,13 +16,6 @@ namespace p2sr::demos {
 			const auto now = std::chrono::system_clock::now( ).time_since_epoch( );
 
 			return std::chrono::duration_cast< std::chrono::milliseconds >( now ).count( );
-		}
-
-		// the oldest of a full list goes, so the newest has a place.
-		template < typename item_t, std::size_t capacity >
-		void drop_oldest( std::array< item_t, capacity >& items, std::size_t& count ) {
-			std::move( items.begin( ) + 1, items.end( ), items.begin( ) );
-			--count;
 		}
 	}
 
@@ -94,6 +88,8 @@ namespace p2sr::demos {
 		StampSink::file_listener_t listener{ };
 		listener.m_context = this;
 		listener.m_ready   = member_callback< &DemoStamps::file_ready >;
+		listener.m_closing = member_callback< &DemoStamps::file_closing >;
+		listener.m_rewound = member_callback< &DemoStamps::file_rewound >;
 		listener.m_closed  = member_callback< &DemoStamps::file_closed >;
 		listener.m_undone  = member_callback< &DemoStamps::recording_undone >;
 		m_sources.m_sink->set_file_listener( listener );
@@ -162,10 +158,8 @@ namespace p2sr::demos {
 		m_installed      = false;
 		m_recording      = false;
 		m_stamping       = false;
-		m_pending_count  = 0;
-		m_queued_count   = 0;
+		m_held           = { };
 		m_has_run_save   = false;
-		m_dropped        = 0;
 		m_start_listener = nullptr;
 		m_start_context  = nullptr;
 
@@ -184,53 +178,55 @@ namespace p2sr::demos {
 
 	// -- writing one message --
 
+	// not between a level's sign-on and its full update, nor while a level change winds the old file down (its tick
+	// below 0).
 	bool DemoStamps::takes_data( ) const {
-		return m_recording && m_stamping && m_sources.m_sink->ready( );
+		return m_recording && m_stamping && !m_ended && m_sources.m_sink->ready( );
 	}
 
-	void DemoStamps::write( const stamp::MessageWriter& message ) {
-		if( !m_recording || !message.ok( ) )
-			return;
+	stamp::moment_t DemoStamps::now( ) const {
+		stamp::moment_t moment{ m_sources.m_unix_milliseconds( ), m_tick, {} };
+		copy_text( moment.m_map, m_map );
 
-		if( takes_data( ) )
-			write_now( message );
-		else
-			hold( message );
+		return moment;
 	}
 
-	void DemoStamps::write_now( const stamp::MessageWriter& message ) {
-		m_sources.m_sink->write( message.data( ), message.size( ) );
-	}
+	bool DemoStamps::write( const stamp::MessageWriter& message, stream_t stream ) {
+		// without a recording only a run's own messages wait for one.
+		if( !m_recording && stream != stream_t::run && stream != stream_t::timer )
+			return false;
 
-	// the demo doesn't take data between a level's sign-on and its full update, nor while a level change winds
-	// the old file down (its tick below 0): the message waits for the next file's start.
-	void DemoStamps::hold( const stamp::MessageWriter& message ) {
-		// no room: the oldest goes, and the next file says so.
-		if( m_queued_count == max_queued ) {
-			drop_oldest( m_queued, m_queued_count );
-
-			if( m_dropped++ == 0 )
-				copy_text( m_dropped_from, m_file_map );
+		if( !message.ok( ) ) {
+			m_held.lose( stream, "too long", 1, now( ) );
+			return false;
 		}
 
-		m_queued[ m_queued_count++ ] = message;
+		// what came before it goes in first.
+		if( takes_data( ) && settle( ) && m_sources.m_sink->write( message.data( ), message.size( ) ) )
+			return true;
+
+		m_held.hold( stream, message, now( ) );
+
+		return false;
 	}
 
-	// a timer entry goes in now, or once a demo takes data. these wait apart from the other messages, whose number
-	// could push out a run's end.
-	void DemoStamps::timer_message( const stamp::MessageWriter& message ) {
-		if( !message.ok( ) )
-			return;
+	// everything that waits goes in. false when the demo took less.
+	bool DemoStamps::settle( ) {
+		if( m_held.empty( ) )
+			return true;
 
-		if( takes_data( ) ) {
-			write_now( message );
-			return;
-		}
+		const bool with_id = m_held.holds( m_run_id );
+		const bool lost    = m_held.lost( );
 
-		if( m_pending_count == max_pending )
-			drop_oldest( m_pending, m_pending_count );
+		if( !m_held.deliver( *m_sources.m_sink ) )
+			return false;
 
-		m_pending[ m_pending_count++ ] = message;
+		m_id_written = m_id_written || with_id;
+
+		if( lost )
+			m_incomplete = true;
+
+		return true;
 	}
 
 	// -- a demo file --
@@ -239,14 +235,24 @@ namespace p2sr::demos {
 		// a recording that goes through a level change has a file per level.
 		const bool continued = m_recording;
 
+		if( !continued )
+			m_told_incomplete = false;
+
 		m_recording     = true;
 		m_stamping      = true;
+		m_ended         = false;
 		m_badge_written = false;
 		m_record.clear( );
 		m_seen.clear( );
 
 		// the record comes first: it lists the names the other messages are under.
+		HeldStamps waited = std::exchange( m_held, { } );
+		waited.forget( stream_t::libraries );
 		write_record( true );
+
+		// what waited for this file next, before what is so now.
+		m_held.append( std::move( waited ) );
+		settle( );
 		write_client( );
 
 		// everything a run depends on, as it is now.
@@ -264,7 +270,9 @@ namespace p2sr::demos {
 		if( m_files_ready.load( std::memory_order_acquire ) )
 			write_files( );
 
-		write_held( );
+		// a file that opens during a load is told once its level is known.
+		if( m_in_level )
+			run_so_far( );
 
 		// from here on each change of a variable.
 		if( !continued )
@@ -277,45 +285,50 @@ namespace p2sr::demos {
 
 	// when, which client, and its state.
 	void DemoStamps::write_client( ) {
-		write( stamp::timestamp( m_sources.m_unix_milliseconds( ) / 1000 ) );
+		write( stamp::timestamp( m_sources.m_unix_milliseconds( ) / 1000 ), stream_t::changes );
 		write( stamp::client( binaries_checksum( ), signature::release_build( ) ? "release" : "development",
-		                      m_sources.m_version.c_str( ) ) );
+		                      m_sources.m_version.c_str( ) ),
+		       stream_t::changes );
 		write_state( true );
 
 		const bool test_mode = m_sources.m_test_mode && m_sources.m_test_mode( m_sources.m_context );
-		write( stamp::text_message( stamp::message_test_mode, test_mode ? "on" : "off" ) );
+		write( stamp::text_message( stamp::message_test_mode, test_mode ? "on" : "off" ), stream_t::changes );
 	}
 
-	// what waited for this file.
-	void DemoStamps::write_held( ) {
-		// the timers' messages from before the recording, or from between two files.
-		for( std::size_t index = 0; index < m_pending_count; ++index )
-			write_now( m_pending[ index ] );
+	// the file's last messages. one without the end says by that that some may be missing.
+	void DemoStamps::file_closing( bool continues ) {
+		// a stop during the load: the end it has stays.
+		if( !m_stamping || !m_sources.m_sink->ready( ) )
+			return;
 
-		m_id_written = m_id_waits;
-		drop_pending( );
+		m_ended = false;
 
-		// a file that opens during a load is told once its level is known.
-		if( m_in_level )
-			run_so_far( );
+		// the worker may still be at the game's files.
+		if( !m_files_written && m_files_ready.load( std::memory_order_acquire ) )
+			write_files( );
 
-		// the messages from between two files.
-		for( std::size_t index = 0; index < m_queued_count; ++index )
-			write_now( m_queued[ index ] );
+		if( !m_files_written )
+			m_held.lose( stream_t::files, "not read yet", 0, now( ) );
 
-		m_queued_count = 0;
-		copy_text( m_file_map, m_map );
+		m_files_written = true;
 
-		// and how many of them had no room.
-		if( m_dropped > 0 ) {
-			write( stamp::dropped( m_dropped, m_dropped_from, m_file_map ) );
-			m_dropped = 0;
-		}
+		// what comes now is for the next file.
+		const stamp::MessageWriter end = stamp::file_end( continues );
+		m_ended                        = settle( ) && m_sources.m_sink->write( end.data( ), end.size( ) );
+	}
+
+	void DemoStamps::file_rewound( ) {
+		m_ended = false;
+		m_held.lose( stream_t::changes, "a savestate load went back in the demo", 0, now( ) );
+		write_state( true );
 	}
 
 	void DemoStamps::file_closed( const char* path, bool continues ) {
 		m_stamping   = false;
 		m_id_written = false;
+
+		if( !m_ended )
+			m_incomplete = true;
 
 		// a library loaded late is in the summary all the same.
 		scan( );
@@ -341,22 +354,34 @@ namespace p2sr::demos {
 
 		// what waited for its next file is stale. what waits for a first one stays.
 		if( m_recording )
-			drop_pending( );
+			m_held = { };
 
-		m_recording    = false;
-		m_paused       = false;
-		m_queued_count = 0;
-		m_dropped      = 0;
+		m_recording = false;
+		m_paused    = false;
 	}
 
 	// the signature is appended on the worker the demos move files on, before any move.
 	void DemoStamps::seal( std::string path ) {
-		JobQueue::job_t job = [ path = std::move( path ), summary = m_seen, crc = binaries_checksum( ) ] {
-			stamp::seal_file( path, summary, crc );
+		JobQueue::job_t job = [ this, path = std::move( path ), summary = m_seen, crc = binaries_checksum( ) ] {
+			if( !stamp::seal_file( path, summary, crc ) )
+				m_incomplete = true;
 		};
 
 		if( !m_sources.m_files || !m_sources.m_files->post( job ) )
 			m_hashing.post( std::move( job ) );
+	}
+
+	void DemoStamps::tell_incomplete( ) {
+		// a loading screen would hide it.
+		const bool seen = m_in_level || !m_recording;
+
+		if( !seen || !m_incomplete )
+			return;
+
+		m_incomplete = false;
+
+		if( m_sources.m_incomplete && !std::exchange( m_told_incomplete, true ) )
+			m_sources.m_incomplete( m_sources.m_context );
 	}
 
 	// -- the client's state --
@@ -369,10 +394,11 @@ namespace p2sr::demos {
 
 		// the mode and the run status.
 		if( all || state.m_mode != m_state.m_mode )
-			write( stamp::text_message( stamp::message_mode, run_mode_name( state.m_mode ) ) );
+			write( stamp::text_message( stamp::message_mode, run_mode_name( state.m_mode ) ), stream_t::changes );
 
 		if( all || state.m_run_status != m_state.m_run_status )
-			write( stamp::text_message( stamp::message_run_status, run_status_name( state.m_run_status ) ) );
+			write( stamp::text_message( stamp::message_run_status, run_status_name( state.m_run_status ) ),
+			       stream_t::changes );
 
 		// the badge, with its reasons.
 		const bool badge_changed = state.m_badge.m_level != m_badge_level || state.m_badge.m_reasons != m_badge_reasons;
@@ -389,10 +415,16 @@ namespace p2sr::demos {
 
 			char value[ 64 ]{ };
 			feature_text( value, sizeof( value ), static_cast< feature_t >( index ), now );
-			write( stamp::pair_message( stamp::message_feature, feature_table[ index ].m_name, value ) );
+			write( stamp::pair_message( stamp::message_feature, feature_table[ index ].m_name, value ),
+			       stream_t::changes );
 		}
 
 		m_state = state;
+	}
+
+	void DemoStamps::state_changed( ) {
+		if( m_recording )
+			write_state( false );
 	}
 
 	void DemoStamps::write_badge( const run_mode::badge_t& badge ) {
@@ -401,18 +433,19 @@ namespace p2sr::demos {
 		m_badge_reasons = badge.m_reasons;
 
 		const std::string reasons = badge_reasons( m_badge_reasons );
-		write( stamp::pair_message( stamp::message_badge, run_mode::level_class( m_badge_level ), reasons.c_str( ) ) );
+		write( stamp::pair_message( stamp::message_badge, run_mode::level_class( m_badge_level ), reasons.c_str( ) ),
+		       stream_t::changes );
 	}
 
 	void DemoStamps::write_files( ) {
 		m_files_written = true;
 
 		for( const file_sum_t& file : m_files )
-			write( stamp::file_checksum( file.m_crc, file.m_path.c_str( ) ) );
+			write( stamp::file_checksum( file.m_crc, file.m_path.c_str( ) ), stream_t::files );
 	}
 
 	void DemoStamps::write_variable( const char* name, const char* value ) {
-		write( stamp::variable( name, value ) );
+		write( stamp::variable( name, value ), stream_t::changes );
 	}
 
 	// every recorded client setting, with the pictures they draw.
@@ -421,7 +454,7 @@ namespace p2sr::demos {
 		all_setting_messages( m_sources.m_settings, messages );
 
 		for( const stamp::MessageWriter& message : messages )
-			write( message );
+			write( message, stream_t::changes );
 	}
 
 	void DemoStamps::on_setting( setting_id_t setting ) {
@@ -432,7 +465,7 @@ namespace p2sr::demos {
 		setting_messages( m_sources.m_settings, setting, messages );
 
 		for( const stamp::MessageWriter& message : messages )
-			write( message );
+			write( message, stream_t::changes );
 	}
 
 	// the mounted modpacks, when they changed (or always).
@@ -448,7 +481,7 @@ namespace p2sr::demos {
 		m_modpacks = std::move( packs );
 
 		for( const stamp::MessageWriter& message : stamp::modpacks( m_modpacks ) )
-			write( message );
+			write( message, stream_t::changes );
 	}
 
 	void DemoStamps::modpacks_changed( ) {
@@ -464,7 +497,7 @@ namespace p2sr::demos {
 			m_sources.m_content_mods( m_sources.m_context, mods );
 
 		for( const stamp::MessageWriter& message : stamp::content_mods( mods ) )
-			write( message );
+			write( message, stream_t::changes );
 	}
 
 	// what the content mods show on the HUD, when it changed (or always).
@@ -480,7 +513,7 @@ namespace p2sr::demos {
 		m_content_hud = std::move( elements );
 
 		for( const stamp::MessageWriter& message : stamp::content_hud( m_content_hud ) )
-			write( message );
+			write( message, stream_t::changes );
 	}
 
 	void DemoStamps::content_hud_changed( ) {
@@ -497,23 +530,17 @@ namespace p2sr::demos {
 
 		for( stamp::place_t& place : places ) {
 			place.m_trigger = "holding at the start";
-			write( stamp::place( place ) );
+			write( stamp::place( place ), stream_t::changes );
 		}
 	}
 
 	void DemoStamps::place_changed( const stamp::place_t& change ) {
 		if( m_recording )
-			write( stamp::place( change ) );
+			write( stamp::place( change ), stream_t::changes );
 	}
 
 	void DemoStamps::input( bool pressed, const char* key, const char* actions ) {
-		if( !m_recording || !m_stamping || !m_sources.m_sink->ready( ) )
-			return;
-
-		const stamp::MessageWriter message = stamp::input( pressed, key, actions );
-
-		if( message.ok( ) )
-			write_now( message );
+		write( stamp::input( pressed, key, actions ), stream_t::input );
 	}
 
 	// -- the game's events --
@@ -527,8 +554,14 @@ namespace p2sr::demos {
 		const game_state_t& state = *event.m_state;
 		m_tick                    = state.m_tick;
 
+		tell_incomplete( );
+
 		if( !m_stamping )
 			return;
+
+		// what the demo didn't take the last time.
+		if( takes_data( ) )
+			settle( );
 
 		if( state.m_interval_per_tick > 0.0f )
 			m_interval = state.m_interval_per_tick;
@@ -570,7 +603,7 @@ namespace p2sr::demos {
 
 		// a run started during the pause counts from 0.
 		const std::int32_t added = counted >= m_paused_counted ? counted - m_paused_counted : counted;
-		write( stamp::pause( ticks, static_cast< std::uint32_t >( added ) ) );
+		write( stamp::pause( ticks, static_cast< std::uint32_t >( added ) ), stream_t::timer );
 	}
 
 	void DemoStamps::on_level_start( const level_start_event_t& ) {
@@ -590,7 +623,7 @@ namespace p2sr::demos {
 
 		// a run's messages between two files wait for the next one.
 		if( !m_recording )
-			drop_pending( );
+			m_held = { };
 	}
 
 	// a restart or the level's end is a reset of a chamber's attempt, at the game's tick: the demos feature stops the
