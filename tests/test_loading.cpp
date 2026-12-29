@@ -337,7 +337,7 @@ namespace p2sr::tests {
 			// a remote load starts again from 0; a map that isn't official
 			// shows its file.
 			const bool again = screen.begin( "maps/workshop_bridge.bsp", false ) &&
-			                   text_is( screen.name( ), "workshop_bridge" ) && screen.percent( ) == 0;
+			                   text_is( screen.map_name( ), "workshop_bridge" ) && screen.percent( ) == 0;
 			screen.progress( 3 );
 			const bool remote = screen.percent( ) == 20;
 			events.dispatch( frame_event_t{ 4, 3.0f, &state } );
@@ -415,7 +415,7 @@ namespace p2sr::tests {
 			const bool opened = screen.begin( "sp_a1_intro4", true ) &&
 			                    ui.showing( loading::LoadingScreen::screen_id ) &&
 			                    events.listener_count( event_t::frame ) == 1 &&
-			                    text_is( screen.name( ), "Smooth Jazz" ) && text_is( screen.file( ), "sp_a1_intro4" ) &&
+			                    text_is( screen.map_name( ), "Smooth Jazz" ) && text_is( screen.file( ), "sp_a1_intro4" ) &&
 			                    screen.percent( ) == 0 && text_is( screen.run_time( ), "1:02:03.45" ) &&
 			                    events.listener_count( event_t::level_start ) == 1;
 
@@ -462,7 +462,7 @@ namespace p2sr::tests {
 			all( screen.showing( ) && screen.hold( "mp_coop_doors", 8, 16 ) && closed == 0 );
 
 			// the map loads.
-			all( screen.begin( nullptr, false ) && text_is( screen.name( ), "Doors" ) );
+			all( screen.begin( nullptr, false ) && text_is( screen.map_name( ), "Doors" ) );
 			screen.release( );
 			all( screen.showing( ) );
 			screen.finish( );
@@ -594,11 +594,11 @@ namespace p2sr::tests {
 			sources.m_names.m_find_author = relay_author;
 
 			const bool named = screen.install( sources ) && screen.begin( "workshop/11/relay", true ) &&
-			                   text_is( screen.name( ), "Laser Relay" ) && text_is( screen.author( ), "Chell" ) &&
+			                   text_is( screen.map_name( ), "Laser Relay" ) && text_is( screen.author( ), "Chell" ) &&
 			                   text_is( screen.file( ), "relay" );
 
 			// nothing of it stays for a map Steam gave no name.
-			return named && screen.begin( "workshop/12/other", true ) && text_is( screen.name( ), "other" ) &&
+			return named && screen.begin( "workshop/12/other", true ) && text_is( screen.map_name( ), "other" ) &&
 			       text_is( screen.author( ), "" );
 		}
 

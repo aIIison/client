@@ -5,7 +5,6 @@
 #include "game_modules.h"
 #include "game_part.h"
 #include "hud_part.h"
-#include "loading_part.h"
 #include "menus_part.h"
 #include "os.h"
 #include "run_part.h"
@@ -97,10 +96,7 @@ namespace p2sr {
 	}
 
 	void Client::remove_level_screens( ) {
-		// the load hooks call the loading screen and hide_stock_menu, so they come out first.
-		loading( ).m_load_hooks.remove( );
-		loading( ).m_loading.remove( );
-		loading( ).m_switching.remove( );
+		m_components->remove( stage_t::loading );
 		game( ).m_map_from_challenge.remove( );
 		game( ).m_demo_from_map.remove( );
 		game( ).m_noclip_guard.remove( );

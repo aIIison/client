@@ -2,7 +2,6 @@
 
 #include "client/game_part.h"
 #include "client/hud_part.h"
-#include "client/loading_part.h"
 #include "client/menus_part.h"
 #include "client/run_part.h"
 #include "client/settings_part.h"
@@ -63,7 +62,7 @@ namespace p2sr {
 	Client g_client;
 
 	Client::Client( )
-	    : m_game( std::make_unique< GamePart >( this ) ), m_loading( std::make_unique< LoadingPart >( this ) ),
+	    : m_game( std::make_unique< GamePart >( this ) ),
 	      m_settings( std::make_unique< SettingsPart >( this ) ), m_run( std::make_unique< RunPart >( this ) ),
 	      m_hud( std::make_unique< HudPart >( this ) ), m_menus( std::make_unique< MenusPart >( this ) ) {
 	}
@@ -157,9 +156,8 @@ namespace p2sr {
 		hud( ).install_editor( );
 		settings( ).install_menu_sounds( );
 
-		// the boards, the menus and the screens they open, and the start-up film over the main menu.
+		// the boards, the menus and the screens they open.
 		components( ).install( stage_t::menus );
-		loading( ).install_splash( );
 
 		// pages that join Settings' navigation, and the screens over a level.
 		install_settings_pages( );
@@ -235,10 +233,8 @@ namespace p2sr {
 		game( ).install_fixes( );
 		components( ).install( stage_t::demos );
 
-		// the front-end trims, and the loading screens with them.
-		loading( ).install_loading_screen( );
-		loading( ).install_boot_screen( );
-		loading( ).install_load_hooks( );
+		// the loading screens, and the front-end trims with them.
+		components( ).install( stage_t::loading );
 		game( ).install_front_end( );
 	}
 
@@ -249,7 +245,6 @@ namespace p2sr {
 		run( ).install_guard( );
 
 		// what belongs to a run or to practice, the coop partner among it.
-		loading( ).install_instant_savestates( );
 		components( ).install( stage_t::run );
 
 		// they hear a map load and a level start after everything above.
@@ -363,17 +358,6 @@ namespace p2sr {
 		const std::string where = place ? settings::place_text( place->m_place ) : std::string{ };
 
 		return { info ? info->m_name : "", value, where, trigger };
-	}
-
-	// -- a restart's start, before startup --
-
-	void Client::resume_after_restart( const game_restart::resume_t& resume ) {
-		loading( ).m_resume  = resume;
-		loading( ).m_resumed = true;
-	}
-
-	void Client::start_instant( bool instant ) noexcept {
-		loading( ).m_instant_start = instant;
 	}
 
 	// -- the folders --
@@ -517,8 +501,6 @@ namespace p2sr {
 	void Client::apply_enabled_state( ) noexcept {
 		components( ).follow( );
 
-		// the loading screen and the HUD.
-		loading( ).m_loading.set_enabled( feature_active( feature_t::loading_screen ) );
 		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
 
 		// the run badge (HUD and menu) follows the mode and the features.

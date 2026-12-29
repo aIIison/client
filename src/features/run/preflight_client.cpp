@@ -2,12 +2,12 @@
 
 #include "client.h"
 #include "client/game_part.h"
-#include "client/loading_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "console.h"
 #include "coop/coop_link.h"
+#include "loading/game_restart.h"
 #include "match_lobby.h"
 #include "menus/pause_screen.h"
 #include "mod_loader.h"
@@ -50,7 +50,7 @@ namespace p2sr::preflight {
 		// a click on any screen's run badge opens it.
 		g_badge_click.m_open    = component_callback< &PreflightScreen::open >;
 		g_badge_click.m_context = &client( );
-		g_badge_click.m_restart = member_callback< &Client::loading, &LoadingPart::restart_game >;
+		g_badge_click.m_restart = component_callback< &game_restart::GameRestart::restart >;
 	}
 
 	void PreflightScreen::first_frame( ) {
@@ -179,7 +179,7 @@ namespace p2sr::preflight {
 			return switch_modpacks_off( );
 
 		case fix_t::restart:
-			return client( ).loading( ).restart_game( false );
+			return get< game_restart::GameRestart >( ).restart( false );
 
 		default:
 			return false;

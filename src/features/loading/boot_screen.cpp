@@ -59,6 +59,10 @@ namespace p2sr::loading {
 		return percent < first_frame_percent ? first_frame_percent : ready_percent;
 	}
 
+	BootScreen::BootScreen( ) : SelfAdding{ "boot_screen", stage_t::loading } {
+		after< LoadingScreen >( );
+	}
+
 	BootScreen::~BootScreen( ) {
 		remove( );
 	}
@@ -103,6 +107,8 @@ namespace p2sr::loading {
 	}
 
 	void BootScreen::remove( ) {
+		m_stages.remove( );
+		m_picture.remove( );
 		close_cover( );
 
 		if( m_sources.m_events )
@@ -224,7 +230,7 @@ namespace p2sr::loading {
 
 		const std::int64_t now = steady_us( );
 		if( !m_framed ) {
-			first_frame( now );
+			engine_runs( now );
 			return;
 		}
 
@@ -250,7 +256,7 @@ namespace p2sr::loading {
 	}
 
 	// the engine's first frame: from here on its own frames present the screen.
-	void BootScreen::first_frame( std::int64_t now_us ) {
+	void BootScreen::engine_runs( std::int64_t now_us ) {
 		take_cover( );
 		m_framed = true;
 
@@ -262,6 +268,9 @@ namespace p2sr::loading {
 	}
 
 	// -- the switching screen --
+
+	SwitchingScreen::SwitchingScreen( ) : SelfAdding{ "switching_screen", stage_t::loading } {
+	}
 
 	SwitchingScreen::~SwitchingScreen( ) {
 		remove( );

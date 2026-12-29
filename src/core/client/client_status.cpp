@@ -8,7 +8,6 @@
 #include "latency/low_latency.h"
 #include "latency/mouse_reads.h"
 #include "leaderboard.h"
-#include "loading_part.h"
 #include "performance_switch.h"
 #include "run/timer.h"
 #include "run_part.h"
@@ -171,11 +170,6 @@ namespace p2sr {
 
 		// -- the screens over the game --
 
-		// they go in at the first frame.
-		const char* load_hooks_state( const LoadHooks& hooks ) {
-			return hooks.hooked( ) ? "hooked" : "waiting for the engine";
-		}
-
 		void print_fullgame_and_screens( const Client& client, const output_t& output ) {
 			// the fullgame timer.
 			client.get< fullgame::Timer >( ).print_status( output.m_print, output.m_context );
@@ -193,14 +187,6 @@ namespace p2sr {
 
 			client.game( ).m_menu_cursor.status( cursor, sizeof( cursor ) );
 			output.line( "[p2sr]   menu cursor: %s", cursor );
-
-			// the load hooks.
-			const LoadHooks& hooks = client.loading( ).m_load_hooks;
-
-			if( hooks.problem( ) )
-				output.line( "[p2sr]   load hooks: unavailable, %s", hooks.problem( ) );
-			else
-				output.line( "[p2sr]   load hooks: %s", load_hooks_state( hooks ) );
 		}
 
 		void print_update_and_boards( const Client& client, const output_t& output ) {
@@ -405,7 +391,6 @@ namespace p2sr {
 		output.line( "[p2sr]   user data  %s", m_user_data.empty( ) ? "(none)" : m_user_data.c_str( ) );
 
 		run( ).m_run_mode.print_status( print, context );
-		loading( ).print_instant_status( print, context );
 
 		// every feature row.
 		for( std::size_t index = 0; index < feature_count( ); ++index )

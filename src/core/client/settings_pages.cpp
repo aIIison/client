@@ -8,7 +8,6 @@
 #include "find_or_add.h"
 #include "game_part.h"
 #include "keyboard_layout.h"
-#include "loading_part.h"
 #include "menus/menu_screen.h"
 #include "menus_part.h"
 #include "os.h"

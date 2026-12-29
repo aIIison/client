@@ -4,7 +4,6 @@
 #include "console.h"
 #include "demos/demo_start.h"
 #include "game_state.h"
-#include "loading_part.h"
 #include "run/run_mode.h"
 #include "settings/settings_model.h"
 #include "triggers/trigger_tools.h"
@@ -39,20 +38,6 @@ namespace p2sr {
 
 			console_print( moved ? "[p2sr] test teleport: moved\n"
 			                     : "[p2sr] test teleport: the player couldn't be moved\n" );
-		}
-
-		// p2sr_test_restart <runs|instant> [script]: the badge's restart, with the script the next start runs in
-		// place of this one's (tests/game/game_restart.ps1).
-		void test_restart_command( const sdk::CCommand& command ) {
-			const bool instant = std::strcmp( command.Arg( 1 ), "instant" ) == 0;
-
-			if( !instant && std::strcmp( command.Arg( 1 ), "runs" ) != 0 ) {
-				console_print( "[p2sr] usage: p2sr_test_restart <runs|instant> [next script]\n" );
-				return;
-			}
-
-			g_client.loading( ).m_restart_script = command.ArgC( ) >= 3 ? command.Arg( 2 ) : "";
-			g_client.loading( ).restart_game( instant );
 		}
 
 		// can a file in the logs folder have this name? letters, digits, - and _ only.
@@ -325,11 +310,6 @@ namespace p2sr {
 		m_engine.add_command( "p2sr_test_teleport",
 		                      "Move a player (test mode only): p2sr_test_teleport <x> <y> <z> [player].",
 		                      &test_teleport_command );
-
-		m_engine.add_command( "p2sr_test_restart",
-		                      "Restart the game for runs or with instant savestates (test mode only): "
-		                      "p2sr_test_restart <runs|instant> [next script].",
-		                      &test_restart_command );
 
 		m_engine.add_command( "p2sr_test_capture",
 		                      "Save the next frame to logs/<name>.bmp (test mode only): p2sr_test_capture <name>.",

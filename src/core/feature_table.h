@@ -38,10 +38,6 @@ namespace p2sr {
 		// client
 		hud,
 
-		// frontend
-		// the client's loading screen
-		loading_screen,
-
 		count
 	};
 
@@ -74,10 +70,6 @@ namespace p2sr {
 	inline constexpr feature_info_t feature_table[]{
 	    { "hud", 1, 1, "draw the in-run HUD: timer, splits, speed, inputs and status", run_status_t::allowed,
 	      feature_group_t::client },
-
-	    { "loading_screen", 1, 1,
-	      "cover every load with the client's loading screen: the map, its chapter and the load's progress",
-	      run_status_t::allowed, feature_group_t::frontend },
 	};
 
 	static_assert( std::size( feature_table ) == static_cast< std::size_t >( feature_t::count ),

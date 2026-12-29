@@ -18,7 +18,6 @@ namespace p2sr {
 
 	// the client's parts, one per area (client/<area>_part.h).
 	struct GamePart;
-	struct LoadingPart;
 	struct SettingsPart;
 	struct RunPart;
 	struct HudPart;
@@ -31,10 +30,6 @@ namespace p2sr {
 	namespace settings {
 		class FeatureSettings;
 		struct exception_t;
-	}
-
-	namespace game_restart {
-		struct resume_t;
 	}
 
 	// how the boot step started the client.
@@ -84,10 +79,6 @@ namespace p2sr {
 		// the parts. each has one overload, so a member_callback path can go through it.
 		GamePart& game( ) const noexcept {
 			return *m_game;
-		}
-
-		LoadingPart& loading( ) const noexcept {
-			return *m_loading;
 		}
 
 		SettingsPart& settings( ) const noexcept {
@@ -172,14 +163,6 @@ namespace p2sr {
 		// row is set first. arguments counts the command itself, as the console's does. lines go out like
 		// print_status's.
 		void feature_command( int arguments, const char* name, const char* value, print_fn_t print, void* context );
-
-		// a restart's resume file, which the core reads before startup: once the menu is up the client goes back where
-		// the player was. call it before startup.
-		void resume_after_restart( const game_restart::resume_t& resume );
-
-		// whether this start has instant savestates: the resume file's, else the boot step's answer. call it before
-		// startup.
-		void start_instant( bool instant ) noexcept;
 
 		// how this start was asked for, and where its files are.
 		const std::string& user_data( ) const noexcept {
@@ -294,7 +277,6 @@ namespace p2sr {
 		// the parts. they go in the reverse of this order: the leaderboard (menus) before the update check (settings),
 		// which runs on its worker.
 		std::unique_ptr< GamePart >     m_game;
-		std::unique_ptr< LoadingPart >  m_loading;
 		std::unique_ptr< SettingsPart > m_settings;
 		std::unique_ptr< RunPart >      m_run;
 		std::unique_ptr< HudPart >      m_hud;

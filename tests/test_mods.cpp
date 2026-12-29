@@ -391,14 +391,6 @@ namespace p2sr::tests {
 			return store.mod_get( "test_mod", key, value ) ? value : std::string( "(none)" );
 		}
 
-		// what p2sr_status prints about the mods.
-		std::string printed_status( mods::ModLoader& loader ) {
-			std::string printed;
-			loader.print_status( &append_line, &printed );
-
-			return printed;
-		}
-
 		const mods::mod_status_t* find_mod( const std::vector< mods::mod_status_t >& status, const char* id ) {
 			for( const mods::mod_status_t& entry : status ) {
 				if( entry.m_id == id )
@@ -588,7 +580,7 @@ namespace p2sr::tests {
 				on = on && ( entry.m_id != "test_mod" || ( entry.m_active && entry.m_status_text == "ready" ) );
 
 			// status says it is loaded, unverified.
-			on = on && printed_status( loader ).find( "loaded (unverified): ready" ) != std::string::npos;
+			on = on && loader.status( ).find( "loaded (unverified): ready" ) != std::string::npos;
 
 			return on;
 		}
@@ -874,7 +866,7 @@ namespace p2sr::tests {
 			const bool restarted = top_speed_after( loader, events, 0.0f, 1.0f ) == "1";
 
 			// p2sr_status names both.
-			const std::string lines = printed_status( loader );
+			const std::string lines = loader.status( );
 
 			const bool printed = lines.find( "2 found, 2 loaded, unverified mods loaded" ) != std::string::npos &&
 			                     lines.find( "hud_theme" ) != std::string::npos &&
@@ -1235,7 +1227,7 @@ namespace p2sr::tests {
 			const bool unlisted  = bench.starts( user_path, nullptr, other ) && only_theme( loader, false );
 			const bool in_client = bench.starts( empty_path, client_path.c_str( ), other ) &&
 			                       only_theme( loader, false );
-			const bool said = printed_status( loader ).find( "loaded (unverified)" ) != std::string::npos;
+			const bool said = loader.status( ).find( "loaded (unverified)" ) != std::string::npos;
 
 			// one file edited, one added, and one too large to read, all under the approved id.
 			user.write( "theme", "art/panel.rcss", "body { color: #000; }" );

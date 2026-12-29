@@ -10,7 +10,7 @@
 #include "game_state.h"
 #include "import/sar_import.h"
 #include "latency/frame_limiter.h"
-#include "loading_part.h"
+#include "loading/loading_screen.h"
 #include "part_callbacks.h"
 #include "pause_takeover.h"
 #include "run/run_mode.h"
@@ -215,7 +215,7 @@ namespace p2sr {
 			return false;
 
 		// a load keeps the game's cursor, unless there is something to click: its Leave button, or the console over it.
-		const loading::LoadingScreen& loading = m_client->loading( ).m_loading;
+		const loading::LoadingScreen& loading = m_client->get< loading::LoadingScreen >( );
 		const bool                    clicks  = loading.can_leave( ) || m_client->get< console::Console >( ).over_loading( );
 		if( loading.covering( ) && !clicks )
 			return false;

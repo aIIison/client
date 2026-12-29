@@ -38,8 +38,9 @@ namespace p2sr {
 
 	// when a component goes in, beside the client's older parts; only the last two stay once those are gone.
 	enum class stage_t : std::uint8_t {
-		demos,  // what records and plays them: the timers follow a demo from the frame it starts on
-		timer,  // before all that reads the challenge mode timer
+		demos,    // what records and plays them: the timers follow a demo from the frame it starts on
+		loading,  // the screens over a load and the start, which the engine calls before its first frame
+		timer,    // before all that reads the challenge mode timer
 		run,
 		fullgame,  // it hears a map load and a level start after the rest of the run
 		hud,

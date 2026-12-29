@@ -1,8 +1,8 @@
 #include "load_uncap.h"
 
 #include "bridge/engine_bridge.h"
-#include "client/loading_part.h"
 #include "fixes.h"
+#include "load_hooks.h"
 
 #include <cstdio>
 
@@ -73,7 +73,7 @@ namespace p2sr {
 		// a load lasts from the loading screen (the load hooks) until the player is in the level or back at the menu. a
 		// rushed stretch of a demo counts as one.
 		const game_state_t& state   = *event.m_state;
-		const bool          loading = state.m_loading || client( ).loading( ).m_load_hooks.loading( );
+		const bool          loading = state.m_loading || get< LoadHooks >( ).loading( );
 		const bool          hurries = game( ).rush( ).hurries( );
 
 		// the rule decides, and this only does it.
