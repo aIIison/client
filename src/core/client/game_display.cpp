@@ -11,6 +11,7 @@
 #include "user_data.h"
 #include "vulkan_layer.h"
 #include "vulkan_layer_env.h"
+#include "window.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -183,9 +184,11 @@ namespace p2sr {
 			leave_layer_out( "the client's Vulkan layer manifest couldn't be written" );
 	}
 
-	// mat_vsync in a window: the game asks DXVK for immediate presents in every window and never resets the device
-	// for mat_vsync there, so the layer presents in FIFO while it is on.
-	void GamePart::follow_window_vsync( const frame_event_t& ) {
+	void GamePart::follow_window( const frame_event_t& ) {
+		os::keep_window_place( UiBackend::instance( ).window( ) );
+
+		// mat_vsync in a window: the game asks DXVK for immediate presents in every window and never resets the device
+		// for mat_vsync there, so the layer presents in FIFO while it is on.
 		if( !m_mat_vsync )
 			m_mat_vsync = m_engine.find_variable( "mat_vsync" );
 
