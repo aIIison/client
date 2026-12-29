@@ -110,13 +110,19 @@ namespace p2sr::tests {
 
 		// they came back through the pair on the bridge out of it: landed from the bridge they are done with that trip too.
 		bool test_done_on_the_way( ) {
-			touch_t bridge       = touch_of( thing_kind_t::bridge );
-			bridge.m_last        = lands_on - 1;
-			const touch_t trip   = touch_of( thing_kind_t::portals, second_up, trip_tick + 10 );
-			replay_demo_t demo   = returning_run( );
+			touch_t bridge = touch_of( thing_kind_t::bridge );
+			bridge.m_last  = lands_on - 1;
+			const touch_t       trip   = touch_of( thing_kind_t::portals, second_up, trip_tick + 10 );
 			std::vector< bool > stands = stands_in_run( );
-			stands[ trip_tick + 12 ] = true;
+			stands[ trip_tick + 12 ]   = true;
+			replay_demo_t demo         = try_run( bridge, false );
 			find_uses( demo, { bridge, trip }, stands );
+
+			// the run came by there before too, so the place alone says nothing.
+			for( demos::track_moment_t& moment : demo.m_runner_moments ) {
+				if( moment.m_tick < 650 )
+					moment.m_position = behind_it;
+			}
 
 			next_try_t next{ };
 			next.m_touched = true;
