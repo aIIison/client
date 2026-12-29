@@ -631,7 +631,7 @@ namespace p2sr::tests {
 					states.push_back( { tick + 500, 0.0f, tick == 7, grounded } );
 
 				ticks.push_back( { tick, tick + 500 } );
-				positions.push_back( { tick, { } } );
+				positions.push_back( { tick, {} } );
 			}
 
 			demos::take_stances( states, ticks, positions );
@@ -641,7 +641,8 @@ namespace p2sr::tests {
 			std::string stances;
 
 			for( const sample_t& sample : samples )
-				stances += sample.m_airborne ? 'a' : sample.m_ducked ? 'd' : 'g';
+				stances += sample.m_airborne ? 'a' : sample.m_ducked ? 'd'
+				                                                     : 'g';
 
 			return stances == "gggaaagdgg";
 		}

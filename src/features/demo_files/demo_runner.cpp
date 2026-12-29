@@ -285,7 +285,7 @@ namespace p2sr::demos {
 			read_runner( bytes, size, states );
 
 			const std::vector< runner_state_t > no_timer;
-			const std::int32_t start = coop_run_start( by_timer ? states : no_timer, moments, final_ticks );
+			const std::int32_t                  start = coop_run_start( by_timer ? states : no_timer, moments, final_ticks );
 			coop_positions( moments, start, positions );
 
 			for( demo_position_t& position : positions )
