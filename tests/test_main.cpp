@@ -90,6 +90,7 @@ namespace p2sr::tests {
 		    settings_pages_tests,
 		    colour_picker_tests,
 		    menu_screen_tests,
+		    runner_checklist_tests,
 		    player_card_tests,
 		    startup_film_tests,
 		    display_tests,

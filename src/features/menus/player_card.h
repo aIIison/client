@@ -84,6 +84,11 @@ namespace p2sr::menu {
 			return m_view;
 		}
 
+		// speedrun.com knows the player by the name they gave.
+		bool runner_found( ) const noexcept {
+			return m_found;
+		}
+
 		// what stands in for the runs; empty while they show.
 		const char* runs_note( ) const noexcept {
 			return m_noted ? m_runs_note : "";
@@ -112,6 +117,7 @@ namespace p2sr::menu {
 		std::int64_t           m_asked_at{ };
 		speedrun::request_id_t m_request{ speedrun::invalid_request };
 		std::int64_t           m_now{ };
+		bool                   m_found{ };  // it answered with a player
 
 		// the name as Settings has it now, and how long it has been that.
 		std::string m_typed_name;

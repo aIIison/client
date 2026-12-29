@@ -28,7 +28,7 @@ namespace p2sr::sandbox {
 		    "  --compare pb|best|wr        what the HUD splits compare against\n"
 		    "  --settings [section] [n]    Settings (--scaling smooth|point, --colour NAME, --by-place [state], "
 		    "--sar-import [state], --board-account unlinked|sar|waiting|checking|linked|named|unreached|refused)\n"
-		    "  --menu, --in-map, --invite, --import-offer [nosar], --available, --dropdown\n"
+		    "  --menu, --in-map, --invite, --checklist [done|nosar], --available, --dropdown\n"
 		    "  --player noname|unknown|offline|loading\n"
 		    "  --mods [id], --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
 		    "  --fullgame, --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish "
@@ -152,8 +152,9 @@ namespace p2sr::sandbox {
 				options.m_settings_subsection = arguments.take_number( );
 		}
 
-		void read_import_offer( options_t& options, arguments_t& arguments ) {
-			options.m_import_offer = arguments.take_word( "nosar" ) ? 2 : 1;
+		void read_checklist( options_t& options, arguments_t& arguments ) {
+			options.m_checklist = true;
+			arguments.take_name( options.m_checklist_state );
 		}
 
 		void read_mods( options_t& options, arguments_t& arguments ) {
@@ -479,7 +480,7 @@ namespace p2sr::sandbox {
 		    { "--hud-option", 3, &read_hud_option },
 		    { "--hud-element", 1, &read_hud_element },
 		    { "--settings", 0, &read_settings },
-		    { "--import-offer", 0, &read_import_offer },
+		    { "--checklist", 0, &read_checklist },
 		    { "--mods", 0, &read_mods },
 		    { "--sar-import", 0, &read_sar_import },
 		    { "--custom-actions", 0, &read_custom_actions },

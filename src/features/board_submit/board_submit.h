@@ -105,6 +105,10 @@ namespace p2sr::board_submit {
 		// name of a key that is theirs, and the last characters of any other.
 		const char* note( const char* own_profile, const char* name );
 
+		bool installed( ) const noexcept {
+			return m_installed;
+		}
+
 		// -- submitting --
 
 		// whether runs may go anywhere at all: once submitting_approved, or to a test's fake board.

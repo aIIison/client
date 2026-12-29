@@ -91,6 +91,7 @@ namespace p2sr::tests {
 		    "speedrun_name",
 		    "leaderboard_old_fallback",
 		    "leaderboard_demo_cache_mb",
+		    "tool_checklist",
 		    "tool_board_account",
 		    "board_submit",
 		    "tool_sar_import",

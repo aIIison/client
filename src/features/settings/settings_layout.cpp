@@ -275,6 +275,7 @@ namespace p2sr::settings {
 		// -- Import --
 
 		constexpr layout_row_t setup_rows[]{
+		    { "tool_checklist" },
 		    { "tool_sar_import", { }, "Import SAR setup" },
 		};
 

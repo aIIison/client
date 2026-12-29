@@ -1,0 +1,143 @@
+<rml>
+<head>
+	<title>Runner checklist</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/rcss" href="../../theme/dialog.rcss"/>
+	<!--
+		The runner checklist, over the main menu at the first start and from
+		Settings, bound to the 'checklist' data model from features/menus.
+		lines holds what a runner brings along: each has its label and note,
+		mostly a button (press(index) does the line) or a text field (typed),
+		and a tick once it is done; problem marks a note that says what is wrong.
+		picked is the line Enter does, finished whether that is Done. typing
+		puts the keys in the speedrun.com name's field: set_name(value) takes
+		it, name_left() says that the field lost them. footer says which key
+		Restart is on. close() closes.
+	-->
+	<style>
+		/* the main menu stays in view behind it, darkened. */
+		body {
+			background-color: #00000000;
+		}
+
+		.checklist {
+			width: 860dp;
+			max-height: 92%;
+		}
+
+		.lines {
+			gap: 4dp;
+			min-height: 0dp;
+			overflow-y: auto;
+			margin: 0dp -14dp;
+			padding: 0dp 14dp;
+		}
+
+		/* the ticks stand on the card's edge, and the picked row reaches past it. */
+		.lines .menu-item {
+			margin: 0dp -14dp;
+			padding: 9dp 14dp;
+			gap: 16dp;
+			min-height: 68dp;
+		}
+
+		.lines .menu-title {
+			font-size: 24dp;
+		}
+
+		.lines .menu-subtitle {
+			font-size: 20dp;
+		}
+
+		.lines .menu-subtitle.problem {
+			color: #FFA850;
+		}
+
+		/* an empty box until the line is done. */
+		.tick {
+			width: 24dp;
+			height: 24dp;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			border: 2dp #FFFFFF40;
+			transition: background-color border-color 0.12s quadratic-out;
+		}
+
+		.tick img {
+			width: 20dp;
+			height: 20dp;
+		}
+
+		.tick.done {
+			background-color: #1C86E0;
+			border-color: #1C86E0;
+		}
+
+		.name-field {
+			width: 200dp;
+		}
+
+		.menu-item.selected .tick {
+			border-color: #0F131666;
+		}
+
+		.menu-item.selected .tick.done {
+			border-color: #1C86E0;
+		}
+
+		.menu-item.selected .menu-subtitle.problem {
+			color: #A04400;
+		}
+
+		.menu-item.selected .button {
+			background-color: #0F131626;
+			color: #0F1316;
+		}
+
+		.menu-item.selected .button:hover {
+			background-color: #0F131640;
+		}
+
+		.menu-item.selected .text-field {
+			background-color: #0F131626;
+			color: #0F1316;
+		}
+
+		.checklist-footer {
+			padding-top: 8dp;
+			gap: 16dp;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="checklist" data-event-keydown="key(ev.key_identifier)">
+	<div class="card dialog checklist">
+		<div class="card-head">
+			<span class="card-title">Runner checklist</span>
+			<span class="card-subtitle">Bring over what you have. Skip what you don't need.</span>
+		</div>
+
+		<div class="column lines">
+			<div class="menu-item" data-for="line : lines" data-if="line.shown" data-class-selected="line.picked" data-event-mouseover="pick(line.index)" data-event-click="press(line.index)">
+				<div class="tick" data-class-done="line.done"><img class="swap" data-class-hidden="!line.done" src="../../theme/icons/check.tga"/></div>
+				<div class="menu-text"><div class="menu-title">{{ line.label }}</div><div class="menu-subtitle" data-class-problem="line.problem">{{ line.note }}</div></div>
+				<div class="button small" data-if="line.button != ''">{{ line.button }}</div>
+				<div data-if="line.typed">
+					<input type="text" class="text-field name-field" placeholder="Name" leave-on-enter="" data-attr-value="name" data-event-commit="set_name(ev.value)" data-event-blur="name_left()"/>
+					<focus-field data-attrif-on="typing"/>
+				</div>
+			</div>
+		</div>
+
+		<div class="row spread checklist-footer">
+			<span class="status">{{ footer }}</span>
+			<div class="row" style="gap: 16dp;">
+				<div class="hints">
+					<span class="hint"><span class="kbd">↑↓</span>Line</span>
+					<span class="hint"><span class="kbd">Enter</span>Open</span>
+				</div>
+				<div class="button primary" data-class-is-hover="finished" data-event-mouseover="pick(lines.size)" data-event-click="close()">Done<span class="kbd on-accent">Esc</span></div>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

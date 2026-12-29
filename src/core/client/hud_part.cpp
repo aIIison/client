@@ -226,9 +226,10 @@ namespace p2sr {
 	}
 
 	void HudPart::close_covering_screens( ) {
-		Ui&                       ui       = m_client->ui( );
-		pause::PauseScreen&       pause    = m_client->menus( ).m_pause;
-		settings::SettingsScreen& settings = m_client->settings( ).m_settings;
+		Ui&                       ui        = m_client->ui( );
+		pause::PauseScreen&       pause     = m_client->menus( ).m_pause;
+		menu::RunnerChecklist&    checklist = m_client->menus( ).m_checklist;
+		settings::SettingsScreen& settings  = m_client->settings( ).m_settings;
 
 		// only the main menu's document: the menu stays open for itself, or its frame check would
 		// open it again at once.
@@ -242,6 +243,10 @@ namespace p2sr {
 
 		if( m_reopen_pause )
 			pause.close( );
+
+		// the runner checklist.
+		m_reopen_checklist = checklist.showing( );
+		checklist.close( );
 
 		// Settings.
 		m_reopen_settings = ui.showing( settings::SettingsScreen::screen_id );
@@ -266,9 +271,16 @@ namespace p2sr {
 		if( m_reopen_settings )
 			m_client->settings( ).m_settings.open( );
 
-		m_reopen_menu     = false;
-		m_reopen_pause    = false;
-		m_reopen_settings = false;
+		// the runner checklist, over them and where it was.
+		menu::RunnerChecklist& checklist = m_client->menus( ).m_checklist;
+
+		if( m_reopen_checklist )
+			checklist.open( checklist.picked( ) );
+
+		m_reopen_menu      = false;
+		m_reopen_pause     = false;
+		m_reopen_settings  = false;
+		m_reopen_checklist = false;
 	}
 
 	// -- the custom crosshair --

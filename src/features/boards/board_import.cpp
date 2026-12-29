@@ -329,18 +329,22 @@ namespace p2sr::boards {
 	// the player's data is imported once per Steam ID, as soon as the game told
 	// who they are.
 	void Boards::first_import( ) {
-		Config* config = m_sources.m_config;
 		if( !m_sources.m_first_import || m_import.running( ) )
 			return;
 
-		if( !config || m_imported_setting == invalid_setting )
+		if( !m_sources.m_config || m_imported_setting == invalid_setting )
 			return;
 
-		// it was done for them already.
-		if( std::strcmp( config->text( m_imported_setting ), m_profile ) == 0 )
-			return;
+		if( !imported( ) )
+			start_import( );
+	}
 
-		start_import( );
+	bool Boards::imported( ) const noexcept {
+		const Config* config = m_sources.m_config;
+		if( !config || m_imported_setting == invalid_setting || !m_profile[ 0 ] )
+			return false;
+
+		return std::strcmp( config->text( m_imported_setting ), m_profile ) == 0;
 	}
 
 	bool Boards::import_again( ) {

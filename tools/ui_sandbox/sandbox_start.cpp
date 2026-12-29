@@ -215,10 +215,11 @@ namespace p2sr::sandbox {
 		start_player( );
 
 		const bool started = m_settings.install( ) && m_menu.start( m_options.m_badge, m_player.card( ),
-		                                                            m_pictures, m_options.m_invite,
-		                                                            m_options.m_import_offer );
+		                                                            m_pictures, m_options.m_invite );
 		if( !started )
 			std::printf( "the main menu couldn't start\n" );
+		else if( m_options.m_checklist && !m_menu.open_checklist( m_options.m_checklist_state ) )
+			std::printf( "the runner checklist couldn't start\n" );
 	}
 
 	void Sandbox::start_mods( ) {
@@ -490,6 +491,11 @@ namespace p2sr::sandbox {
 
 	// the imports' rows as the client adds them: Import… and, as after an import, Undo with the import's date.
 	void Sandbox::add_import_rows( ) {
+		settings::row_tool_t checklist{ "tool_checklist" };
+		checklist.m_labels[ 0 ] = "Open";
+		checklist.m_act         = []( void*, std::int32_t ) {};
+		m_settings.set_row_tool( checklist );
+
 		// both imports show as done once, so each row offers Undo.
 		settings::row_tool_t import{ "tool_sar_import" };
 		import.m_context     = this;

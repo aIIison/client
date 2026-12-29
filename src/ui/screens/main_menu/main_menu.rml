@@ -11,11 +11,9 @@
 	<!--
 		The main menu, bound to the 'menu' data model from features/menus.
 		focus highlights a destination (0 to 5), Quit (6) or Resume (7).
-		confirm_quit asks for a second press. The first start's import
-		offer shows while offer_shown, offer('sar'), offer('livesplit')
-		and offer('close') answer it. arrived counts the parts that are there
-		after the startup film, -1 without one. Text sits at the edges and the
-		picture stays open: the destinations at the left, the chamber played
+		confirm_quit asks for a second press. arrived counts the parts that
+		are there after the startup film, -1 without one. Text sits at the
+		edges and the picture stays open: the destinations at the left, the chamber played
 		last under them, the player (theme/player_card.rml) at the bottom
 		right. Behind it all the game's own pictures drift and crossfade, that
 		chamber's first.
@@ -191,35 +189,10 @@
 			flex-shrink: 0;
 		}
 
-		/* the first start's import offer: a card at the top right,
-		   over the background, clear of the player and the invite card. */
-		.import-offer {
-			position: absolute;
-			z-index: 2;
-			right: 96dp;
-			top: 136dp;
-			display: flex;
-			flex-direction: column;
-			gap: 8dp;
-			width: 440dp;
-			padding: 18dp 20dp;
-		}
-
-		.import-offer-actions {
-			display: flex;
-			flex-direction: row;
-			gap: 8dp;
-			margin-top: 8dp;
-		}
-
 		/* with narrower windows the two halves come closer. */
 		@media (max-aspect-ratio: 3/2) {
 			.bottom {
 				left: 48dp;
-				right: 48dp;
-			}
-
-			.import-offer {
 				right: 48dp;
 			}
 
@@ -282,17 +255,6 @@
 		</div>
 	</div>
 
-	<div class="import-offer tool-panel reveal" data-class-hidden="!offer_shown || (arrived &gt;= 0 &amp;&amp; arrived &lt; 14)">
-		<span class="eyebrow">Welcome</span>
-		<span class="title-s text">{{ offer_sar ? 'Coming from SAR?' : 'Coming from LiveSplit?' }}</span>
-		<span class="body-s text-2">{{ offer_text }}</span>
-		<span class="caption text-4">You see every change first, and each can be undone. You can also import later, in Settings&nbsp;&gt;&nbsp;Import.</span>
-		<div class="import-offer-actions">
-			<div class="button small primary swap" data-class-hidden="!offer_sar" data-event-click="offer('sar')">Import SAR setup</div>
-			<div class="button small swap" data-class-primary="!offer_sar" data-class-hidden="!offer_livesplit" data-event-click="offer('livesplit')">Import LiveSplit splits</div>
-			<div class="button small" data-event-click="offer('close')">Not now</div>
-		</div>
-	</div>
 	<div class="invite-track" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 14" data-class-arriving="arrived &gt;= 14"><template src="p2sr-invite-card"/></div>
 </body>
 </rml>

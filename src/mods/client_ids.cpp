@@ -21,6 +21,7 @@
 #include "loading/loading_screen.h"
 #include "menus/menu_screen.h"
 #include "menus/pause_screen.h"
+#include "menus/runner_checklist.h"
 #include "modpacks/modpacks_page.h"
 #include "mods_screen.h"
 #include "partner_screen/partner_screen.h"
@@ -91,6 +92,7 @@ namespace p2sr::mods {
 		    hud::HudEditor::screen_id,
 		    loading::LoadingScreen::screen_id,
 		    menu::MenuScreen::screen_id,
+		    menu::RunnerChecklist::screen_id,  // its data model's name too
 		    pause::PauseScreen::screen_id,
 		    partner_screen::PartnerScreen::screen_id,
 		    practice::PracticeScreen::screen_id,

@@ -66,7 +66,8 @@ SCREENS = """
 --workshop voted
 --menu
 --menu --invite
---menu --import-offer
+--menu --checklist
+--menu --checklist done
 --mods
 --custom-actions editor
 --custom-actions map
