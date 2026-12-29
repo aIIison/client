@@ -558,6 +558,13 @@ namespace p2sr::fullgame {
 		return seconds_ticks( m_wakeup_paused_seconds );
 	}
 
+	bool Timer::counts_pauses( ) const noexcept {
+		if( !running( ) || m_following || !m_own_map || !m_in_level )
+			return false;
+
+		return !m_category->m_coop && std::strcmp( m_map, wakeup_map ) == 0;
+	}
+
 	void Timer::add_frame_time( const game_state_t& state, float frame_time ) {
 		if( !( frame_time > 0.0f ) )
 			return;
@@ -571,15 +578,12 @@ namespace p2sr::fullgame {
 			return;
 		}
 
-		// the rules time a pause on sp_a1_wakeup in a single player run; anywhere else one adds nothing.
 		// paused ticks don't move the game's tick, so the frame time counts, as for a load.
-		if( !state.m_paused || state.m_loading || m_category->m_coop )
+		if( !state.m_paused || state.m_loading || !counts_pauses( ) )
 			return;
 
-		if( std::strcmp( state.m_map, wakeup_map ) == 0 ) {
-			m_extra_seconds += frame_time;
-			m_wakeup_paused_seconds += frame_time;
-		}
+		m_extra_seconds += frame_time;
+		m_wakeup_paused_seconds += frame_time;
 	}
 
 	// -- the run's start and end --

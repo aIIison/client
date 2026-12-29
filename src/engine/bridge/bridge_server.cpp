@@ -32,10 +32,17 @@ namespace p2sr {
 
 		m_GameFrame.original( server, simulating );
 
-		// a paused server calls GameFrame without simulating; nothing moved.
 		bridge = active( );
-		if( bridge && simulating )
-			bridge->on_game_frame( );
+		if( !bridge )
+			return;
+
+		// a paused server calls GameFrame without simulating; nothing moved.
+		if( !simulating ) {
+			++bridge->m_idle_ticks;
+			return;
+		}
+
+		bridge->on_game_frame( );
 	}
 
 	void EngineBridge::on_game_frame( ) {

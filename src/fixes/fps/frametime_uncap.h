@@ -49,6 +49,10 @@ namespace p2sr {
 			return m_patch.installed( );
 		}
 
+		// the seconds the engine measured for this frame, and what it counted them as within its floor and ceiling.
+		// false when they aren't known.
+		bool frame_times( float& passed, float& counted ) const noexcept;
+
 		// once per frame, between two engine frames: skips the floor while a level runs, puts it back while a load
 		// does or the row is off. one branch while nothing changes.
 		void frame( bool loading );
@@ -58,6 +62,10 @@ namespace p2sr {
 		Address                     m_site;
 		std::vector< std::uint8_t > m_original;
 		std::vector< std::uint8_t > m_skip;
+
+		// the engine's frame time before its limits and after them; null when not known.
+		const float* m_passed{ };
+		const float* m_counted{ };
 
 		BytePatch        m_patch;
 		std::atomic_bool m_enabled{ };

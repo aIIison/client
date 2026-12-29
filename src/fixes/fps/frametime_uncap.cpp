@@ -24,12 +24,28 @@ namespace p2sr {
 		m_skip.assign( std::begin( frametime_floor_skip ), std::end( frametime_floor_skip ) );
 		m_site = load.m_start;
 
+		// the two times around the limits.
+		m_passed  = clamp.mark( 2 ).lead( ).as< const float* >( );
+		m_counted = clamp.mark( 3 ).lead( ).as< const float* >( );
+
 		return true;
 	}
 
 	void FrametimeUncap::remove( ) {
 		m_patch.remove( );
-		m_site = { };
+		m_site    = { };
+		m_passed  = nullptr;
+		m_counted = nullptr;
+	}
+
+	bool FrametimeUncap::frame_times( float& passed, float& counted ) const noexcept {
+		if( !m_passed || !m_counted )
+			return false;
+
+		passed  = *m_passed;
+		counted = *m_counted;
+
+		return true;
 	}
 
 	void FrametimeUncap::frame( bool loading ) {

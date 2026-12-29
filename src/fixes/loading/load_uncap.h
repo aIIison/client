@@ -71,6 +71,9 @@ namespace p2sr {
 			return m_value.lifted( );
 		}
 
+		// fps_max as it is now, also while it is lifted. false without it.
+		bool cap( float& value ) const noexcept;
+
 		// loads it lifted the cap for, for p2sr_feature.
 		unsigned lift_count( ) const noexcept {
 			return m_lifts;
