@@ -1144,6 +1144,29 @@ namespace p2sr::tests {
 			return pointer.misses( ) == 1 && pointer.x( ) == 7.0f;
 		}
 
+		// a glide as a 1000 Hz mouse sends it: every move since the last frame, and the end where it belongs.
+		bool test_pointer_rate( ) {
+			std::vector< test_pointer_step_t > steps;
+			if( !parse_pointer( { "rate", "1000" }, steps ) || !parse_pointer( { "glide", "100", "0", "100" }, steps ) )
+				return false;
+
+			TestPointer pointer;
+
+			for( const test_pointer_step_t& step : steps )
+				pointer.add( step );
+
+			std::vector< os::input_event_t > events;
+			pointer.advance( 10.0, events );
+			events.clear( );
+			pointer.advance( 10.05, events );
+			const bool many = events.size( ) >= 49 && events.size( ) <= 51 && events.back( ).m_x == 50;
+
+			events.clear( );
+			pointer.advance( 10.2, events );
+
+			return many && events.size( ) >= 49 && events.back( ).m_x == 100 && pointer.idle( );
+		}
+
 		// p2sr_test_record: the 1/fps steps of wall time, and the QOI encoding.
 		bool test_frame_recorder( ) {
 			// a 3x2 BGRX image, 4 bytes of row padding: (10,20,30) twice, then
@@ -1341,6 +1364,7 @@ namespace p2sr::tests {
 		    { "ui file paths", test_ui_file_paths },
 		    { "ui clock", test_ui_clock },
 		    { "test pointer", test_test_pointer },
+		    { "test pointer rate", test_pointer_rate },
 		    { "frame recorder", test_frame_recorder },
 		    { "display formats", test_display_formats },
 		};

@@ -339,7 +339,7 @@ namespace p2sr {
 		    "p2sr_test_pointer",
 		    "Move the UI's scripted pointer (test mode only): p2sr_test_pointer glide <x> <y> [ms]|glide @<screen> "
 		    "<action>[#n] [ms]|glide handle <name> <dx> <dy> [ms]|press|release|click|wait <ms>|key <name>|type "
-		    "<text>|hide.",
+		    "<text>|hide|rate <moves a second>.",
 		    &test_pointer_command );
 
 		m_engine.add_command(
