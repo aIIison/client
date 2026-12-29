@@ -198,10 +198,15 @@ there. DXVK-native's log goes to the run's `logs/` as on Windows. Mouse messages
 Input to display needs `VK_KHR_present_wait` from the driver, which Mesa's software rasterizer
 (llvmpipe) doesn't have.
 
+For [results on a Radeon RX 7600](performance.md#linux-on-a-radeon-rx-7600), the 32-bit
+Steam Runtime Vulkan probe and the game's `logs/portal2_linux_d3d9.log` both identified
+the card. Check the game's device and driver before reporting results. The host's
+`vulkaninfo --summary` can list a different Mesa version from the one the 32-bit game uses.
+
 First run, in WSL2 under `xvfb-run` (no GPU for Vulkan there, so DXVK used llvmpipe): every mode
 passed, and each traced frame paired its input read and its render end with its Present (89, 69
 and 68 frames, all of them paired). Its rates (7 to 9 fps) are the software rasterizer's, not a
-player's; measure on a Linux desktop with a GPU before comparing paths.
+player's.
 
 | Mode | Frames | Avg FPS | Input to present p50 / p99 ms | Present mode | Images |
 |---|---:|---:|---|---|---:|
@@ -245,7 +250,11 @@ triggers, the viewsnaps and a recorded partner, each on its own and nothing befo
 pwsh scripts/game_test.ps1 -Script tests/game/menu_frames.cfg -KeepData
 ```
 
-`logs/console.log` in the folder it keeps then has a "trace summary" after each name.
+`logs/console.log` in the folder it keeps has a "trace summary" after each name. For the longest
+frame, take the maximum `frame_ms` in the last N rows of `logs/frame_metrics.csv` just after
+each trace stops. N is that summary's frame count. Save a copy at each stop for long scripts
+because the file holds only the latest 65,536 frames across all traces. The maxima in the
+console summary measure input latency.
 
 ### Present path
 Whether a mode presents by **independent flip** or is **composed** by DWM is up to Windows and the

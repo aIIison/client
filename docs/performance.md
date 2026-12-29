@@ -4,8 +4,8 @@ The client carries p2boost's performance fixes (task 2.7, issue #21). This
 document explains every one: what problem it addresses, how the problem was
 found, what exactly is patched, why the output stays the same, which feature
 row controls it, and what p2boost measured. It is ported from p2boost's
-`technical.md` (same author, GPL-3.0); the measurements are p2boost's,
-on the same game build, and haven't been repeated in the client yet.
+`technical.md` (same author, GPL-3.0). The client measurements below identify
+the machine, build and scene so they can be distinguished from p2boost's.
 
 All addresses are preferred-image addresses in the supported Steam build
 (`23973718`) on Windows. Production code never uses them directly; every
@@ -98,8 +98,7 @@ Performance and Video row, on the numbers already taken (no new runs):
 
 ## Measuring performance
 
-so small per-frame savings are real but noisy. All numbers in this document
-are p2boost's and come from its `scripts/bench.ps1` unless stated otherwise:
+Unless stated otherwise, the numbers below come from p2boost's `scripts/bench.ps1`.
 
 - It launches Portal 2 itself (`-novid -high -vulkan -netconport`), drives it
   through the net console (which works from the main menu, unlike RCON),
@@ -156,6 +155,35 @@ performance comparison yet:
 The comparison p2boost made (above) needs a normal, visible start and is still to do.
 
 
+### Linux on a Radeon RX 7600
+
+[Issue #2170](https://github.com/aIIison/client/issues/2170), 2026-12-29. Release build
+`f1bf1777`, Portal 2 build 27196539, Ryzen 5 3600, 30 GiB usable RAM, Ubuntu 26.04.1
+(kernel 7.0.0-48-generic), Radeon RX 7600 with 32-bit RADV 26.3.2 and DXVK-native 3.0.2.
+The game ran under headless gamescope 3.16.20 on a GNOME Wayland host. The hidden Xwayland
+window measures the game and its presentation path. It cannot show how the desktop or monitor
+presents those frames.
+
+**Menus.** One pass of `tests/game/menu_frames.cfg` at 640×360, uncapped with vsync off.
+Each row covers a separate trace of about five seconds. The last column is the single longest
+game frame in that trace. The level, pause menu and HUD editor use `sp_a1_intro3`.
+
+| Scene | Average FPS | 1% low FPS | Longest frame (ms) |
+|---|---:|---:|---:|
+| Main menu | 4,339 | 1,824 | 12.28 |
+| Challenge mode | 2,351 | 1,572 | 1.18 |
+| Scrolling chapters | 2,343 | 1,176 | 5.71 |
+| Workshop | 2,598 | 1,810 | 1.22 |
+| Settings | 1,220 | 982 | 4.00 |
+| Dragging a slider at 1,000 moves/s | 1,065 | 137 | 292.14 |
+| Changing Settings pages | 1,405 | 134 | 24.49 |
+| In the level | 1,402 | 647 | 2.16 |
+| Pause menu | 1,421 | 977 | 1.86 |
+| HUD editor | 1,234 | 605 | 2.22 |
+
+The boot screen lasted 8.005 s without the startup film. The first slider press took one
+292 ms frame before the first drag movement. The six page changes each had a frame of 14–24 ms.
+
 ## Performance changes
 
 ### The client's DXVK
@@ -190,9 +218,7 @@ On Linux (#389) the same release's DXVK-native `libdxvk_d3d9.so` ships as
 `dxvk/libdxvk_d3d9.so`, with its SONAME set to the game's `libdxvk_d3d9.so` so
 the dynamic loader gives `shaderapivk.so` the copy already loaded, and the core
 sets `DXVK_WSI_DRIVER=SDL2` for it unless the player set it
-([re/renderer.md](re/renderer.md#the-bundled-dxvk-native-linux-389)). p2boost
-measured the Windows build only; the Linux one is checked to render, not
-measured.
+([re/renderer.md](re/renderer.md#the-bundled-dxvk-native-linux-389)). The [Linux measurements](#linux-on-a-radeon-rx-7600) use this build.
 
 **Result (p2boost's measurement).** Split-screen lobby: 2.03x frame rate
 (3.94 → 1.94 ms mean) with GPU busy time unchanged, so the whole saving is CPU
