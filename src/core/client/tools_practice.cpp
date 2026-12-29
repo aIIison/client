@@ -131,11 +131,11 @@ namespace p2sr {
 			return false;
 
 		// ask for it; false when one waits already.
-		GamePart&            game      = m_client->game( );
+		EngineBridge&        engine    = m_client->game( ).m_engine;
 		const savestate_op_t operation = load ? savestate_op_t::load : savestate_op_t::save;
 
-		if( !game.m_engine.request_savestate( operation, slot - 1, tools_part_callback< &ToolsPart::savestate_done >,
-		                                      m_client ) )
+		if( !engine.request_savestate( operation, slot - 1, tools_part_callback< &ToolsPart::savestate_done >,
+		                               m_client ) )
 			return false;
 
 		if( load )

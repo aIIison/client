@@ -85,7 +85,8 @@ Each `feature_info_t` row holds the name (used by `p2sr_feature` and the setting
 value, the maximum (1 for a switch, higher for a rate such as `partner_view_fps`), the help text,
 the **run status**, the group and the **Run mode minimum** (`m_run_minimum`, #580): for a rate row
 whose low values the verifiers don't accept, the lowest non-zero value Run mode allows. Below it
-the row is off in Run mode, as if it were 0. It is 0 (no limit) for every row but
+the row is off in Run mode, as if it were 0. `m_minimum` is the lowest value, which counts as off, and
+`m_grouped_in` the switch in Settings that stands for the row and a few more. The Run mode minimum is 0 (no limit) for every row but
 `shadow_depth_fps` and `partner_view_fps` (#1011), whose minimum is 30.
 
 - `run_status_t`: `allowed`, `pending_approval` (timing-neutral but not yet approved by
@@ -99,9 +100,9 @@ the row is off in Run mode, as if it were 0. It is 0 (no limit) for every row bu
   available, mode )`, `strictest_run_status( values, available, mode )`, `run_status_name( )`,
   `run_mode_name( )`.
 
-The table already has a row for every feature the plan names: the client features, the practice
-tools, p2boost's performance fixes (names, defaults, maxima and help copied from
-p2boost, `pending_approval` at first and `allowed` since verifiers approved them after #580) and the front-end trims. A task implements its rows; it
+The table had a row for every feature the plan names. p2boost's performance fixes (names, defaults, maxima and help
+copied from p2boost, `pending_approval` at first and `allowed` since verifiers approved them after #580) and the other
+fixes have moved to their classes. A task implements its rows; it
 doesn't rename them or change their run status, default or maximum: that needs a `contract`
 issue, and a run status change also needs the verifiers.
 

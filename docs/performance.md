@@ -29,10 +29,10 @@ for Windows and Linux, each with a note in [re/fixes.md](re/fixes.md). Its
 ## How the client applies the fixes
 
 p2boost is a Source server plugin and installs from its `Load`. The client's
-core loads before the engine, so `Fixes` (`src/fixes/fixes.h`) waits for the
-engine bridge's first `frame` event and installs on the game thread from
-there: it refreshes the module snapshot, connects its own interfaces, and
-installs each fix independently. A signature that doesn't match exactly once
+core loads before the engine, so the fixes go in at the engine bridge's first
+`frame` event, on the game thread (`GamePart::put_fixes_in`): `Fixes`
+(`src/fixes/fixes.h`) first refreshes the module snapshot and connects the
+interfaces they share, then each fix goes in on its own. A signature that doesn't match exactly once
 disables only that fix; the reason is listed under `issues:` in `p2sr_status`
 and the row reads `unavailable`. The hooks use the primitives in
 `src/util/memory/hook.h` (a VMT or function-pointer swap that remembers the
@@ -41,7 +41,7 @@ location only while the client still owns it, so SAR or another tool hooking
 later is never overwritten. Every fix comes out at the game's own client
 shutdown, while the modules it patched are still loaded.
 
-Each fix is one row of `core/feature_table.h` (group `performance`, run
+Each fix is one row, in its own constructor (`performance( )` puts it in the group; run
 status `allowed` since verifiers approved the fixes after #580, defaults and maxima copied from p2boost's fix
 table). Players switch them on the *Settings → Performance* page (#1706), but the *Steadier frame
 limiter* and *Low latency*, which are in *Settings → Video → Frame rate & latency*, and the two angle
@@ -59,7 +59,7 @@ installed. The setting is saved with the config. *All performance fixes* does wh
   `0` switches every performance row off and remembers their values, `1`
   brings them back (or the defaults).
 - `p2sr_feature [name] [value]` is p2boost's `p2boost_fix` for every row of
-  the feature table: with no argument it lists them, with a name it prints
+  the client: with no argument it lists them, with a name it prints
   the row, its counters (hits, skips, reuses) and help, with a value it sets
   it. A row whose fix didn't install refuses a non-zero value. The client
   registers it with the engine bridge, next to `p2sr_status`, so it exists on
@@ -653,7 +653,7 @@ per-frame rendering.
 1/N s old (a whole second at 1), which a lineup could notice. The verifiers
 accept 0 or 30 to 1000, so in Run mode a value from 1 to 29 counts as 0: the
 row is off, the depth maps render every frame, and the badge and the demo's
-stamp say off (`m_run_minimum` in `core/feature_table.h`). Practice mode
+stamp say off (`run_minimum( )` in its constructor). Practice mode
 allows every value.
 
 ### Two frames in flight on the render thread (`frame_queue_depth`)
@@ -998,14 +998,12 @@ save 1–2%.
 
 ## Source layout
 
-- `src/fixes/fixes.{h,cpp}`: the owner, `Fixes`: install on the game thread,
-  the event mapping, `available( )` per row, `apply( )` from the feature
-  values, cache invalidation and `p2sr_performance`. `p2sr_trace` is the engine
-  bridge's command; `GamePart::trace` writes the file. `display_handover.h`:
+- `src/fixes/fixes.{h,cpp}`: `Fixes`, what the fixes share. `performance_switch.*`: `p2sr_performance`. `p2sr_trace`
+  is the engine bridge's command; `GamePart::trace` writes the file. `latency/display_handover.h`:
   when the display adjustments' hooks reach the fixes (#511).
-- `src/fixes/loading/load_trace.*`: the load trace behind `p2sr_loads`; `load_screen_delays.*`: the load
+- `src/fixes/loading/loads.*`, `load_trace.*`: `p2sr_loads` and its trace; `load_screen_delays.*`: the load
   row (#146); `load_uncap.*`: `load_uncap` (#355); `wake_workers.*`: `wake_workers` (#1859).
-- `src/fixes/<fix>.{h,cpp}`: one class per row (`partner_view` serves
+- `src/fixes/<kind>/<fix>.{h,cpp}`: one class per row (`partner_view` serves
   `partner_view_fps`, `queued_frames` `frame_queue_depth`,
   `projected_shadow_cache` `shadow_cache`,
   `shadow_depth_reuse` `shadow_depth_reuse` and `shadow_depth_fps`).

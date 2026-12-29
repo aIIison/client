@@ -61,7 +61,7 @@ own mouse moves the view:
 
 Features don't hook. The game's raw mouse read already goes through the platform layer:
 `platform/raw_mouse.*` hooks `CInputSystem::GetRawMouseAccumulators` (slot 50), installed at every
-start by `fixes/fixes.cpp` whether or not the "Mouse on its own thread" row is on. The divider
+start by `fixes/latency/mouse_reads.cpp` whether or not the "Mouse on its own thread" row is on. The divider
 belongs there, after `RawMouseLatch::read`:
 
 - `RawMouse::set_count_divider( std::uint32_t x, std::uint32_t y )` (1 1 = off) and
