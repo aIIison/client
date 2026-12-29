@@ -323,14 +323,10 @@ namespace p2sr::workshop {
 			publish( );
 	}
 
-	// at the menu a map took over. over a map that one ended, or its pause.
 	bool WorkshopScreen::overtaken( const frame_event_t& event ) const {
-		if( !m_over_map )
-			return map_started( event );
-
 		const bool paused = m_sources.m_paused && m_sources.m_paused( m_sources.m_context );
 
-		return !paused || !map_started( event );
+		return screen_overtaken( event, m_over_map, paused );
 	}
 
 	// true once, when the time is over.

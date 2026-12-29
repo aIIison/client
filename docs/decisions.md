@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · With a recorded partner, Select chamber is the Practice screen
+**Decision:** in a practice session with a recorded partner, the pause menu's Select chamber opens the Practice screen
+over the paused map instead of the menu's own list, so the partner, You play and Partner timing can be chosen for the
+next chamber too.
+**Means:** it opens on the chamber being played, with the session's choices set. They count once a chamber starts:
+Escape leads back to the pause menu, and neither the partner in play nor a setting has changed. Single player chambers
+and a takeover start only from the main menu, and say so there. This narrows "Select chamber never leaves the map" of
+2026-12-26 for these sessions alone. Every other session keeps its list or the Workshop page, and so does a whole AMC
+run with the partner, which goes from level to level by itself. [recorded_partner.md](recorded_partner.md),
+[#2166](https://github.com/aIIison/client/issues/2166).
+
 ### 2026-12-29 · maintainer · A pin of the running game is a pin of the client
 **Decision:** a pin that the player makes on the taskbar while in game starts the client as its shortcut does, with the
 startup film and the update check. Pins made before that work as well, without pinning again. Portal 2's own pins stay as

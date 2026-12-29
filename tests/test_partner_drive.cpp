@@ -30,15 +30,15 @@ namespace p2sr::tests {
 		using namespace practice;
 		using namespace recorded_partner;
 
-		// the Practice screen's view: You play reads and writes the partner robot, and the demo is asked for
-		// the partner's side, except while the partner in play waits for another map's.
+		// the Practice screen's view: You play reads and writes the partner robot, and the demo is asked for the side
+		// the player doesn't pick there, except while the partner in play waits for another map's.
 		bool test_recorded_partner_practice_view( ) {
 			partner_rig_t rig;
 			rig.m_state = recorded_partner::demo_state_t::downloading;
 			Events                            events;
 			Config                            config;
 			recorded_partner::RecordedPartner partner;
-			if( !( partner.demo( "mp_coop_doors" ) == recorded_partner::demo_state_t::unknown &&
+			if( !( partner.demo( "mp_coop_doors", robot_t::blue ) == recorded_partner::demo_state_t::unknown &&
 			       partner.player_robot( ) == robot_t::blue ) )
 				return false;
 
@@ -59,8 +59,14 @@ namespace p2sr::tests {
 			if( !( partner.player_robot( ) == robot_t::orange ) )
 				return false;
 
-			if( !( partner.demo( "mp_coop_doors" ) == recorded_partner::demo_state_t::downloading &&
-			       rig.m_maps.size( ) == 1 && rig.m_maps[ 0 ] == "mp_coop_doors" ) )
+			// You play as it is set, then as it is picked over a paused map.
+			if( !( partner.demo( "mp_coop_doors", robot_t::orange ) == recorded_partner::demo_state_t::downloading &&
+			       rig.m_maps.size( ) == 1 && rig.m_maps[ 0 ] == "mp_coop_doors" &&
+			       rig.m_robots.back( ) == robot_t::blue ) )
+				return false;
+
+			partner.demo( "mp_coop_doors", robot_t::blue );
+			if( !( rig.m_robots.back( ) == robot_t::orange && partner.player_robot( ) == robot_t::orange ) )
 				return false;
 
 			// the partner in play waits for Doors: Lasers isn't asked for.
@@ -68,8 +74,9 @@ namespace p2sr::tests {
 				return false;
 
 			rig.m_maps.clear( );
-			if( !( partner.demo( "mp_coop_lasers" ) == recorded_partner::demo_state_t::unknown && rig.m_maps.empty( ) &&
-			       partner.demo( "mp_coop_doors" ) == recorded_partner::demo_state_t::downloading &&
+			if( !( partner.demo( "mp_coop_lasers", robot_t::blue ) == recorded_partner::demo_state_t::unknown &&
+			       rig.m_maps.empty( ) &&
+			       partner.demo( "mp_coop_doors", robot_t::blue ) == recorded_partner::demo_state_t::downloading &&
 			       rig.m_maps.size( ) == 1 ) )
 				return false;
 

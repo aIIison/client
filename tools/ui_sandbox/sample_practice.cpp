@@ -85,6 +85,7 @@ namespace p2sr::sandbox {
 			sources.m_actions.m_start_partner    = member_callback< &SamplePractice::start_partner >;
 			sources.m_actions.m_partner_offered  = []( void* ) { return true; };
 			sources.m_actions.m_partner_run      = member_callback< &SamplePractice::partner_run >;
+			sources.m_actions.m_player_robot     = member_callback< &SamplePractice::player_robot >;
 			sources.m_actions.m_set_player_robot = member_callback< &SamplePractice::set_player_robot >;
 			m_config.add( recorded_partner::timing_setting_info( ) );
 		}
@@ -128,8 +129,7 @@ namespace p2sr::sandbox {
 
 	// Doors' WR on the public boards (2026-12), as the sandbox's Board tab has it.
 	void SamplePractice::partner_run( const char*, practice::partner_run_t& run ) {
-		run.m_player = m_player;
-		run.m_demo   = m_demo;
+		run.m_demo = m_demo;
 
 		if( m_demo == recorded_partner::demo_state_t::unknown )
 			return;
@@ -147,6 +147,10 @@ namespace p2sr::sandbox {
 
 		run.m_ticks = 782;  // 13.03
 		copy_text( run.m_runners, "Luke (WR)" );
+	}
+
+	robot_t SamplePractice::player_robot( ) const {
+		return m_player;
 	}
 
 	void SamplePractice::set_player_robot( robot_t robot ) {

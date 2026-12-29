@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <string>
 
-// the pause menu's Go to hub: where it shows, when it can act, and its question.
+// what the pause menu offers by session: where Select chamber picks, and Go to hub, when it can act, and its question.
 namespace p2sr::tests {
 	namespace {
 		using coop_lobby::coop_progress_t;
@@ -20,6 +20,30 @@ namespace p2sr::tests {
 			state.m_coop_role = role;
 
 			return state;
+		}
+
+		// only a coop chamber played with a recorded partner, and nobody else, picks the next one on the Practice screen.
+		bool test_picker( ) {
+			using pause::picker_for;
+			using pause::picker_t;
+
+			const game_state_t single   = coop_state( "sp_a2_bts6", coop_role_t::none );
+			const game_state_t workshop = coop_state( "workshop/123456789/my_map", coop_role_t::none );
+			const game_state_t host     = coop_state( "mp_coop_doors", coop_role_t::host );
+			const game_state_t guest    = coop_state( "mp_coop_doors", coop_role_t::guest );
+
+			game_state_t solo  = host;
+			solo.m_splitscreen = true;
+
+			const bool partner = picker_for( solo, true ) == picker_t::practice;
+			const bool without = picker_for( solo, false ) == picker_t::list &&
+			                     picker_for( single, false ) == picker_t::list;
+			const bool online = picker_for( host, true ) == picker_t::list &&
+			                    picker_for( guest, true ) == picker_t::list;
+			const bool page = picker_for( workshop, false ) == picker_t::workshop &&
+			                  picker_for( workshop, true ) == picker_t::workshop;
+
+			return partner && without && online && page;
 		}
 
 		// both players have it in every coop map of the game's but the hubs, out of challenge mode.
@@ -181,6 +205,7 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
+		    { "pause select chamber by session", test_picker },
 		    { "pause hub offered", test_hub_offered },
 		    { "pause hub open", test_hub_open },
 		    { "pause hub asks first", test_hub_asks },
