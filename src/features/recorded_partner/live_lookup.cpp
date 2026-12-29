@@ -80,7 +80,8 @@ namespace p2sr::recorded_partner {
 			const touch_t& touch = m_demo.m_uses[ index ].m_touch;
 
 			if( touch.m_kind == thing_kind_t::gate && touch.m_gates[ 0 ].m_kind != demos::gate_kind_t::mover )
-				find_ours( m_game.m_use_live[ index ], touch.m_gates[ 0 ].m_entity, touch.m_gates[ 0 ].m_name, keep_rest );
+				find_ours( m_game.m_use_live[ index ], touch.m_gates[ 0 ].m_entity, opener_name( m_demo, touch.m_gates[ 0 ] ),
+				           keep_rest );
 		}
 
 		// nor is a link that can't be read waited for.
@@ -139,7 +140,7 @@ namespace p2sr::recorded_partner {
 		if( !m_sources.m_entity )
 			return "the game's entities can't be read";
 
-		find_ours( ours, gate.m_entity, gate.m_name, keep_rest );
+		find_ours( ours, gate.m_entity, opener_name( m_demo, gate ), keep_rest );
 
 		if( ours.m_index < 0 )
 			return "nothing of ours has its name";

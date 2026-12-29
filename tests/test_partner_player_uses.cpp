@@ -990,9 +990,19 @@ namespace p2sr::tests {
 			const std::int32_t shut = went_for( gate_touch( ), []( try_rig_t& rig ) { rig.m_value = 0; } );
 			const std::int32_t lost = went_for( gate_touch( ), []( try_rig_t& rig ) { rig.m_field = nullptr; } );
 
+			// a door has the name of all its parts, the entity that opened it one of its own.
+			replay_demo_t demo  = try_run( gate_touch( ), false );
+			demo.m_gate_changes = { change( gate_touch( ).m_gates[ 0 ].m_open, 5, "door-lower", gate_prop_t::sequence, 1, 1 ) };
+			try_rig_t parts( demo );
+			parts.m_entities[ 5 ].m_name = "door-lower";
+			parts.m_value                = 0;
+			parts.m_replay.start( 1000 );
+			parts.play_until( on_run( 1190 ) );
+
 			return expect_number( open, 0, "for an open door it went back" ) &&
 			       expect_number( shut, 1, "for a shut door it went back" ) &&
-			       expect_number( lost, 0, "for a door it can't read it went back" );
+			       expect_number( lost, 0, "for a door it can't read it went back" ) &&
+			       expect_number( parts.went( ), 1, "for a shut door of parts it went back" );
 		}
 
 		bool test_object_there( ) {
