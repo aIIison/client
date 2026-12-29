@@ -87,7 +87,7 @@ namespace p2sr::recorded_partner {
 
 		m_fell               = body_reason_t::none;
 		m_asked              = -1.0;
-		m_floored            = false;
+		m_floored            = -1;
 		m_floorless          = 0;
 		m_stand_tie          = -1;
 		m_placed_known       = false;

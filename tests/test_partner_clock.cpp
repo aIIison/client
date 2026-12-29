@@ -379,6 +379,45 @@ namespace p2sr::tests {
 			return stands && rig.m_replay.track( ) == 652.0;
 		}
 
+		// the runner's bridge comes under its feet as it stands (Bridge Repulsion), a few ticks late or not at all: it
+		// waits for that as for a lift, though the floor it stood on had been there.
+		bool steps_onto_late( bool comes ) {
+			replay_demo_t demo = walking_run( );
+			demo.m_on_ground.assign( 700, true );
+			body_item_t bridge{ };
+			bridge.m_kind          = body_item_kind_t::floor;
+			bridge.m_tick          = 680;
+			bridge.m_until         = 699;
+			bridge.m_verdict       = recorded_partner::body_verdict_t::trusted;
+			bridge.m_trusted_until = 680;
+			demo.m_items           = { bridge };
+
+			for( std::int32_t tick = 600; tick < 700; ++tick )
+				demo.m_runner_moments.push_back( { tick, { 500.0f, 0.0f, 0.0f }, { }, false } );
+
+			hold_rig_t rig( demo );
+			rig.m_runner.m_known    = true;
+			rig.m_runner.m_grounded = true;
+			rig.m_runner.m_position = { 500.0f, 0.0f, 0.0f };
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1079 );
+			rig.m_floor = false;
+			rig.follow( 1080, 1083 );
+			const bool waits = rig.m_replay.fell( ) == body_reason_t::none && rig.m_replay.track( ) == 680.0;
+			rig.m_floor      = comes;
+			rig.follow( 1084, 1095 );
+
+			const body_reason_t fell = comes ? body_reason_t::none : body_reason_t::floor;
+
+			if( waits && rig.m_replay.fell( ) == fell && ( rig.m_replay.track( ) > 680.0 ) == comes )
+				return true;
+
+			std::printf( "    clock steps onto a late bridge: comes %d waits %d (%.2f, %s)\n", comes, waits,
+			             rig.m_replay.track( ), body_reason_name( rig.m_replay.fell( ) ) );
+
+			return false;
+		}
+
 		// what it stands on goes away, also while a link holds it there: it falls
 		// at once, and for good.
 		bool test_clock_floor_goes( ) {
@@ -432,7 +471,7 @@ namespace p2sr::tests {
 				}
 			}
 
-			return stays;
+			return stays && steps_onto_late( true ) && steps_onto_late( false );
 		}
 
 		// a savestate taken off its track loads off it; one taken on it, on it.

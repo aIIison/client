@@ -725,6 +725,12 @@ namespace p2sr::recorded_partner {
 		return all_there( demo, body_item_kind_t::floor, tick, max_step, world );
 	}
 
+	bool other_floor( const replay_demo_t& demo, std::int32_t from, std::int32_t tick ) noexcept {
+		return std::any_of( demo.m_items.begin( ), demo.m_items.end( ), [ & ]( const body_item_t& item ) {
+			return item.m_kind == body_item_kind_t::floor && item.m_tick > from && item.m_tick <= tick;
+		} );
+	}
+
 	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at,
 	                       bool grounded, const body_world_t& world ) noexcept {
 		std::int32_t best{ none };

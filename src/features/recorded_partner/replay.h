@@ -961,7 +961,7 @@ namespace p2sr::recorded_partner {
 		body_reason_t m_fell{ body_reason_t::none };
 
 		double       m_asked{ -1.0 };  // m_into when its next step was asked for and its command given; -1 it wasn't
-		bool         m_floored{ };     // what it stands on has been there since it came onto it
+		std::int32_t m_floored{ -1 };  // the last tick of its way it stood on something of ours; -1 since it was in the air
 		std::int32_t m_floorless{ };   // server ticks in a row it has stood on nothing
 
 		// -- the other player --

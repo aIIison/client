@@ -205,7 +205,7 @@ namespace p2sr::recorded_partner {
 		m_asked        = -1.0;
 		m_stand        = body_reason_t::none;
 		m_stood        = 0;
-		m_floored      = false;
+		m_floored      = -1;
 
 		// our game's entities are looked up again.
 		m_runner_before_known = false;

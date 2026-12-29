@@ -208,6 +208,8 @@ have no name, so those are swept too.
 - **A floor P lands on** isn't checked on its first `max_step` steps unless it is a bridge: a moving part
   comes a tick or two off the run's. Nor on its last `max_step`: P may already be on the next one. A bridge out of a
   portal P shoots as it lands (Bridge Fling's Blue at 714) may come as late as that shot and `max_step` more.
+- **A floor P steps onto** from another one may be `outcome_late` (6) ticks late too: a lift, or R's bridge. One it
+  stands on already and that goes away lets it fall at once (`watch_floor`).
 - **A floor beside a linked portal** (`portal_zone`, 72: a portal's half height, the hull's half width
   and 2) may be at the other end, where no trace from here finds it: it is there too when that pair
   serves.
