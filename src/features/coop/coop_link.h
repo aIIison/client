@@ -275,7 +275,7 @@ namespace p2sr::coop {
 		void        install( ) override;
 		void        remove( ) override;
 		std::string status( ) const override;
-		void report( Report& report ) const override;
+		void        report( Report& report ) const override;
 
 		// listens to the timer's and the level's events; false when a source is missing or a listener
 		// couldn't be added.

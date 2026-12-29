@@ -220,7 +220,7 @@ namespace p2sr {
 		void remove( ) override;
 
 		std::string detail( ) const override;
-		void report( Report& report ) const override;
+		void        report( Report& report ) const override;
 
 		void set_link( const coop_spawn_link_t& link ) noexcept {
 			m_link = link;

@@ -117,11 +117,7 @@ namespace p2sr::tests {
 			ReportedRun( ) {
 				demos::stamps_sources_t sources = stamp_sources( m_events, m_sink );
 				sources.m_context               = this;
-				sources.m_report                = []( void* context, Report& report ) {
-					auto& run = *static_cast< ReportedRun* >( context );
-					++run.m_passes;
-					run.m_limiter.report( report );
-				};
+				sources.m_report                = &report_now;
 
 				m_game.m_interval_per_tick = default_interval_per_tick;
 				copy_text( m_game.m_map, "sp_a1_intro3" );
@@ -169,6 +165,13 @@ namespace p2sr::tests {
 			FakeSink    m_sink;
 
 		private:
+			static void report_now( void* context, Report& report ) {
+				auto& run = *static_cast< ReportedRun* >( context );
+
+				++run.m_passes;
+				run.m_limiter.report( report );
+			}
+
 			Events            m_events;
 			demos::DemoStamps m_stamps;
 			game_state_t      m_game{ };
@@ -191,9 +194,8 @@ namespace p2sr::tests {
 			run.frame( 9 );
 
 			const texts_t expected{
-				"0 precise cap=300 carry=0.5 fixed=off source=own_setting", "5 precise cap=300 carry=0.5 fixed=off source=x",
-				"7 off cap=300 carry=0.5 fixed=off source=x", "9 precise cap=300 carry=0.5 fixed=off source=x"
-			};
+			    "0 precise cap=300 carry=0.5 fixed=off source=own_setting", "5 precise cap=300 carry=0.5 fixed=off source=x",
+			    "7 off cap=300 carry=0.5 fixed=off source=x", "9 precise cap=300 carry=0.5 fixed=off source=x" };
 
 			return same( "stamps", run.close( ), expected );
 		}

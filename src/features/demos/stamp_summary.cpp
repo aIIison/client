@@ -435,8 +435,7 @@ namespace p2sr::demos {
 				break;
 
 			case stamp::message_state:
-				print_line( print, context, "%s: state %s = %s", where.c_str( ), entry.m_name.c_str( ),
-				            entry.m_value.c_str( ) );
+				print_line( print, context, "%s: state %s", where.c_str( ), value.c_str( ) );
 				break;
 
 			default: {

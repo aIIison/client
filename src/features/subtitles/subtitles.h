@@ -22,7 +22,7 @@ namespace p2sr::subtitles {
 		void        remove( ) override;
 		void        set_enabled( bool enabled ) override;
 		std::string status( ) const override;
-		void report( Report& report ) const override;
+		void        report( Report& report ) const override;
 
 		// a sound with a subtitle starts. true while lines show here, so the game's own subtitles stay away.
 		bool on_caption( const caption_t& caption );

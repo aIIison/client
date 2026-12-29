@@ -20,7 +20,7 @@ namespace p2sr {
 		// the graphics vendor's own way, which works with the row on or off, or the client's pacing and why not the
 		// vendor's.
 		std::string detail( ) const override;
-		void report( Report& report ) const override;
+		void        report( Report& report ) const override;
 
 	private:
 		// what holds frames back now, for report( ).

@@ -27,7 +27,7 @@ namespace p2sr {
 		void remove( ) override;
 
 		std::string detail( ) const override;
-		void report( Report& report ) const override;
+		void        report( Report& report ) const override;
 
 	private:
 		static int ExtractOccludedRenderables( sdk::CClientLeafSystem* leaf_system, int count, void* renderables,

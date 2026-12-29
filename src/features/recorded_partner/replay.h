@@ -20,14 +20,13 @@
 #include "portal_spots.h"
 #include "presses.h"
 #include "recovery.h"
+#include "replay_doings.h"
 #include "replay_sources.h"
 #include "run_demo.h"
 #include "run_path.h"
 #include "way_back.h"
 #include "way_search.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -133,9 +132,8 @@ namespace p2sr::recorded_partner {
 
 		// -- how it is timed --
 
-		// Partner timing: Adaptive (false) plays the track's links against our game's state, with a body; Exact
-		// (true) plays it on its own clock, one track tick a server tick, and looks at no link.
-		// takes effect at the next level start.
+		// Partner timing, from the next level start on: Adaptive (false) plays the track's links against our game's
+		// state, with a body; Exact (true) goes on by one track tick a server tick, and looks at no link.
 		void set_exact( bool exact ) noexcept {
 			m_exact_next = exact;
 		}
@@ -148,22 +146,6 @@ namespace p2sr::recorded_partner {
 		void keep_in_step( bool in_step );
 
 		// what it does now besides the run's own inputs, for the demos (replay_report.cpp).
-		struct doings_t {
-			const char* m_timing{ "off" };  // "exact" or "adaptive" while it plays
-			bool        m_undamaged{ };     // our game can't hurt its robot
-			bool        m_recovers{ };      // it may go back in its run
-			bool        m_goes_back{ };     // and does
-
-			// the objects it keeps on the run's path: in its hands, let go, and falling by themselves.
-			bool m_carried{ };
-			bool m_released{ };
-			bool m_falling{ };
-
-			bool m_outcomes{ };     // a press, a pickup or a portal our game missed is done for it
-			bool m_keeps_clear{ };  // it is put beside the other player, not into them
-			bool m_own_view{ };     // its view goes with the run's mouse
-		};
-
 		doings_t doings( ) const noexcept;
 
 		// -- going back in its run --

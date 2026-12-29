@@ -4,8 +4,6 @@
 
 namespace p2sr::recorded_partner {
 	namespace {
-		using doings_t = Replay::doings_t;
-
 		// a state of one switch for each robot.
 		void report_switch( Report& report, const char* name, bool blue, bool orange ) {
 			report.state( name, blue || orange ? "on" : "off" );
@@ -14,7 +12,7 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	Replay::doings_t Replay::doings( ) const noexcept {
+	doings_t Replay::doings( ) const noexcept {
 		doings_t doings{ };
 		if( !started( ) )
 			return doings;

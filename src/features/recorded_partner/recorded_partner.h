@@ -181,7 +181,7 @@ namespace p2sr::recorded_partner {
 		void        remove( ) override;
 		void        first_frame( ) override;
 		std::string status( ) const override;
-		void report( Report& report ) const override;
+		void        report( Report& report ) const override;
 
 		// off: a partner in play stops, and none starts.
 		void set_enabled( bool enabled ) override;

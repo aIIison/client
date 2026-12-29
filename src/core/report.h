@@ -6,12 +6,9 @@
 #include <string>
 #include <vector>
 
-// what the client is really doing now, for the demos. each component says it in its report( ): a state's name, a word
-// for it, and the values that change what it does:
-//     report.state( "frame_limiter", "precise" );
-//     report.value( "cap", 300 );
-// it is asked once a tick while a demo records, so a pass only mixes the values into a hash. a text is made of a state
-// that changed, and of no other.
+// what the client is really doing now, for the demos: each component says it in its report( ) (docs/style.md, "What
+// adds itself"). it is asked once a tick while a demo records, so a pass only mixes the values into a hash; a text is
+// made of a state that changed, and of no other.
 namespace p2sr {
 	class Report {
 	public:

@@ -1045,8 +1045,8 @@ values that change what it does. `F` numbers without a line are listed in the is
 | F110 | `window_vsync` | `0x37 window_vsync` | `window width=1920 height=1080 mat_vsync=0 client_waits=off present_mode=…` |
 | F111 | `frame_pacing` | `0x37 frame_pacing`, `0x41` | `reflex low_latency=on forced_ms=0 game_priority=raised present_priority=own` |
 | F113 | `material_cache_flush` | `0x37 material_cache_flush` | `on` |
-| F114 | `hud_layout` | `0x37 hud_layout` | `shown layout=cm` |
-| F115 | `hud_timer` | `0x37 hud_timer`, `0x37 hud_attempt`, `0x37 hud_status` | `shown splits=5 … comparison=wr comparison_ticks=573 comparison_splits=3 partner_delta=off` |
+| F114 | `hud_layout` | `0x37 hud_layout`; an element without a field of its own: `0x37 hud_viewsnap` | `shown layout=cm` |
+| F115 | `hud_timer` | `0x37 hud_timer`, `0x37 hud_attempt`, `0x37 hud_status`, `0x37 hud_fullgame` | `shown splits=5 … comparison=wr comparison_ticks=573 comparison_splits=3 partner_delta=off` |
 | F117 | `hud_inputs` | `0x37 hud_inputs` | `shown movement=on … hold_ms=100` |
 | F118 | `hud_speed` | `0x37 hud_speed` | `hidden` |
 | F120 | `hud_position` | `0x37 hud_position` | `shown x=on y=on z=on … decimals_shown=2` |
@@ -1061,7 +1061,7 @@ values that change what it does. `F` numbers without a line are listed in the is
 | F132 | `server_plugin_block` | `0x00` | every server plugin that is loaded; none with the block |
 | F134 | `cvar_access_overrides` | `0x37 cvar_access_overrides` | `changed cl_forwardspeed=16384 …`: the engine flags it has no more |
 | F135 | `route_line` | `0x37 route_line` | `drawn why_hidden=none` |
-| F137 | `takeover` | `0x37 takeover` | `playing blue=on orange=off target=900 lead_in=780 run_ticks=1100 retry_kept=on rushed=off` |
+| F137 | `takeover` | `0x37 takeover`, `0x37 hud_takeover` | `playing blue=on orange=off target=900 lead_in=780 run_ticks=1100 retry_kept=on rushed=off` |
 | F141 | `replay_damage_protection` | `0x37 replay_damage_protection` | `on blue=off orange=on` |
 | F142 | `coop_replay_start_hold` | `0x37 coop_replay_start_hold` | `held tick=212 level_held=off` |
 | F143 | `simulation_rush` | `0x37 simulation_rush`, `0x41` | `rushing run_start=off takeover=on demo_skip=off start_held=off`; `fixed step 166.667 ms` |
@@ -1071,7 +1071,7 @@ values that change what it does. `F` numbers without a line are listed in the is
 | F150 | `replay_outcome_correction` | `0x37 replay_outcome_correction` | `on blue=off orange=on` |
 | F152 | `coop_command_pacing` | `0x37 coop_command_pacing` | `ready host_paces=on guest_corrects=on` |
 | F153 | `wake_workers` | `0x23 wake_workers` | `1 active allowed` |
-| F154 | `karaoke_subtitles` | `0x37 karaoke_subtitles` | `on language=english` |
+| F154 | `karaoke_subtitles` | `0x37 karaoke_subtitles`, `0x37 hud_subtitles` | `on language=english` |
 | F155 | `button_stick` | `0x37 button_stick` | `inactive` |
 | F156 | `partner_session` | `0x37 partner_session` | `on robot=blue map=mp_coop_doors waits=off ends_here=off` |
 | F157 | `partner_recovery` | `0x37 partner_recovery` | `on blue=off orange=on goes_back=off` |

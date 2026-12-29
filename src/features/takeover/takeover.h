@@ -106,7 +106,7 @@ namespace p2sr::takeover {
 		void        remove( ) override;
 		void        first_frame( ) override;
 		std::string status( ) const override;
-		void report( Report& report ) const override;
+		void        report( Report& report ) const override;
 
 		// adds its settings and listens to the events. false when any of that failed.
 		bool install( const takeover_sources_t& sources );

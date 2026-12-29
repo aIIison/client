@@ -99,7 +99,7 @@ namespace p2sr {
 		void remove( ) override;
 
 		std::string detail( ) const override;
-		void report( Report& report ) const override;
+		void        report( Report& report ) const override;
 
 		// the precise wait and the pacing need the fps_max check and tier0's clock; false where they weren't found.
 		bool wait_available( ) const noexcept {

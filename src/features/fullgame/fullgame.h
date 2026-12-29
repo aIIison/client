@@ -566,7 +566,7 @@ namespace p2sr::fullgame {
 		// the run's setups, and whether they wait for the player to spawn on the chapter's first map.
 		chapter_setup_t m_run_setup{ };
 		bool            m_setup_pending{ };
-		chapter_setup_t m_given{ };         // what the player got, or was to get when it failed
+		chapter_setup_t m_given{ };  // what the player got, or was to get when it failed
 		bool            m_setup_failed{ };
 
 		// the last of its own maps it was on: another one after it ends the split.
