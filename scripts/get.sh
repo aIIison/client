@@ -34,7 +34,7 @@ main() {
 	trap 'rm -rf "$folder"' EXIT
 
 	# GitHub lists the newest release first; one without a Linux package (the run saves) is passed over.
-	download "$releases" "$folder/releases.json" || fail "GitHub didn't answer. Try again later."
+	download "$releases" "$folder/releases.json" || fail "GitHub didn't send its list of releases. It answers an address only 60 times an hour, so try again later."
 	found="$(grep -o '"browser_download_url": *"[^"]*/p2sr-client-[^"/]*-linux-x86\.tar\.gz' "$folder/releases.json" | head -n 1)"
 	package="${found##*\"}"
 	[ -n "$package" ] || fail "GitHub lists no Linux package."
