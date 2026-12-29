@@ -28,8 +28,6 @@ namespace p2sr::settings {
 	    { feature_t::custom_quickhud, "Crosshair", "Portal indicator",
 	      "Which portals are placed, on the left and right of the crosshair." },
 	    { feature_t::auto_demos, "Demos", "Record every attempt", "PB demos are kept forever." },
-	    { feature_t::leaderboards, "Leaderboards", "Leaderboards",
-	      "Shows the challenge mode boards, and downloads runs to watch." },
 	};
 
 	// switches that stand for several rows: fixes that do one job share a row, which leads their section and is on while

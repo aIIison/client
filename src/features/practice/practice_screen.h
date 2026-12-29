@@ -8,9 +8,7 @@
 #include "game_maps.h"
 #include "recorded_partner/recorded_partner.h"
 #include "robot.h"
-#include "ui.h"
-#include "ui_bind.h"
-#include "menus/screen_shared.h"
+#include "menus/screen.h"
 #include "takeover_card.h"
 
 #include <array>
@@ -89,11 +87,9 @@ namespace p2sr::practice {
 		bool ( *m_paused )( void* context ){ };
 	};
 
-	class PracticeScreen {
+	class PracticeScreen : public Screen< PracticeScreen > {
 	public:
-		static constexpr const char* screen_id  = "practice";
-		static constexpr const char* model_name = "practice";
-		static constexpr const char* document   = "screens/practice/practice.rml";
+		static constexpr const char* screen_id = "practice";
 
 		// the config setting that remembers the last map started here. it is
 		// state, not a choice: the '.' keeps it off the Settings screen.
@@ -106,28 +102,18 @@ namespace p2sr::practice {
 		static constexpr const char* with_partner_setting = "practice.with_partner";
 
 		struct sources_t {
-			Ui*                m_ui;
 			Config*            m_config;  // may be null: the last map isn't remembered
-			Events*            m_events;  // may be null: it never closes by itself
 			practice_actions_t m_actions;
 		};
 
-		PracticeScreen( ) = default;
-		~PracticeScreen( );
-		PracticeScreen( const PracticeScreen& )            = delete;
-		PracticeScreen& operator=( const PracticeScreen& ) = delete;
+		PracticeScreen( );
+		~PracticeScreen( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
+		void remove( ) override;
 
 		bool install( const sources_t& sources );
-		void remove( );
-
-		// off: it doesn't open, and closes at its next frame if it is up.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		bool available( ) const noexcept {
-			return m_installed && m_enabled.load( std::memory_order_relaxed );
-		}
 
 		// opens at the last map started here, when there is one.
 		bool open( );
@@ -140,12 +126,7 @@ namespace p2sr::practice {
 		// chosen there counts once a chamber starts, and closing it changes nothing.
 		bool open_over_map( const char* map );
 
-		void close( );
-		bool showing( ) const noexcept {
-			return m_open;
-		}
-
-		void set_badge( const run_mode::badge_t& badge );
+		void set_badge( const run_mode::badge_t& badge ) override;
 
 		// keyboard: the arrows pick the chamber and chapter, C is the Challenge mode switch, Enter starts, Escape goes
 		// back. for a recorded partner Tab picks the start, P the robot you play, E its timing, and D downloads a
@@ -224,7 +205,7 @@ namespace p2sr::practice {
 
 	private:
 		void add_settings( Config& config );
-		bool bind_model( );
+		void bind_values( model_binder_t& bind ) override;
 		void bind_events( model_binder_t& bind );
 
 		bool show( const char* map, bool over_map );
@@ -238,7 +219,6 @@ namespace p2sr::practice {
 		void build( );
 		void build_choices( );
 		void build_partner( );
-		void publish( );
 		void remember_map( );
 
 		// the selected map; null while there is none.
@@ -268,14 +248,26 @@ namespace p2sr::practice {
 
 		void edit_triggers( );
 
-		void on_frame( const frame_event_t& event );
+		void frame( const frame_event_t& event ) override;
+		void closing( ) override;
 
-		sources_t        m_sources{ };
-		ui_model_t       m_model{ invalid_model };
-		std::atomic_bool m_enabled{ true };
-		bool             m_open{ };
-		bool             m_over_map{ };  // bound: it is over the pause menu, not at the main menu
-		bool             m_installed{ };
+		// -- what it does with the client (practice_screen_client.cpp) --
+
+		practice_actions_t client_actions( ) const;
+		takeover_actions_t takeover_actions( ) const;
+
+		// the starts, and what the cards say of the recorded partner and the takeover.
+		bool          start_practice( const char* map, bool challenge );
+		bool          start_with_triggers( const char* map, bool challenge );
+		bool          practise_with_partner( const char* map );
+		void          read_partner_run( const char* map, partner_run_t& run );
+		std::uint32_t partner_revision( ) const;
+		bool          partner_offered( ) const;
+		bool          takeover_offered( ) const;
+		void          read_takeover_run( const char* map, bool partner, takeover_run_t& run );
+
+		sources_t m_sources{ };
+		bool      m_over_map{ };  // bound: it is over the pause menu, not at the main menu
 
 		// what it remembers.
 		setting_id_t m_last_map{ invalid_setting };
@@ -300,8 +292,7 @@ namespace p2sr::practice {
 		// the selected map's card.
 		char            m_name[ 48 ]{ };
 		bool            m_challenge{ };  // the Challenge mode switch
-		screen_badge_t  m_badge;
-		ChamberBackdrop m_backdrop;  // its picture
+		ChamberBackdrop m_backdrop;      // its picture
 		TakeoverCard    m_takeover;
 
 		// how long before the start its restarts put the player.

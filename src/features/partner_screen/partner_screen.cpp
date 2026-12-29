@@ -1,6 +1,7 @@
 #include "partner_screen.h"
 
 #include "display_format.h"
+#include "menus/menu_screen.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -43,34 +44,30 @@ namespace p2sr::partner_screen {
 		}
 	}
 
+	PartnerScreen::PartnerScreen( ) : Screen{ "partner" } {
+		needs< menu::MenuScreen >( );
+	}
+
 	PartnerScreen::~PartnerScreen( ) {
 		remove( );
 	}
 
 	// -- set up --
 
-	bool PartnerScreen::install( const sources_t& sources ) {
-		if( !sources.m_ui || !all_given( sources.m_actions ) )
+	bool PartnerScreen::install( const actions_t& actions ) {
+		if( !all_given( actions ) )
 			return false;
 
 		remove( );
-		m_sources = sources;
+		m_actions = actions;
 
-		// the document and the values it shows.
-		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
-
-		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
-		return m_installed;
+		Screen::install( );
+		return installed( );
 	}
 
-	bool PartnerScreen::bind_model( ) {
-		Ui&            ui = *m_sources.m_ui;
-		model_binder_t bind{ ui, m_model, this };
-		bind.also( m_badge.bind( ui, m_model ) );
-		bind.also( m_backdrop.bind( ui, m_model ) );
+	void PartnerScreen::bind_values( model_binder_t& bind ) {
+		bind_badge( bind );
+		bind.also( m_backdrop.bind( ui( ), model( ) ) );
 
 		// where the run starts.
 		bind.value( "subtitle", m_subtitle );
@@ -103,62 +100,29 @@ namespace p2sr::partner_screen {
 		bind.event< &PartnerScreen::start >( "start" );
 		bind.event< &PartnerScreen::close >( "back" );
 		bind.event< &PartnerScreen::key >( "key" );
-
-		return bind.m_bound;
 	}
 
 	void PartnerScreen::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
-		}
-
-		m_model     = invalid_model;
-		m_open      = false;
-		m_installed = false;
-		m_sources   = { };
+		Screen::remove( );
+		m_actions = { };
 	}
 
 	// -- opening and closing --
 
 	bool PartnerScreen::open( ) {
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
-			return false;
+		if( installed( ) )
+			build( );
 
-		build( );
-
-		if( m_open )
-			return true;
-
-		// a level that starts closes it, so it watches frames only while open.
-		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id,
-		                      member_callback< &PartnerScreen::on_frame >, this );
-
-		return m_open;
+		return Screen::open( );
 	}
 
-	void PartnerScreen::close( ) {
-		Ui* const shown_in = m_installed && m_open ? m_sources.m_ui : nullptr;
-		hide_screen( shown_in, m_sources.m_events, screen_id, member_callback< &PartnerScreen::on_frame >, this );
-		m_open = false;
-	}
-
-	// the run is always in practice, so the badge says so whatever the mode is now.
 	void PartnerScreen::set_badge( const run_mode::badge_t& badge ) {
-		run_mode::badge_t shown = badge;
-		shown.m_level           = run_mode::badge_level_t::practice;
-		shown.m_text            = "Practice";
-		shown.m_reasons |= run_mode::reason_bit( run_mode::reason_t::practice );
-
-		if( m_badge.set( shown ) )
-			publish( );
+		Screen::set_badge( practice_badge( badge ) );
 	}
 
-	void PartnerScreen::on_frame( const frame_event_t& event ) {
-		if( !m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
+	// a level that starts closes it.
+	void PartnerScreen::frame( const frame_event_t& event ) {
+		if( map_started( event ) ) {
 			close( );
 			return;
 		}
@@ -166,7 +130,7 @@ namespace p2sr::partner_screen {
 		const bool picture = m_backdrop.tick( event.m_frame_time );
 
 		// the demos come in on their own thread.
-		const partner_sets::state_t state = m_sources.m_actions.m_state( m_sources.m_actions.m_context );
+		const partner_sets::state_t state = m_actions.m_state( m_actions.m_context );
 		if( !( progress_of( state ) == m_progress ) )
 			build( );
 		else if( picture )
@@ -214,7 +178,7 @@ namespace p2sr::partner_screen {
 
 	// the levels of the course in the run's order.
 	void PartnerScreen::build_rows( ) {
-		const actions_t&                    actions = m_sources.m_actions;
+		const actions_t&                    actions = m_actions;
 		const std::vector< start_point_t >& points  = start_points( );
 
 		m_row_count = 0;
@@ -236,7 +200,7 @@ namespace p2sr::partner_screen {
 
 	// the picked level's card.
 	void PartnerScreen::build_level( ) {
-		const actions_t&           actions = m_sources.m_actions;
+		const actions_t&           actions = m_actions;
 		const start_point_t* const point   = selected_level( );
 		if( !point )
 			return;
@@ -276,7 +240,7 @@ namespace p2sr::partner_screen {
 	}
 
 	std::size_t PartnerScreen::missing_levels( const char*& trouble ) const {
-		const actions_t& actions = m_sources.m_actions;
+		const actions_t& actions = m_actions;
 		std::size_t      count{ };
 
 		for( const start_point_t& point : start_points( ) ) {
@@ -293,7 +257,7 @@ namespace p2sr::partner_screen {
 
 	// one line on the run's demos, and the bar.
 	void PartnerScreen::build_download( ) {
-		const actions_t&            actions = m_sources.m_actions;
+		const actions_t&            actions = m_actions;
 		const partner_sets::state_t state   = actions.m_state( actions.m_context );
 		const char*                 trouble = "";
 		const std::size_t           missing = missing_levels( trouble );
@@ -332,11 +296,6 @@ namespace p2sr::partner_screen {
 
 		m_download = static_cast< std::int32_t >( download_t::needed );
 		copy_text( m_download_text, ( left + display::middle_dot + size ).c_str( ) );
-	}
-
-	void PartnerScreen::publish( ) {
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
 	}
 
 	// -- where the run starts --
@@ -393,7 +352,7 @@ namespace p2sr::partner_screen {
 	}
 
 	void PartnerScreen::set_robot( robot_t robot ) {
-		const actions_t& actions = m_sources.m_actions;
+		const actions_t& actions = m_actions;
 		if( !actions.m_set_robot || robot == robot_t::none )
 			return;
 
@@ -403,30 +362,30 @@ namespace p2sr::partner_screen {
 	}
 
 	void PartnerScreen::download( ) {
-		if( !m_installed )
+		if( !installed( ) )
 			return;
 
-		m_sources.m_actions.m_download( m_sources.m_actions.m_context );
+		m_actions.m_download( m_actions.m_context );
 		build( );
 	}
 
 	// it stops with the part it is at, and the screen follows then.
 	void PartnerScreen::cancel( ) {
-		if( m_installed )
-			m_sources.m_actions.m_cancel( m_sources.m_actions.m_context );
+		if( installed( ) )
+			m_actions.m_cancel( m_actions.m_context );
 	}
 
 	bool PartnerScreen::start( ) {
-		const actions_t&           actions = m_sources.m_actions;
+		const actions_t&           actions = m_actions;
 		const start_point_t* const point   = selected_level( );
-		if( !m_installed || !point )
+		if( !installed( ) || !point )
 			return false;
 
 		const robot_t     robot = m_orange ? robot_t::orange : robot_t::blue;
 		const char* const why   = m_can_start ? actions.m_start( actions.m_context, robot, *point ) : m_why;
 
 		if( why )
-			m_sources.m_ui->toast( why, toast_t::info );
+			ui( ).toast( why, toast_t::info );
 
 		return !why;
 	}

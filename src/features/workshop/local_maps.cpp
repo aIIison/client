@@ -98,11 +98,14 @@ namespace p2sr::workshop {
 		}
 	}
 
+	LocalMaps::LocalMaps( ) : SelfAdding{ "workshop_maps", stage_t::menus } {
+	}
+
 	LocalMaps::~LocalMaps( ) {
 		remove( );
 	}
 
-	void LocalMaps::install( WorkshopScreen& page, const std::string& game_folder, const std::string& user_data ) {
+	void LocalMaps::connect( WorkshopScreen& page, const std::string& game_folder, const std::string& user_data ) {
 		remove( );
 
 		m_page        = &page;
@@ -333,13 +336,13 @@ namespace p2sr::workshop {
 
 	// -- the names Steam gives --
 
-	std::string LocalMaps::name( const char* map ) const {
+	std::string LocalMaps::name_of( const char* map ) const {
 		const auto known = m_index.find( map_number( map ) );
 
 		return known != m_index.end( ) ? known->second.m_name : std::string{ };
 	}
 
-	std::string LocalMaps::author( const char* map ) const {
+	std::string LocalMaps::author_of( const char* map ) const {
 		const auto known = m_index.find( map_number( map ) );
 
 		return known != m_index.end( ) ? known->second.m_author : std::string{ };

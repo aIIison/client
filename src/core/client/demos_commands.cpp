@@ -4,9 +4,9 @@
 #include "console.h"
 #include "demos/stamp_summary.h"
 #include "fullgame/fullgame.h"
+#include "fullgame/fullgame_screen.h"
 #include "game_part.h"
 #include "hud_part.h"
-#include "menus_part.h"
 #include "mod_loader.h"
 
 #include <algorithm>
@@ -59,15 +59,6 @@ namespace p2sr {
 		}
 
 		// -- playing one demo --
-
-		// p2sr_demos_play <file>: the Demos screen's Play, for one demo of the index.
-		void demos_play_command( const sdk::CCommand& command ) {
-			const char* file   = command.Arg( 1 );
-			const bool  played = g_client.demos( ).m_demos_screen.play_file( file );
-
-			console_print( played ? "[p2sr] demos screen: playing %s\n" : "[p2sr] demos screen: %s couldn't play\n",
-			               file );
-		}
 
 		// p2sr_cm_watch_latest: the newest demo, watched as from the challenge mode browser.
 		void cm_watch_latest_command( const sdk::CCommand& ) {
@@ -207,7 +198,7 @@ namespace p2sr {
 			               static_cast< int >( bounds.m_end_tick ) );
 
 			// play them.
-			const bool played = g_client.menus( ).m_fullgame_menu.watch_list( paths, "Run", bounds );
+			const bool played = g_client.get< fullgame::FullgameScreen >( ).watch_list( paths, "Run", bounds );
 
 			console_print( played ? "[p2sr] fullgame watch list: playing %zu demos\n"
 			                      : "[p2sr] fullgame watch list: none of %zu played\n",
@@ -225,7 +216,7 @@ namespace p2sr {
 		// p2sr_demo_watch_state: where a list is, the browser's and the Full game board's.
 		void demo_watch_state_command( const sdk::CCommand& ) {
 			print_watch( "demo", g_client.demos( ).m_cm_watch );
-			print_watch( "fullgame", g_client.menus( ).m_fullgame_menu.watch( ) );
+			print_watch( "fullgame", g_client.get< fullgame::FullgameScreen >( ).watch( ) );
 		}
 	}
 
@@ -233,9 +224,6 @@ namespace p2sr {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
 		// one demo, and what it holds.
-		engine.add_command( "p2sr_demos_play", "Play a recorded demo through the Demos screen: p2sr_demos_play <file>.",
-		                    &demos_play_command );
-
 		engine.add_command(
 		    "p2sr_demo_verify",
 		    "Check a demo's signature and demo data format and print its verification data: p2sr_demo_verify [file], "

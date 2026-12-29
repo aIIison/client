@@ -1,18 +1,14 @@
 #pragma once
 
 #include "elements/row_window.h"
-#include "events.h"
 #include "menus/chamber_backdrop.h"
 #include "menus/return_watch.h"
-#include "menus/screen_shared.h"
-#include "ui.h"
-#include "ui_bind.h"
+#include "menus/screen.h"
 #include "workshop/map_about.h"
 #include "workshop/workshop_maps.h"
 #include "workshop/workshop_pictures.h"
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -24,9 +20,6 @@
 namespace p2sr::workshop {
 	// what the page needs from outside. Any function may be null: what it is for is then missing.
 	struct page_sources_t {
-		Ui*     m_ui{ };
-		Events* m_events{ };  // may be null: no frame reaches the page
-
 		// -- the lists --
 
 		// each frame while the page is open, and once when it closes: no answer is wanted any more.
@@ -90,13 +83,11 @@ namespace p2sr::workshop {
 		void* m_context{ };
 	};
 
-	class WorkshopScreen {
+	class WorkshopScreen : public Screen< WorkshopScreen > {
 	public:
 		// -- installing --
 
-		static constexpr const char* screen_id  = "workshop";
-		static constexpr const char* model_name = "workshop";
-		static constexpr const char* document   = "screens/workshop/workshop.rml";
+		static constexpr const char* screen_id = "workshop";
 
 		// the rows bound at once: those in view, and a few on either side of them.
 		static constexpr std::int32_t row_capacity{ 32 };
@@ -104,18 +95,17 @@ namespace p2sr::workshop {
 		// how long the search field, the list and the marked map rest before Steam is asked.
 		static constexpr float rest_seconds{ 0.3f };
 
-		WorkshopScreen( ) = default;
-		~WorkshopScreen( );
-		WorkshopScreen( const WorkshopScreen& )            = delete;
-		WorkshopScreen& operator=( const WorkshopScreen& ) = delete;
+		WorkshopScreen( );
+		~WorkshopScreen( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
+		void remove( ) override;
 
 		bool install( const page_sources_t& sources );
-		void remove( );
 
-		// off: it doesn't open, and closes at its next frame if it is up.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
+		// what the client gives it.
+		page_sources_t client_sources( ) const;
 
 		// for the pictures' files; tests replace it. before the first open( ).
 		void set_picture_transport( Pictures::transport_fn_t transport, void* context ) noexcept {
@@ -126,18 +116,12 @@ namespace p2sr::workshop {
 
 		// without a download source the page is only half there, so it never opens.
 		bool available( ) const noexcept {
-			return m_installed && m_sources.m_download;
+			return installed( ) && m_sources.m_download;
 		}
 
-		// at the list it last showed, or at the maps on this PC while Steam's are missing.
+		// at the list it last showed, or at the maps on this PC while Steam's are missing. a download goes on when it
+		// closes.
 		bool open( );
-
-		// a download goes on. the pictures stay until the page has faded out.
-		void close( );
-
-		bool showing( ) const noexcept {
-			return m_open;
-		}
 
 		// right after a map started here was told to end: the page opens over the main menu, with the list, the search and
 		// the marked map it had. false when it can't.
@@ -146,8 +130,6 @@ namespace p2sr::workshop {
 		// over the pause menu of a map, with what it had when that map started. it closes when the pause ends, and what
 		// is played there tells went_on once it starts.
 		bool open_over_map( );
-
-		void set_badge( const run_mode::badge_t& badge );
 
 		// -- the map started from here --
 
@@ -159,6 +141,10 @@ namespace p2sr::workshop {
 
 		// this map of the list was started instead, so it is the marked one when the page comes back.
 		void went_on( const char* map );
+
+		// starts one, once the pre-run check has let it go: from the page, or after another map.
+		bool start_map( const char* map, const char* );
+		bool start_next_map( const char* map, const char* );
 
 		// -- what the sources tell --
 
@@ -306,6 +292,7 @@ namespace p2sr::workshop {
 		// workshop_view.cpp: what the page shows.
 
 		// install( )'s steps.
+		void bind_values( model_binder_t& bind ) override;
 		void bind_list( model_binder_t& bind );
 		void bind_card( model_binder_t& bind );
 		void bind_events( model_binder_t& bind );
@@ -317,11 +304,17 @@ namespace p2sr::workshop {
 		void scroll( std::int32_t first );
 		void press_vote( std::int32_t vote );
 
-		bool show( bool returning );
+		// opens over a map or the menu; held: with the list it still has.
+		bool show( bool over_map, bool held );
+		void prepare( bool again ) override;
 		void on_returned( );
 		bool overtaken( const frame_event_t& event ) const;
 		void show_again( );
-		void on_frame( const frame_event_t& event );
+		void frame( const frame_event_t& event ) override;
+
+		// the pictures stay until the page has faded out.
+		void closing( ) override;
+		void fade_out( const frame_event_t& event );
 		void free_pictures( );
 		bool rested( float& rest, float seconds ) noexcept;
 		bool watch_download( );
@@ -350,7 +343,9 @@ namespace p2sr::workshop {
 		void write_subtitle( );
 		void write_note( const char* problem );
 		void want_pictures( );
-		void publish( );
+
+		// every value, with the marked map's picture behind them.
+		void publish_all( );
 		void publish_rows( );
 		void notify( const char* text, toast_t kind );
 
@@ -366,13 +361,25 @@ namespace p2sr::workshop {
 			return m_missing[ 0 ] != '\0';
 		}
 
-		std::atomic_bool m_enabled{ true };
+		// -- what it does with the client (workshop_screen_client.cpp) --
+
+		std::int32_t pb( const map_t& map ) const;
+		bool         delete_from_disk( std::uint64_t number );
+		bool         open_folder( std::uint64_t number ) const;
+
+		// what comes from Steam, with the maps on this PC.
+		bool ask_lists( const request_t& request );
+		void tick_lists( float seconds );
+		void stop_lists( );
+
+		// starting a map, or another one from the pause menu of a map.
+		bool        play_map( const char* map );
+		bool        change_map( const char* map );
+		const char* change_problem( const char* map ) const;
 
 		page_sources_t m_sources{ };
-		ui_model_t     m_model{ invalid_model };
-		bool           m_installed{ };
-		bool           m_open{ };
 		bool           m_over_map{ };
+		bool           m_held{ };  // it opens with the list it still has
 
 		// the list held, and the indexes of the maps the search leaves.
 		std::vector< map_t >       m_maps;
@@ -402,7 +409,6 @@ namespace p2sr::workshop {
 		Pictures m_pictures;
 
 		// bound: the lists.
-		screen_badge_t                    m_badge;
 		std::int32_t                      m_list{ };
 		std::int32_t                      m_players{ };
 		char                              m_search[ 64 ]{ };

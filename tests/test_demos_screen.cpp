@@ -390,14 +390,11 @@ namespace p2sr::tests {
 
 				// the screen over that store, its actions logged.
 				demos::DemosScreen::sources_t sources{ };
-				sources.m_ui                = &m_ui;
-				sources.m_store             = &m_store;
-				sources.m_events            = &m_events;
 				sources.m_folder            = m_demos_folder.c_str( );
 				sources.m_actions.m_play    = member_callback< &rig_t::play >;
 				sources.m_actions.m_delete  = member_callback< &rig_t::erase >;
 				sources.m_actions.m_context = this;
-
+				m_screen.use( { &m_events, nullptr, &m_store, &m_ui } );
 				return m_screen.install( sources );
 			}
 
@@ -978,6 +975,7 @@ namespace p2sr::tests {
 			// as many as it lists.
 			add_older( rig, demos::max_listed - 7 );
 			rig.reopen_store( );
+			screen.close( );
 			screen.open( );
 			const bool full = screen.row_count( ) == demos::max_listed &&
 			                  text_is( screen.subtitle( ), "512 demos, 3 personal bests" );
@@ -985,6 +983,7 @@ namespace p2sr::tests {
 			// and one that is older than all of them.
 			rig.add( make_demo( "sp_a1_intro4", 600, now - 9000, true ), false );
 			rig.reopen_store( );
+			screen.close( );
 			screen.open( );
 			const bool more = screen.row_count( ) == demos::max_listed &&
 			                  text_is( screen.subtitle( ), "The newest 512 demos, 3 personal bests" );

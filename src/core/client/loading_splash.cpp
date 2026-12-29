@@ -5,7 +5,7 @@
 #include "find_or_add.h"
 #include "game_part.h"
 #include "loading/startup_film.h"
-#include "menus_part.h"
+#include "menus/menu_screen.h"
 #include "splash.h"
 #include "ui_backend.h"
 
@@ -45,7 +45,7 @@ namespace p2sr {
 		                                                       m_client ) ) {
 			UiBackend::instance( ).set_covered( true );
 			UiBackend::instance( ).hold_toasts( true );
-			m_client->menus( ).m_menu.hold( );
+			m_client->get< menu::MenuScreen >( ).hold( );
 			m_splash_waits = true;
 		}
 	}
@@ -104,7 +104,7 @@ namespace p2sr {
 	// where they stood.
 	bool LoadingPart::splash_ready( const game_state_t& state ) {
 		// a restart goes back from the menu; a map that the command line asked for comes in its place.
-		const bool resumes = m_resumed && !state.m_map[ 0 ] && m_client->feature_active( feature_t::main_menu );
+		const bool resumes = m_resumed && !state.m_map[ 0 ] && m_client->get< menu::MenuScreen >( ).on( );
 		const bool moving  = m_boot.showing( ) || m_loading.showing( ) || state.m_loading || resumes || m_placing;
 
 		m_settled_frames = moving ? 0 : m_settled_frames + 1;
@@ -145,7 +145,7 @@ namespace p2sr {
 		UiBackend::instance( ).set_covered( false );
 
 		m_splash_seen = true;
-		m_splash_ends = steady_seconds( ) + static_cast< double >( m_client->menus( ).m_menu.arrive( ) );
+		m_splash_ends = steady_seconds( ) + static_cast< double >( m_client->get< menu::MenuScreen >( ).arrive( ) );
 	}
 
 	void LoadingPart::forget_splash( ) {

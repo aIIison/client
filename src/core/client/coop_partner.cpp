@@ -1,5 +1,6 @@
 #include "coop_part.h"
 
+#include "boards/boards.h"
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
 #include "game_part.h"
@@ -128,7 +129,7 @@ namespace p2sr {
 	recorded_partner::demo_state_t CoopPart::partner_demo( const char* map, robot_t robot, char* path, std::size_t size,
 	                                                       std::int32_t* ticks ) {
 		constexpr auto  record = timer::comparison_t::world_record;
-		boards::Boards& boards = m_client->menus( ).m_boards;
+		boards::Boards& boards = m_client->get< boards::Boards >( );
 
 		switch( boards.partner_demo( map, record, robot, path, size, ticks ) ) {
 		case boards::run_status_t::ready:

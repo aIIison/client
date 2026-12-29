@@ -2,12 +2,10 @@
 
 #include "config.h"
 #include "elements/dropdown.h"
-#include "events.h"
 #include "file_picker.h"
 #include "import/livesplit_match.h"
+#include "menus/screen.h"
 #include "store.h"
-#include "ui.h"
-#include "ui_bind.h"
 
 #include <array>
 #include <atomic>
@@ -85,12 +83,8 @@ namespace p2sr::livesplit_import {
 		char                        m_key[ max_store_category ]{ };  // the store's category
 	};
 
-	class LivesplitImport {
+	class LivesplitImport : public Screen< LivesplitImport > {
 	public:
-		static constexpr const char* screen_id  = "livesplit_import";
-		static constexpr const char* model_name = "livesplit_import";
-		static constexpr const char* document   = "screens/livesplit_import/livesplit_import.rml";
-
 		// the dropdown ids: the category's row, then one per segment.
 		static constexpr std::int32_t category_id{ 0 };
 		static constexpr std::int32_t segment_id_base{ 1 };
@@ -99,33 +93,16 @@ namespace p2sr::livesplit_import {
 		using pick_fn_t = std::shared_ptr< const os::file_pick_t > ( * )( const char* title, const char* filter_label,
 		                                                                  const char* extension );
 
-		struct sources_t {
-			Ui*       m_ui;      // null: no screen (the tests); review( ) still fills the model
-			Events*   m_events;  // the frames a pending pick or read is polled on
-			Store*    m_store;
-			Config*   m_config;  // the place of the Settings row; fullgame_start and the chapter setups
-			pick_fn_t m_pick;    // null: the system's picker
-		};
+		LivesplitImport( );
+		~LivesplitImport( ) override;
 
-		LivesplitImport( ) = default;
-		~LivesplitImport( );
-		LivesplitImport( const LivesplitImport& )            = delete;
-		LivesplitImport& operator=( const LivesplitImport& ) = delete;
+		void install( ) override;
+		void remove( ) override;
 
-		bool install( const sources_t& sources );
-		void remove( );
-
-		bool installed( ) const noexcept {
-			return m_installed;
-		}
+		bool install( pick_fn_t pick );  // null: the system's picker
 
 		// the row's buttons: action 0 opens the review, 1 undoes the import.
 		void row_action( std::int32_t action );
-
-		// opens the review: with LiveSplit's recent Portal 2 files when its
-		// folder is known, else empty, offering to choose files or find
-		// LiveSplit's. false when the screen couldn't open.
-		bool open( );
 
 		// opens the file picker for splits files; each becomes a page. false
 		// when a pick, a read or an import is going or the feature isn't installed.
@@ -182,7 +159,6 @@ namespace p2sr::livesplit_import {
 		// a thread of their own and the screen closes once the store has
 		// them all; false without a page to import or while one is going.
 		bool apply( );
-		void close( );
 
 		// an import is being built; its progress in whole percent.
 		bool applying( ) const noexcept {
@@ -195,10 +171,6 @@ namespace p2sr::livesplit_import {
 
 		// "Building 3 / 12 attempts" in m_progress_text.
 		void write_progress( std::uint32_t built, std::uint32_t total );
-
-		bool showing( ) const noexcept {
-			return m_open;
-		}
 
 		// the shown page as it stands, for the tests and ui_sandbox.
 		const fullgame::category_t* category( ) const noexcept {
@@ -275,8 +247,8 @@ namespace p2sr::livesplit_import {
 		};
 
 		// install( )'s steps, and the dropdowns' callbacks.
-		void add_settings( Config& config );
-		bool bind_model( );
+		void add_settings( );
+		void bind_values( model_binder_t& bind ) override;
 		bool fill_dropdown( std::int32_t owner, Dropdown& dropdown );
 		void pick_dropdown( std::int32_t owner, std::size_t index );
 
@@ -284,7 +256,7 @@ namespace p2sr::livesplit_import {
 		void toggle_chapters( );
 
 		// the frames a pick, a read or an import is waited for on.
-		void        on_frame( const frame_event_t& event );
+		void        poll_frame( const frame_event_t& event );
 		static void build( apply_job_t& job );
 		void        listen( );
 		void        poll( );
@@ -292,9 +264,8 @@ namespace p2sr::livesplit_import {
 		static void run_read( read_job_t& job );
 		void        take_read( read_job_t& job );
 		bool        busy( ) const noexcept;
-		bool        show( );
 		void        rebuild( page_t& page );
-		void        publish( );
+		void        publish_all( );
 		void        publish_pages( );
 		void        publish_page( const page_t& page );
 		std::size_t publish_segments( const page_t& page );  // how many are skipped
@@ -311,11 +282,13 @@ namespace p2sr::livesplit_import {
 		const fullgame::start_choice_t* start_choice( const page_t& page ) const;
 		std::int32_t                    start_ticks( const page_t& page ) const;
 
-		sources_t  m_sources{ };
-		ui_model_t m_model{ invalid_model };
-		bool       m_installed{ };
-		bool       m_open{ };
-		bool       m_listening{ };
+		// it opens with LiveSplit's recent Portal 2 files when its folder is known, else empty, offering to choose files
+		// or find LiveSplit's.
+		void prepare( bool again ) override;
+		void closing( ) override;
+
+		pick_fn_t m_picker{ };
+		bool      m_listening{ };
 
 		setting_id_t m_imported_setting{ invalid_setting };
 		std::int64_t m_imported_at{ };

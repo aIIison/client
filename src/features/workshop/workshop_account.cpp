@@ -80,7 +80,7 @@ namespace p2sr::workshop {
 		}
 
 		write_card( );
-		publish( );
+		publish_all( );
 	}
 
 	void WorkshopScreen::set_vote( std::uint64_t item, vote_t vote ) {
@@ -90,7 +90,7 @@ namespace p2sr::workshop {
 			return;
 
 		m_card.m_vote = static_cast< std::int32_t >( vote );
-		publish( );
+		publish_all( );
 	}
 
 	void WorkshopScreen::set_author( std::uint64_t author, const std::string& name ) {
@@ -102,21 +102,21 @@ namespace p2sr::workshop {
 		m_about.set_author( author, clean_line( name, "" ) );
 		write_rows( );
 		write_card( );
-		publish( );
+		publish_all( );
 	}
 
 	void WorkshopScreen::show_details( map_details_t details ) {
 		m_about.set_details( std::move( details ) );
-		publish( );
+		publish_all( );
 	}
 
 	void WorkshopScreen::show_comments( map_comments_t comments ) {
 		m_about.set_comments( std::move( comments ) );
-		publish( );
+		publish_all( );
 	}
 
 	void WorkshopScreen::fail_details( std::uint64_t item ) {
 		m_about.fail( item );
-		publish( );
+		publish_all( );
 	}
 }

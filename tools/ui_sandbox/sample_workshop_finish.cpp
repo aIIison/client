@@ -66,7 +66,8 @@ namespace p2sr::sandbox {
 		m_result = make_result( state );
 		copy_text( m_state.m_map, m_result.m_map );
 
-		return m_screen.install( &m_ui, &m_events, actions ) && m_screen.open( m_result );
+		m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
+		return m_screen.install( actions ) && m_screen.open( m_result );
 	}
 
 	void SampleWorkshopFinish::frame( ) {

@@ -8,9 +8,8 @@
 #include "render/avatar_cache.h"
 #include "events.h"
 #include "menus/held_pause.h"
+#include "menus/screen.h"
 #include "store.h"
-#include "ui.h"
-#include "ui_bind.h"
 
 #include <array>
 #include <cstdint>
@@ -82,15 +81,9 @@ namespace p2sr::cm {
 		AvatarCache::load_fn_t m_avatar                                              = nullptr;
 	};
 
-	class CmFinishScreen {
+	class CmFinishScreen : public Screen< CmFinishScreen > {
 	public:
-		static constexpr const char* screen_id  = "cm_finish";
-		static constexpr const char* model_name = "cm_finish";
-		static constexpr const char* document   = "screens/cm_finish/cm_finish.rml";
-
 		struct sources_t {
-			Ui*              m_ui;
-			Events*          m_events;  // may be null: it never closes by itself, and a chamber can't start from the menu
 			finish_actions_t m_actions;
 
 			// the level select's times and the board column's boards: the
@@ -102,21 +95,17 @@ namespace p2sr::cm {
 			Config*         m_config = nullptr;
 		};
 
-		CmFinishScreen( ) = default;
-		~CmFinishScreen( );
-		CmFinishScreen( const CmFinishScreen& )            = delete;
-		CmFinishScreen& operator=( const CmFinishScreen& ) = delete;
+		CmFinishScreen( );
+		~CmFinishScreen( ) override;
+
+		void install( ) override;
+		void remove( ) override;
 
 		bool install( const sources_t& sources );
-		void remove( );
 
 		// shows the screen for this finish; can_watch: this attempt's demo is
 		// recorded. false when not installed or the UI can't show it.
 		bool open( const finish_view_t& view, bool can_watch );
-		void close( );
-		bool showing( ) const noexcept {
-			return m_open;
-		}
 
 		// what became of the run on its way to the boards, which comes later; "" while the client submits none.
 		void set_submit_line( const char* line );
@@ -253,7 +242,7 @@ namespace p2sr::cm {
 		// cm_finish_details.cpp: the board, its window, the splits and the graph of PBs.
 
 		// the data model (cm_finish_bind.cpp).
-		bool bind_model( );
+		void bind_values( model_binder_t& bind ) override;
 		void bind_columns( model_binder_t& bind );
 		void bind_finish( model_binder_t& bind );
 		void bind_events( model_binder_t& bind );
@@ -270,12 +259,12 @@ namespace p2sr::cm {
 		bool fill_chapters( std::int32_t owner, Dropdown& list );
 		void pick_chapter( std::int32_t owner, std::size_t index );
 
-		// open( )'s steps.
+		// opening it.
+		void prepare( bool again ) override;
 		void show_finish( const finish_view_t& view, bool can_watch );
 		void read_comparison( );
 		void read_board_start( );
 
-		void publish( );
 		void publish_rows( );
 		void notice( const char* text );
 
@@ -328,14 +317,19 @@ namespace p2sr::cm {
 			return { m_sources.m_browser.m_board, m_sources.m_browser.m_context, m_sources.m_browser.m_board_history };
 		}
 
-		void on_frame( const frame_event_t& event );
+		void frame( const frame_event_t& event ) override;
+		void closing( ) override;
 		void on_leaving( const frame_event_t& event );
 
-		sources_t  m_sources{ };
-		ui_model_t m_model{ invalid_model };
-		bool       m_open{ };
-		bool       m_installed{ };
-		HeldPause  m_pause;
+		// what it does with the client (cm_finish_client.cpp).
+		finish_actions_t client_actions( ) const;
+		void             on_finish( const timer_finish_event_t& event );
+		bool             restart_run( );
+		bool             next_chamber( const char* map );
+		bool             watch_demo( const char* title );
+
+		sources_t m_sources{ };
+		HeldPause m_pause;
 
 		// Next chamber, Main menu or Watch: waiting for the menu, then a
 		// frame more so the main menu opens first (as boards::DemoWatch does).

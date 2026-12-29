@@ -1,5 +1,6 @@
 #include "settings_part.h"
 
+#include "board_submit/board_submit.h"
 #include "config.h"
 #include "custom_actions/step_rows.h"
 #include "demos_part.h"
@@ -9,10 +10,11 @@
 #include "game_part.h"
 #include "game_state.h"
 #include "hud/crosshair.h"
-#include "menus_part.h"
+#include "part_callbacks.h"
 #include "performance_switch.h"
 #include "recorded_partner/recorded_partner.h"
 #include "run_part.h"
+#include "settings/open_settings.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 #include "text.h"
@@ -168,7 +170,7 @@ namespace p2sr {
 
 	// submitting runs waits for the boards, and the recorded partner plays in challenge mode only.
 	const char* SettingsPart::row_lock( const char* setting ) const {
-		if( const char* why = m_client->menus( ).m_board_submit.row_lock( setting ) )
+		if( const char* why = m_client->get< board_submit::BoardSubmit >( ).row_lock( setting ) )
 			return why;
 
 		if( m_client->game_state( ).m_challenge_mode )
@@ -205,7 +207,7 @@ namespace p2sr {
 	void SettingsPart::install_row_menu( ) {
 		m_settings.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &m_feature_settings );
 		m_settings.set_heading_state( member_callback< &settings::FeatureSettings::heading_state >, &m_feature_settings );
-		m_settings.set_elsewhere( member_callback< &Client::menus, &MenusPart::open_elsewhere >, m_client );
+		m_settings.set_elsewhere( component_callback< &settings::OpenSettings::open_elsewhere >, m_client );
 
 		// the place editor, where a row's values by place are edited.
 		settings::PlaceEditor::source_t places{ };

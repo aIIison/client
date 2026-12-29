@@ -244,8 +244,6 @@ namespace p2sr::tests {
 
 			bool start( ) {
 				page_sources_t sources{ };
-				sources.m_ui            = &m_ui;
-				sources.m_events        = &m_events;
 				sources.m_missing       = member_callback< &rig_t::missing >;
 				sources.m_ask           = member_callback< &rig_t::ask >;
 				sources.m_read_download = member_callback< &rig_t::read_download >;
@@ -260,7 +258,7 @@ namespace p2sr::tests {
 				sources.m_context       = this;
 
 				m_screen.set_picture_transport( member_callback< &server_t::answer >, &m_server );
-
+				m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
 				return m_screen.install( sources );
 			}
 
@@ -710,13 +708,11 @@ namespace p2sr::tests {
 				return false;
 
 			page_sources_t sources{ };
-			sources.m_ui      = &rig.m_ui;
-			sources.m_events  = &rig.m_events;
 			sources.m_ask     = member_callback< &rig_t::ask >;
 			sources.m_context = &rig;
 
 			WorkshopScreen& screen = rig.m_screen;
-
+			screen.use( { &rig.m_events, nullptr, nullptr, &rig.m_ui } );
 			return screen.available( ) && screen.install( sources ) && !screen.available( ) && !screen.open( ) &&
 			       !screen.open_after_leaving( ) && !screen.showing( ) && rig.m_requests == 0;
 		}
@@ -765,7 +761,7 @@ namespace p2sr::tests {
 				add( "data/workshop", "18000000000000000000", "1335760908.bsp", make_bsp( "info_player_start" ) );
 				add( "data/workshop", "11", "relay.bsp", make_bsp( "info_player_start" ) );
 
-				m_maps.install( m_page.m_screen, m_folder.file( "portal2" ), m_folder.file( "data" ) );
+				m_maps.connect( m_page.m_screen, m_folder.file( "portal2" ), m_folder.file( "data" ) );
 
 				return m_page.start( );
 			}
@@ -851,10 +847,10 @@ namespace p2sr::tests {
 			rig.m_maps.remove( );
 
 			// the next start reads them, and leaves the coop flag as it was read.
-			rig.m_maps.install( rig.m_page.m_screen, rig.m_folder.file( "portal2" ), rig.m_folder.file( "data" ) );
-			check( rig.m_maps.name( "workshop/11/relay" ) == "Laser Relay" );
-			check( rig.m_maps.name( "maps/workshop/11/relay.bsp" ) == "Laser Relay" );
-			check( rig.m_maps.name( "workshop/12/both" ).empty( ) && rig.m_maps.name( "sp_a1_intro2" ).empty( ) );
+			rig.m_maps.connect( rig.m_page.m_screen, rig.m_folder.file( "portal2" ), rig.m_folder.file( "data" ) );
+			check( rig.m_maps.name_of( "workshop/11/relay" ) == "Laser Relay" );
+			check( rig.m_maps.name_of( "maps/workshop/11/relay.bsp" ) == "Laser Relay" );
+			check( rig.m_maps.name_of( "workshop/12/both" ).empty( ) && rig.m_maps.name_of( "sp_a1_intro2" ).empty( ) );
 
 			// what it was told before it stopped announces no list now.
 			rig.m_maps.tick( );

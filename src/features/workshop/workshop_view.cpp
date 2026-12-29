@@ -89,7 +89,7 @@ namespace p2sr::workshop {
 
 	// the marked map's picture, or the game's when none will come. while either may still come, what shows stays.
 	void WorkshopScreen::write_backdrop( ) {
-		if( !m_open )
+		if( !showing( ) )
 			return;
 
 		const map_t* chosen = map( m_marked );
@@ -211,20 +211,18 @@ namespace p2sr::workshop {
 		m_pictures.request( wanted );
 	}
 
-	void WorkshopScreen::publish( ) {
+	void WorkshopScreen::publish_all( ) {
 		write_backdrop( );
-
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+		publish( );
 	}
 
 	// a scroll changes nothing else.
 	void WorkshopScreen::publish_rows( ) {
-		m_sources.m_ui->dirty( m_model, "rows" );
-		m_sources.m_ui->dirty( m_model, "first" );
+		ui( ).dirty( model( ), "rows" );
+		ui( ).dirty( model( ), "first" );
 	}
 
 	void WorkshopScreen::notify( const char* text, toast_t kind ) {
-		m_sources.m_ui->toast( text, kind );
+		ui( ).toast( text, kind );
 	}
 }

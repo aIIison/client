@@ -3,12 +3,10 @@
 #include "config.h"
 #include "events.h"
 #include "menus/chamber_backdrop.h"
-#include "menus/screen_shared.h"
+#include "menus/screen.h"
 #include "partner_session/partner_session.h"
 #include "partner_sets/partner_sets.h"
 #include "robot.h"
-#include "ui.h"
-#include "ui_bind.h"
 
 #include <array>
 #include <atomic>
@@ -61,39 +59,20 @@ namespace p2sr::partner_screen {
 		ready,
 	};
 
-	class PartnerScreen {
+	class PartnerScreen : public Screen< PartnerScreen > {
 	public:
-		static constexpr const char* screen_id  = "partner";
-		static constexpr const char* model_name = "partner";
-		static constexpr const char* document   = "screens/partner/partner.rml";
+		PartnerScreen( );
+		~PartnerScreen( ) override;
 
-		struct sources_t {
-			Ui*       m_ui{ };
-			Events*   m_events{ };  // may be null: it never closes by itself
-			actions_t m_actions;
-		};
+		void install( ) override;
+		void remove( ) override;
 
-		PartnerScreen( ) = default;
-		~PartnerScreen( );
-		PartnerScreen( const PartnerScreen& )            = delete;
-		PartnerScreen& operator=( const PartnerScreen& ) = delete;
-
-		bool install( const sources_t& sources );
-		void remove( );
-
-		// off: it doesn't open, and closes at its next frame if it is up.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
+		bool install( const actions_t& actions );
 
 		// opens where it was left. a download goes on while it is closed.
 		bool open( );
-		void close( );
-		bool showing( ) const noexcept {
-			return m_open;
-		}
 
-		void set_badge( const run_mode::badge_t& badge );
+		void set_badge( const run_mode::badge_t& badge ) override;
 
 		// the arrows pick the level and the course, Tab the robot, D downloads or cancels, Enter starts, Escape goes back.
 		void key( std::int32_t key );
@@ -163,15 +142,14 @@ namespace p2sr::partner_screen {
 
 		static progress_t progress_of( const partner_sets::state_t& state ) noexcept;
 
-		bool bind_model( );
+		void bind_values( model_binder_t& bind ) override;
+		void frame( const frame_event_t& event ) override;
 		void pick_robot( std::int32_t orange );
-		void on_frame( const frame_event_t& event );
 
 		void build( );
 		void build_rows( );
 		void build_level( );
 		void build_download( );
-		void publish( );
 		void step_level( std::int32_t step );
 
 		// how many levels couldn't be downloaded; trouble is the first one's reason, untouched for none.
@@ -179,11 +157,7 @@ namespace p2sr::partner_screen {
 
 		const partner_session::start_point_t* selected_level( ) const noexcept;
 
-		sources_t        m_sources{ };
-		ui_model_t       m_model{ invalid_model };
-		bool             m_installed{ };
-		bool             m_open{ };
-		std::atomic_bool m_enabled{ true };
+		actions_t m_actions;
 
 		// bound values: the levels of a course.
 		std::array< level_row_t, max_rows > m_rows{ };
@@ -208,7 +182,6 @@ namespace p2sr::partner_screen {
 		char         m_why[ 128 ]{ };
 		bool         m_can_start{ };
 
-		screen_badge_t  m_badge;
 		ChamberBackdrop m_backdrop;
 	};
 }

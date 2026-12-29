@@ -55,8 +55,6 @@ namespace p2sr::tests {
 				add( game, "5", "map5.bsp", map );
 
 				page_sources_t sources{ };
-				sources.m_ui          = &m_ui;
-				sources.m_events      = &m_events;
 				sources.m_tick        = member_callback< &rig_t::tick >;
 				sources.m_ask         = member_callback< &rig_t::m_maps, &LocalMaps::ask >;
 				sources.m_find_file   = member_callback< &rig_t::m_maps, &LocalMaps::file >;
@@ -66,7 +64,8 @@ namespace p2sr::tests {
 				sources.m_download    = member_callback< &rig_t::download >;
 				sources.m_context     = this;
 
-				m_maps.install( m_screen, m_folder.file( game ), m_folder.file( "data" ) );
+				m_maps.connect( m_screen, m_folder.file( game ), m_folder.file( "data" ) );
+				m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
 
 				if( !m_screen.install( sources ) || !m_screen.open( ) )
 					return false;

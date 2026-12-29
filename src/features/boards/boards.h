@@ -8,6 +8,7 @@
 #include "config.h"
 #include "demo_watch.h"
 #include "events.h"
+#include "feature.h"
 #include "leaderboard.h"
 #include "robot.h"
 #include "run/timer.h"
@@ -67,7 +68,7 @@ namespace p2sr::boards {
 		bool m_first_import;
 	};
 
-	class Boards {
+	class Boards : public Feature< Boards > {
 	public:
 		// remembers the Steam ID the game ran as, so the rank shows from the
 		// first screen of the next start, before any map loaded. the game
@@ -82,21 +83,20 @@ namespace p2sr::boards {
 		// and the run's demo and changelog ids, "sp_a1_intro3 new 502 7002". hidden like the Steam ID.
 		static constexpr const char* compared_setting = "leaderboards.compared";
 
-		Boards( ) = default;
-		~Boards( );
-		Boards( const Boards& )            = delete;
-		Boards& operator=( const Boards& ) = delete;
+		Boards( );
+		~Boards( ) override;
+
+		void install( ) override;
+		void remove( ) override;
 
 		bool install( const boards_sources_t& sources );
-		void remove( );
 
 		bool installed( ) const noexcept {
 			return m_installed;
 		}
 
-		// the leaderboards row. off: nothing is known or asked for, and a
-		// download stops.
-		void set_enabled( bool enabled );
+		// off: nothing is known or asked for, and a download stops.
+		void set_enabled( bool enabled ) override;
 
 		// the account "you" is on the boards: the Steam ID the game runs as. 0 keeps the one remembered. as soon as it
 		// is known (here, or the remembered one at install) the player's times on every map are asked for and go to
@@ -260,6 +260,13 @@ namespace p2sr::boards {
 		void set_changes( const char* map, const std::vector< leaderboard::change_t >& changes );
 
 	private:
+		// what the client gives it, and how it learns the player's account (boards_client.cpp).
+		boards_sources_t client_sources( ) const;
+		bool             add_import_row( );
+		void             press_import( std::int32_t );
+		void             ask_steam_id( const frame_event_t& event );
+		void             take_level_steam_id( const level_start_event_t& event );
+
 		// the last answer for one chamber.
 		struct map_board_t {
 			std::vector< leaderboard::board_entry_t > m_entries;
@@ -417,7 +424,6 @@ namespace p2sr::boards {
 
 		boards_sources_t m_sources{ };
 		bool             m_installed{ };
-		bool             m_enabled{ true };
 		setting_id_t     m_steam_id_setting{ invalid_setting };
 		setting_id_t     m_imported_setting{ invalid_setting };
 		setting_id_t     m_compared_setting{ invalid_setting };

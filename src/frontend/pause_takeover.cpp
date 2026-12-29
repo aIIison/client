@@ -1,10 +1,15 @@
 #include "pause_takeover.h"
 
 #include "abi.h"
-#include "callback.h"
+#include "client.h"
+#include "client/loading_part.h"
+#include "client/menus_part.h"
 #include "console.h"
+#include "console/console.h"
+#include "console_takeover.h"
 #include "frontend_interface.h"
 #include "game_modules.h"
+#include "menus/pause_screen.h"
 
 #include <cstdint>
 #include <vector>
@@ -22,34 +27,28 @@ namespace p2sr {
 
 	PauseTakeover* PauseTakeover::m_instance{ };
 
+	PauseTakeover::PauseTakeover( ) : SelfAdding{ "pause_takeover", stage_t::menus } {
+		needs< pause::PauseScreen >( );
+	}
+
 	PauseTakeover::~PauseTakeover( ) {
 		remove( );
 	}
 
-	bool PauseTakeover::install( const sources_t& sources ) {
-		if( !sources.m_events || !sources.m_open )
-			return false;
-
-		remove( );
-
-		m_sources  = sources;
+	void PauseTakeover::install( ) {
 		m_frames   = 0;
 		m_instance = this;
 
-		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &PauseTakeover::on_frame >, this );
+		listen< &PauseTakeover::on_frame >( );
 	}
 
 	void PauseTakeover::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
 		m_delayed.remove( );
 		m_OnGameUIActivated.remove( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
 
-		m_sources           = { };
 		m_engine_vgui       = nullptr;
 		m_stock_menu_closed = false;
 	}
@@ -58,30 +57,29 @@ namespace p2sr {
 		return m_engine_vgui && m_engine_vgui->IsGameUIVisible( );
 	}
 
-	void PauseTakeover::fail( const char* why ) {
+	// the row goes off with it: without the detour nothing opens the client's menu.
+	void PauseTakeover::hook_failed( const char* why ) {
 		console_print( "[p2sr] pause_menu: %s\n", why );
-
-		if( m_sources.m_failed )
-			m_sources.m_failed( m_sources.m_context, why );
+		client( ).feature_failed( pause::PauseScreen::which( ), why );
 	}
 
 	bool PauseTakeover::hook( ) {
 		// the engine's object that says whether the game's UI is up.
 		m_engine_vgui = frontend::find_interface< sdk::IEngineVGui >( sdk::engine( ) );
 		if( !m_engine_vgui ) {
-			fail( "the engine's VEngineVGui001 wasn't found; the stock pause menu stays" );
+			hook_failed( "the engine's VEngineVGui001 wasn't found; the stock pause menu stays" );
 			return false;
 		}
 
 		const auto activated = &sdk::CBaseModPanel::OnGameUIActivated;
 		if( !activated ) {
-			fail( "CBaseModPanel::OnGameUIActivated wasn't found in the client module; the stock pause menu stays" );
+			hook_failed( "CBaseModPanel::OnGameUIActivated wasn't found in the client module; the stock pause menu stays" );
 			return false;
 		}
 
 		// this is the game thread, the only one that runs the function.
 		if( !m_OnGameUIActivated.install< &OnGameUIActivated >( activated ) ) {
-			fail( "CBaseModPanel::OnGameUIActivated couldn't be hooked; the stock pause menu stays" );
+			hook_failed( "CBaseModPanel::OnGameUIActivated couldn't be hooked; the stock pause menu stays" );
 			return false;
 		}
 
@@ -103,8 +101,8 @@ namespace p2sr {
 		// where RunFrame makes that call.
 		const marked_code_t call = sdk::CBaseModPanel::delayed_activation.find( ).mark( 1 );
 		if( !sdk::client( ).contains( call.lead( ) ) ) {
-			fail( "CBaseModPanel::RunFrame's delayed activation wasn't found in the client module; the stock pause "
-			      "menu stays" );
+			hook_failed( "CBaseModPanel::RunFrame's delayed activation wasn't found in the client module; the stock pause "
+			             "menu stays" );
 
 			return false;
 		}
@@ -115,7 +113,7 @@ namespace p2sr {
 
 		if( !m_delayed.install( call.m_start.as< void* >( ), expected,
 		                        reinterpret_cast< void* >( &DelayedActivationHook ) ) ) {
-			fail( "CBaseModPanel::RunFrame's delayed activation couldn't be hooked; the stock pause menu stays" );
+			hook_failed( "CBaseModPanel::RunFrame's delayed activation couldn't be hooked; the stock pause menu stays" );
 			return false;
 		}
 
@@ -138,10 +136,33 @@ namespace p2sr {
 
 	bool PauseTakeover::keeps_stock_menu_closed( ) {
 		// a client screen that holds the pause keeps both menus closed, with the row off too.
-		if( m_sources.m_keep_closed && m_sources.m_keep_closed( m_sources.m_context ) )
+		if( screen_holds_pause( ) )
 			return true;
 
-		return m_enabled.load( std::memory_order_relaxed ) && m_sources.m_open( m_sources.m_context );
+		return get< pause::PauseScreen >( ).on( ) && open_menu( );
+	}
+
+	// what paused the game the stock way stays the only thing over it.
+	bool PauseTakeover::screen_holds_pause( ) const {
+		if( get< ConsoleTakeover >( ).activating( ) || get< console::Console >( ).holding_pause( ) )
+			return true;
+
+		return client( ).menus( ).panel_holds_pause( );
+	}
+
+	// the game paused and its UI is up: the client's menu opens, in a running map only.
+	bool PauseTakeover::open_menu( ) {
+		const game_state_t& state = client( ).game_state( );
+
+		if( !state.m_map[ 0 ] || state.m_loading )
+			return false;
+
+		// a load brings up the game's UI before the state says it loads. true keeps the stock menu
+		// closed; the client's stays closed too, under the loading screen.
+		if( client( ).loading( ).m_load_hooks.loading( ) )
+			return true;
+
+		return get< pause::PauseScreen >( ).open( );
 	}
 
 	void PauseTakeover::on_frame( const frame_event_t& ) {
@@ -152,7 +173,7 @@ namespace p2sr {
 			return;
 
 		// it is loaded: hook it, and stop looking.
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &PauseTakeover::on_frame >, this );
+		events( ).remove_listeners( this );
 		hook( );
 	}
 

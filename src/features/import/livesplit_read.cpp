@@ -50,11 +50,11 @@ namespace p2sr::livesplit_import {
 	}
 
 	bool LivesplitImport::choose_file( ) {
-		if( !m_installed || busy( ) )
+		if( !installed( ) || busy( ) )
 			return false;
 
 		// ask the system's picker; poll( ) takes its answer.
-		const pick_fn_t pick = m_sources.m_pick ? m_sources.m_pick : &os::pick_files;
+		const pick_fn_t pick = m_picker ? m_picker : &os::pick_files;
 		m_pick               = pick( "Import LiveSplit splits", "LiveSplit splits", "lss" );
 		m_pick_kind          = pick_kind_t::splits;
 
@@ -68,14 +68,14 @@ namespace p2sr::livesplit_import {
 	}
 
 	bool LivesplitImport::find_files( ) {
-		if( !m_installed || busy( ) )
+		if( !installed( ) || busy( ) )
 			return false;
 
 		// a known folder needs no picker.
 		if( !m_folder.empty( ) )
 			return read_recent( m_folder );
 
-		const pick_fn_t pick = m_sources.m_pick ? m_sources.m_pick : &os::pick_file;
+		const pick_fn_t pick = m_picker ? m_picker : &os::pick_file;
 		m_pick               = pick( "Find LiveSplit's files: choose settings.cfg in LiveSplit's folder", "LiveSplit settings",
 		                             "cfg" );
 		m_pick_kind          = pick_kind_t::settings;
@@ -90,7 +90,7 @@ namespace p2sr::livesplit_import {
 	}
 
 	bool LivesplitImport::read_recent( const std::string& folder ) {
-		if( !m_installed || busy( ) || folder.empty( ) )
+		if( !installed( ) || busy( ) || folder.empty( ) )
 			return false;
 
 		auto job      = std::make_shared< read_job_t >( );
@@ -114,7 +114,7 @@ namespace p2sr::livesplit_import {
 		}
 
 		listen( );
-		publish( );
+		publish_all( );
 	}
 
 	void LivesplitImport::run_read( read_job_t& job ) {
@@ -131,8 +131,6 @@ namespace p2sr::livesplit_import {
 	}
 
 	void LivesplitImport::take_read( read_job_t& job ) {
-		Ui* ui = m_sources.m_ui;
-
 		// did the folder's list read?
 		if( !job.m_folder.empty( ) ) {
 			if( !job.m_problem.empty( ) ) {
@@ -141,10 +139,8 @@ namespace p2sr::livesplit_import {
 				std::snprintf( m_empty_note, sizeof( m_empty_note ), "That isn't LiveSplit's folder: %s.",
 				               job.m_problem.c_str( ) );
 
-				if( ui )
-					ui->toast( m_empty_note, toast_t::error );
-
-				publish( );
+				ui( ).toast( m_empty_note, toast_t::error );
+				publish_all( );
 				return;
 			}
 
@@ -162,19 +158,15 @@ namespace p2sr::livesplit_import {
 			const std::string name = base_name( file.m_path );
 
 			if( !file.m_read ) {
-				if( ui ) {
-					char text[ 192 ];
-					std::snprintf( text, sizeof( text ), "%s can't be imported: %s.", name.c_str( ),
-					               file.m_problem.c_str( ) );
-					ui->toast( text, toast_t::error );
-				}
+				char text[ 192 ];
+				std::snprintf( text, sizeof( text ), "%s can't be imported: %s.", name.c_str( ), file.m_problem.c_str( ) );
+				ui( ).toast( text, toast_t::error );
 
 				continue;
 			}
 
 			if( file.m_run.m_segments.size( ) > max_segments ) {
-				if( ui )
-					ui->toast( "That splits file has more segments than any Portal 2 run.", toast_t::error );
+				ui( ).toast( "That splits file has more segments than any Portal 2 run.", toast_t::error );
 
 				continue;
 			}
@@ -189,6 +181,6 @@ namespace p2sr::livesplit_import {
 		if( added )
 			set_page( first );
 		else
-			publish( );
+			publish_all( );
 	}
 }

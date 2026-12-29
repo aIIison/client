@@ -4,7 +4,8 @@
 #include "events.h"
 #include "map_names.h"
 #include "menus/held_pause.h"
-#include "ui.h"
+#include "menus/screen.h"
+#include "workshop_maps.h"
 #include "workshop_run.h"
 
 #include <cstdint>
@@ -41,20 +42,18 @@ namespace p2sr::workshop {
 		map_names_t m_names{ };
 	};
 
-	class FinishScreen {
+	class FinishScreen : public Screen< FinishScreen > {
 	public:
-		static constexpr const char* screen_id  = "workshop_finish";
-		static constexpr const char* model_name = "workshop_finish";
-		static constexpr const char* document   = "screens/workshop_finish/workshop_finish.rml";
+		static constexpr const char* screen_id = "workshop_finish";
 
-		FinishScreen( ) = default;
-		~FinishScreen( );
-		FinishScreen( const FinishScreen& )            = delete;
-		FinishScreen& operator=( const FinishScreen& ) = delete;
+		FinishScreen( );
+		~FinishScreen( ) override;
+
+		void install( ) override;
+		void remove( ) override;
 
 		// false when the UI refused its document or its data.
-		bool install( Ui* ui, Events* events, const finish_actions_t& actions );
-		void remove( );
+		bool install( const finish_actions_t& actions );
 
 		// shows a finished attempt; one that is open already changes to it. false when the UI can't show it.
 		bool open( const result_t& result );
@@ -62,12 +61,8 @@ namespace p2sr::workshop {
 		// whether there is a next map has changed.
 		void next_changed( );
 
-		// Keep playing: the map goes on, unless there is only a black picture left.
-		void close( );
-
-		bool showing( ) const noexcept {
-			return m_open;
-		}
+		// closes it and the map goes on, unless there is only a black picture left.
+		void keep_playing( );
 
 		// it has the game paused behind it: nothing else (the pause menu) opens over it.
 		bool holding( ) const noexcept {
@@ -85,18 +80,24 @@ namespace p2sr::workshop {
 		void back( );
 
 	private:
-		bool bind_model( );
-		void hide( );
+		void bind_values( model_binder_t& bind ) override;
+		void prepare( bool again ) override;
+		void frame( const frame_event_t& event ) override;
+		void closing( ) override;
 		void read_next( );
 		void notice( const char* text );
-		void on_frame( const frame_event_t& event );
 
-		Ui*              m_ui{ };
-		Events*          m_events{ };
+		// what its buttons do with the client (workshop_finish_client.cpp).
+		bool restart_map( );
+		bool leave_map( );
+		void find_next( next_map_t& next ) const;
+		void ask_partner( const map_t& map, next_map_t& next ) const;
+		bool play_next( );
+
+		// the map that runs was started from the Workshop page.
+		bool from_page( ) const;
+
 		finish_actions_t m_actions{ };
-		ui_model_t       m_model{ invalid_model };
-		bool             m_installed{ };
-		bool             m_open{ };
 		HeldPause        m_pause;
 		finish_view_t    m_view{ };
 	};

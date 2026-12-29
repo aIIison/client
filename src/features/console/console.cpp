@@ -7,6 +7,7 @@
 #include "settings/settings_keys.h"
 #include "shell.h"
 #include "text.h"
+#include "ui_backend.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -102,6 +103,13 @@ namespace p2sr::console {
 		info.m_maximum      = 1.0;
 
 		return info;
+	}
+
+	Console::Console( )
+	    : Feature{ "console", "show the client's own console instead of the game's: its output with a filter, a command "
+	                          "history and completion" } {
+		goes_in( stage_t::menus );
+		frontend( );
 	}
 
 	Console::~Console( ) {
@@ -223,6 +231,9 @@ namespace p2sr::console {
 	}
 
 	void Console::remove( ) {
+		if( UiBackend::alive( ) )
+			UiBackend::instance( ).set_shortcut_listener( nullptr, nullptr );
+
 		close( );
 		store_filter( );
 
@@ -253,7 +264,7 @@ namespace p2sr::console {
 	}
 
 	bool Console::open( ) {
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
+		if( !m_installed || !on( ) )
 			return false;
 
 		if( !m_sources.m_log || !m_sources.m_log( m_sources.m_context ) )
@@ -358,7 +369,7 @@ namespace p2sr::console {
 
 	// the window thread. true keeps the key from the game.
 	bool Console::shortcut( std::int32_t code, bool down ) {
-		if( !m_enabled.load( std::memory_order_relaxed ) || !m_have_log.load( std::memory_order_relaxed ) )
+		if( !on( ) || !m_have_log.load( std::memory_order_relaxed ) )
 			return false;
 
 		if( !console_key( code ) )
@@ -403,7 +414,7 @@ namespace p2sr::console {
 			refresh_keys( );
 
 		// what the game takes from the settings.
-		const bool enabled = m_enabled.load( std::memory_order_relaxed );
+		const bool enabled = on( );
 		if( ( m_start_pending || m_engine_pending ) && enabled )
 			apply_engine_settings( );
 

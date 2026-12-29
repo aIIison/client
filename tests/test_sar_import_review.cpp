@@ -1,3 +1,4 @@
+#include "events.h"
 #include "import/sar_import_screen.h"
 #include "sar_import_test_support.h"
 #include "screen_input.h"
@@ -28,6 +29,7 @@ namespace p2sr::tests {
 			bench_t*        m_bench{ };
 			std::string     m_folder;
 			Ui              m_ui;
+			Events          m_events;
 			SarImportScreen m_screen;
 
 			bool start( bench_t* with, const char* fixture ) {
@@ -43,13 +45,14 @@ namespace p2sr::tests {
 				m_bench  = with;
 				m_folder = cfg;
 				import_sources_t sources;
-				sources.m_ui       = &m_ui;
 				sources.m_context  = this;
 				sources.m_can_pick = false;
 				sources.m_folder   = &folder_of;
 				sources.m_find     = &find_files;
 				sources.m_plan     = &plan_of;
 				sources.m_apply    = &apply_of;
+
+				m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
 
 				if( !m_screen.install( sources ) )
 					return false;
@@ -274,10 +277,11 @@ namespace p2sr::tests {
 
 			const bool files = files_follow_and_unfold( screen, *a, *b );
 
-			// kept while the screen is open again; a search opens a.cfg to
+			// kept when the screen opens again; a search opens a.cfg to
 			// its match and doesn't change what the player folded.
 			screen.fold_section( section_t::binds );
 			screen.fold_section( section_t::skipped );
+			screen.close( );
 			screen.open( );
 			const bool kept = !screen.section( section_t::binds ).m_open &&
 			                  screen.section( section_t::skipped ).m_open && !a->m_open;

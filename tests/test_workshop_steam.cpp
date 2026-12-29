@@ -240,8 +240,6 @@ namespace p2sr::tests {
 				g_steam.m_items  = { make_item( 1 ), make_item( 2 ), make_item( 3 ) };
 
 				page_sources_t sources{ };
-				sources.m_ui        = &m_ui;
-				sources.m_events    = &m_events;
 				sources.m_tick      = member_callback< &SteamLists::tick >;
 				sources.m_stop      = member_callback< &SteamLists::stop >;
 				sources.m_missing   = member_callback< &SteamLists::missing >;
@@ -251,8 +249,8 @@ namespace p2sr::tests {
 				sources.m_vote      = member_callback< &SteamLists::vote >;
 				sources.m_read_vote = member_callback< &SteamLists::read_vote >;
 				sources.m_context   = &m_lists;
-
-				return m_screen.install( sources ) && m_lists.install( m_screen, m_here, fake_functions( ) );
+				m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
+				return m_screen.install( sources ) && m_lists.connect( m_screen, m_here, fake_functions( ) );
 			}
 
 			// opened, with the subscribed maps there and the first one's vote asked for.
@@ -430,7 +428,7 @@ namespace p2sr::tests {
 			// a library without one of the functions.
 			steam_functions_t old_library = fake_functions( );
 			old_library.m_trend_days      = nullptr;
-			check( !rig.m_lists.install( screen, rig.m_here, old_library ) && rig.m_lists.missing( ) );
+			check( !rig.m_lists.connect( screen, rig.m_here, old_library ) && rig.m_lists.missing( ) );
 
 			return check.m_passed;
 		}
@@ -539,7 +537,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) || !rig.m_screen.open( ) )
 				return false;
 
-			rig.m_here.install( rig.m_screen, folder.path( ), folder.file( "data" ) );
+			rig.m_here.connect( rig.m_screen, folder.path( ), folder.file( "data" ) );
 			rig.m_here.refresh( );
 
 			for( int tries = 0; tries < 5000 && rig.m_here.revision( ) == 0; ++tries ) {
@@ -598,7 +596,7 @@ namespace p2sr::tests {
 			SteamDetails             details;
 			const MapAbout::shown_t& about = rig.m_screen.about( );
 			details.set_transport( &answer_comments, nullptr );
-			details.install( rig.m_screen, rig.m_lists, fake_functions( ) );
+			details.connect( rig.m_screen, rig.m_lists, fake_functions( ) );
 			rig.m_screen.key( ui_key::down );
 
 			sdk::SteamUGCDetails_t item = make_item( 2 );
@@ -629,8 +627,8 @@ namespace p2sr::tests {
 			steam_functions_t old_library  = fake_functions( );
 			old_library.m_long_description = nullptr;
 			old_library.m_statistic        = nullptr;
-			check( rig.m_lists.install( rig.m_screen, rig.m_here, old_library ) );
-			details.install( rig.m_screen, rig.m_lists, old_library );
+			check( rig.m_lists.connect( rig.m_screen, rig.m_here, old_library ) );
+			details.connect( rig.m_screen, rig.m_lists, old_library );
 			rig.m_screen.key( ui_key::down );
 			g_steam.m_items = { make_item( 3 ) };
 			details.read( 3 );
@@ -651,7 +649,7 @@ namespace p2sr::tests {
 			SteamDetails             details;
 			const MapAbout::shown_t& about = rig.m_screen.about( );
 			details.set_transport( &answer_comments, nullptr );
-			details.install( rig.m_screen, rig.m_lists, fake_functions( ) );
+			details.connect( rig.m_screen, rig.m_lists, fake_functions( ) );
 
 			// silent.
 			details.read( 1 );

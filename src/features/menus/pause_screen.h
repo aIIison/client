@@ -8,7 +8,7 @@
 #include "coop/invite_card.h"
 #include "coop/progress_reset.h"
 #include "events.h"
-#include "feature_table.h"
+#include "feature.h"
 #include "game_state.h"
 #include "run/restart.h"
 #include "ui.h"
@@ -17,7 +17,6 @@
 #include "screen_shared.h"
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -154,7 +153,7 @@ namespace p2sr::pause {
 	void apply_restart_plan( const game_state_t& state, const restart::reset_plan_t& plan, pause_view_t& view,
 	                         bool instant = false );
 
-	class PauseScreen {
+	class PauseScreen : public Feature< PauseScreen > {
 	public:
 		static constexpr const char* screen_id  = "pause";
 		static constexpr const char* model_name = "pause";
@@ -178,21 +177,17 @@ namespace p2sr::pause {
 			coop_lobby::InviteCard* m_invite_card{ };
 		};
 
-		PauseScreen( ) = default;
-		~PauseScreen( );
-		PauseScreen( const PauseScreen& )            = delete;
-		PauseScreen& operator=( const PauseScreen& ) = delete;
+		PauseScreen( );
+		~PauseScreen( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
+		void remove( ) override;
 
 		bool install( const sources_t& sources );
-		void remove( );
-
-		// off: it doesn't open, and closes at its next frame if it is up.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
 
 		// false when it is off, not installed, or the UI can't show it; the
-		// stock pause menu opens then.
+		// stock pause menu opens then. off, it closes at its next frame if it is up.
 		bool open( );
 		void close( );
 		bool showing( ) const noexcept {
@@ -344,7 +339,22 @@ namespace p2sr::pause {
 		void mode_changed( const mode_changed_event_t& event );
 		void frame( const frame_event_t& event );
 
-		std::atomic_bool m_enabled{ true };
+		// -- what it does with the client (pause_screen_client.cpp) --
+
+		sources_t       client_sources( ) const;
+		pause_actions_t client_actions( ) const;
+
+		// what the entries do.
+		bool restart_level( );
+		bool leaves_run( ) const;
+		bool load_in_session( const char* map );
+		bool load_picked( const char* map, const char* );
+		bool go_to_hub( );
+
+		// the screen of its own that some sessions pick their next map on.
+		picker_t    session_picker( ) const;
+		const char* picker_name( ) const;
+		bool        open_picker_screen( );
 
 		sources_t    m_sources{ };
 		setting_id_t m_confirm_setting{ invalid_setting };

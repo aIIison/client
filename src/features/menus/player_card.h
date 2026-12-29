@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "config.h"
 #include "events.h"
 #include "fullgame/speedrun_boards.h"
@@ -51,7 +52,7 @@ namespace p2sr::menu {
 		speedrun::Boards::transport_fn_t m_transport{ };
 	};
 
-	class PlayerCard {
+	class PlayerCard : public SelfAdding< PlayerCard, Component > {
 	public:
 		// the label the speedrun.com name's Settings row is found by.
 		static constexpr const char* name_label{ "Your speedrun.com name" };
@@ -59,14 +60,14 @@ namespace p2sr::menu {
 		// how long the name has to rest before it is looked up: Settings changes it letter by letter.
 		static constexpr float settle_seconds{ 1.0f };
 
-		PlayerCard( ) = default;
-		~PlayerCard( );
-		PlayerCard( const PlayerCard& )            = delete;
-		PlayerCard& operator=( const PlayerCard& ) = delete;
+		PlayerCard( );
+		~PlayerCard( ) override;
 
 		// before the screens that show it, whose documents look for its model.
+		void install( ) override;
+		void remove( ) override;
+
 		bool install( const player_card_sources_t& sources );
-		void remove( );
 
 		// builds the card again, and asks for what is too old. the main menu does so when it opens, and the card itself
 		// when the boards answered.
@@ -95,6 +96,13 @@ namespace p2sr::menu {
 		}
 
 	private:
+		// what its clicks do with the client (player_card_client.cpp).
+		player_card_sources_t client_sources( ) const;
+		std::uint64_t         steam_id( ) const;
+		bool                  open_board_profile( );
+		bool                  open_challenge_mode( );
+		bool                  open_fullgame_board( const char* category );
+
 		bool bind( );
 		void frame( const frame_event_t& event );
 		void publish( );

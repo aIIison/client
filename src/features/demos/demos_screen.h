@@ -3,16 +3,13 @@
 #include "boards/demo_watch.h"
 #include "menus/chamber_backdrop.h"
 #include "elements/dropdown.h"
-#include "events.h"
 #include "store.h"
-#include "ui.h"
 #include "ui_bind.h"
-#include "menus/screen_shared.h"
+#include "menus/screen.h"
 #include "demos/demo_rows.h"
 #include "demos/stamp_summary.h"
 #include "workshop/map_names.h"
 
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -45,22 +42,17 @@ namespace p2sr::demos {
 		void* m_context;
 	};
 
-	class DemosScreen {
+	class DemosScreen : public Screen< DemosScreen > {
 	public:
 		// -- installing --
 
-		static constexpr const char* screen_id  = "demos";
-		static constexpr const char* model_name = "demos";
-		static constexpr const char* document   = "screens/demos/demos.rml";
+		static constexpr const char* screen_id = "demos";
 
 		// the frames a played demo may take to start before the screen gives up on it and comes back (loads don't
 		// count).
 		static constexpr std::int32_t start_frames = boards::DemoWatch::start_frames;
 
 		struct sources_t {
-			Ui*             m_ui;
-			Store*          m_store;   // may be null: the list is empty
-			Events*         m_events;  // may be null: it never closes by itself and doesn't come back after a demo
 			const char*     m_folder;  // <user data>/demos, which the index's files are relative to
 			demos_actions_t m_actions;
 
@@ -80,35 +72,19 @@ namespace p2sr::demos {
 			ask_pb,  // a PB: "This is a personal best demo. Delete it anyway?"
 		};
 
-		DemosScreen( ) = default;
-		~DemosScreen( );
-		DemosScreen( const DemosScreen& )            = delete;
-		DemosScreen& operator=( const DemosScreen& ) = delete;
+		DemosScreen( );
+		~DemosScreen( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
+		void remove( ) override;
 
 		bool install( const sources_t& sources );
-		void remove( );
-
-		// off: it doesn't open, and closes at its next frame if it is up.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		// -- opening and closing --
-
-		// reads the index and the files' sizes again.
-		bool open( );
-		void close( );
-
-		bool showing( ) const noexcept {
-			return m_open;
-		}
 
 		// true while a demo started here plays: the screen comes back after it.
 		bool waiting( ) const noexcept {
 			return m_watch.waiting( );
 		}
-
-		void set_badge( const run_mode::badge_t& badge );
 
 		// -- what the player does --
 
@@ -191,7 +167,7 @@ namespace p2sr::demos {
 	private:
 		// demos_screen_files.cpp: renaming and deleting a demo, and opening its folder.
 
-		void bind_values( model_binder_t& bind );
+		void bind_values( model_binder_t& bind ) override;
 		void bind_card( model_binder_t& bind );
 		void bind_map_list( model_binder_t& bind );
 		void bind_events( model_binder_t& bind );
@@ -212,7 +188,11 @@ namespace p2sr::demos {
 
 		// what the watch and the game's frames call.
 		bool play_path( const char* path, const char* title );
-		void on_frame( const frame_event_t& event );
+
+		// it reads the index and the files' sizes as it opens, and closes when a map runs.
+		void prepare( bool again ) override;
+		void frame( const frame_event_t& event ) override;
+		void closing( ) override;
 
 		// the index as the store has it now, and what of it is listed: the newest, with their files' sizes and maps.
 		void read_index( );
@@ -227,7 +207,6 @@ namespace p2sr::demos {
 		void write_subtitle( );
 		void write_card( );
 		void read_stamp( );
-		void publish( );
 
 		void        set_selected( std::int32_t index );  // -1: none
 		void        move_selection( std::int32_t step );
@@ -243,13 +222,8 @@ namespace p2sr::demos {
 		// says why the name can't be, and shows the old one again.
 		bool refuse_rename( const char* why );
 
-		std::atomic_bool m_enabled{ true };
-
 		sources_t   m_sources{ };
 		std::string m_folder;
-		ui_model_t  m_model{ invalid_model };
-		bool        m_open{ };
-		bool        m_installed{ };
 
 		// a demo played from here: the screen comes back once it ended (boards/demo_watch.h).
 		boards::DemoWatch m_watch;
@@ -276,21 +250,20 @@ namespace p2sr::demos {
 		bool                      m_descending{ true };
 
 		// bound: the selected demo's card.
-		std::int32_t   m_selected{ -1 };  // into the index
-		std::int32_t   m_confirm{ };      // confirm_t
-		bool           m_can_open_folder{ };
-		char           m_rename[ max_demo_name + 8 ]{ };  // the demo's name, as the field shows it
-		bool           m_rename_focus{ };                 // F2 put the focus in the name field
-		char           m_name[ workshop::max_shown_name ]{ };
-		char           m_file[ max_store_path ]{ };
-		char           m_category[ 40 ]{ };
-		char           m_time[ 24 ]{ };
-		char           m_date[ 24 ]{ };
-		char           m_size[ 16 ]{ };
-		bool           m_pb{ };
-		bool           m_in_run{ };  // one of a run's: Delete takes the whole run
-		bool           m_missing{ };
-		screen_badge_t m_badge;
+		std::int32_t m_selected{ -1 };  // into the index
+		std::int32_t m_confirm{ };      // confirm_t
+		bool         m_can_open_folder{ };
+		char         m_rename[ max_demo_name + 8 ]{ };  // the demo's name, as the field shows it
+		bool         m_rename_focus{ };                 // F2 put the focus in the name field
+		char         m_name[ workshop::max_shown_name ]{ };
+		char         m_file[ max_store_path ]{ };
+		char         m_category[ 40 ]{ };
+		char         m_time[ 24 ]{ };
+		char         m_date[ 24 ]{ };
+		char         m_size[ 16 ]{ };
+		bool         m_pb{ };
+		bool         m_in_run{ };  // one of a run's: Delete takes the whole run
+		bool         m_missing{ };
 
 		ChamberBackdrop m_backdrop;  // the selected demo's map
 

@@ -8,10 +8,14 @@
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
 #include "game_part.h"
+#include "hide_stock_menu.h"
 #include "loading/instant_launch.h"
+#include "menus/menu_screen.h"
 #include "menus_part.h"
+#include "part_callbacks.h"
 #include "restart_cover.h"
 #include "ui_backend.h"
+#include "workshop/local_maps.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -78,8 +82,8 @@ namespace p2sr {
 		sources.m_leave = loading_callback< &LoadingPart::leave_load >;
 
 		// a workshop map's name and picture.
-		sources.m_names   = m_client->menus( ).workshop_names( );
-		sources.m_picture = member_callback< &Client::menus, &MenusPart::workshop_picture >;
+		sources.m_names   = m_client->get< workshop::LocalMaps >( ).names( );
+		sources.m_picture = component_callback< &workshop::LocalMaps::picture >;
 
 		return m_loading.install( sources );
 	}
@@ -132,7 +136,8 @@ namespace p2sr {
 		if( local_server && level )
 			m_client->coop( ).prepare_level( level );
 
-		const bool hidden = game.m_hide_stock_menu.hiding( );
+		HideStockMenu& stock_menu = m_client->get< HideStockMenu >( );
+		const bool     hidden     = stock_menu.hiding( );
 
 		// a guest's first load has no name, but its lobby knows the map.
 		const char* const map   = level || local_server ? level : m_client->coop( ).session_workshop_map( );
@@ -144,7 +149,7 @@ namespace p2sr {
 
 		// the stock front end stays hidden under the client's screen, or is shown so the stock loading screen draws
 		// when the client's is off.
-		game.m_hide_stock_menu.load_started( shown );
+		stock_menu.load_started( shown );
 
 		const char* name      = level ? level : "(no name)";
 		const char* server    = local_server ? "local" : "remote";
@@ -170,7 +175,7 @@ namespace p2sr {
 	}
 
 	void LoadingPart::load_closed( ) {
-		m_client->game( ).m_hide_stock_menu.release_load( );
+		m_client->get< HideStockMenu >( ).release_load( );
 		log_load( );
 	}
 
@@ -258,7 +263,7 @@ namespace p2sr {
 		if( m_resumed )
 			return false;
 
-		return m_client->menus( ).m_menu.showing( ) || !m_client->feature_active( feature_t::main_menu );
+		return m_client->get< menu::MenuScreen >( ).showing( ) || !m_client->get< menu::MenuScreen >( ).on( );
 	}
 
 	void LoadingPart::boot_closed( std::int64_t shown_us ) {

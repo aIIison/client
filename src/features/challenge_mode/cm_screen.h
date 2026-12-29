@@ -6,13 +6,11 @@
 #include "cm_model.h"
 #include "config.h"
 #include "events.h"
+#include "feature_table.h"
+#include "menus/screen.h"
 #include "store.h"
-#include "ui.h"
-#include "ui_bind.h"
-#include "menus/screen_shared.h"
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -20,10 +18,9 @@
 // chamber's panel (chamber_panel.h). it acts on the game through cm_actions_t and is rebuilt only when the store, the
 // boards or the chapter change. game thread only; closed, no frame reaches it.
 namespace p2sr::cm {
-	class CmScreen {
+	class CmScreen : public Screen< CmScreen > {
 	public:
 		static constexpr const char* screen_id = "challenge_mode";
-		static constexpr const char* document  = "screens/challenge_mode/challenge_mode.rml";
 
 		// the config setting that remembers the chamber the browser showed
 		// last, so it opens there again; state, kept off the Settings screen
@@ -31,36 +28,23 @@ namespace p2sr::cm {
 		static constexpr const char* browsed_setting = "cm.browsed_chamber";
 
 		struct sources_t {
-			Ui*                           m_ui;
 			Store*                        m_store;     // may be null: an empty table
 			Config*                       m_config;    // may be null: Play isn't remembered for Continue
-			Events*                       m_events;    // may be null: no mode changes, and it never closes by itself
 			const attempts::SessionStats* m_attempts;  // may be null: no session line
 			cm_actions_t                  m_actions;
 		};
 
-		CmScreen( ) = default;
-		~CmScreen( );
-		CmScreen( const CmScreen& )            = delete;
-		CmScreen& operator=( const CmScreen& ) = delete;
+		CmScreen( );
+		~CmScreen( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
+		void remove( ) override;
 
 		bool install( const sources_t& sources );
-		void remove( );
 
-		// off: it doesn't open, and closes at its next frame if it is up.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		// opens at the chamber Continue offers, when there is one.
+		// opens at the chamber it showed last, else the one Continue offers. an open one follows what changed.
 		bool open( );
-		void close( );
-		bool showing( ) const noexcept {
-			return m_open;
-		}
-
-		// the run badge in the corner: its text and level.
-		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Up and Down pick the chamber, Left and Right the chapter, Enter plays, P opens Practice, W watches
 		// the PB demo, Escape goes back. the panel's keys (ChamberPanel::key) come first. While the search has focus
@@ -90,6 +74,9 @@ namespace p2sr::cm {
 		// p2sr_cm_play and a session's next chamber: select the map and
 		// start it, open or not, in the mode the player is in.
 		bool play_map( const char* map );
+
+		// the same without selecting it: the main menu's Continue. the session comes back to the browser.
+		bool play_chamber( const char* map );
 
 		std::size_t chapter( ) const noexcept {
 			return m_chapter;
@@ -133,8 +120,12 @@ namespace p2sr::cm {
 		}
 
 	private:
-		bool bind_model( );
+		void bind_values( model_binder_t& bind ) override;
 		void bind_events( model_binder_t& bind );
+		void prepare( bool again ) override;
+		void select_start( );
+		void frame( const frame_event_t& event ) override;
+		void closing( ) override;
 
 		// what the document's events call.
 		void chapter_event( std::int32_t chapter );
@@ -151,7 +142,6 @@ namespace p2sr::cm {
 		void ask_ahead( );
 		void hold( bool hold );
 		void build_detail( );
-		void publish( );
 		void notice( const char* text );
 		void move_selection( std::int32_t step );
 		void search_key( std::int32_t key );
@@ -168,17 +158,22 @@ namespace p2sr::cm {
 		}
 
 		void on_mode_changed( const mode_changed_event_t& event );
-		void on_frame( const frame_event_t& event );
 
-		// set_enabled( ): read by the frame handler.
-		std::atomic_bool m_enabled{ true };
+		// what it does with the client (cm_screen_client.cpp).
+		cm_actions_t  client_actions( ) const;
+		bool          open_practice( const char* map );
+		void          hold_boards( bool hold );
+		bool          host_in_lobby( const char* map );
+		bool          open_lobby_at( const char* map, const char* );
+		bool          watch_pb( const char* map );
+		int           feature_switch( feature_t which, bool& available ) const;
+		std::uint32_t boards_revision( ) const;
+		void          read_board_panel( const char* map, boards::board_panel_t& panel );
+		bool          compare_with_run( const char* map, std::int32_t row );
 
 		sources_t    m_sources{ };
-		ui_model_t   m_model{ invalid_model };
-		bool         m_open{ };
 		setting_id_t m_browsed{ invalid_setting };  // browsed_setting
-		bool         m_installed{ };
-		bool         m_searching{ };  // the search field has focus
+		bool         m_searching{ };                // the search field has focus
 		bool         m_built{ };
 		bool         m_waiting{ };  // bound
 
@@ -203,8 +198,7 @@ namespace p2sr::cm {
 		char                                       m_subtitle[ 96 ]{ };
 		bool                                       m_can_watch{ };
 		bool                                       m_needs_partner{ };  // a coop chamber, and no partner
-		screen_badge_t                             m_badge;
-		ChamberBackdrop                            m_backdrop;  // the selected chamber's picture
-		ChamberPanel                               m_panel;     // the selected chamber's sidebar
+		ChamberBackdrop                            m_backdrop;          // the selected chamber's picture
+		ChamberPanel                               m_panel;             // the selected chamber's sidebar
 	};
 }

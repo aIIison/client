@@ -2,10 +2,12 @@
 
 #include "boards/boards.h"
 #include "bundled_dxvk.h"
+#include "challenge_mode/cm_screen.h"
 #include "client.h"
 #include "client/coop_part.h"
 #include "client/menus_part.h"
 #include "client/run_part.h"
+#include "client/settings_part.h"
 #include "clock.h"
 #include "cm_maps.h"
 #include "config_file.h"
@@ -14,20 +16,24 @@
 #include "feature_table.h"
 #include "fps/partner_view.h"
 #include "fullgame/fullgame.h"
+#include "fullgame/fullgame_screen.h"
 #include "game_maps.h"
 #include "game_options/portal_funnel.h"
 #include "game_options/remembered_cvar.h"
 #include "latency/frame_limiter.h"
 #include "loading/load_delay.h"
 #include "menus/menu_screen.h"
+#include "pause_takeover.h"
 #include "practice/practice_rows.h"
 #include "practice/practice_screen.h"
 #include "run/ghost.h"
+#include "run/preflight_screen.h"
 #include "run/restart.h"
 #include "run/route_line.h"
 #include "run/timer.h"
 #include "run_mode_test_support.h"
 #include "screen_input.h"
+#include "settings/open_settings.h"
 #include "settings/settings_model.h"
 #include "stability/entity_serials.h"
 #include "store_schema.h"
@@ -39,6 +45,7 @@
 #include "triggers/trigger_tools.h"
 #include "ui_backend.h"
 #include "visuals/crosshair_scale.h"
+#include "workshop/workshop_finish.h"
 
 #include <algorithm>
 #include <array>
@@ -182,7 +189,7 @@ namespace p2sr::tests {
 
 			// the boards install without asking, allowed in run mode. modpacks, on by default, await approval but count
 			// only while one is mounted: none is, so the run status stays allowed.
-			if( !client.feature_active( feature_t::modpacks ) || !client.feature_active( feature_t::leaderboards ) ||
+			if( !client.feature_active( feature_t::modpacks ) || !client.get< boards::Boards >( ).on( ) ||
 			    client.run_status( ) != run_status_t::allowed )
 				return false;
 
@@ -537,7 +544,7 @@ namespace p2sr::tests {
 				return false;
 
 			for( const feature_t which : { timer::Timer::which( ), triggers::SplitTriggers::which( ), feature_t::hud,
-			                               feature_t::main_menu, feature_t::settings_screen } ) {
+			                               menu::MenuScreen::which( ), settings::OpenSettings::which( ) } ) {
 				if( !client.feature_active( which ) )
 					return false;
 			}
@@ -570,6 +577,29 @@ namespace p2sr::tests {
 			       running.find( "triggers: Test for sp_a1_intro3, 2 rules" ) != std::string::npos &&
 			       finished.find( "timer: finished on sp_a1_intro3, 2.00, 1 splits" ) != std::string::npos &&
 			       broken.find( "sp_a1_intro4.triggers.json: " ) != std::string::npos;
+		}
+
+		// Settings' Import page has the row that brings the player's times over from the boards, with its button.
+		bool test_client_board_import_row( ) {
+			const TempFolder temp{ "client_board_import" };
+			skip_trigger_update( temp.path( ) );
+			Client client;
+
+			settings::SettingsModel& model = client.settings( ).m_settings.model( );
+
+			// Settings goes to the page that lists it; false when none does.
+			if( !client.startup( { temp.path( ), false, false } ) ||
+			    !model.reveal( client.config( ).find( "tool_board_import" ) ) )
+				return false;
+
+			const settings::row_t* const end = model.rows( ) + *model.row_count( );
+
+			const bool shown = std::any_of( model.rows( ), end, []( const settings::row_t& row ) {
+				return std::strcmp( row.m_label, "Leaderboards" ) == 0 && row.m_tool && row.m_actions == 1;
+			} );
+
+			client.shutdown( );
+			return shown;
 		}
 
 		// how long the client takes over a map's load.
@@ -1089,14 +1119,14 @@ namespace p2sr::tests {
 
 		// what Play on the Full game screen starts.
 		struct play_t {
-			bool ( MenusPart::*m_start )( const char* target, bool practice );
+			bool ( fullgame::FullgameScreen::*m_start )( const char* target, bool practice );
 			const char* m_target;
 		};
 
 		constexpr play_t plays[]{
-		    { &MenusPart::play_fullgame, "sp_a1_intro1" },
-		    { &MenusPart::play_run_save, "p2sr_vault" },
-		    { &MenusPart::play_solo_coop, "mp_coop_doors" },
+		    { &fullgame::FullgameScreen::play_fullgame, "sp_a1_intro1" },
+		    { &fullgame::FullgameScreen::play_run_save, "p2sr_vault" },
+		    { &fullgame::FullgameScreen::play_solo_coop, "mp_coop_doors" },
 		};
 
 		// the run of the test below, as it was left at the main menu.
@@ -1106,12 +1136,14 @@ namespace p2sr::tests {
 		}
 
 		// Play, then Cancel in the pre-run check.
-		bool cancel_keeps_run( MenusPart& menus, const fullgame::Timer& timer ) {
-			bool every = true;
+		bool cancel_keeps_run( Client& client, const fullgame::Timer& timer ) {
+			auto& screen = client.get< fullgame::FullgameScreen >( );
+			auto& check  = client.get< preflight::PreflightScreen >( );
+			bool  every  = true;
 
 			for( const play_t& play : plays ) {
-				const bool held = ( menus.*play.m_start )( play.m_target, false ) && menus.m_preflight.holding( );
-				menus.m_preflight.close( );
+				const bool held = ( screen.*play.m_start )( play.m_target, false ) && check.holding( );
+				check.close( );
 				every = every && held && run_waits( timer );
 			}
 
@@ -1119,13 +1151,15 @@ namespace p2sr::tests {
 		}
 
 		// Play, then Play anyway: no start works here, without the game.
-		bool failed_start_keeps_run( MenusPart& menus, const fullgame::Timer& timer ) {
-			bool every = true;
+		bool failed_start_keeps_run( Client& client, const fullgame::Timer& timer ) {
+			auto& screen = client.get< fullgame::FullgameScreen >( );
+			auto& check  = client.get< preflight::PreflightScreen >( );
+			bool  every  = true;
 
 			for( const play_t& play : plays ) {
 				// the check holds the first one only: the others have the problems the player accepted then.
-				const bool held   = ( menus.*play.m_start )( play.m_target, false );
-				const bool failed = !held || !menus.m_preflight.play( );
+				const bool held   = ( screen.*play.m_start )( play.m_target, false );
+				const bool failed = !held || !check.play( );
 				every             = every && failed && run_waits( timer );
 			}
 
@@ -1143,14 +1177,9 @@ namespace p2sr::tests {
 				return false;
 
 			// the check, which only comes by itself where something draws.
-			Client&                               client = runs.m_client;
-			MenusPart&                            menus  = client.menus( );
-			preflight::PreflightScreen::sources_t sources{ };
-			sources.m_ui         = &client.ui( );
-			sources.m_events     = &client.events( );
-			sources.m_state      = &client.game_state( );
-			sources.m_actions    = menus.preflight_actions( );
-			const bool installed = menus.m_preflight.install( sources );
+			Client&    client    = runs.m_client;
+			auto&      check     = client.get< preflight::PreflightScreen >( );
+			const bool installed = check.install( check.client_sources( ) );
 
 			// a run on its second map, then the main menu, where sv_cheats is on: something for the check to hold.
 			runs.begin( nullptr );
@@ -1162,9 +1191,9 @@ namespace p2sr::tests {
 
 			const fullgame::Timer& timer     = client.get< fullgame::Timer >( );
 			const bool             waits     = run_waits( timer );
-			const bool             cancelled = cancel_keeps_run( menus, timer );
-			const bool             failed    = failed_start_keeps_run( menus, timer );
-			const bool             ended     = menus.end_run_after( true ) &&
+			const bool             cancelled = cancel_keeps_run( client, timer );
+			const bool             failed    = failed_start_keeps_run( client, timer );
+			const bool             ended     = client.menus( ).end_run_after( true ) &&
 			                   timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
 			const bool right = installed && waits && cancelled && failed && ended;
 
@@ -1193,7 +1222,7 @@ namespace p2sr::tests {
 			events.dispatch( entity_input_event_t{ "@vote", "logic_script", "RunScriptCode", "callvote()", 170 } );
 			console_connect( nullptr );
 
-			const workshop::FinishScreen& panel = runs.m_client.menus( ).m_workshop_finish;
+			const workshop::FinishScreen& panel = runs.m_client.get< workshop::FinishScreen >( );
 			const bool                    told  = g_console.find( "workshop map finished: workshop/42/a_map in 100 ticks, not saved" ) !=
 			                  std::string::npos;
 
@@ -1208,15 +1237,17 @@ namespace p2sr::tests {
 
 		// the pause behind that panel stays its own, whatever closes over it: the pause menu, or the console.
 		bool workshop_panel_keeps_pause( Client& client ) {
-			MenusPart&                 menus = client.menus( );
+			const MenusPart&           menus    = client.menus( );
+			const PauseTakeover&       takeover = client.get< PauseTakeover >( );
+			auto&                      panel    = client.get< workshop::FinishScreen >( );
 			workshop::finish_actions_t actions{ };
 			actions.m_pause = pause_holds;
 
-			const bool installed = menus.m_workshop_finish.install( &client.ui( ), &client.events( ), actions );
-			const bool before    = menus.panel_holds_pause( ) || menus.keep_pause_closed( );
-			const bool opened    = menus.m_workshop_finish.open( { } );
+			const bool installed = panel.install( actions );
+			const bool before    = menus.panel_holds_pause( ) || takeover.screen_holds_pause( );
+			const bool opened    = panel.open( { } );
 
-			return installed && !before && opened && menus.panel_holds_pause( ) && menus.keep_pause_closed( );
+			return installed && !before && opened && menus.panel_holds_pause( ) && takeover.screen_holds_pause( );
 		}
 
 		bool test_client_workshop_map( ) {
@@ -1232,7 +1263,7 @@ namespace p2sr::tests {
 
 			// the client closes with the panel open.
 			runs.stop( );
-			const bool closed = !runs.m_client.menus( ).m_workshop_finish.showing( ) &&
+			const bool closed = !runs.m_client.get< workshop::FinishScreen >( ).showing( ) &&
 			                    !runs.m_client.menus( ).panel_holds_pause( );
 
 			if( !( opens && keeps && closed ) )
@@ -1284,7 +1315,7 @@ namespace p2sr::tests {
 
 			const bool refused = !runs.m_client.run( ).request_restart( RunPart::restart_t::reload );
 			const bool goes_on = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 100 &&
-			                     !runs.m_client.menus( ).m_preflight.showing( );
+			                     !runs.m_client.get< preflight::PreflightScreen >( ).showing( );
 			runs.stop( );
 
 			return refused && goes_on;
@@ -1293,8 +1324,8 @@ namespace p2sr::tests {
 		// Practice in the challenge mode browser on this chamber: the Practice screen opens at it in challenge mode,
 		// and Escape shows the browser there again.
 		bool practice_opens_over_browser( Client& client, const char* map ) {
-			cm::CmScreen&             browser  = client.menus( ).m_cm;
-			practice::PracticeScreen& practice = client.menus( ).m_practice;
+			cm::CmScreen&             browser  = client.get< cm::CmScreen >( );
+			practice::PracticeScreen& practice = client.get< practice::PracticeScreen >( );
 			const run_mode_t          mode     = client.mode( );
 
 			// the switch was left off.
@@ -1324,7 +1355,7 @@ namespace p2sr::tests {
 			skip_trigger_update( temp.path( ) );
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) || !client.menus( ).m_cm.open( ) )
+			if( !client.startup( { temp.path( ), false, false } ) || !client.get< cm::CmScreen >( ).open( ) )
 				return false;
 
 			bool every = true;
@@ -1349,6 +1380,7 @@ namespace p2sr::tests {
 		    { "client_skipped_setting_line", test_client_skipped_setting_line },
 		    { "client_trigger_view_default", test_client_trigger_view_default },
 		    { "client_challenge_run", test_client_challenge_run },
+		    { "client_board_import_row", test_client_board_import_row },
 		    { "client_crosshair_attempt", test_client_crosshair_attempt },
 		    { "client_marked_runs", test_client_marked_runs },
 		    { "client_chapter_setups", test_client_chapter_setups },

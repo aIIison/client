@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "game_part.h"
+#include "menus/pause_screen.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
 #include "settings_part.h"
@@ -54,7 +55,7 @@ namespace p2sr {
 
 	// an editor shows over the running game.
 	void ToolsPart::close_pause_and_settings( ) {
-		pause::PauseScreen&       pause    = m_client->menus( ).m_pause;
+		pause::PauseScreen&       pause    = m_client->get< pause::PauseScreen >( );
 		settings::SettingsScreen& settings = m_client->settings( ).m_settings;
 
 		// the pause menu.

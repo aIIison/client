@@ -69,7 +69,8 @@ namespace p2sr::tests {
 
 		// the Challenge mode switch starts maps in challenge mode, and is kept: a screen installed again starts with it
 		// on. the log goes on from the starts before.
-		bool challenge_switch_is_kept( Config& config, const practice::PracticeScreen::sources_t& sources,
+		bool challenge_switch_is_kept( Config& config, const services_t& services,
+		                               const practice::PracticeScreen::sources_t& sources,
 		                               practice::PracticeScreen& screen, const std::string& log ) {
 			const setting_id_t challenge = config.find( practice::PracticeScreen::challenge_setting );
 			screen.set_challenge( true );
@@ -77,7 +78,8 @@ namespace p2sr::tests {
 			                screen.start_map( "sp_a1_intro3" ) && log == "sp_a3_01;mp_coop_doors;sp_a1_intro3 cm;";
 			screen.remove( );
 			practice::PracticeScreen again;
-			const bool               kept = again.install( sources ) && again.challenge( );
+			again.use( services );
+			const bool kept = again.install( sources ) && again.challenge( );
 			again.set_challenge( false );
 			const bool off = !config.toggle( challenge ) && again.start_map( "sp_a1_intro4" ) &&
 			                 log == "sp_a3_01;mp_coop_doors;sp_a1_intro3 cm;sp_a1_intro4;";
@@ -97,10 +99,10 @@ namespace p2sr::tests {
 
 			practice::PracticeScreen            screen;
 			practice::PracticeScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
 			sources.m_config  = &config;
-			sources.m_events  = &events;
 			sources.m_actions = { &practice_start, &log };
+			const services_t services{ &events, &config, nullptr, &ui };
+			screen.use( services );
 
 			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
@@ -142,7 +144,7 @@ namespace p2sr::tests {
 			                     !screen.start_map( "nope" ) && log == "sp_a3_01;mp_coop_doors;";
 
 			return fresh && opened && closed && next && started && coop && escaped && console &&
-			       challenge_switch_is_kept( config, sources, screen, log );
+			       challenge_switch_is_kept( config, services, sources, screen, log );
 		}
 
 		// a session started here comes back at its chamber: open_at selects the map, an unknown one keeps the last.
@@ -155,10 +157,9 @@ namespace p2sr::tests {
 
 			practice::PracticeScreen            screen;
 			practice::PracticeScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
 			sources.m_config  = &config;
-			sources.m_events  = &events;
 			sources.m_actions = { &practice_start, &log };
+			screen.use( { &events, &config, nullptr, &ui } );
 
 			if( !screen.install( sources ) )
 				return false;
@@ -243,6 +244,7 @@ namespace p2sr::tests {
 		// the partner is picked by default and Enter starts with it; a failed demo takes the choice back until Retry
 		// download asks again, and a new screen remembers it.
 		bool start_choice_follows_demo( practice::PracticeScreen& screen, Events& events, partner_card_t& card,
+		                                const services_t&                          services,
 		                                const practice::PracticeScreen::sources_t& sources ) {
 			game_state_t state{ };
 			const int    starts = card.m_partner_starts;
@@ -260,8 +262,8 @@ namespace p2sr::tests {
 			// the start choice is remembered: a new screen starts with the partner too.
 			screen.remove( );
 			practice::PracticeScreen again;
-			const bool               kept = again.install( sources ) && again.open_at( "mp_coop_doors" ) &&
-			                  again.start_with_partner( );
+			again.use( services );
+			const bool kept = again.install( sources ) && again.open_at( "mp_coop_doors" ) && again.start_with_partner( );
 			again.remove( );
 
 			std::printf( "    practice partner choice: with %d failed %d retried %d kept %d\n", with_partner, failed,
@@ -282,9 +284,7 @@ namespace p2sr::tests {
 
 			practice::PracticeScreen            screen;
 			practice::PracticeScreen::sources_t sources{ };
-			sources.m_ui                         = &ui;
 			sources.m_config                     = &config;
-			sources.m_events                     = &events;
 			sources.m_actions                    = { &practice_nothing, &card };
 			sources.m_actions.m_start_partner    = &start_card_partner;
 			sources.m_actions.m_retry_partner    = &retry_card_partner;
@@ -293,6 +293,8 @@ namespace p2sr::tests {
 			sources.m_actions.m_player_robot     = &card_robot;
 			sources.m_actions.m_set_player_robot = &set_card_robot;
 			sources.m_actions.m_partner_revision = &card_revision;
+			const services_t services{ &events, &config, nullptr, &ui };
+			screen.use( services );
 
 			if( !screen.install( sources ) )
 				return false;
@@ -324,7 +326,7 @@ namespace p2sr::tests {
 			const bool ready = card.m_log == "mp_coop_doors orange;" &&
 			                   screen.partner_run( ).m_demo == recorded_partner::demo_state_t::ready;
 
-			const bool choice = start_choice_follows_demo( screen, events, card, sources );
+			const bool choice = start_choice_follows_demo( screen, events, card, services, sources );
 			const bool words  = demo_states_worded( );
 			std::printf(
 			    "    practice partner card: single %d doors %d orange %d idle %d ready %d choice %d words %d\n", single,
@@ -420,7 +422,9 @@ namespace p2sr::tests {
 
 			practice::PracticeScreen screen;
 
-			if( !screen.install( { &ui, &config, &events, takeover_actions( answers ) } ) || !screen.open( ) )
+			screen.use( { &events, &config, nullptr, &ui } );
+
+			if( !screen.install( { &config, takeover_actions( answers ) } ) || !screen.open( ) )
 				return false;
 
 			// from the beginning first; T takes over, but not without challenge mode.
@@ -476,14 +480,13 @@ namespace p2sr::tests {
 
 			practice::PracticeScreen            screen;
 			practice::PracticeScreen::sources_t sources{ };
-			sources.m_ui                         = &ui;
 			sources.m_config                     = &config;
-			sources.m_events                     = &events;
 			sources.m_actions                    = { &log_start, &starts };
 			sources.m_actions.m_start_partner    = &log_partner_start;
 			sources.m_actions.m_partner_offered  = &partner_offered;
 			sources.m_actions.m_partner_run      = &ready_partner_run;
 			sources.m_actions.m_partner_revision = &starts_revision;
+			screen.use( { &events, &config, nullptr, &ui } );
 
 			if( !screen.install( sources ) )
 				return false;
@@ -558,17 +561,18 @@ namespace p2sr::tests {
 			// a screen with nothing chosen yet.
 			Ui            ui;
 			Config        config;
+			Events        events;
 			first_start_t starts{ { }, demo, offered };
 
 			practice::PracticeScreen            screen;
 			practice::PracticeScreen::sources_t sources{ };
-			sources.m_ui                        = &ui;
 			sources.m_config                    = &config;
 			sources.m_actions.m_context         = &starts;
 			sources.m_actions.m_start           = member_callback< &first_start_t::start >;
 			sources.m_actions.m_start_partner   = member_callback< &first_start_t::start_partner >;
 			sources.m_actions.m_partner_offered = member_callback< &first_start_t::partner_offered >;
 			sources.m_actions.m_partner_run     = member_callback< &first_start_t::partner_run >;
+			screen.use( { &events, &config, nullptr, &ui } );
 
 			if( !screen.install( sources ) || !screen.open_at( "mp_coop_doors" ) )
 				return "not open";
@@ -662,7 +666,9 @@ namespace p2sr::tests {
 
 			practice::PracticeScreen screen;
 
-			if( !screen.install( { &ui, &config, &events, session_actions( session ) } ) )
+			screen.use( { &events, &config, nullptr, &ui } );
+
+			if( !screen.install( { &config, session_actions( session ) } ) )
 				return false;
 
 			const auto last         = config.find( practice::PracticeScreen::last_map_setting );

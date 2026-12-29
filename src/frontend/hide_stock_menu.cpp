@@ -18,30 +18,28 @@ namespace p2sr {
 
 	}
 
+	HideStockMenu::HideStockMenu( ) : Feature{ "hide_stock_menu", "hide the game's own menus behind ours" } {
+		goes_in( stage_t::menus );
+		frontend( );
+		after< PauseTakeover >( );
+	}
+
 	HideStockMenu::~HideStockMenu( ) {
 		remove( );
 	}
 
-	bool HideStockMenu::install( Events& events, const PauseTakeover& pause ) {
-		remove( );
-
-		m_events      = &events;
-		m_pause       = &pause;
+	void HideStockMenu::install( ) {
 		m_unavailable = false;
 		m_frames      = 0;
-		events.add_listener< frame_event_t >( member_callback< &HideStockMenu::on_frame >, this );
 
-		return true;
+		// it hears the frames while it is off too: the first one shows the stock front end again.
+		if( !events( ).add_listener< frame_event_t >( member_callback< &HideStockMenu::on_frame >, this ) )
+			fail( "there is no room for its frame listener" );
 	}
 
 	void HideStockMenu::remove( ) {
 		// the panels stay hidden: at shutdown vgui may be gone already. the row turned off shows them on
 		// the next frame.
-		if( m_events )
-			m_events->remove_listeners( this );
-
-		m_events      = nullptr;
-		m_pause       = nullptr;
 		m_panel       = nullptr;
 		m_engine_vgui = nullptr;
 		m_connected   = false;
@@ -119,7 +117,7 @@ namespace p2sr {
 	}
 
 	void HideStockMenu::load_started( bool client_screen ) noexcept {
-		if( !m_events )
+		if( !works( ) )
 			return;
 
 		// the client's screen draws over everything, so the panels can stay. hiding them as a load in a map
@@ -138,14 +136,14 @@ namespace p2sr {
 		if( state.m_loading )
 			return false;
 
-		return state.m_map[ 0 ] == '\0' || m_pause->stock_menu_closed( );
+		return state.m_map[ 0 ] == '\0' || get< PauseTakeover >( ).stock_menu_closed( );
 	}
 
 	void HideStockMenu::on_frame( const frame_event_t& event ) {
 		if( m_unavailable || m_load_kept )
 			return;
 
-		if( !m_enabled.load( std::memory_order_relaxed ) || !unneeded( *event.m_state ) ) {
+		if( !on( ) || !unneeded( *event.m_state ) ) {
 			if( m_hiding ) {
 				show( true );
 				m_hiding = false;

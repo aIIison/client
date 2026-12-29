@@ -39,24 +39,12 @@ namespace p2sr {
 		auto_demos,
 		hud,
 		coop_link,
-		leaderboards,
 
 		// frontend
-		hide_stock_menu,
-
-		// the client's own screens
-		main_menu,
-		settings_screen,
-		pause_menu,
-
 		// the client's loading screen
 		loading_screen,
-		// the game's own challenge mode popups
-		hide_cm_popup,
 		// the coop lobby
 		coop_lobby,
-		// the client's console in place of the game's
-		console,
 		// modpacks mounted and reloaded while the game runs
 		modpacks,
 		// a custom crosshair and portal indicator in place of the stock ones
@@ -102,30 +90,12 @@ namespace p2sr {
 	      feature_group_t::client },
 	    { "coop_link", 1, 1, "share the timer and splits with a coop partner who also uses the client",
 	      run_status_t::allowed, feature_group_t::client },
-	    { "leaderboards", 1, 1, "show the challenge mode boards and download runs to watch", run_status_t::allowed,
-	      feature_group_t::client },
 
-	    { "hide_stock_menu", 1, 1, "hide the game's own menus behind ours", run_status_t::allowed,
-	      feature_group_t::frontend },
-
-	    { "main_menu", 1, 1, "show the client's main menu whenever the game is at its menu", run_status_t::allowed,
-	      feature_group_t::frontend },
-	    { "settings_screen", 1, 1, "open the settings screen from the main menu", run_status_t::allowed,
-	      feature_group_t::client },
-	    { "pause_menu", 1, 1, "show the client's pause menu instead of the game's own when Esc pauses a level",
-	      run_status_t::allowed, feature_group_t::frontend },
 	    { "loading_screen", 1, 1,
 	      "cover every load with the client's loading screen: the map, its chapter and the load's progress",
 	      run_status_t::allowed, feature_group_t::frontend },
-	    { "hide_cm_popup", 1, 1,
-	      "never show the game's own challenge mode stats and leaderboard popups; the score is still submitted",
-	      run_status_t::allowed, feature_group_t::frontend },
 	    { "coop_lobby", 1, 1,
 	      "host, invite, join and start coop chambers from the client's coop lobby instead of the game's own",
-	      run_status_t::allowed, feature_group_t::frontend },
-	    { "console", 1, 1,
-	      "show the client's own console instead of the game's: its output with a filter, a command history and "
-	      "completion",
 	      run_status_t::allowed, feature_group_t::frontend },
 	    { "modpacks", 1, 1,
 	      "mount the modpacks in your user data's modpacks folder over the game's files and reload what changed "

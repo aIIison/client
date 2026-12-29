@@ -536,6 +536,7 @@ namespace p2sr::tests {
 			menu::MenuScreen::sources_t sources{ };
 			sources.m_ui     = &ui;
 			sources.m_events = &events;
+			menu.switch_to( true );
 
 			if( !played || !menu.install( sources ) )
 				return false;

@@ -72,12 +72,12 @@ namespace p2sr::tests {
 
 			cm::CmScreen            screen;
 			cm::CmScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
 			sources.m_store   = &store;
-			sources.m_events  = &events;
 			sources.m_actions = actions;
 
 			// until the chapter's times are in, nothing shows, and the chapters beside it aren't asked for.
+			screen.use( { &events, nullptr, &store, &ui } );
+
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
 
@@ -186,6 +186,7 @@ namespace p2sr::tests {
 			if( !boards.install( board_sources ) )
 				return false;
 
+			boards.switch_to( true );
 			boards.set_steam_id( 300010ULL );
 			const auto now = static_cast< std::int64_t >( std::time( nullptr ) );
 			boards.set_board( "sp_a1_intro1", coop_board( 4, true ), board_status_t::ok,
@@ -196,10 +197,9 @@ namespace p2sr::tests {
 
 			cm::CmScreen            screen;
 			cm::CmScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
 			sources.m_store   = &store;
-			sources.m_events  = &events;
 			sources.m_actions = actions;
+			screen.use( { &events, nullptr, &store, &ui } );
 
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
@@ -405,6 +405,7 @@ namespace p2sr::tests {
 			if( !boards.install( board_sources ) )
 				return false;
 
+			boards.switch_to( true );
 			boards.set_steam_id( 1000142ULL );
 			boards.set_board( "sp_a1_intro1", long_board( 300 ), board_status_t::ok, leaderboard::source_t::new_boards,
 			                  static_cast< std::int64_t >( std::time( nullptr ) ) );
@@ -415,11 +416,10 @@ namespace p2sr::tests {
 			Config                  config;
 			cm::CmScreen            screen;
 			cm::CmScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
 			sources.m_config  = &config;
 			sources.m_store   = &store;
-			sources.m_events  = &events;
 			sources.m_actions = actions;
+			screen.use( { &events, &config, &store, &ui } );
 
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;

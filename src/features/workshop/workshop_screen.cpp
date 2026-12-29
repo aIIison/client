@@ -1,7 +1,12 @@
 #include "workshop_screen.h"
 
 #include "callback.h"
+#include "local_maps.h"
+#include "map_download.h"
+#include "menus/menu_screen.h"
 #include "screen_input.h"
+#include "steam_details.h"
+#include "steam_lists.h"
 #include "text.h"
 
 #include <algorithm>
@@ -31,38 +36,39 @@ namespace p2sr::workshop {
 
 	// -- installing --
 
+	WorkshopScreen::WorkshopScreen( ) : Screen{ screen_id } {
+		needs< menu::MenuScreen >( );
+
+		// what it asks, which goes after it.
+		after< LocalMaps >( );
+		after< MapDownload >( );
+		after< SteamLists >( );
+		after< SteamDetails >( );
+	}
+
 	WorkshopScreen::~WorkshopScreen( ) {
 		remove( );
 	}
 
 	bool WorkshopScreen::install( const page_sources_t& sources ) {
-		if( !sources.m_ui )
-			return false;
-
 		remove( );
 		m_sources = sources;
 		m_pictures.set_backdrop( &m_backdrop );
 
-		// the document and what it shows.
-		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( model_name );
+		Screen::install( );
+		return installed( );
+	}
 
-		if( m_model == invalid_model )
-			return false;
-
-		model_binder_t bind{ ui, m_model, this };
+	void WorkshopScreen::bind_values( model_binder_t& bind ) {
 		bind_list( bind );
 		bind_card( bind );
 		bind_events( bind );
-		m_installed = bind.m_bound && ui.add_screen( screen_id, document );
-
-		return m_installed;
 	}
 
 	void WorkshopScreen::bind_list( model_binder_t& bind ) {
 		// what stands around the rows.
-		bind.also( m_badge.bind( bind.m_ui, m_model ) );
-		bind.also( m_backdrop.bind( bind.m_ui, m_model ) );
+		bind_badge( bind );
+		bind.also( m_backdrop.bind( ui( ), model( ) ) );
 		bind.value( "list", m_list );
 		bind.value( "players", m_players );
 		bind.value( "search", m_search );
@@ -131,53 +137,41 @@ namespace p2sr::workshop {
 		m_backdrop.clear( );
 		m_pictures.remove( );
 
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
-		if( m_open && m_sources.m_stop )
-			m_sources.m_stop( m_sources.m_context );
-
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
-		}
-
-		m_model     = invalid_model;
-		m_open      = false;
-		m_installed = false;
-		m_sources   = { };
+		Screen::remove( );
+		m_sources = { };
 	}
 
 	// -- opening and closing --
 
 	bool WorkshopScreen::open( ) {
-		m_over_map = false;
-		return show( false );
+		return show( false, false );
 	}
 
 	bool WorkshopScreen::open_over_map( ) {
-		m_over_map = true;
-		return show( true );
+		return show( true, true );
 	}
 
 	bool WorkshopScreen::open_after_leaving( ) {
-		return available( ) && m_return.wait( m_sources.m_events, member_callback< &WorkshopScreen::on_returned >, this );
+		return available( ) && m_return.wait( &events( ), member_callback< &WorkshopScreen::on_returned >, this );
 	}
 
 	void WorkshopScreen::on_returned( ) {
-		m_over_map = false;
-		show( true );
+		show( false, true );
 	}
 
-	bool WorkshopScreen::show( bool returning ) {
-		if( !available( ) || !m_enabled.load( std::memory_order_relaxed ) )
+	bool WorkshopScreen::show( bool over_map, bool held ) {
+		if( !available( ) )
 			return false;
 
-		if( m_open )
-			return true;
+		m_over_map = over_map;
+		m_held     = held;
 
+		return Screen::open( );
+	}
+
+	void WorkshopScreen::prepare( bool again ) {
 		// back from a map, the list it was started from is still held.
-		const bool held = returning && !m_maps.empty( );
+		const bool held = ( again || m_held ) && !m_maps.empty( );
 		read_missing( );
 
 		// without Steam there are only the maps on this PC.
@@ -200,23 +194,13 @@ namespace p2sr::workshop {
 		write_progress( );
 
 		// one that still fades out turns around.
-		if( m_fade_rest > 0.0f && m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
 		m_fade_rest = 0.0f;
-
-		// the answer may come at once, so the page counts as open from here on.
-		m_open = true;
+		events( ).remove_listener< frame_event_t >( member_callback< &WorkshopScreen::fade_out >, this );
 
 		if( held )
 			show_again( );
 		else
 			ask_list( );
-
-		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id,
-		                      member_callback< &WorkshopScreen::on_frame >, this );
-
-		return m_open;
 	}
 
 	// the rows as they were; the PB of the map just played may be a new one.
@@ -228,7 +212,7 @@ namespace p2sr::workshop {
 		show_mark( );
 		write_rows( );
 		write_card( );
-		publish( );
+		publish_all( );
 	}
 
 	void WorkshopScreen::read_missing( ) {
@@ -236,12 +220,9 @@ namespace p2sr::workshop {
 		copy_text( m_missing, missing ? missing : "" );
 	}
 
-	void WorkshopScreen::close( ) {
-		if( !m_open )
-			return;
-
-		m_open      = false;
+	void WorkshopScreen::closing( ) {
 		m_fade_rest = fade_seconds;
+		events( ).add_listener< frame_event_t >( member_callback< &WorkshopScreen::fade_out >, this );
 
 		// a page that was asked for doesn't come any more, so it is asked for again when this list comes back.
 		if( m_asking ) {
@@ -251,8 +232,15 @@ namespace p2sr::workshop {
 
 		if( m_sources.m_stop )
 			m_sources.m_stop( m_sources.m_context );
+	}
 
-		m_sources.m_ui->close( screen_id );
+	// closed: the last frames before nothing reaches it any more.
+	void WorkshopScreen::fade_out( const frame_event_t& event ) {
+		if( !rested( m_fade_rest, event.m_frame_time ) )
+			return;
+
+		free_pictures( );
+		events( ).remove_listener< frame_event_t >( member_callback< &WorkshopScreen::fade_out >, this );
 	}
 
 	// the rows, the card and the backdrop let go of them first.
@@ -262,30 +250,14 @@ namespace p2sr::workshop {
 
 		m_card.m_picture[ 0 ] = '\0';
 		m_backdrop.clear( );
-		publish( );
+		publish_all( );
 		m_pictures.release( );
 	}
 
-	void WorkshopScreen::set_badge( const run_mode::badge_t& badge ) {
-		if( m_badge.set( badge ) )
-			publish( );
-	}
+	// -- each frame, only while open --
 
-	// -- each frame, only while open and fading out --
-
-	void WorkshopScreen::on_frame( const frame_event_t& event ) {
-		// closed: the last frames before nothing reaches it any more.
-		if( !m_open ) {
-			if( rested( m_fade_rest, event.m_frame_time ) ) {
-				free_pictures( );
-				m_sources.m_events->remove_listeners( this );
-			}
-
-			return;
-		}
-
-		// the game or the switch going off closes it.
-		if( !m_enabled.load( std::memory_order_relaxed ) || overtaken( event ) ) {
+	void WorkshopScreen::frame( const frame_event_t& event ) {
+		if( overtaken( event ) ) {
 			close( );
 			return;
 		}
@@ -315,12 +287,12 @@ namespace p2sr::workshop {
 		if( download || picture ) {
 			write_rows( );
 			write_card( );
-			publish( );
+			publish_all( );
 		}
 
 		// a picture that waited until the mark rests.
 		if( m_backdrop.tick( event.m_frame_time ) )
-			publish( );
+			publish_all( );
 	}
 
 	bool WorkshopScreen::overtaken( const frame_event_t& event ) const {
@@ -420,7 +392,7 @@ namespace p2sr::workshop {
 			return;
 
 		set_mark( row );
-		publish( );
+		publish_all( );
 	}
 
 	// moves the mark by rows, stopping at the first and the last, and scrolls as far as shows it.
@@ -432,7 +404,7 @@ namespace p2sr::workshop {
 		set_mark( std::clamp( m_marked + step, 0, m_total - 1 ) );
 		show_mark( );
 		write_rows( );
-		publish( );
+		publish_all( );
 	}
 
 	// the list scrolls to the marked row, which is bound before it comes into view.
@@ -522,7 +494,7 @@ namespace p2sr::workshop {
 			m_play_after = m_marked_id;
 
 		write_progress( );
-		publish( );
+		publish_all( );
 	}
 
 	void WorkshopScreen::download( ) {
@@ -554,7 +526,7 @@ namespace p2sr::workshop {
 
 		write_progress( );
 		write_rows( );
-		publish( );
+		publish_all( );
 	}
 
 	void WorkshopScreen::cancel_download( ) {
@@ -588,12 +560,12 @@ namespace p2sr::workshop {
 		// ask first.
 		if( !m_confirm ) {
 			m_confirm = true;
-			publish( );
+			publish_all( );
 			return;
 		}
 
 		m_confirm = false;
-		publish( );
+		publish_all( );
 
 		// the player deletes one of the game's by hand.
 		if( !m_card.m_ours ) {
@@ -612,7 +584,7 @@ namespace p2sr::workshop {
 			return;
 
 		m_confirm = false;
-		publish( );
+		publish_all( );
 	}
 
 	void WorkshopScreen::tell_deleted( bool deleted ) {

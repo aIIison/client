@@ -865,6 +865,7 @@ namespace p2sr::tests {
 
 			// the CM screen with coop maps.
 			Ui               ui;
+			Events           events;
 			cm::CmScreen     screen;
 			cm::cm_actions_t actions{ };
 			actions.m_context = &log;
@@ -876,9 +877,9 @@ namespace p2sr::tests {
 
 			// install it.
 			cm::CmScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
 			sources.m_store   = &store;
 			sources.m_actions = actions;
+			screen.use( { &events, nullptr, &store, &ui } );
 
 			if( !screen.install( sources ) )
 				return false;

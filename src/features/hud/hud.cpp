@@ -4,9 +4,10 @@
 #include "callback.h"
 #include "client.h"
 #include "client/demos_part.h"
-#include "client/menus_part.h"
 #include "find_or_add.h"
 #include "hud_element.h"
+#include "menus/pause_screen.h"
+#include "pause_takeover.h"
 #include "run/timer.h"
 
 #include <algorithm>
@@ -242,9 +243,10 @@ namespace p2sr::hud {
 
 	// from the pause menu's opening until the game goes on, so the HUD doesn't come back for a screen opened from it.
 	bool Hud::covered( ) {
-		const MenusPart& menus = m_services.m_client->menus( );
+		Client&    client = *m_services.m_client;
+		const bool paused = client.get< PauseTakeover >( ).game_ui_visible( );
 
-		m_pause_menu_up = menus.m_pause_takeover.game_ui_visible( ) && ( m_pause_menu_up || menus.m_pause.showing( ) );
+		m_pause_menu_up = paused && ( m_pause_menu_up || client.get< pause::PauseScreen >( ).showing( ) );
 		return m_pause_menu_up;
 	}
 

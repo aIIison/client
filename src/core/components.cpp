@@ -104,6 +104,17 @@ namespace p2sr {
 		return client( ).components( ).at( entry );
 	}
 
+	bool Component::needed_are_on( ) const {
+		for( const component_entry_t* const entry : m_needs ) {
+			const FeatureBase* const feature = other( *entry ).as_feature( );
+
+			if( feature && !feature->on( ) )
+				return false;
+		}
+
+		return true;
+	}
+
 	void Component::fail( const std::string& why ) {
 		// the first reason is the one that counts.
 		if( m_problem.empty( ) )

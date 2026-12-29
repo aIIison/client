@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "console.h"
 #include "files.h"
+#include "local_maps.h"
 #include "text.h"
 
 #include <algorithm>
@@ -34,6 +35,10 @@ namespace p2sr::workshop {
 		steam.m_remove   = &sdk::SteamAPI_UnregisterCallResult;
 
 		return steam;
+	}
+
+	MapDownload::MapDownload( ) : SelfAdding{ "workshop_download", stage_t::menus } {
+		after< LocalMaps >( );
 	}
 
 	MapDownload::~MapDownload( ) {

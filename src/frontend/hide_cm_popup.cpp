@@ -1,46 +1,47 @@
 #include "hide_cm_popup.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
 #include "console.h"
 #include "frontend_interface.h"
 #include "game_modules.h"
 #include "text.h"
 
 #include <cstdlib>
+#include <string>
 
 namespace p2sr {
 
 	HideCmPopup* HideCmPopup::m_instance{ };
 
+	HideCmPopup::HideCmPopup( )
+	    : Feature{ "hide_cm_popup", "never show the game's own challenge mode stats and leaderboard popups; the score "
+	                                "is still submitted" } {
+		goes_in( stage_t::menus );
+		frontend( );
+	}
+
 	HideCmPopup::~HideCmPopup( ) {
 		remove( );
 	}
 
-	bool HideCmPopup::install( const sources_t& sources ) {
-		if( !sources.m_events || !sources.m_cvar )
-			return false;
-
-		remove( );
-
-		m_sources  = sources;
+	void HideCmPopup::install( ) {
 		m_frames   = 0;
 		m_instance = this;
 
-		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &HideCmPopup::on_frame >, this );
+		// it waits while it is off too, so that it can go on later.
+		if( !events( ).add_listener< frame_event_t >( member_callback< &HideCmPopup::on_frame >, this ) )
+			fail( "there is no room for its frame listener" );
 	}
 
 	void HideCmPopup::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
 		m_open.remove( );
 		m_show.remove( );
 		m_MsgFunc_ChallengeModeCheatSession.remove( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
-
-		m_sources = { };
 	}
 
 	bool HideCmPopup::drops_open( const sdk::CCommand& command ) noexcept {
@@ -54,55 +55,31 @@ namespace p2sr {
 		return std::atoi( command.Arg( 1 ) ) != 0;
 	}
 
-	void HideCmPopup::fail( const char* why ) {
-		console_print( "[p2sr] hide_cm_popup: %s\n", why );
-
-		if( m_sources.m_failed )
-			m_sources.m_failed( m_sources.m_context, why );
-	}
-
-	void HideCmPopup::problem( const char* why ) {
-		console_print( "[p2sr] hide_cm_popup: %s\n", why );
-
-		if( m_sources.m_problem )
-			m_sources.m_problem( m_sources.m_context, why );
-	}
-
-	bool HideCmPopup::hook_cheat_session( const function_address_t< cheat_session_t >& handler ) {
-		if( !handler ) {
-			problem( "the client's ChallengeModeCheatSession handler wasn't found; the stock cheated-run popup stays" );
-			return false;
-		}
+	const char* HideCmPopup::hook_cheat_session( const function_address_t< cheat_session_t >& handler ) {
+		if( !handler )
+			return "the client's ChallengeModeCheatSession handler wasn't found; the stock cheated-run popup stays";
 
 		// this is the game thread, the only one that runs the handler.
-		if( !m_MsgFunc_ChallengeModeCheatSession.install< &MsgFunc_ChallengeModeCheatSession >( handler ) ) {
-			problem( "the client's ChallengeModeCheatSession handler couldn't be hooked; the stock cheated-run popup "
-			         "stays" );
+		if( !m_MsgFunc_ChallengeModeCheatSession.install< &MsgFunc_ChallengeModeCheatSession >( handler ) )
+			return "the client's ChallengeModeCheatSession handler couldn't be hooked; the stock cheated-run popup stays";
 
-			return false;
-		}
-
-		return true;
+		return nullptr;
 	}
 
-	bool HideCmPopup::hook( sdk::ICvar* cvar ) {
-		if( !cvar ) {
-			fail( "the engine's VEngineCvar007 wasn't found; the stock challenge mode popups stay" );
-			return false;
-		}
+	const char* HideCmPopup::hook( sdk::ICvar* cvar ) {
+		if( !cvar )
+			return "the engine's VEngineCvar007 wasn't found; the stock challenge mode popups stay";
+
+		if( m_open.install( cvar, "leaderboard_open", &leaderboard_open ) &&
+		    m_show.install( cvar, "+leaderboard", &show_leaderboard ) )
+			return nullptr;
 
 		// both commands or none.
-		if( !m_open.install( cvar, "leaderboard_open", &leaderboard_open ) ||
-		    !m_show.install( cvar, "+leaderboard", &show_leaderboard ) ) {
-			m_open.remove( );
-			m_show.remove( );
-			fail( "leaderboard_open or +leaderboard isn't a console command of this game; the stock challenge mode "
-			      "popups stay" );
+		m_open.remove( );
+		m_show.remove( );
 
-			return false;
-		}
-
-		return true;
+		return "leaderboard_open or +leaderboard isn't a console command of this game; the stock challenge mode popups "
+		       "stay";
 	}
 
 	void HideCmPopup::on_frame( const frame_event_t& ) {
@@ -113,15 +90,27 @@ namespace p2sr {
 			return;
 
 		// it is loaded: put everything in, and stop looking.
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &HideCmPopup::on_frame >, this );
-		hook( m_sources.m_cvar( m_sources.m_context ) );
-		hook_cheat_session( &sdk::MsgFunc_ChallengeModeCheatSession );
+		events( ).remove_listeners( this );
+
+		// without the commands the row does nothing, so it goes off.
+		if( const char* const why = hook( game( ).cvar( ) ) ) {
+			console_print( "[p2sr] hide_cm_popup: %s\n", why );
+			client( ).feature_failed( which( ), why );
+		}
+
+		// without the handler only the popup after a run with cheats stays.
+		if( const char* const why = hook_cheat_session( &sdk::MsgFunc_ChallengeModeCheatSession ) ) {
+			const std::string problem = std::string{ "hide_cm_popup: " } + why;
+
+			console_print( "[p2sr] %s\n", problem.c_str( ) );
+			client( ).require( false, problem.c_str( ) );
+		}
 	}
 
 	// the message carries nothing, and the client's own panel says that the run had cheats on.
 	void HideCmPopup::MsgFunc_ChallengeModeCheatSession( sdk::bf_read* message ) {
 		HideCmPopup* hide = m_instance;
-		if( hide && hide->m_enabled.load( std::memory_order_relaxed ) ) {
+		if( hide && hide->on( ) ) {
 			console_detail( "[p2sr] hide_cm_popup: kept the stock popup closed (ChallengeModeCheatSession)\n" );
 			return;
 		}
@@ -130,7 +119,7 @@ namespace p2sr {
 	}
 
 	void HideCmPopup::run( const sdk::CCommand& command, const CommandWrap& wrap ) const {
-		if( !m_enabled.load( std::memory_order_relaxed ) || !drops_open( command ) ) {
+		if( !on( ) || !drops_open( command ) ) {
 			wrap.call_original( command );
 			return;
 		}

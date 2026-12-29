@@ -1,6 +1,7 @@
 #include "viewsnaps.h"
 
 #include "bridge/engine_bridge.h"
+#include "challenge_mode/cm_model.h"
 #include "client.h"
 #include "client/command_arguments.h"
 #include "client/game_part.h"

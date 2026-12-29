@@ -266,6 +266,7 @@ namespace p2sr::tests {
 
 			GamePictures pictures;
 			sources.m_pictures = &pictures;
+			screen.switch_to( true );
 
 			if( !screen.install( sources ) ||
 			    config.find( menu::MenuScreen::last_chamber_setting ) == invalid_setting ||
@@ -314,6 +315,8 @@ namespace p2sr::tests {
 			// up at the game's menu, with the PB.
 			sources.m_config = &config;
 			const game_state_t state{ };
+			screen.switch_to( true );
+
 			if( !screen.install( sources ) ||
 			    !config.set_text( config.find( menu::MenuScreen::last_chamber_setting ), "sp_a1_intro2" ) )
 				return false;

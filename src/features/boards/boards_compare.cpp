@@ -371,7 +371,7 @@ namespace p2sr::boards {
 	run_status_t Boards::partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 	                                   std::size_t size, std::int32_t* ticks ) {
 		// with the boards off no demo ever comes, and a map without a board has none.
-		if( !m_enabled )
+		if( !on( ) )
 			return run_status_t::offline;
 
 		map_board_t* board = find_board( map );

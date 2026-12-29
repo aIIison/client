@@ -15,6 +15,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "ui.h"
 
 #include <algorithm>
 #include <chrono>
@@ -535,9 +536,12 @@ namespace p2sr::tests {
 		bool cancelled_pick_reads_nothing( Events& events, Store& store, Config& config ) {
 			g_cancelled_pick = std::make_shared< os::file_pick_t >( );
 			g_cancelled_pick->m_status.store( os::pick_status_t::cancelled );
+			Ui              ui;
 			LivesplitImport picking;
-			const bool      installed = picking.install( { nullptr, &events, &store, &config, &pick_cancelled } );
-			const bool      picked    = installed && picking.choose_file( ) && !picking.showing( ) && picking.choose_file( );
+			picking.use( { &events, &config, &store, &ui } );
+
+			const bool installed = picking.install( &pick_cancelled );
+			const bool picked    = installed && picking.choose_file( ) && !picking.showing( ) && picking.choose_file( );
 
 			g_picks = 0;
 			picking.key( ui_key::enter );
@@ -598,9 +602,11 @@ namespace p2sr::tests {
 			Events          events;
 			Store           store;
 			Config          config;
+			Ui              ui;
 			LivesplitImport import;
+			import.use( { &events, &config, &store, &ui } );
 
-			if( !store.open( folder.path( ) ) || !import.install( { nullptr, &events, &store, &config, nullptr } ) ||
+			if( !store.open( folder.path( ) ) || !import.install( nullptr ) ||
 			    config.find( row_setting ) == invalid_setting )
 				return false;
 
@@ -995,9 +1001,11 @@ namespace p2sr::tests {
 			Events          events;
 			Store           store;
 			Config          config;
+			Ui              ui;
 			LivesplitImport import;
+			import.use( { &events, &config, &store, &ui } );
 
-			if( !store.open( folder.path( ) ) || !import.install( { nullptr, &events, &store, &config, nullptr } ) )
+			if( !store.open( folder.path( ) ) || !import.install( nullptr ) )
 				return false;
 
 			// a page per file, in one review.
@@ -1064,9 +1072,11 @@ namespace p2sr::tests {
 			Events          events;
 			Store           store;
 			Config          config;
+			Ui              ui;
 			LivesplitImport import;
+			import.use( { &events, &config, &store, &ui } );
 
-			if( !store.open( folder.path( ) ) || !import.install( { nullptr, &events, &store, &config, nullptr } ) ||
+			if( !store.open( folder.path( ) ) || !import.install( nullptr ) ||
 			    !import.read_recent( folder.path( ) ) )
 				return false;
 
@@ -1109,11 +1119,13 @@ namespace p2sr::tests {
 			Events          events;
 			Store           store;
 			Config          config;
+			Ui              ui;
 			LivesplitImport import;
+			import.use( { &events, &config, &store, &ui } );
 
 			const std::string file = folder.file( "big.lss" );
 			if( !write_file( file, text ) || !store.open( folder.path( ) ) ||
-			    !import.install( { nullptr, &events, &store, &config, nullptr } ) )
+			    !import.install( nullptr ) )
 				return false;
 
 			const auto  start = std::chrono::steady_clock::now( );

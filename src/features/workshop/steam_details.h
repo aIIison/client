@@ -1,6 +1,7 @@
 #pragma once
 
 #include "comments.h"
+#include "component.h"
 #include "steam/steam_ugc.h"
 #include "steam_call.h"
 #include "steam_functions.h"
@@ -14,10 +15,17 @@ namespace p2sr::workshop {
 	class SteamLists;
 	class WorkshopScreen;
 
-	class SteamDetails {
+	class SteamDetails : public SelfAdding< SteamDetails, Component > {
 	public:
-		// the lists know whether Steam can be reached, and the names of who commented. they are installed before it.
-		void install( WorkshopScreen& page, SteamLists& lists, const steam_functions_t& functions );
+		SteamDetails( );
+
+		void first_frame( ) override;
+
+		// stop( ), and ends the comments' worker.
+		void remove( ) override;
+
+		// the lists know whether Steam can be reached, and the names of who commented. they are connected before it.
+		void connect( WorkshopScreen& page, SteamLists& lists, const steam_functions_t& functions );
 
 		// for the comments; tests replace it. before the first read( ).
 		void set_transport( Comments::transport_fn_t transport, void* context ) noexcept {
@@ -31,9 +39,6 @@ namespace p2sr::workshop {
 
 		// nothing is waited for any more.
 		void stop( );
-
-		// stop( ), and ends the comments' worker.
-		void remove( );
 
 	private:
 		using answer_t = sdk::SteamUGCQueryCompleted_t;

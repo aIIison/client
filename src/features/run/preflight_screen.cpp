@@ -20,27 +20,24 @@ namespace p2sr::preflight {
 		};
 	}
 
+	PreflightScreen::PreflightScreen( ) : Screen{ "preflight" } {
+	}
+
 	PreflightScreen::~PreflightScreen( ) {
 		remove( );
 	}
 
 	bool PreflightScreen::install( const sources_t& sources ) {
-		if( !sources.m_ui )
-			return false;
-
 		remove( );
 		m_sources = sources;
 
-		// the screen's own model.
-		Ui& ui = *m_sources.m_ui;
+		Screen::install( );
+		return installed( );
+	}
 
-		m_model = ui.create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
-
+	void PreflightScreen::bind_values( model_binder_t& bind ) {
 		// what it shows.
-		model_binder_t bind{ ui, m_model, this };
-		bind.also( m_badge.bind( ui, m_model ) );
+		bind_badge( bind );
 		bind.value( "clear", m_clear );
 		bind.value( "focus", m_focus );
 		bind.value( "gate", m_gate );
@@ -55,61 +52,43 @@ namespace p2sr::preflight {
 		bind.event< &PreflightScreen::close >( "close" );
 		bind.event< &PreflightScreen::play >( "play" );
 		bind.event< &PreflightScreen::key >( "key" );
-
-		m_installed = bind.m_bound && ui.add_screen( screen_id, document );
-		return m_installed;
 	}
 
 	void PreflightScreen::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
+		// no badge opens it any more.
+		if( works( ) )
+			g_badge_click = { };
 
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
-		}
-
-		m_model       = invalid_model;
-		m_open        = false;
-		m_installed   = false;
-		m_paused_game = false;
-		m_held        = { };
-		m_gate        = false;
-		m_sources     = { };
+		Screen::remove( );
+		m_sources = { };
 	}
 
 	bool PreflightScreen::open( ) {
-		if( !m_installed )
-			return false;
+		if( showing( ) )
+			read_again( );
 
-		// the lines as they are now, the first fix focused.
-		read( );
-		m_focus = -1;
-		move_focus( 1 );
-		publish( );
+		return Screen::open( );
+	}
 
-		if( m_open )
-			return true;
+	void PreflightScreen::prepare( bool ) {
+		read_again( );
 
 		// what closes it again: another map, or the game going on.
 		const preflight_actions_t& actions = m_sources.m_actions;
 		m_in_map                           = map_running( );
 		m_pause_seen                       = !actions.m_paused || actions.m_paused( actions.m_context );
-		m_open                             = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id,
-		                                                  member_callback< &PreflightScreen::on_frame >, this );
-
-		return m_open;
 	}
 
-	void PreflightScreen::close( ) {
-		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id,
-		             member_callback< &PreflightScreen::on_frame >, this );
-		m_open = false;
-		release( );
+	// the lines as they are now, the first fix focused.
+	void PreflightScreen::read_again( ) {
+		read( );
+		m_focus = -1;
+		move_focus( 1 );
+		publish( );
 	}
 
 	// the held start goes, and the game runs again if the check paused it.
-	void PreflightScreen::release( ) {
+	void PreflightScreen::closing( ) {
 		const preflight_actions_t& actions = m_sources.m_actions;
 		const bool                 paused  = m_paused_game;
 		m_paused_game                      = false;
@@ -139,7 +118,7 @@ namespace p2sr::preflight {
 		}
 
 		// problems hold it, when the check can come up.
-		if( m_installed ) {
+		if( installed( ) ) {
 			read( start.m_run_goes_on );
 
 			const std::uint64_t problems = problem_key( m_lines.data( ), m_count );
@@ -166,13 +145,8 @@ namespace p2sr::preflight {
 		keep( start );
 		m_gate = true;
 
-		if( open( ) )
-			return true;
-
-		// it can't show: the start runs, and the badge says the rest.
-		release( );
-
-		return false;
+		// when it can't show, the start runs, and the badge says the rest.
+		return open( );
 	}
 
 	void PreflightScreen::keep( const start_t& start ) {
@@ -192,7 +166,7 @@ namespace p2sr::preflight {
 		read( m_held.m_run_goes_on );
 		m_accepted = problem_key( m_lines.data( ), m_count );
 
-		// the words outlive release( ), which clears the held start.
+		// the words outlive close( ), which clears the held start.
 		char target[ sizeof( m_held_target ) ];
 		char extra[ sizeof( m_held_extra ) ];
 		copy_text( target, m_held_target );
@@ -204,7 +178,7 @@ namespace p2sr::preflight {
 	}
 
 	void PreflightScreen::refresh( ) {
-		if( !m_open )
+		if( !showing( ) )
 			return;
 
 		read( );
@@ -217,8 +191,8 @@ namespace p2sr::preflight {
 
 		// a setting outside the rules gets its value; anything else is the client's to do.
 		const bool fixed = carry_out( m_lines[ index ] );
-		if( !fixed && m_sources.m_ui )
-			m_sources.m_ui->toast( "That couldn't be fixed from here", toast_t::warning );
+		if( !fixed )
+			ui( ).toast( "That couldn't be fixed from here", toast_t::warning );
 
 		// the fix may clear its line at once, or only once the game answers
 		// (the badge's next refresh); the focus stays on the same place.
@@ -297,7 +271,7 @@ namespace p2sr::preflight {
 	void PreflightScreen::print( print_fn_t print, void* context ) {
 		read( );
 
-		if( m_open )
+		if( showing( ) )
 			publish( );
 
 		if( !print )
@@ -305,7 +279,7 @@ namespace p2sr::preflight {
 
 		// the badge, and whether the check is up.
 		const char* waits = holding( ) ? "a start waits, " : "";
-		const char* shown = m_open ? "open" : "closed";
+		const char* shown = showing( ) ? "open" : "closed";
 
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), "[p2sr] pre-run check: %s, %s%s", m_badge.m_text, waits, shown );
@@ -352,9 +326,7 @@ namespace p2sr::preflight {
 
 	void PreflightScreen::publish( ) {
 		m_play_focused = m_focus == play_focus;
-
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+		Screen::publish( );
 	}
 
 	// to the next line with a fix in that direction, then Play anyway while
@@ -397,7 +369,7 @@ namespace p2sr::preflight {
 	// only while open: a map starting from the menus (the run begins) or
 	// ending under the pause menu, or the game resuming, closes it. a pause
 	// the check asked for counts once the game took it.
-	void PreflightScreen::on_frame( const frame_event_t& event ) {
+	void PreflightScreen::frame( const frame_event_t& event ) {
 		const preflight_actions_t& actions = m_sources.m_actions;
 		const bool                 in_map  = event.m_state && map_started( event );
 

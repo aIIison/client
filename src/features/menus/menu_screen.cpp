@@ -1,9 +1,11 @@
 #include "menu_screen.h"
 
+#include "boards/boards.h"
 #include "callback.h"
 #include "clock.h"
 #include "cm_maps.h"
 #include "find_or_add.h"
+#include "player_card.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -30,7 +32,7 @@ namespace p2sr::menu {
 
 		constexpr target_t targets[]{
 		    { "challenge_mode", "Challenge mode" },
-		    { "fullgame", "Full game" },
+		    { "fullgame_menu", "Full game" },
 		    { "practice", "Practice" },
 		    { "workshop", "Workshop" },
 		    { "demos", "Demos" },
@@ -40,6 +42,16 @@ namespace p2sr::menu {
 	}
 
 	// -- set-up --
+
+	MenuScreen::MenuScreen( )
+	    : Feature{ "main_menu", "show the client's main menu whenever the game is at its menu" } {
+		goes_in( stage_t::menus );
+		frontend( );
+
+		// what its cards show.
+		after< PlayerCard >( );
+		after< boards::Boards >( );
+	}
 
 	MenuScreen::~MenuScreen( ) {
 		remove( );
@@ -422,8 +434,8 @@ namespace p2sr::menu {
 
 	void MenuScreen::frame( const frame_event_t& event ) {
 		// the game's own menu is up when no map runs and none is loading.
-		const bool enabled = m_enabled.load( std::memory_order_relaxed );
-		const bool at_menu = enabled && event.m_state->m_map[ 0 ] == '\0' && !event.m_state->m_loading;
+		const bool wanted  = on( ) && !m_kept_closed;
+		const bool at_menu = wanted && event.m_state->m_map[ 0 ] == '\0' && !event.m_state->m_loading;
 
 		if( at_menu && !m_open )
 			open( );

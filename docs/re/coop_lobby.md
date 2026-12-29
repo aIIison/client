@@ -241,7 +241,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   machines) loads it for both players as a campaign map, not a challenge mode chamber. A level
   load sets `sv_bonus_challenge` from the session's mode, which is why the client also switches a
   hosted `coop_challenge` session to `coop` before it changes level to a campaign run's first map
-  (`menus_fullgame.cpp`), and `RunPart::start_map` still sets `sv_bonus_challenge 0` once the level
+  (`fullgame_screen_client.cpp`), and `RunPart::start_map` still sets `sv_bonus_challenge 0` once the level
   started.
 - **Used by:** `MatchLobby::host( map, lobby_mode_t::campaign )` and `MatchLobby::session_text`
   (`src/frontend/match_lobby.*`); the coop lobby's campaign run, opened from the Fullgame screen

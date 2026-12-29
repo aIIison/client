@@ -509,11 +509,10 @@ namespace p2sr::tests {
 
 			cm::CmScreen            screen;
 			cm::CmScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
 			sources.m_store   = &store.m_store;
 			sources.m_config  = &config;
-			sources.m_events  = &events;
 			sources.m_actions = log.actions( );
+			screen.use( { &events, &config, &store.m_store, &ui } );
 
 			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
@@ -818,12 +817,11 @@ namespace p2sr::tests {
 			cm_actions_log_t        log;
 			cm::CmScreen            screen;
 			cm::CmScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
 			sources.m_store   = &store.m_store;
 			sources.m_config  = &config;
-			sources.m_events  = &events;
 			sources.m_actions = log.actions( );
 			timer::Timer timer;
+			screen.use( { &events, &config, &store.m_store, &ui } );
 
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
@@ -907,11 +905,10 @@ namespace p2sr::tests {
 			cm::CmScreen            screen;
 			cm::CmScreen::sources_t sources{ };
 			timer_sources.m_config = &config;
-			sources.m_ui           = &ui;
 			sources.m_store        = &store.m_store;
 			sources.m_config       = &config;
-			sources.m_events       = &events;
 			sources.m_actions      = log.actions( );
+			screen.use( { &events, &config, &store.m_store, &ui } );
 
 			if( !timer.install( timer_sources ) || !screen.install( sources ) || !screen.open( ) )
 				return false;
@@ -982,10 +979,9 @@ namespace p2sr::tests {
 			cm_actions_log_t        log;
 			cm::CmScreen            screen;
 			cm::CmScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
 			sources.m_store   = &store.m_store;
-			sources.m_events  = &events;
 			sources.m_actions = log.actions( );
+			screen.use( { &events, nullptr, &store.m_store, &ui } );
 
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;

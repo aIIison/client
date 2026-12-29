@@ -83,13 +83,11 @@ namespace p2sr::tests {
 
 			bool start( ) {
 				page_sources_t sources{ };
-				sources.m_ui       = &m_ui;
-				sources.m_events   = &m_events;
 				sources.m_ask      = member_callback< &page_rig_t::ask >;
 				sources.m_download = member_callback< &page_rig_t::download >;
 				sources.m_context  = this;
 				m_screen.set_picture_transport( member_callback< &page_rig_t::send_picture >, this );
-
+				m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
 				return m_screen.install( sources ) && m_screen.open( );
 			}
 

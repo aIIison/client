@@ -6,8 +6,6 @@
 #include "demo_from_map.h"
 #include "display_adjustments.h"
 #include "frame_metrics.h"
-#include "hide_cm_popup.h"
-#include "hide_stock_menu.h"
 #include "latency/display_handover.h"
 #include "latency_rows.h"
 #include "map_from_challenge.h"
@@ -43,7 +41,6 @@ namespace p2sr {
 		void install_display( );
 		void install_bridge( game_state_t& state );
 		void install_fixes( );
-		void install_stock_menu( );
 		void install_front_end( );
 
 		// the first frame, with the engine up: the engine bridge's save redirect for the run saves goes in.
@@ -85,11 +82,13 @@ namespace p2sr {
 		void put_fixes_in( const frame_event_t& event );
 
 		// a hook reports what it couldn't do; p2sr_status lists it.
-		void popup_problem( const char* why );
 		void map_command_failed( const char* why );
 		void playdemo_failed( const char* why );
 		bool may_noclip( );
 		void noclip_guard_failed( const char* why );
+
+		// why a screen with this document can't show; "" when it can.
+		std::string ui_problem( const char* document ) const;
 
 		// whether the OS cursor should show.
 		bool cursor_wanted( ) const;
@@ -130,9 +129,7 @@ namespace p2sr {
 		os::MouseMessageCount           m_mouse_messages;  // counts into the frame trace while it runs
 
 		// the front-end trims.
-		HideStockMenu    m_hide_stock_menu;
 		MenuCursor       m_menu_cursor;
-		HideCmPopup      m_hide_cm_popup;       // the game's own challenge mode stats popups
 		MapFromChallenge m_map_from_challenge;  // a `map` typed or scripted in challenge mode leaves the map first
 		DemoFromMap      m_demo_from_map;       // and a `playdemo` on any map
 		NoclipGuard      m_noclip_guard;        // the game's own noclip, refused in Run mode

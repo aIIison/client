@@ -1,11 +1,11 @@
 #include "demos_part.h"
 
+#include "boards/boards.h"
 #include "console.h"
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_categories.h"
 #include "game_part.h"
-#include "menus_part.h"
 #include "part_callbacks.h"
 #include "run/timer.h"
 
@@ -91,7 +91,7 @@ namespace p2sr {
 		sources.m_game_root = &Client::game_root;
 
 		// a board run's time is the board's.
-		sources.m_board_run = member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::watched_run >;
+		sources.m_board_run = component_callback< &boards::Boards::watched_run >;
 
 		const bool installed = m_watched_run.install( sources );
 

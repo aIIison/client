@@ -1,9 +1,10 @@
 #include "timer.h"
 
+#include "boards/boards.h"
 #include "callback.h"
 #include "checkpoints.h"
 #include "client.h"
-#include "client/menus_part.h"
+#include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "clock.h"
 #include "text.h"
@@ -36,9 +37,9 @@ namespace p2sr::timer {
 
 		// the board run that the splits compare against. the boards install later, but nobody asks them before an
 		// attempt starts.
-		sources.m_board_run      = boards_callback< &boards::Boards::board_run >;
-		sources.m_view_board_run = boards_callback< &boards::Boards::view_run >;
-		sources.m_board_revision = boards_callback< &boards::Boards::runs_revision >;
+		sources.m_board_run      = component_callback< &boards::Boards::board_run >;
+		sources.m_view_board_run = component_callback< &boards::Boards::view_run >;
+		sources.m_board_revision = component_callback< &boards::Boards::runs_revision >;
 
 		// an attempt counts only while its run badge is legal.
 		sources.m_not_legal = run_callback< &RunPart::attempt_not_legal >;

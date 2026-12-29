@@ -6,6 +6,7 @@
 #include "console_completion.h"
 #include "console_logic.h"
 #include "events.h"
+#include "feature.h"
 #include "ui.h"
 #include "ui_bind.h"
 
@@ -87,7 +88,7 @@ namespace p2sr::console {
 
 	// the UI's events arrive on the thread that draws it and only change the console's own state, under
 	// its lock; the frame on the game thread does the rest. the shortcut runs on the window thread.
-	class Console {
+	class Console : public Feature< Console > {
 	public:
 		static constexpr const char* screen_id  = "console";
 		static constexpr const char* model_name = "console";
@@ -125,21 +126,17 @@ namespace p2sr::console {
 		// how many frames apart the console key's binds are looked up again.
 		static constexpr std::uint32_t binding_interval_frames{ 300 };
 
-		Console( ) = default;
-		~Console( );
-		Console( const Console& )            = delete;
-		Console& operator=( const Console& ) = delete;
+		Console( );
+		~Console( ) override;
+
+		void install( ) override;
+		void first_frame( ) override;
+		void remove( ) override;
 
 		bool install( const console_sources_t& sources );
-		void remove( );
 
-		// off: it doesn't open, its keys go to the game, and it closes at its next frame.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		// game thread. false when it's off, has no output to show, or the UI can't show it; the stock
-		// console opens then.
+		// game thread. false when it's off, has no output to show, or the UI can't show it; the stock console opens then.
+		// off, its keys go to the game, and it closes at its next frame.
 		bool open( );
 		void close( );
 
@@ -242,6 +239,13 @@ namespace p2sr::console {
 			filter,
 			output,
 		};
+
+		// what it does with the client (console_client.cpp).
+		console_sources_t client_sources( ) const;
+		void              run_typed_line( const char* line );
+		bool              pause_level( );
+		void              resume_level( );
+		bool              key_to_game( ) const;
 
 		void add_settings( Config& config );
 		bool bind_model( );
@@ -350,7 +354,6 @@ namespace p2sr::console {
 		std::uint32_t     m_frames{ };
 
 		// shared with the window thread and the UI's.
-		std::atomic_bool m_enabled{ true };
 		std::atomic_bool m_have_log{ };
 		std::atomic_bool m_toggle{ };          // the shortcut asked to open or close
 		std::atomic_bool m_key_held{ };        // the shortcut's key is down

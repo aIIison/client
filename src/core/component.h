@@ -42,6 +42,7 @@ namespace p2sr {
 		run,
 		fullgame,  // it hears a map load and a level start after the rest of the run
 		hud,
+		settings,  // Settings' navigation is there: pages and rows may join it
 		menus,
 		first_frame,  // it patches the game, whose modules are loaded by then
 		display,      // it works with the display adjustments, which are there by then or never will be
@@ -180,6 +181,9 @@ namespace p2sr {
 		other_t& get( ) const {
 			return static_cast< other_t& >( other( other_t::entry( ) ) );
 		}
+
+		// every feature it needs is on.
+		bool needed_are_on( ) const;
 
 		// it can't start: p2sr_status and its row say why.
 		void fail( const std::string& why );

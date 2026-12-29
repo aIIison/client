@@ -46,14 +46,12 @@ namespace p2sr::tests {
 				                0.0, 0.0, fullgame::default_category } );
 
 				fullgame::FullgameScreen::sources_t sources{ };
-				sources.m_ui                = &m_ui;
 				sources.m_store             = &m_store;
 				sources.m_config            = &m_config;
-				sources.m_events            = &m_events;
 				sources.m_user_data         = m_user_data.path( );
 				sources.m_actions.m_start   = &start;
 				sources.m_actions.m_context = this;
-
+				m_screen.use( { &m_events, &m_config, &m_store, &m_ui } );
 				return m_store.open( m_folder.path( ) ) && m_screen.install( sources );
 			}
 

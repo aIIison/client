@@ -267,6 +267,7 @@ namespace p2sr::sandbox {
 		if( !m_boards.install( board_sources ) )
 			return false;
 
+		m_boards.switch_to( true );
 		m_boards.set_steam_id( std::strtoull( sample_profile, nullptr, 10 ) );
 		fill_boards( own_times );
 
@@ -339,15 +340,13 @@ namespace p2sr::sandbox {
 
 		// the chambers answer the panel; Play, Practice and Watch too.
 		cm::CmScreen::sources_t sources{ };
-		sources.m_ui                 = &m_ui;
 		sources.m_store              = &m_chambers.store( );
 		sources.m_config             = &config;
-		sources.m_events             = &m_events;
 		sources.m_actions            = m_chambers.actions( );
 		sources.m_actions.m_play     = member_callback< &SampleChambers::play >;
 		sources.m_actions.m_practice = member_callback< &SampleChambers::practice >;
 		sources.m_actions.m_watch    = member_callback< &SampleChambers::watch >;
-
+		m_screen.use( { &m_events, &config, &m_chambers.store( ), &m_ui } );
 		return m_screen.install( sources );
 	}
 
@@ -359,7 +358,9 @@ namespace p2sr::sandbox {
 		actions.m_read    = member_callback< &SampleCm::read_setup >;
 		actions.m_fix     = member_callback< &SampleCm::fix_setup >;
 
-		if( !m_preflight.install( { &m_ui, &m_events, &m_state, actions } ) )
+		m_preflight.use( { &m_events, nullptr, nullptr, &m_ui } );
+
+		if( !m_preflight.install( { &m_state, actions } ) )
 			return false;
 
 		m_chambers.set_check( &m_preflight );

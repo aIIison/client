@@ -148,9 +148,6 @@ namespace p2sr::sandbox {
 		demos::DemosScreen::sources_t sources{ };
 
 		// the screen's presses go to the members below.
-		sources.m_ui                    = &m_ui;
-		sources.m_store                 = &m_store;
-		sources.m_events                = &m_events;
 		sources.m_folder                = m_demos_folder.c_str( );
 		sources.m_actions.m_play        = member_callback< &SampleDemos::play >;
 		sources.m_actions.m_delete      = member_callback< &SampleDemos::erase >;
@@ -158,6 +155,7 @@ namespace p2sr::sandbox {
 		sources.m_actions.m_context     = this;
 
 		// nothing else is needed.
+		m_screen.use( { &m_events, nullptr, &m_store, &m_ui } );
 		return m_screen.install( sources );
 	}
 

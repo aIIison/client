@@ -1,7 +1,10 @@
 #pragma once
 
+#include "component.h"
 #include "job_queue.h"
 #include "map_index.h"
+#include "map_names.h"
+#include "render/ui_image.h"
 #include "workshop_maps.h"
 
 #include <atomic>
@@ -31,21 +34,21 @@ namespace p2sr::workshop {
 		bool          m_ours{ };  // the client downloaded it; else the game did, and it is never changed
 	};
 
-	class LocalMaps {
+	class LocalMaps : public SelfAdding< LocalMaps, Component > {
 	public:
-		LocalMaps( ) = default;
-		~LocalMaps( );
-		LocalMaps( const LocalMaps& )            = delete;
-		LocalMaps& operator=( const LocalMaps& ) = delete;
+		LocalMaps( );
+		~LocalMaps( ) override;
+
+		void first_frame( ) override;
+		void remove( ) override;
 
 		// when the player last played a file, in seconds since 1970; 0 for never.
 		using last_played_fn_t = std::int64_t ( * )( void* context, const std::string& file );
 
 		// the page hears of changes. game_folder holds the game's maps, user_data the client's own and the
 		// index, which is read here.
-		void install( WorkshopScreen& page, const std::string& game_folder, const std::string& user_data );
+		void connect( WorkshopScreen& page, const std::string& game_folder, const std::string& user_data );
 		void set_last_played( last_played_fn_t last_played, void* context ) noexcept;
-		void remove( );
 
 		// -- the maps --
 
@@ -72,11 +75,11 @@ namespace p2sr::workshop {
 		std::string folder( std::uint64_t number ) const;
 
 		// the name Steam gave the map the game calls "workshop/<number>/<file>"; empty while it gave none. known from
-		// install on, without the folders.
-		std::string name( const char* map ) const;
+		// connect on, without the folders.
+		std::string name_of( const char* map ) const;
 
 		// who made it, known the same way.
-		std::string author( const char* map ) const;
+		std::string author_of( const char* map ) const;
 
 		// all that is known of it: its name, author, picture and page.
 		map_t about( const char* map ) const;
@@ -86,6 +89,20 @@ namespace p2sr::workshop {
 
 		// whether it is a map for two players. reads the file of one the folders' last look didn't have.
 		bool coop( const char* map ) const;
+
+		// -- what the rest of the client asks (local_maps_client.cpp) --
+
+		// the names, for what shows a map's.
+		map_names_t names( ) const;
+
+		// a workshop map's picture for the loading screen, from the disk. false for a map without one.
+		bool picture( const char* map, image_t& behind ) const;
+
+		// whether the map is on this PC, by its name as the game starts it.
+		bool here( const char* map ) const;
+
+		// one of the game's coop maps, or a workshop map known to be for two players.
+		bool for_two( const char* map ) const;
 
 		// has the folders read again.
 		void refresh( );
@@ -138,6 +155,8 @@ namespace p2sr::workshop {
 		void answer( );
 		void sort( );
 		void changed( );
+
+		std::int64_t last_played( const std::string& file ) const;
 
 		// the rows of the page.
 		std::vector< map_t > rows( ) const;

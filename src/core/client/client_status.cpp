@@ -1,5 +1,6 @@
 #include "client.h"
 
+#include "board_submit/board_submit.h"
 #include "callback.h"
 #include "coop_part.h"
 #include "demos_part.h"
@@ -10,7 +11,6 @@
 #include "latency/mouse_reads.h"
 #include "leaderboard.h"
 #include "loading_part.h"
-#include "menus_part.h"
 #include "mods_part.h"
 #include "performance_switch.h"
 #include "run/timer.h"
@@ -317,7 +317,7 @@ namespace p2sr {
 			             release.m_problem.c_str( ), noted ? ")" : "" );
 
 			// the account on the boards, without anything of its key.
-			const board_submit::BoardSubmit& submit = client.menus( ).m_board_submit;
+			const board_submit::BoardSubmit& submit = client.get< board_submit::BoardSubmit >( );
 			output.line( "[p2sr]   board submit: %s, %s, %u waiting", submit.enabled( ) ? "on" : "off", submit.row( ).state_text( ),
 			             static_cast< unsigned >( submit.waiting_runs( ) ) );
 

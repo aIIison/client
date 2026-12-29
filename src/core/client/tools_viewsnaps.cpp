@@ -3,6 +3,7 @@
 #include "game_part.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
+#include "settings/session_panel.h"
 #include "settings_part.h"
 #include "ui.h"
 #include "viewsnaps/viewsnaps.h"
@@ -53,7 +54,7 @@ namespace p2sr {
 			return false;
 
 		// close what covers the game.
-		m_client->menus( ).m_session_panel.close( );
+		m_client->get< settings::SessionPanel >( ).close( );
 		close_pause_and_settings( );
 
 		// the player tries the route.

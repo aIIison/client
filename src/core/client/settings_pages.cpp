@@ -6,11 +6,11 @@
 #include "coop_part.h"
 #include "demos/demos.h"
 #include "events.h"
-#include "feature_table.h"
 #include "find_or_add.h"
 #include "game_part.h"
 #include "keyboard_layout.h"
 #include "loading_part.h"
+#include "menus/menu_screen.h"
 #include "menus_part.h"
 #include "os.h"
 #include "part_callbacks.h"
@@ -19,6 +19,8 @@
 #include "run/run_mode.h"
 #include "settings/button_row.h"
 #include "settings/keyboard.h"
+#include "settings/open_settings.h"
+#include "settings/session_panel.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_layout.h"
 #include "settings/settings_model.h"
@@ -40,38 +42,6 @@ namespace p2sr {
 		// what Keys & mouse asks the custom actions.
 		template < auto function >
 		constexpr auto custom_actions_callback = settings_callback< &SettingsPart::m_custom_actions_page, function >;
-
-		// the row this file adds itself.
-		constexpr const char* import_row{ "tool_board_import" };
-	}
-
-	// -- the Settings screen --
-
-	// it lists every setting the features added; each edit saves config.ini.
-	void SettingsPart::install_screen( ) {
-		m_client->require_ui( feature_t::settings_screen, settings::SettingsScreen::document,
-		                      []( Client& client ) { return client.settings( ).m_settings.install( ); } );
-	}
-
-	// Import has a row that brings the player's own data over from the boards again.
-	void SettingsPart::add_import_row( ) {
-		if( !m_client->feature_available( feature_t::leaderboards ) )
-			return;
-
-		const setting_info_t row = settings::button_row( import_row, "Import times", "Leaderboards",
-		                                                 "Your PBs, their history and golds." );
-
-		settings::row_tool_t tool{ };
-		tool.m_setting     = import_row;
-		tool.m_labels[ 0 ] = "Import\xE2\x80\xA6";
-		tool.m_act         = settings_callback< &SettingsPart::import_board_times >;
-
-		const bool added = find_or_add( m_client->config( ), row ) != invalid_setting && add_tool_row( tool );
-		m_client->require( added, "the leaderboards' import row couldn't be added" );
-	}
-
-	void SettingsPart::import_board_times( std::int32_t ) {
-		m_client->menus( ).m_boards.import_again( );
 	}
 
 	// -- the tools' rows on Session settings --
@@ -367,7 +337,7 @@ namespace p2sr {
 	// -- About, and the update check --
 
 	void SettingsPart::install_about( ) {
-		const bool        has_settings  = m_client->feature_available( feature_t::settings_screen );
+		const bool        has_settings  = m_client->get< settings::OpenSettings >( ).works( );
 		const std::string client_folder = Client::core_folder( );
 
 		if( has_settings ) {
@@ -413,7 +383,7 @@ namespace p2sr {
 
 	// the first visit to a page would otherwise wait for its document, up to 450 ms in the game.
 	void SettingsPart::install_preload( ) {
-		if( !m_client->feature_available( feature_t::settings_screen ) )
+		if( !m_client->get< settings::OpenSettings >( ).works( ) )
 			return;
 
 		const bool listens = m_client->events( ).add_listener< frame_event_t >( &preload_frame, m_client );
@@ -427,9 +397,9 @@ namespace p2sr {
 
 	void SettingsPart::preload_pages( ) {
 		// wait for the main menu: the UI loads them while it sits still.
-		const bool has_menu = m_client->feature_available( feature_t::main_menu );
+		const auto& menu = m_client->get< menu::MenuScreen >( );
 
-		if( has_menu && !m_client->menus( ).m_menu.showing( ) )
+		if( menu.works( ) && !menu.showing( ) )
 			return;
 
 		m_client->events( ).remove_listener< frame_event_t >( &preload_frame, m_client );

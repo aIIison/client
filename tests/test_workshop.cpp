@@ -771,7 +771,8 @@ namespace p2sr::tests {
 			}
 
 			bool install( ) {
-				return m_panel.install( &m_ui, &m_events, m_actions );
+				m_panel.use( { &m_events, nullptr, nullptr, &m_ui } );
+				return m_panel.install( m_actions );
 			}
 
 			// a new panel, with a clean log, and whether the key did just that.

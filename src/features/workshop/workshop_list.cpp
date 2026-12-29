@@ -50,7 +50,7 @@ namespace p2sr::workshop {
 		++m_turn;
 		find( );
 		write_note( nullptr );
-		publish( );
+		publish_all( );
 	}
 
 	// from its first page on, with nothing of the last list left.
@@ -63,7 +63,7 @@ namespace p2sr::workshop {
 
 		++m_turn;
 		ask_page( 1 );
-		publish( );
+		publish_all( );
 	}
 
 	void WorkshopScreen::ask_page( std::int32_t page ) {
@@ -100,7 +100,7 @@ namespace p2sr::workshop {
 	}
 
 	void WorkshopScreen::show_answer( answer_t answer ) {
-		if( !m_open || !m_asking || answer.m_number != m_request )
+		if( !showing( ) || !m_asking || answer.m_number != m_request )
 			return;
 
 		m_asking = false;
@@ -126,7 +126,7 @@ namespace p2sr::workshop {
 		add_maps( m_maps, std::move( answer.m_maps ) );
 		find( );
 		write_note( answer.m_problem.c_str( ) );
-		publish( );
+		publish_all( );
 	}
 
 	// what this PC knows of the maps of an answer: their files, and for its own list the subscriptions.
@@ -143,7 +143,7 @@ namespace p2sr::workshop {
 	}
 
 	void WorkshopScreen::update_maps( std::vector< map_t > here ) {
-		if( !m_open || m_asking )
+		if( !showing( ) || m_asking )
 			return;
 
 		complete( here );
@@ -186,7 +186,7 @@ namespace p2sr::workshop {
 		}
 
 		find( );
-		publish( );
+		publish_all( );
 	}
 
 	// the next page, once the rows bound reach the end of what is there.
@@ -219,7 +219,7 @@ namespace p2sr::workshop {
 
 		find( );
 		write_note( nullptr );
-		publish( );
+		publish_all( );
 	}
 
 	void WorkshopScreen::focus_search( std::int32_t focused ) {

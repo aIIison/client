@@ -3,9 +3,9 @@
 #include "checkpoints.h"
 #include "client.h"
 #include "client/coop_part.h"
-#include "client/menus_part.h"
 #include "text.h"
 #include "triggers/split_triggers.h"
+#include "workshop/local_maps.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -180,7 +180,7 @@ namespace p2sr::hud {
 	}
 
 	void TimerElement::level_started( const char* map ) {
-		copy_text( m_level, client( ).menus( ).workshop_names( ).shown( map ) );
+		copy_text( m_level, get< workshop::LocalMaps >( ).names( ).shown( map ) );
 		m_level_new = true;
 
 		// a restart or a new map: none of this level's splits is reached until an attempt runs. a watched demo's map

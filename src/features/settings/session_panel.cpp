@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "screen_input.h"
+#include "menus/pause_screen.h"
 #include "menus/screen_shared.h"
 #include "text.h"
 #include "ui_bind.h"
@@ -22,6 +23,10 @@ namespace p2sr::settings {
 
 			return "";
 		}
+	}
+
+	SessionPanel::SessionPanel( ) : SelfAdding{ screen_id, stage_t::menus } {
+		needs< pause::PauseScreen >( );
 	}
 
 	SessionPanel::~SessionPanel( ) {
