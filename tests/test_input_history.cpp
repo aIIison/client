@@ -472,7 +472,30 @@ namespace p2sr::tests {
 			             { "before: history begins as the level before it ended, buttons held: none" } );
 		}
 
-		// more than there is room for is counted, and a long command is cut. neither is a hole in the demo itself.
+		bool history_is( const stamp::report_t& report, stamp::history_t expected, const char* summary ) {
+			demos::stamp_summary_t shown;
+			demos::summarize( report, shown, 1.0f / 60.0f );
+
+			return stamp::history( report ) == expected && same( "the summary", shown.m_history, summary );
+		}
+
+		// as many as there is room for: nothing is missing.
+		bool test_full_history( ) {
+			RecordedConsole console;
+			console.load( "sp_a1_intro3" );
+
+			for( std::size_t index = 0; index < demos::HeldStamps::max_held; ++index )
+				console.run( "slot1" );
+
+			console.open( );
+			const stamp::report_t report = console.close( );
+
+			return commands( report ).size( ) == demos::HeldStamps::max_held &&
+			       history_is( report, stamp::history_t::complete, "Complete" );
+		}
+
+		// more than there is room for is counted, and a long command is cut. the demo's history is incomplete then,
+		// though its signature holds.
 		bool test_bounds( ) {
 			RecordedConsole console;
 			console.load( "sp_a1_intro3" );
@@ -490,7 +513,8 @@ namespace p2sr::tests {
 
 			return start.size( ) == 1 && start[ 0 ].find( "no room for 4 action messages (" ) != std::string::npos &&
 			       all.size( ) == demos::HeldStamps::max_held + 1 && starts_with( all.back( ), cut.c_str( ) ) &&
-			       first_of( report, stamp::message_dropped ) == report.m_entries.size( );
+			       first_of( report, stamp::message_dropped ) == report.m_entries.size( ) && stamp::valid( report ) &&
+			       history_is( report, stamp::history_t::incomplete, "Incomplete" );
 		}
 
 		// -- what a demo never has --
@@ -799,6 +823,18 @@ namespace p2sr::tests {
 			       dropped.size( ) == 1 && dropped[ 0 ].find( "too many keys at once" ) != std::string::npos;
 		}
 
+		// lost before the recording alone, with nothing lost in it.
+		bool test_keys_lost_before( ) {
+			RecordedConsole console;
+			console.load( "sp_a1_intro3" );
+			console.m_stamps.keys_lost( 3 );
+			console.open( );
+			const stamp::report_t report = console.close( );
+
+			return first_of( report, stamp::message_dropped ) == report.m_entries.size( ) && stamp::valid( report ) &&
+			       history_is( report, stamp::history_t::incomplete, "Incomplete" );
+		}
+
 		// a demo from before these messages says nothing of the commands, which isn't "none".
 		bool test_older_demo( ) {
 			return same( "older", stamp::commands_text( { } ), "not recorded" );
@@ -808,7 +844,9 @@ namespace p2sr::tests {
 		    { "input history: a value set and put back before the recording", &test_setup_before_recording },
 		    { "input history: a level nobody touched", &test_untouched_level },
 		    { "input history: belongs to its level", &test_history_of_a_level },
+		    { "input history: as much as there is room for is complete", &test_full_history },
 		    { "input history: what there is no room for is counted", &test_bounds },
+		    { "input history: keys lost before the recording", &test_keys_lost_before },
 		    { "input history: nothing private", &test_private_input },
 		    { "input history: two buttons on one key", &test_two_buttons_on_a_key },
 		    { "input history: a bind that changes while held", &test_bind_changes_while_held },

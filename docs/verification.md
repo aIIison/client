@@ -442,8 +442,8 @@ the format: it is for the verifier to weigh, and never fails a demo.
 
 | Event history | Means |
 |---|---|
-| complete | the file ends with the client's `0x35` and has no `0x2D` |
-| INCOMPLETE | at least one `0x2D`: it says what is missing, how many, why, and from when to when |
+| complete | the file ends with the client's `0x35`, has no `0x2D`, and its `0x80` had room for everything |
+| INCOMPLETE | at least one `0x2D`, or a `0x80` with commands or input of before the recording that there was no room for: it says what is missing, how many, why, and from when to when |
 | NOT CONFIRMED | no `0x35` ends the file: the client couldn't write it, or the demo is of a client from before it |
 
 - *What waits.* A message the demo doesn't take, because of a load or because the engine refused the
@@ -703,7 +703,7 @@ console's commands, the custom actions, the values by place, and each change of 
   it has the whole load, the sign-on and all that was done in the level before the recording. `0x80` says which, when, and which
   buttons were down. What was done before that is of another level and isn't in the demo. A recording
   that starts later in the same level gets the same history again, up to its own start. The first 256 `input` and the
-  first 256 `action` messages of a level are kept, and `0x80` has the number and the time of the rest. A recording's further files have
+  first 256 `action` messages of a level are kept, and `0x80` has the number and the time of the rest, which makes the event history INCOMPLETE (#2249). A recording's further files have
   no `0x80`: what came between two of them waits as everything else does.
 - *Order.* What is of before the file has a `0x34` with its moment, prints as `held, <moment>` and stands before what
   the file starts with. So a value that was changed for the setup and put back is there as two commands, and

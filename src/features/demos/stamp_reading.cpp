@@ -561,7 +561,7 @@ namespace p2sr::demos::stamp {
 
 	history_t history( const report_t& report ) noexcept {
 		for( const entry_t& entry : report.m_entries ) {
-			if( entry.m_type == message_dropped )
+			if( entry.m_type == message_dropped || entry.m_lacks )
 				return history_t::incomplete;
 		}
 

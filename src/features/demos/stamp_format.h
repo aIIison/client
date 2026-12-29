@@ -437,6 +437,7 @@ namespace p2sr::demos::stamp {
 		bool         m_change;     // after the file's first message: a change, not the snapshot
 		std::string  m_held{ };    // the moment a message that waited is of; empty for one of the demo's tick
 		bool         m_before{ };  // it is of before the file: what the file starts with is newer
+		bool         m_lacks{ };   // it names messages of before the file that there was no room for
 	};
 
 	// a loaded-plugin record, from the tick it was written.
@@ -501,7 +502,7 @@ namespace p2sr::demos::stamp {
 	// whether the demo has every message the client had for it, apart from whether its signature holds.
 	enum class history_t {
 		complete,
-		incomplete,  // it says what is missing (message_dropped)
+		incomplete,  // it says what is missing (message_dropped, message_history_start)
 		unknown,     // no message_end closes it: an older client's, or its last messages are missing
 	};
 
