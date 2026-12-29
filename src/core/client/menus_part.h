@@ -14,6 +14,10 @@ namespace p2sr {
 		bool resume_game( );  // gameui_hide, the stock Resume
 		bool pause_game( );   // false when the stock pause menu would open over the client's
 		bool leave_map( );
+
+		// the pause menu and Settings go, for an editor that shows over the running game.
+		void close_menus( );
+
 		bool quit_game( );
 
 		// by its name, from the main menu. false when it can't open.

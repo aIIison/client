@@ -7,7 +7,6 @@
 #include "client/mods_part.h"
 #include "client/run_part.h"
 #include "client/settings_part.h"
-#include "client/tools_part.h"
 #include "clock.h"
 #include "config.h"
 #include "console.h"
@@ -67,8 +66,8 @@ namespace p2sr {
 	Client::Client( )
 	    : m_game( std::make_unique< GamePart >( this ) ), m_loading( std::make_unique< LoadingPart >( this ) ),
 	      m_settings( std::make_unique< SettingsPart >( this ) ), m_mods( std::make_unique< ModsPart >( this ) ),
-	      m_run( std::make_unique< RunPart >( this ) ), m_tools( std::make_unique< ToolsPart >( this ) ),
-	      m_hud( std::make_unique< HudPart >( this ) ), m_menus( std::make_unique< MenusPart >( this ) ) {
+	      m_run( std::make_unique< RunPart >( this ) ), m_hud( std::make_unique< HudPart >( this ) ),
+	      m_menus( std::make_unique< MenusPart >( this ) ) {
 	}
 
 	Client::~Client( ) {
@@ -173,9 +172,6 @@ namespace p2sr {
 		// run mode reads the mods and sends its badge to the screens above.
 		run( ).install_run_mode( );
 
-		if( get< settings::OpenSettings >( ).works( ) )
-			tools( ).install_triggers_page( );
-
 		settings( ).install_about( );
 		settings( ).install_preload( );
 		settings( ).m_feature_settings.rows_added( );
@@ -263,7 +259,6 @@ namespace p2sr {
 
 		// they hear a map load and a level start after everything above.
 		run( ).follow_maps( );
-		tools( ).install_base_sets( );
 		run( ).follow_levels( );
 		components( ).install( stage_t::fullgame );
 		run( ).install_workshop( );
@@ -276,7 +271,6 @@ namespace p2sr {
 
 		settings( ).install_game_options( );
 		settings( ).install_custom_actions_page( );
-		tools( ).install_viewsnaps_pages( );
 		settings( ).follow_held_keys( );
 		mods( ).install_page( );
 	}

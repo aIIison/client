@@ -7,6 +7,7 @@
 #include "folders.h"
 #include "game_maps.h"
 #include "screen_input.h"
+#include "settings/open_settings.h"
 #include "text.h"
 #include "triggers.h"
 
@@ -148,6 +149,10 @@ namespace p2sr::triggers {
 
 		std::snprintf( row.m_detail, sizeof( row.m_detail ), "%s%s", display::count_text( splits, "split.", "splits." ).c_str( ),
 		               entry.m_user && entry.m_base ? " Replaces the community set." : "" );
+	}
+
+	TriggersPage::TriggersPage( ) : SelfAdding{ "triggers_page", stage_t::menus } {
+		needs< settings::OpenSettings >( );
 	}
 
 	TriggersPage::~TriggersPage( ) {

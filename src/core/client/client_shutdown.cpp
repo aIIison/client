@@ -11,7 +11,6 @@
 #include "os.h"
 #include "run_part.h"
 #include "settings_part.h"
-#include "tools_part.h"
 #include "ui.h"
 #include "ui_backend.h"
 #include "vulkan_layer.h"
@@ -27,7 +26,7 @@ namespace p2sr {
 		// and every CommandWrap, hook and patch below leaves that memory alone (ModuleWatch). so the order here only
 		// follows what the features need of each other.
 		remove_game_side( );
-		remove_pages_and_tools( );
+		remove_pages( );
 		remove_mods_and_fixes( );
 		remove_level_screens( );
 		remove_menus( );
@@ -55,10 +54,8 @@ namespace p2sr {
 		m_events.remove_listeners( this );
 	}
 
-	void Client::remove_pages_and_tools( ) {
+	void Client::remove_pages( ) {
 		// the pages in Settings' navigation, and what follows the settings' rows.
-		tools( ).m_viewsnaps_page.remove( );
-		tools( ).m_viewsnaps_panel.remove( );
 		settings( ).m_custom_actions_page.remove( );
 		settings( ).m_custom_actions.remove( );
 		settings( ).m_feature_settings.remove( );
@@ -70,9 +67,6 @@ namespace p2sr {
 
 		// the badge goes to the HUD and the menu, so it goes before them.
 		run( ).m_run_mode.remove( );
-
-		// the Split triggers page sits in Settings' navigation.
-		tools( ).m_triggers_page.remove( );
 
 		// About sits in Settings' navigation like the pages above. the update check's frame listener goes with
 		// it; its task on the leaderboard's worker ends when the worker stops below.
@@ -142,10 +136,6 @@ namespace p2sr {
 	}
 
 	void Client::remove_run( ) {
-		// the installs of the shipped sets.
-		tools( ).m_base_triggers.stop( );
-		tools( ).m_base_viewsnaps.stop( );
-
 		// the session stats read the timer's attempts.
 		run( ).m_attempts.remove( );
 

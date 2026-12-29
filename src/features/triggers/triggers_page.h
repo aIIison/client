@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "events.h"
 #include "game_state.h"
 #include "settings/settings_screen.h"
@@ -61,14 +62,13 @@ namespace p2sr::triggers {
 		// again. may be null.
 		void ( *m_reload )( void* context );
 
-		// opens the trigger editor on the map loaded now, closing Settings
-		// (Client::open_trigger_editor); false when it was refused (it says
-		// why). null: no Edit buttons work.
+		// opens the trigger editor on the map loaded now, closing Settings (TriggerTools::open_in_level); false when it
+		// was refused (it says why). null: no Edit buttons work.
 		bool ( *m_edit )( void* context );
 		void* m_context;
 	};
 
-	class TriggersPage {
+	class TriggersPage : public SelfAdding< TriggersPage, Component > {
 	public:
 		static constexpr const char* page_id    = "triggers";
 		static constexpr const char* screen_id  = "triggers";
@@ -81,15 +81,15 @@ namespace p2sr::triggers {
 		static constexpr std::int32_t yours_section{ 1 };
 		static constexpr std::int32_t community_section{ 2 };
 
-		TriggersPage( ) = default;
-		~TriggersPage( );
-		TriggersPage( const TriggersPage& )            = delete;
-		TriggersPage& operator=( const TriggersPage& ) = delete;
+		TriggersPage( );
+		~TriggersPage( ) override;
+
+		void install( ) override;
+		void remove( ) override;
 
 		// registers the screen and its model, and adds the page to Settings;
 		// false when the UI or Settings refused any of it.
 		bool install( const page_sources_t& sources );
-		void remove( );
 
 		// list the folders again and show them.
 		void refresh( );

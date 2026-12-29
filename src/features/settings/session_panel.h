@@ -28,8 +28,8 @@ namespace p2sr::settings {
 			SettingsScreen* m_settings;  // its models show the rows
 			void*           m_context;
 
-			// open the trigger editor (Client::open_trigger_editor) and the viewsnap route editor
-			// (Client::open_viewsnap_editor), which say themselves why they can't: the Editors row's buttons. null:
+			// open the trigger editor (TriggerTools::open_in_level) and the viewsnap route editor
+			// (ViewsnapsPanel::open_in_level), which say themselves why they can't: the Editors row's buttons. null:
 			// no such row.
 			bool ( *m_edit_triggers )( void* context ){ };
 			bool ( *m_edit_viewsnaps )( void* context ){ };

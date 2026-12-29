@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "display_format.h"
 #include "screen_input.h"
+#include "settings/open_settings.h"
 #include "text.h"
 #include "ui_bind.h"
 
@@ -165,6 +166,10 @@ namespace p2sr::viewsnaps {
 			yours += row.m_yours ? 1 : 0;
 
 		return yours;
+	}
+
+	ViewsnapsPage::ViewsnapsPage( ) : SelfAdding{ "viewsnaps_page", stage_t::menus } {
+		needs< settings::OpenSettings >( );
 	}
 
 	ViewsnapsPage::~ViewsnapsPage( ) {

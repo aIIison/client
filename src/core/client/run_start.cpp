@@ -17,7 +17,6 @@
 #include "run/restart.h"
 #include "settings_part.h"
 #include "text.h"
-#include "tools_part.h"
 #include "workshop/local_maps.h"
 
 #include <cstddef>
@@ -210,7 +209,6 @@ namespace p2sr {
 
 		// what waited for this start.
 		move_old_keys_once( );
-		open_awaited_editor( map );
 		keep_challenge_mode( map );
 	}
 
@@ -239,24 +237,6 @@ namespace p2sr {
 		if( moved > 0 )
 			console_detail( "[p2sr] binds: %u key%s got the client's commands (the Keys & mouse page lists them)\n",
 			                static_cast< unsigned >( moved ), moved == 1 ? "" : "s" );
-	}
-
-	// Practice's Edit triggers started a map: its editor opens there. any other map ends the wait.
-	void RunPart::open_awaited_editor( const char* map ) {
-		ToolsPart& tools = m_client->tools( );
-
-		// is an editor waiting for its map?
-		if( !tools.m_edit_triggers_map[ 0 ] )
-			return;
-
-		// it waits for one map load only.
-		const bool arrived = same_map( map, tools.m_edit_triggers_map );
-
-		tools.m_edit_triggers_map[ 0 ] = '\0';
-
-		// this is the map: open it.
-		if( arrived )
-			tools.open_trigger_editor( );
 	}
 
 	// every start of the map from start_map sets challenge mode again, a restart too. another map ends that.

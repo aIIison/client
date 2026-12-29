@@ -1,6 +1,5 @@
 #include "client.h"
 #include "client/settings_part.h"
-#include "client/tools_part.h"
 #include "config.h"
 #include "custom_actions/custom_actions.h"
 #include "events.h"

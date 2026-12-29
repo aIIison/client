@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "hud/share_panel.h"
 #include "ui.h"
 #include "ui_bind.h"
@@ -67,7 +68,7 @@ namespace p2sr::viewsnaps {
 	// "6 snaps", or "No snaps yet".
 	std::string snaps_text( std::size_t count );
 
-	class ViewsnapsPanel {
+	class ViewsnapsPanel : public SelfAdding< ViewsnapsPanel, Component > {
 	public:
 		static constexpr const char* screen_id  = "viewsnap_editor";
 		static constexpr const char* model_name = "viewsnap_editor";
@@ -83,14 +84,14 @@ namespace p2sr::viewsnaps {
 			hint
 		};
 
-		ViewsnapsPanel( ) = default;
-		~ViewsnapsPanel( );
-		ViewsnapsPanel( const ViewsnapsPanel& )            = delete;
-		ViewsnapsPanel& operator=( const ViewsnapsPanel& ) = delete;
+		ViewsnapsPanel( );
+		~ViewsnapsPanel( ) override;
+
+		void install( ) override;
+		void remove( ) override;
 
 		// registers the screen and its model; false when the UI refused any of it.
 		bool install( const panel_sources_t& sources );
-		void remove( );
 
 		// shows the routes and where the player is, read again.
 		void refresh( );
@@ -119,6 +120,10 @@ namespace p2sr::viewsnaps {
 
 		// the panel, unfolded, on the routes as they are now.
 		bool open( );
+
+		// open( ) over the running game, from a menu: what covers it closes and it resumes, so the player can try the
+		// route.
+		bool open_in_level( );
 		void close( );
 		bool showing( ) const noexcept {
 			return m_showing;

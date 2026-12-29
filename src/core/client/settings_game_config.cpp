@@ -4,7 +4,6 @@
 #include "events.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "tools_part.h"
 #include "ui.h"
 
 #include <iterator>

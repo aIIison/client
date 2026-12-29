@@ -22,7 +22,6 @@ namespace p2sr {
 	struct SettingsPart;
 	struct ModsPart;
 	struct RunPart;
-	struct ToolsPart;
 	struct HudPart;
 	struct MenusPart;
 
@@ -102,10 +101,6 @@ namespace p2sr {
 
 		RunPart& run( ) const noexcept {
 			return *m_run;
-		}
-
-		ToolsPart& tools( ) const noexcept {
-			return *m_tools;
 		}
 
 		HudPart& hud( ) const noexcept {
@@ -259,7 +254,7 @@ namespace p2sr {
 
 		// client_shutdown.cpp: shutdown's steps, in order.
 		void remove_game_side( );
-		void remove_pages_and_tools( );
+		void remove_pages( );
 		void remove_mods_and_fixes( );
 		void remove_level_screens( );
 		void remove_menus( );
@@ -308,7 +303,6 @@ namespace p2sr {
 		std::unique_ptr< SettingsPart > m_settings;
 		std::unique_ptr< ModsPart >     m_mods;
 		std::unique_ptr< RunPart >      m_run;
-		std::unique_ptr< ToolsPart >    m_tools;
 		std::unique_ptr< HudPart >      m_hud;
 		std::unique_ptr< MenusPart >    m_menus;
 

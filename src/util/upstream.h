@@ -95,6 +95,13 @@ namespace p2sr::upstream {
 	bool update( const std::string& folder, const char* repo, convert_fn_t convert, const options_t& options,
 	             result_t& result );
 
+	// what p2sr_status calls a feature's base set.
+	struct set_names_t {
+		const char* m_name;  // "triggers"
+		const char* m_sets;  // what its files are called
+		const char* m_own;   // the player's own, which a folder that can't be written leaves working
+	};
+
 	// runs a feature's install once on a worker, then its update when given
 	// options, so startup never waits on disk or the network.
 	class Installer {
@@ -133,7 +140,14 @@ namespace p2sr::upstream {
 			return m_update_asked;
 		}
 
+		// p2sr_status's two lines: what is installed, and the update. started: start( ) was called, and no stop( )
+		// since.
+		std::string status( const set_names_t& names, bool started ) const;
+
 	private:
+		std::string install_status( const set_names_t& names, bool started ) const;
+		std::string update_status( const set_names_t& names ) const;
+
 		// the worker: the install, then the update when one was asked for.
 		void run( install_fn_t install, update_fn_t update_fn );
 

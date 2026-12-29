@@ -18,7 +18,6 @@
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 #include "text.h"
-#include "tools_part.h"
 
 #include <algorithm>
 #include <cstddef>

@@ -17,6 +17,8 @@
 #include "run_part.h"
 #include "settings/open_settings.h"
 #include "settings/settings_screen.h"
+#include "settings_part.h"
+#include "ui.h"
 #include "ui_backend.h"
 #include "workshop/workshop_finish.h"
 #include "workshop/workshop_screen.h"
@@ -36,6 +38,16 @@ namespace p2sr {
 			return false;
 
 		return m_client->run_command( "gameui_activate" );
+	}
+
+	void MenusPart::close_menus( ) {
+		pause::PauseScreen& pause = m_client->get< pause::PauseScreen >( );
+
+		if( pause.showing( ) )
+			pause.close( );
+
+		if( m_client->ui( ).showing( settings::SettingsScreen::screen_id ) )
+			m_client->settings( ).m_settings.close( );
 	}
 
 	bool MenusPart::leave_map( ) {

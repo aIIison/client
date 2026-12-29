@@ -8,13 +8,13 @@
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/settings_part.h"
-#include "client/tools_part.h"
 #include "console.h"
 #include "core_start.h"
 #include "latency/mouse_reads.h"
 #include "ui.h"
 #include "viewsnap_hud.h"
 #include "viewsnaps_base.h"
+#include "viewsnaps_panel.h"
 
 #include <algorithm>
 
@@ -124,7 +124,7 @@ namespace p2sr::viewsnaps {
 		void snap_command( const sdk::CCommand& command ) {
 			// the route editor.
 			if( argument_is( command, 1, "edit" ) ) {
-				g_client.tools( ).open_viewsnap_editor( );
+				g_client.get< ViewsnapsPanel >( ).open_in_level( );
 				return;
 			}
 

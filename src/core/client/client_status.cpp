@@ -15,7 +15,6 @@
 #include "run_part.h"
 #include "settings_part.h"
 #include "text.h"
-#include "tools_part.h"
 #include "ui_backend.h"
 #include "version.h"
 #include "vulkan_layer.h"
@@ -203,67 +202,6 @@ namespace p2sr {
 				output.line( "[p2sr]   load hooks: unavailable, %s", hooks.problem( ) );
 			else
 				output.line( "[p2sr]   load hooks: %s", load_hooks_state( hooks ) );
-		}
-
-		// -- the sets the client ships and updates --
-
-		// a feature's base set: name is the feature, sets what its files are called, and own names the player's
-		// own sets.
-		struct base_set_t {
-			const char* m_name;
-			const char* m_sets;
-			const char* m_own;
-		};
-
-		// a folder that can't be written leaves the player's own sets working.
-		void print_installed_base( const Client& client, const upstream::Installer& installer, const base_set_t& set,
-		                           const output_t& output ) {
-			const upstream::install_t& base = installer.result( );
-
-			// still on its way, or it went wrong.
-			if( !installer.done( ) ) {
-				output.line( "[p2sr]   %s base: %s", set.m_name, client.started( ) ? "installing" : "not installed" );
-				return;
-			}
-
-			if( !base.m_problem.empty( ) ) {
-				output.line( "[p2sr]   %s base: %s; %s still load", set.m_name, base.m_problem.c_str( ), set.m_own );
-				return;
-			}
-
-			// what is installed.
-			output.line( "[p2sr]   %s base: %u %s at %.7s%s, %u updated this start", set.m_name,
-			             static_cast< unsigned >( base.m_sets ), set.m_sets, base.m_commit.c_str( ),
-			             base.m_kept_newer ? " (downloaded)" : "", static_cast< unsigned >( base.m_updated ) );
-		}
-
-		// a failed online update leaves the sets as they were.
-		void print_base_update( const upstream::Installer& installer, const base_set_t& set, const output_t& output ) {
-			const upstream::result_t& update = installer.update_result( );
-
-			if( !installer.update_asked( ) )
-				output.line( "[p2sr]   %s update: off", set.m_name );
-			else if( !installer.done( ) )
-				output.line( "[p2sr]   %s update: checking", set.m_name );
-			else if( !update.m_problem.empty( ) )
-				output.line( "[p2sr]   %s update: failed, the installed %s stay: %s", set.m_name, set.m_sets,
-				             update.m_problem.c_str( ) );
-			else if( update.m_updated )
-				output.line( "[p2sr]   %s update: updated to %.7s", set.m_name, update.m_commit.c_str( ) );
-			else
-				output.line( "[p2sr]   %s update: %s", set.m_name,
-				             update.m_checked ? "up to date" : "checked within the last day" );
-		}
-
-		void print_base_sets( const Client& client, const output_t& output ) {
-			const base_set_t triggers{ "triggers", "sets", "your own sets in triggers/user" };
-			const base_set_t viewsnaps{ "viewsnaps", "route files", "your own routes in viewsnaps/user" };
-
-			print_installed_base( client, client.tools( ).m_base_triggers, triggers, output );
-			print_base_update( client.tools( ).m_base_triggers, triggers, output );
-
-			print_installed_base( client, client.tools( ).m_base_viewsnaps, viewsnaps, output );
-			print_base_update( client.tools( ).m_base_viewsnaps, viewsnaps, output );
 		}
 
 		void print_update_and_mods( const Client& client, const output_t& output ) {
@@ -480,7 +418,6 @@ namespace p2sr {
 		print_attempts( *this, m_store, output );
 		print_plugins( *this, output );
 		print_fullgame_and_screens( *this, output );
-		print_base_sets( *this, output );
 		print_update_and_mods( *this, output );
 		print_display( *this, output );
 		print_present( *this, output );
