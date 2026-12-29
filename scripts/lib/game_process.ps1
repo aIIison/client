@@ -201,8 +201,8 @@ function Wait-SteamReady([int]$TimeoutSeconds = 180) {
 # would connect to a LiveSplit the player has open on this computer and
 # start, split and reset their timer with the test run's (#817). New versions
 # are looked for only where the lines name the check's address, and community
-# sets never: a few minutes of tests used up the 60 requests an hour GitHub
-# gives a network, and the player's own client then found no update. The startup
+# sets never: GitHub gives a network 60 requests an hour, and the player's own
+# client finds no update once tests have used them up. The startup
 # film is silent, as it plays its sound itself; under -p2sr_test it plays only
 # with P2SR_STARTUP_FILM set.
 # -InstantSavestates leaves the mark of a last game with them in the user
