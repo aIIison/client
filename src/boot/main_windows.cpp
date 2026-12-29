@@ -431,9 +431,10 @@ namespace p2sr::boot {
 			return run_updated( start.m_folders.m_client + "\\p2sr.exe" );
 		}
 
-		// the player's taskbar pins of this client, in a test none of them.
-		int claim_old_pins( const std::string& program, bool test_mode ) {
-			return test_mode ? 0 : os::claim_pins( os::pins_folder( ), program );
+		// gives the player's older taskbar pins of this client its app ID. a test leaves them alone.
+		void claim_old_pins( const std::string& program, bool test_mode ) {
+			if( !test_mode && os::claim_pins( os::pins_folder( ), program ) > 0 )
+				write_log( "[p2sr] an older pin on the taskbar now has the client's app ID" );
 		}
 
 		// the game, in this process: the core first, so it is in place before any game
@@ -457,9 +458,9 @@ namespace p2sr::boot {
 			const bool test_mode = !start.m_options.m_test_script.empty( );
 			choose_instant_savestates( start.m_folders.m_data, test_mode );
 
-			// reading the pins takes a moment: beside the film's start and the question for updates.
-			std::future< int > pins = std::async( std::launch::async, &claim_old_pins, client_folder + "\\p2sr.exe",
-			                                      test_mode );
+			// beside the game: Windows can take seconds to read the pins, and nothing here waits for them.
+			const std::future< void > pins = std::async( std::launch::async, &claim_old_pins,
+			                                             client_folder + "\\p2sr.exe", test_mode );
 
 			std::string version;
 			if( start_film( start.m_folders, test_mode ) &&
@@ -468,8 +469,6 @@ namespace p2sr::boot {
 
 			// a pin of the game's window starts the client.
 			os::claim_taskbar_button( );
-			if( pins.get( ) > 0 )
-				write_log( "[p2sr] an older pin on the taskbar now has the client's app ID" );
 
 			// what the game sees: its own executable and our arguments.
 			const std::string game_executable = root + "\\" + game_executable_name;

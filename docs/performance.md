@@ -1042,6 +1042,22 @@ default, medians of 6 loads:
 
 An instant savestate loads in 89 ms instead of 346 ([re/savestates.md](re/savestates.md#linux)).
 
+Windows, the client with its default rows against the game without it (2026-12-29, RTX 4070 SUPER, hidden, `fps_max 0`), timed
+from outside the process: the command to the first ticks of the level, or the process's start to the engine's first
+frame. One to six loads each, three starts.
+
+| | The game without the client | With it |
+|---|---:|---:|
+| `map` from the menu | 5.9 s | 0.9 s |
+| `changelevel` | 5.7-6.9 s | 0.3-0.6 s |
+| `restart_level` | 5.7-5.8 s | 0.5-0.6 s |
+| save load | 0.9-1.1 s | 0.6 s |
+| the start, `-novid` | 1.25 s | 1.6 s |
+
+The start is the one place where the client takes longer. It was 2.6 s until the signature search looked at 16 places at once
+([#2259](https://github.com/aIIison/client/issues/2259)). What is left is the core's own start, the UI's first picture and
+the rest of the search, each 0.05 to 0.1 s.
+
 **Timing.** `tests/game/fast_loads.ps1` passes: with the row on and off, a changelevel and a CM
 restart count the same ticks (old level after the command, the new level's start, the CM timer's
 start), and a save load restores the same tick. A save load's first controllable tick varies by a

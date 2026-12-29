@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <emmintrin.h>
 #include <string>
 #include <vector>
 
@@ -55,29 +56,87 @@ namespace p2sr::pattern {
 		return image::size( module );
 	}
 
-	// the first place in a readable range the signature fits; null for none.
+	// does the code here fit all of the signature?
+	inline bool fits_at( const std::uint8_t* code, const bytes_t& signature ) noexcept {
+		for( const pattern_byte_t& expected : signature ) {
+			if( !expected.m_wildcard && *code != expected.m_value )
+				return false;
+
+			++code;
+		}
+
+		return true;
+	}
+
+	// two bytes of a signature, to look for in 16 places at once.
+	struct byte_pair_t {
+		std::size_t  m_first{ };  // where they stand in the signature
+		std::size_t  m_last{ };
+		std::uint8_t m_first_value{ };
+		std::uint8_t m_last_value{ };
+
+		// the 16 places from this code on where both are right: a bit for each, the first place in the lowest.
+		unsigned places( const std::uint8_t* code ) const noexcept {
+			const __m128i firsts = _mm_loadu_si128( reinterpret_cast< const __m128i* >( code + m_first ) );
+			const __m128i lasts  = _mm_loadu_si128( reinterpret_cast< const __m128i* >( code + m_last ) );
+
+			const __m128i first_right = _mm_cmpeq_epi8( firsts, _mm_set1_epi8( static_cast< char >( m_first_value ) ) );
+			const __m128i last_right  = _mm_cmpeq_epi8( lasts, _mm_set1_epi8( static_cast< char >( m_last_value ) ) );
+
+			return static_cast< unsigned >( _mm_movemask_epi8( _mm_and_si128( first_right, last_right ) ) );
+		}
+	};
+
+	// the first and the last byte of the signature that aren't wildcards. it needs one.
+	inline byte_pair_t outer_bytes( const bytes_t& signature ) noexcept {
+		byte_pair_t out{ };
+		out.m_last = signature.size( ) - 1;
+
+		while( signature[ out.m_first ].m_wildcard )
+			++out.m_first;
+
+		while( signature[ out.m_last ].m_wildcard )
+			--out.m_last;
+
+		out.m_first_value = signature[ out.m_first ].m_value;
+		out.m_last_value  = signature[ out.m_last ].m_value;
+
+		return out;
+	}
+
+	// the first place in a readable range the signature fits; null for none. the whole signature is compared only where
+	// its outer bytes are right: a start looks for hundreds of signatures in modules of many MB.
 	inline Address find( Address start, size_t length, const bytes_t& signature ) noexcept {
-		if( !start || !length )
+		if( !start || signature.empty( ) || signature.size( ) > length )
 			return { };
 
-		if( signature.empty( ) || signature.size( ) > length )
-			return { };
+		const auto known = []( const pattern_byte_t& expected ) { return !expected.m_wildcard; };
+		if( std::none_of( signature.begin( ), signature.end( ), known ) )
+			return start;
 
-		// does this byte fit its place in the signature?
-		const auto fits = []( std::uint8_t value, const pattern_byte_t& expected ) {
-			return expected.m_wildcard || value == expected.m_value;
-		};
+		constexpr std::size_t at_once{ 16 };
 
-		// wildcards at the start fit everywhere, so the search is for what comes after them.
-		std::size_t open{ };
-		while( open < signature.size( ) && signature[ open ].m_wildcard )
-			++open;
+		const auto* const code   = start.as< const std::uint8_t* >( );
+		const std::size_t places = length - signature.size( ) + 1;
+		const byte_pair_t outer  = outer_bytes( signature );
+		std::size_t       place{ };
 
-		auto*       begin = start.as< std::uint8_t* >( ) + open;
-		auto*       end   = start.as< std::uint8_t* >( ) + length;
-		auto* const found = std::search( begin, end, signature.begin( ) + open, signature.end( ), fits );
+		for( ; place + at_once <= places; place += at_once ) {
+			unsigned right = outer.places( code + place );
 
-		return found == end ? Address{ } : Address{ found - open };
+			for( std::size_t next = place; right; ++next, right >>= 1 ) {
+				if( ( right & 1 ) && fits_at( code + next, signature ) )
+					return start.add( next );
+			}
+		}
+
+		// the last few places, one at a time.
+		for( ; place < places; ++place ) {
+			if( fits_at( code + place, signature ) )
+				return start.add( place );
+		}
+
+		return { };
 	}
 
 	// the one place in an image the signature fits; null for none, and for more than one, so a weak signature can

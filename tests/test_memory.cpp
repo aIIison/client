@@ -12,6 +12,7 @@
 #include "vmt.h"
 #include "x86.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -132,6 +133,33 @@ namespace p2sr::tests {
 			       !pattern::find( Address( bytes ), 3, signature );
 		}
 
+		// the search looks at 16 places at once, so it has to find a signature wherever it stands: before, across and after
+		// such a step, and up to the range's very end. the same bytes stand everywhere else too, but never all of them.
+		bool found_at_every_place( ) {
+			constexpr std::size_t       length{ 80 };
+			constexpr std::uint8_t      code[]{ 0x55, 0x8B, 0x10, 0xEC };
+			const pattern::bytes_t      signature = pattern::parse( "? 55 8B ? EC ?" );
+			constexpr std::size_t       size{ 6 };
+			std::vector< std::uint8_t > bytes( length );
+
+			for( std::size_t place = 0; place + size <= length; ++place ) {
+				for( std::size_t index = 0; index < length; ++index )
+					bytes[ index ] = index % 2 ? 0x55 : 0xEC;
+
+				std::copy( std::begin( code ), std::end( code ), bytes.begin( ) + place + 1 );
+
+				const Address start( bytes.data( ) );
+				if( pattern::find( start, length, signature ) != start.add( place ) )
+					return false;
+
+				// one byte less, and it no longer fits.
+				if( pattern::find( start, place + size - 1, signature ) )
+					return false;
+			}
+
+			return true;
+		}
+
 		bool test_pattern_scanner( ) {
 			const std::uint8_t bytes[]{ 0x10, 0x48, 0x8b, 0x42, 0x20, 0x90 };
 			const auto         signature = pattern::parse( "48 8B ? 20" );
@@ -141,7 +169,7 @@ namespace p2sr::tests {
 			if( match.as< const std::uint8_t* >( ) != bytes + 1 || !pattern::parse( "48 nope 20" ).empty( ) )
 				return false;
 
-			if( !leading_wildcards_found( ) )
+			if( !leading_wildcards_found( ) || !found_at_every_place( ) )
 				return false;
 
 			// construct a minimal mapped PE image to exercise uniqueness checks.
