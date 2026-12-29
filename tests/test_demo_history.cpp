@@ -431,7 +431,5 @@ namespace p2sr::tests {
 	}
 
 	// tests of what a demo says of its own completeness go here, in this file only.
-	test_table_t demo_history_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }

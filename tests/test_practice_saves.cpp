@@ -265,7 +265,5 @@ namespace p2sr::tests {
 	}
 
 	// practice save tests go here, in this file only.
-	test_table_t practice_saves_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }

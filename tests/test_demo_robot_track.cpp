@@ -396,7 +396,5 @@ namespace p2sr::tests {
 	}
 
 	// robot track tests go here, in this file only.
-	test_table_t demo_robot_track_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }

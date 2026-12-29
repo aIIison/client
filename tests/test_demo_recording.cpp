@@ -1303,7 +1303,5 @@ namespace p2sr::tests {
 	}
 
 	// demo recording tests go here, in this file only.
-	test_table_t demo_recording_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }

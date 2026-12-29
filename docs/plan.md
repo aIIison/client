@@ -454,7 +454,7 @@ landed, `util/memory/` and `engine/` build on both OSes.
 
 | # | Task | Output |
 |---|---|---|
-| 0.1 | Repo skeleton | CMake 3.24 + presets `vs2022-x86` and `linux-x86` (Ninja, Clang `-m32`), C++17, warnings as errors on both compilers, static runtime (`/MT`, `-static-libstdc++ -static-libgcc`), per-area `sources.cmake`, pwsh 7 scripts, CI matrix (`windows-2022` + `ubuntu` with multilib), empty targets for all binaries |
+| 0.1 | Repo skeleton | CMake 3.24 + presets `vs2022-x86` and `linux-x86` (Ninja, Clang `-m32`), C++17, warnings as errors on both compilers, static runtime (`/MT`, `-static-libstdc++ -static-libgcc`), pwsh 7 scripts, CI matrix (`windows-2022` + `ubuntu` with multilib), empty targets for all binaries |
 | 0.2 | Seed from p2boost | `src/util/memory/` and `src/engine/` copied in and building on Windows; p2boost-only bits removed |
 | 0.3 | Freeze contracts | Headers listed in section 2 with stub implementations + `docs/contracts.md` |
 | 0.4 | Vendor third-party | RmlUi + FreeType + SQLite in `third_party/`, building as static libs on both OSes |
@@ -543,9 +543,8 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
    `docs/contracts.md`.
 3. **Declared file scope.** Every issue lists the folders it may touch. Two open issues never
    share a folder. That is what prevents merge conflicts, not luck. The two files every task
-   would otherwise touch are split up front by Wave 0: each `src/<area>/` has its own
-   `sources.cmake` (explicit file list, no glob) included by the root `CMakeLists.txt`, and each
-   area has its own `tests/test_<area>.cpp` already registered in `tests/test_main.cpp`.
+   would otherwise touch list nothing: `CMakeLists.txt` finds the files by itself, and each
+   `tests/test_<subject>.cpp` adds its own tests.
 4. **Game-free where possible.** Logic lives behind pure C++ APIs with unit tests; UI is built in
    `ui_sandbox` with fake data. Issues are labelled `headless` (any machine, any agent) or
    `needs-game` (Portal 2 needed to verify). Most of the work is `headless`.

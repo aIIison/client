@@ -501,7 +501,5 @@ namespace p2sr::tests {
 		};
 	}
 
-	test_table_t board_picked_run_tests( ) noexcept {
-		return make_table( tests );
-	}
+	const add_tests_t add{ tests };
 }
