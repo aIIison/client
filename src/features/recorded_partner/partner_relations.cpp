@@ -257,10 +257,22 @@ namespace p2sr::recorded_partner {
 	}
 
 	std::int32_t there_from( const replay_demo_t& demo, const touch_t& touch ) noexcept {
-		if( of_runner( demo, touch ) )
-			return std::max( touch.m_gates[ 0 ].m_open, touch.m_gates[ 1 ].m_open );
+		if( !of_runner( demo, touch ) )
+			return touch.m_made;
 
-		return touch.m_made;
+		// their own they may use sooner than the run's did: any time since another of theirs was in one of its places.
+		const std::int32_t open = std::max( touch.m_gates[ 0 ].m_open, touch.m_gates[ 1 ].m_open );
+		std::int32_t       from = demo.m_run_start;
+
+		for( const demos::gate_t& gate : demo.m_gates ) {
+			const bool before = gate.m_kind == demos::gate_kind_t::portal && gate.m_owner == touch.m_gates[ 0 ].m_owner &&
+			                    gate.m_close >= 0 && gate.m_close <= open;
+
+			if( before && ( serves( gate, touch.m_gates[ 0 ].m_position ) || serves( gate, touch.m_gates[ 1 ].m_position ) ) )
+				from = std::max( from, gate.m_close );
+		}
+
+		return from;
 	}
 
 	namespace {

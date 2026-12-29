@@ -35,6 +35,7 @@ namespace p2sr::tests {
 		using recorded_partner::outcome_kind_t;
 		using recorded_partner::outcome_late;
 		using recorded_partner::partner_outcome_t;
+		using recorded_partner::there_from;
 		using recorded_partner::tie_holds;
 		using recorded_partner::tie_state_t;
 
@@ -333,6 +334,13 @@ namespace p2sr::tests {
 			                  keep->m_end == 100 && keep->m_block == 99 && keep->m_uses == 1 &&
 			                  keep->m_touch.m_gates[ 0 ].m_owner == runner_entity;
 
+			// they may use it before the run's was up, but for one of theirs that was there before it.
+			replay_demo_t      moved_back = run.m_demo;
+			const std::int32_t sooner     = keep ? there_from( moved_back, keep->m_touch ) : -1;
+			moved_back.m_gates.push_back(
+			    gate( "blue portal 2", gate_kind_t::portal, 10, 20, exit_place, runner_entity ) );
+			const bool early = kept && sooner == 0 && there_from( moved_back, keep->m_touch ) == 20;
+
 			// placed beside it as the runner moves its own, and where it was
 			// once it is gone.
 			tie_run_t beside = trip_run( 30, 106 );
@@ -362,7 +370,7 @@ namespace p2sr::tests {
 			const bool   rides = stood && bridge.touched( thing_kind_t::bridge, false, 40, 60 ) && stood->m_end == 100;
 
 			// a portal beside the pair, or after it is gone, is no touch.
-			const bool passed = kept && later && rides && !beside.touched( ) && !gone.touched( );
+			const bool passed = kept && early && later && rides && !beside.touched( ) && !gone.touched( );
 			if( !passed ) {
 				run.print( "own pair" );
 				beside.print( "beside" );
