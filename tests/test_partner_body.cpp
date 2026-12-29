@@ -433,7 +433,30 @@ namespace p2sr::tests {
 			return step( run, 12, game ) == body_reason_t::floor;
 		}
 
+		// over the leaf of a door that lies in its doorway: there is the world's floor under it when ours lies elsewhere.
+		bool door_leaf_is_no_floor( ) {
+			constexpr std::int32_t leaf{ 270 };
+
+			body_run_t run;
+			run.walk( 30 );
+			run.door( { 400.0f, 0.0f, 0.0f }, 1, 5, 25 );
+
+			for( demos::gate_change_t& change : run.m_demo.m_gate_changes )
+				change.m_entity = leaf;
+
+			run.m_partner.m_grounds.push_back( { 11, leaf } );
+			run.m_partner.m_grounds.push_back( { 21, 0 } );
+			run.build( );
+			body_game_t game;
+			game.m_floor = false;
+
+			return step( run, 15, game ) == body_reason_t::none && game.m_floors == 0;
+		}
+
 		bool test_step_floor( ) {
+			if( !door_leaf_is_no_floor( ) )
+				return false;
+
 			// a bridge or the runner under it, between stretches on the world.
 			for( const std::int32_t under : { bridge_entity, runner_entity } ) {
 				if( !floor_is_checked_on( under ) )
