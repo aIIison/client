@@ -8,7 +8,7 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
 1. [docs/plan.md](docs/plan.md): what we're building, the waves, the architecture.
 2. [docs/style.md](docs/style.md): code style. Its "Readable code" section is the default for
    everything you write.
-3. `docs/contracts.md`: the frozen shared interfaces.
+3. `docs/contracts.md`: the shared interfaces.
 4. [docs/decisions.md](docs/decisions.md): new decisions in full, then a short index of every
    decision still in force, by area. It overrides older wording anywhere else. When your issue
    touches an area, open the full entries its lines link to in
@@ -71,7 +71,7 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 9. **Keep going on your own.** Your human is often away from the computer. Don't stop to ask
    about things you can decide from the plan, the issue, the style guide or sensible defaults:
    pick, note the choice in the PR, and continue. Only wait for an answer on something
-   critical: a contract change, a legality or licensing call, anything destructive or hard to
+   critical: a change in what a contract promises, a legality or licensing call, anything destructive or hard to
    undo, or a real product decision the docs don't cover.
 
 ## Hard rules
@@ -86,8 +86,9 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
   and the area you're in for one that exists, and use it. If you need something in two places,
   make it one shared util in the lowest layer that fits instead of copying it. Write the
   simplest, most direct code that does the job.
-- **Frozen contracts.** Never change a header listed in `docs/contracts.md` inside a feature PR.
-  Open an issue labelled `contract` describing the change and wait for approval.
+- **Contracts.** A refactor that behaves the same may change a header listed in `docs/contracts.md`: do it in the
+  same PR, with everything that uses it and its section there, and leave no old way beside the new one. A change in
+  what the header promises needs an approved issue labelled `contract` first. The mod API is stricter (below).
 - **Windows and Linux.** No `#ifdef _WIN32` outside `src/os/`. No MSVC-only constructs outside
   `src/os/`. Calling conventions have MSVC's names on both (`os/abi.h`). Signatures are added for both OSes, or
   for one OS with a linked port issue labelled for the other.

@@ -1,10 +1,14 @@
 # Core contracts
 
-These are the shared interfaces every parallel task codes against (plan section 2). They were
-frozen by task 0.3 (#3). **A header listed here changes only through an approved issue labelled
-`contract`**, never as part of a feature PR. Read this file before you code against any of them.
+These are the shared interfaces every parallel task codes against (plan section 2), written by
+task 0.3 (#3). Read this file before you code against any of them.
 
-The frozen part of a header is its **public surface**: types, enums, constants, free functions
+**Changing one.** A refactor that behaves the same may change a header listed here, in the same PR
+as everything that uses it and its section below. A change in what it promises needs an approved
+issue labelled `contract` first: other behaviour, another limit, something new that others will
+rely on. `sdk/p2sr_mod.h` is never refactored: mods that others built use it as it is.
+
+What a header promises is its **public surface**: types, enums, constants, free functions
 and public members. Classes that another task implements (`Config`, `Store`, `Ui`) keep their
 storage behind a private `impl_t` that the implementing task owns, so filling in the stub never
 needs a contract change. `os/os.h` and `os/abi.h` joined this list with task 0.6 (#17), and
@@ -70,8 +74,7 @@ their own.
 member in `x_part.h`, one `require( feature_t::x, ... )` line in an install function of the part
 (`client.cpp` calls them in order), one `remove( )` line in `client_shutdown.cpp` at the place its
 dependencies demand (with a comment saying why), and one
-`x( ).m_x.set_enabled( feature_active( feature_t::x ) )` line in `apply_enabled_state( )`. Changing
-any existing public member is a contract change.
+`x( ).m_x.set_enabled( feature_active( feature_t::x ) )` line in `apply_enabled_state( )`.
 
 ## `core/feature_table.h`
 
