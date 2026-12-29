@@ -158,6 +158,7 @@ namespace p2sr::recorded_partner {
 		bool may_go_back( ) const noexcept {
 			return m_recovers;
 		}
+
 		// it does, this level: not in Exact.
 		bool recovers( ) const noexcept {
 			return m_recovers && m_adapts && !m_exact;
@@ -205,8 +206,7 @@ namespace p2sr::recorded_partner {
 			m_demo.m_run_start = run_start;
 		}
 
-		// a savestate is taken, or loaded: the clock and the links' states as
-		// they are, or as they were then.
+		// a savestate is taken, or loaded: the clock and the links' states as they are, or as they were then.
 		void save_clock( clock_save_t& save ) const;
 		void load_clock( const clock_save_t& save );
 
@@ -256,8 +256,7 @@ namespace p2sr::recorded_partner {
 			return m_states;
 		}
 
-		// the link the partner stands at now (an index into m_links); -1
-		// while it plays, or stands for a test's hold.
+		// the link the partner stands at now (an index into m_links); -1 while it plays, or stands for a test's hold.
 		std::int32_t blocked_link( ) const noexcept {
 			return m_blocked_link;
 		}
@@ -271,8 +270,7 @@ namespace p2sr::recorded_partner {
 			return m_stood;
 		}
 
-		// the tie it stands at (an index into the demo's m_ties); -1 for a need
-		// of its body, or none.
+		// the tie it stands at (an index into the demo's m_ties); -1 for a need of its body, or none.
 		std::int32_t stand_tie( ) const noexcept {
 			return m_stand == body_reason_t::keep || m_stand == body_reason_t::sync || m_stand == body_reason_t::ready
 			           ? m_stand_tie
@@ -369,8 +367,7 @@ namespace p2sr::recorded_partner {
 		// the game refused a placement: it stops, saying why once.
 		follow_t fail( );
 
-		// how far the game's ticks had it from its run, for the run's end
-		// line (the test runs' measure).
+		// how far the game's ticks had it from its run, for the run's end line (the test runs' measure).
 		void measure_off( const player_state_t& player, const path_t& path, std::int32_t at );
 		void report_off( );
 
@@ -699,8 +696,7 @@ namespace p2sr::recorded_partner {
 		void press_together( std::int32_t tick, std::int32_t server_tick );
 		void press_again( press_pair_t& pair, bool late, std::int32_t tick, std::int32_t server_tick );
 
-		// ours of the mover named name, found once (its rest where first
-		// seen); moving: away from its rest.
+		// ours of the mover named name, found once (its rest where first seen); moving: away from its rest.
 		void watch( watched_t& watched, const char* name, std::int32_t server_tick );
 		void find_watched( watched_t& watched, const char* name );
 
@@ -718,8 +714,7 @@ namespace p2sr::recorded_partner {
 		// a takeover's end: what both robots did by then is done.
 		void settle_the_past( );
 
-		// 1, 2: watch the links near the track, and free those whose check is
-		// old enough.
+		// 1, 2: watch the links near the track, and free those whose check is old enough.
 		void watch_links( std::int32_t server_tick );
 
 		// 3: the recording's loitering before the next link, once that is free, skipped only to take back
@@ -737,8 +732,7 @@ namespace p2sr::recorded_partner {
 		                        body_world_t& world );
 		body_step_t   step_from( double into, std::int32_t server_tick, body_world_t& world );
 
-		// since when a door is as the run's was: watched from the run's own
-		// change on, over the ran ticks to come.
+		// since when a door is as the run's was: watched from the run's own change on, over the ran ticks to come.
 		void watch_doors( std::int32_t ran );
 
 		// off its track: what it stood on went, also while a link holds it
@@ -763,8 +757,7 @@ namespace p2sr::recorded_partner {
 		// tick before the strike as our laser thinks (phase_lead).
 		bool off_phase( double track );
 
-		// the track's tick, with its fraction, at a server tick: as played,
-		// or as it plays on at the rate it has.
+		// the track's tick, with its fraction, at a server tick: as played, or as it plays on at the rate it has.
 		double track_at( std::int32_t server_tick ) const noexcept;
 
 		void       set_aside( const vector_t& off, bool moves );
@@ -801,22 +794,20 @@ namespace p2sr::recorded_partner {
 		// the game tells the runner's touch of what a keep keeps.
 		bool readable( const tie_t& tie );
 
-		// a link's live check against our game: its production is there now
-		// (a state), or the runner used it (a use, kept).
+		// a link's live check against our game: its production is there now (a state), or the runner used it (a use).
 		bool passes( std::size_t index );
 
 		// a gel link's source ran, or its gel is there already.
 		bool gel_there( const link_t& link, const watched_t& sprayer );
 
-		// one of a player's (0, 1) live portals (1, 2), looked up once a
-		// level; -1 for none.
+		// one of a player's (0, 1) live portals (1, 2), looked up once a level; -1 for none.
 		std::int32_t live_portal( std::int32_t slot, std::int32_t portal, std::int32_t server_tick );
 
 		// a player's (0, 1) two live portals.
 		live_pair_t live_pair( std::int32_t slot );
 
-		// player slot's two live portals serve an entry and an exit gate,
-		// either way round; without an exit (no name), the entry alone.
+		// player slot's two live portals serve an entry and an exit gate, either way round; without an exit (no name),
+		// the entry alone.
 		bool portals_serve( std::int32_t slot, const demos::gate_t& entry, const demos::gate_t& exit );
 
 		// some player's two live portals serve them.
@@ -834,8 +825,7 @@ namespace p2sr::recorded_partner {
 		// one of a pair of live portals is within reach of a place.
 		bool portal_near( const vector_t& place, float reach );
 
-		// the ties (partner_relations.h), each server tick: what our runner does
-		// about each whose turn it is.
+		// the ties (partner_relations.h), each server tick: what our runner does about each whose turn it is.
 		void watch_ties( std::int32_t server_tick );
 
 		// the runner touches the partner's thing now, as the run's did (Rule 5's table): went through its pair
@@ -914,8 +904,7 @@ namespace p2sr::recorded_partner {
 		std::uint32_t m_jumps{ };
 		bool          m_jumped{ };
 
-		// the last placement was on its run's place, and how far the game's
-		// tick had it from its run's next one (report_off).
+		// the last placement was on its run's place, and how far the game's tick had it from its run's next (report_off).
 		bool      m_placed_known{ };
 		off_run_t m_off;
 

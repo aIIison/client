@@ -16,6 +16,80 @@
 namespace p2sr::recorded_partner {
 	// -- in the run --
 
+	namespace {
+		// a dropper lets its object go this many ticks after the press at most.
+		constexpr std::int32_t drops_within{ 120 };
+
+		// the partner's press that set an object of the run falling, up to a tick; -1 when it wasn't its.
+		std::int32_t given_at( const replay_demo_t& demo, std::int32_t entity, std::int32_t until ) noexcept {
+			std::int32_t fell = none;
+
+			for( const partner_fall_t& fall : demo.m_falls ) {
+				if( fall.m_entity != entity || fall.m_lay || fall.m_path.empty( ) )
+					continue;
+
+				if( fall.m_path.front( ).m_tick < until )
+					fell = fall.m_path.front( ).m_tick;
+			}
+
+			// the last press before that, of either player's.
+			const partner_outcome_t* press = nullptr;
+
+			for( const partner_outcome_t& outcome : demo.m_outcomes ) {
+				const bool presses = outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::use;
+
+				if( presses && outcome.m_tick <= fell && outcome.m_tick >= fell - drops_within )
+					press = &outcome;
+			}
+
+			if( !press )
+				return none;
+
+			const bool theirs = std::any_of(
+			    demo.m_presses.begin( ), demo.m_presses.end( ), [ & ]( const demos::press_change_t& change ) {
+				    return change.m_down && change.m_entity != press->m_entity && change.m_tick > press->m_tick &&
+				           change.m_tick <= fell;
+			    } );
+
+			return theirs ? none : press->m_tick;
+		}
+
+		// the tick an object of the run was no more; the largest one when it stayed.
+		std::int32_t ended_at( const replay_demo_t& demo, const touch_t& touch ) noexcept {
+			for( const demos::object_place_t& one : demo.m_objects ) {
+				if( one.m_entity == touch.m_entity && one.m_event == demos::object_event_t::gone &&
+				    one.m_place.m_tick > touch.m_first )
+					return one.m_place.m_tick;
+			}
+
+			return ( std::numeric_limits< std::int32_t >::max )( );
+		}
+	}
+
+	void add_given( const replay_demo_t& demo, std::vector< touch_t >& touches ) {
+		for( const demos::taken_t& taken : demo.m_taken ) {
+			const auto same = [ & ]( const touch_t& touch ) {
+				return touch.m_kind == thing_kind_t::object && touch.m_entity == taken.m_entity && touch.m_first <= taken.m_tick;
+			};
+
+			// out of the partner's hands, or taken before.
+			if( std::any_of( touches.begin( ), touches.end( ), same ) )
+				continue;
+
+			touch_t one{ };
+			one.m_kind   = thing_kind_t::object;
+			one.m_given  = true;
+			one.m_first  = taken.m_tick;
+			one.m_last   = taken.m_tick;
+			one.m_made   = given_at( demo, taken.m_entity, taken.m_tick );
+			one.m_end    = none;
+			one.m_entity = taken.m_entity;
+
+			if( one.m_made >= 0 )
+				touches.push_back( one );
+		}
+	}
+
 	void find_uses( replay_demo_t& demo, const std::vector< touch_t >& touches,
 	                const std::vector< bool >& runner_stands ) {
 		demo.m_uses.clear( );
@@ -223,6 +297,39 @@ namespace p2sr::recorded_partner {
 			set_used_to( next, std::min( done, most ) );
 	}
 
+	void lost_given( const replay_demo_t& demo, next_try_t& next ) noexcept {
+		const std::int32_t had = begun( demo, next );
+
+		for( const use_t& use : demo.m_uses ) {
+			if( use.m_touch.m_given && use.m_touch.m_first <= had )
+				next.m_gone = use.m_touch.m_made;
+		}
+	}
+
+	void follow_gone( const replay_demo_t& demo, const player_state_t& runner, std::int32_t track,
+	                  next_try_t& next ) noexcept {
+		std::int32_t before = none;
+
+		for( const use_t& use : demo.m_uses ) {
+			const touch_t& touch = use.m_touch;
+
+			if( !touch.m_given || touch.m_made != next.m_gone ) {
+				before = touch.m_first;
+				continue;
+			}
+
+			const bool past = next.m_used_to >= touch.m_first || next.m_touched;
+
+			if( past && waits_for( demo, use, runner ) &&
+			    near_ticks( demo, runner.m_position ).m_last < ended_at( demo, touch ) ) {
+				set_used_to( next, before );
+				next.m_lost = track;
+			}
+
+			return;
+		}
+	}
+
 	// the earliest time the run was there: one that is too early costs nothing, as only the next use that is gone counts.
 	void follow_respawn( const replay_demo_t& demo, const vector_t& place, std::int32_t track,
 	                     next_try_t& next ) noexcept {
@@ -290,6 +397,10 @@ namespace p2sr::recorded_partner {
 	void keep_signs_before( next_try_t& next, std::int32_t tick ) noexcept {
 		next.m_sign = std::min( next.m_sign, tick - 1 );
 		next.m_lost = std::min( next.m_lost, tick - 1 );
+
+		// its press gives them another.
+		if( next.m_gone >= tick )
+			next.m_gone = none;
 	}
 
 	std::int32_t need_ticks( const next_try_t& next, std::int32_t made ) noexcept {
@@ -330,6 +441,9 @@ namespace p2sr::recorded_partner {
 		const std::int32_t before = next.m_used_to;
 		next.m_looked             = server_tick;
 		follow_uses( m_demo, m_watched, whole_tick( ), next );
+
+		if( next.m_gone >= 0 )
+			follow_gone( m_demo, m_watched, whole_tick( ), next );
 
 		if( next.m_used_to != before )
 			console_detail( "[p2sr] %s: the runner is done with its things up to run tick %d, not %d (server tick %d)\n",
@@ -411,6 +525,10 @@ namespace p2sr::recorded_partner {
 		}
 		case thing_kind_t::object: {
 			server_entity_t found{ };
+
+			// up to when they took it, it is on its way or lies there.
+			if( touch.m_given )
+				return touch.m_made != m_recovery.m_next.m_gone;
 
 			return !m_sources.m_entity ||
 			       ( read_entity( m_sources, our_object( touch.m_entity ), found ) && carriable( found.m_class ) );

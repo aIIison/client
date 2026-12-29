@@ -704,11 +704,11 @@ namespace p2sr::recorded_partner {
 			m_view.m_idle_easing = 0;
 		}
 
-		const bool     carrying = std::any_of( m_demo.m_held.begin( ), m_demo.m_held.end( ),
-		                                       [ & ]( const partner_held_t& held ) { return carries( held, tick ); } );
-		const bool     watching = m_watched.m_known && !carrying &&
+		const bool carrying = std::any_of( m_demo.m_held.begin( ), m_demo.m_held.end( ),
+		                                   [ & ]( const partner_held_t& held ) { return carries( held, tick ); } );
+		const bool watching = m_watched.m_known && !carrying &&
 		                      apart( m_watched.m_position, player.m_position ) <= idle_watch_reach;
-		const vector_t wanted   = watching ? facing( player.m_position, m_watched.m_position ) : m_view.m_idle_run;
+		const vector_t wanted = watching ? facing( player.m_position, m_watched.m_position ) : m_view.m_idle_run;
 
 		m_view.m_idle_now = turned_toward( m_view.m_idle_now, wanted, idle_turn );
 	}

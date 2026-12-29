@@ -425,9 +425,8 @@ namespace p2sr {
 		}
 
 		// p2sr_test_drive_miss <player> <ticks into the run> [back to] [then back to]: the player falls there once, stands
-		// on an earlier tick of its run and goes on from there, or from one before that
-		// (tests/game/partner_recover_fling.cfg). without one, a player who recovers gets up by itself
-		// (tests/game/amc_full_run.ps1).
+		// on an earlier tick of its run and goes on from there, or from one before that (partner_recover_fling.cfg).
+		// without one, a player who recovers gets up by itself (amc_full_run.ps1).
 		void test_drive_miss_command( const sdk::CCommand& command ) {
 			std::int32_t player{ };
 			std::int32_t into{ };

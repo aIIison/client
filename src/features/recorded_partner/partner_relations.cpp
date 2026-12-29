@@ -47,7 +47,9 @@ namespace p2sr::recorded_partner {
 
 		// what do they touch, and what does the partner owe them for it?
 		find_touches( scan, io );
-		find_uses( demo, scan.m_touches, scan.m_runner_stands );
+		std::vector< touch_t > used = scan.m_touches;
+		add_given( demo, used );
+		find_uses( demo, used, scan.m_runner_stands );
 		std::vector< tie_t > ties;
 
 		for( const touch_t& touch : scan.m_touches )

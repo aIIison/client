@@ -399,11 +399,26 @@ namespace p2sr::recorded_partner {
 		return target;
 	}
 
+	namespace {
+		// it has jumped off already: a packet shows it on the floor for up to max_step ticks more.
+		bool jumped( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+			for( std::int32_t at = tick; at <= tick + max_step; ++at ) {
+				if( !on_ground_at( demo, at ) || trips_on( demo, at ) )
+					return at > tick;
+
+				if( place_at( demo, at ).m_z <= place_at( demo, at - 1 ).m_z )
+					return false;
+			}
+
+			return false;
+		}
+	}
+
 	// the last tick it can stand on in our game now, and not in the middle of a carry whose object it hasn't got, nor in
 	// a portal: where it only grazes the floor between two trips nothing holds it.
 	std::int32_t Replay::floor_before( std::int32_t wanted, std::int32_t first, const body_world_t& world ) const {
 		for( std::int32_t tick = wanted; tick > first; --tick ) {
-			if( trips_on( m_demo, tick ) || trips_on( m_demo, tick + 1 ) )
+			if( trips_on( m_demo, tick ) || trips_on( m_demo, tick + 1 ) || jumped( m_demo, tick ) )
 				continue;
 
 			if( on_floor( m_demo, tick ) && !misses_object( tick ) && floor_there( m_demo, tick, world ) )
@@ -413,9 +428,16 @@ namespace p2sr::recorded_partner {
 		return first;
 	}
 
+	namespace {
+		// what it is to take may not lie there any more: it waits for that on the last floor before.
+		bool about_to_take( const partner_held_t& held, std::int32_t tick ) noexcept {
+			return held.m_wait_at >= 0 && held.m_wait_at < tick && tick <= held.m_from;
+		}
+	}
+
 	bool Replay::misses_object( std::int32_t tick ) const {
 		return std::any_of( m_demo.m_held.begin( ), m_demo.m_held.end( ), [ & ]( const partner_held_t& held ) {
-			return carries( held, tick ) && !holds_ours( m_slot, held.m_entity );
+			return ( about_to_take( held, tick ) || carries( held, tick ) ) && !holds_ours( m_slot, held.m_entity );
 		} );
 	}
 

@@ -1,8 +1,6 @@
-#include "partner_gates_support.h"
-#include "recorded_partner/partner_relations.h"
+#include "partner_uses_test_support.h"
 #include "recorded_partner/player_uses.h"
 #include "recorded_partner/way_back.h"
-#include "test_partner_run.h"
 #include "test_support.h"
 #include "tests.h"
 
@@ -19,9 +17,7 @@ namespace p2sr::tests {
 		using recorded_partner::clock_save_t;
 		using recorded_partner::done_by;
 		using recorded_partner::fade_ticks;
-		using recorded_partner::find_uses;
 		using recorded_partner::follow_respawn;
-		using recorded_partner::follow_t;
 		using recorded_partner::follow_uses;
 		using recorded_partner::follow_wait;
 		using recorded_partner::keep_signs_before;
@@ -34,238 +30,7 @@ namespace p2sr::tests {
 		using recorded_partner::outcome_kind_t;
 		using recorded_partner::partner_held_t;
 		using recorded_partner::partner_outcome_t;
-		using recorded_partner::rest_ticks;
-		using recorded_partner::touch_t;
 		using recorded_partner::unseen_ticks;
-		using recorded_partner::way_phase_t;
-
-		// ---- the run ------------------------------------------------------------------
-
-		// the partner walks a unit a tick from 600 to 1499. its pair stands from 660 on, and it takes the first portal away
-		// at 780. the runner goes through at 700, lands at 730 and walks on.
-		constexpr std::int32_t run_end{ 1500 };
-		constexpr std::int32_t first_up{ 650 };
-		constexpr std::int32_t second_up{ 660 };
-		constexpr std::int32_t trip_tick{ 700 };
-		constexpr std::int32_t lands_on{ 730 };
-		constexpr std::int32_t taken_down{ 780 };
-
-		constexpr vector_t before_it{ 0.0f, 1000.0f, 0.0f };
-		constexpr vector_t entry_at{ 0.0f, 500.0f, 0.0f };
-		constexpr vector_t exit_at{ 1000.0f, 500.0f, 0.0f };
-		constexpr vector_t behind_it{ 1400.0f, 1000.0f, 0.0f };
-		constexpr vector_t elsewhere{ 3000.0f, 3000.0f, 0.0f };
-		constexpr vector_t taken_to{ 3000.0f, 500.0f, 0.0f };
-
-		vector_t runner_place( std::int32_t tick ) {
-			if( tick < trip_tick )
-				return before_it;
-
-			if( tick < lands_on ) {
-				const float into = static_cast< float >( tick - trip_tick ) / static_cast< float >( lands_on - trip_tick );
-
-				return { exit_at.m_x + 400.0f * into, exit_at.m_y + 500.0f * into, 300.0f * into * ( 1.0f - into ) };
-			}
-
-			return { behind_it.m_x + static_cast< float >( tick - lands_on ), behind_it.m_y, 0.0f };
-		}
-
-		gate_t portal( const char* name, std::int32_t number, std::int32_t open, std::int32_t close, const vector_t& at ) {
-			gate_t made   = gate( name, gate_kind_t::portal, open, close, at, 1 );
-			made.m_portal = number;
-
-			return made;
-		}
-
-		// what the runner touched, of a kind: the partner's pair unless told otherwise.
-		touch_t touch_of( thing_kind_t kind, std::int32_t made = second_up, std::int32_t first = trip_tick ) {
-			touch_t touch      = tie_at( kind, taken_down - 1, made ).m_touch;
-			touch.m_first      = first;
-			touch.m_last       = first + 1;
-			touch.m_end        = taken_down;
-			touch.m_gates[ 0 ] = portal( "one", 1, first_up, taken_down, entry_at );
-			touch.m_gates[ 1 ] = portal( "two", 2, second_up, -1, exit_at );
-
-			return touch;
-		}
-
-		std::vector< bool > stands_in_run( ) {
-			std::vector< bool > stands( static_cast< std::size_t >( run_end ), true );
-			std::fill( stands.begin( ) + trip_tick, stands.begin( ) + lands_on, false );
-
-			return stands;
-		}
-
-		replay_demo_t try_run( const touch_t& touch, bool keeps ) {
-			replay_demo_t demo = walking_run( );
-			demo.m_robot       = robot_t::blue;
-
-			for( std::int32_t tick = 700; tick < run_end; ++tick ) {
-				demos::demo_usercmd_t command = demo.m_commands.back( );
-				demos::demo_moment_t  moment  = demo.m_moments.back( );
-				command.m_tick                = tick;
-				moment.m_tick                 = tick;
-				moment.m_position.m_x         = static_cast< float >( tick - 600 );
-				demo.m_commands.push_back( command );
-				demo.m_moments.push_back( moment );
-			}
-
-			for( std::int32_t tick = 600; tick < run_end; ++tick )
-				demo.m_runner_moments.push_back( { tick, runner_place( tick ), { }, false } );
-
-			demo.m_on_ground.assign( static_cast< std::size_t >( run_end ), true );
-			demo.m_acts  = { first_up - 6, second_up - 6, taken_down - 6 };
-			demo.m_gates = { touch.m_gates[ 0 ], touch.m_gates[ 1 ],
-			                 portal( "one", 1, taken_down, -1, taken_to ) };
-			find_uses( demo, { touch }, stands_in_run( ) );
-
-			if( !keeps )
-				return demo;
-
-			tie_t tie   = tie_at( touch.m_kind, taken_down - 1, touch.m_made );
-			tie.m_touch = touch;
-			demo.m_ties = { tie };
-
-			return demo;
-		}
-
-		// ---- and its game --------------------------------------------------------------
-
-		// our server's tick with the partner on time at one of its run.
-		constexpr std::int32_t on_run( std::int32_t tick ) {
-			return tick + 400;
-		}
-
-		constexpr std::int32_t light_bridge{ 12 };
-
-		struct try_rig_t : hold_rig_t {
-			std::int32_t m_now{ 999 };  // the last tick played
-			std::int32_t m_ends{ };
-			std::int32_t m_turns{ };  // how often it set off for the runner
-			bool         m_shoots{ true };
-			bool         m_failed{ };
-			std::int32_t m_was_at{ 600 };
-			double       m_blocks_from{ -1.0 };  // a light bridge is in its way for three ticks of its track from there
-			bool         m_flies{ };             // the game has it in the air
-			float        m_falls{ };             // how deep it falls
-
-			explicit try_rig_t( bool keeps, thing_kind_t kind = thing_kind_t::portals )
-			    : try_rig_t( try_run( touch_of( kind ), keeps ) ) {
-			}
-
-			explicit try_rig_t( replay_demo_t demo ) : hold_rig_t( std::move( demo ), true, true ) {
-				portal_world( *this, { 0.0f, 9000.0f, 0.0f }, { 1000.0f, 9000.0f, 0.0f }, true );
-				m_entities[ 22 ].m_placed = false;
-				m_entities[ 23 ].m_placed = false;
-				set( 1, "m_hAttachedObject", -1 );
-				set( 2, "m_hAttachedObject", -1 );
-				at( before_it );
-				m_replay.set_recovers( true );
-				m_replay.start( 1000 );
-			}
-
-			way_phase_t phase( ) const {
-				return m_replay.way_back( ).m_phase;
-			}
-
-			std::int32_t went( ) const {
-				return static_cast< std::int32_t >( m_replay.way_counts( ).m_for_player );
-			}
-
-			// the runner stands there.
-			void at( const vector_t& place ) {
-				m_runner.m_position = place;
-				m_runner.m_grounded = true;
-			}
-
-			void put_portal( std::int32_t index, const vector_t& place ) {
-				m_entities[ static_cast< std::size_t >( index ) ].m_placed   = true;
-				m_entities[ static_cast< std::size_t >( index ) ].m_position = place;
-			}
-
-			// what its shots make, each time its track comes to them. put past them it doesn't shoot.
-			void shoot( ) {
-				const std::int32_t is_at = static_cast< std::int32_t >( m_replay.track( ) );
-
-				const bool plays   = m_shoots && is_at <= m_was_at + 2;
-				const auto came_to = [ & ]( std::int32_t tick ) { return plays && m_was_at < tick && is_at >= tick; };
-
-				if( came_to( first_up ) )
-					put_portal( 22, entry_at );
-
-				if( came_to( second_up ) )
-					put_portal( 23, exit_at );
-
-				if( came_to( taken_down ) )
-					put_portal( 22, taken_to );
-
-				m_was_at = is_at;
-			}
-
-			void tick( ) {
-				++m_now;
-
-				player_state_t player{ };
-				player.m_position = m_now == 1000 ? vector_t{ } : m_moved_to;
-				player.m_grounded = !m_flies;
-				player.m_known    = true;
-				m_replay.set_watched( m_runner );
-
-				if( m_replay.fell( ) != body_reason_t::none && phase( ) == way_phase_t::none )
-					player.m_position.m_z -= m_falls;
-
-				const double beyond = m_replay.track( ) - m_blocks_from;
-				m_in_way            = m_blocks_from >= 0.0 && beyond >= 0.0 && beyond <= 2.0 ? light_bridge : -1;
-
-				const follow_t did = m_replay.follow( m_now, player );
-				m_ends += did == follow_t::ended ? 1 : 0;
-				m_failed = m_failed || did == follow_t::failed;
-				shoot( );
-			}
-
-			void play( std::int32_t ticks ) {
-				for( std::int32_t count = 0; count < ticks; ++count )
-					tick( );
-			}
-
-			void play_until( std::int32_t server_tick ) {
-				play( server_tick - m_now );
-			}
-
-			// ticks until it is in a phase; -1 when it isn't within a number of them.
-			std::int32_t play_to( way_phase_t wanted, std::int32_t most ) {
-				for( std::int32_t count = 1; count <= most; ++count ) {
-					tick( );
-
-					if( phase( ) == wanted )
-						return count;
-				}
-
-				return -1;
-			}
-
-			// the runner through the pair, as fast as in the run.
-			void go_through( ) {
-				m_runner.m_grounded = false;
-				m_runner.m_position = entry_at;
-				tick( );
-				m_runner.m_position = exit_at;
-				tick( );
-			}
-
-			// and short of where the run landed: back to where they were.
-			void miss( ) {
-				go_through( );
-				at( before_it );
-			}
-
-			void make_it( ) {
-				go_through( );
-				m_runner.m_position = { 1200.0f, 800.0f, 50.0f };
-				play( 10 );
-				at( behind_it );
-			}
-		};
 
 		bool expect( bool passed, const char* what ) {
 			if( !passed )
@@ -1249,6 +1014,89 @@ namespace p2sr::tests {
 			       expect_number( went_for( touch, other ), 1, "for a cube that is gone it went back" );
 		}
 
+		// the partner's press at 660 drops the cube that the runner takes at 700.
+		replay_demo_t dropping_run( ) {
+			replay_demo_t     demo = try_run( touch_of( thing_kind_t::portals ), false );
+			partner_outcome_t press{ };
+			press.m_tick   = second_up;
+			press.m_kind   = outcome_kind_t::press;
+			press.m_entity = 18;
+			demo.m_outcomes.push_back( press );
+
+			recorded_partner::partner_fall_t fall{ };
+			fall.m_entity = 33;
+			fall.m_path.resize( 1 );
+			fall.m_path[ 0 ].m_tick = second_up + 10;
+			demo.m_falls.push_back( fall );
+
+			// as the runner's own demo has it.
+			demos::carried_t carried{ };
+			carried.m_entity  = 33;
+			carried.m_picked  = trip_tick;
+			carried.m_dropped = -1;
+			recorded_partner::taken_from( { carried }, demo.m_taken );
+
+			return demo;
+		}
+
+		std::vector< touch_t > given_in( const replay_demo_t& demo ) {
+			std::vector< touch_t > touches;
+			recorded_partner::add_given( demo, touches );
+
+			return touches;
+		}
+
+		// what came out of a dropper after its press, and not what lay there or came after a press of the runner's.
+		bool test_given( ) {
+			const replay_demo_t          run   = dropping_run( );
+			const std::vector< touch_t > given = given_in( run );
+
+			replay_demo_t lay         = run;
+			lay.m_falls[ 0 ].m_lay    = true;
+			replay_demo_t         own = run;
+			demos::press_change_t change{ };
+			change.m_tick   = second_up + 5;
+			change.m_entity = 19;
+			change.m_down   = true;
+			own.m_presses.push_back( change );
+
+			return expect_number( static_cast< std::int32_t >( given.size( ) ), 1, "cubes its press gave" ) &&
+			       expect( given[ 0 ].m_given && given[ 0 ].m_made == second_up && given[ 0 ].m_first == trip_tick,
+			               "the cube it gave isn't the run's" ) &&
+			       expect( given_in( lay ).empty( ), "it gave a cube that lay there" ) &&
+			       expect( given_in( own ).empty( ), "it gave a cube that the runner's own press dropped" );
+		}
+
+		// how often it goes back for one who took the cube and stands before it again, with the cube there or gone.
+		std::int32_t went_for_given( bool gone ) {
+			replay_demo_t demo = dropping_run( );
+			find_uses( demo, given_in( demo ), stands_in_run( ) );
+			demo.m_outcomes.clear( );
+
+			try_rig_t rig( demo );
+			rig.play_until( on_run( 720 ) );
+			rig.m_entities[ 34 ].m_class = "prop_weighted_cube";
+			rig.set( 2, "m_hAttachedObject", 34 );
+			rig.play( 20 );
+			rig.at( behind_it );
+			rig.play( 20 );
+			rig.set( 2, "m_hAttachedObject", -1 );
+
+			if( gone )
+				rig.m_entities[ 34 ].m_class = nullptr;
+
+			rig.play( 5 );
+			rig.at( before_it );
+			rig.play_until( on_run( 1190 ) );
+
+			return rig.went( );
+		}
+
+		bool test_given_gone( ) {
+			return expect_number( went_for_given( false ), 0, "for a cube that they put down it went back" ) &&
+			       expect_number( went_for_given( true ), 1, "for a cube that is no more it went back" );
+		}
+
 		bool test_body_there( ) {
 			touch_t gone = touch_of( thing_kind_t::body );
 			gone.m_place = { 100.0f, 0.0f, 0.0f };
@@ -1415,6 +1263,8 @@ namespace p2sr::tests {
 		    { "partner player uses comes back", test_comes_back },
 		    { "partner player uses gate", test_gate_there },
 		    { "partner player uses object", test_object_there },
+		    { "partner player uses given", test_given },
+		    { "partner player uses given gone", test_given_gone },
 		    { "partner player uses body", test_body_there },
 		    { "partner player uses pair", test_pair_there },
 		    { "partner player uses kept pair", test_kept_pair_gone },

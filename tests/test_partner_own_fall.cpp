@@ -212,7 +212,7 @@ namespace p2sr::tests {
 			fall_rig_t rig;
 			rig.m_blocks = false;
 			rig.play( 1000, released_on );
-			const bool falls   = rig.m_replay.let_fall( released_on );
+			const bool falls       = rig.m_replay.let_fall( released_on );
 			rig.m_loose.m_position = { 60.0f, 0.0f, 0.0f };
 			const std::int32_t up  = rig.play_to( way_phase_t::fades_out, released_on + 1, 1400 );
 			rig.play( up + 1, 1400 );
@@ -499,8 +499,19 @@ namespace p2sr::tests {
 			portal.m_items.push_back( item_at( body_item_kind_t::trip, 650, 650 ) );
 			fall_rig_t grazes( portal );
 
+			// the packets show its jump two ticks late.
+			replay_demo_t late = jump_run( );
+
+			for( demos::demo_moment_t& moment : late.m_moments ) {
+				if( moment.m_tick == 649 || moment.m_tick == 650 )
+					moment.m_position.m_z += 4.0f * static_cast< float >( moment.m_tick - 648 );
+			}
+
+			fall_rig_t jumped( late );
+
 			return expect_tick( first_target( plain ), 650, "from its jump it goes back to" ) &&
 			       expect_tick( first_target( grazes ), 648, "from a jump out of a portal it goes back to" ) &&
+			       expect_tick( first_target( jumped ), 648, "from a jump that shows late it goes back to" ) &&
 			       expect_tick( first_target( rides ), 640, "from a funnel it goes back to" ) &&
 			       expect( left.m_replay.way_back( ).m_target < 631, "it goes back onto a lift that left" );
 		}
@@ -533,7 +544,8 @@ namespace p2sr::tests {
 
 			has.set( 1, "m_hAttachedObject", 33 );
 
-			return expect_tick( first_target( lost ), 640, "without its cube it goes back to" ) &&
+			// it waits for another a little before it took that one.
+			return expect_tick( first_target( lost ), 633, "without its cube it goes back to" ) &&
 			       expect_tick( first_target( has ), 650, "with its cube it goes back to" ) &&
 			       expect( has.lines_with( "ForceDropPhysObjects" ) == 0, "it lets go of what its run holds" );
 		}

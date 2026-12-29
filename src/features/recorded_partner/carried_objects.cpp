@@ -105,6 +105,20 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	void taken_from( const std::vector< demos::carried_t >& carried, std::vector< demos::taken_t >& taken ) {
+		taken.clear( );
+
+		for( const demos::carried_t& one : carried ) {
+			demos::taken_t made{ };
+			made.m_entity  = one.m_entity;
+			made.m_tick    = one.m_picked;
+			made.m_dropped = one.m_dropped;
+			copy_text( made.m_class, sizeof( made.m_class ), one.m_class );
+			copy_text( made.m_name, sizeof( made.m_name ), one.m_name );
+			taken.push_back( made );
+		}
+	}
+
 	void guess_held_path( const std::vector< demos::demo_moment_t >& moments, demos::carried_t& carried ) {
 		if( !carried.m_path.empty( ) )
 			return;

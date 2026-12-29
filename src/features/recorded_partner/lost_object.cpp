@@ -126,6 +126,7 @@ namespace p2sr::recorded_partner {
 		const std::int32_t own   = handle_of( m_slot + 1, field );
 		const std::int32_t taken = handle_of( 2 - m_slot, field );
 		server_entity_t    found{ };
+		const std::int32_t newest = m_recovery.m_runners[ 0 ];
 
 		for( std::int32_t& index : m_recovery.m_runners ) {
 			const bool there = index >= 0 && read_entity( m_sources, index, found ) && carriable( found.m_class );
@@ -133,6 +134,12 @@ namespace p2sr::recorded_partner {
 			if( !there || index == own )
 				index = -1;
 		}
+
+		// what they had last is no more, or they have another.
+		if( taken >= 0 )
+			m_recovery.m_next.m_gone = -1;
+		else if( newest >= 0 && newest != own && m_recovery.m_runners[ 0 ] < 0 )
+			lost_given( m_demo, m_recovery.m_next );
 
 		if( taken < 0 || runner_had( taken ) )
 			return;

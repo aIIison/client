@@ -175,9 +175,8 @@ namespace p2sr::recorded_partner {
 		bool hold( std::int32_t slot, std::int32_t into, std::int32_t ticks );
 
 		// player slot's run misses once, at into ticks into it, lies where it landed for lie_ticks and stands at back; then
-		// it goes on from there, or from again (-1: not), as one who returns to an earlier button. set before or after
-		// drive( ), for its demo, and only on its run's own clock (not adapt( )), or for one that may go back (recover( )):
-		// that one gets up by itself, and back is -1.
+		// it goes on from there, or from again (-1: not), as one who returns to an earlier button. for its demo, on its
+		// run's own clock (not adapt( )); one that may go back (recover( )) gets up by itself, and back is -1.
 		bool miss( std::int32_t slot, std::int32_t into, std::int32_t back = -1, std::int32_t again = -1 );
 
 		// the driven players' two portal buttons exchanged: each

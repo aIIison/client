@@ -235,6 +235,11 @@ namespace p2sr::recorded_partner {
 		const std::int32_t tick = run_tick( server_tick );
 		const std::int32_t ran  = std::max( server_tick - m_track_tick, 1 );
 
+		// one who plays a recorded run may stand in the air too: it waits there for the floor it is to land on.
+		player_state_t runner = m_watched;
+		runner.m_grounded |= m_runner_before_known &&
+		                     apart( m_runner_before, runner.m_position ) < standing_speed / ticks_per_second;
+
 		for( std::size_t index = 0; index < m_demo.m_ties.size( ); ++index ) {
 			const tie_t&       tie   = m_demo.m_ties[ index ];
 			tie_state_t&       state = m_tie_states[ index ];
@@ -264,7 +269,7 @@ namespace p2sr::recorded_partner {
 
 			// where are they on it, and do they touch the thing?
 			const bool touching = made && touches( tie.m_touch, state.m_touching, ran );
-			follow_tie( m_demo, tie, m_watched, touching, state );
+			follow_tie( m_demo, tie, runner, touching, state );
 			state.m_again = recovers( ) && uses_again( m_demo, m_recovery.m_next, tie, state, m_watched );
 
 			if( touched || ( !state.m_touched && !state.m_over ) )
@@ -313,6 +318,10 @@ namespace p2sr::recorded_partner {
 			return handle_of( runner, touch_field( touch.m_kind ) ) == m_slot + 1;
 
 		case thing_kind_t::object:
+			// out of a dropper it is one the partner never had.
+			if( touch.m_given )
+				return handle_of( runner, touch_field( touch.m_kind ) ) >= 0;
+
 			return holds( 1 - m_slot, our_object( touch.m_entity ) );
 		}
 

@@ -569,6 +569,39 @@ namespace p2sr::tests {
 			return stood && skipped && stays;
 		}
 
+		// they are where the run's runner landed without the pair: one who stands there in the air is there (Rat Maze), one
+		// who flies by isn't.
+		bool test_clock_tie_stands_in_air( ) {
+			tie_t tie               = tie_at( thing_kind_t::portals, 650, 610 );
+			tie.m_landing           = 640;
+			replay_demo_t      demo = tied_run( { tie } );
+			constexpr vector_t landing{ 2000.0f, 0.0f, 0.0f };
+
+			for( std::int32_t tick = 600; tick < 700; ++tick )
+				demo.m_runner_moments.push_back( { tick, tick < tie.m_landing ? vector_t{ } : landing, { }, false } );
+
+			hold_rig_t rig( demo );
+			portal_world( rig, { }, { }, true );
+			rig.m_runner.m_known    = true;
+			rig.m_runner.m_position = { 4000.0f, 0.0f, 0.0f };
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1080 );
+
+			for( std::int32_t tick = 1081; tick <= 1090; ++tick ) {
+				rig.m_runner.m_position = { landing.m_x, static_cast< float >( tick - 1081 ) * 5.0f, 50.0f };
+				rig.follow( tick, tick );
+			}
+
+			const bool stood = rig.m_replay.track( ) == 650.0 && rig.m_replay.stand( ) == body_reason_t::keep;
+			rig.follow( 1091, 1100 );
+			const bool goes_on = rig.m_replay.track( ) > 650.0;
+
+			if( !( stood && goes_on ) )
+				std::printf( "    clock tie stands in the air: stood %d goes on %d\n", stood, goes_on );
+
+			return stood && goes_on;
+		}
+
 		// what it hands over: the run's flight of the object isn't played before
 		// the runner has it, nor out of their hands after. what it threw to them flies as in the run.
 		bool test_clock_tie_hands_over( ) {
@@ -655,6 +688,7 @@ namespace p2sr::tests {
 		    { "partner clock tie portals beside", test_clock_tie_portals_beside },
 		    { "partner clock tie keep", test_clock_tie_keep },
 		    { "partner clock tie loitering", test_clock_tie_loitering },
+		    { "partner clock tie stands in the air", test_clock_tie_stands_in_air },
 		    { "partner clock tie hands over", test_clock_tie_hands_over },
 		    { "partner clock gate wait", test_clock_gate_wait },
 		};

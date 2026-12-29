@@ -158,7 +158,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool TestDrive::miss( std::int32_t slot, std::int32_t into, std::int32_t back, std::int32_t again ) {
-		const bool driven = m_installed && ( slot == 0 || slot == 1 );
+		const bool driven    = m_installed && ( slot == 0 || slot == 1 );
 		const bool by_itself = driven && back < 0 && m_drives[ slot ].m_replay.may_go_back( );
 
 		if( !driven || into < 0 || ( back < 0 && !by_itself ) || back > into || again > back ) {
