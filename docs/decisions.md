@@ -26,13 +26,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ### 2026-12-29 · maintainer · Players can link their boards account; submitting runs waits for the verifiers
 **Decision:** the client links the player's account on the boards, as easily as it can and without copying a key by hand,
-and everything around submitting runs is built and in the client. It doesn't submit any run yet: that starts once the
-boards' verifiers approve the client.
+and everything around submitting runs is built and in the client. Until the boards' verifiers approve the client, it
+submits no run under any circumstances.
 **Means:** Settings, Demos & boards has "Submitting runs". Linking takes SourceAutoRecord's key with one press, or the
 file the boards' Download button saves, or a copied key. The row for submitting shows, stays off and says what it waits
-for. `submitting_approved` (`src/features/board_submit/submit_rules.h`) is the one switch, and while it is off nothing is
-sent or queued, whatever a settings file says. Coop runs stay out, because no public source says how the boards pair the
-two players' halves. [board_submit.md](board_submit.md), [#937](https://github.com/aIIison/client/issues/937).
+for. `submitting_approved` (`src/features/board_submit/submit_rules.h`) is the one switch, and while it is off nothing
+is sent or queued, whatever a settings file says; the code that sends has a lock of its own. Coop runs stay out, because
+no public source says how the boards pair the two players' halves. [board_submit.md](board_submit.md),
+[#937](https://github.com/aIIison/client/issues/937).
 
 ### 2026-12-29 · maintainer · A start that fails says why on the screen, on Linux too
 **Decision:** a player who starts the client from the desktop sees why the game can't start, on both systems.
