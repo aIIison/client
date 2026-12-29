@@ -81,7 +81,7 @@ function Get-PartLog([string]$Part, [string]$Script, [hashtable]$Words = @{}, [i
     # the saved values at the menu, before anything loads, and once more at the end.
     $text = [IO.File]::ReadAllText((Join-Path $PSScriptRoot $Script))
     foreach ($word in $Words.Keys) { $text = $text -creplace "\b$word\b", $Words[$word] }
-    $text = $text -creplace '(?m)^p2sr_wait_seconds 60\r?$', "p2sr_wait_seconds 60`necho MARK saved before`np2sr_coop_lobby saved"
+    $text = [regex]::new('(?m)^p2sr_wait_seconds \d+\r?$').Replace($text, "`$0`necho MARK saved before`np2sr_coop_lobby saved", 1)
     $text = $text -creplace '(?m)^p2sr_pass\r?$', "echo MARK saved after`np2sr_coop_lobby saved`np2sr_status`np2sr_pass"
     $path = Join-Path $folder "$Part.cfg"
     [IO.File]::WriteAllText($path, $text, [Text.Encoding]::ASCII)
@@ -186,7 +186,7 @@ function Test-Skip {
 function Test-Course {
     $lines = @(Get-PartLog 'course' 'amc_session_course.cfg' -Minutes 25)
     $course = 'doors', 'race_2', 'laser_2', 'rat_maze', 'laser_crusher', 'teambts' | ForEach-Object { "mp_coop_$_" }
-    Test-Levels 'course' $lines (@('mp_coop_start 0', 'mp_coop_lobby_3 1') + @($course | ForEach-Object { "$_ 0" }))
+    Test-Levels 'course' $lines (@('mp_coop_start 0', 'mp_coop_lobby_3 1') + @($course | ForEach-Object { "$_ 0" }) + 'mp_coop_lobby_3 2')
     Test-Ends 'course' $lines (@('mp_coop_start', 'mp_coop_lobby_3') + $course)
     $cleared = @($lines | Where-Object { $_ -eq '[p2sr] partner_session: glados_spoken_flags2 cleared' })
     Test-Reading 'course: the reveals are unsaid once' ($cleared.Count -eq 1) "$($cleared.Count) times"
@@ -195,8 +195,7 @@ function Test-Course {
     # the last exit blows both robots up.
     $died = @($lines | Where-Object { $_ -match "its robot died after the level's end$" })
     Test-Reading "course: the last exit got the partner's robot too" ($died.Count -eq 1) "$($died.Count) times"
-    $over = @($lines | Where-Object { $_ -eq '[p2sr] partner_session: the full run is over' })
-    Test-Reading 'course: the session ended with the course' ($over.Count -eq 1) "$($over.Count) times"
+    Test-Plays 'course' $lines 'MARK ended' 'mp_coop_lobby_3' 2
     Test-Practice 'course' $lines
 }
 
