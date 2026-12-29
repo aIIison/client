@@ -37,7 +37,7 @@ namespace p2sr::os {
 
 	// appends to the file at a UTF-8 path, creating it. append-only and
 	// shared, so the boot step's and the core's lines in the same log never
-	// overwrite each other. false when it can't be opened.
+	// overwrite each other. false when it can't be opened. a log written while the game runs is a LogFile.
 	bool append_file( const std::string& path, const char* data, std::size_t size );
 
 	// an environment variable of this process as the OS has it (on Windows

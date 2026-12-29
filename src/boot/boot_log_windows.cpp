@@ -3,6 +3,7 @@
 #include "dll_notification_windows.h"
 #include "os.h"
 #include "text_windows.h"
+#include "log_file.h"
 #include "user_data.h"
 
 #include <Windows.h>
@@ -12,6 +13,7 @@
 
 namespace p2sr::boot {
 	namespace {
+		os::LogFile g_log;
 		std::string g_log_path;
 
 		// runs under the loader lock: only kernel32 calls that never load a module.
@@ -40,7 +42,7 @@ namespace p2sr::boot {
 		MoveFileExW( current.c_str( ), previous.c_str( ), MOVEFILE_REPLACE_EXISTING );
 
 		const std::string path = os::to_utf8( current );
-		if( os::append_file( path, nullptr, 0 ) )
+		if( g_log.open( path ) )
 			g_log_path = path;
 	}
 
@@ -57,8 +59,7 @@ namespace p2sr::boot {
 
 		os::debug_print( line );
 
-		if( !g_log_path.empty( ) )
-			os::append_file( g_log_path, line, length );
+		g_log.write( line, length );
 	}
 
 	void log_module_loads( ) {

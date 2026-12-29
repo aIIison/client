@@ -1,5 +1,6 @@
 #include "boot_log.h"
 
+#include "log_file.h"
 #include "user_data.h"
 
 #include <sys/stat.h>
@@ -9,6 +10,7 @@
 
 namespace p2sr::boot {
 	namespace {
+		os::LogFile g_log;
 		std::string g_log_path;
 	}
 
@@ -28,7 +30,7 @@ namespace p2sr::boot {
 		const std::string previous = logs + "/p2sr.previous.log";
 		std::rename( current.c_str( ), previous.c_str( ) );
 
-		if( os::append_file( current, nullptr, 0 ) )
+		if( g_log.open( current ) )
 			g_log_path = current;
 	}
 
@@ -46,7 +48,7 @@ namespace p2sr::boot {
 		const std::size_t length = os::format_log_line( line, sizeof( line ), format, arguments );
 		va_end( arguments );
 
-		os::append_file( g_log_path, line, length );
+		g_log.write( line, length );
 	}
 
 	// the boot step replaces itself with the game (exec), so there is no process left to

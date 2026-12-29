@@ -130,6 +130,16 @@ function Get-CoverProcesses {
     @(Get-BuildProcesses | Where-Object { (& readlink "/proc/$_/exe") -like '*/p2sr' })
 }
 
+# every line the games logged, in the order of their times. each start moves the log of the game before it to
+# p2sr.previous.log, so the first game's is gone by the third start.
+$logged = New-Object 'Collections.Generic.SortedSet[string]' ([StringComparer]::Ordinal)
+function Read-Logs {
+    foreach ($name in 'p2sr.previous.log', 'p2sr.log') {
+        Get-Content -LiteralPath (Join-Path $logs $name) -ErrorAction SilentlyContinue |
+            ForEach-Object { [void]$logged.Add($_) }
+    }
+}
+
 if ((Get-BuildProcesses).Count) { Write-Host "a p2sr.exe of $Build runs already"; exit 2 }
 
 $job = 'game-restart-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -166,13 +176,10 @@ try {
 
     # starts 1 and 2: note each restart line until the result, or both games are gone.
     while ((Get-Date) -lt $deadline) {
-        foreach ($name in 'p2sr.previous.log', 'p2sr.log') {
-            $path = Join-Path $logs $name
-            if (-not (Test-Path -LiteralPath $path)) { continue }
-            $text = Get-Content -LiteralPath $path -Raw -ErrorAction SilentlyContinue
-            foreach ($mark in $marks) {
-                if (-not $seen.ContainsKey($mark) -and $text -match $mark) { $seen[$mark] = Get-Date }
-            }
+        Read-Logs
+        $text = $logged -join "`n"
+        foreach ($mark in $marks) {
+            if (-not $seen.ContainsKey($mark) -and $text -match $mark) { $seen[$mark] = Get-Date }
         }
 
         # on Linux the cover is a process: there while it shows, gone right after the boot screen has closed it (a busy
@@ -305,13 +312,14 @@ if (-not (Test-Path -LiteralPath $markFile)) {
 foreach ($line in $marks) {
     if (-not $seen.ContainsKey($line)) { Write-Host "FAIL: no '$line' in p2sr.log"; $failures++ }
 }
+Read-Logs
 
-# in the log of every start a restart made: the cover showed, and the boot screen's bar went on where the cover had moved
+# for every start a restart made: the cover showed, and the boot screen's bar went on where the cover had moved
 # it to. the saved picture has it at 8 %, and without a cover it begins below 2.
 $restarted = if ($BackToRuns) { 'p2sr.previous.log', 'p2sr.log' } else { , 'p2sr.previous.log' }
 foreach ($name in $restarted) {
     $text = Get-Content -LiteralPath (Join-Path $logs $name) -Raw -ErrorAction SilentlyContinue
-    $missing = @($coverLines | Where-Object { $text -notmatch $_ })
+    $missing = @($coverLines | Where-Object { @($logged -match $_).Count -lt $restarted.Count })
     $bar = if ($text -match 'bar boot #0: \+\S+ (\d+)\.') { [int]$matches[1] } else { 0 }
     if ($film) {
         # the film's own line about each start.
@@ -359,11 +367,7 @@ foreach ($name in 'feature_auto_restart', 'feature_pb_ghost') {
 
 # every game that ended stopped the client to the end: one that crashed there has no such line.
 $ended = if ($BackToRuns) { 2 } else { 3 }
-$stopped = @(
-    'p2sr.previous.log', 'p2sr.log' | ForEach-Object { Join-Path $logs $_ } |
-        Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-Content -LiteralPath $_ } |
-        Where-Object { $_ -match 'client stopped: everything is saved' }
-).Count
+$stopped = @($logged -match 'client stopped: everything is saved').Count
 if ($stopped -ge $ended) {
     Write-Host "ok: the client stopped to the end in $stopped games"
 } else {
@@ -374,9 +378,7 @@ if ($stopped -ge $ended) {
 # going on, about 0.3 s. it took 6 s and more while closing the loaded pages was slow.
 if ($onWindows) {
     $swap = @(
-        'p2sr.previous.log', 'p2sr.log' | ForEach-Object { Join-Path $logs $_ } |
-            Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-Content -LiteralPath $_ } |
-            Where-Object { $_ -match 'the game exited with|restart: back from a restart' } | Select-Object -First 2 |
+        $logged -match 'the game exited with|restart: back from a restart' | Select-Object -First 2 |
             ForEach-Object { [TimeSpan]::Parse(($_ -split ' ')[0], [Globalization.CultureInfo]::InvariantCulture) }
     )
     $gap = if ($swap.Count -eq 2) { ($swap[1] - $swap[0]).TotalSeconds } else { -1 }
@@ -394,16 +396,8 @@ $withTime = if ($seen.Count -eq $marks.Count) { ($seen[$marks[3]] - $seen[$marks
 Write-Host ('restart with instant savestates: {0:0.0} s from the click to the map' -f $withTime)
 
 # the restart's stages, from the logs' own times.
-foreach ($name in 'p2sr.previous.log', 'p2sr.log') {
-    $path = Join-Path $logs $name
-    if (Test-Path -LiteralPath $path) {
-        Get-Content -LiteralPath $path |
-            Where-Object {
-                $_ -match '\[p2sr\] (restart: |p2sr\.exe .* starting|starting the game|the game exited|boot: the boot screen showed|load \d+ )'
-            } |
-            ForEach-Object { Write-Host "  $name $_" }
-    }
-}
+$stages = '\[p2sr\] (restart: |p2sr\.exe .* starting|starting the game|the game exited|boot: the boot screen showed|load \d+ )'
+$logged -match $stages | ForEach-Object { Write-Host "  $_" }
 
 if ($KeepData) {
     Write-Host "user data kept in $data"

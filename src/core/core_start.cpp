@@ -5,6 +5,7 @@
 #include "clock.h"
 #include "loading/instant_launch.h"
 #include "loading/resume.h"
+#include "log_file.h"
 #include "match_lobby.h"
 #include "os.h"
 #include "test_mode.h"
@@ -25,6 +26,9 @@ namespace p2sr {
 			static std::string folder;
 			return folder;
 		}
+
+		// the boot log, once the folder is known.
+		os::LogFile g_log;
 
 		// -- what a restart or the boot step chose for this start --
 
@@ -53,14 +57,14 @@ namespace p2sr {
 
 		// -p2sr_test <script>: its result goes to <user data>/logs/test.log, which scripts/game_test.ps1 reads, and to
 		// the early log.
-		std::string g_test_log;
+		os::LogFile g_test_log;
 		TestMode    g_test_mode;
 
 		void test_log( const char* line ) {
 			early_log( "%s", line );
 
 			const std::string text = std::string( line ) + "\n";
-			os::append_file( g_test_log, text.data( ), text.size( ) );
+			g_test_log.write( text.data( ), text.size( ) );
 		}
 
 		bool run_command( const char* command ) {
@@ -77,10 +81,11 @@ namespace p2sr {
 
 		// a scripted in-game check, run from the frame event. the client's start-up made the logs folder.
 		void start_test( const std::string& user_data, const std::string& script ) {
-			g_test_log = user_data + "/logs/test.log";
+			const std::string log = user_data + "/logs/test.log";
 
 			std::error_code error;
-			std::filesystem::remove( std::filesystem::u8path( g_test_log ), error );
+			std::filesystem::remove( std::filesystem::u8path( log ), error );
+			g_test_log.open( log );
 
 			g_test_mode.set_state_source( &test_state );
 			g_test_mode.install( g_client.events( ), script.c_str( ), &test_log, &run_command );
@@ -107,16 +112,14 @@ namespace p2sr {
 		va_end( arguments );
 
 		os::debug_print( line );
-
-		// the boot log, once the folder is known.
-		const std::string& folder = user_data_in_use( );
-
-		if( !folder.empty( ) )
-			os::append_file( folder + "/logs/p2sr.log", line, length );
+		g_log.write( line, length );
 	}
 
 	void use_user_data( const boot::launch_options_t& options ) {
 		user_data_in_use( ) = os::user_data_folder( options.m_data );
+
+		if( !user_data_in_use( ).empty( ) )
+			g_log.open( user_data_in_use( ) + "/logs/p2sr.log" );
 	}
 
 	bool start_core( const boot::launch_options_t& options ) {
