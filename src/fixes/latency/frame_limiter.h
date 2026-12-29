@@ -87,10 +87,9 @@ namespace p2sr {
 	// earlier frame already simulated. never below 0.
 	float host_frame_time( float accumulated, float carried ) noexcept;
 
-	// frame_limiter: fps_max on a fixed schedule, waited for precisely (docs/re/latency.md, "What the
-	// client does instead"). each frame is due one interval after the last one was due, not after it started, so the
-	// real rate is fps_max instead of about 2% below it. game time stays exactly real time. low_latency's pacing is in the
-	// same wait.
+	// frame_limiter (docs/re/latency.md, "What the client does instead"): each frame is due one interval after the last
+	// one was due, not after it started, so the real rate is fps_max instead of about 2% below it. game time stays real
+	// time. low_latency's pacing is in the same wait.
 	class FrameLimiter : public Feature< FrameLimiter > {
 	public:
 		FrameLimiter( );
