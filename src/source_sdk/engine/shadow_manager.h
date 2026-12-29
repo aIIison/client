@@ -3,6 +3,7 @@
 #include "function.h"
 #include "game_modules.h"
 #include "interface.h"
+#include "linux_build.h"
 #include "engine/material_buckets.h"
 #include "tier1/utl_containers.h"
 #include "virtual.h"
@@ -62,6 +63,12 @@ namespace p2sr::sdk {
 		    nullptr,
 		    "80 BB B8 41 01 00 00 75 55 0F B7 93 9C 41 01 00 66 83 FA FF 74 48 8D 76 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?",
 		};
+
+		// a CUtlLinkedList's RemoveAll, for each of a bucket's two lists: they differ in the size of a node.
+		static inline Method< void( CUtlLinkedList* elements ) > RemoveAllElements{
+		    os::linux_build ? first_clear_copy.mark( 1 ) : ClearAllFlashlightMaterialBuckets.mark( 1 ) };
+		static inline Method< void( CUtlLinkedList* sort_ids ) > RemoveAllSortIDs{
+		    os::linux_build ? first_clear_copy.mark( 2 ) : ClearAllFlashlightMaterialBuckets.mark( 2 ) };
 
 		// where each copy ends.
 		static Address end_of_first( Address copy ) noexcept {

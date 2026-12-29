@@ -1,6 +1,7 @@
 #pragma once
 
 #include "address.h"
+#include "client/split_screen.h"
 #include "feature.h"
 #include "hook.h"
 #include "linux_build.h"
@@ -20,36 +21,21 @@ namespace p2sr {
 		viewmodel_fov,  // cl_viewmodelfov, the portal gun's
 	};
 
-	// one of those writes, as the client's code has it.
-	struct cvar_write_t {
-		const char* m_name;
-
-		// where each copy of the update builds a ConVarRef for the cvar, on first use: 1 is the cvar's name, 2 the ref.
-		// other cvars' refs match too, so the name has to be right.
-		const char* m_cvar_ref;
-
-		// the SetValue( float ) through that ref: 1 is the ref, 2 the call.
-		const char* m_write;
-
-		// how far into each copy all of it is.
-		std::size_t m_search_length;
-	};
-
 	// the write of one cvar in the client of this OS, or of the other one for the tests.
-	cvar_write_t held_write( held_cvar_t cvar, bool linux_client = os::linux_build ) noexcept;
+	const sdk::cvar_write_t& held_write( held_cvar_t cvar, bool linux_client = os::linux_build ) noexcept;
 
 	// what replaces the call of such a write. it is as long, and leaves the stack as the call would.
 	std::vector< std::uint8_t > skipped_call( bool linux_client = os::linux_build );
 
 	// the bytes of the call a CvarHold skips. false when skip isn't as long, or one of them is open.
-	bool cvar_write_patch( const cvar_write_t& write, const std::vector< std::uint8_t >& skip,
+	bool cvar_write_patch( const sdk::cvar_write_t& write, const std::vector< std::uint8_t >& skip,
 	                       std::vector< std::uint8_t >& original );
 
 	// the call to skip in one copy of the layout update, which starts at function: m_write, found exactly once in the
 	// copy's first m_search_length bytes, through the one ConVarRef built there with the name m_name. null when any of
 	// it doesn't hold. the copy and the name must lie in the module, [image_begin, image_end).
 	Address cvar_write_call( Address function, Address image_begin, Address image_end,
-	                         const cvar_write_t& write ) noexcept;
+	                         const sdk::cvar_write_t& write ) noexcept;
 
 	// skips one of those writes in each copy of the update (two on Windows, one on Linux).
 	class CvarHold {

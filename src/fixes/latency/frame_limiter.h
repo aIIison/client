@@ -182,9 +182,6 @@ namespace p2sr {
 		// what the last frame's tail left in the accumulator; read and cleared by the next host call.
 		float m_carried{ };
 
-		// tier0's clock; null without the wait.
-		double ( *m_float_time )( ){ };
-
 		// the wait. m_last_start: when the last frame ran; m_returned_at: when the check last said "not yet" after a
 		// wait, 0 if it didn't.
 		os::PreciseWait m_wait;

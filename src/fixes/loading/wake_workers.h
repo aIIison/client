@@ -11,12 +11,12 @@
 
 namespace p2sr {
 
-	// the game's functions for the event that a pool's threads sleep on, and for their queue's lock.
+	// the game's functions for the event that a pool's threads sleep on, and for their queue's lock; a test has its own.
 	struct worker_event_functions_t {
-		method_pointer_t< bool( sdk::CThreadEvent* event ) > m_set{ };
-		method_pointer_t< bool( sdk::CThreadEvent* event ) > m_reset{ };
-		method_pointer_t< void( sdk::CThreadMutex* mutex ) > m_lock{ };
-		method_pointer_t< void( sdk::CThreadMutex* mutex ) > m_unlock{ };
+		decltype( &sdk::CThreadEvent::Set )    m_set{ };
+		decltype( &sdk::CThreadEvent::Reset )  m_reset{ };
+		decltype( &sdk::CThreadMutex::Lock )   m_lock{ };
+		decltype( &sdk::CThreadMutex::Unlock ) m_unlock{ };
 
 		bool found( ) const noexcept {
 			return m_set && m_reset && m_lock && m_unlock;

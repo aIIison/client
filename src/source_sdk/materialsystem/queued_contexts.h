@@ -2,6 +2,7 @@
 
 #include "function.h"
 #include "game_modules.h"
+#include "global.h"
 #include "interface.h"
 #include "linux_build.h"
 #include "materialsystem/material_system.h"
@@ -13,20 +14,43 @@
 #include <cstdint>
 
 // how the material system records a frame in one context while a job replays the frame before it: what the frame-queue
-// ring (fixes/fps/queued_frames) works with (docs/re/fixes.md, "The layout").
+// ring (fixes/fps/queued_frames) works with (docs/re/fixes.md, "What EndFrame uses").
 namespace p2sr::sdk {
 
 	class CJob;
+	class CMaterialSystem;
+	class IThreadPool;
 
-	// the shader API, for the one question EndFrame asks it.
+	// the shader API, for what EndFrame asks and tells it. the names are ours.
 	class CShaderAPI final : public Interface {
 	public:
 		union {
-			// whether it lets the material system use threads. the name is ours.
+			// whether it lets the material system use threads.
 			Virtual< bool( ), 143 > threading_allowed;
+
+			// what MSVC's EndFrame puts around the calls of each frame.
+			Virtual< void( ), 211, windows_only > begin_frame_calls;
+			Virtual< void( ), 212, windows_only > end_frame_calls;
 		};
 	};
 	static_assert( sizeof( CShaderAPI ) == 1, "nothing may stand before a Virtual" );
+
+	inline constexpr Global< CShaderAPI* > g_pShaderAPI{
+	    material_system,
+	    "[? ? ? ?] 8B 11 8B 86 48",
+	    "8B 1D [? ? ? ?] 8B 03 8B B0",
+	};
+
+	// the queue that a render context's own calls go to.
+	class CMatCallQueue {
+	public:
+		// queues a call of a method of the shader API. GCC has it inside others.
+		static inline Method< void( CMatCallQueue* queue, CShaderAPI* shader_api, void* method ) > QueueCall{
+		    material_system,
+		    "D2 8B C8 [E8 ? ? ? ?] EB",
+		    nullptr,
+		};
+	};
 
 	// a render context that records a frame's calls for a job to replay.
 	class CMatQueuedRenderContext final : public Interface {
@@ -38,7 +62,7 @@ namespace p2sr::sdk {
 			Virtual< void( ), 221 > end_frame_hook;
 
 			// the queue its own calls go to, not GetCallQueue's external one. the name is ours.
-			Virtual< void*( ), 225 > own_call_queue;
+			Virtual< CMatCallQueue*( ), 225 > own_call_queue;
 		};
 
 		// its constructor. GCC has it inside IMaterialSystem::CreateRenderContext, which makes one there.
@@ -46,6 +70,30 @@ namespace p2sr::sdk {
 		    material_system,
 		    "56 57 8B F1 E8 ? ? ? ? 8D",
 		    nullptr,
+		};
+		static inline Method< void( void* context, CMaterialSystem* materials, void* hardware_context ) > Init{
+		    material_system,
+		    "55 8B EC 53 56 57 8B F9 E8",
+		    nullptr,
+		};
+		static inline Method< void( CMatQueuedRenderContext* context ) > Shutdown{
+		    material_system,
+		    "56 57 8B F1 33 FF 39 BE 38",
+		    "53 83 EC 08 8B 5C 24 10 8B 83 30",
+		};
+
+		// starts to record, with the state of the context that was recorded before it.
+		static inline Method< void( CMatQueuedRenderContext* context, CMatQueuedRenderContext* recorded ) > BeginQueue{
+		    material_system,
+		    "55 8B EC 56 57 8B 7D 08 8B F1 85 FF 75",
+		    "56 53 83 EC 04 8B 74 24 14 8B 5C 24 10 85 F6 74 6F",
+		};
+
+		// stops, and replays what was recorded on this thread when asked to.
+		static inline Method< void( CMatQueuedRenderContext* context, bool replay ) > EndQueue{
+		    material_system,
+		    "55 8B EC 53 33 DB 56 8B F1 38",
+		    "56 53 83 EC 04 80 7C",
 		};
 
 		// its call queue's. it is reserved when the context is made, and only its destructor lets it go.
@@ -78,6 +126,39 @@ namespace p2sr::sdk {
 		    "57 8B F9 FF 15 ? ? ? ? | 84 C0 75",
 		    "57 56 53 83 EC 10 | 8B 74 24 20 E8 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 40 38 3D ? ? ? ? 0F 85 ? ? ? ? 8B 86 74 2A 00 00",
 		};
+
+		// what a frame's job runs: the replay of that context.
+		static inline Method< void( CMaterialSystem* materials, CMatQueuedRenderContext* context ) > ThreadExecute{
+		    material_system,
+		    "55 8B EC 53 56 57 8B F1 FF",
+		    "56 53 BB ? ? ? ? 81 C3 79 DC",
+		};
+
+		// GCC's build: its own pool of one thread for those jobs, which it makes when it is first asked for. MSVC's
+		// gives them to g_pThreadPool. the name is ours.
+		static inline Method< IThreadPool*( CMaterialSystem* materials ) > job_pool{
+		    material_system,
+		    nullptr,
+		    "53 81 EC 28 01 00 00 8B 9C 24 30 01 00 00 8B",
+		};
+
+		// code that asks for this thread's render context. MSVC: 1 is the variable with the index of TlsGetValue. GCC:
+		// 1 is the address of the next instruction, 2 how far the GOT is from there, and 3 how far tls_get_addr's index
+		// entry is from that.
+		static constexpr Signature thread_context{
+		    material_system,
+		    "56 57 8B F9 B9 [1: ? ? ? ?]",
+		    "24 14 BB [1: ? ? ? ?] 81 C3 [2: ? ? ? ?] 8D 04 1D [3: ? ? ? ?]",
+		};
+
+		// that variable, or that entry. null when it isn't found.
+		static Address thread_context_index( ) {
+			const found_signature_t code  = thread_context.find( );
+			const Address           index = code.mark( 1 ).lead( );
+
+			return os::linux_build ? index.add( code.mark( 2 ).value< std::int32_t >( ) + code.mark( 3 ).value< std::int32_t >( ) )
+			                       : index;
+		}
 
 		// the render data that queued calls point to (bone matrices, decals), in LockRenderData, or on Linux in its
 		// allocator: 1 is which of the CMemoryStacks is in use, 2 the first of them. the engine has two.

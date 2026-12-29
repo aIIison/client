@@ -2,18 +2,7 @@
 
 #include "module.h"
 
-#include <cstdint>
-
 namespace p2sr {
-
-	// the colours a message can have in the console; the console panel shows the whole message in one.
-	enum class console_color_t : std::uint8_t {
-		normal = 0x01,  // default text color
-		red    = 0x02,  // error
-		green  = 0x03,  // success
-		blue   = 0x04,  // informational
-		yellow = 0x05,  // warning
-	};
 
 	// prints a message, formatted as printf does.
 	void console_print( const char* format, ... );

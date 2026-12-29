@@ -76,14 +76,9 @@ namespace p2sr {
 		if( !manager )
 			return false;
 
-		// UpdateProjectedTexture's second direct call removes the handle from both dirty trees and must never be
-		// skipped.
-		const Address update_projected = ( &manager->UpdateProjectedTexture ).function( );
-		const Address remove_dirty     = sdk::CClientShadowMgr::RemoveShadowFromDirtyList( update_projected );
-		if( !modules.m_client.contains( remove_dirty ) )
+		// UpdateProjectedTexture ends with this one, and it must never be skipped.
+		if( !&sdk::CClientShadowMgr::RemoveShadowFromDirtyList )
 			return false;
-
-		m_remove_dirty = remove_dirty.as< decltype( m_remove_dirty ) >( );
 
 		// ComputeShadowDepthTextures' call that picks a view's lights.
 		const marked_code_t build_active = sdk::CClientShadowMgr::build_active_call.find( ).mark( 1 );
@@ -138,7 +133,6 @@ namespace p2sr {
 		// forget the game's objects.
 		m_metrics                  = nullptr;
 		m_flashlight_models_parent = nullptr;
-		m_remove_dirty             = nullptr;
 		m_shadow_manager           = nullptr;
 
 		m_hits.store( 0, std::memory_order_relaxed );
@@ -340,7 +334,7 @@ namespace p2sr {
 
 			// unchanged: only take it off the dirty lists.
 			if( cache->on( ) && cache->reusable( handle, manager->m_Shadows[ handle ], models_value ) ) {
-				cache->m_remove_dirty( manager, handle );
+				sdk::CClientShadowMgr::RemoveShadowFromDirtyList( manager, handle );
 				cache->m_hits.fetch_add( 1, std::memory_order_relaxed );
 
 				if( collecting )

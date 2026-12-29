@@ -8,8 +8,8 @@ namespace p2sr {
 
 	// the virtual method table of an engine or COM object with no typed wrapper; null for no object.
 	template < typename object_t >
-	void** vmt_of( object_t* object ) noexcept {
-		return object ? *reinterpret_cast< void*** >( object ) : nullptr;
+	void** vmt_of( const object_t* object ) noexcept {
+		return object ? *reinterpret_cast< void** const* >( object ) : nullptr;
 	}
 
 	// one entry of that table, for a hook.

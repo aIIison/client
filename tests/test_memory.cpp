@@ -123,6 +123,15 @@ namespace p2sr::tests {
 			return image;
 		}
 
+		// wildcards at a signature's start need their bytes in the range too.
+		bool leading_wildcards_found( ) {
+			const std::uint8_t bytes[]{ 0x48, 0x10, 0x20, 0x48, 0x90 };
+			const auto         signature = pattern::parse( "? ? 48" );
+
+			return pattern::find( Address( bytes ), sizeof( bytes ), signature ).as< const std::uint8_t* >( ) == bytes + 1 &&
+			       !pattern::find( Address( bytes ), 3, signature );
+		}
+
 		bool test_pattern_scanner( ) {
 			const std::uint8_t bytes[]{ 0x10, 0x48, 0x8b, 0x42, 0x20, 0x90 };
 			const auto         signature = pattern::parse( "48 8B ? 20" );
@@ -130,6 +139,9 @@ namespace p2sr::tests {
 
 			// malformed tokens must fail closed instead of weakening a signature.
 			if( match.as< const std::uint8_t* >( ) != bytes + 1 || !pattern::parse( "48 nope 20" ).empty( ) )
+				return false;
+
+			if( !leading_wildcards_found( ) )
 				return false;
 
 			// construct a minimal mapped PE image to exercise uniqueness checks.

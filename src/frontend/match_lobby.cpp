@@ -153,8 +153,7 @@ namespace p2sr {
 		}
 
 		// its KeyValues, which every call to it takes.
-		const auto key_values_system = &sdk::KeyValuesSystem;
-		m_key_values_system          = key_values_system ? key_values_system( ) : nullptr;
+		m_key_values_system = sdk::KeyValuesSystem( );
 		if( !m_key_values_system ) {
 			m_framework = nullptr;
 			fail( "the game's KeyValues system wasn't found; the stock coop lobby stays" );

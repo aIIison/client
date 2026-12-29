@@ -2,11 +2,11 @@
 
 #include "events.h"
 #include "feature.h"
-#include "materialsystem/end_frame.h"
 #include "materialsystem/queued_contexts.h"
 #include "portal2_context.h"
 #include "tier0/memory.h"
 #include "tier0/threads.h"
+#include "tier0/vprof.h"
 #include "tier1/memory_stack.h"
 #include "typed_hook.h"
 #include "vstdlib/job_thread.h"
@@ -51,15 +51,11 @@ namespace p2sr {
 		static void BeginFrame( sdk::CMaterialSystem* materials, float frame_time );
 		static void ForceSingleThreaded( sdk::CMaterialSystem* materials );
 
-		// finds everything and hooks it; false: this build doesn't match. its steps come after it, in their order. code:
-		// EndFrame's.
+		// finds everything and hooks it; false: this build doesn't match. its steps come after it, in their order.
 		bool set_up( const portal2_modules_t& modules, const Portal2Interfaces& interfaces );
-		bool find_os_functions( );
+		bool find_variables( const Module& module );
 		bool find_render_data( const Module& module );
-		bool read_end_frame( const portal2_modules_t& modules, Address code );
-		bool read_job_functions( const portal2_modules_t& modules, Address code );
-		bool find_tls_slot( const Module& module, Address code );
-		bool hook( Address code, const Module& module );
+		bool hook( const Module& module );
 
 		// whether this EndFrame is a queued frame flip the ring can do.
 		bool fast_path_allowed( sdk::CMaterialSystem* materials ) const noexcept;
@@ -71,7 +67,7 @@ namespace p2sr {
 
 		// the render context this thread records into, as the engine keeps it; recording_context( ): only one of the
 		// ring's, or null.
-		void*                         tls_context( ) const noexcept;
+		void*                         thread_context( ) const noexcept;
 		sdk::CMatQueuedRenderContext* recording_context( ) const noexcept;
 		void                          set_recording_context( void* context ) noexcept;
 
@@ -89,7 +85,6 @@ namespace p2sr {
 		sdk::CJob* create_job( sdk::CMatQueuedRenderContext* context, sdk::CJob* previous );
 		sdk::CJob* build_job( void* functor ) noexcept;
 		void       add_job( sdk::CMaterialSystem* materials, sdk::CJob* job );
-		bool       job_finished( sdk::CJob* job ) const noexcept;
 		void       wait_job( sdk::CJob* job ) const;
 		void       wait_job_event( sdk::CJob* job ) const;
 		void       finish_job( std::size_t index );
@@ -109,51 +104,21 @@ namespace p2sr {
 
 		sdk::CMaterialSystem* m_materials{ };
 
-		// everything from here to the render data is read from CMaterialSystem::EndFrame's own code
-		// (materialsystem/end_frame.h), or exported by the OS and tier0. first what decides whether the frame is a
-		// queued one.
-		sdk::end_frame::in_main_thread_t* m_in_main_thread{ };
-		const int*                        m_vprof_enabled{ };
-		sdk::ConVar**                     m_queue_mode_cvar{ };
-		sdk::CShaderAPI**                 m_shader_api{ };
+		// what decides whether the frame is a queued one: the profiler, mat_queue_mode and the shader API.
+		const sdk::CVProfile* m_profiler{ };
+		const sdk::ConVar*    m_queue_mode{ };
+		sdk::CShaderAPI**     m_shader_api{ };
 
-		// the slot that holds each thread's render context: MSVC's index, GCC's index entry.
-		decltype( &sdk::TlsGetValue )  m_tls_get_value{ };
-		decltype( &sdk::TlsSetValue )  m_tls_set_value{ };
-		decltype( &sdk::tls_get_addr ) m_tls_get_addr{ };
-		std::uint32_t                  m_tls_index{ };
-		void*                          m_tls_index_entry{ };
+		// where each thread's render context is: the index of its value, or on Linux its index entry.
+		Address m_context_index;
 
-		// a queued context's life. Init is MSVC's only.
-		method_pointer_t< sdk::end_frame::context_init_t >     m_context_init{ };
-		method_pointer_t< sdk::end_frame::context_shutdown_t > m_context_shutdown{ };
-		method_pointer_t< sdk::end_frame::begin_queue_t >      m_begin_queue{ };
-		method_pointer_t< sdk::end_frame::end_queue_t >        m_end_queue{ };
-		method_pointer_t< sdk::end_frame::thread_execute_t >   m_thread_execute{ };
+		// the jobs: the engine's pool, mat_queue_priority (Windows; may be null), and a CFunctorJob's VMT (Linux).
+		sdk::IThreadPool** m_thread_pool{ };
+		const sdk::ConVar* m_queue_priority{ };
+		void**             m_job_vmt{ };
 
-		// both builds' jobs.
-		sdk::end_frame::allocate_t* m_allocate{ };
-		sdk::IThreadPool**          m_thread_pool{ };
-
-		// MSVC's jobs, and the markers around a frame's calls.
-		method_pointer_t< sdk::end_frame::job_construct_t > m_job_construct{ };
-		method_pointer_t< sdk::end_frame::job_finished_t >  m_job_finished{ };
-		method_pointer_t< sdk::end_frame::job_wait_t >      m_job_wait{ };
-		method_pointer_t< sdk::end_frame::queue_functor_t > m_queue_functor{ };
-		decltype( &sdk::WaitForSingleObject )               m_wait_for_object{ };
-		sdk::ConVar**                                       m_priority_cvar{ };
-		void*                                               m_begin_marker{ };
-		void*                                               m_end_marker{ };
-
-		// GCC's jobs.
-		method_pointer_t< sdk::end_frame::event_construct_t > m_event_construct{ };
-		method_pointer_t< sdk::end_frame::job_pool_t >        m_job_pool{ };
-		decltype( &sdk::CThreadSyncObject::Wait )             m_event_wait{ };
-		void*                                                 m_job_vtable{ };
-		void*                                                 m_job_vtable_secondary{ };
-
-		// what frees GCC's private context.
-		sdk::IMemAlloc** m_mem_alloc{ };
+		// the engine's allocator, for a job, and on Linux for the private context.
+		sdk::IMemAlloc** m_allocator{ };
 
 		// the engine double-buffers the render data its queued calls point into (bone matrices, decals) in two static
 		// CMemoryStacks indexed by a static int; with three frames in flight a third is needed, and there is room for

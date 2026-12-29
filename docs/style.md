@@ -12,8 +12,9 @@ changes nothing and fails, as CI does, on:
   `?:` inside another, a function named `is_…` or `has_…`, our old name for an engine type, a forced inline,
   an `inline` that `constexpr` makes needless, a header's `constexpr` constant without `inline`, braces around one
   statement, a guard clause without a blank line after it, standard headers out of order, a `std::numeric_limits` call
-  without parentheses, `NULL`, `dynamic_cast` and `typeid`, and a value of the engine's outside `src/source_sdk/`: one
-  that is declared there already, or one whose comment names the SDK's header.
+  without parentheses, `NULL`, `dynamic_cast` and `typeid`, a value of the engine's outside `src/source_sdk/` (one
+  that is declared there already, or one whose comment names the SDK's header), and anything else there that describes
+  the game: a declaration of its functions or variables, a signature, or a `method_pointer_t`.
 
 It needs clang-format 19.1.5 exactly, the one Visual Studio 2022 brings; anywhere else,
 `pip install clang-format==19.1.5`. Reviewers check everything else in this file.
@@ -360,8 +361,23 @@ const auto create   = &sdk::CBasePlayer::CreateViewModel;
 const auto entities = create.mark( 1 ).lead( ).as< const CBaseEntityList* const* >( );
 ```
 
-Both kinds are called like any function, and `&` gives where they are. A `Hook` takes that and a plain function. The
-two are named as the SDK names the game's function:
+All of them are called like any function, on every thread. A call of one that isn't found does nothing and returns an
+empty value. The first call looks for the function, and the ones after it know where it is. `&` gives where it is.
+
+**Nobody outside `src/source_sdk/` keeps a pointer to one**, or code bytes or an offset of its own. An install asks once
+whether what it needs is there, and the code calls the function by its name:
+
+```cpp
+if( !&sdk::CShadowMgr::RemoveAllElements )
+	return false;
+
+sdk::CShadowMgr::RemoveAllElements( &buckets.m_elements );
+```
+
+It has to ask before a hook changes the bytes that the function is found by. Only a struct that a test fills with
+functions of its own has pointers, as `decltype( &sdk::ISteamUGC::SendQueryUGCRequest )`.
+
+A `Hook` takes `&` of a function and a plain function. The two are named as the SDK names the game's function:
 
 ```cpp
 static bool Holds( CPlayer* player, int slot );

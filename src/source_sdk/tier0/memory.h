@@ -16,7 +16,7 @@ namespace p2sr::sdk {
 	public:
 		union {
 			Virtual< void*( std::size_t size, const char* file, int line ), 0, windows_only > AllocDebug;
-			Virtual< void*( std::size_t size ), 1, windows_only >                             Alloc;
+			Virtual< void*( std::size_t size ), 1, 0 >                                        Alloc;
 
 			Virtual< void*( void* memory, std::size_t size, const char* file, int line ), 2, windows_only > ReallocDebug;
 			Virtual< void*( void* memory, std::size_t size ), 3, windows_only >                             Realloc;

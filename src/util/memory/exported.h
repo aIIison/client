@@ -3,6 +3,8 @@
 #include "function.h"
 #include "linux_build.h"
 
+#include <atomic>
+
 namespace p2sr {
 
 	// something that one of the game's modules exports, by its name there. what the classes below are made of.
@@ -38,7 +40,7 @@ namespace p2sr {
 		const char*      m_name;
 	};
 
-	// a function of any kind, by the type of a pointer to it.
+	// finds a function by its exported name.
 	template < typename pointer_t >
 	class ExportedFunction : public ExportedName {
 	public:
@@ -53,19 +55,33 @@ namespace p2sr {
 		pointer_t in( const Module& module ) const {
 			return find_in< pointer_t >( module );
 		}
+
+	protected:
+		// it is looked for until it is there, as its module may come later. on any thread.
+		pointer_t function( ) {
+			if( const pointer_t known = m_function.load( std::memory_order_relaxed ) )
+				return known;
+
+			const pointer_t found = find< pointer_t >( );
+			m_function.store( found, std::memory_order_relaxed );
+			return found;
+		}
+
+	private:
+		std::atomic< pointer_t > m_function{ };
 	};
 
-	// a function that belongs to no class, as in Export< double( ) >.
+	// one that belongs to no class, as in Export< double( ) >.
 	template < typename function_t >
-	using Export = ExportedFunction< function_t* >;
+	using Export = GameFunction< function_t, ExportedFunction< function_t* > >;
 
 	// a member function; the object is its first argument.
 	template < typename function_t >
-	using ExportedMethod = ExportedFunction< method_pointer_t< function_t > >;
+	using ExportedMethod = GameFunction< function_t, ExportedFunction< method_pointer_t< function_t > > >;
 
-	// a function that is called as those of Windows' own libraries are.
+	// one that is called as those of Windows' own libraries are.
 	template < typename function_t >
-	using WinApi = ExportedFunction< winapi_pointer_t< function_t > >;
+	using WinApi = GameFunction< function_t, ExportedFunction< winapi_pointer_t< function_t > > >;
 
 	// a variable.
 	template < typename value_t >

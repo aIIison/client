@@ -106,7 +106,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Status:** `verified`.
 - **Risks:** as `VGui_OnSplitScreenStateChanged`.
 
-### The ref of `cl_fov`: `m_cvar_ref`, `m_search_length` (`src/fixes/visuals/hold_fov.cpp`)
+### The ref of `cl_fov`: `m_cvar_ref`, `m_search_length` (`src/source_sdk/client/split_screen.h`)
 
 - **Module:** `client.dll` (Windows).
 - **Function:** inside each copy, the lazy construction of `ConVarRef( "cl_fov" )`: a test of
@@ -137,7 +137,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Risks:** a second construction named `cl_fov` in the first `0x400` bytes, or none, leaves the
   row off.
 
-### The write of `cl_fov`: `m_write`, `skipped_call` (`src/fixes/visuals/hold_fov.cpp`)
+### The write of `cl_fov`: `m_write` (`src/source_sdk/client/split_screen.h`), `skipped_call` (`src/fixes/visuals/hold_fov.cpp`)
 
 - **Module:** `client.dll` (Windows).
 - **Function:** the `SetValue( float )` call through the `cl_fov` ref:

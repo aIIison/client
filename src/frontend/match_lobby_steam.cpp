@@ -9,35 +9,17 @@
 // the coop lobby's Steam side: the invites friends send, the friends list and their pictures.
 namespace p2sr {
 	namespace {
-		// one of Steam's interfaces, or null. the finish screen compares times with friends even with the
-		// lobby disabled, so not everything here waits for connect_steam( ).
-		template < typename interface_t >
-		interface_t* steam_interface( const Export< interface_t*( ) >& exported ) {
-			const auto get = &exported;
-			return get ? get( ) : nullptr;
-		}
-
-		// how many friends there are, or -1 without Steam, and the function that gives each one's ID.
-		struct friend_list_t {
-			int                                               m_count;
-			decltype( &sdk::ISteamFriends::GetFriendByIndex ) m_index;
-		};
-
-		friend_list_t friend_list( sdk::ISteamFriends* friends ) {
-			const auto count = &sdk::ISteamFriends::GetFriendCount;
-			const auto index = &sdk::ISteamFriends::GetFriendByIndex;
-
-			if( !friends || !count || !index )
-				return { -1, index };
-
-			return { count( friends, sdk::k_EFriendFlagImmediate ), index };
+		// how many friends there are, or -1 without Steam.
+		int friend_count( sdk::ISteamFriends* friends ) {
+			const bool found = friends && &sdk::ISteamFriends::GetFriendCount && &sdk::ISteamFriends::GetFriendByIndex;
+			return found ? sdk::ISteamFriends::GetFriendCount( friends, sdk::k_EFriendFlagImmediate ) : -1;
 		}
 
 		// whether the friend plays Portal 2 now.
-		bool plays_portal2( decltype( &sdk::ISteamFriends::GetFriendGamePlayed ) played, sdk::ISteamFriends* friends,
-		                    std::uint64_t id ) {
+		bool plays_portal2( sdk::ISteamFriends* friends, std::uint64_t id ) {
 			sdk::FriendGameInfo_t info{ };
-			return played( friends, id, &info ) && sdk::app_of_game( info.m_gameID ) == sdk::portal2_app;
+			return sdk::ISteamFriends::GetFriendGamePlayed( friends, id, &info ) &&
+			       sdk::app_of_game( info.m_gameID ) == sdk::portal2_app;
 		}
 
 		// the players of Portal 2 first, then by name, in any case.
@@ -61,14 +43,8 @@ namespace p2sr {
 	// -- connecting --
 
 	void MatchLobby::connect_steam( ) {
-		const auto friends     = &sdk::SteamFriends;
-		const auto matchmaking = &sdk::SteamMatchmaking;
-		const auto utils       = &sdk::SteamUtils;
-		const auto add         = &sdk::SteamAPI_RegisterCallback;
-
 		// is everything there?
-		const bool found = friends && matchmaking && utils && add;
-		if( !found ) {
+		if( !&sdk::SteamFriends || !&sdk::SteamMatchmaking || !&sdk::SteamUtils || !&sdk::SteamAPI_RegisterCallback ) {
 			console_print( "[p2sr] coop_lobby: the Steam API's friends and invites weren't found; invite through the "
 			               "Steam overlay\n" );
 
@@ -76,9 +52,9 @@ namespace p2sr {
 		}
 
 		// all three interfaces or none.
-		m_friends     = friends( );
-		m_matchmaking = matchmaking( );
-		m_utils       = utils( );
+		m_friends     = sdk::SteamFriends( );
+		m_matchmaking = sdk::SteamMatchmaking( );
+		m_utils       = sdk::SteamUtils( );
 
 		if( !m_friends || !m_matchmaking || !m_utils ) {
 			m_friends     = nullptr;
@@ -89,16 +65,14 @@ namespace p2sr {
 		}
 
 		// from here on every invite comes to on_invite( ). Steam sets the callback's flag and its event itself.
-		add( &m_invite_callback, sdk::LobbyInvite_t::k_iCallback );
+		sdk::SteamAPI_RegisterCallback( &m_invite_callback, sdk::LobbyInvite_t::k_iCallback );
 	}
 
 	void MatchLobby::disconnect_steam( ) {
 		if( ( m_invite_callback.m_nCallbackFlags & sdk::CCallbackBase::k_ECallbackFlagsRegistered ) == 0 )
 			return;
 
-		if( const auto unregister = &sdk::SteamAPI_UnregisterCallback )
-			unregister( &m_invite_callback );
-
+		sdk::SteamAPI_UnregisterCallback( &m_invite_callback );
 		m_invite_callback.m_nCallbackFlags = 0;
 	}
 
@@ -133,8 +107,7 @@ namespace p2sr {
 
 	// Steam tells the game of every lobby invite, for other games too, and strangers and bots send those.
 	void MatchLobby::on_invite( const sdk::LobbyInvite_t& steam_invite ) {
-		const auto relation = &sdk::ISteamFriends::GetFriendRelationship;
-		const int  known    = m_friends && relation ? relation( m_friends, steam_invite.m_ulSteamIDUser ) : -1;
+		const int known = m_friends ? sdk::ISteamFriends::GetFriendRelationship( m_friends, steam_invite.m_ulSteamIDUser ) : -1;
 
 		// is it one to show?
 		const char* refusal = invite_refusal( steam_invite, known );
@@ -156,8 +129,7 @@ namespace p2sr {
 		invite.m_from          = steam_invite.m_ulSteamIDUser;
 		invite.m_lobby         = steam_invite.m_ulSteamIDLobby;
 
-		const auto  name_of = &sdk::ISteamFriends::GetFriendPersonaName;
-		const char* name    = m_friends && name_of ? name_of( m_friends, invite.m_from ) : nullptr;
+		const char* name = m_friends ? sdk::ISteamFriends::GetFriendPersonaName( m_friends, invite.m_from ) : nullptr;
 		copy_text( invite.m_name, name && *name ? name : "A friend" );
 
 		// tell the client.
@@ -189,45 +161,36 @@ namespace p2sr {
 	// -- friends --
 
 	bool MatchLobby::invite_overlay( ) {
-		const auto enabled = &sdk::ISteamUtils::IsOverlayEnabled;
-		const auto dialog  = &sdk::ISteamFriends::ActivateGameOverlayInviteDialog;
-
 		// only a hosted lobby can invite, and the overlay has to be on.
-		if( !can_invite( ) || !m_friends )
+		if( !can_invite( ) || !m_friends || !sdk::ISteamUtils::IsOverlayEnabled( m_utils ) )
 			return false;
 
-		if( !enabled || !dialog || !enabled( m_utils ) )
-			return false;
-
-		dialog( m_friends, m_state.m_lobby );
+		sdk::ISteamFriends::ActivateGameOverlayInviteDialog( m_friends, m_state.m_lobby );
 		return true;
 	}
 
 	bool MatchLobby::invite( std::uint64_t friend_id ) {
-		const auto send = &sdk::ISteamMatchmaking::InviteUserToLobby;
-		if( !can_invite( ) || !friend_id )
+		if( !can_invite( ) || !friend_id || !m_matchmaking )
 			return false;
 
-		if( !m_matchmaking || !send )
-			return false;
-
-		return send( m_matchmaking, m_state.m_lobby, friend_id );
+		return sdk::ISteamMatchmaking::InviteUserToLobby( m_matchmaking, m_state.m_lobby, friend_id );
 	}
 
 	bool MatchLobby::friend_ids( std::vector< std::uint64_t >& ids ) const {
 		ids.clear( );
 
-		// this works without the lobby's own connection too.
-		sdk::ISteamFriends* const friends = m_friends ? m_friends : steam_interface( sdk::SteamFriends );
-		const friend_list_t       list    = friend_list( friends );
-		if( list.m_count < 0 )
+		// this works without the lobby's own connection too: the finish screen compares times with friends even with
+		// the lobby disabled.
+		sdk::ISteamFriends* const friends = m_friends ? m_friends : sdk::SteamFriends( );
+		const int                 count   = friend_count( friends );
+		if( count < 0 )
 			return false;
 
 		// every one, whatever they do now.
-		ids.reserve( static_cast< std::size_t >( list.m_count ) );
+		ids.reserve( static_cast< std::size_t >( count ) );
 
-		for( int at = 0; at < list.m_count; ++at ) {
-			const std::uint64_t id = list.m_index( friends, at, sdk::k_EFriendFlagImmediate );
+		for( int at = 0; at < count; ++at ) {
+			const std::uint64_t id = sdk::ISteamFriends::GetFriendByIndex( friends, at, sdk::k_EFriendFlagImmediate );
 			if( id )
 				ids.push_back( id );
 		}
@@ -236,14 +199,8 @@ namespace p2sr {
 	}
 
 	std::size_t MatchLobby::friends( lobby_friend_t* out, std::size_t capacity ) const {
-		const friend_list_t list = friend_list( m_friends );
-		if( !out || !capacity || list.m_count < 0 )
-			return 0;
-
-		const auto state  = &sdk::ISteamFriends::GetFriendPersonaState;
-		const auto name   = &sdk::ISteamFriends::GetFriendPersonaName;
-		const auto played = &sdk::ISteamFriends::GetFriendGamePlayed;
-		if( !state || !name || !played )
+		const int count = friend_count( m_friends );
+		if( !out || !capacity || count < 0 )
 			return 0;
 
 		// only friends who are online. the players of Portal 2 come in the first pass,
@@ -251,12 +208,12 @@ namespace p2sr {
 		std::size_t found = 0;
 
 		for( int pass = 0; pass < 2; ++pass ) {
-			for( int at = 0; at < list.m_count && found < capacity; ++at ) {
-				const std::uint64_t id = list.m_index( m_friends, at, sdk::k_EFriendFlagImmediate );
-				if( !id || state( m_friends, id ) == sdk::k_EPersonaStateOffline )
+			for( int at = 0; at < count && found < capacity; ++at ) {
+				const std::uint64_t id = sdk::ISteamFriends::GetFriendByIndex( m_friends, at, sdk::k_EFriendFlagImmediate );
+				if( !id || sdk::ISteamFriends::GetFriendPersonaState( m_friends, id ) == sdk::k_EPersonaStateOffline )
 					continue;
 
-				const bool in_game = plays_portal2( played, m_friends, id );
+				const bool in_game = plays_portal2( m_friends, id );
 				if( in_game != ( pass == 0 ) )
 					continue;
 
@@ -265,7 +222,7 @@ namespace p2sr {
 				entry.m_id            = id;
 				entry.m_in_game       = in_game;
 
-				const char* persona = name( m_friends, id );
+				const char* persona = sdk::ISteamFriends::GetFriendPersonaName( m_friends, id );
 				copy_text( entry.m_name, persona && *persona ? persona : "Friend" );
 			}
 		}
@@ -284,27 +241,20 @@ namespace p2sr {
 	}
 
 	avatar_status_t MatchLobby::find_avatar( std::uint64_t id, bool medium, avatar_t& out ) const {
-		sdk::ISteamFriends* const friends = m_friends ? m_friends : steam_interface( sdk::SteamFriends );
-		sdk::ISteamUtils* const   utils   = m_utils ? m_utils : steam_interface( sdk::SteamUtils );
+		sdk::ISteamFriends* const friends = m_friends ? m_friends : sdk::SteamFriends( );
+		sdk::ISteamUtils* const   utils   = m_utils ? m_utils : sdk::SteamUtils( );
 
 		// is everything there?
 		if( !id || !friends || !utils )
 			return avatar_status_t::none;
 
-		const auto ask     = &sdk::ISteamFriends::RequestUserInformation;
-		const auto picture = medium ? &sdk::ISteamFriends::GetMediumFriendAvatar
-		                            : &sdk::ISteamFriends::GetSmallFriendAvatar;
-		const auto size    = &sdk::ISteamUtils::GetImageSize;
-		const auto rgba    = &sdk::ISteamUtils::GetImageRGBA;
-		if( !ask || !picture || !size || !rgba )
-			return avatar_status_t::none;
-
 		// Steam knows nothing of a user who isn't a friend until it is asked, for the picture and not only
 		// the name. for a friend this does nothing.
-		ask( friends, id, false );
+		sdk::ISteamFriends::RequestUserInformation( friends, id, false );
 
 		// 0 until Steam has the picture, which it fetches on this call.
-		const int image = picture( friends, id );
+		const int image = medium ? sdk::ISteamFriends::GetMediumFriendAvatar( friends, id )
+		                         : sdk::ISteamFriends::GetSmallFriendAvatar( friends, id );
 		if( image <= 0 )
 			return avatar_status_t::pending;
 
@@ -312,13 +262,13 @@ namespace p2sr {
 		constexpr auto side = static_cast< std::uint32_t >( avatar_t::max_side );
 		std::uint32_t  width{ };
 		std::uint32_t  height{ };
-		if( !size( utils, image, &width, &height ) || width == 0 || height == 0 )
+		if( !sdk::ISteamUtils::GetImageSize( utils, image, &width, &height ) || width == 0 || height == 0 )
 			return avatar_status_t::none;
 
 		if( width > side || height > side )
 			return avatar_status_t::none;
 
-		if( !rgba( utils, image, out.m_rgba, static_cast< int >( width * height * 4 ) ) )
+		if( !sdk::ISteamUtils::GetImageRGBA( utils, image, out.m_rgba, static_cast< int >( width * height * 4 ) ) )
 			return avatar_status_t::none;
 
 		out.m_width  = static_cast< std::int32_t >( width );

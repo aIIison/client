@@ -3,6 +3,8 @@
 #include "function.h"
 #include "game_modules.h"
 
+#include <cstddef>
+
 // the client's split screen (docs/re/splitscreen.md).
 namespace p2sr::sdk {
 
@@ -37,5 +39,39 @@ namespace p2sr::sdk {
 	    "55 8B EC 8B 4D 08 83 EC 2C",
 	    nullptr,
 	};
+
+	// one of those writes, a ConVarRef's SetValue. its code fits in every copy of the update and in other functions, so
+	// it is no Signature: it is only looked for from the start of a copy (docs/re/fov.md).
+	struct cvar_write_t {
+		const char* m_name;
+
+		// where each copy of the update builds a ConVarRef for the cvar, on first use: 1 is the cvar's name, 2 the ref.
+		// other cvars' refs match too, so the name has to be right.
+		const char* m_cvar_ref;
+
+		// the SetValue( float ) through that ref: 1 is the ref, 2 the call.
+		const char* m_write;
+
+		// how far into each copy all of it is.
+		std::size_t m_search_length;
+	};
+
+	// Windows. the two copies test for the second ref's first use in different ways, so only the end they share is
+	// matched, which is there for every cvar.
+	inline constexpr cvar_write_t windows_fov_write{
+	    "cl_fov", "F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 [1: ? ? ? ?] B9 [2: ? ? ? ?] E8",
+	    "8B 0D [1: ? ? ? ?] 8B 11 F3 0F 10 45 F8 8B 42 08 83 C4 14 F3 0F 11 04 24 [2: FF D0]", 0x400 };
+	inline constexpr cvar_write_t windows_viewmodel_fov_write{
+	    "cl_viewmodelfov", "68 [1: ? ? ? ?] B9 [2: ? ? ? ?] E8",
+	    "8B 0D [1: ? ? ? ?] 8B 11 F3 0F 10 45 F4 8B 42 08 51 F3 0F 11 04 24 [2: FF D0]", 0x400 };
+
+	// Linux.
+	inline constexpr const char*  linux_cvar_ref{ "83 EC 08 68 [1: ? ? ? ?] 68 [2: ? ? ? ?] E8" };
+	inline constexpr cvar_write_t linux_fov_write{
+	    "cl_fov", linux_cvar_ref,
+	    "A1 [1: ? ? ? ?] 83 C4 18 8B 10 FF 75 BC 50 [2: FF 52 04]", 0x500 };
+	inline constexpr cvar_write_t linux_viewmodel_fov_write{
+	    "cl_viewmodelfov", linux_cvar_ref,
+	    "A1 [1: ? ? ? ?] 59 5B 8B 10 FF 75 C0 50 [2: FF 52 04]", 0x500 };
 
 }

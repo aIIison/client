@@ -103,17 +103,13 @@ namespace p2sr {
 	// the precise wait and the pacing. optional: without the fps_max check and tier0's clock the engine's own wait
 	// holds the cap.
 	void FrameLimiter::install_wait( ) {
-		const marked_code_t ready      = sdk::CEngine::frame_ready_call.find( ).mark( 1 );
-		const auto          float_time = &sdk::Plat_FloatTime;
-		if( !sdk::engine( ).contains( ready.lead( ) ) || !float_time )
+		const marked_code_t ready = sdk::CEngine::frame_ready_call.find( ).mark( 1 );
+		if( !sdk::engine( ).contains( ready.lead( ) ) || !&sdk::Plat_FloatTime )
 			return;
 
-		// the check uses both from its first call on.
-		m_float_time = float_time;
+		// the check waits from its first call on.
 		m_wait.open( );
-
-		if( !m_FrameReady.install_at_call< &FrameReady >( ready ) )
-			m_float_time = nullptr;
+		m_FrameReady.install_at_call< &FrameReady >( ready );
 	}
 
 	void FrameLimiter::remove( ) {
@@ -129,8 +125,7 @@ namespace p2sr {
 		m_timing.m_enabled.store( false, std::memory_order_relaxed );
 		m_timing.m_raise_priority.store( false, std::memory_order_relaxed );
 
-		// forget the clock and what the last frames left.
-		m_float_time   = nullptr;
+		// forget what the last frames left.
 		m_last_start   = 0.0;
 		m_returned_at  = 0.0;
 		m_call_gap     = call_gap_t{ };
@@ -236,7 +231,7 @@ namespace p2sr {
 		// switched off or fps_max just changed.
 		const bool   holds     = precise || low_latency || m_carried > 0.0f;
 		const double due       = holds ? frame_due( timing ) : 0.0;
-		const double remaining = due > 0.0 ? due - m_float_time( ) : 0.0;
+		const double remaining = due > 0.0 ? due - sdk::Plat_FloatTime( ) : 0.0;
 
 		// nothing to wait for: the engine's answer stands.
 		if( !( remaining > 0.0 ) || remaining > max_wait ) {
@@ -263,7 +258,7 @@ namespace p2sr {
 		const double gap = m_call_gap.value( );
 		if( remaining > gap + call_gap_t::minimum_split ) {
 			wait_for( remaining - gap );
-			m_returned_at = m_float_time( );
+			m_returned_at = sdk::Plat_FloatTime( );
 
 			return not_yet( accumulated, target );
 		}
@@ -273,7 +268,7 @@ namespace p2sr {
 		// close to due, and waited for: make the call the engine would make now, in this one, so the frame starts on
 		// time. it uses the engine's own arithmetic: its time in both fields, and the real time since the last call
 		// added to the interval.
-		const double later = m_float_time( );
+		const double later = sdk::Plat_FloatTime( );
 		const float  total = accumulate_time( engine->m_accumulated_time, now, later );
 
 		engine->m_current_time     = later;
@@ -350,17 +345,17 @@ namespace p2sr {
 	// turn: the loop then reads input again first, as after the limiter's long waits.
 	bool FrameLimiter::driver_wait( ) noexcept {
 		m_vendor_slept      = true;
-		const double before = m_float_time( );
+		const double before = sdk::Plat_FloatTime( );
 
 		// while no Present comes (a load) nothing waits.
 		if( !presents_recent( ) || !vulkan_layer( ).sleep( ) )
 			return false;
 
-		if( !( m_float_time( ) - before > m_call_gap.value( ) + call_gap_t::minimum_split ) )
+		if( !( sdk::Plat_FloatTime( ) - before > m_call_gap.value( ) + call_gap_t::minimum_split ) )
 			return false;
 
 		m_paced.fetch_add( 1, std::memory_order_relaxed );
-		m_returned_at = m_float_time( );
+		m_returned_at = sdk::Plat_FloatTime( );
 
 		return true;
 	}

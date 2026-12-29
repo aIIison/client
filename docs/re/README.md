@@ -57,7 +57,7 @@ module can be loaded at. It takes about 15 seconds and only reads the game's fol
    that file by hand. A new signature needs no entry.
 
 A few patterns name no module: they are looked for in a part of a function that the client has found
-(`src/fixes/visuals/hold_fov.cpp`), or in two modules (`src/fixes/visuals/help_text.h`). For those the script says when
+(`cvar_write_t` in `src/source_sdk/client/split_screen.h`). For those the script says when
 one no longer fits in a module it did in the last good build.
 
 ## Note format

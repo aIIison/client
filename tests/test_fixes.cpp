@@ -46,13 +46,31 @@
 // from the game's builds (docs/re/fixes.md). a null signature is unavailable here, so only filled ones are checked.
 namespace p2sr::tests {
 	namespace {
+		// a signature that only one system has.
+		bool holds_only( const Signature& signature, bool here ) {
+			return here ? holds( signature ) : !signature.ported( );
+		}
+
+		// what a frame flip calls: the functions of both systems, and the ones that one of them has inside others.
+		bool flip_signatures_hold( ) {
+			using context_t   = sdk::CMatQueuedRenderContext;
+			using materials_t = sdk::CMaterialSystem;
+
+			return holds( context_t::BeginQueue.signature( ) ) && holds( context_t::EndQueue.signature( ) ) &&
+			       holds( context_t::Shutdown.signature( ) ) && holds( materials_t::ThreadExecute.signature( ) ) &&
+			       holds( sdk::g_pShaderAPI.signature( ) ) && holds( materials_t::thread_context ) &&
+			       holds_only( context_t::construct.signature( ), !os::linux_build ) &&
+			       holds_only( context_t::Init.signature( ), !os::linux_build ) &&
+			       holds_only( sdk::CFunctorJob::construct.signature( ), !os::linux_build ) &&
+			       holds_only( sdk::CMatCallQueue::QueueCall.signature( ), !os::linux_build ) &&
+			       holds_only( materials_t::job_pool.signature( ), os::linux_build );
+		}
+
 		// what the queued frames find by signature: all of it, or they stay off.
 		bool test_queued_frames_signatures( ) {
 			using materials_t = sdk::CMaterialSystem;
 
-			// Linux makes its contexts with a virtual function.
-			const Signature construct = sdk::CMatQueuedRenderContext::construct.signature( );
-			if( construct.ported( ) == os::linux_build || ( construct.ported( ) && !holds( construct ) ) )
+			if( !flip_signatures_hold( ) )
 				return false;
 
 			if( !holds( sdk::CMemoryStack::Init.signature( ) ) || !holds( sdk::CMemoryStack::Term.signature( ) ) )
@@ -223,8 +241,15 @@ namespace p2sr::tests {
 
 			const std::vector< std::uint8_t > full( std::begin( help_format_full ), std::end( help_format_full ) );
 			std::vector< std::uint8_t >       original;
-			if( !matches_recorded( help_format, reinterpret_cast< const std::uint8_t* >( format ), sizeof( format ) ) ||
-			    !signature_patch( help_format, help_format_text, full, original ) )
+
+			// both modules have the same text.
+			const char* const        signature = sdk::help_formats[ 0 ].text( );
+			const marked_signature_t marked    = parse_marks( signature );
+			const std::size_t        text      = marked.m_numbered[ 0 ].m_offset;
+
+			if( std::strcmp( signature, sdk::help_formats[ 1 ].text( ) ) != 0 ||
+			    !matches_recorded( marked.m_bytes.c_str( ), reinterpret_cast< const std::uint8_t* >( format ), sizeof( format ) ) ||
+			    !signature_patch( signature, text, full, original ) )
 				return false;
 
 			// patched: a short line prints as before, a long one whole.
@@ -233,7 +258,7 @@ namespace p2sr::tests {
 			std::snprintf( before, sizeof( before ), format, "\"sv_cheats\" = \"0\"", "Allow cheats on server" );
 			BytePatch patch;
 
-			if( !patch.install( format + help_format_text, original, full ) )
+			if( !patch.install( format + text, original, full ) )
 				return false;
 
 			std::snprintf( after, sizeof( after ), format, "\"sv_cheats\" = \"0\"", "Allow cheats on server" );

@@ -957,19 +957,18 @@ values:
   entity methods such as `IsPlayer` sit 4 bytes later (`+0x158` against `+0x154`). The
   interfaces without a virtual destructor keep the Windows slots (all checked below).
 
-### Module names, `ConColorMsg`, the client's path and the device
+### Module names, the client's path and the device
 
-- **Declared in:** `src/source_sdk/game_modules.h` (the names) and `src/source_sdk/tier0/dbg.h`.
+- **Declared in:** `src/source_sdk/game_modules.h`.
 - `engine.so`, `inputsystem.so`, `materialsystem.so`, `vguimatsurface.so`, `vgui2.so`,
   `shaderapivk.so`, `libdxvk_d3d9.so`, `libvstdlib.so`, `libtier0.so` in `bin/linux32/`;
   `client.so` and `server.so` in `portal2/bin/linux32/`. The Vulkan loader is the system's
   `libvulkan.so.1`.
-- `ConColorMsg`: `libtier0.so` exports `_Z11ConColorMsgRK5ColorPKcz` (`nm -D`).
 - The client's path (`src/engine/game_profile.cpp`): `portal2/bin/linux32/client.so`. The game loads it as
   `.../portal2/bin//linux32/client.so` (seen in the game through the module list), so
   `game::detect` makes every run of `/` one before it compares the end of the path.
 - The device: [renderer.md](renderer.md), "`d3d_device` on Linux" (#46).
-- **Status:** module names and the export checked against the install (`ls`, `nm -D`).
+- **Status:** module names checked against the install (`ls`).
 
 ### `VClient016` slots (`client.so`)
 

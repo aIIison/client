@@ -119,8 +119,6 @@ namespace p2sr {
 		sdk::IShadowMgr* const* m_shadow_manager{ };
 		bool                    m_depth_capacity_known{ };
 
-		method_pointer_t< sdk::CClientShadowMgr::RemoveShadowFromDirtyList_t > m_remove_dirty{ };
-
 		std::atomic< view_listener_fn_t > m_view_listener{ };
 		void*                             m_view_context{ };
 

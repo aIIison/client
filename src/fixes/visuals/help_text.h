@@ -2,16 +2,14 @@
 
 #include "component.h"
 #include "hook.h"
-#include "portal2_context.h"
+#include "tier1/convar.h"
 
-#include <cstddef>
 #include <cstdint>
+#include <iterator>
 
 namespace p2sr {
 
-	// the game's format, "%-80s - %.80s\n", where the description starts in it, and what that becomes.
-	inline constexpr const char*  help_format{ "25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00" };
-	inline constexpr std::size_t  help_format_text{ 8 };
+	// what becomes of the part of the game's format that is for the help text (sdk::help_formats).
 	inline constexpr std::uint8_t help_format_full[]{ '%', 's', '\n', '\0' };
 
 	// a console command's or variable's help text in full (docs/re/console.md). the game prints it with a
@@ -27,10 +25,9 @@ namespace p2sr {
 
 	private:
 		// patches each module on its own. false when the format wasn't found in one of them.
-		bool patch( const portal2_modules_t& modules );
+		bool patch( );
 
-		BytePatch m_engine;
-		BytePatch m_vstdlib;
+		BytePatch m_patches[ std::size( sdk::help_formats ) ];
 	};
 
 }

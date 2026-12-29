@@ -11,16 +11,12 @@ namespace p2sr::savestates::paint_pool {
 		sdk::IThreadPool** g_pool{ };
 		int*               g_users{ };
 
-		// vstdlib's.
-		sdk::IThreadPool* ( *g_create )( ){ };
-		void ( *g_destroy )( sdk::IThreadPool* pool ){ };
-
 		// one of the users is us.
 		bool g_held{ };
 
 		// as the game's first blob renderer makes it.
 		sdk::IThreadPool* make( ) {
-			sdk::IThreadPool* const pool = g_create( );
+			sdk::IThreadPool* const pool = sdk::CreateNewThreadPool( );
 			if( !pool )
 				return nullptr;
 
@@ -32,7 +28,7 @@ namespace p2sr::savestates::paint_pool {
 			if( pool->Start( start, "BlobulatorJobs" ) )
 				return pool;
 
-			g_destroy( pool );
+			sdk::DestroyThreadPool( pool );
 			return nullptr;
 		}
 
@@ -47,9 +43,7 @@ namespace p2sr::savestates::paint_pool {
 		if( !client.writable( pool, sizeof( *g_pool ) ) || !client.writable( users, sizeof( *g_users ) ) )
 			return false;
 
-		g_create  = &sdk::CreateNewThreadPool;
-		g_destroy = &sdk::DestroyThreadPool;
-		if( !g_create || !g_destroy )
+		if( !&sdk::CreateNewThreadPool || !&sdk::DestroyThreadPool )
 			return false;
 
 		g_pool  = pool.as< sdk::IThreadPool** >( );
@@ -89,7 +83,7 @@ namespace p2sr::savestates::paint_pool {
 
 		// no renderer is left to do it.
 		( *g_pool )->Stop( -1 );
-		g_destroy( *g_pool );
+		sdk::DestroyThreadPool( *g_pool );
 		*g_pool = nullptr;
 	}
 

@@ -865,8 +865,8 @@ contexts: the engine's two embedded ones and a third constructed with the
 engine's own `CMatQueuedRenderContext` constructor and `Init`. Two jobs can
 be in flight; each job waits on the completion event of the one before it
 on the worker, so device calls stay serialized and the engine's
-`m_pActiveAsyncJob` stays meaningful. `EndFrame`'s inputs (TLS slot, cvars,
-job and queue helpers, the functor markers) are read from its own body.
+`m_pActiveAsyncJob` stays meaningful. What `EndFrame` calls and reads is declared
+in the SDK, function by function (docs/re/fixes.md, "What EndFrame uses").
 
 The render data the queued calls point into (bone matrices, decal and brush
 model data, `LockRenderData`) lives in two static `CMemoryStack`s,

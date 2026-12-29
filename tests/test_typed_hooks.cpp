@@ -1,5 +1,6 @@
 #include "tests.h"
 
+#include "exported.h"
 #include "fake_image.h"
 #include "function.h"
 #include "global.h"
@@ -221,6 +222,39 @@ namespace p2sr::tests {
 			// the same function twice.
 			module.write_add( FakeModule::second_add_at );
 			return absent( { &FakeModule::get, add_signature, linux_add_signature } ) && module.add_untouched( );
+		}
+
+		// a module with C functions, once it is there.
+		bool g_library_loaded{ };
+
+		Module c_library( ) {
+			if( !g_library_loaded )
+				return { };
+
+			return Module{ os::linux_build ? "libc.so.6" : "ntdll.dll" };
+		}
+
+		// an exported function is looked for until its module is there, and remembered from then on.
+		bool test_export( ) {
+			Export< int( const char* text ) >                      to_number{ &c_library, "atoi" };
+			Export< int( char* buffer, const char* format, ... ) > print{ &c_library, "sprintf" };
+			Export< int( const char* text ) >                      missing{ &c_library, "no_such_function" };
+
+			g_library_loaded = false;
+			if( &to_number || to_number( "12" ) != 0 )
+				return false;
+
+			g_library_loaded = true;
+			if( !&to_number || to_number( "12" ) != 12 || &missing || missing( "12" ) != 0 )
+				return false;
+
+			// one that takes a format.
+			char text[ 16 ]{ };
+			if( print( text, "%d %s", 7, "a" ) != 3 || std::strcmp( text, "7 a" ) != 0 )
+				return false;
+
+			g_library_loaded = false;
+			return to_number( "12" ) == 12;
 		}
 
 		// [ ] around a call leads to the function it goes to, around an address to what is there. the same signature
@@ -838,6 +872,7 @@ namespace p2sr::tests {
 		    { "signature_numbered_marks", test_numbered_marks },
 		    { "function_found", test_function_found },
 		    { "function_not_found", test_function_not_found },
+		    { "export", test_export },
 		    { "signature_leads", test_leads },
 		    { "signature_marked_code", test_marked_code },
 		    { "called_function", test_called_function },

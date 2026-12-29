@@ -84,33 +84,25 @@ namespace p2sr {
 	}
 
 	void FlashlightBuckets::install( ) {
-		m_instance = this;
+		// the two RemoveAlls are found by the code that is about to change.
+		const bool found = &sdk::CShadowMgr::RemoveAllElements && &sdk::CShadowMgr::RemoveAllSortIDs;
+		m_instance       = this;
 
-		if( !install_hook( ) && !install_patches( ) )
+		if( !found || ( !install_hook( ) && !install_patches( ) ) )
 			fail( "flashlight-bucket signature mismatch" );
-	}
-
-	bool FlashlightBuckets::take_remove_all( const found_signature_t& clear ) {
-		m_remove_all_elements = clear.mark( 1 ).lead( ).as< remove_all_fn_t >( );
-		m_remove_all_sort_ids = clear.mark( 2 ).lead( ).as< remove_all_fn_t >( );
-
-		return m_remove_all_elements && m_remove_all_sort_ids;
 	}
 
 	bool FlashlightBuckets::install_hook( ) {
 		// the signature spans the whole function, so its own bytes verify every shadow-manager and bucket offset used
 		// below.
-		const auto clear = &sdk::CShadowMgr::ClearAllFlashlightMaterialBuckets;
-
-		return take_remove_all( clear ) &&
-		       m_ClearAllFlashlightMaterialBuckets.install< &ClearAllFlashlightMaterialBuckets >( clear );
+		return m_ClearAllFlashlightMaterialBuckets.install< &ClearAllFlashlightMaterialBuckets >(
+		    &sdk::CShadowMgr::ClearAllFlashlightMaterialBuckets );
 	}
 
 	bool FlashlightBuckets::install_patches( ) {
-		// the second is only looked for: the same two functions are called there.
 		const found_signature_t first  = sdk::CShadowMgr::first_clear_copy.find( );
 		const found_signature_t second = sdk::CShadowMgr::second_clear_copy.find( );
-		if( !second || !take_remove_all( first ) )
+		if( !first || !second )
 			return false;
 
 		void* const clear = reinterpret_cast< void* >( &ClearAllFlashlightMaterialBuckets );
@@ -156,9 +148,9 @@ namespace p2sr {
 
 			// the stock scan, unless the used elements alone were enough.
 			if( !used_only || !release_used_surface_elements( buckets ) )
-				instance->m_remove_all_elements( &buckets.m_elements );
+				sdk::CShadowMgr::RemoveAllElements( &buckets.m_elements );
 
-			instance->m_remove_all_sort_ids( &buckets.m_UsedSortIDs );
+			sdk::CShadowMgr::RemoveAllSortIDs( &buckets.m_UsedSortIDs );
 			flashlight = states[ flashlight ].m_Next;
 		}
 	}
