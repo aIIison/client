@@ -18,7 +18,7 @@ namespace p2sr::sandbox {
 		constexpr sample_line_t lines[]{
 		    { 1, "Nova: ready when you are" },
 		    { 2, "Ridley: go on 3, I'll take the blue portal" },
-		    { 1, "Nova: that was a clean 4.81 on Doors, our best yet" },
+		    { 1, "Nova: that was a clean 4.81 on Doors, our best yet, but you can't grab the cube at the dropper there" },
 		    { 2, "Ridley: gg, one more and we go for the next chamber" },
 		};
 

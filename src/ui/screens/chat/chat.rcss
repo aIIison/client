@@ -7,7 +7,6 @@
    and the message in the text colour. */
 .chat-line {
 	display: block;
-	max-width: 60vh;
 	padding: 0.463vh 1.1111vh 0.6481vh 1.1111vh;
 	box-sizing: border-box;
 	background-color: #0D1114BD;
@@ -16,6 +15,13 @@
 	color: #F2F4F5;
 	white-space: pre-wrap;
 	word-break: break-word;
+}
+
+/* RmlUi gives a line the height it has at the full width of the list, so the
+   list is as wide as a line may be: a long message then has room for all of
+   its text. */
+.chat-lines {
+	width: 60vh;
 }
 
 .chat-name {
