@@ -425,9 +425,9 @@ namespace p2sr::recorded_partner {
 			} );
 		}
 
-		// the doors and moving parts the partner went past: on a step near one (meets) it passes its middle, along
-		// either axis, or down through a floor that opened under it (the old lifts' at a level's end). which of its states let it through only this says: a gate's m_open and m_close take turns with
-		// the changes, so an airlock door first seen as it is shut counts as open until it opens.
+		// the doors and moving parts the partner went past: on a step near one (meets) it passes its middle, or falls through
+		// a floor that opened. which of its states let it through only this says: m_open and m_close take turns with the
+		// changes, so an airlock door first seen as it is shut counts as open until it opens.
 		void gate_items( const replay_demo_t& demo, std::int32_t last, std::vector< body_item_t >& out ) {
 			for( const demos::gate_t& gate : demo.m_gates ) {
 				if( gate.m_kind != demos::gate_kind_t::door && gate.m_kind != demos::gate_kind_t::mover )

@@ -648,7 +648,7 @@ up again comes first ("The fall").
 - **Where to** (`find_target`): the last tick up to its fall at which the run stood on a floor that is there in our
   game now. Not in the middle of a carry, unless P holds that object: without it, to where it waits for the next one
   (`m_wait_at`). Nor between two trips through portals, where it only grazes the floor, nor just after a jump, which the
-  packets show a few ticks late (`jumped`). Nor where the ground went with a pair (`has_ground`): away from the live
+  packets show a few ticks late (`jumped`). Nor where the ground went with a pair (`ground_there`): away from the live
   portals nothing is under it, or it would stand in a wall, in what was a portal's hole. When its way needs a portal
   of its own that is gone, from before it shot that one, and the same for a pair it still has to keep for the player:
   else it would stand for nothing. A missing portal of the player's doesn't move it, as P can't make it. Never before

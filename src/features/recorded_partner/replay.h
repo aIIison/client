@@ -829,6 +829,7 @@ namespace p2sr::recorded_partner {
 
 		// the ties (partner_relations.h), each server tick: what our runner does about each whose turn it is.
 		void watch_ties( std::int32_t server_tick );
+		bool runner_still( ) const noexcept;  // they haven't moved since the last follow
 
 		// the runner touches the partner's thing now, as the run's did (Rule 5's table): went through its pair
 		// since the last tick (ran server ticks), is on, in or against it, or has taken it.

@@ -181,11 +181,8 @@ namespace p2sr::recorded_partner {
 		m_ring[ slot ]       = m_into;
 		m_ring_ticks[ slot ] = server_tick;
 
-		// for how long have they been still?
-		const bool still = m_runner_before_known &&
-		                   apart( m_runner_before, m_watched.m_position ) < standing_speed / ticks_per_second;
-		m_runner_still = still ? m_runner_still + 1 : 0;
-
+		// first: it compares with where they were before.
+		m_runner_still        = runner_still( ) ? m_runner_still + 1 : 0;
 		m_runner_before       = m_watched.m_position;
 		m_runner_before_known = m_watched.m_known;
 	}

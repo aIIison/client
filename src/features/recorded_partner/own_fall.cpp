@@ -412,9 +412,7 @@ namespace p2sr::recorded_partner {
 
 			return false;
 		}
-	}
 
-	namespace {
 		// its feet at a place are in the world: the run's stood in a portal's hole, which is closed without the pair.
 		bool in_wall( const vector_t& place, const body_world_t& world ) noexcept {
 			const vector_t mins{ -body_half, -body_half, feet_lift };
@@ -427,7 +425,7 @@ namespace p2sr::recorded_partner {
 		}
 
 		// something is under it there, which isn't gone with a pair.
-		bool has_ground( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
+		bool ground_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
 			const vector_t place = place_at( demo, tick );
 
 			if( world.m_portal_near( world.m_context, place, portal_zone ) )
@@ -445,7 +443,7 @@ namespace p2sr::recorded_partner {
 				continue;
 
 			if( on_floor( m_demo, tick ) && !misses_object( tick ) && floor_there( m_demo, tick, world ) &&
-			    has_ground( m_demo, tick, world ) )
+			    ground_there( m_demo, tick, world ) )
 				return tick;
 		}
 

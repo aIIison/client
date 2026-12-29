@@ -230,6 +230,11 @@ namespace p2sr::recorded_partner {
 
 	// -- the ties: what the runner touches --
 
+	bool Replay::runner_still( ) const noexcept {
+		return m_runner_before_known &&
+		       apart( m_runner_before, m_watched.m_position ) < standing_speed / ticks_per_second;
+	}
+
 	void Replay::watch_ties( std::int32_t server_tick ) {
 		// the tick it is asked for a step from: a tie is followed before it is asked.
 		const std::int32_t tick = run_tick( server_tick );
@@ -237,8 +242,7 @@ namespace p2sr::recorded_partner {
 
 		// one who plays a recorded run may stand in the air too: it waits there for the floor it is to land on.
 		player_state_t runner = m_watched;
-		runner.m_grounded |= m_runner_before_known &&
-		                     apart( m_runner_before, runner.m_position ) < standing_speed / ticks_per_second;
+		runner.m_grounded |= runner_still( );
 
 		for( std::size_t index = 0; index < m_demo.m_ties.size( ); ++index ) {
 			const tie_t&       tie   = m_demo.m_ties[ index ];
