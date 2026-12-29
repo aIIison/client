@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · beta.19 goes out without the partner fixes still in progress
+**Decision:** the next pre-release is cut from what is on `main`. It doesn't wait for the rest of the recorded partner's
+recoveries.
+**Means:** [#2195](https://github.com/aIIison/client/issues/2195) goes into the release after. The changelog says that the
+partner can still get stuck after the player falls or dies.
+
 ### 2026-12-29 · maintainer · A few settings move to where a player looks for them
 **Decision:** after an audit of the whole menu, the maintainer picked these moves: the angle decay rows to Viewsnaps, the
 update of the community routes beside the other viewsnap rows, one section for all performance fixes, the startup film's
