@@ -178,8 +178,8 @@ namespace p2sr::crosshair {
 
 	CustomQuickhud::CustomQuickhud( )
 	    : Feature{ "custom_quickhud",
-		           "draw your own portal indicator in place of the game's brackets: a side for each portal, filled while "
-		           "it is placed, in a style and colours set in the Crosshair section" } {
+	               "draw your own portal indicator in place of the game's brackets: a side for each portal, filled while "
+	               "it is placed, in a style and colours set in the Crosshair section" } {
 		row( section, "Portal indicator", "Which portals are placed, on the left and right of the crosshair." );
 		off_by_default( );
 		goes_in( stage_t::menus );

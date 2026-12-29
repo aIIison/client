@@ -244,7 +244,7 @@ namespace p2sr::tests {
 			rig.m_state.m_demo_playback = true;
 			rig.m_events.dispatch( map_loaded_event_t{ coop_map } );
 			rig.m_events.dispatch( level_start_event_t{ coop_map, 1 } );
-			const bool demo = rig.m_log == std::vector< std::string >{ release } && !rig.m_view.held( );
+			const bool demo             = rig.m_log == std::vector< std::string >{ release } && !rig.m_view.held( );
 			rig.m_state.m_demo_playback = false;
 			rig.m_events.dispatch( map_loaded_event_t{ coop_map } );
 

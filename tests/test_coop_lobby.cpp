@@ -567,7 +567,7 @@ namespace p2sr::tests {
 			screen.remove( );
 			coop_lobby::CoopLobbyScreen again;
 			again.switch_to( true );
-			const bool                  restored = again.install( { &ui, &events, &game, log.actions( ), &config } ) &&
+			const bool restored = again.install( { &ui, &events, &game, log.actions( ), &config } ) &&
 			                      again.open( "mp_coop_fling_1" ) && again.friends( )[ 1 ].m_starred &&
 			                      again.friends( )[ 1 ].m_place == 0;
 			again.toggle_star( 1 );

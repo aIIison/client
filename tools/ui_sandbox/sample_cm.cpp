@@ -258,7 +258,7 @@ namespace p2sr::sandbox {
 			return false;
 
 		m_values[ static_cast< std::size_t >( ghost::Ghost::which( ) ) ] = 1;
-		m_values[ static_cast< std::size_t >( demos::Demos::which( ) ) ]  = 1;
+		m_values[ static_cast< std::size_t >( demos::Demos::which( ) ) ] = 1;
 
 		// boards without a leaderboard: their answers are set by hand.
 		boards::boards_sources_t board_sources{ };

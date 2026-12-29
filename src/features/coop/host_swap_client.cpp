@@ -22,8 +22,8 @@ namespace p2sr::coop {
 		// starts once both players pressed it; pressed again while waiting, it withdraws.
 		void coop_swap_host_command( const sdk::CCommand& ) {
 			HostSwap&   swap = g_client.get< HostSwap >( );
-			const char*     why  = swap.unavailable( );
-			const bool      idle = swap.phase( ) == swap_phase_t::idle;
+			const char* why  = swap.unavailable( );
+			const bool  idle = swap.phase( ) == swap_phase_t::idle;
 
 			// can it start at all?
 			if( idle && why[ 0 ] ) {

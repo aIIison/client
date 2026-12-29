@@ -40,8 +40,8 @@ namespace p2sr::demos {
 
 		// the mode, the badge and every row.
 		void stamp_state( void* context, stamp_state_t& state ) {
-			Client& client = client_of( context );
-			const run_mode_t mode = client.mode( );
+			Client&          client = client_of( context );
+			const run_mode_t mode   = client.mode( );
 
 			state.m_mode       = mode;
 			state.m_run_status = client.run_status( );
@@ -49,15 +49,15 @@ namespace p2sr::demos {
 
 			// each row: its value, whether it installed and whether it acts now.
 			for( std::size_t index = 0; index < feature_count( ); ++index ) {
-				const auto              row     = static_cast< feature_t >( index );
+				const auto       row     = static_cast< feature_t >( index );
 				stamp_feature_t& feature = state.m_features[ index ];
 
 				feature = { client.feature( row ), client.feature_available( row ), client.feature_active( row ) };
 			}
 
 			// the funnel row also acts in a challenge mode run, as the rules allow.
-			const auto              funnel_row = static_cast< std::size_t >( game_options::PortalFunnel::which( ) );
-			const bool              challenge  = client.game_state( ).m_challenge_mode;
+			const auto       funnel_row = static_cast< std::size_t >( game_options::PortalFunnel::which( ) );
+			const bool       challenge  = client.game_state( ).m_challenge_mode;
 			stamp_feature_t& funnel     = state.m_features[ funnel_row ];
 
 			funnel.m_run_allowed = mode == run_mode_t::run && game_options::funnel_run_allowed( challenge );
@@ -112,15 +112,15 @@ namespace p2sr::demos {
 
 		// the fullgame timer's run, and whether a partner's client was sent it.
 		void stamp_run( void* context, stamp_run_t& run ) {
-			Client& client = client_of( context );
-			const fullgame::Timer& timer = client.get< fullgame::Timer >( );
+			Client&                client = client_of( context );
+			const fullgame::Timer& timer  = client.get< fullgame::Timer >( );
 
 			run = stamp_of( timer, client.game_state( ), client.get< coop::Link >( ).sent_run( timer.run_id( ) ) );
 		}
 
 		// the save a fullgame run starts from; false when it starts from none.
 		bool stamp_run_save( void* context, stamp_run_save_t& save ) {
-			Client& client = client_of( context );
+			Client&                         client = client_of( context );
 			const fullgame::Timer&          timer  = client.get< fullgame::Timer >( );
 			const fullgame::start_choice_t& choice = timer.start_choice( );
 
@@ -137,7 +137,7 @@ namespace p2sr::demos {
 		// -- the timing --
 
 		void stamp_frame( void* context, stamp_frame_t& frame ) {
-			Client& client = client_of( context );
+			Client&                client      = client_of( context );
 			EngineBridge&          engine      = client.game( ).m_engine;
 			const FrametimeUncap&  frame_times = client.get< FrametimeUncap >( );
 			const LoadUncap&       load_uncap  = client.get< LoadUncap >( );
@@ -198,7 +198,7 @@ namespace p2sr::demos {
 
 		// the rows whose value comes from the place the player is in.
 		void stamp_places( void* context, std::vector< stamp::place_t >& places ) {
-			Client& client = client_of( context );
+			Client&                    client = client_of( context );
 			Config&                    config = client.config( );
 			settings::FeatureSettings& rows   = client.settings( ).m_feature_settings;
 
@@ -216,7 +216,7 @@ namespace p2sr::demos {
 
 			if( client.mode( ) == run_mode_t::run )
 				client.ui( ).toast( "This recording is missing some verification data. Demos says which demo.",
-				                       toast_t::warning );
+				                    toast_t::warning );
 		}
 	}
 
