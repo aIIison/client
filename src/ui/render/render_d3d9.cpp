@@ -1,6 +1,5 @@
 #include "render_d3d9.h"
 
-#include "os.h"
 #include "ui_image.h"
 #include "ui_images.h"
 #include "ui_shaders.h"
@@ -305,14 +304,6 @@ namespace p2sr {
 
 		device_lost( );
 		m_device = device;
-
-		if( !device )
-			return;
-
-		// a reference on the module that made the device (DXVK, where its vtable lives), kept until the process ends:
-		// the game unloads DXVK when it quits, but on Windows the device stays, and its threads with it.
-		const std::uintptr_t module = os::module_containing( *reinterpret_cast< void* const* >( device ) );
-		os::load_library( os::module_path( module ).c_str( ) );
 	}
 
 	void D3d9RenderInterface::device_lost( ) noexcept {

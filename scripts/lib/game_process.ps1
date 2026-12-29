@@ -15,6 +15,7 @@
 
 . (Join-Path $PSScriptRoot 'build_folder.ps1')
 . (Join-Path $PSScriptRoot 'test_settings.ps1')
+. (Join-Path $PSScriptRoot 'dxvk.ps1')
 
 # Windows PowerShell 5.1 has no $IsWindows; it only runs on Windows.
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
@@ -304,6 +305,11 @@ function Start-BackgroundGame {
     if (-not $mine) { $turn.Dispose(); throw "other test games kept starting for $WaitSeconds s; run again once they are done." }
     $saved = @{}
     try {
+        # a build has no DXVK of its own: it gets the one a player's client has.
+        $folder = if ($Boot) { Split-Path -Parent $Boot }
+        if ($folder -and -not (Test-Path -LiteralPath (Join-Path $folder 'dxvk'))) {
+            Copy-BundledDxvk -Repository (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) -ClientFolder $folder
+        }
         Wait-NoOtherGame $WaitSeconds $Beside
         Wait-SteamReady
         # the game's window opens on that display or not at all: SDL would try the user's Wayland session next.

@@ -109,14 +109,10 @@ namespace p2sr::tests {
 			const badge_t mods  = make_badge( run_mode_t::run, values, available, true, false, clean );
 
 			// no row is pending approval, so nothing here says "fixes not verified".
-			const badge_t    practice = make_badge( run_mode_t::practice, values, available, true, false, clean );
-			feature_values_t dxvk_only{ };
-			dxvk_only[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
-
-			const badge_t dxvk = make_badge( run_mode_t::run, dxvk_only, available, false, false, clean );
+			const badge_t practice = make_badge( run_mode_t::practice, values, available, true, false, clean );
 
 			// legal, with mods and in practice.
-			if( !shows_legal( dxvk ) || !shows_legal( legal ) || legal.m_reasons != 0 ||
+			if( !shows_legal( legal ) || legal.m_reasons != 0 ||
 			    !shows( mods, badge_level_t::unverified, "Unverified mods" ) ||
 			    !mods.has( reason_t::mods ) || mods.has( reason_t::fixes ) ||
 			    !shows( practice, badge_level_t::practice, "Practice" ) || !practice.has( reason_t::practice ) ||

@@ -350,9 +350,8 @@ namespace p2sr::tests {
 			       rows.set_places( ghost, one_place( only_in::coop, 7.0 ) ) && rows.places( ghost )[ 0 ].m_value == 1.0 ) )
 				return false;
 
-			// a row that can't have one: newer_dxvk, settings that aren't rows, too many.
-			if( !( !rows.set_places( config.find( "feature_newer_dxvk" ), one_place( only_in::coop, 1.0 ) ) &&
-			       !rows.set_places( invalid_setting, one_place( only_in::coop, 1.0 ) ) &&
+			// a setting that isn't a row can't have one, and no row has too many.
+			if( !( !rows.set_places( invalid_setting, one_place( only_in::coop, 1.0 ) ) &&
 			       !rows.set_places( ghost, std::vector< exception_t >( max_exceptions + 1,
 			                                                            exception_t{ { only_in::coop, {} }, 1.0 } ) ) ) )
 				return false;

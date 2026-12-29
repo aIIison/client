@@ -129,11 +129,9 @@ namespace p2sr {
 		settings( ).install_custom_actions( );
 		settings( ).follow_places( );
 
-		// the bundled DXVK reads its saved row, and loads before the engine.
-		game( ).install_bundled_dxvk( );
-
-		// these reach into the game, which a test's client runs without.
+		// these reach into the game, which a test's client runs without. the DXVK goes in before the engine loads.
 		if( this == &g_client ) {
+			game( ).install_bundled_dxvk( );
 			game( ).install_vulkan_layer( );
 			game( ).install_plugin_block( );
 		}
@@ -558,10 +556,6 @@ namespace p2sr {
 
 		if( settings( ).m_feature_settings.section_lock( which ) )
 			return false;
-
-		// loaded at the start only: the setting changes, the row stays what this run has.
-		if( settings::start_only( which ) )
-			return settings( ).m_feature_settings.set( which, value );
 
 		m_features[ index ] = value;
 		apply_enabled_state( );

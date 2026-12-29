@@ -87,8 +87,6 @@ namespace p2sr::settings {
 	      "Times a second shadows are redrawn. Lower is faster, 0 redraws every frame. Runs: 0, or 30 and up." },
 	    { feature_t::partner_view_fps, "Rendering", "Partner view rate",
 	      "Times a second your partner's view is drawn. 0 draws it every frame. Runs: 0, or 30 and up." },
-	    { feature_t::newer_dxvk, "Rendering", "Newer DXVK",
-	      "Draws through a newer version than the game's. From the next start." },
 	    { feature_t::raw_mouse_thread, "Input", "Mouse on its own thread",
 	      "A 4000 or 8000 Hz mouse no longer costs frames." },
 	    { feature_t::xinput_throttle, "Input", "Fewer controller probes",
@@ -162,9 +160,8 @@ namespace p2sr::settings {
 	}
 
 	// a row that can have exceptions by place, and be held by a bind when it is on/off: every listed
-	// row but those read at the start only, and the load delay, a coop session's own value that nothing
-	// keeps.
+	// row but the load delay, a coop session's own value that nothing keeps.
 	inline bool conditional_row( feature_t which ) noexcept {
-		return !start_only( which ) && which != feature_t::load_delay;
+		return which != feature_t::load_delay;
 	}
 }

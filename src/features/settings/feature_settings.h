@@ -27,12 +27,6 @@ namespace p2sr::settings {
 	// this (feature_active).
 	int effective_value( feature_t which, int value, const exception_t* place, hold_t hold ) noexcept;
 
-	// rows the client reads once, as the game starts: their setting is the next start's, the row stays
-	// what this run has.
-	constexpr bool start_only( feature_t which ) noexcept {
-		return which == feature_t::newer_dxvk;
-	}
-
 	// the two timers: every run is timed and split, so nothing switches them off. the HUD editor hides one.
 	constexpr bool always_on( feature_t which ) noexcept {
 		return which == feature_t::cm_timer || which == feature_t::autosplitter;
@@ -141,8 +135,7 @@ namespace p2sr::settings {
 			return m_here;
 		}
 
-		// whether a row can have exceptions: the on/off and number rows, but not those read at the start
-		// only.
+		// whether a row can have exceptions: the on/off and number rows.
 		bool placeable( setting_id_t setting ) const;
 
 		// a row's exceptions, in their order; empty for none. set_places replaces and saves them, without

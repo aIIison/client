@@ -254,7 +254,6 @@ namespace p2sr::settings {
 		    { "performance_rendering" },
 		    { "performance_loading" },
 		    { "feature_raw_mouse_thread" },
-		    { "feature_newer_dxvk" },
 		    { "feature_shadow_depth_fps", advanced, "Shadow depth refresh rate" },
 		    { "feature_partner_view_fps", advanced },
 		    { "feature_frame_queue_depth", advanced },

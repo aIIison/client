@@ -54,8 +54,8 @@ run's folder (`scripts/install.ps1`) and started without `-p2sr_data`, so the cl
 default user data folder. The game alone gets `APPDATA` (`XDG_DATA_HOME` on Linux) pointing at the
 run's folder, so that default is `<run folder>/P2SR Client` (`p2sr-client` on Linux), laid out like
 the player's own. `tests/game/history.ps1` uses it to check the run history across a restart (#354).
-`tests/game/newer_dxvk.ps1` uses it to check which `dxvk_d3d9.dll` the game loads with *Newer DXVK*
-on and off, and that nothing in the game's `bin/` changes (#383).
+`tests/game/bundled_dxvk.ps1` uses it to check that the game draws through the client's DXVK, or
+through its own when that is missing, and that nothing in the game's `bin/` changes (#383).
 With `-Build` set to an extracted release package (docs/releasing.md), it installs and boots the
 package the way a tester would.
 

@@ -1,8 +1,7 @@
 #!/usr/bin/env pwsh
 # the Performance HUD's latency readouts: runs tests/game/hud_latency.cfg
-# through scripts/game_test.ps1, installed with Newer DXVK on (so the client's
-# Vulkan layer runs even in a game started as administrator) and the
-# readouts on in every layout. tests/game/timescale.ps1 then checks the
+# through scripts/game_test.ps1, installed, with the readouts on in every
+# layout. tests/game/timescale.ps1 then checks the
 # stretch with them on keeps game time with wall time, and the HUD's numbers
 # are printed next to p2sr_trace's summary and p2sr_latency_timings' medians
 # for the same frames.
@@ -22,11 +21,7 @@ $folder = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-latency-' + [guid]::N
 $data = Join-Path $folder 'P2SR Client'
 New-Item -ItemType Directory -Force -Path $data | Out-Null
 $options = '"1 top 0 0.05 input_delay=with_high render_time=1 delay_graph=1"'
-$lines = @(
-    'feature_newer_dxvk = 1'
-) + (
-    'cm', 'fullgame', 'practice' | ForEach-Object { "hud.$_.performance = $options" }
-)
+$lines = 'cm', 'fullgame', 'practice' | ForEach-Object { "hud.$_.performance = $options" }
 Write-TestSettings $data $lines
 
 $arguments = @{
