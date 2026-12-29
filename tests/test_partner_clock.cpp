@@ -655,6 +655,7 @@ namespace p2sr::tests {
 			// an object brought to its place.
 			link_t object      = link_at( link_kind_t::object );
 			object.m_place     = place;
+			object.m_near      = recorded_partner::match_reach;
 			auto       brought = rig_at_link( object );
 			const auto bring   = [ & ] { bring_cube( *brought, place ); };
 			all                = stands_then_goes( *brought, bring, "object" ) && all;

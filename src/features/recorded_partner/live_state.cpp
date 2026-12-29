@@ -524,7 +524,7 @@ namespace p2sr::recorded_partner {
 			if( link.m_reach >= 0.0f )
 				return near_place( m_watched, link.m_place, link.m_reach );
 
-			return coming( link.m_place, std::max( link.m_near, match_reach ) );
+			return coming( link.m_place, link.m_near );
 
 		case link_kind_t::gel:
 			return gel_there( link, live.m_entity );

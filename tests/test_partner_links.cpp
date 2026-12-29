@@ -34,6 +34,7 @@ namespace p2sr::tests {
 		using recorded_partner::link_kind_name;
 		using recorded_partner::link_kind_t;
 		using recorded_partner::link_t;
+		using recorded_partner::match_reach;
 		using recorded_partner::outcome_kind_t;
 		using recorded_partner::outcome_late;
 		using recorded_partner::partner_held_t;
@@ -587,14 +588,23 @@ namespace p2sr::tests {
 			const link_t* brought = find_link( demo, link_kind_t::object );
 
 			bool lies = brought && brought->m_made == 300 && brought->m_used == 400 && brought->m_block == 399 &&
-			            brought->m_reach < 0.0f && brought->m_near == 0.0f;
+			            brought->m_reach < 0.0f && brought->m_near == match_reach;
 
 			// still 120 units off when it set out for it (Bridge Catch): as near will do.
 			demo.m_held[ 0 ].m_coming.push_back( { 390, { 400.0f, 120.0f, 0.0f }, { }, { }, 0u, 0u, 390 } );
 			demo.m_held[ 0 ].m_coming.push_back( { 399, { 400.0f, 120.0f, 0.0f }, { }, { }, 0u, 0u, 399 } );
 			build_links( demo, nullptr, nullptr );
 			brought = find_link( demo, link_kind_t::object );
-			lies    = lies && brought && brought->m_near == 120.0f + hull_half;
+			lies    = lies && brought && brought->m_near == 120.0f + hull_half && brought->m_lag == 0;
+
+			// thrown at it, 5 units a tick: within reach of it for the last 4 of them.
+			for( demos::demo_moment_t& one : demo.m_held[ 0 ].m_coming )
+				one.m_velocity.m_y = -300.0f;
+
+			demo.m_held[ 0 ].m_coming.front( ).m_position.m_y += 45.0f;
+			build_links( demo, nullptr, nullptr );
+			brought = find_link( demo, link_kind_t::object );
+			lies    = lies && brought && brought->m_lag == 3;
 
 			// caught in a jump from 250 on, before the runner has it.
 			for( demos::demo_moment_t& moment : demo.m_moments )

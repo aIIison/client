@@ -513,6 +513,9 @@ namespace p2sr::recorded_partner {
 
 		// -- 8: objects --
 
+		// an object moves from this many units a tick on.
+		constexpr float object_slowest{ 0.5f };
+
 		// the tick somebody else had brought what the partner picks up; -1 when nobody did.
 		std::int32_t brought_at( const replay_demo_t& demo, const partner_held_t& held ) noexcept {
 			std::int32_t brought = brought_by_runner( demo, held );
@@ -545,6 +548,25 @@ namespace p2sr::recorded_partner {
 			return brought > held.m_from - catch_lead ? none : brought;
 		}
 
+		// for how many ticks up to the block tick the run's object had been on its way within reach of the place. 0 for
+		// one that lay there.
+		std::int32_t comes_for( const partner_held_t& held, const link_t& link ) noexcept {
+			std::int32_t ticks{ };
+			path_t       at{ }, before{ };
+
+			while( ticks < ramp_ticks && path_at( held.m_coming, link.m_block - ticks, at ) &&
+			       path_at( held.m_coming, link.m_block - ticks - 1, before ) ) {
+				const bool lies = apart( at.m_position, before.m_position ) < object_slowest;
+
+				if( lies || apart( before.m_position, link.m_place ) > link.m_near )
+					break;
+
+				++ticks;
+			}
+
+			return ticks;
+		}
+
 		void object_links( const replay_demo_t& demo, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
 			for( const partner_held_t& held : demo.m_held ) {
 				if( held.m_from <= demo.m_run_start || held.m_path.empty( ) )
@@ -566,8 +588,14 @@ namespace p2sr::recorded_partner {
 				if( comes && path_at( held.m_coming, link.m_block, was ) )
 					link.m_near = apart( was.m_position, link.m_place ) + hull_half;
 
+				link.m_near = std::max( link.m_near, match_reach );
+
 				if( runner )
 					as_near( link, *runner, link.m_place, held.m_from );
+
+				// one still on its way is taken as far along it as the run's was.
+				if( comes && link.m_reach < 0.0f )
+					link.m_lag = comes_for( held, link );
 
 				out.push_back( link );
 			}
