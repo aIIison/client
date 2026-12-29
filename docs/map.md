@@ -123,13 +123,9 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | Part | Looking for | Files |
 |---|---|---|
 | `game( )` | renderer, engine bridge, fixes, plugin block; Vulkan layer and latency | `game_part`, `game_display` |
-| `loading( )` | loading and boot screens, instant savestates; closing and starting the game again; the startup film | `loading_part`, `loading_restart`, `loading_splash` |
-| `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_game_config`, `settings_pages` |
-| `mods( )` | mods, modpacks and their pages | `mods_part` |
+| `settings( )` | Settings' screen, the feature rows and their values by place, when the game's config is written | `settings_part`, `settings_game_config` |
 | `run( )` | starting a map or a Solo Co-op session, what a level start and a map load do, Restart's pre-run check, Run mode, the run-finished panel, a workshop map's time | `run_part`, `run_start` |
-| `tools( )` | the pages of split triggers and viewsnaps, opening their editors, the shipped sets | `tools_part`, `tools_viewsnaps` |
-| `hud( )` | HUD, its editor | `hud_part` |
-| `menus( )` | what every menu asks of the game: pausing it, leaving the map, opening a screen; the boards' worker | `menus_part` |
+| `menus( )` | what every menu asks of the game: pausing it, leaving the map, opening a screen | `menus_part` |
 
 What `p2sr_status` prints is in `client_status.cpp`.
 
@@ -143,7 +139,19 @@ These have no part, and add themselves from the folder of their feature:
 - the recorded partner, its demos and a full run with it;
 - what belongs to a run or to practice: the timers, restart and instant restart, the takeover, the practice tools
   (`src/features/practice/practice_rows.h` has their switches), split triggers and their editor, viewsnaps, the load
-  delay and the funnel.
+  delay and the funnel;
+- loading (`src/features/loading/`): the loading and boot screens, closing and starting the game again
+  (`game_restart.h`) and the startup film (`startup_film_client.h`); the calls the engine makes during a load are in
+  `src/frontend/load_hooks.h`;
+- what Settings shows beside its own rows: the game's own options and Keys & mouse, the options the client keeps for the
+  game (`src/features/game_options/kept_options.h`), the custom actions and the keys that run them
+  (`src/features/custom_actions/key_runs.h`), what an action or a snap holds for a while
+  (`src/features/settings/held_values.h`), the tools of Session settings (`session_tools.h`), the menus' sounds, About
+  and the update check. `OpenSettings` (`open_settings.h`) opens Settings and loads its pages ahead;
+- the pages of split triggers and viewsnaps, and the sets that ship with the client;
+- mods and modpacks (`src/mods/`, `src/features/modpacks/`), and their pages;
+- the HUD, its elements and its layout editor (`src/features/hud/`);
+- the worker that asks the boards (`src/leaderboard/leaderboard.h`), for the boards, submitting runs and the update check.
 
 What such a class asks of the rest of the client is in its `x_client.cpp`, and its console commands are there too, or in
 an `x_commands.cpp` when there are many.
@@ -198,7 +206,7 @@ the core, and a restart that switches instant savestates starts it in the game t
 their loading screen as always.
 
 1. The film falls down a shaft, in rounds, for as long as it takes. `src/splash/film.cpp` has the order of its pictures.
-2. `LoadingPart::prepare_splash_end( )` tells it when the menu or the resumed map is a second or two away. It leaves the
+2. `StartupFilm::nearly_ready( )` tells it when the menu or the resumed map is a second or two away. It leaves the
    soonest it can, and hangs in the air before its last part until `end_splash( )` says that it really is there.
 3. It ends through a portal into the real picture below it. Until then the game under it is silent, takes no input and a
    level in it is paused.

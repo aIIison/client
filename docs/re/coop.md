@@ -1827,7 +1827,7 @@ server turns the player away with `#Valve_Reject_Server_Full`.
 - The stock client sets the variable from the map's Workshop tags before it starts one, and
   resets it, with `cm_current_community_map`, once no map runs. It is `FCVAR_HIDDEN` and
   `FCVAR_REPLICATED`, with one instance in each of the two modules.
-- **What the client does:** `LoadingPart::tell_coop_map` writes the numbers of it as a load of its
+- **What the client does:** `LoadingScreen::tell_coop_map` writes the numbers of it as a load of its
   own server starts, 1 for a workshop map known to be for two, and 0 with the next other map.
 - **Where (Linux, Dec 2026):** `server.so` `0x8074a0` (the slots), `0x55b780` (the game rules),
   `0x3ac2a0` (the variable); `client.so` `0x8781e0`, `0xc3e700` and `0xc40290` (the reset).

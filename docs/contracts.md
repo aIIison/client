@@ -50,16 +50,15 @@ loaded before the engine by our own boot binary. There is one instance, `g_clien
 their own.
 
 - `bool startup( const startup_t& )`: `startup_t` carries the user data folder and safe mode.
-  Calls `install_features( )`, which wraps every install in `require( ok, "reason" )` or
-  `require( feature_t, ok, "reason" )`. A failure is recorded and the feature stays off; it
+  Calls `install_features( )`, which puts every component in (`core/component.h`) and wraps the install
+  of a part in `require( ok, "reason" )`. A failure is recorded and the feature stays off; it
   never stops the others. Returns false only without a user data folder.
 - `void shutdown( )`: removes features in an explicit, commented order (features first, then
   the UI, then the store so queued writes land); safe to call twice. The destructor calls it.
 - Services: `events( )`, `config( )`, `store( )`, `ui( )`, and `game_state( )` (read-only).
-- Parts: `game( )`, `loading( )`, `settings( )`, `mods( )`, `run( )`, `tools( )`, `hud( )`
-  and `menus( )`, each the struct that owns its area's features
-  (`src/core/client/x_part.h`). They and the helpers `client.h` marks as theirs are for
-  `src/core/client/` and tests, not for features.
+- What adds itself: `get< X >( )`, by its class.
+- Parts: `game( )`, `settings( )`, `run( )` and `menus( )`, what is left that isn't a class that adds itself
+  (`src/core/client/x_part.h`).
 - Run mode: `mode( )`, `set_mode( run_mode_t )` reapplies every feature and fires `mode_changed`.
 - Features: `feature( )`, `set_feature( )` (bounded by the row's maximum; refuses to switch on a
   feature that failed to install), `feature_available( )`, `feature_active( )`, `run_status( )`
@@ -70,20 +69,15 @@ their own.
   once the console is connected (#8, #17); tests read them directly.
 - `errors( )`: the install failures, in order.
 
-**Adding a feature to the client** edits its part and `client.cpp`, not `client.h`: the feature's
-member in `x_part.h`, one `require( feature_t::x, ... )` line in an install function of the part
-(`client.cpp` calls them in order), one `remove( )` line in `client_shutdown.cpp` at the place its
-dependencies demand (with a comment saying why), and one
-`x( ).m_x.set_enabled( feature_active( feature_t::x ) )` line in `apply_enabled_state( )`.
+**Adding a feature to the client** edits no file of the client's: it is a class derived from `Feature`
+([style.md](style.md), "What adds itself").
 
 ## `core/feature_table.h`
 
-The rows of the features that don't bring their own yet. A new feature is a class derived from `Feature`
-(`core/feature.h`), which carries its row; `feature_rows( )` and `feature_count( )` have both kinds, the table's first.
-The table shrinks as features move, and no row is added to it any more.
+What a feature's row is. Each feature is a class derived from `Feature` (`core/feature.h`) that carries its own;
+`feature_rows( )` and `feature_count( )` have them all, by name. `feature_t` is a row's index there, which
+`Feature::which( )` gives.
 
-One row per switchable feature, like p2boost's `fix_table.h`:
-`enum class feature_t` plus `feature_table[]` with a `static_assert` that keeps them in sync.
 Each `feature_info_t` row holds the name (used by `p2sr_feature` and the settings), the default
 value, the maximum (1 for a switch, higher for a rate such as `partner_view_fps`), the help text,
 the **run status**, the group and the **Run mode minimum** (`m_run_minimum`, #580): for a rate row
@@ -103,11 +97,8 @@ as off, and `m_grouped_in` the switch in Settings that stands for the row and a 
   available, mode )`, `strictest_run_status( values, available, mode )`, `run_status_name( )`,
   `run_mode_name( )`.
 
-The table had a row for every feature the plan names. p2boost's performance fixes (names, defaults, maxima and help
-copied from p2boost, `pending_approval` at first and `allowed` since verifiers approved them after #580) and the other
-fixes have moved to their classes, and so has what belongs to a run or to practice. A task implements its rows; it
-doesn't rename them or change their run status, default or maximum: that needs a `contract`
-issue, and a run status change also needs the verifiers.
+A task doesn't rename a row or change its run status, default or maximum: that needs a `contract` issue, and a run
+status change also needs the verifiers.
 
 ## `core/events.h`
 

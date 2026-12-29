@@ -1,6 +1,7 @@
 #pragma once
 
 #include "client.h"
+#include "player_cvar.h"
 #include "settings/feature_settings.h"
 #include "settings/session_rows.h"
 #include "settings/settings_screen.h"

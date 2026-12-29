@@ -166,7 +166,7 @@ bool CmScreen::watch_pb( const char* map ) {
 - **Put testable logic in free functions declared in the feature's header**, so tests can call
   them without the game. Example: `margin_ticks( ... )`, `format_time( ... )`.
 - When a class is split across files, comment the private section with the file that implements it:
-  `// settings_pages.cpp`.
+  `// hud_editor_client.cpp`.
 - No file headers and no license headers. A file starts with `#pragma once` or `#include`.
 
 ---
@@ -243,9 +243,7 @@ What hasn't moved to the classes above yet, area by area:
   `installed( ) const noexcept`, `set_enabled( bool ) noexcept` backed by a `std::atomic_bool`
   (relaxed).
 - `Client::shutdown( )` removes features in an explicit order, with comments that explain the order.
-- Its toggle is a row in `feature_table.h`: an `enum class` plus a table row, with a
-  `static_assert` that keeps the two in sync. Each row also records whether the feature is
-  allowed in **Run mode**.
+- What has a switch is no longer done this way: a row belongs to a class (`Feature`).
 
 ### Shared constants
 - A constant that means the same in two places is defined once, in the lowest header both can use:

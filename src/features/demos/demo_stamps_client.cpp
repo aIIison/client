@@ -16,6 +16,7 @@
 #include "hud/hud.h"
 #include "fps/frametime_uncap.h"
 #include "fullgame/fullgame.h"
+#include "game_options/cvar_rows.h"
 #include "game_options/portal_funnel.h"
 #include "latency/frame_limiter.h"
 #include "loading/load_uncap.h"
