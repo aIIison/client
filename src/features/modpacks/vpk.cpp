@@ -1,5 +1,6 @@
 #include "vpk.h"
 
+#include "files.h"
 #include "text.h"
 #include "vpklib/packedstore.h"
 
@@ -209,6 +210,25 @@ namespace p2sr::modpacks {
 
 		tree_reader_t reader{ bytes, start, end, files };
 		return reader.read_tree( );
+	}
+
+	bool read_vpk_tree( const std::string& path, std::string& bytes, vpk_header_t& header ) {
+		// a VPK's directory lists every file it holds: a big texture pack's is a few megabytes.
+		constexpr std::size_t max_directory{ 64 * 1024 * 1024 };
+
+		if( !read_file_part( path, 0, sdk::vpk_header_v2_size, bytes ) )
+			return false;
+
+		if( !read_vpk_header( bytes, header ) || header.m_tree_size > max_directory )
+			return false;
+
+		// the tree goes on past what was read with the header.
+		const std::size_t length = header.m_size + header.m_tree_size;
+
+		if( length <= bytes.size( ) )
+			return true;
+
+		return read_file_part( path, 0, length, bytes ) && bytes.size( ) == length;
 	}
 
 	std::string write_vpk_directory( const std::vector< vpk_file_t >& files ) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "interface.h"
+#include "tier1/utl_containers.h"
 #include "virtual.h"
 
 namespace p2sr::sdk {
@@ -32,6 +33,10 @@ namespace p2sr::sdk {
 			Virtual< void( const char* path, const char* path_id, SearchPathAdd_t add_type ), 10 > AddSearchPath;
 			Virtual< bool( const char* path, const char* path_id ), 11 >                           RemoveSearchPath;
 
+			// the folders of a path ID in their order, ";" between them. returns the text's length, longer than size when
+			// it was cut.
+			Virtual< int( const char* path_id, bool get_pack_files, char* path, int size ), 16 > GetSearchPath;
+
 			Virtual< bool( const char* name, const char* path_id ), 18 >                           RemoveFile;
 			Virtual< bool( const char* old_name, const char* new_name, const char* path_id ), 19 > RenameFile;
 
@@ -53,6 +58,9 @@ namespace p2sr::sdk {
 			// "_dir.vpk".
 			Virtual< void( const char* base, SearchPathAdd_t add_type ), 110 > AddVPKFile;
 			Virtual< void( const char* base ), 111 >                           RemoveVPKFile;
+
+			// adds the name of each VPK of that list, in its order. the texts are the caller's to free.
+			Virtual< void( CUtlVector< CUtlString >& names ), 112 > GetVPKFileNames;
 		};
 
 		IBaseFileSystem* base( ) noexcept {

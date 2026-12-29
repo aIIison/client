@@ -92,6 +92,21 @@ namespace p2sr {
 		const bool installed = m_demo_stamps.install( stamp_sources( ) );
 
 		m_client->require( installed, "demo stamps unavailable: no room for their event listeners" );
+
+		// the texts the game compiles its scripts from.
+		ScriptCompiler::listener_t scripts{ };
+		scripts.m_made    = member_callback< &demos::DemoStamps::script_machine_made >;
+		scripts.m_gone    = member_callback< &demos::DemoStamps::script_machine_gone >;
+		scripts.m_input   = member_callback< &demos::DemoStamps::script_input >;
+		scripts.m_context = &m_demo_stamps;
+
+		if( installed )
+			m_client->game( ).m_engine.script_compiler( ).listen( scripts );
+	}
+
+	void DemosPart::remove_stamps( ) {
+		m_client->game( ).m_engine.script_compiler( ).listen( { } );
+		m_demo_stamps.remove( );
 	}
 
 	demos::stamps_sources_t DemosPart::stamp_sources( ) {
@@ -113,6 +128,11 @@ namespace p2sr {
 		sources.m_binaries       = { sources.m_client_library, os::executable_path( ) };
 		sources.m_game_root      = &Client::game_root;
 		sources.m_server_plugin  = &EngineBridge::server_plugin;
+
+		// the game's files and scripts.
+		sources.m_client_folder   = m_client->user_data( );
+		sources.m_mounted         = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::search_paths, &SearchPaths::mounted >;
+		sources.m_scripts_problem = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::script_compiler, &ScriptCompiler::problem >;
 
 		// what runs in this session.
 		sources.m_state       = demos_callback< &DemosPart::stamp_state >;

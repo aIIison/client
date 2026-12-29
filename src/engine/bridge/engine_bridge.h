@@ -23,7 +23,6 @@
 #include "frame_metrics.h"
 #include "game_config.h"
 #include "game_state.h"
-#include "held_buttons.h"
 #include "held_input.h"
 #include "key_releases.h"
 #include "menu_start.h"
@@ -35,6 +34,7 @@
 #include "rush.h"
 #include "save_redirect.h"
 #include "savestate_service.h"
+#include "script_compiler.h"
 #include "search_paths.h"
 #include "server/entities.h"
 #include "server/global_vars.h"
@@ -57,11 +57,9 @@
 #include <cstdint>
 #include <string>
 #include <thread>
-#include <utility>
 #include <vector>
 
 namespace p2sr {
-
 	namespace sdk {
 		class CChallengeModeEndNode;
 		class CDemoRecorder;
@@ -285,7 +283,8 @@ namespace p2sr {
 		// the keys that went up since the last frame.
 		KeyReleases& key_releases( ) noexcept;
 
-		Captions& captions( ) noexcept;
+		Captions&       captions( ) noexcept;
+		ScriptCompiler& script_compiler( ) noexcept;
 
 		// the game's own config, and the settings in it.
 		GameConfig& game_config( ) noexcept;
@@ -871,6 +870,7 @@ namespace p2sr {
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
 		Captions                            m_captions;
+		ScriptCompiler                      m_script_compiler;
 		Aliases                             m_aliases;
 		PlayerModel                         m_player_model;
 		DemoRecorderData                    m_demo_recorder_data;

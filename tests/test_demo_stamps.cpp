@@ -146,12 +146,12 @@ namespace p2sr::tests {
 			const bool waited = sink.m_writes == 0;
 
 			// the file opens: the record, the timer entry that waited and its moment, the snapshot (time, client, mode,
-			// status, badge, features, test mode, variables, modpacks, content mods and their HUD elements: none) and
-			// the mod's start.
+			// status, badge, features, test mode, variables, modpacks, content mods and their HUD elements: none),
+			// four about the game's files and scripts, which nobody tells of here, and the mod's start.
 			sink.m_tick = 2;
 			sink.open( );
 			const bool snapshot = stamps.stamping( ) && stamps.recording( ) && sink.m_listener &&
-			                      sink.m_writes == 1 + 2 + 1 + 1 + 3 + feature_count( ) + 1 + 2 + 1 + 2 + 1;
+			                      sink.m_writes == 1 + 2 + 1 + 1 + 3 + feature_count( ) + 1 + 2 + 1 + 2 + 4 + 1;
 
 			// a frame that changes nothing writes nothing. the first one says how frames are counted.
 			sink.m_tick = 3;

@@ -3,11 +3,13 @@
 #include "blake3.h"
 #include "events.h"
 #include "feature_table.h"
+#include "game_files.h"
 #include "held_stamps.h"
 #include "job_queue.h"
 #include "plugin_data_host.h"
 #include "run/run_mode.h"
 #include "run_id.h"
+#include "script_inputs.h"
 #include "setting_stamps.h"
 #include "stamp_format.h"
 #include "stamped_files.h"
@@ -141,6 +143,15 @@ namespace p2sr::demos {
 		// null: no game files are checked.
 		std::string ( *m_game_root )( ){ };
 
+		// the client's own data, which demos call "client".
+		std::string m_client_folder;
+
+		// what the game looks in for its files now; false when it doesn't say. null: the demos say that it isn't known.
+		bool ( *m_mounted )( void* context, mounted_content_t& content ){ };
+
+		// why nobody tells of the scripts (script_input), null while somebody does. without this: nobody does.
+		const char* ( *m_scripts_problem )(void* context){ };
+
 		// the client's mode, run status and feature rows now.
 		void ( *m_state )( void* context, stamp_state_t& state ){ };
 		void* m_context{ };
@@ -211,6 +222,11 @@ namespace p2sr::demos {
 		// called on the modpacks' changes, never per frame.
 		void modpacks_changed( );
 
+		// the game made a script machine, for "server" or "client"; it is gone; and a text the game gives it to compile.
+		void script_machine_made( const void* machine, const char* owner );
+		void script_machine_gone( const void* machine );
+		void script_input( const void* machine, const char* name, const char* text );
+
 		// the content mods' HUD elements may show elsewhere, or not any more: a recording writes them again when they
 		// do. called on the HUD's changes, never per frame.
 		void content_hud_changed( );
@@ -246,9 +262,10 @@ namespace p2sr::demos {
 			return m_binaries_crc.load( std::memory_order_acquire );
 		}
 
-		// waits until the worker hashed everything asked of it so far (tests).
+		// waits until the workers hashed everything asked of them so far (tests).
 		void flush_hashes( ) {
 			m_hashing.flush( );
+			m_scripts.flush( );
 		}
 
 		// PluginDataHost: what the native mods write through (demo_stamps_mods.cpp).
@@ -274,11 +291,6 @@ namespace p2sr::demos {
 			std::size_t                           m_segment_count{ };
 			std::int32_t                          m_split_ticks{ };  // the run's time at its last split
 			std::int32_t                          m_start_tick{ };   // the game tick the run started on
-		};
-
-		struct file_sum_t {
-			std::string   m_path;
-			std::uint32_t m_crc;
 		};
 
 		struct binding_t {
@@ -308,13 +320,21 @@ namespace p2sr::demos {
 		// the client's state, and what it has changed of it.
 		void write_state( bool all );
 		void write_badge( const run_mode::badge_t& badge );
-		void write_files( );
 		void write_settings( );
 		void write_modpacks( bool always );
 		void write_content_mods( );
 		void write_content_hud( bool always );
 		void write_places( );
 		void write_variable( const char* name, const char* value );
+
+		// demo_stamps_content.cpp: the game's files, VPKs and scripts.
+		bool follow_mounts( );
+		void mounts_changed( );
+		void write_mounts( );
+		void write_files( );
+		void write_scan( const content_scan_t& scan );
+		void start_scripts( );
+		void write_scripts( );
 
 		// demo_stamps_timer.cpp: the timer's entries.
 		void timer_entry( const char* event, const char* fields );
@@ -385,7 +405,8 @@ namespace p2sr::demos {
 		std::atomic_bool m_incomplete{ };
 		bool             m_told_incomplete{ };
 
-		// what this file has: the game files' checksums, the client's state, the modpacks and the badge.
+		// what this file has: the game files' checksums (of what is mounted now), the client's state, the modpacks and the
+		// badge.
 		bool                            m_files_written{ };
 		stamp_state_t                   m_state{ };
 		std::vector< stamp::modpack_t > m_modpacks;
@@ -431,6 +452,11 @@ namespace p2sr::demos {
 		bool                 m_id_written{ };
 		bool                 m_in_level{ };
 
+		// what the game looks in as the client last knew it, what it found there, and the scripts.
+		content_places_t m_places;
+		GameFiles        m_files;
+		ScriptInputs     m_scripts;
+
 		// what waits for the demo to take data again. the runs' own messages wait for a recording to start too.
 		HeldStamps m_held;
 		char       m_map[ 64 ]{ };  // the last map loaded
@@ -447,13 +473,11 @@ namespace p2sr::demos {
 		start_fn_t                         m_start_listener{ };
 		void*                              m_start_context{ };
 
-		// the worker: the binaries' checksum and the game files' at install, then each library the record lists,
-		// once.
+		// the worker: the binaries' checksum and a look at the game files at install, then each library the record lists,
+		// once, and another look when something else is mounted.
 		JobQueue                     m_hashing;
 		std::atomic_bool             m_stop{ };
 		std::atomic< std::uint32_t > m_binaries_crc{ };
-		std::atomic_bool             m_files_ready{ };
-		std::vector< file_sum_t >    m_files;  // the worker's until m_files_ready
 
 		// a library's path (folded) -> the hash of its file.
 		std::mutex                               m_hash_mutex;

@@ -95,6 +95,13 @@ namespace p2sr {
 
 		install_ui_sound( );
 
+		// the texts the scripts are compiled from, for the demos.
+		const Module vscript = sdk::vscript( );
+
+		if( !m_script_compiler.install( sdk::InterfaceFactory{ vscript }.get< sdk::IScriptManager >( ), vscript ) )
+			add_problem( "engine bridge: the game's script manager couldn't be hooked; the demos don't say which "
+			             "scripts were compiled" );
+
 		// the signed-in Steam account, for the boards from the main menu on.
 		if( !m_steam_user.connect( sdk::module_files::steam_api ) )
 			add_problem(
@@ -601,6 +608,7 @@ namespace p2sr {
 		name_second_player( nullptr );
 		m_second_name = nullptr;
 		m_captions.disconnect( );
+		m_script_compiler.remove( );
 		m_console_capture.remove( );
 		m_commands.disconnect( );
 		m_interfaces.disconnect( );

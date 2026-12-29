@@ -233,6 +233,9 @@ namespace p2sr::demos::stamp {
 			case message_content_hud_more:
 				return message_content_hud;
 
+			case message_mounts_more:
+				return message_mounts;
+
 			default:
 				return message_record;
 			}
@@ -247,8 +250,9 @@ namespace p2sr::demos::stamp {
 				return;
 			}
 
+			// a mount may have any character in its name but the end of a line.
 			if( more.m_value != "none" )
-				report.m_entries.back( ).m_value += "; " + more.m_value;
+				report.m_entries.back( ).m_value += ( list == message_mounts ? "\n" : "; " ) + more.m_value;
 		}
 
 		// "<splits>; total <n> ticks" without the total, which it gives.

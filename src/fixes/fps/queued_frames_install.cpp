@@ -76,7 +76,9 @@ namespace p2sr {
 	bool QueuedFrames::find_os_functions( ) {
 		m_tls_get_addr = &sdk::tls_get_addr;
 		m_event_wait   = &sdk::CThreadSyncObject::Wait;
-		m_mem_alloc    = &sdk::g_pMemAlloc;
+
+		// on Windows the context isn't the engine's: make_context allocates it.
+		m_mem_alloc = os::linux_build ? &sdk::g_pMemAlloc : nullptr;
 
 		m_tls_get_value   = &sdk::TlsGetValue;
 		m_tls_set_value   = &sdk::TlsSetValue;

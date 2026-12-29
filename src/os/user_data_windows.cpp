@@ -58,6 +58,19 @@ namespace p2sr::os {
 		                                                                                           : std::string{ };
 	}
 
+	std::string path_from_game( const std::string& path ) {
+		const std::wstring wide = from_ansi( path );
+
+		// a short name has a long one only while the file is there.
+		std::wstring long_name( 4096, L'\0' );
+		const DWORD  length = GetLongPathNameW( wide.c_str( ), long_name.data( ), static_cast< DWORD >( long_name.size( ) ) );
+
+		if( length == 0 || length >= long_name.size( ) )
+			return to_utf8_path( wide.data( ), wide.size( ) );
+
+		return to_utf8_path( long_name.data( ), length );
+	}
+
 	void local_time_text( char ( &out )[ 32 ] ) noexcept {
 		SYSTEMTIME time{ };
 		GetLocalTime( &time );
