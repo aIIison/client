@@ -640,9 +640,10 @@ namespace p2sr::tests {
 
 			std::string stances;
 
-			for( const sample_t& sample : samples )
-				stances += sample.m_airborne ? 'a' : sample.m_ducked ? 'd'
-				                                                     : 'g';
+			for( const sample_t& sample : samples ) {
+				const char below = sample.m_ducked ? 'd' : 'g';
+				stances += sample.m_airborne ? 'a' : below;
+			}
 
 			return stances == "gggaaagdgg";
 		}
