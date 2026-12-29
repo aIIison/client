@@ -214,10 +214,10 @@ scripts/       PowerShell 7 (pwsh) scripts that run on both OSes: build, format,
 third_party/   RmlUi, FreeType, SQLite (vendored, pinned)
 ```
 
-### Core contracts (frozen in Wave 0, see `docs/contracts.md`)
+### Core contracts (`docs/contracts.md`)
 Parallel work is only safe if everyone codes against the same small set of interfaces.
-Wave 0 writes these headers and the doc that explains them. After that, changing one is a
-`contract` issue, never a drive-by edit.
+Wave 0 writes these headers and the doc that explains them. After that, a refactor that behaves the
+same may change one, and a change in what it promises is a `contract` issue.
 
 - **`core/client.h`**: the `Client` class (p2boost's `Plugin` pattern). Every feature is a member
   object with `bool install( ... )`, idempotent `void remove( )`, `installed( )` and `set_enabled( )`.
@@ -237,7 +237,7 @@ Wave 0 writes these headers and the doc that explains them. After that, changing
 - **`data/store.h`**: attempts, PBs, splits, sessions. Pure C++ API, SQLite hidden behind it.
 - **`core/config.h`**: typed settings with defaults, one value each in every game mode, change events.
 - **`os/os.h`** and **`os/abi.h`**: everything platform-specific the rest of the code needs,
-  behind one API, plus the calling conventions and a few compiler words. Written by task 0.6, frozen when it lands.
+  behind one API, plus the calling conventions and a few compiler words. Written by task 0.6.
 
 - **`sdk/p2sr_mod.h`**: the public mod API (section 4). Unlike the internal contracts above, this
   one is a promise to people outside the project: versioned, append-only, never broken within
@@ -538,7 +538,7 @@ without delaying a usable build.
 
 The goal is maximum parallelism with minimal merge pain. The rules that make that work:
 
-1. **Contracts first.** Wave 0 freezes the shared headers. Parallel tracks only meet at those
+1. **Contracts first.** Wave 0 writes the shared headers. Parallel tracks only meet at those
    interfaces, so they don't need to talk to each other.
 2. **One issue = one agent = one branch = one PR.** Issues are written to be self-contained:
    any model can pick one up cold using only the issue, `AGENTS.md`, `docs/style.md` and
@@ -559,7 +559,7 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
    tests on both OSes) must be green when a change needs it (AGENTS.md, step 5). It runs on ready (non-draft) PRs that
    change code or build files and don't say `[skip ci]`, on release tags and on demand; never on docs-only changes or
    on main after a merge (a daily run on main only refreshes the compiler cache,
-   [releasing.md](releasing.md#ci-builds-and-the-compiler-cache)). Agents check locally first and push once. Contract changes need a separate `contract` issue approved first.
+   [releasing.md](releasing.md#ci-builds-and-the-compiler-cache)). Agents check locally first and push once. A change in what a contract promises needs a separate `contract` issue approved first.
 8. **Spec gaps become issues, not guesses.** If an agent finds the spec is missing something,
    it opens a `question` issue and keeps to its scope.
 9. **Everything the humans say is written down.** Every instruction, preference or decision a
@@ -581,7 +581,7 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
 | `performance` | Affects frame time; needs bench numbers in the PR |
 | `wave-0` … `wave-4` | Delivery wave |
 | `area:<name>` | os, boot, core, memory, engine, platform, ui, data, features, fixes, frontend, mods, leaderboard, coop, triggers, tooling, docs |
-| `contract` | Changes a frozen interface; needs approval before code |
+| `contract` | Changes what a shared interface promises; needs approval before code |
 | `question` | Spec gap or decision needed |
 
 ---
@@ -600,6 +600,6 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
 | GPL scares off mod authors | MIT SDK plus a GPL section 7 mod exception, signed off in task 1.7 |
 | Board API changes or moves domain | Configurable base URL, models tested against recorded JSON, old-boards fallback; board changes coordinated in portal2-cm-boards-v2 |
 | Board unreachable | Cached results with TTL, offline-first CM browser, every network failure is a quiet "offline" state, never an error dialog |
-| Merge conflicts between agents | Frozen contracts + declared file scope + small PRs |
+| Merge conflicts between agents | Shared contracts + declared file scope + small PRs |
 | Spec drift across models | `AGENTS.md`, `style.md`, `contracts.md` are mandatory reading; CI format check |
 | Leaked Valve source contamination | Forbidden outright (see `AGENTS.md`); only public SDK headers, REA work and p2boost |

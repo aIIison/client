@@ -1,5 +1,5 @@
 name: Contract change
-description: Propose a change to a frozen shared interface (docs/contracts.md).
+description: Propose a change in what a shared interface promises (docs/contracts.md). A refactor that behaves the same needs no issue.
 labels: [ "contract" ]
 body:
   - type: input

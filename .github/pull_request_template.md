@@ -5,7 +5,7 @@ Closes #
 
 ## Scope check
 - [ ] Only files inside the issue's declared scope changed
-- [ ] No frozen contract changed (or the `contract` issue is linked and approved)
+- [ ] No contract promises something else now (or the `contract` issue is linked and approved)
 
 ## Verification
 <!-- For each acceptance criterion: how you verified it. Say plainly if something needs the game and wasn't tested. -->

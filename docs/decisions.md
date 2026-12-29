@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · A refactor may change a contract
+**Decision:** a shared header is no reason to leave a refactor half done. When the behaviour stays the same, the header
+changes with it. Only a change in what it promises needs approval first.
+**Means:** `AGENTS.md` ("Contracts"), [contracts.md](contracts.md) and [plan.md](plan.md) say so. The mod API
+(`sdk/p2sr_mod.h`) stays append-only, as mods that others built depend on its layout. What issue 2206 left in place only
+because of `core/client.h` goes too.
+
 ### 2026-12-29 · maintainer · Short names for the SDK's declarations
 **Decision:** the types that declare the game's functions have one short name each instead of a template in a template,
 and a class that owns something is in PascalCase everywhere.
