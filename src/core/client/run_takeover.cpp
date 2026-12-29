@@ -5,14 +5,15 @@
 #include "coop_part.h"
 #include "demos_part.h"
 #include "feature_table.h"
+#include "fps/multicore.h"
 #include "game_part.h"
-#include "hud_part.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
 #include "practice/practice.h"
 #include "savestates/savestates.h"
 #include "settings/session_rows.h"
 #include "settings_part.h"
+#include "takeover/takeover_hud.h"
 #include "tools_part.h"
 #include "ui.h"
 
@@ -71,7 +72,7 @@ namespace p2sr {
 		// what it asks of the client.
 		sources.m_restart = run_callback< &RunPart::restart_for_takeover >;
 		sources.m_fade_in = member_callback< &Client::ui, &Ui::fade_in_picture >;
-		sources.m_show    = hud_callback< &HudPart::m_takeover_hud, &takeover::TakeoverHud::show >;
+		sources.m_show    = member_callback< &Client::get< takeover::TakeoverHud >, &takeover::TakeoverHud::show >;
 		sources.m_changed = run_callback< &RunPart::show_takeover_state >;
 		sources.m_toast   = &show_toast< toast_t::info >;
 
@@ -164,7 +165,7 @@ namespace p2sr {
 
 	// the cover is part of the HUD, which the player may have switched off.
 	bool RunPart::can_cover_takeover( ) const {
-		return m_client->hud( ).m_takeover_hud.installed( ) && m_client->feature_active( feature_t::hud );
+		return m_client->get< takeover::TakeoverHud >( ).works( ) && m_client->feature_active( feature_t::hud );
 	}
 
 	bool RunPart::can_keep_lead_in( ) const {
@@ -176,11 +177,11 @@ namespace p2sr {
 
 	// at the start of a later frame, as the player's own savestates.
 	bool RunPart::request_lead_in( bool load ) {
-		GamePart&            game      = m_client->game( );
+		EngineBridge&        engine    = m_client->game( ).m_engine;
 		const savestate_op_t operation = load ? savestate_op_t::load : savestate_op_t::save;
 
-		if( !game.m_engine.request_savestate( operation, savestates::lead_in_slot,
-		                                      run_callback< &RunPart::lead_in_done >, m_client ) )
+		if( !engine.request_savestate( operation, savestates::lead_in_slot, run_callback< &RunPart::lead_in_done >,
+		                               m_client ) )
 			return false;
 
 		// a demo still being written would come back with every retry, over the file of its finish: a taken over
@@ -193,7 +194,7 @@ namespace p2sr {
 			m_client->coop( ).m_robot_switch.level_restarts( );
 
 		// the multicore fix leaves the render mode alone until it is done.
-		game.m_fixes.hold_render_threading( true );
+		m_client->get< Multicore >( ).hold( true );
 		return true;
 	}
 

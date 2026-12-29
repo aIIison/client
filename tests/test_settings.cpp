@@ -1,4 +1,6 @@
 #include "config.h"
+#include "fps/partner_view.h"
+#include "fps/shadow_depth_reuse.h"
 #include "hud/crosshair.h"
 #include "feature_table.h"
 #include "game_options/cvar_rows.h"
@@ -136,8 +138,8 @@ namespace p2sr::tests {
 			const exception_t fast{ { only_in::challenge_mode, {} }, 250.0 };
 			const bool        toggle = effective_value( ghost::Ghost::which( ), 0, nullptr, hold_t::none ) == 0 &&
 			                    effective_value( ghost::Ghost::which( ), 0, &coop, hold_t::none ) == 1;
-			const bool number = effective_value( feature_t::partner_view_fps, 500, &fast, hold_t::none ) == 250 &&
-			                    effective_value( feature_t::partner_view_fps, 500, nullptr, hold_t::none ) == 500;
+			const bool number = effective_value( PartnerView::which( ), 500, &fast, hold_t::none ) == 250 &&
+			                    effective_value( PartnerView::which( ), 500, nullptr, hold_t::none ) == 500;
 			const bool held = effective_value( ghost::Ghost::which( ), 0, nullptr, hold_t::on ) == 1 &&
 			                  effective_value( ghost::Ghost::which( ), 1, &coop, hold_t::off ) == 0;
 
@@ -315,7 +317,7 @@ namespace p2sr::tests {
 
 			// a number on one map, and back to its own value on the next.
 			if( !( rows.set_places( rate, one_place( only_in::anywhere, 250.0, { "mp_coop_doors" } ) ) &&
-			       client.value( feature_t::partner_view_fps ) == 250 ) )
+			       client.value( PartnerView::which( ) ) == 250 ) )
 				return false;
 
 			const auto race = rows.set_context( in_level( true, false, true, false, false ), "mp_coop_race_2" );
@@ -323,7 +325,7 @@ namespace p2sr::tests {
 			       rows.acting( rate ) == 500.0 ) )
 				return false;
 
-			if( !( client.value( feature_t::partner_view_fps ) == 500 && client.value( ghost::Ghost::which( ) ) == 1 ) )
+			if( !( client.value( PartnerView::which( ) ) == 500 && client.value( ghost::Ghost::which( ) ) == 1 ) )
 				return false;
 
 			// set elsewhere (p2sr_feature): the row's own value is saved, the exception still counts.
@@ -347,7 +349,7 @@ namespace p2sr::tests {
 
 			// values are kept as the row keeps them: a switch's 0 or 1, a number in its range.
 			if( !( rows.set_places( rate, one_place( only_in::coop, 1e9 ) ) &&
-			       rows.places( rate )[ 0 ].m_value == feature_info( feature_t::partner_view_fps ).m_maximum &&
+			       rows.places( rate )[ 0 ].m_value == feature_info( PartnerView::which( ) ).m_maximum &&
 			       rows.set_places( ghost, one_place( only_in::coop, 7.0 ) ) && rows.places( ghost )[ 0 ].m_value == 1.0 ) )
 				return false;
 
@@ -397,7 +399,7 @@ namespace p2sr::tests {
 			         text_is( variant.m_place, "coop orange" ) && variant.m_value == 1.0 &&
 			         config.variant( rate, 0, variant ) && text_is( variant.m_place, "cm" ) && variant.m_value == 500.0 &&
 			         config.saved( config.find( "feature_pb_ghost" ) ) == 0.0 &&
-			         config.saved( rate ) == feature_info( feature_t::partner_view_fps ).m_default &&
+			         config.saved( rate ) == feature_info( PartnerView::which( ) ).m_default &&
 			         rows.places( config.find( "feature_hud" ) ).empty( );
 
 			// a row added later converts when it comes; then nothing is left.
@@ -408,7 +410,7 @@ namespace p2sr::tests {
 			passed = passed && text_is( config.text( only ), "" ) && !config.saved( late ) &&
 			         rows.places( late ).size( ) == 1 && rows.places( late )[ 0 ].m_place.m_where == only_in::coop;
 			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_doors" );
-			passed = passed && client.value( ghost::Ghost::which( ) ) == 1 && client.value( feature_t::partner_view_fps ) == 500 &&
+			passed = passed && client.value( ghost::Ghost::which( ) ) == 1 && client.value( PartnerView::which( ) ) == 500 &&
 			         config.toggle( late );
 			rows.remove( );
 
@@ -461,7 +463,7 @@ namespace p2sr::tests {
 			         text_is( config.text( config.find( FeatureSettings::conditions_setting ) ), "" ) &&
 			         rows.places( config.find( "feature_pb_ghost" ) ).size( ) == 2 && !config.save( );
 			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_race_2" );
-			passed = passed && client.value( feature_t::partner_view_fps ) == 250;
+			passed = passed && client.value( PartnerView::which( ) ) == 250;
 			rows.remove( );
 
 			return passed;
@@ -827,7 +829,7 @@ namespace p2sr::tests {
 			fake_client_t              client;
 			FeatureSettings::sources_t sources = client.sources( );
 			sources.m_available                = []( void*, feature_t which ) {
-                return which != feature_t::shadow_depth_reuse && which != feature_t::shadow_depth_fps;
+                return which != ShadowDepthReuse::which( ) && which != ShadowDepthRate::which( );
 			};
 
 			// a reason worded for developers, for the two unavailable rows.

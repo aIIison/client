@@ -28,6 +28,7 @@ namespace p2sr {
 
 		// the install steps, in the order Client runs them.
 		void install_stamps( );
+		void remove_stamps( );
 		void install_recording( );
 		void install_start( );
 		void install_watched_run( );
@@ -55,6 +56,7 @@ namespace p2sr {
 		// demos_stamps.cpp: what a demo is stamped with.
 		demos::stamps_sources_t    stamp_sources( );
 		demos::recorded_settings_t stamp_settings( );
+		void                       listen_to_gameplay( );
 
 		void stamp_state( demos::stamp_state_t& state ) const;
 		void stamp_native_mods( std::vector< demos::stamp_mod_t >& loaded ) const;
@@ -64,6 +66,7 @@ namespace p2sr {
 		void stamp_content_mods( std::vector< demos::stamp::content_mod_t >& content ) const;
 		void stamp_content_hud( std::vector< demos::stamp::content_element_t >& elements ) const;
 		void stamp_frame( demos::stamp_frame_t& frame );
+		void stamp_sight( gameplay_sight_t& sight );
 		void stamp_places( std::vector< demos::stamp::place_t >& places );
 		void demo_incomplete( );
 		void setting_files( const char* setting, std::vector< demos::setting_file_t >& files );

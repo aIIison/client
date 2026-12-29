@@ -1,16 +1,27 @@
 #include "angle_decay.h"
 
+#include "client.h"
 #include "client/entities.h"
+#include "client/run_part.h"
 #include "console.h"
+#include "fixes.h"
 #include "os.h"
 #include "x86.h"
 
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 
 namespace p2sr {
 
 	AngleDecay* AngleDecay::m_instance{ };
+
+	namespace {
+		// the argument at index as a number, or fallback when there are fewer.
+		float number_or( const sdk::CCommand& command, int index, float fallback ) noexcept {
+			return command.ArgC( ) > index ? static_cast< float >( std::atof( command.Arg( index ) ) ) : fallback;
+		}
+	}
 
 	float precise_acos( float cosine ) noexcept {
 		return std::acos( cosine );
@@ -187,6 +198,89 @@ namespace p2sr {
 		hold_unmoved_angles( before, after, mouse_x, mouse_y, self->upright( slot ), small_angle_decay_min_pitch );
 		angles[ 0 ] = after[ 0 ];
 		angles[ 1 ] = after[ 1 ];
+	}
+
+	// -- no_small_angle_decay --
+
+	SmallAngleDecay::SmallAngleDecay( )
+	    : Feature{ "no_small_angle_decay",
+	               "stop the view drifting after small turns: an axis the mouse didn't move this frame keeps its angle, "
+	               "as SAR's sar_patch_small_angle_decay does" } {
+		row( "Fixes", "No small angle decay",
+		     "The view doesn't drift while the mouse is still, with or without a snap." );
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+	}
+
+	void SmallAngleDecay::install( ) {
+		Fixes& fixes = get< Fixes >( );
+
+		fixes.commands( ).add( "p2sr_angle_decay_test",
+		                       "Development: run the game's ApplyMouse this many times with the mouse still on a view at "
+		                       "the pitch clamp, as the angle decay rows have it, and print where the view ends: "
+		                       "p2sr_angle_decay_test <passes>.",
+		                       &test_command );
+
+		if( !m_view.install( fixes.interfaces( ).entity_list( ) ) )
+			fail( "the client's ApplyMouse wasn't found on this build; the view drifts as the game has it" );
+	}
+
+	void SmallAngleDecay::remove( ) {
+		m_view.remove( );
+	}
+
+	void SmallAngleDecay::set_enabled( bool on ) {
+		m_view.set_small_enabled( on );
+	}
+
+	void SmallAngleDecay::test_command( const sdk::CCommand& command ) {
+		// refused in run mode, though it changes nothing in the game: the angles are the command's own.
+		if( !g_client.run( ).allow_development( "p2sr_angle_decay_test" ) )
+			return;
+
+		// the arguments, or a view at the pitch clamp and a mouse that doesn't move.
+		const int   passes  = command.ArgC( ) > 1 ? std::atoi( command.Arg( 1 ) ) : 0;
+		const float pitch   = number_or( command, 2, angle_decay_test_pitch );
+		const float mouse_y = number_or( command, 3, 0.0f );
+		float       angles[ 3 ]{ pitch, angle_decay_test_yaw, 0.0f };
+
+		// run the passes, and print where the view ends.
+		const AngleDecay& view = g_client.get< SmallAngleDecay >( ).view( );
+		if( passes <= 0 || !view.hold_still( passes, mouse_y, angles ) ) {
+			console_print( "[p2sr] angle_decay test: needs a level, a positive pass count and the fixes' signatures "
+			               "(p2sr_angle_decay_test <passes> [pitch] [mouse y])\n" );
+
+			return;
+		}
+
+		console_print(
+		    "[p2sr] angle_decay test: %d passes, mouse y %g, from %.6f %.6f to %.6f %.6f (minor %s, small %s)\n",
+		    passes, mouse_y, pitch, angle_decay_test_yaw, angles[ 0 ], angles[ 1 ], view.minor_enabled( ) ? "on" : "off",
+		    view.small_enabled( ) ? "on" : "off" );
+	}
+
+	// -- no_minor_angle_decay --
+
+	MinorAngleDecay::MinorAngleDecay( )
+	    : Feature{ "no_minor_angle_decay",
+	               "stop the view drifting from the pitch clamp: the game's pitch arc cosine is computed precisely in "
+	               "float, as SAR's sar_patch_minor_angle_decay does (Windows)" } {
+		row( "Fixes", "No minor angle decay",
+		     "The view doesn't drift while you look straight up or down, with or without a snap." );
+		goes_in( stage_t::first_frame );
+		after< SmallAngleDecay >( );
+	}
+
+	void MinorAngleDecay::install( ) {
+		if( !get< SmallAngleDecay >( ).view( ).minor_available( ) )
+			fail( sdk::C_Paint_Input::apply_mouse_acos.ported( )
+			          ? "the client's ApplyMouse or its arc cosine call wasn't found on this build; the view drifts as "
+			            "the game has it"
+			          : "not applicable here: this OS's game computes the pitch in float already" );
+	}
+
+	void MinorAngleDecay::set_enabled( bool on ) {
+		get< SmallAngleDecay >( ).view( ).set_minor_enabled( on );
 	}
 
 }

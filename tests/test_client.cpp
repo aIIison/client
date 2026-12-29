@@ -12,8 +12,10 @@
 #include "console.h"
 #include "events.h"
 #include "feature_table.h"
+#include "fps/partner_view.h"
 #include "game_maps.h"
 #include "game_options/remembered_cvar.h"
+#include "latency/frame_limiter.h"
 #include "menus/menu_screen.h"
 #include "practice/practice_screen.h"
 #include "run/ghost.h"
@@ -21,11 +23,13 @@
 #include "run_mode_test_support.h"
 #include "screen_input.h"
 #include "settings/settings_model.h"
+#include "stability/entity_serials.h"
 #include "store_schema.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
 #include "ui_backend.h"
+#include "visuals/crosshair_scale.h"
 
 #include <algorithm>
 #include <array>
@@ -162,9 +166,9 @@ namespace p2sr::tests {
 				return false;
 
 			// a row that didn't install takes 0 only; a value out of range is refused.
-			if( client.set_feature( feature_t::frame_limiter, 1 ) ||
-			    !client.set_feature( feature_t::frame_limiter, 0 ) ||
-			    client.set_feature( feature_t::partner_view_fps, 1001 ) )
+			if( client.set_feature( FrameLimiter::which( ), 1 ) ||
+			    !client.set_feature( FrameLimiter::which( ), 0 ) ||
+			    client.set_feature( PartnerView::which( ), 1001 ) )
 				return false;
 
 			// the boards install without asking, allowed in run mode. modpacks, on by default, await approval but count
@@ -300,7 +304,7 @@ namespace p2sr::tests {
 			bool passed = client.mode( ) == run_mode_t::run;
 
 			for( const feature_t which : { feature_t::savestates, feature_t::teleports, feature_t::noclip,
-			                               feature_t::timescale, feature_t::custom_ehm, feature_t::trigger_editor,
+			                               feature_t::timescale, CustomEhm::which( ), feature_t::trigger_editor,
 			                               feature_t::recorded_partner, feature_t::takeover } ) {
 				char name[ 48 ];
 				std::snprintf( name, sizeof( name ), "feature_%s", feature_info( which ).m_name );
@@ -315,7 +319,7 @@ namespace p2sr::tests {
 			if( !( settings::FeatureSettings::listed( feature_t::trigger_view ) &&
 			       settings::FeatureSettings::listed( route_line::RouteLine::which( ) ) &&
 			       settings::FeatureSettings::listed( feature_t::funnel_into_portals ) &&
-			       settings::FeatureSettings::listed( feature_t::prevent_ehm ) &&
+			       settings::FeatureSettings::listed( PreventEhm::which( ) ) &&
 			       settings::FeatureSettings::listed( ghost::Ghost::which( ) ) ) )
 				return false;
 
@@ -730,7 +734,7 @@ namespace p2sr::tests {
 			Config&            config = client.config( );
 			const setting_id_t scale  = config.find( "feature_crosshair_pixels" );
 			bool               passed = config.integer( scale ) == 32 && config.variant_count( scale ) == 1 &&
-			              client.feature( feature_t::crosshair_pixels ) == 32;
+			              client.feature( CrosshairScale::which( ) ) == 32;
 
 			Events&      events = client.events( );
 			game_state_t state{ };
@@ -741,23 +745,23 @@ namespace p2sr::tests {
 			load_map( events, state, frame, "sp_a1_intro1", 100 );
 			events.dispatch( entity_input_event_t{ "camera_intro", "logic_relay", "TeleportToView", "", 200 } );
 			frame_at( events, state, frame, 260 );
-			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 ) )
+			if( !( attempt_running( client ) && client.feature( CrosshairScale::which( ) ) == 32 ) )
 				return false;
 
 			end_level( events, state, frame, 300 );
-			if( !( !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
+			if( !( !client.set_feature( CrosshairScale::which( ), 0 ) ) )
 				return false;
 
 			load_map( events, state, frame, "sp_a1_wakeup", 400 );
-			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
-			       !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
+			if( !( attempt_running( client ) && client.feature( CrosshairScale::which( ) ) == 32 &&
+			       !client.set_feature( CrosshairScale::which( ), 0 ) ) )
 				return false;
 
 			// left to the menu, still in the attempt; coming back to its first
 			// map ends it as a reset, and the rows are free after that map.
 			end_level( events, state, frame, 500 );
-			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
-			       !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
+			if( !( attempt_running( client ) && client.feature( CrosshairScale::which( ) ) == 32 &&
+			       !client.set_feature( CrosshairScale::which( ), 0 ) ) )
 				return false;
 
 			load_map( events, state, frame, "sp_a1_intro1", 600 );
@@ -765,16 +769,16 @@ namespace p2sr::tests {
 				return false;
 
 			end_level( events, state, frame, 700 );
-			if( !( client.set_feature( feature_t::crosshair_pixels, 0 ) && config.set_integer( scale, 32 ) ) )
+			if( !( client.set_feature( CrosshairScale::which( ), 0 ) && config.set_integer( scale, 32 ) ) )
 				return false;
 
 			// outside an attempt Wakeup's value comes in.
 			load_map( events, state, frame, "sp_a1_wakeup", 800 );
-			if( !( client.feature( feature_t::crosshair_pixels ) == 48 ) )
+			if( !( client.feature( CrosshairScale::which( ) ) == 48 ) )
 				return false;
 
 			end_level( events, state, frame, 900 );
-			if( !( client.feature( feature_t::crosshair_pixels ) == 32 ) )
+			if( !( client.feature( CrosshairScale::which( ) ) == 32 ) )
 				return false;
 
 			client.shutdown( );

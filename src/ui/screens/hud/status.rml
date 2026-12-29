@@ -9,10 +9,10 @@
 	     run chip slides aside instead of jumping. its options show or hide
 	     each chip. -->
 </head>
-<body data-model="hud">
-	<div class="row" data-for="view : status_view">
-		<div class="tag hud run-state glide swap" data-class-hidden="!view.badge" data-class-unverified="status_level == 'unverified'" data-class-not-legal="status_level == 'not-legal'" data-class-practice="status_level == 'practice'"><img class="run-badge-check" src="../../theme/icons/check.tga"/>{{ status }}</div>
-		<div class="chip-slot" data-class-open="view.recording &amp;&amp; recording"><div class="tag hud swap" data-class-hidden="!view.recording || !recording"><span class="dot recording"/>Recording</div></div>
+<body data-model="status">
+	<div class="row">
+		<div class="tag hud run-state glide swap" data-class-hidden="!option_badge" data-class-unverified="status_level == 'unverified'" data-class-not-legal="status_level == 'not-legal'" data-class-practice="status_level == 'practice'"><img class="run-badge-check" src="../../theme/icons/check.tga"/>{{ status }}</div>
+		<div class="chip-slot" data-class-open="option_recording &amp;&amp; recording"><div class="tag hud swap" data-class-hidden="!option_recording || !recording"><span class="dot recording"/>Recording</div></div>
 	</div>
 </body>
 </rml>

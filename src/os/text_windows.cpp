@@ -53,6 +53,20 @@ namespace p2sr::os {
 		return from_wide( text.data( ), text.size( ), AreFileApisANSI( ) ? CP_ACP : CP_OEMCP );
 	}
 
+	std::wstring from_ansi( const std::string& text ) {
+		const UINT code_page = AreFileApisANSI( ) ? CP_ACP : CP_OEMCP;
+		const int  size      = static_cast< int >( text.size( ) );
+		const int  length    = MultiByteToWideChar( code_page, 0, text.data( ), size, nullptr, 0 );
+
+		if( length <= 0 )
+			return { };
+
+		std::wstring out( static_cast< std::size_t >( length ), L'\0' );
+		MultiByteToWideChar( code_page, 0, text.data( ), size, out.data( ), length );
+
+		return out;
+	}
+
 	std::wstring to_wide_path( const std::string& path ) {
 		std::wstring out = to_wide( path );
 		for( wchar_t& character : out ) {

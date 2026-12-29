@@ -377,7 +377,7 @@ of it. The game gets there in this order (#1930; the addresses are those of buil
    does the client itself stop (`stop_core`).
 
 What the client still held after step 4 used to end the device after step 5. Each system has its own reason why that is
-wrong, and the client does what each needs in step 2 (`GamePart::leave_device`). The render thread has stopped by then:
+wrong, and the client does what each needs in step 2 (`GamePart::game_quits`). The render thread has stopped by then:
 no D3D9 call may run beside another ([loading_thread.md](loading_thread.md#the-device-is-not-multithreaded)).
 
 - **Linux: the device has to end before the connection to the X server closes.** After that, the driver closes a swap

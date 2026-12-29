@@ -119,7 +119,6 @@ namespace p2sr::hud {
 		m_file      = false;
 		m_locked    = false;
 		m_migrating = false;
-		m_holding   = false;
 	}
 
 	std::size_t HudRegistry::find( const char* id ) const noexcept {
@@ -166,7 +165,7 @@ namespace p2sr::hud {
 		m_elements.push_back( entry );
 		apply( m_elements.back( ) );
 
-		if( moved && !m_holding )
+		if( moved )
 			save_file( );
 
 		if( !element.m_source.empty( ) )
@@ -291,13 +290,6 @@ namespace p2sr::hud {
 		m_dirty          = true;
 	}
 
-	void HudRegistry::hold_writes( bool held ) {
-		m_holding = held;
-
-		if( !held && m_migrating )
-			save_file( );
-	}
-
 	void HudRegistry::moved( setting_id_t setting ) {
 		if( setting != invalid_setting )
 			m_moved.push_back( setting );
@@ -417,8 +409,8 @@ namespace p2sr::hud {
 	}
 
 	bool HudRegistry::shown( const entry_t& entry, layout_id_t layout ) const noexcept {
-		const bool held    = entry.m_held && !m_samples;
-		const bool covered = m_covered && !m_samples;
+		const bool held    = entry.m_held && !m_editing;
+		const bool covered = m_covered && !m_editing;
 		if( away( ) || covered || held || !allowed( entry, layout ) )
 			return false;
 
@@ -610,7 +602,11 @@ namespace p2sr::hud {
 	}
 
 	bool HudRegistry::visible( std::size_t index ) const noexcept {
-		return index < m_elements.size( ) && placement( index, m_layout ).m_visible;
+		if( index >= m_elements.size( ) )
+			return false;
+
+		const entry_t& entry = m_elements[ index ];
+		return entry.m_places[ static_cast< std::size_t >( m_layout ) ].m_visible && allowed( entry, m_layout );
 	}
 
 	bool HudRegistry::layout_shows( const char* id ) const noexcept {
@@ -623,6 +619,12 @@ namespace p2sr::hud {
 
 	bool HudRegistry::drawn( std::size_t index ) const noexcept {
 		return index < m_elements.size( ) && shown( m_elements[ index ], m_layout );
+	}
+
+	bool HudRegistry::shows_mods( ) const noexcept {
+		return std::any_of( m_elements.begin( ), m_elements.end( ), [ this ]( const entry_t& entry ) {
+			return !entry.m_element.m_source.empty( ) && shown( entry, m_layout );
+		} );
 	}
 
 	// kept here for save_file( ), and shown when it is the layout shown.
@@ -775,13 +777,8 @@ namespace p2sr::hud {
 		}
 	}
 
-	void HudRegistry::show_samples( bool on ) {
-		m_samples = on;
-
-		for( const entry_t& entry : m_elements ) {
-			if( entry.m_element.m_show_sample )
-				entry.m_element.m_show_sample( entry.m_element.m_sample_context, on );
-		}
+	void HudRegistry::set_editing( bool editing ) {
+		m_editing = editing;
 
 		// the hidden ones come back for the editor.
 		if( m_away || m_covered )

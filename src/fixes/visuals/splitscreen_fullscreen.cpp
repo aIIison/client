@@ -3,9 +3,10 @@
 #include "client/split_screen.h"
 #include "console.h"
 #include "engine/engine_client.h"
-#include "tier1/convar.h"
+#include "fixes.h"
 
 #include <cstdio>
+#include <string>
 
 namespace p2sr {
 
@@ -50,13 +51,29 @@ namespace p2sr {
 		return hold.m_saved;
 	}
 
+	SplitscreenFullscreen::SplitscreenFullscreen( )
+	    : Feature{ "ss_fullscreen_active",
+	               "in split-screen coop (Solo Co-op), show only the robot you control, on the whole screen; the Switch "
+	               "robot key switches the view with the controls" } {
+		row( "Fullgame", "Only your robot's view", "The robot you control fills the screen." );
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+	}
+
 	SplitscreenFullscreen::~SplitscreenFullscreen( ) {
 		remove( );
 	}
 
-	bool SplitscreenFullscreen::install( const portal2_modules_t& modules, const ConsoleCommandRegistry& commands ) {
-		if( m_instance || installed( ) )
-			return false;
+	void SplitscreenFullscreen::install( ) {
+		if( hook( ) )
+			listen< &SplitscreenFullscreen::on_frame >( );
+		else
+			fail( "the client's split-screen layout wasn't found on this build; split screen shows both robots" );
+	}
+
+	bool SplitscreenFullscreen::hook( ) {
+		Fixes&        fixes  = get< Fixes >( );
+		const Module& client = fixes.modules( ).m_client;
 
 		// the two slots' viewports are right before the whole screen's rect (docs/re/splitscreen.md).
 		const auto    layout     = &sdk::ComputeSplitscreenRendererViewports;
@@ -64,33 +81,37 @@ namespace p2sr {
 		const Address rects      = layout.mark( 1 ).lead( ).sub( 2 * sizeof( splitscreen_rect_t ) );
 		const Address local_mask = view.mark( 1 ).lead( );
 
-		if( !modules.m_client.contains( rects, 2 * sizeof( splitscreen_rect_t ) + 4 * sizeof( std::int32_t ) ) ||
-		    !modules.m_client.contains( local_mask, sizeof( std::uint32_t ) ) )
+		if( !client.contains( rects, 2 * sizeof( splitscreen_rect_t ) + 4 * sizeof( std::int32_t ) ) ||
+		    !client.contains( local_mask, sizeof( std::uint32_t ) ) )
 			return false;
 
 		// everything is there: keep it, and start afresh.
 		m_rects           = rects.as< splitscreen_rect_t* >( );
 		m_local_slot_mask = local_mask.as< const std::uint32_t* >( );
-		m_force_user      = commands.find_variable( "in_forceuser" );
-		m_pipsplit        = commands.find_variable( "ss_pipsplit" );
+		m_engine_client   = fixes.interfaces( ).engine_client( );
+		m_force_user      = fixes.commands( ).find_variable( "in_forceuser" );
+		m_pipsplit        = fixes.commands( ).find_variable( "ss_pipsplit" );
 		m_local_split     = false;
 		m_hold            = { };
 		m_reported        = -1;
 		m_instance        = this;
 
 		// the hook reads all of that, so it goes in last.
-		if( !m_ComputeSplitscreenRendererViewports.install< &ComputeSplitscreenRendererViewports >( layout ) )
-			remove( );
-
-		return installed( );
+		return m_ComputeSplitscreenRendererViewports.install< &ComputeSplitscreenRendererViewports >( layout );
 	}
 
 	void SplitscreenFullscreen::remove( ) {
+		// the player's ss_pipsplit comes back now.
+		const std::int32_t value = pipsplit_step( false, 0, m_hold );
+		if( value >= 0 )
+			m_engine_client->ExecuteClientCmd( ( "ss_pipsplit " + std::to_string( value ) ).c_str( ) );
+
 		m_ComputeSplitscreenRendererViewports.remove( );
 		m_rects           = nullptr;
 		m_local_slot_mask = nullptr;
 		m_force_user      = nullptr;
 		m_pipsplit        = nullptr;
+		m_engine_client   = nullptr;
 		m_local_split     = false;
 
 		if( m_instance == this )
@@ -107,7 +128,7 @@ namespace p2sr {
 		// split-screen coop has two local players. in online coop the partner's view is a slot that isn't
 		// local.
 		self->m_local_split = count == 2 && ( *self->m_local_slot_mask & 3u ) == 3u;
-		if( !self->enabled( ) || !self->m_local_split ) {
+		if( !self->on( ) || !self->m_local_split ) {
 			self->m_reported = -1;
 			return result;
 		}
@@ -126,14 +147,19 @@ namespace p2sr {
 		return result;
 	}
 
-	void SplitscreenFullscreen::frame( sdk::IVEngineClient* engine_client ) {
-		if( !m_pipsplit || !engine_client )
+	void SplitscreenFullscreen::set_enabled( bool ) {
+		if( m_engine_client )
+			m_engine_client->ExecuteClientCmd( relayout_command );
+	}
+
+	void SplitscreenFullscreen::on_frame( const frame_event_t& ) {
+		if( !m_pipsplit || !m_engine_client )
 			return;
 
-		if( !enabled( ) && !m_hold.m_holding )
+		if( !on( ) && !m_hold.m_holding )
 			return;
 
-		const std::int32_t value = pipsplit_step( enabled( ) && m_local_split, m_pipsplit->GetInt( ), m_hold );
+		const std::int32_t value = pipsplit_step( on( ) && m_local_split, m_pipsplit->GetInt( ), m_hold );
 		if( value < 0 )
 			return;
 
@@ -142,23 +168,13 @@ namespace p2sr {
 		char command[ 128 ]{ };
 		std::snprintf( command, sizeof( command ), "ss_pipsplit %d; %s", static_cast< int >( value ),
 		               m_local_split ? relayout_command : "" );
-		engine_client->ExecuteClientCmd( command );
+		m_engine_client->ExecuteClientCmd( command );
 		console_detail( "[p2sr] ss_fullscreen_active: ss_pipsplit %d\n", static_cast< int >( value ) );
 	}
 
-	void SplitscreenFullscreen::lay_out( sdk::IVEngineClient* engine_client ) const {
-		if( m_local_split && engine_client )
-			engine_client->ExecuteClientCmd( relayout_command );
-	}
-
-	void SplitscreenFullscreen::release( sdk::IVEngineClient* engine_client ) {
-		const std::int32_t value = pipsplit_step( false, 0, m_hold );
-		if( value < 0 || !engine_client )
-			return;
-
-		char command[ 32 ]{ };
-		std::snprintf( command, sizeof( command ), "ss_pipsplit %d", static_cast< int >( value ) );
-		engine_client->ExecuteClientCmd( command );
+	void SplitscreenFullscreen::lay_out( ) const {
+		if( m_local_split && m_engine_client )
+			m_engine_client->ExecuteClientCmd( relayout_command );
 	}
 
 }

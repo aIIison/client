@@ -370,9 +370,11 @@ namespace p2sr {
 
 		// both flags in: the game ended the run, and the statistic stopped with it. ScoreboardTempUpdate may
 		// never come.
-		const bool ended = m_guest.report_flags( player, tick, m_flags_touched );
+		const player_flags_t before = m_flags_touched;
+		const bool           ended  = m_guest.report_flags( player, tick, m_flags_touched );
 		if( ended && timed && challenge_mode( ) )
-			apply_cm_timer( m_cm_timer.finish( player->fNumSecondsTaken( ), tick, interval ) );
+			apply_cm_timer( m_cm_timer.finish( player->fNumSecondsTaken( ), tick, interval ),
+			                { finish_source_t::flag, guest_finisher( before ) } );
 	}
 
 	bool EngineBridge::portal_gun( std::int32_t slot, portal_gun_t& out ) const noexcept {
@@ -476,7 +478,7 @@ namespace p2sr {
 			return;
 
 		const std::int32_t ticks = ticks_from_centiseconds( centiseconds, m_game_state->m_interval_per_tick );
-		apply_cm_timer( m_cm_timer.finish_ticks( ticks, current_tick( ) ) );
+		apply_cm_timer( m_cm_timer.finish_ticks( ticks, current_tick( ) ), { finish_source_t::result } );
 	}
 
 	// ScoreboardTempUpdate is two longs, portals then centiseconds, in the

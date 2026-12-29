@@ -75,7 +75,7 @@ namespace p2sr {
 		m_client->require( events.add_listener< frame_event_t >( game_callback< &GamePart::attach_display >, m_client ),
 		                   "display adjustments unavailable: no room for their frame listener" );
 
-		m_client->require( events.add_listener< client_shutdown_event_t >( game_callback< &GamePart::leave_device >, m_client ),
+		m_client->require( events.add_listener< client_shutdown_event_t >( game_callback< &GamePart::game_quits >, m_client ),
 		                   "a quit can crash: no room for the listener that leaves the graphics device" );
 	}
 
@@ -114,8 +114,7 @@ namespace p2sr {
 
 		m_render.set_display( &m_display );
 
-		// the performance fixes get its hooks, as p2boost's Plugin hands them over.
-		m_fixes.attach_display( &m_display );
+		display_known( &m_display );
 
 		if( m_display.viewport_commit_found( ) )
 			return;
@@ -132,16 +131,30 @@ namespace p2sr {
 	// they stay off, and the fixes go on without them.
 	void GamePart::display_failed( const char* why ) {
 		m_client->require( false, why );
-		m_fixes.attach_display( nullptr );
+		display_known( nullptr );
+	}
+
+	void GamePart::display_known( DisplayHooks* display ) {
+		if( !m_display_handover.display_known( display ) )
+			return;
+
+		// the other fixes are in already.
+		m_client->components( ).install( stage_t::display );
+		m_client->apply_enabled_state( );
 	}
 
 	// the client itself stops only after the game's main has returned. the connection to the X server is closed by then,
 	// and a driver that ends the device after that can crash.
-	void GamePart::leave_device( const client_shutdown_event_t& ) {
-		m_fixes.release_display( );
+	void GamePart::game_quits( const client_shutdown_event_t& ) {
+		m_client->components( ).remove( stage_t::display );
+		m_display_handover.reset( );
+
 		m_render.set_display( nullptr );
 		m_display.remove( );
 		m_render.release_device( );
+
+		// the modules these patch are still loaded.
+		m_client->components( ).remove( stage_t::first_frame );
 	}
 
 	// -- the bundled DXVK --

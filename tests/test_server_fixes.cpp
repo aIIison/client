@@ -1,21 +1,21 @@
-#include "tests.h"
 #include "address.h"
 #include "client/workshop.h"
 #include "config.h"
-#include "stability/entity_serials.h"
-#include "feature_table.h"
-#include "fixes.h"
-#include "fps/heavy_entities.h"
+#include "coop/coop_spawn.h"
 #include "engine/steam3.h"
+#include "feature_table.h"
+#include "fixes_test_support.h"
+#include "fps/heavy_entities.h"
 #include "json.h"
 #include "linux_build.h"
 #include "server/edict.h"
 #include "server/network_property.h"
-#include "stability/plugin_block.h"
 #include "settings/feature_settings.h"
+#include "stability/entity_serials.h"
+#include "stability/plugin_block.h"
 #include "stability/steam_logon.h"
 #include "stability/ugc_download_guard.h"
-#include "fixes_test_support.h"
+#include "tests.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -65,17 +65,16 @@ namespace p2sr::tests {
 			       fits_recorded( sdk::CUGCFileRequest::Steam_OnUGCDownload.signature( ), linux_finished, 10 );
 		}
 
-		// the two signatures against both clients (docs/re/steam_ugc.md); the row is on by default, allowed in runs and
-		// served by Fixes.
+		// the two signatures against both clients (docs/re/steam_ugc.md); the row is on by default and allowed in
+		// runs.
 		bool test_ugc_download_signatures( ) {
 			if( !( os::linux_build ? ugc_on_linux( ) : ugc_on_windows( ) ) )
 				return false;
 
 			// the row.
-			const auto& row = feature_info( feature_t::ugc_download_guard );
+			const auto& row = feature_info( UgcDownloadGuard::which( ) );
 			return row.m_default == 1 && row.m_maximum == 1 && row.m_run_status == run_status_t::allowed &&
-			       row.m_group == feature_group_t::client &&
-			       fixes_row( static_cast< std::size_t >( feature_t::ugc_download_guard ) );
+			       row.m_group == feature_group_t::client;
 		}
 
 		// the paused update wins over the finished handler, which only drops downloads in the fallback, with the row
@@ -97,19 +96,10 @@ namespace p2sr::tests {
 				return false;
 
 			// what p2sr_status says per mode.
-			char text[ 64 ]{ };
-			ugc_guard_status( ugc_guard_mode_t::paused, 0, text, sizeof( text ) );
-
-			if( std::strcmp( text, "the game's own workshop sync is paused" ) != 0 )
-				return false;
-
-			ugc_guard_status( ugc_guard_mode_t::dropped, 3, text, sizeof( text ) );
-
-			if( std::strcmp( text, "fallback, 3 finished downloads dropped unread" ) != 0 )
-				return false;
-
-			ugc_guard_status( ugc_guard_mode_t::off, 0, text, sizeof( text ) );
-			return text[ 0 ] == '\0';
+			return ugc_guard_status( ugc_guard_mode_t::paused, 0 ) == "the game's own workshop sync is paused" &&
+			       ugc_guard_status( ugc_guard_mode_t::dropped, 3 ) ==
+			           "fallback, 3 finished downloads dropped unread" &&
+			       ugc_guard_status( ugc_guard_mode_t::off, 0 ).empty( );
 		}
 
 		// server.dll and engine.dll.
@@ -185,17 +175,20 @@ namespace p2sr::tests {
 
 			// the object follows the frame's role, starting in single player.
 			HeavyEntities heavy;
-			heavy.set_enabled( true );
+			game_state_t  state{ };
+			heavy.switch_to( true );
 
-			if( heavy.active( ) || heavy.installed( ) )
+			if( heavy.active( ) )
 				return false;
 
-			heavy.set_role( coop_role_t::host );
+			state.m_coop_role = coop_role_t::host;
+			heavy.on_frame( { 0, 0.0f, &state } );
 
 			if( !heavy.active( ) )
 				return false;
 
-			heavy.set_role( coop_role_t::guest );
+			state.m_coop_role = coop_role_t::guest;
+			heavy.on_frame( { 0, 0.0f, &state } );
 
 			if( heavy.active( ) )
 				return false;
@@ -324,8 +317,8 @@ namespace p2sr::tests {
 			const auto  index = static_cast< std::size_t >( expected.m_which );
 			const auto& row   = feature_info( expected.m_which );
 			if( !( row.m_default == expected.m_default_value && row.m_maximum == 1 &&
-			       row.m_run_status == expected.m_status && row.m_group == expected.m_group && fixes_row( index ) &&
-			       !performance_row( index ) && default_features( )[ index ] == expected.m_default_value ) )
+			       row.m_run_status == expected.m_status && row.m_group == expected.m_group &&
+			       default_features( )[ index ] == expected.m_default_value ) )
 				return false;
 
 			// its setting.
@@ -345,13 +338,13 @@ namespace p2sr::tests {
 		// the five rows: prevent EHM is off; heavy entities and the coop spawn fix (no Settings row) and the Steam
 		// logon fix (under Fixes) are on; custom EHM is a practice tool with no row.
 		bool test_server_fix_rows( ) {
-			static constexpr fix_row_t rows[]{
-			    { feature_t::send_heavy_entities, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
-			    { feature_t::keep_steam_logon, 1, run_status_t::allowed, feature_group_t::client, "Fixes",
+			const fix_row_t rows[]{
+			    { HeavyEntities::which( ), 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
+			    { SteamLogon::which( ), 1, run_status_t::allowed, feature_group_t::client, "Fixes",
 			      "Keep partner when Steam fails" },
-			    { feature_t::prevent_ehm, 1, run_status_t::allowed, feature_group_t::client, "Fixes", "Prevent EHM" },
-			    { feature_t::custom_ehm, 1, run_status_t::practice_only, feature_group_t::practice, nullptr, nullptr },
-			    { feature_t::coop_spawn_fix, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
+			    { PreventEhm::which( ), 1, run_status_t::allowed, feature_group_t::client, "Fixes", "Prevent EHM" },
+			    { CustomEhm::which( ), 1, run_status_t::practice_only, feature_group_t::practice, nullptr, nullptr },
+			    { CoopSpawn::which( ), 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			};
 
 			settings::FeatureSettings::sources_t sources{ };

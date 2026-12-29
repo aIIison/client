@@ -1,15 +1,16 @@
-#include "tests.h"
 #include "address.h"
 #include "config.h"
 #include "detour.h"
 #include "fake_image.h"
 #include "feature_table.h"
-#include "fixes.h"
+#include "fixes_test_support.h"
+#include "latency/mouse_reads.h"
 #include "module.h"
-#include "x86.h"
 #include "raw_mouse.h"
 #include "settings/feature_settings.h"
-#include "fixes_test_support.h"
+#include "tests.h"
+#include "visuals/angle_decay.h"
+#include "x86.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -406,7 +407,7 @@ namespace p2sr::tests {
 
 		// keeps the raw mouse thread row's value.
 		void apply_raw_mouse( void* context, feature_t which, int value, bool ) {
-			if( which == feature_t::raw_mouse_thread )
+			if( which == RawMouseThread::which( ) )
 				static_cast< raw_mouse_client_t* >( context )->m_value = value;
 		}
 
@@ -443,14 +444,12 @@ namespace p2sr::tests {
 			return held;
 		}
 
-		// the row: on by default, allowed in runs, served by Fixes as a performance row and listed under Input.
+		// the row: on by default, allowed in runs, a performance row and listed under Input.
 		bool test_raw_mouse_row( ) {
-			const auto& row = feature_info( feature_t::raw_mouse_thread );
+			const auto& row = feature_info( RawMouseThread::which( ) );
 			if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
-			    row.m_group != feature_group_t::performance ||
-			    !fixes_row( static_cast< std::size_t >( feature_t::raw_mouse_thread ) ) ||
-			    !performance_row( static_cast< std::size_t >( feature_t::raw_mouse_thread ) ) ||
-			    !settings::FeatureSettings::listed( feature_t::raw_mouse_thread ) )
+			    !performance_row( RawMouseThread::which( ) ) ||
+			    !settings::FeatureSettings::listed( RawMouseThread::which( ) ) )
 				return false;
 
 			return raw_mouse_row_switches( );
@@ -480,12 +479,12 @@ namespace p2sr::tests {
 
 		// both rows are on by default, allowed in runs as SAR's patches are, and listed.
 		bool angle_decay_rows_hold( ) {
-			for( const feature_t which : { feature_t::no_minor_angle_decay, feature_t::no_small_angle_decay } ) {
+			for( const feature_t which : { MinorAngleDecay::which( ), SmallAngleDecay::which( ) } ) {
 				const auto& row = feature_info( which );
 
 				// on by default, allowed in runs as SAR's patches are.
 				if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
-				    !fixes_row( static_cast< std::size_t >( which ) ) || !settings::FeatureSettings::listed( which ) )
+				    !settings::FeatureSettings::listed( which ) )
 					return false;
 			}
 

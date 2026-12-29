@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game_modules.h"
+#include "interface.h"
 #include "method_table.h"
 #include "virtual.h"
 
@@ -24,14 +25,16 @@ namespace p2sr::sdk {
 	inline constexpr std::int32_t no_gel{ 4 };
 
 	// the class of Portal 2's players (docs/re/coop_spawn.md). what is in one is CBasePlayer's (server/entities.h).
-	class CPortal_Player {
+	class CPortal_Player : public Interface {
 	public:
+		using VirtualDtor::Virtual;
+
 		union {
 			// once a server tick, runs the commands that came in for the player.
-			Virtual< void( ), 108, 109 > PhysicsSimulate;
+			Virtual< void( ), 108 > PhysicsSimulate;
 
 			// runs one of them.
-			Virtual< void( CUserCmd* command, void* move_helper ), 453, 454 > PlayerRunCommand;
+			Virtual< void( CUserCmd* command, void* move_helper ), 453 > PlayerRunCommand;
 		};
 
 		// its constructor stores it. GCC has the constructors of its bases in there too.

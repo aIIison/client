@@ -47,17 +47,17 @@
 		}
 	</style>
 </head>
-<body data-model="hud">
-	<div id="hud-content" class="glide" data-for="view : inputs_view">
-		<div class="keys column glide swap" data-class-hidden="!view.movement &amp;&amp; !view.use &amp;&amp; !view.jump">
-			<div class="keys swap" data-class-hidden="!view.movement &amp;&amp; !view.use"><div class="spacer swap" data-class-hidden="!view.movement"/><div class="key swap" data-class-hidden="!view.movement" data-class-down="key_forward">W</div><div class="key use swap" data-class-hidden="!view.use" data-class-narrow="view.movement" data-class-down="key_use">E</div></div>
-			<div class="keys swap" data-class-hidden="!view.movement"><div class="key" data-class-down="key_left">A</div><div class="key" data-class-down="key_back">S</div><div class="key" data-class-down="key_right">D</div></div>
-			<div class="key short space swap" data-class-hidden="!view.jump" data-class-wide="view.movement" data-class-down="key_jump">Space</div>
+<body data-model="inputs">
+	<div id="hud-content" class="glide">
+		<div class="keys column glide swap" data-class-hidden="!option_movement &amp;&amp; !option_use &amp;&amp; !option_jump">
+			<div class="keys swap" data-class-hidden="!option_movement &amp;&amp; !option_use"><div class="spacer swap" data-class-hidden="!option_movement"/><div class="key swap" data-class-hidden="!option_movement" data-class-down="key_forward">W</div><div class="key use swap" data-class-hidden="!option_use" data-class-narrow="option_movement" data-class-down="key_use">E</div></div>
+			<div class="keys swap" data-class-hidden="!option_movement"><div class="key" data-class-down="key_left">A</div><div class="key" data-class-down="key_back">S</div><div class="key" data-class-down="key_right">D</div></div>
+			<div class="key short space swap" data-class-hidden="!option_jump" data-class-wide="option_movement" data-class-down="key_jump">Space</div>
 		</div>
-		<div class="keys column swap" data-class-hidden="!view.mouse &amp;&amp; !view.duck">
-			<div class="key mouse swap" data-class-hidden="!view.mouse" data-class-down="key_primary">M1</div>
-			<div class="key mouse swap" data-class-hidden="!view.mouse" data-class-down="key_secondary">M2</div>
-			<div class="key mouse short swap" data-class-hidden="!view.duck" data-class-down="key_duck">Duck</div>
+		<div class="keys column swap" data-class-hidden="!option_mouse &amp;&amp; !option_duck">
+			<div class="key mouse swap" data-class-hidden="!option_mouse" data-class-down="key_primary">M1</div>
+			<div class="key mouse swap" data-class-hidden="!option_mouse" data-class-down="key_secondary">M2</div>
+			<div class="key mouse short swap" data-class-hidden="!option_duck" data-class-down="key_duck">Duck</div>
 		</div>
 	</div>
 </body>

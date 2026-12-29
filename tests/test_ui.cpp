@@ -1,7 +1,7 @@
 #include "toast_stack.h"
 #include "run/attempts.h"
 #include "display_format.h"
-#include "hud/hud.h"
+#include "hud/hud_attempt.h"
 #include "render_hook.h"
 #include "store.h"
 #include "elements/commit_field.h"

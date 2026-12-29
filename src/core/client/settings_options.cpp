@@ -160,7 +160,7 @@ namespace p2sr {
 	// an option held through loads (hold_fov, hold_viewmodel_fov) is kept only while its hold is
 	// active: without it, the next load resets the cvar anyway.
 	bool SettingsPart::keeps( const game_options::kept_option_t& option ) const {
-		return option.m_hold == no_feature || m_client->feature_active( option.m_hold );
+		return !option.m_hold || m_client->feature_active( row_named( option.m_hold ) );
 	}
 
 	bool SettingsPart::held( const game_options::RememberedCvar& option ) const {

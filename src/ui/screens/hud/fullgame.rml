@@ -3,8 +3,8 @@
 	<title>Full game timer</title>
 	<link type="text/rcss" href="../../theme/theme.rcss"/>
 	<link type="text/rcss" href="../../theme/components.rcss"/>
-	<link type="text/rcss" href="../hud/hud_element.rcss"/>
-	<!-- the full game run, laid out like the challenge mode timer (hud/timer.rml): the category with its PB, the time with the
+	<link type="text/rcss" href="hud_element.rcss"/>
+	<!-- the full game run, laid out like the challenge mode timer (timer.rml): the category with its PB, the time with the
 	     last split's delta beside it, that split with a short gold highlight, and the sum of best. the 'fullgame' data model
 	     is features/fullgame. -->
 	<style>
@@ -28,7 +28,7 @@
 		<div class="timer-head"><span class="chamber-name">{{ category }}</span><div class="comparison swap" data-class-hidden="pb == ''"><span class="comparison-name">PB</span><span>{{ pb }}</span></div></div>
 		<div class="timer-row"><div class="hud-time">{{ time }}<span class="hud-fraction">{{ time_fraction }}</span></div><div class="deltas swap" data-class-hidden="delta == ''"><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span></div></div>
 		<div class="split swap" data-class-hidden="split == ''" data-class-gold-flash="flash"><span class="split-name">{{ split }}</span><span class="split-time" data-class-gold="gold">{{ split_time }}</span></div>
-		<div class="split sum-of-best swap" data-class-hidden="!show_sum_of_best"><span class="split-name">Sum of best</span><span class="split-time" data-class-empty="sum_of_best == '—'">{{ sum_of_best }}</span></div>
+		<div class="split sum-of-best swap" data-class-hidden="!option_sum_of_best"><span class="split-name">Sum of best</span><span class="split-time" data-class-empty="sum_of_best == '—'">{{ sum_of_best }}</span></div>
 	</div>
 </body>
 </rml>

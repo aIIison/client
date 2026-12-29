@@ -1,11 +1,11 @@
 #pragma once
 
-#include "console_commands.h"
+#include "events.h"
+#include "feature.h"
 #include "function.h"
-#include "portal2_context.h"
+#include "tier1/convar.h"
 #include "typed_hook.h"
 
-#include <atomic>
 #include <cstdint>
 
 namespace p2sr {
@@ -45,45 +45,38 @@ namespace p2sr {
 	// ss_fullscreen_active (docs/re/splitscreen.md): in split-screen coop the robot in_forceuser controls fills the
 	// screen. the client's layout is detoured: once it has laid out two local players, the controlled slot gets the
 	// whole screen. a switch of robots needs a new layout (relayout_command). +remote_view is left alone.
-	class SplitscreenFullscreen {
+	class SplitscreenFullscreen : public Feature< SplitscreenFullscreen > {
 	public:
 		// makes the game lay the slots out again, which it does whenever this cvar changes: to 1 and back
 		// to its stock 0.
 		static constexpr const char* relayout_command{ "ss_force_primary_fullscreen 1; ss_force_primary_fullscreen 0" };
 
-		SplitscreenFullscreen( ) = default;
-		~SplitscreenFullscreen( );
-		SplitscreenFullscreen( const SplitscreenFullscreen& )            = delete;
-		SplitscreenFullscreen& operator=( const SplitscreenFullscreen& ) = delete;
+		SplitscreenFullscreen( );
+		~SplitscreenFullscreen( ) override;
 
-		// detours the layout. false, changing nothing, when a signature isn't on this OS or doesn't match.
-		bool install( const portal2_modules_t& modules, const ConsoleCommandRegistry& commands );
-		void remove( );
+		void install( ) override;
+		void remove( ) override;
 
-		// takes effect at the next layout (relayout_command).
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
+		// a split-screen game shows the change at once.
+		void set_enabled( bool on ) override;
 
-		bool enabled( ) const noexcept {
-			return m_enabled.load( std::memory_order_relaxed );
-		}
-
-		bool installed( ) const noexcept {
-			return m_ComputeSplitscreenRendererViewports.installed( );
-		}
-
-		// once per frame, on the game thread: holds ss_pipsplit or puts it back, and lays the slots out
-		// again when that changed it. with the row off and nothing held it costs a branch.
-		void frame( sdk::IVEngineClient* engine_client );
+		// holds ss_pipsplit or puts it back, and lays the slots out again when that changed it. with the row off and
+		// nothing held it costs a branch.
+		void on_frame( const frame_event_t& event );
 
 		// lays the slots out again: a savestate's load brings back its own layout, made with the row as it was then.
-		void lay_out( sdk::IVEngineClient* engine_client ) const;
-
-		// puts the player's ss_pipsplit back now, before the fix comes out.
-		void release( sdk::IVEngineClient* engine_client );
+		void lay_out( ) const;
 
 	private:
+		// switched off, it still puts ss_pipsplit back.
+		bool hears( ) const noexcept override {
+			return true;
+		}
+
+		// finds what the layout reads and writes, and detours it. false when a signature isn't on this OS or doesn't
+		// match.
+		bool hook( );
+
 		// the client's layout of so many players.
 		static void* ComputeSplitscreenRendererViewports( int count, int x, int y, int width, int height );
 
@@ -91,7 +84,7 @@ namespace p2sr {
 
 		static inline Hook< Free< void*( int, int, int, int, int ) > > m_ComputeSplitscreenRendererViewports;
 
-		std::atomic_bool m_enabled{ };
+		sdk::IVEngineClient* m_engine_client{ };
 
 		// the game: the two slots' viewports, a bit for each slot that is a local player, and two cvars.
 		splitscreen_rect_t*  m_rects{ };

@@ -1,10 +1,12 @@
 #pragma once
 
 #include "engine/steam3.h"
+#include "feature.h"
 #include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
 
@@ -16,29 +18,17 @@ namespace p2sr {
 	// keep_steam_logon (docs/re/server_fixes.md): a coop partner isn't dropped when Steam fails to confirm their logon.
 	// the game drops a player on the host, when Steam denies the guest, and in the guest's own game; while the row is
 	// on, both ignore a deny steam_logon_kept says yes to. game thread only.
-	class SteamLogon {
+	class SteamLogon : public Feature< SteamLogon > {
 	public:
-		SteamLogon( ) = default;
-		~SteamLogon( );
-		SteamLogon( const SteamLogon& )            = delete;
-		SteamLogon& operator=( const SteamLogon& ) = delete;
+		SteamLogon( );
+		~SteamLogon( ) override;
 
-		// hooks both places in the engine. false, changing nothing, when either isn't found.
-		bool install( );
-		void remove( );
+		// hooks both places in the engine, or neither.
+		void install( ) override;
+		void remove( ) override;
 
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		bool installed( ) const noexcept {
-			return m_DropDenied.installed( ) && m_Run.installed( );
-		}
-
-		// denies ignored so far.
-		std::uint32_t kept_count( ) const noexcept {
-			return m_kept.load( std::memory_order_relaxed );
-		}
+		// the denies ignored so far.
+		std::string detail( ) const override;
 
 	private:
 		// the host drops a client, and the guest's own game hears of it.
@@ -53,7 +43,6 @@ namespace p2sr {
 		// whether this deny is ignored, which it logs: the row is on and the reason is one to keep.
 		bool keep( std::int32_t reason, const char* where ) noexcept;
 
-		std::atomic_bool             m_enabled{ };
 		std::atomic< std::uint32_t > m_kept{ };
 	};
 

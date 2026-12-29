@@ -3,6 +3,7 @@
 #include "blake3.h"
 #include "demo_signature.h"
 #include "run_id.h"
+#include "told_runs.h"
 
 #include <array>
 #include <cstddef>
@@ -109,7 +110,7 @@ namespace p2sr::demos::stamp {
 		// u8 count, then elements: more of the list just before.
 		message_content_hud_more = 0x33,
 
-		// moment_text( ): the next message is of that moment, from before the demo could take it.
+		// moment_text( ), u8 file_part_t: the next message is of that moment, from before the demo could take it.
 		message_held = 0x34,
 		// "level over" or "stopped": the demo has every message up to here but the dropped ones, and none comes after.
 		message_end = 0x35,
@@ -129,6 +130,54 @@ namespace p2sr::demos::stamp {
 		message_measured_speed = 0x44,
 		// a pause, or the part of it in this file, and what each clock made of it.
 		message_pause_part = 0x45,
+
+		// 0x50 to 0x5f: the game's files, VPKs and scripts (game_stamps.h).
+
+		// u8 count, then what the game looks in for its files from here on (u8 kind, name), first wins.
+		message_mounts = 0x50,
+		// u8 count, then mounts: more of the list just before.
+		message_mounts_more = 0x51,
+		// u8 kind, name, reason: a file without a checksum, or a folder whose files the client doesn't know.
+		message_unread = 0x52,
+		// name, u32 entries, BLAKE3 of its directory file (zeros: unreadable), result: a VPK.
+		message_archive = 0x53,
+		// u8 count, then entries of the VPK just before (path, u32 CRC-32), as its directory has them.
+		message_archive_files = 0x54,
+		// result, u32 files with a checksum, u32 without, u32 folders not listed, u32 VPKs with a whole list, u32 without:
+		// what the messages above add up to, after the last of them.
+		message_files_result = 0x55,
+		// machine, u32 number, phase, name, u32 bytes, BLAKE3 (zeros without one), problem: a text the game gave a script
+		// machine to compile, under the moment (0x34) it did.
+		message_script = 0x56,
+		// "observed" or "not observed", reason: whether the client hears of such texts.
+		message_script_watch = 0x57,
+
+		// 0x60 to 0x6f: what happens in the level (gameplay_messages.h).
+
+		// what the client sees of it, and why it doesn't see the rest: at the start, then each change.
+		message_gameplay_sight = 0x60,
+		// map, u32 tick, u8 count, then texts (u8 length, bytes), u8 count, then inputs (u16 ticks after that tick, u8 each
+		// for the target's, class', input's and parameter's text, u8 the parameter's kind and, times 16, who set it off).
+		message_entity_inputs = 0x61,
+		// a portal that is there, was placed, opened or moved, or is gone.
+		message_portal = 0x62,
+		// a player's crouch fly: how it is at the start, then each beginning and end.
+		message_crouch_fly = 0x63,
+		// who finished a challenge mode run, and how the client knows; before the timer's finish.
+		message_challenge_finish = 0x64,
+		// an entity slot got the serial the player asked for.
+		message_entity_serial = 0x65,
+
+		// 0x70 to 0x7f: the fullgame run (run_messages.h). each starts with the run's id (16 bytes).
+		// the category and the rules it is timed by: in each of its files, and when they change.
+		message_run_rules = 0x70,
+		// u32 the start's ticks, u32 all visits so far, u32 the first's number, u8 count, then visits (map, u8 end, u32 time
+		// here, u32 split, u32 ticks, paused, adjusted and total): each as it ends, and all of them in each further file.
+		message_run_visits = 0x71,
+		// u8 state, u32 visits, u32 ticks, map, what ended it: at a level's start, a file's end and the run's.
+		message_run_state = 0x72,
+		// u8 coop role, u8 pairing, the id before the host's came (16 bytes, zeros: none): in each file, and on a change.
+		message_run_side = 0x73,
 	};
 
 	// -- the loaded-plugin record --
@@ -238,8 +287,16 @@ namespace p2sr::demos::stamp {
 		char         m_map[ 64 ];
 	};
 
+	// where a message that waited belongs: before the demo's file, to what is so as the file starts, or later in it.
+	enum class file_part_t : std::uint8_t {
+		before,
+		start,
+		later,
+		count
+	};
+
 	// the next message is of this moment, not of the demo's tick.
-	MessageWriter held( const moment_t& moment ) noexcept;
+	MessageWriter held( const moment_t& moment, file_part_t part ) noexcept;
 
 	// messages the demo should have and doesn't: how many (0: not known), of which stream ("timer"), why ("no room"), and
 	// the moments of the first and the last.
@@ -393,6 +450,7 @@ namespace p2sr::demos::stamp {
 		std::vector< record_t >         m_records;
 		std::vector< entry_t >          m_entries;
 		std::vector< plugin_message_t > m_plugin_data;
+		std::vector< told_run_t >       m_runs;  // the fullgame runs they tell of
 
 		// what's wrong.
 		std::vector< std::string > m_problems;   // every way the demo breaks the format; empty for a valid one

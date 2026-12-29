@@ -33,6 +33,10 @@ namespace p2sr::modpacks {
 	// isn't a version 1 or 2 VPK directory or runs past its end; files then holds what was read before.
 	bool read_vpk_directory( const std::string& bytes, std::vector< vpk_file_t >& files );
 
+	// a VPK's header and tree, and none of its data: a single file VPK holds its data after the tree. false for a file that
+	// can't be read or isn't a version 1 or 2 VPK.
+	bool read_vpk_tree( const std::string& path, std::string& bytes, vpk_header_t& header );
+
 	// a version 1 directory file for files, every one in archive 0 at its offset, without preload
 	// bytes. paths are kept as given; an empty or a too long one (over 255 bytes) makes it return
 	// empty.

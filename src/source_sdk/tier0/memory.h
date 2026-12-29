@@ -35,8 +35,8 @@ namespace p2sr::sdk {
 	};
 	static_assert( sizeof( IMemAlloc ) == 1, "nothing may stand before a Virtual" );
 
-	// tier0's pointer to it (docs/re/fixes.md). nothing needs it on Windows.
-	inline constexpr ExportedGlobal< IMemAlloc* > g_pMemAlloc{ tier0, nullptr, "g_pMemAlloc" };
+	// tier0's pointer to it (docs/re/fixes.md, docs/re/modpacks.md).
+	inline constexpr ExportedGlobal< IMemAlloc* > g_pMemAlloc{ tier0, "g_pMemAlloc" };
 
 	// tier0's class of it, for the time before it has made the object. nothing needs it on Linux.
 	inline MethodTable< IMemAlloc > CStdMemAlloc{ tier0, class_name( ".?AVCStdMemAlloc@@" ), nullptr };

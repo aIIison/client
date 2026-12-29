@@ -25,6 +25,7 @@ namespace p2sr::sdk {
 		inline constexpr const char* vgui2{ os::linux_build ? "vgui2.so" : "vgui2.dll" };
 		inline constexpr const char* vgui_surface{ os::linux_build ? "vguimatsurface.so" : "vguimatsurface.dll" };
 		inline constexpr const char* file_system{ os::linux_build ? "filesystem_stdio.so" : "filesystem_stdio.dll" };
+		inline constexpr const char* vscript{ os::linux_build ? "vscript.so" : "vscript.dll" };
 		inline constexpr const char* matchmaking{ os::linux_build ? "matchmaking.so" : "matchmaking.dll" };
 		inline constexpr const char* steam_api{ os::linux_build ? "libsteam_api.so" : "steam_api.dll" };
 		inline constexpr const char* dxvk{ os::linux_build ? "libdxvk_d3d9.so" : "dxvk_d3d9.dll" };
@@ -87,6 +88,11 @@ namespace p2sr::sdk {
 
 	inline Module file_system( ) {
 		return known( module_files::file_system );
+	}
+
+	// the machines the game's scripts run on.
+	inline Module vscript( ) {
+		return known( module_files::vscript );
 	}
 
 	// the match framework: sessions, players and the Steam leaderboards.

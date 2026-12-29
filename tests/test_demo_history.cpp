@@ -191,6 +191,9 @@ namespace p2sr::tests {
 			run.set_ghost( true );
 			run.set_ghost( false );
 			run.m_stamps.input( true, "e", "+use" );
+
+			// a library's hash is missing: the reason comes right after the record, before all that waited.
+			run.m_sink.m_after_next.push_back( stamp::hash_missing( "bin/engine.dll", "the file couldn't be read" ) );
 			run.open( );
 
 			const stamp::report_t second = run.close( false );
@@ -207,6 +210,8 @@ namespace p2sr::tests {
 			                 stamp::find( second, stamp::message_feature, "pb_ghost" )->m_held.empty( );
 
 			return run.valid( ) && histories && now &&
+			       same( "missing hash", entries_of( second, stamp::message_hash_missing ),
+			             { "2: bin/engine.dll the file couldn't be read" } ) &&
 			       same( "keys", entries_of( second, stamp::message_input ),
 			             { early + "release w -forward", late + "press e +use" } ) &&
 			       same( "variable", entries_of( second, stamp::message_variable, "probe" ), { late + "1" } ) &&
@@ -243,6 +248,36 @@ namespace p2sr::tests {
 			run.m_sink.m_refuses        = false;
 
 			return run.valid( ) && told && history_is( "never", never, stamp::history_t::unknown );
+		}
+
+		// a file whose very first write is refused is still whole: the record comes first, and what the file starts with is
+		// what is so, not something that changed before it.
+		bool test_refused_opening( ) {
+			Recording run;
+			run.m_sink.m_refuses = true;
+			run.open( );
+			run.m_sink.m_refuses = false;
+			run.frame( 3 );
+			run.set_ghost( true );
+
+			const stamp::report_t late   = run.close( false );
+			const stamp::entry_t* client = stamp::find( late, stamp::message_client );
+			const stamp::entry_t* cheats = stamp::find( late, stamp::message_variable, "sv_cheats" );
+
+			const bool told = history_is( "late", late, stamp::history_t::complete ) && client && !client->m_change &&
+			                  cheats && !cheats->m_change &&
+			                  stamp::find( late, stamp::message_feature, "pb_ghost" )->m_change &&
+			                  same( "the row", entries_of( late, stamp::message_feature, "pb_ghost" ),
+			                        { "2023-11-14 22:13:20.000 UTC, tick 0 of sp_a1_intro1: 0 off allowed",
+			                          "3: 1 active allowed" } );
+
+			// the engine takes nothing at all.
+			Recording none;
+			none.m_sink.m_refuses = true;
+			none.open( );
+			none.frame( 3 );
+
+			return run.valid( ) && told && history_is( "none", none.close( false ), stamp::history_t::unknown );
 		}
 
 		// the file with a variable's value of this many characters.
@@ -422,6 +457,7 @@ namespace p2sr::tests {
 		    { "demo history between frames", test_between_frames },
 		    { "demo history held over a load", test_held_over_a_load },
 		    { "demo history refused write", test_refused_write },
+		    { "demo history refused opening", test_refused_opening },
 		    { "demo history too long", test_too_long },
 		    { "demo history run id held", test_run_id_held },
 		    { "demo history stop in a load", test_stop_in_a_load },

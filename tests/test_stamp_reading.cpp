@@ -531,6 +531,7 @@ namespace p2sr::tests {
 			                    demos::run_file( "C:/P2/portal2/scripts/talker/glados.txt" ) &&
 			                    demos::run_file( "C:/P2/portal2/pak01_dir.vpk" ) &&
 			                    demos::run_file( "C:/P2/portal2_dlc2/pak01_dir.vpk" ) &&
+			                    demos::run_file( "C:/P2/update/pak01_dir.vpk" ) &&
 			                    demos::run_file( "C:/P2/portal2_dlc3/pak01_dir.vpk" ) &&
 			                    demos::run_file( "C:/P2/portal2_dlc3/pak01_000.vpk" );
 			const bool left = !demos::run_file( "C:/P2/portal2/pak01_000.vpk" ) &&
@@ -547,10 +548,14 @@ namespace p2sr::tests {
 			                     write_file( folder.file( "portal2/pak01_dir.vpk" ), "x" ) &&
 			                     write_file( folder.file( "bin/b.nut" ), "x" ) &&
 			                     write_file( folder.file( "portal2/readme.txt" ), "x" );
-			const std::vector< std::string > files = demos::run_files( folder.path( ) );
+			demos::file_list_t             files;
+			std::vector< demos::unread_t > unread;
+			demos::content_places_t        places;
+			places.m_game_root = folder.path( );
+			demos::list_folders( places, files, unread );
 
-			const bool found = written && files.size( ) == 2 && files[ 0 ] == "portal2/pak01_dir.vpk" &&
-			                   files[ 1 ] == "portal2/scripts/vscripts/a.nut";
+			const bool found = written && unread.empty( ) && files.size( ) == 2 && files.count( "portal2/pak01_dir.vpk" ) == 1 &&
+			                   files.count( "portal2/scripts/vscripts/a.nut" ) == 1;
 
 			if( !( picked && left && found ) )
 				std::printf( "  picked=%d left=%d found=%d (%u)\n", picked, left, found,

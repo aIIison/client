@@ -1,16 +1,20 @@
 #pragma once
 
+#include "bridge/coop_logic.h"
+#include "client.h"
 #include "components.h"
 #include "config.h"
-#include "bridge/coop_logic.h"
 #include "events.h"
 #include "game_state.h"
 #include "hud/hud.h"
+#include "hud/hud_connection.h"
 #include "hud/hud_editor.h"
 #include "hud/hud_layout.h"
+#include "hud/hud_performance.h"
+#include "hud/hud_position.h"
 #include "hud/hud_speed.h"
+#include "hud/hud_timer.h"
 #include "test_support.h"
-#include "triggers/triggers.h"
 #include "ui.h"
 
 #include <cstdint>
@@ -33,9 +37,9 @@ namespace p2sr::tests {
 	}
 
 	// what the timer compares against, and its final time.
-	inline bool compares( const hud::Hud& hud, const char* name, const char* time ) {
-		return std::strcmp( hud.comparison_text( ), name ) == 0 &&
-		       std::strcmp( hud.comparison_time_text( ), time ) == 0;
+	inline bool compares( const hud::TimerElement& timer, const char* name, const char* time ) {
+		return std::strcmp( timer.comparison_text( ), name ) == 0 &&
+		       std::strcmp( timer.comparison_time_text( ), time ) == 0;
 	}
 
 	// an element's placement and options in one layout as hud_options.h
@@ -52,22 +56,164 @@ namespace p2sr::tests {
 		                            registry.values( index, layout ) );
 	}
 
-	// a HUD with every element of its own in it (hud_element.h), which leave before the HUD goes.
-	struct joined_elements_t {
-		joined_elements_t( Ui& ui, hud::Hud& hud, const hud::hud_sources_t& sources ) : m_all_in( hud.install( sources ) ) {
-			for( const std::unique_ptr< Component >& component : m_components ) {
-				if( hud::HudElementBase* const element = component->as_hud_element( ) )
-					m_all_in = element->join( ui, hud ) && m_all_in;
-			}
+	// -- what the game would say, made up --
+
+	class FedHud : public hud::Hud {
+	public:
+		player_state_t m_demo_player{ };
+		bool           m_covers{ };         // the pause menu stands over the level
+		bool           m_warns{ };          // the game shows its own connection warning
+		std::uint32_t  m_warning_reads{ };  // and how often that was asked
+
+	private:
+		player_state_t demo_player( ) const override {
+			return m_demo_player;
 		}
 
+		bool covered( ) override {
+			return m_covers;
+		}
+
+		bool warning_shows( ) override {
+			++m_warning_reads;
+			return m_warns;
+		}
+	};
+
+	class FedConnection : public hud::ConnectionElement {
+	public:
+		coop_connection_t     m_now{ };
+		mutable std::uint32_t m_reads{ };
+
+	private:
+		coop_connection_t connection( ) const override {
+			++m_reads;
+			return m_now;
+		}
+	};
+
+	// an input delay of 16 ms to the screen, when it is asked for.
+	class FedPerformance : public hud::PerformanceElement {
+	public:
+		std::uint32_t m_calls{ };
+		bool          m_delay{ };  // what it was last asked to time
+		bool          m_render{ };
+
+	private:
+		std::size_t take_latencies( bool delay, bool render, latency_reading_t* out, std::size_t max ) override {
+			++m_calls;
+			m_delay  = delay;
+			m_render = render;
+
+			if( !delay || max == 0 )
+				return 0;
+
+			out[ 0 ] = { 16.0f, latency_kind_t::to_screen };
+			return 1;
+		}
+	};
+
+	class FedPosition : public hud::PositionElement {
+	public:
+		vector_t              m_eye{ 0.0f, 0.0f, 64.0f };
+		bool                  m_eye_known{ true };
+		mutable std::uint32_t m_eye_reads{ };
+
+	private:
+		bool eye_offset( vector_t& offset ) const override {
+			++m_eye_reads;
+			offset = m_eye;
+
+			return m_eye_known;
+		}
+	};
+
+	// the HUD with every element in it, for a client that isn't started: the elements read that client's timer, store and
+	// so on, which a test fills.
+	struct hud_world_t {
+		Client  m_client;
+		Events& m_events{ m_client.events( ) };
+		Config& m_config{ m_client.config( ) };
+		Ui&     m_ui{ m_client.ui( ) };
+
+		FedHud                                      m_hud;
 		std::vector< std::unique_ptr< Component > > m_components{ make_components( ) };
-		bool                                        m_all_in;
+		game_state_t                                m_state{ };
+
+		hud_world_t( ) {
+			replace< FedConnection >( );
+			replace< FedPerformance >( );
+			replace< FedPosition >( );
+
+			for( const std::unique_ptr< Component >& component : m_components )
+				component->use( services_of( m_client ) );
+		}
+
+		~hud_world_t( ) {
+			stop( );
+		}
+
+		bool start( const char* user_data = nullptr ) {
+			bool started = m_hud.install( services_of( m_client ), user_data );
+
+			for( hud::HudElementBase* const element : elements( ) )
+				started = element->join( m_ui, m_hud ) && started;
+
+			return started;
+		}
+
+		void stop( ) {
+			for( hud::HudElementBase* const element : elements( ) )
+				element->remove( );
+
+			m_hud.remove( );
+		}
+
+		void frame( float seconds = 0.016f ) {
+			m_events.dispatch( frame_event_t{ 0, seconds, &m_state } );
+		}
+
+		std::vector< hud::HudElementBase* > elements( ) const {
+			std::vector< hud::HudElementBase* > all;
+
+			for( const std::unique_ptr< Component >& component : m_components ) {
+				if( hud::HudElementBase* const element = component->as_hud_element( ) )
+					all.push_back( element );
+			}
+
+			return all;
+		}
+
+		template < typename element_t >
+		element_t& get( ) const {
+			return static_cast< element_t& >( *m_components[ element_t::entry( ).m_place ] );
+		}
+
+		std::size_t find( const char* id ) const {
+			return element_index( m_hud.registry( ), id );
+		}
+
+		// what every element pushed to its document so far.
+		std::uint64_t pushes( ) const {
+			std::uint64_t all{ };
+
+			for( const hud::HudElementBase* const element : elements( ) )
+				all += element->pushes( );
+
+			return all;
+		}
+
+	private:
+		// a made-up one takes the place of the client's.
+		template < typename fed_t >
+		void replace( ) {
+			m_components[ fed_t::entry( ).m_place ] = std::make_unique< fed_t >( );
+		}
 	};
 
 	// the speed the HUD works with.
 	inline std::int32_t shown_speed( const hud::Hud& hud ) {
-		return hud::speed_of( hud.velocity( ) ).m_total;
+		return hud::speed_of( hud.player( ).m_velocity ).m_total;
 	}
 
 	// every element in every layout, and the layouts' names, to tell whether anything changed.
@@ -121,60 +267,23 @@ namespace p2sr::tests {
 		}
 	};
 
-	struct editor_rig_t {
-		Events         m_events;
-		Config         m_config;
-		Ui             m_ui;
-		hud::Hud       m_hud;
+	// that HUD with its editor, on a 1600x900 screen.
+	struct editor_rig_t : hud_world_t {
+		// in the challenge mode layout: the timer, the status chips, the coop connection, the viewsnap hint and the
+		// mod's chip.
+		static constexpr std::size_t shown_by_default{ 5 };
+
 		hud::HudEditor m_editor;
 		measured_t     m_measured;
-
-		hud::SpeedElement m_speed;  // an element of its own
-		game_state_t      m_state{ };
-		std::uint32_t     m_closed{ };
-		bool              m_saved{ };
-
-		// the coop connection the engine would read, and how often it was read.
-		coop_connection_t m_connection{ };
-		std::uint32_t     m_connection_reads{ };
-
-		// whether the game shows its own connection warning, and how often that was asked.
-		bool          m_warning{ };
-		std::uint32_t m_warning_reads{ };
-
-		// the latency source: how often it was asked, what it was
-		// last asked to time, and the input delay it gives, to the screen.
-		std::uint32_t m_latency_calls{ };
-		bool          m_latency_delay{ };
-		bool          m_latency_render{ };
-
-		// the view offset the engine would give, and how often it was read.
-		vector_t      m_view_offset{ 0.0f, 0.0f, 64.0f };
-		bool          m_view_offset_known{ true };
-		std::uint32_t m_view_offset_reads{ };
+		std::uint32_t  m_closed{ };
+		bool           m_saved{ };
 
 		~editor_rig_t( ) {
 			m_editor.remove( );
-			m_speed.remove( );
-			m_hud.remove( );
 		}
 
 		bool start( ) {
-			hud::hud_sources_t sources{ };
-			sources.m_ui                  = &m_ui;
-			sources.m_config              = &m_config;
-			sources.m_events              = &m_events;
-			sources.m_connection          = &editor_rig_t::read_connection;
-			sources.m_connection_context  = this;
-			sources.m_warning             = &editor_rig_t::read_warning;
-			sources.m_warning_context     = this;
-			sources.m_latency             = &editor_rig_t::read_latency;
-			sources.m_latency_context     = this;
-			sources.m_view_offset         = &editor_rig_t::read_view_offset;
-			sources.m_view_offset_context = this;
-
-			if( !m_hud.install( sources ) || !m_speed.join( m_ui, m_hud ) ||
-			    !m_editor.install( { &m_ui, &m_events, &m_hud, nullptr } ) )
+			if( !hud_world_t::start( ) || !m_editor.install( { &m_ui, &m_events, &m_hud, nullptr } ) )
 				return false;
 
 			// a mod's element joins like the mod loader adds it, in a
@@ -189,45 +298,6 @@ namespace p2sr::tests {
 			       m_hud.layout( ) == hud::layout_id_t::challenge_mode;
 		}
 
-		// -- what the hud and the editor call back --
-
-		static coop_connection_t read_connection( void* context ) {
-			auto* rig = static_cast< editor_rig_t* >( context );
-			++rig->m_connection_reads;
-
-			return rig->m_connection;
-		}
-
-		static bool read_warning( void* context ) {
-			auto* rig = static_cast< editor_rig_t* >( context );
-			++rig->m_warning_reads;
-
-			return rig->m_warning;
-		}
-
-		static std::size_t read_latency( void* context, bool delay, bool render, latency_reading_t* out,
-		                                 std::size_t max ) {
-			auto* rig = static_cast< editor_rig_t* >( context );
-			++rig->m_latency_calls;
-			rig->m_latency_delay  = delay;
-			rig->m_latency_render = render;
-
-			if( !delay || max == 0 )
-				return 0;
-
-			out[ 0 ] = { 16.0f, latency_kind_t::to_screen };
-
-			return 1;
-		}
-
-		static bool read_view_offset( void* context, vector_t& offset ) {
-			auto* rig = static_cast< editor_rig_t* >( context );
-			++rig->m_view_offset_reads;
-			offset = rig->m_view_offset;
-
-			return rig->m_view_offset_known;
-		}
-
 		static void closed( void* context, bool saved ) {
 			auto* rig = static_cast< editor_rig_t* >( context );
 			++rig->m_closed;
@@ -236,14 +306,6 @@ namespace p2sr::tests {
 
 		bool open( ) {
 			return m_editor.open( &editor_rig_t::closed, this );
-		}
-
-		void frame( ) {
-			m_events.dispatch( frame_event_t{ 0, 0.016f, &m_state } );
-		}
-
-		std::size_t find( const char* id ) {
-			return element_index( m_hud.registry( ), id );
 		}
 
 		// an element's frame by its index in the registry; empty for none.
@@ -279,9 +341,9 @@ namespace p2sr::tests {
 	};
 
 	// count frames of the rig's level, each seconds long.
-	inline void run_frames( editor_rig_t& rig, int count, float seconds = 0.016f ) {
+	inline void run_frames( hud_world_t& world, int count, float seconds = 0.016f ) {
 		for( int frame = 0; frame < count; ++frame )
-			rig.m_events.dispatch( frame_event_t{ 0, seconds, &rig.m_state } );
+			world.frame( seconds );
 	}
 
 	// a small table like an element declares one, and its choices.

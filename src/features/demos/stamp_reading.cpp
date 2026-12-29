@@ -3,6 +3,7 @@
 #include "demo_files/demo_reader.h"
 #include "demos.h"
 #include "files.h"
+#include "run_messages.h"
 #include "stamp_messages.h"
 
 #include <algorithm>
@@ -233,6 +234,9 @@ namespace p2sr::demos::stamp {
 			case message_content_hud_more:
 				return message_content_hud;
 
+			case message_mounts_more:
+				return message_mounts;
+
 			default:
 				return message_record;
 			}
@@ -247,8 +251,9 @@ namespace p2sr::demos::stamp {
 				return;
 			}
 
+			// a mount may have any character in its name but the end of a line.
 			if( more.m_value != "none" )
-				report.m_entries.back( ).m_value += "; " + more.m_value;
+				report.m_entries.back( ).m_value += ( list == message_mounts ? "\n" : "; " ) + more.m_value;
 		}
 
 		// "<splits>; total <n> ticks" without the total, which it gives.
@@ -281,11 +286,30 @@ namespace p2sr::demos::stamp {
 			splits = head + ", " + rest + "; total " + std::to_string( total ) + " ticks";
 		}
 
-		// a message of the client's own, from its type byte on. held: the moment it is of, when it waited; a
-		// message_held sets it for the next one.
-		void read_client_message( std::int32_t tick, std::uint8_t version, message_reader_t& reader, std::string& held,
+		// what message_held says of the next message, and whether what the file starts with was late itself.
+		struct held_reading_t {
+			std::string m_moment;
+			file_part_t m_part{ };
+			bool        m_late_start{ };
+		};
+
+		bool read_held( message_reader_t& reader, held_reading_t& held ) {
+			std::uint8_t part{ };
+
+			if( !reader.text( held.m_moment ) || !reader.byte( part ) ||
+			    part >= static_cast< std::uint8_t >( file_part_t::count ) )
+				return false;
+
+			held.m_part       = static_cast< file_part_t >( part );
+			held.m_late_start = held.m_late_start || held.m_part == file_part_t::start;
+
+			return true;
+		}
+
+		// a message of the client's own, from its type byte on.
+		void read_client_message( std::int32_t tick, std::uint8_t version, message_reader_t& reader, held_reading_t& held,
 		                          report_t& report ) {
-			const std::string moment = std::exchange( held, { } );
+			const std::string moment = std::exchange( held.m_moment, { } );
 			std::uint8_t      type{ };
 
 			if( version != format_version || !reader.byte( type ) ) {
@@ -301,7 +325,7 @@ namespace p2sr::demos::stamp {
 			}
 
 			if( type == message_held ) {
-				if( !reader.text( held ) )
+				if( !read_held( reader, held ) )
 					problem( report, tick, "a moment that doesn't read" );
 
 				return;
@@ -309,6 +333,7 @@ namespace p2sr::demos::stamp {
 
 			// any other message is an entry.
 			entry_t entry{ tick, static_cast< message_t >( type ), { }, { }, false, moment };
+			tell_run( type, reader, report.m_runs );
 
 			if( !client_entry( type, reader, entry ) ) {
 				problem( report, tick, "a client message of type " + std::to_string( type ) + " that doesn't read" );
@@ -325,12 +350,17 @@ namespace p2sr::demos::stamp {
 				return;
 			}
 
-			// the ones that waited from before the file come first in it.
-			const bool first = report.m_entries.empty( );
-			entry.m_before   = !moment.empty( ) && ( first || report.m_entries.back( ).m_before );
+			if( moment.empty( ) ) {
+				// the ones at the first tick are the snapshot, later ones its changes. a snapshot that was late is whole
+				// when they come.
+				const bool first = report.m_entries.empty( );
+				entry.m_change   = !first && ( held.m_late_start || tick > report.m_entries.front( ).m_tick );
+			}
+			else {
+				entry.m_before = held.m_part == file_part_t::before;
+				entry.m_change = held.m_part != file_part_t::start;
+			}
 
-			// the ones at the first tick are the snapshot, later ones its changes.
-			entry.m_change = !moment.empty( ) || ( !first && tick > report.m_entries.front( ).m_tick );
 			report.m_entries.push_back( std::move( entry ) );
 		}
 
@@ -346,7 +376,7 @@ namespace p2sr::demos::stamp {
 
 		// steps 5 and 6: a custom data frame before the stop. every PLUGIN_DATA comes from a name the record in
 		// effect lists.
-		void read_plugin_data( const frame_t& frame, std::string& held, report_t& report ) {
+		void read_plugin_data( const frame_t& frame, held_reading_t& held, report_t& report ) {
 			message_reader_t reader{ frame.m_body, frame.m_body_size, cursor_bytes };
 
 			if( !holds_plugin_data( frame, reader, report ) )
@@ -379,7 +409,7 @@ namespace p2sr::demos::stamp {
 			}
 
 			// another plugin's data is kept as it is.
-			held.clear( );
+			held.m_moment.clear( );
 			plugin.m_data.assign( frame.m_body + reader.m_offset, frame.m_body + frame.m_body_size );
 			report.m_plugin_data.push_back( std::move( plugin ) );
 		}
@@ -474,7 +504,7 @@ namespace p2sr::demos::stamp {
 		// the signature first, then the messages, then one against the other.
 		check_end( bytes, size, frames.m_after, keys, report );
 
-		std::string held;
+		held_reading_t held;
 
 		for( const frame_t& frame : frames.m_data )
 			read_plugin_data( frame, held, report );

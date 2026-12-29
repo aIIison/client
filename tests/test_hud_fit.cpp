@@ -1,5 +1,3 @@
-#include "config.h"
-#include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "hud/hud_options.h"
 #include "elements/commit_field.h"
@@ -10,7 +8,6 @@
 #include "hud_test_support.h"
 #include "test_support.h"
 #include "tests.h"
-#include "ui.h"
 #include "ui_backend.h"
 #include "ui_scale.h"
 #include "ui_sounds.h"
@@ -37,14 +34,14 @@ namespace p2sr::tests {
 				return read_text( fixture_path( file ) ).find( text ) != std::string::npos;
 			};
 
-			return holds( "../src/ui/screens/hud/speed.rml", "data-class-metered=\"meter\"" ) &&
+			return holds( "../src/ui/screens/hud/speed.rml", "data-class-metered=\"option_meter\"" ) &&
 			       holds( "../src/ui/screens/hud/speed.rml", "#hud-content.metered" ) &&
 			       holds( "../src/ui/screens/hud/timer.rml", "data-class-lean=" ) &&
 			       holds( "../src/ui/screens/hud/timer.rml", ".lean .width-floor" );
 		}
 
 		// a data-class expression of a HUD document, read the way the
-		// element's model would: <option> or view.<option> from the option values, anything
+		// element's model would: option_<id> from the option values, anything
 		// else as shown (a number 1, a list of one, a non-empty text).
 		struct hud_expression_t {
 			const std::string&                           m_text;
@@ -91,7 +88,7 @@ namespace p2sr::tests {
 				if( !word.empty( ) && std::isdigit( static_cast< unsigned char >( word[ 0 ] ) ) )
 					return std::atof( word.c_str( ) );
 
-				const auto found = m_view.find( word.rfind( "view.", 0 ) == 0 ? word.substr( 5 ) : word );
+				const auto found = m_view.find( word.rfind( "option_", 0 ) == 0 ? word.substr( 7 ) : "" );
 				return found != m_view.end( ) ? found->second : 1.0;
 			}
 
@@ -429,17 +426,9 @@ namespace p2sr::tests {
 		// every built-in HUD element, in every layout and option mix: no part that shows nothing keeps a box, and
 		// what shows reaches every edge of the panel, each value as wide as its text (hud_element.rcss, .fit).
 		bool test_hud_every_part_gives_space_back( ) {
-			Events             events;
-			Config             config;
-			Ui                 ui;
-			hud::Hud           hud;
-			hud::hud_sources_t sources{ };
-			sources.m_ui     = &ui;
-			sources.m_config = &config;
-			sources.m_events = &events;
+			hud_world_t world;
 
-			const joined_elements_t joined{ ui, hud, sources };
-			if( !joined.m_all_in )
+			if( !world.start( ) )
 				return false;
 
 			moving_clock_t log;
@@ -447,23 +436,20 @@ namespace p2sr::tests {
 			Rml::SetSystemInterface( &log );
 			Rml::SetRenderInterface( &render );
 
-			if( !Rml::Initialise( ) ) {
-				hud.remove( );
+			if( !Rml::Initialise( ) )
 				return false;
-			}
 
 			const bool  fonts = load_fonts( { "BarlowCondensed-Regular", "BarlowCondensed-Medium",
 			                                  "BarlowCondensed-SemiBold", "Inter-Medium" } );
 			std::size_t checked{ }, failures{ };
 
 			Rml::Context*           context  = fonts ? Rml::CreateContext( "hud_every_part", { 1280, 720 } ) : nullptr;
-			const hud::HudRegistry& registry = hud.registry( );
+			const hud::HudRegistry& registry = world.m_hud.registry( );
 			for( std::size_t index = 0; context && index < registry.count( ); ++index )
 				failures += element_keeps_room( *context, log, registry, index, checked );
 
 			Rml::RemoveContext( "hud_every_part" );
 			Rml::Shutdown( );
-			hud.remove( );
 
 			if( failures )
 				std::printf( "\n" );
@@ -734,35 +720,24 @@ namespace p2sr::tests {
 		// scrolls inside, every label and control shows whole, and a focused option scrolls into view, a new
 		// selection back to the top.
 		bool test_hud_options_panel_fits( ) {
-			Events             events;
-			Config             config;
-			Ui                 ui;
-			hud::Hud           hud;
-			hud::hud_sources_t sources{ };
-			sources.m_ui     = &ui;
-			sources.m_config = &config;
-			sources.m_events = &events;
+			hud_world_t world;
 
-			if( !hud.install( sources ) )
+			if( !world.start( ) )
 				return false;
 
 			// the Performance element's options, the longest table.
-			const hud::option_table_t table = options_of( hud.registry( ), "performance" );
+			const hud::option_table_t table = options_of( world.m_hud.registry( ), "performance" );
 			const std::string         text  = options_page( table );
-			if( text.empty( ) ) {
-				hud.remove( );
+			if( text.empty( ) )
 				return false;
-			}
 
 			moving_clock_t clock;
 			list_render_t  render;
 			Rml::SetSystemInterface( &clock );
 			Rml::SetRenderInterface( &render );
 
-			if( !Rml::Initialise( ) ) {
-				hud.remove( );
+			if( !Rml::Initialise( ) )
 				return false;
-			}
 
 			register_keep_in_view_element( );
 
@@ -778,7 +753,6 @@ namespace p2sr::tests {
 			}
 
 			Rml::Shutdown( );
-			hud.remove( );
 
 			if( failures )
 				std::printf( "\n" );

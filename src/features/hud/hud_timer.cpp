@@ -1,36 +1,28 @@
-#include "hud_elements.h"
+#include "hud_timer.h"
 
 #include "checkpoints.h"
-#include "coop/coop_link.h"
-#include "display_format.h"
+#include "client.h"
+#include "client/coop_part.h"
+#include "client/menus_part.h"
+#include "client/run_part.h"
+#include "client/tools_part.h"
 #include "text.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <iterator>
 
-// the HUD's challenge mode timer: the time, the pace against what is compared, the splits and the
-// coop partner's deltas.
 namespace p2sr::hud {
 	namespace {
-		// the timer's decimal places: the choice's index plus one.
-		constexpr setting_choice_t decimal_choices[]{ { "1", "1" }, { "2", "2" } };
-		constexpr option_t         timer_table[]{
-            on( "chamber", "Chamber name" ),
-            on( "pace", "Pace" ),
-            on( "comparison", "Comparison" ),
-            { "splits", "Splits shown", option_type_t::number, static_cast< std::int32_t >( Hud::max_splits ), 0,
-		              static_cast< std::int32_t >( Hud::max_splits ), 1, nullptr, 0, nullptr, nullptr },
-            { "decimals", "Decimal places", option_type_t::choice, 1, 0, 0, 0, decimal_choices, 2, nullptr, nullptr },
-            off( "sum_of_best", "Sum of best" ),
-            on( "gold_flash", "Gold highlight" ),
-        };
+		constexpr auto most_splits = static_cast< std::int32_t >( TimerElement::max_splits );
 
-		// the values' indexes of the options the HUD itself reads.
-		constexpr std::size_t timer_splits{ common_option_count + 3 };
-		constexpr std::size_t timer_decimals{ common_option_count + 4 };
-		constexpr std::size_t timer_gold_flash{ common_option_count + 6 };
+		constexpr option_t splits_option{
+		    "splits", "Splits shown", option_type_t::number, most_splits, 0, most_splits, 1, nullptr, 0, nullptr, nullptr };
+
+		// the choice's index plus one.
+		constexpr setting_choice_t decimal_choices[]{ { "1", "1" }, { "2", "2" } };
+		constexpr option_t         decimals_option{
+            "decimals", "Decimal places", option_type_t::choice, 1, 0, 0, 0, decimal_choices, 2, nullptr, nullptr };
 
 		// the hit that completed the checkpoint named name; split_count( )
 		// while it isn't reached.
@@ -73,11 +65,11 @@ namespace p2sr::hud {
 		// the coop partner's delta at the attempt's split index: the shared run's
 		// time there against the partner's PB time at it. unknown without a linked
 		// partner or a PB time there.
-		shown_delta_t partner_delta( const coop::Link* link, const timer::Timer& timer, std::size_t index ) noexcept {
-			if( !link || index >= timer.split_count( ) )
+		shown_delta_t partner_delta( const coop::Link& link, const timer::Timer& timer, std::size_t index ) noexcept {
+			if( index >= timer.split_count( ) )
 				return { };
 
-			return delta_of( timer.splits( )[ index ].m_split.m_ticks, link->partner_pb_split( index ),
+			return delta_of( timer.splits( )[ index ].m_split.m_ticks, link.partner_pb_split( index ),
 			                 timer.interval_per_tick( ) );
 		}
 
@@ -90,8 +82,6 @@ namespace p2sr::hud {
 			return index;
 		}
 	}
-
-	const option_table_t timer_options{ timer_table, std::size( timer_table ) };
 
 	void trim_decimals( char* text, std::size_t decimals ) noexcept {
 		char* point = text ? std::strchr( text, '.' ) : nullptr;
@@ -120,8 +110,41 @@ namespace p2sr::hud {
 		return std::min( end - shown, count - shown );
 	}
 
-	void Hud::bind_timer( model_binder_t& bind ) {
-		ui_field_t split_fields[ 13 + pill_field_count ]{
+	TimerElement::TimerElement( ) : HudElement{ "timer", "Timer" } {
+		place( anchor_t::top_left, margin_x, margin_y );
+		placed_before( 0.025f, 0.044f );
+		hidden_in( layout_id_t::fullgame );
+		shared_with_mods( "hud" );
+
+		option( on( "chamber", "Chamber name" ) );
+		option( on( "pace", "Pace" ) );
+		option( on( "comparison", "Comparison" ) );
+		option( splits_option, m_most_splits );
+		option( decimals_option, m_decimals );
+		option( off( "sum_of_best", "Sum of best" ) );
+		option( on( "gold_flash", "Gold highlight" ), m_gold_flash );
+
+		// the time and its deltas.
+		value( "chamber", m_chamber );
+		value( "time", m_time_parts.m_whole );
+		value( "time_fraction", m_time_parts.m_fraction );
+		value( "delta", m_delta );
+		value( "delta_ahead", m_delta_ahead );
+		value( "delta_behind", m_delta_behind );
+		value( "partner_delta", m_partner_delta );
+		value( "partner", m_partner );
+		value( "partner_ahead", m_partner_ahead );
+		value( "partner_behind", m_partner_behind );
+		value( "partner_orange", m_partner_orange );
+
+		// what is compared, and the splits.
+		value( "comparison", m_comparison );
+		value( "comparison_time", m_comparison_time );
+		value( "sum_of_best", m_sum_of_best );
+		value( "partner_column", m_partner_column );
+		value( "split_pills", m_split_pills );
+
+		ui_field_t fields[ 13 + pill_field_count ]{
 		    { "name", ui_value_t::text, offsetof( split_row_t, m_name ), sizeof( split_row_t::m_name ) },
 		    { "time", ui_value_t::text, offsetof( split_row_t, m_time ), sizeof( split_row_t::m_time ) },
 		    { "delta", ui_value_t::text, offsetof( split_row_t, m_delta ), sizeof( split_row_t::m_delta ) },
@@ -138,109 +161,115 @@ namespace p2sr::hud {
 		    { "flash", ui_value_t::toggle, offsetof( split_row_t, m_flash ), 0 },
 		};
 
-		pill_fields( offsetof( split_row_t, m_blue ), offsetof( split_row_t, m_orange ), split_fields + 13 );
-
-		// the timer and its deltas.
-		bind.value( "chamber", m_chamber );
-		bind.value( "time", m_time_parts.m_whole );
-		bind.value( "time_fraction", m_time_parts.m_fraction );
-		bind.value( "delta", m_delta );
-		bind.value( "delta_ahead", m_delta_ahead );
-		bind.value( "delta_behind", m_delta_behind );
-		bind.value( "partner_delta", m_partner_delta );
-		bind.value( "partner", m_partner );
-		bind.value( "partner_ahead", m_partner_ahead );
-		bind.value( "partner_behind", m_partner_behind );
-
-		// what is compared, and the splits.
-		bind.value( "comparison", m_comparison );
-		bind.value( "comparison_time", m_comparison_time );
-		bind.value( "sum_of_best", m_sum_of_best );
-		bind.list( "splits", split_fields, m_splits.data( ), m_split_count );
+		pill_fields( offsetof( split_row_t, m_blue ), offsetof( split_row_t, m_orange ), fields + 13 );
+		rows( "splits", fields, m_rows, m_row_count );
 	}
 
-	void Hud::timer_options_changed( const option_values_t& before, const option_values_t& view ) {
-		if( before[ timer_splits ] == view[ timer_splits ] && before[ timer_decimals ] == view[ timer_decimals ] )
-			return;
-
-		// the next frame works the comparison out again.
-		show_timer( );
-		m_last_split_count = static_cast< std::size_t >( -1 );
+	const timer::Timer& TimerElement::cm_timer( ) const noexcept {
+		return client( ).run( ).m_timer;
 	}
 
-	void Hud::update_timer( ) {
-		const timer::Timer& timer = *m_sources.m_timer;
+	const coop::Link& TimerElement::link( ) const noexcept {
+		return client( ).coop( ).m_coop_link;
+	}
 
-		// splits, a state change or a new comparison (or a map change) work the splits out again; the ticks alone
-		// never do. the partner's PB comes with the run's start and splits, but the host may learn it from the guest's
-		// setting only later.
-		const auto          timer_state    = static_cast< std::int32_t >( timer.state( ) );
-		const std::int32_t  partner_pb     = m_sources.m_link ? m_sources.m_link->partner_pb_ticks( ) : no_time;
-		const std::uint32_t route_revision = m_sources.m_triggers ? m_sources.m_triggers->revision( ) : 0;
+	TimerElement::basis_t TimerElement::basis( ) const noexcept {
+		const timer::Timer& timer = cm_timer( );
+
+		return { timer.state( ), timer.split_count( ), timer.revision( ), client( ).tools( ).m_triggers.revision( ),
+		         link( ).partner_pb_ticks( ) };
+	}
+
+	void TimerElement::level_started( const char* map ) {
+		copy_text( m_level, client( ).menus( ).workshop_names( ).shown( map ) );
+		m_level_new = true;
+
+		// a restart or a new map: none of this level's splits is reached until an attempt runs. a watched demo's map
+		// loading again (a seek back) keeps its run.
+		const timer::Timer& timer = cm_timer( );
+
+		if( timer.state( ) != timer::timer_state_t::running && !timer.watching( ) )
+			m_hits_stale = true;
+	}
+
+	void TimerElement::update( const hud_frame_t& frame ) {
+		const timer::Timer& timer = cm_timer( );
 
 		// a new attempt's splits are its own.
 		if( timer.state( ) == timer::timer_state_t::running || timer.watching( ) )
 			m_hits_stale = false;
 
-		// a gold's highlight ends with its animation; still, this is one branch.
-		if( m_flashing && m_clock >= m_flash_until ) {
-			m_flashing         = false;
-			m_last_split_count = static_cast< std::size_t >( -1 );
-		}
+		// a gold's highlight ends with its animation.
+		const bool flash_over = m_flashing && frame.m_clock >= m_flash_until;
+		if( flash_over )
+			m_flashing = false;
 
-		const bool attempt_changed = timer.split_count( ) != m_last_split_count || timer_state != m_last_timer_state ||
-		                             timer.revision( ) != m_last_timer_revision;
-		const bool reference_changed = partner_pb != m_last_partner_pb || route_revision != m_last_route_revision;
-		if( attempt_changed || reference_changed ) {
-			flash_new_golds( );
-			m_last_route_revision   = route_revision;
-			m_last_split_count      = timer.split_count( );
-			m_last_checkpoint_count = timer.checkpoint_count( );
-			m_last_timer_state      = timer_state;
-			m_last_partner_pb       = partner_pb;
-			m_last_timer_revision   = timer.revision( );
+		// only these work the splits out again; the ticks alone never do.
+		const basis_t now = basis( );
+
+		if( fresh( ) || m_level_new || flash_over || now != m_basis ) {
+			flash_new_golds( frame.m_clock );
+			m_basis       = now;
+			m_level_new   = false;
+			m_checkpoints = timer.checkpoint_count( );
 
 			update_splits( );
+			m_sample = frame.m_editing && m_row_count == 0;
+
+			if( m_sample )
+				add_sample_rows( );
+
+			keep_in_view( );
 			show_comparison( );
+
+			// the editor has a name and a comparison even without a map.
+			copy_text( m_chamber, m_level[ 0 ] == '\0' && frame.m_editing ? "Chamber" : m_level );
+
+			if( m_comparison[ 0 ] == '\0' && frame.m_editing )
+				copy_text( m_comparison, "PB" );
 		}
 
+		m_partner_orange = frame.m_state.m_coop_role == coop_role_t::host;
 		show_pace( );
 		show_time( );
 	}
 
 	// a split just reached that set a gold lights its row up;
 	// a restart takes the lit one away.
-	void Hud::flash_new_golds( ) {
-		const timer::Timer& timer = *m_sources.m_timer;
-		const bool          known = m_last_split_count != static_cast< std::size_t >( -1 ) && !m_hits_stale;
-		const bool          flash = known && m_views[ timer_element ][ timer_gold_flash ] != 0;
+	void TimerElement::flash_new_golds( double now ) {
+		const timer::Timer& timer = cm_timer( );
+		const bool          flash = m_gold_flash && !fresh( ) && !m_hits_stale;
 		m_flashing                = m_flashing && m_flash_split < timer.checkpoint_count( );
 
-		for( std::size_t index = m_last_checkpoint_count; flash && index < timer.checkpoint_count( ); ++index ) {
+		for( std::size_t index = m_checkpoints; flash && index < timer.checkpoint_count( ); ++index ) {
 			if( !timer.checkpoints( )[ index ].m_new_gold )
 				continue;
 
 			m_flashing    = true;
 			m_flash_split = index;
-			m_flash_until = m_clock + gold_flash_seconds;
+			m_flash_until = now + gold_flash_seconds;
 		}
 	}
 
 	// what the comparison gives once the splits are worked out: the sum of
 	// best, this player's and the partner's delta, and what is compared.
-	void Hud::show_comparison( ) {
-		const timer::Timer& timer = *m_sources.m_timer;
+	void TimerElement::show_comparison( ) {
+		const timer::Timer& timer = cm_timer( );
 
 		// the sum of best with this attempt's golds.
-		display::format_time( timer.chamber_sum_of_best( ), m_sum_of_best_full, sizeof( m_sum_of_best_full ),
-		                      timer.interval_per_tick( ) );
-		trim_into( m_sum_of_best, sizeof( m_sum_of_best ), m_sum_of_best_full );
-		push( "sum_of_best" );
+		if( m_sample )
+			copy_text( m_sum_of_best, "8.83" );
+		else
+			display::format_time( timer.chamber_sum_of_best( ), m_sum_of_best, sizeof( m_sum_of_best ),
+			                      timer.interval_per_tick( ) );
+
+		trim( m_sum_of_best );
 
 		// the last split reached.
 		const std::size_t          reached = reached_count( );
 		const timer::live_split_t* last    = reached ? &timer.checkpoints( )[ reached - 1 ] : nullptr;
 		show_split_delta( last );
+		show_partner_delta( last );
 
 		// what is compared and its final time: "AngerySnek (WR)" and "16.31".
 		copy_text( m_comparison, timer.compare_label( ) );
@@ -250,18 +279,14 @@ namespace p2sr::hud {
 			display::format_time( timer.compare_ticks( ), m_comparison_time, sizeof( m_comparison_time ),
 			                      timer.interval_per_tick( ) );
 
-		trim_decimals( m_comparison_time, decimals( ) );
-		push( "comparison" );
-		push( "comparison_time" );
-		m_last_pace = no_time;
-
-		show_partner_delta( last );
+		trim( m_comparison_time );
+		m_pace = no_time;
 	}
 
 	// the pace: a finished attempt's time against the comparison's
 	// final time, else the last split's delta against the comparison.
-	void Hud::show_split_delta( const timer::live_split_t* last ) {
-		const timer::Timer& timer = *m_sources.m_timer;
+	void TimerElement::show_split_delta( const timer::live_split_t* last ) {
+		const timer::Timer& timer = cm_timer( );
 		shown_delta_t       delta{ };
 
 		if( timer.state( ) == timer::timer_state_t::finished )
@@ -274,90 +299,65 @@ namespace p2sr::hud {
 		}
 
 		// nothing to compare: empty.
-		copy_text( m_delta_full, delta.m_text );
+		copy_text( m_delta, delta.m_text );
+		trim( m_delta );
 		m_delta_ahead  = delta.m_ahead;
 		m_delta_behind = delta.m_behind;
-
-		trim_into( m_delta, sizeof( m_delta ), m_delta_full );
-		push( "delta" );
-		push( "delta_ahead" );
-		push( "delta_behind" );
 	}
 
-	// the partner's pace under this player's, at the same split; pushed only while
-	// shown or just hidden, so without a partner it costs nothing.
-	void Hud::show_partner_delta( const timer::live_split_t* last ) {
-		const timer::Timer& timer     = *m_sources.m_timer;
-		const bool          was_shown = m_partner;
+	// the partner's pace under this player's, at the same split.
+	void TimerElement::show_partner_delta( const timer::live_split_t* last ) {
+		const timer::Timer& timer = cm_timer( );
 		shown_delta_t       delta{ };
-		if( last )
-			delta = partner_delta( m_sources.m_link, timer, checkpoint_hit( timer, last->m_split.m_name ) );
 
+		if( last )
+			delta = partner_delta( link( ), timer, checkpoint_hit( timer, last->m_split.m_name ) );
+
+		copy_text( m_partner_delta, delta.m_text );
+		trim( m_partner_delta );
 		m_partner        = delta.m_known;
 		m_partner_ahead  = delta.m_ahead;
 		m_partner_behind = delta.m_behind;
-		copy_text( m_partner_delta_full, delta.m_text );
-		trim_into( m_partner_delta, sizeof( m_partner_delta ), m_partner_delta_full );
-
-		if( m_partner || was_shown ) {
-			push( "partner_delta" );
-			push( "partner" );
-			push( "partner_orange" );
-			push( "partner_ahead" );
-			push( "partner_behind" );
-		}
 	}
 
 	// against a board run without splits, the pace stands in for the
 	// split delta while running: formatted only when it moves.
-	void Hud::show_pace( ) {
-		const timer::Timer& timer = *m_sources.m_timer;
+	void TimerElement::show_pace( ) {
+		const timer::Timer& timer = cm_timer( );
 
 		// did it move?
 		const std::int32_t pace = timer.state( ) == timer::timer_state_t::running ? timer.pace( ) : no_time;
-		if( pace == no_time || pace == m_last_pace )
+		if( pace == no_time || pace == m_pace )
 			return;
 
-		m_last_pace = pace;
-		timer::format_delta( pace, m_delta_full, sizeof( m_delta_full ), timer.interval_per_tick( ) );
-		trim_into( m_delta, sizeof( m_delta ), m_delta_full );
+		m_pace = pace;
+		timer::format_delta( pace, m_delta, sizeof( m_delta ), timer.interval_per_tick( ) );
+		trim( m_delta );
 		m_delta_ahead  = pace < 0;
 		m_delta_behind = pace > 0;
-		push( "delta" );
-		push( "delta_ahead" );
-		push( "delta_behind" );
 	}
 
 	// the time changes every tick while running; formatted only then.
-	void Hud::show_time( ) {
-		const timer::Timer& timer = *m_sources.m_timer;
+	void TimerElement::show_time( ) {
+		const timer::Timer& timer = cm_timer( );
 		const std::int32_t  ticks = timer.state( ) == timer::timer_state_t::idle ? 0 : timer.ticks( );
-		if( ticks == m_last_ticks )
+		if( ticks == m_ticks && !fresh( ) )
 			return;
 
-		m_last_ticks = ticks;
-		display::format_time( ticks, m_time_full, sizeof( m_time_full ), timer.interval_per_tick( ) );
-		push_time( );
-	}
-
-	// the time with the decimals the options ask for.
-	void Hud::push_time( ) {
-		trim_into( m_time, sizeof( m_time ), m_time_full );
-
-		if( display::split_time( m_time, m_time_parts ) )
-			push( "time" );
-
-		push( "time_fraction" );
+		m_ticks = ticks;
+		display::format_time( ticks, m_time, sizeof( m_time ), timer.interval_per_tick( ) );
+		trim( m_time );
+		display::split_time( m_time, m_time_parts );
 	}
 
 	// how many of the timer's checkpoints this attempt reached: after a
 	// restart, the last attempt's splits are no hits of this one.
-	std::size_t Hud::reached_count( ) const noexcept {
-		return m_hits_stale ? 0 : m_sources.m_timer->checkpoint_count( );
+	std::size_t TimerElement::reached_count( ) const noexcept {
+		return m_hits_stale ? 0 : cm_timer( ).checkpoint_count( );
 	}
 
-	void Hud::update_splits( ) {
-		const timer::Timer& timer         = *m_sources.m_timer;
+	void TimerElement::update_splits( ) {
+		const timer::Timer& timer         = cm_timer( );
 		const split_t*      compare       = timer.compare_splits( );
 		const std::size_t   compare_count = timer.compare_split_count( );
 		const std::size_t   live_count    = reached_count( );
@@ -368,10 +368,8 @@ namespace p2sr::hud {
 		                                        []( const split_t& split ) { return split.m_ticks != no_time; } );
 
 		// the map's split triggers from its load, hit or not.
-		const char* rules[ max_splits ];
-		std::size_t rule_count = 0;
-		if( m_sources.m_triggers )
-			rule_count = m_sources.m_triggers->split_names( rules, max_splits );
+		const char*       rules[ max_splits ];
+		const std::size_t rule_count = client( ).tools( ).m_triggers.split_names( rules, max_splits );
 
 		std::array< split_t, max_splits > names{ };
 		std::array< split_t, max_splits > route{ };
@@ -398,19 +396,18 @@ namespace p2sr::hud {
 		// without a set: the comparison's splits past this attempt's.
 		for( std::size_t index = live_count; route_count == 0 && index < compare_count; ++index )
 			add_split_row( compare[ index ].m_name, live_count, &compare[ index ], compare_timed );
-
-		show_splits( );
 	}
 
 	// one row: a split this attempt reached (live_index below reached_count( )) or one ahead, against the comparison's
 	// split of the same name (reference). a row the comparison never reached, for either player, shows only once this
 	// attempt reaches it.
-	void Hud::add_split_row( const char* name, std::size_t live_index, const split_t* reference, bool compare_timed ) {
+	void TimerElement::add_split_row( const char* name, std::size_t live_index, const split_t* reference,
+	                                  bool compare_timed ) {
 		if( m_row_count == max_splits )
 			return;
 
 		// its name and the players' pills.
-		const timer::Timer& timer    = *m_sources.m_timer;
+		const timer::Timer& timer    = cm_timer( );
 		const float         interval = timer.interval_per_tick( );
 		const auto* const   live     = live_index < reached_count( ) ? &timer.checkpoints( )[ live_index ] : nullptr;
 		split_row_t&        out      = m_rows[ m_row_count ];
@@ -454,7 +451,7 @@ namespace p2sr::hud {
 		out.m_behind = delta.m_behind;
 
 		// the partner's.
-		const shown_delta_t partner = partner_delta( m_sources.m_link, timer, checkpoint_hit( timer, name ) );
+		const shown_delta_t partner = partner_delta( link( ), timer, checkpoint_hit( timer, name ) );
 		copy_text( out.m_partner_delta, partner.m_text );
 		out.m_partner        = partner.m_known;
 		out.m_partner_ahead  = partner.m_ahead;
@@ -464,8 +461,8 @@ namespace p2sr::hud {
 	// a coop checkpoint's players, each against the same player in the
 	// comparison; a row of one player's only is named without
 	// its colour, which its pill shows.
-	void Hud::name_split_row( const char* name, split_row_t& out ) const {
-		const timer::Timer&  timer = *m_sources.m_timer;
+	void TimerElement::name_split_row( const char* name, split_row_t& out ) const {
+		const timer::Timer&  timer = cm_timer( );
 		timer::row_players_t row{ };
 		timer.players( name, row );
 
@@ -482,16 +479,19 @@ namespace p2sr::hud {
 		pill_view( row.m_players[ 1 ], out.m_orange, timer.interval_per_tick( ) );
 	}
 
-	std::size_t Hud::decimals( ) const noexcept {
-		return static_cast< std::size_t >( m_views[ timer_element ][ timer_decimals ] ) + 1;
-	}
+	// as many rows as the options ask for, with the one that counts now among them.
+	void TimerElement::keep_in_view( ) {
+		// the partner's column shows while any split has their delta, unless
+		// the players' pills show: they hold the partner's delta already.
+		const auto rows_end = m_rows.begin( ) + m_row_count;
 
-	void Hud::trim_into( char* shown, std::size_t size, const char* full ) const noexcept {
-		copy_text( shown, size, full );
-		trim_decimals( shown, decimals( ) );
-	}
+		m_split_pills    = std::any_of( m_rows.begin( ), rows_end, []( const split_row_t& row ) {
+            return row.m_blue.m_shown || row.m_orange.m_shown;
+        } );
+		m_partner_column = !m_split_pills && std::any_of( m_rows.begin( ), rows_end, []( const split_row_t& row ) {
+			return row.m_partner;
+		} );
 
-	void Hud::show_splits( ) {
 		// the row to keep in view: the next to reach, else the first not
 		// reached (before a run), else the end.
 		std::size_t focus = 0;
@@ -504,69 +504,35 @@ namespace p2sr::hud {
 				++focus;
 		}
 
-		// the rows around it, with the decimals the options ask for.
-		const std::size_t most  = static_cast< std::size_t >( m_views[ timer_element ][ timer_splits ] );
-		const std::size_t shown = std::min( m_row_count, most );
-		const std::size_t first = split_window( m_row_count, focus, shown );
-		const std::size_t keep  = decimals( );
+		// the rows around it move to the front.
+		const std::size_t shown = std::min( m_row_count, static_cast< std::size_t >( m_most_splits ) );
+		const auto        first = m_rows.begin( ) + split_window( m_row_count, focus, shown );
 
-		for( std::size_t index = 0; index < shown; ++index ) {
-			split_row_t& row = m_splits[ index ];
-			row              = m_rows[ first + index ];
-			trim_decimals( row.m_time, keep );
-			trim_decimals( row.m_delta, keep );
-			trim_decimals( row.m_partner_delta, keep );
-			trim_decimals( row.m_blue.m_text, keep );
-			trim_decimals( row.m_orange.m_text, keep );
-		}
+		if( first != m_rows.begin( ) )
+			std::copy( first, first + shown, m_rows.begin( ) );
 
-		m_split_count = shown;
-		push( "splits" );
+		m_row_count = shown;
 
-		// the partner's column shows while any split has their delta, unless
-		// the players' pills show: they hold the partner's delta already.
-		bool partner = false;
-		bool pills   = false;
-
+		// with the decimals the options ask for.
 		for( std::size_t index = 0; index < m_row_count; ++index ) {
-			partner = partner || m_rows[ index ].m_partner;
-			pills   = pills || m_rows[ index ].m_blue.m_shown || m_rows[ index ].m_orange.m_shown;
-		}
-
-		partner = partner && !pills;
-		if( partner != m_partner_column ) {
-			m_partner_column = partner;
-			push( "partner_column" );
-			push( "partner_orange" );
-		}
-
-		if( pills != m_split_pills ) {
-			m_split_pills = pills;
-			push( "split_pills" );
+			split_row_t& row = m_rows[ index ];
+			trim( row.m_time );
+			trim( row.m_delta );
+			trim( row.m_partner_delta );
+			trim( row.m_blue.m_text );
+			trim( row.m_orange.m_text );
 		}
 	}
 
-	// everything again from its full text: the decimals or the splits shown changed.
-	void Hud::show_timer( ) {
-		show_splits( );
-		push_time( );
-		trim_into( m_delta, sizeof( m_delta ), m_delta_full );
-		trim_into( m_partner_delta, sizeof( m_partner_delta ), m_partner_delta_full );
-		trim_into( m_sum_of_best, sizeof( m_sum_of_best ), m_sum_of_best_full );
-		push( "delta" );
-		push( "partner_delta" );
-		push( "sum_of_best" );
-	}
-
-	void Hud::format_splits( char* line, std::size_t size ) const noexcept {
+	void TimerElement::format_splits( char* line, std::size_t size ) const noexcept {
 		if( !line || size == 0 )
 			return;
 
 		// "Entry x, Button -*": reached, or not, and the next.
 		line[ 0 ]        = '\0';
 		std::size_t used = 0;
-		for( std::size_t index = 0; index < m_split_count && used < size; ++index ) {
-			const split_row_t& row     = m_splits[ index ];
+		for( std::size_t index = 0; index < m_row_count && used < size; ++index ) {
+			const split_row_t& row     = m_rows[ index ];
 			const char*        comma   = index ? ", " : "";
 			const char*        reached = row.m_delta[ 0 ] ? "x" : "-";
 			const char*        next    = row.m_current ? "*" : "";
@@ -580,50 +546,28 @@ namespace p2sr::hud {
 		}
 	}
 
-	void Hud::preview_splits( ) {
-		// sample splits, before any of the map's.
-		if( m_row_count == 0 ) {
-			split_row_t& entry = m_rows[ m_row_count++ ];
-			entry              = { };
-			copy_text( entry.m_name, "Entry" );
-			copy_text( entry.m_time, "1.96" );
-			copy_text( entry.m_delta, "-0.04" );
-			entry.m_ahead = true;
-			entry.m_gold  = true;
+	// what an attempt in progress shows.
+	void TimerElement::add_sample_rows( ) {
+		split_row_t& entry = m_rows[ m_row_count++ ];
+		entry              = { };
+		copy_text( entry.m_name, "Entry" );
+		copy_text( entry.m_time, "1.96" );
+		copy_text( entry.m_delta, "-0.04" );
+		entry.m_ahead = true;
+		entry.m_gold  = true;
 
-			split_row_t& button = m_rows[ m_row_count++ ];
-			button              = { };
-			copy_text( button.m_name, "Button" );
-			copy_text( button.m_time, "5.12" );
-			copy_text( button.m_delta, "+0.11" );
-			button.m_behind = true;
+		split_row_t& button = m_rows[ m_row_count++ ];
+		button              = { };
+		copy_text( button.m_name, "Button" );
+		copy_text( button.m_time, "5.12" );
+		copy_text( button.m_delta, "+0.11" );
+		button.m_behind = true;
 
-			split_row_t& exit = m_rows[ m_row_count++ ];
-			exit              = { };
-			copy_text( exit.m_name, "Exit" );
-			copy_text( exit.m_time, "9.41" );
-			exit.m_target  = true;
-			exit.m_current = true;
-
-			show_splits( );
-			copy_text( m_sum_of_best_full, "8.83" );
-			trim_into( m_sum_of_best, sizeof( m_sum_of_best ), m_sum_of_best_full );
-		}
-
-		if( m_comparison[ 0 ] == '\0' )
-			copy_text( m_comparison, "PB" );
-	}
-
-	void Hud::clear_preview_splits( ) {
-		// back to what the timer has: the next frame works it out again.
-		m_comparison[ 0 ]      = '\0';
-		m_comparison_time[ 0 ] = '\0';
-		copy_text( m_sum_of_best_full, display::missing_text );
-		copy_text( m_sum_of_best, display::missing_text );
-		m_row_count        = 0;
-		m_split_count      = 0;
-		m_last_split_count = static_cast< std::size_t >( -1 );
-		m_last_timer_state = -1;
-		m_last_partner_pb  = no_time;
+		split_row_t& exit = m_rows[ m_row_count++ ];
+		exit              = { };
+		copy_text( exit.m_name, "Exit" );
+		copy_text( exit.m_time, "9.41" );
+		exit.m_target  = true;
+		exit.m_current = true;
 	}
 }

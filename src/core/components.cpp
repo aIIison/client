@@ -80,6 +80,15 @@ namespace p2sr {
 		return known( ).m_names;
 	}
 
+	feature_t row_named( const char* name ) {
+		for( std::size_t index = 0; name && index < feature_count( ); ++index ) {
+			if( std::strcmp( feature_rows( )[ index ].m_name, name ) == 0 )
+				return static_cast< feature_t >( index );
+		}
+
+		return no_feature;
+	}
+
 	feature_t component_row( const component_entry_t& entry ) {
 		return known( ).m_row_of[ entry.m_place ];
 	}
@@ -124,9 +133,12 @@ namespace p2sr {
 
 	// -- all of them --
 
+	services_t services_of( Client& client ) noexcept {
+		return { &client.events( ), &client.config( ), &client.store( ), &client.ui( ), &client.game( ).m_engine, &client };
+	}
+
 	Components::Components( Client& client ) : m_client( client ), m_all( make_components( ) ) {
-		const services_t services{ &client.events( ), &client.config( ), &client.store( ),
-		                           &client.ui( ), &client.game( ).m_engine, &client };
+		const services_t services = services_of( client );
 
 		for( std::size_t place = 0; place < m_all.size( ); ++place ) {
 			m_all[ place ]->use( services );
@@ -249,7 +261,7 @@ namespace p2sr {
 	void Components::follow( ) {
 		for( Component* const component : m_order ) {
 			if( FeatureBase* const feature = component->as_feature( ) )
-				feature->switch_to( m_client.feature_active( feature->m_which ) );
+				feature->switch_to( component->m_works && m_client.feature_active( feature->m_which ) );
 		}
 
 		for( Component* const component : m_order ) {

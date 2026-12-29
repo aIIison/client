@@ -2,7 +2,10 @@
 
 #include "address.h"
 #include "callback.h"
+#include "client.h"
+#include "client/game_part.h"
 #include "client/split_screen.h"
+#include "fixes.h"
 #include "tier1/functor.h"
 
 #include <algorithm>
@@ -75,15 +78,40 @@ namespace p2sr {
 		}
 	}
 
+	PartnerView::PartnerView( )
+	    : Feature{ "partner_view_fps",
+	               "co-op partner's view (+remote_view, or the split-screen player not in control) renders per second (0 "
+	               "= every frame; Run mode needs 0 or 30 and more)" } {
+		row( "Rendering", "Partner view rate",
+		     "Times a second your partner's view is drawn. 0 draws it every frame. Runs: 0, or 30 and up." );
+		performance( );
+		range( 0, 1000, 120 );
+		run_minimum( 30 );
+		goes_in( stage_t::display );
+		needs< Fixes >( );
+	}
+
 	PartnerView::~PartnerView( ) {
 		remove( );
 	}
 
-	bool PartnerView::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
-	                           const ConsoleCommandRegistry& commands, IDirect3DDevice9* device,
-	                           DisplayHooks* display ) {
-		if( m_instance || available( ) )
-			return false;
+	void PartnerView::install( ) {
+		if( hook( ) ) {
+			listen< &PartnerView::on_map_loaded >( );
+			return;
+		}
+
+		if( !sdk::GetSplitScreenViewPlayer.signature( ).ported( ) )
+			fail( "not ported to this OS yet" );
+		else if( client( ).game( ).m_display_handover.display( ) )
+			fail( "optional partner-view hooks unavailable" );
+		else
+			fail( "needs the display adjustments, which didn't attach (see their own line)" );
+	}
+
+	bool PartnerView::hook( ) {
+		Fixes&                   fixes   = get< Fixes >( );
+		const portal2_modules_t& modules = fixes.modules( );
 
 		// find the client's split-screen state.
 		const auto    split_player = &sdk::GetSplitScreenViewPlayer;
@@ -96,29 +124,23 @@ namespace p2sr {
 
 		m_local_slot_mask = local_mask.as< const std::uint32_t* >( );
 		m_remote_players  = remote.as< const std::uint32_t* >( );
-		m_force_user      = commands.find_variable( "in_forceuser" );
+		m_force_user      = fixes.commands( ).find_variable( "in_forceuser" );
 
 		// picture reuse records and redraws the partner's rect on the device, in render-thread order, through the
 		// material system's call queue.
-		m_material_system = interfaces.material_system( );
+		m_material_system = fixes.interfaces( ).material_system( );
+		m_device          = find_dxvk_device( modules );
+		m_display         = client( ).game( ).m_display_handover.display( );
 
-		if( m_material_system && device && display ) {
-			m_device  = device;
-			m_display = display;
+		if( !m_material_system || !m_device || !m_display )
+			return false;
 
-			// a device Reset takes the picture away.
-			m_display->add_reset_listener( member_callback< &PartnerView::release_device_resources >, this );
-		}
-
-		m_instance = this;
+		// a device Reset takes the picture away.
+		m_display->add_reset_listener( member_callback< &PartnerView::release_device_resources >, this );
 
 		// where the client draws one slot's view.
-		if( !m_RenderView.install< &RenderView >( &sdk::CViewRender::table->RenderView, modules.m_client ) ) {
-			remove( );
-			return false;
-		}
-
-		return true;
+		m_instance = this;
+		return m_RenderView.install< &RenderView >( &sdk::CViewRender::table->RenderView, modules.m_client );
 	}
 
 	void PartnerView::remove( ) {
@@ -148,8 +170,17 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	void PartnerView::set_max_fps( int fps ) noexcept {
-		m_max_fps.store( std::clamp( fps, 0, 1000 ), std::memory_order_relaxed );
+	void PartnerView::follow( ) {
+		m_max_fps.store( on( ) ? value( ) : 0, std::memory_order_relaxed );
+		invalidate( );
+	}
+
+	std::string PartnerView::detail( ) const {
+		return std::to_string( m_rendered.load( std::memory_order_relaxed ) ) + " rendered, " +
+		       std::to_string( m_reused.load( std::memory_order_relaxed ) ) + " reused";
+	}
+
+	void PartnerView::on_map_loaded( const map_loaded_event_t& ) {
 		invalidate( );
 	}
 
@@ -223,7 +254,7 @@ namespace p2sr {
 
 		// is there a picture of this same place, and when is a new one due?
 		const RECT        rect      = picture_rect( *view );
-		const bool        reusable  = instance->reuse_available( ) && filled( rect );
+		const bool        reusable  = filled( rect );
 		const Qpc::tick_t now       = Qpc::now( );
 		const Qpc::tick_t interval  = reusable ? Qpc::frequency( ) / fps : 0;
 		const bool        same_rect = instance->m_picture_rect_valid &&

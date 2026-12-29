@@ -1,11 +1,13 @@
 #pragma once
 
 #include "client/vgui_screen.h"
-#include "portal2_context.h"
+#include "events.h"
+#include "feature.h"
 #include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
 
@@ -16,40 +18,29 @@ namespace p2sr {
 	// vgui_shadow_skip: leaves the in-world screens (C_VGuiScreen) out of the flashlights' shadow-depth passes, each of
 	// which painted the whole panel tree, text and all, into a depth-only target. skipped, a screen no longer blocks a
 	// projected light.
-	class VguiScreenShadowSkip {
+	class VguiScreenShadowSkip : public Feature< VguiScreenShadowSkip > {
 	public:
-		~VguiScreenShadowSkip( );
+		VguiScreenShadowSkip( );
+		~VguiScreenShadowSkip( ) override;
 
-		bool install( const portal2_modules_t& modules );
-		void remove( );
+		void install( ) override;
+		void remove( ) override;
 
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
+		void on_map_loaded( const map_loaded_event_t& event );
 
-		bool enabled( ) const noexcept {
-			return m_enabled.load( std::memory_order_relaxed );
-		}
+		std::string detail( ) const override;
 
-		// the map that is loading or loaded.
-		void set_map( const char* map ) noexcept {
-			m_map_allowed.store( vgui_shadow_skip_map( map ), std::memory_order_relaxed );
+	private:
+		static int DrawModel( sdk::IClientRenderable* renderable, int flags, const void* instance );
+
+		// off too: switching it on acts on the map that is there.
+		bool hears( ) const noexcept override {
+			return true;
 		}
 
 		bool map_allowed( ) const noexcept {
 			return m_map_allowed.load( std::memory_order_relaxed );
 		}
-
-		bool installed( ) const noexcept {
-			return m_DrawModel.installed( );
-		}
-
-		std::uint64_t skipped_count( ) const noexcept {
-			return m_skipped.load( std::memory_order_relaxed );
-		}
-
-	private:
-		static int DrawModel( sdk::IClientRenderable* renderable, int flags, const void* instance );
 
 		static VguiScreenShadowSkip* m_instance;
 
@@ -58,9 +49,8 @@ namespace p2sr {
 		// the client's g_CurrentViewID.
 		const int* m_current_view_id{ };
 
-		std::atomic_bool             m_enabled{ };
 		std::atomic_bool             m_map_allowed{ };
-		std::atomic< std::uint64_t > m_skipped{ };
+		std::atomic< std::uint64_t > m_skipped{ };  // draws
 	};
 
 }

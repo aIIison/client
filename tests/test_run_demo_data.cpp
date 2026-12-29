@@ -92,6 +92,9 @@ namespace p2sr::tests {
 
 		private:
 			void close( bool continues ) {
+				if( m_stamps.m_closing )
+					m_stamps.m_closing( m_stamps.m_context, continues );
+
 				m_open = false;
 
 				const std::string path = m_folder + "/" + std::to_string( ++m_files ) + ".dem";
@@ -133,10 +136,7 @@ namespace p2sr::tests {
 
 		// the timer's run, as the client tells the demo data of it.
 		void run_of( void* timer, demos::stamp_run_t& run ) {
-			const auto* fullgame = static_cast< const fullgame::Timer* >( timer );
-
-			run.m_id    = fullgame->run_id( );
-			run.m_waits = fullgame->waiting( );
+			run = demos::stamp_of( *static_cast< const fullgame::Timer* >( timer ), { }, false );
 		}
 
 		struct played_run_t {

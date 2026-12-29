@@ -2,6 +2,7 @@
 
 #include "client/entity_list.h"
 #include "client/input.h"
+#include "feature.h"
 #include "hook.h"
 #include "linux_build.h"
 #include "typed_hook.h"
@@ -11,6 +12,9 @@
 #include <cstdint>
 
 namespace p2sr {
+	namespace sdk {
+		class CCommand;
+	}
 
 	// the rule of no_small_angle_decay: ApplyMouse turned the view from before to after, and an axis the mouse didn't
 	// move gets its old angle back. the pitch only past min_pitch (15 on Windows, as SAR has it, 0 on Linux), and only
@@ -41,9 +45,8 @@ namespace p2sr {
 	// _CIacos.
 	float precise_acos( float cosine ) noexcept;
 
-	// no_minor_angle_decay and no_small_angle_decay (docs/re/angle_decay.md): ApplyMouse rebuilds the view every frame
-	// and loses a little, so a view held still drifts. minor computes the pitch's arc cosine in float; small keeps the
-	// angle of an axis the mouse didn't move. SAR's major patch is banned and never built. game thread only.
+	// what the two rows change in ApplyMouse (docs/re/angle_decay.md), which rebuilds the view every frame and loses a
+	// little, so a view held still drifts. SAR's major patch is banned and never built. game thread only.
 	class AngleDecay {
 	public:
 		AngleDecay( ) = default;
@@ -109,6 +112,35 @@ namespace p2sr {
 
 		sdk::IClientEntityList* m_entities{ };
 		sdk::CInput* const*     m_input{ };  // for the test
+	};
+
+	// no_small_angle_decay: an axis the mouse didn't move keeps its angle. it owns what both rows change.
+	class SmallAngleDecay : public Feature< SmallAngleDecay > {
+	public:
+		SmallAngleDecay( );
+
+		void install( ) override;
+		void remove( ) override;
+		void set_enabled( bool on ) override;
+
+		AngleDecay& view( ) noexcept {
+			return m_view;
+		}
+
+	private:
+		// p2sr_angle_decay_test <passes> [pitch] [mouse y].
+		static void test_command( const sdk::CCommand& command );
+
+		AngleDecay m_view;
+	};
+
+	// no_minor_angle_decay: the pitch's arc cosine is computed in float.
+	class MinorAngleDecay : public Feature< MinorAngleDecay > {
+	public:
+		MinorAngleDecay( );
+
+		void install( ) override;
+		void set_enabled( bool on ) override;
 	};
 
 }

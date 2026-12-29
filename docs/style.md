@@ -223,6 +223,8 @@ void ButtonStick::install( ) {
   same event). Never rely on an order that isn't said there: a test mixes it.
 - **Off costs nothing:** what `listen` names hears nothing while the feature is off.
 - It reaches the rest of the client with `events( )`, `config( )`, `store( )`, `ui( )`, `game( )` and `get< X >( )`.
+- **A HUD element's document** reads the element's values by the names its constructor gives them, and its options as
+  `option_<id>`.
 - The bases are `Feature` (`src/core/feature.h`), `HudElement` (`src/features/hud/hud_element.h`) and `Screen`
   (`src/features/menus/screen.h`), all on `Component` (`src/core/component.h`).
 
@@ -309,11 +311,13 @@ public:
 };
 
 // virtual functions, by their slots. nothing goes before the union.
-class IPanel {
+class IPanel : public Interface {
 public:
+	using VirtualDtor::Virtual;
+
 	union {
 		Virtual< void( bool visible ), 14 > SetVisible;
-		Virtual< bool( ), 15, 16 >          Visible;
+		Virtual< bool( ), 15 >              Visible;
 	};
 };
 static_assert( sizeof( IPanel ) == 1, "nothing may stand before a Virtual" );
@@ -322,6 +326,9 @@ static_assert( sizeof( IPanel ) == 1, "nothing may stand before a Virtual" );
 Where the systems differ, the first value is Windows' and the second Linux's: signatures, slots, exported names and class
 names. A value that holds on both is written once. For a system without the function, `nullptr` stands in place of its
 signature or name, `windows_only` or `linux_only` in place of its slot: `Virtual< void( ), linux_only, 21 >`.
+
+A virtual destructor above them moves every virtual function one slot further on Linux. Such a class says
+`using VirtualDtor::Virtual;` right before its union, and only Windows' slots are written.
 
 Each declaration is wide, with its type and name on one line. A signature is one string. Two of them go one per line,
 Windows above Linux, with a comma after the last one.

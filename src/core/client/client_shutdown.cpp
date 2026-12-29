@@ -4,12 +4,14 @@
 #include "coop_part.h"
 #include "demos_part.h"
 #include "events.h"
+#include "game_modules.h"
 #include "game_part.h"
 #include "hud_part.h"
 #include "import_part.h"
 #include "loading_part.h"
 #include "menus_part.h"
 #include "mods_part.h"
+#include "os.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "tools_part.h"
@@ -105,10 +107,12 @@ namespace p2sr {
 		// the game options pages sit in Settings' navigation like the Mods page.
 		settings( ).m_game_options.remove( );
 
-		// the performance fixes hand mat_queue_mode back and take their patches out; no other feature depends on
-		// them.
-		m_components->remove( stage_t::first_frame );
-		game( ).m_fixes.remove( );
+		// the fixes take their patches out. after the game's own shutdown they are out already (GamePart::game_quits), and
+		// its modules may be gone: those aren't touched.
+		if( os::find_module( sdk::module_files::client ) ) {
+			m_components->remove( stage_t::display );
+			m_components->remove( stage_t::first_frame );
+		}
 
 		// the plugin block's call goes back; the engine loads no more plugins by now.
 		game( ).m_plugin_block.remove( );
@@ -118,7 +122,7 @@ namespace p2sr {
 		demos( ).m_demos.remove( );
 
 		// after the demos: a recording's signature went on their worker, and the mods are gone by now.
-		demos( ).m_demo_stamps.remove( );
+		demos( ).remove_stamps( );
 	}
 
 	void Client::remove_level_screens( ) {
@@ -214,14 +218,8 @@ namespace p2sr {
 		// the HUD layout editor edits the HUD's registry.
 		hud( ).m_hud_editor.remove( );
 
-		// the fullgame element sits in the HUD's registry and reads the fullgame timer, so it goes before both.
-		hud( ).m_fullgame_hud.remove( );
+		// the elements read the timers and sit in the HUD's registry, so they go before both.
 		tools( ).m_viewsnaps.remove( );
-		hud( ).m_viewsnap_hud.remove( );
-		hud( ).m_takeover_hud.remove( );
-		game( ).m_engine.captions( ).listen( nullptr, nullptr );
-		hud( ).m_subtitles.remove( );
-		hud( ).m_subtitle_hud.remove( );
 		m_components->remove( stage_t::hud );
 		hud( ).m_hud.remove( );
 	}

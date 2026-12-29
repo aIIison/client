@@ -1,13 +1,16 @@
 #include "run_part.h"
 
 #include "console.h"
+#include "coop/coop_spawn.h"
 #include "coop_part.h"
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "hud_part.h"
+#include "hud/hud_status.h"
+#include "latency/frame_limiter.h"
+#include "loading/load_uncap.h"
 #include "loading_part.h"
 #include "menus_part.h"
 #include "mods_part.h"
@@ -370,7 +373,7 @@ namespace p2sr {
 		MenusPart& menus = m_client->menus( );
 
 		// the chip on the HUD.
-		m_client->hud( ).m_hud.set_badge( badge.m_text, badge.m_level );
+		m_client->get< hud::StatusElement >( ).set_badge( badge.m_text, badge.m_level );
 
 		// the tag on each screen.
 		menus.m_menu.set_badge( badge );
@@ -398,8 +401,7 @@ namespace p2sr {
 		m_run_mode.set_cheats_source( member_callback< &Client::solo_coop_run >, m_client );
 
 		// the cap that a load lifts isn't the player's.
-		m_run_mode.set_load_uncap_source( member_callback< &Client::game, &GamePart::m_fixes, &Fixes::load_uncapped >,
-		                                  m_client );
+		m_run_mode.set_load_uncap_source( member_callback< &Client::get< LoadUncap >, &LoadUncap::lifted >, m_client );
 
 		// a game test and a development build are never legal.
 		m_run_mode.set_test_mode( m_client->test_mode( ) );
@@ -423,19 +425,16 @@ namespace p2sr {
 	}
 
 	bool RunPart::development_on( ) const {
-		GamePart& game = m_client->game( );
-
-		return game.m_engine.debug( ).on( ) || game.m_fixes.coop_spawn( ).test( ) ||
-		       game.m_fixes.frame_limiter( ).forced_pace_interval( ) > 0.0;
+		return m_client->game( ).m_engine.debug( ).on( ) || m_client->get< CoopSpawn >( ).test( ) ||
+		       m_client->get< FrameLimiter >( ).forced_pace_interval( ) > 0.0;
 	}
 
 	void RunPart::end_development( ) {
-		GamePart&  game    = m_client->game( );
 		const bool changed = development_on( );
-		const bool logged  = game.m_engine.debug( ).stop( );
+		const bool logged  = m_client->game( ).m_engine.debug( ).stop( );
 
-		game.m_fixes.coop_spawn( ).set_test( false );
-		game.m_fixes.frame_limiter( ).force_pace_interval( 0.0 );
+		m_client->get< CoopSpawn >( ).set_test( false );
+		m_client->get< FrameLimiter >( ).force_pace_interval( 0.0 );
 
 		if( changed || logged )
 			console_print( "[p2sr] run mode: what development commands left on is off\n" );

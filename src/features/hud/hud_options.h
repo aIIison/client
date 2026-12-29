@@ -55,6 +55,14 @@ namespace p2sr::hud {
 		return option;
 	}
 
+	// how an element of numbers looks: its title, their labels, and a column or one line.
+	inline constexpr option_t title_option{ in_look( on( "title", "Title" ) ) };
+	inline constexpr option_t labels_option{ in_look( on( "labels", "Axis labels" ) ) };
+
+	inline constexpr setting_choice_t numbers_layouts[]{ { "column", "Column" }, { "row", "Row" } };
+	inline constexpr option_t         layout_option{
+        "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, numbers_layouts, 2, nullptr, look_group };
+
 	// an element's own options at most, and the choices one may offer (the
 	// editor shows them as one segmented control).
 	inline constexpr std::size_t max_element_options{ 16 };

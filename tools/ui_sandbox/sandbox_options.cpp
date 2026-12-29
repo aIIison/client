@@ -31,7 +31,7 @@ namespace p2sr::sandbox {
 		    "  --menu, --in-map, --invite, --checklist [done|nosar], --available, --dropdown\n"
 		    "  --player noname|unknown|offline|loading\n"
 		    "  --mods [id], --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
-		    "  --fullgame, --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish "
+		    "  --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish "
 		    "[state], --workshop-finish [state]\n"
 		    "  --practice [partner [state] [orange]] [takeover [state]], --partner [needed|downloading|ready|missing], --demos, --workshop "
 		    "[empty|offline|download|voted|plain|white|delete|delete-game], "
@@ -443,7 +443,6 @@ namespace p2sr::sandbox {
 		    { "--in-map", &options_t::m_in_map },
 		    { "--menu", &options_t::m_menu },
 		    { "--invite", &options_t::m_invite },
-		    { "--fullgame", &options_t::m_fullgame },
 		    { "--demos", &options_t::m_demos },
 		    { "--available", &options_t::m_all_available },
 		    { "--dropdown", &options_t::m_dropdown },

@@ -49,6 +49,7 @@ namespace p2sr::sdk {
 		m_fields.m_bIsPortal2       = field_offset( map, "m_bIsPortal2", FIELD_BOOLEAN );
 		m_fields.m_bActivated       = field_offset( map, "m_bActivated", FIELD_BOOLEAN );
 		m_fields.m_vDelayedPosition = field_offset( map, "m_vDelayedPosition", FIELD_VECTOR );
+		m_fields.m_hFiredByPlayer   = field_offset( map, "m_hFiredByPlayer", FIELD_EHANDLE );
 	}
 
 	void CBaseTrigger::find_fields( const datamap_t* map ) noexcept {

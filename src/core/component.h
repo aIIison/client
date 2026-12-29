@@ -36,12 +36,13 @@ namespace p2sr {
 		std::size_t m_place{ };  // among all of them, by name
 	};
 
-	// when a component goes in, beside the client's older parts; only the first frame stays once those are gone.
+	// when a component goes in, beside the client's older parts; only the last two stay once those are gone.
 	enum class stage_t : std::uint8_t {
 		run,
 		hud,
 		menus,
 		first_frame,  // it patches the game, whose modules are loaded by then
+		display,      // it works with the display adjustments, which are there by then or never will be
 	};
 
 	// the parts of the client a component works with. a test gives it only those it uses.
@@ -53,6 +54,9 @@ namespace p2sr {
 		EngineBridge* m_game{ };
 		Client*       m_client{ };
 	};
+
+	// a client's own, for its components and the parts that work like them.
+	services_t services_of( Client& client ) noexcept;
 
 	class Component {
 	public:

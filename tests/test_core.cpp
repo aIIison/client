@@ -3,14 +3,19 @@
 #include "events.h"
 #include "feature_table.h"
 #include "folders_test_support.h"
+#include "fps/partner_view.h"
+#include "fps/queued_frames.h"
+#include "fps/shadow_depth_reuse.h"
 #include "frame_metrics.h"
 #include "job_queue.h"
+#include "latency/frame_limiter.h"
 #include "sha256.h"
 #include "spsc_ring.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
 #include "version.h"
+#include "visuals/viewmodel_shadow.h"
 
 #include <algorithm>
 #include <chrono>
@@ -210,7 +215,7 @@ namespace p2sr::tests {
 					return false;
 			}
 
-			return default_features( )[ static_cast< std::size_t >( feature_t::partner_view_fps ) ] == 120;
+			return default_features( )[ static_cast< std::size_t >( PartnerView::which( ) ) ] == 120;
 		}
 
 		// practice-only features never act in run mode, and the badge shows the
@@ -237,15 +242,15 @@ namespace p2sr::tests {
 				return false;
 
 			// the performance fixes are allowed.
-			values[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = 1;
+			values[ static_cast< std::size_t >( FrameLimiter::which( ) ) ] = 1;
 
 			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
 			// and no shadows on the portal gun.
-			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
+			values[ static_cast< std::size_t >( ViewmodelShadow::which( ) ) ] = 1;
 
-			if( feature_info( feature_t::no_viewmodel_shadow ).m_run_status != run_status_t::allowed ||
+			if( feature_info( ViewmodelShadow::which( ) ).m_run_status != run_status_t::allowed ||
 			    strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
@@ -269,39 +274,39 @@ namespace p2sr::tests {
 			feature_flags_t  available{ };
 			values.fill( 0 );
 			available.fill( true );
-			values[ static_cast< std::size_t >( feature_t::shadow_depth_fps ) ] = 1;
+			values[ static_cast< std::size_t >( ShadowDepthRate::which( ) ) ] = 1;
 
 			// shadow_depth_fps: off below 30 in Run mode.
-			const bool low_off = !feature_active( feature_t::shadow_depth_fps, 1, true, run_mode_t::run ) &&
-			                     !feature_active( feature_t::shadow_depth_fps, 29, true, run_mode_t::run ) &&
+			const bool low_off = !feature_active( ShadowDepthRate::which( ), 1, true, run_mode_t::run ) &&
+			                     !feature_active( ShadowDepthRate::which( ), 29, true, run_mode_t::run ) &&
 			                     strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed;
 
 			// on from 30, and at any rate in Practice.
-			const bool legal_on = feature_active( feature_t::shadow_depth_fps, 30, true, run_mode_t::run ) &&
-			                      feature_active( feature_t::shadow_depth_fps, 1000, true, run_mode_t::run ) &&
-			                      feature_active( feature_t::shadow_depth_fps, 1, true, run_mode_t::practice );
+			const bool legal_on = feature_active( ShadowDepthRate::which( ), 30, true, run_mode_t::run ) &&
+			                      feature_active( ShadowDepthRate::which( ), 1000, true, run_mode_t::run ) &&
+			                      feature_active( ShadowDepthRate::which( ), 1, true, run_mode_t::practice );
 
 			// partner_view_fps has the same minimum.
-			const bool partner = !feature_active( feature_t::partner_view_fps, 1, true, run_mode_t::run ) &&
-			                     !feature_active( feature_t::partner_view_fps, 29, true, run_mode_t::run ) &&
-			                     feature_active( feature_t::partner_view_fps, 30, true, run_mode_t::run ) &&
-			                     feature_active( feature_t::partner_view_fps, 1000, true, run_mode_t::run ) &&
-			                     feature_active( feature_t::partner_view_fps, 29, true, run_mode_t::practice );
+			const bool partner = !feature_active( PartnerView::which( ), 1, true, run_mode_t::run ) &&
+			                     !feature_active( PartnerView::which( ), 29, true, run_mode_t::run ) &&
+			                     feature_active( PartnerView::which( ), 30, true, run_mode_t::run ) &&
+			                     feature_active( PartnerView::which( ), 1000, true, run_mode_t::run ) &&
+			                     feature_active( PartnerView::which( ), 29, true, run_mode_t::practice );
 
 			// every other row keeps its whole range in Run mode.
 			bool others = true;
 
 			for( std::size_t index = 0; index < feature_count( ); ++index ) {
 				const auto which = static_cast< feature_t >( index );
-				if( which != feature_t::shadow_depth_fps && which != feature_t::partner_view_fps &&
+				if( which != ShadowDepthRate::which( ) && which != PartnerView::which( ) &&
 				    feature_rows( )[ index ].m_run_minimum != 0 )
 					others = false;
 			}
 
 			return low_off && legal_on && partner && others &&
-			       feature_info( feature_t::shadow_depth_fps ).m_default >= 30 &&
-			       feature_info( feature_t::partner_view_fps ).m_default >= 30 &&
-			       feature_info( feature_t::frame_queue_depth ).m_default == 1;
+			       feature_info( ShadowDepthRate::which( ) ).m_default >= 30 &&
+			       feature_info( PartnerView::which( ) ).m_default >= 30 &&
+			       feature_info( QueuedFrames::which( ) ).m_default == 1;
 		}
 
 		void count_level_start( void* context, const level_start_event_t& event ) {

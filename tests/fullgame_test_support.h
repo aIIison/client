@@ -2,10 +2,12 @@
 
 // a fullgame run in a game made here.
 
+#include "client/run_part.h"
 #include "config.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "game_maps.h"
+#include "hud_test_support.h"
 #include "store.h"
 #include "test_support.h"
 
@@ -20,13 +22,16 @@ namespace p2sr::tests {
 
 	// drives a fullgame Timer with the event sequences the engine bridge
 	// fires in a run: loads, level starts and ends, entity inputs, frames.
-	struct fullgame_rig_t {
-		Events          m_events;
-		Store           m_store;
-		fullgame::Timer m_timer;
-		game_state_t    m_state{ };
-		std::uint64_t   m_frame{ };
-		std::uint32_t   m_not_legal{ };  // run mode's reasons right now
+	struct fullgame_rig_t : hud_world_t {
+		Store&           m_store{ m_client.store( ) };
+		fullgame::Timer& m_timer{ m_client.run( ).m_fullgame };
+		std::uint32_t    m_not_legal{ };  // run mode's reasons right now
+
+		~fullgame_rig_t( ) {
+			stop( );
+			m_timer.remove( );
+			m_store.close( );
+		}
 
 		bool install( const char* folder, Config* config = nullptr ) {
 			m_state.m_interval_per_tick = default_interval_per_tick;
@@ -43,7 +48,7 @@ namespace p2sr::tests {
 		// a frame at this tick; frame time only counts between levels.
 		void frame( std::int32_t tick, float frame_time = 1.0f / 60.0f ) {
 			m_state.m_tick = tick;
-			m_events.dispatch( frame_event_t{ ++m_frame, frame_time, &m_state } );
+			hud_world_t::frame( frame_time );
 		}
 
 		// a map loads (with frames on the loading screen that must not

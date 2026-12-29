@@ -13,10 +13,8 @@ namespace p2sr::fullgame {
 			return false;
 
 		// a new run of the host's resets the one going, followed or not.
-		if( running( ) ) {
-			m_following = false;
-			end( attempt_result_t::reset, m_ticks );
-		}
+		if( running( ) )
+			end( attempt_result_t::reset, m_ticks, "the coop host's next run" );
 
 		if( host_category != m_category ) {
 			m_category = host_category;
@@ -26,15 +24,16 @@ namespace p2sr::fullgame {
 
 		// start( ) takes the run to begin in a level, as a rule fires in one; the guest may still be loading.
 		const bool in_level = m_in_level;
+		m_host_starts       = true;
 		m_host_run_id       = id;
 		start( tick );
+		m_host_starts = false;
 		m_host_run_id = { };
 
 		if( !running( ) )
 			return false;
 
-		m_in_level  = in_level;
-		m_following = true;
+		m_in_level = in_level;
 
 		// a guest that is still loading isn't on the host's map yet.
 		if( !m_in_level )
@@ -96,12 +95,27 @@ namespace p2sr::fullgame {
 		return true;
 	}
 
-	bool Timer::follow_stop( std::int32_t ticks, bool finished ) {
+	bool Timer::follow_id( const run_id_t& id ) {
+		if( !running( ) || !m_following || id == m_run_id || id == run_id_t{ } )
+			return false;
+
+		// one of the host's own can't change any more.
+		if( m_host_id )
+			return false;
+
+		m_earlier_id = m_run_id;
+		m_run_id     = id;
+		m_host_id    = true;
+
+		return true;
+	}
+
+	bool Timer::follow_stop( std::int32_t ticks, bool finished, const char* why ) {
 		if( !running( ) || !m_following )
 			return false;
 
+		end( finished ? attempt_result_t::finished : attempt_result_t::reset, ticks, why );
 		m_counting = false;
-		end( finished ? attempt_result_t::finished : attempt_result_t::reset, ticks );
 
 		// the player's own category applies again.
 		read_settings( );
@@ -129,13 +143,14 @@ namespace p2sr::fullgame {
 	void Timer::follow_count( std::int32_t ticks, std::int32_t tick ) {
 		const bool holds = follow_holds( );
 
-		m_count_ticks = ticks;
-		m_count_tick  = tick;
-
 		// a host count from before the level's resume (its level start) counts from the resume: the host's
 		// time stood still until then.
-		if( holds && m_resumed )
-			m_count_tick = std::max( tick, m_resume_tick );
+		const std::int32_t from = holds && m_resumed ? std::max( tick, m_resume_tick ) : tick;
+
+		// what the count before it counted of the level stays the visit's.
+		m_counted_before = m_counting ? followed_visit( followed_ticks( from ) ) : 0;
+		m_count_ticks    = ticks;
+		m_count_tick     = from;
 
 		m_counting = !holds || m_resumed;
 		if( !m_counting )

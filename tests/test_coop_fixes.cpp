@@ -1,13 +1,16 @@
-#include "tests.h"
 #include "address.h"
+#include "client.h"
+#include "components.h"
 #include "coop/coop_spawn.h"
-#include "engine/client_state.h"
-#include "feature_table.h"
-#include "fixes.h"
+#include "coop/hide_coop_score.h"
 #include "coop/hide_sar_chat.h"
+#include "engine/client_state.h"
+#include "events.h"
+#include "feature_table.h"
+#include "fixes_test_support.h"
 #include "json.h"
 #include "server/portal_player.h"
-#include "fixes_test_support.h"
+#include "tests.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -160,17 +163,17 @@ namespace p2sr::tests {
 			       fits_recorded( sdk::CHudChat::MsgFunc_SayText2.signature( ), linux_say_text2 );
 		}
 
-		// the coop score and chat signatures against both clients (docs/re/coop_hud.md); both rows are on by default,
-		// allowed in runs and served by Fixes.
+		// the coop score and chat signatures against both clients (docs/re/coop_hud.md); both rows are on by default
+		// and allowed in runs.
 		bool test_coop_hud( ) {
 			if( !( os::linux_build ? coop_hud_on_linux( ) : coop_hud_on_windows( ) ) )
 				return false;
 
 			// the two rows.
-			for( const feature_t which : { feature_t::hide_coop_score, feature_t::hide_sar_chat } ) {
+			for( const feature_t which : { HideCoopScore::which( ), HideSarChat::which( ) } ) {
 				const auto& row = feature_info( which );
 				if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
-				    row.m_group != feature_group_t::client || !fixes_row( static_cast< std::size_t >( which ) ) )
+				    row.m_group != feature_group_t::client )
 					return false;
 			}
 
@@ -483,27 +486,24 @@ namespace p2sr::tests {
 
 		// outside the game nothing is installed, taken or counted.
 		bool coop_spawn_stays_out( ) {
-			CoopSpawn              fix;
-			ConsoleCommandRegistry commands;
-			fix.set_enabled( true );
+			Client     client;
+			CoopSpawn& fix = client.get< CoopSpawn >( );
+			client.components( ).install( stage_t::first_frame );
 			const char* const words[]{ "schedule", "501", "2000" };
 
-			// no modules: install fails and no line is taken.
-			if( fix.install( portal2_modules_t{ }, Portal2Interfaces{ }, commands ) || fix.installed( ) ||
-			    fix.receive( 3, words ) )
+			// it doesn't go in, and no line is taken.
+			if( fix.works( ) || fix.receive( 3, words ) )
 				return false;
 
 			// a frame counts nothing.
 			game_state_t state{ };
 			state.m_coop_role = coop_role_t::host;
-			fix.frame( state, 0.016f );
-			char text[ 160 ];
-			fix.describe( text, sizeof( text ) );
+			client.events( ).dispatch( frame_event_t{ 0, 0.016f, &state } );
 
-			if( std::strstr( text, "0 respawns" ) == nullptr )
-				return false;
+			const bool counted = fix.detail( ).find( "0 respawns" ) == std::string::npos;
+			client.components( ).remove( stage_t::first_frame );
 
-			return true;
+			return !counted;
 		}
 
 		// CL_PreprocessEntities reads the client state's fields where we do.

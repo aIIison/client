@@ -38,7 +38,7 @@ src/
     savestates/        instant savestates
   platform/            the graphics side: the hook on each picture shown, display settings, raw mouse, Vulkan layer
   frontend/            hooks that hide or replace the game's own menus, popups, console, chat and loading screen
-  fixes/               Fixes, the class that owns every fix, and the signatures they need
+  fixes/               the fixes, each a class that adds itself, and Fixes, which has what they share
     fps/               less work per frame
     latency/           when a frame starts and how long input waits
     visuals/           view, weapon model, crosshair and the game's own panels
@@ -154,9 +154,9 @@ What `p2sr_status` prints is in `client_status.cpp`.
 5. The first `FrameStageNotify` runs `EngineBridge::install_game_thread( )`: it recognises the game
    version, finds the interfaces and puts in the other hooks.
 6. The first frame event finishes the work that needed the engine: the window's input,
-   `Client::connect_console( )` has every part add its console commands, and `Fixes::install_game_thread( )`
-   (`src/fixes/fixes.cpp`) installs the fixes. `GamePart::fixes_installed( )` then switches on the rows
-   that worked.
+   `Client::connect_console( )` has every part add its console commands, and `GamePart::put_fixes_in( )`
+   (`src/core/client/game_part.cpp`) puts the fixes in, then switches on the rows that worked. The few that need the
+   display adjustments go in once those are on the graphics device (`GamePart::display_known( )`).
 7. `MenuScreen::frame( )` (`src/features/menus/menu_screen.cpp`) sees that no map is running and
    opens the main menu.
 
@@ -165,9 +165,9 @@ What `p2sr_status` prints is in `client_status.cpp`.
 Every way out (Quit in our menu, the game's own `quit`, the window's close button, a restart) shuts the
 game's client.dll down first and ends with the game's main returning.
 
-1. `EngineBridge::Shutdown( )` (`src/engine/bridge/engine_bridge.cpp`) dispatches `client_shutdown`. The UI lets go
-   of the graphics device here (`GamePart::leave_device`, `src/core/client/game_display.cpp`), not at the end:
-   [renderer.md](re/renderer.md#quitting-who-ends-the-device) says why.
+1. `EngineBridge::Shutdown( )` (`src/engine/bridge/engine_bridge.cpp`) dispatches `client_shutdown`. The fixes
+   come out and the UI lets go of the graphics device here (`GamePart::game_quits`, `src/core/client/game_display.cpp`),
+   not at the end: [renderer.md](re/renderer.md#quitting-who-ends-the-device) says why.
 2. After the game's main, `boot( )` in `src/boot/main_windows.cpp` calls `p2sr_core_stop`; on Linux
    `start_then_main( )` in `src/core/library_entry_linux.cpp` does the same.
 3. `stop_core( )` in `src/core/core_start.cpp` runs `Client::shutdown( )` and waits until the settings are
@@ -270,6 +270,7 @@ events that belong to an exact tick.
 A fullgame run has its own timer, `src/features/fullgame/fullgame.cpp`, and its categories are in
 `fullgame_categories.h` there. It goes on across maps and
 splits when the map changes, and sends the same `timer_*` events with `timer_kind_t::fullgame`.
+It keeps every visit to a map (`run_history.h`), which the demos carry (`src/features/demos/demo_stamps_run.cpp`).
 Only the run's own maps count: `run_map` says which those are (the official maps of the category's game mode), and a map
 in challenge mode or in a demo never is one. On any other map a run that is open waits (`Timer::waiting`): no rule
 fires, no time counts and nothing splits, until one of its own maps loads. A run that ends with a map ends when the map
@@ -360,15 +361,16 @@ Whether it is fair in a run is recorded in `docs/verification.md`. One that isn'
 
 Example: the speed.
 
-1. The document: `src/ui/screens/hud/speed.rml`. Its name and its `data-model` are the element's id.
+1. The document: `src/ui/screens/hud/speed.rml`. Its name and its `data-model` are the element's id. (The timer's model
+   is `hud`: mods' documents read it.)
 2. The class: `src/features/hud/hud_speed.h` and `src/features/hud/hud_speed.cpp`, derived from
    `HudElement< SpeedElement >`. The constructor gives it a place, its options and its values; `update( )` works the
    values out each frame. The HUD editor, the preview in `ui_sandbox --hud-editor every` and the test that lays out
    every element have it from there.
 3. Tests, if it works something out: `tests/test_hud_options.cpp`.
 
-The other elements still share the model of `src/features/hud/hud.cpp`, each with a file of its own there and a row in
-`hud_elements.cpp`, or are a member of their area's part. They move to classes like this one.
+`src/features/hud/hud.cpp` keeps the layouts and runs the frame, and knows no element by name. An element that belongs to
+another area lives there: `takeover/takeover_hud.cpp`.
 
 ### A console command
 
@@ -388,14 +390,14 @@ or a key bind.
 Example: `xinput_throttle`, which stops the game from looking for missing controllers every frame.
 
 1. The class, in the folder of its kind: `src/fixes/fps/xinput_throttle.h` and
-   `src/fixes/fps/xinput_throttle.cpp`. `install( )` finds the place in the game and hooks it, and
-   returns false without changing anything if it isn't there.
+   `src/fixes/fps/xinput_throttle.cpp`. Its constructor has its row and says that it goes in at the first
+   frame. `install( )` finds the place in the game and hooks it, or calls `fail( )` with the reason. Nothing else has
+   to know it.
 2. The place in the game: `XInputGetState` in `src/source_sdk/inputsystem/input_system.h`, with the
    signature for each system ([style.md](style.md), "The game's functions in one place"), and a note on
    how it was found, here in `docs/re/fixes.md`.
-3. A new one is a `Feature` that goes in at the first frame, like `src/fixes/visuals/viewmodel_sway.cpp`: its row is in
-   its constructor, and nothing else has to know it. The older ones have their row in `src/core/feature_table.h` and
-   their owner in `src/fixes/fixes.h`, and move one by one.
+3. What fixes share is in `src/fixes/fixes.h`: the game's modules and interfaces, and its console, where a fix finds
+   variables and adds commands of its own. A fix that uses it says `needs< Fixes >( )`.
 4. Tests: `tests/test_fps_fixes.cpp`. Whether it is fair in a run is recorded in `docs/verification.md`.
 
 ### A screen

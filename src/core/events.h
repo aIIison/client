@@ -286,7 +286,7 @@ namespace p2sr {
 	// is being dispatched.
 	class Events {
 	public:
-		static constexpr std::size_t max_listeners{ 64 };
+		static constexpr std::size_t max_listeners{ 128 };
 
 		template < typename event_payload_t >
 		using listener_fn_t = void ( * )( void* context, const event_payload_t& event );

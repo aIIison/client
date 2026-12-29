@@ -2,11 +2,12 @@
 
 #include "client/leaf_system.h"
 #include "engine/world_brush.h"
+#include "feature.h"
 #include "typed_hook.h"
 
 #include <atomic>
-#include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
 
@@ -17,32 +18,22 @@ namespace p2sr {
 	// occlusion_skip: skips the occlusion pass on maps without occluders, which is every map Portal 2 ships.
 	// BuildRenderablesList asks the engine about each studio model and static prop in every view, through a
 	// mutex-guarded IsOccluded call.
-	class OcclusionSkip {
+	class OcclusionSkip : public Feature< OcclusionSkip > {
 	public:
-		~OcclusionSkip( );
+		OcclusionSkip( );
+		~OcclusionSkip( ) override;
 
-		bool install( );
-		void remove( );
+		void install( ) override;
+		void remove( ) override;
 
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		bool enabled( ) const noexcept {
-			return m_enabled.load( std::memory_order_relaxed );
-		}
-
-		bool installed( ) const noexcept {
-			return m_ExtractOccludedRenderables.installed( );
-		}
-
-		std::uint64_t skipped_count( ) const noexcept {
-			return m_skipped.load( std::memory_order_relaxed );
-		}
+		std::string detail( ) const override;
 
 	private:
 		static int ExtractOccludedRenderables( sdk::CClientLeafSystem* leaf_system, int count, void* renderables,
 		                                       void* infos );
+
+		// false when the call or the world isn't found.
+		bool hook( );
 
 		static OcclusionSkip* m_instance;
 
@@ -51,8 +42,7 @@ namespace p2sr {
 		// the loaded map, or null.
 		sdk::worldbrushdata_t* const* m_world_brush{ };
 
-		std::atomic_bool             m_enabled{ };
-		std::atomic< std::uint64_t > m_skipped{ };
+		std::atomic< std::uint64_t > m_skipped{ };  // passes
 	};
 
 }

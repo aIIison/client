@@ -23,7 +23,7 @@
 #include "frame_metrics.h"
 #include "game_config.h"
 #include "game_state.h"
-#include "held_buttons.h"
+#include "gameplay_watch.h"
 #include "held_input.h"
 #include "key_releases.h"
 #include "menu_start.h"
@@ -35,6 +35,7 @@
 #include "rush.h"
 #include "save_redirect.h"
 #include "savestate_service.h"
+#include "script_compiler.h"
 #include "search_paths.h"
 #include "server/entities.h"
 #include "server/global_vars.h"
@@ -57,11 +58,9 @@
 #include <cstdint>
 #include <string>
 #include <thread>
-#include <utility>
 #include <vector>
 
 namespace p2sr {
-
 	namespace sdk {
 		class CChallengeModeEndNode;
 		class CDemoRecorder;
@@ -285,7 +284,9 @@ namespace p2sr {
 		// the keys that went up since the last frame.
 		KeyReleases& key_releases( ) noexcept;
 
-		Captions& captions( ) noexcept;
+		Captions&       captions( ) noexcept;
+		ScriptCompiler& script_compiler( ) noexcept;
+		GameplayWatch&  gameplay( ) noexcept;
 
 		// the game's own config, and the settings in it.
 		GameConfig& game_config( ) noexcept;
@@ -631,7 +632,7 @@ namespace p2sr {
 		static inline Hook< void( sdk::CChallengeModeEndNode*, sdk::CBaseEntity* other ) > m_Touch;
 
 		// what AcceptInput tells first: the event, and the end of a run that a level's exit ends.
-		static void report_input( sdk::CBaseEntity* entity, const char* input, const sdk::variant_t& value );
+		static void report_input( sdk::CBaseEntity* entity, const char* input, const sdk::variant_t& value, const sdk::CBaseEntity* activator );
 		static void finish_at_exit( sdk::CBaseEntity* entity, const char* input );
 
 		// the demo recorder's.
@@ -750,12 +751,10 @@ namespace p2sr {
 		void        sample_players( std::int32_t tick );
 		void        read_late_start( std::int32_t tick );
 		void        sample_timer( std::int32_t tick );
-		void        sample_crouch_fly( std::int32_t number, sdk::CBasePlayer* player, std::int32_t tick );
-		void        apply_cm_timer( const cm_timer_change_t& change );
+		void        apply_cm_timer( const cm_timer_change_t& change, const cm_finish_t& finish = { } );
 
-		// whether the run ends as player reaches the end flags or the exit, and its timer's stop.
+		// whether the run ends as player reaches the end flags or the exit.
 		bool run_ended( std::int32_t player ) const noexcept;
-		void finish_cm_timer( );
 
 		// the most ticks the next frame may run towards a held start; 0 when the game is there.
 		std::int32_t ticks_to_start( ) const noexcept;
@@ -871,6 +870,7 @@ namespace p2sr {
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
 		Captions                            m_captions;
+		ScriptCompiler                      m_script_compiler;
 		Aliases                             m_aliases;
 		PlayerModel                         m_player_model;
 		DemoRecorderData                    m_demo_recorder_data;
@@ -914,16 +914,16 @@ namespace p2sr {
 		std::chrono::steady_clock::time_point m_last_frame{ };
 		float                                 m_frame_time{ };  // the last frame's length, in seconds
 
-		bool             m_server_active{ };  // GameFrame ran since the level loaded
-		bool             m_server_seen{ };    // GameFrame ran since the client connected: the role is host
-		std::uint32_t    m_idle_ticks{ };     // GameFrame's calls that simulated nothing
-		coop_role_t      m_role{ coop_role_t::none };
-		player_state_t   m_server_players[ 2 ]{ };
-		bool             m_alive[ 2 ]{ };
-		CrouchFlyTracker m_crouch_fly[ 2 ]{ };
-		bool             m_fields_checked{ };      // check_found_fields ran
-		bool             m_places_players{ };      // SetAbsOrigin and SetAbsVelocity were found
-		bool             m_sets_global_states{ };  // and the functions of the server's global states
+		bool           m_server_active{ };  // GameFrame ran since the level loaded
+		bool           m_server_seen{ };    // GameFrame ran since the client connected: the role is host
+		std::uint32_t  m_idle_ticks{ };     // GameFrame's calls that simulated nothing
+		coop_role_t    m_role{ coop_role_t::none };
+		player_state_t m_server_players[ 2 ]{ };
+		bool           m_alive[ 2 ]{ };
+		GameplayWatch  m_gameplay;
+		bool           m_fields_checked{ };      // check_found_fields ran
+		bool           m_places_players{ };      // SetAbsOrigin and SetAbsVelocity were found
+		bool           m_sets_global_states{ };  // and the functions of the server's global states
 
 		// a floor button's fields weren't found: p2sr_status says so. false.
 		bool floor_buttons_unknown( ) noexcept;

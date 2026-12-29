@@ -73,6 +73,9 @@ namespace p2sr::tests {
 			add_custom( m_bytes, m_tick, static_cast< const std::uint8_t* >( data ), size );
 			++m_writes;
 
+			for( const demos::stamp::MessageWriter& next : std::exchange( m_after_next, { } ) )
+				add_custom( m_bytes, m_tick, next.data( ), next.size( ) );
+
 			return true;
 		}
 
@@ -111,9 +114,11 @@ namespace p2sr::tests {
 		bool                        m_takes{ true };  // false: a level change winds the file down
 		bool                        m_refuses{ };     // the engine doesn't take a write
 		std::size_t                 m_writes{ };
-		variable_fn_t               m_listener{ };
-		void*                       m_context{ };
-		file_listener_t             m_files{ };
+
+		std::vector< demos::stamp::MessageWriter > m_after_next;  // these follow the next message in the file
+		variable_fn_t                              m_listener{ };
+		void*                                      m_context{ };
+		file_listener_t                            m_files{ };
 	};
 
 	inline std::int64_t g_stamp_clock{ 1700000000000 };  // 2023-11-14 22:13:20 UTC

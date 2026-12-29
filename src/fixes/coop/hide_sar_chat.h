@@ -1,7 +1,7 @@
 #pragma once
 
 #include "client/hud.h"
-#include "portal2_context.h"
+#include "feature.h"
 #include "tier1/bitbuf.h"
 #include "typed_hook.h"
 
@@ -36,25 +36,14 @@ namespace p2sr {
 	// hide_sar_chat: the lines a partner's SourceAutoRecord syncs with, and its hello, stay out of the chat HUD and
 	// the console. while the row is on, the chat HUD's SayText2 handler drops them and passes on every other line. the
 	// messages still arrive, so SAR on the partner's side keeps working. game thread only.
-	class HideSarChat {
+	class HideSarChat : public Feature< HideSarChat > {
 	public:
-		HideSarChat( ) = default;
-		~HideSarChat( );
-		HideSarChat( const HideSarChat& )            = delete;
-		HideSarChat& operator=( const HideSarChat& ) = delete;
+		HideSarChat( );
+		~HideSarChat( ) override;
 
-		// replaces the handler's slot. false, changing nothing, when the signature isn't on this OS or
-		// doesn't match.
-		bool install( const portal2_modules_t& modules );
-		void remove( );
-
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		bool installed( ) const noexcept {
-			return m_MsgFunc_SayText2.installed( );
-		}
+		// replaces the handler's slot.
+		void install( ) override;
+		void remove( ) override;
 
 	private:
 		// the longest text compared. SAR's lines are far shorter, and a prefix needs only the first four
@@ -70,7 +59,6 @@ namespace p2sr {
 		// whether this message is SAR's. one that can't be read isn't, so it shows as the game would show it.
 		bool hides( const sdk::bf_read& message ) const noexcept;
 
-		std::atomic_bool             m_enabled{ };
 		std::atomic< std::uint64_t > m_hidden{ };  // lines dropped; the first is logged
 	};
 

@@ -255,6 +255,9 @@ namespace p2sr::fullgame {
 	};
 	// clang-format on
 
+	// raised with every change of a rule above: a demo says which revision its run was timed by.
+	inline constexpr int category_revision{ 1 };
+
 	inline constexpr std::size_t category_count{ sizeof( categories ) / sizeof( categories[ 0 ] ) };
 
 	// the category runs start in until the player picks another.

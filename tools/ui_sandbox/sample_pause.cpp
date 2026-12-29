@@ -131,7 +131,7 @@ namespace p2sr::sandbox {
 		m_development_build = all || m_badge == "devbuild";
 		m_mods              = all || m_badge == "mods" || m_badge == "both";
 		m_modpacks          = all || m_badge == "modpacks";
-		m_values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] =
+		m_values[ static_cast< std::size_t >( row_named( "no_viewmodel_shadow" ) ) ] =
 		    all || m_badge == "fixes" || m_badge == "both" ? 1 : 0;
 	}
 
@@ -290,7 +290,7 @@ namespace p2sr::sandbox {
 			break;
 
 		case preflight::fix_t::feature_off:
-			m_values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 0;
+			m_values[ static_cast< std::size_t >( row_named( "no_viewmodel_shadow" ) ) ] = 0;
 			say( "The portal gun would receive shadows again now" );
 			break;
 

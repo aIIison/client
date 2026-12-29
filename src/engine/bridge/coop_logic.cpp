@@ -89,6 +89,13 @@ namespace p2sr {
 		return true;
 	}
 
+	std::array< bool, 2 > flags_by_player( const cm_end_flags_t& flags, bool guest_in_first_team ) noexcept {
+		if( guest_in_first_team )
+			return { flags.m_second, flags.m_first };
+
+		return { flags.m_first, flags.m_second };
+	}
+
 	bool parse_coop_protocol( const char* text, std::int32_t& protocol ) noexcept {
 		if( !text || !text[ 0 ] || text[ 0 ] == '0' )
 			return false;

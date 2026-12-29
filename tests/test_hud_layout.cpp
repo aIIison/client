@@ -1,17 +1,16 @@
 #include "tests.h"
 
+#include "client/run_part.h"
 #include "config.h"
 #include "config_file.h"
 #include "events.h"
 #include "files.h"
 #include "fullgame/fullgame.h"
-#include "fullgame/fullgame_hud.h"
 #include "game_state.h"
-#include "hud/hud.h"
+#include "hud/hud_inputs.h"
 #include "hud/hud_layout.h"
 #include "hud_test_support.h"
 #include "test_support.h"
-#include "triggers/triggers.h"
 #include "ui.h"
 
 #include <cstdio>
@@ -133,28 +132,17 @@ namespace p2sr::tests {
 		// the client's elements anchored where they sit, 2.5% and 40 of 900
 		// pixels in from the screen's edges.
 		bool test_default_anchors( ) {
-			Events             events;
-			Config             config;
-			Ui                 ui;
-			hud::hud_sources_t sources{ };
-			sources.m_ui     = &ui;
-			sources.m_config = &config;
-			sources.m_events = &events;
+			hud_world_t world;
+			hud::Hud&   hud = world.m_hud;
 
-			hud::Hud          hud;
-			hud::SpeedElement speed;
-			if( !hud.install( sources ) || !speed.join( ui, hud ) )
+			if( !world.start( ) )
 				return false;
 
-			const bool anchored = anchored_at( hud, "timer", hud::anchor_t::top_left, 0.025f, 0.044f ) &&
-			                      anchored_at( hud, "status", hud::anchor_t::top_right, -0.025f, 0.044f ) &&
-			                      anchored_at( hud, "inputs", hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
-			                      anchored_at( hud, "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
-			                      anchored_at( hud, "attempt", hud::anchor_t::bottom_right, -0.025f, -0.044f );
-			speed.remove( );
-			hud.remove( );
-
-			return anchored;
+			return anchored_at( hud, "timer", hud::anchor_t::top_left, 0.025f, 0.044f ) &&
+			       anchored_at( hud, "status", hud::anchor_t::top_right, -0.025f, 0.044f ) &&
+			       anchored_at( hud, "inputs", hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
+			       anchored_at( hud, "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
+			       anchored_at( hud, "attempt", hud::anchor_t::bottom_right, -0.025f, -0.044f );
 		}
 
 		// each mode and map picks its layout, and the layouts' names read back.
@@ -198,10 +186,10 @@ namespace p2sr::tests {
 		}
 
 		// one frame of that state, and the layout the HUD uses after it.
-		hud::layout_id_t layout_after_frame( Events& events, const hud::Hud& hud, const game_state_t& state ) {
-			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+		hud::layout_id_t layout_after_frame( hud_world_t& world ) {
+			world.frame( );
 
-			return hud.layout( );
+			return world.m_hud.layout( );
 		}
 
 		// each mode uses its layout: practice mode always, else challenge mode or fullgame by the map's flag,
@@ -212,45 +200,42 @@ namespace p2sr::tests {
 			const bool names = layout_names_work( ) && placement_text_works( );
 
 			// a coop host in a challenge mode map: the challenge mode layout.
-			Events             events;
-			Ui                 ui;
-			hud::Hud           hud;
-			hud::hud_sources_t sources{ };
-			sources.m_ui     = &ui;
-			sources.m_events = &events;
+			hud_world_t       world;
+			Events&           events   = world.m_events;
+			game_state_t&     state    = world.m_state;
+			hud::Hud&         hud      = world.m_hud;
+			hud::HudRegistry& registry = hud.registry( );
 
-			if( !hud.install( sources ) )
+			if( !world.start( ) )
 				return false;
 
-			game_state_t state{ };
 			state.m_map[ 0 ]       = 'x';
 			state.m_challenge_mode = true;
 			state.m_coop_role      = coop_role_t::host;
-			const bool coop_cm     = layout_after_frame( events, hud, state ) == layout_id_t::challenge_mode &&
-			                     hud.registry( ).selected( ) == layout_id_t::challenge_mode;
+			const bool coop_cm     = layout_after_frame( world ) == layout_id_t::challenge_mode &&
+			                     registry.selected( ) == layout_id_t::challenge_mode;
 
 			// the pause menu's switch to practice and back, then a fullgame map.
 			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			const bool practice = hud.layout( ) == layout_id_t::practice &&
-			                      layout_after_frame( events, hud, state ) == layout_id_t::practice;
+			                      layout_after_frame( world ) == layout_id_t::practice;
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			const bool run = hud.layout( ) == layout_id_t::challenge_mode;
 
 			// the status chips sit elsewhere in the fullgame layout, so they move.
-			hud.registry( ).set_placement( 1, layout_id_t::fullgame,
-			                               { { hud::anchor_t::top_left, 0.1f, 0.1f }, true } );
+			registry.set_placement( world.find( "status" ), layout_id_t::fullgame,
+			                        { { hud::anchor_t::top_left, 0.1f, 0.1f }, true } );
 			state.m_challenge_mode = false;
-			const bool fullgame    = layout_after_frame( events, hud, state ) == layout_id_t::fullgame;
+			const bool fullgame    = layout_after_frame( world ) == layout_id_t::fullgame;
 
 			// the HUD shows, so the switch fades: the elements that go fade out
 			// first, and the rest follow once the fade's time has passed.
-			const bool fading = hud.registry( ).switching( );
+			const bool fading = registry.switching( );
 
 			for( int step = 0; step < 10; ++step )
-				layout_after_frame( events, hud, state );
+				layout_after_frame( world );
 
-			const bool done = !hud.registry( ).switching( ) && hud.registry( ).selected( ) == layout_id_t::fullgame;
-			hud.remove( );
+			const bool done = !registry.switching( ) && registry.selected( ) == layout_id_t::fullgame;
 
 			return names && coop_cm && practice && run && fullgame && fading && done;
 		}
@@ -265,24 +250,12 @@ namespace p2sr::tests {
 		// the default layouts: challenge mode and practice show the CM timer, fullgame shows the fullgame
 		// timer in the same corner and no attempt element.
 		bool test_layout_defaults( ) {
-			Events             events;
-			Config             config;
-			Ui                 ui;
-			hud::Hud           hud;
-			hud::SpeedElement  speed;
-			fullgame::Timer    timer;
-			hud::hud_sources_t sources{ };
-			sources.m_ui     = &ui;
-			sources.m_config = &config;
-			sources.m_events = &events;
-			fullgame::FullgameHud fullgame_hud;
+			hud_world_t world;
 
-			if( !hud.install( sources ) || !speed.join( ui, hud ) ||
-			    !timer.install( { &events, nullptr, &config, nullptr } ) ||
-			    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
+			if( !world.start( ) )
 				return false;
 
-			const hud::HudRegistry& registry = hud.registry( );
+			const hud::HudRegistry& registry = world.m_hud.registry( );
 			using hud::layout_id_t;
 			const bool cm = shows( registry, "timer", layout_id_t::challenge_mode ) &&
 			                !shows( registry, "fullgame", layout_id_t::challenge_mode ) &&
@@ -305,61 +278,54 @@ namespace p2sr::tests {
 
 			const bool corner = stored_text( registry, "fullgame", "fullgame" ) == "1 top_left 0.025 0.044" &&
 			                    stored_text( registry, "cm", "fullgame" ) == "0 top_left 0.025 0.044";
-			fullgame_hud.remove( );
-			timer.remove( );
-			hud.remove( );
 
 			return cm && full && practice && light && corner;
 		}
 
 		// frames past a layout switch's fade, then how many of the CM timer and the attempts draw: 2 or 0.
-		int drawn_after_fade( Events& events, const hud::HudRegistry& registry, const game_state_t& state,
-		                      std::size_t attempt ) {
-			for( int step = 0; step < 20; ++step )
-				events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+		int drawn_after_fade( hud_world_t& world ) {
+			run_frames( world, 20 );
 
-			return static_cast< int >( registry.drawn( 0 ) ) + static_cast< int >( registry.drawn( attempt ) );
+			const hud::HudRegistry& registry = world.m_hud.registry( );
+
+			return static_cast< int >( registry.drawn( world.find( "timer" ) ) ) +
+			       static_cast< int >( registry.drawn( world.find( "attempt" ) ) );
 		}
 
 		// practice out of challenge mode has no chamber timer to run: the CM
 		// timer and the attempts stay away there, back in challenge mode and in
 		// the editor's preview, and the layout keeps them.
 		bool test_practice_out_of_challenge( ) {
-			Events             events;
-			Ui                 ui;
-			hud::Hud           hud;
-			hud::hud_sources_t sources{ };
-			sources.m_ui     = &ui;
-			sources.m_events = &events;
+			hud_world_t   world;
+			Events&       events = world.m_events;
+			game_state_t& state  = world.m_state;
+			hud::Hud&     hud    = world.m_hud;
 
-			if( !hud.install( sources ) )
+			if( !world.start( ) )
 				return false;
 
 			hud::HudRegistry& registry = hud.registry( );
-			const std::size_t attempt  = element_index( registry, "attempt" );
+			const std::size_t attempt  = world.find( "attempt" );
 
 			registry.set_placement( attempt, hud::layout_id_t::practice, { registry.layout( attempt ), true } );
-
-			game_state_t state{ };
 			state.m_map[ 0 ] = 'x';
 
 			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			const int story = drawn_after_fade( events, registry, state, attempt );
+			const int story = drawn_after_fade( world );
 			hud.set_preview( true );
-			const int preview = drawn_after_fade( events, registry, state, attempt );
+			const int preview = drawn_after_fade( world );
 			hud.set_preview( false );
-			const int after        = drawn_after_fade( events, registry, state, attempt );
+			const int after        = drawn_after_fade( world );
 			state.m_challenge_mode = true;
-			const int challenge    = drawn_after_fade( events, registry, state, attempt );
+			const int challenge    = drawn_after_fade( world );
 
 			// a fullgame map in Run mode, and back to practice there.
 			state.m_challenge_mode = false;
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			const int run = drawn_after_fade( events, registry, state, attempt );
+			const int run = drawn_after_fade( world );
 			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			const int  again = drawn_after_fade( events, registry, state, attempt );
-			const bool kept  = registry.placement( 0, hud::layout_id_t::practice ).m_visible;
-			hud.remove( );
+			const int  again = drawn_after_fade( world );
+			const bool kept  = registry.placement( world.find( "timer" ), hud::layout_id_t::practice ).m_visible;
 
 			if( story != 0 || preview != 2 || after != 0 || challenge != 2 || run != 0 || again != 0 || !kept )
 				std::printf( "    practice out of challenge mode: story %d preview %d after %d challenge %d run %d "
@@ -391,37 +357,29 @@ namespace p2sr::tests {
 		}
 
 		// the session goes on in the mode: the pause menu's switch, then the map as it is played now.
-		void play_as( Events& events, game_state_t& state, const coop_mode_t& mode, run_mode_t& mode_now ) {
+		void play_as( hud_world_t& world, const coop_mode_t& mode, run_mode_t& mode_now ) {
 			if( mode.m_run_mode != mode_now )
-				events.dispatch( mode_changed_event_t{ mode.m_run_mode, mode_now } );
+				world.m_events.dispatch( mode_changed_event_t{ mode.m_run_mode, mode_now } );
 
-			mode_now               = mode.m_run_mode;
-			state.m_challenge_mode = mode.m_challenge_mode;
+			mode_now                       = mode.m_run_mode;
+			world.m_state.m_challenge_mode = mode.m_challenge_mode;
 
-			events.dispatch( map_loaded_event_t{ state.m_map } );
-			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+			world.m_events.dispatch( map_loaded_event_t{ world.m_state.m_map } );
+			world.frame( );
 		}
 
 		// a coop session goes from every mode to every other, on the host and the guest, also when the next change
 		// comes while the last one still fades.
 		bool test_coop_modes( ) {
 			using hud::layout_id_t;
-			Events                events;
-			Ui                    ui;
-			hud::Hud              hud;
-			fullgame::Timer       timer;
-			fullgame::FullgameHud fullgame_hud;
-			game_state_t          state{ };
+			hud_world_t      world;
+			game_state_t&    state = world.m_state;
+			fullgame::Timer& timer = world.m_client.run( ).m_fullgame;
 
-			hud::hud_sources_t sources{ };
-			sources.m_ui     = &ui;
-			sources.m_events = &events;
-
-			fullgame::fullgame_sources_t run{ &events, nullptr, nullptr, nullptr };
+			fullgame::fullgame_sources_t run{ &world.m_events, nullptr, nullptr, nullptr };
 			run.m_state = &state;
 
-			if( !hud.install( sources ) || !timer.install( run ) || !timer.set_category( "coop_amc", false ) ||
-			    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
+			if( !timer.install( run ) || !timer.set_category( "coop_amc", false ) || !world.start( ) )
 				return false;
 
 			const coop_mode_t modes[]{
@@ -441,20 +399,17 @@ namespace p2sr::tests {
 				for( const coop_mode_t& from : modes ) {
 					for( const coop_mode_t& to : modes ) {
 						// at once, then after the fade.
-						play_as( events, state, from, mode_now );
-						play_as( events, state, to, mode_now );
+						play_as( world, from, mode_now );
+						play_as( world, to, mode_now );
 
-						for( int step = 0; step < 20; ++step )
-							events.dispatch( frame_event_t{ 0, 0.016f, &state } );
-
-						passed = passed && only_mode_draws( hud.registry( ), to );
+						run_frames( world, 20 );
+						passed = passed && only_mode_draws( world.m_hud.registry( ), to );
 					}
 				}
 			}
 
-			fullgame_hud.remove( );
+			world.stop( );
 			timer.remove( );
-			hud.remove( );
 
 			return passed;
 		}
@@ -475,25 +430,13 @@ namespace p2sr::tests {
 		// one start on the old config: every layout has what the player changed, and the old settings are gone.
 		bool single_layout_moved( const TempFolder& folder, bool first ) {
 			using hud::layout_id_t;
-			Config             config;
-			Events             events;
-			Ui                 ui;
-			hud::Hud           hud;
-			hud::SpeedElement  speed;
-			fullgame::Timer    timer;
-			hud::hud_sources_t sources{ };
-			sources.m_ui        = &ui;
-			sources.m_config    = &config;
-			sources.m_events    = &events;
-			sources.m_user_data = folder.path( );
-			fullgame::FullgameHud fullgame_hud;
+			hud_world_t world;
+			Config&     config = world.m_config;
 
-			if( !config.load( folder.path( ) ) || !hud.install( sources ) || !speed.join( ui, hud ) ||
-			    !timer.install( { &events, nullptr, &config, nullptr } ) ||
-			    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
+			if( !config.load( folder.path( ) ) || !world.start( folder.path( ) ) )
 				return false;
 
-			const hud::HudRegistry& registry = hud.registry( );
+			const hud::HudRegistry& registry = world.m_hud.registry( );
 			bool                    passed   = true;
 
 			for( std::size_t index = 0; index < hud::layout_count; ++index ) {
@@ -518,10 +461,6 @@ namespace p2sr::tests {
 
 			if( first && !config.save( ) )
 				return false;
-
-			fullgame_hud.remove( );
-			timer.remove( );
-			hud.remove( );
 
 			return passed && reset;
 		}
@@ -750,21 +689,13 @@ namespace p2sr::tests {
 		// one start on the old config: the layouts read as they were, from the file.
 		bool layouts_moved( const TempFolder& folder, bool first, std::string& first_text ) {
 			using hud::layout_id_t;
-			Config             config;
-			Events             events;
-			Ui                 ui;
-			hud::Hud           hud;
-			hud::SpeedElement  speed;
-			hud::hud_sources_t sources{ };
-			sources.m_ui        = &ui;
-			sources.m_config    = &config;
-			sources.m_events    = &events;
-			sources.m_user_data = folder.path( );
+			hud_world_t world;
+			Config&     config = world.m_config;
 
-			if( !config.load( folder.path( ) ) || !hud.install( sources ) || !speed.join( ui, hud ) )
+			if( !config.load( folder.path( ) ) || !world.start( folder.path( ) ) )
 				return false;
 
-			const hud::HudRegistry& registry = hud.registry( );
+			const hud::HudRegistry& registry = world.m_hud.registry( );
 			bool                    passed   = stored_text( registry, "cm", "timer" ) ==
 			                  "1 bottom 0 -0.10416669 splits=0 sum_of_best=1 gold_flash=0" &&
 			              stored_text( registry, "fullgame", "timer" ) == "0 top_left 0.025 0.044" &&
@@ -785,7 +716,7 @@ namespace p2sr::tests {
 				         config.find( "hud_name.cm" ) == invalid_setting &&
 				         config.find( "hud_inputs_hold" ) == invalid_setting &&
 				         config.find( "hud_timer_x" ) == invalid_setting;
-			hud.remove( );
+			world.stop( );
 
 			// the file, and the second start leaves it as it was.
 			std::string text;

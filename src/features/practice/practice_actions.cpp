@@ -255,7 +255,7 @@ namespace p2sr::practice {
 	// custom EHM. the fixes own the server's entity removal, so the key asks them
 	// through their command, which prints what it did; the player sees a toast.
 	void Practice::slot_serial_action( const char* ) {
-		if( !allowed( feature_t::custom_ehm, "custom EHM", action_print, this ) )
+		if( !allowed( row_named( "custom_ehm" ), "custom EHM", action_print, this ) )
 			return;
 
 		const Config& config = *m_sources.m_config;

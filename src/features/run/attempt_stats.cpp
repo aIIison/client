@@ -2,7 +2,7 @@
 
 #include "checkpoints.h"
 #include "display_format.h"
-#include "hud/hud.h"
+#include "hud/hud_attempt.h"
 #include "text.h"
 
 #include <algorithm>

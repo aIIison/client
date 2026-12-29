@@ -146,6 +146,9 @@ namespace p2sr {
 
 	bool cm_end_flags_from_skin( std::int32_t skin, cm_end_flags_t& flags ) noexcept;
 
+	// the same by player, in the server's order: its first player, then the guest.
+	std::array< bool, 2 > flags_by_player( const cm_end_flags_t& flags, bool guest_in_first_team ) noexcept;
+
 	// a coop protocol number: a whole number from 1 up, nothing else. false
 	// for anything else, the empty value a stock guest has included.
 	bool parse_coop_protocol( const char* text, std::int32_t& protocol ) noexcept;

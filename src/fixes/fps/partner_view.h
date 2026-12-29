@@ -1,62 +1,54 @@
 #pragma once
 
 #include "client/view.h"
-#include "console_commands.h"
 #include "d3d9_util.h"
 #include "display_hooks.h"
-#include "portal2_context.h"
+#include "events.h"
+#include "feature.h"
 #include "qpc.h"
 #include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
+	namespace sdk {
+		class IMaterialSystem;
+		struct ConVar;
+	}
 
 	// partner_view_fps: renders the co-op partner's view (+remote_view, or the other half of a local split screen) at
 	// most N times per second and redraws the last picture in between (docs/performance.md, "Partner view cap"). stock
 	// runs a complete RenderView for it every frame. the controlled view always renders.
-	class PartnerView {
+	class PartnerView : public Feature< PartnerView > {
 	public:
-		~PartnerView( );
+		PartnerView( );
+		~PartnerView( ) override;
 
-		PartnerView( )                               = default;
-		PartnerView( const PartnerView& )            = delete;
-		PartnerView& operator=( const PartnerView& ) = delete;
+		void install( ) override;
+		void remove( ) override;
 
-		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
-		              const ConsoleCommandRegistry& commands, IDirect3DDevice9* device, DisplayHooks* display );
-		void remove( );
+		// how often the partner's view renders for real.
+		void follow( ) override;
 
-		bool available( ) const noexcept {
-			return m_RenderView.installed( );
-		}
+		std::string detail( ) const override;
 
-		// picture reuse also needs the material system, the device and the display hooks.
-		bool reuse_available( ) const noexcept {
-			return available( ) && m_device;
-		}
-
-		// how often the partner's view renders for real; 0 renders it every frame.
-		void set_max_fps( int fps ) noexcept;
+		// a new map has new textures and panels.
+		void on_map_loaded( const map_loaded_event_t& event );
 
 		// forgets the last picture, so the next partner frame renders for real.
 		void invalidate( ) noexcept {
 			m_picture_rect_valid = false;
 		}
 
-		std::uint64_t rendered_count( ) const noexcept {
-			return m_rendered.load( std::memory_order_relaxed );
-		}
-
-		std::uint64_t reused_count( ) const noexcept {
-			return m_reused.load( std::memory_order_relaxed );
-		}
-
 		// saves or redraws the picture; run in render-thread order by a queued device call.
 		void run_device_call( bool save, const RECT& rect );
 
 	private:
+		// false when the client's split-screen state, its RenderView, the device or the display hooks aren't there.
+		bool hook( );
+
 		static void RenderView( sdk::CViewRender* render, const sdk::CViewSetup* view, const void* hud_view,
 		                        int clear_flags, int what_to_draw );
 
@@ -88,7 +80,7 @@ namespace p2sr {
 		const std::uint32_t* m_local_slot_mask{ };
 		const std::uint32_t* m_remote_players{ };
 
-		std::atomic_int m_max_fps{ };
+		std::atomic_int m_max_fps{ };  // 0: every frame
 
 		// the main thread's picture schedule.
 		Qpc::tick_t m_last_render{ };

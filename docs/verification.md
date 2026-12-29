@@ -364,9 +364,9 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x01` record, continued | u8 count, then entries: more of the record just before | when the record needs more than one message (2048 bytes) |
 | `0x02` variable | name, value (SAR's 0x02) | the variables a demo records that aren't at their default, at the start; each change |
 | `0x08` pause | u32 ticks it lasted, u8 timed (SAR's 0x08), u32 ticks the fullgame timer counted for it (#1341; absent before) | when a pause ends, and at a file's end for the part of one that goes on (#2201). The length is measured time over the tick interval |
-| `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment, and a `finish` segment for the time after the last one (none in a fullgame run, whose last split is its end); only its time when they don't fit one message (2048 bytes) | at a finished run, in its last demo |
+| `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment, and a `finish` segment for the time after the last one (none in a fullgame run, whose last split is its end, unless it has more than 256 splits); `0x36` goes on with it when they don't fit one message (2048 bytes) | at a finished run, in its last demo |
 | `0x0B` timestamp | u16 year, u8 month (0 to 11), day, hour, minute, second, UTC (SAR's 0x0B) | at the start |
-| `0x0C` file | u32 CRC-32, path relative to the game folder (SAR's 0x0C) | at the start, or once the client has hashed them |
+| `0x0C` file | u32 CRC-32, path relative to the game folder (SAR's 0x0C) | at the start, or once the client has hashed them; all of them again when the game looks in other folders or VPKs |
 | `0x12` splits so far | SAR's 0x12 layout, as `0x0A`: a fullgame run's splits until now. | at the start of the level in each further demo of a running run; not in a demo of a level the run stands still in |
 | `0x13` run ID | 16 random bytes (SAR's 0x13), the run's category (`fullgame:<id>`) | once in every demo of a fullgame run, the last one too; a coop guest's demos have the host's, unless one of the two clients is older than the message |
 | `0x20` client | u32 CRC-32 of the client's binaries, build (`release` or `development`), version | at the start |
@@ -382,14 +382,14 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
 | `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | required in the first demo of a fullgame run started from a save, optional in later demos of that run (#1344, #1972) |
-| `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `game file`, `mod` or `timing`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
+| `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `game file`, `mod`, `timing`, `script`, `entity input` or `gameplay`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
 | `0x2E` content mods | u8 count (0: none), then each loaded content mod: its id, u8 approved, the 32-byte BLAKE3 hash of its files (zeros: unreadable) | at the start; they load only with the game (#1758) |
 | `0x2F` content mods, continued | u8 count, then content mods: more of the list just before | when the list needs more than one message |
 | `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
 | `0x31` by place | setting, value, place (as `settings.ini` writes it; empty: the row's own value is back), trigger | each value by place holding at the start (trigger `holding at the start`); each one the client starts or stops by itself, with what made it (#1339) |
 | `0x32` content HUD | u8 count (0: none), then each HUD element of a content mod that shows: its id, `<anchor> at <x> <y>` | at the start; each change (#1758) |
 | `0x33` content HUD, continued | u8 count, then elements: more of the list just before | when the list needs more than one message |
-| `0x34` held | a moment: `<yyyy-mm-dd hh:mm:ss.mmm> UTC, tick <n> of <map>`, the game's tick (only the time before any map) | before a message that waited: the next message is of that moment, not of the demo's tick (#2198) |
+| `0x34` held | a moment: `<yyyy-mm-dd hh:mm:ss.mmm> UTC, tick <n> of <map>`, the game's tick (only the time before any map); u8 what the message is of: 0 from before the file, 1 what is so as the file starts, 2 later in it | before a message that waited: the next message is of that moment, not of the demo's tick (#2198) |
 | `0x35` end | `level over` or `stopped` | the client's last message in every file (#2198) |
 | `0x36` more splits | SAR's 0x12 layout: more of the `0x0A` or `0x12` just before, whose list and total go on here | when the splits need more than one message (#2198) |
 | `0x40` clamped frames | u8 paused, u8 count (up to 160), then each frame the engine counted as another length than it had: u32 tick, f32 seconds it had, f32 seconds it counted as | in play and pauses, in their order; together, once a second at most or when 160 are there (#2201) |
@@ -398,6 +398,24 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x43` speed | `<speed>, <n> ticks in <ms> ms after tick <n>; all of it <the same>; a tick is <ms> ms` | when a stretch of play outside 0.9 to 1.1 ends: its worst window, then all of it (#2201) |
 | `0x44` speed measured | `<speed>, <n> ticks in <ms> ms after tick <n>, <n> departures; a tick is <ms> ms, by the <server's\|guest's own> ticks`, or `nothing: <why>` | at a file's end, for all its play (#2201) |
 | `0x45` pause measured | `at tick <n>: <ms> ms, <n\|unknown> idle server ticks; <the fullgame timer's policy>, <n> ticks credited; by <cause>, <single player\|host\|guest>` | with every `0x08` (#2201) |
+| `0x50` mounts | u8 count, then what the game looks in for its files, first wins, the VPKs before the folders: u8 kind (1 a folder, 3 a VPK), name | at the start; when it changed at a map's load or as modpacks are switched (#2204, as all below) |
+| `0x51` mounts, continued | u8 count, then mounts: more of the list just before | when the list needs more than one message |
+| `0x52` not read | u8 kind (0 a file, 1 a folder, 2 a folder the client starts at, 3 a VPK, 4 the list of mounts), name, reason | with the files, for each that couldn't be looked at |
+| `0x53` VPK | name, u32 entries, the 32-byte BLAKE3 of its directory file (zeros: unreadable), which of the game's own it is or how much of it is listed | with the files, each VPK of the mounts in their order |
+| `0x54` VPK entries | u8 count, then each entry's path and the u32 CRC-32 that the directory gives | after a VPK that isn't one of the game's own, in the directory's order |
+| `0x55` files | `complete`, `incomplete` or `unfinished`, u32 files with a checksum, u32 without, u32 folders not listed, u32 VPKs with a whole list, u32 without | after the files |
+| `0x56` script | machine (`<owner> <n>`), u32 which of its texts, `loading` or `in the level`, name, u32 bytes, 32-byte BLAKE3 (zeros: none), why it has none | for each text the game gave a script machine to compile, after a `0x34` with its moment |
+| `0x57` scripts | `observed` or `not observed`, why not | at the start |
+| `0x60` gameplay | `<single player\|the host\|a guest>`, then for the entity inputs, the portals and crouch fly each `seen` or `not seen (<why>)` | at the first frame in a level; when it changes (#2200, as all below) |
+| `0x61` entity inputs | map, u32 tick; u8 count, then texts (u8 length, bytes); u8 count, then each input: u16 ticks after that tick, a u8 each for the text of its target, class, input and parameter, u8 flags | together: once a second, when 255 are there or the message is full, and before any other message |
+| `0x62` portal | `at tick <n>: <blue\|orange> portal of <who>, <there already\|placed by a shot\|opened without a shot\|moved without a shot\|gone> at <x> <y> <z>; pair <n>, entity <n>` | each portal that is open at the start, and each change |
+| `0x63` crouch fly | `at tick <n>: <slot 0\|slot 1>, <active already\|not active\|acquired\|lost\|unknown>` | each player at the start, and each change |
+| `0x64` challenge finish | `at tick <n>: by <slot 0\|slot 1\|an unknown player>; <how the client knows>` | when a challenge mode run ends finished, before the timer's `finish` |
+| `0x65` entity serial | `after tick <n>: slot <n> has serial <n>, as asked for` | when a serial of Set slot serial takes effect |
+| `0x70` run rules | the run's ID (16 bytes), its category and rules, `; ` between them | in every demo of a fullgame run, and when a setting changes one (#2202) |
+| `0x71` run visits | the run's ID, u32 the start's ticks, u32 the visits so far, u32 the number of the first one here (from 1), u8 count, then visits: map, u8 end (0 level over, 1 coop transition, 2 challenge mode came on, 3 the run ended), u32 which visit to this map, u32 split (from 0), u32 own ticks, u32 paused, i32 adjusted, u32 total | each visit in the demo it ended in; all of them again in each further demo of the run, in as many messages as they need (#2202) |
+| `0x72` run state | the run's ID, u8 state (0 goes on, 1 waits, 2 finished, 3 reset), u32 visits so far, u32 the run's ticks, map, what ended it | as a further demo's level starts, at a demo's end and at the run's (#2202) |
+| `0x73` run pairing | the run's ID (zeros: none came), u8 side (0 no coop, 1 host, 2 guest), u8 pairing (0 no partner; the host's: 1 it sent the run and this ID, 2 no partner's client was sent the run; the guest's: 3 this ID came from the host, 4 no ID came, 5 no run came), the ID it had before the host's came (16 bytes, zeros: none) | in every demo of a fullgame run, and on a change; in a coop guest's demo of a level no run came for (#2202) |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
@@ -425,9 +443,10 @@ the format: it is for the verifier to weigh, and never fails a demo.
 
 - *What waits.* A message the demo doesn't take, because of a load or because the engine refused the
   write, goes in as soon as the demo takes it, in the order they came, each after a `0x34` with its
-  own moment. Up to 256 of each kind wait (the kinds `0x2D` names), so variables that a script sets
-  in a load never push out the run's ID or its timer. The ones without room are counted (`no room`),
-  and so is one longer than a message can be (`too long`).
+  own moment. Only the loaded-plugin record and its `0x2B` have none, as nobody is listed before it.
+  Up to 256 of each kind wait (the kinds `0x2D` names), so variables that a script sets in a load
+  never push out the run's ID or its timer. The ones without room are counted (`no room`), and so is
+  one longer than a message can be (`too long`).
 - *Order in a file.* The loaded-plugin record comes first, then what waited from before the file,
   then what is so as the file starts. So the last line about a setting is what it is. Before the
   first file only a run's ID, its save and its timer's entries wait: everything else is in what that
@@ -441,8 +460,9 @@ the format: it is for the verifier to weigh, and never fails a demo.
   recording stops. What comes after it is the next file's. A recording that ends with its level (the
   game quits, or it is stopped during the load) has no next file: its last one says `level over`, and
   what happened after that isn't known. Nobody can play then.
-- *The game's files* (`0x0C`) are read in the background. A demo that closes before they are says so
-  (`unknown game file messages`, `not read yet`).
+- *The game's files* are read in the background. A demo that closes before they are says so
+  (`unknown game file messages`, `not read yet`), and has what was read until then: `0x55` says
+  `unfinished`, and a `0x52` names each file that was still open.
 - *A savestate load* (Practice mode) takes the open demo back to an earlier tick, and what was
   written since is gone. The demo says so, and lists the mode and the rows again.
 - *A signature that couldn't be added* (the file is gone or can't be written) leaves the demo
@@ -491,6 +511,34 @@ computer's date or time moves nothing. A length is right to one frame at each en
   - A guest has no server in its game: its idle ticks are `unknown`, not 0.
 - *Not known.* If the engine's clamp isn't found (`p2sr_status` says so), there are no `0x40` messages and the setup says
   `1 ms floor unknown`: missing clamped frames then mean nothing. A demo playing back measures nothing.
+
+*Fullgame runs* (#2202). A demo of a run says which run it is (`0x13`), what it is timed by, every visit to a map so far
+and where the run is. Each further demo says all of that again, so the last one has the whole run.
+
+- *Adding it up.* A visit is one stay on a map; a death's reload or a loaded save begins another one. The start's ticks
+  and each visit's own, paused and adjusted ticks give the total next to it, and the last total is the run's time. Paused
+  ticks are the ones the rules count on `sp_a1_wakeup`. Adjusted ticks are everything else since the visit before: loads
+  and the menu where the rules count them, and on a coop guest what the host's count put right.
+- *The check.* `p2sr_demo_verify` and `demo_validator --report` do that for each run in the demo: `all <n> visits` with
+  the sum, `INCOMPLETE` with the numbers of the visits it lacks, or `DOESN'T ADD UP` with the first visit that doesn't.
+  `after them` is time after the last visit: the level still played, or a load that counts. A demo of an older client
+  says `not recorded`.
+- *Missing demos.* A further demo lists every visit before it. Each of them ends in one of the demos you have, or is the
+  level that demo's last run state names (the recording stopped before the level did): one that is neither is a missing
+  demo.
+- *Splits.* A visit has the number of the split it is part of, whether the player splits per map or per chapter. The
+  splits' names are in the `0x24` entries and the lists. The timer keeps 256 splits; visits have no limit.
+- *Where the run is.* `goes on`: the level is the run's. `waits`: it isn't (a chamber in challenge mode, a workshop
+  map), and the run's time stands still. `finished` and `reset` say what ended it: its end rule, a reset in the client, a
+  new game, another category, or the coop host. A level's end alone never ends a run.
+- *The rules* are the client's own (`fullgame_categories.h`); no player can edit them. The revision goes up when one
+  changes. The start choice, its rule and its ticks are the ones the run began with. A save's own hash is in `0x2C`.
+- *Coop.* Each side says what it knows: the host that it sent the run's ID, the guest that it got one from the host. The
+  host can't tell whether it arrived, so two demos are of one run only when both have the same ID. `UNRESOLVED` means
+  that nothing ties this demo to the partner's. If the host's ID came late, the guest's demo has the earlier one too.
+  A guest counts by the host's count, so single visits can differ by some ticks from the host's; its rules say that.
+- *Not said.* The client can't tell whether a visit was played well, whether the partner's demo exists, or what happened
+  in a level nobody recorded: then there is the visit, and no demo of it.
 
 *Client settings outside the console* (#1020). The crosshair and portal indicator are set in
 the client's Settings, so the demo's console variables don't show them. Every file records
@@ -552,8 +600,100 @@ keeps both lists. The rules' 50 MB cap on custom content isn't checked.
 
 *Packs and scripts in the game's own folders.* A pack in `portal2_dlc3` or a later one, or a `.nut`
 script anywhere in the game's folders, is the game's to load. Neither the badge nor the pre-run
-check names it. Every demo lists these files with their checksums (`0x0C`), and that list is where a
+check names it. Every demo lists these files with their checksums, and that list is where a
 verifier sees them.
+
+*The game's files and VPKs* (#2204). Each file lists what the game looks in (`0x50`), as its file
+system says it, so a pack that is there and one that is in use are told apart. The client then goes
+through every folder in that list, and every `portal2*` and `update` folder of the game that isn't in
+it, links to folders followed once. `p2sr_demo_verify` sums it up as `game files`:
+
+| Game files | Means |
+|---|---|
+| complete | every folder was listed, every file below has a checksum, every VPK is one of the game's own or listed whole |
+| incomplete | the client was through, but the `0x52` and `0x53` name something it couldn't read or list |
+| unfinished | the demo closed before the client was through |
+| not recorded | the demo is of a client from before it |
+
+- *Which files.* Every `.nut`, everything in `scripts/talker`, the directory files of the game's own
+  VPKs, and every VPK in `portal2_dlc3` or a later one: their CRC-32 is in `0x0C`. Not looked at:
+  maps outside a VPK and what is packed into them, the numbered files of the game's own VPKs, and any
+  other file (configs, sounds, materials).
+- *Names.* A path in the game folder is written from there (`portal2/scripts/a.nut`), one in the
+  client's own data as `client/...`, and any other folder is `outside <n>`, the n-th of the list
+  with the folders first. Where the player keeps the game is never in a demo.
+- *A VPK's entries.* The CRC-32s are the ones its directory gives. The client doesn't check the files
+  in the pack against them. The BLAKE3 is of the directory file. A demo lists up to 32,768 entries:
+  past that a VPK says `INCOMPLETE`, and one whose directory is damaged `MALFORMED`.
+- *When.* The client looks as the game starts, and again when the list of mounts is another at a
+  map's load, a demo file's start or a change of modpacks. A file changed on disk in between shows at
+  the next look. All of it is on a thread of its own.
+
+*The game's own VPKs* (`demos/stock_archives.h`). A demo names one of these four by the BLAKE3 of its
+directory file and doesn't list its entries. They are Steam's: the SHA-1 of each is in the manifests
+8786616599162249757 (build 27196539) and 9044256803759256265 of depot 621. To check one, let Steam verify
+the game's files, or download that depot, and hash the file.
+
+| File | Bytes | Entries | CRC-32 | BLAKE3 of the directory file | SHA-1 |
+|---|---|---|---|---|---|
+| `portal2/pak01_dir.vpk` | 3817845 | 29657 | `c1c29bcf` | `2de964a17a38d63464576c207b3b37c4f1d6f285d19bfd12b8583121adf30d21` | `aadf5ba63ff8229a53e6a5f985dbc06617eb0d19` |
+| `portal2_dlc1/pak01_dir.vpk` | 89696 | 449 | `b3e1986d` | `89087377293b65a85889e8ac1e975d73cfb619ccf8eaf17922fa67a7d2363438` | `064154e281a2078ccc97eb1cc4d2c5ec22d07eaf` |
+| `portal2_dlc2/pak01_dir.vpk` | 168561 | 1206 | `f06dbd3e` | `181007dca158984e3cdc003138d6d7c2206cbfd8cec0688b1b42b087b650d5b1` | `0421837759955067e45394355fe7db5ffbad9805` |
+| `update/pak01_dir.vpk` | 158226 | 18 | `8afbb9e1` | `f9a967c46697ba441e93939b558c631a030b8c74d45c3d3bd67aaa8214220fa3` | `3fcc2618397df01a3a4aeb9dcbf37c9b80f2d5ab` |
+
+*Scripts* (#2204). A `0x56` is a text the game gave one of its script machines to compile, before it
+was: what went in, not that it compiled or ran. So a script that is swapped and swapped back on disk
+shows by its hash. The server has a machine for each level it loads (`server 3`) and the client one of
+its own (`client 4`), each with a number that no other in the session has. `loading` ends as the level
+of the machine starts. A demo starts with every text its machines had before
+it, in their order, each after its moment. One that a machine gets again is there again, so a script
+that goes back to what it was shows in the order.
+
+- *Names* are the game's own: a script's file without its folder (`glados.nut`), or what ran a line of text
+  (`InputRunScript`, an entity). Some texts have none, such as one from the console.
+- *Without a hash*: an empty text, one over 8 MB, and one that comes while more than 8 MB wait for the
+  worker. A machine has up to 4,096; what comes after is counted in a `0x2D` (`script messages`),
+  also when the machine is gone before the next file.
+- *Not seen*: the few lines the machine runs itself as it starts, which are part of `vscript.dll`, and
+  what a script does with the texts it was given.
+- *`scripts: NOT OBSERVED`* means the client couldn't reach the compiler ([re/vscript.md](re/vscript.md)).
+  The rest of the demo is as good as any.
+
+*Gameplay* (#2200). What happened in the level, by the server on the player's own computer, whether or
+not a trigger set, a rule or a timer runs. `<who>` is the player in the server's slot 0 (alone the only one,
+in coop the host), the one in slot 1, or no player.
+
+- *Entity inputs* (`0x61`) are what the game sent to an entity, before the entity acted: that one is there
+  doesn't say that it worked. An input is set off by the entity that started its chain of outputs: a player,
+  another entity (a cube on a button) or the level itself. A text of 255 bytes is the start of a longer one
+  (`[cut here]`). In the flags, the low four bits are the parameter's kind (0 none, 1 text, 2 a value without
+  a text, 3 left out) and the high four who set it off (0 unknown, 1 the level, 2 another entity, 3 slot 0,
+  4 slot 1). What `point_clientcommand`, `point_servercommand` and `point_broadcastclientcommand` get is a
+  console command, so it is left out. In Finale 4 the shot at the moon is `@glados` getting `RunScriptCode` with
+  `BBPortalPlaced()`, right before the timer's `finish`.
+- *The inputs of a level's load* are in a demo whose recording comes from the level before it. One that starts
+  in the level has them from the moment the file takes data on, which is after the map's first ones.
+- *Portals* (`0x62`) are looked at once a tick, after it. A shot that opens none leaves nothing. `gone` has the
+  last place of one that fizzled or that the map closed. `blue` is a pair's first portal and
+  `orange` its second, whatever colours a coop player has. One that moves with its surface is told every 15
+  ticks at most, and where it comes to rest; a jump by a map's or a script's input looks the same
+  (`moved without a shot`), and so does the input (`0x61`). Coordinates have every digit of the game's own numbers.
+- *Crouch fly* (`0x63`): `active already` and `not active` say how it was as the file started or the player came
+  in; `acquired` and `lost` are changes the client saw. `unknown`: there is no player, or it can't be read.
+  It is the glitch in the game's own count of funnels; the setup that a chapter 9 run may start with is another
+  thing and isn't here.
+- *Who finished* (`0x64`) is the player whose touch of the end flags ended the run, so the last one in coop.
+  `the client saw the end flags` is the surest. `the game's result message` and `the partner's client said so`
+  don't name a player. `worked out from the level's exit` is for the chambers without flags. A guest can have two:
+  what the partner's client said, then the flags as it saw them.
+- *Entity serials* (`0x65`) are those a player asked for in practice mode. What the protection against
+  EHM changes isn't one, and a request that waits or was called off has no message.
+- *A guest* doesn't see the server: its demo says `not seen` for the first three, and still has the finish. The
+  host's demo has it all. No `0x60` at all means an older client: `gameplay: not recorded`.
+
+*Next to SourceAutoRecord*, which writes a CRC-32 of the same files: a demo also names what it couldn't
+read, what is mounted and in which order, the entries of a VPK that isn't the game's, and the scripts'
+own texts. It doesn't name scripts that lie loose next to the game's folders, in none of them.
 
 *Content mods* (#1758). Every file lists the loaded content mods and the HUD elements of theirs that
 show, and the elements again at the tick they move, hide, show or another layout takes over. An

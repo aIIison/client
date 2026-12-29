@@ -16,6 +16,9 @@ namespace p2sr::os {
 	// UTF-16 to the code page the A functions use.
 	std::string to_ansi( const std::wstring& text );
 
+	// and back.
+	std::wstring from_ansi( const std::string& text );
+
 	// a UTF-8 path with '/' separators to UTF-16 with '\', which the loader
 	// functions require; and back.
 	std::wstring to_wide_path( const std::string& path );

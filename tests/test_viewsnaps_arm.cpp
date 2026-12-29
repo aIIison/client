@@ -4,7 +4,7 @@
 #include "config.h"
 #include "custom_actions/custom_actions.h"
 #include "events.h"
-#include "hud/hud.h"
+#include "hud_test_support.h"
 #include "settings/settings_keys.h"
 #include "tests.h"
 #include "text.h"
@@ -12,6 +12,7 @@
 #include "viewsnaps/viewsnap_hud.h"
 #include "viewsnaps/viewsnaps.h"
 #include "viewsnaps_test_support.h"
+#include "visuals/crosshair_scale.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -573,12 +574,11 @@ namespace p2sr::tests {
 
 		// a row of the card that goes keeps its text and its label while it fades out.
 		bool test_card_label( ) {
-			Ui               ui;
-			hud::HudRegistry registry;
-			ViewsnapHud      card;
-			registry.install( ui, nullptr );
-			if( !card.install( ui, registry ) )
+			hud_world_t world;
+			if( !world.start( ) )
 				return false;
+
+			auto& card = world.get< ViewsnapHud >( );
 
 			// a snap, then the card that says why none is armed.
 			hint_view_t snap;
@@ -1204,7 +1204,7 @@ namespace p2sr::tests {
 			rig.load( "sp_a2_column_blocker", in_practice, in_challenge );
 
 			const bool routed    = rig.m_client->tools( ).m_viewsnaps.route( ) != nullptr;
-			const int  pixels    = rig.m_client->feature( feature_t::crosshair_pixels );
+			const int  pixels    = rig.m_client->feature( CrosshairScale::which( ) );
 			const bool route     = routed == in_challenge;
 			const bool row       = pixels == ( in_practice ? 48 : 32 );
 			const bool action    = rig.works( settings::only_in::practice ) == in_practice;

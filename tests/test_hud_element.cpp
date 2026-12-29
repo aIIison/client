@@ -30,19 +30,20 @@ namespace p2sr::tests {
 			rig.m_state.m_player.m_known    = true;
 			rig.m_state.m_player.m_velocity = { 300.0f, 0.0f, 0.0f };
 			rig.frame( );
-			const bool hidden = rig.m_speed.pushes( ) == 0;
+			const auto& speed  = rig.get< hud::SpeedElement >( );
+			const bool  hidden = speed.pushes( ) == 0;
 
 			rig.m_hud.registry( ).set_visible( rig.find( "speed" ), true );
 			rig.frame( );
-			const std::uint64_t shown = rig.m_speed.pushes( );
+			const std::uint64_t shown = speed.pushes( );
 
 			rig.frame( );
-			const bool still = rig.m_speed.pushes( ) == shown;
+			const bool still = speed.pushes( ) == shown;
 
 			// falling as fast as it runs: the speed, the vertical one with its width, and the meter.
 			rig.m_state.m_player.m_velocity = { 300.0f, 0.0f, -300.0f };
 			rig.frame( );
-			const bool moved = rig.m_speed.pushes( ) == shown + 4;
+			const bool moved = speed.pushes( ) == shown + 4;
 
 			return hidden && shown > 0 && still && moved;
 		}
@@ -54,13 +55,14 @@ namespace p2sr::tests {
 				return false;
 
 			hud::HudRegistry&   registry = rig.m_hud.registry( );
-			const std::size_t   speed    = rig.find( "speed" );
-			const std::uint64_t before   = rig.m_speed.pushes( );
+			const auto&         speed    = rig.get< hud::SpeedElement >( );
+			const std::size_t   index    = rig.find( "speed" );
+			const std::uint64_t before   = speed.pushes( );
 
-			const bool set = registry.set_value( speed, registry.options( speed ).find( "meter" ), 0 );
+			const bool set = registry.set_value( index, registry.options( index ).find( "meter" ), 0 );
 			rig.frame( );
 
-			return set && rig.m_speed.pushes( ) == before + 1;
+			return set && speed.pushes( ) == before + 1;
 		}
 
 		// gone from the HUD, it gets no frame and its place is free.
@@ -70,10 +72,11 @@ namespace p2sr::tests {
 				return false;
 
 			const std::size_t count = rig.m_hud.registry( ).count( );
-			rig.m_speed.remove( );
+			auto&             speed = rig.get< hud::SpeedElement >( );
+			speed.remove( );
 			rig.frame( );
 
-			return rig.m_hud.registry( ).count( ) == count - 1 && rig.m_speed.join( rig.m_ui, rig.m_hud );
+			return rig.m_hud.registry( ).count( ) == count - 1 && speed.join( rig.m_ui, rig.m_hud );
 		}
 
 		constexpr test_t tests[]{

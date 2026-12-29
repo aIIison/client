@@ -85,24 +85,6 @@ namespace p2sr::tests {
 			       !find_client_class( &player, nullptr );
 		}
 
-		template < typename value_t >
-		void put( std::uint8_t* base, std::ptrdiff_t offset, value_t value ) {
-			std::memcpy( base + offset, &value, sizeof( value ) );
-		}
-
-		sdk::typedescription_t data_field( const char* name, sdk::fieldtype_t type, std::int32_t offset,
-		                                   const sdk::datamap_t* embedded   = nullptr,
-		                                   const void*           operations = nullptr ) {
-			sdk::typedescription_t field{ };
-			field.fieldType       = type;
-			field.fieldName       = name;
-			field.fieldOffset     = offset;
-			field.pSaveRestoreOps = operations;
-			field.td              = embedded;
-
-			return field;
-		}
-
 		// a field found by name in a data map or its base maps, only with the type asked for.
 		bool test_field_offset( ) {
 			// a class with one field and two more in its base.

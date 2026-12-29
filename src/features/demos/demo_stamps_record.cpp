@@ -117,10 +117,8 @@ namespace p2sr::demos {
 		if( hashed_before( folded, digest ) )
 			return nullptr;
 
-		if( !file_blake3( path, digest ) ) {
-			std::error_code error;
-			return fs::exists( fs::u8path( path ), error ) ? "the file couldn't be read" : "the file isn't on disk";
-		}
+		if( !file_blake3( path, digest ) )
+			return read_problem( path );
 
 		const std::lock_guard lock{ m_hash_mutex };
 		m_hashes[ folded ] = digest;
@@ -170,23 +168,13 @@ namespace p2sr::demos {
 		// the binaries first: every demo's signature carries them.
 		checksum_binaries( );
 
-		// the game files after, a few hundred at most.
-		const std::string root = wait_for_game( );
+		// the game files after, so they are known by the time a map is loaded. what is mounted isn't known yet.
+		content_places_t places;
+		places.m_game_root     = wait_for_game( );
+		places.m_client_folder = m_sources.m_client_folder;
 
-		if( !root.empty( ) ) {
-			for( std::string& path : run_files( root ) ) {
-				if( m_stop )
-					return;
-
-				const std::string full = ( fs::u8path( root ) / fs::u8path( path ) ).u8string( );
-				std::uint32_t     sum{ };
-
-				if( file_crc32( full, sum ) )
-					m_files.push_back( { std::move( path ), sum } );
-			}
-		}
-
-		m_files_ready.store( true, std::memory_order_release );
+		if( !m_stop )
+			m_files.look( places, m_stop );
 	}
 
 	void DemoStamps::checksum_binaries( ) {

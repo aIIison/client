@@ -31,6 +31,16 @@ namespace p2sr::sdk {
 
 	static_assert( sizeof( CUtlVector< int > ) == 0x14, "CUtlVector ABI changed" );
 
+	// tier1 CUtlString: a block of memory of its own with the text and its terminator, null for an empty one.
+	struct CUtlString {
+		char* m_pMemory;
+		int   m_nAllocationCount;
+		int   m_nGrowSize;
+		int   m_nActualLength;  // with the terminator
+	};
+
+	static_assert( sizeof( CUtlString ) == 0x10, "CUtlString ABI changed" );
+
 	// one list node: the element, then the previous and next indices. a free node points at itself through m_Previous
 	// and at the next free one through m_Next.
 	template < typename element_t >

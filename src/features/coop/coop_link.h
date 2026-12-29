@@ -372,6 +372,11 @@ namespace p2sr::coop {
 			m_restart_answer_context  = context;
 		}
 
+		// the host's half: this fullgame run and its id went out to the partner's client. whether they arrived isn't known.
+		bool sent_run( const run_id_t& id ) const noexcept {
+			return id == m_sent_run;
+		}
+
 		// requests the host acted on (host), or asked (guest).
 		std::uint32_t restarts( ) const noexcept {
 			return m_restarts;
@@ -734,6 +739,7 @@ namespace p2sr::coop {
 		bool host_fullgame_send( sync_kind_t kind, host_level_t& level );
 
 		host_fullgame_t m_host_fullgame{ };
+		run_id_t        m_sent_run{ };  // the last run a guest was sent
 
 		// the guest's view of the host's fullgame run, applied in order.
 		struct guest_fullgame_t {

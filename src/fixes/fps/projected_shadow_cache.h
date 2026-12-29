@@ -4,15 +4,17 @@
 #include "client/renderable.h"
 #include "client/shadow_manager.h"
 #include "client/view.h"
-#include "console_commands.h"
 #include "engine/models.h"
 #include "engine/shadow_manager.h"
+#include "events.h"
+#include "feature.h"
 #include "portal2_context.h"
 #include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace p2sr {
@@ -22,24 +24,29 @@ namespace p2sr {
 	// shadow_cache: skips rebuilding a projected light whose shadow entry is byte for byte what it was. one projected
 	// through the client leaf system stays cached until the light, map or device changes; one bound to a target entity
 	// reads its live children, so it is reused only within one client update (a generation).
-	class ProjectedShadowCache {
+	class ProjectedShadowCache : public Feature< ProjectedShadowCache > {
 	public:
-		~ProjectedShadowCache( );
+		ProjectedShadowCache( );
+		~ProjectedShadowCache( ) override;
 
-		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces, FrameMetrics* metrics );
-		void remove( );
+		void install( ) override;
+		void remove( ) override;
+		void set_enabled( bool on ) override;
+
+		std::string detail( ) const override;
+
+		// what ends a light's receivers.
+		void on_frame( const frame_event_t& event );
+		void on_player_spawn( const player_spawn_event_t& event );
+		void on_restart( const restart_event_t& event );
+		void on_map_loaded( const map_loaded_event_t& event );
+		void on_level_end( const level_end_event_t& event );
 
 		// ends the current generation. lights projected through the leaf system survive it.
 		void invalidate( ) noexcept;
 
 		// drops every cached light: map, device and model-transfer changes, and the row switched on or off.
 		void invalidate_all( ) noexcept;
-
-		void set_enabled( bool enabled ) noexcept;
-
-		bool enabled( ) const noexcept {
-			return m_enabled.load( std::memory_order_relaxed );
-		}
 
 		// hands the selected lights to ComputeShadowDepthTextures in handle order, when that can't change which lights
 		// receive depth slots.
@@ -53,17 +60,6 @@ namespace p2sr {
 		void set_view_listener( view_listener_fn_t listener, void* context ) noexcept {
 			m_view_context = context;
 			m_view_listener.store( listener, std::memory_order_release );
-		}
-
-		bool installed( ) const noexcept {
-			const bool projection = m_UpdateProjectedTexture.installed( ) && m_BuildActiveShadowDepthList.installed( );
-			const bool lifetime   = m_ChangeInstance.installed( ) && m_DestroyShadow.installed( );
-
-			return projection && lifetime && m_FrameStageNotify.installed( );
-		}
-
-		unsigned int hit_count( ) const noexcept {
-			return m_hits.load( std::memory_order_relaxed );
 		}
 
 	private:
@@ -85,6 +81,9 @@ namespace p2sr {
 		static void FrameStageNotify( sdk::IBaseClientDLL* client, int stage );
 		static bool ChangeInstance( sdk::IVModelRender* render, std::uint16_t handle,
 		                            sdk::IClientRenderable* renderable );
+
+		// all five hooks, or none: false when this build doesn't match.
+		bool hook( const portal2_modules_t& modules, const Portal2Interfaces& interfaces );
 
 		// the engine and client globals a cached projection depends on.
 		bool find_globals( );
@@ -125,7 +124,6 @@ namespace p2sr {
 		std::atomic< view_listener_fn_t > m_view_listener{ };
 		void*                             m_view_context{ };
 
-		std::atomic_bool m_enabled{ };
 		std::atomic_bool m_stable_depth_order{ };
 		std::atomic_uint m_hits{ };
 	};

@@ -4,12 +4,13 @@
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "hud_part.h"
+#include "latency/mouse_reads.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
 #include "run/run_mode.h"
 #include "settings_part.h"
 #include "ui.h"
+#include "viewsnaps/viewsnap_hud.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -53,7 +54,7 @@ namespace p2sr {
 
 		// what they show.
 		sources.m_toast = tools_part_callback< &ToolsPart::viewsnap_toast >;
-		sources.m_hint  = member_callback< &Client::hud, &HudPart::m_viewsnap_hud, &viewsnaps::ViewsnapHud::show >;
+		sources.m_hint  = member_callback< &Client::get< viewsnaps::ViewsnapHud >, &viewsnaps::ViewsnapHud::show >;
 
 		// the key a load needs to arm.
 		sources.m_arm_key_set = tools_part_callback< &ToolsPart::arm_key_set >;
@@ -144,13 +145,12 @@ namespace p2sr {
 	// -- the count divider --
 
 	void ToolsPart::set_count_divider( std::uint32_t x, std::uint32_t y ) {
-		m_client->game( ).m_fixes.raw_mouse( ).set_count_divider( x, y );
+		m_client->get< MouseReads >( ).mouse( ).set_count_divider( x, y );
 	}
 
 	// what the game would get of these raw reads, an x and a y each. false while the read isn't hooked.
 	bool ToolsPart::divide_reads( const std::int32_t* raw, std::size_t reads, std::int32_t* game ) const {
-		const Fixes&    fixes = m_client->game( ).m_fixes;
-		const RawMouse& mouse = fixes.raw_mouse( );
+		const RawMouse& mouse = m_client->get< MouseReads >( ).mouse( );
 
 		// a copy, so the game's own divider doesn't move.
 		CountDivider divider = mouse.count_divider( );

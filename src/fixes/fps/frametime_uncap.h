@@ -2,10 +2,11 @@
 
 #include "address.h"
 #include "engine/host.h"
+#include "events.h"
+#include "feature.h"
 #include "hook.h"
 #include "opcodes.h"
 
-#include <atomic>
 #include <cstdint>
 #include <vector>
 
@@ -23,26 +24,18 @@ namespace p2sr {
 	// frametime_uncap: keeps game time equal to real time above 1000 fps (docs/re/frametime.md). Host_AccumulateTime
 	// counts every frame as at least 1 ms, so physics speeds up there: while a level runs, a short jump goes over that
 	// floor. the 100 ms ceiling stays. game thread only.
-	class FrametimeUncap {
+	class FrametimeUncap : public Feature< FrametimeUncap > {
 	public:
-		FrametimeUncap( ) = default;
-		~FrametimeUncap( );
-		FrametimeUncap( const FrametimeUncap& )            = delete;
-		FrametimeUncap& operator=( const FrametimeUncap& ) = delete;
+		FrametimeUncap( );
+		~FrametimeUncap( ) override;
 
-		// finds the clamp; patches nothing until a frame asks. false when it isn't found.
-		bool install( );
+		// finds the clamp; patches nothing until a frame asks.
+		void install( ) override;
 
 		// puts the engine's floor back.
-		void remove( );
+		void remove( ) override;
 
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		bool installed( ) const noexcept {
-			return static_cast< bool >( m_site );
-		}
+		void set_enabled( bool on ) override;
 
 		// the floor is skipped now.
 		bool uncapped( ) const noexcept {
@@ -53,9 +46,8 @@ namespace p2sr {
 		// false when they aren't known.
 		bool frame_times( float& passed, float& counted ) const noexcept;
 
-		// once per frame, between two engine frames: skips the floor while a level runs, puts it back while a load
-		// does or the row is off. one branch while nothing changes.
-		void frame( bool loading );
+		// between two engine frames: skips the floor while a level runs, puts it back while a load does.
+		void on_frame( const frame_event_t& event );
 
 	private:
 		// the floor's load, its own bytes, and the jump that goes over it.
@@ -67,8 +59,7 @@ namespace p2sr {
 		const float* m_passed{ };
 		const float* m_counted{ };
 
-		BytePatch        m_patch;
-		std::atomic_bool m_enabled{ };
+		BytePatch m_patch;
 	};
 
 }

@@ -49,7 +49,7 @@ namespace p2sr::tests {
 		const auto& rig = *static_cast< const recorder_rig_t* >( context );
 
 		challenge = rig.m_challenge;
-		here      = { single_player | ( challenge ? challenge_mode : fullgame ), rig.m_map };
+		here      = { single_player | ( challenge ? challenge_mode : only_in::fullgame ), rig.m_map };
 		category  = srconfigs_category( challenge, false, false );
 	}
 

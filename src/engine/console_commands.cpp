@@ -199,6 +199,18 @@ namespace p2sr {
 		m_cvar        = nullptr;
 	}
 
+	bool parse_toggle( const sdk::CCommand& command, bool& enabled ) noexcept {
+		if( command.ArgC( ) != 2 )
+			return false;
+
+		const char* text = command.Arg( 1 );
+		if( !text || text[ 0 ] == '\0' || text[ 1 ] )
+			return false;
+
+		enabled = text[ 0 ] == '1';
+		return enabled || text[ 0 ] == '0';
+	}
+
 	bool callback_is_code( const sdk::ConCommand& command ) noexcept {
 		if( command.m_bUsingCommandCallbackInterface || !command.m_fnCommandCallback )
 			return false;

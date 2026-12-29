@@ -1,6 +1,7 @@
 #include "coop_part.h"
 
 #include "console.h"
+#include "coop/coop_spawn.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
@@ -192,7 +193,7 @@ namespace p2sr {
 
 	// the coop spawn fix talks to orange's client, whether or not the link's own row is on.
 	void CoopPart::connect_spawn_fix( ) {
-		CoopSpawn& fix = m_client->game( ).m_fixes.coop_spawn( );
+		CoopSpawn& fix = m_client->get< CoopSpawn >( );
 
 		// what the fix sends.
 		coop_spawn_link_t spawn{ };

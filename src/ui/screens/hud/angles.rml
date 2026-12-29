@@ -9,14 +9,14 @@
 	     axes (roll off by default), the decimal places, the title, the axis
 	     labels and the layout. -->
 </head>
-<body data-model="hud">
-	<page-turn id="hud-content" class="hud-panel glide" data-for="view : angles_view" data-class-one-line="view.layout == 1" data-class-bare="!view.labels" data-attr-page="view.layout">
+<body data-model="angles">
+	<page-turn id="hud-content" class="hud-panel glide" data-class-one-line="option_layout == 1" data-class-bare="!option_labels" data-attr-page="option_layout">
 		<div class="width-floor"/>
-		<div class="readout-head swap" data-class-hidden="!view.title"><span class="hud-title">Angles</span></div>
-		<div class="readout-axes swap" data-for="w : angles_widths" data-class-hidden="!view.pitch &amp;&amp; !view.yaw &amp;&amp; !view.roll">
-			<div class="readout-axis swap" data-class-hidden="!view.pitch"><span class="readout-label swap" data-class-hidden="!view.labels">Pitch</span><span class="readout-value fit" data-style-width="w.pitch * 0.45 + 'em'">{{ angles_pitch }}</span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.yaw"><span class="readout-label swap" data-class-hidden="!view.labels">Yaw</span><span class="readout-value fit" data-style-width="w.yaw * 0.45 + 'em'">{{ angles_yaw }}</span></div>
-			<div class="readout-axis swap" data-class-hidden="!view.roll"><span class="readout-label swap" data-class-hidden="!view.labels">Roll</span><span class="readout-value fit" data-style-width="w.roll * 0.45 + 'em'">{{ angles_roll }}</span></div>
+		<div class="readout-head swap" data-class-hidden="!option_title"><span class="hud-title">Angles</span></div>
+		<div class="readout-axes swap" data-class-hidden="!option_pitch &amp;&amp; !option_yaw &amp;&amp; !option_roll">
+			<div class="readout-axis swap" data-class-hidden="!option_pitch"><span class="readout-label swap" data-class-hidden="!option_labels">Pitch</span><span class="readout-value fit" data-style-width="pitch_width * 0.45 + 'em'">{{ pitch }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!option_yaw"><span class="readout-label swap" data-class-hidden="!option_labels">Yaw</span><span class="readout-value fit" data-style-width="yaw_width * 0.45 + 'em'">{{ yaw }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!option_roll"><span class="readout-label swap" data-class-hidden="!option_labels">Roll</span><span class="readout-value fit" data-style-width="roll_width * 0.45 + 'em'">{{ roll }}</span></div>
 		</div>
 	</page-turn>
 </body>
