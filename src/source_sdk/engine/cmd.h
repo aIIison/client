@@ -34,7 +34,7 @@ namespace p2sr::sdk {
 
 	// runs one command. null when it didn't: the game refused it, sent it to the server, or knows no command of that
 	// name (an alias is none: what it stands for comes on its own).
-	inline Function< Free< const ConCommandBase*( int slot, const CCommand& command, cmd_source_t source, int client_slot ) > > Cmd_ExecuteCommand{
+	inline Function< const ConCommandBase*( int slot, const CCommand& command, cmd_source_t source, int client_slot ) > Cmd_ExecuteCommand{
 	    engine,
 	    "55 8B EC 57 8B 7D 0C | 8B 07 85 C0 74 48 B8",
 	    nullptr,

@@ -123,7 +123,7 @@ namespace p2sr {
 
 		static inline Hook< void( sdk::CDemoRecorder*, const char* ) > m_RecordCommand;
 
-		static inline Hook< Free< const sdk::ConCommandBase*( int, const sdk::CCommand&, sdk::cmd_source_t, int ) > >
+		static inline FunctionHook< const sdk::ConCommandBase*( int, const sdk::CCommand&, sdk::cmd_source_t, int ) >
 		    m_Cmd_ExecuteCommand;
 
 		sdk::ICvar* m_cvar{ };
