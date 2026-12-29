@@ -495,7 +495,8 @@ height and as fast; of several the one nearest in the run's time. It is as long 
 run's was that long after it left its place, as the doors that let it go push both about before; within
 15 ticks of the run's own tick it is on that tick. What it is off the way at first goes in 15 ticks. It is
 the game's again at the way's end, as fast as the run's was there (one that fell into a portal flies on), in
-a player's hands and where R stands in its way. What falls while the
+a player's hands, where R stands in its way, and when it is somewhere else than its fall has it: thrown, through a
+portal, or put on the flight of a catch. What falls while the
 run's start is still held goes its way too (Laser Crusher's and Fling Crushers' cubes).
 
 **What it catches in flight** comes on a clock of the map's own that started at the load, not at the run's

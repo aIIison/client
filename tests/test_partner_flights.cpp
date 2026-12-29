@@ -235,6 +235,28 @@ namespace p2sr::tests {
 			         apart( rig.m_entities[ 9 ].m_position, rest ) == 0.0f;
 		}
 
+		// ours is put elsewhere while it falls the run's way (Bridge Testing's ball, on the flight of a catch): the fall
+		// leaves it there.
+		bool fall_ends_elsewhere( const partner_fall_t& fall ) {
+			hold_rig_t rig( shaft_run( fall ), true );
+			rig.m_entities[ 9 ] = server_entity_t{ "prop_weighted_cube", { 0.0f, 0.0f, 500.0f }, { }, {} };
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1050 );
+			std::int32_t into{ };
+
+			while( ++into <= 15 && !fall_is_ours( rig, 0 ) ) {
+				rig.m_entities[ 9 ].m_position.m_z = fall_height( into );
+				rig.follow( 1050 + into, 1050 + into );
+			}
+
+			const bool     falls           = fall_is_ours( rig, 0 );
+			const vector_t elsewhere       = { 400.0f, 0.0f, 400.0f };
+			rig.m_entities[ 9 ].m_position = elsewhere;
+			rig.follow( 1050 + into, 1052 + into );
+
+			return falls && !fall_is_ours( rig, 0 ) && apart( rig.m_entities[ 9 ].m_position, elsewhere ) == 0.0f;
+		}
+
 		// what a dropper lets fall: which of the run's objects fell by themselves,
 		// and ours on the same way from the tick it starts to fall.
 		bool test_falls( ) {
@@ -274,12 +296,13 @@ namespace p2sr::tests {
 			const bool left_alone = falls_left_alone( falls );
 			bool       nearer{ }, loaded{ };
 			play_shaft( falls[ 0 ], nearer, loaded );
+			const bool ends = fall_ends_elsewhere( falls[ 0 ] );
 
-			if( !( matched && same && left_alone && nearer && loaded ) )
-				std::printf( "    falls: matched %d same %d left alone %d nearer %d loaded %d\n", matched, same,
-				             left_alone, nearer, loaded );
+			if( !( matched && same && left_alone && nearer && loaded && ends ) )
+				std::printf( "    falls: matched %d same %d left alone %d nearer %d loaded %d ends %d\n", matched, same,
+				             left_alone, nearer, loaded, ends );
 
-			return matched && same && left_alone && nearer && loaded;
+			return matched && same && left_alone && nearer && loaded && ends;
 		}
 
 		// a player falling feet first at the floor.
