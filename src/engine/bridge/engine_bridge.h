@@ -131,17 +131,13 @@ namespace p2sr {
 		StartHold& start_hold( ) noexcept;
 
 		// slot holds a savestate of the map that runs.
-		bool savestate_saved( std::size_t slot ) const noexcept {
-			return savestates::saved( slot, m_level.map( ) );
-		}
+		bool savestate_saved( std::size_t slot ) const noexcept;
 
 		bool instant_savestates( ) const noexcept {
 			return m_savestates.available( );
 		}
 
-		const char* instant_savestates_problem( ) const noexcept {
-			return m_savestates.problem( );
-		}
+		const char* instant_savestates_problem( ) const noexcept;
 
 		// a console command line, run at the engine's own point in the frame as if
 		// typed into the console. false before the engine is up.
@@ -272,6 +268,9 @@ namespace p2sr {
 
 		// why the client rushes the game now, and the mute of the engine's mixer.
 		Rush& rush( ) noexcept;
+
+		// how many ticks the server was called for without simulating one: it was paused.
+		std::uint32_t idle_ticks( ) const noexcept;
 
 		// how many demos played to their own end (DemoPlayer::ends).
 		std::uint32_t demo_ends( ) noexcept;
@@ -917,6 +916,7 @@ namespace p2sr {
 
 		bool             m_server_active{ };  // GameFrame ran since the level loaded
 		bool             m_server_seen{ };    // GameFrame ran since the client connected: the role is host
+		std::uint32_t    m_idle_ticks{ };     // GameFrame's calls that simulated nothing
 		coop_role_t      m_role{ coop_role_t::none };
 		player_state_t   m_server_players[ 2 ]{ };
 		bool             m_alive[ 2 ]{ };

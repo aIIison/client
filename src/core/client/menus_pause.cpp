@@ -260,6 +260,19 @@ namespace p2sr {
 		return panel_holds_pause( ) || console_holds;
 	}
 
+	const char* MenusPart::pause_cause( ) const {
+		if( m_pause.showing( ) )
+			return "the pause menu";
+
+		if( m_console.holding_pause( ) )
+			return "the console";
+
+		if( panel_holds_pause( ) )
+			return "a client panel";
+
+		return m_pause_takeover.game_ui_visible( ) ? "the game's own menu or console" : nullptr;
+	}
+
 	bool MenusPart::panel_holds_pause( ) const {
 		return m_cm_finish.holding( ) || m_workshop_finish.holding( ) || m_preflight.holding_game( );
 	}

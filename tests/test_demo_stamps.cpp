@@ -103,11 +103,13 @@ namespace p2sr::tests {
                 mods.push_back( { "ghost", g_stamp_mod_library } );
 			};
 
-			sources.m_test_mode         = []( void* ) { return g_stamp_test_mode; };
-			sources.m_timed_pause_ticks = []( void* ) { return g_stamp_timed_pauses; };
-			g_stamp_test_mode           = true;
-			g_stamp_timed_pauses        = 100;
-			const bool installed        = stamps.install( sources ) && sink.m_files.m_ready && !g_stamp_mod_library.empty( );
+			sources.m_test_mode = []( void* ) { return g_stamp_test_mode; };
+			sources.m_frame     = []( void*, demos::stamp_frame_t& frame ) {
+                frame.m_pause_counts.m_credited = g_stamp_timed_pauses;
+			};
+			g_stamp_test_mode    = true;
+			g_stamp_timed_pauses = 100;
+			const bool installed = stamps.install( sources ) && sink.m_files.m_ready && !g_stamp_mod_library.empty( );
 			stamps.flush_hashes( );
 
 			// names: one per library, never SAR's or the client's, in any case.
@@ -139,6 +141,7 @@ namespace p2sr::tests {
 
 			// the timer starts before the recording takes data: its entry waits.
 			state.m_interval_per_tick = default_interval_per_tick;
+			copy_text( state.m_map, "sp_a1_intro3" );
 			events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 100 } );
 			const bool waited = sink.m_writes == 0;
 
@@ -150,8 +153,9 @@ namespace p2sr::tests {
 			const bool snapshot = stamps.stamping( ) && stamps.recording( ) && sink.m_listener &&
 			                      sink.m_writes == 1 + 2 + 1 + 1 + 3 + feature_count( ) + 1 + 2 + 1 + 2 + 1;
 
-			// a frame that changes nothing writes nothing.
-			sink.m_tick              = 3;
+			// a frame that changes nothing writes nothing. the first one says how frames are counted.
+			sink.m_tick = 3;
+			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
 			const std::size_t before = sink.m_writes;
 			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
 			const bool quiet = sink.m_writes == before;
@@ -171,14 +175,14 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 3, 0.016f, &state } );
 			g_stamp_clock += 500;
 			state.m_paused = false;
-			events.dispatch( frame_event_t{ 4, 0.016f, &state } );
+			events.dispatch( frame_event_t{ 4, 0.5f, &state } );
 			sink.m_tick    = 30;
 			state.m_paused = true;
 			events.dispatch( frame_event_t{ 5, 0.016f, &state } );
 			g_stamp_clock += 1000;
 			g_stamp_timed_pauses += 45;
 			state.m_paused = false;
-			events.dispatch( frame_event_t{ 6, 0.016f, &state } );
+			events.dispatch( frame_event_t{ 6, 1.0f, &state } );
 
 			if( !( waited && snapshot && quiet ) )
 				std::printf( "  waited=%d snapshot=%d (%u) quiet=%d\n", waited, snapshot,

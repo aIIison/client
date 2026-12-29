@@ -568,6 +568,38 @@ namespace p2sr::tests {
 			return on_it == body_reason_t::door && takeoff( part, still ) == body_reason_t::none;
 		}
 
+		// it stood on a floor that opened under it, and fell straight down: ours must have opened too (the old lifts at a
+		// level's end open only once both players are in them).
+		bool takeoff_needs_open_floor( ) {
+			body_run_t lift;
+
+			for( std::int32_t tick = 0; tick <= 60; ++tick ) {
+				const float fallen = 3.0f * static_cast< float >( std::max( tick - 20, 0 ) );
+				lift.m_demo.m_moments.push_back( { tick, { 0.0f, 0.0f, 640.0f - fallen }, { }, { }, 0u, 0u, tick } );
+			}
+
+			lift.m_partner.m_grounds.push_back( { 22, -1 } );
+			lift.gate( "floor_rot", gate_kind_t::mover, 15, 33, { 0.0f, 40.0f, 640.0f }, 0, 77 );
+			demos::gate_change_t moves{ };
+			moves.m_kind   = gate_kind_t::mover;
+			moves.m_prop   = demos::gate_prop_t::movement;
+			moves.m_entity = 77;
+			copy_text( moves.m_name, sizeof( moves.m_name ), "floor_rot" );
+
+			for( const std::int32_t tick : { 15, 33 } ) {
+				moves.m_tick  = tick;
+				moves.m_value = tick == 15 ? 1 : 0;
+				lift.m_demo.m_gate_changes.push_back( moves );
+			}
+
+			lift.build( );
+			body_game_t shut;
+			body_game_t open;
+			shut.m_gate = false;
+
+			return takeoff( lift, shut ) == body_reason_t::door && takeoff( lift, open ) == body_reason_t::none;
+		}
+
 		bool test_takeoff_door( ) {
 			// each state of the door's animation.
 			if( !takeoff_by_door_state( ) )
@@ -618,7 +650,7 @@ namespace p2sr::tests {
 					return false;
 			}
 
-			return takeoff_needs_part( );
+			return takeoff_needs_part( ) && takeoff_needs_open_floor( );
 		}
 
 		constexpr test_t tests[]{

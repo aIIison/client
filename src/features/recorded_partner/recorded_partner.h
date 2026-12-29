@@ -40,6 +40,9 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::size_t lead_in_slot{ 10 };
 	inline constexpr std::size_t saved_slots{ lead_in_slot };
 
+	// a player in its way for this long, in server ticks, isn't just passing by.
+	inline constexpr std::int32_t blocked_ticks{ 60 };
+
 	// the split-screen player a robot is: blue the first, orange the second.
 	inline std::int32_t robot_slot( robot_t robot ) noexcept {
 		return robot == robot_t::blue ? 0 : 1;
@@ -225,6 +228,13 @@ namespace p2sr::recorded_partner {
 		// the level is over for it: the game moves both robots until the next one.
 		bool level_over( ) const noexcept {
 			return m_full.m_over;
+		}
+
+		// the tick of its run at which it has long stood for the player to get out of its way; -1 when it doesn't.
+		std::int32_t blocked_by_player( ) const noexcept {
+			const bool stands = m_replay.fell( ) == body_reason_t::none && m_replay.stand( ) == body_reason_t::runner;
+
+			return stands && m_replay.stood( ) >= blocked_ticks ? m_replay.whole_tick( ) : -1;
 		}
 
 		// it played the level's run to its last command, and stands there.

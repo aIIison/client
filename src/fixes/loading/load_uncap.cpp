@@ -71,6 +71,15 @@ namespace p2sr {
 		}
 	}
 
+	bool LoadUncap::cap( float& value ) const noexcept {
+		if( !m_fps_max )
+			return false;
+
+		value = m_fps_max->GetFloat( );
+
+		return true;
+	}
+
 	void LoadUncap::lift( ) noexcept {
 		if( !m_value.lift( m_fps_max->GetString( ), m_fps_max->GetFloat( ) ) )
 			return;

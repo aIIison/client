@@ -295,6 +295,9 @@ namespace p2sr::recorded_partner {
 			demos::read_presses( other, size, seen );
 			take_presses( demo, std::move( seen ) );
 			demo.m_host_taken = std::move( taken );
+
+			// and what the host picked up, which a guest's demo doesn't tell.
+			taken_from( carried, demo.m_taken );
 		}
 
 		outcomes_from( demo, &moments, demo.m_outcomes );

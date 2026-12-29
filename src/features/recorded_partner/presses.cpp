@@ -105,12 +105,13 @@ namespace p2sr::recorded_partner {
 		if( away > use_reach )
 			return -1;
 
-		// a mover nearer the eye that started moving soon after took the use.
+		// a mover nearer the eye that started moving by then took the use. one that started later was set off by this one:
+		// Fan's door opens beside its levers.
 		for( const demos::gate_t& other : demo.m_gates ) {
 			if( &other == &gate || !moves( other ) )
 				continue;
 
-			if( other.m_open < use || other.m_open > use + use_lead )
+			if( other.m_open < use || other.m_open > gate.m_open )
 				continue;
 
 			if( apart( eye, other.m_position ) < away )
@@ -150,6 +151,7 @@ namespace p2sr::recorded_partner {
 		pair.m_pressed_from        = -1;
 		pair.m_pressed_at          = -1;
 		pair.m_presses             = 0;
+		pair.m_done                = false;
 	}
 
 	bool press_command( const char* name, std::string& command ) {
@@ -174,11 +176,10 @@ namespace p2sr::recorded_partner {
 	// -- in our game --
 
 	// before its press, the other's mover is watched; after it, its own that didn't move is pressed again, and
-	// pressed again when the other's moves later than the run's lead and slack allow.
+	// pressed again each time the other's moves later than the run's lead and slack allow, until they moved together.
 	void Replay::press_together( std::int32_t tick, std::int32_t server_tick ) {
 		for( press_pair_t& pair : m_pairs ) {
-			if( tick < pair.m_use - pair_watch || tick > pair.m_own.m_open + pair_give_up ||
-			    pair.m_presses >= press_most )
+			if( tick < pair.m_use - pair_watch || pair.m_done )
 				continue;
 
 			watch( pair.m_own_mover, pair.m_own.m_name, server_tick );
@@ -206,8 +207,13 @@ namespace p2sr::recorded_partner {
 			const bool         late  = moved && other.m_moved > own.m_moved + lead + pair_slack &&
 			                  other.m_moved > pair.m_pressed_at;
 
+			// how far off the run's are the two?
+			const std::int32_t between = other.m_moved - own.m_moved - ( pair.m_other.m_open - pair.m_own.m_open );
+
 			if( !moved || late )
 				press_again( pair, late, tick, server_tick );
+			else
+				pair.m_done = other.m_moved >= 0 && std::abs( between ) <= pair_slack;
 		}
 	}
 
@@ -218,11 +224,13 @@ namespace p2sr::recorded_partner {
 		// it can't be pressed: not tried again.
 		if( !m_sources.m_run || !press_command( pair.m_own.m_name, command ) ||
 		    !m_sources.m_run( m_sources.m_context, command.c_str( ) ) ) {
-			pair.m_presses = press_most;
+			pair.m_done = true;
 			return;
 		}
 
-		++pair.m_presses;
+		// the other player may try as often as they like.
+		pair.m_presses += late ? 0 : 1;
+		pair.m_done       = pair.m_presses >= press_most;
 		pair.m_pressed_at = server_tick;
 
 		// pressed while swinging back, it opens again without coming to rest.

@@ -931,6 +931,20 @@ namespace p2sr::tests {
 			return gel_expect( moves.empty( ), "standing up in the air is no gel move" );
 		}
 
+		// thrown up while it crouches: the other robot's body did that, nobody bounces off gel then.
+		bool gel_crouched( const demos::map_io_t& sprayed ) {
+			replay_demo_t        demo = partner_demo( );
+			demos::robot_track_t track;
+			bounce_onto( demo, track );
+
+			for( demos::demo_moment_t& moment : demo.m_moments )
+				moment.m_buttons = sdk::IN_DUCK;
+
+			std::vector< gel_move_t > moves;
+			gel_moves( demo.m_moments, track, sprayed, 0, moves );
+			return gel_expect( moves.empty( ), "thrown up while it crouches is no gel move" );
+		}
+
 		// a step up a ledge: up 8 in a moment, standing all along.
 		bool gel_step_up( const demos::map_io_t& sprayed ) {
 			replay_demo_t        demo = partner_demo( );
@@ -1092,6 +1106,7 @@ namespace p2sr::tests {
 			// every case runs, so that each says what is wrong with it.
 			bool passed = gel_bounce( sprayed );
 			passed      = gel_standing_up( sprayed ) && passed;
+			passed      = gel_crouched( sprayed ) && passed;
 			passed      = gel_step_up( sprayed ) && passed;
 			passed      = gel_fast_run( sprayed ) && passed;
 			passed      = gel_uneven_steps( sprayed ) && passed;

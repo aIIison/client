@@ -66,6 +66,11 @@ namespace p2sr {
 		// the frames run many ticks now. a held start's don't count: it is a load.
 		bool hurries( ) const noexcept;
 
+		// the seconds every frame counts as now, however long it takes; 0 while each counts its own.
+		float fixed_step( ) const noexcept {
+			return m_frame;
+		}
+
 		// each frame, first: ends a demo's skip once it is there, and the last frame's step.
 		void frame( const DemoPlayer& demo_player );
 

@@ -514,6 +514,14 @@ namespace p2sr::tests {
 			return floor_skipped( windows_frametime_clamp, store );
 		}
 
+		// the frame time before the limits and after them, by the addresses the recorded code stores to.
+		template < std::size_t size >
+		bool frame_times_at( const std::uint8_t ( &bytes )[ size ], std::uintptr_t passed, std::uintptr_t counted ) {
+			const found_signature_t clamp = find_recorded( sdk::frametime_clamp, bytes );
+
+			return clamp && clamp.mark( 2 ).lead( ) == Address{ passed } && clamp.mark( 3 ).lead( ) == Address{ counted };
+		}
+
 		// Host_AccumulateTime's clamp, the skip over its floor, when the floor is skipped, and the row.
 		bool test_frametime_uncap( ) {
 			// skipped only when wanted and not in a run.
@@ -525,7 +533,10 @@ namespace p2sr::tests {
 			if( !offset_patch_holds( ) || !frametime_stays_out( ) || !frametime_row_holds( ) )
 				return false;
 
-			return os::linux_build ? linux_floor_skipped( ) : windows_floor_skipped( );
+			if( os::linux_build )
+				return linux_floor_skipped( ) && frame_times_at( linux_frametime_clamp, 0xbb3c10, 0xbb3c14 );
+
+			return windows_floor_skipped( ) && frame_times_at( windows_frametime_clamp, 0x1068b59c, 0x1068b598 );
 		}
 
 		constexpr test_t tests[]{

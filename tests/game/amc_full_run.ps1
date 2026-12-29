@@ -10,9 +10,9 @@
 # A level works when the game goes on to the next map by itself, and the partner let its robot go at the level's end.
 # How it got there is in the table and fails nothing: a partner that waits, falls and goes back in its run is meant to.
 # - -Late <ticks>: the driven player waits that long 30 ticks into the run, so it is late for everything by as much.
-# - -Death: the driven player falls once, -DeathAt percent into the run, and goes on from 10 before that, as a person does
-#   who comes back from a respawn. It is placed on its run then and has no body (p2sr_test_drive_miss needs that). It has
-#   to land first: a level whose run is in a funnel or between two portals at that moment needs another -DeathAt.
+# - -Death: the driven player falls once, -DeathAt percent into the run.
+# The driven player does what a person would who knows the run: it waits for the partner, gets up after a fall, takes the
+# next cube when it lost its own, and goes back for what the partner still needs of it, by the rules the partner has too.
 # - -Sides is the partner's robot.
 # The levels, their runs and times come from src/data/partner_segments.cpp. The table goes to the screen and to
 # <Out>/table.md, each game's lines to <Out>/<level>_<side>.log.
@@ -123,20 +123,21 @@ function Invoke-Level($level, [string]$side) {
     $trouble = if ($Late -gt 0) {
         "p2sr_test_drive_hold $slot 30 $Late"
     } elseif ($Death) {
-        "p2sr_test_drive_miss $slot $([int]($DeathAt / 100 * $level.Ticks)) $([int](($DeathAt - 10) / 100 * $level.Ticks))"
+        "p2sr_test_drive_miss $slot $([int]($DeathAt / 100 * $level.Ticks))"
     } else {
         ''
     }
 
     # the run's own time, a minute for the start, the waits and the exit, and the movie after the last level.
-    $limit = [math]::Ceiling(($level.Ticks + $Late) / 60) + $(if ($Death) { 120 } else { 60 })
+    $limit = [math]::Ceiling(($level.Ticks + $Late) / 60) + $(if ($Death -or $Late) { 180 } else { 60 })
     if ($level.Map -eq $all[-1].Map) { $limit += 120 }
     $script = Join-Path $data 'amc_full_run.cfg'
     [IO.File]::WriteAllText($script, @"
 p2sr_toggle console_details
 p2sr_mode practice
 p2sr_wait_seconds 20
-p2sr_test_drive_adaptive $(if ($Death) { 0 } else { 1 })
+p2sr_test_drive_adaptive 1
+p2sr_test_drive_recover 1
 $trouble
 p2sr_test_full_run $($level.Map) $player drive
 p2sr_wait_event map_loaded 180

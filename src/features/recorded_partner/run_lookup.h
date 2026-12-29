@@ -39,6 +39,8 @@ namespace p2sr::recorded_partner {
 		return gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close > tick );
 	}
 
+	// the targetname of the entity whose change opened a gate. a door's own is that of all its parts, up to their last '-'.
+	const char* opener_name( const replay_demo_t& demo, const demos::gate_t& gate ) noexcept;
 	// owner's portal up at tick nearest to at, within gate_reach; null for none.
 	const demos::gate_t* portal_near( const std::vector< demos::gate_t >& gates, std::int32_t owner, std::int32_t tick,
 	                                  const vector_t& at ) noexcept;

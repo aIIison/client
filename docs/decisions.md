@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · The recorded partner gets through the whole co-op run
+**Decision:** a player has to be able to finish the full co-op run with a recorded partner, as either robot, also after
+they come late, fall or die in a level. Work on it goes on until every level does.
+**Means:** [#2195](https://github.com/aIIison/client/issues/2195). `tests/game/amc_full_run.ps1` plays all 40 levels from
+both sides, on time, late, and with a death at any part of the run. What it finds is fixed at its cause, with no rule for
+a single level and no time limit that hides it.
+
 ### 2026-12-29 · maintainer · Features, HUD elements and screens are one file each and add themselves
 **Decision:** adding a feature must be as straightforward as possible. A feature adds itself, carries its own name, texts,
 limits and run rule, and says what it needs, from which the client works out the order. The central feature table goes.

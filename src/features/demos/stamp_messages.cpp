@@ -2,6 +2,7 @@
 
 #include "bytes.h"
 #include "text.h"
+#include "timing_messages.h"
 
 #include <cstdio>
 #include <cstring>
@@ -496,7 +497,7 @@ namespace p2sr::demos::stamp {
 			return run_save_entry( reader, entry );
 
 		default:
-			return false;
+			return timing_entry( type, reader, entry );
 		}
 	}
 }

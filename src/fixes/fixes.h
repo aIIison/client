@@ -214,6 +214,15 @@ namespace p2sr {
 			return m_load_uncap.lifted( );
 		}
 
+		// what decides a frame's length, for the demos' timing messages.
+		const LoadUncap& load_uncap( ) const noexcept {
+			return m_load_uncap;
+		}
+
+		const FrametimeUncap& frametime_uncap( ) const noexcept {
+			return m_frametime_uncap;
+		}
+
 		const RawMouse& raw_mouse( ) const noexcept {
 			return m_raw_mouse;
 		}

@@ -734,6 +734,47 @@ namespace p2sr::recorded_partner {
 			return true;
 		}
 
+		// a catcher or relay switches the gate, which a laser has to hit.
+		bool opened_by_laser( const demos::map_io_t& io, const met_gate_t& met ) noexcept {
+			return std::any_of( met.m_sources.begin( ), met.m_sources.end( ), [ & ]( std::size_t index ) {
+				return starts_without_case( io.m_entities[ index ].m_class_name.c_str( ), "prop_laser_" );
+			} );
+		}
+
+		// the object it had laid down sent the laser on: open until it took that up again. false when it didn't lie there
+		// as the gate opened.
+		bool laid_open( const replay_demo_t& demo, const met_gate_t& met, const partner_held_t& laid, opening_t& out ) noexcept {
+			const std::int32_t opened = met.m_gate.m_open;
+			const auto         again  = std::find_if( demo.m_held.begin( ), demo.m_held.end( ), [ & ]( const partner_held_t& held ) {
+                return held.m_entity == laid.m_entity && held.m_from > laid.m_to;
+            } );
+
+			if( laid.m_to > opened || again == demo.m_held.end( ) || again->m_from <= opened )
+				return false;
+
+			const std::int32_t takes = press_act( demo, sdk::IN_USE, again->m_from );
+
+			out = { laid.m_to, opened, takes, takes, false };
+			return true;
+		}
+
+		// the runner goes through a gate while the partner has it open.
+		void add_gate_touch( touch_scan_t& scan, const met_gate_t& met, const opening_t& opened ) {
+			const std::int32_t first =
+			    first_meet( scan.m_runner.m_moments, met.m_volume, opened.m_from, opened.m_until );
+
+			if( first < 0 )
+				return;
+
+			touch_t one      = make_touch( scan, thing_kind_t::gate, first, last_met( scan.m_runner, met.m_volume, first ) );
+			one.m_gates[ 0 ] = met.m_gate;
+			one.m_volume     = met.m_volume;
+			one.m_made       = opened.m_made;
+			one.m_end        = opened.m_end;
+			one.m_timed      = opened.m_timed;
+			add( scan, one );
+		}
+
 		void gate_touches( touch_scan_t& scan, const demos::map_io_t& io ) {
 			const replay_demo_t& demo = scan.m_demo;
 
@@ -752,24 +793,18 @@ namespace p2sr::recorded_partner {
 					const bool held  = outcome.m_kind == outcome_kind_t::press && held_open( demo, met, outcome, opened );
 					const bool timed = outcome.m_kind == outcome_kind_t::use && timed_open( demo, io, met, outcome, opened );
 
-					if( !held && !timed )
-						continue;
+					if( held || timed )
+						add_gate_touch( scan, met, opened );
+				}
 
-					// and did the runner go through until then?
-					const std::int32_t first =
-					    first_meet( scan.m_runner.m_moments, met.m_volume, opened.m_from, opened.m_until );
+				if( !opened_by_laser( io, met ) )
+					continue;
 
-					if( first < 0 )
-						continue;
+				for( const partner_held_t& laid : demo.m_held ) {
+					opening_t opened{ };
 
-					touch_t one      = make_touch( scan, thing_kind_t::gate, first,
-					                               last_met( scan.m_runner, met.m_volume, first ) );
-					one.m_gates[ 0 ] = gate;
-					one.m_volume     = met.m_volume;
-					one.m_made       = opened.m_made;
-					one.m_end        = opened.m_end;
-					one.m_timed      = opened.m_timed;
-					add( scan, one );
+					if( laid_open( demo, met, laid, opened ) )
+						add_gate_touch( scan, met, opened );
 				}
 			}
 		}

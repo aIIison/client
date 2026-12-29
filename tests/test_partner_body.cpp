@@ -433,6 +433,23 @@ namespace p2sr::tests {
 			return step( run, 12, game ) == body_reason_t::floor;
 		}
 
+		// the runner walks through where the bridge out of their portal will be: they aren't it. one from its projector
+		// they only hide, and one it stood on them for is them.
+		bool runner_is_no_bridge( std::int32_t source, bool on_runner ) {
+			body_run_t run = jump_onto( source, 25 );
+
+			for( body_item_t& item : run.m_demo.m_items )
+				item.m_on_runner = on_runner;
+
+			body_game_t game;
+			game.m_floor_entity = runner_entity;
+			game.m_floor_solid  = 0.0f;
+			game.m_carrier      = false;
+
+			return step( run, 50, game ) ==
+			       ( source >= 0 && !on_runner ? body_reason_t::floor : body_reason_t::none );
+		}
+
 		// over the leaf of a door that lies in its doorway: there is the world's floor under it when ours lies elsewhere.
 		bool door_leaf_is_no_floor( ) {
 			constexpr std::int32_t leaf{ 270 };
@@ -480,7 +497,8 @@ namespace p2sr::tests {
 					return false;
 			}
 
-			return floor_is_through_portal( );
+			return floor_is_through_portal( ) && runner_is_no_bridge( 70, false ) && runner_is_no_bridge( -1, false ) &&
+			       runner_is_no_bridge( 70, true );
 		}
 
 		bool test_step_funnel( ) {
@@ -548,6 +566,45 @@ namespace p2sr::tests {
 
 			run.build( );
 			return run;
+		}
+
+		// in a portal's hole nothing is under it, and no funnel holds it. it can wait there once it was still for a while, but
+		// not in a level's tube, where there is no portal. a packet shows it a tick late.
+		bool test_rest_hole( ) {
+			body_run_t run;
+			run.walk( 20 );
+
+			for( std::int32_t tick = 21; tick <= 80; ++tick )
+				run.m_demo.m_moments.push_back( { tick, { 80.0f, 0.0f, tick < 60 ? 16.0f : 200.0f }, { }, { }, 0u, 0u, tick } );
+
+			for( std::int32_t tick = 0; tick <= 80; ++tick ) {
+				demos::demo_usercmd_t command{ };
+				command.m_tick = tick;
+				run.m_demo.m_commands.push_back( command );
+				run.m_partner.m_moments.push_back(
+				    { tick, run.m_demo.m_moments[ static_cast< std::size_t >( tick ) ].m_position, { }, false } );
+			}
+
+			body_run_t tube = run;
+			run.m_partner.m_grounds.push_back( { 22, -1 } );
+			run.gate( "one", gate_kind_t::portal, 5, -1, { 80.0f, 0.0f, 72.0f }, 2 );
+
+			// one that crouches there from 25 on: its packets don't show it, so it has to be over for sure.
+			body_run_t crouched = run;
+
+			for( std::size_t tick = 25; tick <= 80; ++tick )
+				crouched.m_demo.m_commands[ tick ].m_command.m_buttons = sdk::IN_DUCK;
+
+			run.build( );
+			crouched.build( );
+			tube.m_partner.m_grounds.push_back( { 22, -1 } );
+			tube.build( );
+
+			const bool rested = !rests_at( run.m_demo, 25 ) && rests_at( run.m_demo, 40 ) && rests_at( run.m_demo, 58 ) &&
+			                    !rests_at( run.m_demo, 59 );
+			const bool settled = !rests_at( crouched.m_demo, 40 ) && rests_at( crouched.m_demo, 58 );
+
+			return rested && settled && !rests_at( tube.m_demo, 40 );
 		}
 
 		// the tick a portal is due, when its shot was made at made and missed.
@@ -783,9 +840,16 @@ namespace p2sr::tests {
 			game.m_pair   = true;
 			game.m_in_way = runner_entity;
 
-			return is( next( 5, game ), body_choice_t::stand, body_reason_t::runner ) &&
-			       is( next( 25, game ), body_choice_t::release, body_reason_t::runner ) &&
-			       is( next( last, game ), body_choice_t::go, body_reason_t::none );
+			if( !is( next( 5, game ), body_choice_t::stand, body_reason_t::runner ) ||
+			    !is( next( 20, game ), body_choice_t::stand, body_reason_t::runner ) ||
+			    !is( next( 25, game ), body_choice_t::release, body_reason_t::runner ) ||
+			    !is( next( last, game ), body_choice_t::go, body_reason_t::none ) )
+				return false;
+
+			// it isn't them it waits for while the pair of its jump is missing too.
+			game.m_pair = false;
+
+			return is( next( 20, game ), body_choice_t::stand, body_reason_t::portals );
 		}
 
 		// ---- the world record demos ------------------------------------------------------
@@ -1009,6 +1073,7 @@ namespace p2sr::tests {
 		    { "partner body step floor", test_step_floor },
 		    { "partner body step funnel", test_step_funnel },
 		    { "partner body rest in a funnel", test_rest_funnel },
+		    { "partner body rest in a hole", test_rest_hole },
 		    { "partner body flights", test_flights },
 		    { "partner body verdicts", test_verdicts },
 		    { "partner body next step", test_next_step },

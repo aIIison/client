@@ -30,13 +30,11 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t twin_slack{ 4 };
 	inline constexpr std::int32_t pair_window{ 30 };
 
-	// both are watched from pair_watch ticks before the press until pair_give_up ticks after it opened in
-	// the run.
+	// both are watched from pair_watch ticks before the press until they moved together.
 	inline constexpr std::int32_t pair_watch{ 120 };
-	inline constexpr std::int32_t pair_give_up{ 600 };
 
-	// its own is pressed again when it didn't move press_late ticks after the run's did, or its twin moved
-	// later than the run's lead and pair_slack allow: press_most times at most, press_gap ticks apart.
+	// its own is pressed again, press_gap ticks apart, when it didn't move press_late ticks after the run's did,
+	// press_most times at most, and each time its twin moved later than the run's lead and pair_slack allow.
 	inline constexpr std::int32_t press_late{ 4 };
 	inline constexpr std::int32_t pair_slack{ 10 };
 	inline constexpr std::int32_t press_most{ 3 };
@@ -56,7 +54,8 @@ namespace p2sr::recorded_partner {
 		watched_t    m_other_mover{ };
 		std::int32_t m_pressed_from{ -1 };  // the server tick it got to its use
 		std::int32_t m_pressed_at{ -1 };    // and last pressed again
-		std::int32_t m_presses{ };
+		std::int32_t m_presses{ };          // as it didn't move
+		bool         m_done{ };             // they moved together, or it can't be pressed
 	};
 
 	// the run's tick of the use that opened gate, a mover; -1 when this player didn't.

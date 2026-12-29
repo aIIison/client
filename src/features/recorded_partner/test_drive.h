@@ -39,9 +39,18 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t lie_ticks{ 120 };
 	inline constexpr std::int32_t stand_ticks{ 300 };
 
+	// one in the partner's way makes room: it stands this far, in units, from where the partner goes in the next
+	// make_room_ticks, for as long.
+	inline constexpr float        make_room_reach{ 64.0f };
+	inline constexpr std::int32_t make_room_ticks{ 60 };
+
 	// the tick of a run a player who came back from a death at a place goes on from: the first one it stood near there,
-	// else its first.
+	// else the one it stood nearest to under that.
 	std::int32_t tick_near( const replay_demo_t& demo, const vector_t& place ) noexcept;
+
+	// the last tick up to one at which its run stood out of the way of a partner that goes on from a tick; the run's
+	// start when it never did.
+	std::int32_t out_of_way( const replay_demo_t& demo, std::int32_t tick, std::int32_t partner ) noexcept;
 
 	// the tick its run respawned at, when that died too where ours died at a tick; -1 when it didn't.
 	std::int32_t run_respawn( const replay_demo_t& demo, std::int32_t died_at ) noexcept;
@@ -144,6 +153,9 @@ namespace p2sr::recorded_partner {
 
 		// the full run's level is over for the partner, and so for the player of its other half. optional.
 		bool ( *m_level_over )( void* context );
+
+		// the partner's run tick at which it waits for the player to get out of its way, -1 when it doesn't. optional.
+		std::int32_t ( *m_partner_blocked )( void* context );
 	};
 
 	// each player (0, 1) has a drive of its own, placed on its run as the recorded partner is. the run starts where
@@ -175,9 +187,9 @@ namespace p2sr::recorded_partner {
 		bool hold( std::int32_t slot, std::int32_t into, std::int32_t ticks );
 
 		// player slot's run misses once, at into ticks into it, lies where it landed for lie_ticks and stands at back; then
-		// it goes on from there, or from again (-1: not), as one who returns to an earlier button. set before or after
-		// drive( ), for its demo, and only on its run's own clock (not adapt( )).
-		bool miss( std::int32_t slot, std::int32_t into, std::int32_t back, std::int32_t again = -1 );
+		// it goes on from there, or from again (-1: not), as one who returns to an earlier button. for its demo, on its
+		// run's own clock (not adapt( )); one that may go back (recover( )) gets up by itself, and back is -1.
+		bool miss( std::int32_t slot, std::int32_t into, std::int32_t back = -1, std::int32_t again = -1 );
 
 		// the driven players' two portal buttons exchanged: each
 		// recorded shot fires the other portal of the pair.
@@ -187,6 +199,10 @@ namespace p2sr::recorded_partner {
 		// only where our game lets them, and stand or fall otherwise, instead of being placed on their run's own clock
 		// (Exact playback, the default). for the drives started after it.
 		void adapt( bool adapt );
+
+		// the driven players go back in their run as the partner does (recovery.h): after a fall, for what they lost, and
+		// for what the partner still needs of them, as a person would. for the drives started after it, with adapt( ).
+		void recover( bool recovers );
 
 		// every drive stops, and the players get their own controls back.
 		void stop( );
@@ -248,6 +264,9 @@ namespace p2sr::recorded_partner {
 			std::int32_t m_hold_ticks{ };
 			miss_t       m_miss;
 
+			// it made room for the partner: not again before this server tick.
+			std::int32_t m_room_until{ -1 };
+
 			// the player on the server, now and the tick before.
 			std::int32_t m_server_tick{ -1 };  // the server tick of m_server_now
 			vector_t     m_server_now{ };
@@ -282,6 +301,7 @@ namespace p2sr::recorded_partner {
 		bool lives( drive_t& drive, const player_state_t& player );
 		void fall( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
 		void stand_again( drive_t& drive, std::int32_t tick );
+		void make_room( drive_t& drive, std::int32_t server_tick );
 		void play( drive_t& drive, const game_state_t& state, float frame_time );
 
 		// how it is measured (drive_report.cpp).

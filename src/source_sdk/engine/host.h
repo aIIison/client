@@ -15,12 +15,12 @@ namespace p2sr::sdk {
 	};
 
 	// Host_AccumulateTime where it holds the frame time between 1 ms and 100 ms (docs/re/frametime.md). [1: ] is the
-	// start of its load of the 1 ms. how far on it stores the frame time shows in the bytes after that, and on Linux in
-	// the jump in front of it.
+	// start of its load of the 1 ms, 2 the frame time before that (host_frametime_unbounded) and 3 the one it stores
+	// (host_frametime). how far on that is shows in the bytes after 1.
 	inline constexpr Signature frametime_clamp{
 	    engine,
-	    "[1: DD 05] ? ? ? ? D9 C9 DB F1 76 04 DD D9 EB 02 DD D8 D9 15",
-	    "66 0F 2F 0D ? ? ? ? 77 08 [1: F3 0F]",
+	    "F3 0F 11 05 [2: ? ? ? ?] DB F1 76 04 DD D8 EB 02 DD D9 [1: DD 05] ? ? ? ? D9 C9 DB F1 76 04 DD D9 EB 02 DD D8 D9 15 [3: ? ? ? ?]",
+	    "F3 0F 11 05 [2: ? ? ? ?] 0F 2F C8 0F 86 ? ? ? ? 66 0F EF C9 F3 0F 5A C8 66 0F 2F 0D ? ? ? ? 77 08 [1: F3 0F] 10 05 ? ? ? ? F3 0F 11 05 [3: ? ? ? ?]",
 	};
 
 	// how far it is from the end of [1: ] to that store.

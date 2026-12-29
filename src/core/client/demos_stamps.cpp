@@ -5,6 +5,7 @@
 #include "folders.h"
 #include "game_part.h"
 #include "hud/crosshair.h"
+#include "menus_part.h"
 #include "mods_part.h"
 #include "os.h"
 #include "run_part.h"
@@ -123,11 +124,12 @@ namespace p2sr {
 		sources.m_content_mods = demos_callback< &DemosPart::stamp_content_mods >;
 		sources.m_content_hud  = demos_callback< &DemosPart::stamp_content_hud >;
 
-		// the fullgame run: the save it starts from, and the timer's paused ticks on Wakeup.
+		// the fullgame run, and the save it starts from.
 		sources.m_run      = demos_callback< &DemosPart::stamp_run >;
 		sources.m_run_save = demos_callback< &DemosPart::stamp_run_save >;
-		sources.m_timed_pause_ticks =
-		    member_callback< &Client::run, &RunPart::m_fullgame, &fullgame::Timer::wakeup_paused_ticks >;
+
+		// how long each frame is, and what a pause is to the fullgame timer.
+		sources.m_frame = demos_callback< &DemosPart::stamp_frame >;
 
 		// the settings.
 		sources.m_places   = demos_callback< &DemosPart::stamp_places >;
@@ -228,6 +230,32 @@ namespace p2sr {
 		save.m_path  = Client::run_saves_folder( ) + "/" + choice.m_save + ".sav";
 
 		return true;
+	}
+
+	// -- the timing --
+
+	void DemosPart::stamp_frame( demos::stamp_frame_t& frame ) {
+		EngineBridge&          engine = m_client->game( ).m_engine;
+		Fixes&                 fixes  = m_client->game( ).m_fixes;
+		const fullgame::Timer& timer  = m_client->run( ).m_fullgame;
+
+		// this frame, as the engine has it.
+		frame.m_times_known = fixes.frametime_uncap( ).frame_times( frame.m_passed, frame.m_counted );
+
+		// what the next ones are counted under.
+		demos::stamp::frame_setup_t& setup = frame.m_setup;
+
+		setup.m_cap_known    = fixes.load_uncap( ).cap( setup.m_cap );
+		setup.m_cap_lifted   = fixes.load_uncapped( );
+		setup.m_limits_known = frame.m_times_known;
+		setup.m_floor        = !fixes.frametime_uncap( ).uncapped( );
+		setup.m_step         = engine.rush( ).fixed_step( );
+		setup.m_pacing       = static_cast< float >( fixes.frame_limiter( ).forced_pace_interval( ) );
+
+		// a pause: what it adds up to, by the server and by the timer.
+		frame.m_pause_counts = { engine.idle_ticks( ), timer.wakeup_paused_ticks( ) };
+		frame.m_pauses_count = timer.counts_pauses( );
+		frame.m_pause_cause  = m_client->game_state( ).m_paused ? m_client->menus( ).pause_cause( ) : nullptr;
 	}
 
 	// -- the settings --
