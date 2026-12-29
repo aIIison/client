@@ -155,7 +155,9 @@ namespace p2sr::demos::stamp {
 			entry.m_name  = "history";
 			entry.m_value = "begins as " + why + ", buttons held: " + buttons;
 
-			if( !lost.empty( ) )
+			entry.m_lacks = !lost.empty( );
+
+			if( entry.m_lacks )
 				entry.m_value += ", no room for " + lost;
 
 			return true;

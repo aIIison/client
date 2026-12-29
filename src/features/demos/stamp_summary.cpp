@@ -40,7 +40,7 @@ namespace p2sr::demos {
 			break;
 
 		case stamp::history_t::incomplete:
-			return "INCOMPLETE, the dropped messages say what is missing";
+			return "INCOMPLETE, the dropped and history messages say what is missing";
 
 		case stamp::history_t::unknown:
 			return "NOT CONFIRMED, no end message: an older client's demo, or its last messages are missing";
