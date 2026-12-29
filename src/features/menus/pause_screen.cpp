@@ -7,6 +7,7 @@
 #include "find_or_add.h"
 #include "screen_input.h"
 #include "text.h"
+#include "workshop/map_files.h"
 #include "workshop_map.h"
 
 #include <cstddef>
@@ -123,6 +124,16 @@ namespace p2sr::pause {
 			return cm::coop_map( map );
 
 		return select == chamber_select_t::single_player && !cm::coop_map( map );
+	}
+
+	picker_t picker_for( const game_state_t& state, bool partner ) noexcept {
+		if( workshop::map_number( state.m_map ) != 0 )
+			return picker_t::workshop;
+
+		// with a real partner here, none is recorded.
+		const bool alone = state.m_coop_role == coop_role_t::host && state.m_splitscreen;
+
+		return partner && alone ? picker_t::practice : picker_t::list;
 	}
 
 	bool hub_offered( const game_state_t& state ) noexcept {
@@ -366,7 +377,7 @@ namespace p2sr::pause {
 			copy_text( m_view.m_select_note, unavailable_note );
 		}
 
-		// a map that isn't in the list is on a screen of its own. a list that is open stays.
+		// some sessions pick on a screen of its own. a list that is open stays.
 		const bool may_open = !picking( ) && m_view.m_can_select && actions.m_open_picker && actions.m_picker;
 		m_picker            = may_open ? actions.m_picker( actions.m_context ) : nullptr;
 
@@ -423,6 +434,8 @@ namespace p2sr::pause {
 		if( focus != m_focus )
 			drop_question( );
 
+		// Session settings may have ended a recorded partner's session since.
+		read_session( );
 		m_focus = focus;
 		publish( );
 	}

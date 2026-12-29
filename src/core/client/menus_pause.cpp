@@ -11,7 +11,6 @@
 #include "settings_part.h"
 #include "text.h"
 #include "tools_part.h"
-#include "workshop/map_files.h"
 
 // the pause menu: what its entries do, the Session settings panel over it, and how Esc opens it.
 namespace p2sr {
@@ -78,7 +77,7 @@ namespace p2sr {
 		// Select chamber.
 		actions.m_load_chamber = menus_callback< &MenusPart::load_chamber >;
 		actions.m_picker       = menus_callback< &MenusPart::picker >;
-		actions.m_open_picker  = menus_callback< &MenusPart::m_workshop_page, &workshop::WorkshopScreen::open_over_map >;
+		actions.m_open_picker  = menus_callback< &MenusPart::open_picker >;
 
 		// Swap host shows in online coop, greyed with why while it can't act.
 		actions.m_swap_view = host_swap_callback< &coop::HostSwap::view >;
@@ -144,11 +143,30 @@ namespace p2sr {
 		return m_client->run_command( "go_to_hub" );
 	}
 
-	// a workshop map isn't in the menu's own list.
-	const char* MenusPart::picker( ) const {
-		const bool workshop = workshop::map_number( m_client->game_state( ).m_map ) != 0;
+	pause::picker_t MenusPart::picker_screen( ) const {
+		// a full run's partner goes from level to level by itself.
+		const recorded_partner::RecordedPartner& partner = m_client->coop( ).m_recorded_partner;
+		const bool                               chosen  = partner.session( ) && !partner.full_run( );
 
-		return workshop && m_workshop_page.available( ) ? "Workshop page" : nullptr;
+		return pause::picker_for( m_client->game_state( ), chosen );
+	}
+
+	const char* MenusPart::picker( ) const {
+		switch( picker_screen( ) ) {
+		case pause::picker_t::workshop:
+			return m_workshop_page.available( ) ? "Workshop page" : nullptr;
+		case pause::picker_t::practice:
+			return m_practice.available( ) ? "Practice screen" : nullptr;
+		default:
+			return nullptr;
+		}
+	}
+
+	bool MenusPart::open_picker( ) {
+		if( picker_screen( ) == pause::picker_t::practice )
+			return m_practice.open_over_map( m_client->game_state( ).m_map );
+
+		return m_workshop_page.open_over_map( );
 	}
 
 	// -- the Session settings panel --

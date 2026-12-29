@@ -70,6 +70,38 @@ namespace p2sr::os {
 		curl_api_t     g_curl{ };
 		bool           g_loaded{ };
 
+		// OpenSSL's locks (lock_openssl). like the library, they stay until the process exits.
+		std::mutex* g_openssl_locks{ };
+
+		using openssl_lock_fn_t = void ( * )( int mode, int lock, const char* file, int line );
+
+		void on_openssl_lock( int mode, int lock, const char*, int ) {
+			constexpr int take{ 1 };
+
+			if( mode & take )
+				g_openssl_locks[ lock ].lock( );
+			else
+				g_openssl_locks[ lock ].unlock( );
+		}
+
+		// OpenSSL before 1.1, as in the Steam Runtime, leaves its locks to the program. without them, requests on two
+		// threads crashed the game in its random numbers (docs/re/loader.md, "Requests at the same time"). newer ones
+		// lock by themselves and don't have these functions.
+		void lock_openssl( void* curl ) {
+			int ( *lock_count )( ){ };
+			openssl_lock_fn_t ( *current_callback )( ){ };
+			void ( *set_callback )( openssl_lock_fn_t callback ){ };
+
+			const bool resolved = find_function( curl, "CRYPTO_num_locks", lock_count ) &&
+			                      find_function( curl, "CRYPTO_get_locking_callback", current_callback ) &&
+			                      find_function( curl, "CRYPTO_set_locking_callback", set_callback );
+			if( !resolved || current_callback( ) )
+				return;
+
+			g_openssl_locks = new std::mutex[ static_cast< std::size_t >( lock_count( ) ) ];
+			set_callback( &on_openssl_lock );
+		}
+
 		// load libcurl and initialize it once per process; curl_global_init
 		// isn't thread-safe, so it runs under the once flag. the library stays
 		// loaded until the process exits.
@@ -101,6 +133,8 @@ namespace p2sr::os {
 				dlclose( library );
 				return;
 			}
+
+			lock_openssl( library );
 
 			g_curl   = api;
 			g_loaded = true;

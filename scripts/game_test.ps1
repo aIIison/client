@@ -174,7 +174,12 @@ try {
         $intrusion = Get-BackgroundGameIntrusion $started
         if ($intrusion) { $result = "ended: $intrusion"; break }
         $running = Test-BackgroundGameRunning $started
-        if (-not $running) { Start-Sleep -Milliseconds 500; if (-not $result -and (Test-Path -LiteralPath $log)) { $result = (Get-Content -LiteralPath $log | Select-Object -Last 1) }; break }
+        if (-not $running) {
+            Start-Sleep -Milliseconds 500
+            $last = if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | Select-Object -Last 1 }
+            $result = if ($last) { $last } else { 'the game ended before its test began' }
+            break
+        }
         Start-Sleep -Milliseconds 500
     }
 } finally {

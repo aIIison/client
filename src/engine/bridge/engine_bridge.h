@@ -257,9 +257,9 @@ namespace p2sr {
 		// with no pose it goes. false when it can't be drawn (p2sr_status says why).
 		bool show_ghost_model( const player_pose_t* pose );
 
-		// it shows the game's own model, as the player's wasn't known.
-		bool ghost_model_default( ) const noexcept {
-			return m_player_model.uses_default( );
+		// what p2sr_status adds about that model; empty when there is nothing to say.
+		const char* ghost_model_note( ) const noexcept {
+			return m_player_model.note( );
 		}
 
 		// fades a player's (0 blue, 1 orange) model and gun out on this client alone, or back in, until the level ends
@@ -360,6 +360,14 @@ namespace p2sr {
 		// inside a structure: a float is rounded, a handle is its entity's index or -1. false for no such
 		// entity or field, another type, or a coop guest. each field is looked up once and kept.
 		bool server_entity_field( std::int32_t index, const char* field, std::int64_t& value ) const noexcept;
+
+		// what is on one of the server's floor buttons that a robot can press (docs/re/coop_presses.md). false for any
+		// other entity, or for a coop guest.
+		bool floor_button( std::int32_t index, floor_button_t& button );
+
+		// a player (0 blue, 1 orange) presses that button and lets go of it, both in the server's next tick. false when
+		// one of the two inputs didn't get there. gameplay: only for practice_only features.
+		bool tap_floor_button( std::int32_t index, std::int32_t player );
 
 		// the gel on the world's surface straight under place, within a hull's height
 		// (docs/re/paint.md): the engine's paint power with the most texels there (0 bounce, 2
@@ -504,6 +512,13 @@ namespace p2sr {
 		// whether the game shows its own red connection warning at the top right: nothing arrived from the server for
 		// 4 seconds (docs/re/coop.md, "Connection warning"). two virtual calls, for an online coop session.
 		bool connection_warning( ) const;
+
+		// one listener for every tick the server ran, called right after it on the game thread; null stops.
+		using tick_fn_t = void ( * )( void* context, std::int32_t tick );
+		void set_tick_listener( tick_fn_t listener, void* context ) noexcept {
+			m_tick_listener = listener;
+			m_tick_context  = context;
+		}
 
 		// the host's half of the channel: one line its guest runs as "p2sr_coop_sync <line>". false unless this hosts a
 		// P2SR guest and the line is coop_line_safe. a handful per attempt, never per frame.
@@ -916,6 +931,13 @@ namespace p2sr {
 		bool             m_fields_checked{ };      // check_found_fields ran
 		bool             m_places_players{ };      // SetAbsOrigin and SetAbsVelocity were found
 		bool             m_sets_global_states{ };  // and the functions of the server's global states
+
+		tick_fn_t m_tick_listener{ };
+		void*     m_tick_context{ };
+
+		// a floor button's fields weren't found: p2sr_status says so. false.
+		bool floor_buttons_unknown( ) noexcept;
+		bool m_buttons_unknown{ };
 
 		// what portal_fields reads of each class. weapon_of: -1 without a weapon.
 		std::int32_t weapon_of( sdk::CBasePlayer* player ) const noexcept;

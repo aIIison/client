@@ -15,7 +15,10 @@ namespace p2sr::os {
 	// command made around the game. never on Windows, or when the command makes none.
 	bool restarted_in_container( );
 
-	// whether the boot step this game started from can be started again.
+	// the boot step this game started from; empty when it started without one.
+	std::string boot_program( );
+
+	// whether that one can be started again.
 	bool can_relaunch( );
 
 	// starts the boot step again with its command line, as a process of its

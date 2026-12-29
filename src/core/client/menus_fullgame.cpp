@@ -237,10 +237,14 @@ namespace p2sr {
 		actions.m_partner_offered  = menus_callback< &MenusPart::partner_offered >;
 		actions.m_partner_run      = menus_callback< &MenusPart::partner_run >;
 		actions.m_partner_revision = menus_callback< &MenusPart::partner_revision >;
+		actions.m_player_robot     = partner_callback< &recorded_partner::RecordedPartner::player_robot >;
 		actions.m_set_player_robot = partner_callback< &recorded_partner::RecordedPartner::set_player_robot >;
 		actions.m_retry_partner    = boards_callback< &boards::Boards::retry_partner_demo >;
 
 		actions.m_takeover = practice_takeover_actions( );
+
+		// over the pause menu.
+		actions.m_paused = menus_callback< &MenusPart::over_pause >;
 
 		return actions;
 	}
@@ -273,6 +277,10 @@ namespace p2sr {
 		if( cm::practice_solo_coop( map, m_client->game_state( ).m_coop_role ) )
 			return m_client->coop( ).start_solo_coop( map, challenge );
 
+		// a paused game has to run again before it can change the map.
+		if( m_client->game_state( ).m_map[ 0 ] && !resume_game( ) )
+			return false;
+
 		return m_client->run( ).start_map( map, challenge );
 	}
 
@@ -301,11 +309,7 @@ namespace p2sr {
 
 	// the run the partner would play: the WR.
 	void MenusPart::partner_run( const char* map, practice::partner_run_t& run ) {
-		recorded_partner::RecordedPartner& partner = m_client->coop( ).m_recorded_partner;
-
-		// the player's robot, and the partner's demo.
-		run.m_player = partner.player_robot( );
-		run.m_demo   = partner.demo( map );
+		run.m_demo = m_client->coop( ).m_recorded_partner.demo( map, run.m_player );
 
 		// its time and players, once the boards know them.
 		timer::board_run_t board{ };

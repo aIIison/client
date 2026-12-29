@@ -23,7 +23,7 @@ namespace p2sr::recorded_partner {
 		m_sources.m_config->set_text( m_robot_setting, robot == robot_t::blue ? "orange" : "blue" );
 	}
 
-	demo_state_t RecordedPartner::demo( const char* map ) const {
+	demo_state_t RecordedPartner::demo( const char* map, robot_t player ) const {
 		if( !m_installed || !map )
 			return demo_state_t::unknown;
 
@@ -32,9 +32,10 @@ namespace p2sr::recorded_partner {
 		if( m_fetching && std::strcmp( m_map, map ) != 0 )
 			return demo_state_t::unknown;
 
-		char         path[ 512 ];
-		std::int32_t ticks{ };
+		const robot_t partner = player == robot_t::orange ? robot_t::blue : robot_t::orange;
+		char          path[ 512 ];
+		std::int32_t  ticks{ };
 
-		return m_sources.m_demo( m_sources.m_context, map, partner_robot( ), path, sizeof( path ), &ticks );
+		return m_sources.m_demo( m_sources.m_context, map, partner, path, sizeof( path ), &ticks );
 	}
 }

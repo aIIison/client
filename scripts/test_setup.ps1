@@ -92,6 +92,12 @@ try {
     Assert-That ($safe.TargetPath -eq (Join-Path $client 'p2sr.exe') -and $safe.Arguments -eq '-p2sr_safe') "the safe mode shortcut starts $($safe.TargetPath) $($safe.Arguments)"
     Assert-That ((Test-Path -LiteralPath $desktopShortcut) -eq [bool]$Desktop) 'the desktop shortcut is wrong'
 
+    # the running game's app ID (src/os/taskbar_windows.cpp): only the client's own shortcut has it.
+    $items = (New-Object -ComObject Shell.Application).Namespace($menu)
+    $appId = $items.ParseName("$name.lnk").ExtendedProperty('System.AppUserModel.ID')
+    $safeId = $items.ParseName("$name (safe mode).lnk").ExtendedProperty('System.AppUserModel.ID')
+    Assert-That ($appId -eq 'P2SR.Client' -and -not $safeId) "the shortcuts have the app IDs '$appId' and '$safeId'"
+
     $app = Get-ItemProperty -LiteralPath $entry
     Assert-That ($app.DisplayName -eq $name) "the list of apps says $($app.DisplayName)"
     Assert-That (-not ($app.PSObject.Properties.Name -contains 'DisplayVersion')) 'the list of apps has a version, which the client''s own updates would make wrong'

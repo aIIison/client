@@ -3,12 +3,14 @@
 #include "boot_instant.h"
 #include "boot_launch.h"
 #include "boot_log.h"
+#include "dialog.h"
 #include "files.h"
 #include "os.h"
 #include "p2sr_version.h"
 #include "relaunch.h"
 #include "restart_cover.h"
 #include "splash.h"
+#include "taskbar.h"
 #include "text.h"
 #include "text_windows.h"
 #include "user_data.h"
@@ -16,6 +18,7 @@
 #include <Windows.h>
 
 #include <cstring>
+#include <future>
 #include <string>
 #include <vector>
 
@@ -32,8 +35,6 @@ namespace p2sr::boot {
 
 		// p2sr_core.dll's version export, to catch a core from another build.
 		using core_version_fn_t = const char*(WINAPIV*)( );
-
-		constexpr const wchar_t* dialog_title = L"P2SR Client";
 
 		// Steam's library and manifest files are small; anything over 4 MB isn't one.
 		constexpr std::size_t max_steam_file{ 4 * 1024 * 1024 };
@@ -56,7 +57,7 @@ namespace p2sr::boot {
 			if( !log_path( ).empty( ) )
 				message += "\n\nThe log is at " + log_path( ) + ".";
 
-			MessageBoxW( nullptr, os::to_wide( message ).c_str( ), dialog_title, MB_OK | MB_ICONERROR );
+			os::show_error( "P2SR Client", message );
 
 			return 1;
 		}
@@ -430,6 +431,11 @@ namespace p2sr::boot {
 			return run_updated( start.m_folders.m_client + "\\p2sr.exe" );
 		}
 
+		// the player's taskbar pins of this client, in a test none of them.
+		int claim_old_pins( const std::string& program, bool test_mode ) {
+			return test_mode ? 0 : os::claim_pins( os::pins_folder( ), program );
+		}
+
 		// the game, in this process: the core first, so it is in place before any game
 		// module, then the launcher.
 		int run_game( HINSTANCE instance, int show, start_t& start ) {
@@ -451,10 +457,19 @@ namespace p2sr::boot {
 			const bool test_mode = !start.m_options.m_test_script.empty( );
 			choose_instant_savestates( start.m_folders.m_data, test_mode );
 
+			// reading the pins takes a moment: beside the film's start and the question for updates.
+			std::future< int > pins = std::async( std::launch::async, &claim_old_pins, client_folder + "\\p2sr.exe",
+			                                      test_mode );
+
 			std::string version;
 			if( start_film( start.m_folders, test_mode ) &&
 			    install_behind_film( start.m_folders, update_check::windows_package, test_mode, version ) )
 				return start_updated( start );
+
+			// a pin of the game's window starts the client.
+			os::claim_taskbar_button( );
+			if( pins.get( ) > 0 )
+				write_log( "[p2sr] an older pin on the taskbar now has the client's app ID" );
 
 			// what the game sees: its own executable and our arguments.
 			const std::string game_executable = root + "\\" + game_executable_name;

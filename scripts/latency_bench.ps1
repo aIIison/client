@@ -389,7 +389,7 @@ foreach ($name in $Mode) {
 [void]$text.AppendLine()
 
 # what the columns measure, and what this system can't say.
-$caveat = 'Mouse messages aren''t counted on Linux (SDL takes the mouse, no window message per report); MangoHud times the frames from outside'
+$caveat = 'Mouse messages aren''t counted on Linux (SDL takes the mouse, no window message per report); bench.ps1 times the frames from outside'
 
 if ($onWindows) {
     $caveat = 'The game has no focus and no input here, so mouse messages are near 0; whether a mode presents by independent flip or is composed needs PresentMon next to a game in front'

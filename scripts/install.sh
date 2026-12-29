@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs P2SR Client on Linux: copies the folder this script sits in (the
 # extracted package) into the client's own folder and adds two entries to the
-# applications menu, P2SR Client and P2SR Client (safe mode), which start
+# applications menu, P2SR Client and Safe mode of P2SR Client, which start
 # Portal 2 through the client. The client finds the game through Steam, so
 # nothing is written to the game folder or to Steam. Run from the client's
 # own folder, it only writes the entries (scripts/install.ps1 does that after
@@ -108,14 +108,17 @@ Categories=Game;
 EOF
 }
 write_entry "$entry" "P2SR Client" "Start Portal 2 with P2SR Client" ""
-write_entry "$safe_entry" "P2SR Client (safe mode)" "Start Portal 2 with P2SR Client and every mod off" " -p2sr_safe"
+# named so that typing "p2sr" in GNOME's search finds the client first.
+write_entry "$safe_entry" "Safe mode of P2SR Client" "Start Portal 2 with P2SR Client and every mod off" " -p2sr_safe"
+# the class of the game's window (src/os/taskbar_linux.cpp), for the desktop to know the running game as this entry.
+echo "StartupWMClass=p2sr-client" >>"$entry"
 
 version=""
 if [ -f "$target/version.txt" ]; then
 	version=" $(head -n 1 "$target/version.txt")"
 fi
 echo "Installed P2SR Client$version into $target."
-echo "Start it with P2SR Client in your applications menu; P2SR Client (safe mode) starts it with every mod off."
+echo "Start it with P2SR Client in your applications menu; Safe mode of P2SR Client starts it with every mod off."
 echo "To have it in your Steam library too, add $target/p2sr in Steam with Games > Add a Non-Steam Game to My Library."
 # quote the folder for the shell, including any single quotes in its name.
 quoted="$(printf '%s' "$target" | sed "s/'/'\\\\''/g")"

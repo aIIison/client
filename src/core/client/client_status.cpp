@@ -248,12 +248,9 @@ namespace p2sr {
 			client.run( ).m_fullgame.print_status( output.m_print, output.m_context );
 
 			// the ghost.
-			const bool default_model = client.game( ).m_engine.ghost_model_default( );
-			char       ghost[ 200 ];
-
+			char ghost[ 200 ];
 			client.run( ).m_ghost.status( ghost, sizeof( ghost ) );
-			output.line( "[p2sr]   ghost: %s%s", ghost,
-			             default_model ? "; with the game's own model, the player's isn't known" : "" );
+			output.line( "[p2sr]   ghost: %s%s", ghost, client.game( ).m_engine.ghost_model_note( ) );
 
 			// the route line.
 			char       route[ 240 ]{ "0 shapes: off" };
@@ -278,6 +275,12 @@ namespace p2sr {
 
 			output.line( "[p2sr]   takeover: %s, %s", takeover.on( ) ? "on" : "off",
 			             takeover.problem( ) ? takeover.problem( ) : "its run is read" );
+
+			// the button sticks.
+			char sticks[ 80 ];
+
+			client.tools( ).m_button_stick.status( sticks, sizeof( sticks ) );
+			output.line( "[p2sr]   button sticks: %s", sticks );
 
 			// the menu cursor.
 			char cursor[ 160 ];

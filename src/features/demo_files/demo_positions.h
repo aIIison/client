@@ -19,6 +19,10 @@ namespace p2sr::demos {
 	struct demo_position_t {
 		std::int32_t m_tick;
 		vector_t     m_origin;
+
+		// the player crouched, and stood on nothing; only read_run_positions (demo_runner.h) knows them.
+		bool m_ducked{ };
+		bool m_airborne{ };
 	};
 
 	// the positions of every packet frame at tick 0 or later, in file order.

@@ -24,6 +24,49 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · A start that fails says why on the screen, on Linux too
+**Decision:** a player who starts the client from the desktop sees why the game can't start, on both systems.
+**Means:** on Linux `p2sr` shows its reason in one dialog, zenity's or kdialog's, as well as in the log and the terminal.
+A Portal 2 that Steam has only for Proton gets a reason of its own, with what to change in Steam
+(`src/boot/main_linux.cpp`, `scripts/test_boot.sh`). [#2013](https://github.com/aIIison/client/issues/2013).
+
+### 2026-12-29 · maintainer · Button sticks are possible in split screen practice
+**Decision:** a button stick is a trick of orange's in online coop, and split screen practice gets it too, so it can be
+practised alone. It is always on there, has no switch, and never works in Run mode.
+**Means:** a hop of the player's own orange on a floor button that lasts one tick gives the button its press and its
+release in the same tick, with or without a recorded partner on blue. Not for blue, who is the host online, nor when
+the other robot or an object is on the button, nor for a robot that a recorded run plays. A restart or a loaded
+savestate starts afresh. The `button_stick` row is practice only and shows in `p2sr_status` alone.
+[re/coop_presses.md](re/coop_presses.md#button-sticks), [#2167](https://github.com/aIIison/client/issues/2167).
+
+### 2026-12-29 · maintainer · With a recorded partner, Select chamber is the Practice screen
+**Decision:** in a practice session with a recorded partner, the pause menu's Select chamber opens the Practice screen
+over the paused map instead of the menu's own list, so the partner, You play and Partner timing can be chosen for the
+next chamber too.
+**Means:** it opens on the chamber being played, with the session's choices set. They count once a chamber starts:
+Escape leads back to the pause menu, and neither the partner in play nor a setting has changed. Single player chambers
+and a takeover start only from the main menu, and say so there. This narrows "Select chamber never leaves the map" of
+2026-12-26 for these sessions alone. Every other session keeps its list or the Workshop page, and so does a whole AMC
+run with the partner, which goes from level to level by itself. [recorded_partner.md](recorded_partner.md),
+[#2166](https://github.com/aIIison/client/issues/2166).
+
+### 2026-12-29 · maintainer · A pin of the running game is a pin of the client
+**Decision:** a pin that the player makes on the taskbar while in game starts the client as its shortcut does, with the
+startup film and the update check. Pins made before that work as well, without pinning again. Portal 2's own pins stay as
+they are.
+**Means:** [#2168](https://github.com/aIIison/client/issues/2168). The game's window says that it is the client's: on Windows
+with an app ID, `P2SR.Client`, which the client's shortcuts have too, on Linux with a window class, `p2sr-client`, which is
+its menu entry's name. All of them change together (`src/os/taskbar_*.cpp`, `scripts/setup.iss`, `scripts/install.ps1`,
+`scripts/install.sh`). The safe mode's shortcut has no such ID, so a pin made in safe mode starts the client normally. At
+its start the client gives an older pin of its own the ID: only one that starts this very client without arguments.
+
+### 2026-12-29 · maintainer · The ghost moves right with every player model
+**Decision:** the ghost has to move like a player also with a modpack's player model, and has to look airborne while it
+is in the air.
+**Means:** it finds its animations by what the game plays them for, not by the names in Valve's models, and a ghost read
+from a demo has the jumps and crouches of the run in it. A model without any of a player's animations gives the plain
+figure instead of a pose with its arms out. [re/ghost.md](re/ghost.md), [#2171](https://github.com/aIIison/client/issues/2171).
+
 ### 2026-12-29 · maintainer · The client always draws through its own DXVK
 **Decision:** the switch for the newer DXVK goes. Every player gets the one that comes with the client, and code that is
 there only for the game's older one goes too.
