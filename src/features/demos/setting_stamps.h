@@ -24,8 +24,8 @@ namespace p2sr::demos {
 	// the files setting's value draws now; none for a setting that draws none.
 	using setting_files_fn_t = void ( * )( void* context, const char* setting, std::vector< setting_file_t >& files );
 
-	// which settings, and how a value maps to files: crosshair_settings( )'s. the rows that
-	// turn them on (custom_crosshair, custom_quickhud, crosshair_pixels) are feature rows, recorded with the others.
+	// which settings, and how a value maps to files (crosshair_settings( )). the rows that turn them on
+	// (custom_crosshair, custom_quickhud, crosshair_pixels) are feature rows, recorded with the others.
 	struct recorded_settings_t {
 		Config*                    m_config{ };
 		std::vector< std::string > m_names;  // recorded in this order; one not in the Config is skipped

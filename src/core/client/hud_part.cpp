@@ -1,7 +1,6 @@
 #include "hud_part.h"
 
 #include "feature_table.h"
-#include "game_part.h"
 #include "game_state.h"
 #include "menus/menu_screen.h"
 #include "menus/pause_screen.h"
