@@ -39,7 +39,8 @@ destroyed and made again before the demo's file of the old level is closed, so a
 - **Overloads.** `Run` has three. MSVC puts them in the reverse of the header's order, so the text's is the last of 8 to 10
   on Windows and the first on Linux.
 - **Who calls them.** The server's script loader calls `CompileScript` (`0x1029a4b2`) with the file's name (`glados.nut`).
-  `Run( text )` is called for the `script` console command and for texts of entities.
+  A line of text an entity runs has a name of the game's too (`InputRunScript`, seen in a recorded level). `Run( text )`
+  is called for the `script` console command and for lines without a name.
 - **What doesn't come through.** `Init` compiles the machine's own few scripts, which are part of `vscript.dll`, with
   inner functions (`0x10028ef0`).
 - **Every machine has the same vtable**, so the client changes it once, at the first machine, when that one's language is

@@ -562,7 +562,8 @@ of the machine starts. A demo starts with every text its machines had before
 it, in their order, each after its moment; one the same machine got before under the same name with the
 same contents is left out, and leaves a gap in the numbers.
 
-- *Names* are the game's own (`glados.nut`); a text run from the console or by an entity has none.
+- *Names* are the game's own: a script's file without its folder (`glados.nut`), or what ran a line of text
+  (`InputRunScript`, an entity). Some texts have none, such as one from the console.
 - *Without a hash*: an empty text, one over 8 MB, and one that comes while more than 8 MB wait for the
   worker. A machine has up to 1,024; what comes after is counted in a `0x2D` (`script messages`).
 - *Not seen*: the few lines the machine runs itself as it starts, which are part of `vscript.dll`, and

@@ -87,7 +87,8 @@ Test-Check 'the scripts of the level''s load are there' (
 ) ((Find-Lines '^\[p2sr\]   (scripts: |.*: compile input )') -join ' | ')
 Test-Check 'the timer''s finish is there' ((Find-Lines '^\[p2sr\]   .*: timer finish ').Count -eq 1) $detail
 Test-Check 'the frames read to the end' ((Find-Lines 'couldn''t be read to the end').Count -eq 0) $detail
-$changes = (Find-Lines '^\[p2sr\]   change at tick').Count
+# the run's finish and the recording's end are at a tick too.
+$changes = (Find-Lines '^\[p2sr\]   change at tick \d+: (?!timer |finished |end )').Count
 Test-Check 'the game''s own setting changes stay few' ($changes -le 20) "$changes change lines"
 
 # the stamped demo in the game's own player (the cfg's expect_state checks the end).
