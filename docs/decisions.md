@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · A pin of the running game is a pin of the client
+**Decision:** a pin that the player makes on the taskbar while in game starts the client as its shortcut does, with the
+startup film and the update check. Pins made before that work as well, without pinning again. Portal 2's own pins stay as
+they are.
+**Means:** [#2168](https://github.com/aIIison/client/issues/2168). The game's window says that it is the client's: on Windows
+with an app ID, `P2SR.Client`, which the client's shortcuts have too, on Linux with a window class, `p2sr-client`, which is
+its menu entry's name. All of them change together (`src/os/taskbar_*.cpp`, `scripts/setup.iss`, `scripts/install.ps1`,
+`scripts/install.sh`). The safe mode's shortcut has no such ID, so a pin made in safe mode starts the client normally. At
+its start the client gives an older pin of its own the ID: only one that starts this very client without arguments.
+
 ### 2026-12-28 · maintainer · The reset before a coop run may write each player's saved progress
 **Decision:** what makes sure that both players start an online full game run with their progress reset may write a
 player's saved coop progress on Steam, for example by each player's own client. A run never starts without a word while one
