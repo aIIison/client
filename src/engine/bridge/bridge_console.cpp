@@ -11,7 +11,7 @@ namespace p2sr {
 		if( !m_engine_client || m_hooks_removed || !command || !command[ 0 ] )
 			return false;
 
-		m_command_watch.asked( command );
+		CommandWatch::asked( command );
 		m_engine_client->ClientCmd_Unrestricted( command );
 
 		return true;
@@ -82,7 +82,7 @@ namespace p2sr {
 		// at once, not queued: the match title's frame would mark the session
 		// again before a queued command ran.
 		if( m_cheats_flagged->GetInt( ) != 0 )
-			m_engine_client->ExecuteClientCmd( "sv_cheats_flagged 0" );
+			CommandWatch::run_now( m_engine_client, "sv_cheats_flagged 0" );
 
 		return m_cheats_flagged->GetInt( ) == 0;
 	}

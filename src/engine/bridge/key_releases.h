@@ -4,6 +4,7 @@
 #include "portal2_context.h"
 #include "typed_hook.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -43,15 +44,15 @@ namespace p2sr {
 			m_metrics = metrics;
 		}
 
-		// calls key( code, pressed ) for every key that went down or up since
-		// the last call, in order, by its engine code; the game has run its
-		// binds by then. A taken key (the filter's) comes as code 0.
+		// calls key( code, pressed ) for every key that went down or up since the last call, in order, by its engine
+		// code; the game has given the console its binds by then. a taken key (the filter's) comes as code 0.
 		template < typename function_t >
 		void take( const function_t& key ) {
-			for( std::size_t index = 0; index < m_count; ++index )
-				key( m_keys[ index ].m_code, m_keys[ index ].m_pressed );
+			std::copy_n( m_keys.begin( ), m_count, m_given.begin( ) );
+			m_given_count = std::exchange( m_count, 0 );
 
-			m_count = 0;
+			for( const key_t& given : *this )
+				key( given.m_code, given.m_pressed );
 		}
 
 		struct key_t {
@@ -59,13 +60,13 @@ namespace p2sr {
 			bool         m_pressed;
 		};
 
-		// the keys that the next take( ) gives: their binds run about now.
+		// the keys that the last take( ) gave: the console runs their binds after it, in the same frame.
 		const key_t* begin( ) const noexcept {
-			return m_keys.data( );
+			return m_given.data( );
 		}
 
 		const key_t* end( ) const noexcept {
-			return m_keys.data( ) + m_count;
+			return m_given.data( ) + m_given_count;
 		}
 
 		// how many there was no room for since the last call.
@@ -86,6 +87,8 @@ namespace p2sr {
 
 		std::array< key_t, 32 > m_keys{ };
 		std::size_t             m_count{ };
+		std::array< key_t, 32 > m_given{ };
+		std::size_t             m_given_count{ };
 		std::uint32_t           m_lost{ };  // more than that between two frames
 		filter_fn_t             m_filter{ };
 		void*                   m_filter_context{ };

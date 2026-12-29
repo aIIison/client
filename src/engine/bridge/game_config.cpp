@@ -1,5 +1,6 @@
 #include "game_config.h"
 
+#include "command_watch.h"
 #include "engine/host.h"
 #include "inputsystem/button_code.h"
 
@@ -243,7 +244,7 @@ namespace p2sr {
 			const auto* variable = static_cast< const sdk::ConVar* >( m_cvar->FindVar( kept.m_name.c_str( ) ) );
 
 			if( variable && kept.m_text != variable->GetString( ) && quotable( kept.m_text ) )
-				m_engine->ExecuteClientCmd( ( kept.m_name + quoted( kept.m_text ) ).c_str( ) );
+				CommandWatch::run_now( m_engine, ( kept.m_name + quoted( kept.m_text ) ).c_str( ) );
 		}
 
 		read( m_now );
@@ -260,7 +261,7 @@ namespace p2sr {
 				continue;
 
 			const std::string line = bind.empty( ) ? "unbind" + quoted( key ) : "bind" + quoted( key ) + quoted( bind );
-			m_engine->ExecuteClientCmd( line.c_str( ) );
+			CommandWatch::run_now( m_engine, line.c_str( ) );
 		}
 
 		m_kept_cvars.clear( );

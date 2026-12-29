@@ -1,5 +1,6 @@
 #include "multicore.h"
 
+#include "bridge/command_watch.h"
 #include "console.h"
 #include "engine/engine_client.h"
 #include "fixes.h"
@@ -69,7 +70,7 @@ namespace p2sr {
 			m_forced   = true;
 		}
 
-		m_engine_client->ExecuteClientCmd( "mat_queue_mode 2" );
+		CommandWatch::run_now( m_engine_client, "mat_queue_mode 2" );
 
 		// say what came of it, each time it replaces a value or fails to.
 		const int after = m_queue_mode->GetInt( );
@@ -85,7 +86,7 @@ namespace p2sr {
 		if( !m_forced )
 			return;
 
-		m_engine_client->ExecuteClientCmd( ( "mat_queue_mode " + std::to_string( m_original ) ).c_str( ) );
+		CommandWatch::run_now( m_engine_client, ( "mat_queue_mode " + std::to_string( m_original ) ).c_str( ) );
 
 		// the next time it is forced counts as the first again.
 		m_forced    = false;

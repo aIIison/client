@@ -1,5 +1,6 @@
 #include "load_screen_delays.h"
 
+#include "bridge/command_watch.h"
 #include "fixes.h"
 #include "tier1/convar.h"
 
@@ -69,7 +70,7 @@ namespace p2sr {
 			char        command[ 96 ];
 
 			if( format_cvar_command( load_screen_delay_cvars[ index ], value, command, sizeof( command ) ) )
-				m_engine_client->ExecuteClientCmd( command );
+				CommandWatch::run_now( m_engine_client, command );
 		}
 	}
 

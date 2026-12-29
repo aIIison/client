@@ -70,6 +70,10 @@ namespace p2sr::demos {
 			return one.size( ) == other.size( ) && starts_without_case( one.data( ), other.data( ), other.size( ) );
 		}
 
+		bool name_starts( std::string_view name, std::string_view start ) noexcept {
+			return name.size( ) >= start.size( ) && starts_without_case( name.data( ), start.data( ), start.size( ) );
+		}
+
 		bool holds_without_case( std::string_view text, std::string_view part ) noexcept {
 			for( std::size_t at = 0; at + part.size( ) <= text.size( ); ++at ) {
 				if( starts_without_case( text.data( ) + at, part.data( ), part.size( ) ) )
@@ -80,10 +84,8 @@ namespace p2sr::demos {
 		}
 
 		bool private_name( std::string_view name ) noexcept {
-			const auto starts = [ name ]( std::string_view start ) {
-				return name.size( ) >= start.size( ) && starts_without_case( name.data( ), start.data( ), start.size( ) );
-			};
-			const auto holds = [ name ]( std::string_view part ) { return holds_without_case( name, part ); };
+			const auto starts = [ name ]( std::string_view start ) { return name_starts( name, start ); };
+			const auto holds  = [ name ]( std::string_view part ) { return holds_without_case( name, part ); };
 
 			return same_name( name, "con" ) ||
 			       std::any_of( std::begin( private_starts ), std::end( private_starts ), starts ) ||
@@ -91,6 +93,10 @@ namespace p2sr::demos {
 		}
 
 		bool gameplay_name( std::string_view name, int flags ) noexcept {
+			// the script commands are cheats, and what they run is free text.
+			if( name_starts( name, "script" ) )
+				return false;
+
 			const auto listed = [ name ]( const char* other ) { return same_name( name, other ); };
 			const auto ruled  = [ name ]( const run_mode::rule_t& rule ) { return same_name( name, rule.m_name ); };
 			const auto kept   = [ name ]( const game_options::kept_option_t& option ) {

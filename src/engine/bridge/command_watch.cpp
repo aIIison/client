@@ -1,6 +1,7 @@
 #include "command_watch.h"
 
 #include "aliases.h"
+#include "engine/engine_client.h"
 #include "text.h"
 #include "vstdlib/cvar.h"
 
@@ -146,6 +147,16 @@ namespace p2sr {
 	// -- who asked for it --
 
 	void CommandWatch::asked( const char* line ) noexcept {
+		if( m_instance )
+			m_instance->remember( line );
+	}
+
+	void CommandWatch::run_now( sdk::IVEngineClient* engine, const char* line ) {
+		asked( line );
+		engine->ExecuteClientCmd( line );
+	}
+
+	void CommandWatch::remember( const char* line ) noexcept {
 		line_t& entry = m_lines[ m_next ];
 		m_next        = ( m_next + 1 ) % m_lines.size( );
 

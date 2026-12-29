@@ -1,5 +1,6 @@
 #include "coop_spawn.h"
 
+#include "bridge/command_watch.h"
 #include "client.h"
 #include "client/run_part.h"
 #include "console.h"
@@ -498,7 +499,7 @@ namespace p2sr {
 		if( !hidden && !format_cvar_command( paused_image_cvar, m_image_value, command, sizeof( command ) ) )
 			return;
 
-		m_engine_client->ExecuteClientCmd( command );
+		CommandWatch::run_now( m_engine_client, command );
 		m_image_hidden = hidden;
 	}
 

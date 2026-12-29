@@ -719,13 +719,15 @@ console's commands, the custom actions, the values by place, and each change of 
 - *How much of a command.* What follows the name is there for gameplay commands only: cheats, the
   run rules' settings, the Action commands, the options the client itself changes, saves, loads, maps, restarts, portals and coop
   (`demos/recorded_commands.cpp` has the list). Any other has `[the rest left out]`, and so has one whose
-  rest looks like a path, an address or another command. More than 160 bytes are cut (`[cut here]`). Never there, not even by name: chat, `connect`,
+  rest looks like a path, an address or another command, and a `script` command, which is free text. More than 160 bytes are cut (`[cut here]`). Never there, not even by name: chat, `connect`,
   passwords, `rcon` and the like, what the game itself keeps out of demos (`FCVAR_DONTRECORD`, `FCVAR_PROTECTED`),
   and a line whose first word is no command.
 - *A custom action* (`0x83`) comes with its steps as they were when it ran, so a later edit doesn't matter. `asked for` is
   what the client sent, `refused` a row that didn't take it, `now` a client row's value after it. An option of the game's is
   a command, and the `0x81` after it says what became of it. The action's name is the player's own and isn't there.
-- *Buttons.* A press or release is the command `+attack <key code>` or `-attack <key code>`. A bind that changes while its key is
+- *Buttons.* A press or release is the command `+attack <key code>` or `-attack <key code>`; of a bind with several, only the
+  last one has the code. As a key with several goes up, the game lets go of the first and presses the others once more, and
+  the client's releases follow. A bind that changes while its key is
   down leaves the first button held, as in the game. `0x84` at a file's end shows that. When a recording stops
   before its next file, a release in between is in no demo: the last file's `0x84` has the button.
   Keys that a menu, the console or a chat box takes run nothing and aren't written. More than 32 key events between two frames

@@ -153,29 +153,30 @@ namespace p2sr::tests {
 
 			// -- the keys --
 
-			// the game runs the bind: all of it as the key goes down, and only the first command's '-' as it goes up.
+			// the game gives the console all of the bind, with the key's code after it when it begins with a '+'. that
+			// one is a '-' as the key goes up, and the others stay.
 			void key( std::int32_t code, bool pressed ) {
-				const std::string bind   = m_binds[ code ];
-				const std::string number = " " + std::to_string( code );
+				std::string bind   = m_binds[ code ];
+				const bool  button = bind[ 0 ] == '+';
 				m_keys.push_back( { code, pressed } );
 
-				if( !pressed ) {
-					if( bind[ 0 ] == '+' )
-						run( "-" + bind.substr( 1, bind.find( ';' ) - 1 ) + number );
+				if( button )
+					bind += " " + std::to_string( code );
 
-					release( code );
-					return;
-				}
+				if( !pressed )
+					bind = button ? "-" + bind.substr( 1 ) : "";
 
 				for( const std::string& command : commands_of( bind ) ) {
 					const auto alias = m_aliases.find( command );
+					run( command );
 
 					// the console gets an alias, then what it stands for.
-					run( command[ 0 ] == '+' ? command + number : command );
-
 					if( alias != m_aliases.end( ) )
 						run( alias->second );
 				}
+
+				if( !pressed )
+					release( code );
 			}
 
 			// and the client lets go of the rest.
@@ -250,6 +251,7 @@ namespace p2sr::tests {
 					add_command( name );
 
 				add_command( "noclip", sdk::FCVAR_CHEAT );
+				add_command( "script", sdk::FCVAR_CHEAT );
 				add_command( "impulse_dev", sdk::FCVAR_DEVELOPMENTONLY );
 			}
 
@@ -265,7 +267,7 @@ namespace p2sr::tests {
 
 			static bool queue( void* context, const char* command ) {
 				auto& self = *static_cast< RecordedConsole* >( context );
-				self.m_watch.asked( command );
+				CommandWatch::asked( command );
 				self.m_waiting.push_back( command );
 
 				return true;
@@ -515,6 +517,7 @@ namespace p2sr::tests {
 				// what isn't a gameplay command's, or is private in one.
 				console.run( "bind x \"say PLACEHOLDER\"" );
 				console.run( "name PLACEHOLDER" );
+				console.run( "script print( PLACEHOLDER )" );
 				console.run( "save C:\\Users\\PLACEHOLDER\\x" );
 				console.run( "save /home/PLACEHOLDER" );
 				console.run( "PLACEHOLDER typed wrong" );
@@ -537,14 +540,16 @@ namespace p2sr::tests {
 			return std::none_of( report.m_entries.begin( ), report.m_entries.end( ), holds ) &&
 			       same( "by name", names,
 			             { "before: command bind [the rest left out]", "before: command name [the rest left out]",
-			               "before: command save [the rest left out]", "before: command save [the rest left out]",
-			               "command bind [the rest left out]", "command name [the rest left out]",
+			               "before: command script [the rest left out]", "before: command save [the rest left out]",
+			               "before: command save [the rest left out]", "command bind [the rest left out]",
+			               "command name [the rest left out]", "command script [the rest left out]",
 			               "command save [the rest left out]", "command save [the rest left out]" } );
 		}
 
 		// -- keys --
 
-		// one button on a key, and two: the game lets go of the first one, the client of the other.
+		// one button on a key, and two: the game lets go of the first one and presses the other again, which the client
+		// then lets go of.
 		bool test_two_buttons_on_a_key( ) {
 			RecordedConsole console;
 			console.m_binds = { { KEY_W, "+forward;+remote_view" }, { MOUSE_LEFT, "+attack" } };
@@ -563,8 +568,8 @@ namespace p2sr::tests {
 
 			return same( "commands", commands( report ),
 			             { "command +attack 107 from key MOUSE1: asked", "command -attack 107 from key MOUSE1: asked",
-			               "command +forward 33 from key w: asked", "command +remote_view 33 from key w: asked",
-			               "command -forward 33 from key w: asked",
+			               "command +forward from key w: asked", "command +remote_view 33 from key w: asked",
+			               "command -forward from key w: asked", "command +remote_view 33 from key w: asked",
 			               "command -remote_view 33 from the client's release for key w: asked" } ) &&
 			       same( "held", told( report, { stamp::message_buttons_held } ),
 			             { "buttons held: none", "buttons held: none" } );
@@ -721,7 +726,7 @@ namespace p2sr::tests {
 				return one.m_tick == other.m_tick && one.m_text == other.m_text;
 			};
 
-			return native.size( ) == 5 && std::equal( native.begin( ), native.end( ), ours.begin( ), ours.end( ), equal );
+			return native.size( ) == 6 && std::equal( native.begin( ), native.end( ), ours.begin( ), ours.end( ), equal );
 		}
 
 		// -- the parts --
@@ -767,11 +772,12 @@ namespace p2sr::tests {
 				KeyReleases keys;
 				keys.read_keys( reinterpret_cast< sdk::IInputSystem* >( &input ) );
 
-				std::int32_t seen{ }, taken{ };
+				// its keys stay until the next read's: their binds run after it.
+				std::int32_t taken{ }, seen{ };
+				keys.take( [ &taken ]( std::int32_t code, bool ) { taken = code; } );
+
 				for( const auto& [ code, pressed ] : keys )
 					seen = code;
-
-				keys.take( [ &taken ]( std::int32_t code, bool ) { taken = code; } );
 
 				const std::uint32_t lost = static_cast< std::uint32_t >( count - 32 );
 

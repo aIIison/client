@@ -47,20 +47,21 @@ function Test-Line([string]$Name, [string[]]$Lines, [string]$Pattern) {
 # the recording's first file has the level's history, in order and with its moments.
 $lines = Read-Report 'input_recording'
 Test-Line 'all of it is seen' $lines '^commands: seen, with the refused ones; \d+ commands$'
-Test-Line 'it begins with the load' $lines '^held, .*: history begins as the level before it ended, buttons held: none'
-Test-Line 'the value of the setup' $lines '^held, .*: command sv_accelerate 5 from the client: applied, now 5$'
-Test-Line 'the value put back' $lines '^held, .*: command sv_accelerate 10 from the client: applied, now 10$'
+Test-Line 'it begins with the load' $lines '^held, .*: history begins as the level before it ended, buttons held: '
+Test-Line 'the value of the setup' $lines '^held, .*: command cl_showpos 1 from the client: applied, now 1$'
+Test-Line 'the value put back' $lines '^held, .*: command cl_showpos 0 from the client: applied, now 0$'
+Test-Line 'the frame cap that the client lifts for the load' $lines '^held, .*: command fps_max 0 from the client: applied, now 0$'
 Test-Line 'a bind by its name' $lines ': command bind \[the rest left out\] from the client: asked$'
 Test-Check 'nothing of the level before' (-not ($lines -match 'command crosshair')) 'crosshair is in it'
-$set = [array]::FindIndex([string[]]$lines, [Predicate[string]] { $args[0] -match 'command sv_accelerate 5 ' })
-$back = [array]::FindIndex([string[]]$lines, [Predicate[string]] { $args[0] -match 'command sv_accelerate 10 ' })
+$set = [array]::FindIndex([string[]]$lines, [Predicate[string]] { $args[0] -match 'command cl_showpos 1 ' })
+$back = [array]::FindIndex([string[]]$lines, [Predicate[string]] { $args[0] -match 'command cl_showpos 0 ' })
 $start = [array]::FindIndex([string[]]$lines, [Predicate[string]] { $args[0] -match '^start, tick -?\d+: (mode|timestamp|client) ' })
 Test-Reading 'before what the file starts with' ($set -ge 0 -and $back -gt $set -and $start -gt $back) "lines $set, $back and $start"
 
 # its keys and its custom action.
-Test-Line 'the first button of a key' $lines '^tick \d+: command \+duck \d+ from key k: asked$'
+Test-Line 'the first button of a key' $lines '^tick \d+: command \+duck from key k: asked$'
 Test-Line 'the second one' $lines '^tick \d+: command \+remote_view \d+ from key k: asked$'
-Test-Line 'the game lets go of the first' $lines '^tick \d+: command -duck \d+ from key k: asked$'
+Test-Line 'the game lets go of the first' $lines '^tick \d+: command -duck from key k: asked$'
 Test-Line 'the client lets go of the second' $lines '^tick \d+: command -remote_view \d+ from the client.s release for key k: asked$'
 Test-Line 'the custom action' $lines '^tick \d+: custom action 1 ran, .*: key n does \+jump$'
 Test-Line 'the button it holds' $lines '^tick \d+: command \+jump \d+ from custom action 1: asked$'

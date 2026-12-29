@@ -13,6 +13,7 @@
 namespace p2sr {
 	namespace sdk {
 		class ICvar;
+		class IVEngineClient;
 	}
 
 	// what asked the console for a command.
@@ -87,8 +88,11 @@ namespace p2sr {
 		const char* problem( ) const noexcept;
 		const char* refusals_problem( ) const noexcept;
 
-		// the client gives the console this line, which runs later.
-		void asked( const char* line ) noexcept;
+		// the client gives the console this line next.
+		static void asked( const char* line ) noexcept;
+
+		// gives it one that runs at once, as the fixes do.
+		static void run_now( sdk::IVEngineClient* engine, const char* line );
 
 		void next_frame( ) noexcept {
 			++m_frame;
@@ -111,6 +115,7 @@ namespace p2sr {
 			command_asker_t         m_source;
 		};
 
+		void            remember( const char* line ) noexcept;
 		command_asker_t source_of( std::string_view command ) noexcept;
 		bool            runs( line_t& line, std::string_view command ) const noexcept;
 

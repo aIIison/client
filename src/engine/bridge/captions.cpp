@@ -1,6 +1,7 @@
 #include "captions.h"
 
 #include "client/user_messages.h"
+#include "command_watch.h"
 #include "console_commands.h"
 #include "engine/engine_client.h"
 #include "text.h"
@@ -88,7 +89,11 @@ namespace p2sr {
 	}
 
 	void Captions::set( const setting_t& setting, const char* value ) const {
-		if( m_engine )
-			m_engine->ClientCmd_Unrestricted( ( std::string{ setting.m_name } + " " + value ).c_str( ) );
+		if( !m_engine )
+			return;
+
+		const std::string command = std::string{ setting.m_name } + " " + value;
+		CommandWatch::asked( command.c_str( ) );
+		m_engine->ClientCmd_Unrestricted( command.c_str( ) );
 	}
 }

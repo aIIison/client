@@ -1,5 +1,6 @@
 #include "crosshair_scale.h"
 
+#include "bridge/command_watch.h"
 #include "console.h"
 #include "engine/engine_client.h"
 #include "fixes.h"
@@ -141,7 +142,7 @@ namespace p2sr {
 			return;
 
 		if( sdk::IVEngineClient* engine_client = m_interfaces->engine_client( ) )
-			engine_client->ExecuteClientCmd( reload_command );
+			CommandWatch::run_now( engine_client, reload_command );
 	}
 
 	bool CrosshairScale::resized( ) const noexcept {
