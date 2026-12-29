@@ -339,6 +339,7 @@ them (`Replay::watch_ties`, `standing_tie`) and test them.
 | a bridge or funnel out of either pair | as that pair | as that pair |
 | a gate P holds open | the press | the release |
 | a gate P opens for a time | the use | itself: its button's time is over (`OnButtonReset`, `Delay`) and closes it, or the map's logic closes it as the run had it |
+| a gate a laser opens, once the object P laid down is in the laser | the drop | P taking the object up again |
 | P's body, where it stands | the first tick within 16 units of its place at the touch | moving further away |
 | an object P holds, or let go of and still moving | the pickup, or the drop | P moving more than 16 units from where R took it |
 
@@ -364,7 +365,7 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
 | Tie | When | What P does |
 |---|---|---|
 | **keep**: "Keeping this for you" | P ended the thing after the touch began | stands on its last ground tick before that act, until R's touch is over, or as far along as the run's R was at that tick. A pair asks for as many trips as the run's R had made |
-| **sync**: "Waiting for your jump" | R touched it in a flight, and P made it during that flight | from the first ground tick after R's takeoff (none at rest in a funnel) to the touch, it is never further than R is along that flight |
+| **sync**: "Waiting for your jump" | R touched it in a flight, and P made it during that flight | from the first ground tick after R's takeoff (none at rest in a funnel) to the touch, it is never further than R is along that flight. Still at the end of a funnel, R could wait as on the ground (`could_wait`): the flight begins as they leave it |
 | **ready**: "Waiting for you to get in place" | P threw R an object; or it opened a gate that closes by itself; or it did the act of a keep or sync in the air, with no ground to stand on; or R goes through a pair once more after the keep | stands on its last ground tick before the act until R is in time for the touch |
 
 - **The measure** is the record's pace: both push along a way they know and trust the other to be there. A
@@ -647,9 +648,11 @@ up again comes first ("The fall").
 - **Where to** (`find_target`): the last tick up to its fall at which the run stood on a floor that is there in our
   game now. Not in the middle of a carry, unless P holds that object: without it, to where it waits for the next one
   (`m_wait_at`). Nor between two trips through portals, where it only grazes the floor, nor just after a jump, which the
-  packets show a few ticks late (`jumped`). When its way needs a portal of its own that is gone, from before it shot that
-  one, and the same for a pair it still has to keep for the player: else it would stand for nothing. A missing portal of
-  the player's doesn't move it, as P can't make it. Never before the run's last respawn.
+  packets show a few ticks late (`jumped`). Nor where the ground went with a pair (`has_ground`): away from the live
+  portals nothing is under it, or it would stand in a wall, in what was a portal's hole. When its way needs a portal
+  of its own that is gone, from before it shot that one, and the same for a pair it still has to keep for the player:
+  else it would stand for nothing. A missing portal of the player's doesn't move it, as P can't make it. Never before
+  the run's last respawn.
   It is asked once more when P gets there, and P goes on to an earlier tick when something left
   meanwhile (`most_moves`, twice): on foot when it came on foot and finds a way, else unseen.
 - **The way:** on foot where it can ("On foot"). Else by the fade: 18 ticks fading out where it lies, then the teleport,
@@ -726,6 +729,9 @@ that share its landing.
   - In the air they still wait (`follow_wait`): one who hops, or hangs in an entry tube after a respawn. The wait begins
     anew when a flight takes them further than `ready_reach` from their last place on the ground, or from where it last
     began anew. One in the air since they touched the thing doesn't wait.
+  - One who plays a recorded run may stand in the air for good, before a floor that is gone. Still for 10 ticks they count
+    as on the ground (`m_runner_still`).
+  - One who stands in a door that has shut again waits for it, and isn't using it.
   - For how long: 60 ticks (`need_tried`) in a row when they tried it, died or fell back since it was made, else 300
     (`need_waited`). A death or a fall back counts for every later use too, until P makes its thing anew. After two goes
     without such a sign, 30 s (`need_rested`): slower, but never for good.
@@ -748,14 +754,18 @@ that share its landing.
   dropper within 120 ticks (`drops_within`) of P's press, and that the run's R took. P knows ours by its fall
   (`drop_given`), or by the player taking it where the run's R did (`take_given`). One they catch as it comes by has a
   ready tie too, at P's last place on the ground before the press. It is lost (`given_lost`) when it is no more, or when
-  they came too late to catch it (`not_caught`) and it lies out of `own_reach` of where the run's R did. Once they stand
+  they came too late to catch it (`not_caught`) and it lies out of `own_reach` of where the run's R did. It counts too when
+  it lay in the dropper from the map's start. Once they stand
   before the use again, at a place the run left before its own was gone, they aren't done with it any more
   (`follow_gone`), and P goes back to its press. Seen on Red Racer.
 - **What they are done with** is asked every 10 ticks they are on the ground, from where the run's R was within
   `ready_reach`: uses the run had behind it whenever it was there are done, and those it had yet to land from are not, so
   one who fell back needs them again. Where the run came by before and after a use, it stays as it was. A use they touched
-  is done where they land as the run did (`landing_ticks`, and not from under it, `landing_climb`). On another route
-  nothing changes.
+  is done where they land as the run did (`landing_ticks`, and not from under it, `landing_climb`), with those the run had
+  landed from on the way there. On another route nothing changes.
+- **In doubt** (`doubt_uses`): at a place where the run waited for a thing and came by again later, one who fell back looks
+  like one who is done. When P's track and they have both stood still for 300 ticks (`need_waited`) and that thing is
+  gone, they need it again.
 - **After a death** (`player_spawn_event_t`) they are done with what the run had done when it first came by there, or with
   nothing. When the run's R died too (`m_runner_deaths`), came back there, and ours had done as much by then, it is the
   run's own death: they are done with all the run had done by it, and it is no sign that they need anything.

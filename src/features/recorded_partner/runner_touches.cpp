@@ -766,7 +766,7 @@ namespace p2sr::recorded_partner {
 			if( first < 0 )
 				return;
 
-			touch_t one = make_touch( scan, thing_kind_t::gate, first, last_met( scan.m_runner, met.m_volume, first ) );
+			touch_t one      = make_touch( scan, thing_kind_t::gate, first, last_met( scan.m_runner, met.m_volume, first ) );
 			one.m_gates[ 0 ] = met.m_gate;
 			one.m_volume     = met.m_volume;
 			one.m_made       = opened.m_made;

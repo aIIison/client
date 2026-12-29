@@ -110,8 +110,8 @@ namespace p2sr::tests {
 
 		// they came back through the pair on the bridge out of it: landed from the bridge they are done with that trip too.
 		bool test_done_on_the_way( ) {
-			touch_t bridge = touch_of( thing_kind_t::bridge );
-			bridge.m_last  = lands_on - 1;
+			touch_t bridge             = touch_of( thing_kind_t::bridge );
+			bridge.m_last              = lands_on - 1;
 			const touch_t       trip   = touch_of( thing_kind_t::portals, second_up, trip_tick + 10 );
 			std::vector< bool > stands = stands_in_run( );
 			stands[ trip_tick + 12 ]   = true;
@@ -1023,8 +1023,8 @@ namespace p2sr::tests {
 			parts.play_until( on_run( 1190 ) );
 
 			// they stand in its doorway.
-			touch_t inside  = gate_touch( );
-			inside.m_volume = recorded_partner::volume_of_box( { -50.0f, 950.0f, -50.0f }, { 50.0f, 1050.0f, 100.0f } );
+			touch_t inside           = gate_touch( );
+			inside.m_volume          = recorded_partner::volume_of_box( { -50.0f, 950.0f, -50.0f }, { 50.0f, 1050.0f, 100.0f } );
 			const std::int32_t waits = went_for( inside, []( try_rig_t& rig ) { rig.m_value = 0; } );
 
 			return expect_number( waits, 1, "for one who stands at a shut door it went back" ) &&

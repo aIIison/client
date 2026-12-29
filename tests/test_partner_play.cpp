@@ -303,8 +303,8 @@ namespace p2sr::tests {
 			const bool waits = before.holds( 31, { 850.0f, 0.0f, 0.0f }, true );
 
 			// nor is one who only comes by there.
-			play_t       runs( catch_run( ) );
-			const bool   passes = runs.holds( 31, { 980.0f, 0.0f, 0.0f }, true );
+			play_t     runs( catch_run( ) );
+			const bool passes = runs.holds( 31, { 980.0f, 0.0f, 0.0f }, true );
 
 			return goes && waits && passes;
 		}

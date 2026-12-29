@@ -177,14 +177,14 @@ namespace p2sr::recorded_partner {
 	void Replay::keep_tick( std::int32_t server_tick ) {
 		const std::size_t slot = static_cast< std::size_t >( server_tick ) % track_history;
 
-		m_track_tick          = server_tick;
-		m_ring[ slot ]        = m_into;
-		m_ring_ticks[ slot ]  = server_tick;
+		m_track_tick         = server_tick;
+		m_ring[ slot ]       = m_into;
+		m_ring_ticks[ slot ] = server_tick;
 
 		// for how long have they been still?
 		const bool still = m_runner_before_known &&
 		                   apart( m_runner_before, m_watched.m_position ) < standing_speed / ticks_per_second;
-		m_runner_still   = still ? m_runner_still + 1 : 0;
+		m_runner_still = still ? m_runner_still + 1 : 0;
 
 		m_runner_before       = m_watched.m_position;
 		m_runner_before_known = m_watched.m_known;
