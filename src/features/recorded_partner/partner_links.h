@@ -70,12 +70,22 @@ namespace p2sr::recorded_partner {
 		demos::gate_t m_source;
 	};
 
+	// the partner uses a button of a group that needs every robot's, and presses another while that one still counts. in
+	// our game the first may have run out by then: it is used again before the second (undone_work.cpp). on the track's
+	// ticks.
+	struct press_span_t {
+		std::int32_t m_first;  // their outcomes' ticks
+		std::int32_t m_second;
+		std::int32_t m_lasts;  // for how many ticks the first counts
+		std::int32_t m_block;  // the last safe moment before the second
+	};
+
 	// the link's kind as a word: portal, gate, press, object, gel.
 	const char* link_kind_name( link_kind_t kind ) noexcept;
 
 	// -- finding them --
 
-	// a track's links (m_links) by m_block, from its demo, after build_body. allocates: the loader thread's.
+	// a track's links (m_links) by m_block and its m_press_spans, from its demo, after build_body. allocates: the loader's.
 	// without the map's entities (io) no kinds 1, 3, 5, 7 and 11; without the runner's robot track no kinds 5
 	// and 7, and kind 3 without the runner's presses; without the partner's own no gel.
 	void build_links( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t* runner,

@@ -98,8 +98,7 @@ namespace p2sr::recorded_partner {
 		// the run's tick it is for, -1 for none.
 		double view( std::int32_t server_tick, float frame_time );
 
-		// the player gets its own controls back; the demo stays for the next
-		// start.
+		// the player gets its own controls back; the demo stays for the next start.
 		void release( );
 
 		// release( ), and the demo and a read in progress go.
@@ -480,6 +479,7 @@ namespace p2sr::recorded_partner {
 		bool         takes_again( const partner_held_t& held ) const noexcept;
 		void         know_next( const partner_fall_t& fall ) noexcept;
 		bool         awaits_object( std::int32_t tick );
+		bool         gone_for_good( const partner_held_t& held ) const;
 		bool         lies_there( const partner_held_t& held ) const;
 		std::int32_t brought( const partner_held_t& held ) const;
 		bool         known_as( std::int32_t index, std::int32_t entity ) const noexcept;
@@ -495,6 +495,7 @@ namespace p2sr::recorded_partner {
 		stood_for_t   stands_for( );
 		bool          may_redo( const partner_outcome_t& outcome, const stood_for_t& what );
 		body_reason_t still_undone( );
+		bool          ran_out_before( redo_t& redo ) const;
 		bool          undone_work( std::int32_t server_tick, redo_t& redo );
 		bool          go_for_work( std::int32_t server_tick, const vector_t& at );
 
@@ -745,7 +746,7 @@ namespace p2sr::recorded_partner {
 		                   const body_world_t& world );
 
 		// the first link the partner may not pass, at or ahead of the track: its block tick into the run and the
-		// link (its index; no_link for a test's hold, which is held_at). none: false.
+		// link (its index; no_link for a test's hold, which is held_at, or a button that ran out). none: false.
 		bool next_stop( double& into, std::size_t& link, std::size_t& held ) const noexcept;
 
 		// ran ticks stood at a link, or at a test's hold.

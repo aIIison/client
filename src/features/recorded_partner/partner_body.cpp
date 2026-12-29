@@ -729,33 +729,106 @@ namespace p2sr::recorded_partner {
 		return all_there( demo, body_item_kind_t::floor, tick, max_step, world );
 	}
 
-	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at,
-	                       bool grounded, const body_world_t& world ) noexcept {
-		std::int32_t best{ none };
-		float        nearest{ jump_reach };
+	loose_body_t moved_on( const loose_body_t& before, const player_state_t& player ) noexcept {
+		const bool lay = before.m_grounded && player.m_grounded;
 
+		return { player.m_position, player.m_grounded, lay, lay ? player.m_position.m_z - before.m_at.m_z : 0.0f };
+	}
+
+	namespace {
+		// the moving part its run stands on at a tick, as long as floor_there asks for it; null for none.
+		const body_item_t* ride_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+			for( const body_item_t& item : demo.m_items ) {
+				if( item.m_kind == body_item_kind_t::floor && item.m_state >= 0 && item.m_tick <= tick &&
+				    tick <= item.m_until + max_step )
+					return &item;
+			}
+
+			return nullptr;
+		}
+
+		bool moves( float rise ) noexcept {
+			return std::fabs( rise ) >= lies_rise;
+		}
+
+		// the nearest place of the rest of the flight; for one on the ground only where that lands.
+		std::int32_t nearest_flying( const replay_demo_t& demo, std::int32_t tick, std::int32_t last,
+		                             const loose_body_t& body ) noexcept {
+			std::int32_t best{ none };
+			float        nearest{ jump_reach };
+
+			for( ; tick >= 0 && tick <= last; ++tick ) {
+				if( on_ground_at( demo, tick ) && !rests_at( demo, tick ) )
+					break;
+
+				const std::int32_t on = body.m_grounded ? tick + 1 : tick;
+
+				if( body.m_grounded && ( on > last || !on_ground_at( demo, on ) ) )
+					continue;
+
+				const vector_t place = place_at( demo, on );
+				const float    away  = apart( body.m_at, place );
+
+				if( away > nearest || ( body.m_grounded && std::fabs( body.m_at.m_z - place.m_z ) > floor_under ) )
+					continue;
+
+				best    = on;
+				nearest = away;
+			}
+
+			return best;
+		}
+
+		// how far the moving part takes its run up in a tick, by the ticks around one that are all on it.
+		float rise_at( const replay_demo_t& demo, const body_item_t& ride, std::int32_t tick ) noexcept {
+			const std::int32_t from = std::max( std::min( tick, ride.m_until - max_step ), ride.m_tick );
+			const std::int32_t to   = std::min( from + max_step, ride.m_until );
+			const float        rose = place_at( demo, to ).m_z - place_at( demo, from ).m_z;
+
+			return rose / static_cast< float >( std::max( to - from, 1 ) );
+		}
+
+		// the nearest place of its ride on a moving part, once ours has taken it as high as the run's was there, and not on
+		// one that has to turn first.
+		std::int32_t nearest_riding( const replay_demo_t& demo, std::int32_t tick, std::int32_t last,
+		                             const loose_body_t& body ) noexcept {
+			const float  within = std::max( std::fabs( body.m_rise ), 1.0f );
+			std::int32_t best{ none };
+			float        nearest{ jump_reach };
+
+			for( const body_item_t* ride = ride_at( demo, tick ); ride && tick <= last; ride = ride_at( demo, ++tick ) ) {
+				const vector_t place = place_at( demo, tick );
+				const float    away  = apart( body.m_at, place );
+				const float    rises = rise_at( demo, *ride, tick );
+				const bool     turns = moves( rises ) && moves( body.m_rise ) && ( rises > 0.0f ) != ( body.m_rise > 0.0f );
+
+				if( turns || away > nearest || std::fabs( body.m_at.m_z - place.m_z ) > within )
+					continue;
+
+				best    = tick;
+				nearest = away;
+			}
+
+			return best;
+		}
+	}
+
+	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const loose_body_t& body,
+	                       const body_world_t& world ) noexcept {
 		last = std::min( last, last_tick( demo ) );
 
-		// the nearest place of the rest of the flight.
-		for( ; tick >= 0 && tick <= last; ++tick ) {
-			if( on_ground_at( demo, tick ) && !rests_at( demo, tick ) )
-				break;
+		// where does it land?
+		std::int32_t lands = tick;
 
-			// on the ground: only where the flight lands.
-			const std::int32_t on = grounded ? tick + 1 : tick;
+		while( lands <= last && !on_ground_at( demo, lands ) )
+			++lands;
 
-			if( grounded && ( on > last || !on_ground_at( demo, on ) ) )
-				continue;
+		// about there will do, but not while a lift only takes it past that.
+		const bool   carried = moves( body.m_rise ) && ride_at( demo, lands );
+		std::int32_t best    = carried ? none : nearest_flying( demo, tick, last, body );
 
-			const vector_t place = place_at( demo, on );
-			const float    away  = apart( at, place );
-
-			if( away > nearest || ( grounded && std::fabs( at.m_z - place.m_z ) > floor_under ) )
-				continue;
-
-			best    = on;
-			nearest = away;
-		}
+		if( best < 0 && body.m_lay )
+			best = nearest_riding( demo, lands, last, body );
 
 		if( best < 0 )
 			return none;
@@ -769,13 +842,13 @@ namespace p2sr::recorded_partner {
 
 		// and the way there?
 		const vector_t    to = place_at( demo, best );
-		const body_move_t move{ best, at, to, 0.0f };
+		const body_move_t move{ best, body.m_at, to, 0.0f };
 		const way_t       way = sweep_body( demo, move, { &world.m_runner_entity, 1 }, world );
 
 		if( way.m_blocked || way.m_solid )
 			return none;
 
-		return in_way( demo, best, at, to, world ) == body_reason_t::none ? best : none;
+		return in_way( demo, best, body.m_at, to, world ) == body_reason_t::none ? best : none;
 	}
 
 	const char* body_reason_name( body_reason_t reason ) noexcept {

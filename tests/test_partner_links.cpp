@@ -484,6 +484,15 @@ namespace p2sr::tests {
 			build_links( late, &io, &runner );
 			const bool ran_out = count( late, link_kind_t::press ) == 0;
 
+			// its own first one still counts at its second, 100 ticks later, and not 600 later.
+			const auto& spans      = demo.m_press_spans;
+			const bool  spans_both = spans.size( ) == 1 && spans[ 0 ].m_first == 500 && spans[ 0 ].m_second == 600 &&
+			                        spans[ 0 ].m_lasts == 480 && spans[ 0 ].m_block == 599;
+
+			late.m_outcomes.insert( late.m_outcomes.begin( ), outcome( 500, outcome_kind_t::use, "race", 10, places[ 0 ] ) );
+			build_links( late, &io, &runner );
+			const bool too_long = late.m_press_spans.empty( );
+
 			// off the ground from 540 on, before the runner's press at 560: the
 			// runner as near its button as it was at 540, not its press.
 			jump.m_outcomes.erase( jump.m_outcomes.begin( ) );
@@ -498,9 +507,10 @@ namespace p2sr::tests {
 			const bool    near  = ahead && ahead->m_made == 560 && ahead->m_block <= 540 && ahead->m_block > 530 &&
 			                  ahead->m_reach > 0.0f && ahead->m_place.m_x == 1500.0f;
 
-			const bool passed = heard && ran_out && near;
+			const bool passed = heard && ran_out && near && spans_both && too_long;
 			if( !passed ) {
-				std::printf( "    press same name: heard %d ran out %d near %d\n", heard, ran_out, near );
+				std::printf( "    press same name: heard %d ran out %d near %d spans %d too long %d\n", heard, ran_out, near,
+				             spans_both, too_long );
 				print_links( "press same name", demo );
 				print_links( "in the air", jump );
 			}

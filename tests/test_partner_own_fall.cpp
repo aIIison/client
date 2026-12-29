@@ -8,6 +8,7 @@
 #include "tests.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <utility>
@@ -985,9 +986,85 @@ namespace p2sr::tests {
 			       loads_at( 1040, sets_off_on + 5, "saved before its fall" );
 		}
 
+		// ---- on a lift --------------------------------------------------------------
+
+		constexpr std::int32_t lands{ 680 };
+		constexpr std::int32_t lift{ 13 };
+
+		// it lands on a lift that rises a unit a tick, and rides it to its run's end.
+		replay_demo_t lift_run( ) {
+			replay_demo_t demo = jump_run( );
+
+			for( demos::demo_moment_t& moment : demo.m_moments )
+				moment.m_position.m_z = static_cast< float >( std::max( moment.m_tick - lands, 0 ) );
+
+			body_item_t ride{ };
+			ride.m_kind  = body_item_kind_t::floor;
+			ride.m_tick  = lands;
+			ride.m_until = 700;
+			ride.m_state = 0;
+			demo.m_items.push_back( ride );
+			demo.m_gate_changes.emplace_back( );
+
+			return demo;
+		}
+
+		// ours is 60 up as it lands there on tick 1080, and it lies on it then. from that tick on it sinks for so many, and
+		// comes up again.
+		struct lift_rig_t : fall_rig_t {
+			std::int32_t m_turns;
+
+			explicit lift_rig_t( std::int32_t sinks ) : fall_rig_t( lift_run( ) ), m_turns( 1080 + sinks ) {
+				m_blocks = false;
+			}
+
+			float height( std::int32_t server_tick ) const {
+				const std::int32_t sinks = std::clamp( server_tick - 1080, 0, m_turns - 1080 );
+				const std::int32_t rises = std::max( server_tick - m_turns, 0 );
+
+				return static_cast< float >( 60 - sinks + ( m_turns > 1080 ? rises : 0 ) );
+			}
+
+			// up to a tick on which it is on its run again, or on its way back; -1 when it only lies there.
+			std::int32_t play_up( std::int32_t first, std::int32_t last ) {
+				for( std::int32_t server_tick = first; server_tick <= last; ++server_tick ) {
+					const float at     = height( server_tick );
+					m_solids           = { { lift, { 0.0f, -100.0f, at - 10.0f }, { 200.0f, 100.0f, at } } };
+					m_loose.m_position = { 85.0f, 0.0f, at };
+					const bool was     = fell( );
+					tick( server_tick );
+
+					if( ( was && !fell( ) ) || phase( ) != way_phase_t::none )
+						return server_tick;
+				}
+
+				return -1;
+			}
+		};
+
+		// it stays on it as it sinks and rises, and goes on once that has it where its run was; not as it passes there on
+		// its way down. on one that stays up it gets up as ever.
+		bool test_lift( ) {
+			lift_rig_t         rig( 100 );
+			const std::int32_t on   = rig.play_up( 1000, 1300 );
+			const std::int32_t at   = rig.m_replay.whole_tick( );
+			const float        high = rig.height( on );
+			rig.play_up( on + 1, on + 30 );
+
+			lift_rig_t         stays( 0 );
+			const std::int32_t up = stays.play_up( 1000, 1300 );
+
+			return expect( on > rig.m_turns, "it doesn't go on once the lift is there again" ) &&
+			       expect( std::fabs( high - static_cast< float >( at - lands ) ) <= 2.0f, "it goes on elsewhere than on the lift" ) &&
+			       expect( rig.m_replay.way_counts( ).m_set_off == 0 && rig.m_fades == 0, "it leaves the lift" ) &&
+			       expect( rig.m_ended, "it doesn't ride to its run's end" ) &&
+			       expect( up > 0 && stays.phase( ) != way_phase_t::none, "it lies on a lift that stays up for good" );
+		}
+
 		// ---- the tests ---------------------------------------------------------------
 
 		constexpr test_t tests[]{
+		    { "partner own fall lift", test_lift },
 		    { "partner own fall lies first", test_lies_first },
 		    { "partner own fall never rests", test_never_rests },
 		    { "partner own fall takes up first", test_takes_up_first },

@@ -101,6 +101,34 @@ namespace p2sr::recorded_partner {
 			return count >= 2 &&
 			       apart( drop.m_path[ count - 2 ].m_position, drop.m_path[ count - 1 ].m_position ) <= lies_still;
 		}
+
+		// it makes a press of its run again: from the group's first one that ran out, as it counts only together with that.
+		redo_t redo_press( const replay_demo_t& demo, std::uint32_t button, std::int32_t pressed, std::int32_t stands_at,
+		                   std::int32_t server_tick ) noexcept {
+			for( const press_span_t& span : demo.m_press_spans ) {
+				if( button == sdk::IN_USE && span.m_second == pressed && ran_out( demo, span, server_tick ) ) {
+					pressed = span.m_first;
+					break;
+				}
+			}
+
+			const std::int32_t act = press_act( demo, button, pressed );
+
+			return { stands_at, act, act - use_lead };
+		}
+	}
+
+	bool ran_out( const replay_demo_t& demo, const press_span_t& span, std::int32_t server_tick ) noexcept {
+		for( const partner_outcome_t& outcome : demo.m_outcomes ) {
+			if( outcome.m_kind != outcome_kind_t::use || outcome.m_tick != span.m_first )
+				continue;
+
+			const std::int32_t since = std::max( outcome.m_landed, outcome.m_delivered );
+
+			return since >= 0 && server_tick - since > span.m_lasts;
+		}
+
+		return false;
 	}
 
 	bool timed_for( const replay_demo_t& demo, const partner_outcome_t& outcome, std::int32_t tick ) noexcept {
@@ -128,8 +156,9 @@ namespace p2sr::recorded_partner {
 
 			const bool stays = came_to_rest( *drop ) && drop->m_to <= whole_tick( ) && !taken_since( m_demo, held, whole_tick( ) );
 
-			return stays && !theirs( held.m_entity ) && !rests_after( held, held ) ? static_cast< std::int32_t >( index )
-			                                                                       : -1;
+			const bool there = theirs( held.m_entity ) || rests_after( held, held );
+
+			return stays && !there && !gone_for_good( held ) ? static_cast< std::int32_t >( index ) : -1;
 		}
 
 		return -1;
@@ -240,6 +269,23 @@ namespace p2sr::recorded_partner {
 		return what.m_item && moves_item( m_demo, *what.m_item, press );
 	}
 
+	// it stands before a press of a group's, and one it made before that has run out (next_stop).
+	bool Replay::ran_out_before( redo_t& redo ) const {
+		if( m_rate > 0.0 || m_blocked_link >= 0 )
+			return false;
+
+		for( const press_span_t& span : m_demo.m_press_spans ) {
+			if( span.m_block != whole_tick( ) || !ran_out( m_demo, span, m_last_tick ) )
+				continue;
+
+			redo = redo_press( m_demo, sdk::IN_USE, span.m_second, whole_tick( ), m_last_tick );
+
+			return true;
+		}
+
+		return false;
+	}
+
 	// the last thing it did that the run still had here and our game hasn't. with none it is the runner's part, and it
 	// waits, as it does for a pair of theirs.
 	bool Replay::undone_work( std::int32_t server_tick, redo_t& redo ) {
@@ -278,8 +324,8 @@ namespace p2sr::recorded_partner {
 				continue;
 
 			const std::uint32_t button = portal ? shot_button( outcome.m_portal ) : sdk::IN_USE;
-			const std::int32_t  act    = press_act( m_demo, button, outcome.m_tick );
-			redo                       = { now, act, act - use_lead };
+			redo                       = redo_press( m_demo, button, outcome.m_tick, now, server_tick );
+
 			return true;
 		}
 
@@ -306,7 +352,7 @@ namespace p2sr::recorded_partner {
 		redo_t     redo{ };
 		const bool lost = lost_work( server_tick, redo );
 
-		if( !lost && !undone_work( server_tick, redo ) )
+		if( !lost && !ran_out_before( redo ) && !undone_work( server_tick, redo ) )
 			return true;
 
 		if( !can_leave( ) )

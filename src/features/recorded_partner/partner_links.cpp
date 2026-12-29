@@ -25,7 +25,7 @@ namespace p2sr::recorded_partner {
 		// defined with their kinds below.
 		void gate_links( const replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t* runner,
 		                 std::vector< link_t >& out );
-		void press_links( const replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& runner,
+		void press_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& runner,
 		                  std::vector< link_t >& out );
 		void object_links( const replay_demo_t& demo, const demos::robot_track_t* runner, std::vector< link_t >& out );
 	}
@@ -36,6 +36,7 @@ namespace p2sr::recorded_partner {
 	                  const demos::robot_track_t* partner ) {
 		std::vector< link_t >& out = demo.m_links;
 		out.clear( );
+		demo.m_press_spans.clear( );
 
 		// the kinds, each as far as its sources are there.
 		if( io )
@@ -479,7 +480,24 @@ namespace p2sr::recorded_partner {
 			out.push_back( link );
 		}
 
-		void press_links( const replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& runner,
+		// its uses of a group's other buttons before a press of one, as far as they still count then.
+		void press_spans( replay_demo_t& demo, const demos::press_group_t& group, const partner_outcome_t& second ) {
+			const std::int32_t block = block_tick( demo, second.m_tick );
+
+			for( const partner_outcome_t& first : demo.m_outcomes ) {
+				if( first.m_kind != outcome_kind_t::use || first.m_entity == second.m_entity || first.m_tick >= block )
+					continue;
+
+				const demos::map_press_t* button = press_of( group, first.m_name, first.m_position );
+				const std::int32_t        lasts  = button ? seconds_ticks( button->m_lasts ) : 0;
+
+				// one from before a death of its isn't pressed again.
+				if( second.m_tick - first.m_tick < lasts && first_floor( demo, block ) <= first.m_tick )
+					demo.m_press_spans.push_back( { first.m_tick, second.m_tick, lasts, block } );
+			}
+		}
+
+		void press_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t& runner,
 		                  std::vector< link_t >& out ) {
 			// the map's press groups.
 			for( const demos::press_group_t& group : demos::press_groups( io ) ) {
@@ -489,8 +507,11 @@ namespace p2sr::recorded_partner {
 
 					const demos::map_press_t* ours = press_of( group, outcome.m_name, outcome.m_position );
 
-					if( ours )
-						press_link( demo, runner, outcome, group, *ours, out );
+					if( !ours )
+						continue;
+
+					press_link( demo, runner, outcome, group, *ours, out );
+					press_spans( demo, group, outcome );
 				}
 			}
 

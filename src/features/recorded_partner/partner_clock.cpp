@@ -363,6 +363,18 @@ namespace p2sr::recorded_partner {
 			held = index;
 		}
 
+		// or a button of its own that ran out, before the next one of its group: it is pressed again first.
+		for( const press_span_t& span : m_demo.m_press_spans ) {
+			const double block = static_cast< double >( span.m_block );
+
+			if( !recovers( ) || block < track - same_tick || block >= stop || !ran_out( m_demo, span, m_last_tick ) )
+				continue;
+
+			stop = block;
+			link = no_link;
+			held = no_link;
+		}
+
 		into = stop - static_cast< double >( m_demo.m_run_start );
 
 		return stop < no_stop;
@@ -454,6 +466,9 @@ namespace p2sr::recorded_partner {
 	                           const body_world_t& world ) {
 		const double       start = static_cast< double >( m_demo.m_run_start );
 		const std::int32_t at    = whole_tick( );
+		loose_body_t&      body  = m_recovery.m_fall.m_body;
+
+		body = moved_on( body, player );
 
 		// never further on than it would be by now.
 		const double       most = std::min( track( ) + m_stood, start + stop );
@@ -473,7 +488,7 @@ namespace p2sr::recorded_partner {
 			from = at;
 
 		// where can it go on?
-		const std::int32_t up = takes_up( m_demo, from, last, player.m_position, player.m_grounded, world );
+		const std::int32_t up = takes_up( m_demo, from, last, body, world );
 
 		if( up < 0 )
 			return;

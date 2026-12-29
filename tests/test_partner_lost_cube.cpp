@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -317,8 +318,8 @@ namespace p2sr::tests {
 			return io;
 		}
 
-		// how often it goes back for a cube of a name that is gone.
-		std::int32_t back_for( const char* name ) {
+		// the run in that map, its cube of a name. the map's own have none in some of the records' demos (Lasers).
+		replay_demo_t named_run( const char* name ) {
 			replay_demo_t demo = cube_run( );
 
 			for( partner_held_t& held : demo.m_held )
@@ -326,19 +327,50 @@ namespace p2sr::tests {
 
 			recorded_partner::find_only_ones( one_dropper( ), demo.m_held );
 
-			cube_rig_t rig( std::move( demo ) );
-			rig.play_to( 680 );
-			rig.dissolve( cube );
-			rig.play( 200 );
-
-			return rig.tries( );
+			return demo;
 		}
 
-		// what the map has only once doesn't come again: it goes on without it.
+		// what the map has only once doesn't come again: it goes on without it. it goes back for a dropper's, and waits.
 		bool test_only_one( ) {
-			return expect_number( back_for( "Dropper_box" ), 1, "for a dropper's it went back" ) &&
-			       expect_number( back_for( "" ), 1, "for one without a name it went back" ) &&
-			       expect_number( back_for( "painted_cube" ), 0, "for the map's only one it went back" );
+			bool passed = true;
+
+			for( const char* name : { "", "painted_cube", "Dropper_box" } ) {
+				const bool only = std::strcmp( name, "Dropper_box" ) != 0;
+				cube_rig_t rig( named_run( name ) );
+				rig.play_to( 680 );
+				rig.dissolve( cube );
+				rig.play( 3000 );
+
+				passed = expect_number( rig.tries( ), only ? 0 : 1, "for one that is gone it went back" ) &&
+				         expect( ( rig.m_ends == 1 ) == only, "it waits for the only one, or not for a dropper's" ) && passed;
+			}
+
+			return passed;
+		}
+
+		// nor does it wait for the only one when it goes back for something else, or when that was gone before it came.
+		bool test_gone_for_good( ) {
+			bool passed = true;
+
+			for( const char* name : { "", "painted_cube" } ) {
+				cube_rig_t back( named_run( name ) );
+				back.play_to( 680 );
+				back.dissolve( cube );
+				back.play( 5 );
+				const bool goes = back.m_replay.go_back( 620 );
+				back.play( 1500 );
+
+				replay_demo_t demo       = named_run( name );
+				demo.m_held[ 0 ].m_moved = 610;
+				cube_rig_t before( demo );
+				before.dissolve( cube );
+				before.play( 1000 );
+
+				passed = expect( goes && back.m_ends == 1, "it waits for the only one a second time" ) &&
+				         expect( before.m_ends == 1, "it waits for the only one, gone before it came" ) && passed;
+			}
+
+			return passed;
 		}
 
 		// off, nothing of this happens.
@@ -1094,6 +1126,64 @@ namespace p2sr::tests {
 			       expect( rig.m_ends == 1, "it doesn't finish once its way is free" );
 		}
 
+		// a group's two buttons: it uses the one at 720 and the other at 800, which has to be within 300 ticks.
+		constexpr std::int32_t second{ 800 };
+
+		// it waits before the second one for so long: how often it goes back, where to, and how often it used the first.
+		struct group_t {
+			std::int32_t m_tries;
+			std::int32_t m_target;
+			std::int32_t m_uses;
+			bool         m_ends;
+		};
+
+		group_t waits_between( std::int32_t ticks, bool recovers ) {
+			replay_demo_t demo = work_run( -1, pressed + 10 );
+			press_use( demo, second - 2 );
+			demo.m_outcomes.push_back( outcome( second, outcome_kind_t::use, "", button + 1 ) );
+			demo.m_press_spans = { { pressed, second, 300, second - 1 } };
+
+			cube_rig_t rig( demo );
+			rig.m_entities[ button ].m_class     = "prop_button";
+			rig.m_entities[ button + 1 ].m_class = "prop_button";
+			rig.m_replay.set_recovers( recovers );
+			rig.m_replay.hold( second - 1, ticks );
+
+			group_t got{ 0, -1, 0, false };
+
+			for( std::int32_t count = 0; count < 2000; ++count ) {
+				const bool held = ( rig.m_buttons & sdk::IN_USE ) != 0;
+				rig.tick( );
+
+				const std::int32_t at   = rig.m_replay.whole_tick( );
+				const bool         uses = !held && ( rig.m_buttons & sdk::IN_USE ) != 0;
+				got.m_uses += uses && at > pressed - 10 && at < pressed + 10 ? 1 : 0;
+
+				if( rig.m_replay.way_back( ).m_target >= 0 )
+					got.m_target = rig.m_replay.way_back( ).m_target;
+			}
+
+			got.m_tries = rig.tries( );
+			got.m_ends  = rig.m_ends == 1;
+
+			return got;
+		}
+
+		// its first button ran out while it waited before the second one, for the player: it uses that again first.
+		bool test_ran_out( ) {
+			const group_t soon = waits_between( 200, true );
+			const group_t late = waits_between( 400, true );
+			const group_t off  = waits_between( 400, false );
+
+			return expect_number( soon.m_tries, 0, "for a button that still counts" ) &&
+			       expect_number( soon.m_uses, 1, "and uses it" ) &&
+			       expect_number( late.m_tries, 1, "for a button that ran out" ) &&
+			       expect_number( late.m_target, pressed - 2 - 12, "for that it goes to" ) &&
+			       expect_number( late.m_uses, 2, "and uses it" ) &&
+			       expect( soon.m_ends && late.m_ends && off.m_ends, "it doesn't finish with its two buttons" ) &&
+			       expect_number( off.m_tries, 0, "one that may not go back" );
+		}
+
 		// at rest, its door opens: it tries at once.
 		bool test_rest_ends( ) {
 			work_rig_t   rig( work_run( ) );
@@ -1122,13 +1212,13 @@ namespace p2sr::tests {
 			       expect_number( rig.tries( ), 1, "once its door is open" );
 		}
 
-		// the cube it had put down is knocked off, taken by the runner, or gone.
+		// the cube it had put down is knocked off, taken by the runner, or gone: a dropper's, and the map's only one.
 		bool test_undone_cube( ) {
-			std::int32_t   tries[ 4 ]{ };
+			std::int32_t   tries[ 5 ]{ };
 			const vector_t away{ 500.0f, 700.0f, 0.0f };
 
-			for( std::int32_t kind = 0; kind < 4; ++kind ) {
-				work_rig_t rig( cube_run( ) );
+			for( std::int32_t kind = 0; kind < 5; ++kind ) {
+				work_rig_t rig( named_run( kind == 4 ? "" : "Dropper_box" ) );
 				rig.play( stuck - 600 + 20 );
 
 				if( kind == 1 )
@@ -1137,7 +1227,7 @@ namespace p2sr::tests {
 				if( kind == 2 )
 					rig.runner_takes( cube );
 
-				if( kind == 3 )
+				if( kind >= 3 )
 					rig.dissolve( cube );
 
 				rig.play( cue_after + 20 );
@@ -1157,7 +1247,8 @@ namespace p2sr::tests {
 			return expect_number( tries[ 0 ], 0, "for a cube where it left it" ) &&
 			       expect_number( tries[ 1 ], 1, "for a cube that was knocked off" ) &&
 			       expect_number( tries[ 2 ], 0, "for a cube the runner has" ) &&
-			       expect_number( tries[ 3 ], 1, "for a cube that is gone" );
+			       expect_number( tries[ 3 ], 1, "for a cube that is gone" ) &&
+			       expect_number( tries[ 4 ], 0, "for the map's only one that is gone" );
 		}
 
 		// ---- savestates --------------------------------------------------------------------
@@ -1235,6 +1326,7 @@ namespace p2sr::tests {
 		    { "partner lost cube when", test_lost_when },
 		    { "partner lost cube off", test_off },
 		    { "partner lost cube only one", test_only_one },
+		    { "partner lost cube gone for good", test_gone_for_good },
 		    { "partner lost cube again", test_lost_again },
 		    { "partner lost cube first carry", test_first_carry },
 		    { "partner lost cube after respawn", test_after_respawn },
@@ -1261,6 +1353,7 @@ namespace p2sr::tests {
 		    { "partner undone work missing floor", test_missing_floor },
 		    { "partner undone work waits before button", test_waits_before_button },
 		    { "partner undone work rest ends", test_rest_ends },
+		    { "partner undone work ran out", test_ran_out },
 		};
 	}
 

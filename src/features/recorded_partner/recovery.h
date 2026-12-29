@@ -10,6 +10,7 @@
 // earlier tick while our game goes on, and what is so there already isn't done a second time.
 namespace p2sr::recorded_partner {
 	struct partner_held_t;
+	struct press_span_t;
 
 	// for how many of the run's ticks it keeps which buttons it left out: a batch's older commands are asked for after
 	// its newest.
@@ -59,6 +60,7 @@ namespace p2sr::recorded_partner {
 		bool          m_looked{ };          // at what was missing then
 		body_reason_t m_missing{ };
 		bool          m_waits{ };  // for what a late runner is still to bring
+		loose_body_t  m_body;      // where it is
 	};
 
 	// its tries at getting past one place of its run: the tick it fell at there.
@@ -87,6 +89,9 @@ namespace p2sr::recorded_partner {
 
 	// a button that comes up by itself, pressed by its outcome, moved what its run needs next after a tick.
 	bool timed_for( const replay_demo_t& demo, const partner_outcome_t& outcome, std::int32_t tick ) noexcept;
+
+	// the first of a group's two presses counts no more in our game at a server tick.
+	bool ran_out( const replay_demo_t& demo, const press_span_t& span, std::int32_t server_tick ) noexcept;
 
 	// a carry that is done again, from before what comes first of it.
 	redo_t redo_carry( const partner_held_t& held ) noexcept;

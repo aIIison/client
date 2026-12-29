@@ -110,8 +110,8 @@ namespace p2sr::recorded_partner {
 			const bool again = std::any_of( io.m_entities.begin( ), io.m_entities.end( ),
 			                                [ & ]( const demos::map_io_entity_t& entity ) { return makes( entity, one.m_name ); } );
 
-			// one made during the run may have no name in the demo.
-			one.m_only = one.m_name[ 0 ] && !again;
+			// a template makes things by their names: one without is the map's own.
+			one.m_only = !one.m_name[ 0 ] || !again;
 		}
 	}
 
@@ -358,7 +358,7 @@ namespace p2sr::recorded_partner {
 				continue;
 
 			if( !redoing( held.m_from ) ) {
-				if( !lies_there( held ) )
+				if( !lies_there( held ) && !gone_for_good( held ) )
 					return true;
 
 				// what lies in its place comes first.
@@ -377,13 +377,22 @@ namespace p2sr::recorded_partner {
 
 			const std::int32_t next = next_object( held );
 
-			if( next < 0 )
+			if( next >= 0 )
+				held.m_ours = next;
+			else if( !gone_for_good( held ) )
 				return true;
-
-			held.m_ours = next;
 		}
 
 		return false;
+	}
+
+	// the map had only this one, which has the same index in every game, and ours is no more: nothing brings it.
+	bool Replay::gone_for_good( const partner_held_t& held ) const {
+		server_entity_t found{ };
+		const bool      there = read_entity( m_sources, held.m_entity, found ) && carriable( found.m_class ) &&
+		                   equal_without_case( found.m_name ? found.m_name : "", held.m_name );
+
+		return held.m_only && !there;
 	}
 
 	// the first time: what lay there in the run does in our game, and the runner doesn't still have it. one that was still
