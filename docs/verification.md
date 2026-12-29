@@ -382,7 +382,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
 | `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | required in the first demo of a fullgame run started from a save, optional in later demos of that run (#1344, #1972) |
-| `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `game file`, `mod`, `timing` or `script`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
+| `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `game file`, `mod`, `timing`, `script`, `entity input` or `gameplay`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
 | `0x2E` content mods | u8 count (0: none), then each loaded content mod: its id, u8 approved, the 32-byte BLAKE3 hash of its files (zeros: unreadable) | at the start; they load only with the game (#1758) |
 | `0x2F` content mods, continued | u8 count, then content mods: more of the list just before | when the list needs more than one message |
 | `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
@@ -406,6 +406,12 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x55` files | `complete`, `incomplete` or `unfinished`, u32 files with a checksum, u32 without, u32 folders not listed, u32 VPKs with a whole list, u32 without | after the files |
 | `0x56` script | machine (`<owner> <n>`), u32 which of its texts, `loading` or `in the level`, name, u32 bytes, 32-byte BLAKE3 (zeros: none), why it has none | for each text the game gave a script machine to compile, after a `0x34` with its moment |
 | `0x57` scripts | `observed` or `not observed`, why not | at the start |
+| `0x60` gameplay | `<single player\|the host\|a guest>`, then for the entity inputs, the portals and crouch fly each `seen` or `not seen (<why>)` | at the first frame in a level; when it changes (#2200, as all below) |
+| `0x61` entity inputs | map, u32 tick; u8 count, then texts (u8 length, bytes); u8 count, then each input: u16 ticks after that tick, a u8 each for the text of its target, class, input and parameter, u8 flags | together: once a second, when 255 are there or the message is full, and before any other message |
+| `0x62` portal | `at tick <n>: <blue\|orange> portal of <who>, <there already\|placed by a shot\|opened without a shot\|moved without a shot\|gone> at <x> <y> <z>; pair <n>, entity <n>` | each portal that is open at the start, and each change |
+| `0x63` crouch fly | `at tick <n>: <slot 0\|slot 1>, <active already\|not active\|acquired\|lost\|unknown>` | each player at the start, and each change |
+| `0x64` challenge finish | `at tick <n>: by <slot 0\|slot 1\|an unknown player>; <how the client knows>` | when a challenge mode run ends finished, before the timer's `finish` |
+| `0x65` entity serial | `after tick <n>: slot <n> has serial <n>, as asked for` | when a serial of Set slot serial takes effect |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
@@ -620,6 +626,36 @@ that goes back to what it was shows in the order.
   what a script does with the texts it was given.
 - *`scripts: NOT OBSERVED`* means the client couldn't reach the compiler ([re/vscript.md](re/vscript.md)).
   The rest of the demo is as good as any.
+
+*Gameplay* (#2200). What happened in the level, by the server on the player's own computer, whether or
+not a trigger set, a rule or a timer runs. `<who>` is the player in the server's slot 0 (alone the only one,
+in coop the host), the one in slot 1, or no player.
+
+- *Entity inputs* (`0x61`) are what the game sent to an entity, before the entity acted: that one is there
+  doesn't say that it worked. An input is set off by the entity that started its chain of outputs: a player,
+  another entity (a cube on a button) or the level itself. A text of 255 bytes is the start of a longer one
+  (`[cut here]`). In the flags, the low four bits are the parameter's kind (0 none, 1 text, 2 a value without
+  a text, 3 left out) and the high four who set it off (0 unknown, 1 the level, 2 another entity, 3 slot 0,
+  4 slot 1). What `point_clientcommand`, `point_servercommand` and `point_broadcastclientcommand` get is a
+  console command, so it is left out. In Finale 4 the shot at the moon is `@glados` getting `RunScriptCode` with
+  `BBPortalPlaced()`, right before the timer's `finish`.
+- *The inputs of a level's load* are in the demo from the moment the file takes data on, which is after the
+  map's first ones.
+- *Portals* (`0x62`) are looked at once a tick, after it. A shot that opens none leaves nothing. `gone` has the
+  last place of one that fizzled or that the map closed. `blue` is a pair's first portal and
+  `orange` its second, whatever colours a coop player has. One that moves with its surface is told every 15
+  ticks at most, and where it comes to rest; a jump by a map's or a script's input looks the same
+  (`moved without a shot`), and so does the input (`0x61`). Coordinates have every digit of the game's own numbers.
+- *Crouch fly* (`0x63`): `active already` and `not active` say how it was as the file started or the player came
+  in; `acquired` and `lost` are changes the client saw. `unknown`: there is no player, or it can't be read.
+- *Who finished* (`0x64`) is the player whose touch of the end flags ended the run, so the last one in coop.
+  `the client saw the end flags` is the surest. `the game's result message` and `the partner's client said so`
+  don't name a player. `worked out from the level's exit` is for the chambers without flags. A guest can have two:
+  what the partner's client said, then the flags as it saw them.
+- *Entity serials* (`0x65`) are those a player asked for in practice mode. What the protection against
+  EHM changes isn't one, and a request that waits or was called off has no message.
+- *A guest* doesn't see the server: its demo says `not seen` for the first three, and still has the finish. The
+  host's demo has it all. No `0x60` at all means an older client: `gameplay: not recorded`.
 
 *Next to SourceAutoRecord*, which writes a CRC-32 of the same files: a demo also names what it couldn't
 read, what is mounted and in which order, the entries of a VPK that isn't the game's, and the scripts'

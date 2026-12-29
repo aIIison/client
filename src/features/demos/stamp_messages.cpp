@@ -2,6 +2,7 @@
 
 #include "bytes.h"
 #include "game_stamps.h"
+#include "gameplay_messages.h"
 #include "text.h"
 #include "timing_messages.h"
 
@@ -497,7 +498,8 @@ namespace p2sr::demos::stamp {
 			return run_save_entry( reader, entry );
 
 		default:
-			return timing_entry( type, reader, entry ) || game_entry( type, reader, entry );
+			return timing_entry( type, reader, entry ) || game_entry( type, reader, entry ) ||
+			       gameplay_entry( type, reader, entry );
 		}
 	}
 }

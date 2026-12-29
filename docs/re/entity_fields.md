@@ -41,6 +41,7 @@ disassembly; nothing reads them.
 | `CProp_Portal` | `m_vDelayedPosition` | vector (3) | `0x530` | `0x548` |
 | `CProp_Portal` | `m_bActivated` | boolean (6) | `0x2b0c` | `0x2b24` |
 | `CProp_Portal` | `m_iLinkageGroupID` | character (8) | `0x2b44` | `0x2b5c` |
+| `CProp_Portal` | `m_hFiredByPlayer` ([portal_placement.md](portal_placement.md)) | handle (13) | `0x2b4c` | read by name |
 | `CWeaponPortalgun` | `m_iPortalLinkageGroupID` | character (8) | `0x604` | `0x61c` |
 | `CPropFloorButton` | `m_hButtonTrigger` | handle (13) | `0x6dc` | not read yet |
 | `CBaseTrigger` | `m_hTouchingEntities` (a `CUtlVector` of handles) | custom (11) | `0x470` | not read yet |

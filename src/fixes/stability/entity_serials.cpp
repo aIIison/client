@@ -115,6 +115,9 @@ namespace p2sr {
 			break;
 		}
 
+		if( custom && m_applied )
+			m_applied( m_applied_context, slot, custom_serial );
+
 		// set the slot's serial, when it has to change.
 		auto&              serial = list.m_EntPtrArray[ slot ].m_SerialNumber;
 		const std::int32_t before = serial;

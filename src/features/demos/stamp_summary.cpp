@@ -2,6 +2,7 @@
 
 #include "display_format.h"
 #include "game_stamps.h"
+#include "gameplay_messages.h"
 #include "ticks.h"
 #include "text.h"
 
@@ -410,6 +411,10 @@ namespace p2sr::demos {
 				print_list( when, entry, "clamped frame", "; ", print, context );
 				break;
 
+			case stamp::message_entity_inputs:
+				print_list( when, entry, "input", "\n", print, context );
+				break;
+
 			default: {
 				const std::string text = entry.m_name + ( entry.m_value.empty( ) ? "" : " " + entry.m_value );
 
@@ -483,6 +488,7 @@ namespace p2sr::demos {
 		print_line( print, context, "event history: %s%s", history_text( report ), "" );
 		print_line( print, context, "game files: %s%s", stamp::files_text( report ).c_str( ), "" );
 		print_line( print, context, "scripts: %s%s", stamp::scripts_text( report ).c_str( ), "" );
+		print_line( print, context, "gameplay: %s%s", stamp::gameplay_text( report ).c_str( ), "" );
 
 		// what was loaded.
 		print_libraries( report, print, context );

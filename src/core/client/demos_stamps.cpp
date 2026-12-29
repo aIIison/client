@@ -13,6 +13,7 @@
 #include "os.h"
 #include "run_part.h"
 #include "settings_part.h"
+#include "stability/entity_serials.h"
 #include "text.h"
 #include "version.h"
 
@@ -103,12 +104,34 @@ namespace p2sr {
 		scripts.m_input   = member_callback< &demos::DemoStamps::script_input >;
 		scripts.m_context = &m_demo_stamps;
 
-		if( installed )
-			m_client->game( ).m_engine.script_compiler( ).listen( scripts );
+		if( !installed )
+			return;
+
+		m_client->game( ).m_engine.script_compiler( ).listen( scripts );
+		listen_to_gameplay( );
+	}
+
+	// what happens in the level.
+	void DemosPart::listen_to_gameplay( ) {
+		GameplayWatch::listener_t listener{ };
+		listener.m_listens    = member_callback< &demos::DemoStamps::recording >;
+		listener.m_input      = member_callback< &demos::DemoStamps::entity_input >;
+		listener.m_portal     = member_callback< &demos::DemoStamps::portal_seen >;
+		listener.m_crouch_fly = member_callback< &demos::DemoStamps::crouch_fly_seen >;
+		listener.m_finish     = member_callback< &demos::DemoStamps::challenge_finished >;
+		listener.m_context    = &m_demo_stamps;
+
+		GamePart& game = m_client->game( );
+		game.m_engine.gameplay( ).listen( listener );
+		m_client->get< PreventEhm >( ).serials( ).set_applied_listener( member_callback< &demos::DemoStamps::serial_applied >, &m_demo_stamps );
 	}
 
 	void DemosPart::remove_stamps( ) {
-		m_client->game( ).m_engine.script_compiler( ).listen( { } );
+		GamePart& game = m_client->game( );
+		game.m_engine.script_compiler( ).listen( { } );
+		game.m_engine.gameplay( ).listen( { } );
+		m_client->get< PreventEhm >( ).serials( ).set_applied_listener( nullptr, nullptr );
+
 		m_demo_stamps.remove( );
 	}
 
@@ -153,6 +176,10 @@ namespace p2sr {
 
 		// how long each frame is, and what a pause is to the fullgame timer.
 		sources.m_frame = demos_callback< &DemosPart::stamp_frame >;
+
+		// what happens in the level.
+		sources.m_sight      = demos_callback< &DemosPart::stamp_sight >;
+		sources.m_look_again = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::gameplay, &GameplayWatch::look_again >;
 
 		// the settings.
 		sources.m_places   = demos_callback< &DemosPart::stamp_places >;
@@ -280,6 +307,30 @@ namespace p2sr {
 		frame.m_pause_counts = { engine.idle_ticks( ), timer.wakeup_paused_ticks( ) };
 		frame.m_pauses_count = timer.counts_pauses( );
 		frame.m_pause_cause  = m_client->game_state( ).m_paused ? m_client->menus( ).pause_cause( ) : nullptr;
+	}
+
+	// -- the level --
+
+	// what the server says, a guest's client doesn't hear.
+	void DemosPart::stamp_sight( gameplay_sight_t& sight ) {
+		constexpr const char* guest_reason{ "a guest doesn't see the server" };
+		constexpr const char* hook_reason{ "the client didn't find it in this version of the game" };
+
+		const Events& events = m_client->events( );
+		sight.m_role         = m_client->game_state( ).m_coop_role;
+
+		if( sight.m_role == coop_role_t::guest ) {
+			sight.m_inputs     = guest_reason;
+			sight.m_portals    = guest_reason;
+			sight.m_crouch_fly = guest_reason;
+			return;
+		}
+
+		sight.m_inputs     = events.available( event_t::entity_input ) ? nullptr : hook_reason;
+		sight.m_crouch_fly = events.available( event_t::crouch_fly ) ? nullptr : hook_reason;
+		sight.m_portals    = events.available( event_t::portal_placed )
+		                         ? m_client->game( ).m_engine.gameplay( ).portals_problem( )
+		                         : hook_reason;
 	}
 
 	// -- the settings --

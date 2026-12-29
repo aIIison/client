@@ -23,6 +23,8 @@ namespace p2sr::demos {
 		mods,
 		timing,  // the game's speed, its frames and its pauses
 		scripts,
+		entity_inputs,
+		gameplay,  // portals, crouch fly, finishes and entity serials
 		count
 	};
 

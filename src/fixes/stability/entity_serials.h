@@ -70,9 +70,19 @@ namespace p2sr {
 			return m_customized;
 		}
 
+		// told of each serial that was asked for, as its slot gets it.
+		using applied_fn_t = void ( * )( void* context, std::int32_t slot, std::int32_t serial );
+		void set_applied_listener( applied_fn_t listener, void* context ) noexcept {
+			m_applied         = listener;
+			m_applied_context = context;
+		}
+
 		// asks for the slot's serial after its next removal, in place of an earlier request for it. false
 		// when custom_ehm is off or max_requests wait already.
 		bool request( std::int32_t slot, std::int32_t serial ) noexcept;
+
+		// sets the slot's serial, before the game's removal adds one.
+		void removing( sdk::CBaseEntityList& list, std::int32_t slot ) noexcept;
 
 	private:
 		struct request_t {
@@ -85,15 +95,14 @@ namespace p2sr {
 		static EntitySerials*                                                                        m_instance;
 		static inline Hook< void( sdk::CGlobalEntityList*, sdk::IHandleEntity*, sdk::CBaseHandle ) > m_OnRemoveEntity;
 
-		// sets the slot's serial, before the game's removal adds one.
-		void removing( sdk::CBaseEntityList& list, std::int32_t slot ) noexcept;
-
 		std::atomic_bool                      m_prevent{ };
 		std::atomic_bool                      m_custom{ };
 		std::array< request_t, max_requests > m_requests{ };
 		std::size_t                           m_request_count{ };
 		std::uint32_t                         m_prevented{ };
 		std::uint32_t                         m_customized{ };
+		applied_fn_t                          m_applied{ };
+		void*                                 m_applied_context{ };
 	};
 
 	// prevent_ehm: the serials skip 16384, so EHM can't happen. it owns what both rows use.

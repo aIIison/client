@@ -335,10 +335,11 @@ namespace p2sr::sdk {
 		};
 
 		struct fields_t {
-			entity_field_t< std::uint8_t > m_iLinkageGroupID;
-			entity_field_t< std::uint8_t > m_bIsPortal2;
-			entity_field_t< std::uint8_t > m_bActivated;
-			entity_field_t< vector_t >     m_vDelayedPosition;
+			entity_field_t< std::uint8_t >  m_iLinkageGroupID;
+			entity_field_t< std::uint8_t >  m_bIsPortal2;
+			entity_field_t< std::uint8_t >  m_bActivated;
+			entity_field_t< vector_t >      m_vDelayedPosition;
+			entity_field_t< std::uint32_t > m_hFiredByPlayer;
 
 			bool pair_known( ) const noexcept {
 				return m_iLinkageGroupID.known( ) && m_bIsPortal2.known( ) && m_bActivated.known( );
@@ -376,6 +377,11 @@ namespace p2sr::sdk {
 		// where the placement put the portal.
 		const vector_t& m_vDelayedPosition( ) const noexcept {
 			return m_fields.m_vDelayedPosition.of( this );
+		}
+
+		// the handle of the player whose shot it is.
+		std::uint32_t m_hFiredByPlayer( ) const noexcept {
+			return m_fields.m_hFiredByPlayer.of( this );
 		}
 
 	private:

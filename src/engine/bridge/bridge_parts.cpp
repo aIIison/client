@@ -71,6 +71,10 @@ namespace p2sr {
 		return m_script_compiler;
 	}
 
+	GameplayWatch& EngineBridge::gameplay( ) noexcept {
+		return m_gameplay;
+	}
+
 	GameConfig& EngineBridge::game_config( ) noexcept {
 		return m_game_config;
 	}

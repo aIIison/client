@@ -4,6 +4,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_files.h"
+#include "gameplay_messages.h"
 #include "held_stamps.h"
 #include "job_queue.h"
 #include "plugin_data_host.h"
@@ -191,6 +192,12 @@ namespace p2sr::demos {
 		// which fullgame run it is. null: the demos don't say.
 		void ( *m_run )( void* context, stamp_run_t& run ){ };
 
+		// what the client sees of the level, asked once a frame. null: the demos don't say.
+		void ( *m_sight )( void* context, gameplay_sight_t& sight ){ };
+
+		// a file begins, or goes on elsewhere: whoever tells of the level tells once more what is there. null: nobody does.
+		void ( *m_look_again )( void* context ){ };
+
 		// a demo that closed lacks some of this data or its signature. once per recording. null: nobody is told.
 		void ( *m_incomplete )( void* context ){ };
 	};
@@ -226,6 +233,14 @@ namespace p2sr::demos {
 		void script_machine_made( const void* machine, const char* owner );
 		void script_machine_gone( const void* machine );
 		void script_input( const void* machine, const char* name, const char* text );
+
+		// demo_stamps_gameplay.cpp: what happens in the level (GameplayWatch), and a slot of its entities got the serial that
+		// the player asked for.
+		void entity_input( const seen_input_t& input );
+		void portal_seen( const seen_portal_t& portal );
+		void crouch_fly_seen( const seen_crouch_fly_t& crouch_fly );
+		void challenge_finished( const cm_finish_t& finish, std::int32_t tick );
+		void serial_applied( std::int32_t slot, std::int32_t serial );
 
 		// the content mods' HUD elements may show elsewhere, or not any more: a recording writes them again when they
 		// do. called on the HUD's changes, never per frame.
@@ -360,6 +375,12 @@ namespace p2sr::demos {
 		void describe_pause( const game_state_t& state, const stamp_frame_t& frame );
 		void write_pause( bool goes_on );
 
+		// demo_stamps_gameplay.cpp: what happens in the level.
+		void start_gameplay( );
+		void follow_gameplay( );
+		void write_inputs( );
+		void partner_finished( const timer_finish_event_t& event );
+
 		// demo_stamps_record.cpp: the loaded-plugin record.
 		// the libraries it lists now, each hashed; each also joins m_seen. one that can't be read has a zero hash,
 		// and its reason in m_missing.
@@ -439,6 +460,13 @@ namespace p2sr::demos {
 		std::size_t                                              m_clamped_count{ };
 		double                                                   m_clamped_time{ };    // since the first of them
 		bool                                                     m_clamped_paused{ };  // they are a pause's
+
+		// the entity inputs that go in together, what the client sees of the level, and whether it told of the challenge mode
+		// finish that ends the run now.
+		stamp::InputGroup m_inputs;
+		gameplay_sight_t  m_sight{ };
+		bool              m_sight_written{ };
+		bool              m_finish_told{ };
 
 		// a run per timer: a fullgame run goes on through the loads, and through a chamber's attempt in between.
 		run_t        m_fullgame{ };

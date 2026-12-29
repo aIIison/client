@@ -64,6 +64,10 @@ namespace p2sr {
 		m_rush.wait_for_run( { m_start_hold.held( ), m_run_start.waits( ), rushes } );
 		sample_players( tick );
 
+		// a placement is only told from any other opening by its count.
+		if( hooked( event_t::portal_placed ) )
+			m_gameplay.look_at_portals( *m_server_globals );
+
 		if( !m_start_hold.held( ) )
 			sample_timer( tick );
 
@@ -100,7 +104,10 @@ namespace p2sr {
 				player                   = player_state_t{ };
 				m_alive[ number ]        = false;
 				m_buttons_seen[ number ] = 0;
-				m_crouch_fly[ number ]   = CrouchFlyTracker{ };
+
+				if( number < m_server_globals->maxClients )
+					m_gameplay.sample_crouch_fly( number, nullptr, tick );
+
 				continue;
 			}
 
@@ -131,20 +138,16 @@ namespace p2sr {
 
 			m_alive[ number ] = alive;
 
-			sample_crouch_fly( number, entity, tick );
+			const bool readable = hooked( event_t::crouch_fly );
+			if( m_gameplay.sample_crouch_fly( number, readable ? &entity->m_hTractorBeam( ) : nullptr, tick ) )
+				m_events->dispatch( crouch_fly_event_t{ number, tick } );
 		}
 	}
 
-	void EngineBridge::sample_crouch_fly( std::int32_t number, sdk::CBasePlayer* player, std::int32_t tick ) {
-		if( !hooked( event_t::crouch_fly ) )
-			return;
+	void EngineBridge::apply_cm_timer( const cm_timer_change_t& change, const cm_finish_t& finish ) {
+		if( change.m_stopped && change.m_finished )
+			m_gameplay.finished( finish, change.m_stop_tick );
 
-		const sdk::tractor_beam_t& beam = player->m_hTractorBeam( );
-		if( m_crouch_fly[ number ].sample( beam.m_count, beam.m_handle ) )
-			m_events->dispatch( crouch_fly_event_t{ number, tick } );
-	}
-
-	void EngineBridge::apply_cm_timer( const cm_timer_change_t& change ) {
 		if( change.m_stopped )
 			m_events->dispatch( cm_timer_stop_event_t{ change.m_stop_tick, change.m_ticks, change.m_finished } );
 
@@ -183,26 +186,42 @@ namespace p2sr {
 		if( named && std::strcmp( map, bridge->m_challenge_map ) == 0 )
 			write_switch( bridge->m_commands.find_variable( "sv_bonus_challenge" ), bridge->m_challenge_at_init );
 
+		// the portals are others from here on.
+		if( bridge )
+			bridge->m_gameplay.look_again( );
+
 		return m_LevelInit.original( server, map, entities, old_level, landmark, load_game, background );
 	}
 
 	bool EngineBridge::AcceptInput( sdk::CBaseEntity* entity, const char* input, sdk::CBaseEntity* activator,
 	                                sdk::CBaseEntity* caller, sdk::variant_t value, int output ) {
-		report_input( entity, input, value );
+		report_input( entity, input, value, activator );
 		finish_at_exit( entity, input );
 
 		return m_AcceptInput.original( entity, input, activator, caller, value, output );
 	}
 
-	void EngineBridge::report_input( sdk::CBaseEntity* entity, const char* input, const sdk::variant_t& value ) {
+	void EngineBridge::report_input( sdk::CBaseEntity* entity, const char* input, const sdk::variant_t& value,
+	                                 const sdk::CBaseEntity* activator ) {
 		// the input is reported before it runs, as the entity may remove itself.
 		// nothing is formatted while no one listens.
 		EngineBridge* bridge = active( );
-		if( !bridge || !bridge->m_events->listener_count( event_t::entity_input ) )
+		if( !bridge )
+			return;
+
+		const bool watched  = bridge->m_server_globals && bridge->m_gameplay.listened( );
+		const bool listened = bridge->m_events->listener_count( event_t::entity_input ) != 0;
+		if( !watched && !listened )
 			return;
 
 		entity->find_fields( );
 		if( !sdk::CBaseEntity::fields( ).names_known( ) )
+			return;
+
+		if( watched )
+			bridge->m_gameplay.input( *bridge->m_server_globals, *entity, input, value, activator );
+
+		if( !listened )
 			return;
 
 		const char* target_name = entity->m_iName( );
@@ -236,8 +255,9 @@ namespace p2sr {
 
 		// where the flags already stopped the timer, this only keeps another attempt from starting.
 		const float interval = bridge->m_server_globals->interval_per_tick;
-		bridge->apply_cm_timer(
-		    bridge->m_cm_timer.exit( bridge->seconds_taken( ), bridge->current_tick( ), interval ) );
+		const bool  alone    = bridge->m_role == coop_role_t::none;
+		bridge->apply_cm_timer( bridge->m_cm_timer.exit( bridge->seconds_taken( ), bridge->current_tick( ), interval ),
+		                        { finish_source_t::exit, alone ? actor_t::first : actor_t::unknown } );
 	}
 
 	void EngineBridge::set_run_start( std::int32_t tick ) noexcept {
@@ -348,8 +368,9 @@ namespace p2sr {
 	// placement by that player.
 	void EngineBridge::PlaceAfterShot( sdk::CProp_Portal* portal ) {
 		EngineBridge* bridge = active( );
-		const bool    watch  = bridge && bridge->hooked( event_t::portal_placed ) &&
-		                   bridge->m_events->listener_count( event_t::portal_placed );
+		const bool    watch =
+		    bridge && bridge->hooked( event_t::portal_placed ) &&
+		    ( bridge->m_events->listener_count( event_t::portal_placed ) || bridge->m_gameplay.listened( ) );
 		std::int32_t before[ 2 ]{ };
 
 		if( watch ) {
@@ -373,6 +394,8 @@ namespace p2sr {
 		for( std::int32_t number = 0; number < 2; ++number ) {
 			if( bridge->portals_placed( number ) <= before[ number ] )
 				continue;
+
+			bridge->m_gameplay.portal_shot( portal );
 
 			const std::int32_t which = portal->m_bIsPortal2( ) ? 1 : 0;
 			bridge->m_events->dispatch(
@@ -428,7 +451,9 @@ namespace p2sr {
 		m_Touch.original( node, other );
 
 		if( m_instance == bridge && !sad_horn && bridge->run_ended( player ) )
-			bridge->finish_cm_timer( );
+			bridge->apply_cm_timer( bridge->m_cm_timer.finish( bridge->seconds_taken( ), bridge->current_tick( ),
+			                                                   bridge->m_server_globals->interval_per_tick ),
+			                        { finish_source_t::flag, player_actor( player ) } );
 	}
 
 	bool EngineBridge::run_ended( std::int32_t player ) const noexcept {
@@ -439,10 +464,5 @@ namespace p2sr {
 			return player == 0;
 
 		return player >= 0 && m_flags_touched[ 0 ] && m_flags_touched[ 1 ];
-	}
-
-	void EngineBridge::finish_cm_timer( ) {
-		const float interval = m_server_globals->interval_per_tick;
-		apply_cm_timer( m_cm_timer.finish( seconds_taken( ), current_tick( ), interval ) );
 	}
 }

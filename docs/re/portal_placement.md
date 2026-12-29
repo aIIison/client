@@ -80,7 +80,7 @@ array: name, type, offset, key):
 The Linux offsets are for reference only; the client doesn't use them (see below).
 
 `CProp_Portal`'s datamap (13 fields, builder 0x10390d40, fields at 0x1078ec1c) also has
-`m_hFiredByPlayer` (an ehandle, 0x2b4c), and its inputs `SetActivatedState`, `Fizzle`,
+`m_hFiredByPlayer` (an ehandle, 0x2b4c: whose shot the portal is, which the demos record), and its inputs `SetActivatedState`, `Fizzle`,
 `NewLocation`, `Resize` and `SetLinkageGroupId`. `CWeaponPortalgun`'s (24 fields, builder
 0x103fe9c0, fields at 0x1079ea7c) has `m_bCanFirePortal1`/`2`, `m_iLastFiredPortal`,
 `m_vecBluePortalPos`/`m_vecOrangePortalPos` and `m_nStartingTeamNum`, and no handle of its
