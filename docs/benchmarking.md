@@ -130,21 +130,24 @@ too.
 The game is 32-bit, so its 32-bit build has to be there: `mesa-vulkan-drivers:i386` on Ubuntu and
 Debian, `lib32-vulkan-mesa-layers` on Arch. The bench switches it on for its own games only, with
 nothing on screen: it writes one line for each present. MangoHud does the same job, but Ubuntu 26.04
-has no 32-bit build of it.
+has no 32-bit build of it. The [Radeon measurements](performance.md#linux-on-a-radeon-rx-7600)
+used the Mesa layer for both the stock game and the client.
 
 ## Latency and frame pacing
 `scripts/latency_bench.ps1` (#1161) is the measuring tool for the `perf-latency` work (#1158). A
 short hidden game run (through `scripts/game_test.ps1`) loads a fixed scene (`-Map`, default
 `sp_a1_intro3`) at `-FpsMax` (default 999) and `-Vsync` (`mat_vsync`, default 0; a window follows it through the client's Vulkan layer, #1175), then for each display mode (`-Mode`, default
 windowed, borderless and fullscreen) switches to it with `mat_setvideomode`, traces `-Seconds`
-(default 10) with `p2sr_trace` and keeps the trace's summary. The windowed modes run in one game
-on a desktop of its own (every test game's default). A fullscreen Reset fails there and the game quits, so
+(default 10) with `p2sr_trace` and keeps the trace's summary.
+
+On Windows the windowed modes run in one game on a desktop of its own. A fullscreen
+Reset fails there and the game quits, so
 fullscreen runs in a second game on your desktop, never shown, with its focus calls blocked, as
 `tests/game/display_fullscreen.cfg` does. `-SameDesktop` runs every mode in that one game on your
 desktop instead; use it to compare fullscreen with the windowed modes. A desktop of its own is
 never shown, so nothing composes its frames, and there a screen-sized window costs nothing to
 present, which it does on yours. Borderless and fullscreen take the
-screen's size (on Linux gamescope's 1280x720), the window 1024x576 (#1167): the test copy can't
+screen's size. The window is 1024x576 (#1167). The test copy can't
 change the screen's mode, so a smaller fullscreen would present into a screen-sized swapchain,
 scaled every frame, and measure that scaling ([re/latency.md](re/latency.md#why-fullscreen-measured-slower-in-1163s-bench)).
 After each mode the bench runs `p2sr_status`, and the summary lists its `present:` line: the mode,
@@ -190,18 +193,47 @@ log, generated test script and user data (`<run>/logs`: the client's logs, `cons
 version and the device it rendered on.
 
 ### On Linux
-The same command runs the bench on Linux (#1164): `pwsh scripts/latency_bench.ps1`. Both runs (the
-windowed modes, then fullscreen) are a game under gamescope's headless backend, or `xvfb-run`
-without gamescope, at 1280x720; nothing reaches your display, so `-SameDesktop` changes nothing
-there. DXVK-native's log goes to the run's `logs/` as on Windows. Mouse messages aren't counted
+Run `pwsh scripts/latency_bench.ps1` on Linux (#1164). Both runs (the windowed modes,
+then fullscreen) use gamescope's headless backend, or `xvfb-run` without gamescope.
+Nothing reaches your display, so `-SameDesktop` changes nothing there.
+DXVK-native's log goes to the run's `logs/` as on Windows. Mouse messages aren't counted
 (SDL takes the mouse, with no window message per report), so that column says "not counted".
 Input to display needs `VK_KHR_present_wait` from the driver, which Mesa's software rasterizer
 (llvmpipe) doesn't have.
 
-First run, in WSL2 under `xvfb-run` (no GPU for Vulkan there, so DXVK used llvmpipe): every mode
-passed, and each traced frame paired its input read and its render end with its Present (89, 69
-and 68 frames, all of them paired). Its rates (7 to 9 fps) are the software rasterizer's, not a
-player's; measure on a Linux desktop with a GPU before comparing paths.
+For [results on a Radeon RX 7600](performance.md#linux-on-a-radeon-rx-7600), the 32-bit
+Steam Runtime Vulkan probe and the game's `logs/portal2_linux_d3d9.log` both identified
+the card. Check the game's device and driver before reporting results. The host's
+`vulkaninfo --summary` can list a different Mesa version from the one the 32-bit game uses.
+
+Check each mode's size in the summary's `p2sr_status` lines. On `f1bf1777` the bench
+asked for 1024×576 windowed and 1280×720 borderless and fullscreen, but the launcher
+gave gamescope a 640×360 display. Both windows stayed at 640×360 and fullscreen failed
+to reset ([#2227](https://github.com/aIIison/client/issues/2227)). For the measurements
+below a temporary wrapper changed only gamescope's `-W 640 -H 360` to `-W 1280 -H 720`.
+
+**Radeon RX 7600, 60 Hz.** Ten seconds per mode on `sp_a1_intro3` at the 999 cap.
+The game confirmed the requested sizes in all six traces. Both latency columns start
+at the last input read. Present ends when DXVK returns. Display ends when the driver
+reports presentation to the hidden display. Neither measures a physical monitor.
+
+| Mode | Vsync | Average FPS | 1% low FPS | Worst frame (ms) | Present p50 / p99 (ms) | Display p50 / p99 (ms) |
+|---|---|---:|---:|---:|---:|---:|
+| Windowed | Off | 990.9 | 684.7 | 4.20 | 1.02 / 1.96 | 1.73 / 2.74 |
+| Borderless | Off | 992.7 | 740.3 | 4.13 | 1.02 / 1.96 | 1.79 / 2.83 |
+| Fullscreen | Off | 991.2 | 666.3 | 5.18 | 0.99 / 2.02 | 1.76 / 2.95 |
+| Windowed | On | 60.0 | 48.8 | 20.66 | 2.10 / 22.78 | 54.56 / 76.23 |
+| Borderless | On | 60.1 | 48.6 | 20.73 | 2.16 / 23.29 | 55.13 / 77.07 |
+| Fullscreen | On | 60.0 | 59.1 | 16.92 | 2.37 / 3.40 | 35.66 / 36.70 |
+
+All modes used four swapchain images. With vsync on, `p2sr_status` reported FIFO even
+in the two windows where DXVK logged IMMEDIATE. The client's Vulkan layer overrides
+that request. At the same resolution, borderless took about 19 ms longer than fullscreen
+at the median with vsync on ([#2234](https://github.com/aIIison/client/issues/2234)).
+
+**Earlier run in WSL2.** With no GPU available under `xvfb-run`, DXVK used llvmpipe.
+All three modes passed and every traced frame paired its input read and render end
+with its Present. The 7 to 9 FPS below reflect software rendering.
 
 | Mode | Frames | Avg FPS | Input to present p50 / p99 ms | Present mode | Images |
 |---|---:|---:|---|---|---:|
@@ -237,15 +269,21 @@ is in [re/latency.md](re/latency.md). Nothing is timed while the trace is off.
 
 ### The menus and what is drawn in the world
 Two scripts trace the client's own frames for a few seconds a thing (#2170); the stock game can't be timed this way.
-`tests/game/menu_frames.cfg` does the menus: standing still, a list that scrolls, a slider that is dragged, pages that
-change, the pause menu and the HUD editor. `tests/game/world_frames.cfg` does the ghost, the route line, the map's
+`tests/game/menu_frames.cfg` covers still menus, scrolling, a pointer drag, page changes, the pause menu
+and the HUD editor. Check the drag target in the game's own capture. At 640×360 on `f1bf1777`,
+the press at (290, 336) hit the View heading and left the field of view unchanged.
+`tests/game/world_frames.cfg` does the ghost, the route line, the map's
 triggers, the viewsnaps and a recorded partner, each on its own and nothing before them.
 
 ```powershell
 pwsh scripts/game_test.ps1 -Script tests/game/menu_frames.cfg -KeepData
 ```
 
-`logs/console.log` in the folder it keeps then has a "trace summary" after each name.
+`logs/console.log` in the folder it keeps has a "trace summary" after each name. For the longest
+frame, take the maximum `frame_ms` in the last N rows of `logs/frame_metrics.csv` just after
+each trace stops. N is that summary's frame count. Save a copy at each stop for long scripts
+because the file holds only the latest 65,536 frames across all traces. The maxima in the
+console summary measure input latency.
 
 ### Present path
 Whether a mode presents by **independent flip** or is **composed** by DWM is up to Windows and the

@@ -32,6 +32,13 @@ and a class that owns something is in PascalCase everywhere.
 `X.signature( ).mark( n )`. `com_ptr` is `ComPtr`, and four more classes got such names. docs/style.md, "The game's
 functions in one place", has the list.
 
+### 2026-12-29 · betsruner · Measure Linux performance on the Radeon
+**Decision:** finish the real-GPU checks in [#2170](https://github.com/aIIison/client/issues/2170)
+and submit the measurements for review.
+**Means:** [performance.md](performance.md#linux-on-a-radeon-rx-7600) records the Linux machine,
+the scenes and the frame times. The issue tracks the checks that need different hardware or a
+visible desktop and links to the performance problems found.
+
 ### 2026-12-29 · maintainer · An event has room for 128 listeners
 **Decision:** `Events::max_listeners` in the frozen `core/events.h` goes from 64 to 128.
 **Means:** issue 2222. Fixes, HUD elements and screens each listen for themselves now, and the frame event was full.

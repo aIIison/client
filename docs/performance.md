@@ -4,8 +4,8 @@ The client carries p2boost's performance fixes (task 2.7, issue #21). This
 document explains every one: what problem it addresses, how the problem was
 found, what exactly is patched, why the output stays the same, which feature
 row controls it, and what p2boost measured. It is ported from p2boost's
-`technical.md` (same author, GPL-3.0); the measurements are p2boost's,
-on the same game build, and haven't been repeated in the client yet.
+`technical.md` (same author, GPL-3.0). The client measurements below identify
+the machine, build and scene so they can be distinguished from p2boost's.
 
 All addresses are preferred-image addresses in the supported Steam build
 (`23973718`) on Windows. Production code never uses them directly; every
@@ -20,6 +20,7 @@ for Windows and Linux, each with a note in [re/fixes.md](re/fixes.md). Its
 
 - [How the client applies the fixes](#how-the-client-applies-the-fixes)
 - [Measuring performance](#measuring-performance)
+  - [Linux on a Radeon RX 7600](#linux-on-a-radeon-rx-7600)
 - [Performance changes](#performance-changes)
 - [Loads](#loads)
 - [Investigated and rejected](#investigated-and-rejected)
@@ -98,8 +99,7 @@ Performance and Video row, on the numbers already taken (no new runs):
 
 ## Measuring performance
 
-so small per-frame savings are real but noisy. All numbers in this document
-are p2boost's and come from its `scripts/bench.ps1` unless stated otherwise:
+Unless stated otherwise, the numbers below come from p2boost's `scripts/bench.ps1`.
 
 - It launches Portal 2 itself (`-novid -high -vulkan -netconport`), drives it
   through the net console (which works from the main menu, unlike RCON),
@@ -153,8 +153,204 @@ performance comparison yet:
   never gets in the player's way. That caps the copy at about 19 FPS whatever the fixes do.
 - There was one run per side, not interleaved rounds.
 
-The comparison p2boost made (above) needs a normal, visible start and is still to do.
+Repeating p2boost's Windows comparison needs a normal, visible start.
 
+### Linux on a Radeon RX 7600
+
+[Issue #2170](https://github.com/aIIison/client/issues/2170), 2026-12-29. Release build
+`f1bf1777`, Portal 2 build 27196539, Ryzen 5 3600, 30 GiB usable RAM, Ubuntu 26.04.1
+(kernel 7.0.0-48-generic), Radeon RX 7600 with 32-bit RADV 26.3.2 and DXVK-native 3.0.2.
+The game ran under headless gamescope 3.16.20 on a GNOME Wayland host. The hidden Xwayland
+window lets us time the game and its presentation path. It cannot show how the desktop or
+monitor presents those frames.
+
+**Stock and client.** Five alternating rounds, five seconds per capture after five seconds
+of warm-up and two seconds to settle. Mesa's 32-bit overlay timed presents in fresh games at
+640×360, uncapped with vsync off. The averages and 1% lows are means of each round's figure.
+The longest frame is the worst across all rounds. Changes in average FPS use paired 95% intervals.
+
+| Map and view | Average FPS | 1% low FPS | Longest frame (ms) | vs stock |
+|---|---:|---:|---:|---:|
+| `sp_a3_jump_intro`, stock | 819.4 | 450.5 | 133.58 | — |
+| Client, HUD off | 960.6 | 372.7 | 231.64 | +17.5% ± 7.0% |
+| `mp_coop_lobby_3`, stock split screen | 180.0 | 131.2 | 16.07 | — |
+| Client, one view, HUD off | 218.9 | 147.4 | 16.84 | +21.7% ± 4.8% |
+| Client, one view, HUD on | 222.5 | 172.4 | 6.66 | +23.6% ± 2.2% |
+
+The average rose in single player but the 1% low fell. Both longest frames came in round one.
+Stock had the higher 1% low in the last three rounds ([#2218](https://github.com/aIIison/client/issues/2218)).
+The lobby used `ss_map` on both sides. By default the client fills the screen with the controlled
+robot's view, so the lobby comparison includes a change in what the game draws.
+
+With both views visible (`ss_fullscreen_active 0`), a separate five-round run in one
+game gave 251.1 FPS with the HUD off and 252.0 with it on (+0.4% ± 4.0%). The 1% lows
+were 120.0 and 118.5 FPS and the worst frames 15.71 and 18.93 ms. The partner view
+was capped at 120 FPS. This run had no paired stock captures.
+
+The `change` preset ran two rounds with the same build on both sides as a control. With the
+HUD active on `sp_a3_jump_intro`, the four captures averaged 918.7 FPS, with a mean 1% low
+of 398.2 FPS and a longest frame of 19.88 ms. This separate run cannot isolate the HUD's cost.
+
+**One setting at a time.** Both views in the lobby, one game per setting, three
+alternating pairs of five-second captures. Each arrow goes from off to on unless
+the row gives two values. The game ran uncapped except for the limiter comparison.
+The last column gives the paired change in average FPS and its 95% interval.
+
+| Setting | Average FPS | 1% low FPS | Longest frame (ms) | Paired FPS change |
+|---|---:|---:|---:|---:|
+| `shadow_cache` | 239.8 → 248.5 | 106.4 → 117.8 | 15.47 → 10.90 | +3.6% ± 1.4% |
+| `multicore` | 247.6 → 251.7 | 121.7 → 121.9 | 9.22 → 9.61 | +1.8% ± 9.2% |
+| `flashlight_flush` | 244.7 → 248.1 | 119.7 → 116.5 | 9.32 → 27.24 | +1.3% ± 11.0% |
+| `occlusion_skip` | 249.4 → 256.8 | 111.5 → 121.7 | 18.97 → 9.65 | +3.0% ± 3.2% |
+| `vgui_shadow_skip` | 249.9 → 256.2 | 115.3 → 120.4 | 17.14 → 19.05 | +2.53% ± 2.52% |
+| `shadow_depth_reuse` | 227.2 → 258.4 | 121.2 → 125.1 | 10.96 → 8.72 | +13.7% ± 4.1% |
+| `frame_limiter` at 120 FPS | 119.9 → 120.0 | 65.0 → 69.5 | 18.24 → 15.08 | +0.1% ± 0.3% |
+| `low_latency` | 255.9 → 251.7 | 117.5 → 119.1 | 11.25 → 9.91 | -1.6% ± 7.2% |
+| `raw_mouse_thread` | 246.2 → 251.0 | 119.5 → 110.2 | 14.61 → 19.35 | +1.9% ± 1.5% |
+| `frame_queue_depth` (1 → 2) | 246.9 → 290.2 | 118.6 → 140.8 | 19.15 → 9.15 | +17.6% ± 6.7% |
+| `shadow_depth_fps` (0 → 120) | 249.5 → 251.4 | 130.7 → 122.4 | 15.60 → 9.91 | +0.76% ± 0.84% |
+| `partner_view_fps` (0 → 120) | 209.3 → 258.3 | 146.6 → 124.2 | 16.74 → 9.67 | +23.4% ± 5.7% |
+
+Capping the partner view at 120 Hz raised average FPS, but the 1% low fell in all
+three pairs. The same happened with the shadow refresh cap
+([#2231](https://github.com/aIIison/client/issues/2231), [#2230](https://github.com/aIIison/client/issues/2230)).
+The intervals for multicore, flashlight flush and occlusion skipping include zero
+([#2232](https://github.com/aIIison/client/issues/2232)). The mouse was idle and these
+captures measure throughput. The input tests below exercise the mouse thread.
+Linux has no XInput, so `xinput_throttle` was unavailable.
+
+With the game capped at 120 FPS, two more pairs isolated the partner refresh rate.
+Drawing both views every frame gave 120.0 FPS with an 86.3 FPS 1% low. Refreshing the
+partner at 120 Hz gave 119.9 FPS with a 63.1 FPS 1% low. The present intervals alternated
+between roughly 3 and 13 ms. Their standard deviation rose from 1.9 to 5.2 ms.
+
+The client traced three more pairs with Low latency off and on. The median time
+from the last input read to driver-reported presentation was 7.68 ms off and
+7.76 ms on. The 99th percentile went from 10.87 to 10.57 ms. This gave no clear
+advantage in the uncapped lobby ([#2235](https://github.com/aIIison/client/issues/2235)).
+See [latency and frame pacing](benchmarking.md#on-linux) for all three display modes
+with vsync on and off.
+
+**In the world.** Five-second traces with one overlay at a time in `sp_a3_crazy_box`.
+The demo-backed traces needed a second session with access to the board. The recorded
+partner was waiting at the start of a different level, `mp_coop_doors`.
+
+| Drawing | Average FPS | 1% low FPS | Longest frame (ms) |
+|---|---:|---:|---:|
+| None | 393.2 | 213.1 | 6.00 |
+| World record ghost | 390.6 | 222.3 | 9.68 |
+| Route line | 389.5 | 240.8 | 5.65 |
+| Triggers | 394.8 | 248.6 | 5.55 |
+| Viewsnaps | 385.0 | 230.6 | 6.76 |
+| Recorded partner | 794.8 | 437.4 | 5.88 |
+
+**Mouse input.** In `tests/game/mouse_cost.ps1`, moving input to its own thread cut
+the added main-thread cost from 2.64 to 0.24 ms/s at 1,000 reports/s, 8.28 to 0.97 at
+4,000 and 14.64 to 1.78 at 8,000. The synthetic feed's counts matched in every case
+except both 8,000/s trials with the thread off ([#2225](https://github.com/aIIison/client/issues/2225)).
+
+**Menus.** Mesa timed presents for the stock and client menus. One capture per
+menu at 640×360, uncapped with vsync off, after five seconds to settle. The pause
+menu was over `sp_a1_intro3`. The client's longest paused frame was an isolated
+20.59 ms interval. The next longest was 2.52 ms.
+
+| Menu | Average FPS | 1% low FPS | Longest interval (ms) |
+|---|---:|---:|---:|
+| Stock main | 3,929 | 399 | 38.07 |
+| Client main | 3,755 | 1,827 | 6.78 |
+| Stock pause | 1,282 | 878 | 1.84 |
+| Client pause | 1,516 | 795 | 20.59 |
+
+The next two tables use the client's own game-thread clock. In `tests/game/menu_frames.cfg`
+each trace lasted about four to five seconds. The level, pause menu and HUD editor use `sp_a1_intro3`.
+
+| Scene | Average FPS | 1% low FPS | Longest frame (ms) |
+|---|---:|---:|---:|
+| Main menu | 4,339 | 1,824 | 12.28 |
+| Challenge mode | 2,351 | 1,572 | 1.18 |
+| Scrolling chapters | 2,343 | 1,176 | 5.71 |
+| Workshop | 2,598 | 1,810 | 1.22 |
+| Settings | 1,220 | 982 | 4.00 |
+| First press and drag in Settings, 1,000 moves/s | 1,065 | 137 | 292.14 |
+| Changing Settings pages | 1,405 | 134 | 24.49 |
+| In the level | 1,402 | 647 | 2.16 |
+| Pause menu | 1,421 | 977 | 1.86 |
+| HUD editor | 1,234 | 605 | 2.22 |
+
+The scripted drag began on the View heading at (290, 336). The 292 ms frame came
+before the pointer moved. A fresh game reproduced the delay at 283.70 ms
+([#2215](https://github.com/aIIison/client/issues/2215)). Each of the six Settings page
+changes had a frame between 13.89 and 24.49 ms ([#2223](https://github.com/aIIison/client/issues/2223)).
+
+**Menu interactions.** Further traces used the game's test pointer and UI probes.
+The chamber board had 24 rows with pictures and Workshop's Popular list had 50 maps.
+The board tabs switch between Your runs and Board. Workshop switches between Popular
+and New. Each tab test made six changes.
+
+| Action | Average FPS | 1% low FPS | Longest frame (ms) |
+|---|---:|---:|---:|
+| Scroll the board | 1,028 | 152 | 32.27 |
+| Scroll the board while paused | 681 | 102 | 48.76 |
+| Switch board tabs | 901 | 76 | 25.60 |
+| Switch board tabs while paused | 619 | 64 | 26.28 |
+| Scroll Workshop | 1,278 | 423 | 4.54 |
+| Switch Workshop tabs | 845 | 71 | 184.98 |
+| Open Settings from the main menu | 576 | 69 | 41.17 |
+| Drag Field of view, 1,000 moves/s | 327 | 49 | 22.29 |
+| Drag Field of view while paused, 1,000 moves/s | 235 | 41 | 24.77 |
+| Change Settings pages while paused | 627 | 107 | 17.89 |
+| Drag the HUD timer in the editor opened from pause | 1,121 | 223 | 8.89 |
+
+The board had long frames both scrolling and switching tabs
+([#2224](https://github.com/aIIison/client/issues/2224)). Workshop had one large
+stall per tab test, 102.86 ms with the probe and 184.98 ms with the pointer
+([#2236](https://github.com/aIIison/client/issues/2236)). Dragging at y = 356 changed
+the field of view from 90 through 122 to 53. That trace had 187 frames over 16.67 ms.
+At 125 and 8,000 moves/s the counts were 190 and 197
+([#2237](https://github.com/aIIison/client/issues/2237)).
+
+**Starting and saving.** With the startup film skipped, 8.104 s elapsed from the launcher
+command to the end of the boot screen, which was up for 8.005 s. The first Challenge Mode
+load of `sp_a1_intro3` took 5.391 s to reach `level_start`.
+
+Restarting with instant savestates took 9.2 s from click to map. In a separate trace on
+`sp_a1_intro3`, saving a 407 MB instant state took a 300.66 ms frame and restoring it
+took a 97.99 ms frame (96 ms in the load log, [#2233](https://github.com/aIIison/client/issues/2233)).
+The frame with the engine's ordinary `save` command took 10.99 ms. The trace gives no time
+for the file to finish writing.
+
+**Warm loads.** The `loads` preset timed three alternating pairs from the command to the
+first controllable frame. Both sides ran the client with `p2sr_performance` off or on.
+
+| Load | Off (ms) | On (ms) | Paired change (ms, 95% interval) |
+|---|---:|---:|---:|
+| Elevator to `sp_a1_intro4` | 6,935 | 1,386 | −5,550 ± 42 |
+| Loading an engine save on `sp_a1_intro3` | 1,824 | 1,251 | −573 ± 56 |
+| Co-op to `mp_coop_race_2` | 2,705 | 1,516 | −1,188 ± 55 |
+| Challenge Mode restart on `sp_a1_intro3` | 1,901 | 1,154 | −747 ± 21 |
+
+The old level and level start ticks matched for the elevator, co-op and restart.
+The Challenge Mode timer started at tick 66 on both sides. The bench made a fresh
+save each time. The restored ticks varied, with six ticks from `map_loaded` to
+`level_start` in all six loads.
+
+Switching one row at a time at a 60 FPS cap, `wake_workers` saved 755 ± 9 ms per
+Challenge Mode restart and `load_uncap` saved 61 ± 16 ms. The difference with
+`load_screen_delays` was +8.6 ± 8.9 ms ([#2239](https://github.com/aIIison/client/issues/2239)).
+All three tests used three pairs and had identical timing ticks.
+
+**Half an hour of restarts.** After one warm-up restart in Challenge Mode on
+`sp_a1_intro3`, the game restarted every 12 seconds. The load counter advanced
+on all 150 restarts. The player stayed still. Each five-second trace started
+about four seconds after the restart, so it excludes the load itself.
+
+| Point | Resident memory (MiB) | `p2sr.log` (bytes) | Average FPS | 1% low FPS | Longest frame (ms) |
+|---|---:|---:|---:|---:|---:|
+| Start | 575.56 | 1,690 | 1,502.6 | 642.9 | 2.140 |
+| After 30 minutes | 590.05 | 1,690 | 1,502.9 | 651.5 | 2.110 |
+
+Resident memory grew by 14.49 MiB, including 11.13 MiB in the first six minutes.
+The log stayed the same size and the two traces showed no slowdown.
 
 ## Performance changes
 
@@ -190,9 +386,7 @@ On Linux (#389) the same release's DXVK-native `libdxvk_d3d9.so` ships as
 `dxvk/libdxvk_d3d9.so`, with its SONAME set to the game's `libdxvk_d3d9.so` so
 the dynamic loader gives `shaderapivk.so` the copy already loaded, and the core
 sets `DXVK_WSI_DRIVER=SDL2` for it unless the player set it
-([re/renderer.md](re/renderer.md#the-bundled-dxvk-native-linux-389)). p2boost
-measured the Windows build only; the Linux one is checked to render, not
-measured.
+([re/renderer.md](re/renderer.md#the-bundled-dxvk-native-linux-389)). The [Linux measurements](#linux-on-a-radeon-rx-7600) use this build.
 
 **Result (p2boost's measurement).** Split-screen lobby: 2.03x frame rate
 (3.94 → 1.94 ms mean) with GPU busy time unchanged, so the whole saving is CPU
@@ -796,9 +990,8 @@ exact value back, unless something else set `fps_max` meanwhile. Switching the r
 signature, so it works on every OS the fixes start on. SourceAutoRecord's `sar_loads_uncap` does
 the same (reference only).
 
-**Timing.** Not measured: the maintainer confirmed from experience that loads are faster with
-the cap lifted and asked for no benchmark (decisions log, 2026-12-01, "Spend as little time as possible"). The ticks a load counts
-come from the tick rate, not the frame rate, so the cap doesn't change them.
+**Timing.** At a 60 FPS cap, the [Linux measurements](#linux-on-a-radeon-rx-7600) found
+a shorter Challenge Mode restart with the same timing ticks.
 
 **In the game.** `tests/game/load_uncap.ps1` prints `fps_max` before, during and after a
 changelevel, a save load, a CM restart, a config write and a disconnect in the middle of a load,
