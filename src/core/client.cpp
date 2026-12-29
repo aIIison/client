@@ -4,7 +4,6 @@
 #include "client/demos_part.h"
 #include "client/game_part.h"
 #include "client/hud_part.h"
-#include "client/import_part.h"
 #include "client/loading_part.h"
 #include "client/menus_part.h"
 #include "client/mods_part.h"
@@ -70,8 +69,7 @@ namespace p2sr {
 	      m_settings( std::make_unique< SettingsPart >( this ) ), m_mods( std::make_unique< ModsPart >( this ) ),
 	      m_run( std::make_unique< RunPart >( this ) ), m_tools( std::make_unique< ToolsPart >( this ) ),
 	      m_hud( std::make_unique< HudPart >( this ) ), m_menus( std::make_unique< MenusPart >( this ) ),
-	      m_demos( std::make_unique< DemosPart >( this ) ), m_coop( std::make_unique< CoopPart >( this ) ),
-	      m_imports( std::make_unique< ImportPart >( this ) ) {
+	      m_demos( std::make_unique< DemosPart >( this ) ), m_coop( std::make_unique< CoopPart >( this ) ) {
 	}
 
 	Client::~Client( ) {
@@ -163,9 +161,15 @@ namespace p2sr {
 		hud( ).install_editor( );
 		settings( ).install_menu_sounds( );
 
-		// the boards, the menus and the screens they open.
+		// the boards, the menus and the screens they open, and the start-up film over the main menu.
 		components( ).install( stage_t::menus );
-		install_menus( );
+		loading( ).install_splash( );
+
+		// the demos' screens that the menus open.
+		if( feature_available( menu::MenuScreen::which( ) ) ) {
+			demos( ).install_watch( );
+			demos( ).install_playback( );
+		}
 
 		// mods start last of the features, so they see every client setting and HUD element already in place.
 		mods( ).install_mods( );
@@ -284,17 +288,6 @@ namespace p2sr {
 		run( ).install_workshop( );
 	}
 
-	// the start-up film over the main menu, and the demos' screens it opens.
-	void Client::install_menus( ) {
-		loading( ).install_splash( );
-
-		if( !feature_available( menu::MenuScreen::which( ) ) )
-			return;
-
-		demos( ).install_watch( );
-		demos( ).install_playback( );
-	}
-
 	// the pages that join Settings' navigation.
 	void Client::install_settings_pages( ) {
 		if( !feature_available( settings::OpenSettings::which( ) ) )
@@ -329,7 +322,6 @@ namespace p2sr {
 		hud( ).add_commands( );
 		demos( ).add_commands( );
 		coop( ).add_commands( );
-		imports( ).add_commands( );
 	}
 
 	// the server plugins kept out while the engine started: told once, now the console and the UI are there.
@@ -590,23 +582,7 @@ namespace p2sr {
 		mods( ).m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
 		mods( ).m_modpacks_page.refresh( );
 
-		// the settings screen has no switch: off, it just closes.
-		if( !feature_active( settings::OpenSettings::which( ) ) )
-			close_settings_screens( );
-
 		// the run badge (HUD and menu) follows the mode and the features.
 		run( ).m_run_mode.update( m_mode, m_features, m_available );
-	}
-
-	// Settings and the pages in its navigation, whichever is open.
-	void Client::close_settings_screens( ) {
-		if( m_ui.showing( settings::SettingsScreen::screen_id ) )
-			settings( ).m_settings.close( );
-
-		if( m_ui.showing( mods::ModsScreen::screen_id ) )
-			mods( ).m_mods_screen.close( );
-
-		if( settings( ).m_game_options.showing( ) )
-			settings( ).m_game_options.close( );
 	}
 }

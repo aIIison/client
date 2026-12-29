@@ -1,11 +1,11 @@
 #include "sar_import_screen.h"
 
 #include "client.h"
-#include "client/import_part.h"
 #include "client/part_callbacks.h"
 #include "client/settings_part.h"
 #include "find_or_add.h"
 #include "livesplit_import.h"
+#include "sar_import.h"
 #include "settings/button_row.h"
 #include "settings/settings_model.h"
 
@@ -19,9 +19,6 @@ namespace p2sr::sar_import {
 	}
 
 	void SarImportScreen::install( ) {
-		// the last import, which the binds need without the screen too.
-		client( ).imports( ).refresh_import( );
-
 		if( !add_settings_row( ) ) {
 			fail( "its row couldn't be added" );
 			return;
@@ -31,10 +28,10 @@ namespace p2sr::sar_import {
 		sources.m_context = &client( );
 
 		// the import's steps: find the files, plan the changes, apply them.
-		sources.m_folder = []( void* ) { return ImportPart::cfg_folder( ); };
-		sources.m_find   = import_callback< &ImportPart::cfg_files >;
-		sources.m_plan   = import_callback< &ImportPart::cfg_plan >;
-		sources.m_apply  = import_callback< &ImportPart::apply_import >;
+		sources.m_folder = []( void* ) { return SarImport::cfg_folder( ); };
+		sources.m_find   = component_callback< &SarImport::cfg_files >;
+		sources.m_plan   = component_callback< &SarImport::cfg_plan >;
+		sources.m_apply  = component_callback< &SarImport::apply_import >;
 
 		install( sources );
 	}
@@ -54,8 +51,8 @@ namespace p2sr::sar_import {
 		tool.m_labels[ 0 ]  = "Import…";
 		tool.m_labels[ 1 ]  = "Undo";
 		tool.m_act          = component_callback< &SarImportScreen::row_action >;
-		tool.m_second_shown = import_callback< &ImportPart::imported >;
-		tool.m_note         = import_callback< &ImportPart::note >;
+		tool.m_second_shown = component_callback< &SarImport::imported >;
+		tool.m_note         = component_callback< &SarImport::note >;
 
 		client( ).settings( ).m_settings.set_row_tool( tool );
 		return true;
@@ -65,6 +62,6 @@ namespace p2sr::sar_import {
 		if( action == 0 )
 			open( );
 		else
-			client( ).imports( ).undo_import( );
+			get< SarImport >( ).undo_import( );
 	}
 }

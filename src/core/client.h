@@ -27,7 +27,6 @@ namespace p2sr {
 	struct MenusPart;
 	struct DemosPart;
 	struct CoopPart;
-	struct ImportPart;
 
 	namespace demos::stamp {
 		struct place_t;
@@ -125,10 +124,6 @@ namespace p2sr {
 
 		CoopPart& coop( ) const noexcept {
 			return *m_coop;
-		}
-
-		ImportPart& imports( ) const noexcept {
-			return *m_imports;
 		}
 
 		// what adds itself (component.h), and one of them by its class. made at the first use: the client itself is
@@ -276,7 +271,6 @@ namespace p2sr {
 		void install_store( );
 		void install_engine( );
 		void install_run( );
-		void install_menus( );
 		void install_settings_pages( );
 
 		// client_shutdown.cpp: shutdown's steps, in order.
@@ -300,9 +294,6 @@ namespace p2sr {
 		// changed, at a map load and at shutdown.
 		void                   save_settings( const frame_event_t& event );
 		static constexpr float save_interval{ 1.0f };  // seconds
-
-		// the settings screens' row went off.
-		void close_settings_screens( );
 
 		// how this start was asked for.
 		std::string m_user_data;
@@ -338,7 +329,6 @@ namespace p2sr {
 		std::unique_ptr< MenusPart >    m_menus;
 		std::unique_ptr< DemosPart >    m_demos;
 		std::unique_ptr< CoopPart >     m_coop;
-		std::unique_ptr< ImportPart >   m_imports;
 
 		mutable std::unique_ptr< Components > m_components;
 	};

@@ -2,6 +2,7 @@
 
 #include "display_format.h"
 #include "menus/runner_checklist.h"
+#include "sar_import.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -109,6 +110,7 @@ namespace p2sr::sar_import {
 	}
 
 	SarImportScreen::SarImportScreen( ) : Screen{ "sar_import" } {
+		needs< SarImport >( );
 		after< menu::RunnerChecklist >( );
 	}
 

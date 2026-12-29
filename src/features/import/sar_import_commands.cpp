@@ -1,32 +1,33 @@
-#include "import_part.h"
+#include "sar_import.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "console.h"
-#include "game_part.h"
 #include "settings/settings_keys.h"
 
 #include <string>
 #include <vector>
 
-namespace p2sr {
-
+// the import without its screen, for tests and scripts.
+namespace p2sr::sar_import {
 	namespace {
 		// every change the plan holds, a line each.
-		void print_plan( const std::vector< sar_import::cfg_file_t >& files, const sar_import::plan_t& plan ) {
-			for( const sar_import::cfg_file_t& file : files )
+		void print_plan( const std::vector< cfg_file_t >& files, const plan_t& plan ) {
+			for( const cfg_file_t& file : files )
 				console_print( "[p2sr] sar import: file %s\n", file.m_name.c_str( ) );
 
-			for( const sar_import::bind_change_t& change : plan.m_binds ) {
+			for( const bind_change_t& change : plan.m_binds ) {
 				const char* key = settings::engine_key_name( change.m_code );
 
 				console_print( "[p2sr] sar import: bind %s: %s -> %s\n", key ? key : "?", change.m_before.c_str( ),
 				               change.m_what.c_str( ) );
 			}
 
-			for( const sar_import::setting_change_t& change : plan.m_settings )
+			for( const setting_change_t& change : plan.m_settings )
 				console_print( "[p2sr] sar import: setting %s: %s -> %s\n", change.m_step.m_row.c_str( ),
 				               change.m_before.c_str( ), change.m_step.m_value.c_str( ) );
 
-			for( const sar_import::action_plan_t& action_plan : plan.m_actions )
+			for( const action_plan_t& action_plan : plan.m_actions )
 				console_print( "[p2sr] sar import: action %s: %s\n", action_plan.m_action.m_name.c_str( ),
 				               action_plan.m_summary.c_str( ) );
 
@@ -34,16 +35,16 @@ namespace p2sr {
 			for( const std::string& note : plan.m_notes )
 				console_print( "[p2sr] sar import: note %s\n", note.c_str( ) );
 
-			for( const sar_import::skip_t& skip : plan.m_skipped )
+			for( const skip_t& skip : plan.m_skipped )
 				console_print( "[p2sr] sar import: skipped %s: %s\n", skip.m_what.c_str( ), skip.m_reason.c_str( ) );
 		}
 
-		void apply_and_print( const sar_import::plan_t& plan ) {
-			sar_import::applied_t result;
-			std::string           error;
+		void apply_and_print( const plan_t& plan ) {
+			applied_t   result;
+			std::string error;
 
 			// make the changes.
-			if( !g_client.imports( ).apply_import( plan, result, error ) ) {
+			if( !g_client.get< SarImport >( ).apply_import( plan, result, error ) ) {
 				console_print( "[p2sr] sar import: %s\n", error.c_str( ) );
 				return;
 			}
@@ -60,7 +61,7 @@ namespace p2sr {
 		// p2sr_import_sar [plan|apply|undo|keep] [folder]: the import without its screen
 		// (tests/game/sar_import.ps1). a folder other than the game's cfg folder reads a test fixture.
 		void import_sar_command( const sdk::CCommand& command ) {
-			ImportPart&       imports = g_client.imports( );
+			SarImport&        imports = g_client.get< SarImport >( );
 			const std::string action  = command.Arg( 1 );
 
 			if( action == "keep" ) {
@@ -79,10 +80,10 @@ namespace p2sr {
 			std::string folder = command.Arg( 2 );
 
 			if( folder.empty( ) )
-				folder = ImportPart::cfg_folder( );
+				folder = SarImport::cfg_folder( );
 
-			const std::vector< sar_import::cfg_file_t > files = sar_import::find_cfg_files( folder );
-			const sar_import::plan_t                    plan  = imports.import_plan( folder, files );
+			const std::vector< cfg_file_t > files = find_cfg_files( folder );
+			const plan_t                    plan  = imports.import_plan( folder, files );
 
 			print_plan( files, plan );
 
@@ -91,11 +92,10 @@ namespace p2sr {
 		}
 	}
 
-	void ImportPart::add_commands( ) {
-		m_client->game( ).m_engine.add_command(
+	void SarImport::first_frame( ) {
+		game( ).add_command(
 		    "p2sr_import_sar",
 		    "Import the SAR setup from the cfg folder or another: p2sr_import_sar [plan|apply|undo] [folder].",
 		    &import_sar_command );
 	}
-
 }

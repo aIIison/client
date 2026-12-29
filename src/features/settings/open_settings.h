@@ -9,6 +9,7 @@ namespace p2sr::settings {
 		OpenSettings( );
 
 		void install( ) override;
+		void follow( ) override;
 
 		// over the main menu its picture stays. in a map the game shows behind Settings.
 		bool open( );

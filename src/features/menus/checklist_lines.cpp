@@ -4,12 +4,12 @@
 #include "boards/boards.h"
 #include "client.h"
 #include "client/hud_part.h"
-#include "client/import_part.h"
 #include "client/settings_part.h"
 #include "display_format.h"
 #include "feature_table.h"
 #include "find_or_add.h"
 #include "import/livesplit_import.h"
+#include "import/sar_import.h"
 #include "import/sar_import_screen.h"
 #include "menu_screen.h"
 #include "player_card.h"
@@ -62,7 +62,7 @@ namespace p2sr::menu {
 	}
 
 	void RunnerChecklist::look_for_setup( ) {
-		client( ).imports( ).look_for_setup( );
+		get< sar_import::SarImport >( ).look_for_setup( );
 	}
 
 	std::string RunnerChecklist::restart_keys( ) const {
@@ -76,7 +76,7 @@ namespace p2sr::menu {
 		case checklist_step_t::board_times:
 			return board_times( );
 		case checklist_step_t::sar:
-			return client( ).imports( ).sar_state( );
+			return get< sar_import::SarImport >( ).sar_state( );
 		case checklist_step_t::livesplit:
 			return livesplit( );
 		case checklist_step_t::auto_submit:

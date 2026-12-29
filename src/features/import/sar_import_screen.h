@@ -241,7 +241,7 @@ namespace p2sr::sar_import {
 		void frame( const frame_event_t& event ) override;
 		void closing( ) override;
 
-		// its row in Settings (sar_import_client.cpp).
+		// its row in Settings (sar_import_screen_client.cpp).
 		bool add_settings_row( );
 		void row_action( std::int32_t action );  // 0 opens the review, 1 undoes the import
 

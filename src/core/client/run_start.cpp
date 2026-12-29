@@ -8,7 +8,7 @@
 #include "game_options/old_keys.h"
 #include "game_part.h"
 #include "game_state.h"
-#include "import_part.h"
+#include "import/sar_import.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
 #include "run/instant_restart.h"
@@ -251,7 +251,7 @@ namespace p2sr {
 		end_partner_session( map );
 
 		// a cfg the player ran by hand may have bound imported keys again.
-		m_client->imports( ).keep_imported_binds( );
+		m_client->get< sar_import::SarImport >( ).keep_imported_binds( );
 	}
 
 	// a recorded partner's session doesn't go on out of challenge mode.

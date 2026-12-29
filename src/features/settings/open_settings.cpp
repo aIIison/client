@@ -4,11 +4,13 @@
 #include "client.h"
 #include "client/game_part.h"
 #include "client/menus_part.h"
+#include "client/mods_part.h"
 #include "client/settings_part.h"
 #include "fullgame/fullgame_screen.h"
 #include "practice/practice_screen.h"
 #include "settings_keys.h"
 #include "settings_screen.h"
+#include "ui.h"
 
 #include <cstddef>
 #include <string>
@@ -28,6 +30,24 @@ namespace p2sr::settings {
 
 		if( !problem.empty( ) )
 			fail( problem );
+	}
+
+	// off, Settings and the pages in its navigation close, whichever is open.
+	void OpenSettings::follow( ) {
+		if( on( ) )
+			return;
+
+		SettingsPart&     settings    = client( ).settings( );
+		mods::ModsScreen& mods_screen = client( ).mods( ).m_mods_screen;
+
+		if( ui( ).showing( SettingsScreen::screen_id ) )
+			settings.m_settings.close( );
+
+		if( ui( ).showing( mods::ModsScreen::screen_id ) )
+			mods_screen.close( );
+
+		if( settings.m_game_options.showing( ) )
+			settings.m_game_options.close( );
 	}
 
 	bool OpenSettings::open( ) {

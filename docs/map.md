@@ -132,12 +132,11 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `menus( )` | what every menu asks of the game: pausing it, leaving the map, opening a screen; the boards' worker | `menus_part` |
 | `demos( )` | recording, playback, watching, what a demo is stamped with | `demos_part`, `demos_play`, `demos_stamps` |
 | `coop( )` | coop link, Solo Co-op, lobby, host swap, chat, recorded partner | `coop_part`, `coop_lobby`, `coop_partner` |
-| `imports( )` | the SAR setup import itself: what it changes, Apply and Undo | `import_part` |
 
 What `p2sr_status` prints is in `client_status.cpp`.
 
 These have no part, and add themselves from the folder of their feature:
-- the menus' screens, the console, the boards and submitting runs;
+- the menus' screens, the console, the boards, submitting runs and the SAR setup import;
 - what belongs to a run or to practice: the timers, restart and instant restart, the takeover, the practice tools
   (`src/features/practice/practice_rows.h` has their switches), split triggers and their editor, viewsnaps, the load
   delay and the funnel.

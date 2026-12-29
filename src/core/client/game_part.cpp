@@ -8,7 +8,7 @@
 #include "game_modules.h"
 #include "game_profile.h"
 #include "game_state.h"
-#include "import_part.h"
+#include "import/sar_import.h"
 #include "latency/frame_limiter.h"
 #include "loading_part.h"
 #include "part_callbacks.h"
@@ -134,7 +134,7 @@ namespace p2sr {
 		m_client->settings( ).m_held_values.put_back_record( );
 
 		// a cfg the game ran at its start bound imported keys again.
-		m_client->imports( ).keep_imported_binds( );
+		m_client->get< sar_import::SarImport >( ).keep_imported_binds( );
 	}
 
 	// -- the front-end trims --
