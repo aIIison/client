@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · A game class says that it has a virtual destructor
+**Decision:** a class in `src/source_sdk/` whose functions sit one slot later on Linux only because of its virtual
+destructor says so once, in a line right before them that reads like C++. Their Linux slots are then not written out.
+The functions themselves stay `Virtual< type, slot > Name;`: forms with the name first were looked at and not taken.
+**Means:** `using VirtualDtor::Virtual;` (`interface.h`), in 18 classes. `docs/style.md`, "The game's functions in one
+place", shows it.
+
 ### 2026-12-29 · maintainer · The recorded partner gets through the whole co-op run
 **Decision:** a player has to be able to finish the full co-op run with a recorded partner, as either robot, also after
 they come late, fall or die in a level. Work on it goes on until every level does.

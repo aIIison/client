@@ -5,16 +5,18 @@
 
 namespace p2sr::sdk {
 
-	// GameConsole004 (client): the stock console panel. the engine's start-up path for -console activates it directly.
-	// GCC gives its virtual destructor two slots, so every slot is one further on Linux (docs/re/console.md).
+	// GameConsole004 (client): the stock console panel. the engine's start-up path for -console activates it directly
+	// (docs/re/console.md).
 	class IGameConsole final : public Interface {
 	public:
 		static constexpr const char* version{ "GameConsole004" };
 
+		using VirtualDtor::Virtual;
+
 		union {
-			Virtual< void( ), 1, 2 > Activate;
-			Virtual< void( ), 3, 4 > Hide;
-			Virtual< bool( ), 5, 6 > IsConsoleVisible;
+			Virtual< void( ), 1 > Activate;
+			Virtual< void( ), 3 > Hide;
+			Virtual< bool( ), 5 > IsConsoleVisible;
 		};
 	};
 	static_assert( sizeof( IGameConsole ) == 1, "nothing may stand before a Virtual" );

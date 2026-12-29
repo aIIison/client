@@ -39,8 +39,10 @@ namespace p2sr::sdk {
 
 	class C_BaseEntity : public Interface {
 	public:
+		using VirtualDtor::Virtual;
+
 		union {
-			Virtual< IClientAlphaProperty*( ), 9, 10 > GetClientAlphaProperty;
+			Virtual< IClientAlphaProperty*( ), 9 > GetClientAlphaProperty;
 		};
 
 		// the part the client draws it through.

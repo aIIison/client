@@ -37,8 +37,10 @@ namespace p2sr::sdk {
 	// what every entity and static prop is to a trace.
 	class IHandleEntity final : public Interface {
 	public:
+		using VirtualDtor::Virtual;
+
 		union {
-			Virtual< const std::uint32_t&( ), 2, 3 > GetRefEHandle;
+			Virtual< const std::uint32_t&( ), 2 > GetRefEHandle;
 		};
 	};
 	static_assert( sizeof( IHandleEntity ) == 1, "nothing may stand before a Virtual" );

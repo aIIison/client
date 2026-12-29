@@ -32,15 +32,16 @@ namespace p2sr::sdk {
 	public:
 		static constexpr const char* version{ "VModelInfoClient004" };
 
-		// each a slot later on Linux, after GCC's second destructor.
+		using VirtualDtor::Virtual;
+
 		union {
-			Virtual< const void*( int index ), 1, 2 > GetModel;
+			Virtual< const void*( int index ), 1 > GetModel;
 
 			// 0 or less for a model the map didn't precache.
-			Virtual< int( const char* name ), 2, 3 > GetModelIndex;
+			Virtual< int( const char* name ), 2 > GetModelIndex;
 
 			// the model's file name, models/... .mdl; "?" for a null model.
-			Virtual< const char*( const void* model ), 3, 4 > GetModelName;
+			Virtual< const char*( const void* model ), 3 > GetModelName;
 		};
 	};
 	static_assert( sizeof( IVModelInfoClient ) == 1, "nothing may stand before a Virtual" );

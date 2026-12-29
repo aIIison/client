@@ -46,13 +46,15 @@ namespace p2sr::sdk {
 	// names, add only the offset, and may be used only for a field that was found.
 	class CBaseEntity : public Interface {
 	public:
-		union {
-			Virtual< const datamap_t*( ), 11, 12 > GetDataDescMap;
+		using VirtualDtor::Virtual;
 
-			Virtual< void( ), 51, 52 > Think;
+		union {
+			Virtual< const datamap_t*( ), 11 > GetDataDescMap;
+
+			Virtual< void( ), 51 > Think;
 
 			// a null pointer leaves that part as it is.
-			Virtual< void( const vector_t* origin, const vector_t* angles, const vector_t* velocity, bool slow_high_accuracy ), 113, 114 > Teleport;
+			Virtual< void( const vector_t* origin, const vector_t* angles, const vector_t* velocity, bool slow_high_accuracy ), 113 > Teleport;
 		};
 
 		// an input for the entity, from the map, a script or another entity. every class shares it
@@ -181,11 +183,13 @@ namespace p2sr::sdk {
 	static_assert( sizeof( CBaseEntity ) == 1, "nothing may stand before a Virtual" );
 
 	// what a weapon has besides, in a class of its own: a Virtual stands at the start of its object.
-	class CBaseCombatWeapon {
+	class CBaseCombatWeapon : public Interface {
 	public:
+		using VirtualDtor::Virtual;
+
 		union {
 			// gives the owner's view model this weapon's model (docs/re/viewmodel.md).
-			Virtual< void( ), 255, 256 > SetViewModel;
+			Virtual< void( ), 255 > SetViewModel;
 		};
 	};
 	static_assert( sizeof( CBaseCombatWeapon ) == 1, "nothing may stand before a Virtual" );
