@@ -219,15 +219,14 @@ Parallel work is only safe if everyone codes against the same small set of inter
 Wave 0 writes these headers and the doc that explains them. After that, a refactor that behaves the
 same may change one, and a change in what it promises is a `contract` issue.
 
-- **`core/client.h`**: the `Client` class (p2boost's `Plugin` pattern). Every feature is a member
-  object with `bool install( ... )`, idempotent `void remove( )`, `installed( )` and `set_enabled( )`.
-  `install_features( )` wraps each call in `require( ok, "message" )`, so a failed feature stays
-  off and is listed by `p2sr_status` instead of crashing the game.
+- **`core/client.h`**: the `Client` class (p2boost's `Plugin` pattern). It starts the settings, the run history, the UI
+  and the engine bridge, then every class that added itself, and stops them the other way round. One that can't start
+  stays off and is listed by `p2sr_status` instead of crashing the game.
 - **`core/component.h`**: what a feature, a HUD element or a screen derives from. Each adds itself, says what it needs and
-  carries its own row; the parts of `Client` and the table below empty as the older ones move.
-- **`core/feature_table.h`**: one row per feature (like p2boost's `fix_table.h`): name, default,
+  carries its own row.
+- **`core/feature_table.h`**: what a feature's row holds, as its class gives it: name, default,
   help text, and a **run status**: `allowed`, `pending_approval` (timing-neutral, not
-  yet verified) or `practice_only`. The Run-mode badge is computed from this table.
+  yet verified) or `practice_only`. The Run-mode badge is computed from these rows.
 - **`core/events.h`**: typed game events with listeners as plain function pointers plus a
   `void* context` (p2boost's callback style): `map_loaded`, `level_start`, `level_end`,
   `cm_timer_start`, `cm_timer_stop`, `player_spawn`, `restart`, `demo_start`, `demo_stop`,

@@ -1,8 +1,8 @@
 #include "client.h"
 #include "clock.h"
 #include "component.h"
-#include "viewsnaps_base.h"
 #include "version.h"
+#include "viewsnaps_base.h"
 
 #include <string>
 

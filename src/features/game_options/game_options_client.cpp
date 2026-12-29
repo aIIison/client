@@ -9,8 +9,8 @@
 #include "console.h"
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/custom_actions_page.h"
-#include "keyboard_layout.h"
 #include "kept_options.h"
+#include "keyboard_layout.h"
 #include "old_keys.h"
 #include "settings/keyboard.h"
 

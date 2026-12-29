@@ -9,9 +9,9 @@
 #include "demos/demo_start.h"
 #include "demos/demo_timing.h"
 #include "demos/engine_demo_player.h"
-#include "hud/hud.h"
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_screen.h"
+#include "hud/hud.h"
 #include "menus/menu_screen.h"
 
 #include <algorithm>
