@@ -363,7 +363,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x00` record | u8 count, then entries: the loaded-plugin record from here on | at each file's start and when a library loads, unloads or registers a name |
 | `0x01` record, continued | u8 count, then entries: more of the record just before | when the record needs more than one message (2048 bytes) |
 | `0x02` variable | name, value (SAR's 0x02) | the variables a demo records that aren't at their default, at the start; each change |
-| `0x08` pause | u32 ticks it lasted, u8 timed (SAR's 0x08), u32 ticks the fullgame timer counted for it (#1341; absent before) | when a pause ends |
+| `0x08` pause | u32 ticks it lasted, u8 timed (SAR's 0x08), u32 ticks the fullgame timer counted for it (#1341; absent before) | when a pause ends, and at a file's end for the part of one that goes on (#2201). The length is measured time over the tick interval |
 | `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment, and a `finish` segment for the time after the last one (none in a fullgame run, whose last split is its end); only its time when they don't fit one message (2048 bytes) | at a finished run, in its last demo |
 | `0x0B` timestamp | u16 year, u8 month (0 to 11), day, hour, minute, second, UTC (SAR's 0x0B) | at the start |
 | `0x0C` file | u32 CRC-32, path relative to the game folder (SAR's 0x0C) | at the start, or once the client has hashed them |
@@ -382,7 +382,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
 | `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | required in the first demo of a fullgame run started from a save, optional in later demos of that run (#1344, #1972) |
-| `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `game file` or `mod`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
+| `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `game file`, `mod` or `timing`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
 | `0x2E` content mods | u8 count (0: none), then each loaded content mod: its id, u8 approved, the 32-byte BLAKE3 hash of its files (zeros: unreadable) | at the start; they load only with the game (#1758) |
 | `0x2F` content mods, continued | u8 count, then content mods: more of the list just before | when the list needs more than one message |
 | `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
@@ -392,6 +392,12 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x34` held | a moment: `<yyyy-mm-dd hh:mm:ss.mmm> UTC, tick <n> of <map>`, the game's tick (only the time before any map) | before a message that waited: the next message is of that moment, not of the demo's tick (#2198) |
 | `0x35` end | `level over` or `stopped` | the client's last message in every file (#2198) |
 | `0x36` more splits | SAR's 0x12 layout: more of the `0x0A` or `0x12` just before, whose list and total go on here | when the splits need more than one message (#2198) |
+| `0x40` clamped frames | u8 paused, u8 count (up to 160), then each frame the engine counted as another length than it had: u32 tick, f32 seconds it had, f32 seconds it counted as | in play and pauses, in their order; together, once a second at most or when 160 are there (#2201) |
+| `0x41` frame setup | `fps_max <n>[ lifted for a load], 1 ms floor <on\|off\|unknown>, fixed step <ms\|none>, forced pacing <ms\|none>` | what frames are counted under from the next one on: at the first frame of play in a file; each change in play (#2201) |
+| `0x42` first frame | `at tick <n>: <ms> ms passed, <ms> ms to the engine, counted as <ms> ms; <frame setup>` | a level's first frame that is played, under the setup it was counted with, once per level and file (#2201) |
+| `0x43` speed | `<speed>, <n> ticks in <ms> ms after tick <n>; all of it <the same>; a tick is <ms> ms` | when a stretch of play outside 0.9 to 1.1 ends: its worst window, then all of it (#2201) |
+| `0x44` speed measured | `<speed>, <n> ticks in <ms> ms after tick <n>, <n> departures; a tick is <ms> ms, by the <server's\|guest's own> ticks`, or `nothing: <why>` | at a file's end, for all its play (#2201) |
+| `0x45` pause measured | `at tick <n>: <ms> ms, <n\|unknown> idle server ticks; <the fullgame timer's policy>, <n> ticks credited; by <cause>, <single player\|host\|guest>` | with every `0x08` (#2201) |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
@@ -443,6 +449,45 @@ the format: it is for the verifier to weigh, and never fails a demo.
   unsigned, and the Signature row says `missing`.
 - *The player* is told in Run mode, once per recording, as soon as a demo of it closes without all of
   its data or without its signature. The demo's card says it in the row *Data*.
+
+*Timing* (#2201). What the client measured, not what it was set to: how fast the game ran, which frames the engine
+clamped, how a load ended and what each clock made of a pause. A reading outside the limits says that it was so, never
+why, and none of it is a verdict. All times are the client's monotonic clock's, read once a frame, so a change of the
+computer's date or time moves nothing. A length is right to one frame at each end.
+
+- *Speed* (`0x43`, `0x44`) is the ticks the game went on, times the tick interval, over the real time they took: 1 is
+  normal. Limits, warm-up and window are SourceAutoRecord's: below 0.9 or above 1.1 counts (0.9 and 1.1 themselves
+  don't), a level's first 60 ticks aren't measured, and a window has at least 30 ticks. The client looks at the window
+  that ends in each frame, so one that SourceAutoRecord reports is always among them. It can also find more: a single
+  hitch of about 60 ms over the engine's 100 ms ceiling is enough.
+  - A pause, a load and a demo's start close the window, and the next one starts after them. Their time is in no speed.
+    An earlier tick in the same level is a level that started over, with a new warm-up.
+  - Stretches of fewer than 30 ticks between two of those are in the file's total and make no departure.
+  - On a coop partner's side the ticks are that client's own, which follow the server's. The message says so.
+  - `nothing` means that there was no play to measure. It isn't a speed of 0.
+- *Clamped frames* (`0x40`) are those where the engine's own two frame times differ, the condition under which
+  SourceAutoRecord writes its 0x0F. `floor`: a frame under 1 ms was counted as 1 ms, so the game ran ahead. The client's
+  `frametime_uncap` takes that floor out in play. `ceiling`: one over 100 ms was counted as 100 ms, so the game fell
+  behind. Frames of a load aren't written.
+  - A fixed step (`host_framerate`, or the client's own while it hurries a load or a savestate) replaces the frame time
+    and clamps nothing. It shows as a variable (`0x02`) or in the setup's `fixed step`, and in the speed.
+  - With `host_timescale` other than 1 both times are scaled.
+- *A load's end* (`0x42`, `0x41`). `load_uncap` lifts `fps_max` for a load and puts it back after it. The first played
+  frame still ran under the load's values, which is why it has its own setup, and the change back to the player's is the
+  `0x41` that follows. A value the player set during the load is the one that comes back, and also a `0x02`.
+- *Pauses* (`0x45`). Three clocks, side by side: the real time, the ticks the server was called for without simulating,
+  and what the fullgame timer credited. The timer credits real time, not idle ticks, and only on `sp_a1_wakeup` in a
+  single player run (`counts pauses here`), so equal pauses can have other idle ticks and the same credit.
+  `0 ticks credited` where it counts pauses is a pause that was too short. A chamber's attempt never counts a pause:
+  the message says that one was going, next to the fullgame run's part when both were.
+  - `it was on before`: the pause began before this file, or before the level came in. `it goes on`: the file ended in
+    it. Then each file has its own part, and none of them has the time between two files.
+  - A run that starts during a pause is credited from its own start; the length is still the whole pause's.
+  - The cause is what the client knows to hold the pause: its pause menu, its console, a panel of its own, or the game's
+    own menu. `an unknown cause` is anything else, such as the `pause` command or the partner's pause.
+  - A guest has no server in its game: its idle ticks are `unknown`, not 0.
+- *Not known.* If the engine's clamp isn't found (`p2sr_status` says so), there are no `0x40` messages and the setup says
+  `1 ms floor unknown`: missing clamped frames then mean nothing. A demo playing back measures nothing.
 
 *Client settings outside the console* (#1020). The crosshair and portal indicator are set in
 the client's Settings, so the demo's console variables don't show them. Every file records
@@ -700,7 +745,7 @@ This is an approximation. [Pause abuse](https://rules.portal2.sr/#pause-abuse) d
 pause helped the run. Where allowed, [time those pauses](https://rules.portal2.sr/#timing) even on
 other maps. Check the video for pauses to add or remove. The client's log prints
 "N paused ticks on sp_a1_wakeup are timed" when Wakeup ends, and `p2sr_status` shows the
-run's paused ticks on Wakeup. Each pause's `0x08` record says how long it lasted and, from the
+run's paused ticks on Wakeup. Each pause's `0x08` record (one per file for a pause that goes over two) says how long it lasted and, from the
 timer's own count, whether the timer counted it and how many ticks it added (#1341): one pause
 on Wakeup is timed with its ticks, a pause anywhere else is untimed with none. The counted ticks
 of every record add up to the run's paused ticks on Wakeup, each pause once, and

@@ -380,6 +380,10 @@ namespace p2sr::demos {
 				print_list( where, entry, "content HUD element", print, context );
 				break;
 
+			case stamp::message_clamped_frames:
+				print_list( when, entry, "clamped frame", print, context );
+				break;
+
 			default: {
 				const std::string text = entry.m_name + ( entry.m_value.empty( ) ? "" : " " + entry.m_value );
 

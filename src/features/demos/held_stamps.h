@@ -21,6 +21,7 @@ namespace p2sr::demos {
 		input,
 		files,  // the game files' checksums
 		mods,
+		timing,  // the game's speed, its frames and its pauses
 		count
 	};
 
