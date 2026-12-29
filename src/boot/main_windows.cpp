@@ -3,6 +3,7 @@
 #include "boot_instant.h"
 #include "boot_launch.h"
 #include "boot_log.h"
+#include "dialog.h"
 #include "files.h"
 #include "os.h"
 #include "p2sr_version.h"
@@ -33,8 +34,6 @@ namespace p2sr::boot {
 		// p2sr_core.dll's version export, to catch a core from another build.
 		using core_version_fn_t = const char*(WINAPIV*)( );
 
-		constexpr const wchar_t* dialog_title = L"P2SR Client";
-
 		// Steam's library and manifest files are small; anything over 4 MB isn't one.
 		constexpr std::size_t max_steam_file{ 4 * 1024 * 1024 };
 
@@ -56,7 +55,7 @@ namespace p2sr::boot {
 			if( !log_path( ).empty( ) )
 				message += "\n\nThe log is at " + log_path( ) + ".";
 
-			MessageBoxW( nullptr, os::to_wide( message ).c_str( ), dialog_title, MB_OK | MB_ICONERROR );
+			os::show_error( "P2SR Client", message );
 
 			return 1;
 		}

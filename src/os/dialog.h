@@ -2,8 +2,8 @@
 
 #include <string>
 
-// a question before the game starts, for the boot step: one dialog with two labelled
-// buttons, never Yes and No. on Linux it is zenity's or kdialog's.
+// the boot step's dialogs, before the game starts: a question with two labelled buttons, never
+// Yes and No, and the reason why the game can't start. on Linux they are zenity's or kdialog's.
 namespace p2sr::os {
 	enum class choice_t {
 		first,
@@ -15,4 +15,7 @@ namespace p2sr::os {
 	// button, a second line after '\n' the note under it. UTF-8.
 	choice_t ask_two( const char* title, const char* heading, const char* text, const char* first, const char* second,
 	                  std::string& problem );
+
+	// one message with one button, for a start that fails; returns once it is closed. UTF-8.
+	void show_error( const char* title, const std::string& text );
 }

@@ -110,4 +110,8 @@ namespace p2sr::os {
 
 		return choice;
 	}
+
+	void show_error( const char* title, const std::string& text ) {
+		MessageBoxW( nullptr, to_wide( text ).c_str( ), to_wide( title ).c_str( ), MB_OK | MB_ICONERROR );
+	}
 }
