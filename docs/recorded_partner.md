@@ -946,7 +946,7 @@ elsewhere, never in the way.
   on both sides, one hidden game each, started through the session. The driven player has a body, and P may go back. A
   level works when the game goes on to the next map by itself and P let its robot go.
   - **`-Late <ticks>`** makes the player late for everything by as much. **`-Death`** lets them fall once, 40% into the
-    run, and go on from 30% of it.
+    run (`-DeathAt`), and go on from 30% of it.
   - **The table** says how often each of the two fell and P went back. That fails nothing.
   - It takes a folder with the runs' demos: `tests/game/amc_session_download.cfg` makes one, with the partner screen's
     own Download.

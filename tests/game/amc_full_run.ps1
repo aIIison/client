@@ -10,8 +10,9 @@
 # A level works when the game goes on to the next map by itself, and the partner let its robot go at the level's end.
 # How it got there is in the table and fails nothing: a partner that waits, falls and goes back in its run is meant to.
 # - -Late <ticks>: the driven player waits that long 30 ticks into the run, so it is late for everything by as much.
-# - -Death: the driven player falls once, $deathAt into the run, and goes on from $deathBack of it, as a person does who
-#   comes back from a respawn. It is placed on its run then and has no body (p2sr_test_drive_miss needs that).
+# - -Death: the driven player falls once, -DeathAt percent into the run, and goes on from 10 before that, as a person does
+#   who comes back from a respawn. It is placed on its run then and has no body (p2sr_test_drive_miss needs that). It has
+#   to land first: a level whose run is in a funnel or between two portals at that moment needs another -DeathAt.
 # - -Sides is the partner's robot.
 # The levels, their runs and times come from src/data/partner_segments.cpp. The table goes to the screen and to
 # <Out>/table.md, each game's lines to <Out>/<level>_<side>.log.
@@ -22,6 +23,7 @@ param(
     [string[]]$Sides = @('orange', 'blue'),
     [int]$Late = 0,
     [switch]$Death,
+    [int]$DeathAt = 40,
     [string]$Out = '',
     [int]$Jobs = 4,
     [string]$Build = '',
@@ -31,8 +33,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$deathAt = 0.4
-$deathBack = 0.3
 if ($Late -gt 0 -and $Death) { Write-Error '-Late or -Death, not both' -ErrorAction Continue; exit 2 }
 
 $Demos = (Resolve-Path -LiteralPath $Demos).Path
@@ -60,7 +60,7 @@ $chosen = @($all | Where-Object { -not $Levels.Count -or $_.Map -in $Levels })
 
 if ($Jobs -gt 1 -and -not $RealTime -and $chosen.Count * $Sides.Count -gt 1) {
     $pass = @('-Demos', "`"$Demos`"", '-Jobs', '1', '-Late', $Late)
-    if ($Death) { $pass += '-Death' }
+    if ($Death) { $pass += '-Death', '-DeathAt', $DeathAt }
     if ($Build) { $pass += '-Build', "`"$((Resolve-Path -LiteralPath $Build).Path)`"" }
     if ($Game) { $pass += '-Game', "`"$Game`"" }
 
@@ -123,7 +123,7 @@ function Invoke-Level($level, [string]$side) {
     $trouble = if ($Late -gt 0) {
         "p2sr_test_drive_hold $slot 30 $Late"
     } elseif ($Death) {
-        "p2sr_test_drive_miss $slot $([int]($deathAt * $level.Ticks)) $([int]($deathBack * $level.Ticks))"
+        "p2sr_test_drive_miss $slot $([int]($DeathAt / 100 * $level.Ticks)) $([int](($DeathAt - 10) / 100 * $level.Ticks))"
     } else {
         ''
     }
