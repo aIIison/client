@@ -1,6 +1,7 @@
 #include "client.h"
 #include "config.h"
 #include "feature_table.h"
+#include "loading/load_delay.h"
 #include "run/ghost.h"
 #include "screen_input.h"
 #include "settings/feature_settings.h"
@@ -14,6 +15,7 @@
 #include "test_support.h"
 #include "run/timer.h"
 #include "tests.h"
+#include "triggers/trigger_tools.h"
 #include "ui.h"
 
 #include <algorithm>
@@ -36,7 +38,7 @@ namespace p2sr::tests {
 			const auto timescale = config.find( "practice_timescale" );
 
 			// the file's values are the start's defaults.
-			if( !( !config.toggle( view ) && client.value( feature_t::trigger_view ) == 0 &&
+			if( !( !config.toggle( view ) && client.value( triggers::TriggerView::which( ) ) == 0 &&
 			       config.integer( slot ) == 1 && !config.toggle( every ) ) )
 				return false;
 
@@ -45,14 +47,14 @@ namespace p2sr::tests {
 				return false;
 
 			// an edit is read by the features at once, and the saved value stays.
-			if( !( model.toggle( view ) && config.toggle( view ) && client.value( feature_t::trigger_view ) == 1 &&
+			if( !( model.toggle( view ) && config.toggle( view ) && client.value( triggers::TriggerView::which( ) ) == 1 &&
 			       config.saved( view ) == 0.0 && model.stored( view ) == 1.0 && model.set_value( slot, "5" ) &&
 			       config.integer( slot ) == 5 && config.saved( slot ) == 1.0 && model.stored( slot ) == 5.0 &&
 			       model.step( slot, 1.0 ) && config.integer( slot ) == 6 ) )
 				return false;
 
 			if( !( model.changed_from_default( view ) && model.reset( view ) && !config.toggle( view ) &&
-			       client.value( feature_t::trigger_view ) == 0 && !model.changed_from_default( view ) ) )
+			       client.value( triggers::TriggerView::which( ) ) == 0 && !model.changed_from_default( view ) ) )
 				return false;
 
 			if( !( model.set_value( slot, "5" ) && !session.set( slot, 12.0 ) && session.set( slot, 3.0 ) &&
@@ -94,7 +96,7 @@ namespace p2sr::tests {
 			const auto timescale = config.find( "practice_timescale" );
 
 			// p2sr_feature edits a session row the same way.
-			if( !( rows.set( feature_t::trigger_view, 1 ) && config.toggle( view ) && config.saved( view ) == 0.0 ) )
+			if( !( rows.set( triggers::TriggerView::which( ), 1 ) && config.toggle( view ) && config.saved( view ) == 0.0 ) )
 				return false;
 
 			// a kept row is saved.
@@ -107,7 +109,7 @@ namespace p2sr::tests {
 
 			if( !( session.session( delay ) && config.integer( delay ) == 0 && config.variant_count( delay ) == 0 &&
 			       !rows.placeable( delay ) && model.set_value( delay, "2000" ) && config.integer( delay ) == 2000 &&
-			       client.value( feature_t::load_delay ) == 2000 && config.saved( delay ) == 0.0 ) )
+			       client.value( LoadDelay::which( ) ) == 2000 && config.saved( delay ) == 0.0 ) )
 				return false;
 
 			return true;

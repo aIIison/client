@@ -3,11 +3,14 @@
 #include "coop_part.h"
 #include "demos_part.h"
 #include "feature_table.h"
+#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "mod_loader.h"
 #include "os.h"
+#include "part_callbacks.h"
 #include "run_part.h"
 #include "shell.h"
+#include "takeover/takeover.h"
 #include "text.h"
 #include "tools_part.h"
 #include "version.h"
@@ -46,7 +49,7 @@ namespace p2sr {
 		sources.m_store     = &m_client->store( );
 		sources.m_config    = &m_client->config( );
 		sources.m_events    = &m_client->events( );
-		sources.m_timer     = &run.m_fullgame;
+		sources.m_timer     = &m_client->get< fullgame::Timer >( );
 		sources.m_saves     = run.m_saves_folder.c_str( );
 		sources.m_run_saves = run_saves.c_str( );
 		sources.m_actions   = fullgame_actions( );
@@ -103,7 +106,7 @@ namespace p2sr {
 	// for the timer, so it would carry on.
 	bool MenusPart::end_run_after( bool started ) {
 		if( started )
-			m_client->run( ).m_fullgame.reset_run( );
+			m_client->get< fullgame::Timer >( ).reset_run( );
 
 		return started;
 	}
@@ -133,7 +136,7 @@ namespace p2sr {
 		start.m_run         = menus_callback< &MenusPart::load_save >;
 		start.m_context     = m_client;
 		start.m_target      = save;
-		start.m_run_goes_on = m_client->run( ).m_fullgame.state( ) == timer::timer_state_t::running;
+		start.m_run_goes_on = m_client->get< fullgame::Timer >( ).state( ) == timer::timer_state_t::running;
 
 		return m_preflight.start( start );
 	}
@@ -257,9 +260,9 @@ namespace p2sr {
 		actions.m_retry   = boards_callback< &boards::Boards::retry_partner_demo >;
 
 		// the takeover's own part.
-		actions.m_revision  = run_callback< &RunPart::m_takeover, &takeover::Takeover::revision >;
-		actions.m_start     = run_callback< &RunPart::m_takeover, &takeover::Takeover::start_ahead >;
-		actions.m_look_away = run_callback< &RunPart::m_takeover, &takeover::Takeover::look_away >;
+		actions.m_revision  = component_callback< &takeover::Takeover::revision >;
+		actions.m_start     = component_callback< &takeover::Takeover::start_ahead >;
+		actions.m_look_away = component_callback< &takeover::Takeover::look_away >;
 
 		return actions;
 	}
@@ -271,7 +274,7 @@ namespace p2sr {
 		// practice, without the recorded partner or takeover of an earlier start.
 		m_client->set_mode( run_mode_t::practice );
 		m_client->coop( ).m_recorded_partner.stop( );
-		m_client->run( ).m_takeover.stop( );
+		m_client->get< takeover::Takeover >( ).stop( );
 
 		// a coop map outside a coop session starts as Solo Co-op.
 		if( cm::practice_solo_coop( map, m_client->game_state( ).m_coop_role ) )
@@ -302,7 +305,7 @@ namespace p2sr {
 	// a session that follows its chamber changes.
 	bool MenusPart::practice_with_recorded_partner( const char* map ) {
 		m_cm_finish.set_chamber_list( cm::chamber_list_t::practice );
-		m_client->run( ).m_takeover.stop( );
+		m_client->get< takeover::Takeover >( ).stop( );
 
 		return m_client->coop( ).start_partner( map );
 	}
@@ -325,11 +328,13 @@ namespace p2sr {
 
 	// in run mode too: starting it switches to practice.
 	bool MenusPart::takeover_offered( ) const {
-		return m_client->feature_available( feature_t::takeover ) && m_client->feature( feature_t::takeover ) != 0;
+		const takeover::Takeover& takeover = m_client->get< takeover::Takeover >( );
+
+		return takeover.works( ) && takeover.value( ) != 0;
 	}
 
 	void MenusPart::takeover_run( const char* map, bool partner, practice::takeover_run_t& run ) {
-		RunPart& part = m_client->run( );
+		takeover::Takeover& takeover = m_client->get< takeover::Takeover >( );
 
 		// a recorded partner plays the other robot, else both are the player's.
 		takeover::robots_t robots{ };
@@ -340,9 +345,9 @@ namespace p2sr {
 		}
 
 		// its points are read from now on.
-		part.m_takeover.look_ahead( map, robots );
-		run.m_problem = part.m_takeover.problem( );
-		run.m_demo    = part.m_takeover.demo_state( );
+		takeover.look_ahead( map, robots );
+		run.m_problem = takeover.run_problem( );
+		run.m_demo    = takeover.demo_state( );
 
 		// the WR's time and runners, once the boards know them.
 		timer::board_run_t record{ };

@@ -1,3 +1,5 @@
+#include "game_options/portal_funnel.h"
+#include "practice/practice_rows.h"
 #include "sample_settings.h"
 
 #include "board_submit/submit_rows.h"
@@ -389,13 +391,13 @@ namespace p2sr::sandbox {
 			if( which == route_line::RouteLine::which( ) && !sample_challenge_mode )
 				return "The route line needs challenge mode";
 
-			return sample_no_savestates && which == feature_t::savestates
+			return sample_no_savestates && which == practice::Savestates::which( )
 			           ? "Needs Restart with instant savestates, at the top right"
 			           : nullptr;
 		}
 
 		bool allowed_in_run( void*, feature_t which ) {
-			return which == feature_t::funnel_into_portals && sample_challenge_mode;
+			return which == game_options::PortalFunnel::which( ) && sample_challenge_mode;
 		}
 
 		const char* locked_reason( void*, const char* setting ) {

@@ -5,6 +5,8 @@
 #include "feature_table.h"
 #include "folders.h"
 #include "fps/frametime_uncap.h"
+#include "fullgame/fullgame.h"
+#include "game_options/portal_funnel.h"
 #include "game_part.h"
 #include "hud/crosshair.h"
 #include "latency/frame_limiter.h"
@@ -218,7 +220,7 @@ namespace p2sr {
 		}
 
 		// the funnel row also acts in a challenge mode run, as the rules allow.
-		const auto              funnel_row = static_cast< std::size_t >( feature_t::funnel_into_portals );
+		const auto              funnel_row = static_cast< std::size_t >( game_options::PortalFunnel::which( ) );
 		const bool              challenge  = m_client->game_state( ).m_challenge_mode;
 		demos::stamp_feature_t& funnel     = state.m_features[ funnel_row ];
 
@@ -263,14 +265,14 @@ namespace p2sr {
 
 	// the fullgame timer's run, and whether a partner's client was sent it.
 	void DemosPart::stamp_run( demos::stamp_run_t& run ) const {
-		const fullgame::Timer& timer = m_client->run( ).m_fullgame;
+		const fullgame::Timer& timer = m_client->get< fullgame::Timer >( );
 
 		run = demos::stamp_of( timer, m_client->game_state( ), m_client->coop( ).m_coop_link.sent_run( timer.run_id( ) ) );
 	}
 
 	// the save a fullgame run starts from; false when it starts from none.
 	bool DemosPart::stamp_run_save( demos::stamp_run_save_t& save ) const {
-		const fullgame::Timer&          timer  = m_client->run( ).m_fullgame;
+		const fullgame::Timer&          timer  = m_client->get< fullgame::Timer >( );
 		const fullgame::start_choice_t& choice = timer.start_choice( );
 
 		if( !timer.category( ).m_start_choice || !choice.m_save )
@@ -289,7 +291,7 @@ namespace p2sr {
 		EngineBridge&          engine      = m_client->game( ).m_engine;
 		const FrametimeUncap&  frame_times = m_client->get< FrametimeUncap >( );
 		const LoadUncap&       load_uncap  = m_client->get< LoadUncap >( );
-		const fullgame::Timer& timer       = m_client->run( ).m_fullgame;
+		const fullgame::Timer& timer       = m_client->get< fullgame::Timer >( );
 
 		// this frame, as the engine has it.
 		frame.m_times_known = frame_times.frame_times( frame.m_passed, frame.m_counted );

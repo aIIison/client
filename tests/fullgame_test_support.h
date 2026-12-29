@@ -2,7 +2,6 @@
 
 // a fullgame run in a game made here.
 
-#include "client/run_part.h"
 #include "config.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
@@ -24,7 +23,7 @@ namespace p2sr::tests {
 	// fires in a run: loads, level starts and ends, entity inputs, frames.
 	struct fullgame_rig_t : hud_world_t {
 		Store&           m_store{ m_client.store( ) };
-		fullgame::Timer& m_timer{ m_client.run( ).m_fullgame };
+		fullgame::Timer& m_timer{ m_client.get< fullgame::Timer >( ) };
 		std::uint32_t    m_not_legal{ };  // run mode's reasons right now
 
 		~fullgame_rig_t( ) {

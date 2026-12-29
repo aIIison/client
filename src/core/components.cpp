@@ -32,9 +32,11 @@ namespace p2sr {
 			for( component_entry_t* entry : entries( ) )
 				all.emplace_back( entry->m_make( ), entry );
 
-			// by name, so that every start has the same order.
+			// by name, then by stage, so that every start has the same order.
 			std::sort( all.begin( ), all.end( ), []( const made_t& a, const made_t& b ) {
-				return std::strcmp( a.first->name( ), b.first->name( ) ) < 0;
+				const int names = std::strcmp( a.first->name( ), b.first->name( ) );
+
+				return names ? names < 0 : a.first->stage( ) < b.first->stage( );
 			} );
 
 			known_t known;
@@ -256,6 +258,13 @@ namespace p2sr {
 
 		if( FeatureBase* const feature = component.as_feature( ) )
 			feature->m_on = false;
+	}
+
+	void Components::first_frame( ) {
+		for( Component* const component : m_order ) {
+			if( component->m_works )
+				component->first_frame( );
+		}
 	}
 
 	void Components::follow( ) {

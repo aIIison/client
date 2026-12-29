@@ -1,5 +1,8 @@
 #include "fullgame.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
+#include "client/run_part.h"
 #include "clock.h"
 #include "console.h"
 #include "text.h"
@@ -25,10 +28,39 @@ namespace p2sr::fullgame {
 		bool at_menu( const game_state_t& state ) noexcept {
 			return !state.m_map[ 0 ] && !state.m_loading;
 		}
+
+		// what a chapter run starts with goes to the server's player.
+		bool give_chapter_setup( void* game, const chapter_setup_t& setup, const char*& why ) {
+			return static_cast< EngineBridge* >( game )->give_chapter_setup( setup.m_betsrighter, setup.m_fly, why );
+		}
+	}
+
+	Timer::Timer( ) : Feature{ "autosplitter", "split fullgame runs automatically on map changes" } {
+		goes_in( stage_t::fullgame );
 	}
 
 	Timer::~Timer( ) {
 		remove( );
+	}
+
+	void Timer::install( ) {
+		fullgame_sources_t sources{ };
+
+		// what it follows, and where it records runs.
+		sources.m_events = &events( );
+		sources.m_store  = &store( );
+		sources.m_config = &config( );
+		sources.m_state  = &client( ).game_state( );
+
+		sources.m_give_setup   = &give_chapter_setup;
+		sources.m_give_context = &game( );
+
+		// a run counts the same way as an attempt.
+		sources.m_not_legal         = run_callback< &RunPart::fullgame_not_legal >;
+		sources.m_not_legal_context = &client( );
+
+		if( !install( sources ) )
+			fail( "there is no room for its listeners" );
 	}
 
 	bool Timer::install( const fullgame_sources_t& sources ) {
@@ -183,7 +215,7 @@ namespace p2sr::fullgame {
 			m_timer->start( tick );
 	}
 
-	const char* Timer::problem( ) const noexcept {
+	const char* Timer::rules_problem( ) const noexcept {
 		if( m_following )
 			return nullptr;
 
@@ -832,7 +864,7 @@ namespace p2sr::fullgame {
 		print( context, line );
 
 		// what keeps it from working, or from being exact.
-		if( const char* why = problem( ) ) {
+		if( const char* why = rules_problem( ) ) {
 			std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s", why );
 			print( context, line );
 		}
@@ -842,5 +874,18 @@ namespace p2sr::fullgame {
 			print( context, "[p2sr]   fullgame: coop times aren't exact to the rules: the coop level resume and "
 			                "transition events are unavailable, so each level counts from its start to its end, "
 			                "transition videos included" );
+	}
+
+	// -- the load_removal row --
+
+	LoadRemoval::LoadRemoval( ) : Feature{ "load_removal", "pause the fullgame timer while the game loads" } {
+		row( "Fullgame", "Load removal", "Pauses the timer while the game loads." );
+		goes_in( stage_t::fullgame );
+		needs< Timer >( );
+	}
+
+	// the timer removes them until it is told not to, so it hears a row that was never on too.
+	void LoadRemoval::follow( ) {
+		get< Timer >( ).set_load_removal( on( ) );
 	}
 }

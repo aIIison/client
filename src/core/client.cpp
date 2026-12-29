@@ -18,6 +18,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "files.h"
+#include "fullgame/fullgame.h"
 #include "game_modules.h"
 #include "os.h"
 #include "store_schema.h"
@@ -180,7 +181,10 @@ namespace p2sr {
 		menus( ).install_preflight( );
 		components( ).install( stage_t::menus );
 		imports( ).install_imports( );
-		tools( ).install_trigger_tools( );
+
+		if( feature_available( feature_t::settings_screen ) )
+			tools( ).install_triggers_page( );
+
 		hud( ).install_crosshair( );
 		settings( ).install_about( );
 		settings( ).install_preload( );
@@ -240,9 +244,6 @@ namespace p2sr {
 		game( ).install_display( );
 		game( ).install_bridge( m_game_state );
 
-		// load_delay waits in map_loaded; whether the bridge hooked it is known at the first frame (connect_console).
-		require( feature_t::load_delay, true, "" );
-
 		// p2sr_feature goes next to p2sr_status once the bridge reached the console, on every OS and game, with or
 		// without the performance fixes.
 		require( m_events.add_listener< frame_event_t >( member_callback< &Client::connect_console >, this ),
@@ -266,30 +267,25 @@ namespace p2sr {
 		// the timer's attempts, a watched demo's splits, and what keeps a run from the boards.
 		demos( ).install_start( );
 		run( ).install_attempts( );
+		components( ).install( stage_t::timer );
 		demos( ).install_watched_run( );
 		run( ).install_guard( );
-		run( ).install_restart( );
 
 		// the partner: the robot you play, their view, and a recorded one.
 		coop( ).install_robot_switch( );
 		coop( ).install_remote_view( );
 		coop( ).install_recorded_partner( );
 
-		// the practice tools, the split triggers, the ghost and the coop link.
-		tools( ).install_practice( );
+		// what belongs to a run or to practice, and the coop link.
 		loading( ).install_instant_savestates( );
-		tools( ).install_viewsnaps( );
-		tools( ).install_triggers( );
 		components( ).install( stage_t::run );
-		run( ).install_instant_restart( );
-		run( ).install_takeover( );
 		coop( ).install_link( );
 
 		// they hear a map load and a level start after everything above.
 		run( ).follow_maps( );
 		tools( ).install_base_sets( );
 		run( ).follow_levels( );
-		run( ).install_fullgame( );
+		components( ).install( stage_t::fullgame );
 		run( ).install_workshop( );
 	}
 
@@ -340,18 +336,12 @@ namespace p2sr {
 		menus( ).connect_workshop_page( );
 		coop( ).connect_workshop( );
 
-		// did the bridge hook the map loads load_delay waits in?
-		if( !m_events.available( event_t::map_loaded ) )
-			feature_failed( feature_t::load_delay,
-			                "the engine bridge hears no map loads (LevelInitPostEntity isn't hooked)" );
-
 		// without the console the bridge already lists that p2sr_status and its other commands are missing; these go
 		// with them.
 		game( ).add_commands( );
 		settings( ).add_commands( );
 		mods( ).add_commands( );
 		run( ).add_commands( );
-		tools( ).add_commands( );
 		hud( ).add_commands( );
 		menus( ).add_commands( );
 		demos( ).add_commands( );
@@ -419,7 +409,7 @@ namespace p2sr {
 
 		// both robots are played in this game, under a Solo Co-op category.
 		return game( ).m_engine.coop_partner( ) == coop_partner_t::splitscreen &&
-		       run( ).m_fullgame.category( ).m_session == fullgame::session_t::splitscreen;
+		       get< fullgame::Timer >( ).category( ).m_session == fullgame::session_t::splitscreen;
 	}
 
 	demos::stamp::place_t Client::place_stamp( const Config& config, const settings::FeatureSettings& rows,
@@ -598,18 +588,14 @@ namespace p2sr {
 
 		const bool menu_on = feature_active( feature_t::main_menu );
 
-		// the run, its timer and the game's own menus and popups.
+		// the demos, the HUD and the game's own menus and popups.
 		demos( ).m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
 		game( ).m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
 		loading( ).m_loading.set_enabled( feature_active( feature_t::loading_screen ) );
 		game( ).m_hide_cm_popup.set_enabled( feature_active( feature_t::hide_cm_popup ) );
-		run( ).m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
-		run( ).m_restart.set_auto( feature_active( feature_t::auto_restart ) );
 		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
 		demos( ).m_demo_stamps.content_hud_changed( );
 		demos( ).m_demo_stamps.state_changed( );
-
-		run( ).m_takeover.set_enabled( feature_active( feature_t::takeover ) );
 
 		// the main menu's row covers every screen it opens.
 		menus( ).m_menu.set_enabled( menu_on );
@@ -621,16 +607,11 @@ namespace p2sr {
 		demos( ).m_demos_screen.set_enabled( menu_on );
 		demos( ).m_playback.set_enabled( menu_on );
 
-		// the boards, the fullgame timer, and the tools in the level.
+		// the boards, and what else shows in the level.
 		menus( ).m_boards.set_enabled( feature_active( feature_t::leaderboards ) );
-		run( ).m_fullgame.set_enabled( feature_active( feature_t::autosplitter ) && !coop( ).m_partner_session.active( ) );
-		run( ).m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
-		tools( ).m_trigger_tools.set_editor_enabled( feature_active( feature_t::trigger_editor ) );
-		tools( ).m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
 		hud( ).m_crosshair.set_enabled( feature_active( feature_t::custom_crosshair ),
 		                                feature_active( feature_t::custom_quickhud ) );
 		coop( ).m_recorded_partner.set_enabled( feature_active( feature_t::recorded_partner ) );
-		tools( ).m_viewsnaps.set_enabled( feature_active( feature_t::viewsnaps ) );
 		hud( ).update_stock_crosshair( );
 
 		// the pause menu, the coop screens and the console.
@@ -652,15 +633,9 @@ namespace p2sr {
 		mods( ).m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
 		mods( ).m_modpacks_page.refresh( );
 
-		// the matcher has no switch: off, it holds no set, and the next map load reads one again.
-		if( !feature_active( feature_t::triggers ) )
-			tools( ).m_triggers.clear( );
-
-		// the settings screen has none either: off, it just closes.
+		// the settings screen has no switch: off, it just closes.
 		if( !feature_active( feature_t::settings_screen ) )
 			close_settings_screens( );
-
-		settings( ).follow_funnel( );
 
 		// the run badge (HUD and menu) follows the mode and the features.
 		run( ).m_run_mode.update( m_mode, m_features, m_available );

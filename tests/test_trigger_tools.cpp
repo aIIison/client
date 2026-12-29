@@ -86,7 +86,7 @@ namespace p2sr::tests {
 
 		// run mode: the editor and the view refuse with the practice message.
 		bool refuses_in_run_mode( tools_fixture_t& fixture, TriggerTools& tools ) {
-			tools.set_editor_enabled( false );
+			tools.set_enabled( false );
 			fixture.command( tools, "edit" );
 			fixture.command( tools, "view", "1" );
 			if( !( !tools.editor( ).editing( ) && fixture.m_printed.find( "edit refused" ) != std::string::npos &&
@@ -100,7 +100,7 @@ namespace p2sr::tests {
 		// practice: a zone dropped at the player is drawn, then saved, a crouch fly split too.
 		bool drops_and_saves( tools_fixture_t& fixture, TriggerTools& tools, const std::string& folder ) {
 			fixture.m_mode = run_mode_t::practice;
-			tools.set_editor_enabled( true );
+			tools.set_enabled( true );
 			fixture.m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
 			if( !( tools.drop_zone( ) && tools.editor( ).editing( ) && tools.editor( ).set( ).m_rules.size( ) == 1 &&
 			       fixture.m_draw.count( ) == 2 + 7 && tools.drawing( ) ) )
@@ -187,7 +187,7 @@ namespace p2sr::tests {
 			if( !( tools.drop_zone( ) && tools.editor( ).editing( ) ) )
 				return false;
 
-			tools.set_editor_enabled( false );
+			tools.set_enabled( false );
 			if( !( !tools.editor( ).editing( ) && fixture.m_draw.count( ) == 0 &&
 			       std::strstr( tools.message( ), "unsaved trigger edits were dropped" ) ) )
 				return false;
@@ -195,13 +195,13 @@ namespace p2sr::tests {
 			// the mode switched to Run and back, twice, with both on: cleared
 			// each time, through a restart too, then the current set only.
 			for( int time = 0; time < 2; ++time ) {
-				tools.set_editor_enabled( true );
+				tools.set_enabled( true );
 				tools.set_view_enabled( true );
 				if( !( tools.drawing( ) && fixture.m_draw.count( ) == 2 && tools.drop_zone( ) &&
 				       fixture.m_draw.count( ) == 2 + 2 + 7 ) )
 					return false;
 
-				tools.set_editor_enabled( false );
+				tools.set_enabled( false );
 				tools.set_view_enabled( false );
 				if( !( !tools.editor( ).editing( ) && !tools.drawing( ) && fixture.m_draw.count( ) == 0 ) )
 					return false;
@@ -438,7 +438,7 @@ namespace p2sr::tests {
 		// the door removes itself: reopened, the editor still lists its rule, only the box is gone.
 		bool keeps_missing_rule( tools_fixture_t& fixture, TriggerTools& tools ) {
 			tools.set_view_enabled( false );
-			tools.set_editor_enabled( true );
+			tools.set_enabled( true );
 			fixture.m_entities = { };
 			add_entity( fixture.m_entities, "trigger_once", "other", true );
 			if( !( !tools.edit( ) && tools.editor( ).editing( ) && tools.map_picks( ).empty( ) &&
@@ -497,7 +497,7 @@ namespace p2sr::tests {
 			       keeps_missing_rule( fixture, tools ) ) )
 				return false;
 
-			tools.set_editor_enabled( false );
+			tools.set_enabled( false );
 			tools.remove( );
 
 			return !tools.installed( );
@@ -608,7 +608,7 @@ namespace p2sr::tests {
 				return false;
 
 			fixture.m_mode = run_mode_t::practice;
-			tools.set_editor_enabled( true );
+			tools.set_enabled( true );
 			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
 			fixture.command( tools, "every", "1" );
 			tools.edit( );
@@ -671,7 +671,7 @@ namespace p2sr::tests {
 
 				m_panel.set_clipboard( fake_copy, fake_paste );
 				m_fixture->m_mode = run_mode_t::practice;
-				m_tools.set_editor_enabled( true );
+				m_tools.set_enabled( true );
 				m_fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
 
 				return true;
@@ -860,7 +860,7 @@ namespace p2sr::tests {
 				return false;
 
 			fixture.m_mode = run_mode_t::run;
-			tools.set_editor_enabled( false );
+			tools.set_enabled( false );
 			trigger_set_t after;
 			if( !( !panel.showing( ) && !tools.editor( ).editing( ) &&
 			       load_for_map( folder.c_str( ), "sp_test", after, error ) && after.m_name == "Doors, imported" ) )
@@ -1112,7 +1112,7 @@ namespace p2sr::tests {
 			if( !( tools.install( fixture.sources( folder.c_str( ) ) ) ) )
 				return false;
 
-			tools.set_editor_enabled( true );
+			tools.set_enabled( true );
 			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
 
 			if( !( stops_and_undoes( tools ) && asks_before_stopping( fixture, tools, folder ) &&

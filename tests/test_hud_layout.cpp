@@ -1,6 +1,5 @@
 #include "tests.h"
 
-#include "client/run_part.h"
 #include "config.h"
 #include "config_file.h"
 #include "events.h"
@@ -374,7 +373,7 @@ namespace p2sr::tests {
 			using hud::layout_id_t;
 			hud_world_t      world;
 			game_state_t&    state = world.m_state;
-			fullgame::Timer& timer = world.m_client.run( ).m_fullgame;
+			fullgame::Timer& timer = world.m_client.get< fullgame::Timer >( );
 
 			fullgame::fullgame_sources_t run{ &world.m_events, nullptr, nullptr, nullptr };
 			run.m_state = &state;

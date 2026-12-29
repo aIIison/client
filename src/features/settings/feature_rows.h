@@ -20,26 +20,16 @@ namespace p2sr::settings {
 
 	// feature_table's. a feature of its own says its row itself (FeatureBase::row).
 	inline constexpr row_label_t table_labels[]{
-	    { feature_t::auto_restart, "Challenge mode", "Restart when behind your PB",
-	      "Restarts the chamber once you fall behind it, whatever you compare against." },
 	    { feature_t::coop_link, "Challenge mode", "Share timer and splits",
 	      "With a partner who also uses the client." },
-	    { feature_t::load_removal, "Fullgame", "Load removal", "Pauses the timer while the game loads." },
-	    { feature_t::triggers, "Triggers", "Split triggers", "Splits a chamber where the set for its map says." },
-	    { feature_t::trigger_view, "Triggers", "Show triggers", "Draws triggers and split zones in the world." },
 	    { feature_t::hud, "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." },
 	    { feature_t::custom_crosshair, "Crosshair", "Crosshair",
 	      "Your own crosshair in place of the game's four dots." },
 	    { feature_t::custom_quickhud, "Crosshair", "Portal indicator",
 	      "Which portals are placed, on the left and right of the crosshair." },
-	    { feature_t::funnel_into_portals, "Movement", "Funnel into portals",
-	      "Eases you into a portal you walk toward. Always on in a full game run." },
-	    { feature_t::viewsnaps, "Viewsnaps", "Viewsnaps", "One count up and one right lands the view on the shot." },
 	    { feature_t::auto_demos, "Demos", "Record every attempt", "PB demos are kept forever." },
 	    { feature_t::leaderboards, "Leaderboards", "Leaderboards",
 	      "Shows the challenge mode boards, and downloads runs to watch." },
-	    { feature_t::load_delay, "Coop", "Load delay",
-	      "Milliseconds to wait at the end of every coop load, 0 for none." },
 	};
 
 	// switches that stand for several rows: fixes that do one job share a row, which leads their section and is on while
@@ -114,7 +104,5 @@ namespace p2sr::settings {
 
 	// a row that can have exceptions by place, and be held by a bind when it is on/off: every listed
 	// row but the load delay, a coop session's own value that nothing keeps.
-	inline bool conditional_row( feature_t which ) noexcept {
-		return which != feature_t::load_delay;
-	}
+	bool conditional_row( feature_t which );
 }

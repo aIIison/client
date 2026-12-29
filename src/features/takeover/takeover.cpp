@@ -5,6 +5,7 @@
 #include "coop/robot_switch.h"
 #include "find_or_add.h"
 #include "practice/practice_logic.h"
+#include "run/instant_restart.h"
 #include "server/entities.h"
 #include "text.h"
 #include "vector_maths.h"
@@ -33,6 +34,12 @@ namespace p2sr::takeover {
 	}
 
 	// -- set up --
+
+	Takeover::Takeover( )
+	    : Feature{ "takeover", "play the WR in your own view up to a point of it, then hand you the controls" } {
+		practice_only( );
+		after< instant_restart::InstantRestart >( );
+	}
 
 	Takeover::~Takeover( ) {
 		remove( );
@@ -147,7 +154,7 @@ namespace p2sr::takeover {
 	}
 
 	void Takeover::start( ) {
-		if( !m_enabled || on( ) )
+		if( !m_enabled || running( ) )
 			return;
 
 		// the next frame looks for the run and goes on once it is read (follow_run).
@@ -156,7 +163,7 @@ namespace p2sr::takeover {
 	}
 
 	void Takeover::stop( ) {
-		if( !on( ) )
+		if( !running( ) )
 			return;
 
 		release( );
@@ -204,7 +211,7 @@ namespace p2sr::takeover {
 
 	bool Takeover::start_ahead( ) {
 		const bool read = !m_ahead_map.empty( ) && m_map == m_ahead_map && !m_problem;
-		if( !m_enabled || on( ) || !read )
+		if( !m_enabled || running( ) || !read )
 			return false;
 
 		wait_for_level( );
@@ -242,7 +249,7 @@ namespace p2sr::takeover {
 		// the run stays while it is being played, and nothing is read while the player plays: only from a menu, where
 		// its points are picked, or when it is to start.
 		const bool ahead  = state.m_map[ 0 ] == '\0' && !m_ahead_map.empty( );
-		const bool wanted = m_phase == phase_t::reading || ( !on( ) && ( state.m_paused || ahead ) );
+		const bool wanted = m_phase == phase_t::reading || ( !running( ) && ( state.m_paused || ahead ) );
 
 		if( !wanted || m_loader.busy( ) )
 			return;
@@ -374,7 +381,7 @@ namespace p2sr::takeover {
 	}
 
 	void Takeover::on_level_start( const level_start_event_t& event ) {
-		if( !on( ) || m_phase == phase_t::reading )
+		if( !running( ) || m_phase == phase_t::reading )
 			return;
 
 		// every start of the chamber plays the run again. another map ends it, and so does a demo of this one.
@@ -406,7 +413,7 @@ namespace p2sr::takeover {
 	}
 
 	void Takeover::on_level_end( const level_end_event_t& ) {
-		if( !on( ) || m_phase == phase_t::reading )
+		if( !running( ) || m_phase == phase_t::reading )
 			return;
 
 		release( );

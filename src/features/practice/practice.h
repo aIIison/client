@@ -3,6 +3,8 @@
 #include "callback.h"
 #include "config.h"
 #include "bridge/coop_logic.h"
+#include "bridge/savestate_service.h"
+#include "component.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
@@ -14,8 +16,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
-// the practice tools, each behind its practice_only feature row. switching to run mode puts back everything they
+// the practice tools, each behind its practice_only row (practice_rows.h). switching to run mode puts back everything they
 // changed; nothing runs per frame. in coop the server is the host's game: a guest's noclip goes to it, their bookmarks
 // through its P2SR host, and most other tools are unavailable. game thread only.
 namespace p2sr::practice {
@@ -142,17 +145,19 @@ namespace p2sr::practice {
 		bool ( *m_tell_guest )( void* context, coop_savestate_news_t news, std::size_t slot, const char* why ){ };
 	};
 
-	class Practice {
+	class Practice : public SelfAdding< Practice, Component > {
 	public:
-		Practice( ) = default;
-		~Practice( );
-		Practice( const Practice& )            = delete;
-		Practice& operator=( const Practice& ) = delete;
+		Practice( );
+		~Practice( ) override;
+
+		void        install( ) override;
+		void        remove( ) override;
+		void        first_frame( ) override;
+		std::string status( ) const override;
 
 		// adds the settings and listens to mode changes and map loads. false when
 		// any of that failed.
 		bool install( const practice_sources_t& sources );
-		void remove( );
 
 		// what is kept with each instant savestate: its map, timer, split triggers and place on the route line.
 		struct instant_slot_t {
@@ -230,8 +235,13 @@ namespace p2sr::practice {
 		void instant_done( const instant_done_t& done );
 
 	private:
-		// practice_actions.cpp: the settings and the key actions.
+		// practice_actions.cpp: the settings and the key actions; practice_commands.cpp: the console commands.
 		// practice_savestates.cpp: savestates, a coop guest's too.
+		// practice_client.cpp: what the tools ask of the client.
+
+		practice_sources_t client_sources( );
+		bool               request_savestate( bool load, std::size_t slot );
+		void               savestate_done( const savestate_done_t& result );
 
 		// says a line where the command or action wants it; print may be null.
 		static void say( print_fn_t print, void* context, const char* line );

@@ -1,7 +1,5 @@
 #include "fullgame_hud.h"
 
-#include "client.h"
-#include "client/run_part.h"
 #include "hud/hud_timer.h"
 #include "text.h"
 
@@ -30,12 +28,12 @@ namespace p2sr::fullgame {
 	}
 
 	void FullgameHud::install( ) {
-		if( client( ).feature_available( feature_t::autosplitter ) )
+		if( get< Timer >( ).works( ) )
 			HudElement::install( );
 	}
 
 	const Timer& FullgameHud::timer( ) const noexcept {
-		return client( ).run( ).m_fullgame;
+		return get< Timer >( );
 	}
 
 	// while the timer is off, or a demo plays that isn't a fullgame run's, it has nothing to say. on a map that is no

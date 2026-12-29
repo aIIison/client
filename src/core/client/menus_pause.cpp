@@ -6,10 +6,15 @@
 #include "game_state.h"
 #include "hud_part.h"
 #include "loading_part.h"
+#include "part_callbacks.h"
+#include "run/instant_restart.h"
+#include "run/restart.h"
 #include "run_part.h"
 #include "settings_part.h"
+#include "takeover/takeover.h"
 #include "text.h"
 #include "tools_part.h"
+#include "viewsnaps/viewsnaps.h"
 
 // the pause menu: what its entries do, the Session settings panel over it, and how Esc opens it.
 namespace p2sr {
@@ -61,8 +66,8 @@ namespace p2sr {
 		// the menu's entries.
 		actions.m_resume       = menus_callback< &MenusPart::resume_game >;
 		actions.m_restart      = menus_callback< &MenusPart::restart_from_pause >;
-		actions.m_instant      = member_callback< &Client::run, &RunPart::restarts_instantly >;
-		actions.m_restart_plan = member_callback< &Client::run, &RunPart::m_restart, &restart::Restart::plan >;
+		actions.m_instant      = component_callback< &instant_restart::InstantRestart::restarts_here >;
+		actions.m_restart_plan = component_callback< &restart::Restart::plan >;
 		actions.m_settings     = menus_callback< &MenusPart::open_settings >;
 		actions.m_hud_layout   = member_callback< &Client::hud, &HudPart::open_hud_editor >;
 		actions.m_exit         = menus_callback< &MenusPart::leave_map >;
@@ -100,7 +105,7 @@ namespace p2sr {
 
 	bool MenusPart::restart_from_pause( ) {
 		// the level's own start, also during a takeover: only the Restart key goes back to its point.
-		m_client->run( ).m_takeover.stop( );
+		m_client->get< takeover::Takeover >( ).stop( );
 
 		return m_client->run( ).request_restart( RunPart::restart_t::resume_and_reload );
 	}
@@ -124,7 +129,7 @@ namespace p2sr {
 			return false;
 
 		// a takeover's run is the old chamber's. a recorded partner comes along by itself.
-		m_client->run( ).m_takeover.stop( );
+		m_client->get< takeover::Takeover >( ).stop( );
 
 		return m_client->run( ).start_map( map, m_client->game_state( ).m_challenge_mode );
 	}
@@ -137,7 +142,7 @@ namespace p2sr {
 			return false;
 
 		// a takeover's run is the old map's.
-		m_client->run( ).m_takeover.stop( );
+		m_client->get< takeover::Takeover >( ).stop( );
 
 		return m_client->run_command( "go_to_hub" );
 	}
@@ -207,10 +212,10 @@ namespace p2sr {
 		where.m_coop         = cm::coop_map( state.m_map ) || state.m_coop_role != coop_role_t::none;
 		where.m_coop_chamber = map && map->m_mode == cm_mode_t::coop;
 		where.m_hosting      = state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
-		where.m_takeover     = m_client->run( ).m_takeover.on( );
+		where.m_takeover     = m_client->get< takeover::Takeover >( ).running( );
 
 		// the map as its viewsnap route row names it.
-		copy_text( where.m_map, state.m_map[ 0 ] ? m_client->tools( ).m_viewsnaps.map( ).c_str( ) : "" );
+		copy_text( where.m_map, state.m_map[ 0 ] ? m_client->get< viewsnaps::Viewsnaps >( ).map( ).c_str( ) : "" );
 	}
 
 	bool MenusPart::switch_to_practice( ) {

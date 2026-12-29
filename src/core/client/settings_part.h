@@ -112,11 +112,6 @@ namespace p2sr {
 		// a savestate brought its own options and keys back.
 		void put_options_back( );
 
-		void wait_load_delay( const char* map );
-
-		// the player funnel follows its row, the mode and the map.
-		void follow_funnel( );
-
 		// the Crosshair section is locked while a map is loaded, and for a whole Run mode attempt,
 		// whose rows keep the place they had across its maps (crosshair_attempt). map_change: a map
 		// loaded or a level ended.

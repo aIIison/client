@@ -29,6 +29,9 @@ namespace p2sr {
 		void install( stage_t stage );
 		void remove( stage_t stage );
 
+		// the game runs: each that went in hears it once.
+		void first_frame( );
+
 		// every feature follows its row and the mode.
 		void follow( );
 

@@ -5,8 +5,11 @@
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
+#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "mod_loader.h"
+#include "part_callbacks.h"
+#include "run/timer.h"
 #include "run_part.h"
 #include "ui.h"
 #include "update_check/update_check.h"
@@ -152,7 +155,7 @@ namespace p2sr {
 	// -- a run on the board --
 
 	void MenusPart::board_panel( const char* map, boards::board_panel_t& panel ) {
-		m_boards.panel( map, panel, m_client->run( ).m_timer.comparison( ) );
+		m_boards.panel( map, panel, m_client->get< timer::Timer >( ).comparison( ) );
 	}
 
 	// the timer's splits compare against this run from now on.
@@ -161,7 +164,7 @@ namespace p2sr {
 		if( !m_boards.compare( map, row ) )
 			return false;
 
-		m_client->run( ).m_timer.set_comparison( timer::comparison_t::board_run );
+		m_client->get< timer::Timer >( ).set_comparison( timer::comparison_t::board_run );
 		return true;
 	}
 
@@ -199,7 +202,7 @@ namespace p2sr {
 		actions.m_watch   = menus_callback< &MenusPart::watch_finished_demo >;
 
 		// the run it compares with, and the players on the board.
-		actions.m_comparison  = member_callback< &Client::run, &RunPart::m_timer, &timer::Timer::comparison_splits >;
+		actions.m_comparison  = component_callback< &timer::Timer::comparison_splits >;
 		actions.m_watch_board = boards_callback< &boards::Boards::watch_demo >;
 		actions.m_friend_ids  = lobby_callback< &MatchLobby::friend_ids >;
 		actions.m_avatar      = lobby_callback< &MatchLobby::avatar >;
@@ -222,7 +225,7 @@ namespace p2sr {
 		}
 
 		// a full game run has no panel, so one that doesn't count says so here.
-		const fullgame::Timer& timer = m_client->run( ).m_fullgame;
+		const fullgame::Timer& timer = m_client->get< fullgame::Timer >( );
 		const char*            why   = cm::not_counted_reason( timer.practice( ), timer.not_legal( ) );
 		if( !why && timer.skipped_map( ) )
 			why = "it skipped a map. Start again on the first one";

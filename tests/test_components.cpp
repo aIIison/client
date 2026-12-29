@@ -11,6 +11,7 @@
 #include <regex>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace p2sr::tests {
@@ -33,11 +34,17 @@ namespace p2sr::tests {
 			return found;
 		}
 
-		// the build kept every one of them, each with a name of its own, and there is room for their rows.
+		// the build kept every one of them, each with a name that no other of its stage has, and there is room for their
+		// rows.
 		bool test_components_all_there( ) {
-			const std::vector< std::string >& names = component_names( );
-			const std::set< std::string >     different{ names.begin( ), names.end( ) };
+			const std::vector< std::string >& names   = component_names( );
 			const std::size_t                 written = classes_in_sources( );
+
+			Client                                        client;
+			std::set< std::pair< std::string, stage_t > > different;
+
+			for( const Component* component : client.components( ).in_order( ) )
+				different.emplace( component->name( ), component->stage( ) );
 
 			if( names.size( ) != written )
 				std::printf( "  %zu in the build, %zu in the sources\n", names.size( ), written );
@@ -110,7 +117,7 @@ namespace p2sr::tests {
 			};
 
 			return !client.get< ghost::Ghost >( ).works( ) && !client.get< route_line::RouteLine >( ).works( ) &&
-			       says( "pb_ghost: it needs the CM timer, which couldn't start" ) &&
+			       says( "pb_ghost: it needs cm_timer, which couldn't start" ) &&
 			       says( "route_line: it needs pb_ghost, which couldn't start" ) &&
 			       !client.feature_available( route_line::RouteLine::which( ) );
 		}

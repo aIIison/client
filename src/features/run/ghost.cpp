@@ -43,6 +43,9 @@ namespace p2sr::ghost {
 	Ghost::Ghost( ) : Feature{ "pb_ghost", "race the run your splits compare against" } {
 		row( "Challenge mode", "Ghost", "Races the run you compare against. A PB set while Ghost was off may have none." );
 		off_by_default( );
+
+		// it listens after the timer, which has judged an attempt when the ghost sees it end.
+		needs< timer::Timer >( );
 	}
 
 	Ghost::~Ghost( ) {
@@ -50,20 +53,13 @@ namespace p2sr::ghost {
 	}
 
 	void Ghost::install( ) {
-		// without the timer there is no attempt to race.
-		if( !client( ).feature_available( feature_t::cm_timer ) ) {
-			fail( "it needs the CM timer, which couldn't start" );
-			return;
-		}
-
 		const GamePart& game = client( ).game( );
 		ghost_sources_t sources{ };
 		sources.m_context = &client( );
 
-		// what it follows, and where it draws. it listens after the timer, which has judged an attempt when the ghost
-		// sees it end.
+		// what it follows, and where it draws.
 		sources.m_events    = &events( );
-		sources.m_timer     = &client( ).run( ).m_timer;
+		sources.m_timer     = &get< timer::Timer >( );
 		sources.m_user_data = client( ).user_data( ).c_str( );
 		sources.m_draw      = game.m_screen_lines ? &this->game( ).world_draw( ) : nullptr;
 

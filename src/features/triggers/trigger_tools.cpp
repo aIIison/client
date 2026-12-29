@@ -1,8 +1,12 @@
 #include "trigger_tools.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
+#include "client/part_callbacks.h"
 #include "find_or_add.h"
 #include "run/run_mode.h"
+#include "split_triggers.h"
 #include "text.h"
 
 #include <cmath>
@@ -23,6 +27,11 @@ namespace p2sr::triggers {
 		constexpr float letter_width{ 7.0f };
 		constexpr float pill_top{ 32.0f };
 		constexpr float pill_bottom{ 6.0f };
+
+		// p2sr_trigger view switches the row.
+		bool switch_view( void* client, bool on ) {
+			return static_cast< Client* >( client )->set_feature( TriggerView::which( ), on ? 1 : 0 );
+		}
 
 		// whether a label standing on point covers the screen point x, y. depth is the point's.
 		bool label_covers( const vector_t& point, const char* text, const game_view_t& view, float x, float y,
@@ -84,8 +93,43 @@ namespace p2sr::triggers {
 		};
 	}
 
+	TriggerTools::TriggerTools( ) : Feature{ "trigger_editor", "make and edit split triggers in-game" } {
+		practice_only( );
+		goes_in( stage_t::menus );
+	}
+
 	TriggerTools::~TriggerTools( ) {
 		remove( );
+	}
+
+	void TriggerTools::install( ) {
+		const GamePart& part = client( ).game( );
+
+		tools_sources_t sources{ };
+		sources.m_context = &client( );
+
+		// what they follow and where the sets are.
+		sources.m_events    = &events( );
+		sources.m_config    = &config( );
+		sources.m_state     = &client( ).game_state( );
+		sources.m_user_data = client( ).user_data( ).c_str( );
+
+		// the panel, and the zones in the world. null: without it.
+		sources.m_ui   = part.m_render.installed( ) ? &ui( ) : nullptr;
+		sources.m_draw = part.m_screen_lines ? &game( ).world_draw( ) : nullptr;
+
+		// the player's keys, view and map.
+		sources.m_binding      = engine_callback< &EngineBridge::key_binding >;
+		sources.m_view         = engine_callback< &EngineBridge::view >;
+		sources.m_map_entities = engine_callback< &EngineBridge::map_entities >;
+
+		// the mode, the view's row, and a saved set.
+		sources.m_mode     = member_callback< &Client::mode >;
+		sources.m_set_view = &switch_view;
+		sources.m_reload   = component_callback< &SplitTriggers::reload >;
+
+		if( !install( sources ) )
+			fail( "its keys, listener or panel were refused" );
 	}
 
 	bool TriggerTools::install( const tools_sources_t& sources ) {
@@ -174,7 +218,7 @@ namespace p2sr::triggers {
 		m_installed     = false;
 	}
 
-	void TriggerTools::set_editor_enabled( bool enabled ) {
+	void TriggerTools::set_enabled( bool enabled ) {
 		m_editor_enabled.store( enabled, std::memory_order_relaxed );
 
 		// switching it off drops the edit.
@@ -195,6 +239,18 @@ namespace p2sr::triggers {
 		load_view( );
 		load_entities( );
 		redraw( );
+	}
+
+	TriggerView::TriggerView( ) : Feature{ "trigger_view", "draw triggers and split zones in the world" } {
+		row( "Triggers", "Show triggers", "Draws triggers and split zones in the world." );
+		off_by_default( );
+		practice_only( );
+		goes_in( stage_t::menus );
+		needs< TriggerTools >( );
+	}
+
+	void TriggerView::set_enabled( bool enabled ) {
+		get< TriggerTools >( ).set_view_enabled( enabled );
 	}
 
 	// -- the session --

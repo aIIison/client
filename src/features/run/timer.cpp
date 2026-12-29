@@ -2,18 +2,63 @@
 
 #include "callback.h"
 #include "checkpoints.h"
+#include "client.h"
+#include "client/menus_part.h"
+#include "client/run_part.h"
 #include "clock.h"
 #include "text.h"
-#include "triggers/triggers.h"
+#include "triggers/split_triggers.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <new>
 
 // the live timer: the game's events, the attempt from its start to its end, and its splits.
 namespace p2sr::timer {
+	Timer::Timer( ) : Feature{ "cm_timer", "time challenge mode runs from game ticks, with splits and comparisons" } {
+		goes_in( stage_t::timer );
+	}
+
 	Timer::~Timer( ) {
 		remove( );
+	}
+
+	void Timer::install( ) {
+		timer_sources_t sources{ };
+		sources.m_context = &client( );
+
+		// what it follows, and where it records attempts.
+		sources.m_events   = &events( );
+		sources.m_store    = &store( );
+		sources.m_config   = &config( );
+		sources.m_triggers = &get< triggers::SplitTriggers >( ).matcher( );
+
+		// the board run that the splits compare against. the boards install later, but nobody asks them before an
+		// attempt starts.
+		sources.m_board_run      = boards_callback< &boards::Boards::board_run >;
+		sources.m_view_board_run = boards_callback< &boards::Boards::view_run >;
+		sources.m_board_revision = boards_callback< &boards::Boards::runs_revision >;
+
+		// an attempt counts only while its run badge is legal.
+		sources.m_not_legal = run_callback< &RunPart::attempt_not_legal >;
+
+		if( !install( sources ) )
+			fail( "there is no room for its listeners" );
+	}
+
+	std::string Timer::status( ) const {
+		const char* const states[]{ "idle", "running", "finished" };
+		char              time[ 16 ];
+		char              line[ 160 ];
+
+		format_time( m_ticks, time, sizeof( time ), m_interval );
+
+		std::snprintf( line, sizeof( line ), "timer: %s%s%s, %s, %u splits",
+		               states[ static_cast< std::size_t >( m_state ) ], m_map[ 0 ] ? " on " : "", m_map, time,
+		               static_cast< unsigned >( m_split_count ) );
+
+		return line;
 	}
 
 	bool Timer::install( const timer_sources_t& sources ) {
@@ -534,7 +579,7 @@ namespace p2sr::timer {
 		live.m_new_gold     = shows_golds( ) && beats_gold( live.m_segment, live.m_gold );
 	}
 
-	bool Timer::waits_for( const char* partner, const char* const* names, std::size_t name_count ) const noexcept {
+	bool Timer::waits_for_partner( const char* partner, const char* const* names, std::size_t name_count ) const noexcept {
 		// already reached?
 		for( std::size_t index = 0; index < m_split_count; ++index ) {
 			if( std::strcmp( m_splits[ index ].m_split.m_name, partner ) == 0 )
@@ -563,7 +608,7 @@ namespace p2sr::timer {
 		for( std::size_t index = 0; index < m_split_count; ++index ) {
 			player_split_t player{ };
 			if( !player_split( m_splits[ index ].m_split.m_name, player ) ||
-			    !waits_for( player.m_partner, names, name_count ) )
+			    !waits_for_partner( player.m_partner, names, name_count ) )
 				hits[ count++ ] = m_splits[ index ].m_split;
 		}
 

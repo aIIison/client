@@ -1,5 +1,9 @@
 #include "trigger_tools.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
+#include "client/command_arguments.h"
+#include "console.h"
 #include "run/run_mode.h"
 #include "text.h"
 
@@ -14,6 +18,20 @@ namespace p2sr::triggers {
 		constexpr const char* view_tool{ "the trigger view" };
 
 		constexpr std::size_t line_size{ 320 };
+
+		// the trigger editor from the console, and for the game test (tests/game/trigger_editor.cfg).
+		void trigger_command( const sdk::CCommand& command ) {
+			const auto arguments = arguments_of< 3 >( command );
+
+			g_client.get< TriggerTools >( ).command( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
+		}
+	}
+
+	void TriggerTools::first_frame( ) {
+		game( ).add_word_command( "p2sr_trigger", "Edit this map's split triggers",
+		                          "edit|zone [name]|inputs|pick <n>|rename <name>|action <a>|rotate <deg>|list|save|"
+		                          "done|view <0|1>",
+		                          &trigger_command );
 	}
 
 	void TriggerTools::command( int arguments, const char* const* argument, print_fn_t print, void* context ) {

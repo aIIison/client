@@ -36,23 +36,10 @@ namespace p2sr {
 	// is a class instead (feature.h), whose row comes after these. the named ones move there area by area.
 	enum class feature_t {
 		// client
-		cm_timer,
-		autosplitter,
-		load_removal,
-		triggers,
 		auto_demos,
 		hud,
-		auto_restart,
 		coop_link,
 		leaderboards,
-
-		// practice
-		savestates,
-		teleports,
-		noclip,
-		timescale,
-		trigger_view,
-		trigger_editor,
 
 		// frontend
 		hide_stock_menu,
@@ -78,16 +65,6 @@ namespace p2sr {
 		recorded_partner,
 		// the client's own chat feed and chat box in place of the game's
 		chat_takeover,
-		// the game's player funnel into portals, which a run keeps on
-		funnel_into_portals,
-		// viewsnaps: a route's snaps armed through the raw mouse read's count divider
-		viewsnaps,
-		// a wait at the end of every load, SAR's sar_load_delay
-		load_delay,
-		// a restart without the load
-		instant_restart,
-		// the WR plays up to a point, then the player has the controls
-		takeover,
 
 		count
 	};
@@ -119,36 +96,14 @@ namespace p2sr {
 	};
 
 	inline constexpr feature_info_t feature_table[]{
-	    { "cm_timer", 1, 1, "time challenge mode runs from game ticks, with splits and comparisons",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "autosplitter", 1, 1, "split fullgame runs automatically on map changes", run_status_t::allowed,
-	      feature_group_t::client },
-	    { "load_removal", 1, 1, "pause the fullgame timer while the game loads", run_status_t::allowed,
-	      feature_group_t::client },
-	    { "triggers", 1, 1, "split chambers with mtriggers (custom split triggers)", run_status_t::allowed,
-	      feature_group_t::client },
 	    { "auto_demos", 1, 1, "record every attempt to a demo and keep PB demos forever", run_status_t::allowed,
 	      feature_group_t::client },
 	    { "hud", 1, 1, "draw the in-run HUD: timer, splits, speed, inputs and status", run_status_t::allowed,
-	      feature_group_t::client },
-	    { "auto_restart", 0, 1, "restart the chamber once you fall behind PB pace", run_status_t::allowed,
 	      feature_group_t::client },
 	    { "coop_link", 1, 1, "share the timer and splits with a coop partner who also uses the client",
 	      run_status_t::allowed, feature_group_t::client },
 	    { "leaderboards", 1, 1, "show the challenge mode boards and download runs to watch", run_status_t::allowed,
 	      feature_group_t::client },
-
-	    { "savestates", 1, 1, "save and load the player's position and state", run_status_t::practice_only,
-	      feature_group_t::practice },
-	    { "teleports", 1, 1, "bookmark positions and teleport back to them", run_status_t::practice_only,
-	      feature_group_t::practice },
-	    { "noclip", 1, 1, "fly through walls", run_status_t::practice_only, feature_group_t::practice },
-	    { "timescale", 1, 1, "slow the game down or speed it up", run_status_t::practice_only,
-	      feature_group_t::practice },
-	    { "trigger_view", 0, 1, "draw triggers and split zones in the world", run_status_t::practice_only,
-	      feature_group_t::practice },
-	    { "trigger_editor", 1, 1, "make and edit split triggers in-game", run_status_t::practice_only,
-	      feature_group_t::practice },
 
 	    { "hide_stock_menu", 1, 1, "hide the game's own menus behind ours", run_status_t::allowed,
 	      feature_group_t::frontend },
@@ -194,25 +149,6 @@ namespace p2sr {
 	      "the box selects, copies and pastes, and lines the client causes (the recorded partner's name changes) or "
 	      "that only mods read (SourceAutoRecord's sync lines) never show",
 	      run_status_t::allowed, feature_group_t::frontend },
-	    { "funnel_into_portals", 1, 1,
-	      "the game's own help that eases the player into a portal they walk toward (sv_player_funnel_into_portals); "
-	      "off, they must line up; switching it off changes gameplay, so runs keep it on",
-	      run_status_t::practice_only, feature_group_t::client },
-	    { "viewsnaps", 1, 1,
-	      "arm a map's viewsnaps from srconfigs' routes: a key sets sensitivity, m_yaw and the raw mouse read's count "
-	      "divider so one count up and one right lands the view on the snap, and Reset mouse puts your values back; "
-	      "the client never moves the view (Windows, with m_rawinput 1)",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "load_delay", 0, 5000,
-	      "wait this many milliseconds at the end of every load before the game goes on, as SAR's sar_load_delay does; "
-	      "coop runners use it to set where Bridge Testing's ball cycle is when they start",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "instant_restart", 1, 1,
-	      "restart from a savestate of the level's start instead of loading the level, in a game with instant "
-	      "savestates",
-	      run_status_t::practice_only, feature_group_t::practice },
-	    { "takeover", 1, 1, "play the WR in your own view up to a point of it, then hand you the controls",
-	      run_status_t::practice_only, feature_group_t::practice },
 	};
 
 	static_assert( std::size( feature_table ) == static_cast< std::size_t >( feature_t::count ),

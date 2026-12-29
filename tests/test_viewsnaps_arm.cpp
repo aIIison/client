@@ -801,7 +801,7 @@ namespace p2sr::tests {
 			// the hint, like viewsnaps, is on by default.
 			const setting_id_t hint = rig.m_config.find( hint_setting );
 			if( !( hint != invalid_setting && rig.m_config.toggle( hint ) &&
-			       feature_info( feature_t::viewsnaps ).m_default == 1 ) )
+			       feature_info( viewsnaps::Viewsnaps::which( ) ).m_default == 1 ) )
 				return false;
 
 			// the mouse is untouched until Arm next snap.
@@ -1203,7 +1203,7 @@ namespace p2sr::tests {
 		bool places_follow( client_rig_t& rig, bool in_practice, bool in_challenge ) {
 			rig.load( "sp_a2_column_blocker", in_practice, in_challenge );
 
-			const bool routed    = rig.m_client->tools( ).m_viewsnaps.route( ) != nullptr;
+			const bool routed    = rig.m_client->get< Viewsnaps >( ).route( ) != nullptr;
 			const int  pixels    = rig.m_client->feature( CrosshairScale::which( ) );
 			const bool route     = routed == in_challenge;
 			const bool row       = pixels == ( in_practice ? 48 : 32 );
@@ -1245,11 +1245,11 @@ namespace p2sr::tests {
 			// as if the game's mouse read were there, which viewsnaps need to be on.
 			Client& client = *rig.m_client;
 			client.events( ).dispatch( frame_event_t{ 1, 1.0f / 60.0f, &client.game_state( ) } );
-			client.available( )[ static_cast< std::size_t >( feature_t::viewsnaps ) ] = true;
+			client.available( )[ static_cast< std::size_t >( viewsnaps::Viewsnaps::which( ) ) ] = true;
 			client.apply_enabled_state( );
 
 			// no key is bound here: a load that would arm says so.
-			const Viewsnaps& snaps = client.tools( ).m_viewsnaps;
+			const Viewsnaps& snaps = client.get< Viewsnaps >( );
 			rig.load( "sp_a3_crazy_box", false, true );
 			const bool would_arm = snaps.hint( ).m_shown && snaps.hint( ).m_title == unarmed_title;
 

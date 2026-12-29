@@ -14,6 +14,7 @@
 #include "menus_part.h"
 #include "os.h"
 #include "part_callbacks.h"
+#include "practice/practice.h"
 #include "run_part.h"
 #include "run/run_mode.h"
 #include "settings/button_row.h"
@@ -22,7 +23,6 @@
 #include "settings/settings_layout.h"
 #include "settings/settings_model.h"
 #include "text.h"
-#include "tools_part.h"
 #include "ui.h"
 #include "ui_backend.h"
 #include "version.h"
@@ -37,10 +37,6 @@
 namespace p2sr {
 
 	namespace {
-		// what a tool's row asks the practice tools.
-		template < auto function >
-		constexpr auto tools_callback = member_callback< &Client::tools, &ToolsPart::m_practice_tools, function >;
-
 		// what Keys & mouse asks the custom actions.
 		template < auto function >
 		constexpr auto custom_actions_callback = settings_callback< &SettingsPart::m_custom_actions_page, function >;
@@ -95,12 +91,12 @@ namespace p2sr {
 	bool SettingsPart::add_switch_rows( ) {
 		settings::row_tool_t noclip{ };
 		noclip.m_setting = practice::noclip_row_setting;
-		noclip.m_state   = tools_callback< &practice::Practice::noclipping >;
+		noclip.m_state   = component_callback< &practice::Practice::noclipping >;
 		noclip.m_act     = settings_callback< &SettingsPart::toggle_noclip >;
 
 		settings::row_tool_t timescale{ };
 		timescale.m_setting = practice::timescale_row_setting;
-		timescale.m_state   = tools_callback< &practice::Practice::timescaled >;
+		timescale.m_state   = component_callback< &practice::Practice::timescaled >;
 		timescale.m_act     = settings_callback< &SettingsPart::toggle_timescale >;
 
 		settings::row_tool_t partner{ };
@@ -154,23 +150,23 @@ namespace p2sr {
 	}
 
 	void SettingsPart::toggle_noclip( std::int32_t ) {
-		m_client->tools( ).m_practice_tools.action( "noclip" );
+		m_client->get< practice::Practice >( ).action( "noclip" );
 	}
 
 	void SettingsPart::toggle_timescale( std::int32_t ) {
-		m_client->tools( ).m_practice_tools.action( "timescale" );
+		m_client->get< practice::Practice >( ).action( "timescale" );
 	}
 
 	void SettingsPart::savestate_action( std::int32_t action ) {
-		m_client->tools( ).m_practice_tools.action( action == 0 ? "save_savestate" : "load_savestate" );
+		m_client->get< practice::Practice >( ).action( action == 0 ? "save_savestate" : "load_savestate" );
 	}
 
 	void SettingsPart::bookmark_action( std::int32_t action ) {
-		m_client->tools( ).m_practice_tools.action( action == 0 ? "save_bookmark" : "load_bookmark" );
+		m_client->get< practice::Practice >( ).action( action == 0 ? "save_bookmark" : "load_bookmark" );
 	}
 
 	void SettingsPart::set_slot_serial( std::int32_t ) {
-		m_client->tools( ).m_practice_tools.action( "slot_serial" );
+		m_client->get< practice::Practice >( ).action( "slot_serial" );
 	}
 
 	bool SettingsPart::partner_plays( ) const {

@@ -11,6 +11,7 @@
 #include "render/ui_image.h"
 #include "render/ui_images.h"
 #include "run/attempts.h"
+#include "run/restart.h"
 #include "run/timer.h"
 #include "screen_input.h"
 #include "store.h"
@@ -352,7 +353,7 @@ namespace p2sr::tests {
 
 			// auto_restart isn't installed: it can't be switched on.
 			static int feature( void* context, feature_t which, bool& available ) {
-				available = which != feature_t::auto_restart;
+				available = which != restart::Restart::which( );
 				return of( context ).m_values[ static_cast< std::size_t >( which ) ];
 			}
 
@@ -360,7 +361,7 @@ namespace p2sr::tests {
 				cm_actions_log_t& log = of( context );
 				log.m_log += std::string( "set:" ) + feature_info( which ).m_name + "=" + std::to_string( value ) + " ";
 
-				if( which == feature_t::auto_restart && value )
+				if( which == restart::Restart::which( ) && value )
 					return false;
 
 				log.m_values[ static_cast< std::size_t >( which ) ] = value;

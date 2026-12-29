@@ -354,7 +354,7 @@ namespace p2sr::tests {
 				for( int frames = 0; frames < run_ticks && m_driven; ++frames )
 					frame( );
 
-				return !m_driven && m_takeover.on( );
+				return !m_driven && m_takeover.running( );
 			}
 
 			// the point's place in the list whose name ends so.
@@ -404,7 +404,7 @@ namespace p2sr::tests {
 			game.m_state.m_paused = false;
 			game.m_takeover.press( );
 
-			if( !game.wait_for_restart( ) || game.m_takeover.problem( ) )
+			if( !game.wait_for_restart( ) || game.m_takeover.run_problem( ) )
 				return false;
 
 			// it hurries, covered.
@@ -496,7 +496,7 @@ namespace p2sr::tests {
 			for( int frames = 0; frames < run_ticks; ++frames )
 				game.frame( );
 
-			return !game.m_takeover.on( ) && !game.m_driven && game.said( "The run is over" );
+			return !game.m_takeover.running( ) && !game.m_driven && game.said( "The run is over" );
 		}
 
 		// the button, another map and leaving Practice each give the controls and the game's speed back.
@@ -523,7 +523,7 @@ namespace p2sr::tests {
 			if( why ? !game.said( why ) : !game.m_toasts.empty( ) )
 				return false;
 
-			return !game.m_takeover.on( ) && !game.m_driven && !game.m_shown.m_covered && !game.m_compares &&
+			return !game.m_takeover.running( ) && !game.m_driven && !game.m_shown.m_covered && !game.m_compares &&
 			       !game.m_rushes;
 		}
 
@@ -625,7 +625,7 @@ namespace p2sr::tests {
 			game.m_can_restart = false;
 			game.m_takeover.start( );
 
-			return game.wait_for_restart( ) && !game.m_takeover.on( ) && game.said( "couldn't restart" );
+			return game.wait_for_restart( ) && !game.m_takeover.running( ) && game.said( "couldn't restart" );
 		}
 
 		// a retry goes on from the lead-in, which is kept once, covered, and lands on the same tick and place.
@@ -798,7 +798,7 @@ namespace p2sr::tests {
 			for( int frames = 0; frames < 6; ++frames )
 				game.frame( );
 
-			return game.m_loaded == 0 && !game.m_driven && !game.m_takeover.on( );
+			return game.m_loaded == 0 && !game.m_driven && !game.m_takeover.running( );
 		}
 
 		// the best finish from the point, against the run's time.
@@ -831,8 +831,8 @@ namespace p2sr::tests {
 			change( game );
 			game.m_takeover.press( );
 
-			const bool refused = !game.wait_for_restart( ) && !game.m_takeover.on( ) && game.said( why ) &&
-			                     game.m_takeover.problem( );
+			const bool refused = !game.wait_for_restart( ) && !game.m_takeover.running( ) && game.said( why ) &&
+			                     game.m_takeover.run_problem( );
 
 			if( !refused )
 				std::printf( "    not refused with \"%s\"\n", why );
@@ -915,7 +915,7 @@ namespace p2sr::tests {
 			game.m_robots.m_both = true;
 			game.restart_level( );
 
-			return left_alone && !game.m_takeover.on( ) && game.said( "Your partner changed" );
+			return left_alone && !game.m_takeover.running( ) && game.said( "Your partner changed" );
 		}
 
 		bool test_coop( ) {
@@ -1020,15 +1020,15 @@ namespace p2sr::tests {
 			}
 
 			// another chamber, and back while its demo is still being read.
-			const bool read = !game.m_takeover.problem( ) && !game.m_takeover.start_ahead( );
+			const bool read = !game.m_takeover.run_problem( ) && !game.m_takeover.start_ahead( );
 			game.m_takeover.look_ahead( "sp_a1_intro4", { } );
-			const bool gone = game.m_takeover.problem( ) && !game.pick( "Exit" );
+			const bool gone = game.m_takeover.run_problem( ) && !game.pick( "Exit" );
 			game.m_takeover.look_ahead( chamber, { } );
 
 			if( !read || !gone || game.pick( "Exit" ) )
 				return false;
 
-			for( int tries = 0; tries < 2000 && game.m_takeover.problem( ); ++tries ) {
+			for( int tries = 0; tries < 2000 && game.m_takeover.run_problem( ); ++tries ) {
 				game.frame( );
 				std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
 			}

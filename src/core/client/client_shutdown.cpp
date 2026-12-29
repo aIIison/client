@@ -82,9 +82,8 @@ namespace p2sr {
 		// the store closes.
 		imports( ).m_livesplit_import.remove( );
 
-		// the trigger tools hold world shapes and a page in Settings, so they go before the settings and the UI.
+		// the Split triggers page sits in Settings' navigation too.
 		tools( ).m_triggers_page.remove( );
-		tools( ).m_trigger_tools.remove( );
 		hud( ).m_crosshair.remove( );
 
 		// About sits in Settings' navigation like the pages above. the update check's frame listener goes with
@@ -219,27 +218,21 @@ namespace p2sr {
 		hud( ).m_hud_editor.remove( );
 
 		// the elements read the timers and sit in the HUD's registry, so they go before both.
-		tools( ).m_viewsnaps.remove( );
 		m_components->remove( stage_t::hud );
 		hud( ).m_hud.remove( );
 	}
 
 	void Client::remove_run( ) {
-		// the split triggers, and the installs of the shipped sets.
-		tools( ).m_triggers.remove( );
+		// the installs of the shipped sets.
 		tools( ).m_base_triggers.stop( );
 		tools( ).m_base_viewsnaps.stop( );
 
 		// the session stats read the timer's attempts.
 		run( ).m_attempts.remove( );
 
-		// restart reads the timer.
-		run( ).m_restart.remove( );
-		run( ).m_instant_restart.remove( );
-		tools( ).m_practice_tools.remove( );
-
-		// they hand the players' controls back before the bridge goes.
-		run( ).m_takeover.remove( );
+		// what belongs to a run or to practice reads the timer too. its takeover hands the players' controls back, and
+		// so do these after it.
+		m_components->remove( stage_t::run );
 		coop( ).m_test_drive.remove( );
 		coop( ).m_partner_session.remove( );
 		coop( ).m_recorded_partner.remove( );
@@ -247,9 +240,6 @@ namespace p2sr {
 
 		// the partner view's setting listener goes before the config does.
 		coop( ).m_remote_view.remove( );
-
-		// they read the timer, so they go before it.
-		m_components->remove( stage_t::run );
 
 		// the coop link follows the timer; the bridge, removed first, no longer calls it.
 		coop( ).m_coop_link.remove( );
@@ -261,11 +251,11 @@ namespace p2sr {
 
 		// it hands the timer a watched demo's splits.
 		demos( ).m_watched_run.remove( );
-		run( ).m_timer.remove( );
+		m_components->remove( stage_t::timer );
 
 		// the fullgame timer and the workshop maps' record into the store too.
 		run( ).m_workshop.remove( );
-		run( ).m_fullgame.remove( );
+		m_components->remove( stage_t::fullgame );
 	}
 
 	void Client::remove_services( ) {

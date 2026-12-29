@@ -1,15 +1,14 @@
 #include "settings_part.h"
 
 #include "config.h"
-#include "console.h"
 #include "custom_actions/step_rows.h"
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
+#include "game_options/portal_funnel.h"
 #include "game_part.h"
 #include "game_state.h"
 #include "hud/crosshair.h"
-#include "loading_part.h"
 #include "menus_part.h"
 #include "performance_switch.h"
 #include "recorded_partner/recorded_partner.h"
@@ -20,12 +19,10 @@
 #include "tools_part.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <string>
-#include <thread>
 #include <vector>
 
 // the feature rows as settings rows: their menus, the custom actions, and their values by place.
@@ -162,18 +159,11 @@ namespace p2sr {
 		return settings::feature_reason( which, m_client->errors( ) );
 	}
 
-	// savestates in a start without instant savestates; a feature of its own says what it waits for.
+	// a feature of its own says what it waits for.
 	const char* SettingsPart::row_need( feature_t which ) const {
-		if( const FeatureBase* const feature = m_client->components( ).feature( which ) )
-			return feature->waits_for( );
+		const FeatureBase* const feature = m_client->components( ).feature( which );
 
-		if( which != feature_t::savestates || !m_client->loading( ).savestates_need( ) )
-			return nullptr;
-
-		if( m_client->loading( ).can_restart( ) )
-			return "Needs Restart with instant savestates, at the top right";
-
-		return "Needs instant savestates, which only Practice mode's restart brings";
+		return feature ? feature->waits_for( ) : nullptr;
 	}
 
 	// submitting runs waits for the boards, and the recorded partner plays in challenge mode only.
@@ -190,15 +180,11 @@ namespace p2sr {
 		return recorded_partner::needs_challenge_mode;
 	}
 
-	// the funnel row in Run mode: a challenge mode run may switch it, and so may the menu, where it
-	// waits for the map. a fullgame run can't.
+	// the one practice only row that some runs may switch.
 	bool SettingsPart::run_allowed( feature_t which ) const {
-		const game_state_t& state = m_client->game_state( );
+		using game_options::PortalFunnel;
 
-		if( which != feature_t::funnel_into_portals )
-			return false;
-
-		return !state.m_map[ 0 ] || game_options::funnel_run_allowed( state.m_challenge_mode );
+		return which == PortalFunnel::which( ) && m_client->get< PortalFunnel >( ).run_allowed( );
 	}
 
 	void SettingsPart::set_performance( bool on ) {
@@ -217,9 +203,6 @@ namespace p2sr {
 	// -- each row's menu --
 
 	void SettingsPart::install_row_menu( ) {
-		// the funnel row works wherever the rows do: the cvar is the game's.
-		m_client->available( )[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = true;
-
 		m_settings.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &m_feature_settings );
 		m_settings.set_heading_state( member_callback< &settings::FeatureSettings::heading_state >, &m_feature_settings );
 		m_settings.set_elsewhere( member_callback< &Client::menus, &MenusPart::open_elsewhere >, m_client );
@@ -496,18 +479,14 @@ namespace p2sr {
 		m_client->config( ).save( );
 
 		follow_play( event.m_map, false, std::string{ "map " } + event.m_map + " loaded" );
-		follow_funnel( );
 
 		// the crosshair keeps what it has until the map unloads.
 		follow_crosshair_lock( true, true );
-
-		wait_load_delay( event.m_map );
 	}
 
 	void SettingsPart::level_started( const level_start_event_t& event ) {
 		m_held_values.end_record( );
 		follow_play( event.m_map, true, std::string{ "level " } + event.m_map + " started" );
-		follow_funnel( );
 	}
 
 	void SettingsPart::level_ended( const level_end_event_t& ) {
@@ -545,26 +524,6 @@ namespace p2sr {
 
 	void SettingsPart::run_finished( const timer_finish_event_t& ) {
 		follow_crosshair_lock( );
-	}
-
-	// SAR's sar_load_delay, in coop only. this runs inside the engine's end of the load, so the next
-	// frame's game time takes the wait in as SAR's does (docs/re/engine_events.md).
-	void SettingsPart::wait_load_delay( const char* map ) {
-		if( !play_at( map, false ).m_coop || !m_client->feature_active( feature_t::load_delay ) )
-			return;
-
-		const int wait = m_client->features( )[ static_cast< std::size_t >( feature_t::load_delay ) ];
-
-		console_detail( "[p2sr] load delay: waiting %d ms at the end of the load\n", wait );
-		std::this_thread::sleep_for( std::chrono::milliseconds{ wait } );
-	}
-
-	// practice mode and a challenge mode run may switch the funnel off; a fullgame run keeps the game's.
-	void SettingsPart::follow_funnel( ) {
-		const int  row       = m_client->features( )[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ];
-		const bool challenge = m_client->game_state( ).m_challenge_mode;
-
-		m_cvar_rows.set_funnel_off( game_options::funnel_off( row, m_client->mode( ), challenge ) );
 	}
 
 	// -- the Crosshair section's lock --

@@ -24,6 +24,16 @@ namespace p2sr::instant_restart {
 
 	// -- set-up --
 
+	InstantRestart::InstantRestart( )
+	    : Feature{ "instant_restart",
+	               "restart from a savestate of the level's start instead of loading the level, in a game with instant "
+	               "savestates" } {
+		practice_only( );
+
+		// auto-restart asks for one in the frame it falls behind.
+		after< restart::Restart >( );
+	}
+
 	InstantRestart::~InstantRestart( ) {
 		remove( );
 	}
@@ -76,7 +86,7 @@ namespace p2sr::instant_restart {
 
 	// -- the restart --
 
-	bool InstantRestart::works( ) const {
+	bool InstantRestart::can_restart( ) const {
 		return m_installed && m_sources.m_works( m_sources.m_context );
 	}
 
@@ -114,7 +124,7 @@ namespace p2sr::instant_restart {
 	}
 
 	bool InstantRestart::restart( ) {
-		if( !works( ) )
+		if( !can_restart( ) )
 			return false;
 
 		m_asked = std::chrono::steady_clock::now( );
@@ -221,7 +231,7 @@ namespace p2sr::instant_restart {
 		// out of challenge mode a level may also start from a save, anywhere in the map.
 		m_from_start = m_restarting || m_sources.m_state->m_challenge_mode || m_sources.m_fresh( m_sources.m_context );
 
-		if( m_from_start && !m_refused && works( ) )
+		if( m_from_start && !m_refused && can_restart( ) )
 			begin_making( );
 	}
 
@@ -232,7 +242,7 @@ namespace p2sr::instant_restart {
 		if( std::exchange( m_restarted, false ) )
 			print_restart( event.m_tick );
 
-		if( m_from_start && !moment_known( ) && works( ) )
+		if( m_from_start && !moment_known( ) && can_restart( ) )
 			watch_start( );
 	}
 
@@ -271,7 +281,7 @@ namespace p2sr::instant_restart {
 			make( event );
 
 		// switched off, or Run mode: the memory is of no use any more.
-		if( m_has_arrival && m_step == step_t::idle && !works( ) )
+		if( m_has_arrival && m_step == step_t::idle && !can_restart( ) )
 			forget( );
 
 		if( !m_moment.watching( ) )
@@ -364,7 +374,7 @@ namespace p2sr::instant_restart {
 
 	void InstantRestart::make( const frame_event_t& event ) {
 		// Run mode came meanwhile: its attempt starts with a level of its own.
-		if( !works( ) ) {
+		if( !can_restart( ) ) {
 			abandon( );
 			load_level( );
 
@@ -404,7 +414,7 @@ namespace p2sr::instant_restart {
 			landed( worked );
 		else if( worked )
 			arrived( );
-		else if( works( ) )
+		else if( can_restart( ) )
 			give_up( why );
 	}
 

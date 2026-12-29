@@ -9,6 +9,7 @@
 #include "frame_metrics.h"
 #include "job_queue.h"
 #include "latency/frame_limiter.h"
+#include "practice/practice_rows.h"
 #include "sha256.h"
 #include "spsc_ring.h"
 #include "test_support.h"
@@ -231,10 +232,10 @@ namespace p2sr::tests {
 				return false;
 
 			// noclip acts in Practice only.
-			values[ static_cast< std::size_t >( feature_t::noclip ) ] = 1;
+			values[ static_cast< std::size_t >( practice::Noclip::which( ) ) ] = 1;
 
-			if( feature_active( feature_t::noclip, 1, true, run_mode_t::run ) ||
-			    !feature_active( feature_t::noclip, 1, true, run_mode_t::practice ) )
+			if( feature_active( practice::Noclip::which( ), 1, true, run_mode_t::run ) ||
+			    !feature_active( practice::Noclip::which( ), 1, true, run_mode_t::practice ) )
 				return false;
 
 			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed ||

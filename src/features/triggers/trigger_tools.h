@@ -3,7 +3,7 @@
 #include "callback.h"
 #include "config.h"
 #include "events.h"
-#include "feature_table.h"
+#include "feature.h"
 #include "game_state.h"
 #include "map_triggers.h"
 #include "hud/share_panel.h"
@@ -93,29 +93,32 @@ namespace p2sr::triggers {
 	// an action as the panel shows it; inherit is the set's default.
 	const char* action_label( action_t action, action_t fallback ) noexcept;
 
-	class TriggerTools {
+	// the trigger_editor row, which holds the view's drawing too.
+	class TriggerTools : public Feature< TriggerTools > {
 	public:
 		static constexpr const char* screen_id  = "trigger_editor";
 		static constexpr const char* model_name = "trigger_editor";
 		static constexpr const char* document   = "screens/triggers/editor.rml";
 
-		TriggerTools( ) = default;
-		~TriggerTools( );
-		TriggerTools( const TriggerTools& )            = delete;
-		TriggerTools& operator=( const TriggerTools& ) = delete;
+		TriggerTools( );
+		~TriggerTools( ) override;
+
+		void install( ) override;
+		void remove( ) override;
+		void first_frame( ) override;
 
 		// listens for map loads and registers the panel when there is a Ui.
 		// false when the listener or the panel was refused.
 		bool install( const tools_sources_t& sources );
-		void remove( );
 
 		bool installed( ) const noexcept {
 			return m_installed;
 		}
 
-		// the rows, from the client's apply_enabled_state. turning the
-		// editor off stops editing (unsaved changes are dropped).
-		void set_editor_enabled( bool enabled );
+		// turning the editor off stops editing (unsaved changes are dropped).
+		void set_enabled( bool enabled ) override;
+
+		// the trigger_view row.
 		void set_view_enabled( bool enabled );
 
 		// opens the editor panel on the loaded map's set, starting an edit
@@ -399,5 +402,13 @@ namespace p2sr::triggers {
 		bool m_stop_prompt{ };
 		bool m_panel_left{ };
 		bool m_collapsed{ };
+	};
+
+	// the trigger_view row: draws the zones and the map's own triggers.
+	class TriggerView : public Feature< TriggerView > {
+	public:
+		TriggerView( );
+
+		void set_enabled( bool enabled ) override;
 	};
 }

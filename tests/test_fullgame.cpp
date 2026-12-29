@@ -997,7 +997,7 @@ namespace p2sr::tests {
 			rig.load( "mp_coop_start", 50 );
 			const bool started = rig.m_timer.follow_start( "coop_any", 100 ) && rig.m_timer.following( ) &&
 			                     std::strcmp( rig.m_timer.category( ).m_id, "coop_any" ) == 0 &&
-			                     rig.m_timer.problem( ) == nullptr;
+			                     rig.m_timer.rules_problem( ) == nullptr;
 			rig.frame( 160 );
 			const bool counting = rig.m_timer.ticks( ) == 60;
 

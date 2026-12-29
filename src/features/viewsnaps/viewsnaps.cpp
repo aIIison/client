@@ -71,6 +71,14 @@ namespace p2sr::viewsnaps {
 
 	// -- set-up --
 
+	Viewsnaps::Viewsnaps( )
+	    : Feature{ "viewsnaps",
+	               "arm a map's viewsnaps from srconfigs' routes: a key sets sensitivity, m_yaw and the raw mouse read's "
+	               "count divider so one count up and one right lands the view on the snap, and Reset mouse puts your "
+	               "values back; the client never moves the view (Windows, with m_rawinput 1)" } {
+		row( section, "Viewsnaps", "One count up and one right lands the view on the shot." );
+	}
+
 	Viewsnaps::~Viewsnaps( ) {
 		remove( );
 	}
@@ -126,7 +134,7 @@ namespace p2sr::viewsnaps {
 		       events.add_listener< level_start_event_t >( member_callback< &Viewsnaps::level_started >, this ) &&
 		       events.add_listener< restart_event_t >( member_callback< &Viewsnaps::map_restarted >, this ) &&
 		       events.add_listener< timer_reset_event_t >( member_callback< &Viewsnaps::run_reset >, this ) &&
-		       events.add_listener< frame_event_t >( member_callback< &Viewsnaps::first_frame >, this );
+		       events.add_listener< frame_event_t >( member_callback< &Viewsnaps::console_ready >, this );
 	}
 
 	void Viewsnaps::remove( ) {
@@ -622,8 +630,8 @@ namespace p2sr::viewsnaps {
 			restore( );
 	}
 
-	void Viewsnaps::first_frame( const frame_event_t& ) {
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &Viewsnaps::first_frame >, this );
+	void Viewsnaps::console_ready( const frame_event_t& ) {
+		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &Viewsnaps::console_ready >, this );
 		m_ready = true;
 
 		show( );

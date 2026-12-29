@@ -30,7 +30,7 @@ Checked in game on Windows and Linux with `tests/game/practice.cfg`.
   The log shows `noclip ON` and `noclip OFF`. The tools always send the explicit state, so
   putting it back never toggles it the wrong way. It needs `sv_cheats`.
 - **Whether the player flies (#1771).** The key runs the game's own `noclip`, which the tools don't hear of, so
-  `ToolsPart::player_noclips` reads the player's `m_MoveType`: 8 (`move_type_noclip`) is noclip. The handler of
+  `player_noclips` (`practice_client.cpp`) reads the player's `m_MoveType`: 8 (`move_type_noclip`) is noclip. The handler of
   `noclip` in `server.dll` (`012cfbc8…`, `0x10118f90`) does the same: it compares the player's byte at `0xda` with 8,
   returns at once while `sv_cheats` is 0, and with `0` does nothing unless the byte is 8 (off is `0x10118e80`). The
   field is found by its name in the player's data map (`EngineBridge::server_entity_field`; the string is at `0x105bb514`), so there is no

@@ -38,7 +38,9 @@ namespace p2sr {
 
 	// when a component goes in, beside the client's older parts; only the last two stay once those are gone.
 	enum class stage_t : std::uint8_t {
+		timer,  // before all that reads the challenge mode timer
 		run,
+		fullgame,  // it hears a map load and a level start after the rest of the run
 		hud,
 		menus,
 		first_frame,  // it patches the game, whose modules are loaded by then
@@ -64,7 +66,8 @@ namespace p2sr {
 		Component( const Component& )            = delete;
 		Component& operator=( const Component& ) = delete;
 
-		// what p2sr_status and the log call it: snake_case, and taken by no other.
+		// what p2sr_status and the log call it: snake_case, and taken by no other of its stage. a feature and its HUD
+		// element may share one.
 		const char* name( ) const noexcept {
 			return m_name;
 		}
@@ -96,6 +99,10 @@ namespace p2sr {
 
 		// takes out what it put in. listeners it added with listen( ) go by themselves.
 		virtual void remove( ) {
+		}
+
+		// the first frame, once: the game's console takes commands, and what hooks the game is in.
+		virtual void first_frame( ) {
 		}
 
 		// a feature's value or the mode changed. most need only set_enabled( ) of feature.h.

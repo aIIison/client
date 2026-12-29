@@ -3,13 +3,18 @@
 #include "console.h"
 #include "coop/coop_spawn.h"
 #include "feature_table.h"
+#include "fullgame/fullgame.h"
 #include "game_part.h"
 #include "game_state.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
+#include "practice/practice.h"
+#include "run/instant_restart.h"
+#include "run/restart.h"
+#include "run/timer.h"
 #include "run_part.h"
+#include "takeover/takeover.h"
 #include "text.h"
-#include "tools_part.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -33,8 +38,8 @@ namespace p2sr {
 		sources.m_loading       = coop_callback< &CoopPart::level_loads >;
 		sources.m_solo_category = coop_callback< &CoopPart::solo_category_chosen >;
 		sources.m_controlled    = engine_callback< &EngineBridge::controlled_slot >;
-		sources.m_own           = run_callback< &RunPart::own_player >;
-		sources.m_run_plays     = run_callback< &RunPart::m_takeover, &takeover::Takeover::in_run >;
+		sources.m_own           = component_callback< &instant_restart::InstantRestart::own_player >;
+		sources.m_run_plays     = component_callback< &takeover::Takeover::in_run >;
 		sources.m_mode          = member_callback< &Client::mode >;
 		sources.m_cheats        = coop_callback< &CoopPart::cheats_on >;
 
@@ -62,7 +67,7 @@ namespace p2sr {
 	}
 
 	bool CoopPart::solo_category_chosen( ) const {
-		const auto& category = m_client->run( ).m_fullgame.category( );
+		const auto& category = m_client->get< fullgame::Timer >( ).category( );
 
 		return category.m_session == fullgame::session_t::splitscreen;
 	}
@@ -113,7 +118,7 @@ namespace p2sr {
 	// both players see the host's timer. the lines go through the engine bridge's coop channel.
 	void CoopPart::install_link( ) {
 		// without the timer there is nothing to share.
-		if( !m_client->feature_available( feature_t::cm_timer ) ) {
+		if( !m_client->get< timer::Timer >( ).works( ) ) {
 			m_client->require( feature_t::coop_link, false,
 			                   "coop_link unavailable: it shares the CM timer, which couldn't start" );
 
@@ -135,8 +140,8 @@ namespace p2sr {
 
 		// the timers both players see.
 		sources.m_events   = &m_client->events( );
-		sources.m_timer    = &m_client->run( ).m_timer;
-		sources.m_fullgame = &m_client->run( ).m_fullgame;
+		sources.m_timer    = &m_client->get< timer::Timer >( );
+		sources.m_fullgame = &m_client->get< fullgame::Timer >( );
 
 		// this player, whose mode is the guest's too when it hosts.
 		sources.m_role = coop_callback< &CoopPart::coop_role >;
@@ -175,20 +180,17 @@ namespace p2sr {
 
 		// a restart: the host makes it, the guest hears the answer.
 		m_coop_link.set_restart_listener( coop_callback< &CoopPart::restart_for_guest >, m_client );
-		m_coop_link.set_restart_answer_listener(
-		    member_callback< &Client::run, &RunPart::m_restart, &restart::Restart::host_answered >, m_client );
+		m_coop_link.set_restart_answer_listener( component_callback< &restart::Restart::host_answered >, m_client );
 
 		// a guest's bookmark, the same way.
 		m_coop_link.set_teleport_listener( coop_callback< &CoopPart::load_guest_bookmark >, m_client );
-		m_coop_link.set_teleport_answer_listener(
-		    member_callback< &Client::tools, &ToolsPart::m_practice_tools, &practice::Practice::host_answered >,
-		    m_client );
+		m_coop_link.set_teleport_answer_listener( component_callback< &practice::Practice::host_answered >, m_client );
 
 		// savestates: the host makes them for its guest too, and the guest's timer follows every one.
 		m_coop_link.set_savestate_listener( coop_callback< &CoopPart::use_guest_savestate >, m_client );
 		m_coop_link.set_savestate_answer_listener(
-		    member_callback< &Client::tools, &ToolsPart::m_practice_tools, &practice::Practice::savestate_answered >,
-		    coop_callback< &CoopPart::follow_host_savestate >, m_client );
+		    component_callback< &practice::Practice::savestate_answered >, coop_callback< &CoopPart::follow_host_savestate >,
+		    m_client );
 	}
 
 	// the coop spawn fix talks to orange's client, whether or not the link's own row is on.
@@ -220,7 +222,7 @@ namespace p2sr {
 			return coop::restart_answer_t::busy;
 
 		// restart it.
-		if( !m_client->run( ).m_restart.request( ) )
+		if( !m_client->get< restart::Restart >( ).request( ) )
 			return coop::restart_answer_t::refused;
 
 		return coop::restart_answer_t::done;
@@ -228,14 +230,14 @@ namespace p2sr {
 
 	// the host's practice tools move the guest's player, or say why not.
 	coop_teleport_answer_t CoopPart::load_guest_bookmark( const coop::teleport_request_t& request ) {
-		practice::Practice& practice = m_client->tools( ).m_practice_tools;
+		practice::Practice& practice = m_client->get< practice::Practice >( );
 
 		return practice.guest_load( request.m_position, request.m_angles, request.m_velocity );
 	}
 
 	// the host's practice tools save or load for the guest, or say why not.
 	coop_savestate_reply_t CoopPart::use_guest_savestate( const coop::savestate_request_t& request ) {
-		return m_client->tools( ).m_practice_tools.guest_savestate( request.m_load, request.m_slot );
+		return m_client->get< practice::Practice >( ).guest_savestate( request.m_load, request.m_slot );
 	}
 
 	// the guest: the host's game saved or loaded.
@@ -243,7 +245,7 @@ namespace p2sr {
 		if( news == coop_savestate_news_t::loaded )
 			m_client->game( ).m_engine.expect_host_load( );
 
-		m_client->tools( ).m_practice_tools.host_savestate( news, slot, why );
+		m_client->get< practice::Practice >( ).host_savestate( news, slot, why );
 	}
 
 	// -- starting Solo Co-op --

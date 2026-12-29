@@ -219,6 +219,7 @@ void ButtonStick::install( ) {
 - **The constructor says what it is:** its name, its row in Settings, its default, its run rule and what it needs. It does
   nothing else.
 - **`install( )` starts it:** it listens, finds its place in the game, and calls `fail( "why" )` when it can't work.
+  `first_frame( )` comes once the game's console is there: a command of its own goes in there.
 - **The order comes from `needs< X >( )`** (X first, and this one off when X is) and `after< X >( )` (X first, both hear the
   same event). Never rely on an order that isn't said there: a test mixes it.
 - **Off costs nothing:** what `listen` names hears nothing while the feature is off.

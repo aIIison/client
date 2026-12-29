@@ -3,9 +3,9 @@
 #include "bridge/engine_bridge.h"
 #include "client.h"
 #include "client/coop_part.h"
-#include "client/run_part.h"
 #include "console.h"
 #include "server/edict.h"
+#include "takeover/takeover.h"
 
 namespace p2sr::practice {
 	namespace {
@@ -51,7 +51,7 @@ namespace p2sr::practice {
 			return false;
 
 		// a run that plays orange already does what it did.
-		return client( ).coop( ).m_recorded_partner.slot( ) != orange_player && !client( ).run( ).m_takeover.plays( );
+		return client( ).coop( ).m_recorded_partner.slot( ) != orange_player && !get< takeover::Takeover >( ).plays( );
 	}
 
 	bool ButtonStick::read_button( std::int32_t index, floor_button_t& button ) {
