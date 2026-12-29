@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · A few settings move to where a player looks for them
+**Decision:** after an audit of the whole menu, the maintainer picked these moves: the angle decay rows to Viewsnaps, the
+update of the community routes beside the other viewsnap rows, one section for all performance fixes, the startup film's
+volume to Audio, the two disk limits together on General, and the Switch robot key to the coop keys. The frame rate rows
+in Game fixes and the portal gun's shadows stay where they were.
+**Means:** issue 2190, in `settings_layout.cpp` and the key rows' groups. It changes the page list of "Settings are laid
+out by what a player does" (2026-12-23) in these points only. Everything saved goes by a setting's name and stays.
+
 ### 2026-12-29 · maintainer · A runner checklist at the first start
 **Decision:** a runner who comes from SAR gets a short checklist at the first start that they click through: their times
 on the boards, the SAR setup, LiveSplit's splits, auto-submit to the boards, their speedrun.com name and the HUD. Every

@@ -65,6 +65,11 @@ namespace p2sr::settings {
 	}
 
 	bool percent_row( const char* row ) noexcept {
-		return row && ( std::strcmp( row, "hud_scale" ) == 0 || std::strcmp( row, "console_height" ) == 0 );
+		for( const char* const each : { "hud_scale", "console_height", "startup_film_volume" } ) {
+			if( row && std::strcmp( each, row ) == 0 )
+				return true;
+		}
+
+		return false;
 	}
 }
