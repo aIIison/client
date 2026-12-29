@@ -1,11 +1,11 @@
 #include "loading_screen.h"
 
 #include "boot_screen.h"
+#include "challenge_mode/cm_model.h"
 #include "client.h"
 #include "client/game_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
-#include "cm_maps.h"
 #include "console.h"
 #include "display_format.h"
 #include "fullgame/fullgame.h"

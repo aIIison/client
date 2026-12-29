@@ -405,7 +405,7 @@ namespace p2sr::game_restart {
 	void GameRestart::resume( ) {
 		m_waiting = false;
 
-		const plan_t plan = plan( m_resume );
+		const plan_t plan = game_restart::plan( m_resume );
 		client( ).set_mode( m_resume.m_mode );
 
 		// the main menu is there already.
@@ -522,12 +522,10 @@ namespace p2sr::game_restart {
 	// the resumed map runs: in Practice, each player goes back where the restart found them, as soon as the server has
 	// run a frame of the map.
 	void GameRestart::resume_place( const level_start_event_t& ) {
-		Events& events = events( );
-
-		events.remove_listener< level_start_event_t >( member_callback< &GameRestart::resume_place >, this );
+		events( ).remove_listener< level_start_event_t >( member_callback< &GameRestart::resume_place >, this );
 		m_frames = 0;
 
-		m_placing = events.add_listener< frame_event_t >( member_callback< &GameRestart::resume_place_frame >, this );
+		m_placing = events( ).add_listener< frame_event_t >( member_callback< &GameRestart::resume_place_frame >, this );
 		if( !m_placing )
 			ui( ).toast( "Restarted at the map's start: you couldn't be put back where you were",
 			             toast_t::warning );
