@@ -33,7 +33,7 @@ namespace p2sr {
 	};
 
 	// a feature's row, by its index in feature_rows( ). the ones named here have theirs in feature_table; a new feature
-	// is a class instead (feature.h), whose row comes after these. the named ones move there area by area (#2206).
+	// is a class instead (feature.h), whose row comes after these. the named ones move there area by area.
 	enum class feature_t {
 		// client
 		cm_timer,

@@ -56,7 +56,7 @@ namespace p2sr::tests {
 	struct joined_elements_t {
 		joined_elements_t( Ui& ui, hud::Hud& hud, const hud::hud_sources_t& sources ) : m_all_in( hud.install( sources ) ) {
 			for( const std::unique_ptr< Component >& component : m_components ) {
-				if( auto* const element = dynamic_cast< hud::HudElementBase* >( component.get( ) ) )
+				if( hud::HudElementBase* const element = component->as_hud_element( ) )
 					m_all_in = element->join( ui, hud ) && m_all_in;
 			}
 		}

@@ -249,7 +249,7 @@ namespace p2sr {
 			client.run( ).m_fullgame.print_status( output.m_print, output.m_context );
 
 			// what adds itself, each with its own line.
-			for( const Component* component : client.components( ).of< Component >( ) ) {
+			for( const Component* component : client.components( ).in_order( ) ) {
 				if( const std::string text = component->status( ); !text.empty( ) )
 					output.line( "[p2sr]   %s", text.c_str( ) );
 			}

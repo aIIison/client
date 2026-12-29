@@ -17,6 +17,10 @@ namespace p2sr {
 		void install( ) override;
 		void remove( ) override;
 
+		ScreenBase* as_screen( ) noexcept final {
+			return this;
+		}
+
 		bool open( );
 		void close( );
 

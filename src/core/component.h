@@ -18,8 +18,13 @@ namespace p2sr {
 	class Config;
 	class EngineBridge;
 	class FeatureBase;
+	class ScreenBase;
 	class Store;
 	class Ui;
+
+	namespace hud {
+		class HudElementBase;
+	}
 
 	// one class among them. it is there before the client starts, so it keeps no more than how to make the component.
 	struct component_entry_t {
@@ -31,7 +36,7 @@ namespace p2sr {
 		std::size_t m_place{ };  // among all of them, by name
 	};
 
-	// when a component goes in, beside the client's older parts; only the first frame stays once those are gone (#2206).
+	// when a component goes in, beside the client's older parts; only the first frame stays once those are gone.
 	enum class stage_t : std::uint8_t {
 		run,
 		hud,
@@ -98,7 +103,16 @@ namespace p2sr {
 			return { };
 		}
 
+		// what kind it is; null when it isn't that one.
 		virtual FeatureBase* as_feature( ) noexcept {
+			return nullptr;
+		}
+
+		virtual hud::HudElementBase* as_hud_element( ) noexcept {
+			return nullptr;
+		}
+
+		virtual ScreenBase* as_screen( ) noexcept {
 			return nullptr;
 		}
 

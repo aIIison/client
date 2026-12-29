@@ -244,8 +244,10 @@ namespace p2sr {
 		if( m_reopen_pause )
 			pause.close( );
 
-		for( ScreenBase* const screen : m_client->components( ).of< ScreenBase >( ) )
-			screen->step_aside( );
+		for( Component* const component : m_client->components( ).in_order( ) ) {
+			if( ScreenBase* const screen = component->as_screen( ) )
+				screen->step_aside( );
+		}
 
 		// Settings.
 		m_reopen_settings = ui.showing( settings::SettingsScreen::screen_id );
@@ -271,8 +273,10 @@ namespace p2sr {
 			m_client->settings( ).m_settings.open( );
 
 		// the screens over them.
-		for( ScreenBase* const screen : m_client->components( ).of< ScreenBase >( ) )
-			screen->come_back( );
+		for( Component* const component : m_client->components( ).in_order( ) ) {
+			if( ScreenBase* const screen = component->as_screen( ) )
+				screen->come_back( );
+		}
 
 		m_reopen_menu     = false;
 		m_reopen_pause    = false;

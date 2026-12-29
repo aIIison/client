@@ -40,8 +40,8 @@
 #include <algorithm>
 
 namespace p2sr::mods {
-	const std::vector< std::string >& client_ids( ) {
-		static const std::vector< std::string > ids = [] {
+	namespace {
+		std::vector< std::string > collect_ids( ) {
 			std::vector< std::string > all{
 			    // data models: a constant on the screen where it has one; the literals are models whose screens
 			    // have none.
@@ -119,8 +119,11 @@ namespace p2sr::mods {
 			// what adds itself.
 			all.insert( all.end( ), component_names( ).begin( ), component_names( ).end( ) );
 			return all;
-		}( );
+		}
+	}
 
+	const std::vector< std::string >& client_ids( ) {
+		static const std::vector< std::string > ids = collect_ids( );
 		return ids;
 	}
 

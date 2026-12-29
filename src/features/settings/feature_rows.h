@@ -143,20 +143,22 @@ namespace p2sr::settings {
 		return nullptr;
 	}
 
-	// every row there is, the features' of their own last.
+	// table_labels, and then the features' that bring their own.
+	inline std::vector< row_label_t > collect_labels( ) {
+		std::vector< row_label_t > labels{ std::begin( table_labels ), std::end( table_labels ) };
+
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
+			if( const feature_info_t& row = feature_rows( )[ index ]; row.m_label )
+				labels.push_back(
+				    { static_cast< feature_t >( index ), row.m_section, row.m_label, row.m_description } );
+		}
+
+		return labels;
+	}
+
+	// every row there is.
 	inline const std::vector< row_label_t >& row_labels( ) {
-		static const std::vector< row_label_t > all = [] {
-			std::vector< row_label_t > labels{ std::begin( table_labels ), std::end( table_labels ) };
-
-			for( std::size_t index = 0; index < feature_count( ); ++index ) {
-				if( const feature_info_t& row = feature_rows( )[ index ]; row.m_label )
-					labels.push_back(
-					    { static_cast< feature_t >( index ), row.m_section, row.m_label, row.m_description } );
-			}
-
-			return labels;
-		}( );
-
+		static const std::vector< row_label_t > all = collect_labels( );
 		return all;
 	}
 

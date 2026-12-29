@@ -24,6 +24,10 @@ namespace p2sr::hud {
 		void install( ) override;
 		void remove( ) override;
 
+		HudElementBase* as_hud_element( ) noexcept final {
+			return this;
+		}
+
 		// joins the HUD: false when the UI refused its document or its values.
 		bool join( Ui& ui, Hud& hud );
 

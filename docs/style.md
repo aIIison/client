@@ -201,10 +201,34 @@ bool MenusPart::watch_pb( const char* map ) {
 
 ## Patterns
 
-### Feature lifecycle
-- Every feature is a **member object of its area's part of `Client`** (`src/core/client/x_part.h`),
-  not a self-registering global. A part's functions install its features; `client.cpp` calls them in
-  order. A callback's context is the `Client`, never the part.
+### What adds itself
+A new feature, fix, HUD element or screen is one class in a file of its own, and no other file names it:
+
+```cpp
+class RouteLine : public Feature< RouteLine > { ... };
+
+RouteLine::RouteLine( ) : Feature{ "route_line", "draw where the ghost's run goes next" } {
+	row( "Ghost", "Route line", "A line near the floor shows where the run you race goes next." );
+	off_by_default( );
+	needs< ghost::Ghost >( );
+
+	listen< &RouteLine::on_frame >( );
+}
+```
+
+- **The constructor says everything about it:** its name and texts, its default, what it needs, what it listens to. It
+  does nothing else: `install( )` finds what it needs in the game and calls `fail( "why" )` when it can't work.
+- **The order comes from `needs< X >( )`** (X first, and this one off when X is) and `after< X >( )` (X first, both hear the
+  same event). Never rely on an order that isn't said there: a test mixes it.
+- **Off costs nothing:** what `listen` names hears nothing while the feature is off.
+- It reaches the rest of the client with `events( )`, `config( )`, `store( )`, `ui( )`, `game( )` and `get< X >( )`.
+- The bases are `Feature` (`src/core/feature.h`), `HudElement` (`src/features/hud/hud_element.h`) and `Screen`
+  (`src/features/menus/screen.h`), all on `Component` (`src/core/component.h`).
+
+### Feature lifecycle, the older way
+What hasn't moved to the classes above yet, area by area:
+- It is a **member object of its area's part of `Client`** (`src/core/client/x_part.h`). A part's functions install its
+  features; `client.cpp` calls them in order. A callback's context is the `Client`, never the part.
 - A part calls each feature's `install( ... )`, passing dependencies by reference or as non-owning
   pointers, and wraps the call in `require( ok, "reason" )`.
   A failure is collected and shown by `p2sr_status`. It never crashes the game.
@@ -214,7 +238,7 @@ bool MenusPart::watch_pb( const char* map ) {
   `installed( ) const noexcept`, `set_enabled( bool ) noexcept` backed by a `std::atomic_bool`
   (relaxed).
 - `Client::shutdown( )` removes features in an explicit order, with comments that explain the order.
-- Feature toggles are table-driven (`feature_table.h`): an `enum class` plus a table row, with a
+- Its toggle is a row in `feature_table.h`: an `enum class` plus a table row, with a
   `static_assert` that keeps the two in sync. Each row also records whether the feature is
   allowed in **Run mode**.
 

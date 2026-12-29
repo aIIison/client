@@ -102,7 +102,7 @@ namespace p2sr::sandbox {
 		bool joined = true;
 
 		for( const std::unique_ptr< Component >& component : m_components ) {
-			if( auto* const element = dynamic_cast< hud::HudElementBase* >( component.get( ) ) )
+			if( hud::HudElementBase* const element = component->as_hud_element( ) )
 				joined = element->join( m_ui, m_hud ) && joined;
 		}
 

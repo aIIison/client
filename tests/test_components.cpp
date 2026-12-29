@@ -54,8 +54,8 @@ namespace p2sr::tests {
 				Components::shuffled = seed;
 				const Components components{ client };
 
-				const std::vector< Component* > order = components.of< Component >( );
-				const auto                      place = [ & ]( const component_entry_t& entry ) {
+				const std::vector< Component* >& order = components.in_order( );
+				const auto                       place = [ & ]( const component_entry_t& entry ) {
                     return std::find( order.begin( ), order.end( ), &components.at( entry ) );
 				};
 
@@ -76,7 +76,7 @@ namespace p2sr::tests {
 			std::vector< std::string > result;
 			client.startup( { folder.path( ), false, false } );
 
-			for( const Component* component : client.components( ).of< Component >( ) )
+			for( const Component* component : client.components( ).in_order( ) )
 				result.push_back( component->name( ) + std::string{ component->works( ) ? " works" : " is off" } );
 
 			result.insert( result.end( ), client.errors( ).begin( ), client.errors( ).end( ) );

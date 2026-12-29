@@ -9,7 +9,8 @@
 #include <string>
 #include <vector>
 
-// a client's components (component.h): makes one of each, and puts them in and takes them out in an order that keeps what each needs.
+// a client's components (component.h): makes one of each, and puts them in and takes them out in an order
+// that keeps what each needs.
 namespace p2sr {
 	// one of each, by name, in no client yet: for what shows them all outside of one (tests, ui_sandbox).
 	std::vector< std::unique_ptr< Component > > make_components( );
@@ -38,17 +39,9 @@ namespace p2sr {
 		// a row's feature, null for one of feature_table's.
 		FeatureBase* feature( feature_t which ) const noexcept;
 
-		// every one of a kind, in install order: of< ScreenBase >( ).
-		template < typename kind_t >
-		std::vector< kind_t* > of( ) const {
-			std::vector< kind_t* > found;
-
-			for( Component* const component : m_order ) {
-				if( auto* const one = dynamic_cast< kind_t* >( component ) )
-					found.push_back( one );
-			}
-
-			return found;
+		// every one, as they go in.
+		const std::vector< Component* >& in_order( ) const noexcept {
+			return m_order;
 		}
 
 		// the ones that need each other in a circle, or need one of a later stage: they never go in.
