@@ -191,6 +191,34 @@ The `change` preset ran two rounds with the same build on both sides as a contro
 HUD active on `sp_a3_jump_intro`, the four captures averaged 918.7 FPS, with a mean 1% low
 of 398.2 FPS and a longest frame of 19.88 ms. This separate run cannot isolate the HUD's cost.
 
+**One setting at a time.** Both views in the lobby, one game per setting, three
+alternating pairs of five-second captures. Each arrow goes from off to on unless
+the row gives two values. The game ran uncapped except for the limiter comparison.
+The last column gives the paired change in average FPS and its 95% interval.
+
+| Setting | Average FPS | 1% low FPS | Longest frame (ms) | Paired FPS change |
+|---|---:|---:|---:|---:|
+| `shadow_cache` | 239.8 → 248.5 | 106.4 → 117.8 | 15.47 → 10.90 | +3.6% ± 1.4% |
+| `multicore` | 247.6 → 251.7 | 121.7 → 121.9 | 9.22 → 9.61 | +1.8% ± 9.2% |
+| `flashlight_flush` | 244.7 → 248.1 | 119.7 → 116.5 | 9.32 → 27.24 | +1.3% ± 11.0% |
+| `occlusion_skip` | 249.4 → 256.8 | 111.5 → 121.7 | 18.97 → 9.65 | +3.0% ± 3.2% |
+| `vgui_shadow_skip` | 249.9 → 256.2 | 115.3 → 120.4 | 17.14 → 19.05 | +2.53% ± 2.52% |
+| `shadow_depth_reuse` | 227.2 → 258.4 | 121.2 → 125.1 | 10.96 → 8.72 | +13.7% ± 4.1% |
+| `frame_limiter` at 120 FPS | 119.9 → 120.0 | 65.0 → 69.5 | 18.24 → 15.08 | +0.1% ± 0.3% |
+| `low_latency` | 255.9 → 251.7 | 117.5 → 119.1 | 11.25 → 9.91 | -1.6% ± 7.2% |
+| `raw_mouse_thread` | 246.2 → 251.0 | 119.5 → 110.2 | 14.61 → 19.35 | +1.9% ± 1.5% |
+| `frame_queue_depth` (1 → 2) | 246.9 → 290.2 | 118.6 → 140.8 | 19.15 → 9.15 | +17.6% ± 6.7% |
+| `shadow_depth_fps` (0 → 120) | 249.5 → 251.4 | 130.7 → 122.4 | 15.60 → 9.91 | +0.76% ± 0.84% |
+| `partner_view_fps` (0 → 120) | 209.3 → 258.3 | 146.6 → 124.2 | 16.74 → 9.67 | +23.4% ± 5.7% |
+
+Capping the partner view at 120 Hz raised average FPS, but the 1% low fell in all
+three pairs. The same happened with the shadow refresh cap
+([#2231](https://github.com/aIIison/client/issues/2231), [#2230](https://github.com/aIIison/client/issues/2230)).
+The intervals for multicore, flashlight flush and occlusion skipping include zero
+([#2232](https://github.com/aIIison/client/issues/2232)). The mouse was idle and these
+captures measure throughput. The input tests below exercise the mouse thread.
+Linux has no XInput, so `xinput_throttle` was unavailable.
+
 **In the world.** Five-second traces with one overlay at a time in `sp_a3_crazy_box`.
 The demo-backed traces needed a second session with access to the board. The recorded
 partner was waiting at the start of a different level, `mp_coop_doors`.
@@ -235,8 +263,8 @@ changes had a frame between 13.89 and 24.49 ms ([#2223](https://github.com/aIIis
 Restarting with instant savestates took 9.2 s from click to map. In a separate trace on
 `sp_a1_intro3`, saving a 407 MB instant state took a 300.66 ms frame and restoring it
 took a 97.99 ms frame (96 ms in the load log). The frame with the engine's ordinary
-`save` command took 10.99 ms. That measures the interruption to play, not when the file
-finished writing.
+`save` command took 10.99 ms. That measures the interruption to play.
+The trace gives no time for the file to finish writing.
 
 ## Performance changes
 
