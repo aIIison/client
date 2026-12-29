@@ -242,7 +242,7 @@ change, the pause menu and the HUD editor. `tests/game/world_frames.cfg` does th
 triggers, the viewsnaps and a recorded partner, each on its own and nothing before them.
 
 ```powershell
-pwsh scripts/game_test.ps1 -Script tests/game/menu_frames.cfg -KeepData -TimeoutSeconds 600
+pwsh scripts/game_test.ps1 -Script tests/game/menu_frames.cfg -KeepData
 ```
 
 `logs/console.log` in the folder it keeps then has a "trace summary" after each name.
