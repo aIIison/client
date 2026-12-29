@@ -6,6 +6,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/recorded_partner/falls.cpp
   src/features/recorded_partner/full_run.cpp
   src/features/recorded_partner/gel_links.cpp
+  src/features/recorded_partner/given_objects.cpp
   src/features/recorded_partner/level_end.cpp
   src/features/recorded_partner/live_lookup.cpp
   src/features/recorded_partner/live_state.cpp

@@ -740,12 +740,13 @@ that share its landing.
 - **Is it there** (`use_there`): a pair, or the pair a bridge or funnel comes out of, is up where the run had it or within
   `portal_reach`; a gate reads one of its open values; P's body stands where they used it, also in a rest; the object
   exists. What can't be read, a moving part too, counts as there.
-- **What P's button gave them** counts too (`add_given`): a cube or ball that fell out of a dropper within 120 ticks
-  (`drops_within`) of P's press, and that the run's R took. P knows ours by its fall (`drop_given`), or by the player
-  taking it where the run's R did (`take_given`). One they catch as it comes by has a ready tie too, at P's last place on
-  the ground before the press. It is lost (`given_lost`) when it is no more, or when they came too late to catch it (`not_caught`) and it
-  lies out of `own_reach` of where the run's R did. Once they stand before the use again, at a place the run left before its own was gone, they aren't done
-  with it any more (`follow_gone`), and P goes back to its press. Seen on Red Racer.
+- **What P's button gave them** (`given_objects.{h,cpp}`) counts too (`add_given`): a cube or ball that fell out of a
+  dropper within 120 ticks (`drops_within`) of P's press, and that the run's R took. P knows ours by its fall
+  (`drop_given`), or by the player taking it where the run's R did (`take_given`). One they catch as it comes by has a
+  ready tie too, at P's last place on the ground before the press. It is lost (`given_lost`) when it is no more, or when
+  they came too late to catch it (`not_caught`) and it lies out of `own_reach` of where the run's R did. Once they stand
+  before the use again, at a place the run left before its own was gone, they aren't done with it any more
+  (`follow_gone`), and P goes back to its press. Seen on Red Racer.
 - **What they are done with** is asked every 10 ticks they are on the ground, from where the run's R was within
   `ready_reach`: uses the run had behind it whenever it was there are done, and those it had yet to land from are not, so
   one who fell back needs them again. Where the run came by before and after a use, it stays as it was. A use they touched
@@ -957,8 +958,8 @@ A player driven along the recording P comes from proves little: it is never late
 elsewhere, never in the way.
 
 - **Unit tests**
-  (`tests/test_partner_{body,clock,links,lost_cube,own_fall,player_uses,recovery,relations,sync,walk,way}.cpp`): each
-  rule on recordings made in the test, with a fake game. With `P2SR_TEST_DEMOS` (a folder of `board_<id>.dem`) and
+  (`tests/test_partner_{body,clock,given_objects,links,lost_cube,own_fall,player_uses,recovery,relations,sync,walk,way}.cpp`):
+  each rule on recordings made in the test, with a fake game. With `P2SR_TEST_DEMOS` (a folder of `board_<id>.dem`) and
   `P2SR_TEST_GAME` they also read the record demos; "partner relations record pairs" prints the ties of every pair and
   side, and fails when a link or tie would stand P in the air.
 - **`tests/game/partner_full_runs.ps1`**: each chamber's record on both sides, one hidden game each. On

@@ -16,7 +16,6 @@ namespace p2sr::tests {
 	namespace {
 		using recorded_partner::clock_save_t;
 		using recorded_partner::done_by;
-		using recorded_partner::drop_given;
 		using recorded_partner::fade_ticks;
 		using recorded_partner::follow_respawn;
 		using recorded_partner::follow_uses;
@@ -28,11 +27,9 @@ namespace p2sr::tests {
 		using recorded_partner::need_waited;
 		using recorded_partner::next_try_t;
 		using recorded_partner::next_use;
-		using recorded_partner::not_caught;
 		using recorded_partner::outcome_kind_t;
 		using recorded_partner::partner_held_t;
 		using recorded_partner::partner_outcome_t;
-		using recorded_partner::take_given;
 		using recorded_partner::unseen_ticks;
 
 		bool expect( bool passed, const char* what ) {
@@ -74,15 +71,6 @@ namespace p2sr::tests {
 			       expect_number( next_use( demo, 800 ), -1, "the next use after the last" ) &&
 			       expect_number( done_by( demo, lands_on - 1 ), -1, "done before the landing" ) &&
 			       expect_number( done_by( demo, lands_on ), 710, "done on the landing" );
-		}
-
-		player_state_t standing( const vector_t& place ) {
-			player_state_t player{ };
-			player.m_known    = true;
-			player.m_grounded = true;
-			player.m_position = place;
-
-			return player;
 		}
 
 		// a run whose runner is where they began again from 900 on.
@@ -1017,140 +1005,6 @@ namespace p2sr::tests {
 			       expect_number( went_for( touch, other ), 1, "for a cube that is gone it went back" );
 		}
 
-		// the partner's press at 660 drops the cube that the runner takes at 700.
-		replay_demo_t dropping_run( ) {
-			replay_demo_t     demo = try_run( touch_of( thing_kind_t::portals ), false );
-			partner_outcome_t press{ };
-			press.m_tick   = second_up;
-			press.m_kind   = outcome_kind_t::press;
-			press.m_entity = 18;
-			demo.m_outcomes.push_back( press );
-
-			recorded_partner::partner_fall_t fall{ };
-			fall.m_entity = 33;
-			fall.m_path.resize( 1 );
-			fall.m_path[ 0 ].m_tick = second_up + 10;
-			demo.m_falls.push_back( fall );
-
-			// as the runner's own demo has it.
-			demos::carried_t carried{ };
-			carried.m_entity  = 33;
-			carried.m_picked  = trip_tick;
-			carried.m_dropped = -1;
-			recorded_partner::taken_from( { carried }, demo.m_taken );
-
-			return demo;
-		}
-
-		std::vector< touch_t > given_in( const replay_demo_t& demo ) {
-			std::vector< touch_t > touches;
-			recorded_partner::add_given( demo, touches );
-
-			return touches;
-		}
-
-		// what came out of a dropper after its press, and not what lay there or came after a press of the runner's.
-		bool test_given( ) {
-			const replay_demo_t          run   = dropping_run( );
-			const std::vector< touch_t > given = given_in( run );
-
-			replay_demo_t lay         = run;
-			lay.m_falls[ 0 ].m_lay    = true;
-			replay_demo_t         own = run;
-			demos::press_change_t change{ };
-			change.m_tick   = second_up + 5;
-			change.m_entity = 19;
-			change.m_down   = true;
-			own.m_presses.push_back( change );
-
-			// what moves elsewhere is the dropper itself.
-			replay_demo_t dropper                = own;
-			own.m_presses.back( ).m_position     = before_it;
-			dropper.m_presses.back( ).m_position = elsewhere;
-
-			return expect_number( static_cast< std::int32_t >( given.size( ) ), 1, "cubes its press gave" ) &&
-			       expect( given[ 0 ].m_given && given[ 0 ].m_made == second_up && given[ 0 ].m_first == trip_tick,
-			               "the cube it gave isn't the run's" ) &&
-			       expect( given_in( lay ).empty( ), "it gave a cube that lay there" ) &&
-			       expect( given_in( own ).empty( ), "it gave a cube that the runner's own press dropped" ) &&
-			       expect( given_in( dropper ).size( ) == 1, "its dropper counts as the runner's press" );
-		}
-
-		// how often it goes back for one who took the cube and stands before it again, with the cube there or gone, and
-		// after a death or not.
-		std::int32_t went_for_given( bool gone, bool died = false ) {
-			replay_demo_t demo = dropping_run( );
-			find_uses( demo, given_in( demo ), stands_in_run( ) );
-			demo.m_outcomes.clear( );
-
-			try_rig_t rig( demo );
-			rig.play_until( on_run( 720 ) );
-			rig.m_entities[ 34 ].m_class = "prop_weighted_cube";
-			rig.set( 2, "m_hAttachedObject", 34 );
-			rig.play( 20 );
-			rig.at( behind_it );
-			rig.play( 20 );
-			rig.set( 2, "m_hAttachedObject", -1 );
-
-			// back from it, nothing of the run is behind them any more. the cube goes after that.
-			if( died ) {
-				rig.at( before_it );
-				rig.m_replay.respawned( 1 );
-				rig.play( 5 );
-			}
-
-			if( gone )
-				rig.m_entities[ 34 ].m_class = nullptr;
-
-			rig.play( 5 );
-			rig.at( before_it );
-			rig.play_until( on_run( 1190 ) );
-
-			return rig.went( );
-		}
-
-		// which of ours it is: the one that falls as the run's did, or that they take where the run's runner did.
-		bool test_given_ours( ) {
-			replay_demo_t demo = dropping_run( );
-			find_uses( demo, given_in( demo ), stands_in_run( ) );
-
-			next_try_t next{ };
-			drop_given( demo, 32, 40, next );
-			const bool others = next.m_given < 0;
-			drop_given( demo, 33, 34, next );
-			take_given( demo, standing( elsewhere ), 34, next );
-			const bool falls = next.m_object == 34 && next.m_given == second_up;
-			take_given( demo, standing( elsewhere ), 40, next );
-			const bool another = next.m_object == 40 && next.m_given < 0;
-			take_given( demo, standing( before_it ), 41, next );
-			const bool taken = next.m_object == 41 && next.m_given == second_up;
-
-			return expect( others, "another object that falls is the one it gave" ) &&
-			       expect( falls, "the one that fell isn't the one it gave" ) &&
-			       expect( another, "one they took elsewhere is the one it gave" ) &&
-			       expect( taken, "one they took where the run did isn't the one it gave" );
-		}
-
-		// one they catch flies on when they are too late: it is theirs to take only near where the run's was caught.
-		bool test_given_not_caught( ) {
-			replay_demo_t demo = dropping_run( );
-			const touch_t lies = given_in( demo ).front( );
-			demo.m_falls[ 0 ].m_path.resize( 2 );
-			demo.m_falls[ 0 ].m_path[ 1 ].m_tick = trip_tick;
-			const touch_t caught                 = given_in( demo ).front( );
-
-			return expect( not_caught( caught, trip_tick + 1, elsewhere ), "one that flew on is still theirs" ) &&
-			       expect( !not_caught( caught, trip_tick, elsewhere ), "one on its way is lost" ) &&
-			       expect( !not_caught( caught, trip_tick + 1, runner_place( trip_tick ) ), "one that lies there is lost" ) &&
-			       expect( !not_caught( lies, trip_tick + 1, elsewhere ), "one the run's took from the floor is lost" );
-		}
-
-		bool test_given_gone( ) {
-			return expect_number( went_for_given( false ), 0, "for a cube that they put down it went back" ) &&
-			       expect_number( went_for_given( true ), 1, "for a cube that is no more it went back" ) &&
-			       expect_number( went_for_given( true, true ), 1, "for a cube that went after their death it went back" );
-		}
-
 		bool test_body_there( ) {
 			touch_t gone = touch_of( thing_kind_t::body );
 			gone.m_place = { 100.0f, 0.0f, 0.0f };
@@ -1317,10 +1171,6 @@ namespace p2sr::tests {
 		    { "partner player uses comes back", test_comes_back },
 		    { "partner player uses gate", test_gate_there },
 		    { "partner player uses object", test_object_there },
-		    { "partner player uses given", test_given },
-		    { "partner player uses given ours", test_given_ours },
-		    { "partner player uses given not caught", test_given_not_caught },
-		    { "partner player uses given gone", test_given_gone },
 		    { "partner player uses body", test_body_there },
 		    { "partner player uses pair", test_pair_there },
 		    { "partner player uses kept pair", test_kept_pair_gone },

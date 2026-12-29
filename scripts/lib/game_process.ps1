@@ -199,7 +199,10 @@ function Wait-SteamReady([int]$TimeoutSeconds = 180) {
 # reused folder takes what the run asked for. -FpsMax caps the frame rate
 # (the test scripts' waits are frames). The bundled LiveSplit mod is off: it
 # would connect to a LiveSplit the player has open on this computer and
-# start, split and reset their timer with the test run's (#817). The startup
+# start, split and reset their timer with the test run's (#817). New versions
+# are looked for only where the lines name the check's address, and community
+# sets never: a few minutes of tests used up the 60 requests an hour GitHub
+# gives a network, and the player's own client then found no update. The startup
 # film is silent, as it plays its sound itself; under -p2sr_test it plays only
 # with P2SR_STARTUP_FILM set.
 # -InstantSavestates leaves the mark of a last game with them in the user
@@ -214,6 +217,9 @@ function Initialize-TestConfig([string]$UserData, [int]$FpsMax = 0, [switch]$Ins
     $lines = @(if ($fromConfig) { Get-TestSettingLines ([IO.File]::ReadAllText($config)) } else { Read-TestSettings $UserData })
     if ($FpsMax -gt 0 -and -not ($lines -match '^game_options\.fps_max\s*=')) { $lines += "game_options.fps_max = $FpsMax" }
     if (-not ($lines -match '^mods\.livesplit\s*=')) { $lines += 'mods.livesplit = 0' }
+    if (-not ($lines -match '^update_check\b')) { $lines += 'update_check = 0' }
+    if (-not ($lines -match '^triggers_base_updates\s*=')) { $lines += 'triggers_base_updates = 0' }
+    if (-not ($lines -match '^viewsnaps_base_updates\s*=')) { $lines += 'viewsnaps_base_updates = 0' }
     if (-not ($lines -match '^startup_film_volume\s*=')) { $lines += 'startup_film_volume = 0' }
     Write-TestSettings $UserData $lines
     if ($InstantSavestates) { [IO.File]::WriteAllText((Join-Path $UserData 'instant_savestates_ran'), "a test start with instant savestates`n") }

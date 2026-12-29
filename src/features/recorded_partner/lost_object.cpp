@@ -1,6 +1,7 @@
 #include "replay.h"
 
 #include "console.h"
+#include "given_objects.h"
 #include "live_read.h"
 #include "text.h"
 

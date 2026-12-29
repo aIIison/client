@@ -63,6 +63,7 @@ namespace p2sr::tests {
 	test_table_t partner_sync_tests( ) noexcept;
 	test_table_t partner_own_fall_tests( ) noexcept;
 	test_table_t partner_player_uses_tests( ) noexcept;
+	test_table_t partner_given_objects_tests( ) noexcept;
 	test_table_t partner_lost_cube_tests( ) noexcept;
 	test_table_t partner_way_tests( ) noexcept;
 	test_table_t partner_walk_tests( ) noexcept;

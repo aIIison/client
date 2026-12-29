@@ -1,6 +1,7 @@
 #include "falls.h"
 
 #include "console.h"
+#include "given_objects.h"
 #include "vector_maths.h"
 
 #include <algorithm>

@@ -50,6 +50,15 @@ namespace p2sr::tests {
 		return { behind_it.m_x + static_cast< float >( tick - lands_on ), behind_it.m_y, 0.0f };
 	}
 
+	inline player_state_t standing( const vector_t& place ) {
+		player_state_t player{ };
+		player.m_known    = true;
+		player.m_grounded = true;
+		player.m_position = place;
+
+		return player;
+	}
+
 	inline gate_t portal( const char* name, std::int32_t number, std::int32_t open, std::int32_t close, const vector_t& at ) {
 		gate_t made   = gate( name, gate_kind_t::portal, open, close, at, 1 );
 		made.m_portal = number;

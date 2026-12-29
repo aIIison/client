@@ -62,9 +62,6 @@ namespace p2sr::recorded_partner {
 		bool         m_gone{ };
 	};
 
-	// what the run's runner took out of a dropper that a press of the partner's set off, added to its touches.
-	void add_given( const replay_demo_t& demo, std::vector< touch_t >& touches );
-
 	// a demo's uses (m_uses), by their first tick, from its touches. allocates: the loader thread's.
 	void find_uses( replay_demo_t& demo, const std::vector< touch_t >& touches,
 	                const std::vector< bool >& runner_stands );
@@ -79,16 +76,6 @@ namespace p2sr::recorded_partner {
 	// who fell down again. where the run came by more than once, or never, it stays as it was.
 	void follow_uses( const replay_demo_t& demo, const player_state_t& runner, std::int32_t track,
 	                  next_try_t& next ) noexcept;
-
-	// ours of the run's object of an entity falls.
-	void drop_given( const replay_demo_t& demo, std::int32_t entity, std::int32_t ours, next_try_t& next ) noexcept;
-
-	// one that they catch as it comes by went by without them: it lies at a place now, at a tick of the partner's track.
-	bool not_caught( const touch_t& touch, std::int32_t track, const vector_t& place ) noexcept;
-
-	// they take one of ours where they stand.
-	void take_given( const replay_demo_t& demo, const player_state_t& runner, std::int32_t ours,
-	                 next_try_t& next ) noexcept;
 
 	// they stand where the run's took what they lost, and it never came by there again without that: they need another.
 	void follow_gone( const replay_demo_t& demo, const player_state_t& runner, std::int32_t track,

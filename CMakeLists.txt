@@ -303,6 +303,7 @@ add_executable(p2sr_tests
   tests/test_partner_sync.cpp
   tests/test_partner_recovery.cpp
   tests/test_partner_own_fall.cpp
+  tests/test_partner_given_objects.cpp
   tests/test_partner_player_uses.cpp
   tests/test_partner_lost_cube.cpp
   tests/test_partner_way.cpp

@@ -1,5 +1,6 @@
 #include "partner_relations.h"
 
+#include "given_objects.h"
 #include "replay.h"
 #include "runner_touches.h"
 
