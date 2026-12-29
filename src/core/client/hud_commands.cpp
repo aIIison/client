@@ -200,9 +200,8 @@ namespace p2sr {
 			console_print( "[p2sr] hud splits: %s\n", line[ 0 ] ? line : "none" );
 		}
 
-		// p2sr_hud_values: the timer, speed, held keys, performance overlay and position in a line. an element that is
-		// hidden says what it showed last
-		// (tests/game/coop_guest_hud.cfg, hud_latency.cfg, position_eye.cfg).
+		// p2sr_hud_values: the timer, speed, held keys, performance overlay and position in a line, for the game tests. a
+		// hidden element says what it showed last.
 		void hud_values_command( const sdk::CCommand& ) {
 			const hud::Hud&             hud         = g_client.hud( ).m_hud;
 			const hud::TimerElement&    timer       = g_client.get< hud::TimerElement >( );
