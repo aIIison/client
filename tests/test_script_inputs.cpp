@@ -216,6 +216,7 @@ namespace p2sr::tests {
 				if( !stamp::read_file( path, report ) || !stamp::valid( report ) )
 					return { "the demo doesn't read" };
 
+				m_history = stamp::history( report );
 				demos::print_report( report, &collect_line, &lines );
 
 				for( const std::string& line : lines ) {
@@ -231,6 +232,7 @@ namespace p2sr::tests {
 			demos::DemoStamps m_stamps;
 			game_state_t      m_game{ };
 			TempFolder        m_folder{ "script_inputs" };
+			stamp::history_t  m_history{ };  // of the last file
 			bool              m_installed{ };
 			int               m_server{ };  // their addresses are the machines
 			int               m_client{ };
@@ -289,8 +291,9 @@ namespace p2sr::tests {
 			return run.m_installed &&
 			       same( "the first file", first,
 			             {
-			                 "scripts: observed, 6 compile inputs, 0 of them without a hash",
+			                 "scripts: observed, 7 compile inputs, 0 of them without a hash",
 			                 input_line( at_intro1, "server 1, 1, loading", "glados.nut", "one" ),
+			                 input_line( at_intro1, "server 1, 2, loading", "glados.nut", "one" ),
 			                 input_line( at_intro1, "client 2, 1, loading", "mine.nut", "mine" ),
 			                 input_line( at_intro1, "server 1, 3, in the level", "glados.nut", "two" ),
 			                 input_line( at_intro1, "server 1, 4, in the level", "(no name)", "print( 1 )" ),
@@ -304,6 +307,80 @@ namespace p2sr::tests {
 			                 input_line( at_intro1, "client 2, 1, loading", "mine.nut", "mine" ),
 			                 input_line( at_intro2, "server 3, 1, loading", "glados.nut", "one" ),
 			             } );
+		}
+
+		// a script that changes and changes back: the way back is there too, as the demo's very last input.
+		bool test_script_returns( ) {
+			scripted_t run;
+			g_script_problem = nullptr;
+
+			run.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			run.m_stamps.script_machine_made( &run.m_server, "server" );
+			run.m_stamps.script_input( &run.m_server, "glados.nut", "one" );
+			run.m_sink.open( );
+
+			run.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 0 } );
+			run.m_stamps.script_input( &run.m_server, "glados.nut", "two" );
+			run.m_stamps.script_input( &run.m_server, "glados.nut", "one" );
+			const lines_t lines = run.close( false );
+
+			const char* const at = "held, 2023-11-14 22:13:20.000 UTC, tick 0 of sp_a1_intro1";
+
+			return run.m_installed && run.m_history == stamp::history_t::complete &&
+			       same( "the inputs", lines,
+			             {
+			                 "scripts: observed, 3 compile inputs, 0 of them without a hash",
+			                 input_line( at, "server 1, 1, loading", "glados.nut", "one" ),
+			                 input_line( at, "server 1, 2, in the level", "glados.nut", "two" ),
+			                 input_line( at, "server 1, 3, in the level", "glados.nut", "one" ),
+			             } );
+		}
+
+		// a machine that has all it may, and goes between two files: the next file says it when the machine was given one more
+		// in between. a recording after that has nothing of it.
+		bool loss_between_files( bool one_more ) {
+			scripted_t run;
+			g_script_problem = nullptr;
+
+			run.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			run.m_stamps.script_machine_made( &run.m_server, "server" );
+			run.m_sink.open( );
+
+			for( std::size_t index = 0; index < demos::ScriptInputs::max_inputs; ++index )
+				run.m_stamps.script_input( &run.m_server, std::to_string( index ).c_str( ), "x" );
+
+			const std::size_t first = run.close( true ).size( );
+			const bool        whole = run.m_history == stamp::history_t::complete;
+
+			if( one_more )
+				run.m_stamps.script_input( &run.m_server, "more.nut", "y" );
+
+			run.m_stamps.script_machine_gone( &run.m_server );
+			run.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+			run.m_sink.open( );
+
+			const std::string none = "scripts: observed, 0 compile inputs, 0 of them without a hash";
+			lines_t           expected{ none };
+
+			if( one_more ) {
+				const std::string moment = "2023-11-14 22:13:20.000 UTC, tick 0 of sp_a1_intro1";
+				expected.push_back( "start, tick 2: dropped 1 script messages, sp_a1_intro1 to sp_a1_intro1 (more than the client "
+				                    "keeps, " +
+				                    moment + " to " + moment + ")" );
+			}
+
+			const bool second = same( "the second file", run.close( false ), expected ) &&
+			                    run.m_history == ( one_more ? stamp::history_t::incomplete : stamp::history_t::complete );
+
+			run.m_sink.open( );
+
+			return run.m_installed && first == demos::ScriptInputs::max_inputs + 1 && whole && second &&
+			       same( "another recording", run.close( false ), { none } ) &&
+			       run.m_history == stamp::history_t::complete;
+		}
+
+		bool test_script_loss_between_files( ) {
+			return loss_between_files( true ) && loss_between_files( false );
 		}
 
 		// a text that is too large isn't hashed, and past the most of a machine the demo says how many there were.
@@ -371,7 +448,9 @@ namespace p2sr::tests {
 		    { "script inputs hooks", test_script_hooks },
 		    { "script inputs hooks missing", test_script_hooks_missing },
 		    { "script inputs in demos", test_script_inputs },
+		    { "script inputs returns", test_script_returns },
 		    { "script inputs limits", test_script_limits },
+		    { "script inputs loss between files", test_script_loss_between_files },
 		    { "script inputs not observed", test_scripts_unobserved },
 		};
 	}

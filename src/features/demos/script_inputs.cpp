@@ -15,10 +15,6 @@ namespace p2sr::demos {
 
 			return absolute ? text.substr( text.find_last_of( "/:" ) + 1 ) : text;
 		}
-
-		bool same_text( const stamp::script_t& one, const stamp::script_t& other ) noexcept {
-			return one.m_name == other.m_name && one.m_size == other.m_size && one.m_hash == other.m_hash;
-		}
 	}
 
 	void ScriptInputs::stop( ) {
@@ -73,13 +69,12 @@ namespace p2sr::demos {
 	// -- the texts --
 
 	void ScriptInputs::add( const void* machine, const char* name, const char* text, const stamp::moment_t& moment ) {
-		// the repeated ones go first, so only what is new counts.
+		// what the worker is through with makes room.
 		take_hashes( );
 
 		machine_t& from = known_machine( machine );
-		++from.m_given;
 
-		if( from.m_kept == max_inputs ) {
+		if( from.m_given++ >= max_inputs ) {
 			++from.m_dropped;
 			return;
 		}
@@ -111,10 +106,6 @@ namespace p2sr::demos {
 		}
 
 		m_inputs.push_back( std::move( input ) );
-		++from.m_kept;
-
-		if( size == 0 )
-			drop_repeated( m_inputs.size( ) - 1 );
 	}
 
 	void ScriptInputs::hash( std::uint32_t id, const std::string& text ) {
@@ -146,23 +137,6 @@ namespace p2sr::demos {
 
 			found->m_script.m_hash = hashed.m_hash;
 			found->m_hashed        = true;
-			drop_repeated( static_cast< std::size_t >( found - m_inputs.begin( ) ) );
-		}
-	}
-
-	// only one that no file has yet: a file gets nothing that isn't hashed.
-	void ScriptInputs::drop_repeated( std::size_t index ) {
-		const input_t& input = m_inputs[ index ];
-
-		for( std::size_t before = 0; before < index; ++before ) {
-			const input_t& other = m_inputs[ before ];
-
-			if( other.m_machine != input.m_machine || !other.m_hashed || !same_text( other.m_script, input.m_script ) )
-				continue;
-
-			--known_machine( input.m_machine ).m_kept;
-			m_inputs.erase( m_inputs.begin( ) + static_cast< std::ptrdiff_t >( index ) );
-			return;
 		}
 	}
 
@@ -205,11 +179,13 @@ namespace p2sr::demos {
 		return false;
 	}
 
-	std::uint32_t ScriptInputs::take_dropped( ) noexcept {
+	std::uint32_t ScriptInputs::take_dropped( const void* machine ) noexcept {
 		std::uint32_t dropped{ };
 
-		for( machine_t& machine : m_machines )
-			dropped += machine.m_dropped - std::exchange( machine.m_told, machine.m_dropped );
+		for( machine_t& known : m_machines ) {
+			if( !machine || known.m_address == machine )
+				dropped += known.m_dropped - std::exchange( known.m_told, known.m_dropped );
+		}
 
 		return dropped;
 	}

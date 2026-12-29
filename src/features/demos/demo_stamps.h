@@ -335,6 +335,7 @@ namespace p2sr::demos {
 		void write_scan( const content_scan_t& scan );
 		void start_scripts( );
 		void write_scripts( );
+		void lose_scripts( std::uint32_t count );
 
 		// demo_stamps_timer.cpp: the timer's entries.
 		void timer_entry( const char* event, const char* fields );

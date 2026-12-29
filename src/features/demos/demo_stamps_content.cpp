@@ -96,6 +96,9 @@ namespace p2sr::demos {
 		while( m_recording && m_scripts.take( machine, script, moment ) )
 			m_held.hold( stream_t::scripts, stamp::script( script ), moment );
 
+		if( m_recording )
+			lose_scripts( m_scripts.take_dropped( machine ) );
+
 		m_scripts.remove_machine( machine );
 	}
 
@@ -125,7 +128,11 @@ namespace p2sr::demos {
 			settle( );
 		}
 
-		if( const std::uint32_t dropped = m_scripts.take_dropped( ) )
-			m_held.lose( stream_t::scripts, "more than the client keeps", dropped, now( ) );
+		lose_scripts( m_scripts.take_dropped( ) );
+	}
+
+	void DemoStamps::lose_scripts( std::uint32_t count ) {
+		if( count )
+			m_held.lose( stream_t::scripts, "more than the client keeps", count, now( ) );
 	}
 }

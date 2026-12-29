@@ -15,8 +15,9 @@
 namespace p2sr::demos {
 	class ScriptInputs {
 	public:
-		// of one machine. a map's longest script is a few hundred kilobytes, and a chamber has under a hundred.
-		static constexpr std::size_t max_inputs{ 1024 };
+		// of one machine. a map's longest script is a few hundred kilobytes, and a chamber has under a hundred. one that runs
+		// a line of text every second gets there in an hour.
+		static constexpr std::size_t max_inputs{ 4096 };
 
 		// a longer text isn't hashed, nor is one that would make the ones that wait for the worker more than this.
 		static constexpr std::size_t max_bytes{ 8 * 1024 * 1024 };
@@ -35,7 +36,7 @@ namespace p2sr::demos {
 		// the player is in the level that the machines are for.
 		void level_started( ) noexcept;
 
-		// a text, on its way to the compiler. one the machine had before, under the same name, isn't kept again.
+		// a text, on its way to the compiler.
 		void add( const void* machine, const char* name, const char* text, const stamp::moment_t& moment );
 
 		// waits until every text is hashed.
@@ -52,8 +53,9 @@ namespace p2sr::demos {
 		// takes one that the file doesn't have out of a machine that is about to go. false when there is none.
 		bool take( const void* machine, stamp::script_t& script, stamp::moment_t& moment );
 
-		// how many of the machines' texts weren't kept, since the last time or since the file started.
-		std::uint32_t take_dropped( ) noexcept;
+		// how many of the machines' texts weren't kept, since the last time or since the file started: of one machine, or of
+		// all for null.
+		std::uint32_t take_dropped( const void* machine = nullptr ) noexcept;
 
 	private:
 		struct machine_t {
@@ -61,9 +63,8 @@ namespace p2sr::demos {
 			std::string   m_name;         // "server 3"
 			bool          m_in_level{ };  // its level has started
 			std::uint32_t m_given{ };
-			std::uint32_t m_kept{ };  // of them: a repeated one isn't
-			std::uint32_t m_dropped{ };
-			std::uint32_t m_told{ };  // of the dropped ones, in this file
+			std::uint32_t m_dropped{ };  // of them: they weren't kept
+			std::uint32_t m_told{ };     // of the dropped ones, in this file
 		};
 
 		struct input_t {
@@ -83,7 +84,6 @@ namespace p2sr::demos {
 		machine_t& known_machine( const void* address );
 		void       hash( std::uint32_t id, const std::string& text );
 		void       take_hashes( );
-		void       drop_repeated( std::size_t index );
 
 		std::vector< machine_t > m_machines;
 		std::vector< input_t >   m_inputs;

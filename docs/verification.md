@@ -608,13 +608,14 @@ was: what went in, not that it compiled or ran. So a script that is swapped and 
 shows by its hash. The server has a machine for each level it loads (`server 3`) and the client one of
 its own (`client 4`), each with a number that no other in the session has. `loading` ends as the level
 of the machine starts. A demo starts with every text its machines had before
-it, in their order, each after its moment; one the same machine got before under the same name with the
-same contents is left out, and leaves a gap in the numbers.
+it, in their order, each after its moment. One that a machine gets again is there again, so a script
+that goes back to what it was shows in the order.
 
 - *Names* are the game's own: a script's file without its folder (`glados.nut`), or what ran a line of text
   (`InputRunScript`, an entity). Some texts have none, such as one from the console.
 - *Without a hash*: an empty text, one over 8 MB, and one that comes while more than 8 MB wait for the
-  worker. A machine has up to 1,024; what comes after is counted in a `0x2D` (`script messages`).
+  worker. A machine has up to 4,096; what comes after is counted in a `0x2D` (`script messages`),
+  also when the machine is gone before the next file.
 - *Not seen*: the few lines the machine runs itself as it starts, which are part of `vscript.dll`, and
   what a script does with the texts it was given.
 - *`scripts: NOT OBSERVED`* means the client couldn't reach the compiler ([re/vscript.md](re/vscript.md)).
