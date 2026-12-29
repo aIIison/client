@@ -159,8 +159,8 @@ The game ran under headless gamescope 3.16.20 on a GNOME Wayland host. The hidde
 window lets us time the game and its presentation path. It cannot show how the desktop or
 monitor presents those frames.
 
-**Stock and client.** Five alternating rounds, five seconds per capture after five seconds
-of warm-up and two seconds to settle. Mesa's 32-bit overlay timed presents in fresh games at
+**First comparison.** Five alternating rounds on `f1bf1777`, five seconds per capture
+after five seconds of warm-up and two seconds to settle. Mesa's 32-bit overlay timed presents in fresh games at
 640×360, uncapped with vsync off. The averages and 1% lows are means of each round's figure.
 The longest frame is the worst across all rounds. Changes in average FPS use paired 95% intervals.
 
@@ -172,8 +172,8 @@ The longest frame is the worst across all rounds. Changes in average FPS use pai
 | Client, one view, HUD off | 218.9 | 147.4 | 16.84 | +21.7% ± 4.8% |
 | Client, one view, HUD on | 222.5 | 172.4 | 6.66 | +23.6% ± 2.2% |
 
-The average rose in single player but the 1% low fell. Both longest frames came in round one.
-Stock had the higher 1% low in the last three rounds ([#2218](https://github.com/aIIison/client/issues/2218)).
+Both single-player runs had their longest frame in round one. Stock's 1% low climbed
+from 124 to 625 FPS over the five rounds. The longer test below checks that result.
 The lobby used `ss_map` on both sides. By default the client fills the screen with the controlled
 robot's view, so the lobby comparison includes a change in what the game draws.
 
@@ -182,11 +182,38 @@ game gave 251.1 FPS with the HUD off and 252.0 with it on (+0.4% ± 4.0%). The 1
 were 120.0 and 118.5 FPS and the worst frames 15.71 and 18.93 ms. The partner view
 was capped at 120 FPS. This run had no paired stock captures.
 
-The `change` preset ran two rounds with the same build on both sides as a control. With the
-HUD active on `sp_a3_jump_intro`, the four captures averaged 918.7 FPS, with a mean 1% low
-of 398.2 FPS and a longest frame of 19.88 ms. This separate run cannot isolate the HUD's cost.
+**Warm single-player comparison.** On `dc7a955b`, the client's 1% low was **39.0 ± 33.4 FPS
+lower** than stock's. The earlier gain in average FPS did not repeat (−0.8% ± 1.3%).
+The client took longer at the 99th percentile in every pair (+0.212 ± 0.043 ms).
 
-**One setting at a time.** Both views in the lobby, one game per setting, three
+After warming the shader cache, we ran `map sp_a3_jump_intro` on the same Radeon with
+the same view and resolution. Each preset ran eight alternating pairs of 20-second
+captures. Each fresh game warmed up for ten seconds and settled for two. The bench
+checked `fps_max 0` before each capture. The table gives total frames, means of the
+rounds and the longest frame seen. Differences use paired 95% intervals.
+[All rounds and frame traces](https://github.com/aIIison/client/issues/2218#issuecomment-8203183176).
+
+| Preset and view | Frames | Average FPS | 1% low FPS | p99 (ms) | Longest frame (ms) |
+|---|---:|---:|---:|---:|---:|
+| `overhead`, stock | 139,976 | 863.0 | 546.7 | 1.513 | 20.026 |
+| Client, HUD off | 137,815 | 855.7 | 507.8 | 1.725 | 20.106 |
+| `change`, client before, HUD on | 129,987 | 806.6 | 480.6 | 1.776 | 20.082 |
+| Same build after, HUD on | 130,191 | 808.2 | 474.1 | 1.776 | 20.139 |
+
+The first-round stalls over 100 ms disappeared. The client had fewer frames of at
+least 10 ms (6 against 12), but many more from 1.6 up to 2 ms (2,509 against 617).
+In two short client traces, the median time from frame start to render end for
+those frames was 1.585 and 1.574 ms. They still occurred with Low latency off
+and with all performance fixes off. The traces do not identify the function responsible.
+
+With the same build on both sides, average FPS changed by +0.2% ± 1.3%, the 1% low
+by −6.5 ± 36.7 FPS and p99 by less than 0.001 ms (±0.023 ms). That leaves substantial
+uncertainty in the size of the 1% low loss. Changes around one percent, such as the
+shadow refresh result below, fit within the variation seen here. The lobby tests
+used a different scene and shorter captures, so this control cannot give them a
+precise threshold or measure the HUD's cost.
+
+**One setting at a time.** Back on `f1bf1777`, both views in the lobby, one game per setting, three
 alternating pairs of five-second captures. Each arrow goes from off to on unless
 the row gives two values. The game ran uncapped except for the limiter comparison.
 The last column gives the paired change in average FPS and its 95% interval.
@@ -210,8 +237,8 @@ Capping the partner view at 120 Hz raised average FPS, but the 1% low fell in al
 three pairs. The same happened with the shadow refresh cap
 ([#2231](https://github.com/aIIison/client/issues/2231), [#2230](https://github.com/aIIison/client/issues/2230)).
 The intervals for multicore, flashlight flush and occlusion skipping include zero
-([#2232](https://github.com/aIIison/client/issues/2232)). The mouse was idle and these
-captures measure throughput. The input tests below exercise the mouse thread.
+([#2232](https://github.com/aIIison/client/issues/2232)). The 1.9% gain with the mouse idle is too small
+to infer a benefit for mouse input. These captures measure throughput. The input tests below exercise the mouse thread.
 Linux has no XInput, so `xinput_throttle` was unavailable.
 
 With the game capped at 120 FPS, two more pairs isolated the partner refresh rate.
