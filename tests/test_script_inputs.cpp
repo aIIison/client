@@ -54,14 +54,15 @@ namespace p2sr::tests {
 				return sdk::SCRIPT_DONE;
 			}
 
-			virtual int Run( sdk::HSCRIPT, sdk::HSCRIPT, bool ) { return sdk::SCRIPT_ERROR; }
-			virtual int Run( sdk::HSCRIPT, bool ) { return sdk::SCRIPT_ERROR; }
-
 			// refuses a text that isn't one, as the compiler does.
 			virtual sdk::HSCRIPT CompileScript( const char* script, const char* id ) {
 				m_calls.push_back( std::string{ "compile " } + ( id ? id : "" ) );
 				return std::string{ "broken(" } == script ? nullptr : reinterpret_cast< sdk::HSCRIPT >( this );
 			}
+
+			virtual void ReleaseScript( sdk::HSCRIPT ) {}
+			virtual int  Run( sdk::HSCRIPT, sdk::HSCRIPT, bool ) { return sdk::SCRIPT_ERROR; }
+			virtual int  Run( sdk::HSCRIPT, bool ) { return sdk::SCRIPT_ERROR; }
 
 			const char* m_language;
 			lines_t     m_calls;
