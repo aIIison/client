@@ -3,6 +3,7 @@
 #include "blake3.h"
 #include "events.h"
 #include "feature_table.h"
+#include "held_stamps.h"
 #include "job_queue.h"
 #include "plugin_data_host.h"
 #include "run/run_mode.h"
@@ -37,6 +38,12 @@ namespace p2sr::demos {
 		struct file_listener_t {
 			void ( *m_ready )( void* context ){ };
 			void ( *m_closed )( void* context, const char* path, bool continues ){ };
+
+			// the file takes its last messages now: its level is over, or the recording stops in it.
+			void ( *m_closing )( void* context, bool level_over ){ };
+
+			// a savestate load took the file back to an earlier tick: what was written after it is gone.
+			void ( *m_rewound )( void* context ){ };
 
 			// the recording is over without a file to keep: a savestate load went back to before it, or none was open.
 			void ( *m_undone )( void* context ){ };
@@ -154,6 +161,9 @@ namespace p2sr::demos {
 
 		// which fullgame run it is. null: the demos don't say.
 		void ( *m_run )( void* context, stamp_run_t& run ){ };
+
+		// a demo that closed lacks some of this data or its signature. once per recording. null: nobody is told.
+		void ( *m_incomplete )( void* context ){ };
 	};
 
 	// a feature row's message value: "<value> <active|off|unavailable> <run status>".
@@ -171,12 +181,6 @@ namespace p2sr::demos {
 		// the most splits one run's result lists.
 		static constexpr std::size_t max_segments{ max_store_splits };
 
-		// the timers' messages kept while no demo takes data.
-		static constexpr std::size_t max_pending{ 8 };
-
-		// the messages kept while a recording doesn't take data.
-		static constexpr std::size_t max_queued{ 32 };
-
 		DemoStamps( ) = default;
 		~DemoStamps( ) override;
 		DemoStamps( const DemoStamps& )            = delete;
@@ -193,8 +197,12 @@ namespace p2sr::demos {
 		// do. called on the HUD's changes, never per frame.
 		void content_hud_changed( );
 
-		// a key's press or release in Run mode that ran Action commands (stamp::input): at the recording's tick,
-		// only while a demo file takes data. called on key events, never per frame.
+		// the mode or a feature row is another now: written at once, so one that is back before the next frame is in the
+		// demo too. called as the client applies its rows, never per frame.
+		void state_changed( );
+
+		// a key's press or release in Run mode that ran Action commands (stamp::input): at its tick. called on key events,
+		// never per frame.
 		void input( bool pressed, const char* key, const char* actions );
 
 		// the client started or stopped a row's value by place by itself: written at its tick, or at the next
@@ -262,21 +270,22 @@ namespace p2sr::demos {
 
 		bool listen( );
 
-		// one message: now, or once the demo takes data again.
-		void write( const stamp::MessageWriter& message );
-		void write_now( const stamp::MessageWriter& message );
-		void hold( const stamp::MessageWriter& message );
-		void timer_message( const stamp::MessageWriter& message );
-		bool takes_data( ) const;
+		// one message: now, or once the demo takes data again. true when it's in the demo.
+		bool            write( const stamp::MessageWriter& message, stream_t stream );
+		bool            settle( );
+		bool            takes_data( ) const;
+		stamp::moment_t now( ) const;
 
 		// a demo file from its start to its end.
 		void file_ready( );
+		void file_closing( bool level_over );
+		void file_rewound( );
 		void file_closed( const char* path, bool continues );
 		void recording_undone( );
 		void recording_ended( );
 		void seal( std::string path );
 		void write_client( );
-		void write_held( );
+		void tell_incomplete( );
 
 		// the client's state, and what it has changed of it.
 		void write_state( bool all );
@@ -290,15 +299,13 @@ namespace p2sr::demos {
 		void write_variable( const char* name, const char* value );
 
 		// demo_stamps_timer.cpp: the timer's entries.
-		void                 timer_entry( const char* event, const char* fields );
-		void                 speedrun( timer_kind_t timer, bool finished, std::int32_t ticks );
-		void                 write_result( const run_t& run, bool whole, std::int32_t ticks );
-		void                 run_save_start( );
-		void                 run_id_start( const char* category );
-		void                 say_run_id( );
-		void                 run_so_far( );
-		stamp::MessageWriter splits_so_far( ) const;
-		void                 drop_pending( );
+		void timer_entry( const char* event, const char* fields );
+		void speedrun( timer_kind_t timer, bool finished, std::int32_t ticks );
+		void write_splits( const run_t& run, bool finished, std::int32_t rest = 0 );
+		void run_save_start( );
+		void run_id_start( const char* category );
+		void say_run_id( );
+		void run_so_far( );
 
 		// demo_stamps_record.cpp: the loaded-plugin record.
 		// the libraries it lists now, each hashed; each also joins m_seen. one that can't be read has a zero hash,
@@ -337,9 +344,15 @@ namespace p2sr::demos {
 		stamps_sources_t m_sources{ };
 		bool             m_installed{ };
 
-		// a recording runs (m_recording), and its file takes data now.
+		// a recording runs (m_recording), and its file takes data now, until its last message (m_ended).
 		bool m_recording{ };
 		bool m_stamping{ };
+		bool m_ended{ };
+
+		// a closed demo lacks something the player hasn't been told of (also the worker's word), and whether they were
+		// told of one in this recording.
+		std::atomic_bool m_incomplete{ };
+		bool             m_told_incomplete{ };
 
 		// what this file has: the game files' checksums, the client's state, the modpacks and the badge.
 		bool                            m_files_written{ };
@@ -367,26 +380,14 @@ namespace p2sr::demos {
 		stamp::MessageWriter m_run_save{ };
 		bool                 m_has_run_save{ };
 
-		// its id, once in every file of the run: whether this file has it, or the messages waiting for the next one do.
+		// its id, once in every file of the run.
 		stamp::MessageWriter m_run_id{ };
 		bool                 m_id_written{ };
-		bool                 m_id_waits{ };
 		bool                 m_in_level{ };
 
-		// the timers' messages waiting for a recording to start, or for its next file.
-		std::array< stamp::MessageWriter, max_pending > m_pending{ };
-		std::size_t                                     m_pending_count{ };
-
-		// what waits for the demo to take data again.
-		std::array< stamp::MessageWriter, max_queued > m_queued{ };
-		std::size_t                                    m_queued_count{ };
-
-		// what the wait had no room for: how many, and the level change it was across, written once the next file
-		// takes data.
-		std::uint32_t m_dropped{ };
-		char          m_dropped_from[ 64 ]{ };
-		char          m_map[ 64 ]{ };       // the last map loaded
-		char          m_file_map[ 64 ]{ };  // the map the file now recording started on
+		// what waits for the demo to take data again. the runs' own messages wait for a recording to start too.
+		HeldStamps m_held;
+		char       m_map[ 64 ]{ };  // the last map loaded
 
 		// the record last written into this file, and every library the file has seen (the signature's summary).
 		std::vector< stamp::plugin_entry_t > m_record;

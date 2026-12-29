@@ -24,6 +24,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · Features, HUD elements and screens are one file each and add themselves
+**Decision:** adding a feature must be as straightforward as possible. A feature adds itself, carries its own name, texts,
+limits and run rule, and says what it needs, from which the client works out the order. The central feature table goes.
+HUD elements work the same way, and so does everything else that needs a row of install lines today.
+**Means:** issue 2206, after 2198. It starts with a trial of one of each kind that the maintainer looks at. It reverses "not a
+self-registering global" in `docs/style.md` and the frozen `core/feature_table.h`; both change with that work, not before.
+
+### 2026-12-29 · maintainer · The moderators' approval requirements are worked on now
+**Decision:** the seven issues in which the moderators say what a demo has to show before the client can be approved are
+started, by the maintainer's agent.
+**Means:** issues 2198 to 2204. The delivery of the demo data (2198) goes first, since the rest builds on it. What each
+demo carries stays documented in `docs/verification.md`. Submitting runs stays off until the client is approved.
+
 ### 2026-12-29 · maintainer · beta.19 goes out without the partner fixes still in progress
 **Decision:** the next pre-release is cut from what is on `main`. It doesn't wait for the rest of the recorded partner's
 recoveries.

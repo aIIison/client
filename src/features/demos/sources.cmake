@@ -15,6 +15,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/demos.cpp
   src/features/demos/engine_demo_player.cpp
   src/features/demos/engine_demo_recorder.cpp
+  src/features/demos/held_stamps.cpp
   src/features/demos/setting_stamps.cpp
   src/features/demos/stamp_format.cpp
   src/features/demos/stamp_messages.cpp

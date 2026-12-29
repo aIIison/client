@@ -50,11 +50,11 @@ namespace p2sr::demos {
 		m_record = std::move( entries );
 
 		for( const stamp::MessageWriter& message : stamp::record( m_record ) )
-			write( message );
+			write( message, stream_t::libraries );
 
 		// why some of them have no hash.
 		for( const auto& [ file, reason ] : m_missing )
-			write( stamp::hash_missing( file.c_str( ), reason ) );
+			write( stamp::hash_missing( file.c_str( ), reason ), stream_t::libraries );
 	}
 
 	std::vector< stamp::plugin_entry_t > DemoStamps::scan( ) {

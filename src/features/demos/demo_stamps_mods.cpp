@@ -46,7 +46,7 @@ namespace p2sr::demos {
 		if( !message.ok( ) )
 			return false;
 
-		write( message );
+		write( message, stream_t::mods );
 
 		return true;
 	}

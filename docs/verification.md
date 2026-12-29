@@ -353,9 +353,7 @@ signature are `src/features/demos/stamp_format.*`; what goes in when is `demo_st
 cursor the menu wrote (8 bytes, zeros until it writes one), then `0x15` PLUGIN_DATA, the plugin's
 name (a length byte, then 1 to 16 printable ASCII bytes, case-sensitive) and its format version
 byte, then its data. Nothing is written while the demo doesn't take data (between a level's
-`SIGNONSTATE_NEW` and `SIGNONSTATE_FULL`, or before its first tick): it waits and goes in then. The wait keeps the
-newest 32 messages; when it drops older ones, the next file says how many and across which level
-change (`0x2D`), and `demo_validator` says the event history there may be incomplete (#1345).
+`SIGNONSTATE_NEW` and `SIGNONSTATE_FULL`, or before its first tick): it waits and goes in then (*What a demo is missing*, below).
 
 *The client's namespace* is `P2SR`, format version 1. Its data starts with a type byte; text is
 zero-terminated UTF-8, numbers little-endian:
@@ -369,7 +367,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment, and a `finish` segment for the time after the last one (none in a fullgame run, whose last split is its end); only its time when they don't fit one message (2048 bytes) | at a finished run, in its last demo |
 | `0x0B` timestamp | u16 year, u8 month (0 to 11), day, hour, minute, second, UTC (SAR's 0x0B) | at the start |
 | `0x0C` file | u32 CRC-32, path relative to the game folder (SAR's 0x0C) | at the start, or once the client has hashed them |
-| `0x12` splits so far | SAR's 0x12 layout, as `0x0A`: a fullgame run's splits until now. When they don't all fit one message, the first segment is `the first <n> splits` with their time together, so the total stays right | at the start of the level in each further demo of a running run; not in a demo of a level the run stands still in |
+| `0x12` splits so far | SAR's 0x12 layout, as `0x0A`: a fullgame run's splits until now. | at the start of the level in each further demo of a running run; not in a demo of a level the run stands still in |
 | `0x13` run ID | 16 random bytes (SAR's 0x13), the run's category (`fullgame:<id>`) | once in every demo of a fullgame run, the last one too; a coop guest's demos have the host's, unless one of the two clients is older than the message |
 | `0x20` client | u32 CRC-32 of the client's binaries, build (`release` or `development`), version | at the start |
 | `0x21` mode | `run` or `practice` | at the start; each change |
@@ -384,13 +382,16 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
 | `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | required in the first demo of a fullgame run started from a save, optional in later demos of that run (#1344, #1972) |
-| `0x2D` dropped | u32 count, the map before, the map after (empty: not known) | when a file takes data again after a level change whose wait had no room for that many of the client's messages (#1345) |
+| `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `game file` or `mod`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
 | `0x2E` content mods | u8 count (0: none), then each loaded content mod: its id, u8 approved, the 32-byte BLAKE3 hash of its files (zeros: unreadable) | at the start; they load only with the game (#1758) |
 | `0x2F` content mods, continued | u8 count, then content mods: more of the list just before | when the list needs more than one message |
 | `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
 | `0x31` by place | setting, value, place (as `settings.ini` writes it; empty: the row's own value is back), trigger | each value by place holding at the start (trigger `holding at the start`); each one the client starts or stops by itself, with what made it (#1339) |
 | `0x32` content HUD | u8 count (0: none), then each HUD element of a content mod that shows: its id, `<anchor> at <x> <y>` | at the start; each change (#1758) |
 | `0x33` content HUD, continued | u8 count, then elements: more of the list just before | when the list needs more than one message |
+| `0x34` held | a moment: `<yyyy-mm-dd hh:mm:ss.mmm> UTC, tick <n> of <map>`, the game's tick (only the time before any map) | before a message that waited: the next message is of that moment, not of the demo's tick (#2198) |
+| `0x35` end | `level over` or `stopped` | the client's last message in every file (#2198) |
+| `0x36` more splits | SAR's 0x12 layout: more of the `0x0A` or `0x12` just before, whose list and total go on here | when the splits need more than one message (#2198) |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
@@ -404,6 +405,44 @@ every module loaded from the game's own folder. Overlays, graphics drivers (the 
 GPU driver libraries DXVK pulls in), Steam's own libraries and the operating system's are left
 out, even when a listed library loads them. A native mod's own messages go under
 its name, with its format version; a name binds to one library for the session.
+
+*What a demo is missing* (#2198). A signature says that nobody changed the demo, not that everything
+is in it. So each file also says whether it has every message the client had for it.
+`p2sr_demo_verify` and `demo_validator` print it as `event history`, apart from the signature and
+the format: it is for the verifier to weigh, and never fails a demo.
+
+| Event history | Means |
+|---|---|
+| complete | the file ends with the client's `0x35` and has no `0x2D` |
+| INCOMPLETE | at least one `0x2D`: it says what is missing, how many, why, and from when to when |
+| NOT CONFIRMED | no `0x35` ends the file: the client couldn't write it, or the demo is of a client from before it |
+
+- *What waits.* A message the demo doesn't take, because of a load or because the engine refused the
+  write, goes in as soon as the demo takes it, in the order they came, each after a `0x34` with its
+  own moment. Up to 256 of each kind wait (the kinds `0x2D` names), so variables that a script sets
+  in a load never push out the run's ID or its timer. The ones without room are counted (`no room`),
+  and so is one longer than a message can be (`too long`).
+- *Order in a file.* The loaded-plugin record comes first, then what waited from before the file,
+  then what is so as the file starts. So the last line about a setting is what it is. Before the
+  first file only a run's ID, its save and its timer's entries wait: everything else is in what that
+  file starts with.
+- *Between two frames.* The mode and the feature rows are written as the client applies them;
+  variables, settings, modpacks, the content mods' elements and keys as they change. So one that is
+  back before the next frame is there both times. The badge, and that a challenge mode run allows the
+  funnel row, are looked at once a frame: they only say what follows from the mode, the rows and the
+  level. A variable changed on another thread than the game's shows at the next file's start.
+- *The end.* `0x35` goes in as the level ends, once everything has heard of it, or right before the
+  recording stops. What comes after it is the next file's. A recording that ends with its level (the
+  game quits, or it is stopped during the load) has no next file: its last one says `level over`, and
+  what happened after that isn't known. Nobody can play then.
+- *The game's files* (`0x0C`) are read in the background. A demo that closes before they are says so
+  (`unknown game file messages`, `not read yet`).
+- *A savestate load* (Practice mode) takes the open demo back to an earlier tick, and what was
+  written since is gone. The demo says so, and lists the mode and the rows again.
+- *A signature that couldn't be added* (the file is gone or can't be written) leaves the demo
+  unsigned, and the Signature row says `missing`.
+- *The player* is told in Run mode, once per recording, as soon as a demo of it closes without all of
+  its data or without its signature. The demo's card says it in the row *Data*.
 
 *Client settings outside the console* (#1020). The crosshair and portal indicator are set in
 the client's Settings, so the demo's console variables don't show them. Every file records

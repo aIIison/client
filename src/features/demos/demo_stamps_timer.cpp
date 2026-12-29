@@ -23,18 +23,13 @@ namespace p2sr::demos {
 		char text[ 256 ]{ };
 		stamp::timer_text( text, sizeof( text ), event, m_sources.m_unix_milliseconds( ), fields );
 
-		timer_message( stamp::text_message( stamp::message_timer, text ) );
-	}
-
-	void DemoStamps::drop_pending( ) {
-		m_pending_count = 0;
-		m_id_waits      = false;
+		write( stamp::text_message( stamp::message_timer, text ), stream_t::timer );
 	}
 
 	void DemoStamps::on_timer_start( const timer_start_event_t& event ) {
 		// a new run: what an earlier one left waiting is stale.
 		if( !m_recording )
-			drop_pending( );
+			m_held = { };
 
 		run_t& run          = event.m_timer == timer_kind_t::fullgame ? m_fullgame : m_challenge;
 		run.m_running       = true;
@@ -64,20 +59,13 @@ namespace p2sr::demos {
 
 		m_run_id     = stamp::run_id( run.m_id, text_or_empty( category ) );
 		m_id_written = false;
-		m_id_waits   = false;
 		say_run_id( );
 	}
 
 	// once in each file.
 	void DemoStamps::say_run_id( ) {
-		if( m_id_written || m_id_waits )
-			return;
-
-		m_id_written = takes_data( );
-		m_id_waits   = !m_id_written;
-
-		if( m_sources.m_run )
-			timer_message( m_run_id );
+		if( m_sources.m_run && !m_id_written && !m_held.holds( m_run_id ) )
+			m_id_written = write( m_run_id, stream_t::run );
 	}
 
 	// a further file of the run going: its id, the save it started from and its splits so far. not in a level that isn't
@@ -97,38 +85,24 @@ namespace p2sr::demos {
 		say_run_id( );
 
 		if( m_has_run_save )
-			write( m_run_save );
+			write( m_run_save, stream_t::run );
 
-		write( splits_so_far( ) );
+		write_splits( m_fullgame, false );
 	}
 
-	// every split that fits one message. the first ones are one segment when they don't all fit.
-	stamp::MessageWriter DemoStamps::splits_so_far( ) const {
-		std::array< stamp::segment_t, max_segments > segments{ };
-		std::int32_t                                 left_out = 0;
+	// a run's splits, and what is after the last one when the run doesn't end on it.
+	void DemoStamps::write_splits( const run_t& run, bool finished, std::int32_t rest ) {
+		std::array< stamp::segment_t, max_segments + 1 > segments{ };
+		std::size_t                                      count = 0;
 
-		for( std::size_t index = 0; index < m_fullgame.m_segment_count; ++index )
-			segments[ index ] = { m_fullgame.m_segments[ index ].m_name, m_fullgame.m_segments[ index ].m_ticks };
+		for( ; count < run.m_segment_count; ++count )
+			segments[ count ] = { run.m_segments[ count ].m_name, run.m_segments[ count ].m_ticks };
 
-		for( std::size_t first = 0; first < m_fullgame.m_segment_count; ++first ) {
-			char name[ 32 ]{ };
+		if( rest > 0 )
+			segments[ count++ ] = { "finish", rest };
 
-			// this one stands for itself and the ones before it.
-			left_out += segments[ first ].m_ticks;
-
-			if( first > 0 ) {
-				std::snprintf( name, sizeof( name ), "the first %u splits", static_cast< unsigned >( first + 1 ) );
-				segments[ first ] = { name, left_out };
-			}
-
-			const stamp::MessageWriter message = stamp::speedrun( false, &segments[ first ],
-			                                                      m_fullgame.m_segment_count - first );
-
-			if( message.ok( ) )
-				return message;
-		}
-
-		return stamp::speedrun( false, segments.data( ), 0 );
+		for( const stamp::MessageWriter& message : stamp::speedrun( finished, segments.data( ), count ) )
+			write( message, stream_t::timer );
 	}
 
 	// a save start: which, its ticks and the save's hash, here and in every later file of the run.
@@ -146,7 +120,7 @@ namespace p2sr::demos {
 
 		m_run_save = stamp::run_save( save.m_start, save.m_ticks, file.c_str( ), digest );
 
-		timer_message( m_run_save );
+		write( m_run_save, stream_t::run );
 	}
 
 	void DemoStamps::on_timer_split( const timer_split_event_t& event ) {
@@ -205,29 +179,6 @@ namespace p2sr::demos {
 		const bool whole = fullgame && run.m_segment_count > 0 && run.m_split_ticks == ticks;
 
 		if( finished )
-			write_result( run, whole, ticks );
-	}
-
-	// a finished run's splits. whole: they reach its end, so nothing comes after the last one.
-	void DemoStamps::write_result( const run_t& run, bool whole, std::int32_t ticks ) {
-		std::array< stamp::segment_t, max_segments + 1 > segments{ };
-		std::size_t                                      count = 0;
-
-		for( ; count < run.m_segment_count; ++count )
-			segments[ count ] = { run.m_segments[ count ].m_name, run.m_segments[ count ].m_ticks };
-
-		// the last segment runs from the last split to the end.
-		if( !whole )
-			segments[ count++ ] = { "finish", ticks - run.m_split_ticks };
-
-		stamp::MessageWriter result = stamp::speedrun( true, segments.data( ), count );
-
-		// more than one message holds: the run's time alone.
-		if( !result.ok( ) ) {
-			segments[ 0 ] = { "finish", ticks };
-			result        = stamp::speedrun( true, segments.data( ), 1 );
-		}
-
-		timer_message( result );
+			write_splits( run, true, whole ? 0 : ticks - run.m_split_ticks );
 	}
 }
