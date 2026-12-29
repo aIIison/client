@@ -516,6 +516,18 @@ namespace p2sr::tests {
 			       expect( left.m_replay.way_back( ).m_target < 631, "it goes back onto a lift that left" );
 		}
 
+		// nor into a wall: its run stood in a portal's hole there, and the pair is gone.
+		bool test_target_wall( ) {
+			fall_rig_t rig;
+			rig.play( 1000, released_on );
+			rig.m_solids = { { 0, { -2000.0f, -2000.0f, -100.0f }, { 2000.0f, 2000.0f, 0.0f } },
+			                 { 0, { 45.0f, -50.0f, 0.0f }, { 60.0f, 50.0f, 6.0f } } };
+			rig.play( released_on + 1, sets_off_on );
+			const std::int32_t target = rig.m_replay.way_back( ).m_target;
+
+			return expect( target > 620 && target <= 632, "it goes back into a wall" );
+		}
+
 		// not into the middle of a carry, unless it has the object.
 		bool test_target_carry( ) {
 			replay_demo_t  demo = jump_run( );
@@ -1110,6 +1122,7 @@ namespace p2sr::tests {
 		    { "partner own fall way links", test_way_links },
 		    { "partner own fall seen again", test_seen_again },
 		    { "partner own fall target floor", test_target_floor },
+		    { "partner own fall target wall", test_target_wall },
 		    { "partner own fall target carry", test_target_carry },
 		    { "partner own fall leaves object", test_leaves_object },
 		    { "partner own fall target pair", test_target_pair },

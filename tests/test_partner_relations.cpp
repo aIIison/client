@@ -819,6 +819,39 @@ namespace p2sr::tests {
 			return tied && untied && jumps;
 		}
 
+		// where the flight of a sync begins for a runner off the ground since 10, who hangs still until 40: in a funnel or not.
+		std::int32_t flies_from( bool in_funnel ) {
+			tie_run_t run;
+			run.partner( 200, { 0.0f, 600.0f, 0.0f } );
+			run.runner( 40, { 850.0f, 0.0f, 0.0f } );
+			run.runner( 50, { 920.0f, 0.0f, 100.0f } );
+			run.runner( 69, { 980.0f, 0.0f, 20.0f } );
+			run.trip( run.m_runner, { 2020.0f, 0.0f, 20.0f } );
+			run.runner( 90, { 2200.0f, 0.0f, 0.0f } );
+			run.runner( 200, { 2200.0f, 0.0f, 0.0f } );
+			run.flies( run.m_runner, 10, 90 );
+			run.pair( 50, -1 );
+
+			if( in_funnel )
+				run.m_runner.m_funnels = { { 5, 30 }, { 45, -1 } };
+
+			run.build( );
+			const tie_t* sync = run.tie( tie_kind_t::sync );
+
+			return sync ? sync->m_takeoff : -1;
+		}
+
+		// in a funnel they could still wait: they are off once they leave it.
+		bool test_tie_from_funnel( ) {
+			const std::int32_t funnel = flies_from( true );
+			const std::int32_t air    = flies_from( false );
+
+			if( funnel < 38 || funnel > 40 || air != 9 )
+				std::printf( "    a sync's flight begins at %d out of a funnel, at %d without\n", funnel, air );
+
+			return funnel >= 38 && funnel <= 40 && air == 9;
+		}
+
 		// the slack of the ready tie for a bridge at a height, which the partner makes in the air at 44 and the runner lands
 		// on at 60. they come up past 200 until 40.
 		std::int32_t bridge_slack( float height ) {
@@ -1291,6 +1324,7 @@ namespace p2sr::tests {
 		    { "partner relations tie keep", test_tie_keep },
 		    { "partner relations tie no ground", test_tie_no_ground },
 		    { "partner relations tie sync", test_tie_sync },
+		    { "partner relations tie from a funnel", test_tie_from_funnel },
 		    { "partner relations tie dropped", test_tie_dropped },
 		    { "partner relations tie ready", test_tie_ready },
 		    { "partner relations tie ready bridge", test_tie_ready_bridge },

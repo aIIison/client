@@ -1028,6 +1028,19 @@ namespace p2sr::tests {
 			       expect_number( parts.went( ), 1, "for a shut door of parts it went back" );
 		}
 
+		// one who fell back there and hangs still in the air (they play a recorded run) counts as standing there.
+		bool test_hangs_behind( ) {
+			try_rig_t rig( false );
+			rig.play_until( on_run( 710 ) );
+			rig.make_it( );
+			rig.play_until( on_run( 800 ) );
+			rig.at( before_it );
+			rig.m_runner.m_grounded = false;
+			rig.play( 200 );
+
+			return expect_number( rig.went( ), 1, "for one who hangs before it it went back" );
+		}
+
 		// the run's runner comes back to where it waited for the pair: one who stands there may be done with it or not. once
 		// the partner has stood for as long they aren't.
 		bool test_in_doubt( ) {
@@ -1228,6 +1241,7 @@ namespace p2sr::tests {
 		    { "partner player uses comes back", test_comes_back },
 		    { "partner player uses gate", test_gate_there },
 		    { "partner player uses in doubt", test_in_doubt },
+		    { "partner player uses hangs behind", test_hangs_behind },
 		    { "partner player uses object", test_object_there },
 		    { "partner player uses body", test_body_there },
 		    { "partner player uses pair", test_pair_there },
