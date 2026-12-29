@@ -19,6 +19,8 @@
 #include "held_files.h"
 #include "mouse_events.h"
 #include "os.h"
+#include "relaunch.h"
+#include "taskbar.h"
 
 #include <RmlUi/Core.h>
 
@@ -310,6 +312,7 @@ namespace p2sr {
 	void UiBackend::subscribe_window( void* window ) {
 		m_window = window;
 		os::set_window_icon( window );
+		os::claim_window( window, os::boot_program( ) );
 		os::subscribe_window_input( window, member_callback< &UiBackend::push_input >, this );
 	}
 
@@ -364,6 +367,9 @@ namespace p2sr {
 	void UiBackend::release_device( ) {
 		const std::lock_guard frame{ m_frame_mutex };
 		m_attached.store( false, std::memory_order_release );
+
+		// the game quits: its window goes next.
+		os::release_window( m_window );
 
 		if( !m_render )
 			return;

@@ -39,6 +39,8 @@ list(APPEND P2SR_BOOT_SOURCES
   src/os/relaunch_linux.cpp
   src/os/splash_windows.cpp
   src/os/splash_linux.cpp
+  src/os/taskbar_windows.cpp
+  src/os/taskbar_linux.cpp
   src/os/dialog_windows.cpp
   src/os/dialog_linux.cpp
   src/os/desktop_linux.cpp

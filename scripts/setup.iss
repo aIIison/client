@@ -65,9 +65,11 @@ Type: files; Name: "{app}\Uninstall.cmd"
 [Files]
 Source: "{#Stage}\*"; DestDir: "{app}"; Excludes: "Install.cmd,install.ps1"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+; the running game has the same app ID (src/os/taskbar_windows.cpp), so that on the taskbar it and a pinned shortcut are one
+; button. The safe mode has none: a pin of the game could be taken for it.
 [Icons]
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\p2sr.exe"; Comment: "Start Portal 2 with P2SR Client"; Tasks: desktop
-Name: "{group}\{#AppName}"; Filename: "{app}\p2sr.exe"; Comment: "Start Portal 2 with P2SR Client"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\p2sr.exe"; Comment: "Start Portal 2 with P2SR Client"; AppUserModelID: "P2SR.Client"; Tasks: desktop
+Name: "{group}\{#AppName}"; Filename: "{app}\p2sr.exe"; Comment: "Start Portal 2 with P2SR Client"; AppUserModelID: "P2SR.Client"
 Name: "{group}\{#AppName} (safe mode)"; Filename: "{app}\p2sr.exe"; Parameters: "-p2sr_safe"; Comment: "Start Portal 2 with P2SR Client and every mod off"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"; Comment: "Remove P2SR Client and its shortcuts"
 

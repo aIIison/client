@@ -37,6 +37,10 @@ namespace p2sr::os {
 		return false;
 	}
 
+	std::string boot_program( ) {
+		return to_utf8( variable( boot_path_variable ) );
+	}
+
 	bool can_relaunch( ) {
 		return !variable( boot_path_variable ).empty( ) && !variable( boot_command_line_variable ).empty( );
 	}
