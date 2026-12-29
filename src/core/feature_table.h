@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <vector>
 
 // the switchable features: what each is called, its limits, and whether a run may use it.
 namespace p2sr {
@@ -31,8 +32,8 @@ namespace p2sr {
 		frontend,
 	};
 
-	// every switchable feature, controlled through p2sr_feature. new rows go at the end, here and in the table; the
-	// rows' order never changes (docs/contracts.md).
+	// a feature's row, by its index in feature_rows( ). the ones named here have theirs in feature_table; a new feature
+	// is a class instead (feature.h), whose row comes after these. the named ones move there area by area (#2206).
 	enum class feature_t {
 		// client
 		cm_timer,
@@ -41,7 +42,6 @@ namespace p2sr {
 		triggers,
 		auto_demos,
 		hud,
-		pb_ghost,
 		auto_restart,
 		coop_link,
 		leaderboards,
@@ -102,7 +102,6 @@ namespace p2sr {
 		// the game's own challenge mode timer panel, shown on request
 		stock_cm_timer,
 		// the portal gun's sway, its shadows and its missing view model
-		no_weapon_sway,
 		no_viewmodel_shadow,
 		fix_viewmodel,
 		// SourceAutoRecord's server fixes
@@ -142,7 +141,6 @@ namespace p2sr {
 		// a wait at the end of every load, SAR's sar_load_delay
 		load_delay,
 		// a line in the world along the way of the run the splits compare against
-		route_line,
 		instant_restart,
 		// the WR plays up to a point, then the player has the controls
 		takeover,
@@ -153,7 +151,6 @@ namespace p2sr {
 		karaoke_subtitles,
 
 		// in split screen, a one-tick hop on a floor button presses and releases it in the same tick, as online
-		button_stick,
 
 		count
 	};
@@ -169,6 +166,12 @@ namespace p2sr {
 		// the lowest non-zero value Run mode allows: a rate row set between 1 and this is off in Run mode, as if it
 		// were 0. 0 for rows with no such limit.
 		int m_run_minimum{ };
+
+		// a class's row in Settings (FeatureBase::row); null for none, and for feature_table's, whose are in
+		// settings/feature_rows.h.
+		const char* m_section{ };
+		const char* m_label{ };
+		const char* m_description{ };
 	};
 
 	inline constexpr feature_info_t feature_table[]{
@@ -183,8 +186,6 @@ namespace p2sr {
 	    { "auto_demos", 1, 1, "record every attempt to a demo and keep PB demos forever", run_status_t::allowed,
 	      feature_group_t::client },
 	    { "hud", 1, 1, "draw the in-run HUD: timer, splits, speed, inputs and status", run_status_t::allowed,
-	      feature_group_t::client },
-	    { "pb_ghost", 0, 1, "race the run your splits compare against", run_status_t::allowed,
 	      feature_group_t::client },
 	    { "auto_restart", 0, 1, "restart the chamber once you fall behind PB pace", run_status_t::allowed,
 	      feature_group_t::client },
@@ -284,8 +285,6 @@ namespace p2sr {
 	    { "stock_cm_timer", 0, 1,
 	      "show the game's own challenge mode timer (its Portals and Time panel) in challenge mode chambers, next to "
 	      "the client's",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "no_weapon_sway", 0, 1, "keep the portal gun fixed in view instead of trailing behind as you turn",
 	      run_status_t::allowed, feature_group_t::client },
 	    { "no_viewmodel_shadow", 0, 1,
 	      "the portal gun receives no shadows: projected lights and the shadows of things in front of it no longer "
@@ -387,8 +386,6 @@ namespace p2sr {
 	      "wait this many milliseconds at the end of every load before the game goes on, as SAR's sar_load_delay does; "
 	      "coop runners use it to set where Bridge Testing's ball cycle is when they start",
 	      run_status_t::allowed, feature_group_t::client },
-	    { "route_line", 0, 1, "draw a line in the world where the run your splits compare against goes next",
-	      run_status_t::practice_only, feature_group_t::practice },
 	    { "instant_restart", 1, 1,
 	      "restart from a savestate of the level's start instead of loading the level, in a game with instant "
 	      "savestates",
@@ -402,30 +399,41 @@ namespace p2sr {
 	    { "karaoke_subtitles", 0, 1,
 	      "show who is speaking on the HUD, each word of the subtitle filling as it is spoken, in place of the game's own",
 	      run_status_t::practice_only, feature_group_t::practice },
-	    { "button_stick", 1, 1,
-	      "when you practise orange alone in split screen, a floor button you were on for one tick gets its press and its "
-	      "release in the same tick, as happens online",
-	      run_status_t::practice_only, feature_group_t::practice },
 	};
 
-	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };
-	static_assert( std::size( feature_table ) == feature_count, "every feature needs a table entry" );
+	static_assert( std::size( feature_table ) == static_cast< std::size_t >( feature_t::count ),
+	               "every feature needs a table entry" );
+
+	// every row there is: feature_table's, then the classes' by name. the same for as long as the client runs.
+	const std::vector< feature_info_t >& feature_rows( );
+
+	// the row of a class that is a feature.
+	struct component_entry_t;
+	feature_t component_row( const component_entry_t& entry );
+
+	inline std::size_t feature_count( ) {
+		return feature_rows( ).size( );
+	}
+
+	// no row.
+	inline constexpr feature_t no_feature{ static_cast< feature_t >( -1 ) };
+
+	// room for a value of every row.
+	inline constexpr std::size_t max_features{ 192 };
 
 	// one value per feature: 0 is off, anything else is on (or a rate for the rows whose maximum is above 1).
-	using feature_values_t = std::array< int, feature_count >;
+	using feature_values_t = std::array< int, max_features >;
+	using feature_flags_t  = std::array< bool, max_features >;
 
-	// one flag per feature, e.g. whether its install succeeded.
-	using feature_flags_t = std::array< bool, feature_count >;
-
-	inline const feature_info_t& feature_info( feature_t which ) noexcept {
-		return feature_table[ static_cast< std::size_t >( which ) ];
+	inline const feature_info_t& feature_info( feature_t which ) {
+		return feature_rows( )[ static_cast< std::size_t >( which ) ];
 	}
 
 	inline feature_values_t default_features( ) noexcept {
 		feature_values_t values{ };
 
-		for( std::size_t index = 0; index < feature_count; ++index )
-			values[ index ] = feature_table[ index ].m_default;
+		for( std::size_t index = 0; index < feature_count( ); ++index )
+			values[ index ] = feature_rows( )[ index ].m_default;
 
 		return values;
 	}
@@ -448,11 +456,11 @@ namespace p2sr {
 	                                          run_mode_t mode ) noexcept {
 		run_status_t strictest = run_status_t::allowed;
 
-		for( std::size_t index = 0; index < feature_count; ++index ) {
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			const auto which = static_cast< feature_t >( index );
 			if( feature_active( which, values[ index ], available[ index ], mode ) &&
-			    feature_table[ index ].m_run_status > strictest )
-				strictest = feature_table[ index ].m_run_status;
+			    feature_rows( )[ index ].m_run_status > strictest )
+				strictest = feature_rows( )[ index ].m_run_status;
 		}
 
 		return strictest;

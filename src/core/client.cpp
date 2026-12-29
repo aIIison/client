@@ -74,6 +74,13 @@ namespace p2sr {
 		shutdown( );
 	}
 
+	Components& Client::components( ) const {
+		if( !m_components )
+			m_components = std::make_unique< Components >( const_cast< Client& >( *this ) );
+
+		return *m_components;
+	}
+
 	// -- the start --
 
 	bool Client::startup( const startup_t& startup ) {
@@ -90,6 +97,7 @@ namespace p2sr {
 		m_safe_mode = startup.m_safe_mode;
 		m_test_mode = startup.m_test_mode;
 		m_errors.clear( );
+		m_features = default_features( );
 		m_available.fill( false );
 		run( ).m_start_map[ 0 ] = '\0';
 
@@ -146,6 +154,7 @@ namespace p2sr {
 
 		// the HUD reads the timers; Settings lists every setting added so far.
 		hud( ).install_hud( );
+		components( ).install( stage_t::hud );
 		settings( ).install_screen( );
 		hud( ).install_editor( );
 		settings( ).add_import_row( );
@@ -169,7 +178,7 @@ namespace p2sr {
 		// run mode reads the mods and sends its badge to the screens above.
 		run( ).install_run_mode( );
 		menus( ).install_preflight( );
-		menus( ).install_checklist( );
+		components( ).install( stage_t::menus );
 		imports( ).install_imports( );
 		tools( ).install_trigger_tools( );
 		hud( ).install_crosshair( );
@@ -268,12 +277,10 @@ namespace p2sr {
 
 		// the practice tools, the split triggers, the ghost and the coop link.
 		tools( ).install_practice( );
-		tools( ).install_button_stick( );
 		loading( ).install_instant_savestates( );
 		tools( ).install_viewsnaps( );
 		tools( ).install_triggers( );
-		run( ).install_ghost( );
-		run( ).install_route_line( );
+		components( ).install( stage_t::run );
 		run( ).install_instant_restart( );
 		run( ).install_takeover( );
 		coop( ).install_link( );
@@ -543,14 +550,14 @@ namespace p2sr {
 	int Client::feature( feature_t which ) const noexcept {
 		const auto index = static_cast< std::size_t >( which );
 
-		return index < feature_count ? m_features[ index ] : 0;
+		return index < feature_count( ) ? m_features[ index ] : 0;
 	}
 
 	bool Client::set_feature( feature_t which, int value ) {
 		const auto index = static_cast< std::size_t >( which );
 
 		// does the row take this value?
-		if( index >= feature_count || value < 0 || value > feature_table[ index ].m_maximum )
+		if( index >= feature_count( ) || value < 0 || value > feature_rows( )[ index ].m_maximum )
 			return false;
 
 		// a feature that didn't install can only go off, and a timer never does.
@@ -571,13 +578,13 @@ namespace p2sr {
 	bool Client::feature_available( feature_t which ) const noexcept {
 		const auto index = static_cast< std::size_t >( which );
 
-		return index < feature_count && m_available[ index ];
+		return index < feature_count( ) && m_available[ index ];
 	}
 
 	bool Client::feature_active( feature_t which ) const noexcept {
 		const auto index = static_cast< std::size_t >( which );
 
-		return index < feature_count &&
+		return index < feature_count( ) &&
 		       p2sr::feature_active( which, m_features[ index ], m_available[ index ], m_mode );
 	}
 
@@ -585,8 +592,10 @@ namespace p2sr {
 		return run_mode::setup_run_status( m_mode, m_features, m_available );
 	}
 
-	// each feature member follows its row: one line per feature, m_x.set_enabled( feature_active( feature_t::x ) ).
+	// the classes that add themselves follow by themselves; each member still has its line here.
 	void Client::apply_enabled_state( ) noexcept {
+		components( ).follow( );
+
 		const bool menu_on = feature_active( feature_t::main_menu );
 
 		// the run, its timer and the game's own menus and popups.
@@ -596,15 +605,11 @@ namespace p2sr {
 		game( ).m_hide_cm_popup.set_enabled( feature_active( feature_t::hide_cm_popup ) );
 		run( ).m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
 		run( ).m_restart.set_auto( feature_active( feature_t::auto_restart ) );
-		run( ).m_ghost.set_enabled( feature_active( feature_t::pb_ghost ) );
 		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
 		hud( ).enable_subtitles( feature_active( feature_t::karaoke_subtitles ) );
 		demos( ).m_demo_stamps.content_hud_changed( );
 		demos( ).m_demo_stamps.state_changed( );
 
-		// while the route line's row is on, its run is kept in Run mode too: a PB set there leads through practice.
-		run( ).m_route_line.set_enabled( feature_active( feature_t::route_line ) );
-		run( ).m_ghost.set_needed( feature( feature_t::route_line ) != 0 );
 		run( ).m_takeover.set_enabled( feature_active( feature_t::takeover ) );
 
 		// the main menu's row covers every screen it opens.
@@ -665,7 +670,7 @@ namespace p2sr {
 		// active (on, installed, allowed in this mode), else 0.
 		feature_values_t fixes{ };
 
-		for( std::size_t index = 0; index < feature_count; ++index ) {
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			if( fixes_row( index ) && feature_active( static_cast< feature_t >( index ) ) )
 				fixes[ index ] = m_features[ index ];
 		}

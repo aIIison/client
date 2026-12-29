@@ -6,19 +6,25 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
-// a client's components: makes one of each, and puts them in and takes them out in an order that keeps what each needs.
+// a client's components (component.h): makes one of each, and puts them in and takes them out in an order that keeps what each needs.
 namespace p2sr {
+	// one of each, by name, in no client yet: for what shows them all outside of one (tests, ui_sandbox).
+	std::vector< std::unique_ptr< Component > > make_components( );
+
+	// every one's name, which nothing of a mod's may take.
+	const std::vector< std::string >& component_names( );
+
 	class Components {
 	public:
-		// a shuffle other than 0 mixes what no component says an order for (tests).
-		explicit Components( Client& client, std::uint32_t shuffle = shuffled );
+		explicit Components( Client& client );
 
-		// what every client is made with; only tests change it.
+		// for tests: other than 0 it mixes what no component says an order for.
 		static inline std::uint32_t shuffled{ };
 
-		// each stage's go in here and out in the reverse.
+		// a stage's go in, and out in the reverse order.
 		void install( stage_t stage );
 		void remove( stage_t stage );
 
@@ -52,7 +58,8 @@ namespace p2sr {
 
 	private:
 		void install( Component& component );
-		void put_in_order( std::uint32_t shuffle );
+		void remove( Component& component );
+		void put_in_order( );
 		bool placed( const std::vector< const component_entry_t* >& others ) const;
 
 		Client&                                     m_client;

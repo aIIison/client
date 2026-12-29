@@ -3,6 +3,7 @@
 #include "cm_maps.h"
 #include "elements/row_window.h"
 #include "find_or_add.h"
+#include "run/ghost.h"
 #include "text.h"
 #include "run/timer.h"
 
@@ -20,8 +21,8 @@ namespace p2sr::cm {
 			const char* m_name;
 		};
 
-		constexpr toggle_info_t toggles[]{
-		    { feature_t::pb_ghost, "Ghost" },
+		const toggle_info_t toggles[]{
+		    { ghost::Ghost::which( ), "Ghost" },
 		    { feature_t::auto_restart, "Restart when behind your PB" },
 		};
 		static_assert( sizeof( toggles ) / sizeof( toggles[ 0 ] ) == static_cast< std::size_t >( toggle_t::count ),

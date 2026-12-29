@@ -35,22 +35,15 @@ namespace p2sr::menu {
 		static_assert( std::size( labels ) == checklist_step_count );
 	}
 
-	RunnerChecklist::~RunnerChecklist( ) {
-		remove( );
+	RunnerChecklist::RunnerChecklist( ) : Screen{ "checklist" } {
 	}
 
-	bool RunnerChecklist::install( const sources_t& sources ) {
-		remove( );
+	void RunnerChecklist::install( ) {
+		add_settings_row( );
 
-		if( !sources.m_ui || !sources.m_config || !sources.m_state )
-			return false;
-
-		m_sources = sources;
-
-		m_shown = find_or_add( *m_sources.m_config,
-		                       { shown_setting, "client", "Menu", "Runner checklist shown",
-		                         "The main menu showed the runner checklist.", setting_type_t::toggle, 0.0, 0.0, 1.0,
-		                         nullptr, nullptr, 0, setting_store_t::state } );
+		m_shown = find_or_add( config( ), { shown_setting, "client", "Menu", "Runner checklist shown",
+		                                    "The main menu showed the runner checklist.", setting_type_t::toggle, 0.0,
+		                                    0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
 
 		// what never changes in the lines.
 		for( std::size_t index = 0; index < checklist_step_count; ++index ) {
@@ -61,17 +54,13 @@ namespace p2sr::menu {
 			copy_text( line.m_label, labels[ index ] );
 		}
 
-		m_model = m_sources.m_ui->create_model( screen_id );
-		if( m_model == invalid_model )
-			return false;
+		Screen::install( );
 
-		m_installed = bind_model( ) && m_sources.m_ui->add_screen( screen_id, document );
-		return m_installed;
+		if( !shown_before( ) && opens_by_itself( ) )
+			open_with_menu( );
 	}
 
-	bool RunnerChecklist::bind_model( ) {
-		model_binder_t bind{ *m_sources.m_ui, m_model, this };
-
+	void RunnerChecklist::bind_values( model_binder_t& bind ) {
 		bind.list( "lines", line_fields, m_lines.data( ), m_line_count );
 		bind.value( "finished", m_finished );
 		bind.value( "typing", m_typing );
@@ -84,51 +73,26 @@ namespace p2sr::menu {
 		bind.event< &RunnerChecklist::name_left >( "name_left" );
 		bind.event< &RunnerChecklist::key >( "key" );
 		bind.event< &RunnerChecklist::close >( "close" );
-
-		return bind.m_bound;
 	}
 
-	void RunnerChecklist::remove( ) {
-		close( );
-
-		if( m_model != invalid_model )
-			m_sources.m_ui->destroy_model( m_model );
-
-		m_model     = invalid_model;
-		m_installed = false;
-		m_sources   = { };
-	}
-
-	// -- opening and closing --
+	// -- opening --
 
 	bool RunnerChecklist::shown_before( ) const noexcept {
-		return m_installed && m_shown != invalid_setting && m_sources.m_config->toggle( m_shown );
+		return config( ).toggle( m_shown );
 	}
 
-	bool RunnerChecklist::open( std::size_t from ) {
-		if( !m_installed || m_open )
-			return m_open;
-
+	void RunnerChecklist::prepare( bool again ) {
 		// remembered now, so a game closed in the middle of it doesn't show it again.
-		m_sources.m_config->set_toggle( m_shown, true );
+		config( ).set_toggle( m_shown, true );
 
-		// everything as it is now.
+		if( !again )
+			look_for_setup( );
+
+		// at the first line that isn't done, and after the HUD's editor from its line on.
 		m_typing = false;
 		read_lines( );
-		m_picked = next_open( from );
-		publish( );
-
-		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, member_callback< &RunnerChecklist::frame >,
-		                      this );
-		return m_open;
-	}
-
-	void RunnerChecklist::close( ) {
-		if( !m_open )
-			return;
-
-		m_open = false;
-		hide_screen( m_sources.m_ui, m_sources.m_events, screen_id, member_callback< &RunnerChecklist::frame >, this );
+		m_picked = next_open( again ? m_picked : 0 );
+		show_lines( );
 	}
 
 	// -- the lines --
@@ -157,7 +121,7 @@ namespace p2sr::menu {
 		if( was_open && m_lines[ m_picked ].m_done )
 			m_picked = next_open( m_picked );
 
-		publish( );
+		show_lines( );
 	}
 
 	void RunnerChecklist::read_lines( ) {
@@ -165,7 +129,7 @@ namespace p2sr::menu {
 
 		// each line, as the client has it.
 		for( std::size_t index = 0; index < checklist_step_count; ++index ) {
-			const checklist_state_t state = m_sources.m_state( m_sources.m_context, static_cast< checklist_step_t >( index ) );
+			const checklist_state_t state = state_of( static_cast< checklist_step_t >( index ) );
 			checklist_line_t&       line  = m_lines[ index ];
 
 			line.m_shown   = state.m_there;
@@ -176,22 +140,22 @@ namespace p2sr::menu {
 		}
 
 		// the name in its field.
-		const setting_id_t name = m_sources.m_config->find( speedrun::name_setting );
-		copy_text( m_name, name != invalid_setting ? m_sources.m_config->text( name ) : "" );
+		const setting_id_t name = config( ).find( speedrun::name_setting );
+		copy_text( m_name, name != invalid_setting ? config( ).text( name ) : "" );
 
 		// where Restart is, and where to find this again.
-		const std::string keys  = m_sources.m_restart_keys ? m_sources.m_restart_keys( m_sources.m_context ) : "";
+		const std::string keys  = restart_keys( );
 		const std::string where = keys.empty( ) ? "" : "Restart is on " + keys + ". ";
 		copy_text( m_footer, where + "All of this is in Settings too." );
 	}
 
-	void RunnerChecklist::publish( ) {
+	void RunnerChecklist::show_lines( ) {
 		for( std::size_t index = 0; index < checklist_step_count; ++index )
 			m_lines[ index ].m_picked = index == m_picked;
 
 		m_finished = m_picked == checklist_step_count;
 
-		m_sources.m_ui->dirty_all( m_model );
+		publish( );
 	}
 
 	// -- going through them --
@@ -222,7 +186,7 @@ namespace p2sr::menu {
 		} while( place < checklist_step_count && !pressable( place ) );
 
 		m_picked = place;
-		publish( );
+		show_lines( );
 	}
 
 	void RunnerChecklist::pick( std::size_t place ) {
@@ -233,7 +197,7 @@ namespace p2sr::menu {
 			return;
 
 		m_picked = place;
-		publish( );
+		show_lines( );
 	}
 
 	void RunnerChecklist::press( std::size_t index ) {
@@ -244,19 +208,19 @@ namespace p2sr::menu {
 
 		if( m_lines[ index ].m_typed )
 			m_typing = true;
-		else if( m_sources.m_act )
-			m_sources.m_act( m_sources.m_context, static_cast< checklist_step_t >( index ) );
+		else
+			act( static_cast< checklist_step_t >( index ) );
 
-		publish( );
+		show_lines( );
 	}
 
 	void RunnerChecklist::set_name( const char* name ) {
 		constexpr std::size_t line    = static_cast< std::size_t >( checklist_step_t::speedrun_name );
-		const setting_id_t    setting = m_sources.m_config->find( speedrun::name_setting );
+		const setting_id_t    setting = config( ).find( speedrun::name_setting );
 		const std::string     typed   = trim( name );
 
 		if( !typed.empty( ) && setting != invalid_setting ) {
-			m_sources.m_config->set_text( setting, typed.c_str( ) );
+			config( ).set_text( setting, typed.c_str( ) );
 
 			// the answer takes a moment: its line shows it while the player goes on.
 			if( m_picked == line )
@@ -264,12 +228,12 @@ namespace p2sr::menu {
 		}
 
 		read_lines( );
-		publish( );
+		show_lines( );
 	}
 
 	void RunnerChecklist::name_left( ) {
 		m_typing = false;
-		publish( );
+		show_lines( );
 	}
 
 	void RunnerChecklist::key( std::int32_t key ) {

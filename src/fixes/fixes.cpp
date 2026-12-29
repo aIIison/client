@@ -126,8 +126,6 @@ namespace p2sr {
 			return m_stock_cm_timer.installed( );
 		case feature_t::ugc_download_guard:
 			return m_ugc_download_guard.installed( );
-		case feature_t::no_weapon_sway:
-			return m_viewmodel_sway.installed( );
 		case feature_t::no_viewmodel_shadow:
 			return m_viewmodel_shadow.installed( );
 		case feature_t::fix_viewmodel:
@@ -208,7 +206,6 @@ namespace p2sr {
 		m_hide_sar_chat.set_enabled( on( feature_t::hide_sar_chat ) );
 		m_stock_cm_timer.set_enabled( on( feature_t::stock_cm_timer ) );
 		m_ugc_download_guard.set_enabled( on( feature_t::ugc_download_guard ) );
-		m_viewmodel_sway.set_enabled( on( feature_t::no_weapon_sway ) );
 		m_viewmodel_restore.set_enabled( on( feature_t::fix_viewmodel ) );
 
 		// the mouse and the view.

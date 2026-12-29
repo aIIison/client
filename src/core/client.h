@@ -1,6 +1,7 @@
 #pragma once
 
 #include "callback.h"
+#include "components.h"
 #include "config.h"
 #include "events.h"
 #include "feature_table.h"
@@ -128,6 +129,15 @@ namespace p2sr {
 
 		ImportPart& imports( ) const noexcept {
 			return *m_imports;
+		}
+
+		// what adds itself (component.h), and one of them by its class. made at the first use: the client itself is
+		// there before every class is known.
+		Components& components( ) const;
+
+		template < typename component_t >
+		component_t& get( ) const {
+			return static_cast< component_t& >( components( ).at( component_t::entry( ) ) );
 		}
 
 		// a console command line through the engine bridge, as if typed into the console. game thread only; false
@@ -310,7 +320,7 @@ namespace p2sr {
 
 		// the feature rows, the mode, and what failed to install.
 		game_state_t               m_game_state{ };
-		feature_values_t           m_features{ default_features( ) };
+		feature_values_t           m_features{ };
 		feature_flags_t            m_available{ };
 		run_mode_t                 m_mode{ run_mode_t::run };
 		bool                       m_started{ };
@@ -329,6 +339,8 @@ namespace p2sr {
 		std::unique_ptr< DemosPart >    m_demos;
 		std::unique_ptr< CoopPart >     m_coop;
 		std::unique_ptr< ImportPart >   m_imports;
+
+		mutable std::unique_ptr< Components > m_components;
 	};
 
 	extern Client g_client;

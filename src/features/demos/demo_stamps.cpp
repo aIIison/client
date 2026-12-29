@@ -407,7 +407,7 @@ namespace p2sr::demos {
 			write_badge( state.m_badge );
 
 		// a row per feature.
-		for( std::size_t index = 0; index < feature_count; ++index ) {
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			const stamp_feature_t& now = state.m_features[ index ];
 
 			if( !all && same_feature( now, m_state.m_features[ index ] ) )
@@ -415,7 +415,7 @@ namespace p2sr::demos {
 
 			char value[ 64 ]{ };
 			feature_text( value, sizeof( value ), static_cast< feature_t >( index ), now );
-			write( stamp::pair_message( stamp::message_feature, feature_table[ index ].m_name, value ),
+			write( stamp::pair_message( stamp::message_feature, feature_rows( )[ index ].m_name, value ),
 			       stream_t::changes );
 		}
 

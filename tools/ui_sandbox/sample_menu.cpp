@@ -168,29 +168,32 @@ namespace p2sr::sandbox {
 	// -- the runner checklist --
 
 	bool SampleMenu::open_checklist( const std::string& state ) {
-		m_checklist_state = state;
+		m_checklist.m_state = state;
+		m_checklist.use( { &m_events, &m_config, nullptr, &m_ui } );
+		m_checklist.install( );
 
-		menu::RunnerChecklist::sources_t sources{ };
-		sources.m_ui           = &m_ui;
-		sources.m_config       = &m_config;
-		sources.m_events       = &m_events;
-		sources.m_state        = member_callback< &SampleMenu::checklist_line >;
-		sources.m_act          = member_callback< &SampleMenu::press_line >;
-		sources.m_restart_keys = member_callback< &SampleMenu::restart_keys >;
-		sources.m_context      = this;
-
-		return m_checklist.install( sources ) && m_checklist.open( );
+		return m_checklist.open( );
 	}
 
-	menu::checklist_state_t SampleMenu::checklist_line( menu::checklist_step_t step ) const {
-		const bool done = m_checklist_state == "done";
+	void SampleChecklist::add_settings_row( ) {
+	}
+
+	bool SampleChecklist::opens_by_itself( ) const {
+		return false;
+	}
+
+	void SampleChecklist::look_for_setup( ) {
+	}
+
+	menu::checklist_state_t SampleChecklist::state_of( menu::checklist_step_t step ) {
+		const bool done = m_state == "done";
 
 		switch( step ) {
 		case menu::checklist_step_t::board_times:
 			return { true, done, false,
 			         done ? "61 PBs and 48 golds came over by themselves." : "On their way · 34 / 108 chambers" };
 		case menu::checklist_step_t::sar:
-			return { m_checklist_state != "nosar", done, false,
+			return { m_state != "nosar", done, false,
 			         done ? "Imported 2026-12-29"
 			              : "Found 41 key binds and 63 settings. You see everything before it is applied.",
 			         "Import…" };
@@ -214,11 +217,11 @@ namespace p2sr::sandbox {
 		return { false };
 	}
 
-	void SampleMenu::press_line( menu::checklist_step_t ) {
-		m_ui.toast( "What this line does would open now", toast_t::success );
+	void SampleChecklist::act( menu::checklist_step_t ) {
+		ui( ).toast( "What this line does would open now", toast_t::success );
 	}
 
-	std::string SampleMenu::restart_keys( ) const {
+	std::string SampleChecklist::restart_keys( ) const {
 		return "R";
 	}
 

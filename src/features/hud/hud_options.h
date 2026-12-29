@@ -40,6 +40,21 @@ namespace p2sr::hud {
 	// the heading over the common options and the element's own that say how it looks: its title, labels and layout.
 	inline constexpr const char* look_group{ "Look" };
 
+	// a toggle that is on by default, and one that is off.
+	constexpr option_t on( const char* id, const char* label ) noexcept {
+		return { id, label, option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr };
+	}
+
+	constexpr option_t off( const char* id, const char* label ) noexcept {
+		return { id, label, option_type_t::toggle, 0, 0, 1, 0, nullptr, 0, nullptr, nullptr };
+	}
+
+	// an option that says how the element looks, next to the common ones.
+	constexpr option_t in_look( option_t option ) noexcept {
+		option.m_group = look_group;
+		return option;
+	}
+
 	// an element's own options at most, and the choices one may offer (the
 	// editor shows them as one segmented control).
 	inline constexpr std::size_t max_element_options{ 16 };

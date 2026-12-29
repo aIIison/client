@@ -35,6 +35,7 @@ namespace p2sr {
 		coop_level_resume,
 		coop_level_transition,
 		crouch_fly,
+		server_tick,
 		count
 	};
 
@@ -63,6 +64,7 @@ namespace p2sr {
 	    "coop_level_resume",
 	    "coop_level_transition",
 	    "crouch_fly",
+	    "server_tick",
 	};
 	static_assert( sizeof( event_names ) / sizeof( event_names[ 0 ] ) == event_count, "every event needs a name" );
 
@@ -269,6 +271,13 @@ namespace p2sr {
 		static constexpr event_t type{ event_t::crouch_fly };
 
 		std::int32_t m_player;
+		std::int32_t m_tick;
+	};
+
+	// the server ran a tick: what moves, moved. internal: the mod API doesn't mirror it.
+	struct server_tick_event_t {
+		static constexpr event_t type{ event_t::server_tick };
+
 		std::int32_t m_tick;
 	};
 

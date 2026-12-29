@@ -189,7 +189,7 @@ namespace p2sr::tests {
 			rig.frame( );
 
 			const std::size_t elements = registry.count( );
-			const bool        framed   = rig.shown_count( ) == hud::Hud::element_count + 1 - 9 + 3 &&
+			const bool        framed   = rig.shown_count( ) == hud::Hud::element_count + 2 - 9 + 3 &&
 			                    editor.item_count( ) == rig.shown_count( ) && !editor.item( rig.find( "fake_50" ) );
 
 			// every element listed but the two practice-only ones, the shown

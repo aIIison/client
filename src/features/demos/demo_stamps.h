@@ -79,10 +79,10 @@ namespace p2sr::demos {
 
 	// the client's state the stamps record.
 	struct stamp_state_t {
-		run_mode_t                                   m_mode;
-		run_status_t                                 m_run_status;
-		std::array< stamp_feature_t, feature_count > m_features;
-		run_mode::badge_t                            m_badge;  // the run badge now
+		run_mode_t                                  m_mode;
+		run_status_t                                m_run_status;
+		std::array< stamp_feature_t, max_features > m_features;
+		run_mode::badge_t                           m_badge;  // the run badge now
 	};
 
 	// the single player start chosen now when it loads a save: the start's id, the time it gives a run and the

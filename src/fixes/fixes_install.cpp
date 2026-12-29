@@ -175,14 +175,8 @@ namespace p2sr {
 		              "game has it" ) );
 	}
 
-	// the portal gun's sway, its shadows and its missing view model.
+	// the portal gun's shadows and its missing view model.
 	void Fixes::install_viewmodel_fixes( ) {
-		// the sway.
-		require( m_viewmodel_sway.install( ),
-		         why( sdk::C_BaseViewModel::CalcViewModelLag.signature( ).ported( ),
-		              "no_weapon_sway: the view model's lag function wasn't found on this build; the portal gun sways "
-		              "as the game has it",
-		              "no_weapon_sway: not ported to this OS yet; the portal gun sways as the game has it" ) );
 		require(
 		    m_viewmodel_shadow.install( m_interfaces ),
 		    why( sdk::CClientShadowMgr::AddShadowToReceiver.signature( ).ported( ),
@@ -405,7 +399,6 @@ namespace p2sr {
 		m_hide_coop_score.remove( );
 		m_hide_sar_chat.remove( );
 		m_stock_cm_timer.remove( );
-		m_viewmodel_sway.remove( );
 		m_viewmodel_shadow.remove( );
 		m_viewmodel_restore.remove( );
 		m_no_focus_sleep.remove( );

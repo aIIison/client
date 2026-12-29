@@ -192,7 +192,7 @@ namespace p2sr::settings {
 		void heading_state( const char* section, char* note, std::size_t size ) const;
 
 		// the feature a setting belongs to without being its row: a tool's row and its tuning;
-		// feature_t::count for none.
+		// no_feature for none.
 		static feature_t owner_of( const char* setting ) noexcept;
 
 		// a practice_only feature's setting, in Run mode: locked.
@@ -293,9 +293,9 @@ namespace p2sr::settings {
 		sources_t    m_sources{ };
 
 		// each feature's setting, hold, and what the client was given last.
-		std::array< setting_id_t, feature_count > m_ids{ };
-		std::array< hold_t, feature_count >       m_holds{ };
-		std::array< int, feature_count >          m_applied{ };
+		std::array< setting_id_t, max_features > m_ids{ };
+		std::array< hold_t, max_features >       m_holds{ };
+		std::array< int, max_features >          m_applied{ };
 
 		// the plain rows' holds, and every row's exceptions, as the Config's values by place have them.
 		std::vector< plain_hold_t > m_plain_holds;

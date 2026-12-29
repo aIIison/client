@@ -65,7 +65,7 @@ namespace p2sr::tests {
 			Fixes fixes;
 
 			// no feature is available.
-			for( std::size_t index = 0; index < feature_count; ++index ) {
+			for( std::size_t index = 0; index < feature_count( ); ++index ) {
 				if( fixes.available( static_cast< feature_t >( index ) ) )
 					return false;
 			}
@@ -102,8 +102,8 @@ namespace p2sr::tests {
 			// no other row is in the group, and the old eleven stay in their places.
 			std::size_t count = 0;
 
-			for( std::size_t index = 0; index < feature_count; ++index ) {
-				if( feature_table[ index ].m_group == feature_group_t::performance )
+			for( std::size_t index = 0; index < feature_count( ); ++index ) {
+				if( feature_rows( )[ index ].m_group == feature_group_t::performance )
 					++count;
 			}
 

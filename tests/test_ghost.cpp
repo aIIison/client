@@ -204,7 +204,7 @@ namespace p2sr::tests {
 
 				const bool installed = m_store.open( folder ) && m_timer.install( timer_sources ) &&
 				                       m_ghost.install( sources );
-				m_ghost.set_enabled( true );
+				m_ghost.switch_to( true );
 
 				return installed;
 			}
@@ -441,7 +441,7 @@ namespace p2sr::tests {
 				return false;
 
 			// switched off.
-			rig.m_ghost.set_enabled( false );
+			rig.m_ghost.switch_to( false );
 			rig.attempt( 1000, 300, true );
 			char status[ 200 ];
 			rig.m_ghost.status( status, sizeof( status ) );
@@ -451,7 +451,7 @@ namespace p2sr::tests {
 				return false;
 
 			// a long path must leave the reason for ignoring a damaged ghost readable.
-			rig.m_ghost.set_enabled( true );
+			rig.m_ghost.switch_to( true );
 			const std::string map  = "workshop/123/" + std::string( 84, 'a' );
 			const std::string path = ghost_path( folder.path( ), map.c_str( ), "cm" );
 			fs::create_directories( fs::u8path( path ).parent_path( ) );

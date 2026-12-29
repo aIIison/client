@@ -61,14 +61,14 @@ namespace p2sr {
 			return true;
 		}
 
-		// the feature with this name, or feature_count.
+		// the feature with this name, or feature_count( ) for none.
 		std::size_t find_feature( const char* name ) noexcept {
 			if( !name )
-				return feature_count;
+				return feature_count( );
 
 			std::size_t index = 0;
 
-			while( index < feature_count && std::strcmp( feature_table[ index ].m_name, name ) != 0 )
+			while( index < feature_count( ) && std::strcmp( feature_rows( )[ index ].m_name, name ) != 0 )
 				++index;
 
 			return index;
@@ -86,7 +86,7 @@ namespace p2sr {
 
 		// one row, as p2sr_status and p2sr_feature list it. detail comes last; "" for none.
 		void print_feature_row( const Client& client, std::size_t index, const char* detail, const output_t& output ) {
-			const feature_info_t& row   = feature_table[ index ];
+			const feature_info_t& row   = feature_rows( )[ index ];
 			const auto            which = static_cast< feature_t >( index );
 
 			output.line( "[p2sr]   %-18s %4d  %-16s %s%s%s", row.m_name, client.feature( which ),
@@ -107,7 +107,7 @@ namespace p2sr {
 
 		// sets the row to the value typed; false, with the reason printed, when it can't be.
 		bool set_row( Client& client, std::size_t index, const char* value, const output_t& output ) {
-			const feature_info_t& row   = feature_table[ index ];
+			const feature_info_t& row   = feature_rows( )[ index ];
 			const auto            which = static_cast< feature_t >( index );
 
 			// is it a number the row takes?
@@ -248,21 +248,11 @@ namespace p2sr {
 			// the fullgame timer.
 			client.run( ).m_fullgame.print_status( output.m_print, output.m_context );
 
-			// the ghost.
-			char ghost[ 200 ];
-			client.run( ).m_ghost.status( ghost, sizeof( ghost ) );
-			output.line( "[p2sr]   ghost: %s%s", ghost, client.game( ).m_engine.ghost_model_note( ) );
-
-			// the route line.
-			char       route[ 240 ]{ "0 shapes: off" };
-			const bool route_on = client.feature( feature_t::route_line ) != 0;
-
-			if( client.feature_active( feature_t::route_line ) )
-				client.run( ).m_route_line.status( route, sizeof( route ) );
-			else if( route_on )
-				copy_text( route, "0 shapes: off in Run mode" );
-
-			output.line( "[p2sr]   route line: %s", route );
+			// what adds itself, each with its own line.
+			for( const Component* component : client.components( ).of< Component >( ) ) {
+				if( const std::string text = component->status( ); !text.empty( ) )
+					output.line( "[p2sr]   %s", text.c_str( ) );
+			}
 
 			// the karaoke subtitles.
 			char subtitles[ 160 ]{ "off" };
@@ -276,12 +266,6 @@ namespace p2sr {
 
 			output.line( "[p2sr]   takeover: %s, %s", takeover.on( ) ? "on" : "off",
 			             takeover.problem( ) ? takeover.problem( ) : "its run is read" );
-
-			// the button sticks.
-			char sticks[ 80 ];
-
-			client.tools( ).m_button_stick.status( sticks, sizeof( sticks ) );
-			output.line( "[p2sr]   button sticks: %s", sticks );
 
 			// the menu cursor.
 			char cursor[ 160 ];
@@ -530,7 +514,7 @@ namespace p2sr {
 
 		// no name: every row.
 		if( arguments <= 1 ) {
-			for( std::size_t index = 0; index < feature_count; ++index )
+			for( std::size_t index = 0; index < feature_count( ); ++index )
 				print_described_row( *this, index, output );
 
 			output.line( "[p2sr]   p2sr_feature <name> says what one does" );
@@ -540,7 +524,7 @@ namespace p2sr {
 		// which row is it?
 		const std::size_t index = find_feature( name );
 
-		if( index == feature_count || arguments > 3 ) {
+		if( index == feature_count( ) || arguments > 3 ) {
 			output.line( "[p2sr] usage: p2sr_feature [name] [value]; run p2sr_feature for the list" );
 			return;
 		}
@@ -553,7 +537,7 @@ namespace p2sr {
 
 		// only a name: what the row does.
 		if( arguments == 2 ) {
-			const feature_info_t& row = feature_table[ index ];
+			const feature_info_t& row = feature_rows( )[ index ];
 
 			output.line( "[p2sr]   %s (%d..%d, default %d)", row.m_help,
 			             settings::row_minimum( static_cast< feature_t >( index ) ), row.m_maximum, row.m_default );
@@ -576,7 +560,7 @@ namespace p2sr {
 		loading( ).print_instant_status( print, context );
 
 		// every feature row.
-		for( std::size_t index = 0; index < feature_count; ++index )
+		for( std::size_t index = 0; index < feature_count( ); ++index )
 			print_feature_row( *this, index, "", output );
 
 		// what each area is doing.

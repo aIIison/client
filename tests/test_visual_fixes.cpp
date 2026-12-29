@@ -20,6 +20,7 @@
 #include "visuals/splitscreen_fullscreen.h"
 #include "visuals/viewmodel_restore.h"
 #include "visuals/viewmodel_shadow.h"
+#include "visuals/viewmodel_sway.h"
 
 #include <cmath>
 #include <cstddef>
@@ -376,7 +377,7 @@ namespace p2sr::tests {
 		void apply_viewmodel( void* context, feature_t which, int value, bool ) {
 			auto& self = *static_cast< viewmodel_client_t* >( context );
 
-			if( which == feature_t::no_weapon_sway )
+			if( which == ViewmodelSway::which( ) )
 				self.m_sway = value;
 			else if( which == feature_t::no_viewmodel_shadow )
 				self.m_shadow = value;
@@ -415,15 +416,14 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the two options off by default, the fix on and not listed; all allowed and served by Fixes.
+		// the two options off by default, the fix on and not listed; all allowed.
 		bool viewmodel_option_rows_hold( ) {
 			// no_weapon_sway does what SAR's allowed sar_disable_weapon_sway does,
 			// so it counts in runs; the verifiers approved the shadow row.
-			for( const feature_t which : { feature_t::no_weapon_sway, feature_t::no_viewmodel_shadow } ) {
+			for( const feature_t which : { ViewmodelSway::which( ), feature_t::no_viewmodel_shadow } ) {
 				const auto& row = feature_info( which );
 				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
-				    row.m_group != feature_group_t::client || !fixes_row( static_cast< std::size_t >( which ) ) ||
-				    !settings::FeatureSettings::listed( which ) )
+				    row.m_group != feature_group_t::client || !settings::FeatureSettings::listed( which ) )
 					return false;
 			}
 
@@ -486,7 +486,7 @@ namespace p2sr::tests {
 		}
 
 		// the entry patch's edges, the shadow and restore decisions, and the rows: the two options off by default in
-		// the Portal gun section; the fix on and not listed. all allowed and served by Fixes.
+		// the Portal gun section; the fix on and not listed. all allowed.
 		bool test_viewmodel_options( ) {
 			// the patch helper, the two decisions, the table's rows, then the settings.
 			return entry_patch_edges( ) && viewmodel_decisions_hold( ) && viewmodel_option_rows_hold( ) &&

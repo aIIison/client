@@ -2,9 +2,11 @@
 
 #include "callback.h"
 #include "find_or_add.h"
+#include "hud_element.h"
 #include "hud_elements.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 
@@ -73,7 +75,6 @@ namespace p2sr::hud {
 		// the timer and the numbers of the attempt.
 		bind_timer( bind );
 		bind.value( "player_known", m_reading_known );
-		bind_speed( bind );
 		bind_attempt( bind );
 		bind_status( bind );
 
@@ -90,7 +91,6 @@ namespace p2sr::hud {
 
 		// no width is waiting to narrow yet.
 		m_narrow_at = 0.0;
-		bind_speed_widths( bind );
 		bind_movement( bind );
 		bind_connection( bind );
 
@@ -182,6 +182,7 @@ namespace p2sr::hud {
 
 		// the elements go before the model they read.
 		m_registry.remove( );
+		m_joined.clear( );
 
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->destroy_model( m_model );
@@ -232,8 +233,6 @@ namespace p2sr::hud {
 		// work out again what the HUD itself makes from them, such as the timer's decimals.
 		if( element == timer_element )
 			timer_options_changed( before, view );
-		else if( element == speed_element )
-			speed_options_changed( before, view );
 		else if( element == performance_element )
 			refresh_performance( );
 		else if( element >= first_readout && element < performance_element )
@@ -260,10 +259,6 @@ namespace p2sr::hud {
 		const connection_view_t& link = m_connection.view( );
 		for( const readout_axis_t* value : { &link.m_ping, &link.m_loss, &link.m_choke } )
 			m_narrow_at = next_narrowing( m_narrow_at, value->m_fit );
-
-		// the speed.
-		for( const fit_t& fit : m_speed_fits )
-			m_narrow_at = next_narrowing( m_narrow_at, fit );
 	}
 
 	// narrows every width that is due, and pushes only the elements where one did.
@@ -288,15 +283,6 @@ namespace p2sr::hud {
 
 		if( connection )
 			push( "connection" );
-
-		// the speed.
-		bool speed = false;
-
-		for( fit_t& fit : m_speed_fits )
-			speed = settle_fit( fit, m_clock ) || speed;
-
-		if( speed )
-			push( "speed_widths" );
 
 		// and when the next one is due.
 		note_widths( );
@@ -402,10 +388,11 @@ namespace p2sr::hud {
 		// a new map's challenge mode flag, set before it loads, picks the layout.
 		follow_challenge_mode( state );
 
-		// the editor's preview: only the performance overlay goes on, each
-		// part of it, since the editor's picker can turn it on at any time.
+		// the editor's preview: only the performance overlay goes on, each part of it, since the editor's picker can
+		// turn it on at any time, and the elements of their own.
 		if( m_preview ) {
 			update_performance( frame_time );
+			update_joined( state );
 			return;
 		}
 
@@ -436,7 +423,6 @@ namespace p2sr::hud {
 		}
 
 		// the elements that follow the player and the partner.
-		update_speed( player.m_velocity, known_changed );
 		update_readouts( player );
 		update_movement( player, state.m_tick );
 		update_connection( state );
@@ -444,6 +430,7 @@ namespace p2sr::hud {
 		update_inputs( player );
 		update_partner_robot( state );
 		update_status( state );
+		update_joined( state );
 
 		// the widths: when a value's text changed, the next narrowing
 		// due; once it is due, the widths held for a shorter text narrow.
@@ -466,6 +453,32 @@ namespace p2sr::hud {
 			return { };
 
 		return m_sources.m_demo_player( m_sources.m_demo_player_context );
+	}
+
+	// -- the elements of their own --
+
+	bool Hud::join( HudElementBase& element, const hud_element_t& info, const layout_t& placed_before ) {
+		if( !m_registry.add( info, &placed_before ) )
+			return false;
+
+		m_joined.push_back( &element );
+		return true;
+	}
+
+	void Hud::leave( HudElementBase& element, const char* id ) {
+		const auto found = std::find( m_joined.begin( ), m_joined.end( ), &element );
+		if( found == m_joined.end( ) )
+			return;
+
+		m_joined.erase( found );
+		m_registry.remove_element( id );
+	}
+
+	void Hud::update_joined( const game_state_t& state ) {
+		const hud_frame_t frame{ state, shown_player( state ), m_clock };
+
+		for( HudElementBase* const element : m_joined )
+			element->frame( frame );
 	}
 
 	// the partner's robot: orange (P-body) while this player hosts as blue.
@@ -510,8 +523,11 @@ namespace p2sr::hud {
 		m_first           = false;
 		m_movement_live   = false;
 		m_connection_live = false;
-		m_speed_live      = false;
 		m_inputs_live     = false;
+
+		for( HudElementBase* const element : m_joined )
+			element->rest( );
+
 		end_warning( );
 		stop_performance( );
 

@@ -68,9 +68,9 @@ namespace p2sr::tests {
 			state.m_badge = { practice ? run_mode::badge_level_t::practice : run_mode::badge_level_t::legal, "Run",
 			                  practice ? run_mode::reason_bit( run_mode::reason_t::practice ) : 0u };
 
-			for( std::size_t index = 0; index < feature_count; ++index )
-				state.m_features[ index ] = { feature_table[ index ].m_default, true,
-				                              feature_table[ index ].m_default != 0 };
+			for( std::size_t index = 0; index < feature_count( ); ++index )
+				state.m_features[ index ] = { feature_rows( )[ index ].m_default, true,
+				                              feature_rows( )[ index ].m_default != 0 };
 		}
 
 		// one stamped recording across two files: what is set up, and what each check leaves for the next.
@@ -148,7 +148,7 @@ namespace p2sr::tests {
 			sink.m_tick = 2;
 			sink.open( );
 			const bool snapshot = stamps.stamping( ) && stamps.recording( ) && sink.m_listener &&
-			                      sink.m_writes == 1 + 2 + 1 + 1 + 3 + feature_count + 1 + 2 + 1 + 2 + 1;
+			                      sink.m_writes == 1 + 2 + 1 + 1 + 3 + feature_count( ) + 1 + 2 + 1 + 2 + 1;
 
 			// a frame that changes nothing writes nothing.
 			sink.m_tick              = 3;

@@ -20,12 +20,17 @@
 namespace p2sr::tests {
 	namespace {
 		bool test_hud_speed( ) {
-			std::int32_t total{ }, horizontal{ }, vertical{ }, fill{ };
-			hud::speed_values( { 300.0f, 40.0f, 96.0f }, total, horizontal, vertical, fill );
-			const bool moving = total == 318 && horizontal == 303 && vertical == 96 && fill == 64;
-			hud::speed_values( { 0.0f, 0.0f, -900.0f }, total, horizontal, vertical, fill );
+			constexpr vector_t jumping{ 300.0f, 40.0f, 96.0f };
+			constexpr vector_t falling{ 0.0f, 0.0f, -900.0f };
 
-			return moving && total == 900 && horizontal == 0 && vertical == -900 && fill == 100;
+			const hud::speed_t up   = hud::speed_of( jumping );
+			const hud::speed_t down = hud::speed_of( falling );
+
+			const bool moving = up.m_total == 318 && up.m_horizontal == 303 && up.m_vertical == 96 &&
+			                    hud::meter_fill( jumping, 500 ) == 64;
+
+			return moving && down.m_total == 900 && down.m_horizontal == 0 && down.m_vertical == -900 &&
+			       hud::meter_fill( falling, 500 ) == 100;
 		}
 
 		// elements get a placement per layout; any RML document can be one.
@@ -130,10 +135,10 @@ namespace p2sr::tests {
 			}
 		};
 
-		// speed and inputs are off by default; this switches them on in every layout.
-		void show_speed_and_inputs( hud::HudRegistry& registry ) {
+		// the inputs are off by default; this switches them on in every layout.
+		void show_inputs( hud::HudRegistry& registry ) {
 			for( std::size_t index = 0; index < registry.count( ); ++index ) {
-				if( registry.element( index )->m_id != "speed" && registry.element( index )->m_id != "inputs" )
+				if( registry.element( index )->m_id != "inputs" )
 					continue;
 
 				for( std::size_t layout = 0; layout < hud::layout_count; ++layout ) {
@@ -166,7 +171,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) || rig.m_hud.registry( ).count( ) != hud::Hud::element_count )
 				return false;
 
-			show_speed_and_inputs( rig.m_hud.registry( ) );
+			show_inputs( rig.m_hud.registry( ) );
 
 			// the menu: hidden, nothing pushed.
 			rig.frame( );
@@ -184,7 +189,7 @@ namespace p2sr::tests {
 			rig.m_state.m_tick              = 1000;
 			rig.m_state.m_player.m_velocity = { 300.0f, 40.0f, 96.0f };
 			rig.frame( );
-			const bool shown = rig.m_hud.visible( ) && rig.m_ui.hud_visible( ) && rig.m_hud.speed( ) == 318;
+			const bool shown = rig.m_hud.visible( ) && rig.m_ui.hud_visible( ) && shown_speed( rig.m_hud ) == 318;
 
 			// the same frame again pushes nothing.
 			const std::uint64_t before = rig.m_hud.pushes( );

@@ -12,7 +12,6 @@
 #include "run/ghost.h"
 #include "run/instant_restart.h"
 #include "run/restart.h"
-#include "run/route_line.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
 #include "store.h"
@@ -36,8 +35,6 @@ namespace p2sr {
 		void install_guard( );
 		void install_restart( );
 		void install_instant_restart( );
-		void install_ghost( );
-		void install_route_line( );
 		void install_takeover( );
 		void follow_maps( );
 		void follow_levels( );
@@ -98,10 +95,6 @@ namespace p2sr {
 		restart::reset_actions_t   reset_actions( ) const;
 		bool                       load_run_save( const char* save );
 		bool                       start_run_map( const char* map );
-
-		ghost::ghost_sources_t ghost_sources( ) const;
-		ghost::demo_state_t    ghost_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
-		                                   std::size_t size );
 
 		// the boards' answer about a run's demo, as the ghost knows it.
 		static ghost::demo_state_t demo_state( boards::run_status_t status ) noexcept;
@@ -170,11 +163,9 @@ namespace p2sr {
 		Client* m_client{ };
 
 		timer::Timer           m_timer;
-		attempts::SessionStats m_attempts;    // this session's attempts, for the HUD and the CM browser
-		restart::Restart       m_restart;     // p2sr_restart and auto-restart
-		ghost::Ghost           m_ghost;       // the ghost of the compared run; reads the timer
-		route_line::RouteLine  m_route_line;  // where the compared run goes next; reads the ghost
-		takeover::Takeover     m_takeover;    // plays the WR up to a point, then the player goes on
+		attempts::SessionStats m_attempts;  // this session's attempts, for the HUD and the CM browser
+		restart::Restart       m_restart;   // p2sr_restart and auto-restart
+		takeover::Takeover     m_takeover;  // plays the WR up to a point, then the player goes on
 
 		// what is kept with the savestate of a takeover's lead-in besides the game.
 		practice::Practice::instant_slot_t m_lead_in_attempt{ };

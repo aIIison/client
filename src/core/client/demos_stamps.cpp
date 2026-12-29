@@ -156,7 +156,7 @@ namespace p2sr {
 		state.m_badge      = m_client->run( ).m_run_mode.badge( );
 
 		// each row: its value, whether it installed and whether it acts now.
-		for( std::size_t index = 0; index < feature_count; ++index ) {
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			const auto              row     = static_cast< feature_t >( index );
 			demos::stamp_feature_t& feature = state.m_features[ index ];
 

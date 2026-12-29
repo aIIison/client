@@ -513,13 +513,6 @@ namespace p2sr {
 		// 4 seconds (docs/re/coop.md, "Connection warning"). two virtual calls, for an online coop session.
 		bool connection_warning( ) const;
 
-		// one listener for every tick the server ran, called right after it on the game thread; null stops.
-		using tick_fn_t = void ( * )( void* context, std::int32_t tick );
-		void set_tick_listener( tick_fn_t listener, void* context ) noexcept {
-			m_tick_listener = listener;
-			m_tick_context  = context;
-		}
-
 		// the host's half of the channel: one line its guest runs as "p2sr_coop_sync <line>". false unless this hosts a
 		// P2SR guest and the line is coop_line_safe. a handful per attempt, never per frame.
 		bool send_coop_sync( const char* line );
@@ -931,9 +924,6 @@ namespace p2sr {
 		bool             m_fields_checked{ };      // check_found_fields ran
 		bool             m_places_players{ };      // SetAbsOrigin and SetAbsVelocity were found
 		bool             m_sets_global_states{ };  // and the functions of the server's global states
-
-		tick_fn_t m_tick_listener{ };
-		void*     m_tick_context{ };
 
 		// a floor button's fields weren't found: p2sr_status says so. false.
 		bool floor_buttons_unknown( ) noexcept;

@@ -13,6 +13,20 @@
 // ui_sandbox --menu: the main menu over a throwaway store filled with sample attempts (in a temp folder, deleted
 // on exit) and the sample settings, with actions that stand in for the client.
 namespace p2sr::sandbox {
+	// the runner checklist with made-up lines.
+	class SampleChecklist : public menu::RunnerChecklist {
+	public:
+		std::string m_state;  // "done" with every line ticked, "nosar" without a SAR setup
+
+	private:
+		void                    add_settings_row( ) override;
+		bool                    opens_by_itself( ) const override;
+		void                    look_for_setup( ) override;
+		menu::checklist_state_t state_of( menu::checklist_step_t step ) override;
+		void                    act( menu::checklist_step_t step ) override;
+		std::string             restart_keys( ) const override;
+	};
+
 	class SampleMenu {
 	public:
 		SampleMenu( Ui& ui, Config& config, settings::SettingsScreen& settings );
@@ -48,11 +62,7 @@ namespace p2sr::sandbox {
 		void set_mode( run_mode_t mode );
 		void quit( );
 
-		// the checklist's lines, and what they would do.
-		menu::checklist_state_t checklist_line( menu::checklist_step_t step ) const;
-		void                    press_line( menu::checklist_step_t step );
-		std::string             restart_keys( ) const;
-		static bool             board_entry( void* context, const char* map, cm::board_entry_t& entry );
+		static bool board_entry( void* context, const char* map, cm::board_entry_t& entry );
 
 		Ui&                       m_ui;
 		Config&                   m_config;
@@ -62,8 +72,7 @@ namespace p2sr::sandbox {
 		coop_lobby::InviteCard    m_invite;
 		GamePictures*             m_pictures{ };
 		menu::MenuScreen          m_menu;
-		menu::RunnerChecklist     m_checklist;
-		std::string               m_checklist_state;
+		SampleChecklist           m_checklist;
 		std::string               m_folder;
 		std::string               m_badge;
 		menu::PlayerCard*         m_player_card{ };

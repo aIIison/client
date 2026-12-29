@@ -39,6 +39,16 @@ namespace p2sr {
 		first_frame,  // it patches the game, whose modules are loaded by then
 	};
 
+	// the parts of the client a component works with. a test gives it only those it uses.
+	struct services_t {
+		Events*       m_events{ };
+		Config*       m_config{ };
+		Store*        m_store{ };
+		Ui*           m_ui{ };
+		EngineBridge* m_game{ };
+		Client*       m_client{ };
+	};
+
 	class Component {
 	public:
 		virtual ~Component( )                    = default;
@@ -57,6 +67,16 @@ namespace p2sr {
 		// it went in and works.
 		bool works( ) const noexcept {
 			return m_works;
+		}
+
+		// before install( ).
+		void use( const services_t& services ) noexcept {
+			m_services = services;
+		}
+
+		// why it couldn't start, "" for no reason.
+		const std::string& problem( ) const noexcept {
+			return m_problem;
 		}
 
 		// -- what a component does; each overrides only what it has --
@@ -106,15 +126,29 @@ namespace p2sr {
 
 		// -- the rest of the client, from install( ) on --
 
-		Events&       events( ) const;
-		Config&       config( ) const;
-		Store&        store( ) const;
-		Ui&           ui( ) const;
-		EngineBridge& game( ) const;
+		Events& events( ) const noexcept {
+			return *m_services.m_events;
+		}
+
+		Config& config( ) const noexcept {
+			return *m_services.m_config;
+		}
+
+		Store& store( ) const noexcept {
+			return *m_services.m_store;
+		}
+
+		Ui& ui( ) const noexcept {
+			return *m_services.m_ui;
+		}
+
+		EngineBridge& game( ) const noexcept {
+			return *m_services.m_game;
+		}
 
 		// the older parts, until each of them is a component.
 		Client& client( ) const noexcept {
-			return *m_client;
+			return *m_services.m_client;
 		}
 
 		template < typename other_t >
@@ -125,19 +159,22 @@ namespace p2sr {
 		// it can't start: p2sr_status and its row say why.
 		void fail( const std::string& why );
 
+	private:
+		friend class Components;
+
+		template < typename, typename >
+		friend class SelfAdding;
+
 		// whether it hears its events now.
 		virtual bool hears( ) const noexcept {
 			return true;
 		}
 
-	private:
-		friend class Components;
-
 		Component& other( const component_entry_t& entry ) const;
 
 		const char* m_name;
 		stage_t     m_stage;
-		Client*     m_client{ };
+		services_t  m_services{ };
 		bool        m_works{ };
 		std::string m_problem;
 
@@ -180,7 +217,7 @@ namespace p2sr {
 		static void hear( void* context, const event_payload_t& event ) {
 			auto& self = static_cast< component_t& >( *static_cast< Component* >( context ) );
 
-			if( static_cast< const SelfAdding& >( self ).hears( ) )
+			if( static_cast< Component* >( context )->hears( ) )
 				( self.*member )( event );
 		}
 

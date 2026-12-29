@@ -198,8 +198,9 @@ namespace p2sr::tests {
 			                    hud::split_window( 10, 5, 3 ) == 4 && hud::split_window( 10, 9, 3 ) == 7 &&
 			                    hud::split_window( 10, 10, 3 ) == 7 && hud::split_window( 10, 10, 0 ) == 10;
 
-			const bool fill = hud::meter_fill( 250.0, 500.0f ) == 50 && hud::meter_fill( 250.0, 1000.0f ) == 25 &&
-			                  hud::meter_fill( 900.0, 500.0f ) == 100;
+			const vector_t running{ 150.0f, 200.0f, 0.0f };
+			const bool     fill = hud::meter_fill( running, 500 ) == 50 && hud::meter_fill( running, 1000 ) == 25 &&
+			                  hud::meter_fill( running, 200 ) == 100;
 
 			return trimmed && window && fill;
 		}
@@ -269,9 +270,9 @@ namespace p2sr::tests {
 			hud::HudRegistry&          registry = rig.m_hud.registry( );
 			const std::size_t          timer    = rig.find( "timer" );
 			const std::size_t          chip     = rig.find( "hud_value_chip" );
-			const hud::option_values_t speed    = *rig.m_hud.view( "speed" );
+			const hud::option_values_t inputs   = *rig.m_hud.view( "inputs" );
 			const hud::option_values_t status   = *rig.m_hud.view( "status" );
-			const hud::option_values_t styles[]{ registry.applied( rig.find( "speed" ) ),
+			const hud::option_values_t styles[]{ registry.applied( rig.find( "inputs" ) ),
 			                                     registry.applied( rig.find( "status" ) ), registry.applied( chip ) };
 			const std::size_t          splits = registry.options( timer ).find( "splits" );
 
@@ -287,8 +288,8 @@ namespace p2sr::tests {
 			const std::uint64_t pushed     = rig.m_hud.pushes( ) - before;
 			const bool          timer_view = registry.applied( timer )[ hud::option_size ] == 130 &&
 			                        ( *rig.m_hud.view( "timer" ) )[ splits ] == 2;
-			const bool others = speed == *rig.m_hud.view( "speed" ) && status == *rig.m_hud.view( "status" ) &&
-			                    styles[ 0 ] == registry.applied( rig.find( "speed" ) ) &&
+			const bool others = inputs == *rig.m_hud.view( "inputs" ) && status == *rig.m_hud.view( "status" ) &&
+			                    styles[ 0 ] == registry.applied( rig.find( "inputs" ) ) &&
 			                    styles[ 1 ] == registry.applied( rig.find( "status" ) ) &&
 			                    styles[ 2 ] == registry.applied( chip );
 

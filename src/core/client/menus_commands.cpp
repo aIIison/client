@@ -4,6 +4,7 @@
 #include "console.h"
 #include "feature_table.h"
 #include "game_part.h"
+#include "menus/runner_checklist.h"
 #include "run/run_mode.h"
 #include "screen_input.h"
 #include "shell.h"
@@ -72,10 +73,10 @@ namespace p2sr {
 		// p2sr_test_checklist [first]: opens the runner checklist the way a first start does, or prints its lines as the
 		// player sees them (tests/game/runner_checklist.cfg).
 		void test_checklist_command( const sdk::CCommand& command ) {
-			const menu::RunnerChecklist& checklist = g_client.menus( ).m_checklist;
+			auto& checklist = g_client.get< menu::RunnerChecklist >( );
 
 			if( std::string_view{ command.Arg( 1 ) } == "first" ) {
-				g_client.menus( ).wait_for_checklist( );
+				checklist.open_with_menu( );
 				return;
 			}
 

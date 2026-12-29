@@ -183,7 +183,8 @@ set_source_files_properties(src/mods/mod_api_check.c PROPERTIES COMPILE_OPTIONS
 
 add_library(p2sr_core SHARED ${P2SR_CORE_ENTRY_SOURCES})
 p2sr_configure_target(p2sr_core)
-target_link_libraries(p2sr_core PRIVATE p2sr_core_lib)
+# the whole library: what adds itself (src/core/component.h) is named by nothing that a linker would follow.
+target_link_libraries(p2sr_core PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,p2sr_core_lib>")
 set_target_properties(p2sr_core PROPERTIES OUTPUT_NAME p2sr_core PREFIX "")
 if(MSVC)
   target_compile_options(p2sr_core PRIVATE /guard:cf)
@@ -232,7 +233,7 @@ endif()
 
 add_executable(ui_sandbox ${P2SR_UI_SANDBOX_SOURCES})
 p2sr_configure_target(ui_sandbox)
-target_link_libraries(ui_sandbox PRIVATE p2sr_core_lib)
+target_link_libraries(ui_sandbox PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,p2sr_core_lib>")
 # its Sandbox, every sample screen by value, takes more of main's stack than
 # the 1 MB a Windows main thread has; give it the 8 MB a Linux one has.
 if(MSVC)
@@ -287,7 +288,7 @@ add_executable(p2sr_tests ${P2SR_TEST_SOURCES} ${P2SR_PARTNER_SEGMENT_SOURCES})
 target_include_directories(p2sr_tests PRIVATE tests tools)
 p2sr_configure_target(p2sr_tests)
 p2sr_precompile_headers(p2sr_tests)
-target_link_libraries(p2sr_tests PRIVATE p2sr_core_lib sqlite3)
+target_link_libraries(p2sr_tests PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,p2sr_core_lib>" sqlite3)
 # the client tests keep whole Clients (half a megabyte each) on the stack;
 # give Windows the 8 MB a Linux main thread has instead of its 1 MB.
 if(MSVC)

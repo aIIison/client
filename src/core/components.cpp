@@ -6,6 +6,9 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
+#include <random>
+#include <utility>
 
 namespace p2sr {
 	namespace {
@@ -15,46 +18,32 @@ namespace p2sr {
 			return all;
 		}
 
-		bool by_name( const std::unique_ptr< Component >& a, const std::unique_ptr< Component >& b ) {
-			return std::strcmp( a->name( ), b->name( ) ) < 0;
-		}
-
-		// one of each, by name.
-		std::vector< std::unique_ptr< Component > > make_all( ) {
-			std::vector< std::unique_ptr< Component > > all;
-
-			for( const component_entry_t* entry : entries( ) )
-				all.push_back( entry->m_make( ) );
-
-			std::sort( all.begin( ), all.end( ), by_name );
-			return all;
-		}
-
-		// the features' rows, and which entry has which.
+		// what the components say of themselves, the same in every client: asked once, of one of each.
 		struct known_t {
 			std::vector< feature_info_t > m_rows{ std::begin( feature_table ), std::end( feature_table ) };
-			std::vector< feature_t >      m_row_of;  // by place; no_feature for what isn't one
+			std::vector< std::string >    m_names;   // by place
+			std::vector< feature_t >      m_row_of;  // and no_feature for what isn't a feature
 		};
 
-		// asked once, of components made for it: what they say of themselves is the same in every client.
 		known_t ask_components( ) {
-			known_t known;
-
-			// by name, so every start has the same order.
-			std::vector< std::pair< const char*, component_entry_t* > > named;
+			using made_t = std::pair< std::unique_ptr< Component >, component_entry_t* >;
+			std::vector< made_t > all;
 
 			for( component_entry_t* entry : entries( ) )
-				named.emplace_back( entry->m_make( )->name( ), entry );
+				all.emplace_back( entry->m_make( ), entry );
 
-			std::sort( named.begin( ), named.end( ), []( const auto& a, const auto& b ) {
-				return std::strcmp( a.first, b.first ) < 0;
+			// by name, so that every start has the same order.
+			std::sort( all.begin( ), all.end( ), []( const made_t& a, const made_t& b ) {
+				return std::strcmp( a.first->name( ), b.first->name( ) ) < 0;
 			} );
 
-			for( const auto& [ name, entry ] : named ) {
-				const std::unique_ptr< Component > component = entry->m_make( );
-				const FeatureBase* const           feature   = component->as_feature( );
+			known_t known;
 
-				entry->m_place = known.m_row_of.size( );
+			for( const auto& [ component, entry ] : all ) {
+				const FeatureBase* const feature = component->as_feature( );
+
+				entry->m_place = known.m_names.size( );
+				known.m_names.push_back( component->name( ) );
 				known.m_row_of.push_back( feature ? static_cast< feature_t >( known.m_rows.size( ) ) : no_feature );
 
 				if( feature )
@@ -78,34 +67,27 @@ namespace p2sr {
 		return known( ).m_rows;
 	}
 
+	std::vector< std::unique_ptr< Component > > make_components( ) {
+		std::vector< std::unique_ptr< Component > > all( known( ).m_names.size( ) );
+
+		for( const component_entry_t* entry : entries( ) )
+			all[ entry->m_place ] = entry->m_make( );
+
+		return all;
+	}
+
+	const std::vector< std::string >& component_names( ) {
+		return known( ).m_names;
+	}
+
 	feature_t component_row( const component_entry_t& entry ) {
 		return known( ).m_row_of[ entry.m_place ];
 	}
 
 	// -- a component --
 
-	Events& Component::events( ) const {
-		return m_client->events( );
-	}
-
-	Config& Component::config( ) const {
-		return m_client->config( );
-	}
-
-	Store& Component::store( ) const {
-		return m_client->store( );
-	}
-
-	Ui& Component::ui( ) const {
-		return m_client->ui( );
-	}
-
-	EngineBridge& Component::game( ) const {
-		return m_client->game( ).m_engine;
-	}
-
 	Component& Component::other( const component_entry_t& entry ) const {
-		return m_client->components( ).at( entry );
+		return client( ).components( ).at( entry );
 	}
 
 	void Component::fail( const std::string& why ) {
@@ -117,12 +99,12 @@ namespace p2sr {
 	// -- a feature --
 
 	FeatureBase::FeatureBase( const char* name, const char* help ) noexcept : Component( name, stage_t::run ) {
-		m_info.m_name         = name;
-		m_info.m_help         = help;
-		m_info.m_default      = 1;
-		m_info.m_maximum      = 1;
-		m_info.m_run_status   = run_status_t::allowed;
-		m_info.m_group        = feature_group_t::client;
+		m_info.m_name       = name;
+		m_info.m_help       = help;
+		m_info.m_default    = 1;
+		m_info.m_maximum    = 1;
+		m_info.m_run_status = run_status_t::allowed;
+		m_info.m_group      = feature_group_t::client;
 	}
 
 	void FeatureBase::row( const char* section, const char* label, const char* description ) noexcept {
@@ -142,18 +124,32 @@ namespace p2sr {
 
 	// -- all of them --
 
-	Components::Components( Client& client, std::uint32_t shuffle ) : m_client( client ), m_all( make_all( ) ) {
-		known( );
+	Components::Components( Client& client ) : m_client( client ), m_all( make_components( ) ) {
+		const services_t services{ &client.events( ), &client.config( ), &client.store( ),
+		                           &client.ui( ), &client.game( ).m_engine, &client };
 
 		for( std::size_t place = 0; place < m_all.size( ); ++place ) {
-			m_all[ place ]->m_client = &m_client;
+			m_all[ place ]->use( services );
 
 			if( FeatureBase* const feature = m_all[ place ]->as_feature( ) )
 				feature->m_which = known( ).m_row_of[ place ];
 		}
 
-		put_in_order( shuffle );
+		put_in_order( );
 	}
+
+	FeatureBase* Components::feature( feature_t which ) const noexcept {
+		for( Component* const component : m_order ) {
+			FeatureBase* const feature = component->as_feature( );
+
+			if( feature && feature->m_which == which )
+				return feature;
+		}
+
+		return nullptr;
+	}
+
+	// -- the order --
 
 	bool Components::placed( const std::vector< const component_entry_t* >& others ) const {
 		return std::all_of( others.begin( ), others.end( ), [ this ]( const component_entry_t* other ) {
@@ -162,14 +158,14 @@ namespace p2sr {
 	}
 
 	// stage by stage, each one as soon as what it needs or comes after is in.
-	void Components::put_in_order( std::uint32_t shuffle ) {
+	void Components::put_in_order( ) {
 		std::vector< Component* > waiting;
 
 		for( const std::unique_ptr< Component >& component : m_all )
 			waiting.push_back( component.get( ) );
 
-		if( shuffle ) {
-			std::minstd_rand random{ shuffle };
+		if( shuffled ) {
+			std::minstd_rand random{ shuffled };
 			std::shuffle( waiting.begin( ), waiting.end( ), random );
 		}
 
@@ -192,6 +188,73 @@ namespace p2sr {
 
 			m_order.push_back( *next );
 			waiting.erase( next );
+		}
+	}
+
+	// -- in and out --
+
+	void Components::install( stage_t stage ) {
+		for( const Component* component : m_misplaced ) {
+			if( component->m_stage == stage )
+				m_client.require( false, ( std::string{ component->m_name } + ": what it needs goes in after it" ).c_str( ) );
+		}
+
+		for( Component* const component : m_order ) {
+			if( component->m_stage == stage )
+				install( *component );
+		}
+	}
+
+	void Components::install( Component& component ) {
+		component.m_problem.clear( );
+
+		// is all that it needs there?
+		for( const component_entry_t* entry : component.m_needs ) {
+			const Component& needed = at( *entry );
+
+			if( !needed.m_works )
+				component.fail( std::string{ "it needs " } + needed.m_name + ", which couldn't start" );
+		}
+
+		if( component.m_problem.empty( ) )
+			component.install( );
+
+		component.m_works = component.m_problem.empty( );
+
+		if( !component.m_works ) {
+			remove( component );
+			m_client.require( false, ( component.m_name + std::string{ ": " } + component.m_problem ).c_str( ) );
+		}
+
+		if( const FeatureBase* const feature = component.as_feature( ) )
+			m_client.available( )[ static_cast< std::size_t >( feature->m_which ) ] = component.m_works;
+	}
+
+	void Components::remove( stage_t stage ) {
+		for( auto component = m_order.rbegin( ); component != m_order.rend( ); ++component ) {
+			if( ( *component )->m_stage == stage && ( *component )->m_works )
+				remove( **component );
+		}
+	}
+
+	void Components::remove( Component& component ) {
+		component.remove( );
+		component.m_works = false;
+		m_client.events( ).remove_listeners( &component );
+
+		if( FeatureBase* const feature = component.as_feature( ) )
+			feature->m_on = false;
+	}
+
+	void Components::follow( ) {
+		for( Component* const component : m_order ) {
+			if( FeatureBase* const feature = component->as_feature( ) )
+				feature->switch_to( m_client.feature_active( feature->m_which ) );
+		}
+
+		for( Component* const component : m_order ) {
+			if( component->m_works )
+				component->follow( );
 		}
 	}
 }
