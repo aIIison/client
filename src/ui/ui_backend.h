@@ -72,6 +72,10 @@ namespace p2sr {
 		bool              m_repeat;  // the press of a key that was down already (StaleKeys::repeats)
 	};
 
+	// whether a move is over before anything saw it: of moves in a row only the last counts. a mouse sends up to 8000 a
+	// second, and each one makes RmlUi look for what is under it and a dragged slider change its setting.
+	bool overtaken( const os::input_event_t& event, const os::input_event_t& next ) noexcept;
+
 	// whether the screens get an event. a key that does something there (Enter, Space, Del, Esc, Tab, a letter) acts once
 	// per press, however long it is held. but for Enter, Esc and Ctrl+Z they repeat while they edit a text, and the one a
 	// screen names repeats there (<body held-key="f">). focus: the element with the focus, or null.
@@ -229,7 +233,7 @@ namespace p2sr {
 	public:
 		static constexpr std::size_t max_models{ 64 };
 		static constexpr std::size_t max_variables{ 80 };
-		static constexpr std::size_t input_capacity{ 256 };
+		static constexpr std::size_t input_capacity{ 1024 };  // an 8000 Hz mouse fills it in 128 ms
 
 		// bound events waiting for the game thread; past this many, new
 		// ones are dropped and counted in warnings( ).

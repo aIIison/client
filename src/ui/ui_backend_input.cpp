@@ -245,6 +245,10 @@ namespace p2sr {
 		return kind == os::input_kind_t::focus_lost ? input_route_t::queue : input_route_t::game;
 	}
 
+	bool overtaken( const os::input_event_t& event, const os::input_event_t& next ) noexcept {
+		return event.m_kind == os::input_kind_t::mouse_move && next.m_kind == os::input_kind_t::mouse_move;
+	}
+
 	bool reaches_screens( const queued_input_t& input, const Rml::Element* focus ) {
 		if( !input.m_repeat )
 			return true;
@@ -355,6 +359,10 @@ namespace p2sr {
 			const queued_input_t input = *next;
 			m_input.pop( );
 
+			const queued_input_t* following = m_input.front( );
+			if( following && overtaken( input.m_event, following->m_event ) )
+				continue;
+
 			if( reaches_screens( input, m_context->GetFocusElement( ) ) )
 				deliver_input( input.m_event );
 		}
@@ -383,8 +391,13 @@ namespace p2sr {
 		m_pointer_events.clear( );
 		m_test_pointer.advance( ui_clock( ), m_pointer_events, member_callback< &UiBackend::clickable_centre >, this );
 
-		for( const os::input_event_t& event : m_pointer_events )
-			deliver_input( event );
+		const std::size_t count = m_pointer_events.size( );
+
+		for( std::size_t index = 0; index < count; ++index ) {
+			const bool last = index + 1 == count;
+			if( last || !overtaken( m_pointer_events[ index ], m_pointer_events[ index + 1 ] ) )
+				deliver_input( m_pointer_events[ index ] );
+		}
 	}
 
 	Rml::Element* UiBackend::key_capture( ) const {

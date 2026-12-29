@@ -226,6 +226,10 @@ namespace p2sr {
 			parsed = parse_key( words, step );
 		else if( what == "type" )
 			parsed = parse_type( words, step );
+		else if( what == "rate" ) {
+			step.m_kind = kind_t::rate;
+			parsed      = words.size( ) == 2 && parse_decimal( words[ 1 ], step.m_rate ) && step.m_rate >= 0.0;
+		}
 		else if( what == "hide" && words.size( ) == 1 ) {
 			step.m_kind = kind_t::hide;
 			parsed      = true;
@@ -276,6 +280,7 @@ namespace p2sr {
 	void TestPointer::begin_step( double now ) {
 		m_started = now;
 		m_typed   = 0;
+		m_glided  = 0.0;
 		m_from_x  = m_x;
 		m_from_y  = m_y;
 	}
@@ -324,6 +329,9 @@ namespace p2sr {
 		case kind_t::hide:
 			m_shown = false;
 			break;
+		case kind_t::rate:
+			m_rate = step.m_rate;
+			break;
 		}
 
 		return true;
@@ -331,16 +339,30 @@ namespace p2sr {
 
 	bool TestPointer::glide( const test_pointer_step_t& step, double elapsed,
 	                         std::vector< os::input_event_t >& events ) {
+		// what a fast mouse sent since the last frame.
+		const double until = std::min( elapsed, step.m_seconds );
+		const double apart = m_rate > 0.0 ? 1.0 / m_rate : until;
+
+		while( m_glided + apart < until ) {
+			m_glided += apart;
+			glide_to( step, m_glided, events );
+		}
+
 		if( elapsed >= step.m_seconds ) {
 			move_to( step.m_x, step.m_y, events );
 			return true;
 		}
 
-		// part of the way there.
-		const float t = ease_in_out( static_cast< float >( elapsed / step.m_seconds ) );
-		move_to( m_from_x + ( step.m_x - m_from_x ) * t, m_from_y + ( step.m_y - m_from_y ) * t, events );
+		glide_to( step, elapsed, events );
 
 		return false;
+	}
+
+	// part of the way there.
+	void TestPointer::glide_to( const test_pointer_step_t& step, double seconds,
+	                            std::vector< os::input_event_t >& events ) {
+		const float t = ease_in_out( static_cast< float >( seconds / step.m_seconds ) );
+		move_to( m_from_x + ( step.m_x - m_from_x ) * t, m_from_y + ( step.m_y - m_from_y ) * t, events );
 	}
 
 	// ASCII, a character every type_step seconds as typed.

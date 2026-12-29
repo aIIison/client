@@ -195,7 +195,8 @@ commands help scripts that show the client in use (the showcase's in-game footag
   console), `glide handle <name> <dx> <dy> [ms]`
   (the trigger editor's handle of the selected zone: right, left, front, back, top, bottom,
   centre), `press`, `release`, `click` (`right`/`middle` too), `wait <ms>`, `key <name>
-  [shift|ctrl|alt]`, `type <text>` and `hide`. Wait in the script (`p2sr_wait_seconds`) for the
+  [shift|ctrl|alt]`, `type <text>`, `hide` and `rate <moves a second>` (glides then send as many moves
+  as such a mouse, instead of one a frame). Wait in the script (`p2sr_wait_seconds`) for the
   steps to play.
 - `p2sr_test_record <name> [fps] [seconds]` (and `p2sr_test_record stop`) records the game as
   the player sees it into `logs/<name>_<n>.qoi` without throttling it, unlike
