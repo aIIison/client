@@ -61,6 +61,7 @@ namespace p2sr::tests {
 		    instant_restart_tests,
 		    practice_tests,
 		    practice_saves_tests,
+		    practice_screen_tests,
 		    partner_logic_tests,
 		    recorded_partner_tests,
 		    partner_drive_tests,

@@ -18,10 +18,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the Practice screen the main menu opens: every official single player map and coop course map by chapter
-// (data/game_maps.h), started in practice mode, in challenge mode or not as its switch says. It remembers the map last
-// started, the switch and the start choice. In a session with a recorded partner the pause menu opens it over the map.
-// While it is closed no frame reaches it. Everything on the game thread.
+// the Practice screen the main menu opens, and the pause menu of a session with a recorded partner: every official map
+// by chapter (data/game_maps.h), started in practice mode, in challenge mode or not as its switch says. It remembers
+// what was last started. While it is closed no frame reaches it. Everything on the game thread.
 namespace p2sr::practice {
 	// the longest chapter (single player chapter 8) has 11 maps.
 	inline constexpr std::size_t max_rows{ 16 };
@@ -283,7 +282,9 @@ namespace p2sr::practice {
 		setting_id_t m_challenge_setting{ invalid_setting };
 		setting_id_t m_with_partner_setting{ invalid_setting };
 		setting_id_t m_timing_setting{ invalid_setting };  // the partner's
-		bool         m_prefer_partner{ };  // the start choice the player made, kept while the partner can't be chosen
+
+		// the start choice the player made, kept while the partner can't be chosen.
+		bool m_prefer_partner{ };
 
 		// bound values: the chapter tabs and the chapter's maps.
 		std::array< map_row_t, max_rows >                  m_rows{ };
