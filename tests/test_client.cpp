@@ -3,6 +3,7 @@
 #include "boards/boards.h"
 #include "bundled_dxvk.h"
 #include "challenge_mode/cm_screen.h"
+#include "chat_takeover.h"
 #include "client.h"
 #include "client/coop_part.h"
 #include "client/menus_part.h"
@@ -292,10 +293,10 @@ namespace p2sr::tests {
 				return false;
 
 			// no row and no setting, and the chat is on.
-			const bool passed = !settings::FeatureSettings::listed( feature_t::chat_takeover ) &&
+			const bool passed = !settings::FeatureSettings::listed( ChatTakeover::which( ) ) &&
 			                    client.config( ).find( "feature_chat_takeover" ) == invalid_setting &&
-			                    client.feature( feature_t::chat_takeover ) == 1 &&
-			                    client.feature_active( feature_t::chat_takeover );
+			                    client.feature( ChatTakeover::which( ) ) == 1 &&
+			                    client.feature_active( ChatTakeover::which( ) );
 			client.shutdown( );
 
 			return passed;

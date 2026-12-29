@@ -382,6 +382,8 @@ namespace p2sr::crosshair {
 		flush_retired( );
 
 		m_installed      = false;
+		m_crosshair      = false;
+		m_quickhud       = false;
 		m_listening      = false;
 		m_in_map         = false;
 		m_shown          = false;
@@ -468,10 +470,10 @@ namespace p2sr::crosshair {
 	}
 
 	void Crosshair::on_frame( const frame_event_t& event ) {
-		follow( *event.m_state );
+		follow_level( *event.m_state );
 	}
 
-	void Crosshair::follow( const game_state_t& state ) {
+	void Crosshair::follow_level( const game_state_t& state ) {
 		// a picture put in the folder shows in Settings' lists, while both are
 		// off too. in a map this is one branch.
 		rescan( );

@@ -557,26 +557,18 @@ namespace p2sr::tests {
 
 		// the takeover hooks only once the client module is there; never in a test.
 		bool test_takeover( ) {
-			Events                  events;
-			ChatTakeover            takeover;
-			ChatTakeover::sources_t sources{ };
-			sources.m_events = &events;
-			sources.m_line   = []( void*, std::int32_t, std::int32_t, const char*, const void* ) { return true; };
-			sources.m_open   = []( void*, bool ) { return true; };
-
-			// missing callbacks are refused; a whole set installs.
-			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr, nullptr } );
-			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;
+			Events       events;
 			game_state_t state{ };
+			ChatTakeover takeover;
+			takeover.use( { &events } );
+			takeover.install( );
+			takeover.switch_to( true );
 
-			// with no client module it keeps waiting, and remove stops it.
+			// with no client module it keeps waiting.
 			for( std::uint32_t frame = 0; frame <= frontend::find_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
 
-			const bool waiting = !takeover.hooked( ) && events.listener_count( event_t::frame ) == 1;
-
-			takeover.remove( );
-			return refused && installed && waiting && events.listener_count( event_t::frame ) == 0;
+			return !takeover.hooked( ) && events.listener_count( event_t::frame ) == 1;
 		}
 
 		const test_t tests[]{

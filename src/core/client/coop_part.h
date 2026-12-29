@@ -1,10 +1,8 @@
 #pragma once
 
 #include "callback.h"
-#include "chat_takeover.h"
 #include "client.h"
 #include "community_coop_hold.h"
-#include "coop/chat.h"
 #include "coop/coop_link.h"
 #include "coop/coop_lobby_screen.h"
 #include "coop/host_swap.h"
@@ -29,7 +27,7 @@ namespace p2sr {
 	}
 
 	// coop: the lobby and match session, the link to a partner's client, the
-	// recorded partner, Solo Co-op and the chat.
+	// recorded partner and Solo Co-op.
 	struct CoopPart {
 		explicit CoopPart( Client* client ) : m_client( client ) {
 		}
@@ -46,7 +44,6 @@ namespace p2sr {
 
 		// the host swap: the pause menu's entry, over the coop link and the match lobby.
 		void install_host_swap( );
-		void install_chat( );
 		void add_commands( );
 
 		// Solo Co-op: a coop map in a splitscreen game of its own, out of any
@@ -119,11 +116,6 @@ namespace p2sr {
 		bool                 cover_swap( const char* map, std::int32_t step );
 		void                 uncover_swap( );
 
-		// coop_lobby.cpp: the chat.
-		bool         start_chat( );
-		std::int32_t chat_filter_flags( ) const;
-		bool         hud_on( ) const;
-
 		// coop_partner.cpp: what the recorded partner asks of the client.
 		recorded_partner::sources_t partner_sources( ) const;
 		void                        add_engine_sources( recorded_partner::sources_t& sources ) const;
@@ -181,10 +173,6 @@ namespace p2sr {
 			session,  // a match session is there
 		};
 		test_lobby_t m_test_lobby{ };
-
-		// the client's chat feed and chat box, and the takeover of the game's.
-		chat::Chat   m_chat;
-		ChatTakeover m_chat_takeover;
 	};
 
 	// a callback that calls coop: coop_callback< &CoopPart::start_partner >.

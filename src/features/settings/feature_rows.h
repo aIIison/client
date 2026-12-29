@@ -23,10 +23,6 @@ namespace p2sr::settings {
 	    { feature_t::coop_link, "Challenge mode", "Share timer and splits",
 	      "With a partner who also uses the client." },
 	    { feature_t::hud, "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." },
-	    { feature_t::custom_crosshair, "Crosshair", "Crosshair",
-	      "Your own crosshair in place of the game's four dots." },
-	    { feature_t::custom_quickhud, "Crosshair", "Portal indicator",
-	      "Which portals are placed, on the left and right of the crosshair." },
 	    { feature_t::auto_demos, "Demos", "Record every attempt", "PB demos are kept forever." },
 	};
 

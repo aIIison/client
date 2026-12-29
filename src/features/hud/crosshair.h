@@ -4,6 +4,7 @@
 #include "crosshair_pictures.h"
 #include "crosshair_shapes.h"
 #include "events.h"
+#include "feature.h"
 #include "ui.h"
 #include "world/world_draw.h"
 
@@ -165,24 +166,33 @@ namespace p2sr::crosshair {
 	// least. Pure, for the tests.
 	float snapped_thickness( double thickness ) noexcept;
 
-	class Crosshair {
+	class Crosshair : public Feature< Crosshair > {
 	public:
-		Crosshair( ) = default;
-		~Crosshair( );
-		Crosshair( const Crosshair& )            = delete;
-		Crosshair& operator=( const Crosshair& ) = delete;
+		Crosshair( );
+		~Crosshair( ) override;
+
+		void install( ) override;
 
 		// adds the settings and listens to them and to frames. false when
 		// there is nothing to draw with, or a setting or listener was refused.
 		bool install( const crosshair_sources_t& sources );
-		void remove( );
+		void remove( ) override;
+		void follow( ) override;
 
 		bool installed( ) const noexcept {
 			return m_installed;
 		}
 
-		// the rows, from the client's apply_enabled_state.
+		// the two rows: its own, and CustomQuickhud's.
 		void set_enabled( bool crosshair, bool quickhud );
+
+		void set_enabled( bool crosshair ) override {
+			set_enabled( crosshair, m_quickhud );
+		}
+
+		void set_quickhud( bool quickhud ) {
+			set_enabled( m_crosshair, quickhud );
+		}
 
 		// the folder button beside both styles: makes the pictures folder
 		// if it isn't there, shows it in the file manager and lists it again.
@@ -258,6 +268,13 @@ namespace p2sr::crosshair {
 		// for each split-screen view.
 		using picture_rows_t = std::array< picture_row_view_t, ( max_picture_layers + 2 ) * split_slots >;
 
+		// crosshair_client.cpp: what it asks of the client, the buttons beside its rows, and the stock crosshair as it
+		// leaves it: its dots and brackets hidden under the custom ones, its size in 1080p pixels with Scale with
+		// resolution.
+		crosshair_sources_t client_sources( ) const;
+		void                add_row_tools( );
+		void                update_stock( );
+
 		void on_frame( const frame_event_t& event );
 		void on_setting( setting_id_t setting );
 		void on_map_loaded( const map_loaded_event_t& event );
@@ -299,7 +316,7 @@ namespace p2sr::crosshair {
 		std::int32_t picture_width( const char* name ) const;
 
 		// the steps of a frame while a row is on or shapes are shown.
-		void follow( const game_state_t& state );
+		void follow_level( const game_state_t& state );
 		void follow_game_draws( bool in_level, bool paused );
 		void follow_views( );
 		void follow_guns( );
@@ -415,5 +432,13 @@ namespace p2sr::crosshair {
 		// pictures to remove once no row shows them.
 		std::array< std::array< char, 32 >, 10 > m_retired{ };
 		std::size_t                              m_retired_count{ };
+	};
+
+	// the portal indicator's row; the crosshair draws both.
+	class CustomQuickhud : public Feature< CustomQuickhud > {
+	public:
+		CustomQuickhud( );
+
+		void set_enabled( bool enabled ) override;
 	};
 }

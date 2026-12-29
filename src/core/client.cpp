@@ -177,7 +177,6 @@ namespace p2sr {
 		// pages that join Settings' navigation, and the screens over a level.
 		install_settings_pages( );
 		coop( ).install_coop_lobby( );
-		coop( ).install_chat( );
 
 		// run mode reads the mods and sends its badge to the screens above.
 		run( ).install_run_mode( );
@@ -185,7 +184,6 @@ namespace p2sr {
 		if( get< settings::OpenSettings >( ).works( ) )
 			tools( ).install_triggers_page( );
 
-		hud( ).install_crosshair( );
 		settings( ).install_about( );
 		settings( ).install_preload( );
 		settings( ).m_feature_settings.rows_added( );
@@ -562,10 +560,7 @@ namespace p2sr {
 		// the main menu's row covers the playback controls too.
 		demos( ).m_playback.set_enabled( feature_active( menu::MenuScreen::which( ) ) );
 
-		hud( ).m_crosshair.set_enabled( feature_active( feature_t::custom_crosshair ),
-		                                feature_active( feature_t::custom_quickhud ) );
 		coop( ).m_recorded_partner.set_enabled( feature_active( feature_t::recorded_partner ) );
-		hud( ).update_stock_crosshair( );
 
 		// the coop screens.
 		coop( ).m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );

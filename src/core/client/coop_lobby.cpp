@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <cstring>
 
-// the coop lobby with its match session, the host swap and the chat.
+// the coop lobby with its match session, and the host swap.
 namespace p2sr {
 
 	namespace {
@@ -301,51 +301,5 @@ namespace p2sr {
 		frame.m_frame_time = event.m_frame_time;
 
 		m_host_swap.frame( frame );
-	}
-
-	// -- the chat --
-
-	// the client's feed and box take the place of the game's. the feed is a HUD element, so
-	// the game's own chat stays while the HUD row is off, or when the takeover can't hook.
-	void CoopPart::install_chat( ) {
-		m_client->require_ui( feature_t::chat_takeover, chat::Chat::document,
-		                      []( Client& client ) { return client.coop( ).start_chat( ); } );
-	}
-
-	bool CoopPart::start_chat( ) {
-		// the feed and the box.
-		chat::chat_sources_t chat{ };
-		chat.m_context      = m_client;
-		chat.m_ui           = &m_client->ui( );
-		chat.m_events       = &m_client->events( );
-		chat.m_config       = &m_client->config( );
-		chat.m_run          = member_callback< &Client::run_command >;
-		chat.m_filter_flags = coop_callback< &CoopPart::chat_filter_flags >;
-		chat.m_hud          = coop_callback< &CoopPart::hud_on >;
-
-		if( !m_chat.install( chat ) )
-			return false;
-
-		// the takeover gives it the game's chat lines, and the say and say_team binds.
-		ChatTakeover::sources_t takeover{ };
-		takeover.m_context = m_client;
-		takeover.m_events  = &m_client->events( );
-		takeover.m_line    = coop_callback< &CoopPart::m_chat, &chat::Chat::receive >;
-		takeover.m_open    = coop_callback< &CoopPart::m_chat, &chat::Chat::open >;
-		takeover.m_failed  = &Client::row_failed< feature_t::chat_takeover >;
-
-		return m_chat_takeover.install( takeover );
-	}
-
-	// the player's cl_chatfilters, or the game's default while it can't be read.
-	std::int32_t CoopPart::chat_filter_flags( ) const {
-		const char*  value = m_client->game( ).m_engine.console_variable( "cl_chatfilters" );
-		std::int32_t flags{ };
-
-		return value && parse_whole( value, flags ) ? flags : chat::default_filter_flags;
-	}
-
-	bool CoopPart::hud_on( ) const {
-		return m_client->feature_active( feature_t::hud );
 	}
 }

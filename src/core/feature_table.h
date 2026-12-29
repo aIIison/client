@@ -47,12 +47,7 @@ namespace p2sr {
 		coop_lobby,
 		// modpacks mounted and reloaded while the game runs
 		modpacks,
-		// a custom crosshair and portal indicator in place of the stock ones
-		custom_crosshair,
-		custom_quickhud,
 		recorded_partner,
-		// the client's own chat feed and chat box in place of the game's
-		chat_takeover,
 
 		count
 	};
@@ -101,24 +96,11 @@ namespace p2sr {
 	      "mount the modpacks in your user data's modpacks folder over the game's files and reload what changed "
 	      "without a restart; any in Practice mode, in Run mode only those the speedrun moderators approved",
 	      run_status_t::allowed, feature_group_t::client },
-	    { "custom_crosshair", 0, 1,
-	      "draw your own crosshair in place of the game's dots: its style, size, gap, thickness, outline, colour and "
-	      "opacity are set in the Crosshair section",
-	      run_status_t::allowed, feature_group_t::client },
-	    { "custom_quickhud", 0, 1,
-	      "draw your own portal indicator in place of the game's brackets: a side for each portal, filled while it is "
-	      "placed, in a style and colours set in the Crosshair section",
-	      run_status_t::allowed, feature_group_t::client },
 	    { "recorded_partner", 1, 1,
 	      "practise a coop map with a recorded partner from the Practice screen: in Solo Co-op the other robot replays "
 	      "a board run's partner from its demo, adapting to you where its run needed its runner or repeating its run "
 	      "exactly",
 	      run_status_t::practice_only, feature_group_t::practice },
-	    { "chat_takeover", 1, 1,
-	      "show coop chat in the client's own chat feed and chat box, in place of the game's: lines fade in and out, "
-	      "the box selects, copies and pastes, and lines the client causes (the recorded partner's name changes) or "
-	      "that only mods read (SourceAutoRecord's sync lines) never show",
-	      run_status_t::allowed, feature_group_t::frontend },
 	};
 
 	static_assert( std::size( feature_table ) == static_cast< std::size_t >( feature_t::count ),

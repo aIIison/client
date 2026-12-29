@@ -1,6 +1,7 @@
 #include "coop_part.h"
 
 #include "boards/boards.h"
+#include "coop/chat.h"
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
 #include "game_part.h"
@@ -155,13 +156,13 @@ namespace p2sr {
 	}
 
 	void CoopPart::show_partner_chat( std::int32_t player, const char* text ) {
-		m_chat.receive( player, 0, text, nullptr );
+		m_client->get< chat::Chat >( ).receive( player, 0, text, nullptr );
 	}
 
 	// an orange partner's runner on the coop scoreboard.
 	bool CoopPart::name_partner( const char* name ) {
 		// the game says so in the chat, which leaves that line out.
-		m_chat.client_renamed( name );
+		m_client->get< chat::Chat >( ).client_renamed( name );
 
 		return m_client->game( ).m_engine.name_second_player( name );
 	}

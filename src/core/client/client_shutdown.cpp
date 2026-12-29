@@ -75,7 +75,6 @@ namespace p2sr {
 
 		// the Split triggers page sits in Settings' navigation.
 		tools( ).m_triggers_page.remove( );
-		hud( ).m_crosshair.remove( );
 
 		// About sits in Settings' navigation like the pages above. the update check's frame listener goes with
 		// it; its task on the leaderboard's worker ends when the worker stops below.
@@ -126,10 +125,6 @@ namespace p2sr {
 
 		// it only listens to frames; the UI it asks stays until the end.
 		game( ).m_menu_cursor.remove( );
-
-		// the chat's takeover hands lines and binds to the chat, so it goes first.
-		coop( ).m_chat_takeover.remove( );
-		coop( ).m_chat.remove( );
 
 		// the host swap acts through the match lobby and the link, so it stops hearing frames and lines first.
 		m_events.remove_listener< frame_event_t >( coop_callback< &CoopPart::host_swap_frame >, this );

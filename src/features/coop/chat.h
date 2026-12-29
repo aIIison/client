@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "chat_logic.h"
+#include "component.h"
 #include "config.h"
 #include "events.h"
 #include "ui.h"
@@ -40,7 +41,7 @@ namespace p2sr::chat {
 
 	// the takeover's calls and the frame run on the game thread. the UI's events come from the thread
 	// that draws it: they only change the box's own state, under its lock.
-	class Chat {
+	class Chat : public SelfAdding< Chat, Component > {
 	public:
 		static constexpr const char* screen_id     = "chat";
 		static constexpr const char* feed_element  = "chat_feed";
@@ -66,13 +67,13 @@ namespace p2sr::chat {
 		static constexpr float feed_x{ 0.025f };
 		static constexpr float feed_y{ 0.74f };
 
-		Chat( ) = default;
-		~Chat( );
-		Chat( const Chat& )            = delete;
-		Chat& operator=( const Chat& ) = delete;
+		Chat( );
+		~Chat( ) override;
 
+		void install( ) override;
 		bool install( const chat_sources_t& sources );
-		void remove( );
+		void remove( ) override;
+		void first_frame( ) override;
 
 		// game thread, from the game's ChatPrintf: true when the chat took the line (shown or kept out),
 		// false hands it back. source is the chat HUD that printed it.
@@ -149,6 +150,9 @@ namespace p2sr::chat {
 
 	private:
 		static constexpr std::size_t verdict_count{ 4 };
+
+		// chat_client.cpp: what it asks of the client.
+		chat_sources_t client_sources( ) const;
 
 		// what a held left button is selecting.
 		enum class drag_t : std::uint8_t {

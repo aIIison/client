@@ -1,5 +1,6 @@
 #include "settings_part.h"
 
+#include "chat_takeover.h"
 #include "config.h"
 #include "coop_part.h"
 #include "custom_actions/place_keys.h"
@@ -338,7 +339,7 @@ namespace p2sr {
 		custom_actions::key_way_t way;
 		way.m_start_held = m_client->game( ).m_engine.start_hold( ).held( );
 		way.m_screen_up  = m_client->menus( ).screen_up( );
-		way.m_chat_open  = m_client->coop( ).m_chat_takeover.game_box_open( );
+		way.m_chat_open  = m_client->get< ChatTakeover >( ).game_box_open( );
 
 		return custom_actions::game_takes_keys( m_client->game_state( ), way );
 	}

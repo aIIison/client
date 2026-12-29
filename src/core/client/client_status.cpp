@@ -204,11 +204,6 @@ namespace p2sr {
 
 		// -- the screens over the game --
 
-		const char* chat_state( const Client& client ) {
-			return client.coop( ).m_chat_takeover.hooked( ) ? "the client's feed and chat box"
-			                                                : "the game's own until the client's chat HUD is hooked";
-		}
-
 		// they go in at the first frame.
 		const char* load_hooks_state( const LoadHooks& hooks ) {
 			return hooks.hooked( ) ? "hooked" : "waiting for the engine";
@@ -229,9 +224,6 @@ namespace p2sr {
 
 			client.game( ).m_menu_cursor.status( cursor, sizeof( cursor ) );
 			output.line( "[p2sr]   menu cursor: %s", cursor );
-
-			// the client's chat; a hook it couldn't find is among the problems below.
-			output.line( "[p2sr]   chat: %s", chat_state( client ) );
 
 			// the load hooks.
 			const LoadHooks& hooks = client.loading( ).m_load_hooks;
