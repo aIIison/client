@@ -1,305 +1,40 @@
 #include "stamp_format.h"
 
+#include "bytes.h"
 #include "clock.h"
-#include "demo_reader.h"
+#include "demo_files/demo_reader.h"
 #include "demos.h"
 #include "files.h"
-#include "sha256.h"
-#include "text.h"
+#include "user_data.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
 
+// writes what the client puts in a demo: its messages, the loaded-plugin record and the signature after the
+// stop. stamp_reading.cpp reads them back.
 namespace p2sr::demos::stamp {
 	namespace {
-		// what the reader calls a message it shows no fields of.
-		const char* message_label( std::uint8_t type ) noexcept {
-			switch( type ) {
-			case message_timescale:
-				return "timescale";
-			case message_entity_input:
-			case message_entity_input_slot:
-				return "entity input";
-			case message_portal_placement:
-				return "portal placement";
-			case message_cm_flags:
-				return "cm flags";
-			case message_crouch_fly:
-				return "crouch fly";
-			case message_wait_run:
-			case message_hwait_run:
-				return "wait";
-			case message_entity_serial:
-				return "entity serial";
-			case message_frametime:
-				return "frame time";
-			case message_queued_command:
-				return "queued command";
-			case message_vpk_checksum:
-				return "vpk checksum";
-			case message_speedrun_id:
-				return "speedrun id";
-			default:
-				return nullptr;
-			}
-		}
+		// a frame's head: command, tick, slot, callback, size.
+		constexpr std::size_t frame_head_size{ 1 + 4 + 1 + 4 + 4 };
 
-		// a cursor over one message's bytes after its type.
-		struct message_reader_t {
-			const std::uint8_t* m_bytes;
-			std::size_t         m_size;
-			std::size_t         m_offset;
+		// the signature block's body before its entries: the cursor, the id, the spec version and the count.
+		constexpr std::size_t block_head_size{ cursor_bytes + 3 };
 
-			bool u32( std::uint32_t& value ) noexcept {
-				if( m_size - m_offset < 4 )
-					return false;
-				value = static_cast< std::uint32_t >( m_bytes[ m_offset ] ) | static_cast< std::uint32_t >( m_bytes[ m_offset + 1 ] ) << 8 |
-				        static_cast< std::uint32_t >( m_bytes[ m_offset + 2 ] ) << 16 | static_cast< std::uint32_t >( m_bytes[ m_offset + 3 ] ) << 24;
-				m_offset += 4;
-				return true;
-			}
+		// and after them: the checksum and the signature.
+		constexpr std::size_t signature_size{ 64 };
+		constexpr std::size_t block_tail_size{ 4 + signature_size };
 
-			// up to the terminator, which must be inside the message.
-			bool text( std::string& value ) noexcept {
-				const auto* start = m_bytes + m_offset;
-				const auto* end   = static_cast< const std::uint8_t* >( std::memchr( start, '\0', m_size - m_offset ) );
-				if( !end )
-					return false;
-				value.assign( reinterpret_cast< const char* >( start ), static_cast< std::size_t >( end - start ) );
-				m_offset += static_cast< std::size_t >( end - start ) + 1;
-				return true;
-			}
-		};
-
-		std::string hex( std::uint32_t value ) {
-			char text[ 12 ]{ };
-			std::snprintf( text, sizeof( text ), "%08x", static_cast< unsigned >( value ) );
-			return text;
-		}
-
-		// a frame's head and cursor: custom data at tick -1, slot 0,
-		// callback 0, the cursor -1, -1 (it never plays: it comes after the
-		// stop).
-		constexpr std::size_t frame_head_size{ 1 + 4 + 1 + 4 + 4 + cursor_bytes };
-
-		void put_u32( std::uint8_t* out, std::uint32_t value ) noexcept {
-			for( int shift = 0; shift < 32; shift += 8 )
-				*out++ = static_cast< std::uint8_t >( value >> shift );
-		}
-
-		void frame_head( std::uint8_t* out, std::size_t message_size ) noexcept {
-			out[ 0 ] = command_custom_data;
-			put_u32( out + 1, 0xffffffffu );
-			out[ 5 ] = 0;
-			put_u32( out + 6, 0 );
-			put_u32( out + 10, static_cast< std::uint32_t >( cursor_bytes + message_size ) );
-			put_u32( out + 14, 0xffffffffu );
-			put_u32( out + 18, 0xffffffffu );
-		}
-
-		void append_frame( std::vector< std::uint8_t >& out, const MessageWriter& message ) {
-			const std::size_t start = out.size( );
-			out.resize( start + frame_head_size + message.size( ) );
-			frame_head( out.data( ) + start, message.size( ) );
-			std::memcpy( out.data( ) + start + frame_head_size, message.data( ), message.size( ) );
-		}
-
-		// what the signature signs: signed_text, the offset where the fields
-		// start, the client binaries' checksum the checksum frame carries,
-		// the demo's hash before the fields, then the fields' frames.
-		std::vector< std::uint8_t > signed_message( const std::uint8_t* bytes, std::uint32_t offset, std::uint32_t client_crc, const std::uint8_t* fields, std::size_t fields_size ) {
-			Sha256 running;
-			running.update( bytes, offset );
-			const sha256_digest_t       hash = running.finish( );
-			std::vector< std::uint8_t > message( signed_text, signed_text + sizeof( signed_text ) );
-			const std::size_t           at = message.size( );
-			message.resize( at + 8 );
-			put_u32( message.data( ) + at, offset );
-			put_u32( message.data( ) + at + 4, client_crc );
-			message.insert( message.end( ), hash.begin( ), hash.end( ) );
-			message.insert( message.end( ), fields, fields + fields_size );
-			return message;
-		}
-
-		// a field's value, short enough for one message.
-		std::string field( const std::string& value ) {
-			return value.size( ) > 1900 ? value.substr( 0, 1900 ) : value;
-		}
-
-		// the signature in front of the checksum: report.m_signed, and the
-		// fields it covers into report.m_sealed. the offset where they
-		// start, or size when the demo has no signature that holds.
-		std::size_t read_signature( const std::uint8_t* bytes, std::size_t size, const signature::trusted_keys_t& keys, report_t& report ) {
-			if( size < header_size + checksum_frame_size + signature_frame_size )
-				return size;
-
-			// the signature frame is there when its head or its name is: a
-			// changed byte in either is an edit, not a demo without one.
-			const std::size_t at = size - checksum_frame_size - signature_frame_size;
-			std::uint8_t      head[ frame_head_size + 1 ]{ };
-			frame_head( head, signature_frame_size - frame_head_size );
-			head[ frame_head_size ] = message_variable;
-			const bool head_found   = std::memcmp( bytes + at, head, sizeof( head ) ) == 0;
-			const bool name_found   = std::memcmp( bytes + at + sizeof( head ), signature_entry, std::strlen( signature_entry ) + 1 ) == 0;
-			if( !head_found && !name_found )
-				return size;
-
-			// the checksum must hold and its frame be exactly the one a seal
-			// writes, so no byte after the signature can change either.
-			report.m_signed     = signed_t::invalid;
-			const auto checksum = checksum_frame( report.m_stored_crc, report.m_client_crc );
-			if( !head_found || !name_found || report.m_checksum != checksum_t::valid || std::memcmp( bytes + size - checksum.size( ), checksum.data( ), checksum.size( ) ) != 0 )
-				return size;
-
-			// "1 <offset> <signature>"
-			const char*            value = reinterpret_cast< const char* >( bytes + at + sizeof( head ) + std::strlen( signature_entry ) + 1 );
-			std::uint8_t           offset_bytes[ 4 ]{ };
-			signature::signature_t signature{ };
-			if( value[ 0 ] != '1' || value[ 1 ] != ' ' || value[ 10 ] != ' ' || value[ signature_value_size ] != '\0' || !parse_hex( value + 2, 8, offset_bytes, sizeof( offset_bytes ) ) ||
-			    !parse_hex( value + 11, signature.size( ) * 2, signature.data( ), signature.size( ) ) )
-				return size;
-			const std::uint32_t offset = static_cast< std::uint32_t >( offset_bytes[ 0 ] ) << 24 | static_cast< std::uint32_t >( offset_bytes[ 1 ] ) << 16 |
-			                             static_cast< std::uint32_t >( offset_bytes[ 2 ] ) << 8 | offset_bytes[ 3 ];
-			if( offset < header_size || offset > at )
-				return size;
-
-			// the fields: variable messages only, up to the signature.
-			std::vector< entry_t > sealed;
-			bool                   fields = true;
-			const bool             walked = walk_frames( bytes, at, offset, true, [ & ]( const frame_t& frame ) {
-                message_reader_t reader{ frame.m_body, frame.m_body_size, cursor_bytes + 1 };
-                entry_t          entry{ frame.m_tick, message_variable, { }, { }, false };
-                fields = fields && frame.m_command == command_custom_data && frame.m_number == 0 && frame.m_body_size > cursor_bytes &&
-                         frame.m_body[ cursor_bytes ] == message_variable && reader.text( entry.m_name ) && reader.text( entry.m_value );
-                if( fields )
-                    sealed.push_back( std::move( entry ) );
-                return fields;
-            } );
-			if( !walked || !fields )
-				return size;
-
-			const std::vector< std::uint8_t > message = signed_message( bytes, offset, report.m_client_crc, bytes + offset, at - offset );
-			signature::key_kind_t             kind{ };
-			if( !signature::check( signature, keys, message.data( ), message.size( ), kind ) )
-				return size;
-
-			report.m_signed = kind == signature::key_kind_t::release ? signed_t::release : signed_t::development;
-			report.m_sealed = std::move( sealed );
-			return offset;
-		}
-
-		// a run's splits as "name ticks, name ticks; total N".
-		bool speedrun_text( message_reader_t& reader, std::string& out ) {
-			std::uint32_t splits{ };
-			std::int64_t  total{ };
-			if( !reader.u32( splits ) || splits > 4096 )
-				return false;
-			for( std::uint32_t split = 0; split < splits; ++split ) {
-				std::string   name;
-				std::uint32_t segments{ };
-				if( !reader.text( name ) || !reader.u32( segments ) || segments > 4096 )
-					return false;
-				for( std::uint32_t segment = 0; segment < segments; ++segment ) {
-					std::string   segment_name;
-					std::uint32_t ticks{ };
-					if( !reader.text( segment_name ) || !reader.u32( ticks ) )
-						return false;
-					out += ( out.empty( ) ? "" : ", " ) + segment_name + " " + std::to_string( static_cast< std::int32_t >( ticks ) );
-					total += static_cast< std::int32_t >( ticks );
-				}
-			}
-			out += ( out.empty( ) ? "total " : "; total " ) + std::to_string( total ) + " ticks";
-
-			return true;
-		}
-
-		// one custom data body (cursor, type, message) into report.
-		void read_message( const frame_t& frame, report_t& report ) {
-			if( frame.m_number != 0 || frame.m_body_size <= cursor_bytes ) {
-				// the radial menu's own cursor (8 bytes) or another callback.
-				if( frame.m_number != 0 || frame.m_body_size != cursor_bytes )
-					++report.m_unknown;
-				return;
-			}
-
-			const std::uint8_t* data = frame.m_body + cursor_bytes;
-			const std::size_t   size = frame.m_body_size - cursor_bytes;
-			message_reader_t    reader{ data, size, 1 };
-			entry_t             entry{ frame.m_tick, static_cast< message_t >( data[ 0 ] ), { }, { }, false };
-			bool                read = true;
-			switch( data[ 0 ] ) {
-			case message_variable:
-				read = reader.text( entry.m_name ) && reader.text( entry.m_value );
-				break;
-			case message_timestamp:
-				if( size == 8 ) {
-					char text[ 40 ]{ };
-					std::snprintf( text, sizeof( text ), "%04u-%02u-%02u %02u:%02u:%02u UTC", static_cast< unsigned >( data[ 1 ] | data[ 2 ] << 8 ), data[ 3 ] + 1u, data[ 4 ], data[ 5 ],
-					               data[ 6 ], data[ 7 ] );
-					entry.m_name  = "timestamp";
-					entry.m_value = text;
-				} else {
-					read = false;
-				}
-				break;
-			case message_file_checksum:
-			case message_vscript_checksum: {
-				std::uint32_t crc{ };
-				read          = reader.u32( crc ) && reader.text( entry.m_name );
-				entry.m_value = hex( crc );
-				break;
-			}
-			case message_pause: {
-				std::uint32_t ticks{ };
-				read          = reader.u32( ticks );
-				entry.m_name  = "pause";
-				entry.m_value = std::to_string( ticks ) + " ticks" + ( size > 5 && data[ 5 ] ? ", timed" : "" );
-				break;
-			}
-			case message_speedrun_time:
-			case message_speedrun_reset:
-				entry.m_name = data[ 0 ] == message_speedrun_time ? "finished" : "reset";
-				read         = speedrun_text( reader, entry.m_value );
-				break;
-			case message_signed_checksum:
-				report.m_sar_signature = true;
-				return;
-			case message_checksum:
-				// read with the file's end below.
-				return;
-			case message_entity_input:
-			case message_queued_command: {
-				const char* label = message_label( data[ 0 ] );
-				entry.m_name      = label;
-				read              = reader.text( entry.m_value );
-				break;
-			}
-			default:
-				if( const char* label = message_label( data[ 0 ] ) )
-					entry.m_name = label;
-				else
-					read = false;
-				break;
-			}
-
-			if( read )
-				report.m_entries.push_back( std::move( entry ) );
-			else
-				++report.m_unknown;
-		}
 	}
 
-	MessageWriter::MessageWriter( message_t type ) noexcept {
-		byte( type );
-	}
+	// -- building a message --
 
 	void MessageWriter::byte( std::uint8_t value ) noexcept {
 		if( m_size >= m_bytes.size( ) ) {
 			m_full = true;
 			return;
 		}
+
 		m_bytes[ m_size++ ] = value;
 	}
 
@@ -313,191 +48,407 @@ namespace p2sr::demos::stamp {
 		u16( static_cast< std::uint16_t >( value >> 16 ) );
 	}
 
+	void MessageWriter::bytes( const void* data, std::size_t size ) noexcept {
+		const auto* from = static_cast< const std::uint8_t* >( data );
+
+		for( std::size_t index = 0; index < size; ++index )
+			byte( from[ index ] );
+	}
+
 	void MessageWriter::text( const char* value ) noexcept {
 		for( const char* character = value ? value : ""; *character; ++character )
 			byte( static_cast< std::uint8_t >( *character ) );
+
 		byte( 0 );
 	}
 
-	MessageWriter variable( const char* name, const char* value ) noexcept {
-		MessageWriter message{ message_variable };
-		message.text( name );
-		message.text( value );
+	void MessageWriter::short_text( const std::string& value ) noexcept {
+		const std::size_t length = std::min< std::size_t >( value.size( ), 255 );
+
+		byte( static_cast< std::uint8_t >( length ) );
+		bytes( value.data( ), length );
+	}
+
+	MessageWriter plugin_data( const char* name, std::uint8_t version ) noexcept {
+		MessageWriter     message;
+		const std::size_t length = name ? std::strlen( name ) : 0;
+
+		message.byte( plugin_data_id );
+		message.byte( static_cast< std::uint8_t >( length ) );
+		message.bytes( name, length );
+		message.byte( version );
+
 		return message;
+	}
+
+	MessageWriter message( message_t type ) noexcept {
+		MessageWriter message = plugin_data( client_name, format_version );
+		message.byte( type );
+
+		return message;
+	}
+
+	// -- lists that may take several messages --
+
+	namespace {
+		void put_entry( MessageWriter& message, const plugin_entry_t& entry ) noexcept {
+			message.byte( entry.m_kind );
+			message.short_text( entry.m_name );
+			message.short_text( entry.m_file );
+			message.bytes( entry.m_hash.data( ), entry.m_hash.size( ) );
+		}
+
+		std::size_t entry_size( const plugin_entry_t& entry ) noexcept {
+			return 1 + 1 + std::min< std::size_t >( entry.m_name.size( ), 255 ) + 1 +
+			       std::min< std::size_t >( entry.m_file.size( ), 255 ) + entry.m_hash.size( );
+		}
+
+		void put_modpack( MessageWriter& message, const modpack_t& pack ) noexcept {
+			message.text( pack.m_name.c_str( ) );
+			message.bytes( pack.m_manifest.data( ), pack.m_manifest.size( ) );
+		}
+
+		std::size_t modpack_size( const modpack_t& pack ) noexcept {
+			return pack.m_name.size( ) + 1 + pack.m_manifest.size( );
+		}
+
+		void put_content_mod( MessageWriter& message, const content_mod_t& mod ) noexcept {
+			message.text( mod.m_id.c_str( ) );
+			message.byte( mod.m_approved ? 1 : 0 );
+			message.bytes( mod.m_hash.data( ), mod.m_hash.size( ) );
+		}
+
+		std::size_t content_mod_size( const content_mod_t& mod ) noexcept {
+			return mod.m_id.size( ) + 1 + 1 + mod.m_hash.size( );
+		}
+
+		void put_element( MessageWriter& message, const content_element_t& element ) noexcept {
+			message.text( element.m_id.c_str( ) );
+			message.text( element.m_place.c_str( ) );
+		}
+
+		std::size_t element_size( const content_element_t& element ) noexcept {
+			return element.m_id.size( ) + 1 + element.m_place.size( ) + 1;
+		}
+
+		// items as a message of type first, then of type more, each with a count byte and as many items as fit.
+		template < typename item_t >
+		std::vector< MessageWriter > counted_messages( message_t first_type, message_t more_type,
+		                                               const std::vector< item_t >& items,
+		                                               std::size_t ( *size_of )( const item_t& ) noexcept,
+		                                               void ( *put )( MessageWriter&, const item_t& ) noexcept ) {
+			std::vector< MessageWriter > messages;
+			std::size_t                  next = 0;
+
+			do {
+				MessageWriter out = message( messages.empty( ) ? first_type : more_type );
+
+				// how many of the next items fit after the count byte?
+				const std::size_t first = next;
+				std::size_t       count = 0;
+				std::size_t       room  = max_message - out.size( ) - 1;
+
+				while( next < items.size( ) && count < 255 && size_of( items[ next ] ) <= room ) {
+					room -= size_of( items[ next ] );
+					++next;
+					++count;
+				}
+
+				// the count, then those items.
+				out.byte( static_cast< std::uint8_t >( count ) );
+
+				for( std::size_t index = first; index < next; ++index )
+					put( out, items[ index ] );
+
+				messages.push_back( out );
+
+				// an item too big for any message is left out rather than loop.
+				if( count == 0 && next < items.size( ) )
+					++next;
+			} while( next < items.size( ) );
+
+			return messages;
+		}
+	}
+
+	std::vector< MessageWriter > record( const std::vector< plugin_entry_t >& entries ) {
+		return counted_messages( message_record, message_record_more, entries, &entry_size, &put_entry );
+	}
+
+	std::vector< MessageWriter > modpacks( const std::vector< modpack_t >& packs ) {
+		return counted_messages( message_modpacks, message_modpacks_more, packs, &modpack_size, &put_modpack );
+	}
+
+	std::vector< MessageWriter > content_mods( const std::vector< content_mod_t >& mods ) {
+		return counted_messages( message_content_mods, message_content_mods_more, mods, &content_mod_size,
+		                         &put_content_mod );
+	}
+
+	std::vector< MessageWriter > content_hud( const std::vector< content_element_t >& elements ) {
+		return counted_messages( message_content_hud, message_content_hud_more, elements, &element_size, &put_element );
+	}
+
+	// -- the client's messages --
+
+	MessageWriter text_message( message_t type, const char* value ) noexcept {
+		MessageWriter out = message( type );
+		out.text( value );
+
+		return out;
+	}
+
+	MessageWriter pair_message( message_t type, const char* first, const char* second ) noexcept {
+		MessageWriter out = message( type );
+		out.text( first );
+		out.text( second );
+
+		return out;
+	}
+
+	MessageWriter variable( const char* name, const char* value ) noexcept {
+		return pair_message( message_variable, name, value );
+	}
+
+	MessageWriter input( bool pressed, const char* key, const char* actions ) noexcept {
+		char event[ 48 ]{ };
+		std::snprintf( event, sizeof( event ), "%s %s", pressed ? "press" : "release", key );
+
+		return pair_message( message_input, event, actions );
+	}
+
+	MessageWriter place( const place_t& place ) noexcept {
+		MessageWriter out = message( message_place );
+		out.text( place.m_setting.c_str( ) );
+		out.text( place.m_value.c_str( ) );
+		out.text( place.m_place.c_str( ) );
+		out.text( place.m_trigger.c_str( ) );
+
+		return out;
+	}
+
+	MessageWriter setting( const char* name, const char* value ) noexcept {
+		return pair_message( message_setting, name, value );
+	}
+
+	MessageWriter picture( const char* setting, const char* file, const blake3_digest_t& digest ) noexcept {
+		MessageWriter out = message( message_picture );
+		out.text( setting );
+		out.text( file );
+		out.bytes( digest.data( ), digest.size( ) );
+
+		return out;
+	}
+
+	MessageWriter client( std::uint32_t binaries_crc, const char* build, const char* version ) noexcept {
+		MessageWriter out = message( message_client );
+		out.u32( binaries_crc );
+		out.text( build );
+		out.text( version );
+
+		return out;
 	}
 
 	MessageWriter timestamp( std::int64_t unix_time ) noexcept {
-		int                year{ };
-		unsigned           month{ }, day{ };
-		const std::int64_t days    = ( unix_time >= 0 ? unix_time : unix_time - 86399 ) / 86400;
-		const std::int64_t seconds = unix_time - days * 86400;
-		civil_date( days, year, month, day );
+		const utc_t moment = utc( unix_time );
 
-		// the month counts from 0, as C's struct tm does.
-		MessageWriter message{ message_timestamp };
-		message.u16( static_cast< std::uint16_t >( year ) );
-		message.byte( static_cast< std::uint8_t >( month - 1 ) );
-		message.byte( static_cast< std::uint8_t >( day ) );
-		message.byte( static_cast< std::uint8_t >( seconds / 3600 ) );
-		message.byte( static_cast< std::uint8_t >( seconds / 60 % 60 ) );
-		message.byte( static_cast< std::uint8_t >( seconds % 60 ) );
-		return message;
+		// the date; the month counts from 0, as C's struct tm does.
+		MessageWriter out = message( message_timestamp );
+		out.u16( static_cast< std::uint16_t >( moment.m_year ) );
+		out.byte( static_cast< std::uint8_t >( moment.m_month - 1 ) );
+		out.byte( static_cast< std::uint8_t >( moment.m_day ) );
+
+		// the time of day.
+		out.byte( static_cast< std::uint8_t >( moment.m_seconds / seconds_per_hour ) );
+		out.byte( static_cast< std::uint8_t >( moment.m_seconds / 60 % 60 ) );
+		out.byte( static_cast< std::uint8_t >( moment.m_seconds % 60 ) );
+
+		return out;
 	}
 
 	MessageWriter file_checksum( std::uint32_t crc, const char* path ) noexcept {
-		MessageWriter message{ message_file_checksum };
-		message.u32( crc );
-		message.text( path );
-		return message;
+		MessageWriter out = message( message_file );
+		out.u32( crc );
+		out.text( path );
+
+		return out;
 	}
 
-	MessageWriter pause( std::uint32_t ticks, bool timed ) noexcept {
-		MessageWriter message{ message_pause };
-		message.u32( ticks );
-		message.byte( timed ? 1 : 0 );
-		return message;
+	MessageWriter pause( std::uint32_t ticks, std::uint32_t counted ) noexcept {
+		MessageWriter out = message( message_pause );
+		out.u32( ticks );
+		out.byte( counted > 0 ? 1 : 0 );
+		out.u32( counted );
+
+		return out;
+	}
+
+	MessageWriter hash_missing( const char* file, const char* reason ) noexcept {
+		MessageWriter out = message( message_hash_missing );
+		out.text( file );
+		out.text( reason );
+
+		return out;
+	}
+
+	MessageWriter dropped( std::uint32_t count, const char* from, const char* to ) noexcept {
+		MessageWriter out = message( message_dropped );
+		out.u32( count );
+		out.text( from );
+		out.text( to );
+
+		return out;
+	}
+
+	MessageWriter run_save( const char* start, std::int32_t ticks, const char* file,
+	                        const blake3_digest_t& digest ) noexcept {
+		MessageWriter out = message( message_run_save );
+		out.text( start );
+		out.u32( static_cast< std::uint32_t >( ticks ) );
+		out.text( file );
+		out.bytes( digest.data( ), digest.size( ) );
+
+		return out;
+	}
+
+	MessageWriter run_id( const run_id_t& id, const char* category ) noexcept {
+		MessageWriter out = message( message_run_id );
+		out.bytes( id.data( ), id.size( ) );
+		out.text( category );
+
+		return out;
 	}
 
 	MessageWriter speedrun( bool finished, const segment_t* segments, std::size_t count ) noexcept {
-		MessageWriter message{ finished ? message_speedrun_time : message_speedrun_reset };
-		message.u32( static_cast< std::uint32_t >( count ) );
+		MessageWriter out = message( finished ? message_speedrun : message_splits );
+		out.u32( static_cast< std::uint32_t >( count ) );
+
+		// a split each, with one segment of the same name.
 		for( std::size_t index = 0; index < count; ++index ) {
-			message.text( segments[ index ].m_name );
-			message.u32( 1 );
-			message.text( segments[ index ].m_name );
-			message.u32( static_cast< std::uint32_t >( segments[ index ].m_ticks ) );
+			out.text( segments[ index ].m_name );
+			out.u32( 1 );
+			out.text( segments[ index ].m_name );
+			out.u32( static_cast< std::uint32_t >( segments[ index ].m_ticks ) );
 		}
+
 		// the rules' version, then none.
-		message.u32( 1 );
-		message.u32( 0 );
-		return message;
+		out.u32( 1 );
+		out.u32( 0 );
+
+		return out;
 	}
 
-	void timer_text( char* out, std::size_t size, const char* event, std::int64_t unix_milliseconds, const char* fields ) noexcept {
+	void timer_text( char* out, std::size_t size, const char* event, std::int64_t unix_milliseconds,
+	                 const char* fields ) noexcept {
 		if( !out || size == 0 )
 			return;
 
-		const std::int64_t unix_time = unix_milliseconds >= 0 ? unix_milliseconds / 1000 : ( unix_milliseconds - 999 ) / 1000;
-		const std::int64_t days      = ( unix_time >= 0 ? unix_time : unix_time - 86399 ) / 86400;
-		const std::int64_t seconds   = unix_time - days * 86400;
-		int                year{ };
-		unsigned           month{ }, day{ };
-		civil_date( days, year, month, day );
-		std::snprintf( out, size, "%s %04d-%02u-%02u %02u:%02u:%02u.%03u UTC%s%s", event ? event : "", year, month, day, static_cast< unsigned >( seconds / 3600 ),
-		               static_cast< unsigned >( seconds / 60 % 60 ), static_cast< unsigned >( seconds % 60 ), static_cast< unsigned >( unix_milliseconds - unix_time * 1000 ),
-		               fields && fields[ 0 ] ? " " : "", fields ? fields : "" );
+		// seconds round down, before 1970 too.
+		const std::int64_t unix_time = unix_milliseconds >= 0 ? unix_milliseconds / 1000
+		                                                      : ( unix_milliseconds - 999 ) / 1000;
+
+		const char* separator    = fields && fields[ 0 ] ? " " : "";
+		const utc_t moment       = utc( unix_time );
+		const auto  hours        = static_cast< unsigned >( moment.m_seconds / seconds_per_hour );
+		const auto  minutes      = static_cast< unsigned >( moment.m_seconds / 60 % 60 );
+		const auto  seconds      = static_cast< unsigned >( moment.m_seconds % 60 );
+		const auto  milliseconds = static_cast< unsigned >( unix_milliseconds - unix_time * 1000 );
+
+		std::snprintf( out, size, "%s %04d-%02u-%02u %02u:%02u:%02u.%03u UTC%s%s", event ? event : "", moment.m_year,
+		               moment.m_month, moment.m_day, hours, minutes, seconds, milliseconds, separator,
+		               fields ? fields : "" );
 	}
 
-	std::array< std::uint8_t, checksum_frame_size > checksum_frame( std::uint32_t demo_crc, std::uint32_t client_crc ) noexcept {
-		std::array< std::uint8_t, checksum_frame_size > frame{ };
-		frame_head( frame.data( ), 9 );
-		frame[ frame_head_size ] = message_checksum;
-		put_u32( frame.data( ) + frame_head_size + 1, demo_crc );
-		put_u32( frame.data( ) + frame_head_size + 5, client_crc );
-		return frame;
-	}
+	// -- the signature --
 
-	std::vector< std::uint8_t > seal( const std::uint8_t* bytes, std::size_t size, const seal_fields_t& fields, const signature::signing_key_t& key, std::uint32_t client_crc ) {
-		std::vector< std::uint8_t > tail;
-		const auto                  offset = static_cast< std::uint32_t >( size );
-		append_frame( tail, variable( build_entry, key.m_kind == signature::key_kind_t::release ? "release" : "development" ) );
-		append_frame( tail, variable( badge_entry, field( fields.m_badge ).c_str( ) ) );
-		append_frame( tail, variable( badge_reasons_entry, field( fields.m_badge_reasons ).c_str( ) ) );
-		append_frame( tail, variable( test_mode_entry, field( fields.m_test_mode ).c_str( ) ) );
-		append_frame( tail, variable( mods_entry, field( fields.m_mods ).c_str( ) ) );
+	std::vector< std::uint8_t > seal( const std::uint8_t* bytes, std::size_t size,
+	                                  const std::vector< plugin_entry_t >& summary, const signature::signing_key_t& key,
+	                                  std::uint32_t client_crc ) {
+		// the block's head, after a cursor of 0xff bytes.
+		std::vector< std::uint8_t > body( block_head_size, 0xff );
+		const std::size_t           count = std::min( summary.size( ), max_summary );
 
-		const std::vector< std::uint8_t > message   = signed_message( bytes, offset, client_crc, tail.data( ), tail.size( ) );
-		const signature::signature_t      signature = signature::sign( key.m_seed, message.data( ), message.size( ) );
-		char                              value[ signature_value_size + 1 ]{ };
-		std::snprintf( value, sizeof( value ), "1 %08x %s", static_cast< unsigned >( offset ), hex_text( signature.data( ), signature.size( ) ).c_str( ) );
-		append_frame( tail, variable( signature_entry, value ) );
+		body[ cursor_bytes ]     = plugin_signature_id;
+		body[ cursor_bytes + 1 ] = spec_version;
+		body[ cursor_bytes + 2 ] = static_cast< std::uint8_t >( count );
 
-		const auto frame = checksum_frame( crc32( tail.data( ), tail.size( ), crc32( bytes, size ) ), client_crc );
-		tail.insert( tail.end( ), frame.begin( ), frame.end( ) );
+		// the summary.
+		for( std::size_t index = 0; index < count; ++index ) {
+			MessageWriter entry;
+			put_entry( entry, summary[ index ] );
+			body.insert( body.end( ), entry.data( ), entry.data( ) + entry.size( ) );
+		}
+
+		// the checksum, and room for the signature.
+		const std::size_t crc_at = body.size( );
+		body.resize( crc_at + block_tail_size );
+		put_u32( body.data( ) + crc_at, client_crc );
+
+		// the frame: custom data at tick -1, slot 0, callback 0.
+		std::vector< std::uint8_t > tail( frame_head_size );
+		tail[ 0 ] = sdk::dem_customdata;
+		put_u32( tail.data( ) + 1, 0xffffffffu );
+		tail[ 5 ] = 0;
+		put_u32( tail.data( ) + 6, 0 );
+		put_u32( tail.data( ) + 10, static_cast< std::uint32_t >( body.size( ) ) );
+		tail.insert( tail.end( ), body.begin( ), body.end( ) );
+
+		// signed: the demo, then the block up to the signature.
+		std::vector< std::uint8_t > message( bytes, bytes + size );
+		message.insert( message.end( ), tail.begin( ), tail.end( ) - signature_size );
+
+		// the signature goes into its room at the end.
+		const signature::signature_t signature = signature::sign( key.m_seed, message.data( ), message.size( ) );
+		std::copy( signature.begin( ), signature.end( ), tail.end( ) - signature_size );
+
 		return tail;
 	}
 
-	bool seal_file( const std::string& path, std::uint32_t client_crc, const seal_fields_t& fields ) {
+	namespace {
+		// the frames read to the stop, and nothing comes after it.
+		struct demo_end_t {
+			bool m_stopped{ };
+			bool m_more{ };
+
+			// always true: every frame is looked at.
+			bool take( const frame_t& frame ) noexcept {
+				m_more    = m_more || m_stopped;
+				m_stopped = m_stopped || frame.m_command == sdk::dem_stop;
+
+				return true;
+			}
+		};
+
+		bool ends_with_stop( const std::uint8_t* bytes, std::size_t size ) {
+			if( size < sizeof( sdk::demoheader_t ) )
+				return false;
+
+			demo_end_t end;
+			const bool walked = walk_frames( bytes, size, sizeof( sdk::demoheader_t ), true,
+			                                 [ & ]( const frame_t& frame ) { return end.take( frame ); } );
+
+			return walked && end.m_stopped && !end.m_more;
+		}
+	}
+
+	bool seal_file( const std::string& path, const std::vector< plugin_entry_t >& summary, std::uint32_t client_crc ) {
 		std::string bytes;
+
 		if( !p2sr::read_file( path, bytes, 512 * 1024 * 1024 ) )
 			return false;
 
+		// a demo cut short, or one that is sealed already, stays as it is.
+		const auto* data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+
+		if( !ends_with_stop( data, bytes.size( ) ) )
+			return false;
+
+		// sign it; the key doesn't stay in memory.
 		signature::signing_key_t          key  = signature::build_key( );
-		const std::vector< std::uint8_t > tail = seal( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), fields, key, client_crc );
-		key.m_seed                             = { };
-		std::ofstream file{ std::filesystem::u8path( path ), std::ios::binary | std::ios::app };
-		return file && file.write( reinterpret_cast< const char* >( tail.data( ) ), static_cast< std::streamsize >( tail.size( ) ) );
-	}
+		const std::vector< std::uint8_t > tail = seal( data, bytes.size( ), summary, key, client_crc );
 
-	bool read( const std::uint8_t* bytes, std::size_t size, report_t& report, const signature::trusted_keys_t& keys ) {
-		report = { };
+		key.m_seed = { };
 
-		// the checksum is the file's last 31 bytes, read from there so an
-		// edit that breaks the frames, or the header, still fails it.
-		if( size >= header_size + checksum_frame_size ) {
-			const std::uint8_t* tail = bytes + size - checksum_frame_size;
-			message_reader_t    reader{ tail, checksum_frame_size, 6 };
-			std::uint32_t       callback{ }, length{ };
-			reader.u32( callback );
-			reader.u32( length );
-			if( tail[ 0 ] == command_custom_data && callback == 0 && length == cursor_bytes + 9 && tail[ 14 + cursor_bytes ] == message_checksum ) {
-				reader.m_offset = 14 + cursor_bytes + 1;
-				reader.u32( report.m_stored_crc );
-				reader.u32( report.m_client_crc );
-				report.m_computed_crc = crc32( bytes, size - checksum_frame_size );
-				report.m_checksum     = report.m_computed_crc == report.m_stored_crc ? checksum_t::valid : checksum_t::invalid;
-			}
-		}
-		// the signature in front of it; the fields it covers are read
-		// there, not as entries.
-		const std::size_t sealed = read_signature( bytes, size, keys, report );
-		demo_header_t     header{ };
-		if( !parse_header( bytes, size, header ) )
-			return false;
-
-		// the snapshot is what the recording's first messages hold; anything
-		// at a later tick is a change.
-		bool         started{ };
-		std::int32_t start_tick{ };
-		report.m_demo = walk_frames( bytes, size, header_size, true, [ & ]( const frame_t& frame ) {
-			if( frame.m_command != command_custom_data || frame.m_offset >= sealed )
-				return true;
-
-			const std::size_t before = report.m_entries.size( );
-			read_message( frame, report );
-			if( report.m_entries.size( ) > before && frame.m_tick >= 0 ) {
-				if( !started ) {
-					started    = true;
-					start_tick = frame.m_tick;
-				}
-				report.m_entries.back( ).m_change = frame.m_tick > start_tick;
-			}
-			return true;
-		} );
-
-		return report.m_demo;
-	}
-
-	bool read( const std::uint8_t* bytes, std::size_t size, report_t& report ) {
-		return read( bytes, size, report, signature::trusted_keys( ) );
-	}
-
-	bool read_file( const std::string& path, report_t& report ) {
-		std::string bytes;
-		if( !p2sr::read_file( path, bytes, 512 * 1024 * 1024 ) ) {
-			report = { };
-			return false;
-		}
-
-		return read( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), report );
-	}
-
-	const entry_t* find( const report_t& report, const char* name ) noexcept {
-		for( auto entry = report.m_entries.rbegin( ); entry != report.m_entries.rend( ); ++entry ) {
-			if( entry->m_type == message_variable && name && entry->m_name == name )
-				return &*entry;
-		}
-
-		return nullptr;
+		// the block goes after the demo's own bytes.
+		return os::append_file( path, reinterpret_cast< const char* >( tail.data( ) ), tail.size( ) );
 	}
 }

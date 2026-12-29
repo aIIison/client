@@ -45,8 +45,11 @@ Task 3.3 (#94). Format: [README](README.md).
   back at the level's start. The client's own console prints `Unknown command: restart_level`
   first, since the command lives on the server. The line still goes on to the server, as it does
   in challenge mode.
+- **Workshop maps (#1904):** one that is played alone restarts with the same command in run mode
+  too. A hidden run on Windows saw `restart` and the next `level_start` in one;
+  `tests/game/workshop_finish.cfg` checks the Restart of the panel at its end.
 
-### `con_is_visible_slot` (11)
+### `IVEngineClient::Con_IsVisible` (11)
 
 - **Module:** `engine.dll`, `CEngineClient` (vtable `0x103553f4`).
 - **Function:** slot 11 (`0x10079d80`) gets the engine's `VEngineVGui001` object
@@ -131,8 +134,8 @@ The question: does the stock game let orange (the online guest) restart a coop c
   pause menu depends on it.
 - **Status:** verified (static, Windows). The guest's side is unverified in game: online coop
   with two clients can't be run hidden here. Split screen (both players on the host) was run
-  hidden: `tests/game/coop_guest_restart.cfg` (#993). Linux: unverified, needs the Linux
-  `server.so` and `client.so` (the same command strings; check that the handler's
-  `mp_restart_level` branch has no player test).
+  hidden, on Windows and Linux: `tests/game/coop_guest_restart.cfg` (#993). Linux, static: in `server.so`
+  the handler is `0x9a2200`, and its `mp_restart_level` branch (`0x9a2f0e`) flushes the statistics
+  of a match session and calls `ChangeLevel` with the current map, with no player test (IDA).
 - **Risks:** a game update that made the command host-only would make a guest's chamber
   restart do nothing; the guest then gets the "didn't restart" toast, nothing breaks.

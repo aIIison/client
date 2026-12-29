@@ -1,25 +1,30 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see arena.h and
-// THIRD_PARTY_NOTICES.md for the full notice.
 #include "copy_pool.h"
 
 #include "os.h"
 
+#include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
+#include <new>
 #include <thread>
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::copy_pool {
 
 	namespace {
 
 		constexpr std::size_t max_workers{ 8 };
 
+		// never destroyed: the workers wait on it until the process ends, and on
+		// Linux destroying a condition variable waits for its last waiter, so
+		// the game would never exit.
+		alignas( std::condition_variable ) unsigned char g_wake_storage[ sizeof( std::condition_variable ) ];
+		std::condition_variable& g_wake{ *new( g_wake_storage ) std::condition_variable };
+
 		std::uint32_t              g_ids[ max_workers ]{ };
 		std::atomic< std::size_t > g_workers{ };
 		std::mutex                 g_mutex;
-		std::condition_variable    g_wake;
 		std::uint64_t              g_generation{ };  // a new job, under g_mutex
 		std::size_t                g_woken{ };       // how many workers the job wants
 		part_fn_t                  g_part{ };
@@ -34,14 +39,16 @@ namespace p2sr::savestates::copy_pool {
 		}
 
 		void worker( std::size_t slot ) {
-			g_ids[ slot ]      = os::current_thread_id( );
-			std::uint64_t seen = 0;
-			for( ;; ) {
+			g_ids[ slot ] = os::current_thread_id( );
+
+			for( std::uint64_t seen = 0;; ) {
+				// sleep until there is a job that wants this worker.
 				{
 					std::unique_lock< std::mutex > lock{ g_mutex };
 					g_wake.wait( lock, [ & ] { return g_generation != seen && slot < g_woken; } );
 					seen = g_generation;
 				}
+
 				run_parts( );
 				g_done.fetch_add( 1 );
 			}
@@ -53,8 +60,7 @@ namespace p2sr::savestates::copy_pool {
 		if( g_workers.load( ) )
 			return;
 
-		if( workers > max_workers )
-			workers = max_workers;
+		workers = std::min( workers, max_workers );
 		for( std::size_t slot = 0; slot < workers; ++slot ) {
 			std::thread thread{ &worker, slot };
 			thread.detach( );
@@ -64,6 +70,7 @@ namespace p2sr::savestates::copy_pool {
 		for( std::size_t slot = 0; slot < workers; ++slot )
 			while( !g_ids[ slot ] )
 				std::this_thread::yield( );
+
 		g_workers.store( workers );
 	}
 
@@ -80,7 +87,7 @@ namespace p2sr::savestates::copy_pool {
 			return;
 
 		// the calling thread takes a part too.
-		const std::size_t woken = parts - 1 < g_workers.load( ) ? parts - 1 : g_workers.load( );
+		const std::size_t woken = std::min( parts - 1, g_workers.load( ) );
 		{
 			std::lock_guard< std::mutex > lock{ g_mutex };
 			g_part    = part;
@@ -91,8 +98,11 @@ namespace p2sr::savestates::copy_pool {
 			g_woken = woken;
 			++g_generation;
 		}
+
 		g_wake.notify_all( );
 		run_parts( );
+
+		// until the last worker is through with it.
 		while( g_done.load( ) < woken )
 			std::this_thread::yield( );
 	}

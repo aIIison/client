@@ -1,0 +1,244 @@
+#include "progress_reset.h"
+
+#include <cmath>
+
+// the coop progress reset: the commands, the wait for them to arrive, and the pass around both.
+namespace p2sr::coop_lobby {
+	namespace {
+		// what this player's progress says after a reset.
+		reset_mark_t mark_of( coop_progress_t progress ) noexcept {
+			switch( progress ) {
+			case coop_progress_t::kept:
+				return reset_mark_t::kept;
+
+			case coop_progress_t::cleared:
+				return reset_mark_t::reset;
+
+			default:
+				return reset_mark_t::unconfirmed;
+			}
+		}
+	}
+
+	const char* reset_status_text( bool resetting, reset_mark_t you, reset_mark_t partner, bool guest ) noexcept {
+		if( resetting )
+			return "Resetting: the run's first map loads, then the lobby comes back";
+
+		if( you == reset_mark_t::kept )
+			return guest ? "Your progress still shows completed maps. Ask the host to reset again"
+			             : "Progress still shows completed maps. Reset again before starting a run";
+
+		if( you == reset_mark_t::unconfirmed )
+			return "Couldn't confirm your progress reset. Check it before starting a run";
+
+		if( you == reset_mark_t::reset && partner == reset_mark_t::reset )
+			return guest ? "Reset by the host, for both of you" : "Reset for both of you";
+
+		if( you == reset_mark_t::reset && partner == reset_mark_t::unconfirmed )
+			return "Yours is reset. Ask your partner to check their progress before starting";
+
+		if( you == reset_mark_t::reset )
+			return "Yours is reset, your partner's isn't: reset again with them in the lobby";
+
+		if( guest )
+			return "Not reset: the host resets progress for both of you";
+
+		return "Not reset since the last run: online runs start from reset progress";
+	}
+
+	const char* reset_notice( reset_mark_t partner, bool online ) noexcept {
+		switch( partner ) {
+		case reset_mark_t::reset:
+			return online ? "Coop progress reset for both of you" : "Coop progress reset for both players";
+
+		case reset_mark_t::unconfirmed:
+			return "Your progress is reset. Couldn't confirm your partner's progress";
+
+		default:
+			return "Your coop progress is reset. Reset again once your partner is in, for both of you";
+		}
+	}
+
+	reset_result_t reset_progress( const reset_calls_t& calls ) {
+		// the game's own commands.
+		for( const char* command : reset_progress_commands ) {
+			if( !calls.m_command || !calls.m_command( calls.m_context, command ) )
+				return reset_result_t::refused;
+		}
+
+		// the server's global states; all of them, or the dialogue is kept.
+		bool cleared = calls.m_set_global != nullptr;
+		for( const char* name : reset_progress_globals )
+			cleared = calls.m_set_global && calls.m_set_global( calls.m_context, name, 0 ) && cleared;
+
+		return cleared ? reset_result_t::done : reset_result_t::dialogue_kept;
+	}
+
+	void ResetWait::begin( ) noexcept {
+		// one count for every wait of this game, never 0: a late answer to an older reset never confirms
+		// this one.
+		static std::uint32_t last_request{ };
+		if( ++last_request == 0 )
+			last_request = 1;
+
+		m_request   = last_request;
+		m_elapsed   = 0.0f;
+		m_sent      = false;
+		m_confirmed = false;
+		m_progress  = coop_progress_t::unknown;
+	}
+
+	// the link's line follows the commands' messages on the same ordered stream, so the partner's
+	// answer means its progress is written.
+	bool ResetWait::frame( const reset_wait_calls_t& calls, coop_partner_t partner, float frame_time ) {
+		if( std::isfinite( frame_time ) && frame_time > 0.0f )
+			m_elapsed += frame_time;
+
+		// ask a partner on the client, and look for its answer.
+		if( !m_sent && partner == coop_partner_t::p2sr && calls.m_send )
+			m_sent = calls.m_send( calls.m_context, m_request );
+		if( m_sent && !m_confirmed && calls.m_confirmed )
+			m_confirmed = calls.m_confirmed( calls.m_context, m_request );
+
+		// give the messages time to go out.
+		if( m_elapsed < send_seconds )
+			return false;
+
+		// is it known to have arrived here?
+		const bool settled = m_elapsed >= settle_seconds;
+		m_progress         = calls.m_progress ? calls.m_progress( calls.m_context ) : coop_progress_t::unknown;
+		if( m_progress != coop_progress_t::cleared && !settled )
+			return false;
+
+		// and at the partner's?
+		switch( partner ) {
+		case coop_partner_t::none:
+		case coop_partner_t::splitscreen:
+			return true;
+
+		case coop_partner_t::stock:
+			return settled;
+
+		default:
+			return m_confirmed || m_elapsed >= confirm_seconds;
+		}
+	}
+
+	bool ProgressReset::begin( ) {
+		if( active( ) || !m_actions.m_command || !m_actions.m_leave_map )
+			return false;
+
+		clear( );
+		m_phase         = reset_phase_t::loading;
+		m_failure       = "";
+		m_elapsed       = 0.0f;
+		m_dialogue_kept = false;
+
+		return true;
+	}
+
+	bool ProgressReset::frame( const reset_frame_t& frame ) {
+		switch( m_phase ) {
+		case reset_phase_t::idle:
+			return false;
+
+		case reset_phase_t::loading:
+			// a partner on another computer is in once its player is there; splitscreen's comes with the map.
+			if( const bool partner_in = frame.m_partner_present || frame.m_partner == coop_partner_t::splitscreen;
+			    frame.m_host_in_map && partner_in ) {
+				run( );
+				return m_phase == reset_phase_t::idle;
+			}
+
+			// or it never comes.
+			m_elapsed += frame.m_frame_time;
+			if( m_elapsed >= load_seconds ) {
+				fail( "The reset couldn't run: the course didn't load for both of you" );
+				return true;
+			}
+
+			return false;
+
+		case reset_phase_t::settling:
+			settle( frame );
+			return false;
+
+		case reset_phase_t::leaving:
+			m_elapsed += frame.m_frame_time;
+			if( !frame.m_at_menu && m_elapsed < leave_seconds )
+				return false;
+
+			m_phase = reset_phase_t::idle;
+			return true;
+		}
+
+		return false;
+	}
+
+	// the game's own commands, on this game's server: they reach every player in it.
+	void ProgressReset::run( ) {
+		reset_calls_t calls{ };
+		calls.m_command    = m_actions.m_command;
+		calls.m_set_global = m_actions.m_set_global;
+		calls.m_context    = m_actions.m_context;
+
+		const reset_result_t result = reset_progress( calls );
+		if( result == reset_result_t::refused ) {
+			fail( "The reset couldn't run: the game refused its command" );
+			return;
+		}
+
+		// sending the commands alone confirms neither player's progress.
+		m_dialogue_kept = result == reset_result_t::dialogue_kept;
+		m_phase         = reset_phase_t::settling;
+		m_wait.begin( );
+	}
+
+	// waits for the reset to arrive, then goes back to the menu.
+	void ProgressReset::settle( const reset_frame_t& frame ) {
+		reset_wait_calls_t calls{ };
+		calls.m_progress  = m_actions.m_progress;
+		calls.m_send      = m_actions.m_send;
+		calls.m_confirmed = m_actions.m_confirmed;
+		calls.m_context   = m_actions.m_context;
+
+		// a server that is gone has nothing left to wait for.
+		const coop_partner_t partner = frame.m_partner;
+		const bool           arrived = m_wait.frame( calls, partner, frame.m_frame_time );
+		if( frame.m_host_in_map && !arrived )
+			return;
+
+		// what is known of both players?
+		m_you = mark_of( m_wait.progress( ) );
+
+		if( partner == coop_partner_t::splitscreen )
+			m_partner = m_you;
+		else if( m_wait.confirmed( ) )
+			m_partner = reset_mark_t::reset;
+		else if( partner != coop_partner_t::none )
+			m_partner = reset_mark_t::unconfirmed;
+
+		// the menu, so the next session reads the reset progress.
+		m_phase   = reset_phase_t::leaving;
+		m_elapsed = 0.0f;
+
+		if( frame.m_host_in_map )
+			m_actions.m_leave_map( m_actions.m_context );
+	}
+
+	void ProgressReset::reset_by_host( coop_progress_t progress ) noexcept {
+		m_you     = mark_of( progress );
+		m_partner = reset_mark_t::reset;
+	}
+
+	void ProgressReset::clear( ) noexcept {
+		m_you     = reset_mark_t::none;
+		m_partner = reset_mark_t::none;
+	}
+
+	void ProgressReset::fail( const char* why ) noexcept {
+		m_phase   = reset_phase_t::idle;
+		m_failure = why;
+	}
+
+}

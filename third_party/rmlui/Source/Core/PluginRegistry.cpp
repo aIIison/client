@@ -10,6 +10,7 @@ struct PluginVectors {
 	Vector<Plugin*> document;
 	Vector<Plugin*> element;
 	Vector<Plugin*> data_model;
+	Vector<Plugin*> element_class;
 };
 
 static ControlledLifetimeResource<PluginVectors> plugin_vectors;
@@ -36,6 +37,8 @@ void PluginRegistry::RegisterPlugin(Plugin* plugin)
 		plugin_vectors->element.push_back(plugin);
 	if (event_classes & Plugin::EVT_DATA_MODEL)
 		plugin_vectors->data_model.push_back(plugin);
+	if (event_classes & Plugin::EVT_CLASS)
+		plugin_vectors->element_class.push_back(plugin);
 }
 
 void PluginRegistry::UnregisterPlugin(Plugin* plugin)
@@ -58,6 +61,8 @@ void PluginRegistry::UnregisterPlugin(Plugin* plugin)
 		erase_value(plugin_vectors->element, plugin);
 	if (event_classes & Plugin::EVT_DATA_MODEL)
 		erase_value(plugin_vectors->data_model, plugin);
+	if (event_classes & Plugin::EVT_CLASS)
+		erase_value(plugin_vectors->element_class, plugin);
 }
 
 void PluginRegistry::NotifyInitialise()
@@ -120,6 +125,12 @@ void PluginRegistry::NotifyElementDestroy(Element* element)
 {
 	for (Plugin* plugin : plugin_vectors->element)
 		plugin->OnElementDestroy(element);
+}
+
+void PluginRegistry::NotifyElementClass(Element* element, const String& class_name, bool set)
+{
+	for (Plugin* plugin : plugin_vectors->element_class)
+		plugin->OnElementClass(element, class_name, set);
 }
 
 void PluginRegistry::NotifyDataModelCreate(Context* context, const String& name)

@@ -1,0 +1,181 @@
+<rml>
+<head>
+	<title>Practise with a recorded partner</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/player_card.rml"/>
+	<link type="text/template" href="../../theme/profile_box.rml"/>
+	<link type="text/rcss" href="../../theme/player_card.rcss"/>
+	<link type="text/template" href="../../theme/run_badge.rml"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
+	<!--
+		Starts a full coop run with a recorded partner, bound to the
+		'partner' data model from features/partner_screen. course is the
+		selected tab, 0 for the Calibration Course; selected is the level
+		the run starts at, which rows share. download_state is
+		partner_screen::download_t: 0 looking, 1 to download, 2
+		downloading, 3 ready. why says what keeps Start off.
+	-->
+	<style>
+		.main .list {
+			flex-basis: 640dp;
+		}
+
+		/* a word among the courses' numbers. */
+		.chapter.word {
+			width: auto;
+			padding: 0dp 14dp;
+			white-space: nowrap;
+		}
+
+		.col-demos {
+			flex: 0 0 200dp;
+			text-align: right;
+			white-space: nowrap;
+		}
+
+		.table-row .col-demos {
+			font-size: 20dp;
+			color: #9AA4AB;
+			transition: color 0.12s quadratic-out;
+		}
+
+		.table-row .col-demos.ready {
+			color: #C3CACF;
+		}
+
+		.table-row .col-demos.trouble {
+			color: #FFA850;
+		}
+
+		.table-row.selected .col-demos,
+		.table-row.selected .col-demos.ready {
+			color: #0F1316B3;
+		}
+
+		.table-row.selected .col-demos.trouble {
+			color: #B4530A;
+		}
+
+		.table-row.missing {
+			cursor: arrow;
+			color: #9AA4AB;
+		}
+
+		/* the texts have the room, and scroll when they don't fit. */
+		.detail .detail-body {
+			margin-top: 12dp;
+		}
+
+		.detail-body > * {
+			flex-shrink: 0;
+		}
+
+		.part {
+			gap: 6dp;
+		}
+
+		.demos-line {
+			gap: 12dp;
+			min-height: 32dp;
+			font-size: 20dp;
+			color: #C3CACF;
+		}
+
+		.download-fill {
+			transition: width 0.2s quadratic-out;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="partner" data-event-keydown="key(ev.key_identifier)">
+	<div class="backdrop">
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-right"/></div>
+	</div>
+	<div class="row spread screen-header">
+		<div class="row" style="gap: 16dp;">
+			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
+			<span class="screen-title">Practise with a recorded partner</span>
+		</div>
+		<div class="screen-actions">
+			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
+			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
+		</div>
+	</div>
+
+	<div class="row grow main screen-body stage">
+		<div class="column list tilt-list">
+			<div class="chapters browser-tools">
+				<span class="eyebrow">Start at</span>
+				<div class="chapter word" data-class-selected="course == 0" data-event-click="pick_course(0)">Calibration</div>
+				<span class="eyebrow group-label">Course</span>
+				<div class="chapter" data-class-selected="course == 1" data-event-click="pick_course(1)">1</div>
+				<div class="chapter" data-class-selected="course == 2" data-event-click="pick_course(2)">2</div>
+				<div class="chapter" data-class-selected="course == 3" data-event-click="pick_course(3)">3</div>
+				<div class="chapter" data-class-selected="course == 4" data-event-click="pick_course(4)">4</div>
+				<div class="chapter" data-class-selected="course == 5" data-event-click="pick_course(5)">5</div>
+			</div>
+			<div class="table-head">
+				<span class="col-name">{{ subtitle }}</span><span class="col-demos">Demos</span>
+			</div>
+			<fit-table class="table grow" data-attr-page="course" data-attr-rows="rows.size">
+				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-class-missing="row.missing" data-event-click="pick(row.index)">
+					<span class="col-num">{{ row.number }}</span>
+					<span class="col-name">{{ row.name }}</span>
+					<span class="col-demos" data-class-ready="row.ready" data-class-trouble="row.missing">{{ row.demos }}</span>
+				</div>
+			</fit-table>
+		</div>
+
+		<!-- the picked level, the partner and its demos -->
+		<div class="detail tilt-panel">
+			<page-turn class="detail-name" data-attr-page="name">{{ name }}</page-turn>
+			<div class="detail-body">
+				<page-turn class="note" data-attr-page="name">{{ goes_on }}</page-turn>
+
+				<div class="run-compare">
+					<span class="run-label">You play<span class="kbd">Tab</span></span>
+					<div class="row">
+						<div class="segment" data-class-selected="!orange" data-event-click="robot(0)">Blue</div>
+						<div class="segment" data-class-selected="orange" data-event-click="robot(1)">Orange</div>
+					</div>
+				</div>
+
+				<div class="column part">
+					<span class="session-line">The partner</span>
+					<span class="note">It plays each level's best run from speedrun.com's board, and waits for what it needs from you.</span>
+					<page-turn class="column part" data-attr-page="name">
+						<div class="stat-line"><span>This level's run</span><span class="runners">{{ runners }}</span></div>
+						<div class="stat-line"><span>Its time here</span><span class="stat-line-value">{{ time }}</span></div>
+					</page-turn>
+				</div>
+
+				<div class="column part">
+					<span class="session-line">Its demos</span>
+					<div class="row spread demos-line">
+						<span>{{ download_text }}</span>
+						<div class="button small swap" data-class-hidden="download_state != 1" data-event-click="download()">{{ again ? 'Try again' : 'Download' }}<span class="kbd">D</span></div>
+						<div class="button small swap" data-class-hidden="download_state != 2" data-event-click="cancel()">Cancel<span class="kbd">D</span></div>
+					</div>
+					<span class="note swap" data-class-hidden="!again || download_state != 1">{{ trouble }}</span>
+					<div class="download swap" data-class-hidden="download_state != 2"><div class="download-bar"><div class="download-fill" data-style-width="bar + '%'"/></div></div>
+				</div>
+			</div>
+
+			<span class="note above-action swap" data-class-hidden="can_start || download_state == 0">{{ why }}</span>
+			<div class="button primary main-action" data-class-disabled="!can_start" data-event-click="start()"><img src="../../theme/icons/play.tga"/>Start</div>
+		</div>
+	</div>
+
+	<!-- the key hints -->
+	<div class="row spread footer screen-footer">
+		<div class="hints">
+			<span class="hint"><span class="kbd">↑↓</span>Level</span>
+			<span class="hint"><span class="kbd">←→</span>Course</span>
+			<span class="hint"><span class="kbd">Enter</span>Start</span>
+			<span class="hint"><span class="kbd">Esc</span>Back</span>
+		</div>
+	</div>
+</body>
+</rml>

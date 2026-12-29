@@ -1,7 +1,7 @@
 # Loading screen: who may present during a load
 
 Task #312. Format: [README](README.md). Background: [renderer.md](renderer.md) (the device and its
-Present hook), [frontend.md](frontend.md#the-load-hooks-engine_vgui_load_started_slot-21-engine_vgui_load_finished_slot-22-engine_vgui_update_progress_slot-26)
+Present hook), [frontend.md](frontend.md#the-load-hooks-ienginevguionlevelloadingstarted-onlevelloadingfinished-and-updateprogressbar)
 (the load hooks), [loads.md](loads.md) (where a load's time goes).
 
 ## Binaries
@@ -11,8 +11,7 @@ Present hook), [frontend.md](frontend.md#the-load-hooks-engine_vgui_load_started
 | Windows | `bin/shaderapivk.dll` | `90dfb4c5427074aa1f3c4c097aa5711d65323c601c28ede9f4cb25bd4400b868` | opened in REA (Ghidra 12.1.2) |
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | |
 
-Copies in `research/rea/bin/` were opened; the game folder was only read. Linux: not checked (no
-Linux binaries on the machine); see each section.
+Copies in `research/rea/bin/` were opened; the game folder was only read. Linux: see each section.
 
 No new signature or slot: the loading screen's presents use the Present the render hook already
 holds (`renderer.md`) and the progress slot the load hooks already swap (`frontend.md`).
@@ -23,7 +22,7 @@ holds (`renderer.md`) and the progress slot the load hooks already swap (`fronte
 
 Measured with `tests/game/loading_present.cfg` and `tests/game/loading_bench.cfg` on Windows
 (hidden 640x360 test copy, `p2sr_performance 0`). Each load logs one
-`[p2sr] loading: presents ...` line (`Client::log_load`, from `UiBackend::trace_presents` and
+`[p2sr] loading: presents ...` line (`LoadingPart::log_load`, from `UiBackend::trace_presents` and
 `LoadingScreen::timing`).
 
 | Load | Total | Engine presents | Presents apart (avg / max) | Engine progress calls | Longest gap between them |
@@ -42,6 +41,19 @@ Measured with `tests/game/loading_present.cfg` and `tests/game/loading_bench.cfg
   dialog's transition, during which the engine repaints in a loop (thousands of presents at
   0.5 ms). It is the transition that `load_screen_delays` shortens.
 
+### Which parts of a load run frames
+
+Seen on Windows with `tests/game/coop_hung_load_host.cfg` and `coop_hung_load_guest.cfg` (#2146):
+
+| Part | Frames |
+|---|---|
+| A guest's `connect` until the server answers (the bar stands at 10% to 11%; another try every 6 s, without an end) | yes, thousands a second |
+| A guest at a map change, until the host's new level answers | yes |
+| Loading the map itself | no: only the engine's progress calls, and single frames of up to 0.24 s between two stages |
+
+Keys, clicks and commands act in frames, so nothing can leave the last part. A host's and a single player load are that
+part from start to end. In the map change that went on, the guest stood still for 1.6 s at most.
+
 ### Why the stock loading screen showed on a restart
 
 The client's loading screen opened with its fade (#260) starting at opacity 0. The open is
@@ -58,7 +70,7 @@ present already covered.
 ## The device is not multithreaded
 
 - **Module:** `shaderapivk.dll` (Windows).
-- **Function:** device init (`0x10023260`, see `dxvk_device` in [renderer.md](renderer.md)) picks
+- **Function:** device init (`0x10023260`, see `d3d_device` in [renderer.md](renderer.md)) picks
   the behaviour flags and passes them to the create helper (`0x10023150`), which calls
   `IDirect3D9::CreateDevice` (slot 16) with them:
   `D3DCREATE_HARDWARE_VERTEXPROCESSING` (`0x40`), with `D3DCREATE_PUREDEVICE` (`0x10`) when the
@@ -71,14 +83,15 @@ present already covered.
   `UpdateTexture`, ...), is synchronised. Two threads calling into the game's device at the same
   time race inside DXVK.
 - **Signature:** n/a, no signature; the flags are read from the two functions above.
-- **How found:** from `dxvk_device` (renderer.md) to device init, decompiled; its `CreateDevice`
+- **How found:** from `d3d_device` (renderer.md) to device init, decompiled; its `CreateDevice`
   helper decompiled.
 - **Evidence:** REA `procedure_pseudo_code` of `0x10023260` `ev_0b6b52a40923` and of `0x10023150`
   `ev_96d26cb6ea6a`.
 - **Confidence:** `observed` (static) for the flags; `inferred` for DXVK's locking, from its
   public source, for both DXVK builds the game may run (the shipped one and p2boost's 3.0.2).
-- **Status:** `verified` (static, Windows). Linux: `unverified: needs shaderapivk.so's device
-  init` (`0x54f90`, renderer.md) read for the same flags.
+- **Status:** `verified` (static, Windows and Linux). `shaderapivk.so`'s device init (`0x54f90`,
+  `3c498c16…`) passes `0x42`, `0x52` or `0x22` to its create helper (`0x54e60`), the same three
+  sets as on Windows, and all three tries there pass them on unchanged: never `0x04` (read in IDA).
 
 ---
 
@@ -154,3 +167,29 @@ Rejected; each option below was weighed against the facts above.
    separate Linux path. The maintainer declined it
    ([#323](https://github.com/aIIison/client/issues/323), decisions log): the client keeps to the
    game's one device, so the game-thread presents above are the final design.
+
+## The still a load's screen fades in over (#1226)
+
+No signature: this is what the device and the load hooks showed in hidden runs
+(Windows, DXVK, 640x360 and 1920x1080), recorded frame by frame with `-p2sr_test`
+scripts and the per-load `frames <map>` line.
+
+- **The back buffer is not the last frame.** By the first UI draw after
+  `OnLevelLoadingStarted`, the engine has often drawn and presented its own frames
+  already: a first map load presented at +32 ms with the first progress call at
+  +48 ms, a save load presented at +3 ms with the first progress call at +168 ms.
+  DXVK also rotates its back buffers, so `StretchRect` from the back buffer gave a
+  black or stale frame for these loads.
+- **The front buffer is.** `IDirect3DSwapChain9::GetFrontBufferData` returns the image
+  last presented, which at the first UI draw after the load starts is the game's last
+  frame (or, for the cases above, the engine's first load frame, which is the same
+  picture before its own loading panel appears). Read back into a system-memory surface
+  and `UpdateSurface`d into a texture, it costs 2.5–3.5 ms once per load at 1080p and
+  640x360 alike, which the `loading:` detail line reports ("still ... read in").
+- **Alpha.** The front buffer's alpha is undefined; the still is drawn with blending
+  off, so the readback needs no fix-up.
+- **When it fails** (no swap chain, a lost device, a size change), the loading screen
+  opens opaque at once instead, as before: no gap frame either way.
+- **The pause menu at a load's start.** The game activates its UI as a load starts,
+  before the frame's state says loading; the pause takeover now answers that activation
+  itself without opening the client's menu, so neither menu shows under the fade.

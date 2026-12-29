@@ -1,0 +1,423 @@
+#include "run/restart.h"
+
+#include "callback.h"
+#include "find_or_add.h"
+#include "workshop_map.h"
+
+#include <cmath>
+
+// restarting the chamber or the fullgame run, by key or once the attempt is too far behind.
+namespace p2sr::restart {
+	bool behind_pace( std::int32_t ticks, std::int32_t pb_ticks, const timer::live_split_t* splits,
+	                  std::size_t split_count, std::int32_t margin_ticks ) noexcept {
+		if( pb_ticks == no_time || pb_ticks < 0 )
+			return false;
+
+		// the attempt already took longer than the PB.
+		if( ticks > pb_ticks + margin_ticks )
+			return true;
+
+		// or one of its splits came too late.
+		for( std::size_t index = 0; splits && index < split_count; ++index ) {
+			const std::int32_t delta = splits[ index ].m_pb_delta;
+			if( delta != no_time && delta > margin_ticks )
+				return true;
+		}
+
+		return false;
+	}
+
+	std::int32_t margin_ticks( float seconds, float interval_per_tick ) noexcept {
+		const bool has_margin   = std::isfinite( seconds ) && seconds > 0.0f;
+		const bool has_interval = std::isfinite( interval_per_tick ) && interval_per_tick > 0.0f;
+		if( !has_margin || !has_interval )
+			return 0;
+
+		return static_cast< std::int32_t >( std::lround( seconds / interval_per_tick ) );
+	}
+
+	const char* level_command( const game_state_t& state ) noexcept {
+		return state.m_coop_role == coop_role_t::host ? "mp_restart_level" : "restart_level";
+	}
+
+	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category,
+	                         const fullgame::start_choice_t* choice, bool practice ) noexcept {
+		const bool guest = state.m_coop_role == coop_role_t::guest;
+
+		// in practice the level restarts as a chamber does, whatever the map, and so does a workshop map.
+		// the same commands restart a level out of challenge mode (docs/re/restart.md).
+		const bool in_workshop = workshop_map( state.m_map );
+		const bool level       = state.m_map[ 0 ] && ( state.m_challenge_mode || practice || in_workshop );
+		if( level || !category || !choice ) {
+			if( !level )
+				return { reset_kind_t::unavailable, nullptr,
+				         "[p2sr] restart: only in challenge mode, a workshop map, or any map in practice" };
+
+			// the host's restart restarts both players, as the stock one does.
+			// the host's server takes the same command from its guest, as from
+			// the stock pause menu's Restart (docs/re/restart.md).
+			if( guest )
+				return { reset_kind_t::host_level, "mp_restart_level", nullptr };
+
+			return { reset_kind_t::chamber, level_command( state ), nullptr };
+		}
+
+		// a run is reset by the host's client for both.
+		if( guest )
+			return { reset_kind_t::host_run, nullptr, nullptr };
+
+		// an online host whose category isn't a coop one restarts the level for both, as the game's own Restart
+		// does: any other run would end the session.
+		const bool online_host = state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
+		if( online_host && category->m_session != fullgame::session_t::coop )
+			return { reset_kind_t::chamber, level_command( state ), nullptr };
+
+		// the category starts again from its run save or its first map.
+		const fullgame::start_plan_t plan = fullgame::start_plan( *category, *choice );
+		if( plan.m_save )
+			return { reset_kind_t::load_save, plan.m_save, nullptr };
+
+		if( plan.m_session == fullgame::session_t::coop ) {
+			if( state.m_coop_role != coop_role_t::host )
+				return { reset_kind_t::unavailable, nullptr,
+				         "[p2sr] restart: a coop run restarts as the host, with your partner in the map" };
+
+			return { reset_kind_t::coop_map, plan.m_map, nullptr };
+		}
+
+		return { reset_kind_t::start_map, plan.m_map, nullptr };
+	}
+
+	bool resets_run( reset_kind_t kind ) noexcept {
+		switch( kind ) {
+		case reset_kind_t::load_save:
+		case reset_kind_t::start_map:
+		case reset_kind_t::coop_map:
+		case reset_kind_t::host_run:
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	Restart::~Restart( ) {
+		remove( );
+	}
+
+	bool Restart::install( const restart_sources_t& sources ) {
+		const bool parts    = sources.m_events && sources.m_config && sources.m_timer;
+		const bool complete = parts && sources.m_state && sources.m_run;
+		if( m_installed || !complete )
+			return false;
+
+		m_sources = sources;
+
+		// how far behind the PB auto-restart waits.
+		setting_info_t margin{ };
+		margin.m_name        = margin_setting;
+		margin.m_owner       = "client";
+		margin.m_section     = "Challenge mode";
+		margin.m_label       = "Seconds behind your PB";
+		margin.m_description = "The chamber restarts once you are this far behind.";
+		margin.m_type        = setting_type_t::decimal;
+		margin.m_default     = default_margin_seconds;
+		margin.m_minimum     = 0.0;
+		margin.m_maximum     = 60.0;
+		m_margin_setting     = find_or_add( *sources.m_config, margin );
+
+		// all of the listeners, or none.
+		Events&    events = *sources.m_events;
+		const bool added  = m_margin_setting != invalid_setting &&
+		                   events.add_listener< cm_timer_start_event_t >( member_callback< &Restart::on_start >,
+		                                                                  this ) &&
+		                   events.add_listener< frame_event_t >( member_callback< &Restart::on_frame >, this ) &&
+		                   events.add_listener< level_end_event_t >( member_callback< &Restart::on_level_end >, this );
+		m_installed = true;
+
+		if( !added )
+			remove( );
+
+		return added;
+	}
+
+	void Restart::remove( ) {
+		if( !m_installed )
+			return;
+
+		m_sources.m_events->remove_listeners( this );
+		m_installed = false;
+		m_armed     = false;
+		m_waiting   = false;
+		m_reset_map = nullptr;
+	}
+
+	void Restart::say_once( const char* why ) {
+		if( m_said == why )
+			return;
+
+		m_said = why;
+
+		if( m_sources.m_print )
+			m_sources.m_print( m_sources.m_print_context, why );
+	}
+
+	reset_plan_t Restart::plan( ) const noexcept {
+		if( !m_installed )
+			return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: not available" };
+
+		const fullgame::Timer* fullgame = m_sources.m_fullgame;
+		const bool             practice = m_sources.m_mode && m_sources.m_mode( m_sources.m_mode_context ) == run_mode_t::practice;
+
+		return plan_reset( *m_sources.m_state, fullgame ? &fullgame->category( ) : nullptr,
+		                   fullgame ? &fullgame->start_choice( ) : nullptr, practice );
+	}
+
+	bool Restart::request_quick( ) {
+		return ( plan( ).m_kind == reset_kind_t::chamber && restart_quickly( ) ) || request( );
+	}
+
+	bool Restart::request( ) {
+		const reset_plan_t plan = this->plan( );
+		switch( plan.m_kind ) {
+		case reset_kind_t::chamber:
+			return restart_chamber( plan.m_target );
+		case reset_kind_t::unavailable:
+			say_once( plan.m_why );
+			return false;
+		case reset_kind_t::host_level:
+		case reset_kind_t::host_run:
+			return ask_host( plan );
+		default:
+			return reset_run( plan );
+		}
+	}
+
+	bool Restart::request_reload( ) {
+		if( !resets_run( plan( ).m_kind ) )
+			return request( );
+
+		tell( "Reload level works in challenge mode, workshop maps and Practice. Restart starts your run again." );
+		return false;
+	}
+
+	// -- a coop guest's restart --
+
+	// a guest's restart is the host's: a level through the host's
+	// server, a run through the host's client. either shows within about a
+	// second, or the guest is told.
+	bool Restart::ask_host( const reset_plan_t& plan ) {
+		m_said = nullptr;
+
+		if( plan.m_kind == reset_kind_t::host_level ) {
+			if( !m_sources.m_run( m_sources.m_run_context, plan.m_target ) )
+				return false;
+		}
+		else if( !m_sources.m_ask_host || !m_sources.m_ask_host( m_sources.m_ask_context ) ) {
+			// a stock host has no way to hear it (docs/re/restart.md).
+			say_once( "[p2sr] restart: only the host can reset a coop run here: their game doesn't run P2SR Client" );
+			tell( "Only the host can restart this run: their game doesn't run P2SR Client" );
+
+			return false;
+		}
+
+		// now it has to show.
+		m_waiting   = true;
+		m_wait_kind = plan.m_kind;
+		m_waited    = 0.0f;
+
+		return true;
+	}
+
+	void Restart::tell( const char* text ) {
+		if( m_sources.m_toast )
+			m_sources.m_toast( m_sources.m_toast_context, text );
+	}
+
+	void Restart::host_answered( coop::restart_answer_t answer ) {
+		if( !m_waiting || m_wait_kind != reset_kind_t::host_run )
+			return;
+
+		m_waiting = false;
+
+		if( answer == coop::restart_answer_t::busy )
+			tell( "The host is in a menu or loading, so the run didn't restart" );
+		else if( answer == coop::restart_answer_t::refused )
+			tell( "The host's game can't restart the run here" );
+	}
+
+	void Restart::wait( float frame_time ) {
+		if( std::isfinite( frame_time ) && frame_time > 0.0f )
+			m_waited += frame_time;
+
+		if( m_waited < host_answer_seconds )
+			return;
+
+		// long enough: it didn't.
+		m_waiting = false;
+		tell( m_wait_kind == reset_kind_t::host_run ? "The host didn't answer, so the run didn't restart"
+		                                            : "The host's game didn't restart the level" );
+	}
+
+	// the level ends: a guest's restart showed, and a coop reset's course
+	// no longer starts from this level.
+	void Restart::on_level_end( const level_end_event_t& ) {
+		m_waiting   = false;
+		m_reset_map = nullptr;
+	}
+
+	// -- the chamber and the run --
+
+	bool Restart::restart_quickly( ) {
+		if( !m_sources.m_instant || !m_sources.m_instant( m_sources.m_instant_context ) )
+			return false;
+
+		m_said  = nullptr;
+		m_armed = false;
+
+		return true;
+	}
+
+	bool Restart::restart_chamber( const char* command ) {
+		m_said  = nullptr;
+		m_armed = false;
+
+		return m_sources.m_run( m_sources.m_run_context, command );
+	}
+
+	// the run ends as a reset first (its demos are filed as one), then
+	// the category starts again; its start rule begins the next run.
+	bool Restart::reset_run( const reset_plan_t& plan ) {
+		// the key again while the reset is on its way: the course starts anyway.
+		if( plan.m_kind == reset_kind_t::coop_map && resetting( ) )
+			return true;
+
+		const reset_actions_t& actions = m_sources.m_reset;
+		m_said                         = nullptr;
+		m_sources.m_fullgame->reset_run( );
+
+		// a run save loads.
+		if( plan.m_kind == reset_kind_t::load_save ) {
+			if( actions.m_load && actions.m_load( actions.m_context, plan.m_target ) )
+				return true;
+
+			say_once( "[p2sr] restart: the run save isn't in the client's folder" );
+			return false;
+		}
+
+		return plan.m_kind == reset_kind_t::coop_map ? reset_coop( plan.m_target ) : start_run( plan.m_target );
+	}
+
+	bool Restart::start_run( const char* map ) {
+		const reset_actions_t& actions = m_sources.m_reset;
+		if( actions.m_start && actions.m_start( actions.m_context, map ) )
+			return true;
+
+		say_once( "[p2sr] restart: the run's first map couldn't start" );
+		return false;
+	}
+
+	// the host's server resets both players and its dialogue flags, as the coop lobby does; the course starts
+	// once that arrived, as the level change would drop it. no new session: its copy of the calibration
+	// progress only picks the map of a menu start, and this start names its own (docs/re/coop.md).
+	bool Restart::reset_coop( const char* map ) {
+		const coop_lobby::reset_result_t result = coop_lobby::reset_progress( m_sources.m_reset.m_coop );
+		if( result == coop_lobby::reset_result_t::refused ) {
+			say_once( "[p2sr] restart: the game refused the progress reset" );
+			return false;
+		}
+
+		if( result == coop_lobby::reset_result_t::dialogue_kept )
+			say_once( "[p2sr] restart: GLaDOS's dialogue flags couldn't be cleared (p2sr_status says why)" );
+
+		m_reset_map = map;
+		m_reset_wait.begin( );
+
+		return true;
+	}
+
+	void Restart::wait_for_reset( float frame_time ) {
+		const reset_actions_t& actions = m_sources.m_reset;
+
+		const coop_partner_t partner = actions.m_partner ? actions.m_partner( actions.m_context )
+		                                                 : coop_partner_t::none;
+		if( !m_reset_wait.frame( actions.m_coop_wait, partner, frame_time ) )
+			return;
+
+		// end a run that began on a level still loading when the key was pressed.
+		const char* map = m_reset_map;
+		m_reset_map     = nullptr;
+		m_sources.m_fullgame->reset_run( );
+
+		if( m_reset_wait.progress( ) == coop_lobby::coop_progress_t::kept ) {
+			tell( "Run didn't restart. Progress still shows completed maps. Reset progress and try again" );
+			return;
+		}
+
+		if( m_reset_wait.progress( ) == coop_lobby::coop_progress_t::unknown )
+			tell( "Couldn't confirm your progress reset. Check it before submitting a run" );
+		else if( partner != coop_partner_t::none && partner != coop_partner_t::splitscreen && !m_reset_wait.confirmed( ) )
+			tell( "Couldn't confirm your partner's reset. Ask them to check their progress" );
+
+		start_run( map );
+	}
+
+	// -- auto-restart --
+
+	// an attempt starts: the comparison is read once, here.
+	void Restart::on_start( const cm_timer_start_event_t& ) {
+		arm( );
+	}
+
+	void Restart::arm( ) {
+		// the timer's listener ran first and loaded the PB.
+		const timer::Timer& timer = *m_sources.m_timer;
+		m_seen_splits             = 0;
+		m_armed                   = false;
+
+		if( timer.state( ) != timer::timer_state_t::running || timer.pb_ticks( ) == no_time )
+			return;
+
+		if( m_sources.m_taken_over && m_sources.m_taken_over( m_sources.m_taken_over_context ) )
+			return;
+
+		m_margin   = margin_ticks( m_sources.m_config->decimal( m_margin_setting ), timer.interval_per_tick( ) );
+		m_deadline = timer.pb_ticks( ) + m_margin;
+		m_armed    = true;
+	}
+
+	// off and not waiting for anything: three branches. on: one comparison a
+	// frame, plus the new split when one came.
+	void Restart::on_frame( const frame_event_t& event ) {
+		if( m_waiting )
+			wait( event.m_frame_time );
+
+		if( m_reset_map )
+			wait_for_reset( event.m_frame_time );
+
+		if( !m_auto.load( std::memory_order_relaxed ) || !m_armed )
+			return;
+
+		const timer::Timer& timer = *m_sources.m_timer;
+		if( timer.state( ) != timer::timer_state_t::running ) {
+			m_armed = false;
+			return;
+		}
+
+		// past the PB's time, or at a new split too late?
+		bool behind = timer.ticks( ) > m_deadline;
+		if( !behind && timer.split_count( ) != m_seen_splits ) {
+			behind        = behind_pace( timer.ticks( ), timer.pb_ticks( ), timer.splits( ), timer.split_count( ), m_margin );
+			m_seen_splits = timer.split_count( );
+		}
+
+		if( !behind )
+			return;
+
+		// at most once per attempt; the next start arms it again. only ever
+		// the chamber, never a fullgame reset.
+		m_armed                 = false;
+		const reset_plan_t plan = plan_reset( *m_sources.m_state, nullptr, nullptr );
+		if( plan.m_kind == reset_kind_t::chamber && ( restart_quickly( ) || restart_chamber( plan.m_target ) ) )
+			++m_auto_restarts;
+	}
+}

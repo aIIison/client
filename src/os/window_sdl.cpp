@@ -1,6 +1,7 @@
 #include "window.h"
 
 #include "address.h"
+#include "keyboard_layout_sdl.h"
 
 #include <cstring>
 
@@ -28,14 +29,33 @@ namespace p2sr::os {
 
 		std::uint32_t modifiers_from_sdl( std::uint16_t modifiers ) noexcept {
 			std::uint32_t result{ };
+
 			if( modifiers & 0x0003 )
 				result |= modifier_shift;
+
 			if( modifiers & 0x00C0 )
 				result |= modifier_control;
+
 			if( modifiers & 0x0300 )
 				result |= modifier_alt;
 
 			return result;
+		}
+
+		bool kind_used( std::uint32_t type ) noexcept {
+			switch( type ) {
+			case sdl_window_event:
+			case sdl_key_down:
+			case sdl_key_up:
+			case sdl_text_input:
+			case sdl_mouse_motion:
+			case sdl_mouse_button_down:
+			case sdl_mouse_button_up:
+			case sdl_mouse_wheel:
+				return true;
+			default:
+				return false;
+			}
 		}
 
 		input_event_t blank( input_kind_t kind ) noexcept {
@@ -44,15 +64,77 @@ namespace p2sr::os {
 
 			return event;
 		}
+
+		// the keys that type a sign, the number pad's and the locks.
+		key_t sign_from_sdl( std::int32_t keycode ) noexcept {
+			switch( keycode ) {
+			case '-':
+				return key_t::minus;
+			case '=':
+				return key_t::equals;
+			case '[':
+				return key_t::left_bracket;
+			case ']':
+				return key_t::right_bracket;
+			case '\\':
+				return key_t::backslash;
+			case ';':
+				return key_t::semicolon;
+			case '\'':
+				return key_t::apostrophe;
+			case ',':
+				return key_t::comma;
+			case '.':
+				return key_t::period;
+			case '/':
+				return key_t::slash;
+			case sdl_scancode_key( 57 ):
+				return key_t::caps_lock;
+			case sdl_scancode_key( 71 ):
+				return key_t::scroll_lock;
+			case sdl_scancode_key( 72 ):
+				return key_t::pause;
+			case sdl_scancode_key( 83 ):
+				return key_t::num_lock;
+			case sdl_scancode_key( 84 ):
+				return key_t::numpad_divide;
+			case sdl_scancode_key( 85 ):
+				return key_t::numpad_multiply;
+			case sdl_scancode_key( 86 ):
+				return key_t::numpad_subtract;
+			case sdl_scancode_key( 87 ):
+				return key_t::numpad_add;
+			case sdl_scancode_key( 88 ):
+				return key_t::numpad_enter;
+			case sdl_scancode_key( 98 ):
+				return key_t::numpad_0;
+			case sdl_scancode_key( 99 ):
+				return key_t::numpad_decimal;
+			case sdl_scancode_key( 101 ):
+				return key_t::menu;
+			case sdl_scancode_key( 227 ):
+				return key_t::left_windows;
+			case sdl_scancode_key( 231 ):
+				return key_t::right_windows;
+			default:
+				return key_t::unknown;
+			}
+		}
 	}
 
 	key_t key_from_sdl( std::int32_t keycode ) noexcept {
 		if( keycode >= 'a' && keycode <= 'z' )
 			return static_cast< key_t >( static_cast< int >( key_t::a ) + ( keycode - 'a' ) );
+
 		if( keycode >= '0' && keycode <= '9' )
 			return static_cast< key_t >( static_cast< int >( key_t::digit_0 ) + ( keycode - '0' ) );
+
 		if( keycode >= sdl_scancode_key( 58 ) && keycode <= sdl_scancode_key( 69 ) )
 			return static_cast< key_t >( static_cast< int >( key_t::f1 ) + ( keycode - sdl_scancode_key( 58 ) ) );
+
+		// the number pad's 1 to 9.
+		if( keycode >= sdl_scancode_key( 89 ) && keycode <= sdl_scancode_key( 97 ) )
+			return static_cast< key_t >( static_cast< int >( key_t::numpad_1 ) + ( keycode - sdl_scancode_key( 89 ) ) );
 
 		switch( keycode ) {
 		case 8:
@@ -88,28 +170,80 @@ namespace p2sr::os {
 		case sdl_scancode_key( 82 ):
 			return key_t::up;
 		case sdl_scancode_key( 224 ):
-		case sdl_scancode_key( 228 ):
 			return key_t::control;
 		case sdl_scancode_key( 225 ):
-		case sdl_scancode_key( 229 ):
 			return key_t::shift;
 		case sdl_scancode_key( 226 ):
-		case sdl_scancode_key( 230 ):
 			return key_t::alt;
+		case sdl_scancode_key( 228 ):
+			return key_t::right_control;
+		case sdl_scancode_key( 229 ):
+			return key_t::right_shift;
+		case sdl_scancode_key( 230 ):
+			return key_t::right_alt;
 		default:
-			return key_t::unknown;
+			return sign_from_sdl( keycode );
 		}
 	}
 
-	int decode_sdl_event( const void* event, std::uint32_t window_id, input_event_t* events, int capacity ) noexcept {
+	namespace {
+		// how many bytes a UTF-8 character has, by its first one; 0 for a byte that
+		// can't start one.
+		std::size_t character_length( std::uint8_t lead ) noexcept {
+			if( lead < 0x80 )
+				return 1;
+
+			if( ( lead >> 5 ) == 0x6 )
+				return 2;
+
+			if( ( lead >> 4 ) == 0xE )
+				return 3;
+
+			return ( lead >> 3 ) == 0x1E ? 4 : 0;
+		}
+
+		// an SDL text event's UTF-8 as one event per character, up to the first bad one.
+		int decode_text( const std::uint8_t* text, input_event_t* events, int capacity ) noexcept {
+			int count = 0;
+			for( std::size_t index = 0; index < 32 && text[ index ] && count < capacity; ) {
+				const std::uint8_t lead   = text[ index ];
+				const std::size_t  length = character_length( lead );
+				if( length == 0 || index + length > 32 )
+					break;
+
+				// the first byte's bits, then six of each one after it.
+				std::uint32_t code_point = length == 1 ? lead : lead & ( 0x7F >> length );
+				bool          valid      = true;
+
+				for( std::size_t next = 1; next < length; ++next ) {
+					const std::uint8_t part = text[ index + next ];
+					valid                   = valid && ( part & 0xC0 ) == 0x80;
+					code_point              = ( code_point << 6 ) | ( part & 0x3F );
+				}
+
+				if( !valid )
+					break;
+
+				input_event_t character = blank( input_kind_t::text );
+				character.m_character   = code_point;
+				events[ count++ ]       = character;
+				index += length;
+			}
+
+			return count;
+		}
+	}
+
+	int decode_sdl_event( const void* event, std::uint32_t window_id, const sdl_layout_t& layout, input_event_t* events,
+	                      int capacity ) noexcept {
 		if( !event || !events || capacity <= 0 )
 			return 0;
 
-		const auto*         bytes = static_cast< const std::uint8_t* >( event );
-		const Address       fields{ event };
+		const auto*   bytes = static_cast< const std::uint8_t* >( event );
+		const Address fields{ event };
+
 		const std::uint32_t type = fields.at< std::uint32_t >( 0 );
-		if( type != sdl_window_event && type != sdl_key_down && type != sdl_key_up && type != sdl_text_input && type != sdl_mouse_motion &&
-		    type != sdl_mouse_button_down && type != sdl_mouse_button_up && type != sdl_mouse_wheel )
+		if( !kind_used( type ) )
 			return 0;
 
 		// every kind used here keeps its window id at offset 8.
@@ -120,49 +254,24 @@ namespace p2sr::os {
 		case sdl_window_event:
 			if( bytes[ 12 ] != sdl_window_focus_lost )
 				return 0;
+
 			events[ 0 ] = blank( input_kind_t::focus_lost );
 			return 1;
 
 		case sdl_key_down:
 		case sdl_key_up: {
-			// state at 12, repeat at 13, keysym.sym at 20, keysym.mod at 24.
+			// state at 12, repeat at 13, keysym.scancode at 16, keysym.sym at 20, keysym.mod at 24.
 			input_event_t key = blank( type == sdl_key_down ? input_kind_t::key_down : input_kind_t::key_up );
-			key.m_key         = key_from_sdl( fields.at< std::int32_t >( 20 ) );
+			key.m_key         = key_from_press( layout, fields.at< std::int32_t >( 16 ), fields.at< std::int32_t >( 20 ) );
 			key.m_modifiers   = modifiers_from_sdl( fields.at< std::uint16_t >( 24 ) );
 			events[ 0 ]       = key;
+
 			return 1;
 		}
 
-		case sdl_text_input: {
+		case sdl_text_input:
 			// 32 bytes of NUL-terminated UTF-8 at 12.
-			const std::uint8_t* text  = bytes + 12;
-			int                 count = 0;
-			for( std::size_t index = 0; index < 32 && text[ index ] && count < capacity; ) {
-				const std::uint8_t lead   = text[ index ];
-				const std::size_t  length = lead < 0x80 ? 1 : ( lead >> 5 ) == 0x6 ? 2
-				                                          : ( lead >> 4 ) == 0xE   ? 3
-				                                          : ( lead >> 3 ) == 0x1E  ? 4
-				                                                                   : 0;
-				if( length == 0 || index + length > 32 )
-					break;
-
-				std::uint32_t code_point = length == 1 ? lead : lead & ( 0x7F >> length );
-				bool          valid      = true;
-				for( std::size_t next = 1; next < length; ++next ) {
-					const std::uint8_t part = text[ index + next ];
-					valid                   = valid && ( part & 0xC0 ) == 0x80;
-					code_point              = ( code_point << 6 ) | ( part & 0x3F );
-				}
-				if( !valid )
-					break;
-
-				input_event_t character = blank( input_kind_t::text );
-				character.m_character   = code_point;
-				events[ count++ ]       = character;
-				index += length;
-			}
-			return count;
-		}
+			return decode_text( bytes + 12, events, capacity );
 
 		case sdl_mouse_motion: {
 			// x at 20, y at 24.
@@ -170,6 +279,7 @@ namespace p2sr::os {
 			motion.m_x           = fields.at< std::int32_t >( 20 );
 			motion.m_y           = fields.at< std::int32_t >( 24 );
 			events[ 0 ]          = motion;
+
 			return 1;
 		}
 
@@ -182,11 +292,13 @@ namespace p2sr::os {
 				return 0;
 
 			constexpr std::int32_t buttons[]{ 0, 2, 1, 3, 4 };
-			input_event_t          click = blank( type == sdl_mouse_button_down ? input_kind_t::mouse_down : input_kind_t::mouse_up );
+			input_event_t          click = blank( type == sdl_mouse_button_down ? input_kind_t::mouse_down
+			                                                                    : input_kind_t::mouse_up );
 			click.m_button               = buttons[ button - 1 ];
 			click.m_x                    = fields.at< std::int32_t >( 20 );
 			click.m_y                    = fields.at< std::int32_t >( 24 );
 			events[ 0 ]                  = click;
+
 			return 1;
 		}
 
@@ -196,9 +308,11 @@ namespace p2sr::os {
 			if( notches == 0 )
 				return 0;
 
-			input_event_t wheel = blank( input_kind_t::mouse_wheel );
-			wheel.m_wheel       = static_cast< float >( fields.at< std::uint32_t >( 24 ) == sdl_wheel_flipped ? -notches : notches );
-			events[ 0 ]         = wheel;
+			const bool    flipped = fields.at< std::uint32_t >( 24 ) == sdl_wheel_flipped;
+			input_event_t wheel   = blank( input_kind_t::mouse_wheel );
+			wheel.m_wheel         = static_cast< float >( flipped ? -notches : notches );
+			events[ 0 ]           = wheel;
+
 			return 1;
 		}
 

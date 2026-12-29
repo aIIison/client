@@ -1,9 +1,8 @@
 #pragma once
 
-// the bridge's own thread: it owns every socket, connects to LiveSplit (or
-// waits for LiveSplit One), reconnects quietly and turns the run's events
-// into commands. The game thread only queues small fixed records and stores
-// the live time; it never waits on the network, a lock or the thread.
+// the bridge's own thread: it owns every socket, connects to LiveSplit (or waits for LiveSplit One), reconnects
+// quietly and turns the run's events into commands. The game thread only queues small fixed records and stores the
+// live time; it never waits on the network, a lock or the thread.
 
 #include <stdint.h>
 

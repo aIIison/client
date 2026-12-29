@@ -1,0 +1,192 @@
+#include "angle_decay.h"
+
+#include "client/entities.h"
+#include "console.h"
+#include "os.h"
+#include "x86.h"
+
+#include <cstring>
+#include <vector>
+
+namespace p2sr {
+
+	AngleDecay* AngleDecay::m_instance{ };
+
+	float precise_acos( float cosine ) noexcept {
+		return std::acos( cosine );
+	}
+
+	AngleDecay::~AngleDecay( ) {
+		remove( );
+	}
+
+	bool AngleDecay::install( sdk::IClientEntityList* entities ) {
+		remove( );
+
+		if( m_instance )
+			return false;
+
+		// ApplyMouse, and in it the two calls that find the player's up vector.
+		const auto apply_mouse  = &sdk::C_Paint_Input::ApplyMouse;
+		const auto local_player = &sdk::C_BasePlayer::GetLocalPlayer;
+		const auto local_data   = &sdk::C_Portal_Player::GetPortalPlayerLocalData;
+		if( !apply_mouse || !local_player || !local_data )
+			return false;
+
+		// the arc cosine's call, which only the Windows game has.
+		if( sdk::C_Paint_Input::apply_mouse_acos.ported( ) ) {
+			const marked_code_t call = sdk::C_Paint_Input::apply_mouse_acos.find( ).mark( 1 );
+			if( !call.lead( ) || !build_thunk( ) )
+				return false;
+
+			m_acos_call = call.m_start.as< std::uint8_t* >( );
+			std::memcpy( m_acos_original, m_acos_call, sizeof( m_acos_original ) );
+		}
+
+		// everything was found, so it counts as installed from here on. only the test needs the input object, so the
+		// rows work without it.
+		m_function = apply_mouse;
+		m_entities = entities;
+		m_input    = &sdk::input;
+		m_instance = this;
+
+		return true;
+	}
+
+	bool AngleDecay::build_thunk( ) {
+		// the game passes the argument in st0 and wants the result there, and precise_acos is a cdecl function. its
+		// float comes back in st0 already, so the code is: sub esp, 4; fstp dword [esp]; call precise_acos; add esp,
+		// 4; ret. nothing in ApplyMouse keeps a caller-saved register across the call (docs/re/angle_decay.md).
+		const std::size_t size  = os::page_size( );
+		auto* const       thunk = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write ) );
+		if( !thunk )
+			return false;
+
+		// put the code together: up to the call, the call, and the rest.
+		std::vector< std::uint8_t > code{ x86::arithmetic_rm_imm8, x86::sub_esp, 4,
+		                                  x86::float_group, x86::fstp_sib, x86::at_esp };
+		const auto                  call = x86::relative_call( Address{ thunk + code.size( ) },
+		                                                       Address{ reinterpret_cast< void* >( &precise_acos ) } );
+		code.insert( code.end( ), call.begin( ), call.end( ) );
+		code.insert( code.end( ), { x86::arithmetic_rm_imm8, x86::add_esp, 4, x86::ret } );
+		std::memcpy( thunk, code.data( ), code.size( ) );
+
+		// from here on the page is only run, never written.
+		os::protection_t ignored{ };
+		if( call.empty( ) || !os::protect( thunk, size, os::protection_t::read_execute, &ignored ) ) {
+			os::free_pages( thunk, size );
+			return false;
+		}
+
+		os::flush_instruction_cache( thunk, size );
+
+		m_thunk      = thunk;
+		m_thunk_size = size;
+
+		return true;
+	}
+
+	void AngleDecay::remove( ) {
+		set_small_enabled( false );
+
+		// the page has to stay while another tool's later patch keeps ours in place.
+		if( m_acos_patch.remove( ) ) {
+			if( m_thunk )
+				os::free_pages( m_thunk, m_thunk_size );
+
+			m_thunk      = nullptr;
+			m_thunk_size = 0;
+		}
+
+		// nothing here counts as found any more.
+		m_function  = { };
+		m_acos_call = nullptr;
+		m_input     = nullptr;
+
+		if( m_instance == this )
+			m_instance = nullptr;
+	}
+
+	void AngleDecay::set_minor_enabled( bool enabled ) {
+		if( !minor_available( ) )
+			return;
+
+		// off: the game's own call again. the game test reads these lines.
+		if( !enabled ) {
+			if( m_acos_patch.installed( ) && m_acos_patch.remove( ) )
+				console_detail( "[p2sr] no_minor_angle_decay: the view's arc cosine is the game's again\n" );
+
+			return;
+		}
+
+		if( m_acos_patch.installed( ) || !m_thunk )
+			return;
+
+		// on: the call goes to our code.
+		const std::vector< std::uint8_t > original( std::begin( m_acos_original ), std::end( m_acos_original ) );
+		if( m_acos_patch.install( m_acos_call, original, m_thunk ) )
+			console_detail( "[p2sr] no_minor_angle_decay: the view's arc cosine is computed in float\n" );
+	}
+
+	void AngleDecay::set_small_enabled( bool enabled ) {
+		// off: ApplyMouse runs without us again.
+		if( !enabled ) {
+			if( m_ApplyMouse.installed( ) && m_ApplyMouse.remove( ) )
+				console_detail( "[p2sr] no_small_angle_decay: off\n" );
+
+			return;
+		}
+
+		if( !installed( ) || m_ApplyMouse.installed( ) )
+			return;
+
+		// on: ApplyMouse goes through us.
+		if( m_ApplyMouse.install< &ApplyMouse >( m_function ) )
+			console_detail( "[p2sr] no_small_angle_decay: an axis the mouse didn't move keeps its angle\n" );
+	}
+
+	bool AngleDecay::upright( int slot ) const noexcept {
+		sdk::C_BaseEntity* const player = m_entities && slot >= 0 ? m_entities->GetClientEntity( slot + 1 ) : nullptr;
+		if( !player )
+			return false;
+
+		const auto* const local_data =
+		    sdk::C_Portal_Player::GetPortalPlayerLocalData( static_cast< sdk::C_Portal_Player* >( player ) );
+		return local_data && local_data->m_Up.m_z == 1.0f;
+	}
+
+	bool AngleDecay::hold_still( int passes, float mouse_y, float ( &angles )[ 3 ] ) const {
+		// ApplyMouse does nothing without a local player.
+		sdk::CInput* const input = installed( ) && m_input ? *m_input : nullptr;
+		if( !input || !sdk::C_BasePlayer::GetLocalPlayer( -1 ) )
+			return false;
+
+		// ApplyMouse writes the mouse into a user command. the game's is smaller than this.
+		alignas( 16 ) std::uint8_t command[ 0x100 ]{ };
+
+		for( int pass = 0; pass < passes; ++pass )
+			input->ApplyMouse( 0, angles, command, 0.0f, mouse_y );
+
+		return true;
+	}
+
+	void AngleDecay::ApplyMouse( sdk::C_Paint_Input* input, int slot, float* angles, void* command, float mouse_x,
+	                             float mouse_y ) {
+		// nothing to put back: only the game's own.
+		AngleDecay* const self = m_instance;
+		if( !self || !angles ) {
+			m_ApplyMouse.original( input, slot, angles, command, mouse_x, mouse_y );
+			return;
+		}
+
+		// let the game turn the view, then put back what the mouse didn't ask for.
+		const float before[ 3 ]{ angles[ 0 ], angles[ 1 ], angles[ 2 ] };
+		m_ApplyMouse.original( input, slot, angles, command, mouse_x, mouse_y );
+
+		float after[ 3 ]{ angles[ 0 ], angles[ 1 ], angles[ 2 ] };
+		hold_unmoved_angles( before, after, mouse_x, mouse_y, self->upright( slot ), small_angle_decay_min_pitch );
+		angles[ 0 ] = after[ 0 ];
+		angles[ 1 ] = after[ 1 ];
+	}
+
+}

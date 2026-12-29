@@ -18,8 +18,8 @@ client interface. Format: [README](README.md).
 - **Function:** puts a command line into the engine's command buffer without the
   `FCVAR_CLIENTCMD_CAN_EXECUTE` check, as if the player had typed it into the console. The
   command runs at the engine's own point in the frame.
-- **Used by:** `src/engine/engine_bridge.cpp: EngineBridge::run_command`
-  (`IVEngineClient::ClientCmd_Unrestricted`, `src/engine/interfaces/engine.h`). `TestMode`
+- **Used by:** `src/engine/bridge/engine_bridge.cpp: EngineBridge::run_command`
+  (`IVEngineClient::ClientCmd_Unrestricted`, `src/source_sdk/engine/engine_client.h`). `TestMode`
   (#26) reaches it through `Client::run_command` (`src/core/core_start.cpp`), on both OSes.
 - **Signature (Windows):** n/a, vtable slot 108 (`+0x1b0`) of the interface returned for
   `VEngineClient015`.
@@ -38,4 +38,6 @@ client interface. Format: [README](README.md).
   ordinary console path.
 - **Evidence:** IDA (idalib) on a copy of `client.dll`: the string's one xref and the call's
   disassembly. In the game: `map sp_a1_intro3` from a test script loads the map.
-- **Confidence:** observed. **Status:** verified in game (Windows); Linux static only.
+- **Confidence:** observed. **Status:** verified in game on Windows and Linux. On Linux
+  `tests/game/smoke.cfg` queued `map sp_a1_intro3` in the installed beta.16 build, saw
+  `map_loaded` and `level_start`, and checked the map name and loading state (#2013).

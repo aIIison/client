@@ -1,4 +1,4 @@
-# Display adjustments: monitor gamma, viewport scale, r_intensity
+# Display adjustments: monitor gamma, viewport scale, p2sr_intensity
 
 Task #497, p2boost's DisplayAdjustments ported to `src/platform/display_adjustments.*`. Format:
 [README](README.md). The D3D9 device, its Present and Reset, their slots and the calling
@@ -20,19 +20,21 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
 
 ### `viewport_commit_skip`
 
+- **Declared in:** `src/source_sdk/shaderapi/shader_device.h`.
 - **Module:** `shaderapivk.dll` (Windows), `shaderapivk.so` (Linux).
 - **Function:** the shader API's viewport commit (`FUN_10012780`, `0x10012780`, RVA `0x12780`):
   when the new viewport differs from the current one it checks the width (`[esi+8]`) and the
   height (`[esi+0xc]`) and skips the device call when either is 0; otherwise it calls the
   device's SetViewport through its vtable at `+0xbc` (slot 47) and stores the viewport. The
   signature starts at the width test, `0x100127b7`.
-- **Used by:** `platform_signatures_t::viewport_commit_skip`
-  (`src/platform/signatures_windows.cpp`), `DisplayAdjustments::install_viewport_commit_patch`
-  (`src/platform/display_adjustments.cpp`), which NOPs both `je` (bytes 4-5 and 10-11, `74 33` and
-  `74 2D`) so a zero-size viewport reaches the device, where the SetViewport hook clamps it to
-  one pixel. #497.
-- **Signature (Windows):** `83 7E 08 00 74 ?? 83 7E 0C 00 74 ?? A1 ?? ?? ?? ?? 8B 08 8B 91 BC 00 00 00`
-  (p2boost's), no offset. At `0x100127b7`:
+- **Used by:** `DisplayAdjustments::find_viewport_commit`
+  (`src/platform/display_adjustments.cpp`), which finds it when the display adjustments attach;
+  `sync_viewport_commit`, at every Present on the render thread, NOPs both `je` (bytes 4-5 and
+  10-11, `74 33` and `74 2D`) only while `mat_viewportscale` is below 1 and puts them back when it
+  returns to 1, so a zero-size viewport reaches the device, where the SetViewport hook clamps it
+  to one pixel, only at a scale below 1 (#1014). At 1 the code is the game's own. #497.
+- **Signature (Windows):** `83 7E 08 00 74 ? 83 7E 0C 00 74 ?`
+  (the start of p2boost's), no offset. At `0x100127b7`:
   ```
   83 7E 08 00        cmp  dword [esi+8], 0     ; width
   74 33              je   0x100127f0           ; skip the device call
@@ -43,7 +45,7 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   8B 91 BC 00 00 00  mov  edx, [ecx+0xbc]      ; IDirect3DDevice9::SetViewport, slot 47
   ```
 - **Signature (Linux):** `shaderapivk.so` (`3c498c16a452e834`, first 16; #510)
-  `8B 53 08 85 D2 74 ?? 8B 43 0C 85 C0 74 ?? A1 ?? ?? ?? ?? 83 EC 08 8B 10 53 50 FF 92 BC 00 00 00`,
+  `8B 53 08 85 D2 74 ? 8B 43 0C 85 C0 74 ?`,
   no offset. GCC tests the two sizes with `test` instead of `cmp`, so the branches sit at bytes
   5-6 and 12-13 (`74 3E` and `74 37`) and the patch differs from Windows'. At `0x37ba7`, in the
   function `0x37b80`:
@@ -65,10 +67,10 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   equal, then the tests above, then the call and the copy of the new viewport over the current
   one. It is passed by address (two references, `0x4b5d8` and `0x4db75`) as on Windows.
   `IDirect3DDevice9` has no virtual destructor, so SetViewport stays slot 47 (`+0xbc`).
-- **The patch, both OSes.** `viewport_commit_patch` takes the branches from the signature:
-  every `74 ??` in it is one of them. It rewrites the bytes from the match to the end of the
-  second branch, as the running code has them, with both branches NOP'd; a signature with
-  other than two branches gives no patch.
+- **What it leads to:** the two branches, at 4 and 10 on Windows and at 5 and 12 on Linux.
+- **The patch, both OSes.** `viewport_commit_patch` takes the branches from the signature's
+  marks. It rewrites the bytes from the match to the end of the
+  second branch, as the running code has them, with both branches NOP'd.
 - **Matches:** exactly 1 in the analysed `shaderapivk.dll` (byte scan of the copy, then the hit
   opened in REA; the same count as renderer.md's scan). Linux: exactly 1 in `shaderapivk.so`
   (IDA 9's search and a byte scan of the whole file).
@@ -81,9 +83,9 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   a hidden Linux copy under WSL (virtual X display, `-ip 127.0.0.1`, no sound, 2026-12-02) in
   split-screen `mp_coop_doors` at Render scale 50% counted 234 viewport passes, and `p2sr_status`
   listed no viewport skip line, which it does when the patch isn't installed.
-- **Risks:** a shaderapivk update moves or reshapes the branches; then the signature or the
-  exact expected bytes don't match, the patch stays out, and `p2sr_status` lists it. Only a
-  hidden split-screen slot at Render scale below 100% is affected.
+- **Risks:** a shaderapivk update reshapes the branches; then the signature doesn't match, the
+  patch stays out, and `p2sr_status` lists it. Only a hidden split-screen slot at Render scale
+  below 100% is affected.
 
 ### IDirect3DDevice9::SetViewport (slot 47)
 
@@ -91,19 +93,20 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   vtable.
 - **Function:** `IDirect3DDevice9::SetViewport`, the 48th method in `d3d9.h`'s order
   (`IUnknown`'s 3, then the device's), slot 47.
-- **Used by:** `DisplayAdjustments::attach` (`set_viewport_slot`) hooks it with a `VmtHook`,
+- **Used by:** `DisplayAdjustments::attach` (`sdk::d3d9::SetViewport`) hooks it with a `VmtHook`,
   as p2boost does. #497.
 - **Signature:** n/a, a vtable slot of a public interface. Windows: the game's own commit
   above calls it through `+0xbc` = 47 × 4. Linux: the slot order is the same as Present (17)
   and Reset (16), which [renderer.md](renderer.md) checked against DXVK-native's
-  `D3D9DeviceEx` vtable; SetViewport itself wasn't opened there (`unverified: needs the Linux
-  binaries`, read `libdxvk_d3d9.so`'s vtable at `0x34c1ec` + `0xbc`). The calling convention is
-  cdecl with `this` first, as for every D3D9 method there; `P2SR_STDCALL` covers both.
+  `D3D9DeviceEx` vtable: at `0x34c1ec` + `0xbc` of `libdxvk_d3d9.so` it holds `0x469d0`, which
+  compares its six-value argument with the viewport the device keeps and stores it when it
+  differs, or hands it to a state block that records (read in IDA). The calling convention is
+  cdecl with `this` first, as for every D3D9 method there. `__stdcall` is nothing in the Linux
+  build, so one declaration fits both systems.
 - **Matches:** n/a.
 - **How found:** the commit function above.
 - **Evidence:** `procedure_assembly` `ev_bb52269d7cfb`.
-- **Confidence:** observed (Windows), inferred (Linux, from the shared header order and the
-  slots already checked). **Status:** verified (static, Windows).
+- **Confidence:** observed. **Status:** verified (static, Windows and Linux).
 - **Risks:** none from a game update; a second hook on the slot is chained ("a later owner
   wins"), and the original is kept past `remove( )` like the render hook's.
 
@@ -124,10 +127,10 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   the new parameters. So the game's Brightness reaches the screen in exclusive fullscreen and
   nowhere else, which is what the maintainer saw (decisions log, 2026-12-02).
 - **Used by:** `DisplayAdjustments` reads `D3DPRESENT_PARAMETERS::Windowed` from the swap
-  chain when it attaches (`GetSwapChain( 0 )->GetPresentParameters`) and from every Reset's
-  parameters (the render hook's Reset calls `before_reset` first). `final_pass( )` applies
+  chain when it attaches (`GetSwapChain( 0 )->GetPresentParameters`) and after each successful Reset.
+  A failed Reset leaves the last accepted mode in effect (#2081). `draw_final_pass( )` applies
   the curve only when windowed (borderless windowed is a windowed swap chain too); in exclusive
-  fullscreen only `r_intensity`, which nothing else applies, can still run the pass, on a
+  fullscreen only `p2sr_intensity`, which nothing else applies, can still run the pass, on a
   neutral curve. #497.
 - **Signature:** n/a, public D3D9 state.
 - **Matches:** n/a.
@@ -138,8 +141,9 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   `ev_c38da88b8ae2`.
 - **Confidence:** observed (shaderapivk, Windows), inferred (DXVK binaries from DXVK's
   source of the same versions; the game runs below confirm the mode the client reads).
-  **Status:** verified (static, Windows); Linux shaderapivk `unverified: needs the Linux
-  binaries` (look for the `SetHardwareGammaRamp( %f )` string and the call through `+0x54`).
+  **Status:** verified (static, Windows and Linux). In `shaderapivk.so` (`3c498c16…`) it is
+  `0x52960`: the same ramp with the same exponent, the same `-nogammaramp` check, the same call
+  through `+0x54` (`0x52bb0`), and no windowed test (read in IDA).
 - **Risks:** a DXVK that applied the ramp in a window too would get Brightness twice in a
   window; one that dropped it in fullscreen would lose it there. `-nogammaramp` turns the
   game's own ramp off, and then exclusive fullscreen has no Brightness at all (as stock).
@@ -150,7 +154,7 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
 - **Function:** the ConVar's registration pushes the flags `0x4000` (`FCVAR_CHEAT`, the
   public SDK's value) with the name `mat_viewportscale`; `mat_viewportupscale` likewise.
   Neither has `FCVAR_ARCHIVE`, so the game doesn't keep them across restarts.
-- **Used by:** `DisplayAdjustments::install` removes `cvar_flag_cheat` from
+- **Used by:** `DisplayAdjustments::install` removes `FCVAR_CHEAT` from
   `mat_viewportscale` (restored on remove), so the Video page's Render scale sets it without
   `sv_cheats`; `game_options::remembered_render_scale` keeps it across restarts. The client
   always expands a scaled view, so it never reads `mat_viewportupscale`. #497.
@@ -181,3 +185,18 @@ are the `display:` line of `p2sr_status`:
 The commit patch installed in every run (no `p2sr_status` issue for it). The test copy can't
 change the screen's mode, but `mat_setvideomode ... 0 0` still resets the device to a fullscreen
 swap chain, and the client read it from that Reset.
+
+### A refused fullscreen switch under headless Gamescope (#2128)
+
+On Linux with Gamescope 3.16.20 at 640×360, the game's DXVK 2.0 refused
+`mat_setvideomode 640 360 0 0` in `sp_a1_intro3` on a Radeon RX 7600. DXVK requested
+640×480 and logged `Failed to change display mode`. The client stayed windowed and kept
+applying brightness. After `changelevel sp_a1_intro4`, the server started the new map
+but the client saw no `map_loaded` within 60 seconds.
+
+The same stall occurred in stock Portal 2 with `-vulkan` and no client loaded.
+The server's `status` already showed an active player on the new map after 7.6 seconds.
+At 61 seconds `cl_showents` still listed no entities, down from 115 before the switch,
+and `getpos` still gave the position from the first map. Server status alone cannot
+confirm that the player has entered the level. This check covers a rejected switch
+under a headless compositor. It says nothing about successful fullscreen switches.

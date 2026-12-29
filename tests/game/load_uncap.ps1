@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# load_uncap (#355): runs tests/game/load_uncap.cfg through scripts/game_test.ps1
+# load_uncap: runs tests/game/load_uncap.cfg through scripts/game_test.ps1
 # and checks what it printed to the game's console.log: fps_max is 0 on some
 # frame of every load the row is on for and never with the row off, and the
 # player's exact value is back after every load, however it ended.
@@ -24,7 +24,10 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-$kept = $output | ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } | Where-Object Success | Select-Object -Last 1
+$kept = $output |
+    ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } |
+    Where-Object Success |
+    Select-Object -Last 1
 $console = Join-Path $kept.Groups[1].Value.Trim() 'logs/console.log'
 if (-not (Test-Path -LiteralPath $console)) {
     Write-Host "FAIL: no console.log at $console"
@@ -36,7 +39,13 @@ $cases = [Collections.Generic.List[object]]::new()
 foreach ($line in Get-Content -LiteralPath $console) {
     $marker = [regex]::Match($line, '^\[uncap\] (\S+) (\S+)')
     if ($marker.Success) {
-        $cases.Add([pscustomobject]@{ Name = $marker.Groups[1].Value; Value = $marker.Groups[2].Value; Printed = [Collections.Generic.List[string]]::new() })
+        $cases.Add(
+            [pscustomobject]@{
+                Name = $marker.Groups[1].Value
+                Value = $marker.Groups[2].Value
+                Printed = [Collections.Generic.List[string]]::new()
+            }
+        )
         continue
     }
     $printed = [regex]::Match($line, '^"fps_max" = "([^"]*)"')

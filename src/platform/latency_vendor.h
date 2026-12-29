@@ -1,0 +1,134 @@
+#pragma once
+
+#include "spsc_ring.h"
+
+#include <atomic>
+#include <cstdint>
+
+namespace p2sr {
+	// which way Low latency holds frames back on this GPU: a vendor's own path through the
+	// client's Vulkan layer (platform/vulkan_layer.h), or the client's pacing
+	// (fixes/latency/latency_pacer.h) on every other GPU.
+	enum class latency_path_t : std::uint8_t {
+		client,    // the client's pacing
+		reflex,    // NVIDIA Reflex: VK_NV_low_latency2
+		anti_lag,  // AMD Anti-Lag 2: VK_AMD_anti_lag
+	};
+
+	const char* latency_path_name( latency_path_t path ) noexcept;
+
+	// the PCI vendor ids Vulkan reports.
+	inline constexpr std::uint32_t vendor_nvidia{ 0x10de };
+	inline constexpr std::uint32_t vendor_amd{ 0x1002 };
+	inline constexpr std::uint32_t vendor_intel{ 0x8086 };
+
+	// what the game's Vulkan device can do, read in the layer at vkCreateDevice.
+	struct latency_device_t {
+		std::uint32_t m_vendor{ };
+		bool          m_low_latency2{ };  // VK_NV_low_latency2
+		bool          m_present_id{ };    // VK_KHR_present_id and its feature
+		bool          m_timeline{ };      // timeline semaphores, enabled by the game's renderer
+		bool          m_anti_lag{ };      // VK_AMD_anti_lag and its feature
+	};
+
+	// the path for a device, and why it is the client's when it is: a fixed string, empty for
+	// a vendor path.
+	struct latency_choice_t {
+		latency_path_t m_path{ };
+		const char*    m_why{ "" };
+	};
+
+	// Reflex needs VK_NV_low_latency2, present ids and timeline semaphores (its sleep signals
+	// one); else Anti-Lag 2 where the driver has it; else the client's pacing, with the reason.
+	// Intel has no Vulkan low-latency extension (XeLL is D3D12 only).
+	latency_choice_t choose_latency_path( const latency_device_t& device ) noexcept;
+
+	// the present id a Present carries (VkPresentIdKHR), strictly above the last one as Vulkan
+	// requires: a frame's own, a stride apart, or for a Present without a frame (a load's), and
+	// a frame whose id was passed already, the next free one.
+	inline constexpr std::uint64_t frame_id_stride{ 1024 };
+
+	constexpr std::uint64_t frame_present_id( std::uint64_t frame ) noexcept {
+		return frame * frame_id_stride;
+	}
+
+	std::uint64_t next_present_id( std::uint64_t last, std::uint64_t frame ) noexcept;
+
+	// which game frame each Present of the game's device shows, so the frame's Reflex markers
+	// and its Present carry one id (docs/re/latency.md, "Frame ids and markers"). begin and end
+	// run on the game thread, present on the presenting thread.
+	class LatencyFrames {
+	public:
+		static constexpr std::int64_t stale_ns{ 100'000'000 };
+
+		// a frame starts, until end at CEngine::Frame's tail; its id, counted from 1.
+		std::uint64_t begin( ) noexcept;
+
+		// the running frame ended at now (steady clock, ns).
+		void end( std::int64_t now ) noexcept;
+
+		// the frame a Present at now shows, 0 for none: on the game thread the running one, once;
+		// on the render thread (mat_queue_mode 2) the oldest that ended within stale_ns and has
+		// no Present yet.
+		std::uint64_t present( bool game_thread, std::int64_t now ) noexcept;
+
+		// the frame begin( ) gives next.
+		std::uint64_t next( ) const noexcept {
+			return m_last + 1;
+		}
+
+		// the frame between begin( ) and end( ); 0 for none.
+		std::uint64_t running( ) const noexcept {
+			return m_running;
+		}
+
+	private:
+		struct ended_t {
+			std::uint64_t m_frame;
+			std::int64_t  m_ended;
+		};
+
+		std::uint64_t           m_last{ };
+		std::uint64_t           m_running{ };
+		bool                    m_running_presented{ };
+		SpscRing< ended_t, 16 > m_ended;
+	};
+
+	// what a D3D9 Present hands to the Vulkan present DXVK makes of it: the vendor path's
+	// frame and the frame trace's (core/frame_metrics.h), 0 for none.
+	struct handed_frames_t {
+		std::uint64_t m_frame{ };
+		std::uint32_t m_traced{ };
+	};
+
+	// which game frames each vkQueuePresentKHR shows: hand on the presenting thread, take on
+	// DXVK's, which presents them later in order. it skips one only when it recreates the
+	// swapchain, and what was handed over before that never shows (resync).
+	class PresentHandoff {
+	public:
+		// a D3D9 Present of these frames starts; its sequence number.
+		std::uint64_t hand( handed_frames_t frames ) noexcept;
+
+		// a swapchain was created inside the D3D9 Present with this sequence
+		// (or outside any with the next one): older hand-offs are stale.
+		void resync( std::uint64_t first_valid ) noexcept;
+
+		// the sequence the next hand( ) gets.
+		std::uint64_t next_sequence( ) const noexcept {
+			return m_handed.load( std::memory_order_relaxed ) + 1;
+		}
+
+		// the frames a vkQueuePresentKHR shows; zeros for none.
+		handed_frames_t take( ) noexcept;
+
+	private:
+		struct handed_t {
+			std::uint64_t   m_sequence;
+			handed_frames_t m_frames;
+		};
+
+		std::atomic< std::uint64_t > m_handed{ };
+		std::atomic< std::uint64_t > m_first_valid{ };
+		SpscRing< handed_t, 64 >     m_ring;
+	};
+}

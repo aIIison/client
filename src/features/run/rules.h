@@ -1,0 +1,136 @@
+#pragma once
+
+#include "player_size.h"
+#include "text.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <string_view>
+
+// the rules' limits that the run badge reads (docs/verification.md, R-cmd and R-misc): every row of the command list
+// that names a game setting the client can read, and what the rules' prose adds. written by hand from p2sr/rules at
+// commit 3cb8816 (commands.csv, 01_commands.md and 08_miscellaneous.md); the list's SAR rows are left out.
+namespace p2sr::run_mode {
+	// how a rule reads its value.
+	enum class rule_kind_t : std::uint8_t {
+		// between m_min and m_max; only whole numbers with m_whole (the list
+		// gives "0, 1").
+		range,
+		// any number but NaN or an infinity: the list's "Non-NaN related values", and the commands page's ban on
+		// movement settings that make the engine produce NaN or infinite movement. m_value is the game's own, what the
+		// pre-run check sets back.
+		finite,
+		// "Banned": it stays at m_value, the game's default and the list's value, or at what the client first read when
+		// that lies in [m_min, m_max]: the engine sets rate from Steam's setting as it starts, from 1000 to 30000
+		// (docs/re/rules.md).
+		game,
+		// not a console variable: ticks per second, from the game's tick
+		// interval, read as a map comes in. the game's own is m_value; the
+		// rules ban changing it (-tickrate or anything else).
+		tickrate,
+	};
+
+	struct rule_t {
+		const char* m_name;
+		rule_kind_t m_kind;
+		float       m_min;
+		float       m_max;
+		float       m_value;  // finite, game and tickrate: the game's own value; range: unused
+		bool        m_whole;
+
+		// range: what the pre-run check sets a value outside the rules to,
+		// the best one for a run (fps_max 999, full movement speed); NaN for
+		// the allowed value nearest the player's (cl_fov is their choice).
+		float m_best{ ( std::numeric_limits< float >::quiet_NaN )( ) };
+	};
+
+	inline constexpr rule_t rules[]{
+	    // the first: frame_cap_rule( ).
+	    { "fps_max", rule_kind_t::range, 30.0f, 999.0f, 0.0f, false, 999.0f },
+	    { "cl_fov", rule_kind_t::range, 45.0f, 140.0f, 0.0f, false },
+	    { "cl_forwardspeed", rule_kind_t::range, 0.0f, walk_speed, 0.0f, false, walk_speed },
+	    { "cl_backspeed", rule_kind_t::range, 0.0f, walk_speed, 0.0f, false, walk_speed },
+	    { "cl_sidespeed", rule_kind_t::range, 0.0f, walk_speed, 0.0f, false, walk_speed },
+	    { "cl_mouselook", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true, 1.0f },
+	    { "cl_showpos", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true, 0.0f },
+	    { "developer", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true, 0.0f },
+	    { "mat_fullbright", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true, 0.0f },
+	    // the list's "Non-NaN related values", then the other settings that
+	    // turn mouse and key input into the player's view and movement.
+	    { "sensitivity", rule_kind_t::finite, 0.0f, 0.0f, 3.0f, false },
+	    { "cl_yawspeed", rule_kind_t::finite, 0.0f, 0.0f, 210.0f, false },
+	    { "cl_pitchspeed", rule_kind_t::finite, 0.0f, 0.0f, 225.0f, false },
+	    { "m_yaw", rule_kind_t::finite, 0.0f, 0.0f, 0.022f, false },
+	    { "m_pitch", rule_kind_t::finite, 0.0f, 0.0f, 0.022f, false },
+	    { "m_forward", rule_kind_t::finite, 0.0f, 0.0f, 1.0f, false },
+	    { "m_side", rule_kind_t::finite, 0.0f, 0.0f, 0.8f, false },
+	    { "zoom_sensitivity_ratio", rule_kind_t::finite, 0.0f, 0.0f, 0.5f, false },
+	    { "cl_anglespeedkey", rule_kind_t::finite, 0.0f, 0.0f, 0.67f, false },
+	    // banned: the list's value is the game's own (cl_interp 0.1, cl_interp_ratio 2, rate 10000), or none, which
+	    // leaves them at the game's 0. cl_cmdrate and cl_updaterate aren't on the list; they are the network rates
+	    // the rules leave at the game's.
+	    { "cl_interp", rule_kind_t::game, 0.1f, 0.1f, 0.1f, false },
+	    { "cl_interp_ratio", rule_kind_t::game, 2.0f, 2.0f, 2.0f, false },
+	    { "rate", rule_kind_t::game, 1000.0f, 30000.0f, 10000.0f, false },
+	    { "cl_cmdrate", rule_kind_t::game, 30.0f, 30.0f, 30.0f, false },
+	    { "cl_updaterate", rule_kind_t::game, 20.0f, 20.0f, 20.0f, false },
+	    { "vm_debug", rule_kind_t::game, 0.0f, 0.0f, 0.0f, false },
+	    { "net_fakelag", rule_kind_t::game, 0.0f, 0.0f, 0.0f, false },
+	    { "net_fakejitter", rule_kind_t::game, 0.0f, 0.0f, 0.0f, false },
+	    { "net_fakeloss", rule_kind_t::game, 0.0f, 0.0f, 0.0f, false },
+	    // the miscellaneous rules: the tickrate can't change.
+	    { "tickrate", rule_kind_t::tickrate, 60.0f, 60.0f, 60.0f, false },
+	};
+
+	inline constexpr std::size_t rule_count = sizeof( rules ) / sizeof( rules[ 0 ] );
+	static_assert( rule_count <= 32, "the badge keeps one bit per rule" );
+
+	// the index of fps_max, which the client itself lifts during a load.
+	constexpr std::size_t frame_cap_rule( ) noexcept {
+		return 0;
+	}
+	static_assert( std::string_view{ rules[ frame_cap_rule( ) ].m_name } == "fps_max", "fps_max is the first rule" );
+
+	// the index of the tickrate rule: the one not read from the console.
+	constexpr std::size_t tickrate_rule( ) noexcept {
+		for( std::size_t index = 0; index < rule_count; ++index ) {
+			if( rules[ index ].m_kind == rule_kind_t::tickrate )
+				return index;
+		}
+
+		return rule_count;
+	}
+	static_assert( tickrate_rule( ) < rule_count, "the rules hold the tickrate" );
+
+	// the Action commands (R-script), of which the rules allow at most one per key press and one per release: the
+	// command list's Action rows at 3cb8816, and +jump, +moveup, +speed and +walk, which only the rules' definition
+	// covers ("all player movement commands").
+	// clang-format off
+	inline constexpr const char* action_commands[]{
+	    "+forward",  "-forward",  "+back",       "-back",      "+moveleft",   "-moveleft", "+moveright", "-moveright",
+	    "+left",     "-left",     "+right",      "-right",     "+duck",       "-duck",     "+jump",      "-jump",
+	    "+moveup",   "-moveup",   "+movedown",   "-movedown",  "+speed",      "-speed",    "+walk",      "-walk",
+	    "+use",      "-use",      "+attack",     "-attack",    "+attack2",    "-attack2",  "+lookup",    "-lookup",
+	    "+lookdown", "-lookdown", "+quick_ping", "+coop_ping", "-mouse_menu", "load",
+
+	    // not here: +remote_view (Non-functional), +zoom and +mouse_menu (Functional), and stopvideos, an Action
+	    // only in a cutscene video, which a key's bind can't tell.
+	};
+	// clang-format on
+
+	// whether a command (its name, then its arguments) is an Action command;
+	// names match without case, as the console's do.
+	inline bool action_command( std::string_view command ) noexcept {
+		const std::string_view name = command.substr( 0, command.find_first_of( " \t" ) );
+
+		for( const char* action : action_commands ) {
+			// the same length, and the same letters?
+			if( std::strlen( action ) == name.size( ) && starts_without_case( name.data( ), action, name.size( ) ) )
+				return true;
+		}
+
+		return false;
+	}
+}

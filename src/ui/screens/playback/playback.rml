@@ -3,12 +3,17 @@
 	<title>Playback</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<!--
-		The playback controls (task 3.11), bound to the 'playback' data model
+		The playback controls, bound to the 'playback' data model
 		from features/boards: a bar at the bottom while a demo plays, the
 		demo itself showing through the rest of the screen. segments are the
 		seek bar's clickable steps; played marks the ones behind the position.
-		With the bar or the whole demo UI hidden nothing is left on screen
-		(#948); its key brings it back where it was.
+		With the bar or the whole demo UI hidden nothing is left on screen;
+		its key brings it back where it was. asking: Escape or Stop
+		asked "Leave the demo?", over the paused demo, whatever the
+		bar does; Leave stops it, Keep watching plays on. has_list: the demo
+		plays in a fullgame run's list: Previous, Next and Maps show,
+		and maps_shown opens the map selector over the bar, its rows a map
+		each with its split, and its demos under it when it has several.
 	-->
 	<style>
 		body {
@@ -21,91 +26,221 @@
 
 		.bar {
 			margin: 0dp 48dp 32dp 48dp;
-			padding: 16dp 22dp;
-			gap: 14dp;
 			flex-shrink: 0;
-			border-radius: 14dp;
-			background-color: #0E0F11E6;
-			border: 1dp #FFFFFF14;
 		}
 
-		.title {
-			font-size: 15dp;
-			font-weight: 600;
-			color: #ECEDEF;
-		}
-
-		.seek {
+		.bar-head,
+		.seek-row {
 			display: flex;
 			flex-direction: row;
-			height: 12dp;
-			gap: 2dp;
+			align-items: center;
+			gap: 16dp;
+			margin: 0dp 22dp;
+		}
+
+		.bar-head {
+			justify-content: space-between;
+			margin-top: 12dp;
+		}
+
+		.bar-title {
+			font-size: 29dp;
+			font-weight: 600;
+		}
+
+		.seek-row {
+			height: 36dp;
+		}
+
+		/* its steps are higher than the line they draw, so a click needn't
+		   hit it. */
+		.seek {
+			display: flex;
+			flex: 1 1 0dp;
+			flex-direction: row;
+			height: 28dp;
 		}
 
 		.seek-step {
+			display: flex;
 			flex: 1 1 0dp;
-			border-radius: 3dp;
-			background-color: #2C3038;
-			transition: background-color 0.12s quadratic-out;
+			align-items: center;
 		}
 
-		.seek-step:hover {
-			background-color: #5B9DFF80;
+		.seek-line {
+			flex: 1 1 0dp;
+			height: 6dp;
+			background-color: #FFFFFF3D;
+			transition: background-color height 0.12s quadratic-out;
 		}
 
-		.seek-step.played {
-			background-color: #5B9DFF;
+		.seek-step:hover .seek-line {
+			height: 14dp;
+		}
+
+		.seek-step.played .seek-line {
+			background-color: #F2F4F5;
+		}
+
+		/* as wide as "Pause", so the actions after it stay when it says
+		   "Play". */
+		.pause {
+			min-width: 48dp;
 		}
 
 		.time {
 			min-width: 64dp;
-			font-size: 14dp;
-			color: #B4B9C1;
+			font-size: 21dp;
+			font-weight: 600;
+		}
+
+		.time.length {
+			text-align: right;
+			font-weight: 500;
+			color: #9AA4AB;
 		}
 
 		.controls {
-			gap: 8dp;
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+		}
+
+		/* the halves go on two rows where they don't fit on one. */
+		.transport {
+			flex-wrap: wrap;
+			justify-content: space-between;
+			margin: 0dp 9dp;
 		}
 
 		.speed {
 			min-width: 52dp;
+			padding-bottom: 2dp;
 			text-align: center;
-			font-size: 14dp;
-			color: #ECEDEF;
+			font-size: 21dp;
+			font-weight: 600;
+		}
+
+		/* the map selector, over the bar's right end. */
+		.maps {
+			align-self: flex-end;
+			width: 460dp;
+			max-height: 55%;
+			margin: 0dp 48dp 12dp 0dp;
+			padding: 8dp 0dp;
+			flex-shrink: 1;
+		}
+
+		@media (max-aspect-ratio: 3/2) {
+			.bar {
+				margin: 0dp 24dp 24dp 24dp;
+			}
+
+			.maps {
+				margin-right: 24dp;
+			}
+		}
+
+		.maps-list {
+			min-height: 0dp;
+			overflow-y: auto;
+			flex: 0 1 auto;
+		}
+
+		.table-row.demo-row .col-name {
+			padding-left: 20dp;
+			color: #C3CACF;
+		}
+
+		.table-row.demo-row.selected .col-name {
+			color: #0F1316;
+		}
+
+		/* the question covers the demo, dimmed, and takes every click. */
+		.leave-layer {
+			position: absolute;
+			left: 0dp;
+			top: 0dp;
+			width: 100%;
+			height: 100%;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			background-color: #00000066;
+		}
+
+		.leave-dialog {
+			width: 440dp;
+			padding: 22dp;
+			gap: 8dp;
+		}
+
+		.leave-actions {
+			margin-top: 12dp;
+			gap: 10dp;
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="playback" data-event-keydown="key(ev.key_identifier)">
+<body template="p2sr-screen" held-key="f" data-model="playback" data-event-keydown="key(ev.key_identifier)">
 	<div class="spacer"/>
-	<div class="column bar reveal footer" data-class-hidden="clean || bar_hidden">
-		<div class="row spread">
-			<span class="title">{{ title }}</span>
-			<span class="caption text-5">{{ side_note != '' ? side_note : 'Watching a demo · nothing here changes your runs' }}</span>
-		</div>
-		<div class="row" style="gap: 12dp; align-items: center;">
-			<span class="mono time">{{ elapsed }}</span>
-			<div class="seek grow swap" data-class-hidden="!has_length">
-				<div class="seek-step" data-for="segment : segments" data-class-played="segment.played" data-event-click="seek_to(segment.index)"><span/></div>
+
+	<!-- the maps of the demo list -->
+	<div class="column maps tool-panel reveal" data-class-hidden="!maps_shown || clean || bar_hidden">
+		<div class="table-head"><span class="col-name">Map</span><span class="col-time">Split</span></div>
+		<div class="table dense maps-list">
+			<div class="table-row dense" data-for="row : rows" data-class-selected="row.current" data-class-demo-row="!row.map" data-event-click="play_demo(row.demo)">
+				<span class="col-name"><keep-in-view data-attrif-on="maps_shown &amp;&amp; row.current"/>{{ row.name }}</span>
+				<span class="col-time" data-class-lead="row.map">{{ row.time }}</span>
 			</div>
-			<div class="grow swap" data-class-hidden="has_length"><span/></div>
-			<span class="mono time swap" data-class-hidden="!has_length">{{ length }}</span>
 		</div>
-		<div class="row spread controls">
-			<div class="row controls">
-				<div class="button small" data-event-click="restart()">Start<span class="kbd">R</span></div>
-				<div class="button small" data-event-click="seek(-1)">-5 s<span class="kbd">←</span></div>
-				<div class="button small primary" data-event-click="pause()"><span>{{ paused ? 'Play' : 'Pause' }}</span><span class="kbd on-accent">Space</span></div>
-				<div class="button small" data-event-click="seek(1)">+5 s<span class="kbd">→</span></div>
-				<div class="button small" data-event-click="step()">Frame<span class="kbd">F</span></div>
+	</div>
+
+	<!-- the playback bar: title, seek line and controls -->
+	<div class="column bar tool-panel reveal footer" data-class-hidden="clean || bar_hidden">
+		<div class="bar-head">
+			<span class="bar-title">{{ title }}</span>
+			<span class="note">{{ side_note != '' ? side_note : 'Watching a demo. Nothing here changes your runs.' }}</span>
+		</div>
+		<div class="seek-row">
+			<span class="time">{{ elapsed }}</span>
+			<div class="seek swap" data-class-hidden="!has_length">
+				<div class="seek-step" data-for="segment : segments" data-class-played="segment.played" data-event-click="seek_to(segment.index)"><div class="seek-line"/></div>
 			</div>
-			<div class="row controls">
-				<div class="button small" data-event-click="speed(-1)">Slower<span class="kbd">↓</span></div>
-				<span class="mono speed">{{ speed }}</span>
-				<div class="button small" data-event-click="speed(1)">Faster<span class="kbd">↑</span></div>
-				<div class="button small swap" data-class-hidden="side == ''" data-event-click="side()">{{ side }}<span class="kbd">B</span></div>
-				<div class="button small" data-event-click="hide_bar()">Hide bar<span class="kbd">C</span></div>
-				<div class="button small" data-event-click="hide()">Hide UI<span class="kbd">H</span></div>
-				<div class="button small" data-event-click="stop()">Stop<span class="kbd">Esc</span></div>
+			<span class="time length swap" data-class-hidden="!has_length">{{ length }}</span>
+		</div>
+		<div class="controls transport">
+			<div class="controls">
+				<div class="bar-action filled" data-event-click="restart()"><span>Start</span><span class="kbd">R</span></div>
+				<div class="bar-action filled" data-event-click="seek(-1)"><span>-5 s</span><span class="kbd">←</span></div>
+				<div class="bar-action filled main" data-event-click="pause()"><span class="pause">{{ paused ? 'Play' : 'Pause' }}</span><span class="kbd on-accent">Space</span></div>
+				<div class="bar-action filled" data-event-click="seek(1)"><span>+5 s</span><span class="kbd">→</span></div>
+				<div class="bar-action filled" data-event-click="step()"><span>Frame</span><span class="kbd">F</span></div>
+				<div class="controls swap" data-class-hidden="!has_list">
+					<div class="bar-action filled" data-class-disabled="!has_previous" data-event-click="previous()"><span>Previous</span><span class="kbd">P</span></div>
+					<div class="bar-action filled" data-class-selected="maps_shown" data-event-click="maps()"><span>Maps</span><span class="kbd">M</span></div>
+					<div class="bar-action filled" data-class-disabled="!has_next" data-event-click="next()"><span>Next</span><span class="kbd">N</span></div>
+				</div>
+			</div>
+			<div class="controls">
+				<div class="bar-action filled" data-event-click="speed(-1)"><span>Slower</span><span class="kbd">↓</span></div>
+				<span class="speed">{{ speed }}</span>
+				<div class="bar-action filled" data-event-click="speed(1)"><span>Faster</span><span class="kbd">↑</span></div>
+				<div class="bar-action filled swap" data-class-hidden="side == ''" data-event-click="side()"><span>{{ side }}</span><span class="kbd">B</span></div>
+				<div class="bar-action filled" data-event-click="hide_bar()"><span>Hide bar</span><span class="kbd">C</span></div>
+				<div class="bar-action filled" data-event-click="hide()"><span>Hide UI</span><span class="kbd">H</span></div>
+				<div class="bar-action filled" data-event-click="ask_leave()"><span>Stop</span><span class="kbd">Esc</span></div>
+			</div>
+		</div>
+	</div>
+
+	<!-- asked before leaving the demo -->
+	<div class="leave-layer reveal" data-class-hidden="!asking">
+		<div class="column tool-panel leave-dialog">
+			<span class="title-m">Leave the demo?</span>
+			<span class="note">Paused at {{ elapsed }}. Keep watching goes on from here.</span>
+			<div class="row leave-actions">
+				<div class="button primary" data-event-click="stop()">Leave<span class="kbd on-accent">Enter</span></div>
+				<div class="button" data-event-click="cancel()">Keep watching<span class="kbd">Esc</span></div>
 			</div>
 		</div>
 	</div>

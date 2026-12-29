@@ -73,6 +73,49 @@ namespace p2sr::os {
 		control,
 		alt,
 		grave,  // ` and ~, where the console key sits on most layouts
+
+		// the other keys that type a sign, by what they type on a US keyboard.
+		minus,
+		equals,
+		left_bracket,
+		right_bracket,
+		backslash,
+		semicolon,
+		apostrophe,
+		comma,
+		period,
+		slash,
+
+		// the number pad, while Num Lock is on for its digits.
+		numpad_0,
+		numpad_1,
+		numpad_2,
+		numpad_3,
+		numpad_4,
+		numpad_5,
+		numpad_6,
+		numpad_7,
+		numpad_8,
+		numpad_9,
+		numpad_decimal,
+		numpad_enter,
+		numpad_add,
+		numpad_subtract,
+		numpad_multiply,
+		numpad_divide,
+
+		// the right-hand modifiers; shift, control and alt are the left ones.
+		right_shift,
+		right_control,
+		right_alt,
+		left_windows,
+		right_windows,
+		menu,
+
+		caps_lock,
+		num_lock,
+		scroll_lock,
+		pause,
 		count
 	};
 
@@ -109,27 +152,28 @@ namespace p2sr::os {
 	// the thread that owns the window, the game's main thread.
 	using input_fn_t = bool ( * )( void* context, const input_event_t& event );
 
-	// events the game gets even when the listener consumed them: focus
-	// changes, and key releases. the engine hands a release only to whoever
-	// took the key's press, so a key held in a map when a screen opens is let
-	// go there (+forward ends), and a release of a key whose press a screen
-	// took is ignored. that is how the game's own console lets go of held
-	// keys (docs/re/console.md, "Key releases").
+	// events the game gets even when the listener consumed them. a release ends a key held in
+	// the map when a screen opens; the engine drops it when it didn't see the press
+	// (docs/re/console.md, "Key releases").
 	inline bool always_reaches_game( input_kind_t kind ) noexcept {
 		return kind == input_kind_t::focus_lost || kind == input_kind_t::key_up;
 	}
 
-	// route a window's mouse and keyboard input through listener first. window
-	// is the native handle the renderer reports: an HWND on Windows, the
-	// SDL_Window* DXVK-native was given on Linux. one window at a time; false
-	// when the window is invalid, already subscribed, or input can't be
-	// intercepted on this OS yet.
+	// route a window's mouse and keyboard input through listener first. window is the native handle the
+	// renderer reports: an HWND on Windows, the SDL_Window* DXVK-native was given on Linux. one window at a
+	// time; false when the window is invalid, already subscribed, or input can't be intercepted on this OS yet.
 	bool subscribe_window_input( void* window, input_fn_t listener, void* context ) noexcept;
 
 	// stop routing; safe to call when not subscribed. if something else
 	// replaced the window's handler after us, ours stays in place but passes
 	// everything through, so the chain is never broken.
 	void unsubscribe_window_input( ) noexcept;
+
+	// take the routing out of the window's chain, then put it back first: around DXVK's change
+	// into or out of exclusive fullscreen (docs/re/renderer.md, "Present, Reset"). safe
+	// when not subscribed; nothing to do on Linux (SDL's event filter).
+	void suspend_window_input( ) noexcept;
+	void resume_window_input( ) noexcept;
 
 	// the window's client area in pixels; false for an invalid window.
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept;
@@ -139,23 +183,39 @@ namespace p2sr::os {
 	// set. Only the running window changes, never a game file.
 	bool set_window_icon( void* window ) noexcept;
 
-	// for game tests only: a letter key's press and release (a to z) posted
-	// to the window the way the keyboard sends them, so a test shows a game
-	// bind running without the user's keyboard, cursor or focus (on Linux
-	// as SDL key events pushed into the game's SDL queue, #440). false for
-	// an invalid window or another character.
-	bool post_letter_key( void* window, char letter ) noexcept;
+	// what post_letter_key sends: a press and its release, or one of them
+	// (a key held, and the repeats a held key sends).
+	enum class key_post_t : std::uint8_t {
+		tap,
+		press,
+		release,
+	};
 
-	// SDL2, which owns the game's window on Linux, read without its headers:
-	// these take the raw bytes of an SDL_Event (56 bytes in SDL2's stable
-	// ABI). They are portable so the tests run them on every OS.
+	// the keys a game test can post, by their character, which is the key's code on both systems too: a letter
+	// (a to z), Enter and Escape.
+	inline constexpr char enter_character{ 13 };
+	inline constexpr char escape_character{ 27 };
+
+	constexpr bool postable_key( char key ) noexcept {
+		return ( key >= 'a' && key <= 'z' ) || key == enter_character || key == escape_character;
+	}
+
+	// for game tests only: a key posted to the window the way the keyboard sends it, so a test shows a game bind
+	// running without the user's keyboard, cursor or focus. false for an invalid window or another character.
+	bool post_test_key( void* window, char key, key_post_t post = key_post_t::tap ) noexcept;
+
+	// SDL2 owns the game's window on Linux and is read without its headers: these
+	// take the raw bytes of an SDL_Event (56 in its stable ABI). they are portable,
+	// so the tests run them on every OS.
 
 	// the UI key for an SDL_Keycode; unknown for keys the UI doesn't use.
 	key_t key_from_sdl( std::int32_t keycode ) noexcept;
 
-	// translates one SDL_Event for window_id (0: any window) into up to
-	// capacity input events and returns how many; typed text gives one event
-	// per code point. Events for other windows, and kinds the UI doesn't use,
-	// give none.
-	int decode_sdl_event( const void* event, std::uint32_t window_id, input_event_t* events, int capacity ) noexcept;
+	// the player's layout as SDL has it (keyboard_layout_sdl.h).
+	struct sdl_layout_t;
+
+	// one SDL_Event for window_id (0: any window) as up to capacity input events; returns how many. typed text gives
+	// one per code point; other windows' events, and kinds the UI doesn't use, give none.
+	int decode_sdl_event( const void* event, std::uint32_t window_id, const sdl_layout_t& layout, input_event_t* events,
+	                      int capacity ) noexcept;
 }

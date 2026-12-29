@@ -4,8 +4,7 @@
 #include <string>
 #include <vector>
 
-// mod.json, as sdk/mod.schema.json describes it. Read when the client
-// starts, never per frame.
+// mod.json, as sdk/mod.schema.json describes it. read when the client starts, never per frame.
 namespace p2sr::mods {
 	enum class mod_run_status_t : std::uint8_t {
 		allowed,        // the author says it may run during runs
@@ -49,10 +48,9 @@ namespace p2sr::mods {
 	// "windows" or "linux": the OS this build runs on (the P2SR_MOD_PLATFORM build define).
 	const char* current_platform( ) noexcept;
 
-	// read and check a manifest against the schema's rules: required keys,
-	// id and version patterns, platforms, a native library for every listed
-	// OS, relative paths without "..", and no unknown keys. false with a
-	// message saying what is wrong.
+	// read and check a manifest against the schema's rules: required keys, patterns, a native library
+	// for every listed OS, relative paths without "..", and no unknown keys. false with a message
+	// saying what is wrong.
 	bool parse_manifest( const char* text, std::size_t size, mod_manifest_t& manifest, std::string& error );
 
 	// the library for this OS, or empty for a content mod.

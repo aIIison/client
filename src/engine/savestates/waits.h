@@ -2,11 +2,9 @@
 
 #include <cstddef>
 
-// what the engine's idle threads wait on. Windows keeps an event's waiters in
-// the kernel; the C library on Linux keeps them in the condition variable or
-// semaphore itself, in the game's memory. a thread asleep in one keeps its
-// place there on its own stack, so the copy a savestate brings back would
-// leave it asleep for good: the current bytes stay.
+// what the engine's idle threads wait on. on Linux the waiters are in the condition variable or semaphore itself, in
+// the game's memory, and a thread asleep in one has its place there on its own stack: with the savestate's copy it
+// would sleep for good, so the current bytes stay. Windows keeps them in the kernel.
 namespace p2sr::savestates::waits {
 
 	// with the other threads running.

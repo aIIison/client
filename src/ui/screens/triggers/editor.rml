@@ -3,23 +3,26 @@
 	<title>Trigger editor</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../share/share_panel.rml"/>
+	<link type="text/rcss" href="../../theme/tool_editor.rcss"/>
 	<link type="text/rcss" href="../share/share_panel.rcss"/>
 	<!--
-		The trigger editor's panel (task 3.13), bound to the 'trigger_editor'
+		The trigger editor's panel, bound to the 'trigger_editor'
 		data model from features/triggers/trigger_tools. The game shows
 		through the left side: a press there picks a drag handle of the
 		selected zone, or selects the rule whose zone, map trigger or label is
-		there (#660), and moving the mouse drags a handle;
+		there, and moving the mouse drags a handle;
 		the zones themselves are drawn in the world by the overlay. The panel
 		on the right lists the rules and the selected one's controls; its
 		Inputs button opens the entity inputs that just fired in a panel of
-		their own beside it (#661). selected_action is action_t: 1 start,
-		3 split, 4 stop. Share opens the shared Share panel (share_panel.rml,
-		#616) over the world: export the set, or import one for this map.
+		their own beside it. selected_action is action_t: 1 start,
+		3 split, 4 stop. Share opens the shared Share panel (share_panel.rml)
+		over the world: export the set, or import one for this map. Undo
+		waits while it shows, and Save and test while it previews an import
+		(share_ready), which its Import button saves.
 		The panel moves to the screen's other side (panel_left) and folds to
 		its title bar (collapsed), sliding and fading; Undo and Ctrl+Z take
 		back the last change, and Stop editing with unsaved changes asks
-		Save / Discard / Cancel in place of the buttons (stop_prompt, #874).
+		Save / Discard / Cancel in place of the buttons (stop_prompt).
 	-->
 	<style>
 		body {
@@ -35,18 +38,6 @@
 			height: 100%;
 		}
 
-		/* a track places a panel on the screen's right or, with .left, its
-		   left. left and margin-left move together, so the panel slides
-		   across instead of jumping. it lets the clicks through around the
-		   panel. */
-		.track {
-			position: absolute;
-			top: 24dp;
-			left: 100%;
-			pointer-events: none;
-			transition: left margin-left 0.2s quadratic-out;
-		}
-
 		.panel-track {
 			bottom: 24dp;
 			width: 480dp;
@@ -58,54 +49,6 @@
 			margin-left: 24dp;
 		}
 
-		.panel {
-			display: flex;
-			flex-direction: column;
-			width: 100%;
-			height: 100%;
-			box-sizing: border-box;
-			padding: 20dp;
-			gap: 14dp;
-			border-radius: 14dp;
-			background-color: #0E0F11E6;
-			border: 1dp #FFFFFF14;
-			pointer-events: auto;
-		}
-
-		/* folded: the title bar alone, where the panel's top was. */
-		.panel-bar {
-			position: absolute;
-			left: 0dp;
-			top: 0dp;
-			width: 100%;
-			box-sizing: border-box;
-			padding: 12dp 12dp 12dp 20dp;
-			border-radius: 14dp;
-			background-color: #0E0F11E6;
-			border: 1dp #FFFFFF14;
-			pointer-events: auto;
-		}
-
-		.panel-head {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 10dp;
-		}
-
-		.panel-title {
-			font-size: 18dp;
-			font-weight: 700;
-			color: #FFFFFF;
-		}
-
-		.head-tools {
-			display: flex;
-			flex-direction: row;
-			gap: 6dp;
-			margin-left: auto;
-		}
-
 		/* the rules take what the rest of the panel leaves, and scroll. */
 		.rules {
 			display: flex;
@@ -114,6 +57,7 @@
 			min-height: 80dp;
 			gap: 2dp;
 			overflow-y: auto;
+			padding-right: 10dp;
 		}
 
 		.rule {
@@ -122,11 +66,10 @@
 			flex: 0 0 auto;
 			align-items: center;
 			gap: 10dp;
-			padding: 6dp 10dp;
-			border-radius: 8dp;
-			font-size: 14dp;
-			color: #ECEDEF;
-			transition: background-color 0.12s quadratic-out;
+			padding: 7dp 10dp;
+			font-size: 20dp;
+			color: #F2F4F5;
+			transition: background-color color 0.12s quadratic-out;
 		}
 
 		.rule:hover {
@@ -134,7 +77,16 @@
 		}
 
 		.rule.selected {
-			background-color: #FFE14D26;
+			background-color: #F2F4F5;
+			color: #0F1316;
+		}
+
+		.rule.selected .rule-action {
+			color: #1C6FB8;
+		}
+
+		.rule.selected .rule-kind {
+			color: #0F1316B3;
 		}
 
 		.rule-name {
@@ -142,39 +94,19 @@
 		}
 
 		.rule-action {
-			font-size: 12dp;
+			font-size: 16dp;
 			font-weight: 600;
-			color: #5B9DFF;
+			color: #6DBEFF;
 		}
 
 		.rule-kind {
 			width: 52dp;
-			font-size: 12dp;
-			color: #9BA1AB;
+			font-size: 16dp;
+			color: #AEB6BC;
 		}
 
 		.text-field {
 			flex: 1 1 auto;
-		}
-
-		/* the selected rule's name, action and zone controls read as one
-		   block, with the panel's rhythm inside it. */
-		.selected-block {
-			display: flex;
-			flex-direction: column;
-			gap: 10dp;
-			padding: 12dp;
-			border-radius: 10dp;
-			background-color: #FFFFFF08;
-			border: 1dp #FFFFFF14;
-		}
-
-		.controls {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			flex-wrap: wrap;
-			gap: 8dp;
 		}
 
 		/* controls with nothing to change keep their place, so a new
@@ -189,9 +121,8 @@
 		}
 
 		.detail {
-			font-family: "JetBrains Mono";
-			font-size: 12dp;
-			color: #B4B9C1;
+			font-size: 16dp;
+			color: #C3CACF;
 		}
 
 		/* the zone's place, size and turn, each under its label; an input's
@@ -228,24 +159,21 @@
 			flex-direction: column;
 			padding: 16dp;
 			gap: 10dp;
-			box-sizing: border-box;
-			border-radius: 14dp;
-			background-color: #0E0F11E6;
-			border: 1dp #FFFFFF14;
 			pointer-events: auto;
 		}
 
 		.inputs {
 			max-height: 420dp;
 			overflow-y: auto;
+			padding-right: 10dp;
 		}
 
 		.input {
 			display: flex;
 			flex-direction: column;
 			padding: 6dp 10dp;
-			border-radius: 8dp;
-			transition: background-color 0.12s quadratic-out;
+			border-bottom: 1dp #FFFFFF0F;
+			transition: background-color border-color 0.12s quadratic-out;
 		}
 
 		.input:hover {
@@ -253,28 +181,13 @@
 		}
 
 		.input-name {
-			font-size: 13dp;
-			color: #ECEDEF;
-		}
-
-		.message {
-			min-height: 18dp;
-			font-size: 13dp;
-			color: #FF9A4D;
+			font-size: 18dp;
+			color: #F2F4F5;
 		}
 
 		.reason {
-			font-size: 13dp;
-			color: #B4B9C1;
-		}
-
-		/* Stop editing's question, in place of the panel's buttons. */
-		.stop-prompt {
-			gap: 12dp;
-			padding: 14dp;
-			border-radius: 12dp;
-			border: 1dp #FF9A4D59;
-			background-color: #FF9A4D14;
+			font-size: 18dp;
+			color: #C3CACF;
 		}
 
 		/* the Share panel sits over the world beside the editor panel (506dp
@@ -303,9 +216,9 @@
 	<div class="world" data-event-mousedown="press(ev.mouse_x, ev.mouse_y)" data-event-mousemove="drag(ev.mouse_x, ev.mouse_y)"/>
 
 	<div class="track panel-track" data-class-left="panel_left">
-		<div class="panel reveal" data-class-hidden="collapsed">
+		<div class="panel tool-panel reveal" data-class-hidden="collapsed">
 			<div class="panel-head">
-				<span class="panel-title">Trigger editor</span>
+				<span class="title-s text-strong">Trigger editor</span>
 				<span class="badge behind swap" data-class-hidden="!dirty">Unsaved</span>
 				<div class="head-tools">
 					<div class="button compact" data-event-click="side()"><span class="swap" data-class-hidden="panel_left">Move left</span><span class="swap" data-class-hidden="!panel_left">Move right</span></div>
@@ -328,14 +241,14 @@
 				<div class="button small" data-event-click="crouch_fly()">Add crouch-fly split</div>
 			</div>
 			<div class="controls">
-				<div class="button small" data-class-disabled="!has_selection" data-event-click="up()">Up</div>
-				<div class="button small" data-class-disabled="!has_selection" data-event-click="down()">Down</div>
-				<div class="button small" data-class-disabled="!has_selection" data-event-click="remove()">Remove</div>
-				<div class="button small" data-class-disabled="!can_undo" data-event-click="undo()">Undo<span class="kbd">Ctrl Z</span></div>
+				<icon-button class="button small icon-button ghost" data-class-disabled="!has_selection" data-event-click="up()" tip="Move up"><img src="../../theme/icons/chevron-up.tga"/></icon-button>
+				<icon-button class="button small icon-button ghost" data-class-disabled="!has_selection" data-event-click="down()" tip="Move down"><img src="../../theme/icons/chevron-down.tga"/></icon-button>
+				<icon-button class="button small icon-button ghost danger" data-class-disabled="!has_selection" data-event-click="remove()" tip="Remove"><img src="../../theme/icons/remove.tga"/></icon-button>
+				<div class="button small" data-class-disabled="!can_undo || share_mode != 0" data-event-click="undo()">Undo<span class="kbd">Ctrl+Z</span></div>
 			</div>
 
 			<div class="column">
-				<div class="selected-block">
+				<div class="panel-block">
 					<span class="eyebrow">{{ selected_kind }}</span>
 					<div class="controls part" data-class-off="!has_selection">
 						<input type="text" class="text-field" data-attr-value="selected_name" data-event-change="rename(ev.value)"/>
@@ -366,16 +279,16 @@
 			</div>
 
 			<span class="message">{{ message }}</span>
-			<div class="column stop-prompt swap" data-class-hidden="!stop_prompt">
+			<div class="column confirm behind swap" data-class-hidden="!stop_prompt">
 				<span class="body-s text">Save your changes before you stop editing?</span>
 				<div class="controls">
-					<div class="button small primary" data-event-click="save_stop()">Save and stop</div>
-					<div class="button small" data-event-click="discard()">Discard</div>
 					<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+					<div class="button small" data-event-click="discard()">Discard</div>
+					<div class="button small primary" data-event-click="save_stop()">Save and stop</div>
 				</div>
 			</div>
 			<div class="controls swap" data-class-hidden="stop_prompt">
-				<div class="button small primary" data-event-click="save()">Save and test</div>
+				<div class="button small primary" data-class-disabled="share_ready" data-event-click="save()">Save and test</div>
 				<div class="button small" data-event-click="close()">Hide</div>
 				<div class="button small" data-event-click="stop()">Stop editing</div>
 				<div class="button small" data-class-selected="inputs_open" data-event-click="inputs()">Inputs ({{ input_total }})</div>
@@ -384,9 +297,9 @@
 			</div>
 		</div>
 
-		<div class="panel-bar reveal" data-class-hidden="!collapsed">
+		<div class="panel-bar tool-panel reveal" data-class-hidden="!collapsed">
 			<div class="panel-head">
-				<span class="panel-title">Trigger editor</span>
+				<span class="title-s text-strong">Trigger editor</span>
 				<span class="badge behind swap" data-class-hidden="!dirty">Unsaved</span>
 				<div class="head-tools">
 					<div class="button compact" data-event-click="side()"><span class="swap" data-class-hidden="panel_left">Move left</span><span class="swap" data-class-hidden="!panel_left">Move right</span></div>
@@ -397,10 +310,10 @@
 	</div>
 
 	<div class="track inputs-track" data-class-left="panel_left">
-		<div class="inputs-panel reveal" data-class-hidden="!inputs_open || collapsed">
+		<div class="inputs-panel tool-panel reveal" data-class-hidden="!inputs_open || collapsed">
 			<div class="row spread">
 				<span class="text-strong">Inputs that just fired</span>
-				<div class="button small" data-event-click="inputs()">Close</div>
+				<div class="button small" data-event-click="inputs()">Close<span class="kbd">Esc</span></div>
 			</div>
 			<span class="reason swap" data-class-hidden="can_pick">{{ inputs_reason }}</span>
 			<span class="reason swap" data-class-hidden="!can_pick || input_total != 0">Play the map: entity inputs show here as they fire. Click one to split on it.</span>

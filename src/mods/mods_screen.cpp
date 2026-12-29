@@ -1,12 +1,14 @@
+// the Mods & modpacks page: the mods, a mod's settings in its place, the keys and "Quit to apply".
 #include "mods_screen.h"
 
+#include "callback.h"
 #include "screen_input.h"
 #include "shell.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
@@ -25,6 +27,7 @@ namespace p2sr::mods {
 		    { "first_party", ui_value_t::toggle, offsetof( mod_row_t, m_first_party ), 0 },
 		    { "unverified", ui_value_t::toggle, offsetof( mod_row_t, m_unverified ), 0 },
 		    { "focused", ui_value_t::toggle, offsetof( mod_row_t, m_focused ), 0 },
+		    { "settings", ui_value_t::toggle, offsetof( mod_row_t, m_settings ), 0 },
 		    { "name", ui_value_t::text, offsetof( mod_row_t, m_name ), sizeof( mod_row_t::m_name ) },
 		    { "version", ui_value_t::text, offsetof( mod_row_t, m_version ), sizeof( mod_row_t::m_version ) },
 		    { "author", ui_value_t::text, offsetof( mod_row_t, m_author ), sizeof( mod_row_t::m_author ) },
@@ -32,7 +35,6 @@ namespace p2sr::mods {
 		    { "detail", ui_value_t::text, offsetof( mod_row_t, m_detail ), sizeof( mod_row_t::m_detail ) },
 		    { "note", ui_value_t::text, offsetof( mod_row_t, m_note ), sizeof( mod_row_t::m_note ) },
 		};
-
 	}
 
 	void mod_row( const mod_status_t& status, mod_row_t& row ) noexcept {
@@ -45,30 +47,37 @@ namespace p2sr::mods {
 		row.m_enabled           = status.m_enabled;
 		row.m_pending           = switch_pending( status );
 		row.m_first_party       = status.m_first_party;
-		row.m_unverified        = status.m_native && !status.m_first_party;
+		row.m_unverified        = unverified( status );
+		copy_text( row.m_id, status.m_id );
 		copy_text( row.m_name, status.m_name.empty( ) ? status.m_id : status.m_name );
 		copy_text( row.m_version, status.m_version );
 		copy_text( row.m_author, status.m_author );
+
 		// the loader's name reads inside a sentence; the page shows it on its own.
 		copy_text( row.m_state_name, mod_state_name( state ) );
-		row.m_state_name[ 0 ] = static_cast< char >( std::toupper( static_cast< unsigned char >( row.m_state_name[ 0 ] ) ) );
+		row.m_state_name[ 0 ] =
+		    static_cast< char >( std::toupper( static_cast< unsigned char >( row.m_state_name[ 0 ] ) ) );
 
 		// what the player most needs to read: why it isn't running, else what it is.
 		switch( state ) {
 		case mod_state_t::failed:
 			copy_text( row.m_detail, status.m_error );
 			break;
+
 		case mod_state_t::off:
 			copy_text( row.m_detail, status.m_off );
 			break;
+
 		case mod_state_t::off_in_run:
 			copy_text( row.m_detail, "Practice only: it runs in Practice mode." );
 			break;
+
 		default:
 			// the mod's own line (set_status), else what it is.
 			copy_text( row.m_detail, status.m_status_text.empty( ) ? status.m_description : status.m_status_text );
 			break;
 		}
+
 		if( row.m_pending )
 			copy_text( row.m_note, status.m_enabled ? "Loads at the next start" : "Stays off from the next start" );
 	}
@@ -77,95 +86,33 @@ namespace p2sr::mods {
 		remove( );
 	}
 
-	void ModsScreen::on_mode( void* context, const mode_changed_event_t& ) {
-		static_cast< ModsScreen* >( context )->refresh( );
-	}
+	// -- installing --
 
 	bool ModsScreen::install( const mods_sources_t& sources ) {
 		if( m_model != invalid_model )
 			return true;
+
 		if( !sources.m_ui || !sources.m_status )
 			return false;
 
 		m_sources = sources;
 		copy_text( m_folder, sources.m_folder );
 		m_can_quit = sources.m_quit != nullptr;
-		Ui& ui     = *sources.m_ui;
-		m_model    = ui.create_model( model_name );
+
+		// its model, with its place in Settings.
+		Ui& ui  = *sources.m_ui;
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_list( m_model, "mods", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( mod_row_t ), &m_count ) &&
-		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) && ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
-		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) &&
-		             ui.bind_toggle( m_model, "focus_shown", &m_focus_shown ) && ui.bind_toggle( m_model, "pending", &m_pending ) &&
-		             ui.bind_toggle( m_model, "confirm", &m_confirm ) && ui.bind_toggle( m_model, "can_quit", &m_can_quit );
+		bool bound = bind_model( );
+		if( sources.m_settings )
+			bound = bound && add_to_settings( *sources.m_settings );
 
-		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
-		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) && index >= 0 )
-				static_cast< ModsScreen* >( context )->toggle( static_cast< std::size_t >( index ) );
-		} );
-		// a click on a row moves the keys there; one in the navigation shows it.
-		event( "point", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			std::int32_t shown{ };
-			argument_number( arguments, count, shown, 1 );
-			if( argument_number( arguments, count, index ) )
-				static_cast< ModsScreen* >( context )->focus( index, shown != 0 );
-		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			if( argument_number( arguments, count, key ) )
-				static_cast< ModsScreen* >( context )->key( key );
-		} );
-		event( "editing", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t editing{ };
-			argument_number( arguments, count, editing );
-			static_cast< ModsScreen* >( context )->m_editing = editing != 0;
-		} );
-		event( "quit", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModsScreen* >( context )->quit( );
-		} );
-		event( "cancel_quit", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModsScreen* >( context )->cancel_quit( );
-		} );
-		event( "open_folder", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModsScreen* >( context )->open_folder( );
-		} );
-		event( "close", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModsScreen* >( context )->close( );
-		} );
-
-		// the page sits in Settings' navigation and search, which its
-		// document shows too; the search finds each mod by its name.
-		if( settings::SettingsScreen* settings = sources.m_settings ) {
-			bound = bound && settings->bind_navigation( m_model ) && settings->bind_search( m_model ) && settings->add_page( page_id, "Mods", screen_id );
-
-			settings::search_source_t search{ };
-			search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
-				const ModsScreen& screen = *static_cast< ModsScreen* >( context );
-				for( std::size_t index = 0; index < screen.m_count; ++index ) {
-					const mod_row_t& row = screen.m_rows[ index ];
-					add( sink, { row.m_name, row.m_detail, nullptr, row.m_author, 0, row.m_index } );
-				}
-			};
-			search.m_show = []( void* context, std::int32_t, std::int32_t item ) {
-				ModsScreen&        screen = *static_cast< ModsScreen* >( context );
-				const std::int32_t page   = screen.page_index( );
-				if( page < 0 || !screen.m_sources.m_settings->show( page ) )
-					return false;
-				screen.focus( item, true );
-				return true;
-			};
-			search.m_context = this;
-			bound            = bound && settings->add_search_source( page_id, search );
-		}
+		// the mode, the screen and the first list.
+		const auto on_mode = member_callback< &ModsScreen::on_mode >;
 		if( sources.m_events )
-			m_listening = sources.m_events->add_listener< mode_changed_event_t >( &on_mode, this );
+			m_listening = sources.m_events->add_listener< mode_changed_event_t >( on_mode, this );
 
 		bound = bound && ui.add_screen( screen_id, document );
 		refresh( );
@@ -173,19 +120,144 @@ namespace p2sr::mods {
 		return bound;
 	}
 
+	bool ModsScreen::bind_model( ) {
+		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		bind.list( "mods", row_fields, m_rows.data( ), m_count );
+		bind.value( "status", m_status );
+		bind.value( "notice", m_notice );
+		bind.value( "folder", m_folder );
+		bind.value( "focus_shown", m_focus_shown );
+		bind.value( "pending", m_pending );
+		bind.value( "confirm", m_confirm );
+		bind.value( "can_quit", m_can_quit );
+		bind.value( "viewing", m_viewing );
+		bind.value( "view_name", m_view_name );
+		bind.value( "view_version", m_view_version );
+		bind_events( bind );
+
+		return bind.m_bound;
+	}
+
+	void ModsScreen::bind_events( model_binder_t& bind ) {
+		bind.event< &ModsScreen::toggle >( "toggle" );
+
+		// a click on a row moves the keys there.
+		bind.event< &ModsScreen::focus >( "point" );
+
+		// a mod's settings: its button, and Back.
+		bind.event< &ModsScreen::show_settings >( "open_settings" );
+		bind.event< &ModsScreen::back >( "back" );
+		bind.event< &ModsScreen::opened >( "opened" );
+		bind.event< &ModsScreen::left >( "left" );
+
+		bind.event< &ModsScreen::key >( "key" );
+		bind.event< &ModsScreen::quit >( "quit" );
+		bind.event< &ModsScreen::cancel_quit >( "cancel_quit" );
+		bind.event< &ModsScreen::open_folder >( "open_folder" );
+		bind.event< &ModsScreen::close >( "close" );
+	}
+
+	// "off in Run mode" follows the mode.
+	void ModsScreen::on_mode( const mode_changed_event_t& ) {
+		refresh( );
+	}
+
+	void ModsScreen::left( ) {
+		m_left = true;
+	}
+
+	void ModsScreen::show_settings( std::int32_t index ) {
+		open_settings( index );
+	}
+
+	// -- in Settings' navigation and search --
+
+	namespace {
+		// the page's sections.
+		constexpr std::int32_t mods_section{ 0 };
+		constexpr std::int32_t modpacks_section{ 1 };
+	}
+
+	std::int32_t ModsScreen::section_count( ) const noexcept {
+		return m_sources.m_modpacks ? 2 : 1;
+	}
+
+	bool ModsScreen::add_to_settings( settings::SettingsScreen& settings ) {
+		settings::search_source_t search{ };
+		search.m_entries = member_callback< &ModsScreen::search_entries >;
+		search.m_show    = member_callback< &ModsScreen::show_result >;
+		search.m_context = this;
+
+		return settings.add_own_page( m_model, page_id, "Mods & modpacks", screen_id, section_count( ), search );
+	}
+
+	// the search finds each mod, each modpack, and each mod's settings, which open on that mod's.
+	void ModsScreen::search_entries( settings::search_add_fn_t add, void* sink ) const {
+		for( std::size_t index = 0; index < m_count; ++index ) {
+			const mod_row_t&         row = m_rows[ index ];
+			settings::search_entry_t entry{ };
+			entry.m_label         = row.m_name;
+			entry.m_description   = row.m_detail;
+			entry.m_section       = "Mods";
+			entry.m_keywords      = row.m_author;
+			entry.m_section_index = mods_section;
+			entry.m_item          = row.m_index;
+			add( sink, entry );
+		}
+
+		if( m_sources.m_modpacks )
+			m_sources.m_modpacks->search_entries( modpacks_section, "Modpacks", add, sink );
+
+		m_sources.m_settings->page_entries( page_id, mods_section, add, sink );
+	}
+
+	bool ModsScreen::show_result( std::int32_t section, std::int32_t item ) {
+		// on the page already, it stays: opening it again would go to the list.
+		const bool opening = !m_sources.m_ui->showing( screen_id );
+		if( opening && !m_sources.m_settings->show_page( page_id ) )
+			return false;
+
+		if( !settings::SettingsScreen::page_row( item ) ) {
+			back( );
+			if( section == modpacks_section )
+				focus_modpack( item );
+			else
+				focus( item, true );
+
+			return true;
+		}
+
+		// a mod's setting: that mod's settings, the row in view.
+		refresh( );
+		const auto            setting = static_cast< setting_id_t >( item - settings::SettingsScreen::page_row_base );
+		const setting_info_t* info    = m_sources.m_config ? m_sources.m_config->info( setting ) : nullptr;
+		for( std::size_t index = 0; info && info->m_owner && index < m_count; ++index ) {
+			if( std::strcmp( m_rows[ index ].m_id, info->m_owner ) == 0 )
+				return open_settings( static_cast< std::int32_t >( index ), setting );
+		}
+
+		return false;
+	}
+
 	void ModsScreen::remove( ) {
 		if( m_listening )
-			m_sources.m_events->remove_listener< mode_changed_event_t >( &on_mode, this );
+			m_sources.m_events->remove_listener< mode_changed_event_t >( member_callback< &ModsScreen::on_mode >,
+			                                                             this );
+
 		if( m_model != invalid_model ) {
 			if( m_sources.m_settings )
 				m_sources.m_settings->unbind_navigation( m_model );
+
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_listening = false;
 		m_model     = invalid_model;
 		m_count     = 0;
 	}
+
+	// -- the list --
 
 	void ModsScreen::refresh( ) {
 		if( m_model == invalid_model )
@@ -196,40 +268,68 @@ namespace p2sr::mods {
 		std::size_t                       failed{ };
 		bool                              pending{ };
 		m_count = 0;
+
+		// a row per mod.
 		for( const mod_status_t& mod : mods ) {
 			if( m_count >= max_mods )
 				break;
 
-			mod_row( mod, m_rows[ m_count ] );
-			m_rows[ m_count ].m_index = static_cast< std::int32_t >( m_count );
-			m_switches[ m_count ]     = mod.m_switch;
+			mod_row_t& row = m_rows[ m_count ];
+			mod_row( mod, row );
+			row.m_index           = static_cast< std::int32_t >( m_count );
+			row.m_settings        = m_sources.m_settings && m_sources.m_settings->any_rows( mod.m_id.c_str( ) );
+			m_switches[ m_count ] = mod.m_switch;
+
 			loaded += mod.m_loaded ? 1 : 0;
 			failed += mod_state( mod ) == mod_state_t::failed ? 1 : 0;
-			pending = pending || m_rows[ m_count ].m_pending;
+			pending = pending || row.m_pending;
 			++m_count;
 		}
+
+		// the question and the focus only where they still fit.
 		m_pending = pending;
 		m_confirm = m_confirm && pending;
 		if( m_focus >= static_cast< std::int32_t >( m_count ) )
 			m_focus = m_count > 0 ? static_cast< std::int32_t >( m_count ) - 1 : 0;
+
 		mark_focus( );
 
-		if( mods.empty( ) )
+		// the rest of the page.
+		if( viewed_gone( ) )
+			back( );
+
+		show_texts( mods.size( ), loaded, failed );
+		m_sources.m_ui->dirty_all( m_model );
+	}
+
+	// the mod whose settings show is gone, or has none now.
+	bool ModsScreen::viewed_gone( ) const noexcept {
+		const auto viewed = static_cast< std::size_t >( m_viewing );
+		if( m_viewing < 0 )
+			return false;
+
+		if( viewed >= m_count || !m_rows[ viewed ].m_settings )
+			return true;
+
+		return std::strcmp( m_rows[ viewed ].m_id, m_view_id ) != 0;
+	}
+
+	void ModsScreen::show_texts( std::size_t mods, std::size_t loaded, std::size_t failed ) {
+		if( mods == 0 )
 			copy_text( m_status, "No mods" );
 		else if( failed > 0 )
 			std::snprintf( m_status, sizeof( m_status ), "%zu loaded, %zu failed", loaded, failed );
 		else
-			std::snprintf( m_status, sizeof( m_status ), "%zu of %zu loaded", loaded, mods.size( ) );
+			std::snprintf( m_status, sizeof( m_status ), "%zu of %zu loaded", loaded, mods );
 
 		// mods load once per start, so the screen always says when a switch counts.
+		const char* notice = "Mods load when the game starts: a switch applies at the next start.";
 		if( m_sources.m_safe_mode )
-			copy_text( m_notice, "Safe mode (-p2sr_safe): no mod was loaded this start. Switches still apply at the next start." );
-		else if( pending )
-			copy_text( m_notice, "Your changes apply the next time the game starts." );
-		else
-			copy_text( m_notice, "Mods load when the game starts: a switch applies at the next start." );
+			notice = "Safe mode (-p2sr_safe): no mod was loaded this start. Switches still apply at the next start.";
+		else if( m_pending )
+			notice = "Your changes apply the next time the game starts.";
 
-		m_sources.m_ui->dirty_all( m_model );
+		copy_text( m_notice, notice );
 	}
 
 	bool ModsScreen::toggle( std::size_t index ) {
@@ -241,7 +341,6 @@ namespace p2sr::mods {
 		if( !config->set_toggle( setting, !config->toggle( setting ) ) )
 			return false;
 
-		config->save( );
 		refresh( );
 		return true;
 	}
@@ -255,6 +354,9 @@ namespace p2sr::mods {
 		if( m_model == invalid_model || index < 0 || index >= static_cast< std::int32_t >( m_count ) )
 			return;
 
+		if( m_sources.m_modpacks )
+			m_sources.m_modpacks->release( );
+
 		m_focus       = index;
 		m_focus_shown = shown;
 		mark_focus( );
@@ -262,14 +364,18 @@ namespace p2sr::mods {
 		m_sources.m_ui->dirty( m_model, "focus_shown" );
 	}
 
-	void ModsScreen::key( std::int32_t key ) {
+	// the keys go on from a modpack's row, with the ring there.
+	void ModsScreen::focus_modpack( std::int32_t row ) {
+		m_focus_shown = false;
+		m_sources.m_ui->dirty( m_model, "focus_shown" );
+		m_sources.m_modpacks->focus( row, true );
+	}
+
+	// -- the keys --
+
+	void ModsScreen::key( std::int32_t key, bool shift, bool control ) {
 		if( key == ui_key::escape ) {
-			if( m_confirm )
-				cancel_quit( );
-			else if( m_sources.m_settings && m_sources.m_settings->search( ).searching( ) )
-				m_sources.m_settings->end_search( );
-			else
-				close( );
+			escape( );
 			return;
 		}
 
@@ -277,75 +383,220 @@ namespace p2sr::mods {
 		if( m_confirm ) {
 			if( key == ui_key::enter || key == ui_key::numpad_enter )
 				quit( );
+
 			return;
 		}
 
-		// the search field's keys are its own, and the search lists its matches.
-		if( m_editing || ( m_sources.m_settings && m_sources.m_settings->search( ).searching( ) ) )
+		const bool turning = key == ui_key::page_up || key == ui_key::page_down;
+		if( m_viewing >= 0 && !turning ) {
+			m_sources.m_settings->own_page_key( m_model, page_id, key, shift, control );
+			return;
+		}
+
+		// the search field's keys are its own, and so are its matches'.
+		if( m_sources.m_settings && m_sources.m_settings->take_field_key( key ) )
 			return;
 
-		const auto last = static_cast< std::int32_t >( m_count ) - 1;
-		switch( key ) {
-		case ui_key::page_up:
-		case ui_key::page_down:
-			turn_page( key == ui_key::page_up ? -1 : 1 );
+		// the bar with Undo shows over this list too, and names the key.
+		if( control && m_sources.m_settings )
+			m_sources.m_settings->own_page_key( m_model, page_id, key, shift, control );
+
+		if( control || ( m_sources.m_settings && m_sources.m_settings->match_key( key ) ) )
 			return;
+
+		if( turning ) {
+			turn_section( key == ui_key::page_up ? -1 : 1 );
+			return;
+		}
+
+		if( m_sources.m_modpacks && m_sources.m_modpacks->active( ) ) {
+			modpacks_key( key, shift );
+			return;
+		}
+
+		switch( key ) {
 		case ui_key::up:
 		case ui_key::down:
 		case ui_key::home:
 		case ui_key::end:
-			if( m_count == 0 )
-				return;
-			// the first press shows where the keys are.
-			if( m_focus_shown ) {
-				if( key == ui_key::up )
-					m_focus = m_focus > 0 ? m_focus - 1 : 0;
-				else if( key == ui_key::down )
-					m_focus = m_focus < last ? m_focus + 1 : last;
-				else
-					m_focus = key == ui_key::home ? 0 : last;
-			}
-			focus( m_focus, true );
+			move_focus( key );
 			return;
+
 		case ui_key::left:
 		case ui_key::right:
 		case ui_key::enter:
 		case ui_key::numpad_enter:
-		case ui_key::space: {
-			if( m_count == 0 )
-				return;
-			if( !m_focus_shown ) {
-				focus( m_focus, true );
-				return;
-			}
-			const mod_row_t& row  = m_rows[ static_cast< std::size_t >( m_focus ) ];
-			const bool       flip = ( key != ui_key::left && key != ui_key::right ) || row.m_enabled != ( key == ui_key::right );
-			if( flip )
-				toggle( static_cast< std::size_t >( m_focus ) );
+		case ui_key::space:
+			act_on_focused( key, shift );
 			return;
-		}
+
 		default:
 			return;
 		}
 	}
 
-	std::int32_t ModsScreen::page_index( ) const noexcept {
-		const settings::SettingsScreen* settings = m_sources.m_settings;
-		for( std::size_t index = 0; settings && index < settings->page_count( ); ++index ) {
-			if( std::strcmp( settings->pages( )[ index ].m_id, page_id ) == 0 )
-				return static_cast< std::int32_t >( index );
+	void ModsScreen::move_focus( std::int32_t key ) {
+		const auto last = static_cast< std::int32_t >( m_count ) - 1;
+
+		// Down goes on from the last mod to the modpacks, and End to the last of those.
+		const bool leaves = key == ui_key::end || ( key == ui_key::down && m_focus_shown && m_focus == last );
+		if( m_sources.m_modpacks && ( leaves || m_count == 0 ) ) {
+			focus_modpack( key == ui_key::end ? static_cast< std::int32_t >( m_sources.m_modpacks->row_count( ) ) : 0 );
+			return;
 		}
 
-		return -1;
+		if( m_count == 0 )
+			return;
+
+		// the first press shows where the keys are.
+		std::int32_t row = m_focus;
+		if( m_focus_shown && key == ui_key::up )
+			row = std::max( m_focus - 1, std::int32_t{ 0 } );
+		else if( m_focus_shown && key == ui_key::down )
+			row = std::min( m_focus + 1, last );
+		else if( m_focus_shown )
+			row = key == ui_key::home ? 0 : last;
+
+		focus( row, true );
 	}
 
-	void ModsScreen::turn_page( std::int32_t direction ) {
-		// the settings list is -1, before the first page.
-		const std::int32_t page = page_index( );
-		const std::int32_t next = page + direction;
-		if( page >= 0 && next >= -1 && next < static_cast< std::int32_t >( m_sources.m_settings->page_count( ) ) )
-			m_sources.m_settings->show( next );
+	// a key it hands back goes to the mods above: Up to the last one, Home to the first.
+	void ModsScreen::modpacks_key( std::int32_t key, bool shift ) {
+		if( !m_sources.m_modpacks->key( key, shift ) )
+			focus( key == ui_key::up ? static_cast< std::int32_t >( m_count ) - 1 : 0, true );
 	}
+
+	// Left turns the focused mod off, Right on, the other keys switch it.
+	void ModsScreen::act_on_focused( std::int32_t key, bool shift ) {
+		if( m_count == 0 )
+			return;
+
+		if( !m_focus_shown ) {
+			focus( m_focus, true );
+			return;
+		}
+
+		// Shift+Enter: its settings, the keys on their first row.
+		const bool enter = key == ui_key::enter || key == ui_key::numpad_enter;
+		if( enter && shift ) {
+			if( open_settings( m_focus ) )
+				m_sources.m_settings->page_focus_edge( -1 );
+
+			return;
+		}
+
+		const auto focused  = static_cast< std::size_t >( m_focus );
+		const bool sideways = key == ui_key::left || key == ui_key::right;
+		if( !sideways || m_rows[ focused ].m_enabled != ( key == ui_key::right ) )
+			toggle( focused );
+	}
+
+	// Escape closes what is open first: the quit question, a search or a popup, a mod's settings, then the page.
+	void ModsScreen::escape( ) {
+		settings::SettingsScreen* settings = m_sources.m_settings;
+
+		if( m_confirm )
+			cancel_quit( );
+		else if( settings && settings->own_page_key( m_model, page_id, ui_key::escape, false, false ) )
+			return;
+		else if( m_viewing >= 0 ) {
+			back( );
+			focus( m_focus, true );
+		}
+		else
+			close( );
+	}
+
+	bool ModsScreen::open_settings( std::int32_t index, setting_id_t highlight ) {
+		settings::SettingsScreen* settings = m_sources.m_settings;
+		if( m_model == invalid_model || !settings )
+			return false;
+
+		if( index < 0 || index >= static_cast< std::int32_t >( m_count ) )
+			return false;
+
+		const mod_row_t& row = m_rows[ static_cast< std::size_t >( index ) ];
+		if( !row.m_settings || !settings->show_page_rows( page_id, row.m_id ) )
+			return false;
+
+		// another mod's settings in place of one: they fade in again.
+		if( m_viewing >= 0 && m_viewing != index )
+			settings->turn_page( m_model );
+
+		m_viewing = index;
+		m_left    = false;
+		copy_text( m_view_id, row.m_id );
+		copy_text( m_view_name, row.m_name );
+		copy_text( m_view_version, row.m_version );
+		m_confirm = false;
+
+		// the list keeps this mod as its keyboard's row for the way back.
+		m_focus       = index;
+		m_focus_shown = false;
+		mark_focus( );
+
+		// the view's heading at the top, or the match in view under it.
+		const std::int32_t shown = highlight == invalid_setting ? -1
+		                                                        : static_cast< std::int32_t >( highlight ) +
+		                                                              settings::SettingsScreen::page_row_base;
+
+		settings->highlight_page_row( highlight );
+		settings->set_subsection( m_model, 0, shown, true );
+
+		Ui& ui = *m_sources.m_ui;
+		ui.dirty( m_model, "viewing" );
+		ui.dirty( m_model, "view_name" );
+		ui.dirty( m_model, "view_version" );
+		ui.dirty( m_model, "confirm" );
+		ui.dirty( m_model, "mods" );
+		ui.dirty( m_model, "focus_shown" );
+
+		return true;
+	}
+
+	void ModsScreen::back( ) {
+		if( m_viewing < 0 )
+			return;
+
+		m_viewing = -1;
+		if( settings::SettingsScreen* settings = m_sources.m_settings ) {
+			settings->close_popups( );
+			settings->highlight_page_row( invalid_setting );
+			settings->focus_page_row( invalid_setting, false );
+		}
+
+		if( m_model != invalid_model )
+			m_sources.m_ui->dirty( m_model, "viewing" );
+	}
+
+	void ModsScreen::opened( ) {
+		refresh( );
+		if( m_left )
+			back( );
+
+		m_left = false;
+	}
+
+	void ModsScreen::turn_section( std::int32_t direction ) {
+		settings::SettingsScreen* settings = m_sources.m_settings;
+		if( !settings )
+			return;
+
+		// a mod's settings, and the page's ends, turn the page.
+		const std::int32_t next = settings->subsection( m_model ) + direction;
+		if( m_viewing >= 0 || next < 0 || next >= section_count( ) ) {
+			settings->turn_from( page_id, direction );
+			return;
+		}
+
+		settings->set_subsection( m_model, next );
+		if( next == modpacks_section )
+			focus_modpack( 0 );
+		else
+			focus( 0, true );
+	}
+
+	// -- Quit to apply, the folder, opening and closing --
 
 	bool ModsScreen::quit( ) {
 		if( m_model == invalid_model || !m_pending || !m_sources.m_quit )
@@ -354,11 +605,13 @@ namespace p2sr::mods {
 		if( !m_confirm ) {
 			m_confirm = true;
 			m_sources.m_ui->dirty( m_model, "confirm" );
+
 			return false;
 		}
 
 		m_confirm = false;
 		m_sources.m_ui->dirty( m_model, "confirm" );
+
 		return m_sources.m_quit( m_sources.m_quit_context );
 	}
 
@@ -377,6 +630,7 @@ namespace p2sr::mods {
 		// a client without mods yet may have no folder for them.
 		std::error_code error;
 		std::filesystem::create_directories( std::filesystem::u8path( m_folder ), error );
+
 		return os::open_folder( m_folder );
 	}
 
@@ -387,8 +641,13 @@ namespace p2sr::mods {
 	}
 
 	void ModsScreen::close( ) {
+		back( );
 		m_confirm     = false;
 		m_focus_shown = false;
+
+		if( m_sources.m_modpacks )
+			m_sources.m_modpacks->release( );
+
 		if( m_model != invalid_model )
 			m_sources.m_ui->close( screen_id );
 	}

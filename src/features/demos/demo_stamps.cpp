@@ -1,105 +1,73 @@
 #include "demo_stamps.h"
 
-#include "files.h"
+#include "callback.h"
 #include "text.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <cstring>
-#include <filesystem>
-#include <system_error>
 
+// writes the client's data into every demo the game records: what the client is and does at each file's start,
+// each change after it, the timer's entries, and the signature once the file is closed.
 namespace p2sr::demos {
 	namespace {
-		namespace fs = std::filesystem;
-
 		std::int64_t system_milliseconds( ) {
-			return std::chrono::duration_cast< std::chrono::milliseconds >( std::chrono::system_clock::now( ).time_since_epoch( ) ).count( );
+			const auto now = std::chrono::system_clock::now( ).time_since_epoch( );
+
+			return std::chrono::duration_cast< std::chrono::milliseconds >( now ).count( );
 		}
 
-		bool ends_with( const std::string& text, const char* suffix ) noexcept {
-			const std::size_t length = std::strlen( suffix );
-			return text.size( ) >= length && text.compare( text.size( ) - length, length, suffix ) == 0;
-		}
-
-		const char* timer_name( timer_kind_t timer ) noexcept {
-			return timer == timer_kind_t::fullgame ? "fullgame" : "cm";
+		// the oldest of a full list goes, so the newest has a place.
+		template < typename item_t, std::size_t capacity >
+		void drop_oldest( std::array< item_t, capacity >& items, std::size_t& count ) {
+			std::move( items.begin( ) + 1, items.end( ), items.begin( ) );
+			--count;
 		}
 	}
 
-	bool run_file( const std::string& path ) noexcept {
-		std::string lower = path;
-		std::transform( lower.begin( ), lower.end( ), lower.begin( ), []( unsigned char character ) {
-			return static_cast< char >( character >= 'A' && character <= 'Z' ? character - 'A' + 'a' : character );
-		} );
+	// -- what a message says --
 
-		if( ends_with( lower, ".nut" ) || lower.find( "/scripts/talker/" ) != std::string::npos )
-			return true;
-		if( !ends_with( lower, ".vpk" ) )
-			return false;
+	namespace {
+		const char* feature_state( const stamp_feature_t& feature ) noexcept {
+			if( !feature.m_available )
+				return "unavailable";
 
-		// the base game's and the two shipped DLCs' directories hold every
-		// stock map's CRC; any other DLC folder is a mod's, whole.
-		if( ends_with( lower, "/portal2/pak01_dir.vpk" ) || ends_with( lower, "/portal2_dlc1/pak01_dir.vpk" ) || ends_with( lower, "/portal2_dlc2/pak01_dir.vpk" ) )
-			return true;
-		const std::size_t dlc = lower.find( "/portal2_dlc" );
-		return dlc != std::string::npos && lower.find( "/portal2_dlc1/" ) == std::string::npos && lower.find( "/portal2_dlc2/" ) == std::string::npos;
-	}
-
-	std::vector< std::string > run_files( const std::string& game_root ) {
-		std::vector< std::string > files;
-		std::error_code            error;
-		const fs::path             root = fs::u8path( game_root );
-		for( fs::directory_iterator folder{ root, error }, end; !error && folder != end; folder.increment( error ) ) {
-			const std::string name = folder->path( ).filename( ).u8string( );
-			if( !folder->is_directory( error ) || ( name.rfind( "portal2", 0 ) != 0 && name != "update" ) )
-				continue;
-
-			for( fs::recursive_directory_iterator entry{ folder->path( ), fs::directory_options::skip_permission_denied, error }, last; !error && entry != last;
-			     entry.increment( error ) ) {
-				if( !entry->is_regular_file( error ) )
-					continue;
-				// relative to the game folder: a demo never carries where
-				// the player installed the game.
-				std::string path = entry->path( ).lexically_relative( root ).u8string( );
-				std::replace( path.begin( ), path.end( ), '\\', '/' );
-				if( run_file( "/" + path ) )
-					files.push_back( std::move( path ) );
-			}
-			error.clear( );
+			return feature.m_active ? "active" : "off";
 		}
-		std::sort( files.begin( ), files.end( ) );
 
-		return files;
+		bool same_feature( const stamp_feature_t& now, const stamp_feature_t& before ) noexcept {
+			if( now.m_value != before.m_value || now.m_available != before.m_available )
+				return false;
+
+			return now.m_active == before.m_active && now.m_run_allowed == before.m_run_allowed;
+		}
 	}
 
 	void feature_text( char* out, std::size_t size, feature_t which, const stamp_feature_t& feature ) noexcept {
-		const char* state = !feature.m_available ? "unavailable" : feature.m_active ? "active"
-		                                                                            : "off";
-		std::snprintf( out, size, "%d %s %s", feature.m_value, state, run_status_name( feature_info( which ).m_run_status ) );
+		const char*        state  = feature_state( feature );
+		const run_status_t status = feature.m_run_allowed ? run_status_t::allowed : feature_info( which ).m_run_status;
+
+		std::snprintf( out, size, "%d %s %s", feature.m_value, state, run_status_name( status ) );
 	}
 
-	void badge_fields( run_mode::badge_level_t level, std::uint32_t reasons, stamp::seal_fields_t& fields ) {
-		fields.m_badge = run_mode::level_class( level );
-		fields.m_badge_reasons.clear( );
-		for( std::uint32_t reason = 0; reason < static_cast< std::uint32_t >( run_mode::reason_t::count ); ++reason ) {
-			if( reasons >> reason & 1u )
-				fields.m_badge_reasons += std::string{ fields.m_badge_reasons.empty( ) ? "" : "; " } + run_mode::reason_text( static_cast< run_mode::reason_t >( reason ) );
+	std::string badge_reasons( std::uint32_t reasons ) {
+		constexpr auto count = static_cast< std::uint32_t >( run_mode::reason_t::count );
+		std::string    text;
+
+		for( std::uint32_t reason = 0; reason < count; ++reason ) {
+			if( ( reasons >> reason & 1u ) == 0 )
+				continue;
+
+			if( !text.empty( ) )
+				text += "; ";
+
+			text += run_mode::reason_text( static_cast< run_mode::reason_t >( reason ) );
 		}
-		if( fields.m_badge_reasons.empty( ) )
-			fields.m_badge_reasons = "none";
+
+		return text.empty( ) ? "none" : text;
 	}
 
-	std::string mods_field( const std::vector< stamp_mod_t >& mods ) {
-		std::string field;
-		for( const stamp_mod_t& mod : mods )
-			field += ( field.empty( ) ? "" : ", " ) + mod.m_id + " " + mod.m_sha256;
-
-		return field.empty( ) ? "none" : field;
-	}
-
-	// ---- DemoStamps ---------------------------------------------------------------
+	// -- starting and stopping --
 
 	DemoStamps::~DemoStamps( ) {
 		remove( );
@@ -107,315 +75,538 @@ namespace p2sr::demos {
 
 	bool DemoStamps::install( const stamps_sources_t& sources ) {
 		remove( );
+
 		if( !sources.m_events || !sources.m_sink || !sources.m_state )
 			return false;
 
 		m_sources = sources;
+
 		if( !m_sources.m_unix_milliseconds )
 			m_sources.m_unix_milliseconds = &system_milliseconds;
 
-		Events&    events = *m_sources.m_events;
-		const bool added  = events.add_listener< demo_start_event_t >( &on_demo_start, this ) && events.add_listener< demo_stop_event_t >( &on_demo_stop, this ) &&
-		                   events.add_listener< frame_event_t >( &on_frame, this ) && events.add_listener< timer_start_event_t >( &on_timer_start, this ) &&
-		                   events.add_listener< timer_split_event_t >( &on_timer_split, this ) && events.add_listener< timer_reset_event_t >( &on_timer_reset, this ) &&
-		                   events.add_listener< timer_finish_event_t >( &on_timer_finish, this ) && events.add_listener< cm_timer_stop_event_t >( &on_cm_timer_stop, this ) &&
-		                   events.add_listener< restart_event_t >(
-		                       []( void* context, const restart_event_t& ) {
-			                       auto* stamps = static_cast< DemoStamps* >( context );
-			                       stamps->speedrun( false, stamps->m_tick - stamps->m_start_tick );
-		                       },
-		                       this ) &&
-		                   events.add_listener< level_end_event_t >(
-		                       []( void* context, const level_end_event_t& ) {
-			                       auto* stamps = static_cast< DemoStamps* >( context );
-			                       stamps->speedrun( false, stamps->m_tick - stamps->m_start_tick );
-			                       stamps->m_pending_count = 0;
-		                       },
-		                       this );
-		if( !added ) {
-			events.remove_listeners( this );
+		if( !listen( ) ) {
+			m_sources.m_events->remove_listeners( this );
 			m_sources = { };
 			return false;
 		}
 
+		// hear when a demo file starts taking data, and when the engine closed it.
+		StampSink::file_listener_t listener{ };
+		listener.m_context = this;
+		listener.m_ready   = member_callback< &DemoStamps::file_ready >;
+		listener.m_closed  = member_callback< &DemoStamps::file_closed >;
+		listener.m_undone  = member_callback< &DemoStamps::recording_undone >;
+		m_sources.m_sink->set_file_listener( listener );
+
+		// hash the client's files and the game's ahead of the first demo.
 		m_stop      = false;
 		m_installed = true;
-		m_worker    = std::thread( [ this ] {
-            hash_files( );
-        } );
+		m_hashing.start( );
+		m_hashing.post( [ this ] { hash_files( ); } );
+
 		return true;
 	}
 
+	// false when one of the listeners has no room.
+	bool DemoStamps::listen( ) {
+		Events& events = *m_sources.m_events;
+
+		// the game.
+		if( !events.add_listener< frame_event_t >( member_callback< &DemoStamps::on_frame >, this ) ||
+		    !events.add_listener< map_loaded_event_t >( member_callback< &DemoStamps::on_map_loaded >, this ) )
+			return false;
+
+		// the timers.
+		if( !events.add_listener< timer_start_event_t >( member_callback< &DemoStamps::on_timer_start >, this ) ||
+		    !events.add_listener< timer_split_event_t >( member_callback< &DemoStamps::on_timer_split >, this ) ||
+		    !events.add_listener< timer_reset_event_t >( member_callback< &DemoStamps::on_timer_reset >, this ) )
+			return false;
+
+		if( !events.add_listener< timer_finish_event_t >( member_callback< &DemoStamps::on_timer_finish >, this ) ||
+		    !events.add_listener< cm_timer_stop_event_t >( member_callback< &DemoStamps::on_cm_timer_stop >, this ) )
+			return false;
+
+		// what ends a run without a finish.
+		if( !events.add_listener< restart_event_t >( member_callback< &DemoStamps::on_restart >, this ) ||
+		    !events.add_listener< client_shutdown_event_t >( member_callback< &DemoStamps::on_client_shutdown >,
+		                                                     this ) ||
+		    !events.add_listener< level_start_event_t >( member_callback< &DemoStamps::on_level_start >, this ) ||
+		    !events.add_listener< level_end_event_t >( member_callback< &DemoStamps::on_level_end >, this ) )
+			return false;
+
+		// the client's own settings.
+		Config* config = m_sources.m_settings.m_config;
+
+		return !config || config->add_listener( member_callback< &DemoStamps::on_setting >, this );
+	}
+
 	void DemoStamps::remove( ) {
+		// nothing calls us any more.
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
-		if( m_sources.m_sink && m_stamping )
+
+		if( m_sources.m_settings.m_config )
+			m_sources.m_settings.m_config->remove_listener( member_callback< &DemoStamps::on_setting >, this );
+
+		if( m_sources.m_sink ) {
 			m_sources.m_sink->set_variable_listener( nullptr, nullptr );
+			m_sources.m_sink->set_file_listener( { } );
+		}
+
+		// the worker ends before what it reads goes.
 		m_stop = true;
-		if( m_worker.joinable( ) )
-			m_worker.join( );
-		m_sources       = { };
-		m_installed     = false;
-		m_stamping      = false;
-		m_pending_count = 0;
+		m_hashing.stop( );
+
+		// back to the state from before install.
+		m_sources        = { };
+		m_installed      = false;
+		m_recording      = false;
+		m_stamping       = false;
+		m_pending_count  = 0;
+		m_queued_count   = 0;
+		m_has_run_save   = false;
+		m_dropped        = 0;
+		m_start_listener = nullptr;
+		m_start_context  = nullptr;
+
+		m_bindings.clear( );
+		m_record.clear( );
+		m_seen.clear( );
+		m_missing.clear( );
+		m_modpacks.clear( );
+		m_content_hud.clear( );
+		m_files.clear( );
+		m_files_ready = false;
+
+		const std::lock_guard lock{ m_hash_mutex };
+		m_hashes.clear( );
 	}
 
-	// the binaries first: every demo's checksum carries them. the game
-	// files after, a few hundred at most.
-	void DemoStamps::hash_files( ) {
-		std::uint32_t crc{ };
-		for( const std::string& binary : m_sources.m_binaries ) {
-			std::string bytes;
-			if( p2sr::read_file( binary, bytes, 256 * 1024 * 1024 ) )
-				crc = crc32( bytes.data( ), bytes.size( ), crc );
-		}
-		m_binaries_crc.store( crc, std::memory_order_release );
+	// -- writing one message --
 
-		// the client starts before the engine: the game folder is known
-		// once the engine is loaded.
-		std::string root;
-		while( m_sources.m_game_root && !m_stop ) {
-			root = m_sources.m_game_root( );
-			if( !root.empty( ) )
-				break;
-			std::this_thread::sleep_for( std::chrono::milliseconds( 250 ) );
-		}
-		if( !root.empty( ) ) {
-			for( std::string& path : run_files( root ) ) {
-				if( m_stop )
-					return;
-				std::uint32_t sum{ };
-				if( file_crc32( ( fs::u8path( root ) / fs::u8path( path ) ).u8string( ), sum ) )
-					m_files.push_back( { std::move( path ), sum } );
-			}
-		}
-		m_files_ready.store( true, std::memory_order_release );
-	}
-
-	stamp::seal_fields_t DemoStamps::seal_fields( ) const {
-		stamp::seal_fields_t fields;
-		if( m_badge_seen )
-			badge_fields( m_badge_level, m_badge_reasons, fields );
-		if( m_sources.m_native_mods ) {
-			std::vector< stamp_mod_t > mods;
-			m_sources.m_native_mods( m_sources.m_context, mods );
-			fields.m_mods = mods_field( mods );
-		}
-		if( m_sources.m_test_mode )
-			fields.m_test_mode = m_sources.m_test_mode( m_sources.m_context ) ? "on" : "off";
-
-		return fields;
-	}
-
-	bool DemoStamps::seal( const std::string& path, const stamp::seal_fields_t& fields ) const {
-		return stamp::seal_file( path, binaries_checksum( ), fields );
+	bool DemoStamps::takes_data( ) const {
+		return m_recording && m_stamping && m_sources.m_sink->ready( );
 	}
 
 	void DemoStamps::write( const stamp::MessageWriter& message ) {
-		if( m_stamping && message.ok( ) && m_enabled.load( std::memory_order_relaxed ) )
-			m_sources.m_sink->write( message.data( ), message.size( ) );
+		if( !m_recording || !message.ok( ) )
+			return;
+
+		if( takes_data( ) )
+			write_now( message );
+		else
+			hold( message );
+	}
+
+	void DemoStamps::write_now( const stamp::MessageWriter& message ) {
+		m_sources.m_sink->write( message.data( ), message.size( ) );
+	}
+
+	// the demo doesn't take data between a level's sign-on and its full update, nor while a level change winds
+	// the old file down (its tick below 0): the message waits for the next file's start.
+	void DemoStamps::hold( const stamp::MessageWriter& message ) {
+		// no room: the oldest goes, and the next file says so.
+		if( m_queued_count == max_queued ) {
+			drop_oldest( m_queued, m_queued_count );
+
+			if( m_dropped++ == 0 )
+				copy_text( m_dropped_from, m_file_map );
+		}
+
+		m_queued[ m_queued_count++ ] = message;
+	}
+
+	// a timer entry goes in now, or once a demo takes data. these wait apart from the other messages, whose number
+	// could push out a run's end.
+	void DemoStamps::timer_message( const stamp::MessageWriter& message ) {
+		if( !message.ok( ) )
+			return;
+
+		if( takes_data( ) ) {
+			write_now( message );
+			return;
+		}
+
+		if( m_pending_count == max_pending )
+			drop_oldest( m_pending, m_pending_count );
+
+		m_pending[ m_pending_count++ ] = message;
+	}
+
+	// -- a demo file --
+
+	void DemoStamps::file_ready( ) {
+		// a recording that goes through a level change has a file per level.
+		const bool continued = m_recording;
+
+		m_recording     = true;
+		m_stamping      = true;
+		m_badge_written = false;
+		m_record.clear( );
+		m_seen.clear( );
+
+		// the record comes first: it lists the names the other messages are under.
+		write_record( true );
+		write_client( );
+
+		// everything a run depends on, as it is now.
+		StampSink& sink = *m_sources.m_sink;
+		sink.visit_variables( member_callback< &DemoStamps::write_variable >, this );
+		write_settings( );
+		write_modpacks( true );
+		write_content_mods( );
+		write_content_hud( true );
+		write_places( );
+
+		// the game files once the worker has them: now, or on a later frame.
+		m_files_written = false;
+
+		if( m_files_ready.load( std::memory_order_acquire ) )
+			write_files( );
+
+		write_held( );
+
+		// from here on each change of a variable.
+		if( !continued )
+			sink.set_variable_listener( member_callback< &DemoStamps::write_variable >, this );
+
+		// then the mods' own.
+		if( m_start_listener )
+			m_start_listener( m_start_context );
+	}
+
+	// when, which client, and its state.
+	void DemoStamps::write_client( ) {
+		write( stamp::timestamp( m_sources.m_unix_milliseconds( ) / 1000 ) );
+		write( stamp::client( binaries_checksum( ), signature::release_build( ) ? "release" : "development",
+		                      m_sources.m_version.c_str( ) ) );
+		write_state( true );
+
+		const bool test_mode = m_sources.m_test_mode && m_sources.m_test_mode( m_sources.m_context );
+		write( stamp::text_message( stamp::message_test_mode, test_mode ? "on" : "off" ) );
+	}
+
+	// what waited for this file.
+	void DemoStamps::write_held( ) {
+		// the timers' messages from before the recording, or from between two files.
+		for( std::size_t index = 0; index < m_pending_count; ++index )
+			write_now( m_pending[ index ] );
+
+		m_id_written = m_id_waits;
+		drop_pending( );
+
+		// a file that opens during a load is told once its level is known.
+		if( m_in_level )
+			run_so_far( );
+
+		// the messages from between two files.
+		for( std::size_t index = 0; index < m_queued_count; ++index )
+			write_now( m_queued[ index ] );
+
+		m_queued_count = 0;
+		copy_text( m_file_map, m_map );
+
+		// and how many of them had no room.
+		if( m_dropped > 0 ) {
+			write( stamp::dropped( m_dropped, m_dropped_from, m_file_map ) );
+			m_dropped = 0;
+		}
+	}
+
+	void DemoStamps::file_closed( const char* path, bool continues ) {
+		m_stamping   = false;
+		m_id_written = false;
+
+		// a library loaded late is in the summary all the same.
+		scan( );
+		seal( path );
+		m_record.clear( );
+		m_seen.clear( );
+
+		// was that the recording's last file?
+		if( !continues )
+			recording_ended( );
+	}
+
+	// a savestate load went back to before the recording: nothing of it is sealed.
+	void DemoStamps::recording_undone( ) {
+		m_stamping = false;
+		m_record.clear( );
+		m_seen.clear( );
+		recording_ended( );
+	}
+
+	void DemoStamps::recording_ended( ) {
+		m_sources.m_sink->set_variable_listener( nullptr, nullptr );
+
+		// what waited for its next file is stale. what waits for a first one stays.
+		if( m_recording )
+			drop_pending( );
+
+		m_recording    = false;
+		m_paused       = false;
+		m_queued_count = 0;
+		m_dropped      = 0;
+	}
+
+	// the signature is appended on the worker the demos move files on, before any move.
+	void DemoStamps::seal( std::string path ) {
+		JobQueue::job_t job = [ path = std::move( path ), summary = m_seen, crc = binaries_checksum( ) ] {
+			stamp::seal_file( path, summary, crc );
+		};
+
+		if( !m_sources.m_files || !m_sources.m_files->post( job ) )
+			m_hashing.post( std::move( job ) );
+	}
+
+	// -- the client's state --
+
+	// the mode, the run status, the badge and the feature rows: all of them, or the ones that changed since the
+	// last time.
+	void DemoStamps::write_state( bool all ) {
+		stamp_state_t state{ };
+		m_sources.m_state( m_sources.m_context, state );
+
+		// the mode and the run status.
+		if( all || state.m_mode != m_state.m_mode )
+			write( stamp::text_message( stamp::message_mode, run_mode_name( state.m_mode ) ) );
+
+		if( all || state.m_run_status != m_state.m_run_status )
+			write( stamp::text_message( stamp::message_run_status, run_status_name( state.m_run_status ) ) );
+
+		// the badge, with its reasons.
+		const bool badge_changed = state.m_badge.m_level != m_badge_level || state.m_badge.m_reasons != m_badge_reasons;
+
+		if( all || !m_badge_written || badge_changed )
+			write_badge( state.m_badge );
+
+		// a row per feature.
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			const stamp_feature_t& now = state.m_features[ index ];
+
+			if( !all && same_feature( now, m_state.m_features[ index ] ) )
+				continue;
+
+			char value[ 64 ]{ };
+			feature_text( value, sizeof( value ), static_cast< feature_t >( index ), now );
+			write( stamp::pair_message( stamp::message_feature, feature_table[ index ].m_name, value ) );
+		}
+
+		m_state = state;
+	}
+
+	void DemoStamps::write_badge( const run_mode::badge_t& badge ) {
+		m_badge_written = true;
+		m_badge_level   = badge.m_level;
+		m_badge_reasons = badge.m_reasons;
+
+		const std::string reasons = badge_reasons( m_badge_reasons );
+		write( stamp::pair_message( stamp::message_badge, run_mode::level_class( m_badge_level ), reasons.c_str( ) ) );
+	}
+
+	void DemoStamps::write_files( ) {
+		m_files_written = true;
+
+		for( const file_sum_t& file : m_files )
+			write( stamp::file_checksum( file.m_crc, file.m_path.c_str( ) ) );
 	}
 
 	void DemoStamps::write_variable( const char* name, const char* value ) {
 		write( stamp::variable( name, value ) );
 	}
 
-	// the mode, the run status and the feature rows: all of them, or the
-	// ones that changed since the last time.
-	void DemoStamps::write_state( bool all ) {
-		stamp_state_t state{ };
-		m_sources.m_state( m_sources.m_context, state );
-		// the seal keeps the worst badge of the recording and every reason it gave.
-		if( !m_badge_seen || state.m_badge.m_level > m_badge_level )
-			m_badge_level = state.m_badge.m_level;
-		m_badge_reasons = ( m_badge_seen ? m_badge_reasons : 0u ) | state.m_badge.m_reasons;
-		m_badge_seen    = true;
-		if( all || state.m_mode != m_state.m_mode )
-			write_variable( stamp::mode_entry, run_mode_name( state.m_mode ) );
-		if( all || state.m_run_status != m_state.m_run_status )
-			write_variable( stamp::run_status_entry, run_status_name( state.m_run_status ) );
-		for( std::size_t index = 0; index < feature_count; ++index ) {
-			const stamp_feature_t& now    = state.m_features[ index ];
-			const stamp_feature_t& before = m_state.m_features[ index ];
-			if( !all && now.m_value == before.m_value && now.m_available == before.m_available && now.m_active == before.m_active )
-				continue;
+	// every recorded client setting, with the pictures they draw.
+	void DemoStamps::write_settings( ) {
+		std::vector< stamp::MessageWriter > messages;
+		all_setting_messages( m_sources.m_settings, messages );
 
-			char name[ 96 ]{ };
-			char value[ 64 ]{ };
-			std::snprintf( name, sizeof( name ), "%s%s", stamp::feature_prefix, feature_table[ index ].m_name );
-			feature_text( value, sizeof( value ), static_cast< feature_t >( index ), now );
-			write_variable( name, value );
+		for( const stamp::MessageWriter& message : messages )
+			write( message );
+	}
+
+	void DemoStamps::on_setting( setting_id_t setting ) {
+		if( !m_recording )
+			return;
+
+		std::vector< stamp::MessageWriter > messages;
+		setting_messages( m_sources.m_settings, setting, messages );
+
+		for( const stamp::MessageWriter& message : messages )
+			write( message );
+	}
+
+	// the mounted modpacks, when they changed (or always).
+	void DemoStamps::write_modpacks( bool always ) {
+		std::vector< stamp::modpack_t > packs;
+
+		if( m_sources.m_modpacks )
+			m_sources.m_modpacks( m_sources.m_context, packs );
+
+		if( !always && packs == m_modpacks )
+			return;
+
+		m_modpacks = std::move( packs );
+
+		for( const stamp::MessageWriter& message : stamp::modpacks( m_modpacks ) )
+			write( message );
+	}
+
+	void DemoStamps::modpacks_changed( ) {
+		if( m_recording )
+			write_modpacks( false );
+	}
+
+	// mods load only at start, so each file says it once.
+	void DemoStamps::write_content_mods( ) {
+		std::vector< stamp::content_mod_t > mods;
+
+		if( m_sources.m_content_mods )
+			m_sources.m_content_mods( m_sources.m_context, mods );
+
+		for( const stamp::MessageWriter& message : stamp::content_mods( mods ) )
+			write( message );
+	}
+
+	// what the content mods show on the HUD, when it changed (or always).
+	void DemoStamps::write_content_hud( bool always ) {
+		std::vector< stamp::content_element_t > elements;
+
+		if( m_sources.m_content_hud )
+			m_sources.m_content_hud( m_sources.m_context, elements );
+
+		if( !always && elements == m_content_hud )
+			return;
+
+		m_content_hud = std::move( elements );
+
+		for( const stamp::MessageWriter& message : stamp::content_hud( m_content_hud ) )
+			write( message );
+	}
+
+	void DemoStamps::content_hud_changed( ) {
+		if( m_recording )
+			write_content_hud( false );
+	}
+
+	// the values by place holding as the file starts, set before it too.
+	void DemoStamps::write_places( ) {
+		std::vector< stamp::place_t > places;
+
+		if( m_sources.m_places )
+			m_sources.m_places( m_sources.m_context, places );
+
+		for( stamp::place_t& place : places ) {
+			place.m_trigger = "holding at the start";
+			write( stamp::place( place ) );
 		}
-		m_state = state;
 	}
 
-	void DemoStamps::write_files( ) {
-		m_files_written = true;
-		for( const file_sum_t& file : m_files )
-			write( stamp::file_checksum( file.m_crc, file.m_path.c_str( ) ) );
+	void DemoStamps::place_changed( const stamp::place_t& change ) {
+		if( m_recording )
+			write( stamp::place( change ) );
 	}
 
-	// a timer entry now, or once the recording takes custom data.
-	void DemoStamps::timer_entry( const char* event, const char* fields ) {
-		char text[ 256 ]{ };
-		stamp::timer_text( text, sizeof( text ), event, m_sources.m_unix_milliseconds( ), fields );
-		if( m_stamping ) {
-			write_variable( stamp::timer_entry, text );
-			return;
-		}
-
-		if( m_pending_count == max_pending ) {
-			std::move( m_pending.begin( ) + 1, m_pending.end( ), m_pending.begin( ) );
-			--m_pending_count;
-		}
-		copy_text( m_pending[ m_pending_count++ ].m_text, text );
-	}
-
-	// the run's end as a timer entry, and a finished one's result as SAR's
-	// message. a restart or the level's end is a reset at the game's tick:
-	// the demos feature stops the recording there, before the timer says so.
-	void DemoStamps::speedrun( bool finished, std::int32_t ticks ) {
-		if( !m_running )
+	void DemoStamps::input( bool pressed, const char* key, const char* actions ) {
+		if( !m_recording || !m_stamping || !m_sources.m_sink->ready( ) )
 			return;
 
-		m_running = false;
-		char fields[ 64 ]{ };
-		std::snprintf( fields, sizeof( fields ), "%s %d", timer_name( m_timer ), static_cast< int >( ticks ) );
-		timer_entry( finished ? "finish" : "reset", fields );
-		if( !finished )
-			return;
+		const stamp::MessageWriter message = stamp::input( pressed, key, actions );
 
-		// the last segment runs from the last split to the end.
-		std::array< stamp::segment_t, max_segments + 1 > segments{ };
-		std::size_t                                      count = 0;
-		for( ; count < m_segment_count; ++count )
-			segments[ count ] = { m_segments[ count ].m_name, m_segments[ count ].m_ticks };
-		segments[ count++ ] = { "finish", ticks - m_split_ticks };
-		write( stamp::speedrun( true, segments.data( ), count ) );
+		if( message.ok( ) )
+			write_now( message );
 	}
 
-	void DemoStamps::on_demo_start( void* context, const demo_start_event_t& event ) {
-		auto*      stamps    = static_cast< DemoStamps* >( context );
-		StampSink& sink      = *stamps->m_sources.m_sink;
-		stamps->m_badge_seen = false;
-		stamps->m_stamping   = stamps->m_enabled.load( std::memory_order_relaxed ) && sink.ours( event.m_name ) && sink.ready( );
-		if( !stamps->m_stamping )
-			return;
+	// -- the game's events --
 
-		// the snapshot: when, which client, its state, the variables, the
-		// game files and the timer's entries so far.
-		stamps->write( stamp::timestamp( stamps->m_sources.m_unix_milliseconds( ) / 1000 ) );
-		const std::string client = "P2SR Client " + stamps->m_sources.m_version;
-		stamps->write_variable( stamp::client_entry, client.c_str( ) );
-		char checksum[ 12 ]{ };
-		std::snprintf( checksum, sizeof( checksum ), "%08x", static_cast< unsigned >( stamps->binaries_checksum( ) ) );
-		stamps->write_variable( stamp::binaries_entry, checksum );
-		stamps->write_state( true );
-		sink.visit_variables(
-		    []( void* context, const char* name, const char* value ) {
-			    static_cast< DemoStamps* >( context )->write_variable( name, value );
-		    },
-		    stamps );
-		stamps->m_files_written = false;
-		if( stamps->m_files_ready.load( std::memory_order_acquire ) )
-			stamps->write_files( );
-		for( std::size_t index = 0; index < stamps->m_pending_count; ++index )
-			stamps->write_variable( stamp::timer_entry, stamps->m_pending[ index ].m_text );
-		stamps->m_pending_count = 0;
-		sink.set_variable_listener( &on_variable, stamps );
+	void DemoStamps::on_map_loaded( const map_loaded_event_t& event ) {
+		copy_text( m_map, event.m_map );
+		prefetch( );
 	}
 
-	void DemoStamps::on_demo_stop( void* context, const demo_stop_event_t& ) {
-		auto* stamps = static_cast< DemoStamps* >( context );
-		if( stamps->m_stamping )
-			stamps->m_sources.m_sink->set_variable_listener( nullptr, nullptr );
-		stamps->m_stamping      = false;
-		stamps->m_paused        = false;
-		stamps->m_pending_count = 0;
-	}
-
-	// while stamping: pauses, the game files once the worker has them, and
-	// changes of the client's state.
-	void DemoStamps::on_frame( void* context, const frame_event_t& event ) {
-		auto* stamps   = static_cast< DemoStamps* >( context );
-		stamps->m_tick = event.m_state->m_tick;
-		if( !stamps->m_stamping )
-			return;
-
+	void DemoStamps::on_frame( const frame_event_t& event ) {
 		const game_state_t& state = *event.m_state;
+		m_tick                    = state.m_tick;
+
+		if( !m_stamping )
+			return;
+
 		if( state.m_interval_per_tick > 0.0f )
-			stamps->m_interval = state.m_interval_per_tick;
-		if( state.m_paused != stamps->m_paused ) {
-			stamps->m_paused       = state.m_paused;
-			const std::int64_t now = stamps->m_sources.m_unix_milliseconds( );
-			if( state.m_paused ) {
-				stamps->m_paused_at = now;
-				stamps->timer_entry( "pause", "" );
-			} else {
-				const double seconds = static_cast< double >( now - stamps->m_paused_at ) / 1000.0;
-				const auto   ticks   = static_cast< std::uint32_t >( seconds / stamps->m_interval + 0.5 );
-				char         fields[ 32 ]{ };
-				std::snprintf( fields, sizeof( fields ), "%u", static_cast< unsigned >( ticks ) );
-				stamps->timer_entry( "resume", fields );
-				stamps->write( stamp::pause( ticks, false ) );
-			}
-		}
-		if( !stamps->m_files_written && stamps->m_files_ready.load( std::memory_order_acquire ) )
-			stamps->write_files( );
-		stamps->write_state( false );
+			m_interval = state.m_interval_per_tick;
+
+		if( state.m_paused != m_paused )
+			pause_changed( state.m_paused );
+
+		// the worker may have the game files only now.
+		if( !m_files_written && m_files_ready.load( std::memory_order_acquire ) )
+			write_files( );
+
+		write_state( false );
 	}
 
-	void DemoStamps::on_timer_start( void* context, const timer_start_event_t& event ) {
-		auto* stamps = static_cast< DemoStamps* >( context );
-		// a new run: what an earlier one left waiting is stale.
-		if( !stamps->m_stamping )
-			stamps->m_pending_count = 0;
-		stamps->m_running       = true;
-		stamps->m_timer         = event.m_timer;
-		stamps->m_segment_count = 0;
-		stamps->m_split_ticks   = 0;
-		stamps->m_start_tick    = event.m_tick;
+	void DemoStamps::pause_changed( bool paused ) {
+		m_paused = paused;
 
-		char fields[ 200 ]{ };
-		std::snprintf( fields, sizeof( fields ), "%s %d %s %s", timer_name( event.m_timer ), static_cast< int >( event.m_tick ), event.m_category ? event.m_category : "",
-		               event.m_map ? event.m_map : "" );
-		stamps->timer_entry( "start", fields );
-	}
+		// the ticks the timer added for the pause are by its own count: the records add up to its total.
+		const std::int64_t now     = m_sources.m_unix_milliseconds( );
+		std::int32_t       counted = 0;
 
-	void DemoStamps::on_timer_split( void* context, const timer_split_event_t& event ) {
-		auto* stamps = static_cast< DemoStamps* >( context );
-		if( stamps->m_running && stamps->m_segment_count < max_segments ) {
-			segment_t& segment = stamps->m_segments[ stamps->m_segment_count++ ];
-			copy_text( segment.m_name, event.m_name ? event.m_name : "" );
-			segment.m_ticks       = event.m_segment;
-			stamps->m_split_ticks = event.m_ticks;
+		if( m_sources.m_timed_pause_ticks )
+			counted = m_sources.m_timed_pause_ticks( m_sources.m_context );
+
+		if( paused ) {
+			m_paused_at      = now;
+			m_paused_counted = counted;
+			timer_entry( "pause", "" );
+			return;
 		}
 
-		char fields[ 160 ]{ };
-		std::snprintf( fields, sizeof( fields ), "%s %d %d %d %s", timer_name( event.m_timer ), static_cast< int >( event.m_index ), static_cast< int >( event.m_ticks ),
-		               static_cast< int >( event.m_segment ), event.m_name ? event.m_name : "" );
-		stamps->timer_entry( "split", fields );
+		// how long was it?
+		const double seconds = static_cast< double >( now - m_paused_at ) / 1000.0;
+		const auto   ticks   = static_cast< std::uint32_t >( seconds / m_interval + 0.5 );
+
+		char fields[ 32 ]{ };
+		std::snprintf( fields, sizeof( fields ), "%u", static_cast< unsigned >( ticks ) );
+		timer_entry( "resume", fields );
+
+		// a run started during the pause counts from 0.
+		const std::int32_t added = counted >= m_paused_counted ? counted - m_paused_counted : counted;
+		write( stamp::pause( ticks, static_cast< std::uint32_t >( added ) ) );
 	}
 
-	void DemoStamps::on_timer_reset( void* context, const timer_reset_event_t& event ) {
-		static_cast< DemoStamps* >( context )->speedrun( false, event.m_ticks );
+	void DemoStamps::on_level_start( const level_start_event_t& ) {
+		m_in_level = true;
+
+		if( takes_data( ) )
+			run_so_far( );
 	}
 
-	// a challenge mode run ends at the game's own stop, which the demos
-	// feature also stops its recording at: the result goes in first.
-	void DemoStamps::on_cm_timer_stop( void* context, const cm_timer_stop_event_t& event ) {
-		auto* stamps = static_cast< DemoStamps* >( context );
-		if( event.m_finished && stamps->m_timer == timer_kind_t::challenge_mode )
-			stamps->speedrun( true, event.m_ticks );
+	void DemoStamps::on_restart( const restart_event_t& ) {
+		attempt_left( );
 	}
 
-	void DemoStamps::on_timer_finish( void* context, const timer_finish_event_t& event ) {
-		static_cast< DemoStamps* >( context )->speedrun( true, event.m_ticks );
+	void DemoStamps::on_level_end( const level_end_event_t& ) {
+		m_in_level = false;
+		attempt_left( );
+
+		// a run's messages between two files wait for the next one.
+		if( !m_recording )
+			drop_pending( );
 	}
 
-	void DemoStamps::on_variable( void* context, const char* name, const char* value ) {
-		auto* stamps = static_cast< DemoStamps* >( context );
-		if( stamps->m_stamping )
-			stamps->write_variable( name, value );
+	// a restart or the level's end is a reset of a chamber's attempt, at the game's tick: the demos feature stops the
+	// recording there, before the timer says so. a fullgame run goes on until its own timer ends it.
+	void DemoStamps::attempt_left( ) {
+		speedrun( timer_kind_t::challenge_mode, false, m_tick - m_challenge.m_start_tick );
+	}
+
+	// the game quits: the engine stopped a recording still running just before, and its signature is appended
+	// now, before the process can end. the worker's hashing stops short; signatures don't.
+	void DemoStamps::on_client_shutdown( const client_shutdown_event_t& ) {
+		m_stop = true;
+
+		if( m_sources.m_files )
+			m_sources.m_files->flush( );
+
+		m_hashing.flush( );
 	}
 }

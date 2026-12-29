@@ -1,17 +1,13 @@
 #include "leaderboard_guard.h"
 
+#include "callback.h"
 #include "console.h"
-#include "frontend_signatures.h"
-#include "module.h"
+#include "frontend_interface.h"
+#include "game_modules.h"
 
 namespace p2sr {
 
 	LeaderboardGuard* LeaderboardGuard::m_instance{ };
-
-	bool LeaderboardGuard::supported( ) noexcept {
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		return names.matchmaking_module && names.player_local_update_leaderboard;
-	}
 
 	LeaderboardGuard::~LeaderboardGuard( ) {
 		remove( );
@@ -22,80 +18,83 @@ namespace p2sr {
 			return false;
 
 		remove( );
+
 		m_sources  = sources;
 		m_frames   = 0;
 		m_kept     = 0;
 		m_passed   = 0;
 		m_instance = this;
-		if( !supported( ) ) {
-			fail( "this OS has no signature for the game's leaderboard upload; an illegal finish can't be kept from the boards" );
-			return false;
-		}
-		return m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+
+		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &LeaderboardGuard::on_frame >,
+		                                                          this );
 	}
 
 	void LeaderboardGuard::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
-		m_update.remove( );
+
+		m_UpdateLeaderboardData.remove( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		m_sources = { };
 	}
 
 	void LeaderboardGuard::fail( const char* why ) {
 		console_print( "[p2sr] leaderboard guard: %s\n", why );
+
 		if( m_sources.m_failed )
 			m_sources.m_failed( m_sources.m_context, why );
 	}
 
-	// PlayerLocal is the one class with this method, so it has exactly one
-	// vtable slot.
 	bool LeaderboardGuard::hook( ) {
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		const Module                       matchmaking{ names.matchmaking_module };
-		const Address                      update = matchmaking ? matchmaking.find( names.player_local_update_leaderboard ) : Address{ };
-		void**                             slot   = update ? matchmaking.unique_slot( update ) : nullptr;
-		if( !slot || !m_update.install( slot, reinterpret_cast< void* >( &UpdateLeaderboardData ) ) ) {
-			fail( "PlayerLocal::UpdateLeaderboardData wasn't found in matchmaking; an illegal finish can't be kept from the boards" );
+		if( !m_UpdateLeaderboardData.install_in_table< &UpdateLeaderboardData >(
+		        &sdk::PlayerLocal::UpdateLeaderboardData, sdk::matchmaking( ) ) ) {
+			fail( "PlayerLocal::UpdateLeaderboardData wasn't found in matchmaking; an illegal finish can't be kept "
+			      "from the boards" );
+
 			return false;
 		}
+
 		return true;
 	}
 
-	// until matchmaking is loaded, about once a second; then once.
-	void LeaderboardGuard::on_frame( void* context, const frame_event_t& ) {
-		auto* guard = static_cast< LeaderboardGuard* >( context );
-		if( guard->m_frames++ % find_interval_frames != 0 )
+	void LeaderboardGuard::on_frame( const frame_event_t& ) {
+		if( m_frames++ % frontend::find_interval_frames != 0 )
 			return;
 
-		if( !Module{ game::portal2_frontend_signatures( ).matchmaking_module } )
+		if( !sdk::matchmaking( ) )
 			return;
 
-		guard->m_sources.m_events->remove_listener< frame_event_t >( &on_frame, context );
-		guard->hook( );
+		// it is loaded: hook it, and stop looking.
+		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &LeaderboardGuard::on_frame >, this );
+		hook( );
 	}
 
-	// one call per finished chamber and player: a line in the console and the
-	// log either way, which the game tests read.
-	void P2SR_THISCALL_HOOK LeaderboardGuard::UpdateLeaderboardData( void* self P2SR_EDX, void* key_values ) {
-		using update_fn_t = void( P2SR_THISCALL* )( void*, void* );
-
+	// this runs once per finished chamber and player. it says what came of it either way, which the game
+	// tests read.
+	void LeaderboardGuard::UpdateLeaderboardData( sdk::PlayerLocal* player, sdk::KeyValues* finish ) {
 		LeaderboardGuard* guard = m_instance;
-		if( !guard || !guard->m_update.installed( ) )
+		if( !guard || !m_UpdateLeaderboardData.installed( ) )
 			return;
 
+		// does the finish count?
 		const char* why     = "the client couldn't tell whether the run counts";
-		const bool  allowed = guard->m_sources.m_allowed && guard->m_sources.m_allowed( guard->m_sources.m_context, why );
+		const bool  allowed = guard->m_sources.m_allowed &&
+		                     guard->m_sources.m_allowed( guard->m_sources.m_context, why );
 		if( !allowed ) {
 			++guard->m_kept;
-			console_print( "[p2sr] leaderboard guard: kept the finish from the boards (%s)\n", why ? why : "not legal" );
+			console_print( "[p2sr] leaderboard guard: kept the finish from the boards (%s)\n",
+			               why ? why : "not legal" );
+
 			return;
 		}
 
+		// it does, so the game's own upload runs.
 		++guard->m_passed;
-		console_print( "[p2sr] leaderboard guard: the game uploads the finish\n" );
-		guard->m_update.previous< update_fn_t >( )( self, key_values );
+		console_detail( "[p2sr] leaderboard guard: the game uploads the finish\n" );
+		m_UpdateLeaderboardData.original( player, finish );
 	}
 
 }

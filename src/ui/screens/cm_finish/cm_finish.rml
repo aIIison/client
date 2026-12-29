@@ -2,164 +2,608 @@
 <head>
 	<title>Run finished</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
-	<!--
-		The run-finished panel (#326), in place of the game's own scoreboard,
-		over the finished chamber, bound to the 'cm_finish' data model from
-		features/cm/cm_finish_screen. focus is the highlighted button: 0
-		Restart, 1 Next chamber, 2 Chamber list, 3 Watch demo. It
-		fades in with the screen fade; what it shows is set before it opens.
-		Nothing in it shows or hides with data-if: the eyebrow, the New PB
-		badge, the fix line, the host lines, the recorded partner's wait
-		(partner_waited, #974) and the check fade (.swap), so
-		a panel opened again over itself never jumps. The Saved tag, the
-		boards line, the line about submitting it to the boards (#937, faded
-		out when that is off) and, for an attempt that isn't saved, what
-		makes the next one count sit together at the top right; the gaps and the rank
-		grey out for an attempt that isn't saved. Each split shows its time
-		and possible time save (#613); one that set a gold lights up once
-		as the panel opens.
-	-->
+	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/rcss" href="../../theme/board.rcss"/>
+	<link type="text/rcss" href="../../theme/finish.rcss"/>
+	<!-- The time and splits always describe the finished run. Boards follow
+	     the selected chamber. Keep the lists in one window, with shared
+	     baselines and a gutter instead of separate cards or rules. -->
 	<style>
-		/* the finished chamber stays in view behind it, darkened. */
-		body {
-			background-color: #00000000;
+		.finish-window {
+			width: 1064dp;
+			max-width: 96%;
+			height: 796dp;
+			max-height: 94%;
+			padding: 32dp;
+			gap: 26dp;
 		}
 
-		#screen-content {
-			align-items: center;
-			justify-content: center;
-			background-color: #0E0F11B8;
+		.finish-head,
+		.finish-body {
+			gap: 52dp;
 		}
 
-		.finish {
-			width: 940dp;
-			max-width: 94%;
+		.finish-head,
+		.finish-foot,
+		.finish-tabs,
+		.table-head,
+		.map-choice,
+		.note {
+			flex-shrink: 0;
 		}
 
-		.finish-name {
-			font-size: 30dp;
-			font-weight: 600;
-			color: #ECEDEF;
+		.finish-body {
+			flex: 1 1 0dp;
+			align-items: stretch;
+			min-height: 0dp;
 		}
 
-		.new-pb {
-			opacity: 0;
-			transition: opacity 0.12s quadratic-out;
+		.left {
+			flex: 0 0 34%;
+			min-width: 0dp;
 		}
 
-		.new-pb.shown {
-			opacity: 1;
+		.right {
+			flex: 1 1 0dp;
+			min-width: 0dp;
 		}
 
-		/* the Saved tag with what happens with the boards and, when it
-		   isn't saved, the fix, right-aligned beside the chamber's name. */
-		.finish-status {
-			gap: 6dp;
-			align-items: flex-end;
-			flex: 0 1 auto;
-			max-width: 420dp;
-		}
-
-		.boards-line,
-		.fix-line {
-			font-size: 14dp;
-			text-align: right;
-			color: #9BA1AB;
+		.result-status {
 			transition: color 0.12s quadratic-out;
 		}
 
-		.fix-line {
-			color: #ECEDEF;
+		.result-status:hover {
+			color: #F2F4F5;
 		}
 
-		.boards-line.problem {
-			color: #FF9A4D;
+		.finish-head .right {
+			gap: 20dp;
+			align-items: center;
 		}
 
-		.tag.not-saved {
-			background-color: #FF9A4D1F;
-			color: #FF9A4D;
+		.clock {
+			flex: 1 1 0dp;
 		}
 
-		.actions {
+		.records {
+			gap: 6dp;
+			min-width: 178dp;
+		}
+
+		.records .stat-line {
 			gap: 12dp;
-			flex-wrap: wrap;
 		}
 
-		.hints-row {
-			margin-top: 20dp;
+		.finish-tabs,
+		.map-choice {
+			height: 40dp;
+			margin-bottom: 4dp;
 		}
 
-		.host-note {
-			margin-bottom: -6dp;
+		.map-choice .dropdown {
+			width: 100%;
 		}
 
-		/* the splits' columns line up under their heads. */
+		.map-choice .dropdown-button {
+			font-size: 23dp;
+		}
+
+		/* the visible chevron ends where the PBs under it do, whatever its picture's empty edge. */
+		.map-choice .dropdown-button img {
+			right: -2dp;
+		}
+
+		.finish-tabs .tabs {
+			flex-shrink: 0;
+		}
+
+		.results {
+			flex: 1 1 0dp;
+			min-height: 0dp;
+		}
+
+		.scroll {
+			flex: 0 1 auto;
+			min-height: 0dp;
+			overflow-y: auto;
+		}
+
+		/* the rows' text stands on the columns' edges, and a marked row
+		   reaches past them. */
+		.table,
+		.table-head {
+			margin: 0dp -12dp;
+		}
+
+		/* a list's scrollbar takes no width and sits right of the rows, so they
+		   stay under their column heads when the list scrolls. */
+		.table.scroll {
+			margin-right: -22dp;
+			padding-right: 10dp;
+		}
+
+		.table.scroll scrollbarvertical {
+			margin-left: -10dp;
+		}
+
+		.table-head {
+			height: 34dp;
+			padding: 0dp 12dp;
+		}
+
+		.table-row {
+			height: 40dp;
+			padding: 0dp 12dp;
+		}
+
+		.table-row .col-name,
+		.table-row .col-time,
+		.table-row .col-count {
+			font-size: 22dp;
+		}
+
+		.col-num {
+			flex: 0 0 40dp;
+		}
+
+		.col-time,
+		.col-count {
+			flex: 0 0 94dp;
+		}
+
+		/* the picked chamber, and the player's own run; the row the keys are on is white. */
+		.table-row.picked:not(.selected) {
+			background-color: #FFFFFF26;
+		}
+
+		.table-row.picked .col-name {
+			font-weight: 600;
+		}
+
+		.table-row.picked:not(.selected) .col-name,
+		.table-row.current:not(.selected) .col-num {
+			color: #FFFFFF;
+		}
+
+		.board .table {
+			gap: 0dp;
+		}
+
+		.board .empty-state {
+			padding: 8dp 0dp;
+		}
+
+		.board .col-num {
+			flex-basis: 62dp;
+		}
+
+		.board .board-rank {
+			font-weight: 600;
+		}
+
+		.board .board-rows .board-row {
+			height: 40dp;
+			gap: 0dp;
+		}
+
+		/* as on every board: the time takes the width it needs, beside its row's buttons. */
+		.board .board-row .col-time {
+			flex-basis: auto;
+			min-width: 37dp;
+			margin-left: 18dp;
+		}
+
+		.portrait {
+			position: relative;
+			width: 24dp;
+			height: 24dp;
+			margin-right: 12dp;
+		}
+
+		.portrait .friend-badge {
+			width: 11dp;
+			height: 11dp;
+			right: -4dp;
+			bottom: -4dp;
+		}
+
+		.portrait .friend-badge img {
+			width: 11dp;
+			height: 11dp;
+		}
+
+		.board-row.selected .board-player .board-name {
+			color: #0F1316;
+		}
+
+		.table-row.selected .button.small.icon-button.ghost img {
+			image-color: #0F1316;
+		}
+
+		.note {
+			gap: 8dp;
+		}
+
+		/* either tab's tools: one goes as the other comes, at the right end. */
+		.tab-tools {
+			margin-left: auto;
+		}
+
+		.board-tools {
+			gap: 8dp;
+		}
+
+		.board-tool.filter {
+			gap: 8dp;
+			margin-right: 6dp;
+		}
+
+		.compare-tools {
+			gap: 4dp;
+		}
+
+		.compare-label {
+			margin-right: 8dp;
+			font-size: 20dp;
+			color: #C3CACF;
+			white-space: nowrap;
+		}
+
+		/* the Splits tab's rows are the theme's table rows, like the lists
+		   beside them, with the timer's split cells in them. */
+		.finish-splits .table-row,
+		.finish-splits .table-head {
+			gap: 10dp;
+		}
+
+		.finish-splits .split-name {
+			font-size: 22dp;
+			color: #F2F4F5;
+		}
+
 		.finish-splits .split-time,
-		.finish-splits .split-save,
+		.finish-splits .split-delta {
+			font-size: 20dp;
+		}
+
+		.finish-splits .split-time,
+		.finish-splits .split-delta,
 		.finish-splits .column-head {
-			min-width: 88dp;
+			flex: 0 0 76dp;
+			min-width: 0dp;
 			text-align: right;
 			white-space: nowrap;
+		}
+
+		.finish-splits .selected .split-name,
+		.finish-splits .selected .split-time {
+			color: #0F1316;
+		}
+
+		.finish-splits .selected .split-time.target {
+			color: #0F1316B3;
+		}
+
+		.finish-splits .selected .split-delta.ahead {
+			color: #0F62A6;
+		}
+
+		.finish-splits .selected .split-delta.behind {
+			color: #B4530A;
+		}
+
+		.finish-splits .selected .split-delta.gold {
+			color: #8A6400;
+		}
+
+		.split-info {
+			flex-wrap: wrap;
+			gap: 10dp 22dp;
+			margin-top: 14dp;
+		}
+
+		.finish-splits .note {
+			margin-top: 16dp;
+		}
+
+		/* the partner's waits' head sits in the list, which already has the head's margins. */
+		.finish-splits .partner-head {
+			margin: 0dp;
+		}
+
+		.finish-splits .partner-head.after-splits {
+			margin-top: 12dp;
+		}
+
+		.spark-bars {
+			height: 32dp;
+			gap: 6dp;
+			align-items: flex-end;
+		}
+
+		.spark-bar {
+			flex: 1 1 0dp;
+			background-color: #FFFFFF3D;
+		}
+
+		.spark-bar.pb {
+			background-color: #F2F4F5;
+		}
+
+		@media (max-width: 1100dp) {
+			.finish-window {
+				padding: 24dp;
+				gap: 20dp;
+			}
+
+			.finish-head,
+			.finish-body {
+				gap: 36dp;
+			}
+
+			.clock .stat.large .stat-value {
+				font-size: 54dp;
+			}
+
+			.clock,
+			.finish-head .right {
+				gap: 12dp;
+			}
+
+			.col-time,
+			.col-count {
+				flex-basis: 82dp;
+			}
+
+			.buttons {
+				gap: 24dp;
+			}
+		}
+
+		@media (max-width: 900dp) {
+			.finish-window {
+				padding: 16dp;
+				gap: 14dp;
+			}
+
+			.finish-head,
+			.finish-body {
+				gap: 26dp;
+			}
+
+			.board-tool {
+				padding: 0dp 5dp;
+				font-size: 16dp;
+			}
+
+			.board-tools {
+				gap: 3dp;
+			}
+
+			.board-tool.filter {
+				gap: 4dp;
+				margin-right: 0dp;
+			}
+
+			.table-row .col-name,
+			.table-row .col-time,
+			.table-row .col-count {
+				font-size: 20dp;
+			}
+
+			.records {
+				min-width: 146dp;
+			}
+
+			.records .stat-line {
+				gap: 8dp;
+				font-size: 16dp;
+			}
+
+			.stat-line-value {
+				font-size: 20dp;
+			}
+
+			.chamber-name {
+				font-size: 32dp;
+			}
+
+			.clock .stat.large .stat-value {
+				font-size: 40dp;
+			}
+
+			.finish-splits .table-row,
+			.finish-splits .table-head {
+				gap: 6dp;
+			}
+
+			.finish-splits .split-name {
+				font-size: 20dp;
+			}
+
+			.finish-splits .split-time,
+			.finish-splits .split-delta,
+			.finish-splits .column-head {
+				flex-basis: 60dp;
+				font-size: 18dp;
+			}
+
+			.compare-label {
+				display: none;
+			}
+
+			.finish-foot .main-action {
+				padding: 0dp 18dp;
+				font-size: 23dp;
+			}
+
+			.finish-foot .plain {
+				font-size: 20dp;
+			}
+
+			.buttons {
+				gap: 18dp;
+			}
 		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="cm_finish" data-event-keydown="key(ev.key_identifier)">
-	<div class="card finish">
-		<div class="row spread" style="align-items: flex-start; gap: 24dp;">
-			<div class="column" style="gap: 4dp; flex: 1 1 0dp; min-width: 0dp;">
+	<div class="card finish-window">
+		<!-- the run: chamber and status on the left, times and records on the right -->
+		<div class="row finish-head">
+			<div class="column left" data-event-click="column(1)">
 				<span class="eyebrow swap" data-class-hidden="!has_eyebrow">{{ eyebrow }}</span>
-				<span class="finish-name">{{ name }}</span>
+				<span class="chamber-name">{{ name }}</span>
+				<div class="row result-status" data-class-problem="!saved || boards_problem" data-event-click="details()">
+					<img class="swap" data-class-hidden="saved" src="../../theme/icons/warning.tga"/>
+					<img class="swap" data-class-hidden="!saved" src="../../theme/icons/check.tga"/>
+					<span>{{ status }}</span><img src="../../theme/icons/chevron-down.tga"/>
+				</div>
 			</div>
-			<div class="column finish-status">
-				<div class="tag" data-class-not-saved="!saved"><img class="swap" src="../../theme/icons/check.tga" data-class-hidden="!saved"/>{{ status }}</div>
-				<span class="fix-line swap" data-class-hidden="!has_fix">{{ fix }}</span>
-				<span class="boards-line" data-class-problem="boards_problem">{{ boards }}</span>
-				<span class="boards-line swap" data-class-hidden="!has_submit" data-class-problem="submit_problem">{{ submit }}</span>
+			<div class="row right spread" data-event-click="column(1)">
+				<div class="row clock">
+					<div class="stat large">
+						<div class="stat-label">Final time <span class="badge accent swap" data-class-hidden="!new_pb">New PB</span></div>
+						<div class="stat-value">{{ time }}</div>
+						<span class="caption text-4 swap" data-class-hidden="!coop_guest">Your host's time</span>
+					</div>
+					<div class="stat small">
+						<div class="stat-label">Gap to PB</div>
+						<div class="stat-value" data-class-behind="has_delta &amp;&amp; behind" data-class-ahead="saved &amp;&amp; has_delta &amp;&amp; !behind" data-class-empty="!has_delta">{{ delta }}</div>
+					</div>
+				</div>
+				<div class="column records">
+					<div class="stat-line"><span>{{ pb_label }}</span><span class="stat-line-value" data-class-empty="pb == '—'">{{ pb }}</span></div>
+					<div class="stat-line"><span>World record</span><span class="stat-line-value" data-class-empty="!board_known">{{ world_record }}</span></div>
+					<div class="stat-line"><span>Board rank</span><span class="stat-line-value" data-class-empty="!board_known"><rank-label data-attr-rank="rank"/></span></div>
+				</div>
 			</div>
 		</div>
 
-		<div class="row spread" style="align-items: flex-end; gap: 16dp;">
-			<div class="stat large">
-				<div class="stat-label">Final time <span class="badge accent new-pb" data-class-shown="new_pb">New PB</span></div>
-				<div class="stat-value">{{ time }}</div>
-				<div class="caption text-5 swap" data-class-hidden="!coop_guest">Your host's time</div>
+		<!-- why it did not save, or what the boards said -->
+		<div class="column note swap" data-class-hidden="!details" data-class-problem="boards_problem">
+			<span class="swap" data-class-hidden="!has_fix">{{ fix }}</span>
+			<span>{{ boards }}</span>
+		</div>
+		<div class="row finish-body">
+			<!-- the chambers to start next -->
+			<div class="column left">
+				<div class="map-choice" data-for="row : chapters"><template src="p2sr-dropdown"/></div>
+				<div class="table-head"><span class="col-num"/><span class="col-name">Chamber</span><span class="col-time">PB</span></div>
+				<div class="table scroll">
+					<div class="table-row" data-for="row : levels" data-class-picked="row.index == cursor" data-class-selected="column == 0 &amp;&amp; row.index == cursor" data-class-current="row.index == current" data-event-click="pick(row.index)" data-event-dblclick="load(row.index)">
+						<span class="col-num">{{ row.number }}</span>
+						<span class="col-name"><keep-in-view data-attrif-on="row.index == cursor"/>{{ row.name }}</span>
+						<span class="col-time lead" data-class-empty="!row.has_pb">{{ row.pb }}</span>
+					</div>
+				</div>
 			</div>
-			<div class="row" style="gap: 24dp; padding-bottom: 4dp;">
-				<div class="stat small"><div class="stat-label">Gap to PB</div><div class="stat-value" data-class-behind="saved &amp;&amp; has_delta &amp;&amp; behind" data-class-ahead="saved &amp;&amp; has_delta &amp;&amp; !behind" data-class-empty="!saved || !has_delta">{{ delta }}</div></div>
-				<div class="stat small"><div class="stat-label">{{ pb_label }}</div><div class="stat-value">{{ pb }}</div></div>
+			<div class="column right">
+				<!-- the Board and Splits tabs, with each one's tools -->
+				<div class="row finish-tabs">
+					<div class="segmented tabs">
+						<div class="segment" data-class-selected="board_tab == 0" data-event-click="tab(0)">Board</div>
+						<div class="segment" data-class-selected="board_tab == 1" data-event-click="tab(1)">Splits</div>
+					</div>
+					<div class="row tab-tools">
+						<div class="row board-tools swap" data-class-hidden="board_tab != 0">
+							<div class="row board-tool filter" data-class-disabled="!steam" data-event-click="friends()">
+								<div class="toggle" data-class-on="friends_only"><div class="toggle-knob"/></div><span>Friends only</span>
+							</div>
+							<div class="board-tool jump" data-class-disabled="!has_pb" data-event-click="jump(0)">My PB</div>
+							<div class="board-tool jump" data-class-disabled="!can_wr" data-event-click="jump(1)">WR</div>
+						</div>
+						<div class="row board-tools compare-tools swap" data-class-hidden="board_tab != 1">
+							<span class="compare-label">Race against</span>
+							<div class="segment" data-class-selected="comparison == 0" data-event-click="compare_with(0)">PB</div>
+							<div class="segment" data-class-selected="comparison == 2" data-event-click="compare_with(2)">WR</div>
+							<div class="segment" data-class-selected="comparison == 1" data-event-click="compare_with(1)">Golds</div>
+							<div class="segment swap" data-class-hidden="!picked_run" data-class-selected="comparison == 3" data-event-click="compare_with(3)">Picked run</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- the board -->
+				<div class="column board results swap" data-class-hidden="board_tab == 1">
+					<span class="card-title swap" data-class-hidden="!picking">{{ picked }}</span>
+					<div class="table-head swap" data-class-hidden="!has_board"><span class="col-num"/><span class="col-name">Runner</span><span class="col-time">Time</span><span class="col-count">vs PB</span></div>
+					<div class="table scroll swap" data-class-hidden="!has_board">
+						<row-window data-attr-rows="board_total" data-attr-first="board_first" data-attr-capacity="board_capacity" data-attr-index="board_cursor" data-attr-serial="board_serial" data-attrif-nearest="nearest" data-event-windowchange="scroll_board(ev.first)" pitch="40"/>
+						<div class="board-rows">
+						<div class="board-row table-row" data-for="entry : board_rows" p2sr-layout-boundary="1" data-style-top="(entry.place * 40) + 'dp'" data-class-selected="column == 2 &amp;&amp; board_cursor == entry.place" data-class-picked="entry.you" data-event-click="pick_board(entry.place)">
+							<rank-label class="board-rank col-num" data-attr-rank="entry.rank" data-attrif-on-white="column == 2 &amp;&amp; board_cursor == entry.place"/>
+							<div class="portrait swap" data-class-hidden="entry.coop"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.is_friend"><img src="../../theme/icons/friend.tga"/></div></div>
+							<span class="board-name col-name swap" data-class-hidden="entry.coop">{{ entry.name }}</span>
+							<div class="board-players swap" data-class-hidden="!entry.coop">
+								<div class="board-player" data-class-atlas="entry.roles">
+									<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.runner_avatar == ''" data-attr-src="entry.runner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
+									<span class="board-name">{{ entry.runner }}</span>
+									<div class="icon-slots">
+										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 0)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
+									</div>
+								</div>
+								<div class="board-player" data-class-pbody="entry.roles">
+									<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.partner_avatar == ''" data-attr-src="entry.partner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.partner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
+									<span class="board-name">{{ entry.partner }}</span>
+									<div class="icon-slots">
+										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 1)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
+									</div>
+								</div>
+							</div>
+							<div class="board-buttons icon-slots">
+								<div class="icon-slot swap" data-class-hidden="entry.coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
+								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.can_compare" data-class-on="entry.compared" data-event-click="compare_board(entry.place)" data-attr-tip="entry.compared ? 'Comparing' : 'Compare'"><img src="../../theme/icons/swap.tga"/></icon-button></div>
+							</div>
+							<span class="col-time lead">{{ entry.time }}</span>
+							<span class="col-count quiet" data-class-empty="!entry.has_gap">{{ entry.gap }}</span>
+						</div>
+						</div>
+					</div>
+					<span class="empty-state swap" data-class-hidden="board_note == ''">{{ board_note }}</span>
+				</div>
+
+				<!-- the splits -->
+				<div class="column results finish-splits swap" data-class-hidden="board_tab != 1">
+					<span class="card-title swap" data-class-hidden="!picking">{{ name }}</span>
+					<div class="table-head swap" data-class-hidden="splits.size == 0"><span class="col-name">Split</span><span class="column-head">Time</span><span class="column-head">Compare</span><span class="column-head">Delta</span></div>
+					<div class="table scroll">
+						<div class="table-row" data-for="split : splits" data-class-selected="column == 2 &amp;&amp; split_cursor == it_index" data-class-gold-flash="split.gold" data-event-click="pick_split(it_index)">
+							<span class="split-label"><span class="split-name"><keep-in-view data-attrif-on="board_tab == 1 &amp;&amp; split_cursor == it_index"/>{{ split.name }}</span><span class="split-pills swap" data-class-hidden="!split.blue_shown &amp;&amp; !split.orange_shown"><span class="player-pill swap" data-class-hidden="!split.blue_shown" data-class-muted="!split.blue_reached"><span class="pill-value" data-class-gold="split.blue_gold">{{ split.blue }}</span></span><span class="player-pill orange swap" data-class-hidden="!split.orange_shown" data-class-muted="!split.orange_reached"><span class="pill-value" data-class-gold="split.orange_gold">{{ split.orange }}</span></span></span></span>
+							<span class="split-time">{{ split.time }}</span>
+							<span class="split-time target page-turn" data-class-turned="compare_turned" data-class-empty="!split.compared">{{ split.compare }}</span>
+							<span class="split-delta page-turn" data-class-turned="compare_turned" data-class-ahead="split.ahead" data-class-behind="split.behind" data-class-gold="split.gold">{{ split.delta }}</span>
+						</div>
+						<!-- with a recorded partner: what it waited for, in
+						     order, when each wait was over and how long it was. -->
+						<div class="table-head partner-head swap" data-class-hidden="waits.size == 0" data-class-after-splits="splits.size > 0"><span class="col-name">Partner's wait</span><span class="column-head">Time</span><span class="column-head"/><span class="column-head">Waited</span></div>
+						<div class="table-row" data-for="wait : waits">
+							<span class="split-label"><span class="split-name">{{ wait.name }}</span></span>
+							<span class="split-time">{{ wait.time }}</span>
+							<span class="split-time"/>
+							<span class="split-time">{{ wait.waited }}</span>
+						</div>
+					</div>
+					<div class="row split-info note">
+						<span>{{ golds }}</span><span class="swap" data-class-hidden="!golds_shown">Sum of best {{ sum_of_best }}</span><span class="page-turn" data-class-turned="compare_turned" data-class-behind="saved &amp;&amp; has_gap &amp;&amp; gap_behind" data-class-ahead="saved &amp;&amp; has_gap &amp;&amp; !gap_behind">{{ gap_label }} {{ gap }}</span>
+					</div>
+					<div class="column note swap" data-class-hidden="!has_spark">
+						<div class="row" style="gap: 14dp;"><span class="text">PB history</span><span>{{ spark_note }}</span></div>
+						<div class="row spark-bars"><div class="spark-bar" data-for="bar : bars" data-class-pb="bar.pb" data-style-height="bar.height + '%'" data-attr-title="bar.time"><span/></div></div>
+					</div>
+				</div>
 			</div>
 		</div>
-
-		<div class="card-section">
-			<div class="stat small" style="align-items: flex-start; flex: 1 1 0dp;"><div class="stat-label">Sum of best</div><div class="stat-value">{{ sum_of_best }}</div></div>
-			<div class="stat small"><div class="stat-label">World record</div><div class="stat-value" data-class-empty="!board_known">{{ world_record }}</div></div>
-			<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value" data-class-behind="saved &amp;&amp; has_wr_gap &amp;&amp; wr_behind" data-class-ahead="saved &amp;&amp; has_wr_gap &amp;&amp; !wr_behind" data-class-empty="!saved || !has_wr_gap">{{ wr_gap }}</div></div>
-			<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value" data-class-empty="!saved || !board_known">{{ rank }}</div></div>
+		<span class="note swap" data-class-hidden="!partner_waited">Recorded partner waited {{ partner_wait }}</span>
+		<span class="note swap" data-class-hidden="!coop_guest">Your host picks the next chamber.</span>
+		<div class="row spread finish-foot">
+			<div class="row buttons">
+				<div class="button" data-class-primary="!picking || coop_guest" data-class-main-action="!picking || coop_guest" data-class-plain="picking &amp;&amp; !coop_guest" data-event-click="select(0)"><span class="kbd" data-class-on-accent="!picking || coop_guest">R</span>Restart</div>
+				<div class="button primary main-action swap" data-class-hidden="!picking || coop_guest" data-event-click="play_selected()"><span class="kbd on-accent swap" data-class-hidden="column != 0">Enter</span>Play {{ picked }}</div>
+				<div class="button plain swap" data-class-hidden="picking &amp;&amp; !coop_guest" data-class-disabled="!can_next" data-event-click="select(1)"><span class="kbd">N</span>{{ next_label }}</div>
+				<div class="button plain" data-class-disabled="!can_watch" data-event-click="select(3)"><span class="kbd">W</span>Watch demo</div>
+			</div>
+			<div class="button plain" data-event-click="select(2)"><span class="kbd">M</span>Main menu</div>
 		</div>
-
-		<div class="column finish-splits swap" style="gap: 8dp;" data-class-hidden="splits.size == 0">
-			<div class="split"><span class="split-name eyebrow">Split</span><span class="column-head eyebrow">Time</span><span class="column-head eyebrow">Time save</span></div>
-			<div class="split" data-for="split : splits" data-class-gold-flash="split.gold"><span class="split-name">{{ split.name }}</span><span class="split-time">{{ split.time }}</span><span class="split-save" data-class-gold="split.gold">{{ split.save }}</span></div>
-		</div>
-
-		<div class="stat-line"><span>Golds</span><span class="body-s text-3">{{ golds }}</span></div>
-		<div class="stat-line swap" data-class-hidden="!partner_waited"><span>Recorded partner waited</span><span class="body-s text-3">{{ partner_wait }}</span></div>
-
-		<span class="caption text-5 host-note swap" data-class-hidden="!coop_guest">Your host picks the next chamber.</span>
-
-		<div class="row actions">
-			<div class="button primary" data-class-is-hover="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)"><img src="../../theme/icons/restart.tga"/>Restart<span class="kbd on-accent">R</span></div>
-			<div class="button" data-class-is-hover="focus == 1" data-class-disabled="!can_next" data-event-mouseover="focus(1)" data-event-click="select(1)"><img src="../../theme/icons/chevron-right.tga"/>{{ next_label }}<span class="kbd">N</span></div>
-			<div class="button" data-class-is-hover="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)"><img src="../../theme/icons/chambers.tga"/>Chamber list<span class="kbd">B</span></div>
-			<div class="button" data-class-is-hover="focus == 3" data-class-disabled="!can_watch" data-event-mouseover="focus(3)" data-event-click="select(3)"><img src="../../theme/icons/demo.tga"/>Watch demo<span class="kbd">W</span></div>
-		</div>
-	</div>
-
-	<div class="hints hints-row">
-		<span class="hint"><span class="kbd">←→</span>Choose</span>
-		<span class="hint"><span class="kbd">Enter</span>Select</span>
-		<span class="hint"><span class="kbd">Esc</span>Back to the chamber</span>
 	</div>
 </body>
 </rml>

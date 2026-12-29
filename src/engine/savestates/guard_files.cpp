@@ -1,65 +1,87 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see arena.h and
-// THIRD_PARTY_NOTICES.md for the full notice.
 #include "guards.h"
 
 #include "call_site.h"
 #include "file_hooks.h"
 #include "os.h"
+#include "page_array.h"
 #include "pin_set.h"
 #include "snapshot_memory.h"
 
 #include <atomic>
 #include <cstring>
 #include <mutex>
+#include <utility>
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::guards::files {
 
-	// the engine's file objects (pack files, the map's BSP, VPK chunks) are
-	// in the arena, but their OS handles are not. a level change closes the
-	// old map's BSP and opens the new one, which usually gets the same handle
-	// value: after a restore the old pack file would read the new map through
-	// it. so every file the game opens itself is tracked with the savestates
-	// that refer to it: the game closing one a savestate still needs is
-	// deferred (it sees a successful close, the handle stays open and its
-	// value isn't reused), a restore gives the game back the restored
-	// savestate's files with the file pointer and, for a file being written
-	// (a demo), the size they had at save time, and closes the others.
+	// the engine's file and wait objects are in the arena, their OS handles are not. so a handle a savestate needs
+	// stays open when the game closes it, and a load puts the file pointers back (docs/re/savestates.md, "Guards").
 	namespace {
 
-		bool       g_installed{ };
-		bool       g_overflow{ };
-		std::mutex g_mutex;  // the writers; a close's fast path reads without it
+		bool g_installed{ };
+		bool g_overflow{ };
 
-		// the game's open files by handle value, open addressing. on Windows a
-		// close runs for every handle of the process, also while the other
-		// threads are stopped, so it looks a handle up without the lock: entries never
-		// move. a removed one becomes a tombstone, and when they pile up the
-		// live entries go to a fresh table. a reader may still be scanning the
-		// old one, so it is freed only a few rebuilds later.
+		// the writers; a close's fast path reads without it. recursive, as stopping the threads closes handles too.
+		std::recursive_mutex g_mutex;
+
+		// the game's open handles by their value, open addressing. a close looks a
+		// handle up without the lock, so entries never move: a removed one
+		// becomes a tombstone, and a full table is replaced as a whole (rebuild).
 		constexpr std::uintptr_t empty{ 0 };
 		constexpr std::uintptr_t tombstone{ 1 };  // handle values are multiples of 4
 
-		struct entry_t {
-			std::atomic< std::uintptr_t > m_handle;
-			slot_mask_t                   m_mask;      // the savestates taken while it was open
-			bool                          m_alive;     // the current timeline has it open
-			bool                          m_writable;  // opened with write access
+		// a handle in the current timeline.
+		enum class state_t : std::uint8_t {
+			open,
+			closed,       // the game closed it; a savestate keeps it open
+			left_behind,  // a load went back to before it was made
 		};
 
-		constexpr std::size_t capacity{ 8192 };  // a power of two
-		constexpr std::size_t max_live{ capacity / 4 };
-		constexpr std::size_t max_used{ capacity / 2 };  // live entries and tombstones
-		constexpr std::size_t table_bytes{ capacity * sizeof( entry_t ) };
+		struct entry_t {
+			std::atomic< std::uintptr_t > m_handle;
+			slot_mask_t                   m_mask;  // the savestates taken while it was open
+			object_t                      m_object;
+			state_t                       m_state;
+		};
+
+		// about 1,000 handles are open on a map, and each savestate keeps nearly as many the game has closed since.
+		constexpr std::size_t capacity{ 65536 };  // a power of two
+		constexpr std::size_t max_live{ capacity / 2 };
+		constexpr std::size_t max_used{ capacity / 4 * 3 };  // live entries and tombstones
+		constexpr std::size_t max_files{ 4096 };             // of the open handles, those that are files
 		constexpr std::size_t retired_tables{ 4 };
 
 		std::atomic< entry_t* > g_table{ };
 		std::size_t             g_live{ };
 		std::size_t             g_used{ };
 		entry_t*                g_retired[ retired_tables ]{ };  // oldest first
+		std::uintptr_t          g_kept_file{ };                  // the last written file closed since closing_next( ) that is kept open
 
 		std::size_t home( std::uintptr_t handle ) noexcept {
 			return static_cast< std::size_t >( ( ( handle >> 2 ) * 2654435761u ) & ( capacity - 1 ) );
+		}
+
+		bool in_use( const entry_t& entry ) noexcept {
+			const std::uintptr_t handle = entry.m_handle.load( );
+			return handle != empty && handle != tombstone;
+		}
+
+		// takes no lock: entries never move.
+		const entry_t* lookup( const entry_t* table, std::uintptr_t handle ) noexcept {
+			std::size_t index = home( handle );
+			for( std::size_t seen = 0; seen < capacity; ++seen ) {
+				const std::uintptr_t value = table[ index ].m_handle.load( std::memory_order_acquire );
+				if( value == handle )
+					return &table[ index ];
+
+				if( value == empty )
+					return nullptr;
+
+				index = ( index + 1 ) % capacity;
+			}
+
+			return nullptr;
 		}
 
 		bool maybe_tracked( std::uintptr_t handle ) noexcept {
@@ -67,76 +89,81 @@ namespace p2sr::savestates::guards::files {
 			const entry_t* const table = g_table.load( std::memory_order_acquire );
 			if( !table || handle == empty || handle == tombstone )
 				return false;
-			for( std::size_t index = home( handle ), seen = 0; seen < capacity; index = ( index + 1 ) & ( capacity - 1 ), ++seen ) {
-				const std::uintptr_t value = table[ index ].m_handle.load( std::memory_order_acquire );
-				if( value == handle )
-					return true;
-				if( value == empty )
-					return false;
-			}
-			return false;
+
+			return lookup( table, handle ) != nullptr;
 		}
 
 		// under g_mutex.
 		entry_t* find( std::uintptr_t handle ) noexcept {
-			entry_t* const table = g_table.load( );
-			for( std::size_t index = home( handle ), seen = 0; seen < capacity; index = ( index + 1 ) & ( capacity - 1 ), ++seen ) {
-				const std::uintptr_t value = table[ index ].m_handle.load( );
-				if( value == handle )
-					return &table[ index ];
-				if( value == empty )
-					return nullptr;
-			}
-			return nullptr;
+			return const_cast< entry_t* >( lookup( g_table.load( ), handle ) );
 		}
 
-		void place( entry_t* table, std::uintptr_t handle, slot_mask_t mask, bool alive, bool writable ) noexcept {
+		// true when it took an empty entry, false for a tombstone.
+		bool place( entry_t* table, std::uintptr_t handle, slot_mask_t mask, object_t object, state_t state ) noexcept {
 			std::size_t index = home( handle );
-			for( std::uintptr_t value; ( value = table[ index ].m_handle.load( ) ) != empty && value != tombstone; )
-				index = ( index + 1 ) & ( capacity - 1 );
-			table[ index ].m_mask     = mask;
-			table[ index ].m_alive    = alive;
-			table[ index ].m_writable = writable;
-			table[ index ].m_handle.store( handle, std::memory_order_release );
+			while( in_use( table[ index ] ) )
+				index = ( index + 1 ) % capacity;
+
+			entry_t&   entry     = table[ index ];
+			const bool was_empty = entry.m_handle.load( ) == empty;
+
+			// the handle last: from then on readers see the entry.
+			entry.m_mask   = mask;
+			entry.m_object = object;
+			entry.m_state  = state;
+			entry.m_handle.store( handle, std::memory_order_release );
+
+			return was_empty;
 		}
 
 		// under g_mutex.
 		void rebuild( ) {
-			auto* const fresh = static_cast< entry_t* >( os::allocate_pages( table_bytes, os::protection_t::read_write ) );
+			entry_t* const fresh = allocate_array< entry_t >( capacity );
 			if( !fresh )
 				return;
 
 			entry_t* const old = g_table.load( );
+
 			for( std::size_t index = 0; index < capacity; ++index ) {
-				const std::uintptr_t handle = old[ index ].m_handle.load( );
-				if( handle != empty && handle != tombstone )
-					place( fresh, handle, old[ index ].m_mask, old[ index ].m_alive, old[ index ].m_writable );
+				const entry_t& entry = old[ index ];
+				if( in_use( entry ) )
+					place( fresh, entry.m_handle.load( ), entry.m_mask, entry.m_object, entry.m_state );
 			}
+
 			g_table.store( fresh, std::memory_order_release );
 			g_used = g_live;
 
-			if( g_retired[ 0 ] )
-				os::free_pages( g_retired[ 0 ], table_bytes );
+			// a reader may still be scanning the old table: it goes a few rebuilds later.
+			free_array( g_retired[ 0 ], capacity );
+
 			std::memmove( g_retired, g_retired + 1, ( retired_tables - 1 ) * sizeof( entry_t* ) );
 			g_retired[ retired_tables - 1 ] = old;
 		}
 
-		void add( std::uintptr_t handle, bool writable ) {
-			std::lock_guard< std::mutex > guard{ g_mutex };
+		void add( std::uintptr_t handle, object_t object ) {
+			std::lock_guard< std::recursive_mutex > guard{ g_mutex };
+
+			// a stale entry, closed behind our back: this is a new handle.
 			if( entry_t* const entry = find( handle ) ) {
-				// a stale entry, closed behind our back: this is a new file.
-				entry->m_mask     = 0;
-				entry->m_alive    = true;
-				entry->m_writable = writable;
-			} else if( g_live >= max_live ) {
-				g_overflow = true;
-			} else {
-				if( g_used + 1 > max_used )
-					rebuild( );
-				place( g_table.load( ), handle, 0, true, writable );
-				++g_live;
-				++g_used;
+				entry->m_mask   = 0;
+				entry->m_object = object;
+				entry->m_state  = state_t::open;
+				return;
 			}
+
+			if( g_live >= max_live ) {
+				g_overflow = true;
+				return;
+			}
+
+			// too many tombstones: clear them out first.
+			if( g_used + 1 > max_used )
+				rebuild( );
+
+			if( place( g_table.load( ), handle, 0, object, state_t::open ) )
+				++g_used;
+
+			++g_live;
 		}
 
 		// under g_mutex.
@@ -145,31 +172,32 @@ namespace p2sr::savestates::guards::files {
 			--g_live;
 		}
 
-		template < typename function_t >
-		void for_each_live( function_t function ) {
-			entry_t* const table = g_table.load( );
-			for( std::size_t index = 0; index < capacity; ++index ) {
-				const std::uintptr_t handle = table[ index ].m_handle.load( );
-				if( handle != empty && handle != tombstone )
-					function( table[ index ] );
-			}
+		// a file is closed for good once nothing has it open. a wait object only if the game closed it: a thread that a
+		// load left running may still wait on one made since.
+		bool to_close( const entry_t& entry ) noexcept {
+			return entry.m_object != object_t::wait_object || entry.m_state == state_t::closed;
 		}
 
-		// remove the entries test picks (it may change them) and close their
-		// handles outside the lock.
-		template < typename test_t >
-		void close_where( test_t test ) {
+		// forget the handles neither the current timeline nor a savestate has open,
+		// and close them outside the lock.
+		void close_unused( ) {
 			static std::uintptr_t doomed[ max_live ];
 			std::size_t           count = 0;
 			{
-				std::lock_guard< std::mutex > guard{ g_mutex };
-				for_each_live( [ & ]( entry_t& entry ) {
-					if( test( entry ) ) {
+				std::lock_guard< std::recursive_mutex > guard{ g_mutex };
+				entry_t* const                          table = g_table.load( );
+				for( std::size_t index = 0; index < capacity; ++index ) {
+					entry_t& entry = table[ index ];
+					if( !in_use( entry ) || entry.m_state == state_t::open || entry.m_mask )
+						continue;
+
+					if( to_close( entry ) )
 						doomed[ count++ ] = entry.m_handle.load( );
-						remove( entry );
-					}
-				} );
+
+					remove( entry );
+				}
 			}
+
 			for( std::size_t index = 0; index < count; ++index )
 				close_file( doomed[ index ] );
 		}
@@ -186,14 +214,14 @@ namespace p2sr::savestates::guards::files {
 			position_t* m_files;
 			std::size_t m_count;
 		};
-		slot_t g_slots[ max_slots ]{ };
 
-		constexpr std::size_t slot_bytes{ max_live * sizeof( position_t ) };
+		slot_t g_slots[ max_slots ]{ };
 
 		const position_t* saved_position( std::size_t slot, std::uintptr_t handle ) noexcept {
 			for( std::size_t index = 0; index < g_slots[ slot ].m_count; ++index )
 				if( g_slots[ slot ].m_files[ index ].m_handle == handle )
 					return &g_slots[ slot ].m_files[ index ];
+
 			return nullptr;
 		}
 
@@ -203,9 +231,24 @@ namespace p2sr::savestates::guards::files {
 		void put_back( const position_t& saved, bool writable ) noexcept {
 			if( saved.m_size < 0 )
 				return;
+
 			if( writable )
 				os::truncate_file( saved.m_handle, saved.m_size );
+
 			os::set_file_position( saved.m_handle, saved.m_position );
+		}
+
+		// where a savestate's file is.
+		void note( slot_t& saved, const entry_t& entry ) noexcept {
+			position_t& position = saved.m_files[ saved.m_count++ ];
+			position.m_handle    = entry.m_handle.load( );
+			if( !os::file_position( position.m_handle, position.m_position, position.m_size ) )
+				position.m_size = -1;
+		}
+
+		bool closed_by_game( const entry_t& entry ) {
+			return entry.m_object == object_t::wait_object ? call_site::wait_object_caller( )
+			                                               : call_site::game_caller( );
 		}
 
 		bool valid( std::size_t slot ) noexcept {
@@ -214,23 +257,58 @@ namespace p2sr::savestates::guards::files {
 
 	}
 
-	void opened( std::uintptr_t handle, bool writable ) {
-		add( handle, writable );
+	void opened( std::uintptr_t handle, object_t object ) {
+		add( handle, object );
 	}
 
 	bool closing( std::uintptr_t handle ) {
 		if( !maybe_tracked( handle ) )
 			return true;
 
-		std::lock_guard< std::mutex > guard{ g_mutex };
-		if( entry_t* const entry = find( handle ) ) {
-			if( entry->m_mask && ( !entry->m_alive || call_site::game_caller( ) ) ) {
-				entry->m_alive = false;
-				return false;
-			}
+		std::lock_guard< std::recursive_mutex > guard{ g_mutex };
+		entry_t* const                          entry = find( handle );
+		if( !entry )
+			return true;
+
+		// asked first: looking for the caller walks the stack.
+		if( !entry->m_mask ) {
 			remove( *entry );
+			return true;
 		}
+
+		// a savestate still needs it: the game's close only ends it for the
+		// current timeline, and so does one that closed it before.
+		if( entry->m_state != state_t::open || closed_by_game( *entry ) ) {
+			entry->m_state = state_t::closed;
+
+			if( entry->m_object == object_t::written_file )
+				g_kept_file = handle;
+
+			return false;
+		}
+
+		remove( *entry );
 		return true;
+	}
+
+	void closing_next( ) noexcept {
+		std::lock_guard< std::recursive_mutex > guard{ g_mutex };
+		g_kept_file = 0;
+	}
+
+	slot_mask_t closed( const char* path ) {
+		std::uintptr_t file{ };
+		slot_mask_t    writers{ };
+		{
+			std::lock_guard< std::recursive_mutex > guard{ g_mutex };
+			file = std::exchange( g_kept_file, 0 );
+
+			// no savestate has it: it is closed.
+			if( const entry_t* const entry = file ? find( file ) : nullptr )
+				writers = entry->m_mask;
+		}
+
+		return writers && path && os::copy_file_to( file, path ) ? 0 : writers;
 	}
 
 	bool install( ) {
@@ -238,11 +316,13 @@ namespace p2sr::savestates::guards::files {
 			return true;
 
 		if( !g_table.load( ) ) {
-			auto* const table = static_cast< entry_t* >( os::allocate_pages( table_bytes, os::protection_t::read_write ) );
+			entry_t* const table = allocate_array< entry_t >( capacity );
 			if( !table )
 				return false;
+
 			g_table.store( table );
 		}
+
 		g_installed = install_hooks( );
 		return g_installed;
 	}
@@ -251,30 +331,63 @@ namespace p2sr::savestates::guards::files {
 		return g_installed && !g_overflow;
 	}
 
+	void lock( ) {
+		g_mutex.lock( );
+	}
+
+	void unlock( ) {
+		g_mutex.unlock( );
+	}
+
+	void pin( std::size_t slot ) {
+		if( !valid( slot ) )
+			return;
+
+		entry_t* const table = g_table.load( );
+		for( std::size_t index = 0; index < capacity; ++index )
+			if( in_use( table[ index ] ) && table[ index ].m_state == state_t::open )
+				table[ index ].m_mask |= slot_bit( slot );
+	}
+
+	void switch_to( std::size_t slot ) {
+		if( !valid( slot ) )
+			return;
+
+		entry_t* const table = g_table.load( );
+		for( std::size_t index = 0; index < capacity; ++index ) {
+			entry_t& entry = table[ index ];
+			if( !in_use( entry ) )
+				continue;
+
+			if( entry.m_mask & slot_bit( slot ) )
+				entry.m_state = state_t::open;
+			else if( entry.m_state == state_t::open )
+				entry.m_state = state_t::left_behind;
+		}
+	}
+
 	void on_save( std::size_t slot ) {
 		if( !valid( slot ) )
 			return;
 
 		slot_t& saved = g_slots[ slot ];
+		if( !saved.m_files )
+			saved.m_files = allocate_array< position_t >( max_files );
+
 		if( !saved.m_files ) {
-			saved.m_files = static_cast< position_t* >( os::allocate_pages( slot_bytes, os::protection_t::read_write ) );
-			if( !saved.m_files ) {
-				g_overflow = true;
-				return;
-			}
+			g_overflow = true;
+			return;
 		}
 
 		saved.m_count = 0;
-		std::lock_guard< std::mutex > guard{ g_mutex };
-		for_each_live( [ & ]( entry_t& entry ) {
-			if( !entry.m_alive || saved.m_count == max_live )
-				return;
-			entry.m_mask |= slot_bit( slot );
-			position_t& position = saved.m_files[ saved.m_count++ ];
-			position.m_handle    = entry.m_handle.load( );
-			if( !os::file_position( position.m_handle, position.m_position, position.m_size ) )
-				position.m_size = -1;
-		} );
+		std::lock_guard< std::recursive_mutex > guard{ g_mutex };
+		const entry_t* const                    table = g_table.load( );
+		for( std::size_t index = 0; index < capacity && saved.m_count < max_files; ++index ) {
+			const entry_t& entry = table[ index ];
+			const bool     file  = in_use( entry ) && entry.m_object != object_t::wait_object;
+			if( file && ( entry.m_mask & slot_bit( slot ) ) )
+				note( saved, entry );
+		}
 	}
 
 	void after_restore( std::size_t slot ) {
@@ -282,31 +395,35 @@ namespace p2sr::savestates::guards::files {
 			return;
 
 		{
-			std::lock_guard< std::mutex > guard{ g_mutex };
-			for_each_live( [ & ]( entry_t& entry ) {
-				// not open in the restored timeline.
-				if( !( entry.m_mask & slot_bit( slot ) ) ) {
-					entry.m_alive = false;
-					return;
-				}
-				entry.m_alive = true;
+			std::lock_guard< std::recursive_mutex > guard{ g_mutex };
+			entry_t* const                          table = g_table.load( );
+			for( std::size_t index = 0; index < capacity; ++index ) {
+				const entry_t& entry = table[ index ];
+				if( !in_use( entry ) || entry.m_state != state_t::open )
+					continue;
+
 				if( const position_t* const saved = saved_position( slot, entry.m_handle.load( ) ) )
-					put_back( *saved, entry.m_writable );
-			} );
+					put_back( *saved, entry.m_object == object_t::written_file );
+			}
 		}
-		close_where( []( const entry_t& entry ) { return !entry.m_alive && !entry.m_mask; } );
+
+		close_unused( );
 	}
 
 	void on_drop( std::size_t slot ) {
 		if( !valid( slot ) )
 			return;
 
-		close_where( [ slot ]( entry_t& entry ) {
-			entry.m_mask &= ~slot_bit( slot );
-			return !entry.m_alive && !entry.m_mask;
-		} );
-		if( g_slots[ slot ].m_files )
-			os::free_pages( g_slots[ slot ].m_files, slot_bytes );
+		{
+			std::lock_guard< std::recursive_mutex > guard{ g_mutex };
+			entry_t* const                          table = g_table.load( );
+			for( std::size_t index = 0; index < capacity; ++index )
+				if( in_use( table[ index ] ) )
+					table[ index ].m_mask &= ~slot_bit( slot );
+		}
+
+		close_unused( );
+		free_array( g_slots[ slot ].m_files, max_files );
 		g_slots[ slot ] = slot_t{ };
 	}
 

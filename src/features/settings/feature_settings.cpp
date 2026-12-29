@@ -1,292 +1,299 @@
 #include "feature_settings.h"
 
+#include "callback.h"
+#include "feature_rows.h"
+#include "find_or_add.h"
+#include "game_options/cvar_rows.h"
+#include "game_options/remembered_cvar.h"
+#include "settings_layout.h"
 #include "settings_model.h"
 #include "text.h"
 
 #include <algorithm>
-#include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
+// the features' rows in the settings: adding them, their values, and the switches over several of
+// them.
 namespace p2sr::settings {
 	namespace {
-		// a row's section and label in the settings list: each switch leads
-		// the section of the settings it belongs to (the client adds these
-		// before the features add theirs). every row a player switches has
-		// one; the rest are left out (FeatureSettings::listed), and so are
-		// fixes and menu takeovers that only correct the game, with nothing
-		// to lose by having them on (#310): they stay on, and p2sr_status
-		// lists them (fix_viewmodel, #546, keep_steam_logon and
-		// send_heavy_entities, #547, among them). modpacks (#230) too:
-		// the Modpacks page switches each modpack, so the row has nothing to
-		// add. a row's description is the player's (#872); without one it is
-		// the feature table's help as a sentence, which reads well enough
-		// for the rows that don't name engine internals.
-		struct row_label_t {
-			feature_t   m_feature;
-			const char* m_section;
-			const char* m_label;
-			const char* m_description{ };
-		};
-
-		constexpr row_label_t row_labels[]{
-		    { feature_t::cm_timer, "Timer", "Challenge mode timer" },
-		    { feature_t::stock_cm_timer, "Timer", "Game's challenge mode timer" },
-		    { feature_t::auto_restart, "Challenge mode", "Restart behind PB pace" },
-		    { feature_t::pb_ghost, "Challenge mode", "Ghost" },
-		    { feature_t::coop_link, "Challenge mode", "Coop link" },
-		    { feature_t::autosplitter, "Fullgame", "Fullgame autosplitter" },
-		    { feature_t::load_removal, "Fullgame", "Load removal" },
-		    { feature_t::ss_fullscreen_active, "Fullgame", "Solo Co-op: only your robot's view" },
-		    { feature_t::savestates, "Practice", "Savestates" },
-		    { feature_t::teleports, "Practice", "Bookmarks" },
-		    { feature_t::noclip, "Practice", "Noclip" },
-		    { feature_t::timescale, "Practice", "Timescale" },
-		    { feature_t::segment_loops, "Practice", "Segment loops" },
-		    { feature_t::custom_ehm, "Practice", "Custom EHM" },
-		    { feature_t::triggers, "Triggers", "Split triggers", "Split challenge mode chambers at custom points, from the trigger sets on the Triggers page." },
-		    { feature_t::trigger_view, "Triggers", "Show triggers" },
-		    { feature_t::trigger_editor, "Triggers", "Trigger editor" },
-		    { feature_t::hud, "HUD", "HUD" },
-		    { feature_t::custom_crosshair, "Crosshair", "Custom crosshair" },
-		    { feature_t::custom_quickhud, "Crosshair", "Custom portal indicator" },
-		    { feature_t::recorded_partner, "Practice", "Recorded partner" },
-		    { feature_t::chat_takeover, "Chat", "Client chat", "Shows coop chat in the client's own feed and chat box, which select, copy and paste, in place of the game's; off, the game's own chat is back." },
-		    { feature_t::crosshair_scale, "Crosshair", "Crosshair size as on a window this high" },
-		    { feature_t::no_weapon_sway, "Portal gun", "No weapon sway" },
-		    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun" },
-		    { feature_t::auto_demos, "Demos", "Auto demos" },
-		    { feature_t::leaderboards, "Leaderboards", "Leaderboards" },
-		    { feature_t::prevent_ehm, "Fixes", "Prevent EHM", "Makes entity handle misinterpretation (EHM) impossible, so it can't happen by accident." },
-		    { feature_t::no_focus_sleep, "Fixes", "Don't sleep when unfocused", "Keeps the game at full speed while another window has the focus, instead of slowing it down to save power." },
-
-		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter", "Runs the game at your frame cap instead of a little below it: a late frame is made up on the next ones." },
-		    { feature_t::shadow_cache, "Performance", "Shadow receiver cache", "Skips redrawing light shadows on surfaces that haven't changed, for a higher frame rate in lit rooms." },
-		    { feature_t::multicore, "Performance", "Keep multicore rendering", "Keeps multicore rendering on where the game would turn it off." },
-		    { feature_t::flashlight_flush, "Performance", "Faster flashlight flush", "Speeds up drawing lit surfaces in rooms with many lights." },
-		    { feature_t::xinput_throttle, "Performance", "Fewer controller probes", "Looks for newly plugged-in controllers once a second instead of on every frame." },
-		    { feature_t::occlusion_skip, "Performance", "Skip empty occlusion pass", "Skips a hidden-object check on maps that have nothing to hide behind." },
-		    { feature_t::vgui_shadow_skip, "Performance", "No shadows from in-world screens", "Leaves in-world screens out of shadow drawing in the coop hub, the only map where it matters." },
-		    { feature_t::shadow_depth_reuse, "Performance", "Reuse shadow depth maps", "Reuses shadow work the game already did this frame instead of doing it again." },
-		    { feature_t::partner_view_fps, "Performance", "Partner view rate", "How often per second your coop partner's view (the picture-in-picture, or the other half in split screen) is drawn. Lower is faster; 0 draws it every frame." },
-		    { feature_t::shadow_depth_fps, "Performance", "Shadow depth refresh rate", "Also reuses shadows across frames, refreshed this many times a second. Lower is faster; 0 turns it off. Runs allow 0 or 30 and up." },
-		    { feature_t::frame_queue_depth, "Performance", "Render queue depth", "How many frames the renderer may work behind the game. 2 is smoother; 1 is the game's own." },
-		    { feature_t::load_screen_delays, "Performance", "Skip loading screen delays", "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },
-		    { feature_t::load_progress_fps, "Performance", "Loading screen repaint rate", "How often per second the loading screen redraws during a load. Fewer redraws make loads quicker; 0 is the game's own rate." },
-		    { feature_t::load_uncap, "Performance", "Uncapped frame rate during loads", "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." },
-		    { feature_t::newer_dxvk, "Performance", "Newer DXVK" },
-		};
-
-		const row_label_t* row_of( feature_t which ) noexcept {
-			for( const row_label_t& row : row_labels ) {
-				if( row.m_feature == which )
-					return &row;
-			}
-
-			return nullptr;
-		}
-
-		bool performance_row( feature_t which ) noexcept {
-			return feature_info( which ).m_group == feature_group_t::performance;
-		}
-
-		// a row that can be limited to where it acts, and held by a bind
-		// when it is on/off: every listed row but those read at the start only.
-		bool conditional_row( feature_t which ) noexcept {
-			return !start_only( which );
-		}
-
-		// rows that say how much is kept on disk: a stand-in value, lower than
-		// the player's, would delete demos.
-		bool keeps_files( const char* setting ) noexcept {
-			return std::strcmp( setting, "demos_keep" ) == 0 || std::strcmp( setting, "leaderboard_demo_cache_mb" ) == 0;
-		}
-
-		constexpr const char pending_note[]{ "Not approved for runs yet: while it's on, the run badge says so" };
-
-		// what the config keeps a pointer to for as long as it lives: the
-		// setting names ("feature_<row>") and the descriptions (the row's own,
-		// or its help as a sentence). static, so they outlive any Config.
-		char setting_names[ feature_count ][ 48 ]{ };
-		char descriptions[ feature_count ][ 256 ]{ };
+		// what the config keeps a pointer to for as long as it lives, so it is static: the setting names
+		// ("feature_<row>") and the descriptions (the row's own, or its help as a sentence).
+		char g_setting_names[ feature_count ][ 48 ]{ };
+		char g_descriptions[ feature_count ][ 256 ]{ };
 
 		void fill_texts( std::size_t index, const char* description ) noexcept {
-			std::snprintf( setting_names[ index ], sizeof( setting_names[ index ] ), "feature_%s", feature_table[ index ].m_name );
+			const feature_info_t& row = feature_table[ index ];
+			std::snprintf( g_setting_names[ index ], sizeof( g_setting_names[ index ] ), "feature_%s", row.m_name );
+
+			char( &text )[ 256 ] = g_descriptions[ index ];
 			if( description ) {
-				copy_text( descriptions[ index ], description );
+				copy_text( text, description );
 				return;
 			}
-			std::snprintf( descriptions[ index ], sizeof( descriptions[ index ] ), "%s.", feature_table[ index ].m_help );
-			descriptions[ index ][ 0 ] = static_cast< char >( std::toupper( static_cast< unsigned char >( descriptions[ index ][ 0 ] ) ) );
-		}
 
-		// a reason's length without a closing "unavailable" ("optional
-		// shadow-depth reuse unavailable"): the note says it once, in front.
-		std::size_t without_unavailable( const char* reason ) noexcept {
-			constexpr const char  word[]{ " unavailable" };
-			constexpr std::size_t length = sizeof( word ) - 1;
-			const std::size_t     size   = std::strlen( reason );
-			return size > length && std::strcmp( reason + size - length, word ) == 0 ? size - length : size;
-		}
-
-		// "name: text", "name unavailable: text" or "name text": the text
-		// after the name.
-		const char* after_prefix( const char* line, const char* name ) noexcept {
-			const std::size_t length = std::strlen( name );
-			if( std::strncmp( line, name, length ) != 0 || ( line[ length ] != ':' && line[ length ] != ' ' ) )
-				return nullptr;
-
-			constexpr const char unavailable[]{ " unavailable:" };
-			const char*          rest = line + length;
-			if( std::strncmp( rest, unavailable, sizeof( unavailable ) - 1 ) == 0 )
-				rest += sizeof( unavailable ) - 1;
-			while( *rest == ':' || *rest == ' ' )
-				++rest;
-			return rest;
+			// the help as a sentence.
+			std::snprintf( text, sizeof( text ), "%s.", row.m_help );
+			text[ 0 ] = uppercase( text[ 0 ] );
 		}
 	}
 
-	const char* feature_reason( feature_t which, const std::vector< std::string >& errors ) noexcept {
-		const auto index = static_cast< std::size_t >( which );
-		if( index >= feature_count )
-			return nullptr;
-
-		for( const std::string& error : errors ) {
-			if( const char* rest = after_prefix( error.c_str( ), feature_table[ index ].m_name ) )
-				return rest;
-		}
-
-		// a whole group that didn't install says so once.
-		if( feature_table[ index ].m_group == feature_group_t::performance ) {
-			for( const std::string& error : errors ) {
-				if( const char* rest = after_prefix( error.c_str( ), "performance fixes" ) )
-					return rest;
-			}
-		}
-
-		return nullptr;
-	}
-
-	const double* row_steps( const char* setting, std::size_t& count ) noexcept {
-		count = 0;
-		if( !setting || std::strcmp( setting, "feature_crosshair_scale" ) != 0 )
-			return nullptr;
-		count = std::size( window_heights );
-		return window_heights;
-	}
-
-	int effective_value( feature_t which, int value, condition_t condition, condition_t possible, hold_t hold ) noexcept {
+	int effective_value( feature_t which, int value, const exception_t* place, hold_t hold ) noexcept {
 		const auto index = static_cast< std::size_t >( which );
 		if( index >= feature_count )
 			return value;
 
+		// a hold comes first, then the exception that holds, then the row's own value.
 		const feature_info_t& row = feature_table[ index ];
 		if( hold == hold_t::on )
 			return row.m_maximum;
+
 		if( hold == hold_t::off )
 			return 0;
-		if( !condition_holds( condition, possible ) )
-			return row.m_maximum <= 1 ? 0 : row.m_default;
+
+		if( place )
+			return static_cast< int >( std::lround( place->m_value ) );
 
 		return value;
+	}
+
+	// -- installing --
+
+	void FeatureSettings::use_session( SessionRows* session ) noexcept {
+		m_session = session;
+		if( m_session )
+			m_session->set_arbiter( member_callback< &FeatureSettings::apply_session >, this );
+	}
+
+	// a session row's value changed: a plain row's stand-in is worked out with its hold and its
+	// exceptions, a feature's row is read as it is.
+	void FeatureSettings::apply_session( setting_id_t setting ) {
+		if( m_installed && plain_row( setting ) )
+			apply_plain( setting );
+		else
+			m_session->restore( setting );
 	}
 
 	FeatureSettings::~FeatureSettings( ) {
 		remove( );
 	}
 
+	// -- which rows there are --
+
 	bool FeatureSettings::listed( feature_t which ) noexcept {
 		return row_of( which ) != nullptr;
+	}
+
+	bool FeatureSettings::grouped( const char* setting ) noexcept {
+		constexpr const char prefix[]{ "feature_" };
+		if( !setting || std::strncmp( setting, prefix, sizeof( prefix ) - 1 ) != 0 )
+			return false;
+
+		const char* name = setting + sizeof( prefix ) - 1;
+		for( const group_row_t& group : group_rows ) {
+			for( const feature_t member : group ) {
+				if( std::strcmp( name, feature_info( member ).m_name ) == 0 )
+					return true;
+			}
+		}
+
+		return false;
+	}
+
+	bool FeatureSettings::held_row( const char* setting ) noexcept {
+		return setting && std::strcmp( setting, game_options::CvarRows::slow_walk_setting ) == 0;
+	}
+
+	bool FeatureSettings::kept_option( const char* setting ) noexcept {
+		if( !setting )
+			return false;
+
+		for( const game_options::kept_option_t& option : game_options::kept_options ) {
+			if( std::strcmp( setting, option.m_option->m_setting ) == 0 )
+				return true;
+		}
+
+		return false;
+	}
+
+	std::size_t FeatureSettings::group_index( setting_id_t setting ) const noexcept {
+		if( setting == invalid_setting )
+			return max_groups;
+
+		for( std::size_t slot = 0; slot < std::size( group_rows ); ++slot ) {
+			if( m_groups[ slot ] == setting )
+				return slot;
+		}
+
+		return max_groups;
 	}
 
 	bool FeatureSettings::install( Config& config, const sources_t& sources ) {
 		if( m_installed )
 			return true;
 
+		// starts over: nothing of an earlier install counts.
 		m_config  = &config;
 		m_sources = sources;
+		config.set_file_order( &file_place, nullptr );
 		m_ids.fill( invalid_setting );
-		m_conditions.fill( only_in::anywhere );
 		m_holds.fill( hold_t::none );
 		m_plain_holds.clear( );
 		m_performance = invalid_setting;
-		bool ok       = true;
+		m_groups.fill( invalid_setting );
+		m_places.clear( );
+		m_old_places     = invalid_setting;
+		m_old_conditions = invalid_setting;
 
-		// the rows' conditions, read as each row is added below.
-		m_conditions_id = config.find( conditions_setting );
-		if( m_conditions_id == invalid_setting )
-			m_conditions_id = config.add( { conditions_setting, "client", "Settings", "Only in", "Where each Settings row acts, from its menu.", setting_type_t::text, 0.0, 0.0, 0.0, nullptr } );
-		ok = ok && m_conditions_id != invalid_setting;
+		// a row for every feature a player switches.
+		bool added{ true };
 		for( const row_label_t& label : row_labels ) {
-			const auto            index = static_cast< std::size_t >( label.m_feature );
-			const feature_info_t& row   = feature_table[ index ];
-			// the switch for every performance row leads their section.
-			if( performance_row( label.m_feature ) && m_performance == invalid_setting && m_sources.m_set_performance ) {
-				m_performance = config.find( performance_setting );
-				if( m_performance == invalid_setting )
-					m_performance = config.add( { performance_setting, "client", label.m_section, "All performance fixes",
-					                              "Switches every performance fix below off, or back on, at once.",
-					                              setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-				ok = ok && m_performance != invalid_setting;
-			}
-
-			fill_texts( index, label.m_description );
-			const bool     toggle = row.m_maximum <= 1;
-			setting_info_t info{ setting_names[ index ],
-			                     "client",
-			                     label.m_section,
-			                     label.m_label,
-			                     descriptions[ index ],
-			                     toggle ? setting_type_t::toggle : setting_type_t::integer,
-			                     static_cast< double >( row.m_default ),
-			                     0.0,
-			                     toggle ? 0.0 : static_cast< double >( row.m_maximum ),
-			                     nullptr };
-			// a client started again finds its settings still there.
-			m_ids[ index ] = config.find( info.m_name );
-			if( m_ids[ index ] == invalid_setting )
-				m_ids[ index ] = config.add( info );
-			if( m_ids[ index ] == invalid_setting ) {
-				ok = false;
-				continue;
-			}
-
-			// the saved value, which the config applied as the setting was
-			// added, where its condition lets it act.
-			if( conditional_row( label.m_feature ) )
-				m_conditions[ index ] = find_condition( config.text( m_conditions_id ), setting_names[ index ] );
-			apply( index, true );
+			added = add_leading_rows( label ) && added;
+			added = add_feature_row( label ) && added;
 		}
 
-		ok          = config.add_listener( &on_change, this ) && ok;
+		// the other rows' exceptions, then an older file's left to move.
+		for( setting_id_t setting = 0; setting < config.count( ); ++setting )
+			read_places( setting );
+
+		// always registered: what a mod that isn't loaded had there waits, across starts, until the mod is
+		// back. empty, they're in no file.
+		m_old_places     = add_old_values( places_setting, "By place" );
+		m_old_conditions = add_old_values( conditions_setting, "Only in" );
+
+		added       = config.add_listener( member_callback< &FeatureSettings::on_change >, this ) && added;
 		m_installed = true;
+
+		// the switches over several rows say what those have.
 		follow_performance( );
-		return ok;
+		follow_groups( );
+
+		migrate_places( );
+
+		return added;
+	}
+
+	// the switches over several rows that come before one of them. false when the config refused one.
+	bool FeatureSettings::add_leading_rows( const row_label_t& label ) {
+		bool added{ true };
+
+		// the switch for every performance row leads their section.
+		const bool first = m_performance == invalid_setting;
+		if( performance_row( label.m_feature ) && first && m_sources.m_set_performance ) {
+			m_performance = add_switch_row( performance_setting, label.m_section, "All performance fixes",
+			                                "Turns them all off, or back on, to compare. They are safe in runs." );
+			added         = m_performance != invalid_setting;
+		}
+
+		// a group's row leads its members, in their section.
+		const group_row_t* group = group_of( label.m_feature );
+		if( group && group->m_members[ 0 ] == label.m_feature ) {
+			const auto slot  = static_cast< std::size_t >( group - group_rows );
+			m_groups[ slot ] = add_switch_row( group->m_setting, label.m_section, group->m_label,
+			                                   group->m_description );
+			added            = added && m_groups[ slot ] != invalid_setting;
+		}
+
+		return added;
+	}
+
+	// a feature's own row, with its saved value to the client. false when the config refused it.
+	bool FeatureSettings::add_feature_row( const row_label_t& label ) {
+		const auto            index  = static_cast< std::size_t >( label.m_feature );
+		const feature_info_t& row    = feature_table[ index ];
+		const bool            toggle = row.m_maximum <= 1;
+		fill_texts( index, label.m_description );
+
+		setting_info_t info{ };
+		info.m_name        = g_setting_names[ index ];
+		info.m_owner       = "client";
+		info.m_section     = label.m_section;
+		info.m_label       = label.m_label;
+		info.m_description = g_descriptions[ index ];
+		info.m_type        = toggle ? setting_type_t::toggle : setting_type_t::integer;
+		info.m_default     = row.m_default;
+		info.m_minimum     = row_minimum( label.m_feature );
+		info.m_maximum     = toggle ? 0.0 : row.m_maximum;
+
+		// a client started again finds its settings still there.
+		m_ids[ index ] = find_or_add( *m_config, info );
+		if( m_ids[ index ] == invalid_setting )
+			return false;
+
+		read_places( m_ids[ index ] );
+
+		// a session row starts at its default, whatever an older file saved.
+		if( m_session )
+			m_session->start( );
+
+		apply( index, true );
+		return true;
+	}
+
+	// a switch over several rows: on by default.
+	setting_id_t FeatureSettings::add_switch_row( const char* name, const char* section, const char* label,
+	                                              const char* description ) {
+		setting_info_t info{ };
+		info.m_name        = name;
+		info.m_owner       = "client";
+		info.m_section     = section;
+		info.m_label       = label;
+		info.m_description = description;
+		info.m_type        = setting_type_t::toggle;
+		info.m_default     = 1.0;
+
+		return find_or_add( *m_config, info );
+	}
+
+	// an older file's text setting.
+	setting_id_t FeatureSettings::add_old_values( const char* name, const char* label ) {
+		setting_info_t info{ };
+		info.m_name        = name;
+		info.m_owner       = "client";
+		info.m_section     = "Settings";
+		info.m_label       = label;
+		info.m_description = "Moved into each row's values by place.";
+		info.m_type        = setting_type_t::text;
+		info.m_store       = setting_store_t::state;
+
+		return find_or_add( *m_config, info );
 	}
 
 	void FeatureSettings::remove( ) {
 		if( !m_installed )
 			return;
 
-		m_config->remove_listener( &on_change, this );
+		m_config->remove_listener( member_callback< &FeatureSettings::on_change >, this );
+		m_config->set_file_order( nullptr, nullptr );
+		if( m_session )
+			m_session->set_arbiter( nullptr, nullptr );
+
 		m_installed = false;
 	}
 
-	feature_t FeatureSettings::feature_of( setting_id_t setting ) const noexcept {
-		for( std::size_t index = 0; index < feature_count; ++index ) {
-			if( m_ids[ index ] == setting && setting != invalid_setting )
-				return static_cast< feature_t >( index );
-		}
+	// -- values --
 
-		return feature_t::count;
+	feature_t FeatureSettings::feature_of( setting_id_t setting ) const noexcept {
+		if( setting == invalid_setting )
+			return feature_t::count;
+
+		const auto found = std::find( m_ids.begin( ), m_ids.end( ), setting );
+		return static_cast< feature_t >( found - m_ids.begin( ) );
 	}
 
 	int FeatureSettings::value( std::size_t index ) const noexcept {
-		return feature_table[ index ].m_maximum <= 1 ? ( m_config->toggle( m_ids[ index ] ) ? 1 : 0 ) : m_config->integer( m_ids[ index ] );
+		if( feature_table[ index ].m_maximum <= 1 )
+			return m_config->toggle( m_ids[ index ] ) ? 1 : 0;
+
+		return m_config->integer( m_ids[ index ] );
 	}
 
 	int FeatureSettings::effective( std::size_t index ) const noexcept {
-		return effective_value( static_cast< feature_t >( index ), value( index ), m_conditions[ index ], m_possible, m_holds[ index ] );
+		const auto         which = static_cast< feature_t >( index );
+		const exception_t* place = holding_of( g_setting_names[ index ] );
+
+		return effective_value( which, value( index ), place, m_holds[ index ] );
 	}
 
 	void FeatureSettings::apply( std::size_t index, bool chosen ) {
@@ -300,106 +307,46 @@ namespace p2sr::settings {
 			apply( index, false );
 	}
 
-	void FeatureSettings::read_conditions( ) {
-		const char* list = m_config->text( m_conditions_id );
-		for( std::size_t index = 0; index < feature_count; ++index ) {
-			if( m_ids[ index ] == invalid_setting || !conditional_row( static_cast< feature_t >( index ) ) )
-				continue;
+	// what a row's value is where the player is.
+	double FeatureSettings::acting( setting_id_t setting ) const {
+		const setting_info_t* info = m_installed ? m_config->info( setting ) : nullptr;
+		if( !info )
+			return 0.0;
 
-			m_conditions[ index ] = find_condition( list, setting_names[ index ] );
-			reapply( index );
-		}
-		apply_plain_rows( );
-	}
-
-	bool FeatureSettings::plain_row( setting_id_t setting ) const {
-		const setting_info_t* info = m_config->info( setting );
-		if( !info || setting == m_performance || feature_of( setting ) != feature_t::count || !SettingsModel::listed( *info ) ||
-		    keeps_files( info->m_name ) )
-			return false;
-
-		return info->m_type == setting_type_t::toggle || info->m_type == setting_type_t::integer || info->m_type == setting_type_t::decimal;
-	}
-
-	hold_t FeatureSettings::plain_hold( setting_id_t setting ) const noexcept {
-		for( const plain_hold_t& held : m_plain_holds ) {
-			if( held.m_setting == setting )
-				return held.m_hold;
-		}
-
-		return hold_t::none;
-	}
-
-	void FeatureSettings::apply_plain( setting_id_t setting ) {
-		if( !plain_row( setting ) )
-			return;
-
-		const setting_info_t& info = *m_config->info( setting );
-		const hold_t          hold = plain_hold( setting );
-		if( hold != hold_t::none )
-			m_config->set_override( setting, hold == hold_t::on ? 1.0 : 0.0 );
-		else if( !condition_holds( condition( setting ), m_possible ) )
-			m_config->set_override( setting, info.m_type == setting_type_t::toggle ? 0.0 : info.m_default );
-		else
-			m_config->clear_override( setting );
-	}
-
-	void FeatureSettings::apply_plain_rows( ) {
-		for( std::size_t index = 0; index < m_config->count( ); ++index )
-			apply_plain( static_cast< setting_id_t >( index ) );
-	}
-
-	void FeatureSettings::rows_added( ) {
-		if( m_installed )
-			apply_plain_rows( );
-	}
-
-	void FeatureSettings::set_context( condition_t possible ) {
-		if( !m_installed || possible == m_possible )
-			return;
-
-		m_possible = possible;
-		for( std::size_t index = 0; index < feature_count; ++index ) {
-			if( m_conditions[ index ] != only_in::anywhere )
-				reapply( index );
-		}
-		apply_plain_rows( );
-	}
-
-	condition_t FeatureSettings::condition( setting_id_t setting ) const noexcept {
 		const feature_t which = feature_of( setting );
 		if( which != feature_t::count )
-			return m_conditions[ static_cast< std::size_t >( which ) ];
+			return effective( static_cast< std::size_t >( which ) );
 
-		return m_installed && plain_row( setting ) ? find_condition( m_config->text( m_conditions_id ), m_config->info( setting )->m_name ) : only_in::anywhere;
+		switch( info->m_type ) {
+		case setting_type_t::toggle:
+			return m_config->toggle( setting ) ? 1.0 : 0.0;
+
+		case setting_type_t::integer:
+			return m_config->integer( setting );
+
+		case setting_type_t::decimal:
+			return m_config->decimal( setting );
+
+		default:
+			return 0.0;
+		}
 	}
 
-	bool FeatureSettings::set_condition( setting_id_t setting, condition_t condition ) {
-		const feature_t which = feature_of( setting );
-		if( !m_installed || m_conditions_id == invalid_setting || !( which == feature_t::count ? plain_row( setting ) : conditional_row( which ) ) )
-			return false;
-
-		// the listener reads the list back and applies what changed.
-		const std::string list = with_condition( m_config->text( m_conditions_id ), m_config->info( setting )->m_name, condition );
-		if( !m_config->set_text( m_conditions_id, list.c_str( ) ) )
-			return false;
-
-		m_config->save( );
-		return true;
-	}
+	// -- hold binds --
 
 	bool FeatureSettings::hold( setting_id_t setting, hold_t hold ) {
-		if( !( offers( setting ) & row_offer::hold_binds ) )
+		if( !( offers( setting ) & row_offer::hold_binds ) || section_lock( setting ) )
 			return false;
 
 		const feature_t which = feature_of( setting );
 		if( which == feature_t::count ) {
-			m_plain_holds.erase( std::remove_if( m_plain_holds.begin( ), m_plain_holds.end( ), [ & ]( const plain_hold_t& held ) {
-				                     return held.m_setting == setting;
-			                     } ),
-			                     m_plain_holds.end( ) );
+			const auto same = [ setting ]( const plain_hold_t& held ) { return held.m_setting == setting; };
+			const auto rest = std::remove_if( m_plain_holds.begin( ), m_plain_holds.end( ), same );
+			m_plain_holds.erase( rest, m_plain_holds.end( ) );
+
 			if( hold != hold_t::none )
 				m_plain_holds.push_back( { setting, hold } );
+
 			apply_plain( setting );
 			return true;
 		}
@@ -407,10 +354,12 @@ namespace p2sr::settings {
 		const auto index = static_cast< std::size_t >( which );
 		m_holds[ index ] = hold;
 		reapply( index );
+
 		return true;
 	}
 
 	void FeatureSettings::release_holds( ) {
+		// the features' rows, then the others.
 		for( std::size_t index = 0; index < feature_count; ++index ) {
 			if( m_holds[ index ] == hold_t::none )
 				continue;
@@ -425,160 +374,138 @@ namespace p2sr::settings {
 		}
 	}
 
-	std::uint32_t FeatureSettings::offers( setting_id_t setting ) const {
-		if( !m_installed )
-			return 0;
-
-		const feature_t which = feature_of( setting );
-		if( which != feature_t::count ) {
-			if( !conditional_row( which ) )
-				return 0;
-
-			const bool toggle = feature_info( which ).m_maximum <= 1;
-			return row_offer::conditions | ( toggle ? row_offer::toggle_bind | row_offer::hold_binds : row_offer::value_bind );
-		}
-
-		// the switch for all performance rows has no value of its own to limit.
-		if( setting == m_performance && setting != invalid_setting )
-			return row_offer::toggle_bind;
-		if( !plain_row( setting ) )
-			return 0;
-
-		const setting_type_t type   = m_config->info( setting )->m_type;
-		const bool           number = type == setting_type_t::integer || type == setting_type_t::decimal;
-		return row_offer::conditions | ( type == setting_type_t::toggle ? row_offer::toggle_bind | row_offer::hold_binds : number ? row_offer::value_bind
-		                                                                                                                          : 0u );
-	}
-
-	std::uint32_t FeatureSettings::row_menu( void* context, setting_id_t setting, char* tag, std::size_t size ) {
-		const auto& self = *static_cast< const FeatureSettings* >( context );
-		condition_tag( self.condition( setting ), tag, size );
-		return self.offers( setting );
-	}
+	// -- the switches over several rows --
 
 	bool FeatureSettings::follow_performance( ) {
 		if( m_performance == invalid_setting )
 			return false;
 
+		// on while any performance row is.
 		bool on{ };
-		for( std::size_t index = 0; index < feature_count; ++index )
-			on = on || ( performance_row( static_cast< feature_t >( index ) ) && m_ids[ index ] != invalid_setting && value( index ) != 0 );
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			const auto which = static_cast< feature_t >( index );
+			on               = on || ( performance_row( which ) && switched_on( which ) );
+		}
 
-		m_writing          = true;
-		const bool written = m_config->toggle( m_performance ) != on && m_config->set_toggle( m_performance, on );
-		m_writing          = false;
+		return write_switch( m_performance, on );
+	}
+
+	bool FeatureSettings::follow_groups( ) {
+		bool written{ };
+		for( std::size_t slot = 0; slot < std::size( group_rows ); ++slot ) {
+			if( m_groups[ slot ] == invalid_setting )
+				continue;
+
+			bool on{ };
+			for( const feature_t member : group_rows[ slot ] )
+				on = on || switched_on( member );
+
+			written = write_switch( m_groups[ slot ], on ) || written;
+		}
+
 		return written;
 	}
+
+	// whether a row has a setting that is above its off.
+	bool FeatureSettings::switched_on( feature_t which ) const noexcept {
+		const auto index = static_cast< std::size_t >( which );
+		return m_ids[ index ] != invalid_setting && value( index ) > row_minimum( which );
+	}
+
+	// a switch follows its rows; the own listener stays out. true when it changed.
+	bool FeatureSettings::write_switch( setting_id_t setting, bool on ) {
+		if( m_config->toggle( setting ) == on )
+			return false;
+
+		m_writing          = true;
+		const bool written = m_config->set_toggle( setting, on );
+		m_writing          = false;
+
+		return written;
+	}
+
+	// -- edits --
 
 	bool FeatureSettings::set( feature_t which, int value ) {
 		const auto index = static_cast< std::size_t >( which );
 		if( !m_installed || index >= feature_count || m_ids[ index ] == invalid_setting )
 			return false;
 
-		m_writing     = true;
-		const bool ok = feature_table[ index ].m_maximum <= 1 ? m_config->set_toggle( m_ids[ index ], value != 0 ) : m_config->set_integer( m_ids[ index ], value );
-		m_writing     = false;
+		// off is the row's minimum.
+		m_writing         = true;
+		const bool stored = store( index, std::max< int >( value, row_minimum( which ) ) );
+		m_writing         = false;
 		follow_performance( );
-		if( ok )
-			m_config->save( );
-		// the client took the value as it is; where the row's condition or a
-		// hold says otherwise, it gets the effective one.
+
+		follow_groups( );
+
+		// the client took the value as it is; where the row's exception or a hold says otherwise, it gets
+		// the effective one.
 		m_applied[ index ] = value;
 		reapply( index );
-		return ok;
+
+		return stored;
 	}
 
-	void FeatureSettings::on_change( void* context, setting_id_t setting ) {
-		auto& self = *static_cast< FeatureSettings* >( context );
-		if( self.m_writing )
+	// a session row is this session's, never saved (session_rows.h).
+	bool FeatureSettings::store( std::size_t index, int value ) {
+		const setting_id_t setting = m_ids[ index ];
+		if( m_session && m_session->session( setting ) )
+			return m_session->set( setting, value );
+
+		if( feature_table[ index ].m_maximum <= 1 )
+			return m_config->set_toggle( setting, value != 0 );
+
+		return m_config->set_integer( setting, value );
+	}
+
+	// the player's edit, or the file's.
+	void FeatureSettings::on_change( setting_id_t setting ) {
+		if( m_writing )
 			return;
 
-		// the switch for all of them does what p2sr_performance does: each
-		// row comes back through set( ). when nothing could change, the
-		// switch goes back to what the rows say.
-		if( setting == self.m_performance ) {
-			self.m_sources.m_set_performance( self.m_sources.m_context, self.m_config->toggle( setting ) );
-			if( self.follow_performance( ) )
-				self.m_config->save( );
+		// the switch for all of them does what p2sr_performance does: each row comes back through set( ).
+		// when nothing could change, the switch goes back to what the rows say.
+		if( setting == m_performance ) {
+			m_sources.m_set_performance( m_sources.m_context, m_config->toggle( setting ) );
+			follow_performance( );
+
 			return;
 		}
 
-		// the rows' conditions changed (a row's menu, or the file again).
-		if( setting == self.m_conditions_id ) {
-			self.read_conditions( );
+		if( const std::size_t slot = group_index( setting ); slot != max_groups ) {
+			switch_group( slot );
 			return;
 		}
 
-		const feature_t which = self.feature_of( setting );
+		// a feature's own row; the switches over it follow.
+		const feature_t which = feature_of( setting );
 		if( which == feature_t::count )
 			return;
 
-		self.apply( static_cast< std::size_t >( which ), true );
+		apply( static_cast< std::size_t >( which ), true );
 		if( performance_row( which ) )
-			self.follow_performance( );
+			follow_performance( );
+
+		follow_groups( );
 	}
 
-	bool FeatureSettings::row_state( void* context, setting_id_t setting, char* note, std::size_t size ) {
-		const auto&      self        = *static_cast< const FeatureSettings* >( context );
-		const sources_t& sources     = self.m_sources;
-		const auto       unavailable = [ & ]( feature_t which ) {
-            const char* reason = sources.m_reason ? sources.m_reason( sources.m_context, which ) : nullptr;
-            if( !reason || !reason[ 0 ] )
-                reason = "it couldn't start in this game session";
-            std::snprintf( note, size, "Unavailable: %.*s", static_cast< int >( without_unavailable( reason ) ), reason );
-            return true;
-		};
+	// a group's row switches every member, as the player's edit of each would.
+	void FeatureSettings::switch_group( std::size_t slot ) {
+		const bool on = m_config->toggle( m_groups[ slot ] );
+		for( const feature_t member : group_rows[ slot ] ) {
+			const auto index = static_cast< std::size_t >( member );
+			if( m_ids[ index ] == invalid_setting )
+				continue;
 
-		// the switch for all of them works while any of them does.
-		if( setting == self.m_performance && setting != invalid_setting ) {
-			for( std::size_t index = 0; index < feature_count; ++index ) {
-				const auto which = static_cast< feature_t >( index );
-				if( performance_row( which ) && self.m_ids[ index ] != invalid_setting && ( !sources.m_available || sources.m_available( sources.m_context, which ) ) )
-					return false;
-			}
-
-			return unavailable( feature_t::frame_limiter );
+			m_writing = true;
+			m_config->set_toggle( m_ids[ index ], on );
+			m_writing = false;
+			apply( index, true );
 		}
 
-		// where its condition doesn't hold (#609), the row says it is off here.
-		const auto elsewhere = [ & ]( bool toggle ) {
-			const condition_t condition = self.condition( setting );
-			if( condition_holds( condition, self.m_possible ) )
-				return false;
-
-			char tag[ 96 ]{ };
-			condition_tag( condition, tag, sizeof( tag ) );
-			std::snprintf( note, size, "%s here: it acts only in %s", toggle ? "Off" : "At its default", tag );
-			return true;
-		};
-
-		const feature_t which = self.feature_of( setting );
-		if( which == feature_t::count ) {
-			const setting_info_t* info = self.m_config->info( setting );
-			elsewhere( info && info->m_type == setting_type_t::toggle );
-			return false;
-		}
-
-		if( sources.m_available && !sources.m_available( sources.m_context, which ) )
-			return unavailable( which );
-
-		const run_status_t status = feature_info( which ).m_run_status;
-		const run_mode_t   mode   = sources.m_mode ? sources.m_mode( sources.m_context ) : run_mode_t::run;
-		if( status == run_status_t::practice_only && mode == run_mode_t::run ) {
-			copy_text( note, size, "Practice mode only: switch with Run / Practice in the pause menu" );
-			return true;
-		}
-		// a rate the rules allow only from a minimum on (#580): below it the
-		// row is off in Run mode, and the note says so there.
-		const int minimum = feature_info( which ).m_run_minimum;
-		if( minimum > 0 && mode == run_mode_t::run ) {
-			std::snprintf( note, size, "Runs allow 0 or %d and up: in Run mode 1 to %d count as off", minimum, minimum - 1 );
-			return false;
-		}
-		if( elsewhere( feature_info( which ).m_maximum <= 1 ) )
-			return false;
-		if( status == run_status_t::pending_approval )
-			copy_text( note, size, pending_note );
-		return false;
+		follow_performance( );
+		follow_groups( );
 	}
+
 }

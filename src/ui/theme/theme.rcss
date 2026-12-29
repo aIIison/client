@@ -15,71 +15,70 @@
 	uppercase labels and -1dp on 56dp times; the mockups' sub-pixel title
 	tracking is left out.
 
-	Units: everything is in dp. The host sets the context's dp ratio to
-	window height / 900, so a 1600x900 mockup maps 1:1 and the UI scales with
-	the game's resolution.
+	Units: everything is in dp. The host sets the context's dp ratio from
+	ui/ui_scale.h: 1 px per dp at 1080p, half the height's rate above it,
+	the height's below down to 0.8, or the player's Interface scale. The
+	HUD keeps height / 900 in its own context (ui_hud_dp_ratio).
 
-	Ground       #0E0F11   screen background
-	Surface      #15171B   cards, controls, chapter pills
-	Raised       #1A1D22   icon tiles
-	Control      #1D2026   secondary buttons
-	Track        #2C3038   toggle track off, chart bars
-	HUD          #0C0D0FCC   panels drawn over gameplay
+	Ground       #0B0F12   screen background, where there is no picture
+	Fade         #070A0C   at any alpha: the dark behind text on a picture
+	Panel        #0D1114BD   cards, and the HUD's panels over the game
+	Popup        #171C20   dropdown lists, toasts, dialogs
+	Control      #FFFFFF1F   buttons and fields
+	Track        #FFFFFF3D   a switch that is off, a slider's line
 
-	Text strong  #FFFFFF   the selected menu item
-	Text         #ECEDEF   primary text and values
-	Text 2       #C9CDD3   keys, icons, badges
-	Text 3       #B4B9C1   row labels, secondary values
-	Text 4       #9BA1AB   subtitles, footer
-	Text 5       #868C96   eyebrows, stat labels, empty values
-	On accent    #0B0C0E   text on accent or light fills
+	Text strong  #F2F4F5   titles, primary text and values
+	Text 2       #DCE1E4   keys, icons, badges
+	Text 3       #C3CACF   row labels, secondary values
+	Text 4       #AEB6BC   subtitles, footer
+	Text 5       #9AA4AB   quiet labels, empty values
+	Ink          #0F1316   text on white and orange
 
-	Accent       #5B9DFF   the one accent; also "ahead"
-	Accent soft  #5B9DFF1F   selected backgrounds
-	Accent line  #5B9DFF59   selected borders
-	Behind       #FF9A4D   behind pace, gaps; the run badge when not legal
-	Warning      #F2C14E   the run badge when unverified
-	Recording    #FF5C5C   the recording dot and errors
-	Success      #7FD1B9   success toasts
+	White        #F2F4F5   behind ink: what is selected or focused
+	Quiet        #FFFFFF26   the current page, the player's own row
+	Blue         #1C86E0   the main action, a switch that is on
+	Ahead        #6DBEFF   ahead of pace, the one coloured text
+	Behind       #FFA850   behind pace, warnings; a run that isn't legal
+	Gold         #F2C94C   golds; the run badge when unverified
+	Recording    #FF5A52   the recording dot and errors
+	Mint         #7FD1B9   good news in plain text: a mod is loaded, a file is saved
 
-	Lines (white at low alpha): #FFFFFF0F dividers (6%), #FFFFFF12 card
-	borders (7%), #FFFFFF14 control borders (8%), #FFFFFF1A secondary
-	buttons (10%), #FFFFFF1F keys (12%), #FFFFFF24 kbd (14%).
+	Selected is a bar of White with Ink text; nothing else is filled white. A
+	focused field has a line of White under it.
+	Lines are for dividers alone (#FFFFFF12) and a key's outline
+	(#FFFFFF57). Cards, buttons and fields have none, and every corner is
+	square; only dots are round.
+	Density (desktop): 40dp buttons, 36dp controls (fields,
+	dropdowns, chips, segmented controls), 32dp small buttons, 40dp rows; a
+	136dp screen header, a 76dp footer and a 96dp gutter (48dp below 3:2).
 
-	Radii: 4 bars, 5 badges, 6 kbd, 8 keys, 9 segments, 10 small controls,
-	11 icon tiles, 12 buttons and rows, 14 menu items and HUD panels, 16 cards.
-
-	Type: Inter for everything except times and numbers, which use
-	JetBrains Mono. Sizes 11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 30, 44, 56.
+	Type: Barlow Condensed for everything. Its digits all have one width
+	(scripts/even_digits.py), 0.45em. The console alone keeps a monospaced
+	face. Sizes 15, 16, 18, 20, 22, 24, 27, 28, 30, 32, 40, 54, 74: 20 text,
+	18 a caption, 27 a screen's or card's title, 24 a section's. Labels are
+	in sentence case.
 */
 
 /* static TrueType instances, one file per weight the design uses (OFL,
-   see fonts/). The variable versions render 500 and 600 like 400 through
-   RmlUi's FreeType build, so they aren't used. RmlUi reads an @font-face
-   src relative to the UI folder (the parent of theme/), not to this
-   stylesheet, hence the theme/ prefix. */
+   see fonts/). RmlUi reads an @font-face src relative to the UI folder (the
+   parent of theme/), not to this stylesheet, hence the theme/ prefix. Inter
+   is the fallback for letters Barlow Condensed hasn't got (ui_backend.cpp). */
 @font-face {
-	font-family: Inter;
+	font-family: "Barlow Condensed";
 	font-weight: 400;
-	src: theme/fonts/Inter-Regular.ttf;
+	src: theme/fonts/BarlowCondensed-Regular.ttf;
 }
 
 @font-face {
-	font-family: Inter;
+	font-family: "Barlow Condensed";
 	font-weight: 500;
-	src: theme/fonts/Inter-Medium.ttf;
+	src: theme/fonts/BarlowCondensed-Medium.ttf;
 }
 
 @font-face {
-	font-family: Inter;
+	font-family: "Barlow Condensed";
 	font-weight: 600;
-	src: theme/fonts/Inter-SemiBold.ttf;
-}
-
-@font-face {
-	font-family: Inter;
-	font-weight: 700;
-	src: theme/fonts/Inter-Bold.ttf;
+	src: theme/fonts/BarlowCondensed-SemiBold.ttf;
 }
 
 @font-face {
@@ -88,15 +87,9 @@
 	src: theme/fonts/JetBrainsMono-Medium.ttf;
 }
 
-@font-face {
-	font-family: "JetBrains Mono";
-	font-weight: 600;
-	src: theme/fonts/JetBrainsMono-SemiBold.ttf;
-}
-
 /* RmlUi has no user-agent stylesheet: every element is inline until a rule
    says otherwise. */
-body, div, section, header, footer, main, nav, aside, article, p, h1, h2, h3, h4, ul, li, form, table {
+body, div, section, header, footer, main, nav, aside, article, p, h1, h2, h3, h4, ul, li, form, table, icon-button {
 	display: block;
 }
 
@@ -106,13 +99,12 @@ body {
 	margin: 0;
 	padding: 0;
 	box-sizing: border-box;
-	font-family: Inter;
-	font-weight: 400;
-	font-size: 14dp;
-	/* Inter's own line gap, what browsers use for "normal". */
-	line-height: 1.21;
-	color: #ECEDEF;
-	background-color: #0E0F11;
+	font-family: "Barlow Condensed";
+	font-weight: 500;
+	font-size: 20dp;
+	line-height: 1.2;
+	color: #F2F4F5;
+	background-color: #0B0F12;
 }
 
 /* HUD documents sit over gameplay and must stay transparent. */
@@ -139,9 +131,14 @@ input {
 
 /* scrollbars: a thin rounded thumb, no arrows, no track. RmlUi builds a
    scrollbar element whenever content overflows; unstyled, it has no width
-   and swallows the whole box, so every document needs these rules. */
+   and swallows the whole box, so every document needs these rules. It lies
+   over the right end of its box and takes no width, so nothing moves when
+   it comes or goes: what scrolls leaves 10dp there (padding-right). Over
+   placed content too (a board's rows), which would take the mouse from it. */
 scrollbarvertical {
+	z-index: 1;
 	width: 10dp;
+	margin-left: -10dp;
 	scrollbar-margin: 0dp;
 }
 
@@ -158,7 +155,6 @@ scrollbarhorizontal slidertrack {
 scrollbarvertical sliderbar {
 	margin: 2dp 2dp;
 	min-height: 32dp;
-	border-radius: 3dp;
 	background-color: #FFFFFF1F;
 	transition: background-color 0.12s quadratic-out;
 }
@@ -166,9 +162,13 @@ scrollbarvertical sliderbar {
 scrollbarhorizontal sliderbar {
 	margin: 2dp 2dp;
 	min-width: 32dp;
-	border-radius: 3dp;
 	background-color: #FFFFFF1F;
 	transition: background-color 0.12s quadratic-out;
+}
+
+/* what is in a box on its way to its size (.glide) only seems to be too long. */
+.gliding scrollbarvertical sliderbar {
+	background-color: transparent;
 }
 
 scrollbarvertical sliderbar:hover,
@@ -195,74 +195,61 @@ scrollbarcorner {
 	background-color: transparent;
 }
 
-/* the screen-level grid from the main menu mockup: a 64dp, 2.5% white line
-   pattern on the ground. Drawn once into geometry, never per frame. */
-.ground-grid {
-	decorator: repeating-linear-gradient( 90deg, #FFFFFF06 0dp, #FFFFFF06 1dp, transparent 1dp, transparent 64dp ), repeating-linear-gradient( 180deg, #FFFFFF06 0dp, #FFFFFF06 1dp, transparent 1dp, transparent 64dp );
-}
-
 /* ---------------------------------------------------------------------
    Token classes. Apply a token without writing its value.
    --------------------------------------------------------------------- */
 
 /* fonts */
-/* JetBrains Mono at 500 is the base for numbers; values that lead a row
-   or a card add .strong for 600. */
+/* times and numbers. */
 .mono {
-	font-family: "JetBrains Mono";
 	font-weight: 500;
-	line-height: 1.32;
 }
 
 .strong {
 	font-weight: 600;
 }
 
-.sans {
-	font-family: Inter;
-}
-
 /* text tiers */
 .text-strong {
-	color: #FFFFFF;
+	color: #F2F4F5;
 }
 
 .text {
-	color: #ECEDEF;
+	color: #F2F4F5;
 }
 
 .text-2 {
-	color: #C9CDD3;
+	color: #DCE1E4;
 }
 
 .text-3 {
-	color: #B4B9C1;
+	color: #C3CACF;
 }
 
 .text-4 {
-	color: #9BA1AB;
+	color: #AEB6BC;
 }
 
 .text-5 {
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .on-accent {
-	color: #0B0C0E;
+	color: #0F1316;
 }
 
 /* pace and status colors */
 .accent,
 .ahead {
-	color: #5B9DFF;
+	color: #6DBEFF;
 }
 
 .behind {
-	color: #FF9A4D;
+	color: #FFA850;
 }
 
 .recording {
-	color: #FF5C5C;
+	color: #FF5A52;
 }
 
 .success {
@@ -270,81 +257,78 @@ scrollbarcorner {
 }
 
 /* surfaces */
-.bg-ground {
-	background-color: #0E0F11;
-}
-
 .bg-surface {
-	background-color: #15171B;
+	background-color: #0D1114BD;
 }
 
 .bg-raised {
-	background-color: #1A1D22;
+	background-color: #171C20;
 }
 
 .bg-control {
-	background-color: #1D2026;
+	background-color: #FFFFFF1F;
 }
 
 .bg-track {
-	background-color: #2C3038;
+	background-color: #FFFFFF3D;
 }
 
 .bg-hud {
-	background-color: #0C0D0FCC;
+	background-color: #0D1114BD;
 }
 
 .bg-accent {
-	background-color: #5B9DFF;
+	background-color: #1C86E0;
 }
 
 .bg-accent-soft {
-	background-color: #5B9DFF1F;
+	background-color: #FFFFFF26;
 }
 
 /* type scale */
 .eyebrow {
-	font-size: 12dp;
+	font-size: 16dp;
 	font-weight: 600;
-	letter-spacing: 1dp;
-	text-transform: uppercase;
-	color: #868C96;
+	color: #9AA4AB;
 }
 
 .title-xl {
-	font-size: 30dp;
+	font-size: 40dp;
 	font-weight: 600;
 }
 
+/* a large heading, such as a loading screen's or a dialog's. */
 .title-l {
-	font-size: 28dp;
+	font-size: 32dp;
 	font-weight: 600;
 }
 
+/* a screen's or card's title (.screen-title, .card-title). */
 .title-m {
-	font-size: 26dp;
+	font-size: 27dp;
 	font-weight: 600;
 }
 
+/* a section's heading. */
 .title-s {
-	font-size: 22dp;
+	font-size: 24dp;
 	font-weight: 600;
 }
 
 .body-l {
-	font-size: 16dp;
+	font-size: 22dp;
 }
 
 .body-m {
-	font-size: 15dp;
+	font-size: 20dp;
 }
 
 .body-s {
-	font-size: 14dp;
+	font-size: 20dp;
 }
 
 .caption {
-	font-size: 13dp;
+	font-size: 18dp;
 }
 
 /* layout helpers used by every screen. */

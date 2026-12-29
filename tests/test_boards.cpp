@@ -1,111 +1,116 @@
 #include "board_maps.h"
-#include "boards/board_import.h"
 #include "boards/board_panel.h"
+#include "boards/board_runs.h"
 #include "boards/boards.h"
-#include "boards/demo_watch.h"
-#include "boards/playback.h"
-#include "cm/cm_screen.h"
-#include "demos/demos.h"
-#include "hud/hud.h"
-#include "menu/menu_model.h"
-#include "menu/menu_screen.h"
+#include "boards_test_support.h"
+#include "clock.h"
 #include "cm_maps.h"
 #include "config.h"
-#include "events.h"
+#include "elements/fit_table.h"
+#include "elements/row_window.h"
 #include "leaderboard.h"
+#include "menus/menu_model.h"
+#include "render/avatar_cache.h"
+#include "render/ui_images.h"
+#include "run/timer.h"
 #include "store.h"
-#include "store_schema.h"
 #include "test_demo_files.h"
 #include "test_support.h"
-#include "ticks.h"
 #include "tests.h"
 #include "text.h"
-#include "screen_input.h"
-#include "timer/timer.h"
+#include "ticks.h"
 #include "triggers/triggers.h"
-#include "ui.h"
 
+#include <algorithm>
 #include <array>
-#include <cctype>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
-#include <filesystem>
-#include <fstream>
 #include <string>
 #include <thread>
 #include <vector>
 
-#include <sqlite3.h>
-
 namespace p2sr::tests {
 	namespace {
-		std::string fixture( const char* name ) {
-			return read_text( fixture_path( ( std::string{ "fixtures/leaderboard/" } + name ).c_str( ) ) );
-		}
-
 		std::vector< leaderboard::board_entry_t > sp_board( ) {
 			const std::string                         body = fixture( "map_sp_47458.json" );
 			std::vector< leaderboard::board_entry_t > entries;
 			leaderboard::parse_sp_board( body.data( ), body.size( ), entries );
+
 			return entries;
 		}
 
-		// a board of count places, each runner's profile "1000<place>".
-		std::vector< leaderboard::board_entry_t > long_board( std::size_t count ) {
-			std::vector< leaderboard::board_entry_t > entries( count );
-			for( std::size_t place = 0; place < count; ++place ) {
-				leaderboard::board_entry_t& entry = entries[ place ];
-				entry                             = { };
-				entry.m_rank                      = static_cast< std::int32_t >( place + 1 );
-				entry.m_score                     = static_cast< std::int32_t >( 2000 + place );
-				entry.m_runner_count              = 1;
-				std::snprintf( entry.m_runners[ 0 ].m_profile, sizeof( entry.m_runners[ 0 ].m_profile ), "1000%u", static_cast< unsigned >( place + 1 ) );
-				std::snprintf( entry.m_runners[ 0 ].m_name, sizeof( entry.m_runners[ 0 ].m_name ), "runner %u", static_cast< unsigned >( place + 1 ) );
-				entry.m_runners[ 0 ].m_demo_id = place % 2 == 0 ? static_cast< std::int64_t >( 500 + place ) : 0;
-			}
-			return entries;
+		// a coop demo whose sign-on says the recording player was robot.
+		std::string coop_demo( robot_t robot ) {
+			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_doors", 10 );
+			add_player( bytes, robot == robot_t::blue ? 0 : 1, 2 );
+			add_frame( bytes, sdk::dem_stop, 10 );
+
+			return { bytes.begin( ), bytes.end( ) };
 		}
 
 		std::string squeeze( const char* name ) {
 			std::string out;
+
 			for( ; *name; ++name ) {
 				if( *name != ' ' )
-					out += static_cast< char >( std::tolower( static_cast< unsigned char >( *name ) ) );
+					out += lowercase( *name );
 			}
+
 			return out;
+		}
+
+		// does a board map of this id have the chamber's name, in a chapter of the chamber's mode?
+		bool matches_board_map( const std::vector< leaderboard::map_t >&     maps,
+		                        const std::vector< leaderboard::chapter_t >& chapters, const cm_map_t& chamber ) {
+			const char* id      = boards::board_map_id( chamber.m_file );
+			bool        matched = false;
+
+			for( const leaderboard::map_t& map : maps ) {
+				if( !id || std::strcmp( map.m_steam_id, id ) != 0 )
+					continue;
+
+				// the mode is on the map's chapter.
+				bool multiplayer{ };
+
+				for( const leaderboard::chapter_t& chapter : chapters ) {
+					if( chapter.m_id == map.m_chapter_id )
+						multiplayer = chapter.m_multiplayer;
+				}
+
+				matched = squeeze( map.m_name ) == squeeze( chamber.m_name ) &&
+				          multiplayer == ( chamber.m_mode == cm_mode_t::coop );
+			}
+
+			return matched;
 		}
 
 		// every chamber has its board id, and the id is the boards' own map of
 		// that name (spaces and case aside) in a chapter of the same mode.
 		bool test_board_maps( ) {
+			// the boards' own maps and chapters.
 			const std::string                     maps_body     = fixture( "maps.json" );
 			const std::string                     chapters_body = fixture( "chapters.json" );
 			std::vector< leaderboard::map_t >     maps;
 			std::vector< leaderboard::chapter_t > chapters;
-			if( !leaderboard::parse_maps( maps_body.data( ), maps_body.size( ), maps ) || !leaderboard::parse_chapters( chapters_body.data( ), chapters_body.size( ), chapters ) )
+
+			if( !leaderboard::parse_maps( maps_body.data( ), maps_body.size( ), maps ) ||
+			    !leaderboard::parse_chapters( chapters_body.data( ), chapters_body.size( ), chapters ) )
 				return false;
-			if( boards::board_map_count != cm_map_count || boards::board_map_id( "sp_a1_intro3" ) == nullptr || std::strcmp( boards::board_map_id( "sp_a1_intro3" ), "47458" ) != 0 ||
+
+			// the table covers every chamber, and knows nothing else.
+			if( boards::board_map_count != cm_map_count || boards::board_map_id( "sp_a1_intro3" ) == nullptr ||
+			    std::strcmp( boards::board_map_id( "sp_a1_intro3" ), "47458" ) != 0 ||
 			    boards::board_map_id( "sp_a2_bts6" ) != nullptr || boards::board_map_id( nullptr ) != nullptr )
 				return false;
 
+			// each chamber's id is a board map of the same name and mode.
 			for( std::size_t index = 0; index < cm_map_count; ++index ) {
 				const cm_map_t& chamber = cm_maps[ index ];
-				const char*     id      = boards::board_map_id( chamber.m_file );
-				bool            matched = false;
-				for( const leaderboard::map_t& map : maps ) {
-					if( !id || std::strcmp( map.m_steam_id, id ) != 0 )
-						continue;
-
-					bool multiplayer{ };
-					for( const leaderboard::chapter_t& chapter : chapters ) {
-						if( chapter.m_id == map.m_chapter_id )
-							multiplayer = chapter.m_multiplayer;
-					}
-					matched = squeeze( map.m_name ) == squeeze( chamber.m_name ) && multiplayer == ( chamber.m_mode == cm_mode_t::coop );
-				}
-				if( !matched ) {
+				if( !matches_board_map( maps, chapters, chamber ) ) {
 					std::printf( "board map: %s has no matching board id\n", chamber.m_file );
 					return false;
 				}
@@ -114,260 +119,405 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the recorded board: the top ten, the player marked; further down,
-		// a gap and the places around them.
+		// a window of the board: the places from first on, the player
+		// marked, first kept on the board; a short board shows whole.
 		bool test_panel_rows( ) {
 			const auto entries = sp_board( );
 			if( entries.size( ) != 8 )
 				return false;
 
-			// the recorded board is short: every place shows.
-			std::array< boards::board_row_t, boards::max_panel_rows > rows{ };
-			const std::size_t                                         top = boards::build_rows( entries.data( ), entries.size( ), "76561198254956991", rows.data( ), rows.size( ) );
-			const bool                                                own = top == 8 && rows[ 3 ].m_you && !rows[ 0 ].m_you && std::strcmp( rows[ 0 ].m_name, "i spider" ) == 0 && std::strcmp( rows[ 0 ].m_time, "22.43" ) == 0 &&
-			                 std::strcmp( rows[ 0 ].m_rank, "#1" ) == 0 && rows[ 0 ].m_has_demo[ 0 ] && !rows[ 0 ].m_has_demo[ 1 ] && rows[ 0 ].m_has_video && rows[ 7 ].m_row == 7;
+			// the recorded board is short: every place shows, whatever first asks.
+			std::array< boards::board_row_t, boards::max_window_rows > rows{ };
+			std::int32_t                                               first = 5;
 
-			const std::size_t none = boards::build_rows( entries.data( ), entries.size( ), "", rows.data( ), rows.size( ) );
+			const std::size_t top = boards::build_window( entries.data( ), entries.size( ), "76561198254956991", first,
+			                                              rows.data( ), rows.size( ) );
+			const bool        own = top == 8 && first == 0 && rows[ 3 ].m_you && !rows[ 0 ].m_you &&
+			                 std::strcmp( rows[ 0 ].m_name, "i spider" ) == 0 &&
+			                 std::strcmp( rows[ 0 ].m_time, "22.43" ) == 0 &&
+			                 std::strcmp( rows[ 0 ].m_rank, "#1" ) == 0 && rows[ 0 ].m_has_demo[ 0 ] &&
+			                 !rows[ 0 ].m_has_demo[ 1 ] && rows[ 7 ].m_entry == 7;
 
-			const auto        board  = long_board( 300 );
-			const std::size_t far    = boards::build_rows( board.data( ), board.size( ), "1000142", rows.data( ), rows.size( ) );
-			const bool        around = far == boards::top_rows + 2 * boards::around_rows + 1 && rows[ 10 ].m_gap_before && std::strcmp( rows[ 10 ].m_rank, "#140" ) == 0 &&
-			                    rows[ 12 ].m_you && std::strcmp( rows[ 14 ].m_rank, "#144" ) == 0 && !rows[ 11 ].m_gap_before && rows[ 14 ].m_entry == 143;
+			// each runner's SteamID64, as a number the avatar cache asks for; then an unknown player.
+			const bool ids = rows[ 3 ].m_ids[ 0 ] == 76561198254956991ull && rows[ 3 ].m_ids[ 1 ] == 0 &&
+			                 rows[ 0 ].m_avatars[ 0 ][ 0 ] == '\0';
 
-			// just below the top: no gap, nothing shown twice.
-			const std::size_t close  = boards::build_rows( board.data( ), board.size( ), "100012", rows.data( ), rows.size( ) );
-			const bool        joined = close == 14 && !rows[ 10 ].m_gap_before && std::strcmp( rows[ 10 ].m_rank, "#11" ) == 0 && rows[ 11 ].m_you;
+			const std::size_t none = boards::build_window( entries.data( ), entries.size( ), "", first, rows.data( ),
+			                                               rows.size( ) );
 
-			// the last place: nothing after it.
-			const std::size_t last  = boards::build_rows( board.data( ), board.size( ), "1000300", rows.data( ), rows.size( ) );
-			const bool        ended = last == 13 && rows[ 12 ].m_you && rows[ 10 ].m_gap_before;
+			// a long board: the window from first on, each place in its slot (place % 24), so a
+			// window that slides keeps the rows it still holds where they are.
+			const auto board         = long_board( 500 );
+			first                    = 130;
+			const std::size_t middle = boards::build_window( board.data( ), board.size( ), "1000142", first,
+			                                                 rows.data( ), rows.size( ) );
+			const bool        window = middle == boards::max_window_rows && first == 130 &&
+			                    std::strcmp( rows[ 10 ].m_rank, "#131" ) == 0 && rows[ 21 ].m_you &&
+			                    rows[ 21 ].m_entry == 141 && !rows[ 20 ].m_you && rows[ 9 ].m_entry == 153;
 
-			return own && none == 8 && around && joined && ended && boards::find_entry( board.data( ), board.size( ), "1000142" ) == 141 &&
+			// slide the window on by four.
+			first = 134;
+			boards::build_window( board.data( ), board.size( ), "1000142", first, rows.data( ), rows.size( ) );
+			const bool slid = rows[ 21 ].m_entry == 141 && rows[ 10 ].m_entry == 154 && rows[ 14 ].m_entry == 134 &&
+			                  rows[ 13 ].m_entry == 157;
+
+			// past the end: the last full window.
+			first                  = 490;
+			const std::size_t last = boards::build_window( board.data( ), board.size( ), "1000500", first, rows.data( ),
+			                                               rows.size( ) );
+			const bool        ends = last == boards::max_window_rows &&
+			                  first == 500 - static_cast< std::int32_t >( boards::max_window_rows ) &&
+			                  rows[ 19 ].m_you && std::strcmp( rows[ 19 ].m_rank, "#500" ) == 0;
+
+			// before the start: the top.
+			first             = -4;
+			const bool starts = boards::build_window( board.data( ), board.size( ), "", first, rows.data( ),
+			                                          rows.size( ) ) == boards::max_window_rows &&
+			                    first == 0 && rows[ 0 ].m_entry == 0;
+
+			// each window as expected, and a player is found by profile alone.
+			return own && ids && none == 8 && window && slid && ends && starts &&
+			       boards::find_entry( board.data( ), board.size( ), "1000142" ) == 141 &&
 			       boards::find_entry( board.data( ), board.size( ), "" ) == -1;
 		}
 
-		bool test_panel_text( ) {
-			// times as the timer shows them, through ticks and back. at 60
-			// ticks a second only some hundredths are times a tick count
-			// truncates to (0.02 is not: 1 tick is 0.01, 2 ticks 0.03).
+		// a fake Steam for the board's pictures: ids 1 and 2 have one, 3 never.
+		struct picture_log_t {
+			int m_asks[ 4 ]{ };
+		};
+
+		// the fake Steam's answer: id 3 has no picture.
+		avatar_status_t picture_of( void* context, std::uint64_t id, avatar_t& out ) {
+			++static_cast< picture_log_t* >( context )->m_asks[ id ];
+
+			if( id == 3 )
+				return avatar_status_t::none;
+
+			out.m_width  = 1;
+			out.m_height = 1;
+
+			return avatar_status_t::ready;
+		}
+
+		// the rows' runners get their pictures once each, however many rows list them; a
+		// runner without an id or a picture keeps the neutral square; pictures are freed
+		// when the board closes.
+		bool test_row_avatars( ) {
+			picture_log_t log;
+			AvatarCache   cache;
+			cache.set_source( &picture_of, &log );
+
+			// three rows, four runners.
+			std::array< boards::board_row_t, 3 > rows{ };
+			rows[ 0 ].m_ids[ 0 ] = 1;
+			rows[ 0 ].m_ids[ 1 ] = 2;
+			rows[ 1 ].m_ids[ 0 ] = 2;  // a runner on two rows
+			rows[ 2 ].m_ids[ 0 ] = 3;
+
+			// asking for the rows' pictures only queues them.
+			const std::size_t images = ui_image_count( );
+			request_row_avatars( cache, rows.data( ), rows.size( ) );
+			const bool waits = log.m_asks[ 1 ] == 0 && cache.pending( ) == 3;  // Steam is asked on the frames, not here
+
+			// a frame fetches them, and the rows show them.
+			cache.tick( 0.0f );
+			show_row_avatars( cache, rows.data( ), rows.size( ) );
+			const bool asked = log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1 &&
+			                   cache.ready( ) == 2 && ui_image_count( ) == images + 2;
+			const bool shown = rows[ 0 ].m_avatars[ 0 ][ 0 ] == '?' &&
+			                   std::strcmp( rows[ 0 ].m_avatars[ 1 ], rows[ 1 ].m_avatars[ 0 ] ) == 0 &&
+			                   rows[ 2 ].m_avatars[ 0 ][ 0 ] == '\0' && rows[ 0 ].m_avatars[ 1 ][ 0 ] != '\0';
+
+			// the board built again: nobody is asked again.
+			request_row_avatars( cache, rows.data( ), rows.size( ) );
+			const bool kept = log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1;
+
+			// closing the board frees the pictures.
+			cache.release( );
+			return waits && asked && shown && kept && ui_image_count( ) == images && cache.ready( ) == 0;
+		}
+
+		// a board's pictures, paced and capped: every id but 0 has
+		// one; the fake counts Steam's asks and keeps the images it was given.
+		struct paced_log_t {
+			std::array< std::int32_t, 512 > m_asks{ };
+			std::size_t                     m_images{ };
+			std::size_t                     m_most{ };
+			bool                            m_pending{ };  // Steam is still fetching every picture
+
+			static avatar_status_t load( void* context, std::uint64_t id, avatar_t& out ) {
+				auto& log = *static_cast< paced_log_t* >( context );
+				++log.m_asks[ static_cast< std::size_t >( id ) ];
+
+				if( log.m_pending )
+					return avatar_status_t::pending;
+
+				out.m_width  = 1;
+				out.m_height = 1;
+
+				return avatar_status_t::ready;
+			}
+
+			static bool add_image( void* context, const char*, std::int32_t, std::int32_t, const std::uint8_t* ) {
+				auto& log  = *static_cast< paced_log_t* >( context );
+				log.m_most = std::max( log.m_most, ++log.m_images );
+
+				return true;
+			}
+
+			static void remove_image( void* context, const char* ) {
+				--static_cast< paced_log_t* >( context )->m_images;
+			}
+
+			AvatarCache::images_t images( ) {
+				AvatarCache::images_t out{ };
+				out.m_context = this;
+				out.m_add     = &add_image;
+				out.m_remove  = &remove_image;
+
+				return out;
+			}
+
+			std::int32_t asks( ) const {
+				std::int32_t total = 0;
+
+				for( const std::int32_t each : m_asks )
+					total += each;
+
+				return total;
+			}
+		};
+
+		// 64 new runners: no frame asks Steam for more than the budget, and the list updates once.
+		bool loads_are_paced( paced_log_t& log, AvatarCache& cache, const std::array< std::uint64_t, 256 >& ids ) {
+			// asking only queues them.
+			cache.request( ids.data( ), 64 );
+			bool paced = log.asks( ) == 0;
+
+			// each frame asks no more than the budget.
+			std::size_t frames = 0;
+			for( ; cache.pending( ) > 0 && frames < 100; ++frames ) {
+				const std::int32_t before = log.asks( );
+				cache.tick( 1.0f / 60.0f );
+				paced = paced && log.asks( ) - before <= static_cast< std::int32_t >( AvatarCache::loads_per_tick );
+			}
+
+			paced = paced && frames == 64 / AvatarCache::loads_per_tick && cache.ready( ) == 64 && log.m_images == 64;
+
+			// the list shows the burst once it settled, in one update.
+			const bool shown = cache.take_arrivals( ) && !cache.take_arrivals( );
+
+			// idle: nothing waits, nothing is asked.
+			const std::int32_t settled = log.asks( );
+			const bool         idle    = !cache.tick( 1.0f ) && log.asks( ) == settled;
+
+			return paced && shown && idle;
+		}
+
+		// the runners in view come first; more runners than the cache holds push the oldest out.
+		bool cache_keeps_the_listed( paced_log_t& log, AvatarCache& cache,
+		                             const std::array< std::uint64_t, 256 >& ids ) {
+			// the in-view runners are asked for first, in the list's order.
+			cache.request( ids.data( ) + 100, 8 );
+			cache.tick( 0.0f );
+
+			// a list just bound shows them later, with its next rows or once it settles.
+			const bool order = log.m_asks[ 101 ] == 1 && log.m_asks[ 104 ] == 1 && log.m_asks[ 105 ] == 0 &&
+			                   !cache.take_arrivals( );
+
+			// scrolled on: the next window's pictures, the earlier ones kept while there is room;
+			// never more than capacity, the longest unlisted freed first.
+			for( std::size_t window = 0; window < 4; ++window ) {
+				cache.request( ids.data( ) + 64 + window * 48, 48 );
+
+				for( std::size_t frame = 0; frame < 20; ++frame )
+					cache.tick( 1.0f / 60.0f );
+			}
+
+			const bool capped = cache.size( ) == AvatarCache::capacity && log.m_most <= AvatarCache::capacity &&
+			                    log.m_images == cache.ready( ) && cache.source( 64 + 3 * 48 + 1 )[ 0 ] == '?' &&
+			                    cache.source( 1 )[ 0 ] == '\0';
+
+			// scrolling back to a kept picture shows it without asking Steam.
+			const std::int32_t asked = log.m_asks[ 64 + 2 * 48 + 1 ];
+			cache.request( ids.data( ) + 64 + 2 * 48, 1 );
+			const bool kept = cache.source( 64 + 2 * 48 + 1 )[ 0 ] == '?' && cache.pending( ) == 0 &&
+			                  log.m_asks[ 64 + 2 * 48 + 1 ] == asked;
+
+			return order && capped && kept;
+		}
+
+		// a runner who scrolls away while Steam still fetches them is dropped.
+		bool scrolled_past_is_dropped( paced_log_t& log, AvatarCache& cache ) {
+			// a runner Steam is still fetching who scrolls away is dropped.
+			log.m_pending = true;
+			const std::uint64_t far[]{ 401, 402, 403 };
+			cache.request( far, 2 );
+			cache.tick( 0.0f );
+			const bool waiting = cache.pending( ) == 2;
+			cache.request( far + 2, 1 );
+			const bool dropped = cache.source( 401 )[ 0 ] == '\0' && cache.pending( ) == 1;
+
+			return waiting && dropped;
+		}
+
+		bool test_avatar_pacing( ) {
+			paced_log_t log;
+			AvatarCache cache;
+			cache.set_source( &paced_log_t::load, &log );
+			cache.set_images( log.images( ) );
+
+			// more runners than the cache holds.
+			std::array< std::uint64_t, 256 > ids{ };
+
+			for( std::size_t at = 0; at < ids.size( ); ++at )
+				ids[ at ] = at + 1;
+
+			if( !loads_are_paced( log, cache, ids ) || !cache_keeps_the_listed( log, cache, ids ) ||
+			    !scrolled_past_is_dropped( log, cache ) )
+				return false;
+
+			// closing frees every image.
+			cache.release( );
+
+			return log.m_images == 0;
+		}
+
+		// a chamber list's density: the tallest rows that all fit,
+		// from the list's height. Chapter 1 (9 chambers) and chapter 8 (11)
+		// get the same rows when both fit, whatever their count.
+		bool test_table_density( ) {
+			// 9 roomy rows need 9 * 66 = 594dp; 11 need 726dp.
+			const bool same = table_density( 9, 800.0f ) == table_density_t::roomy &&
+			                  table_density( 11, 800.0f ) == table_density_t::roomy;
+			const bool edge = table_density( 11, 726.0f ) == table_density_t::roomy &&
+			                  table_density( 11, 725.0f ) == table_density_t::regular;
+
+			// 11 regular rows need 528dp; below that they go dense (and scroll).
+			const bool regular = table_density( 11, 528.0f ) == table_density_t::regular &&
+			                     table_density( 11, 527.0f ) == table_density_t::dense;
+
+			// many rows in a low list are dense, none are roomy.
+			const bool tiny = table_density( 40, 300.0f ) == table_density_t::dense &&
+			                  table_density( 0, 10.0f ) == table_density_t::roomy;
+			if( !( same && edge && regular && tiny ) )
+				std::printf( "  same=%d edge=%d regular=%d tiny=%d\n", same, edge, regular, tiny );
+
+			return same && edge && regular && tiny;
+		}
+
+		// the row window: which window of a long list stays bound as it scrolls.
+		bool test_row_window( ) {
+			// centred on the view, the window stays.
+			const bool stays = row_window_first( 500, 32, 0, 0, 12 ) == 0 &&
+			                   row_window_first( 500, 32, 10, 20, 32 ) == 10;
+
+			// else it slides toward the centre a few rows a frame,
+			const bool slides = row_window_first( 500, 32, 20, 20, 32 ) == 20 - row_window_step &&
+			                    row_window_first( 500, 32, 0, 25, 37 ) == row_window_step &&
+			                    row_window_first( 500, 32, 13, 25, 37 ) == 15;
+
+			// and jumps at once only when it no longer covers the view.
+			const bool jumps = row_window_first( 500, 32, 0, 300, 312 ) == 290;
+
+			// it stays on the list at both ends, and on a short or empty one.
+			const bool ends = row_window_first( 500, 32, 468, 490, 500 ) == 468 &&
+			                  row_window_first( 500, 32, 0, 495, 501 ) == 468;
+			const bool short_ = row_window_first( 10, 32, 0, 0, 10 ) == 0 && row_window_first( 0, 32, 0, 0, 0 ) == 0;
+
+			// a row keeps its slot however the window slides.
+			const bool slots = row_window_slot( 141, 32 ) == 13 && row_window_slot( 173, 32 ) == 13 &&
+			                   row_window_slot( 5, 32 ) == 5 && row_window_slot( -1, 32 ) == 0;
+
+			// a jump binds the window centred on its row, kept on the list.
+			const bool around = row_window_around( 500, 32, 141 ) == 125 && row_window_around( 500, 32, 0 ) == 0 &&
+			                    row_window_around( 500, 32, 499 ) == 468 && row_window_around( 10, 32, 5 ) == 0;
+
+			return stays && slides && jumps && ends && short_ && slots && around;
+		}
+
+		// times as the timer shows them, through ticks and back.
+		bool board_times_round_trip( ) {
+			// at 60 ticks a second only some hundredths are times a tick count truncates to (0.02 is not).
 			char      time[ 16 ];
 			bool      round_trip = true;
 			const int scores[]{ 2243, 2253, 941, 13391, 1, 0 };
+
 			for( const int score : scores ) {
 				timer::format_time( ticks_from_centiseconds( score, default_interval_per_tick ), time, sizeof( time ) );
-				round_trip = round_trip && ticks_to_centiseconds( ticks_from_centiseconds( score, default_interval_per_tick ), default_interval_per_tick ) == score;
+				round_trip = round_trip &&
+				             ticks_to_centiseconds( ticks_from_centiseconds( score, default_interval_per_tick ),
+				                                    default_interval_per_tick ) == score;
 			}
+
 			timer::format_time( ticks_from_centiseconds( 13391, default_interval_per_tick ), time, sizeof( time ) );
 
-			// YouTube with its start time, else the autorender; ids only.
-			const auto entries = sp_board( );
-			char       url[ 160 ];
-			const bool youtube = boards::video_url( entries[ 0 ], url, sizeof( url ) ) && std::strcmp( url, "https://www.youtube.com/watch?v=F_VBWvTGH2M&t=23s" ) == 0;
-			const bool render  = boards::video_url( entries[ 1 ], url, sizeof( url ) ) && std::strcmp( url, "https://autorender.portal2.sr/videos/F5LbtfazwuA" ) == 0;
+			return round_trip && std::strcmp( time, "2:13.91" ) == 0;
+		}
 
-			leaderboard::board_entry_t odd = entries[ 0 ];
-			copy_text( odd.m_runners[ 0 ].m_youtube_id, "abc\" --x" );
-			copy_text( odd.m_runners[ 0 ].m_autorender_id, "../../x" );
-			const bool refused = !boards::video_url( odd, url, sizeof( url ) ) && url[ 0 ] == '\0';
-			copy_text( odd.m_runners[ 0 ].m_youtube_id, "abc?start=1;x" );
-			copy_text( odd.m_runners[ 0 ].m_autorender_id, "" );
-			const bool bad_start = !boards::video_url( odd, url, sizeof( url ) );
+		// a run's demo, from the ids the board gives.
+		bool board_run_links( ) {
+			const auto entries = sp_board( );
 
 			// the demo id from the board the run came from.
 			const leaderboard::runner_t* runner = boards::demo_runner( entries[ 0 ] );
-			const bool                   demo   = runner && runner->m_demo_id == 166711;
+			return runner && runner->m_demo_id == 166711;
+		}
 
-			// the board's line says how many runs it has; the rank itself is
-			// the panel's Board rank, shown once (#876).
-			char rank[ 48 ];
+		// a fresh board needs no note; an old or missing one says so.
+		bool panel_note( ) {
 			char note[ 96 ];
-			boards::format_rank( 142, 2311, true, rank, sizeof( rank ) );
-			const bool ranked = std::strcmp( rank, "2311 runs on the board" ) == 0;
-			boards::format_rank( 0, 2311, true, rank, sizeof( rank ) );
-			bool unranked = std::strcmp( rank, "2311 runs, none of them yours" ) == 0;
-			boards::format_rank( 0, 1, false, rank, sizeof( rank ) );
-			unranked = unranked && std::strcmp( rank, "Load a map once to show your place" ) == 0;
-			boards::format_note( board_status_t::ok, leaderboard::source_t::new_boards, true, 10, note, sizeof( note ) );
+			boards::format_note( board_status_t::ok, leaderboard::source_t::new_boards, true, 10, note,
+			                     sizeof( note ) );
 			const bool fresh = note[ 0 ] == '\0';
-			boards::format_note( board_status_t::stale, leaderboard::source_t::new_boards, true, 3 * 3600, note, sizeof( note ) );
+			boards::format_note( board_status_t::stale, leaderboard::source_t::new_boards, true, 3 * 3600, note,
+			                     sizeof( note ) );
 			const bool stale = std::strstr( note, "Offline" ) && std::strstr( note, "3 h ago" );
-			boards::format_note( board_status_t::offline, leaderboard::source_t::new_boards, false, 0, note, sizeof( note ) );
-			const bool offline = std::strcmp( note, "The boards are offline" ) == 0;
+			boards::format_note( board_status_t::offline, leaderboard::source_t::new_boards, false, 0, note,
+			                     sizeof( note ) );
+			const bool offline = std::strcmp( note, "The boards are offline." ) == 0;
 
-			return round_trip && std::strcmp( time, "2:13.91" ) == 0 && youtube && render && refused && bad_start && demo && ranked && unranked && fresh && stale && offline;
+			return fresh && stale && offline;
 		}
 
-		// --- the boards over the leaderboard, with a fake network ---
-
-		struct fake_boards_network_t {
-			bool        m_online{ true };
-			int         m_requests{ };
-			std::string m_last_url;
-			std::string m_urls;     // every URL asked for, one per line
-			std::string m_demo;     // what a demo download sends; empty: a few bytes that are no demo
-			std::string m_missing;  // a part of the URL no answer exists for
-			// what /changelog/<m_segments_id>/segments sends; every other run's is "null".
-			std::string m_segments;
-			std::string m_segments_id;
-		};
-
-		os::http_response_t boards_transport( void* context, const os::http_request_t& request ) {
-			auto* network = static_cast< fake_boards_network_t* >( context );
-			++network->m_requests;
-			network->m_last_url = request.m_url;
-			network->m_urls += std::string{ request.m_url } + "\n";
-
-			os::http_response_t response{ };
-			if( !network->m_online ) {
-				response.m_status = os::http_status_t::network_error;
-				return response;
-			}
-
-			const std::string url{ request.m_url };
-			std::string       body;
-			if( !network->m_missing.empty( ) && url.find( network->m_missing ) != std::string::npos )
-				body.clear( );
-			else if( url.find( "/map/sp/" ) != std::string::npos )
-				body = fixture( "map_sp_47458.json" );
-			else if( url.find( "/map/coop/" ) != std::string::npos )
-				body = fixture( "map_coop_47825.json" );
-			else if( url.find( "/demos/" ) != std::string::npos )
-				body = network->m_demo.empty( ) ? std::string( "HL2DEMO\0demo body", 17 ) : network->m_demo;
-			else if( url.find( "/segments" ) != std::string::npos )
-				body = !network->m_segments.empty( ) && url.find( "/changelog/" + network->m_segments_id + "/segments" ) != std::string::npos ? network->m_segments : std::string{ "null" };
-			else if( url.find( "/profile/scores/" ) != std::string::npos )
-				body = fixture( "profile_scores.json" );
-			else if( url.find( "/changelog?" ) != std::string::npos && url.find( "chamber=47756" ) != std::string::npos )
-				body = fixture( "changelog_sp_47756.json" );
-			else if( url.find( "/changelog?" ) != std::string::npos && url.find( "chamber=52740" ) != std::string::npos )
-				body = fixture( "changelog_coop_52740.json" );
-			if( body.empty( ) ) {
-				response.m_status = os::http_status_t::http_error;
-				response.m_code   = 404;
-				return response;
-			}
-
-			request.m_sink( request.m_sink_context, body.data( ), body.size( ) );
-			response.m_status   = os::http_status_t::ok;
-			response.m_code     = 200;
-			response.m_received = body.size( );
-			return response;
+		bool test_panel_text( ) {
+			return board_times_round_trip( ) && board_run_links( ) && panel_note( );
 		}
 
-		std::int64_t g_board_now{ };
+		bool standing_known( boards::Boards& boards ) {
+			const leaderboard::standing_t* standing = boards.standing( );
 
-		std::int64_t board_clock( void* ) {
-			return g_board_now;
+			return standing && standing->m_overall.m_place == 19 && standing->m_peak.m_overall > 21000.0f;
 		}
 
-		std::int64_t board_clock_plain( ) {
-			return g_board_now;
+		// the player's points, and the most they ever had: asked for once, both there in the end, gone with the player.
+		bool test_boards_standing( ) {
+			boards_rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			// no player yet, so nothing to ask.
+			const bool nobody = !rig.m_boards.standing( ) && !rig.m_boards.standing_pending( );
+
+			// their scores, their peak and their standing.
+			rig.m_boards.set_steam_id( 76561198254956991ULL );
+			const bool asked   = !rig.m_boards.standing( ) && rig.m_boards.standing_pending( );
+			const bool arrived = wait_until( rig.m_boards, [ & ] { return standing_known( rig.m_boards ); } );
+			const bool once    = rig.m_network.m_requests == 3;
+
+			// another player doesn't get them.
+			rig.m_boards.set_steam_id( 76561198795823814ULL );
+
+			return nobody && asked && arrived && once && !rig.m_boards.standing( );
 		}
-
-		// what the boards asked the client to do.
-		struct boards_log_t {
-			std::string m_played;
-			std::string m_switched;
-			std::string m_title;
-			std::string m_url;
-			std::string m_local;  // the map whose local PB stood in
-		};
-
-		// the board run's splits through Boards::board_run, as the timer asks:
-		// their count, and its time (no_time without a run).
-		std::size_t run_splits( boards::Boards& boards, const char* map, timer::comparison_t comparison, std::int32_t& ticks, split_t* splits, std::size_t capacity ) {
-			timer::board_run_t run{ };
-			run.m_splits         = splits;
-			run.m_split_capacity = capacity;
-			boards.board_run( map, comparison, run );
-			ticks = run.m_ticks;
-			return run.m_split_count;
-		}
-
-		// polls the way the frame listener does until done( ) holds.
-		template < typename done_t >
-		bool wait_until( boards::Boards& boards, done_t done ) {
-			for( int attempt = 0; attempt < 500 && !done( ); ++attempt ) {
-				boards.poll( );
-				if( !done( ) )
-					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-			}
-
-			return done( );
-		}
-
-		// polls the way the frame listener does until the revision moves.
-		bool wait_revision( boards::Boards& boards, std::uint32_t revision ) {
-			for( int attempt = 0; attempt < 500 && boards.revision( ) == revision; ++attempt ) {
-				boards.poll( );
-				if( boards.revision( ) == revision )
-					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-			}
-
-			return boards.revision( ) != revision;
-		}
-
-		struct boards_rig_t {
-			TempFolder            m_folder{ "boards" };
-			Store                 m_store;
-			Config                m_config;
-			fake_boards_network_t m_network;
-			Leaderboard           m_leaderboard;
-			boards::Boards        m_boards;
-			boards_log_t          m_log;
-
-			~boards_rig_t( ) {
-				m_boards.remove( );
-				m_leaderboard.remove( );
-				m_store.close( );
-			}
-
-			bool start( ) {
-				g_board_now = static_cast< std::int64_t >( std::time( nullptr ) );
-				if( !m_store.open( m_folder.path( ) ) )
-					return false;
-
-				m_leaderboard.set_transport( boards_transport, &m_network );
-				m_leaderboard.set_clock( board_clock, nullptr );
-				if( !m_leaderboard.install( m_config, m_store, m_folder.path( ) ) )
-					return false;
-
-				boards::boards_sources_t sources{ };
-				sources.m_leaderboard = &m_leaderboard;
-				sources.m_config      = &m_config;
-				sources.m_clock       = &board_clock_plain;
-				sources.m_store       = &m_store;
-				sources.m_user_data   = m_folder.path( );
-				const auto play       = []( void* context, const char* path, const char* title ) {
-                    auto* log     = static_cast< boards_log_t* >( context );
-                    log->m_played = path;
-                    log->m_title  = title;
-                    return true;
-				};
-				const auto change = []( void* context, const char* path, const char* title ) {
-					auto* log       = static_cast< boards_log_t* >( context );
-					log->m_switched = path;
-					log->m_title    = title;
-					return true;
-				};
-				const auto open_url = []( void* context, const char* url ) {
-					static_cast< boards_log_t* >( context )->m_url = url;
-					return true;
-				};
-				const auto play_local = []( void* context, const char* map ) {
-					static_cast< boards_log_t* >( context )->m_local = map;
-					return true;
-				};
-				sources.m_actions = { play, change, open_url, play_local, &m_log };
-				return m_boards.install( sources );
-			}
-		};
 
 		// nothing goes out until a board is wanted; the menu's read stays in
 		// the cache; the browser's ask goes out once per time-to-live; the
 		// answer fills WR, rank and the panel.
 		bool test_boards_requests( ) {
 			boards_rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -376,39 +526,47 @@ namespace p2sr::tests {
 			// the menu: nothing cached yet, so nothing known, and no request.
 			cm::board_entry_t entry{ no_time, 0 };
 			std::uint32_t     revision = rig.m_boards.revision( );
-			const bool        peeked   = !rig.m_boards.peek( "sp_a1_intro3", entry ) && wait_revision( rig.m_boards, revision ) && !rig.m_boards.peek( "sp_a1_intro3", entry ) && rig.m_network.m_requests == 0;
+			const bool        peeked   = !rig.m_boards.peek( "sp_a1_intro3", entry ) &&
+			                    wait_revision( rig.m_boards, revision ) &&
+			                    !rig.m_boards.peek( "sp_a1_intro3", entry ) && rig.m_network.m_requests == 0;
 
-			// the browser: the chamber's board and the player's times; the
-			// player is hero, fourth.
+			// the browser: the chamber's board and the player's times; the player is hero, fourth.
 			rig.m_boards.set_steam_id( 76561198254956991ULL );
 			const bool            waiting = !rig.m_boards.lookup( "sp_a1_intro3", entry );
 			boards::board_panel_t panel{ };
 			rig.m_boards.panel( "sp_a1_intro3", panel );
 			const bool loading = panel.m_loading && panel.m_count == 0;
-			const bool arrived = wait_until( rig.m_boards,
-			                                 [ & ] {
-				                                 return rig.m_boards.lookup( "sp_a1_intro3", entry ) && entry.m_world_record_ticks != no_time && rig.m_network.m_requests == 2;
-			                                 } ) &&
-			                     entry.m_world_record_ticks == ticks_from_centiseconds( 2243, default_interval_per_tick ) && entry.m_rank == 4 &&
-			                     rig.m_network.m_urls.find( "/map/sp/47458" ) != std::string::npos && rig.m_network.m_urls.find( "/profile/scores/76561198254956991" ) != std::string::npos;
+			const bool arrived =
+			    wait_until( rig.m_boards,
+			                [ & ] {
+				                return rig.m_boards.lookup( "sp_a1_intro3", entry ) &&
+				                       entry.m_world_record_ticks != no_time && rig.m_network.m_requests == 2;
+			                } ) &&
+			    entry.m_world_record_ticks == ticks_from_centiseconds( 2243, default_interval_per_tick ) &&
+			    entry.m_rank == 4 && rig.m_network.m_urls.find( "/map/sp/47458" ) != std::string::npos &&
+			    rig.m_network.m_urls.find( "/profile/scores/76561198254956991" ) != std::string::npos;
 			rig.m_boards.panel( "sp_a1_intro3", panel );
-			const bool shown = !panel.m_loading && panel.m_count == 8 && panel.m_rows[ 3 ].m_you && std::strcmp( panel.m_rank, "8 runs on the board" ) == 0 && panel.m_note[ 0 ] == '\0';
+			const bool shown = !panel.m_loading && panel.m_count == 8 && panel.m_rows[ 3 ].m_you &&
+			                   panel.m_note[ 0 ] == '\0';
 
 			// asking again within the time-to-live sends nothing.
 			for( int again = 0; again < 5; ++again )
 				rig.m_boards.lookup( "sp_a1_intro3", entry );
+
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
 			rig.m_boards.poll( );
 			const bool cached = rig.m_network.m_requests == 2;
 
-			// the remembered Steam ID.
+			// the Steam ID is remembered in the config.
 			const setting_id_t id         = rig.m_config.find( boards::Boards::steam_id_setting );
-			const bool         remembered = id != invalid_setting && std::strcmp( rig.m_config.text( id ), "76561198254956991" ) == 0;
+			const bool         remembered = id != invalid_setting &&
+			                        std::strcmp( rig.m_config.text( id ), "76561198254956991" ) == 0;
 
 			// coop boards go to their own endpoint.
 			revision = rig.m_boards.revision( );
 			rig.m_boards.lookup( "mp_coop_doors", entry );
-			const bool coop = wait_revision( rig.m_boards, revision ) && rig.m_network.m_last_url.find( "/map/coop/" ) != std::string::npos;
+			const bool coop = wait_revision( rig.m_boards, revision ) &&
+			                  rig.m_network.m_last_url.find( "/map/coop/" ) != std::string::npos;
 
 			// off: nothing is known or asked.
 			rig.m_boards.set_enabled( false );
@@ -418,46 +576,46 @@ namespace p2sr::tests {
 			return quiet && peeked && waiting && loading && arrived && shown && cached && remembered && coop && off;
 		}
 
-		// the player's own times: the PB from their scores on every chamber,
-		// which the store takes as their board PBs (#182), the history from
-		// their changelog on the one shown, each asked for once per
-		// time-to-live; offline, the cache stands in; another Steam ID or
-		// the boards switched off drops them.
-		bool test_boards_player_pbs( ) {
-			boards_rig_t rig;
-			if( !rig.start( ) )
-				return false;
+		// the board PB the store has for the chamber.
+		std::int32_t stored_board_pb( Store& store, const char* map ) {
+			chamber_stats_t stats{ };
+			store.chamber( map, timer::cm_category, stats );
 
-			const auto board_pb = [ & ]( const char* map ) {
-				chamber_stats_t stats{ };
-				rig.m_store.chamber( map, timer::cm_category, stats );
-				return stats.m_board_pb_ticks;
-			};
+			return stats.m_board_pb_ticks;
+		}
 
+		// asks for Turret Intro's board time, and says whether the store has it yet.
+		bool turret_pb_known( boards_rig_t& rig, cm::board_entry_t& entry ) {
+			rig.m_boards.lookup( "sp_a2_turret_intro", entry );
+
+			return stored_board_pb( rig.m_store, "sp_a2_turret_intro" ) != no_time;
+		}
+
+		// the board PBs reach the store, and the shown chamber's history, each asked once per time-to-live.
+		bool player_pbs_arrive( boards_rig_t& rig ) {
 			// i spider: Turret Intro 14.75 on the board, and a coop time.
 			rig.m_boards.set_steam_id( 76561198795823814ULL );
 			cm::board_entry_t  entry{ no_time, 0 };
 			const std::int32_t turret = ticks_from_centiseconds( 1475, default_interval_per_tick );
-			const bool         times  = wait_until( rig.m_boards,
-			                                        [ & ] {
-                                               rig.m_boards.lookup( "sp_a2_turret_intro", entry );
-                                               return board_pb( "sp_a2_turret_intro" ) != no_time;
-                                           } ) &&
-			                   board_pb( "sp_a2_turret_intro" ) == turret && board_pb( "mp_coop_paint_longjump_intro" ) == ticks_from_centiseconds( 3753, default_interval_per_tick );
+			const bool         times  = wait_until( rig.m_boards, [ & ] { return turret_pb_known( rig, entry ); } ) &&
+			                   stored_board_pb( rig.m_store, "sp_a2_turret_intro" ) == turret &&
+			                   stored_board_pb( rig.m_store, "mp_coop_paint_longjump_intro" ) ==
+			                       ticks_from_centiseconds( 3753, default_interval_per_tick );
 
-			// the history: the current time at once, then the changelog
-			// (19 runs, the banned one left out) with it.
+			// the history: the current time at once,
 			cm::pb_record_t   records[ 64 ]{ };
 			const std::size_t first = rig.m_boards.history( "sp_a2_turret_intro", records, 64 );
-			const bool        now   = first == 1 && records[ 0 ].m_ticks == turret && records[ 0 ].m_board && records[ 0 ].m_set_at == leaderboard::timestamp_seconds( "2026-10-24T14:48:15" );
-			std::size_t       count{ };
-			const bool        changes = wait_until( rig.m_boards,
-			                                        [ & ] {
-                                                 count = rig.m_boards.history( "sp_a2_turret_intro", records, 64 );
-                                                 return count > 1;
-                                             } ) &&
-			                     count == 20 && records[ 0 ].m_ticks == turret && records[ 18 ].m_ticks == ticks_from_centiseconds( 2180, default_interval_per_tick ) &&
-			                     rig.m_network.m_urls.find( "/changelog?profile_number=76561198795823814&chamber=47756&limit=64" ) != std::string::npos;
+			const bool        now   = first == 1 && records[ 0 ].m_ticks == turret && records[ 0 ].m_board &&
+			                 records[ 0 ].m_set_at == parse_utc( "2026-10-24T14:48:15" );
+
+			// then the changelog with it (19 runs, the banned one left out).
+			const auto history = [ & ] { return rig.m_boards.history( "sp_a2_turret_intro", records, 64 ); };
+			const bool changes =
+			    wait_until( rig.m_boards, [ & ] { return history( ) > 1; } ) && history( ) == 20 &&
+			    records[ 0 ].m_ticks == turret &&
+			    records[ 18 ].m_ticks == ticks_from_centiseconds( 2180, default_interval_per_tick ) &&
+			    rig.m_network.m_urls.find( "/changelog?profile_number=76561198795823814&chamber=47756&limit=64" ) !=
+			        std::string::npos;
 
 			// coop chambers have a changelog too.
 			const bool coop = wait_until( rig.m_boards, [ & ] {
@@ -466,17 +624,29 @@ namespace p2sr::tests {
 
 			// asked once per time-to-live, however often the browser rebuilds.
 			const int asked = rig.m_network.m_requests;
+
 			for( int again = 0; again < 5; ++again ) {
 				rig.m_boards.lookup( "sp_a2_turret_intro", entry );
 				rig.m_boards.history( "sp_a2_turret_intro", records, 64 );
 			}
+
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
 			rig.m_boards.poll( );
 			const bool once = rig.m_network.m_requests == asked;
 
+			return times && now && changes && coop && once;
+		}
+
+		// another Steam ID or the boards off drops the times; offline the cache stands in.
+		bool player_pbs_follow( boards_rig_t& rig ) {
+			cm::board_entry_t  entry{ no_time, 0 };
+			cm::pb_record_t    records[ 64 ]{ };
+			const std::int32_t turret = ticks_from_centiseconds( 1475, default_interval_per_tick );
+
 			// another player: nothing known of them until their answers come.
 			rig.m_boards.set_steam_id( 76561198254956991ULL );
-			const bool dropped = board_pb( "sp_a2_turret_intro" ) == no_time && rig.m_boards.history( "sp_a2_turret_intro", records, 64 ) == 0;
+			const bool dropped = stored_board_pb( rig.m_store, "sp_a2_turret_intro" ) == no_time &&
+			                     rig.m_boards.history( "sp_a2_turret_intro", records, 64 ) == 0;
 
 			// offline, later: i spider again, from the cache; nothing errors.
 			wait_until( rig.m_boards, [ & ] {
@@ -485,68 +655,91 @@ namespace p2sr::tests {
 			rig.m_network.m_online = false;
 			g_board_now += Leaderboard::profile_ttl * 10;
 			rig.m_boards.set_steam_id( 76561198795823814ULL );
-			const bool offline = wait_until( rig.m_boards,
-			                                 [ & ] {
-				                                 rig.m_boards.lookup( "sp_a2_turret_intro", entry );
-				                                 return board_pb( "sp_a2_turret_intro" ) == turret && rig.m_boards.history( "sp_a2_turret_intro", records, 64 ) == 20;
-			                                 } ) &&
+			const auto cached = [ & ] {
+				return turret_pb_known( rig, entry ) && rig.m_boards.history( "sp_a2_turret_intro", records, 64 ) == 20;
+			};
+
+			const bool offline = wait_until( rig.m_boards, cached ) &&
+			                     stored_board_pb( rig.m_store, "sp_a2_turret_intro" ) == turret &&
 			                     !rig.m_leaderboard.online( );
 
-			// the leaderboards row off takes them out of the store; on brings
-			// them back.
+			// the leaderboards row off takes them out of the store; on brings them back.
 			rig.m_boards.set_enabled( false );
-			const bool off = board_pb( "sp_a2_turret_intro" ) == no_time;
+			const bool off = stored_board_pb( rig.m_store, "sp_a2_turret_intro" ) == no_time;
 			rig.m_boards.set_enabled( true );
-			const bool on = board_pb( "sp_a2_turret_intro" ) == turret;
+			const bool on = stored_board_pb( rig.m_store, "sp_a2_turret_intro" ) == turret;
 
-			return times && now && changes && coop && once && dropped && offline && off && on;
+			return dropped && offline && off && on;
 		}
 
-		// #372: a start with a remembered Steam ID asks for the player's
-		// board times at once, with no board screen open, so the main menu's
-		// Continue card and Recent PBs show the board PB where it beats the
-		// local one; the menu rebuilds when the revision moves.
-		bool test_boards_menu_pb( ) {
+		// the player's own times: PBs stored as board PBs and the chamber's history, kept right afterwards.
+		bool test_boards_player_pbs( ) {
 			boards_rig_t rig;
-			rig.m_config.add( { boards::Boards::steam_id_setting, "client", "Leaderboards", "Your Steam ID", "", setting_type_t::text, 0, 0, 0, "76561198795823814" } );
 
-			// a local Turret Intro PB of 15.50, slower than the board's 14.75.
-			const auto record = [ & ]( std::int32_t ticks, std::int64_t at ) {
-				attempt_t attempt{ };
-				copy_text( attempt.m_map, "sp_a2_turret_intro" );
-				copy_text( attempt.m_category, timer::cm_category );
-				attempt.m_result     = attempt_result_t::finished;
-				attempt.m_ticks      = ticks;
-				attempt.m_started_at = at;
-				rig.m_store.record_attempt( attempt, nullptr, 0 );
-			};
+			return rig.start( ) && player_pbs_arrive( rig ) && player_pbs_follow( rig );
+		}
+
+		// a finished run of Turret Intro.
+		void record_turret_pb( Store& store, std::int32_t ticks, std::int64_t at ) {
+			attempt_t attempt{ };
+			copy_text( attempt.m_map, "sp_a2_turret_intro" );
+			copy_text( attempt.m_category, timer::cm_category );
+			attempt.m_result     = attempt_result_t::finished;
+			attempt.m_ticks      = ticks;
+			attempt.m_started_at = at;
+			store.record_attempt( attempt, nullptr, 0 );
+		}
+
+		// a start with a remembered Steam ID asks for the board times with no board screen open, so the main
+		// menu's cards show a better board PB; the menu rebuilds when the revision moves.
+		bool test_boards_menu_pb( ) {
+			// a remembered Steam ID.
+			boards_rig_t rig;
+			rig.m_config.add( { boards::Boards::steam_id_setting, "client", "Leaderboards", "Your Steam ID", "",
+			                    setting_type_t::text, 0, 0, 0, "76561198795823814" } );
+
 			const std::uint32_t before = rig.m_boards.revision( );
+
 			if( !rig.start( ) )
 				return false;
-			record( ticks_from_centiseconds( 1600, default_interval_per_tick ), 1000 );
-			record( ticks_from_centiseconds( 1550, default_interval_per_tick ), 1100 );
 
-			// before the answer (nothing polls the boards yet): the local PB,
-			// once the store's worker has it, and Recent PBs lists its newest
-			// (one row per chamber, #877).
+			// local Turret Intro PBs, both slower than the board's 14.75.
+			record_turret_pb( rig.m_store, ticks_from_centiseconds( 1600, default_interval_per_tick ), 1000 );
+			record_turret_pb( rig.m_store, ticks_from_centiseconds( 1550, default_interval_per_tick ), 1100 );
+
+			// before the answer (nothing polls the boards yet): the local PB, once the store's
+			// worker has it.
 			menu::menu_view_t view{ };
 			for( int attempt = 0; attempt < 500 && std::strcmp( view.m_pb, "15.50" ) != 0; ++attempt ) {
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-				menu::build_view( rig.m_store, "sp_a2_turret_intro", 1200, no_time, view );
+				menu::build_view( rig.m_store, "sp_a2_turret_intro", { no_time, 0 }, view );
 			}
-			const bool local = std::strcmp( view.m_pb, "15.50" ) == 0 && view.m_recent_count == 1 && std::strcmp( view.m_recent[ 0 ].m_time, "15.50" ) == 0;
 
-			// the answer arrives with no lookup, history or peek: the board PB
-			// takes over the card, and the local PBs it beat leave Recent PBs.
-			const bool asked   = wait_revision( rig.m_boards, before ) && rig.m_network.m_urls.find( "/profile/scores/76561198795823814" ) != std::string::npos;
-			const bool arrived = wait_until( rig.m_boards, [ & ] {
-				chamber_stats_t stats{ };
-				return rig.m_store.chamber( "sp_a2_turret_intro", timer::cm_category, stats ) && stats.m_board_pb_ticks != no_time;
-			} );
-			menu::build_view( rig.m_store, "sp_a2_turret_intro", 1200, no_time, view );
-			const bool board = std::strcmp( view.m_pb, "14.75" ) == 0 && view.m_recent_count == 0;
+			const bool local = std::strcmp( view.m_pb, "15.50" ) == 0;
+
+			// the answer arrives with no lookup, history or peek: the board PB takes over.
+			const bool asked = wait_revision( rig.m_boards, before ) &&
+			                   rig.m_network.m_urls.find( "/profile/scores/76561198795823814" ) != std::string::npos;
+			const bool arrived = wait_until(
+			    rig.m_boards, [ & ] { return stored_board_pb( rig.m_store, "sp_a2_turret_intro" ) != no_time; } );
+			menu::build_view( rig.m_store, "sp_a2_turret_intro", { no_time, 0 }, view );
+			const bool board = std::strcmp( view.m_pb, "14.75" ) == 0;
 
 			return local && asked && arrived && board;
+		}
+
+		// waits for the leaderboard's answer to the request.
+		bool take_answer( Leaderboard& board, board_request_id_t id, board_result_t& result ) {
+			bool taken = false;
+
+			for( int attempt = 0; attempt < 500 && !taken; ++attempt ) {
+				taken = board.take_result( result ) && result.m_id == id;
+
+				if( !taken )
+					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+			}
+
+			return taken;
 		}
 
 		// offline with nothing cached: a quiet note, no places; a later
@@ -554,207 +747,169 @@ namespace p2sr::tests {
 		bool test_boards_offline( ) {
 			boards_rig_t rig;
 			rig.m_network.m_online = false;
+
 			if( !rig.start( ) )
 				return false;
 
+			// ask for a board while offline: a quiet note.
 			cm::board_entry_t     entry{ no_time, 0 };
 			boards::board_panel_t panel{ };
 			const std::uint32_t   revision = rig.m_boards.revision( );
 			rig.m_boards.lookup( "sp_a1_intro3", entry );
 			const bool answered = wait_revision( rig.m_boards, revision );
 			rig.m_boards.panel( "sp_a1_intro3", panel );
-			const bool quiet = answered && !panel.m_loading && panel.m_count == 0 && std::strcmp( panel.m_note, "The boards are offline" ) == 0 && !rig.m_boards.lookup( "sp_a1_intro3", entry );
+			const bool quiet = answered && !panel.m_loading && panel.m_count == 0 &&
+			                   std::strcmp( panel.m_note, "The boards are offline." ) == 0 &&
+			                   !rig.m_boards.lookup( "sp_a1_intro3", entry );
+
+			// the pause after the failed try is over.
+			g_board_now += Leaderboard::ask_again_after;
 
 			// the cache, however old, is what the menu reads.
 			rig.m_network.m_online         = true;
 			Leaderboard&             board = rig.m_leaderboard;
 			board_result_t           result;
 			const board_request_id_t fetched = board.request_sp_board( "47458" );
-			bool                     filled  = false;
-			for( int attempt = 0; attempt < 500 && !filled; ++attempt ) {
-				filled = board.take_result( result ) && result.m_id == fetched && result.m_status == board_status_t::ok;
-				if( !filled )
-					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-			}
+
+			const bool filled = take_answer( board, fetched, result ) && result.m_status == board_status_t::ok;
+
+			// much later, the cached board is read without the network.
 			g_board_now += Leaderboard::board_ttl * 10;
 			const int                requests = rig.m_network.m_requests;
 			const board_request_id_t cached   = board.request_cached_board( "47458", false );
-			bool                     read     = false;
-			for( int attempt = 0; attempt < 500 && !read; ++attempt ) {
-				read = board.take_result( result ) && result.m_id == cached;
-				if( !read )
-					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-			}
-			const bool from_cache = read && result.m_status == board_status_t::stale && !result.m_entries.empty( ) && rig.m_network.m_requests == requests;
 
+			bool read = take_answer( board, cached, result );
+
+			const bool from_cache = read && result.m_status == board_status_t::stale && !result.m_entries.empty( ) &&
+			                        rig.m_network.m_requests == requests;
+
+			// a board never fetched has nothing cached.
 			const board_request_id_t missing = board.request_cached_board( "47455", false );
-			read                             = false;
-			for( int attempt = 0; attempt < 500 && !read; ++attempt ) {
-				read = board.take_result( result ) && result.m_id == missing;
-				if( !read )
-					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-			}
-			const bool nothing = read && result.m_status == board_status_t::offline && rig.m_network.m_requests == requests;
+			read                             = take_answer( board, missing, result );
+
+			const bool nothing = read && result.m_status == board_status_t::offline &&
+			                     rig.m_network.m_requests == requests;
 
 			return quiet && filled && from_cache && nothing;
 		}
 
-		// Watch downloads into the demo cache and plays what arrived; Video
-		// opens the run's page; a row without a demo does nothing.
-		bool test_boards_watch( ) {
-			boards_rig_t rig;
-			if( !rig.start( ) )
-				return false;
+		// the recorded partner's demo on Doors, once its board and its download are in.
+		boards::run_status_t doors_partner( boards_rig_t& rig, robot_t robot ) {
+			char                 path[ 512 ];
+			boards::run_status_t status{ };
 
-			cm::board_entry_t   entry{ no_time, 0 };
-			const std::uint32_t revision = rig.m_boards.revision( );
-			rig.m_boards.lookup( "sp_a1_intro3", entry );
-			if( !wait_revision( rig.m_boards, revision ) )
-				return false;
+			for( int attempt = 0; attempt < 500; ++attempt ) {
+				status = rig.m_boards.partner_demo( "mp_coop_doors", timer::comparison_t::board_run, robot, path,
+				                                    sizeof( path ), nullptr );
 
-			const bool started = rig.m_boards.watch( "sp_a1_intro3", 0, 0 ) && rig.m_boards.downloading( ) && !rig.m_boards.watch( "sp_a1_intro3", 1, 0 );
-			for( int attempt = 0; attempt < 500 && rig.m_boards.downloading( ); ++attempt ) {
+				const bool waits = status == boards::run_status_t::unknown ||
+				                   status == boards::run_status_t::downloading;
+				if( !waits )
+					break;
+
 				rig.m_boards.poll( );
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 			}
-			const bool played = !rig.m_boards.downloading( ) && rig.m_log.m_played.find( "demo_cache" ) != std::string::npos &&
-			                    rig.m_log.m_played.find( "board_166711.dem" ) != std::string::npos && rig.m_log.m_title.find( "Portal Gun" ) != std::string::npos &&
-			                    rig.m_log.m_title.find( "i spider" ) != std::string::npos;
 
-			const bool video = rig.m_boards.watch_video( "sp_a1_intro3", 0 ) && rig.m_log.m_url == "https://www.youtube.com/watch?v=F_VBWvTGH2M&t=23s" &&
-			                   !rig.m_boards.watch_video( "sp_a1_intro3", 99 ) && !rig.m_boards.watch( "sp_a1_intro3", -1, 0 );
-
-			// a run without a demo can't be watched.
-			auto board                          = long_board( 20 );
-			board[ 1 ].m_runners[ 0 ].m_demo_id = 0;
-			rig.m_boards.set_board( "sp_a1_intro4", board, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-			const bool no_demo = !rig.m_boards.watch( "sp_a1_intro4", 1, 0 );
-
-			// a coop run: each button plays its runner's demo, and the partner's
-			// follows into the cache.
-			const std::string                         coop = fixture( "map_coop_47825.json" );
-			std::vector< leaderboard::board_entry_t > runs;
-			const bool                                parsed = leaderboard::parse_coop_board( coop.data( ), coop.size( ), runs );
-			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-			const auto plays = [ & ]( std::int32_t runner, const char* file, const char* title ) {
-				if( !rig.m_boards.watch( "mp_coop_doors", 0, runner ) )
-					return false;
-				for( int attempt = 0; attempt < 500 && rig.m_boards.downloading( ); ++attempt ) {
-					rig.m_boards.poll( );
-					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-				}
-				return rig.m_log.m_played.find( file ) != std::string::npos && rig.m_log.m_title.find( title ) != std::string::npos;
-			};
-			const bool sides = parsed && plays( 0, "board_111781.dem", "Blue: Rex" ) && plays( 1, "board_111780.dem", "Orange: hero" ) &&
-			                   !rig.m_boards.watch( "mp_coop_doors", 4, 0 ) && !rig.m_boards.watch( "mp_coop_doors", 0, 2 );
-
-			// the other side of the run that plays (#667): waited for when its
-			// demo isn't there yet, and the playing one stays when it never comes.
-			char       label[ 96 ];
-			char       note[ 64 ];
-			const auto change = [ & ]( const char* file ) {
-				rig.m_log.m_switched.clear( );
-				return rig.m_boards.switch_side( rig.m_log.m_played.c_str( ) ) && wait_until( rig.m_boards, [ & ] { return !rig.m_log.m_switched.empty( ); } ) &&
-				       rig.m_log.m_switched.find( file ) != std::string::npos;
-			};
-			const bool other = rig.m_boards.other_side( rig.m_log.m_played.c_str( ), label, sizeof( label ), note, sizeof( note ) ) && text_is( label, "Blue: Rex" ) &&
-			                   !rig.m_boards.other_side( "another.dem", label, sizeof( label ), note, sizeof( note ) ) && text_is( label, "" ) && !rig.m_boards.switch_side( "another.dem" ) &&
-			                   rig.m_boards.watched_ticks( rig.m_log.m_played.c_str( ) ) > 0 && rig.m_boards.watched_ticks( "another.dem" ) == no_time;
-			const bool first   = change( "board_111781.dem" ) && rig.m_log.m_title.find( "Blue: Rex" ) != std::string::npos;
-			rig.m_log.m_played = rig.m_log.m_switched;
-			const bool back    = change( "board_111780.dem" );
-			if( !other || !first || !back )
-				return false;
-
-			runs[ 0 ].m_runners[ 0 ].m_demo_id = 555;
-			runs[ 0 ].m_runners[ 1 ].m_demo_id = 556;
-			rig.m_network.m_missing            = "556";
-			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-			rig.m_log.m_switched.clear( );
-			const bool missing = plays( 0, "board_555.dem", "Blue: Rex" ) && rig.m_boards.switch_side( rig.m_log.m_played.c_str( ) ) && wait_until( rig.m_boards, [ & ] {
-				                     rig.m_boards.other_side( rig.m_log.m_played.c_str( ), label, sizeof( label ), note, sizeof( note ) );
-				                     return text_is( note, "The board didn't send the other side's demo" );
-			                     } ) &&
-			                     rig.m_log.m_switched.empty( );
-			if( !missing )
-				return false;
-
-			rig.m_network.m_missing.clear( );
-			runs.clear( );
-			leaderboard::parse_coop_board( coop.data( ), coop.size( ), runs );
-			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-
-			// the ghost's demo is the one of the same robot.
-			const auto ghost = [ & ]( robot_t robot, const char* file ) {
-				char path[ 512 ]{ };
-				return wait_until( rig.m_boards,
-				                   [ & ] {
-					                   return rig.m_boards.run_demo( "mp_coop_doors", timer::comparison_t::world_record, robot, path, sizeof( path ) ) == boards::run_status_t::ready;
-				                   } ) &&
-				       std::strstr( path, file ) != nullptr;
-			};
-			const bool ghosts = ghost( robot_t::blue, "board_111781.dem" ) && ghost( robot_t::orange, "board_111780.dem" );
-
-			return started && played && video && no_demo && sides && ghosts;
+			return status;
 		}
 
-		// Watch PB demo (#718): the player's board run, unless the local PB is
-		// as fast; the local one stands in when its demo can't be downloaded.
-		bool test_boards_watch_own( ) {
+		// an older run's board doesn't say who was which robot: the partner's demo does, and players who turn
+		// out to be the other robot change places, their demos with them.
+		bool test_boards_coop_players( ) {
 			boards_rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
-			const auto board = long_board( 20 );
-			rig.m_boards.set_steam_id( 10003 );
-			rig.m_boards.set_board( "sp_a1_intro4", board, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-			const std::int32_t ticks      = ticks_from_centiseconds( board[ 2 ].m_score, default_interval_per_tick );
-			const auto         downloaded = [ & ] {
-                return !rig.m_boards.downloading( );
-			};
-			const bool local  = !rig.m_boards.watch_own( "sp_a1_intro4", ticks ) && !rig.m_boards.watch_own( "sp_a1_intro4", ticks - 1 ) && !rig.m_boards.watch_own( "sp_a1_intro3", no_time );
-			const bool faster = rig.m_boards.watch_own( "sp_a1_intro4", ticks + 1 ) && wait_until( rig.m_boards, downloaded ) && rig.m_log.m_played.find( "board_502.dem" ) != std::string::npos &&
-			                    rig.m_log.m_title.find( "your PB on the boards" ) != std::string::npos && rig.m_log.m_local.empty( );
+			rig.m_boards.set_board( "mp_coop_doors", coop_board( 3, false ), board_status_t::ok,
+			                        leaderboard::source_t::new_boards,
+			                        static_cast< std::int64_t >( std::time( nullptr ) ) );
 
-			// only on the boards, but its demo is gone; then offline.
-			rig.m_network.m_missing            = "777";
-			auto gone                          = board;
-			gone[ 2 ].m_runners[ 0 ].m_demo_id = 777;
-			rig.m_boards.set_board( "sp_a1_intro4", gone, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-			const bool missing = rig.m_boards.watch_own( "sp_a1_intro4", no_time ) && wait_until( rig.m_boards, downloaded ) && rig.m_log.m_local == "sp_a1_intro4";
+			// the first player of the second run was blue: they stay first.
+			rig.m_network.m_demo = coop_demo( robot_t::blue );
+			const bool blue      = rig.m_boards.compare( "mp_coop_doors", 1 ) &&
+			                  doors_partner( rig, robot_t::blue ) == boards::run_status_t::ready;
 
-			rig.m_log.m_local.clear( );
-			rig.m_network.m_online = false;
-			const bool offline     = rig.m_boards.watch_own( "sp_a1_intro4", no_time ) && wait_until( rig.m_boards, downloaded ) && rig.m_log.m_local == "sp_a1_intro4";
+			// the first player of the third was orange: they change places.
+			rig.m_network.m_demo = coop_demo( robot_t::orange );
+			const bool orange    = rig.m_boards.compare( "mp_coop_doors", 2 ) &&
+			                    doors_partner( rig, robot_t::orange ) == boards::run_status_t::ready;
 
-			// no demo on the board: the local one plays at once.
-			gone[ 2 ].m_runners[ 0 ].m_demo_id = 0;
-			rig.m_boards.set_board( "sp_a1_intro4", gone, board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-			return local && faster && missing && offline && !rig.m_boards.watch_own( "sp_a1_intro4", no_time );
+			const auto panel = std::make_unique< boards::board_panel_t >( );
+			rig.m_boards.panel( "mp_coop_doors", *panel );
+			const bool stayed = std::strcmp( panel->m_rows[ 1 ].m_runners[ 0 ], "blue 2" ) == 0;
+			const bool moved  = std::strcmp( panel->m_rows[ 2 ].m_runners[ 0 ], "orange 3" ) == 0;
+
+			if( !( blue && orange && stayed && moved ) )
+				std::printf( "  blue=%d orange=%d stayed=%d moved=%d\n", blue, orange, stayed, moved );
+
+			return blue && orange && stayed && moved;
 		}
 
-		// --- comparing against a board run (#304) ---
+		// a partner that can't come says so instead of being waited for: offline with nothing cached, until Retry
+		// download asks again, a board without runs, a map without a board, and the boards off.
+		bool test_boards_partner_unavailable( ) {
+			boards_rig_t rig;
+			rig.m_network.m_online = false;
+
+			if( !rig.start( ) )
+				return false;
+
+			// offline, and offline still after a retry.
+			const bool offline = doors_partner( rig, robot_t::blue ) == boards::run_status_t::offline;
+			const int  asked   = rig.m_network.m_requests;
+			rig.m_boards.retry_partner_demo( );
+			const bool retried = doors_partner( rig, robot_t::blue ) == boards::run_status_t::offline &&
+			                     rig.m_network.m_requests > asked;
+
+			// a board without runs.
+			rig.m_boards.set_board( "mp_coop_doors", { }, board_status_t::ok, leaderboard::source_t::new_boards,
+			                        static_cast< std::int64_t >( std::time( nullptr ) ) );
+			const bool no_runs = doors_partner( rig, robot_t::blue ) == boards::run_status_t::no_demo;
+
+			// a coop map the boards don't have.
+			char       path[ 512 ];
+			const bool no_board = rig.m_boards.partner_demo( "mp_coop_start", timer::comparison_t::board_run,
+			                                                 robot_t::blue, path, sizeof( path ),
+			                                                 nullptr ) == boards::run_status_t::no_demo;
+
+			rig.m_boards.set_enabled( false );
+			const bool off = doors_partner( rig, robot_t::blue ) == boards::run_status_t::offline;
+
+			if( !( offline && retried && no_runs && no_board && off ) )
+				std::printf( "  offline=%d retried=%d no_runs=%d no_board=%d off=%d\n", offline, retried, no_runs,
+				             no_board, off );
+
+			return offline && retried && no_runs && no_board && off;
+		}
+
+		// --- comparing against a board run ---
 
 		// a run kept per map and run; the least recently used goes first.
 		bool test_run_cache( ) {
+			// a run taken is kept under its map and demo.
 			boards::RunCache        cache;
 			const boards::run_key_t first{ 3, 500, leaderboard::source_t::new_boards, 0 };
 			const boards::run_key_t other_map{ 4, 500, leaderboard::source_t::new_boards, 0 };
 			boards::cached_run_t&   run = cache.take( first );
 			run.m_status                = boards::run_status_t::ready;
-			run.m_count                 = 1;
-			const bool kept             = cache.find( first ) && cache.find( first )->m_status == boards::run_status_t::ready && !cache.find( other_map ) &&
-			                  cache.take( first ).m_count == 1;
+			run.m_splits.resize( 1 );
+
+			const bool kept = cache.find( first ) && cache.find( first )->m_status == boards::run_status_t::ready &&
+			                  !cache.find( other_map ) && cache.take( first ).m_splits.size( ) == 1;
 
 			// eight more runs push the oldest out; the one just used stays.
 			for( std::int64_t demo = 1; demo < static_cast< std::int64_t >( boards::RunCache::capacity ); ++demo )
 				cache.take( { 5, demo, leaderboard::source_t::new_boards, 0 } );
+
 			cache.take( first );
 			cache.take( { 6, 1, leaderboard::source_t::new_boards, 0 } );
 			const bool evicted = cache.find( first ) && !cache.find( { 5, 1, leaderboard::source_t::new_boards, 0 } );
 			cache.forget( first );
 			const bool forgot = !cache.find( first );
 
+			// what the panel says of a run that replayed, and of one that didn't.
 			char note[ 96 ];
 			boards::format_run_status( boards::run_status_t::ready, 3, false, note, sizeof( note ) );
 			const bool ready = text_is( note, "3 splits from the run's demo" );
@@ -764,672 +919,11 @@ namespace p2sr::tests {
 			return kept && evicted && forgot && ready && fallback;
 		}
 
-		// Compare against this run: the run's demo downloads, is read and
-		// replayed on the worker, and the splits come back for the timer; the
-		// panel says whose and marks the row. the WR is a run of its own.
-		// a run without a demo, or a chamber without split triggers, gives
-		// its final time only and says why.
-		bool test_boards_compare( ) {
-			boards_rig_t rig;
-			if( !rig.start( ) || !write_walk_set( rig.m_folder.path( ), "sp_a1_intro3" ) )
-				return false;
-
-			rig.m_network.m_demo = walking_demo( "sp_a1_intro3" );
-			rig.m_boards.set_board( "sp_a1_intro3", long_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-
-			// row 2 is the third place, runner 3, with a demo; row 0 is the WR.
-			split_t      splits[ 8 ]{ };
-			std::int32_t ticks{ };
-			const bool   chosen  = rig.m_boards.compare( "sp_a1_intro3", 2 ) && !rig.m_boards.compare( "sp_a1_intro3", 99 );
-			const bool   pending = run_splits( rig.m_boards, "sp_a1_intro3", timer::comparison_t::board_run, ticks, splits, 8 ) == 0 &&
-			                     ticks == ticks_from_centiseconds( 2002, default_interval_per_tick );
-			const bool replayed = wait_until( rig.m_boards, [ & ] {
-				return run_splits( rig.m_boards, "sp_a1_intro3", timer::comparison_t::board_run, ticks, splits, 8 ) == 2;
-			} );
-			const bool times    = replayed && text_is( splits[ 0 ].m_name, "Door" ) && splits[ 0 ].m_ticks == 10 && text_is( splits[ 1 ].m_name, "Exit" ) && splits[ 1 ].m_ticks == 20;
-
-			boards::board_panel_t panel{ };
-			rig.m_boards.panel( "sp_a1_intro3", panel, timer::comparison_t::board_run );
-			const bool shown = panel.m_comparing && std::strstr( panel.m_compare, "runner 3" ) && text_is( panel.m_compare_note, "2 splits from the run's demo" ) &&
-			                   panel.m_rows[ 2 ].m_compared && !panel.m_rows[ 0 ].m_compared && !panel.m_rows[ 1 ].m_compared;
-
-			// kept per map and run: the same run again is known at once; the
-			// WR is another run, worked out by itself; another map's run of
-			// the same demo id is not this one.
-			const bool cached = rig.m_boards.compare( "sp_a1_intro3", 2 ) && run_splits( rig.m_boards, "sp_a1_intro3", timer::comparison_t::board_run, ticks, splits, 8 ) == 2;
-			const bool world  = run_splits( rig.m_boards, "sp_a1_intro3", timer::comparison_t::world_record, ticks, splits, 8 ) == 0 && ticks == ticks_from_centiseconds( 2000, default_interval_per_tick ) &&
-			                   wait_until( rig.m_boards, [ & ] {
-				                   return run_splits( rig.m_boards, "sp_a1_intro3", timer::comparison_t::world_record, ticks, splits, 8 ) == 2;
-			                   } );
-
-			// a run without a demo: its final time only, and why.
-			rig.m_boards.set_board( "sp_a1_intro4", long_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-			const bool no_demo = rig.m_boards.compare( "sp_a1_intro4", 1 ) && run_splits( rig.m_boards, "sp_a1_intro4", timer::comparison_t::board_run, ticks, splits, 8 ) == 0 &&
-			                     ticks == ticks_from_centiseconds( 2001, default_interval_per_tick );
-			rig.m_boards.panel( "sp_a1_intro4", panel, timer::comparison_t::board_run );
-			const bool no_demo_note = text_is( panel.m_compare_note, "Final time only: the board has no demo of this run" ) && panel.m_rows[ 1 ].m_compared;
-
-			// a chamber without split triggers: the demo downloads, no split
-			// replays, and the run's path is what the pace measures against.
-			const bool          chosen_other = rig.m_boards.compare( "sp_a1_intro4", 0 );
-			const bool          no_triggers  = wait_until( rig.m_boards, [ & ] {
-                boards::board_panel_t latest{ };
-                rig.m_boards.panel( "sp_a1_intro4", latest, timer::comparison_t::board_run );
-                return std::strncmp( latest.m_compare_note, "No splits recorded for this run", 31 ) == 0;
-            } );
-			timer::path_point_t path[ 64 ]{ };
-			timer::board_run_t  walked{ };
-			walked.m_splits         = splits;
-			walked.m_split_capacity = 8;
-			walked.m_path           = path;
-			walked.m_path_capacity  = 64;
-			const bool none         = rig.m_boards.board_run( "sp_a1_intro4", timer::comparison_t::board_run, walked ) && walked.m_split_count == 0 &&
-			                  walked.m_ticks == ticks_from_centiseconds( 2000, default_interval_per_tick ) && walked.m_path_count == 30 && path[ 29 ].m_ticks == 29 &&
-			                  path[ 29 ].m_position.m_x == 290.0f && path[ 29 ].m_position.m_z == 0.0f && text_is( walked.m_label, "runner 1 (#1)" );
-
-			// comparing against your PB: the panel only says what Compare does,
-			// in one plain line (#876).
-			rig.m_boards.panel( "sp_a1_intro3", panel, timer::comparison_t::personal_best );
-			const bool quiet = !panel.m_comparing && !panel.m_rows[ 2 ].m_compared && text_is( panel.m_compare, "Pick a run to race its splits." ) && panel.m_compare_note[ 0 ] == '\0';
-
-			if( !( chosen && pending && times && shown && cached && world && no_demo && no_demo_note && chosen_other && no_triggers && none && quiet ) )
-				std::printf( "  chosen=%d pending=%d times=%d shown=%d cached=%d world=%d no_demo=%d note=%d other=%d no_triggers=%d none=%d quiet=%d\n", chosen, pending, times, shown, cached, world,
-				             no_demo, no_demo_note, chosen_other, no_triggers, none, quiet );
-			return chosen && pending && times && shown && cached && world && no_demo && no_demo_note && chosen_other && no_triggers && none && quiet;
-		}
-
-		// the timer, wired to the boards as the client does: choosing a run
-		// makes the next attempt compare against its replayed splits.
-		bool test_boards_compare_timer( ) {
-			boards_rig_t rig;
-			if( !rig.start( ) || !write_walk_set( rig.m_folder.path( ), "sp_a1_intro3" ) )
-				return false;
-
-			rig.m_network.m_demo = walking_demo( "sp_a1_intro3" );
-			rig.m_boards.set_board( "sp_a1_intro3", long_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-
-			Events                 events;
-			timer::timer_sources_t sources{ &events, &rig.m_store, nullptr };
-			sources.m_config    = &rig.m_config;
-			sources.m_board_run = []( void* context, const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
-				return static_cast< boards::Boards* >( context )->board_run( map, comparison, run );
-			};
-			sources.m_context = &rig.m_boards;
-			timer::Timer timer;
-			if( !timer.install( sources ) )
-				return false;
-
-			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
-			rig.m_boards.compare( "sp_a1_intro3", 2 );
-			timer.set_comparison( timer::comparison_t::board_run );
-			std::int32_t ticks{ };
-			split_t      splits[ 2 ]{ };
-			const bool   ready = wait_until( rig.m_boards, [ & ] {
-                return run_splits( rig.m_boards, "sp_a1_intro3", timer::comparison_t::board_run, ticks, splits, 2 ) == 2;
-            } );
-
-			events.dispatch( cm_timer_start_event_t{ 0 } );
-			const bool compared = ready && timer.comparison( ) == timer::comparison_t::board_run && timer.compare_split_count( ) == 2 && timer.compare_splits( )[ 1 ].m_ticks == 20 &&
-			                      timer.compare_ticks( ) == ticks_from_centiseconds( 2002, default_interval_per_tick );
-			timer.remove( );
-			return compared;
-		}
-
-		// --- the boards' own splits (#356) ---
-
-		// the shipped Ricochet set: a load start, three entity splits (no
-		// demo replays them), a zone split and the flags stop.
-		bool ricochet_set( triggers::trigger_set_t& set ) {
-			const std::string text = read_text( fixture_path( "../src/features/triggers/base/sp_a2_ricochet.triggers.json" ) );
-			std::string       error;
-			return triggers::read_set( text.data( ), text.size( ), set, error );
-		}
-
-		std::vector< leaderboard::segment_t > ricochet_segments( ) {
-			const std::string                     body = fixture( "segments_264232.json" );
-			std::vector< leaderboard::segment_t > segments;
-			leaderboard::parse_segments( body.data( ), body.size( ), segments );
-			return segments;
-		}
-
-		// the Ricochet WR's segments from the boards become its four splits,
-		// cumulative, by name; segments the set lacks still count toward the
-		// time, a split the run never reached is left out, another
-		// category's name still matches, renamed rules match in order, and
-		// anything else matches nothing.
-		bool test_match_segments( ) {
-			triggers::trigger_set_t set;
-			if( !ricochet_set( set ) )
-				return false;
-
-			const auto  segments = ricochet_segments( );
-			split_t     splits[ 8 ]{ };
-			std::size_t count = boards::match_segments( set, segments.data( ), segments.size( ), splits, 8 );
-			const bool  wr    = count == 4 && text_is( splits[ 0 ].m_name, "Door Trigger" ) && splits[ 0 ].m_ticks == 372 && text_is( splits[ 1 ].m_name, "Cube Area" ) && splits[ 1 ].m_ticks == 560 &&
-			                text_is( splits[ 2 ].m_name, "Catapult Trigger" ) && splits[ 2 ].m_ticks == 746 && text_is( splits[ 3 ].m_name, "Ending Area" ) && splits[ 3 ].m_ticks == 908;
-
-			// an older category: an extra "Portal Enter" and no "Cube Area";
-			// "Door Trigger" twice counts once.
-			const std::vector< leaderboard::segment_t > other{ { "Ricochet - Door Trigger", 370 }, { "Ricochet - Portal Enter", 100 }, { "Ricochet - Door Trigger", 1 }, { "Ricochet - Catapult Trigger", 280 }, { "Old Ricochet - Ending Area", 160 }, { "Flags", 70 } };
-			count             = boards::match_segments( set, other.data( ), other.size( ), splits, 8 );
-			const bool routed = count == 3 && text_is( splits[ 0 ].m_name, "Door Trigger" ) && splits[ 0 ].m_ticks == 370 && text_is( splits[ 1 ].m_name, "Catapult Trigger" ) &&
-			                    splits[ 1 ].m_ticks == 751 && text_is( splits[ 2 ].m_name, "Ending Area" ) && splits[ 2 ].m_ticks == 911;
-
-			// the capacity holds.
-			const bool capped = boards::match_segments( set, segments.data( ), segments.size( ), splits, 2 ) == 2 && splits[ 1 ].m_ticks == 560;
-
-			// the player renamed every rule: one segment per split rule and the finish.
-			triggers::trigger_set_t renamed = set;
-			for( triggers::rule_t& rule : renamed.m_rules )
-				rule.m_name += " (mine)";
-			count             = boards::match_segments( renamed, segments.data( ), segments.size( ), splits, 8 );
-			const bool order  = count == 4 && text_is( splits[ 0 ].m_name, "Door Trigger (mine)" ) && splits[ 3 ].m_ticks == 908;
-			const bool unsure = boards::match_segments( renamed, segments.data( ), 3, splits, 8 ) == 0 && boards::match_segments( set, segments.data( ), 0, splits, 8 ) == 0;
-
-			// the player's own zones (#918): Propulsion Intro's #1 run has the
-			// boards' Long Shot, Ending Portal Entry and Flags, as many as the
-			// zones and the finish. taken in order they made Ramp 5.96 and
-			// Drop 9.26; a set of zones goes to the run's demo instead.
-			triggers::trigger_set_t zones;
-			zones.m_name           = "Propulsion Intro";
-			zones.m_default_action = triggers::action_t::split;
-			zones.m_rules.resize( 3 );
-			zones.m_rules[ 0 ].m_name   = "Start";
-			zones.m_rules[ 0 ].m_kind   = triggers::rule_kind_t::load;
-			zones.m_rules[ 0 ].m_action = triggers::action_t::force_start;
-			zones.m_rules[ 1 ].m_name   = "Ramp";
-			zones.m_rules[ 1 ].m_kind   = triggers::rule_kind_t::zone;
-			zones.m_rules[ 2 ].m_name   = "Drop";
-			zones.m_rules[ 2 ].m_kind   = triggers::rule_kind_t::zone;
-			const std::vector< leaderboard::segment_t > board{ { "Propulsion Intro - Long Shot", 358 }, { "Propulsion Intro - Ending Portal Entry", 198 }, { "Propulsion Intro - Flags", 117 } };
-			const bool                                  own_zones = triggers::replayable( zones ) && !triggers::replayable( set ) && boards::match_segments( zones, board.data( ), board.size( ), splits, 8 ) == 0;
-
-			if( !( wr && routed && capped && order && unsure && own_zones ) )
-				std::printf( "  wr=%d routed=%d capped=%d order=%d unsure=%d own_zones=%d\n", wr, routed, capped, order, unsure, own_zones );
-			return wr && routed && capped && order && unsure && own_zones;
-		}
-
-		// a set of split rules and its stop rule, as the chambers' are.
-		triggers::trigger_set_t split_set( const char* name, std::initializer_list< const char* > rules, const char* stop ) {
-			triggers::trigger_set_t set;
-			set.m_name           = name;
-			set.m_default_action = triggers::action_t::split;
-			for( const char* rule : rules ) {
-				set.m_rules.emplace_back( );
-				set.m_rules.back( ).m_name = rule;
-			}
-			set.m_rules.emplace_back( );
-			set.m_rules.back( ).m_name   = stop;
-			set.m_rules.back( ).m_action = triggers::action_t::stop;
-			return set;
-		}
-
-		// a run's golds add up to its time (#722): the segment to the finish,
-		// named after the stop rule, is one of them.
-		bool test_import_finish( ) {
-			const auto total = []( const std::vector< board_gold_t >& golds ) {
-				std::int32_t sum{ };
-				for( const board_gold_t& gold : golds )
-					sum += gold.m_segment.m_ticks;
-				return sum;
-			};
-
-			// Bridge Intro, changelog 357487: the set doesn't name every leg.
-			const std::vector< leaderboard::segment_t > bridge{ { "Bridge Intro - Door Trigger", 404 }, { "Bridge Intro - asd", 268 }, { "Bridge Intro - Near Button", 44 }, { "Bridge Intro - Button Press", 50 }, { "Bridge Intro - End Wall", 252 }, { "Bridge Intro - Dialogue", 10 }, { "Bridge Intro - Flags", 83 } };
-			std::vector< board_gold_t >                 golds;
-			boards::import_golds( split_set( "Bridge Intro", { "Door Trigger", "Button Press", "Cube Portal Passthrough", "End Wall" }, "Flags" ), "sp_a2_bridge_intro", bridge.data( ), bridge.size( ), golds );
-			const bool single = golds.size( ) == 4 && total( golds ) == 1111 && golds[ 1 ].m_segment.m_ticks == 362 && text_is( golds[ 3 ].m_segment.m_name, "Flags" ) && golds[ 3 ].m_segment.m_ticks == 93;
-
-			// Doors, changelog 370127: its last split is the finish.
-			const std::vector< leaderboard::segment_t > doors{ { "Doors - Ground Blue", 141 }, { "Doors - Ground Orange", 8 }, { "Doors - Portal", 92 }, { "Doors - Portal Entry", 21 }, { "Doors - End Trigger Blue", 31 }, { "Doors - End Trigger Orange", 19 }, { "Doors - Flags Orange", 59 }, { "Doors - Flags Blue", 3 }, { "Doors - End", 0 } };
-			golds.clear( );
-			boards::import_golds( split_set( "Doors", { "Ground Blue", "Ground Orange", "Portal", "Portal Entry", "End Trigger Blue", "End Trigger Orange", "Flags Blue", "Flags Orange" }, "End" ), "mp_coop_doors", doors.data( ), doors.size( ), golds );
-			// its pairs are one checkpoint each (#723), at 149, 312 and 374; the
-			// players' own golds follow under their rules' names.
-			constexpr const char*  names[]{ "Ground", "Portal", "Portal Entry", "End Trigger", "Flags", "End" };
-			constexpr std::int32_t ticks[]{ 149, 241, 262, 312, 374, 374 };
-			bool                   coop = golds.size( ) == 12 && text_is( golds[ 6 ].m_segment.m_name, "Ground Blue" ) && golds[ 6 ].m_segment.m_ticks == 141;
-			std::int32_t           sum{ };
-			for( std::size_t index = 0; coop && index < 6; ++index ) {
-				sum += golds[ index ].m_segment.m_ticks;
-				coop = text_is( golds[ index ].m_segment.m_name, names[ index ] ) && sum == ticks[ index ];
-			}
-
-			return single && coop;
-		}
-
-		// a board of runs on new boards' changelogs: place n has changelog
-		// 7000 + n.
-		std::vector< leaderboard::board_entry_t > changelog_board( std::size_t count ) {
-			auto board = long_board( count );
-			for( std::size_t place = 0; place < count; ++place )
-				board[ place ].m_runners[ 0 ].m_changelog_id = static_cast< std::int64_t >( 7000 + place );
-			return board;
-		}
-
-		// the boards' splits first: comparing against Ricochet's WR takes
-		// its segments from the boards and never downloads its demo. a run
-		// the boards have no segments for falls back to its demo, which
-		// can't replay Ricochet's entity splits, so its path is what the
-		// timer measures the pace against.
-		bool test_boards_compare_segments( ) {
-			boards_rig_t            rig;
-			triggers::trigger_set_t set;
-			if( !rig.start( ) || !ricochet_set( set ) )
-				return false;
-
-			// Ricochet's set as the player's own file, so the worker finds it.
-			const std::string path = triggers::user_path( rig.m_folder.path( ), "sp_a2_ricochet" );
-			std::error_code   error;
-			std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
-			if( !write_file( path, triggers::write_set( set ) ) )
-				return false;
-
-			rig.m_network.m_segments    = fixture( "segments_264232.json" );
-			rig.m_network.m_segments_id = "7000";
-			rig.m_network.m_demo        = walking_demo( "sp_a2_ricochet" );
-			rig.m_boards.set_board( "sp_a2_ricochet", changelog_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-
-			split_t             splits[ 8 ]{ };
-			timer::path_point_t points[ 64 ]{ };
-			timer::board_run_t  run{ };
-			const auto          ask = [ & ]( timer::comparison_t comparison ) {
-                run                  = { };
-                run.m_splits         = splits;
-                run.m_split_capacity = 8;
-                run.m_path           = points;
-                run.m_path_capacity  = 64;
-                return rig.m_boards.board_run( "sp_a2_ricochet", comparison, run );
-			};
-			const bool asked = ask( timer::comparison_t::world_record ) && run.m_split_count == 0 && text_is( run.m_label, "runner 1 (WR)" ) &&
-			                   run.m_ticks == ticks_from_centiseconds( 2000, default_interval_per_tick );
-			const bool from_board = wait_until( rig.m_boards, [ & ] {
-				return ask( timer::comparison_t::world_record ) && run.m_split_count == 4;
-			} );
-			const bool splits_ok  = from_board && text_is( splits[ 0 ].m_name, "Door Trigger" ) && splits[ 0 ].m_ticks == 372 && text_is( splits[ 3 ].m_name, "Ending Area" ) &&
-			                       splits[ 3 ].m_ticks == 908 && run.m_path_count == 0 && rig.m_network.m_urls.find( "/changelog/7000/segments" ) != std::string::npos &&
-			                       rig.m_network.m_urls.find( "/demos/" ) == std::string::npos;
-			boards::board_panel_t panel{ };
-			rig.m_boards.panel( "sp_a2_ricochet", panel, timer::comparison_t::world_record );
-			const bool noted = text_is( panel.m_compare_note, "4 splits from the board" );
-
-			// row 2 (changelog 7002, demo 502) has no segments on the boards.
-			const std::uint32_t revision = rig.m_boards.runs_revision( );
-			const bool          picked   = rig.m_boards.compare( "sp_a2_ricochet", 2 ) && rig.m_boards.runs_revision( ) != revision;
-			const bool          paced    = wait_until( rig.m_boards, [ & ] {
-                return ask( timer::comparison_t::board_run ) && run.m_path_count == 30;
-            } );
-			const bool          fallback = paced && run.m_split_count == 0 && text_is( run.m_label, "runner 3 (#3)" ) && rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos &&
-			                      rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos && points[ 10 ].m_ticks == 10 && points[ 10 ].m_position.m_x == 100.0f;
-			rig.m_boards.panel( "sp_a2_ricochet", panel, timer::comparison_t::board_run );
-			const bool path_note = std::strncmp( panel.m_compare_note, "No splits recorded for this run", 31 ) == 0;
-
-			// "Board run" with nothing picked on a chamber measures against its WR.
-			rig.m_boards.set_board( "sp_a1_intro3", changelog_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-			const bool unpicked = rig.m_boards.board_run( "sp_a1_intro3", timer::comparison_t::board_run, run ) && text_is( run.m_label, "runner 1 (WR)" );
-
-			if( !( asked && splits_ok && noted && picked && fallback && path_note && unpicked ) )
-				std::printf( "  asked=%d splits=%d noted=%d picked=%d fallback=%d path_note=%d unpicked=%d note='%s'\n", asked, splits_ok, noted, picked, fallback, path_note, unpicked,
-				             panel.m_compare_note );
-			return asked && splits_ok && noted && picked && fallback && path_note && unpicked;
-		}
-
-		// the player's own board run (#360): found by their Steam ID, its
-		// time and its splits come the way any board
-		// run's do while the WR's come beside them (neither fetch cancels
-		// the other), and its demo downloads for the PB ghost.
-		bool test_boards_own_run( ) {
-			boards_rig_t            rig;
-			triggers::trigger_set_t set;
-			if( !rig.start( ) || !ricochet_set( set ) )
-				return false;
-
-			const std::string path = triggers::user_path( rig.m_folder.path( ), "sp_a2_ricochet" );
-			std::error_code   error;
-			std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
-			if( !write_file( path, triggers::write_set( set ) ) )
-				return false;
-
-			// the player is runner 3 (changelog 7002, demo 502): the boards
-			// have segments for the WR only.
-			rig.m_network.m_segments    = fixture( "segments_264232.json" );
-			rig.m_network.m_segments_id = "7000";
-			rig.m_network.m_demo        = walking_demo( "sp_a2_ricochet" );
-			rig.m_boards.set_steam_id( 10003ULL );
-			split_t            own_splits[ 8 ]{ };
-			split_t            wr_splits[ 8 ]{ };
-			std::int32_t       own_ticks{ };
-			std::int32_t       wr_ticks{ };
-			const std::int32_t expected = ticks_from_centiseconds( 2002, default_interval_per_tick );
-			rig.m_boards.set_board( "sp_a2_ricochet", changelog_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-
-			char       demo[ 512 ]{ };
-			const bool fetched = wait_until( rig.m_boards, [ & ] {
-				const std::size_t wr  = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::world_record, wr_ticks, wr_splits, 8 );
-				const std::size_t own = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best, own_ticks, own_splits, 8 );
-				return wr == 4 && own == 0 && own_ticks == expected && rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, robot_t::none, demo, sizeof( demo ) ) == boards::run_status_t::ready;
-			} );
-			const bool demo_ok = fetched && std::filesystem::exists( std::filesystem::u8path( demo ) ) && rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos &&
-			                     rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos;
-
-			// a ghost racing the WR (#371) gets the WR's demo, another run's,
-			// the same way; best segments race no board run.
-			char       wr_demo[ 512 ]{ };
-			const bool wr = wait_until( rig.m_boards,
-			                            [ & ] {
-				                            return rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::world_record, robot_t::none, wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::ready;
-			                            } ) &&
-			                std::strcmp( wr_demo, demo ) != 0 && rig.m_network.m_urls.find( "/demos/500/file" ) != std::string::npos &&
-			                rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::best_segments, robot_t::none, wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::unknown;
-
-			// someone not on the board has no run there.
-			rig.m_boards.set_steam_id( 99999ULL );
-			const bool none = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best, own_ticks, own_splits, 8 ) == 0 && own_ticks == no_time &&
-			                  rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, robot_t::none, demo, sizeof( demo ) ) == boards::run_status_t::unknown;
-
-			if( !( fetched && demo_ok && wr && none ) )
-				std::printf( "  fetched=%d demo=%d wr=%d none=%d\n", fetched, demo_ok, wr, none );
-			return fetched && demo_ok && wr && none;
-		}
-
-		// your PB is your board run and the split set is your own zones
-		// (#918): the boards' segments of the run name another category's
-		// rules, one per zone plus the finish, so taken in order they would
-		// fit. they aren't: the run's demo replays the zones and gives the
-		// ticks the run crossed them.
-		bool test_boards_own_zones( ) {
-			boards_rig_t rig;
-			if( !rig.start( ) || !write_walk_set( rig.m_folder.path( ), "sp_a1_intro3" ) )
-				return false;
-
-			// the player is runner 3 (changelog 7002, demo 502).
-			rig.m_network.m_segments    = R"([{"name": "Walk - Long Shot", "ticks": 5}, {"name": "Walk - Ending Portal Entry", "ticks": 20}, {"name": "Walk - Flags", "ticks": 4}])";
-			rig.m_network.m_segments_id = "7002";
-			rig.m_network.m_demo        = walking_demo( "sp_a1_intro3" );
-			rig.m_boards.set_steam_id( 10003ULL );
-			rig.m_boards.set_board( "sp_a1_intro3", changelog_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
-
-			split_t      splits[ 8 ]{ };
-			std::int32_t ticks{ };
-			const bool   replayed = wait_until( rig.m_boards, [ & ] {
-                return run_splits( rig.m_boards, "sp_a1_intro3", timer::comparison_t::personal_best, ticks, splits, 8 ) == 2;
-            } );
-			const bool   crossed  = replayed && text_is( splits[ 0 ].m_name, "Door" ) && splits[ 0 ].m_ticks == 10 && text_is( splits[ 1 ].m_name, "Exit" ) && splits[ 1 ].m_ticks == 20 &&
-			                     rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos && rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos;
-
-			if( !crossed )
-				std::printf( "  replayed=%d %s %d, %s %d\n", replayed, splits[ 0 ].m_name, splits[ 0 ].m_ticks, splits[ 1 ].m_name, splits[ 1 ].m_ticks );
-			return crossed;
-		}
-
-		// --- the watch flow, the controls and the browser's board tab ---
-
-		struct watch_log_t {
-			std::string m_log;
-			bool        m_play_result{ true };
-		};
-
-		bool test_demo_watch( ) {
-			Events            events;
-			watch_log_t       log;
-			boards::DemoWatch watch;
-			watch.install( { &events,
-			                 []( void* context, const char* path, const char* title ) {
-				                 auto* out = static_cast< watch_log_t* >( context );
-				                 out->m_log += std::string( "play:" ) + path + ":" + ( title ? title : "" ) + ";";
-				                 return out->m_play_result;
-			                 },
-			                 []( void* context ) {
-				                 static_cast< watch_log_t* >( context )->m_log += "back;";
-			                 },
-			                 &log } );
-
-			game_state_t state{ };
-			const auto   frame = [ & ] {
-                events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			};
-
-			// plays, waits through playback and a load, and comes back at the menu.
-			const bool played = watch.play( "/x/a.dem", "A" ) && watch.waiting( ) && events.listener_count( event_t::frame ) == 1 && log.m_log == "play:/x/a.dem:A;";
-			copy_text( state.m_map, "sp_a1_intro3" );
-			state.m_demo_playback = true;
-			for( int index = 0; index < boards::DemoWatch::start_frames * 2; ++index )
-				frame( );
-			state.m_demo_playback = false;
-			state.m_loading       = true;
-			frame( );
-			state.m_loading  = false;
-			state.m_map[ 0 ] = '\0';
-			frame( );
-			const bool during = watch.waiting( ) && log.m_log == "play:/x/a.dem:A;";
-			frame( );
-			const bool back = !watch.waiting( ) && log.m_log == "play:/x/a.dem:A;back;" && events.listener_count( event_t::frame ) == 0;
-
-			// a demo that never starts: back after start_frames at the menu.
-			watch.play( "/x/b.dem", nullptr );
-			for( int index = 0; index < boards::DemoWatch::start_frames; ++index )
-				frame( );
-			const bool still = watch.waiting( );
-			frame( );
-			const bool given_up = !watch.waiting( ) && log.m_log.size( ) > 5 && log.m_log.compare( log.m_log.size( ) - 5, 5, "back;" ) == 0;
-
-			// one that doesn't play doesn't wait.
-			log.m_play_result  = false;
-			const bool refused = !watch.play( "/x/c.dem", nullptr ) && !watch.waiting( ) && events.listener_count( event_t::frame ) == 0;
-
-			return played && during && back && still && given_up && refused;
-		}
-
-		// #277: the screen a watch brings back opens after the main menu,
-		// so it sits above it, even when the watch hears each frame first.
-		bool test_demo_watch_above_menu( ) {
-			struct order_t {
-				Ui*  m_ui;
-				bool m_back{ };
-				bool m_menu_first{ };
-			};
-
-			Ui                ui;
-			Events            events;
-			order_t           order{ &ui };
-			boards::DemoWatch watch;
-			watch.install( { &events, []( void*, const char*, const char* ) { return true; },
-			                 []( void* context ) {
-				                 auto* out         = static_cast< order_t* >( context );
-				                 out->m_back       = true;
-				                 out->m_menu_first = out->m_ui->showing( menu::MenuScreen::screen_id );
-			                 },
-			                 &order } );
-
-			// the watch's frame listener comes before the menu's.
-			const bool                  played = watch.play( "/x/a.dem", "A" );
-			menu::MenuScreen            menu;
-			menu::MenuScreen::sources_t sources{ };
-			sources.m_ui     = &ui;
-			sources.m_events = &events;
-			if( !played || !menu.install( sources ) )
-				return false;
-
-			game_state_t state{ };
-			copy_text( state.m_map, "sp_a1_intro3" );
-			state.m_demo_playback = true;
-			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			state.m_demo_playback = false;
-			state.m_map[ 0 ]      = '\0';
-			for( int index = 0; index < 3; ++index )
-				events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-
-			return order.m_back && order.m_menu_first && menu.showing( ) && !watch.waiting( );
-		}
-
-		bool test_playback_controls( ) {
-			Ui                                  ui;
-			Events                              events;
-			std::string                         commands;
-			boards::PlaybackControls            controls;
-			boards::PlaybackControls::sources_t sources{ };
-			hud::HudRegistry                    registry;
-			registry.install( ui, nullptr );
-			sources.m_ui      = &ui;
-			sources.m_events  = &events;
-			sources.m_hud     = &registry;
-			sources.m_context = &commands;
-			sources.m_command = []( void* context, const char* command ) {
-				*static_cast< std::string* >( context ) += std::string( command ) + ";";
-				return true;
-			};
-			if( !controls.install( sources ) )
-				return false;
-
-			// a demo with a header: 600 ticks long.
-			TempFolder  folder{ "playback" };
-			std::string header( demos::header_size, '\0' );
-			std::memcpy( &header[ 0 ], demos::demo_magic, sizeof( demos::demo_magic ) );
-			const std::int32_t ticks = 600;
-			std::memcpy( &header[ 8 + 4 + 4 + 4 * 260 + 4 ], &ticks, sizeof( ticks ) );
-			const std::string path = folder.file( "run.dem" );
-			std::ofstream{ std::filesystem::u8path( path ), std::ios::binary } << header;
-			controls.set_demo( path.c_str( ), "Portal Gun \xC2\xB7 i spider" );
-
-			game_state_t state{ };
-			const auto   frame = [ & ] {
-                events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			};
-
-			// nothing plays: nothing shows, nothing is run.
-			frame( );
-			const bool idle = !controls.showing( ) && commands.empty( );
-
-			copy_text( state.m_map, "sp_a1_intro3" );
-			state.m_demo_playback = true;
-			state.m_tick          = 1000;
-			frame( );
-			const bool shown = controls.showing( ) && ui.showing( boards::PlaybackControls::screen_id ) && controls.length( ) == 600 && commands == "demo_timescale 1;";
-
-			state.m_tick = 1120;
-			frame( );
-			const bool moved = controls.position( ) == 120;
-
-			commands.clear( );
-			controls.key( ui_key::space );
-			controls.key( ui_key::right );
-			controls.key( ui_key::f );
-			controls.key( ui_key::up );
-			controls.key( ui_key::down );
-			controls.key( ui_key::down );
-			const bool keys = commands == "demo_togglepause;demo_gototick 300 1 1;demo_gototick 1 1 1;demo_timescale 2;demo_timescale 1;demo_timescale 0.5;" && controls.paused( ) &&
-			                  controls.speed( ) == boards::normal_speed - 1;
-
-			// the seek bar jumps to its step's share; the position follows once the tick moves.
-			commands.clear( );
-			const bool segment = controls.seek_segment( 20 ) && commands == "demo_gototick 300 0 1;";
-			state.m_tick       = 5000;
-			frame( );
-			const bool rebased = controls.position( ) == 300;
-			state.m_tick       = 5900;
-			frame( );
-			const bool capped = controls.position( ) == 600;
-
-			// a seek back (#426): the game stops the demo, loads its map again
-			// and skips to the tick, its own. the controls stay up through
-			// that, the same demo with its length, at the new position at once.
-			commands.clear( );
-			const bool back       = controls.seek( -300 ) && controls.position( ) == 300 && commands == "demo_gototick -300 1 1;";
-			state.m_demo_playback = false;
-			frame( );
-			state.m_loading       = true;
-			state.m_demo_playback = true;
-			frame( );
-			const bool kept = controls.showing( ) && ui.showing( boards::PlaybackControls::screen_id ) && controls.length( ) == 600 && controls.has_length( ) && controls.position( ) == 300;
-			state.m_loading = false;
-			state.m_tick    = 5010;
-			frame( );
-			const bool rewound = controls.showing( ) && controls.length( ) == 600 && controls.position( ) == 310;
-
-			// the run's other demo plays on from the moment it is told (#667).
-			const std::int32_t shorter = 510;
-			std::memcpy( &header[ 8 + 4 + 4 + 4 * 260 + 4 ], &shorter, sizeof( shorter ) );
-			const std::string side = folder.file( "side.dem" );
-			std::ofstream{ std::filesystem::u8path( side ), std::ios::binary } << header;
-			commands.clear( );
-			controls.switch_demo( side.c_str( ), "Orange", 220 );
-			const bool switched = commands.empty( ) && controls.length( ) == 510 && controls.position( ) == 220 &&
-			                      controls.paused( ) && controls.speed( ) == boards::normal_speed - 1;
-			state.m_demo_playback = false;
-			frame( );
-			state.m_demo_playback = true;
-			state.m_tick          = 5011;
-			frame( );
-			if( !switched )
-				return false;
-			const bool goes_on = commands == "demo_gototick 220 0 1;" && controls.showing( ) && controls.position( ) == 220 && controls.paused( );
-			frame( );
-			if( !goes_on )
-				return false;
-
-			commands.clear( );
-			const bool console = controls.command( "seek", "-60" ) && controls.command( "stop", "" ) && !controls.command( "dance", "" ) && commands == "demo_gototick -60 1 1;stopdemo;";
-
-			// H fades the whole demo UI out and in (#717); the keys still work, and
-			// it is back once playback ends.
-			commands.clear( );
-			controls.key( ui_key::h );
-			const bool clean = controls.clean( ) && controls.showing( ) && ui.showing( boards::PlaybackControls::screen_id ) && commands.empty( );
-			controls.key( ui_key::space );
-			const bool still = commands == "demo_togglepause;" && controls.command( "hide", "" ) && !controls.clean( ) && controls.set_clean( true );
-			if( !clean || !still )
-				return false;
-
-			// C fades only the bar (#805): the HUD stays and the keys still work.
-			// nothing is left in its place (#948): out of sight at once, nothing
-			// takes a click, and C brings it back. the HUD is lifted clear of
-			// the bar only while it shows. hiding the whole UI on top keeps the
-			// bar hidden, and showing it again brings back the rest without it.
-			controls.set_clean( false );
-			const bool lifted_up = registry.lifted( );
-			commands.clear( );
-			controls.key( ui_key::c );
-			const bool bar     = controls.bar_hidden( ) && !controls.clean( ) && ui.showing( boards::PlaybackControls::screen_id ) && commands.empty( );
-			const bool nothing = controls.bar_out_of_sight( ) && !registry.lifted( );
-			controls.key( ui_key::c );
-			const bool shown_again = !controls.bar_hidden( ) && !controls.bar_out_of_sight( ) && registry.lifted( );
-			if( !lifted_up || !nothing || !shown_again )
-				return false;
-
-			controls.key( ui_key::c );
-			controls.key( ui_key::h );
-			const bool both = controls.clean( ) && controls.bar_hidden( ) && controls.bar_out_of_sight( ) && !registry.lifted( );
-			controls.key( ui_key::h );
-			const bool rest     = !controls.clean( ) && controls.bar_hidden( ) && controls.bar_out_of_sight( ) && !registry.lifted( );
-			const bool back_bar = controls.command( "bar", "" ) && !controls.bar_hidden( ) && !controls.bar_out_of_sight( ) && !controls.set_bar_hidden( false ) && controls.set_bar_hidden( true ) && controls.set_clean( true );
-			if( !bar || !both || !rest || !back_bar )
-				return false;
-
-			// playback ended: the controls close.
-			state.m_demo_playback = false;
-			state.m_map[ 0 ]      = '\0';
-			frame( );
-			const bool hidden = !controls.clean( ) && !controls.bar_hidden( ) && !controls.showing( ) && !ui.showing( boards::PlaybackControls::screen_id ) && !registry.lifted( );
-
-			// the screen has nothing but the bar: no hint or pill shows in its
-			// place, and the mouse moving over the demo calls nothing (#948).
-			const std::string page    = read_text( fixture_path( "../src/ui/screens/playback/playback.rml" ) );
-			const bool        no_hint = !page.empty( ) && page.find( "hint" ) == std::string::npos && page.find( "show_bar" ) == std::string::npos &&
-			                     page.find( "mousemove" ) == std::string::npos && page.find( "data-class-hidden=\"clean || bar_hidden\"" ) != std::string::npos;
-
-			char text[ 64 ];
-			boards::format_speed_command( 0, text, sizeof( text ) );
-			const bool speed_line = std::strcmp( text, "demo_timescale 0.25" ) == 0;
-
-			controls.remove( );
-			registry.remove( );
-			return idle && shown && moved && keys && segment && rebased && capped && back && kept && rewound && console && hidden && no_hint && speed_line && events.listener_count( event_t::frame ) == 0;
-		}
-
 		// a chamber's first answer counts as out until it is in, or too late;
-		// while a screen holds its times, answers wait (#643).
+		// while a screen holds its times, answers wait.
 		bool test_boards_hold( ) {
 			boards_rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -1437,13 +931,16 @@ namespace p2sr::tests {
 			cm::board_entry_t entry{ };
 			const bool        quiet = !rig.m_boards.pending( map );
 			rig.m_boards.lookup( map, entry );
-			const bool out = rig.m_boards.pending( map ) && wait_until( rig.m_boards, [ & ] { return !rig.m_boards.pending( map ); } ) && rig.m_boards.lookup( map, entry );
+			const bool out = rig.m_boards.pending( map ) &&
+			                 wait_until( rig.m_boards, [ & ] { return !rig.m_boards.pending( map ); } ) &&
+			                 rig.m_boards.lookup( map, entry );
 
 			// another chamber's answer waits for the release.
 			const char* next = "sp_a1_intro4";
 			rig.m_boards.hold( true );
 			rig.m_boards.lookup( next, entry );
-			const bool held = wait_until( rig.m_boards, [ & ] { return !rig.m_boards.pending( next ); } ) && !rig.m_boards.lookup( next, entry );
+			const bool held = wait_until( rig.m_boards, [ & ] { return !rig.m_boards.pending( next ); } ) &&
+			                  !rig.m_boards.lookup( next, entry );
 			rig.m_boards.hold( false );
 			const bool let_in = rig.m_boards.lookup( next, entry );
 
@@ -1455,572 +952,62 @@ namespace p2sr::tests {
 			g_board_now += boards::Boards::first_answer_limit;
 			const bool gave_up = !rig.m_boards.pending( late );
 			rig.m_boards.poll( );
+
 			return quiet && out && held && let_in && waits && gave_up && rig.m_boards.revision( ) != revision;
 		}
 
-		// the browser lists a chapter's times once all of them are in, and none
-		// changes after that; the chapters beside it are asked for then.
-		bool test_cm_waits( ) {
-			Ui         ui;
-			Events     events;
-			TempFolder folder{ "cm_waits" };
-			Store      store;
-			if( !store.open( folder.path( ) ) )
-				return false;
-
-			struct board_t {
-				std::int32_t  m_record{ no_time };
-				bool          m_pending{ true };
-				bool          m_hold{ };
-				std::uint32_t m_revision{ 1 };
-				std::string   m_asked;
-			} board;
-			cm::cm_actions_t actions{ };
-			actions.m_context = &board;
-			actions.m_board   = []( void* context, const char* map, cm::board_entry_t& entry ) {
-                auto& from = *static_cast< board_t* >( context );
-                from.m_asked += std::string{ map } + ";";
-                entry = { from.m_record, 0 };
-                return from.m_record != no_time;
-			};
-			actions.m_board_pending = []( void* context, const char* map, bool ) {
-				// the chapter's last chamber answers last.
-				return static_cast< board_t* >( context )->m_pending && std::strcmp( map, "sp_a1_intro7" ) == 0;
-			};
-			actions.m_board_hold = []( void* context, bool hold ) {
-				static_cast< board_t* >( context )->m_hold = hold;
-			};
-			actions.m_board_revision = []( void* context ) {
-				return static_cast< board_t* >( context )->m_revision;
-			};
-
-			cm::CmScreen            screen;
-			cm::CmScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
-			sources.m_store   = &store;
-			sources.m_events  = &events;
-			sources.m_actions = actions;
-			if( !screen.install( sources ) || !screen.open( ) )
-				return false;
-
-			const bool waiting = screen.waiting( ) && !board.m_hold && board.m_asked.find( "sp_a2_laser_intro;" ) == std::string::npos;
-
-			game_state_t state{ };
-			state.m_loading  = true;
-			const auto frame = [ & ] {
-				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			};
-			board.m_record = 600;
-			++board.m_revision;
-			frame( );
-			const bool still = screen.waiting( );
-			board.m_pending  = false;
-			++board.m_revision;
-			frame( );
-			const bool shown = !screen.waiting( ) && board.m_hold && std::strcmp( screen.rows( )[ 0 ].m_world_record, "10.00" ) == 0 && board.m_asked.find( "sp_a2_laser_intro;" ) != std::string::npos;
-
-			// nothing is asked or built while nothing changes.
-			const std::uint32_t builds = screen.builds( );
-			board.m_asked.clear( );
-			frame( );
-			const bool idle = screen.builds( ) == builds && board.m_asked.empty( );
-
-			// a known chapter shows at once; closing lets everything in.
-			screen.select_chapter( 1 );
-			const bool known = !screen.waiting( ) && board.m_hold;
-			screen.close( );
-			const bool closed = !board.m_hold;
-			screen.remove( );
-			store.close( );
-			return waiting && still && shown && idle && known && closed;
-		}
-
-		// the browser's Board tab: the boards' panel for the selected chamber,
-		// rebuilt when their answers change; Watch, Video, Compare and Practice
-		// with this partner go to the client.
-		bool test_cm_board_tab( ) {
-			Ui             ui;
-			Events         events;
-			TempFolder     folder{ "cm_board" };
-			Store          store;
-			boards::Boards boards;
-			if( !store.open( folder.path( ) ) )
-				return false;
-
-			boards::boards_sources_t board_sources{ };
-			if( !boards.install( board_sources ) )
-				return false;
-			boards.set_steam_id( 1000142ULL );
-			boards.set_board( "sp_a1_intro1", long_board( 300 ), board_status_t::ok, leaderboard::source_t::new_boards, static_cast< std::int64_t >( std::time( nullptr ) ) );
-
-			struct log_t {
-				boards::Boards* m_boards;
-				std::string     m_log;
-				bool            m_offered;
-			} log{ &boards, { }, true };
-
-			cm::cm_actions_t actions{ };
-			actions.m_context = &log;
-			actions.m_board   = []( void* context, const char* map, cm::board_entry_t& entry ) {
-                return static_cast< log_t* >( context )->m_boards->lookup( map, entry );
-			};
-			actions.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
-				static_cast< log_t* >( context )->m_boards->panel( map, panel );
-			};
-			actions.m_watch_run = []( void* context, const char* map, std::int32_t row, std::int32_t ) {
-				static_cast< log_t* >( context )->m_log += std::string( "watch:" ) + map + ":" + std::to_string( row ) + ";";
-				return true;
-			};
-			actions.m_watch_video = []( void* context, const char* map, std::int32_t row ) {
-				static_cast< log_t* >( context )->m_log += std::string( "video:" ) + map + ":" + std::to_string( row ) + ";";
-				return true;
-			};
-			actions.m_compare_run = []( void* context, const char* map, std::int32_t row ) {
-				static_cast< log_t* >( context )->m_log += std::string( "compare:" ) + map + ":" + std::to_string( row ) + ";";
-				return row >= 0;
-			};
-			actions.m_board_revision = []( void* context ) {
-				return static_cast< log_t* >( context )->m_boards->revision( );
-			};
-			// #857: Practice with this partner, while a recorded partner is offered.
-			actions.m_practice_partner = []( void* context, const char* map, std::int32_t row ) {
-				static_cast< log_t* >( context )->m_log += std::string( "partner:" ) + map + ":" + std::to_string( row ) + ";";
-				return true;
-			};
-			actions.m_partner_offered = []( void* context ) {
-				return static_cast< log_t* >( context )->m_offered;
-			};
-
-			cm::CmScreen            screen;
-			cm::CmScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
-			sources.m_store   = &store;
-			sources.m_events  = &events;
-			sources.m_actions = actions;
-			if( !screen.install( sources ) || !screen.open( ) )
-				return false;
-
-			// the table has the WR; the panel's own tab first.
-			const bool table = screen.selected( ) == 0 && std::strcmp( screen.rows( )[ 0 ].m_world_record, "20.00" ) == 0 && std::strcmp( screen.detail( ).m_rank, "#142" ) == 0 &&
-			                   !screen.panel( ).board_shown( ) && screen.panel( ).board_panel( ).m_count == 0;
-			screen.key( ui_key::b );
-			const boards::board_panel_t& panel = screen.panel( ).board_panel( );
-			const bool                   shown = screen.panel( ).board_shown( ) && panel.m_count == boards::max_panel_rows && panel.m_rows[ 12 ].m_you && std::strcmp( panel.m_rank, "300 runs on the board" ) == 0;
-
-			const bool actions_ran = screen.panel( ).watch_run( 12, 0 ) && screen.panel( ).watch_video( 3 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
-			                         screen.panel( ).practice_partner( 4 ) &&
-			                         log.m_log == "watch:sp_a1_intro1:12;video:sp_a1_intro1:3;compare:sp_a1_intro1:2;compare:sp_a1_intro1:-1;partner:sp_a1_intro1:4;";
-
-			// the partner turned off: the board built again has no practice button.
-			log.m_offered = false;
-			log.m_log.clear( );
-			screen.key( ui_key::b );
-			screen.key( ui_key::b );
-			const bool not_offered = !screen.panel( ).practice_partner( 4 ) && log.m_log.empty( );
-			log.m_offered          = true;
-
-			// the keyboard reaches the rows' buttons (#876): Tab focuses the
-			// first row on its first button, Right moves to the next, Enter
-			// presses it; Down goes to a row without a demo, where only Compare
-			// is left; Shift+Tab from the first row and Escape give the keys back.
-			cm::ChamberPanel& keys = screen.panel( );
-			screen.key( ui_key::tab );
-			const bool on_row = keys.focus( ) == cm::panel_focus_t::board_row && keys.board_button( ) == cm::board_button_t::compare;
-			screen.key( ui_key::right );
-			screen.key( ui_key::enter );
-			const bool pressed = keys.board_button( ) == cm::board_button_t::watch && log.m_log == "watch:sp_a1_intro1:0;";
-			screen.key( ui_key::down );
-			screen.key( ui_key::right );
-			const bool no_demo = static_cast< std::int32_t >( keys.focus( ) ) == static_cast< std::int32_t >( cm::panel_focus_t::board_row ) + 1 && keys.board_button( ) == cm::board_button_t::compare;
-			screen.key( ui_key::up );
-			screen.key( ui_key::tab, true );
-			const bool left_rows = keys.focus( ) == cm::panel_focus_t::none && screen.showing( );
-			screen.key( ui_key::tab );
-			screen.key( ui_key::escape );
-			const bool row_keys = on_row && pressed && no_demo && left_rows && keys.focus( ) == cm::panel_focus_t::none && screen.showing( );
-			if( !row_keys )
-				std::printf( "  on_row=%d pressed=%d no_demo=%d left_rows=%d log=%s\n", on_row, pressed, no_demo, left_rows, log.m_log.c_str( ) );
-			log.m_log.clear( );
-
-			// a newer answer is picked up at the next frame.
-			auto quicker         = long_board( 300 );
-			quicker[ 0 ].m_score = 1500;
-			boards.set_board( "sp_a1_intro1", quicker, board_status_t::stale, leaderboard::source_t::new_boards, static_cast< std::int64_t >( std::time( nullptr ) ) - 7200 );
-			game_state_t state{ };
-			state.m_loading = true;
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			const bool rebuilt = std::strcmp( screen.rows( )[ 0 ].m_world_record, "15.00" ) == 0 && std::strstr( screen.panel( ).board_panel( ).m_note, "2 h ago" ) != nullptr;
-
-			screen.key( ui_key::b );
-			const bool back = !screen.panel( ).board_shown( );
-
-			// the PB history tab and the board tab take turns.
-			screen.panel( ).show_history( true );
-			const bool history = screen.panel( ).history_shown( ) && !screen.panel( ).board_shown( );
-			screen.panel( ).show_board( true );
-			const bool swapped = screen.panel( ).board_shown( ) && !screen.panel( ).history_shown( ) && screen.panel( ).board_panel( ).m_count > 0;
-			screen.panel( ).show_history( true );
-			screen.panel( ).show_board( false );
-			const bool runs = !screen.panel( ).board_shown( ) && !screen.panel( ).history_shown( ) && screen.panel( ).board_panel( ).m_count == 0;
-
-			screen.remove( );
-			boards.remove( );
-			store.close( );
-			return table && shown && actions_ran && not_offered && row_keys && rebuilt && back && history && swapped && runs;
-		}
-
-		// --- the first start's import (#523) ---
-
-		// a made-up player; the recorded answers below are public board data.
-		constexpr const char*   import_profile = "76561198000000042";
-		constexpr std::uint64_t import_steam_id{ 76561198000000042ULL };
-
-		// the player's scores in the boards' format: Turret Intro and the
-		// coop Laser Crusher as their recorded changelogs end, and Ricochet,
-		// whose newest run's segments are the recorded segments_264232.json.
-		constexpr const char* import_scores =
-		    R"([{"map_id":"47756","score":1475,"timestamp":"2026-10-24T14:48:15","changelog_id":366394,"is_multiplayer":false,"rank":1},)"
-		    R"({"map_id":"47751","score":1631,"timestamp":"2026-09-01T18:00:00","changelog_id":264232,"is_multiplayer":false,"rank":40},)"
-		    R"({"map_id":"52740","score":3753,"timestamp":"2025-01-05T10:00:00","changelog_id":131881,"is_multiplayer":true,"rank":3}])";
-
-		// Ricochet's changelog in the boards' format: the run with segments,
-		// and an older one the boards read none for.
-		constexpr const char* import_ricochet_changes =
-		    R"([{"id":264232,"timestamp":"2026-09-01T18:00:00","profile_number":"76561198000000042","score":1631,"map_id":"47751","demo_id":90001,"banned":false,"verified":true},)"
-		    R"({"id":264001,"timestamp":"2026-08-20T12:00:00","profile_number":"76561198000000042","score":1702,"map_id":"47751","demo_id":90000,"banned":false,"verified":true}])";
-
-		struct import_network_t {
-			std::string m_urls;  // every URL asked for, one per line
-			int         m_requests{ };
-			bool        m_online{ true };
-			bool        m_coop_fails{ };  // the coop changelog answers 500
-		};
-
-		os::http_response_t import_transport( void* context, const os::http_request_t& request ) {
-			auto* network = static_cast< import_network_t* >( context );
-			++network->m_requests;
-			network->m_urls += std::string{ request.m_url } + "\n";
-
-			os::http_response_t response{ };
-			if( !network->m_online )
-				return response;
-
-			const std::string url{ request.m_url };
-			std::string       body;
-			if( url.find( "/profile/scores/" + std::string{ import_profile } ) != std::string::npos )
-				body = import_scores;
-			else if( url.find( "/changelog?" ) != std::string::npos && url.find( "chamber=47756" ) != std::string::npos )
-				body = fixture( "changelog_sp_47756.json" );
-			else if( url.find( "/changelog?" ) != std::string::npos && url.find( "chamber=47751" ) != std::string::npos )
-				body = import_ricochet_changes;
-			else if( url.find( "/changelog?" ) != std::string::npos && url.find( "chamber=52740" ) != std::string::npos && !network->m_coop_fails )
-				body = fixture( "changelog_coop_52740.json" );
-			else if( url.find( "/changelog/264232/segments" ) != std::string::npos )
-				body = fixture( "segments_264232.json" );
-			else if( url.find( "/segments" ) != std::string::npos )
-				body = "null";
-			if( body.empty( ) ) {
-				response.m_status = os::http_status_t::http_error;
-				response.m_code   = 500;
-				return response;
-			}
-
-			request.m_sink( request.m_sink_context, body.data( ), body.size( ) );
-			response.m_status   = os::http_status_t::ok;
-			response.m_code     = 200;
-			response.m_received = body.size( );
-			return response;
-		}
-
-		struct import_rig_t {
-			TempFolder                                       m_folder{ "board_import" };
-			Store                                            m_store;
-			Config                                           m_config;
-			import_network_t                                 m_network;
-			Leaderboard                                      m_leaderboard;
-			boards::Boards                                   m_boards;
-			std::vector< std::pair< std::string, toast_t > > m_toasts;
-
-			~import_rig_t( ) {
-				m_boards.remove( );
-				m_leaderboard.remove( );
-				m_store.close( );
-			}
-
-			// Ricochet's set is the player's own file, so its segments match.
-			bool start( ) {
-				g_board_now = static_cast< std::int64_t >( std::time( nullptr ) );
-				triggers::trigger_set_t set;
-				const std::string       path = triggers::user_path( m_folder.path( ), "sp_a2_ricochet" );
-				std::error_code         error;
-				std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
-				if( !ricochet_set( set ) || !write_file( path, triggers::write_set( set ) ) || !m_store.open( m_folder.path( ) ) )
-					return false;
-
-				m_leaderboard.set_transport( import_transport, &m_network );
-				m_leaderboard.set_clock( board_clock, nullptr );
-				if( !m_leaderboard.install( m_config, m_store, m_folder.path( ) ) )
-					return false;
-
-				boards::boards_sources_t sources{ };
-				sources.m_leaderboard = &m_leaderboard;
-				sources.m_config      = &m_config;
-				sources.m_clock       = &board_clock_plain;
-				sources.m_store       = &m_store;
-				sources.m_user_data   = m_folder.path( );
-				sources.m_toast       = []( void* context, const char* text, toast_t kind ) {
-                    static_cast< import_rig_t* >( context )->m_toasts.emplace_back( text, kind );
-				};
-				sources.m_toast_context      = this;
-				sources.m_import_interval_ms = 1;
-				sources.m_first_import       = true;
-				return m_boards.install( sources );
-			}
-
-			bool wait_import( ) {
-				return wait_until( m_boards, [ this ] {
-					return !m_boards.board_import( ).running( );
-				} );
-			}
-
-			std::int64_t count( const char* sql ) const {
-				sqlite3*      database{ };
-				sqlite3_stmt* statement{ };
-				std::int64_t  value = -1;
-				const auto    path  = m_folder.file( store_file_name );
-				if( sqlite3_open_v2( path.c_str( ), &database, SQLITE_OPEN_READONLY, nullptr ) == SQLITE_OK && sqlite3_prepare_v2( database, sql, -1, &statement, nullptr ) == SQLITE_OK &&
-				    sqlite3_step( statement ) == SQLITE_ROW )
-					value = sqlite3_column_int64( statement, 0 );
-				sqlite3_finalize( statement );
-				sqlite3_close_v2( database );
-				return value;
-			}
-
-			// cached_response waits until every queued store write landed.
-			void flush( ) const {
-				std::string  body;
-				std::int64_t fetched_at{ };
-				m_store.cached_response( "flush", body, fetched_at );
-			}
-		};
-
-		// the changelog runs the boards count, as the import reads them.
-		std::size_t recorded_runs( const char* name ) {
-			const std::string                    body = fixture( name );
-			std::vector< leaderboard::change_t > changes;
-			leaderboard::parse_changelog( body.data( ), body.size( ), changes );
-			return changes.size( );
-		}
-
-		// once the game told the Steam ID, the player's PBs, their PB
-		// history and the golds of their board runs land in the store
-		// marked as from the boards, from the recorded answers: a toast says
-		// it started and what came in, and it only ever reads. a second
-		// import (Settings' button) leaves one copy of each row, and the
-		// next start with the same Steam ID doesn't import again.
-		bool test_boards_import( ) {
-			import_rig_t rig;
+		bool test_held_board_panel( ) {
+			boards_rig_t rig;
 			if( !rig.start( ) )
 				return false;
 
-			const bool quiet = rig.m_network.m_requests == 0 && !rig.m_boards.board_import( ).running( );
-			rig.m_boards.set_steam_id( import_steam_id );
-			if( !rig.m_boards.board_import( ).running( ) || !rig.wait_import( ) || rig.m_boards.board_import( ).state( ) != boards::import_state_t::done )
-				return false;
-			rig.flush( );
-
-			// the PBs: the board's, the chamber's PB with no local run.
-			chamber_stats_t stats{ };
-			const bool      pbs = rig.m_store.chamber( "sp_a2_turret_intro", "cm", stats ) && stats.m_board_pb_ticks == ticks_from_centiseconds( 1475, default_interval_per_tick ) &&
-			                 stats.m_pb_ticks == stats.m_board_pb_ticks && stats.m_local_pb_ticks == no_time && rig.m_store.chamber( "mp_coop_paint_longjump_intro", "cm", stats ) &&
-			                 stats.m_board_pb_ticks == ticks_from_centiseconds( 3753, default_interval_per_tick ) && rig.m_store.chamber( "sp_a2_ricochet", "cm", stats ) &&
-			                 stats.m_board_pb_ticks == ticks_from_centiseconds( 1631, default_interval_per_tick );
-
-			// the history: every counted run, newest first, each with the one it replaced.
-			const std::size_t turret_runs = recorded_runs( "changelog_sp_47756.json" );
-			const std::size_t coop_runs   = recorded_runs( "changelog_coop_52740.json" );
-			pb_t              history[ max_store_history ]{ };
-			const std::size_t turret    = rig.m_store.pb_history( "sp_a2_turret_intro", "cm", history, max_store_history );
-			const bool        histories = turret_runs > 1 && turret == turret_runs && history[ 0 ].m_board && history[ 0 ].m_ticks == ticks_from_centiseconds( 1475, default_interval_per_tick ) &&
-			                       history[ 0 ].m_previous_ticks == history[ 1 ].m_ticks && history[ turret - 1 ].m_previous_ticks == no_time &&
-			                       rig.m_store.pb_history( "sp_a2_ricochet", "cm", history, max_store_history ) == 2 && history[ 1 ].m_ticks == ticks_from_centiseconds( 1702, default_interval_per_tick );
-
-			// the golds: Ricochet's four splits from its run's segments, and the
-			// segment to the finish (#722); they add up to its time.
-			split_t            golds[ max_store_splits ]{ };
-			const char* const  names[]{ "Door Trigger", "Cube Area", "Catapult Trigger", "Ending Area", "Flags" };
-			const std::int32_t segments[]{ 372, 188, 186, 162, 71 };
-			bool               gold = rig.m_store.gold_splits( "sp_a2_ricochet", "cm", golds, max_store_splits ) == 5;
-			for( std::size_t index = 0; gold && index < 5; ++index )
-				gold = text_is( golds[ index ].m_name, names[ index ] ) && golds[ index ].m_ticks == segments[ index ];
-
-			// marked as from the boards.
-			const auto history_rows = static_cast< std::int64_t >( turret_runs + coop_runs + 2 );
-			const bool sources      = rig.count( "select count( * ) from board_pbs" ) == 3 && rig.count( "select count( * ) from pb_history where source = 1" ) == history_rows &&
-			                     rig.count( "select count( * ) from pb_history where source = 0" ) == 0 && rig.count( "select count( * ) from golds where source = 1" ) == 5;
-
-			// reads only: the scores, three changelogs and Ricochet's two runs'
-			// segments (Turret Intro and the coop chamber have no split rules).
-			std::size_t lines{ };
-			bool        reads = rig.m_network.m_urls.find( "/changelog/264232/segments" ) != std::string::npos && rig.m_network.m_urls.find( "/changelog/264001/segments" ) != std::string::npos;
-			for( std::size_t start = 0, end = 0; ( end = rig.m_network.m_urls.find( '\n', start ) ) != std::string::npos; start = end + 1, ++lines ) {
-				const std::string url = rig.m_network.m_urls.substr( start, end - start );
-				reads                 = reads && ( url.find( "/profile/scores/" ) != std::string::npos || url.find( "/changelog" ) != std::string::npos );
-			}
-			reads = reads && lines == 6;
-
-			char summary[ 128 ]{ };
-			boards::format_import_summary( 3, 5, static_cast< std::size_t >( history_rows ), summary, sizeof( summary ) );
-			const bool toasts = rig.m_toasts.size( ) == 2 && rig.m_toasts[ 0 ].first == "Importing your times from the boards" && rig.m_toasts[ 1 ].first == summary &&
-			                    rig.m_toasts[ 1 ].second == toast_t::success;
-			const bool marked = text_is( rig.m_config.text( rig.m_config.find( boards::Boards::imported_setting ) ), import_profile );
-
-			// again, from Settings: nothing doubles.
-			const bool again = rig.m_boards.import_again( ) && rig.wait_import( ) && rig.m_boards.board_import( ).state( ) == boards::import_state_t::done;
-			rig.flush( );
-			const bool once = again && rig.count( "select count( * ) from board_pbs" ) == 3 && rig.count( "select count( * ) from pb_history" ) == history_rows &&
-			                  rig.count( "select count( * ) from golds" ) == 5;
-
-			// the same Steam ID again (the next start) imports nothing.
-			const int requests = rig.m_network.m_requests;
-			rig.m_boards.set_steam_id( import_steam_id );
-			rig.m_boards.poll( );
-			const bool not_again = !rig.m_boards.board_import( ).running( ) && rig.m_network.m_requests == requests;
-
-			if( !( quiet && pbs && histories && gold && sources && reads && toasts && marked && once && not_again ) )
-				std::printf( "    import: quiet %d pbs %d histories %d gold %d sources %d reads %d (%u) toasts %d marked %d once %d not_again %d\n", quiet, pbs, histories, gold, sources, reads,
-				             static_cast< unsigned >( lines ), toasts, marked, once, not_again );
-			return quiet && pbs && histories && gold && sources && reads && toasts && marked && once && not_again;
-		}
-
-		// a local run that beats an imported time wins: the timer's PB is
-		// the local one and the gold it beat is the player's own.
-		bool test_boards_import_local_wins( ) {
-			import_rig_t rig;
-			if( !rig.start( ) )
+			// the chapter has stopped waiting for its times. both boards come in late.
+			const char*       selected = "sp_a1_intro3";
+			const char*       other    = "sp_a1_intro4";
+			cm::board_entry_t entry{ };
+			rig.m_boards.hold( true );
+			rig.m_boards.lookup( other, entry );
+			boards::board_panel_t panel{ };
+			rig.m_boards.panel( selected, panel );
+			if( !panel.m_loading )
 				return false;
 
-			rig.m_boards.set_steam_id( import_steam_id );
-			if( !rig.wait_import( ) || rig.m_boards.board_import( ).state( ) != boards::import_state_t::done )
+			const bool arrived = wait_until( rig.m_boards, [ & ] {
+				return !rig.m_boards.pending( selected ) && !rig.m_boards.pending( other );
+			} );
+			if( !arrived )
 				return false;
 
-			attempt_t attempt{ };
-			copy_text( attempt.m_map, "sp_a2_ricochet" );
-			copy_text( attempt.m_category, "cm" );
-			attempt.m_result     = attempt_result_t::finished;
-			attempt.m_ticks      = 900;
-			attempt.m_started_at = g_board_now;
-			const split_t splits[]{ { "Door Trigger", 360 }, { "Cube Area", 560 }, { "Catapult Trigger", 750 }, { "Ending Area", 900 } };
-			rig.m_store.record_attempt( attempt, splits, 4 );
-			rig.flush( );
-
-			chamber_stats_t stats{ };
-			split_t         golds[ max_store_splits ]{ };
-			return rig.m_store.chamber( "sp_a2_ricochet", "cm", stats ) && stats.m_pb_ticks == 900 && stats.m_local_pb_ticks == 900 &&
-			       stats.m_board_pb_ticks == ticks_from_centiseconds( 1631, default_interval_per_tick ) && rig.m_store.gold_splits( "sp_a2_ricochet", "cm", golds, max_store_splits ) == 5 &&
-			       golds[ 0 ].m_ticks == 360 && golds[ 1 ].m_ticks == 188 && rig.count( "select source from golds where name = 'Door Trigger'" ) == 0 &&
-			       rig.count( "select source from golds where name = 'Cube Area'" ) == 1;
-		}
-
-		// a request that fails (offline from the start, or one chamber's
-		// changelog midway) stops the import with nothing written: the store
-		// is as it was, a toast says so, and the next start tries again. the
-		// Leaderboards row switched off cancels a running import the same way.
-		bool test_boards_import_failed( ) {
-			import_rig_t rig;
-			if( !rig.start( ) )
+			// only the open tab should get its first answer.
+			rig.m_boards.panel( selected, panel );
+			if( panel.m_loading || panel.m_count != 8 || rig.m_boards.lookup( other, entry ) )
 				return false;
 
-			// a local run, so "as it was" isn't just empty.
-			attempt_t attempt{ };
-			copy_text( attempt.m_map, "sp_a2_turret_intro" );
-			copy_text( attempt.m_category, "cm" );
-			attempt.m_result     = attempt_result_t::finished;
-			attempt.m_ticks      = 1000;
-			attempt.m_started_at = g_board_now;
-			rig.m_store.record_attempt( attempt, nullptr, 0 );
-			rig.flush( );
-
-			const auto untouched = [ & ] {
-				rig.flush( );
-				chamber_stats_t stats{ };
-				pb_t            history[ 4 ]{ };
-				return rig.m_store.chamber( "sp_a2_turret_intro", "cm", stats ) && stats.m_pb_ticks == 1000 && stats.m_board_pb_ticks == no_time &&
-				       rig.m_store.pb_history( "sp_a2_turret_intro", "cm", history, 4 ) == 1 && !history[ 0 ].m_board && !rig.m_store.chamber( "sp_a2_ricochet", "cm", stats ) &&
-				       rig.count( "select count( * ) from board_pbs" ) == 0 && rig.count( "select count( * ) from pb_history where source = 1" ) == 0 &&
-				       rig.count( "select count( * ) from golds" ) == 0;
-			};
-			const auto unmarked = [ & ] {
-				return text_is( rig.m_config.text( rig.m_config.find( boards::Boards::imported_setting ) ), "" );
-			};
-
-			rig.m_network.m_online = false;
-			rig.m_boards.set_steam_id( import_steam_id );
-			const bool offline = rig.wait_import( ) && rig.m_boards.board_import( ).state( ) == boards::import_state_t::failed && untouched( ) && unmarked( ) &&
-			                     !rig.m_toasts.empty( ) && rig.m_toasts.back( ).second == toast_t::warning;
-
-			// back online, but the coop chamber's changelog fails after the
-			// scores and two changelogs came in.
-			rig.m_network.m_online     = true;
-			rig.m_network.m_coop_fails = true;
-			const std::size_t toasts   = rig.m_toasts.size( );
-			const bool        midway   = rig.m_boards.import_again( ) && rig.wait_import( ) && rig.m_boards.board_import( ).state( ) == boards::import_state_t::failed &&
-			                    rig.m_network.m_urls.find( "chamber=52740" ) != std::string::npos && untouched( ) && unmarked( ) && rig.m_toasts.size( ) == toasts + 2 &&
-			                    rig.m_toasts.back( ).second == toast_t::warning;
-
-			// switched off while it runs: cancelled, nothing written.
-			rig.m_network.m_coop_fails = false;
-			const bool started         = rig.m_boards.import_again( ) && rig.m_boards.board_import( ).running( );
-			rig.m_boards.set_enabled( false );
-			const bool cancelled = started && !rig.m_boards.board_import( ).running( ) && rig.m_boards.board_import( ).state( ) != boards::import_state_t::done && untouched( ) &&
-			                       !rig.m_boards.import_again( ) && unmarked( );
-
-			if( !( offline && midway && cancelled ) )
-				std::printf( "    import failed: offline %d midway %d cancelled %d\n", offline, midway, cancelled );
-			return offline && midway && cancelled;
-		}
-
-		// the summary toast counts each kind, in the singular for one.
-		bool test_import_summary( ) {
-			char text[ 128 ]{ };
-			boards::format_import_summary( 54, 120, 310, text, sizeof( text ) );
-			const bool many = text_is( text, "Imported from the boards: 54 PBs, 120 golds and 310 PB history entries" );
-			boards::format_import_summary( 1, 1, 1, text, sizeof( text ) );
-			return many && text_is( text, "Imported from the boards: 1 PB, 1 gold and 1 PB history entry" );
+			rig.m_boards.hold( false );
+			return rig.m_boards.lookup( other, entry );
 		}
 
 		constexpr test_t tests[]{
 		    { "boards map ids", test_board_maps },
 		    { "boards panel rows", test_panel_rows },
+		    { "boards row avatars", test_row_avatars },
+		    { "boards avatar pacing", test_avatar_pacing },
+		    { "boards row window", test_row_window },
+		    { "chamber list density fits the list", test_table_density },
 		    { "boards panel text", test_panel_text },
 		    { "boards requests", test_boards_requests },
 		    { "boards offline and cache", test_boards_offline },
 		    { "boards player pbs", test_boards_player_pbs },
 		    { "boards board pb on the menu", test_boards_menu_pb },
-		    { "boards watch", test_boards_watch },
-		    { "boards watch own pb", test_boards_watch_own },
+		    { "boards coop players", test_boards_coop_players },
+		    { "boards partner unavailable", test_boards_partner_unavailable },
 		    { "boards run cache", test_run_cache },
-		    { "boards compare against a run", test_boards_compare },
-		    { "boards compare feeds the timer", test_boards_compare_timer },
-		    { "boards match the boards' segments", test_match_segments },
-		    { "boards import the finish segment", test_import_finish },
-		    { "boards compare with the boards' splits", test_boards_compare_segments },
-		    { "boards own run", test_boards_own_run },
-		    { "boards own zones replay the run's demo", test_boards_own_zones },
-		    { "boards demo watch", test_demo_watch },
-		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
-		    { "boards playback controls", test_playback_controls },
-		    { "boards cm board tab", test_cm_board_tab },
+		    { "boards standing", test_boards_standing },
 		    { "boards first answers and hold", test_boards_hold },
-		    { "cm browser waits for its times", test_cm_waits },
-		    { "boards import on the first start", test_boards_import },
-		    { "boards import: a local better time wins", test_boards_import_local_wins },
-		    { "boards import fails closed", test_boards_import_failed },
-		    { "boards import summary", test_import_summary },
+		    { "boards held first answer in an open panel", test_held_board_panel },
 		};
 	}
 
-	// boards tests go here, in this file only.
 	test_table_t boards_tests( ) noexcept {
 		return make_table( tests );
 	}

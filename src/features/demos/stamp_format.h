@@ -1,6 +1,8 @@
 #pragma once
 
+#include "blake3.h"
 #include "demo_signature.h"
+#include "run_id.h"
 
 #include <array>
 #include <cstddef>
@@ -8,112 +10,157 @@
 #include <string>
 #include <vector>
 
-// the layout of the verification data in a demo (#583): SourceAutoRecord's,
-// byte for byte where verifier tools read it (mdp), so they read the
-// client's demos as they read SAR's (decisions log, 2026-12-02). SAR is a
-// reference only; this is written from the layout, not from its code.
-//
-// every message is custom data with callback 0 (the only callback the stock
-// game has, the coop radial menu's): 8 cursor bytes, then a type byte and
-// the message. what the client knows and SAR has no type for (the client,
-// its mode and run status, feature rows, timer events) goes in SAR's
-// variable message (0x02) under names starting with "p2sr_", which tools
-// list like any other variable. the demo checksum is SAR's first one
-// (0xFF), the last 31 bytes of the file, after the stop: a CRC-32 of the
-// file before it and the CRC-32 of the client's binaries where SAR puts
-// its own. Everything that builds or reads the bytes is here, so another
-// layout would be this file only.
-//
-// the client's signature (#980) comes just before that checksum, after the
-// stop: the stamp fields as variable messages (the build, the run badge and
-// its reasons, test mode, the native mods), then a fixed-size variable
-// message p2sr_signature = "1 <offset> <signature>". The Ed25519 signature
-// covers signed_text, the offset where the fields start, the client
-// binaries' checksum, the SHA-256 of the demo before the fields and the
-// fields' frames byte for byte. The checksum after it covers the signature,
-// so SAR's tools still see a whole checksum, and a signed demo's checksum
-// frame must be exactly the one the seal wrote.
+// the layout of the verification data in a demo: the speedrun moderators' Plugin Demo Data format, written from the
+// format in docs/verification.md. everything that builds or reads the bytes is here: message( ) builds one, seal_file(
+// ) ends a demo, read_file( ) reads one back.
 namespace p2sr::demos::stamp {
-	// SAR's message types (the first byte after the cursor).
-	enum message_t : std::uint8_t {
-		message_timescale         = 0x01,
-		message_variable          = 0x02,  // name, value: the start's snapshot and the client's p2sr_ entries
-		message_entity_input      = 0x03,
-		message_entity_input_slot = 0x04,
-		message_portal_placement  = 0x05,
-		message_cm_flags          = 0x06,
-		message_crouch_fly        = 0x07,
-		message_pause             = 0x08,  // u32 ticks paused, u8 timed
-		message_wait_run          = 0x09,
-		message_speedrun_time     = 0x0a,  // a finished run's splits
-		message_timestamp         = 0x0b,  // u16 year, u8 month (0-11), day, hour, minute, second; UTC
-		message_file_checksum     = 0x0c,  // u32 CRC-32, path
-		message_hwait_run         = 0x0d,
-		message_entity_serial     = 0x0e,
-		message_frametime         = 0x0f,
-		message_queued_command    = 0x10,
-		message_vpk_checksum      = 0x11,
-		message_speedrun_reset    = 0x12,  // a run that didn't finish, as 0x0a
-		message_speedrun_id       = 0x13,
-		message_vscript_checksum  = 0x14,
-		message_signed_checksum   = 0xfe,  // SAR's signed checksum; the client can't make one
-		message_checksum          = 0xff,  // u32 demo CRC-32, u32 client binaries' CRC-32
-	};
+	// -- what every message starts with --
 
-	// the cursor bytes every message leads with.
+	// a message is custom data on callback 0, the coop radial menu's: the only callback the stock game has.
+	// it leads with the last real cursor.
 	inline constexpr std::size_t cursor_bytes{ 8 };
 
-	// the checksum frame: command, tick, slot, callback, size, cursor, then
-	// the 9-byte message. it is the file's last 31 bytes.
-	inline constexpr std::size_t checksum_frame_size{ 1 + 4 + 1 + 4 + 4 + cursor_bytes + 9 };
+	// then comes the moderators' message id. SourceAutoRecord's legacy ones (0x01-0x14, 0xFE, 0xFF) are never
+	// written.
+	inline constexpr std::uint8_t plugin_data_id{ 0x15 };
 
-	// the most bytes one message takes (the recorder's write limit).
+	// exactly one of these comes after the demo's stop: every library seen while the file recorded, the client's
+	// binaries' CRC-32 and an Ed25519 signature over every byte of the file before it.
+	inline constexpr std::uint8_t plugin_signature_id{ 0x16 };
+
+	// the format's version the signature block says it follows.
+	inline constexpr std::uint8_t spec_version{ 1 };
+
+	// PLUGIN_DATA goes on with the plugin's name (a length byte, 1 to 16 printable ASCII bytes), its format
+	// version byte and its data. the client writes under its own name; native mods write under the names the
+	// moderators assign them, through the client (sdk/p2sr_mod.h).
+	inline constexpr std::size_t max_name{ 16 };
+
+	// the client's name, proposed to the moderators (they assign names; SAR is reserved), and the version of
+	// the layout of its messages below.
+	inline constexpr char         client_name[]{ "P2SR" };
+	inline constexpr std::uint8_t format_version{ 1 };
+
+	// the client's messages: their type byte, first in its data. a plain enum, as its values are the file's bytes.
+	enum message_t : std::uint8_t {
+		// u8 count, then entries: the loaded-plugin record from here on.
+		message_record = 0x00,
+		// u8 count, then entries: more of the record just before.
+		message_record_more = 0x01,
+		// name, value: a console variable at the start, then each change (SAR's 0x02).
+		message_variable = 0x02,
+		// u32 ticks paused, u8 timed (SAR's 0x08), u32 ticks the timer counted.
+		message_pause = 0x08,
+		// a finished run's splits (SAR's 0x0a).
+		message_speedrun = 0x0a,
+		// u16 year, u8 month (0-11), day, hour, minute, second; UTC (SAR's 0x0b).
+		message_timestamp = 0x0b,
+		// u32 CRC-32, path: a game file runs depend on (SAR's 0x0c).
+		message_file = 0x0c,
+		// a fullgame run's splits so far, as 0x0a (SAR's 0x12).
+		message_splits = 0x12,
+		// the fullgame run's id (16 bytes, SAR's 0x13), its store category.
+		message_run_id = 0x13,
+
+		// u32 the binaries' CRC-32, build ("release" or "development"), version.
+		message_client = 0x20,
+		// "run" or "practice".
+		message_mode = 0x21,
+		// run_status_name( ).
+		message_run_status = 0x22,
+		// row name, "<value> <active|off|unavailable> <run status>".
+		message_feature = 0x23,
+		// "<event> <UTC time> <fields>", see timer_text.
+		message_timer = 0x24,
+		// the run badge's level class, its reasons ("; " between them, or "none").
+		message_badge = 0x25,
+		// "on" or "off": the session is a game test run (-p2sr_test).
+		message_test_mode = 0x26,
+
+		// name, value: a client setting outside the console, every one at the start, then each change.
+		message_setting = 0x27,
+		// setting name, file (in its folder, '/'), BLAKE3 (32 bytes, zeros: unreadable): a file a setting draws.
+		message_picture = 0x28,
+		// u8 count, then modpacks (name, its manifest's BLAKE3 hash): every one mounted from here on, first wins.
+		message_modpacks = 0x29,
+		// u8 count, then modpacks: more of the list just before.
+		message_modpacks_more = 0x2a,
+
+		// file (as its record entry names it), reason: a listed library whose hash couldn't be read.
+		message_hash_missing = 0x2b,
+		// start, u32 ticks, file, BLAKE3 (32 bytes, zeros: unreadable): the save a fullgame run started from.
+		message_run_save = 0x2c,
+		// u32 count, from map, to map: messages the wait across a level change had no room for.
+		message_dropped = 0x2d,
+		// u8 count, then content mods (id, u8 approved, BLAKE3 of its files, zeros: unreadable): every one loaded.
+		message_content_mods = 0x2e,
+		// u8 count, then content mods: more of the list just before.
+		message_content_mods_more = 0x2f,
+
+		// "press <key>" or "release <key>", its Action commands ("; " between them): a key's press or release
+		// that ran one.
+		message_input = 0x30,
+		// setting, value, place (empty: the row's own value is back), trigger: a value by place holding at the
+		// start, or set or taken back by the client.
+		message_place = 0x31,
+		// u8 count, then the content mods' HUD elements showing from here on (id, "<anchor> at <x> <y>").
+		message_content_hud = 0x32,
+		// u8 count, then elements: more of the list just before.
+		message_content_hud_more = 0x33,
+	};
+
+	// -- the loaded-plugin record --
+
+	// the record lists every library that can run code in the game. what an entry of it is, a
+	// plain enum as its values are the file's bytes:
+	enum kind_t : std::uint8_t {
+		kind_server_plugin = 0,  // plugin_load or an addons/*.vdf: the client blocks these
+		kind_registered    = 1,  // the client's own libraries and native mods, under their names
+		kind_first_party   = 2,  // a module loaded from the game's own folders: its path in there
+	};
+
+	// one loaded library. on disk: u8 kind, u8 length and the name, u8 length and the file name, 32 hash bytes.
+	struct plugin_entry_t {
+		kind_t          m_kind{ };
+		std::string     m_name;     // empty for none
+		std::string     m_file;     // for a first-party one, a path relative to the game folder, with '/'
+		blake3_digest_t m_hash{ };  // the file's BLAKE3, all zeros when it couldn't be read
+
+		bool operator==( const plugin_entry_t& other ) const noexcept {
+			return m_kind == other.m_kind && m_name == other.m_name && m_file == other.m_file && m_hash == other.m_hash;
+		}
+	};
+
+	// false for an entry whose file couldn't be hashed: its hash is zeros.
+	bool hash_available( const plugin_entry_t& entry ) noexcept;
+
+	// "server plugin", "registered" or "first-party".
+	const char* kind_name( kind_t kind ) noexcept;
+
+	// -- building a message --
+
+	// the most bytes one message takes after the cursor (the recorder's write limit): a longer record is split
+	// into more messages.
 	inline constexpr std::size_t max_message{ 2048 };
 
-	// names of the client's own entries in variable messages.
-	inline constexpr const char* client_entry{ "p2sr_client" };             // "P2SR Client <version>"
-	inline constexpr const char* binaries_entry{ "p2sr_client_checksum" };  // the binaries' CRC-32, 8 hex digits
-	inline constexpr const char* mode_entry{ "p2sr_mode" };                 // "run" or "practice"
-	inline constexpr const char* run_status_entry{ "p2sr_run_status" };     // run_status_name( )
-	inline constexpr const char* feature_prefix{ "p2sr_feature_" };         // + row name: "<value> <active|off|unavailable> <run status>"
-	inline constexpr const char* timer_entry{ "p2sr_timer" };               // "<event> <UTC time> <fields>", see timer_text
-
-	// the stamp fields the signature covers, and the signature itself.
-	inline constexpr const char* build_entry{ "p2sr_build" };                  // "release" or "development": the key that signs
-	inline constexpr const char* badge_entry{ "p2sr_badge" };                  // the run badge's worst level in the recording (level_class)
-	inline constexpr const char* badge_reasons_entry{ "p2sr_badge_reasons" };  // its reasons' texts, "; " between them, or "none"
-	inline constexpr const char* test_mode_entry{ "p2sr_test_mode" };          // whether -p2sr_test was on: "on", "off" or unknown_value
-	inline constexpr const char* mods_entry{ "p2sr_native_mods" };             // "<id> <sha256>" per loaded native mod, ", " between, "none" or unknown_value
-	inline constexpr const char* signature_entry{ "p2sr_signature" };          // "1 <offset, 8 hex digits> <signature, 128 hex digits>"
-	inline constexpr const char* unknown_value{ "unknown" };                   // a field the client can't fill in yet
-
-	// what the signature signs ahead of the rest, with its terminator.
-	inline constexpr char signed_text[]{ "P2SR demo signature 1" };
-
-	// the signature frame: the frame's head and cursor, the type, the
-	// name and "1 <8> <128>", each text with its terminator.
-	inline constexpr std::size_t signature_value_size{ 1 + 1 + 8 + 1 + 128 };
-	inline constexpr std::size_t signature_frame_size{ 1 + 4 + 1 + 4 + 4 + cursor_bytes + 1 + 15 + signature_value_size + 1 };
-
-	// the stamp fields, as the recording ends; each one a value as the
-	// entries above describe.
-	struct seal_fields_t {
-		std::string m_badge{ unknown_value };
-		std::string m_badge_reasons{ unknown_value };
-		std::string m_test_mode{ unknown_value };
-		std::string m_mods{ unknown_value };
-	};
+	// a plugin name the format allows: 1 to 16 printable ASCII bytes.
+	bool valid_name( const char* name ) noexcept;
 
 	// one message being built, in a fixed buffer: nothing allocates.
 	class MessageWriter {
 	public:
-		explicit MessageWriter( message_t type ) noexcept;
+		MessageWriter( ) = default;
 
 		void byte( std::uint8_t value ) noexcept;
 		void u16( std::uint16_t value ) noexcept;
 		void u32( std::uint32_t value ) noexcept;
+		void bytes( const void* data, std::size_t size ) noexcept;
+
 		// with its terminator.
 		void text( const char* value ) noexcept;
+
+		// a length byte, then the text (cut at 255 bytes).
+		void short_text( const std::string& value ) noexcept;
 
 		const std::uint8_t* data( ) const noexcept {
 			return m_bytes.data( );
@@ -134,81 +181,219 @@ namespace p2sr::demos::stamp {
 		bool                                    m_full{ };
 	};
 
-	// the messages the client writes.
+	// PLUGIN_DATA's head: the id, the name and the format version. the data goes after it.
+	MessageWriter plugin_data( const char* name, std::uint8_t version ) noexcept;
+
+	// a message of the client's: its head and its type.
+	MessageWriter message( message_t type ) noexcept;
+
+	// -- the client's messages --
+
+	// one or two texts after the type.
+	MessageWriter text_message( message_t type, const char* value ) noexcept;
+	MessageWriter pair_message( message_t type, const char* first, const char* second ) noexcept;
+
 	MessageWriter variable( const char* name, const char* value ) noexcept;
+	MessageWriter setting( const char* name, const char* value ) noexcept;
+	MessageWriter picture( const char* setting, const char* file, const blake3_digest_t& digest ) noexcept;
+	MessageWriter client( std::uint32_t binaries_crc, const char* build, const char* version ) noexcept;
 	MessageWriter timestamp( std::int64_t unix_time ) noexcept;
 	MessageWriter file_checksum( std::uint32_t crc, const char* path ) noexcept;
-	MessageWriter pause( std::uint32_t ticks, bool timed ) noexcept;
+	MessageWriter hash_missing( const char* file, const char* reason ) noexcept;
 
-	// a run's result: each segment a split of its own with one segment, as
-	// SAR writes a run without subsplits, and no category rules.
+	// a pause: how long it lasted, and the ticks the fullgame timer added for it by its own count; timed when
+	// it added any.
+	MessageWriter pause( std::uint32_t ticks, std::uint32_t counted ) noexcept;
+
+	// a key's press or release in Run mode: its engine name ("SPACE") and the Action commands its bind ran,
+	// "; " between them.
+	MessageWriter input( bool pressed, const char* key, const char* actions ) noexcept;
+
+	// how many of the client's messages were dropped while a level change held them, and between which maps
+	// (empty: not known).
+	MessageWriter dropped( std::uint32_t count, const char* from, const char* to ) noexcept;
+
+	// a fullgame run's save start: the start's id ("vault", "container_ride"), the time it gives the run in
+	// ticks, the save's file name and its BLAKE3 (zeros when it couldn't be read).
+	MessageWriter run_save( const char* start, std::int32_t ticks, const char* file,
+	                        const blake3_digest_t& digest ) noexcept;
+
+	// which fullgame run the demo is of, and its category ("fullgame:sp").
+	MessageWriter run_id( const run_id_t& id, const char* category ) noexcept;
+
+	// a Settings row's value by place: each one holding at a file's start, and each start and end of one as
+	// the client changes the row by itself.
+	struct place_t {
+		std::string m_setting;
+		std::string m_value;
+		std::string m_place;    // as the settings file writes it ("cm", "@sp_a1_intro3"); empty: the row's own value
+		std::string m_trigger;  // what made it: the map that loaded, the level ending
+	};
+
+	MessageWriter place( const place_t& place ) noexcept;
+
+	// a mounted modpack. on disk: the name with its terminator, 32 bytes.
+	struct modpack_t {
+		std::string m_name;
+
+		// the BLAKE3 hash of its manifest (modpacks/modpack_approval.h, manifest_hash), the value the approved
+		// list is checked by.
+		blake3_digest_t m_manifest{ };
+
+		bool operator==( const modpack_t& other ) const noexcept {
+			return m_name == other.m_name && m_manifest == other.m_manifest;
+		}
+	};
+
+	// the mounted modpacks as messages: message_modpacks (a count of 0 for none), then as many
+	// message_modpacks_more as they need.
+	std::vector< MessageWriter > modpacks( const std::vector< modpack_t >& packs );
+
+	// a loaded content mod. on disk: the id with its terminator, u8 approved, 32 bytes.
+	struct content_mod_t {
+		std::string     m_id;
+		bool            m_approved{ };
+		blake3_digest_t m_hash{ };  // of all its files (mods/content_files.h); zeros when they couldn't be read
+
+		bool operator==( const content_mod_t& other ) const noexcept {
+			return m_id == other.m_id && m_approved == other.m_approved && m_hash == other.m_hash;
+		}
+	};
+
+	// a content mod's HUD element on the screen: its id, and where its anchor point is, as fractions of the screen
+	// ("top_left at 0.4200 0.0300").
+	struct content_element_t {
+		std::string m_id;
+		std::string m_place;
+
+		bool operator==( const content_element_t& other ) const noexcept {
+			return m_id == other.m_id && m_place == other.m_place;
+		}
+	};
+
+	// each list as messages, as the modpacks'.
+	std::vector< MessageWriter > content_mods( const std::vector< content_mod_t >& mods );
+	std::vector< MessageWriter > content_hud( const std::vector< content_element_t >& elements );
+
+	// a run's result: each segment a split of its own with one segment, as SAR writes a run without subsplits,
+	// and no category rules.
 	struct segment_t {
 		const char*  m_name;
 		std::int32_t m_ticks;
 	};
+
 	MessageWriter speedrun( bool finished, const segment_t* segments, std::size_t count ) noexcept;
 
-	// a timer entry's value: "<event> <yyyy-mm-dd hh:mm:ss.mmm UTC>" and the
-	// fields after it, space separated.
-	void timer_text( char* out, std::size_t size, const char* event, std::int64_t unix_milliseconds, const char* fields ) noexcept;
+	// the loaded-plugin record as messages: message_record, then as many message_record_more as its entries need.
+	std::vector< MessageWriter > record( const std::vector< plugin_entry_t >& entries );
 
-	// the checksum frame for a file whose bytes so far have demo_crc.
-	std::array< std::uint8_t, checksum_frame_size > checksum_frame( std::uint32_t demo_crc, std::uint32_t client_crc ) noexcept;
+	// a timer entry's value: "<event> <yyyy-mm-dd hh:mm:ss.mmm UTC>" and the fields after it, space separated.
+	void timer_text( char* out, std::size_t size, const char* event, std::int64_t unix_milliseconds,
+	                 const char* fields ) noexcept;
 
-	// what goes after a finished demo's bytes: the stamp fields, the
-	// signature with key and the checksum.
-	std::vector< std::uint8_t > seal( const std::uint8_t* bytes, std::size_t size, const seal_fields_t& fields, const signature::signing_key_t& key, std::uint32_t client_crc );
+	// -- the signature --
 
-	// appends that to a finished demo, signed with this build's key; not
-	// on the game thread (it reads the whole file). false when it can't be
-	// read or written.
-	bool seal_file( const std::string& path, std::uint32_t client_crc, const seal_fields_t& fields );
+	// the most entries a signature block can list (its count is a byte).
+	inline constexpr std::size_t max_summary{ 255 };
 
-	// ---- reading -----------------------------------------------------------------
+	// the PLUGIN_SIGNATURE frame that goes after a finished demo's bytes: the summary (at most max_summary
+	// entries), the client's binaries' CRC-32 and the signature, with key, over the demo and the block up to
+	// the signature.
+	std::vector< std::uint8_t > seal( const std::uint8_t* bytes, std::size_t size,
+	                                  const std::vector< plugin_entry_t >& summary, const signature::signing_key_t& key,
+	                                  std::uint32_t client_crc );
 
-	enum class checksum_t {
-		missing,  // no checksum at the end
-		valid,    // it matches the file before it
-		invalid,  // the file was changed after it was written
-	};
+	// appends that to a demo file the engine closed, signed with this build's key; not on the game thread (it
+	// reads the whole file). false when it can't be read or written, doesn't end with the stop, or is sealed
+	// already.
+	bool seal_file( const std::string& path, const std::vector< plugin_entry_t >& summary, std::uint32_t client_crc );
+
+	// -- reading: the verifier's steps (docs/verification.md) --
 
 	enum class signed_t {
-		missing,      // no signature: recorded before #980, or not by the client
+		missing,      // no signature block: not recorded by a client that follows the format
 		development,  // signed with the development key: never counts as signed
 		release,      // signed with the release key
-		invalid,      // the demo or its fields changed after it was sealed
+		invalid,      // the demo changed after it was sealed, or its block is malformed
 	};
 
-	// one message as the reader shows it: a variable's name and value, a
-	// file's path and CRC, and so on, at the demo's tick.
+	// one of the client's messages as the reader shows it: a variable's name and value, a file's path and CRC,
+	// and so on, at the demo's tick.
 	struct entry_t {
 		std::int32_t m_tick;
 		message_t    m_type;
 		std::string  m_name;
 		std::string  m_value;
-		bool         m_change;  // after the recording's start: a change, not the snapshot
+		bool         m_change;  // after the file's first message: a change, not the snapshot
 	};
 
+	// a loaded-plugin record, from the tick it was written.
+	struct record_t {
+		std::int32_t                  m_tick;
+		std::vector< plugin_entry_t > m_entries;
+	};
+
+	// another plugin's PLUGIN_DATA, its bytes after the head.
+	struct plugin_message_t {
+		std::int32_t                m_tick;
+		std::string                 m_name;
+		std::uint8_t                m_version;
+		std::vector< std::uint8_t > m_data;
+	};
+
+	// all a demo says, and how it says it.
 	struct report_t {
-		bool                   m_demo{ };  // a Portal 2 demo that could be read to its end
-		checksum_t             m_checksum{ checksum_t::missing };
-		std::uint32_t          m_stored_crc{ };     // the checksum's demo CRC
-		std::uint32_t          m_computed_crc{ };   // the file's before it
-		std::uint32_t          m_client_crc{ };     // the checksum's second value
-		bool                   m_sar_signature{ };  // SAR's signed checksum is there (not checked here)
-		signed_t               m_signed{ signed_t::missing };
-		std::vector< entry_t > m_sealed;  // the stamp fields the signature covers (when it does)
-		std::vector< entry_t > m_entries;
-		std::size_t            m_unknown{ };  // custom data that isn't any message above
+		bool m_demo{ };  // a Portal 2 demo whose frames read to their end
+
+		// the signature block's.
+		signed_t                      m_signed{ signed_t::missing };
+		std::uint32_t                 m_client_crc{ };
+		std::vector< plugin_entry_t > m_summary;
+
+		// the messages before the stop.
+		std::vector< record_t >         m_records;
+		std::vector< entry_t >          m_entries;
+		std::vector< plugin_message_t > m_plugin_data;
+
+		// what's wrong.
+		std::vector< std::string > m_problems;   // every way the demo breaks the format; empty for a valid one
+		std::size_t                m_legacy{ };  // SAR's legacy messages (0x01-0x14, 0xFE, 0xFF)
 	};
 
-	// every message in a demo's bytes, whether its checksum holds and
-	// whose signature it carries, checked against keys (the build's
-	// trusted keys without them).
+	// every message in a demo's bytes and whether it follows the format, with the signature checked against
+	// keys (the build's trusted keys without them).
 	bool read( const std::uint8_t* bytes, std::size_t size, report_t& report, const signature::trusted_keys_t& keys );
 	bool read( const std::uint8_t* bytes, std::size_t size, report_t& report );
 	bool read_file( const std::string& path, report_t& report );
 
-	// the last value of a variable entry, or null.
-	const entry_t* find( const report_t& report, const char* name ) noexcept;
+	// a demo with a signature that holds and no problem.
+	bool valid( const report_t& report ) noexcept;
+
+	// -- what a report says --
+
+	// the last of the client's messages of a type (and name, for variables and features), or null.
+	const entry_t* find( const report_t& report, message_t type, const char* name = nullptr ) noexcept;
+
+	// a library the signature's summary lists without its hash, and why, from the client's message about it
+	// ("no reason recorded" without one).
+	struct missing_hash_t {
+		plugin_entry_t m_entry;
+		std::string    m_reason;
+	};
+
+	// every one of them, in the summary's order: none means every library the demo saw was verified by its hash.
+	std::vector< missing_hash_t > missing_hashes( const report_t& report );
+
+	// the presses and releases that ran more than one Action command, which the scripting rules don't allow:
+	// one line each, "tick <n>: press SPACE ran 2 Action commands: +jump; +use".
+	std::vector< std::string > input_flags( const report_t& report );
+
+	// -- a run's demo times --
+
+	// the timer splits at every demo of a fullgame run, so a segment is that demo's time under the rules: a save
+	// start's time and the fixed cutscenes included, coop's paused ticks left out.
+
+	// each segment's ticks, in order, of the last finished run a demo carries: SAR's legacy 0x0a (its timer
+	// writes it into a run's last demo) or the client's message_speedrun. false when the demo has none.
+	bool run_segments( const std::uint8_t* bytes, std::size_t size, std::vector< std::int32_t >& ticks );
 }

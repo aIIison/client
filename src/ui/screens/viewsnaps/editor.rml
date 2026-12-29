@@ -1,0 +1,300 @@
+<rml>
+<head>
+	<title>Viewsnap routes</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="route.rml"/>
+	<link type="text/template" href="../share/share_panel.rml"/>
+	<link type="text/rcss" href="../../theme/tool_editor.rcss"/>
+	<link type="text/rcss" href="../share/share_panel.rcss"/>
+	<!--
+		The viewsnap route editor's panel (docs/viewsnaps-plan.md, V7), bound
+		to the 'viewsnap_editor' data model from
+		features/viewsnaps/viewsnaps_panel, laid out as the trigger editor's
+		(screens/triggers/editor.rml) over the running game. It edits the map
+		loaded now's set only: origin says whether it is the player's own
+		(user_set: Reset to community, which asks reset_question before the
+		press that does it, confirm_reset) or the community's, which an edit
+		makes the player's own. Record snap from
+		this view (Run mode and Practice) keeps the view as a start
+		(recording), then adds the step to the open route. The routes scroll
+		in one column; each is the viewsnaps-route template (route.rml). New
+		route makes one; Share opens the shared Share panel (share_panel.rml)
+		beside the panel: export the set, or import one for this map,
+		shown in the list (previewing) until it is kept. Which route a map
+		arms is chosen on Settings, not here. The panel moves to the screen's
+		other side (panel_left) and folds to its title bar (collapsed),
+		sliding and fading.
+	-->
+	<style>
+		body {
+			background-color: transparent;
+		}
+
+		.track {
+			bottom: 24dp;
+			width: 480dp;
+			margin-left: -504dp;
+		}
+
+		.track.left {
+			left: 0%;
+			margin-left: 24dp;
+		}
+
+		/* the panel's buttons stay at its foot, with or without the list. */
+		.panel-foot {
+			margin-top: auto;
+		}
+
+		/* the first route on a map: the panel's whole content until there is one. */
+		.first-route {
+			gap: 12dp;
+		}
+
+		/* where the set comes from, or what its reset asks, and Reset to community: high enough for two lines of text. */
+		.origin-line {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 8dp;
+			min-height: 36dp;
+		}
+
+		.origin-line .caption {
+			flex: 1 1 auto;
+		}
+
+		/* the Share panel sits over the world beside the editor panel (506dp
+		   with its margin), on its side. */
+		.share-track {
+			width: auto;
+			right: 506dp;
+			transition: left right 0.2s quadratic-out;
+		}
+
+		.share-track.left {
+			left: 506dp;
+			right: 0dp;
+		}
+
+		/* a snap Record snap just added: marked until the next edit. */
+		.snap.fresh {
+			background-color: #FFFFFF1A;
+		}
+
+		/* the routes take what the rest of the panel leaves, and scroll. */
+		.routes {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 0dp;
+			min-height: 80dp;
+			overflow-y: auto;
+			padding-right: 10dp;
+		}
+
+		/* no gap: the routes of the other group are empty items in the list. */
+		.routes .eyebrow {
+			padding: 12dp 0dp 6dp 0dp;
+		}
+
+		.route {
+			display: flex;
+			flex-direction: row;
+			flex: 0 0 auto;
+			align-items: center;
+			gap: 10dp;
+			margin-bottom: 2dp;
+			padding: 8dp 8dp 8dp 12dp;
+			transition: background-color 0.12s quadratic-out;
+		}
+
+		.route:hover {
+			background-color: #FFFFFF0A;
+		}
+
+		.route.open {
+			background-color: #F2F4F5;
+		}
+
+		.route.open .route-name,
+		.route.open .caption {
+			color: #0F1316;
+		}
+
+		.route.open .button.small.icon-button.ghost img {
+			image-color: #0F1316;
+		}
+
+		/* the buttons keep their width: the text gets the rest, and a long name ends in an ellipsis. */
+		.route-text {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 0dp;
+			min-width: 0dp;
+			gap: 2dp;
+		}
+
+		.route-name {
+			font-size: 20dp;
+			color: #F2F4F5;
+			overflow: hidden;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+		}
+
+		.route-tools {
+			display: flex;
+			flex-direction: row;
+			flex: 0 0 auto;
+			align-items: center;
+			gap: 6dp;
+		}
+
+		/* the open route's name and snaps, under its row. */
+		.route-editor {
+			display: flex;
+			flex-direction: column;
+			flex: 0 0 auto;
+			gap: 8dp;
+			padding: 8dp 0dp 14dp 12dp;
+		}
+
+		.snap {
+			display: flex;
+			flex-direction: column;
+			gap: 6dp;
+			padding: 10dp 0dp 10dp 8dp;
+			transition: background-color 0.2s quadratic-out;
+		}
+
+		/* the kind and lock choices keep their own width, as in the trigger editor, side by side. */
+		.snap-choices {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6dp 10dp;
+		}
+
+		.snap-head {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 8dp;
+		}
+
+		.snap-head .text-strong {
+			flex: 1 1 auto;
+		}
+
+		.snap-fields {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6dp 14dp;
+		}
+
+		.snap-field {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 6dp;
+			font-size: 18dp;
+			color: #AEB6BC;
+		}
+
+		.snap-field .text-field {
+			width: 80dp;
+		}
+
+		/* the hint takes what the angles leave on their line. */
+		.snap-field.hint {
+			flex: 1 1 220dp;
+		}
+
+		.snap-field.hint .text-field {
+			flex: 1 1 auto;
+		}
+
+		.name-line .text-field {
+			flex: 1 1 auto;
+		}
+
+		/* small screens: the small text stays readable. */
+		@media (max-height: 860px) {
+			.snap-field {
+				font-size: 20dp;
+			}
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="viewsnap_editor" data-event-keydown="key(ev.key_identifier)">
+	<div class="track" data-class-left="panel_left">
+		<div class="panel tool-panel reveal" data-class-hidden="collapsed">
+			<div class="panel-head">
+				<span class="title-s text-strong">Viewsnap routes</span>
+				<div class="head-tools">
+					<div class="button compact" data-event-click="side()"><span class="swap" data-class-hidden="panel_left">Move left</span><span class="swap" data-class-hidden="!panel_left">Move right</span></div>
+					<div class="button compact" data-event-click="collapse()">Collapse</div>
+				</div>
+			</div>
+			<div class="origin-line swap" data-class-hidden="!in_map || (routes.size == 0 &amp;&amp; !user_set)">
+				<span class="caption text-3 swap" data-class-hidden="confirm_reset">{{ origin }}</span>
+				<span class="caption text swap" data-class-hidden="!confirm_reset">{{ reset_question }}</span>
+				<div class="route-tools swap" data-class-hidden="!user_set || confirm_reset">
+					<div class="button small" data-event-click="reset()">{{ reset_label }}</div>
+				</div>
+				<div class="route-tools swap" data-class-hidden="!user_set || !confirm_reset">
+					<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+					<div class="button small primary" data-event-click="reset()">{{ reset_label }}</div>
+				</div>
+			</div>
+
+			<!-- a map with no route: one line, New route and Record snap, nothing else. -->
+			<div class="panel-block first-route swap" data-class-hidden="!in_map || routes.size != 0">
+				<span class="body-s text">{{ recording ? record_note : map }}</span>
+				<div class="controls">
+					<div class="button small" data-event-click="add()">New route</div>
+					<div class="button small primary" data-class-disabled="!may_record" data-event-click="record()">Record snap from this view</div>
+					<span class="badge accent reveal" data-class-hidden="!recording">Start kept</span>
+				</div>
+			</div>
+
+			<div class="panel-block swap" data-class-hidden="!in_map || routes.size == 0 || previewing">
+				<div class="controls">
+					<div class="button small primary" data-class-disabled="!may_record" data-event-click="record()">Record snap from this view</div>
+					<span class="badge accent reveal" data-class-hidden="!recording">Start kept</span>
+				</div>
+				<span class="caption text-3">{{ record_note }}</span>
+			</div>
+
+			<div class="routes swap" data-class-hidden="in_map &amp;&amp; routes.size == 0">
+				<div class="empty-state swap" data-class-hidden="in_map">{{ map }}</div>
+				<div data-for="route : routes"><template src="viewsnaps-route"/></div>
+			</div>
+
+			<span class="message">{{ note }}</span>
+			<div class="controls panel-foot">
+				<div class="button small swap" data-class-hidden="!in_map || routes.size == 0 || previewing" data-event-click="add()">New route</div>
+				<div class="button small swap" data-class-hidden="!in_map" data-class-selected="share_mode != 0" data-event-click="share('toggle')">Share</div>
+				<div class="button small" data-event-click="close()">Hide</div>
+				<span class="hint"><span class="kbd">Esc</span>Back</span>
+			</div>
+		</div>
+
+		<div class="panel-bar tool-panel reveal" data-class-hidden="!collapsed">
+			<div class="panel-head">
+				<span class="title-s text-strong">Viewsnap routes</span>
+				<span class="badge accent swap" data-class-hidden="!recording">Start kept</span>
+				<div class="head-tools">
+					<div class="button compact" data-event-click="side()"><span class="swap" data-class-hidden="panel_left">Move left</span><span class="swap" data-class-hidden="!panel_left">Move right</span></div>
+					<div class="button compact" data-event-click="collapse()">Expand</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="share-track" data-class-left="panel_left"><template src="p2sr-share-panel"/></div>
+</body>
+</rml>

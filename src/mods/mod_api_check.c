@@ -1,7 +1,6 @@
-// compiles the public mod API as strict C (C99 with GCC and Clang, the C
-// standard MSVC offers otherwise), with every warning an error, so the
-// header can't pick up C++-only or compiler-specific constructs. The
-// matching C++17 checks are in tests/test_mods.cpp.
+// compiles the public mod API as strict C (C99 with GCC and Clang, the C standard MSVC offers otherwise), with every
+// warning an error, so the header can't pick up C++-only or compiler-specific constructs. The matching C++17 checks
+// are in tests/test_mods.cpp.
 
 #include "../../sdk/p2sr_mod.h"
 

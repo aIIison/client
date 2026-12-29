@@ -5,9 +5,9 @@ The trigger view's map triggers, #429. Format: [README](README.md).
 The view draws the map entities an entity rule is tied to, from their collision boxes, and
 follows the rule's input back through the entities' outputs. Nothing is hooked: the engine
 bridge walks the server's edicts at level start ([engine_events.md](engine_events.md#edicts-and-getbaseentity-slot-5)
-for the edicts and `GetBaseEntity`, and for `entity_class_name`, `entity_target_name` and
-`entity_abs_origin`) and reads each entity through the fields below
-(`src/engine/engine_bridge.cpp: map_entities`, `src/engine/map_entities.cpp`).
+for the edicts and `GetBaseEntity`) and reads each entity's names, origin, angles and collision
+box, which its data map names ([entity_fields.md](entity_fields.md)), and its outputs as below
+(`src/engine/bridge/bridge_entities.cpp: map_entities`, `src/engine/world/map_entities.cpp`).
 
 ## Binaries
 
@@ -23,13 +23,14 @@ The data maps' static parts (each field's type, name, offset and embedded map) a
 file; their field lists are filled in at load, so the entries were found through their name
 strings.
 
-### `base_entity_get_data_desc_map_slot` (11)
+### `CBaseEntity::GetDataDescMap` (11)
 
+- **Declared in:** `src/source_sdk/server/entities.h`.
 - **Module:** `server.dll` (Windows), `server.so` (Linux)
 - **Function:** `CBaseEntity::GetDataDescMap`, the virtual that returns the entity class's
   data map (`datamap_t`). CBaseEntity's own is `0x100dcb60`: it is a single
   `mov eax, 0x10724780` then `ret`, the address of CBaseEntity's data map.
-- **Used by:** `EngineBridge::map_entities` (`call_virtual` on each entity), #429.
+- **Used by:** `EngineBridge::map_entities`, #429.
 - **Signature (Windows):** n/a, a vtable slot: 11 (`+0x2c`) of CBaseEntity's vftable at
   `0x105ba804`.
 - **Signature (Linux):** slot 12 (#442).
@@ -65,7 +66,7 @@ strings.
   `fieldType` `+0`, `fieldName` `+4`, `fieldOffset` `+8`, `pSaveRestoreOps` `+0x14`, `td`
   (an embedded field's data map) `+0x1c`. The public Source SDK 2013 `datamap.h` has the same
   order; the sizes are this build's.
-- **Used by:** `src/engine/map_entities.cpp`, through `engine/interfaces/datamap.h`, #429.
+- **Used by:** `src/engine/world/map_entities.cpp`, through `source_sdk/server/datamap.h`, #429.
 - **Signature (Windows):** n/a (struct layout).
 - **Signature (Linux):** n/a: the compiler lays the struct out as the game's does (#442).
   The order is the same, but `inputfunc_t` (a member function pointer at `+0x18`) is 8 bytes
@@ -94,7 +95,7 @@ strings.
   `CBaseEntityOutput::FireOutput` (`0x10115b10`) walks the action list at `+0x14` of the output;
   each `CEventAction` has the target name (`string_t`, a `const char*` here) at `+0`, the input
   name at `+4` and the next action at `+0x18`.
-- **Used by:** `output_operations` and `read_map_entity` in `src/engine/map_entities.cpp`.
+- **Used by:** `output_operations` and `read_map_entity` in `src/engine/world/map_entities.cpp`.
 - **Signature (Windows):** n/a (layout).
 - **Signature (Linux):** the same layout (#442).
   - `m_OnUser1`'s entry `0x11a7820` (name `0xd5c7a7`, external name `OnUser1`) has offset
@@ -102,7 +103,7 @@ strings.
   - `FireOutput` is `0x77dd90`, the one user of the developer message. It walks the list from
     `[this+0x14]` and steps by `[action+0x18]`, and prints the action's target `[action+0]`
     and input `[action+4]`. It also reads the caller's class name at `+0x68` and its name at
-    `+0xd8`, the Linux `entity_class_name` and `entity_target_name`.
+    `+0xd8`, `m_iClassname` and `m_iName`.
 - **Matches:** n/a.
 - **How found:** the developer message `"(%0.2f) output: (%s,%s) -> (%s,%s,%.1f)(%s)\n"` is used
   only by `FireOutput`; its arguments are the action's target and input (`[action+0]`,
@@ -116,53 +117,28 @@ strings.
 - **Risks:** a field that shares the ops but isn't an output (none in this build). Each list is
   capped at 64 actions.
 
-### `entity_collision_mins` (`0xe8 + 0x8`), `entity_collision_maxs` (`0xe8 + 0x14`)
+### `m_Collision.m_vecMins`, `m_Collision.m_vecMaxs`, `m_angAbsRotation`
 
-- **Module:** `server.dll`
-- **Function:** `CBaseEntity::m_Collision` (`CCollisionProperty`, embedded at `0xe8`) and its
-  `m_vecMins` / `m_vecMaxs`, the box in the entity's own axes.
+- **Module:** `server.dll` (Windows), `server.so` (Linux).
+- **Function:** the box in the entity's own axes (`CCollisionProperty`, embedded in
+  `CBaseEntity`), and the entity's angles. Only the yaw is used, for a trigger brush turned about
+  the vertical axis.
 - **Used by:** `read_map_entity`.
-- **Signature (Windows):** n/a (offsets).
-- **Signature (Linux):** `0xf0 + 0x8` and `0xf0 + 0x14` (#442). `m_Collision`'s entry gives
-  `0xf0`. `CCollisionProperty`'s map (`0x1188a00`) has `m_vecMins` at `0x8` (entry `0x1188740`)
-  and `m_vecMaxs` at `0x14` (entry `0x1188780`), each type 3 (`FIELD_VECTOR`).
-- **Matches:** n/a.
-- **How found:** the `m_Collision` data-map entry gives `0xe8`; the `CCollisionProperty` send
-  table built at `0x1011a62e` registers `"m_vecMins"` at `0x8` and `"m_vecMaxs"` at `0x14`.
-- **Evidence:** `ev_f79844b161f4`, `ev_acef0b8d5c89`.
+- **Signature (Windows / Linux):** n/a, found by name ([entity_fields.md](entity_fields.md)).
+- **Evidence:** `ev_f79844b161f4`, `ev_acef0b8d5c89` (the box), `ev_cc19e99b4ae7` (the angles).
 - **Confidence:** `observed`.
 - **Status:** `verified in game` (Windows): the boxes read on `sp_a1_intro3` have sensible sizes
   (a 450 x 18 x 322 door trigger) and sit at the doors and rooms they belong to in the capture.
-- **Risks:** an update moving the property. A box flat on any axis or over 32768 units is
-  dropped, so a wrong offset draws nothing rather than nonsense, in most cases.
-
-### `entity_abs_angles` (`0x1d8`)
-
-- **Module:** `server.dll`
-- **Function:** `CBaseEntity::m_angAbsRotation`, right after `m_vecAbsOrigin` (`0x1cc`). Only
-  the yaw (`+4`) is used: a trigger brush turned about the vertical axis.
-- **Used by:** `read_map_entity` (the box's centre and yaw).
-- **Signature (Windows):** n/a (offset).
-- **Signature (Linux):** `0x1e0` (#442): `m_angAbsRotation`'s data-map entry `0x11a6c20`
-  (name `0xd5c4b0`) has type 3 and offset `0x1e0`. That is `0xc` after the Linux
-  `entity_abs_origin` (`0x1d4`), as on Windows.
-- **Matches:** n/a.
-- **How found:** `CBaseEntity::GetAbsAngles`' inlined uses read `this+0x1d8` after the same
-  dirty-flag check as the origin's `0x1cc`; the code at `0x100f0d96` copies both.
-- **Evidence:** `ev_cc19e99b4ae7`.
-- **Confidence:** `observed`.
-- **Status:** `verified` (Windows, static).
-- **Risks:** pitch and roll are ignored; a tilted trigger is drawn upright.
+- **Risks:** a box flat on any axis or over 32768 units is dropped. Pitch and roll are ignored, so
+  a tilted trigger is drawn upright.
 
 ## Chapter setups (#402)
 
 A single player chapter run starts with srconfigs' setups (betsrighter for chapters 2 to 9, the
 crouch fly for chapter 9; SAR's `sar_give_betsrighter` and `sar_give_fly` were read for what
 they change, nothing copied). `EngineBridge::give_chapter_setup` writes them on the server's
-local player (`player_entity( 0 )`), finding both fields by name in its data map
-(`field_offset` in `src/engine/map_entities.cpp`, through `GetDataDescMap` and
-`typedescription_t` above). No offset is compiled in, and a field of another type isn't
-written.
+local player (`player_entity( 0 )`). Both fields are found by name
+([entity_fields.md](entity_fields.md)), and a field of another type isn't written.
 
 ### `m_takedamage` (`FIELD_CHARACTER`) and `m_flGravity` (`FIELD_FLOAT`)
 
@@ -173,8 +149,10 @@ written.
   - `m_flGravity` scales the entity's gravity: the smallest normal float (`FLT_MIN`) is the
     crouch fly's state.
 - **Used by:** `EngineBridge::give_chapter_setup` (#402), through the fullgame timer when the
-  player spawns on the chapter's first map. That is a tick after the level starts: the spawn
-  sets `m_takedamage` afresh, so a write at the level start is undone (seen in game).
+  player spawns on the chapter's first map in a run, never in challenge mode or a demo (#1941).
+  That is a tick after the level starts: the spawn sets `m_takedamage` afresh, so a write at the level start is undone (seen in game).
+  `EngineBridge::set_player_damage` writes `m_takedamage` for either robot: the recorded partner's is
+  0 while its run plays (#1552), checked every server tick.
 - **Signature (Windows):** n/a (found by name).
   - `CBaseEntity`'s data map is built by code at load (`0x100ef130`).
   - `m_takedamage`'s entry is at `0x10725444`: name `0x105bb608`, offset `0x22a`, type from `ecx`.
@@ -189,9 +167,46 @@ written.
 - **Confidence:** `observed`.
 - **Status:** `verified in game` on Windows (`tests/game/chapter_betsrighter.ps1`): with
   betsrighter, a hit of 1000 leaves the player alive; without it, the same hit kills and the
-  level reloads.
+  level reloads. In challenge mode it kills with the setup picked too.
+- **In a demo:** neither field is in the send tables a demo holds, and the client's stamps don't name the setups. Only
+  their effect shows: health that a hit doesn't lower, or a player who doesn't come down after a jump.
 - **Risks:** an update that renames a field or changes its type: then nothing is written, and
   the console says the setups couldn't be given.
+
+## Placing a player (#1120)
+
+`EngineBridge::place_player` puts a player at a position with a velocity, for the recorded
+partner's placement every tick (#1108). `CBaseEntity::Teleport` (`teleport`) also resets the
+entity's interpolation, so the player stands still on screen for about two ticks after each one;
+these two functions only set the fields, as VScript's `SetAbsOrigin` and `SetVelocity` do. Angles
+still go through `teleport` with no position, which is what VScript's `SetAngles` does
+(`ScriptSetAngles`: Teleport( null, &angles, null ), Windows `0x100dd680`).
+
+### `CBaseEntity::SetAbsOrigin( const Vector& )` and `CBaseEntity::SetAbsVelocity( const Vector& )`
+
+- **Module:** `server.dll` (Windows, sha256 `deb9fc30…`), `server.so` (Linux, sha256 `cf5326a7…`).
+- **Function:** SetAbsOrigin compares, marks the transform dirty, stores the absolute origin,
+  updates the coordinate frame and, relative to any parent, the networked local origin (with the
+  network state changes), then the touch links. SetAbsVelocity stores the absolute velocity and,
+  relative to any parent, the networked local velocity.
+- **Used by:** `EngineBridge::place_player` (#1120).
+- **Signature (Windows):** SetAbsOrigin `0x100ec610`:
+  `55 8B EC 83 EC 3C 56 57 8B F1 E8 ? ? ? ? 8B`; SetAbsVelocity `0x100e9ca0`:
+  `55 8B EC 83 EC 18 56 57 8B 7D ? F3`. Both `__thiscall`.
+- **Signature (Linux):** SetAbsOrigin `0x74d530`:
+  `55 57 56 53 83 EC 78 8B 9C 24 ? ? ? ? 8B B4 24 ? ? ? ? 53 E8 ? ? ? ? F3`;
+  SetAbsVelocity `0x74afb0`: `57 56 53 83 EC 30 8B 5C 24 ? 8B 74 24 ? F3`. Both cdecl
+  with `this` first.
+- **How found:** `CBaseEntity`'s VScript description registers `SetAbsOrigin` (binding
+  `SetAbsOrigin`) and `SetVelocity` (binding `SetAbsVelocity`) with their function pointers. On
+  Windows they are named in the p2decompiled Ghidra output; on Linux the strings `SetAbsOrigin`
+  (`0xd5bb29`) and `SetAbsVelocity` (`0xd5bbd9`) lead into the description's setup function
+  (`0x752e30`), whose entries store the pointers above. Decompiled on both, the two have the same
+  shape (fields `+0x1cc`/`+0x1d4` and `+0x16c`/`+0x174` on Windows, 8 bytes later on Linux). The
+  signatures are unique (IDA's signature maker on each binary).
+- **Confidence:** `observed` (static). In game: checked by #1108's partner runs.
+- **Risks:** a build where either isn't found: `place_player` refuses, `p2sr_status` says so and
+  there is no partner.
 
 ## Crouch fly (#653)
 
@@ -211,7 +226,7 @@ reads two fields of both server players once per server tick and reports the ste
   - So a crouch fly is a beam counted once too often: the player left every beam, but the count
     isn't 0, and their gravity stays off.
 - **Used by:** `EngineBridge::sample_crouch_fly`. `m_PortalLocal` (`FIELD_EMBEDDED`, 10) and, in its
-  own data map, `m_hTractorBeam` (13) are found by name (`embedded_field_offset`).
+  own data map, `m_hTractorBeam` (13) are found by name (`field_offset`, `m_PortalLocal.m_hTractorBeam`).
 - **Signature (Windows):** n/a (found by name).
   - `m_PortalLocal` is at `0x13c4` (its entry is filled in at `0x10362a71`, its own map is
     `0x10796b1c`), the handle `0x188` into it: `0x154c`, and the count at `0x1550`.

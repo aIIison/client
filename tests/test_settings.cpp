@@ -1,43 +1,34 @@
 #include "config.h"
-#include "demos/demo_stamps.h"
+#include "hud/crosshair.h"
 #include "feature_table.h"
-#include "screen_input.h"
+#include "game_options/cvar_rows.h"
+#include "game_options/remembered_cvar.h"
+#include "latency_rows.h"
 #include "settings/feature_settings.h"
+#include "settings/menu_sounds.h"
 #include "settings/row_conditions.h"
-#include "settings/row_menu.h"
-#include "settings/setting_binds.h"
-#include "settings/value_bind.h"
+#include "settings/row_places.h"
+#include "settings/row_steps.h"
+#include "settings/session_rows.h"
 #include "settings/settings_model.h"
-#include "settings/settings_screen.h"
+#include "settings/settings_layout.h"
+#include "settings_test_support.h"
 #include "test_support.h"
 #include "tests.h"
-#include "text.h"
 
 #include <algorithm>
-#include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <vector>
 
-// a Settings row's menu (#609): where a row acts ("only inâ€¦"), its binds, and
+// a Settings row's menu: its values by place, its binds, and
 // that Run mode and the run stamp stay what the client really runs.
 namespace p2sr::tests {
 	namespace {
 		using namespace settings;
-
-		bool text_is( const char* text, const char* expected ) {
-			if( std::strcmp( text, expected ) == 0 )
-				return true;
-
-			std::printf( "\n  got '%s', expected '%s'\n", text, expected );
-			return false;
-		}
-
-		// where the player is, in a level.
-		condition_t in_level( bool coop, bool blue, bool orange, bool challenge_mode, bool practice ) {
-			return possible_conditions( { true, coop, blue, orange, challenge_mode, practice } );
-		}
 
 		// every condition kind, in every place it can hold or not.
 		bool test_condition_kinds( ) {
@@ -50,30 +41,43 @@ namespace p2sr::tests {
 			const condition_t menu_p   = possible_conditions( { false, false, false, false, false, true } );
 
 			// single player has no colour; Practice mode is practice wherever it is played.
-			const bool places = single == ( only_in::single_player | only_in::fullgame ) && host_cm == ( only_in::coop | only_in::blue | only_in::challenge_mode ) &&
-			                    guest == ( only_in::coop | only_in::orange | only_in::fullgame ) && split == ( only_in::coop | only_in::blue | only_in::orange | only_in::fullgame ) &&
-			                    practice == ( only_in::single_player | only_in::practice ) &&
-			                    menu == ( only_in::players | only_in::colours | only_in::challenge_mode | only_in::fullgame ) &&
-			                    menu_p == ( only_in::players | only_in::colours | only_in::practice );
+			const bool places =
+			    single == ( only_in::single_player | only_in::fullgame ) &&
+			    host_cm == ( only_in::coop | only_in::blue | only_in::challenge_mode ) &&
+			    guest == ( only_in::coop | only_in::orange | only_in::fullgame ) &&
+			    split == ( only_in::coop | only_in::blue | only_in::orange | only_in::fullgame ) &&
+			    practice == ( only_in::single_player | only_in::practice ) &&
+			    menu == ( only_in::players | only_in::colours | only_in::challenge_mode | only_in::fullgame ) &&
+			    menu_p == ( only_in::players | only_in::colours | only_in::practice );
 
 			// each kind alone.
-			const bool kinds = condition_holds( only_in::single_player, single ) && !condition_holds( only_in::single_player, host_cm ) &&
-			                   condition_holds( only_in::coop, guest ) && !condition_holds( only_in::coop, single ) &&
-			                   condition_holds( only_in::blue, host_cm ) && !condition_holds( only_in::blue, guest ) && !condition_holds( only_in::blue, single ) &&
-			                   condition_holds( only_in::orange, guest ) && !condition_holds( only_in::orange, host_cm ) &&
-			                   condition_holds( only_in::blue, split ) && condition_holds( only_in::orange, split ) &&
-			                   condition_holds( only_in::challenge_mode, host_cm ) && !condition_holds( only_in::challenge_mode, guest ) && !condition_holds( only_in::challenge_mode, practice ) &&
-			                   condition_holds( only_in::fullgame, single ) && !condition_holds( only_in::fullgame, host_cm ) &&
-			                   condition_holds( only_in::practice, practice ) && !condition_holds( only_in::practice, single );
+			const bool kinds =
+			    condition_holds( only_in::single_player, single ) &&
+			    !condition_holds( only_in::single_player, host_cm ) && condition_holds( only_in::coop, guest ) &&
+			    !condition_holds( only_in::coop, single ) && condition_holds( only_in::blue, host_cm ) &&
+			    !condition_holds( only_in::blue, guest ) && !condition_holds( only_in::blue, single ) &&
+			    condition_holds( only_in::orange, guest ) && !condition_holds( only_in::orange, host_cm ) &&
+			    condition_holds( only_in::blue, split ) && condition_holds( only_in::orange, split ) &&
+			    condition_holds( only_in::challenge_mode, host_cm ) &&
+			    !condition_holds( only_in::challenge_mode, guest ) &&
+			    !condition_holds( only_in::challenge_mode, practice ) && condition_holds( only_in::fullgame, single ) &&
+			    !condition_holds( only_in::fullgame, host_cm ) && condition_holds( only_in::practice, practice ) &&
+			    !condition_holds( only_in::practice, single );
 
 			// alternatives inside a group, every group that has one, and anywhere.
-			const bool groups = condition_holds( only_in::challenge_mode | only_in::practice, practice ) && condition_holds( only_in::coop | only_in::orange, guest ) &&
-			                    !condition_holds( only_in::coop | only_in::orange, host_cm ) && !condition_holds( only_in::coop | only_in::fullgame, host_cm ) &&
-			                    condition_holds( only_in::anywhere, single ) && condition_holds( only_in::anywhere, practice );
+			const bool groups = condition_holds( only_in::challenge_mode | only_in::practice, practice ) &&
+			                    condition_holds( only_in::coop | only_in::orange, guest ) &&
+			                    !condition_holds( only_in::coop | only_in::orange, host_cm ) &&
+			                    !condition_holds( only_in::coop | only_in::fullgame, host_cm ) &&
+			                    condition_holds( only_in::anywhere, single ) &&
+			                    condition_holds( only_in::anywhere, practice );
 
 			// at the menu only the mode is known.
-			const bool at_menu = condition_holds( only_in::coop | only_in::orange, menu ) && condition_holds( only_in::single_player, menu ) &&
-			                     condition_holds( only_in::challenge_mode, menu ) && !condition_holds( only_in::practice, menu ) && condition_holds( only_in::practice, menu_p ) &&
+			const bool at_menu = condition_holds( only_in::coop | only_in::orange, menu ) &&
+			                     condition_holds( only_in::single_player, menu ) &&
+			                     condition_holds( only_in::challenge_mode, menu ) &&
+			                     !condition_holds( only_in::practice, menu ) &&
+			                     condition_holds( only_in::practice, menu_p ) &&
 			                     !condition_holds( only_in::fullgame, menu_p );
 
 			return places && kinds && groups && at_menu;
@@ -83,134 +87,422 @@ namespace p2sr::tests {
 		bool test_condition_text( ) {
 			char tag[ 96 ];
 			condition_tag( only_in::coop | only_in::orange, tag, sizeof( tag ) );
-			bool ok = text_is( tag, "Coop \xC2\xB7 Orange" );
+			if( !text_is( tag, "Coop \xC2\xB7 Orange" ) )
+				return false;
+
 			condition_tag( only_in::challenge_mode | only_in::practice, tag, sizeof( tag ) );
-			ok = ok && text_is( tag, "Challenge mode or practice" );
+			if( !text_is( tag, "Challenge mode or practice" ) )
+				return false;
+
 			condition_tag( only_in::anywhere, tag, sizeof( tag ) );
-			ok = ok && text_is( tag, "" );
+			if( !text_is( tag, "" ) )
+				return false;
 
 			// every combination comes back from its words.
 			for( condition_t condition = 0; condition <= only_in::every; ++condition )
-				ok = ok && parse_condition( condition_words( condition ).c_str( ) ) == condition;
-			ok = ok && condition_words( only_in::coop | only_in::challenge_mode ) == "coop+cm" && parse_condition( "coop+nowhere+orange" ) == ( only_in::coop | only_in::orange ) &&
-			     parse_condition( "anywhere" ) == only_in::anywhere && parse_condition( nullptr ) == only_in::anywhere;
+				if( parse_condition( condition_words( condition ).c_str( ) ) != condition )
+					return false;
+
+			// the words for combined conditions.
+			if( !( condition_words( only_in::coop | only_in::challenge_mode ) == "coop+cm" &&
+			       parse_condition( "coop+nowhere+orange" ) == ( only_in::coop | only_in::orange ) &&
+			       parse_condition( "anywhere" ) == only_in::anywhere && parse_condition( nullptr ) == only_in::anywhere ) )
+				return false;
 
 			// a row's entry is replaced, added and taken out; a longer name
 			// that starts the same is another row.
 			std::string list = with_condition( "", "feature_hud", only_in::coop );
-			ok               = ok && list == "feature_hud=coop";
-			list             = with_condition( list.c_str( ), "feature_hud_x", only_in::practice );
-			list             = with_condition( list.c_str( ), "feature_hud", only_in::blue | only_in::single_player );
-			ok               = ok && list == "feature_hud_x=practice;feature_hud=single_player+blue" && find_condition( list.c_str( ), "feature_hud" ) == ( only_in::single_player | only_in::blue ) &&
-			     find_condition( list.c_str( ), "feature_hud_x" ) == only_in::practice && find_condition( list.c_str( ), "feature_pb_ghost" ) == only_in::anywhere;
+			if( list != "feature_hud=coop" )
+				return false;
+
+			list = with_condition( list.c_str( ), "feature_hud_x", only_in::practice );
+			list = with_condition( list.c_str( ), "feature_hud", only_in::blue | only_in::single_player );
+			if( !( list == "feature_hud_x=practice;feature_hud=single_player+blue" &&
+			       find_condition( list.c_str( ), "feature_hud" ) == ( only_in::single_player | only_in::blue ) &&
+			       find_condition( list.c_str( ), "feature_hud_x" ) == only_in::practice &&
+			       find_condition( list.c_str( ), "feature_pb_ghost" ) == only_in::anywhere ) )
+				return false;
+
 			list = with_condition( list.c_str( ), "feature_hud_x", only_in::anywhere );
-			return ok && list == "feature_hud=single_player+blue";
+
+			return list == "feature_hud=single_player+blue";
 		}
 
-		// a hold beats the condition; off where it doesn't hold, a number row
-		// at its default; Run mode applies after all of it.
+		// a hold beats an exception, an exception the row's own value; Run
+		// mode applies after all of it.
 		bool test_effective_values( ) {
-			const condition_t single = in_level( false, false, false, false, false );
-			const condition_t coop   = in_level( true, true, false, true, false );
-			const bool        toggle = effective_value( feature_t::pb_ghost, 1, only_in::coop, single, hold_t::none ) == 0 &&
-			                    effective_value( feature_t::pb_ghost, 1, only_in::coop, coop, hold_t::none ) == 1 &&
-			                    effective_value( feature_t::pb_ghost, 0, only_in::coop, coop, hold_t::none ) == 0;
-			const bool number = effective_value( feature_t::partner_view_fps, 500, only_in::fullgame, coop, hold_t::none ) == feature_info( feature_t::partner_view_fps ).m_default &&
-			                    effective_value( feature_t::partner_view_fps, 500, only_in::challenge_mode, coop, hold_t::none ) == 500;
-			const bool held = effective_value( feature_t::pb_ghost, 0, only_in::coop, single, hold_t::on ) == 1 && effective_value( feature_t::pb_ghost, 1, only_in::anywhere, coop, hold_t::off ) == 0;
+			const exception_t coop{ { only_in::coop, {} }, 1.0 };
+			const exception_t fast{ { only_in::challenge_mode, {} }, 250.0 };
+			const bool        toggle = effective_value( feature_t::pb_ghost, 0, nullptr, hold_t::none ) == 0 &&
+			                    effective_value( feature_t::pb_ghost, 0, &coop, hold_t::none ) == 1;
+			const bool number = effective_value( feature_t::partner_view_fps, 500, &fast, hold_t::none ) == 250 &&
+			                    effective_value( feature_t::partner_view_fps, 500, nullptr, hold_t::none ) == 500;
+			const bool held = effective_value( feature_t::pb_ghost, 0, nullptr, hold_t::on ) == 1 &&
+			                  effective_value( feature_t::pb_ghost, 1, &coop, hold_t::off ) == 0;
 
 			// held on, a practice-only row is still off in Run mode.
-			const int  noclip = effective_value( feature_t::noclip, 0, only_in::anywhere, single, hold_t::on );
-			const bool run    = noclip == 1 && !feature_active( feature_t::noclip, noclip, true, run_mode_t::run ) && feature_active( feature_t::noclip, noclip, true, run_mode_t::practice );
+			const int  noclip = effective_value( feature_t::noclip, 0, nullptr, hold_t::on );
+			const bool run    = noclip == 1 && !feature_active( feature_t::noclip, noclip, true, run_mode_t::run ) &&
+			                 feature_active( feature_t::noclip, noclip, true, run_mode_t::practice );
+
 			return toggle && number && held && run;
 		}
 
-		// the client FeatureSettings feeds: each row's value, and its state as
-		// the run stamp records it (client_engine.cpp's stamp state).
-		struct fake_client_t {
-			std::array< int, feature_count > m_values{ };
-			run_mode_t                       m_mode{ run_mode_t::run };
-			int                              m_applied{ };
+		// the places the resolution checks share.
+		struct sample_places_t {
+			const place_t m_cm{ only_in::challenge_mode, {} };
+			const place_t m_intro{ only_in::anywhere, { "sp_a1_intro3", "SP_A1_INTRO4" } };
+			const place_t m_both{ only_in::practice, { "sp_a1_intro3" } };
 
-			FeatureSettings::sources_t sources( ) {
-				FeatureSettings::sources_t sources{ };
-				sources.m_context = this;
-				sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
-                    auto& client                                           = *static_cast< fake_client_t* >( context );
-                    client.m_values[ static_cast< std::size_t >( which ) ] = value;
-                    ++client.m_applied;
-				};
-				sources.m_available = []( void*, feature_t ) {
-					return true;
-				};
-				sources.m_mode = []( void* context ) {
-					return static_cast< fake_client_t* >( context )->m_mode;
-				};
-				return sources;
-			}
-
-			int value( feature_t which ) const {
-				return m_values[ static_cast< std::size_t >( which ) ];
-			}
-
-			// "<value> <active|off> <run status>", as the stamp writes the row.
-			std::string stamp( feature_t which ) const {
-				const demos::stamp_feature_t row{ value( which ), true, feature_active( which, value( which ), true, m_mode ) };
-				char                         text[ 64 ];
-				demos::feature_text( text, sizeof( text ), which, row );
-				return text;
-			}
+			// exceptions that overlap on sp_a1_intro3.
+			const std::vector< exception_t > m_list{ { { only_in::single_player, {} }, 1.0 },
+			                                         { { only_in::fullgame, {} }, 2.0 },
+			                                         { m_intro, 3.0 },
+			                                         { { only_in::anywhere, { "sp_a1_intro3" } }, 4.0 } };
 		};
+
+		// where each place holds, the menu included.
+		bool places_hold( const sample_places_t& samples ) {
+			const here_t single{ in_level( false, false, false, false, false ), "sp_a1_intro3" };
+			const here_t coop_cm{ in_level( true, true, false, true, false ), "mp_coop_doors" };
+			const here_t menu{ possible_conditions( { false, false, false, false, false, false } ), "" };
+
+			const auto& [ cm, intro, both, list ] = samples;
+
+			// places over modes and maps.
+			if( !( !place_holds( cm, single ) && place_holds( cm, coop_cm ) && place_holds( intro, single ) &&
+			       !place_holds( intro, coop_cm ) && !place_holds( both, single ) &&
+			       place_holds( intro, { single.m_possible, "Sp_A1_Intro4" } ) && !place_holds( place_t{ }, single ) ) )
+				return false;
+
+			// at the menu the player is in no place yet.
+			if( !( !place_holds( intro, menu ) && !place_holds( cm, menu ) && !holding( { { cm, 1.0 } }, menu ) ) )
+				return false;
+
+			return true;
+		}
+
+		// which exception wins where several hold.
+		bool places_overlap( const sample_places_t& samples ) {
+			bool         passed = true;
+			const here_t single{ in_level( false, false, false, false, false ), "sp_a1_intro3" };
+			const here_t coop_cm{ in_level( true, true, false, true, false ), "mp_coop_doors" };
+			const auto& [ cm, intro, both, list ] = samples;
+
+			// a place with maps beats one without, whatever the order; then the first wins.
+			const exception_t* here = holding( list, single );
+
+			passed = here && here->m_value == 3.0 && holding( list, { single.m_possible, "sp_a2_bts6" } )->m_value == 1.0 &&
+			         !holding( list, coop_cm );
+
+			return passed;
+		}
+
+		// the one text the config keeps them all in.
+		bool places_text_kept( const sample_places_t& samples ) {
+			const auto& [ cm, intro, both, list ] = samples;
+
+			// the text: written, read back the same; junk and empty places are dropped, 8 at most.
+			std::vector< row_places_t > rows = with_places( { }, "feature_hud", list );
+
+			rows = with_places( rows, "console_height", one_place( only_in::coop | only_in::orange, 60.0 ) );
+
+			const std::string text = places_text( rows );
+			if( !text_is( text.c_str( ), "feature_hud=single_player:1|fullgame:2|@sp_a1_intro3,SP_A1_INTRO4:3|@sp_a1_intro3:4;console_height=coop+orange:60" ) )
+				return false;
+
+			const std::vector< row_places_t > read = parse_places( text.c_str( ) );
+
+			if( !( read.size( ) == 2 && places_text( read ) == text && find_places( read, "console_height" ) &&
+			       !find_places( read, "feature_pb_ghost" ) ) )
+				return false;
+
+			if( !( parse_places( "x=:1|cm:|bad;=cm:1;y=@:2" ).empty( ) &&
+			       with_places( rows, "feature_hud", { } ).size( ) == 1 ) )
+				return false;
+
+			std::string many = "z=";
+
+			// more exceptions than the limit are cut off.
+			for( int index = 0; index < 10; ++index )
+				many += std::string{ index ? "|" : "" } + "cm:" + std::to_string( index );
+
+			if( parse_places( many.c_str( ) ).front( ).m_exceptions.size( ) != max_exceptions )
+				return false;
+
+			return true;
+		}
+
+		// one place as the file writes it, and as a row names it.
+		bool place_words( const sample_places_t& samples ) {
+			const auto& [ cm, intro, both, list ] = samples;
+
+			// a place as the settings file writes it beside the value, and back.
+			if( !( text_is( place_text( both ).c_str( ), "practice sp_a1_intro3" ) &&
+			       text_is( place_text( { only_in::coop | only_in::orange, {} } ).c_str( ), "coop orange" ) &&
+			       text_is( place_text( intro ).c_str( ), "sp_a1_intro3 SP_A1_INTRO4" ) ) )
+				return false;
+
+			const place_t parsed = parse_place( " coop  mp_coop_doors orange " );
+
+			if( !( parsed.m_where == ( only_in::coop | only_in::orange ) && parsed.m_maps.size( ) == 1 &&
+			       parsed.m_maps[ 0 ] == "mp_coop_doors" && parse_place( "" ).empty( ) ) )
+				return false;
+
+			// the names a row's menu and tag show.
+			if( !( text_is( place_label( cm ).c_str( ), "Challenge mode" ) &&
+			       text_is( place_label( cm, true ).c_str( ), "CM" ) &&
+			       text_is( place_label( { only_in::coop | only_in::orange, {} } ).c_str( ), "Coop \xC2\xB7 Orange" ) &&
+			       text_is( place_label( intro ).c_str( ), "2 maps" ) &&
+			       text_is( place_label( both ).c_str( ), "Practice \xC2\xB7 Portal Gun" ) &&
+			       text_is( place_label( { only_in::anywhere, { "my_map" } } ).c_str( ), "my_map" ) ) )
+				return false;
+
+			return true;
+		}
+
+		// where an exception holds, the overlap rule (maps first, then the
+		// list's order), and the text the config keeps.
+		bool test_place_resolution( ) {
+			const sample_places_t samples;
+
+			return places_hold( samples ) && places_overlap( samples ) && places_text_kept( samples ) &&
+			       place_words( samples );
+		}
 
 		bool stamp_is( const fake_client_t& client, feature_t which, const char* expected ) {
 			return text_is( client.stamp( which ).c_str( ), expected );
 		}
 
-		// a row's condition follows where the player is, says so on the row,
+		// an exception follows the player in and out, on a switch and on a number.
+		bool places_follow( fake_client_t& client, Config& config, FeatureSettings& rows ) {
+			const auto ghost = config.find( "feature_pb_ghost" );
+			const auto rate  = config.find( "feature_partner_view_fps" );
+
+			// on in coop: off in single player, on in coop, and back.
+			setting_variant_t variant{ };
+			if( !( rows.set_places( ghost, one_place( only_in::coop, 1.0 ) ) && rows.places( ghost ).size( ) == 1 &&
+			       config.variant_count( ghost ) == 1 && config.variant( ghost, 0, variant ) &&
+			       text_is( variant.m_place, "coop" ) && variant.m_value == 1.0 ) )
+				return false;
+
+			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
+			char note[ 160 ]{ };
+			if( !( client.value( feature_t::pb_ghost ) == 0 &&
+			       stamp_is( client, feature_t::pb_ghost, "0 off allowed" ) &&
+			       !rows.row_state( ghost, note, sizeof( note ) ) && note[ 0 ] == '\0' ) )
+				return false;
+
+			const int applied = client.m_applied;
+
+			if( !rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" ).empty( ) )
+				return false;
+
+			if( client.m_applied != applied )
+				return false;
+
+			// entering coop reports the ghost row as changed by the client itself.
+			const auto coop = rows.set_context( in_level( true, false, true, false, false ), "mp_coop_doors" );
+			if( !( coop.size( ) == 1 && coop[ 0 ].m_setting == ghost && coop[ 0 ].m_place &&
+			       rows.acting( ghost ) == 1.0 ) )
+				return false;
+
+			if( !( client.value( feature_t::pb_ghost ) == 1 && !config.toggle( ghost ) &&
+			       stamp_is( client, feature_t::pb_ghost, "1 active allowed" ) &&
+			       !rows.row_state( ghost, note, sizeof( note ) ) && text_is( note, "Coop here: On" ) ) )
+				return false;
+
+			// a number on one map, and back to its own value on the next.
+			if( !( rows.set_places( rate, one_place( only_in::anywhere, 250.0, { "mp_coop_doors" } ) ) &&
+			       client.value( feature_t::partner_view_fps ) == 250 ) )
+				return false;
+
+			const auto race = rows.set_context( in_level( true, false, true, false, false ), "mp_coop_race_2" );
+			if( !( race.size( ) == 1 && race[ 0 ].m_setting == rate && !race[ 0 ].m_place &&
+			       rows.acting( rate ) == 500.0 ) )
+				return false;
+
+			if( !( client.value( feature_t::partner_view_fps ) == 500 && client.value( feature_t::pb_ghost ) == 1 ) )
+				return false;
+
+			// set elsewhere (p2sr_feature): the row's own value is saved, the exception still counts.
+			if( !( rows.set( feature_t::pb_ghost, 0 ) && client.value( feature_t::pb_ghost ) == 1 &&
+			       config.saved( ghost ) == 0.0 ) )
+				return false;
+
+			// none again: the entry goes and the row is its own.
+			if( !( rows.set_places( ghost, { } ) && client.value( feature_t::pb_ghost ) == 0 &&
+			       config.variant_count( ghost ) == 0 && config.variant( rate, 0, variant ) &&
+			       text_is( variant.m_place, "mp_coop_doors" ) && variant.m_value == 250.0 ) )
+				return false;
+
+			return true;
+		}
+
+		// exception values are kept in range, and rows that can have none refuse them.
+		bool places_checked( Config& config, FeatureSettings& rows ) {
+			const auto ghost = config.find( "feature_pb_ghost" );
+			const auto rate  = config.find( "feature_partner_view_fps" );
+
+			// values are kept as the row keeps them: a switch's 0 or 1, a number in its range.
+			if( !( rows.set_places( rate, one_place( only_in::coop, 1e9 ) ) &&
+			       rows.places( rate )[ 0 ].m_value == feature_info( feature_t::partner_view_fps ).m_maximum &&
+			       rows.set_places( ghost, one_place( only_in::coop, 7.0 ) ) && rows.places( ghost )[ 0 ].m_value == 1.0 ) )
+				return false;
+
+			// a setting that isn't a row can't have one, and no row has too many.
+			if( !( !rows.set_places( invalid_setting, one_place( only_in::coop, 1.0 ) ) &&
+			       !rows.set_places( ghost, std::vector< exception_t >( max_exceptions + 1,
+			                                                            exception_t{ { only_in::coop, {} }, 1.0 } ) ) ) )
+				return false;
+
+			return true;
+		}
+
+		// a row's exceptions follow where the player is, say so on the row,
 		// and the stamp records what the client runs.
-		bool test_row_conditions( ) {
+		bool test_row_places( ) {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
-			bool            ok    = rows.install( config, client.sources( ) );
-			const auto      ghost = config.find( "feature_pb_ghost" );
-			const auto      rate  = config.find( "feature_partner_view_fps" );
-			ok                    = ok && config.set_toggle( ghost, true ) && config.set_integer( rate, 500 ) && client.value( feature_t::pb_ghost ) == 1;
+			bool            passed = rows.install( config, client.sources( ) );
+			const auto      rate   = config.find( "feature_partner_view_fps" );
+			passed                 = passed && config.set_integer( rate, 500 ) && client.value( feature_t::pb_ghost ) == 0;
 
-			// coop only: off in single player, on in coop, and back.
-			ok = ok && rows.set_condition( ghost, only_in::coop ) && rows.condition( ghost ) == only_in::coop &&
-			     std::strcmp( config.text( config.find( FeatureSettings::conditions_setting ) ), "feature_pb_ghost=coop" ) == 0;
-			rows.set_context( in_level( false, false, false, false, false ) );
-			char note[ 160 ]{ };
-			ok = ok && client.value( feature_t::pb_ghost ) == 0 && config.toggle( ghost ) && stamp_is( client, feature_t::pb_ghost, "0 off allowed" ) &&
-			     !FeatureSettings::row_state( &rows, ghost, note, sizeof( note ) ) && text_is( note, "Off here: it acts only in Coop" );
-			const int applied = client.m_applied;
-			rows.set_context( in_level( false, false, false, false, false ) );
-			ok = ok && client.m_applied == applied;
-			rows.set_context( in_level( true, false, true, false, false ) );
-			ok = ok && client.value( feature_t::pb_ghost ) == 1 && stamp_is( client, feature_t::pb_ghost, "1 active allowed" );
-
-			// a number row is at its default where it doesn't act.
-			ok        = ok && rows.set_condition( rate, only_in::challenge_mode ) && client.value( feature_t::partner_view_fps ) == feature_info( feature_t::partner_view_fps ).m_default;
-			note[ 0 ] = '\0';
-			FeatureSettings::row_state( &rows, rate, note, sizeof( note ) );
-			ok = ok && text_is( note, "At its default here: it acts only in Challenge mode" );
-			rows.set_context( in_level( true, true, false, true, false ) );
-			ok = ok && client.value( feature_t::partner_view_fps ) == 500;
-
-			// set elsewhere (p2sr_feature): the row is saved, the condition still counts.
-			rows.set_context( in_level( false, false, false, false, false ) );
-			client.m_values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] = 1;
-			ok                                                                   = ok && rows.set( feature_t::pb_ghost, 1 ) && client.value( feature_t::pb_ghost ) == 0;
-
-			// anywhere again: the entry goes and the row acts.
-			ok = ok && rows.set_condition( ghost, only_in::anywhere ) && client.value( feature_t::pb_ghost ) == 1 &&
-			     std::strcmp( config.text( config.find( FeatureSettings::conditions_setting ) ), "feature_partner_view_fps=cm" ) == 0;
-
-			// a row that can't have one: newer_dxvk and settings that aren't rows.
-			ok = ok && !rows.set_condition( config.find( "feature_newer_dxvk" ), only_in::coop ) && !rows.set_condition( invalid_setting, only_in::coop );
+			// follow the player, then refuse what can't be kept.
+			passed = passed && places_follow( client, config, rows ) && places_checked( config, rows );
 			rows.remove( );
-			return ok;
+
+			return passed;
+		}
+
+		// "Only in" kept from before: the row's value moves to an
+		// exception there, the row's own goes off (a number to its default).
+		bool test_only_in_conversion( ) {
+			TempFolder folder{ "only_in_conversion" };
+			write_file(
+			    folder.file( "config.ini" ),
+			    "version = 2\nsettings.only_in = "
+			    "\"feature_pb_ghost=coop+orange;feature_partner_view_fps=cm;feature_hud=practice;late_row=coop\"\n"
+			    "feature_pb_ghost = 1\nfeature_partner_view_fps = 500\nfeature_hud = 0\nlate_row = 1\n" );
+			fake_client_t     client;
+			Config            config;
+			FeatureSettings   rows;
+			bool              passed = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			const auto        rate   = config.find( "feature_partner_view_fps" );
+			const auto        only   = config.find( FeatureSettings::conditions_setting );
+			setting_variant_t variant{ };
+			passed = passed && config.variant( config.find( "feature_pb_ghost" ), 0, variant ) &&
+			         text_is( variant.m_place, "coop orange" ) && variant.m_value == 1.0 &&
+			         config.variant( rate, 0, variant ) && text_is( variant.m_place, "cm" ) && variant.m_value == 500.0 &&
+			         config.saved( config.find( "feature_pb_ghost" ) ) == 0.0 &&
+			         config.saved( rate ) == feature_info( feature_t::partner_view_fps ).m_default &&
+			         rows.places( config.find( "feature_hud" ) ).empty( );
+
+			// a row added later converts when it comes; then nothing is left.
+			passed          = passed && text_is( config.text( only ), "late_row=coop" );
+			const auto late = config.add( { "late_row", "client", "Interface", "Late", "Added after the features.",
+			                                setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			rows.rows_added( );
+			passed = passed && text_is( config.text( only ), "" ) && !config.saved( late ) &&
+			         rows.places( late ).size( ) == 1 && rows.places( late )[ 0 ].m_place.m_where == only_in::coop;
+			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_doors" );
+			passed = passed && client.value( feature_t::pb_ghost ) == 1 && client.value( feature_t::partner_view_fps ) == 500 &&
+			         config.toggle( late );
+			rows.remove( );
+
+			return passed;
+		}
+
+		// an older file's settings.by_place moves once into each row's
+		// values by place, written as "@" lines; the next start reads those,
+		// and the emptied old settings are in no file.
+		bool test_by_place_migration( ) {
+			TempFolder folder{ "by_place_migration" };
+			write_file( folder.file( "config.ini" ), "version = 2\nsettings.by_place = "
+			                                         "\"feature_pb_ghost=coop+orange:1|@mp_coop_doors:0;feature_"
+			                                         "partner_view_fps=cm:250;mod_row=coop:1\"\n" );
+			fake_client_t client;
+			bool          passed{ };
+			{
+				Config          config;
+				FeatureSettings rows;
+				passed           = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+				const auto ghost = config.find( "feature_pb_ghost" );
+
+				passed = passed && rows.places( ghost ).size( ) == 2 && rows.places( ghost )[ 1 ].m_place.m_maps.size( ) == 1 &&
+				         rows.places( config.find( "feature_partner_view_fps" ) ).size( ) == 1 &&
+				         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "mod_row=coop:1" );
+
+				// the mod's row converts when it comes, and nothing is left.
+				config.add( { "mod_row", "client", "Interface", "Mod row", "Added after the features.",
+				              setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+				rows.rows_added( );
+				passed = passed && rows.places( config.find( "mod_row" ) ).size( ) == 1 &&
+				         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
+				rows.remove( );
+				config.save( );
+			}
+
+			// on disk each place is an "@" line, and no old setting is left.
+			const std::string written = read_text( folder.file( "settings.ini" ) );
+
+			passed = passed && written.find( "feature_pb_ghost @ coop orange = on" ) != std::string::npos &&
+			         written.find( "feature_pb_ghost @ mp_coop_doors = off" ) != std::string::npos &&
+			         written.find( "feature_partner_view_fps @ cm = 250" ) != std::string::npos &&
+			         written.find( "settings." ) == std::string::npos;
+
+			// a second start reads the "@" lines and changes nothing.
+			Config          config;
+			FeatureSettings rows;
+			passed = passed && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) &&
+			         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" ) &&
+			         text_is( config.text( config.find( FeatureSettings::conditions_setting ) ), "" ) &&
+			         rows.places( config.find( "feature_pb_ghost" ) ).size( ) == 2 && !config.save( );
+			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_race_2" );
+			passed = passed && client.value( feature_t::partner_view_fps ) == 250;
+			rows.remove( );
+
+			return passed;
+		}
+
+		// a mod's row that isn't loaded at the migration keeps its old value
+		// by place across starts, and gets it once the mod is back.
+		bool test_by_place_waits_for_mod( ) {
+			TempFolder folder{ "by_place_waits_for_mod" };
+			write_file( folder.file( "config.ini" ),
+			            "version = 2\nsettings.by_place = \"feature_pb_ghost=coop:1;mod_row=coop:1\"\n" );
+			fake_client_t client;
+			bool          passed{ };
+			{
+				Config          config;
+				FeatureSettings rows;
+				passed = config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) && config.save( );
+				rows.remove( );
+			}
+
+			{
+				// a start without the mod: the line stays.
+				Config          config;
+				FeatureSettings rows;
+				passed = passed && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) &&
+				         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "mod_row=coop:1" ) &&
+				         !config.save( );
+				rows.remove( );
+			}
+
+			// the mod is back: its row gets the value, and nothing is left.
+			Config          config;
+			FeatureSettings rows;
+			passed         = passed && config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			const auto mod = config.add( { "mod_row", "client", "Interface", "Mod row", "Added after the features.",
+			                               setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			rows.rows_added( );
+			passed = passed && rows.places( mod ).size( ) == 1 &&
+			         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
+			rows.remove( );
+
+			return passed;
 		}
 
 		// Run mode wins over a hold, and the stamp says what really ran.
@@ -218,20 +510,23 @@ namespace p2sr::tests {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
-			bool            ok     = rows.install( config, client.sources( ) );
-			const auto      noclip = config.find( "feature_noclip" );
-			ok                     = ok && config.set_toggle( noclip, false ) && rows.hold( noclip, hold_t::on ) && client.value( feature_t::noclip ) == 1 &&
-			     stamp_is( client, feature_t::noclip, "1 off practice_only" );
+			bool            passed = rows.install( config, client.sources( ) );
+			const auto      view   = config.find( "feature_trigger_view" );
+			passed                 = passed && config.set_toggle( view, false ) && rows.hold( view, hold_t::on ) &&
+			         client.value( feature_t::trigger_view ) == 1 &&
+			         stamp_is( client, feature_t::trigger_view, "1 off practice_only" );
 			client.m_mode = run_mode_t::practice;
-			ok            = ok && stamp_is( client, feature_t::noclip, "1 active practice_only" );
+			passed        = passed && stamp_is( client, feature_t::trigger_view, "1 active practice_only" );
 
-			// a condition doesn't turn it on in Run mode either.
+			// an exception doesn't turn it on in Run mode either.
 			client.m_mode = run_mode_t::run;
-			ok            = ok && rows.hold( noclip, hold_t::none ) && config.set_toggle( noclip, true ) && rows.set_condition( noclip, only_in::practice );
-			rows.set_context( in_level( false, false, false, false, true ) );
-			ok = ok && client.value( feature_t::noclip ) == 1 && stamp_is( client, feature_t::noclip, "1 off practice_only" );
+			passed        = passed && rows.hold( view, hold_t::none ) && rows.set_places( view, one_place( only_in::practice, 1.0 ) );
+			rows.set_context( in_level( false, false, false, false, true ), "sp_a1_intro3" );
+			passed = passed && client.value( feature_t::trigger_view ) == 1 &&
+			         stamp_is( client, feature_t::trigger_view, "1 off practice_only" );
 			rows.remove( );
-			return ok;
+
+			return passed;
 		}
 
 		// hold on, hold off and their release; a level's end lets go of all.
@@ -239,746 +534,524 @@ namespace p2sr::tests {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
-			bool            ok    = rows.install( config, client.sources( ) );
-			const auto      ghost = config.find( "feature_pb_ghost" );
-			const auto      hud   = config.find( "feature_hud" );
-			ok                    = ok && !config.toggle( ghost ) && config.toggle( hud );
+			bool            passed = rows.install( config, client.sources( ) );
+			const auto      ghost  = config.find( "feature_pb_ghost" );
+			const auto      hud    = config.find( "feature_hud" );
+			passed                 = passed && !config.toggle( ghost ) && config.toggle( hud );
 
-			ok = ok && rows.hold( ghost, hold_t::on ) && client.value( feature_t::pb_ghost ) == 1 && !config.toggle( ghost ) && rows.hold( ghost, hold_t::none ) &&
-			     client.value( feature_t::pb_ghost ) == 0;
-			ok = ok && rows.hold( hud, hold_t::off ) && client.value( feature_t::hud ) == 0 && config.toggle( hud ) && rows.hold( hud, hold_t::none ) && client.value( feature_t::hud ) == 1;
+			// a held bind stands over the saved value.
+			passed = passed && rows.hold( ghost, hold_t::on ) && client.value( feature_t::pb_ghost ) == 1 &&
+			         !config.toggle( ghost ) && rows.hold( ghost, hold_t::none ) &&
+			         client.value( feature_t::pb_ghost ) == 0;
+			passed = passed && rows.hold( hud, hold_t::off ) && client.value( feature_t::hud ) == 0 && config.toggle( hud ) &&
+			         rows.hold( hud, hold_t::none ) && client.value( feature_t::hud ) == 1;
 
-			// held on where its condition doesn't hold: the hold wins.
-			ok = ok && config.set_toggle( ghost, true ) && rows.set_condition( ghost, only_in::coop );
-			rows.set_context( in_level( false, false, false, false, false ) );
-			ok = ok && client.value( feature_t::pb_ghost ) == 0 && rows.hold( ghost, hold_t::on ) && client.value( feature_t::pb_ghost ) == 1 && rows.hold( hud, hold_t::off );
+			// held on where its exception doesn't hold: the hold wins.
+			passed = passed && rows.set_places( ghost, one_place( only_in::coop, 1.0 ) );
+			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
+			passed = passed && client.value( feature_t::pb_ghost ) == 0 && rows.hold( ghost, hold_t::on ) &&
+			         client.value( feature_t::pb_ghost ) == 1 && rows.hold( hud, hold_t::off );
 			rows.release_holds( );
-			ok = ok && client.value( feature_t::pb_ghost ) == 0 && client.value( feature_t::hud ) == 1;
+			passed = passed && client.value( feature_t::pb_ghost ) == 0 && client.value( feature_t::hud ) == 1;
 
 			// a number row has no hold.
-			ok = ok && !rows.hold( config.find( "feature_partner_view_fps" ), hold_t::on ) && !rows.hold( invalid_setting, hold_t::on );
+			passed = passed && !rows.hold( config.find( "feature_partner_view_fps" ), hold_t::on ) &&
+			         !rows.hold( invalid_setting, hold_t::on );
 			rows.remove( );
-			return ok;
+
+			return passed;
 		}
 
-		// #788: the crosshair size row's - and + walk common window heights,
-		// from any value and however many steps a press asks for, and stop
-		// at the list's ends; other number rows step as before.
-		bool test_window_height_steps( ) {
+		// the game's crosshair steps by whole pixels, your own by halves; other number rows by their own policy.
+		bool test_row_steps( ) {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
-			bool            ok = rows.install( config, client.sources( ) );
+			bool            passed = rows.install( config, client.sources( ) );
 			SettingsModel   model( config );
-			const auto      size  = config.find( "feature_crosshair_scale" );
+			const auto      size  = config.find( "feature_crosshair_pixels" );
 			const auto      rate  = config.find( "feature_partner_view_fps" );
-			const auto      value = [ & ]( setting_id_t setting ) {
-                return config.saved( setting );
-			};
-			ok = ok && model.step( size, 1.0 ) && value( size ) == 480.0 && model.step( size, 1.0 ) && value( size ) == 720.0 && model.step( size, 10.0 ) &&
-			     value( size ) == 768.0 && model.step( size, -0.1 ) && value( size ) == 720.0;
-			// a value typed between two heights goes to the nearest one each way.
-			ok = ok && model.set_value( size, "1000" ) && model.step( size, 1.0 ) && value( size ) == 1080.0 && model.set_value( size, "1000" ) &&
-			     model.step( size, -1.0 ) && value( size ) == 900.0;
-			// the ends hold.
-			ok = ok && model.set_value( size, "4320" ) && ( model.step( size, 1.0 ), value( size ) == 4320.0 ) && model.set_value( size, "0" ) &&
-			     ( model.step( size, -1.0 ), value( size ) == 0.0 );
+			const auto      value = [ & ]( setting_id_t setting ) { return config.saved( setting ); };
+			passed                = passed && value( size ) == 21.0 && model.step( size, 1.0 ) && value( size ) == 22.0 &&
+			         model.step( size, -1.0 ) && model.step( size, -1.0 ) && value( size ) == 20.0;
 
-			std::size_t count{ };
-			ok = ok && row_steps( "feature_crosshair_scale", count ) && count == std::size( window_heights ) && !row_steps( "feature_partner_view_fps", count ) && count == 0;
-			// another number row: its own step, not the list.
-			const double before = value( rate );
-			ok                  = ok && model.step( rate, 1.0 ) && value( rate ) != before && value( rate ) != 480.0;
+			// your own crosshair's sizes.
+			const auto gap = config.add( { crosshair::gap_setting, "client", "Test", "Gap", "", setting_type_t::decimal,
+			                               3.0, 0.0, 64.0, nullptr } );
+			passed         = passed && model.step( gap, 1.0 ) && value( gap ) == 3.5 && model.step( gap, -1.0 ) && value( gap ) == 3.0;
+
+			// the time before a start goes down to none, by tenths below a second.
+			const auto lead  = config.add( { "instant_restart_lead", "client", "Test", "Lead", "",
+			                                 setting_type_t::decimal, 1.5, 0.0, 15.0, nullptr } );
+			const auto leads = [ & ]( double seconds ) { return std::fabs( value( lead ) - seconds ) < 1e-4; };
+
+			passed = passed && model.step( lead, -1.0 ) && leads( 1.0 ) && model.step( lead, -1.0 ) && leads( 0.9 ) &&
+			         model.set_value( lead, "0.1" ) && model.step( lead, -1.0 ) && leads( 0.0 );
+
+			// a slider's drag within one step sets nothing.
+			const auto place = []( double pixels ) { return pixels / 256.0; };
+			passed           = passed && model.slide( size, place( 24.2 ) ) && value( size ) == 24.0 &&
+			         !model.slide( size, place( 24.4 ) ) && model.set_value( size, "20" );
+
+			// a rate row walks the frame rates, its range's ends
+			// included; a row not named steps automatically, by its value's size.
+			passed = passed && row_steps( "feature_partner_view_fps" ).m_values == frame_rates &&
+			         model.set_value( rate, "120" ) && model.step( rate, 1.0 ) && value( rate ) == 144.0 &&
+			         model.set_value( rate, "0" ) && model.step( rate, 1.0 ) && value( rate ) == 30.0 &&
+			         model.step( rate, -1.0 ) && value( rate ) == 0.0 && model.set_value( rate, "500" ) &&
+			         model.step( rate, 1.0 ) && value( rate ) == 1000.0 &&
+			         row_steps( "feature_frame_queue_depth" ).m_rule == step_rule_t::automatic &&
+			         row_steps( nullptr ).m_rule == step_rule_t::automatic;
+
+			// the table names rows by their settings' own names.
+			const auto named = []( const char* row ) { return row_steps( row ).m_rule != step_rule_t::automatic; };
+			passed           = passed && named( crosshair::size_setting ) && named( crosshair::gap_setting ) &&
+			         named( crosshair::thickness_setting ) && named( game_options::CvarRows::slow_speed_setting ) &&
+			         named( MenuSounds::volume_setting ) && named( game_options::remembered_fov.m_setting ) &&
+			         named( game_options::remembered_viewmodel_fov.m_setting ) &&
+			         named( game_options::remembered_fps_max.m_setting ) &&
+			         named( game_options::remembered_fps_max.m_cvar ) && named( game_options::remembered_fov.m_cvar );
+
+			// a row not in the table, from 0 to 1000, steps by its value's size.
+			const auto loading = config.add(
+			    { "test_rate", "client", "Test", "Rate", "", setting_type_t::integer, 0.0, 0.0, 1000.0, nullptr } );
+			passed = passed && model.set_value( loading, "4" ) && model.step( loading, 1.0 ) && value( loading ) == 5.0 &&
+			         model.set_value( loading, "10" ) && model.step( loading, -1.0 ) && value( loading ) == 9.0 &&
+			         model.step( loading, 1.0 ) && model.step( loading, 1.0 ) && value( loading ) == 20.0;
 			rows.remove( );
-			return ok;
+
+			return passed;
 		}
 
-		// a toggle bind switches the row as a click does, and is refused
-		// where a click is (a practice-only row in Run mode).
-		bool test_toggle_bind( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            ok = rows.install( config, client.sources( ) );
-			SettingsModel   model( config );
-			model.set_row_state( &FeatureSettings::row_state, &rows );
-			model.set_row_menu( &FeatureSettings::row_menu, &rows );
-			const auto ghost  = config.find( "feature_pb_ghost" );
-			const auto noclip = config.find( "feature_noclip" );
-			const auto rate   = config.find( "feature_partner_view_fps" );
-			const auto plain  = config.add( { "plain_switch", "client", "Interface", "A switch", "A setting that isn't a feature row.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+		// every row Settings shows as a slider has steps chosen for it.
+		bool test_sliders_have_steps( ) {
+			std::size_t                   count{ };
+			const layout_section_t* const sections = layout_sections( count );
+			bool                          passed   = count != 0;
 
-			ok = ok && ( model.offers( ghost ) & row_offer::toggle_bind ) && model.toggle( ghost ) && client.value( feature_t::pb_ghost ) == 1 && model.toggle( ghost ) &&
-			     client.value( feature_t::pb_ghost ) == 0;
-			ok = ok && !model.toggle( noclip ) && config.toggle( noclip );
-			ok = ok && model.offers( rate ) == ( row_offer::conditions | row_offer::value_bind ) && model.offers( plain ) == ( row_offer::conditions | row_offer::toggle_bind | row_offer::hold_binds ) && model.toggle( plain ) && config.toggle( plain ) &&
-			     model.offers( config.find( "feature_newer_dxvk" ) ) == 0 && model.offers( config.find( FeatureSettings::conditions_setting ) ) == 0;
+			for( std::size_t index = 0; index < count; ++index ) {
+				for( const layout_row_t& row : sections[ index ] ) {
+					const bool slider = row.m_shown_as == shown_as_t::slider ||
+					                    row.m_shown_as == shown_as_t::advanced_slider;
+					if( !slider || row_steps( row.m_name ).m_rule != step_rule_t::automatic )
+						continue;
 
-			// the row shows its menu and where it acts.
-			ok = ok && rows.set_condition( ghost, only_in::coop | only_in::orange );
-			model.reveal( ghost );
-			bool tagged{ };
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const row_t& row = model.rows( )[ index ];
-				tagged           = tagged || ( row.m_id == static_cast< std::int32_t >( ghost ) && row.m_menu && std::strcmp( row.m_tag, "Coop \xC2\xB7 Orange" ) == 0 );
-			}
-			rows.remove( );
-			return ok && tagged;
-		}
-
-		// a row that isn't a feature's (#620): its condition and holds change
-		// what the config returns, never the saved value the screen shows.
-		bool test_plain_rows( ) {
-			TempFolder folder{ "plain_rows" };
-			write_file( folder.file( "config.ini" ), "version = 2\nsettings.only_in = \"plain_switch=coop\"\nplain_switch = 1\n" );
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            ok = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
-			SettingsModel   model( config );
-			model.set_row_state( &FeatureSettings::row_state, &rows );
-			model.set_row_menu( &FeatureSettings::row_menu, &rows );
-			rows.set_context( in_level( false, false, false, false, false ) );
-
-			// added after the context was known, as the features' settings are.
-			const auto plain = config.add( { "plain_switch", "client", "Interface", "A switch", "A setting that isn't a feature row.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			const auto rate  = config.add( { "plain_rate", "client", "Interface", "A number", "A number that isn't a feature row.", setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } );
-			const auto keep  = config.add( { "demos_keep", "client", "Demos", "Demos to keep", "How many demos are kept.", setting_type_t::integer, 100.0, 0.0, 1000.0, nullptr } );
-			ok               = ok && config.toggle( plain );
-			rows.rows_added( );
-			char note[ 160 ]{ };
-			ok = ok && !config.toggle( plain ) && config.saved( plain ) == 1.0 && !FeatureSettings::row_state( &rows, plain, note, sizeof( note ) ) &&
-			     text_is( note, "Off here: it acts only in Coop" );
-
-			// a click there changes the saved value only.
-			ok = ok && model.toggle( plain ) && config.saved( plain ) == 0.0 && model.toggle( plain ) && config.saved( plain ) == 1.0 && !config.toggle( plain );
-
-			// a number is at its default where it doesn't act, and steps from its saved value.
-			ok = ok && config.set_integer( rate, 8 ) && rows.set_condition( rate, only_in::challenge_mode ) && config.integer( rate ) == 5 && model.step( rate, 1 ) &&
-			     config.saved( rate ) == 9.0 && config.integer( rate ) == 5 && !rows.hold( rate, hold_t::on );
-
-			// a hold wins over the condition until it is let go.
-			ok = ok && rows.hold( plain, hold_t::on ) && config.toggle( plain ) && rows.hold( plain, hold_t::none ) && !config.toggle( plain );
-			rows.set_context( in_level( true, true, false, true, false ) );
-			ok = ok && config.toggle( plain ) && config.integer( rate ) == 9 && rows.hold( plain, hold_t::off ) && !config.toggle( plain );
-			rows.release_holds( );
-			ok = ok && config.toggle( plain ) && !config.overridden( plain );
-
-			// the number of demos kept never reads as another: it would delete demos.
-			ok = ok && model.offers( keep ) == 0 && !rows.set_condition( keep, only_in::coop );
-			rows.remove( );
-			return ok;
-		}
-
-		// conditions are saved with the settings and come back at the next start.
-		bool test_conditions_saved( ) {
-			TempFolder folder{ "row_conditions" };
-			{
-				fake_client_t   client;
-				Config          config;
-				FeatureSettings rows;
-				if( !config.load( folder.path( ) ) || !rows.install( config, client.sources( ) ) || !config.set_toggle( config.find( "feature_pb_ghost" ), true ) ||
-				    !rows.set_condition( config.find( "feature_pb_ghost" ), only_in::challenge_mode | only_in::practice ) || !config.save( ) )
-					return false;
-				rows.remove( );
+					std::printf( "\n  %s is a slider without steps\n", row.m_name );
+					passed = false;
+				}
 			}
 
-			// the next start: at the menu a chamber may come, so the row acts;
-			// in fullgame it doesn't.
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            ok    = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
-			const auto      ghost = config.find( "feature_pb_ghost" );
-			ok                    = ok && rows.condition( ghost ) == ( only_in::challenge_mode | only_in::practice ) && client.value( feature_t::pb_ghost ) == 1;
-			rows.set_context( in_level( false, false, false, false, false ) );
-			ok = ok && client.value( feature_t::pb_ghost ) == 0;
-			rows.remove( );
-			return ok;
+			return passed;
 		}
 
-		// the menu: its entries, the keys, a condition picked and a bind.
-		bool test_row_menu( ) {
-			struct row_source_t {
-				std::uint32_t m_offers{ row_offer::conditions | row_offer::toggle_bind | row_offer::hold_binds };
-				condition_t   m_condition{ only_in::anywhere };
-				setting_id_t  m_bound_setting{ invalid_setting };
-				std::uint32_t m_bound_kinds{ };
-				int           m_binds{ };
-			} row;
+		// the slider of the practice timescale: its values are evenly far apart, and the keys walk all of them.
+		bool test_timescale_slider( ) {
+			Config        config;
+			SettingsModel model( config );
+			const auto    timescale = config.add( { "practice_timescale", "client", "Test", "Timescale", "",
+			                                        setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
+			const auto    shows     = [ & ]( double value ) { return std::fabs( config.saved( timescale ) - value ) < 1e-4; };
 
-			RowMenu::source_t source{ };
-			source.m_offers = []( void* context, setting_id_t setting ) {
-				return setting == 7 ? static_cast< row_source_t* >( context )->m_offers : setting == 8 ? row_offer::toggle_bind
-				                                                                                       : 0u;
-			};
-			source.m_condition = []( void* context, setting_id_t ) {
-				return static_cast< row_source_t* >( context )->m_condition;
-			};
-			source.m_set_condition = []( void* context, setting_id_t, condition_t condition ) {
-				static_cast< row_source_t* >( context )->m_condition = condition;
-				return true;
-			};
-			source.m_bind = []( void* context, setting_id_t setting, bind_kind_t kind ) {
-				auto& self           = *static_cast< row_source_t* >( context );
-				self.m_bound_setting = setting;
-				self.m_bound_kinds |= 1u << static_cast< std::uint32_t >( kind );
-				++self.m_binds;
-			};
-			source.m_bound = []( void* context, setting_id_t setting, bind_kind_t kind, char* keys, std::size_t size ) {
-				const auto& self = *static_cast< row_source_t* >( context );
-				if( self.m_bound_setting != setting || !( self.m_bound_kinds & ( 1u << static_cast< std::uint32_t >( kind ) ) ) )
+			const step_policy_t steps = row_steps( "practice_timescale" );
+			const double        last  = static_cast< double >( std::size( timescales ) - 1 );
+			if( !shows( 0.5 ) )
+				return false;
+
+			// normal speed is on the slider, and its ends are the range's.
+			if( !( model.slide( timescale, 9.0 / last ) && shows( 1.0 ) && model.slide( timescale, 1.0 ) &&
+			       shows( 10.0 ) && model.slide( timescale, 0.0 ) && shows( 0.1 ) && !model.slide( timescale, 0.01 ) ) )
+				return false;
+
+			for( std::size_t index = 0; index < std::size( timescales ); ++index ) {
+				const double place = slider_place( timescales[ index ], steps, 0.1, 10.0 );
+
+				if( !( shows( timescales[ index ] ) &&
+				       std::fabs( place * last - static_cast< double >( index ) ) < 1e-6 ) )
 					return false;
 
-				copy_text( keys, size, "F5" );
-				return true;
-			};
-			source.m_unbind = []( void* context, setting_id_t setting, bind_kind_t kind ) {
-				auto& self = *static_cast< row_source_t* >( context );
-				if( self.m_bound_setting != setting || !( self.m_bound_kinds & ( 1u << static_cast< std::uint32_t >( kind ) ) ) )
-					return false;
-
-				self.m_bound_kinds &= ~( 1u << static_cast< std::uint32_t >( kind ) );
-				return true;
-			};
-			source.m_context = &row;
-
-			RowMenu menu;
-			menu.set_source( source );
-			const auto label_is = [ & ]( std::size_t index, const char* label ) {
-				return index < menu.count( ) && std::strcmp( menu.items( )[ index ].m_label, label ) == 0;
-			};
-
-			// a left press opens nothing; a right press opens: two headings,
-			// Anywhere, seven places and three binds; Anywhere ticked and first.
-			menu.press( 7, 0 );
-			bool ok = !menu.showing( );
-			menu.press( 7, 1 );
-			ok = ok && menu.showing( ) && menu.owner( ) == 7 && menu.count( ) == 13 && label_is( 0, "Only in" ) && menu.items( )[ 0 ].m_heading && label_is( 1, "Anywhere" ) &&
-			     menu.items( )[ 1 ].m_checked && menu.highlighted( ) == 1 && label_is( 3, "Coop" ) && label_is( 9, "Bind" ) && label_is( 10, "Toggle" ) &&
-			     label_is( 12, "Off while held" ) && menu.items( )[ 1 ].m_highlighted;
-
-			// Coop then Orange: both ticked, Anywhere not, the menu stays.
-			menu.pick( 3 );
-			menu.pick( 5 );
-			ok = ok && menu.showing( ) && row.m_condition == ( only_in::coop | only_in::orange ) && menu.items( )[ 3 ].m_checked && menu.items( )[ 5 ].m_checked &&
-			     !menu.items( )[ 1 ].m_checked && menu.highlighted( ) == 5;
-			menu.pick( 3 );
-			ok = ok && row.m_condition == only_in::orange;
-			menu.pick( 1 );
-			ok = ok && row.m_condition == only_in::anywhere && menu.items( )[ 1 ].m_checked;
-
-			// the keys: Up stops at the first entry, Down skips the heading,
-			// End goes to the last; a heading can't be hovered or picked.
-			menu.captured( ui_key::home, -1, 0 );
-			menu.captured( ui_key::up, -1, 0 );
-			ok = ok && menu.highlighted( ) == 1;
-			menu.hover( 8 );
-			menu.captured( ui_key::down, -1, 0 );
-			ok = ok && menu.highlighted( ) == 10;
-			menu.hover( 9 );
-			menu.pick( 9 );
-			ok = ok && menu.highlighted( ) == 10 && menu.showing( );
-			menu.captured( ui_key::end, -1, 0 );
-			ok = ok && menu.highlighted( ) == 12;
-
-			// Enter picks the bind: the menu closes and the bind's page opens.
-			menu.captured( ui_key::enter, -1, 0 );
-			ok = ok && !menu.showing( ) && row.m_binds == 1 && row.m_bound_setting == 7 &&
-			     row.m_bound_kinds == ( 1u << static_cast< std::uint32_t >( bind_kind_t::hold_off ) );
-
-			// the bound row offers to remove it in place: the key is named,
-			// the menu stays open and the entry goes once it is removed.
-			ok = ok && menu.open( 7 ) && menu.count( ) == 14 && label_is( 12, "Off while held (F5)" ) && label_is( 13, "Remove: Off while held on F5" );
-			menu.pick( 13 );
-			ok = ok && menu.showing( ) && menu.count( ) == 13 && row.m_bound_kinds == 0 && menu.highlighted( ) == 1;
-
-			// two binds: one can go, or both at once.
-			row.m_bound_setting = 7;
-			row.m_bound_kinds   = ( 1u << static_cast< std::uint32_t >( bind_kind_t::toggle ) ) | ( 1u << static_cast< std::uint32_t >( bind_kind_t::hold_on ) );
-			ok                  = ok && menu.open( 7 ) && menu.count( ) == 16 && label_is( 15, "Remove all binds" );
-			menu.pick( 15 );
-			ok = ok && menu.showing( ) && menu.count( ) == 13 && row.m_bound_kinds == 0;
-
-			// a press outside or Escape closes; the wheel does nothing.
-			ok = ok && menu.open( 7 );
-			menu.captured( 0, -1, 1 );
-			ok = ok && menu.showing( );
-			menu.captured( 0, 0, 0 );
-			ok = ok && !menu.showing( ) && menu.open( 7 );
-			menu.captured( ui_key::escape, -1, 0 );
-			ok = ok && !menu.showing( );
-
-			// a plain row has only its toggle bind; a row without offers no menu.
-			ok = ok && menu.open( 8 ) && menu.count( ) == 2 && label_is( 0, "Bind" ) && label_is( 1, "Toggle" ) && menu.highlighted( ) == 1;
-			menu.captured( ui_key::space, -1, 0 );
-			ok = ok && row.m_binds == 2 && row.m_bound_setting == 8 && row.m_bound_kinds == ( 1u << static_cast< std::uint32_t >( bind_kind_t::toggle ) ) &&
-			     !menu.open( 9 ) && !menu.showing( );
-			return ok;
-		}
-
-		// the binds' commands, and telling them from other binds.
-		bool test_bind_commands( ) {
-			bind_kind_t kind{ };
-			std::string setting;
-			const bool  made = setting_bind( bind_kind_t::toggle, "feature_hud" ) == "p2sr_setting_toggle feature_hud" &&
-			                  setting_bind( bind_kind_t::hold_on, "feature_pb_ghost" ) == "+p2sr_setting_on feature_pb_ghost" &&
-			                  setting_bind( bind_kind_t::hold_off, "ghost.opacity" ) == "+p2sr_setting_off ghost.opacity";
-			const bool parsed = parse_setting_bind( " +p2sr_setting_off  feature_hud ", kind, setting ) && kind == bind_kind_t::hold_off && setting == "feature_hud" &&
-			                    parse_setting_bind( "p2sr_setting_toggle a.b_c", kind, setting ) && kind == bind_kind_t::toggle && setting == "a.b_c" &&
-			                    !parse_setting_bind( "-p2sr_setting_on feature_hud", kind, setting ) && !parse_setting_bind( "+p2sr_setting_on", kind, setting ) &&
-			                    !parse_setting_bind( "+p2sr_setting_on a b", kind, setting ) && !parse_setting_bind( "+p2sr_setting_onx a", kind, setting ) &&
-			                    !parse_setting_bind( "+jump", kind, setting );
-			return made && parsed && std::strcmp( bind_kind_label( bind_kind_t::hold_on ), "On while held" ) == 0;
-		}
-
-		// a number's binds (#903): worded as a toggle row's, each kind's
-		// command and back, and what a press and a release give the row.
-		bool test_number_bind_kinds( ) {
-			const value_pair_t pair{ "console_height", 40.0, 60.0 };
-			bind_kind_t        kind{ };
-			std::string        setting;
-			bool               ok = std::strcmp( bind_kind_label( bind_kind_t::values ), "Toggle" ) == 0 &&
-			          std::strcmp( bind_kind_label( bind_kind_t::hold_second ), "Second value while held" ) == 0 &&
-			          std::strcmp( bind_kind_label( bind_kind_t::hold_first ), "First value while held" ) == 0 && number_bind( bind_kind_t::hold_first ) &&
-			          !number_bind( bind_kind_t::hold_on );
-			ok = ok && setting_bind( bind_kind_t::hold_second, value_pair( pair ).c_str( ) ) == "+p2sr_setting_second console_height 40 60" &&
-			     setting_bind( bind_kind_t::hold_first, value_pair( pair ).c_str( ) ) == "+p2sr_setting_first console_height 40 60" &&
-			     parse_setting_bind( "+p2sr_setting_second console_height 40 60", kind, setting ) && kind == bind_kind_t::hold_second && setting == "console_height 40 60" &&
-			     parse_setting_bind( "+p2sr_setting_first console_height 40 60", kind, setting ) && kind == bind_kind_t::hold_first &&
-			     !parse_setting_bind( "+p2sr_setting_first console_height", kind, setting ) && !parse_setting_bind( "-p2sr_setting_second console_height 40 60", kind, setting );
-
-			// a bind saved before there were holds loads as the toggle.
-			ok = ok && parse_setting_bind( "p2sr_setting_switch console_height 40 60", kind, setting ) && kind == bind_kind_t::values && setting == "console_height 40 60";
-
-			// toggle: each press goes to the other value, a release does nothing.
-			double value{ };
-			ok = ok && press_value( bind_kind_t::values, pair, 40.0, true, value ) && value == 60.0 && press_value( bind_kind_t::values, pair, 60.0, true, value ) && value == 40.0 &&
-			     !press_value( bind_kind_t::values, pair, 40.0, false, value );
-			// second while held: 60 down, 40 up, wherever the row was.
-			ok = ok && press_value( bind_kind_t::hold_second, pair, 40.0, true, value ) && value == 60.0 && press_value( bind_kind_t::hold_second, pair, 60.0, false, value ) &&
-			     value == 40.0 && press_value( bind_kind_t::hold_second, pair, 50.0, true, value ) && value == 60.0;
-			// first while held: 40 down, 60 up.
-			ok = ok && press_value( bind_kind_t::hold_first, pair, 60.0, true, value ) && value == 40.0 && press_value( bind_kind_t::hold_first, pair, 40.0, false, value ) &&
-			     value == 60.0;
-			ok = ok && !press_value( bind_kind_t::hold_on, pair, 40.0, true, value );
-
-			// as the Controls page names them.
-			return ok && values_label( bind_kind_t::values, pair ) == "40 / 60" && values_label( bind_kind_t::hold_second, pair ) == "60 while held, else 40" &&
-			       values_label( bind_kind_t::hold_first, pair ) == "40 while held, else 60";
-		}
-
-		// a Settings number row's keys (#903): a toggle and both holds, down
-		// and up, change the row as typing it does; a switch row takes none.
-		bool test_number_row_keys( ) {
-			fake_client_t   client;
-			Config          config;
-			Ui              ui;
-			FeatureSettings rows;
-			bool            ok = rows.install( config, client.sources( ) );
-			SettingsScreen  screen( config, ui );
-			screen.set_row_menu( &FeatureSettings::row_menu, &rows, { } );
-			const auto height = config.add( { "console_height", "client", "Console", "Console height", "", setting_type_t::integer, 45.0, 20.0, 90.0, nullptr } );
-			const auto press  = [ & ]( bind_kind_t kind, bool pressed, double expected ) {
-                return screen.press_value( kind, { "console_height", 40.0, 60.0 }, pressed ) && config.saved( height ) == expected;
-			};
-
-			ok = ok && press( bind_kind_t::values, true, 60.0 ) && press( bind_kind_t::values, false, 60.0 ) && press( bind_kind_t::values, true, 40.0 );
-			ok = ok && press( bind_kind_t::hold_second, true, 60.0 ) && press( bind_kind_t::hold_second, false, 40.0 );
-			ok = ok && press( bind_kind_t::hold_first, true, 40.0 ) && press( bind_kind_t::hold_first, false, 60.0 );
-			ok = ok && !screen.press_value( bind_kind_t::hold_second, { "feature_pb_ghost", 0.0, 1.0 }, true ) && !screen.press_value( bind_kind_t::values, { "no_such_row", 0.0, 1.0 }, true );
-			rows.remove( );
-			return ok;
-		}
-
-		// Key & conditions has no button (#913): a right press on a row opens
-		// its menu, a left one doesn't, and a row without one gets none.
-		bool test_row_right_click( ) {
-			fake_client_t     client;
-			Config            config;
-			Ui                ui;
-			FeatureSettings   rows;
-			bool              ok = rows.install( config, client.sources( ) );
-			SettingsScreen    screen( config, ui );
-			RowMenu::source_t source{ };
-			source.m_offers = []( void* context, setting_id_t setting ) {
-				return static_cast< FeatureSettings* >( context )->offers( setting );
-			};
-			source.m_context = &rows;
-			screen.set_row_menu( &FeatureSettings::row_menu, &rows, source );
-			const auto ghost = config.find( "feature_pb_ghost" );
-			const auto dxvk  = config.find( "feature_newer_dxvk" );
-
-			screen.press_row( ghost, 0 );
-			ok = ok && !screen.menu( ).showing( );
-			screen.press_row( dxvk, 1 );
-			ok = ok && !screen.menu( ).showing( );
-			screen.press_row( ghost, 1 );
-			ok = ok && screen.menu( ).showing( ) && screen.menu( ).owner( ) == static_cast< std::int32_t >( ghost ) && screen.menu( ).count( ) > 0;
-			rows.remove( );
-			return ok;
-		}
-
-		// a key's two values (#662): the command and back, the switch between
-		// them, and the bar that takes them.
-		bool test_value_binds( ) {
-			bind_kind_t  kind{ };
-			std::string  setting;
-			value_pair_t pair{ };
-			bool         ok = setting_bind( bind_kind_t::values, value_pair( { "cl_fov", 90.0, 110.5 } ).c_str( ) ) == "p2sr_setting_switch cl_fov 90 110.5" &&
-			          parse_setting_bind( "p2sr_setting_switch  cl_fov 90  110.5 ", kind, setting ) && kind == bind_kind_t::values && setting == "cl_fov 90 110.5" &&
-			          parse_value_pair( setting, pair ) && pair.m_name == "cl_fov" && pair.m_first == 90.0 && pair.m_second == 110.5 &&
-			          !parse_setting_bind( "p2sr_setting_switch cl_fov 90", kind, setting ) && !parse_setting_bind( "p2sr_setting_switch cl_fov 90 x", kind, setting ) &&
-			          !parse_setting_bind( "p2sr_setting_switch cl_fov 90 100 110", kind, setting );
-
-			// from one to the other and back; from anywhere else, to the further.
-			ok = ok && other_value( pair, 90.0 ) == 110.5 && other_value( pair, 110.5 ) == 90.0 && other_value( pair, 60.0 ) == 110.5;
-
-			std::string taken;
-			ValueBind   bar;
-			bar.set_capture( []( void* context, const char* command ) {
-				*static_cast< std::string* >( context ) = command;
-				return true;
-			},
-			                 &taken );
-
-			// one value isn't enough, and neither is one out of the range.
-			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true } );
-			bar.choose_key( );
-			ok = ok && bar.showing( ) && taken.empty( );
-			bar.set( 1, "200" );
-			bar.choose_key( );
-			ok = ok && bar.showing( ) && taken.empty( );
-			bar.set( 1, "110" );
-			bar.choose_key( );
-			ok = ok && !bar.showing( ) && taken == "p2sr_setting_switch cl_fov 90 110";
-
-			// what the key does: picked in the bar, or where the row's menu
-			// opened it; a kind that isn't a number's is the toggle.
-			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true } );
-			bar.pick( 1 );
-			bar.set( 1, "110" );
-			bar.choose_key( );
-			ok = ok && taken == "+p2sr_setting_second cl_fov 90 110";
-			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true }, bind_kind_t::hold_first );
-			bar.pick( 7 );
-			bar.set( 1, "110" );
-			bar.choose_key( );
-			ok = ok && taken == "+p2sr_setting_first cl_fov 90 110";
-			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true }, bind_kind_t::hold_on );
-			ok = ok && bar.kind( ) == bind_kind_t::values;
-			bar.close( );
-
-			// closed, it takes nothing.
-			taken.clear( );
-			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true } );
-			bar.close( );
-			bar.set( 1, "110" );
-			bar.choose_key( );
-			return ok && taken.empty( );
-		}
-
-		// the row a setting shows in, in the list as it is now.
-		const row_t* row_for( const SettingsModel& model, setting_id_t setting ) {
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const row_t& row = model.rows( )[ index ];
-				if( row.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) && static_cast< setting_id_t >( row.m_id ) == setting )
-					return &row;
+				model.step( timescale, 1.0 );
 			}
 
-			return nullptr;
+			// a typed value between two of them stays, with the knob between theirs.
+			const double typed = slider_place( 0.25, steps, 0.1, 10.0 ) * last;
+			return model.set_value( timescale, "0.25" ) && shows( 0.25 ) && typed > 1.4 && typed < 1.6;
 		}
 
 		// the one row with the focus ring; invalid_setting for none.
 		setting_id_t ringed( const SettingsModel& model ) {
 			setting_id_t found = invalid_setting;
+
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				if( model.rows( )[ index ].m_focused )
-					found = found == invalid_setting ? static_cast< setting_id_t >( model.rows( )[ index ].m_id ) : invalid_setting - 1;
+					found = found == invalid_setting ? static_cast< setting_id_t >( model.rows( )[ index ].m_id )
+					                                 : invalid_setting - 1;
 			}
 
 			return found;
 		}
 
-		// the keyboard (#872): Up and Down between rows, kept across
+		// the keyboard: Up and Down between rows, kept across
 		// rebuilds; the mouse hides the ring, the next key shows it first.
 		bool test_keyboard_rows( ) {
 			Config             config;
-			const setting_id_t first  = config.add( { "kb_first", "client", "Timer", "First", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			const setting_id_t second = config.add( { "kb_second", "client", "Timer", "Second", "A number.", setting_type_t::integer, 3.0, 0.0, 9.0, nullptr } );
-			const setting_id_t third  = config.add( { "kb_third", "client", "Timer", "Third", "Another toggle.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			config.add( { "kb_other", "client", "HUD", "Other", "Elsewhere.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			const setting_id_t first  = config.add( { "kb_first", "client", "Full game timer", "First", "A toggle.",
+			                                          setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			const setting_id_t second = config.add( { "kb_second", "client", "Full game timer", "Second",
+			                                          "A number.", setting_type_t::integer, 3.0, 0.0, 9.0, nullptr } );
+			const setting_id_t third =
+			    config.add( { "kb_third", "client", "Full game timer", "Third", "Another toggle.",
+			                  setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			config.add( { "kb_other", "client", "HUD", "Other", "Elsewhere.", setting_type_t::toggle, 0.0, 0.0, 0.0,
+			              nullptr } );
 			SettingsModel model( config );
 			model.rebuild( );
+			model.select_page( 1 );
 
 			// nothing focused, then the first row; the ends hold.
-			const bool start = model.focused( ) == invalid_setting && ringed( model ) == invalid_setting && model.move_focus( 1 ) && ringed( model ) == first &&
-			                   model.showing_focus( ) && !model.move_focus( -1 ) && model.focused( ) == first;
-			const bool down = model.move_focus( 1 ) && ringed( model ) == second && model.move_focus( 1 ) && ringed( model ) == third && !model.move_focus( 1 ) &&
-			                  model.focus_edge( -1 ) && ringed( model ) == first && model.focus_edge( 1 ) && ringed( model ) == third;
+			const bool start = model.focused( ) == invalid_setting && ringed( model ) == invalid_setting &&
+			                   model.move_focus( 1 ) && ringed( model ) == first && model.showing_focus( ) &&
+			                   !model.move_focus( -1 ) && model.focused( ) == first;
+			const bool down = model.move_focus( 1 ) && ringed( model ) == second && model.move_focus( 1 ) &&
+			                  ringed( model ) == third && !model.move_focus( 1 ) && model.focus_edge( -1 ) &&
+			                  ringed( model ) == first && model.focus_edge( 1 ) && ringed( model ) == third;
 
 			// an edit rebuilds the rows: the ring stays on its setting.
 			const bool kept = model.toggle( third ) && ringed( model ) == third;
 
-			// the mouse takes the row without the ring; a key shows it before it moves.
+			// the mouse takes the row without the ring, and the keys go on from it.
 			model.set_focus( second, false );
-			const bool mouse = ringed( model ) == invalid_setting && model.focused( ) == second && model.move_focus( 1 ) && ringed( model ) == second && model.move_focus( 1 ) &&
-			                   ringed( model ) == third;
+			const bool mouse = ringed( model ) == invalid_setting && model.focused( ) == second &&
+			                   model.move_focus( 1 ) && ringed( model ) == third;
 
 			// another page: the focused row isn't there, so a key starts at its first.
-			const bool other = model.select_page( 1 ) && ringed( model ) == invalid_setting && model.move_focus( 1 ) && ringed( model ) == config.find( "kb_other" );
+			const bool other = model.select_page( 0 ) && ringed( model ) == invalid_setting && model.move_focus( 1 ) &&
+			                   ringed( model ) == config.find( "kb_other" );
 
 			// a section's first row (Page Down), on a page of two sections.
-			config.add( { "kb_menu", "client", "Menu", "Menu row", "On General.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			config.add( { "kb_console", "client", "Console", "Console row", "On General too.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			config.add( { "kb_menu", "client", "Menus", "Menu row", "On General.", setting_type_t::toggle, 0.0, 0.0,
+			              0.0, nullptr } );
+			config.add( { "kb_console", "client", "Console", "Console row", "On General too.", setting_type_t::toggle,
+			              0.0, 0.0, 0.0, nullptr } );
 			model.rebuild( );
-			const bool section = model.select_page( 2 ) && model.focus_section( 1 ) && ringed( model ) == config.find( "kb_console" ) && model.move_focus( -1 ) &&
+			const bool section = model.select_page( 2 ) && model.focus_section( 1 ) &&
+			                     ringed( model ) == config.find( "kb_console" ) && model.move_focus( -1 ) &&
 			                     ringed( model ) == config.find( "kb_menu" ) && !model.focus_section( 2 );
+
 			return start && down && kept && mouse && other && section;
 		}
 
-		// the list keeps its rows across pages (#941): a shorter page blanks
+		// the list keeps its rows across pages: a shorter page blanks
 		// the rest (row_kind_t::none), a longer one lists more.
 		bool test_listed_rows( ) {
 			Config config;
-			config.add( { "pool_a", "client", "Timer", "A", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			config.add( { "pool_b", "client", "Timer", "B", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			config.add( { "pool_c", "client", "HUD", "C", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			config.add( { "pool_a", "client", "Full game timer", "A", "A toggle.", setting_type_t::toggle, 1.0,
+			              0.0, 0.0, nullptr } );
+			config.add( { "pool_b", "client", "Full game timer", "B", "A toggle.", setting_type_t::toggle, 1.0,
+			              0.0, 0.0, nullptr } );
+			config.add(
+			    { "pool_c", "client", "HUD", "C", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 			SettingsModel model( config );
 			model.rebuild( );
 
+			// on Full game every listed row is shown.
+			model.select_page( 1 );
 			const std::size_t timer = *model.row_count( );
 			const bool        first = timer > 0 && *model.listed_count( ) == timer;
 
 			// HUD has fewer rows: the list stays as long, the rest blank.
-			bool blank = model.select_page( 1 ) && *model.row_count( ) < timer && *model.listed_count( ) == timer;
+			bool blank = model.select_page( 0 ) && *model.row_count( ) < timer && *model.listed_count( ) == timer;
+
+			// the rows listed but not shown.
 			for( std::size_t index = *model.row_count( ); index < *model.listed_count( ); ++index ) {
 				const row_t& row = model.rows( )[ index ];
-				blank            = blank && row.m_kind == static_cast< std::int32_t >( row_kind_t::none ) && row.m_id == -1 && row.m_index == static_cast< std::int32_t >( index );
+
+				blank = blank && row.m_kind == static_cast< std::int32_t >( row_kind_t::none ) && row.m_id == -1 &&
+				        row.m_index == static_cast< std::int32_t >( index );
 			}
 
-			// back on Timer, every listed row is one of its own again.
-			bool back = model.select_page( 0 ) && *model.row_count( ) == timer && *model.listed_count( ) == timer;
+			// back on Full game, every listed row is one of its own again.
+			bool back = model.select_page( 1 ) && *model.row_count( ) == timer && *model.listed_count( ) == timer;
+
+			// and none of them is blank.
 			for( std::size_t index = 0; index < timer; ++index )
 				back = back && model.rows( )[ index ].m_kind != static_cast< std::int32_t >( row_kind_t::none );
+
 			return first && blank && back;
 		}
 
 		// Reset shows only on a changed row, Reset section on a heading over
 		// one, and resets every unlocked row under it.
 		bool test_reset_when_changed( ) {
-			Config              config;
-			const setting_id_t  on     = config.add( { "rc_on", "client", "Timer", "On", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			const setting_id_t  number = config.add( { "rc_number", "client", "Timer", "Number", "A number.", setting_type_t::decimal, 0.5, 0.0, 2.0, nullptr } );
-			const setting_id_t  locked = config.add( { "rc_locked", "client", "Timer", "Locked", "Locked.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			const setting_id_t  text   = config.add( { "rc_text", "client", "Timer", "Text", "Text.", setting_type_t::text, 0.0, 0.0, 0.0, "run" } );
+			Config             config;
+			const setting_id_t on = config.add(
+			    { "rc_on", "client", "Timer", "On", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			const setting_id_t number = config.add( { "rc_number", "client", "Timer", "Number", "A number.",
+			                                          setting_type_t::decimal, 0.5, 0.0, 2.0, nullptr } );
+			const setting_id_t locked = config.add( { "rc_locked", "client", "Timer", "Locked", "Locked.",
+			                                          setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			const setting_id_t text   = config.add(
+                { "rc_text", "client", "Timer", "Text", "Text.", setting_type_t::text, 0.0, 0.0, 0.0, "run" } );
 			SettingsModel       model( config );
 			static setting_id_t locked_id;
 			locked_id = locked;
-			model.set_row_state(
-			    []( void*, setting_id_t setting, char*, std::size_t ) {
-				    return setting == locked_id;
-			    },
-			    nullptr );
+			model.set_row_state( []( void*, setting_id_t setting, char*, std::size_t ) { return setting == locked_id; },
+			                     nullptr );
 			model.rebuild( );
 
-			const auto heading = [ & ] {
-				return model.rows( )[ 0 ];
-			};
-			const bool clean = !heading( ).m_changed && !row_for( model, on )->m_changed && !row_for( model, number )->m_changed && !row_for( model, text )->m_changed &&
+			// nothing is marked changed at the defaults.
+			const auto heading = [ & ] { return model.rows( )[ 0 ]; };
+			const bool clean   = !heading( ).m_changed && !row_for( model, on )->m_changed &&
+			                   !row_for( model, number )->m_changed && !row_for( model, text )->m_changed &&
 			                   !model.reset_section( 0 ) && !model.reset_section( 1 );
 
 			// an edit shows both; a locked row never does.
-			const bool edited = model.toggle( on ) && model.set_value( number, "1.25" ) && model.set_value( text, "mine" ) && config.set_toggle( locked, true );
+			const bool edited = model.toggle( on ) && model.set_value( number, "1.25" ) &&
+			                    model.set_value( text, "mine" ) && config.set_toggle( locked, true );
 			model.rebuild( );
-			const bool shown = edited && heading( ).m_changed && row_for( model, on )->m_changed && row_for( model, number )->m_changed && row_for( model, text )->m_changed &&
+			const bool shown = edited && heading( ).m_changed && row_for( model, on )->m_changed &&
+			                   row_for( model, number )->m_changed && row_for( model, text )->m_changed &&
 			                   !row_for( model, locked )->m_changed && model.changed_from_default( locked );
 
 			// the section goes back to its defaults, the locked row stays.
-			const bool reset = model.reset_section( 0 ) && config.toggle( on ) && config.decimal( number ) == 0.5f && std::strcmp( config.text( text ), "run" ) == 0 &&
-			                   config.toggle( locked ) && !heading( ).m_changed && !model.reset_section( 0 );
+			const bool reset = model.reset_section( 0 ) && config.toggle( on ) && config.decimal( number ) == 0.5f &&
+			                   std::strcmp( config.text( text ), "run" ) == 0 && config.toggle( locked ) &&
+			                   !heading( ).m_changed && !model.reset_section( 0 );
+
 			return clean && shown && reset;
 		}
 
-		// the Triggers page has the trigger sets: the client's section of
-		// trigger switches isn't a second "Triggers" (#872).
-		// the regrouping (#898) shows the same rows as before: every row the
-		// old single Client page listed (each listed setting, by owner and
-		// section) is on exactly one page now, and nothing else is. The
-		// config is the client's: every feature row, and the other client
-		// settings the features add, by name and section as they add them.
-		bool test_regroup_keeps_rows( ) {
-			fake_client_t              client;
-			FeatureSettings::sources_t sources = client.sources( );
-			sources.m_set_performance          = []( void*, bool ) {};
-			Config          config;
-			FeatureSettings rows;
-			bool            ok = rows.install( config, sources );
-
-			struct client_setting_t {
-				const char* m_name;
-				const char* m_section;
-			};
-			constexpr client_setting_t others[]{
-			    { "timer_compare", "Timer" },
-			    { "auto_restart_margin", "Challenge mode" },
-			    { "fullgame_category", "Fullgame" },
-			    { "fullgame_chapter_splits", "Fullgame" },
-			    { "fullgame_experimental", "Fullgame" },
-			    { "fullgame_start", "Fullgame" },
-			    { "fullgame_chapter_betsrighter", "Fullgame" },
-			    { "fullgame_chapter_fly", "Fullgame" },
-			    { "bookmark_slot", "Practice" },
-			    { "savestate_slot", "Practice" },
-			    { "practice_timescale", "Practice" },
-			    { "split_loop_start", "Practice" },
-			    { "split_loop_end", "Practice" },
-			    { "ehm_slot", "Practice" },
-			    { "ehm_serial", "Practice" },
-			    { "recorded_partner_robot", "Practice" },
-			    { "recorded_partner_reach", "Practice" },
-			    { "recorded_partner_cue", "Practice" },
-			    { "recorded_partner_pings", "Practice" },
-			    { "trigger_view_every_trigger", "Triggers" },
-			    { "triggers_base_updates", "Triggers" },
-			    { "crosshair_style", "Crosshair" },
-			    { "crosshair_size", "Crosshair" },
-			    { "crosshair_colour", "Crosshair" },
-			    { "quickhud_style", "Crosshair" },
-			    { "crosshair_picture", "Crosshair" },
-			    { "demos_keep", "Demos" },
-			    { "demo_commands_block", "Demos" },
-			    { "demo_commands_blocked", "Demos" },
-			    { "leaderboard_old_fallback", "Leaderboards" },
-			    { "leaderboard_demo_cache_mb", "Leaderboards" },
-			    { "menu_cycle_pictures", "Menu" },
-			    { "console_height", "Console" },
-			    { "console_developer", "Console" },
-			    { "console_notify_lines", "Console" },
-			    { "chat_line_seconds", "Chat" },
-			    { "update_check", "Updates" },
-			    // a section the layout doesn't know yet, and settings kept off the list.
-			    { "brand_new", "Something new" },
-			    { "leaderboards.steam_id", "Leaderboards" },
-			    { "audio.menu_sounds", "Audio" },
-			};
-			for( const client_setting_t& other : others )
-				ok = ok && config.add( { other.m_name, "client", other.m_section, other.m_name, "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } ) != invalid_setting;
-			ok = ok && config.add( { "zeta_enabled", "zeta", "Display", "Show zeta", "A mod setting.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } ) != invalid_setting;
-
-			// before: the rows the old page listed, every listed setting.
-			std::vector< std::string > before;
-			for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
-				if( SettingsModel::listed( *config.info( setting ) ) )
-					before.emplace_back( config.info( setting )->m_name );
-			}
-
-			// after: every page's rows, with the tree as "page/section".
-			SettingsModel model( config );
-			model.rebuild( );
-			std::vector< std::string > after;
-			std::string                tree;
-			for( std::size_t page = 0; page < model.page_count( ); ++page ) {
-				ok = ok && model.select_page( page );
-				tree += std::string( model.pages( )[ page ].m_label ) + ":";
-				for( std::size_t row = 0; row < *model.row_count( ); ++row ) {
-					const row_t& shown = model.rows( )[ row ];
-					if( shown.m_anchor >= 0 )
-						tree += std::string( " " ) + shown.m_label;
-					if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )
-						after.emplace_back( config.info( static_cast< setting_id_t >( shown.m_id ) )->m_name );
-				}
-				tree += "|";
-			}
-			std::sort( before.begin( ), before.end( ) );
-			std::sort( after.begin( ), after.end( ) );
-			const bool same = !before.empty( ) && before == after && std::adjacent_find( after.begin( ), after.end( ) ) == after.end( ) &&
-			                  std::find( after.begin( ), after.end( ), "leaderboards.steam_id" ) == after.end( );
-			const bool shape = tree == "Timer & splits: Timer Custom splits Challenge mode Fullgame|"
-			                           "Practice: Practice tools Segment loops EHM Trigger tools Recorded partner|"
-			                           "HUD & crosshair: HUD Crosshair Portal gun|"
-			                           "Demos & boards: Demos Leaderboards|"
-			                           "Performance: Performance fixes Fixes|"
-			                           "General: Menu Console Chat Updates Something new|"
-			                           "Mod settings: zeta|";
-			if( !shape )
-				std::printf( "\n  tree: %s\n", tree.c_str( ) );
-			rows.remove( );
-			return ok && same && shape;
-		}
-
-		bool test_trigger_section_label( ) {
-			Config config;
-			config.add( { "tl_triggers", "client", "Triggers", "Split triggers", "Splits.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			SettingsModel model( config );
-			model.rebuild( );
-			return *model.section_count( ) == 1 && text_is( model.sections( )[ 0 ].m_label, "Trigger tools" ) && text_is( model.rows( )[ 0 ].m_label, "Trigger tools" );
-		}
-
-		// the Performance and Fixes rows read for players (#872): no engine
+		// the Performance and Fixes rows read for players: no engine
 		// names, whole in the row, and Unavailable said once.
 		bool test_player_descriptions( ) {
 			fake_client_t              client;
 			FeatureSettings::sources_t sources = client.sources( );
 			sources.m_available                = []( void*, feature_t which ) {
-                return which != feature_t::shadow_depth_reuse;
+                return which != feature_t::shadow_depth_reuse && which != feature_t::shadow_depth_fps;
 			};
-			sources.m_reason = []( void*, feature_t ) {
-				return "optional shadow-depth reuse unavailable";
-			};
+
+			// a reason worded for developers, for the two unavailable rows.
+			sources.m_reason = []( void*, feature_t ) { return "optional shadow-depth reuse unavailable"; };
 			Config          config;
 			FeatureSettings rows;
-			bool            ok = rows.install( config, sources );
+			bool            passed = rows.install( config, sources );
 
-			const char* const internal[]{ "fps_max", "O(", "+remote_view", "mat_queue", "VGUI", "re-probe", "occluder", "projected-light", "buckets" };
+			// none of which may reach the player.
+			const char* const internal[]{ "fps_max", "O(", "+remote_view", "mat_queue", "VGUI",
+			                              "re-probe", "occluder", "projected-light", "buckets" };
+
+			// no Performance or Fixes description is cut off or names engine internals.
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				const feature_group_t group = feature_table[ index ].m_group;
-				const setting_id_t    id    = config.find( ( std::string( "feature_" ) + feature_table[ index ].m_name ).c_str( ) );
-				const setting_info_t* info  = config.info( id );
+				const setting_id_t    id =
+				    config.find( ( std::string( "feature_" ) + feature_table[ index ].m_name ).c_str( ) );
+
+				const setting_info_t* info = config.info( id );
 				if( !info || ( group != feature_group_t::performance && std::strcmp( info->m_section, "Fixes" ) != 0 ) )
 					continue;
 
-				ok = ok && std::strlen( info->m_description ) < sizeof( row_t::m_description );
+				passed = passed && std::strlen( info->m_description ) < sizeof( row_t::m_description );
+
 				for( const char* word : internal ) {
 					if( std::strstr( info->m_description, word ) ) {
 						std::printf( "\n  %s says %s\n", feature_table[ index ].m_name, word );
-						ok = false;
+						passed = false;
 					}
 				}
 			}
 
+			// the rows as Settings shows them.
 			SettingsModel model( config );
-			model.set_row_state( &FeatureSettings::row_state, &rows );
-			const setting_id_t reuse = config.find( "feature_shadow_depth_reuse" );
+			model.set_row_state( member_callback< &FeatureSettings::row_state >, &rows );
+			const setting_id_t refresh = config.find( "feature_shadow_depth_fps" );
 			model.rebuild( );
-			model.reveal( reuse );
-			const row_t* row = row_for( model, reuse );
-			return ok && row && row->m_locked && text_is( row->m_note, "Unavailable: optional shadow-depth reuse" );
+			model.reveal( refresh );
+			const row_t* row = row_for( model, refresh );
+
+			passed = passed && row && row->m_locked && text_is( row->m_note, "Unavailable: optional shadow-depth reuse" );
+
+			// a group's row works while any of its rows does: one
+			// missing member leaves it free, and the member has no row.
+			const setting_id_t group = config.find( "performance_rendering" );
+			model.reveal( group );
+			const row_t* faster = row_for( model, group );
+
+			return passed && faster && !faster->m_locked && !faster->m_note[ 0 ] &&
+			       !row_for( model, config.find( "feature_shadow_depth_reuse" ) );
+		}
+
+		bool latency_row_shown( const Config& config, const char* name ) {
+			const setting_info_t* info = config.info( config.find( name ) );
+			return info && SettingsModel::listed( *info );
+		}
+
+		// before the GPU is known both are offered, both Off. both switch live: their help names no restart.
+		bool latency_before_gpu( ) {
+			Config      config;
+			LatencyRows rows;
+			if( !( rows.add( config ) && latency_row_shown( config, LatencyRows::reflex_setting ) &&
+			       latency_row_shown( config, LatencyRows::anti_lag_setting ) &&
+			       rows.chosen( config ) == latency_path_t::client && !rows.boost( config ) ) )
+				return false;
+
+			for( const char* name : { LatencyRows::reflex_setting, LatencyRows::anti_lag_setting } ) {
+				const setting_info_t* info = config.info( config.find( name ) );
+				if( !( info && !std::strstr( info->m_description, "next start" ) ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		// NVIDIA: Reflex only, Off / On / On + Boost.
+		bool latency_on_nvidia( ) {
+			Config      config;
+			LatencyRows rows;
+			if( !rows.add( config ) )
+				return false;
+
+			rows.offer( latency_path_t::reflex );
+			SettingsModel      model( config );
+			const setting_id_t reflex = config.find( LatencyRows::reflex_setting );
+			if( !( latency_row_shown( config, LatencyRows::reflex_setting ) &&
+			       !latency_row_shown( config, LatencyRows::anti_lag_setting ) && model.choice_count( reflex ) == 3 &&
+			       model.choice_label( reflex, 2 ) == "On + Boost" && rows.chosen( config ) == latency_path_t::client ) )
+				return false;
+
+			if( !( config.set_text( reflex, "on" ) && rows.chosen( config ) == latency_path_t::reflex &&
+			       !rows.boost( config ) ) )
+				return false;
+
+			if( !( config.set_text( reflex, "boost" ) && rows.chosen( config ) == latency_path_t::reflex &&
+			       rows.boost( config ) ) )
+				return false;
+
+			if( config.set_text( config.find( LatencyRows::anti_lag_setting ), "on" ) )
+				return false;
+
+			return true;
+		}
+
+		// AMD: Anti-Lag 2 only, Off / On; a Reflex saved on another GPU reads Off.
+		bool latency_on_amd( ) {
+			Config      config;
+			LatencyRows rows;
+
+			if( !( rows.add( config ) && config.set_text( config.find( LatencyRows::reflex_setting ), "boost" ) &&
+			       config.set_text( config.find( LatencyRows::anti_lag_setting ), "on" ) ) )
+				return false;
+
+			rows.offer( latency_path_t::anti_lag );
+			SettingsModel model( config );
+			if( !( !latency_row_shown( config, LatencyRows::reflex_setting ) &&
+			       latency_row_shown( config, LatencyRows::anti_lag_setting ) &&
+			       model.choice_count( config.find( LatencyRows::anti_lag_setting ) ) == 2 &&
+			       rows.chosen( config ) == latency_path_t::anti_lag && !rows.boost( config ) ) )
+				return false;
+
+			return true;
+		}
+
+		// Intel, or a driver without either: no row, the client's pacing.
+		bool latency_without_either( ) {
+			Config      config;
+			LatencyRows rows;
+			if( !( rows.add( config ) && config.set_text( config.find( LatencyRows::reflex_setting ), "on" ) ) )
+				return false;
+
+			rows.offer( latency_path_t::client );
+			if( !( !latency_row_shown( config, LatencyRows::reflex_setting ) &&
+			       !latency_row_shown( config, LatencyRows::anti_lag_setting ) &&
+			       rows.chosen( config ) == latency_path_t::client ) )
+				return false;
+
+			return true;
+		}
+
+		// Reflex and Anti-Lag 2 sit with the Video page's frame cap and default to Off. once the GPU is
+		// known only its vendor's row is listed, and a row that isn't listed reads Off.
+		bool test_latency_rows( ) {
+			// the latency rows sit on Video.
+			return section_page( LatencyRows::section ) == video_page && latency_before_gpu( ) &&
+			       latency_on_nvidia( ) && latency_on_amd( ) && latency_without_either( );
+		}
+
+		// settings.ini follows the Settings screen: a [section] per page in its order, mods after.
+		// a remembered value has no row and goes to state.ini.
+		bool test_settings_file_order( ) {
+			TempFolder folder{ "settings_file_order" };
+			{
+				Config config;
+
+				if( !config.load( folder.path( ) ) )
+					return false;
+
+				config.set_file_order( &file_place, nullptr );
+
+				setting_info_t remembered{ "menu.last_chamber",
+				                           "client",
+				                           "Menu",
+				                           "Last chamber",
+				                           "The chamber the menu opened last.",
+				                           setting_type_t::text,
+				                           0.0,
+				                           0.0,
+				                           0.0,
+				                           "" };
+				remembered.m_store = setting_store_t::state;
+				const setting_id_t timer =
+				    config.add( { "timer_shown", "client", "Full game timer", "Timer", "Shows the timer.",
+				                  setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+				const setting_id_t cross =
+				    config.add( { "crosshair_size", "client", "Crosshair", "Size", "The crosshair's size.",
+				                  setting_type_t::integer, 4.0, 1.0, 9.0, nullptr } );
+				const setting_id_t fov =
+				    config.add( { "game_options.fov", "client", "Display", "Field of view", "The game's field of view.",
+				                  setting_type_t::integer, 90.0, 75.0, 120.0, nullptr } );
+				const setting_id_t mod =
+				    config.add( { "mod.speedometer.size", "speedometer", "HUD", "Size", "How big it is.",
+				                  setting_type_t::integer, 1.0, 1.0, 5.0, nullptr } );
+
+				const setting_id_t memory = config.add( remembered );
+				if( SettingsModel::listed( *config.info( memory ) ) ||
+				    !SettingsModel::listed( *config.info( timer ) ) || !config.set_toggle( timer, false ) ||
+				    !config.set_integer( cross, 6 ) || !config.set_integer( fov, 100 ) ||
+				    !config.set_integer( mod, 3 ) || !config.set_text( memory, "sp_a2_bts1" ) || !config.save( ) )
+					return false;
+			}
+
+			// what was written.
+			const std::string text   = read_text( folder.file( "settings.ini" ) );
+			const std::size_t video  = text.find( "\n[video]\n# --- Display ---\n" );
+			const std::size_t hud    = text.find( "\n[hud]\n# --- Crosshair ---\n" );
+			const std::size_t timers = text.find( "\n[fullgame]\n# --- Timer ---\n" );
+			const std::size_t mods   = text.find( "\n[mod.speedometer]\n# --- HUD ---\n" );
+
+			return video != std::string::npos && hud != std::string::npos && timers != std::string::npos &&
+			       mods != std::string::npos && video < hud && hud < timers && timers < mods &&
+			       text.find( "last_chamber" ) == std::string::npos &&
+			       read_text( folder.file( "state.ini" ) ).find( "[menu]\nlast_chamber = \"sp_a2_bts1\"\n" ) !=
+			           std::string::npos;
 		}
 
 		constexpr test_t tests[]{
+		    { "settings latency rows per GPU", test_latency_rows },
 		    { "settings row condition kinds", test_condition_kinds },
 		    { "settings row condition text", test_condition_text },
 		    { "settings row effective values", test_effective_values },
-		    { "settings row conditions follow the context", test_row_conditions },
+		    { "settings row places resolve", test_place_resolution },
+		    { "settings row places follow the context", test_row_places },
+		    { "settings row only in converts to places", test_only_in_conversion },
+		    { "settings by place moves into values by place once", test_by_place_migration },
+		    { "a missing mod's old value by place waits for the mod", test_by_place_waits_for_mod },
 		    { "settings row run mode precedence and stamp", test_run_mode_precedence },
 		    { "settings row hold binds", test_hold_binds },
-		    { "settings row toggle bind", test_toggle_bind },
-		    { "settings window height steps", test_window_height_steps },
-		    { "settings row plain rows", test_plain_rows },
-		    { "settings row conditions saved", test_conditions_saved },
-		    { "settings row menu", test_row_menu },
-		    { "settings row bind commands", test_bind_commands },
-		    { "settings row value binds", test_value_binds },
-		    { "settings number bind kinds", test_number_bind_kinds },
-		    { "settings number row keys", test_number_row_keys },
-		    { "settings row right click", test_row_right_click },
+		    { "settings row steps", test_row_steps },
+		    { "settings sliders have steps", test_sliders_have_steps },
+		    { "settings timescale slider", test_timescale_slider },
 		    { "settings keyboard rows", test_keyboard_rows },
+		    { "settings file order", test_settings_file_order },
 		    { "settings listed rows", test_listed_rows },
 		    { "settings reset only when changed", test_reset_when_changed },
-		    { "settings trigger section label", test_trigger_section_label },
-		    { "settings regroup keeps every row", test_regroup_keeps_rows },
-
 		    { "settings player descriptions", test_player_descriptions },
 		};
 	}

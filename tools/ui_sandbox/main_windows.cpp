@@ -1,38 +1,7 @@
-// ui_sandbox: runs the client's UI in a plain window with fake data, so
-// screens and HUD elements can be built without the game. It hosts the same
-// UiBackend and D3D9 render interface the game uses, on the system's D3D9
-// instead of DXVK.
-//
-//   ui_sandbox [document.rml] [--hud [coop | long | cm | fullgame | practice | demo | nobar | clean] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.png] [--wait seconds]
-//
-// --hidden never shows the window; --screenshot saves the back buffer, as a
-// PNG for a name ending in .png and a BMP otherwise, after half a second, or
-// --wait seconds, and exits. Without a document
-// it opens the UI test document (ui/test/test.rml next to the executable). --settings opens the
-// settings screen over a fake config (sample_settings.cpp) instead; --menu
-// the main menu over a sample store (sample_menu.cpp). With --settings,
-// --switch <page> opens a Settings page (-1 the list) two frames before
-// --screenshot, and --probe <screen> <action> (repeatable) runs the UI probe,
-// e.g. --probe settings "type 1 -0.5" types into the first number field (0 is
-// the search). --mid dropdown|toast|hover X Y|close|section NAME|keys LIST opens
-// --settings' or --options' first dropdown, adds a toast, moves the mouse to
-// X Y, closes Settings, opens one of its sections or presses keys (LIST:
-// up,down,left,right,home,end,pageup,pagedown,delete,enter,escape,space,f2,s,m) about
-// 0.05 s before --screenshot, so the picture shows the transition on its way
-// (#331). --toasts [one | long | stack] shows toasts from the start, over any
-// screen or HUD: a one-line one, a two-line one, or (the default) a stack of
-// three with the two-line one in the middle, which --mid toast pushes a
-// fourth onto.
-//
-// --record <folder> [--frames N] [--fps F] [--warmup N] [--timeline file]
-// renders N frames (600) in one run, each 1/F s (1/60) on from the last for
-// the samples and the UI's own clock alike, and saves them as
-// <folder>/00000.bmp on, after N warm-up frames (30) that aren't saved;
-// --timeline plays scripted input over them (timeline.h), with a drawn
-// cursor where it moves the pointer. --frame-times prints what each saved
-// frame cost (the screens' events, the UI's update and draw) in ms, so a
-// timeline that types shows what each key costs (#910).
+// ui_sandbox: the client's UI in a plain window with fake data, so screens and HUD elements can be built without the
+// game (ui_sandbox --help lists its flags). same UiBackend and D3D9 render interface as in game, on the system's D3D9.
 
+#include "d3d9/d3d9_methods.h"
 #include "os.h"
 #include "sandbox_common.h"
 
@@ -43,99 +12,152 @@
 
 namespace {
 
-	using direct3d_create_fn_t = IDirect3D9*(WINAPI*)( UINT version );
-
 	bool g_resized{ };
 	bool g_quit{ };
 
 	LRESULT CALLBACK window_procedure( HWND window, UINT message, WPARAM wparam, LPARAM lparam ) {
+		// a resize and a close are picked up by run's loop.
 		switch( message ) {
 		case WM_SIZE:
 			if( wparam != SIZE_MINIMIZED )
 				g_resized = true;
+
 			return 0;
 		case WM_CLOSE:
 			g_quit = true;
+
 			return 0;
 		default:
 			return DefWindowProcW( window, message, wparam, lparam );
+		}
+	}
+
+	// a plain window of the size asked for; null when it couldn't be made.
+	HWND create_window( const p2sr::sandbox::options_t& options ) {
+		WNDCLASSW window_class{ };
+		window_class.lpfnWndProc   = window_procedure;
+		window_class.hInstance     = GetModuleHandleW( nullptr );
+		window_class.hCursor       = LoadCursorW( nullptr, MAKEINTRESOURCEW( 32512 ) );
+		window_class.lpszClassName = L"p2sr_ui_sandbox";
+		RegisterClassW( &window_class );
+
+		// --hidden (every capture): a frameless tool window far off every screen
+		// that can't be activated and is never shown, so a capture never appears
+		// on the user's desktop or takes their focus, mouse or keys.
+		const DWORD style    = options.m_hidden ? WS_POPUP : WS_OVERLAPPEDWINDOW;
+		const DWORD extended = options.m_hidden ? WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE : 0;
+		const int   position = options.m_hidden ? -32000 : CW_USEDEFAULT;
+		RECT        frame{ 0, 0, options.m_width, options.m_height };
+		AdjustWindowRectEx( &frame, style, FALSE, extended );
+
+		return CreateWindowExW( extended, L"p2sr_ui_sandbox", L"P2SR UI sandbox", style, position, position,
+		                        frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr,
+		                        window_class.hInstance, nullptr );
+	}
+
+	// the system's D3D9, loaded at run time so nothing links d3d9.lib.
+	IDirect3D9* create_direct3d( ) {
+		void*      d3d9 = p2sr::os::load_library( "d3d9.dll" );
+		const auto create =
+		    reinterpret_cast< p2sr::sdk::d3d9::Direct3DCreate9_fn_t >( p2sr::os::library_symbol( d3d9, "Direct3DCreate9" ) );
+
+		return create ? create( D3D_SDK_VERSION ) : nullptr;
+	}
+
+	// presented at the screen's rate.
+	D3DPRESENT_PARAMETERS present_parameters( HWND window, const p2sr::sandbox::options_t& options ) {
+		D3DPRESENT_PARAMETERS parameters{ };
+		parameters.Windowed             = TRUE;
+		parameters.SwapEffect           = D3DSWAPEFFECT_DISCARD;
+		parameters.BackBufferFormat     = D3DFMT_X8R8G8B8;
+		parameters.BackBufferWidth      = static_cast< UINT >( options.m_width );
+		parameters.BackBufferHeight     = static_cast< UINT >( options.m_height );
+		parameters.hDeviceWindow        = window;
+		parameters.PresentationInterval = options.steps( ) ? D3DPRESENT_INTERVAL_IMMEDIATE : D3DPRESENT_INTERVAL_ONE;
+
+		return parameters;
+	}
+
+	// frames until the window closes.
+	void run( p2sr::sandbox::Sandbox& sandbox, HWND window, D3DPRESENT_PARAMETERS& parameters ) {
+		while( !g_quit ) {
+			MSG message{ };
+
+			while( PeekMessageW( &message, nullptr, 0, 0, PM_REMOVE ) ) {
+				// handle what arrived since the last frame.
+				TranslateMessage( &message );
+				DispatchMessageW( &message );
+			}
+
+			// the device follows the window's size.
+			if( g_resized ) {
+				g_resized = false;
+				RECT client{ };
+				GetClientRect( window, &client );
+				sandbox.resize( parameters, client.right, client.bottom );
+			}
+
+			// a frame that fails ends the run.
+			if( !sandbox.frame( parameters ) )
+				g_quit = true;
 		}
 	}
 }
 
 int main( int count, char** arguments ) {
 	using namespace p2sr;
+
+	// the command line; a mistake or --help ends here.
 	const sandbox::options_t options = sandbox::parse( count, arguments );
-	sandbox::Sandbox         sandbox( options );
+	if( int exit_code; sandbox::exit_for_usage( options, exit_code ) )
+		return exit_code;
 
-	WNDCLASSW window_class{ };
-	window_class.lpfnWndProc   = window_procedure;
-	window_class.hInstance     = GetModuleHandleW( nullptr );
-	window_class.hCursor       = LoadCursorW( nullptr, MAKEINTRESOURCEW( 32512 ) );
-	window_class.lpszClassName = L"p2sr_ui_sandbox";
-	RegisterClassW( &window_class );
+	sandbox::Sandbox sandbox( options );
 
-	RECT frame{ 0, 0, options.m_width, options.m_height };
-	AdjustWindowRect( &frame, WS_OVERLAPPEDWINDOW, FALSE );
-	const HWND window = CreateWindowExW( 0, L"p2sr_ui_sandbox", L"P2SR UI sandbox", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr, window_class.hInstance, nullptr );
+	const HWND window = create_window( options );
+
 	if( !window )
 		return 1;
 
-	// the system's D3D9, loaded at run time so nothing links d3d9.lib.
-	void*       d3d9     = os::load_library( "d3d9.dll" );
-	const auto  create   = reinterpret_cast< direct3d_create_fn_t >( os::library_symbol( d3d9, "Direct3DCreate9" ) );
-	IDirect3D9* direct3d = create ? create( D3D_SDK_VERSION ) : nullptr;
+	IDirect3D9* direct3d = create_direct3d( );
+
 	if( !direct3d ) {
 		std::printf( "no D3D9 on this system\n" );
 		return 1;
 	}
 
-	D3DPRESENT_PARAMETERS parameters{ };
-	parameters.Windowed             = TRUE;
-	parameters.SwapEffect           = D3DSWAPEFFECT_DISCARD;
-	parameters.BackBufferFormat     = D3DFMT_X8R8G8B8;
-	parameters.BackBufferWidth      = static_cast< UINT >( options.m_width );
-	parameters.BackBufferHeight     = static_cast< UINT >( options.m_height );
-	parameters.hDeviceWindow        = window;
-	parameters.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
-	IDirect3DDevice9* device{ };
-	const HRESULT     created = direct3d->CreateDevice( D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &parameters, &device );
+	D3DPRESENT_PARAMETERS parameters = present_parameters( window, options );
+	IDirect3DDevice9*     device{ };
+
+	const HRESULT created = direct3d->CreateDevice( D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window,
+	                                                D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE,
+	                                                &parameters, &device );
+
 	if( FAILED( created ) ) {
 		// a D3D9 device can't be made while another program (a game) holds
 		// the display in exclusive fullscreen; try again once it doesn't.
-		std::printf( created == D3DERR_DEVICELOST ? "couldn't create a D3D9 device: another program is in exclusive fullscreen\n" : "couldn't create a D3D9 device\n" );
+		std::printf( created == D3DERR_DEVICELOST
+		                 ? "couldn't create a D3D9 device: another program is in exclusive fullscreen\n"
+		                 : "couldn't create a D3D9 device\n" );
 		direct3d->Release( );
+
 		return 1;
 	}
 
+	// start the UI, then run frames until the window closes.
 	if( !sandbox.start( device, window ) )
 		return 1;
 
 	if( !options.m_hidden )
 		ShowWindow( window, SW_SHOWNORMAL );
 
-	while( !g_quit ) {
-		MSG message{ };
-		while( PeekMessageW( &message, nullptr, 0, 0, PM_REMOVE ) ) {
-			TranslateMessage( &message );
-			DispatchMessageW( &message );
-		}
+	run( sandbox, window, parameters );
 
-		if( g_resized ) {
-			g_resized = false;
-			RECT client{ };
-			GetClientRect( window, &client );
-			sandbox.resize( parameters, client.right, client.bottom );
-		}
-
-		if( !sandbox.frame( parameters ) )
-			g_quit = true;
-	}
-
+	// release everything in the opposite order.
 	sandbox.stop( );
 	device->Release( );
 	direct3d->Release( );
 	DestroyWindow( window );
 
-	return 0;
+	return sandbox.failed( ) ? 1 : 0;
 }

@@ -1,0 +1,46 @@
+#pragma once
+
+#include "game_modules.h"
+#include "method_table.h"
+#include "virtual.h"
+
+namespace p2sr::sdk {
+
+	struct CUserCmd;
+
+	// m_nPlayerCond bits: the player's taunt plays, or it points at the place of a ping. the names are ours
+	// (docs/re/demo_playback.md).
+	inline constexpr std::int64_t condition_taunting{ 1 };
+	inline constexpr std::int64_t condition_pointing{ 2 };
+
+	// m_InAirState of a player who jumped; 0 on the ground, 3 off it without a jump. the name is ours
+	// (docs/re/demo_playback.md).
+	inline constexpr std::int64_t air_jumped{ 1 };
+
+	// the engine's paint powers: which gel is on a surface, and no_gel for none. the names are ours
+	// (docs/re/engine_events.md).
+	inline constexpr std::int32_t bounce_gel{ 0 };
+	inline constexpr std::int32_t speed_gel{ 2 };
+	inline constexpr std::int32_t no_gel{ 4 };
+
+	// the class of Portal 2's players (docs/re/coop_spawn.md). what is in one is CBasePlayer's (server/entities.h).
+	class CPortal_Player {
+	public:
+		union {
+			// once a server tick, runs the commands that came in for the player.
+			Virtual< void( ), 108, 109 > PhysicsSimulate;
+
+			// runs one of them.
+			Virtual< void( CUserCmd* command, void* move_helper ), 453, 454 > PlayerRunCommand;
+		};
+
+		// its constructor stores it. GCC has the constructors of its bases in there too.
+		static inline MethodTable< CPortal_Player > table{
+		    server,
+		    "EC 51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 [? ? ? ?]",
+		    "45 08 83 EC 0C C7 00 [? ? ? ?] 05",
+		};
+	};
+	static_assert( sizeof( CPortal_Player ) == 1, "nothing may stand before a Virtual" );
+
+}

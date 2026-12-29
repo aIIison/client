@@ -1,0 +1,92 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>P2SR HUD</title>
+<!-- the HUD, flat: ?s=run|all|coop|states|edit|add, b=<a chamber's picture in src/ui/theme/chambers/ without .jpg>, p=0 for every element without its background -->
+<style>
+@font-face{font-family:F;font-weight:400;src:url(../../src/ui/theme/fonts/BarlowCondensed-Regular.ttf)}
+@font-face{font-family:F;font-weight:500;src:url(../../src/ui/theme/fonts/BarlowCondensed-Medium.ttf)}
+@font-face{font-family:F;font-weight:600;src:url(../../src/ui/theme/fonts/BarlowCondensed-SemiBold.ttf)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
+body{font:500 21px/1.2 F;letter-spacing:.25px;color:#F2F4F5;font-variant-numeric:tabular-nums;--ahead:#6DBEFF;--behind:#FFA850;--gold:#F2C94C;--two:#CDD3D7;--three:#A3ACB2;--ink:#0F1316}
+.bg{position:absolute;inset:0;background-size:cover;background-position:50% 50%}
+.at{position:absolute}.row{display:flex;align-items:center}.between{justify-content:space-between}.base{align-items:baseline}
+.two{color:var(--two)}.three{color:var(--three)}.ahead{color:var(--ahead)}.behind{color:var(--behind)}.gold{color:var(--gold)}b{font-weight:600}
+i.ic{display:inline-block;width:17px;height:17px;background:var(--i) center/contain no-repeat;flex:none}
+.p{background:rgba(13,17,20,.74);padding:12px 18px 14px}
+.bare .p{background:none;text-shadow:0 0 3px rgba(0,0,0,.9),0 1px 10px rgba(0,0,0,.75)}
+.line{display:flex;align-items:baseline;height:28px}.line>:first-child{flex:1;white-space:nowrap}.line>*{line-height:28px}
+.n{text-align:right;font-weight:600;white-space:nowrap}
+.now{background:rgba(255,255,255,.13);margin:0 -18px;padding:0 18px}
+.k{height:46px;display:grid;place-items:center;font-weight:600;font-size:20px;background:rgba(13,17,20,.74);color:var(--two)}.k.on{background:#F2F4F5;color:var(--ink)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:var(--behind)}
+.g{margin-bottom:34px}.g>small{display:block;font-size:19px;color:var(--three);margin-bottom:8px}.stack{display:flex;flex-direction:column;gap:3px}
+.sw{display:block;width:32px;height:16px;background:rgba(255,255,255,.24);position:relative;flex:none}.sw:after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;background:#F2F4F5}.sw.on{background:#1C86E0}.sw.on:after{left:18px}
+.key{display:inline-block;min-width:24px;text-align:center;font-weight:600;font-size:16px;line-height:22px;border:1px solid rgba(255,255,255,.34);padding:0 5px}
+.t{background:rgba(13,17,20,.90)}.b{display:flex;align-items:center;gap:9px;height:56px;padding:0 13px 2px;white-space:nowrap}.pick{background:#F2F4F5;color:var(--ink);font-weight:600}
+.o{display:flex;align-items:center;justify-content:space-between;height:37px}
+.on i.ic{filter:invert(1)}
+</style></head><body><script>
+const q=new URLSearchParams(location.search),S=q.get("s")||"run",bg=q.get("b")||"47106";
+if(q.get("p")=="0")document.body.className="bare";
+const ic=(n,st="")=>`<i class="ic" style="--i:url(icons/${n}.png);${st}"></i>`;
+const at=(place,body,cl="p")=>`<div class="${/left:|right:/.test(place)?"at ":""}${cl}" style="${place}">${body}</div>`;
+const time=(t,size=74)=>{const [a,b]=t.split(".");return`<b style="font-size:${size}px;line-height:.92;letter-spacing:0">${a}<span style="font-size:.62em">.${b}</span></b>`};
+const cell=(w,t,cl="")=>`<span class="n ${cl}" style="width:${w}px">${t}</span>`;
+const tone=d=>d[0]=="−"?"ahead":d[0]=="+"?"behind":"";
+
+// the timer: name, time, delta, what it is against, splits, sum of best.
+const timer=(o={})=>{const t={name:"Portal Carousel",time:"18.00",delta:"−0.19",vs:"PB 25.45",w:304,sob:"25.26",splits:[["Entry","4.40","−0.10","gold"],["Button","13.01","−0.19","gold"],["Exit","25.45","","now"]],...o};
+ return at(`${t.free?"":"left:48px;top:47px;"}width:${t.w}px;${t.sob?"":"padding-bottom:0"}`,`<div class="row between base" style="height:26px"><span class="two">${t.name}</span><span class="three" style="font-size:19px">${t.vs}</span></div>
+ <div class="row between" style="margin:4px 0 9px;align-items:flex-end">${time(t.time)}<div style="text-align:right;line-height:1;padding-bottom:3px"><b class="${tone(t.delta)}" style="font-size:32px;line-height:1">${t.delta}</b></div></div>
+ ${t.heads||""}${t.splits.map(([n,a,d,m,p])=>`<div class="line ${m=="now"?"now":""}"><span class="${m=="now"?"":"two"}" style="${m=="now"?"font-weight:600":""}">${n}</span>${cell(66,a,m=="now"?"three":"")}${cell(66,d,m=="gold"?"gold":tone(d))}${t.heads?cell(78,p||"",tone(p||"")):""}</div>`).join("")}
+ ${t.sob?`<div class="line two" style="margin-top:4px"><span>Sum of best</span>${cell(66,t.sob)}</div>`:""}`)};
+
+// run status and recording, quiet while all is well.
+const status=(kind="legal",rec=1,place="right:48px;top:47px")=>{const K={legal:[`${ic("check","color:var(--ahead)")}Run is legal`,""],unverified:["Run is unverified","color:var(--gold)"],not:["Run isn't legal","background:var(--behind);color:var(--ink);font-weight:600"],practice:["Practice",""],demo:["Demo",""]}[kind];
+ return`<div class="${place?"at ":""}row" style="${place};height:36px"><span class="p row" style="gap:8px;height:36px;padding:0 14px 2px;${K[1]}">${K[0]}</span>${rec?`<span class="p row" style="height:36px;padding:0 14px 2px ${kind=="not"?14:0}px"><i class="dot" style="background:#FF5A52"></i>Recording</span>`:""}</div>`};
+
+// a readout: every one is a title and rows of a label and a number.
+const read=(place,title,rows,unit="",w=172)=>at(`${place};width:${w}px;padding:9px 16px 10px`,`${title?`<div class="row between base"><b>${title}</b><span class="three" style="font-size:18px">${unit}</span></div>`:""}${rows.map(([l,v,u,c])=>`<div class="line" style="height:27px"><span class="two">${l}</span><span class="n ${c||""}">${v}</span>${u?`<span class="three" style="font-size:18px;width:30px;padding-left:6px">${u}</span>`:""}</div>`).join("")}`);
+const keys=place=>{const k=(t,on,col,h=46)=>`<div class="k ${on?"on":""}" style="grid-column:${col};height:${h}px">${t}</div>`;
+ return`<div class="at" style="${place};display:grid;grid-template-columns:repeat(3,46px) 58px;gap:4px;column-gap:4px">${k("W",1,2)}${k("E",0,3)}${k("M1",1,4)}${k("A",0,1)}${k("S",0,2)}${k("D",1,3)}${k("M2",0,4)}${k("Space",0,"1/4",34)}${k("Duck",0,4,34)}</div>`};
+const speed=at("left:50%;bottom:47px;width:272px;margin-left:-136px;padding:8px 18px 12px",`<div class="row base" style="justify-content:center;gap:8px"><b style="font-size:54px;line-height:1">324</b><span class="three">u/s</span></div><div style="height:4px;margin:4px 0 8px;background:linear-gradient(90deg,#F2F4F5 65%,rgba(255,255,255,.24) 0)"></div><div class="row between two"><span>Horizontal <b style="color:#F2F4F5">309</b></span><span>Vertical <b style="color:#F2F4F5">96</b></span></div>`);
+const attempt=at("right:48px;bottom:47px;width:232px",[["Attempt","8"],["Session best","25.95"],["Finished","2 of 6"],["Resets","4"]].map(([a,b])=>`<div class="line"><span class="two">${a}</span><span class="n">${b}</span></div>`).join("")+`<div class="row between three" style="font-size:19px">${[["Entry",1],["Button",2],["Exit",1]].map(([a,b])=>`<span>${a} <b class="two">${b}</b></span>`).join("")}</div>`);
+const graph=()=>{let y=0,s=7;const pts=[...Array(144)].map((_,x)=>{s=(s*16807)%2147483647;y=22+(s%700)/110-(x==47?13:x==96?9:0);return`${x*3},${y.toFixed(1)}`}).join(" ");return`<svg width="430" height="36" style="display:block;margin-top:5px"><path d="M0 35.5H430" stroke="rgba(255,255,255,.24)"/><polyline points="${pts}" fill="none" stroke="#6DBEFF" stroke-width="1.6"/></svg>`};
+const perf=at("left:50%;top:47px;width:466px;margin-left:-233px;white-space:nowrap;padding:9px 18px 11px",`<div class="row between">${[["FPS","299"],["1% low","241"],["Frame time","3.3 ms"],["Input","9.1 ms"]].map(([a,b])=>`<span class="two">${a} <b style="color:#F2F4F5">${b}</b></span>`).join("")}</div>${graph()}`);
+const snap=(place,note)=>at(`${place};width:300px`,`<div class="line"><b>Snap</b><span class="n">1 of 2</span></div><div class="line"><span class="two">Move</span><span class="n">1 up, 1 right</span></div><div class="line"><span class="two">Lock</span><span class="n">Yaw</span></div>${note?`<div class="behind" style="margin-top:4px;line-height:1.25">${note}</div>`:""}`);
+const jump=(p)=>read(p,"Jump",[["Gain","+18","u/s","ahead"],["Takeoff","312","u/s"],["Distance","248.6","u"],["Height","45.3","u"]],"",196);
+const link=(p,bad,word="Good")=>read(p,`Connection`,bad?[["Ping","186","ms","behind"],["Loss","4","%","behind"],["Choke","0","%"]]:[["Ping","42","ms"],["Loss","0","%"],["Choke","0","%"]],bad?`<span class="behind">Lagging</span>`:word,186);
+const heads=`<div class="line three" style="font-size:19px;height:24px"><span></span><span class="n" style="width:66px"></span><span class="n" style="width:66px;font-weight:500">You</span><span class="n" style="width:78px;font-weight:500"><i class="dot" style="margin-right:6px"></i>Partner</span></div>`;
+const coop=o=>timer({w:356,heads,name:"Double Fling",time:"18.00",delta:"−0.19",sob:"",splits:[["Entry","4.40","−0.10","gold","+0.04"],["Button","13.01","−0.19","gold","−0.49"],["Exit","25.45","","now"]],...o});
+const cross=`<svg class="at" style="left:930px;top:510px" width="60" height="60" viewBox="-30 -30 60 60" fill="none" stroke-width="3"><path d="M-8 -17A19 19 0 0 0 -13 14" stroke="#4DA9F5"/><path d="M8 17A19 19 0 0 0 13 -14" stroke="#FF9A38"/><circle r="1.6" fill="#fff"/></svg>`;
+
+let html=`<div class="bg" style="background-image:url(../../src/ui/theme/chambers/${bg}.jpg)"></div>`;
+const G=(t,b)=>`<div class="g"><small>${t}</small>${b}</div>`,col=(x,w,...g)=>`<div class="at" style="left:${x}px;top:44px;width:${w}px">${g.join("")}</div>`,stack=(place,...e)=>`<div class="at stack" style="${place}">${e.join("")}</div>`;
+if(S=="run")html+=cross+timer({sob:""})+status();
+if(S=="all")html+=cross+timer({splits:[["Entry","4.40","−0.10",""],["Button","13.01","−0.19",""],["Exit","25.45","","now"]]})+status("practice")+perf
+ +stack("right:48px;top:352px",read("","Position",[["X","−1242.84"],["Y","418.06"],["Z","−127.97"]]),read("","Angles",[["Pitch","12.48"],["Yaw","−96.97"]]),read("","Velocity",[["X","296.82"],["Y","87.00"],["Z","96.00"]],"u/s"))
+ +stack("left:48px;top:420px",jump(""),read("","",[["Strafe sync","82%"]],"",196))+keys("left:48px;bottom:47px")+speed+attempt;
+if(S=="coop")html+=cross+coop()+status()+link("right:48px;top:95px");
+if(S=="states"){const pill=(c,d)=>`<b style="background:${c};line-height:22px;padding:0 7px 1px">${d}</b>`;
+ const oneLine=(t,rows)=>`<div class="p row" style="gap:18px;padding:7px 16px 9px;white-space:nowrap;width:max-content">${t?`<b>${t}</b>`:""}${rows.map(([a,b])=>`<span class="two">${a} <b style="color:#F2F4F5">${b}</b></span>`).join("")}</div>`;
+ html=`<div class="bg" style="background:#434B52"></div>`
+ +col(64,304,G("Behind your PB",timer({free:1,sob:"",time:"19.42",delta:"+0.37",splits:[["Entry","4.62","+0.12"],["Button","13.57","+0.37"],["Exit","25.45","","now"]]})),G("Full game",timer({free:1,w:330,name:"Single player",vs:"",time:"6:20.36",delta:"",splits:[["Portal Carousel","","+2.31"]],sob:"6:17.80"})),G("Only the time, no splits or pace",at("width:158px",time("18.00"))))
+ +col(470,390,G("Coop, a split for each player",timer({free:1,w:356,heads,sob:"",name:"Double Fling",splits:[["Entry","4.40","−0.10","gold","+0.04"],[`Button <span class="row" style="display:inline-flex;gap:4px;margin-left:10px;font-size:19px">${pill("#1C86E0;color:#fff","−0.12")}${pill("var(--behind);color:var(--ink)","+0.05")}</span>`,"","",""],["Exit","25.45","","now"]]})),G("Coop connection, good and bad",`<div class="row" style="gap:14px;width:390px">${link("")}${link("",1)}</div>`),G("Subtitles",at("width:356px;font-size:26px",`<span style="color:#9FD3B5">The cube is dropped when I</span> <span style="color:#9FD3B5;opacity:.5">say incinerator.</span>`)))
+ +col(948,300,G("Run status and recording",["legal","unverified","not","practice","demo"].map((k,i)=>`<div style="margin-bottom:8px">${status(k,i!=4,"")}</div>`).join("")),G("Viewsnap",snap("","Mouse smoothing is on: the snap may land a little off")),G("Trying one part of a run again",at("width:240px",`<div class="line"><b>Blue portal 2</b><span class="n">2.00</span></div><div class="two">Try 4, best −0.23</div>`)))
+ +col(1370,480,G("Readouts on one line",oneLine("Position",[["X","−1242.84"],["Y","418.06"],["Z","−127.97"]])+`<div style="height:8px"></div>`+oneLine("",[["Pitch","12.48"],["Yaw","−96.97"]])+`<div style="height:8px"></div>`+oneLine("",[["FPS","299"],["Input","9.1 ms"]])),G("Every readout stands alone or in a stack",`<div class="stack" style="width:max-content">${read("","",[["X","−1242.84"],["Y","418.06"],["Z","−127.97"]])}${read("","",[["Strafe sync","82%"]])}</div>`),G("Keys, a press is white",`<div style="position:relative;height:150px">${keys("left:0;top:0")}</div>`));}
+if(S=="edit"||S=="add"){const box=(x,y,w,h,name,on)=>`<div class="at" style="left:${x-4}px;top:${y-4}px;width:${w+8}px;height:${h+8}px;border:${on?"2px solid #F2F4F5":"1px solid rgba(255,255,255,.45)"}">${on?`<span class="at pick" style="left:-2px;top:-30px;padding:1px 10px 3px;line-height:24px;white-space:nowrap">${name}</span><i class="at" style="right:-7px;bottom:-7px;width:13px;height:13px;background:#F2F4F5"></i>`:""}</div>`;
+ const edit=S=="edit",sw=on=>`<i class="sw ${on?"on":""}"></i>`,step=(v,top)=>`<span class="row" style="gap:16px"><span class="two">−</span><b style="min-width:52px;text-align:center">${v}</b><span class="two" style="${top?"opacity:.35":""}">+</span></span>`;
+ const o=(l,c)=>`<div class="o"><span class="two">${l}</span>${c}</div>`,h=t=>`<b style="display:block;margin:15px 0 3px">${t}</b>`;
+ html+=timer({})+status()+link("right:48px;top:95px",0,"Coop only")+snap("left:48px;bottom:124px")
+ +box(48,47,304,249,"Timer",edit)+box(1627,47,245,36)+box(1686,95,186,125)+box(48,846,300,110);
+ if(edit)html+=at("right:48px;top:236px;width:330px;padding:16px 22px 18px",`<div class="row between base"><b style="font-size:29px;line-height:1.1">Timer</b><span class="three" style="font-size:19px">Top left, 48 × 47 px</span></div>
+  <div class="row between" style="white-space:nowrap;margin-top:9px"><span class="row" style="gap:8px">Reset<span class="key">R</span></span><span class="row" style="gap:8px">Remove<span class="key">Del</span></span><span>Copy to all</span></div>
+  ${h("Look")}${o("Size",step("100%"))}${o("Opacity",step("100%",1))}${o("Background",sw(1))}${h("Content")}${o("Chamber name",sw(1))}${o("Pace",sw(1))}${o("Comparison",sw(1))}${o("Splits shown",step("16",1))}${o("Decimal places",`<span class="row"><span class="two" style="padding:1px 11px 3px">1</span><span class="pick" style="padding:1px 11px 3px">2</span></span>`)}${o("Sum of best",sw(1))}${o("Gold highlight",sw(1))}`,"t");
+ else html+=at("left:396px;top:236px;width:360px;padding:16px 22px 18px",`<div class="row between base"><b style="font-size:29px;line-height:1.1">Add element</b><span class="row two" style="gap:8px">Close<span class="key">Esc</span></span></div>
+  <div class="row between two" style="height:40px;margin:8px 0 6px;border-bottom:1px solid rgba(255,255,255,.34)"><span>Search elements</span>${ic("search")}</div><div class="row between base"><b>P2SR client</b><span class="three" style="font-size:19px">4 of 12 on</span></div>
+  ${[["Angles"],["Attempt"],["Coop connection",1],["Full game timer"],["Inputs"],["Performance"],["Position"],["Speed"],["Status chips",1],["Timer",1],["Velocity"],["Viewsnap hint",1]].map(([a,b])=>o(a,sw(b))).join("")}`,"t");
+ const btn=(t,k,c="")=>`<span class="b ${c}">${t}${k?`<span class="key">${k}</span>`:""}</span>`;
+ html+=`<div class="at t row between" style="left:48px;right:48px;bottom:47px;height:56px"><div class="row"><span class="b pick" style="padding:0 18px 2px">Challenge mode<i class="dot" style="background:#1C86E0;margin:3px 0 0"></i></span>${btn("Full game","","two")}${btn("Practice","","two")}<span class="b" style="margin-left:14px">${sw(0)}Edit all layouts</span>${btn("Reset layout")}${btn("Copy to all layouts")}</div>
+ <div class="row"><span class="b ${edit?"":"pick"}">Add element</span>${btn("Share")}<span class="b" style="opacity:.4">Undo<span class="key">Ctrl+Z</span></span>${btn("Hide","H")}${btn("Cancel","Esc")}<span class="b" style="background:#1C86E0;font-weight:600;padding:0 20px 2px;margin-left:8px">Done<span class="key" style="border-color:rgba(255,255,255,.6)">Enter</span></span></div></div>
+ <div class="at row two" style="left:48px;bottom:12px;gap:24px;font-size:19px;text-shadow:0 0 3px #000,0 1px 8px rgba(0,0,0,.8)">${[["Tab","next element"],["Arrows","nudge"],["Alt","no snapping"]].map(([k,t])=>`<span class="row" style="gap:8px"><span class="key">${k}</span>${t}</span>`).join("")}<span class="row" style="gap:0"><i class="dot" style="background:#1C86E0"></i>in use now</span></div>`;}
+document.body.insertAdjacentHTML("beforeend",html);
+</script></body></html>

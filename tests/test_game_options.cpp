@@ -1,16 +1,15 @@
 #include "config.h"
 #include "display.h"
-#include "dropdown.h"
+#include "elements/dropdown.h"
 #include "game_options/game_options_model.h"
 #include "game_options/game_options_screen.h"
-#include "game_options/held_keys.h"
-#include "game_options/old_keys.h"
-#include "game_options/remembered_cvar.h"
-#include "settings/settings_keys.h"
-#include "settings/settings_model.h"
+#include "game_options/option_table.h"
+#include "game_options_test_support.h"
 #include "screen_input.h"
+#include "settings/row_conditions.h"
+#include "settings/setting_binds.h"
+#include "settings/settings_keys.h"
 #include "settings/settings_screen.h"
-#include "test_support.h"
 #include "tests.h"
 #include "ui.h"
 #include "ui_backend.h"
@@ -18,133 +17,39 @@
 
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
-#include <map>
 #include <string>
 
 namespace p2sr::tests {
 	namespace {
-		using namespace game_options;
+		using game_options::aspect_name;
 
-		// a made-up game: its cvars, its binds, the commands it was sent, and
-		// a video mode. "<cvar> <value>", bind and unbind lines change them,
-		// as the console would.
-		struct fake_game_t {
-			std::map< std::string, float >        m_variables;
-			std::map< std::int32_t, std::string > m_binds;
-			std::string                           m_log;
-			std::string                           m_changed;  // "<variable> <value>;" per row the page set
-			video_mode_t                          m_mode{ 1920, 1080, display_mode_t::unknown };
-
-			// bind "<key>" "<command>" and unbind "<key>", as the pages send them.
-			void apply_bind( const char* command ) {
-				const bool bind = std::strncmp( command, "bind \"", 6 ) == 0;
-				if( !bind && std::strncmp( command, "unbind \"", 8 ) != 0 )
-					return;
-
-				const char*       key_start = std::strchr( command, '"' ) + 1;
-				const char*       key_end   = std::strchr( key_start, '"' );
-				const std::string key( key_start, key_end );
-				std::string       bound;
-				if( bind ) {
-					const char* bind_start = std::strchr( key_end + 1, '"' ) + 1;
-					bound.assign( bind_start, std::strchr( bind_start, '"' ) );
-				}
-				m_binds[ settings::key_named( key.c_str( ) ) ] = bound;
-			}
-
-			sources_t sources( ) {
-				sources_t sources{ };
-				sources.m_variable = []( void* context, const char* name, float& value ) {
-					auto&      game  = *static_cast< fake_game_t* >( context );
-					const auto found = game.m_variables.find( name );
-					if( found == game.m_variables.end( ) )
-						return false;
-
-					value = found->second;
-					return true;
-				};
-				sources.m_command = []( void* context, const char* command ) {
-					auto& game = *static_cast< fake_game_t* >( context );
-					game.m_log += command;
-					game.m_log += ";";
-					game.apply_bind( command );
-					const char* space = std::strchr( command, ' ' );
-					if( space ) {
-						const std::string name( command, space );
-						if( game.m_variables.count( name ) )
-							game.m_variables[ name ] = std::strtof( space + 1, nullptr );
-					}
-					return true;
-				};
-				sources.m_video_mode = []( void* context, video_mode_t& mode ) {
-					mode = static_cast< fake_game_t* >( context )->m_mode;
-					return true;
-				};
-				sources.m_binding = []( void* context, std::int32_t code ) -> const char* {
-					const auto& binds = static_cast< fake_game_t* >( context )->m_binds;
-					const auto  found = binds.find( code );
-					return found == binds.end( ) ? nullptr : found->second.c_str( );
-				};
-				sources.m_changed = []( void* context, const char* variable, float value ) {
-					char line[ 64 ];
-					std::snprintf( line, sizeof( line ), "%s %g;", variable, value );
-					static_cast< fake_game_t* >( context )->m_changed += line;
-				};
-				sources.m_context = this;
-				return sources;
-			}
-		};
-
-		fake_game_t sample_game( ) {
-			fake_game_t game;
-			game.m_variables = {
-			    { "mat_monitorgamma", 2.2f },
-			    { "mat_viewportscale", 1.0f },
-			    { "r_intensity", 1.0f },
-			    { "fps_max", 300.0f },
-			    { "mat_vsync", 0.0f },
-			    { "mat_antialias", 4.0f },
-			    { "mat_forceaniso", 3.0f },
-			    { "gpu_level", 3.0f },
-			    { "cpu_level", 2.0f },
-			    { "mat_motion_blur_enabled", 1.0f },
-			    { "cl_fov", 90.0f },
-			    { "r_portal_use_pvs_optimization", 1.0f },
-			    { "save_screenshot", 1.0f },
-			    { "volume", 0.35f },
-			    { "snd_musicvolume", 0.0f },
-			    { "voice_scale", 1.0f },
-			    { "snd_mute_losefocus", 1.0f },
-			    { "sensitivity", 0.42f },
-			    { "m_pitch", 0.022f },
-			    { "m_rawinput", 1.0f },
-			};
-			return game;
-		}
-
-		const option_row_t* row_of( const GameOptionsModel& model, const char* label ) {
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				if( !model.rows( )[ index ].m_heading && std::strcmp( model.rows( )[ index ].m_label, label ) == 0 )
-					return &model.rows( )[ index ];
-			}
-			return nullptr;
-		}
-
-		bool value_is( const GameOptionsModel& model, const char* label, const char* value ) {
-			const option_row_t* row = row_of( model, label );
-			if( !row || std::strcmp( row->m_value, value ) != 0 ) {
-				std::printf( "\n  %s shows '%s', expected '%s'\n", label, row ? row->m_value : "(no row)", value );
-				return false;
-			}
-			return true;
-		}
+		using game_options::resolution_label;
 
 		bool test_bind_parts( ) {
-			return settings::bind_has( "+forward; +remote_view", "+remote_view" ) && settings::bind_has( " +jump ", "+jump" ) && !settings::bind_has( "+jumpscript", "+jump" ) && !settings::bind_has( "", "+jump" ) &&
-			       settings::bind_without( "+forward; +remote_view", "+forward" ) == "+remote_view" && settings::bind_without( "+jump", "+jump" ).empty( ) &&
+			return settings::bind_has( "+forward; +remote_view", "+remote_view" ) &&
+			       settings::bind_has( " +jump ", "+jump" ) && !settings::bind_has( "+jumpscript", "+jump" ) &&
+			       !settings::bind_has( "", "+jump" ) &&
+			       settings::bind_without( "+forward; +remote_view", "+forward" ) == "+remote_view" &&
+			       settings::bind_without( "+jump", "+jump" ).empty( ) &&
 			       settings::bind_without( "a;+jump; b", "+jump" ) == "a; b";
+		}
+
+		// a row shows its sentence whole. many have none: their name says it.
+		bool test_descriptions( ) {
+			bool fit = true;
+
+			for( const game_options::option_t& option : game_options::options ) {
+				const std::size_t length = option.m_description ? std::strlen( option.m_description ) : 0;
+				const bool        fits   = length < sizeof( option_row_t::m_description );
+
+				if( !fits )
+					std::printf( "\n  %s: %u characters\n", option.m_label, static_cast< unsigned >( length ) );
+
+				fit = fit && fits;
+			}
+
+			return fit;
 		}
 
 		// every value shows what the game holds; an edit sends the stock
@@ -154,31 +59,52 @@ namespace p2sr::tests {
 			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
 
-			const bool shown = value_is( model, "Brightness", "2.2" ) && value_is( model, "FPS cap", "300" ) && value_is( model, "Anti-aliasing", "4x MSAA" ) &&
-			                   value_is( model, "Anisotropic filtering", "Custom (3)" ) && value_is( model, "Shader detail", "Very high" ) && value_is( model, "Master volume", "35%" ) &&
-			                   value_is( model, "Mouse sensitivity", "0.42" ) && row_of( model, "Raw input" )->m_on && !row_of( model, "Invert mouse" )->m_on &&
-			                   !row_of( model, "Vertical sync" )->m_on && model.mismatches( ) == 0;
-			// a variable the game doesn't have is left out.
-			const bool missing = !row_of( model, "Model and texture detail" );
+			// the values shown.
+			const bool shown = value_is( model, "Brightness", "2.2" ) && value_is( model, "FPS cap", "300" ) &&
+			                   value_is( model, "Anti-aliasing", "4x MSAA" ) &&
+			                   value_is( model, "Anisotropic filtering", "Custom (3)" ) &&
+			                   value_is( model, "Shader detail", "Very high" ) &&
+			                   value_is( model, "Master volume", "35%" ) &&
+			                   value_is( model, "Mouse sensitivity", "0.42" ) && value_row( model, "Raw input" ).m_on &&
+			                   !value_row( model, "Invert mouse" ).m_on && !value_row( model, "Vertical sync" ).m_on &&
+			                   model.mismatches( ) == 0;
 
+			// a variable the game doesn't have is left out.
+			const bool missing = option_of( model, "Model and texture detail" ) == GameOptionsModel::option_count( );
+
+			// a switch sends its command and saves.
 			game.m_log.clear( );
 			const std::size_t vsync = model.find( "mat_vsync" );
-			const bool        video = model.toggle( vsync ) && game.m_log == "mat_vsync 1;mat_savechanges;" && row_of( model, "Vertical sync" )->m_on;
+			const bool        video = model.toggle( vsync ) && game.m_log == "mat_vsync 1;mat_savechanges;" &&
+			                   value_row( model, "Vertical sync" ).m_on;
 			game.m_log.clear( );
-			const bool audio = model.step( model.find( "volume" ), 1 ) && game.m_log == "volume 0.4;" && value_is( model, "Master volume", "40%" ) &&
-			                   model.set_value( model.find( "volume" ), "75%" ) && value_is( model, "Master volume", "75%" ) && !model.set_value( model.find( "volume" ), "loud" ) &&
+			const bool audio = model.step( model.find( "volume" ), 1 ) && game.m_log == "volume 0.4;" &&
+			                   value_is( model, "Master volume", "40%" ) &&
+			                   model.set_value( model.find( "volume" ), "75%" ) &&
+			                   value_is( model, "Master volume", "75%" ) &&
+			                   !model.set_value( model.find( "volume" ), "loud" ) &&
 			                   value_is( model, "Master volume", "75%" );
 			game.m_log.clear( );
-			const bool fps    = model.set_value( model.find( "fps_max" ), "144" ) && game.m_log == "fps_max 144;" && model.step( model.find( "fps_max" ), -1 ) && value_is( model, "FPS cap", "140" );
-			const bool invert = model.toggle( model.find( "m_pitch" ) ) && row_of( model, "Invert mouse" )->m_on && game.m_variables[ "m_pitch" ] < 0.0f;
+			const bool fps = model.set_value( model.find( "fps_max" ), "144" ) && game.m_log == "fps_max 144;" &&
+			                 model.step( model.find( "fps_max" ), -1 ) && value_is( model, "FPS cap", "120" ) &&
+			                 model.step( model.find( "fps_max" ), 1 ) && model.step( model.find( "fps_max" ), 1 ) &&
+			                 value_is( model, "FPS cap", "165" );
+			const bool invert = model.toggle( model.find( "m_pitch" ) ) && value_row( model, "Invert mouse" ).m_on &&
+			                    game.m_variables[ "m_pitch" ] < 0.0f;
+
 			// a choice off the list goes to the first one; then it steps on.
-			const bool choice = model.step( model.find( "mat_forceaniso" ), 1 ) && value_is( model, "Anisotropic filtering", "Off" ) && model.step( model.find( "mat_forceaniso" ), -1 ) &&
-			                    value_is( model, "Anisotropic filtering", "16x" ) && model.step( model.find( "gpu_level" ), 1 ) && value_is( model, "Shader detail", "Low" );
-			// the field of view (#210) is a plain cvar: no mat_savechanges.
+			const bool choice = model.step( model.find( "mat_forceaniso" ), 1 ) &&
+			                    value_is( model, "Anisotropic filtering", "Off" ) &&
+			                    model.step( model.find( "mat_forceaniso" ), -1 ) &&
+			                    value_is( model, "Anisotropic filtering", "16x" ) &&
+			                    model.step( model.find( "gpu_level" ), 1 ) && value_is( model, "Shader detail", "Low" );
+
+			// the field of view is a plain cvar: no mat_savechanges.
 			game.m_log.clear( );
 			const std::size_t fov_index = model.find( "cl_fov" );
-			const bool        fov       = value_is( model, "Field of view", "90" ) && model.step( fov_index, 1 ) && game.m_log == "cl_fov 95;" &&
-			                 value_is( model, "Field of view", "95" ) && model.set_value( fov_index, "120" ) && game.m_variables[ "cl_fov" ] == 120.0f;
+			const bool        fov       = value_is( model, "Field of view", "90" ) && model.step( fov_index, 1 ) &&
+			                 game.m_log == "cl_fov 91;" && value_is( model, "Field of view", "91" ) &&
+			                 model.set_value( fov_index, "120" ) && game.m_variables[ "cl_fov" ] == 120.0f;
 			const bool matches = model.mismatches( ) == 0;
 
 			// a change made elsewhere shows as a difference until the page reads again.
@@ -190,7 +116,7 @@ namespace p2sr::tests {
 			return shown && missing && video && audio && fps && invert && choice && fov && matches && differs && again;
 		}
 
-		// #327: a typed number past an end of its range is moved to that end
+		// a typed number past an end of its range is moved to that end
 		// when the field commits, as the client's own settings do, instead
 		// of being refused; text that isn't a number still changes nothing.
 		bool test_typed_clamped( ) {
@@ -198,91 +124,41 @@ namespace p2sr::tests {
 			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
 
+			// the options with ranges.
 			const std::size_t volume      = model.find( "volume" );
 			const std::size_t fov         = model.find( "cl_fov" );
 			const std::size_t sensitivity = model.find( "sensitivity" );
 			game.m_log.clear( );
-			const bool high   = model.set_value( volume, "120" ) && game.m_log == "volume 1;" && value_is( model, "Master volume", "100%" ) && game.m_variables[ "volume" ] == 1.0f;
-			const bool low    = model.set_value( volume, "-5%" ) && value_is( model, "Master volume", "0%" );
-			const bool view   = model.set_value( fov, "150" ) && value_is( model, "Field of view", "140" ) && model.set_value( fov, "40" ) && value_is( model, "Field of view", "45" );
+			const bool high = model.set_value( volume, "120" ) && game.m_log == "volume 1;" &&
+			                  value_is( model, "Master volume", "100%" ) && game.m_variables[ "volume" ] == 1.0f;
+			const bool low  = model.set_value( volume, "-5%" ) && value_is( model, "Master volume", "0%" );
+			const bool view = model.set_value( fov, "150" ) && value_is( model, "Field of view", "140" ) &&
+			                  model.set_value( fov, "40" ) && value_is( model, "Field of view", "45" );
 			const bool mouse  = model.set_value( sensitivity, "25" ) && value_is( model, "Mouse sensitivity", "20.00" );
 			const bool inside = model.set_value( fov, "100" ) && value_is( model, "Field of view", "100" );
 			game.m_log.clear( );
-			const bool words = !model.set_value( fov, "wide" ) && game.m_log.empty( ) && value_is( model, "Field of view", "100" );
-			// #424: the FPS cap is 30 to 999, never uncapped: a typed 0 is 30.
-			const std::size_t   fps_max = model.find( "fps_max" );
-			const option_row_t* cap_row = row_of( model, "FPS cap" );
+			const bool words = !model.set_value( fov, "wide" ) && game.m_log.empty( ) &&
+			                   value_is( model, "Field of view", "100" );
+
+			// the FPS cap is 30 to 999, never uncapped: a typed 0 is 30.
+			const std::size_t     fps_max = model.find( "fps_max" );
+			const settings::row_t cap_row = value_row( model, "FPS cap" );
 			game.m_log.clear( );
 			game.m_changed.clear( );
-			const bool cap = cap_row && cap_row->m_minimum == 30.0f && cap_row->m_maximum == 999.0f && model.set_value( fps_max, "0" ) && game.m_log == "fps_max 30;" &&
-			                 game.m_changed == "fps_max 30;" &&
-			                 model.set_value( fps_max, "5000" ) && value_is( model, "FPS cap", "999" ) && !model.step( fps_max, 1 ) && value_is( model, "FPS cap", "999" ) &&
-			                 model.set_value( fps_max, "35" ) && model.step( fps_max, -1 ) && value_is( model, "FPS cap", "30" ) && !model.step( fps_max, -1 );
+			const bool cap = cap_row.m_minimum == 30.0f && cap_row.m_maximum == 999.0f &&
+			                 model.set_value( fps_max, "0" ) && game.m_log == "fps_max 30;" &&
+			                 game.m_changed == "fps_max 30;" && model.set_value( fps_max, "5000" ) &&
+			                 value_is( model, "FPS cap", "999" ) && !model.step( fps_max, 1 ) &&
+			                 value_is( model, "FPS cap", "999" ) && model.set_value( fps_max, "35" ) &&
+			                 model.step( fps_max, -1 ) && value_is( model, "FPS cap", "30" ) &&
+			                 !model.step( fps_max, -1 );
 
+			// say which part failed.
 			if( !( high && low && view && mouse && inside && words && cap ) )
-				std::printf( "\n  high=%d low=%d view=%d mouse=%d inside=%d words=%d cap=%d\n", high, low, view, mouse, inside, words, cap );
+				std::printf( "\n  high=%d low=%d view=%d mouse=%d inside=%d words=%d cap=%d\n", high, low, view, mouse,
+				             inside, words, cap );
+
 			return high && low && view && mouse && inside && words && cap && model.mismatches( ) == 0;
-		}
-
-		// #327: every Video, Audio and Controls row belongs to a sub-section
-		// of its page, under that sub-section's heading, and the navigation
-		// lists each page's sub-sections in order.
-		bool test_sections( ) {
-			fake_game_t game = sample_game( );
-			// every option the table has, so none is left out.
-			game.m_variables[ "gpu_mem_level" ]   = 1.0f;
-			game.m_variables[ "cl_viewmodelfov" ] = 60.0f;
-			// the client's own menu sound rows (#584).
-			game.m_variables[ "p2sr_menu_sounds" ]        = 1.0f;
-			game.m_variables[ "p2sr_menu_sounds_volume" ] = 0.8f;
-			GameOptionsModel model( game.sources( ) );
-			model.refresh( );
-
-			const option_section_t* sections = model.sections( );
-			const std::size_t       count    = *model.section_count( );
-			const auto              listed   = [ & ]( page_t page, std::int32_t index ) -> const char* {
-                for( std::size_t entry = 0; entry < count; ++entry ) {
-                    if( sections[ entry ].m_page == static_cast< std::int32_t >( page ) && sections[ entry ].m_index == index )
-                        return sections[ entry ].m_label;
-                }
-                return nullptr;
-			};
-			const auto names = [ & ]( page_t page ) {
-				std::string text;
-				for( std::int32_t index = 0; listed( page, index ); ++index )
-					text += std::string( index > 0 ? ", " : "" ) + listed( page, index );
-				return text;
-			};
-			const bool navigation = names( page_t::video ) == "Display, Quality, Field of view" && names( page_t::audio ) == "Volume, Voice, Menus" &&
-			                        names( page_t::controls ) == "Mouse, Movement, Portal gun, Interaction, Run, Practice, Demos, Triggers, Coop, Game, Setting binds" && count == 17;
-
-			// each option's row once, in a listed sub-section, after its heading.
-			bool        every   = true;
-			std::size_t options = 0;
-			const char* heading = nullptr;
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const option_row_t& row   = model.rows( )[ index ];
-				const char*         label = listed( static_cast< page_t >( row.m_page ), row.m_section );
-				if( row.m_heading ) {
-					heading = label && std::strcmp( label, row.m_label ) == 0 ? label : nullptr;
-					continue;
-				}
-
-				++options;
-				if( !label || label != heading ) {
-					std::printf( "\n  %s isn't under its sub-section's heading\n", row.m_label );
-					every = false;
-				}
-			}
-			every = every && options == GameOptionsModel::option_count( );
-
-			const bool found = model.find_section( page_t::controls, "Portal gun" ) == 2 && model.find_section( page_t::video, "Voice" ) == -1;
-			const bool row   = row_of( model, "Fire orange portal" )->m_section == 2 && row_of( model, "Zoom" )->m_section == 3 && row_of( model, "Voice volume" )->m_section == 1;
-
-			if( !( navigation && every && found && row ) )
-				std::printf( "\n  navigation=%d every=%d found=%d row=%d (%s | %s | %s)\n", navigation, every, found, row, names( page_t::video ).c_str( ), names( page_t::audio ).c_str( ),
-				             names( page_t::controls ).c_str( ) );
-			return navigation && every && found && row;
 		}
 
 		// the display mode isn't known until it is picked; then the size and
@@ -292,142 +168,224 @@ namespace p2sr::tests {
 			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
 
-			const bool unknown = value_is( model, "Resolution", "1920 \xC3\x97 1080 (16:9)" ) && row_of( model, "Resolution" )->m_disabled && value_is( model, "Display mode", "Unknown" ) &&
-			                     !model.step( model.find( "" ), 1 );
-			std::size_t resolution = GameOptionsModel::option_count( );
-			std::size_t display    = resolution;
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const option_row_t& row = model.rows( )[ index ];
-				if( std::strcmp( row.m_label, "Resolution" ) == 0 )
-					resolution = static_cast< std::size_t >( row.m_id );
-				if( std::strcmp( row.m_label, "Display mode" ) == 0 )
-					display = static_cast< std::size_t >( row.m_id );
-			}
+			// until a mode is picked Resolution is off and Display mode says Unknown.
+			const bool unknown = value_is( model, "Resolution", "1920 \xC3\x97 1080 (16:9)" ) &&
+			                     value_row( model, "Resolution" ).m_locked &&
+			                     value_is( model, "Display mode", "Unknown" ) && !model.step( model.find( "" ), 1 );
+			const std::size_t resolution = option_of( model, "Resolution" );
+			const std::size_t display    = option_of( model, "Display mode" );
+
+			// a disabled row doesn't step.
 			const bool blocked = !model.step( resolution, 1 ) && game.m_log.empty( );
 
-			const bool picked = model.step( display, 1 ) && game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" && value_is( model, "Display mode", "Fullscreen" ) &&
-			                    !row_of( model, "Resolution" )->m_disabled;
+			// picking a mode sends size and mode, and opens up Resolution.
+			const bool picked = model.step( display, 1 ) &&
+			                    game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" &&
+			                    value_is( model, "Display mode", "Exclusive fullscreen" ) &&
+			                    !value_row( model, "Resolution" ).m_locked;
 			game.m_log.clear( );
-			const bool larger = model.step( resolution, 1 ) && game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;" && value_is( model, "Resolution", "1920 \xC3\x97 1200 (16:10)" );
+			const bool larger = model.step( resolution, 1 ) &&
+			                    game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;" &&
+			                    value_is( model, "Resolution", "1920 \xC3\x97 1200 (16:10)" );
 			game.m_log.clear( );
-			const bool borderless = model.step( display, -1 ) && game.m_log == "mat_setvideomode 1920 1200 1 1;mat_savechanges;" && value_is( model, "Display mode", "Windowed, no border" );
+			const bool borderless = model.step( display, -1 ) &&
+			                        game.m_log == "mat_setvideomode 1920 1200 1 1;mat_savechanges;" &&
+			                        value_is( model, "Display mode", "Borderless fullscreen" );
 
 			// a size that isn't offered joins the list in its place: the next is the one past it.
 			game.m_mode = { 1000, 700, display_mode_t::windowed };
 			model.refresh( );
 			game.m_log.clear( );
-			const bool odd = value_is( model, "Display mode", "Windowed" ) && model.step( resolution, 1 ) && game.m_log == "mat_setvideomode 1280 720 1 0;mat_savechanges;";
+			const bool odd = value_is( model, "Display mode", "Windowed" ) && model.step( resolution, 1 ) &&
+			                 game.m_log == "mat_setvideomode 1280 720 1 0;mat_savechanges;";
 
 			return unknown && blocked && picked && larger && borderless && odd;
 		}
 
-		// the engine's key bindings: pressing a key binds it, Escape cancels,
-		// and a key two actions share is shown.
-		bool test_bindings( ) {
-			fake_game_t game                                    = sample_game( );
+		// keys bound as a player might have them.
+		void bind_sample_keys( fake_game_t& game ) {
 			game.m_binds[ settings::key_named( "w" ) ]          = "+forward; +remote_view";
 			game.m_binds[ settings::key_named( "SPACE" ) ]      = "+jump";
 			game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] = "+jump";
 			game.m_binds[ settings::key_named( "e" ) ]          = "+use";
 			game.m_binds[ settings::key_named( "1" ) ]          = "toggle developer";
-			GameOptionsModel model( game.sources( ) );
-			model.refresh( );
+		}
 
+		// a key row shows its keys, and what else they do.
+		bool key_row_shown( const GameOptionsModel& model ) {
 			const option_row_t* forward = row_of( model, "Move forward" );
-			const bool          shown   = value_is( model, "Jump", "Space, Wheel Down" ) && value_is( model, "Move back", "Not bound" ) && forward && forward->m_other_count == 1 &&
-			                   std::strcmp( forward->m_others[ 0 ], "W also does Remote view" ) == 0 && row_of( model, "Remote view" )->m_other_count == 1 && model.mismatches( ) == 0;
+			const bool          shown   = keys_are( model, "+jump", "Space, Wheel Down" ) &&
+			                   row_of( model, "Move back" )->m_key_count == 0 && forward &&
+			                   forward->m_other_count == 1 &&
+			                   std::strcmp( forward->m_others[ 0 ], "W also does Remote view" ) == 0 &&
+			                   row_of( model, "Remote view" )->m_other_count == 1 && model.mismatches( ) == 0;
 
+			return shown;
+		}
+
+		// capturing: Escape cancels, a used key is shared, a key the action has changes nothing.
+		bool captured_keys_bind( fake_game_t& game, GameOptionsModel& model ) {
+			// capture, cancel, bind, clear.
 			const std::size_t jump   = model.find( "+jump" );
-			const bool        escape = model.begin_capture( jump ) && value_is( model, "Jump", "Press a key" ) && !model.capture_key( settings::key_escape ) && !model.capturing( ) &&
-			                    game.m_log.empty( ) && value_is( model, "Jump", "Space, Wheel Down" );
+			const bool        escape = model.begin_capture( jump ) && row_of( model, "Jump" )->m_capturing &&
+			                    !model.capture_key( sdk::KEY_ESCAPE ) && !model.capturing( ) &&
+			                    game.m_log.empty( ) && keys_are( model, "+jump", "Space, Wheel Down" );
 
-			// E did Use: it does both now (#710), as one bind, and each row shows the other.
-			const bool bound = model.begin_capture( jump ) && model.capture_key( settings::key_named( "e" ) ) && game.m_log == "bind \"e\" \"+use; +jump\";" &&
-			                   value_is( model, "Jump", "E, Space, Wheel Down" ) && value_is( model, "Use", "E" ) && std::strcmp( row_of( model, "Jump" )->m_others[ 0 ], "E also does Use" ) == 0 &&
-			                   model.keys_of( "+jump" ) == "e, SPACE, MWHEELDOWN" && row_of( model, "Jump" )->m_key_count == 3 &&
-			                   row_of( model, "Jump" )->m_key_codes[ 1 ] == settings::key_named( "SPACE" ) && std::strcmp( row_of( model, "Jump" )->m_key_names[ 2 ], "Wheel Down" ) == 0;
+			// E did Use: it does both now, as one bind, and each row shows the other.
+			const bool bound = model.begin_capture( jump ) && model.capture_key( settings::key_named( "e" ) ) &&
+			                   game.m_log == "bind \"e\" \"+use; +jump\";" &&
+			                   keys_are( model, "+jump", "E, Space, Wheel Down" ) && keys_are( model, "+use", "E" ) &&
+			                   std::strcmp( row_of( model, "Jump" )->m_others[ 0 ], "E also does Use" ) == 0 &&
+			                   model.keys_of( "+jump" ) == "e, SPACE, MWHEELDOWN" &&
+			                   row_of( model, "Jump" )->m_key_count == 3 &&
+			                   row_of( model, "Jump" )->m_key_codes[ 1 ] == settings::key_named( "SPACE" ) &&
+			                   std::strcmp( row_of( model, "Jump" )->m_key_names[ 2 ], "Wheel Down" ) == 0;
 			game.m_log.clear( );
 
 			// a key the action has already sends nothing.
-			const bool again = model.begin_capture( jump ) && model.capture_key( settings::key_named( "SPACE" ) ) && game.m_log.empty( ) && !model.capturing( );
+			const bool again = model.begin_capture( jump ) && model.capture_key( settings::key_named( "SPACE" ) ) &&
+			                   game.m_log.empty( ) && !model.capturing( );
 
 			// a key that runs something off the list keeps it, and the row shows it as text.
-			const bool other = model.begin_capture( model.find( "+use" ) ) && model.capture_key( settings::key_named( "1" ) ) && game.m_log == "bind \"1\" \"toggle developer; +use\";" &&
-			                   std::strcmp( row_of( model, "Use" )->m_others[ 0 ], "1 also does toggle developer" ) == 0 && row_of( model, "Use" )->m_other_count == 2;
+			const bool other =
+			    model.begin_capture( model.find( "+use" ) ) && model.capture_key( settings::key_named( "1" ) ) &&
+			    game.m_log == "bind \"1\" \"toggle developer; +use\";" &&
+			    std::strcmp( row_of( model, "Use" )->m_others[ 0 ], "1 also does toggle developer" ) == 0 &&
+			    row_of( model, "Use" )->m_other_count == 2;
 			game.m_log.clear( );
 
+			if( !( escape && bound && again && other ) )
+				std::printf( "\n  escape=%d bound=%d again=%d other=%d\n", escape, bound, again, other );
+
+			return escape && bound && again && other;
+		}
+
+		// clearing and removing take the action off a key, not the key's other actions.
+		bool keys_come_off( fake_game_t& game, GameOptionsModel& model ) {
+			const std::size_t jump = model.find( "+jump" );
+
 			// clearing one action of a shared key keeps the other on it.
-			const bool cleared = model.clear_key( model.find( "+forward" ) ) && game.m_log == "bind \"w\" \"+remote_view\";" && value_is( model, "Move forward", "Not bound" ) &&
-			                     value_is( model, "Remote view", "W" ) && row_of( model, "Remote view" )->m_other_count == 0;
+			const bool cleared = model.clear_key( model.find( "+forward" ) ) &&
+			                     game.m_log == "bind \"w\" \"+remote_view\";" && keys_are( model, "+forward", "" ) &&
+			                     keys_are( model, "+remote_view", "W" ) &&
+			                     row_of( model, "Remote view" )->m_other_count == 0;
 			game.m_log.clear( );
 
 			// removing one key takes the action off only it; the key keeps the rest.
-			const bool removed = model.remove_key( jump, settings::key_named( "e" ) ) && game.m_log == "bind \"e\" \"+use\";" && value_is( model, "Jump", "Space, Wheel Down" ) &&
-			                     !model.remove_key( jump, settings::key_named( "e" ) ) && !model.remove_key( jump, settings::key_none );
+			const bool removed = model.remove_key( jump, settings::key_named( "e" ) ) &&
+			                     game.m_log == "bind \"e\" \"+use\";" &&
+			                     keys_are( model, "+jump", "Space, Wheel Down" ) &&
+			                     !model.remove_key( jump, settings::key_named( "e" ) ) &&
+			                     !model.remove_key( jump, sdk::KEY_NONE );
 
+			if( !( cleared && removed ) )
+				std::printf( "\n  cleared=%d removed=%d\n", cleared, removed );
+
+			return cleared && removed;
+		}
+
+		// reading again shows console binds, and counts keys past those shown.
+		bool rereads_binds( fake_game_t& game, GameOptionsModel& model ) {
 			// the page reads the engine again when it opens: what it set, and a
 			// bind made in the console since.
 			game.m_binds[ settings::key_named( "q" ) ] = "+jump";
 			model.refresh( );
-			const bool kept = value_is( model, "Jump", "Q, Space, Wheel Down" ) && value_is( model, "Use", "1, E" ) && value_is( model, "Move forward", "Not bound" ) && model.mismatches( ) == 0;
+			const bool kept = keys_are( model, "+jump", "Q, Space, Wheel Down" ) && keys_are( model, "+use", "1, E" ) &&
+			                  keys_are( model, "+forward", "" ) && model.mismatches( ) == 0;
 
 			// more keys than the row shows one by one are still counted.
 			game.m_binds[ settings::key_named( "MOUSE4" ) ] = "+jump";
 			game.m_binds[ settings::key_named( "MOUSE5" ) ] = "+jump";
 			model.refresh( );
-			const bool many = row_of( model, "Jump" )->m_key_count == 5 && value_is( model, "Jump", "Q, Space, Mouse 4, Mouse 5, Wheel Down" );
+			const bool many = row_of( model, "Jump" )->m_key_count == 5 &&
+			                  keys_are( model, "+jump", "Q, Space, Mouse 4, Mouse 5, Wheel Down" );
 
-			if( !( shown && escape && bound && again && other && cleared && removed && kept && many ) )
-				std::printf( "\n  shown=%d escape=%d bound=%d again=%d other=%d cleared=%d removed=%d kept=%d many=%d log=%s\n", shown, escape, bound, again, other, cleared, removed, kept, many,
-				             game.m_log.c_str( ) );
-			return shown && escape && bound && again && other && cleared && removed && kept && many;
+			if( !( kept && many ) )
+				std::printf( "\n  kept=%d many=%d\n", kept, many );
+
+			return kept && many;
 		}
 
-		// a key's two values for a game option (#662): there, back, and only
+		// the engine's key bindings: pressing a key binds it, Escape cancels,
+		// and a key two actions share is shown.
+		bool test_bindings( ) {
+			fake_game_t game = sample_game( );
+			bind_sample_keys( game );
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+
+			// each subject in turn, on the same binds.
+			const bool shown    = key_row_shown( model );
+			const bool captured = captured_keys_bind( game, model );
+			const bool removed  = keys_come_off( game, model );
+			const bool reread   = rereads_binds( game, model );
+
+			// say which part failed.
+			if( !( shown && captured && removed && reread ) )
+				std::printf( "\n  shown=%d captured=%d removed=%d reread=%d log=%s\n", shown, captured, removed, reread,
+				             game.m_log.c_str( ) );
+
+			return shown && captured && removed && reread;
+		}
+
+		// a key's two values for a game option: there, back, and only
 		// for a number; a percentage is written as its row shows it. a hold
-		// (#903) takes its value while down and the other one when let go.
+		// takes its value while down and the other one when let go.
 		bool test_switch_value( ) {
 			using settings::bind_kind_t;
 			fake_game_t           game = sample_game( );
 			GameOptionsModel      model( game.sources( ) );
 			settings::value_row_t row{ };
-			const bool            first  = model.press_value( bind_kind_t::values, { "cl_fov", 90.0, 110.0 }, true ) && game.m_variables[ "cl_fov" ] == 110.0f;
-			const bool            second = model.press_value( bind_kind_t::values, { "cl_fov", 90.0, 110.0 }, true ) && game.m_variables[ "cl_fov" ] == 90.0f &&
-			                    model.press_value( bind_kind_t::values, { "cl_fov", 90.0, 110.0 }, false ) && game.m_variables[ "cl_fov" ] == 90.0f;
-			const bool volume = model.press_value( bind_kind_t::values, { "volume", 35.0, 70.0 }, true ) && std::fabs( game.m_variables[ "volume" ] - 0.7f ) < 0.001f;
-			const bool held   = model.press_value( bind_kind_t::hold_second, { "cl_fov", 90.0, 110.0 }, true ) && game.m_variables[ "cl_fov" ] == 110.0f &&
-			                  model.press_value( bind_kind_t::hold_second, { "cl_fov", 90.0, 110.0 }, false ) && game.m_variables[ "cl_fov" ] == 90.0f &&
-			                  model.press_value( bind_kind_t::hold_first, { "cl_fov", 90.0, 110.0 }, true ) && game.m_variables[ "cl_fov" ] == 90.0f &&
-			                  model.press_value( bind_kind_t::hold_first, { "cl_fov", 90.0, 110.0 }, false ) && game.m_variables[ "cl_fov" ] == 110.0f;
-			const bool none = !model.press_value( bind_kind_t::values, { "mat_vsync", 0.0, 1.0 }, true ) && !model.press_value( bind_kind_t::hold_second, { "sv_cheats", 0.0, 1.0 }, true ) &&
+			const bool            first = model.press_value( bind_kind_t::values, { "cl_fov", 90.0, 110.0 }, true ) &&
+			                   game.m_variables[ "cl_fov" ] == 110.0f;
+			const bool second = model.press_value( bind_kind_t::values, { "cl_fov", 90.0, 110.0 }, true ) &&
+			                    game.m_variables[ "cl_fov" ] == 90.0f &&
+			                    model.press_value( bind_kind_t::values, { "cl_fov", 90.0, 110.0 }, false ) &&
+			                    game.m_variables[ "cl_fov" ] == 90.0f;
+			const bool volume = model.press_value( bind_kind_t::values, { "volume", 35.0, 70.0 }, true ) &&
+			                    std::fabs( game.m_variables[ "volume" ] - 0.7f ) < 0.001f;
+			const bool held = model.press_value( bind_kind_t::hold_second, { "cl_fov", 90.0, 110.0 }, true ) &&
+			                  game.m_variables[ "cl_fov" ] == 110.0f &&
+			                  model.press_value( bind_kind_t::hold_second, { "cl_fov", 90.0, 110.0 }, false ) &&
+			                  game.m_variables[ "cl_fov" ] == 90.0f &&
+			                  model.press_value( bind_kind_t::hold_first, { "cl_fov", 90.0, 110.0 }, true ) &&
+			                  game.m_variables[ "cl_fov" ] == 90.0f &&
+			                  model.press_value( bind_kind_t::hold_first, { "cl_fov", 90.0, 110.0 }, false ) &&
+			                  game.m_variables[ "cl_fov" ] == 110.0f;
+
+			// a value bind that can't apply.
+			const bool none = !model.press_value( bind_kind_t::values, { "mat_vsync", 0.0, 1.0 }, true ) &&
+			                  !model.press_value( bind_kind_t::hold_second, { "sv_cheats", 0.0, 1.0 }, true ) &&
 			                  !model.value_row( model.find( "mat_vsync" ), row );
 			if( !( first && second && volume && held && none ) )
 				std::printf( "\n  first=%d second=%d volume=%d held=%d none=%d\n", first, second, volume, held, none );
+
 			return first && second && volume && held && none;
 		}
 
-		// the option a row with this label shows; option_count( ) for none.
-		std::size_t option_of( const GameOptionsModel& model, const char* label ) {
-			const option_row_t* row = row_of( model, label );
-			return row ? static_cast< std::size_t >( row->m_id ) : GameOptionsModel::option_count( );
+		bool label_is( std::int32_t width, std::int32_t height, const char* expected ) {
+			char label[ 48 ];
+			resolution_label( label, sizeof( label ), width, height );
+
+			if( std::strcmp( label, expected ) == 0 )
+				return true;
+
+			std::printf( "\n  %d x %d is '%s', expected '%s'\n", width, height, label, expected );
+			return false;
 		}
 
 		// sizes as the Resolution list names them, with the usual aspect ratio.
 		bool test_resolution_labels( ) {
-			char       label[ 48 ];
-			const auto named = [ &label ]( std::int32_t width, std::int32_t height, const char* expected ) {
-				resolution_label( label, sizeof( label ), width, height );
-				if( std::strcmp( label, expected ) == 0 )
-					return true;
-
-				std::printf( "\n  %d x %d is '%s', expected '%s'\n", width, height, label, expected );
-				return false;
-			};
-
-			return named( 1920, 1080, "1920 \xC3\x97 1080 (16:9)" ) && named( 1366, 768, "1366 \xC3\x97 768 (16:9)" ) && named( 1680, 1050, "1680 \xC3\x97 1050 (16:10)" ) &&
-			       named( 1024, 768, "1024 \xC3\x97 768 (4:3)" ) && named( 1280, 1024, "1280 \xC3\x97 1024 (5:4)" ) && named( 2560, 1080, "2560 \xC3\x97 1080 (21:9)" ) &&
-			       named( 3440, 1440, "3440 \xC3\x97 1440 (21:9)" ) && named( 5120, 1440, "5120 \xC3\x97 1440 (32:9)" ) && named( 1280, 768, "1280 \xC3\x97 768 (5:3)" ) &&
-			       named( 1000, 701, "1000 \xC3\x97 701" ) && !aspect_name( 0, 1080 ) && !aspect_name( 1280, 768 );
+			return label_is( 1920, 1080, "1920 \xC3\x97 1080 (16:9)" ) &&
+			       label_is( 1366, 768, "1366 \xC3\x97 768 (16:9)" ) &&
+			       label_is( 1680, 1050, "1680 \xC3\x97 1050 (16:10)" ) &&
+			       label_is( 1024, 768, "1024 \xC3\x97 768 (4:3)" ) &&
+			       label_is( 1280, 1024, "1280 \xC3\x97 1024 (5:4)" ) &&
+			       label_is( 2560, 1080, "2560 \xC3\x97 1080 (21:9)" ) &&
+			       label_is( 3440, 1440, "3440 \xC3\x97 1440 (21:9)" ) &&
+			       label_is( 5120, 1440, "5120 \xC3\x97 1440 (32:9)" ) &&
+			       label_is( 1280, 768, "1280 \xC3\x97 768 (5:3)" ) && label_is( 1000, 701, "1000 \xC3\x97 701" ) &&
+			       !aspect_name( 0, 1080 ) && !aspect_name( 1280, 768 );
 		}
 
 		// Resolution lists the display's sizes, deduplicated and sorted, with
@@ -440,7 +398,9 @@ namespace p2sr::tests {
 
 			// the fixed list, with the current size sorted in.
 			const std::size_t resolution = option_of( model, "Resolution" );
-			const bool        fallback   = model.resolution_count( ) == 14 && model.resolutions( )[ 0 ].m_width == 1280 && model.resolutions( )[ 13 ].m_width == 3840 &&
+
+			const bool fallback = model.resolution_count( ) == 14 && model.resolutions( )[ 0 ].m_width == 1280 &&
+			                      model.resolutions( )[ 13 ].m_width == 3840 &&
 			                      model.choice_count( resolution ) == 14 && model.current_choice( resolution ) == 5;
 
 			// the display's sizes, in any order and with repeats (each refresh
@@ -448,15 +408,23 @@ namespace p2sr::tests {
 			os::display_size_t sizes[ os::max_display_sizes ];
 			std::size_t        count{ };
 			const std::int32_t modes[][ 2 ]{ { 1920, 1080 }, { 800, 600 }, { 1920, 1080 }, { 2560, 1440 }, { 1280, 720 }, { 1024, 768 }, { 1280, 720 } };
+
+			// collect the display's sizes.
 			for( const auto& mode : modes )
 				os::add_display_size( sizes, os::max_display_sizes, count, mode[ 0 ], mode[ 1 ] );
+
+			// and give them to the model.
 			model.set_display_sizes( sizes, count );
 			model.refresh( );
 
+			// the list is now the display's, with the current size in it.
 			char       label[ 48 ];
-			const bool display = model.resolution_count( ) == 6 && model.resolutions( )[ 0 ].m_width == 800 && model.resolutions( )[ 3 ].m_width == 1600 &&
-			                     model.resolutions( )[ 5 ].m_width == 2560 && model.current_choice( resolution ) == 3 && model.choice_label( resolution, 4, label, sizeof( label ) ) &&
-			                     std::strcmp( label, "1920 \xC3\x97 1080 (16:9)" ) == 0 && !model.choice_label( resolution, 6, label, sizeof( label ) );
+			const bool display = model.resolution_count( ) == 6 && model.resolutions( )[ 0 ].m_width == 800 &&
+			                     model.resolutions( )[ 3 ].m_width == 1600 &&
+			                     model.resolutions( )[ 5 ].m_width == 2560 && model.current_choice( resolution ) == 3 &&
+			                     model.choice_label( resolution, 4, label, sizeof( label ) ) &&
+			                     std::strcmp( label, "1920 \xC3\x97 1080 (16:9)" ) == 0 &&
+			                     !model.choice_label( resolution, 6, label, sizeof( label ) );
 
 			// none read: back to the fixed list.
 			model.set_display_sizes( nullptr, 0 );
@@ -478,32 +446,43 @@ namespace p2sr::tests {
 			// Anti-aliasing holds 4x MSAA (2): the next is 8x MSAA (3).
 			const std::size_t antialias = stepped.find( "mat_antialias" );
 			const bool        list      = chosen.choice_count( antialias ) == 4 && chosen.current_choice( antialias ) == 2;
-			const bool        same      = stepped.step( antialias, 1 ) && chosen.choose( antialias, 3 ) && stepped_game.m_log == chosen_game.m_log &&
-			                  chosen_game.m_log == "mat_antialias 8;mat_savechanges;" && value_is( chosen, "Anti-aliasing", "8x MSAA" ) && !chosen.choose( antialias, 4 );
+
+			const bool same = stepped.step( antialias, 1 ) && chosen.choose( antialias, 3 ) &&
+			                  stepped_game.m_log == chosen_game.m_log &&
+			                  chosen_game.m_log == "mat_antialias 8;mat_savechanges;" &&
+			                  value_is( chosen, "Anti-aliasing", "8x MSAA" ) && !chosen.choose( antialias, 4 );
 
 			// the display mode and the size go out together, as the arrows sent them.
 			stepped_game.m_log.clear( );
 			chosen_game.m_log.clear( );
 			const std::size_t display = option_of( chosen, "Display mode" );
-			const bool        unknown = chosen.current_choice( display ) == 3 && chosen.choice_count( option_of( chosen, "Resolution" ) ) == 0;
-			const bool        video   = stepped.step( display, 1 ) && chosen.choose( display, 0 ) && stepped_game.m_log == chosen_game.m_log &&
+			const bool        unknown = chosen.current_choice( display ) == 3 &&
+			                     chosen.choice_count( option_of( chosen, "Resolution" ) ) == 0;
+			const bool video = stepped.step( display, 1 ) && chosen.choose( display, 0 ) &&
+			                   stepped_game.m_log == chosen_game.m_log &&
 			                   chosen_game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;";
 			stepped_game.m_log.clear( );
 			chosen_game.m_log.clear( );
 			const std::size_t resolution = option_of( chosen, "Resolution" );
 			const std::size_t current    = chosen.current_choice( resolution );
-			const bool        sized      = stepped.step( resolution, 1 ) && chosen.choose( resolution, current + 1 ) && stepped_game.m_log == chosen_game.m_log &&
+			const bool        sized      = stepped.step( resolution, 1 ) && chosen.choose( resolution, current + 1 ) &&
+			                   stepped_game.m_log == chosen_game.m_log &&
 			                   chosen_game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;";
 
 			// rows that aren't choices have no list.
-			const bool others = chosen.choice_count( chosen.find( "volume" ) ) == 0 && chosen.choice_count( chosen.find( "+jump" ) ) == 0 && !chosen.choose( chosen.find( "volume" ), 0 );
+			const bool others = chosen.choice_count( chosen.find( "volume" ) ) == 0 &&
+			                    chosen.choice_count( chosen.find( "+jump" ) ) == 0 &&
+			                    !chosen.choose( chosen.find( "volume" ), 0 );
 
+			// say which part failed.
 			if( !( list && same && unknown && video && sized && others ) )
-				std::printf( "\n  list=%d same=%d unknown=%d video=%d sized=%d others=%d log=%s\n", list, same, unknown, video, sized, others, chosen_game.m_log.c_str( ) );
+				std::printf( "\n  list=%d same=%d unknown=%d video=%d sized=%d others=%d log=%s\n", list, same, unknown,
+				             video, sized, others, chosen_game.m_log.c_str( ) );
+
 			return list && same && unknown && video && sized && others;
 		}
 
-		// #946: installing reads nothing of the game; fill makes the rows
+		// installing reads nothing of the game; fill makes the rows
 		// before any page opened, as the client does once the main menu shows.
 		bool test_screen_fill( ) {
 			Ui                       ui;
@@ -512,639 +491,242 @@ namespace p2sr::tests {
 			fake_game_t              game = sample_game( );
 			GameOptionsScreen        screen;
 			screen.fill( );
+
+			// install the screen.
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
+			// rows come with fill.
 			const bool empty = *screen.model( ).row_count( ) == 0;
 			screen.fill( );
-			const bool filled = *screen.model( ).row_count( ) > 0 && value_is( screen.model( ), "Anti-aliasing", "4x MSAA" );
+			const bool filled = *screen.model( ).row_count( ) > 0 &&
+			                    value_is( screen.model( ), "Anti-aliasing", "4x MSAA" );
 			screen.remove( );
+
 			return empty && filled;
 		}
 
-		// the pages' choice rows open the dropdown over the model: the keys
-		// pick what the arrows stepped to, Left and Right still step.
+		// a choice row on Settings opens the dropdown over the model: the keys
+		// pick what the arrows went to.
 		bool test_screen_dropdown( ) {
 			Ui                       ui;
 			Config                   config;
 			settings::SettingsScreen settings( config, ui );
 			fake_game_t              game = sample_game( );
 			GameOptionsScreen        screen;
+
+			// install the screen.
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
-			std::string printed;
-			const auto  print = []( void* context, const char* line ) {
-                *static_cast< std::string* >( context ) += line;
-			};
-			const char* refresh[]{ "p2sr_options", "refresh" };
-			screen.command( 2, refresh, print, &printed );
+			settings.show_list_page( settings::video_page );
 
+			// the dropdown of a choice row.
 			const GameOptionsModel& model     = screen.model( );
-			Dropdown&               dropdown  = screen.dropdown( );
-			const auto              antialias = static_cast< std::int32_t >( model.find( "mat_antialias" ) );
-			const bool              listed    = dropdown.open( antialias ) && dropdown.count( ) == 4 && dropdown.highlighted( ) == 2 && std::strcmp( dropdown.label( 3 ), "8x MSAA" ) == 0;
+			Dropdown&               dropdown  = settings.dropdown( );
+			const auto              antialias = static_cast< std::int32_t >( game_row_id( model.find( "mat_antialias" ) ) );
+
+			const bool listed = dropdown.open( antialias ) && dropdown.count( ) == 4 && dropdown.highlighted( ) == 2 &&
+			                    std::strcmp( dropdown.label( 3 ), "8x MSAA" ) == 0;
 			dropdown.captured( ui_key::down, -1, 0 );
 			dropdown.captured( ui_key::enter, -1, 0 );
-			const bool picked = game.m_log == "mat_antialias 8;mat_savechanges;" && value_is( model, "Anti-aliasing", "8x MSAA" ) && !dropdown.showing( );
-			game.m_log.clear( );
+			const bool picked = game.m_log == "mat_antialias 8;mat_savechanges;" &&
+			                    value_is( model, "Anti-aliasing", "8x MSAA" ) && !dropdown.showing( );
 
-			dropdown.key( antialias, ui_key::left );
-			const bool stepped = game.m_log == "mat_antialias 4;mat_savechanges;";
-
-			// Resolution waits for a display mode; key and number rows have no list.
-			const bool closed = !dropdown.open( static_cast< std::int32_t >( option_of( model, "Resolution" ) ) ) && !dropdown.open( static_cast< std::int32_t >( model.find( "volume" ) ) ) &&
-			                    !dropdown.open( static_cast< std::int32_t >( model.find( "+jump" ) ) );
+			// Resolution waits for a display mode; number rows have no list.
+			const auto resolution = static_cast< std::int32_t >( game_row_id( option_of( model, "Resolution" ) ) );
+			const auto volume     = static_cast< std::int32_t >( game_row_id( model.find( "volume" ) ) );
+			const bool closed     = !dropdown.open( resolution ) && !dropdown.open( volume );
 
 			// leaving the page closes an open list.
 			dropdown.open( antialias );
-			screen.close( );
+			settings.close( );
 			const bool left = !dropdown.showing( );
 			screen.remove( );
 
-			return listed && picked && stepped && closed && left;
+			return listed && picked && closed && left;
 		}
 
-		// a capture takes the events the game window delivers, the way the UI
-		// hands them over: Space, Enter, Tab, the arrows, Backspace, both wheel
-		// directions and the five mouse buttons each bind, and Jump ends up with
-		// all of them. Escape cancels.
-		bool test_capture_events( ) {
-			fake_game_t      game = sample_game( );
-			GameOptionsModel model( game.sources( ) );
-			model.refresh( );
+		os::input_event_t key_event( os::key_t key ) {
+			os::input_event_t event{ };
+			event.m_kind = os::input_kind_t::key_down;
+			event.m_key  = key;
+
+			return event;
+		}
+
+		os::input_event_t button_event( std::int32_t button ) {
+			os::input_event_t event{ };
+			event.m_kind   = os::input_kind_t::mouse_down;
+			event.m_button = button;
+
+			return event;
+		}
+
+		os::input_event_t wheel_event( float notches ) {
+			os::input_event_t event{ };
+			event.m_kind  = os::input_kind_t::mouse_wheel;
+			event.m_wheel = notches;
+
+			return event;
+		}
+
+		// hands an event over as the UI does: captured(ev.key_identifier, ev.button, ev.wheel), as text.
+		bool deliver_capture( GameOptionsModel& model, const os::input_event_t& event ) {
+			ui_capture_t capture{ };
+			if( !capture_input( event, capture ) )
+				return false;
+
+			const std::string key_text    = std::to_string( capture.m_key_identifier );
+			const std::string button_text = std::to_string( capture.m_button );
+			const std::string wheel_text  = std::to_string( capture.m_wheel );
+			const char*       arguments[]{ key_text.c_str( ), button_text.c_str( ), wheel_text.c_str( ) };
+
+			return model.capture_key( settings::key_from_capture( arguments, 3 ) );
+		}
+
+		// every kind of input binds its key to Jump.
+		bool each_input_binds( fake_game_t& game, GameOptionsModel& model ) {
 			const std::size_t jump = model.find( "+jump" );
 
-			const auto key = []( os::key_t key ) {
-				os::input_event_t event{ };
-				event.m_kind = os::input_kind_t::key_down;
-				event.m_key  = key;
-				return event;
-			};
-			const auto button = []( std::int32_t button ) {
-				os::input_event_t event{ };
-				event.m_kind   = os::input_kind_t::mouse_down;
-				event.m_button = button;
-				return event;
-			};
-			const auto wheel = []( float notches ) {
-				os::input_event_t event{ };
-				event.m_kind  = os::input_kind_t::mouse_wheel;
-				event.m_wheel = notches;
-				return event;
-			};
+			// an input and the key it should bind.
 			struct case_t {
 				os::input_event_t m_event;
 				const char*       m_name;
 			};
+
+			// every kind of input.
 			const case_t cases[]{
-			    { key( os::key_t::space ), "SPACE" },
-			    { key( os::key_t::enter ), "ENTER" },
-			    { key( os::key_t::tab ), "TAB" },
-			    { key( os::key_t::up ), "UPARROW" },
-			    { key( os::key_t::down ), "DOWNARROW" },
-			    { key( os::key_t::left ), "LEFTARROW" },
-			    { key( os::key_t::right ), "RIGHTARROW" },
-			    { key( os::key_t::backspace ), "BACKSPACE" },
-			    { wheel( 1.0f ), "MWHEELUP" },
-			    { wheel( -1.0f ), "MWHEELDOWN" },
-			    { button( 0 ), "MOUSE1" },
-			    { button( 1 ), "MOUSE2" },
-			    { button( 2 ), "MOUSE3" },
-			    { button( 3 ), "MOUSE4" },
-			    { button( 4 ), "MOUSE5" },
+			    { key_event( os::key_t::space ), "SPACE" },
+			    { key_event( os::key_t::enter ), "ENTER" },
+			    { key_event( os::key_t::tab ), "TAB" },
+			    { key_event( os::key_t::up ), "UPARROW" },
+			    { key_event( os::key_t::down ), "DOWNARROW" },
+			    { key_event( os::key_t::left ), "LEFTARROW" },
+			    { key_event( os::key_t::right ), "RIGHTARROW" },
+			    { key_event( os::key_t::backspace ), "BACKSPACE" },
+			    { wheel_event( 1.0f ), "MWHEELUP" },
+			    { wheel_event( -1.0f ), "MWHEELDOWN" },
+			    { button_event( 0 ), "MOUSE1" },
+			    { button_event( 1 ), "MOUSE2" },
+			    { button_event( 2 ), "MOUSE3" },
+			    { button_event( 3 ), "MOUSE4" },
+			    { button_event( 4 ), "MOUSE5" },
 			};
 
-			// the arguments of captured(ev.key_identifier, ev.button, ev.wheel), as text.
-			const auto deliver = [ &model ]( const os::input_event_t& event ) {
-				ui_capture_t capture{ };
-				if( !capture_input( event, capture ) )
-					return false;
-
-				const std::string key_text    = std::to_string( capture.m_key_identifier );
-				const std::string button_text = std::to_string( capture.m_button );
-				const std::string wheel_text  = std::to_string( capture.m_wheel );
-				const char*       arguments[]{ key_text.c_str( ), button_text.c_str( ), wheel_text.c_str( ) };
-				return model.capture_key( settings::key_from_capture( arguments, 3 ) );
-			};
-
+			// each input binds its key.
 			bool every = true;
+
 			for( const case_t& entry : cases ) {
 				game.m_log.clear( );
 				const std::string expected = std::string( "bind \"" ) + entry.m_name + "\" \"+jump\";";
-				if( !model.begin_capture( jump ) || !deliver( entry.m_event ) || game.m_log != expected || model.capturing( ) ) {
+				if( !model.begin_capture( jump ) || !deliver_capture( model, entry.m_event ) ||
+				    game.m_log != expected || model.capturing( ) ) {
 					std::printf( "\n  %s didn't bind: %s\n", entry.m_name, game.m_log.c_str( ) );
 					every = false;
 				}
 			}
-			const bool all = model.keys_of( "+jump" ) == "ENTER, SPACE, BACKSPACE, TAB, UPARROW, LEFTARROW, DOWNARROW, RIGHTARROW, MOUSE1, MOUSE2, MOUSE3, MOUSE4, MOUSE5, MWHEELUP, MWHEELDOWN";
+
+			return every;
+		}
+
+		// a release or a move keeps the capture waiting, and Escape cancels it.
+		bool only_presses_capture( fake_game_t& game, GameOptionsModel& model ) {
+			const std::size_t jump = model.find( "+jump" );
 
 			// a release or a move isn't a press: the capture keeps waiting.
-			os::input_event_t release = key( os::key_t::space );
+			os::input_event_t release = key_event( os::key_t::space );
 			release.m_kind            = os::input_kind_t::key_up;
 			os::input_event_t move{ };
 			move.m_kind = os::input_kind_t::mouse_move;
 			game.m_log.clear( );
-			const bool waits = model.begin_capture( jump ) && !deliver( release ) && !deliver( move ) && model.capturing( ) && game.m_log.empty( );
+			const bool waits = model.begin_capture( jump ) && !deliver_capture( model, release ) &&
+			                   !deliver_capture( model, move ) && model.capturing( ) && game.m_log.empty( );
 
-			const bool cancels = !deliver( key( os::key_t::escape ) ) && !model.capturing( ) && game.m_log.empty( );
+			// escape only cancels.
+			const bool cancels = !deliver_capture( model, key_event( os::key_t::escape ) ) && !model.capturing( ) &&
+			                     game.m_log.empty( );
 
-			if( !( every && all && waits && cancels ) )
-				std::printf( "\n  every=%d all=%d waits=%d cancels=%d keys=%s\n", every, all, waits, cancels, model.keys_of( "+jump" ).c_str( ) );
-			return every && all && waits && cancels;
+			if( !( waits && cancels ) )
+				std::printf( "\n  waits=%d cancels=%d\n", waits, cancels );
+
+			return waits && cancels;
 		}
 
-		// the pages in Settings: three entries with their summaries, and the
-		// console's p2sr_options doing what the page does.
+		// a capture takes the game window's events as the UI hands them over: keys, both wheel
+		// directions and five mouse buttons each bind to Jump. Escape cancels.
+		bool test_capture_events( ) {
+			fake_game_t      game = sample_game( );
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+
+			const bool every = each_input_binds( game, model );
+
+			// all of them stay bound.
+			const bool all = model.keys_of( "+jump" ) ==
+			                 "ENTER, SPACE, BACKSPACE, TAB, UPARROW, LEFTARROW, DOWNARROW, RIGHTARROW, MOUSE1, MOUSE2, "
+			                 "MOUSE3, MOUSE4, MOUSE5, MWHEELUP, MWHEELDOWN";
+
+			const bool presses = only_presses_capture( game, model );
+
+			// say which part failed.
+			if( !( every && all && presses ) )
+				std::printf( "\n  every=%d all=%d presses=%d keys=%s\n", every, all, presses,
+				             model.keys_of( "+jump" ).c_str( ) );
+
+			return every && all && presses;
+		}
+
+		// its page in Settings, and the console's p2sr_options doing what the pages' rows do.
 		bool test_screen( ) {
 			Ui                       ui;
 			Config                   config;
 			settings::SettingsScreen settings( config, ui );
 			fake_game_t              game = sample_game( );
 			GameOptionsScreen        screen;
+
+			// install the screen.
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
-			const bool pages = settings.page_count( ) == 3 && std::strcmp( settings.pages( )[ 0 ].m_id, "video" ) == 0 && std::strcmp( settings.pages( )[ 2 ].m_label, "Controls" ) == 0;
+			// the keys' page, and the navigation beside it has the pages the values are rows of.
+			screen.open( );
+			const settings::SettingsModel& list  = settings.model( );
+			const bool                     pages = settings.page_count( ) == 1 &&
+			                   std::strcmp( settings.pages( )[ 0 ].m_label, "Keys & mouse" ) == 0 &&
+			                   list.page_count( ) == 4 && std::strcmp( list.pages( )[ 0 ].m_label, "Favourites" ) == 0 &&
+			                   std::strcmp( list.pages( )[ 1 ].m_label, "Video" ) == 0 &&
+			                   std::strcmp( list.pages( )[ 2 ].m_label, "Audio" ) == 0 &&
+			                   std::strcmp( list.pages( )[ 3 ].m_label, "General" ) == 0;
 
 			std::string printed;
-			const auto  print = []( void* context, const char* line ) {
-                *static_cast< std::string* >( context ) += std::string( line ) + "\n";
-			};
-			const char* refresh[]{ "p2sr_options", "refresh" };
-			screen.command( 2, refresh, print, &printed );
 
+			// set, check, bind and keys print what they did.
 			const char* set[]{ "p2sr_options", "set", "volume", "50" };
 			const char* check[]{ "p2sr_options", "check" };
 			const char* bind[]{ "p2sr_options", "bind", "+jump", "SPACE" };
 			const char* keys[]{ "p2sr_options", "keys", "+jump" };
-			printed.clear( );
-			screen.command( 4, set, print, &printed );
-			screen.command( 2, check, print, &printed );
-			screen.command( 4, bind, print, &printed );
-			screen.command( 3, keys, print, &printed );
-			const bool console = printed == "[p2sr] game options: set volume to 50\n[p2sr] game options: 0 values differ from the game's\n"
-			                                "[p2sr] game options: bound SPACE to +jump\n[p2sr] game options: +jump is on: SPACE\n" &&
-			                     game.m_variables[ "volume" ] == 0.5f;
+			screen.command( 4, set, append_line, &printed );
+			screen.command( 2, check, append_line, &printed );
+			screen.command( 4, bind, append_line, &printed );
+			screen.command( 3, keys, append_line, &printed );
+			const bool console =
+			    printed ==
+			        "[p2sr] game options: set volume to 50\n[p2sr] game options: 0 values differ from the game's\n"
+			        "[p2sr] game options: bound SPACE to +jump\n[p2sr] game options: +jump is on: SPACE\n" &&
+			    game.m_variables[ "volume" ] == 0.5f;
 
+			// remove closes.
 			screen.remove( );
 			const bool removed = !screen.showing( );
+
+			if( !( pages && console && removed ) )
+				std::printf( "\n  pages=%d console=%d removed=%d (%s)\n", pages, console, removed, printed.c_str( ) );
+
 			return pages && console && removed;
 		}
 
-		// Settings' search (#610) finds every page's rows, before any page
-		// was opened: a match opens its page at its sub-section with the row
-		// highlighted, and picking a sub-section ends the highlight.
-		bool test_settings_search( ) {
-			Ui                       ui;
-			Config                   config;
-			settings::SettingsScreen settings( config, ui );
-			fake_game_t              game = sample_game( );
-			GameOptionsScreen        screen;
-			config.add( { "sample_scale", "client", "Sample", "Sample scale", "A row of the list.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) || !settings.open( ) )
-				return false;
-
-			settings.set_query( "anti-aliasing" );
-			const settings::SettingsSearch&  search = settings.search( );
-			const settings::search_result_t* match  = search.first_match( );
-			const bool                       found  = match && match->m_page == 0 && std::strcmp( match->m_label, "Anti-aliasing" ) == 0 && std::strcmp( search.results( )[ 0 ].m_label, "Video" ) == 0 &&
-			                   std::strcmp( search.results( )[ 1 ].m_label, "Quality" ) == 0;
-
-			const std::size_t  antialias = screen.model( ).find( "mat_antialias" );
-			const std::int32_t quality   = screen.model( ).find_section( page_t::video, "Quality" );
-			const bool         opened    = match && settings.open_result( static_cast< std::size_t >( match->m_index ) ) && ui.showing( GameOptionsScreen::screen_ids[ 0 ] ) &&
-			                    !ui.showing( settings::SettingsScreen::screen_id ) && screen.highlight( ) == static_cast< std::int32_t >( antialias ) && quality > 0;
-
-			// another page's rows, by their help text; the keys on Controls too.
-			settings.show( -1 );
-			settings.set_query( "music" );
-			const settings::search_result_t* music = settings.search( ).first_match( );
-			const bool                       audio = music && music->m_page == 1 && screen.highlight( ) == static_cast< std::int32_t >( antialias );
-			settings.set_query( "jump" );
-			const settings::search_result_t* jump  = settings.search( ).first_match( );
-			const bool                       binds = jump && jump->m_page == 2 && jump->m_item == static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
-
-			screen.select_section( 0 );
-			const bool ended = screen.highlight( ) == -1;
-
-			// #721: a search from one of these pages is the same one: another
-			// page's row, by its variable, then a row of the list.
-			screen.open( page_t::audio );
-			settings.set_query( "fps_max" );
-			const settings::search_result_t* cap   = settings.search( ).first_match( );
-			const bool                       other = cap && std::strcmp( cap->m_label, "FPS cap" ) == 0 && settings.open_result( static_cast< std::size_t >( cap->m_index ) ) &&
-			                   ui.showing( GameOptionsScreen::screen_ids[ 0 ] ) && !ui.showing( GameOptionsScreen::screen_ids[ 1 ] );
-			settings.set_query( "sample scale" );
-			const settings::search_result_t* scale = settings.search( ).first_match( );
-			const bool                       list  = scale && scale->m_page == -1 && settings.open_result( static_cast< std::size_t >( scale->m_index ) ) && ui.showing( settings::SettingsScreen::screen_id ) &&
-			                  !ui.showing( GameOptionsScreen::screen_ids[ 0 ] ) && settings.highlight( ) == static_cast< std::int32_t >( config.find( "sample_scale" ) );
-
-			// picking a sub-section, or leaving the page, ends a search.
-			screen.open( page_t::controls );
-			settings.set_query( "jump" );
-			screen.select_section( 1 );
-			const bool picked = !settings.search( ).searching( );
-			settings.set_query( "jump" );
-			screen.close( );
-			const bool left = !settings.search( ).searching( );
-			screen.remove( );
-			return found && opened && audio && binds && ended && other && list && picked && left;
-		}
-
-		// #249: the FOVs kept in the client's own config, off the Settings
-		// screen: nothing to restore at first, the range is the Video row's,
-		// an unchanged value isn't written again, and it is there after the
-		// config loads again. the portal gun's (#248) is kept beside it.
-		bool test_remembered_options( ) {
-			TempFolder folder{ "remembered_options" };
-			char       line[ 32 ]{ };
-			{
-				Config config;
-				if( !config.load( folder.path( ) ) )
-					return false;
-				RememberedCvar fov;
-				if( fov.restore_command( line, sizeof( line ) ) || fov.remember( 105.0f ) || fov.cvar( ) || !fov.install( config, remembered_fov ) )
-					return false;
-
-				const bool empty   = !fov.restore_command( line, sizeof( line ) ) && fov.remembered( ) == 0.0f && std::strcmp( fov.cvar( ), "cl_fov" ) == 0;
-				const bool ranged  = !fov.remember( 30.0f ) && !fov.remember( 200.0f ) && fov.remembered( ) == 0.0f;
-				const bool kept    = fov.remember( 105.0f ) && !fov.remember( 105.0f ) && fov.restore_command( line, sizeof( line ) ) && std::strcmp( line, "cl_fov 105" ) == 0;
-				const bool cramped = !fov.restore_command( line, 4 );
-				const bool hidden  = std::strchr( remembered_fov.m_setting, '.' ) != nullptr && config.find( remembered_fov.m_setting ) != invalid_setting;
-				const bool twice   = fov.install( config, remembered_fov ) && fov.remembered( ) == 105.0f;
-
-				// the portal gun's: its own hidden setting, cvar and range (40 to 90).
-				RememberedCvar viewmodel;
-				const bool     gun = viewmodel.install( config, remembered_viewmodel_fov ) && viewmodel.remembered( ) == 0.0f && !viewmodel.remember( 105.0f ) &&
-				                 !viewmodel.remember( 35.0f ) && viewmodel.remember( 70.0f ) && viewmodel.restore_command( line, sizeof( line ) ) &&
-				                 std::strcmp( line, "cl_viewmodelfov 70" ) == 0 && std::strchr( remembered_viewmodel_fov.m_setting, '.' ) != nullptr && fov.remembered( ) == 105.0f;
-				// #424: the FPS cap the same way, from 30 to 999: load_uncap's 0
-				// during a load is never kept. it needs no hold row.
-				RememberedCvar fps;
-				const bool     cap = fps.install( config, remembered_fps_max ) && !fps.remember( 0.0f ) && !fps.remember( 29.0f ) && !fps.remember( 1000.0f ) && fps.remember( 144.0f ) &&
-				                 fps.restore_command( line, sizeof( line ) ) && std::strcmp( line, "fps_max 144" ) == 0 && std::strchr( remembered_fps_max.m_setting, '.' ) != nullptr;
-				bool unheld = false;
-				for( const kept_option_t& option : kept_options )
-					unheld = unheld || ( option.m_option == &remembered_fps_max && option.m_hold == feature_t::count );
-				if( !( empty && ranged && kept && cramped && hidden && twice && gun && cap && unheld ) ) {
-					std::printf( "  empty=%d ranged=%d kept=%d cramped=%d hidden=%d twice=%d gun=%d cap=%d unheld=%d\n", empty, ranged, kept, cramped, hidden, twice, gun, cap, unheld );
-					return false;
-				}
-			}
-
-			Config         config;
-			RememberedCvar fov;
-			RememberedCvar viewmodel;
-			RememberedCvar fps;
-			return config.load( folder.path( ) ) && fov.install( config, remembered_fov ) && fov.remembered( ) == 105.0f && fov.restore_command( line, sizeof( line ) ) &&
-			       std::strcmp( line, "cl_fov 105" ) == 0 && viewmodel.install( config, remembered_viewmodel_fov ) && viewmodel.remembered( ) == 70.0f &&
-			       fps.install( config, remembered_fps_max ) && fps.remembered( ) == 144.0f;
-		}
-
-		// #549: the portal visibility and save screenshot rows are Video toggles
-		// the client owns: off with nothing saved (the game's own 1 is not kept),
-		// the "set it off" command is always there, and only a row changes them.
-		bool test_owned_options( ) {
-			TempFolder folder{ "owned_options" };
-			char       line[ 64 ]{ };
-			{
-				Config config;
-				if( !config.load( folder.path( ) ) )
-					return false;
-				RememberedCvar pvs;
-				RememberedCvar shot;
-				const bool     fresh = pvs.install( config, remembered_portal_pvs ) && shot.install( config, remembered_save_screenshot ) && pvs.owned( ) && shot.owned( ) && pvs.remembered( ) == 0.0f &&
-				                   shot.remembered( ) == 0.0f && pvs.restore_command( line, sizeof( line ) ) && std::strcmp( line, "r_portal_use_pvs_optimization 0" ) == 0 &&
-				                   shot.restore_command( line, sizeof( line ) ) && std::strcmp( line, "save_screenshot 0" ) == 0;
-				const bool kept = !pvs.remember( 2.0f ) && pvs.remember( 1.0f ) && pvs.restore_command( line, sizeof( line ) ) && std::strcmp( line, "r_portal_use_pvs_optimization 1" ) == 0 &&
-				                  shot.remember( 1.0f ) && shot.remember( 0.0f ) && shot.restore_command( line, sizeof( line ) ) && std::strcmp( line, "save_screenshot 0" ) == 0;
-				if( !fresh || !kept )
-					return false;
-			}
-
-			Config         config;
-			RememberedCvar pvs;
-			RememberedCvar shot;
-			const bool     restart = config.load( folder.path( ) ) && pvs.install( config, remembered_portal_pvs ) && shot.install( config, remembered_save_screenshot ) && pvs.remembered( ) == 1.0f &&
-			                     shot.remembered( ) == 0.0f;
-
-			// both rows are Video toggles that send the cvar, whatever the game held.
-			fake_game_t      game = sample_game( );
-			GameOptionsModel model( game.sources( ) );
-			model.refresh( );
-			const bool rows = row_of( model, "Portal visibility optimization" ) && row_of( model, "Screenshots with saves" ) && row_of( model, "Portal visibility optimization" )->m_on &&
-			                  model.toggle( model.find( "r_portal_use_pvs_optimization" ) ) && game.m_variables[ "r_portal_use_pvs_optimization" ] == 0.0f &&
-			                  model.toggle( model.find( "save_screenshot" ) ) && game.m_variables[ "save_screenshot" ] == 0.0f;
-
-			int held = 0;
-			for( const kept_option_t& option : kept_options ) {
-				if( ( option.m_option == &remembered_portal_pvs || option.m_option == &remembered_save_screenshot ) && option.m_hold == feature_t::count )
-					++held;
-			}
-			if( !( restart && rows && held == 2 ) )
-				std::printf( "  restart=%d rows=%d held=%d\n", restart, rows, held );
-			return restart && rows && held == 2;
-		}
-
-		// #424: every key a player binds is a game bind on the Controls page,
-		// the client's actions too, after the mouse (#909), and no other page
-		// has one.
-		bool test_keys_on_controls( ) {
-			fake_game_t game                           = sample_game( );
-			game.m_binds[ settings::key_named( "r" ) ] = "p2sr_restart";
-			GameOptionsModel model( game.sources( ) );
-			model.refresh( );
-
-			bool        only_binds = true;
-			std::size_t keys{ };
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const option_row_t& row = model.rows( )[ index ];
-				if( row.m_heading )
-					continue;
-				const bool key = row.m_kind == static_cast< std::int32_t >( option_kind_t::key );
-				only_binds     = only_binds && ( !key || row.m_page == static_cast< std::int32_t >( page_t::controls ) );
-				keys += key ? 1 : 0;
-			}
-			const char* const client[]{ "p2sr_restart",
-			                            "p2sr_practice save_bookmark",
-			                            "p2sr_practice load_bookmark",
-			                            "p2sr_practice save_savestate",
-			                            "p2sr_practice load_savestate",
-			                            "p2sr_practice noclip",
-			                            "p2sr_practice timescale",
-			                            "p2sr_practice restart_segment",
-			                            "p2sr_practice loop_bookmarks",
-			                            "p2sr_practice loop_splits",
-			                            "p2sr_practice slot_serial",
-			                            "p2sr_trigger edit",
-			                            "p2sr_trigger zone",
-			                            "toggleconsole" };
-			bool              all = true;
-			for( const char* command : client )
-				all = all && model.find( command ) != GameOptionsModel::option_count( );
-			// every old key setting's command has its row there.
-			for( const old_key_t& old : old_keys )
-				all = all && model.find( old.m_command ) != GameOptionsModel::option_count( );
-
-			const bool restart = model.keys_of( "p2sr_restart" ) == "r" && row_of( model, "Restart" ) && !row_of( model, "Restart" )->m_conflict;
-			return only_binds && keys > 13 && all && restart;
-		}
-
-		// #909: Setting binds is Controls' last sub-section even while it has
-		// no row, its heading's note saying how to add one, until a bind gets
-		// its row there.
-		bool test_setting_binds_section( ) {
-			fake_game_t      game = sample_game( );
-			GameOptionsModel model( game.sources( ) );
-			model.refresh( );
-			const std::int32_t  section = model.find_section( page_t::controls, GameOptionsModel::setting_binds_section );
-			const option_row_t* heading{ };
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const option_row_t& row = model.rows( )[ index ];
-				if( row.m_heading && row.m_section == section && row.m_page == static_cast< std::int32_t >( page_t::controls ) )
-					heading = &row;
-			}
-			const bool        empty = model.setting_bind_count( ) == 0 && section > 0 && heading && std::strcmp( heading->m_note, GameOptionsModel::no_setting_binds ) == 0;
-			const std::size_t added = model.add_setting_bind( "+p2sr_setting_on feature_hud" );
-			const bool        noted = added != GameOptionsModel::no_option && heading->m_note[ 0 ] == '\0' && model.find_section( page_t::controls, GameOptionsModel::setting_binds_section ) == section;
-			if( !( empty && noted ) )
-				std::printf( "\n  empty=%d noted=%d\n", empty, noted );
-			return empty && noted;
-		}
-
-		// #609: Settings rows' binds are listed in their own group on the
-		// Controls page, named after their row, and bound and cleared as any
-		// other key row; one picked from a row's menu waits there without a key.
-		bool test_setting_binds( ) {
-			fake_game_t game                           = sample_game( );
-			game.m_binds[ settings::key_named( "k" ) ] = "+p2sr_setting_on feature_hud";
-			game.m_binds[ settings::key_named( "j" ) ] = "+jump; p2sr_setting_toggle mystery_row";
-			sources_t sources                          = game.sources( );
-			sources.m_setting_text                     = []( void*, const char* setting, const char*& label, const char*& description ) {
-                if( std::strcmp( setting, "feature_hud" ) != 0 )
-                    return false;
-                label       = "HUD";
-                description = "Draw the in-run HUD.";
-                return true;
-			};
-			GameOptionsModel model( sources );
-			model.refresh( );
-
-			const std::size_t held  = model.find( "+p2sr_setting_on feature_hud" );
-			const bool        shown = model.setting_bind_count( ) == 2 && held >= GameOptionsModel::setting_bind_base && value_is( model, "HUD: on while held", "K" ) &&
-			                   value_is( model, "mystery_row: toggle", "J" ) && std::strcmp( row_of( model, "HUD: on while held" )->m_description, "Draw the in-run HUD." ) == 0 &&
-			                   row_of( model, "HUD: on while held" )->m_page == static_cast< std::int32_t >( page_t::controls ) &&
-			                   model.find_section( page_t::controls, GameOptionsModel::setting_binds_section ) >= 0 && value_is( model, "Jump", "J" );
-
-			// one from a row's menu: listed without a key, then bound.
-			const std::size_t off   = model.add_setting_bind( "+p2sr_setting_off feature_hud" );
-			const bool        added = off != GameOptionsModel::no_option && model.setting_bind_count( ) == 3 && value_is( model, "HUD: off while held", "Not bound" ) &&
-			                   model.begin_capture( off ) && model.capture_key( settings::key_named( "l" ) ) && game.m_log == "bind \"l\" \"+p2sr_setting_off feature_hud\";" &&
-			                   value_is( model, "HUD: off while held", "L" ) && model.add_setting_bind( "+p2sr_setting_off feature_hud" ) == model.find( "+p2sr_setting_off feature_hud" ) &&
-			                   model.add_setting_bind( "+jump" ) == GameOptionsModel::no_option;
-			game.m_log.clear( );
-
-			// #711: clearing a row's last key takes the row away at once, and only
-			// that kind's; binding it again brings it back.
-			const bool cleared = model.clear_key( model.find( "+p2sr_setting_on feature_hud" ) ) && game.m_log == "unbind \"k\";" && model.setting_bind_count( ) == 2 &&
-			                     !row_of( model, "HUD: on while held" ) && model.find( "+p2sr_setting_on feature_hud" ) == GameOptionsModel::option_count( ) && value_is( model, "HUD: off while held", "L" );
-			const bool by_key = model.remove_key( model.find( "+p2sr_setting_off feature_hud" ), settings::key_named( "l" ) ) && model.setting_bind_count( ) == 1;
-			const auto bind_l = [ & ] {
-				return model.begin_capture( model.add_setting_bind( "+p2sr_setting_off feature_hud" ) ) && model.capture_key( settings::key_named( "l" ) ) && value_is( model, "HUD: off while held", "L" );
-			};
-
-			// so does the Settings row menu's Remove.
-			const bool by_menu = bind_l( ) && model.clear_command( "+p2sr_setting_off feature_hud" ) && model.setting_bind_count( ) == 1 && !row_of( model, "HUD: off while held" );
-
-			// a capture that waits keeps its row when one above it goes.
-			const std::size_t first   = model.add_setting_bind( "+p2sr_setting_on feature_hud" );
-			const std::size_t waiting = model.add_setting_bind( "p2sr_setting_toggle other_row" );
-			const bool        kept    = first < waiting && model.begin_capture( waiting ) && model.clear_key( first ) && model.capturing( ) && model.capture_key( settings::key_named( "k" ) ) &&
-			                  value_is( model, "other_row: toggle", "K" ) && model.clear_key( model.find( "p2sr_setting_toggle other_row" ) );
-			const bool gone = by_key && by_menu && kept && bind_l( );
-
-			return shown && added && cleared && gone;
-		}
-
-		// #424: an old key setting becomes a game bind once, over what the
-		// game bound to the key (the old listener took it first), unless it
-		// runs the command already; every old setting is cleared, so the
-		// next start does nothing.
-		bool test_old_keys( ) {
-			fake_game_t game                            = sample_game( );
-			game.m_binds[ settings::key_named( "g" ) ]  = "+mouse_menu";
-			game.m_binds[ settings::key_named( "F8" ) ] = "say hi; p2sr_trigger zone";
-			Config config;
-			config.add( { "noclip_key", "client", "Practice", "Noclip", "An old key.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr } );
-			config.add( { "timescale_key", "client", "Practice", "Timescale", "An old key.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr } );
-			config.set_key( config.find( "noclip_key" ), settings::key_named( "v" ) );
-			config.set_key( config.find( "timescale_key" ), settings::key_named( "g" ) );
-
-			const sources_t   sources = game.sources( );
-			const std::size_t made    = move_old_keys( config, sources );
-			// noclip on V, the timescale over G's +mouse_menu, restart on its
-			// old default R, the editor on F7; F8 runs its command already.
-			const bool bound = made == 4 && game.m_binds[ settings::key_named( "v" ) ] == "p2sr_practice noclip" && game.m_binds[ settings::key_named( "r" ) ] == "p2sr_restart" &&
-			                   game.m_binds[ settings::key_named( "F7" ) ] == "p2sr_trigger edit" && game.m_binds[ settings::key_named( "F8" ) ] == "say hi; p2sr_trigger zone" &&
-			                   game.m_binds[ settings::key_named( "g" ) ] == "p2sr_practice timescale";
-			bool cleared = true;
-			for( const old_key_t& old : old_keys )
-				cleared = cleared && config.find( old.m_setting ) != invalid_setting && config.key( config.find( old.m_setting ) ) == settings::key_none;
-
-			// the player moved R to something else since: nothing comes back.
-			game.m_binds[ settings::key_named( "r" ) ] = "";
-			const bool once                            = move_old_keys( config, sources ) == 0 && game.m_binds[ settings::key_named( "r" ) ].empty( );
-
-			// never listed in Settings.
-			bool hidden = true;
-			for( const old_key_t& old : old_keys )
-				hidden = hidden && !settings::SettingsModel::listed( *config.info( config.find( old.m_setting ) ) );
-			return bound && cleared && once && hidden;
-		}
-
-		// #712: the Controls page's old quick save and load become the game's own
-		// commands; whatever else a key runs stays.
-		bool test_old_commands( ) {
-			fake_game_t game                            = sample_game( );
-			game.m_binds[ settings::key_named( "F6" ) ] = "save_quick";
-			game.m_binds[ settings::key_named( "F9" ) ] = "say hi; load_quick; +jump";
-			const sources_t sources                     = game.sources( );
-			const bool      moved                       = move_old_commands( sources ) == 2 && game.m_binds[ settings::key_named( "F6" ) ] == "save quick" &&
-			                   game.m_binds[ settings::key_named( "F9" ) ] == "say hi; load quick; +jump" && move_old_commands( sources ) == 0;
-
-			GameOptionsModel model( sources );
-			model.refresh( );
-			return moved && value_is( model, "Quick save", "F6" ) && value_is( model, "Quick load", "F9" ) && model.find( "save_quick" ) == GameOptionsModel::option_count( ) &&
-			       model.find( "load_quick" ) == GameOptionsModel::option_count( );
-		}
-
-		// #710: a key runs a game action, a setting bind and a command the page
-		// doesn't know; each can go without the others.
-		bool test_several_commands( ) {
-			fake_game_t game                           = sample_game( );
-			game.m_binds[ settings::key_named( "k" ) ] = "+jump; say hi";
-			GameOptionsModel model( game.sources( ) );
-			model.refresh( );
-
-			// a command that isn't held goes before one that is: the game runs a
-			// bind that starts with "+" again when the key goes up.
-			const bool mixed = model.begin_capture( model.add_setting_bind( "p2sr_setting_toggle feature_hud" ) ) && model.capture_key( settings::key_named( "k" ) ) &&
-			                   game.m_binds[ settings::key_named( "k" ) ] == "p2sr_setting_toggle feature_hud; +jump; say hi" && model.setting_bind_count( ) == 1 && value_is( model, "Jump", "K" ) &&
-			                   row_of( model, "Jump" )->m_other_count == 2;
-
-			// the row's own remove buttons: the setting bind, then the text.
-			const std::size_t jump = model.find( "+jump" );
-			const bool        one  = model.remove_other( jump, 0 ) && game.m_binds[ settings::key_named( "k" ) ] == "+jump; say hi" && model.setting_bind_count( ) == 0 && !model.remove_other( jump, 1 );
-			const bool        all  = model.remove_other( jump, 0 ) && game.m_binds[ settings::key_named( "k" ) ] == "+jump" && !model.remove_other( jump, 0 );
-
-			// more than the game's console takes on one line: nothing is lost.
-			const std::string full( 490, 'x' );
-			game.m_binds[ settings::key_named( "k" ) ] = full;
-			model.refresh( );
-			const bool kept = model.begin_capture( jump ) && !model.capture_key( settings::key_named( "k" ) ) && game.m_binds[ settings::key_named( "k" ) ] == full && row_of( model, "Jump" )->m_conflict;
-			return mixed && one && all && kept;
-		}
-
-		// #710: the releases the game leaves out when a key runs several
-		// commands.
-		bool test_held_keys( ) {
-			char       line[ 128 ];
-			const auto missing = [ &line ]( const char* bind ) {
-				return missing_releases( bind, 65, line, sizeof( line ) ) ? line : "";
-			};
-			const bool lines = std::strcmp( missing( "+jump; +use" ), "-use 65" ) == 0 && std::strcmp( missing( "say hi; +jump" ), "-jump" ) == 0 &&
-			                   std::strcmp( missing( "+jump; +use; +duck" ), "-use;-duck 65" ) == 0 && !missing( "+jump" )[ 0 ] && !missing( "say hi; say +1" )[ 0 ] && !missing( "" )[ 0 ] && !missing( nullptr )[ 0 ];
-
-			std::string    log;
-			held_sources_t sources{ };
-			sources.m_binding = []( void*, std::int32_t code ) {
-				return code == 20 ? "+jump; +use" : code == 21 ? "+duck"
-				                                               : "";
-			};
-			sources.m_command = []( void* context, const char* command ) {
-				*static_cast< std::string* >( context ) += command;
-				return true;
-			};
-			sources.m_context = &log;
-			for( std::int32_t code = 19; code < 23; ++code )
-				release_key( sources, code );
-			return lines && log == "-use 20";
-		}
-
-		// #873: Reset and Restore defaults set the game's values; rows the
-		// game picks for the hardware have none.
-		bool test_defaults( ) {
-			fake_game_t game              = sample_game( );
-			game.m_variables[ "m_pitch" ] = -0.03f;
-			GameOptionsModel model( game.sources( ) );
-			model.refresh( );
-
-			const std::size_t volume = model.find( "volume" );
-			const bool        rows   = row_of( model, "Master volume" )->m_resettable && !row_of( model, "Master volume" )->m_at_default && row_of( model, "Voice volume" )->m_at_default &&
-			                  !row_of( model, "Anti-aliasing" )->m_resettable && !row_of( model, "Resolution" )->m_resettable && std::strcmp( row_of( model, "Master volume" )->m_range, "0% to 100%" ) == 0 &&
-			                  std::strcmp( row_of( model, "Brightness" )->m_range, "1.6 to 2.6" ) == 0;
-			const bool reset = model.reset( volume ) && game.m_variables[ "volume" ] == 1.0f && row_of( model, "Master volume" )->m_at_default && !model.can_undo( ) &&
-			                   !model.reset( model.find( "mat_antialias" ) );
-
-			// Invert mouse goes back to not inverted at the same sensitivity.
-			const bool invert = model.reset( model.find( "m_pitch" ) ) && std::fabs( game.m_variables[ "m_pitch" ] - 0.03f ) < 1e-6f;
-
-			// a page at once, and back with one undo.
-			game.m_log.clear( );
-			const bool restored = model.restore_defaults( page_t::video ) && game.m_variables[ "r_portal_use_pvs_optimization" ] == 0.0f && game.m_variables[ "save_screenshot" ] == 0.0f &&
-			                      game.m_variables[ "mat_antialias" ] == 4.0f && game.m_log.find( "mat_setvideomode" ) == std::string::npos && model.can_undo( ) &&
-			                      std::strcmp( model.undo_text( ), "Restored the defaults" ) == 0;
-			const bool undone = model.undo( ) && game.m_variables[ "r_portal_use_pvs_optimization" ] == 1.0f && game.m_variables[ "save_screenshot" ] == 1.0f && !model.can_undo( );
-
-			if( !( rows && reset && invert && restored && undone ) )
-				std::printf( "\n  rows=%d reset=%d invert=%d restored=%d undone=%d\n", rows, reset, invert, restored, undone );
-			return rows && reset && invert && restored && undone;
-		}
-
-		// #873: Clear and Reset on key rows can be taken back, but never over
-		// a key that changed since; Restore default binds keeps the client's.
-		bool test_bind_undo( ) {
-			fake_game_t game                                    = sample_game( );
-			game.m_binds[ settings::key_named( "w" ) ]          = "+forward; +remote_view";
-			game.m_binds[ settings::key_named( "SPACE" ) ]      = "+jump";
-			game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] = "+jump";
-			game.m_binds[ settings::key_named( "r" ) ]          = "p2sr_restart";
-			GameOptionsModel model( game.sources( ) );
-			model.refresh( );
-
-			const std::size_t jump    = model.find( "+jump" );
-			const bool        cleared = model.clear_key( jump ) && game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) && model.can_undo( ) &&
-			                     std::strcmp( model.undo_text( ), "Cleared the keys of Jump" ) == 0;
-			const std::uint32_t serial = model.undo_serial( );
-			const bool          undone = model.undo( ) && game.m_binds[ settings::key_named( "SPACE" ) ] == "+jump" && game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump" &&
-			                    !model.can_undo( ) && value_is( model, "Jump", "Space, Wheel Down" );
-
-			// a key bound again after the clear keeps its new bind.
-			model.clear_key( jump );
-			model.begin_capture( model.find( "+use" ) );
-			model.capture_key( settings::key_named( "SPACE" ) );
-			const bool kept = model.undo_serial( ) == serial + 1 && model.undo( ) && game.m_binds[ settings::key_named( "SPACE" ) ] == "+use" &&
-			                  game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump";
-
-			// Reset: the game's keys only, after what they do already.
-			game.m_binds[ settings::key_named( "SPACE" ) ] = "";
-			model.refresh( );
-			const bool reset = !row_of( model, "Jump" )->m_at_default && model.reset( jump ) && game.m_binds[ settings::key_named( "SPACE" ) ] == "+jump" &&
-			                   game.m_binds[ settings::key_named( "MWHEELDOWN" ) ].empty( ) && row_of( model, "Jump" )->m_at_default && !row_of( model, "Restart" )->m_resettable;
-
-			// every action the game binds, and the client's Restart stays.
-			const bool restored = model.restore_defaults( page_t::controls ) && game.m_binds[ settings::key_named( "w" ) ] == "+forward" &&
-			                      game.m_binds[ settings::key_named( "TAB" ) ] == "+remote_view" && game.m_binds[ settings::key_named( "CTRL" ) ] == "+duck" &&
-			                      game.m_binds[ settings::key_named( "r" ) ] == "p2sr_restart" && std::strcmp( model.undo_text( ), "Restored the defaults" ) == 0;
-			const bool back = model.undo( ) && game.m_binds[ settings::key_named( "w" ) ] == "+forward; +remote_view" && game.m_binds[ settings::key_named( "TAB" ) ].empty( );
-
-			if( !( cleared && undone && kept && reset && restored && back ) )
-				std::printf( "\n  cleared=%d undone=%d kept=%d reset=%d restored=%d back=%d\n", cleared, undone, kept, reset, restored, back );
-			return cleared && undone && kept && reset && restored && back;
-		}
-
-		// #873: a new resolution or display mode is on trial until kept;
+		// a new resolution or display mode is on trial until kept;
 		// reverting goes back to the mode before the trial's first change.
 		bool test_video_trial( ) {
 			fake_game_t game = sample_game( );
@@ -1152,143 +734,44 @@ namespace p2sr::tests {
 			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
 
+			// two changes make one trial.
 			const std::size_t resolution = option_of( model, "Resolution" );
 			const std::size_t display    = option_of( model, "Display mode" );
 			const bool        none       = !model.video_trial( ) && !model.revert_video( ) && !model.keep_video( );
-			const bool        trial      = model.step( resolution, 1 ) && model.step( display, 1 ) && model.video_trial( ) && model.trial_serial( ) == 2;
+
+			const bool trial = model.step( resolution, 1 ) && model.step( display, 1 ) && model.video_trial( ) &&
+			                   model.trial_serial( ) == 2;
+
+			// reverting goes back to the first mode.
 			game.m_log.clear( );
-			const bool reverted = model.revert_video( ) && game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" && !model.video_trial( ) &&
-			                      value_is( model, "Resolution", "1920 \xC3\x97 1080 (16:9)" ) && value_is( model, "Display mode", "Fullscreen" );
+			const bool reverted = model.revert_video( ) &&
+			                      game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" &&
+			                      !model.video_trial( ) &&
+			                      value_is( model, "Resolution", "1920 \xC3\x97 1080 (16:9)" ) &&
+			                      value_is( model, "Display mode", "Exclusive fullscreen" );
 
 			game.m_log.clear( );
-			const bool kept = model.step( resolution, 1 ) && model.keep_video( ) && !model.video_trial( ) && !model.revert_video( ) &&
-			                  game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;";
+			const bool kept = model.step( resolution, 1 ) && model.keep_video( ) && !model.video_trial( ) &&
+			                  !model.revert_video( ) && game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;";
 
 			// back to the mode before by hand ends the trial; other rows start none.
-			const bool by_hand = model.step( resolution, 1 ) && model.step( resolution, -1 ) && !model.video_trial( ) && model.step( model.find( "mat_antialias" ), 1 ) && !model.video_trial( );
+			const bool by_hand = model.step( resolution, 1 ) && model.step( resolution, -1 ) && !model.video_trial( ) &&
+			                     model.step( model.find( "mat_antialias" ), 1 ) && !model.video_trial( );
 
+			// say which part failed.
 			if( !( none && trial && reverted && kept && by_hand ) )
-				std::printf( "\n  none=%d trial=%d reverted=%d kept=%d by_hand=%d log=%s\n", none, trial, reverted, kept, by_hand, game.m_log.c_str( ) );
+				std::printf( "\n  none=%d trial=%d reverted=%d kept=%d by_hand=%d log=%s\n", none, trial, reverted,
+				             kept, by_hand, game.m_log.c_str( ) );
+
 			return none && trial && reverted && kept && by_hand;
 		}
 
-		// #873: the keyboard moves between a page's rows and changes them.
-		bool test_keyboard( ) {
-			Ui                       ui;
-			Config                   config;
-			settings::SettingsScreen settings( config, ui );
-			fake_game_t              game = sample_game( );
-			GameOptionsScreen        screen;
-			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
-				return false;
-
-			std::string printed;
-			const auto  print = []( void* context, const char* line ) {
-                *static_cast< std::string* >( context ) += line;
-			};
-			const char* refresh[]{ "p2sr_options", "refresh" };
-			screen.command( 2, refresh, print, &printed );
-			const GameOptionsModel& model = screen.model( );
-
-			// Video's Display: Resolution first, then Display mode and Render scale.
-			screen.key( ui_key::down, false, false );
-			const bool first = screen.focus( ) == static_cast< std::int32_t >( option_of( model, "Resolution" ) );
-			screen.key( ui_key::down, false, false );
-			screen.key( ui_key::down, false, false );
-			screen.key( ui_key::left, false, false );
-			const bool stepped = screen.focus( ) == static_cast< std::int32_t >( model.find( "mat_viewportscale" ) ) && std::fabs( game.m_variables[ "mat_viewportscale" ] - 0.95f ) < 1e-6f;
-			screen.key( ui_key::del, false, false );
-			const bool reset = game.m_variables[ "mat_viewportscale" ] == 1.0f;
-			const auto vsync = static_cast< std::int32_t >( model.find( "mat_vsync" ) );
-			for( int step = 0; step < 10 && screen.focus( ) != vsync; ++step )
-				screen.key( ui_key::down, false, false );
-			screen.key( ui_key::space, false, false );
-			const bool toggled = screen.focus( ) == vsync && game.m_variables[ "mat_vsync" ] == 1.0f;
-			screen.key( ui_key::right, false, false );
-			const bool stays = game.m_variables[ "mat_vsync" ] == 1.0f && screen.focus( ) == vsync;
-
-			// #902: the page is one list, so Down goes on past Display's last
-			// row into Quality, and Home and End reach the page's ends.
-			const auto antialias = static_cast< std::int32_t >( model.find( "mat_antialias" ) );
-			screen.key( ui_key::down, false, false );
-			const bool onward = screen.focus( ) == antialias;
-			screen.key( ui_key::end, false, false );
-			const bool end = screen.focus( ) != antialias && screen.focus( ) >= 0;
-			screen.key( ui_key::home, false, false );
-			const bool home = screen.focus( ) == static_cast< std::int32_t >( option_of( model, "Resolution" ) );
-
-			// Page Down scrolls smoothly to the next sub-section, the focus on
-			// its first row; Page Up back. Picking one in the navigation
-			// scrolls there too, and the keyboard goes on from it.
-			const ui_model_t handle = screen.handle( );
-			screen.select_section( 0 );
-			screen.key( ui_key::page_down, false, false );
-			const settings::page_jump_t down  = settings.page_jump( handle );
-			const bool                  paged = settings.subsection( handle ) == 1 && down.m_section == 1 && !down.m_instant && screen.focus( ) == antialias;
-			screen.key( ui_key::page_up, false, false );
-			const bool up = settings.subsection( handle ) == 0 && settings.page_jump( handle ).m_serial == down.m_serial + 1;
-			screen.select_section( 1 );
-			screen.key( ui_key::down, false, false );
-			const bool picked = settings.subsection( handle ) == 1 && screen.focus( ) == antialias;
-
-			screen.remove( );
-			if( !( first && stepped && reset && toggled && stays && onward && end && home && paged && up && picked ) )
-				std::printf( "\n  first=%d stepped=%d reset=%d toggled=%d stays=%d onward=%d end=%d home=%d paged=%d up=%d picked=%d\n", first, stepped, reset, toggled, stays, onward, end, home, paged,
-				             up, picked );
-			return first && stepped && reset && toggled && stays && onward && end && home && paged && up && picked;
-		}
-
-		// Key & conditions has no button (#913): a right press on a number
-		// row opens its value-bind bar and moves the focus there; a left
-		// press, or a right one on a switch, doesn't.
-		bool test_row_right_click( ) {
-			Ui                       ui;
-			Config                   config;
-			settings::SettingsScreen settings( config, ui );
-			fake_game_t              game = sample_game( );
-			GameOptionsScreen        screen;
-			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
-				return false;
-
-			std::string printed;
-			const auto  print = []( void* context, const char* line ) {
-                *static_cast< std::string* >( context ) += line;
-			};
-			const char* refresh[]{ "p2sr_options", "refresh" };
-			screen.command( 2, refresh, print, &printed );
-			const auto scale = static_cast< std::int32_t >( screen.model( ).find( "mat_viewportscale" ) );
-			const auto vsync = static_cast< std::int32_t >( screen.model( ).find( "mat_vsync" ) );
-
-			screen.press_row( scale, 0 );
-			const bool left = screen.focus( ) == scale && !screen.values( ).showing( );
-			screen.press_row( vsync, 1 );
-			const bool switch_row = screen.focus( ) == vsync && !screen.values( ).showing( );
-			screen.press_row( scale, 1 );
-			const bool number = screen.focus( ) == scale && screen.values( ).showing( );
-
-			screen.remove( );
-			if( !( left && switch_row && number ) )
-				std::printf( "\n  left=%d switch_row=%d number=%d\n", left, switch_row, number );
-			return left && switch_row && number;
-		}
-
 		constexpr test_t tests[]{
-		    { "game options defaults", test_defaults },
-		    { "game options bind undo", test_bind_undo },
 		    { "game options video trial", test_video_trial },
-		    { "game options keyboard", test_keyboard },
-		    { "game options row right click", test_row_right_click },
-		    { "game options several commands", test_several_commands },
-		    { "game options held keys", test_held_keys },
-		    { "game options old commands", test_old_commands },
-		    { "game options keys on controls", test_keys_on_controls },
-		    { "game options setting binds", test_setting_binds },
-		    { "game options setting binds section", test_setting_binds_section },
-		    { "game options old keys to game binds", test_old_keys },
 		    { "game options bind parts", test_bind_parts },
+		    { "game options descriptions", test_descriptions },
 		    { "game options values", test_values },
 		    { "game options typed numbers clamped", test_typed_clamped },
-		    { "game options sections", test_sections },
 		    { "game options video mode", test_video_mode },
 		    { "game options bindings", test_bindings },
 		    { "game options switch value", test_switch_value },
@@ -1299,9 +782,6 @@ namespace p2sr::tests {
 		    { "game options fill", test_screen_fill },
 		    { "game options dropdown", test_screen_dropdown },
 		    { "game options screen", test_screen },
-		    { "game options in settings search", test_settings_search },
-		    { "game options remembered fov and fps cap", test_remembered_options },
-		    { "game options owned portal visibility and save screenshot", test_owned_options },
 		};
 	}
 

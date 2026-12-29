@@ -1,57 +1,57 @@
 #include "pause_takeover.h"
 
+#include "abi.h"
+#include "callback.h"
 #include "console.h"
-#include "engine_signatures.h"
 #include "frontend_interface.h"
-#include "frontend_signatures.h"
-#include "module.h"
+#include "game_modules.h"
 
 #include <cstdint>
 #include <vector>
 
 namespace p2sr {
 
-	// RunFrame's call of the activation body passes the panel in eax, which
-	// no calling convention covers; the thunk hands it over (os/abi.h).
-	P2SR_REGISTER_THUNK( DelayedActivationHook, p2sr_pause_delayed_activation_dispatch )
+	// RunFrame's delayed call passes the panel in eax, which no calling convention covers, so a thunk hands
+	// it over (os/abi.h).
+	__register_thunk( DelayedActivationHook, p2sr_pause_delayed_activation_dispatch )
 
-	extern "C" void P2SR_CDECL p2sr_pause_delayed_activation_dispatch( os::registers_t* registers ) {
-		PauseTakeover::activate( reinterpret_cast< void* >( static_cast< std::uintptr_t >( registers->m_eax ) ) );
+	extern "C" void p2sr_pause_delayed_activation_dispatch( os::registers_t* registers ) {
+		const auto panel = static_cast< std::uintptr_t >( registers->m_eax );
+		PauseTakeover::OnGameUIActivated( reinterpret_cast< sdk::CBaseModPanel* >( panel ) );
 	}
 
-	PauseTakeover*                               PauseTakeover::m_instance{ };
-	std::atomic< PauseTakeover::activated_fn_t > PauseTakeover::m_original{ };
-
-	bool PauseTakeover::supported( ) noexcept {
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		return names.base_mod_panel_on_game_ui_activated && names.base_mod_panel_on_game_ui_activated_prologue && game::portal2_engine_signatures( ).engine_vgui_is_game_ui_visible_slot;
-	}
+	PauseTakeover* PauseTakeover::m_instance{ };
 
 	PauseTakeover::~PauseTakeover( ) {
 		remove( );
 	}
 
 	bool PauseTakeover::install( const sources_t& sources ) {
-		if( !supported( ) || !sources.m_events || !sources.m_open )
+		if( !sources.m_events || !sources.m_open )
 			return false;
 
 		remove( );
+
 		m_sources  = sources;
 		m_frames   = 0;
 		m_instance = this;
-		return m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+
+		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &PauseTakeover::on_frame >, this );
 	}
 
 	void PauseTakeover::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		m_delayed.remove( );
-		m_detour.remove( );
-		m_original.store( nullptr, std::memory_order_release );
+		m_OnGameUIActivated.remove( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
-		m_sources     = { };
-		m_engine_vgui = nullptr;
+
+		m_sources           = { };
+		m_engine_vgui       = nullptr;
+		m_stock_menu_closed = false;
 	}
 
 	bool PauseTakeover::game_ui_visible( ) const noexcept {
@@ -60,64 +60,61 @@ namespace p2sr {
 
 	void PauseTakeover::fail( const char* why ) {
 		console_print( "[p2sr] pause_menu: %s\n", why );
+
 		if( m_sources.m_failed )
 			m_sources.m_failed( m_sources.m_context, why );
 	}
 
 	bool PauseTakeover::hook( ) {
-		const game::frontend_signatures_t& names  = game::portal2_frontend_signatures( );
-		const game::engine_signatures_t&   engine = game::portal2_engine_signatures( );
-		m_engine_vgui                             = frontend::find_interface< sdk::IEngineVGui >( engine.engine_module );
+		// the engine's object that says whether the game's UI is up.
+		m_engine_vgui = frontend::find_interface< sdk::IEngineVGui >( sdk::engine( ) );
 		if( !m_engine_vgui ) {
 			fail( "the engine's VEngineVGui001 wasn't found; the stock pause menu stays" );
 			return false;
 		}
 
-		const Module  client{ engine.client_module };
-		const Address activated = client.find( names.base_mod_panel_on_game_ui_activated );
+		const auto activated = &sdk::CBaseModPanel::OnGameUIActivated;
 		if( !activated ) {
 			fail( "CBaseModPanel::OnGameUIActivated wasn't found in the client module; the stock pause menu stays" );
 			return false;
 		}
 
-		// the game thread is the only one that runs the function, and it is
-		// this one, so the original is in place before the next call.
-		if( !m_detour.install( activated.as< void* >( ), names.base_mod_panel_on_game_ui_activated_prologue, reinterpret_cast< void* >( &OnGameUIActivated ) ) ) {
+		// this is the game thread, the only one that runs the function.
+		if( !m_OnGameUIActivated.install< &OnGameUIActivated >( activated ) ) {
 			fail( "CBaseModPanel::OnGameUIActivated couldn't be hooked; the stock pause menu stays" );
 			return false;
 		}
 
-		m_original.store( reinterpret_cast< activated_fn_t >( m_detour.trampoline( ) ), std::memory_order_release );
-		if( !hook_delayed( activated ) ) {
-			m_original.store( nullptr, std::memory_order_release );
-			m_detour.remove( );
+		// both or none.
+		if( !hook_delayed( ) ) {
+			m_OnGameUIActivated.remove( );
 			return false;
 		}
 
-		console_print( "[p2sr] pause_menu: Esc in a level opens the client's pause menu\n" );
+		console_detail( "[p2sr] pause_menu: Esc in a level opens the client's pause menu\n" );
 		return true;
 	}
 
-	// GCC: RunFrame calls the activation body for a delayed activation; that
-	// call goes through the same decision as the detoured function (#273).
-	// nothing to do where the signature is null.
-	bool PauseTakeover::hook_delayed( const Address& activated ) {
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		if( !names.base_mod_panel_delayed_activation )
+	// Linux only: RunFrame's call for a delayed activation goes the same way as the detoured function.
+	bool PauseTakeover::hook_delayed( ) {
+		if( !sdk::CBaseModPanel::delayed_activation.ported( ) )
 			return true;
 
-		const Module  client{ game::portal2_engine_signatures( ).client_module };
-		const Address site = client.find( names.base_mod_panel_delayed_activation );
-		const Address call = site ? site.add( names.xref_base_mod_panel_delayed_call ) : Address{ };
-		const Address body = activated.add( names.base_mod_panel_body_jump ).jump_target( );
-		if( !call || !body || call.call_target( ) != body ) {
-			fail( "CBaseModPanel::RunFrame's delayed activation wasn't found in the client module; the stock pause menu stays" );
+		// where RunFrame makes that call.
+		const marked_code_t call = sdk::CBaseModPanel::delayed_activation.find( ).mark( 1 );
+		if( !sdk::client( ).contains( call.lead( ) ) ) {
+			fail( "CBaseModPanel::RunFrame's delayed activation wasn't found in the client module; the stock pause "
+			      "menu stays" );
+
 			return false;
 		}
 
-		const auto*                       bytes = call.as< const std::uint8_t* >( );
-		const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
-		if( !m_delayed.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &DelayedActivationHook ) ) ) {
+		// the call as it stands there.
+		const auto*                       bytes = call.m_start.as< const std::uint8_t* >( );
+		const std::vector< std::uint8_t > expected( bytes, bytes + call.m_size );
+
+		if( !m_delayed.install( call.m_start.as< void* >( ), expected,
+		                        reinterpret_cast< void* >( &DelayedActivationHook ) ) ) {
 			fail( "CBaseModPanel::RunFrame's delayed activation couldn't be hooked; the stock pause menu stays" );
 			return false;
 		}
@@ -125,41 +122,38 @@ namespace p2sr {
 		return true;
 	}
 
-	// the stock menu opens only when the client's doesn't: the pause the
-	// GameUI already started stays as it is either way. for a delayed
-	// activation the delay is 0, so the original runs the body at once.
-	// while a client screen holds the pause itself, neither opens, whatever
-	// the pause_menu row says.
-	void PauseTakeover::activate( void* self ) {
+	// the pause the GameUI made stays, whichever menu opens. for a delayed activation the delay is 0 by
+	// now, so the original opens the stock menu at once.
+	void PauseTakeover::OnGameUIActivated( sdk::CBaseModPanel* panel ) {
 		PauseTakeover* takeover = m_instance;
 		if( takeover ) {
-			const sources_t& sources = takeover->m_sources;
-			if( sources.m_keep_closed && sources.m_keep_closed( sources.m_context ) )
-				return;
-			if( takeover->m_enabled.load( std::memory_order_relaxed ) && sources.m_open( sources.m_context ) )
+			takeover->m_stock_menu_closed = takeover->keeps_stock_menu_closed( );
+
+			if( takeover->m_stock_menu_closed )
 				return;
 		}
 
-		if( const activated_fn_t original = m_original.load( std::memory_order_acquire ) )
-			original( self );
+		m_OnGameUIActivated.original( panel );
 	}
 
-	// until the client module is loaded, about once a second; then once.
-	void PauseTakeover::on_frame( void* context, const frame_event_t& ) {
-		auto* takeover = static_cast< PauseTakeover* >( context );
-		if( takeover->m_frames++ % find_interval_frames != 0 )
-			return;
+	bool PauseTakeover::keeps_stock_menu_closed( ) {
+		// a client screen that holds the pause keeps both menus closed, with the row off too.
+		if( m_sources.m_keep_closed && m_sources.m_keep_closed( m_sources.m_context ) )
+			return true;
 
-		const Module client{ game::portal2_engine_signatures( ).client_module };
-		if( !client )
-			return;
-
-		takeover->m_sources.m_events->remove_listener< frame_event_t >( &on_frame, context );
-		takeover->hook( );
+		return m_enabled.load( std::memory_order_relaxed ) && m_sources.m_open( m_sources.m_context );
 	}
 
-	void P2SR_THISCALL_HOOK PauseTakeover::OnGameUIActivated( void* self P2SR_EDX ) {
-		activate( self );
+	void PauseTakeover::on_frame( const frame_event_t& ) {
+		if( m_frames++ % frontend::find_interval_frames != 0 )
+			return;
+
+		if( !sdk::client( ) )
+			return;
+
+		// it is loaded: hook it, and stop looking.
+		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &PauseTakeover::on_frame >, this );
+		hook( );
 	}
 
 }

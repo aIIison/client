@@ -1,36 +1,40 @@
 #include "boards/board_runs.h"
-#include "demos/demo_carried.h"
+#include "config.h"
+#include "demo_files/demo_carried.h"
+#include "demo_files/demo_entities.h"
+#include "demo_files/demo_lag.h"
+#include "demo_files/demo_positions.h"
+#include "demo_files/demo_reader.h"
+#include "demo_files/demo_runner.h"
+#include "demo_files/demo_signals.h"
+#include "demo_files/demo_usercmds.h"
+#include "demo_recorder_data.h"
+#include "demo_recording_test_support.h"
 #include "demos/demo_commands.h"
-#include "demos/demo_entities.h"
-#include "demos/demo_lag.h"
-#include "demos/demo_positions.h"
-#include "demos/demo_reader.h"
-#include "demos/demo_runner.h"
-#include "demos/demo_signals.h"
+#include "demos/demo_rows.h"
 #include "demos/demo_signature.h"
-#include "demos/demo_timing.h"
-#include "demos/demo_usercmds.h"
-#include "demos/demo_values.h"
 #include "demos/demo_stamps.h"
 #include "demos/demo_start.h"
+#include "demos/demo_timing.h"
+#include "demos/demo_values.h"
 #include "demos/demos.h"
 #include "demos/stamp_summary.h"
 #include "demos/watched_run.h"
-#include "config.h"
 #include "events.h"
+#include "run/rules.h"
 #include "settings/settings_model.h"
 #include "store.h"
 #include "test_demo_files.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "ticks.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
+#include <limits>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -39,2066 +43,821 @@ namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
 
+		// sets the header's sign-on length to everything written so far.
+		void end_signon( std::vector< std::uint8_t >& bytes ) {
+			const std::int32_t length = static_cast< std::int32_t >( bytes.size( ) - sizeof( sdk::demoheader_t ) );
+			std::memcpy( bytes.data( ) + 16 + 1044 + 8, &length, sizeof( length ) );
+		}
+
+		// adds a console command frame.
+		void add_console_command( std::vector< std::uint8_t >& bytes, std::int32_t tick, const char* line ) {
+			add_frame( bytes, sdk::dem_consolecmd, tick );
+			add_int( bytes, static_cast< std::int32_t >( std::strlen( line ) + 1 ) );
+			bytes.insert( bytes.end( ), line, line + std::strlen( line ) + 1 );
+		}
+
+		// writes a demo's bytes to a file.
+		bool write_demo( const std::string& path, const std::vector< std::uint8_t >& bytes ) {
+			return write_file( path, std::string( bytes.begin( ), bytes.end( ) ) );
+		}
+
+		// a save's or coop transition's demo: only the frames after the sign-on (19388 on its clock) count.
+		std::vector< std::uint8_t > saved_demo( ) {
+			std::vector< std::uint8_t > saved = demo_bytes( "sp_a1_intro1", -19458 );
+			add_packet( saved, sdk::dem_signon, 19388, { }, 4 );
+			add_frame( saved, sdk::dem_datatables, 19390 );
+			saved.insert( saved.end( ), 4, 0 );
+			end_signon( saved );
+			add_frame( saved, sdk::dem_synctick, 0 );
+			add_packet( saved, sdk::dem_packet, 0, { }, 4 );
+			add_packet( saved, sdk::dem_packet, 1404, { }, 4 );
+			add_console_command( saved, -19458, "setpause nomsg" );  // paused and unpaused: plays on
+			add_console_command( saved, -19458, "unpause nomsg" );
+			add_frame( saved, sdk::dem_stop, -19458 );
+
+			return saved;
+		}
+
+		// a coop level's: paused at 5024 for good, its stop at 5211.
+		std::vector< std::uint8_t > paused_demo( ) {
+			std::vector< std::uint8_t > coop = demo_bytes( "mp_coop_start", 5211 );
+			end_signon( coop );
+			add_frame( coop, sdk::dem_synctick, 0 );
+			add_packet( coop, sdk::dem_packet, 5020, { }, 4 );
+			add_console_command( coop, 5024, "setpause nomsg" );
+			add_packet( coop, sdk::dem_packet, 5070, { }, 4 );
+			add_frame( coop, sdk::dem_stop, 5211 );
+
+			return coop;
+		}
+
+		// a fullgame demo that ended on a map change: its header counts -552 ticks, its frames play 1750.
+		// from a save or after a coop transition only the frames after the sign-on count; one that pauses
+		// for good plays to its pause.
+		bool test_playback_ticks( ) {
+			const TempFolder folder{ "playback_ticks" };
+
+			// a demo ended by a map change, and a whole one.
+			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro6", -552 );
+			end_signon( bytes );
+			add_frame( bytes, sdk::dem_synctick, 0 );
+			add_packet( bytes, sdk::dem_packet, 0, { }, 4 );
+			add_packet( bytes, sdk::dem_packet, 1750, { }, 4 );
+			add_frame( bytes, sdk::dem_stop, -552 );
+			std::vector< std::uint8_t > whole = demo_bytes( "sp_a1_intro6", 556 );
+			end_signon( whole );
+			add_packet( whole, sdk::dem_packet, 550, { }, 4 );
+			add_frame( whole, sdk::dem_stop, 556 );
+			const std::string path      = folder.file( "fullgame_7.dem" );
+			const std::string plain     = folder.file( "plain.dem" );
+			const std::string from_save = folder.file( "fullgame.dem" );
+			const std::string paused    = folder.file( "coop.dem" );
+
+			// each plays the ticks its frames say; a missing file none.
+			return write_demo( path, bytes ) && write_demo( plain, whole ) && write_demo( from_save, saved_demo( ) ) &&
+			       demos::playback_ticks( path ) == 1750 && demos::playback_ticks( plain ) == 556 &&
+			       demos::playback_ticks( from_save ) == 1404 && write_demo( paused, paused_demo( ) ) &&
+			       demos::playback_ticks( paused ) == 5024 && demos::playback_ticks( folder.file( "none.dem" ) ) == 0;
+		}
+
 		bool test_header( ) {
 			const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
-			demos::demo_header_t              header{ };
-			const bool                        read = demos::parse_header( bytes.data( ), bytes.size( ), header ) && header.m_demo_protocol == 4 && header.m_network_protocol == 2001 &&
-			                  std::strcmp( header.m_map, "sp_a1_intro2" ) == 0 && std::strcmp( header.m_game_directory, "portal2" ) == 0 && header.m_ticks == 565 && header.m_frames == 282 &&
-			                  header.m_signon_length == 12345 && header.m_playback_time > 9.41f && header.m_playback_time < 9.42f;
+			sdk::demoheader_t                 header{ };
+			const bool                        read = demos::parse_header( bytes.data( ), bytes.size( ), header ) &&
+			                  header.demoprotocol == sdk::DEMO_PROTOCOL && header.networkprotocol == 2001 &&
+			                  std::strcmp( header.mapname, "sp_a1_intro2" ) == 0 &&
+			                  std::strcmp( header.gamedirectory, "portal2" ) == 0 && header.playback_ticks == 565 &&
+			                  header.playback_frames == 282 && header.signonlength == 12345 &&
+			                  header.playback_time > 9.41f && header.playback_time < 9.42f;
 
 			std::vector< std::uint8_t > wrong        = bytes;
 			wrong[ 0 ]                               = 'X';
 			std::vector< std::uint8_t > unterminated = bytes;
-			std::memset( unterminated.data( ) + 16 + 520, 'a', 260 );
+			std::memset( unterminated.data( ) + offsetof( sdk::demoheader_t, mapname ), 'a', sizeof( header.mapname ) );
 
-			return read && !demos::parse_header( wrong.data( ), wrong.size( ), header ) && !demos::parse_header( bytes.data( ), bytes.size( ) - 1, header ) &&
-			       !demos::parse_header( unterminated.data( ), unterminated.size( ), header ) && !demos::parse_header( nullptr, 0, header );
+			return read && !demos::parse_header( wrong.data( ), wrong.size( ), header ) &&
+			       !demos::parse_header( bytes.data( ), bytes.size( ) - 1, header ) &&
+			       !demos::parse_header( unterminated.data( ), unterminated.size( ), header ) &&
+			       !demos::parse_header( nullptr, 0, header );
 		}
 
-		// #256: each packet frame's origin (the feet), in order, past every other
-		// command; sign-on frames and negative ticks are left out; a cut file
-		// or an unknown command fails after what came before.
-		bool test_positions( ) {
+		// a demo with every kind of command around four packets, two of them left out.
+		std::vector< std::uint8_t > every_command_demo( ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
-			add_packet( bytes, 1, -1, { 9.0f, 9.0f, 9.0f }, 40 );  // sign-on
-			add_frame( bytes, 6, -1 );                             // data tables
+			add_packet( bytes, sdk::dem_signon, -1, { 9.0f, 9.0f, 9.0f }, 40 );
+			add_frame( bytes, sdk::dem_datatables, -1 );
 			add_int( bytes, 3 );
 			bytes.insert( bytes.end( ), 3, 0 );
-			add_frame( bytes, 3, 0 );  // sync tick
-			add_packet( bytes, 2, 0, { 1.0f, 2.0f, 64.0f }, 10 );
-			add_frame( bytes, 5, 1 );  // user command
+			add_frame( bytes, sdk::dem_synctick, 0 );
+			add_packet( bytes, sdk::dem_packet, 0, { 1.0f, 2.0f, 64.0f }, 10 );
+			add_frame( bytes, sdk::dem_usercmd, 1 );
 			add_int( bytes, 7 );
 			add_int( bytes, 2 );
 			bytes.insert( bytes.end( ), 2, 0 );
-			add_frame( bytes, 4, 1 );  // console command
+			add_frame( bytes, sdk::dem_consolecmd, 1 );
 			add_int( bytes, 4 );
 			bytes.insert( bytes.end( ), { 'j', 'u', 'm', 0 } );
-			add_frame( bytes, 8, 1 );  // custom data
+			add_frame( bytes, sdk::dem_customdata, 1 );
 			add_int( bytes, 0 );
 			add_int( bytes, 1 );
 			bytes.push_back( 0 );
-			add_frame( bytes, 9, 1 );  // string tables
+			add_frame( bytes, sdk::dem_stringtables, 1 );
 			add_int( bytes, 0 );
-			add_packet( bytes, 2, 1, { 3.0f, 4.0f, 128.0f }, 0 );
-			add_packet( bytes, 2, -5, { 5.0f, 5.0f, 5.0f }, 0 );  // before the run: left out
-			const std::vector< std::uint8_t > open = bytes;
-			add_frame( bytes, 7, 2 );                            // stop
-			add_packet( bytes, 2, 3, { 7.0f, 7.0f, 7.0f }, 0 );  // after the stop: never read
+			add_packet( bytes, sdk::dem_packet, 1, { 3.0f, 4.0f, 128.0f }, 0 );
+			add_packet( bytes, sdk::dem_packet, -5, { 5.0f, 5.0f, 5.0f }, 0 );  // before the run: left out
 
+			return bytes;
+		}
+
+		// a cut file, an unknown command and a negative length fail after what came before.
+		bool positions_refused( const std::vector< std::uint8_t >& bytes, const std::vector< std::uint8_t >& open ) {
 			std::vector< demos::demo_position_t > positions;
-			const bool                            read = demos::read_positions( bytes.data( ), bytes.size( ), positions ) && positions.size( ) == 2 && positions[ 0 ].m_tick == 0 &&
-			                  positions[ 0 ].m_origin.m_y == 2.0f && positions[ 0 ].m_origin.m_z == 64.0f && positions[ 1 ].m_tick == 1 && positions[ 1 ].m_origin.m_x == 3.0f;
 
 			// without a stop the file just ends; cut inside a frame it fails.
 			const bool ended = demos::read_positions( open.data( ), open.size( ), positions ) && positions.size( ) == 2;
-			const bool cut   = !demos::read_positions( open.data( ), open.size( ) - 1, positions ) && positions.size( ) == 2;
+			const bool cut   = !demos::read_positions( open.data( ), open.size( ) - 1, positions ) &&
+			                 positions.size( ) == 2;
 
+			// an unknown command.
 			std::vector< std::uint8_t > unknown = demo_bytes( "sp_a1_intro2", 565 );
-			add_packet( unknown, 2, 0, { 1.0f, 1.0f, 1.0f }, 0 );
+			add_packet( unknown, sdk::dem_packet, 0, { 1.0f, 1.0f, 1.0f }, 0 );
 			add_frame( unknown, 42, 1 );
-			const bool refused = !demos::read_positions( unknown.data( ), unknown.size( ), positions ) && positions.size( ) == 1;
+			const bool refused = !demos::read_positions( unknown.data( ), unknown.size( ), positions ) &&
+			                     positions.size( ) == 1;
 
+			// a negative length, then bytes that aren't a demo.
 			std::vector< std::uint8_t > negative = demo_bytes( "sp_a1_intro2", 565 );
-			add_frame( negative, 4, 0 );
+			add_frame( negative, sdk::dem_consolecmd, 0 );
 			add_int( negative, -1 );
-			const bool bad_length = !demos::read_positions( negative.data( ), negative.size( ), positions ) && positions.empty( );
-			const bool not_demo   = !demos::read_positions( bytes.data( ) + 1, bytes.size( ) - 1, positions ) && !demos::read_positions( nullptr, 0, positions );
+			const bool bad_length = !demos::read_positions( negative.data( ), negative.size( ), positions ) &&
+			                        positions.empty( );
+			const bool not_demo = !demos::read_positions( bytes.data( ) + 1, bytes.size( ) - 1, positions ) &&
+			                      !demos::read_positions( nullptr, 0, positions );
 
-			if( !( read && ended && cut && refused && bad_length && not_demo ) )
-				std::printf( "  read=%d ended=%d cut=%d refused=%d bad_length=%d not_demo=%d\n", read, ended, cut, refused, bad_length, not_demo );
-			return read && ended && cut && refused && bad_length && not_demo;
+			if( !( ended && cut && refused && bad_length && not_demo ) )
+				std::printf( "  ended=%d cut=%d refused=%d bad_length=%d not_demo=%d\n", ended, cut, refused,
+				             bad_length, not_demo );
+
+			return ended && cut && refused && bad_length && not_demo;
 		}
 
-		// the sign-on that gives the recording player their slot.
-		void add_player( std::vector< std::uint8_t >& bytes, std::uint32_t slot, std::uint32_t players ) {
-			std::vector< std::uint8_t > message( 64, 0 );
-			std::size_t                 at{ };
-			const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
-                for( std::size_t bit = 0; bit < count; ++bit, ++at )
-                    message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | ( ( value >> bit ) & 1u ) << ( at % 8 ) );
+		// each packet frame's origin (the feet), in order, past every other
+		// command; sign-on frames and negative ticks are left out; a cut file
+		// or an unknown command fails after what came before.
+		bool test_positions( ) {
+			std::vector< std::uint8_t > bytes = every_command_demo( );
+
+			// one more packet after the stop is never read.
+			const std::vector< std::uint8_t > open = bytes;
+			add_frame( bytes, sdk::dem_stop, 2 );
+			add_packet( bytes, sdk::dem_packet, 3, { 7.0f, 7.0f, 7.0f }, 0 );  // after the stop: never read
+
+			std::vector< demos::demo_position_t > positions;
+
+			const bool read = demos::read_positions( bytes.data( ), bytes.size( ), positions ) &&
+			                  positions.size( ) == 2 && positions[ 0 ].m_tick == 0 &&
+			                  positions[ 0 ].m_origin.m_y == 2.0f && positions[ 0 ].m_origin.m_z == 64.0f &&
+			                  positions[ 1 ].m_tick == 1 && positions[ 1 ].m_origin.m_x == 3.0f;
+
+			if( !read )
+				std::printf( "  read=%d\n", read );
+
+			return read && positions_refused( bytes, open );
+		}
+
+		// a packet's tick and where its view was.
+		struct view_t {
+			std::int32_t m_tick;
+			float        m_x;
+		};
+
+		// the views a demo plays.
+		std::vector< view_t > played_views( const std::vector< std::uint8_t >& demo ) {
+			std::vector< demos::demo_position_t > positions;
+			std::vector< view_t >                 views;
+			demos::read_positions( demo.data( ), demo.size( ), positions );
+
+			for( const demos::demo_position_t& position : positions )
+				views.push_back( { position.m_tick, position.m_origin.m_x } );
+
+			return views;
+		}
+
+		// the packets the view's speed changes at; every one without a demo.
+		std::size_t speed_changes( const std::vector< view_t >& views ) {
+			std::size_t count{ views.empty( ) ? std::size_t{ 1000 } : 0 };
+
+			for( std::size_t at = 2; at < views.size( ); ++at ) {
+				const float moved = ( views[ at ].m_x - views[ at - 1 ].m_x ) *
+				                    static_cast< float >( views[ at - 1 ].m_tick - views[ at - 2 ].m_tick );
+				const float before = ( views[ at - 1 ].m_x - views[ at - 2 ].m_x ) *
+				                     static_cast< float >( views[ at ].m_tick - views[ at - 1 ].m_tick );
+				count += std::fabs( moved - before ) > 0.1f ? 1 : 0;
+			}
+
+			return count;
+		}
+
+		// a demo's start, recorded with this many players.
+		std::vector< std::uint8_t > recorded_start( std::uint32_t players ) {
+			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 200 );
+			add_player( demo, 0, players );
+			add_frame( demo, sdk::dem_synctick, 0 );
+
+			return demo;
+		}
+
+		// two packets on a tick, then none; a user command with each.
+		std::vector< std::uint8_t > clumped_demo( std::uint32_t players ) {
+			std::vector< std::uint8_t > demo = recorded_start( players );
+
+			for( std::int32_t tick = 1; tick <= 200; ++tick ) {
+				add_server_packet( demo, tick + tick % 2, static_cast< std::uint32_t >( 5000 + tick ),
+				                   { static_cast< float >( tick ) * 4.0f, 0.0f, 0.0f } );
+				add_frame( demo, sdk::dem_usercmd, tick + tick % 2 );
+				add_int( demo, tick );
+				add_int( demo, 0 );
+			}
+
+			add_frame( demo, sdk::dem_stop, 201 );
+			return demo;
+		}
+
+		// keeps the last tick, and clears ordered on a frame that goes back or past 202; walks on.
+		bool note_frame_order( const demos::frame_t& frame, std::int32_t& last, bool& ordered ) {
+			if( frame.m_tick > 0 ) {
+				ordered = ordered && frame.m_tick >= last && frame.m_tick <= 202;
+				last    = frame.m_tick;
+			}
+
+			return true;
+		}
+
+		// do the demo's frames after the start stay in tick order, none past tick 202?
+		bool frames_in_order( const std::vector< std::uint8_t >& demo ) {
+			std::int32_t last{ };
+			bool         ordered{ true };
+			const auto   check = [ & ]( const demos::frame_t& frame ) {
+                return note_frame_order( frame, last, ordered );
 			};
-			put( 16, 6 );
-			put( 'H', 8 );
-			put( 'i', 8 );
-			put( 0, 8 );
-			put( 8, 6 );
-			at += 162;
-			put( slot, 8 );
-			put( players, 8 );
+			demos::walk_frames( demo.data( ), demo.size( ), sizeof( sdk::demoheader_t ), false, check );
 
-			add_packet( bytes, 1, -1, { }, static_cast< std::int32_t >( message.size( ) ) );
-			std::copy( message.begin( ), message.end( ), bytes.end( ) - static_cast< std::ptrdiff_t >( message.size( ) ) );
+			return ordered;
 		}
 
-		// #715: a coop demo whose packets came in clumps plays them at the
+		// does a host's clumped demo play at the server's pace, its frames still in order?
+		bool evens_clumps( ) {
+			std::vector< std::uint8_t > host   = clumped_demo( 2 );
+			const std::size_t           before = speed_changes( played_views( host ) );
+			const bool                  evened = demos::even_playback( host.data( ), host.size( ) ) && before > 100 &&
+			                    speed_changes( played_views( host ) ) <= 2;
+
+			// every frame stays in order, and near where it was.
+			const bool ordered = frames_in_order( host );
+
+			if( !( evened && ordered ) )
+				std::printf( "even playback: evened=%d ordered=%d\n", evened, ordered );
+
+			return evened && ordered;
+		}
+
+		// does a guest's view that moves once per two ticks move evenly?
+		bool evens_paired_ticks( ) {
+			std::vector< std::uint8_t > guest = recorded_start( 2 );
+
+			for( std::int32_t tick = 3; tick <= 300; tick += 3 )
+				add_server_packet( guest, tick, static_cast< std::uint32_t >( 5000 + tick ),
+				                   { static_cast< float >( tick / 2 ) * 8.0f, 0.0f, 0.0f } );
+
+			const std::size_t stepped = speed_changes( played_views( guest ) );
+			const bool        paired  = demos::even_playback( guest.data( ), guest.size( ) ) && stepped > 90 &&
+			                    speed_changes( played_views( guest ) ) <= 2;
+
+			if( !paired )
+				std::printf( "even playback: paired=%d\n", paired );
+
+			return paired;
+		}
+
+		// are a single player demo, one without packets and no demo left alone?
+		bool leaves_others( ) {
+			std::vector< std::uint8_t >       alone = clumped_demo( 1 );
+			std::vector< std::uint8_t >       empty = recorded_start( 2 );
+			const std::vector< std::uint8_t > same  = alone;
+
+			const bool left = !demos::even_playback( alone.data( ), alone.size( ) ) && alone == same &&
+			                  !demos::even_playback( empty.data( ), empty.size( ) ) &&
+			                  !demos::even_playback( nullptr, 0 );
+
+			if( !left )
+				std::printf( "even playback: left=%d\n", left );
+
+			return left;
+		}
+
+		// a coop demo whose packets came in clumps plays them at the
 		// server's pace, and one whose view moves once per pair of the server's
 		// ticks, with a packet every three, moves evenly too.
 		bool test_even_playback( ) {
-			struct view_t {
-				std::int32_t m_tick;
-				float        m_x;
-			};
-			const auto played = []( const std::vector< std::uint8_t >& demo ) {
-				std::vector< demos::demo_position_t > positions;
-				std::vector< view_t >                 views;
-				demos::read_positions( demo.data( ), demo.size( ), positions );
-				for( const demos::demo_position_t& position : positions )
-					views.push_back( { position.m_tick, position.m_origin.m_x } );
-				return views;
-			};
-			// the packets the view's speed changes at; every one without a demo.
-			const auto changes = []( const std::vector< view_t >& views ) {
-				std::size_t count{ views.empty( ) ? std::size_t{ 1000 } : 0 };
-				for( std::size_t at = 2; at < views.size( ); ++at ) {
-					const float moved  = ( views[ at ].m_x - views[ at - 1 ].m_x ) * static_cast< float >( views[ at - 1 ].m_tick - views[ at - 2 ].m_tick );
-					const float before = ( views[ at - 1 ].m_x - views[ at - 2 ].m_x ) * static_cast< float >( views[ at ].m_tick - views[ at - 1 ].m_tick );
-					count += std::fabs( moved - before ) > 0.1f ? 1 : 0;
-				}
-				return count;
-			};
-			const auto recorded = []( std::uint32_t players ) {
-				std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 200 );
-				add_player( demo, 0, players );
-				add_frame( demo, 3, 0 );
-				return demo;
-			};
-
-			// two packets on a tick, then none; a user command with each.
-			const auto clumped = [ & ]( std::uint32_t players ) {
-				std::vector< std::uint8_t > demo = recorded( players );
-				for( std::int32_t tick = 1; tick <= 200; ++tick ) {
-					add_server_packet( demo, tick + tick % 2, static_cast< std::uint32_t >( 5000 + tick ), { static_cast< float >( tick ) * 4.0f, 0.0f, 0.0f } );
-					add_frame( demo, 5, tick + tick % 2 );
-					add_int( demo, tick );
-					add_int( demo, 0 );
-				}
-				add_frame( demo, 7, 201 );
-				return demo;
-			};
-			std::vector< std::uint8_t > host   = clumped( 2 );
-			const std::size_t           before = changes( played( host ) );
-			const bool                  evened = demos::even_playback( host.data( ), host.size( ) ) && before > 100 && changes( played( host ) ) <= 2;
-
-			// every frame stays in order, and near where it was.
-			std::int32_t last{ };
-			bool         ordered{ true };
-			demos::walk_frames( host.data( ), host.size( ), demos::header_size, false, [ & ]( const demos::frame_t& frame ) {
-				if( frame.m_tick > 0 ) {
-					ordered = ordered && frame.m_tick >= last && frame.m_tick <= 202;
-					last    = frame.m_tick;
-				}
-				return true;
-			} );
-
-			std::vector< std::uint8_t > guest = recorded( 2 );
-			for( std::int32_t tick = 3; tick <= 300; tick += 3 )
-				add_server_packet( guest, tick, static_cast< std::uint32_t >( 5000 + tick ), { static_cast< float >( tick / 2 ) * 8.0f, 0.0f, 0.0f } );
-			const std::size_t stepped = changes( played( guest ) );
-			const bool        paired  = demos::even_playback( guest.data( ), guest.size( ) ) && stepped > 90 && changes( played( guest ) ) <= 2;
-
-			// a single-player demo, one without packets and no demo: untouched.
-			std::vector< std::uint8_t >       alone = clumped( 1 );
-			std::vector< std::uint8_t >       empty = recorded( 2 );
-			const std::vector< std::uint8_t > same  = alone;
-			const bool                        left  = !demos::even_playback( alone.data( ), alone.size( ) ) && alone == same && !demos::even_playback( empty.data( ), empty.size( ) ) &&
-			                  !demos::even_playback( nullptr, 0 );
-			if( !( evened && ordered && paired && left ) )
-				std::printf( "even playback: evened=%d ordered=%d paired=%d left=%d\n", evened, ordered, paired, left );
-			return evened && ordered && paired && left;
+			return evens_clumps( ) && evens_paired_ticks( ) && leaves_others( );
 		}
 
 		// the file played: an even copy for a coop demo, by turns two of them,
 		// and the demo itself for any other.
 		bool test_even_demo( ) {
-			const fs::path  folder = fs::temp_directory_path( ) / "p2sr_test_even_demo";
-			std::error_code error;
-			fs::remove_all( folder, error );
-			fs::create_directories( folder, error );
+			const TempFolder folder{ "even_demo" };
+
+			// a short coop demo and a single player one.
 			std::vector< std::uint8_t > coop = demo_bytes( "mp_coop_doors", 2 );
 			add_player( coop, 1, 2 );
-			add_frame( coop, 3, 0 );
+			add_frame( coop, sdk::dem_synctick, 0 );
 			add_server_packet( coop, 1, 100, { } );
 			add_server_packet( coop, 2, 101, { } );
-			add_frame( coop, 7, 2 );
-			const std::string path  = ( folder / "coop.dem" ).u8string( );
-			const std::string alone = ( folder / "alone.dem" ).u8string( );
-			const bool        wrote = write_file( path, std::string( coop.begin( ), coop.end( ) ) ) && write_file( alone, walking_demo( "sp_a1_intro2" ) );
+			add_frame( coop, sdk::dem_stop, 2 );
+			const std::string path  = folder.file( "coop.dem" );
+			const std::string alone = folder.file( "alone.dem" );
+			const bool        wrote = write_demo( path, coop ) && write_file( alone, walking_demo( "sp_a1_intro2" ) );
 
-			const std::string first  = demos::even_demo( path, folder.u8string( ) );
-			const std::string second = demos::even_demo( path, folder.u8string( ) );
-			const bool        copies = first != path && second != path && first != second && fs::exists( fs::u8path( first ), error ) && fs::exists( fs::u8path( second ), error );
-			const bool        plain  = demos::even_demo( alone, folder.u8string( ) ) == alone && demos::even_demo( path, ( folder / "none" ).u8string( ) ) == path;
-			fs::remove_all( folder, error );
+			// two copies of the coop one by turns.
+			const std::string first  = demos::even_demo( path, folder.path( ) );
+			const std::string second = demos::even_demo( path, folder.path( ) );
+			std::error_code   error;
+			const bool        copies = first != path && second != path && first != second &&
+			                    fs::exists( fs::u8path( first ), error ) && fs::exists( fs::u8path( second ), error );
+
+			// the single player one, or without a folder for copies: the demo itself.
+			const bool plain = demos::even_demo( alone, folder.path( ) ) == alone &&
+			                   demos::even_demo( path, folder.file( "none" ) ) == path;
+
 			return wrote && copies && plain;
-		}
-
-		// a coop demo: the run is its last final_ticks, and the sign-on names
-		// the recording player's slot after the server's text.
-		bool test_coop_demo( ) {
-			std::vector< demos::demo_position_t > positions;
-			for( std::int32_t tick = 0; tick <= 30; tick += 3 )
-				positions.push_back( { tick, { static_cast< float >( tick ), 0.0f, 0.0f } } );
-			auto run = positions;
-			demos::keep_run( run, 20 );
-			const bool kept = run.size( ) == 8 && run[ 0 ].m_tick == 10 && run[ 0 ].m_origin.m_x == 9.0f && run[ 1 ].m_tick == 12 && run.back( ).m_tick == 30;
-			run             = positions;
-			demos::keep_run( run, no_time );
-			demos::keep_run( run, 30 + demos::max_late_start + 1 );
-			const bool whole = run.size( ) == positions.size( ) && run[ 0 ].m_tick == 0;
-
-			// a demo that started 600 ticks into its run waits at its start (#716).
-			demos::keep_run( run, 630 );
-			const bool late = run.size( ) == positions.size( ) + 1 && run[ 0 ].m_tick == -600 && run[ 1 ].m_tick == 0 && run[ 0 ].m_origin.m_x == 0.0f;
-
-			// the server's ticks: the demo's own skip where its game waited.
-			std::vector< std::uint8_t >         demo = demo_bytes( "mp_coop_doors", 30 );
-			std::vector< demos::server_tick_t > ticks;
-			demos::read_server_ticks( demo.data( ), demo.size( ), ticks );
-			const bool silent = ticks.empty( ) && demos::demo_tick_at( ticks, 100 ) == -1;
-			add_server_packet( demo, 0, 109, { } );
-			add_server_packet( demo, 3, 112, { } );
-			add_server_packet( demo, 60, 130, { } );
-			demos::read_server_ticks( demo.data( ), demo.size( ), ticks );
-			const bool told = ticks.size( ) == 3 && demos::demo_tick_at( ticks, 113 ) == 3 && demos::demo_tick_at( ticks, 125 ) == 60 && demos::demo_tick_at( ticks, 1 ) == 0 &&
-			                  ticks[ 0 ].m_acknowledged == 2;
-			if( !silent || !told )
-				return false;
-
-			const auto recorded = []( std::uint32_t slot, std::uint32_t players ) {
-				std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_doors", 10 );
-				add_player( bytes, slot, players );
-				add_frame( bytes, 7, 10 );
-				return demos::recorded_robot( bytes.data( ), bytes.size( ) );
-			};
-			const bool robots = recorded( 0, 2 ) == robot_t::blue && recorded( 1, 2 ) == robot_t::orange && recorded( 0, 1 ) == robot_t::none &&
-			                    demos::recorded_robot( nullptr, 0 ) == robot_t::none;
-
-			return kept && whole && late && robots;
-		}
-
-		// #912: how late the run's server ran a demo's commands, from the
-		// newest command each packet says it had.
-		bool test_command_lag( ) {
-			const auto command = []( std::uint8_t slot, std::int32_t number, std::int32_t tick_count ) {
-				demos::demo_usercmd_t made{ };
-				made.m_slot             = slot;
-				made.m_command.m_number = number;
-				made.m_command.m_tick   = tick_count;
-				return made;
-			};
-			// commands 1000 on, one a tick from tick_count 300; another
-			// slot's and one without a tick_count don't count.
-			std::vector< demos::demo_usercmd_t > commands;
-			for( std::int32_t index = 0; index < 400; ++index )
-				commands.push_back( command( 0, 1000 + index, 300 + index ) );
-			commands.push_back( command( 1, 5000, 300 ) );
-			commands.push_back( command( 0, 6000, 0 ) );
-
-			// a host's: packet S says it had the command of tick S - 1.
-			std::vector< demos::server_tick_t > host;
-			for( std::int32_t server = 301; server < 700; ++server )
-				host.push_back( { server, server, 1000 + server - 301 } );
-			// a guest's: a packet every three ticks, each with the commands
-			// up to 4 ticks back, or 5 or 6 when the network held them; one
-			// second only ever late, and packets naming no command of the
-			// demo (another slot's, one long gone).
-			std::vector< demos::server_tick_t > guest;
-			for( std::int32_t server = 306; server < 700; server += 3 ) {
-				const std::int32_t late = server >= 480 && server < 540 ? 7 : 4 + server / 3 % 3;
-				guest.push_back( { server, server, 1000 + server - 1 - late - 300 } );
-			}
-			guest.push_back( { 700, 700, 5000 } );
-			guest.push_back( { 701, 701, 6000 } );
-			guest.push_back( { 702, 702, 12 } );
-
-			// a demo whose packets name none of its commands, or ran them
-			// before they were made, or more than half a second after.
-			const std::vector< demos::server_tick_t > none{ { 400, 400, 5000 }, { 401, 401, 1200 }, { 402, 402, 1001 } };
-			const bool                                lag = demos::command_lag( commands, host ) == 0 && demos::command_lag( commands, guest ) == 4 &&
-			                 demos::command_lag( commands, none ) == -1 && demos::command_lag( { }, host ) == -1 && demos::command_lag( commands, { } ) == -1;
-			if( !lag )
-				std::printf( "    command lag: host %d guest %d none %d\n", demos::command_lag( commands, host ), demos::command_lag( commands, guest ),
-				             demos::command_lag( commands, none ) );
-			return lag;
-		}
-
-		// #856: the recording player's pings, countdowns and taunts from a
-		// coop demo's messages and its player entity: a countdown everyone was
-		// sent (its pointing is that ping), a ping only the other player was
-		// sent (its pointing alone), a taunt with its name, and the other
-		// player's ping left out; a packet that can't be read refuses the demo.
-		bool test_partner_signals( ) {
-			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 400 );
-			add_coop_start( demo, 1 );
-			const auto packet = [ & ]( std::int32_t tick, std::int32_t conditions, const char* taunt ) {
-				coop_packet_t made{ };
-				made.m_tick        = tick;
-				made.m_server_tick = static_cast< std::uint32_t >( 1000 + tick );
-				made.m_conditions  = conditions;
-				made.m_taunt       = taunt;
-				return made;
-			};
-			coop_packet_t start = packet( 100, 0, "" );
-			start.m_enters      = true;
-			add_coop_packet( demo, start );
-			coop_packet_t countdown = packet( 110, 2, nullptr );
-			countdown.m_ping        = "countdown";
-			countdown.m_pinger      = 2;
-			countdown.m_delay       = 3.0f;
-			countdown.m_ping_at     = { -300.0f, 400.0f, 20.0f };
-			add_coop_packet( demo, countdown );
-			add_coop_packet( demo, packet( 150, 0, nullptr ) );
-			add_coop_packet( demo, packet( 200, 2, nullptr ) );
-			add_coop_packet( demo, packet( 260, 1, "laugh" ) );
-			coop_packet_t other = packet( 300, -1, nullptr );
-			other.m_ping        = "look";
-			other.m_pinger      = 1;
-			add_coop_packet( demo, other );
-			add_frame( demo, 7, 400 );
-
-			std::vector< demos::demo_signal_t > signals;
-			const bool                          read = demos::read_signals( demo.data( ), demo.size( ), signals ) && signals.size( ) == 3;
-			const bool                          ping = read && signals[ 0 ].m_kind == demos::signal_kind_t::ping && signals[ 0 ].m_tick == 1110 && std::strcmp( signals[ 0 ].m_name, "countdown" ) == 0 &&
-			                  std::fabs( signals[ 0 ].m_delay - 3.0f ) < 0.01f && signals[ 0 ].m_position.m_x == -300.0f && signals[ 0 ].m_position.m_y == 400.0f &&
-			                  signals[ 0 ].m_position.m_z == 20.0f && signals[ 0 ].m_normal.m_z == 1.0f;
-			const bool point = read && signals[ 1 ].m_kind == demos::signal_kind_t::point && signals[ 1 ].m_tick == 1200 && std::strcmp( signals[ 1 ].m_name, "look" ) == 0;
-			const bool taunt = read && signals[ 2 ].m_kind == demos::signal_kind_t::taunt && signals[ 2 ].m_tick == 1260 && std::strcmp( signals[ 2 ].m_name, "laugh" ) == 0;
-
-			// a message the reader doesn't know, and a single player demo.
-			std::vector< std::uint8_t > broken = demo;
-			broken.pop_back( );
-			broken.resize( broken.size( ) - 5 );
-			bit_writer_t unknown;
-			unknown.put( 60, 6 );
-			unknown.put( 0, 26 );
-			add_message_frame( broken, 2, 350, { }, unknown );
-			add_frame( broken, 7, 400 );
-			const bool                  refused = !demos::read_signals( broken.data( ), broken.size( ), signals ) && signals.empty( );
-			std::vector< std::uint8_t > single  = demo_bytes( "sp_a1_intro1", 10 );
-			add_frame( single, 7, 10 );
-			const bool alone = !demos::read_signals( single.data( ), single.size( ), signals ) && signals.empty( );
-
-			const bool names = demos::signal_name( "robotDance" ) && demos::signal_name( "box_pickup" ) && !demos::signal_name( "" ) && !demos::signal_name( "a b" ) &&
-			                   !demos::signal_name( "a;quit" ) && !demos::signal_name( std::string( 64, 'a' ).c_str( ) ) && demos::signal_name( std::string( 63, 'a' ).c_str( ) );
-			if( !( ping && point && taunt && refused && alone && names ) )
-				std::printf( "    partner signals: read %d (%zu) ping %d point %d taunt %d refused %d alone %d names %d\n", read, signals.size( ), ping, point, taunt, refused,
-				             alone, names );
-			return ping && point && taunt && refused && alone && names;
-		}
-
-		// #914: a coop demo whose recording player (entity 2) carries a cube
-		// (entity 5) and drops it: its server class's tables, the instance
-		// baseline that holds its cells, and packets of who holds what and
-		// where the cube is.
-		void add_carry_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot = 1 ) {
-			bit_writer_t info;
-			info.put( 8, 6 );
-			info.put( 0, 162 );
-			info.put( slot, 8 );  // slot 1: entity 2, whose carrying the packets set
-			info.put( 2, 8 );
-			info.put_float( 1.0f / 60.0f );
-			info.put( 'w', 8 );
-			for( int text = 0; text < 4; ++text )
-				info.put_string( "" );
-			add_message_frame( bytes, 1, -1, { }, info );
-
-			bit_writer_t tables;
-			const auto   prop = [ & ]( std::uint32_t type, const char* name, std::uint32_t flags, std::uint32_t bits ) {
-                tables.put( type, 5 );
-                tables.put_string( name );
-                tables.put( flags, 19 );
-                tables.put( 128, 8 );
-                tables.put_float( 0.0f );
-                tables.put_float( 1.0f );
-                tables.put( bits, 7 );
-			};
-			const auto table = [ & ]( const char* name, std::uint32_t props ) {
-				tables.put( 1, 1 );
-				tables.put( 0, 1 );
-				tables.put_string( name );
-				tables.put( props, 10 );
-			};
-			table( "DT_World", 1 );
-			prop( 0, "m_nWorld", 1, 4 );
-			table( "DT_Portal_Player", 1 );
-			prop( 0, "m_hAttachedObject", 1, 21 );
-			table( "DT_PropWeightedCube", 7 );
-			prop( 0, "m_cellbits", 1, 5 );
-			prop( 0, "m_cellX", 1, 10 );
-			prop( 0, "m_cellY", 1, 10 );
-			prop( 0, "m_cellZ", 1, 10 );
-			prop( 2, "m_vecOrigin", 1u << 15, 5 );   // the offset in its cell
-			prop( 2, "m_angRotation", 1u << 2, 0 );  // whole floats
-			prop( 0, "m_bAwake", 1, 1 );
-			tables.put( 0, 1 );
-			tables.put( 3, 16 );
-			const char* classes[][ 2 ]{ { "CWorld", "DT_World" }, { "CPortal_Player", "DT_Portal_Player" }, { "CPropWeightedCube", "DT_PropWeightedCube" } };
-			for( std::uint32_t index = 0; index < 3; ++index ) {
-				tables.put( index, 16 );
-				tables.put_string( classes[ index ][ 0 ] );
-				tables.put_string( classes[ index ][ 1 ] );
-			}
-			add_frame( bytes, 6, 0 );
-			add_int( bytes, static_cast< std::int32_t >( tables.m_bytes.size( ) ) );
-			bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
-
-			// the cube class's baseline: 5 cell bits, every cell 512 (the
-			// world's middle).
-			bit_writer_t baseline;
-			baseline.put( 1, 1 );
-			for( std::uint32_t field = 0; field < 4; ++field ) {
-				baseline.put( 1, 1 );
-				baseline.put( field == 0 ? 5u : 512u, field == 0 ? 5 : 10 );
-			}
-			baseline.put( 0, 2 );
-			baseline.put( 127, 7 );
-			baseline.put( 127, 7 );
-			bit_writer_t strings;
-			strings.put( 2, 8 );
-			strings.put_string( "downloadables" );
-			strings.put( 0, 16 );
-			strings.put( 0, 1 );
-			strings.put_string( "instancebaseline" );
-			strings.put( 1, 16 );
-			strings.put_string( "2" );
-			strings.put( 1, 1 );
-			strings.put( static_cast< std::uint32_t >( baseline.m_bytes.size( ) ), 16 );
-			for( const std::uint8_t byte : baseline.m_bytes )
-				strings.put( byte, 8 );
-			strings.put( 0, 1 );
-			add_frame( bytes, 9, 0 );
-			add_int( bytes, static_cast< std::int32_t >( strings.m_bytes.size( ) ) );
-			bytes.insert( bytes.end( ), strings.m_bytes.begin( ), strings.m_bytes.end( ) );
-		}
-
-		struct carry_packet_t {
-			std::uint32_t m_server_tick;
-			std::int64_t  m_attached;  // the recording player's; -1 unchanged
-			bool          m_enters;    // the cube enters, with only its offset
-			std::int32_t  m_cell_x;    // -1 unchanged
-			vector_t      m_offset;    // in its cell; x below 0 unchanged
-			float         m_yaw;
-			std::int32_t  m_awake;  // -1 unchanged
-		};
-
-		void add_carry_packet( std::vector< std::uint8_t >& bytes, const carry_packet_t& packet ) {
-			bit_writer_t  entities;
-			std::uint32_t updated{ };
-			const auto    fields = [ & ]( bit_writer_t& out, std::int32_t& last, std::int32_t index ) {
-                if( index == last + 1 )
-                    out.put( 1, 1 );
-                else {
-                    out.put( 0, 1 );
-                    out.put( 1, 1 );
-                    out.put( static_cast< std::uint32_t >( index - last - 1 ), 3 );
-                }
-                last = index;
-			};
-			const auto end = [ & ]( bit_writer_t& out ) {
-				out.put( 0, 2 );
-				out.put( 127, 7 );
-				out.put( 127, 7 );
-			};
-			std::int32_t entity{ -1 };
-			// the player enters with the cube, holding nothing.
-			if( packet.m_attached >= 0 || packet.m_enters ) {
-				++updated;
-				entities.put( static_cast< std::uint32_t >( 2 - entity - 1 ), 6 );
-				entity = 2;
-				entities.put( 0, 1 );
-				entities.put( packet.m_enters ? 1u : 0u, 1 );
-				if( packet.m_enters ) {
-					entities.put( 1, 2 );
-					entities.put( 0, 10 );
-				}
-				entities.put( 1, 1 );
-				std::int32_t last{ -1 };
-				fields( entities, last, 0 );
-				entities.put( static_cast< std::uint32_t >( packet.m_attached >= 0 ? packet.m_attached : 0x1fffff ), 21 );
-				end( entities );
-			}
-			if( packet.m_enters || packet.m_cell_x >= 0 || packet.m_offset.m_x >= 0.0f || packet.m_awake >= 0 ) {
-				++updated;
-				entities.put( static_cast< std::uint32_t >( 5 - entity - 1 ), 6 );
-				entities.put( 0, 1 );
-				entities.put( packet.m_enters ? 1u : 0u, 1 );
-				if( packet.m_enters ) {
-					entities.put( 2, 2 );
-					entities.put( 0, 10 );
-				}
-				entities.put( 1, 1 );
-				std::int32_t last{ -1 };
-				if( packet.m_cell_x >= 0 ) {
-					fields( entities, last, 1 );
-					entities.put( static_cast< std::uint32_t >( packet.m_cell_x ), 10 );
-				}
-				if( packet.m_offset.m_x >= 0.0f ) {
-					fields( entities, last, 4 );
-					for( const float part : { packet.m_offset.m_x, packet.m_offset.m_y, packet.m_offset.m_z } ) {
-						entities.put( static_cast< std::uint32_t >( part ), 5 );
-						entities.put( static_cast< std::uint32_t >( ( part - std::floor( part ) ) * 32.0f ), 5 );
-					}
-					fields( entities, last, 5 );
-					entities.put_float( 0.0f );
-					entities.put_float( packet.m_yaw );
-					entities.put_float( 0.0f );
-				}
-				if( packet.m_awake >= 0 ) {
-					fields( entities, last, 6 );
-					entities.put( static_cast< std::uint32_t >( packet.m_awake ), 1 );
-				}
-				end( entities );
-			}
-
-			bit_writer_t body;
-			body.put( 4, 6 );
-			body.put( packet.m_server_tick, 32 );
-			body.put( 0, 32 );
-			body.put( 26, 6 );
-			body.put( 0, 11 );
-			body.put( 0, 2 );
-			body.put( updated, 11 );
-			body.put( static_cast< std::uint32_t >( entities.m_bits ), 20 );
-			body.put( 0, 1 );
-			body.append( entities );
-			add_message_frame( bytes, 2, static_cast< std::int32_t >( packet.m_server_tick ) - 1000, { }, body );
-		}
-
-		// the cube enters at (1, 2, 3), its cells only from the baseline; the
-		// player picks it up and carries it 39 units along x, a cell further,
-		// lets go, it falls 3 units and sleeps; then they pick it up again
-		// and hold it to the demo's end.
-		bool test_partner_carried( ) {
-			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_laser_2", 200 );
-			add_carry_start( demo );
-			constexpr std::int64_t cube{ 7 << 11 | 5 };
-			constexpr std::int64_t none{ 0x1fffff };
-			add_carry_packet( demo, { 1100, -1, true, -1, { 1.0f, 2.0f, 3.0f }, 90.0f, -1 } );
-			add_carry_packet( demo, { 1110, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
-			add_carry_packet( demo, { 1113, -1, false, 513, { 4.5f, 2.0f, 3.0f }, 95.0f, -1 } );
-			add_carry_packet( demo, { 1116, -1, false, -1, { 8.0f, 2.0f, 3.0f }, 100.0f, -1 } );
-			add_carry_packet( demo, { 1119, none, false, -1, { 8.0f, 2.0f, 1.0f }, 100.0f, -1 } );
-			add_carry_packet( demo, { 1122, -1, false, -1, { 8.0f, 2.0f, 0.0f }, 100.0f, 0 } );
-			add_carry_packet( demo, { 1125, -1, false, -1, { 9.0f, 2.0f, 0.0f }, 100.0f, -1 } );
-			add_carry_packet( demo, { 1130, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
-			add_carry_packet( demo, { 1140, -1, false, -1, { 12.0f, 2.0f, 9.0f }, 100.0f, -1 } );
-			add_frame( demo, 7, 200 );
-
-			std::vector< demos::carried_t > carried;
-			const bool                      read = demos::read_carried( demo.data( ), demo.size( ), carried ) && carried.size( ) == 2;
-			const auto                      at   = [ & ]( std::size_t index, std::int32_t tick, float x, float y, float z, float yaw ) {
-                const std::vector< demos::demo_moment_t >& path = carried[ index ].m_path;
-                return std::any_of( path.begin( ), path.end( ), [ & ]( const demos::demo_moment_t& point ) {
-                    return point.m_tick == tick && point.m_position.m_x == x && point.m_position.m_y == y && point.m_position.m_z == z && point.m_angles.m_y == yaw;
-                } );
-			};
-			const bool first = read && carried[ 0 ].m_entity == 5 && std::strcmp( carried[ 0 ].m_class, "CPropWeightedCube" ) == 0 && carried[ 0 ].m_picked == 1110 &&
-			                   carried[ 0 ].m_held == 1116 && carried[ 0 ].m_dropped == 1119 && carried[ 0 ].m_rest == 1122 && carried[ 0 ].m_path.size( ) == 5 &&
-			                   at( 0, 1110, 1.0f, 2.0f, 3.0f, 90.0f ) && at( 0, 1113, 36.5f, 2.0f, 3.0f, 95.0f ) && at( 0, 1116, 40.0f, 2.0f, 3.0f, 100.0f ) &&
-			                   at( 0, 1122, 40.0f, 2.0f, 0.0f, 100.0f );
-			const bool second = read && carried[ 1 ].m_picked == 1130 && carried[ 1 ].m_dropped == -1 && carried[ 1 ].m_rest == 1140 && at( 1, 1140, 44.0f, 2.0f, 9.0f, 100.0f );
-			const bool cells  = demos::cell_coordinate( 455, 5, 31.8125f ) == -1792.1875f && demos::cell_coordinate( 512, 5, 0.0f ) == 0.0f;
-
-			// #965: the same carried by the other player (the recording one is
-			// player 1 now): what it took, and nothing of the recording one's.
-			std::vector< std::uint8_t > other = demo_bytes( "mp_coop_laser_2", 200 );
-			add_carry_start( other, 0 );
-			add_carry_packet( other, { 1100, -1, true, -1, { 1.0f, 2.0f, 3.0f }, 90.0f, -1 } );
-			add_carry_packet( other, { 1110, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
-			add_carry_packet( other, { 1119, none, false, -1, { 8.0f, 2.0f, 1.0f }, 100.0f, -1 } );
-			add_carry_packet( other, { 1130, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
-			add_frame( other, 7, 200 );
-			std::vector< demos::taken_t > taken;
-			const bool                    others = demos::read_carried( other.data( ), other.size( ), carried, &taken ) && carried.empty( ) && taken.size( ) == 2 &&
-			                    taken[ 0 ].m_entity == 5 && taken[ 0 ].m_tick == 1110 && std::strcmp( taken[ 0 ].m_class, "CPropWeightedCube" ) == 0 && !taken[ 0 ].m_name[ 0 ] &&
-			                    taken[ 1 ].m_tick == 1130;
-
-			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
-			add_frame( single, 7, 10 );
-			const bool alone = !demos::read_carried( single.data( ), single.size( ), carried ) && carried.empty( );
-			if( !( first && second && cells && others && alone ) )
-				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d others %d alone %d\n", read, carried.size( ), first, second, cells, others,
-				             alone );
-			return first && second && cells && others && alone;
 		}
 
 		bool test_names( ) {
 			// 1700000000 is 2023-11-14 22:13:20 UTC.
-			// no '.' but the extension's: playdemo would take ".41" as one (#282).
+			// no '.' but the extension's: playdemo would take ".41" as one.
 			return demos::file_name( "sp_a1_intro2", 1700000000, 565 ) == "sp_a1_intro2_20231114-221320_9-41.dem" &&
 			       demos::file_name( "sp_a1_intro2", 1700000000, -1 ) == "sp_a1_intro2_20231114-221320_reset.dem" &&
 			       demos::file_name( "mp_coop_doors", 0, 5708 ) == "mp_coop_doors_19700101-000000_1-35-13.dem" &&
-			       demos::file_name( "sp_a1_intro1", 951782400, 0 ) == "sp_a1_intro1_20000229-000000_0-00.dem" &&
-			       demos::reset_demo( demos::file_name( "sp_a1_intro2", 1700000000, -1 ).c_str( ) ) && !demos::reset_demo( demos::file_name( "sp_a1_intro2", 1700000000, 565 ).c_str( ) );
+			       demos::file_name( "sp_a1_intro1", 951782400, 0 ) == "sp_a1_intro1_20000229-000000_0-00.dem";
+		}
+
+		// the folders of a workshop map's name are in none of its demos': each file stays in the folder it goes to.
+		bool test_workshop_names( ) {
+			const char* map = "workshop/2488879006770265357/1715200959";
+
+			return demos::file_name( map, 1700000000, 565 ) == "1715200959_20231114-221320_9-41.dem" &&
+			       demos::file_name( "workshop\\123\\my_map", 1700000000, -1 ) == "my_map_20231114-221320_reset.dem" &&
+			       demos::recording_name( map, 12 ) == "p2sr_1715200959_12" &&
+			       demos::recording_name( "sp_a1_intro2", 1 ) == "p2sr_sp_a1_intro2_1" &&
+			       demos::run_demo_name( 2, "workshop/123/my_map" ) == "02_my_map.dem";
+		}
+
+		// what the game can't open or play a demo by is '_' in every name: a letter outside ASCII, in UTF-8 or a code
+		// page, a quote and a semicolon. a space and a dot stay.
+		bool test_plain_names( ) {
+			return demos::recording_name( "workshop/123/caf\xC3\xA9 2.0", 1 ) == "p2sr_caf__ 2.0_1" &&
+			       demos::file_name( "workshop/123/\"my\";map", 1700000000, 565 ) ==
+			           "_my__map_20231114-221320_9-41.dem" &&
+			       demos::run_demo_name( 2, "caf\xE9" ) == "02_caf_.dem";
+		}
+
+		// a long map name is cut: with the longest time behind it the file still has a name that Rename takes, and the
+		// index holds all of it, also a run's.
+		bool test_long_names( ) {
+			const std::string  map     = "workshop/2488879006770265357/" + std::string( 200, 'm' );
+			const std::int32_t longest = ( std::numeric_limits< std::int32_t >::max )( );
+			const std::string  first   = demos::file_name( map.c_str( ), 1700000000, longest );
+			const std::string  file    = first.substr( 0, first.size( ) - 4 ) + "_99.dem";
+			const std::string  run     = demos::run_folder( "fullgame:sp", 1700000000, longest ) + "/" +
+			                        demos::run_demo_name( 100, map.c_str( ) );
+
+			// the card's field starts out with the file's own name, and takes it back, also one with a number.
+			char name[ demos::max_demo_name + 1 ]{ };
+			char target[ sizeof( demo_t::m_file ) ]{ };
+			demos::demo_name( file.c_str( ), name, sizeof( name ) );
+			const bool renames = demos::rename_target( file.c_str( ), name, target, sizeof( target ) ) &&
+			                     target == file;
+
+			const bool fits = file.size( ) == demos::max_demo_name + 4 && run.size( ) < sizeof( demo_t::m_file );
+
+			if( !( renames && fits ) )
+				std::printf( "  renames=%d fits=%d %s\n", renames, fits, file.c_str( ) );
+
+			return renames && fits;
+		}
+
+		// a run's folder and its demos' names.
+		bool test_run_names( ) {
+			return demos::run_folder( "fullgame:sp", 1700000000, 565 ) == "fullgame/sp/20231114-221320_9-41" &&
+			       demos::run_folder( "sp_ch2", 1700000000, -1 ) == "fullgame/sp_ch2/20231114-221320_reset" &&
+			       demos::run_folder( "fullgame:../x y", 1700000000, -1 ) == "fullgame/___x_y/20231114-221320_reset" &&
+			       demos::run_folder( nullptr, 1700000000, -1 ) == "fullgame/unknown/20231114-221320_reset" &&
+			       demos::run_demo_name( 1, "sp_a1_intro1" ) == "01_sp_a1_intro1.dem" &&
+			       demos::run_demo_name( 12, "sp_a2_intro" ) == "12_sp_a2_intro.dem" &&
+			       demos::run_demo_name( 2, "workshop/123/my_map" ) == "02_my_map.dem";
+		}
+
+		// does the name have this stamp? the mark is what stands between the start and a number.
+		bool stamped( const char* name, std::int64_t started_at, std::int32_t ticks, const char* mark ) {
+			const std::string   text{ name };
+			demos::name_stamp_t stamp{ };
+
+			const bool read = demos::read_stamp( text, stamp ) && stamp.m_started_at == started_at &&
+			                  stamp.m_ticks == ticks && text.substr( stamp.m_mark, stamp.m_mark_length ) == mark;
+
+			if( !read )
+				std::printf( "  %s was read wrong\n", name );
+
+			return read;
+		}
+
+		// the client reads its own names: when it started, how it ended, and past the number of a name that was taken.
+		bool test_stamps( ) {
+			const bool read = stamped( "sp_a1_intro2_20231114-221320_9-41", 1700000000, 565, "9-41" ) &&
+			                  stamped( "my_map_2_20231114-221320_1-35-13_2", 1700000000, 5708, "1-35-13" ) &&
+			                  stamped( "20231114-221320_reset", 1700000000, -1, "reset" ) &&
+			                  stamped( "fullgame/sp_ch2/20231114-221320_reset_12", 1700000000, -1, "reset" );
+
+			demos::name_stamp_t stamp{ };
+			bool                refused = true;
+
+			for( const char* name : { "", "_", "_2", "reset", "sp_a1_intro2", "x_reset", "20231114-221320", "20231114-221320_2",
+			                          "20231114-221320_9.41", "20231114-221320_9-4", "20231114_221320_9-41",
+			                          "x20231114-221320_9-41", "20231114-221320_9-41_x", "20231114-221320_-41" } ) {
+				if( !demos::read_stamp( name, stamp ) )
+					continue;
+
+				std::printf( "  %s was read\n", name );
+				refused = false;
+			}
+
+			// a run keeps its number when it gets its time, and is one attempt all along.
+			const char* reset = "fullgame/sp/20231114-221320_reset_2";
+			const char* timed = "fullgame/sp/20231114-221320_26-08_2";
+			const bool  named = demos::timed_folder( reset, 1565, default_interval_per_tick ) == timed;
+			const bool  one   = demos::attempt_of( ( std::string{ reset } + "/01_a.dem" ).c_str( ) ) ==
+			                 demos::attempt_of( ( std::string{ timed } + "/02_b.dem" ).c_str( ) );
+			const bool apart = demos::attempt_of( "fullgame/sp/20231114-221320_reset/01_a.dem" ) !=
+			                   demos::attempt_of( "fullgame/sp/20231114-221320_reset_2/01_a.dem" );
+
+			if( !( named && one && apart ) )
+				std::printf( "  named=%d one=%d apart=%d\n", named, one, apart );
+
+			return read && refused && named && one && apart;
 		}
 
 		bool test_prune( ) {
 			demo_t      index[ 5 ]{ };
 			const char* files[]{ "e.dem", "d.dem", "c.dem", "b.dem", "a.dem" };  // newest first
+
 			for( int entry = 0; entry < 5; ++entry )
 				copy_text( index[ entry ].m_file, files[ entry ] );
+
 			index[ 1 ].m_pb = true;
 			index[ 4 ].m_pb = true;
 
 			// keep two non-PB demos: e and c stay, b goes; PBs never go.
 			const std::vector< std::string > prune = demos::to_prune( index, 5, 2 );
-			return prune == std::vector< std::string >{ "b.dem" } && demos::to_prune( index, 5, 0 ).empty( ) && demos::to_prune( index, 5, 10 ).empty( );
+			return prune == std::vector< std::string >{ "b.dem" } && demos::to_prune( index, 5, 0 ).empty( ) &&
+			       demos::to_prune( index, 5, 10 ).empty( );
 		}
 
-		// the game's side: "records" by writing a demo file into a fake game
-		// folder when the recording stops.
-		class FakeRecorder final : public demos::DemoRecorder {
-		public:
-			explicit FakeRecorder( fs::path folder )
-			    : m_folder( std::move( folder ) ) {
-			}
-
-			bool start( const char* name ) override {
-				m_name = name;
-				m_names.push_back( name );
-				++m_starts;
-				return true;
-			}
-			void stop( ) override {
-				const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
-				write_file( ( m_folder / ( m_name + ".dem" ) ).u8string( ), std::string( bytes.begin( ), bytes.end( ) ) );
-				++m_stops;
-			}
-			std::string finished_path( const char* name ) override {
-				return ( m_folder / ( std::string( name ) + ".dem" ) ).u8string( );
-			}
-
-			fs::path                   m_folder;
-			std::string                m_name;
-			std::vector< std::string > m_names;  // every recording's name, in order
-			int                        m_starts{ };
-			int                        m_stops{ };
-		};
-
-		std::int64_t g_clock{ 1700000000 };
-
-		bool test_recording( ) {
-			const TempFolder folder{ "demos" };
-			const fs::path   root = fs::u8path( folder.path( ) );
-			std::error_code  error;
-			fs::create_directories( root / "game", error );
-			const std::string user = root.u8string( );
-
-			Events       events;
-			Store        store;
-			FakeRecorder recorder( root / "game" );
-			demos::Demos demos;
-			game_state_t state{ };
-			state.m_interval_per_tick = 1.0f / 60.0f;
-			bool ok                   = store.open( user.c_str( ) ) && demos.install( { &events, &store, &recorder, user + "/demos", 2, []( ) {
-                                                                         return g_clock;
-                                                                     } } );
-
-			// a finished attempt: recorded, stopped at the finish itself (#350),
-			// moved out under its final name, a PB, and what Watch demo plays;
-			// the level's end that follows records nothing more, and keeps it
-			// for Watch demo from the menu (#426).
-			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
-			const bool started = demos.recording( ) && recorder.m_starts == 1 && demos.finished_demo( ).empty( );
-			events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
-			const fs::path first = root / "demos" / "sp_a1_intro2_20231114-221320_9-41.dem";
-			demos.flush( );
-			const std::string    watched = demos.finished_demo( );
-			const bool           at_stop = !demos.recording( ) && recorder.m_stops == 1 && fs::u8path( watched ) == first && fs::exists( first );
-			demos::demo_header_t header{ };
-			ok = ok && started && at_stop && !fs::exists( root / "game" / "p2sr_sp_a1_intro2_1.dem" ) && demos::read_header( first.u8string( ), header ) && header.m_ticks == 565;
-			events.dispatch( level_end_event_t{ "sp_a1_intro2", 700 } );
-			demos.flush( );
-			ok = ok && recorder.m_stops == 1 && fs::exists( first ) && demos.finished_demo( ) == watched;
-
-			// three resets, a second apart: with two non-PB demos kept, the oldest reset goes.
-			for( int attempt = 0; attempt < 3; ++attempt ) {
-				++g_clock;
-				events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
-				events.dispatch( restart_event_t{ "sp_a1_intro2", 150 } );
-				demos.flush( );
-				store.close( );  // the store's writes land; then the next prune sees them
-				store.open( user.c_str( ) );
-			}
-			const bool pruned = fs::exists( first ) && !fs::exists( root / "demos" / "sp_a1_intro2_20231114-221321_reset.dem" ) &&
-			                    fs::exists( root / "demos" / "sp_a1_intro2_20231114-221322_reset.dem" ) && fs::exists( root / "demos" / "sp_a1_intro2_20231114-221323_reset.dem" );
-
-			demo_t            index[ 8 ]{ };
-			const std::size_t count   = store.demos( "sp_a1_intro2", index, 8 );
-			bool              pb_kept = false;
-			for( std::size_t entry = 0; entry < count; ++entry )
-				pb_kept = pb_kept || ( index[ entry ].m_pb && index[ entry ].m_ticks == 565 );
-			const bool indexed = count == 3 && pb_kept;
-
-			// another tool (SAR) already records: no second recording.
-			state.m_demo_recording = true;
-			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
-			const bool coexist = !demos.recording( ) && recorder.m_starts == 4;
-
-			// switched off (auto_demos 0): nothing starts.
-			state.m_demo_recording = false;
-			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
-			demos.set_enabled( false );
-			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
-			const bool disabled = !demos.recording( ) && recorder.m_starts == 4;
-
-			demos.remove( );
-			store.close( );
-			if( !( ok && pruned && indexed && coexist && disabled ) )
-				std::printf( "  ok=%d pruned=%d indexed=%d (count %zu) coexist=%d disabled=%d\n", ok, pruned, indexed, count, coexist, disabled );
-			return ok && pruned && indexed && coexist && disabled;
-		}
-
-		std::int64_t g_finish_clock{ };
-
-		// Watch demo plays the finished attempt's own file (#350): the one
-		// filed at its finish, never an older attempt's, and nothing once a
-		// restart or a new map began another attempt; a reset stopping the
-		// game's timer files nothing early.
-		bool test_finished_demo( ) {
-			const TempFolder folder{ "demos_finished" };
-			const fs::path   root = fs::u8path( folder.path( ) );
-			std::error_code  error;
-			fs::create_directories( root / "game", error );
-			const std::string user = root.u8string( );
-
-			Events       events;
-			FakeRecorder recorder( root / "game" );
-			demos::Demos demos;
-			g_finish_clock = 1700000000;
-			bool ok        = demos.install( { &events, nullptr, &recorder, user + "/demos", 0, []( ) {
-                                          return g_finish_clock;
-                                      } } );
-
-			// a reset: the game's timer stops unfinished, the demo keeps recording.
-			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
-			events.dispatch( cm_timer_stop_event_t{ 300, 200, false } );
-			ok = ok && demos.recording( ) && recorder.m_stops == 0 && demos.finished_demo( ).empty( );
-			events.dispatch( restart_event_t{ "sp_a1_intro2", 310 } );
-
-			// the next attempt starts at once, while the worker may still be
-			// moving the reset's file: it records under a name of its own, so
-			// neither file is lost. it finishes: its file, under its own start
-			// time.
-			++g_finish_clock;
-			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
-			events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
-			demos.flush( );
-			const fs::path finished = root / "demos" / "sp_a1_intro2_20231114-221321_9-41.dem";
-			const bool     names    = recorder.m_names.size( ) == 2 && recorder.m_names[ 0 ] != recorder.m_names[ 1 ];
-			ok                      = ok && names && !demos.recording( ) && recorder.m_stops == 2 && fs::u8path( demos.finished_demo( ) ) == finished && fs::exists( finished ) &&
-			     fs::exists( root / "demos" / "sp_a1_intro2_20231114-221320_reset.dem" );
-
-			// Restart on the panel: a new attempt, nothing to watch until it finishes.
-			events.dispatch( restart_event_t{ "sp_a1_intro2", 700 } );
-			ok = ok && demos.finished_demo( ).empty( ) && recorder.m_stops == 2;
-			++g_finish_clock;
-			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
-			ok = ok && demos.recording( ) && demos.finished_demo( ).empty( );
-
-			demos.remove( );
-			if( !ok )
-				std::printf( "  stops=%d starts=%d finished=%s\n", recorder.m_stops, recorder.m_starts, demos.finished_demo( ).c_str( ) );
-			return ok;
-		}
-
-		// #394: a run's folder and its demos' names.
-		bool test_run_names( ) {
-			return demos::run_folder( "fullgame:sp", 1700000000, 565 ) == "fullgame/sp/20231114-221320_9-41" &&
-			       demos::run_folder( "sp_ch2", 1700000000, -1 ) == "fullgame/sp_ch2/20231114-221320_reset" &&
-			       demos::run_folder( "fullgame:../x y", 1700000000, -1 ) == "fullgame/___x_y/20231114-221320_reset" &&
-			       demos::run_folder( nullptr, 1700000000, -1 ) == "fullgame/unknown/20231114-221320_reset" && demos::run_demo_name( 1, "sp_a1_intro1" ) == "01_sp_a1_intro1.dem" &&
-			       demos::run_demo_name( 12, "sp_a2_intro" ) == "12_sp_a2_intro.dem";
-		}
-
-		// #394: a run's folder is one attempt, pruned whole and never when
+		// a run's folder is one attempt, pruned whole and never when
 		// it holds a PB; loose demos count as before.
 		bool test_run_prune( ) {
 			demo_t      index[ 8 ]{ };
-			const char* files[]{ "fullgame/sp/c_reset/02_b.dem", "fullgame/sp/c_reset/01_a.dem", "z.dem", "fullgame/sp/b_reset/02_b.dem", "fullgame/sp/a_9-41/02_b.dem",
-			                     "fullgame/sp/b_reset/01_a.dem", "fullgame/sp/a_9-41/01_a.dem", "y.dem" };  // newest first
+			const char* files[]{ "fullgame/sp/c_reset/02_b.dem",
+			                     "fullgame/sp/c_reset/01_a.dem",
+			                     "z.dem",
+			                     "fullgame/sp/b_reset/02_b.dem",
+			                     "fullgame/sp/a_9-41/02_b.dem",
+			                     "fullgame/sp/b_reset/01_a.dem",
+			                     "fullgame/sp/a_9-41/01_a.dem",
+			                     "y.dem" };  // newest first
+
 			for( int entry = 0; entry < 8; ++entry )
 				copy_text( index[ entry ].m_file, files[ entry ] );
+
 			index[ 6 ].m_pb = true;  // one PB demo keeps its whole folder
 
 			// keep two: the newest folder and z stay; b's folder goes whole, y goes.
 			const std::vector< std::string > prune    = demos::to_prune( index, 8, 2 );
-			const std::vector< std::string > expected = { "fullgame/sp/b_reset/02_b.dem", "fullgame/sp/b_reset/01_a.dem", "y.dem" };
+			const std::vector< std::string > expected = { "fullgame/sp/b_reset/02_b.dem",
+			                                              "fullgame/sp/b_reset/01_a.dem", "y.dem" };
+
 			// keep one: z goes too.
 			const std::vector< std::string > tighter = demos::to_prune( index, 8, 1 );
-			const bool                       ok      = prune == expected && tighter.size( ) == 4 && tighter[ 0 ] == "z.dem" && demos::to_prune( index, 8, 0 ).empty( );
-			if( !ok ) {
+
+			const bool passed = prune == expected && tighter.size( ) == 4 && tighter[ 0 ] == "z.dem" &&
+			                    demos::to_prune( index, 8, 0 ).empty( );
+			if( !passed ) {
 				for( const std::string& file : prune )
 					std::printf( "  pruned %s\n", file.c_str( ) );
 			}
-			return ok;
+
+			return passed;
 		}
 
-		std::int64_t g_run_clock{ };
+		// only a run's folder is one attempt: in any other each demo counts, and a PB there keeps nothing but itself.
+		bool test_folder_prune( ) {
+			demo_t      index[ 6 ]{ };
+			const char* files[]{ "workshop/12/map_d.dem",
+			                     "fullgame/sp/a_reset/02_b.dem",
+			                     "workshop/12/map_c.dem",
+			                     "fullgame/sp/a_reset/01_a.dem",
+			                     "workshop/12/map_b.dem",
+			                     "workshop/12/map_a.dem" };  // newest first
 
-		// one level of a run: it loads, plays and ends.
-		void play_level( Events& events, const char* map, std::int32_t tick ) {
-			++g_run_clock;
-			events.dispatch( level_start_event_t{ map, tick } );
-			events.dispatch( level_end_event_t{ map, tick + 500 } );
+			for( int entry = 0; entry < 6; ++entry )
+				copy_text( index[ entry ].m_file, files[ entry ] );
+
+			index[ 5 ].m_pb = true;
+
+			// keep two: the map's newest and the run, whose second demo doesn't count again.
+			const std::vector< std::string > two{ "workshop/12/map_c.dem", "workshop/12/map_b.dem" };
+
+			return demos::to_prune( index, 6, 2 ) == two &&
+			       demos::to_prune( index, 6, 3 ) == std::vector< std::string >{ "workshop/12/map_b.dem" };
 		}
 
-		// the run's folder holds exactly these demos, in this order.
-		bool run_holds( const fs::path& folder, const std::vector< std::string >& names ) {
-			std::vector< std::string > found;
-			std::error_code            error;
-			for( const auto& entry : fs::directory_iterator( folder, error ) )
-				found.push_back( entry.path( ).filename( ).u8string( ) );
-			std::sort( found.begin( ), found.end( ) );
-			if( found != names ) {
-				std::printf( "  %s holds %zu demos:", folder.u8string( ).c_str( ), found.size( ) );
-				for( const std::string& name : found )
-					std::printf( " %s", name.c_str( ) );
-				std::printf( "\n" );
+		// the demos part over the rig's recorder and store; keep is "Demos to keep".
+		bool start( recording_rig_t& rig, std::size_t keep = 0 ) {
+			g_clock = 1700000000;
+
+			return rig.m_store.open( rig.m_user.c_str( ) ) &&
+			       rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", keep,
+			                              []( ) { return g_clock; } } );
+		}
+
+		// only an automatic recording requested at the level start identifies its first demo to the timer.
+		bool test_level_demo( ) {
+			std::string            name;
+			recording_rig_t        rig{ "level_demo" };
+			demos::demos_sources_t sources{ &rig.m_events, nullptr, &rig.m_recorder, rig.m_user + "/demos", 0, &fixed_clock };
+			sources.m_context    = &name;
+			sources.m_level_demo = []( void* context, const char* demo ) { *static_cast< std::string* >( context ) = demo; };
+			if( !rig.m_demos.install( sources ) )
+				return false;
+
+			rig.m_demos.set_enabled( false );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 20 } );
+			const bool disabled = name.empty( );
+			rig.m_demos.set_enabled( true );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 40 } );
+
+			return disabled && !name.empty( ) && name == rig.m_recorder.m_name;
+		}
+
+		// a workshop map's attempts leave a demo each, beside the chambers' and under the map's file name, and
+		// "Demos to keep" counts each: the newest stay, and the PB.
+		bool test_workshop_recording( ) {
+			recording_rig_t rig{ "demos_workshop" };
+			const char*     map = "workshop/2488879006770265357/my_map";
+
+			if( !start( rig, 2 ) )
+				return false;
+
+			// finished, then reset three times.
+			rig.m_events.dispatch( level_start_event_t{ map, 100 } );
+			rig.m_recorder.full_update( );
+			const bool recording = rig.m_demos.recording( );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
+			rig.m_demos.flush( );
+			const bool watched = base_name( rig.m_demos.finished_demo( ) ) == "my_map_20231114-221320_9-41.dem";
+
+			for( int attempt = 0; attempt < 3; ++attempt ) {
+				++g_clock;
+				rig.m_events.dispatch( level_start_event_t{ map, 100 } );
+				rig.m_recorder.full_update( );
+				rig.m_events.dispatch( restart_event_t{ map, 150 } );
+				rig.m_demos.flush( );
+				rig.reopen_store( );
 			}
-			return found == names;
+
+			// the files that stayed, and nothing beside them.
+			const std::vector< std::string > expected{ "my_map_20231114-221320_9-41.dem",
+			                                           "my_map_20231114-221322_reset.dem",
+			                                           "my_map_20231114-221323_reset.dem" };
+
+			const bool filed = names_in( rig.m_root / "demos" ) == expected &&
+			                   names_in( rig.m_root / "game" ).empty( );
+
+			// their rows, newest first, know the whole map.
+			const std::vector< demo_t > rows    = demos::stored_demos( rig.m_store, map );
+			bool                        indexed = rows.size( ) == 3 && rows[ 2 ].m_pb;
+
+			for( std::size_t row = 0; indexed && row < rows.size( ); ++row )
+				indexed = rows[ row ].m_file == expected[ 2 - row ];
+
+			if( !( recording && watched && filed && indexed ) )
+				std::printf( "  recording=%d watched=%d filed=%d indexed=%d\n", recording, watched, filed, indexed );
+
+			return recording && watched && filed && indexed;
 		}
 
-		// #394: a run's demos, across three maps, go into one folder in play
-		// order: the first map's recording, which began before the start
-		// rule, is the run's first demo; the last stops at the finish, and
-		// the folder takes the time. A reset run's folder says reset. Each
-		// run is one attempt in the index, the PB kept, the oldest reset
-		// pruned whole.
-		bool test_run_recording( ) {
-			const TempFolder folder{ "demos_run" };
-			const fs::path   root = fs::u8path( folder.path( ) );
-			std::error_code  error;
-			fs::create_directories( root / "game", error );
-			const std::string user = root.u8string( );
+		// a recording whose file can't be opened is none: it leaves nothing and has nothing to watch, and the next
+		// level records again.
+		bool test_no_file( ) {
+			recording_rig_t rig{ "demos_no_file" };
+			const fs::path  game  = rig.m_root / "game";
+			demos::Demos&   demos = rig.m_demos;
+			std::error_code error;
 
-			Events       events;
-			Store        store;
-			FakeRecorder recorder( root / "game" );
-			demos::Demos demos;
-			g_run_clock = 1700000000;
-			bool ok     = store.open( user.c_str( ) ) && demos.install( { &events, &store, &recorder, user + "/demos", 1, []( ) {
-                                                                         return g_run_clock;
-                                                                     } } );
+			if( !start( rig ) )
+				return false;
 
-			// the finished run: started on the first map, finished in the third.
-			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
-			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
-			ok = ok && demos.recording( ) && demos.in_run( );
-			events.dispatch( level_end_event_t{ "sp_a1_intro1", 600 } );
-			play_level( events, "sp_a1_intro2", 700 );
-			++g_run_clock;
-			events.dispatch( level_start_event_t{ "sp_a1_intro3", 1300 } );
-			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1565, 1.0f / 60.0f, 1565.0 / 60.0 } );
-			const bool stopped = !demos.recording( ) && !demos.in_run( ) && recorder.m_stops == 3;
-			events.dispatch( level_end_event_t{ "sp_a1_intro3", 1800 } );
+			// the folder is gone as the file opens.
+			fs::remove( game, error );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			rig.m_recorder.full_update( );
+			const bool stopped = !demos.recording( );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
 			demos.flush( );
-			const fs::path finished = root / "demos" / "fullgame" / "sp" / "20231114-221320_26-08";
-			ok                      = ok && stopped && recorder.m_stops == 3 && run_holds( finished, { "01_sp_a1_intro1.dem", "02_sp_a1_intro2.dem", "03_sp_a1_intro3.dem" } ) &&
-			     !fs::exists( root / "demos" / "fullgame" / "sp" / "20231114-221320_reset" );
-			store.close( );
-			store.open( user.c_str( ) );
+			const bool nothing = demos.finished_demo( ).empty( ) && names_in( rig.m_root / "demos" ).empty( ) &&
+			                     demos::stored_demos( rig.m_store ).empty( );
 
-			// two runs reset on their second map: with one attempt kept
-			// beside the PB, the older reset folder goes whole.
-			for( int attempt = 0; attempt < 2; ++attempt ) {
-				++g_run_clock;
-				events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
-				events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
-				events.dispatch( level_end_event_t{ "sp_a1_intro1", 600 } );
-				play_level( events, "sp_a1_intro2", 700 );
-				events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 1040 } );
-				demos.flush( );
-				store.close( );
-				store.open( user.c_str( ) );
-			}
-			const fs::path older = root / "demos" / "fullgame" / "sp" / "20231114-221323_reset";
-			const fs::path newer = root / "demos" / "fullgame" / "sp" / "20231114-221325_reset";
-			const bool     reset = !fs::exists( older ) && run_holds( newer, { "01_sp_a1_intro1.dem", "02_sp_a1_intro2.dem" } ) && fs::exists( finished / "03_sp_a1_intro3.dem" );
+			// it is back for the next attempt.
+			fs::create_directory( game, error );
+			++g_clock;
+			rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 700 } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			rig.m_recorder.full_update( );
+			const bool again = demos.recording( );
+			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro2", 300 } );
+			demos.flush( );
+			const bool filed = names_in( rig.m_root / "demos" ) ==
+			                   std::vector< std::string >{ "sp_a1_intro2_20231114-221321_reset.dem" };
 
-			demo_t            index[ 16 ]{ };
-			const std::size_t count = store.demos( nullptr, index, 16 );
-			std::size_t       pbs   = 0;
-			for( std::size_t entry = 0; entry < count; ++entry )
-				pbs += index[ entry ].m_pb && index[ entry ].m_ticks == 1565 && std::strncmp( index[ entry ].m_file, "fullgame/sp/20231114-221320_26-08/", 34 ) == 0 ? 1 : 0;
-			const bool indexed = count == 5 && pbs == 3 && std::strcmp( index[ 0 ].m_file, "fullgame/sp/20231114-221325_reset/02_sp_a1_intro2.dem" ) == 0;
+			if( !( stopped && nothing && again && filed ) )
+				std::printf( "  stopped=%d nothing=%d again=%d filed=%d\n", stopped, nothing, again, filed );
 
-			// a challenge mode timer's events are no run's.
-			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
-			events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro2", "cm", 100 } );
-			const bool chamber = demos.recording( ) && !demos.in_run( );
-
-			demos.remove( );
-			store.close( );
-			if( !( ok && reset && indexed && chamber ) )
-				std::printf( "  ok=%d reset=%d indexed=%d (count %zu, pbs %zu) chamber=%d\n", ok, reset, indexed, count, pbs, chamber );
-			return ok && reset && indexed && chamber;
+			return stopped && nothing && again && filed;
 		}
 
-		// #394: a chapter run's folder holds the chapter's maps only: the
-		// last map before it, which ended before its start on its first
-		// map's load, stays a demo of its own. A run in practice mode is
-		// no PB.
-		bool test_chapter_run( ) {
-			const TempFolder folder{ "demos_chapter" };
-			const fs::path   root = fs::u8path( folder.path( ) );
-			std::error_code  error;
-			fs::create_directories( root / "game", error );
-			const std::string user = root.u8string( );
+		// a run's recording that can't open its file for a level: the level's start begins another, the run's as well.
+		bool test_no_file_in_run( ) {
+			recording_rig_t rig{ "demos_no_file_in_run" };
+			const fs::path  game  = rig.m_root / "game";
+			demos::Demos&   demos = rig.m_demos;
+			std::error_code error;
 
-			Events       events;
-			Store        store;
-			FakeRecorder recorder( root / "game" );
-			demos::Demos demos;
-			g_run_clock = 1700000000;
-			bool ok     = store.open( user.c_str( ) ) && demos.install( { &events, &store, &recorder, user + "/demos", 0, []( ) {
-                                                                         return g_run_clock;
-                                                                     } } );
+			if( !start( rig ) )
+				return false;
 
-			// the chapter before, then chapter 2 from its first map's load to
-			// its last map's end, which the timer sees when the next map loads.
-			play_level( events, "sp_a2_intro", 100 );
-			++g_run_clock;
-			events.dispatch( level_start_event_t{ "sp_a2_laser_intro", 100 } );
-			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a2_laser_intro", "fullgame:sp_ch2", 100 } );
-			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			events.dispatch( level_end_event_t{ "sp_a2_laser_intro", 600 } );
-			play_level( events, "sp_a2_laser_stairs", 100 );
-			events.dispatch( map_loaded_event_t{ "sp_a2_dual_lasers" } );
-			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1000, 1.0f / 60.0f, 1000.0 / 60.0 } );
-			// the next map is no part of it.
-			play_level( events, "sp_a2_dual_lasers", 100 );
+			// the first map's file closes in the load, and the second's can't open.
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
+			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro1", 600 } );
+			rig.m_recorder.sign_on_new( );
+			demos.flush( );
+			fs::remove( game, error );
+			rig.m_recorder.full_update( );
+			const bool stopped = !demos.recording( ) && demos.in_run( );
+
+			// from the level's start on it can again.
+			fs::create_directory( game, error );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 700 } );
+			rig.m_recorder.full_update( );
+			const bool again = demos.recording( );
+			rig.m_events.dispatch(
+			    timer_finish_event_t{ timer_kind_t::fullgame, 1565, default_interval_per_tick, 1565.0 / 60.0 } );
 			demos.flush( );
 
-			const fs::path chapter = root / "demos" / "fullgame" / "sp_ch2" / "20231114-221322_16-66";
-			ok                     = ok && run_holds( chapter, { "01_sp_a2_laser_intro.dem", "02_sp_a2_laser_stairs.dem" } ) &&
-			     fs::exists( root / "demos" / "sp_a2_intro_20231114-221321_reset.dem" ) && fs::exists( root / "demos" / "sp_a2_dual_lasers_20231114-221324_reset.dem" );
-			store.close( );
-			store.open( user.c_str( ) );
+			const fs::path run   = rig.m_root / "demos" / "fullgame" / "sp" / "20231114-221320_26-08";
+			const bool     filed = names_in( run ) ==
+			                   std::vector< std::string >{ "01_sp_a1_intro1.dem", "02_sp_a1_intro2.dem" };
 
-			demo_t            index[ 8 ]{ };
-			const std::size_t count = store.demos( "sp_a2_laser_intro", index, 8 );
-			const bool        no_pb = count == 1 && !index[ 0 ].m_pb && index[ 0 ].m_ticks == 1000;
+			if( !( stopped && again && filed ) )
+				std::printf( "  stopped=%d again=%d filed=%d\n", stopped, again, filed );
 
-			demos.remove( );
-			store.close( );
-			if( !( ok && no_pb ) )
-				std::printf( "  ok=%d no_pb=%d (count %zu)\n", ok, no_pb, count );
-			return ok && no_pb;
+			return stopped && again && filed;
 		}
 
-		// the setting is added on first use, read as set, and rejects nothing it should keep.
-		bool test_keep_setting( ) {
-			Config             config;
-			bool               ok      = demos::keep_setting( config ) == 100;
-			const setting_id_t setting = config.find( "demos_keep" );
-			ok                         = ok && setting != invalid_setting && config.set_integer( setting, 7 ) && demos::keep_setting( config ) == 7;
-			return ok && config.set_integer( setting, 0 ) && demos::keep_setting( config ) == 0;
+		void tell_undone( void* told, const char* path ) {
+			*static_cast< std::string* >( told ) += "undone:" + std::string( path ) + ";";
 		}
 
-		// a watched demo's run (#530): which demos are challenge mode runs,
-		// the run's times from the index and the demo's length, and the
-		// splits replayed from the file, handed to the timer, which follows
-		// the demo's ticks. nothing is written to the store.
-		bool test_watched_run( ) {
-			const bool names = demos::index_name( "/data/demos/sp_a1_intro3_x.dem", "/data/demos" ) == "sp_a1_intro3_x.dem" &&
-			                   demos::index_name( "C:\\data\\demos\\fullgame\\any\\01_sp_a1_intro3.dem", "C:\\data\\demos" ) == "fullgame/any/01_sp_a1_intro3.dem" &&
-			                   demos::index_name( "/data/cache/run.dem", "/data/demos" ).empty( ) && demos::index_name( "/data/demosx/run.dem", "/data/demos" ).empty( );
-			const bool kinds = demos::challenge_mode_demo( "sp_a1_intro3", "sp_a1_intro3_x.dem" ) && demos::challenge_mode_demo( "sp_a1_intro3", "" ) &&
-			                   !demos::challenge_mode_demo( "sp_a1_intro3", "fullgame/any/01_sp_a1_intro3.dem" ) && !demos::challenge_mode_demo( "sp_a5_credits", "" ) &&
-			                   !demos::challenge_mode_demo( nullptr, "" );
-			const timer::watched_run_t own   = demos::run_times( 900, 880, false );
-			const timer::watched_run_t board = demos::run_times( no_time, 880, false );
-			const timer::watched_run_t reset = demos::run_times( 900, 880, true );
-			const bool                 times = own.m_offset == 20 && own.m_ticks == 900 && board.m_offset == 0 && board.m_ticks == 880 && reset.m_offset == 0 && reset.m_ticks == no_time;
+		// what the engine's recorder is followed with: once its file couldn't be opened, nothing records, and whoever
+		// listens is told so without a file.
+		bool test_recorder_failed( ) {
+			DemoRecorderData                  recorder;
+			std::string                       told;
+			DemoRecorderData::file_listener_t listener{ };
+			listener.m_context = &told;
+			listener.m_undone  = &tell_undone;
+			recorder.set_file_listener( listener );
 
-			// one of the player's own demos: 30 ticks of walking through the
-			// Door and Exit zones, from an attempt indexed at 40 ticks.
-			const TempFolder  folder{ "demos_watched" };
-			const std::string user_data = folder.path( );
-			const std::string demos     = user_data + "/demos";
-			const std::string file      = "sp_a1_intro3_20261202-120000_0-66.dem";
-			std::error_code   error;
-			fs::create_directories( fs::u8path( demos ), error );
-			Store store;
-			if( !write_file( demos + "/" + file, walking_demo( "sp_a1_intro3" ) ) || !write_file( demos + "/credits.dem", walking_demo( "sp_a5_credits" ) ) ||
-			    !write_walk_set( user_data.c_str( ), "sp_a1_intro3" ) || !store.open( user_data.c_str( ) ) )
-				return false;
-			demo_t indexed{ };
-			copy_text( indexed.m_file, file );
-			copy_text( indexed.m_map, "sp_a1_intro3" );
-			indexed.m_ticks = 40;
-			store.record_demo( indexed );
-			store.close( );
-			if( !store.open( user_data.c_str( ) ) )
+			recorder.started( "p2sr_my_map_1" );
+			const bool runs = recorder.recording( ).m_number == 1 && recorder.file_path( ) == "p2sr_my_map_1.dem";
+			recorder.failed( );
+
+			return runs && told == "undone:;" && recorder.recording( ).m_number == 0 && recorder.file_path( ).empty( );
+		}
+
+		// a stop before the recording's first file closes none: whoever listens is told that the recording is over. without a
+		// recording there is nothing to tell.
+		bool test_recorder_stopped( ) {
+			DemoRecorderData                  recorder;
+			std::string                       told;
+			DemoRecorderData::file_listener_t listener{ };
+			listener.m_context = &told;
+			listener.m_undone  = &tell_undone;
+			recorder.set_file_listener( listener );
+
+			recorder.stopped( );
+			const bool quiet = told.empty( );
+			recorder.started( "p2sr_my_map_1" );
+			recorder.stopped( );
+
+			return quiet && told == "undone:;" && recorder.recording( ).m_number == 0;
+		}
+
+		// rows of an earlier version's workshop demos, which were never written, are gone once the part starts; a
+		// chamber's and a run's stay.
+		bool test_unwritten_rows( ) {
+			recording_rig_t rig{ "demos_unwritten" };
+
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) )
 				return false;
 
-			Events            events;
-			timer::Timer      timer;
-			demos::WatchedRun watched;
-			if( !timer.install( { &events, &store, nullptr } ) || !watched.install( { &timer, &store, demos, user_data } ) )
+			index_demo( rig.m_store, "sp_a1_intro2_a.dem", "sp_a1_intro2", 565, ++g_clock, false );
+			index_demo( rig.m_store, "workshop/12/my_map_a.dem", "workshop/12/my_map", 565, ++g_clock, false );
+			index_demo( rig.m_store, "workshop/12/my_map_b.dem", "workshop/12/my_map", 565, ++g_clock, true );
+			index_demo( rig.m_store, "fullgame/sp/a_reset/01_my_map.dem", "workshop/12/my_map", 565, ++g_clock, false );
+			rig.m_store.close( );
+
+			if( !start( rig ) )
 				return false;
 
-			const bool other = !watched.watch( ( demos + "/credits.dem" ).c_str( ) ) && !timer.watching( ) && !watched.watch( ( demos + "/missing.dem" ).c_str( ) );
-			const bool armed = watched.watch( ( demos + "/" + file ).c_str( ) ) && timer.watching( ) && std::strcmp( timer.map( ), "sp_a1_intro3" ) == 0;
-			watched.flush( );
+			rig.reopen_store( );
+			const std::vector< demo_t > rows = demos::stored_demos( rig.m_store );
 
-			// playback: without the run's own timer in the demo, its time (40)
-			// ends with the last position (29), so the first tick is the run's
-			// 11th, as a board run's replay has it.
-			game_state_t  state{ };
-			std::uint64_t frame = 0;
-			const auto    play  = [ & ]( std::int32_t tick ) {
-                state.m_tick = tick;
-                events.dispatch( frame_event_t{ ++frame, 0.016f, &state } );
-			};
-			state.m_interval_per_tick = 1.0f / 60.0f;
-			state.m_demo_playback     = true;
-			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro3" );
-			play( 500 );
-			const bool started = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 11 && timer.split_count( ) == 0;
-			play( 515 );
-			const bool door = timer.split_count( ) == 1 && std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "Door" ) == 0 && timer.splits( )[ 0 ].m_split.m_ticks == 21;
-			play( 540 );
-			const bool done = timer.state( ) == timer::timer_state_t::finished && timer.ticks( ) == 40 && timer.split_count( ) == 2 &&
-			                  std::strcmp( timer.splits( )[ 1 ].m_split.m_name, "Exit" ) == 0 && timer.splits( )[ 1 ].m_split.m_ticks == 31;
-
-			// nothing was stored.
-			watched.remove( );
-			timer.remove( );
-			store.close( );
-			chamber_stats_t stats{ };
-			const bool      untouched = store.open( user_data.c_str( ) ) && !store.chamber( "sp_a1_intro3", "cm", stats );
-			if( !( names && kinds && times && other && armed && started && door && done && untouched ) )
-				std::printf( "  names=%d kinds=%d times=%d other=%d armed=%d started=%d door=%d done=%d untouched=%d ticks=%d splits=%u\n", names, kinds, times, other, armed, started, door, done,
-				             untouched, timer.ticks( ), static_cast< unsigned >( timer.split_count( ) ) );
-
-			return names && kinds && times && other && armed && started && door && done && untouched;
+			return rows.size( ) == 2 && std::strcmp( rows[ 0 ].m_file, "fullgame/sp/a_reset/01_my_map.dem" ) == 0 &&
+			       std::strcmp( rows[ 1 ].m_file, "sp_a1_intro2_a.dem" ) == 0;
 		}
 
-		// #923: a single player run's splits from its demo count from its own
-		// timer's start, which its packets' server ticks place on the demo's
-		// ticks: the timer started 4 ticks before the demo's first (as
-		// Propulsion Intro's #1 run, whose timer reads 4 ticks at its first
-		// packet), so a zone the demo's player reaches at its tick 9 is the
-		// run's tick 13.
-		bool test_run_start( ) {
-			const float                                interval = 1.0f / 60.0f;
-			const std::vector< demos::runner_state_t > timer{ { 100, 4.0f / 60.0f, false, true }, { 102, 6.0f / 60.0f, false, true }, { 129, 33.0f / 60.0f, false, true } };
-			std::vector< demos::server_tick_t >        ticks;
-			for( std::int32_t tick = 0; tick < 30; ++tick )
-				ticks.push_back( { tick, tick + 100, 0 } );
+		// a user command frame holding its number, tick, pitch and forward move, then the buttons.
+		void add_button_command( std::vector< std::uint8_t >& demo, std::int32_t tick, std::uint32_t buttons ) {
+			bit_writer_t writer;
 
-			// the server's ticks start after the timer's (a single player demo's
-			// first packets open with sounds), or before it; a restart counts
-			// from the last start; without a timer or ticks after it, none.
-			std::int32_t start{ };
-			const bool   before  = demos::run_start_tick( timer, ticks, interval, start ) && start == -4;
-			const bool   later   = demos::run_start_tick( timer, { { 40, 150, 0 }, { 42, 152, 0 } }, interval, start ) && start == -14;
-			const bool   inside  = demos::run_start_tick( timer, { { 0, 50, 0 }, { 2, 52, 0 }, { 46, 96, 0 }, { 48, 98, 0 } }, interval, start ) && start == 46;
-			const bool   restart = demos::run_start_tick( { { 100, 4.0f / 60.0f, false, true }, { 120, 1.0f / 60.0f, false, true } }, ticks, interval, start ) && start == 19;
-			const bool   none    = !demos::run_start_tick( { { 100, -1.0f, false, true } }, ticks, interval, start ) && !demos::run_start_tick( timer, { { 0, 20, 0 } }, interval, start );
-
-			// the player walks 10 units a tick from x 5: in the Door zone (x 90
-			// to 110) from the demo's tick 9, Exit (190 to 210) from 19.
-			std::vector< demos::demo_position_t > positions;
-			for( std::int32_t tick = 0; tick < 30; ++tick )
-				positions.push_back( { tick, { static_cast< float >( tick ) * 10.0f + 5.0f, 0.0f, 0.0f } } );
-			std::vector< demos::demo_position_t > placed = positions;
-			demos::keep_run_from( placed, -4 );
-			const bool kept = placed.size( ) == 31 && placed.front( ).m_tick == -4 && placed.front( ).m_origin.m_x == 5.0f && placed[ 1 ].m_tick == 0;
-
-			const TempFolder        folder{ "demos_run_start" };
-			const std::string       root = folder.path( );
-			triggers::trigger_set_t set;
-			std::string             error;
-			if( !write_walk_set( root.c_str( ), "sp_a1_intro3" ) || !triggers::load_for_map( root.c_str( ), "sp_a1_intro3", set, error ) )
-				return false;
-			std::vector< triggers::replay_point_t > points;
-			for( const demos::demo_position_t& position : placed )
-				points.push_back( { position.m_tick, position.m_origin } );
-			split_t           splits[ 4 ]{ };
-			const std::size_t count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ), splits, 4 );
-			const bool        zones = count == 2 && std::strcmp( splits[ 0 ].m_name, "Door" ) == 0 && splits[ 0 ].m_ticks == 13 && splits[ 1 ].m_ticks == 23;
-
-			// one starting later than its run's start loses what came before.
-			std::vector< demos::demo_position_t > trimmed = positions;
-			demos::keep_run_from( trimmed, 5 );
-			std::vector< demos::demo_position_t > after = positions;
-			demos::keep_run_from( after, 40 );
-			const bool cut = trimmed.size( ) == 25 && trimmed.front( ).m_tick == 5 && trimmed[ 1 ].m_tick == 6 && after.size( ) == 30 && after.front( ).m_tick == 0;
-
-			// a demo without the timer is placed by the run's time: walking_demo
-			// ends at 29, so 40 ticks start 11 before its first.
-			const std::string                     file = root + "/walk.dem";
-			std::vector< demos::demo_position_t > read;
-			const bool                            untimed = write_file( file, walking_demo( "sp_a1_intro3" ) ) && demos::read_run_positions_file( file, true, 40, read ) && read.size( ) == 31 && read.front( ).m_tick == -11 &&
-			                     demos::read_run_positions_file( file, true, no_time, read ) && read.size( ) == 30 && read.front( ).m_tick == 0 &&
-			                     !demos::read_run_positions_file( root + "/missing.dem", true, 40, read ) && read.empty( );
-
-			if( !( before && later && inside && restart && none && kept && zones && cut && untimed ) )
-				std::printf( "    run start: before %d later %d inside %d restart %d none %d kept %d zones %d (%u: %d %d) cut %d untimed %d\n", before, later, inside, restart, none, kept, zones,
-				             static_cast< unsigned >( count ), splits[ 0 ].m_ticks, splits[ 1 ].m_ticks, cut, untimed );
-			return before && later && inside && restart && none && kept && zones && cut && untimed;
-		}
-
-		// #545: the first packet after the sync tick whose tick is above 0;
-		// sign-on frames, packets before the sync and tick 0 don't count.
-		bool test_first_packet_tick( ) {
-			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro3", 30 );
-			add_packet( bytes, 1, 0, { }, 8 );  // sign-on
-			add_packet( bytes, 2, 4, { }, 0 );  // before the sync tick
-			add_frame( bytes, 3, 0 );           // sync tick
-			add_packet( bytes, 2, 0, { }, 0 );
-			add_frame( bytes, 4, 1 );  // console command
-			add_int( bytes, 4 );
-			bytes.insert( bytes.end( ), { 'j', 'u', 'm', 0 } );
-			add_packet( bytes, 2, 3, { }, 0 );
-			add_packet( bytes, 2, 5, { }, 0 );
-
-			std::int32_t tick{ };
-			const bool   found = demos::first_packet_tick( bytes.data( ), bytes.size( ), tick ) && tick == 3;
-
-			std::vector< std::uint8_t > none = demo_bytes( "sp_a1_intro3", 30 );
-			add_frame( none, 3, 0 );
-			add_packet( none, 2, 0, { }, 0 );
-			const bool missing = !demos::first_packet_tick( none.data( ), none.size( ), tick ) && tick == -1 && !demos::first_packet_tick( nullptr, 0, tick );
-
-			return found && missing;
-		}
-
-		// one frame of the fix: playing (with the tick), or not.
-		demos::start_action_t fix_frame( demos::start_fix_t& fix, bool playing, std::int32_t tick, bool skipping = false, bool loading = false ) {
-			return demos::start_fix_step( fix, { playing, loading, skipping, tick } );
-		}
-
-		// the demo loads, plays its first ticks, asks for the skip back at
-		// first + 3, and reloads: the fix's way to its parity check.
-		bool fix_to_check( demos::start_fix_t& fix, std::int32_t first ) {
-			using action_t = demos::start_action_t;
-			demos::begin_start_fix( fix, first );
-			bool ok = fix_frame( fix, false, 0, false, true ) == action_t::none && fix_frame( fix, false, 0 ) == action_t::none;
-			for( std::int32_t tick = 0; tick < first + 3; ++tick )
-				ok = ok && fix_frame( fix, true, tick ) == action_t::none;
-			ok = ok && fix_frame( fix, true, first + 3 ) == action_t::skip && fix.m_phase == demos::start_phase_t::skipping;
-			// the command runs next frame; then the reload.
-			ok = ok && fix_frame( fix, true, first + 4 ) == action_t::none && fix_frame( fix, false, 0 ) == action_t::none &&
-			     fix_frame( fix, false, 0, false, true ) == action_t::none && fix.m_phase == demos::start_phase_t::settling;
-			// skipping to tick 1 holds the check.
-			return ok && fix_frame( fix, true, 0, true ) == action_t::none && fix.m_phase == demos::start_phase_t::settling;
-		}
-
-		// #545: a start on the first packet's parity holds sv_alternateticks
-		// for one tick; one on the other parity is aligned already. even and
-		// odd first ticks alike.
-		bool test_start_fix_parity( ) {
-			using action_t = demos::start_action_t;
-			demos::start_fix_t fix{ };
-			const bool         off = fix_frame( fix, true, 5 ) == action_t::none;
-
-			bool held = fix_to_check( fix, 2 ) && fix_frame( fix, true, 2 ) == action_t::hold && fix.m_phase == demos::start_phase_t::aligning;
-			// two ticks a frame keep the parity; the held tick flips it.
-			held = held && fix_frame( fix, true, 2 ) == action_t::none && fix_frame( fix, true, 4 ) == action_t::none && fix_frame( fix, true, 5 ) == action_t::finish &&
-			       fix.m_phase == demos::start_phase_t::playing && fix_frame( fix, true, 6 ) == action_t::none;
-
-			const bool aligned = fix_to_check( fix, 2 ) && fix_frame( fix, true, 3 ) == action_t::finish;
-			const bool odd     = fix_to_check( fix, 7 ) && fix_frame( fix, true, 1 ) == action_t::hold && fix_frame( fix, true, 2 ) == action_t::finish;
-			const bool odd_ok  = fix_to_check( fix, 7 ) && fix_frame( fix, true, 4 ) == action_t::finish;
-
-			// a demo paused before its third tick still gets its skip back;
-			// one paused while held is left as it is.
-			demos::begin_start_fix( fix, 1 );
-			bool paused = true;
-			for( std::uint32_t frame = 0; frame < demos::start_still_frames; ++frame )
-				paused = paused && fix_frame( fix, true, 1 ) == action_t::none;
-			paused     = paused && fix_frame( fix, true, 1 ) == action_t::skip;
-			bool still = fix_to_check( fix, 1 ) && fix_frame( fix, true, 1 ) == action_t::hold;
-			for( std::uint32_t frame = 1; frame < demos::start_still_frames; ++frame )
-				still = still && fix_frame( fix, true, 1 ) == action_t::none;
-			still = still && fix_frame( fix, true, 1 ) == action_t::finish;
-
-			// #568: frames that each run an even number of ticks never show
-			// the held tick: after start_hold_frames the fix lets go.
-			bool even = fix_to_check( fix, 2 ) && fix_frame( fix, true, 20 ) == action_t::hold;
-			for( std::uint32_t frame = 1; frame < demos::start_hold_frames; ++frame )
-				even = even && fix_frame( fix, true, 20 + static_cast< std::int32_t >( frame ) * 12 ) == action_t::none;
-			even = even && fix_frame( fix, true, 20 + static_cast< std::int32_t >( demos::start_hold_frames ) * 12 ) == action_t::unaligned &&
-			       fix.m_phase == demos::start_phase_t::playing && fix_frame( fix, true, 1000 ) == action_t::none;
-
-			if( !( off && held && aligned && odd && odd_ok && paused && still && even ) )
-				std::printf( "  off=%d held=%d aligned=%d odd=%d odd_ok=%d paused=%d still=%d even=%d\n", off, held, aligned, odd, odd_ok, paused, still, even );
-			return off && held && aligned && odd && odd_ok && paused && still && even;
-		}
-
-		// #545: a demo stopped during the fix: held, sv_alternateticks goes
-		// back at once and the fix ends after the gap; a demo that never
-		// plays ends it after the longer wait; loading frames don't count.
-		bool test_start_fix_stop( ) {
-			using action_t = demos::start_action_t;
-			demos::start_fix_t fix{ };
-			bool               held = fix_to_check( fix, 2 ) && fix_frame( fix, true, 2 ) == action_t::hold && fix_frame( fix, false, 0 ) == action_t::release;
-			for( std::uint32_t frame = 1; frame < demos::start_gap_frames; ++frame )
-				held = held && fix_frame( fix, false, 0 ) == action_t::none && fix_frame( fix, false, 0, false, true ) == action_t::none;
-			held = held && fix_frame( fix, false, 0 ) == action_t::abandon && fix.m_phase == demos::start_phase_t::off;
-
-			demos::begin_start_fix( fix, 2 );
-			bool never = true;
-			for( std::uint32_t frame = 0; frame < demos::start_wait_frames; ++frame )
-				never = never && fix_frame( fix, false, 0 ) == action_t::none;
-			never = never && fix_frame( fix, false, 0 ) == action_t::abandon;
-
-			// stopped while waiting for its third tick.
-			demos::begin_start_fix( fix, 2 );
-			bool early = fix_frame( fix, true, 1 ) == action_t::none;
-			for( std::uint32_t frame = 0; frame < demos::start_gap_frames; ++frame )
-				early = early && fix_frame( fix, false, 0 ) == action_t::none;
-			early = early && fix_frame( fix, false, 0 ) == action_t::abandon;
-
-			if( !( held && never && early ) )
-				std::printf( "  held=%d never=%d early=%d\n", held, never, early );
-			return held && never && early;
-		}
-
-		// #545: a seek before the skip back takes its place (a seek ahead
-		// skips, one back reloads); a seek while held releases, and the
-		// parity is checked again where it lands.
-		bool test_start_fix_seek( ) {
-			using action_t = demos::start_action_t;
-			demos::start_fix_t fix{ };
-			demos::begin_start_fix( fix, 2 );
-			const bool ahead = fix_frame( fix, true, 1 ) == action_t::none && fix_frame( fix, true, 1, true ) == action_t::none && fix.m_phase == demos::start_phase_t::settling &&
-			                   fix_frame( fix, true, 400, true ) == action_t::none && fix_frame( fix, true, 401 ) == action_t::finish;
-
-			demos::begin_start_fix( fix, 2 );
-			const bool back = fix_frame( fix, true, 1 ) == action_t::none && fix_frame( fix, false, 0, false, true ) == action_t::none &&
-			                  fix.m_phase == demos::start_phase_t::settling && fix_frame( fix, true, 0, true ) == action_t::none && fix_frame( fix, true, 0 ) == action_t::hold;
-
-			bool held = fix_to_check( fix, 2 ) && fix_frame( fix, true, 2 ) == action_t::hold && fix_frame( fix, true, 2, true ) == action_t::release &&
-			            fix.m_phase == demos::start_phase_t::settling && fix_frame( fix, true, 600, true ) == action_t::none && fix_frame( fix, true, 600 ) == action_t::hold &&
-			            fix_frame( fix, true, 601 ) == action_t::finish;
-			// a seek back while held: the reload releases.
-			held = held && fix_to_check( fix, 2 ) && fix_frame( fix, true, 4 ) == action_t::hold && fix_frame( fix, false, 0, false, true ) == action_t::release &&
-			       fix_frame( fix, true, 10 ) == action_t::hold;
-
-			// #646: a seek of the started demo. landing aligned holds nothing;
-			// landing on the other tick holds once the demo runs on, in pairs.
-			const auto started = [ & ] {
-				return fix_to_check( fix, 2 ) && fix_frame( fix, true, 3 ) == action_t::finish && fix_frame( fix, true, 5 ) == action_t::none;
-			};
-			bool later = started( ) && fix_frame( fix, true, 5, true ) == action_t::none && fix_frame( fix, true, 301 ) == action_t::none && fix_frame( fix, true, 303 ) == action_t::none;
-			later      = later && fix_frame( fix, true, 600 ) == action_t::none && fix_frame( fix, true, 600 ) == action_t::none && fix_frame( fix, true, 602 ) == action_t::hold &&
-			        fix_frame( fix, true, 604 ) == action_t::none && fix_frame( fix, true, 605 ) == action_t::release && fix_frame( fix, true, 607 ) == action_t::realigned;
-			// back: the demo loads again. a hold that lasted two ticks changed
-			// nothing, so the next one lets go after two frames.
-			later = later && fix_frame( fix, false, 0, false, true ) == action_t::none && fix_frame( fix, true, 40 ) == action_t::none && fix_frame( fix, true, 42 ) == action_t::hold &&
-			        fix_frame( fix, true, 43 ) == action_t::release && fix_frame( fix, true, 44 ) == action_t::none && fix_frame( fix, true, 46 ) == action_t::hold &&
-			        fix_frame( fix, true, 46 ) == action_t::none && fix_frame( fix, true, 48 ) == action_t::release && fix_frame( fix, true, 49 ) == action_t::none &&
-			        fix_frame( fix, true, 51 ) == action_t::realigned;
-			// another seek while held lets go and checks again; one that never helps gives up.
-			later             = later && fix_frame( fix, true, 100 ) == action_t::none && fix_frame( fix, true, 102 ) == action_t::hold && fix_frame( fix, true, 102, true ) == action_t::release;
-			std::size_t tries = 0;
-			for( std::int32_t tick = 200; tick < 1600; tick += 2 )
-				tries += fix_frame( fix, true, tick ) == action_t::hold ? 1 : 0;
-			later = later && tries == demos::start_tries && fix.m_phase == demos::start_phase_t::playing;
-
-			// paused: frame steps and any wait hold nothing until it runs on.
-			bool paused = started( );
-			for( std::int32_t step = 6; step < 11; ++step ) {
-				for( std::uint32_t wait = 0; wait < 2 * demos::start_still_frames; ++wait )
-					paused = paused && fix_frame( fix, true, step ) == action_t::none;
-			}
-			paused = paused && fix_frame( fix, true, 12 ) == action_t::hold;
-			// paused while held: normal ticks until it runs on again.
-			for( std::uint32_t wait = 1; wait < demos::start_still_frames; ++wait )
-				paused = paused && fix_frame( fix, true, 12 ) == action_t::none;
-			paused = paused && fix_frame( fix, true, 12 ) == action_t::release && fix_frame( fix, true, 12 ) == action_t::none && fix_frame( fix, true, 14 ) == action_t::hold;
-
-			// stopped: nothing left to watch.
-			bool stopped = started( );
-			for( std::uint32_t frame = 0; frame <= demos::start_gap_frames; ++frame )
-				stopped = stopped && fix_frame( fix, false, 0 ) == action_t::none;
-			stopped = stopped && fix.m_phase == demos::start_phase_t::off;
-
-			if( !( ahead && back && held && later && paused && stopped ) )
-				std::printf( "  ahead=%d back=%d held=%d later=%d paused=%d stopped=%d\n", ahead, back, held, later, paused, stopped );
-			return ahead && back && held && later && paused && stopped;
-		}
-
-		// the engine side of the fix, as the tests drive it.
-		class FakeStartEngine final : public demos::StartFixEngine {
-		public:
-			bool ready( ) override {
-				return true;
+			for( const bool set : { true, true, true, false, false, true, false, false } ) {
+				writer.put( set ? 1 : 0, 1 );
+				writer.put( 0xFFFFFFFFu, set ? 32 : 0 );
 			}
 
-			std::int32_t playback_tick( ) override {
-				return m_tick;
-			}
+			writer.put( buttons ? 1 : 0, 1 );
+			writer.put( buttons, buttons ? 32 : 0 );
+			std::vector< std::uint8_t > message = writer.m_bytes;
+			message.resize( 24, 0 );
 
-			bool skipping( ) override {
-				return m_skipping;
-			}
-
-			void block_commands( bool held ) override {
-				m_blocked = held;
-			}
-
-			std::string alternate_ticks( ) override {
-				return m_alternate;
-			}
-
-			bool run( const char* command_line ) override {
-				m_commands.emplace_back( command_line );
-				if( std::strncmp( command_line, "sv_alternateticks ", 18 ) == 0 )
-					m_alternate = command_line + 18;
-				return true;
-			}
-
-			std::int32_t               m_tick{ };
-			bool                       m_skipping{ };
-			bool                       m_blocked{ };
-			std::string                m_alternate{ "1" };
-			std::vector< std::string > m_commands;
-		};
-
-		struct started_demo_t {
-			std::string  m_path;
-			std::int32_t m_tick{ -1 };
-		};
-
-		// #545: the fix driven through frames: the demo's commands held, the
-		// skip back, sv_alternateticks 0 for a tick and back to its value,
-		// and the demo started once aligned (at its tick then). stopped
-		// mid-fix, sv_alternateticks goes back and nothing starts; a coop
-		// demo, or a game without tick pairs, starts at once untouched.
-		bool test_demo_start( ) {
-			const TempFolder folder{ "demo_start" };
-			const auto       write_demo = [ & ]( const char* map ) {
-                std::vector< std::uint8_t > bytes = demo_bytes( map, 30 );
-                add_frame( bytes, 3, 0 );
-                for( std::int32_t tick = 2; tick < 30; ++tick )
-                    add_packet( bytes, 2, tick, { }, 0 );
-                const std::string path = std::string( folder.path( ) ) + "/" + map + ".dem";
-                return write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) ? path : std::string( );
-			};
-			const std::string single = write_demo( "sp_a1_intro3" );
-			const std::string coop   = write_demo( "mp_coop_doors" );
-			if( single.empty( ) || coop.empty( ) )
-				return false;
-
-			started_demo_t                    started;
-			Events                            events;
-			FakeStartEngine                   engine;
-			demos::DemoStart                  start;
-			const demos::demo_start_sources_t sources{ &events, &engine,
-			                                           []( void* context, const char* path, std::int32_t tick ) {
-				                                           auto* into   = static_cast< started_demo_t* >( context );
-				                                           into->m_path = path;
-				                                           into->m_tick = tick;
-			                                           },
-			                                           &started };
-			if( !start.install( sources ) )
-				return false;
-
-			game_state_t  state{ };
-			std::uint64_t frame = 0;
-			const auto    play  = [ & ]( bool playing, std::int32_t tick, bool loading = false ) {
-                state.m_demo_playback = playing;
-                state.m_loading       = loading;
-                engine.m_tick         = tick;
-                events.dispatch( frame_event_t{ ++frame, 0.016f, &state } );
-			};
-
-			start.play( single.c_str( ) );
-			bool aligned = start.starting( ) && engine.m_blocked && engine.m_commands.empty( ) && started.m_tick == -1;
-			play( false, 0, true );
-			play( true, 3 );
-			play( true, 5 );
-			aligned = aligned && engine.m_commands.size( ) == 1 && engine.m_commands[ 0 ] == "demo_resume; demo_gototick 1";
-			play( true, 7 );
-			play( false, 0, true );
-			engine.m_skipping = true;
-			play( true, 0 );
-			engine.m_skipping = false;
-			play( true, 2 );
-			aligned = aligned && engine.m_commands.size( ) == 2 && engine.m_commands[ 1 ] == "sv_alternateticks 0" && engine.m_blocked && start.starting( );
-			play( true, 3 );
-			aligned = aligned && engine.m_commands.size( ) == 3 && engine.m_commands[ 2 ] == "sv_alternateticks 1" && !engine.m_blocked && !start.starting( ) &&
-			          started.m_path == single && started.m_tick == 3;
-
-			// #646: a seek lands on the other tick: the same hold, the demo's
-			// commands with it, and it doesn't start again.
-			started = { };
-			play( true, 110 );
-			play( true, 112 );
-			bool sought = engine.m_alternate == "0" && engine.m_blocked && !start.starting( );
-			play( true, 113 );
-			sought = sought && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == -1;
-			// stopped while held after a seek: back to the value it had.
-			play( false, 0, true );
-			play( true, 10 );
-			play( true, 12 );
-			sought = sought && engine.m_alternate == "0";
-			play( false, 0 );
-			sought = sought && engine.m_alternate == "1" && !engine.m_blocked;
-
-			// stopped while held: back to the value it had.
-			started            = { };
-			engine.m_alternate = "2";
-			start.play( single.c_str( ) );
-			play( true, 9 );
-			play( false, 0, true );
-			play( true, 2 );
-			bool stopped = engine.m_alternate == "0";
-			for( std::uint32_t index = 0; index <= demos::start_gap_frames; ++index )
-				play( false, 0 );
-			stopped = stopped && engine.m_alternate == "2" && !engine.m_blocked && !start.starting( ) && started.m_tick == -1;
-
-			// #568: held while every frame runs an even number of ticks: let
-			// go after start_hold_frames, started unaligned at its tick.
-			started            = { };
-			engine.m_alternate = "1";
-			start.play( single.c_str( ) );
-			play( true, 9 );
-			play( false, 0, true );
-			play( true, 20 );
-			bool unaligned = engine.m_alternate == "0" && start.starting( );
-			for( std::uint32_t index = 1; index <= demos::start_hold_frames; ++index )
-				play( true, 20 + static_cast< std::int32_t >( index ) * 12 );
-			unaligned = unaligned && engine.m_alternate == "1" && !engine.m_blocked && !start.starting( ) && started.m_path == single &&
-			            started.m_tick == 20 + static_cast< std::int32_t >( demos::start_hold_frames ) * 12;
-			engine.m_alternate = "2";
-
-			// another demo while held: the first one's fix ends first.
-			start.play( single.c_str( ) );
-			play( true, 9 );
-			play( false, 0, true );
-			play( true, 4 );
-			bool replaced = engine.m_alternate == "0";
-			start.play( coop.c_str( ) );
-			replaced = replaced && engine.m_alternate == "2" && !engine.m_blocked && !start.starting( ) && started.m_path == coop && started.m_tick == 0;
-
-			// no tick pairs: started at once. a removed fix lets go too.
-			engine.m_alternate = "0";
-			start.play( single.c_str( ) );
-			const bool pairless = !start.starting( ) && started.m_path == single && started.m_tick == 0;
-			engine.m_alternate  = "1";
-			start.play( single.c_str( ) );
-			play( true, 9 );
-			play( false, 0, true );
-			play( true, 2 );
-			start.remove( );
-			const bool removed = engine.m_alternate == "1" && !engine.m_blocked;
-
-			if( !( aligned && sought && stopped && unaligned && replaced && pairless && removed ) )
-				std::printf( "  sought=%d aligned=%d stopped=%d unaligned=%d replaced=%d pairless=%d removed=%d commands=%u\n", sought, aligned, stopped, unaligned, replaced, pairless, removed,
-				             static_cast< unsigned >( engine.m_commands.size( ) ) );
-			return aligned && sought && stopped && unaligned && replaced && pairless && removed;
+			add_frame( demo, sdk::dem_usercmd, tick );
+			add_int( demo, tick );
+			add_int( demo, static_cast< std::int32_t >( message.size( ) ) );
+			demo.insert( demo.end( ), message.begin( ), message.end( ) );
 		}
 
-		// #548: which of a demo's commands are blocked. names match without
-		// case, an entry matches every name it starts; input commands and
-		// coop timing's always run; off blocks nothing and all everything else.
-		bool test_command_matching( ) {
-			using mode_t                             = demos::command_block_t;
-			const std::vector< std::string > list    = demos::parse_command_list( demos::default_blocked_commands );
-			const auto                       blocked = [ & ]( mode_t mode, const char* statement ) {
-                return demos::command_blocked( mode, list, statement );
-			};
-
-			const bool prefixes = blocked( mode_t::list, "exec autoexec" ) && blocked( mode_t::list, "  BIND mouse1 +attack" ) && blocked( mode_t::list, "bindtoggle x" ) &&
-			                      blocked( mode_t::list, "unbindall" ) && blocked( mode_t::list, "m_yaw 0.022" ) && blocked( mode_t::list, "sensitivity 2" ) &&
-			                      blocked( mode_t::list, "p2sr_feature hud 0" ) && blocked( mode_t::list, "sv_cheats 1" ) && blocked( mode_t::list, "disconnect" ) &&
-			                      !blocked( mode_t::list, "echo hi" ) && !blocked( mode_t::list, "say exec" ) && !blocked( mode_t::list, "mat_fullbright 1" ) &&
-			                      !blocked( mode_t::list, "ex" ) && !blocked( mode_t::list, "" ) && !blocked( mode_t::list, "   " );
-
-			// the default list never blocks input, nor does "all" or a list
-			// that names it.
-			const std::vector< std::string > named = demos::parse_command_list( "+jump, -jump +forward" );
-			bool                             input = named.empty( ) && demos::input_command( "+forward" ) && demos::input_command( " -jump 32" ) && !demos::input_command( "-" ) &&
-			             !demos::input_command( "forward" );
-			for( const char* command : { "+forward", "-forward", "+jump", "-jump", "+attack 107", "-duck", "+use" } )
-				input = input && !blocked( mode_t::list, command ) && !blocked( mode_t::all, command );
-
-			bool kept = true;
-			for( const char* command : demos::kept_commands )
-				kept = kept && !blocked( mode_t::all, command ) && !demos::command_blocked( mode_t::list, { "playvideo", "stop_", "ss_" }, command );
-			kept = kept && blocked( mode_t::all, "playvideo intro" );
-
-			const bool modes = !blocked( mode_t::off, "exec autoexec" ) && blocked( mode_t::all, "echo hi" ) && blocked( mode_t::all, "mat_fullbright 1" ) &&
-			                   !demos::command_blocked( mode_t::list, { }, "exec autoexec" );
-
-			// a line is filtered statement by statement; a ';' in quotes doesn't split it.
-			char       out[ 64 ]{ };
-			const bool lines = demos::filter_command_line( mode_t::list, list, "echo a; exec x;+jump", out, sizeof( out ) ) == 1 && std::strcmp( out, "echo a;+jump" ) == 0 &&
-			                   demos::filter_command_line( mode_t::list, list, "echo \"a; exec x\"", out, sizeof( out ) ) == 0 &&
-			                   demos::filter_command_line( mode_t::list, list, "exec x; bind k y", out, sizeof( out ) ) == 2 && out[ 0 ] == '\0' &&
-			                   demos::filter_command_line( mode_t::off, list, "exec x", out, sizeof( out ) ) == 0 &&
-			                   demos::filter_command_line( mode_t::all, list, "echo a; ss_force_primary_fullscreen 0", out, sizeof( out ) ) == 1 &&
-			                   std::strcmp( out, " ss_force_primary_fullscreen 0" ) == 0 && demos::filter_command_line( mode_t::list, list, "exec x; echo aaaaaaaaaa", out, 8 ) == 2 && out[ 0 ] == '\0';
-
-			if( !( prefixes && input && kept && modes && lines ) )
-				std::printf( "  prefixes=%d input=%d kept=%d modes=%d lines=%d out=%s\n", prefixes, input, kept, modes, lines, out );
-			return prefixes && input && kept && modes && lines;
-		}
-
-		// #548: the Demos section's two settings, on with the default list,
-		// and edits through the settings screen's model that the block follows.
-		bool test_command_settings( ) {
-			Config              config;
-			demos::CommandBlock block;
-			const bool          installed = block.install( config ) && block.mode( ) == demos::command_block_t::all &&
-			                       block.list( ) == demos::parse_command_list( demos::default_blocked_commands ) && !block.list( ).empty( );
-			const setting_id_t      mode = config.find( demos::CommandBlock::mode_setting );
-			const setting_id_t      list = config.find( demos::CommandBlock::list_setting );
-			settings::SettingsModel model( config );
-
-			// all by default (#719): only input and what coop timing needs run.
-			const char* exec       = "exec autoexec";
-			const char* timing     = "stop_transition_videos_fadeout 1";
-			const bool  default_on = block.filter( exec )[ 0 ] == '\0' && block.filter( "echo hi" )[ 0 ] == '\0' && std::strcmp( block.filter( "+jump" ), "+jump" ) == 0 &&
-			                        block.filter( timing ) == timing;
-
-			// a saved choice stays what it was.
-			const bool listed = model.choose( mode, 1 ) && block.mode( ) == demos::command_block_t::list && std::strcmp( block.filter( "echo hi" ), "echo hi" ) == 0 &&
-			                    block.install( config ) && block.mode( ) == demos::command_block_t::list;
-
-			// the player edits the list: an entry added, one taken out.
-			const bool edited = model.set_value( list, "Echo, bind  ,+jump" ) && block.list( ) == std::vector< std::string >{ "echo", "bind" } &&
-			                    block.filter( exec ) == exec && block.filter( "echo hi" )[ 0 ] == '\0' && std::strcmp( block.filter( "+jump" ), "+jump" ) == 0;
-			// a long list shows whole in its row.
-			model.rebuild( );
-			bool shown = false;
-			for( std::size_t row = 0; row < *model.row_count( ); ++row )
-				shown = shown || ( model.rows( )[ row ].m_id == static_cast< std::int32_t >( list ) && std::strcmp( model.rows( )[ row ].m_value, "Echo, bind  ,+jump" ) == 0 );
-			const bool reset = model.reset( list ) && block.list( ) == demos::parse_command_list( demos::default_blocked_commands );
-			const bool modes = model.choose( mode, 2 ) && block.mode( ) == demos::command_block_t::all && block.filter( "echo hi" )[ 0 ] == '\0' && model.choose( mode, 0 ) &&
-			                   block.mode( ) == demos::command_block_t::off && block.filter( exec ) == exec;
-			block.remove( );
-			const bool removed = block.mode( ) == demos::command_block_t::off && block.filter( exec ) == exec;
-
-			// a client started again finds its settings and their values.
-			demos::CommandBlock again;
-			const bool          kept = again.install( config ) && again.mode( ) == demos::command_block_t::off;
-
-			if( !( installed && default_on && listed && edited && shown && reset && modes && removed && kept ) )
-				std::printf( "  installed=%d default_on=%d edited=%d shown=%d reset=%d modes=%d removed=%d kept=%d\n", installed, default_on, edited, shown, reset, modes,
-				             removed, kept );
-			return installed && default_on && listed && edited && shown && reset && modes && removed && kept;
-		}
-
-		// ---- verification stamps (#583) -------------------------------------------
-
-		// one custom data frame as the recorder writes it: callback 0, the
-		// cursor, then the message.
-		void add_custom( std::vector< std::uint8_t >& bytes, std::int32_t tick, const std::uint8_t* data, std::size_t size ) {
-			add_frame( bytes, 8, tick );
-			add_int( bytes, 0 );
-			add_int( bytes, static_cast< std::int32_t >( demos::stamp::cursor_bytes + size ) );
-			bytes.insert( bytes.end( ), demos::stamp::cursor_bytes, 0 );
-			bytes.insert( bytes.end( ), data, data + size );
-		}
-
-		void add_message( std::vector< std::uint8_t >& bytes, std::int32_t tick, const demos::stamp::MessageWriter& message ) {
-			add_custom( bytes, tick, message.data( ), message.size( ) );
-		}
-
-		void add_checksum( std::vector< std::uint8_t >& bytes, std::uint32_t client ) {
-			const auto frame = demos::stamp::checksum_frame( crc32( bytes.data( ), bytes.size( ) ), client );
-			bytes.insert( bytes.end( ), frame.begin( ), frame.end( ) );
-		}
-
-		// a stamped demo: the snapshot at tick 5, changes at 40 and 50, the
-		// radial menu's own cursor at 45, the stop, then the checksum.
-		std::vector< std::uint8_t > stamped_demo( ) {
-			namespace stamp                    = demos::stamp;
-			std::vector< std::uint8_t > bytes  = demo_bytes( "sp_a1_intro3", 60 );
-			const stamp::segment_t      segs[] = { { "Door", 30 }, { "finish", 20 } };
-			add_packet( bytes, 2, 1, { }, 4 );
-			add_message( bytes, 5, stamp::timestamp( 1700000000 ) );
-			add_message( bytes, 5, stamp::variable( "p2sr_client", "P2SR Client test" ) );
-			add_message( bytes, 5, stamp::variable( "p2sr_mode", "run" ) );
-			add_message( bytes, 5, stamp::variable( "sv_cheats", "0" ) );
-			add_message( bytes, 5, stamp::file_checksum( 0x1234abcdu, "C:/Portal 2/portal2/scripts/vscripts/a.nut" ) );
-			add_message( bytes, 40, stamp::variable( "sv_cheats", "1" ) );
-			add_message( bytes, 40, stamp::pause( 30, false ) );
-			const std::uint8_t cursor[ 8 ]{ };
-			add_frame( bytes, 8, 45 );
-			add_int( bytes, 0 );
-			add_int( bytes, 8 );
-			bytes.insert( bytes.end( ), cursor, cursor + 8 );
-			add_message( bytes, 50, stamp::variable( "p2sr_timer", "finish 2023-11-14 22:13:20.000 UTC cm 50" ) );
-			add_message( bytes, 50, stamp::speedrun( true, segs, 2 ) );
-			add_frame( bytes, 7, 60 );
-			add_checksum( bytes, 0xc0ffee00u );
-			return bytes;
-		}
-
-		bool test_stamp_messages( ) {
-			namespace stamp = demos::stamp;
-
-			// SAR's layouts: the type, then little-endian fields and terminated text.
-			const auto         variable = stamp::variable( "a", "1" );
-			const std::uint8_t variable_bytes[]{ 0x02, 'a', 0, '1', 0 };
-			const auto         time = stamp::timestamp( 1700000000 );  // 2023-11-14 22:13:20
-			const std::uint8_t time_bytes[]{ 0x0b, 0xe7, 0x07, 10, 14, 22, 13, 20 };
-			const auto         sum = stamp::file_checksum( 0x01020304u, "x" );
-			const std::uint8_t sum_bytes[]{ 0x0c, 4, 3, 2, 1, 'x', 0 };
-			const auto         paused = stamp::pause( 300, true );
-			const std::uint8_t pause_bytes[]{ 0x08, 0x2c, 0x01, 0, 0, 1 };
-			const auto         frame = stamp::checksum_frame( 0x11223344u, 0x55667788u );
-			const bool         layouts =
-			    variable.size( ) == sizeof( variable_bytes ) && std::memcmp( variable.data( ), variable_bytes, sizeof( variable_bytes ) ) == 0 && time.size( ) == sizeof( time_bytes ) &&
-			    std::memcmp( time.data( ), time_bytes, sizeof( time_bytes ) ) == 0 && sum.size( ) == sizeof( sum_bytes ) && std::memcmp( sum.data( ), sum_bytes, sizeof( sum_bytes ) ) == 0 &&
-			    paused.size( ) == sizeof( pause_bytes ) && std::memcmp( paused.data( ), pause_bytes, sizeof( pause_bytes ) ) == 0;
-			const bool checksum = frame.size( ) == 31 && frame[ 0 ] == 8 && frame[ 10 ] == 17 && frame[ 22 ] == 0xff && frame[ 23 ] == 0x44 && frame[ 30 ] == 0x55;
-
-			// a message that doesn't fit isn't written.
-			const std::string long_value( stamp::max_message, 'x' );
-			const bool        overflow = !stamp::variable( "a", long_value.c_str( ) ).ok( ) && variable.ok( );
-
-			char text[ 96 ]{ };
-			stamp::timer_text( text, sizeof( text ), "split", 1700000000123, "cm 0 30 30 Door" );
-			const bool timer = text_is( text, "split 2023-11-14 22:13:20.123 UTC cm 0 30 30 Door" );
-
-			if( !( layouts && checksum && overflow && timer ) )
-				std::printf( "  layouts=%d checksum=%d overflow=%d timer=%d (%s)\n", layouts, checksum, overflow, timer, text );
-			return layouts && checksum && overflow && timer;
-		}
-
-		bool test_stamp_reading( ) {
-			namespace stamp                         = demos::stamp;
-			const std::vector< std::uint8_t > bytes = stamped_demo( );
-			stamp::report_t                   report;
-			const bool                        read = stamp::read( bytes.data( ), bytes.size( ), report );
-
-			// the entries, the snapshot apart from the changes, and the checksum.
-			const stamp::entry_t* cheats  = stamp::find( report, "sv_cheats" );
-			const bool            entries = report.m_entries.size( ) == 9 && report.m_unknown == 0 && cheats && cheats->m_value == "1" && cheats->m_change &&
-			                     !report.m_entries[ 3 ].m_change && report.m_entries[ 0 ].m_value == "2023-11-14 22:13:20 UTC" && report.m_entries[ 4 ].m_name == "C:/Portal 2/portal2/scripts/vscripts/a.nut" &&
-			                     report.m_entries[ 4 ].m_value == "1234abcd" && report.m_entries.back( ).m_value == "Door 30, finish 20; total 50 ticks";
-			const bool valid = read && report.m_checksum == stamp::checksum_t::valid && report.m_client_crc == 0xc0ffee00u;
-
-			// one changed byte anywhere before the checksum fails it, even one
-			// that breaks the frames.
-			std::vector< std::uint8_t > edited = bytes;
-			edited[ demos::header_size + 300 ] ^= 1;
-			stamp::report_t changed;
-			stamp::read( edited.data( ), edited.size( ), changed );
-			std::vector< std::uint8_t > broken = bytes;
-			broken[ demos::header_size ]       = 0x55;
-			stamp::report_t unreadable;
-			stamp::read( broken.data( ), broken.size( ), unreadable );
-			const bool invalid = changed.m_checksum == stamp::checksum_t::invalid && unreadable.m_checksum == stamp::checksum_t::invalid && !unreadable.m_demo;
-
-			// without its checksum, a demo has none.
-			stamp::report_t bare;
-			stamp::read( bytes.data( ), bytes.size( ) - stamp::checksum_frame_size, bare );
-			const bool missing = bare.m_demo && bare.m_checksum == stamp::checksum_t::missing;
-
-			// the card's summary.
-			demos::stamp_summary_t summary{ };
-			demos::summarize( report, summary, 1.0f / 60.0f );
-			const bool summarized = summary.m_verdict == static_cast< std::int32_t >( demos::stamp_verdict_t::valid ) && text_is( summary.m_checksum, "Checksum matches" ) &&
-			                        text_is( summary.m_client, "P2SR Client test \xC2\xB7 Run mode \xC2\xB7 Allowed" ) &&
-			                        text_is( summary.m_settings, "1 at the start \xC2\xB7 1 changes" ) && text_is( summary.m_files, "1 checked" ) &&
-			                        text_is( summary.m_timer, "Finished 0.83 \xC2\xB7 0 splits \xC2\xB7 1 pauses" );
-
-			// sealing a file on disk does the same, signed with the build's key.
-			const TempFolder            folder{ "stamps" };
-			const std::string           path = folder.file( "run.dem" );
-			std::vector< std::uint8_t > unsealed( bytes.begin( ), bytes.end( ) - stamp::checksum_frame_size );
-			stamp::report_t             sealed;
-			const auto                  build_signed = demos::signature::build_key( ).m_kind == demos::signature::key_kind_t::release ? stamp::signed_t::release : stamp::signed_t::development;
-			const bool                  file         = write_file( path, std::string( unsealed.begin( ), unsealed.end( ) ) ) && stamp::seal_file( path, 0xc0ffee00u, { } ) &&
-			                  stamp::read_file( path, sealed ) && sealed.m_checksum == stamp::checksum_t::valid && sealed.m_client_crc == 0xc0ffee00u && sealed.m_signed == build_signed &&
-			                  sealed.m_entries.size( ) == report.m_entries.size( );
-
-			if( !( entries && valid && invalid && missing && summarized && file ) )
-				std::printf( "  entries=%d (%u) valid=%d invalid=%d missing=%d summarized=%d (%s | %s | %s | %s) file=%d\n", entries, static_cast< unsigned >( report.m_entries.size( ) ), valid,
-				             invalid, missing, summarized, summary.m_client, summary.m_settings, summary.m_files, summary.m_timer, file );
-			return entries && valid && invalid && missing && summarized && file;
-		}
-
-		// the CRC frame again after an edit, as someone who edits a demo would.
-		void recompute_checksum( std::vector< std::uint8_t >& bytes ) {
-			bytes.resize( bytes.size( ) - demos::stamp::checksum_frame_size );
-			add_checksum( bytes, 0xc0ffee00u );
-		}
-
-		bool test_stamp_signature( ) {
-			namespace stamp     = demos::stamp;
-			namespace signature = demos::signature;
-
-			// a stamped demo up to its stop, sealed in memory with a release
-			// key of the test's own, which these keys trust, or the
-			// development key.
-			std::vector< std::uint8_t > demo = stamped_demo( );
-			demo.resize( demo.size( ) - stamp::checksum_frame_size );
-			signature::seed_t release_seed{ };
-			for( std::size_t index = 0; index < release_seed.size( ); ++index )
-				release_seed[ index ] = static_cast< std::uint8_t >( index * 7 + 1 );
-			const signature::trusted_keys_t keys{ signature::public_key( release_seed ), true, signature::public_key( signature::development_seed( ) ) };
-			stamp::seal_fields_t            fields;
-			demos::badge_fields( run_mode::badge_level_t::unverified, 1u << static_cast< std::uint32_t >( run_mode::reason_t::mods ), fields );
-			fields.m_test_mode = "on";
-			const auto sealed  = [ & ]( const signature::signing_key_t& key ) {
-                std::vector< std::uint8_t >       bytes = demo;
-                const std::vector< std::uint8_t > tail  = stamp::seal( demo.data( ), demo.size( ), fields, key, 0xc0ffee00u );
-                bytes.insert( bytes.end( ), tail.begin( ), tail.end( ) );
-                return bytes;
-			};
-			const std::vector< std::uint8_t > release     = sealed( { release_seed, signature::key_kind_t::release } );
-			const std::vector< std::uint8_t > development = sealed( { signature::development_seed( ), signature::key_kind_t::development } );
-
-			// sign then verify: the fields read back, and the demo's own
-			// entries are what they were without the seal.
-			stamp::report_t report;
-			stamp::read( release.data( ), release.size( ), report, keys );
-			const auto field = [ & ]( std::size_t index, const char* name, const char* value ) {
-				return index < report.m_sealed.size( ) && report.m_sealed[ index ].m_name == name && report.m_sealed[ index ].m_value == value;
-			};
-			const bool verified = report.m_demo && report.m_signed == stamp::signed_t::release && report.m_checksum == stamp::checksum_t::valid && report.m_entries.size( ) == 9 &&
-			                      report.m_sealed.size( ) == 5 && field( 0, "p2sr_build", "release" ) && field( 1, "p2sr_badge", "unverified" ) &&
-			                      field( 2, "p2sr_badge_reasons", "Unverified mods loaded" ) && field( 3, "p2sr_test_mode", "on" ) && field( 4, "p2sr_native_mods", "unknown" );
-
-			// a development key's seal is a development build's, under the
-			// build's own keys too.
-			stamp::report_t developed, developed_here;
-			stamp::read( development.data( ), development.size( ), developed, keys );
-			stamp::read( development.data( ), development.size( ), developed_here );
-			const bool dev = developed.m_signed == stamp::signed_t::development && developed_here.m_signed == stamp::signed_t::development &&
-			                 developed.m_sealed.size( ) == 5 && developed.m_sealed[ 0 ].m_value == "development";
-
-			// one changed byte anywhere fails, header and seal included.
-			std::size_t passed = 0;
-			for( std::size_t at = 0; at < release.size( ); ++at ) {
-				std::vector< std::uint8_t > edited = release;
-				edited[ at ] ^= 0x20;
-				stamp::report_t changed;
-				stamp::read( edited.data( ), edited.size( ), changed, keys );
-				passed += changed.m_signed == stamp::signed_t::invalid ? 0 : 1;
-			}
-
-			// with the checksum made again after the edit, the signature
-			// still fails: a byte of the demo, and a stamp field.
-			std::vector< std::uint8_t > edited_demo = release;
-			edited_demo[ demos::header_size + 300 ] ^= 1;
-			recompute_checksum( edited_demo );
-			std::vector< std::uint8_t > edited_field = release;
-			const char*                 level        = "unverified";
-			const auto                  found        = std::search( edited_field.begin( ) + static_cast< std::ptrdiff_t >( demo.size( ) ), edited_field.end( ), level, level + std::strlen( level ) );
-			if( found != edited_field.end( ) )
-				std::memcpy( &*found, "legal\0\0\0\0\0", 10 );
-			recompute_checksum( edited_field );
-			// a game test run's "on" made into "no", to pass as a real run.
-			std::vector< std::uint8_t > edited_test = release;
-			const char*                 test_name   = "p2sr_test_mode";
-			const auto                  test_found  = std::search( edited_test.begin( ) + static_cast< std::ptrdiff_t >( demo.size( ) ), edited_test.end( ), test_name, test_name + std::strlen( test_name ) );
-			const char*                 on          = "on";
-			const auto                  on_found    = test_found == edited_test.end( ) ? edited_test.end( ) : std::search( test_found, edited_test.end( ), on, on + 2 );
-			if( on_found != edited_test.end( ) )
-				std::memcpy( &*on_found, "no", 2 );
-			recompute_checksum( edited_test );
-			stamp::report_t changed_demo, changed_field, changed_test;
-			stamp::read( edited_demo.data( ), edited_demo.size( ), changed_demo, keys );
-			stamp::read( edited_field.data( ), edited_field.size( ), changed_field, keys );
-			stamp::read( edited_test.data( ), edited_test.size( ), changed_test, keys );
-			const bool edits = changed_demo.m_checksum == stamp::checksum_t::valid && changed_demo.m_signed == stamp::signed_t::invalid && found != edited_field.end( ) &&
-			                   changed_field.m_checksum == stamp::checksum_t::valid && changed_field.m_signed == stamp::signed_t::invalid && changed_field.m_sealed.empty( ) &&
-			                   on_found != edited_test.end( ) && changed_test.m_checksum == stamp::checksum_t::valid && changed_test.m_signed == stamp::signed_t::invalid;
-
-			// a release seal under keys that don't trust its key isn't valid.
-			stamp::report_t untrusted;
-			stamp::read( release.data( ), release.size( ), untrusted, { { }, false, keys.m_development } );
-
-			// an old demo, with the CRC only, has no signature, and isn't
-			// called edited.
-			const std::vector< std::uint8_t > old = stamped_demo( );
-			stamp::report_t                   unsigned_report;
-			stamp::read( old.data( ), old.size( ), unsigned_report, keys );
-			const bool missing = untrusted.m_signed == stamp::signed_t::invalid && unsigned_report.m_signed == stamp::signed_t::missing &&
-			                     unsigned_report.m_checksum == stamp::checksum_t::valid;
-
-			// what the card and p2sr_demo_verify say.
-			demos::stamp_summary_t summary{ };
-			demos::summarize( developed, summary, 1.0f / 60.0f );
-			demos::stamp_summary_t release_summary{ };
-			demos::summarize( report, release_summary, 1.0f / 60.0f );
-			std::vector< std::string > lines;
-			demos::print_report(
-			    changed_demo,
-			    []( void* context, const char* line ) {
-				    static_cast< std::vector< std::string >* >( context )->push_back( line );
-			    },
-			    &lines );
-			const bool shown = text_is( summary.m_signature, "Development build" ) && summary.m_signed == 2 && text_is( release_summary.m_signature, "Valid (release build)" ) &&
-			                   release_summary.m_signed == 3 && lines.size( ) > 1 && lines[ 1 ] == "signature: invalid (edited after sealing)" &&
-			                   text_is( demos::signature_text( stamp::signed_t::missing ), "Missing" );
-
-			// the build's release key, when it has one, is the committed one.
-			// RFC 8032's second Ed25519 test: the keys openssl makes, which
-			// docs/releasing.md has the maintainer make, are the same.
-			signature::seed_t       rfc_seed{ };
-			signature::public_key_t rfc_public{ };
-			signature::signature_t  rfc_signature{ };
-			const std::uint8_t      rfc_message = 0x72;
-			const bool              rfc         = parse_hex( "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb", 64, rfc_seed.data( ), 32 ) &&
-			                 parse_hex( "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", 64, rfc_public.data( ), 32 ) &&
-			                 parse_hex( "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00", 128,
-			                            rfc_signature.data( ), 64 ) &&
-			                 signature::public_key( rfc_seed ) == rfc_public && signature::sign( rfc_seed, &rfc_message, 1 ) == rfc_signature;
-			const bool matches = signature::release_key_matches( ) && rfc;
-
-			if( !( verified && dev && passed == 0 && edits && missing && shown && matches ) )
-				std::printf( "  verified=%d (%u sealed) dev=%d passed=%u edits=%d missing=%d shown=%d (%s) matches=%d (rfc %d)\n", verified, static_cast< unsigned >( report.m_sealed.size( ) ), dev,
-				             static_cast< unsigned >( passed ), edits, missing, shown, lines.size( ) > 1 ? lines[ 1 ].c_str( ) : "", matches, rfc );
-			return verified && dev && passed == 0 && edits && missing && shown && matches;
-		}
-
-		bool test_stamp_files( ) {
-			const bool picked = demos::run_file( "C:/P2/portal2/scripts/vscripts/mapspawn.nut" ) && demos::run_file( "C:/P2/portal2/scripts/talker/glados.txt" ) &&
-			                    demos::run_file( "C:/P2/portal2/pak01_dir.vpk" ) && demos::run_file( "C:/P2/portal2_dlc2/pak01_dir.vpk" ) &&
-			                    demos::run_file( "C:/P2/portal2_dlc3/pak01_dir.vpk" ) && demos::run_file( "C:/P2/portal2_dlc3/pak01_000.vpk" );
-			const bool left = !demos::run_file( "C:/P2/portal2/pak01_000.vpk" ) && !demos::run_file( "C:/P2/portal2_dlc1/pak01_000.vpk" ) &&
-			                  !demos::run_file( "C:/P2/portal2/maps/sp_a1_intro1.bsp" ) && !demos::run_file( "C:/P2/portal2/cfg/config.cfg" );
-
-			// found under the game folder's portal2* folders, relative to it, with '/'.
-			const TempFolder folder{ "run_files" };
-			std::error_code  error;
-			fs::create_directories( fs::u8path( folder.file( "portal2/scripts/vscripts" ) ), error );
-			fs::create_directories( fs::u8path( folder.file( "bin" ) ), error );
-			const bool written = write_file( folder.file( "portal2/scripts/vscripts/a.nut" ), "x" ) && write_file( folder.file( "portal2/pak01_dir.vpk" ), "x" ) &&
-			                     write_file( folder.file( "bin/b.nut" ), "x" ) && write_file( folder.file( "portal2/readme.txt" ), "x" );
-			const std::vector< std::string > files = demos::run_files( folder.path( ) );
-			const bool                       found = written && files.size( ) == 2 && files[ 0 ] == "portal2/pak01_dir.vpk" && files[ 1 ] == "portal2/scripts/vscripts/a.nut";
-
-			if( !( picked && left && found ) )
-				std::printf( "  picked=%d left=%d found=%d (%u)\n", picked, left, found, static_cast< unsigned >( files.size( ) ) );
-			return picked && left && found;
-		}
-
-		// what the stamps write, kept as frames of a demo so the reader reads it back.
-		class FakeSink final : public demos::StampSink {
-		public:
-			bool ours( const char* name ) override {
-				return name && std::strncmp( name, "ours/", 5 ) == 0;
-			}
-
-			bool ready( ) override {
-				return true;
-			}
-
-			bool write( const void* data, std::size_t size ) override {
-				add_custom( m_bytes, m_tick, static_cast< const std::uint8_t* >( data ), size );
-				++m_writes;
-				return true;
-			}
-
-			void visit_variables( variable_fn_t visit, void* context ) override {
-				visit( context, "sv_cheats", "0" );
-				visit( context, "fps_max", "300" );
-			}
-
-			void set_variable_listener( variable_fn_t listener, void* context ) override {
-				m_listener = listener;
-				m_context  = context;
-			}
-
-			std::vector< std::uint8_t > m_bytes = demo_bytes( "sp_a1_intro3", 60 );
-			std::int32_t                m_tick{ };
-			std::size_t                 m_writes{ };
-			variable_fn_t               m_listener{ };
-			void*                       m_context{ };
-		};
-
-		std::int64_t g_stamp_clock{ 1700000000000 };
-		bool         g_stamp_test_mode{ };
-
-		bool test_stamps( ) {
-			namespace stamp = demos::stamp;
-			Events            events;
-			FakeSink          sink;
-			demos::DemoStamps stamps;
-			static run_mode_t mode;
-			mode = run_mode_t::run;
-			demos::stamps_sources_t sources{ };
-			sources.m_events            = &events;
-			sources.m_sink              = &sink;
-			sources.m_version           = "test";
-			sources.m_unix_milliseconds = []( ) {
-				return g_stamp_clock;
-			};
-			sources.m_state = []( void*, demos::stamp_state_t& state ) {
-				state.m_mode       = mode;
-				state.m_run_status = mode == run_mode_t::practice ? run_status_t::practice_only : run_status_t::allowed;
-				state.m_badge      = { mode == run_mode_t::practice ? run_mode::badge_level_t::practice : run_mode::badge_level_t::legal, "Run",
-                                  mode == run_mode_t::practice ? 1u << static_cast< std::uint32_t >( run_mode::reason_t::practice ) : 0u };
-				for( std::size_t index = 0; index < feature_count; ++index )
-					state.m_features[ index ] = { feature_table[ index ].m_default, true, feature_table[ index ].m_default != 0 };
-			};
-			sources.m_native_mods = []( void*, std::vector< demos::stamp_mod_t >& mods ) {
-				mods.push_back( { "hud_value", std::string( 64, 'a' ) } );
-				mods.push_back( { "timer_extra", std::string( 64, 'b' ) } );
-			};
-			sources.m_test_mode = []( void* ) {
-				return g_stamp_test_mode;
-			};
-			const bool installed = stamps.install( sources );
-
-			// the timer starts before the recording takes data: its entry waits.
-			game_state_t state{ };
-			state.m_interval_per_tick = 1.0f / 60.0f;
-			events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 100 } );
-			const bool waited = sink.m_writes == 0;
-
-			// someone else's recording isn't stamped; ours is, from its start.
-			events.dispatch( demo_start_event_t{ "other/demo", 100 } );
-			const bool other = sink.m_writes == 0 && !stamps.stamping( );
-			sink.m_tick      = 2;
-			events.dispatch( demo_start_event_t{ "ours/p2sr_sp_a1_intro3_1", 100 } );
-			const bool snapshot = stamps.stamping( ) && sink.m_writes == 1 + 2 + 2 + feature_count + 2 + 1 && sink.m_listener;
-
-			// a frame that changes nothing writes nothing.
-			sink.m_tick              = 3;
-			const std::size_t before = sink.m_writes;
-			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
-			const bool quiet = sink.m_writes == before;
-
-			// changes: a variable, practice mode, a split, a pause, the finish.
-			sink.m_tick = 20;
-			sink.m_listener( sink.m_context, "sv_cheats", "1" );
-			mode = run_mode_t::practice;
-			events.dispatch( frame_event_t{ 2, 0.016f, &state } );
-			events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "Door", 0, 30, 30, true } );
-			sink.m_tick    = 30;
-			state.m_paused = true;
-			events.dispatch( frame_event_t{ 3, 0.016f, &state } );
-			g_stamp_clock += 1000;
-			state.m_paused = false;
-			events.dispatch( frame_event_t{ 4, 0.016f, &state } );
-			sink.m_tick = 50;
-			events.dispatch( cm_timer_stop_event_t{ 150, 50, true } );
-			events.dispatch( demo_stop_event_t{ "ours/p2sr_sp_a1_intro3_1", 50 } );
-			const std::size_t after_stop = sink.m_writes;
-			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 50, 1.0f / 60.0f, 50.0 / 60.0 } );
-			const bool stopped = !stamps.stamping( ) && sink.m_writes == after_stop && !sink.m_listener;
-
-			// the seal keeps the worst badge of the recording, practice here,
-			// and says whether this is a game test run as the recording stops;
-			// without the sources every field is unknown_value.
-			g_stamp_test_mode                     = true;
-			const stamp::seal_fields_t fields     = stamps.seal_fields( );
-			g_stamp_test_mode                     = false;
-			const stamp::seal_fields_t not_tested = stamps.seal_fields( );
-			const stamp::seal_fields_t no_sources = demos::DemoStamps{ }.seal_fields( );
-			const bool                 sealed     = fields.m_badge == "practice" && fields.m_badge_reasons == run_mode::reason_text( run_mode::reason_t::practice ) && fields.m_test_mode == "on" &&
-			                    not_tested.m_test_mode == "off" && no_sources.m_test_mode == stamp::unknown_value && no_sources.m_badge == stamp::unknown_value &&
-			                    no_sources.m_mods == stamp::unknown_value && fields.m_mods == "hud_value " + std::string( 64, 'a' ) + ", timer_extra " + std::string( 64, 'b' ) &&
-			                    demos::mods_field( { } ) == "none";
-
-			// read back: every entry, the run's result and the summary.
-			add_frame( sink.m_bytes, 7, 60 );
-			add_checksum( sink.m_bytes, stamps.binaries_checksum( ) );
-			stamp::report_t report;
-			const bool      read  = stamp::read( sink.m_bytes.data( ), sink.m_bytes.size( ), report ) && report.m_checksum == stamp::checksum_t::valid;
-			const auto*     timer = stamp::find( report, "p2sr_timer" );
-			std::size_t     timers{ }, pauses{ }, results{ };
-			for( const stamp::entry_t& entry : report.m_entries ) {
-				timers += entry.m_name == "p2sr_timer" ? 1 : 0;
-				pauses += entry.m_type == stamp::message_pause && entry.m_value == "60 ticks" ? 1 : 0;
-				results += entry.m_type == stamp::message_speedrun_time && entry.m_value == "Door 30, finish 20; total 50 ticks" ? 1 : 0;
-			}
-			const stamp::entry_t* start = nullptr;
-			for( const stamp::entry_t& entry : report.m_entries ) {
-				if( !start && entry.m_name == "p2sr_timer" )
-					start = &entry;
-			}
-			const bool entries = read && timers == 5 && pauses == 1 && results == 1 && timer && timer->m_value == "finish 2023-11-14 22:13:21.000 UTC cm 50" && start &&
-			                     start->m_value == "start 2023-11-14 22:13:20.000 UTC cm 100 cm sp_a1_intro3" && !start->m_change;
-			demos::stamp_summary_t summary{ };
-			demos::summarize( report, summary, 1.0f / 60.0f );
-			const bool summarized = text_is( summary.m_client, "P2SR Client test \xC2\xB7 Practice mode \xC2\xB7 Practice only" ) &&
-			                        text_is( summary.m_timer, "Finished 0.83 \xC2\xB7 1 splits \xC2\xB7 1 pauses" ) && text_is( summary.m_settings, "2 at the start \xC2\xB7 3 changes" );
-
-			stamps.remove( );
-			if( !( installed && waited && other && snapshot && quiet && stopped && sealed && entries && summarized ) )
-				std::printf( "  installed=%d waited=%d other=%d snapshot=%d (%u) quiet=%d stopped=%d sealed=%d (%s) entries=%d (%u %u %u) summarized=%d (%s | %s | %s)\n", installed, waited,
-				             other, snapshot, static_cast< unsigned >( sink.m_writes ), quiet, stopped, sealed, fields.m_badge.c_str( ), entries, static_cast< unsigned >( timers ),
-				             static_cast< unsigned >( pauses ), static_cast< unsigned >( results ), summarized, summary.m_client, summary.m_timer, summary.m_settings );
-			return installed && waited && other && snapshot && quiet && stopped && sealed && entries && summarized;
-		}
-
-		// #717: what the recording player did, from the packets and the user
-		// commands between them.
+		// what the recording player did, from the packets and the user commands between them.
 		bool test_demo_values( ) {
-			// number, tick, pitch and forward move set, then the buttons.
-			const auto add_command = []( std::vector< std::uint8_t >& demo, std::int32_t tick, std::uint32_t buttons ) {
-				std::vector< std::uint8_t > message( 24, 0 );
-				std::size_t                 at{ };
-				const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
-                    for( std::size_t bit = 0; bit < count; ++bit, ++at )
-                        message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | ( ( value >> bit ) & 1u ) << ( at % 8 ) );
-				};
-				for( const bool set : { true, true, true, false, false, true, false, false } ) {
-					put( set ? 1 : 0, 1 );
-					put( 0xFFFFFFFFu, set ? 32 : 0 );
-				}
-				put( buttons ? 1 : 0, 1 );
-				put( buttons, buttons ? 32 : 0 );
-				add_frame( demo, 5, tick );
-				add_int( demo, tick );
-				add_int( demo, static_cast< std::int32_t >( message.size( ) ) );
-				demo.insert( demo.end( ), message.begin( ), message.end( ) );
-			};
-
+			// forward and jump, a step, a portal, then a fall.
 			std::vector< std::uint8_t > demo = demo_bytes( "sp_a1_intro2", 100 );
-			add_packet( demo, 2, 2, { 0.0f, 0.0f, 0.0f }, 0 );
-			add_command( demo, 2, button_forward | button_jump );
-			add_command( demo, 3, button_forward );
-			add_packet( demo, 2, 4, { 6.0f, 0.0f, 0.0f }, 0 );
-			add_packet( demo, 2, 6, { 900.0f, 0.0f, 0.0f }, 0 );  // through a portal
-			add_command( demo, 6, 0 );
-			add_packet( demo, 2, 8, { 900.0f, 0.0f, -3.0f }, 0 );
-			add_frame( demo, 7, 9 );
+			add_packet( demo, sdk::dem_packet, 2, { 0.0f, 0.0f, 0.0f }, 0 );
+			add_button_command( demo, 2, sdk::IN_FORWARD | sdk::IN_JUMP );
+			add_button_command( demo, 3, sdk::IN_FORWARD );
+			add_packet( demo, sdk::dem_packet, 4, { 6.0f, 0.0f, 0.0f }, 0 );
+			add_packet( demo, sdk::dem_packet, 6, { 900.0f, 0.0f, 0.0f }, 0 );  // through a portal
+			add_button_command( demo, 6, 0 );
+			add_packet( demo, sdk::dem_packet, 8, { 900.0f, 0.0f, -3.0f }, 0 );
+			add_frame( demo, sdk::dem_stop, 9 );
 
 			TempFolder        folder{ "demo_values" };
 			const std::string path = folder.file( "run.dem" );
-			std::ofstream{ std::filesystem::u8path( path ), std::ios::binary }.write( reinterpret_cast< const char* >( demo.data( ) ), static_cast< std::streamsize >( demo.size( ) ) );
+			write_demo( path, demo );
+
+			// nothing is known before the file is read, then each tick's values.
 			demos::DemoValues values;
 			const bool        none = !values.at( 4 ).m_known;
 			values.read( path );
 			const player_state_t walking = values.at( 5 );
 			const player_state_t portal  = values.at( 6 );
 			const player_state_t falling = values.at( 500 );
-			const bool           right   = walking.m_known && walking.m_velocity.m_x == 180.0f && walking.m_buttons == button_forward && walking.m_buttons_seen == ( button_forward | button_jump ) &&
-			                   portal.m_velocity.m_x == 180.0f && portal.m_position.m_x == 900.0f && falling.m_velocity.m_z == -90.0f && falling.m_buttons == 0;
+			const bool           right   = walking.m_known && walking.m_velocity.m_x == 180.0f &&
+			                   walking.m_buttons == sdk::IN_FORWARD &&
+			                   walking.m_buttons_seen == ( sdk::IN_FORWARD | sdk::IN_JUMP ) &&
+			                   portal.m_velocity.m_x == 180.0f && portal.m_position.m_x == 900.0f &&
+			                   falling.m_velocity.m_z == -90.0f && falling.m_buttons == 0;
 
 			// before its first moment, and with a file that isn't a demo: nothing.
 			const bool early = !values.at( 1 ).m_known;
 			values.read( folder.file( "missing.dem" ) );
+
 			return none && right && early && !values.at( 4 ).m_known;
 		}
 
-		// #795: a user command's bits, lowest first; each field after a bit
-		// that says whether it is there.
-		struct command_writer_t {
-			std::vector< std::uint8_t > m_bytes;
-			std::size_t                 m_at{ };
-
-			void put( std::uint32_t value, std::size_t count ) {
-				for( std::size_t bit = 0; bit < count; ++bit, ++m_at ) {
-					if( m_at / 8 >= m_bytes.size( ) )
-						m_bytes.push_back( 0 );
-					m_bytes[ m_at / 8 ] = static_cast< std::uint8_t >( m_bytes[ m_at / 8 ] | ( ( value >> bit ) & 1u ) << ( m_at % 8 ) );
-				}
-			}
-
+		// a user command's bits: each field after a bit that says whether it is there.
+		struct command_writer_t : bit_writer_t {
 			void field( bool there, std::uint32_t value, std::size_t count ) {
 				put( there ? 1 : 0, 1 );
+
 				if( there )
 					put( value, count );
 			}
@@ -2131,32 +890,51 @@ namespace p2sr::tests {
 			writer.field( true, static_cast< std::uint16_t >( -300 ), 16 );
 			writer.field( true, 1, 16 );
 			writer.field( true, 9, 8 );
+
 			return writer.m_bytes;
 		}
 
-		void add_command( std::vector< std::uint8_t >& demo, std::int32_t tick, std::uint8_t slot, const std::vector< std::uint8_t >& body ) {
-			add_frame( demo, 5, tick );
+		void add_command( std::vector< std::uint8_t >& demo, std::int32_t tick, std::uint8_t slot,
+		                  const std::vector< std::uint8_t >& body ) {
+			add_frame( demo, sdk::dem_usercmd, tick );
 			demo.back( ) = slot;
 			add_int( demo, tick );
 			add_int( demo, static_cast< std::int32_t >( body.size( ) ) );
 			demo.insert( demo.end( ), body.begin( ), body.end( ) );
 		}
 
-		bool test_usercmds( ) {
-			demos::usercmd_t                  command{ };
-			const std::vector< std::uint8_t > full  = full_command( 7, 99, button_forward | button_jump );
-			const bool                        every = demos::decode_usercmd( full.data( ), full.size( ), command ) && command.m_number == 7 && command.m_tick == 99 && command.m_angles.m_x == 10.5f &&
-			                   command.m_angles.m_y == -90.0f && command.m_angles.m_z == 0.0f && command.m_forward == 175.0f && command.m_side == -175.0f && command.m_up == 0.0f &&
-			                   command.m_buttons == ( button_forward | button_jump ) && command.m_impulse == 201 && command.m_weapon == 5 && command.m_weapon_subtype == 3 &&
-			                   command.m_mouse_x == -12 && command.m_mouse_y == 34 && command.m_unknown_3e == 0 && command.m_unknown_40 == -300 && command.m_unknown_42 == 1 &&
-			                   command.m_unknown_44 == 9;
+		// does a command with every field decode to them?
+		bool decodes_every_field( const std::vector< std::uint8_t >& full ) {
+			demos::usercmd_t command{ };
+
+			const bool every = demos::decode_usercmd( full.data( ), full.size( ), command ) && command.m_number == 7 &&
+			                   command.m_tick == 99 && command.m_angles.m_x == 10.5f &&
+			                   command.m_angles.m_y == -90.0f && command.m_angles.m_z == 0.0f &&
+			                   command.m_forward == 175.0f && command.m_side == -175.0f && command.m_up == 0.0f &&
+			                   command.m_buttons == ( sdk::IN_FORWARD | sdk::IN_JUMP ) && command.m_impulse == 201 &&
+			                   command.m_weapon == 5 && command.m_weapon_subtype == 3 && command.m_mouse_x == -12 &&
+			                   command.m_mouse_y == 34 && command.m_used == 0 && command.m_used_through == -300 &&
+			                   command.m_unknown_42 == 1 && command.m_unknown_44 == 9;
+
+			if( !every )
+				std::printf( "    usercmds: every %d\n", every );
+
+			return every;
+		}
+
+		// does a command with no field, or only some, leave the rest 0?
+		bool decodes_missing_fields( ) {
+			demos::usercmd_t command{ };
 
 			// nothing there: every field 0. 17 bits, as the game writes it.
 			command_writer_t empty;
+
 			for( int field = 0; field < 17; ++field )
 				empty.put( 0, 1 );
+
 			command.m_number = 1;
-			const bool none  = demos::decode_usercmd( empty.m_bytes.data( ), empty.m_bytes.size( ), command ) && command.m_number == 0 && command.m_forward == 0.0f && command.m_buttons == 0 &&
+			const bool none  = demos::decode_usercmd( empty.m_bytes.data( ), empty.m_bytes.size( ), command ) &&
+			                  command.m_number == 0 && command.m_forward == 0.0f && command.m_buttons == 0 &&
 			                  command.m_weapon == 0 && command.m_mouse_y == 0;
 
 			// some: a weapon without its subtype, then the mouse's y only.
@@ -2165,85 +943,168 @@ namespace p2sr::tests {
 			mixed.field( false, 0, 32 );
 			mixed.field_float( false, 0.0f );
 			mixed.field_float( true, 45.0f );
+
 			for( int field = 0; field < 4; ++field )
 				mixed.field_float( false, 0.0f );
-			mixed.field( true, button_use, 32 );
+
+			mixed.field( true, sdk::IN_USE, 32 );
 			mixed.field( false, 0, 8 );
 			mixed.field( true, 2047, 11 );
 			mixed.field( false, 0, 6 );
 			mixed.field( false, 0, 16 );
 			mixed.field( true, static_cast< std::uint16_t >( -1 ), 16 );
+
 			for( int field = 0; field < 4; ++field )
 				mixed.put( 0, 1 );
-			const bool some = demos::decode_usercmd( mixed.m_bytes.data( ), mixed.m_bytes.size( ), command ) && command.m_number == 40 && command.m_tick == 0 && command.m_angles.m_y == 45.0f &&
-			                  command.m_buttons == button_use && command.m_weapon == 2047 && command.m_weapon_subtype == 0 && command.m_mouse_x == 0 && command.m_mouse_y == -1;
 
-			// cut short inside the tick: the number is kept, false.
-			const std::vector< std::uint8_t > short_body( full.begin( ), full.begin( ) + 6 );
-			const bool                        cut = !demos::decode_usercmd( short_body.data( ), short_body.size( ), command ) && command.m_number == 7 && command.m_tick == 0 && !demos::decode_usercmd( nullptr, 0, command );
+			const bool some = demos::decode_usercmd( mixed.m_bytes.data( ), mixed.m_bytes.size( ), command ) &&
+			                  command.m_number == 40 && command.m_tick == 0 && command.m_angles.m_y == 45.0f &&
+			                  command.m_buttons == sdk::IN_USE && command.m_weapon == 2047 &&
+			                  command.m_weapon_subtype == 0 && command.m_mouse_x == 0 && command.m_mouse_y == -1;
 
-			// a demo's commands in order, and the one for a tick.
+			if( !( none && some ) )
+				std::printf( "    usercmds: none %d some %d\n", none, some );
+
+			return none && some;
+		}
+
+		// is each demo's command read in order, and found by tick and slot?
+		bool reads_demo_commands( ) {
+			// a demo's commands in order, two slots on one tick.
 			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 100 );
 			add_command( demo, -1, 0, full_command( 1, 1, 0 ) );  // before the sync tick: left out
-			add_command( demo, 2, 0, full_command( 2, 2, button_forward ) );
-			add_command( demo, 3, 0, full_command( 3, 3, button_jump ) );
-			add_command( demo, 3, 1, full_command( 4, 3, button_use ) );
-			add_packet( demo, 2, 4, { 1.0f, 1.0f, 1.0f }, 0 );
+			add_command( demo, 2, 0, full_command( 2, 2, sdk::IN_FORWARD ) );
+			add_command( demo, 3, 0, full_command( 3, 3, sdk::IN_JUMP ) );
+			add_command( demo, 3, 1, full_command( 4, 3, sdk::IN_USE ) );
+			add_packet( demo, sdk::dem_packet, 4, { 1.0f, 1.0f, 1.0f }, 0 );
 			add_command( demo, 6, 0, full_command( 5, 6, 0 ) );
-			add_frame( demo, 7, 7 );
+			add_frame( demo, sdk::dem_stop, 7 );
 			std::vector< demos::demo_usercmd_t > commands;
-			const bool                           read = demos::read_usercmds( demo.data( ), demo.size( ), commands ) && commands.size( ) == 4 && commands[ 0 ].m_tick == 2 && commands[ 2 ].m_slot == 1 &&
+
+			const bool read = demos::read_usercmds( demo.data( ), demo.size( ), commands ) && commands.size( ) == 4 &&
+			                  commands[ 0 ].m_tick == 2 && commands[ 2 ].m_slot == 1 &&
 			                  commands[ 3 ].m_command.m_number == 5;
+
+			// the one for a tick is the last up to it.
 			const auto* before  = demos::usercmd_at( commands, 1 );
 			const auto* between = demos::usercmd_at( commands, 5 );
 			const auto* exact   = demos::usercmd_at( commands, 6 );
 			const auto* other   = demos::usercmd_at( commands, 99, 1 );
-			const bool  looked  = !before && between && between->m_command.m_number == 3 && exact && exact->m_command.m_number == 5 && other && other->m_command.m_number == 4;
+			const bool  looked  = !before && between && between->m_command.m_number == 3 && exact &&
+			                    exact->m_command.m_number == 5 && other && other->m_command.m_number == 4;
+
+			if( !( read && looked ) )
+				std::printf( "    usercmds: read %d looked %d\n", read, looked );
+
+			return read && looked;
+		}
+
+		// does a command cut short keep what came before, and end a demo's read?
+		bool refuses_cut_commands( const std::vector< std::uint8_t >& full ) {
+			demos::usercmd_t command{ };
+
+			// cut short inside the tick: the number is kept, false.
+			const std::vector< std::uint8_t > short_body( full.begin( ), full.begin( ) + 6 );
+
+			const bool cut = !demos::decode_usercmd( short_body.data( ), short_body.size( ), command ) &&
+			                 command.m_number == 7 && command.m_tick == 0 &&
+			                 !demos::decode_usercmd( nullptr, 0, command );
 
 			// one cut short ends the read with what came before.
-			std::vector< std::uint8_t > broken = demo_bytes( "mp_coop_doors", 100 );
+			std::vector< demos::demo_usercmd_t > commands;
+			std::vector< std::uint8_t >          broken = demo_bytes( "mp_coop_doors", 100 );
 			add_command( broken, 2, 0, full_command( 2, 2, 0 ) );
 			add_command( broken, 3, 0, short_body );
-			const bool refused = !demos::read_usercmds( broken.data( ), broken.size( ), commands ) && commands.size( ) == 1;
+			const bool refused = !demos::read_usercmds( broken.data( ), broken.size( ), commands ) &&
+			                     commands.size( ) == 1;
 
-			std::printf( "    usercmds: every %d none %d some %d cut %d read %d looked %d refused %d\n", every, none, some, cut, read, looked, refused );
-			return every && none && some && cut && read && looked && refused;
+			if( !( cut && refused ) )
+				std::printf( "    usercmds: cut %d refused %d\n", cut, refused );
+
+			return cut && refused;
+		}
+
+		// user commands decode field by field, and a demo's are read by tick.
+		bool test_usercmds( ) {
+			const std::vector< std::uint8_t > full = full_command( 7, 99, sdk::IN_FORWARD | sdk::IN_JUMP );
+
+			return decodes_every_field( full ) && decodes_missing_fields( ) && reads_demo_commands( ) &&
+			       refuses_cut_commands( full );
+		}
+
+		// a workshop map's finish ends its demo with the time and the PB mark it is told, and the clean-up spares a PB's.
+		bool test_workshop_finish( ) {
+			recording_rig_t rig{ "demos_workshop_finish" };
+			const char*     map = "workshop/2488879006770265357/My_Map";
+
+			if( !start( rig, 1 ) )
+				return false;
+
+			// the attempt's demos: a reset at a death, then its last part, which is the PB.
+			rig.m_events.dispatch( level_start_event_t{ map, 100 } );
+			rig.m_recorder.full_update( );
+			rig.m_events.dispatch( level_end_event_t{ map, 200 } );
+			++g_clock;
+			rig.m_events.dispatch( level_start_event_t{ map, 150 } );
+			rig.m_recorder.full_update( );
+			rig.m_demos.finish_workshop( 565, true, true );
+			const bool over = !rig.m_demos.recording( );
+			rig.m_demos.flush( );
+
+			// what is played after the end isn't recorded, and a second finish changes nothing.
+			rig.m_demos.finish_workshop( 100, true, false );
+			rig.m_events.dispatch( level_end_event_t{ map, 900 } );
+			rig.m_demos.flush( );
+
+			// two slower ones: the older of them and the reset are over the limit.
+			for( int attempt = 0; attempt < 2; ++attempt ) {
+				++g_clock;
+				rig.reopen_store( );
+				rig.m_events.dispatch( level_start_event_t{ map, 100 } );
+				rig.m_recorder.full_update( );
+				rig.m_demos.finish_workshop( 600, false, false );
+				rig.m_demos.flush( );
+			}
+
+			rig.reopen_store( );
+			const std::vector< std::string > expected{ "My_Map_20231114-221323_10-00.dem",
+			                                           "My_Map_last-part_20231114-221321_9-41.dem" };
+			const std::vector< demo_t >      rows = demos::stored_demos( rig.m_store, map );
+
+			checks_t check;
+			check( over );
+			check( names_in( rig.m_root / "demos" ) == expected );
+			check( rows.size( ) == 2 && !rows[ 0 ].m_pb && rows[ 0 ].m_ticks == 600 );
+			check( rows.size( ) == 2 && rows[ 1 ].m_pb && rows[ 1 ].m_ticks == 565 );
+
+			return check.m_passed;
 		}
 
 		constexpr test_t tests[]{
+		    { "demos workshop finish", test_workshop_finish },
 		    { "demos usercmds", test_usercmds },
 		    { "demos values", test_demo_values },
 		    { "demos header", test_header },
+		    { "demos playback ticks", test_playback_ticks },
 		    { "demos names", test_names },
-		    { "demos positions", test_positions },
-		    { "coop demo", test_coop_demo },
-		    { "demos command lag", test_command_lag },
-		    { "demos partner signals", test_partner_signals },
-		    { "demos partner carried", test_partner_carried },
-		    { "demos prune", test_prune },
-		    { "demos recording", test_recording },
-		    { "demos finished demo", test_finished_demo },
+		    { "demos workshop names", test_workshop_names },
+		    { "demos plain names", test_plain_names },
+		    { "demos long names", test_long_names },
 		    { "demos run names", test_run_names },
+		    { "demos stamps in names", test_stamps },
+		    { "demos positions", test_positions },
+		    { "demos prune", test_prune },
 		    { "demos run prune", test_run_prune },
-		    { "demos run recording", test_run_recording },
-		    { "demos chapter run", test_chapter_run },
-		    { "demos keep setting", test_keep_setting },
-		    { "demos watched run", test_watched_run },
-		    { "demos run start", test_run_start },
-		    { "demos first packet tick", test_first_packet_tick },
+		    { "demos folder prune", test_folder_prune },
+		    { "demos level recording", test_level_demo },
+		    { "demos workshop recording", test_workshop_recording },
+		    { "demos recording without a file", test_no_file },
+		    { "demos run without a file", test_no_file_in_run },
+		    { "demos recorder failed", test_recorder_failed },
+		    { "demos recorder stopped without a file", test_recorder_stopped },
+		    { "demos unwritten rows", test_unwritten_rows },
 		    { "demos even playback", test_even_playback },
 		    { "demos even demo", test_even_demo },
-		    { "demos start fix parity", test_start_fix_parity },
-		    { "demos start fix stop", test_start_fix_stop },
-		    { "demos start fix seek", test_start_fix_seek },
-		    { "demos start", test_demo_start },
-		    { "demos command matching", test_command_matching },
-		    { "demos command settings", test_command_settings },
-		    { "demos stamp messages", test_stamp_messages },
-		    { "demos stamp reading", test_stamp_reading },
-		    { "demos stamp signature", test_stamp_signature },
-		    { "demos stamp files", test_stamp_files },
-		    { "demos stamps", test_stamps },
 		};
 	}
 

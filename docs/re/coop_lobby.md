@@ -67,6 +67,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 
 ### IMatchFramework (MATCHFRAMEWORK_001)
 
+- **Declared in:** `src/source_sdk/matchmaking/match_framework.h`.
 - **Module:** `matchmaking.dll` (Windows); `matchmaking.so` (Linux, #219)
 - **Function:** the match framework, `IMatchFramework`, exported through `CreateInterface` as
   `MATCHFRAMEWORK_001`. Vtable `0x10043ac4`: slots 0 to 7 are `IAppSystem`, 8 `RunFrame`
@@ -75,9 +76,8 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   15 `CreateSession` (`0x100106e0`), 16 `MatchSession` (`0x10010770`), 17 `AcceptInvite`
   (`0x1001b470`, empty), 18 `CloseSession` (`0x10010830`).
 - **Used by:** `src/frontend/match_lobby.cpp: MatchLobby::connect`, `host`, `join`, `leave`,
-  `session` (#143). The constants are `IMatchFramework::version` and the slots `events_slot`,
-  `session_slot`, `create_session_slot`, `match_session_slot` and `close_session_slot` = 10, 12, 15, 16, 18
-  (`src/engine/interfaces/match.h`).
+  `session` (#143); `FinishedCourses::write` asks slot 12
+  ([coop_campaign.md](coop_campaign.md), "The finished courses of a running hub").
 - **Signature (Windows):** n/a: interface name and slots.
 - **Signature (Linux):** the same slots. `CMatchFramework`'s primary vtable is `0x864d4`
   (offset 0, typeinfo `0x864ac`): 10 (`0x3bcc0`) returns the events subscription object, 12
@@ -167,6 +167,65 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 - **Status:** verified (Windows, static).
 - **Risks:** an unknown state is ignored.
 
+### OnEngineDisconnectReason: why the engine left a map (#1383)
+
+- **Module:** `engine.dll` (Windows), copied to `research/rea/bin/partner-left-1383/` (SHA-256
+  `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f`); `server.dll` alongside
+  (`012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad`).
+- **Function:** `0x10166d30` (the engine's "disconnect with a reason") formats the reason,
+  prints it when asked, drops a leading `Disconnect: ` and posts the match event
+  `OnEngineDisconnectReason { reason "<text>" }` through the match framework's events (framework
+  slot 10, `GetEventsSubscription`, then its slot 2, the broadcast), the same subscription
+  `MatchLobby` already listens to. Its callers include:
+  - `CL_ReadPackets` (`0x10097520`, string `cl_main.cpp`): a guest whose server stops answering
+    gets `Connection to server timed out.`; a server that closed the connection gets
+    `Server shutting down`.
+  - the server's disconnect message (`0x101e6df0`, `0x101e6ed0`): `Disconnect: %s.` with the
+    server's text, so the event reads e.g. `Server shutting down.` (a host that quit).
+  - the `disconnect` console command (`0x1019a800`): only with an argument, the argument
+    itself; a plain `disconnect` (the pause menu's exit, `CloseSession`'s own) posts nothing.
+- **And the server:** `CPortalMPGameRules` (`server.dll`, string `disconnect "Partner
+  disconnected"` at `0x1066c8e4`, referenced from `0x10350e55` and `0x1035b029`, the function at
+  `0x10350a70` noted in [coop.md](coop.md) for #800) sends the remaining player that command when
+  its partner drops, so the host's event reads `Partner disconnected`.
+- **Used by:** `src/frontend/match_lobby.cpp: MatchLobby::on_event` and
+  `MatchLobby::disconnect_reason` (prefix match without case), then
+  `src/features/coop/partner_return.cpp: route_after_disconnect`.
+- **Signature (Windows / Linux):** n/a: an event name and key on an interface already in use,
+  no byte signature or slot.
+- **Linux (#1388):** the same event, key and texts, so `MatchLobby::disconnect_reason` needs no
+  change. Checked in the installed `engine.so` (SHA-256
+  `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8`) and `server.so` (the
+  listen server a player's game loads, `portal2/bin/linux32/server.so`, SHA-256
+  `ff9c09b4a49bbd6f4070e1aad97874a84315049384274341cff08ec95baaa15f`; `server_srv.so` is the
+  dedicated server only):
+  - `0x4016c0` is the same function: it formats the reason, prints it when asked, skips a
+    leading `Disconnect: ` and posts `OnEngineDisconnectReason { reason "<text>" }` (framework
+    slot 10, then its slot 2). Its callers include `CL_ReadPackets` (`0x3b89e0`, profiled under
+    the name `CL_ReadPackets`), which passes `Connection to server timed out.` (`0x3b8d86`) and
+    `Server shutting down` (`0x3b8bc6`), and the server's disconnect message (`0x5249e0`,
+    `Disconnect: %s.`).
+  - A second copy, `0x401790`, posts the event with an empty reason; nothing references it
+    (no code or data reference), and an empty reason reads as `other` anyway.
+  - `server.so` has `disconnect "Partner disconnected"` at `0xd1be80`, referenced twice
+    (`0x55cd36`, `0x995dd5`), like the two references in `server.dll`.
+- **Matches:** one string each (`OnEngineDisconnectReason` in `engine.dll` at `0x10380230`, one
+  reference; in `engine.so` at `0x79202d`, referenced from the two functions above).
+- **How found:** the string in `engine.dll`, its one reference, its callers; the timeout and
+  shutdown strings' references; the server's string and its references. Linux: the same steps
+  in IDA (REA's Ghidra provider on Windows opens PE files only, so it can't load the ELF files).
+- **Evidence:** `research/rea/partner-left-1383-engine.evidence.json` (`ev_0788aa06f7b3`,
+  callers `ev_514d2e04080e`, `CL_ReadPackets` `ev_d40c954e6c89`, the command and server message
+  `ev_44ef20002eb8`), `research/rea/partner-left-1383-server.evidence.json` (`ev_ccf97ede5e8e`,
+  `ev_be99f4bf67c6`).
+- **Linux (#2013).** In `tests/game/coop_partner_left.cfg` the server shutdown command left the
+  lobby closed. The partner disconnect command reopened it with the player still hosting Doors.
+  These were simulated reasons. A real partner leaving needs two accounts.
+- **Confidence:** observed on Windows and Linux: in the code, and in game for the command path.
+- **Risks:** a reason the game words differently is `other`: the main menu, as before. The
+  `client.dll` handling of the event (the stock message box) wasn't analysed: Ghidra times out
+  on that file (engine_events.md).
+
 ### The campaign session (coop)
 
 - **Module:** `matchmaking.dll` (Windows, the same file as above, copied again for #390 to
@@ -182,11 +241,11 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   machines) loads it for both players as a campaign map, not a challenge mode chamber. A level
   load sets `sv_bonus_challenge` from the session's mode, which is why the client also switches a
   hosted `coop_challenge` session to `coop` before it changes level to a campaign run's first map
-  (`client_menu.cpp`), and `Client::start_map` still sets `sv_bonus_challenge 0` once the level
+  (`menus_fullgame.cpp`), and `RunPart::start_map` still sets `sv_bonus_challenge 0` once the level
   started.
 - **Used by:** `MatchLobby::host( map, lobby_mode_t::campaign )` and `MatchLobby::session_text`
   (`src/frontend/match_lobby.*`); the coop lobby's campaign run, opened from the Fullgame screen
-  (`src/features/coop_lobby/`, `src/features/fullgame_screen/`).
+  (`src/features/coop/`, `src/features/fullgame/`).
 - **Signature (Windows / Linux):** n/a (a session setting, no new slot or byte signature; the
   slots are the ones above).
 - **Matches:** n/a.
@@ -196,7 +255,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   `ev_23034c374ee2`, the mode strings `ev_8c3d228fb1ad`, `Start` `ev_f569c24ceb48`, strings
   `ev_47da9fd2a579`.
 - **Confidence:** observed (the map rule); the `sv_bonus_challenge` part is the existing
-  observation of #140 and #168 in `Client::start_map`.
+  observation of #140 and #168 in `RunPart::start_map`.
 - **Status:** verified (Windows, static). In game, `tests/game/coop_fullgame_start.cfg` checks the
   host side: the lobby hosts `mode coop` on `mp_coop_start`, and a splitscreen run started from
   the Fullgame screen loads it out of challenge mode with the fullgame timer running. Start with a
@@ -217,7 +276,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   so its flags are `2`, `FCVAR_DEVELOPMENTONLY`; the check reads its parent's `m_nValue`.
 - **Used by:** `MatchLobby::on_event` (the guest's readiness), `MatchLobby::hold_auto_start`
   (`ui_lobby_noautostart 1` while hosting, `0` otherwise, through the engine's command runner),
-  and `src/engine/engine_bridge.cpp` (clears the development-only flag so the command reaches it).
+  and `src/engine/bridge/bridge_install.cpp` (clears the development-only flag so the command reaches it).
 - **Signature:** n/a (event and ConVar names).
 - **Matches:** the ConVar's name is pushed once in `client.dll`.
 - **How found:** the string `Command::Portal2::ClientReadyToStart` to `0x10302730`; the string
@@ -269,15 +328,13 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   `GetStringForSymbol( symbol )`, slot 9 `GetSymbolForStringCaseSensitive( &case_insensitive,
   name, create )`. `GetString` (`0x100202a0`) turns a number node into a string in place, which
   is why the client reads values itself (`key_text`, `key_integer`, `key_uint64`).
-- **Used by:** `src/engine/key_values.*`; `MatchLobby::connect` (the export
-  `key_values_system_export`; the slots 3, 4 and 9 are `sdk::IKeyValuesSystem`'s
-  `symbol_for_string_slot`, `string_for_symbol_slot` and `symbol_for_string_case_slot`, the same on Linux, #219: `KeyValuesSystem( )` returns
+- **Used by:** `src/engine/key_values.*`; `MatchLobby::connect` (the export and the slots 3, 4 and 9 are declared in
+  `src/source_sdk/vstdlib/key_values_system.h`, the same on Linux, #219: `KeyValuesSystem( )` returns
   `0x64680`, `CKeyValuesSystem`'s vtable `0x46550` has 0 `RegisterSizeofKeyValues`, 3
   `GetSymbolForString( name, create )` (`0x22a70`), 4 `GetStringForSymbol` (`0x22a30`) and 9
   `GetSymbolForStringCaseSensitive` (`0x22cb0`), no destructor; `matchmaking.so` allocates
   `KeyValues` as 36 bytes and its constructor (`0x280c0`) writes the case-sensitive symbol's
-  upper 16 bits at `+18`, as `key_values_t` reads them). vstdlib's module name is the engine's existing
-  `vstdlib_module`.
+  upper 16 bits at `+18`, as `KeyValues` reads them).
 - **Signature:** n/a (export and slots).
 - **Matches:** n/a.
 - **How found:** `matchmaking.dll` imports `KeyValuesSystem` from vstdlib; its `GetName`
@@ -293,8 +350,10 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   game change; a changed layout would show as an empty lobby state, not a crash, because every
   read checks for null and the node's type.
 
-### steam_callback_{run_result, run, size}_slot
+### CCallbackBase, a Steam callback
 
+- **Declared in:** `src/source_sdk/steam/steam_api.h`. The compiler puts its slots in the same order as Valve's did;
+  a unit test checks that.
 - **Module:** `matchmaking.dll` (the model), `steam_api.dll` (registration)
 - **Function:** a Steam callback object is `CCallbackBase`: vtable pointer, `+4` flags (uint8),
   `+8` the callback id. matchmaking's
@@ -309,8 +368,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   `SteamAPI_UnregisterCallback`. It lists a friend's invite in the lobby's Invites section; the
   stock `GameLobbyJoinRequested_t` listener still handles the overlay's accept.
 - **Signature (Windows):** n/a (slots 0 / 1 / 2 as above).
-- **Signature (Linux):** `steam_callback_run_slot = 0`, `steam_callback_run_result_slot = 1`,
-  `steam_callback_size_slot = 2` (#219). `matchmaking.so`'s
+- **Signature (Linux):** the two `Run`s are the other way round (#219). `matchmaking.so`'s
   `CCallbackManual< CMatchSteamInviteListener, GameLobbyJoinRequested_t >` vtable (`0x86920`):
   0 `Run( data )` (`0x3c350`, calls the listener's member function), 1 `Run( data,
   io_failure, call )` (`0x3c4c0`, calls slot 0's function), 2 `GetCallbackSizeBytes`
@@ -330,15 +388,22 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 
 ### Steam flat API exports
 
+- **Declared in:** `src/source_sdk/steam/steam_api.h`.
 - **Module:** `steam_api.dll` (Windows); `libsteam_api.so` (Linux, #219: every name above is
   a defined dynamic symbol, `nm -D --defined-only`, once each)
 - **Function:** `SteamAPI_SteamFriends_v017`, `SteamAPI_SteamMatchmaking_v009`,
   `SteamAPI_SteamUtils_v010`, `SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog`,
   `_GetFriendCount`, `_GetFriendByIndex`, `_GetFriendPersonaName`, `_GetFriendPersonaState`,
-  `_GetFriendGamePlayed`, `SteamAPI_ISteamMatchmaking_InviteUserToLobby`,
+  `_GetFriendGamePlayed`, `_RequestUserInformation`, `_GetSmallFriendAvatar`, `_GetMediumFriendAvatar`,
+  `SteamAPI_ISteamUtils_GetImageSize`, `_GetImageRGBA`, `SteamAPI_ISteamMatchmaking_InviteUserToLobby`,
   `SteamAPI_ISteamUtils_IsOverlayEnabled`, `SteamAPI_RegisterCallback`,
   `SteamAPI_UnregisterCallback`; all `cdecl`.
-- **Used by:** `MatchLobby` (friends list, invites, overlay); field `steam_api_module`.
+- **Used by:** `MatchLobby` (friends list, invites, overlay, and `MatchLobby::avatar`, the Steam
+  pictures of the invite list and of the boards' runners, #1091).
+  `RequestUserInformation( id, false )` runs before `GetSmallFriendAvatar` so a user who isn't
+  a friend gets a picture too (it is a no-op for a friend). `GetMediumFriendAvatar` is the main
+  menu's player card (seen in the Windows export table; the Linux file wasn't checked for it). These are flat-API exports, so no
+  vtable slot is involved and nothing differs per OS.
 - **Signature:** n/a (exports by name).
 - **Matches:** each name is in the export table once (1059 exports).
 - **How found:** the copied file's PE export table, read with a script.

@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "credit": "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit e27e63b) by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.",
+  "routes": [
+    { "name": "Prop Intro", "only_in": "", "maps": ["sp_a3_speed_ramp"], "category": "", "not_category": false, "choice": "", "variant": "", "intro": "", "auto_arm": true, "steps": [{ "kind": "snap", "lock": "yaw", "from_pitch": 0, "from_yaw": -90, "to_pitch": 0, "to_yaw": -86.7219543, "turn": 0, "hint": "1 left, viewsnap_next" }, { "kind": "snap", "lock": "both", "from_pitch": 0, "from_yaw": -86.7219543, "to_pitch": -21.8899994, "to_yaw": -116.498955, "turn": 0, "hint": "1 up 1 right" }] }
+  ]
+}

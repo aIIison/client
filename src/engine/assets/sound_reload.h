@@ -1,0 +1,89 @@
+#pragma once
+
+#include "engine/sound.h"
+#include "module.h"
+#include "sound_mixer.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace p2sr {
+
+	namespace sdk {
+		class IFileSystem;
+	}
+
+	// the reload of changed sounds (docs/re/modpacks.md "Sounds"). the engine keeps each played sound's CAudioSource
+	// and cached header, so reload( ) drops both, as the map load's purge does, and the next play reads the file found
+	// then. it hooks nothing. game thread only, never per frame.
+	class SoundReload {
+	public:
+		using contains_fn_t = bool ( * )( void* context, const char* name );
+
+		struct result_t {
+			std::size_t m_reloaded{ };  // sounds the engine had loaded: dropped, and read again when next played
+			std::size_t m_playing{ };   // changed sounds a channel was playing: left as they were
+		};
+
+		// false, with nothing kept, when something of the engine it needs isn't found.
+		bool install( );
+
+		// call it before the engine's sound shutdown, which writes a changed header cache back into the game's folder:
+		// this marks the cache unchanged.
+		void remove( ) noexcept;
+
+		bool installed( ) const noexcept {
+			return m_sounds != nullptr;
+		}
+
+		// reloads every loaded sound whose file contains( name ) is true for; name is "sound/<path>" in lowercase with
+		// '/'. a sound that plays right now is left alone. only while no map is loaded, and not in the frame one was
+		// left: the header cache's rebuild would go into the map's own cache.
+		result_t reload( contains_fn_t contains, void* context );
+
+		// the game's header cache never looks at the files: a sound it doesn't list is "missing", and a listed one
+		// keeps its header. on, a sound that isn't listed or whose file changed ("sound/<path>") has its header read
+		// from the file when its source is next made. off, it is as the game does it.
+		void read_files( bool on, sdk::IFileSystem& file_system, const std::vector< std::string >& changed );
+
+	private:
+		// the game's own header cache; null when it isn't what is expected.
+		sdk::CUtlCachedFileData* headers( ) const noexcept;
+		void                     set_reads_files( sdk::CUtlCachedFileData& cache, bool on ) noexcept;
+
+		struct target_t {
+			sdk::CSfxTable* m_sfx;
+			int             m_type;
+			bool            m_playing;
+			bool            m_loaded;  // it had a source: the engine played or precached it
+		};
+
+		// the loaded sounds whose file changed, in the table's order. false when the table isn't a tree as it should
+		// be; then nothing may be touched.
+		bool find_changed( contains_fn_t contains, void* context, std::vector< target_t >& targets ) const;
+
+		// marks the targets a channel plays, and takes the source off the others.
+		void drop_sources( std::vector< target_t >& targets );
+
+		sound_mixer_t                   m_mixer{ };
+		const sdk::sfx_table_map_t*     m_sounds{ };
+		sdk::CAudioSourceCache* const*  m_cache{ };
+		std::ptrdiff_t                  m_master{ };  // its master cache's offset
+		bool                            m_reads_files{ };
+		bool                            m_never_checked{ };  // the cache's own flag while m_reads_files
+		bool                            m_changed_headers{ };
+		sdk::CAsyncWavDataCache* const* m_wave_cache{ };
+		ModuleWatch                     m_owner;
+	};
+
+	// a sound's file in the game's layout from its name in the engine's table ("*Music/A.wav", with the sound
+	// characters that pick a mixing mode in front): "sound/music/a.wav". empty for a name with nothing left.
+	std::string sound_file_path( const char* name );
+
+	// the audio source type the engine's header cache rebuilds a file as: 1 for a .wav, 2 for an .mp3, 0 for anything
+	// else, which it doesn't rebuild.
+	int sound_source_type( const std::string& path ) noexcept;
+
+}

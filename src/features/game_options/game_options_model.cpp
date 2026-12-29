@@ -1,425 +1,70 @@
 #include "game_options_model.h"
 
-#include "number_steps.h"
-#include "settings/menu_sounds.h"
-#include "settings/setting_binds.h"
-#include "settings/settings_keys.h"
+#include "elements/number_steps.h"
+#include "option_table.h"
+#include "settings/row_steps.h"
 #include "text.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <cstring>
 #include <iterator>
-#include <memory>
 
+// the game's options: reading them, setting them, their defaults and taking an edit back.
 namespace p2sr::game_options {
-	namespace {
-		// what an option does beyond setting its variable.
-		enum class special_t {
-			none,
-			resolution,  // mat_setvideomode with the display mode
-			display,     // mat_setvideomode with the resolution
-			invert,      // the sign of m_pitch
-		};
-
-		struct choice_t {
-			const char* m_label;
-			float       m_value;
-		};
-
-		// one option: a cvar of the game (or, for a key row, the command its
-		// keys are bound to), with what the stock menu offers for it.
-		struct option_t {
-			page_t          m_page;
-			option_kind_t   m_kind;
-			special_t       m_special;
-			const char*     m_section;  // its sub-section on the page; the options of one sit together
-			const char*     m_label;
-			const char*     m_description;
-			const char*     m_variable;  // the cvar, or the bind command
-			float           m_minimum;
-			float           m_maximum;
-			float           m_step;
-			bool            m_percent;       // shown as 0-100 %
-			int             m_decimals;      // shown with this many decimals
-			bool            m_video_config;  // the stock video dialog saves it with mat_savechanges
-			const choice_t* m_choices;
-			std::size_t     m_choice_count;
-		};
-
-		constexpr choice_t antialias_choices[]{ { "Off", 1.0f }, { "2x MSAA", 2.0f }, { "4x MSAA", 4.0f }, { "8x MSAA", 8.0f } };
-		constexpr choice_t aniso_choices[]{ { "Off", 1.0f }, { "2x", 2.0f }, { "4x", 4.0f }, { "8x", 8.0f }, { "16x", 16.0f } };
-		constexpr choice_t four_levels[]{ { "Low", 0.0f }, { "Medium", 1.0f }, { "High", 2.0f }, { "Very high", 3.0f } };
-		constexpr choice_t three_levels[]{ { "Low", 0.0f }, { "Medium", 1.0f }, { "High", 2.0f } };
-		constexpr choice_t display_choices[]{ { "Fullscreen", 0.0f }, { "Windowed", 1.0f }, { "Windowed, no border", 2.0f } };
-
-		// the resolutions offered when the display's can't be read; the
-		// current one always joins them.
-		constexpr os::display_size_t fallback_resolutions[]{
-		    { 1280, 720 },
-		    { 1280, 800 },
-		    { 1366, 768 },
-		    { 1440, 900 },
-		    { 1600, 900 },
-		    { 1680, 1050 },
-		    { 1920, 1080 },
-		    { 1920, 1200 },
-		    { 2560, 1080 },
-		    { 2560, 1440 },
-		    { 2560, 1600 },
-		    { 3440, 1440 },
-		    { 3840, 2160 },
-		};
-
-		// the stock options menus' options a runner needs, in their order,
-		// grouped into the sub-sections the navigation lists under each page.
-		// the cvar names were read from the shipped engine.dll's strings
-		// (mat_setvideomode takes width, height, windowed and an optional
-		// no-border flag); one the game doesn't have is left out.
-		const option_t options[]{
-		    // video
-		    { page_t::video, option_kind_t::choice, special_t::resolution, "Display", "Resolution", "The game's size in pixels.", "", 0, 0, 0, false, 0, true, nullptr, 0 },
-		    { page_t::video, option_kind_t::choice, special_t::display, "Display", "Display mode", "Fullscreen, a window, or a window without a border.", "", 0, 0, 0, false, 0, true, display_choices, std::size( display_choices ) },
-		    // the client draws Render scale's upscale and, in a window, Brightness
-		    // and Intensity itself (platform/display_adjustments.h, #497).
-		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Render scale", "Draws the 3D view at this share of the resolution and stretches it to fill the screen: lower is faster and blurrier.",
-		      "mat_viewportscale", 0.25f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Brightness", "The display gamma: lower is brighter.", "mat_monitorgamma", 1.6f, 2.6f, 0.1f, false, 1, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Intensity", "Multiplies every colour on the screen: 1.0 leaves the picture as it is, higher is brighter.", "r_intensity", 0.2f, 2.0f, 0.1f, false, 1,
-		      false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Display", "FPS cap", "The highest frame rate the game draws at; the client keeps it across restarts.", "fps_max", 30.0f, 999.0f, 10.0f, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::toggle, special_t::none, "Display", "Vertical sync", "Waits for the display before each frame: no tearing, more input delay.", "mat_vsync", 0, 1, 1, false, 0, true, nullptr, 0 },
-		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anti-aliasing", "Smooths the edges of geometry.", "mat_antialias", 0, 0, 0, false, 0, true, antialias_choices, std::size( antialias_choices ) },
-		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anisotropic filtering", "Keeps textures sharp at steep angles.", "mat_forceaniso", 0, 0, 0, false, 0, true, aniso_choices, std::size( aniso_choices ) },
-		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Shader detail", "The quality of lighting and surface shaders.", "gpu_level", 0, 0, 0, false, 0, true, four_levels, std::size( four_levels ) },
-		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Effect detail", "Particles, decals and other effects.", "cpu_level", 0, 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
-		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Model and texture detail", "The resolution of textures and models.", "gpu_mem_level", 0, 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
-		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Motion blur", "Blurs the view while it turns fast.", "mat_motion_blur_enabled", 0, 1, 1, false, 0, true, nullptr, 0 },
-		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Portal visibility optimization", "Draws through portals only what their visibility sets say can be seen. Off by default; the client keeps it through every load.", "r_portal_use_pvs_optimization", 0, 1, 1, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Screenshots with saves", "Takes a screenshot with every save. Off by default, which makes saving faster; the client keeps it through every load.", "save_screenshot", 0, 1, 1, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Field of view", "Field of view", "How wide the view is, in degrees; the client keeps it through every load.", "cl_fov", 45.0f, 140.0f, 5.0f, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Field of view", "Portal gun field of view", "How wide the portal gun is drawn, in degrees; the client keeps it through every load.", "cl_viewmodelfov", 40.0f, 90.0f, 5.0f, false, 0, false, nullptr, 0 },
-		    // audio
-		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Master volume", "Every sound the game makes.", "volume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
-		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Music volume", "The soundtrack, on top of the master volume.", "snd_musicvolume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
-		    { page_t::audio, option_kind_t::toggle, special_t::none, "Volume", "Mute in the background", "No sound while the game window isn't focused.", "snd_mute_losefocus", 0, 1, 1, false, 0, false, nullptr, 0 },
-		    { page_t::audio, option_kind_t::number, special_t::none, "Voice", "Voice volume", "Your coop partner's voice chat.", "voice_scale", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
-		    // the client's menu sounds (#584): its own settings, which the
-		    // client serves under these names like the game's cvars
-		    // (settings/menu_sounds.h).
-		    { page_t::audio, option_kind_t::toggle, special_t::none, "Menus", "Menu sounds", "The client's menus play the game's own UI sounds when you point at, click and switch things.", "p2sr_menu_sounds", 0, 1, 1, false, 0, false, nullptr, 0 },
-		    { page_t::audio, option_kind_t::number, special_t::none, "Menus", "Menu sound volume", "How loud the menu sounds are, on top of the master volume.", "p2sr_menu_sounds_volume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
-		    // controls: the mouse, then every key a player binds.
-		    { page_t::controls, option_kind_t::number, special_t::none, "Mouse", "Mouse sensitivity", "How far the view turns for each count of the mouse.", "sensitivity", 0.01f, 20.0f, 0.05f, false, 2, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::toggle, special_t::invert, "Mouse", "Invert mouse", "Moving the mouse forward looks down.", "m_pitch", 0, 1, 1, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::toggle, special_t::none, "Mouse", "Raw input", "Reads the mouse directly, without the system's acceleration.", "m_rawinput", 0, 1, 1, false, 0, false, nullptr, 0 },
-		    // the keys: the game's actions and the client's.
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move forward", "", "+forward", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move back", "", "+back", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move left", "", "+moveleft", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move right", "", "+moveright", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Jump", "", "+jump", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Duck", "", "+duck", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire blue portal", "", "+attack", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire orange portal", "", "+attack2", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Use", "Pick up and use things.", "+use", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Zoom", "", "+zoom", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    // the client's own actions (#424): console commands bound like any
-		    // other, so the game's input runs them and its config keeps them.
-		    { page_t::controls, option_kind_t::key, special_t::none, "Run", "Restart", "Restart the challenge mode chamber the way the game's own Restart does. Out of challenge mode, reset the fullgame or chapter run and start the category again.", "p2sr_restart", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Run", "Switch robot", "Solo Co-op: hand the keyboard and mouse to the other robot, letting go of held keys first.",
-		      "p2sr_switch_robot", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Save bookmark", "Practice mode: save your position to the bookmark slot set in Settings.", "p2sr_practice save_bookmark", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Load bookmark", "Practice mode: go back to the bookmark slot set in Settings.", "p2sr_practice load_bookmark", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Save savestate", "Practice mode: save the game to the savestate slot set in Settings.", "p2sr_practice save_savestate", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Load savestate", "Practice mode: load the savestate slot set in Settings, on the map it was saved on.", "p2sr_practice load_savestate", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Noclip", "Practice mode: fly through walls, or stop.", "p2sr_practice noclip", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Timescale", "Practice mode: switch between normal speed and the practice timescale set in Settings.", "p2sr_practice timescale", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Restart segment", "Practice mode: go back to the start of the segment that loops.", "p2sr_practice restart_segment", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Loop between bookmarks", "Practice mode: loop the segment from bookmark 1 to bookmark 2 on this map, or stop the loop.", "p2sr_practice loop_bookmarks", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Loop between splits", "Practice mode: loop the segment between the two split zones set in Settings, or stop the loop.", "p2sr_practice loop_splits", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Set slot serial", "Practice mode: give the entity slot set in Settings the EHM serial set there, the next time its entity is removed (custom EHM).", "p2sr_practice slot_serial", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Hide UI", "While a demo plays: hide the playback bar, the HUD and notices, or show them again.", "p2sr_playback hide", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Hide playback bar", "While a demo plays: hide only the playback bar and keep the HUD, or show the bar again.", "p2sr_playback bar", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Triggers", "Trigger editor", "Practice mode: open the split trigger editor on this map.", "p2sr_trigger edit", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Triggers", "Drop a split zone", "Practice mode: drop a split zone where you stand, for the trigger editor.", "p2sr_trigger zone", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Ping", "", "+mouse_menu", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Gestures", "", "+mouse_menu_taunt", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Remote view", "Your partner's view.", "+remote_view", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Voice chat", "", "+voicerecord", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Chat", "", "say", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Team chat", "", "say_team", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Quick save", "", "save quick", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Quick load", "", "load quick", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Pause", "", "pause", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Screenshot", "", "jpeg", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Console", "Opens and closes the console: the client's own while its console is on.", "toggleconsole", 0, 0, 0, false, 0, false, nullptr, 0 },
-		};
-
-		constexpr std::size_t options_size = std::size( options );
-		static_assert( options_size <= GameOptionsModel::max_options, "raise max_options" );
-
-		// the values Reset and Restore defaults set (#873): the game's own, as
-		// its console reports them, or the client's where it keeps another
-		// (remembered_cvar.h). an
-		// option missing here has none: the detail levels and the display,
-		// which the game picks for the hardware. Invert mouse's default is
-		// not inverted, whatever the sensitivity of its m_pitch.
-		struct value_default_t {
-			const char* m_variable;
-			float       m_value;
-		};
-		constexpr value_default_t value_defaults[]{
-		    { "mat_viewportscale", 1.0f },
-		    { "mat_monitorgamma", 2.2f },
-		    { "r_intensity", 1.0f },
-		    { "fps_max", 300.0f },
-		    { "r_portal_use_pvs_optimization", 0.0f },
-		    { "save_screenshot", 0.0f },
-		    { "cl_fov", 90.0f },
-		    { "cl_viewmodelfov", 50.0f },
-		    { "volume", 1.0f },
-		    { "snd_musicvolume", 1.0f },
-		    { "snd_mute_losefocus", 1.0f },
-		    { "voice_scale", 1.0f },
-		    { "p2sr_menu_sounds", 1.0f },
-		    { "p2sr_menu_sounds_volume", settings::MenuSounds::default_volume },
-		    { "sensitivity", 3.0f },
-		    { "m_pitch", 0.022f },
-		    { "m_rawinput", 1.0f },
-		};
-
-		// the game's default keys for the Controls page's actions, from its
-		// cfg/config_default.cfg. an action missing here (the client's
-		// own, Team chat) is unbound by default and has no Reset: Clear
-		// does that.
-		struct default_bind_t {
-			const char* m_key;
-			const char* m_command;
-		};
-		constexpr default_bind_t default_binds[]{
-		    { "w", "+forward" },
-		    { "s", "+back" },
-		    { "a", "+moveleft" },
-		    { "d", "+moveright" },
-		    { "SPACE", "+jump" },
-		    { "CTRL", "+duck" },
-		    { "MOUSE1", "+attack" },
-		    { "MOUSE2", "+attack2" },
-		    { "e", "+use" },
-		    { "MOUSE3", "+zoom" },
-		    { "f", "+mouse_menu" },
-		    { "q", "+mouse_menu_taunt" },
-		    { "TAB", "+remote_view" },
-		    { "c", "+voicerecord" },
-		    { "t", "say" },
-		    { "F6", "save quick" },
-		    { "F7", "load quick" },
-		    { "PAUSE", "pause" },
-		    { "F5", "jpeg" },
-		    { "`", "toggleconsole" },
-		};
-
-		bool has_default_keys( const char* command ) noexcept {
-			for( const default_bind_t& bind : default_binds ) {
-				if( std::strcmp( bind.m_command, command ) == 0 )
-					return true;
-			}
-
-			return false;
-		}
-
-		// what a key does with command added: after the rest, but a held
-		// command ("+jump") goes last: the game runs a bind that starts with
-		// one again when the key goes up, so the rest of it would run twice.
-		std::string with_command( const std::string& previous, const char* command ) {
-			if( previous.empty( ) )
-				return command;
-			if( previous[ 0 ] == '+' && command[ 0 ] != '+' )
-				return std::string{ command } + "; " + previous;
-			return previous + "; " + command;
-		}
-
-		bool same( float left, float right ) noexcept {
-			return std::fabs( left - right ) < 0.0005f;
-		}
-
-		// the choice holding value; count when none does.
-		std::size_t choice_of( const option_t& option, float value ) noexcept {
-			for( std::size_t index = 0; index < option.m_choice_count; ++index ) {
-				if( same( option.m_choices[ index ].m_value, value ) )
-					return index;
-			}
-
-			return option.m_choice_count;
-		}
-
-		// the usual aspect ratios, and how far a size may be from one (1366 x
-		// 768 is 16:9, 3440 x 1440 and 2560 x 1080 are 21:9).
-		struct aspect_t {
-			const char* m_name;
-			double      m_ratio;
-		};
-		constexpr aspect_t aspects[]{ { "4:3", 4.0 / 3.0 }, { "5:4", 5.0 / 4.0 }, { "3:2", 3.0 / 2.0 }, { "16:10", 16.0 / 10.0 }, { "16:9", 16.0 / 9.0 }, { "21:9", 21.0 / 9.0 }, { "32:9", 32.0 / 9.0 } };
-		constexpr double   aspect_tolerance = 0.03;
-
-		std::int32_t greatest_divisor( std::int32_t left, std::int32_t right ) noexcept {
-			while( right != 0 ) {
-				const std::int32_t rest = left % right;
-				left                    = right;
-				right                   = rest;
-			}
-
-			return left;
-		}
-
-		void set_bind( bind_table_t& binds, std::int32_t code, const char* command ) noexcept {
-			auto& slot = binds.m_commands[ static_cast< std::size_t >( code ) ];
-			copy_text( slot.data( ), slot.size( ), command );
-		}
-
-		// the people's name of a key ("Space", "Mouse 1").
-		const char* key_label( std::int32_t code ) noexcept {
-			const char* name = settings::key_display_name( code );
-			return name ? name : "?";
-		}
-
-		bool valid( std::size_t option ) noexcept {
-			return option < options_size;
-		}
-
-		// a number option's value as its row shows it: "35%", "2.2", "90".
-		void number_text( char* buffer, std::size_t size, const option_t& option, float value ) {
-			if( option.m_percent )
-				std::snprintf( buffer, size, "%d%%", static_cast< int >( std::lround( value * 100.0f ) ) );
-			else
-				format_fixed( buffer, size, value, option.m_decimals );
-		}
-	}
-
-	std::int32_t next_focus( const option_row_t* rows, std::size_t count, std::int32_t page, std::int32_t section, std::int32_t focus, std::int32_t move ) noexcept {
-		// the shown rows' places: the first, the last, and the focused one's.
+	std::int32_t next_focus( const option_row_t* rows, std::size_t count, std::int32_t focus,
+	                         std::int32_t move ) noexcept {
+		// the rows' places: the first, the last, and the focused one's.
 		std::size_t first = count;
 		std::size_t last  = count;
 		std::size_t at    = count;
+
 		for( std::size_t index = 0; rows && index < count; ++index ) {
 			const option_row_t& row = rows[ index ];
-			if( row.m_heading || row.m_page != page || ( section >= 0 && row.m_section != section ) )
+			if( row.m_heading )
 				continue;
 
-			first = first == count ? index : first;
-			last  = index;
-			at    = row.m_id == focus ? index : at;
+			if( first == count )
+				first = index;
+			if( row.m_id == focus )
+				at = index;
+
+			last = index;
 		}
+
 		if( first == count )
 			return -1;
 
-		if( move == focus_first || move == focus_last )
-			return rows[ move == focus_first ? first : last ].m_id;
+		if( move == focus_first )
+			return rows[ first ].m_id;
+
+		if( move == focus_last )
+			return rows[ last ].m_id;
+
 		if( at == count )
 			return rows[ move > 0 ? first : last ].m_id;
 
-		// the next shown row that way; the focused one at an end.
+		// the next row that way; the focused one at an end.
 		const std::size_t end  = move > 0 ? last : first;
 		std::size_t       next = at;
+
 		while( next != end ) {
-			next                    = move > 0 ? next + 1 : next - 1;
-			const option_row_t& row = rows[ next ];
-			if( !row.m_heading && row.m_page == page && ( section < 0 || row.m_section == section ) )
-				return row.m_id;
+			next = move > 0 ? next + 1 : next - 1;
+			if( !rows[ next ].m_heading )
+				return rows[ next ].m_id;
 		}
 
 		return focus;
 	}
 
-	const char* aspect_name( std::int32_t width, std::int32_t height ) noexcept {
-		if( width <= 0 || height <= 0 )
-			return nullptr;
-
-		const double ratio = static_cast< double >( width ) / height;
-		for( const aspect_t& aspect : aspects ) {
-			if( std::fabs( ratio / aspect.m_ratio - 1.0 ) <= aspect_tolerance )
-				return aspect.m_name;
-		}
-
-		return nullptr;
-	}
-
-	void resolution_label( char* buffer, std::size_t size, std::int32_t width, std::int32_t height ) noexcept {
-		if( !buffer || size == 0 )
-			return;
-
-		// U+00D7, the multiplication sign, in UTF-8. a ratio that isn't a
-		// usual one says something when its terms are small ("5:3");
-		// 683:384 doesn't.
-		const char*        aspect  = aspect_name( width, height );
-		const std::int32_t divisor = width > 0 && height > 0 ? greatest_divisor( width, height ) : 1;
-		if( aspect )
-			std::snprintf( buffer, size, "%d \xC3\x97 %d (%s)", width, height, aspect );
-		else if( width / divisor <= 32 && height / divisor <= 32 )
-			std::snprintf( buffer, size, "%d \xC3\x97 %d (%d:%d)", width, height, width / divisor, height / divisor );
-		else
-			std::snprintf( buffer, size, "%d \xC3\x97 %d", width, height );
-	}
-
-	GameOptionsModel::GameOptionsModel( const sources_t& sources )
-	    : m_sources( sources ) {
+	GameOptionsModel::GameOptionsModel( const sources_t& sources ) : m_sources( sources ) {
 	}
 
 	std::size_t GameOptionsModel::option_count( ) noexcept {
 		return options_size;
 	}
 
-	std::size_t GameOptionsModel::option_at( std::size_t position ) const noexcept {
-		if( position < options_size )
-			return position;
-
-		return position - options_size < m_setting_bind_count ? setting_bind_base + ( position - options_size ) : no_option;
-	}
-
-	bool GameOptionsModel::key_option( std::size_t option ) const noexcept {
-		return key_command( option ) != nullptr;
-	}
-
-	const char* GameOptionsModel::key_command( std::size_t option ) const noexcept {
-		if( valid( option ) )
-			return options[ option ].m_kind == option_kind_t::key ? options[ option ].m_variable : nullptr;
-
-		return option >= setting_bind_base && option - setting_bind_base < m_setting_bind_count ? m_setting_binds[ option - setting_bind_base ].m_command : nullptr;
-	}
-
-	const char* GameOptionsModel::key_label_of( std::size_t option ) const noexcept {
-		if( valid( option ) )
-			return options[ option ].m_label;
-
-		return option >= setting_bind_base && option - setting_bind_base < m_setting_bind_count ? m_setting_binds[ option - setting_bind_base ].m_label : "";
-	}
-
-	std::size_t GameOptionsModel::add_setting_bind( const char* command ) {
-		settings::bind_kind_t kind{ };
-		std::string           setting;
-		if( !settings::parse_setting_bind( command, kind, setting ) )
-			return no_option;
-
-		// the row as the game's binds would list it, then kept.
-		const std::string text = settings::setting_bind( kind, setting.c_str( ) );
-		std::size_t       found{ };
-		while( found < m_setting_bind_count && text != m_setting_binds[ found ].m_command )
-			++found;
-		if( found == m_setting_bind_count ) {
-			if( m_setting_bind_count >= max_setting_binds )
-				return no_option;
-
-			m_setting_binds[ m_setting_bind_count++ ] = { };
-			copy_text( m_setting_binds[ found ].m_command, text );
-		}
-		m_setting_binds[ found ].m_kept = true;
-		read_setting_binds( );
-		build( );
-
-		return find( text.c_str( ) );
-	}
+	// -- a value as text and as numbers --
 
 	bool GameOptionsModel::value_row( std::size_t index, settings::value_row_t& row ) const {
 		if( !valid( index ) || options[ index ].m_kind != option_kind_t::number || !m_values[ index ].m_present )
@@ -427,113 +72,93 @@ namespace p2sr::game_options {
 
 		const option_t& option = options[ index ];
 		const double    scale  = option.m_percent ? 100.0 : 1.0;
-		row                    = { option.m_variable, option.m_label, option.m_minimum * scale, option.m_maximum * scale, m_values[ index ].m_value * scale, option.m_percent || option.m_decimals == 0 };
+
+		row           = { };
+		row.m_name    = option.m_variable;
+		row.m_label   = option.m_label;
+		row.m_minimum = option.m_minimum * scale;
+		row.m_maximum = option.m_maximum * scale;
+		row.m_value   = m_values[ index ].m_value * scale;
+		row.m_whole   = option.m_percent || option.m_decimals == 0;
+		row.m_percent = option.m_percent;
+
+		return true;
+	}
+
+	bool GameOptionsModel::current_text( std::size_t index, std::string& text ) {
+		read( );
+		return row_text( index, text );
+	}
+
+	bool GameOptionsModel::row_text( std::size_t index, std::string& text ) const {
+		if( !valid( index ) || !m_values[ index ].m_present )
+			return false;
+
+		const option_t& option = options[ index ];
+		const float     value  = m_values[ index ].m_value;
+
+		switch( option.m_kind ) {
+		case option_kind_t::number:
+			// a percent as its row shows it, without the float's last digits.
+			text = format_decimal( option.m_percent ? std::round( value * 10000.0f ) / 100.0f : value );
+			return true;
+
+		case option_kind_t::toggle:
+			text = switched_on( option, value ) ? "1" : "0";
+			return true;
+
+		case option_kind_t::choice:
+			if( option.m_special != special_t::none )
+				return false;
+
+			text = format_decimal( value );
+			return true;
+
+		case option_kind_t::key:
+		case option_kind_t::bound:
+			break;
+		}
+
+		return false;
+	}
+
+	bool GameOptionsModel::in_video_config( std::size_t index ) noexcept {
+		return index < std::size( options ) && options[ index ].m_video_config;
+	}
+
+	bool GameOptionsModel::sent_text( std::size_t index, std::string& text ) const {
+		if( !valid( index ) || !m_values[ index ].m_present )
+			return false;
+
+		text = format_decimal( m_values[ index ].m_value );
 		return true;
 	}
 
 	bool GameOptionsModel::press_value( settings::bind_kind_t kind, const settings::value_pair_t& pair, bool pressed ) {
 		// the value now: the page may never have been open.
 		read( );
+
 		settings::value_row_t row{ };
-		double                value{ };
 		const std::size_t     index = find( pair.m_name.c_str( ) );
 		if( !value_row( index, row ) )
 			return false;
 
-		return !settings::press_value( kind, pair, row.m_value, pressed, value ) || set_value( index, settings::value_text( value ).c_str( ) );
+		// a press that changes nothing is done.
+		double value{ };
+		if( !settings::press_value( kind, pair, row.m_value, pressed, value ) )
+			return true;
+
+		return set_value( index, settings::value_text( value ).c_str( ) );
 	}
 
-	void GameOptionsModel::relist( ) {
-		// the setting binds' ids follow their order, which can change here.
-		const auto list_again = [ this ]( std::size_t& option, const std::string& command ) {
-			if( option == no_option || option < setting_bind_base )
-				return;
-			const std::size_t found = find( command.c_str( ) );
-			option                  = found < setting_bind_base ? no_option : found;
-		};
-		const auto command_of = [ this ]( std::size_t option ) {
-			const char* command = key_command( option );
-			return std::string{ command ? command : "" };
-		};
-		const std::string capturing = command_of( m_capturing );
-		const std::string last      = command_of( m_last_option );
-		read_setting_binds( );
-		list_again( m_capturing, capturing );
-		list_again( m_last_option, last );
-		build( );
-	}
-
-	void GameOptionsModel::drop_kept( const char* command ) noexcept {
-		for( std::size_t index = 0; index < m_setting_bind_count; ++index ) {
-			if( std::strcmp( m_setting_binds[ index ].m_command, command ) == 0 )
-				m_setting_binds[ index ].m_kept = false;
-		}
-	}
-
-	void GameOptionsModel::read_setting_binds( ) {
-		// the kept rows, then every setting bind on a key, once each.
-		std::size_t count{ };
-		for( std::size_t index = 0; index < m_setting_bind_count; ++index ) {
-			if( m_setting_binds[ index ].m_kept )
-				m_setting_binds[ count++ ] = m_setting_binds[ index ];
-		}
-		m_setting_bind_count = count;
-		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			for( const std::string& part : settings::bind_parts( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) ) ) {
-				settings::bind_kind_t kind{ };
-				std::string           setting;
-				if( m_setting_bind_count >= max_setting_binds || !settings::parse_setting_bind( part.c_str( ), kind, setting ) )
-					continue;
-
-				const std::string text = settings::setting_bind( kind, setting.c_str( ) );
-				bool              known{ };
-				for( std::size_t index = 0; index < m_setting_bind_count && !known; ++index )
-					known = text == m_setting_binds[ index ].m_command;
-				if( known )
-					continue;
-
-				m_setting_binds[ m_setting_bind_count ] = { };
-				copy_text( m_setting_binds[ m_setting_bind_count++ ].m_command, text );
-			}
-		}
-
-		// each row named after its Settings row and what the key does.
-		for( std::size_t index = 0; index < m_setting_bind_count; ++index ) {
-			setting_bind_row_t&   row = m_setting_binds[ index ];
-			settings::bind_kind_t kind{ };
-			std::string           setting;
-			settings::parse_setting_bind( row.m_command, kind, setting );
-			settings::value_pair_t pair;
-			const bool             values = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair );
-			if( values )
-				setting = pair.m_name;
-			const std::size_t option      = find( setting.c_str( ) );
-			const char*       label       = nullptr;
-			const char*       description = nullptr;
-			if( valid( option ) ) {
-				label       = options[ option ].m_label;
-				description = options[ option ].m_description;
-			} else if( !m_sources.m_setting_text || !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label ) {
-				label       = setting.c_str( );
-				description = "";
-			}
-			std::string kind_label = values ? settings::values_label( kind, pair ) : settings::bind_kind_label( kind );
-			kind_label[ 0 ]        = lowercase( kind_label[ 0 ] );
-			std::snprintf( row.m_label, sizeof( row.m_label ), "%s: %s", label, kind_label.c_str( ) );
-			copy_text( row.m_description, description ? description : "" );
-		}
-
-		// by name, so the list doesn't move with the keys.
-		std::sort( m_setting_binds.begin( ), m_setting_binds.begin( ) + static_cast< std::ptrdiff_t >( m_setting_bind_count ), []( const setting_bind_row_t& left, const setting_bind_row_t& right ) {
-			return std::strcmp( left.m_label, right.m_label ) < 0;
-		} );
-	}
+	// -- reading the options --
 
 	void GameOptionsModel::read( ) {
 		for( std::size_t index = 0; index < options_size; ++index ) {
 			const option_t& option = options[ index ];
 			value_t&        value  = m_values[ index ];
 			value                  = { };
+
 			if( option.m_kind == option_kind_t::key )
 				value.m_present = true;
 			else if( option.m_special == special_t::resolution || option.m_special == special_t::display )
@@ -543,280 +168,45 @@ namespace p2sr::game_options {
 		}
 	}
 
-	void GameOptionsModel::read_binds( ) {
-		m_binds = { };
-		if( !m_sources.m_binding )
-			return;
-
-		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code )
-			set_bind( m_binds, code, m_sources.m_binding( m_sources.m_context, code ) );
-		read_setting_binds( );
-	}
-
-	void GameOptionsModel::set_display_sizes( const os::display_size_t* sizes, std::size_t count ) noexcept {
-		m_display_size_count = 0;
-		for( std::size_t index = 0; sizes && index < count && m_display_size_count < m_display_sizes.size( ); ++index )
-			m_display_sizes[ m_display_size_count++ ] = sizes[ index ];
-	}
-
 	void GameOptionsModel::refresh( ) {
-		video_mode_t mode{ 0, 0, display_mode_t::unknown };
-		m_video_known = m_sources.m_video_mode && m_sources.m_video_mode( m_sources.m_context, mode ) && mode.m_width > 0 && mode.m_height > 0;
-		m_video       = mode;
-		if( mode.m_display != display_mode_t::unknown )
-			m_display = mode.m_display;
-
-		// the display's sizes, or the common ones, and the current size.
-		const bool                display = m_display_size_count > 0;
-		const os::display_size_t* sizes   = display ? m_display_sizes.data( ) : fallback_resolutions;
-		const std::size_t         count   = display ? m_display_size_count : std::size( fallback_resolutions );
-		m_resolution_count                = 0;
-		for( std::size_t index = 0; index < count; ++index )
-			os::add_display_size( m_resolutions.data( ), m_resolutions.size( ), m_resolution_count, sizes[ index ].m_width, sizes[ index ].m_height );
-		if( m_video_known )
-			os::add_display_size( m_resolutions.data( ), m_resolutions.size( ), m_resolution_count, m_video.m_width, m_video.m_height );
+		read_video( );
 		read( );
 		read_binds( );
 		build( );
 	}
 
-	std::int32_t GameOptionsModel::find_section( page_t page, const char* label ) const noexcept {
-		for( std::size_t index = 0; label && index < m_section_count; ++index ) {
-			if( m_sections[ index ].m_page == static_cast< std::int32_t >( page ) && std::strcmp( m_sections[ index ].m_label, label ) == 0 )
-				return m_sections[ index ].m_index;
-		}
-
-		return -1;
-	}
-
-	void GameOptionsModel::build( ) {
-		m_count         = 0;
-		m_section_count = 0;
-		const option_t* section_start{ };  // the first shown option of the section being listed
-		std::int32_t    page_sections[ page_count ]{ };
-		for( std::size_t index = 0; index < options_size && m_count < max_rows; ++index ) {
-			const option_t& option = options[ index ];
-			const value_t&  value  = m_values[ index ];
-			if( !value.m_present )
-				continue;
-
-			// a sub-section starts with its first shown option.
-			const auto page        = static_cast< std::size_t >( option.m_page );
-			const bool new_section = !section_start || section_start->m_page != option.m_page || std::strcmp( section_start->m_section, option.m_section ) != 0;
-			if( new_section ) {
-				section_start = &option;
-				if( m_section_count < max_sections ) {
-					option_section_t& section = m_sections[ m_section_count++ ];
-					section                   = { };
-					section.m_index           = page_sections[ page ]++;
-					section.m_page            = static_cast< std::int32_t >( option.m_page );
-					copy_text( section.m_label, option.m_section );
-				}
-			}
-
-			// a heading goes before the first listed option of its sub-section.
-			const std::int32_t section = page_sections[ page ] - 1;
-			if( new_section && m_count < max_rows - 1 ) {
-				option_row_t& heading = m_rows[ m_count++ ];
-				heading               = { };
-				heading.m_id          = -1;
-				heading.m_page        = static_cast< std::int32_t >( option.m_page );
-				heading.m_section     = section;
-				heading.m_heading     = true;
-				copy_text( heading.m_label, option.m_section );
-			}
-
-			option_row_t& row = m_rows[ m_count++ ];
-			row               = { };
-			row.m_id          = static_cast< std::int32_t >( index );
-			row.m_page        = static_cast< std::int32_t >( option.m_page );
-			row.m_section     = section;
-			row.m_kind        = static_cast< std::int32_t >( option.m_kind );
-			row.m_number      = value.m_value;
-			row.m_minimum     = option.m_minimum;
-			row.m_maximum     = option.m_maximum;
-			copy_text( row.m_label, option.m_label );
-			copy_text( row.m_description, option.m_description );
-			float default_number{ };
-			row.m_resettable = option.m_kind != option_kind_t::key && default_value( index, default_number );
-			row.m_at_default = !row.m_resettable || at_default( index );
-
-			switch( option.m_kind ) {
-			case option_kind_t::toggle:
-				row.m_on = option.m_special == special_t::invert ? value.m_value < 0.0f : !same( value.m_value, 0.0f );
-				break;
-
-			case option_kind_t::number: {
-				// the value, and its range as on Settings' rows.
-				char minimum[ 16 ];
-				char maximum[ 16 ];
-				number_text( row.m_value, sizeof( row.m_value ), option, value.m_value );
-				number_text( minimum, sizeof( minimum ), option, option.m_minimum );
-				number_text( maximum, sizeof( maximum ), option, option.m_maximum );
-				std::snprintf( row.m_range, sizeof( row.m_range ), "%s to %s", minimum, maximum );
-				break;
-			}
-
-			case option_kind_t::choice:
-				if( option.m_special == special_t::resolution ) {
-					resolution_label( row.m_value, sizeof( row.m_value ), m_video.m_width, m_video.m_height );
-					if( m_display == display_mode_t::unknown ) {
-						row.m_disabled = true;
-						copy_text( row.m_note, "Pick a display mode first: the game doesn't say which one it runs in." );
-					}
-				} else if( option.m_special == special_t::display ) {
-					if( m_display == display_mode_t::unknown ) {
-						copy_text( row.m_value, "Unknown" );
-						copy_text( row.m_note, "Pick one to apply it." );
-					} else {
-						copy_text( row.m_value, display_choices[ static_cast< std::size_t >( m_display ) ].m_label );
-					}
-				} else {
-					const std::size_t choice = choice_of( option, value.m_value );
-					if( choice < option.m_choice_count ) {
-						copy_text( row.m_value, option.m_choices[ choice ].m_label );
-					} else {
-						const std::string number = format_decimal( value.m_value );
-						std::snprintf( row.m_value, sizeof( row.m_value ), "Custom (%s)", number.c_str( ) );
-					}
-				}
-				break;
-
-			case option_kind_t::key:
-				build_key_row( row, index );
-				break;
-			}
-		}
-
-		// the Settings rows' binds (#609), a sub-section of their own after
-		// the page's other keys, listed in the navigation even while there
-		// are none: its heading then says how to add one.
-		const auto controls = static_cast< std::size_t >( page_t::controls );
-		const auto section  = page_sections[ controls ]++;
-		const auto page     = static_cast< std::int32_t >( page_t::controls );
-		if( m_section_count < max_sections ) {
-			option_section_t& entry = m_sections[ m_section_count++ ];
-			entry                   = { };
-			entry.m_index           = section;
-			entry.m_page            = page;
-			copy_text( entry.m_label, setting_binds_section );
-		}
-		if( m_count < max_rows ) {
-			option_row_t& title = m_rows[ m_count++ ];
-			title               = { };
-			title.m_id          = -1;
-			title.m_page        = page;
-			title.m_section     = section;
-			title.m_heading     = true;
-			copy_text( title.m_label, setting_binds_section );
-			if( m_setting_bind_count == 0 )
-				copy_text( title.m_note, no_setting_binds );
-		}
-		for( std::size_t index = 0; index < m_setting_bind_count && m_count < max_rows; ++index ) {
-			const std::size_t option = setting_bind_base + index;
-
-			option_row_t& row = m_rows[ m_count++ ];
-			row               = { };
-			row.m_id          = static_cast< std::int32_t >( option );
-			row.m_page        = page;
-			row.m_section     = section;
-			row.m_kind        = static_cast< std::int32_t >( option_kind_t::key );
-			copy_text( row.m_label, m_setting_binds[ index ].m_label );
-			copy_text( row.m_description, m_setting_binds[ index ].m_description );
-			build_key_row( row, option );
-		}
-	}
-
-	void GameOptionsModel::build_key_row( option_row_t& row, std::size_t option ) {
-		const char* command = key_command( option );
-		row.m_capturing     = m_capturing == option;
-		std::string keys;
-		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-			if( !settings::bind_has( current, command ) )
-				continue;
-
-			if( !keys.empty( ) )
-				keys += ", ";
-			keys += key_label( code );
-			if( row.m_key_count < static_cast< std::int32_t >( row_keys ) ) {
-				row.m_key_codes[ row.m_key_count ] = code;
-				copy_text( row.m_key_names[ row.m_key_count ], key_label( code ) );
-			}
-			++row.m_key_count;
-		}
-		// whatever else its keys do: the game runs all of it.
-		for( const other_command_t& other : others_of( option ) ) {
-			if( row.m_other_count < static_cast< std::int32_t >( row_others ) )
-				std::snprintf( row.m_others[ row.m_other_count ], sizeof( row.m_others[ 0 ] ), "%s also does %s", key_label( other.m_code ), label_of_command( other.m_command ).c_str( ) );
-			++row.m_other_count;
-		}
-		row.m_resettable = valid( option ) && has_default_keys( command );
-		row.m_at_default = !row.m_resettable || at_default( option );
-		copy_text( row.m_value, row.m_capturing ? "Press a key" : keys.empty( ) ? "Not bound"
-		                                                                        : keys.c_str( ) );
-		if( m_last_option == option && m_last_note[ 0 ] ) {
-			row.m_conflict = true;
-			copy_text( row.m_note, m_last_note.data( ) );
-		}
-	}
-
-	std::vector< GameOptionsModel::other_command_t > GameOptionsModel::others_of( std::size_t option ) const {
-		std::vector< other_command_t > others;
-		const char*                    command = key_command( option );
-		for( std::int32_t code = 1; command && code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-			if( !settings::bind_has( current, command ) )
-				continue;
-
-			for( const std::string& part : settings::bind_parts( current ) ) {
-				if( part != command )
-					others.push_back( { code, part } );
-			}
-		}
-
-		return others;
-	}
-
-	// a command the page has a row for by the row's name, any other as it is.
-	std::string GameOptionsModel::label_of_command( const std::string& command ) const {
-		for( std::size_t position = 0; option_at( position ) != no_option; ++position ) {
-			const std::size_t option = option_at( position );
-			if( key_option( option ) && command == key_command( option ) )
-				return key_label_of( option );
-		}
-
-		return command;
-	}
-
-	bool GameOptionsModel::remove_other( std::size_t option, std::size_t index ) {
-		const std::vector< other_command_t > others = others_of( option );
-		if( index >= others.size( ) )
-			return false;
-
-		const other_command_t& other   = others[ index ];
-		const char*            current = m_binds.m_commands[ static_cast< std::size_t >( other.m_code ) ].data( );
-		const bool             done    = bind( other.m_code, settings::bind_without( current, other.m_command.c_str( ) ).c_str( ) );
-		relist( );
-		return done;
-	}
+	// -- finding an option --
 
 	const char* GameOptionsModel::name_of( std::size_t option ) const noexcept {
+		if( const bound_key_t* key = bound_key( option ) )
+			return settings::engine_key_name( key->m_code );
+
 		return valid( option ) ? options[ option ].m_variable : key_command( option );
 	}
 
 	std::size_t GameOptionsModel::find( const char* name ) const noexcept {
-		for( std::size_t index = 0; name && index < options_size; ++index ) {
-			if( options[ index ].m_variable[ 0 ] && std::strcmp( options[ index ].m_variable, name ) == 0 )
+		if( !name )
+			return options_size;
+
+		for( std::size_t index = 0; index < options_size; ++index ) {
+			const char* variable = options[ index ].m_variable;
+			if( variable[ 0 ] && std::strcmp( variable, name ) == 0 )
 				return index;
 		}
-		for( std::size_t index = 0; name && index < m_setting_bind_count; ++index ) {
-			if( std::strcmp( m_setting_binds[ index ].m_command, name ) == 0 )
-				return setting_bind_base + index;
+
+		const std::size_t bind = setting_bind_at( name );
+		if( bind < m_setting_bind_count )
+			return setting_bind_base + bind;
+
+		for( std::size_t index = 0; index < m_custom_action_count; ++index ) {
+			if( std::strcmp( m_custom_actions[ index ].m_command, name ) == 0 )
+				return custom_action_base + index;
 		}
 
 		return options_size;
 	}
+
+	// -- setting an option --
 
 	bool GameOptionsModel::run( const char* command ) {
 		return m_sources.m_command && m_sources.m_command( m_sources.m_context, command );
@@ -838,24 +228,7 @@ namespace p2sr::game_options {
 		m_values[ index ].m_value = value;
 		if( m_sources.m_changed )
 			m_sources.m_changed( m_sources.m_context, option.m_variable, value );
-		build( );
-		return true;
-	}
 
-	bool GameOptionsModel::set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display ) {
-		if( !m_video_known || display == display_mode_t::unknown || width <= 0 || height <= 0 )
-			return false;
-
-		char command[ 96 ];
-		std::snprintf( command, sizeof( command ), "mat_setvideomode %d %d %d %d", width, height, display == display_mode_t::fullscreen ? 0 : 1, display == display_mode_t::borderless ? 1 : 0 );
-		if( !run( command ) )
-			return false;
-
-		run( "mat_savechanges" );
-		m_video.m_width  = width;
-		m_video.m_height = height;
-		m_display        = display;
-		build( );
 		return true;
 	}
 
@@ -875,26 +248,37 @@ namespace p2sr::game_options {
 			return false;
 
 		const option_t& option = options[ index ];
-		const float     value  = m_values[ index ].m_value;
-		if( option.m_kind == option_kind_t::number ) {
-			const double finest = option.m_percent ? 0.01 : std::pow( 10.0, -option.m_decimals );
-			const float  next   = std::clamp( static_cast< float >( stepped( value, steps, 0.0, option.m_step, finest ) ), option.m_minimum, option.m_maximum );
-			// a step that rounds to the same float stays.
-			return !same( next, value ) && apply( index, next );
-		}
-		if( option.m_kind != option_kind_t::choice )
+		if( option.m_kind == option_kind_t::choice )
+			return choose_next( index, steps > 0.0 );
+
+		if( option.m_kind != option_kind_t::number )
 			return false;
 
-		// the previous or next entry, wrapping; from a value off the list
-		// the first or the last.
+		// stepped as the row shows it: a percent in whole percents.
+		const float  value   = m_values[ index ].m_value;
+		const double scale   = option.m_percent ? 100.0 : 1.0;
+		const double finest  = option.m_percent ? 1.0 : std::pow( 10.0, -option.m_decimals );
+		const double stepped = step_number( value * scale, steps, settings::row_steps( option.m_variable ),
+		                                    option.m_minimum * scale, option.m_maximum * scale, finest );
+		const auto   next    = static_cast< float >( stepped / scale );
+
+		// a step that rounds to the same float stays.
+		return !same( next, value ) && apply( index, next );
+	}
+
+	// -- a choice's list --
+
+	// the previous or next entry, wrapping; from a value off the list the first or the last.
+	bool GameOptionsModel::choose_next( std::size_t index, bool forward ) {
 		const std::size_t count = choice_count( index );
 		if( count == 0 )
 			return false;
 
 		const std::size_t current = current_choice( index );
-		const std::size_t next    = current >= count ? ( steps > 0.0 ? 0 : count - 1 ) : steps > 0.0 ? ( current + 1 ) % count
-		                                                                                             : ( current + count - 1 ) % count;
-		return choose( index, next );
+		if( current >= count )
+			return choose( index, forward ? 0 : count - 1 );
+
+		return choose( index, ( current + ( forward ? 1 : count - 1 ) ) % count );
 	}
 
 	std::size_t GameOptionsModel::choice_count( std::size_t index ) const noexcept {
@@ -904,23 +288,28 @@ namespace p2sr::game_options {
 		switch( options[ index ].m_special ) {
 		case special_t::resolution:
 			return m_display == display_mode_t::unknown ? 0 : m_resolution_count;
+
 		case special_t::display:
 			return std::size( display_choices );
+
 		default:
 			return options[ index ].m_choice_count;
 		}
 	}
 
-	bool GameOptionsModel::choice_label( std::size_t index, std::size_t choice, char* buffer, std::size_t size ) const noexcept {
+	bool GameOptionsModel::choice_label( std::size_t index, std::size_t choice, char* buffer,
+	                                     std::size_t size ) const noexcept {
 		if( !buffer || size == 0 || choice >= choice_count( index ) )
 			return false;
 
-		if( options[ index ].m_special == special_t::resolution )
+		const option_t& option = options[ index ];
+		if( option.m_special == special_t::resolution )
 			resolution_label( buffer, size, m_resolutions[ choice ].m_width, m_resolutions[ choice ].m_height );
-		else if( options[ index ].m_special == special_t::display )
+		else if( option.m_special == special_t::display )
 			copy_text( buffer, size, display_choices[ choice ].m_label );
 		else
-			copy_text( buffer, size, options[ index ].m_choices[ choice ].m_label );
+			copy_text( buffer, size, option.m_choices[ choice ].m_label );
+
 		return true;
 	}
 
@@ -932,12 +321,16 @@ namespace p2sr::game_options {
 		switch( options[ index ].m_special ) {
 		case special_t::resolution:
 			for( std::size_t choice = 0; choice < count; ++choice ) {
-				if( m_resolutions[ choice ].m_width == m_video.m_width && m_resolutions[ choice ].m_height == m_video.m_height )
+				const os::display_size_t& size = m_resolutions[ choice ];
+				if( size.m_width == m_video.m_width && size.m_height == m_video.m_height )
 					return choice;
 			}
+
 			return count;
+
 		case special_t::display:
 			return m_display == display_mode_t::unknown ? count : static_cast< std::size_t >( m_display );
+
 		default:
 			return choice_of( options[ index ], m_values[ index ].m_value );
 		}
@@ -947,253 +340,88 @@ namespace p2sr::game_options {
 		if( choice >= choice_count( index ) )
 			return false;
 
-		// a new video mode is on trial (#873), from the mode before its first
-		// change; going back to that one by hand ends the trial.
-		const video_mode_t before{ m_video.m_width, m_video.m_height, m_display };
-		video_mode_t       after = before;
+		video_mode_t mode{ m_video.m_width, m_video.m_height, m_display };
 		switch( options[ index ].m_special ) {
 		case special_t::resolution:
-			after.m_width  = m_resolutions[ choice ].m_width;
-			after.m_height = m_resolutions[ choice ].m_height;
-			break;
+			mode.m_width  = m_resolutions[ choice ].m_width;
+			mode.m_height = m_resolutions[ choice ].m_height;
+			return try_video_mode( mode );
+
 		case special_t::display:
-			after.m_display = static_cast< display_mode_t >( choice );
-			break;
+			mode.m_display = static_cast< display_mode_t >( choice );
+			return try_video_mode( mode );
+
 		default:
 			return apply( index, options[ index ].m_choices[ choice ].m_value );
 		}
-
-		if( !set_video_mode( after.m_width, after.m_height, after.m_display ) )
-			return false;
-
-		// a mode the engine couldn't name can't come back: no trial from it.
-		if( !m_trial )
-			m_trial_from = before;
-		m_trial = m_trial_from.m_display != display_mode_t::unknown &&
-		          ( after.m_width != m_trial_from.m_width || after.m_height != m_trial_from.m_height || after.m_display != m_trial_from.m_display );
-		m_trial_serial += m_trial ? 1 : 0;
-		return true;
 	}
 
-	bool GameOptionsModel::keep_video( ) noexcept {
-		const bool trial = m_trial;
-		m_trial          = false;
-		return trial;
-	}
-
-	bool GameOptionsModel::revert_video( ) {
-		if( !m_trial )
-			return false;
-
-		m_trial = false;
-		return set_video_mode( m_trial_from.m_width, m_trial_from.m_height, m_trial_from.m_display );
-	}
+	// -- a typed value --
 
 	bool GameOptionsModel::set_value( std::size_t index, const char* text ) {
 		if( !valid( index ) || !m_values[ index ].m_present || !text )
 			return false;
 
-		const option_t& option = options[ index ];
-		double          parsed{ };
 		// a percent row may keep the '%' it shows.
+		double parsed{ };
 		if( !parse_decimal( trim( text, " \t%" ), parsed ) )
 			return false;
 
-		float value = static_cast< float >( parsed );
+		const option_t& option = options[ index ];
+		float           value  = static_cast< float >( parsed );
 		switch( option.m_kind ) {
 		case option_kind_t::number:
-			// a percent row is typed as a percent; a value past an end is
-			// moved to it, as the client's own settings do.
+			// a percent row is typed as a percent; a value past an end is moved to it, as the client's own
+			// settings do.
 			if( option.m_percent )
 				value /= 100.0f;
+
 			return apply( index, std::clamp( value, option.m_minimum, option.m_maximum ) );
 
 		case option_kind_t::toggle:
-			if( option.m_special == special_t::invert )
-				return ( value != 0.0f ) == ( m_values[ index ].m_value < 0.0f ) || apply( index, -m_values[ index ].m_value );
-			if( value != 0.0f && value != 1.0f )
-				return false;
-			return apply( index, value );
+			return set_toggle( index, value );
 
 		case option_kind_t::choice:
 			if( option.m_special != special_t::none || choice_of( option, value ) == option.m_choice_count )
 				return false;
+
 			return apply( index, value );
 
 		case option_kind_t::key:
+		case option_kind_t::bound:
 			break;
 		}
 
 		return false;
 	}
 
-	bool GameOptionsModel::bind( std::int32_t code, const char* command ) {
-		const char* name = settings::engine_key_name( code );
-		if( !name || !command || std::strchr( command, '"' ) )
-			return false;
-
-		// a longer line would lose its end.
-		char line[ max_bind_length ];
-		if( std::strlen( command ) + std::strlen( name ) + 16 > sizeof( line ) )
-			return false;
-		if( command[ 0 ] )
-			std::snprintf( line, sizeof( line ), "bind \"%s\" \"%s\"", name, command );
-		else
-			std::snprintf( line, sizeof( line ), "unbind \"%s\"", name );
-		if( !run( line ) )
-			return false;
-
-		set_bind( m_binds, code, command );
-		return true;
-	}
-
-	bool GameOptionsModel::begin_capture( std::size_t index ) {
-		if( !key_option( index ) )
-			return false;
-
-		m_capturing = index;
-		build( );
-		return true;
-	}
-
-	void GameOptionsModel::cancel_capture( ) {
-		if( m_capturing == no_option )
-			return;
-
-		m_capturing = no_option;
-		build( );
-	}
-
-	bool GameOptionsModel::capture_key( std::int32_t code ) {
-		if( !capturing( ) )
-			return false;
-
-		if( code == settings::key_escape ) {
-			cancel_capture( );
-			return false;
-		}
-		// keys the engine can't bind keep the capture waiting.
-		if( code <= settings::key_none || code >= static_cast< std::int32_t >( bind_code_count ) || !settings::engine_key_name( code ) )
-			return false;
-
-		return add_key( code );
-	}
-
-	bool GameOptionsModel::add_key( std::int32_t code ) {
-		const std::size_t index   = m_capturing;
-		const char*       command = key_command( index );
-		m_capturing               = no_option;
-		m_last_note[ 0 ]          = '\0';
-		m_last_option             = index;
-
-		// a key the action has already: nothing to send.
-		const std::string previous = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-		if( settings::bind_has( previous.c_str( ), command ) ) {
-			build( );
-			return true;
+	bool GameOptionsModel::set_toggle( std::size_t index, float value ) {
+		// inverted or not, at the same sensitivity.
+		if( options[ index ].m_special == special_t::invert ) {
+			const float pitch = m_values[ index ].m_value;
+			return ( value != 0.0f ) == ( pitch < 0.0f ) || apply( index, -pitch );
 		}
 
-		// added to what the key does already.
-		const bool done = also_bind( code, command );
-		if( !done )
-			std::snprintf( m_last_note.data( ), m_last_note.size( ), "%s can't do any more", key_label( code ) );
-		if( done )
-			drop_kept( command );
-		relist( );
-		return done;
+		return ( value == 0.0f || value == 1.0f ) && apply( index, value );
 	}
 
-	bool GameOptionsModel::remove_key( std::size_t index, std::int32_t code ) {
-		if( !key_option( index ) || code <= settings::key_none || code >= static_cast< std::int32_t >( bind_code_count ) )
-			return false;
+	bool GameOptionsModel::take_off( std::int32_t code, const char* command ) {
+		const std::string left = settings::bind_without( command_on( code ), command );
 
-		const char* command = key_command( index );
-		const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-		if( !settings::bind_has( current, command ) )
-			return false;
-
-		if( m_last_option == index )
-			m_last_note[ 0 ] = '\0';
-		const bool done = bind( code, settings::bind_without( current, command ).c_str( ) );
-		drop_kept( command );
-		relist( );
-		return done;
+		return bind( code, left.c_str( ) );
 	}
 
-	template < typename edit_t >
-	bool GameOptionsModel::undoable( const char* text, edit_t edit ) {
-		// what the edit changes, read off copies from before it.
-		const auto values = m_values;
-		const auto binds  = std::make_unique< bind_table_t >( m_binds );
-		const bool done   = edit( );
-
-		forget_undo( );
-		for( std::size_t index = 0; index < options_size; ++index ) {
-			if( values[ index ].m_present && m_values[ index ].m_present && !same( values[ index ].m_value, m_values[ index ].m_value ) )
-				m_undo_values.push_back( { index, values[ index ].m_value, m_values[ index ].m_value } );
-		}
-		for( std::size_t code = 1; code < bind_code_count; ++code ) {
-			const char* before = binds->m_commands[ code ].data( );
-			const char* after  = m_binds.m_commands[ code ].data( );
-			if( std::strcmp( before, after ) != 0 )
-				m_undo_binds.push_back( { static_cast< std::int32_t >( code ), before, after } );
-		}
-		if( !m_undo_values.empty( ) || !m_undo_binds.empty( ) ) {
-			copy_text( m_undo_text.data( ), m_undo_text.size( ), text );
-			++m_undo_serial;
-		}
-		return done;
-	}
-
-	bool GameOptionsModel::undo( ) {
-		if( !can_undo( ) )
-			return false;
-
-		// each change back, unless something else changed it since.
-		const std::vector< value_change_t > values = std::move( m_undo_values );
-		const std::vector< bind_change_t >  binds  = std::move( m_undo_binds );
-		forget_undo( );
+	bool GameOptionsModel::take_off_all( const char* command ) {
 		bool done = true;
-		for( const value_change_t& change : values ) {
-			if( m_values[ change.m_option ].m_present && same( m_values[ change.m_option ].m_value, change.m_after ) )
-				done = apply( change.m_option, change.m_before ) && done;
+		for( std::int32_t code = 1; code < bind_code_end; ++code ) {
+			if( on_key( code, command ) )
+				done = take_key( code, command ) && done;
 		}
-		for( const bind_change_t& change : binds ) {
-			if( change.m_after == m_binds.m_commands[ static_cast< std::size_t >( change.m_code ) ].data( ) )
-				done = bind( change.m_code, change.m_before.c_str( ) ) && done;
-		}
-		relist( );
+
 		return done;
 	}
 
-	void GameOptionsModel::forget_undo( ) noexcept {
-		m_undo_values.clear( );
-		m_undo_binds.clear( );
-		m_undo_text[ 0 ] = '\0';
-	}
-
-	bool GameOptionsModel::clear_key( std::size_t index ) {
-		if( !key_option( index ) )
-			return false;
-
-		if( m_capturing == index )
-			m_capturing = no_option;
-		if( m_last_option == index )
-			m_last_note[ 0 ] = '\0';
-		const std::string command = key_command( index );
-		const std::string text    = std::string{ "Cleared the keys of " } + key_label_of( index );
-		return undoable( text.c_str( ), [ this, &command ] {
-			bool done = true;
-			for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-				const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-				if( settings::bind_has( current, command.c_str( ) ) )
-					done = bind( code, settings::bind_without( current, command.c_str( ) ).c_str( ) ) && done;
-			}
-			drop_kept( command.c_str( ) );
-			relist( );
-			return done;
-		} );
-	}
+	// -- the defaults --
 
 	bool GameOptionsModel::default_value( std::size_t index, float& value ) const noexcept {
 		if( !valid( index ) || options[ index ].m_kind == option_kind_t::key )
@@ -1214,67 +442,35 @@ namespace p2sr::game_options {
 			return false;
 
 		const option_t& option = options[ index ];
-		if( option.m_kind == option_kind_t::key ) {
-			// exactly the game's keys: each key has the action when it is one of them.
-			for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-				bool expected{ };
-				for( const default_bind_t& bind : default_binds )
-					expected = expected || ( std::strcmp( bind.m_command, option.m_variable ) == 0 && settings::key_named( bind.m_key ) == code );
-				if( expected != settings::bind_has( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ), option.m_variable ) )
-					return false;
-			}
-			return true;
-		}
+		if( option.m_kind == option_kind_t::key )
+			return keys_at_default( option.m_variable );
 
 		float value{ };
 		if( !m_values[ index ].m_present || !default_value( index, value ) )
 			return false;
 
-		return option.m_special == special_t::invert ? m_values[ index ].m_value >= 0.0f : same( m_values[ index ].m_value, value );
+		if( option.m_special == special_t::invert )
+			return m_values[ index ].m_value >= 0.0f;
+
+		return same( m_values[ index ].m_value, value );
 	}
 
 	bool GameOptionsModel::reset_value( std::size_t index ) {
 		float value{ };
 		if( !m_values[ index ].m_present || !default_value( index, value ) )
 			return false;
+
 		if( at_default( index ) )
 			return true;
 
 		// not inverted, at the same sensitivity.
 		if( options[ index ].m_special == special_t::invert )
 			value = std::fabs( m_values[ index ].m_value );
+
 		return apply( index, value );
 	}
 
-	bool GameOptionsModel::reset_keys( std::size_t index ) {
-		const char* command = options[ index ].m_variable;
-		if( m_capturing == index )
-			m_capturing = no_option;
-		if( m_last_option == index )
-			m_last_note[ 0 ] = '\0';
-
-		// off every key, then on the game's, after what those do already.
-		bool done = true;
-		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-			if( settings::bind_has( current, command ) )
-				done = bind( code, settings::bind_without( current, command ).c_str( ) ) && done;
-		}
-		for( const default_bind_t& bind : default_binds ) {
-			if( std::strcmp( bind.m_command, command ) == 0 )
-				done = also_bind( settings::key_named( bind.m_key ), command ) && done;
-		}
-		relist( );
-		return done;
-	}
-
-	bool GameOptionsModel::also_bind( std::int32_t code, const char* command ) {
-		if( code <= settings::key_none || code >= static_cast< std::int32_t >( bind_code_count ) )
-			return false;
-
-		const std::string previous = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-		return settings::bind_has( previous.c_str( ), command ) || bind( code, with_command( previous, command ).c_str( ) );
-	}
+	// -- Reset and Restore defaults --
 
 	bool GameOptionsModel::reset( std::size_t index ) {
 		if( !valid( index ) )
@@ -1283,93 +479,64 @@ namespace p2sr::game_options {
 		if( options[ index ].m_kind != option_kind_t::key )
 			return reset_value( index );
 
-		if( !has_default_keys( options[ index ].m_variable ) )
+		if( !bound_by_default( options[ index ].m_variable ) )
 			return false;
 
-		const std::string text = std::string{ "Reset the keys of " } + options[ index ].m_label;
-		return undoable( text.c_str( ), [ this, index ] {
-			return reset_keys( index );
-		} );
+		const std::string text   = std::string{ "Reset the keys of " } + options[ index ].m_label;
+		const before_t    before = before_edit( );
+		const bool        done   = reset_keys( index );
+		keep_undo( before, text.c_str( ) );
+
+		return done;
 	}
 
-	bool GameOptionsModel::restore_defaults( page_t page ) {
-		return undoable( "Restored the defaults", [ this, page ] {
-			bool done = true;
-			for( std::size_t index = 0; index < options_size; ++index ) {
-				const option_t& option = options[ index ];
-				if( option.m_page != page )
-					continue;
+	// a key row without the game's own keys stays.
+	bool GameOptionsModel::restore_keys( ) {
+		const before_t before = before_edit( );
+		bool           done   = true;
 
-				float value{ };
-				if( option.m_kind == option_kind_t::key && has_default_keys( option.m_variable ) )
-					done = reset_keys( index ) && done;
-				else if( option.m_kind != option_kind_t::key && default_value( index, value ) && m_values[ index ].m_present )
-					done = reset_value( index ) && done;
-			}
-			return done;
-		} );
-	}
-
-	bool GameOptionsModel::clear_command( const char* command ) {
-		if( !command || !command[ 0 ] )
-			return false;
-
-		bool found{ };
-		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			// read the engine's bind when it is there: Controls may
-			// never have opened, so m_binds can still be empty.
-			const char* current = m_sources.m_binding ? m_sources.m_binding( m_sources.m_context, code ) : m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-			if( !settings::bind_has( current, command ) )
-				continue;
-
-			found = true;
-			if( !bind( code, settings::bind_without( current, command ).c_str( ) ) )
-				return false;
+		for( std::size_t index = 0; index < options_size; ++index ) {
+			const option_t& option = options[ index ];
+			if( option.m_kind == option_kind_t::key && bound_by_default( option.m_variable ) )
+				done = reset_keys( index ) && done;
 		}
-		if( found ) {
-			drop_kept( command );
-			relist( );
-		}
-		return found;
+
+		keep_undo( before, "Restored the defaults" );
+		return done;
 	}
+
+	// -- the game test's check --
 
 	std::size_t GameOptionsModel::mismatches( ) const {
+		// the options that are plain variables.
 		std::size_t count{ };
 		for( std::size_t index = 0; index < options_size; ++index ) {
 			const option_t& option = options[ index ];
-			if( !m_values[ index ].m_present || option.m_kind == option_kind_t::key || option.m_special == special_t::resolution || option.m_special == special_t::display )
+			const bool      video  = option.m_special == special_t::resolution || option.m_special == special_t::display;
+			if( !m_values[ index ].m_present || option.m_kind == option_kind_t::key || video )
 				continue;
 
-			float now{ };
-			if( !m_sources.m_variable || !m_sources.m_variable( m_sources.m_context, option.m_variable, now ) || !same( now, m_values[ index ].m_value ) )
+			float      now{ };
+			const bool known = m_sources.m_variable &&
+			                   m_sources.m_variable( m_sources.m_context, option.m_variable, now );
+			if( !known || !same( now, m_values[ index ].m_value ) )
 				++count;
 		}
 
+		// the video mode.
 		video_mode_t mode{ 0, 0, display_mode_t::unknown };
-		if( m_video_known && m_sources.m_video_mode && m_sources.m_video_mode( m_sources.m_context, mode ) && ( mode.m_width != m_video.m_width || mode.m_height != m_video.m_height ) )
+		const bool   known = m_video_known && m_sources.m_video_mode &&
+		                   m_sources.m_video_mode( m_sources.m_context, mode );
+		if( known && ( mode.m_width != m_video.m_width || mode.m_height != m_video.m_height ) )
 			++count;
-		if( m_sources.m_binding ) {
-			for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-				const char* now = m_sources.m_binding( m_sources.m_context, code );
-				if( std::strcmp( now ? now : "", m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) ) != 0 )
-					++count;
-			}
+
+		// the binds.
+		for( std::int32_t code = 1; m_sources.m_binding && code < bind_code_end; ++code ) {
+			const char* now = m_sources.m_binding( m_sources.m_context, code );
+			if( std::strcmp( now ? now : "", command_on( code ) ) != 0 )
+				++count;
 		}
 
 		return count;
-	}
-
-	std::string GameOptionsModel::keys_of( const char* command ) const {
-		std::string keys;
-		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			if( !settings::bind_has( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ), command ) )
-				continue;
-
-			if( !keys.empty( ) )
-				keys += ", ";
-			keys += settings::engine_key_name( code );
-		}
-
-		return keys;
 	}
 }

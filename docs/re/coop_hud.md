@@ -1,7 +1,7 @@
 # Coop HUD: the score panel and SAR's chat lines
 
-Issue #335: the `hide_coop_score` and `hide_sar_chat` rows (`src/fixes/hide_coop_score.cpp`,
-`src/fixes/hide_sar_chat.cpp`). Format: [README](README.md). All of it was read with REA
+Issue #335: the `hide_coop_score` and `hide_sar_chat` rows (`src/fixes/coop/hide_coop_score.cpp`,
+`src/fixes/coop/hide_sar_chat.cpp`). Format: [README](README.md). All of it was read with REA
 (Ghidra provider) on a copy of the shipped `client.dll`; byte counts and vtable walks were done
 with a script (pefile and capstone) on the same copy and every hit was opened in REA. The
 evidence bundle is `research/rea/coop_hud-335.json` (40 records). SAR was only used to learn
@@ -19,19 +19,19 @@ a string, as on Windows.
 
 ---
 
-### `coop_score_should_draw`
+### `CHudMultiplayerBasicInfo::ShouldDraw` (`src/source_sdk/client/hud.h`)
 
 - **Module:** `client.dll` (Windows).
 - **Function:** the coop score panel's draw test, `CHudMultiplayerBasicInfo::ShouldDraw`, at
   `0x103b2d00` (RVA `0x3b2d00`). It answers yes only while a game-rules style object (global
   `0x109a9ccc`, its slot at `+0x84`) says so and the engine interface at `0x10a0af88` (its slot at
   `+0x10c`) says no; it never reads `this`.
-- **Used by:** `src/fixes/hide_coop_score.cpp: HideCoopScore::install` (#335). The fix replaces
+- **Used by:** `src/fixes/coop/hide_coop_score.cpp: HideCoopScore::install` (#335). The fix replaces
   the function's one vtable slot (`Module::unique_slot`) and answers no while the row is on.
-- **Signature (Windows):** `8B 0D ? ? ? ? 85 C9 74 28 8B 01 8B 90 84 00 00 00 FF D2 84 C0 74 1A 8B 0D ? ? ? ? 8B 01 8B 90 0C 01 00 00 FF D2 84 C0 75 06 B8 01 00 00 00 C3 33 C0 C3`,
-  the whole function; the wildcards are the two globals.
+- **Signature (Windows):** `8B 0D ? ? ? ? 85 C9 74 28 8B 01 8B 90 84`,
+  the start of the function; the wildcards are the first global.
 - **Signature (Linux):** `client.so` `0xd29eb0` (#347):
-  `A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53 83 EC 20`
+  `A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53`
   (one match).
   - The body does the same as on Windows. The two interface slots are one later, `+0x88` and
     `+0x110`, because GCC's vtables carry two destructors.
@@ -46,8 +46,8 @@ a string, as on Windows.
     has the same bytes. The HUD calls ShouldDraw through `CHudElement` pointers, so the hook
     goes on `0xd29eb0`.
   - The body alone matches twice (`0xd29e60` and `0xd29eb0`, which follow each other). The
-    signature ends with the padding and the first bytes of the next function
-    (`push ebx; sub esp, 0x20` at `0xd29f00`): the first copy is followed by the second
+    signature ends with the padding and the first byte of the next function
+    (`push ebx` at `0xd29f00`): the first copy is followed by the second
     one's `mov eax, …` instead. Each address is stored once in the module.
 - **Matches:** 1 in `client.dll` (script byte count). The function's address is stored once in
   the module, at `0x108179e0`.
@@ -69,11 +69,11 @@ a string, as on Windows.
 - **Status:** `verified in game` on Windows: `tests/game/coop_hud.cfg` in `mp_coop_doors`
   (splitscreen) logs `hide_coop_score: the coop score panel asked to draw and was kept hidden`
   while the map loads. Linux: see "Linux test" below.
-- **Risks:** a game update that changes the function's bytes or adds a second reference to it:
+- **Risks:** a game update that changes the signature's bytes or adds a second reference to the function:
   then the signature or `unique_slot` fails, the row stays unavailable and `p2sr_status` says the
   panel shows in coop.
 
-### `chat_say_text2`
+### `CHudChat::MsgFunc_SayText2` (`src/source_sdk/client/hud.h`)
 
 - **Module:** `client.dll` (Windows).
 - **Function:** `CHudChat`'s handler of the `SayText2` user message, a player's chat line, at
@@ -81,11 +81,11 @@ a string, as on Windows.
   then five strings: the format (a localization token, looked up), the sender's name, the text and two more parameters. It builds the line through the localizer,
   shows it with the chat HUD's print method (slot 22, `+0x58`) and, when the chat flag is set,
   prints it to the console with `Msg`. Dropping the call drops both.
-- **Used by:** `src/fixes/hide_sar_chat.cpp: HideSarChat::install` (#335). The fix replaces the
+- **Used by:** `src/fixes/coop/hide_sar_chat.cpp: HideSarChat::install` (#335). The fix replaces the
   handler's one vtable slot (`Module::unique_slot`), reads the text from a copy of the
   `bf_read`'s state and skips the original for SAR's lines.
-- **Signature (Windows):** `55 8B EC 81 EC 04 0F 00 00 53 56 8B 75 08 89 4D FC 8B 4E 14 57 83 F9 08 7C 60`,
-  from the first byte to the first test of the bits left (esi holds the `bf_read`).
+- **Signature (Windows):** `55 8B EC 81 EC 04 0F`,
+  the frame setup and the start of the `sub esp, 0xf04`. After it `esi` holds the `bf_read`.
 - **Signature (Linux):** `client.so` `0xb294f0` (#347):
   `55 57 56 53 81 EC 1C 1B 00 00 8B 9C 24 34 1B 00 00 8B 43 14 8B 53 10 83 F8 07 89 54 24 04 0F 8F ? ? ? ? 8B 73 1C 8B 4B 18`.
   - It covers the prologue, up to the loads of the `bf_read`'s next word and end. `ebx` holds
@@ -124,7 +124,7 @@ a string, as on Windows.
   the next 32-bit word to load; `+0x1c` the end of the words. A word is loaded while the next
   pointer is below the end; at the end the reader marks an overflow. `+0x4` is the overflow flag.
   This matches the field order of `CBitRead` in the public Alien Swarm SDK's `bitbuf.h`.
-- **Used by:** `src/fixes/hide_sar_chat.cpp: HideSarChat::hides`, which copies the four fields
+- **Used by:** `src/fixes/coop/hide_sar_chat.cpp: HideSarChat::hides`, which copies the four fields
   and reads with `read_byte` (lowest bit first, a word at a time). The game's `bf_read` is never
   written.
 - **Signature (Windows):** offsets `0x10`, `0x14`, `0x18`, `0x1c`.
@@ -158,3 +158,15 @@ orange) or `&^@$` (its reply to a hello), and it announces itself with
 `Hello! I have SourceAutoRecord, a plugin mainly used for speedrunning.`, its name wrapped in
 `\x07` colour codes. `sar_chat_line` hides a text that starts with one of the prefixes, or that
 is the hello once control characters are left out. A text with those bytes later on is kept.
+
+Older SAR versions (read from SAR's public tags, not its code) said the same sync messages,
+split (`srtimer`) and toast messages included, in a plain format: `!SAR:`, then the message type
+(lower case letters, digits, `-`, `_`; for example `srtimer`, `nettoast`, `__sync`), a `:` and
+the payload, where each byte is a letter or digit, or `#` and two upper case hex digits. SAR
+1.12.2.2 to 1.12.4 (April to August 2021) sent `!SAR:<type>:<payload>`. SAR 1.12.5 (January
+2022) to 1.13.0-pre3 (February 2024) put the sender first, `!SAR:b:<type>:<payload>` for blue and
+`!SAR:o:...` for orange. 1.13.0-pre4 (April 2024) moved to the `&^` prefixes above. `sar_chat_line`
+hides a text that is exactly one of those shapes, with at most one line end after it; a text with
+a space, a lower case hex digit, a missing type or anything after the payload is kept. The
+current SAR's own mtrigger text (`sar_mtrigger_legacy`) is printed only on the player's own
+screen, never said, so there's nothing to hide.

@@ -1,7 +1,7 @@
 # The menus' sounds (#584)
 
 What the client's menu sounds rely on: the engine's client sound interface and the stock UI
-sound files it plays. No signature and no hook: one interface fetched by name and one vtable slot.
+sound files it plays. No hook: one interface fetched by name, one vtable slot and one signature.
 
 | OS | File | SHA-256 | Notes |
 |---|---|---|---|
@@ -11,7 +11,7 @@ sound files it plays. No signature and no hook: one interface fetched by name an
 
 REA evidence is in `research/rea/menu_sounds-584.evidence.json`.
 
-### `IEngineSound::emit_ambient_sound_slot` (`EmitAmbientSound`)
+### `IEngineSound::EmitAmbientSound`
 
 - **Module:** `engine.dll` (Windows), `engine.so` (Linux).
 - **Function:** the client sound interface's ambient play: it takes a sample name under `sound/`,
@@ -19,7 +19,7 @@ REA evidence is in `research/rea/menu_sounds-584.evidence.json`.
   and starts it on the local player, not placed in the world. A local sound: it goes to no server
   and into no demo, and the engine's master volume applies. `0x10001350` (RVA `0x1350`), slot 12
   of the `IEngineSoundClient003` object's vtable at `0x1034611c`.
-- **Used by:** `src/engine/interfaces/sound.h` (`sdk::IEngineSound::EmitAmbientSound`), fetched in
+- **Used by:** `src/source_sdk/engine/sound.h` (`sdk::IEngineSound::EmitAmbientSound`), fetched in
   `src/engine/portal2_context.cpp` and called by `EngineBridge::play_ui_sound` for the menus'
   sounds, #584.
 - **Signature (Windows):** none; interface `IEngineSoundClient003` from `engine.dll`'s
@@ -74,8 +74,7 @@ REA evidence is in `research/rea/menu_sounds-584.evidence.json`.
   `UI/menu_countdown.wav` (strings in the binary); `game_sounds_ui.txt` adds `ui/move.wav`
   (`GameUI.ButtonMoveSound`), `ui/back.wav`, `ui/next.wav`, the coop HUD's
   `ui/ui_coop_hud_activate_01.wav` and `ui/ui_coop_hud_deactivate_01.wav`, and the instructor's
-  `ui/beepclear.wav`. The client's picks per action are in `src/ui/ui_sounds.cpp` and
-  the wiki's [Settings](https://github.com/aIIison/client/wiki/Settings) page.
+  `ui/beepclear.wav`. The client's picks per action are in `src/ui/ui_sounds.cpp`.
 - **How found:** the VPK's directory tree listed read only with a small parser (nothing written
   to the game folder), and a text search of the stock binaries for `ui/*.wav` names.
 - **Status:** `verified` (Windows content; the Linux game ships the same VPK).
@@ -118,27 +117,27 @@ evidence is in `research/rea/menu_sounds_pause-600.evidence.json`.
 - The stock path takes no volume, so the client doesn't use it: the menu sound volume would
   be lost.
 
-### `find_sound` (`0x1001aa00`) and the UI sound mark
+### `FindOrPrecacheSound` (`0x1001aa00`) and the UI sound mark
 
+- **Declared in:** `src/source_sdk/engine/sound.h`. The name is ours.
 - **Module:** `engine.dll` (Windows).
 - **Function:** finds or adds a sound by name (`S_FindName`, `0x1001a800`, docs/re/modpacks.md
   "Sounds"), loads it (`0x10017e90`) and returns its `CSfxTable*`; null when the sound system is
   off. `cdecl`, one argument.
-- **Used by:** `src/engine/engine_bridge.cpp` (`EngineBridge::install_ui_sound`,
-  `play_ui_sound`): before each `EmitAmbientSound` the client finds the sound and sets the
+- **Used by:** `src/engine/bridge/engine_bridge.cpp: EngineBridge::play_ui_sound` (found by
+  `install_ui_sound`, `bridge_install.cpp`): before each `EmitAmbientSound` the client finds the sound and sets the
   mark, as the stock path does, then plays it at the menu sound volume. Only when a menu sound
   plays, never per frame. The sound stays local: no server, no demo.
-- **Signature (Windows):** `emit_ambient_sound` =
-  `55 8B EC 83 EC 68 0F 57 C0 F3 0F 10 4D 18 0F 2E C8 9F F3 0F 11 45 FC F6 C4 44 7B 17 E8 ? ? ? ? F3 0F 10 45 18 F3 0F 5C 80 ? ? ? ? F3 0F 11 45 FC 8B 45 08 56 50 E8`,
-  matched at the address the `IEngineSoundClient003` vtable's slot 12 holds (no image scan);
-  the direct call at `xref_emit_ambient_sound_find` = `0x38` is `find_sound`, which must land in
-  the engine. `sfx_flags` = `0xc`, `sfx_ui_sound` = `0x02`.
-- **Signature (Linux):** `emit_ambient_sound` =
-  `83 EC 7C 66 0F EF C9 F3 0F 10 84 24 94 00 00 00 0F 2E C1 0F 8A ? ? ? ? 0F 2F C1 0F 85 ? ? ? ? F3 0F 11 84 24 94 00 00 00 83 EC 0C FF B4 24 90 00 00 00 E8`,
-  `xref_emit_ambient_sound_find` = `0x35`, `sfx_flags` = `0xc`, `sfx_ui_sound` = `0x02` (#601).
+- **Signature (Windows):**
+  `FC 8B 45 08 56 50 E8 ? ? ? ?`,
+  at `0x10001382` in `EmitAmbientSound`, slot 12 of the `IEngineSoundClient003` vtable; the direct
+  call at `0x06` goes to it. The mark is `0x02` in the byte at `0xc`.
+- **Signature (Linux):**
+  `0C FF B4 24 90 00 00 00 E8 ? ? ? ?`,
+  the call at `0x08`, the mark the same byte and bit (#601).
   Read in IDA (idalib) on the copy of the stripped `engine.so` (SHA-256 `3bdd4bf7...a199`, above).
-  - The pattern is slot 12 (`0x441130`, "EmitAmbientSound" above) from its entry through the
-    start time test to its first call, `0x2d84a0` with the sample.
+  - The pattern (`0x44115d`) is the first call in slot 12 (`0x441130`, "EmitAmbientSound" above),
+    `0x2d84a0` with the sample.
   - `0x2d84a0` is the find-or-precache, cdecl with one argument. It returns null while the sound
     system is off; otherwise it finds or adds the name (`0x2d8170`), loads it (`0x2cb240`) and
     returns the `CSfxTable*`.
@@ -147,11 +146,11 @@ evidence is in `research/rea/menu_sounds_pause-600.evidence.json`.
     `vgui_baseui_interface.cpp`, calls `0x2d84a0` with the name, then `0x2cb590`, then starts the
     sound on the local player: the stock VGUI path as on Windows. Same byte and bit.
   - Not found by a byte scan: the mixer's own test of the bit. The game run below shows it.
-- **Matches:** the pattern is checked at one address only, the interface's slot 12.
+- **Matches:** exactly 1 in each engine.
 - **How found:** `snd_pause_all`'s string (`0x1034bd20`) to its ConVar's registration
   (`0x1032c28f`), its value's one reader (`0x1003163d` in `0x10031540`); the bit it tests to
   its one setter `0x1000bf30`, called from `0x10217c30`, whose one reference is the
-  `InstallPlaySoundFunc` call at `0x10219be3`; slot 12's assembly for the `find_sound` call.
+  `InstallPlaySoundFunc` call at `0x10219be3`; slot 12's assembly for its call.
 - **Evidence:** search_strings (`snd_pause_all`, `snd_show`), xrefs `0x1034bd20`, `0x104a0160`,
   `0x104a017c`, `0x103ede64`, `0x10217c30`; pseudocode of `0x10031540`, `0x10001350`,
   `0x1001bdb0`, `0x1001bcf0`, `0x10217c30`, `0x1000bf30`, `0x1001aa00`, `0x1029cfc0`; assembly
@@ -169,5 +168,5 @@ evidence is in `research/rea/menu_sounds_pause-600.evidence.json`.
   volume 80%", no longer "held while the game is paused".
 - **Risks:** the mark is on the engine's entry for the file, so a stock sound the client uses
   that the game also plays in the world (`ui/beepclear.wav`, the instructor's) plays through a
-  pause from then on, as a stock-menu sound would. A game update that changes slot 12's code
-  fails the match, and the sounds go back to waiting for the resume.
+  pause from then on, as a stock-menu sound would. A game update that changes the code right before
+  the call in slot 12 fails the match, and the sounds go back to waiting for the resume.

@@ -26,9 +26,6 @@ namespace p2sr::sandbox {
 		void tick( );
 
 	private:
-		// one map of the sample run: loaded, started and left at these ticks.
-		void play( const char* map, std::int32_t from, std::int32_t to );
-
 		Ui&                   m_ui;
 		Config&               m_config;
 		Events                m_events;

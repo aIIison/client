@@ -46,17 +46,12 @@ void DataViews::Add(DataViewPtr view)
 
 void DataViews::OnElementRemove(Element* element)
 {
-	for (auto it = views.begin(); it != views.end();)
-	{
-		auto& view = *it;
-		if (view && view->GetElement() == element)
-		{
-			views_to_remove.push_back(std::move(view));
-			it = views.erase(it);
-		}
-		else
-			++it;
-	}
+	// p2sr patch (third_party/rmlui/P2SR_PATCHES.md): its own views are found at once.
+	const auto range = views.equal_range(element);
+	for (auto it = range.first; it != range.second; ++it)
+		views_to_remove.push_back(std::move(it->second));
+
+	views.erase(range.first, range.second);
 }
 
 bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
@@ -89,7 +84,8 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 				for (const String& variable_name : view->GetVariableNameList())
 					name_view_map.emplace(variable_name, view.get());
 
-				views.push_back(std::move(view));
+				Element* element = view->GetElement();
+				views.emplace(element, std::move(view));
 			}
 			views_to_add.clear();
 		}

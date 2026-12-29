@@ -1,0 +1,192 @@
+#pragma once
+
+#include "text.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+// Steam profile pictures for the screens' lists. a list says which users it shows (request); the frames then ask Steam
+// for them, a few at a time (tick), so a filling list never hitches. a picture becomes a UI image (ui_images.h), with a
+// neutral square until then, and is freed when the screen closes. game thread only.
+namespace p2sr {
+
+	// where a user's Steam picture is.
+	enum class avatar_status_t : std::uint8_t {
+		pending,  // Steam is still fetching it: ask again later
+		ready,    // the pixels are in the avatar_t
+		none,     // no picture, or no Steam to ask
+	};
+
+	// a Steam avatar (32x32, or 64x64 for a larger picture): straight-alpha RGBA, rows top first.
+	struct avatar_t {
+		static constexpr std::int32_t max_side{ 64 };
+
+		std::int32_t m_width;
+		std::int32_t m_height;
+		std::uint8_t m_rgba[ max_side * max_side * 4 ];
+	};
+
+	class AvatarCache {
+	public:
+		// the users kept at most: a board's bound rows (two runners each)
+		// and as many again of rows scrolled past.
+		static constexpr std::size_t capacity{ 128 };
+
+		// the pictures one tick asks Steam for at most: each copies the picture's RGBA, adds a UI image and has the
+		// renderer upload its texture on the next draw. measured in ui_sandbox, four pictures cost well under a
+		// millisecond, and a full board window (64 runners) loads in 16 frames.
+		static constexpr std::size_t loads_per_tick{ 4 };
+
+		// how long a list has to rest before take_arrivals( ) says yes.
+		static constexpr float settle_seconds{ 0.1f };
+
+		// a picture Steam is fetching is asked for again after retry_delay( tries so far ) seconds: quickly at first,
+		// then every few seconds (a cold fetch of many strangers' pictures takes Steam a while), and given up on after
+		// max_tries asks, about two minutes.
+		static constexpr float        first_retry_seconds{ 0.5f };
+		static constexpr float        longest_retry_seconds{ 4.0f };
+		static constexpr std::int32_t max_tries{ 32 };
+
+		static constexpr float retry_delay( std::int32_t tries ) noexcept {
+			float delay = first_retry_seconds;
+			for( std::int32_t step = 1; step < tries && delay < longest_retry_seconds; ++step )
+				delay *= 2.0f;
+
+			return delay < longest_retry_seconds ? delay : longest_retry_seconds;
+		}
+
+		// a user's picture from Steam (MatchLobby::avatar).
+		using load_fn_t = avatar_status_t ( * )( void* context, std::uint64_t id, avatar_t& out );
+
+		// where pictures go: the UI's image store unless a test sets its own.
+		struct images_t {
+			bool ( *m_add )( void* context, const char* name, std::int32_t width, std::int32_t height,
+			                 const std::uint8_t* rgba );
+			void ( *m_remove )( void* context, const char* name );
+			void* m_context;
+		};
+
+		static images_t ui_images( ) noexcept;
+
+		AvatarCache( ) = default;
+		~AvatarCache( );
+		AvatarCache( const AvatarCache& )            = delete;
+		AvatarCache& operator=( const AvatarCache& ) = delete;
+
+		// null load: every picture stays the placeholder.
+		void set_source( load_fn_t load, void* context ) noexcept {
+			m_load         = load;
+			m_load_context = context;
+		}
+
+		void set_images( const images_t& images ) noexcept {
+			m_images = images;
+		}
+
+		// the users listed now (SteamID64s, the ones in view first; 0 and repeats are skipped): new ones are asked for
+		// on the next ticks, in this order. users no longer listed keep a picture they have while there is room, the
+		// longest unlisted freed first; one still waiting for Steam is dropped.
+		void request( const std::uint64_t* ids, std::size_t count );
+
+		// seconds since the last call, while the list shows: asks Steam for at most loads_per_tick pictures that are
+		// due, listed order first. true when a picture became ready. with nothing to wait for it returns at once.
+		bool tick( float seconds );
+
+		// true once when pictures arrived since the last request (or the last
+		// true), none is due now and the list rested for settle_seconds: the
+		// list shows them then, so a burst of pictures costs it one update.
+		bool take_arrivals( ) noexcept;
+
+		// the source a row's img shows ("?p2sr/image/..."); empty while the
+		// placeholder shows.
+		const char* source( std::uint64_t id ) const noexcept;
+
+		// frees every picture (the lobby closes). take the sources off the
+		// rows first, so no document asks for a freed picture.
+		void release( );
+
+		// for the tests.
+		std::size_t pending( ) const noexcept;
+		std::size_t ready( ) const noexcept;
+		std::size_t size( ) const noexcept {
+			return m_count;
+		}
+
+	private:
+		struct entry_t {
+			std::uint64_t   m_id;
+			avatar_status_t m_status;
+			std::int32_t    m_tries;
+			float           m_due;     // seconds until it is asked for again
+			std::uint32_t   m_listed;  // the request that last listed it
+			char            m_name[ 32 ];
+			char            m_source[ 48 ];
+		};
+
+		entry_t* find( std::uint64_t id ) noexcept;
+
+		// the two halves of request( ): the entries of the users listed now, in
+		// the list's order, then as many of the others as there is room for.
+		using entries_t = std::array< entry_t, capacity >;
+		std::size_t keep_listed( const std::uint64_t* ids, std::size_t count, entries_t& kept );
+		std::size_t keep_unlisted( entries_t& kept, std::size_t kept_count );
+
+		// asks Steam for the entry's picture; true when it became ready.
+		bool load( entry_t& entry );
+
+		// makes the picture in m_scratch the entry's image.
+		bool add_image( entry_t& entry );
+		void drop( entry_t& entry );
+
+		// where pictures come from and go to.
+		load_fn_t m_load{ };
+		void*     m_load_context{ };
+		images_t  m_images{ ui_images( ) };
+
+		// the users kept, and how many of them Steam is still to answer.
+		entries_t   m_entries{ };
+		std::size_t m_count{ };
+		std::size_t m_waiting{ };
+		std::size_t m_due_now{ };  // of the waiting ones, due now
+
+		// since the last request: seconds, and whether pictures arrived (or since take_arrivals).
+		float         m_quiet{ };
+		bool          m_arrived{ };
+		std::uint32_t m_requests{ };
+
+		// numbers the images: their names are shared across screens on the game thread.
+		static inline std::uint32_t m_serial{ };
+
+		// what Steam copies a picture into.
+		avatar_t m_scratch{ };
+	};
+
+	// board rows (anything with m_ids[ 2 ] and m_avatars[ 2 ][ ]): asks for
+	// the pictures of the runners listed now, and of extra (0: none).
+	template < typename row_t >
+	void request_row_avatars( AvatarCache& cache, const row_t* rows, std::size_t count, std::uint64_t extra = 0 ) {
+		std::array< std::uint64_t, AvatarCache::capacity > ids{ };
+		std::size_t                                        listed = 0;
+
+		for( std::size_t row = 0; row < count; ++row ) {
+			for( std::size_t runner = 0; runner < 2 && listed < ids.size( ); ++runner )
+				ids[ listed++ ] = rows[ row ].m_ids[ runner ];
+		}
+
+		if( listed < ids.size( ) )
+			ids[ listed++ ] = extra;
+
+		cache.request( ids.data( ), listed );
+	}
+
+	// the sources the cache has, onto the rows (empty: the neutral square).
+	template < typename row_t >
+	void show_row_avatars( const AvatarCache& cache, row_t* rows, std::size_t count ) {
+		for( std::size_t row = 0; row < count; ++row ) {
+			for( std::size_t runner = 0; runner < 2; ++runner )
+				copy_text( rows[ row ].m_avatars[ runner ], cache.source( rows[ row ].m_ids[ runner ] ) );
+		}
+	}
+
+}

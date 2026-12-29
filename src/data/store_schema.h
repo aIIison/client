@@ -3,32 +3,23 @@
 #include <cstdint>
 #include <string>
 
+// the store's file, its schema version and the ages of what it caches; for the store, tests and tools.
 namespace p2sr {
 
 	// the store's database file, inside the user data folder.
 	inline constexpr const char* store_file_name{ "history.db" };
 
 	// the schema version a store is migrated to when it opens. every version
-	// has one forward migration in store.cpp; a file from a newer client is
+	// has one forward migration in store_database.cpp; a file from a newer client is
 	// never touched.
-	inline constexpr std::uint32_t store_schema_version{ 3 };
+	inline constexpr std::uint32_t store_schema_version{ 6 };
 
 	// Portal 2 simulates 60 ticks per second; play time is counted in ticks.
 	inline constexpr std::int64_t store_ticks_per_second{ 60 };
 
-	// the leaderboard client treats a cached response younger than this as
-	// fresh and refetches older ones when it is online.
-	inline constexpr std::int64_t board_cache_ttl{ 5 * 60 };
-
 	// responses older than this are dropped when the store opens, so the
 	// offline cache doesn't grow forever.
 	inline constexpr std::int64_t board_cache_max_age{ 30 * 24 * 60 * 60 };
-
-	// whether a response fetched at fetched_at is still fresh at now; a
-	// timestamp from the future (clock change) is never fresh.
-	inline bool board_cache_fresh( std::int64_t fetched_at, std::int64_t now, std::int64_t ttl ) noexcept {
-		return fetched_at > 0 && fetched_at <= now && now - fetched_at < ttl;
-	}
 
 	// create or migrate the database at path (UTF-8) to version, at most
 	// store_schema_version. Store::open does this itself; tests and tools

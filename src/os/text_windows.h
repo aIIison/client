@@ -3,9 +3,8 @@
 #include <cstddef>
 #include <string>
 
-// text conversion at the Windows API boundary: strings are UTF-8 everywhere
-// else, the W functions take UTF-16. Windows-only, for the *_windows.cpp
-// files (os/, the boot step, the core's entry); not part of os.h.
+// text conversion at the Windows API boundary: strings are UTF-8 everywhere else, the
+// W functions take UTF-16. for the *_windows.cpp files only.
 namespace p2sr::os {
 	// UTF-8 to UTF-16; invalid UTF-8 gives an empty string.
 	std::wstring to_wide( const std::string& text );

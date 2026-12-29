@@ -1,610 +1,93 @@
 #include "tests.h"
-#include <memory>
-#include <cmath>
-#include <vector>
-#include <string>
-#include <initializer_list>
-#include <algorithm>
-#include <iterator>
-
 #include "abi.h"
-#include "bridge_logic.h"
+#include "aliases.h"
+#include "bridge/bridge_logic.h"
 #include "console_commands.h"
-#include "coop_logic.h"
-#include "ticks.h"
+#include "bridge/coop_logic.h"
 #include "detour.h"
-#include "engine_signatures.h"
-#include "functor.h"
-#include "held_buttons.h"
-#include "map_entities.h"
+#include "fake_command.h"
+#include "tier1/functor.h"
+#include "savestates/arena.h"
+#include "savestates/pin_set.h"
 #include "mod_console.h"
-#include "save_redirect.h"
+#include "bridge/save_redirect.h"
 #include "steam_user.h"
 #include "text.h"
-#include "world_draw.h"
-#include "world_view.h"
-#include "game_profile.h"
-#include "interfaces.h"
+#include "world/world_draw.h"
 #include "os.h"
 #include "pattern.h"
-#include "tier1.h"
+#include "tier1/utl_containers.h"
 #include "vmt.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <limits>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
-		// the interface slots and console ABI other areas rely on, and a base
-		// game profile whose signatures parse. a null field is unavailable on
-		// this OS, so only filled fields are checked.
-		bool test_interface_abi_contract( ) {
-			static_assert( sdk::IVEngineClient::get_screen_size_slot == 5 );
-			static_assert( sdk::IVEngineClient::get_max_clients_slot == 20 );
-			static_assert( sdk::IEngineVGui::paint_slot == 14 );
-			static_assert( sdk::ISurface::get_font_tall_slot == 72 );
-			static_assert( sdk::ISurface::get_kerned_char_width_slot == 147 );
-			static_assert( sdk::ISurface::draw_colored_text_slot == 160 );
-			static_assert( sdk::ICvar::register_command_slot == 9 );
-			static_assert( sdk::ICvar::unregister_command_slot == 10 );
-			static_assert( sdk::ICvar::find_command_slot == 13 );
-			static_assert( sdk::ICvar::install_global_change_callback_slot == 19 );
-			static_assert( sdk::ICvar::remove_global_change_callback_slot == 20 );
-			static_assert( sizeof( utl_list_node_t< int > ) == 8 );
-
-			const auto& portal2 = game::portal2( );
-			if( !portal2.name || !portal2.name[ 0 ] || !portal2.engine || !portal2.platform || !portal2.fixes || !portal2.frontend )
-				return false;
-
-			const game::engine_signatures_t& engine = *portal2.engine;
-			const char* const                names[]{ engine.engine_module, engine.input_system_module, engine.client_module,
-			                                          engine.material_system_module, engine.surface_module, engine.vgui_module,
-			                                          engine.shader_api_module, engine.dxvk_d3d9_module, engine.vulkan_module,
-			                                          engine.vstdlib_module, engine.tier0_module, engine.con_color_msg_export };
-			for( const char* name : names ) {
-				if( name && !name[ 0 ] )
-					return false;
-			}
-
-			// the client path uses '/' on every OS; os/ converts.
-			if( engine.client_path && ( !engine.client_path[ 0 ] || std::strchr( engine.client_path, '\\' ) ) )
-				return false;
-
-			return !engine.dxvk_device || !pattern::parse( engine.dxvk_device ).empty( );
-		}
+		// the ABI other areas rely on.
+		static_assert( sizeof( sdk::UtlLinkedListElem_t< int > ) == 8 );
 
 		// the engine drives a functor only through vtable slots 0 (AddRef),
 		// 1 (Release), and 3 (Run); the last Release must destroy it.
 		bool test_functor_abi( ) {
 			struct probe_t final : sdk::Functor< probe_t > {
-				probe_t( int* runs, int* destroyed ) noexcept
-				    : m_runs{ runs }, m_destroyed{ destroyed } {
+				probe_t( int* runs, int* destroyed ) noexcept : m_runs{ runs }, m_destroyed{ destroyed } {
 				}
+
 				~probe_t( ) {
 					++*m_destroyed;
 				}
+
 				void Run( ) override {
 					++*m_runs;
 				}
+
 				int* m_runs;
 				int* m_destroyed;
 			};
 
+			// two references: the one it starts with and one added.
 			int   runs = 0, destroyed = 0;
 			auto* probe = new probe_t( &runs, &destroyed );
 			if( call_virtual< int >( probe, 0 ) != 2 )
 				return false;
+
+			// run it, then release both: the last release destroys it.
 			call_virtual< void >( probe, 3 );
+
 			if( call_virtual< int >( probe, 1 ) != 1 || destroyed != 0 )
 				return false;
+
 			return runs == 1 && call_virtual< int >( probe, 1 ) == 0 && destroyed == 1;
-		}
-
-		// the engine bridge's interface slots (docs/re/engine_events.md).
-		bool test_bridge_slots( ) {
-			static_assert( sdk::IVEngineClient::get_local_player_slot == 12 );
-			static_assert( sdk::IVEngineClient::is_in_game_slot == 25 );
-			static_assert( sdk::IVEngineClient::is_connected_slot == 26 );
-			static_assert( sdk::IVEngineClient::is_drawing_loading_image_slot == 27 );
-			static_assert( sdk::IVEngineClient::get_level_name_short_slot == 53 );
-			static_assert( sdk::IVEngineClient::is_playing_demo_slot == 78 );
-			static_assert( sdk::IVEngineClient::is_recording_demo_slot == 79 );
-			static_assert( sdk::IVEngineClient::is_paused_slot == 86 );
-			static_assert( sdk::IVEngineClient::is_split_screen_active_slot == 132 );
-			static_assert( sdk::IVEngineClient::key_binding_for_key_slot == 22 );
-			static_assert( sdk::IMaterialSystem::get_current_config_slot == 21 );
-			static_assert( sdk::IBaseClientDLL::shutdown_slot == 4 );
-			static_assert( sdk::IBaseClientDLL::level_init_post_entity_slot == 6 );
-			static_assert( sdk::IBaseClientDLL::level_shutdown_slot == 7 );
-			static_assert( sdk::IBaseClientDLL::hud_update_slot == 11 );
-			static_assert( sdk::IBaseClientDLL::frame_stage_notify_slot == 35 );
-			static_assert( sdk::IServerGameDLL::game_frame_slot == 4 );
-			static_assert( sdk::IPlayerInfoManager::get_global_vars_slot == 1 );
-			// the coop guest's (docs/re/coop.md): no destructor in these
-			// interfaces, so the same on both compilers.
-			static_assert( sdk::IBaseClientDLL::get_all_classes_slot == 8 );
-			static_assert( sdk::IBaseClientDLL::dispatch_user_message_slot == 36 );
-			static_assert( sdk::IClientEntityList::get_client_networkable_slot == 0 );
-			static_assert( sdk::IClientEntityList::get_client_entity_slot == 3 );
-			static_assert( sdk::IClientEntityList::get_highest_entity_index_slot == 6 );
-			static_assert( sdk::IClientNetworkable::get_client_class_slot == 2 );
-			static_assert( sdk::IVEngineServer::client_command_slot == 39 );
-			static_assert( sdk::IVEngineServer::get_client_convar_value_slot == 55 );
-			// the coop connection's (#612, docs/re/coop.md "Connection quality").
-			static_assert( sdk::IVEngineClient::get_net_channel_info_slot == 74 );
-			static_assert( sdk::IVEngineServer::get_player_net_info_slot == 21 );
-			static_assert( sdk::INetChannelInfo::get_avg_latency_slot == 10 );
-			static_assert( sdk::INetChannelInfo::get_avg_loss_slot == 11 );
-			static_assert( sdk::INetChannelInfo::get_avg_choke_slot == 12 );
-			// ScoreboardTempUpdate is the 61st user message on both sides; the
-			// model lookup sits after the destructor (one slot on MSVC, two on
-			// GCC) or is unavailable.
-			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-			if( signatures.scoreboard_message_type != 60 )
-				return false;
-			const std::size_t model_index = signatures.model_info_get_model_index_slot;
-			if( model_index != 0 && model_index != 2 && model_index != 3 )
-				return false;
-			// MSVC: after IHandleEntity's three slots and GetCollideable and
-			// GetNetworkable; GCC adds a destructor pair in front.
-			const std::size_t base_entity = game::portal2_engine_signatures( ).server_unknown_get_base_entity_slot;
-			if( base_entity != 5 && base_entity != 6 )
-				return false;
-			static_assert( sizeof( sdk::variant_t ) == 20 );
-			static_assert( offsetof( sdk::variant_t, fieldType ) == 16 );
-			static_assert( offsetof( sdk::server_globals_t, interval_per_tick ) == 0x1c );
-			return true;
-		}
-
-		// a signature parses, and every byte the code reads at an offset
-		// into it lies inside it: an operand is 4 bytes, and a detour moves
-		// only bytes the signature covers. those may hold wildcards: an
-		// absolute address the loader relocated is copied as it is.
-		bool signature_holds( const char* signature, std::ptrdiff_t operand, std::size_t covered ) {
-			if( !signature )
-				return true;
-
-			const pattern::bytes_t bytes = pattern::parse( signature );
-			if( bytes.empty( ) )
-				return false;
-			if( operand && ( operand < 0 || static_cast< std::size_t >( operand ) + 4 > bytes.size( ) ) )
-				return false;
-			return covered <= bytes.size( );
-		}
-
-		// the shape of every bridge signature: a null one is unavailable on
-		// this OS, and a filled one must be usable.
-		bool test_bridge_signatures( ) {
-			const game::engine_signatures_t& engine = *game::portal2( ).engine;
-			if( !signature_holds( engine.client_state_disconnect, engine.xref_client_state_disconnect_demo_recorder, 0 ) ||
-			    !signature_holds( engine.client_hud_update, engine.xref_client_hud_update_globals, 0 ) ||
-			    !signature_holds( engine.cm_end_touch, engine.xref_cm_end_touch_sad_horn, 0 ) ||
-			    !signature_holds( engine.update_seconds_taken, engine.xref_update_seconds_taken_seconds, 0 ) ||
-			    !signature_holds( engine.temp_models, engine.xref_temp_models_global, 0 ) ||
-			    !signature_holds( engine.pose_entity, engine.xref_pose_entity_set_cycle + 1, 0 ) ||
-			    !signature_holds( engine.accept_input, 0, engine.accept_input_prologue ) ||
-			    !signature_holds( engine.portal_placement, 0, engine.portal_placement_prologue ) ||
-			    !signature_holds( engine.player_process_usercmds, 0, engine.player_process_usercmds_prologue ) )
-				return false;
-
-			// the ghost's renderable vtable copy (#806): DrawModel and
-			// GetClientModelRenderable inside it, and the copy (type data in
-			// front) within what the model keeps.
-			if( engine.temp_model_renderable &&
-			    ( engine.renderable_draw_model_slot >= engine.renderable_slots || engine.renderable_model_renderable_slot >= engine.renderable_slots ||
-			      engine.renderable_model_renderable_slot == engine.renderable_draw_model_slot || engine.renderable_vtable_prefix < 1 || engine.renderable_vtable_prefix > 2 ||
-			      engine.renderable_vtable_prefix + engine.renderable_slots > 64 ) )
-				return false;
-
-			// the recorder's load right before the operand: `mov ecx, [imm32]`
-			// (8B 0D, MSVC) or `mov eax, [imm32]` (A1, GCC).
-			if( engine.client_state_disconnect ) {
-				const pattern::bytes_t bytes   = pattern::parse( engine.client_state_disconnect );
-				const auto             operand = static_cast< std::size_t >( engine.xref_client_state_disconnect_demo_recorder );
-				const bool             mov_ecx = operand >= 2 && !bytes[ operand - 2 ].m_wildcard && bytes[ operand - 2 ].m_value == 0x8b && bytes[ operand - 1 ].m_value == 0x0d;
-				const bool             mov_eax = operand >= 1 && !bytes[ operand - 1 ].m_wildcard && bytes[ operand - 1 ].m_value == 0xa1;
-				if( !mov_ecx && !mov_eax )
-					return false;
-				const std::size_t slots[]{ engine.demo_recorder_get_recording_tick_slot, engine.demo_recorder_start_recording_slot,
-				                           engine.demo_recorder_is_recording_slot, engine.demo_recorder_stop_recording_slot };
-				for( std::size_t first = 0; first < 4; ++first ) {
-					for( std::size_t second = first + 1; second < 4; ++second ) {
-						if( slots[ first ] == slots[ second ] )
-							return false;
-					}
-				}
-			}
-
-			// a detour moves whole bytes the signature fixes, and enough for a jump.
-			const std::size_t prologues[]{ engine.accept_input ? engine.accept_input_prologue : Detour::min_prologue,
-			                               engine.portal_placement ? engine.portal_placement_prologue : Detour::min_prologue,
-			                               engine.player_process_usercmds ? engine.player_process_usercmds_prologue : Detour::min_prologue };
-			for( const std::size_t prologue : prologues ) {
-				if( prologue < Detour::min_prologue || prologue > Detour::max_prologue )
-					return false;
-			}
-
-			// the entity offsets go with the server signatures.
-			if( engine.accept_input ) {
-				const std::ptrdiff_t offsets[]{ engine.entity_class_name, engine.entity_flags, engine.entity_target_name, engine.entity_abs_velocity,
-				                                engine.entity_abs_origin, engine.player_life_state, engine.player_last_command, engine.player_portals_placed,
-				                                engine.portal_is_secondary, engine.portal_placed_position };
-				for( const std::ptrdiff_t offset : offsets ) {
-					if( offset <= 0 )
-						return false;
-				}
-			}
-
-			return !engine.accept_input || ( engine.server_module && engine.server_module[ 0 ] );
-		}
-
-		bool test_ticks_from_seconds( ) {
-			constexpr float interval = 1.0f / 60.0f;
-
-			// the game adds one interval per tick to a float. over a minute
-			// the sum still rounds back to the tick; longer runs drift (ten
-			// minutes lose about six ticks), and the event then reports the
-			// game's own count, which is what it submits.
-			float seconds = 0.0f;
-			for( int tick = 0; tick < 60 * 60; ++tick )
-				seconds += interval;
-			return ticks_from_seconds( seconds, interval ) == 60 * 60 && ticks_from_seconds( 0.0f, interval ) == 0 &&
-			       ticks_from_seconds( interval * 0.4f, interval ) == 0 && ticks_from_seconds( interval * 0.6f, interval ) == 1 &&
-			       ticks_from_seconds( 1.0f, 0.0f ) == 0 && ticks_from_seconds( -1.0f, interval ) == 0;
-		}
-
-		// a ScoreboardTempUpdate time back to ticks: the server truncates the
-		// seconds * 100, and the float sum of the intervals may sit just under
-		// a whole cent, one cent short.
-		bool test_ticks_from_centiseconds( ) {
-			constexpr float interval = 1.0f / 60.0f;
-			for( std::int32_t ticks = 0; ticks <= 1000000; ++ticks ) {
-				const auto centiseconds = static_cast< std::int32_t >( static_cast< std::int64_t >( ticks ) * 100 / 60 );
-				if( ticks_from_centiseconds( centiseconds, interval ) != ticks )
-					return false;
-				if( ticks && ticks % 3 == 0 && ticks_from_centiseconds( centiseconds - 1, interval ) != ticks )
-					return false;
-			}
-
-			// the game's own float sum for a minute, as the server sends it.
-			float seconds = 0.0f;
-			for( int tick = 0; tick < 60 * 60; ++tick )
-				seconds += interval;
-			return ticks_from_centiseconds( static_cast< std::int32_t >( seconds * 100.0f ), interval ) == 60 * 60 &&
-			       ticks_from_centiseconds( 100, 0.0f ) == 0 && ticks_from_centiseconds( -1, interval ) == 0;
-		}
-
-		// the end node's skin: 3 none, 2 the second team, 1 the first, 0 both.
-		bool test_cm_end_flags( ) {
-			cm_end_flags_t flags{ true, true };
-			if( !cm_end_flags_from_skin( 3, flags ) || flags.m_first || flags.m_second )
-				return false;
-			if( !cm_end_flags_from_skin( 2, flags ) || flags.m_first || !flags.m_second )
-				return false;
-			if( !cm_end_flags_from_skin( 1, flags ) || !flags.m_first || flags.m_second )
-				return false;
-			if( !cm_end_flags_from_skin( 0, flags ) || !flags.m_first || !flags.m_second )
-				return false;
-			return !cm_end_flags_from_skin( 4, flags ) && !cm_end_flags_from_skin( -1, flags );
-		}
-
-		// a guest's buttons from its button commands (#428): two keys hold a
-		// button until both let go, a press and release within one frame is
-		// still seen once, a release typed at the console lets go of every
-		// key, and each splitscreen slot keeps its own.
-		bool test_client_buttons( ) {
-			std::size_t jump{ }, forward{ };
-			bool        down{ }, up{ true };
-			const bool  names = parse_button_command( "+jump", jump, down ) && down && parse_button_command( "-forward", forward, up ) && !up &&
-			                   client_buttons[ jump ].m_bit == button_jump && client_buttons[ forward ].m_bit == button_forward && !parse_button_command( "+jumpy", jump, down ) &&
-			                   !parse_button_command( "jump", jump, down ) && !parse_button_command( nullptr, jump, down );
-
-			ClientButtons buttons;
-			// W and Up both on +forward: held until both are up.
-			buttons.command( 0, forward, true, "87" );
-			buttons.command( 0, forward, true, "88" );
-			buttons.command( 0, forward, false, "87" );
-			const bool two_keys = buttons.held( 0 ) == button_forward;
-			buttons.command( 0, forward, false, "88" );
-			const bool released = buttons.held( 0 ) == 0 && buttons.take_seen( 0 ) == button_forward && buttons.take_seen( 0 ) == 0;
-
-			// a scroll-wheel jump: down and up between two frames.
-			buttons.command( 0, jump, true, "112" );
-			buttons.command( 0, jump, false, "112" );
-			const bool scroll = buttons.held( 0 ) == 0 && buttons.take_seen( 0 ) == button_jump && buttons.take_seen( 0 ) == 0;
-
-			// typed: "+jump" then "-jump" with no key; a typed release lets go of a key too.
-			buttons.command( 0, jump, true, nullptr );
-			const bool typed = buttons.held( 0 ) == button_jump;
-			buttons.command( 0, forward, true, "87" );
-			buttons.command( 0, forward, false, "" );
-			buttons.command( 0, jump, false, "" );
-			const bool unstuck = buttons.held( 0 ) == 0;
-
-			// slot 1 (cmd2) apart from slot 0; a bad slot or button changes nothing.
-			buttons.take_seen( 0 );
-			buttons.command( 1, jump, true, "5" );
-			buttons.command( 2, jump, true, "5" );
-			buttons.command( 0, client_button_count, true, "5" );
-			const bool slots = buttons.held( 1 ) == button_jump && buttons.held( 0 ) == 0 && buttons.take_seen( 0 ) == 0 && buttons.take_seen( 1 ) == button_jump;
-
-			const bool move = button_move( button_forward, button_forward, button_back ) == 1.0f && button_move( button_back, button_forward, button_back ) == -1.0f &&
-			                  button_move( button_forward | button_back, button_forward, button_back ) == 0.0f;
-			if( !( names && two_keys && released && scroll && typed && unstuck && slots && move ) )
-				std::printf( "  names=%d two_keys=%d released=%d scroll=%d typed=%d unstuck=%d slots=%d move=%d\n", names, two_keys, released, scroll, typed, unstuck, slots, move );
-
-			return names && two_keys && released && scroll && typed && unstuck && slots && move;
-		}
-
-		// networked fields from synthetic receive tables: own fields first,
-		// nested offsets add up, a path walks into an embedded table.
-		bool test_recv_prop_offset( ) {
-			sdk::recv_prop_t stats_props[ 2 ]{ };
-			stats_props[ 0 ].m_pVarName = "iNumPortalsPlaced";
-			stats_props[ 0 ].m_Offset   = 4;
-			stats_props[ 1 ].m_pVarName = "fNumSecondsTaken";
-			stats_props[ 1 ].m_Offset   = 0xc;
-			sdk::recv_table_t stats{ stats_props, 2, nullptr, "DT_PortalPlayerStatistics", false, false };
-
-			sdk::recv_prop_t base_props[ 2 ]{ };
-			base_props[ 0 ].m_pVarName = "m_iTeamNum";
-			base_props[ 0 ].m_Offset   = 0xf0;
-			base_props[ 1 ].m_pVarName = "m_nSkin";
-			base_props[ 1 ].m_Offset   = 0x200;
-			sdk::recv_table_t base{ base_props, 2, nullptr, "DT_BaseEntity", false, false };
-
-			sdk::recv_prop_t player_props[ 3 ]{ };
-			player_props[ 0 ].m_pVarName   = "baseclass";
-			player_props[ 0 ].m_pDataTable = &base;
-			player_props[ 1 ].m_pVarName   = "m_StatsThisLevel";
-			player_props[ 1 ].m_pDataTable = &stats;
-			player_props[ 1 ].m_Offset     = 0x23c8;
-			player_props[ 2 ].m_pVarName   = "m_nSkin";
-			player_props[ 2 ].m_Offset     = 0x300;
-			sdk::recv_table_t player{ player_props, 3, nullptr, "DT_Portal_Player", false, false };
-
-			return recv_prop_offset( &player, "m_StatsThisLevel.fNumSecondsTaken" ) == 0x23c8 + 0xc &&
-			       recv_prop_offset( &player, "m_StatsThisLevel.iNumPortalsPlaced" ) == 0x23c8 + 4 && recv_prop_offset( &player, "m_iTeamNum" ) == 0xf0 &&
-			       recv_prop_offset( &player, "m_nSkin" ) == 0x300 && recv_prop_offset( &player, "m_StatsThisLevel" ) == 0x23c8 &&
-			       recv_prop_offset( &player, "m_StatsThisLevel.m_iTeamNum" ) == -1 && recv_prop_offset( &player, "m_nSkin.x" ) == -1 &&
-			       recv_prop_offset( &player, "m_iTeam" ) == -1 && recv_prop_offset( &player, ".m_nSkin" ) == -1 && recv_prop_offset( &player, "" ) == -1 &&
-			       recv_prop_offset( nullptr, "m_nSkin" ) == -1;
-		}
-
-		bool test_find_client_class( ) {
-			sdk::client_class_t portal{ nullptr, nullptr, "CProp_Portal", nullptr, nullptr, 2 };
-			sdk::client_class_t animating{ nullptr, nullptr, "CBaseAnimating", nullptr, &portal, 1 };
-			sdk::client_class_t player{ nullptr, nullptr, "CPortal_Player", nullptr, &animating, 0 };
-			return find_client_class( &player, "CProp_Portal" ) == &portal && find_client_class( &player, "CPortal_Player" ) == &player &&
-			       !find_client_class( &player, "CProp_Portal2" ) && !find_client_class( nullptr, "CProp_Portal" ) && !find_client_class( &player, nullptr );
-		}
-
-		// the setting's value and the host's sync lines.
-		bool test_coop_text( ) {
-			std::int32_t protocol{ };
-			if( !parse_coop_protocol( "1", protocol ) || protocol != 1 || !parse_coop_protocol( "12", protocol ) || protocol != 12 )
-				return false;
-			for( const char* bad : { "", "0", "01", "-1", "1a", " 1", "99999999999" } ) {
-				if( parse_coop_protocol( bad, protocol ) )
-					return false;
-			}
-			if( parse_coop_protocol( nullptr, protocol ) )
-				return false;
-
-			if( !coop_line_safe( "start 120 sp_a1_intro1" ) )
-				return false;
-			for( const char* bad : { "", "a;quit", "a\"b", "a\nb", "a\tb" } ) {
-				if( coop_line_safe( bad ) )
-					return false;
-			}
-			std::string line( max_coop_line, 'a' );
-			if( !coop_line_safe( line.c_str( ) ) )
-				return false;
-			line += 'a';
-			return !coop_line_safe( line.c_str( ) ) && !coop_line_safe( nullptr ) && handle_index( 0x00050003u ) == 3;
-		}
-
-		// the host learns from the setting and says hello once; a stock guest
-		// is taken for stock after ten seconds; a guest that leaves is asked again.
-		bool test_coop_partner_host( ) {
-			CoopPartnerTracker coop;
-			coop.frame( coop_role_t::none, false, false, 0.0f );
-			if( coop.partner( ) != coop_partner_t::none )
-				return false;
-
-			coop.frame( coop_role_t::host, false, false, 1.0f );
-			if( coop.partner( ) != coop_partner_t::unknown || coop.host_setting( "1" ) )
-				return false;
-			coop.frame( coop_role_t::host, false, true, 2.0f );
-			if( coop.host_setting( "" ) || coop.partner( ) != coop_partner_t::unknown )
-				return false;
-			coop.frame( coop_role_t::host, false, true, 11.9f );
-			if( coop.partner( ) != coop_partner_t::unknown )
-				return false;
-			coop.frame( coop_role_t::host, false, true, 12.0f );
-			if( coop.partner( ) != coop_partner_t::stock || coop.protocol( ) != 0 )
-				return false;
-
-			// a late setting still counts; the hello goes once.
-			if( !coop.host_setting( "1" ) || coop.partner( ) != coop_partner_t::p2sr || coop.protocol( ) != 1 || coop.host_setting( "1" ) )
-				return false;
-			if( coop.host_setting( "" ) || coop.partner( ) != coop_partner_t::stock )
-				return false;
-
-			// the guest left: the next one is asked and greeted again.
-			coop.frame( coop_role_t::host, false, false, 13.0f );
-			if( coop.partner( ) != coop_partner_t::unknown )
-				return false;
-			coop.frame( coop_role_t::host, false, true, 14.0f );
-			if( !coop.host_setting( "2" ) || coop.protocol( ) != 2 )
-				return false;
-
-			// splitscreen has no channel.
-			coop.frame( coop_role_t::host, true, true, 15.0f );
-			return coop.partner( ) == coop_partner_t::splitscreen && !coop.host_setting( "1" ) && !coop.guest_hello( 1 ) && coop.protocol( ) == 0;
-		}
-
-		// the guest counts only the time it plays, and the hello wins.
-		bool test_coop_partner_guest( ) {
-			CoopPartnerTracker coop;
-			coop.frame( coop_role_t::guest, false, false, 0.0f );
-			if( coop.partner( ) != coop_partner_t::unknown || coop.host_setting( "1" ) )
-				return false;
-			coop.frame( coop_role_t::guest, false, true, 30.0f );
-			coop.frame( coop_role_t::guest, false, false, 35.0f );
-			coop.frame( coop_role_t::guest, false, true, 50.0f );
-			coop.frame( coop_role_t::guest, false, true, 59.0f );
-			if( coop.partner( ) != coop_partner_t::unknown )
-				return false;
-			if( coop.guest_hello( 0 ) || !coop.guest_hello( 1 ) || coop.partner( ) != coop_partner_t::p2sr || coop.protocol( ) != 1 )
-				return false;
-			coop.frame( coop_role_t::guest, false, true, 70.0f );
-			if( coop.partner( ) != coop_partner_t::p2sr )
-				return false;
-
-			// a new connection starts over, and a silent host is stock.
-			coop.frame( coop_role_t::none, false, false, 71.0f );
-			coop.frame( coop_role_t::guest, false, true, 72.0f );
-			coop.frame( coop_role_t::guest, false, true, 82.0f );
-			return coop.partner( ) == coop_partner_t::stock && std::strcmp( coop_partner_name( coop_partner_t::stock ), "stock" ) == 0;
-		}
-
-		// a net channel with INetChannelInfo's first 13 slots (#612): each
-		// average answers with its flow in the tenths, so the test sees which
-		// flow was read.
-		struct fake_channel_t {
-			fake_channel_t( float latency, float loss, float choke ) noexcept
-			    : m_latency{ latency }, m_loss{ loss }, m_choke{ choke } {
-			}
-
-			float m_latency;
-			float m_loss;
-			float m_choke;
-
-			virtual void unused0( ) {
-			}
-			virtual void unused1( ) {
-			}
-			virtual void unused2( ) {
-			}
-			virtual void unused3( ) {
-			}
-			virtual void unused4( ) {
-			}
-			virtual void unused5( ) {
-			}
-			virtual void unused6( ) {
-			}
-			virtual void unused7( ) {
-			}
-			virtual void unused8( ) {
-			}
-			virtual void unused9( ) {
-			}
-			virtual float GetAvgLatency( int flow ) {
-				return m_latency + 0.1f * static_cast< float >( flow );
-			}
-			virtual float GetAvgLoss( int flow ) {
-				return m_loss + 0.1f * static_cast< float >( flow );
-			}
-			virtual float GetAvgChoke( int flow ) {
-				return m_choke + 0.1f * static_cast< float >( flow );
-			}
-		};
-
-		// the connection reads the ping going out and the loss coming in, and
-		// the choke on the server's way out: the host's outgoing flow, the
-		// guest's incoming one; no channel is a host waiting or a split
-		// screen, and numbers out of range are kept in it.
-		bool test_coop_connection( ) {
-			fake_channel_t channel{ 0.04f, 0.0f, 0.0f };
-			auto*          info = reinterpret_cast< sdk::INetChannelInfo* >( &channel );
-			const auto     near = []( float value, float expected ) {
-                return std::fabs( value - expected ) < 1e-4f;
-			};
-
-			const coop_connection_t host  = read_coop_connection( coop_role_t::host, false, info );
-			const coop_connection_t guest = read_coop_connection( coop_role_t::guest, false, info );
-			const coop_connection_t local = read_coop_connection( coop_role_t::host, true, info );
-			const bool              flows = host.m_link == coop_link_t::online && near( host.m_latency, 0.04f ) && near( host.m_loss, 0.1f ) && near( host.m_choke, 0.0f ) &&
-			                   guest.m_link == coop_link_t::online && near( guest.m_latency, 0.04f ) && near( guest.m_loss, 0.1f ) && near( guest.m_choke, 0.1f ) &&
-			                   local.m_link == coop_link_t::local && near( local.m_choke, 0.1f );
-
-			const bool none    = read_coop_connection( coop_role_t::none, false, info ).m_link == coop_link_t::none;
-			const bool waiting = read_coop_connection( coop_role_t::host, false, nullptr ).m_link == coop_link_t::waiting &&
-			                     read_coop_connection( coop_role_t::guest, true, nullptr ).m_link == coop_link_t::local;
-
-			channel                       = { -1.0f, 3.0f, std::numeric_limits< float >::quiet_NaN( ) };
-			const coop_connection_t wrong = read_coop_connection( coop_role_t::host, false, info );
-			const bool              kept  = wrong.m_latency == 0.0f && wrong.m_loss == 1.0f && wrong.m_choke == 0.0f;
-
-			return flows && none && waiting && kept && std::strcmp( coop_link_name( coop_link_t::online ), "online" ) == 0;
-		}
-
-		// the four coop loading videos are kept from starting (#823); any other
-		// video, and a missing argument, plays as before.
-		bool test_coop_loading_videos( ) {
-			for( const char* video : coop_loading_videos ) {
-				if( !coop_loading_video( video ) )
-					return false;
-			}
-			return coop_loading_video( "COOP_BOTS_LOAD" ) && !coop_loading_video( "p2_menu01" ) && !coop_loading_video( "coop_bts_radar" ) &&
-			       !coop_loading_video( "coop_bots_load_" ) && !coop_loading_video( "" ) && !coop_loading_video( nullptr );
-		}
-
-		// the level resumes at the first fullscreen 0 after the fadeout, once
-		// per level, and its transition is the first transition video after
-		// the resume; out of a coop session or in challenge mode nothing is
-		// reported.
-		bool test_coop_level_tracker( ) {
-			CoopLevelTracker level;
-			if( level.fullscreen( 0, true ) )
-				return false;
-			level.fadeout( );
-			if( level.fullscreen( 1, true ) || !level.fullscreen( 0, true ) || level.fullscreen( 0, true ) )
-				return false;
-			level.fadeout( );
-			if( level.fullscreen( 0, true ) )
-				return false;
-			if( !level.transition( true ) || level.transition( true ) )
-				return false;
-
-			// the next level starts over: no fadeout yet, no resume. a video
-			// before the resume (online coop's waiting or joining video,
-			// #827) isn't the transition and doesn't use it up.
-			level.level_end( );
-			if( level.fullscreen( 0, true ) || level.transition( true ) )
-				return false;
-			level.fadeout( );
-			if( level.transition( true ) )
-				return false;
-			if( !level.fullscreen( 0, true ) || !level.transition( true ) )
-				return false;
-
-			// challenge mode and single player: nothing, and nothing is used up.
-			level.level_end( );
-			level.fadeout( );
-			if( level.fullscreen( 0, false ) || level.transition( false ) )
-				return false;
-
-			return level.fullscreen( 0, true ) && level.transition( true );
 		}
 
 		bool test_map_names( ) {
 			char name[ max_map_name ];
+			// a map path gives the bare name.
 			copy_map_name( "maps/sp_a1_intro1.bsp", name, sizeof( name ) );
+
 			if( std::strcmp( name, "sp_a1_intro1" ) != 0 )
 				return false;
+
+			// backslashes turn, a missing path gives nothing, a small buffer cuts.
 			copy_map_name( "workshop\\123\\my_map", name, sizeof( name ) );
+
 			if( std::strcmp( name, "workshop/123/my_map" ) != 0 )
 				return false;
+
 			copy_map_name( nullptr, name, sizeof( name ) );
+
 			if( name[ 0 ] )
 				return false;
 
 			char small[ 4 ];
 			copy_map_name( "mp_coop_lobby_3", small, sizeof( small ) );
+
 			return std::strcmp( small, "mp_" ) == 0;
 		}
 
@@ -612,164 +95,56 @@ namespace p2sr::tests {
 			char           text[ 64 ];
 			sdk::variant_t value{ };
 
-			value.fieldType = sdk::field_type_t::string_type;
+			// each field type in turn, formatted as text.
+
+			value.fieldType = sdk::FIELD_STRING;
 			value.iszVal    = "!player";
 			format_variant( value, text, sizeof( text ) );
+
 			if( std::strcmp( text, "!player" ) != 0 )
 				return false;
 
 			value.iszVal = nullptr;
 			format_variant( value, text, sizeof( text ) );
+
 			if( text[ 0 ] )
 				return false;
 
-			value.fieldType = sdk::field_type_t::float_type;
+			value.fieldType = sdk::FIELD_FLOAT;
 			value.flVal     = 0.5f;
 			format_variant( value, text, sizeof( text ) );
+
 			if( std::strcmp( text, "0.5" ) != 0 )
 				return false;
 
-			value.fieldType = sdk::field_type_t::integer_type;
+			value.fieldType = sdk::FIELD_INTEGER;
 			value.iVal      = -3;
 			format_variant( value, text, sizeof( text ) );
+
 			if( std::strcmp( text, "-3" ) != 0 )
 				return false;
 
-			value.fieldType   = sdk::field_type_t::vector_type;
+			value.fieldType   = sdk::FIELD_VECTOR;
 			value.vecVal[ 0 ] = 1.0f;
 			value.vecVal[ 1 ] = 2.5f;
 			value.vecVal[ 2 ] = -4.0f;
 			format_variant( value, text, sizeof( text ) );
+
 			if( std::strcmp( text, "1 2.5 -4" ) != 0 )
 				return false;
 
-			value.fieldType = sdk::field_type_t::void_type;
+			value.fieldType = sdk::FIELD_VOID;
 			format_variant( value, text, sizeof( text ) );
+
 			return text[ 0 ] == '\0';
-		}
-
-		// a run from the first counted tick to the flags, then the level end.
-		bool test_cm_timer( ) {
-			constexpr float interval = 1.0f / 60.0f;
-			CmTimerTracker  timer;
-
-			// outside challenge mode the statistic counts but the timer doesn't.
-			if( timer.sample( false, 5.0f, 100, interval ).m_started )
-				return false;
-			timer.level_end( 101 );
-
-			// the first sample may come a few ticks late; the start is where the count began.
-			if( timer.sample( true, 0.0f, 200, interval ).m_started )
-				return false;
-			const cm_timer_change_t start = timer.sample( true, 3.0f * interval, 203, interval );
-			if( !start.m_started || start.m_start_tick != 200 || start.m_stopped || !timer.running( ) )
-				return false;
-
-			float seconds = 3.0f * interval;
-			for( std::int32_t tick = 204; tick < 204 + 600; ++tick ) {
-				seconds += interval;
-				const cm_timer_change_t change = timer.sample( true, seconds, tick, interval );
-				if( change.m_started || change.m_stopped )
-					return false;
-			}
-
-			// 603 ticks counted by the flags, and the time keeps counting after.
-			const cm_timer_change_t stop = timer.finish( seconds, 803, interval );
-			if( !stop.m_stopped || !stop.m_finished || stop.m_ticks != 603 || stop.m_stop_tick != 803 || timer.running( ) )
-				return false;
-			if( timer.finish( seconds, 804, interval ).m_stopped || timer.sample( true, seconds + interval, 804, interval ).m_started )
-				return false;
-
-			// the level end after a finish stops nothing more.
-			return !timer.level_end( 900 ).m_stopped;
-		}
-
-		// a reset stops the attempt unfinished and starts the next; a level
-		// end mid-attempt stops it unfinished.
-		bool test_cm_timer_reset( ) {
-			constexpr float interval = 1.0f / 60.0f;
-			CmTimerTracker  timer;
-			timer.sample( true, interval, 10, interval );
-			timer.sample( true, 2.0f * interval, 11, interval );
-
-			const cm_timer_change_t reset = timer.sample( true, interval, 12, interval );
-			if( !reset.m_stopped || reset.m_finished || reset.m_ticks != 2 || reset.m_stop_tick != 12 || !reset.m_started || reset.m_start_tick != 11 )
-				return false;
-
-			const cm_timer_change_t end = timer.level_end( 20 );
-			if( !end.m_stopped || end.m_finished || end.m_stop_tick != 20 || timer.running( ) )
-				return false;
-
-			// a finished attempt starts again once the statistic is reset.
-			timer.sample( true, interval, 30, interval );
-			timer.finish( 2.0f * interval, 31, interval );
-			const cm_timer_change_t again = timer.sample( true, interval, 40, interval );
-			return !again.m_stopped && again.m_started && again.m_start_tick == 39;
-		}
-
-		// a coop finish takes the ticks the official result stands for.
-		bool test_cm_timer_finish_ticks( ) {
-			constexpr float interval = 1.0f / 60.0f;
-			CmTimerTracker  timer;
-			if( timer.finish_ticks( 10, 5 ).m_stopped )
-				return false;
-
-			timer.sample( true, interval, 100, interval );
-			const cm_timer_change_t stop = timer.finish_ticks( 1234, 1300 );
-			return stop.m_stopped && stop.m_finished && stop.m_ticks == 1234 && stop.m_stop_tick == 1300 && !timer.running( ) && !timer.finish_ticks( 1, 1301 ).m_stopped;
-		}
-
-		// a fly is reported once, when it starts: a count of beams without a beam.
-		bool test_crouch_fly_tracker( ) {
-			constexpr std::uint32_t none{ 0xffffffff };
-			CrouchFlyTracker        fly;
-			const bool              calm = !fly.sample( 0, none ) && !fly.sample( 1, 0x1234 ) && !fly.sample( 0, 0x1234 ) && !fly.sample( -1, none );
-			const bool              once = fly.sample( 1, none ) && !fly.sample( 1, none ) && !fly.sample( 2, none );
-			// back in a beam, or out of every beam, ends it; the next one counts again.
-			return calm && once && !fly.sample( 2, 0x1234 ) && fly.sample( 1, none ) && !fly.sample( 0, none ) && fly.sample( 1, none );
-		}
-
-		// every level event fires exactly once, and restart only for the same
-		// map without the menu in between.
-		bool test_level_tracker( ) {
-			LevelTracker level;
-			bool         restart{ };
-			if( level.frame( false, false, false, restart ) || level.level_shutdown( ) )
-				return false;
-
-			if( !level.map_loaded( "sp_a1_intro1" ) || std::strcmp( level.map( ), "sp_a1_intro1" ) != 0 )
-				return false;
-			if( level.frame( true, false, false, restart ) || level.frame( true, true, true, restart ) )
-				return false;
-			if( !level.frame( true, true, false, restart ) || restart || level.frame( true, true, false, restart ) )
-				return false;
-
-			// restart_level: the same map, never disconnected.
-			if( !level.level_shutdown( ) || level.level_shutdown( ) || level.map( )[ 0 ] )
-				return false;
-			level.map_loaded( "sp_a1_intro1" );
-			if( !level.frame( true, true, false, restart ) || !restart )
-				return false;
-
-			// the next map is no restart.
-			level.level_shutdown( );
-			level.map_loaded( "sp_a1_intro2" );
-			if( !level.frame( true, true, false, restart ) || restart )
-				return false;
-
-			// the same map again after the menu is a fresh start.
-			level.level_shutdown( );
-			level.frame( false, false, false, restart );
-			level.map_loaded( "sp_a1_intro2" );
-			return level.frame( true, true, false, restart ) && !restart;
 		}
 
 		// detour a hand-written cdecl add( a, b ) and check that the
 		// replacement runs, the trampoline still adds, and remove restores it.
-		using add_fn_t = int( P2SR_CDECL* )( int, int );
+		using add_fn_t = int ( * )( int, int );
 		add_fn_t g_add_original{ };
 
-		int P2SR_CDECL detoured_add( int a, int b ) {
+		int detoured_add( int a, int b ) {
 			return g_add_original( a, b ) + 100;
 		}
 
@@ -777,55 +152,69 @@ namespace p2sr::tests {
 			// push ebp; mov ebp, esp; mov eax, [ebp+8]; add eax, [ebp+0xc]; pop ebp; ret
 			const std::uint8_t code[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x03, 0x45, 0x0c, 0x5d, 0xc3 };
 			const std::size_t  size = os::page_size( );
-			auto*              page = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write_execute ) );
+
+			auto* page =
+			    static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write_execute ) );
 			if( !page )
 				return false;
+
 			std::memcpy( page, code, sizeof( code ) );
 			os::flush_instruction_cache( page, sizeof( code ) );
 			const auto add = reinterpret_cast< add_fn_t >( page );
 
+			// detoured, the replacement runs and a second install is refused.
 			bool passed = false;
 			{
 				Detour detour;
+
 				if( detour.install( page, 6, reinterpret_cast< void* >( &detoured_add ) ) ) {
 					g_add_original = reinterpret_cast< add_fn_t >( detour.trampoline( ) );
-					passed         = add( 2, 3 ) == 105 && g_add_original( 2, 3 ) == 5 && !detour.install( page, 6, reinterpret_cast< void* >( &detoured_add ) );
-					passed         = detour.remove( ) && passed;
+					passed         = add( 2, 3 ) == 105 && g_add_original( 2, 3 ) == 5 &&
+					         !detour.install( page, 6, reinterpret_cast< void* >( &detoured_add ) );
+					passed = detour.remove( ) && passed;
 				}
+
+				// removed, the bytes and the result are the original's.
 				passed = passed && std::memcmp( page, code, sizeof( code ) ) == 0 && add( 2, 3 ) == 5;
 
 				// too few bytes for the jump: refused, nothing changed.
-				passed = passed && !detour.install( page, 4, reinterpret_cast< void* >( &detoured_add ) ) && std::memcmp( page, code, sizeof( code ) ) == 0;
+				passed = passed && !detour.install( page, 4, reinterpret_cast< void* >( &detoured_add ) ) &&
+				         std::memcmp( page, code, sizeof( code ) ) == 0;
 			}
 
 			os::free_pages( page, size );
 			return passed;
 		}
 
-		// GetSteamID's CSteamID as the boards know it (#495): an individual
+		// GetSteamID's CSteamID as the boards know it: an individual
 		// account in the public universe gives the same id as the local
 		// player's info; anything else is 0.
 		bool test_steam_id_conversion( ) {
+			// one account, and the id its player info gives.
 			const std::uint32_t account = 12345678;
-			std::uint8_t        info[ player_info_size ]{ };
-			std::memcpy( info + player_info_friends_id, &account, sizeof( account ) );
+			sdk::player_info_t  info{ };
+			info.friendsID = account;
+
 			// universe 1, individual (type 1), desktop instance 1.
-			const std::uint64_t desktop = 0x0110000100000000ull | account;
-			if( individual_steam_id( desktop ) != 76561197972611406ull || individual_steam_id( desktop ) != steam_id_from_player_info( info ) )
+			const std::uint64_t desktop = sdk::player_steam_id( account );
+			if( individual_steam_id( desktop ) != 76561197972611406ull ||
+			    individual_steam_id( desktop ) != steam_id_from_player_info( info ) )
 				return false;
+
 			// another instance is the same account.
 			if( individual_steam_id( 0x0110000000000000ull | account ) != 76561197972611406ull )
 				return false;
+
+			// no account, another account type and another universe give 0.
 			const std::uint64_t anonymous_server = 0x0140000000000000ull | account;  // type 4
 			const std::uint64_t beta_universe    = 0x0210000100000000ull | account;  // universe 2
-			return individual_steam_id( 0 ) == 0 && individual_steam_id( 0x0110000100000000ull ) == 0 && individual_steam_id( anonymous_server ) == 0 &&
-			       individual_steam_id( beta_universe ) == 0;
+
+			return individual_steam_id( 0 ) == 0 && individual_steam_id( sdk::player_steam_id( 0 ) ) == 0 &&
+			       individual_steam_id( anonymous_server ) == 0 && individual_steam_id( beta_universe ) == 0;
 		}
 
-		// the Steam API first, the local player's info only when Steam has no
-		// answer: before Steam is initialised, without the exports, or for an
-		// id that isn't an individual account. nothing is called through a
-		// null pointer on the way.
+		// the Steam API first, the local player's info only when Steam has no answer (not initialised, no exports, or a
+		// non-individual id). nothing is called through a null pointer on the way.
 		namespace steam_fakes {
 			int           users_given{ };
 			int           ids_asked{ };
@@ -833,12 +222,12 @@ namespace p2sr::tests {
 			void*         user{ };
 			std::uint64_t raw_id{ };
 
-			void* P2SR_CDECL steam_user( ) {
+			sdk::ISteamUser* steam_user( ) {
 				++users_given;
-				return user;
+				return static_cast< sdk::ISteamUser* >( user );
 			}
 
-			std::uint64_t P2SR_CDECL steam_id( void* asked ) {
+			std::uint64_t steam_id( sdk::ISteamUser* asked ) {
 				++ids_asked;
 				return asked == user ? raw_id : 0;
 			}
@@ -858,16 +247,19 @@ namespace p2sr::tests {
 		bool test_steam_id_fallback( ) {
 			namespace fake                      = steam_fakes;
 			const std::uint64_t from_map        = 76561197960265729ull;
-			const std::uint64_t signed_in       = 0x0110000100000000ull | 12345678u;
+			const std::uint64_t signed_in       = sdk::player_steam_id( 12345678u );
 			const std::uint64_t from_steam      = 76561197972611406ull;
 			int                 steam_interface = 0;
 
 			// no exports (the module isn't there): the player's info, and Steam is never called.
 			SteamUser missing;
 			fake::reset( &steam_interface, signed_in );
-			if( missing.connect( "p2sr_no_such_steam_api.dll" ) || missing.connected( ) || missing.steam_id_or( &fake::player_info, &from_map ) != from_map ||
-			    fake::users_given != 0 || fake::fallbacks != 1 )
+
+			if( missing.connect( "p2sr_no_such_steam_api.dll" ) || missing.connected( ) ||
+			    missing.steam_id_or( &fake::player_info, &from_map ) != from_map || fake::users_given != 0 ||
+			    fake::fallbacks != 1 )
 				return false;
+
 			// no fallback either: 0.
 			if( missing.steam_id_or( nullptr, nullptr ) != 0 )
 				return false;
@@ -876,13 +268,18 @@ namespace p2sr::tests {
 			SteamUser user;
 			user.connect( &fake::steam_user, &fake::steam_id );
 			fake::reset( nullptr, signed_in );
-			if( user.steam_id( ) != 0 || user.steam_id_or( &fake::player_info, &from_map ) != from_map || fake::ids_asked != 0 || fake::fallbacks != 1 )
+
+			if( user.steam_id( ) != 0 || user.steam_id_or( &fake::player_info, &from_map ) != from_map ||
+			    fake::ids_asked != 0 || fake::fallbacks != 1 )
 				return false;
 
 			// Steam is up: its account wins and the player's info isn't asked.
 			fake::reset( &steam_interface, signed_in );
-			if( user.steam_id_or( &fake::player_info, &from_map ) != from_steam || fake::fallbacks != 0 || fake::ids_asked != 1 )
+
+			if( user.steam_id_or( &fake::player_info, &from_map ) != from_steam || fake::fallbacks != 0 ||
+			    fake::ids_asked != 1 )
 				return false;
+
 			// remembered: Steam isn't asked again.
 			if( user.steam_id( ) != from_steam || fake::users_given != 1 || fake::ids_asked != 1 )
 				return false;
@@ -891,137 +288,198 @@ namespace p2sr::tests {
 			SteamUser odd;
 			odd.connect( &fake::steam_user, &fake::steam_id );
 			fake::reset( &steam_interface, 0x0140000000000000ull | 12345678u );
+
 			if( odd.steam_id_or( &fake::player_info, &from_map ) != from_map || fake::fallbacks != 1 )
 				return false;
 
 			// disconnected: back to the fallback alone.
 			user.disconnect( );
 			fake::reset( &steam_interface, signed_in );
-			return !user.connected( ) && user.steam_id_or( &fake::player_info, &from_map ) == from_map && fake::users_given == 0;
+
+			return !user.connected( ) && user.steam_id_or( &fake::player_info, &from_map ) == from_map &&
+			       fake::users_given == 0;
 		}
 
-		// the Steam ID from player_info_t's account id, and the playdemo line
-		// for a demo path (#91).
-		bool test_player_info_and_demos( ) {
-			std::uint8_t        info[ player_info_size ]{ };
-			const std::uint32_t account = 12345678;
-			std::memcpy( info + player_info_friends_id, &account, sizeof( account ) );
-			if( steam_id_from_player_info( info ) != 76561197972611406ull || steam_id_from_player_info( nullptr ) != 0 )
-				return false;
-			std::uint8_t empty[ player_info_size ]{ };
-			if( steam_id_from_player_info( empty ) != 0 )
+		// the playdemo line for a demo path; names that aren't a demo or could end the command are refused.
+		bool check_play_demo_command( ) {
+			char        command[ 128 ];
+			const char* problem{ };
+
+			if( !play_demo_command( "C:/Users/a b/p2sr/demos/run.dem", command, sizeof( command ), problem ) || problem ||
+			    std::strcmp( command, "playdemo \"C:/Users/a b/p2sr/demos/run.dem\"" ) != 0 )
 				return false;
 
-			char command[ 128 ];
-			if( !play_demo_command( "C:/Users/a b/p2sr/demos/run.dem", command, sizeof( command ) ) || std::strcmp( command, "playdemo \"C:/Users/a b/p2sr/demos/run.dem\"" ) != 0 )
-				return false;
 			// a name with another dot keeps its .dem, or playdemo would take ".83" as the extension.
-			if( !play_demo_command( "C:/p2sr/demos/sp_a1_intro3_20261201-002053_2.83.dem", command, sizeof( command ) ) ||
+			if( !play_demo_command( "C:/p2sr/demos/sp_a1_intro3_20261201-002053_2.83.dem", command,
+			                        sizeof( command ), problem ) ||
 			    std::strcmp( command, "playdemo \"C:/p2sr/demos/sp_a1_intro3_20261201-002053_2.83.dem\"" ) != 0 )
 				return false;
-			if( !play_demo_command( "/home/a/.local/share/p2sr-client/demos/RUN.DEM", command, sizeof( command ) ) )
-				return false;
-			char tiny[ 8 ];
-			for( const char* bad : { "", ".dem", "run.txt", "run", "a;quit.dem", "a\"b.dem", "a\nb.dem" } ) {
-				if( play_demo_command( bad, command, sizeof( command ) ) )
-					return false;
-			}
-			if( play_demo_command( nullptr, command, sizeof( command ) ) || play_demo_command( "long_name.dem", tiny, sizeof( tiny ) ) )
+
+			if( !play_demo_command( "/home/a/.local/share/p2sr-client/demos/RUN.DEM", command, sizeof( command ),
+			                        problem ) )
 				return false;
 
-			// the second splitscreen player's name (#855): quotes, semicolons
-			// and control characters go; 31 bytes at most, never half a UTF-8
-			// character.
-			if( !second_player_name_command( "Runner \"X\"; quit\n", command, sizeof( command ) ) || std::strcmp( command, "name2 \"Runner X quit\"" ) != 0 )
+			// whether a path is refused for a reason with that text in it.
+			const auto refused = [ & ]( const char* path, std::size_t size, const char* reason ) {
+				return !play_demo_command( path, command, size, problem ) && problem && std::strstr( problem, reason );
+			};
+
+			for( const char* other : { "", ".dem", "run.txt", "run" } ) {
+				if( !refused( other, sizeof( command ), "isn't a demo" ) )
+					return false;
+			}
+
+			for( const char* bad : { "a;quit.dem", "a\"b.dem", "a\nb.dem" } ) {
+				if( !refused( bad, sizeof( command ), "Rename the demo" ) )
+					return false;
+			}
+
+			return refused( nullptr, sizeof( command ), "isn't a demo" ) && refused( "long_name.dem", 8, "too long" );
+		}
+
+		// whether no demo plays in that state, for a reason with that text in it.
+		bool says( const demo_player_state_t& state, const char* reason ) {
+			const char* const problem = demo_player_problem( state );
+			return problem && std::strstr( problem, reason );
+		}
+
+		// when no demo can play, and what the player reads then.
+		bool check_demo_player_problem( ) {
+			demo_player_state_t state{ };
+			state.m_recorder_found = true;
+
+			const bool plays = !demo_player_problem( state );
+
+			// a recording ends with the map that playdemo leaves; without a map nothing ends it.
+			state.m_recording  = true;
+			const bool refused = says( state, "records another" );
+
+			state.m_in_map      = true;
+			const bool from_map = !demo_player_problem( state );
+
+			state                = { };
+			const bool not_found = says( state, "wasn't found" );
+
+			// the recorder is let go of with the hooks.
+			state.m_closing    = true;
+			const bool closing = says( state, "closing" );
+
+			return plays && refused && from_map && not_found && closing;
+		}
+
+		// the second splitscreen player's name: quotes, semicolons
+		// and control characters go; 31 bytes at most, never half a UTF-8
+		// character.
+		bool check_second_player_name( ) {
+			char command[ 128 ];
+			char tiny[ 8 ];
+
+			if( !second_player_name_command( "Runner \"X\"; quit\n", command, sizeof( command ) ) ||
+			    std::strcmp( command, "name2 \"Runner X quit\"" ) != 0 )
 				return false;
+
 			if( !second_player_name_command( "abcdefghijklmnopqrstuvwxyz01234567", command, sizeof( command ) ) ||
 			    std::strcmp( command, "name2 \"abcdefghijklmnopqrstuvwxyz01234\"" ) != 0 )
 				return false;
+
 			// 29 bytes, then a 3-byte character that doesn't fit.
-			if( !second_player_name_command( "abcdefghijklmnopqrstuvwxyz012\xE2\x9C\x93", command, sizeof( command ) ) ||
+			if( !second_player_name_command( "abcdefghijklmnopqrstuvwxyz012\xE2\x9C\x93", command,
+			                                 sizeof( command ) ) ||
 			    std::strcmp( command, "name2 \"abcdefghijklmnopqrstuvwxyz012\"" ) != 0 )
 				return false;
-			if( !second_player_name_command( "J\xC3\xA9r\xC3\xB4me", command, sizeof( command ) ) || std::strcmp( command, "name2 \"J\xC3\xA9r\xC3\xB4me\"" ) != 0 )
+
+			if( !second_player_name_command( "J\xC3\xA9r\xC3\xB4me", command, sizeof( command ) ) ||
+			    std::strcmp( command, "name2 \"J\xC3\xA9r\xC3\xB4me\"" ) != 0 )
 				return false;
-			return !second_player_name_command( "\"\";", command, sizeof( command ) ) && !second_player_name_command( nullptr, command, sizeof( command ) ) &&
+
+			// nothing left of the name, no name, or no room.
+			return !second_player_name_command( "\"\";", command, sizeof( command ) ) &&
+			       !second_player_name_command( nullptr, command, sizeof( command ) ) &&
 			       !second_player_name_command( "Runner", tiny, sizeof( tiny ) );
 		}
 
-		void set_config_word( std::uint8_t* config, std::size_t offset, std::uint32_t value ) {
-			std::memcpy( config + offset, &value, sizeof( value ) );
+		// the Steam ID from player_info_t's account id, the playdemo line
+		// for a demo path and the second player's name command.
+		bool test_player_info_and_demos( ) {
+			sdk::player_info_t info{ };
+			info.friendsID = 12345678;
+
+			if( steam_id_from_player_info( info ) != 76561197972611406ull )
+				return false;
+
+			// no account, no id.
+			if( steam_id_from_player_info( { } ) != 0 )
+				return false;
+
+			return check_play_demo_command( ) && check_demo_player_problem( ) && check_second_player_name( );
 		}
 
-		// the video mode from a material system config: the size at 0 and 4,
-		// windowed (bit 0) and no border (bit 17) in the flags at 0x34 (#154).
+		// the video mode from a material system config, beside another flag.
 		bool test_video_mode_from_config( ) {
-			alignas( 4 ) std::uint8_t config[ 0x64 ]{ };
-			const auto&               view = *reinterpret_cast< const sdk::MaterialSystemConfig* >( config );
+			constexpr std::uint32_t      other{ 0x10 };
+			sdk::MaterialSystem_Config_t config{ };
 
 			std::int32_t width{ };
 			std::int32_t height{ };
 			bool         windowed{ };
 			bool         borderless{ };
-			if( video_mode_from_config( view, width, height, windowed, borderless ) )
+
+			// an empty config has no size.
+			if( video_mode_from_config( config, width, height, windowed, borderless ) )
 				return false;
 
-			set_config_word( config, sdk::MaterialSystemConfig::width_offset, 1280 );
-			set_config_word( config, sdk::MaterialSystemConfig::height_offset, 720 );
-			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x10 );
-			if( !video_mode_from_config( view, width, height, windowed, borderless ) || width != 1280 || height != 720 || windowed || borderless )
+			// a fullscreen 1280 by 720.
+			config.m_Width  = 1280;
+			config.m_Height = 720;
+			config.m_Flags  = other;
+
+			if( !video_mode_from_config( config, width, height, windowed, borderless ) || width != 1280 ||
+			    height != 720 || windowed || borderless )
 				return false;
 
-			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x11 );
-			if( !video_mode_from_config( view, width, height, windowed, borderless ) || !windowed || borderless )
+			// windowed, then without a border.
+			config.m_Flags = other | sdk::MATSYS_VIDCFG_FLAGS_WINDOWED;
+
+			if( !video_mode_from_config( config, width, height, windowed, borderless ) || !windowed || borderless )
 				return false;
 
-			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x20011 );
-			if( !video_mode_from_config( view, width, height, windowed, borderless ) || !windowed || !borderless )
+			config.m_Flags = other | sdk::MATSYS_VIDCFG_FLAGS_WINDOWED | sdk::MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER;
+
+			if( !video_mode_from_config( config, width, height, windowed, borderless ) || !windowed || !borderless )
 				return false;
 
 			// fullscreen keeps a no-border flag from before; it means nothing there.
-			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x20010 );
-			return video_mode_from_config( view, width, height, windowed, borderless ) && !windowed && !borderless;
+			config.m_Flags = other | sdk::MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER;
+			return video_mode_from_config( config, width, height, windowed, borderless ) && !windowed && !borderless;
 		}
 
-		// a stand-in for the engine's ICvar: slots 9, 10 and 13 (RegisterCommand,
-		// UnregisterCommand, FindCommand) over a list, and listdemo, whose
+		// a stand-in for the engine's ICvar: slots 9, 10 and 13 (RegisterConCommand,
+		// UnregisterConCommand, FindCommandBase) over a list, and listdemo, whose
 		// command VMT the registry borrows.
 		struct fake_cvar_t {
-			void**                                           m_vmt;
-			static inline std::vector< con_command_base_t* > registered;
-			static inline con_command_base_t                 listdemo{ "listdemo", "", 0 };
-			static inline void*                              fake_vmt[ 1 ]{ };
+			void**                                            m_vmt;
+			static inline std::vector< sdk::ConCommandBase* > m_registered;
+			static inline sdk::ConCommandBase                 m_listdemo{ "listdemo", "", 0 };
+			static inline void*                               m_fake_vmt[ 1 ]{ };
 
-			static void P2SR_THISCALL_HOOK Register( void* P2SR_EDX, void* command ) {
-				registered.push_back( static_cast< con_command_base_t* >( command ) );
+			static void __fastcall Register( void*, __edx, void* command ) {
+				m_registered.push_back( static_cast< sdk::ConCommandBase* >( command ) );
 			}
-			static void P2SR_THISCALL_HOOK Unregister( void* P2SR_EDX, void* command ) {
-				registered.erase( std::remove( registered.begin( ), registered.end( ), command ), registered.end( ) );
+
+			static void __fastcall Unregister( void*, __edx, void* command ) {
+				m_registered.erase( std::remove( m_registered.begin( ), m_registered.end( ), command ), m_registered.end( ) );
 			}
-			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
+
+			static void* __fastcall Find( void*, __edx, const char* name ) {
 				if( std::strcmp( name, "listdemo" ) == 0 )
-					return &listdemo;
-				for( con_command_base_t* command : registered ) {
-					if( std::strcmp( command->m_name, name ) == 0 )
+					return &m_listdemo;
+
+				for( sdk::ConCommandBase* command : m_registered ) {
+					if( std::strcmp( command->m_pszName, name ) == 0 )
 						return command;
 				}
+
 				return nullptr;
-			}
-		};
-
-		// an engine CCommand as callbacks receive it: argc first, argv at 1032.
-		struct fake_command_t {
-			alignas( 8 ) std::uint8_t m_bytes[ sizeof( sdk::CCommand ) ]{ };
-
-			explicit fake_command_t( std::initializer_list< const char* > arguments ) {
-				const int count = static_cast< int >( arguments.size( ) );
-				std::memcpy( m_bytes, &count, sizeof( count ) );
-				std::size_t index = 0;
-				for( const char* argument : arguments )
-					std::memcpy( m_bytes + 1032 + index++ * sizeof( const char* ), &argument, sizeof( argument ) );
-			}
-			const sdk::CCommand& command( ) const noexcept {
-				return *reinterpret_cast< const sdk::CCommand* >( m_bytes );
 			}
 		};
 
@@ -1031,807 +489,319 @@ namespace p2sr::tests {
 			std::string  m_second;
 		};
 
+		// the mod command's callback: what it was called with.
+		void record_mod_call( void* context, std::int32_t count, const char* const* arguments ) {
+			auto* seen = static_cast< mod_calls_t* >( context );
+			++seen->m_calls;
+			seen->m_count  = count;
+			seen->m_second = count > 1 ? arguments[ 1 ] : "";
+		}
+
+		// a mod adds a command and a cvar; duplicates, empty names and engine names are refused.
+		bool add_mod_entries( EngineModConsole& console, mod_calls_t& calls ) {
+			return console.add_command( "mymod_hello", "says hello", &record_mod_call, &calls ) &&
+			       !console.add_command( "MYMOD_HELLO", "", &record_mod_call, &calls ) &&
+			       !console.add_command( "listdemo", "", &record_mod_call, &calls ) &&
+			       !console.add_command( "", "", &record_mod_call, &calls ) &&
+			       console.add_cvar( "mymod_speed", "how fast", "1" ) && !console.add_cvar( "mymod_hello", "", "0" ) &&
+			       fake_cvar_t::m_registered.size( ) == 2;
+		}
+
+		// the engine runs both, the API reads and sets the cvar, and the command is removed by name.
+		bool use_mod_entries( EngineModConsole& console, const mod_calls_t& calls ) {
+			// the engine calls the command's callback with its arguments.
+			const fake_command_t hello{ "mymod_hello", "world" };
+			static_cast< sdk::ConCommand* >( fake_cvar_t::m_registered[ 0 ] )->m_fnCommandCallback( hello.command( ) );
+
+			if( !( calls.m_calls == 1 && calls.m_count == 2 && calls.m_second == "world" ) )
+				return false;
+
+			// the cvar's command sets it; the API reads and sets it too.
+			const fake_command_t speed{ "mymod_speed", "5" };
+			static_cast< sdk::ConCommand* >( fake_cvar_t::m_registered[ 1 ] )->m_fnCommandCallback( speed.command( ) );
+
+			if( !( console.cvar_text( "mymod_speed" ) && std::strcmp( console.cvar_text( "mymod_speed" ), "5" ) == 0 &&
+			       console.set_cvar_text( "mymod_speed", "7" ) &&
+			       std::strcmp( console.cvar_text( "MYMOD_SPEED" ), "7" ) == 0 && !console.cvar_text( "mymod_hello" ) &&
+			       !console.set_cvar_text( "nothing", "1" ) ) )
+				return false;
+
+			console.remove_command( "mymod_hello" );
+
+			return fake_cvar_t::m_registered.size( ) == 1;
+		}
+
 		// a mod's command and cvar go through the registry and come out by
 		// name; duplicates and engine names are refused; removing unregisters.
 		bool test_mod_console( ) {
+			// a fake engine console with listdemo.
 			void* table[ 14 ]{ };
-			table[ 9 ]                  = reinterpret_cast< void* >( &fake_cvar_t::Register );
-			table[ 10 ]                 = reinterpret_cast< void* >( &fake_cvar_t::Unregister );
-			table[ 13 ]                 = reinterpret_cast< void* >( &fake_cvar_t::Find );
-			fake_cvar_t::listdemo.m_vmt = fake_cvar_t::fake_vmt;
-			fake_cvar_t::registered.clear( );
+			table[ 9 ]                    = reinterpret_cast< void* >( &fake_cvar_t::Register );
+			table[ 10 ]                   = reinterpret_cast< void* >( &fake_cvar_t::Unregister );
+			table[ 13 ]                   = reinterpret_cast< void* >( &fake_cvar_t::Find );
+			fake_cvar_t::m_listdemo.m_vmt = fake_cvar_t::m_fake_vmt;
+			fake_cvar_t::m_registered.clear( );
 			fake_cvar_t cvar{ table };
 
 			ConsoleCommandRegistry registry;
+
 			if( !registry.connect( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
 				return false;
+
+			// a mod's console adds and uses its entries.
 			mod_calls_t calls;
-			bool        ok = false;
+			bool        passed = false;
 			{
 				EngineModConsole console{ registry };
-				const auto       callback = []( void* context, std::int32_t count, const char* const* arguments ) {
-                    auto* seen = static_cast< mod_calls_t* >( context );
-                    ++seen->m_calls;
-                    seen->m_count  = count;
-                    seen->m_second = count > 1 ? arguments[ 1 ] : "";
-				};
-				ok = console.add_command( "mymod_hello", "says hello", callback, &calls ) && !console.add_command( "MYMOD_HELLO", "", callback, &calls ) &&
-				     !console.add_command( "listdemo", "", callback, &calls ) && !console.add_command( "", "", callback, &calls ) &&
-				     console.add_cvar( "mymod_speed", "how fast", "1" ) && !console.add_cvar( "mymod_hello", "", "0" ) && fake_cvar_t::registered.size( ) == 2;
 
-				// the engine calls the command's callback with its arguments.
-				const fake_command_t hello{ "mymod_hello", "world" };
-				static_cast< con_command_t* >( fake_cvar_t::registered[ 0 ] )->m_callback( hello.command( ) );
-				ok = ok && calls.m_calls == 1 && calls.m_count == 2 && calls.m_second == "world";
-
-				// the cvar's command sets it; the API reads and sets it too.
-				const fake_command_t speed{ "mymod_speed", "5" };
-				static_cast< con_command_t* >( fake_cvar_t::registered[ 1 ] )->m_callback( speed.command( ) );
-				ok = ok && console.cvar_text( "mymod_speed" ) && std::strcmp( console.cvar_text( "mymod_speed" ), "5" ) == 0 && console.set_cvar_text( "mymod_speed", "7" ) &&
-				     std::strcmp( console.cvar_text( "MYMOD_SPEED" ), "7" ) == 0 && !console.cvar_text( "mymod_hello" ) && !console.set_cvar_text( "nothing", "1" );
-
-				console.remove_command( "mymod_hello" );
-				ok = ok && fake_cvar_t::registered.size( ) == 1;
+				passed = add_mod_entries( console, calls ) && use_mod_entries( console, calls );
 			}
+
 			// the console going away takes the rest with it.
-			ok = ok && fake_cvar_t::registered.empty( );
+			passed = passed && fake_cvar_t::m_registered.empty( );
 			registry.disconnect( );
-			return ok;
+
+			return passed;
 		}
 
-		// a camera at (10, 20, 30) looking along +x with a 90 degree field of
-		// view: Source's view axes (x forward, y left, z up) to the device's
-		// (x right, y up), then a perspective with near 4 and far 4096.
-		view_matrix_t test_view( ) {
-			const float near_plane = 4.0f, far_plane = 4096.0f;
-			const float a = far_plane / ( far_plane - near_plane ), b = -near_plane * far_plane / ( far_plane - near_plane );
-			// rows: right = -y, up = z, depth = x; translated by -camera.
-			return { { { 0, -1, 0, 20 }, { 0, 0, 1, -30 }, { a, 0, 0, -10 * a + b }, { 1, 0, 0, -10 } } };
-		}
-
-		// projecting and casting back agree; the centre looks straight ahead;
-		// behind the camera there is no screen point.
-		// a game command that isn't there (the coop level timing's, on a build
-		// without them) leaves the wrap out and changes nothing, so its event
-		// stays off.
+		// a missing game command leaves the wrap out, so its event stays off.
 		bool test_command_wrap_missing( ) {
+			// an engine that has only listdemo.
 			void* table[ 14 ]{ };
 			table[ 13 ] = reinterpret_cast< void* >( &fake_cvar_t::Find );
-			fake_cvar_t::registered.clear( );
+			fake_cvar_t::m_registered.clear( );
 			fake_cvar_t cvar{ table };
 
 			CommandWrap wrap;
-			const auto  callback = []( const sdk::CCommand& ) {
-            };
-			return !wrap.install( reinterpret_cast< sdk::ICvar* >( &cvar ), coop_transition_video_command, callback ) && !wrap.installed( ) &&
-			       !wrap.install( nullptr, coop_transition_fadeout_command, callback );
+			const auto  callback = []( const sdk::CCommand& ) {};
+
+			// wrapping a command it lacks, or with no engine, fails.
+			return !wrap.install( reinterpret_cast< sdk::ICvar* >( &cvar ), coop_transition_video_command, callback ) &&
+			       !wrap.installed( ) && !wrap.install( nullptr, coop_transition_fadeout_command, callback );
 		}
 
-		bool test_world_view( ) {
-			const view_matrix_t view = test_view( );
-			float               x = 0, y = 0;
-			if( !world_to_screen( view, { 110, 20, 30 }, 1280, 720, x, y ) || std::fabs( x - 640 ) > 0.01f || std::fabs( y - 360 ) > 0.01f )
-				return false;
-			if( world_to_screen( view, { -50, 20, 30 }, 1280, 720, x, y ) )
+		// the engine's block for a loaded map (48 MB on Linux) once missed the
+		// arena: it grew by less than its own search asks for.
+		bool test_arena_big_blocks( ) {
+			namespace arena = savestates::arena;
+
+			if( !arena::initialize( std::size_t{ 256 } << 20 ) )
 				return false;
 
-			const vector_t point{ 300, -40, 75 };
-			if( !world_to_screen( view, point, 1280, 720, x, y ) )
-				return false;
-			vector_t origin{ }, direction{ };
-			if( !screen_ray( view, x, y, 1280, 720, origin, direction ) )
-				return false;
-			// the point lies on the ray: its offset from the origin is parallel to the direction.
-			const vector_t offset{ point.m_x - origin.m_x, point.m_y - origin.m_y, point.m_z - origin.m_z };
-			const float    along = offset.m_x * direction.m_x + offset.m_y * direction.m_y + offset.m_z * direction.m_z;
-			const vector_t miss{ offset.m_x - along * direction.m_x, offset.m_y - along * direction.m_y, offset.m_z - along * direction.m_z };
-			const float    distance = std::sqrt( miss.m_x * miss.m_x + miss.m_y * miss.m_y + miss.m_z * miss.m_z );
-			// and the centre's ray starts near the camera, along +x.
-			vector_t      centre_origin{ }, centre_direction{ };
-			const bool    centre = screen_ray( view, 640, 360, 1280, 720, centre_origin, centre_direction );
-			view_matrix_t singular{ };
-			view_matrix_t inverse{ };
-			return along > 0 && distance < 0.05f && centre && std::fabs( centre_origin.m_x - 14 ) < 0.01f && std::fabs( centre_origin.m_y - 20 ) < 0.01f &&
-			       std::fabs( centre_direction.m_x - 1 ) < 0.0001f && !invert( singular, inverse ) && !screen_ray( singular, 1, 1, 2, 2, centre_origin, centre_direction );
-		}
-
-		// the test view's near plane and the camera's place; a polygon or
-		// segment through the near plane is cut there.
-		bool test_world_depth( ) {
-			const view_matrix_t view  = test_view( );
-			const depth_map_t   depth = depth_mapping( view );
-			vector_t            camera{ };
-			if( std::fabs( near_depth( depth ) - 4.0f ) > 0.01f || !camera_position( view, camera ) || std::fabs( camera.m_x - 10 ) > 0.01f || std::fabs( camera.m_y - 20 ) > 0.01f || std::fabs( camera.m_z - 30 ) > 0.01f )
-				return false;
-
-			// in front: as it is; across the near plane: cut, every point at
-			// least near deep; behind: nothing.
-			screen_point_t    points[ max_polygon + 1 ];
-			const vector_t    ahead[ 4 ]{ { 110, 0, 20 }, { 110, 40, 20 }, { 110, 40, 40 }, { 110, 0, 40 } };
-			const vector_t    across[ 4 ]{ { 0, 0, 20 }, { 110, 0, 20 }, { 110, 0, 40 }, { 0, 0, 40 } };
-			const vector_t    behind[ 4 ]{ { 0, 0, 20 }, { 5, 0, 20 }, { 5, 0, 40 }, { 0, 0, 40 } };
-			const std::size_t whole = polygon_to_screen( view, ahead, 4, 1280, 720, 4.0f, points );
-			if( whole != 4 || std::fabs( points[ 0 ].m_w - 100 ) > 0.01f )
-				return false;
-			const std::size_t cut  = polygon_to_screen( view, across, 4, 1280, 720, 4.0f, points );
-			bool              deep = cut == 4;
-			for( std::size_t index = 0; index < cut; ++index )
-				deep = deep && points[ index ].m_w >= 4.0f - 0.001f;
-			// the depth a shape is tested at (#408): a little nearer than the
-			// point, in the buffer's 0 to 1, never nearer than the near plane.
-			const float true_depth = depth.m_a + depth.m_b / 100.0f;
-			const float tested     = scene_depth( depth, 100.0f, 4.0f );
-			if( !( tested < true_depth ) || !( tested > depth.m_a + depth.m_b / 98.0f ) || std::fabs( scene_depth( depth, 4.5f, 4.0f ) ) > 0.0001f || scene_depth( depth, 1e30f, 4.0f ) > 1.0f )
-				return false;
-
-			screen_point_t a{ }, b{ };
-			return deep && polygon_to_screen( view, behind, 4, 1280, 720, 4.0f, points ) == 0 && !segment_to_screen( view, { -10, 20, 30 }, { 0, 20, 30 }, 1280, 720, 4.0f, a, b ) &&
-			       segment_to_screen( view, { 0, 20, 30 }, { 110, 20, 30 }, 1280, 720, 4.0f, a, b ) && std::fabs( a.m_w - 4 ) < 0.001f && std::fabs( b.m_x - 640 ) < 0.01f &&
-			       std::fabs( b.m_y - 360 ) < 0.01f;
-		}
-
-		// the flat shapes: a line is a pixel-weight band with a feather either
-		// side whatever its length; a rounded rectangle's outline stays in its
-		// box and faces out; a filled shape takes the triangles it says;
-		// colours blend; labels stack up clear of each other and the ones
-		// that would go too far aren't placed.
-		bool test_overlay_shapes( ) {
-			shape_vertex_t           vertices[ 64 * 3 ]{ };
-			overlay::triangle_sink_t sink{ vertices, 0, 64 };
-			if( !overlay::add_line( sink, 10, 10, 110, 10, 2.0f, 0xFF102030u ) || sink.m_count != overlay::line_triangles )
-				return false;
-			float top = 1e9f, bottom = -1e9f;
-			bool  ok = true;
-			for( std::size_t index = 0; index < sink.m_count * 3; ++index ) {
-				const shape_vertex_t& vertex = vertices[ index ];
-				top                          = std::fmin( top, vertex.m_y );
-				bottom                       = std::fmax( bottom, vertex.m_y );
-				// the core is opaque, the feather's edge clear.
-				const float offset = std::fabs( vertex.m_y - 10 );
-				ok                 = ok && ( offset > 1.5f ? ( vertex.m_colour >> 24 ) == 0 : vertex.m_colour == 0xFF102030u ) && vertex.m_u == 0.0f && vertex.m_v == 0.0f;
-			}
-			if( !ok || std::fabs( top - 8 ) > 0.001f || std::fabs( bottom - 12 ) > 0.001f )
-				return false;
-			// nothing for a point; no room, no line.
-			sink.m_count = 0;
-			if( !overlay::add_line( sink, 5, 5, 5, 5, 2, 1 ) || sink.m_count != 0 )
-				return false;
-			overlay::triangle_sink_t full{ vertices, 60, 64 };
-			if( overlay::add_line( full, 0, 0, 10, 0, 1, 1 ) || full.m_count != 60 )
-				return false;
-			// a world edge (#408): each end has its depth, u counts the pixels
-			// along it (its caps too), v marks it.
-			const overlay::line_depth_t ends{ 0.25f, 0.75f };
-			if( !overlay::add_line( sink, 10, 10, 110, 10, 2.0f, 0xFF102030u, &ends ) || sink.m_count != overlay::line_triangles )
-				return false;
-			for( std::size_t index = 0; index < sink.m_count * 3; ++index ) {
-				const shape_vertex_t& vertex = vertices[ index ];
-				const bool            start  = vertex.m_x < 60;
-				ok                           = ok && vertex.m_z == ( start ? 0.25f : 0.75f ) && vertex.m_u == ( start ? 0.0f : 102.0f ) && vertex.m_v == 1.0f && std::fabs( vertex.m_x - ( start ? 9 : 111 ) ) < 0.001f;
-			}
-			sink.m_count = 0;
-			if( !ok )
-				return false;
-
-			overlay::edge_point_t outline[ overlay::rounded_points ];
-			overlay::rounded_outline( 100, 50, 180, 76, 8, outline );
-			for( const overlay::edge_point_t& point : outline ) {
-				ok = ok && point.m_x >= 99.999f && point.m_x <= 180.001f && point.m_y >= 49.999f && point.m_y <= 76.001f && std::fabs( std::hypot( point.m_nx, point.m_ny ) - 1 ) < 0.001f &&
-				     ( point.m_x - 140 ) * point.m_nx + ( point.m_y - 63 ) * point.m_ny > 0;
-			}
-			shape_vertex_t           shape_vertices[ overlay::shape_triangles( overlay::rounded_points, true ) * 3 ]{ };
-			overlay::triangle_sink_t shapes{ shape_vertices, 0, overlay::shape_triangles( overlay::rounded_points, true ) };
-			if( !ok || !overlay::add_shape( shapes, outline, overlay::rounded_points, 0xA80C0D0Fu, 0xFF5B9DFFu, 1.5f ) || shapes.m_count != shapes.m_capacity ||
-			    overlay::add_shape( shapes, outline, overlay::rounded_points, 1, 1, 1 ) || shape_vertices[ 0 ].m_colour != 0xA80C0D0Fu )
-				return false;
-
-			// colours: over an opaque ground stays opaque; alpha scales.
-			const std::uint32_t mixed = overlay::over( 0x80FFFFFFu, 0xFF000000u );
-			if( ( mixed >> 24 ) != 0xFF || ( mixed & 0xFF ) < 0x7F || ( mixed & 0xFF ) > 0x81 || overlay::over( 0, 0 ) != 0 || overlay::over( 0xFF123456u, 0x80FFFFFFu ) != 0xFF123456u ||
-			    scale_alpha( 0x80FF0000u, 0.5f ) != 0x40FF0000u || scale_alpha( 0x80FF0000u, 2.0f ) != 0x80FF0000u || scale_alpha( 0x80FF0000u, -1.0f ) != 0x00FF0000u ||
-			    overlay::ease_out( 0 ) != 0 || overlay::ease_out( 1 ) != 1 || !( overlay::ease_out( 0.5f ) > 0.5f ) || overlay::ease_out( 2 ) != 1 )
-				return false;
-
-			// three pills at one spot and one apart: the second and third stack
-			// up 4 pixels clear; a fourth would go too far; the one apart stays.
-			overlay::label_box_t boxes[ 5 ]{
-			    { 100, 100, 80, 26, 0, false },
-			    { 110, 104, 60, 26, 0, false },
-			    { 90, 98, 100, 26, 0, false },
-			    { 300, 100, 80, 26, 0, false },
-			    { 100, 100, 80, 26, 0, false },
-			};
-			overlay::layout_labels( boxes, 5, 4, 70 );
-			const auto clear = [ & ]( std::size_t a, std::size_t b ) {
-				const float a_top = boxes[ a ].m_y - boxes[ a ].m_shift, b_top = boxes[ b ].m_y - boxes[ b ].m_shift;
-				return a_top + boxes[ a ].m_height + 4 <= b_top + 0.001f || b_top + boxes[ b ].m_height + 4 <= a_top + 0.001f || boxes[ a ].m_x + boxes[ a ].m_width + 4 <= boxes[ b ].m_x ||
-				       boxes[ b ].m_x + boxes[ b ].m_width + 4 <= boxes[ a ].m_x;
-			};
-			return boxes[ 0 ].m_placed && boxes[ 0 ].m_shift == 0 && boxes[ 1 ].m_placed && std::fabs( boxes[ 1 ].m_shift - 34 ) < 0.001f && boxes[ 2 ].m_placed &&
-			       std::fabs( boxes[ 2 ].m_y - boxes[ 2 ].m_shift - 40 ) < 0.001f && boxes[ 3 ].m_placed && boxes[ 3 ].m_shift == 0 && !boxes[ 4 ].m_placed && clear( 0, 1 ) &&
-			       clear( 0, 2 ) && clear( 1, 2 ) && clear( 0, 3 );
-		}
-
-		// a box has twelve edges of its three lengths and six faces facing
-		// out; the shapes reach the screen through the triple buffer, a layer
-		// fading in, then out once cleared; a keyed shape drawn again keeps
-		// its fade and tweens to its new colour, a new key fades in; clearing
-		// publishes one empty frame, then frames cost nothing.
-		bool test_world_draw( ) {
-			vector_t edges[ 12 ][ 2 ];
-			box_edges( { 0, 0, 0 }, { 2, 4, 6 }, 0.0f, edges );
-			int lengths[ 3 ]{ };
-			for( const auto& edge : edges ) {
-				const float dx = edge[ 1 ].m_x - edge[ 0 ].m_x, dy = edge[ 1 ].m_y - edge[ 0 ].m_y, dz = edge[ 1 ].m_z - edge[ 0 ].m_z;
-				const float length = std::sqrt( dx * dx + dy * dy + dz * dz );
-				lengths[ 0 ] += std::fabs( length - 2 ) < 0.001f;
-				lengths[ 1 ] += std::fabs( length - 4 ) < 0.001f;
-				lengths[ 2 ] += std::fabs( length - 6 ) < 0.001f;
-			}
-			if( lengths[ 0 ] != 4 || lengths[ 1 ] != 4 || lengths[ 2 ] != 4 )
-				return false;
-			// a quarter turn swaps the box's x and y extents.
-			box_edges( { 0, 0, 0 }, { 2, 4, 6 }, 90.0f, edges );
-			float largest_x = 0;
-			for( const auto& edge : edges )
-				largest_x = std::fmax( largest_x, std::fabs( edge[ 0 ].m_x ) );
-			if( std::fabs( largest_x - 2 ) > 0.001f )
-				return false;
-			// each face's corners lie half the box out along its normal.
-			vector_t faces[ 6 ][ 4 ], normals[ 6 ];
-			box_faces( { 1, 2, 3 }, { 2, 4, 6 }, 30.0f, faces, normals );
-			const float halves[ 3 ]{ 1, 2, 3 };
-			for( int face = 0; face < 6; ++face ) {
-				for( const vector_t& corner : faces[ face ] ) {
-					const float out = ( corner.m_x - 1 ) * normals[ face ].m_x + ( corner.m_y - 2 ) * normals[ face ].m_y + ( corner.m_z - 3 ) * normals[ face ].m_z;
-					if( std::fabs( out - halves[ face / 2 ] ) > 0.001f )
-						return false;
-				}
-			}
-
-			auto        frame     = std::make_unique< screen_frame_t >( );
-			std::size_t triangles = 99, labels = 99;
-			frame->m_triangles = 99;
-
-			auto                draw = std::make_unique< WorldDraw >( );
-			const view_matrix_t view = test_view( );
-			draw->frame( *frame, view, 1280, 720, 0.0 );  // nothing to draw: an empty frame
-			triangles = frame->m_triangles;
-			if( triangles != 0 || !draw->add_box( draw_layer_t::triggers, { 200, 20, 30 }, { 32, 32, 32 }, 0, 0xFF00FFFFu ) ||
-			    !draw->add_line( draw_layer_t::triggers, { 100, 0, 30 }, { -100, 0, 30 }, 0xFFFFFFFFu ) || !draw->add_label( draw_layer_t::triggers, { 200, 20, 46 }, "Portal Entry", 0xFF7FD1B9u ) )
-				return false;
-			// the first frame starts the fade: nothing shows yet.
-			draw->frame( *frame, view, 1280, 720, 1.0 );
-			triangles = frame->m_triangles;
-			if( triangles != 0 || !draw->busy( ) )
-				return false;
-			// faded in: the box's faces (two triangles each) and twelve edges,
-			// the line cut at the near plane, the label above the box.
-			draw->frame( *frame, view, 1280, 720, 1.2 );
-			triangles                   = frame->m_triangles;
-			const shape_vertex_t* drawn = frame->m_vertices.data( );
-			labels                      = frame->m_label_count;
-			const screen_label_t* label = frame->m_labels.data( );
-			if( triangles != 6 * 2 + 12 * overlay::line_triangles + overlay::line_triangles || labels != 1 || std::strcmp( label->m_text, "Portal Entry" ) != 0 || label->m_y > 360 ||
-			    std::fabs( label->m_x - 640 ) > 0.01f || label->m_opacity != 1.0f || label->m_key == 0 || draw->count( ) != 3 )
-				return false;
-			// faces toward the camera lighter and more opaque than the far ones.
-			const std::uint32_t front = drawn[ 0 ].m_colour, back = drawn[ 6 * 3 ].m_colour;
-			bool                in_depth = true;  // every corner has a depth in the buffer's range (#408)
-			for( std::size_t index = 0; index < triangles * 3; ++index )
-				in_depth = in_depth && drawn[ index ].m_z >= 0.0f && drawn[ index ].m_z < 1.0f;
-			if( front == back || !in_depth )
-				return false;
-
-			// each layer clears only its own shapes; the cleared layer fades out.
-			if( !draw->add_line( draw_layer_t::ghost, { 100, 0, 0 }, { 110, 0, 0 }, 0xFFFFA040u ) )
-				return false;
-			draw->clear( draw_layer_t::triggers );
-			draw->frame( *frame, view, 1280, 720, 1.25 );
-			triangles = frame->m_triangles;
-			if( draw->count( ) != 1 || triangles <= overlay::line_triangles )
-				return false;
-			draw->frame( *frame, view, 1280, 720, 1.45 );
-			triangles = frame->m_triangles;
-			if( triangles != overlay::line_triangles || drawn[ 1 ].m_colour != 0xFFFFA040u )
-				return false;
-			draw->clear( draw_layer_t::ghost );
-			draw->frame( *frame, view, 1280, 720, 1.5 );
-			draw->frame( *frame, view, 1280, 720, 1.7 );
-			triangles = frame->m_triangles;
-			if( triangles != 0 || draw->busy( ) )
-				return false;
-
-			// keyed: drawn again in another colour, it keeps its fade and
-			// tweens; a new key in a layer that shows fades in.
-			draw->add_line( draw_layer_t::triggers, { 200, 0, 0 }, { 200, 10, 0 }, 0xFF000000u, 7 );
-			draw->frame( *frame, view, 1280, 720, 2.0 );
-			draw->frame( *frame, view, 1280, 720, 2.2 );
-			draw->clear( draw_layer_t::triggers );
-			draw->add_line( draw_layer_t::triggers, { 200, 0, 0 }, { 200, 10, 0 }, 0xFF0000FFu, 7 );
-			draw->add_line( draw_layer_t::triggers, { 200, 0, 0 }, { 200, 10, 0 }, 0xFFFF0000u, 8 );
-			draw->frame( *frame, view, 1280, 720, 2.26 );
-			triangles                    = frame->m_triangles;
-			const std::uint32_t tweening = drawn[ 1 ].m_colour, appearing = drawn[ overlay::line_triangles * 3 + 1 ].m_colour;
-			if( triangles != 2 * overlay::line_triangles || ( tweening >> 24 ) != 0xFF || ( tweening & 0xFF ) == 0 || ( tweening & 0xFF ) == 0xFF || ( appearing >> 24 ) == 0 ||
-			    ( appearing >> 24 ) == 0xFF || draw->count( ) != 2 )
-				return false;
-			draw->clear( draw_layer_t::triggers );
-			draw->frame( *frame, view, 1280, 720, 2.5 );
-			draw->frame( *frame, view, 1280, 720, 2.7 );
-
-			// a panel over the screen's right dims the labels under it, fading
-			// in; moved to the left, away from the label, it fades out (#874).
-			draw->add_label( draw_layer_t::triggers, { 200, 20, 46 }, "Portal Entry", 0xFF7FD1B9u );
-			draw->frame( *frame, view, 1280, 720, 3.0 );
-			draw->frame( *frame, view, 1280, 720, 3.2 );
-			draw->set_label_shade( shade_side_t::right, 900.0f );
-			draw->frame( *frame, view, 1280, 720, 3.26 );
-			const float dimming = frame->m_labels[ 0 ].m_opacity;
-			draw->frame( *frame, view, 1280, 720, 3.4 );
-			const float dimmed = frame->m_labels[ 0 ].m_opacity;
-			draw->set_label_shade( shade_side_t::left, 100.0f );
-			draw->frame( *frame, view, 1280, 720, 3.6 );
-			if( frame->m_label_count != 1 || !( dimming < 1.0f && dimming > dimmed ) || std::fabs( dimmed - WorldDraw::label_shade_alpha ) > 0.01f || frame->m_labels[ 0 ].m_opacity != 1.0f )
-				return false;
-			draw->set_label_shade( shade_side_t::none, 0.0f );
-			draw->clear( draw_layer_t::triggers );
-			draw->frame( *frame, view, 1280, 720, 3.8 );
-			draw->frame( *frame, view, 1280, 720, 4.0 );
-
-			// a full list refuses more.
-			for( std::size_t index = 0; index < WorldDraw::max_shapes; ++index )
-				draw->add_line( draw_layer_t::triggers, { 100, 0, 0 }, { 110, 0, 0 }, 0 );
-			return !draw->add_line( draw_layer_t::ghost, { 100, 0, 0 }, { 110, 0, 0 }, 0 ) && text_key( "a" ) != text_key( "b" ) && text_key( "" ) != 0;
-		}
-
-		// the world drawing's frames (#408): a published frame shows at every
-		// present until a newer one, which lets the older go; one drawn
-		// against the scene's depth shows at the next present only, and one
-		// that couldn't be is drawn over everything there; with every frame
-		// in use there is none to fill until one is let go.
-		bool test_screen_lines( ) {
-			auto lines    = std::make_unique< ScreenLines >( );
-			bool in_scene = true;
-			if( lines->pending( ) || lines->present( in_scene ) || in_scene )
-				return false;
-
-			screen_frame_t* first = lines->begin( );
-			first->m_triangles    = 1;
-			lines->publish( first );
-			screen_frame_t* second = lines->begin( );
-			if( !second || second == first )
-				return false;
-			second->m_triangles = 2;
-			lines->publish( second );
-			if( !lines->pending( ) || lines->present( in_scene ) != second || in_scene || lines->present( in_scene ) != second || !lines->pending( ) )
-				return false;
-
-			screen_frame_t* scene = lines->begin( );
-			scene->m_triangles    = 3;
-			lines->show( scene, true );
-			if( !lines->pending( ) || lines->present( in_scene ) != scene || !in_scene || lines->pending( ) || lines->present( in_scene ) || in_scene )
-				return false;
-			screen_frame_t* whole = lines->begin( );
-			lines->show( whole, false );
-			if( lines->present( in_scene ) != whole || in_scene )
-				return false;
-
-			// one published just before the 3D view came back never shows after it.
-			screen_frame_t* paused = lines->begin( );
-			paused->m_triangles    = 4;
-			lines->publish( paused );
-			whole = lines->begin( );
-			lines->show( whole, true );
-			if( lines->present( in_scene ) != whole || !in_scene || lines->pending( ) || lines->present( in_scene ) )
-				return false;
-
-			// whole is held; the rest can be filled, then none.
-			screen_frame_t* taken[ ScreenLines::frame_count ]{ };
-			std::size_t     count = 0;
-			while( count < ScreenLines::frame_count && ( taken[ count ] = lines->begin( ) ) != nullptr )
-				++count;
-			if( count != ScreenLines::frame_count - 1 || lines->begin( ) )
-				return false;
-			lines->release( taken[ 1 ] );
-			return lines->begin( ) == taken[ 1 ] && lines->index_of( whole ) < ScreenLines::frame_count && lines->index_of( nullptr ) >= ScreenLines::frame_count;
-		}
-
-		// the soft shapes (#371): a capsule's outline hugs its two circles and
-		// turns once around them; its triangles and a ribbon's reach the
-		// screen with a line's; a capsule the camera is in, or a ribbon
-		// behind it, draws nothing; clearing fades it out, then publishes one
-		// empty frame.
-		bool test_world_draw_shapes( ) {
-			const view_matrix_t view = test_view( );
-			float               x = 0, y = 0, depth = 0;
-			const bool          projected =
-			    world_to_screen( view, { 110, 20, 30 }, 1280, 720, x, y, depth ) && std::fabs( depth - 100 ) < 0.01f && std::fabs( pixel_scale( view, 1280, 720 ) - 500 ) < 0.01f;
-
-			// circles of 10 and 20 pixels, 100 apart: every point on its circle,
-			// the bigger one owning more of the outline, facing outward.
-			outline_point_t outline[ outline_points ];
-			capsule_outline( { 100, 100, 10, 0 }, { 200, 100, 20, 0 }, outline );
-			std::size_t on_b = 0, switches = 0;
-			bool        hugs = true;
-			for( std::size_t index = 0; index < outline_points; ++index ) {
-				const outline_point_t& point  = outline[ index ];
-				const float            cx     = point.m_on_b ? 200.0f : 100.0f;
-				const float            radius = point.m_on_b ? 20.0f : 10.0f;
-				hugs                          = hugs && std::fabs( std::hypot( point.m_x - cx, point.m_y - 100.0f ) - radius ) < 0.01f && ( point.m_x - cx ) * point.m_nx + ( point.m_y - 100.0f ) * point.m_ny > 0;
-				on_b += point.m_on_b ? 1 : 0;
-				switches += point.m_on_b != outline[ ( index + 1 ) % outline_points ].m_on_b ? 1 : 0;
-			}
-			if( !projected || !hugs || on_b <= outline_points / 2 || switches != 2 )
-				return false;
-
-			auto frame = std::make_unique< screen_frame_t >( );
-			auto draw  = std::make_unique< WorldDraw >( );
-			// 200 units ahead: a capsule, a ribbon, a line, a handle; a capsule
-			// around the camera and a ribbon behind it draw nothing.
-			if( !draw->add_capsule( draw_layer_t::ghost, { 210, 20, 20 }, { 210, 20, 40 }, 10, 0x665B9DFFu, 0xE6ADCEFFu ) ||
-			    !draw->add_ribbon( draw_layer_t::ghost, { 210, 0, 30 }, { 210, 40, 30 }, 8, 0, 0x805B9DFFu, 0x005B9DFFu ) ||
-			    !draw->add_line( draw_layer_t::ghost, { 210, 0, 0 }, { 210, 10, 0 }, 0xFFFFFFFFu ) || !draw->add_capsule( draw_layer_t::ghost, { 12, 20, 30 }, { 12, 20, 30 }, 10, 1, 1 ) ||
-			    !draw->add_ribbon( draw_layer_t::ghost, { -50, 0, 30 }, { 210, 0, 30 }, 8, 8, 1, 1 ) || draw->add_capsule( draw_layer_t::ghost, { }, { }, 0.0f, 1, 1 ) ||
-			    !draw->add_dot( draw_layer_t::ghost, { 210, 20, 30 }, 4.5f, 0xFFECEDEFu, 0xFF5B9DFFu ) || draw->add_dot( draw_layer_t::ghost, { }, 0.0f, 1, 1 ) )
-				return false;
-			draw->frame( *frame, view, 1280, 720, 0.0 );
-			draw->frame( *frame, view, 1280, 720, 0.2 );
-			std::size_t           triangles = frame->m_triangles;
-			const shape_vertex_t* vertices  = frame->m_vertices.data( );
-			const bool            drawn     = triangles == outline_points * 7 + 2 + 4 + overlay::line_triangles + overlay::shape_triangles( 16, true ) && vertices[ 0 ].m_colour == 0x1A5B9DFFu;
-			draw->clear( draw_layer_t::ghost );
-			draw->frame( *frame, view, 1280, 720, 0.25 );
-			triangles         = frame->m_triangles;
-			const bool fading = triangles != 0 && draw->busy( );
-			draw->frame( *frame, view, 1280, 720, 0.45 );
-			triangles = frame->m_triangles;
-			return drawn && fading && triangles == 0 && !draw->busy( );
-		}
-
-		// a batch of user commands: the newest first, then backups; only the
-		// newest and the dropped ones count, and none while paused.
-		bool test_batch_buttons( ) {
-			sdk::CUserCmd       commands[ 4 ]{ };
-			const std::uint32_t buttons[]{ button_jump, button_duck, button_attack, button_use };
-			for( std::size_t index = 0; index < 4; ++index )
-				commands[ index ].buttons = buttons[ index ];
-
-			return batch_buttons( commands, 1, 4, 0, false ) == button_jump && batch_buttons( commands, 2, 4, 0, false ) == ( button_jump | button_duck ) &&
-			       batch_buttons( commands, 2, 4, 1, false ) == ( button_jump | button_duck | button_attack ) &&
-			       batch_buttons( commands, 2, 4, 9, false ) == ( button_jump | button_duck | button_attack | button_use ) && batch_buttons( commands, 6, 4, 0, false ) == ( button_jump | button_duck | button_attack | button_use ) &&
-			       batch_buttons( commands, 2, 4, 0, true ) == 0 && batch_buttons( commands, 0, 4, 0, false ) == 0 && batch_buttons( nullptr, 2, 4, 0, false ) == 0;
-		}
-
-		// #796: a feature's inputs replace the movement of every command it
-		// gives one for, by the tick each was made on; numbers, ticks, seeds
-		// and the commands it refuses stay as they were.
-		bool test_replace_commands( ) {
-			sdk::CUserCmd commands[ 3 ]{ };
-			for( std::int32_t index = 0; index < 3; ++index ) {
-				commands[ index ].command_number = 100 - index;
-				commands[ index ].tick_count     = 50 - index;
-				commands[ index ].random_seed    = 7;
-				commands[ index ].forwardmove    = -1.0f;
-				commands[ index ].buttons        = button_duck;
-				commands[ index ].weaponselect   = 3;
-			}
-
-			struct asked_t {
-				std::int32_t m_ticks[ 4 ];
-				std::int32_t m_count;
-			} asked{ };
-			const command_source_fn_t source = []( void* context, std::int32_t tick, player_command_t& command ) {
-				auto* seen                           = static_cast< asked_t* >( context );
-				seen->m_ticks[ seen->m_count++ & 3 ] = tick;
-				if( tick == 49 )
-					return false;  // this one keeps its own
-				command.m_angles  = { 10.0f, static_cast< float >( tick ), 0.0f };
-				command.m_forward = 175.0f;
-				command.m_side    = -175.0f;
-				command.m_buttons = button_jump;
-				command.m_impulse = 101;
-				command.m_mouse_x = -4;
-				return true;
-			};
-
-			replace_commands( commands, 3, source, &asked );
-			const sdk::CUserCmd& newest   = commands[ 0 ];
-			const bool           replaced = newest.viewangles.x == 10.0f && newest.viewangles.y == 50.0f && newest.forwardmove == 175.0f && newest.sidemove == -175.0f &&
-			                      newest.upmove == 0.0f && newest.buttons == button_jump && newest.impulse == 101 && newest.mousedx == -4 && newest.mousedy == 0 &&
-			                      commands[ 2 ].viewangles.y == 48.0f && commands[ 2 ].forwardmove == 175.0f;
-			const bool kept = newest.command_number == 100 && newest.tick_count == 50 && newest.random_seed == 7 && newest.weaponselect == 3 && commands[ 1 ].forwardmove == -1.0f &&
-			                  commands[ 1 ].buttons == button_duck;
-			const bool asked_each = asked.m_count == 3 && asked.m_ticks[ 0 ] == 50 && asked.m_ticks[ 1 ] == 49 && asked.m_ticks[ 2 ] == 48;
-
-			// no commands or no source: nothing happens.
-			replace_commands( nullptr, 3, source, &asked );
-			replace_commands( commands, 3, nullptr, &asked );
-			return replaced && kept && asked_each && asked.m_count == 3;
-		}
-
-		// the buttons let go of after a demo (#334, #529): the player's
-		// movement and action keys, each once and named without its '-', and
-		// none of the '+'/'-' pairs that act on the game's UI as they go up
-		// (the CM leaderboard, the scoreboard, the gesture menus, the GameUI
-		// and debug panels).
-		bool test_held_buttons( ) {
-			const auto held = []( const char* name ) {
-				return std::any_of( std::begin( held_buttons ), std::end( held_buttons ), [ name ]( const char* button ) {
-					return std::strcmp( button, name ) == 0;
-				} );
-			};
-			for( std::size_t index = 0; index < held_button_count; ++index ) {
-				const char* name = held_buttons[ index ];
-				if( !name || !name[ 0 ] || name[ 0 ] == '+' || name[ 0 ] == '-' || std::strlen( name ) + 2 > 32 )
+			// blocks of the sizes a map load asks for all come from the arena.
+			for( const std::size_t megabytes : { 1u, 16u, 33u, 48u, 65u } ) {
+				void* const block = arena::allocate( ( megabytes << 20 ) + 19 );
+				if( !block || !arena::contains( block ) )
 					return false;
-				for( std::size_t other = index + 1; other < held_button_count; ++other ) {
-					if( std::strcmp( name, held_buttons[ other ] ) == 0 )
-						return false;
-				}
+
+				arena::free( block );
 			}
 
-			const char* const keys[]{ "moveleft", "moveright", "forward", "back", "jump", "duck", "use", "attack", "attack2", "speed", "walk", "zoom" };
-			const char* const ui[]{ "leaderboard", "mouse_menu", "mouse_menu_playtest", "mouse_menu_taunt", "score", "showscores", "graph", "quick_ping", "showportals",
-			                        "posedebug", "camin", "camout", "camdistance", "cammousemove", "demoui2", "showbudget", "showvprof", "vgui_drawtree", "mat_texture_list", "voicerecord" };
-			return std::all_of( std::begin( keys ), std::end( keys ), held ) && std::none_of( std::begin( ui ), std::end( ui ), held );
+			// and the arena is still sound.
+			char error[ 128 ]{ };
+			return arena::check( error, sizeof( error ) );
 		}
 
-		// #208, #393: only a savestate's or a run save's files in the game's
-		// save folder move to the client's folders; the game's own saves, the
-		// level state files and anything else keep their names.
+		// how many videos a set of them closed for good.
+		int g_closed_videos{ };
+
+		void close_video( void* ) {
+			++g_closed_videos;
+		}
+
+		// slot 0 is saved, a video opens, slot 1 is saved.
+		void open_between( savestates::PinSet< 4 >& videos, void* video ) {
+			g_closed_videos = 0;
+			videos.pin( 0 );
+			videos.created( video );
+			videos.pin( 1 );
+		}
+
+		// a video goes with its last savestate, but not after a load of one without it: its memory is another's then.
+		bool test_pinned_videos( ) {
+			int video{ };
+
+			// still in the level that has it.
+			savestates::PinSet< 4 > closed;
+			open_between( closed, &video );
+			if( closed.destroyed( &video ) )
+				return false;
+
+			closed.unpin( 1, &close_video );
+			if( g_closed_videos != 1 )
+				return false;
+
+			savestates::PinSet< 4 > lost;
+			open_between( lost, &video );
+			lost.discard( 0, &close_video );
+			lost.revive( 0 );
+			lost.unpin( 1, &close_video );
+			if( g_closed_videos != 0 )
+				return false;
+
+			// another one at the same address leaves the savestate its own.
+			savestates::PinSet< 4 > shared;
+			open_between( shared, &video );
+			shared.discard( 0, &close_video );
+			shared.revive( 0 );
+			shared.created( &video );
+			if( !shared.destroyed( &video ) )
+				return false;
+
+			shared.discard( 1, &close_video );
+			shared.revive( 1 );
+
+			return g_closed_videos == 0 && !shared.destroyed( &video );
+		}
+
+		// a save name that isn't moved leaves the output alone.
+		bool name_kept( const char* name, const char* run_saves ) {
+			char out[ 260 ];
+			copy_text( out, "untouched" );
+			return !redirect_save_name( name, run_saves, out, sizeof( out ) ) && std::strcmp( out, "untouched" ) == 0;
+		}
+
+		// only the Vault and Container Ride saves move to the run saves' folder, under exactly their names; the game's
+		// own saves, level state files and anything else keep theirs.
 		bool test_save_redirect_names( ) {
-			const char* folder    = "C:/data/savestates";
 			const char* run_saves = "C:/data/saves";
 			char        out[ SaveRedirect::max_path ];
 			const auto  moved = [ & ]( const char* name, const char* expected ) {
-                return redirect_save_name( name, folder, run_saves, out, sizeof( out ) ) && std::strcmp( out, expected ) == 0;
+                return redirect_save_name( name, run_saves, out, sizeof( out ) ) && std::strcmp( out, expected ) == 0;
 			};
-			const auto kept = [ & ]( const char* name ) {
-				copy_text( out, "untouched" );
-				return !redirect_save_name( name, folder, run_saves, out, sizeof( out ) ) && std::strcmp( out, "untouched" ) == 0;
-			};
-			const bool savestates = moved( "SAVE\\76561198000000000\\p2sr_savestate_1.sav", "C:/data/savestates/p2sr_savestate_1.sav" ) &&
-			                        moved( "save/76561198000000000/P2SR_SAVESTATE_9.tga", "C:/data/savestates/P2SR_SAVESTATE_9.tga" ) &&
-			                        moved( "//DEFAULT_WRITE_PATH/SAVE/76561198000000000/p2sr_savestate_2.sav", "C:/data/savestates/p2sr_savestate_2.sav" ) &&
-			                        moved( "SAVE/p2sr_savestate_3.sav", "C:/data/savestates/p2sr_savestate_3.sav" );
-			const bool others = kept( "SAVE\\76561198000000000\\quick.sav" ) && kept( "SAVE\\76561198000000000\\sp_a1_intro3.HL1" ) && kept( "SAVE\\76561198000000000\\*.HL?" ) &&
-			                    kept( "maps/p2sr_savestate_1.bsp" ) && kept( "p2sr_savestate_1.sav" ) && kept( "SAVE\\steam\\p2sr_savestate_1.sav" ) &&
-			                    kept( "SAVE\\1\\2\\p2sr_savestate_1.sav" ) && kept( "SAVE\\\\p2sr_savestate_1.sav" ) && kept( "SAVEGAME/p2sr_savestate_1.sav" ) &&
-			                    kept( "C:/data/savestates/p2sr_savestate_1.sav" ) && kept( "//DEFAULT_WRITE_PATH" ) && kept( "" ) && kept( nullptr );
-			// a name that wouldn't fit is left alone too.
-			char       small[ 16 ];
-			const bool fits = !redirect_save_name( "SAVE/1/p2sr_savestate_1.sav", folder, run_saves, small, sizeof( small ) );
-			return savestates && others && fits && !redirect_save_name( "SAVE/1/p2sr_savestate_1.sav", "", "", out, sizeof( out ) );
-		}
 
-		// #393: the Vault and Container Ride saves go to the run saves'
-		// folder, also while savestates are off (no savestates folder), and
-		// only under exactly their names.
-		bool test_run_save_redirect_names( ) {
-			const char* run_saves = "C:/data/saves";
-			char        out[ SaveRedirect::max_path ];
-			const auto  moved = [ & ]( const char* name, const char* expected ) {
-                return redirect_save_name( name, nullptr, run_saves, out, sizeof( out ) ) && std::strcmp( out, expected ) == 0;
-			};
-			const auto kept = [ & ]( const char* name ) {
-				copy_text( out, "untouched" );
-				return !redirect_save_name( name, nullptr, run_saves, out, sizeof( out ) ) && std::strcmp( out, "untouched" ) == 0;
-			};
+			// the run saves move, whatever the case, separators and search path prefix.
 			const bool run = moved( "SAVE\\76561198000000000\\p2sr_vault.sav", "C:/data/saves/p2sr_vault.sav" ) &&
 			                 moved( "save/76561198000000000/P2SR_VAULT.TGA", "C:/data/saves/P2SR_VAULT.TGA" ) &&
-			                 moved( "//DEFAULT_WRITE_PATH/SAVE/76561198000000000/p2sr_containerride.sav", "C:/data/saves/p2sr_containerride.sav" ) &&
-			                 moved( "//MOD\\Save\\p2sr_ContainerRide.sav", "C:/data/saves/p2sr_ContainerRide.sav" ) && moved( "SAVE/1/p2sr_vault", "C:/data/saves/p2sr_vault" );
-			const bool others = kept( "SAVE\\76561198000000000\\vault.sav" ) && kept( "SAVE\\76561198000000000\\containerridesave.sav" ) &&
-			                    kept( "SAVE\\76561198000000000\\p2sr_vault2.sav" ) && kept( "SAVE\\76561198000000000\\p2sr_vault_old.sav" ) &&
-			                    kept( "SAVE\\76561198000000000\\p2sr_savestate_1.sav" ) && kept( "SAVE\\76561198000000000\\sp_a1_intro1.HL1" ) && kept( "maps/p2sr_vault.sav" ) &&
-			                    kept( "p2sr_vault.sav" ) && kept( "SAVE\\1\\2\\p2sr_vault.sav" );
-			// with no run saves' folder only savestates move.
-			const bool savestates_only = !redirect_save_name( "SAVE/1/p2sr_vault.sav", "C:/data/savestates", nullptr, out, sizeof( out ) ) &&
-			                             redirect_save_name( "SAVE/1/p2sr_savestate_1.sav", "C:/data/savestates", nullptr, out, sizeof( out ) );
-			return run && others && savestates_only;
+			                 moved( "//DEFAULT_WRITE_PATH/SAVE/76561198000000000/p2sr_containerride.sav",
+			                        "C:/data/saves/p2sr_containerride.sav" ) &&
+			                 moved( "//MOD\\Save\\p2sr_ContainerRide.sav", "C:/data/saves/p2sr_ContainerRide.sav" ) &&
+			                 moved( "SAVE/1/p2sr_vault", "C:/data/saves/p2sr_vault" ) &&
+			                 moved( "SAVE/p2sr_vault.sav", "C:/data/saves/p2sr_vault.sav" );
+
+			// every other name and place keeps its own.
+			const bool others = name_kept( "SAVE\\76561198000000000\\vault.sav", run_saves ) &&
+			                    name_kept( "SAVE\\76561198000000000\\containerridesave.sav", run_saves ) &&
+			                    name_kept( "SAVE\\76561198000000000\\p2sr_vault2.sav", run_saves ) &&
+			                    name_kept( "SAVE\\76561198000000000\\p2sr_vault_old.sav", run_saves ) &&
+			                    name_kept( "SAVE\\76561198000000000\\p2sr_savestate_1.sav", run_saves ) &&
+			                    name_kept( "SAVE\\76561198000000000\\quick.sav", run_saves ) &&
+			                    name_kept( "SAVE\\76561198000000000\\sp_a1_intro1.HL1", run_saves ) &&
+			                    name_kept( "SAVE\\76561198000000000\\*.HL?", run_saves ) &&
+			                    name_kept( "maps/p2sr_vault.sav", run_saves ) &&
+			                    name_kept( "p2sr_vault.sav", run_saves ) &&
+			                    name_kept( "SAVE\\1\\2\\p2sr_vault.sav", run_saves ) &&
+			                    name_kept( "SAVE\\steam\\p2sr_vault.sav", run_saves ) &&
+			                    name_kept( "SAVE\\\\p2sr_vault.sav", run_saves ) &&
+			                    name_kept( "SAVEGAME/p2sr_vault.sav", run_saves ) &&
+			                    name_kept( "C:/data/saves/p2sr_vault.sav", run_saves ) &&
+			                    name_kept( "//DEFAULT_WRITE_PATH", run_saves ) && name_kept( "", run_saves ) &&
+			                    name_kept( nullptr, run_saves );
+
+			// a name that wouldn't fit, or no folder, leaves it alone too.
+			char       small[ 16 ];
+			const bool fits = !redirect_save_name( "SAVE/1/p2sr_vault.sav", run_saves, small, sizeof( small ) );
+
+			return run && others && fits && !redirect_save_name( "SAVE/1/p2sr_vault.sav", "", out, sizeof( out ) ) &&
+			       !redirect_save_name( "SAVE/1/p2sr_vault.sav", nullptr, out, sizeof( out ) );
 		}
 
-		// the redirect's slots: known on Windows (docs/re/practice.md), and
-		// all of them or none on an OS.
-		bool test_save_redirect_slots( ) {
-			const game::engine_signatures_t& engine = *game::portal2( ).engine;
-			if( !engine.file_system_open_ex_slot )
-				return !engine.file_system_remove_file_slot && !engine.file_system_rename_file_slot && !engine.file_system_async_write_slot && !engine.base_file_system_size_slot &&
-				       !engine.base_file_system_file_exists_slot;
-
-			const std::size_t own[]{ engine.file_system_open_ex_slot, engine.file_system_remove_file_slot, engine.file_system_rename_file_slot, engine.file_system_async_write_slot };
-			for( std::size_t first = 0; first < 4; ++first ) {
-				for( std::size_t second = first + 1; second < 4; ++second ) {
-					if( own[ first ] == own[ second ] )
-						return false;
-				}
-			}
-			return engine.file_system_base_offset == 4 && engine.base_file_system_size_slot != engine.base_file_system_file_exists_slot && engine.base_file_system_size_slot &&
-			       engine.base_file_system_file_exists_slot && engine.file_system_module;
+		// the alias's value, for expand_aliases.
+		const char* alias_value( void* context, std::string_view name ) {
+			return static_cast< const Aliases* >( context )->value( name );
 		}
 
-		// a chamber asked for while a map runs starts on the second frame in
-		// a row at the menu, once, and is dropped when the menu never comes (#343).
-		bool test_challenge_start( ) {
-			ChallengeStart start;
-			const bool     idle    = start.frame( true ) == challenge_step_t::wait && !start.pending( );
-			const bool     refused = !start.queue( "" ) && !start.queue( nullptr ) && !start.pending( );
-			if( !start.queue( "sp_a1_intro4" ) )
-				return false;
-
-			// the map is still there for a frame, then the menu flickers once.
-			const bool in_map  = start.frame( false ) == challenge_step_t::wait;
-			const bool flicker = start.frame( true ) == challenge_step_t::wait && start.frame( false ) == challenge_step_t::wait;
-			const bool first   = start.frame( true ) == challenge_step_t::wait;
-			const bool started = start.frame( true ) == challenge_step_t::start && !start.pending( ) && std::strcmp( start.map( ), "sp_a1_intro4" ) == 0;
-			const bool once    = start.frame( true ) == challenge_step_t::wait;
-
-			// a newer start replaces the one that waits.
-			const bool replaced = start.queue( "sp_a1_intro3" ) && start.queue( "sp_a1_intro5" ) && start.frame( true ) == challenge_step_t::wait &&
-			                      start.frame( true ) == challenge_step_t::start && std::strcmp( start.map( ), "sp_a1_intro5" ) == 0;
-
-			// the menu never comes.
-			bool expired = start.queue( "sp_a1_intro4" );
-			for( std::uint32_t frame = 1; expired && frame < ChallengeStart::max_wait_frames; ++frame )
-				expired = start.frame( false ) == challenge_step_t::wait;
-			expired = expired && start.frame( false ) == challenge_step_t::expired && !start.pending( );
-
-			// cleared, nothing starts.
-			const bool queued = start.queue( "sp_a1_intro4" );
-			start.clear( );
-			const bool cleared = queued && start.frame( true ) == challenge_step_t::wait && start.frame( true ) == challenge_step_t::wait;
-
-			std::string long_name( max_map_name, 'a' );
-			const bool  too_long = !start.queue( long_name.c_str( ) );
-			return idle && refused && in_map && flicker && first && started && once && replaced && expired && cleared && too_long;
+		// joins the commands expand_aliases hands over with a bar.
+		void join_command( void* context, std::string_view part ) {
+			auto& text = *static_cast< std::string* >( context );
+			text += ( text.empty( ) ? "" : "|" ) + std::string{ part };
 		}
 
-		template < typename value_t >
-		void put( std::uint8_t* base, std::ptrdiff_t offset, value_t value ) {
-			std::memcpy( base + offset, &value, sizeof( value ) );
+		// the commands a line runs, through its aliases.
+		std::string expanded_commands( Aliases& aliases, std::string_view command ) {
+			std::string text;
+			expand_aliases( command, &alias_value, &aliases, &join_command, &text );
+
+			return text;
 		}
 
-		sdk::typedescription_t data_field( const char* name, sdk::field_type_t type, std::int32_t offset, const sdk::datamap_t* embedded = nullptr, const void* operations = nullptr ) {
-			sdk::typedescription_t field{ };
-			field.fieldType       = type;
-			field.fieldName       = name;
-			field.fieldOffset     = offset;
-			field.pSaveRestoreOps = operations;
-			field.td              = embedded;
-			return field;
+		// the game's alias list, and a bind's commands through the aliases they run.
+		bool test_aliases( ) {
+			// a list of four aliases, one of them running itself and one with a quoted semicolon.
+			char             both_text[]  = "+jump; +use\n";
+			char             loop_text[]  = "loop; +duck\n";
+			char             quote_text[] = "say \"a;b\"; outer\n";
+			char             outer_text[] = "+both\n";
+			sdk::cmdalias_t  both{ nullptr, "+both", both_text };
+			sdk::cmdalias_t  loop{ &both, "loop", loop_text };
+			sdk::cmdalias_t  quote{ &loop, "Quote", quote_text };
+			sdk::cmdalias_t  outer{ &quote, "outer", outer_text };
+			sdk::cmdalias_t* head{ &outer };
+
+			// nothing is found before the list is attached; then names are found in any case.
+			Aliases    aliases;
+			const bool none = !aliases.value( "outer" );
+			aliases.attach( &head );
+			const bool found = aliases.value( "OUTER" ) == outer_text && aliases.value( "+both" ) == both_text &&
+			                   !aliases.value( "-both" ) && !aliases.value( "" ) &&
+			                   !aliases.value( "a_name_far_longer_than_any_alias_name" );
+
+			// a command expands through its aliases, and one that runs itself stops at the depth limit.
+			const std::string looped   = expanded_commands( aliases, "loop" );
+			const bool        expanded = expanded_commands( aliases, "+both 57" ) == "+jump|+use" &&
+			                      expanded_commands( aliases, "quote" ) == "say \"a;b\"|+jump|+use" &&
+			                      expanded_commands( aliases, " +forward " ) == "+forward" &&
+			                      looped.size( ) == std::string{ "|+duck" }.size( ) * max_alias_depth +
+			                                            std::string{ "loop" }.size( ) &&
+			                      looped.rfind( "loop|+duck", 0 ) == 0;
+
+			// removed, the list is no longer read.
+			aliases.remove( );
+
+			return none && found && expanded && !aliases.value( "outer" );
 		}
 
-		// #402: a field found by name in a data map or its base maps, only
-		// with the type asked for.
-		bool test_field_offset( ) {
-			using sdk::field_type_t;
-			const sdk::typedescription_t root_fields[]{ data_field( "m_takedamage", field_type_t::character_type, 0x23e ), data_field( "m_flGravity", field_type_t::float_type, 0x318 ) };
-			const sdk::datamap_t         root{ root_fields, 2, "CBaseEntity", nullptr };
-			const sdk::typedescription_t own_fields[]{ data_field( "m_iHealth", field_type_t::integer_type, 0 ) };
-			const sdk::datamap_t         own{ own_fields, 1, "CPortal_Player", &root };
+		// a command's completion: the first word of each of its choices that starts with what is typed.
+		bool test_completion_lines( ) {
+			constexpr const char* words{ "edit|zone [name]|pick <n>|<n>|view <0|1>|energy" };
 
-			const bool found   = field_offset( &own, "m_takedamage", field_type_t::character_type ) == 0x23e && field_offset( &own, "m_flGravity", field_type_t::float_type ) == 0x318;
-			const bool typed   = field_offset( &own, "m_flGravity", field_type_t::character_type ) == -1;
-			const bool missing = field_offset( &own, "m_nope", field_type_t::float_type ) == -1 && field_offset( nullptr, "m_flGravity", field_type_t::float_type ) == -1;
-			return found && typed && missing;
-		}
+			// every choice but the one the player makes up.
+			char            all[ sdk::COMMAND_COMPLETION_MAXITEMS ][ sdk::COMMAND_COMPLETION_ITEM_LENGTH ]{ };
+			CompletionLines every{ " p2sr_trigger ", all };
+			every.offer_choices( words );
 
-		// #653: a field inside an embedded structure, from the entity's start.
-		bool test_embedded_field_offset( ) {
-			using sdk::field_type_t;
-			const sdk::typedescription_t inner_fields[]{ data_field( "m_hTractorBeam", field_type_t::ehandle_type, 0x188 ) };
-			const sdk::datamap_t         inner{ inner_fields, 1, "CPortalPlayerLocalData", nullptr };
-			const sdk::typedescription_t own_fields[]{ data_field( "m_PortalLocal", field_type_t::embedded_type, 0x13c4, &inner ) };
-			const sdk::datamap_t         own{ own_fields, 1, "CPortal_Player", nullptr };
+			const bool listed = every.count( ) == 5 && std::strcmp( all[ 0 ], "p2sr_trigger edit" ) == 0 &&
+			                    std::strcmp( all[ 1 ], "p2sr_trigger zone" ) == 0 &&
+			                    std::strcmp( all[ 3 ], "p2sr_trigger view" ) == 0;
 
-			const auto offset = [ & ]( const char* outer, const char* name, field_type_t type ) {
-				return embedded_field_offset( &own, outer, name, type );
-			};
-			return offset( "m_PortalLocal", "m_hTractorBeam", field_type_t::ehandle_type ) == 0x154c && offset( "m_PortalLocal", "m_hTractorBeam", field_type_t::float_type ) == -1 &&
-			       offset( "m_PortalLocal", "m_nope", field_type_t::ehandle_type ) == -1 && offset( "m_nope", "m_hTractorBeam", field_type_t::ehandle_type ) == -1;
-		}
+			// those that start with it, in any case; none once a word is whole.
+			char            some[ sdk::COMMAND_COMPLETION_MAXITEMS ][ sdk::COMMAND_COMPLETION_ITEM_LENGTH ]{ };
+			CompletionLines typed{ "p2sr_trigger E", some };
+			typed.offer_choices( words );
 
-		// #429: an entity's names, box and outputs, read through its data
-		// maps as the server lays them out.
-		bool test_map_entities( ) {
-			using sdk::field_type_t;
-			const int                        ops{ };  // the output fields' save/restore ops
-			const game::engine_signatures_t& names = game::portal2_engine_signatures( );
+			CompletionLines whole{ "p2sr_trigger pick 2", all };
+			whole.offer_choices( words );
 
-			// the actions: door_0.Open then relay.Trigger; an embedded output's lift.Enable.
-			sdk::CEventAction relay{ "relay", "Trigger", nullptr, 0.0f, 0, 0, nullptr };
-			sdk::CEventAction door{ "door_0", "Open", nullptr, 0.0f, 0, 0, &relay };
-			sdk::CEventAction lift{ "lift", "Enable", nullptr, 0.0f, 0, 0, nullptr };
-
-			// the maps: CBaseEntity's with m_OnUser1; an embedded struct's with
-			// an output; the entity's own, embedding that struct, based on the first.
-			const sdk::typedescription_t root_fields[]{ data_field( "m_iName", field_type_t::void_type, 0 ), data_field( known_output, field_type_t::void_type, 0x800, nullptr, &ops ) };
-			const sdk::datamap_t         root{ root_fields, 2, "CBaseEntity", nullptr };
-			const sdk::typedescription_t inner_fields[]{ data_field( nullptr, field_type_t::void_type, 0x20, nullptr, &ops ) };
-			const sdk::datamap_t         inner{ inner_fields, 1, "inner", nullptr };
-			const sdk::typedescription_t own_fields[]{ data_field( nullptr, field_type_t::float_type, 0 ), data_field( nullptr, field_type_t::embedded_type, 0x900, &inner ) };
-			const sdk::datamap_t         own{ own_fields, 2, "CTriggerOnce", &root };
-
-			// a trigger 20 x 40 x 40 at 100 0 0, its box off its origin and turned a quarter.
-			alignas( 4 ) std::uint8_t entity[ 0x1000 ]{ };
-			auto*                     trigger = reinterpret_cast< sdk::CBaseEntity* >( entity );
-			put( entity, names.entity_class_name, "trigger_once" );
-			put( entity, names.entity_target_name, "door_trigger" );
-			put( entity, names.entity_abs_origin, vector_t{ 100.0f, 0.0f, 0.0f } );
-			put( entity, names.entity_abs_angles, vector_t{ 0.0f, 90.0f, 0.0f } );
-			put( entity, names.entity_collision_mins, vector_t{ 0.0f, -20.0f, 0.0f } );
-			put( entity, names.entity_collision_maxs, vector_t{ 20.0f, 20.0f, 40.0f } );
-			reinterpret_cast< sdk::CBaseEntityOutput* >( entity + 0x800 )->m_ActionList        = &door;
-			reinterpret_cast< sdk::CBaseEntityOutput* >( entity + 0x900 + 0x20 )->m_ActionList = &lift;
-
-			const void*    outputs = output_operations( &own );
-			map_entities_t entities;
-			read_map_entity( trigger, &own, outputs, entities );
-			const auto near = []( float a, float b ) { return std::fabs( a - b ) < 0.01f; };
-			bool       ok   = outputs == &ops && entities.m_entities.size( ) == 1;
-			if( ok ) {
-				const map_entity_t& read = entities.m_entities[ 0 ];
-				ok                       = std::strcmp( read.m_class_name, "trigger_once" ) == 0 && std::strcmp( read.m_target_name, "door_trigger" ) == 0 && read.m_bounds &&
-				     near( read.m_size.m_x, 20.0f ) && near( read.m_size.m_y, 40.0f ) && near( read.m_size.m_z, 40.0f ) && near( read.m_yaw, 90.0f ) &&
-				     near( read.m_center.m_x, 100.0f ) && near( read.m_center.m_y, 10.0f ) && near( read.m_center.m_z, 20.0f ) && read.m_first_output == 0 &&
-				     read.m_output_count == 3 && std::strcmp( entities.m_outputs[ 0 ].m_target, "lift" ) == 0 && std::strcmp( entities.m_outputs[ 1 ].m_target, "door_0" ) == 0 &&
-				     std::strcmp( entities.m_outputs[ 1 ].m_input, "Open" ) == 0 && std::strcmp( entities.m_outputs[ 2 ].m_input, "Trigger" ) == 0;
-			}
-
-			// flat, without outputs: nothing to draw or follow, so not kept.
-			put( entity, names.entity_collision_maxs, vector_t{ 20.0f, 20.0f, 0.0f } );
-			read_map_entity( trigger, &own, nullptr, entities );
-			return ok && entities.m_entities.size( ) == 1;
+			return listed && typed.count( ) == 2 && std::strcmp( some[ 1 ], "p2sr_trigger energy" ) == 0 &&
+			       whole.count( ) == 0;
 		}
 
 		constexpr test_t tests[]{
-		    { "interface_abi", test_interface_abi_contract },
 		    { "save_redirect_names", test_save_redirect_names },
-		    { "run_save_redirect_names", test_run_save_redirect_names },
-		    { "save_redirect_slots", test_save_redirect_slots },
 		    { "functor_abi", test_functor_abi },
-		    { "bridge_slots", test_bridge_slots },
-		    { "bridge_signatures", test_bridge_signatures },
-		    { "ticks_from_seconds", test_ticks_from_seconds },
-		    { "ticks_from_centiseconds", test_ticks_from_centiseconds },
-		    { "cm_end_flags", test_cm_end_flags },
-		    { "client_buttons", test_client_buttons },
-		    { "recv_prop_offset", test_recv_prop_offset },
-		    { "find_client_class", test_find_client_class },
-		    { "coop_text", test_coop_text },
-		    { "coop_partner_host", test_coop_partner_host },
-		    { "coop_partner_guest", test_coop_partner_guest },
-		    { "coop_connection", test_coop_connection },
-		    { "coop_loading_videos", test_coop_loading_videos },
-		    { "coop_level_tracker", test_coop_level_tracker },
 		    { "map_names", test_map_names },
 		    { "variant_text", test_variant_text },
-		    { "cm_timer", test_cm_timer },
-		    { "cm_timer_reset", test_cm_timer_reset },
-		    { "cm_timer_finish_ticks", test_cm_timer_finish_ticks },
-		    { "level_tracker", test_level_tracker },
-		    { "challenge_start", test_challenge_start },
 		    { "detour", test_detour },
 		    { "player_info_and_demos", test_player_info_and_demos },
 		    { "steam_id_conversion", test_steam_id_conversion },
 		    { "steam_id_fallback", test_steam_id_fallback },
 		    { "mod_console", test_mod_console },
+		    { "completion_lines", test_completion_lines },
 		    { "command_wrap_missing", test_command_wrap_missing },
-		    { "world_view", test_world_view },
-		    { "world_depth", test_world_depth },
-		    { "overlay_shapes", test_overlay_shapes },
-		    { "screen_lines", test_screen_lines },
-		    { "world_draw", test_world_draw },
-		    { "world_draw shapes", test_world_draw_shapes },
-		    { "map_entities", test_map_entities },
-		    { "field_offset", test_field_offset },
-		    { "embedded_field_offset", test_embedded_field_offset },
-		    { "crouch_fly_tracker", test_crouch_fly_tracker },
-		    { "batch_buttons", test_batch_buttons },
-		    { "replace_commands", test_replace_commands },
 		    { "video_mode_from_config", test_video_mode_from_config },
-		    { "held_buttons", test_held_buttons },
+		    { "arena_big_blocks", test_arena_big_blocks },
+		    { "pinned_videos", test_pinned_videos },
+		    { "aliases", test_aliases },
 		};
 	}
 

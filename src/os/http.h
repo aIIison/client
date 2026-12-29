@@ -53,23 +53,20 @@ namespace p2sr::os {
 	// Runtime or the system. never loads anything twice.
 	bool http_available( ) noexcept;
 
-	// perform one GET and wait for it: a blocking call meant for a worker
-	// thread, never the game thread. accepts gzip and deflate and decodes
-	// them before the sink sees the body, follows redirects, and verifies
-	// TLS with the system's certificates. any thread may call it; requests
-	// on different threads run independently.
+	// perform one GET and wait for it: a blocking call meant for a worker thread, never the game thread. accepts
+	// gzip and deflate and decodes them before the sink sees the body, follows redirects, and verifies TLS with the
+	// system's certificates. any thread may call it; requests on different threads run independently.
 	http_response_t http_get( const http_request_t& request );
 
 	// one POST: the request a GET takes, plus a body sent as it is.
 	struct http_post_t {
-		http_request_t m_request;       // url, user agent, timeout, sink, progress and cancel; the conditional headers aren't sent
-		const char*    m_content_type;  // sent as Content-Type, e.g. "multipart/form-data; boundary=..."
+		http_request_t m_request;       // its conditional headers aren't sent
+		const char*    m_content_type;  // sent as Content-Type, e.g. "application/x-www-form-urlencoded"
 		const void*    m_body;          // borrowed for the call; may be null when m_body_size is 0
 		std::size_t    m_body_size;
 	};
 
-	// perform one POST and wait for it, like http_get: a blocking call for a
-	// worker thread. the answer's body reaches the sink only for a 2xx.
+	// perform one POST and wait for it, as http_get does. the answer's body reaches the sink only for a 2xx.
 	http_response_t http_post( const http_post_t& post );
 
 	// the name of a status, for logs and p2sr_status.

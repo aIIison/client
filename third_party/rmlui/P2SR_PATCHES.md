@@ -63,6 +63,16 @@ are made.
 A document that shows makes all its rows at once, so it never draws a list half made: a page opened
 before its rows are all made finishes them on the frame it opens.
 
+## An element that leaves finds its views at once
+
+`Source/Core/DataView.h` and `Source/Core/DataView.cpp`: `DataViews` keeps its views by element.
+As released, `DataViews::OnElementRemove` walks every view of the data model for each element that
+leaves.
+
+Why: the client's pages share a data model and stay loaded, so closing RmlUi walked tens of thousands of
+views for each of tens of thousands of elements. That took 6 to 9 seconds at the end of every game,
+which a restart waited for.
+
 ## A text that keeps its width keeps its layout (#760)
 
 `Source/Core/ElementText.cpp`, `ElementText::SetText`: when a text that is one line, with no
@@ -78,3 +88,52 @@ number of characters has the same width, and nothing around it moves.
 
 Any other change (a different width, more lines, white space, an entity, a text transform, a text
 not drawn yet) dirties the layout as before.
+
+## A change inside a layout boundary lays out only that box (#1097)
+
+`Include/RmlUi/Core/Element.h` and `Source/Core/Element.cpp`: an element with the
+`p2sr-layout-boundary` attribute is a layout boundary. `Element::DirtyLayout`: a change inside a
+boundary (a text, an image, an element added or removed, a property that forces layout) marks that
+boundary instead of the whole document; a change to the boundary itself, or outside every boundary,
+marks the document as before. `Include/RmlUi/Core/ElementDocument.h` and
+`Source/Core/ElementDocument.cpp`, `ElementDocument::UpdateLayout`: when the document isn't laid
+out, each marked boundary is laid out alone, in the box the last layout gave it, and keeps its
+place. `Source/Core/Layout/LayoutEngine.cpp`, `LayoutEngine::FormatElement`: takes that box.
+
+Why: every board list scrolls through the whole board (#1097) by binding a window of rows again
+as it scrolls. Each rebind changed a few texts and pictures, and laying out the chamber browser's
+document for it took about 22 ms, a hitch on every window move. A board row is absolutely placed
+with a fixed size, so its content can't move anything around it; laid out alone it costs a
+fraction of a millisecond. The shared icon button tip (ui/icon_button.h) is one too.
+
+Only a box whose size doesn't depend on what is in it may be a boundary: fixed width and height
+(or set by its absolute place), so laying it out alone gives what a full layout would.
+
+## Plugins hear class changes (#1793)
+
+`Include/RmlUi/Core/Plugin.h`, `Source/Core/Plugin.cpp`, `Source/Core/PluginRegistry.h`,
+`Source/Core/PluginRegistry.cpp` and `Source/Core/Element.cpp`, `Element::SetClass`: a plugin that
+asks for `EVT_CLASS` is called with every class set on or removed from an element.
+
+Why: every part of a screen that comes and goes is shown and hidden by one class, and
+`src/ui/fold_motion.h` opens and closes the space it takes. Without the call each of them would
+need an element of its own.
+
+## An animation starts in its first frame (#1793)
+
+`Source/Core/Element.cpp`, `Element::HandleAnimationProperty`: a keyframe animation without a delay
+sets its first key's properties as it starts.
+
+Why: an animation only moves once time has passed since it was started, so in the frame it starts
+the element was drawn as if it had none. A list that fades in again with its new rows showed them
+in full for that one frame, a flash before the fade.
+
+## The last document to hide lets go of the focus (#1947)
+
+`Source/Core/Context.cpp`, `Context::UnfocusDocument`: when the document that hides has the focus and no other one is
+left to give it to, the context's root gets it.
+
+Why: the context's root starts the list of those that had the focus, and what it leads to is the document that had it
+last. So the focus stayed on the hidden document, though that was off the list. When the document showed
+again, RmlUi saw no change of document and didn't put it back on that list. So the next screen that closed over it gave
+the focus to nobody, and the keys of the one that showed did nothing until a click on it.

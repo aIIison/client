@@ -1,6 +1,6 @@
 #pragma once
 
-// P2SR Client mod API, version 1.1.
+// P2SR Client mod API, version 1.2.
 //
 // This is the whole contract between the client and a native mod: a mod is
 // a .dll (Windows) or .so (Linux) that exports p2sr_mod_init and talks to
@@ -39,7 +39,7 @@
 // the version this header describes. A mod built against major.minor loads
 // on any client with the same major and an equal or newer minor.
 #define P2SR_API_VERSION_MAJOR 1
-#define P2SR_API_VERSION_MINOR 1
+#define P2SR_API_VERSION_MINOR 2
 #define P2SR_API_VERSION       ( ( (uint32_t)P2SR_API_VERSION_MAJOR << 16 ) | (uint32_t)P2SR_API_VERSION_MINOR )
 
 #define P2SR_API_MAJOR( version ) ( (uint32_t)( version ) >> 16 )
@@ -416,6 +416,10 @@ typedef void( P2SR_CALL* p2sr_setting_fn_t )( void* context, uint32_t setting );
 // to text and borrowed for the call.
 typedef void( P2SR_CALL* p2sr_ui_event_fn_t )( void* context, int32_t count, const char* const* arguments );
 
+// a demo file starts taking data (1.2): the client calls this once its own
+// data is in, for the mod to write the state it starts from.
+typedef void( P2SR_CALL* p2sr_demo_data_fn_t )( void* context );
+
 // ---------------------------------------------------------------------------
 // Registration structs. The mod fills one, sets m_size = sizeof( the struct )
 // and passes it in; the client copies everything, strings included.
@@ -627,7 +631,39 @@ typedef struct p2sr_api_t {
 	// and in p2sr_status (e.g. "connected to localhost:16834"). Copied; null
 	// or "" clears it.
 	void( P2SR_CALL* set_status )( p2sr_mod_t* mod, const char* text );
+
+	// --- demo data (1.2) ---
+	//
+	// A mod's own data in the demos the game records, in the speedrun
+	// moderators' Plugin Demo Data format: the client writes each message
+	// under the mod's name, lists the mod's library with its hash in the
+	// demo's loaded-plugin record and signs the demo for it. The mod never
+	// writes into a demo itself.
+
+	// claim the name the moderators assigned the mod for its demo data: 1
+	// to 16 printable ASCII bytes, case-sensitive. format_version is the
+	// version of the mod's own data layout, written with every message. A
+	// name is bound to the mod's library for the session and a mod has one.
+	// P2SR_FALSE for an invalid or reserved name ("SAR", the client's
+	// "P2SR"), one another library has, or a mod that has one already.
+	p2sr_bool_t( P2SR_CALL* register_demo_data )( p2sr_mod_t* mod, const char* name, uint8_t format_version );
+
+	// write one message of data (at most P2SR_DEMO_DATA_MAX bytes, copied)
+	// into the demo being recorded, at its current tick. While a level loads
+	// the demo can't take data: the message waits and goes in once it can.
+	// P2SR_FALSE without a name, without a recording, or for too much data.
+	p2sr_bool_t( P2SR_CALL* write_demo_data )( p2sr_mod_t* mod, const void* data, uint32_t size );
+
+	// called whenever a demo file starts taking data (a recording has one
+	// file per level), after the client's own data. Null removes it.
+	void( P2SR_CALL* set_demo_data_callback )( p2sr_mod_t* mod, p2sr_demo_data_fn_t callback, void* context );
+
+	// whether the game is recording a demo.
+	p2sr_bool_t( P2SR_CALL* demo_recording )( p2sr_mod_t* mod );
 } p2sr_api_t;
+
+// the most bytes one write_demo_data message takes (1.2).
+#define P2SR_DEMO_DATA_MAX 2000u
 
 // ---------------------------------------------------------------------------
 // The entry point every native mod exports:

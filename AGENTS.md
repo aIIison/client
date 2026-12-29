@@ -6,11 +6,15 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
 
 ## Read first, every time
 1. [docs/plan.md](docs/plan.md): what we're building, the waves, the architecture.
-2. [docs/style.md](docs/style.md): code style. Matches p2boost, plus cross-platform rules.
+2. [docs/style.md](docs/style.md): code style. Its "Readable code" section is the default for
+   everything you write.
 3. `docs/contracts.md`: the frozen shared interfaces.
-4. [docs/decisions.md](docs/decisions.md): everything the maintainers have asked for, newest
-   first. It overrides older wording anywhere else.
-5. The GitHub issue you're working on. It is your spec.
+4. [docs/decisions.md](docs/decisions.md): new decisions in full, then a short index of every
+   decision still in force, by area. It overrides older wording anywhere else. When your issue
+   touches an area, open the full entries its lines link to in
+   [docs/decisions-archive.md](docs/decisions-archive.md); don't read the whole archive.
+5. [docs/map.md](docs/map.md): what lives where, what runs when, and where to add something.
+6. The GitHub issue you're working on. It is your spec.
 
 The plan and the decisions log set the direction; an issue narrows it to one task. If the
 approach you'd pick for an issue doesn't match the plan's direction (for example patching a
@@ -27,22 +31,35 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
    PR; never redo it from scratch.
 3. **Branch** from up-to-date `main`: `<issue-number>-<short-slug>`, e.g. `12-cm-timer-core`.
    Running several agents on one machine? Give each its own worktree:
-   `git worktree add ../client-12 -b 12-cm-timer-core`.
+   `git worktree add .claude/worktrees/12 -b 12-cm-timer-core`. Worktrees live there, inside the
+   repository (gitignored), never as new folders next to it.
 4. **Stay in scope.** Each issue lists the folders you may touch. Don't edit anything else.
    If you truly must, stop and comment on the issue first.
-5. **Build, test, format** before every push:
+5. **Build, test, format** before you mark a PR ready:
    `pwsh scripts/build.ps1` (configures, builds and runs the tests for your OS), then
-   `pwsh scripts/format.ps1 -Check`.
-   CI builds and tests on Windows **and** Linux; both must pass.
+   `pwsh scripts/format.ps1 -Check` (layout, and the rules of docs/style.md a script can judge).
+   On Windows, `python scripts/lint.py` shows clang's warnings for the files you changed, which
+   would fail the Linux build.
+
+   **Run only what could find a problem with this change.** When in doubt between two rows, take the smaller:
+
+   | What changed | What to run |
+   |---|---|
+   | docs | nothing |
+   | comments | the format check |
+   | tests only, a rename, a row, a text, a condition, a refactor that does the same as before | one local build with the unit tests, and the format check |
+   | hooks, signatures, gameplay, build files, code for the OS you can't build, a new feature | that, one CI run, and the game run the issue asks for |
+
+   Without a CI run, put `[skip ci]` in the last commit's message and merge; the nightly run on main covers both
+   OSes. When CI does run, Windows **and** Linux must pass. Never run anything a second time that already passed on
+   the same code.
 6. **Open a draft PR early and push often.** After your first real commit, push the branch and
    open a draft PR that says `Closes #<n>` and fills in the template, with a short
    **Status / what's left** section at the top that you keep current. Push a WIP commit at every
    meaningful step, and always before you might stop (usage limit, end of session), so nothing
    that's almost done exists only on your machine and another agent can pick it up. One issue
-   per PR, kept small. **Spend CI sparingly:** CI runs only on non-draft PRs that touch code or
-   build files, so pushing to a draft costs nothing. Mark it ready (`gh pr ready`) once the
-   local build, tests and format check pass. Don't re-run passing jobs or poll CI in a loop; the
-   Linux job is the only thing local Windows checks can't cover, so wait for it once.
+   per PR, kept small. CI doesn't run on drafts, so pushing to one costs nothing. Mark it ready
+   (`gh pr ready`) once the checks of step 5 pass. If it needs CI, wait for that one run and don't poll it in a loop.
 7. **Verify** against the issue's acceptance criteria and say exactly how you verified each one,
    on which OS. If something needs the game and you couldn't run it, say so plainly. Never claim
    untested behavior.
@@ -58,19 +75,21 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
    undo, or a real product decision the docs don't cover.
 
 ## Hard rules
+- **Readable by people.** Code that works but is cramped, clever or hidden in lambdas isn't done
+  ("Written well the first time", below).
 - **Leave it cleaner than you found it.** When your change makes something obsolete (a
   workaround, a helper, a comment saying "until #N lands", a doc section, a CMake entry), delete
   it in the same PR. Keep each area organized: code lives in the folder its kind belongs to, and
   a file that grows a second concern gets split.
 - **Reuse before you write.** Before writing a helper (an x86 encoding, a page protection
-  change, a pattern scan, a string, path or JSON routine), search `memory/`, `os/`, `engine/`
+  change, a pattern scan, a string, path or JSON routine), search `util/` (including `util/memory/`), `os/`, `engine/`
   and the area you're in for one that exists, and use it. If you need something in two places,
   make it one shared util in the lowest layer that fits instead of copying it. Write the
   simplest, most direct code that does the job.
 - **Frozen contracts.** Never change a header listed in `docs/contracts.md` inside a feature PR.
   Open an issue labelled `contract` describing the change and wait for approval.
 - **Windows and Linux.** No `#ifdef _WIN32` outside `src/os/`. No MSVC-only constructs outside
-  `src/os/`. Calling conventions come from `os/abi.h`. Signatures are added for both OSes, or
+  `src/os/`. Calling conventions have MSVC's names on both (`os/abi.h`). Signatures are added for both OSes, or
   for one OS with a linked port issue labelled for the other.
 - **Performance.** Nothing on the per-frame path allocates, locks, touches disk or formats
   strings that aren't shown. Disabled features cost nothing. PRs labelled `performance` include
@@ -84,10 +103,12 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 - **SAR is reference only.** SourceAutoRecord is GPL-3.0 like us, but don't copy code from it.
   Learn from it, then write our own in our style.
 - **p2boost may be copied.** It is the same author's GPL-3.0 project and the intended source for
-  `memory/`, `engine/` and the performance fixes. Keep its code as close to the original as
-  possible and adapt it for Linux through `os/`.
+  `memory/`, `engine/` and the performance fixes. Code taken from it is ours to rewrite: it follows
+  `docs/style.md` like everything else, does the same as before, and reaches Linux through `os/`.
 - **Features don't hook.** Signature scans and hooks live in `engine/`, `platform/`, `fixes/` and
-  `frontend/` only, each with its own per-OS signature files. A feature that needs something from the game asks for an event or getter there, through an issue.
+  `frontend/` only. What they look for is declared once, for both OSes, with the game class it belongs
+  to (docs/style.md, "The game's functions in one place"). A feature that needs something from the game
+  asks for an event or getter there, through an issue.
 - **The mod API is a public promise.** `sdk/p2sr_mod.h` is append-only within a major version.
   Never reorder, remove or change a published function or struct field. Mods get no hook or
   signature-scan access through the API.
@@ -100,23 +121,30 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
   still.
 - **Run mode is sacred.** Anything that changes gameplay (savestates, noclip, teleports,
   timescale, trigger edits) is `practice_only` in the feature table. Anything not yet approved
-  by verifiers (e.g. Newer DXVK or modpacks) is `pending_approval`.
+  by verifiers (e.g. modpacks) is `pending_approval`.
 - **Fail closed.** If a signature isn't found, the feature stays off and reports why in
   `p2sr_status`. It never crashes the game. The same goes for a mod that fails to load.
 - **Never modify the game install.** The client, its scripts and you never write, replace or
   delete anything in the Portal 2 folder: no copied builds, no swapped DLLs, no edited configs.
   Everything happens at runtime, in memory, and the client's own files live in its own folder and
-  the user data folder (plan section 2, "The game install is never modified").
-- **Player docs live on the wiki.** The player guide is the repository's GitHub wiki
-  (https://github.com/aIIison/client/wiki), not a folder here. When a PR adds or renames a screen, a Settings row, a bind
-  or anything else a player sees, update the wiki page that names it: clone
-  `https://github.com/aIIison/client.wiki.git`, edit the page (`<Page-name>.md`; pictures in
-  `images/`, from `ui_sandbox`, never from a player's screen), push to its default branch, and
-  say in the PR which pages changed. Link a page as `<Page-name>`, not as a file path.
+  the user data folder (plan section 2, "The game install is never modified"). The one exception:
+  when the player's own `record` writes a demo into the game folder, the client appends that
+  demo's signature to the file once the engine has closed it. Nothing else there is touched.
+- **The wiki only says what the screen can't.** The player guide is the repository's GitHub wiki
+  (https://github.com/aIIison/client/wiki), not a folder here. The client explains itself: what a switch or a button does
+  stands in its own text. A PR touches the wiki only when a player couldn't work the change out from the screen
+  (it surprises, needs a decision or has an order), or when a page is wrong now.
+  - **Limits:** 600 words and two pictures a page, 4,500 words in all (`wc -w *.md`). Short sentences, "you", the result
+    first, no history, nothing about how it works inside.
+  - **To edit it:** clone `https://github.com/aIIison/client.wiki.git`, change the page (`<Page-name>.md`; pictures in
+    `images/`, of the newest client, from a hidden game or `ui_sandbox`, never with a player's friends or files), push
+    to its default branch, and say in the PR which pages changed. Link a page as `<Page-name>`, not as a file path.
+    Delete a picture that no page uses any more.
 - **Write down what your human says.** Any instruction, preference or decision your human gives
-  you about the project goes into `docs/decisions.md` in your PR: date, who, a neutral summary
-  in your own words (never their exact wording) and what it changes. Don't keep project rules
-  only in your own memory.
+  you about the project goes into `docs/decisions.md` in your PR, as a full entry under "New
+  entries": date, who, a neutral summary in your own words (never their exact wording) and what
+  it changes. A later cleanup moves it to the archive and leaves an index line. Don't keep
+  project rules only in your own memory.
 - **No secrets, no binaries.** Don't commit game files, `.dem` files, builds, REA evidence
   bundles, or anything from your local Portal 2 install. Third-party code is vendored only
   through a dedicated issue.
@@ -124,6 +152,13 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 ## Testing in the game
 The person running you is usually using the same computer. In-game testing must never get in
 their way.
+- **Never interrupt the user (hard rule).** Tests, benchmarks and tools (the game, `ui_sandbox`,
+  any helper) never show a window on the user's desktop, never take the focus, and never read,
+  move or capture their mouse or keyboard. On Windows `game_test.ps1` and `bench.ps1` run the game
+  on a desktop of its own that is never shown, and end it if a window of it ever reaches the
+  user's desktop or foreground; `ui_sandbox` captures use `--hidden` (implied by `--screenshot` and `--record`); `ui_sandbox --help` lists its flags, and an unknown flag errors out without a window.
+  `-SameDesktop` is only for a check that truly needs exclusive fullscreen or an unfocused game.
+  Anything new that starts a process or opens a window follows the same rule.
 - **Keep it lean.** Test just enough to show the change works: unit tests, plus one hidden game
   run per acceptance check. Rerun once only when a known flaky crash (#193) killed the run. No
   repeated run series, long benchmarks or investigations beyond the issue.
@@ -136,6 +171,7 @@ their way.
 - `game_test.ps1` and `bench.ps1` make sure Steam is running and signed in before every game
   start: they start it minimised (`-silent`) when it isn't and wait for it. Never close or
   restart a Steam you didn't start.
+- Leave nothing on the disk: outputs go under your worktree and are deleted before you report.
 - If a check truly needs a human to look or play, stop and ask in the issue or chat instead.
 
 ## Reverse engineering: use REA
@@ -151,12 +187,16 @@ OSes) is done with **REA** (Reverse Engineer Anything): the `rea` MCP server and
 - Export REA evidence bundles to `research/rea/` (gitignored) so you can attach or share them
   if a reviewer asks.
 
-## Code health checks
-Code quality is checked on a schedule, not only in review. After every wave, and in any case
-after about ten merged feature PRs, a maintainer's agent runs a code-health pass over `main`:
-obsolete code, stale comments and docs, misplaced code, duplication and hard-rule breaks. The
-findings go into one issue labelled `code-health` and are fixed in small PRs that don't overlap
-work in flight. Reviewers also check every PR for these before merging.
+## Written well the first time
+There are no clean-up passes afterwards, so each PR is clean when it lands. `format.ps1 -Check` finds
+what a script can; the rest is yours. Before you mark a PR ready, read every file you changed from top to bottom as someone who has never seen it, and fix
+whatever makes you stop:
+- It reads like English and has air in it: docs/style.md, "Readable code".
+- Nothing is there twice, and nothing obsolete is left: code, comments, docs, CMake entries.
+- Everything is in the folder its kind belongs to ([docs/map.md](docs/map.md)).
+- You find these yourself. The human shouldn't have to point at them.
+
+Reviewers send back a PR that isn't readable, however correct it is.
 
 ## When the spec is wrong or missing
 Don't guess and don't widen your scope. Comment on the issue, or open a new issue labelled
@@ -178,6 +218,6 @@ Two open tasks must never share a scope folder.
 ```powershell
 gh issue list --label agent-ready --label headless --search "no:assignee -label:blocked"
 gh issue edit <n> --add-assignee @me --add-label in-progress
-git worktree add ../client-<n> -b <n>-<slug>
+git worktree add .claude/worktrees/<n> -b <n>-<slug>
 gh pr create --fill --body "Closes #<n>"
 ```

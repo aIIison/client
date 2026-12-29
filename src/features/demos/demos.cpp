@@ -1,223 +1,98 @@
 #include "demos.h"
 
+#include "callback.h"
 #include "clock.h"
 #include "config.h"
-#include "demo_reader.h"
-#include "demo_stamps.h"
 #include "text.h"
-#include "ticks.h"
+#include "workshop_map.h"
+#include "run/timer.h"
+#include "workshop/workshop_run.h"
 
 #include <algorithm>
-#include <cstdio>
-#include <cstring>
 #include <filesystem>
-#include <fstream>
+#include <map>
 #include <vector>
 
+// records every attempt, and files its demo: named, in the demos folder, in the index, with the old ones pruned.
 namespace p2sr::demos {
 	namespace {
 		namespace fs = std::filesystem;
-
-		// a finished recording to its place in the demos folder, the folder
-		// made first. on the worker.
-		void move_file( const std::string& source, const std::string& target ) {
-			std::error_code error;
-			fs::create_directories( fs::u8path( target ).parent_path( ), error );
-			fs::rename( fs::u8path( source ), fs::u8path( target ), error );
-			if( !error )
-				return;
-
-			// another drive: copy, then remove the original.
-			error.clear( );
-			if( fs::copy_file( fs::u8path( source ), fs::u8path( target ), fs::copy_options::overwrite_existing, error ) )
-				fs::remove( fs::u8path( source ), error );
-		}
 	}
 
-	bool parse_header( const std::uint8_t* bytes, std::size_t size, demo_header_t& header ) noexcept {
-		if( !bytes || size < header_size || std::memcmp( bytes, demo_magic, sizeof( demo_magic ) ) != 0 )
-			return false;
-
-		reader_t reader{ bytes, size, sizeof( demo_magic ) };
-
-		return reader.read( header.m_demo_protocol ) && reader.read( header.m_network_protocol ) && reader.read_string( header.m_server ) && reader.read_string( header.m_client ) &&
-		       reader.read_string( header.m_map ) && reader.read_string( header.m_game_directory ) && reader.read( header.m_playback_time ) && reader.read( header.m_ticks ) &&
-		       reader.read( header.m_frames ) && reader.read( header.m_signon_length );
-	}
-
-	bool read_header( const std::string& path, demo_header_t& header ) {
-		std::ifstream file( fs::u8path( path ), std::ios::binary );
-		std::uint8_t  bytes[ header_size ]{ };
-		if( !file.read( reinterpret_cast< char* >( bytes ), sizeof( bytes ) ) )
-			return false;
-
-		return parse_header( bytes, sizeof( bytes ), header );
-	}
-
-	std::string attempt_stamp( std::int64_t unix_time, std::int32_t ticks, float interval_per_tick ) {
-		int                year{ };
-		unsigned           month{ }, day{ };
-		const std::int64_t days    = ( unix_time >= 0 ? unix_time : unix_time - 86399 ) / 86400;
-		const std::int64_t seconds = unix_time - days * 86400;
-		civil_date( days, year, month, day );
-
-		char stamp[ 32 ]{ };
-		std::snprintf( stamp, sizeof( stamp ), "%04d%02u%02u-%02u%02u%02u", year, month, day, static_cast< unsigned >( seconds / 3600 ), static_cast< unsigned >( seconds / 60 % 60 ),
-		               static_cast< unsigned >( seconds % 60 ) );
-
-		char time[ 24 ]{ "reset" };
-		if( ticks >= 0 ) {
-			const auto centi   = ticks_to_centiseconds( ticks, interval_per_tick );
-			const auto minutes = static_cast< unsigned >( centi / 6000 > 9999 ? 9999 : centi / 6000 );
-			if( minutes > 0 )
-				std::snprintf( time, sizeof( time ), "%u-%02u-%02u", minutes, static_cast< unsigned >( centi / 100 % 60 ), static_cast< unsigned >( centi % 100 ) );
-			else
-				std::snprintf( time, sizeof( time ), "%u-%02u", static_cast< unsigned >( centi / 100 ), static_cast< unsigned >( centi % 100 ) );
-		}
-
-		return std::string( stamp ) + "_" + time;
-	}
-
-	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick ) {
-		return std::string( map ? map : "unknown" ) + "_" + attempt_stamp( unix_time, ticks, interval_per_tick ) + ".dem";
-	}
-
-	std::string run_folder( const char* category, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick ) {
-		constexpr const char prefix[]{ "fullgame:" };
-		if( category && std::strncmp( category, prefix, sizeof( prefix ) - 1 ) == 0 )
-			category += sizeof( prefix ) - 1;
-
-		std::string id = category && category[ 0 ] ? category : "unknown";
-		for( char& character : id ) {
-			const bool plain = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) || ( character >= '0' && character <= '9' ) || character == '-';
-			if( !plain )
-				character = '_';
-		}
-
-		return "fullgame/" + id + "/" + attempt_stamp( unix_time, ticks, interval_per_tick );
-	}
-
-	std::string run_demo_name( std::uint32_t number, const char* map ) {
-		char prefix[ 16 ]{ };
-		std::snprintf( prefix, sizeof( prefix ), "%02u_", static_cast< unsigned >( number ) );
-
-		return prefix + std::string( map ? map : "unknown" ) + ".dem";
-	}
-
-	bool reset_demo( const char* file ) noexcept {
-		constexpr const char suffix[]{ "_reset.dem" };
-		const std::size_t    length = file ? std::strlen( file ) : 0;
-
-		return length >= sizeof( suffix ) - 1 && std::strcmp( file + length - ( sizeof( suffix ) - 1 ), suffix ) == 0;
-	}
-
-	std::vector< std::string > to_prune( const demo_t* demos, std::size_t count, std::size_t keep ) {
-		std::vector< std::string > prune;
-		if( keep == 0 )
-			return prune;
-
-		// each run folder's fate, decided where its newest demo comes.
-		struct folder_t {
-			std::string m_name;
-			bool        m_pb;
-			bool        m_seen;
-			bool        m_kept;
-		};
-		std::vector< folder_t > folders;
-		const auto              folder_of = []( const char* file ) {
-            const char* slash = std::strrchr( file, '/' );
-            return slash ? std::string( file, static_cast< std::size_t >( slash - file ) ) : std::string{ };
-		};
-		const auto find = [ &folders ]( const std::string& name ) {
-			return std::find_if( folders.begin( ), folders.end( ), [ &name ]( const folder_t& folder ) {
-				return folder.m_name == name;
-			} );
-		};
-		for( std::size_t index = 0; index < count; ++index ) {
-			const std::string name = folder_of( demos[ index ].m_file );
-			if( name.empty( ) )
-				continue;
-			const auto found = find( name );
-			if( found == folders.end( ) )
-				folders.push_back( { name, demos[ index ].m_pb, false, false } );
-			else
-				found->m_pb = found->m_pb || demos[ index ].m_pb;
-		}
-
-		std::size_t kept = 0;
-		for( std::size_t index = 0; index < count; ++index ) {
-			const demo_t&     demo = demos[ index ];
-			const std::string name = folder_of( demo.m_file );
-			if( name.empty( ) ) {
-				if( demo.m_pb )
-					continue;
-				if( kept < keep )
-					++kept;
-				else
-					prune.emplace_back( demo.m_file );
-				continue;
-			}
-
-			// a folder counts once, at its newest demo; its other demos follow that.
-			folder_t& folder = *find( name );
-			if( folder.m_pb )
-				continue;
-			if( !folder.m_seen && kept < keep ) {
-				++kept;
-				folder.m_kept = true;
-			}
-			folder.m_seen = true;
-			if( !folder.m_kept )
-				prune.emplace_back( demo.m_file );
-		}
-		return prune;
-	}
-
-	// ---- Demos ------------------------------------------------------------------
+	// -- starting and stopping --
 
 	Demos::~Demos( ) {
 		remove( );
 	}
 
-	std::size_t keep_setting( Config& config ) {
-		constexpr const char* name{ "demos_keep" };
-		constexpr double      fallback{ 100.0 };
-
-		setting_id_t keep = config.find( name );
-		if( keep == invalid_setting )
-			keep = config.add( { name, "client", "Demos", "Demos to keep",
-			                     "How many demos that aren't personal bests are kept; a full game or chapter run's demos count as one. 0 keeps them all.", setting_type_t::integer, fallback,
-			                     0.0, 100000.0, nullptr } );
-		return keep == invalid_setting ? static_cast< std::size_t >( fallback ) : static_cast< std::size_t >( config.integer( keep ) );
-	}
-
 	bool Demos::install( const demos_sources_t& sources ) {
 		if( !sources.m_events || sources.m_folder.empty( ) )
 			return false;
+
 		remove( );
 		m_sources = sources;
+
 		if( !m_sources.m_unix_time )
 			m_sources.m_unix_time = &unix_time;
 
+		// the folder, and the worker that moves demos into it.
 		std::error_code error;
 		fs::create_directories( fs::u8path( m_sources.m_folder ), error );
 
-		m_stop   = false;
-		m_thread = std::thread( [ this ] {
-			worker( );
-		} );
+		// the names of an earlier game's recordings that still wait have small numbers: none is used again.
+		if( m_demo_folder.open( m_sources.m_folder, m_sources.m_print ) )
+			m_take = static_cast< std::uint32_t >( m_sources.m_unix_time( ) );
 
+		m_files.start( );
+		read_folder( );
+		m_files.post( [ this ] { m_demo_folder.file_left( ); } );
+
+		if( m_sources.m_recorder ) {
+			DemoRecorder::recording_listener_t listener{ };
+			listener.m_context      = this;
+			listener.m_opened       = member_callback< &Demos::file_opened >;
+			listener.m_closed       = member_callback< &Demos::file_closed >;
+			listener.m_undone       = member_callback< &Demos::recording_undone >;
+			listener.m_brought_back = member_callback< &Demos::recording_brought_back >;
+			m_sources.m_recorder->set_recording_listener( listener );
+		}
+
+		// a level's attempt.
 		Events& events = *sources.m_events;
-		events.add_listener< frame_event_t >( &on_frame, this );
-		events.add_listener< level_start_event_t >( &on_level_start, this );
-		events.add_listener< cm_timer_stop_event_t >( &on_timer_stop, this );
-		events.add_listener< restart_event_t >( &on_restart, this );
-		events.add_listener< level_end_event_t >( &on_level_end, this );
-		events.add_listener< mode_changed_event_t >( &on_mode, this );
-		events.add_listener< timer_start_event_t >( &on_run_start, this );
-		events.add_listener< timer_finish_event_t >( &on_run_finish, this );
-		events.add_listener< timer_reset_event_t >( &on_run_reset, this );
+		events.add_listener< frame_event_t >( member_callback< &Demos::on_frame >, this );
+		events.add_listener< level_start_event_t >( member_callback< &Demos::on_level_start >, this );
+		events.add_listener< cm_timer_stop_event_t >( member_callback< &Demos::on_timer_stop >, this );
+		events.add_listener< restart_event_t >( member_callback< &Demos::on_restart >, this );
+		events.add_listener< level_end_event_t >( member_callback< &Demos::on_level_end >, this );
+
+		// a fullgame or chapter run.
+		events.add_listener< timer_start_event_t >( member_callback< &Demos::on_run_start >, this );
+		events.add_listener< timer_finish_event_t >( member_callback< &Demos::on_run_finish >, this );
+		events.add_listener< timer_reset_event_t >( member_callback< &Demos::on_run_reset >, this );
+
 		return true;
+	}
+
+	// the index and the folder, as an earlier start left them, get into step again.
+	void Demos::read_folder( ) {
+		Store* store = m_sources.m_store;
+
+		// without the index every demo would be missing in it.
+		if( !store || !store->opened( ) )
+			return;
+
+		std::vector< demo_t > index;
+
+		for( const demo_t& demo : stored_demos( *store ) ) {
+			// earlier versions indexed a workshop map's demos in the folders of its name, where the game couldn't write
+			// one: those rows lead nowhere, and each would take the place of a demo that is there.
+			if( !run_demo( demo.m_file ) && !folder_of( demo.m_file ).empty( ) )
+				store->forget_demo( demo.m_file );
+			else
+				index.push_back( demo );
+		}
+
+		m_files.post( [ this, index ] { m_demo_folder.catch_up( index ); } );
 	}
 
 	void Demos::remove( ) {
@@ -225,340 +100,499 @@ namespace p2sr::demos {
 		if( m_sources.m_events ) {
 			m_sources.m_events->remove_listeners( this );
 			stop_recording( );
+
 			if( m_run )
-				end_run( -1, false );
+				end_run( -1 );
+
+			if( m_sources.m_recorder )
+				m_sources.m_recorder->set_recording_listener( { } );
 		}
-		if( m_thread.joinable( ) ) {
-			{
-				const std::lock_guard lock{ m_mutex };
-				m_stop = true;
-			}
-			m_wake.notify_all( );
-			m_thread.join( );
-		}
+
+		if( m_config )
+			m_config->remove_listener( member_callback< &Demos::on_setting >, this );
+
+		// the last try for what couldn't be moved. nobody sees a notice any more.
+		m_files.post( [ this ] { m_demo_folder.file_waiting( ); } );
+		m_files.stop( );
+		m_sources.m_notice = nullptr;
+		update_index( );
 		m_sources  = { };
+		m_config   = nullptr;
 		m_in_level = false;
 	}
 
-	void Demos::post( std::function< void( ) > job ) {
-		{
-			const std::lock_guard lock{ m_mutex };
-			m_jobs.push_back( std::move( job ) );
-		}
-		m_wake.notify_one( );
-	}
-
-	void Demos::worker( ) {
-		std::unique_lock lock{ m_mutex };
-		while( true ) {
-			m_wake.wait( lock, [ this ] {
-				return m_stop || !m_jobs.empty( );
-			} );
-			if( m_jobs.empty( ) && m_stop )
-				break;
-
-			std::function< void( ) > job = std::move( m_jobs.front( ) );
-			m_jobs.pop_front( );
-			m_busy = true;
-			lock.unlock( );
-			job( );
-			lock.lock( );
-			m_busy = false;
-			if( m_jobs.empty( ) )
-				m_idle.notify_all( );
-		}
-		m_idle.notify_all( );
-	}
-
 	void Demos::flush( ) {
-		std::unique_lock lock{ m_mutex };
-		m_idle.wait( lock, [ this ] {
-			return ( m_jobs.empty( ) && !m_busy ) || !m_thread.joinable( );
-		} );
+		m_files.flush( );
+		update_index( );
 	}
 
-	// a recording for the level that runs, under a name of its own for each
-	// one: the worker may still be moving the last file when this one
-	// starts, and a recording under the same name would write over it
-	// (#350). a run going owns it.
+	bool Demos::follow_keep( Config& config ) {
+		set_keep( keep_setting( config ) );
+
+		if( !config.add_listener( member_callback< &Demos::on_setting >, this ) )
+			return false;
+
+		m_config = &config;
+
+		return true;
+	}
+
+	// whichever setting changed, the number is read again.
+	void Demos::on_setting( setting_id_t ) {
+		set_keep( keep_setting( *m_config ) );
+	}
+
+	// -- a recording --
+
+	// is the map that runs one of the run going? then what records it is the run's.
+	bool Demos::records_run( ) const {
+		return m_run && ( !m_sources.m_run_map || m_sources.m_run_map( m_sources.m_context, m_map.c_str( ) ) );
+	}
+
+	// a recording for the level that runs.
 	void Demos::begin_recording( ) {
-		if( !m_enabled || m_recording || m_other_recording || !m_sources.m_recorder || m_map.empty( ) )
+		if( !m_enabled || m_recording || m_other_recording )
 			return;
 
+		if( !m_sources.m_recorder || m_map.empty( ) )
+			return;
+
+		// each one has a name of its own: the worker may still be moving the last file when this one starts, and a
+		// recording under the same name would write over it.
 		m_started_at    = m_sources.m_unix_time( );
-		m_name          = "p2sr_" + m_map + "_" + std::to_string( ++m_take );
+		m_name          = recording_name( m_map.c_str( ), ++m_take );
 		m_recording     = m_sources.m_recorder->start( m_name.c_str( ) );
-		m_run_recording = m_recording && m_run;
+		m_run_recording = m_recording && records_run( );
 	}
 
-	// the recording that runs ends: into its run's folder, or filed as a
-	// reset attempt of its own.
-	void Demos::stop_recording( ) {
-		if( !m_recording )
+	void Demos::stop_recording( std::int32_t ticks ) {
+		// only an attempt that counts can be a PB demo.
+		const bool counts = !m_sources.m_counts || m_sources.m_counts( m_sources.m_context );
+		const bool faster = m_previous_pb == no_time || ticks < m_previous_pb;
+
+		m_end = { ticks, ticks >= 0 && counts && faster, false };
+		end_recording( );
+	}
+
+	void Demos::finish_workshop( std::int32_t ticks, bool pb, bool last_part ) {
+		if( m_run_recording )
+			return;
+
+		m_finished.clear( );
+		m_end = { ticks, pb, last_part };
+		end_recording( );
+	}
+
+	void Demos::end_recording( ) {
+		// the engine closes its file inside the stop, and file_closed( ) files it.
+		if( m_recording )
+			m_sources.m_recorder->stop( );
+
+		m_end = { };
+
+		// whatever the recorder said of it, it is over.
+		m_recording     = false;
+		m_run_recording = false;
+		m_between_files = false;
+	}
+
+	// the engine opened a file of the recording that runs. a run that ended before it has its end in this one.
+	void Demos::file_opened( ) {
+		m_between_files = false;
+
+		if( !m_run_ends )
+			return;
+
+		end_recording( );
+		end_run( m_run_end_ticks );
+	}
+
+	// the engine closed one of our recording's files: the level's file of a recording that goes on into the next
+	// level, or its last one.
+	void Demos::file_closed( const char* path, bool continues ) {
+		if( !m_recording || !path || !path[ 0 ] )
 			return;
 
 		if( m_run_recording )
-			file_run_demo( );
+			file_run_demo( path );
 		else
-			finish( -1 );
+			file_attempt( path );
+
+		if( !continues ) {
+			m_recording     = false;
+			m_run_recording = false;
+		}
 	}
 
-	// the attempt ended: stop, move the file into the demos folder under its
-	// final name on the worker, index it and prune.
-	std::string Demos::finish( std::int32_t ticks ) {
-		m_recording = false;
-		m_sources.m_recorder->stop( );
-
-		// only an attempt that counts can be a PB demo.
-		const std::string source = m_sources.m_recorder->finished_path( m_name.c_str( ) );
-		const std::string name   = file_name( m_map.c_str( ), m_started_at, ticks, m_interval );
-		const std::string target = m_sources.m_folder + "/" + name;
-		const bool        counts = !m_sources.m_counts || m_sources.m_counts( m_sources.m_context );
-		const bool        pb     = ticks >= 0 && counts && ( m_previous_pb == no_time || ticks < m_previous_pb );
-		post( [ source, target, stamps = m_sources.m_stamps, fields = m_sources.m_stamps ? m_sources.m_stamps->seal_fields( ) : stamp::seal_fields_t{ } ] {
-			if( stamps )
-				stamps->seal( source, fields );
-			move_file( source, target );
-		} );
-
-		demo_t demo{ };
-		copy_text( demo.m_file, name );
-		copy_text( demo.m_map, m_map );
-		demo.m_ticks       = ticks < 0 ? 0 : ticks;
-		demo.m_recorded_at = m_started_at;
-		demo.m_pb          = pb;
-		index_and_prune( &demo, 1 );
-
-		return target;
-	}
-
-	// one of the run's demos ends: numbered in play order, it moves into the
-	// run's folder, which is named as a reset until the run finishes, so a
-	// run the game quit in the middle of is one already. it is indexed with
-	// the others when the run ends.
-	void Demos::file_run_demo( ) {
+	// the recording is over, and has no file to keep: a savestate load went back to before it, or none was open.
+	void Demos::recording_undone( const char* path ) {
 		m_recording     = false;
 		m_run_recording = false;
-		m_sources.m_recorder->stop( );
+		m_between_files = false;
+
+		if( path[ 0 ] )
+			m_files.post( [ file = std::string{ path } ] { DemoFolder::discard( file ); } );
+
+		// no next file comes for a run that waited for one.
+		if( m_run_ends )
+			end_run( m_run_end_ticks );
+	}
+
+	// a savestate load went back to an attempt whose demo is filed already: from here on it is another attempt, with a
+	// demo of its own that starts where the first one did.
+	bool Demos::recording_brought_back( ) {
+		// a run going keeps its recording, as it does when the setting goes off.
+		const bool of_run = records_run( );
+
+		if( !m_enabled && !of_run )
+			return false;
+
+		// the first one was recorded under the same name, and may still be on its way out.
+		m_files.flush( );
+		m_finished.clear( );
+
+		// it still waits there: a new one would write over it.
+		if( m_demo_folder.waiting( ) )
+			return false;
+
+		m_in_level      = true;
+		m_recording     = true;
+		m_run_recording = of_run;
+		m_started_at    = m_sources.m_unix_time( );
+
+		// the first one may be the PB by now.
+		m_previous_pb = pb_ticks( m_map.c_str( ), timer::cm_category );
+
+		return true;
+	}
+
+	// an attempt's file moves into the demos folder under its final name, and the index gets it.
+	void Demos::file_attempt( const std::string& source ) {
+		const std::int32_t ticks    = m_end.m_ticks;
+		const auto         named_as = m_end.m_last_part ? &last_part_name : &file_name;
 
 		demo_t demo{ };
-		copy_text( demo.m_file, run_demo_name( static_cast< std::uint32_t >( m_run_demos.size( ) + 1 ), m_map.c_str( ) ) );
+		copy_text( demo.m_file, named_as( m_map.c_str( ), m_started_at, ticks, m_interval ) );
+		copy_text( demo.m_map, m_map );
+		demo.m_ticks       = std::max( ticks, 0 );
+		demo.m_recorded_at = m_started_at;
+		demo.m_pb          = m_end.m_pb;
+
+		if( ticks >= 0 )
+			m_finished = m_sources.m_folder + "/" + demo.m_file;
+
+		// the stamps queued the file's signature on the same worker as the engine closed it: it is appended before the
+		// file moves.
+		m_files.post( [ this, source, demo ] { m_demo_folder.file_attempt( source, demo ); } );
+		prune( demo );
+	}
+
+	// one of the run's files moves into the run's folder. the index gets it with the others when the run ends.
+	void Demos::file_run_demo( const std::string& source ) {
+		// the folder is named as a reset until the run finishes, so a run the game quit in the middle of is one
+		// already. its demos are numbered in play order.
+		const std::string folder = run_folder( m_run_category.c_str( ), m_run_started_at, -1 );
+		const std::string name   = run_demo_name( ++m_run_files, m_map.c_str( ) );
+
+		demo_t demo{ };
+		copy_text( demo.m_file, folder + "/" + name );
 		copy_text( demo.m_map, m_map );
 		demo.m_recorded_at = m_started_at;
-		m_run_demos.push_back( demo );
 
-		const std::string source = m_sources.m_recorder->finished_path( m_name.c_str( ) );
-		const std::string target = m_sources.m_folder + "/" + run_folder( m_run_category.c_str( ), m_run_started_at, -1 ) + "/" + demo.m_file;
-		post( [ source, target, stamps = m_sources.m_stamps, fields = m_sources.m_stamps ? m_sources.m_stamps->seal_fields( ) : stamp::seal_fields_t{ } ] {
-			if( stamps )
-				stamps->seal( source, fields );
-			move_file( source, target );
-		} );
+		m_files.post( [ this, source, demo ] { m_demo_folder.file_run_demo( source, demo ); } );
 	}
 
-	// the run ended: a finished one's folder takes its time, and its demos
-	// go into the index as one attempt, a PB when it beat the last one.
-	void Demos::end_run( std::int32_t ticks, bool finished ) {
-		m_run = false;
-		if( m_run_demos.empty( ) )
+	// the run ended: its demos go into the index as one attempt, a PB when it beat the last one.
+	void Demos::end_run( std::int32_t ticks ) {
+		m_run      = false;
+		m_run_ends = false;
+
+		if( m_run_files == 0 )
 			return;
 
-		const std::string folder = run_folder( m_run_category.c_str( ), m_run_started_at, finished ? ticks : -1, m_interval );
-		if( finished ) {
-			const std::string working = m_sources.m_folder + "/" + run_folder( m_run_category.c_str( ), m_run_started_at, -1 );
-			const std::string target  = m_sources.m_folder + "/" + folder;
-			post( [ working, target ] {
-				std::error_code error;
-				fs::rename( fs::u8path( working ), fs::u8path( target ), error );
-			} );
-		}
+		m_run_files = 0;
 
-		const bool pb = finished && ticks >= 0 && !m_run_practice && ( m_run_previous_pb == no_time || ticks < m_run_previous_pb );
-		for( demo_t& demo : m_run_demos ) {
-			const std::string file = folder + "/" + demo.m_file;
-			copy_text( demo.m_file, file );
-			demo.m_ticks = finished && ticks >= 0 ? ticks : 0;
-			demo.m_pb    = pb;
-		}
-		// newest first, as the index lists them.
-		std::reverse( m_run_demos.begin( ), m_run_demos.end( ) );
-		index_and_prune( m_run_demos.data( ), m_run_demos.size( ) );
-		m_run_demos.clear( );
+		// only a run that counts can be the PB.
+		const bool counts = !m_sources.m_run_counts || m_sources.m_run_counts( m_sources.m_context );
+		const bool faster = m_run_previous_pb == no_time || ticks < m_run_previous_pb;
+		const bool pb     = ticks >= 0 && counts && faster;
+
+		m_files.post( [ this, ticks, pb, interval = m_interval ] { m_demo_folder.end_run( ticks, pb, interval ); } );
+
+		// a chapter's run ends in a load, where the next frame is seconds away: wait for the worker instead.
+		if( ticks >= 0 && !m_in_level )
+			m_files.flush( );
+
+		// the clean-up counts it as one attempt, before the index has any of its demos.
+		demo_t run{ };
+		copy_text( run.m_file, run_folder( m_run_category.c_str( ), m_run_started_at, ticks, m_interval ) + "/" );
+		run.m_pb = pb;
+		prune( run );
+		update_index( );
 	}
 
-	// fresh (newest first) goes into the index, and what's over the limit
-	// goes, PBs never.
-	void Demos::index_and_prune( const demo_t* fresh, std::size_t count ) {
+	// -- the index --
+
+	// the PB a map or a run has in the store; no_time without one.
+	std::int32_t Demos::pb_ticks( const char* map, const char* category ) const {
+		chamber_stats_t stats{ };
+
+		if( !m_sources.m_store || !m_sources.m_store->chamber( map, category, stats ) )
+			return no_time;
+
+		return stats.m_pb_ticks;
+	}
+
+	std::int32_t Demos::workshop_pb_ticks( const char* map ) const {
+		chamber_stats_t stats{ };
+		const bool      played = m_sources.m_store && workshop::read_stats( *m_sources.m_store, map, stats );
+
+		return played ? stats.m_pb_ticks : no_time;
+	}
+
+	// the oldest demos over the limit go, PBs never. fresh is on its way into the index, as the newest.
+	void Demos::prune( const demo_t& fresh ) {
+		if( !m_sources.m_store || m_sources.m_keep == 0 )
+			return;
+
+		std::vector< demo_t > index = stored_demos( *m_sources.m_store );
+		index.insert( index.begin( ), fresh );
+
+		// the ones over the limit go on the worker.
+		const std::vector< std::string > over = to_prune( index.data( ), index.size( ), m_sources.m_keep );
+
+		if( !over.empty( ) )
+			m_files.post( [ this, over ] { m_demo_folder.remove( over ); } );
+	}
+
+	// a demo found without a row is a PB's when its time is the PB that stands, or beat all there were.
+	void Demos::mark_pbs( std::vector< demo_t >& found ) const {
+		// a run's is stored under the map of its first demo.
+		std::map< std::string, std::int32_t > pbs;
+
+		for( demo_t& demo : found ) {
+			const auto [ entry, first ] = pbs.try_emplace( attempt_of( demo.m_file ), no_time );
+
+			if( first ) {
+				if( run_demo( demo.m_file ) )
+					entry->second = pb_ticks( demo.m_map, run_category( demo.m_file ).c_str( ) );
+				else if( workshop_map( demo.m_map ) )
+					entry->second = workshop_pb_ticks( demo.m_map );
+				else
+					entry->second = pb_ticks( demo.m_map, timer::cm_category );
+			}
+
+			const std::int32_t pb = entry->second;
+			demo.m_pb             = !reset_demo( demo ) && ( pb == no_time || demo.m_ticks <= pb );
+		}
+	}
+
+	// what the worker did since the last time goes into the index.
+	void Demos::update_index( ) {
+		DemoFolder::changes_t changes;
+
+		if( !m_demo_folder.take( changes ) )
+			return;
+
+		// the finished attempt's demo has another name than it was meant to get, or none.
+		if( !changes.m_wanted.empty( ) && m_finished == m_sources.m_folder + "/" + changes.m_wanted )
+			m_finished = changes.m_given.empty( ) ? "" : m_sources.m_folder + "/" + changes.m_given;
+
+		if( changes.m_stuck && m_sources.m_notice )
+			m_sources.m_notice( m_sources.m_context, "A demo couldn't be saved yet: another program has it open" );
+
 		Store* store = m_sources.m_store;
+
 		if( !store )
 			return;
 
-		for( std::size_t entry = count; entry > 0; --entry )
-			store->record_demo( fresh[ entry - 1 ] );
-		if( m_sources.m_keep == 0 )
-			return;
+		mark_pbs( changes.m_found );
 
-		// the store writes on its worker, so its index doesn't hold these
-		// demos yet: they go in front, as the newest. the whole index, so a
-		// run's folder is never cut in two.
-		std::vector< demo_t > stored( m_sources.m_keep + 64 );
-		std::size_t           found = store->demos( nullptr, stored.data( ), stored.size( ) );
-		while( found == stored.size( ) ) {
-			stored.resize( stored.size( ) * 2 );
-			found = store->demos( nullptr, stored.data( ), stored.size( ) );
-		}
-		std::vector< demo_t > index( fresh, fresh + count );
-		index.reserve( count + found );
-		for( std::size_t entry = 0; entry < found; ++entry ) {
-			const bool fresh_one = std::any_of( fresh, fresh + count, [ &stored, entry ]( const demo_t& demo ) {
-				return std::strcmp( stored[ entry ].m_file, demo.m_file ) == 0;
-			} );
-			if( !fresh_one )
-				index.push_back( stored[ entry ] );
-		}
-
-		for( const std::string& file : to_prune( index.data( ), index.size( ), m_sources.m_keep ) ) {
+		for( const std::string& file : changes.m_gone )
 			store->forget_demo( file.c_str( ) );
-			const std::string path   = m_sources.m_folder + "/" + file;
-			const bool        in_run = file.find( '/' ) != std::string::npos;
-			post( [ path, in_run ] {
-				std::error_code error;
-				fs::remove( fs::u8path( path ), error );
-				// a run's folder goes with its last demo.
-				if( in_run )
-					fs::remove( fs::u8path( path ).parent_path( ), error );
-			} );
+
+		for( const std::vector< demo_t >* demos : { &changes.m_found, &changes.m_filed } ) {
+			for( const demo_t& demo : *demos )
+				store->record_demo( demo );
 		}
-	}
-
-	void Demos::on_frame( void* context, const frame_event_t& event ) {
-		auto* demos = static_cast< Demos* >( context );
-		if( event.m_state->m_interval_per_tick > 0.0f )
-			demos->m_interval = event.m_state->m_interval_per_tick;
-
-		// recording that isn't ours means another tool (SAR) records.
-		demos->m_other_recording = event.m_state->m_demo_recording && !demos->m_recording;
-	}
-
-	void Demos::on_level_start( void* context, const level_start_event_t& event ) {
-		auto* demos = static_cast< Demos* >( context );
-		demos->m_finished.clear( );
-		demos->m_in_level = true;
-		if( demos->m_recording || !event.m_map || !event.m_map[ 0 ] )
-			return;
-
-		demos->m_map = event.m_map;
-
-		// the PB before this attempt decides whether it becomes one.
-		demos->m_previous_pb = no_time;
-		chamber_stats_t stats{ };
-		if( demos->m_sources.m_store && demos->m_sources.m_store->chamber( event.m_map, "cm", stats ) )
-			demos->m_previous_pb = stats.m_pb_ticks;
-
-		demos->begin_recording( );
-	}
-
-	// a finished attempt's demo ends at the finish, not at the restart or
-	// the level's end: nothing after it (the run-finished panel, the
-	// player walking around) is recorded, and Watch demo has the file at
-	// once (#350). an attempt that ends without finishing is a reset, filed
-	// at the restart or the level's end.
-	void Demos::on_timer_stop( void* context, const cm_timer_stop_event_t& event ) {
-		auto* demos = static_cast< Demos* >( context );
-		if( demos->m_recording && !demos->m_run_recording && event.m_finished )
-			demos->m_finished = demos->finish( event.m_ticks );
-	}
-
-	void Demos::on_restart( void* context, const restart_event_t& ) {
-		auto* demos = static_cast< Demos* >( context );
-		demos->m_finished.clear( );
-		demos->stop_recording( );
-	}
-
-	// the finished demo stays: Watch demo plays it once the panel left the
-	// map (#426); the next attempt's start clears it.
-	void Demos::on_level_end( void* context, const level_end_event_t& ) {
-		auto* demos       = static_cast< Demos* >( context );
-		demos->m_in_level = false;
-		demos->stop_recording( );
-	}
-
-	void Demos::on_mode( void* context, const mode_changed_event_t& event ) {
-		auto* demos            = static_cast< Demos* >( context );
-		demos->m_practice_mode = event.m_mode == run_mode_t::practice;
-		demos->m_run_practice  = demos->m_run_practice || ( demos->m_run && demos->m_practice_mode );
-	}
-
-	// a fullgame or chapter run starts: the recording of the level it
-	// starts in, which began before the start rule fired, is its first
-	// demo, so no tick of the run is missing. one that ended before (the
-	// last map's, ahead of a chapter's first) stays a demo of its own.
-	void Demos::on_run_start( void* context, const timer_start_event_t& event ) {
-		auto* demos = static_cast< Demos* >( context );
-		if( event.m_timer != timer_kind_t::fullgame )
-			return;
-
-		// a new run without the last one's end: that one was reset.
-		if( demos->m_run ) {
-			demos->stop_recording( );
-			demos->end_run( -1, false );
-			if( demos->m_in_level )
-				demos->begin_recording( );
-		}
-
-		demos->m_run             = true;
-		demos->m_run_recording   = demos->m_recording;
-		demos->m_run_category    = event.m_category ? event.m_category : "";
-		demos->m_run_started_at  = demos->m_sources.m_unix_time( );
-		demos->m_run_practice    = demos->m_practice_mode;
-		demos->m_run_previous_pb = no_time;
-		demos->m_run_demos.clear( );
-		chamber_stats_t stats{ };
-		if( demos->m_sources.m_store && event.m_map && demos->m_sources.m_store->chamber( event.m_map, demos->m_run_category.c_str( ), stats ) )
-			demos->m_run_previous_pb = stats.m_pb_ticks;
-	}
-
-	// the run's last demo stops at its finish, like a chamber's (#350).
-	void Demos::on_run_finish( void* context, const timer_finish_event_t& event ) {
-		auto* demos = static_cast< Demos* >( context );
-		if( event.m_timer != timer_kind_t::fullgame || !demos->m_run )
-			return;
-
-		if( demos->m_run_recording )
-			demos->file_run_demo( );
-		demos->end_run( event.m_ticks, true );
-	}
-
-	// a reset run keeps what it recorded until now; the level goes on in a
-	// recording of its own, which a run starting in it right away (a new
-	// start, a coop host's) takes as its first demo.
-	void Demos::on_run_reset( void* context, const timer_reset_event_t& ) {
-		auto* demos = static_cast< Demos* >( context );
-		if( !demos->m_run )
-			return;
-
-		const bool had = demos->m_run_recording;
-		if( had )
-			demos->file_run_demo( );
-		demos->end_run( -1, false );
-		if( had && demos->m_in_level )
-			demos->begin_recording( );
 	}
 
 	bool Demos::delete_demo( const char* file ) {
-		// a plain name in the demos folder: nothing outside it is ever
-		// deleted, and a run's demos only go together.
-		if( !m_thread.joinable( ) || !file || !file[ 0 ] || std::strpbrk( file, "/\\:" ) || file[ 0 ] == '.' )
+		Store* store = m_sources.m_store;
+
+		if( !store || !file )
 			return false;
 
-		if( m_sources.m_store )
-			m_sources.m_store->forget_demo( file );
-		const std::string path = m_sources.m_folder + "/" + file;
-		post( [ path ] {
-			std::error_code error;
-			fs::remove( fs::u8path( path ), error );
-		} );
+		// the worker may still be moving it.
+		flush( );
+
+		// a name the index has, and no other.
+		const std::vector< demo_t > index = stored_demos( *store );
+
+		if( !holds( index, file ) )
+			return false;
+
+		// a run's demos only go together: one missing map would spoil the run's proof.
+		const std::string          attempt = attempt_of( file );
+		std::vector< std::string > names;
+
+		for( const demo_t& demo : index ) {
+			if( attempt_of( demo.m_file ) == attempt )
+				names.emplace_back( demo.m_file );
+		}
+
+		// a file that couldn't go keeps its row, so the index stays true.
+		const std::vector< std::string > gone = remove_demos( m_sources.m_folder, names );
+
+		for( const std::string& name : gone )
+			store->forget_demo( name.c_str( ) );
+
+		return gone.size( ) == names.size( );
+	}
+
+	// -- a level's attempt --
+
+	void Demos::on_frame( const frame_event_t& event ) {
+		if( event.m_state->m_interval_per_tick > 0.0f )
+			m_interval = event.m_state->m_interval_per_tick;
+
+		// recording that isn't ours means another tool (SAR) records.
+		m_other_recording = event.m_state->m_demo_recording && !m_recording;
+
+		update_index( );
+	}
+
+	void Demos::on_level_start( const level_start_event_t& event ) {
+		m_finished.clear( );
+		m_in_level = true;
+
+		if( !event.m_map || !event.m_map[ 0 ] )
+			return;
+
+		m_map = event.m_map;
+
+		// the PB before this attempt decides whether it becomes one.
+		m_previous_pb = pb_ticks( event.m_map, timer::cm_category );
+
+		if( !m_recording ) {
+			begin_recording( );
+			if( m_recording && m_sources.m_level_demo )
+				m_sources.m_level_demo( m_sources.m_context, m_name.c_str( ) );
+
+			return;
+		}
+
+		// a recording that went on through the load (a run's): its file for this level opened in the load and holds
+		// this map from its start, whether the map is the run's or not.
+		m_started_at    = m_sources.m_unix_time( );
+		m_run_recording = records_run( );
+	}
+
+	// a finished attempt's demo ends at the finish: nothing after it (the run-finished panel, the player walking
+	// around) is recorded, and Watch demo has the file at once. an attempt that ends without finishing is a reset,
+	// filed at the restart or the level's end.
+	void Demos::on_timer_stop( const cm_timer_stop_event_t& event ) {
+		if( m_run_recording || !event.m_finished )
+			return;
+
+		// an earlier finish, before a savestate load, may have left its demo here: this one has its own or none.
+		m_finished.clear( );
+		stop_recording( event.m_ticks );
+	}
+
+	// a run's recording goes on through a reload like through any load.
+	void Demos::on_restart( const restart_event_t& ) {
+		m_finished.clear( );
+
+		if( !m_run_recording )
+			stop_recording( );
+	}
+
+	// an attempt's recording ends with its level. a run's goes on through the load, so no tick between the two maps
+	// is missing, as with SourceAutoRecord's sar_autorecord 1.
+	void Demos::on_level_end( const level_end_event_t& ) {
+		m_in_level = false;
+
+		// the finished demo stays: Watch demo plays it once the panel left the map.
+		if( !m_run_recording )
+			stop_recording( );
+
+		m_between_files = m_run_recording;
+	}
+
+	// -- a fullgame or chapter run --
+
+	void Demos::on_run_start( const timer_start_event_t& event ) {
+		// a chamber's attempt: a map may only be in challenge mode since its level began.
+		if( event.m_timer != timer_kind_t::fullgame ) {
+			m_run_recording = false;
+			return;
+		}
+
+		// a new run without the last one's end: that one was reset. one that still waited for its last file leaves the
+		// file to this run, whose start is held for it too.
+		if( m_run_ends )
+			end_run( m_run_end_ticks );
+		else if( m_run )
+			reset_run( );
+
+		m_run            = true;
+		m_run_category   = event.m_category ? event.m_category : "";
+		m_run_started_at = m_sources.m_unix_time( );
+
+		// the recording of the level it starts in, which began before the start rule fired, is its first demo, so no
+		// tick of the run is missing. one that ended before stays a demo of its own.
+		m_run_recording = m_recording && records_run( );
+
+		// the PB before this run decides whether it becomes one.
+		m_run_previous_pb = event.m_map ? pb_ticks( event.m_map, m_run_category.c_str( ) ) : no_time;
+	}
+
+	// the run's last demo stops at its finish, like a chamber's.
+	void Demos::on_run_finish( const timer_finish_event_t& event ) {
+		if( event.m_timer != timer_kind_t::fullgame || !m_run )
+			return;
+
+		if( end_with_next_file( event.m_ticks ) )
+			return;
+
+		if( m_run_recording )
+			stop_recording( );
+
+		end_run( event.m_ticks );
+	}
+
+	void Demos::on_run_reset( const timer_reset_event_t& event ) {
+		if( event.m_timer != timer_kind_t::fullgame || !m_run )
+			return;
+
+		if( !end_with_next_file( -1 ) )
+			reset_run( );
+	}
+
+	// between two files no demo takes the run's end: the recording goes on until the next one has it.
+	bool Demos::end_with_next_file( std::int32_t ticks ) {
+		if( !m_run_recording || !m_between_files )
+			return false;
+
+		m_run_ends      = true;
+		m_run_end_ticks = ticks;
 
 		return true;
+	}
+
+	// a reset run keeps what it recorded until now.
+	void Demos::reset_run( ) {
+		const bool had = m_run_recording;
+
+		if( had )
+			stop_recording( );
+
+		end_run( -1 );
+
+		// the level goes on in a recording of its own, which a run starting in it right away (a new start, a coop
+		// host's) takes as its first demo.
+		if( had && m_in_level )
+			begin_recording( );
 	}
 }

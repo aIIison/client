@@ -1,45 +1,34 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see arena.h and
-// THIRD_PARTY_NOTICES.md for the full notice.
 #include "guards.h"
 
-#include "engine_signatures.h"
+#include "game_modules.h"
 #include "os.h"
 
 #include <cstring>
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::guards {
 
 	namespace {
 
 		bool named( const char* name, const char* wanted ) noexcept {
-			return name && wanted && std::strcmp( name, wanted ) == 0;
+			return name && std::strcmp( name, wanted ) == 0;
 		}
-
-		bool loaded( const char* name ) noexcept {
-			return name && os::find_module( name );
-		}
-
-		// the Direct3D 9 runtimes: Windows' own and the DXVK the game renders with.
-		constexpr const char* system_d3d9{ "d3d9.dll" };
 
 	}
 
 	void library_loaded( const char* name, std::uintptr_t base, std::size_t size ) {
-		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-		if( named( name, signatures.audio_module ) )
+		if( named( name, sdk::module_files::audio ) )
 			sound::hook( base, size );
-		else if( named( name, system_d3d9 ) || named( name, signatures.dxvk_d3d9_module ) )
+		else if( named( name, sdk::module_files::d3d9 ) || named( name, sdk::module_files::dxvk ) )
 			graphics::hook_runtime( base );
-		else if( named( name, signatures.steam_api_module ) )
+		else if( named( name, sdk::module_files::steam_api ) )
 			steam::hook( base );
-		else if( named( name, signatures.bink_module ) )
+		else if( named( name, sdk::module_files::bink ) )
 			video::hook( base );
 	}
 
 	void modules_ready( ) {
-		const char* const audio = game::portal2_engine_signatures( ).audio_module;
-		if( const std::uintptr_t base = audio ? os::find_module( audio ) : 0 )
+		if( const std::uintptr_t base = os::find_module( sdk::module_files::audio ) )
 			sound::hook( base, 0 );
 	}
 
@@ -80,18 +69,23 @@ namespace p2sr::savestates::guards {
 	}
 
 	const char* level_change_blocker( ) {
-		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
 		if( !graphics::healthy( ) )
-			return graphics::active( ) ? "not every Direct3D object could be tracked" : "Direct3D objects aren't tracked";
+			return graphics::active( ) ? "not every Direct3D object could be tracked"
+			                           : "Direct3D objects aren't tracked";
+
 		if( !files::intact( ) )
-			return "the game's open files aren't tracked";
+			return "the game's open handles aren't tracked";
+
 		// the audio, Steam and video guards matter only once their module is in.
-		if( loaded( signatures.audio_module ) && !sound::hooked( ) )
+		if( os::find_module( sdk::module_files::audio ) && !sound::hooked( ) )
 			return "MP3 decoders aren't guarded";
-		if( loaded( signatures.steam_api_module ) && !steam::hooked( ) )
+
+		if( os::find_module( sdk::module_files::steam_api ) && !steam::hooked( ) )
 			return "Steam callbacks aren't guarded";
-		if( loaded( signatures.bink_module ) && !video::hooked( ) )
+
+		if( os::find_module( sdk::module_files::bink ) && !video::hooked( ) )
 			return "Bink videos aren't guarded";
+
 		return nullptr;
 	}
 

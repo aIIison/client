@@ -2,12 +2,13 @@
 
 #include "text.h"
 
-#include <cctype>
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <cstring>
-#include <sstream>
+#include <string_view>
 
+// the keys that switch a Settings row, or a number between two values, as console commands.
 namespace p2sr::settings {
 	namespace {
 		struct bind_name_t {
@@ -16,6 +17,7 @@ namespace p2sr::settings {
 			const char* m_label;
 		};
 
+		// each kind's name first, then the old ones a bind may still have.
 		constexpr bind_name_t bind_names[]{
 		    { bind_kind_t::toggle, toggle_command, "Toggle" },
 		    { bind_kind_t::hold_on, hold_on_command, "On while held" },
@@ -23,23 +25,23 @@ namespace p2sr::settings {
 		    { bind_kind_t::values, switch_command, "Toggle" },
 		    { bind_kind_t::hold_second, hold_second_command, "Second value while held" },
 		    { bind_kind_t::hold_first, hold_first_command, "First value while held" },
+		    { bind_kind_t::toggle, old_toggle_command, "Toggle" },
+		    { bind_kind_t::hold_on, old_hold_on_command, "On while held" },
 		};
 
 		bool setting_character( char character ) noexcept {
-			return std::isalnum( static_cast< unsigned char >( character ) ) || character == '_' || character == '.';
+			return letter_or_digit( character ) || character == '_' || character == '.';
 		}
 
 		bool setting_word( const std::string& word ) noexcept {
-			bool ok = !word.empty( );
-			for( const char character : word )
-				ok = ok && setting_character( character );
-			return ok;
+			return !word.empty( ) && std::all_of( word.begin( ), word.end( ), setting_character );
 		}
 	}
 
 	std::string value_text( double value ) {
-		char       buffer[ 32 ];
-		const auto end = std::to_chars( buffer, buffer + sizeof( buffer ), static_cast< float >( value ), std::chars_format::general ).ptr;
+		char        buffer[ 32 ];
+		char* const last = buffer + sizeof( buffer );
+		const auto  end  = std::to_chars( buffer, last, static_cast< float >( value ), std::chars_format::general ).ptr;
 
 		return { buffer, end };
 	}
@@ -49,33 +51,49 @@ namespace p2sr::settings {
 	}
 
 	bool parse_value_pair( const std::string& setting, value_pair_t& pair ) {
-		std::istringstream words{ setting };
-		std::string        name, first, second, more;
-		value_pair_t       parsed{ };
-		if( !( words >> name >> first >> second ) || words >> more || !setting_word( name ) || !parse_decimal( first.c_str( ), parsed.m_first ) ||
-		    !parse_decimal( second.c_str( ), parsed.m_second ) )
+		// exactly three words.
+		std::string_view  words{ setting };
+		const std::string name{ next_word( words ) };
+		const std::string first{ next_word( words ) };
+		const std::string second{ next_word( words ) };
+		if( second.empty( ) || !next_word( words ).empty( ) )
+			return false;
+
+		// a setting and two numbers.
+		value_pair_t parsed{ };
+		const bool   numbers = parse_decimal( first, parsed.m_first ) &&
+		                     parse_decimal( second, parsed.m_second );
+		if( !numbers || !setting_word( name ) )
 			return false;
 
 		parsed.m_name = name;
 		pair          = parsed;
+
 		return true;
 	}
 
 	double other_value( const value_pair_t& pair, double value ) noexcept {
-		return std::fabs( value - pair.m_first ) <= std::fabs( value - pair.m_second ) ? pair.m_second : pair.m_first;
+		const double to_first  = std::fabs( value - pair.m_first );
+		const double to_second = std::fabs( value - pair.m_second );
+
+		return to_first <= to_second ? pair.m_second : pair.m_first;
 	}
 
-	bool press_value( bind_kind_t kind, const value_pair_t& pair, double value, bool pressed, double& result ) noexcept {
+	bool press_value( bind_kind_t kind, const value_pair_t& pair, double value, bool pressed,
+	                  double& result ) noexcept {
 		switch( kind ) {
 		case bind_kind_t::values:
 			result = other_value( pair, value );
 			return pressed;
+
 		case bind_kind_t::hold_second:
 			result = pressed ? pair.m_second : pair.m_first;
 			return true;
+
 		case bind_kind_t::hold_first:
 			result = pressed ? pair.m_first : pair.m_second;
 			return true;
+
 		default:
 			return false;
 		}
@@ -93,17 +111,26 @@ namespace p2sr::settings {
 	bool parse_setting_bind( const char* part, bind_kind_t& kind, std::string& setting ) {
 		const std::string text = trim( part ? part : "" );
 		for( const bind_name_t& name : bind_names ) {
+			// is it this kind's command, and something after it?
 			const std::size_t length = std::strlen( name.m_command );
 			if( text.compare( 0, length, name.m_command ) != 0 || text.size( ) <= length + 1 || text[ length ] != ' ' )
 				continue;
 
-			std::string  word = trim( text.substr( length + 1 ) );
-			value_pair_t pair;
-			if( number_bind( name.m_kind ) ? !parse_value_pair( word, pair ) : !setting_word( word ) )
+			// the setting, or a number's setting and values.
+			std::string word = trim( text.substr( length + 1 ) );
+			if( number_bind( name.m_kind ) ) {
+				value_pair_t pair;
+				if( !parse_value_pair( word, pair ) )
+					return false;
+
+				word = value_pair( pair );
+			}
+			else if( !setting_word( word ) )
 				return false;
 
 			kind    = name.m_kind;
-			setting = number_bind( name.m_kind ) ? value_pair( pair ) : word;
+			setting = word;
+
 			return true;
 		}
 
@@ -122,11 +149,14 @@ namespace p2sr::settings {
 	std::string values_label( bind_kind_t kind, const value_pair_t& pair ) {
 		const std::string first  = value_text( pair.m_first );
 		const std::string second = value_text( pair.m_second );
+
 		switch( kind ) {
 		case bind_kind_t::hold_second:
 			return second + " while held, else " + first;
+
 		case bind_kind_t::hold_first:
 			return first + " while held, else " + second;
+
 		default:
 			return first + " / " + second;
 		}

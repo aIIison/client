@@ -1,0 +1,97 @@
+#include "run/start_moment.h"
+
+#include "text.h"
+#include "vector_maths.h"
+
+#include <algorithm>
+#include <string_view>
+
+namespace p2sr::instant_restart {
+	namespace {
+		// no elevator or lift lets the player this far from the spawn.
+		constexpr float free_distance{ 48.0f };
+	}
+
+	// the game's maps write an input's name in any case.
+	bool lets_go( const entity_input_event_t& event ) noexcept {
+		const std::string_view target{ event.m_target_name };
+		const char* const      input = event.m_input_name;
+
+		// the arrival elevator's door.
+		if( equal_without_case( input, "Trigger" ) )
+			return ends_with( target, "arrival_elevator-open" );
+
+		// old Aperture's lift.
+		if( equal_without_case( input, "Open" ) )
+			return target.find( "entrance_lift_door" ) != target.npos && ends_with( target, "_movelinear" );
+
+		// a view that froze the player.
+		return equal_without_case( input, "Disable" ) && std::string_view{ event.m_class_name } == "point_viewcontrol";
+	}
+
+	void StartMoment::forget( ) noexcept {
+		m_ticks    = unknown;
+		m_watching = false;
+	}
+
+	void StartMoment::watch( bool drops ) noexcept {
+		m_watching = true;
+		m_drops    = drops;
+		m_spawned  = false;
+	}
+
+	void StartMoment::stop( ) noexcept {
+		m_watching = false;
+	}
+
+	void StartMoment::frame( const player_state_t& player, std::int32_t spawn_tick ) noexcept {
+		if( !m_watching || !player.m_known )
+			return;
+
+		// the player came in.
+		if( !m_spawned ) {
+			m_spawned    = true;
+			m_spawn_tick = spawn_tick;
+			m_spawn      = player.m_position;
+			m_last       = player.m_position;
+
+			return;
+		}
+
+		// the game puts a robot in its tube before it drops.
+		if( m_drops )
+			return;
+
+		// that far in one frame is a teleport, which says nothing about this start. only what the player moves over the
+		// ground counts: an elevator moves them up and down.
+		if( across( m_last, player.m_position ) >= free_distance ) {
+			stop( );
+			return;
+		}
+
+		m_last = player.m_position;
+
+		// they walked away, so nothing held them.
+		if( across( m_spawn, player.m_position ) >= free_distance )
+			found( 0 );
+	}
+
+	void StartMoment::input( const entity_input_event_t& event ) noexcept {
+		if( m_watching && m_spawned && !m_drops && lets_go( event ) )
+			found( event.m_tick - m_spawn_tick );
+	}
+
+	void StartMoment::drop( std::int32_t tick ) noexcept {
+		if( m_watching && m_spawned && m_drops )
+			found( tick - m_spawn_tick );
+	}
+
+	void StartMoment::found( std::int32_t ticks ) noexcept {
+		m_ticks    = ticks;
+		m_watching = false;
+	}
+
+	std::int32_t landing_ticks( std::int32_t moment, std::int32_t lead ) noexcept {
+		return ( std::max )( moment - lead, 0 );
+	}
+}

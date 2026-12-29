@@ -1,0 +1,998 @@
+#include "engine_bridge.h"
+
+#include "client/ui_game_data.h"
+#include "console.h"
+#include "engine/server_plugin.h"
+#include "game_modules.h"
+#include "inputsystem/button_code.h"
+#include "interface_factory.h"
+#include "os.h"
+#include "server/edict.h"
+#include "text.h"
+
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+
+namespace p2sr {
+	EngineBridge* EngineBridge::m_instance{ };
+
+	namespace {
+		// for os::for_each_module: found is a bool, and stops it once set.
+		bool look_for_plugin( const os::module_info_t& module, void* found ) {
+			const bool plugin              = EngineBridge::server_plugin( module.m_base );
+			*static_cast< bool* >( found ) = plugin;
+
+			return !plugin;
+		}
+	}
+
+	const char* bridge_state_text( bridge_state_t state ) noexcept {
+		switch( state ) {
+		case bridge_state_t::off:
+			return "off";
+		case bridge_state_t::waiting:
+			return "waiting for the game to load";
+		case bridge_state_t::hooked:
+			return "waiting for the first frame";
+		case bridge_state_t::running:
+			return "running";
+		case bridge_state_t::failed:
+			return "off: the client module couldn't be hooked";
+		default:
+			return "unknown";
+		}
+	}
+
+	EngineBridge::~EngineBridge( ) {
+		remove( );
+	}
+
+	bool EngineBridge::install( Events& events, game_state_t& state, status_fn_t status, void* status_context ) {
+		if( m_installed )
+			return true;
+
+		if( m_instance )
+			return false;
+
+		// what the client gives it, and a clean start.
+		m_events         = &events;
+		m_game_state     = &state;
+		m_status         = status;
+		m_status_context = status_context;
+		m_problem_count.store( 0, std::memory_order_relaxed );
+		m_hooks_removed     = false;
+		m_game_thread_ready = false;
+
+		// no event is available until its hook is in; a mode change is the client's own.
+		for( std::size_t index = 0; index < event_count; ++index ) {
+			m_hooked[ index ] = false;
+
+			if( static_cast< event_t >( index ) != event_t::mode_changed )
+				events.set_available( static_cast< event_t >( index ), false );
+		}
+
+		// the watcher waits for the game's modules on its own thread.
+		m_instance = this;
+		m_stop.store( false, std::memory_order_relaxed );
+		set_state( bridge_state_t::waiting );
+		try {
+			m_watcher = std::thread{ [ this ] { watch( ); } };
+		} catch( ... ) {
+			m_instance = nullptr;
+			set_state( bridge_state_t::off );
+
+			return false;
+		}
+
+		m_installed = true;
+
+		return true;
+	}
+
+	void EngineBridge::remove( ) {
+		if( !m_installed )
+			return;
+
+		m_stop.store( true, std::memory_order_relaxed );
+
+		if( m_watcher.joinable( ) )
+			m_watcher.join( );
+
+		// after the game's shutdown the hooks are already out; never touch a
+		// module that may be unloaded by now.
+		const bool client_loaded = os::find_module( sdk::module_files::client ) != 0;
+		if( !m_hooks_removed && client_loaded ) {
+			// the client unloads while the game runs on: a recording ends
+			// here, so the demo stamps sign it before the hooks come out.
+			stop_recording( );
+			remove_hooks( );
+			m_Shutdown.remove( );
+		}
+
+		m_steam_user.disconnect( );
+
+		if( m_instance == this )
+			m_instance = nullptr;
+
+		set_state( bridge_state_t::off );
+		m_installed = false;
+	}
+
+	void EngineBridge::add_problem( const char* text ) noexcept {
+		const std::size_t count = m_problem_count.load( std::memory_order_relaxed );
+		if( count >= max_problems )
+			return;
+
+		m_problems[ count ] = text;
+		m_problem_count.store( count + 1, std::memory_order_release );
+	}
+
+	void EngineBridge::set_state( bridge_state_t state ) noexcept {
+		m_state.store( state, std::memory_order_release );
+	}
+
+	void EngineBridge::print_events_off( print_fn_t print, void* context ) const {
+		char       line[ 512 ];
+		const int  title = std::snprintf( line, sizeof( line ), "[p2sr]   events off    " );
+		auto       used  = static_cast< std::size_t >( title );
+		const auto empty = used;
+
+		for( std::size_t index = 0; index < event_count && used < sizeof( line ); ++index ) {
+			const auto event = static_cast< event_t >( index );
+			if( event == event_t::mode_changed || m_events->available( event ) )
+				continue;
+
+			const char* const comma = used == empty ? "" : ", ";
+			used += static_cast< std::size_t >(
+			    std::snprintf( line + used, sizeof( line ) - used, "%s%s", comma, event_name( event ) ) );
+		}
+
+		if( used != empty )
+			print( context, line );
+	}
+
+	void EngineBridge::print_status( print_fn_t print, void* context ) const {
+		if( !print )
+			return;
+
+		char line[ 512 ];
+		std::snprintf( line, sizeof( line ), "[p2sr]   engine bridge  %s", bridge_state_text( state( ) ) );
+		print( context, line );
+		print_coop_status( print, context );
+
+		if( m_scene_depth.installed( ) ) {
+			std::snprintf( line, sizeof( line ),
+			               "[p2sr]   world overlay  against the scene's depth (%u frames drawn so, %u whole)",
+			               m_scene_depth.drawn( ), m_scene_depth.whole( ) );
+			print( context, line );
+		}
+
+		if( const std::uint64_t steam_id = local_steam_id( ) ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]   steam id       %llu",
+			               static_cast< unsigned long long >( steam_id ) );
+			print( context, line );
+		}
+
+		if( m_demo_problem ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]   last demo      %s", m_demo_problem );
+			print( context, line );
+		}
+
+		if( m_events && state( ) == bridge_state_t::running )
+			print_events_off( print, context );
+
+		for( std::size_t index = 0; index < problem_count( ); ++index ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]     - %s", m_problems[ index ] );
+			print( context, line );
+		}
+	}
+
+	// the watcher: the core loads before any game module, so wait for the
+	// client module and hook its frame entry point; that hook does the rest
+	// on the game thread.
+	void EngineBridge::watch( ) {
+		const auto start = std::chrono::steady_clock::now( );
+		while( !m_stop.load( std::memory_order_relaxed ) ) {
+			if( std::chrono::steady_clock::now( ) - start > std::chrono::milliseconds{ module_give_up_ms } ) {
+				add_problem( "engine bridge: the client module never loaded; every game event is off" );
+				set_state( bridge_state_t::failed );
+
+				return;
+			}
+
+			// a module that is still initialising has no interfaces yet.
+			const Module client{ sdk::module_files::client };
+			auto*        base_client = client ? sdk::InterfaceFactory{ client }.get< sdk::IBaseClientDLL >( ) : nullptr;
+			if( !base_client ) {
+				std::this_thread::sleep_for( std::chrono::milliseconds{ module_poll_ms } );
+				continue;
+			}
+
+			if( !m_FrameStageNotify.install< &FrameStageNotify >( &base_client->FrameStageNotify, client ) ) {
+				add_problem(
+				    "engine bridge: the client's FrameStageNotify couldn't be hooked; every game event is off" );
+				set_state( bridge_state_t::failed );
+
+				return;
+			}
+
+			set_state( bridge_state_t::hooked );
+			return;
+		}
+	}
+
+	bool EngineBridge::start_challenge_mode( const char* map ) {
+		if( !can_start_challenge_mode( ) || !map || !map[ 0 ] )
+			return false;
+
+		// a session made while a map runs ends with that map: the server's `map` for it, or the
+		// disconnect a map from challenge mode adds, leaves the map, which ends every match
+		// session. the map is left first, and on_frame starts the chamber at the menu.
+		if( m_engine_client && m_engine_client->IsConnected( ) ) {
+			if( !m_challenge_start.queue( map ) )
+				return false;
+
+			if( !run_command( "disconnect" ) ) {
+				m_challenge_start.clear( );
+				return false;
+			}
+
+			return true;
+		}
+
+		m_challenge_start.clear( );
+		return start_challenge_session( map );
+	}
+
+	bool EngineBridge::start_challenge_session( const char* map ) {
+		sdk::CUIGameData* const ui_game_data = sdk::CUIGameData::Get( );
+		if( !ui_game_data )
+			return false;
+
+		// no save; the play type the challenge mode dialog passes.
+		sdk::CUIGameData::InitiateSinglePlayerPlay( ui_game_data, map, nullptr, "challenge" );
+		return true;
+	}
+
+	std::uint64_t EngineBridge::player_info_steam_id( const void* context ) {
+		sdk::IVEngineClient* engine_client = static_cast< const EngineBridge* >( context )->m_engine_client;
+		if( !engine_client )
+			return 0;
+
+		sdk::player_info_t info{ };
+		const int          local = engine_client->GetLocalPlayer( );
+		if( local <= 0 || !engine_client->GetPlayerInfo( local, &info ) )
+			return 0;
+
+		return steam_id_from_player_info( info );
+	}
+
+	std::uint64_t EngineBridge::steam_account_id( ) const noexcept {
+		return m_hooks_removed ? 0 : m_steam_user.steam_id( );
+	}
+
+	std::uint64_t EngineBridge::local_steam_id( ) const noexcept {
+		if( m_hooks_removed )
+			return 0;
+
+		// Steam's answer first; the local player's info, which only exists in
+		// a map, when Steam has none.
+		return m_steam_user.steam_id_or( &player_info_steam_id, this );
+	}
+
+	// ClientCmd_Unrestricted queues the line, so commands like map run where
+	// the console would run them, not inside the frame hook that asked.
+	bool EngineBridge::run_command( const char* command ) {
+		if( !m_engine_client || m_hooks_removed || !command || !command[ 0 ] )
+			return false;
+
+		m_engine_client->ClientCmd_Unrestricted( command );
+		return true;
+	}
+
+	bool EngineBridge::play_ui_sound( const char* file, float volume ) {
+		sdk::IEngineSound* sound = m_interfaces.engine_sound( );
+		if( !sound || m_hooks_removed || !file || !file[ 0 ] )
+			return false;
+
+		// marked a UI sound, as the stock menus' sounds are, so the mixer plays it
+		// while the game is paused instead of holding it until the game resumes. the
+		// mark stays on the engine's entry for the file.
+		if( sdk::CSfxTable* const entry = sdk::FindOrPrecacheSound( file ) )
+			entry->mark_ui_sound( );
+
+		sound->EmitAmbientSound( file, volume, sdk::IEngineSound::PITCH_NORM, 0, 0.0f );
+		return true;
+	}
+
+	// a demo runs its recording's "+moveleft" and "-moveleft" again as it
+	// plays, so one left between the two holds the button: "-name"
+	// for every key button lets go of them all (held_buttons.h).
+	void EngineBridge::release_held_buttons( ) {
+		console_detail( "[p2sr] demo playback stopped: let go of %u buttons\n",
+		                static_cast< unsigned >( release_buttons( ) ) );
+	}
+
+	std::size_t EngineBridge::release_buttons( ) {
+		return release_buttons( false );
+	}
+
+	std::size_t EngineBridge::release_buttons( bool unkept_only ) {
+		std::size_t released{ };
+		char        line[ 32 ];
+
+		for( std::size_t index = 0; index < held_button_count; ++index ) {
+			if( unkept_only && m_held_input.kept( index ) )
+				continue;
+
+			std::snprintf( line, sizeof( line ), "-%s", held_buttons[ index ] );
+			released += run_command( line ) ? 1 : 0;
+		}
+
+		return released;
+	}
+
+	bool EngineBridge::add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback,
+	                                ConsoleCommandRegistry::completion_fn_t completion, int flags ) {
+		return !m_hooks_removed && m_commands.add( name, help, callback, completion, flags );
+	}
+
+	bool EngineBridge::add_word_command( const char* name, const char* help, const char* words,
+	                                     ConsoleCommandRegistry::callback_fn_t callback ) {
+		return !m_hooks_removed && m_commands.add_with_words( name, help, words, callback, &complete_words );
+	}
+
+	bool EngineBridge::add_old_command( const char* name, const char* help,
+	                                    ConsoleCommandRegistry::callback_fn_t callback ) {
+		return add_command( name, help, callback, nullptr, sdk::FCVAR_HIDDEN );
+	}
+
+	int EngineBridge::complete_words( const char* line, CompletionLines::lines_t lines ) {
+		const EngineBridge* bridge = active( );
+
+		return bridge ? bridge->m_commands.complete_words( line, lines ) : 0;
+	}
+
+	const sdk::ConVar* EngineBridge::find_variable( const char* name ) const {
+		return m_hooks_removed ? nullptr : m_commands.find_variable( name );
+	}
+
+	void EngineBridge::set_variable_listener( variable_fn_t listener, void* context ) {
+		sdk::ICvar* cvar    = m_hooks_removed ? nullptr : m_interfaces.cvar( );
+		m_variable_listener = listener;
+		m_variable_context  = context;
+
+		if( listener && cvar && !m_variable_callback ) {
+			m_variable_thread = os::current_thread_id( );
+			cvar->InstallGlobalChangeCallback( &variable_changed );
+			m_variable_callback = true;
+		}
+		else if( !listener && m_variable_callback ) {
+			if( cvar )
+				cvar->RemoveGlobalChangeCallback( &variable_changed );
+
+			m_variable_callback = false;
+		}
+	}
+
+	// every ConVar set anywhere reaches this, changed or not; the listener
+	// compares a pointer or two.
+	void EngineBridge::variable_changed( void* variable, const char*, float ) {
+		EngineBridge* bridge = active( );
+		if( !bridge || !bridge->m_variable_listener || !variable )
+			return;
+
+		if( os::current_thread_id( ) != bridge->m_variable_thread )
+			return;
+
+		bridge->m_variable_listener( bridge->m_variable_context, sdk::ConVar::of( variable ) );
+	}
+
+	bool EngineBridge::clear_cheats_flagged( ) {
+		if( !m_engine_client || m_hooks_removed || !m_cheats_flagged )
+			return false;
+
+		// at once, not queued: the match title's frame would mark the session
+		// again before a queued command ran.
+		if( m_cheats_flagged->GetInt( ) != 0 )
+			m_engine_client->ExecuteClientCmd( "sv_cheats_flagged 0" );
+
+		return m_cheats_flagged->GetInt( ) == 0;
+	}
+
+	const char* EngineBridge::console_variable( const char* name ) const {
+		sdk::ICvar* cvar = m_hooks_removed ? nullptr : m_interfaces.cvar( );
+		if( !cvar || !name || !name[ 0 ] )
+			return nullptr;
+
+		// FindVar answers null for a command, whose fields aren't a value.
+		const auto* variable = static_cast< const sdk::ConVar* >( cvar->FindVar( name ) );
+		return variable ? variable->GetString( ) : nullptr;
+	}
+
+	bool EngineBridge::server_plugin( std::uintptr_t base ) noexcept {
+		if( !base || base == os::module_containing( reinterpret_cast< const void* >( &bridge_state_text ) ) )
+			return false;
+
+		// a server plugin answers CreateInterface with one of these; no game module does.
+		const sdk::InterfaceFactory factory{ Module{ Address{ base } } };
+
+		return factory.get( sdk::INTERFACEVERSION_ISERVERPLUGINCALLBACKS ) ||
+		       factory.get( sdk::INTERFACEVERSION_ISERVERPLUGINCALLBACKS_VERSION_2 ) ||
+		       factory.get( sdk::INTERFACEVERSION_ISERVERPLUGINCALLBACKS_VERSION_1 );
+	}
+
+	bool EngineBridge::server_plugins_loaded( ) const {
+		bool found{ };
+		os::for_each_module( &look_for_plugin, &found );
+
+		return found;
+	}
+
+	std::int32_t EngineBridge::current_tick( ) const noexcept {
+		if( m_server_active && m_server_globals )
+			return m_server_globals->tickcount;
+
+		if( m_client_globals && *m_client_globals )
+			return ( *m_client_globals )->tickcount;
+
+		return 0;
+	}
+
+	bool EngineBridge::challenge_mode( ) const noexcept {
+		return m_bonus_challenge && m_bonus_challenge->GetInt( ) != 0;
+	}
+
+	// players are numbered 0 and 1 (events.h); on the server they are the
+	// entities in edicts 1 and 2.
+	sdk::CBasePlayer* EngineBridge::player_entity( std::int32_t number ) const noexcept {
+		const sdk::CGlobalVars* globals = m_server_globals;
+		if( !globals || number < 0 || number > 1 || number + 1 > globals->maxClients )
+			return nullptr;
+
+		return sdk::edict_player( *globals, number + 1 );
+	}
+
+	std::int32_t EngineBridge::player_number( const void* entity ) const noexcept {
+		if( !entity )
+			return -1;
+
+		for( std::int32_t number = 0; number < 2; ++number ) {
+			if( player_entity( number ) == entity )
+				return number;
+		}
+
+		return -1;
+	}
+
+	float EngineBridge::seconds_taken( ) const noexcept {
+		const void* player = m_seconds_taken.known( ) ? player_entity( 0 ) : nullptr;
+		return player ? m_seconds_taken.of( player ) : 0.0f;
+	}
+
+	void EngineBridge::trace_frame( ) {
+		if( !m_metrics )
+			return;
+
+		// one relaxed load while it isn't recording.
+		if( m_metrics->collecting( ) ) {
+			const game_state_t& state = *m_game_state;
+			m_metrics->set_simulating( state.m_map[ 0 ] && !state.m_loading && !state.m_paused );
+			m_metrics->set_coop( state.m_coop_role != coop_role_t::none );
+		}
+
+		m_metrics->record_frame( );
+	}
+
+	void EngineBridge::start_level( bool connected, bool in_game, bool loading ) {
+		bool restart{ };
+		if( !hooked( event_t::level_start ) || m_start_hold.held( ) )
+			return;
+
+		if( !m_level.frame( connected, in_game, loading, restart ) )
+			return;
+
+		const std::int32_t tick = current_tick( );
+		if( restart )
+			m_events->dispatch( restart_event_t{ m_level.map( ), tick } );
+
+		m_events->dispatch( level_start_event_t{ m_level.map( ), tick } );
+
+		if( m_start_hold.take_late( ) )
+			read_late_start( tick );
+	}
+
+	void EngineBridge::on_frame( ) {
+		const auto now = std::chrono::steady_clock::now( );
+		m_frame_time   = m_frame ? std::chrono::duration< float >( now - m_last_frame ).count( ) : 0.0f;
+		m_last_frame   = now;
+
+		m_cm_timer.time_passed( m_frame_time );
+		m_rush.frame( m_demo_player );
+
+		// what other threads printed since the last frame.
+		console_flush( );
+
+		if( m_engine_client ) {
+			const bool connected = m_engine_client->IsConnected( );
+			const bool in_game   = connected && m_engine_client->IsInGame( );
+			const bool loading   = m_engine_client->IsDrawingLoadingImage( );
+			savestate_frame( in_game && !loading );
+			refresh_state( connected, in_game, loading );
+			coop_frame( in_game && !loading );
+
+			if( m_challenge_start.pending( ) )
+				start_pending_challenge( !connected && !loading );
+
+			trace_frame( );
+			start_level( connected, in_game, loading );
+		}
+
+		m_captions.on_frame( );
+		m_events->dispatch( frame_event_t{ m_frame++, m_frame_time, m_game_state } );
+		m_savestates.frame_end( );
+
+		// world drawing: one branch with nothing drawn.
+		if( m_debug.drawing( ) && m_game_state->m_map[ 0 ] )
+			m_debug.draw_frame( );
+
+		if( m_world_draw.busy( ) && m_screen_lines )
+			draw_overlay_without_views( );
+	}
+
+	// a chamber asked for while a map ran, once the game is at its menu.
+	void EngineBridge::start_pending_challenge( bool at_menu ) {
+		const menu_step_t step = m_challenge_start.frame( at_menu );
+		const char* const map  = m_challenge_start.name( );
+
+		if( step == menu_step_t::expired )
+			console_print( "[p2sr] challenge mode: the game didn't reach its menu; %s doesn't start\n", map );
+
+		if( step != menu_step_t::start )
+			return;
+
+		if( !can_start_challenge_mode( ) || !start_challenge_session( map ) )
+			console_print( "[p2sr] challenge mode: %s couldn't start at the menu\n", map );
+	}
+
+	// while the 3D views reach the scene depth's call, the shapes are projected there,
+	// with each view's own matrix (scene_frame); while they don't (a load, the menu, no
+	// call found), here, and drawn whole over the picture.
+	void EngineBridge::draw_overlay_without_views( ) {
+		const std::uint32_t views = m_scene_depth.views( );
+
+		// the frames in a row without a view, up to 2.
+		if( views != m_scene_views )
+			m_scene_quiet = 0;
+		else if( m_scene_quiet < 2 )
+			++m_scene_quiet;
+
+		m_scene_views = views;
+
+		if( m_scene_depth.installed( ) && m_scene_quiet < 2 )
+			return;
+
+		screen_frame_t* frame = m_screen_lines->begin( );
+		if( !frame )
+			return;
+
+		view_matrix_t matrix{ };
+		float         width = 0, height = 0;
+		if( !view( matrix, width, height ) ) {
+			m_screen_lines->release( frame );
+			return;
+		}
+
+		// outside the views, split screen's is the controlled robot's.
+		m_world_draw.set_slot( view_slot( m_game_state->m_splitscreen, controlled_slot( ) ) );
+		m_world_draw.frame( *frame, matrix, width, height );
+		m_screen_lines->publish( frame );
+	}
+
+	bool EngineBridge::request_savestate( savestate_op_t op, std::size_t slot, savestate_done_fn_t done, void* context ) {
+		if( !m_savestates.request( op, slot, done, context ) )
+			return false;
+
+		m_guest_wait = { };
+		return true;
+	}
+
+	// whether the waiting savestate may run in this frame with what is on its
+	// way to an online guest (docs/re/savestates_online.md).
+	void EngineBridge::wait_for_guest( bool online, sdk::INetChannelInfo* guest, SavestateService::frame_t& frame ) {
+		constexpr std::chrono::seconds wait_limit{ 2 };
+
+		if( online && m_role != coop_role_t::host )
+			frame.m_refusal = "only the host's game can do that";
+		else if( guest && m_coop.partner( ) != coop_partner_t::p2sr )
+			frame.m_refusal = "your partner doesn't play with P2SR";
+		else
+			frame.m_refusal = m_online_guest.refuses( online, guest, m_savestates.op( ) == savestate_op_t::load,
+			                                          m_savestates.slot( ) );
+
+		if( frame.m_refusal || !guest || m_online_guest.ready( guest ) )
+			return;
+
+		const auto now = std::chrono::steady_clock::now( );
+
+		if( m_guest_wait == std::chrono::steady_clock::time_point{ } )
+			m_guest_wait = now;
+
+		if( now - m_guest_wait < wait_limit )
+			frame.m_hold = true;
+		else
+			frame.m_refusal = "your partner's connection is too busy; try again";
+	}
+
+	// a waiting savestate runs before anything of the frame reads the game,
+	// so the whole frame sees the loaded state.
+	void EngineBridge::savestate_frame( bool in_map ) {
+		if( !m_savestates.pending( ) )
+			return;
+
+		// the ghost's model is made again by the ghost: one the game's memory
+		// brings back would stand there with nobody to move it.
+		m_player_model.hide( );
+
+		// a savestate never has the wait's speed.
+		if( !m_start_hold.hurries( current_tick( ) ) )
+			m_rush.wait_for_run( { m_start_hold.held( ), m_run_start.waits( ), false } );
+
+		// an instant restart: the level ends a few frames before the load, so its demo is closed by then.
+		if( m_restarts && in_map && m_level.loaded( ) ) {
+			end_level( );
+			m_player_fade.level_end( );
+			m_debug.level_end( );
+			m_start_hold.hold( );
+		}
+
+		// whether it may run now, which an online guest's connection decides.
+		const char* const         map = m_level.loaded( ) ? m_level.map( ) : m_level.previous_map( );
+		SavestateService::frame_t frame{ in_map, map, false, nullptr, nullptr };
+		savestates::kept_span_t   kept{ };
+		const bool                online = in_map && m_role != coop_role_t::none && !m_game_state->m_splitscreen;
+		const bool                hosts  = online && m_role == coop_role_t::host && m_engine_server;
+		sdk::INetChannelInfo*     guest  = hosts ? m_engine_server->GetPlayerNetInfo( guest_client ) : nullptr;
+
+		if( in_map )
+			wait_for_guest( online, guest, frame );
+
+		// the savestate of a level's start waits for its tick, also while the level still comes in. the game goes exactly
+		// there, and stands still while the engine's threads go idle.
+		if( m_savestates.op( ) == savestate_op_t::save && m_start_hold.held( ) ) {
+			const std::int32_t ticks = ticks_to_start( );
+			if( ticks > 0 )
+				frame.m_hold = true;
+
+			if( m_server_globals && !m_savestates.runs( frame ) )
+				m_rush.step( ticks, m_server_globals->interval_per_tick );
+		}
+
+		if( guest && !frame.m_refusal ) {
+			kept         = m_online_guest.kept( guest );
+			frame.m_kept = &kept;
+		}
+
+		// what the guest was sent so far, read before a load takes it back.
+		ServerStringTables tables;
+
+		if( guest && m_savestates.op( ) == savestate_op_t::load && m_savestates.runs( frame ) )
+			tables = m_online_guest.string_tables( );
+
+		// the options and keys are the player's, not the savestate's. a restart and a takeover's retry keep the game's
+		// speed too.
+		const bool starts_over = m_restarts || m_savestates.slot( ) == savestates::lead_in_slot;
+
+		if( m_savestates.op( ) == savestate_op_t::load && m_savestates.runs( frame ) )
+			m_game_config.keep( starts_over ? with_restart_variables( m_kept_variables ) : m_kept_variables );
+
+		savestate_done_t done{ };
+		if( !m_savestates.frame_start( frame, done ) )
+			return;
+
+		// the bridge's own view of the game goes with the savestate.
+		if( done.m_worked && done.m_op == savestate_op_t::save ) {
+			m_online_guest.saved( online, guest, done.m_slot );
+
+			demo_recording_t demo{ m_demo_recorder_data.recording( ), m_demo_waiting, {} };
+			copy_text( demo.m_folder, m_search_paths.recorded( ) );
+
+			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_coop_level, m_cm_timer,
+			                                                            m_run_start, m_flags_touched, demo };
+		}
+		else if( done.m_worked ) {
+			if( guest )
+				m_online_guest.loaded( guest, tables );
+
+			savestate_loaded( m_savestate_trackers[ done.m_slot ] );
+
+			if( m_restarts )
+				m_level.restarted( );
+		}
+
+		m_restarts = false;
+		m_savestates.finish( done );
+	}
+
+	void EngineBridge::savestate_loaded( const savestate_trackers_t& trackers ) {
+		m_level         = trackers.m_level;
+		m_coop_level    = trackers.m_coop_level;
+		m_cm_timer      = trackers.m_cm_timer;
+		m_flags_touched = trackers.m_flags_touched;
+		m_run_start.restore( trackers.m_run_start );
+		follow_recording( trackers.m_demo );
+
+		m_search_paths.savestate_loaded( );
+		m_player_fade.savestate_loaded( );
+
+		// the load kept the held keys as they are; a button it
+		// couldn't keep is as it was at the save, so it goes up.
+		release_buttons( savestates::keeps_held_input( ) );
+
+		// the players as the last tick left them aren't there any more: a
+		// zone they stood in would fire again.
+		if( m_server_globals )
+			sample_players( m_server_globals->tickcount );
+	}
+
+	void EngineBridge::refresh_state( bool connected, bool in_game, bool loading ) {
+		game_state_t& state = *m_game_state;
+
+		if( !connected ) {
+			m_server_active = false;
+			m_server_seen   = false;
+		}
+
+		// a host's server stops between levels, its connection doesn't: the
+		// role holds until the client disconnects.
+		const std::int32_t max_clients = connected ? m_engine_client->GetMaxClients( ) : 1;
+
+		coop_role_t role = coop_role_t::none;
+		if( max_clients > 1 )
+			role = m_server_seen ? coop_role_t::host : coop_role_t::guest;
+
+		if( role != m_role ) {
+			m_role = role;
+			update_availability( );
+		}
+
+		std::memcpy( state.m_map, m_level.map( ), sizeof( state.m_map ) );
+		state.m_loading        = loading || ( connected && !in_game ) || m_start_hold.held( );
+		state.m_paused         = connected && m_engine_client->IsPaused( );
+		state.m_challenge_mode = connected && challenge_mode( );
+		state.m_demo_recording = recording( ) && ( !m_demo_waiting || m_demo_opened );
+		state.m_demo_playback  = m_engine_client->IsPlayingDemo( );
+		state.m_server_visible = m_server_active;
+		state.m_coop_role      = role;
+		state.m_splitscreen    = connected && m_engine_client->IsSplitScreenActive( );
+		m_search_paths.follow( state, !connected && !loading );
+
+		// however the demo stopped (stopdemo, its end, disconnect), no '+'
+		// command it ran stays down.
+		if( m_playing_demo && !state.m_demo_playback )
+			release_held_buttons( );
+
+		m_playing_demo = state.m_demo_playback;
+
+		if( m_server_active && m_server_globals ) {
+			state.m_tick              = m_server_globals->tickcount;
+			state.m_interval_per_tick = m_server_globals->interval_per_tick;
+		}
+		else if( m_client_globals && *m_client_globals ) {
+			state.m_tick              = ( *m_client_globals )->tickcount;
+			state.m_interval_per_tick = ( *m_client_globals )->interval_per_tick;
+		}
+
+		refresh_players( in_game, max_clients > 1 );
+	}
+
+	// the players come from the server's last tick. a coop guest doesn't see the server: its
+	// players come from the client's entities and its button commands instead, as do its events
+	// (coop_guest.cpp). p2sr_debug_client_player reads a splitscreen slot that way.
+	void EngineBridge::refresh_players( bool in_game, bool two_players ) {
+		game_state_t& state     = *m_game_state;
+		const bool    no_server = m_role == coop_role_t::guest && !m_server_active;
+
+		if( in_game && ( m_guest.view_slot( ) >= 0 || no_server ) ) {
+			m_guest.players( state.m_player, state.m_partner );
+			m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
+
+			return;
+		}
+
+		if( !m_server_active ) {
+			state.m_player  = player_state_t{ };
+			state.m_partner = player_state_t{ };
+
+			return;
+		}
+
+		const std::int32_t local = state.m_splitscreen ? controlled_slot( ) : 0;
+		state.m_player           = m_server_players[ local ];
+		state.m_partner          = two_players ? m_server_players[ 1 - local ] : player_state_t{ };
+
+		// what every command since the last snapshot held, so a press in
+		// one command (a scroll-wheel jump) is never lost between frames.
+		state.m_player.m_buttons_seen = state.m_player.m_buttons | m_buttons_seen[ local ];
+
+		if( two_players )
+			state.m_partner.m_buttons_seen = state.m_partner.m_buttons | m_buttons_seen[ 1 - local ];
+
+		m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
+	}
+
+	void EngineBridge::on_stage( int stage ) {
+		if( stage == sdk::FRAME_START && hooked( event_t::frame ) )
+			on_frame( );
+
+		// the frame trace's render stages: one relaxed load while it isn't recording.
+		if( stage == sdk::FRAME_RENDER_START && m_metrics )
+			m_metrics->record_render_start( );
+		else if( stage == sdk::FRAME_RENDER_END && m_metrics )
+			m_metrics->record_render_end( );
+	}
+
+	void EngineBridge::FrameStageNotify( sdk::IBaseClientDLL* client, int stage ) {
+		if( EngineBridge* bridge = active( ) ) {
+			if( !bridge->m_game_thread_ready )
+				bridge->install_game_thread( );
+
+			bridge->on_stage( stage );
+		}
+
+		m_FrameStageNotify.original( client, stage );
+
+		// the game's own render start is over, and nothing is drawn yet.
+		if( stage != sdk::FRAME_RENDER_START )
+			return;
+
+		if( EngineBridge* bridge = active( ) ) {
+			if( const char* const problem = bridge->m_player_fade.frame( ) )
+				bridge->add_problem( problem );
+
+			bridge->m_debug.trace_fades( );
+		}
+	}
+
+	// the game quits: client_shutdown lets the rest of the client (the
+	// fixes) take its hooks out first, then every hook and command of the
+	// bridge goes, while the modules they live in are still loaded.
+	void EngineBridge::Shutdown( sdk::IBaseClientDLL* client ) {
+		if( EngineBridge* bridge = active( ) ) {
+			// a recording still running ends here, through the engine's own
+			// stop, so the demo stamps sign it while the hooks are in.
+			bridge->stop_recording( );
+
+			// the engine has stopped its render thread by now, so the listeners may let go of what they have on the game's
+			// device (docs/re/renderer.md).
+			bridge->m_events->dispatch( client_shutdown_event_t{ } );
+			bridge->m_savestates.shutdown( );
+			bridge->remove_hooks( );
+		}
+
+		// this one goes last: it still has to call the client's own.
+		m_Shutdown.original( client );
+		m_Shutdown.remove( );
+	}
+
+	void EngineBridge::LevelInitPostEntity( sdk::IBaseClientDLL* client ) {
+		m_LevelInitPostEntity.original( client );
+
+		EngineBridge* bridge = active( );
+		if( !bridge || !bridge->m_engine_client )
+			return;
+
+		if( bridge->m_level.map_loaded( bridge->m_engine_client->GetLevelNameShort( ) ) ) {
+			bridge->m_alive[ 0 ] = bridge->m_alive[ 1 ] = false;
+			bridge->m_buttons_seen[ 0 ] = bridge->m_buttons_seen[ 1 ] = 0;
+			bridge->m_guest.level_loaded( );
+			bridge->m_flags_touched = { };
+			std::memcpy( bridge->m_game_state->m_map, bridge->m_level.map( ), sizeof( bridge->m_game_state->m_map ) );
+
+			// the frames refresh them only once the load is done: map_loaded's
+			// listeners (a challenge mode snap arming) see this load's.
+			bridge->m_game_state->m_challenge_mode = bridge->challenge_mode( );
+			bridge->m_game_state->m_demo_playback  = bridge->m_engine_client->IsPlayingDemo( );
+			bridge->m_events->dispatch( map_loaded_event_t{ bridge->m_level.map( ) } );
+		}
+
+		// a reload of the same map (a death, a restart) keeps its savestates.
+		bridge->m_savestates.map_loaded( bridge->m_engine_client->GetLevelNameShort( ) );
+	}
+
+	// the attempt stops, then everyone hears that the level ends.
+	void EngineBridge::end_level( ) {
+		if( !m_level.loaded( ) )
+			return;
+
+		const std::int32_t tick = current_tick( );
+		apply_cm_timer( m_cm_timer.level_end( tick ) );
+
+		// the tracker forgets the map; the event still needs it.
+		char map[ max_map_name ];
+		std::memcpy( map, m_level.map( ), sizeof( map ) );
+		m_level.level_shutdown( );
+		m_events->dispatch( level_end_event_t{ map, tick } );
+	}
+
+	void EngineBridge::LevelShutdown( sdk::IBaseClientDLL* client ) {
+		EngineBridge* bridge = m_instance;
+		if( bridge && !bridge->m_hooks_removed ) {
+			bridge->end_level( );
+			bridge->m_savestates.level_shutdown( );
+		}
+
+		if( bridge ) {
+			bridge->m_restarts = false;
+			bridge->m_start_hold.let_go( );
+			bridge->m_online_guest.level_shutdown( );
+			bridge->m_player_fade.level_end( );
+			bridge->m_debug.level_end( );
+			bridge->m_guest_wait          = { };
+			bridge->m_server_active       = false;
+			bridge->m_server_players[ 0 ] = bridge->m_server_players[ 1 ] = player_state_t{ };
+			bridge->m_coop_level.level_end( );
+			bridge->m_run_start.level_end( );
+			bridge->m_rush.wait_for_run( { } );
+		}
+
+		m_LevelShutdown.original( client );
+	}
+
+	void EngineBridge::status_command( const sdk::CCommand& ) {
+		EngineBridge* bridge = m_instance;
+		if( bridge && bridge->m_status )
+			bridge->m_status( bridge->m_status_context, &console_print_line, nullptr );
+	}
+
+	// p2sr_trace 0|1, a strict 0 or 1 as p2boost's p2boost_trace takes.
+	void EngineBridge::trace_command( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge || !bridge->m_trace )
+			return;
+
+		const std::string_view text = command.ArgC( ) == 2 ? command.Arg( 1 ) : "";
+		if( text != "0" && text != "1" ) {
+			console_print( "[p2sr] usage: p2sr_trace 0|1\n" );
+			return;
+		}
+
+		bridge->m_trace( bridge->m_trace_context, text == "1" );
+	}
+
+	const char* EngineBridge::key_binding( std::int32_t code ) const noexcept {
+		if( !m_engine_client || m_hooks_removed || code < 0 || code >= sdk::BUTTON_CODE_COUNT )
+			return nullptr;
+
+		return m_engine_client->Key_BindingForKey( code );
+	}
+
+	const char* EngineBridge::alias_value( std::string_view name ) const noexcept {
+		return m_hooks_removed ? nullptr : m_aliases.value( name );
+	}
+
+	bool EngineBridge::video_mode( std::int32_t& width, std::int32_t& height, bool& windowed,
+	                               bool& borderless ) const noexcept {
+		if( !m_material_system || m_hooks_removed )
+			return false;
+
+		const sdk::MaterialSystem_Config_t* config = m_material_system->GetCurrentConfigForVideoCard( );
+		return config && video_mode_from_config( *config, width, height, windowed, borderless );
+	}
+
+	bool EngineBridge::console_visible( ) const noexcept {
+		return m_engine_client && m_engine_client->Con_IsVisible( );
+	}
+
+	void EngineBridge::challenge_mode_command( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge )
+			return;
+
+		if( command.ArgC( ) < 2 )
+			console_print( "[p2sr] usage: p2sr_challenge_mode <map>\n" );
+		else if( !bridge->start_challenge_mode( command.Arg( 1 ) ) )
+			console_print( "[p2sr] challenge mode can't start: the game's own path wasn't found (p2sr_status)\n" );
+	}
+}

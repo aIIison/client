@@ -39,11 +39,11 @@ describes.
 - **The game resets the cvar:** `C_Portal_Player::ClientPlayerRespawn` runs
   `ss_force_primary_fullscreen 0` (1 only on the credits map), so the cvar alone can't hold a
   layout.
-- **Signatures:**
-  - Windows `55 8B EC 83 EC 14 8B 45 0C 8B 4D 10 53 8B 5D 18 56 A3 ? ? ? ? 33 C0 57 8B 7D 14 33 F6 89 0D ? ? ? ? 89 3D ? ? ? ? 89 1D`.
+- **Signatures** (`ComputeSplitscreenRendererViewports` in `src/source_sdk/client/split_screen.h`):
+  - Windows `55 8B EC 83 EC 14 8B 45 0C 8B 4D 10 53 8B 5D 18 56 A3 ? ? ? ?`.
     The store of the whole screen's x has its address at `+0x12`. The prologue
     `push ebp; mov ebp, esp; sub esp, 14h` (6 bytes) is what the detour moves.
-  - Linux `55 31 D2 89 E5 57 56 8D 7D D4 31 F6 53 31 DB 83 EC 3C 8B 45 0C C7 45 D4 00 00 00 00 C7 45 D8 00 00 00 00 C7 45 DC 00 00 00 00 C7 45 E0 00 00 00 00 A3 ? ? ? ? 8B 45 10`.
+  - Linux `55 31 D2 89 E5 57 56 8D 7D D4 31 F6 53 31 DB 83 EC 3C 8B 45 0C C7 45 D4 00 00 00 00 C7 45 D8 00 00 00 00 C7 45 DC 00 00 00 00 C7 45 E0 00 00 00 00 A3 ? ? ? ?`.
     The address is at `+0x32`. The detour moves `push ebp; xor edx, edx; mov ebp, esp` (5 bytes).
 - **Local slots:** the fix applies only while both slots are local players. The local-slot mask
   is the one `partner_view_fps` already reads from `GetSplitScreenViewPlayer` ([fixes.md](fixes.md)).
@@ -83,3 +83,7 @@ While the row is on and the last layout had two local players, the fix also hold
 at 2 (checked each frame on the game thread) and lays the slots out again. The player's own value
 is put back when the row goes off, the map is left or the fixes are removed. A player who already
 has 2 isn't held.
+
+A savestate holds the cvar and the table too, as they were with the row then. So a load leaves
+`ss_pipsplit` as the player has it, and the slots are laid out again after it. Without that, a row
+switched off since came back as a full view with the other robot's picture in it (`observed`, Windows).

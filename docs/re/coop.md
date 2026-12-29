@@ -29,10 +29,9 @@ were checked by disassembling the copied file with a script (capstone); the outp
 `research/rea/coop_client_dll_script.txt`, and those facts say so.
 Evidence ids below are the first 12 hex digits of REA's `ev_...` ids.
 
-Linux: REA on this Windows host can't open 32-bit ELF files (see [loader.md](loader.md)). Every
-Linux claim below is **unverified on Linux, needs a Linux REA host**, unless it says otherwise.
-The client's own coop code ([below](#the-clients-coop-code-103)) was checked on the Linux
-binaries in IDA (#165).
+Linux: REA on this Windows host can't open 32-bit ELF files (see [loader.md](loader.md)), so the Linux
+binaries were read in IDA: the client's own coop code ([below](#the-clients-coop-code-103), #165) and
+the notes that give Linux addresses. A note without one wasn't read on Linux.
 The facts here are about the game's own netcode and data tables, which are built from the same
 code on both OSes, so they are expected to hold there too; offsets are not.
 
@@ -56,7 +55,7 @@ Words used here:
 
 | What | Can the guest see it? | How, and how late | Evidence |
 |---|---|---|---|
-| Entity inputs (`AcceptInput`) | **No.** Only their effects: entity fields that are networked, sounds, user messages. | n/a | inputs run only in `server.dll` (engine_events.md, `accept_input`) |
+| Entity inputs (`AcceptInput`) | **No.** Only their effects: entity fields that are networked, sounds, user messages. | n/a | inputs run only in `server.dll` (engine_events.md, `CBaseEntity::AcceptInput`) |
 | Its own position and velocity | Yes | predicted locally, no delay | client prediction (inferred, standard Source) |
 | The partner's position | **Yes**, full float, and view angles at 11 bits | snapshot delay, then interpolation if read from the drawn entity | [player data table](#the-player-data-table-dt_portal_player) |
 | The partner's velocity | Not sent; derive it from successive positions | snapshot delay | [player data table](#the-player-data-table-dt_portal_player) |
@@ -136,8 +135,10 @@ What the client must never do, so a stock partner keeps working:
 5. **No server-side gameplay changes in Run mode** (plan section 1): the host's server is shared
    with the partner, so anything `practice_only` changes the partner's game too.
 6. **Same files and mounts.** Maps are CRC-checked on connect and a different map disconnects;
-   `sv_pure` and file consistency exist. The client only changes memory, never files, and must
-   not add search paths or content in coop that a stock partner lacks.
+   `sv_pure` and file consistency exist. The client only changes memory, never files. Its own
+   folder of workshop maps is a search path in coop only for a workshop map: both sides then have
+   the same file at the same path, and the engine compares its checksum. The official coop maps
+   keep it out ([coop workshop maps](#coop-workshop-maps-1909)).
 7. **Stay under the userinfo budget.** A server stores at most 1000 userinfo pairs per
    connection and drops the rest silently ([userinfo](#userinfo-settings-what-a-server-does-with-a-key-it-doesnt-know)),
    so the userinfo setting is for detection, not for a stream of updates.
@@ -194,12 +195,35 @@ host with a stock guest: nothing new on either console with `developer 1`. Both 
   PB for the partner comparison), send it once per change by updating a second userinfo
   setting, staying well under the 1000-pair budget, or by `cmd` once both sides know each other
   (the host's own server then handles it; adding that hook is engine/ work and needs an issue).
+  A guest's bookmark load (#1040, coop protocol 4) uses the `cmd` route, with no new hook:
+  [A guest's requests to its host](#a-guests-requests-to-its-host-p2sr_coop_ask-1040).
+  A guest's savestates (#1626, coop protocol 5) go the same way: "Savestates over the link" below.
 - **What the guest shows:** the host's times as soon as they arrive; until then its own local
   timer, then corrected to the host's tick when the command arrives (about one round trip).
 - **The official time** is still `ScoreboardTempUpdate`, which both players get from the game
   itself; the synced time must match it to the centisecond, which task 3.12 can test.
 - **With a stock partner:** no sync; each player times locally from what it can see, and a guest
   uses `ScoreboardTempUpdate` for the final time.
+
+**Savestates over the link (#1626, `src/features/coop/coop_link_savestates.cpp`).** Only the host's game saves
+and loads ([savestates_online.md](savestates_online.md)); both players need coop protocol 5.
+- **The guest asks:** `cmd p2sr_coop_ask savestate <session>.<request> save|load <slot>`, within the same 10
+  requests a second as its bookmarks.
+- **The host answers:** `savestate_answer <id> <answer> [why]` on the sync channel. The answers are `taken`,
+  `refused`, `run`, `off`, `busy`, `empty` and `failed`; why is one token, coded as a split's name is.
+- **The host tells:** `savestate saved|loaded <slot>` after every save and load, its own too, and
+  `savestate failed <slot> <why>` only for one the guest asked for.
+- **What follows a load:** both links keep their half of the attempt with each slot at a save and put it back
+  at a load, the attempt number included, so the lines after the load still fit. The guest's timer, splits and
+  route line go back when the line arrives, about half a second before its world jumps.
+- **The guest's own clock:** its challenge mode seconds jump with the host's, down or (after a restart) up.
+  `CmTimerTracker` would take that for a new attempt, so for five seconds after the line it takes the first
+  jump as the load's (`EngineBridge::expect_host_load`).
+- **What goes back with the host's game:** the end flags touched so far, and the server's copy of the guest's
+  settings (it is game memory; read in the code, not tried). An old restart or host swap request there would
+  look new, so the host notes both again after a load (`Link::note_restart`, `HostSwap::savestate_loaded`).
+- **One at a time:** a guest waits for what it asked for before it asks again. A save or load the host took is
+  dropped when the host leaves Practice before it ran, and both players read why.
 
 **As built (#104, `src/features/coop/coop_link.cpp`, `coop::Link`).** The host's CM timer
 events become lines for `p2sr_coop_sync` (`EngineBridge::send_coop_sync`):
@@ -218,6 +242,17 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
   its local splits; from then on the guest's own split triggers don't split, and its own finish
   (its `ScoreboardTempUpdate`, which comes before the host's stop on the same reliable stream)
   is shown but held until the host's stop or the level's end (`Timer::follow_*`).
+- **A second `start` with the same attempt number** moves the running attempt's start. The game's statistic
+  counts from the first player on and is cleared at the coop start ("The run's start"), so in a hidden Doors
+  run the host's timer started at tick 156 and again at 218. Without the second line the guest's running time
+  was about a second ahead until the finish. An older guest ignores it.
+- **A run of more than 64 splits** (coop protocol 6). A client before it keeps 64: it refuses a line that names
+  a later split or counts more of them (v0.1.0-beta.11's `parse_sync_line`, tried with its own link and timers).
+  A refused split is only a missing row, but without the level lines of a fullgame run the guest's time drifts,
+  and without the stop its run never finishes. So the host leaves the later splits out for such a guest and says
+  64 in the lines that count them (`Link::host_send`). The guest then has the right time and a finished run, with
+  its first 64 splits. The other way nothing is held back: a guest sends no split numbers, and in the PB setting
+  both versions drop the times past the splits they keep.
 - The host sends nothing for an attempt until its guest is known; a guest known only mid-attempt
   gets the start with the next line while the attempt still runs, and an attempt whose start
   never went out stays the guest's own.
@@ -259,8 +294,11 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
   `ev_faa5fe0b0d18` (`DT_PortalNonLocalPlayerExclusive`), `ev_6db4e092981c` and
   `ev_2128310a46a7` (local-only proxy), `ev_928a7ed2c096` and `ev_b112763de5be` (non-local proxy);
   strings `ev_6853f2161ddd`, `ev_d86dd0f85ebc`; xrefs `ev_a05abe1b7bc1`, `ev_1abc57650a46`.
-- **Confidence:** observed (static). **Status:** verified (static, Windows); unverified on Linux,
-  needs a Linux REA host.
+- **Linux** (`server.so`, IDA): the same tables. The builder is `0x99abc0`, `portalnonlocaldata`'s
+  own is `0x99a930`, and `m_StatsThisLevel` is at `+0x1658`. It and `portallocaldata` share the proxy
+  `0x922630`, whose mask (`0xa83e90`) is the player and its splitscreen siblings;
+  `portalnonlocaldata`'s is `0x922650`, whose mask (`0xa84040`) is everyone but them.
+- **Confidence:** observed (static). **Status:** verified (static, Windows and Linux).
 
 ### `DT_PortalPlayerStatistics` (the CM timer value on the network)
 
@@ -332,7 +370,7 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
   - before #843 the timer stopped only at the level's end, with `finished=0`.
 - **What the client does:** it finishes the coop CM timer from the flags:
   - the host, in the end node's touch call that puts the second player's flag in
-    (`EngineBridge::EndNodeTouch`);
+    (`EngineBridge::Touch`);
   - a guest, when the node's skin shows both (`guest_flags`), with its own copy of the
     statistic.
 
@@ -400,9 +438,10 @@ being null decides: a null key sends the result (`0x103d6bc0`), any key, whateve
 `ChallengeModeCheatSession` (string `0x106730b0`, reference `0x103d6f60`). So setting the key to 0
 doesn't help; it has to go.
 
-**How the client clears it** (`Client::clear_session_cheats`, `client_run.cpp`): at a
-`level_start` in a coop map, when this game hosts (`coop_role_t::host`, the server is this game's),
-the client is in Run mode, the server's own `sv_cheats` reads 0 and the session is marked:
+**How the client clears it** (`CoopPart::clear_session_cheats`, `coop_part.cpp`; which levels:
+`cm::clears_cheat_mark`): at a `level_start` in a coop map this game hosts (`coop_role_t::host`), or
+in single player challenge mode (#1643), when the client is in Run mode, the server's own `sv_cheats`
+reads 0 and the session is marked:
 1. `EngineBridge::clear_cheats_flagged`: `sv_cheats_flagged 0` through `IVEngineClient` slot 104
    (`ExecuteClientCmd`, run at once, so the title can't mark the session again in between). The
    bridge clears the ConVar's development-only and hidden flags at start so the console takes it,
@@ -424,15 +463,30 @@ the client is in Run mode, the server's own `sv_cheats` reads 0 and the session 
      `update`.
    - The update is the same text on both OSes; the slot is the one #219 checked on Linux.
 
-The client prints `[p2sr] coop: sv_cheats is off at the level's start, so the session's cheat mark
+The client prints `[p2sr] sv_cheats is off at the level's start, so the session's cheat mark
 is cleared`. If `sv_cheats` goes on again in that level, the engine sets `sv_cheats_flagged` and the
 title marks the session again within a frame, so that level's end still sends
 `ChallengeModeCheatSession`. A level that starts with `sv_cheats` still on (Practice, a Solo Co-op
 run, or a host that typed it) keeps the mark. `p2sr_coop_lobby` and `p2sr_status` show `cheat mark
 yes|no` for the current session.
 
+**Single player (#1643):**
+- The session is the offline one (`CMatchSessionOfflineCustom`) and the level end is the same code. The
+  result is challenge mode's, so in any other single player level the client leaves the mark alone.
+- `restart_level` keeps the session and so the mark: the Restart key, the finish panel's Restart and the
+  game's own restart all come to a `level_start` that clears it. A chamber started from the browser or
+  with Next chamber leaves the map first, so it gets a new session without a mark (`disconnect` sets
+  `sv_cheats_flagged` to 0).
+- At a single player `level_start` the server hasn't run its first tick, so
+  `game_state_t::m_server_visible` is still false (seen in game). The condition is no coop role and no
+  demo playing instead.
+- **Stats:** while the key exists the stats gate above refuses the player's stat writes, in single player
+  too. Once it's cleared the game writes them again from that level on, as for a coop host.
+- If the mark is still there at a finish that counts, the finish panel says the game doesn't submit it
+  (`finish_input_t::m_cheat_session`).
+
 - **Signature (Windows / Linux):** none. A ConVar by name, `IVEngineClient` slot 104 and
-  `IMatchSession` slot 2, all already in `src/engine/interfaces/`.
+  `IMatchSession` slot 2, all already in `src/source_sdk/`.
 - **Seen in game** (Windows, 2026-12-08, `scripts/coop_test.ps1` with
   `tests/game/coop_cheat_mark_host.cfg` and `_guest.cfg`, two copies over loopback). The host
   makes the game's own session with `p2sr_coop_lobby open mp_coop_doors` and loads the map with
@@ -446,10 +500,56 @@ yes|no` for the current session.
     `ChallengeModeCheatSession`.
   - `sv_cheats 1` in Run, restart: no clear line, `cheat mark yes`, and at the flags both games
     got `ChallengeModeCheatSession` (`hide_cm_popup` kept the popup closed) and no new result.
-- **Linux:** not read; this host has no Linux binaries (`matchmaking.so`, `engine.so`,
-  `server.so`). The client uses no Linux-only value, but that the Linux title marks and the Linux
-  level end reads the session the same way is unverified (port issue linked in the PR).
-- **Confidence:** observed (static, Windows).
+- **Seen in game, single player** (Windows, 2026-12-22, `tests/game/cm_cheat_mark.ps1` on
+  `sp_a1_intro3`; test mode never submits):
+  - Practice, then Run: `cheat mark yes`. After the restart the clear line and `cheat mark no`, and at
+    the finish the leaderboard guard kept one `write_leaderboard`, as in the attempt before Practice.
+  - `sv_cheats 1` at the restart: no clear line, `cheat mark yes`, and the finish got
+    `ChallengeModeCheatSession` and no result.
+  - `restart_level` typed: cleared. A chamber started from inside a marked one: a new session, no mark,
+    one result.
+- **Linux** (#863): the same in every point, so the client needs no Linux change. Read in IDA
+  9 on copies of the current Linux build's files (Steam build 27196539, from a Linux install):
+
+  | File | SHA-256 |
+  |---|---|
+  | `portal2/bin/linux32/matchmaking.so` | `7d3ada29db7fc7e4493d42fae7281ba94ca3a7c27b4378fd06ce329a19b0b3a9` |
+  | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` |
+  | `portal2/bin/linux32/server.so` | `ff9c09b4a49bbd6f4070e1aad97874a84315049384274341cff08ec95baaa15f` |
+
+  - Title frame (`matchmaking.so`): `CMatchTitle` (typeinfo name `11CMatchTitle` `0x829cc`,
+    vtable `0x82ac0`) slot 13 is `0x1fd90` (entry `0x82ae4`). It takes the framework's session
+    (vtable `+0x30`) and its settings (session `+0x4`), stops when `FindKey( "game/sv_cheats",
+    false )` (`0x2a0e0`) finds the key, reads `sv_cheats_flagged` through a function-static
+    ConVarRef (`0xb93a8`, its value at the ConVar's `+0x30`), and while the engine client's slot 26
+    (`+0x68`, `IsConnected`) is true calls `SetInt( "game/sv_cheats", 1 )` (`0x2a670`) on the
+    settings directly. One difference with no effect: when the ConVarRef finds no ConVar it marks
+    too, where Windows stops; the engine always registers it. `game/sv_cheats` (`0x82196`) has
+    the same three references: two in `0x1fd90` and the stats gate `0x21e70` (`GI.lesson.`,
+    `CFG.`, `DLC.`, "Stats and achievements are disabled").
+  - `UpdateSessionSettings` (`matchmaking.so`): the host session (`23CMatchSessionOnlineHost`,
+    vtable `0x87924`) slot 2 is `0x3fee0`: it warns "unavailable in state %d" below state 2
+    (`+0x18`), applies the update with `0x2ca50( settings, update, 0 )` and hands it to its lobby
+    (`+0x1c`, `0x56980`). The offline session (`26CMatchSessionOfflineCustom`, vtable `0x87044`)
+    slot 2 is `0x3dbf0`, the same without a lobby. `0x2ca50` mode 0 takes `update`, `delete` and
+    `borrow`; under `delete` (mode 2) it recurses into matching subkeys and unlinks and frees
+    every value the update names, ignoring the update's own text.
+  - `sv_cheats_flagged` (`engine.so`): registered in the static initialiser `0x264cc0` (string
+    `0x7b4ea8`, its one reference) as the ConVar `0xc1e760`, default `"0"`, flags `0x2012`.
+    Written only through `ConVar::SetValue( int )` `0x5b4ad0` with the ConVar itself: `sv_cheats`'
+    change callback `0x55c060` (registered at `0x264f56`, "Allow cheats on server") sets 1 when
+    on and otherwise only reverts the `FCVAR_CHEAT` cvars, leaving it at 1; `connect`
+    (`0x3bd3b0`, `0x3bd4b4`), `connect_splitscreen` (`0x3bd090`, `0x3bd1c2`; both in
+    `cl_main.cpp`) and `disconnect` (`0x489100`, registered at `0x25d315`) set 0.
+  - Level end (`server.so` `0xa08100`): takes the session (`0x12dc480` vtable `+0x30`) and its
+    settings, and only whether `FindKey( "game/sv_cheats", false )` (`0xb1e3a0`, string
+    `0xdf8e4f`, its one reference) is null decides: a key sends `ChallengeModeCheatSession`
+    (string `0xd1ec28`, reference `0xa0830d`); none sends the result (`0xa07e80`,
+    `ScoreboardTempUpdate` `0xd1ec13`) and then `leaderboard_open %i`.
+  - In game (WSL, 2026-12-23): `tests/game/cm_cheat_mark.ps1` passes all its checks. The two-copy
+    run went as on Windows on the host: `cheat mark yes` after Practice, `no` after the restart, and
+    with `sv_cheats 1` at the restart `yes` again and `ChallengeModeCheatSession` at the flags.
+- **Confidence:** observed (static and in game, Windows and Linux).
 - **Risks:** a game update that marks the session somewhere else as well, or reads another key,
   would make the level end keep sending `ChallengeModeCheatSession`; nothing is sent that the
   stock game wouldn't send, and the client's own timer finishes at the flags either way (#843).
@@ -486,6 +586,42 @@ yes|no` for the current session.
 
 ## Windows: the engine's side of the connection
 
+### A guest's requests to its host: `p2sr_coop_ask` (#1040)
+
+- **Module:** `engine.dll` (Windows, SHA-256 `a9c3aa41…713f`, the build #1035 rechecked), a copy
+  opened in REA (Ghidra); nothing was written to the game folder.
+- **The server's handling of a client's string command:** `0x101298f0` (the connected client's
+  string command handler; it reads `sv_quota_stringcmdspersecond`). Per client it counts the
+  commands in the current second and, past the quota, disconnects the client with
+  `#GameUI_Disconnect_TooManyCommands`. Otherwise it looks the name up in the process's `ICvar`
+  (`[0x106d463c]` vtable `+0x38`). A **ConCommand with flag `0x4` (`FCVAR_GAMEDLL`)** that isn't
+  a cheat (`0x4000`) without `sv_cheats`, `0x40` or `0x2` is run by the engine itself: it sets
+  the server's command client to this client's slot (`[0x10436bf4]` vtable `+0x2c`, with
+  `[this+0x24]`) and dispatches the command (`0x10158880`, the command's vtable `+0x38`). Any
+  other name goes to `server.dll`'s `ClientCommand`, which prints `Unknown command` back
+  ([client commands](#client-commands-to-a-stock-server-are-not-silent)).
+- **`sv_quota_stringcmdspersecond`:** registered at `0x10332c00` with default `"40"`
+  (`0x1034b964`) and flags 0; help "How many string commands per second clients are allowed to
+  submit, 0 to disallow all string commands". This is a rate, not a count per connection.
+- **Means:** a command the P2SR host's own code registers with `FCVAR_GAMEDLL` is a channel from
+  its guest to the host with no cap per connection. The client registers `p2sr_coop_ask` that way.
+  The guest sends `cmd p2sr_coop_ask teleport <session>.<request> <x> <y> <z> <pitch> <yaw> <roll> <vx> <vy> <vz>` (`EngineBridge::send_coop_ask`), and only to a host
+  whose hello said protocol 4 or later, so a stock host never gets it and never prints `Unknown
+  command`. The host checks the request and answers on the sync channel (`teleport <id> <answer>`).
+  The guest sends at most 10 requests a second (`max_asks_per_second`), well under the
+  quota. The host's own console also reaches the command (the local console runs `FCVAR_GAMEDLL`
+  commands with the host as command client, `0x10158f70`); it gets the same checks, so it can only
+  do what the host's practice tools already can.
+- **Evidence:** REA `ev_d531074f…` (`0x101298f0`), `ev_9c88ecf6…` (`0x10158880`),
+  `ev_ae7a0ec4…` (`0x10158f70`, the console's executor and its `FCVAR_GAMEDLL` forwarding),
+  `ev_24e3b7e9…`, `ev_bda6c3af…`, `ev_4db4b61a…`, `ev_2f504c48…`, `ev_6452da0f…` (the quota cvar).
+- **Seen in game:** `tests/game/coop_guest_bookmarks_*.cfg` (Windows, two copies on one computer):
+  602 loads of bookmark 1 in one connection, every one answered `bookmark 1 loaded`, about 8 a
+  second; after two noclip flights (z 910 and 888) the guest was back at `-9760 -1216 64.03`; no
+  `Unknown command` for the request and no `GetUserSetting` line on either side.
+- **Confidence:** observed (static), verified in game. **Status:** Windows. Linux: not read; the
+  client uses only the engine's own flag value and command by name.
+
 ### Userinfo settings: what a server does with a key it doesn't know
 
 - **Module:** `engine.dll`.
@@ -504,8 +640,14 @@ yes|no` for the current session.
     `0x3e8`); later ones are dropped silently.
   - The engine's `IVEngineServer::GetClientConVarValue( client, name )` (`0x10140da0`) reads a
     stored value back through `IClient` slot 20 (`+0x50`, `GetUserSetting` `0x100649c0`). An
-    unset name returns `""`; only if the server itself has no cvar of that name does it print
-    `GetUserSetting: cvar '%s' unknown.`, and only as a developer message.
+    unset name returns `""`, and when the client's own settings key-values have no key of that
+    name (the client never sent it) it also prints `GetUserSetting: cvar '%s' unknown.` through
+    tier0, on every read. Rechecked for #1035 in the `a9c3aa41…` `engine.dll`: the function at
+    `0x10064770` reads `[this+0xa4]`'s `GetString( name, "" )`; on `""` (and `[this+0xc]` clear)
+    it looks the key up (`0x1027dc90`) and prints the line at `0x103517bc` when it is missing.
+    Whether the host itself has a cvar of that name plays no part (REA `ev_f99b327601009b8f`).
+    So a P2SR client sets every link setting to `"0"` before it connects (protocol 3), and a host
+    reads them only from such a guest.
   - `cl_updaterate` is registered with flags `0x280` (`FCVAR_USERINFO | FCVAR_ARCHIVE`, the
     public SDK values) and default `"20"` (`push 0x280` at `0x103343c8`). So `0x200` is the
     userinfo flag here, and a client cvar with it is what goes out in `NET_SetConVar`.
@@ -667,7 +809,8 @@ in REA.
 
 ## The client's coop code (#103)
 
-What `src/engine/coop_bridge.cpp` and `coop_logic.cpp` use, one note per fact. The first three
+What `coop_bridge.cpp`, `coop_guest.cpp` and `coop_logic.cpp` in `src/engine/bridge` use, one note
+per fact. The first three
 `engine.dll` functions were read in REA (`procedure_assembly`, evidence ids below). REA was
 shared with other agents during this task: an earlier `read_bytes` on `engine.dll` timed out
 twice, and opening `client.dll` or `server.dll` would have switched another agent's active
@@ -764,7 +907,7 @@ Linux, 2 on Windows.
 - **Used by:** `EngineBridge::DispatchUserMessage` (a vtable hook): for `ScoreboardTempUpdate`
   with exactly 8 bytes it copies portals and centiseconds before calling the game, then
   finishes the coop CM timer (`on_scoreboard`). It never changes the message.
-- **Signature (Windows):** none; interface slot. `scoreboard_message_type = 60`: the client's
+- **Signature (Windows):** none; interface slot. `sdk::ScoreboardTempUpdate` is 60: the client's
   user message registrations (`0x101c3e10`, 63 call sites from `0x102b4dcd`) register
   `ScoreboardTempUpdate` 61st (`0x102b5205`, name `0x107c6a6c`), in the same order as the
   server's `RegisterUserMessages` (`0x10375550`, 61st entry `0x10375990`, size 8). The type
@@ -799,10 +942,11 @@ Linux, 2 on Windows.
   - `RecvProp` (`0x3c` bytes): name `+0x00`, type `+0x04`, nested table `+0x28`, offset `+0x2c`.
   These are the public SDK's `client_class.h` / `dt_recv.h` layouts; the `RecvProp` and
   `RecvTable` constructors (`0x1010c520`, `0x1010c4f0`) write the same offsets.
-- **Used by:** `install_coop` finds, through `find_client_class` and `recv_prop_offset`:
-  `CPortal_Player` `m_StatsThisLevel.fNumSecondsTaken` (client `0x23c8 + 0xc`),
-  `m_StatsThisLevel.iNumPortalsPlaced` (`0x23c8 + 4`) and `m_iTeamNum`; `CBaseAnimating`
-  `m_nSkin` and `m_nModelIndex`; `CProp_Portal` `m_vecOrigin`, `m_bIsPortal2` (`0x1050`),
+- **Used by:** the client's entity classes (`src/source_sdk/client/entities.cpp`,
+  [entity_fields.md](entity_fields.md#the-clients-classes)) find, through `find_client_class` and
+  `recv_prop_offset`: `CPortal_Player` `m_StatsThisLevel.fNumSecondsTaken` (client `0x23c8 + 0xc`),
+  `m_StatsThisLevel.iNumPortalsPlaced` (`0x23c8 + 4`); `CBaseEntity` `m_iTeamNum`; `CBaseAnimating`
+  `m_nSkin` and `m_nModelIndex`; `CProp_Portal` `m_ptOrigin` (`0x1014`), `m_bIsPortal2` (`0x1050`),
   `m_bActivated` (`0x34f0`) and `m_hFiredByPlayer` (`0x351c`). Offsets are read at run time, so
   nothing per OS is stored; a missing field turns off only the guest event that needs it, with
   the reason in `p2sr_status`.
@@ -819,7 +963,7 @@ Linux, 2 on Windows.
   the offset `+0x2c`, and clears the nested table at `+0x28`. The same layouts as on Windows.
 - **Confidence:** observed (static, script; Linux in IDA). **Status:** verified (static, Windows
   and Linux); the values on a real guest unverified.
-- **Risks:** the static asserts in `interfaces/client.h` pin the layout; a game update that
+- **Risks:** the static asserts in `src/source_sdk/client/recv_tables.h` pin the layout; a game update that
   renames a field turns the event off rather than reading a wrong offset.
 
 ### `VClientEntityList003` slots 0, 3, 6 and `GetClientClass` (slot 2)
@@ -851,8 +995,9 @@ Linux, 2 on Windows.
 - **Risks:** a wrong slot reads the wrong entity; the guest's events are checked by the human
   test in #103.
 
-### `model_info_get_model_index_slot` (`VModelInfoClient004`)
+### `IVModelInfoClient::GetModelIndex` (`VModelInfoClient004`)
 
+- **Declared in:** `src/source_sdk/engine/models.h`.
 - **Module:** `engine.dll`.
 - **Function:** the client model info: string `0x1038cc5c`, factory `0x101b5da0`, object
   `0x10441580`, vtable `0x1038caac`. Slot 0 is the destructor (`0x101b4fd0`), slot 1
@@ -865,8 +1010,8 @@ Linux, 2 on Windows.
   networks as a plain `CBaseAnimating` (its `GetServerClass`, slot 9 `0x100bfeb0`, returns the
   `ServerClass` `0x107b9834` named `CBaseAnimating`), so the guest finds it by class and model
   index, then reads its `m_nSkin` ([coop flags](#the-coop-cm-flags-challenge_mode_end_node)).
-- **Signature (Windows):** `model_info_get_model_index_slot = 2`.
-- **Signature (Linux):** `model_info_get_model_index_slot = 3` (#165). `engine.so` registers
+- **Signature (Windows):** slot 2.
+- **Signature (Linux):** slot 3 (#165). `engine.so` registers
   `VModelInfoClient004` at `0x261436` with the object whose vtable is `0x7a46a4`: slots 0 and 1
   are the destructor pair, 2 `GetModel`, 3 `GetModelIndex( name )` (`0x4bfb70`, → `0x38ff50`:
   the client state's model precache table at `+0x4ef8`, its `FindStringIndex` at vtable `+0x34`,
@@ -885,19 +1030,19 @@ Linux, 2 on Windows.
 - **Function:** `movss xmm0, [esi + 0x164c]` (`fNumSecondsTaken`), `mulss` by `100.0`,
   `cvttss2si`: the centiseconds the message carries are the seconds times 100, **truncated**.
 - **Used by:** `ticks_from_centiseconds( cs, interval ) = round( (cs + 0.5) / 100 / interval )` in
-  `src/core/ticks.h`, shared with the boards (a board score is the same kind of centisecond time).
+  `src/util/ticks.h`, shared with the boards (a board score is the same kind of centisecond time).
   With 60 ticks a second a whole tick count `t` gives `cs = floor( 5t / 3 )`, and the middle of
   the cent lands within 0.3 ticks of `t`, so it rounds back to `t`. When `5t / 3` is a whole
   number, the float sum can sit just under it and the server sends one cent less; that also
   lands within 0.3 ticks. The test `ticks_from_centiseconds` checks every tick count up to
   1,000,000 both ways. In coop (host, splitscreen and guest) the bridge finishes the timer with
   these ticks (`CmTimerTracker::finish_ticks`), so the client's final ticks are the official
-  result's. Single player still finishes in `EndNodeTouch` (engine_events.md).
+  result's. Single player finishes at the flags or the level's exit (engine_events.md, "A run's two ends").
 - **Signature:** none; the writer was found in #27 (above).
 - **Evidence:** script listing; the writer's REA record `ev_477716b813d3` (above).
 - **Confidence:** observed (static, script). **Status:** verified (static, Windows).
 - **Risks:** the client's timer turns ticks back into centiseconds with rounding
-  (`features/timer`, `ticks_to_centiseconds`), while the game truncates; for about a third of
+  (`features/run`, `ticks_to_centiseconds`), while the game truncates; for about a third of
   tick counts the shown time is then one centisecond above the game's. That is the timer's
   display, on host and guest alike, and has its own issue.
 
@@ -907,20 +1052,18 @@ Linux, 2 on Windows.
   (`FCVAR_REPLICATED | FCVAR_HIDDEN | FCVAR_DEVELOPMENTONLY`).
 - **Used by:** the guest reads challenge mode from the same cvar as the host
   (`EngineBridge::challenge_mode`); as a replicated cvar, the host's value is sent to the guest.
-- **Confidence:** inferred (from the flag and the client's replicated cvar handling above); not
-  seen on a guest. **Status:** unverified: needs a live online coop CM run.
-- **Risks:** if the guest's copy stayed `0`, its timer would never start and `cm_timer_stop`
-  would ignore the scoreboard; the human check in #103 shows it at once.
+- **Confidence:** seen on a guest: with two games on one computer the guest's challenge mode went on with the host's
+  chamber and off again with the plain map (`tests/game/coop_hud_modes_guest.cfg`, Windows).
 
 ### A guest's own player (#428)
 
 `game_state_t`'s players came only from the server's player entities (`sample_players`), so on
 a guest, whose process runs no server, `m_player` and `m_partner` stayed unknown: the HUD's
 speed read 0, its inputs stayed dark and zone and jump split rules never fired. On a guest
-(`coop_role_t::guest` with no server tick seen) `EngineBridge::client_players`
-(`coop_bridge.cpp`) now fills them from the client:
+(`coop_role_t::guest` with no server tick seen) `CoopGuest::players`
+(`coop_guest.cpp`) fills them from the client:
 
-- **Fields** (`install_coop`, receive tables of `CPortal_Player` as in the note on slot 8
+- **Fields** (`CoopGuest::find_fields`, receive tables of `CPortal_Player` as in the note on slot 8
   below, found by name at run time, so nothing per OS is stored): `portallocaldata.m_vecOrigin`
   (the local player's position), `portalnonlocaldata.m_vecOrigin` (the other player's),
   `m_vecVelocity[0]` and `m_fFlags`. In `client.dll` the string `m_vecVelocity[0]`
@@ -952,20 +1095,40 @@ speed read 0, its inputs stayed dark and zone and jump split rules never fired. 
   splitscreen slot this way instead of from the server, and prints the client's and the
   server's values; that is how the guest path is checked on one machine.
 - **Confidence:** observed (static, Windows; field names and values in game, Windows
-  splitscreen). **Linux:** the same receive table names and interface slots; not run on Linux.
+  splitscreen). **Linux:** the same receive table names and interface slots;
+  `tests/game/coop_guest_hud.cfg` read the same position, velocity and keys as the server there
+  (WSL, 2026-12-23).
   **Unverified:** a real two-machine guest (see the table at the end).
 
 ### What a guest leaves off
 
 `entity_input` and `player_spawn` need the server; on a guest they stay unavailable and
 `p2sr_status` says so (`coop guest ... are off as a guest`). `portal_placed` on a guest is the
-local player's only, with `player 0` and the portal's networked position; the partner's are not
-visible.
+local player's only, with `player 0` and the portal's networked place in the world; the partner's
+are not visible.
+
+**A portal on a panel (#1574).** The place is `m_ptOrigin`. `m_vecOrigin` is from the portal's
+parent when it has one, the same as in demos (#1570, under "What a coop player carries, in its
+demo"). Found by name in the client's receive table at run time (`0x1014` on Windows). Seen by a
+real guest over loopback (`tests/game/coop_guest_panel_portal.ps1`), on Catapult Catch's
+panel `fling_panel_1`:
+
+| Portal | Server's event | Guest, `m_vecOrigin` | Guest, `m_ptOrigin` |
+|---|---|---|---|
+| on the panel | 1252.0 -64.2 -46.7 | -4.2 -0.0 1.7 | 1252.0 -64.2 -46.7 |
+| on a wall | 656.2 704.0 320.0 | the same | the same |
+
+The panel then moved 3 to 5 units with the portal on it: no event, and the next shot gave only
+its own. An event needs the player's portal count to go up, which only a placement does.
+**Confidence:** observed in game on Windows and Linux. On Linux both games reported the same
+three places, the two above and then `656.2 677.6 320.0`. The panel moved from x 1252.03 to
+1255.37 without another placement. The guest waits for Practice before running any debug
+commands, since a command discards events that fired before it (#2075).
 
 ### Coop progress reset (#399)
 
 What rules.portal2.sr's reset before an online coop run does, for the coop lobby's Reset
-progress (`src/features/coop_lobby/progress_reset.*`). No signature, offset or slot is added:
+progress (`src/features/coop/progress_reset.*`). No signature, offset or slot is added:
 the client only runs the game's own two commands by name. The rules name them
 `mp_coop_mark_all_maps_incomplete` and `mp_coop_lock_all_taunts`; the game's real names have no
 `coop_`: **`mp_mark_all_maps_incomplete`** and **`mp_lock_all_taunts`**.
@@ -1028,14 +1191,15 @@ own taunts. It doesn't check the game rules, but without a server there is nobod
   are made (`matchmaking.dll` `0x100037fe`, the key `0x1003ffb0`), so a reset inside a session
   doesn't change where that session's campaign starts. The server's global states (the
   `glados_spoken_flags0..3` and `have_seen_dlc_tubes_reveal` dialogue flags SAR also clears,
-  reference only) are untouched by the commands and go with the server. Back at the menu, a new
+  reference only) are untouched by the commands; the reset clears them itself since #1343 ("Coop
+  dialogue flags" below). Back at the menu, a new
   session and a new server start from the reset progress: that is the rules' "back to the main
   menu, invite the partner again".
 - **Cheats and stats:** the session refuses stat writes other than `GI.lesson.`, `CFG.` and
-  `DLC.` keys once `game/sv_cheats` is set ("Stats and achievements are disabled: cheats turned
-  on in this app session", `matchmaking.dll` `0x10003110`, slot 15 of the vtable at
-  `0x10040084`). Where that check sits on the `write_stats` path wasn't traced, so a test can't
-  count on `sv_cheats` to keep its account's progress.
+  `DLC.` keys once `game/sv_cheats` is set, or without a session ("Stats and achievements are
+  disabled: cheats turned on in this app session", `matchmaking.dll` `0x10003110`, slot 15 of the
+  vtable at `0x10040084`). `PlayerLocal::UpdatePlayerTitleData` (`0x1000f3c0`) asks it after its
+  own console line and before it stores the value, so that line shows for a refused value too.
 
 **As built.** The lobby's Reset progress runs the two commands once this game hosts a coop map
 with its partner in it: with a partner in a campaign run's lobby, through the session's Start on
@@ -1057,14 +1221,154 @@ afterwards: the reset is what the rules ask for, and the game keeps no copy to r
   own player takes, not traced on a guest). **Status:** verified (static, Windows); not seen in
   a game: running it resets the coop progress of the account the game runs on
   (`tests/game/coop_progress_reset.cfg` says so). Linux: no address is used, the commands are
-  the same names; unverified on Linux.
+  the same names, run there for the next section.
+
+### Reading the progress, and why Restart waits (#1376)
+
+**The bug.** Restart ran the two commands and `changelevel` in one frame. In a game on Linux
+(splitscreen, session open, `developer 1`) no `MP.complete` value was then written as 0. With one
+frame between them all 49 were, and the same with 2, 4 and 60 frames. The commands only queue
+messages to the players, and the level change drops what wasn't sent. After the next level start
+a splitscreen game writes 255 (complete) again, however long the wait was: `server.dll`
+`CPortalMPGameRules` marks every map complete for splitscreen players when it starts them
+(`0x103510a0( 1, -1 )`). An online game doesn't take that branch (static).
+
+**Reading it back.** `MatchLobby::maps_complete` counts the `MP.complete.*` values of this game's
+first local player, through the match framework (`MATCHFRAMEWORK_001`). Slots, found by the
+classes' RTTI names in each file and read from the vtables; the same on both systems:
+
+| Method | Slot | `matchmaking.dll` | `matchmaking.so` |
+|---|---|---|---|
+| `CMatchFramework::GetMatchTitle` | 11 | `0x100103b0` | `0x3bcd0` |
+| `CMatchFramework::GetMatchSystem` | 14 | `0x100103e0` | `0x3bd00` |
+| `CMatchSystem::GetPlayerManager` | 0 | `0x100140b0` | `0x5c630` |
+| `PlayerManager::GetLocalPlayer( int )` | 1 | `0x10006560` | `0x4d940` |
+| `PlayerLocal::GetPlayerTitleData( int block )` | 5 | `0x1000cd00` | `0x48fa0` |
+| `CMatchTitle::DescribeTitleDataStorage( )` | 6 | `0x100055c0` | `0x24cd0` |
+
+- Binaries: `matchmaking.dll` SHA-256
+  `bc73b6e2987a746c3a7aa68d2ac80fc5e66246627b0cc0d1da931b3778752582`; `matchmaking.so` SHA-256
+  `7d3ada29db7fc7e4493d42fae7281ba94ca3a7c27b4378fd06ce329a19b0b3a9`. No signature is added.
+- The names are the ones the calls' use suggests; the game has no strings for them.
+- The description is an array of 16-byte entries, ended by a null name: name, block (0 to 2), size
+  in bits, offset. Size 9 is a single bit, whose offset is in bits: `matchmaking.dll` `0x100064e0`
+  tests `block[ offset / 8 ] & ( 1 << offset % 8 )`. `write_stats` (`0x10007120`) looks its key up
+  in this array and stores through `UpdatePlayerTitleData`, so the bits are the values it writes.
+- `GetPlayerTitleData` returns the player's 1000-byte block, or null past block 2.
+- **Confidence:** observed (static) for the slots and the layout, on both systems; seen in a game
+  on Linux (`tests/game/coop_restart_reset.cfg`): 49 maps complete before, 49 values written as 0
+  between Restart and the level change, 0 complete after a reset. **Not run in a game:** Windows,
+  and a partner on another computer.
+
+**As built.** `coop_lobby::ResetWait` is the one wait both paths take after `reset_progress`. It is
+over when `maps_complete` is 0 and a partner on the client confirmed over the coop link, and never
+before 0.1 s, as with nothing to clear the count can't show that the messages went out. Where
+nothing can answer it is the lobby's old times: 1 s for a stock partner or values that can't be
+read or don't change (a session that refuses stats), 12 s for a partner on the client. Restart
+then starts the course; a level end before that drops the start.
+
+### Whose progress a reset reaches (#2147)
+
+A player's hub showed one robot's levels empty and the other's complete. The reset itself reaches both: with two games on
+one computer (Windows, `tests/game/coop_reset_partner_host.cfg`) the host's `IsPlayerLevelComplete` went from true to false
+for both players, and the guest's game got a `write_stats` with 0 for all of its maps. The cause was around it:
+
+- **Alone it reaches only the host.** With nobody in the lobby it runs in a splitscreen game of its own. A partner who
+  joined later kept their progress, and Start looked at the host's mark alone, so it said nothing. Now Start asks while either
+  player isn't reset, and the partner's mark counts only for the partner who was there (by name).
+- **A guest confirmed without looking.** It answered the link's line whether or not its game had taken the values. Without a
+  match session, or with the session's cheat mark, the game refuses them ("Cheats and stats" above). Now it answers only when
+  `maps_complete` is 0; otherwise the host says that it couldn't confirm the partner's reset.
+
+A client that clears its own progress would go through the same refusal, so it would add nothing.
+**Not seen in a game:** a guest that takes the values and confirms, as that resets a real account.
+
+### Coop dialogue flags (#1343)
+
+The moderators asked that both reset paths (the lobby's Reset progress and a coop run's Restart)
+also clear the server's dialogue flags, as SAR does (reference only), and start a fresh session.
+
+Binaries: `portal2/bin/server.dll` SHA-256
+`012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad` and
+`portal2/bin/matchmaking.dll` SHA-256
+`bc73b6e2987a746c3a7aa68d2ac80fc5e66246627b0cc0d1da931b3778752582` (the installed build of
+2026-12-18), copies in `research/rea/bin/coop-reset-1343/`, opened in REA (Ghidra). Evidence
+bundle: `research/rea/coop_full_reset_1343.evidence.json`.
+
+**Where the flags live.** In the server's global states (the public SDK's `globalstate.h`), not
+in the players' stats. The `CPortalMPGameRules` constructor (`0x103535e0`, the one that stores
+`this` in `0x10845108`) runs, for each of `glados_spoken_flags0` .. `3`,
+`have_seen_dlc_tubes_reveal` and four other states: if `GlobalEntity_GetIndex( name )` is
+negative, `GlobalEntity_Add( name, map, 1 )` (`0x10188830`) and `GlobalEntity_SetCounter( index,
+0 )`. A state that exists keeps its counter, and the game rules are made again at every level
+load, so **a changelevel carries the flags over** (which is how GLaDOS remembers lines across a
+course). The script function behind `SetHaveSeenDLCTubesReveal` (`0x1034eba0`) is
+`GlobalEntity_SetCounter( GlobalEntity_GetIndex( "have_seen_dlc_tubes_reveal" ), 1 )` while the
+game rules exist: both are counters, and 0 means never.
+
+- **Module:** `server.dll` (Windows); `server.so` (Linux, #1356, below).
+- **`GlobalEntity_GetIndex( const char* name )`**, cdecl, returns the index or -1: `0x10188350`.
+  It looks the name up in the symbol table (`0x104cb1c0`, `this` `0x107fcaf4`), then walks the
+  12-byte entries of the state list (`0x107fcb30`, count `0x107fcb3c`) from the end. Signature
+  `55 8B EC 51 8B 45 08 50`, one match.
+- **`GlobalEntity_SetCounter( int index, int counter )`**, cdecl: `0x10188280`. Stores the
+  counter at `+8` of the entry when the index is in range and state updates aren't disabled
+  (`0x107fcb2c`). Signature `55 8B EC 80 3D ? ? ? ? 00 75 1F 8B 45 08 85 C0 78 18 3B 05 ? ? ? ? 7D 10 8B 4D 0C 8B 15 ? ? ?
+  ? 8D 04 40 89 4C 82 08`, one match.
+- **How found:** the strings `glados_spoken_flags0` (`0x1066d2c4`) and
+  `have_seen_dlc_tubes_reveal` (`0x1066b968`), their references in the game rules' constructor
+  and the script function, and the calls there; each signature searched over the whole image.
+
+**Linux (#1356).** `portal2/bin/linux32/server.so` SHA-256
+`ff9c09b4a49bbd6f4070e1aad97874a84315049384274341cff08ec95baaa15f` (the installed build of
+2026-12-18), and the older `cf5326a7…` of `server_fixes.md`'s table, read in IDA (Hex-Rays) on
+the older one and byte-scanned over both. Same shapes as on Windows, GCC cdecl.
+- **How found:** `have_seen_dlc_tubes_reveal` is referenced by a 0x29-byte function (`0x55c130`
+  in the older build) that, when the game rules exist (`0x1223478`), pushes the name, calls
+  GetIndex, then pushes 1 and the index and calls SetCounter: the Windows script function.
+  `glados_spoken_flags0` is referenced by the game rules' constructor (`0x562330`) the same way.
+- **`GlobalEntity_GetIndex`**: `0x815d90` (older) / `0x815e00` (installed). Looks the name up in
+  the symbol table (`0x1298a0c`), returns -1 for an unknown name, then walks the 12-byte entries
+  (`0x1298a48`, count `0x1298a54`) from the end. Signature `53 83 EC 18 8D 44 24 0E`,
+  one match in each build.
+- **`GlobalEntity_SetCounter`**: `0x815c80` (older) / `0x815cf0` (installed). Stores the counter
+  at `+8` of the entry when the index is in range and updates aren't disabled (`0x1298a44`).
+  An identical copy of its body sits `0x70` bytes before it, followed by the add-to-counter
+  function (`31 C0` next); the one the script function calls is followed by a function that
+  starts `8B 44 24 04 85 C0 78`, so the signature runs into its first byte: `80 3D ? ? ? ? 01 8B 44
+  24 04 74 ? 85 C0 78 ? 3B 05 ? ? ? ? 7D ? 8B 15 ? ? ? ? 8D 04 40 8D 04 82 8B 54 24 08 89 50 08
+  C3 8D 76 00 8B`, one match in each build. Both calls in the script function
+  were checked to land on these two addresses in each build.
+
+**Is a fresh session needed for Restart:** no. `matchmaking.dll` reads the session's
+`game/mp_coop_start` in three places only (the key `0x1003ffb0`): `0x10003840` sets it from the
+player's title data when the session's settings are made; `0x10003640` turns it into the
+`Near/game:mp_coop_start` term of a quick match search; and `0x10002ec0`, when a coop session in
+the `lobby` state starts on the map `default`, picks `mp_coop_start` (calibration not done) or
+`mp_coop_lobby_3`. Nothing reads it during play. Restart starts the run by `changelevel
+<first map>`, a named map, so the session's copy never matters there; the lobby path, whose
+session start may resolve `default`, keeps its fresh session.
+
+**As built.** `coop_lobby::reset_progress` is the one reset both paths run on the host's server:
+the two commands, then every one of the five states' counters set to 0 through
+`EngineBridge::set_server_global` (host only, server running). The lobby clears them before it
+leaves to the menu, Restart before its `changelevel`, which waits (#1376, above). Without the functions (Linux, or a new
+build) progress still resets, `p2sr_status` says the global states weren't found, the lobby's
+notice says the dialogue wasn't cleared and Restart prints it once.
+- **Evidence:** REA `ev_fd413c8db82c` (the strings), `ev_9bab5739655a` and `ev_2dcf70c67732`
+  (their references), `ev_53e0316b5899` (the constructor's assembly), `ev_2ba7c349bfe0` and
+  `ev_35a4f55a7692` (the two functions), `ev_cdd5bd7f2fbe` (the reveal setter),
+  `ev_293bc57d4227` and `ev_6b3a2c5f44e8` (one match each); `matchmaking.dll`: `ev_f90d2df0a2af`
+  (the strings), `ev_805e655dc21c` (the key's references), `ev_73c1e8ebf256`, `ev_99afebb44701`
+  and `ev_e590640dee90` (the three readers).
+- **Confidence:** observed (static). **Status:** verified (static, Windows); Linux in #1356.
 
 ### Coop host swap (#431)
 
 Can two players on the client swap who hosts so that the result is exactly a session the other
-player created from the stock main menu? Yes: the swap is only the stock leave, create, invite and
-join steps, in the order a stock player takes them, and the client adds no signature, offset, slot
-or export for it (`src/features/coop/host_swap.*`).
+player created from the stock main menu? Yes: the swap is only the stock leave, create, invite, join
+and start steps, in the order a stock player takes them, and the client adds no signature, offset,
+slot or export for it (`src/features/coop/host_swap.*`).
 
 Binaries: `client.dll` as in the table above, and `matchmaking.dll` as in #399 (SHA-256
 `3173517b0fe3055b44ba5d1ca4ecd69ebec1f073bf918d3c615bac625c7a280e`). Copies in
@@ -1164,7 +1468,7 @@ calls Steam's `InviteUserToLobby` for the former host, the former host's game ge
 `0x100103f0`). The invite goes only to the partner whose Steam ID came over the handshake.
 
 **What the client does** (`coop::HostSwap`):
-1. Both players run the client with coop protocol 2 (`engine/coop_logic.h`), the coop link and
+1. Both players run the client with coop protocol 2 (`engine/bridge/coop_logic.h`), the coop link and
    the coop lobby are on, and the session is the game's own online session in campaign or
    challenge mode. Otherwise the pause menu doesn't offer it.
 2. Both players press Swap host in the pause menu (or `p2sr_coop_swap_host`, #783): the first
@@ -1176,19 +1480,26 @@ calls Steam's `InviteUserToLobby` for the former host, the former host's game ge
    only for a name the host has.
 3. The host's agreement is `go`: its fullgame run ends as a reset (`fullgame::Timer::reset_run`);
    a CM attempt ends with the level, as for any disconnect.
-4. The guest closes its session (the stock Exit to menu), creates the session the stock menu
-   creates (campaign on `default`, or challenge mode on the chamber they were in), invites the
-   former host, and its lobby opens. The new host presses Start, as after any stock create.
-5. The host, once its guest left the server, closes its own session (its listen server shuts
-   down) and joins the session the invite names.
-6. Fallbacks, so neither player ends up without a host: before `go` the swap just stops (a
-   decline, no answer, the link dropping). If the guest doesn't leave within 20 s the host calls
-   it off and keeps hosting. If the new session can't be created, the former host hosts again
-   (the same text) and invites the former guest back, which waits for that invite. If no invite
-   comes within 60 s, the former host hosts again and invites the partner.
+4. The guest closes its session (the stock Exit to menu), creates a session as the stock menu
+   does, on the map and in the mode they were playing (challenge mode or campaign), and invites
+   the former host.
+5. The host, once its guest left the server or after 2 s, closes its own session (its listen
+   server shuts down) and joins the session the invite names.
+6. When the former host's game says that it is ready (`Portal2::ClientReadyToStart`), the new
+   host runs the session's own `Start`, as the lobby's button does. The map loads for both, and
+   the swap is over.
+7. From `go` until the map's load both players see only the loading screen for that map (#2000,
+   `LoadingScreen::hold`). Its bar goes up with the steps, and the load goes on from there. The
+   main menu, the lobby and the swap's messages stay away meanwhile. It hides the swap for at most
+   30 s and never a fallback: then the lobby opens as after any other session.
+8. Fallbacks, so neither player ends up without a host: before `go` the swap just stops (a
+   decline, no answer, the link dropping). If the new session can't be created, the former host
+   hosts again (the same text) and invites the former guest back, which waits for that invite. If
+   no invite comes within 60 s, the former host hosts again and invites the partner.
 - **Confidence:** observed (static) for the stock paths; the client's sequence is unit-tested
-  over a fake link and session (`tests/test_coop.cpp`, "coop swap ..."). **Status:** verified
-  (static, Windows). Not run between two machines: this host has one Steam account. Linux: the
+  over a fake link and session (`tests/test_coop_swap.cpp`, "coop swap ..."). **Status:** verified
+  (static, Windows). The start behind the loading screen (#2000) hasn't run between two Steam
+  accounts yet. Linux: the
   swap uses only framework slots 12, 15, 16 and 18, whose Linux values were verified in #219, and
   Steam's flat API exports, so no Linux-only value is added.
 
@@ -1196,7 +1507,7 @@ calls Steam's `InviteUserToLobby` for the former host, the former host's game ge
 
 The two coop timing points the main game's rules use (#392): a level's time starts when the
 load video's fade ends and the players get their screens back, and stops when the level-end
-video starts. `src/engine/coop_bridge.cpp` (`install_coop_level_timing`) wraps two client
+video starts. `src/engine/bridge/coop_bridge.cpp` (`install_coop_level_timing`) wraps two client
 commands and watches one client cvar; `CoopLevelTracker` in `coop_logic.h` keeps each event to
 once per level. Both events fire only in a coop session out of challenge mode
 (`EngineBridge::coop_level_timed`).
@@ -1226,7 +1537,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   data description `0x10749af4`, script) formats `"%s %s %f"` with this command name and sends
   it to every player `1..maxclients` through `VEngineServer022` slot 39 (`ClientCommand`, see
   [above](#vengineserver022-slots-39-and-55-clientcommand-getclientconvarvalue)).
-- **Used by:** `CommandWrap m_transition_video` → `EngineBridge::TransitionVideoCommand`, which
+- **Used by:** `CommandWrap m_transition_video` → `EngineBridge::transition_video_command`, which
   dispatches `coop_level_transition` before calling the game's callback.
 - **Not every one is a level's end (#827):** in online coop, `CPortal_Player::Spawn` also sends
   it, with `coop_bluebot_load` or `coop_orangebot_load`, to a player who spawns while the
@@ -1238,7 +1549,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   came at tick 814, so the level's real end reported nothing; after it, host and guest each
   logged the resume and then one transition at the level's end (ticks 3022 and 3023).
   Splitscreen gets no waiting video (`tests/game/coop_level_timing.cfg` passes unchanged).
-- **Signature:** none; found by name through `ICvar::FindCommand` (`CommandWrap`).
+- **Signature:** none; found by name through `ICvar::FindCommandBase` (`CommandWrap`).
 - **How found:** string search for the name, its one xref is the registration.
 - **Evidence:** `ev_a60fe03c` (xref), `ev_b5f1ee0a` (`read_bytes` of the registration).
 - **Confidence:** observed. **Status:** verified in game on Windows:
@@ -1259,7 +1570,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   `0x1035ad80`, script) sends `"stop_transition_videos_fadeout %f"` to that player's own client
   only. It arrives on every level load, including the first one loaded with `map` / `ss_map`
   (seen in the game run below).
-- **Used by:** `CommandWrap m_transition_fadeout` → `TransitionFadeoutCommand`: it only arms the
+- **Used by:** `CommandWrap m_transition_fadeout` → `transition_fadeout_command`: it only arms the
   tracker (`CoopLevelTracker::fadeout`) and calls the game's callback.
 - **Evidence:** `ev_b2dd3bc0` (xref), `ev_484ce74e` (registration bytes).
 - **Confidence:** observed. **Status:** verified in game on Windows (the resume below needs it).
@@ -1279,8 +1590,8 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   Its one caller is `0x1027f958` in `0x1027f8d0`, slot 5 of `C_Portal_Player`'s secondary
   vtable `0x107bcd84` (a data-update handler, inferred). So each client sets it itself, on a
   guest too.
-- **Used by:** `EngineBridge::ConVarChanged`, a global change callback; it matches the
-  variable by its `IConVar` address (`con_var_t::of`, 24 bytes into the ConVar from
+- **Used by:** `EngineBridge::transition_variable_changed`, a global change callback; it matches the
+  variable by its `IConVar` address (`ConVar::of`, 24 bytes into the ConVar from
   `ICvar::FindVar`) and fires `coop_level_resume` the first time it reads 0 after the
   fadeout in this level.
 - **Why every set is seen:** `client.dll`'s `ConVar::InternalSetValue(const char*)`
@@ -1295,7 +1606,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   `event coop_level_resume map=mp_coop_doors tick=199`, once.
 - **Linux:** the ConVar `0x198fec0`, registered at `0x6f8498` (name `0x142650b`, flags 0, own
   change callback `0xd7fca0`) through the constructor `0xdc4290`, which sets the vtable
-  `0x143156c` and, at `+24`, the `IConVar` one `0x14315dc`: the same place `con_var_t::of` uses. The string
+  `0x143156c` and, at `+24`, the `IConVar` one `0x14315dc`: the same place `ConVar::of` uses. The string
   setter (vtable slot 19, `0xdc3420`) doesn't return early on an unchanged value and always calls
   slot 24 (`0xdc22d0`, the change step). That calls the variable's own callbacks with `this + 24`
   and then `g_pCVar` `+84` (slot 21) with the ConVar, the old string and the old float, every
@@ -1312,7 +1623,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   `CallGlobalChangeCallbacks`) calls each one as cdecl with the variable's `IConVar` (ConVar
   `+0x18`), the old string and the old float (`add esp, 0xc` after the call).
 - **Used by:** `sdk::ICvar::InstallGlobalChangeCallback` / `RemoveGlobalChangeCallback`
-  (`src/engine/interfaces/cvar.h`), `change_callback_fn_t`, `con_var_t::of` (24 bytes, `sizeof( con_command_base_t )`).
+  (`src/source_sdk/vstdlib/cvar.h`), `change_callback_fn_t`, `ConVar::of` (24 bytes, `sizeof( ConCommandBase )`).
 - **Evidence:** `ev_036d7fe5` (slot 19), `ev_6ec9b41f` (slot 20), `ev_682d4af7` (remove
   helper), `ev_58928c62` and `ev_12b2de5a` (slot 21 pseudocode and assembly), `ev_db1e75de`
   (vtable bytes).
@@ -1348,13 +1659,13 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
 
 The bink movies the stock game plays over a coop load: while the host waits for its partner, while
 a guest joins, and at a level's end while the next map loads. The client's loading screen covers
-the load, so `EngineBridge::TransitionVideoCommand` (the `playvideo_end_level_transition` wrap
+the load, so `EngineBridge::transition_video_command` (the `playvideo_end_level_transition` wrap
 from [Coop level timing](#coop-level-timing-395)) returns without calling the game's callback when
-the video is one of the four in `coop_loading_videos` (`src/engine/coop_logic.h`) and logs
+the video is one of the four in `coop_loading_videos` (`src/engine/bridge/coop_logic.h`) and logs
 `[p2sr] coop: kept the loading video <name> off`. Any other video goes to the game as before.
 
 - **Signature:** none. The command is the one already found by name through
-  `ICvar::FindCommand`; nothing new is scanned, on either OS.
+  `ICvar::FindCommandBase`; nothing new is scanned, on either OS.
 - **Where the videos come from** (read in the `p2decompiled` decompile of the shipped
   `server.dll` and `client.dll`, then checked in game):
   - `logic_playmovie`'s input `PlayLevelTransitionMovie` (`server.dll` `0x101967e0`, see above):
@@ -1386,8 +1697,62 @@ the video is one of the four in `coop_loading_videos` (`src/engine/coop_logic.h`
     end, the guest kept `coop_orangebot_load` off while joining and `coop_bluebot_load` at the
     level's end, and both loaded `mp_coop_race_2` behind the client's loading screen.
 - **Linux:** the same wrap and names; the `client.so` registration is in
-  [Coop level timing](#coop-level-timing-395). Not run in game on Linux for this change.
+  [Coop level timing](#coop-level-timing-395). In game (WSL, 2026-12-23),
+  `tests/game/coop_loading_videos.cfg` kept `coop_bots_load` off both times and let the unknown video
+  through.
 - **Risks:** a new or renamed coop loading video plays again until it is added to the list.
+
+## The AMC intro (#1474)
+
+The cutscene (`media/coop_intro.bik`) that opens a coop campaign run on `mp_coop_start`. Runners
+skip it with `stopvideos`; `EngineBridge::intro_video_command` (`src/engine/bridge/coop_bridge.cpp`) does
+the same the moment it opens, live and in demo playback, and logs
+`[p2sr] coop: stopped the intro video coop_intro`.
+
+- **Signature:** none. Both commands are found by name through `ICvar::FindCommandBase`, on either
+  OS: `playvideo_exitcommand_nointerrupt` is wrapped with `CommandWrap`, and `stopvideos` is
+  called through its callback (`code_command`).
+- **How the intro starts** (the map's entity lump, read with a BSP entity dump, and the shipped
+  `scripts/vscripts/coop/mp_coop_start_connected.nut`):
+  - a `logic_eventlistener` on `player_spawn_orange` runs `OrangeConnected()` on
+    `script_dev_start`, which fires `@relay_start_both_connected` after 1 s, which fires
+    `playmovie_connect_intro` (a `logic_playmovie`, `MovieFilename` `coop_intro`, `allowskip` 0)
+    `PlayMovieForAllPlayers` after 1 more second. `OnPlaybackFinished` enables `teleport_start`,
+    which puts both players in the level (the fullgame timer's coop start rule).
+  - At `developer` 1 or more the script skips the intro (a test runs at `developer 0`).
+  - The intro starts about 2 s after the second player spawns, so a `stopvideos` at coop spawn
+    would come too early. That is why the community srconfigs run theirs on every coop spawn but
+    this map's.
+  - `coop_intro` is in no other map of the base game or its DLC folders.
+- **Server** (`server.dll`, REA/Ghidra, SHA-256 `012cfbc8…266c84ad`): `PlayMovieForAllPlayers`
+  (`0x10196960`) formats `"%s %s end_movie %s\n"` with `playvideo_exitcommand_nointerrupt` (or
+  `playvideo_exitcommand` when `allowskip` is set), the movie name and the entity's name, and
+  sends it to each player through `VEngineServer` slot 39 (`ClientCommand`, vtable `+0x9c`). `PlayMovie` (`0x101968e0`)
+  sends the same line to the local client only. So the client runs
+  `playvideo_exitcommand_nointerrupt coop_intro end_movie playmovie_connect_intro`, and a demo
+  records it as one of its commands.
+- **Client** (`client.dll`, REA/Ghidra, SHA-256 `64350581…7d8a8f`): `stopvideos` is registered
+  with flags 0 (its static initializer at `0x106f7360` passes callback `0x101d3050`); the callback reads no arguments and stops
+  every open video panel, whose exit command then tells the server, which fires
+  `__MovieFinished`. Because its flags lack `FCVAR_SERVER_CAN_EXECUTE`, a `stopvideos` queued
+  with `ClientCmd_Unrestricted` from inside the server's command is refused ("FCVAR_SERVER_CAN_EXECUTE
+  prevented server running command: stopvideos", seen in game), so the wrap calls the callback
+  directly after the game's own `playvideo_exitcommand_nointerrupt` callback returns.
+- **Demo playback:** the recorded command reaches the same wrap only when the demo command block
+  lets it through; by default (#719) it is blocked with every other demo command
+  (`demo: blocked its command "playvideo_exitcommand_nointerrupt coop_intro ..."`), so the intro
+  never plays back.
+- **Status:** verified in game on Windows, 2026-12-19, with `tests/game/coop_amc_intro.cfg`
+  (split screen host, `developer 0`): both live starts logged the stopped line in the tick of
+  `PlayMovieForAllPlayers`, then `__MovieFinished` and `teleport_start` `Enable` 11 to 15 ticks
+  later; playback with `demo_commands_block = off` logged the stopped line for the demo's two
+  copies of the command, and with the default block logged the command as blocked. The game also
+  prints `Unknown command: end_movie` after the stop (inferred: the panel's exit command run on the
+  client); the server still gets the finish. Online coop wasn't run: a guest receives the same command from its host
+  and runs the same wrap.
+- **Linux:** the same names and the same wrap; nothing OS specific. In game (WSL, 2026-12-23),
+  `tests/game/coop_amc_intro.cfg` stopped the intro at both starts and the map went on.
+- **Risks:** a runner who wants to watch the intro can't; there is no setting for it.
 
 ## Connection quality (#612)
 
@@ -1416,7 +1781,120 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
   (2026-12-03) both calls returned a channel, and it read ping, loss and choke 0, as a loopback
   does. Unverified between two machines. `p2sr_debug_coop` prints the numbers.
 
+## Connection warning (#2152)
+
+The two red lines at the top right, "WARNING:  Connection Problem" and "Auto-disconnect in %.1f seconds". The HUD's
+top right corner moves down while they show.
+
+- **Module:** `engine.dll`. No signature and no hook: one more slot of the net channel's vtable.
+
+  | What | Windows |
+  |---|---|
+  | The client's send step, which writes the lines | `0x100988b0` |
+  | `Con_NXPrintf`, a line at a row of the screen, for a time | `0x100c0ce0` |
+  | The console panel's painting of those lines | `0x100bf930`, called by `0x100c0180` |
+  | `INetChannelInfo` `IsTimingOut( )`, slot 7 | `0x101b7300` |
+
+- **When:** at each packet the client sends, once it is fully connected, outside a demo, and while `IsTimingOut` of
+  its own channel to the server is true. That compares the time of the last packet received (`+0xa4`) plus a fixed
+  4 seconds with the engine's time, and is false for a channel whose timeout (`+0x420c`) is -1. Each write lasts one
+  second, so the lines stay up to a second after packets arrive again.
+- **Who sees it:** the side whose own client hears nothing from the server. A host's client is in the server's
+  process and always hears it, so in a real game only the guest gets the warning. The host's channel to its guest isn't
+  asked.
+- **Where:** rows 2 and 3 of the lines `Con_NPrintf` writes: right-aligned 10 pixels from the edge, row `n` at
+  `20 + n * ( tall + 1 )` pixels, `tall` being that of `DefaultFixedDropShadow`, the text in `DefaultSmallDropShadow`
+  (Tahoma, 13 pixels). Neither font grows with the screen. In game a row is 18 pixels, so the lines end 88 below the top.
+- **How found:** the two strings, their one reference each, and the vtable's slot 7 (`0x1c`) the function calls first.
+  The vtable is `0x1038da6c`, as in [coop_spawn.md](coop_spawn.md). Confidence: high.
+- **Used by:** `EngineBridge::connection_warning`, asked four times a second in an online coop session only.
+- **Status:** Windows, REA (Ghidra 12.2, 2026-12-28) and two hidden games with `net_fakeloss 100`
+  (`tests/game/coop_connection_warning_host.cfg`; its host reaches its own server through the sockets, which is the only
+  reason it warns there too).
+- **Linux:** unverified: needs the Linux binaries. The slot is inferred: `INetChannelInfo` has no destructor, and its
+  slots 10 to 12 are the same on both. The game's scheme gives the Linux font 14 or 11 pixels, so the lines should end
+  no lower. To confirm: slot 7 of `CNetChan`'s vtable (`0x7a7de8`) compares the last packet's time plus 4 seconds.
+
 ---
+
+## Coop workshop maps (#1909)
+
+**What makes a map coop.** When a map starts, `server.dll` sets the number of players
+(`members/numSlots`) by the map's name: two for `mp_coop_...`, one for anything else, unless
+`cm_is_current_community_map_coop` is 1. The game rules ask the same variable. So `ss_map
+workshop/<number>/<file>` alone starts a coop map as a single player game (`mode SP`), and its
+server turns the player away with `#Valve_Reject_Server_Full`.
+- The stock client sets the variable from the map's Workshop tags before it starts one, and
+  resets it, with `cm_current_community_map`, once no map runs. It is `FCVAR_HIDDEN` and
+  `FCVAR_REPLICATED`, with one instance in each of the two modules.
+- **What the client does:** `CoopPart::prepare_level` writes the numbers of it as a load of its
+  own server starts, 1 for a workshop map known to be for two, and 0 with the next other map.
+- **Where (Linux, Dec 2026):** `server.so` `0x8074a0` (the slots), `0x55b780` (the game rules),
+  `0x3ac2a0` (the variable); `client.so` `0x8781e0`, `0xc3e700` and `0xc40290` (the reset).
+- **How found:** the strings `mp_coop_`, `Adjusting game players` and the variable's name, and
+  their references. Confidence: high.
+- **Checked in game (Windows):** `tests/game/workshop_own_map.ps1`: such a map in the client's
+  folder loads in split screen and restarts. `tests/game/coop_workshop_host.cfg`: a real guest is let in, and has 1 too.
+
+**A guest gets the text.** `prepare_level` also sets the variable through the console, because the server sends its
+guests the text of a replicated variable, which writing the numbers leaves at 0.
+
+### The lobby of a coop workshop map (`coop_community`)
+
+Checked in IDA on `matchmaking.so` and `client.so` (Dec 2026), and `client.dll` where given. Not seen with two accounts yet.
+
+- **Private:** a session's Steam lobby type comes from `system/access` and `system/lock` alone (`matchmaking.so`
+  `0x52f90`); `game/mode` plays no part. `access private` stays private, and only quick match, which the client never
+  uses, makes a session findable.
+- **Commands:** `run` is `all`, `host`, `clients` or `xuid` (`0x534d0`). A command that is received, or run here, comes
+  back as the event `Command::<name>` (`0x41610`). Numbers may be text: the game reads them with `sscanf` and `strtod`.
+- **What a stock host and its guest say** (`client.so` `0xbe0610`), and what `match_lobby_workshop.cpp` sends:
+  1. the guest: `CommunityCoopPartnerHistoryInfo` for each map it played, then
+     `CommunityCoopPartnerHistoryInfoComplete { run host }`. A guest with the client sends only the second;
+  2. the host: `CommunityCoopStart { mode coop }` and `CommunityCoopStartDownloadingMap { PublishedFileID FileHandle
+     PreviewFileHandle }`, with the numbers from the map's page;
+  3. both: `Portal2::ClientWorkshopDownloadProgress { run all; clxuid; workshop_map_progress }`, from 0 to 1. It is kept in
+     the player's part of the session (`matchmaking.so` `0x22780`), so the last map's 1 has to be set back to 0;
+  4. the guest, once the lowest of the two is exactly 1: `Portal2::ClientReadyToStart { run host; clxuid; clflags }`.
+     A stock host changes to the map on it, so the guest waits for the host's 1 too.
+- **The file's name:** a stock guest saves the map under its name on Steam, with spaces as `_`. Under any other name it
+  can't load the host's map: `LobbyWorkshop` compares them before the start and says so.
+
+#### `C_CommunityCoopManager::Update`
+
+- **Module:** `client.dll` (Windows), `client.so` (Linux)
+- **Function:** goes through the steps above each frame. State (`+52`): 0 idle, 1 waits for the download, 2 for the votes,
+  3 starts the level, 5 waits for the file's details, 6 sends the history. It downloads without a press, and waits for ever
+  while `ugc_download_guard` holds the downloads.
+- **Used by:** `src/frontend/community_coop_hold.cpp`: while the lobby is on, the function doesn't run and the state goes back
+  to 0. The client's lobby does the steps itself.
+- **Prototype:** `void( float frame_time )`, `__thiscall` on Windows
+- **Signature (Windows):** `55 8B EC 51 56 8B F1 E8 ? ? ? ? 8B 80 ? ? ? ? 83 F8 03` (`0x103caee0`)
+- **Signature (Linux):** `55 89 E5 57 56 53 83 EC 1C 8B 5D 08 E8 ? ? ? ? 8B 80 ? ? ? ? 83 E0 FD 83 F8 01` (`0xbe0380`)
+- **How found:** the strings `[CCommunityCoop] Sending Client History` and `CCM_WAITING_FOR_FILE_INFO - Failed`.
+- **Confidence:** high. **Risks:** a missing function takes the workshop maps out of the lobby, and Play starts them in split
+  screen.
+
+### The end of a coop workshop map
+
+- **What the map does** (seen in split screen and with a real guest on the puzzle maker map `1767141050`): with both
+  players at the exit, `coopman_exit_level` triggers `@relay_pti_level_end`, and `@vote` runs `callvote( )`. Once they are
+  sucked in, `rl_start_exit_finished` starts the transition video (`playvideo_end_level_transition`, on both players: our
+  `coop_level_transition`), and its `client_command` runs `cc_playnextcoopmap`, which this build of the game doesn't
+  have ("Unknown command"). So without the match session's own manager nothing leads on.
+- **Only the host sees it:** entity inputs run on the server. `WorkshopRun` finds the end there, and the host's client
+  sends `p2sr_coop_sync workshop end <ticks> <reasons> <shown> <goes on>`: the attempt's time, what kept it from counting
+  (bits of `run_mode::reason_t`), whether the panel opens, and whether there is still a picture to go on with. Both
+  players store that time, each as their own PB, and each one's demo ends there.
+- **The time** begins at `coop_level_resume`, when both players are in, and is the host's.
+- **Next map:** `workshop has <number>` asks whether the guest has the map; it answers
+  `cmd p2sr_coop_ask workshop has <number> <0 or 1>`. The host's Next map works only after a 1, and is a `changelevel`.
+- **The guest acts in its next frame,** not inside the host's line: a command that runs there is refused
+  ("FCVAR_SERVER_CAN_EXECUTE prevented server running command"), and so were its panel's pause and its answer.
+- **A partner on the stock game** is sent neither. The rating window of its own game comes from
+  `Command::ActivateRateMapUI` (read in `client.so` `0x00BE0610`, not tried: it needs two accounts).
+- **Tests:** `tests/game/workshop_finish_coop.cfg` (split screen) and the pair `coop_workshop_end_host.cfg` and
+  `coop_workshop_end_guest.cfg`: the same time and panel for both, Restart by the guest, the next map for both.
 
 ## Solo Co-op's robot switch (#401)
 
@@ -1434,7 +1912,7 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
     `0x4002` and the help text `0x12c5394`.
   - On both, flags `0x4002` are `FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY`.
 - **Used by:**
-  - `src/engine/engine_bridge.cpp` clears `FCVAR_DEVELOPMENTONLY`, so the console reaches the
+  - `src/engine/bridge/bridge_install.cpp` clears `FCVAR_DEVELOPMENTONLY`, so the console reaches the
     ConVar; `remove( )` restores it.
   - `src/features/coop/robot_switch.cpp` runs `in_forceuser <0|1>` through the console.
   - `EngineBridge::controlled_slot` reads it: the active splitscreen slot stays 0 between frames,
@@ -1442,6 +1920,9 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
   - It stays a cheat: the console takes it only with `sv_cheats` on, so the key turns `sv_cheats`
     on (Solo Co-op's rules allow it, the maintainer's answer on #401), and the run badge doesn't
     count it during a Solo Co-op run (`RunMode::set_cheats_source`).
+- **Held keys:** a robot without the controls ignores the keys it holds, but they stay down in its slot, through a
+  level's load and a savestate's too, and it walks off once it gets the controls back. So the client lets go of them
+  before a switch and before a level starts again (`RobotSwitch::level_restarts`); observed in hidden runs, Windows.
 - **Signature:** n/a (a ConVar by name).
 - **How found:** the name string's references in each module; the registration is the one in a
   static initializer, read with IDA (idalib) on the copies in this file's table and
@@ -1450,6 +1931,38 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
   (`tests/game/solo_coop.cfg`).
 - **Risks:** an update that changes the flags. A cheat flag the client doesn't expect only makes
   the console refuse the command, and the key says so.
+
+### `cmd1` (engine command): the server's `script` while the second player has the controls (#1009)
+
+- **Module:** `engine.dll` (Windows).
+- **Function:** the `cmd1`..`cmd4` console commands (help text "sets userinfo string for split
+  screen player in slot N", which undersells them). `cmd1` is registered in a static initializer
+  at `0x10334827` (`push 0; push 0x40000000; push <help>; push 0x10167e40; push "cmd1"`), callback
+  `0x10167e40`: with fewer than one split-screen slot it only prints `ignore: 0 '<text>'` as a
+  developer message; otherwise it adds the rest of the line (`ArgS`) to slot 0's command buffer
+  (`FUN_10158a40( 0, text, 0 )`).
+- **Why:** with the controls on the second robot (`in_forceuser 1`, the partner playing blue),
+  console lines run as split-screen player 2, and the server's `script` does nothing for them: no
+  output, no error. The recorded partner's VScript lines (its outcomes' relays and fallbacks,
+  portals moved with `NewLocation`, ping points) went nowhere whenever the partner played blue.
+  `cmd1 script ...` runs them as player 1, the listen server's host, with either robot in control.
+- **Used by:** every `script` line of `src/features/recorded_partner/` (`outcomes.cpp`,
+  `replay.cpp`), and `tests/game/partner_full_runs.ps1`'s portal list.
+- **Signature:** n/a (a command by name).
+- **How found:** the strings `cmd1`..`cmd4` in `engine.dll` (copy of build 431), the help
+  string's one reference (`ev_18ff5f03`), the bytes there (`ev_0c762f8f`) and the callback's
+  pseudocode (`ev_10001782`), in REA.
+- **Evidence in game:** Doors with the partner blue (`tests/game/partner_full_runs.ps1 -Maps
+  mp_coop_doors -Sides blue -Debug`): before, neither the driven orange's `NewLocation` (no
+  `entity_input ... class=prop_portal`) nor the end's `prop_portal` list printed anything, and the
+  partner waited at 547 to the end; with `cmd1`, `entity_input target= class=prop_portal
+  input=NewLocation parameter=-10242.619 -544.031 56.029 0.000 270.000 0.000` came, the list
+  printed four `prop_portal`s and the run finished.
+- **Confidence:** observed. **Status:** verified in game (Windows). Linux: `engine.so`
+  registers `cmd1` to `cmd4` the same way (`0x259ee0`, IDA), and `cmd1`'s callback (`0x406110`)
+  hands the rest of the line to slot 0.
+- **Risks:** none known; a game without split-screen slots ignores the line, and the partner
+  is only ever in a split-screen game.
 
 ## Real coop between two copies on one computer (#782)
 
@@ -1487,7 +2000,7 @@ opened as a copy in IDA; nothing was written to the game folder.
 ## A recorded partner's timing, pings and taunts (#848)
 
 What [docs/recorded_partner.md](../recorded_partner.md) relies on. Nothing here is a signature,
-offset or slot the client uses yet; the build-out steps add their own notes.
+offset or slot.
 
 ### A coop demo's commands are on the server's clock
 
@@ -1535,8 +2048,11 @@ offset or slot the client uses yet; the build-out steps add their own notes.
   by the portal's data description at `0x10390d40`) directly, so the portal opens on the tick the
   command runs: the delay is the command running late.
 - **Positions:** the guest's own recorded positions, keyed by the command before each packet, match
-  the server's positions of the guest in the host's demo on the same tick: they are already on
-  the run's clock. Only the commands are early against them.
+  the server's positions of the guest in the host's demo on the same tick, give or take the
+  guest's clock: it runs up to 4 ticks off the server's, 5 in a lag spike (84831 at 1012), so a
+  position is on the server tick of its packet, less one. Over the 48 record pairs the host's demo
+  has them 0.6 ticks around that, and 1.2 around the guest's own clock. So a guest moves in uneven
+  steps on the server (175095: 2 of its ticks, then 4, every 3).
 - **The shot's eye:** casting each orange shot of the Buttons run from the recorded position
   `tick_count` + 3 or 4 ticks later, with the press's own angles, lands on the portal the run
   opened (0 units off on the second room's floor); from the position at `tick_count` - 1, as the
@@ -1578,7 +2094,8 @@ offset or slot the client uses yet; the build-out steps add their own notes.
 - **Traced since (#856):** what a ping and a taunt leave in a demo's packets, and how the second
   split-screen player sends one: the next section.
 - **Confidence:** static for the commands, observed (files) for the demos. **Status:** Windows;
-  Linux not read (the command strings are the game's own, the same on both).
+  Linux: not read beyond the strings, `+mouse_menu` and `+mouse_menu_taunt` in `client.so`, `signify`, `taunt_auto`,
+  `PingToolCommand` and `mp_earn_taunt` in `server.so`.
 
 ### A partner's pings, countdowns and taunts in its demo, and sending them as player 2 (#856)
 
@@ -1597,7 +2114,7 @@ three coop board demos, every packet read to its last bit.
 
 **The packets' net messages (demo protocol 4, network protocol 2001).** A 6-bit type, then the
 message. The client reads every type to skip the ones it doesn't use
-(`src/features/demos/demo_messages.cpp`); the layouts are the engine's `ReadFromBuffer`s:
+(`src/features/demo_files/demo_messages.cpp`); the layouts are the engine's `ReadFromBuffer`s:
 
 | Type | Message | Layout (bits) |
 |---|---|---|
@@ -1611,8 +2128,8 @@ message. The client reads every type to skip the ones it doesn't use
 | 9 | SendTable | 1, 16 length, data |
 | 10 | ClassInfo | 16 count, 1 create; without create, per class log2(count)+1 id and 2 strings |
 | 11 | SetPause | 1 |
-| 12 | CreateStringTable | string, 16 max, log2(max)+1 entries, 20 length, 1 (then 12 + 4), 1, 1, data (`0x101cf6b0`) |
-| 13 | UpdateStringTable | 5 id, 1 (then 16 changed), 20 length, data (`0x101cf160`) |
+| 12 | CreateStringTable | string, 16 max, log2(max)+1 entries, 20 length, 1 fixed data size (then 12 + 4), 1, 1, data (`0x101cf6b0`); read since #1009 |
+| 13 | UpdateStringTable | 5 id, 1 (then 16 changed, else 1), 20 length, data (`0x101cf160`); its entries below (#1009) |
 | 14, 15 | VoiceInit, VoiceData | string + 8; 8, 8, 16 length, 2, data |
 | 17 | Sounds | 1 reliable: then 8 length; else 8 count and 16 length; data |
 | 18, 19, 20 | SetView, FixAngle, CrosshairAngle | 11; 1 + 48; 48 |
@@ -1637,7 +2154,7 @@ array's element is the prop before it), then a stable sort by priority, each val
 `PacketEntities` then reads each entity: a variable index step, a leave bit (then a delete bit),
 an enter bit (then log2(classes)+1 class bits and a 10-bit serial), and its changed props by
 field index (a bit for the next one, else 3 bits, else 7 bits and more with the `0x60` mask; 4095
-ends). `src/features/demos/demo_entities.cpp`; on the four demos every packet ends exactly.
+ends). `src/features/demo_files/demo_entities.cpp`; on the four demos every packet ends exactly.
 
 **What the server does (`server.dll`).** `signify` sends the user message `AddLocator` and the
 `portal_player_ping` game event, which isn't networked to clients, so it isn't in a demo. With
@@ -1733,10 +2250,10 @@ say "(script)".
   scoreboard; only an orange partner is renamed. Renaming the first player otherwise would mean
   writing the server's userinfo string table, which the server rewrites on its own updates: not
   done.
-- **Used by:** `EngineBridge::name_second_player` (`src/engine/coop_bridge.cpp`), for the recorded
+- **Used by:** `EngineBridge::name_second_player` (`src/engine/bridge/coop_bridge.cpp`), for the recorded
   partner (`src/features/recorded_partner/`). It finds `name2` by name, clears `FCVAR_ARCHIVE`
-  (`0x80`) while the partner is named, so no config the game writes holds a runner's name (a quit
-  in the middle of a session writes no `name2` line, which reads back as the default), and runs
+  (`0x80`) while the partner is named, so no config holds a runner's name (the config writer's hook puts the player's own
+  in, docs/re/loads.md, "The config writer"; without the hook the line is missing), and runs
   `name2 "<runner>"` (`second_player_name_command`: no quotes, semicolons or control characters,
   31 bytes). It skips a name player 2 already has (`GetPlayerInfo( 2 )`'s name at 8, see
   engine_events.md), and when `name2` already holds it for a player that joined since, sets the
@@ -1749,14 +2266,16 @@ say "(script)".
   (`tests/game/recorded_partner_name.cfg`): the WR's orange partner on Doors, `status` lists
   player 2 under the demo's runner, the scoreboard capture shows it, and after the session ends at
   the menu `name2` has its value from before.
-- **Linux:** not checked. `name2` and the callback's early return are the engine's own split-screen
-  convar code, expected the same; nothing here is an offset.
+- **Linux:** the same in `engine.so` (IDA): `name` is registered at `0x256b70` with the same flags, and
+  its callback (`0x35f380`) returns at once for a split-screen cvar. The function that writes the
+  registry value (`0x574f80`) is empty there. In the game, `name2` in split screen renames player 2 in
+  `status` and leaves player 1 alone; the partner's own test wasn't run there. Nothing here is an offset.
 - **Confidence:** observed (static for the flags and the callback; in game for the rename and the
   Cloud save).
 
 ### What a coop player carries, in its demo (#914)
 
-What `demos::read_carried` (`src/features/demos/demo_carried.cpp`) reads, so the recorded partner
+What `demos::read_carried` (`src/features/demo_files/demo_carried.cpp`) reads, so the recorded partner
 can put what it drops where the run's went. Nothing here is a signature or an offset in the game.
 
 - **Files:** the WR's orange board demo of Lasers (`mp_coop_laser_2`, a guest's demo), read with
@@ -1782,9 +2301,25 @@ can put what it drops where the run's went. Nothing here is a signature or an of
   with a bit for data and then a 16-bit length and the bytes, and a bit for the client's strings
   (the same layout). `instancebaseline`'s strings are the server class indices in decimal; each
   one's data is a prop list as an entity update writes it. `DemoEntities::read_string_tables`
-  keeps them and hands an entering entity its baseline's props first. A baseline added later in
-  the demo (an update string table message) isn't read; an object whose cells were never sent
-  then has no path, and the partner leaves its drop alone.
+  keeps them and hands an entering entity its baseline's props first. A class whose first entity
+  comes during the run (a dropper's cube) gets its baseline in a later `UpdateStringTable`
+  message instead, read since #1009 (next item).
+- **A string table's update (#1009):** engine.dll's `CNetworkStringTable::ParseUpdate`
+  (`0x101d4f60` in the copy at `research/rea/bin431/engine.dll`, found from its message "CNetworkStringTable::ParseUpdate:
+  NULL pEntry"; evidence `ev_8ee76c7f`) reads the `UpdateStringTable` data: one bit for keys from
+  a dictionary, then per changed entry a bit for "the entry after the last" (else an index of
+  log2(most entries) bits, 10 for `instancebaseline`'s 1024), a bit for a key, then a bit for "the
+  start of an earlier key" (5 bits: which of this update's last 32 keys, 5 bits: how many
+  letters) and the rest as a string, then a bit for data: a 14-bit byte count and the bytes. An
+  entry without a key keeps its own, and it goes into the 32 keys all the same. The table is
+  told by its place among the `CreateStringTable` messages of the sign-on (`instancebaseline`'s
+  most entries come in its own). `DemoEntities::take_string_table` keeps an added or changed
+  baseline; an update with dictionary keys is passed by (none seen for this table). Before it,
+  the WR demos' dropper cubes had no places in hand: Buttons' (entity 1120), Flings' (1093) and
+  Vertical Flings' ball (69). Their cells came only as they changed (Buttons' `m_cellX` at 1129,
+  `m_cellY` 1149, `m_cellZ` 1174), and `m_cellbits` never. With it all three have their paths
+  in hand and to their rest. **Confidence:** observed (the pseudocode, and the paths read from
+  both demos of each run).
 - **Coming back into view (#962):** an entity that left the recording player's view and comes
   back is sent as entering again, but its props are the ones that differ from the last state the
   client kept of it, not from the class baseline. Lasers' `@exit_door` (entity 258, blue's demo)
@@ -1795,6 +2330,28 @@ can put what it drops where the run's went. Nothing here is a signature or an of
   baseline still counts, and the props sent after it win: Laser Crusher's unnamed fizzlers at 640
   come with the class baseline's name `crusher_1_fizzler` and then an empty one.
   **Confidence:** observed (both demos of both runs agree on every change once this is done).
+- **A portal on a panel (#1570):** an entity with a `moveparent` sends `m_vecOrigin`, its cells and
+  `m_angRotation` from its parent, so a portal placed on a moving part read as a few units from the
+  world's origin (Multifling's orange portal 1, entity 1200 at 1374: (-0.53, 0.02, 3.03)).
+  `CProp_Portal` also sends its place and facing in the world, `m_ptOrigin` (-1661.03, 384.02,
+  355.03) and `m_qAbsAngle`, on each placement; they don't follow the parent (2paints 1bridge's
+  portal 381 left its panel at 1403, 1.26 lower than `m_ptOrigin`). `EntityPlaces` and
+  `GateTracker` read those. In the 108 record demos `m_ptOrigin` is the cell-coded origin in every
+  packet of a portal without a parent, apart from that one. **Confidence:** observed.
+- **Other entities on a parent (#1573):** they send no world place, so `EntityPlaces`
+  (`demo_entities.h`) puts it together: the origin turned by the parent's `m_angRotation` (the
+  public SDK's `AngleMatrix`) plus the parent's origin, and so on up its own `moveparent`. It gives
+  the two panel portals without an attachment (Multifling, Catch Grind) within 0.01 units of their
+  `m_ptOrigin`. With `m_iParentAttachment` set the origin is from an attachment of the parent's
+  model, whose place only the model's animation says: put together without it, the other two
+  portals (2paints 1bridge, Crazy Box) are 24 and 82 units off and Fling Crushers' fizzlers about
+  365 from their place in the map, so an entity on an attachment has no place.
+  In the 108 record demos no door, mover, projector or sprayer that changes has a parent, and no
+  robot; 6 of the 32 fizzlers that switch do (one count per demo). Rat Maze's `crusher_fizzler`
+  (both demos) hangs on the mover `maze_movers` and is at (576, 832, 380) at 850, not (0, 192, -4);
+  Fling Crushers' `crusher_7-trigger_hurt` and `crusher_7-trigger_hurt_left` (both demos) hang on
+  attachments. Of the presses' entities, Infinifling Train's `claw_1` is the one that moved.
+  **Confidence:** observed.
 - **The gates in the world records (#962):** `demos::read_gate_changes` on both demos of each run,
   merged (`merge_changes`) and turned into gates (`gates_from`). Server ticks; every one is in
   both demos.
@@ -1825,9 +2382,75 @@ can put what it drops where the run's went. Nothing here is a signature or an of
 - **Used by:** `demos::read_carried`, `recorded_partner::drops_from` (the path from the last
   packet in hand to the sleep, or 10 s at most, or the other player taking it), and
   `RecordedPartner::place`, which moves our entity through `EngineBridge::move_entity`
-  (`CBaseEntity::Teleport`, [engine_events.md](engine_events.md#base_entity_teleport_slot-91)).
+  (`CBaseEntity::Teleport`, [engine_events.md](engine_events.md#cbaseentityteleport-91)).
 - **Confidence:** observed (one guest demo, both drops). **Status:** Windows, in game on Lasers.
   Linux: the demo format is the same file on both.
+
+## The run's start (`CPortalMPGameRules::StartRun`)
+
+What starts a coop chamber's run, and what a recorded partner's run needs it held for
+([../recorded_partner.md](../recorded_partner.md), The timeline).
+
+- **Declared in:** `src/source_sdk/server/game_rules.h`. The name is ours.
+- **Module:** `server.dll` (sha256 `012cfbc8...`).
+- **Function:** the coop game rules' start, `0x10351a20`, RVA `0x351a20`: thiscall on the rules, no
+  arguments, returns nothing. Its only caller is the handler of the client's KeyValues commands
+  (`0x10351c90`, the call at `0x10351dd7`): each player's `read_stats` sets a flag for its team
+  (`+0x1c81`, `+0x1c82`), and with both set it calls this.
+- **What it does:** clears every player's level statistics, so the challenge mode timer goes back to 0, and
+  sets a think 1 s ahead (player vtable slot 518) that ends the video and lets the robots out of their
+  spawn tubes. Until then the spawn code (`0x1035f1f0`) has that think 100 s ahead
+  (`mp_wait_for_other_player_timeout`): nobody moves, so nothing of a run is lost while it is held.
+- **Used by:** `EngineBridge::StartRun`. With a tick from `set_run_start` still ahead it keeps the rules
+  and returns, and `on_game_frame` calls the original at that tick (`RunStartHold`). The timer isn't
+  sampled before it: the statistic already counts from the first player on.
+- **Why:** both players of Solo Co-op send `read_stats` right after the load, so its runs start at server
+  tick 104 to 121. The 48 records' start at 239 to 600, when their guest had loaded. A map's own timers
+  run from the load. In all 48 host demos the statistic counts from about tick 96 and drops to 0 at the
+  run's start; on 8 of the maps (`mp_coop_catapult_1`, `wall_5`, `tbeam_catch_grind_1`, `tripleaxis`,
+  `catapult_catch`, `2paints_1bridge`, `paint_conversion`, `paint_rat_maze`) something after the start came
+  on the same server tick in the record and in our game, so 131 to 489 ticks late in our run.
+- **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 BB 01 00 00 00 89 4D`, one match.
+  A hook moves 9 bytes: `push ebp / mov ebp, esp / push ecx / mov eax, [imm32]`.
+- **Linux:** `server.so` (sha256 `ff9c09b4...`), `0x561b50`: the same function, cdecl with the rules on the
+  stack. Found through the `read_stats` string (`0xd1b04b`) to the KeyValues handler `0x561c80`, which sets
+  the team's flag (`+0x1c7d`, `+0x1c7e`) and, with both set, sends `MPMapCompletedData` (`0x560f70`) and calls
+  this at `0x561f2f`, its only caller. For every player it sets a think (`0x45ed80`, player vtable `+0x840`)
+  1 s ahead (`0x45eb50`), then clears every player's level statistics (`0xa07a90`).
+- **Signature (Linux):** `55 57 56 53 83 EC 1C A1 ? ? ? ? 8B 48`, one
+  match. A hook moves 7 bytes: the four pushes and `sub esp, 0x1c`.
+- **The wait** goes by at ten ticks a frame, with the frame cap lifted, until 30 ticks before the start: `Rush` writes
+  `host_framerate`'s value, which the engine heeds with `sv_cheats` on, as in Solo Co-op.
+- **Confidence:** observed. **Status:** in game on both systems: Catapult Catch's run starts at server tick
+  298 like the record's. Its cubes drop on the record's ticks (checked on Windows).
+
+---
+
+## The pause menu's Go to hub (#2156)
+
+Read with REA on copies of `client.dll` (sha256 `64350581...`) and `server.dll` (sha256 `012cfbc8...`). The client
+sends the game's own command `go_to_hub`: no signature, address or hook.
+
+- **Where the game shows it:** the pause menu's layout is `ingamemainmenu_mp.res` in a multiplayer session that isn't
+  community coop (`client.dll` `0x10341ab0`, mode from `0x102748d0`), and only that file has `BtnGoToHub`. So it is
+  missing in single player and on Workshop maps. Nothing asks for the host: a guest has it too. It also shows in
+  challenge mode, where the client leaves it out.
+- **When it can act** (`0x10340bf0`, run as the menu opens): in a map with `mp_coop_lobby` in its name
+  (`0x102a10e0`) the button is "Go to Calibration Course" instead. On `mp_coop_start` it is greyed until either player
+  has finished a map (`0x102a1040`); the client looks at its own player's progress only.
+- **What it does** (`0x1033ffc3`): it asks "#Portal2UI_GoToHubQ". OK (`0x1033e6b0`) opens a wait screen, sends
+  `pre_go_to_hub` (`0x10357030`), and `go_to_hub` one second later (`0x1033e690`).
+- **The server** (`server.dll`, the player's `ClientCommand` `0x10366a00`): `pre_go_to_hub` only sends both players
+  `stopvideos` and `playvideo_end_level_transition coop_bots_load 1`. `go_to_hub` (`0x103670a6`) saves the session's
+  statistics, closes the challenge mode screens and changes the level to `mp_coop_lobby_3`. Neither checks the player,
+  the host, the map or `sv_cheats`.
+- **Why the client doesn't send `pre_go_to_hub`:** its video is the one a finished level ends with, so the full game
+  timer would take the level as finished, and a course left in its last level as done.
+- **Evidence:** open function `ev_0554d44f66a9`, layout `ev_5faf5ed17225`, mode `ev_0c3dfc11ad23`, `pre_go_to_hub`
+  `ev_5e1c013fffde` and `go_to_hub` `ev_cf2c600d838b` in the client, the server's handler `ev_7de2d426e6e2`.
+- **Confidence:** observed. **Status:** in game on Windows: `go_to_hub` alone brings both players to the hub, sent by
+  the guest and by the host (`tests/game/coop_go_to_hub_host.cfg`). **Linux:** inferred, since the game's files weren't
+  at hand.
 
 ---
 
@@ -1844,9 +2467,8 @@ can put what it drops where the run's went. Nothing here is a signature or an of
 | Silent detection end to end (no console line on either side) | needs two machines | the steps under "The detection channel" |
 | The guest's events and the scoreboard finish (#103): start tick, `portal_placed`, `cm_flags`, final time | no two-machine session; Steam wasn't running for the splitscreen test either | the human check in #103; `tests/game/coop_splitscreen.cfg` and `p2sr_debug_coop` for splitscreen |
 | A guest's own player and HUD (#428): position, velocity, buttons from its button commands | no two-machine session; checked in splitscreen with `p2sr_debug_client_player 1` | online coop as the guest: walk, jump and run a chamber; the HUD's speed, inputs, timer and splits move, and `p2sr_debug_client_player` prints `known 1` |
-| `sv_bonus_challenge` reaches a guest | inferred from its `FCVAR_REPLICATED` flag | `p2sr_status` on a guest in a coop CM map shows challenge mode on |
 | The progress reset in a game (#399): both players reset from one button, the stock campaign start then picks the Calibration Course | running it resets the account's real coop progress; needs an account that may lose it, and two machines for the partner | `tests/game/coop_progress_reset.cfg` on such an account; online, the human check on #399 |
 | Both coop level timing events fire on a real online guest (#395) | no two-machine session; the static facts say the server sends both commands to every client | online coop, P2SR on the guest, `p2sr_debug_events 1`: one `coop_level_resume` after each load and one `coop_level_transition` at each level's end |
 | ICvar slots 19 and 20 and the two commands on Linux (#395) | no Linux binaries on this host | `libvstdlib.so`'s `CCvar` vtable slots 19/20 and the command names in `client.so` |
-| A host swap between two machines (#431): the new host hosts the listen server, owns the session and is Atlas; the former host joins it; a run starts from the new lobby as from a stock one | this host has one Steam account | the hand test on #431 and on the wiki's [Coop](https://github.com/aIIison/client/wiki/Coop) page, with two accounts on the client |
+| A host swap between two machines (#431): the new host hosts the listen server, owns the session and is Atlas; the former host joins it; a run starts from the new lobby as from a stock one | this host has one Steam account | the hand test in [testing-coop.md](../testing-coop.md#the-host-swap-by-hand), with two accounts on the client |
 | The former host's game going to the menu by itself when its guest leaves (#431) | not traced; the swap closes the session itself either way | as above: watch the former host's console when the guest leaves |

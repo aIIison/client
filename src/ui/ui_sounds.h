@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -10,18 +11,15 @@ namespace Rml {
 	class EventListener;
 }
 
-// the menus' sounds (#584): every screen sounds the same because the shared
-// components make them, not the screens. a listener on the UI's RmlUi
-// context hears hovers and clicks on any element with a click action, the
-// UI backend adds screens opening and closing and toasts, and the game
-// thread plays one Portal 2 stock UI sound a frame through the engine
-// (ui_sandbox logs them instead).
+// the menus' sounds, made by the shared components, not the screens: a listener on the UI's RmlUi context hears hovers
+// and clicks on any element with a click action, and the UI backend adds toasts and screens opening and closing. the
+// game thread plays one Portal 2 stock UI sound a frame through the engine.
 namespace p2sr {
 	// in order of precedence: when several are asked for before the game
 	// thread plays one, the first of them plays and the others are dropped,
 	// so a click that opens a screen sounds like a click.
 	enum class ui_sound_t : std::uint8_t {
-		error,       // an error toast
+		error,       // an error toast, a click on something greyed
 		success,     // a success toast (saved, imported)
 		back,        // back, close, cancel, leave
 		toggle_on,   // a switch turned on
@@ -92,19 +90,15 @@ namespace p2sr {
 		}
 
 		void set_volume( float volume ) noexcept {
-			m_volume.store( volume < 0.0f ? 0.0f : volume > 1.0f ? 1.0f
-			                                                     : volume,
-			                std::memory_order_relaxed );
+			m_volume.store( std::clamp( volume, 0.0f, 1.0f ), std::memory_order_relaxed );
 		}
 
 		float volume( ) const noexcept {
 			return m_volume.load( std::memory_order_relaxed );
 		}
 
-		// asks for a sound, at now (ui_clock seconds). hovers too close
-		// together, and a screen's sound without a press just before or
-		// right after another sound, are dropped. the thread that runs the
-		// UI; lock-free.
+		// asks for a sound, at now (ui_clock seconds); dropped by hover_interval, screen_input_window and
+		// screen_after_action. the thread that runs the UI; lock-free.
 		void request( ui_sound_t sound, double now ) noexcept;
 
 		// a key or mouse button was pressed at now: the window thread.
@@ -130,11 +124,12 @@ namespace p2sr {
 		// ui_sounds.cpp: the listener, render thread only.
 		std::unique_ptr< Rml::EventListener > m_listener;
 
-		std::atomic< std::uint32_t > m_pending{ };
+		std::atomic< std::uint32_t > m_pending{ };  // the sounds asked for: bit n for ui_sound_t n
 		std::atomic_bool             m_enabled{ true };
 		std::atomic< float >         m_volume{ 1.0f };
 		std::atomic< play_fn_t >     m_player{ };
 		std::atomic< void* >         m_context{ };
+
 		// when, in ui_clock milliseconds plus one (0 for never): the last
 		// hover, the last sound other than a screen's, and the last press.
 		std::atomic< std::uint32_t > m_last_hover{ };

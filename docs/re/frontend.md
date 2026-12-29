@@ -13,6 +13,12 @@ Task 2.6 (#16) and the menu cursor (#177). Format: [README](README.md).
 | Windows | `bin/inputsystem.dll` | `8ee9c170e64a240f020b44c00072de7879b18913bbaae259574c0b9d9a79d69b` | menu cursor (#177) |
 | Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e` (first 16) | |
 | Linux | `bin/linux32/vgui2.so` | `24eeefe0a1c954d2` (first 16) | stripped |
+| Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | build 27196539; a workshop map's end (#1904) |
+| Windows | `portal2/bin/client.dll` | `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` | the same |
+| Windows | `portal2/bin/server.dll` | `012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad` | the same |
+| Linux | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` | the same |
+| Linux | `portal2/bin/linux32/client.so` | `4fac338d52f587c0582eae527e6f1ecb000dbed19d160e75209b60bf3e603d76` | the same |
+| Linux | `portal2/bin/linux32/server.so` | `ff9c09b4a49bbd6f4070e1aad97874a84315049384274341cff08ec95baaa15f` | the same |
 
 Copies were opened with IDA (idalib); the game folder was only read. The menu cursor's
 facts (#177) were read with REA (Ghidra provider) from copies in `research/rea/bin/`; where
@@ -35,7 +41,10 @@ inferred and say so below.
   retried about once a second until both exist), then hides them with
   `IPanel::SetVisible( false )` while no map is loaded or loading. It checks `IsVisible` every
   frame and hides them again if the stock code shows them. When a map runs it shows them
-  again, so the pause menu works. A load is decided when it starts, through the load hooks
+  again, so the stock pause menu works. With the game's UI up and no window open they still draw
+  the game's logo (seen in a hidden run on 2026-12-28), so they are hidden behind the client's
+  pause menu and the screens opened from it too: `PauseTakeover` says when the UI came up without
+  the stock menu. A load is decided when it starts, through the load hooks
   (below). When the client's loading screen covers the load the panels are left as they are
   until it closes: it draws over everything, and hiding them at the start of a load in a map
   stalled the game in that load's first repaint, with DXVK waiting on the GPU (seen in three
@@ -123,8 +132,9 @@ inferred and say so below.
     way the Windows one did between `server.dll` and the first frame, so there is nothing for
     the trims to save there; the movie isn't decoded behind the client's menu either way.
 
-### `engine_vgui_get_panel_slot`
+### `IEngineVGui::GetPanel`
 
+- **Declared in:** `src/source_sdk/engine/engine_vgui.h`.
 - **Module:** `engine.dll`, `VEngineVGui001`: registered at `0x1033a570`, object
   `0x10443ea8`, vtable `0x1039d454`.
 - **Function:** slot 1 (`0x10216b20`) is `GetPanel( type )`. It calls `0x10216a80`, a switch
@@ -141,8 +151,9 @@ inferred and say so below.
   `CBaseModPanel`.
 - **Status:** verified in the game.
 
-### The load hooks: `engine_vgui_load_started_slot` (21), `engine_vgui_load_finished_slot` (22), `engine_vgui_update_progress_slot` (26)
+### The load hooks: `IEngineVGui::OnLevelLoadingStarted`, `OnLevelLoadingFinished` and `UpdateProgressBar`
 
+- **Declared in:** `src/source_sdk/engine/engine_vgui.h`.
 - **Module:** `engine.dll` (`49ac3268â€¦`), the same `VEngineVGui001` object and vtable
   (`0x1039d454`) as `GetPanel` above.
 - **Function:**
@@ -179,8 +190,9 @@ inferred and say so below.
 
   Both functions read `fs_report_sync_opens` around the load, as the Windows ones do. The
   entries were read and decompiled in IDA (idalib) on a copy: REA's Ghidra provider on this
-  host reads only PE files. Not run in the game on Linux: `tests/game/loading.cfg` wasn't
-  run, because game launches are stopped on that machine (decisions log, 2026-11-30).
+  host reads only PE files. In the game (WSL, 2026-12-23) `tests/game/loading.cfg` passes:
+  no frame of its five loads with it was shown uncovered, and `sp_a1_intro3` started
+  on tick 68 and its timer on tick 66 with the screen on and off.
 - **How found:** the vtable read from the object above; its entries decompiled in a batch;
   the plaque functions found from the `SCR_BeginLoadingPlaque` and end-plaque strings and
   their references; the stage tables read as bytes and matched to slot 26's lookups.
@@ -192,20 +204,20 @@ inferred and say so below.
   (`SCR_UpdateScreen`), `ev_485e88413c61` (the stage tables). REA (Ghidra provider); bundle
   `research/rea/load-hooks-engine-windows.json`.
 - **Used by:** `src/frontend/load_hooks.cpp`, which swaps the three slots at the first frame
-  and hands each call to listeners: the client's loading screen and `hide_stock_menu`. A
-  progress filter can skip the engine's own update (and so its repaint and present); that is
-  for #150's `load_progress_fps`, so the slot is swapped once. The loading screen also presents
+  and hands each call to listeners: the client's loading screen and `hide_stock_menu`, then
+  to the engine, so each slot is swapped once. The loading screen also presents
   itself from the progress calls, on the game thread where the engine's repaint presents
   ([loading_thread.md](loading_thread.md), #312). `p2sr_status` shows
   `load hooks: hooked`, `waiting for the engine` or why they are unavailable.
 - **Status:** Windows verified in the game: a map from the menu logged `the stock front end
   was hidden` at its start (the cause of #172) and presented 16 times during a 4 s load.
-  Linux unverified (#187).
+  Linux: the slots read in `engine.so` (above), and `p2sr_status` shows `load hooks: hooked` in the game.
 - **Risks:** a game update that reorders `IEngineVGui`. If the interface or a slot is missing,
   nothing is swapped, the loading screen stays off and `hide_stock_menu` falls back to frames.
 
-### `VGUI_Panel009` slots: `panel_set_visible_slot` (14), `panel_is_visible_slot` (15), `panel_get_child_count_slot` (17), `panel_get_child_slot` (18), `panel_get_name_slot` (36)
+### `IPanel` (`VGUI_Panel009`): `SetVisible`, `IsVisible`, `GetChildCount`, `GetChild` and `GetName`
 
+- **Declared in:** `src/source_sdk/vgui/panel.h`.
 - **Module:** `vgui2.dll`, `VGUI_Panel009`: registered at `0x1003b7c0`, object
   `0x1004e438`, vtable `0x1004104c`.
 - **Function:** each `IPanel` slot is a wrapper taking `( VPANEL panel, ... )` that calls the
@@ -294,9 +306,56 @@ test run; hiding its parent covers it whenever it opens.
 - **Used by:** `src/frontend/menu_cursor.cpp` (#177), installed by `Client`. `p2sr_status`
   shows `menu cursor: shown for a client screen`, `the game's`, or `unavailable, <why>`, and
   each change logs `[p2sr] menu cursor: shown` or `[p2sr] menu cursor: back to the game`.
+- **Handing the mouse back (#1080):** the game's mouse look doesn't know the cursor was free: it
+  counted the cursor's distance from the window's centre as turning and applied it once the
+  mouse came back, so the view snapped on close. `MenuCursor` now runs the client's
+  `IN_ClearStates` (slot 18, which resets the accumulated mouse movement and
+  recentres the cursor while the mouse is active, `docs/re/savestates.md`) every time it enables
+  or disables its context, so every screen that takes the cursor gets it. A hidden run
+  (`tests/game/menu_cursor_view.cfg`) logs equal angles around the trigger editor; its test
+  mode sets `cl_mouseenable 0`, so the snap itself needs a hand test.
 
-#### `IInputStackSystem` in `src/engine/interfaces/input_stack.h`: push (8), enable (10), set cursor visible (11), set mouse capture (13)
+#### The menu cursor on Linux (#2010)
 
+Read in `inputsystem.so` (`68637105…`), `launcher.so` (`279807f4…`) and `vguimatsurface.so` (`b1eee93d…`), and
+logged in the running game.
+
+- **The stack reaches nothing there.** Its recompute (`inputsystem.so` `0xffe0`) calls the input system's slots 44
+  (the icon), 46 (capture) and 47 (let go), and all three are empty functions (`0x10710`, `0x10710`, `0x10760`).
+  So the context of `MenuCursor` was on top, and SDL never heard of it.
+- **What decides instead:** the launcher's SDL manager (`CSDLMgr`, vtable `0x49a24`) keeps whether the cursor is
+  visible (`+0x14`). Slot 33 (`0x367f0`) only stores it. After every frame it draws, the engine calls slot 36
+  (`0x36b70`), which gives SDL the state each time: visible is no window grab, relative mode off and
+  `SDL_ShowCursor( 1 )`; hidden is the grab, relative mode with `m_rawinput` 1, and `SDL_ShowCursor( 0 )`. An SDL call of
+  ours would last one frame.
+- **Why it was missing:** only the surface calls slot 33 (`vguimatsurface.so` `0x69c90`), and only when its own cursor
+  changes. With the stock main menu hidden no vgui popup wants the mouse, so the state stayed at hidden. In a level's
+  pause menu the stock one is open under ours, and the cursor showed.
+- **Fix:** when a client screen opens, and in each frame while one is open, `MenuCursor` calls the input system's
+  slot 50 (`0x104d0`), which calls slot 33 with 1. That stores two bytes. The repeat is for a stock menu that closes
+  under a client screen. When the last client screen closes, it asks the surface's slot 56 (`0x6a760`, whether its
+  cursor isn't "none") and calls slot 49 (`0x104b0`, slot 33 with 0) unless a stock menu wants the cursor: the
+  surface wouldn't say it again.
+- **Never pass the stack's icon on:** the input system's table of standard cursors is empty on Linux, and the
+  launcher's slot 34 takes a null cursor as "hide".
+- **Why no test saw it:** hidden runs start the game with `-nomousegrab`, and slot 36 then returns before its SDL calls.
+  `game_test.ps1 -HoldMouse` leaves it out.
+- **Check:** `tests/game/menu_cursor.ps1` reads what SDL says from `p2sr_status` ("SDL: visible, mouse free"). In the same
+  run the X server's own cursor (`XFixesGetCursorImage`) was the 24x24 `left_ptr` in each menu and empty in the level.
+
+##### `ISurface::IsCursorVisible` (slot 56), `IInputSystem::HideCursor` (49) and `ShowCursor` (50)
+
+- **Declared in:** `src/source_sdk/vgui/surface.h` and `src/source_sdk/inputsystem/input_system.h`.
+- **Module:** `vguimatsurface.so` (`VGUI_Surface031`) and `inputsystem.so` (`InputSystemVersion001`), Linux only. The
+  names of 49 and 50 are ours.
+- **Used by:** `src/frontend/menu_cursor.cpp`.
+- **Signature:** n/a, vtable slots.
+- **Risks:** an update that moves the slots. Without one of the two interfaces the menu cursor is unavailable, and
+  `p2sr_status` says why.
+
+#### `IInputStackSystem`: `PushInputContext`, `EnableInputContext`, `SetCursorVisible` and `SetMouseCapture`
+
+- **Declared in:** `src/source_sdk/inputsystem/input_stack.h`.
 - **Module:** `inputsystem.dll`; Linux `inputsystem.so`.
 - **Function:** `CInputStackSystem`, registered as `InputStackSystemVersion001` (string
   `0x1001830c`, registration `0x10016d40` with the factory `0x10001000`, which returns the
@@ -331,8 +390,8 @@ test run; hiding its parent covers it whenever it opens.
   - 13 (`0x100e0`): mouse capture (`+6`).
 
   All four end in the same recompute (`0xffe0`), as on Windows. Read and decompiled in IDA
-  (idalib) on a copy: REA's Ghidra provider on this host reads only PE files. Not run in the
-  game on Linux (game launches are stopped on that machine, decisions log 2026-11-30).
+  (idalib) on a copy: REA's Ghidra provider on this host reads only PE files. What the
+  recompute calls does nothing on Linux (above).
 - **How found:** in `vguimatsurface.dll`, `VGUI_Surface031`'s factory gives the surface
   object and its constructor the vtable (`0x100c4ed4`); `CalculateMouseVisible` was matched by
   its popup walk and its calls to slots 55, 64 and 65; its end calls slot 10 of the global
@@ -355,12 +414,15 @@ test run; hiding its parent covers it whenever it opens.
   pops).
 - **Confidence:** observed on Windows and on Linux (statically).
 - **Status:** Windows verified statically; not yet seen in the game (the maintainer checks by
-  hand, #177). Linux verified statically (#179); not run in the game there.
+  hand, #177). Linux's stack slots were verified statically (#179). In the Linux game,
+  `tests/game/menu_cursor.ps1` confirmed that SDL showed the cursor and released the mouse in
+  the main menu, pause menu and trigger editor, then hid it and held the mouse in the level
+  (#2010, #2013). The stack alone cannot change SDL's cursor, as described above.
 - **Risks:** a game update that reorders `IInputStackSystem`, or a context the game pushes
   after start-up (it would sit above ours and win while enabled). Without the interface the
   cursor stays the game's and `p2sr_status` says why; it never crashes the game.
 
-#### Keys let go: `IInputSystem` in `src/engine/interfaces/input_system.h`, `PollInputState` (12), `GetEventCount` (19), `GetEventData` (20)
+#### Keys let go: `IInputSystem` in `src/source_sdk/inputsystem/input_system.h`, `PollInputState` (12), `GetEventCount` (19), `GetEventData` (20)
 
 - **Module:** `inputsystem.dll`; Linux `inputsystem.so` (hashes in [fixes.md](fixes.md)).
 - **Function:** `InputSystemVersion001`'s object, vtable `0x10018394` (its constructor and factory
@@ -373,8 +435,9 @@ test run; hiding its parent covers it whenever it opens.
 - **Not used:** slots 14 to 16 (key down, pressed and released tick). A tap between two reads, or a
   wheel notch, never shows as down, and the read copies only the first key's ticks: a game run saw
   K's released tick stay 0.
-- **Used by:** `src/engine/key_releases.cpp` (`KeyReleases`), which replaces slot 12 and reads the events
-  after each call, for `game_options::release_key` (#710). Reading them once a frame isn't enough: the
+- **Used by:** `src/engine/bridge/key_releases.cpp` (`KeyReleases`), which replaces slot 12 and reads the events
+  after each call, for `game_options::release_key` (#710) and, presses (types 0 and 2) too, for the
+  Run mode demo's record of which key ran which Action commands (#1342). Reading them once a frame isn't enough: the
   game polls more often than it draws, and a game run missed every other tap.
 - **Why:** `engine.so` `0x49ba80` runs a key's bind (its release format `-%s %i\n` is `0x7a12b0`,
   one reference; `engine.dll` has the same two formats side by side). A bind that starts with `+`
@@ -450,8 +513,9 @@ files on this host.
 - **Confidence:** observed (static), and in the game. **Status:** verified on Windows, in REA
   and in the game (below).
 
-#### `base_mod_panel_on_game_ui_activated`, `base_mod_panel_on_game_ui_activated_prologue`
+#### `CBaseModPanel::OnGameUIActivated`
 
+- **Declared in:** `src/source_sdk/client/base_mod_panel.h`.
 - **Module:** `client.dll` (Windows); `client.so` (Linux, #160).
 - **Function:** `CBaseModPanel::OnGameUIActivated` at `0x10302300` (RVA `0x302300`). It logs
   `[GAMEUI] CBaseModPanel::OnGameUIActivated( delay = %d )` and VPROFs
@@ -462,16 +526,14 @@ files on this host.
   `CBaseModPanel::RunFrame` (`0x10302420`), which counts `+0x4a4` down and, at zero, logs
   `[GAMEUI] Executing delayed UI activation` and calls it. A detour on the function covers both.
 - **Used by:** `src/frontend/pause_takeover.cpp` (`PauseTakeover`), #139.
-- **Signature (Windows):** `55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 74 20 A1 ? ? ? ? 83 78 30 00
-  74 15 8B 8E A4 04 00 00`, at the function's first byte. Prologue 11: `push ebp`,
+- **Signature (Windows):** `55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 74`, at the function's first byte. Prologue 11: `push ebp`,
   `mov ebp, esp`, `push ecx`, `cmp dword ptr [abs32], 0`; whole instructions with no relative
   operand, so they run unchanged in the trampoline.
-- **Signature (Linux):** `83 EC 1C 8B 15 ? ? ? ? 8B 44 24 20 85 D2 74 0D 8B 15 ? ? ? ? 8B 4A 30
-  85 C9 75 22 8B 90 5C 04 00 00 85 D2 74 08 83 C4 1C C3`, at `0xc42290` in `client.so`, 1 match
-  (an IDA byte search). Prologue 9: `sub esp, 0x1c`, `mov edx, [abs32]`; whole instructions, the
+- **Signature (Linux):** `83 EC 1C 8B 15 ? ? ? ? 8B 44 24 20 85`, at
+  `0xc42290` in `client.so`, 1 match (an IDA byte search). Prologue 9: `sub esp, 0x1c`, `mov edx, [abs32]`; whole instructions, the
   second with an absolute (relocated) address, not a relative one, so both run unchanged in the
-  trampoline. GCC cdecl with `this` as the first stack argument (`P2SR_THISCALL_HOOK`). The two
-  absolute addresses are wildcards.
+  trampoline. GCC cdecl with `this` as the first stack argument. The
+  absolute address is a wildcard.
 - **How found (Linux):** the VPROF name `CGameUI::OnGameUIActivated` (`0x130cf9a`) is used once,
   in `0xc141c0`, which sends `setpause nomsg` and ends with a call to `0xc42290`. `0xc42290` is
   the only caller of the `[GAMEUI] CBaseModPanel::OnGameUIActivated( delay = %d )` print outside
@@ -483,14 +545,12 @@ files on this host.
   UI activation` and calls the body `0xc42190` directly (`0xc426f8`, `mov eax, ebx` then the
   call), not `0xc42290`. The delay is set to 1 or 3 frames in a few places (e.g. `0xc42bd0`,
   `0xc445e7`).
-- **The delayed call (Linux, #273):** `base_mod_panel_delayed_activation` = `8B 3D ? ? ? ? 85 FF
-  74 0C A1 ? ? ? ? 8B 70 30 85 F6 75 1A 89 D8 E8` at `0xc426e0` (1 match), the call at
-  `xref_base_mod_panel_delayed_call = 24`. The takeover checks that the call's target is the body
-  the detoured function jumps to (its `E9` at `base_mod_panel_body_jump = 0x33`, `0xc422c3`),
-  then replaces the call with a register thunk (`P2SR_REGISTER_THUNK`, `CallSitePatch`) that
+- **The delayed call (Linux, #273):** `CBaseModPanel::delayed_activation` =
+  `85 F6 75 1A 89 D8 E8 ? ? ? ?` at `0xc426f2` (1 match), the call at 6.
+  It goes to the body the detoured function jumps to. The takeover replaces the call with a register thunk (`__register_thunk`, `CallSitePatch`) that
   takes the panel from `eax` and runs the same decision as the detour: the client's menu, or
   the original function, which with the delay at 0 jumps straight to the body. If the site isn't
-  found or its target differs, the detour comes out again and `pause_menu` is unavailable with
+  found, the detour comes out again and `pause_menu` is unavailable with
   the reason, rather than covering only one path. Null on Windows, where `RunFrame` calls the
   detoured function.
 - **Matches:** 1: the takeover looks it up with `Module::find`, which takes a unique match only,
@@ -508,8 +568,7 @@ files on this host.
   and both debug strings), `procedure_pseudo_code` of the function (`ev_456b3c04829c`),
   `procedure_callers` (`ev_ded83af4d6df`: `0x102dfd10` and `0x10302420`),
   `procedure_pseudo_code` of `RunFrame` (`ev_260d86aa17f6`), `read_bytes` of the first 32 bytes
-  (`ev_3efaf9180576`: they match the signature; the wildcards cover the two absolute
-  addresses).
+  (`ev_3efaf9180576`: they match the signature; the wildcards cover the absolute address).
 - **Confidence:** observed (static), and in the game.
 - **Status:** verified on Windows, in REA and in the game: `tests/game/pause.cfg` passes
   (2026-11-30). Esc (`gameui_activate`) opens the client's menu with the game paused
@@ -526,8 +585,9 @@ files on this host.
   the same way. Any other path to the stock in-game menu goes through windows only that
   menu opens.
 
-#### `engine_vgui_is_game_ui_visible_slot`
+#### `IEngineVGui::IsGameUIVisible`
 
+- **Declared in:** `src/source_sdk/engine/engine_vgui.h`.
 - **Module:** `engine.dll`, `VEngineVGui001`.
 - **Function:** slot 2 (`0x10216d50`): returns whether the GameUI's root panel (`+0x68`, the
   panel `ActivateGameUI` shows and `HideGameUI` hides) is visible, through the panel's
@@ -550,8 +610,8 @@ files on this host.
 
 The game's own challenge mode stats popups are opened by two console commands of the client
 module, which the server sends. `hide_cm_popup` wraps both commands' callbacks through
-`VEngineCvar007` (`FindCommand`, then swapping `ConCommand::m_fnCommandCallback`; layout in
-`engine/console_commands.h`). There's no byte signature and no hook in code, and nothing
+`VEngineCvar007` (`FindCommandBase`, then swapping `ConCommand::m_fnCommandCallback`; layout in
+`source_sdk/tier1/convar.h`). There's no byte signature and no hook in code, and nothing
 OS-specific: the same names exist on both OSes.
 
 Binaries: Windows `portal2/bin/client.dll` `1b22a500â€¦` (as in the table above), and Windows
@@ -608,7 +668,7 @@ The copies were read with REA (Ghidra provider) and cross-checked in IDA (idalib
   `client.so` and `server.so`.
 - **Status:** verified on Windows in REA and in unit tests. In game: see the PR.
 
-### The cheated-run popup (`challenge_mode_cheat_session`, #489)
+### The cheated-run popup (`MsgFunc_ChallengeModeCheatSession`, #489)
 
 A chamber finished in a challenge mode session that had cheats on (`sv_cheats 1` at any point)
 opens neither popup above. The server sends a user message instead, and the client's handler
@@ -644,11 +704,12 @@ Linux (#508): `bin/linux32/client.so` `9dd3792câ€¦`, a copy read with IDA 9 (see
 
   `ChallengeModeCloseAllUI` (handler `0x10352580`, registered next at `0x10701a90`) closes a
   confirmation whose header is that cheat header; the detour leaves it alone.
-- **`challenge_mode_cheat_session` (Windows).**
-  `55 8B EC 83 EC 38 56 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 6A 00 8D 45 FC 6A 01 50 C7 45 FC 3B 00 00 00 C7 45 F8 0C 00 00 00`:
-  the prologue, the two calls of step 1 (wildcarded) and the two window types of step 2. One
+- **Declared in:** `src/source_sdk/client/user_messages.h`.
+- **Signature (Windows).**
+  `55 8B EC 83 EC 38 56 E8 ? ? ? ? 8B C8`:
+  the prologue and the first call of step 1 (wildcarded). One
   match in the file (offset `0x3518f0`, address `0x103524f0`), checked with a byte scan of the
-  copy. `challenge_mode_cheat_session_prologue = 6`: `push ebp; mov ebp, esp; sub esp, 0x38`,
+  copy. Prologue 6: `push ebp; mov ebp, esp; sub esp, 0x38`,
   whole instructions that don't depend on where they run.
 - **What the detour does.** While the row is on it prints
   `hide_cm_popup: kept the stock popup closed (ChallengeModeCheatSession)` and returns, so
@@ -673,11 +734,11 @@ Linux (#508): `bin/linux32/client.so` `9dd3792câ€¦`, a copy read with IDA 9 (see
     `#L4D360UI_Ok` button and its callback `0xcdfb40`, shows it (`0xca65a0`) and runs the
     `gameui_activate` helper (`0xc13fb0`). Those two strings have no other reference besides
     `ChallengeModeCloseAllUI` and one other screen's use of the header (`0xd25d70`).
-  - **`challenge_mode_cheat_session` (Linux).**
-    `56 53 83 EC 44 E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ? 89 C3 E8 ? ? ? ? C7 44 24 0C 3B 00 00 00 83 EC 08 8D 54 24 14 52 50 E8 ? ? ? ? C7 44 24 20 0C 00 00 00`:
-    the prologue, the calls (wildcarded) and the stores of the two window types. One match in
+  - **Signature.**
+    `56 53 83 EC 44 E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 E8`:
+    the prologue and the first calls (wildcarded). One match in
     IDA's search and one in a byte scan of the whole file (offset `0xcdf7f0`).
-    `challenge_mode_cheat_session_prologue = 5`: `push esi; push ebx; sub esp, 0x44`, whole
+    Prologue 5: `push esi; push ebx; sub esp, 0x44`, whole
     instructions that don't depend on where they run; the next one is a `call rel32`.
 - **Evidence (REA, Ghidra 12.1.2):**
   - client strings `ev_14b32875faa9`; references to `ChallengeModeCheatSession`
@@ -730,13 +791,13 @@ No signature and no new hook: only console commands and the pause takeover's exi
 - **Evidence (REA, Ghidra 12.1.2):** `procedure_pseudo_code` of the `leaderboard_open` callback
   (`ev_b7e1e3e98180`), of `0x102df440` (`ev_6d1da54a5a46`) and of `0x102df540`
   (`ev_be1a41413146`: the `gameui_activate` string passed to `+0x1a0`). The slot is
-  `sdk::IVEngineClient::execute_client_cmd_slot`.
+  `sdk::IVEngineClient::ExecuteClientCmd`.
 - **Linux:** not opened; no Linux binaries on the host. Nothing here is OS-specific: the commands
   are the same on both OSes, and the takeover's detour exists for Linux (#160, #273).
 - **Confidence:** observed (static) on Windows; in the game, see `tests/game/cm_finish.ps1`
   (`pause menu: closed, game paused, game ui up` behind the panel).
 
-### The challenge mode leaderboard upload (`player_local_update_leaderboard`, #326)
+### The challenge mode leaderboard upload (`PlayerLocal::UpdateLeaderboardData`, #326)
 
 An illegal finish must never reach the boards, and test runs never submit. The upload isn't
 part of the stock end-of-run board (above): the server sends the result, and the client's
@@ -763,25 +824,23 @@ the PR).
   (`+0x20`): `PlayerLocal::UpdateLeaderboardData( KeyValues* )` at `0x1000cdb0`. That
   function logs `PlayerLocal::UpdateLeaderboardData for %s ...` (string `0x10042f88`, a
   developer message) and starts the Steam leaderboard writes. Nothing else calls it.
-- **`player_local_update_leaderboard` (Windows).**
-  `55 8B EC 83 EC 08 53 8B D9 8B 03 8B 50 08 89 5D F8 FF D2 50 68 ? ? ? ? FF 15 ? ? ? ? 8B 4D 08 83 C4 08 E8`:
-  the prologue, the virtual call that names the player, the string push and the import call
-  of the log line (both wildcarded), and the start of the next call. It was found at run
+- **Declared in:** `src/source_sdk/matchmaking/player_local.h`.
+- **Signature (Windows).**
+  `55 8B EC 83 EC 08 53 8B D9`:
+  the prologue and the load of `this`. It was found at run
   time (`p2sr_status`: `leaderboard guard: hooked`). The function's address is stored once
   in the module, in
-  `PlayerLocal`'s vtable, so `Module::unique_slot` finds the slot and `VmtHook` swaps it.
-  The hook is `thiscall` with one argument; it either returns without calling the original
+  `PlayerLocal`'s vtable, where the hook goes. It either returns without calling the original
   or calls it unchanged.
-- **`player_local_update_leaderboard` (Linux, #342).** `matchmaking.so`
+- **Signature (Linux, #342).** `matchmaking.so`
   (`portal2/bin/linux32/matchmaking.so`, SHA-256
   `7d3ada29db7fc7e4493d42fae7281ba94ca3a7c27b4378fd06ce329a19b0b3a9`, read with IDA): the log line's one reference is in `0x49500`. Like the Windows function, it names the
   player through its vtable `+8` (slot 2, `0x4cf20`, devirtualized when it is that one), logs the
   line, walks the leaderboard keys and logs "... finished". Signature
-  `55 89 E5 57 56 53 83 EC 1C 8B 4D 08 8B 5D 0C 8B 01 89 4D DC 8B 40 08 3D ? ? ? ? 0F 85 ? ? ? ? 8D 41 14 83 EC 08 50 68 ? ? ? ? E8 ? ? ? ? 89 1C 24 E8`
-  (one match): the prologue, the name getter's check, the string push and the log call. The
+  `55 89 E5 57 56 53 83 EC 1C 8B 4D 08`
+  (one match): the prologue and the load of `this`. The
   function's address is stored once, at `0x895c0`: slot 8 of the vtable whose typeinfo is
-  `0x89420` (entries from `0x895a0`), the same slot as on Windows. GCC's `thiscall` is cdecl with
-  `this` first, which `P2SR_THISCALL_HOOK` is on Linux.
+  `0x89420` (entries from `0x895a0`), the same slot as on Windows.
 - **Fail closed.** The guard waits for `matchmaking.dll` on frames, then hooks once. When
   the signature or the slot isn't found, the client lists it in `p2sr_status` and the panel
   says so; nothing else changes. When the hook runs and nobody answers whether the finish
@@ -833,17 +892,23 @@ No signature or slot: the bridge's own `start_challenge_mode` (docs/re/engine_ev
   leaves it.
 - **What the bridge does:** while the engine is connected (a map runs or loads, or a demo
   plays), `start_challenge_mode` runs `disconnect` and keeps the chamber
-  (`ChallengeStart`, `engine/bridge_logic.h`); on the second frame in a row with the engine
+  (`MenuStart`, `engine/menu_start.h`); on the second frame in a row with the engine
   neither connected nor drawing a loading screen it calls `InitiateSinglePlayerPlay` as from
   the menu, as the run-finished panel's Next chamber does. If the menu doesn't come within
   600 frames the start is dropped and the console says so. At the menu it starts at once,
   as before.
-- **Status:** unit tested (`challenge_start`), and verified in the game on Windows
+- **Status:** unit tested (`menu_start`), and verified in the game on Windows
   (`tests/game/cm_session_in_map.cfg`): `sp_a1_intro4` started inside `sp_a1_intro3` loaded
   in challenge mode with one session created after the old one was destroyed, no
   `NO GAME SESSION`, and its finish logged
   `leaderboard guard: kept the finish from the boards (test runs never go to the boards)`.
   Nothing here is OS-specific; Linux runs the same code but wasn't run.
+
+### The game's noclip in Run mode (`noclip_guard`, #1771)
+
+No signature or slot. The game's own `noclip` is wrapped through `VEngineCvar007` (`CommandWrap`). The engine refuses
+the command itself while `sv_cheats` is 0. A Solo Co-op run has them on for the robot switch, so there the wrapper
+refuses it: in Run mode only `noclip 0` goes through, which is how leaving Practice lands the player.
 
 ### A `map` from challenge mode (`map_from_challenge`, #158)
 
@@ -864,3 +929,76 @@ No signature or slot. The engine's own `map` command is wrapped through `VEngine
   with the client before this change, `map sp_a1_intro4` after a challenge mode restart never
   reached `level_start` (180 s); with it, the wrapper left the chamber and the map loaded out of
   challenge mode.
+
+### A `playdemo` from a map (`demo_from_map`, #1798)
+
+No signature or slot. The engine's own `playdemo` command is wrapped through `VEngineCvar007` (`CommandWrap`), as `map`
+is above.
+
+- **What happens without it:** on any map the demo stops at once, or the game ends with exit code 100
+  ([demo_playback.md](demo_playback.md), "Playing a demo while a map runs").
+- **What the wrapper does:** a `playdemo` with one name, while there is a map and no demo plays, runs `disconnect`
+  instead. The demo plays on the second frame in a row at the menu (`MenuStart`, as for a chamber asked for in a
+  session above). Every other call goes through unchanged: from the menu, over another demo, without a name.
+- **Status:** unit tested (`demo from map`). `tests/game/demo_from_map.cfg` plays a demo from a normal map and from a
+  challenge mode chamber. Without the wrapper the game ended or the demo stopped (Windows); with it both play, on
+  Windows with instant savestates too, and on Linux.
+
+### The end of a workshop map (#1904)
+
+No signature and no new hook. A workshop map tells that it is over by the inputs its entities get, which the bridge
+already sends as `entity_input` ([engine_events.md](engine_events.md)), and the client pauses the game there, before the
+picture goes black.
+
+- **Declared in:** `src/features/workshop/workshop_end.cpp` (the inputs), `src/source_sdk/server/global_vars.h`
+  (`eLoadType`).
+- **Module:** `server`, `client` and `engine` of build 27196539, both OSes (the table above).
+- **What the stock game does:** the relay `@relay_pti_level_end` at the exit sends `RunScriptCode callvote()` to `@vote`,
+  whose script calls `RequestMapRating( )` (`server.dll` `0x102940c0`, `server.so` `0xb03230`). That raises the event
+  `OnRequestMapRating`. `CUIGameData::OnEvent` (`client.dll` `0x1030da70`, its branch at `0x1030ea70`; `client.so`
+  `0xc4ec40`, `0xc4fc73`) drops it while `cm_current_community_map` is 0. Otherwise `RunFrame` (`client.dll` `0x10309180`,
+  then `0x103414e0`; `client.so` `0xc4e0f0`) opens the rating dialog, which has Next puzzle but no restart. Only the
+  game's own workshop screens set the variable (`client.dll` `0x102fc260`, 9 callers), so a map started with `map` shows
+  nothing at its end, with or without the client. `hide_stock_menu` works outside of maps only, and `NO GAME SESSION`
+  (`engine.dll` `0x10095f00`) is printed once a level is connected without a match session: neither has a part in it.
+- **Why the picture stays black:** the exit elevator, in 85 of the 168 maps below, sends `Fade` to an `env_fade` with
+  spawnflag 8, "stay out" (`server.so` `0x7b6e50`), 1.7 s after the relay. The client keeps such a fade alive every
+  frame (`client.dll` `0x101dc6a0`, `client.so` `0xdb79a0`) and clears fades only when a level starts (`0x101dc900`,
+  `0xdb69e0`). The game's own `portal_stats_controller` (made by `server.so` `0xa07b00`) gets `OnLevelEnd` 2 s after the
+  relay and looks for a next map, which no workshop map has.
+- **What the client takes as the end,** once per attempt: `RunScriptCode` with `callvote` or `RequestMapRating`, `Display`
+  on `@preview_complete_message` or `@end_of_playtest_text` (also without the `@`), and `ChangeLevel` on `@changelevel`.
+  The case differs: the game's scripts send `display` and `Changelevel`. The relay's own `Trigger` isn't one, as it also
+  comes to a disabled relay (`CLogicRelay`, `server.so` `0x8893f0`; `entity_input` is sent before the entity looks at
+  it). All 172 relays call `callvote()` in the tick they fire. `@preview_restart_trigger` needs no rule: only the puzzle
+  maker's preview enables it, and its text comes 2 s before its restart. `OnLevelEnd` and the texts are the way out:
+  after them there is nothing left to see. A `ChangeLevel` shows no panel, as the level goes at once. When the level still
+  runs a second later, its map isn't there, and the panel opens.
+- **The maps:** the entities of 231 workshop maps, 168 of them for single player, were read by a script. Eight have a vote
+  button or trigger 48 to 182 units from the start; the nearest real end is 294 units from it, so an end counts only once
+  the player has been more than 256 units away. Two maps never fire their relay and have no end at all.
+- **How a level began:** `eLoadType`, `gpGlobals` `+0x48`, which `LevelInit` sets (`server.dll` `0x101722e0`): 0 for `map`,
+  `restart_level` and `changelevel` (`engine.dll` `0x101a6ed2`, `0x101a7020`), 1 for a save (`0x101a5c4d`), 2 for a level
+  change with a landmark (`0x101a70d0`), 3 for a background map. A death sends `reload` (`server.dll` `0x101ed710`,
+  `server.so` `0x922bc0`), which loads the map's last save, or starts the map again without one (`engine.dll`
+  `0x1019b4b0`).
+- **Coop maps** have an `info_coop_spawn` (`CInfo_Coop_Spawn`, a networked entity: `server.so` `0x9d8450`, `0x9d8250`), so
+  a look through the server's edicts finds it, also when somebody plays the map alone. Both this and `eLoadType` can be
+  read at `level_start`, which comes before the server's first simulated tick.
+- **Used by:** `workshop::read_sign`, `WorkshopRun`, `EngineBridge::level_from_save`, `EngineBridge::server_has`.
+- **Signature (Windows), Signature (Linux), Matches:** n/a, nothing is scanned for.
+- **How found:** the strings `OnRequestMapRating`, `cm_current_community_map` and `reload`, their references and the
+  functions around them, and the event queue's calls of `AcceptInput` (slot 41, which none of the 618 entity classes of
+  `server.so` overrides), in IDA 9 (headless idalib) on copies of the files.
+- **Evidence:** hidden runs on Windows in a puzzle maker map: `level_start` 70, the relay 594, `Fade` on `â€¦-exit_fade`
+  696, `OnLevelEnd` 716, and a black picture with the HUD on it until the map was left. `gameui_activate`, run in the
+  frame after the relay, stopped the level 0 to 2 ticks after it; a map that sends `disconnect` 0.1 s after its relay
+  stayed until the game went on.
+- **Confidence:** observed (static, and in the runs above) on Windows; observed (static) on Linux for the addresses given
+  for it.
+- **Status:** verified in game on Windows (`tests/game/workshop_finish.cfg`): the inputs, the times, the pause, the panel,
+  an attempt from a save, and a coop map that is started alone. For two players: [coop.md](coop.md), "The end of a
+  coop workshop map". unverified: Linux in game.
+- **Risks:** a map that ends in a way of its own shows no panel, as before. Without the `AcceptInput` hook there is no
+  `entity_input`, so no map ends for the client either. When the server's globals can't be read, a level counts as one from
+  a save, and its time isn't kept.

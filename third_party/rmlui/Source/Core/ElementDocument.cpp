@@ -491,6 +491,22 @@ void ElementDocument::UpdateLayout()
 		// Ignore dirtied layout during document formatting. Layouting must not require re-iteration.
 		// In particular, scrollbars being enabled may set the dirty flag, but this case is already handled within the layout engine.
 		layout_dirty = false;
+		p2sr_dirty_boundaries.clear();
+	}
+	else if (!p2sr_dirty_boundaries.empty())
+	{
+		// p2sr patch (#1097, third_party/rmlui/P2SR_PATCHES.md): each changed layout boundary is laid out alone, in
+		// the box the last layout gave it; its own place stays as it is.
+		RMLUI_ZoneScopedN("LayoutBoundaries");
+		for (const auto& dirty : p2sr_dirty_boundaries)
+		{
+			Element* boundary = dirty.get();
+			if (!boundary || boundary->GetOwnerDocument() != this || boundary->GetDisplay() == Style::Display::None)
+				continue;
+			const Box box = boundary->GetBox();
+			LayoutEngine::FormatElement(boundary, box.GetSize(BoxArea::Border), &box);
+		}
+		p2sr_dirty_boundaries.clear();
 	}
 }
 
@@ -543,6 +559,18 @@ void ElementDocument::DirtyPosition()
 void ElementDocument::DirtyLayout()
 {
 	layout_dirty = true;
+}
+
+void ElementDocument::P2srDirtyLayoutBoundary(Element* boundary)
+{
+	if (layout_dirty)
+		return;
+	for (const auto& dirty : p2sr_dirty_boundaries)
+	{
+		if (dirty.get() == boundary)
+			return;
+	}
+	p2sr_dirty_boundaries.push_back(boundary->GetObserverPtr());
 }
 
 bool ElementDocument::IsLayoutDirty()

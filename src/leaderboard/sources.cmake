@@ -3,4 +3,5 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/leaderboard/board.cpp
   src/leaderboard/leaderboard.cpp
+  src/leaderboard/leaderboard_demos.cpp
 )

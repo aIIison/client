@@ -35,6 +35,8 @@ public:
 	static void NotifyElementCreate(Element* element);
 	/// Calls OnElementDestroy() on all plugins.
 	static void NotifyElementDestroy(Element* element);
+	/// Calls OnElementClass() on all plugins (p2sr patch).
+	static void NotifyElementClass(Element* element, const String& class_name, bool set);
 
 	/// Calls OnDataModelCreate() on all plugins.
 	static void NotifyDataModelCreate(Context* context, const String& name);

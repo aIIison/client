@@ -1,78 +1,67 @@
 #pragma once
 
 #include <cstdint>
+#include <type_traits>
 
-// calling conventions and compiler attributes for 32-bit x86, the one place
-// besides build defines where the project uses macros (docs/style.md).
-//
-// on Windows the game is built with MSVC: member functions are __thiscall
-// (this in ecx, the callee pops its arguments), COM and Win32 are __stdcall.
-// on Linux the game is built with GCC: every function is cdecl, member
-// functions take this as the first stack argument, and DXVK-native's COM
-// methods are cdecl too (its windows_base.h defines __stdcall away). so every
-// convention below expands to nothing on Linux, where the default is right.
+// calling conventions and compiler words for 32-bit x86 (docs/contracts.md), the one place besides build defines
+// where the project uses macros. they have MSVC's names, and what MSVC has itself is written as it is.
 #if !defined( _M_IX86 ) && !defined( __i386__ )
 #error "Portal 2 is 32-bit x86; build with the vs2022-x86 or linux-x86 preset"
 #endif
 
 #if defined( _MSC_VER )
 
-// calling an engine member function: this in ecx.
-#define P2SR_THISCALL __thiscall
-// COM methods (D3D9) and Win32 callbacks.
-#define P2SR_STDCALL __stdcall
-// free functions, varargs and engine callbacks such as console commands.
-#define P2SR_CDECL __cdecl
+// before __edx below: Clang's own version of this header, which scripts/lint.py reads, has a variable of that name.
+#include <intrin.h>
 
-// a hook callback that replaces a member function. MSVC can't declare a
-// static function __thiscall, so the callback is __fastcall: this arrives in
-// ecx and edx is an unused second register argument, which P2SR_EDX names.
-// write a callback as
-//     static void P2SR_THISCALL_HOOK Paint( void* self P2SR_EDX, int mode );
-// and call the original through a P2SR_THISCALL function pointer.
-#define P2SR_THISCALL_HOOK __fastcall
-#define P2SR_EDX           , void*
+// free functions, varargs and the callbacks the game gets, such as console commands, are plain functions of ours.
+static_assert( std::is_same_v< void ( * )( ), void( __cdecl* )( ) >, "the game expects __cdecl, the default" );
 
-#define P2SR_FORCEINLINE __forceinline
-#define P2SR_NOINLINE    __declspec( noinline )
-// a function without prologue or epilogue; its body is inline assembly only.
-#define P2SR_NAKED __declspec( naked )
+// the unused second argument of a hook callback that replaces a member function. MSVC can't declare a static function
+// __thiscall, so it is __fastcall, which has this in ecx too:
+//     static void __fastcall Paint( void* self, __edx, int mode );
+#define __edx void*
 
-// defines `void P2SR_CDECL name( )`, a thunk for a patched call site that has
-// no ordinary calling convention (see registers_t below). MSVC code needs
-// only 4-byte stack alignment, so the pointer to the saved registers is
-// pushed as is.
-#define P2SR_REGISTER_THUNK( name, dispatch )                                                  \
-	extern "C" void P2SR_CDECL dispatch( ::p2sr::os::registers_t* registers );                 \
-	P2SR_NAKED void P2SR_CDECL name( ) {                                                       \
+#define __noinline __declspec( noinline )
+
+// defines `void name( )`, a thunk for a patched call site that has no
+// ordinary calling convention (see registers_t below). MSVC code needs only 4-byte
+// stack alignment, so the pointer to the saved registers is pushed as is.
+// clang-format off
+#define __register_thunk( name, dispatch )                                                     \
+	extern "C" void dispatch( ::p2sr::os::registers_t* registers );                            \
+	__declspec( naked ) void name( ) {                                                         \
 		__asm pushad __asm push esp __asm call dispatch __asm add esp, 4 __asm popad __asm ret \
 	}
+// clang-format on
 
 #elif defined( __GNUC__ )  // GCC and Clang
 
-#define P2SR_THISCALL
-#define P2SR_STDCALL
-#define P2SR_CDECL
+// on Linux every call is cdecl with this as the first argument, so the build defines __thiscall, __stdcall and
+// __fastcall as nothing (CMakeLists.txt). without that Clang would take them for its own words, with this in ecx.
+static_assert( std::is_same_v< void ( * )( void* ), void( __thiscall* )( void* ) >,
+               "build this file with p2sr_configure_target" );
 
-// GCC passes this as the first stack argument, so a hook callback is a plain
-// cdecl function and there is no edx argument.
-#define P2SR_THISCALL_HOOK
-#define P2SR_EDX
+namespace p2sr::os {
+	// Linux has no edx argument: this one takes no room among the others. an empty struct would take four bytes in GCC.
+	// only the game may call a function with it: GCC may inline a call of ours, which has no __edx, and then every
+	// argument after the object lands one parameter too early.
+	struct no_edx_t {
+		int m_nothing[ 0 ];
+	};
+	static_assert( sizeof( no_edx_t ) == 0, "it would move the arguments after it" );
+}
 
-#define P2SR_FORCEINLINE inline __attribute__( ( always_inline ) )
-#define P2SR_NOINLINE    __attribute__( ( noinline ) )
-#define P2SR_NAKED       __attribute__( ( naked ) )
+#define __edx ::p2sr::os::no_edx_t
 
-// the same thunk as the MSVC version, in AT&T syntax. GCC-built code expects
-// a 16-byte aligned stack at every call, which a patched call site doesn't
-// promise after pushal, so the thunk realigns it and keeps the old stack
-// pointer in ebx (callee-saved, restored by popal). dispatch has C linkage,
-// so the assembler sees its plain name; hidden visibility keeps the call a
-// direct one inside our own module.
+#define __noinline __attribute__( ( noinline ) )
+
+// the same thunk in AT&T syntax. GCC-built code expects a 16-byte aligned stack at every
+// call; the old one stays in ebx, which dispatch saves.
 // clang-format off
-#define P2SR_REGISTER_THUNK( name, dispatch )                                                                   \
+#define __register_thunk( name, dispatch )                                                                      \
 	extern "C" __attribute__( ( visibility( "hidden" ) ) ) void dispatch( ::p2sr::os::registers_t* registers ); \
-	P2SR_NAKED void name( ) {                                                                                   \
+	__attribute__( ( naked ) ) void name( ) {                                                                   \
 		asm( "pushal\n\t"                                                                                       \
 		     "movl %esp, %ebx\n\t"                                                                              \
 		     "andl $-16, %esp\n\t"                                                                              \
@@ -91,17 +80,9 @@
 
 namespace p2sr::os {
 
-	// every general register at a patched call site, in pushad order.
-	//
-	// P2SR_REGISTER_THUNK( name, dispatch ) defines a thunk that a
-	// CallSitePatch can call from code with no usable calling convention (a
-	// value live in esi, a frame read through ebp). it saves every register,
-	// aligns the stack to 16 bytes where GCC-built code expects it, and calls
-	//     extern "C" void P2SR_CDECL dispatch( os::registers_t* registers );
-	// then restores the registers, including any the dispatch function
-	// changed, and returns to the patched code. flags are not preserved, as
-	// after any call. dispatch has C linkage, so its name must be unique in
-	// the program; name it after the hook. use the macro at namespace scope.
+	// every general register at a patched call site, in pushad order. __register_thunk
+	// defines a thunk for a CallSitePatch in code with no usable convention: it calls dispatch
+	// with them and restores them, changes included, but not the flags.
 	struct registers_t {
 		std::uint32_t m_edi;
 		std::uint32_t m_esi;

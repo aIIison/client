@@ -5,6 +5,9 @@ name: Build
 # built and packaged by release.yml.
 # Draft PRs, docs-only changes and pushes to branches without a PR don't run it. Merges to
 # main don't rerun what the PR already proved.
+# Both jobs keep a compiler cache (ccache) in the Actions cache (#1156, docs/releasing.md,
+# "The compiler cache"). A PR can only read its own cache and main's, so once a day a run on
+# main refreshes main's; it is a warm build of main, about two minutes a job.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -14,10 +17,21 @@ on:
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/pull_request_template.md'
       - 'LICENSE'
+  schedule:
+    - cron: '23 3 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# ccache, through CMake's compiler launcher (Ninja on both OSes). ccache hashes each compile's
+# compiler, full command line, source and headers, so an entry is only ever reused for the same
+# compile; the cache key below only picks which saved cache a run starts from.
+env:
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+  CCACHE_BASEDIR: ${{ github.workspace }}
+  CCACHE_MAXSIZE: 500M
 
 concurrency:
   group: p2sr-${{ github.workflow }}-${{ github.ref }}
@@ -29,21 +43,74 @@ jobs:
     # Portal 2 is an x86 VS 2022 target. windows-latest moved to the VS 2026
     # image in June 2026 and no longer provides CMake's VS 17 generator.
     runs-on: windows-2022
-    timeout-minutes: 15
+    # for a job that hangs. one that has to compile nearly everything again takes 15 minutes.
+    timeout-minutes: 30
 
     steps:
       - name: Check out source
         uses: actions/checkout@v6
 
-      # formatting is checked once, here, so every contributor matches one
-      # clang-format version.
+      # formatting is checked once, here, with the one clang-format version
+      # scripts/format.ps1 pins.
       - name: Check C++ formatting
         shell: pwsh
-        run: ./scripts/format.ps1 -Check
+        run: |
+          pip install clang-format==19.1.5
+          ./scripts/format.ps1 -Check
+
+      # a pinned ccache release, checked against its SHA-256.
+      - name: Install ccache
+        shell: pwsh
+        run: |
+          $version = '4.14.4'
+          $zip = "$env:RUNNER_TEMP/ccache.zip"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$version/ccache-$version-windows-x86_64.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e') { throw 'ccache.zip does not match its SHA-256' }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          "$env:RUNNER_TEMP/ccache-$version-windows-x86_64" >> $env:GITHUB_PATH
+          "CCACHE_DIR=$env:RUNNER_TEMP/ccache" >> $env:GITHUB_ENV
+
+      # the MSVC toolset build.ps1 builds with (VS 2022's default), for the cache key.
+      - name: Compiler version
+        id: compiler
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -version '[17.0,18.0)' -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $tools = (Get-Content "$vs/VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt" -TotalCount 1).Trim()
+          "version=msvc-$tools" >> $env:GITHUB_OUTPUT
+
+      # the key: OS, compiler version, the build options (the CMake files) and the run. A run
+      # starts from the newest cache with the same compiler and options, else the same compiler;
+      # never another compiler's.
+      - name: Restore compiler cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-${{ runner.os }}-${{ steps.compiler.outputs.version }}-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt', 'third_party/CMakeLists.txt', 'cmake/**', 'sdk/p2sr_mod.cmake') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ccache-${{ runner.os }}-${{ steps.compiler.outputs.version }}-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt', 'third_party/CMakeLists.txt', 'cmake/**', 'sdk/p2sr_mod.cmake') }}-
+            ccache-${{ runner.os }}-${{ steps.compiler.outputs.version }}-
 
       - name: Build and test
         shell: pwsh
-        run: ./scripts/build.ps1 -Configuration Release
+        run: |
+          ccache --zero-stats
+          ./scripts/build.ps1 -Configuration Release
+
+      # entries this run didn't use for a week go, so a saved cache stays about one build.
+      - name: Compiler cache statistics
+        if: ${{ !cancelled() }}
+        run: |
+          ccache --evict-older-than 7d
+          ccache --show-stats
+
+      - name: Save compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   linux:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -54,11 +121,59 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v6
 
+      # the 32-bit libraries are an older system's, so that the client starts there too.
       - name: Install 32-bit toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang ninja-build gcc-multilib g++-multilib
+          sudo apt-get install -y --no-install-recommends clang ninja-build ccache
+          sh scripts/linux_sysroot.sh "$RUNNER_TEMP/sysroot"
+          echo "P2SR_SYSROOT=$RUNNER_TEMP/sysroot" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
+
+      # Clang, and the GCC whose 32-bit libstdc++ it builds against, for the cache key.
+      - name: Compiler version
+        id: compiler
+        run: echo "version=clang-$(clang -dumpversion)-gcc-$(ls "$P2SR_SYSROOT/usr/lib/gcc/i686-linux-gnu")" >> "$GITHUB_OUTPUT"
+
+      - name: Restore compiler cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-${{ runner.os }}-${{ steps.compiler.outputs.version }}-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt', 'third_party/CMakeLists.txt', 'cmake/**', 'sdk/p2sr_mod.cmake') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ccache-${{ runner.os }}-${{ steps.compiler.outputs.version }}-${{ hashFiles('CMakePresets.json', 'CMakeLists.txt', 'third_party/CMakeLists.txt', 'cmake/**', 'sdk/p2sr_mod.cmake') }}-
+            ccache-${{ runner.os }}-${{ steps.compiler.outputs.version }}-
 
       - name: Build and test
         shell: pwsh
-        run: ./scripts/build.ps1 -Configuration Release
+        run: |
+          ccache --zero-stats
+          ./scripts/build.ps1 -Configuration Release
+
+      # with nothing but the older system's own libraries around it, p2sr gets to its first
+      # message, and the core's and the mod's libraries are all found.
+      - name: Start on the oldest system
+        run: |
+          mkdir "$P2SR_SYSROOT/client"
+          cp -r build/linux-x86/Release/p2sr build/linux-x86/Release/p2sr_core.so build/linux-x86/Release/mods "$P2SR_SYSROOT/client/"
+          sudo mkdir -p "$P2SR_SYSROOT/proc"
+          sudo mount --bind /proc "$P2SR_SYSROOT/proc"
+          for file in p2sr_core.so mods/livesplit/bin/livesplit.so; do
+            sudo chroot "$P2SR_SYSROOT" /lib/ld-linux.so.2 --list "/client/$file"
+          done
+          sudo env HOME=/client chroot "$P2SR_SYSROOT" /client/p2sr 2>&1 | tee start.txt || true
+          grep "Portal 2 wasn't found" start.txt
+
+      - name: Compiler cache statistics
+        if: ${{ !cancelled() }}
+        run: |
+          ccache --evict-older-than 7d
+          ccache --show-stats
+
+      - name: Save compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ${{ steps.cache.outputs.cache-primary-key }}

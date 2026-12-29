@@ -1,0 +1,193 @@
+<rml>
+<head>
+	<title>Session settings</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/number_field.rml"/>
+	<link type="text/template" href="../../theme/advanced_row.rml"/>
+	<link type="text/template" href="../../theme/colour_picker.rml"/>
+	<link type="text/template" href="../../theme/value_bind.rml"/>
+	<link type="text/template" href="../../theme/place_editor.rml"/>
+	<link type="text/template" href="../settings/settings_row.rml"/>
+	<link type="text/rcss" href="../settings/settings.rcss"/>
+	<!--
+		The Session settings panel: a drawer at the right edge that the pause
+		menu opens, with the menu still showing beside it. It holds what a
+		player changes while playing, in the order and words of Settings'
+		pages, each section only where it applies
+		(features/settings/session_rows.h): in Practice mode its tools first,
+		then what every mode has.
+
+		The rows are Settings' own (features/settings/session_panel.h): the
+		"session" page, bound into the settings model as page_rows, kept to one
+		line each. A line under them (sentence) says what a row does, the one the
+		keys or the pointer (row_hover) went to last; it keeps its place while it
+		is empty. A row that goes back when the game restarts has a mark
+		(row.mark). In Run mode (run_locked) one line says where the practice
+		tools are, with a button that switches and keeps the panel open.
+	-->
+	<style>
+		/* a drawer (pass-under): beside it the pointer reaches the
+		   pause menu, whose click closes the panel after acting. */
+		body {
+			background-color: transparent;
+			pointer-events: none;
+		}
+
+		#screen-content {
+			flex-direction: row;
+			justify-content: flex-end;
+			/* an overlay over the whole window, even an ultrawide one. */
+			max-width: none;
+		}
+
+		.session-panel {
+			display: flex;
+			flex-direction: column;
+			pointer-events: auto;
+			width: 720dp;
+			height: 100%;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			background-color: #0B0F12E0;
+		}
+
+		.session-panel .screen-header,
+		.session-panel .screen-footer {
+			padding: 0dp 24dp;
+		}
+
+		.session-panel .screen-body {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 0dp;
+			min-height: 0dp;
+			box-sizing: border-box;
+			gap: 8dp;
+			padding: 12dp 12dp 0dp 24dp;
+		}
+
+		.session-panel .screen-header {
+			height: 92dp;
+			align-items: center;
+		}
+
+		.session-panel .screen-footer .hints {
+			gap: 12dp;
+		}
+
+		/* the line and the rows share one scroll, so the list itself doesn't
+		   scroll here. */
+		.session-scroll {
+			flex: 1 1 0dp;
+			min-height: 0dp;
+			overflow-y: auto;
+			padding-right: 12dp;
+		}
+
+		/* a change of where (Switch to Practice): the rows wait a frame
+		   hidden (the settings model's page_settling), then fade in. */
+		.session-panel .settings-list {
+			flex: 0 0 auto;
+			overflow-y: visible;
+			padding-right: 0dp;
+		}
+
+		.session-mode {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+			padding: 0dp 12dp 12dp 12dp;
+			color: #C3CACF;
+			font-size: 20dp;
+		}
+
+		.session-mode .text {
+			flex: 1 1 auto;
+		}
+
+		/* one line a row: the label, its tag and the control. the sentence
+		   under a label is left out here: the line under the rows has it. */
+		.session-panel .setting {
+			min-height: 36dp;
+			padding: 4dp 10dp 4dp 12dp;
+			align-items: center;
+		}
+
+		.session-panel .setting-text .setting-description {
+			display: none;
+		}
+
+		.session-panel number-slider {
+			width: 180dp;
+		}
+
+		.session-panel .settings-bar {
+			min-height: 0dp;
+		}
+
+		.session-panel .owner-heading,
+		.session-panel .section-heading {
+			padding: 8dp 0dp 0dp 12dp;
+		}
+
+		/* its size is fixed, so a new sentence doesn't lay the rows out again
+		   (p2sr-layout-boundary). toasts stay above it (footer). */
+		.session-sentence {
+			height: 36dp;
+			padding: 0dp 24dp;
+			flex-shrink: 0;
+			white-space: nowrap;
+		}
+
+		/* small screens: the small text stays readable, and the longest
+		   sentence still fits. */
+		@media (max-height: 860px) {
+			.session-sentence .caption {
+				font-size: 20dp;
+			}
+		}
+	</style>
+</head>
+<body template="p2sr-screen" pass-under="" data-model="session" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
+	<div class="session-panel">
+		<div class="row spread screen-header">
+			<span class="screen-title">Session settings</span>
+			<div class="screen-actions">
+				<div class="button small" data-event-click="close()">Back<span class="kbd">Esc</span></div>
+			</div>
+		</div>
+
+		<div class="screen-body">
+			<div class="settings-bar" data-model="settings">
+				<template src="p2sr-value-bind"/>
+			</div>
+			<div class="session-scroll">
+				<div class="session-mode swap" data-class-hidden="!run_locked">
+					<span class="text">The practice tools are in Practice mode.</span>
+					<div class="button small" data-event-click="practice()">Switch to Practice</div>
+				</div>
+				<div class="settings-list" data-model="settings">
+					<div class="list-row page-row" data-for="row : page_rows" data-class-hidden="row.kind == 3 || page_settling" data-event-mousemove="row_hover(row.id)"><template src="p2sr-settings-row"/></div>
+					<template src="p2sr-place-editor"/>
+				</div>
+			</div>
+		</div>
+
+		<div class="row footer session-sentence" p2sr-layout-boundary="1">
+			<page-turn class="caption text-4 reveal" data-attr-page="sentence" data-class-hidden="!sentence_shown">{{ sentence }}</page-turn>
+		</div>
+
+		<div class="row spread footer screen-footer">
+			<div class="hints">
+				<span class="hint"><span class="kbd">↑↓</span>Move</span>
+				<span class="hint"><span class="kbd">Enter</span>Select</span>
+				<span class="hint"><span class="kbd">Del</span>Reset</span>
+				<span class="hint"><span class="kbd">Shift+Enter</span>Key &amp; conditions</span>
+				<span class="hint"><span class="kbd">Esc</span>Back</span>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

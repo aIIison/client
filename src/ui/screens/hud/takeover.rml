@@ -1,0 +1,25 @@
+<rml>
+<head>
+	<title>Takeover</title>
+	<link type="text/rcss" href="../../theme/theme.rcss"/>
+	<link type="text/rcss" href="../../theme/components.rcss"/>
+	<link type="text/rcss" href="hud_element.rcss"/>
+	<!-- the takeover's line (features/takeover): the point the player
+	     takes over at and the time left until then, or which key to press
+	     when they pick the moment themselves, without a time. From the second
+	     try on, how the ones before went. The HUD holds it hidden, faded,
+	     unless the run plays in view. -->
+	<style>
+		.width-floor {
+			width: 170dp;
+		}
+	</style>
+</head>
+<body data-model="takeover">
+	<div id="hud-content" class="hud-panel glide">
+		<div class="width-floor"/>
+		<div class="line"><span class="hud-title">{{ name }}</span><span class="mono strong swap" data-class-hidden="!has_time">{{ time }}</span></div>
+		<div class="text-3 swap" data-class-hidden="history == ''">{{ history }}</div>
+	</div>
+</body>
+</rml>

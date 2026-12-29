@@ -18,12 +18,16 @@ in the files named in each section.
 | DXVK-native headers | DXVK v3.0.2 | `third_party/dxvk_native_headers/` | zlib (DXVK), LGPL-2.1-or-later (D3D9 headers) |
 | DXVK (binary, Windows) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/` | zlib |
 | DXVK-native (binary, Linux) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/`, its SONAME altered | zlib |
+| Inno Setup (binary, Windows) | 7.1.1 | fetched by `scripts/lib/inno.ps1`, never committed; its installer code is in the setup | Inno Setup License |
 | ChocolateLoading (adapted code) | commit `5a47744` | `src/engine/savestates/` | MIT |
+| Barlow Condensed (font) | 1.408 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | Inter (font) | 4.1 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | portal2-mtriggers (data) | commit `a3c5992` | `src/features/triggers/base/` | Unlicense (public domain) |
-| Chamber pictures (images) | supplied 2026-11 | `src/ui/theme/chambers/` | Portal 2 screenshots: content by Valve, not under the GPL |
+| srconfigs viewsnap routes (data) | commit `e27e63b` | `src/features/viewsnaps/base/` | Unlicense (public domain) |
+| Chamber pictures (images) | P2SR wiki, 2026-12-28 | `src/ui/theme/chambers/` | Portal 2 screenshots: content by Valve, not under the GPL |
 | Run saves (data) | Vault Save (Mlugg), Container Ride Save (Canteven) | fetched by `scripts/lib/run_saves.ps1`, never committed; ships as `saves/` | save files from speedrun.com's Portal 2 resources, approved for runs |
+| Startup film (video, sound) | made for the client, 2026-12 | fetched by `scripts/lib/startup_film.ps1`, never committed; ships as `splash/` | shows models and plays sounds of Portal 2: content by Valve, not under the GPL |
 
 To update a library, download the new official archive, verify it the same way, replace the
 folder's files with the same selection, and update its section here.
@@ -110,9 +114,9 @@ folder's files with the same selection, and update its section here.
 - **SHA-256 of `stb_image.h`:** `dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020`
   (278,442 bytes)
 - **Vendored:** `stb_image.h`, unmodified. `stb_image.c` is ours: it holds the implementation.
-- **Built as:** static library `stb_image` with `STBI_ONLY_PNG`, `STBI_NO_STDIO`, `STBI_NO_HDR`,
-  `STBI_NO_LINEAR`, `STBI_MAX_DIMENSIONS=8192` and `STBI_NO_FAILURE_STRINGS`. Only the
-  crosshair and quickhud images (#781) use it.
+- **Built as:** static library `stb_image` with `STBI_ONLY_PNG`, `STBI_ONLY_JPEG`, `STBI_NO_STDIO`,
+  `STBI_NO_HDR`, `STBI_NO_LINEAR`, `STBI_MAX_DIMENSIONS=8192` and `STBI_NO_FAILURE_STRINGS`. The
+  crosshair and quickhud images (#781) and the Workshop page's pictures (#1906) use it.
 - **License:** the end of `stb_image.h`: public domain (Unlicense) or MIT, at the user's choice.
 
 ## Monocypher 4.0.3
@@ -163,9 +167,9 @@ of the Portal 2 install the task was done on.
 
 ## DXVK 3.0.2 (binary, Windows)
 
-The *Newer DXVK* setting's renderer (#383): p2boost's tested build, loaded by the client from its
+What the client draws the game through (#383): p2boost's tested build, loaded by the client from its
 own folder instead of the game's `bin/dxvk_d3d9.dll`, which is never replaced
-([docs/performance.md](docs/performance.md#newer-dxvk-newer_dxvk)). It is the one third-party
+([docs/performance.md](docs/performance.md#the-clients-dxvk)). It is the one third-party
 binary the client ships, and it isn't in the repository: `scripts/lib/dxvk.ps1` downloads it
 when `scripts/install.ps1` or `scripts/package.ps1` runs.
 
@@ -187,7 +191,7 @@ when `scripts/install.ps1` or `scripts/package.ps1` runs.
 
 ## DXVK-native 3.0.2 (binary, Linux)
 
-The same *Newer DXVK* setting on Linux (#389): the same release's DXVK-native build, loaded by
+The same on Linux (#389): the same release's DXVK-native build, loaded by
 the client from its own folder instead of the game's `bin/linux32/libdxvk_d3d9.so`, which is
 never replaced. Like the Windows DLL it isn't in the repository: `scripts/lib/dxvk.ps1`
 downloads it when `scripts/install.ps1` or `scripts/package.ps1` runs on Linux.
@@ -208,37 +212,56 @@ downloads it when `scripts/install.ps1` or `scripts/package.ps1` runs on Linux.
   marked as such, which this entry does.
 - **License:** zlib/libpng license, the same `LICENSE` as the Windows build above.
 
-## Inter 4.1 (font)
+## Inno Setup 7.1.1 (binary, Windows)
+
+Makes the Windows setup (`scripts/setup.iss`, #1986). Copyright (C) 1997-2026 Jordan Russell, portions
+Copyright (C) 2000-2026 Martijn Laan. https://jrsoftware.org/isinfo.php
+
+- **Fetched from:** https://github.com/jrsoftware/issrc/releases/tag/is-7_1_1, `innosetup-7.1.1-x64.exe`
+  (14,336,568 bytes, SHA-256 `8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0`, which matches the
+  digest GitHub publishes for it).
+- **Verified:** `scripts/lib/inno.ps1` pins the hash and refuses a file that doesn't match.
+- **Bundled:** never committed. The setup and the uninstaller it leaves in the client folder are Inno Setup's own
+  programs around the client's files; the client itself has none of its code.
+- **License:** the Inno Setup License, https://jrsoftware.org/files/is/license.txt: free for any use, with its copyright
+  notice kept.
+
+## Barlow Condensed 1.408 (font)
 
 The UI typeface, bundled with the theme rather than vendored in `third_party/`, because the
 client loads it at runtime from its UI folder.
+
+- **Source:** https://github.com/jpt/barlow, version 1.408
+- **Bundled:** `BarlowCondensed-Regular.ttf`, `BarlowCondensed-Medium.ttf` and `BarlowCondensed-SemiBold.ttf`. Changed:
+  `scripts/even_digits.py` gave their digits one width. Nothing else differs.
+- **License:** SIL Open Font License 1.1, `src/ui/theme/fonts/BarlowCondensed-OFL.txt`. No Reserved Font Name is
+  declared, so the changed files may keep the name.
+
+## Inter 4.1 (font)
+
+The fallback for letters Barlow Condensed doesn't have (Cyrillic, Greek), bundled the same way.
 
 - **Source:** https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip (tag `v4.1`,
   commit `e3a3d4c57d5ecc01453a575621882a384c1995a3`)
 - **SHA-256 of the archive:** `9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e`
 - **Verified:** the project publishes no checksum; the archive is the release asset attached to
   the `v4.1` tag by the project's own account.
-- **Bundled:** `extras/ttf/Inter-Regular.ttf`, `Inter-Medium.ttf`, `Inter-SemiBold.ttf` and
-  `Inter-Bold.ttf`, byte-for-byte, and `LICENSE.txt` as `Inter-LICENSE.txt`. Static instances
-  are used because the variable `InterVariable.ttf` renders weights 500 and 600 like 400 through
-  RmlUi's FreeType build. All four are TrueType-outline fonts, which the FreeType modules we
-  build support.
+- **Bundled:** `extras/ttf/Inter-Medium.ttf`, byte-for-byte, and `LICENSE.txt` as `Inter-LICENSE.txt`.
 - **License:** SIL Open Font License 1.1, `src/ui/theme/fonts/Inter-LICENSE.txt`. No Reserved
-  Font Name is declared. The files are unmodified, so the OFL's renaming rule doesn't apply.
+  Font Name is declared. The file is unmodified.
 
 ## JetBrains Mono 2.304 (font)
 
-The typeface for times and numbers, bundled the same way as Inter.
+The console's typeface, bundled the same way.
 
 - **Source:** https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip
   (tag `v2.304`, commit `cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9`)
 - **SHA-256 of the archive:** `6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf`
 - **Verified:** the project publishes no checksum; the archive is the release asset attached to
   the `v2.304` tag by the project's own account.
-- **Bundled:** `fonts/ttf/JetBrainsMono-Medium.ttf` and `JetBrainsMono-SemiBold.ttf`,
-  byte-for-byte, and `OFL.txt` as `JetBrainsMono-OFL.txt`. Only the two weights the design uses.
+- **Bundled:** `fonts/ttf/JetBrainsMono-Medium.ttf`, byte-for-byte, and `OFL.txt` as `JetBrainsMono-OFL.txt`.
 - **License:** SIL Open Font License 1.1, `src/ui/theme/fonts/JetBrainsMono-OFL.txt`. No
-  Reserved Font Name is declared. The files are unmodified.
+  Reserved Font Name is declared. The file is unmodified.
 
 ## portal2-mtriggers (data)
 
@@ -254,25 +277,64 @@ because the client installs them at runtime into the user data folder (`docs/tri
 - **License:** the Unlicense, a public-domain dedication with no conditions; the text is the
   `UNLICENSE` file at that commit and https://unlicense.org/.
 
+## srconfigs viewsnap routes (data)
+
+The built-in viewsnap routes, shipped converted rather than vendored: srconfigs itself isn't
+shipped or read at runtime (docs/viewsnaps-plan.md).
+
+- **Source:** https://github.com/p2sr/srconfigs at commit `e27e63b`, file `viewsnap.cfg`
+  (the copy in `tests/fixtures/sar_import/srconfigs/srconfigs/`).
+- **Bundled:** its routes, converted once by the client's own reader (`tools/viewsnaps_import/`)
+  into one `<map>.viewsnaps.json` per map, each crediting srconfigs in its `credit`, with an
+  `upstream.json` naming the commit. A test checks the shipped files are exactly what the
+  converter makes of that file. Unless the player turns it off, the client fetches a newer
+  commit's `viewsnap.cfg` once a day and keeps only its converted routes in user data.
+- **License:** the Unlicense, a public-domain dedication with no conditions;
+  https://unlicense.org/.
+
 ## Chamber pictures (images)
 
 The menus' chamber backgrounds (#228). These aren't code and aren't covered by the client's
 GPL-3.0 license.
 
-- **Source:** 108 screenshots of Portal 2's challenge mode chambers, one per chamber, supplied
-  by the maintainer for this purpose. The originals are not in the repository.
+- **Source:** 108 screenshots of Portal 2's challenge mode chambers, one per chamber, from the P2SR wiki
+  (https://wiki.portal2.sr, `File:Map_<map>.jpg`), used with its operators' permission as the maintainer
+  states. The originals are not in the repository.
 - **Content:** Portal 2 and everything shown in it are by Valve Corporation.
-- **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each blurred, downscaled to 512x133 and
-  re-encoded by `scripts/chamber_images.py`; the script is the only way they are made.
+- **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each at 1920x1080 with more
+  contrast and colour and a lens's blur, by `scripts/chamber_images.py`; the script is the only way they are made.
 
 ## ChocolateLoading (adapted code)
 
 - **Source:** https://github.com/Blenderiste09/ChocolateLoading, commit `5a47744`.
 - **Used:** rewritten for the client's instant savestates (#619): `src/engine/savestates/`,
-  `src/engine/savestate_service.*` and `src/os/snapshot_memory*`. It isn't vendored unmodified like the
+  `src/engine/bridge/savestate_service.*` and `src/os/snapshot_memory*`. It isn't vendored unmodified like the
   libraries above.
-- **License:** MIT, Copyright (c) 2026 Blenderiste09. The full text is in
-  `src/engine/savestates/arena.h`.
+- **License:** MIT, for the adapted parts:
+
+```text
+MIT License
+
+Copyright (c) 2026 Blenderiste09
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Run saves (data)
 

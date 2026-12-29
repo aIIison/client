@@ -3,6 +3,7 @@
 #include "cm_maps.h"
 
 #include <cstring>
+#include <iterator>
 
 namespace p2sr::boards {
 	const board_map_t board_maps[]{
@@ -116,8 +117,8 @@ namespace p2sr::boards {
 	    { "mp_coop_paint_crazy_box", "48287" },
 	};
 
-	const std::size_t board_map_count{ sizeof( board_maps ) / sizeof( board_maps[ 0 ] ) };
-	static_assert( sizeof( board_maps ) / sizeof( board_maps[ 0 ] ) == cm_map_count, "one board id per chamber" );
+	const std::size_t board_map_count{ std::size( board_maps ) };
+	static_assert( std::size( board_maps ) == cm_map_count, "one board id per chamber" );
 
 	const char* board_map_id( const char* map ) noexcept {
 		if( !map )

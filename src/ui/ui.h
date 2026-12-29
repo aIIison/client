@@ -38,12 +38,9 @@ namespace p2sr {
 	// converted to text and borrowed for the call.
 	using ui_event_fn_t = void ( * )( void* context, const char* const* arguments, std::size_t count );
 
-	// the client's UI layer: screens, data models, toasts and the HUD layer.
-	// RmlUi and the renderer stay behind this class. every call is made on the
-	// game thread; the UI reads bound values once per frame there and pushes
-	// only the ones marked dirty, so producers write their variables and call
-	// dirty( ) when something changed. ui_sandbox hosts the same class with
-	// fake data.
+	// the client's UI layer: screens, data models, toasts and the HUD layer, with RmlUi and the
+	// renderer behind it. every call is made on the game thread. bound values are read once per frame
+	// and only the ones marked dirty are pushed, so producers call dirty( ) when something changed.
 	class Ui {
 	public:
 		~Ui( );
@@ -55,19 +52,17 @@ namespace p2sr {
 		// a safe no-op and the reason is listed by p2sr_status.
 		bool available( ) const noexcept;
 
-		// screens: full-window RML documents such as the main menu or settings.
-		// a screen id names a built-in screen ("main_menu", "challenge_mode",
-		// "settings", ...) or one added by a mod. opening a screen routes mouse
-		// and keyboard to the UI until it closes.
+		// screens: full-window RML documents such as the main menu or settings. a screen id names a built-in screen
+		// ("main_menu", "challenge_mode", "settings", ...) or one added by a mod. opening a screen routes mouse and
+		// keyboard to the UI until it closes.
 		bool add_screen( const char* id, const char* document );
 		bool open( const char* screen );
 		void close( const char* screen );
 		void close_all( );
 		bool showing( const char* screen ) const noexcept;
-		// appended (#767): takes a screen away. closes it if open, unloads
-		// its document and forgets the id, so opening it again does nothing
-		// until it is added again. adding an id that is there replaces that
-		// screen the same way. false for an invalid id.
+
+		// takes a screen away: closed if open, its document unloaded and its id forgotten until it is added
+		// again. adding an id that is there replaces that screen the same way. false for an invalid id.
 		bool remove_screen( const char* id );
 
 		// data models: named sets of values RML binds to ({{ timer.time }}).
@@ -81,13 +76,21 @@ namespace p2sr {
 
 		// a list of rows (the CM chamber table, the attempt history bars): an
 		// array of plain structs described by fields, with a live row count.
-		bool bind_list( ui_model_t model, const char* name, const ui_field_t* fields, std::size_t field_count, const void* rows, std::size_t row_size, const std::size_t* row_count );
+		bool bind_list( ui_model_t model, const char* name, const ui_field_t* fields, std::size_t field_count,
+		                const void* rows, std::size_t row_size, const std::size_t* row_count );
 
 		bool bind_event( ui_model_t model, const char* name, ui_event_fn_t callback, void* context );
 
 		// mark one bound value (or every value) as changed since the last frame.
 		void dirty( ui_model_t model, const char* name );
 		void dirty_all( ui_model_t model );
+
+		// the game's picture, HUD included, fades in from the screens' dark background, after a cut to another moment.
+		void fade_in_picture( );
+
+		// held: the game's next picture stays on screen, while the game runs on under it. let go of, it fades into what
+		// the game shows by then. the HUD and the screens are drawn over it as ever.
+		void hold_picture( bool held );
 
 		// a short message in the corner; the text is copied.
 		void toast( const char* text, toast_t kind = toast_t::info );
@@ -104,44 +107,32 @@ namespace p2sr {
 		void set_hud_visible( bool visible ) noexcept;
 		bool hud_visible( ) const noexcept;
 
-		// a stylesheet applied after the client's theme to every client
-		// document, screens and HUD elements alike, current and future; removed
-		// with the id. adding an id again replaces its stylesheet. paths are
-		// relative to the UI folder or absolute; "/p2sr/theme/<file>" names the
-		// client's theme folder from any document.
+		// a stylesheet applied after the client's theme to every client document, current and future. adding
+		// an id again replaces its stylesheet. paths are relative to the UI folder or absolute;
+		// "/p2sr/theme/<file>" names the client's theme folder from any document.
 		bool add_stylesheet( const char* id, const char* path );
 		void remove_stylesheet( const char* id );
 
 		// a TrueType font face every document can use by family name.
 		bool add_font( const char* path );
 
-		// the HUD layout editor (#189). which point of the element
-		// set_hud_element_position places, as fractions of the element's own
-		// size: (0, 0) its top-left corner, the default; (1, 0) its top-right;
-		// (0.5, 1) the middle of its bottom edge. the UI keeps that point in
-		// place when the element's content or the screen changes size.
+		// which point of the element set_hud_element_position places, as fractions of its own size: (0, 0)
+		// its top-left corner, the default; (0.5, 1) the middle of its bottom edge. the UI keeps that point
+		// in place when the element's content or the screen changes size.
 		bool set_hud_element_anchor( const char* id, float x, float y );
 
-		// the HUD editor's common options (#500, #512) for any element, the
-		// client's, the fullgame timer's or a mod's: scale (1 the document's
-		// own size, 0.25 to 4) about the element's anchor point, so the
-		// anchored point stays put; opacity (0 to 1) of everything it draws,
-		// on top of its show and hide fade; and panel false strips the
-		// background and border of its .hud-panel (and .tag.hud) and gives its
-		// text a shadow instead. changes tween in 0.12 s like every HUD
-		// change; an unchanged style costs nothing per frame. hud_element_size
-		// reports the scaled size. false for an id this Ui didn't add or a
-		// value out of range.
+		// the HUD editor's common options for any element: its scale (0.25 to 4) about the anchor point and its opacity
+		// (0 to 1). panel false strips its .hud-panel's (and .tag.hud's) background and border and gives the text a
+		// shadow instead. changes tween in 0.12 s. false for an id this Ui didn't add or a value out of range.
 		bool set_hud_element_style( const char* id, float scale, float opacity, bool panel );
 
-		// the element's content size (scaled by set_hud_element_style) and the
-		// screen's, in pixels, as of the last frame drawn while a screen was
-		// open (the editor is one). false
-		// for an unknown id, or before such a frame laid the element out.
-		bool hud_element_size( const char* id, float& width, float& height, float& screen_width, float& screen_height ) const;
+		// the element's content size (scaled by set_hud_element_style) and the screen's, in pixels, as of the
+		// last frame drawn while a screen was open. false for an unknown id, or before such a frame.
+		bool hud_element_size( const char* id, float& width, float& height, float& screen_width,
+		                       float& screen_height ) const;
 
 	private:
-		// ui/ui.cpp: the implementing task owns this type.
+		// what the game thread keeps (ui.cpp).
 		struct impl_t;
 
 		std::unique_ptr< impl_t > m_impl;

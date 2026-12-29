@@ -1,7 +1,6 @@
-// hud_value: an example native mod. It publishes one value for its HUD
-// element, the fastest horizontal speed of the current attempt, and starts
-// over when the level starts or restarts. MIT-licensed like the SDK, so copy
-// it as the start of your own mod.
+// hud_value: an example native mod. It publishes one value for its HUD element, the fastest horizontal speed of the
+// current attempt, and starts over when the level starts or restarts. MIT-licensed like the SDK, so copy it as the
+// start of your own mod.
 
 #include "p2sr_mod.h"
 
@@ -14,6 +13,7 @@ static int32_t           g_top;
 
 static void show( int32_t speed ) {
 	g_top = speed;
+
 	// cheap and never allocates: the UI redraws the value once per frame.
 	g_api->set_value_integer( g_mod, g_top_speed, speed );
 }
@@ -55,7 +55,8 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	}
 
 	// the HUD element itself is declared in mod.json, so the client adds it.
-	return api->add_listener( mod, P2SR_EVENT_FRAME, on_frame, NULL ) && api->add_listener( mod, P2SR_EVENT_LEVEL_START, on_attempt, NULL ) &&
+	return api->add_listener( mod, P2SR_EVENT_FRAME, on_frame, NULL ) &&
+	               api->add_listener( mod, P2SR_EVENT_LEVEL_START, on_attempt, NULL ) &&
 	               api->add_listener( mod, P2SR_EVENT_RESTART, on_attempt, NULL )
 	           ? P2SR_TRUE
 	           : P2SR_FALSE;

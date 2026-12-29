@@ -5,112 +5,89 @@
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="hud_element.rcss"/>
 	<!-- the timer with pace and splits; the 'hud' data model is features/hud.
-	     its options (#500): chamber name, pace, comparison, the splits shown
+	     its options: chamber name, pace, comparison, the splits shown
 	     and the decimal places, which the model applies to the texts, then
-	     the sum of best, the possible time save and the gold highlight
-	     (#613), which the model applies to the rows' flash. -->
+	     the sum of best and the gold highlight, which the model applies to the rows' flash.
+	     a split row's delta is when this attempt reached it (in
+	     coop when both players had) minus the comparison's time there; a
+	     split not reached yet has none and shows the comparison's time as
+	     a muted target. coop pills sit beside the name, each player's own
+	     delta, in a panel wide enough for them. The partner's delta stands
+	     under this player's only while no splits show it. -->
 	<style>
-		#hud-content {
-			display: flex;
-		}
-
-		/* the panel is at least the mockup's 320dp wide (280dp inside its
-		   padding) and wider for a long time: a fixed width would let the
-		   time spill over the delta instead of the panel growing away from
-		   its anchor. RmlUi sizes a panel by its content's widths, not their
-		   min-width, so a line with no height sets the floor; its negative
-		   margin takes back the panel's gap. */
+		/* the panel keeps this width whatever the time: a longer one widens it
+		   instead of spilling over the delta. */
 		.width-floor {
-			width: 280dp;
-			height: 0;
-			margin-bottom: -12dp;
+			width: 223.333dp;
 		}
 
-		/* in coop the panel is wider: the partner's column (#875) takes its share. */
+		/* the partner's column takes its share. */
 		.coop .width-floor {
-			width: 340dp;
+			width: 266.667dp;
 		}
 
-		/* the coop partner's delta (features/hud, coop::Link) under this player's. */
-		.deltas {
+		/* the players' pills theirs. */
+		.pills .width-floor {
+			width: 316.667dp;
+		}
+
+		/* with no pace and no splits shown there is nothing to spill over, so
+		   the floor goes and the panel is as wide as its time. */
+		.lean .width-floor {
+			width: 0dp;
+		}
+
+
+		.lean .chamber-name {
+			max-width: 223.333dp;
+		}
+
+		.partner-pace {
+			line-height: 21.667dp;
+			font-weight: 600;
+		}
+
+		.split-list {
 			display: flex;
 			flex-direction: column;
-			align-items: flex-end;
+			margin-top: 7.5dp;
 		}
 
-		.hud-delta.partner-delta {
-			font-size: 14dp;
-		}
-
-		/* the splits' column heads (#875): what each number is. */
+		/* whose delta is whose. */
 		.split-head {
-			font-size: 11dp;
-			font-weight: 600;
-			letter-spacing: 1dp;
-			text-transform: uppercase;
+			height: 20dp;
+			line-height: 20dp;
+			font-size: 15.833dp;
+			color: #9AA4AB;
 		}
 
-		.split-head .split-name,
-		.split-head .split-time,
-		.split-head .split-delta,
-		.split-head .split-save {
-			font-family: Inter;
-			font-weight: 600;
-			font-size: 11dp;
-			color: #9BA1AB;
+		.split-head .split-delta {
+			font-weight: 500;
+			color: #9AA4AB;
 		}
 
-		/* the partner's delta at each split, a column of its own (#875). */
-		.split-partner {
-			font-size: 13dp;
+		.split-delta.split-partner {
+			min-width: 65dp;
+			padding-left: 4dp;
 		}
 
-		/* when each coop player reached the checkpoint, a line under it. */
-		.split {
-			flex-wrap: wrap;
-			row-gap: 0dp;
-		}
-
-		.split-players {
-			flex: 0 0 100%;
-			font-size: 12dp;
-			color: #B4B9C1;
-		}
-
-		/* what the deltas are measured against (timer_compare), under the pace. */
-		.split-compare {
-			display: block;
-			text-align: right;
-			font-size: 12dp;
-			color: #B4B9C1;
-		}
 	</style>
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel" data-for="view : timer_view" data-class-coop="partner_column">
+	<div id="hud-content" class="hud-panel glide" data-for="view : timer_view" data-class-coop="partner_column" data-class-pills="split_pills" data-class-lean="!view.pace &amp;&amp; splits.size == 0">
 		<div class="width-floor"/>
-		<div class="row spread swap" data-class-hidden="!view.chamber"><span class="hud-title">{{ chamber }}</span><span class="badge swap" data-class-hidden="!challenge_mode">CM</span></div>
-		<div class="row spread" style="align-items: baseline; gap: 16dp;"><span class="hud-time">{{ time }}</span><div class="deltas swap" data-class-hidden="!view.pace"><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span><span class="hud-delta partner-delta swap" data-class-hidden="!partner" data-class-ahead="partner_ahead" data-class-behind="partner_behind"><span class="robot-dot" data-class-orange="partner_orange"/>Partner {{ partner_delta }}</span></div></div>
-		<span class="split-compare swap" data-class-hidden="!view.comparison || comparison == ''">{{ comparison }}</span>
-		<div class="hud-divider swap" data-class-hidden="splits.size == 0"/>
-		<div class="column swap" style="gap: 8dp;" data-class-hidden="splits.size == 0">
-			<div class="split split-head">
-				<span class="split-name">Split</span>
-				<span class="split-time">Time</span>
-				<span class="split-delta">Delta</span>
-				<span class="split-delta split-partner swap" data-class-hidden="!partner_column"><span class="robot-dot" data-class-orange="partner_orange"/>Partner</span>
-				<span class="split-save swap" data-class-hidden="!view.time_save">Save</span>
-			</div>
-			<div class="split" data-for="split : splits" data-class-current="split.current" data-class-gold-flash="split.flash">
-				<span class="split-name">{{ split.name }}</span>
-				<span class="split-time">{{ split.time }}</span>
+		<div class="timer-head swap" data-class-hidden="!view.chamber &amp;&amp; !view.comparison"><span class="chamber-name swap" data-class-hidden="!view.chamber">{{ chamber }}</span><div class="comparison swap" data-class-hidden="!view.comparison"><span class="comparison-name">{{ comparison }}</span><span class="swap" data-class-hidden="comparison_time == ''">{{ comparison_time }}</span></div></div>
+		<div class="timer-row"><div class="hud-time">{{ time }}<span class="hud-fraction">{{ time_fraction }}</span></div><div class="deltas swap" data-class-hidden="!view.pace"><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span><span class="partner-pace swap" data-class-hidden="!partner || splits.size != 0" data-class-ahead="partner_ahead" data-class-behind="partner_behind"><span class="robot-dot" data-class-orange="partner_orange"/>Partner {{ partner_delta }}</span></div></div>
+		<div class="split-list swap" data-class-hidden="splits.size == 0">
+			<div class="split split-head swap" data-class-hidden="!partner_column"><span class="split-name"/><span class="split-delta">You</span><span class="split-delta split-partner"><span class="robot-dot" data-class-orange="partner_orange"/>Partner</span></div>
+			<div class="split appear" data-for="split : splits" data-class-current="split.current" data-class-gold-flash="split.flash">
+				<span class="split-label"><span class="split-name">{{ split.name }}</span><span class="split-pills swap" data-class-hidden="!split.blue_shown &amp;&amp; !split.orange_shown"><span class="player-pill swap" data-class-hidden="!split.blue_shown" data-class-muted="!split.blue_reached"><span class="pill-value" data-class-gold="split.blue_gold">{{ split.blue }}</span></span><span class="player-pill orange swap" data-class-hidden="!split.orange_shown" data-class-muted="!split.orange_reached"><span class="pill-value" data-class-gold="split.orange_gold">{{ split.orange }}</span></span></span></span>
+				<span class="split-time" data-class-target="split.target">{{ split.time }}</span>
 				<span class="split-delta" data-class-ahead="split.ahead" data-class-behind="split.behind" data-class-gold="split.gold">{{ split.delta }}</span>
-				<span class="split-delta split-partner swap" data-class-hidden="!partner_column" data-class-ahead="split.partner_ahead" data-class-behind="split.partner_behind">{{ split.partner_delta }}</span>
-				<span class="split-save swap" data-class-hidden="!view.time_save" data-class-gold="split.gold">{{ split.save }}</span>
-				<span class="split-players swap" data-class-hidden="split.players == ''">{{ split.players }}</span>
+				<span class="split-delta split-partner swap" data-class-hidden="!partner_column" data-class-ahead="split.partner_ahead" data-class-behind="split.partner_behind" data-class-empty="split.partner_delta == '—'">{{ split.partner_delta }}</span>
 			</div>
 		</div>
-		<div class="split swap" data-class-hidden="!view.sum_of_best"><span class="split-name">Sum of best</span><span class="split-time">{{ sum_of_best }}</span></div>
+		<div class="split sum-of-best swap" data-class-hidden="!view.sum_of_best"><span class="split-name">Sum of best</span><span class="split-time" data-class-empty="sum_of_best == '—'">{{ sum_of_best }}</span></div>
 	</div>
 </body>
 </rml>

@@ -23,12 +23,24 @@ namespace p2sr::os {
 		return data_switch.empty( ) ? user_data_folder( ) : data_switch;
 	}
 
+	std::string game_path( const std::string& folder ) {
+		return folder;
+	}
+
 	void local_time_text( char ( &out )[ 32 ] ) noexcept {
 		timespec now{ };
 		clock_gettime( CLOCK_REALTIME, &now );
 		std::tm local{ };
 		localtime_r( &now.tv_sec, &local );
-		std::snprintf( out, sizeof( out ), "%02d:%02d:%02d.%03ld", local.tm_hour, local.tm_min, local.tm_sec, now.tv_nsec / 1000000 );
+		std::snprintf( out, sizeof( out ), "%02d:%02d:%02d.%03ld", local.tm_hour, local.tm_min, local.tm_sec,
+		               now.tv_nsec / 1000000 );
+	}
+
+	std::int64_t local_offset_seconds( std::int64_t unix_time ) noexcept {
+		const time_t time = static_cast< time_t >( unix_time );
+		std::tm      local{ };
+
+		return localtime_r( &time, &local ) ? static_cast< std::int64_t >( local.tm_gmtoff ) : 0;
 	}
 
 	bool append_file( const std::string& path, const char* data, std::size_t size ) {
@@ -50,5 +62,23 @@ namespace p2sr::os {
 
 	void set_environment_default( const char* name, const std::string& value ) {
 		setenv( name, value.c_str( ), 0 );
+	}
+
+	void set_environment_variable( const char* name, const std::string& value ) {
+		if( value.empty( ) )
+			unsetenv( name );
+		else
+			setenv( name, value.c_str( ), 1 );
+	}
+
+	void add_environment_list( const char* name, const std::string& value ) {
+		const std::string current = environment_variable( name );
+		const std::string joined  = join_environment_list( current, value, ':' );
+		if( joined != current )
+			setenv( name, joined.c_str( ), 1 );
+	}
+
+	bool loader_ignores_environment( ) noexcept {
+		return false;
 	}
 }

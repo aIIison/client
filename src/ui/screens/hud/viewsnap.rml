@@ -1,0 +1,44 @@
+<rml>
+<head>
+	<title>Viewsnap hint</title>
+	<link type="text/rcss" href="../../theme/theme.rcss"/>
+	<link type="text/rcss" href="../../theme/components.rcss"/>
+	<link type="text/rcss" href="hud_element.rcss"/>
+	<!-- the armed viewsnap (docs/viewsnaps-plan.md), a card like
+	     the attempt element's: the snap's kind and which of how many on the
+	     title row, then a row per instruction (which way to move, a
+	     mini-snap's aim, the locked axis) and a short warning (mouse
+	     smoothing, zoom). Each row shows while it has a text; the
+	     'viewsnap' data model is features/viewsnaps. The HUD holds it
+	     hidden, faded, while no snap is armed. For a while it also says
+	     why a load armed none, as a title and a warning. -->
+	<style>
+		#hud-content {
+			width: 250dp;
+		}
+
+		.viewsnap-value {
+			flex: 1 1 0dp;
+			white-space: normal;
+			text-align: right;
+			font-weight: 600;
+		}
+
+		.viewsnap-note {
+			margin-top: 3.333dp;
+			white-space: normal;
+			line-height: 1.25;
+			color: #FFA850;
+		}
+	</style>
+</head>
+<body data-model="viewsnap">
+	<div id="hud-content" class="hud-panel glide">
+		<div class="line"><span class="hud-title">{{ title }}</span><span class="mono strong swap" data-class-hidden="!has_count">{{ count }}</span></div>
+		<div class="line swap" data-class-hidden="!has_move"><span class="text-3">{{ label }}</span><span class="viewsnap-value">{{ move }}</span></div>
+		<div class="line swap" data-class-hidden="!has_aim"><span class="text-3">Aim</span><span class="viewsnap-value">{{ aim }}</span></div>
+		<div class="line swap" data-class-hidden="!has_lock"><span class="text-3">Lock</span><span class="viewsnap-value">{{ lock }}</span></div>
+		<div class="viewsnap-note swap" data-class-hidden="!has_note">{{ note }}</div>
+	</div>
+</body>
+</rml>

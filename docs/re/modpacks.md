@@ -66,8 +66,9 @@ Evidence: `OpenEx` `ev_afd0722926eb`, read open `ev_ae1d0b23b301`, iterator
 
 ## Adding and removing at runtime
 
-### `file_system_add_vpk_file_slot`, `file_system_remove_vpk_file_slot`
+### `IFileSystem::AddVPKFile` and `RemoveVPKFile`
 
+- **Declared in:** `src/source_sdk/filesystem/file_system.h`.
 - **Module:** `filesystem_stdio.dll` (Windows), `filesystem_stdio.so` (Linux).
 - **Function:** slots of `VFileSystem017`'s primary vtable.
   - 110: `0x10008d40` (RVA `0x8d40`), `AddVPKFile( const char* base, int add_type )`. It
@@ -79,9 +80,8 @@ Evidence: `OpenEx` `ev_afd0722926eb`, read open `ev_ae1d0b23b301`, iterator
   - 111: `0x10005d30` (RVA `0x5d30`), `RemoveVPKFile( const char* base )`. Finds the VPK by
     name, takes it out of the list and destroys the store, whose teardown `0x1002dbf0` closes
     up to 512 archive handles.
-- **Used by:** `src/engine/asset_mounts.cpp` (`AssetMounts::mount`, `unmount`, `remove`), #230.
-- **Signature (Windows):** n/a, interface slots. `file_system_add_vpk_file_slot = 110`,
-  `file_system_remove_vpk_file_slot = 111` (`src/engine/signatures_windows.cpp`).
+- **Used by:** `src/engine/assets/asset_mounts.cpp` (`AssetMounts::mount`, `unmount`, `remove`), #230.
+- **Signature (Windows):** n/a, the interface slots above.
 - **Signature (Linux):** the same numbers, `110` and `111` (#414). They were read in the
   `CFileSystem_Stdio` vtable (`0x99290 + 4 * slot`), not assumed: this vtable has no destructor
   slots before them, and the overloads keep Windows' order here.
@@ -107,24 +107,30 @@ closed archive. Materials and textures are read whole when they load, so a VPK h
 those can come out at any time. A sound the game streams keeps its handle open for as long as
 it plays, so a VPK that may hold sounds must not come out while a map is loaded.
 
-### `AddSearchPath` and `RemoveSearchPath` (not used)
+### `AddSearchPath` and `RemoveSearchPath` (not for modpacks)
 
 Slot 10 `AddSearchPath` (`0x1000b330`) and slot 11 `RemoveSearchPath` (`0x10009610`) are what
 the engine itself uses. Both call slot 44 first (below). `AddSearchPath` adds through
 `0x1000b0a0` (at the head for type 0, else the tail; the same path and ID is never listed
 twice). When the path holds `portal2` and the ID is `GAME`, `MOD` or `PLATFORM`, it also mounts
-`xlsppatch`, `update` and every `<base>_dlcN` folder (skipping one with `dlc_disabled.txt`)
-with their `pakNN_dir.vpk`, and then the path's own `pakNN_dir.vpk` through `AddVPKFile` at the
+`xlsppatch`, `update` and every `portal2_dlcN` folder (skipping one with `dlc_disabled.txt`)
+with their `pakNN_dir.vpk`, all looked for in the folder above the path, and then the path's own `pakNN_dir.vpk` through `AddVPKFile` at the
 tail. `RemoveSearchPath` takes none of those VPKs out again.
 
 So a modpack mounted as a search path would either lose to `pak01` (loose files) or drag DLC
 mounting along with it, and its VPKs would stay behind when it is removed. The client doesn't
-call either; the game's own DLC mounting is never touched, as decided for #16 (lean mounts
-dropped). Evidence: `AddSearchPath` `ev_7f63995d8f9a`, internal add `ev_20e43ce3f0b8`,
+call either for one; the game's own DLC mounting is never touched, as decided for #16 (lean mounts
+dropped).
+
+It does call both for `<user data>/workshop`, the client's own workshop maps
+(`SearchPaths::use_workshop`): at the tail of `GAME`, so the game's own copy of a map wins. There is no VPK in
+it and no `portal2_dlcN` beside it, so nothing else mounts, also when the user data's path holds `portal2`. A savestate
+brings the list of search paths back as it was, so the folder is put in again after each one. Evidence: `AddSearchPath` `ev_7f63995d8f9a`, internal add `ev_20e43ce3f0b8`,
 `RemoveSearchPath` `ev_9cc99ef87552`.
 
-### `file_system_async_finish_all_slot`
+### `IFileSystem::AsyncFinishAll`
 
+- **Declared in:** `src/source_sdk/filesystem/file_system.h`.
 - **Module:** `filesystem_stdio.dll`.
 - **Function:** slot 44, `0x10011020` (RVA `0x11020`): waits until the file system's queue of
   asynchronous reads at or above a priority has finished. `AddSearchPath` and
@@ -133,7 +139,7 @@ dropped). Evidence: `AddSearchPath` `ev_7f63995d8f9a`, internal add `ev_20e43ce3
   the critical section at `this+0x28`, edits don't take it).
 - **Used by:** `AssetMounts::finish_reads` and `settle`, before every mount change, the way the
   file system does it itself.
-- **Signature (Windows):** `file_system_async_finish_all_slot = 44`. **Linux:** `44` (#414):
+- **Signature (Windows):** n/a, slot 44. **Linux:** the same (#414):
   `0x46680` takes the job queue at `this+204` and runs its finish-all (its slot 17) with the
   priority mapped as on Windows. `RemoveSearchPath` (slot 11, `0x387f0`) calls `+176`, slot 44,
   with `0x80000000` first, as the Windows one does.
@@ -150,8 +156,9 @@ takes in its own `AddSearchPath`; the client never changes mounts while a load r
 
 ## Reloading what changed
 
-### `material_system_reload_files_slot`
+### `IMaterialSystem::ReloadFilesInList`
 
+- **Declared in:** `src/source_sdk/materialsystem/material_system.h`.
 - **Module:** `materialsystem.dll` (Windows), `materialsystem.so` (Linux).
 - **Function:** slot 131 of `VMaterialSystem080` (object `0x1010b9d8`, vtable `0x1009c804`):
   `ReloadFilesInList( IFileList* )` at `0x100120c0` (RVA `0x120c0`). For every material it
@@ -164,9 +171,9 @@ takes in its own `AddSearchPath`; the client never changes mounts while a load r
   `IsFileInList` and, when listed, downloads it again (slot 13). Slot 1 of the list
   (`Release`) isn't called.
 - **Used by:** `AssetMounts::reload_files` with `sdk::FileList`
-  (`src/engine/interfaces/filesystem.h`), whose `IsFileInList` asks the modpacks' sorted list of
+  (`src/source_sdk/filesystem/file_system.h`), whose `IsFileInList` asks the modpacks' sorted list of
   changed paths.
-- **Signature (Windows):** `material_system_reload_files_slot = 131`. **Linux:** `131` (#414):
+- **Signature (Windows):** n/a, interface slot 131. **Linux:** the same (#414):
   `0x473e0` walks the material dictionary at `this+460` and calls each material's `+384` (slot
   96) with the list, then `+388` (slot 97), then the texture manager's `+148` (slot 37) with the
   list: Windows' structure exactly. The list's own vtable keeps `IsFileInList` at slot 0 and the
@@ -191,7 +198,7 @@ whose name holds it (a `*`-separated list). The client calls it with a filter no
 holds (`"|p2sr|"`) to get the single-threaded frame without a reload, then changes the mounts,
 then calls `ReloadFilesInList`. Evidence: `ReloadMaterials` `ev_8d362f44f4cf`,
 `ForceSingleThreaded` `ev_2152b8c576bc`. `ReloadMaterials( nullptr )` and `ReloadTextures( )`
-(`IMaterialSystem`'s own slots, already in `interfaces/materials.h`) are the full reload the
+(`IMaterialSystem`'s own slots) are the full reload the
 client falls back to when more than 4096 files changed.
 
 There is no engine command that reloads one texture; `mat_reloadtextures` reloads all of them.
@@ -265,11 +272,10 @@ single-threaded frame, before anything draws (`AssetMounts::reload_files`, `relo
 One call per material, once per change; nothing per frame. The materials draw a little slower once
 while their buffers are built again.
 
-- **Used by:** `src/engine/asset_mounts.cpp` (`AssetMounts::mark_materials`, `ReloadGate`).
-- **Signature (Windows):** n/a, interface slots: `material_system_first_material_slot = 84`,
-  `material_system_next_material_slot = 85`, `material_system_invalid_material_slot = 86`,
-  `material_system_get_material_slot = 87`, `material_report_var_changed_slot = 87`
-  (`src/engine/signatures_windows.cpp`).
+- **Declared in:** `src/source_sdk/materialsystem/material_system.h` (`IMaterialSystem`, `IMaterial`).
+- **Used by:** `src/engine/assets/asset_mounts.cpp` (`AssetMounts::mark_materials`, `ReloadGate`).
+- **Signature (Windows):** n/a, the interface slots above. Neither class has a virtual destructor before
+  them, so GCC numbers them the same.
 - **Signature (Linux):** the same five slots (#527), read in `materialsystem.so` (`b3926e46…`)
   with IDA 9 (headless):
   - `CMaterialSystem`'s primary vtable (typeinfo name `15CMaterialSystem`, offset to top 0, slot 0
@@ -312,7 +318,7 @@ while their buffers are built again.
 |---|---|---|
 | Materials (`.vmt`) and textures (`.vtf`) | yes | `ReloadFilesInList`, above: only the changed ones, then every material marked changed after a texture ([A texture's handles](#a-textures-handles-519)) |
 | Models (`.mdl`, `.vvd`, `.vtx`, `.ani`) | yes | the engine's reload of every loaded model, [Models](#models-415) |
-| Collision (`.phy`) | refused | a modpack that holds one is never mounted (decisions log, 2026-12-02), so none reaches the game; [Collision is refused](#collision-is-refused-517) |
+| Collision (`.phy`) | with the models | a model's collision file: it changes as the level loads again, as models do. it isn't an allowed texture, so Run mode leaves out a modpack that holds one unless it is approved; [Collision in Run mode](#allowed-textures-in-run-mode-1338) |
 | Sounds (`.wav`, `.mp3`) | the first play only | a sound the game hasn't played yet reads the winner's file when it first plays; one it has played keeps its header and data until a restart, [Sounds](#sounds-416). A change that takes out a VPK a sound may stream from waits until no map is loaded |
 
 So materials, textures (#230) and models (#415) reload live; sounds (#416) are mounted live
@@ -333,7 +339,7 @@ callback runs (`0x100ef1e0`, which calls it after `UpdateStudioRenderConfig` whe
 changed). There is no reload of one model: the engine flushes them all and reads every loaded one
 again, so the client runs it once per change that touched a model's file, and only then.
 
-### `model_reload_command`
+### `r_flushlod`
 
 - **Module:** `engine.dll` (Windows), `engine.so` (Linux).
 - **Function:** the callback of the console command `r_flushlod`, `0x100ef240` (RVA `0xef240`):
@@ -361,17 +367,16 @@ again, so the client runs it once per change that touched a model's file, and on
   `0x10` the virtual model, `0x20` the autoplay list, `0x40` the vertices. Slot 27 is
   `GetModelName` ("models/error.mdl" for an invalid handle), slot 13 prints
   "CMDLCache::GetStudioHdr(0x%X) : invalid" for a missing one.
-- **Used by:** `src/engine/model_reload.cpp` (`ModelReload`, owned by `AssetMounts`):
+- **Used by:** `src/engine/assets/model_reload.cpp` (`ModelReload`, owned by `AssetMounts`):
   `AssetMounts::reload_models` after `settle( )` and the mount change, in the same frame
   (`Modpacks::apply`).
-- **Signature (Windows):** n/a, a console command by name: `model_reload_command =
-  "r_flushlod"` (`src/engine/signatures_windows.cpp`). `ModelReload::install` finds it with
-  `ICvar::FindCommand` and takes its callback only when the command's callback flags have neither
+- **Signature (Windows):** n/a, a console command by name. `ModelReload::install` finds it with
+  `ICvar::FindCommandBase` and takes its callback only when the command's callback flags have neither
   the `CCommand` bit (`0x02`) nor the callback interface bit (`0x04`), as the argument-less
   constructor `0x102781a0` leaves them (`and byte [esi+0x20], 0xf9`), and the callback is in
   executable memory. It calls it directly, so the reload runs in the frame the mounts changed,
   not at the next command buffer run.
-- **Signature (Linux):** the same, `model_reload_command = "r_flushlod"` (#414). `engine.so`
+- **Signature (Linux):** the same (#414). `engine.so`
   registers it at `0x260178` with the callback `0x4a7130`, flags 0 and no completion, through
   the constructor `0x5b54a0`. That constructor stores the callback at `+0x18` and clears bits
   `0x02` and `0x04` of the flag byte at `+0x20`, the argument-less form `ModelReload::install`
@@ -416,14 +421,15 @@ changed, in a map or in the menu. Evidence: trace `ev_4d071475976c`, pseudocode 
   down, when no entity draws any more, and the level loads again with the new models:
   [Models change as the level shuts down](#models-change-as-the-level-shuts-down-606).
 - **Ragdolls and physics.** Collision is never flushed by the reload (flag `0x4` is left out),
-  and no modpack can change it: a `.phy` refuses the pack ([Collision is refused](#collision-is-refused-517)).
+  so a modpack's `.phy` applies only when the level loads again, with its model; Run mode leaves
+  such a pack out unless it is approved, as any that holds more than allowed textures ([Collision in Run mode](#allowed-textures-in-run-mode-1338)).
   A ragdoll's bone mapping comes from the model it was made from, the same skeleton rule.
 - **The model cache's asynchronous loads.** The model cache reads parts of a model when it needs
   them (`mod_load_mesh_async`, `mod_load_anims_async`, `mod_load_vcollide_async`; animation
   blocks by offset into the `.ani` file, "MDLCache: Begin load Anim Block %s (block %i, bytes
   %d)"). Two consequences:
   - the read queue must be empty when the mounts change: `settle( )` waits for every queued read
-    (`file_system_async_finish_all_slot`) after making the material system single-threaded for
+    (`IFileSystem::AsyncFinishAll`) after making the material system single-threaded for
     the frame;
   - a model's files must never change under the cache without the reload right after, or it
     pairs an old header with new vertices or animation blocks from the new `.ani`. So the client
@@ -468,7 +474,8 @@ How the engine keeps a sound, from the copy above (REA, Ghidra; addresses at ima
   `maps/soundcache` at `+0x48`). Slot 4, `GetInfo( type, stream, sfx )` (`0x10044320`), formats
   `"sound/%s"` and looks it up (`0x10043d30`): the entry's file size is checked against the
   stored one only the first time (a stamp of `-2` means not checked yet), so a file that changes
-  after its first use keeps its old header. A source asks for it when it is made (type 1 from
+  after its first use keeps its old header. The game's own cache doesn't even check once
+  ([below](#the-cache-the-game-ships-never-looks-at-the-files-1654)). A source asks for it when it is made (type 1 from
   the wave source, `0x1003f6b0`; 2 from the MP3 source, `0x10035e70`). Slot 6,
   `RebuildCacheEntry( type, stream, sfx )` (`0x10044400`), resets that entry's stamp and reads
   the header again (`0x10043df0`, then `CAudioSourceCachedInfo` slot 2 `0x100414c0`, which makes
@@ -500,72 +507,66 @@ changes that, and the map load's purge drops only the sounds the new map doesn't
 in game: a modpack's beep played at 2205 samples, written over with 8820 and applied in the
 menu, still lists at its old length in `soundlist` without the client's drop.
 
-The client does what the purge does, per changed sound (`src/engine/sound_reload.cpp`,
+The client does what the purge does, per changed sound (`src/engine/assets/sound_reload.cpp`,
 `SoundReload`):
 1. it walks the sound table;
 2. under the mixer's mutex, it skips any sound an active channel plays, and for each other one
    that has a source it calls the source's `CacheUnload` (slot 17), deletes it (slot 0 with 1)
    and nulls the pointer;
 3. it flushes the async wave data cache, as the purge's last step does (below);
-4. for each sound it dropped, it calls `audiosourcecache`'s `RebuildCacheEntry` (slot 6, type 1
+4. for each changed sound in the table no channel plays, loaded or not, it calls `audiosourcecache`'s `RebuildCacheEntry` (slot 6, type 1
    for `.wav`, 2 for `.mp3`), so the header is read again from the file the file system finds
    now.
 
-Everything is unique in `engine.dll`:
+The functions and the globals they name are declared in `src/source_sdk/engine/sound.h`. Everything is
+unique in `engine.dll`:
 
-- `S_StopAllSounds`: `55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B 0D ? ? ? ? 85 C9
-  0F 84 ? ? ? ? 8B 01 8B 50 04 FF D2 84 C0 0F 84 ? ? ? ? 68 ? ? ? ? 6A 01 C7 05 ? ? ? ? 40 00 00
-  00 FF 15 ? ? ? ? A1 ? ? ? ? 83 C4 08 89 85 78 FE FF FF 85 C0 74 17 03 C0 50 8D 8D 7C FE FF FF
-  68 ? ? ? ? 51 E8 ? ? ? ? 83 C4 0C 80 4D FC 1F 57 33 FF 39 BD 78 FE FF FF 7E 63 53 56 0F BF B4
-  7D 7C FE FF FF 69 F6 4C 01 00 00 81 C6 ? ? ? ? 8B 4E 08`: the mutex at `+0x0a`, the active
+- `S_StopAllSounds`: `55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B`: the mutex at `+0x0a`, the active
   count at `+0x49`, the active list at `+0x64`, the channel array at `+0x92`.
-- The purge (`0x10017c40`): `55 8B EC 81 EC 08 01 00 00 8B 0D ? ? ? ? 8B 01 8B 50 50 57 FF D2
-  C1 E8 03 24 01 B9 ? ? ? ? 88 45 FF E8`: the sound table at `+0x1d`.
-- The purge's tail (`sound_wave_cache_flush`, at `0x10017d6a`, one match):
-  `5E 8B 0D ? ? ? ? 8B 01 8B 50 48 6A 01 FF D2 5F 8B E5 5D C3`. It is `mov ecx, [0x1043185c]`,
+- The purge (`0x10017c40`): `E8 03 24 01 B9 ? ? ? ?`: the sound table at `+0x05`.
+- The purge's tail (at `0x10017d6d`, one match):
+  `? ? ? ? 8B 01 8B 50 48 6A 01`. It is `mov ecx, [0x1043185c]`,
   the pointer to the `CAsyncWavDataCache` (object `0x104e0198`, constructor `0x1003beb0`), then
-  its slot 18 with 1. The pointer's address is at `+0x03`. Slot 18 (`0x1003ca20`) runs, once the
+  its slot 18 with 1. The pointer's address is at `+0x00`. Slot 18 (`0x1003ca20`) runs, once the
   cache is up (`+0x88`), the same flush of every unlocked entry as `snd_async_flush`'s callback
   (`0x1003cbd0`: `0x1003c790`, then `0x1003b840( 0 )`).
-- The sound system's start: `68 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00 83 C4
-  0C C1 EA 02 52 FF D0 C3`: the `audiosourcecache` pointer at `+0x0c`.
+- The sound system's start: `0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00 83`: the
+  `audiosourcecache` pointer at `+0x01`.
 
 **Linux (#471)**, `engine.so` (`3bdd4bf7…`, the copy in the Binaries table). It has no names for
 these functions, so each one was found by the same strings as on Windows, with IDA (idalib):
 
 - `S_StopAllSounds` (`0x2d75c0`, the one user of `"Stopping All Sounds...\n"`):
-  `55 89 E5 57 56 53 81 EC B8 02 00 00 8B 45 08 68 ? ? ? ? 89 85 50 FD FF FF E8 ? ? ? ? A1 ? ? ? ?
-  83 C4 10 85 C0 74 0D 8B 10 8B 52 08 81 FA ? ? ? ? 75 18 83 EC 0C 68 ? ? ? ? E8 ? ? ? ? 83 C4 10
-  8D 65 F4 5B 5E 5F 5D C3 83 EC 0C 50 FF D2 83 C4 10 84 C0 74 DB C7 05 ? ? ? ? 40 00 00 00 83 EC
-  08 68 ? ? ? ? 6A 01 E8 ? ? ? ? A1 ? ? ? ? 83 C4 10` (one match). The operands:
+  `55 89 E5 57 56 53 81 EC B8 02` (one match). The operands:
   - the mixer's mutex at `+0x10` (`0x9f0a80`, the `push` before `pthread_mutex_lock`);
   - the active count at `+0x77` (`0x9f0ac0`);
   - the channel array at `+0x129` (`0x9f0be0`, the `push` before its `0xa600`-byte `memset`);
   - the active list at `+0x1c6` (`0x9f0ac4`, the `push` before its `memcpy`).
 
-  The last two lie past the signature's bytes in the same function. They are read only after
+  All four lie past the signature's bytes in the same function. They are read only after
   the signature matched once, and each global must lie in `engine.so`. A channel is `0x14c`
   bytes (`83` dwords), 128 of them, its `CSfxTable*` at `+8`, as on Windows.
 - **The mutex.** `libtier0.so` (`071273d8…`) exports no `CThreadMutex::Lock` or `Unlock`. The
   engine locks the mixer's `CThreadMutex` inline, `pthread_mutex_lock( &mutex )` on the
-  `pthread_mutex_t` at its start. So on Linux `sound_mutex_module` is `libc.so.6` with
-  `pthread_mutex_lock` and `pthread_mutex_unlock`, which take that same pointer.
+  `pthread_mutex_t` at its start. So on Linux the client calls `libc.so.6`'s
+  `pthread_mutex_lock` and `pthread_mutex_unlock` (`CThreadMutex` in
+  `src/source_sdk/tier0/threads.h`), which take that same pointer.
 - The purge (`0x2de790`, the user of `"CResourcePreloadSound: Purging: %s\n"`):
-  `55 57 56 53 81 EC 28 01 00 00 A1 ? ? ? ? 8B 10 50 FF 52 50 C7 04 24 ? ? ? ? 83 E0 08 89 C7 E8`
-  (one match): the sound table at `+0x18` (`0x9fbde0`; its nodes pointer `0x9fbde4`, the same
+  `FF 52 50 C7 04 24 ? ? ? ? 83`
+  (one match): the sound table at `+0x06` (`0x9fbde0`; its nodes pointer `0x9fbde4`, the same
   `CUtlMap` layout). Per sound it calls the source's `+72` (slot 18, `CacheUnload`), then `+4`
   (slot 1, GCC's deleting destructor, with `this` only), and nulls `+8`.
-- Its tail: `A1 ? ? ? ? 83 EC 08 8B 10 6A 01 50 FF 52 48 81 C4 2C 01 00 00 5B 5E 5F 5D C3` (one
-  match, `0x2de860`). The pointer to the wave data cache is at `+0x01` (`0x9d13a4`), and the cache's
+- Its tail: `? ? ? ? 83 EC 08 8B 10 6A 01 50 FF 52 48` (one
+  match, `0x2de861`). The pointer to the wave data cache is at `+0x00` (`0x9d13a4`), and the cache's
   slot 18 (`+72`) is called with 1, as on Windows.
 - The `audiosourcecache` pointer is the global `0x9d13cc`, holding the static object `0xa67400`.
   Its vtable `0x7436dc` (stored by the static initializer `0x256270`) has `GetInfo` at slot 4
   (`0x342e20`, the `CAudioSourceCache::GetInfo` VProf scope and `"Forced rebuild of bsp cache
   sound '%s'"`) and `RebuildCacheEntry` at slot 6 (`0x342fe0`, the other `"sound/%s"` user), the
   same slots as Windows. It is reached through the sound system's start, which calls the cache's
-  `Init( memory >> 2 )`: `E8 ? ? ? ? 83 C4 0C 6A 00 68 ? ? ? ? 68 ? ? ? ? E8 ? ? ? ? 8B 15 ? ? ? ?
-  58 A1 ? ? ? ? 59 8B 0A C1 E8 02 50 52 FF` (one match, `0x2d790a`; the pattern without its first
-  ten bytes matches twice, in both branches), the pointer's address at `+0x1b`.
+  `Init( memory >> 2 )`: `C4 0C 6A 00 68 ? ? ? ? 68 ? ? ? ? E8 ? ? ? ? 8B 15 ? ? ? ?`
+  (one match, `0x2d7910`; the pattern without its first
+  two bytes matches twice, in both branches), the pointer's address at `+0x15`.
 - A `CSfxTable`'s name is its slot 0, called by `S_StopAllSounds` with a buffer and 260, as on
   Windows.
 
@@ -595,8 +596,8 @@ So the client:
 - never calls the sound system while a map is loaded or loading;
 - queues the changed sounds and drops them after `Modpacks::sound_drop_frames` (30) frames in a
   row with no map, never in the frame one was left;
-- rebuilds the header only of sounds it dropped (a sound never loaded has nothing stale, and its
-  first play reads the file);
+- rebuilds the header of every changed sound in the table but those playing (#1654; before, only
+  of those it dropped);
 - flushes the wave data cache as the purge does.
 
 - **Evidence:** string searches `ev_81312a826f34`, `ev_c8d7ccc356b7`, `ev_93d53e2721ff`,
@@ -610,6 +611,77 @@ So the client:
   `research/rea/modpacks-416/sounds-416.evidence.json`.
 - **Confidence:** observed (layouts, slots, calls, the old length in game); inferred (the names,
   and that bit `0x20` marks a sound the new map doesn't use).
+
+### The cache the game ships never looks at the files (#1654)
+
+`tests/game/modpacks.ps1` failed at the beep's first play: `Failed to load sound
+'p2sr_test\beep.wav'. File is missing from disk/repository.`, for every player since modpacks
+exist. The tests passed until #784 because their profile had no `_master.cache`, so the game built
+one ("`.cache load failed, forcing rebuild`") that does look at the files. From `engine.dll`
+(SHA-256 `a9c3aa41…`, the build of 2026-12-07; REA, Ghidra):
+
+- **The master cache** is loaded from `maps/soundcache/_master.cache` (`0x10044d00`, then
+  `0x10044850`) with the version 3 (`+0x44`), the check type 1, the file's size (`+0x50`), and bit
+  `1` of the flags at `+0x54` set: never check the files. The folder is the game's highest
+  `<game>_dlcN` one, counted up from 1, and the game's own only without any: `portal2_dlc2` in a
+  stock install, the profile's own folder in a test. The save writes to the same path.
+- **The entries** are a `CUtlMap` by file name handle at `+0x4` (nodes of `0x18` bytes): the size of
+  the file the header is from, the file's size now (`-2`: not compared yet) and the header's index.
+  The load (`0x10043bd0`) sets every listed entry's second size to the first with that bit, so they
+  all count as compared. No entry is ever taken out.
+- **The lookup** (`0x10043960`): with that bit, an entry not compared yet takes its stored size for
+  the file's too, so nothing is rebuilt. A file the cache doesn't list gets an empty entry: its source
+  can't be made (`0x10040ee0`) and `S_LoadSound` (`0x10017ce0`) calls it missing. A listed one
+  keeps the listed header, whatever the modpack's file holds: `button_synth_positive_01.wav`,
+  replaced by a beep of 8820 bytes, still played as 259620 bytes in 4-bit samples. Without the
+  bit it asks the file system for the size and reads the header again when it differs.
+- **The write.** A rebuild sets bit `8` (changed), and the sound system's shutdown (`0x10043920`,
+  `0x10043360`) then saves the cache (`0x10042ca0`). So after `RebuildCacheEntry` the game wrote
+  that `_master.cache` at quit. Seen in a test profile: with the modpack on at quit the
+  file changed, and the next start without any modpack played the stock sound with the modpack's
+  length.
+
+So the client (`SoundReload::read_files`, after every change of the mounts) clears the never-check
+bit while a VPK that may hold sounds is mounted and sets it again after. The entries of the files
+that changed get the sizes `0` and `-2`, so the engine's next lookup reads the header from the file,
+in a running map too. A source copies its header when it is made (`0x1003f4e0`), so a loaded sound
+keeps its own. `SoundReload::remove`, in the game's `ClientShutdown`, clears the changed bit, so the
+engine has nothing to save. The file name handles come from the file system's
+`FindOrAddFileName` (slot 39, `0x100433a0` calls it for the entries' own keys).
+
+The master cache's offset in `audiosourcecache` is read from `GetInfo` (`0x10043f50`), which picks
+the map's cache or the master one: `F0 EB 03 8B 76 44` (one match,
+`0x10043fab`), the offset's byte at `+0x05`. The version and the check type have to be what is said
+above, else the sound reload does nothing.
+
+**Linux** (`engine.so` of 2026-12-07, SHA-256 `1825b391…`; IDA, as REA's Windows build doesn't
+decompile ELF files) keeps the same cache in the same way:
+
+- `GetInfo` (`0x342d50`, slot 4 of the vtable `0x7436dc`) and `RebuildCacheEntry` (`0x342f10`,
+  slot 6) take the map's cache at `+0x48`, else the master one at `+0x44`:
+  `73 44 85 F6 75 A4` (one match, `0x342e19`), the offset's
+  byte at `+0x01`.
+- The cache's constructor (`0x3416d0`, `0x58` bytes) sets the version 3 at `+0x44`, the check type 1
+  at `+0x50` and the flags at `+0x54`. The master cache's load (`0x343140`) passes 1 for them: never
+  check the files.
+- The lookup (`0x348270`), the rebuild (`0x348bc0`) and the entry's search (`0x347c90`) use nodes of
+  `0x18` bytes from `+0x8`, with the sizes at `+0xc` and `+0x10` and the header's index at `+0x14`,
+  the never-check bit `1` and the changed bit `8`. The key is the handle of `FindOrAddFileName`,
+  slot 39 (`+0x9c`) as on Windows.
+- **In game** (WSL, 2026-12-23, sound on with SDL's dummy driver, as the Linux test launch is
+  `-nosound`): `modpacks.ps1 -SoundFiles` found all three sounds at the modpack's lengths. In the
+  main case's sound steps, run without the rest of it, the beep was 4410 bytes, then 17640 once the
+  map was left. The game's 117 sound cache files stayed as they were.
+
+- **Evidence:** the master cache's load `ev_d1eb45f28ac3`, `ev_4bd6c7967d19` and constructor
+  `ev_f8cab4f4d574`, its folder `ev_c8da8c14c8f7`, `ev_0205929205e4` and the save `ev_08ab0d5c3a0b`,
+  the entries at the load `ev_2eee1a757727`, adding one `ev_bb1dcbbe97bf` and
+  `ev_a281a7d11126`, the lookup `ev_9809360b7a85`, `GetInfo` `ev_96ee25e372a8`, the source
+  `ev_87a3d222745d` and its copy of the header `ev_cb3a88fa16de`, `S_LoadSound` `ev_5859bd0ed3af`, the rebuild `ev_d96127ab8031`, the shutdown
+  `ev_6d08e723c16b`, `ev_faeea934e238` and the save's callers `ev_a7235d709726`. The bundle is
+  `research/rea/modpacks-1654/sounds-1654.evidence.json`, for the folder and the save
+  `sounds-1654-folder.evidence.json`.
+- **Confidence:** observed (offsets, flags, the write, the lengths in game).
 
 ### When a VPK holding sounds can come out
 
@@ -757,24 +829,73 @@ the dump, not on a reproduction.
 ## Run mode
 
 Modpacks change what the game shows, which can change what a runner sees (a see-through wall
-texture). #230 kept them to Practice mode; on 2026-12-01 the maintainer allowed them in runs (see
-the decisions log). The `modpacks` row is `pending_approval` and active in both modes. The badge
-follows what is mounted, not the row (#464): while `Modpacks::mounted( )` is true it carries its
-own reason, "Modpack loaded: not verified" ("Run · modpacks not verified" alone), and with nothing
-mounted modpacks leave it alone. `run_mode::counting_reasons` leaves that reason out, so attempts
-still count, as with the performance fixes. Whether verifiers accept them, or only
-purely cosmetic content, is still their question.
+texture). #230 kept them to Practice mode; on 2026-12-01 the maintainer allowed them in runs; on
+2026-12-11 the speedrun moderators asked for only the ones they approved in Run mode (#1013); on
+2026-12-12 the maintainer made the rest *pending approval* instead (#1110); on 2026-12-18 the
+moderators' follow-up (#1338) replaced that: any modpack loads in Practice, and Run mode loads a
+modpack only when it is approved or every file it supplies is a texture on the rules' allowed
+list ([Allowed textures in Run mode](#allowed-textures-in-run-mode-1338)). One still mounted in
+Run mode makes the run unverified; it finishes and submits (#1455).
 
-### Collision is refused (#517)
+- **Approved by content.** A modpack's manifest is every file in its folder that the client can
+  list (or the VPK that is the modpack, with its archives), each file's path as `normalize_path` spells it and its
+  BLAKE3 hash (`modpack_approval.h`, #1454). It is approved only when that manifest is exactly an entry of
+  the list compiled into the client (`approved_modpacks.cpp`, covered by the demos' checksum of
+  the client's binaries, like #979's first-party mods), whatever the folder is called. A file
+  changed, added or removed is no longer approved; the reason names the first file that differs
+  from an approved modpack of the same name. `scan` hashes the files of every modpack it mounts
+  and keeps the hashes by size and write time, so a Reload hashes only what changed. Every mount
+  carries whether Run mode allows its modpack by that scan (`mount_t::m_run_allowed`: approved,
+  or allowed textures only).
+  `p2sr_modpacks` prints each mounted pack's manifest hash, and `p2sr_modpacks_manifest <name>`
+  prints the entry to paste into the list once the moderators approved it. None is yet.
+- **Switching to Run mode** (`Modpacks::set_approved_only`) plans the mounts `run_mounts`
+  keeps: those of the modpacks Run mode allows (`mount_t::m_run_allowed`). A change that only
+  takes mounts out takes just those out (`removal_only`, `leaving`), so in a loaded map what
+  doesn't stream comes out at once (`removal_now`) and the level loads again (#503); what may
+  stream a sound (a modpack's own VPK, its sounds' VPK) comes out once no map is loaded, as any
+  such change does.
+- **In Run mode** (#1455) a modpack with a collision file (`pack_info_t::m_physics_file`, the
+  scan's first `.phy`, `physics_file`) is never mounted (`run_mounts`, `mount_t::m_run_refused`),
+  approved or not; its row says "Not loaded in Run mode: changes physics (<file>). It loads in
+  Practice mode." Every other modpack stays mounted. A switched-on pack Run mode doesn't
+  allow (`run_warned`) gets the warning "Not approved for runs. Runs using this pack may be
+  banned." under its row on the Modpacks page and in `p2sr_modpacks`, in every mode.
+- **The badge checks what is mounted** (`Modpacks::unapproved_mounted`, the first mount Run mode
+  doesn't allow), every time the mounts change: such a modpack mounted in Run mode makes the
+  run unverified (#1455, replacing #1338's not legal). The badge reads "Run · unverified
+  modpack", `p2sr_status` names it with the reason "Unverified modpack loaded: ...", and the
+  pre-run check's line "Unverified modpack loaded" says the times still count (it offers "Turn it
+  off", which switches off every switched-on pack Run mode doesn't allow).
+  `run_mode::counting_reasons` leaves the reason out, so the attempt counts and the challenge
+  mode finish submits it; the demo's badge record (`0x25`) carries the reason. Allowed modpacks leave the badge alone. `Client::run_status( )`
+  follows the feature rows only. The moderators approved the loader as implemented (#1455), so
+  the `modpacks` row is `allowed` in the table and active in both modes; the badge reads what is
+  mounted, never the row (#464). No pack is approved by that: each pack is still checked as above.
+- **Demos record what is mounted.** Every demo file lists each mounted modpack, first wins, with
+  its manifest hash (`mount_t::m_manifest_hash`, from the scan that mounted it) in the client's
+  signed demo data: the list at the file's start and again whenever it changes
+  (`Modpacks::visit_mounted`, written by `DemoStamps::modpacks_changed` from the same change
+  callback the badge follows). Message `0x29` in `docs/verification.md`.
 
-A `.phy` changes a model's physics shape, so it changes gameplay: modpacks may never change
-collision (decisions log, 2026-12-02). `scan` refuses a modpack that holds a `.phy` anywhere,
-loose (any folder, any case) or in one of its own VPKs (the directory is read for a pack that is
-off too, so the page shows the refusal before the pack is switched on). A refused pack builds
-and mounts nothing, in any mode; its row on the page and `p2sr_modpacks` carry the reason and the
-first `.phy` in path order. Turning it on changes nothing. A mounted pack that gains a `.phy`
-(the folder watch, or Reload) is left out of the next scan's mounts, so the same apply that takes
-any mount out unmounts it. Nothing of this needs the game: it is unit tested.
+### Allowed textures in Run mode (#1338)
+
+The rules list the textures a runner may change without a verified modpack
+(<https://rules.portal2.sr/textures/>): `.vtf` files at exact paths, such as the portal gun's,
+the cubes', the buttons' and the loading screens'. The list is compiled into the client
+(`allowed_textures.cpp`, from that page at rules commit `3cb88169`, 73 paths, lowercase and
+sorted; `allowed_texture` looks a path up). A modpack loads in Run mode without approval only
+while every file it supplies is one of them: `scan` reads its loose files in the game's layout
+(any folder, any case, mounted or not) and every file in its own VPKs together (a VPK's
+directory is read for a pack that is off too, so the page knows before the pack is switched on).
+A VPK that can't be read can't be vouched for and counts as another file; files at the pack's
+top other than its VPKs (a readme) aren't game content and don't count. `pack_info_t::m_unlisted`
+is the first other file in path order, empty when there is none (`run_allowed`). A `.phy`
+(collision, #517, #1110) is one such file, so a pack that changes collision still needs
+approval. In Run mode such a pack still mounts, and its row on the page and `p2sr_modpacks` say why
+(the warning above; `p2sr_modpacks` also names the first file and why it isn't approved). A mounted pack that gains another file (the folder
+watch, or Reload) is marked at the next scan. The rules' 50 MB cap on custom content isn't checked.
+Nothing of this needs the game: it is unit tested.
 
 ## The VPK format
 
@@ -794,7 +915,7 @@ What the game opens (#606; `filesystem_stdio.dll`, REA, Ghidra):
   12-byte header; a version above 1 calls the engine's `Error( "Unknown version %d for vpk %s" )`,
   which ends the game. So the game mounts version 1 only: the client never mounts a modpack's
   VPK of another version, and the page names it ("<file> is a version 2 VPK: the game reads
-  version 1 only"); its directory is still read, so a `.phy` in it still refuses the pack.
+  version 1 only"); its directory is still read, so what it holds still counts for Run mode.
 - **The archive names** (`0x1002bc00`, pseudocode `ev_f685930a2142`, found from its caller at
   `0x1002bc54`, `ev_19489c22f06c`, and the `".vpk"` strings, `ev_20598c964c0e`): for the
   archive index `0x7fff` (the data after the tree, in the directory file itself) it formats

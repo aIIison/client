@@ -1,0 +1,135 @@
+#pragma once
+
+#include "cm_maps.h"
+#include "events.h"
+#include "store.h"
+#include "run/timer.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <utility>
+
+// the numbers behind the attempt displays: the history graph of a chamber's last finished attempts, and this session's
+// attempts per chamber and altogether. No UI. Every algorithm is a free function, so the tests check it directly.
+// Everything runs on the game thread and nothing runs per frame.
+namespace p2sr::attempts {
+	// -- the history graph --
+
+	// the CM browser shows the last 16 finished attempts.
+	inline constexpr std::size_t max_graph_bars{ 16 };
+
+	// one bar: a finished run-mode attempt.
+	struct graph_bar_t {
+		std::int32_t m_ticks;
+		float        m_height;  // 0 at the PB, 1 at the slowest bar shown
+		bool         m_pb;      // this bar is the PB: the oldest shown with the PB's time
+	};
+
+	struct history_graph_t {
+		std::array< graph_bar_t, max_graph_bars > m_bars{ };  // oldest first
+		std::size_t                               m_count{ };
+	};
+
+	// the median of up to max_store_history times, rounded to the nearest
+	// tick (an even count averages the middle two, halves round up). no_time
+	// without times or with more than max_store_history.
+	std::int32_t median_ticks( const std::int32_t* ticks, std::size_t count ) noexcept;
+
+	// the graph of finished times, oldest first; the newest max_graph_bars are shown. heights run from the PB (or the
+	// fastest bar shown, when there is no PB or it is slower) to the slowest bar shown; when they are all the same
+	// every height is 0. false, with an empty graph, without times.
+	bool build_graph( const std::int32_t* ticks, std::size_t count, std::int32_t pb_ticks,
+	                  history_graph_t& graph ) noexcept;
+
+	// a chamber's graph from the store's cache: its history and its PB. call
+	// it when the store's revision changes, never per frame.
+	bool chamber_graph( const Store& store, const char* map, const char* category, history_graph_t& graph );
+
+	// -- session stats --
+
+	// where a reset attempt ended: the index of the split it was heading for,
+	// so 0 is the first segment and max_store_splits is after the last split.
+	inline constexpr std::size_t reset_segment_count{ max_store_splits + 1 };
+
+	// finished times kept per chamber for the session median; the best covers
+	// every finished attempt.
+	inline constexpr std::size_t max_session_times{ max_store_history };
+
+	// what is counted for the whole session and for each chamber.
+	struct attempt_counts_t {
+		std::uint32_t                                    m_attempts{ };  // every attempt, finished or reset
+		std::uint32_t                                    m_finished{ };
+		std::array< std::uint32_t, reset_segment_count > m_resets{ };  // reset attempts by the segment they ended in
+	};
+
+	// one chamber this session, with its finished times. times of different
+	// chambers don't compare, so the whole session has counts only.
+	struct chamber_session_t {
+		attempt_counts_t                              m_counts{ };
+		std::int32_t                                  m_best_ticks{ no_time };
+		std::uint32_t                                 m_timed{ };   // finished times counted
+		std::array< std::int32_t, max_session_times > m_recent{ };  // the newest finished times, a ring
+	};
+
+	// one ended attempt. segment is the number of splits it reached; past
+	// the last segment it counts in the last.
+	void count_attempt( attempt_counts_t& counts, attempt_result_t result, std::size_t segment ) noexcept;
+
+	// the same for a chamber, with the final time of a finished attempt.
+	void count_attempt( chamber_session_t& chamber, attempt_result_t result, std::int32_t ticks,
+	                    std::size_t segment ) noexcept;
+
+	// the median of the newest max_session_times finished times; no_time without one.
+	std::int32_t median_ticks( const chamber_session_t& chamber ) noexcept;
+
+	// what SessionStats watches; install takes it.
+	struct session_sources_t {
+		Events*             m_events;
+		const timer::Timer* m_timer;
+	};
+
+	// this session's attempts, run and practice apart, counted as the timer ends them (timer_finish,
+	// timer_reset). the raw game events behind that would count some twice: a coop guest sees its own and
+	// the host's, and they go on after the attempt ended.
+	class SessionStats {
+	public:
+		SessionStats( ) = default;
+		~SessionStats( );
+		SessionStats( const SessionStats& )            = delete;
+		SessionStats& operator=( const SessionStats& ) = delete;
+
+		// listens to the events; false without events or a timer, or when a listener couldn't be added.
+		bool install( const session_sources_t& sources );
+		void remove( );
+
+		// null before the chamber's first attempt this session, and for a map outside the challenge mode list,
+		// whose attempts count for the whole session only.
+		const chamber_session_t* chamber( const char* map, bool practice ) const noexcept;
+
+		const attempt_counts_t& session( bool practice ) const noexcept {
+			return m_session[ practice ? 1 : 0 ];
+		}
+
+		// bumped with every counted attempt, so a screen refreshes only then.
+		std::uint32_t revision( ) const noexcept {
+			return m_revision;
+		}
+
+	private:
+		void on_finish( const timer_finish_event_t& event );
+		void on_reset( const timer_reset_event_t& event );
+
+		// the timer's attempt just ended; its map, splits and mode are still the attempt's.
+		void end( attempt_result_t result, std::int32_t ticks );
+
+		// the chambers attempted this session, run and practice apart.
+		using chamber_key_t = std::pair< const cm_map_t*, bool >;
+		std::map< chamber_key_t, chamber_session_t > m_chambers;
+
+		session_sources_t                 m_sources{ };
+		std::array< attempt_counts_t, 2 > m_session{ };
+		std::uint32_t                     m_revision{ };
+	};
+}

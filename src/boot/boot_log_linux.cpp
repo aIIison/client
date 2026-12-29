@@ -20,6 +20,7 @@ namespace p2sr::boot {
 		const std::string logs = folder + "/logs";
 		for( std::size_t slash = 1; slash != std::string::npos; slash = logs.find( '/', slash + 1 ) )
 			mkdir( logs.substr( 0, slash ).c_str( ), 0755 );
+
 		mkdir( logs.c_str( ), 0755 );
 
 		// keep the previous run for bug reports.
@@ -48,8 +49,8 @@ namespace p2sr::boot {
 		os::append_file( g_log_path, line, length );
 	}
 
-	// the Linux boot step replaces itself with the game (exec), so there is
-	// no process left to watch; the core logs where it loaded instead.
+	// the boot step replaces itself with the game (exec), so there is no process left to
+	// watch; the core logs where it loaded instead.
 	void log_module_loads( ) {
 	}
 }

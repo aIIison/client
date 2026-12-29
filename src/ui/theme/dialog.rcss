@@ -1,0 +1,13 @@
+/* A dialog over the menus: a card in a popup's colour, which reads over any
+   picture, on an overlay over the whole window, even an ultrawide one. */
+#screen-content {
+	align-items: center;
+	justify-content: center;
+	background-color: #070A0CB8;
+	max-width: none;
+}
+
+.dialog {
+	background-color: #171C20;
+	max-width: 94%;
+}

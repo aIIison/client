@@ -3,7 +3,7 @@
 Issue #933: Valve removed the `plugin_load` command, so other server plugins (SourceAutoRecord
 and the like) load only from `addons/*.vdf` files, which the engine reads while it starts. The
 client keeps every such plugin from loading, at runtime and in memory, without touching the
-game folder (`src/fixes/plugin_block.cpp`). Format: [README](README.md).
+game folder (`src/fixes/stability/plugin_block.cpp`). Format: [README](README.md).
 
 ## Binaries
 
@@ -36,7 +36,8 @@ Seen in REA on Windows (the names are ours; the strings and the call graph place
   bool). It allocates a `0x90`-byte plugin record, calls the record's load (`0x10137350`,
   which loads the module) and on success appends the record to the handler's list; on failure
   it frees it. Its one direct caller is LoadPlugins (`ev_51db4727d0e6`), and the record's load
-  has LoadPlugin as its one direct caller (`ev_7a3cfb352fe6`). Evidence: `ev_02fec3d9f7c9`,
+  has LoadPlugin as its one direct caller (`ev_7a3cfb352fe6`). It starts with
+  `55 8B EC 53 56 57 68 90` (`ev_f18f634fe9b5`). Evidence: `ev_02fec3d9f7c9`,
   `ev_f4ca9e0d80d5`.
 - **Who calls LoadPlugins** (`ev_5f614a41a552`): `SV_InitGameDLL` (`0x10132be0`, named by its
   `COM_TimestampedLog` string), right after the server DLL's `DLLInit`, unless the command
@@ -55,16 +56,16 @@ The same loader, cdecl (`this` is the first stack argument):
   `PluginHelpersCheck001`. Its two callers are at `0x55d719` and `0x560280`, as Windows' two.
 - **CServerPlugin::LoadPlugin** at `0x568a70` (`this`, `file`; returns a bool in `al`): it
   allocates the same `0x90`-byte record (zeroing `+0x84`, `+0x8c`, `+0x80` and `+0`), loads it
-  and appends it to the handler's list. Its one direct caller is LoadPlugins (`0x568c7f`).
+  and appends it to the handler's list. Its one direct caller is LoadPlugins (`0x568c7f`). It
+  starts with `57 56 53 83 EC 1C 8B 74 24 2C 68 90 00 00 00`.
 - As on Windows, no `plugin_load` command is left: the only `plugin_` string is
   `plugin_animations`. (An `engine.so` from before build 27196539, sha256 `3bdd4bf7…`, still
   registered `plugin_load`, `plugin_unload`, `plugin_print` and the pause commands; that build
-  is gone from Steam, and the signatures below don't depend on it.)
+  is gone from Steam, and the signature below doesn't depend on it.)
 - `engine.so` has text relocations (`DT_TEXTREL`). Those inside the call site's match
-  (`0x568c57`, `0x568c6c`, `0x568c71`) fall on wildcarded immediates; none is on the `E8` call
-  or its displacement, and none is in LoadPlugin's match. The module load watch runs at the
-  loader's `RT_CONSISTENT` notification, before relocation, which leaves the rewritten call
-  alone.
+  (`0x568c6c`, `0x568c71`) fall on wildcarded immediates; none is on the `E8` call or its
+  displacement. The module load watch runs at the loader's `RT_CONSISTENT` notification,
+  before relocation, which leaves the rewritten call alone.
 
 `SV_InitGameDLL` runs while the engine starts, long before the client's first frame, so a hook
 placed then (where the fixes install) would come too late. The block goes in when `engine.dll`
@@ -72,49 +73,31 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
 
 ---
 
-### server_plugin_load_call
+### CServerPlugin::LoadPlugins' call of LoadPlugin
 
+- **Declared in:** `src/source_sdk/engine/server_plugin.h`, `CServerPlugin::load_plugin_call`.
 - **Module:** `engine.dll` (Windows); `engine.so` (Linux, #942).
 - **Function:** inside CServerPlugin::LoadPlugins: the vdf's `file` read
-  (`KeyValues::GetString( "file", "" )`) and the call to LoadPlugin it feeds, at `0x1013828f`
-  (RVA `0x13828f`); the call itself is at `0x101382b6`.
-- **Used by:** `src/fixes/plugin_block.cpp: PluginBlock::place` (#933).
-- **Signature (Windows):** `6A 00 68 ? ? ? ? 8B CE E8 ? ? ? ? 85 C0 74 1A 68 ? ? ? ? 68 ? ? ? ? 8B CE E8 ? ? ? ? 8B 4D FC 50 E8`,
-  `xref_server_plugin_load_call = 39`: the `E8 rel32` call to LoadPlugin. The pushes of the
-  `file` key and the default string are wildcarded (relocated), as is every call displacement.
-- **Signature (Linux):** `6A 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 85 C0 74 1F 83 EC 04 68 ? ? ? ? 68 ? ? ? ? 56 E8 ? ? ? ? 5A 59 50 57 E8`,
-  `xref_server_plugin_load_call = 43`: from the `push 0; push "file"; push esi` of the first
-  `GetString` (`0x568c54`) to the `E8` call to LoadPlugin at `0x568c7f`. The pushes of the
+  (`KeyValues::GetString( "file", "" )`) and the call to LoadPlugin it feeds, at `0x101382ad`
+  (RVA `0x1382ad`); the call itself is at `0x101382b6`.
+- **Used by:** `src/fixes/stability/plugin_block.cpp: PluginBlock::place` (#933).
+- **Signature (Windows):** `E8 ? ? ? ? 8B 4D FC 50 E8 ? ? ? ?`, from the call of `GetString`,
+  with the `E8 rel32` call to LoadPlugin at 9.
+- **Signature (Linux):** `68 ? ? ? ? 68 ? ? ? ? 56 E8 ? ? ? ? 5A 59 50 57 E8 ? ? ? ?`,
+  with the call at 20: from the `push ""; push "file"; push esi` of the second
+  `GetString` (`0x568c6b`) to the `E8` call to LoadPlugin at `0x568c7f`. The pushes of the
   strings are wildcarded (relocated), as is every call displacement.
-- **Matches:** 1 in `engine.dll` (`0x1013828f`); 1 in `engine.so` (`0x568c54`).
+- **Matches:** 1 in `engine.dll` (`0x101382ad`); 1 in `engine.so` (`0x568c6b`).
 - **How found:** `addons/*.vdf` (`0x10378650`) has one reference, in `0x101381d0`; its
   assembly shows the loop above and the one call into `0x10138110`.
 - **Evidence:** `ev_2708d5b1fda0`, `ev_1d8ab61d3545`, `ev_dc6b849b55c0`, `ev_0249e6e20004`
   (the bytes from `0x10138261`).
 - **Confidence:** observed.
 - **Status:** verified in game on Windows and Linux (below).
-- **Risks:** a game update that moves the code changes the bytes: the scan finds nothing, the
+- **Risks:** a game update that changes the code right before the call: the scan finds nothing, the
   block stays off and says why in `p2sr_status` (`server plugins: not blocked, the engine's
   plugin loader wasn't found; …`), and the engine loads plugins as before, which the engine
   bridge's detection still marks as unverified.
-
-### server_plugin_load
-
-- **Module:** `engine.dll` (Windows); `engine.so` (Linux, #942).
-- **Function:** CServerPlugin::LoadPlugin( file ), from its start through the zeroing of its
-  new plugin record, at `0x10138110` (RVA `0x138110`).
-- **Used by:** `PluginBlock::place`: the call site's target must match it before anything is
-  written, so a call site that moved to another callee is never patched.
-- **Signature (Windows):** `55 8B EC 53 56 57 68 90 00 00 00 8B F1 E8 ? ? ? ? 33 FF 83 C4 04 3B C7 74 1A 89 B8 84 00 00 00 89 B8 8C 00 00 00 C6 80 80 00 00 00 00 C6 00`.
-- **Signature (Linux):** `57 56 53 83 EC 1C 8B 74 24 2C 68 90 00 00 00 E8 ? ? ? ? C7 80 84 00 00 00 00 00 00 00 89 C3 C7 80 8C 00 00 00 00 00 00 00 C6 80 80 00 00 00 00 C6 00 00`
-  (cdecl: `this` from `[esp+0x2c]`, the record's allocation, its zeroing).
-- **Matches:** 1 in `engine.dll` (`0x10138110`); 1 in `engine.so` (`0x568a70`).
-- **How found:** the call above's target.
-- **Evidence:** `ev_02fec3d9f7c9`, `ev_f4ca9e0d80d5`, `ev_f18f634fe9b5` (its first 48 bytes),
-  `ev_51db4727d0e6` (its one caller).
-- **Confidence:** observed.
-- **Status:** verified in game on Windows and Linux (below).
-- **Risks:** as above.
 
 ---
 
@@ -124,8 +107,8 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
 engine loads). It registers a module load watch (`os::watch_library_loads`: ntdll's
 `LdrRegisterDllNotification` on Windows, the dynamic loader's debugger hook on Linux), shared
 with instant savestates, which now takes up to four watches. When `engine.dll` is mapped, still
-under the loader lock and before its code runs, the watch finds the call site, checks its
-callee and rewrites the `E8` call to the client's `LoadPlugin` (`CallSitePatch`). That function
+under the loader lock and before its code runs, the watch finds the call site and rewrites the `E8`
+call to the client's `LoadPlugin` (`CallSitePatch`). That function
 lists the file and returns false; LoadPlugins ignores the result and goes on to the next vdf.
 No plugin module is ever loaded, so none of its code runs and none of its commands or cvars
 exist. The engine itself, the client and its mods are untouched: mods are loaded by the
@@ -153,13 +136,12 @@ serverplugin_empty (…)` in `p2sr_status`, `Unknown command "empty_version"`, n
 plugin, and no plugin reason on the run badge. The listed file proves LoadPlugins read the vdf
 and reached the call; no run without the block was made.
 
-Linux (#942), one hidden run of `tests/game/plugin_block.cfg` in WSL (Ubuntu 24.04, Xvfb,
-Steam signed in, muted, `-ip 127.0.0.1`, no file transfers), Portal 2 build 27196539. Linux runs
-have no test profile of their own yet (#868), so the run used a hand-made profile under `/tmp`
-(a `gameinfo.txt` mounting the game's folders by absolute path) holding
-`addons/p2sr_test_plugin.vdf`. Linux ships no `serverplugin_empty`, so the vdf named a test
-plugin built for the run, whose constructor writes a marker file when the module is opened. The
-game's console showed the client's line for that file and `server plugins: blocked 1:
-p2sr_test_plugin (…)` in `p2sr_status`, the run badge had no plugin reason, and the marker was
-never written: the module was never opened. The client was built with g++ 10 for that run (WSL
-has no clang); CI builds and tests it with clang.
+Linux (#942, #2042), Ubuntu 26.04, Steam signed in, a hidden Xvfb display and software Vulkan.
+`pwsh tests/game/plugin_block.ps1` now uses the same temporary profile as other Linux tests.
+Linux ships no `serverplugin_empty`, so the test compiles a 32-bit module in its own temporary
+folder. Its constructor leaves a marker beside the source copy if the module opens, even if the
+engine then rejects it. A separate load outside the game confirmed the marker works.
+
+In the game the console named the probe as blocked, `p2sr_status` listed exactly one blocked
+plugin (`p2sr_test_plugin`), the badge had no plugin reason and no marker appeared. This matches
+the earlier WSL run with a hand-made profile.

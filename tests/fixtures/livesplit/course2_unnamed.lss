@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- made up for the tests: no real runner's file -->
+<Run version="1.7.0">
+  <GameIcon />
+  <GameName>Portal 2</GameName>
+  <CategoryName>Course 2</CategoryName>
+  <LayoutPath>
+  </LayoutPath>
+  <Metadata><Run id="" /><Platform usesEmulator="False">PC</Platform><Variables /></Metadata>
+  <Offset>00:00:00</Offset>
+  <AttemptCount>2</AttemptCount>
+  <AttemptHistory>
+    <Attempt id="1" started="03/05/2025 09:00:00" isStartedSynced="True" ended="03/05/2025 20:00:00" isEndedSynced="True"><RealTime>00:04:27.1666667</RealTime><GameTime>00:04:26.6666667</GameTime></Attempt>
+  </AttemptHistory>
+  <Segments>
+    <Segment>
+      <Name>Split 1</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:00:33.8333333</RealTime><GameTime>00:00:33.3333333</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:30.0833333</RealTime><GameTime>00:00:30.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>Split 2</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:01:07.1666667</RealTime><GameTime>00:01:06.6666667</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:30.0833333</RealTime><GameTime>00:00:30.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>Split 3</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:01:40.5000000</RealTime><GameTime>00:01:40.0000000</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:30.0833333</RealTime><GameTime>00:00:30.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>Split 4</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:02:13.8333333</RealTime><GameTime>00:02:13.3333333</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:30.0833333</RealTime><GameTime>00:00:30.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>Split 5</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:02:47.1666667</RealTime><GameTime>00:02:46.6666667</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:30.0833333</RealTime><GameTime>00:00:30.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>Split 6</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:03:20.5000000</RealTime><GameTime>00:03:20.0000000</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:30.0833333</RealTime><GameTime>00:00:30.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>Split 7</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:03:53.8333333</RealTime><GameTime>00:03:53.3333333</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:30.0833333</RealTime><GameTime>00:00:30.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+    <Segment>
+      <Name>Split 8</Name>
+      <Icon />
+      <SplitTimes>
+        <SplitTime name="Personal Best"><RealTime>00:04:27.1666667</RealTime><GameTime>00:04:26.6666667</GameTime></SplitTime>
+      </SplitTimes>
+      <BestSegmentTime><RealTime>00:00:30.0833333</RealTime><GameTime>00:00:30.0000000</GameTime></BestSegmentTime>
+      <SegmentHistory />
+    </Segment>
+  </Segments>
+  <AutoSplitterSettings />
+</Run>

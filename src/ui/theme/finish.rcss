@@ -1,0 +1,103 @@
+/* A finished attempt's panel, over the paused game: the CM finish screen
+   and the panel at a workshop map's end. An .eyebrow says where it was,
+   with a .chamber-name and a .result-status under it (.problem when the
+   attempt wasn't saved), a .clock has the final time as a .stat.large and
+   the gap to the PB as a .stat.small on its baseline, and a .finish-foot
+   has the blue .main-action and the .plain buttons beside it, each with
+   its key before the word. */
+
+body {
+	background-color: #00000000;
+}
+
+/* the game stays in view, dimmed over the whole window, even an
+   ultrawide one. */
+#screen-content {
+	max-width: none;
+	align-items: center;
+	justify-content: center;
+	background-color: #070A0C99;
+}
+
+/* the game behind it is sharp: the panel lets little of it through. */
+.card {
+	background-color: #0B0F12EB;
+}
+
+.eyebrow {
+	font-size: 20dp;
+	font-weight: 500;
+	color: #C3CACF;
+}
+
+.chamber-name {
+	font-size: 46dp;
+	font-weight: 600;
+	line-height: 1.1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.result-status {
+	margin-top: 6dp;
+	font-size: 20dp;
+	color: #C3CACF;
+	gap: 6dp;
+}
+
+.result-status img {
+	width: 14dp;
+	height: 14dp;
+	image-color: #C3CACF;
+}
+
+.result-status.problem {
+	color: #FFA850;
+}
+
+.result-status.problem img {
+	image-color: #FFA850;
+}
+
+.clock {
+	align-items: flex-end;
+	gap: 24dp;
+}
+
+.clock .stat-label,
+.clock .stat-value {
+	white-space: nowrap;
+}
+
+.clock .stat.large {
+	flex: 0 0 auto;
+}
+
+.clock .stat.large .stat-value {
+	font-size: 74dp;
+}
+
+.clock .stat.small {
+	align-items: flex-start;
+	padding-bottom: 4dp;
+}
+
+.finish-foot {
+	gap: 20dp;
+}
+
+.buttons {
+	gap: 32dp;
+}
+
+.finish-foot .main-action {
+	height: 56dp;
+	line-height: 53dp;
+	padding: 0dp 28dp;
+	font-size: 28dp;
+}
+
+.finish-foot .main-action .kbd {
+	margin: 0dp 12dp 0dp 0dp;
+}

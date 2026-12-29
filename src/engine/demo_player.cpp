@@ -1,78 +1,90 @@
 #include "demo_player.h"
 
-#include "address.h"
-#include "engine_signatures.h"
-#include "interfaces/demo.h"
-#include "interfaces/engine.h"
-#include "vmt.h"
-
-#include <vector>
+#include "engine/client_state.h"
+#include "engine/demo.h"
+#include "engine/engine_client.h"
+#include "game_modules.h"
+#include "rtti.h"
 
 namespace p2sr {
 
-	DemoPlayer*                                  DemoPlayer::m_instance{ };
-	std::atomic< DemoPlayer::read_command_fn_t > DemoPlayer::m_original{ };
-	std::atomic_bool                             DemoPlayer::m_blocked{ };
-	DemoPlayer::command_filter_fn_t              DemoPlayer::m_filter{ };
-	void*                                        DemoPlayer::m_filter_context{ };
+	DemoPlayer*                     DemoPlayer::m_instance{ };
+	std::atomic_bool                DemoPlayer::m_blocked{ };
+	DemoPlayer::command_filter_fn_t DemoPlayer::m_filter{ };
+	void*                           DemoPlayer::m_filter_context{ };
+	std::atomic< std::uint32_t >    DemoPlayer::m_ends{ };
+	DemoPlayer::skip_fn_t           DemoPlayer::m_skip_listener{ };
+	void*                           DemoPlayer::m_skip_context{ };
 
 	DemoPlayer::~DemoPlayer( ) {
 		remove( );
 	}
 
-	bool DemoPlayer::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, sdk::IVEngineClient* engine_client, const char*& problem ) {
-		problem = nullptr;
-		if( m_installed || m_instance )
-			return false;
-		if( !engine_client || !signatures.client_state_disconnect || !signatures.xref_client_state_disconnect_demo_player || !signatures.demo_player_is_skipping_slot ||
-		    !signatures.demo_console_command ) {
-			problem = "demo start: the demo player isn't known on this OS; single-player demos start as they are, not aligned to their tick pairs, and demo commands aren't blocked";
-			return false;
-		}
+	const char* DemoPlayer::hook_console_commands( ) {
+		const marked_code_t call = sdk::CDemoPlayer::read_console_command_call.find( ).mark( 1 );
+		if( !sdk::engine( ).contains( call.lead( ) ) )
+			return "demo start: the demo player's console command read wasn't found; single-player demos start as "
+			       "they are, not aligned to their tick pairs, and demo commands aren't blocked";
 
-		// the player's pointer, as the recorder's: the operand of
-		// `mov ecx, [imm32]` in CClientState::Disconnect, checked against
-		// the engine's RTTI as the recorder is.
-		const Address disconnect = modules.m_engine.find( signatures.client_state_disconnect );
-		const Address operand    = disconnect ? disconnect.add( signatures.xref_client_state_disconnect_demo_player ) : Address{ };
-		const bool    loads      = operand && ( operand.operand< std::uint16_t >( -2 ) == 0x0d8b || operand.operand< std::uint8_t >( -1 ) == 0xa1 );
-		auto*         player     = loads ? operand.to< Address >( ).to< sdk::CDemoPlayer* >( ) : nullptr;
-		void**        methods    = vmt_of( player );
-		if( !methods || !modules.m_engine.contains( Address{ methods[ -1 ] } ) ) {
-			problem = "demo start: the demo player wasn't found; single-player demos start as they are, not aligned to their tick pairs, and demo commands aren't blocked";
-			return false;
-		}
-
-		const Address site   = modules.m_engine.find( signatures.demo_console_command );
-		const Address call   = site ? site.add( signatures.xref_demo_console_command ) : Address{ };
-		const Address target = call ? call.call_target( ) : Address{ };
-		if( !site || !modules.m_engine.contains( target ) ) {
-			problem = "demo start: the demo player's console command read wasn't found; single-player demos start as they are, not aligned to their tick pairs, and demo commands aren't blocked";
-			return false;
-		}
-
-		const std::uint8_t*               bytes = call.as< const std::uint8_t* >( );
-		const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
-		m_original.store( target.as< read_command_fn_t >( ), std::memory_order_release );
+		// all the hook needs is there before it goes in.
 		m_blocked.store( false, std::memory_order_relaxed );
 		m_instance = this;
-		if( !m_read_command.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &ReadConsoleCommand ) ) ) {
-			m_instance = nullptr;
-			problem    = "demo start: the demo player's console command read couldn't be patched; single-player demos start as they are, not aligned to their tick pairs, and demo commands aren't blocked";
+
+		if( m_ReadConsoleCommand.install_at_call< &ReadConsoleCommand >( call ) )
+			return nullptr;
+
+		m_instance = nullptr;
+		return "demo start: the demo player's console command read couldn't be hooked; single-player demos start as "
+		       "they are, not aligned to their tick pairs, and demo commands aren't blocked";
+	}
+
+	bool DemoPlayer::hook_end( ) {
+		const marked_code_t call = sdk::CDemoPlayer::end_call.find( ).mark( 1 );
+		return sdk::engine( ).contains( call.lead( ) ) &&
+		       m_GetBaseLocalClient.install_at_call< &GetBaseLocalClient >( call );
+	}
+
+	bool DemoPlayer::install( sdk::IVEngineClient* engine_client, const char*& problem ) {
+		problem = nullptr;
+
+		if( m_installed || m_instance )
+			return false;
+
+		sdk::CDemoPlayer* const* const found  = &sdk::demoplayer;
+		sdk::CDemoPlayer* const        player = found ? *found : nullptr;
+		if( !engine_client || !rtti::made_by( sdk::engine( ), player ) ) {
+			problem = "demo start: the demo player wasn't found; single-player demos start as they are, not aligned to "
+			          "their tick pairs, and demo commands aren't blocked";
+
 			return false;
 		}
+
+		problem = hook_console_commands( );
+		if( problem )
+			return false;
 
 		m_engine_client = engine_client;
 		m_player        = player;
 		m_installed     = true;
+
+		// a demo's own end. the rest works without it.
+		if( !hook_end( ) )
+			problem = "demo player: a demo's own end wasn't found; a run's demo list stops after its first demo";
+
+		m_SkipToTick.install< &SkipToTick >( &player->SkipToTick, sdk::engine( ) );
+
 		return true;
 	}
 
 	void DemoPlayer::remove( ) {
-		m_read_command.remove( );
+		m_SkipToTick.remove( );
+		m_GetBaseLocalClient.remove( );
+		m_ReadConsoleCommand.remove( );
 		m_blocked.store( false, std::memory_order_relaxed );
+
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		m_engine_client = nullptr;
 		m_player        = nullptr;
 		m_installed     = false;
@@ -86,13 +98,28 @@ namespace p2sr {
 		return m_player && m_player->IsSkipping( );
 	}
 
-	const char* P2SR_THISCALL_HOOK DemoPlayer::ReadConsoleCommand( void* self P2SR_EDX ) {
+	void DemoPlayer::SkipToTick( sdk::CDemoPlayer* player, int tick, bool relative, bool pause ) {
+		m_SkipToTick.original( player, tick, relative, pause );
+
+		// not for a tick it refused.
+		if( m_instance && m_skip_listener && m_instance->skipping( ) )
+			m_skip_listener( m_skip_context );
+	}
+
+	sdk::CClientState* DemoPlayer::GetBaseLocalClient( ) {
+		m_ends.fetch_add( 1, std::memory_order_relaxed );
+		return m_GetBaseLocalClient.original( );
+	}
+
+	const char* DemoPlayer::ReadConsoleCommand( sdk::CDemoFile* file ) {
 		// the command is read either way, so the demo goes on past it.
-		const char* command = m_original.load( std::memory_order_acquire )( self );
+		const char* command = m_ReadConsoleCommand.original( file );
 		if( !m_instance || !command )
 			return command;
+
 		if( m_blocked.load( std::memory_order_relaxed ) )
 			return "";
+
 		return m_filter ? m_filter( m_filter_context, command ) : command;
 	}
 

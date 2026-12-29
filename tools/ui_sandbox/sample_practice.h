@@ -2,15 +2,13 @@
 
 #include "config.h"
 #include "events.h"
-#include "practice_screen/practice_screen.h"
+#include "practice/practice_screen.h"
 #include "ui.h"
 
 #include <string>
 
-// ui_sandbox --practice: the Practice screen, opened at a remembered map in
-// chapter 3. Start says what the game would do. --practice partner [state]
-// [orange] opens it at Doors with a recorded partner offered, its demo in
-// that state (#857).
+// ui_sandbox --practice: the Practice screen, opened at a remembered map in chapter 3. Start says what the game
+// would do.
 namespace p2sr::sandbox {
 	class SamplePractice {
 	public:
@@ -18,16 +16,23 @@ namespace p2sr::sandbox {
 		SamplePractice( const SamplePractice& )            = delete;
 		SamplePractice& operator=( const SamplePractice& ) = delete;
 
-		// badge: the --badge state the tag shows; partner: the partner's
-		// demo state, with " orange" when the player plays orange; empty for
-		// none.
-		bool start( const std::string& badge, const std::string& partner );
+		// badge: the --badge state the tag shows; partner: the partner's demo state, with " orange" when the player
+		// plays orange, empty for none; takeover: the demo state of a run taken over, empty to start from the
+		// beginning.
+		bool start( const std::string& badge, const std::string& partner, const std::string& takeover );
 
 	private:
-		static bool start_map( void* context, const char* map, bool challenge );
-		static bool start_partner( void* context, const char* map );
-		static void partner_run( void* context, const char* map, practice::partner_run_t& run );
-		static void set_player_robot( void* context, robot_t robot );
+		bool                         install_screen( bool partner );
+		practice::takeover_actions_t takeover_actions( );
+
+		// the screen's actions: each says what the game would do.
+		bool    edit_triggers( const char* map, bool challenge );
+		bool    start_map( const char* map, bool challenge );
+		bool    start_partner( const char* map );
+		void    partner_run( const char* map, practice::partner_run_t& run );
+		robot_t player_robot( ) const;
+		void    set_player_robot( robot_t robot );
+		void    takeover_run( const char* map, bool partner, practice::takeover_run_t& run );
 
 		Ui&                            m_ui;
 		Config                         m_config;
@@ -35,5 +40,6 @@ namespace p2sr::sandbox {
 		practice::PracticeScreen       m_screen;
 		recorded_partner::demo_state_t m_demo{ };
 		robot_t                        m_player{ robot_t::blue };
+		ghost::demo_state_t            m_takeover_demo{ };
 	};
 }

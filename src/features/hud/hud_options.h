@@ -8,12 +8,9 @@
 #include <cstdint>
 #include <string>
 
-// a HUD element's options (#500), set in the HUD layout editor and saved with
-// each layout: the common ones every element has (size, opacity, background)
-// and the element's own, which it declares as a small table of toggles,
-// choices and numbers. Every value is a whole number: a toggle 0 or 1, a
-// choice the index of its pick, a number itself. Pure functions on plain
-// data, so the tests cover them without a UI.
+// a HUD element's options, saved with each layout: the common ones (size, opacity, background) and the element's own
+// small table. every value is a whole number: a toggle 0 or 1, a choice the index of its pick, a number itself. pure
+// functions, so the tests cover them without a UI.
 namespace p2sr::hud {
 	enum class option_type_t : std::int32_t {
 		toggle,
@@ -34,11 +31,18 @@ namespace p2sr::hud {
 		const setting_choice_t* m_choices;  // choice only: ids saved, labels shown
 		std::size_t             m_choice_count;
 		const char*             m_unit;  // number only, after the value ("%", "u/s"); null for none
+
+		// a heading over this option that starts a group of the ones after it ("Graphs"); null for none. each option
+		// with look_group goes under the common ones instead.
+		const char* m_group;
 	};
+
+	// the heading over the common options and the element's own that say how it looks: its title, labels and layout.
+	inline constexpr const char* look_group{ "Look" };
 
 	// an element's own options at most, and the choices one may offer (the
 	// editor shows them as one segmented control).
-	inline constexpr std::size_t max_element_options{ 12 };
+	inline constexpr std::size_t max_element_options{ 16 };
 	inline constexpr std::size_t max_option_choices{ 4 };
 
 	// the common options, first in every element's values.
@@ -70,20 +74,33 @@ namespace p2sr::hud {
 		std::size_t find( const char* id ) const noexcept;
 	};
 
-	// a table an element may declare: at most max_element_options, every id
-	// a snake_case identifier taken by no other option (the common ones
-	// included), every default valid, a choice with 1 to max_option_choices
-	// choices and a number with a step that reaches its default.
+	// a group's heading, in characters at most: the editor's row holds it.
+	inline constexpr std::size_t max_group_heading{ 15 };
+
+	// a table an element may declare: at most max_element_options, every id a snake_case identifier taken by no other
+	// option (the common ones included), every default valid, a choice with 1 to max_option_choices choices, a number
+	// with a step that reaches its default and a group heading 1 to max_group_heading characters long.
 	bool valid_options( const option_t* options, std::size_t count ) noexcept;
+
+	// the editor's rows: the common options, the element's own in look_group, then the rest in the table's order.
+	// this row's option, by its index in the values; count( ) past the last row.
+	std::size_t option_in_row( const option_table_t& table, std::size_t row ) noexcept;
+
+	// the heading over a row, "" for none: "Look" over the first, then a group's (option_t::m_group), or "Content"
+	// when the first of the rest starts none.
+	const char* row_heading( const option_table_t& table, std::size_t row ) noexcept;
 
 	// whether a value is one the option takes.
 	bool valid_value( const option_t& option, std::int32_t value ) noexcept;
 
+	// the index of a choice option's pick with this id; -1 for none.
+	std::int32_t find_choice( const option_t& option, const std::string& id ) noexcept;
+
 	// every option at its default; past the table's end 0.
 	option_values_t default_values( const option_table_t& table ) noexcept;
 
-	// the value moved by steps (-1 or +1, ten at once): a number by its step within
-	// its range, a choice to the previous or next pick, a toggle switched.
+	// the value moved by steps (-1 or +1, ten at once): a number as every number control steps (number_steps.h; the
+	// size by tens) within its range and on its values, a choice to the previous or next pick, a toggle switched.
 	// stays where it is at either end.
 	std::int32_t step_value( const option_t& option, std::int32_t value, double steps ) noexcept;
 
@@ -104,19 +121,19 @@ namespace p2sr::hud {
 	// newer client's) or with a value the option doesn't take is skipped.
 	option_values_t parse_options( const option_table_t& table, const char* text );
 
-	// one layout's setting for an element: its placement, then its options
-	// that aren't at their defaults: "1 top_right -0.025 0.044 size=120".
-	// parse_setting is false, and leaves both alone, for a placement it
-	// can't read; a setting from before the options (#500) reads as every
-	// option at its default.
-	std::string format_setting( const placement_t& placement, const option_table_t& table, const option_values_t& values );
-	bool        parse_setting( const char* text, const option_table_t& table, placement_t& placement, option_values_t& values );
+	// one layout's setting for an element: its placement, then its options that aren't at their defaults: "1 top_right
+	// -0.025 0.044 size=120". parse_setting is false, and leaves both alone, for a placement it can't read; a setting
+	// from before the options reads as every option at its default.
+	std::string format_setting( const placement_t& placement, const option_table_t& table,
+	                            const option_values_t& values );
+	bool        parse_setting( const char* text, const option_table_t& table, placement_t& placement,
+	                           option_values_t& values );
 
 	// how the editor shows a value: "120%", "500 u/s", a choice's label, "On" or "Off".
 	void format_value( const option_t& option, std::int32_t value, char* buffer, std::size_t size ) noexcept;
 
 	// the common options as HudRegistry hands them to the UI for every
-	// element (Ui::set_hud_element_style, #512): the size as a scale (1 the
+	// element (Ui::set_hud_element_style): the size as a scale (1 the
 	// element's own), the opacity from 0 to 1, and whether the panel shows.
 	float scale_of( const option_values_t& values ) noexcept;
 	float opacity_of( const option_values_t& values ) noexcept;

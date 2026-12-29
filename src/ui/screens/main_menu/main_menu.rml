@@ -3,207 +3,296 @@
 	<title>Main menu</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/run_badge.rml"/>
+	<link type="text/template" href="../../theme/player_card.rml"/>
+	<link type="text/rcss" href="../../theme/player_card.rcss"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/template" href="../coop_lobby/invite_card.rml"/>
 	<link type="text/rcss" href="../coop_lobby/invite_card.rcss"/>
 	<!--
-		The main menu (task 2.1, docs/mockups/main.png), bound to the 'menu'
-		data model from features/menu. focus is the highlighted entry: 0 to 4
-		the menu entries, 5 quit, 6 the Continue card. confirm_quit: Quit was
-		pressed once and asks (#877). recent(index) opens a Recent PBs row's
-		chamber, status(index) a status item's setting. Behind it the chamber
-		pictures drift and crossfade, the Continue card's chamber first, its
-		name in the bottom right corner, labelled as the background (backdrop,
-		#228).
+		The main menu, bound to the 'menu' data model from features/menus.
+		focus highlights a destination (0 to 5), Quit (6) or Resume (7).
+		confirm_quit asks for a second press. The first start's import
+		offer shows while offer_shown, offer('sar'), offer('livesplit')
+		and offer('close') answer it. arrived counts the parts that are there
+		after the startup film, -1 without one. Text sits at the edges and the
+		picture stays open: the destinations at the left, the chamber played
+		last under them, the player (theme/player_card.rml) at the bottom
+		right. Behind it all the game's own pictures drift and crossfade, that
+		chamber's first.
 	-->
 	<style>
 		/* the client's mark (res/p2sr_mark.png), without the desktop icon's tile. */
 		.logo {
-			width: 32dp;
-			height: 32dp;
+			width: 40dp;
+			height: 40dp;
 		}
 
-		/* the mockup's faint grid is a gradient decorator, which needs shader
-		   support the D3D9 render interface doesn't have; plain ground instead. */
-		body {
-			background-color: #0E0F11;
+		/* after the startup film: the background is still a bit away and comes near, then the parts pop up one by one. */
+		@keyframes near {
+			from {
+				transform: scale(0.92);
+			}
+			to {
+				transform: scale(1);
+			}
 		}
 
-		.continue-card.focused {
-			border-color: #5B9DFF;
+		@keyframes pop {
+			from {
+				opacity: 0;
+				transform: scale(0.88);
+			}
+			45% {
+				opacity: 1;
+				transform: scale(1.015);
+			}
+			to {
+				opacity: 1;
+				transform: scale(1);
+			}
 		}
 
-		.menu-link.focused {
-			color: #ECEDEF;
+		.backdrop.far {
+			transform: scale(0.92);
 		}
 
-		/* a Recent PBs row opens its chamber. */
-		.recent-row {
+		.backdrop.nearing {
+			animation: 0.6s exponential-out near;
+		}
+
+		/* the veil still reaches the edges. */
+		@keyframes near-veil {
+			from {
+				transform: scale(1.09);
+			}
+			to {
+				transform: scale(1);
+			}
+		}
+
+		.far .backdrop-shade {
+			transform: scale(1.09);
+		}
+
+		.nearing .backdrop-shade {
+			animation: 0.6s exponential-out near-veil;
+		}
+
+		.away {
+			visibility: hidden;
+		}
+
+		.arriving {
+			animation: 0.3s quadratic-out pop;
+		}
+
+		/* it spans the screen: its card would move with it. */
+		.invite-track.arriving {
+			animation: 0.2s quadratic-out appear;
+		}
+
+		.brand {
+			gap: 13dp;
+			height: 48dp;
+			font-size: 29dp;
+			font-weight: 600;
+		}
+
+		/* a switch with the key that turns it. */
+		.keyed {
 			gap: 12dp;
-			font-size: 15dp;
-			color: #B4B9C1;
-			padding: 6dp 10dp;
-			margin: 0dp -10dp;
-			border-radius: 10dp;
-			align-items: center;
-			transition: background-color 0.12s quadratic-out;
 		}
 
-		.recent-row:hover {
-			background-color: #FFFFFF0A;
+		.main {
+			padding-top: 48dp;
 		}
 
-		.recent-number {
-			width: 20dp;
+		.destinations {
+			width: 310dp;
+			gap: 0dp;
+		}
+
+		.destinations .menu-link {
+			margin-top: 6dp;
+			padding: 8dp 0dp;
+			font-size: 24dp;
+		}
+
+		/* placed by itself: on a low screen the player stands beside the destinations, not under them. */
+		.bottom {
+			position: absolute;
+			left: 96dp;
+			right: 96dp;
+			bottom: 72dp;
+			align-items: flex-end;
+			justify-content: space-between;
+		}
+
+		.chamber-name {
+			font-size: 54dp;
+			font-weight: 600;
+			line-height: 1;
+			white-space: nowrap;
+		}
+
+		.chamber {
+			gap: 48dp;
+			align-items: flex-end;
+			margin-top: 24dp;
+			white-space: nowrap;
+		}
+
+		
+		.button.resume {
+			width: 176dp;
+			height: 64dp;
+			line-height: 60dp;
+			font-size: 30dp;
+		}
+
+		.resume img {
+			width: 18dp;
+			height: 18dp;
+			margin-right: 13dp;
+		}
+
+		.resume.focused,
+		.resume.focused:hover {
+			background-color: #F2F4F5;
+			color: #0F1316;
+		}
+
+		.resume.focused img {
+			image-color: #0F1316;
+		}
+
+		.chamber .stat {
+			flex: 0 0 auto;
+			align-items: flex-start;
+			gap: 1dp;
+		}
+
+		.chamber .stat-label {
+			color: #C3CACF;
+		}
+
+		.chamber .stat-value {
+			font-size: 32dp;
+			line-height: 1;
+		}
+
+		.chamber .stat.large .stat-value {
+			font-size: 64dp;
+			line-height: 0.88;
+		}
+
+		.profile {
+			width: 340dp;
 			flex-shrink: 0;
 		}
 
-		.recent-name {
-			gap: 2dp;
-			min-width: 0dp;
+		/* the first start's import offer: a card at the top right,
+		   over the background, clear of the player and the invite card. */
+		.import-offer {
+			position: absolute;
+			z-index: 2;
+			right: 96dp;
+			top: 136dp;
+			display: flex;
+			flex-direction: column;
+			gap: 8dp;
+			width: 440dp;
+			padding: 18dp 20dp;
 		}
 
-		.recent-time {
-			width: 72dp;
-			text-align: right;
+		.import-offer-actions {
+			display: flex;
+			flex-direction: row;
+			gap: 8dp;
+			margin-top: 8dp;
 		}
 
-		.recent-delta {
-			width: 64dp;
-			text-align: right;
-		}
+		/* with narrower windows the two halves come closer. */
+		@media (max-aspect-ratio: 3/2) {
+			.bottom {
+				left: 48dp;
+				right: 48dp;
+			}
 
-		/* a status item opens its setting. */
-		.status.link {
-			transition: color 0.12s quadratic-out;
-		}
+			.import-offer {
+				right: 48dp;
+			}
 
-		.status.link:hover {
-			color: #ECEDEF;
-		}
-
-		.ask {
-			margin-left: 12dp;
-			font-size: 13dp;
-			color: #F2C14E;
-		}
-
-		.backdrop-label {
-			color: #868C96;
-			margin-right: 8dp;
-		}
-
-		/* the theme's empty state, inside the card's own padding. */
-		.empty-note {
-			margin-top: 12dp;
-			padding: 0dp;
+			.chamber {
+				gap: 28dp;
+			}
 		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="menu" data-event-keydown="key(ev.key_identifier)">
-	<div class="backdrop slideshow">
+	<div class="backdrop slideshow" data-class-far="arrived == 0" data-class-nearing="arrived &gt; 0">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-class-drift="backdrop_motion_a == 1" data-class-drift-back="backdrop_motion_a == 2" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture second" data-class-shown="backdrop_front == 1" data-class-drift="backdrop_motion_b == 1" data-class-drift-back="backdrop_motion_b == 2" data-style-decorator="backdrop_b"/>
-		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-bottom"/></div>
-		<div class="backdrop-caption" data-class-shown="backdrop_front == 0"><span class="backdrop-label">Background</span>{{ backdrop_name_a }}</div>
-		<div class="backdrop-caption" data-class-shown="backdrop_front == 1"><span class="backdrop-label">Background</span>{{ backdrop_name_b }}</div>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-corner-left"/><div class="backdrop-corner-right"/><div class="backdrop-corner-top"/></div>
 	</div>
-	<div class="row spread" style="height: 88dp; padding: 0dp 64dp; flex-shrink: 0;">
-		<div class="row" style="gap: 14dp;">
-			<img class="logo" src="../../theme/icons/p2sr.tga"/>
-			<div class="row" style="gap: 10dp; align-items: baseline;"><span style="font-size: 18dp; font-weight: 700;">P2SR</span><span class="body-s text-4">Speedrun client</span></div>
-		</div>
-		<div class="row" style="gap: 16dp;">
-			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
-			<div class="segmented">
-				<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
-				<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
+	<div class="row spread screen-header">
+		<div class="row brand"><img class="logo" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 2" data-class-arriving="arrived &gt;= 2" src="../../theme/icons/p2sr.tga"/><span data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 3" data-class-arriving="arrived &gt;= 3">P2SR</span></div>
+		<div class="screen-actions">
+			<div class="run-badge-at" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 13" data-class-arriving="arrived &gt;= 13"><template src="p2sr-run-badge"/></div>
+			<div class="row keyed" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 14" data-class-arriving="arrived &gt;= 14">
+				<div class="segmented">
+					<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
+					<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
+				</div>
+				<span class="kbd">Tab</span>
 			</div>
+			<div class="button small swap" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 14" data-class-arriving="arrived &gt;= 14" data-class-hidden="restart_offer != 1 &amp;&amp; (restart_offer != 2 || mode != 1)" data-event-click="game_restart()"><img src="../../theme/icons/restart.tga"/>{{ restart_offer == 1 ? 'Restart for runs' : 'Restart with instant savestates' }}</div>
 		</div>
 	</div>
 
-	<div class="row grow" style="padding: 0dp 64dp; gap: 72dp;">
-		<div class="column" style="width: 540dp; flex-shrink: 0; gap: 6dp;">
-			<div class="menu-item" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
-				<div class="menu-icon"><img src="../../theme/icons/timer.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Challenge mode</div><div class="menu-subtitle">All chambers, PBs, ghosts, instant restart</div></div>
-				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-			</div>
-			<div class="menu-item" data-class-selected="focus == 1" data-event-mouseover="focus(1)" data-event-click="select(1)">
-				<div class="menu-icon"><img src="../../theme/icons/flag.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Fullgame</div><div class="menu-subtitle">Autosplits, load removal, categories</div></div>
-				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-			</div>
-			<div class="menu-item" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
-				<div class="menu-icon"><img src="../../theme/icons/target.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Practice</div><div class="menu-subtitle">Savestates, triggers, segment loops</div></div>
-				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-			</div>
-			<div class="menu-item" data-class-selected="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">
-				<div class="menu-icon"><img src="../../theme/icons/demo.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Demos</div><div class="menu-subtitle">Auto-recorded runs and playback</div></div>
-				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-			</div>
-			<div class="menu-item" data-class-selected="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">
-				<div class="menu-icon"><img src="../../theme/icons/sliders.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, mods</div></div>
-				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-			</div>
-			<div class="menu-separator"/>
-			<div class="menu-link" data-class-focused="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">Quit to desktop<span class="ask swap" data-class-hidden="!confirm_quit">Quit the game? Enter again to confirm</span></div>
+	<div class="grow main screen-body stage">
+		<div class="column destinations tilt-menu">
+			<div class="menu-item large" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 4" data-class-arriving="arrived &gt;= 4" data-event-click="select(0)"><div class="menu-title">Challenge mode</div></div>
+			<div class="menu-item large" data-class-selected="focus == 1" data-event-mouseover="focus(1)" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 5" data-class-arriving="arrived &gt;= 5" data-event-click="select(1)"><div class="menu-title">Full game</div></div>
+			<div class="menu-item large" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 6" data-class-arriving="arrived &gt;= 6" data-event-click="select(2)"><div class="menu-title">Practice</div></div>
+			<div class="menu-item large swap" data-class-hidden="!workshop" data-class-selected="focus == 3" data-event-mouseover="focus(3)" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 7" data-class-arriving="arrived &gt;= 7" data-event-click="select(3)"><div class="menu-title">Workshop</div></div>
+			<div class="menu-item large" data-class-selected="focus == 4" data-event-mouseover="focus(4)" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 8" data-class-arriving="arrived &gt;= 8" data-event-click="select(4)"><div class="menu-title">Demos</div></div>
+			<div class="menu-item large" data-class-selected="focus == 5" data-event-mouseover="focus(5)" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 9" data-class-arriving="arrived &gt;= 9" data-event-click="select(5)"><div class="menu-title">Settings</div></div>
+			<div class="menu-link" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 12" data-class-arriving="arrived &gt;= 12" data-class-focused="focus == 6" data-event-mouseover="focus(6)" data-event-click="select(6)">Quit to desktop<span class="menu-tag ask swap" data-class-hidden="!confirm_quit">Press again</span></div>
 		</div>
 
-		<div class="column grow" style="gap: 20dp;">
-			<div class="card continue-card swap" data-class-focused="focus == 6" data-class-hidden="!has_continue" data-event-mouseover="focus(6)">
-				<div class="row spread" style="align-items: flex-start;">
-					<div class="card-head"><div class="eyebrow">Continue</div><div class="card-title">{{ continue_name }}</div><div class="card-subtitle">{{ continue_detail }}</div></div>
-					<div class="button primary medium" data-event-click="select(6)">Resume<span class="kbd on-accent" data-if="focus == 6">Enter</span></div>
-				</div>
-				<div class="card-section" data-class-waiting="waiting">
-					<div class="stat"><div class="stat-label">Personal best</div><div class="stat-value late" data-class-empty="pb == '—'">{{ pb }}</div></div>
-					<div class="stat"><div class="stat-label">World record</div><div class="stat-value late" data-class-empty="world_record == '—'">{{ world_record }}</div></div>
-					<div class="stat"><div class="stat-label">Gap to WR</div><div class="stat-value late" data-class-behind="gap_behind" data-class-ahead="!gap_behind &amp;&amp; gap != '—'" data-class-empty="gap == '—'">{{ gap }}</div></div>
-					<div class="stat"><div class="stat-label">Attempts</div><div class="stat-value">{{ attempts }}</div></div>
-				</div>
-			</div>
-			<div class="card swap" data-class-hidden="has_continue">
-				<div class="card-head"><div class="eyebrow">Continue</div><div class="card-title">Nothing played yet</div><div class="card-subtitle">Pick a chamber in Challenge mode; it shows up here next time.</div></div>
-			</div>
-
-			<div class="row" style="gap: 20dp; align-items: stretch;">
-				<div class="card compact grow">
-					<div class="eyebrow">This session</div>
-					<div class="stat-line"><span>Attempts</span><span class="stat-line-value">{{ session_attempts }}</span></div>
-					<div class="stat-line"><span>New PBs</span><span class="stat-line-value" data-class-ahead="session_pbs &gt; 0">{{ session_pbs }}</span></div>
-					<div class="stat-line"><span>Play time</span><span class="stat-line-value">{{ play_time }}</span></div>
-				</div>
-				<div class="card compact grow">
-					<div class="eyebrow">Recent PBs</div>
-					<div class="row recent-row appear" data-for="row : recent" data-event-click="recent(row.index)">
-						<span class="mono body-s text-5 recent-number">{{ row.number }}</span>
-						<div class="column grow recent-name"><span>{{ row.name }}</span><span class="body-s text-5">{{ row.ago }}</span></div>
-						<span class="mono strong text body-l recent-time">{{ row.time }}</span>
-						<span class="mono ahead body-s recent-delta">{{ row.delta }}</span>
+		<div class="row bottom">
+			<div data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 10" data-class-arriving="arrived &gt;= 10">
+				<div class="column swap" data-class-hidden="!has_continue">
+					<div class="chamber-name">{{ continue_name }}</div>
+					<div class="row chamber" data-class-waiting="waiting">
+						<div class="button primary resume" data-class-focused="focus == 7" data-event-mouseover="focus(7)" data-event-click="select(7)"><img src="../../theme/icons/play.tga"/>Resume</div>
+						<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value late">{{ pb }}</div></div>
+						<div class="stat"><div class="stat-label">World record</div><div class="stat-value late">{{ world_record }}</div></div>
+						<div class="stat"><div class="stat-label">Gap</div><div class="stat-value late">{{ gap }}</div></div>
+						<div class="stat swap" data-class-hidden="rank == ''"><div class="stat-label">Rank</div><div class="stat-value"><rank-label class="late" data-attr-rank="rank"/></div></div>
 					</div>
-					<div class="empty-state empty-note swap" data-class-hidden="recent.size != 0">No PBs yet. They show up here.</div>
+				</div>
+			</div>
+			<div class="profile" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 11" data-class-arriving="arrived &gt;= 11">
+				<div class="player-card tilt-profile" data-model="player">
+					<template src="p2sr-player-card"/>
 				</div>
 			</div>
 		</div>
 	</div>
 
-	<div class="row spread footer" style="height: 64dp; padding: 0dp 64dp; flex-shrink: 0; border-top: 1dp #FFFFFF0F;">
-		<div class="row" style="gap: 24dp;">
-			<span class="status text-5">{{ version }}</span>
-			<span class="status link" data-for="item : status" data-event-click="status(item.index)"><span class="dot" data-class-off="!item.on"/>{{ item.text }}</span>
-		</div>
-		<div class="hints">
-			<span class="hint"><span class="kbd">↑↓</span>Navigate</span>
-			<span class="hint"><span class="kbd">Enter</span>Select</span>
-			<span class="hint"><span class="kbd">Tab</span>Switch mode</span>
-			<span class="hint"><span class="kbd">C</span>Pre-run check</span>
-			<span class="hint"><span class="kbd">F1</span>Settings</span>
+	<div class="import-offer tool-panel reveal" data-class-hidden="!offer_shown || (arrived &gt;= 0 &amp;&amp; arrived &lt; 14)">
+		<span class="eyebrow">Welcome</span>
+		<span class="title-s text">{{ offer_sar ? 'Coming from SAR?' : 'Coming from LiveSplit?' }}</span>
+		<span class="body-s text-2">{{ offer_text }}</span>
+		<span class="caption text-4">You see every change first, and each can be undone. You can also import later, in Settings&nbsp;&gt;&nbsp;Import.</span>
+		<div class="import-offer-actions">
+			<div class="button small primary swap" data-class-hidden="!offer_sar" data-event-click="offer('sar')">Import SAR setup</div>
+			<div class="button small swap" data-class-primary="!offer_sar" data-class-hidden="!offer_livesplit" data-event-click="offer('livesplit')">Import LiveSplit splits</div>
+			<div class="button small" data-event-click="offer('close')">Not now</div>
 		</div>
 	</div>
-	<div class="invite-track"><template src="p2sr-invite-card"/></div>
+	<div class="invite-track" data-class-away="arrived &gt;= 0 &amp;&amp; arrived &lt; 14" data-class-arriving="arrived &gt;= 14"><template src="p2sr-invite-card"/></div>
 </body>
 </rml>

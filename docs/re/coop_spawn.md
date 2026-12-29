@@ -3,7 +3,7 @@
 Issue #624 makes the coop partner's (orange's) respawn and drop take the same server ticks on
 every attempt. The design follows SourceAutoRecord's open PR p2sr/SourceAutoRecord#393. SAR was
 read as a reference only. The hooks below were found with REA, and the code
-(`src/fixes/coop_spawn.cpp`) is our own. Format: [README](README.md).
+(`src/fixes/coop/coop_spawn.cpp`, and its rules in `coop_spawn_pacing.cpp`) is our own. Format: [README](README.md).
 
 ## Binaries
 
@@ -12,6 +12,9 @@ read as a reference only. The hooks below were found with REA, and the code
 | Windows | `portal2/bin/server.dll` | `deb9fc303fdf4b0b0edcf58c4e1b17fbf20276f047728180f7ba7c8bf510f6b6` | image base `0x10000000`; copy in `research/rea/bin/coop-spawn-624/`, opened in REA (Ghidra) |
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | image base `0x10000000`; same folder |
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | image base `0x10000000`; same folder |
+| Windows | `portal2/bin/server.dll` | `012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad` | build 27196539 (#1634); copy in `research/rea/bin/1634/new/` |
+| Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | build 27196539 (#1634); same folder, opened in REA (Ghidra) |
+| Windows | `portal2/bin/client.dll` | `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` | build 27196539 (#1634); same folder |
 | Linux | `portal2/bin/linux32/server.so` | `cf5326a75931256500afc870af767c5a4bf2fc9e41ced337171e1e13cd96b6f0` | image base `0`; stripped; opened with IDA (idalib) on a copy |
 | Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e7795dc0ad12128ad7549852b5f15053e9d54a164df74a199` | image base `0`; same |
 | Linux | `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9bfa6b6befe6340da20820287c9ac06189755515555fa8143` | image base `0`; same |
@@ -23,6 +26,13 @@ from their VPROF names. Match counts come from IDA's byte search over the whole 
 REA evidence: `research/rea/coop_spawn-624-server.json`, `coop_spawn-624-engine.json` and
 `coop_spawn-624-client.json`. Match counts come from a byte scan of the copied files, with each
 hit then opened in REA (README, "Byte scans").
+
+The Windows addresses below are build 23973718's. Build 27196539 (#1634) moved the code but kept
+every slot and offset: the functions in slots 51, 108 and 453 of `CPortal_Player` (vtable
+`0x10670b3c`; `0x1004eb90`, `0x101f9c90`, `0x1035e290`), 21, 81 and 121 of `CVEngineServer`
+(`0x10379814`), 10 and 50 of `CNetChan` (`0x1038da6c`) and 4 of `CPrediction` (`0x10780654`) are the
+same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662a0`, still
+`+0x208`). Only `GetBaseLocalClient`'s signature had to change, see there.
 
 ---
 
@@ -62,19 +72,19 @@ hit then opened in REA (README, "Byte scans").
 
 ---
 
-### portal_player_constructor
+### CPortal_Player's vtable
 
+- **Declared in:** `src/source_sdk/server/portal_player.h`, `CPortal_Player::table`.
 - **Module:** `server.dll` (Windows), `server.so` (Linux).
 - **Function:** `CPortal_Player::CPortal_Player()` at `0x10367ab0`. It stores the vtable
   `0x10670b2c` (RTTI `.?AVCPortal_Player@@`, as in [input_hud.md](input_hud.md)) at `+0x1a`.
 - **Used by:** `coop_spawn.cpp` install: the vtable whose slots are hooked.
-- **Signature (Windows):** `55 8B EC 51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 ? ? ? ? C7 86`,
-  `xref_portal_player_vtable = 0x1a`.
-- **Signature (Linux):** `8B 45 08 83 EC 0C C7 00 ? ? ? ? 05 DC 13 00 00 C7 80 5C FE FF FF ? ? ? ? C7 80 84 FE FF FF ? ? ? ? C7 80 8C FE FF FF ? ? ? ? C7 40 94`,
-  `xref_portal_player_vtable = 8`. The constructor is `0x9a7e90`. GCC inlines the base
+- **Signature (Windows):** `EC 51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 ? ? ? ?`,
+  the vtable's address at `0x18`.
+- **Signature (Linux):** `45 08 83 EC 0C C7 00 ? ? ? ? 05`,
+  the vtable's address at 7. The constructor is `0x9a7e90`. GCC inlines the base
   constructors, so the vtable `0xde3b10` (`_ZTV14CPortal_Player + 8`) is stored at `0x9a7fc0`, in
-  the middle. The match starts 6 bytes before that store and runs through the next three base
-  vtable stores.
+  the middle. The match starts 5 bytes before that store and ends with the first byte after it.
 - **Matches:** 1 on each OS.
 - **How found:** xrefs to the vtable's address: the constructor and the destructor both store
   it. The constructor's prologue, its base constructor call and first field stores make the
@@ -85,8 +95,9 @@ hit then opened in REA (README, "Byte scans").
 - **Confidence:** observed. **Status:** verified (static and the game test below).
 - **Risks:** an update moves it. The fix then fails closed and coop plays as stock.
 
-### player_physics_simulate_slot, player_run_command_slot, base_entity_think_slot
+### PhysicsSimulate, PlayerRunCommand, Think
 
+- **Declared in:** `src/source_sdk/server/portal_player.h` (the first two), `src/source_sdk/server/entities.h`.
 - **Module:** `server.dll`. Slots of the `CPortal_Player` vtable.
 - **Values (Windows):** 108 `CBasePlayer::PhysicsSimulate` (`0x101f97f0`, VPROF name
   "CBasePlayer::PhysicsSimulate"); 453 `CPortal_Player::PlayerRunCommand` (`0x1035e020`,
@@ -110,32 +121,30 @@ hit then opened in REA (README, "Byte scans").
   `[vtable + 0xd0]` (slot 52), or `0x43bb80`'s body inline when the slot holds it.
 - **Confidence:** observed. **Status:** verified.
 
-### entity_next_think, player_tick_base, player_game_paused, player_command_context
+### CBasePlayer::m_nTickBase, m_bGamePaused, m_CommandContext
 
+- **Declared in:** `src/source_sdk/server/entities.h`.
 - **Module:** `server.dll`. Offsets in the player.
-- **Values (Windows):** `m_nNextThinkTick` `0xa4` (datamap FIELD_TICK, and the field
-  SetNextThink writes); `m_nTickBase` `0xed0` (send table); `m_bGamePaused` `0xed4`
+- **Values (Windows):** `m_nTickBase` `0xed0` (send table); `m_bGamePaused` `0xed4`
   (ProcessUsercmds writes it at `0x101f9d5f`, and RunCommand zeroes the frame time while it is
   set, at `0x101fae9a`); `m_CommandContext` `0xc40`, a CUtlVector (elements `+0`, count `+0xc`).
   A context is `0x24` bytes: its commands' CUtlVector `m_Size` at `+0xc` (non-zero means it has
   commands), `numcmds` `+0x14`, `dropped_packets` `+0x1c`. PhysicsSimulate counts
   `numcmds + dropped` for each context with commands, and counts dropped only below 24.
-- `m_lifeState` and `m_fFlags` are the engine's existing `player_life_state` (`0x229`) and
-  `entity_flags` (`0xcc`).
+- `m_nNextThinkTick` (the field SetNextThink writes), `m_lifeState` and `m_fFlags` are found by
+  name ([entity_fields.md](entity_fields.md)).
 - **How found:** PhysicsSimulate's context loop, and ProcessUsercmds' and RunCommand's field
   accesses.
-- **Values (Linux):** `m_nNextThinkTick` `0xac`, from its datamap entry (FIELD_TICK) and its
-  send table registration (`0x93dd5c`). It is 8 further than on Windows: GCC's member function
-  pointers are 8 bytes. `m_nTickBase` `0xee8`, from the send table registration at `0x93dd38`.
+- **Values (Linux):** `m_nTickBase` `0xee8`, from the send table registration at `0x93dd38`.
   `m_bGamePaused` `0xeec`, set by ProcessUsercmds (`0x93a080`, slot 453) at `0x93a17f` just
   before it calls PhysicsSimulate. `m_CommandContext` `0xc58`, count at `+0xc` (`0xc64`).
   A context is `0x24` bytes, with the same fields as on Windows. PhysicsSimulate's loop tests
-  `+0xc`, adds `+0x14` and `+0x1c`, and counts dropped only up to 23. The engine's Linux
-  `player_life_state` (`0x23d`) and `entity_flags` (`0xd4`) already exist.
+  `+0xc`, adds `+0x14` and `+0x1c`, and counts dropped only up to 23.
 - **Confidence:** observed. **Status:** verified.
 
-### IVEngineServer::get_player_net_info_slot, IVEngineServer::is_paused_slot, IVEngineServer::server_pause_slot
+### IVEngineServer::GetPlayerNetInfo, IsPaused, ServerPause
 
+- **Declared in:** `src/source_sdk/engine/engine_server.h`.
 - **Module:** `engine.dll`. The `CVEngineServer` vtable `0x10379904` (`VEngineServer022`).
 - **Values:** 21 `GetPlayerNetInfo(int)` `0x10140900` (for a 1-based index up to maxclients, it
   returns the client's net channel, `client + 0xe0`); 81 `IsPaused` `0x101401b0`
@@ -150,8 +159,9 @@ hit then opened in REA (README, "Byte scans").
   `sv_pausable` and calls the server's SetPaused.
 - **Confidence:** observed. **Status:** verified.
 
-### INetChannelInfo::get_avg_latency_slot, net_channel_get_msg_handler_slot, CBaseClient::m_nForceWaitForTick
+### INetChannelInfo::GetAvgLatency, GetMsgHandler, CBaseClient::m_nForceWaitForTick
 
+- **Declared in:** `src/source_sdk/engine/net_channel.h`.
 - **Module:** `engine.dll`. The `CNetChan` vtable `0x1038d95c`.
 - **Values:** 10 `GetAvgLatency(int flow)` `0x101b73d0` (`fld [this + 0x564 + flow * 0x1e2c]`);
   50 `GetMsgHandler()` `0x101b70a0`, which returns `[this + 0x4210]`, the handler whose slot 4
@@ -171,21 +181,31 @@ hit then opened in REA (README, "Byte scans").
 - **Confidence:** observed. **Status:** verified (static).
 - **Risks:** a wrong force-wait offset would only mean no hold. The hold is also capped at 10 s.
 
-### client_state_acks
+### GetBaseLocalClient, and the acknowledged commands
 
-- **Module:** `engine.dll`. `CL_PreprocessEntities` (`0x100928b0`) from its second
+- **Declared in:** `src/source_sdk/engine/client_state.h`: `sdk::GetBaseLocalClient`, `sdk::CClientState`.
+- **Module:** `engine.dll`. `CL_PreprocessEntities` (`0x100928b0`) from its third
   `GetBaseLocalClient` call (`0x100928e7`).
-- **Signature (Windows):** `E8 ? ? ? ? 8D B0 ? ? ? ? E8 ? ? ? ? 8B 36 2B B0 ? ? ? ? E8 ? ? ? ? 8B B8 ? ? ? ? E8 ? ? ? ? 2B B8 ? ? ? ? 8B 0D ? ? ? ? 8B 19 57 E8`.
+- **Signature (Windows):** `E8 ? ? ? ? 8D B0 ? ? ? ? E8 ? ? ? ? 8B 36 2B B0 ? ? ? ? E8 ? ? ? ? 8B B8 ? ? ? ?`.
   The call at `+0` reaches `GetBaseLocalClient` (`0x1009eaf0`:
   `mov eax, [0x10433fcc]; add eax, 8; ret`). The operands are `command_ack` `0x4a0c` (`+7`),
   `last_command_ack` `0x4a04` (`+20`) and `m_nServerTick` `0xc4` (`+31`).
-- **Matches:** 1.
+- **Matches:** 1 in build 23973718 (`0x100928e7`) and 1 in build 27196539 (`0x100926f2`).
+- **Build 27196539 (#1634):** the function (`0x10092690`) has one more test at its start, and the
+  compiler now loads the prediction through `edx` (`8B 15 ...; 8B 1A`) where it used `ecx`
+  (`8B 0D ...; 8B 19`). The signature had those two register bytes fixed, so it matched nothing and
+  the fix stayed off. The signature ends before them now, and install still compares the three
+  operands with `sdk::CClientState`'s offsets. The operands are unchanged: `0x4a0c`, `0x4a04` and
+  `0xc4`.
+  `GetBaseLocalClient` is `0x1009e9b0`, the same three instructions. REA evidence:
+  `research/rea/coop_spawn-1634-engine.evidence.json`, containing procedure `ev_5f976518396d…`,
+  assembly `ev_5199b100a5e1…`, `GetBaseLocalClient` `ev_7c08bbc7fbff…`.
 - **How found:** the function computes `commands_acknowledged = command_ack - last_command_ack`
   and `server_ticks_elapsed = m_nServerTick - last_server_tick`. It passes them, with
   `cl + 0x7c`, to slot 4 of the prediction (`[0x105001dc]`, through `[ebx + 0x10]`). The fix
-  reads the offsets from the operands, so it never assumes them.
+  compares the operands with `sdk::CClientState`'s offsets and stays off when one differs.
 - **Evidence (engine bundle):** containing procedure `ev_dab6cb22…`, assembly `ev_ab41190d…`.
-- **Signature (Linux):** `E8 ? ? ? ? 8B 98 ? ? ? ? E8 ? ? ? ? 2B 98 ? ? ? ? E8 ? ? ? ? 8B B0 ? ? ? ? E8 ? ? ? ? 8B 3D ? ? ? ? 2B B0 ? ? ? ? 8B 07 8B 68 14`,
+- **Signature (Linux):** `E8 ? ? ? ? 8B 98 ? ? ? ? E8 ? ? ? ? 2B 98 ? ? ? ? E8 ? ? ? ? 8B B0 ? ? ? ? E8 ? ? ? ? 8B`,
   matched at `0x3b4e0a` in `CL_PreprocessEntities` (`0x3b4de0`). The call at `+0` reaches
   `GetBaseLocalClient` (`0x3c5780`: `mov eax, [0xa9bbf0]; add eax, 4; ret`). The operands are
   `command_ack` `0x49f0` (`+7`), `last_command_ack` `0x49e8` (`+18`) and `m_nServerTick` `0xb8`
@@ -195,13 +215,14 @@ hit then opened in REA (README, "Byte scans").
 - **Matches:** 1 on each OS.
 - **Confidence:** observed. **Status:** verified (static).
 
-### prediction_packet_slot
+### IPrediction::PreEntityPacketReceived
 
+- **Declared in:** `src/source_sdk/client/prediction.h`.
 - **Module:** `client.dll`. `CPrediction` (`VClientPrediction001`), vtable `0x10781634`.
-- **Value:** 4 `PreEntityPacketReceived(int commands_acknowledged, int current_world_update_packet, int server_ticks_elapsed)`
+- **Slot:** 4 `PreEntityPacketReceived(int commands_acknowledged, int current_world_update_packet, int server_ticks_elapsed)`
   `0x10196cb0`, `ret 0xc`.
 - **Evidence (client bundle):** slot `ev_0fde9225…`, assembly `ev_5ad34d24…`.
-- **Value (Linux):** 5, one past Windows (GCC's two destructor slots). In `_ZTV11CPrediction`,
+- **Slot (Linux):** 5, one past Windows (GCC's two destructor slots). In `_ZTV11CPrediction`,
   slot 5 is `0xd604c0` (VPROF "CPrediction::PreEntityPacketReceived"), cdecl with `this` and the
   three ints.
 - **Confidence:** observed. **Status:** verified (static).
@@ -217,3 +238,8 @@ showed "respawned on server tick 836, its clock at 842" and "landed 71 server ti
 respawn". `p2sr_status` listed no `coop_spawn_fix` problem. The network parts need two machines:
 schedules reaching orange's client, the prediction correction, and the hold. The hand test is in
 #624's PR.
+
+On build 27196539 (#1634) the same run showed both `cmd2 kill` drops landing 71 server ticks after
+their respawn. A run of two copies over loopback (`scripts/coop_test.ps1`, the guest killing itself
+twice) also showed the network parts except the hold: the host counted 2 respawns and 2 schedules
+with a 71-tick drop, and orange's client took both schedules and corrected its prediction 62 times.

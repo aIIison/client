@@ -1,64 +1,154 @@
 #include "console_commands.h"
 
 #include "os.h"
+#include "text.h"
 
+#include <cstdint>
 #include <cstring>
 
 namespace p2sr {
-	con_command_base_t::con_command_base_t( const char* command_name, const char* command_help, int command_flags )
-	    : m_name{ command_name }, m_help{ command_help }, m_flags{ command_flags } {
+	// -- completion --
+
+	CompletionLines::CompletionLines( const char* line, lines_t lines ) : m_lines{ lines } {
+		const std::string text  = line ? line : "";
+		const std::size_t start = text.find_first_not_of( ' ' );
+		if( start == std::string::npos )
+			return;
+
+		// the command's name, and what is typed after it.
+		const std::size_t end = text.find( ' ', start );
+		m_command             = text.substr( start, end - start );
+
+		const std::size_t typed = text.find_first_not_of( ' ', end );
+		if( typed != std::string::npos )
+			m_typed = text.substr( typed );
 	}
 
-	con_command_t::con_command_t( const char* command_name, const char* command_help, callback_fn_t command_callback, int command_flags )
-	    : con_command_base_t{ command_name, command_help, command_flags }, m_callback{ command_callback }, m_callback_flags{ new_callback } {
+	void CompletionLines::offer( const std::string& word ) {
+		if( word.empty( ) || m_count >= sdk::COMMAND_COMPLETION_MAXITEMS )
+			return;
+
+		// does it start with what is typed?
+		if( !starts_without_case( word.c_str( ), m_typed.c_str( ) ) )
+			return;
+
+		// a line cut short would name something else.
+		const std::string line = m_command + " " + word;
+		if( line.size( ) >= sdk::COMMAND_COMPLETION_ITEM_LENGTH )
+			return;
+
+		copy_text( m_lines[ m_count++ ], line );
 	}
+
+	void CompletionLines::offer_choices( const char* words ) {
+		std::string  word;
+		std::int32_t depth{ };       // inside < > or [ ], where a | parts no choices
+		bool         word_ended{ };  // the rest of the choice is its arguments
+
+		for( const char* at = words; *at; ++at ) {
+			// the next choice.
+			if( *at == '|' && depth == 0 ) {
+				offer( word );
+				word.clear( );
+				word_ended = false;
+
+				continue;
+			}
+
+			if( *at == '<' || *at == '[' )
+				++depth;
+
+			// only the first word is offered, and none the player makes up.
+			word_ended = word_ended || *at == ' ' || depth > 0;
+			if( !word_ended )
+				word += *at;
+
+			if( *at == '>' || *at == ']' )
+				--depth;
+		}
+
+		offer( word );
+	}
+
+	// -- the client's commands --
 
 	bool ConsoleCommandRegistry::connect( sdk::ICvar* cvar ) {
 		if( m_cvar )
 			return true;
 
-		m_cvar = cvar;
-		if( !m_cvar )
+		if( !cvar )
 			return false;
 
-		// borrow the engine's command VMT from a known built-in command.
-		void* reference = m_cvar->FindCommand( "listdemo" );
-		if( !reference ) {
-			m_cvar = nullptr;
+		// the engine's command VMT is borrowed from a command the game always has.
+		void* reference = cvar->FindCommandBase( "listdemo" );
+		if( !reference )
 			return false;
-		}
-		m_command_vmt = static_cast< con_command_base_t* >( reference )->m_vmt;
+
+		m_cvar        = cvar;
+		m_command_vmt = static_cast< sdk::ConCommandBase* >( reference )->m_vmt;
 		return m_command_vmt != nullptr;
 	}
 
-	bool ConsoleCommandRegistry::add( const char* name, const char* help, callback_fn_t callback, completion_fn_t completion, int flags ) {
-		// Source expects the object layout declared in console_commands.h.
+	bool ConsoleCommandRegistry::add( const char* name, const char* help, callback_fn_t callback,
+	                                  completion_fn_t completion, int flags ) {
 		if( !m_cvar || !m_command_vmt || !callback )
 			return false;
 
-		auto command   = std::make_unique< con_command_t >( name, help, callback, flags );
+		auto command   = std::make_unique< sdk::ConCommand >( name, help, callback, flags );
 		command->m_vmt = m_command_vmt;
+
 		if( completion ) {
-			command->m_completion_callback = completion;
-			command->m_callback_flags |= con_command_t::has_completion;
+			command->m_fnCompletionCallback   = completion;
+			command->m_bHasCompletionCallback = true;
 		}
-		m_cvar->RegisterCommand( command.get( ) );
-		command->m_registered = true;
+
+		// the engine keeps the pointer, so the command lives in the list until it is unregistered.
+		m_cvar->RegisterConCommand( command.get( ) );
+		command->m_bRegistered = true;
 		m_commands.push_back( std::move( command ) );
+
 		return true;
+	}
+
+	bool ConsoleCommandRegistry::add_with_words( const char* name, const char* help, const char* words,
+	                                             callback_fn_t callback, completion_fn_t completion ) {
+		// the engine keeps the pointer to the help.
+		const std::string usage = std::string{ help } + ": " + name + " " + words + ".";
+		if( !add( name, keep_text( usage ), callback, completion ) )
+			return false;
+
+		m_words.push_back( { name, words } );
+		return true;
+	}
+
+	int ConsoleCommandRegistry::complete_words( const char* line, CompletionLines::lines_t lines ) const {
+		CompletionLines offered{ line, lines };
+
+		for( const command_words_t& command : m_words ) {
+			if( offered.command( ) == command.m_name )
+				offered.offer_choices( command.m_words );
+		}
+
+		return offered.count( );
 	}
 
 	bool ConsoleCommandRegistry::remove( const char* name ) {
 		if( !name )
 			return false;
+
 		for( auto it = m_commands.begin( ); it != m_commands.end( ); ++it ) {
-			if( std::strcmp( ( *it )->m_name, name ) != 0 )
+			sdk::ConCommand* const command = it->get( );
+			if( std::strcmp( command->m_pszName, name ) != 0 )
 				continue;
-			if( m_cvar && ( *it )->m_registered )
-				m_cvar->UnregisterCommand( it->get( ) );
+
+			// the engine lets go of it before it is freed.
+			if( m_cvar && command->m_bRegistered )
+				m_cvar->UnregisterConCommand( command );
+
 			m_commands.erase( it );
 			return true;
 		}
+
 		return false;
 	}
 
@@ -66,10 +156,8 @@ namespace p2sr {
 		if( !m_cvar || !name || !flags )
 			return false;
 
-		// engine cvars share ConCommandBase's leading layout. remember the exact
-		// value so disconnect restores every flag, including flags owned by
-		// another plugin loaded before p2sr.
-		auto* command = static_cast< con_command_base_t* >( m_cvar->FindCommand( name ) );
+		// commands and variables both start with a ConCommandBase.
+		auto* command = static_cast< sdk::ConCommandBase* >( m_cvar->FindCommandBase( name ) );
 		if( !command )
 			return false;
 
@@ -78,67 +166,80 @@ namespace p2sr {
 				return true;
 		}
 
-		m_restored_flags.push_back( { command, command->m_flags, ModuleWatch{ command } } );
-		command->m_flags &= ~flags;
+		// the flags as they were, so disconnect( ) puts back every one, those another plugin set before p2sr loaded
+		// too.
+		m_restored_flags.push_back( { command, command->m_nFlags, ModuleWatch{ command } } );
+		command->m_nFlags &= ~flags;
+
 		return true;
 	}
 
 	void ConsoleCommandRegistry::disconnect( ) {
-		// restore engine-owned cvars before releasing the ICvar interface,
-		// those of a module the game still has loaded.
+		// the engine's own get their flags back, those of a module the game still has loaded.
 		for( const restored_flags_t& restored : m_restored_flags ) {
 			if( restored.m_command && restored.m_owner.mapped( ) )
-				restored.m_command->m_flags = restored.m_original;
+				restored.m_command->m_nFlags = restored.m_original;
 		}
+
 		m_restored_flags.clear( );
 
-		// unregister before releasing storage the engine may still reference.
+		// ours are unregistered before they are freed: the engine still points at them.
 		if( m_cvar ) {
 			for( auto& command : m_commands ) {
-				if( command->m_registered )
-					m_cvar->UnregisterCommand( command.get( ) );
-				command->m_registered = false;
+				if( command->m_bRegistered )
+					m_cvar->UnregisterConCommand( command.get( ) );
+
+				command->m_bRegistered = false;
 			}
 		}
 
 		m_commands.clear( );
+		m_words.clear( );
 		m_command_vmt = nullptr;
 		m_cvar        = nullptr;
 	}
 
-	bool CommandWrap::install( sdk::ICvar* cvar, const char* name, callback_fn_t callback ) noexcept {
-		remove( );
-		if( !cvar || !name || !callback )
+	bool callback_is_code( const sdk::ConCommand& command ) noexcept {
+		if( command.m_bUsingCommandCallbackInterface || !command.m_fnCommandCallback )
 			return false;
 
-		auto* command = static_cast< con_command_t* >( cvar->FindCommand( name ) );
+		os::region_t region{ };
+		const auto*  code = reinterpret_cast< const void* >( command.m_fnCommandCallback );
+
+		return os::query( code, region ) && os::executable( region.m_protection );
+	}
+
+	sdk::ConCommand* code_command( sdk::ICvar* cvar, const char* name ) noexcept {
+		auto* command = cvar && name ? static_cast< sdk::ConCommand* >( cvar->FindCommandBase( name ) ) : nullptr;
+		if( !command || !command->m_bUsingNewCommandCallback )
+			return nullptr;
+
+		return callback_is_code( *command ) ? command : nullptr;
+	}
+
+	bool CommandWrap::install( sdk::ICvar* cvar, const char* name, callback_fn_t callback ) noexcept {
+		remove( );
+
+		sdk::ConCommand* const command = callback ? code_command( cvar, name ) : nullptr;
 		if( !command )
 			return false;
 
-		// only a command that takes a CCommand, no callback interface, and
-		// whose callback is in executable memory: a ConVar's VMT at that
-		// offset is in read-only data.
-		constexpr std::uint8_t callback_interface{ 0x04 };
-		if( !( command->m_callback_flags & con_command_t::new_callback ) || ( command->m_callback_flags & callback_interface ) || !command->m_callback )
-			return false;
-		os::region_t region{ };
-		if( !os::query( reinterpret_cast< const void* >( command->m_callback ), region ) || !os::executable( region.m_protection ) )
-			return false;
+		// keep the engine's callback for the wrapper to call, then put ours in its place.
+		m_command                    = command;
+		m_owner                      = ModuleWatch{ command };
+		m_original                   = command->m_fnCommandCallback;
+		m_callback                   = callback;
+		command->m_fnCommandCallback = callback;
 
-		m_command           = command;
-		m_owner             = ModuleWatch{ command };
-		m_original          = command->m_callback;
-		m_callback          = callback;
-		command->m_callback = callback;
 		return true;
 	}
 
 	void CommandWrap::remove( ) noexcept {
-		// another plugin may have wrapped it after us; then its wrapper calls
-		// ours, and the original can't go back without dropping it. a command
-		// of a module the game unloaded is gone with it (#369).
-		if( m_command && m_owner.mapped( ) && m_command->m_callback == m_callback )
-			m_command->m_callback = m_original;
+		// another plugin may have wrapped it after us: then its wrapper calls ours, and the original can't go back
+		// without dropping it. a command of a module the game unloaded is gone with it.
+		if( m_command && m_owner.mapped( ) && m_command->m_fnCommandCallback == m_callback )
+			m_command->m_fnCommandCallback = m_original;
+
 		m_command  = nullptr;
 		m_original = nullptr;
 		m_callback = nullptr;

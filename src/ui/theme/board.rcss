@@ -1,0 +1,273 @@
+/* The board's rows: one component for every board the client
+   shows, the chamber panel's Board tab (chamber_panel.rml) and the CM
+   finish screen's board column. A .board-row is one line per run, as the
+   boards website draws it: a .board-rank, a .board-name (or a coop run's
+   .board-players), its .board-buttons (an .icon-slots row
+   of ghost icon buttons) and the .list-time at the right. .you marks the
+   player's place, .compared the run the splits race, .focused the
+   keyboard's row. Every board's rows scroll through the whole board in a
+   row window (ui/elements/row_window.h): a .board-rows box is as tall as
+   every place, and each bound row sits in it at its own place, so a row
+   the window binds again is laid out alone. */
+
+/* the run the splits race takes the accent on its button. */
+.board-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	height: 37dp;
+	padding: 0dp 14dp;
+	gap: 8dp;
+	font-size: 22dp;
+	color: #C3CACF;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.board-row:hover {
+	background-color: #FFFFFF14;
+}
+
+.board-row.you {
+	background-color: #FFFFFF26;
+	color: #F2F4F5;
+	font-weight: 600;
+}
+
+.board-rows {
+	position: relative;
+	flex-shrink: 0;
+}
+
+/* a placed row is a layout boundary (p2sr-layout-boundary): its size
+   never depends on what is in it, nor on its place, so moving it lays
+   nothing out. 37dp is the pitch row-window counts with. */
+.board-rows .board-row {
+	position: absolute;
+	top: 0dp;
+	left: 0dp;
+	width: 100%;
+	height: 37dp;
+	box-sizing: border-box;
+}
+
+/* a row's buttons and parts change only when the row window binds
+   another run into it as the list scrolls: they come with the row, which
+   slides in, rather than fading in place, and a fast scroll runs no
+   transitions. */
+.board-row .reveal,
+.board-row .swap {
+	transition: none;
+}
+
+/* a picture that arrives after its row fades in. */
+.board-row .avatar-pic .reveal {
+	transition: opacity display 0.12s quadratic-out;
+}
+
+/* a board's tools above its list: My PB and WR jump there. */
+.board-tool {
+	padding: 0dp 8dp;
+	line-height: 32dp;
+	font-size: 20dp;
+	color: #C3CACF;
+	transition: color background-color opacity 0.12s quadratic-out;
+}
+
+.board-tool:hover {
+	background-color: #FFFFFF14;
+	color: #F2F4F5;
+}
+
+.board-tool.disabled {
+	opacity: 0.4;
+}
+
+.board-head {
+	align-items: baseline;
+}
+
+/* as wide as "8.15", and a longer time takes what it needs: the buttons stand as far from the time on every board. */
+.board-row .list-time {
+	flex-basis: auto;
+	min-width: 37dp;
+}
+
+/* room for "#9999". */
+.board-rank {
+	width: 56dp;
+	flex-shrink: 0;
+	color: #9AA4AB;
+	font-weight: 600;
+}
+
+.board-name {
+	flex: 1 1 0dp;
+	min-width: 0dp;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* a row's actions (Watch, Compare) are the theme's ghost icon
+   buttons in .icon-slot boxes at its right: one size, one centre line,
+   even gaps, always in view, and a run with no demo keeps the slot empty so
+   the columns line up. */
+.board-buttons {
+	gap: 4dp;
+}
+
+/* a note that waits for the row to be pointed at. */
+.board-row .on-row {
+	opacity: 0;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.board-row:hover .on-row,
+.board-row.focused .on-row {
+	opacity: 1;
+}
+
+/* a coop run: one line, its two players side by side, each with
+   a small avatar and their name in their robot's colour (Atlas blue,
+   P-body orange; neutral when the board doesn't know the roles), then an
+   Watch of their own. The run's one Compare stays in the row's
+   .board-buttons, beside its time. A player with no demo keeps the slot
+   empty, so the names and buttons line up. */
+.board-players {
+	display: flex;
+	flex-direction: row;
+	flex: 1 1 0dp;
+	min-width: 0dp;
+	gap: 8dp;
+}
+
+.board-player {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex: 1 1 0dp;
+	min-width: 0dp;
+	gap: 10dp;
+	color: #F2F4F5;
+	position: relative;
+}
+
+/* two names and their buttons in the panel's width: closer together. */
+.board-row.coop {
+	gap: 6dp;
+}
+
+.board-row.coop .board-player {
+	gap: 6dp;
+	font-size: 20dp;
+}
+
+.board-row.coop .icon-slot {
+	flex: 0 0 18dp;
+	width: 18dp;
+}
+
+/* the narrower slots and gaps, made up for: the last button and the time stand as on a single runner's row. */
+.board-row.coop .board-buttons {
+	margin-left: 4dp;
+}
+
+.board-row.coop .board-rank {
+	width: 50dp;
+}
+
+.board-row.coop .list-time {
+	margin-left: 5dp;
+}
+
+/* a runner's Steam picture: a neutral square, in the player's
+   colour in a coop run, until the picture loads and fades in over it. */
+.board-avatar {
+	position: relative;
+	flex: 0 0 24dp;
+	width: 24dp;
+	height: 24dp;
+}
+
+.avatar-pic {
+	width: 24dp;
+	height: 24dp;
+	overflow: hidden;
+	background-color: #FFFFFF1A;
+}
+
+.avatar-pic img {
+	width: 100%;
+	height: 100%;
+}
+
+/* a Steam friend: a small accent disc with a white friend icon (a
+   person) and a dark outline on the picture's corner, about 45% of its size, instead of
+   a tinted row. */
+.friend-badge {
+	position: absolute;
+	right: -3dp;
+	bottom: -3dp;
+	width: 6dp;
+	height: 6dp;
+	border-width: 1dp;
+	border-color: #0C0D0F;
+	background-color: #1C86E0;
+}
+
+.friend-badge img {
+	display: block;
+	width: 6dp;
+	height: 6dp;
+	image-color: #F2F4F5;
+}
+
+/* a single player's name keeps the row's colour, not a coop player's. */
+.board-player.solo {
+	color: #C3CACF;
+}
+
+.board-row.you .board-player.solo {
+	color: #F2F4F5;
+}
+
+.board-player.atlas .avatar-pic {
+	background-color: #6DBEFF59;
+}
+
+.board-player.pbody .avatar-pic {
+	background-color: #FFA85059;
+}
+
+.board-player.atlas .board-name {
+	color: #6DBEFF;
+}
+
+.board-player.pbody .board-name {
+	color: #FFA850;
+}
+
+.board-roles {
+	display: flex;
+	flex-direction: row;
+	gap: 14dp;
+	padding: 4dp 0dp 4dp 53dp;
+	font-size: 16dp;
+}
+
+.board-roles .atlas {
+	color: #6DBEFF;
+}
+
+.board-roles .pbody {
+	color: #FFA850;
+}
+
+.board-row .button.small.icon-button.ghost.on {
+	background-color: #FFFFFF26;
+}
+
+/* the keyboard's row (the panel's focus, the finish screen's cursor). */
+.board-row.focused {
+	background-color: #FFFFFF33;
+}

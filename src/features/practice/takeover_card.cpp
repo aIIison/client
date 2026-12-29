@@ -1,0 +1,313 @@
+#include "takeover_card.h"
+
+#include "callback.h"
+#include "display_format.h"
+#include "find_or_add.h"
+#include "screen_input.h"
+#include "takeover/takeover.h"
+#include "text.h"
+
+#include <cstring>
+
+namespace p2sr::practice {
+	const char* takeover_demo_text( const takeover_run_t& run ) noexcept {
+		switch( run.m_demo ) {
+		case ghost::demo_state_t::downloading:
+			return "Downloading";
+		case ghost::demo_state_t::ready:
+			return run.m_problem ? run.m_problem : "Ready";
+		case ghost::demo_state_t::no_demo:
+			return "This run has no demo";
+		case ghost::demo_state_t::failed:
+			return "Couldn't be downloaded";
+		default:
+			return "No run here yet";
+		}
+	}
+
+	// -- set up --
+
+	void TakeoverCard::install( const sources_t& sources ) {
+		m_sources = sources;
+		m_model   = invalid_model;
+		m_map     = nullptr;
+		m_lead_in.follow( m_sources.m_config, takeover::lead_in_setting, lead_in_row );
+
+		if( !m_sources.m_config )
+			return;
+
+		m_start_setting =
+		    find_or_add( *m_sources.m_config,
+		                 { start_setting, "client", "Menu", "Practice with a takeover",
+		                   "The Practice screen's start choice: chambers start with the run up to the point while on.",
+		                   setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
+	}
+
+	bool TakeoverCard::bind( ui_model_t model ) {
+		m_model = model;
+		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+
+		bind.value( "takeover", m_offered );
+		bind.value( "take_over", m_chosen );
+		bind.value( "takeover_ready", m_ready );
+
+		// the run.
+		bind.value( "takeover_known", m_known );
+		bind.value( "takeover_runners", m_run.m_runners );
+		bind.value( "takeover_timed", m_timed );
+		bind.value( "takeover_time", m_time );
+		bind.value( "takeover_state", m_state );
+		bind.value( "takeover_demo", m_demo );
+
+		bind_card_row( bind, "takeover_points", m_point );
+		bind_card_row( bind, "takeover_lead_ins", m_lead_in.row( ) );
+
+		Dropdown::source_t points{ };
+		points.m_fill    = member_callback< &TakeoverCard::fill_points >;
+		points.m_pick    = member_callback< &TakeoverCard::pick_point >;
+		points.m_context = this;
+		bind.also( m_points.bind( *m_sources.m_ui, m_model, points ) );
+
+		bind_events( bind );
+		return bind.m_bound;
+	}
+
+	void TakeoverCard::bind_events( model_binder_t& bind ) {
+		bind.event< &TakeoverCard::pick_start >( "start_at" );
+		bind.event< &TakeoverCard::retry >( "takeover_retry" );
+	}
+
+	void TakeoverCard::toast( const char* text ) {
+		m_sources.m_ui->toast( text, toast_t::info );
+	}
+
+	void TakeoverCard::publish( ) {
+		if( m_sources.m_ui && m_model != invalid_model )
+			m_sources.m_ui->dirty_all( m_model );
+	}
+
+	// -- what it shows --
+
+	void TakeoverCard::show( const char* map, const char* refusal, bool partner ) {
+		const takeover_actions_t& actions = m_sources.m_actions;
+
+		// an open list has the points of the run before.
+		if( m_map != map )
+			m_points.close( );
+
+		m_map     = map;
+		m_refusal = refusal;
+		m_partner = partner;
+		m_offered = map && actions.m_offered && actions.m_offered( m_sources.m_context );
+
+		const Config* config = m_sources.m_config;
+		const bool    wanted = config && m_start_setting != invalid_setting && config->toggle( m_start_setting );
+		m_chosen             = m_offered && !m_refusal && wanted;
+
+		// without a takeover no demo is downloaded for one.
+		if( m_chosen )
+			build_run( );
+		else
+			look_away( );
+
+		build_rows( );
+	}
+
+	void TakeoverCard::look_away( ) {
+		m_points.close( );
+
+		if( m_sources.m_actions.m_look_away )
+			m_sources.m_actions.m_look_away( m_sources.m_context );
+	}
+
+	void TakeoverCard::build_run( ) {
+		const takeover_actions_t& actions = m_sources.m_actions;
+
+		m_run         = { };
+		m_run.m_ticks = no_time;
+		actions.m_run( m_sources.m_context, m_map, m_partner, m_run );
+		m_revision = actions.m_revision( m_sources.m_context );
+
+		// whose it is, and how fast.
+		m_known = m_run.m_runners[ 0 ] != '\0';
+		if( !m_known )
+			copy_text( m_run.m_runners, display::missing_text );
+
+		m_timed = m_run.m_ticks != no_time;
+		display::format_time( m_run.m_ticks, m_time, sizeof( m_time ) );
+
+		// and how its demo is doing.
+		m_ready = !m_run.m_problem;
+		m_state = static_cast< std::int32_t >( m_run.m_demo );
+		copy_text( m_demo, takeover_demo_text( m_run ) );
+	}
+
+	// the two settings; the takeover adds them after the screen is there.
+	void TakeoverCard::build_rows( ) {
+		const Config* config = m_sources.m_config;
+		if( !config )
+			return;
+
+		m_lead_in.read( );
+		m_point_setting = config->find( takeover::point_setting );
+		if( const setting_info_t* info = point_info( ) )
+			copy_text( m_point.m_value, info->m_choices[ point_index( ) ].m_label );
+	}
+
+	void TakeoverCard::refresh( ) {
+		show( m_map, m_refusal, m_partner );
+		publish( );
+	}
+
+	bool TakeoverCard::tick( ) {
+		const takeover_actions_t& actions = m_sources.m_actions;
+		if( !m_chosen || actions.m_revision( m_sources.m_context ) == m_revision )
+			return false;
+
+		// the points may be another run's now.
+		m_points.close( );
+		show( m_map, m_refusal, m_partner );
+		return true;
+	}
+
+	// -- the start --
+
+	void TakeoverCard::choose( bool take_over ) {
+		if( !m_offered )
+			return;
+
+		if( take_over && m_refusal ) {
+			toast( m_refusal );
+			return;
+		}
+
+		if( m_sources.m_config && m_start_setting != invalid_setting )
+			m_sources.m_config->set_toggle( m_start_setting, take_over );
+
+		refresh( );
+	}
+
+	bool TakeoverCard::start( ) {
+		if( m_sources.m_actions.m_start( m_sources.m_context ) )
+			return true;
+
+		toast( "The chamber starts without the takeover: its run can't be played" );
+		return false;
+	}
+
+	void TakeoverCard::pick_start( std::int32_t take_over ) {
+		choose( take_over != 0 );
+	}
+
+	// -- the run --
+
+	void TakeoverCard::retry( ) {
+		if( !m_chosen )
+			return;
+
+		m_sources.m_actions.m_retry( m_sources.m_context );
+		refresh( );
+	}
+
+	// -- the point --
+
+	const setting_info_t* TakeoverCard::point_info( ) const noexcept {
+		return m_sources.m_config ? m_sources.m_config->info( m_point_setting ) : nullptr;
+	}
+
+	std::size_t TakeoverCard::point_index( ) const noexcept {
+		const setting_choice_t* choices = point_info( )->m_choices;
+		const char*             chosen  = m_sources.m_config->text( m_point_setting );
+
+		for( std::size_t index = 0; choices[ index ].m_id; ++index ) {
+			if( std::strcmp( choices[ index ].m_id, chosen ) == 0 )
+				return index;
+		}
+
+		return 0;
+	}
+
+	bool TakeoverCard::fill_points( std::int32_t, Dropdown& list ) {
+		const setting_info_t* info = point_info( );
+		if( !info || !m_ready )
+			return false;
+
+		const std::size_t current = point_index( );
+
+		for( std::size_t index = 0; info->m_choices[ index ].m_id; ++index )
+			list.add( info->m_choices[ index ].m_label, index == current );
+
+		return true;
+	}
+
+	void TakeoverCard::pick_point( std::int32_t, std::size_t index ) {
+		const setting_info_t* info = point_info( );
+		if( !info || !m_ready )
+			return;
+
+		m_sources.m_config->set_text( m_point_setting, info->m_choices[ index ].m_id );
+		build_rows( );
+		publish( );
+	}
+
+	void TakeoverCard::step_point( std::int32_t direction ) {
+		const setting_info_t* info = point_info( );
+		if( !info || !m_ready )
+			return;
+
+		const std::size_t current = point_index( );
+
+		if( direction < 0 && current > 0 )
+			pick_point( 0, current - 1 );
+		else if( direction > 0 && info->m_choices[ current + 1 ].m_id )
+			pick_point( 0, current + 1 );
+	}
+
+	// -- the lead-in --
+
+	// from the longest back to the shortest.
+	void TakeoverCard::longer_lead_in( ) {
+		const card_row_t& row = m_lead_in.row( );
+		if( row.m_number >= row.m_maximum )
+			m_lead_in.set( row.m_minimum );
+		else
+			m_lead_in.press( { 1.0 } );
+
+		publish( );
+	}
+
+	// -- the keyboard --
+
+	bool TakeoverCard::key( std::int32_t key ) {
+		if( !m_offered )
+			return false;
+
+		if( key == ui_key::t ) {
+			choose( !m_chosen );
+			return true;
+		}
+
+		// the rest is there only with a takeover.
+		if( !m_chosen )
+			return false;
+
+		switch( key ) {
+		case ui_key::page_up:
+			step_point( -1 );
+			return true;
+		case ui_key::page_down:
+			step_point( 1 );
+			return true;
+		case ui_key::l:
+			longer_lead_in( );
+			return true;
+		case ui_key::d:
+			if( m_run.m_demo == ghost::demo_state_t::failed )
+				retry( );
+
+			return true;
+		default:
+			return false;
+		}
+	}
+}

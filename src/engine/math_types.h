@@ -5,7 +5,7 @@
 
 namespace p2sr {
 
-	// match Source's ordinary three-float vector layout exactly.
+	// Source's ordinary vector: three floats and nothing else.
 	struct vec3_t {
 		float x{ };
 		float y{ };

@@ -1,7 +1,7 @@
 # Crosshair
 
-Issue #773: the `crosshair_scale` fix draws the game's crosshair as it looks on a window of a
-chosen height. Issue #774: the custom crosshair and quickhud hide the stock dots and brackets and
+Issue #773: the `crosshair_pixels` fix (`crosshair_scale` before #1484) draws the game's
+crosshair a chosen number of pixels across. Issue #774: the custom crosshair and quickhud hide the stock dots and brackets and
 read the portal gun's state. Format: [README](README.md). Read with IDA 9 (idalib) on copies of the shipped
 binaries.
 
@@ -48,10 +48,10 @@ binaries.
   every scheme reload and screen size change (vgui reapplies schemes). The client's
   `hud_reloadscheme` command reloads the HUD's scheme, which runs it for every HUD panel.
 - **The vtable slot:** each copy of the function is in exactly one vtable slot of its module.
-- **Signatures:**
-  - Windows: `55 8B EC 8B 45 08 56 50 8B F1 E8 ? ? ? ? 8B 16 F3 0F 10 05 ? ? ? ? B8 0A 00 00 00 89 86 ? ? ? ? 89 86 ? ? ? ? 8B 82 ? ? ? ? 6A 00 8B CE C7 86 ? ? ? ? 06 00 00 00 F3 0F 11 86`.
+- **Signatures** (`CHUDQuickInfo::ApplySchemeSettings` in `src/source_sdk/client/hud.h`):
+  - Windows: `55 8B EC 8B 45 08 56 50 8B F1 E8 ? ? ? ? 8B 16 F3 0F 10 05 ? ? ? ? B8 0A 00 00 00 89 86 ? ? ? ? 89 86 ? ? ? ? 8B 82 ? ? ? ? 6A 00 8B CE C7 86 ? ? ? ? 06 00 00 00 F3 0F 11 86 ? ? ? ?`.
     The displacements are at `+0x20` (dot gap), `+0x36` (x), `+0x26` (y) and `+0x42` (scale).
-  - Linux: `53 83 EC 10 8B 5C 24 18 FF 74 24 1C 53 E8 ? ? ? ? 8B 03 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 06 00 00 00 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 00 00 80 3F`.
+  - Linux: `53 83 EC 10 8B 5C 24 18 FF 74 24 1C 53 E8 ? ? ? ? 8B 03 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 06 00 00 00 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ?`.
     The displacements are at `+0x16`, `+0x20`, `+0x2a` and `+0x34`, in the same order.
   - Both are unique in their module. Found on Windows from the `portal_crosshair_*` strings
     (VidInit) and the Paint that reads these fields; on Linux, which has no game symbols here,
@@ -61,18 +61,21 @@ binaries.
     OSes);
   - `inferred`: on Linux, which 10 is the dot gap and which the y offset (both are 10, so
     swapping them changes nothing);
-  - the drawn size is checked in game by `tests/game/crosshair_scale.cfg`.
+  - the drawn size is checked in game by `tests/game/crosshair_pixels.cfg`.
 
 ### The fix
 
-`crosshair_scale` replaces the vtable slot. After the game's ApplySchemeSettings it keeps the
-sizes the game set as the panel's stock ones and, while the row is a window height N, writes them
-scaled by the window height over N:
+`crosshair_pixels` replaces the vtable slot. After the game's ApplySchemeSettings it keeps the
+sizes the game set as the panel's stock ones. The stock dots span 21 pixels (the dot gap of 10
+each way of the centre pixel), the row's default; while the row is a size N other than that, or
+Scale with resolution is on (#1484), it writes them scaled by N / 21, and with Scale with
+resolution also by the window height over 1080:
 - the dot gap and the bracket offsets rounded to whole pixels;
 - the bracket scale as a float.
 
-A change of the row rewrites the panels already seen (one per split-screen slot). The HUD is built
-before the slot is replaced, so while no panel has been seen, a non-zero row or hidden brackets run
+A change of the row or the toggle rewrites the panels already seen (one per split-screen slot).
+The HUD is built before the slot is replaced, so while no panel has been seen, sizes other than
+the stock ones or hidden brackets run
 `hud_reloadscheme` to bring the panels through: on the change, and when the fix installs, for a
 value set before then (a saved setting at start-up, #1001). The dots stay 1 pixel each.
 
@@ -82,27 +85,27 @@ value set before then (a saved setting at start-up, #1001). The dots stay 1 pixe
   `lea ecx, [esi-38h]`), Linux `0xbc5d00` (`cdecl`, the object first). Its other arguments are
   the dots' colour and alpha. It draws the four dots and nothing else: returning at once leaves
   the brackets as they are.
-- **Signatures:**
-  - Windows `55 8B EC 83 EC 08 53 56 57 8B D9 E8 ? ? ? ? 99 2B C2 8B F0 D1 FE E8 ? ? ? ? 8B 0D ? ? ? ? F3 0F 10 45 0C`.
+- **Signatures** (`CHUDQuickInfo::DrawDots`, a name of ours, in the same file):
+  - Windows `55 8B EC 83 EC 08 53 56 57 8B D9 E8 ? ? ? ? 99`.
     The detour moves `push ebp; mov ebp, esp; sub esp, 8` (6 bytes).
-  - Linux `55 57 56 53 83 EC 1C F3 0F 10 44 24 38 8B 6C 24 30 8B 7C 24 34 F3 0F 11 44 24 0C E8 ? ? ? ? 89 C2 C1 EA 1F 8D 34 02 E8`.
+  - Linux `55 57 56 53 83 EC 1C F3 0F 10 44`.
     The detour moves `push ebp; push edi; push esi; push ebx; sub esp, 1Ch` (7 bytes).
   - Both are unique in their module. Found from Paint's calls on Windows; on Linux by the same
     shape (half the screen width and height from the two calls, then the four rects) next to
-    ApplySchemeSettings. The bytes are in `test_fixes.cpp` (`fixes_stock_crosshair_dots`).
+    ApplySchemeSettings. The bytes are in `test_visual_fixes.cpp` (`fixes_stock_crosshair_dots`).
 - **Confidence:** `observed` (pseudocode on both OSes; the dots go in game in
   `tests/game/custom_crosshair.cfg`, frame `custom_crosshair_classic`).
 
 ### Hiding the brackets
 
 The custom quickhud sets the bracket scale (the table above) to 0 through the same
-ApplySchemeSettings slot `crosshair_scale` replaces, so the brackets are drawn 0 pixels big.
+ApplySchemeSettings slot `crosshair_pixels` replaces, so the brackets are drawn 0 pixels big.
 The dots don't use the scale. Checked in `tests/game/custom_quickhud.cfg`.
 
 ### The portal gun's state
 
 Paint reads the held `CWeaponPortalgun`'s networked fields, which the client finds by name in the
-client classes (`recv_prop_offset`, no signature):
+client classes (`C_WeaponPortalgun` in `src/source_sdk/client/entities.h`, no signature):
 
 | Prop | What it is |
 |---|---|
@@ -110,7 +113,12 @@ client classes (`recv_prop_offset`, no signature):
 | `m_bCanFirePortal1`, `m_bCanFirePortal2` | which portals the gun fires (Windows `+0xE98`, `+0xE99`) |
 | `m_vecBluePortalPos`, `m_vecOrangePortalPos` | where each portal is; `vec3_invalid` (`FLT_MAX` on each axis) while it isn't placed |
 
-The quickhud reads them for the controlled split-screen slot's player, or the local player.
+The quickhud reads them for each split-screen slot's player (slot 0 is entity 1, blue; slot 1
+entity 2, orange) and keeps each slot's shapes to that slot's view (#1399, see
+[world_overlay.md](world_overlay.md), "Which slot a view is"), or for the local player outside
+split screen. The crosshair's shapes and both kinds of picture are per view too (#1412): the
+pictures get a row set for each view on the screen, placed from its centre ("A view's centre"
+there).
 `observed` from Paint's pseudocode; checked in game by `tests/game/custom_quickhud.cfg`, which
 logs each portal as it is placed.
 
@@ -118,7 +126,10 @@ logs each portal as it is placed.
 
 The custom crosshair and portal indicator draw only where the stock crosshair would. The HUD asks
 each element every frame whether to draw it, and the engine bridge keeps the stock crosshair's
-answer (`EngineBridge::crosshair_drawn`).
+answer (`EngineBridge::crosshair_drawn`). In split screen each slot's HUD asks its own panel
+with that slot active (the checks below read the active slot's player and client mode), so the
+hook keeps one answer per slot, by `GetActiveSplitScreenPlayerSlot`, and each view draws by its
+own robot's answer (#1412). Outside split screen there is one answer, as before.
 
 - **Binary:** Windows `client.dll`, SHA-256
   `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` (the build at the time of
@@ -140,7 +151,7 @@ answer (`EngineBridge::crosshair_drawn`).
      2 (in eye), or it observes nobody, or itself;
   7. `CHudElement::ShouldDraw` (the HUD's hide bits: dead, cutscenes, the `HIDEHUD` inputs);
   8. the engine isn't drawing the loading picture (engine client virtual `+0x6c`).
-- **Signature (Windows):** `57 8B F9 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? E8 ? ? ? ? 8B 10 8B C8 8B 42 70 FF D0 84 C0 75 04 32 C0 5F C3 56 6A FF E8`,
+- **Signature (Windows):** `57 8B F9 83 BF ? ? ? ? 00 74 ? 83`,
   from the start, unique in the module (checked on the file); the bridge also requires exactly one
   vtable slot, which it replaces with a call-through that keeps the answer.
 - **Linux** (#968): `portal2/bin/linux32/client.so`, SHA-256
@@ -161,10 +172,10 @@ answer (`EngineBridge::crosshair_drawn`).
      client virtual `+0x1fc`, and the observer target (`+0x16a0`);
   7. `CHudElement::ShouldDraw` (`0xb1a010`);
   8. engine client virtual `+0x6c`, negated.
-- **Signature (Linux):** `57 56 53 8B 5C 24 10 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? E8 ? ? ? ? 83 EC 0C 8B 10 50 FF 52 74 83 C4 10 84 C0 75`,
-  from the start through the client mode's call: one match in `client.so` (IDA's byte search),
-  and one vtable slot holds the function (`0x12e5868`). The field offsets, branch lengths and
-  call displacements are wildcarded.
+- **Signature (Linux):** `57 56 53 8B 5C 24 10 8B 83 ? ? ? ? 85 C0 74 ? 8B`,
+  from the start through the first texture's test: one match in `client.so` (IDA's byte search),
+  and one vtable slot holds the function (`0x12e5868`). The field offset and the branch length
+  are wildcarded.
 - **Not covered by it:** the pause menu. Observed in game: the answer stays yes with the pause menu
   open, so the feature also hides while `game_state_t::m_paused` is set. Whether Paint draws
   nothing without a weapon wasn't settled from the code: Paint reads the active weapon at its

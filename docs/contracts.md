@@ -29,13 +29,13 @@ Rules that hold for every contract:
 | `core/feature_table.h` | feature rows, run status, run mode | 0.3 (#3) | `Client`, run/practice mode (3.5), settings (#15), fixes (#21), trims (#16), mod loader (#23) |
 | `core/events.h` | typed game events and the listener table | 0.3 (#3); fired by the engine bridge (#8) | timer (#12), demos (#13), HUD (#14), triggers (#28), coop (#27, 3.12), mod API (#20, #23) |
 | `engine/game_state.h` | the per-tick snapshot | engine bridge (#8) | timer (#12), HUD (#14), triggers (#28), ghost (3.4), mod API (#20) |
-| `engine/game_profile.h` | `game::profile_t`, aggregating each area's signatures | 0.3 (#3); each hooking area fills its own struct | engine (#8), platform (#7), fixes (#21), frontend (#16) |
+| `engine/game_profile.h` | whether the running game is Portal 2 | 0.3 (#3), in `engine/game_profile.cpp` | the fixes' install, `source_sdk/` |
 | `core/config.h` | typed settings, change listeners | data layer (#9), in `data/config.cpp` | settings screen (#15), HUD (#14), every feature, mod API (#20) |
 | `data/store.h` | attempts, PBs, splits, sessions, demo index, board cache, mod key/values | data layer (#9), in `data/store.cpp` | timer (#12), demos (#13), CM browser (3.1), attempts (3.2), main menu (#11), leaderboard (#24), mod API (#20) |
 | `ui/ui.h` | screens, data models, toasts, the HUD layer | render + RmlUi (#7), in `ui/ui.cpp` | main menu (#11), HUD (#14), settings (#15), CM browser (3.1), mod API (#20), `ui_sandbox` |
-| `os/os.h` | pages, protection, modules, dynamic loading, paths, threads | 0.6 (#17), in `os/os_windows.cpp` and `os/os_linux.cpp` | `memory/`, `engine/`, boot (#6, #19), mod loader (#23), leaderboard (#24), every area that needs the OS |
-| `os/abi.h` | calling conventions, compiler attributes, the register thunk | 0.6 (#17) | every hook and engine call, `memory/`, `engine/`, `platform/`, `fixes/`, `frontend/` |
-| `os/http.h` | one blocking HTTP GET or POST for worker threads | 2.10 (#24), POST by #939, in `os/http_windows.cpp` and `os/http_linux.cpp` | leaderboard (#24), board submission (#937), later network features |
+| `os/os.h` | pages, protection, modules, dynamic loading, paths, threads | 0.6 (#17), in `os/os_windows.cpp` and `os/os_linux.cpp` | `util/memory/`, `engine/`, boot (#6, #19), mod loader (#23), leaderboard (#24), every area that needs the OS |
+| `os/abi.h` | calling conventions, compiler words, the register thunk | 0.6 (#17) | every hook and engine call, `util/memory/`, `engine/`, `platform/`, `fixes/`, `frontend/` |
+| `os/http.h` | one blocking HTTP GET or POST for worker threads | 2.10 (#24), POST by #939, in `os/http_windows.cpp` and `os/http_linux.cpp` | leaderboard (#24), later network features |
 
 ---
 
@@ -52,6 +52,10 @@ their own.
 - `void shutdown( )`: removes features in an explicit, commented order (features first, then
   the UI, then the store so queued writes land); safe to call twice. The destructor calls it.
 - Services: `events( )`, `config( )`, `store( )`, `ui( )`, and `game_state( )` (read-only).
+- Parts: `game( )`, `loading( )`, `settings( )`, `mods( )`, `run( )`, `tools( )`, `hud( )`, `menus( )`,
+  `demos( )`, `coop( )` and `imports( )`, each the struct that owns its area's features
+  (`src/core/client/x_part.h`). They and the helpers `client.h` marks as theirs are for
+  `src/core/client/` and tests, not for features.
 - Run mode: `mode( )`, `set_mode( run_mode_t )` reapplies every feature and fires `mode_changed`.
 - Features: `feature( )`, `set_feature( )` (bounded by the row's maximum; refuses to switch on a
   feature that failed to install), `feature_available( )`, `feature_active( )`, `run_status( )`
@@ -62,13 +66,11 @@ their own.
   once the console is connected (#8, #17); tests read them directly.
 - `errors( )`: the install failures, in order.
 
-**Adding a feature to the client** is the one expected edit of `client.h` and the `client*.cpp`
-files outside a contract issue, and it is append-only: the feature's member, one
-`require( feature_t::x, ... )` line in its area's `install_x( )` (`client_run.cpp`,
-`client_menu.cpp`, `client_screens.cpp` or `client_engine.cpp`; `install_features( )` in
-`client.cpp` calls them in order), one `remove( )` line in `shutdown( )` at the place its
+**Adding a feature to the client** edits its part and `client.cpp`, not `client.h`: the feature's
+member in `x_part.h`, one `require( feature_t::x, ... )` line in an install function of the part
+(`client.cpp` calls them in order), one `remove( )` line in `client_shutdown.cpp` at the place its
 dependencies demand (with a comment saying why), and one
-`m_x.set_enabled( feature_active( feature_t::x ) )` line in `apply_enabled_state( )`. Changing
+`x( ).m_x.set_enabled( feature_active( feature_t::x ) )` line in `apply_enabled_state( )`. Changing
 any existing public member is a contract change.
 
 ## `core/feature_table.h`
@@ -80,10 +82,10 @@ value, the maximum (1 for a switch, higher for a rate such as `partner_view_fps`
 the **run status**, the group and the **Run mode minimum** (`m_run_minimum`, #580): for a rate row
 whose low values the verifiers don't accept, the lowest non-zero value Run mode allows. Below it
 the row is off in Run mode, as if it were 0. It is 0 (no limit) for every row but
-`shadow_depth_fps`, whose minimum is 30.
+`shadow_depth_fps` and `partner_view_fps` (#1011), whose minimum is 30.
 
 - `run_status_t`: `allowed`, `pending_approval` (timing-neutral but not yet approved by
-  verifiers, e.g. Newer DXVK or modpacks) or `practice_only` (changes gameplay; always off in
+  verifiers, e.g. modpacks) or `practice_only` (changes gameplay; always off in
   run mode). `feature_active` is false in Run mode for a `practice_only` row and for a value
   under the row's Run mode minimum.
 - `run_mode_t`: `run` or `practice`.
@@ -159,24 +161,13 @@ it through `Client::game_state( )` or the `frame` event.
 
 ## `engine/game_profile.h`
 
-`game::profile_t` is the game's name plus one pointer per hooking area: `engine`, `platform`,
-`fixes`, `frontend`. Each area owns its struct and its values:
+`game::detect( modules )` tells the running game from its loaded client module, and `game::active( )` says
+whether that was Portal 2. Until it was, nothing of the game is looked up. Only Portal 2 ships (decisions log,
+2026-11-27).
 
-| Area | Struct (owned by the area) | Values |
-|---|---|---|
-| engine | `engine/engine_signatures.h` | `engine/signatures_windows.cpp`, `engine/signatures_linux.cpp` |
-| platform | `platform/platform_signatures.h` | `platform/signatures_windows.cpp`, `platform/signatures_linux.cpp` |
-| fixes | `fixes/fixes_signatures.h` | `fixes/signatures_windows.cpp`, `fixes/signatures_linux.cpp` |
-| frontend | `frontend/frontend_signatures.h` | `frontend/signatures_windows.cpp`, `frontend/signatures_linux.cpp` |
-
-The area structs are **not** frozen: the area's own task adds fields to them. A null signature
-means unavailable on that OS, so whatever needs it stays off and says why. Every signature has a
-`docs/re/` note. `game::detect( modules )`, `game::active( )` and `game::portal2( )` are as in
-p2boost. Only Portal 2 ships (decisions log, 2026-11-27); another game would be one more
-`profile_t` pointing at its own area structs. The engine area holds the client module
-path, the file names of the modules it looks up, tier0's mangled `ConColorMsg` export,
-p2boost's `dxvk_device` signature and the engine bridge's signatures, with values for both
-OSes in its `signatures_windows.cpp` and `signatures_linux.cpp`.
+The header holds no signatures (#1795): they are declared with the game's classes in `source_sdk/`
+and aren't frozen. One that a system doesn't have makes whatever needs it stay off and say why.
+Every signature has a `docs/re/` note.
 
 ## `core/config.h`
 
@@ -186,8 +177,15 @@ them without hand-written rows.
 - `setting_info_t`: name, owner (`"client"` or a mod id), section, label, one-sentence
   description, `setting_type_t` (`toggle`, `integer`, `decimal`, `text`, `key`, `choice`),
   default, minimum, maximum, default text, and a choice setting's list.
-- `Config`: `load( folder )` (a missing or corrupt file keeps the defaults; values for settings
-  not added yet are applied when they are), `save( )` (written on a worker), `add( info )`,
+- `setting_info_t::m_store` (appended, `setting_store_t::settings` by default): `settings` for a
+  player's choice, `state` for what the client remembers. It picks the file the value goes to,
+  and the Settings list shows only `settings` values.
+- `Config`: `load( folder )` (reads `settings.ini` and `state.ini`, or once an older `config.ini`,
+  which the first save converts and moves to `backups/`; a bad line is skipped and the rest
+  load; a value that doesn't fit its setting is written back until the setting changes; a
+  missing or unusable file keeps the defaults; values for settings not added yet are
+  applied when they are), `save( )` (writes only the values that differ from their defaults, only
+  when something changed, on a worker; the Client's alone to call, never a feature's), `add( info )`,
   `find( name )`, `count( )`, `info( id )`, typed getters `toggle` / `integer` / `decimal` /
   `key` / `text`, typed setters that reject a wrong type or an out-of-range value instead of
   clamping, `reset( id )`, and `add_listener` / `remove_listener` (function pointer plus
@@ -196,6 +194,15 @@ them without hand-written rows.
   read as another value until `clear_override( id )`, without changing the saved one, which
   `saved( id )` reads and the setters, `reset` and `save` keep working on. `overridden( id )` says
   whether there is one. Listeners are called when the value read changes.
+- Values by place: `variant_count( id )`, `variant( id, index, setting_variant_t& )` and
+  `set_variants( id, list, count )` keep a setting's values for places (opaque words to `Config`,
+  interpreted by `features/settings/row_places`), written beside the setting as
+  `name @ place = value` lines.
+- Skipped lines (appended in #1352, read-only, under the approved settings file contract change
+  #1318): `skipped_count( )` and `skipped( index )` give one text per line the
+  last `load` skipped (file, line, why, and the `.bad-` copy kept), for the log and `p2sr_status`.
+- File order: `set_file_order( fn, context )` lets `features/settings` give each setting its page,
+  section and rank in `settings.ini`, so `data/` never learns the Settings pages.
 
 Every setting has one value, the same in every game mode; there are no setting profiles (#337).
 What differs by mode is the HUD, through per-mode HUD layouts (#336). A config file written
@@ -210,8 +217,9 @@ worker are implemented in `data/config.cpp` and `data/config_file.cpp` (task 1.4
 The run history, with the database hidden. Writes are queued to the store's worker; reads come
 from an in-memory cache the worker keeps current, so the game thread never waits on disk.
 Records are fixed-size plain structs (`attempt_t`, `split_t`, `demo_t`, `pb_t`), so handing one
-to the worker never allocates. Times are game ticks; timestamps are UTC unix seconds; `no_time`
-(-1) means none.
+to the worker never allocates; only the list of an attempt's splits does, until the queue has
+room for as many. Times are game ticks; timestamps are UTC unix seconds; `no_time` (-1) means
+none.
 
 - Lifecycle: `open( folder )`, `close( )`, `opened( )`, `revision( )` (bumped when cached results
   change, so a screen rebuilds only then).
@@ -230,7 +238,7 @@ to the worker never allocates. Times are game ticks; timestamps are UTC unix sec
   two; it is true for a chamber with only a board time. A change bumps `revision( )`.
   `pb_splits( )` stays local-only: an imported board PB has no attempt behind it.
 - The player's own data imported from the boards (#523, appended):
-  `import_board( category, pbs, pb_count, history, history_count, golds, gold_count )` writes the
+  `import_board( category, pbs, history, golds )`, each list a `rows_t` (first row and count), writes the
   player's board PBs (`board_pb_t`), their PB history (`pb_t`, with the appended `m_board` set) and
   the best segments of their board runs (`board_gold_t`: map and `split_t`) to disk, marked as from
   the boards (schema 3: a `source` column on `pb_history` and `golds`, and a `board_pbs` table). It
@@ -244,6 +252,37 @@ to the worker never allocates. Times are game ticks; timestamps are UTC unix sec
   up to `m_attempts - m_finished`); attempts that reached `capacity - 1` or more count in the last.
   It returns the furthest segment with a reset plus one (capped at `capacity`), 0 without a reset.
   From the cache, at most `max_store_splits + 1` entries; no schema change.
+- Splits imported from another timer (#1244, appended): `import_splits( import, pb_splits,
+  golds, history )`, each list a `rows_t`, writes one category's imported run data:
+  a `splits_import_t` (source such as `"livesplit"`, map, category, PB ticks, attempt and finished
+  counts), its PB splits, best segments and PB history, in their own tables (schema 4:
+  `split_imports` and `split_import_rows`). Importing the same source and category again replaces
+  the earlier import; `remove_splits_import( source, category )` removes one (a null category:
+  every import of that source) and leaves the player's own rows untouched. Reads merge it:
+  `chamber( )` adds its attempt counts and takes the faster of its PB and the others in
+  `m_pb_ticks` (`m_local_pb_ticks` stays the player's own); `pb_splits( )` gives its splits only
+  while its PB is faster than the local one; `gold_splits( )` keeps the faster gold per split;
+  `pb_history( )` and `recent_pbs( )` include its rows (`m_board` false). Removing an import also
+  removes the attempts `import_attempts` brought for it.
+- Attempts imported from another timer (#1255, appended): `import_attempts( source, attempts,
+  attempt_count, splits, split_count )` writes `imported_attempt_t` records (an `attempt_t`, a
+  session number within the import, and where its reached splits sit in `splits`) as attempts
+  marked with their source, in sessions of their own (schema 5: a `source` column on `attempts` and
+  `sessions`). They replace the source's earlier attempts for each map and category they name, and
+  `import_splits` for a category drops its old ones too. An attempt starting within
+  `import_overlap_seconds` of one the player recorded for the same chamber is left out, so an
+  attempt is never counted twice. They count everywhere the player's own attempts do (`chamber( )`'s
+  counts, `history( )`, `reset_segments( )`), but never set a PB, a gold or the current session's
+  numbers. `history( )` keeps the newest by start time. Any thread may call it.
+- Deleting one of the player's own runs (#1950, appended): `runs( map, category, runs, capacity )`
+  gives the finished run-mode attempts played here as `run_t` records (id, ticks, start, whether it
+  is the local PB), fastest first, at most `max_store_history`. `forget_run( id )` deletes one with
+  its splits, queued like every write and in one transaction. The chamber's PB, its local
+  `pb_history` rows and the golds that the run had set are worked out again from the attempts that
+  are left, resets included, by the code that writes a new attempt's. Imported rows, other golds,
+  other categories and the demo files stay. An id that is gone, or of a reset, a practice or an
+  imported attempt, does nothing. An id is good until the next change of `revision( )`; a run that got
+  the id of a deleted one since is not deleted in its place. No schema change.
 - Leaderboard cache: `cache_response( )` and `cached_response( )`, the latter for the network
   worker only.
 - Each mod's key/value namespace: `mod_set( )`, `mod_get( )`.
@@ -324,7 +363,7 @@ at the API boundary. Functions that can fail return `false`, `0` or null and nev
   on Windows, stderr on Linux).
 
 Parsing a mapped image (PE or ELF headers, sections, pattern scans) is portable code in
-`memory/image.h` and `memory/pattern.h`, not part of this contract.
+`util/memory/image.h` and `util/memory/pattern.h`, not part of this contract.
 
 ## `os/http.h`
 
@@ -342,37 +381,51 @@ Added by task 2.10 (#24) next to `os/os.h`, which stays unchanged. In namespace 
 - `http_response_t` carries `http_status_t` (`ok`, `not_modified`, `http_error`,
   `network_error`, `timeout`, `cancelled`, `unavailable`), the status code, the bytes delivered,
   `ETag` and `Last-Modified`, and a short error text. Only a 2xx body reaches the sink.
+- `http_post( http_post_t )` (contract #939, approved 2026-12-09) performs one POST the same way. `m_request` gives the
+  URL, `User-Agent`, timeout, sink, progress and cancel; its conditional headers aren't sent. `m_content_type` is the
+  `Content-Type` header, `m_body` and `m_body_size` the body, borrowed for the call.
 - `http_status_name( )` for logs.
-- `http_post( http_post_t )` (contract #939, approved 2026-12-09, for board submission, #937)
-  performs one POST the same way: `m_request` gives the URL, `User-Agent`, timeout, sink,
-  progress and cancel (its conditional headers aren't sent), `m_content_type` the
-  `Content-Type` header and `m_body` / `m_body_size` the body, borrowed for the call. Redirects
-  are followed as for a GET.
 
 Asynchronous use (a queue, a worker, caching) is portable code in the feature that needs it; see
 `leaderboard/leaderboard.h`.
 
 ## `os/abi.h`
 
-The calling conventions of 32-bit x86 on each OS, the one place macros are allowed besides build
-defines. On Windows the game is built with MSVC; on Linux with GCC, where every function is
-cdecl and a member function takes `this` as its first stack argument, so the conventions expand
-to nothing there.
+The calling conventions of 32-bit x86 on each OS and a few compiler words, the one place macros are allowed
+besides build defines. They have MSVC's names. On Windows the game is built with MSVC, so `__thiscall`,
+`__stdcall` and `__fastcall` are the compiler's own words. On Linux it is built with GCC, where every function is
+cdecl and a member function takes `this` as its first stack argument, so the build defines all three as nothing
+(`p2sr_configure_target` in `CMakeLists.txt`). A target that isn't built that way doesn't compile.
 
-- `P2SR_THISCALL`: an engine member function called through a pointer
-  (`using fn_t = int( P2SR_THISCALL* )( void* self, int )`).
-- `P2SR_STDCALL`: COM (D3D9) and Win32; nothing on Linux, where DXVK-native's COM is cdecl.
-- `P2SR_CDECL`: free functions, varargs, console callbacks.
-- `P2SR_THISCALL_HOOK` and `P2SR_EDX`: a static callback that replaces a member function,
-  written `static int P2SR_THISCALL_HOOK Paint( void* self P2SR_EDX, int mode );`. On MSVC it
-  is `__fastcall` with an unused `edx` argument; on Linux a plain function. Chain to the
-  original through a `P2SR_THISCALL` pointer.
-- `P2SR_FORCEINLINE`, `P2SR_NOINLINE`, `P2SR_NAKED`.
-- `P2SR_REGISTER_THUNK( name, dispatch )` and `os::registers_t`: a naked thunk, written once per
+- `__thiscall`: an engine member function called through a pointer
+  (`using fn_t = int( __thiscall* )( void* self, int )`).
+- `__stdcall`: COM (D3D9) and Win32; nothing on Linux, where DXVK-native's COM is cdecl.
+- Free functions, varargs and console callbacks are cdecl, the default on both, so they need no word.
+- `__fastcall` and `__edx`: a static callback that replaces a member function,
+  written `static int __fastcall Paint( void* self, __edx, int mode );`. On MSVC `__edx` is an unused `void*`, on Linux
+  a type that takes no room among the arguments. Chain to the original through a `__thiscall` pointer. Only the game
+  may call such a function: GCC may inline a call of ours, and as that call has no `__edx`, every argument after `self`
+  then lands one parameter too early. A test that calls one itself hides it from the compiler (`hidden_table` in
+  `tests/fake_object.h`).
+- `__noinline`: a function the compiler must not inline.
+- `__register_thunk( name, dispatch )` and `os::registers_t`: a naked thunk, written once per
   compiler (MSVC `__asm`, GCC/Clang AT&T), for a patched call site with no usable calling
   convention. It saves every general register, aligns the stack for GCC-built code, calls
-  `extern "C" void P2SR_CDECL dispatch( os::registers_t* )`, restores the registers (including
+  `extern "C" void dispatch( os::registers_t* )`, restores the registers (including
   any the dispatch changed) and returns. Use it at namespace scope; the dispatch name must be
   unique in the program.
 
 Any other compiler, or a non-x86 target, is a build error.
+
+## `sdk/p2sr_mod.h`
+
+The public mod API: append-only within a major version (plan section 4, docs/modding.md). Each
+append is approved by the maintainer for its issue:
+- 1.1 (#169): the client's timers (`TIMER_*` events, `timer_ticks`, `set_status`).
+- 1.2 (#1018, approved for that issue): demo data in the speedrun moderators' Plugin Demo Data
+  format. `register_demo_data( mod, name, version )` claims a PLUGIN_DATA name (1 to 16
+  printable ASCII, not `SAR` or `P2SR`, one per library, unique), `write_demo_data( mod, data,
+  size )` writes one message (at most `P2SR_DEMO_DATA_MAX` bytes; refused when not recording or
+  when Run mode keeps the mod off), `set_demo_data_callback( mod, callback, context )` is called
+  at each demo file's start, where a mod writes its state, and `demo_recording( mod )`. The
+  client signs every demo; mods never write the signature or another name's data.

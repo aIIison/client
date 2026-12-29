@@ -20,30 +20,42 @@ Before each game start the scripts make sure Steam is running and signed in, sta
 (`-silent`) when it isn't and waiting up to 3 minutes for it; Steam goes down now and then while
 games start and stop. A Steam that is running is never stopped or restarted.
 
-Only one game runs at a time. When another Portal 2 is running (the user's, or another agent's
-test or bench), `game_test.ps1` and `bench.ps1` wait for it to close and give up after 15 minutes;
-they never start beside it or touch it.
+When another Portal 2 is running (the user's, or another agent's test or bench), `game_test.ps1`
+and `bench.ps1` wait for it to close and give up after 15 minutes; they never start beside it or
+touch it. The exception is `game_test.ps1 -Fast` on Windows: it plays one server tick a frame, so a
+busy computer can't change what happens, and it starts beside up to five other `-Fast` runs or
+`coop_test.ps1`'s two copies. Never beside the user's game or a run at the game's own speed.
 
-Options: `-Build <folder>` (default `build/vs2022-x86/Release` on Windows, `build/linux-x86` on
+Options: `-Build <folder>` (default `build/vs2022-x86/Release` on Windows, `build/linux-x86/Release` on
 Linux), `-Game <Portal 2 folder>` (default: found in Steam's libraries), `-TimeoutSeconds <n>`,
 `-KeepData`, which keeps the run's user data folder (the client's logs, DXVK's
-`portal2_d3d9.log`, and on Windows the game's `console.log`) and prints where it is, and `-DataFolder <folder>`, which uses and keeps
+`portal2_d3d9.log` and the game's `console.log`) and prints where it is, and `-DataFolder <folder>`, which uses and keeps
 that folder instead of a new one. Two runs given the same folder check what lasts across a game
 restart (`tests/game/fov_restart_set.cfg`, then `fov_restart_check.cfg`). Give it a folder of the
 test's own, never the player's user data folder.
 
-`-ProfileFiles <folder>` (Windows) copies a folder of the test's own into the game's test profile
+`-InstantSavestates` starts the game with instant savestates, the only savestates there are; a
+test that saves or loads one needs it. Without it the game starts as a player's does by default,
+with none of their hooks (#1019). It leaves the mark a game with them leaves in the run's user data
+folder and answers the boot step's question with them (#1218). Every run answers that question
+through `P2SR_INSTANT_ANSWER` (`-InstantAnswer`, `without` unless given), which the boot step reads
+only with `-p2sr_test`, so a hidden run never waits on the dialog.
+
+The startup film plays at every start of a build that has it, but not under `-p2sr_test`. A test about the film sets
+`P2SR_STARTUP_FILM`, as `tests/game/game_restart.ps1` does.
+
+`-ProfileFiles <folder>` copies a folder of the test's own into the game's test profile
 before the game starts. The profile is the game's first search path, so the game reads those files
 as its own without anything written to the install: `tests/game/plugin_block.ps1` gives the engine
-an `addons/*.vdf` that way (#933). Linux runs have no test profile of their own yet (#868).
+an `addons/*.vdf` that way (#933).
 
 `-Installed` runs the client the way a player does: the build is installed into `client/` of the
 run's folder (`scripts/install.ps1`) and started without `-p2sr_data`, so the client picks its
 default user data folder. The game alone gets `APPDATA` (`XDG_DATA_HOME` on Linux) pointing at the
 run's folder, so that default is `<run folder>/P2SR Client` (`p2sr-client` on Linux), laid out like
 the player's own. `tests/game/history.ps1` uses it to check the run history across a restart (#354).
-`tests/game/newer_dxvk.ps1` uses it to check which `dxvk_d3d9.dll` the game loads with *Newer DXVK*
-on and off, and that nothing in the game's `bin/` changes (#383).
+`tests/game/bundled_dxvk.ps1` uses it to check that the game draws through the client's DXVK, or
+through its own when that is missing, and that nothing in the game's `bin/` changes (#383).
 With `-Build` set to an extracted release package (docs/releasing.md), it installs and boots the
 package the way a tester would.
 
@@ -55,8 +67,14 @@ package the way a tester would.
    core's first lines go to that folder too.
 2. Starts the game through the boot binary with `-p2sr_test <script>`.
    - **Windows:** the game runs as a second copy beside any game the player has open, in its own
-     profile under `%TEMP%\p2sr-test`. Its window is never shown or activated, it can't make
-     itself topmost or change the display mode, it runs at below-normal CPU, GPU and memory
+     profile under `%TEMP%\p2sr-test`, on a desktop of its own that is never switched to: none
+     of its windows can appear on the player's screen and none of their mouse or keyboard input
+     reaches it (#1387). `-SameDesktop` runs it on the player's desktop instead, for the few
+     checks that need it (exclusive fullscreen, an unfocused game): there its window is never
+     shown or activated and it can't make itself topmost or change the display mode; a game
+     whose focus calls couldn't be blocked is ended before it runs. Either way the launcher
+     ends the game at once if a window of it ever shows on the player's desktop or takes their
+     foreground, and the run fails with the reason. It runs at below-normal CPU, GPU and memory
      priority, and it is muted in the Windows mixer from its first sound. It also stays out of
      the way of other Source games: they would otherwise make each other reload their GPU
      resources whenever one of them creates its device. See `scripts/lib/game_launcher.cs`.
@@ -64,18 +82,29 @@ package the way a tester would.
      `Start-BackgroundGame`), so a test copy never asks Windows Firewall for access. Each build
      folder's `p2sr.exe` would otherwise be a new program and prompt the player again.
      `Start-BackgroundGame` also adds `-p2sr_no_focus_sleep`, which turns the client's
-     *Don't sleep when unfocused* row on in that run's data folder (#563): a game that never has
+     *Full speed in the background* row on in that run's data folder (#563): a game that never has
      focus would otherwise run at about 20 fps. A test that measures the stock unfocused rate
      turns it off with `p2sr_feature no_focus_sleep 0`.
    - **Linux:** the game runs under `gamescope --backend headless`, or `xvfb-run` when gamescope
-     isn't installed, with no sound (`-nosound`, the SDL dummy audio driver). Nothing appears on
-     the player's screen.
+     isn't installed, with no sound (`-nosound`, and SDL's dummy audio driver with `-Mixer`). Nothing appears on
+     the player's screen. Both end with the game they started, so `tests/game/game_restart.ps1`,
+     whose game starts itself again, brings an `Xvfb` of its own (`Start-HiddenDisplay`), with
+     `picom` or `xcompmgr` on it for the startup film when the build has one. The
+     game's profile is its own too (#868), made by `New-LinuxTestProfile` in
+     `scripts/lib/game_process.ps1` under `/tmp/p2sr-test` like the Windows one: a `gameinfo.txt`
+     that mounts the install's folders by absolute path, its own `cfg/` and hard links to the
+     workshop maps. The engine lowercases the paths it opens, so a `TMPDIR` with capitals is
+     refused. Without a graphics card (llvmpipe) a level runs at about 0.6 frames a second, in the
+     stock game too, and both get slower while it runs: wait with `p2sr_wait_seconds`, or for few
+     frames.
 3. Waits for `[p2sr] test PASS` or `[p2sr] test FAIL: ...` in `logs/test.log` of that user data
    folder, or for the game to exit.
 4. Closes the game it started (only that process), deletes its profile and, without `-KeepData`,
    the user data folder, and prints the test log.
 
-Nothing is written to the game folder.
+Nothing is written to the game folder. Before each game start, the test folders that ended runs
+left in the temp folder and that nothing changed for a day are removed, ones kept with `-KeepData`
+there included.
 
 ### The player's own config (#866)
 
@@ -85,7 +114,8 @@ player's cloud `config.cfg` over its profile's own at startup, and every config 
 quit, or a script's `host_writeconfig <name>`) went back into the player's cloud folder: a test's
 `name2` and the launch's `cl_allowdownload 0` / `cl_allowupload 0` ended up in the player's
 config (docs/re/cloud_config.md). Now:
-- **Windows:** the test profile's `cfg/config.cfg` is read-only (`game_launcher.cs`). The game
+- **Both:** the test profile's `cfg/config.cfg` is read-only (`game_launcher.cs` on Windows,
+  `chmod 0444` in `New-LinuxTestProfile` on Linux; the Linux `engine.so` checks it the same way). The game
   can't copy the cloud's over it, and its config writer refuses it (`Config file
   cfg/config.cfg is read-only!!`) before it would copy it into the cloud. This holds for the
   stock game too (`bench.ps1`).
@@ -93,14 +123,22 @@ config (docs/re/cloud_config.md). Now:
   frame, so a config of any other name (`host_writeconfig p2sr_load_uncap.cfg`) is written into
   the test profile only. The value is set without the ConVar's change callback, which would
   write it into the player's registry.
-- **Linux:** the run still uses the install's own profile, so the game writes its config into
-  the game folder at quit and loads the player's cloud config; #868 gives it a profile of its
-  own.
 
-`tests/game/cloud_config.ps1` checks it: every file in the player's Portal 2 cloud folders, and
-Steam's cloud setting for the game, the same before and after a run that writes `config.cfg`
-and another config. It waits until no other Portal 2 is open, so the player's own game can't
-change the files during the run, and names files without the account folder.
+`tests/game/cloud_config.ps1` checks it on both systems: every file in the player's Portal 2
+cloud folders (`<Steam>/userdata/<account>/620/remote`, `~/.local/share/Steam` on Linux) and in
+the install's own `portal2/cfg`, and on Windows Steam's cloud setting for the game, the same
+before and after a run that writes `config.cfg` and another config. The Linux engine keeps no
+such setting: there `cl_cloud_settings` starts at 0x7fff or 0 and its change callback writes
+nothing. It waits until no other Portal 2 is open, so the player's own game can't change the
+files during the run, and names files without the account folder.
+
+`tests/game/quit.ps1` quits the game right after its start, from the menu, from a level and from split screen, and checks
+that each one ends by itself and whole ([renderer.md](re/renderer.md#quitting-who-ends-the-device)). `game_test.ps1`
+ends the game itself at PASS, so a crash while quitting doesn't show there.
+
+`tests/game/config_saving.ps1` has the game write a real `config.cfg`: it makes the profile's own writable once
+the game has shown, with a config of another name, that nothing it writes goes to the cloud. A test's own
+`cfg/config.cfg` (`-ProfileFiles`) replaces the default one, read-only too.
 
 Each Windows test profile also leaves a `HKCU\Software\Valve\Source\<profile path>\Settings`
 registry key, named after its `%TEMP%\p2sr-test\<job>\portal2` folder: the engine's settings key
@@ -125,6 +163,8 @@ engine draws its first frame.
 | `p2sr_expect_state demo_playback 0\|1` | fails unless a demo is or isn't playing |
 | `p2sr_expect_state coop_role none\|host\|guest` | fails unless this game is in single player, hosts coop or is a coop guest |
 | `p2sr_expect_state partner 0\|1` | fails unless the coop partner's player is or isn't seen (real coop: [testing-coop.md](testing-coop.md)) |
+| `p2sr_expect_state match_session 0\|1` | fails unless the game's matchmaking has no session or has one, of any kind; `unknown` until the client found it |
+| `p2sr_expect_state finished_courses <count>` | fails unless Solo Co-op's hub is set to have this many courses finished ([re/coop_campaign.md](re/coop_campaign.md)); -1 is off |
 | `p2sr_pass` | ends the test as passed |
 | `p2sr_fail <message>` | ends the test as failed with that message |
 
@@ -134,7 +174,17 @@ client logs the result and quits the game.
 
 The client always runs `cl_mouseenable 0` first, so a test copy never takes the mouse, whatever
 the script does. The client's own commands (`p2sr_status`, `p2sr_debug_events`, a feature's
-`p2sr_...` commands) are console commands like any other.
+`p2sr_...` commands) are console commands like any other. The ones that print live gameplay
+(`p2sr_debug_events`, `_pause_trace`, `_project`, `_coop`, `_drive`, `_client_player`) work in
+Practice, and in Run mode only in a test launch. A switch to Run turns off whatever a development
+command left on (also a drive, the drawing, `p2sr_coop_spawn_test`, `p2sr_pacing_test` and
+`p2sr_debug_finished_courses`), in a test too: a script that needs a log after it turns it on again.
+`p2sr_ui_probe` clicks, types and scrolls only in a test launch; elsewhere it just reports.
+
+The client's status lines and traces (a feature's "the panel was kept hidden", the loading
+lines, the recorded partner's waits) print only while Settings > General > Client details
+is on (#1036). A script that reads them starts with `+p2sr_hold console_details`, which
+holds the row on for the run without saving it; errors and command answers always print.
 
 **Dragging in a screen and recording without slowing the game (#574).** Two test-mode-only
 commands help scripts that show the client in use (the showcase's in-game footage):
@@ -147,13 +197,14 @@ commands help scripts that show the client in use (the showcase's in-game footag
   console), `glide handle <name> <dx> <dy> [ms]`
   (the trigger editor's handle of the selected zone: right, left, front, back, top, bottom,
   centre), `press`, `release`, `click` (`right`/`middle` too), `wait <ms>`, `key <name>
-  [shift|ctrl|alt]`, `type <text>` and `hide`. Wait in the script (`p2sr_wait_seconds`) for the
+  [shift|ctrl|alt]`, `type <text>`, `hide` and `rate <moves a second>` (glides then send as many moves
+  as such a mouse, instead of one a frame). Wait in the script (`p2sr_wait_seconds`) for the
   steps to play.
 - `p2sr_test_record <name> [fps] [seconds]` (and `p2sr_test_record stop`) records the game as
   the player sees it into `logs/<name>_<n>.qoi` without throttling it, unlike
   `p2sr_test_capture`: a frame is copied only when the next 1/fps s of wall time is due, the
   copy is mapped a few frames later when the GPU is done with it, and worker threads write it as
-  QOI images, about a quarter of the bytes of a BMP (`src/ui/frame_recorder.h`). n counts 1/fps steps from the start, so the frames play back
+  QOI images, about a quarter of the bytes of a BMP (`src/ui/render/frame_recorder.h`). n counts 1/fps steps from the start, so the frames play back
   in real time at fps; a step without a frame is a gap in the numbers. `logs/<name>.txt` then
   holds the frames saved, dropped (no copy free) and skipped (the game was slower than fps),
   and the game's own frame rate and longest frame during the recording.

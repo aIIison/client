@@ -7,15 +7,8 @@
 #include <cstdint>
 #include <string>
 
-// where a HUD element sits, and the HUD layout editor's geometry: anchors,
-// snapping with guides, clamping and hit testing. Pure functions on plain
-// numbers, so the tests cover them without a UI.
-//
-// A position is an anchor (a corner, an edge's middle or the centre) plus an
-// offset in fractions of the screen: the element's own anchor point sits at
-// the screen's anchor point moved by the offset. An element anchored to the
-// right keeps its distance from the right edge on any screen, a centred one
-// stays centred, whatever its size and the aspect ratio.
+// where a HUD element sits, and the HUD layout editor's geometry: anchors, snapping with guides, clamping and hit
+// testing. Pure functions on plain numbers, so the tests cover them without a UI.
 namespace p2sr::hud {
 	enum class anchor_t : std::int32_t {
 		top_left,
@@ -45,25 +38,20 @@ namespace p2sr::hud {
 	// every anchor as a choice setting's list, anchor_count entries in anchor_t's order.
 	const setting_choice_t* anchor_choices( ) noexcept;
 
-	// an element's settings from when the HUD had one layout for every
-	// mode, hud_<id>_visible, _anchor, _x and _y (HudRegistry::add): kept
-	// only to move what they hold into the layouts (#336), so the Settings
-	// list leaves them out.
-	bool single_layout_setting( const char* name ) noexcept;
-
-	// the inputs element's shortest press from before it was the element's
-	// option (#787): kept only to move a player's value into the layouts,
-	// so the Settings list leaves it out too.
-	inline constexpr const char* old_inputs_hold_setting{ "hud_inputs_hold" };
-
-	// an element's place: the anchor and the offset, fractions of the screen.
+	// an element's place: its own anchor point sits at the screen's anchor point (a corner, an edge's middle or the
+	// centre) moved by the offset, in fractions of the screen. so one anchored to the right keeps its distance from
+	// the right edge on any screen, whatever its size.
 	struct layout_t {
 		anchor_t m_anchor{ anchor_t::top_left };
 		float    m_x{ };
 		float    m_y{ };
 	};
 
-	// the HUD layouts (#336): one per mode, each with its own elements
+	// where the element's anchor point is on the screen, as fractions of it, kept inside.
+	float screen_x( const layout_t& layout ) noexcept;
+	float screen_y( const layout_t& layout ) noexcept;
+
+	// the HUD layouts: one per mode, each with its own elements
 	// shown and their places. coop challenge mode is challenge mode.
 	enum class layout_id_t : std::int32_t {
 		challenge_mode,
@@ -74,7 +62,7 @@ namespace p2sr::hud {
 
 	inline constexpr std::size_t layout_count{ static_cast< std::size_t >( layout_id_t::count ) };
 
-	inline constexpr std::uint32_t layout_bit( layout_id_t layout ) noexcept {
+	constexpr std::uint32_t layout_bit( layout_id_t layout ) noexcept {
 		return 1u << static_cast< std::uint32_t >( layout );
 	}
 
@@ -112,7 +100,8 @@ namespace p2sr::hud {
 	};
 
 	// the element's box for a layout, its size and the screen's.
-	box_t layout_box( const layout_t& layout, float width, float height, float screen_width, float screen_height ) noexcept;
+	box_t layout_box( const layout_t& layout, float width, float height, float screen_width,
+	                  float screen_height ) noexcept;
 
 	// the layout that puts a box where it is, measured from the given anchor.
 	layout_t box_layout( const box_t& box, anchor_t anchor, float screen_width, float screen_height ) noexcept;
@@ -129,9 +118,8 @@ namespace p2sr::hud {
 	// -1 for none. boxes with a zero size are never hit.
 	std::int32_t hit_box( const box_t* boxes, std::size_t count, float x, float y ) noexcept;
 
-	// the safe margin from the screen edges and the snapping distance, as
-	// shares of the screen height: 40 and 8 pixels at the UI's 900-pixel
-	// design height (ui_dp_ratio), so they scale like the elements do.
+	// the safe margin from the screen edges and the snapping distance, as shares of the screen height (40 and 8 of 900
+	// pixels), like the stored layouts' positions, so a layout lands in the same place at any Interface scale.
 	inline constexpr float safe_margin_share{ 40.0f / 900.0f };
 	inline constexpr float snap_distance_share{ 8.0f / 900.0f };
 
@@ -159,22 +147,25 @@ namespace p2sr::hud {
 		std::size_t m_guide_count{ };
 	};
 
-	// snap a box being dragged: on each axis its nearest edge or centre line
-	// within distance pixels of a target line moves onto it. targets are the
-	// screen's edges and centre lines, the safe margin inside each edge
-	// (margin pixels), and the edges and centres of the other boxes. the
-	// guides are every target line the snapped box lines up with. distance 0
-	// snaps nothing (Alt while dragging) and shows no guides.
-	snap_t snap_box( const box_t& box, const box_t* others, std::size_t other_count, float screen_width, float screen_height, float margin, float distance ) noexcept;
+	// what a box snaps to: the other boxes and the screen, with a safe margin
+	// inside each edge, from as far as distance pixels; 0 snaps nothing.
+	struct snap_area_t {
+		const box_t* m_others;
+		std::size_t  m_other_count;
+		float        m_width;
+		float        m_height;
+		float        m_margin;
+		float        m_distance;
+	};
 
-	// a box resized by a handle at its bottom-right corner held at x, y
-	// (#875), its top-left corner staying put. it keeps its shape (the size
-	// option is one scale), so the edge farther past the pointer follows it,
-	// and a right or bottom edge within distance pixels of a target line
-	// (snap_box's targets) moves onto it, the other edge with it. the scale
-	// stays between least and most of the box's, and the box on the screen.
-	// the guides are what the final box lines up with; distance 0 snaps
-	// nothing and shows no guides.
-	snap_t snap_resize( const box_t& box, float x, float y, float least, float most, const box_t* others, std::size_t other_count, float screen_width, float screen_height, float margin,
-	                    float distance ) noexcept;
+	// snap a box being dragged: on each axis its nearest edge or centre line moves onto the target line within the
+	// area's distance. targets are the screen's edges and centre lines, the safe margin inside each edge and the
+	// other boxes' edges and centres. the guides are the targets it lines up with.
+	snap_t snap_box( const box_t& box, const snap_area_t& area ) noexcept;
+
+	// a box resized by its bottom-right handle held at x, y, its top-left corner staying put. it keeps its shape: the
+	// edge farther past the pointer follows it, or snaps as in snap_box, the other edge with it. the scale stays
+	// between least and most of the box's, and the box on the screen, or as far past its edge as it was.
+	snap_t snap_resize( const box_t& box, float x, float y, float least, float most,
+	                    const snap_area_t& area ) noexcept;
 }

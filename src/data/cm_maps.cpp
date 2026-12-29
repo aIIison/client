@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+// looking up a challenge mode chamber or its chapter.
+
 namespace p2sr {
 
 	const cm_map_t* find_cm_map( const char* file ) noexcept {
@@ -11,6 +13,7 @@ namespace p2sr {
 		for( const cm_map_t& map : cm_maps )
 			if( std::strcmp( map.m_file, file ) == 0 )
 				return &map;
+
 		return nullptr;
 	}
 
@@ -18,6 +21,7 @@ namespace p2sr {
 		for( const cm_chapter_t& entry : cm_chapters )
 			if( entry.m_mode == mode && entry.m_number == chapter )
 				return entry.m_name;
+
 		return nullptr;
 	}
 

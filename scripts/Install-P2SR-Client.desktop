@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install P2SR Client
+Comment=Download and install the newest P2SR Client for Portal 2
+Exec=sh -c "{ curl -fsSL https://raw.githubusercontent.com/aIIison/client/main/scripts/get.sh || wget -qO- https://raw.githubusercontent.com/aIIison/client/main/scripts/get.sh; } | sh; echo; echo Press Enter to close this window.; read answer"
+Icon=system-software-install
+Terminal=true
+Categories=Game;

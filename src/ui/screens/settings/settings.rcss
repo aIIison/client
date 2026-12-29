@@ -1,41 +1,77 @@
-/* The layout every Settings page shares: the navigation on the left (the
-   settings list's page with its sections, then each page from
-   SettingsScreen::add_page) and the page's own content on the right. settings.rml and each page's document
-   (screens/mods/mods.rml) link it after the screen template. */
-body {
-	background-color: #0E0F11;
-}
-
+/* The layout every Settings page shares, over the picture: the pages at the
+   left with the open one's sections, the page's rows beside them, and what
+   the picked row does at the bottom right. settings.rml and each page's
+   document link it after the screen template, theme/backdrop.rcss and
+   theme/browser.rcss. Only the pages and the picked row's words are tilted:
+   what floats over the rows is placed by C++. */
 .settings-page {
-	display: flex;
-	flex-direction: row;
-	flex: 1 1 auto;
-	padding: 48dp 64dp;
-	gap: 48dp;
-	box-sizing: border-box;
-	height: 100%;
+	position: relative;
+	align-items: stretch;
 }
 
+/* the two tilted columns, each seen from the middle of the screen. */
+.nav-stage,
+.about-stage {
+	display: flex;
+	flex: 0 0 266dp;
+	margin-left: -20dp;
+	perspective-origin: 330% 50%;
+}
+
+.about-stage {
+	flex: 0 1 380dp;
+	margin-left: auto;
+	min-width: 300dp;
+	perspective-origin: -130% 50%;
+}
+
+/* the picture stays open beside the rows, which end further right on a page of wide rows (its body is a wide-page) and on a small screen. */
+.settings-ground .backdrop-fade-left {
+	width: 82%;
+}
+
+.wide-page .settings-ground .backdrop-fade-left {
+	width: 116%;
+}
+
+.settings-ground .backdrop-corner-right {
+	width: 80%;
+	height: 84%;
+}
+
+/* a page as wide as the screen (the key map) covers it. */
+.settings-cover {
+	position: absolute;
+	left: 0dp;
+	top: 0dp;
+	width: 100%;
+	height: 100%;
+	background-color: #070A0CC7;
+	pointer-events: none;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.settings-cover.hidden {
+	opacity: 0;
+}
+
+.settings-version {
+	font-size: 20dp;
+	color: #9AA4AB;
+}
+
+
+/* -- the pages -- */
 .settings-nav {
 	display: flex;
 	flex-direction: column;
-	flex: 0 0 240dp;
-	gap: 8dp;
-	min-width: 0dp;
+	flex: 1 1 0dp;
+	padding: 42dp 0dp 64dp 0dp;
+	box-sizing: border-box;
 }
 
-/* a screen's title: title-m, as on every other screen. */
-.settings-title {
-	flex-shrink: 0;
-	font-size: 26dp;
-	font-weight: 600;
-	color: #FFFFFF;
-	margin-bottom: 16dp;
-}
-
-/* the pages and the sections under the open one: one line each, never
-   squeezed, all of them in view at 1600x900 and 1280x720 (#898); a list
-   too long for the screen scrolls. */
+/* all of them in view at 1600x900 and 1280x720; a list too long for the
+   screen scrolls. */
 .settings-nav-list {
 	flex: 1 1 0dp;
 	min-height: 0dp;
@@ -43,169 +79,600 @@ body {
 }
 
 .nav-page,
-.nav-section {
+.nav-section,
+.nav-link {
 	display: block;
 	white-space: nowrap;
 	overflow: hidden;
-	tab-index: auto;
-	transition: background-color border-color color 0.12s quadratic-out;
+	color: #C3CACF;
+	transition: background-color color 0.12s quadratic-out;
+}
+
+/* a new group of pages. */
+.nav-group {
+	height: 18dp;
 }
 
 .nav-page {
-	margin-bottom: 2dp;
-	padding: 8dp 16dp;
-	border-radius: 10dp;
-	border: 1dp transparent;
-	font-size: 16dp;
+	padding: 0dp 20dp 2dp 20dp;
+	line-height: 38dp;
+	font-size: 25dp;
+	font-weight: 500;
+}
+
+.nav-page.selected {
+	background-color: #FFFFFF26;
 	font-weight: 600;
-	color: #C9CDD3;
+	color: #F2F4F5;
 }
 
-.nav-page:hover {
+.nav-page:hover,
+.nav-section:hover,
+.nav-link:hover {
 	color: #FFFFFF;
-	background-color: #FFFFFF08;
-	border-color: #FFFFFF0F;
 }
 
-/* the game options pages' document picks its own entry by its screen
-   (game_options.rml, #941). */
-.nav-page.selected,
-body[p2sr-screen="game_options_video"] .nav-entry[nav-page="video"] .nav-page,
-body[p2sr-screen="game_options_audio"] .nav-entry[nav-page="audio"] .nav-page,
-body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-page {
-	color: #FFFFFF;
-	background-color: #5B9DFF1F;
-	border-color: #5B9DFF59;
+.nav-sections {
+	padding: 5dp 0dp 7dp 0dp;
 }
 
 .nav-section {
-	margin-left: 16dp;
-	padding: 6dp 14dp;
-	border-left: 2dp #FFFFFF14;
-	font-size: 14dp;
-	color: #9BA1AB;
-}
-
-/* the open page's sections, under it; the last leaves room before the
-   next page. */
-.nav-sections {
-	margin-bottom: 8dp;
-}
-
-.nav-section:hover {
-	color: #ECEDEF;
+	padding: 0dp 20dp 0dp 36dp;
+	line-height: 28dp;
+	font-size: 20dp;
+	color: #9AA4AB;
 }
 
 .nav-section.selected {
-	color: #FFFFFF;
-	border-left-color: #5B9DFF;
-	background-color: #5B9DFF14;
+	font-weight: 600;
+	color: #F2F4F5;
 }
 
-/* the keys under the list, outside its scrolling. */
-.settings-hints {
+/* the sub-sections of a page this document has no names for (another document's, or the page the list just left): only
+   their space is seen to open and close. */
+.nav-sections.unnamed {
+	opacity: 0;
+	transition: none;
+}
+
+.nav-blank {
+	pointer-events: none;
+}
+
+/* what is done to the page, under the pages. */
+.nav-links {
 	flex-shrink: 0;
-	flex-wrap: wrap;
-	row-gap: 8dp;
 }
 
-/* the page takes the width the navigation leaves: sized from that, not
-   from its content, which a flex box would lay out once more, the whole
-   list with it, only to measure it (#941). */
+.nav-link {
+	padding: 0dp 20dp;
+	line-height: 36dp;
+	font-size: 22dp;
+}
+
+.nav-link.selected {
+	background-color: #FFFFFF26;
+	color: #F2F4F5;
+}
+
+/* it goes with the page behind a search's results, and keeps its place. */
+.page-button {
+	transition: opacity 0.12s quadratic-out;
+}
+
+.page-button.hidden {
+	opacity: 0;
+	pointer-events: none;
+}
+
+/* -- the rows -- */
+
+/* sized from the room it gets, not from its content, which a flex box would
+   lay out once more, the whole list with it, only to measure it. */
 .settings-main {
+	position: relative;
 	display: flex;
 	flex-direction: column;
-	flex: 1 1 0dp;
-	gap: 20dp;
+	flex: 0 1 584dp;
+	margin-left: 18dp;
+	padding-top: 18dp;
 	min-width: 0dp;
 }
 
-/* relative: a key capture's prompt lies over it. */
-.settings-bar {
+/* rows with more on them than a value. */
+.settings-main.wide {
+	flex-basis: 860dp;
+}
+
+.settings-main.full {
+	flex: 1 1 0dp;
+}
+
+.settings-list {
+	position: relative;
+	flex: 1 1 0dp;
+	min-height: 0dp;
+	overflow-y: auto;
+	padding: 0dp 18dp 48dp 0dp;
+}
+
+.settings-list scrollbarvertical sliderbar {
+	margin: 24dp 3dp 2dp 4dp;
+	background-color: #FFFFFF4D;
+}
+
+/* what the picked row does, at the bottom right. */
+.settings-about {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	flex: 1 1 0dp;
+	padding-bottom: 72dp;
+	box-sizing: border-box;
+}
+
+.about-label {
+	line-height: 52dp;
+	font-size: 46dp;
+	font-weight: 600;
+	color: #F2F4F5;
+	word-break: break-word;
+}
+
+.about-text {
+	margin-top: 14dp;
+	line-height: 32dp;
+	font-size: 25dp;
+	color: #C3CACF;
+}
+
+.about-hints {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 14dp 28dp;
+	margin-top: 32dp;
+}
+
+.about-hints .hint {
+	font-size: 22dp;
+	color: #DCE1E4;
+	white-space: nowrap;
+}
+
+/* the page's sub-section, over its rows; while searching, a page's name. */
+.owner-heading {
+	min-height: 26dp;
+	margin: 24dp 0dp 6dp 0dp;
+	padding-left: 20dp;
+	line-height: 26dp;
+	font-size: 20dp;
+	color: #9AA4AB;
+}
+
+/* how many it has. */
+.heading-count {
+	margin-left: 10dp;
+	color: #C3CACF;
+}
+
+.section-heading {
+	margin: 14dp 0dp 4dp 0dp;
+	padding-left: 20dp;
+	line-height: 24dp;
+	font-size: 18dp;
+	font-weight: 500;
+}
+
+/* in line with the rows' controls. */
+.heading-buttons {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+	margin: -4dp 16dp -4dp 0dp;
+}
+
+/* the text on the page while a list has nothing. */
+.settings-list .empty-state {
+	padding: 10dp 20dp;
+	line-height: 28dp;
+	font-size: 22dp;
+}
+
+/* a setting: its label, and its control at the right. The picked one is
+   white, one opened from the search stays marked. */
+.setting {
+	min-height: 51dp;
+	padding: 4dp 16dp 4dp 20dp;
+	box-sizing: border-box;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.setting.highlighted {
+	background-color: #FFFFFF26;
+}
+
+.setting:hover {
+	background-color: #FFFFFF14;
+}
+
+.setting.selected,
+.setting.selected:hover {
+	background-color: #F2F4F5;
+}
+
+/* a row's text stacks as plain blocks, not the theme's flex column: laying
+   the rows out (ending a search, turning a page) then costs a quarter less. */
+.setting-text {
+	display: block;
+	flex: 1 1 0dp;
+	min-width: 0dp;
+}
+
+.setting-label {
+	font-size: 26dp;
+	font-weight: 500;
+	transition: color 0.12s quadratic-out;
+}
+
+.setting-description,
+.setting-range,
+/* a line high even once its text went: it closes with the row, not before it. */
+.setting-note {
+	min-height: 24dp;
+	font-size: 20dp;
+	color: #9AA4AB;
+	transition: color 0.12s quadratic-out;
+}
+
+/* what the row does stands at the screen's side. */
+.list-row .setting-description {
+	display: none;
+}
+
+.setting-note.conflict {
+	color: #FFA850;
+}
+
+.setting-note.locked {
+	color: #C3CACF;
+}
+
+.setting-controls {
 	position: relative;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 16dp;
+	gap: 12dp;
+	flex-shrink: 0;
 }
 
-/* the list takes the room the bar and the hints leave: sized from that,
-   not from its rows, which would be laid out once more to measure them
-   (#910). */
-.settings-list {
-	flex: 1 1 0dp;
-	min-height: 0dp;
-	overflow-y: auto;
-	padding-right: 12dp;
+/* a row that ends in a word: the word's end stands where a switch's does, its padding outside. */
+.setting-controls.ends-in-word {
+	left: 12dp;
 }
 
-/* a row's text field (the theme's .text-field), and the bar's search
-   field on every page that searches its settings. */
+/* a locked row dims its label and controls, never its note. */
+.setting.disabled {
+	opacity: 1;
+}
+
+.setting.disabled .setting-label,
+.setting.disabled .setting-controls {
+	opacity: 0.4;
+}
+
+/* a value: plain text, its field's ground only under the pointer. */
+.setting .dropdown-button,
+.setting .number-field .text-field.number,
+.setting .number-field .button.stepper {
+	background-color: transparent;
+	font-size: 24dp;
+	font-weight: 500;
+	transition: background-color color 0.12s quadratic-out;
+}
+
+.setting .number-field .text-field.number {
+	width: 68dp;
+	padding: 3dp 0dp 5dp 0dp;
+	text-align: center;
+}
+
+/* after a slider the numbers line up at the right. */
+.setting .number-field .text-field.number.wide {
+	text-align: right;
+}
+
+.setting .number-field .text-field.number:hover,
+.setting .number-field .text-field.number:focus {
+	background-color: #FFFFFF1F;
+}
+
+.setting .number-field .button.stepper {
+	width: 28dp;
+	color: #C3CACF;
+}
+
+/* its sign in line with the other values. */
+.setting .number-field .text-field.number + .button.stepper {
+	margin-right: -8dp;
+}
+
+.setting .number-field .button.stepper:hover {
+	color: #FFFFFF;
+}
+
+.setting .number-field {
+	gap: 4dp;
+}
+
+.setting number-slider {
+	width: 140dp;
+}
+
+.setting .slider-fill {
+	background-color: #F2F4F5;
+}
+
+.setting .dropdown {
+	width: 220dp;
+}
+
 .setting .text-field {
 	width: 240dp;
-}
-
-.setting .text-field.number {
-	width: 72dp;
-}
-
-.search {
-	flex: 1 1 auto;
-	width: auto;
-}
-
-/* the sub-section shown, over its rows; while searching, each sub-section
-   with a match under a smaller heading. */
-.owner-heading {
 	font-size: 22dp;
-	font-weight: 600;
+}
+
+/* a favourite's star; and beside a name, a row's values by place ("CM: 60"),
+   or whether a file is in use or loaded. */
+.row-star {
+	width: 17dp;
+	height: 17dp;
+	margin-left: 14dp;
+	vertical-align: middle;
+	image-color: #6DBEFF;
+}
+
+.setting .badge {
+	margin-left: 12dp;
+	padding: 0dp;
+	background-color: transparent;
+	font-size: 20dp;
+	font-weight: 500;
+}
+
+/* a file's own name after its label: a route's, a mod's version. */
+.map-name {
+	margin-left: 12dp;
+	font-size: 20dp;
+	color: #9AA4AB;
+}
+
+/* a map's set or route: its names and tags stay on one line, so the row keeps its height while it asks a question. */
+.map-line {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+
+/* Reset, and a heading's Reset section, fade in only when they'd change
+   something, and keep their place so nothing moves. */
+.reset,
+.reset-section {
+	transition: opacity background-color color 0.12s quadratic-out;
+}
+
+.reset.unchanged,
+.reset-section.unchanged {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.setting .button.small.icon-button.ghost img {
+	image-color: #DCE1E4;
+}
+
+/* a row's buttons are words until the pointer is on them; only its main action is filled. */
+.setting .button.small,
+.setting .button.compact {
+	background-color: transparent;
+	font-size: 20dp;
+}
+
+.setting .button.small:hover,
+.setting .button.compact:hover {
+	background-color: #FFFFFF1F;
+}
+
+.setting .button.small.primary {
+	background-color: #1C86E0;
 	color: #FFFFFF;
-	margin: 24dp 0dp 4dp 0dp;
 }
 
-.section-heading {
-	margin: 16dp 0dp 4dp 4dp;
+.setting .button.small.primary:hover {
+	background-color: #3598EC;
 }
 
-/* a section's picture under its heading: the Crosshair section's live
-   preview (#774), drawn pixel for pixel on a dark square. */
-.heading-image {
-	margin: 4dp 0dp 8dp 4dp;
+/* -- the picked row's parts, dark on its white -- */
+.setting.selected .setting-label,
+.setting.selected .dropdown-button,
+.setting.selected .number-field .text-field.number,
+.setting.selected .number-field .button.stepper,
+.setting.selected .button.small {
+	color: #0F1316;
 }
 
-.heading-image img {
+.setting.selected .setting-label {
+	font-weight: 600;
+}
+
+.setting.selected .setting-description,
+.setting.selected .setting-range,
+.setting.selected .setting-note,
+.setting.selected .map-name,
+.setting.selected .key-none,
+.setting.selected .key-more {
+	color: #0F1316B3;
+}
+
+.setting.selected .badge {
+	color: #0F1316B3;
+}
+
+.setting.selected .setting-note.conflict,
+.setting.selected .badge.behind {
+	color: #B04A00;
+}
+
+.setting.selected .badge.accent {
+	color: #1C6FB8;
+}
+
+.setting.selected .row-star {
+	image-color: #1C6FB8;
+}
+
+.setting.selected .dropdown-button img,
+.setting.selected .button.small.icon-button.ghost img,
+.setting.selected.advanced-row img,
+.setting.selected .search-result-go {
+	image-color: #0F1316;
+}
+
+.setting.selected .button.small,
+.setting.selected .button.compact {
+	background-color: #0F13161F;
+	color: #0F1316;
+}
+
+.setting.selected .button.small:hover,
+.setting.selected .button.compact:hover {
+	background-color: #0F131633;
+}
+
+.setting.selected .button.small.stepper,
+.setting.selected .button.small.icon-button.ghost {
+	background-color: transparent;
+}
+
+.setting.selected .button.small.primary {
+	background-color: #1C86E0;
+	color: #FFFFFF;
+}
+
+.setting.selected .text-field {
+	background-color: #0F131614;
+	color: #0F1316;
+}
+
+.setting.selected .number-field .text-field.number {
+	background-color: transparent;
+}
+
+.setting.selected .number-field .text-field.number:hover,
+.setting.selected .number-field .text-field.number:focus {
+	background-color: #0F13161F;
+}
+
+.setting.selected .slider-track,
+.setting.selected .toggle,
+.setting.selected:hover .toggle {
+	background-color: #0F131640;
+}
+
+.setting.selected .toggle.on,
+.setting.selected:hover .toggle.on {
+	background-color: #1C86E0;
+}
+
+.setting.selected .slider-fill,
+.setting.selected .slider-knob {
+	background-color: #0F1316;
+}
+
+.setting.selected .kbd {
+	border-color: #0F131680;
+	color: #0F1316;
+}
+
+/* the crosshair on three walls, under its row. the picture is drawn
+   pixel for pixel. */
+.walls {
+	display: flex;
+	flex-direction: row;
+	gap: 14dp;
+	padding: 14dp 16dp 14dp 20dp;
+}
+
+.wall {
+	position: relative;
+	flex: 1 1 0dp;
+	height: 170dp;
+	text-align: center;
+}
+
+.wall img {
 	width: 128dp;
 	height: 128dp;
-	background-color: #1A1D22;
-	border-radius: 6dp;
+	margin-top: 21dp;
 }
 
-/* a page's empty list (the theme's .empty-state) under the bar. */
-.settings-list .empty-state {
-	padding: 24dp 4dp;
+.wall span {
+	position: absolute;
+	left: 12dp;
+	bottom: 10dp;
+	font-size: 18dp;
+	color: #F2F4F5;
 }
 
-/* a row the search hides is gone at once (display: none): an opacity
-   transition on it would only be worked out on every frame for nothing
-   (#910). Shown again, it still fades in. */
-.settings-list .swap.hidden {
-	transition: none;
+.wall.white {
+	decorator: vertical-gradient( #D9DCDD #A9B0AF );
+}
+
+.wall.white span {
+	color: #15171B;
+}
+
+.wall.metal {
+	decorator: vertical-gradient( #586067 #343A40 );
+}
+
+.wall.dark {
+	decorator: vertical-gradient( #16181A #08090A );
+}
+
+/* a focused row scrolls into view whole, its bottom clear of the footer
+   too: the marker sits in the row itself (its parent is what scrolls into
+   view) and takes no room in it. */
+keep-in-view.whole-row {
+	position: absolute;
+}
+
+/* the rows a search hides, or that a page has no use for: gone and back at
+   once, all of them together, while what replaces them fades in. */
+.list-row.hidden {
+	display: none;
 }
 
 /* key binding, on every page that binds keys: a key row's button, and the
    prompt a capture shows (id key-capture, see ui/screen_input.h) with its
    own Cancel button. Neither moves anything when a capture starts or
-   ends (#310): the button is as wide for "Press a key" as for any key's
+   ends: the button is as wide for "Press a key" as for any key's
    name, and the prompt lies over the bar at the top instead of pushing
    the list down. */
-.key-button {
+.setting .key-button {
 	width: 132dp;
+	padding: 0dp 8dp;
 	overflow: hidden;
+	text-align: right;
 }
 
-.key-button.capturing {
-	border-color: #5B9DFF;
-	color: #5B9DFF;
+.setting .button.small.key-button.capturing {
+	text-align: center;
+	background-color: #1C86E0;
+	color: #FFFFFF;
 }
 
 .key-capture {
@@ -219,28 +686,120 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	flex-direction: row;
 	align-items: center;
 	gap: 12dp;
-	padding: 0dp 6dp 0dp 16dp;
+	padding: 0dp 10dp 0dp 20dp;
 	box-sizing: border-box;
-	border-radius: 12dp;
-	border: 1dp #5B9DFF59;
-	background-color: #15171B;
-	font-size: 14dp;
-	color: #B4B9C1;
+	background-color: #171C20;
+	font-size: 20dp;
+	color: #DCE1E4;
+	pointer-events: auto;
+}
+
+/* the bars that show for a moment, between the header and the rows. it
+   takes no clicks itself. */
+.settings-bars {
+	position: absolute;
+	top: -10dp;
+	left: 0dp;
+	right: 18dp;
+	max-width: 780dp;
+	height: 44dp;
+	z-index: 3;
+	pointer-events: none;
+}
+
+.bar-layer {
+	position: absolute;
+	top: 0dp;
+	bottom: 0dp;
+	left: 0dp;
+	right: 0dp;
+}
+
+.settings-bars .key-capture.hidden {
+	pointer-events: none;
+}
+
+/* the Session settings panel's place for them. */
+.settings-bar {
+	position: relative;
+	min-height: 36dp;
 }
 
 .key-capture-text {
 	flex: 1 1 auto;
 }
 
-/* two values for a key (#662): the same prompt, grown down over the top of
-   the list for what the key does (#903) and its fields, its buttons inside
+/* the undo and keep bars: the key capture's place, with a line along the
+   bottom that runs out. */
+.timed-bar {
+	overflow: hidden;
+}
+
+/* its buttons' keys follow the words. */
+.timed-bar .button.compact .kbd {
+	margin-left: 6dp;
+	margin-right: 0dp;
+}
+
+.countdown {
+	position: absolute;
+	left: 0dp;
+	right: 0dp;
+	bottom: 0dp;
+	height: 2dp;
+	background-color: #1C86E0;
+	transform-origin: left;
+	transform: scaleX(0);
+}
+
+.undo-bar .countdown {
+	animation: 6s linear countdown;
+}
+
+.undo-bar.flip .countdown {
+	animation: 6s linear countdown-again;
+}
+
+.trial-bar .countdown {
+	animation: 10s linear countdown;
+}
+
+.trial-bar.flip .countdown {
+	animation: 10s linear countdown-again;
+}
+
+.timed-bar.hidden .countdown {
+	animation: none;
+}
+
+/* twice, since only another name starts an animation again. */
+@keyframes countdown {
+	from {
+		transform: scaleX(1);
+	}
+	to {
+		transform: scaleX(0);
+	}
+}
+
+@keyframes countdown-again {
+	from {
+		transform: scaleX(1);
+	}
+	to {
+		transform: scaleX(0);
+	}
+}
+
+/* two values for a key: the same prompt, grown down over the top of
+   the list for what the key does and its fields, its buttons inside
    its padding. */
 .value-bind {
 	bottom: auto;
 	flex-direction: column;
 	align-items: stretch;
 	gap: 12dp;
-	padding: 12dp 16dp;
+	padding: 12dp 20dp 16dp 20dp;
 }
 
 .value-bind-line {
@@ -254,55 +813,245 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	align-self: flex-start;
 }
 
-.value-bind .segment {
-	height: 30dp;
-	line-height: 30dp;
-	padding: 0dp 14dp;
-	font-size: 13dp;
-}
-
 .value-bind .text-field {
 	width: 72dp;
-	height: 30dp;
-	padding: 4dp 6dp;
 }
 
 .value-bind-note {
 	flex: 1 1 auto;
 	text-align: right;
-	font-size: 13dp;
-	color: #868C96;
+	font-size: 18dp;
+	color: #9AA4AB;
 }
 
-/* the search (#610): Down from the field reaches the first match; a
-   match is a row that opens its page (Enter or a click), Up and Down move
-   between matches. it shares the focus ring and the nav's hover. */
-.search {
-	nav-down: auto;
+/* a row's values by place (theme/place_editor.rml): unfolded under
+   the row (its place-slot, ui/elements/place_slot.h, makes the room and puts the
+   editor on it, clipped to the room while it unfolds), indented under the
+   row's text, in the menus' panel colour. A line is a place and its value
+   with the row's own controls, then Move up, Move down and Remove; the
+   picked line's place opens under it, the map search under its maps. */
+place-slot {
+	display: block;
+	height: 0px;
 }
 
-.search-result {
-	border-radius: 10dp;
-	border: 1dp transparent;
-	nav-up: auto;
-	nav-down: auto;
-	transition: background-color border-color 0.12s quadratic-out;
+.place-editor {
+	position: absolute;
+	top: 0px;
+	left: 0px;
+	overflow: hidden;
+	z-index: 1;
 }
 
-/* a match lays out as plain blocks, no flex boxes: every key lays the
-   matches out again, and a flex box formats what it holds over and over
-   to measure it, nine times the cost here (#910). Its padding centres the
-   text as the rows' flex box does, with the chevron placed on the right. */
+.place-editor-body {
+	display: flex;
+	flex-direction: column;
+	gap: 2dp;
+	padding: 6dp 10dp 12dp 16dp;
+	background-color: #0B0F12E6;
+}
+
+.place-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 8dp;
+	min-height: 36dp;
+	padding: 0dp 4dp;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.place-row.selected {
+	background-color: #FFFFFF14;
+}
+
+.place-where {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 6dp;
+	flex: 1 1 auto;
+	min-width: 0dp;
+	font-size: 20dp;
+	color: #F2F4F5;
+}
+
+.place-own .place-where {
+	padding-left: 20dp;
+	color: #AEB6BC;
+}
+
+.place-pickable {
+	cursor: pointer;
+	transition: color 0.12s quadratic-out;
+}
+
+.place-pickable:hover {
+	color: #F2F4F5;
+}
+
+.place-pickable.draft {
+	color: #6DBEFF;
+}
+
+/* the picked line's chevron points down at its place. */
+.place-fold {
+	width: 14dp;
+	height: 14dp;
+	image-color: #AEB6BC;
+	transition: transform 0.12s quadratic-out;
+	transform: rotate(0deg);
+}
+
+.place-row.selected .place-fold {
+	transform: rotate(90deg);
+}
+
+/* the values line up under each other, the own one with the fields' text. */
+.place-value {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	gap: 8dp;
+	flex: 0 0 auto;
+	min-width: 160dp;
+}
+
+.place-value-text {
+	font-size: 20dp;
+	color: #AEB6BC;
+}
+
+.place-tools {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 8dp;
+	flex: 0 0 88dp;
+}
+
+.place-editor .text-field.number {
+	width: 72dp;
+}
+
+.place-add {
+	justify-content: space-between;
+	padding-top: 6dp;
+}
+
+.place-detail {
+	display: flex;
+	flex-direction: column;
+	gap: 8dp;
+	margin: 2dp 0dp 6dp 24dp;
+}
+
+.place-line {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8dp 12dp;
+	min-height: 32dp;
+}
+
+.place-name {
+	flex: 0 0 64dp;
+	font-size: 20dp;
+	color: #AEB6BC;
+}
+
+.place-text {
+	flex: 0 1 auto;
+	font-size: 20dp;
+	color: #F2F4F5;
+}
+
+.place-note {
+	margin-left: 76dp;
+	font-size: 18dp;
+	color: #9AA4AB;
+}
+
+/* a list to pick from, with its search: maps, or a custom action's next
+   step. */
+.picker {
+	display: flex;
+	flex-direction: column;
+	gap: 8dp;
+	padding: 8dp;
+	background-color: #0B0F12;
+}
+
+.picker-bar {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+}
+
+.place-detail .picker {
+	margin-left: 76dp;
+}
+
+.picker-bar .text-field {
+	flex: 1 1 auto;
+	width: auto;
+}
+
+.picker-list {
+	max-height: 220dp;
+	overflow-y: auto;
+}
+
+.pick-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 10dp;
+	padding: 6dp 10dp;
+	font-size: 20dp;
+	color: #F2F4F5;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.pick-row:hover {
+	background-color: #FFFFFF14;
+}
+
+.pick-row img {
+	width: 14dp;
+	height: 14dp;
+	opacity: 0;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.pick-row.checked img {
+	opacity: 1;
+}
+
+.pick-where {
+	font-size: 18dp;
+	color: #AEB6BC;
+}
+
+/* the search: a match is a row that opens its page (a click, or Enter on
+   the one with the selection mark). It lays out as plain blocks, no flex
+   boxes: every key lays the matches out again, and a flex box formats what
+   it holds over and over to measure it, nine times the cost here. Its
+   padding centres the text as the rows' flex box does, with the chevron
+   placed on the right. */
 .setting.search-result {
 	display: block;
 	position: relative;
 	min-height: 0dp;
-	padding: 16dp 54dp 16dp 10dp;
+	padding: 5dp 54dp 8dp 20dp;
 }
 
 .setting.search-result.single {
-	padding-top: 25dp;
-	padding-bottom: 25dp;
+	padding-top: 10dp;
+	padding-bottom: 10dp;
 }
 
 .search-result.single .setting-description {
@@ -329,12 +1078,7 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 }
 
 .search-result:hover {
-	background-color: #FFFFFF08;
-	border-color: #FFFFFF0F;
-}
-
-.search-result:focus {
-	border-color: #5B9DFF;
+	background-color: #FFFFFF14;
 }
 
 .search-result-go {
@@ -344,176 +1088,60 @@ body[p2sr-screen="game_options_controls"] .nav-entry[nav-page="controls"] .nav-p
 	width: 16dp;
 	height: 16dp;
 	margin-top: -8dp;
-	image-color: #9BA1AB;
+	image-color: #AEB6BC;
 }
 
 .search-more {
-	padding: 16dp 4dp;
+	padding: 12dp 20dp;
 }
 
-/* a setting row: its text grows, its controls keep their size. A row
-   opened from the search is highlighted until the page shows something
-   else; the keyboard's row (#872) has the focus ring. The row itself never
-   takes RmlUi's focus or its Enter: the screen's keys act on the
-   keyboard's row, so nothing is pressed twice. */
-.setting {
-	height: auto;
-	min-height: 56dp;
-	padding: 6dp 10dp;
-	border-radius: 10dp;
-	border: 1dp transparent;
-	tab-index: none;
-	transition: background-color border-color 0.12s quadratic-out;
-}
-
-.setting .toggle,
-.setting .button {
-	tab-index: none;
-}
-
-.setting.highlighted {
-	background-color: #5B9DFF1F;
-}
-
-.setting.focused {
-	border-color: #5B9DFF;
-	background-color: #5B9DFF0F;
-}
-
-/* a row's text stacks as plain blocks, not the theme's flex column, with
-   the same 2dp between its lines: laying the rows out (ending a search,
-   turning a page) then costs a quarter less (#910). */
-.setting-text {
-	display: block;
-	flex: 1 1 auto;
-}
-
-.setting-text > div + div {
-	margin-top: 2dp;
-}
-
-.setting-controls {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 12dp;
-	flex-shrink: 0;
-}
-
-/* a number row's range and a row's note: read once, in the text's own
-   grey; a key that clashes with another in the theme's orange. a locked
-   row dims its label and controls, never its note. */
-.setting-range,
-.setting-note {
-	font-size: 13dp;
-	color: #868C96;
-}
-
-.setting-note.conflict {
-	color: #FF8A5B;
-}
-
-.setting-note.locked {
-	color: #B4B9C1;
-}
-
-.setting.disabled {
-	opacity: 1;
-}
-
-.setting.disabled .setting-label,
-.setting.disabled .setting-description,
-.setting.disabled .setting-range,
-.setting.disabled .setting-controls {
-	opacity: 0.4;
-}
-
-/* Reset, and a heading's Reset section, fade in only when they'd change
-   something, and keep their place so nothing moves. */
-.reset,
-.reset-section {
-	transition: opacity background-color border-color color 0.12s quadratic-out;
-}
-
-.reset.unchanged,
-.reset-section.unchanged {
+/* rows of the settings model on a page with its own: the page's search
+   takes their place too. */
+.settings-list.searching .page-row {
+	display: none;
 	opacity: 0;
-	pointer-events: none;
 }
 
-/* in line with the rows' controls, inside their padding and border. */
-.heading-buttons {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 12dp;
-	margin-right: 11dp;
-}
-
-/* a stepper's - and +: square, the sign centred. */
-.stepper {
-	width: 44dp;
-	padding: 0dp;
-	text-align: center;
-	font-size: 18dp;
-}
-
-/* a row's icon button (#898): Reset, square like the steppers. Its name
-   shows in a tip to its left while the mouse is over it; the hints under
-   the list name its key. */
-.icon-button {
+/* a row's menu (Favourites, Key & conditions): the theme's dropdown list under
+   the row, so the row stays in sight, and over it when there is no room below
+   (keep-on-screen). It opens where the mouse is across the row; by the
+   keyboard, at the row's right end. Its anchor is an empty box as tall as the
+   row, its padding too, that takes no place in it. */
+.setting > .row-menu {
 	position: relative;
-	width: 44dp;
-	padding: 0dp;
-	text-align: center;
+	align-self: stretch;
+	flex: 0 0 0dp;
+	width: 0dp;
+	margin: -4dp 0dp -4dp -16dp;
 }
 
-.button.small.icon-button img {
-	margin: 0dp;
-	transition: image-color 0.12s quadratic-out;
+.row-menu-list {
+	top: 100%;
+	margin-top: 4dp;
+	left: auto;
+	right: 0dp;
+	width: 260dp;
 }
 
-.button.small.icon-button:hover img {
-	image-color: #FFFFFF;
+.row-menu-heading {
+	display: block;
+	padding: 8dp 10dp 4dp 10dp;
 }
 
-/* the tip is a wide see-through strip ending left of the button, with its
-   label right-aligned in it, so the label's box fits the text. */
-.icon-tip {
-	position: absolute;
-	top: 0dp;
-	left: -400dp;
-	right: 52dp;
-	z-index: 2;
-	height: 100%;
-	line-height: 44dp;
-	text-align: right;
+.row-menu-item img {
+	width: 14dp;
+	height: 14dp;
+	margin-right: 8dp;
+	vertical-align: middle;
 	opacity: 0;
-	pointer-events: none;
 	transition: opacity 0.12s quadratic-out;
 }
 
-.icon-tip span {
-	display: inline-block;
-	vertical-align: middle;
-	height: 32dp;
-	line-height: 30dp;
-	padding: 0dp 10dp;
-	box-sizing: border-box;
-	white-space: nowrap;
-	border-radius: 8dp;
-	border: 1dp #FFFFFF1F;
-	background-color: #1A1D22;
-	font-size: 13dp;
-	color: #ECEDEF;
-}
-
-.icon-button:hover .icon-tip {
+.row-menu-item img.checked {
 	opacity: 1;
-	transition: opacity 0.12s 0.25s quadratic-out;
 }
 
-/* the list's scroll spy (ui/scroll_spy.h) takes no place. */
+/* the list's scroll spy (ui/elements/scroll_spy.h) takes no place. */
 scroll-spy {
 	display: none;
 }
@@ -522,52 +1150,214 @@ scroll-spy {
 .row-menu-about {
 	display: block;
 	padding: 8dp 10dp 4dp 10dp;
-	font-size: 13dp;
-	color: #9BA1AB;
+	font-size: 18dp;
+	color: #AEB6BC;
 }
 
-/* small screens (#872): the UI scales with the window's height, so below
-   900 pixels the small text is set larger to stay at least 13 pixels. */
+/* what a list waits for, and the button that does it. */
+.settings-notice {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 16dp;
+	min-height: 40dp;
+	padding: 0dp 16dp 0dp 20dp;
+	box-sizing: border-box;
+	font-size: 20dp;
+	color: #C3CACF;
+}
+
+.settings-notice .status {
+	margin-right: 12dp;
+	font-size: 20dp;
+	font-weight: 600;
+	color: #F2F4F5;
+}
+
+/* a list row's editor (Custom actions, Viewsnaps): the row asking to
+   delete, the editor under it, its lines and step rows. */
+/* the second press: the row's buttons give way to the question. the
+   negative margin keeps the row's height, so nothing below moves. */
+.action-confirm {
+	gap: 16dp;
+	margin: -4dp 0dp;
+	padding: 5dp 6dp 5dp 16dp;
+	font-size: 20dp;
+}
+
+.action-editor {
+	display: flex;
+	flex-direction: column;
+	gap: 4dp;
+	margin-bottom: 16dp;
+	padding: 6dp 20dp 16dp 20dp;
+	background-color: #0B0F12E6;
+}
+
+.editor-line {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 16dp;
+	min-height: 44dp;
+}
+
+.editor-label {
+	flex: 0 0 200dp;
+	font-size: 22dp;
+	color: #C3CACF;
+}
+
+.editor-value {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex: 1 1 auto;
+	gap: 12dp;
+	min-width: 0dp;
+}
+
+.editor-value .text-field {
+	width: 320dp;
+}
+
+.editor-keys {
+	font-size: 20dp;
+	color: #F2F4F5;
+}
+
+.editor-steps {
+	display: block;
+	margin-top: 12dp;
+}
+
+.step-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 16dp;
+	padding: 6dp 0dp;
+}
+
+.step-row .setting-text {
+	flex: 1 1 auto;
+}
+
+.step-row .text-field.number {
+	width: 72dp;
+}
+
+.step-row .badge {
+	background-color: transparent;
+	font-size: 20dp;
+}
+
+.step-row.missing .setting-label {
+	color: #9AA4AB;
+}
+
+.editor-note {
+	margin-top: 8dp;
+	font-size: 20dp;
+	color: #FFA850;
+}
+
+.editor-buttons {
+	display: flex;
+	flex-direction: row;
+	gap: 12dp;
+	margin-top: 12dp;
+}
+
+@media (max-aspect-ratio: 3/2) {
+	.settings-ground .backdrop-fade-left {
+		width: 104%;
+	}
+
+	.wide-page .settings-ground .backdrop-fade-left {
+		width: 134%;
+	}
+
+	.about-stage {
+		flex-basis: 320dp;
+	}
+}
+
+/* small screens: the pages stand closer, and the small text is larger. */
 @media (max-height: 860px) {
-	.setting-description,
-	.setting-range,
-	.setting-note,
-	.row-menu-about,
-	.hint,
-	.search-more {
-		font-size: 16.5dp;
+	.settings-ground .backdrop-fade-left {
+		width: 104%;
 	}
 
-	.setting-label {
-		font-size: 18dp;
+	.wide-page .settings-ground .backdrop-fade-left {
+		width: 134%;
 	}
 
-	.setting .button.small,
-	.heading-buttons .button.small,
-	.settings-bar .button.small {
-		font-size: 16.5dp;
+	.settings-nav {
+		padding: 16dp 0dp 36dp 0dp;
 	}
 
-	.hint .kbd,
-	.settings-bar .kbd {
-		font-size: 14dp;
+	.settings-main {
+		padding-top: 0dp;
 	}
 
-	.icon-tip span {
-		height: 38dp;
-		line-height: 36dp;
-		font-size: 16.5dp;
+	.settings-about {
+		padding-bottom: 48dp;
 	}
 
-	/* the navigation holds every section and page without scrolling. */
-	.nav-section {
-		padding: 4dp 14dp;
-		font-size: 16.5dp;
+	.settings-bars {
+		top: -26dp;
 	}
 
 	.nav-page {
-		margin-bottom: 2dp;
-		padding: 7dp 16dp;
-		font-size: 17dp;
+		line-height: 31dp;
+	}
+
+	.nav-section {
+		line-height: 26dp;
+	}
+
+	.nav-group {
+		height: 12dp;
+	}
+
+	.nav-link {
+		line-height: 32dp;
+	}
+
+	.owner-heading,
+	.nav-section,
+	.setting-description,
+	.setting-range,
+	.setting-note,
+	.settings-notice,
+	.settings-notice .status,
+	.key-capture,
+	.value-bind-note,
+	.row-menu-about,
+	.setting .badge,
+	.map-name,
+	.place-name,
+	.place-text,
+	.place-note,
+	.place-where,
+	.place-value-text,
+	.place-editor .segment,
+	.place-editor .button.compact,
+	.picker-bar .text-field,
+	.pick-row,
+	.pick-where,
+	.wall span,
+	.editor-note,
+	.setting .button.small,
+	.heading-buttons .button.small {
+		font-size: 22dp;
+	}
+
+	.icon-tip span {
+		height: 32dp;
+		line-height: 30dp;
+		font-size: 22dp;
 	}
 }
+

@@ -1,112 +1,168 @@
 #include "recorded_partner.h"
 
+#include "callback.h"
 #include "console.h"
-#include "text.h"
 #include "display_format.h"
-#include "files.h"
+#include "find_or_add.h"
+#include "level_end.h"
+#include "text.h"
+#include "challenge_mode/cm_model.h"
+#include "coop/robot_switch.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
 #include <iterator>
 
+// a session with a recorded partner: what starts and ends it, the demo it fetches for each map, and the
+// partner's part in every frame.
 namespace p2sr::recorded_partner {
 	namespace {
-		// the setting stores the partner's robot (its key's meaning since
-		// #797); its row reads from the player's side (#855): You play Blue
+		// the setting stores the partner's robot (what its
+		// key says); its row reads from the player's side: You play Blue
 		// is a partner playing orange.
 		constexpr setting_choice_t robots[]{
 		    { "orange", "Blue (Atlas)" },
 		    { "blue", "Orange (P-body)" },
 		};
+		constexpr setting_choice_t timings[]{
+		    { "adaptive", "Adaptive" },
+		    { "strict", "Exact" },
+		};
 
 		// a map the partner can play: coop, and its name fits.
 		bool partner_map( const char* map ) noexcept {
-			return map && std::strncmp( map, "mp_coop", 7 ) == 0 && std::strlen( map ) < max_map_name;
+			return cm::coop_map( map ) && std::strlen( map ) < max_map_name;
+		}
+
+		// You play.
+		setting_info_t robot_setting_info( ) noexcept {
+			setting_info_t info{ };
+			info.m_name         = robot_setting;
+			info.m_owner        = "client";
+			info.m_section      = "Practice";
+			info.m_label        = "You play";
+			info.m_description  = "A board run's partner plays the other robot.";
+			info.m_type         = setting_type_t::choice;
+			info.m_default_text = "orange";
+			info.m_choices      = robots;
+			info.m_choice_count = std::size( robots );
+
+			return info;
+		}
+
+		// Recorded partner, on or off.
+		setting_info_t row_setting_info( ) noexcept {
+			setting_info_t info{ };
+			info.m_name        = row_setting;
+			info.m_owner       = "client";
+			info.m_section     = "Practice";
+			info.m_label       = "Recorded partner";
+			info.m_description = "Replays a board run's partner. Switching it on starts the chamber again.";
+			info.m_type        = setting_type_t::toggle;
+			info.m_maximum     = 1.0;
+
+			return info;
 		}
 	}
+
+	setting_info_t timing_setting_info( ) noexcept {
+		setting_info_t info{ };
+		info.m_name         = timing_setting;
+		info.m_owner        = "client";
+		info.m_section      = "Practice";
+		info.m_label        = "Partner timing";
+		info.m_description  = "Adaptive waits for what it needs from you. Exact plays its recording, tick for tick.";
+		info.m_type         = setting_type_t::choice;
+		info.m_default_text = "adaptive";
+		info.m_choices      = timings;
+		info.m_choice_count = std::size( timings );
+
+		return info;
+	}
+
+	replay_sources_t replay_sources( const sources_t& sources ) noexcept {
+		replay_sources_t out{ };
+		out.m_set_source      = sources.m_set_source;
+		out.m_teleport        = sources.m_teleport;
+		out.m_run             = sources.m_run;
+		out.m_entity          = sources.m_entity;
+		out.m_move            = sources.m_move;
+		out.m_problem         = sources.m_problem;
+		out.m_context         = sources.m_context;
+		out.m_set_view        = sources.m_set_view;
+		out.m_place           = sources.m_place;
+		out.m_field           = sources.m_field;
+		out.m_paint           = sources.m_paint;
+		out.m_sweep           = sources.m_sweep;
+		out.m_sweep_past      = sources.m_sweep_past;
+		out.m_players_collide = sources.m_players_collide;
+		out.m_set_damage      = sources.m_set_damage;
+		out.m_fade            = sources.m_fade;
+
+		return out;
+	}
+
+	// -- set up --
 
 	RecordedPartner::~RecordedPartner( ) {
 		remove( );
 	}
 
-	setting_info_t wait_setting_info( ) noexcept {
-		return { wait_setting,
-		         "client",
-		         "Practice",
-		         "Wait for me",
-		         "The recorded partner waits for you where its run needed you: at doors, airlocks, fizzlers and moving parts, for your portals and for what you pick up. "
-		         "Off, it keeps to its run's time.",
-		         setting_type_t::toggle,
-		         1.0,
-		         0.0,
-		         1.0,
-		         nullptr };
-	}
-
-	setting_info_t skip_setting_info( ) noexcept {
-		return { skip_setting,
-		         "client",
-		         "Practice",
-		         "Skip ahead to me",
-		         "When you wait at a door, fizzler or moving part the recorded partner hasn't got to, it skips ahead along its run to wait there, never past a closed gate. "
-		         "Works with Wait for me.",
-		         setting_type_t::toggle,
-		         1.0,
-		         0.0,
-		         1.0,
-		         nullptr };
-	}
-
-	setting_id_t RecordedPartner::find_or_add( const setting_info_t& info ) {
-		Config&            config  = *m_sources.m_config;
-		const setting_id_t setting = config.find( info.m_name );
-		return setting != invalid_setting ? setting : config.add( info );
-	}
-
 	bool RecordedPartner::install( const sources_t& sources ) {
 		remove( );
-		if( !sources.m_events || !sources.m_config || !sources.m_demo || !sources.m_set_source || !sources.m_teleport || !sources.m_run )
+
+		// what it can't do without.
+		if( !sources.m_events || !sources.m_config || !sources.m_demo )
+			return false;
+
+		if( !sources.m_set_source || !sources.m_teleport || !sources.m_run )
+			return false;
+
+		if( !sources.m_place || !sources.m_start )
 			return false;
 
 		m_sources = sources;
-		m_replay.set_sources( { sources.m_set_source, sources.m_teleport, sources.m_run, sources.m_entity, sources.m_move, sources.m_problem, sources.m_context, sources.m_set_view },
-		                      "recorded_partner" );
-		setting_info_t robot{ robot_setting, "client", "Practice", "You play",
-		                      "Your robot when practising a coop map with a recorded partner; the partner plays the other one from its runner's demo.", setting_type_t::choice, 0.0, 0.0, 0.0,
-		                      "orange" };
-		robot.m_choices      = robots;
-		robot.m_choice_count = std::size( robots );
-		m_robot_setting      = find_or_add( robot );
-		m_reach_setting      = find_or_add( { reach_setting, "client", "Practice", "Recorded partner pull-back",
-		                                      "The distance, in units, beyond which the recorded partner moves back to its run at once; closer, it is steered back. 0 keeps it on the recorded positions.",
-		                                      setting_type_t::integer, static_cast< double >( default_reach ), 0.0, 256.0, nullptr } );
-		m_cue_setting        = find_or_add( { cue_setting, "client", "Practice", "Show partner pull-backs", "Say so on screen when the recorded partner is moved a long way back to its run. Short moves are only counted, in the line at the run's end.",
-		                                      setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
-		m_pings_setting      = find_or_add( { pings_setting, "client", "Practice", "Partner pings and taunts",
-		                                      "The recorded partner pings, counts down and taunts where its runner did in the run.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
-		m_wait_setting       = find_or_add( wait_setting_info( ) );
-		m_skip_setting       = find_or_add( skip_setting_info( ) );
-		m_gates_folder       = sources.m_gates_folder ? sources.m_gates_folder : "";
+		m_replay.set_sources( replay_sources( sources ), "recorded_partner" );
 
-		Events&    events = *m_sources.m_events;
-		const bool ok     = m_robot_setting != invalid_setting && m_reach_setting != invalid_setting && m_cue_setting != invalid_setting && m_pings_setting != invalid_setting &&
-		                m_wait_setting != invalid_setting && m_skip_setting != invalid_setting &&
-		                events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
-		                events.add_listener< mode_changed_event_t >( &on_mode, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
-		                events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&
-		                events.add_listener< entity_input_event_t >( &on_input, this ) && events.add_listener< cm_timer_stop_event_t >( &on_timer_stop, this );
-		m_installed = ok;
-		if( !ok )
+		// its settings.
+		m_robot_setting  = find_or_add( *m_sources.m_config, robot_setting_info( ) );
+		m_timing_setting = find_or_add( *m_sources.m_config, timing_setting_info( ) );
+		m_row_setting    = find_or_add( *m_sources.m_config, row_setting_info( ) );
+
+		const bool added = m_robot_setting != invalid_setting && m_timing_setting != invalid_setting &&
+		                   m_row_setting != invalid_setting;
+
+		// and the events it follows.
+		const bool listening = added && listen( *m_sources.m_events );
+		m_installed          = listening;
+
+		if( !listening )
 			remove( );
-		return ok;
+
+		return listening;
+	}
+
+	bool RecordedPartner::listen( Events& events ) {
+		const bool level = events.add_listener< map_loaded_event_t >( member_callback< &RecordedPartner::on_map_loaded >, this ) &&
+		                   events.add_listener< level_start_event_t >( member_callback< &RecordedPartner::on_level_start >, this ) &&
+		                   events.add_listener< mode_changed_event_t >( member_callback< &RecordedPartner::on_mode >, this ) &&
+		                   events.add_listener< frame_event_t >( member_callback< &RecordedPartner::on_frame >, this );
+
+		return level && events.add_listener< portal_placed_event_t >( member_callback< &RecordedPartner::on_portal >, this ) &&
+		       events.add_listener< player_spawn_event_t >( member_callback< &RecordedPartner::on_spawn >, this ) &&
+		       events.add_listener< cm_timer_start_event_t >( member_callback< &RecordedPartner::on_timer_start >, this ) &&
+		       events.add_listener< entity_input_event_t >( member_callback< &RecordedPartner::on_input >, this ) &&
+		       events.add_listener< cm_timer_stop_event_t >( member_callback< &RecordedPartner::on_timer_stop >, this ) &&
+		       events.add_listener< coop_level_transition_event_t >( member_callback< &RecordedPartner::on_transition >, this );
 	}
 
 	void RecordedPartner::remove( ) {
 		stop( );
+
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		m_installed = false;
 		m_sources   = { };
 		m_replay.set_sources( { }, "recorded_partner" );
@@ -114,9 +170,12 @@ namespace p2sr::recorded_partner {
 
 	void RecordedPartner::set_enabled( bool enabled ) {
 		m_enabled = enabled;
+
 		if( !enabled )
 			stop( );
 	}
+
+	// -- a session --
 
 	bool RecordedPartner::arm( const char* map ) {
 		if( !m_installed || !m_enabled || !partner_map( map ) )
@@ -124,19 +183,19 @@ namespace p2sr::recorded_partner {
 
 		stop( );
 		m_session = true;
+
 		return arm_map( map );
 	}
 
-	// the partner for one map of the session, its run chosen as for the
-	// first: the Board tab's, else the WR.
+	// the partner for one map of the session, with the WR of that map.
 	bool RecordedPartner::arm_map( const char* map ) {
 		drop( );
 		copy_text( m_map, sizeof( m_map ), map );
-		const char* robot = m_sources.m_config->text( m_robot_setting );
-		m_robot           = robot && std::strcmp( robot, "blue" ) == 0 ? robot_t::blue : robot_t::orange;
-		m_fetching        = true;
+		m_robot    = partner_robot( );
+		m_fetching = true;
 		m_replay.set_slot( robot_slot( m_robot ) );
 		fetch( );
+
 		return true;
 	}
 
@@ -145,103 +204,169 @@ namespace p2sr::recorded_partner {
 		drop( );
 		unname( );
 		m_session = m_session_started = m_left_to_menu = false;
+
+		// recoveries are a full run's alone.
+		if( m_full.m_on )
+			m_replay.set_recovers( false );
+
+		m_full = { };
+	}
+
+	void RecordedPartner::hold_run_start( std::int32_t tick ) {
+		if( m_sources.m_set_run_start )
+			m_sources.m_set_run_start( m_sources.m_context, tick );
 	}
 
 	// the partner in play goes; the session stays.
 	void RecordedPartner::drop( ) {
 		m_replay.clear( );
+		hold_run_start( -1 );
 		m_map[ 0 ] = '\0';
 		m_fetching = false;
-		m_demo_path.clear( );
-		m_last_cue = 0;
-		m_map_gates.clear( );
-		m_cued = nullptr;
+		m_files    = { };
+		m_cued = m_wait_link = -1;
+		m_stand_cued         = body_reason_t::none;
 	}
 
-	bool RecordedPartner::run_clock( const char* map, std::int32_t& run_start, std::int32_t& last_command ) const noexcept {
+	bool RecordedPartner::run_clock( const char* map, std::int32_t& run_start, std::int32_t& timer_seen,
+	                                 std::int32_t& last_command ) const noexcept {
 		if( !map || !m_replay.ready( ) || std::strcmp( map, m_map ) != 0 )
 			return false;
 
 		run_start    = m_replay.demo( ).m_run_start;
+		timer_seen   = m_replay.demo( ).m_timer_seen;
 		last_command = m_replay.last_command( );
+
 		return true;
 	}
 
-	// an orange partner is the second splitscreen player: the coop
-	// scoreboard shows its runner's name once the level has that player. a
-	// blue one is the first, whose name is the player's own Steam name
-	// (docs/re/coop.md, "The second player's name").
+	// an orange partner is the second splitscreen player: the coop scoreboard shows its runner's name once the level
+	// has that player. a blue one is the first, whose name is the player's own Steam name (docs/re/coop.md, "The
+	// second player's name").
 	void RecordedPartner::name_partner( ) {
 		if( !m_sources.m_name || m_replay.start_tick( ) < 0 || !m_replay.ready( ) )
 			return;
+
 		const char* runner = m_replay.demo( ).m_runner;
+
 		if( m_robot != robot_t::orange || !runner[ 0 ] ) {
 			unname( );
 			return;
 		}
+
 		m_named = m_sources.m_name( m_sources.m_context, runner ) || m_named;
 	}
 
 	void RecordedPartner::unname( ) {
 		if( m_named && m_sources.m_name )
 			m_sources.m_name( m_sources.m_context, nullptr );
+
 		m_named = false;
 	}
 
 	void RecordedPartner::say( const char* text ) {
 		console_print( "[p2sr] recorded_partner: %s\n", text );
+
 		if( m_sources.m_toast )
 			m_sources.m_toast( m_sources.m_context, text );
 	}
 
+	// -- its demo --
+
 	// asks the boards for the partner's demo until it is there; then reads
 	// it on a thread of its own.
 	void RecordedPartner::fetch( ) {
-		char path[ 512 ];
-		if( !m_demo_path.empty( ) ) {
+		// the partner's is there: the other robot's next.
+		if( !m_files.m_path.empty( ) ) {
 			fetch_other( );
 			return;
 		}
+
+		// how far are the boards?
+		char               path[ 512 ];
 		std::int32_t       ticks{ };
-		const demo_state_t state = m_sources.m_demo( m_sources.m_context, m_map, m_robot, path, sizeof( path ), &ticks );
+		const demo_state_t state = m_sources.m_demo( m_sources.m_context, m_map, m_robot, path, sizeof( path ),
+		                                             &ticks );
+
 		switch( state ) {
 		case demo_state_t::unknown:
 		case demo_state_t::downloading:
 			return;
+
 		case demo_state_t::no_demo:
 			say( "The board run has no demo of the partner's robot, so there is no recorded partner" );
 			m_fetching = false;
 			unname( );
 			return;
+
 		case demo_state_t::failed:
 			say( "The partner's demo couldn't be downloaded, so there is no recorded partner" );
 			m_fetching = false;
 			unname( );
 			return;
+
 		case demo_state_t::ready:
 			break;
 		}
 
-		m_demo_path  = path;
-		m_demo_ticks = ticks;
+		m_files.m_path  = path;
+		m_files.m_ticks = ticks;
 		fetch_other( );
 	}
 
-	// the other robot's demo of the run, for the run's timer when the
-	// partner's hasn't it (#954): a guest's demo can begin after the timer
-	// started. without it the partner plays all the same, placed by the
-	// run's time.
+	// the other robot's demo of the run, for the run's timer when the partner's hasn't it: a guest's demo can begin
+	// after the timer started. without it the partner plays all the same, placed by the run's time.
 	void RecordedPartner::fetch_other( ) {
 		char               path[ 512 ];
 		const robot_t      other = m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
 		const demo_state_t state = m_sources.m_demo( m_sources.m_context, m_map, other, path, sizeof( path ), nullptr );
+
 		if( state == demo_state_t::unknown || state == demo_state_t::downloading )
 			return;
 
-		const bool usable = state == demo_state_t::ready && m_demo_path != path;
-		m_fetching        = false;
-		m_replay.load( m_demo_path, robot_slot( m_robot ), m_demo_ticks, usable ? std::string{ path } : std::string{ } );
-		m_demo_path.clear( );
+		if( state == demo_state_t::ready && m_files.m_path != path )
+			m_files.m_other = path;
+
+		if( m_sources.m_game_root )
+			m_files.m_game_root = m_sources.m_game_root( );
+
+		m_fetching = false;
+
+		// read in a moment, and then the run's start is known.
+		hold_run_start( starts_later );
+		m_replay.load( m_files, robot_slot( m_robot ) );
+	}
+
+	namespace {
+		// where the run's start comes from, for the log.
+		const char* start_source( const replay_demo_t& demo ) noexcept {
+			if( demo.m_shared_timer )
+				return "the timer's start in the other robot's demo";
+
+			return demo.m_timer_start >= 0 ? "its timer's start" : "placed by the run's time";
+		}
+
+		void log_links( const replay_demo_t& demo ) {
+			console_detail( "[p2sr] recorded_partner: its track has %zu links\n", demo.m_links.size( ) );
+
+			for( const link_t& link : demo.m_links ) {
+				const char* what = link.m_gates[ 0 ].m_name[ 0 ] ? link.m_gates[ 0 ].m_name : link.m_target;
+
+				console_detail(
+				    "[p2sr] recorded_partner: %s link: made %d, used %d, blocks at %d (loiters from %d), "
+				    "lag %d (%s)\n",
+				    link_kind_name( link.m_kind ), link.m_made, link.m_used, link.m_block, link.m_loiter, link.m_lag, what );
+			}
+		}
+
+		void log_ties( const replay_demo_t& demo ) {
+			for( const tie_t& tie : demo.m_ties )
+				console_detail( "[p2sr] recorded_partner: %s tie on its %s: made %d, touched from %d to %d, ended %d, "
+				                "holds it from %d to %d\n",
+				                tie_kind_name( tie.m_kind ), thing_kind_name( tie.m_touch.m_kind ), tie.m_touch.m_made,
+				                tie.m_touch.m_first, tie.m_touch.m_last, tie.m_touch.m_end, tie.m_block,
+				                last_held( tie ) );
+		}
 	}
 
 	void RecordedPartner::take_loaded( ) {
@@ -252,250 +377,420 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
+		run_taken( );
+	}
+
+	// the run's start is known now, and what was read goes to the log.
+	void RecordedPartner::run_taken( ) {
+		++m_runs_read;
+
 		const replay_demo_t& demo = m_replay.demo( );
-		console_print( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d (%s) to %d, its first command at %d, "
-		               "its commands %d ticks late%s, %zu pings and taunts, %zu drops\n",
-		               m_map, m_robot == robot_t::blue ? "blue" : "orange", demo.m_runner[ 0 ] ? demo.m_runner : "a runner", demo.m_commands.size( ), demo.m_run_start,
-		               demo.m_shared_timer ? "the timer's start in the other robot's demo" : demo.m_timer_start >= 0 ? "its timer's start"
-		                                                                                                             : "placed by the run's time",
-		               m_replay.last_command( ), demo.m_commands.front( ).m_tick, std::max( demo.m_lag, 0 ), demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ),
-		               demo.m_drops.size( ) );
-		read_map_gates( );
-		hold_at_gates( );
+		hold_run_start( demo.m_run_start );
+
+		const char* robot  = m_robot == robot_t::blue ? "blue" : "orange";
+		const char* runner = demo.m_runner[ 0 ] ? demo.m_runner : "a runner";
+
+		console_detail( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick "
+		                "%d (%s) to %d, its first command at %d, "
+		                "its commands %d ticks late%s, %zu pings and taunts, %zu drops, its board time %d ticks\n",
+		                m_map, robot, runner, demo.m_commands.size( ), demo.m_run_start, start_source( demo ),
+		                m_replay.last_command( ), demo.m_commands.front( ).m_tick, std::max( demo.m_lag, 0 ),
+		                demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ), demo.m_drops.size( ),
+		                m_files.m_ticks );
+		log_links( demo );
+		log_ties( demo );
+
 		name_partner( );
 	}
 
-	// the map's gate list, when there is one: once a map, as its demo is
-	// taken.
-	void RecordedPartner::read_map_gates( ) {
-		m_map_gates.clear( );
-		if( m_gates_folder.empty( ) )
-			return;
-		const std::string path = m_gates_folder + "/" + m_map + map_gates_extension;
-		std::string       text, error;
-		std::error_code   missing;
-		if( !std::filesystem::is_regular_file( std::filesystem::u8path( path ), missing ) )
-			return;
-		if( !read_file( path, text ) || !recorded_partner::read_map_gates( text, m_map_gates, error ) ) {
-			console_print( "[p2sr] recorded_partner: the gate list %s couldn't be read (%s), so it isn't used\n", path.c_str( ), error.empty( ) ? "no access" : error.c_str( ) );
-			m_map_gates.clear( );
-			return;
-		}
-		console_print( "[p2sr] recorded_partner: %zu gates from %s\n", m_map_gates.size( ), path.c_str( ) );
+	bool RecordedPartner::strict_timing( ) const noexcept {
+		// a full run is always adaptive.
+		if( m_full.m_on )
+			return false;
+
+		const char* timing = m_sources.m_config->text( m_timing_setting );
+		return timing && std::strcmp( timing, "strict" ) == 0;
 	}
 
-	// once a wait has gone on for wait_cue_ticks, a notice says what the
-	// partner waits for: once a wait.
-	void RecordedPartner::cue_wait( ) {
-		const replay_hold_t* hold = m_replay.waiting_at( );
-		if( !hold || hold == m_cued || hold->m_waited < wait_cue_ticks )
-			return;
-		m_cued = hold;
-		char text[ 160 ];
-		wait_cue( hold->m_gate, m_map_gates, text, sizeof( text ) );
-		say( text );
+	// -- savestates and status --
+
+	void RecordedPartner::body_status( char* text, std::size_t size ) const noexcept {
+		const char* way = on_foot( m_replay.way_back( ).m_phase ) ? "walks" : "fades";
+
+		if( m_full.m_over )
+			copy_text( text, size, "let go (the level is over)" );
+		else if( !armed( ) || !m_replay.started( ) )
+			copy_text( text, size, "none" );
+		else if( m_replay.exact( ) )
+			copy_text( text, size, "exact" );
+		else if( m_replay.way_back( ).m_phase == way_phase_t::rests )
+			std::snprintf( text, size, "rests (%s)", body_reason_name( m_replay.way_back( ).m_missing ) );
+		else if( m_replay.way_back( ).m_use >= 0 )
+			std::snprintf( text, size, "comes back for the player (%s)", way );
+		else if( m_replay.way_back( ).m_phase != way_phase_t::none )
+			std::snprintf( text, size, "comes back (%s)", way );
+		else if( m_replay.fell( ) != body_reason_t::none )
+			std::snprintf( text, size, "released (%s)", body_reason_name( m_replay.fell( ) ) );
+		else if( m_replay.stand( ) == body_reason_t::none )
+			copy_text( text, size, "on track" );
+		else if( m_replay.stand( ) == body_reason_t::keep ) {
+			const tie_t& tie = m_replay.demo( ).m_ties[ static_cast< std::size_t >( m_replay.stand_tie( ) ) ];
+			std::snprintf( text, size, "stands (keep: %s)", thing_kind_name( tie.m_touch.m_kind ) );
+		}
+		else
+			std::snprintf( text, size, "stands (%s)", body_reason_name( m_replay.stand( ) ) );
 	}
 
-	// the partner waits for the player where its run did (#963 to #965):
-	// at the gates the player opens, the player's portals its path went
-	// through, and before its own portal shots for what the player did
-	// just before (run_holds).
-	void RecordedPartner::hold_at_gates( ) {
-		m_cued  = nullptr;
-		m_waits = m_sources.m_config->toggle( m_wait_setting );
-		if( !m_waits ) {
-			console_print( "[p2sr] recorded_partner: Wait for me is off, so it keeps to its run's time\n" );
+	void RecordedPartner::savestate_done( bool load, std::size_t slot, bool worked ) {
+		if( !worked || slot < 1 || slot > std::size( m_saved ) )
+			return;
+
+		clock_save_t& kept    = m_saved[ slot - 1 ];
+		char*         map     = m_saved_map[ slot - 1 ];
+		const bool    playing = armed( ) && m_replay.ready( );
+
+		// saved: the clock is kept with its map.
+		if( !load ) {
+			if( playing ) {
+				m_replay.save_clock( kept );
+				copy_text( map, max_map_name, m_map );
+			}
+			else {
+				kept     = { };
+				map[ 0 ] = '\0';
+			}
+
 			return;
 		}
-		const replay_demo_t&      demo = m_replay.demo( );
-		std::vector< run_hold_t > holds;
-		run_holds( demo, holds );
-		apply_map_gates( m_map_gates, demo, holds );
-		for( const run_hold_t& hold : holds ) {
-			m_replay.hold( hold.m_tick, hold.m_gate, hold.m_after );
-			console_print( "[p2sr] recorded_partner: waits at run tick %d (%d into the run)%s until %s %s is open; in the run it opened at %d\n", hold.m_tick,
-			               hold.m_tick - demo.m_run_start, hold.m_step ? " before its portal shot" : "", demos::gate_kind_name( hold.m_gate.m_kind ), hold.m_gate.m_name,
-			               hold.m_gate.m_open );
+
+		if( m_full.m_on && load_run_clock( kept, std::strcmp( map, m_map ) == 0 ) )
+			return;
+
+		// loaded: only the same map's goes back.
+		if( playing && kept.m_kept && std::strcmp( map, m_map ) == 0 ) {
+			m_replay.load_clock( kept );
+			m_cued = m_wait_link = -1;
+			m_stand_cued         = body_reason_t::none;
+			m_rewound            = true;
 		}
 	}
 
-	// in a session every coop map arms the partner for it (the same map, a
-	// restart, keeps it); any other map ends the session.
-	void RecordedPartner::on_map_loaded( void* context, const map_loaded_event_t& event ) {
-		auto& partner          = *static_cast< RecordedPartner* >( context );
-		partner.m_left_to_menu = false;
-		if( !partner.m_session )
+	// -- the events --
+
+	// in a session every coop map arms the partner for it (the same map, a restart, keeps it unless a takeover plays
+	// another run); any other map ends the session.
+	void RecordedPartner::on_map_loaded( const map_loaded_event_t& event ) {
+		m_left_to_menu = false;
+
+		if( !m_session )
 			return;
+
+		// its session says which run a level plays.
+		if( m_full.m_on ) {
+			run_loads( );
+			return;
+		}
+
 		if( !partner_map( event.m_map ) ) {
-			partner.stop( );
+			stop( );
 			return;
 		}
-		if( std::strcmp( event.m_map, partner.m_map ) == 0 )
-			return;
 
-		console_print( "[p2sr] recorded_partner: the session goes on to %s\n", event.m_map );
-		partner.arm_map( event.m_map );
+		// another map, or a takeover of this one began, and the WR was beaten since the partner read it.
+		const bool same_map = std::strcmp( event.m_map, m_map ) == 0;
+
+		if( !same_map || takeover_run_differs( ) ) {
+			console_detail( "[p2sr] recorded_partner: %s %s\n",
+			                same_map ? "it plays the takeover's run on" : "the session goes on to", event.m_map );
+			arm_map( event.m_map );
+			return;
+		}
+
+		// the run is still to come. level_start can be a long way off, while an instant restart's start is kept.
+		m_replay.start( starts_later );
 	}
 
 	// the level's start is the timeline's: the run's start in the demo. the
 	// player takes the other robot (a map load gives the first one back).
-	void RecordedPartner::on_level_start( void* context, const level_start_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-		if( !partner.armed( ) || !event.m_map || std::strcmp( event.m_map, partner.m_map ) != 0 )
-			return;
-
-		partner.m_session_started = true;
-		partner.m_end_said        = false;
-		partner.m_cued            = nullptr;
-		if( partner.m_robot == robot_t::blue )
-			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
-		if( !partner.m_replay.start( event.m_tick ) ) {
-			partner.say( "The partner's controls can't be taken over in this game, so there is no recorded partner" );
-			partner.stop( );
+	void RecordedPartner::on_level_start( const level_start_event_t& event ) {
+		if( m_full.m_on ) {
+			run_level_started( event );
 			return;
 		}
-		partner.name_partner( );
+
+		if( !armed( ) || !event.m_map || std::strcmp( event.m_map, m_map ) != 0 )
+			return;
+
+		// the player's robot.
+		if( m_robot == robot_t::blue )
+			m_sources.m_run( m_sources.m_context, coop::switch_command );
+
+		begin_level( event.m_tick );
 	}
 
-	// the run's time is ours: it starts where our timer starts (#916).
-	void RecordedPartner::on_timer_start( void* context, const cm_timer_start_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-		if( partner.armed( ) )
-			partner.m_replay.timer_started( event.m_tick );
+	// the run from the level's start, or from where our timer starts.
+	void RecordedPartner::begin_level( std::int32_t tick ) {
+		// nothing was said in this level yet.
+		m_session_started = true;
+		m_end_said        = false;
+		m_cued = m_wait_link = -1;
+		m_stand_cued         = body_reason_t::none;
+		m_run_origin         = tick;
+		m_rewound            = false;
+		m_lines.clear( );
+		sync( { partner_sync::kind_t::level } );
+
+		m_replay.set_exact( strict_timing( ) );
+		m_replay.keep_in_step( in_step( ) );
+
+		const bool waits = m_sources.m_run_start_waits &&
+		                   m_sources.m_run_start_waits( m_sources.m_context );
+
+		if( !m_replay.start( waits ? starts_later : tick ) ) {
+			say( "The partner can't be played in this game, so there is no recorded partner" );
+			stop( );
+			return;
+		}
+
+		name_partner( );
 	}
 
-	void RecordedPartner::on_mode( void* context, const mode_changed_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
+	// the run's time is ours: it starts where our timer starts.
+	void RecordedPartner::on_timer_start( const cm_timer_start_event_t& event ) {
+		if( !armed( ) )
+			return;
+
+		m_replay.timer_started( event.m_tick );
+		m_run_origin = event.m_tick;
+	}
+
+	void RecordedPartner::on_mode( const mode_changed_event_t& event ) {
 		if( event.m_mode != run_mode_t::practice )
-			partner.stop( );
+			stop( );
 	}
 
-	void RecordedPartner::on_frame( void* context, const frame_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-		if( partner.m_session && event.m_state )
-			partner.frame( *event.m_state, event.m_frame_time );
+	void RecordedPartner::on_frame( const frame_event_t& event ) {
+		if( m_session && event.m_state )
+			frame( *event.m_state, event.m_frame_time );
 	}
 
-	// the chamber is done: how long the partner waited for the player and
-	// how often it was moved back to its run, when it was, if its run's end
-	// didn't say so already (the run's demo goes on a little past the
-	// finish).
-	void RecordedPartner::on_timer_stop( void* context, const cm_timer_stop_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-		if( partner.armed( ) && event.m_finished && !partner.m_end_said && ( partner.m_replay.waited( ) > 0 || partner.m_replay.run_pull_backs( ) > 0 ) )
-			partner.say_end( "The run is done" );
-	}
-
-	void RecordedPartner::say_end( const char* first ) {
-		const std::int32_t  waited = m_replay.waited( );
-		const std::uint32_t pulled = m_replay.run_pull_backs( );
-		if( m_end_said || ( waited <= 0 && pulled == 0 ) ) {
-			say( first );
+	// the chamber is done: how long the partner waited for the player,
+	// when it did, if its run's end didn't say so already (the run's demo
+	// goes on a little past the finish).
+	void RecordedPartner::on_timer_stop( const cm_timer_stop_event_t& event ) {
+		if( !armed( ) || !event.m_finished )
 			return;
-		}
-		m_end_said = true;
-		char        time[ 32 ];
-		char        text[ 160 ];
-		std::size_t at = static_cast< std::size_t >( std::snprintf( text, sizeof( text ), "%s. The recorded partner", first ) );
-		if( waited > 0 && at < sizeof( text ) ) {
-			display::format_time( waited, time, sizeof( time ) );
-			at += static_cast< std::size_t >( std::snprintf( text + at, sizeof( text ) - at, " waited %s for you%s", time, pulled > 0 ? " and" : "" ) );
-		}
-		if( pulled > 0 && at < sizeof( text ) )
-			std::snprintf( text + at, sizeof( text ) - at, " was moved back to its run %u time%s", pulled, pulled == 1 ? "" : "s" );
-		say( text );
+
+		if( !m_end_said && m_replay.waited( ) > 0 )
+			say_end( "The run is done" );
 	}
 
-	bool RecordedPartner::test_hold( std::int32_t into, std::int32_t ticks ) {
-		if( !armed( ) || !m_replay.ready( ) || into < 0 || ticks <= 0 ) {
-			console_print( "[p2sr] recorded_partner: can't wait %d ticks at %d into its run: no partner's demo in play\n", ticks, into );
-			return false;
-		}
-		const std::int32_t tick = m_replay.demo( ).m_run_start + into;
-		m_replay.hold( tick, ticks );
-		console_print( "[p2sr] recorded_partner: waits %d ticks at run tick %d (%d into the run), for a test\n", ticks, tick, into );
-		return true;
-	}
-
-	// a gate the partner waits for opened in our game, or one of its run's
-	// outcomes happened there (#1004).
-	void RecordedPartner::on_input( void* context, const entity_input_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-		if( !partner.armed( ) || !event.m_target_name || !event.m_class_name || !event.m_input_name )
+	// one of its run's outcomes happened in our game.
+	void RecordedPartner::on_input( const entity_input_event_t& event ) {
+		if( !armed( ) )
 			return;
+
+		if( !event.m_target_name || !event.m_class_name || !event.m_input_name )
+			return;
+
+		// before the input runs, so the partner can fall or be blown up by it.
+		if( m_full.m_on && ends_level( event ) )
+			let_go( event.m_target_name, event.m_tick );
+
 		const char* parameter = event.m_parameter ? event.m_parameter : "";
-		partner.m_replay.gate_opened( event.m_target_name, event.m_class_name, event.m_input_name, event.m_tick, parameter );
-		partner.m_replay.heard( event.m_target_name, event.m_input_name, parameter, event.m_tick );
+		m_replay.heard( event.m_target_name, event.m_input_name, parameter, event.m_tick );
 	}
 
 	// where the partner's portals land, to compare with the run's; the
-	// player's open the portal gates it waits for (#965).
-	void RecordedPartner::on_portal( void* context, const portal_placed_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-		if( partner.armed( ) )
-			partner.m_replay.portal( event );
+	// player's, for the links and ties on them.
+	void RecordedPartner::on_portal( const portal_placed_event_t& event ) {
+		if( armed( ) )
+			m_replay.portal( event );
 	}
 
+	// the player is back from a death: the partner may have to do something for them again.
+	void RecordedPartner::on_spawn( const player_spawn_event_t& event ) {
+		if( armed( ) )
+			m_replay.respawned( event.m_player );
+	}
+
+	// -- each frame --
+
 	// the menu ends a session once a level of it started (a start from a
-	// map passes the menu before its own load). once per server tick the
-	// partner follows its run: a big pull-back is shown, at most every
-	// cue_ticks, a skip ahead (#967) and the run's end are said.
+	// map passes the menu before its own load).
 	void RecordedPartner::frame( const game_state_t& state, float frame_time ) {
 		if( m_session_started && !state.m_map[ 0 ] && !state.m_loading ) {
-			console_print( "[p2sr] recorded_partner: the session ended at the menu\n" );
+			console_detail( "[p2sr] recorded_partner: the session ended at the menu\n" );
+			const bool chambers = !m_full.m_on;
 			stop( );
-			m_left_to_menu = true;
+			m_left_to_menu = chambers;
 			return;
 		}
+
+		// You play changed: this chamber starts again with the robots swapped.
+		// compared here, so a change taken back before this frame starts nothing. a full run has its own robot.
+		if( !m_full.m_on && m_robot != partner_robot( ) && replays_here( state ) ) {
+			console_detail( "[p2sr] recorded_partner: You play changed, so %s starts again\n", state.m_map );
+			m_sources.m_start( m_sources.m_context, state.m_map );
+			return;
+		}
+
+		// its demo, as it comes.
 		if( m_fetching )
 			fetch( );
+
 		if( m_replay.done( ) )
 			take_loaded( );
+
+		if( m_full.m_on && !follows_level( state ) )
+			return;
+
 		if( !armed( ) )
 			return;
 
 		if( m_sources.m_timer_ticks )
 			m_replay.timer_ticks( state.m_tick, m_sources.m_timer_ticks( m_sources.m_context ) );
-		const Config& config = *m_sources.m_config;
-		// Wait for me turned on or off while it plays: the holds go, or come
-		// back for what is still ahead.
-		if( m_replay.ready( ) && config.toggle( m_wait_setting ) != m_waits ) {
-			m_replay.clear_holds( );
-			hold_at_gates( );
+
+		// Partner timing, for the next level start.
+		m_replay.set_exact( strict_timing( ) );
+		m_replay.keep_in_step( in_step( ) );
+		m_replay.set_watched( state.m_player );
+
+		// once per server tick it follows its run; a placement the game refuses ends the partner.
+		const follow_t did = m_replay.follow( state.m_tick, state.m_partner );
+
+		if( did == follow_t::failed ) {
+			say( "The game refused to place the partner on its run, so there is no recorded partner" );
+			stop( );
+			return;
 		}
-		m_replay.watch( state.m_player );
-		m_replay.set_skip( config.toggle( m_skip_setting ) );
-		const follow_t did = m_replay.follow( state.m_tick, state.m_partner, config.integer( m_reach_setting ), config.toggle( m_pings_setting ) );
+
 		check_view( state, m_replay.view( state.m_tick, frame_time ) );
-		cue_wait( );
+
+		// our run's time, as the recording's counts from its start.
+		const std::int32_t ours = state.m_tick - m_run_origin;
+
+		if( m_rewound ) {
+			m_rewound = false;
+			m_lines.clear( );
+			sync( { partner_sync::kind_t::rewind, ours } );
+		}
+
+		// what does it wait for?
+		if( m_replay.stand( ) != body_reason_t::none || m_replay.blocked_link( ) >= 0 )
+			m_lines.waits( state.m_tick );
+
+		cue_recovery( );
+		cue_wait( ours );
+		cue_stand( ours );
+
 		if( did == follow_t::ended ) {
+			m_full.m_ended = true;
 			say_end( "The recorded partner's run has ended" );
 			report_view( );
-		} else if( did == follow_t::skipped )
-			say( "Partner skipped ahead to you" );
-		else if( did == follow_t::pulled_back && m_replay.pulled_by( ) >= big_pull_back && m_sources.m_toast && config.toggle( m_cue_setting ) &&
-		         ( m_last_cue == 0 || state.m_tick - m_last_cue >= cue_ticks ) ) {
-			m_last_cue = state.m_tick;
-			m_sources.m_toast( m_sources.m_context, "Partner moved back to its run" );
 		}
 	}
 
-	// test mode (#931), once a server tick while the run plays: the
-	// partner's view on the server (its newest command's) and as the server
-	// sent it, against the run's at the partner's tick; the client's own
-	// view of it against the run's where the client draws it.
+	// this map is one the partner in play, if there is one, plays.
+	bool RecordedPartner::replays_here( const game_state_t& state ) const noexcept {
+		if( state.m_loading || !partner_map( state.m_map ) )
+			return false;
+
+		return !armed( ) || std::strcmp( state.m_map, m_map ) == 0;
+	}
+
+	bool RecordedPartner::in_step( ) const {
+		return m_sources.m_in_step && m_sources.m_in_step( m_sources.m_context );
+	}
+
+	// both play the WR, but a new one can come while a chamber is played. a takeover starts only once its run's demos
+	// are here, so the answer is there at once.
+	bool RecordedPartner::takeover_run_differs( ) const {
+		if( !in_step( ) )
+			return false;
+
+		char               path[ 512 ];
+		std::int32_t       ticks{ };
+		const demo_state_t state = m_sources.m_demo( m_sources.m_context, m_map, m_robot, path, sizeof( path ),
+		                                             &ticks );
+
+		return state == demo_state_t::ready && m_files.m_path != path;
+	}
+
+	void RecordedPartner::say_end( const char* first ) {
+		const std::int32_t waited = m_replay.waited( );
+
+		if( m_end_said || waited <= 0 ) {
+			say( first );
+			return;
+		}
+
+		// with how long it waited, once.
+		m_end_said = true;
+
+		char time[ 32 ];
+		char text[ 160 ];
+
+		display::format_time( waited, time, sizeof( time ) );
+		std::snprintf( text, sizeof( text ), "%s. The recorded partner waited %s for you", first, time );
+		say( text );
+	}
+
+	// -- test mode --
+
+	bool RecordedPartner::test_hold( std::int32_t into, std::int32_t ticks ) {
+		const bool playing = armed( ) && m_replay.ready( );
+
+		if( !playing || into < 0 || ticks <= 0 ) {
+			console_print(
+			    "[p2sr] recorded_partner: can't wait %d ticks at %d into its run: no partner's demo in play\n", ticks,
+			    into );
+			return false;
+		}
+
+		const std::int32_t tick = m_replay.demo( ).m_run_start + into;
+		m_replay.hold( tick, ticks );
+		console_print( "[p2sr] recorded_partner: waits %d ticks at run tick %d (%d into the run), for a test\n", ticks,
+		               tick, into );
+
+		return true;
+	}
+
+	bool RecordedPartner::test_back( std::int32_t into ) {
+		const std::int32_t tick = m_replay.demo( ).m_run_start + into;
+
+		if( !armed( ) || into < 0 || !m_replay.go_back( tick ) ) {
+			console_print( "[p2sr] recorded_partner: can't go back to %d into its run: it may not (set_recovers), or it "
+			               "hasn't played that yet\n",
+			               into );
+			return false;
+		}
+
+		console_print( "[p2sr] recorded_partner: goes back to run tick %d (%d into the run), for a test\n", tick, into );
+
+		return true;
+	}
+
+	// test mode, once a server tick while the run plays: the partner's view on the server (its newest command's) and
+	// as the server sent it, against the run's at the partner's tick; the client's own view of it against the run's
+	// where the client draws it.
 	void RecordedPartner::check_view( const game_state_t& state, double drawn ) {
 		if( !m_sources.m_client_view || drawn < 0.0 || state.m_tick == m_view_checked )
 			return;
-		m_view_checked                 = state.m_tick;
+
+		m_view_checked = state.m_tick;
+
 		const replay_demo_t& demo      = m_replay.demo( );
 		const std::int32_t   player    = slot( );
 		const double         player_at = static_cast< double >( m_replay.player_tick( state.m_tick ) );
 		vector_t             angles{ };
+
 		if( state.m_partner.m_known )
 			recorded_partner::check_view( m_views[ 0 ], demo, state.m_partner.m_angles, player_at );
+
 		if( m_sources.m_client_view( m_sources.m_context, player, angles ) )
 			recorded_partner::check_view( m_views[ 1 ], demo, angles, drawn );
+
 		if( m_sources.m_sent_eye_angles && m_sources.m_sent_eye_angles( m_sources.m_context, player, angles ) )
 			recorded_partner::check_view( m_views[ 2 ], demo, angles, player_at );
 	}
@@ -504,10 +799,12 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::report_view( ) {
 		if( m_view_checked < 0 )
 			return;
+
 		print_view_check( "recorded_partner", "its view on the server", m_views[ 0 ] );
 		print_view_check( "recorded_partner", "the client's view of it", m_views[ 1 ] );
 		print_view_check( "recorded_partner", "the eye angles the server sent for it", m_views[ 2 ] );
 		m_view_checked = -1;
+
 		for( view_check_t& check : m_views )
 			check = view_check_t{ };
 	}

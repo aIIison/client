@@ -1,7 +1,8 @@
 #include "patches.h"
 
 #include "elf_imports.h"
-#include "engine_signatures.h"
+#include "game_modules.h"
+#include "saved_modules.h"
 
 #include <cstdio>
 #include <cstring>
@@ -16,10 +17,10 @@ namespace p2sr::savestates {
 
 		// tier0 too: its allocator calls the C library's.
 		bool game_module( const char* name ) noexcept {
-			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-			char                             padded[ 80 ];
+			char padded[ 80 ];
 			std::snprintf( padded, sizeof( padded ), " %s ", name );
-			return std::strcmp( name, signatures.tier0_module ) == 0 || std::strstr( signatures.game_modules, padded ) != nullptr;
+
+			return std::strcmp( name, sdk::module_files::tier0 ) == 0 || std::strstr( saved_modules, padded );
 		}
 
 	}
@@ -27,6 +28,7 @@ namespace p2sr::savestates {
 	bool replace_import( const char* name, void* replacement ) {
 		if( g_import_count == max_imports )
 			return false;
+
 		g_imports[ g_import_count++ ] = os::import_t{ name, replacement };
 		return true;
 	}

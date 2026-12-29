@@ -1,5 +1,7 @@
 #include "os.h"
 
+#include "memory_page.h"
+
 #include <dlfcn.h>
 #include <link.h>
 #include <sys/mman.h>
@@ -27,9 +29,13 @@ namespace p2sr::os {
 			const bool read    = permissions[ 0 ] == 'r';
 			const bool write   = permissions[ 1 ] == 'w';
 			const bool execute = permissions[ 2 ] == 'x';
+
+			if( execute && write )
+				return protection_t::read_write_execute;
+
 			if( execute )
-				return write ? protection_t::read_write_execute : read ? protection_t::read_execute
-				                                                       : protection_t::execute;
+				return read ? protection_t::read_execute : protection_t::execute;
+
 			if( write )
 				return protection_t::read_write;
 
@@ -55,39 +61,60 @@ namespace p2sr::os {
 			return PROT_NONE;
 		}
 
-		// call visit for every mapping in address order until it returns false.
-		// the kernel has no VirtualQuery; /proc/self/maps is the one source of
-		// the current protection of a page.
-		template < typename visit_t >
-		bool for_each_mapping( visit_t&& visit ) noexcept {
-			std::FILE* file = std::fopen( "/proc/self/maps", "re" );
-			if( !file )
-				return false;
-
-			char line[ 256 ];
-			bool line_start{ true };
-			while( std::fgets( line, sizeof( line ), file ) ) {
-				// a long path splits one line over several reads; only the first
-				// part holds the range and the permissions.
-				const bool parse = line_start;
-				line_start       = std::strchr( line, '\n' ) != nullptr;
-				if( !parse )
-					continue;
-
-				unsigned long begin{ };
-				unsigned long end{ };
-				char          permissions[ 5 ]{ };
-				if( std::sscanf( line, "%lx-%lx %4s", &begin, &end, permissions ) != 3 )
-					continue;
-
-				const mapping_t mapping{ static_cast< std::uintptr_t >( begin ), static_cast< std::uintptr_t >( end ), from_permissions( permissions ) };
-				if( !visit( mapping ) )
-					break;
+		// reads the process's mappings one by one, in address order. the kernel has
+		// no VirtualQuery; /proc/self/maps is the one source of the current
+		// protection of a page.
+		class MappingReader {
+		public:
+			MappingReader( ) noexcept : m_file{ std::fopen( "/proc/self/maps", "re" ) } {
 			}
 
-			std::fclose( file );
-			return true;
-		}
+			~MappingReader( ) {
+				if( m_file )
+					std::fclose( m_file );
+			}
+
+			MappingReader( const MappingReader& )            = delete;
+			MappingReader& operator=( const MappingReader& ) = delete;
+
+			bool open( ) const noexcept {
+				return m_file != nullptr;
+			}
+
+			// false when there are no more.
+			bool next( mapping_t& mapping ) noexcept {
+				char line[ 256 ];
+
+				while( std::fgets( line, sizeof( line ), m_file ) ) {
+					// a long path splits one line over several reads; only the first
+					// part holds the range and the permissions.
+					const bool first_part = m_line_start;
+					m_line_start          = std::strchr( line, '\n' ) != nullptr;
+
+					if( !first_part )
+						continue;
+
+					unsigned long begin{ };
+					unsigned long end{ };
+					char          permissions[ 5 ]{ };
+
+					if( std::sscanf( line, "%lx-%lx %4s", &begin, &end, permissions ) != 3 )
+						continue;
+
+					mapping.m_begin      = static_cast< std::uintptr_t >( begin );
+					mapping.m_end        = static_cast< std::uintptr_t >( end );
+					mapping.m_protection = from_permissions( permissions );
+
+					return true;
+				}
+
+				return false;
+			}
+
+		private:
+			std::FILE* m_file;
+			bool       m_line_start{ true };  // the next read starts a line
+		};
 
 		// one loaded object as the dynamic loader reports it.
 		struct object_t {
@@ -101,6 +128,7 @@ namespace p2sr::os {
 		bool object_span( const dl_phdr_info& info, std::uintptr_t& base, std::size_t& size ) noexcept {
 			std::uintptr_t lowest{ ( std::numeric_limits< std::uintptr_t >::max )( ) };
 			std::uintptr_t highest{ };
+
 			for( Elf32_Half index = 0; index < info.dlpi_phnum; ++index ) {
 				const Elf32_Phdr& header = info.dlpi_phdr[ index ];
 				if( header.p_type != PT_LOAD )
@@ -108,44 +136,53 @@ namespace p2sr::os {
 
 				if( header.p_vaddr < lowest )
 					lowest = header.p_vaddr;
+
 				if( header.p_vaddr + header.p_memsz > highest )
 					highest = header.p_vaddr + header.p_memsz;
 			}
+
 			if( highest <= lowest )
 				return false;
 
 			const std::uintptr_t first = lowest & ~static_cast< std::uintptr_t >( page_size( ) - 1 );
 			base                       = info.dlpi_addr + first;
 			size                       = highest - first;
+
 			return true;
+		}
+
+		struct objects_t {
+			std::vector< object_t > m_objects;
+			std::string             m_executable;
+		};
+
+		// dl_iterate_phdr's callback for objects( ); 0 goes on.
+		int add_object( dl_phdr_info* info, std::size_t, void* context ) {
+			auto& state = *static_cast< objects_t* >( context );
+
+			object_t object{ };
+			if( !object_span( *info, object.m_base, object.m_size ) )
+				return 0;
+
+			// the main program comes first and has no name of its own.
+			const char* name = info->dlpi_name ? info->dlpi_name : "";
+			if( state.m_objects.empty( ) && !name[ 0 ] )
+				object.m_path = state.m_executable;
+			else
+				object.m_path = name;
+
+			state.m_objects.push_back( std::move( object ) );
+			return 0;
 		}
 
 		// a snapshot of every loaded object, so callers never run while the
 		// loader's lock is held.
 		std::vector< object_t > objects( ) {
-			struct context_t {
-				std::vector< object_t > m_objects;
-				std::string             m_executable;
-			} context{ { }, executable_path( ) };
+			objects_t state;
+			state.m_executable = executable_path( );
+			dl_iterate_phdr( add_object, &state );
 
-			dl_iterate_phdr(
-			    []( dl_phdr_info* info, std::size_t, void* data ) -> int {
-				    auto& state = *static_cast< context_t* >( data );
-
-				    object_t object{ };
-				    if( !object_span( *info, object.m_base, object.m_size ) )
-					    return 0;
-
-				    // the main program comes first and has no name of its own.
-				    const bool main_program = state.m_objects.empty( ) && ( !info->dlpi_name || !info->dlpi_name[ 0 ] );
-				    object.m_path           = main_program ? state.m_executable : info->dlpi_name ? info->dlpi_name
-				                                                                                  : "";
-				    state.m_objects.push_back( std::move( object ) );
-				    return 0;
-			    },
-			    &context );
-
-			return std::move( context.m_objects );
+			return std::move( state.m_objects );
 		}
 
 		const char* base_name( const std::string& path ) noexcept {
@@ -153,35 +190,66 @@ namespace p2sr::os {
 			return path.c_str( ) + ( slash == std::string::npos ? 0 : slash + 1 );
 		}
 
+		struct containing_t {
+			std::uintptr_t m_address;
+			std::uintptr_t m_base;  // 0 until an object has the address
+		};
+
+		// dl_iterate_phdr's callback for module_containing; 1 stops. only a loaded
+		// segment counts, not the gaps between them.
+		int find_containing( dl_phdr_info* info, std::size_t, void* context ) {
+			auto& state = *static_cast< containing_t* >( context );
+
+			for( Elf32_Half index = 0; index < info->dlpi_phnum; ++index ) {
+				const Elf32_Phdr&    header = info->dlpi_phdr[ index ];
+				const std::uintptr_t begin  = info->dlpi_addr + header.p_vaddr;
+
+				const bool inside = state.m_address >= begin && state.m_address - begin < header.p_memsz;
+				if( header.p_type != PT_LOAD || !inside )
+					continue;
+
+				std::size_t size{ };
+				return object_span( *info, state.m_base, size ) ? 1 : 0;
+			}
+
+			return 0;
+		}
+
+		std::size_t read_page_size( ) noexcept {
+			const long value = sysconf( _SC_PAGESIZE );
+			return value > 0 ? static_cast< std::size_t >( value ) : page_bytes;
+		}
+
 	}
 
 	bool query( const void* address, region_t& region ) noexcept {
-		const auto     target = reinterpret_cast< std::uintptr_t >( address );
-		std::uintptr_t previous_end{ };
-		bool           found{ };
+		const auto target = reinterpret_cast< std::uintptr_t >( address );
 
-		const bool read = for_each_mapping( [ & ]( const mapping_t& mapping ) {
+		MappingReader mappings;
+
+		if( !mappings.open( ) )
+			return false;
+
+		std::uintptr_t previous_end{ };
+		mapping_t      mapping{ };
+		while( mappings.next( mapping ) ) {
+			// the gap before this mapping is unmapped.
 			if( target < mapping.m_begin ) {
-				// the gap before this mapping is unmapped.
 				region = { previous_end, mapping.m_begin - previous_end, protection_t::none };
-				found  = true;
-				return false;
+				return true;
 			}
+
 			if( target < mapping.m_end ) {
 				region = { mapping.m_begin, mapping.m_end - mapping.m_begin, mapping.m_protection };
-				found  = true;
-				return false;
+				return true;
 			}
 
 			previous_end = mapping.m_end;
-			return true;
-		} );
-		if( !read )
-			return false;
+		}
 
 		// past the last mapping, the rest of the address space is unmapped.
-		if( !found )
-			region = { previous_end, ( std::numeric_limits< std::uintptr_t >::max )( ) - previous_end, protection_t::none };
+		constexpr std::uintptr_t last = ( std::numeric_limits< std::uintptr_t >::max )( );
+		region                        = { previous_end, last - previous_end, protection_t::none };
 
 		return true;
 	}
@@ -190,9 +258,10 @@ namespace p2sr::os {
 		if( !address || !size )
 			return false;
 
-		constexpr std::uintptr_t last  = ( std::numeric_limits< std::uintptr_t >::max )( );
-		const std::uintptr_t     mask  = static_cast< std::uintptr_t >( page_size( ) - 1 );
-		const std::uintptr_t     first = reinterpret_cast< std::uintptr_t >( address );
+		constexpr std::uintptr_t last = ( std::numeric_limits< std::uintptr_t >::max )( );
+		const std::uintptr_t     mask = static_cast< std::uintptr_t >( page_size( ) - 1 );
+
+		const std::uintptr_t first = reinterpret_cast< std::uintptr_t >( address );
 		if( first > last - mask || size > last - mask - first )
 			return false;
 
@@ -200,22 +269,28 @@ namespace p2sr::os {
 		// protection comes from the mappings, which must agree on every page.
 		const std::uintptr_t begin = first & ~mask;
 		const std::uintptr_t end   = ( first + size + mask ) & ~mask;
-		std::uintptr_t       cursor{ begin };
-		protection_t         previous{ };
-		bool                 uniform{ true };
-		const bool           read = for_each_mapping( [ & ]( const mapping_t& mapping ) {
-            if( mapping.m_end <= cursor )
-                return true;
-            if( mapping.m_begin > cursor || ( cursor != begin && mapping.m_protection != previous ) ) {
-                uniform = false;
-                return false;
-            }
 
-            previous = mapping.m_protection;
-            cursor   = mapping.m_end;
-            return cursor < end;
-        } );
-		if( !read || !uniform || cursor < end )
+		MappingReader mappings;
+
+		if( !mappings.open( ) )
+			return false;
+
+		std::uintptr_t cursor{ begin };
+		protection_t   previous{ };
+		mapping_t      mapping{ };
+		while( cursor < end && mappings.next( mapping ) ) {
+			if( mapping.m_end <= cursor )
+				continue;
+
+			// a gap, or another protection than the pages before.
+			if( mapping.m_begin > cursor || ( cursor != begin && mapping.m_protection != previous ) )
+				return false;
+
+			previous = mapping.m_protection;
+			cursor   = mapping.m_end;
+		}
+
+		if( cursor < end )
 			return false;
 
 		if( mprotect( reinterpret_cast< void* >( begin ), end - begin, to_native( protection ) ) != 0 )
@@ -234,10 +309,7 @@ namespace p2sr::os {
 	}
 
 	std::size_t page_size( ) noexcept {
-		static const std::size_t size = [] {
-			const long value = sysconf( _SC_PAGESIZE );
-			return value > 0 ? static_cast< std::size_t >( value ) : std::size_t{ 0x1000 };
-		}( );
+		static const std::size_t size = read_page_size( );
 		return size;
 	}
 
@@ -259,8 +331,16 @@ namespace p2sr::os {
 			return;
 
 		for( const object_t& object : objects( ) ) {
+			// held, a library can't go before the callback is done. the executable can't be held, and never goes.
+			void* const held = dlopen( object.m_path.c_str( ), RTLD_LAZY | RTLD_NOLOAD );
+			if( !held && module_containing( reinterpret_cast< const void* >( object.m_base ) ) != object.m_base )
+				continue;
+
 			const module_info_t information{ object.m_base, object.m_size, object.m_path.c_str( ) };
-			if( !callback( information, context ) )
+			const bool          goes_on = callback( information, context );
+			free_library( held );
+
+			if( !goes_on )
 				return;
 		}
 	}
@@ -271,9 +351,11 @@ namespace p2sr::os {
 
 		// a name with a slash is a full path; anything else is a file name.
 		const bool full_path = std::strchr( name, '/' ) != nullptr;
+
 		for( const object_t& object : objects( ) ) {
 			if( object.m_path.empty( ) )
 				continue;
+
 			if( std::strcmp( full_path ? object.m_path.c_str( ) : base_name( object.m_path ), name ) == 0 )
 				return object.m_base;
 		}
@@ -285,29 +367,11 @@ namespace p2sr::os {
 		if( !address )
 			return 0;
 
-		struct context_t {
-			std::uintptr_t m_address;
-			std::uintptr_t m_base;
-		} context{ reinterpret_cast< std::uintptr_t >( address ), 0 };
+		containing_t state{ };
+		state.m_address = reinterpret_cast< std::uintptr_t >( address );
+		dl_iterate_phdr( find_containing, &state );
 
-		// only a loaded segment counts, not the gaps between them.
-		dl_iterate_phdr(
-		    []( dl_phdr_info* info, std::size_t, void* data ) -> int {
-			    auto& state = *static_cast< context_t* >( data );
-			    for( Elf32_Half index = 0; index < info->dlpi_phnum; ++index ) {
-				    const Elf32_Phdr&    header = info->dlpi_phdr[ index ];
-				    const std::uintptr_t begin  = info->dlpi_addr + header.p_vaddr;
-				    if( header.p_type != PT_LOAD || state.m_address < begin || state.m_address - begin >= header.p_memsz )
-					    continue;
-
-				    std::size_t size{ };
-				    return object_span( *info, state.m_base, size ) ? 1 : 0;
-			    }
-			    return 0;
-		    },
-		    &context );
-
-		return context.m_base;
+		return state.m_base;
 	}
 
 	std::string module_path( std::uintptr_t base ) {
@@ -326,17 +390,20 @@ namespace p2sr::os {
 		if( !base || !name )
 			return nullptr;
 
+		// the object at base.
 		const std::vector< object_t > loaded = objects( );
 		std::size_t                   index{ };
 		while( index < loaded.size( ) && loaded[ index ].m_base != base )
 			++index;
+
 		if( index == loaded.size( ) || loaded[ index ].m_path.empty( ) )
 			return nullptr;
 
 		// RTLD_NOLOAD only finds an object that is already loaded; the matching
 		// dlclose drops the reference it added. the main program comes first,
 		// and dlopen( nullptr ) is its handle.
-		void* handle = index == 0 ? dlopen( nullptr, RTLD_LAZY ) : dlopen( loaded[ index ].m_path.c_str( ), RTLD_LAZY | RTLD_NOLOAD );
+		void* handle = index == 0 ? dlopen( nullptr, RTLD_LAZY )
+		                          : dlopen( loaded[ index ].m_path.c_str( ), RTLD_LAZY | RTLD_NOLOAD );
 		if( !handle )
 			return nullptr;
 
@@ -350,6 +417,7 @@ namespace p2sr::os {
 		// global scope instead, and still only count when they lie in it.
 		if( !symbol )
 			symbol = dlsym( RTLD_DEFAULT, name );
+
 		return symbol && module_containing( symbol ) == base ? symbol : nullptr;
 	}
 

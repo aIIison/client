@@ -1,16 +1,11 @@
 #pragma once
 
-#include "d3d9_api.h"
+#include "render/d3d9_api.h"
 
 namespace p2sr {
-
-	// what the partner view and the shadow-depth reuse need from a display
-	// layer that hooks the device: a call when IDirect3DDevice9::Reset is
-	// about to drop every default-pool resource, and the scaled-view finish
-	// that expands a mat_viewportscale picture into its unscaled rect.
-	// DisplayAdjustments (display_adjustments.h, #497) implements it, as
-	// p2boost's does, and the client hands it to the fixes once it attached
-	// (Fixes::attach_display, #511).
+	// what the partner view and the shadow-depth reuse need from DisplayAdjustments, which
+	// hooks the device: a call when IDirect3DDevice9::Reset is about to drop every default-pool
+	// resource, and the expansion of a scaled view into its slot.
 	class DisplayHooks {
 	public:
 		using reset_listener_fn_t = void ( * )( void* context );
@@ -22,5 +17,4 @@ namespace p2sr {
 	protected:
 		~DisplayHooks( ) = default;
 	};
-
 }

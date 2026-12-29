@@ -1,0 +1,108 @@
+#include "engine_bridge.h"
+
+#include <utility>
+
+// what the bridge hands out: its parts, and what the client gives them.
+
+namespace p2sr {
+
+	SearchPaths& EngineBridge::search_paths( ) {
+		return m_search_paths;
+	}
+
+	StartHold& EngineBridge::start_hold( ) noexcept {
+		return m_start_hold;
+	}
+
+	DebugCommands& EngineBridge::debug( ) noexcept {
+		return m_debug;
+	}
+
+	sdk::ICvar* EngineBridge::cvar( ) const noexcept {
+		return m_interfaces.cvar( );
+	}
+
+	ConsoleLog* EngineBridge::console_log( ) noexcept {
+		return m_console_capture.installed( ) ? m_console_capture.log( ) : nullptr;
+	}
+
+	DemoRecorderData* EngineBridge::demo_recorder_data( ) noexcept {
+		return m_demo_recorder_data.installed( ) && !m_hooks_removed ? &m_demo_recorder_data : nullptr;
+	}
+
+	void EngineBridge::set_demo_file_listener( const DemoRecorderData::file_listener_t& listener ) noexcept {
+		m_demo_recorder_data.set_file_listener( listener );
+	}
+
+	DemoPlayer* EngineBridge::demo_player( ) noexcept {
+		return m_demo_player.installed( ) && !m_hooks_removed ? &m_demo_player : nullptr;
+	}
+
+	Rush& EngineBridge::rush( ) noexcept {
+		return m_rush;
+	}
+
+	std::uint32_t EngineBridge::demo_ends( ) noexcept {
+		const DemoPlayer* player = demo_player( );
+		return player ? player->ends( ) : 0;
+	}
+
+	KeyReleases& EngineBridge::key_releases( ) noexcept {
+		return m_key_releases;
+	}
+
+	Captions& EngineBridge::captions( ) noexcept {
+		return m_captions;
+	}
+
+	GameConfig& EngineBridge::game_config( ) noexcept {
+		return m_game_config;
+	}
+
+	void EngineBridge::set_kept_variables( std::vector< const char* > names ) {
+		m_kept_variables = std::move( names );
+	}
+
+	WorldDraw& EngineBridge::world_draw( ) noexcept {
+		return m_world_draw;
+	}
+
+	void EngineBridge::set_screen_lines( ScreenLines* lines ) noexcept {
+		m_screen_lines = lines;
+	}
+
+	void EngineBridge::set_scene_draw( SceneDepth::draw_fn_t draw, void* context ) noexcept {
+		m_scene_depth.set_draw( draw, context );
+	}
+
+	void EngineBridge::set_scene_backdrop( ModelBackdrop* backdrop ) noexcept {
+		m_player_fade.set_backdrop( backdrop );
+	}
+
+	void EngineBridge::keep_config_out_of_cloud( ) noexcept {
+		m_keep_config_out_of_cloud = true;
+	}
+
+	mods::ModConsole& EngineBridge::mod_console( ) noexcept {
+		return m_mod_console;
+	}
+
+	void EngineBridge::drop_savestate( const char* why ) {
+		m_restarts = false;
+		m_savestates.drop( why );
+	}
+
+	bool EngineBridge::request_restart( std::size_t slot, savestate_done_fn_t done, void* context ) {
+		m_restarts = request_savestate( savestate_op_t::load, slot, done, context );
+		return m_restarts;
+	}
+
+	bool EngineBridge::visit_console_commands( console_command_visit_fn_t visit, void* context ) const {
+		return p2sr::visit_console_commands( m_interfaces.cvar( ), visit, context );
+	}
+
+	bool EngineBridge::visit_command_arguments( const char* line, console_argument_visit_fn_t visit, void* context ) const {
+		return !m_hooks_removed && p2sr::visit_command_arguments( m_interfaces.cvar( ), line, visit, context );
+	}
+
+}

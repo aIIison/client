@@ -1,185 +1,50 @@
-#include "ui_image.h"
 #include "toast_stack.h"
-#include "ui_fonts.h"
-#include "ui_images.h"
-#include "config.h"
-#include "render_d3d9.h"
-#include "attempts/attempts.h"
+#include "run/attempts.h"
 #include "display_format.h"
 #include "hud/hud.h"
-#include "menu/menu_model.h"
-#include "menu/menu_screen.h"
 #include "render_hook.h"
-#include "display_adjustments.h"
-#include "game_profile.h"
-#include "pattern.h"
-#include "platform_signatures.h"
-#include "config.h"
 #include "store.h"
-#include "settings/about_page.h"
-#include "settings/feature_settings.h"
-#include "settings/menu_sounds.h"
-#include "settings/settings_keys.h"
-#include "settings/settings_model.h"
-#include "settings/settings_screen.h"
-#include "commit_field.h"
-#include "dropdown.h"
-#include "find_field.h"
-#include "number_steps.h"
+#include "elements/commit_field.h"
+#include "elements/find_field.h"
+#include "elements/number_slider.h"
 #include "os.h"
 #include "screen_fade.h"
-#include "screen_input.h"
-#include "keep_in_view.h"
-#include "scroll_spy.h"
 
-#include "store.h"
+#include "ui_test_support.h"
 #include "test_support.h"
 #include "tests.h"
-#include "text.h"
 #include "ui.h"
+#include "user_data.h"
 #include "ui_backend.h"
-#include "ui_list.h"
+#include "ui_bind.h"
+#include "elements/ui_list.h"
+#include "ui_scale.h"
 #include "ui_sounds.h"
-#include "version.h"
 #include "window.h"
 
-#include <RmlUi/Core.h>
-#include <RmlUi/Core/Input.h>
-
 #include <cmath>
-#include <cstdio>
-#include <system_error>
-#include <string>
-#include <thread>
-#include <filesystem>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <functional>
 #include <string>
+#include <thread>
 #include <vector>
+
+#include <RmlUi/Core.h>
 
 namespace p2sr::tests {
 	namespace {
-		// an 18-byte TGA header for width x height at bits per pixel.
-		std::vector< std::uint8_t > tga_header( std::uint8_t type, std::uint16_t width, std::uint16_t height, std::uint8_t bits, std::uint8_t descriptor ) {
-			std::vector< std::uint8_t > header( 18, 0 );
-			header[ 2 ]  = type;
-			header[ 12 ] = static_cast< std::uint8_t >( width & 0xFF );
-			header[ 13 ] = static_cast< std::uint8_t >( width >> 8 );
-			header[ 14 ] = static_cast< std::uint8_t >( height & 0xFF );
-			header[ 15 ] = static_cast< std::uint8_t >( height >> 8 );
-			header[ 16 ] = bits;
-			header[ 17 ] = descriptor;
-
-			return header;
-		}
-
-		// an uncompressed 32-bit bottom-up 2x2 image: rows arrive bottom
-		// first, pixels as BGRA, and come out top first as premultiplied RGBA.
-		bool test_tga_uncompressed( ) {
-			std::vector< std::uint8_t > file = tga_header( 2, 2, 2, 32, 8 );
-			const std::uint8_t          pixels[]{
-                // bottom row: blue opaque, white half transparent
-                255, 0, 0, 255, 255, 255, 255, 128,
-                // top row: red opaque, green opaque
-                0, 0, 255, 255, 0, 255, 0, 255 };
-			file.insert( file.end( ), std::begin( pixels ), std::end( pixels ) );
-
-			image_t image;
-			if( !decode_tga( file.data( ), file.size( ), image ) || image.m_width != 2 || image.m_height != 2 || image.m_pixels.size( ) != 16 )
-				return false;
-
-			const std::uint8_t* top    = image.m_pixels.data( );
-			const std::uint8_t* bottom = image.m_pixels.data( ) + 8;
-			const bool          red    = top[ 0 ] == 255 && top[ 1 ] == 0 && top[ 2 ] == 0 && top[ 3 ] == 255;
-			const bool          green  = top[ 4 ] == 0 && top[ 5 ] == 255 && top[ 6 ] == 0;
-			const bool          blue   = bottom[ 0 ] == 0 && bottom[ 1 ] == 0 && bottom[ 2 ] == 255;
-
-			// white at alpha 128 premultiplies to 128.
-			return red && green && blue && bottom[ 4 ] == 128 && bottom[ 7 ] == 128;
-		}
-
-		// RLE: one repeat packet of 3 grey pixels and one raw packet of 1, 24-bit,
-		// top-down.
-		bool test_tga_rle( ) {
-			std::vector< std::uint8_t > file = tga_header( 10, 4, 1, 24, 0x20 );
-			const std::uint8_t          packets[]{ 0x82, 10, 20, 30, 0x00, 1, 2, 3 };
-			file.insert( file.end( ), std::begin( packets ), std::end( packets ) );
-
-			image_t image;
-			if( !decode_tga( file.data( ), file.size( ), image ) || image.m_width != 4 || image.m_height != 1 )
-				return false;
-
-			const std::uint8_t* pixels = image.m_pixels.data( );
-
-			return pixels[ 0 ] == 30 && pixels[ 2 ] == 10 && pixels[ 3 ] == 255 && pixels[ 8 ] == 30 && pixels[ 12 ] == 3 && pixels[ 14 ] == 1;
-		}
-
-		bool test_tga_rejects( ) {
-			image_t image;
-
-			// truncated pixels, a colour-mapped file, 16-bit, an RLE run past the end.
-			std::vector< std::uint8_t > truncated = tga_header( 2, 2, 2, 32, 0 );
-			truncated.resize( truncated.size( ) + 10 );
-			std::vector< std::uint8_t > mapped = tga_header( 1, 1, 1, 8, 0 );
-			mapped.push_back( 0 );
-			std::vector< std::uint8_t > sixteen = tga_header( 2, 1, 1, 16, 0 );
-			sixteen.insert( sixteen.end( ), { 0, 0 } );
-			std::vector< std::uint8_t > overrun = tga_header( 10, 2, 1, 24, 0 );
-			overrun.insert( overrun.end( ), { 0x85, 1, 2, 3 } );
-
-			return !decode_tga( truncated.data( ), truncated.size( ), image ) && image.m_pixels.empty( ) && !decode_tga( mapped.data( ), mapped.size( ), image ) &&
-			       !decode_tga( sixteen.data( ), sixteen.size( ), image ) && !decode_tga( overrun.data( ), overrun.size( ), image ) && !decode_tga( nullptr, 0, image );
-		}
-
-		// a back buffer's BGRX rows, with a pitch wider than the row, come
-		// back from encode_png and stb_image as the same RGB: flat runs, a
-		// gradient and noise, so every filter and the matches are used.
-		bool test_png_encode( ) {
-			constexpr std::int32_t      width  = 67;
-			constexpr std::int32_t      height = 41;
-			constexpr std::size_t       pitch  = width * 4 + 12;
-			std::vector< std::uint8_t > bgrx( pitch * height, 0xEE );
-			std::uint32_t               noise = 12345;
-			for( std::int32_t y = 0; y < height; ++y ) {
-				for( std::int32_t x = 0; x < width; ++x ) {
-					std::uint8_t* pixel = &bgrx[ y * pitch + x * 4 ];
-					noise               = noise * 1103515245u + 12345u;
-					const bool flat     = x < 20;
-					const bool ramp     = x >= 20 && x < 45;
-					pixel[ 0 ]          = flat ? 0x1B : ramp ? static_cast< std::uint8_t >( x * 5 + y )
-					                                         : static_cast< std::uint8_t >( noise >> 16 );
-					pixel[ 1 ]          = flat ? 0x17 : ramp ? static_cast< std::uint8_t >( y * 6 )
-					                                         : static_cast< std::uint8_t >( noise >> 8 );
-					pixel[ 2 ]          = flat ? 0x15 : ramp ? 200
-					                                         : static_cast< std::uint8_t >( noise >> 24 );
-				}
-			}
-
-			const std::string png = encode_png( bgrx.data( ), width, height, pitch );
-			image_t           image;
-			if( !decode_png( reinterpret_cast< const std::uint8_t* >( png.data( ) ), png.size( ), image ) || image.m_width != width || image.m_height != height )
-				return false;
-
-			for( std::int32_t y = 0; y < height; ++y ) {
-				for( std::int32_t x = 0; x < width; ++x ) {
-					const std::uint8_t* in  = &bgrx[ y * pitch + x * 4 ];
-					const std::uint8_t* out = &image.m_pixels[ ( y * width + x ) * 4 ];
-					if( out[ 0 ] != in[ 2 ] || out[ 1 ] != in[ 1 ] || out[ 2 ] != in[ 0 ] || out[ 3 ] != 255 )
-						return false;
-				}
-			}
-
-			// the flat columns deflate: the file is well under the raw size.
-			return png.size( ) < static_cast< std::size_t >( width * height * 3 ) && encode_png( nullptr, width, height, pitch ).empty( ) && encode_png( bgrx.data( ), 0, height, pitch ).empty( );
-		}
-
 		// toasts: errors stay longest, and the stack rises above what reaches
 		// into its column at the bottom of the screen, and nothing else.
 		bool test_toast_stack( ) {
-			const bool times = toast_stack::seconds( toast_t::error ) == 8.0 && toast_stack::seconds( toast_t::warning ) > toast_stack::seconds( toast_t::info ) &&
+			// how long each kind stays.
+			const bool times = toast_stack::seconds( toast_t::error ) == 8.0 &&
+			                   toast_stack::seconds( toast_t::warning ) > toast_stack::seconds( toast_t::info ) &&
 			                   toast_stack::seconds( toast_t::success ) == toast_stack::seconds( toast_t::info );
+
+			// where the stack starts over things at the bottom of a 720p screen.
 			const float dp     = 0.8f;  // 720 pixels high
 			const float start  = toast_stack::margin_dp * dp;
 			const float corner = toast_stack::clear( start, { 1050.0f, 560.0f, 200.0f, 128.0f }, 1280.0f, 720.0f, dp );
@@ -188,363 +53,105 @@ namespace p2sr::tests {
 			const float middle = toast_stack::clear( start, { 1100.0f, 300.0f, 160.0f, 120.0f }, 1280.0f, 720.0f, dp );
 			const float hidden = toast_stack::clear( start, { 1050.0f, 560.0f, 0.0f, 0.0f }, 1280.0f, 720.0f, dp );
 			const float low    = toast_stack::clear( 300.0f, { 1050.0f, 660.0f, 200.0f, 30.0f }, 1280.0f, 720.0f, dp );
-			// the main menu (#945): the stack keeps above both the full-width
+
+			// the main menu: the stack keeps above both the full-width
 			// footer and the backdrop's caption over it.
 			const float footer  = toast_stack::clear( start, { 0.0f, 668.8f, 1280.0f, 51.2f }, 1280.0f, 720.0f, dp );
 			const float caption = toast_stack::clear( footer, { 1048.0f, 636.8f, 180.0f, 16.0f }, 1280.0f, 720.0f, dp );
-			const bool  menu    = footer == 720.0f - 668.8f + toast_stack::clearance_dp * dp && caption == 720.0f - 636.8f + toast_stack::clearance_dp * dp;
+			const bool  menu    = footer == 720.0f - 668.8f + toast_stack::clearance_dp * dp &&
+			                  caption == 720.0f - 636.8f + toast_stack::clearance_dp * dp;
+
+			// an editor's panel along the right side: the stack stands beside it. a share panel or one at the left is
+			// no such panel.
+			const toast_stack::box_t panel{ 876.8f, 19.2f, 384.0f, 681.6f };
+			const bool               beside = toast_stack::tall( panel, 1280.0f, 720.0f ) &&
+			                    !toast_stack::tall( { 19.2f, 19.2f, 384.0f, 681.6f }, 1280.0f, 720.0f ) &&
+			                    !toast_stack::tall( { 876.8f, 19.2f, 384.0f, 200.0f }, 1280.0f, 720.0f ) &&
+			                    toast_stack::beside( start, panel, 1280.0f, dp ) == 1280.0f - 876.8f + toast_stack::clearance_dp * dp;
+
 			// a slot refits when its toast wrapped to another line or the dp
 			// changed, and not for less than half a pixel.
-			const bool refits = toast_stack::refit( 47.0f, 66.0f ) && toast_stack::refit( 66.0f, 47.0f ) && toast_stack::refit( 0.0f, 47.0f ) && !toast_stack::refit( 47.0f, 47.3f ) &&
+			const bool refits = toast_stack::refit( 47.0f, 66.0f ) && toast_stack::refit( 66.0f, 47.0f ) &&
+			                    toast_stack::refit( 0.0f, 47.0f ) && !toast_stack::refit( 47.0f, 47.3f ) &&
 			                    !toast_stack::refit( 47.3f, 47.0f );
-			return times && corner == 720.0f - 560.0f + toast_stack::clearance_dp * dp && bar == 720.0f - 570.0f + toast_stack::clearance_dp * dp && left == start && middle == start &&
-			       hidden == start && low == 300.0f && menu && refits;
-		}
 
-		// a checked-in JPEG under tests/fixtures/ui. They were made with
-		// Pillow: 16x16 quadrants (red, green, blue, white) at 4:4:4 and
-		// 4:2:0, the same as a progressive file, a 21x13 colour ramp at
-		// 4:2:0 with a restart marker after every MCU, and a 9x9 greyscale
-		// image, 200 above row 4 and 100 below.
-		bool decode_fixture( const char* name, image_t& image ) {
-			const std::string bytes = read_text( fixture_path( ( std::string{ "fixtures/ui/" } + name ).c_str( ) ) );
-			return decode_image( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image );
-		}
-
-		// the pixel at x, y is near the expected colour (JPEG is lossy, and
-		// libjpeg's IDCT and chroma upsampling differ from ours a little).
-		bool pixel_near( const image_t& image, std::int32_t x, std::int32_t y, int red, int green, int blue, int tolerance ) {
-			const std::uint8_t* pixel   = &image.m_pixels[ ( static_cast< std::size_t >( y ) * image.m_width + x ) * 4 ];
-			const bool          matches = std::abs( pixel[ 0 ] - red ) <= tolerance && std::abs( pixel[ 1 ] - green ) <= tolerance && std::abs( pixel[ 2 ] - blue ) <= tolerance && pixel[ 3 ] == 255;
-			if( !matches )
-				std::printf( "  pixel %d,%d is %d %d %d, expected about %d %d %d\n", x, y, pixel[ 0 ], pixel[ 1 ], pixel[ 2 ], red, green, blue );
-
-			return matches;
-		}
-
-		bool test_jpeg_quadrants( ) {
-			for( const char* name : { "quadrants_444.jpg", "quadrants_420.jpg" } ) {
-				image_t image;
-				if( !decode_fixture( name, image ) || image.m_width != 16 || image.m_height != 16 || image.m_pixels.size( ) != 16 * 16 * 4 )
-					return false;
-				if( !pixel_near( image, 3, 3, 220, 40, 40, 10 ) || !pixel_near( image, 12, 3, 40, 200, 60, 10 ) || !pixel_near( image, 3, 12, 50, 80, 230, 10 ) ||
-				    !pixel_near( image, 12, 12, 240, 240, 240, 10 ) )
-					return false;
-			}
-
-			return true;
-		}
-
-		bool test_jpeg_restart_and_grey( ) {
-			image_t ramp;
-			image_t grey;
-
-			// expected values are Pillow's decode of the same files.
-			return decode_fixture( "restart.jpg", ramp ) && ramp.m_width == 21 && ramp.m_height == 13 && pixel_near( ramp, 0, 0, 0, 2, 121, 12 ) &&
-			       pixel_near( ramp, 20, 12, 239, 214, 134, 12 ) && pixel_near( ramp, 10, 6, 120, 108, 130, 12 ) && decode_fixture( "gray.jpg", grey ) && grey.m_width == 9 &&
-			       grey.m_height == 9 && pixel_near( grey, 4, 1, 200, 200, 200, 6 ) && pixel_near( grey, 4, 7, 100, 100, 100, 6 );
-		}
-
-		bool test_jpeg_rejects( ) {
-			image_t image;
-			if( decode_fixture( "progressive.jpg", image ) || !image.m_pixels.empty( ) )
-				return false;
-
-			// cut inside the tables, nothing but the start marker, and noise
-			// after it; a cut inside the coded data must not read past the end.
-			const std::string whole = read_text( fixture_path( "fixtures/ui/quadrants_444.jpg" ) );
-			const auto*       bytes = reinterpret_cast< const std::uint8_t* >( whole.data( ) );
-			std::uint8_t      noise[ 64 ]{ 0xFF, 0xD8 };
-			for( std::size_t index = 2; index < sizeof( noise ); ++index )
-				noise[ index ] = static_cast< std::uint8_t >( index * 37 );
-			if( whole.size( ) < 300 || decode_jpeg( bytes, 100, image ) || decode_jpeg( bytes, 2, image ) || decode_jpeg( noise, sizeof( noise ), image ) || decode_jpeg( nullptr, 0, image ) )
-				return false;
-
-			decode_jpeg( bytes, whole.size( ) - 40, image );
-			return true;
-		}
-
-		// a transform goes into the projection: identity changes nothing, a
-		// translation moves the result by its offset in clip space.
-		bool test_transform_projection( ) {
-			const D3DMATRIX projection = ui_projection( 1600.0f, 900.0f );
-			// column-major, as RmlUi stores it: the translation is in 12..14.
-			float           identity[ 16 ]{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
-			const D3DMATRIX same = ui_transformed_projection( identity, projection );
-			if( std::memcmp( &same, &projection, sizeof( D3DMATRIX ) ) != 0 )
-				return false;
-
-			identity[ 12 ]          = 800.0f;
-			const D3DMATRIX moved   = ui_transformed_projection( identity, projection );
-			const float     clip_x  = 0.5f * moved._11 + 0.5f * moved._21 + moved._41;
-			const float     plain_x = 800.5f * projection._11 + projection._41;
-
-			return std::fabs( clip_x - plain_x ) < 1e-5f;
-		}
-
-		bool test_premultiply( ) {
-			std::uint8_t pixels[]{ 255, 128, 0, 0, 200, 100, 50, 255, 255, 255, 255, 64 };
-			premultiply_alpha( pixels, 3 );
-
-			return pixels[ 0 ] == 0 && pixels[ 1 ] == 0 && pixels[ 4 ] == 200 && pixels[ 5 ] == 100 && pixels[ 8 ] == 64;
-		}
-
-		// a picture made at run time: kept premultiplied under its source,
-		// replaced by name, found only by its own source, and dropped.
-		bool test_run_time_images( ) {
-			char       source[ 48 ];
-			const bool named = ui_image_source( "avatar-1", source, sizeof( source ) ) && std::strcmp( source, "?p2sr/image/avatar-1" ) == 0 &&
-			                   !ui_image_source( "a b", source, sizeof( source ) ) && source[ 0 ] == '\0' && !ui_image_source( "", source, sizeof( source ) ) &&
-			                   !ui_image_source( "avatar-1", source, 8 );
-
-			const std::size_t  before = ui_image_count( );
-			const std::uint8_t half[]{ 255, 255, 255, 128, 0, 0, 0, 255 };
-			const std::uint8_t red[]{ 255, 0, 0, 255, 255, 0, 0, 255 };
-			image_t            image;
-			const bool         refused = !add_ui_image( "test-image", 0, 1, half ) && !add_ui_image( "test image", 2, 1, half ) &&
-			                     !add_ui_image( "test-image", max_ui_image_side + 1, 1, half ) && !add_ui_image( "test-image", 2, 1, nullptr );
-			const bool added = add_ui_image( "test-image", 2, 1, half ) && ui_image_count( ) == before + 1 && find_ui_image( "?p2sr/image/test-image", image ) &&
-			                   image.m_width == 2 && image.m_height == 1 && image.m_pixels.size( ) == 8 && image.m_pixels[ 0 ] == 128 && image.m_pixels[ 3 ] == 128;
-			const bool replaced = add_ui_image( "test-image", 2, 1, red ) && ui_image_count( ) == before + 1 && find_ui_image( "?p2sr/image/test-image", image ) &&
-			                      image.m_pixels[ 0 ] == 255 && image.m_pixels[ 1 ] == 0;
-			const bool others = !find_ui_image( "?p2sr/image/other", image ) && !find_ui_image( "theme/icons/check.tga", image ) && !find_ui_image( nullptr, image );
-			remove_ui_image( "test-image" );
-			const bool removed = ui_image_count( ) == before && !find_ui_image( "?p2sr/image/test-image", image );
-
-			return named && refused && added && replaced && others && removed;
-		}
-
-		// the scripts a name needs a fallback font for.
-		bool test_font_scripts( ) {
-			return missing_font_scripts( "Atlas" ) == 0 && missing_font_scripts( "Gr\xc3\xbc\xc3\x9f"
-			                                                                     "e" ) == 0 &&
-			       missing_font_scripts( "\xd0\x9c\xd0\xb8\xd1\x88\xd0\xb0" ) == 0 &&
-			       missing_font_scripts( "\xce\x91\xce\xb8\xce\xae\xce\xbd\xce\xb1" ) == 0 && missing_font_scripts( "\xe2\x80\x94 \xe2\x84\xa2" ) == 0 &&
-			       missing_font_scripts( "\xe3\x83\x9d\xe3\x83\xbc\xe3\x82\xbf\xe3\x83\xab" ) == font_script_cjk && missing_font_scripts( "\xe4\xb8\xad\xe6\x96\x87" ) == font_script_cjk &&
-			       missing_font_scripts( "\xed\x95\x9c\xea\xb5\xad" ) == font_script_hangul && missing_font_scripts( "\xd8\xb3\xd9\x84\xd8\xa7\xd9\x85" ) == font_script_other &&
-			       missing_font_scripts( "Atlas \xe0\xb8\xaa \xe4\xb8\xad" ) == ( font_script_other | font_script_cjk ) && missing_font_scripts( "\xf0\x9f\x98\x80" ) == 0 &&
-			       missing_font_scripts( "\xff\xfe broken \xe4" ) == 0 && missing_font_scripts( nullptr ) == 0;
-		}
-
-		// the projection puts pixel centres on D3D9's whole coordinates: the
-		// top-left pixel centre (0.5, 0.5) maps to (-1, 1).
-		bool test_projection( ) {
-			const D3DMATRIX matrix = ui_projection( 1600.0f, 900.0f );
-			const auto      x      = []( const D3DMATRIX& m, float px ) {
-                return px * m._11 + m._41;
-			};
-			const auto y = []( const D3DMATRIX& m, float py ) {
-				return py * m._22 + m._42;
-			};
-
-			return std::fabs( x( matrix, 0.5f ) + 1.0f ) < 1e-5f && std::fabs( y( matrix, 0.5f ) - 1.0f ) < 1e-5f && std::fabs( x( matrix, 1600.5f ) - 1.0f ) < 1e-5f &&
-			       std::fabs( y( matrix, 900.5f ) + 1.0f ) < 1e-5f && matrix._44 == 1.0f;
-		}
-
-		bool test_colour( ) {
-			// the world drawing's straight alpha is premultiplied for the blend.
-			return to_d3d_colour( 0x11, 0x22, 0x33, 0x44 ) == 0x44112233u && to_d3d_colour( 255, 0, 0, 255 ) == 0xFFFF0000u && line_colour( 0x80FF4020u ) == 0x80802010u &&
-			       line_colour( 0xFF5B9DFFu ) == 0xFF5B9DFFu && line_colour( 0x005B9DFFu ) == 0u;
-		}
-
-		bool test_label_order( ) {
-			// the focused label lays out first, then the nearer ones.
-			screen_label_t labels[ 4 ]{ };
-			labels[ 0 ].m_depth = 900.0f;
-			labels[ 1 ].m_depth = 100.0f;
-			labels[ 2 ].m_depth = 2000.0f;
-			labels[ 2 ].m_focus = true;
-			labels[ 3 ].m_depth = 400.0f;
-			std::size_t order[ 4 ]{ };
-			label_order( labels, 4, order );
-			return order[ 0 ] == 2 && order[ 1 ] == 1 && order[ 2 ] == 3 && order[ 3 ] == 0;
-		}
-
-		bool test_keys( ) {
-			return rml_key( os::key_t::a ) == Rml::Input::KI_A && rml_key( os::key_t::z ) == Rml::Input::KI_Z && rml_key( os::key_t::digit_5 ) == Rml::Input::KI_5 &&
-			       rml_key( os::key_t::f12 ) == Rml::Input::KI_F12 && rml_key( os::key_t::escape ) == Rml::Input::KI_ESCAPE && rml_key( os::key_t::page_up ) == Rml::Input::KI_PRIOR &&
-			       rml_key( os::key_t::unknown ) == Rml::Input::KI_UNKNOWN;
-		}
-
-		// an SDL_Event's bytes: type at 0, window id at 8, then fields at
-		// their SDL2 offsets.
-		struct sdl_event_t {
-			std::uint8_t m_bytes[ 56 ]{ };
-
-			sdl_event_t( std::uint32_t type, std::uint32_t window ) {
-				std::memcpy( m_bytes, &type, 4 );
-				std::memcpy( m_bytes + 8, &window, 4 );
-			}
-
-			template < typename value_t >
-			sdl_event_t& set( std::size_t offset, value_t value ) {
-				std::memcpy( m_bytes + offset, &value, sizeof( value ) );
-				return *this;
-			}
-		};
-
-		bool test_sdl_keys( ) {
-			return os::key_from_sdl( 'a' ) == os::key_t::a && os::key_from_sdl( '7' ) == os::key_t::digit_7 && os::key_from_sdl( 27 ) == os::key_t::escape &&
-			       os::key_from_sdl( 0x4000003A ) == os::key_t::f1 && os::key_from_sdl( 0x40000045 ) == os::key_t::f12 && os::key_from_sdl( 0x40000052 ) == os::key_t::up &&
-			       os::key_from_sdl( 0x400000E5 ) == os::key_t::shift && os::key_from_sdl( 0x40000046 ) == os::key_t::unknown && os::key_from_sdl( 'A' ) == os::key_t::unknown;
-		}
-
-		bool test_sdl_events( ) {
-			os::input_event_t events[ 8 ]{ };
-
-			// key down 'q' with left shift and right control, for window 3.
-			sdl_event_t key( 0x300, 3 );
-			key.set< std::int32_t >( 20, 'q' ).set< std::uint16_t >( 24, 0x0081 );
-			if( os::decode_sdl_event( key.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_kind != os::input_kind_t::key_down || events[ 0 ].m_key != os::key_t::q ||
-			    events[ 0 ].m_modifiers != ( os::modifier_shift | os::modifier_control ) )
-				return false;
-
-			// another window's event is ignored; window 0 takes any.
-			if( os::decode_sdl_event( key.m_bytes, 4, events, 8 ) != 0 || os::decode_sdl_event( key.m_bytes, 0, events, 8 ) != 1 )
-				return false;
-
-			// right button at (12, 34) maps to button 1.
-			sdl_event_t click( 0x401, 3 );
-			click.set< std::uint8_t >( 16, 3 ).set< std::int32_t >( 20, 12 ).set< std::int32_t >( 24, 34 );
-			if( os::decode_sdl_event( click.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_kind != os::input_kind_t::mouse_down || events[ 0 ].m_button != 1 || events[ 0 ].m_x != 12 ||
-			    events[ 0 ].m_y != 34 )
-				return false;
-
-			// the side buttons (SDL's 4 and 5) are buttons 3 and 4; others are dropped.
-			sdl_event_t side( 0x402, 3 );
-			side.set< std::uint8_t >( 16, 5 );
-			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_kind != os::input_kind_t::mouse_up || events[ 0 ].m_button != 4 )
-				return false;
-			side.set< std::uint8_t >( 16, 4 );
-			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_button != 3 )
-				return false;
-			side.set< std::uint8_t >( 16, 2 );
-			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_button != 2 )
-				return false;
-			side.set< std::uint8_t >( 16, 6 );
-			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 0 )
-				return false;
-
-			// a flipped wheel turns around.
-			sdl_event_t wheel( 0x403, 3 );
-			wheel.set< std::int32_t >( 20, 2 ).set< std::uint32_t >( 24, 1 );
-			if( os::decode_sdl_event( wheel.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_wheel != -2.0f )
-				return false;
-
-			// 'a', U+00E9 and U+20AC in UTF-8 give three code points.
-			sdl_event_t text( 0x303, 3 );
-			const char  typed[]{ "a\xC3\xA9\xE2\x82\xAC" };
-			std::memcpy( text.m_bytes + 12, typed, sizeof( typed ) );
-			if( os::decode_sdl_event( text.m_bytes, 3, events, 8 ) != 3 || events[ 0 ].m_character != 'a' || events[ 1 ].m_character != 0xE9 || events[ 2 ].m_character != 0x20AC )
-				return false;
-
-			// focus lost counts; other window events and unknown kinds don't.
-			sdl_event_t focus( 0x200, 3 );
-			focus.set< std::uint8_t >( 12, 13 );
-			sdl_event_t moved( 0x200, 3 );
-			moved.set< std::uint8_t >( 12, 4 );
-			const sdl_event_t other( 0x700, 3 );
-
-			return os::decode_sdl_event( focus.m_bytes, 3, events, 8 ) == 1 && events[ 0 ].m_kind == os::input_kind_t::focus_lost && os::decode_sdl_event( moved.m_bytes, 3, events, 8 ) == 0 &&
-			       os::decode_sdl_event( other.m_bytes, 3, events, 8 ) == 0 && os::decode_sdl_event( nullptr, 0, events, 8 ) == 0;
-		}
-
-		// number controls step alike (#650): from typed values to the grid,
-		// ten steps with Shift, a tenth with Alt but never finer than shown.
-		bool test_number_steps( ) {
-			const auto close_to = []( double value, double wanted ) {
-				return std::fabs( value - wanted ) < 1e-9;
-			};
-			const char* const plain[]{ "4", "-1", "0", "0" };
-			const char* const shift[]{ "4", "1", "1", "0" };
-			const char* const alt[]{ "4", "-1.000000", "0", "1" };
-			const bool        asked = argument_steps( plain, 4, 1 ) == -1.0 && argument_steps( shift, 4, 1 ) == 10.0 && close_to( argument_steps( alt, 4, 1 ), -0.1 ) &&
-			                   argument_steps( plain, 2, 1 ) == -1.0 && argument_steps( plain, 1, 1 ) == 0.0;
-			const bool plainly = close_to( stepped( 0.42, 1.0, 0.0, 0.05, 0.01 ), 0.45 ) && close_to( stepped( 0.42, -1.0, 0.0, 0.05, 0.01 ), 0.4 ) && close_to( stepped( 90.0, 1.0, 0.0, 5.0, 1.0 ), 95.0 );
-			const bool large   = close_to( stepped( 90.0, 10.0, 0.0, 1.0, 1.0 ), 100.0 ) && close_to( stepped( 0.5, -10.0, 0.0, 0.05, 0.01 ), 0.0 );
-			const bool fine    = close_to( stepped( 0.4, 0.1, 0.0, 0.05, 0.01 ), 0.41 ) && close_to( stepped( 90.0, -0.1, 0.0, 5.0, 1.0 ), 89.0 ) && close_to( stepped( 3.0, 0.1, 0.0, 1.0, 1.0 ), 4.0 );
-
-			// in the field: what it keeps, what the screen gets too.
-			const field_action_t up = field_key( ui_key::up, true ), page = field_key( ui_key::page_down, true );
-			const bool           keys = up.m_key == field_key_t::stepped && up.m_direction == 1 && !up.m_large && page.m_direction == -1 && page.m_large &&
-			                  field_key( ui_key::up, false ).m_key == field_key_t::typing && field_key( ui_key::escape, true ).m_key == field_key_t::cancel &&
-			                  field_key( ui_key::del, true ).m_key == field_key_t::typing && field_key( ui_key::tab, true ).m_key == field_key_t::passed &&
-			                  field_key( ui_key::f1, true ).m_key == field_key_t::passed;
-
-			return asked && plainly && large && fine && keys;
-		}
-
-		// Ctrl+F finds a screen's search, Escape empties it before it leaves
-		// the screen, and every other key goes where it went (#642).
-		bool test_find_field( ) {
-			using find_field::action_t;
-			const auto press = []( os::key_t key, std::uint32_t modifiers, bool filled ) {
-				os::input_event_t event{ };
-				event.m_kind      = os::input_kind_t::key_down;
-				event.m_key       = key;
-				event.m_modifiers = modifiers;
-				return find_field::action_for( event, filled );
-			};
-			os::input_event_t released{ };
-			released.m_kind      = os::input_kind_t::key_up;
-			released.m_key       = os::key_t::f;
-			released.m_modifiers = os::modifier_control;
-
-			return press( os::key_t::f, os::modifier_control, false ) == action_t::focus && press( os::key_t::f, os::modifier_control, true ) == action_t::focus &&
-			       press( os::key_t::f, 0, true ) == action_t::none && press( os::key_t::escape, 0, true ) == action_t::clear &&
-			       press( os::key_t::escape, 0, false ) == action_t::none && find_field::action_for( released, true ) == action_t::none;
+			return times && corner == 720.0f - 560.0f + toast_stack::clearance_dp * dp &&
+			       bar == 720.0f - 570.0f + toast_stack::clearance_dp * dp && left == start && middle == start &&
+			       hidden == start && low == 300.0f && menu && beside && refits;
 		}
 
 		// a screen fades in over screen_fade_seconds, eased out, and back
 		// out the same way; turned round midway it starts where it is and
 		// takes only the share of the time that is left to cover.
-		bool test_screen_fade( ) {
+		bool screen_fades_in_and_out( ) {
 			const double  length = screen_fade_seconds;
 			screen_fade_t fade;
+
 			if( fade.opacity( 0.0 ) != 0.0f || !fade.done( 0.0 ) )
 				return false;
 
+			// in from nothing, fast at first.
 			fade.start( 1.0f, 10.0 );
 			const float early = fade.opacity( 10.0 + length * 0.25 );
-			const float half  = fade.opacity( 10.0 + length * 0.5 );
-			if( fade.opacity( 10.0 ) != 0.0f || fade.done( 10.0 + length * 0.5 ) || std::fabs( half - 0.75f ) > 1e-4f || early <= 0.0f || early >= half )
+
+			const float half = fade.opacity( 10.0 + length * 0.5 );
+			if( fade.opacity( 10.0 ) != 0.0f || fade.done( 10.0 + length * 0.5 ) || std::fabs( half - 0.75f ) > 1e-4f ||
+			    early <= 0.0f || early >= half )
 				return false;
-			if( !fade.done( 10.0 + length + 1e-9 ) || fade.opacity( 10.0 + length + 1e-9 ) != 1.0f || fade.opacity( 99.0 ) != 1.0f )
+
+			// all the way in after its time, and stays.
+			if( !fade.done( 10.0 + length + 1e-9 ) || fade.opacity( 10.0 + length + 1e-9 ) != 1.0f ||
+			    fade.opacity( 99.0 ) != 1.0f )
 				return false;
 
 			// closing: from 1 down to 0 in the full time.
 			fade.start( 0.0f, 20.0 );
-			if( fade.opacity( 20.0 ) != 1.0f || std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || !fade.done( 20.0 + length + 1e-9 ) || fade.opacity( 20.0 + length + 1e-9 ) != 0.0f )
+
+			if( fade.opacity( 20.0 ) != 1.0f || std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f ||
+			    !fade.done( 20.0 + length + 1e-9 ) || fade.opacity( 20.0 + length + 1e-9 ) != 0.0f )
 				return false;
 
 			// opened again halfway through closing: from 0.25, in 0.75 of the time.
 			fade.start( 1.0f, 20.0 + length * 0.5 );
 			const double end = 20.0 + length * 0.5 + length * 0.75;
+
 			// (end is a hair later: x87 and SSE round the sum differently.)
-			if( std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || fade.done( end - 1e-6 ) || !fade.done( end + 1e-9 ) || fade.opacity( end + 1e-9 ) != 1.0f )
+			if( std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || fade.done( end - 1e-6 ) ||
+			    !fade.done( end + 1e-9 ) || fade.opacity( end + 1e-9 ) != 1.0f )
 				return false;
+
+			return true;
+		}
+
+		// a fade left behind by a page switch, and one shown at once.
+		bool screen_fade_switches_pages( ) {
+			const double  length = screen_fade_seconds;
+			screen_fade_t fade;
+			fade.start( 1.0f, 10.0 );
 
 			// a fade to where it already is ends at once.
 			fade.start( 1.0f, 30.0 );
 			const bool still = fade.done( 30.0 ) && fade.opacity( 30.0 ) == 1.0f;
 
-			// a page left inside its screen group (#645) stays as it is while
-			// the next one fades in over it, and is gone only then; opened
-			// again meanwhile, it is whole at once.
-			// held at what it showed when the switch began, from when the
-			// next page is shown: here 50 ms later, the time a big page takes
-			// to come up to date (#758).
+			// a page left in its screen group is held at what it showed while the next one fades in over it, from when
+			// the next is shown (here 50 ms later, as a big page takes), then it is gone; opened again meanwhile, it
+			// is whole at once.
 			screen_fade_t next;
 			const double  shown = 40.0 + 0.05;
 			fade.start( 0.0f, 40.0 );
 			fade.hold( fade.opacity( 40.0 ), shown );
 			next.start( 1.0f, shown );
+
 			for( const double share : { 0.0, 0.3, 0.6, 0.99 } ) {
 				if( fade.done( shown + length * share ) || fade.opacity( shown + length * share ) != 1.0f )
 					return false;
 			}
+
+			// once the next one is in, the old one is gone.
 			const double crossed = shown + length + 1e-9;
 			const bool   swapped = fade.done( crossed ) && next.done( crossed ) && next.opacity( crossed ) == 1.0f;
+
+			// opened again while held.
 			fade.hold( fade.opacity( 50.0 ), 50.0 );
 			fade.start( 1.0f, 50.0 + length * 0.5 );
 
@@ -552,41 +159,88 @@ namespace p2sr::tests {
 			next.start( 0.0f, 60.0 );
 			next.settle( 1.0f, 60.0 + length * 0.5 );
 
-			return still && swapped && fade.done( 50.0 + length * 0.5 ) && next.done( 60.0 + length * 0.5 ) && next.opacity( 60.0 + length * 0.5 ) == 1.0f && length >= 0.1 &&
-			       length <= 0.15;
+			return still && swapped && fade.done( 50.0 + length * 0.5 ) && next.done( 60.0 + length * 0.5 ) &&
+			       next.opacity( 60.0 + length * 0.5 ) == 1.0f && length >= 0.1 && length <= 0.15;
+		}
+
+		bool test_screen_fade( ) {
+			return screen_fades_in_and_out( ) && screen_fade_switches_pages( );
 		}
 
 		bool test_dp_ratio( ) {
-			return ui_dp_ratio( 900 ) == 1.0f && ui_dp_ratio( 1080 ) == 1.2f && ui_dp_ratio( 0 ) == 1.0f;
+			// Auto: the height / 1080, so 1 at 1080p and 1.33 at 1440p, down
+			// to 0.8 below, never under 900 dp of height. a chosen
+			// percent stands in for Auto within the same limit.
+			const auto close = []( float a, float b ) { return a > b - 0.001f && a < b + 0.001f; };
+			const bool automatic =
+			    close( ui_scale_for( 1080.0f, 0 ), 1.0f ) && close( ui_scale_for( 1440.0f, 0 ), 4.0f / 3.0f ) &&
+			    close( ui_scale_for( 2160.0f, 0 ), 2.0f ) && close( ui_scale_for( 720.0f, 0 ), 0.8f ) &&
+			    close( ui_scale_for( 768.0f, 0 ), 0.8f ) && close( ui_scale_for( 600.0f, 0 ), 600.0f / 900.0f ) &&
+			    close( ui_scale_for( 0.0f, 0 ), 1.0f );
+			const bool chosen = close( ui_scale_for( 1440.0f, 125 ), 1.25f ) &&
+			                    close( ui_scale_for( 1080.0f, 150 ), 1.2f ) &&
+			                    close( ui_scale_for( 1080.0f, 80 ), 0.8f );
+
+			return automatic && chosen && close( ui_dp_ratio( 1080.0f ), 1.0f );
 		}
 
-		// without a device the UI accepts work and answers the game thread's
-		// questions from its own bookkeeping; nothing draws.
-		bool test_ui_without_device( ) {
-			Ui ui;
-			if( ui.available( ) || !ui.add_screen( "test", "test/test.rml" ) || ui.add_screen( "", "x.rml" ) || ui.add_screen( "x", nullptr ) )
+		// the HUD keeps the height / 900 it always had, whatever the
+		// Interface scale, so players' HUD layouts and sizes don't change.
+		bool test_hud_dp_ratio( ) {
+			const auto close  = []( float a, float b ) { return a > b - 0.001f && a < b + 0.001f; };
+			bool       passed = true;
+
+			for( const std::int32_t percent : { 0, 80, 150 } ) {
+				g_ui_scale_percent.store( percent );
+				passed = passed && close( ui_hud_dp_ratio( 900.0f ), 1.0f ) && close( ui_hud_dp_ratio( 1080.0f ), 1.2f ) &&
+				         close( ui_hud_dp_ratio( 1440.0f ), 1.6f ) && close( ui_hud_dp_ratio( 720.0f ), 0.8f ) &&
+				         close( ui_hud_dp_ratio( 0.0f ), 1.0f );
+			}
+
+			g_ui_scale_percent.store( 0 );
+			return passed;
+		}
+
+		bool deviceless_screens( Ui& ui ) {
+			// screens register once each, with a name and a document.
+			if( ui.available( ) || !ui.add_screen( "test", "test/test.rml" ) || ui.add_screen( "", "x.rml" ) ||
+			    ui.add_screen( "x", nullptr ) )
 				return false;
+
+			// opening and closing are remembered.
 			if( !ui.open( "test" ) || ui.open( "test" ) || !ui.showing( "test" ) || ui.showing( "other" ) )
 				return false;
 
 			ui.close( "test" );
+
 			if( ui.showing( "test" ) )
 				return false;
 
 			ui.open( "test" );
 			ui.close_all( );
+
 			if( ui.showing( "test" ) )
 				return false;
 
-			bool             flag{ };
-			std::int32_t     number{ };
-			char             text[ 8 ]{ };
-			const ui_model_t model = ui.create_model( "test_model" );
+			return true;
+		}
+
+		bool deviceless_models( Ui& ui, ui_model_t& model ) {
+			bool         flag{ };
+			std::int32_t number{ };
+			char         text[ 8 ]{ };
+
+			// a model and its values bind; bad names and buffers don't.
+			model = ui.create_model( "test_model" );
 			if( model == invalid_model || ui.create_model( "" ) != invalid_model )
 				return false;
-			if( !ui.bind_toggle( model, "flag", &flag ) || !ui.bind_integer( model, "number", &number ) || !ui.bind_text( model, "text", text, sizeof( text ) ) )
+
+			if( !ui.bind_toggle( model, "flag", &flag ) || !ui.bind_integer( model, "number", &number ) ||
+			    !ui.bind_text( model, "text", text, sizeof( text ) ) )
 				return false;
-			if( ui.bind_toggle( model, "missing", nullptr ) || ui.bind_text( model, "empty", text, 0 ) || ui.bind_integer( invalid_model, "x", &number ) )
+
+			if( ui.bind_toggle( model, "missing", nullptr ) || ui.bind_text( model, "empty", text, 0 ) ||
+			    ui.bind_integer( invalid_model, "x", &number ) )
 				return false;
 
 			// per-frame calls: no lock, no allocation, safe for unknown names.
@@ -601,39 +255,72 @@ namespace p2sr::tests {
 				const ui_model_t again = ui.create_model( "test_again" );
 				if( again == invalid_model || !ui.bind_toggle( again, "flag", &flag ) )
 					return false;
+
 				ui.destroy_model( again );
 			}
 
+			return true;
+		}
+
+		bool deviceless_styles( Ui& ui ) {
 			ui.set_hud_visible( false );
+
 			if( ui.hud_visible( ) )
 				return false;
+
 			ui.set_hud_visible( true );
 
 			// stylesheets and fonts are queued like everything else; removing
 			// one that was never added is harmless.
-			if( !ui.add_stylesheet( "test_theme", "/mods/test/theme.rcss" ) || ui.add_stylesheet( "", "theme.rcss" ) || ui.add_stylesheet( "test_theme", nullptr ) ||
-			    !ui.add_font( "/mods/test/font.ttf" ) || ui.add_font( "" ) )
+			if( !ui.add_stylesheet( "test_theme", "/mods/test/theme.rcss" ) || ui.add_stylesheet( "", "theme.rcss" ) ||
+			    ui.add_stylesheet( "test_theme", nullptr ) || !ui.add_font( "/mods/test/font.ttf" ) ||
+			    ui.add_font( "" ) )
 				return false;
+
 			ui.remove_stylesheet( "test_theme" );
 			ui.remove_stylesheet( "never_added" );
 			ui.remove_stylesheet( nullptr );
 
-			const bool hud = ui.add_hud_element( "timer", "hud/timer.rml" ) && ui.set_hud_element_position( "timer", 0.1f, 0.2f ) && !ui.set_hud_element_position( "timer", 1.5f, 0.0f ) &&
-			                 ui.set_hud_element_visible( "timer", false ) && !ui.bind_list( model, "rows", nullptr, 0, nullptr, 0, nullptr );
+			return true;
+		}
 
-			// the HUD's style (#512): only for an element this Ui added, with a
+		// model is the destroyed one.
+		bool deviceless_hud_elements( Ui& ui, ui_model_t model ) {
+			// a HUD element is placed and hidden by its name.
+			const bool hud = ui.add_hud_element( "timer", "hud/timer.rml" ) &&
+			                 ui.set_hud_element_position( "timer", 0.1f, 0.2f ) &&
+			                 !ui.set_hud_element_position( "timer", 1.5f, 0.0f ) &&
+			                 ui.set_hud_element_visible( "timer", false ) &&
+			                 !ui.bind_list( model, "rows", nullptr, 0, nullptr, 0, nullptr );
+
+			// the HUD's style: only for an element this Ui added, with a
 			// scale from 0.25 to 4 and an opacity from 0 to 1; none once removed.
 			const float not_a_number = std::nanf( "" );
-			const bool  styled       = ui.set_hud_element_style( "timer", 1.5f, 0.5f, false ) && ui.set_hud_element_style( "timer", 0.25f, 0.0f, true ) &&
-			                    ui.set_hud_element_style( "timer", 4.0f, 1.0f, true ) && !ui.set_hud_element_style( "unknown", 1.0f, 1.0f, true ) &&
-			                    !ui.set_hud_element_style( nullptr, 1.0f, 1.0f, true ) && !ui.set_hud_element_style( "timer", 0.2f, 1.0f, true ) &&
-			                    !ui.set_hud_element_style( "timer", 4.5f, 1.0f, true ) && !ui.set_hud_element_style( "timer", 1.0f, -0.1f, true ) &&
-			                    !ui.set_hud_element_style( "timer", 1.0f, 1.1f, true ) && !ui.set_hud_element_style( "timer", not_a_number, 1.0f, true ) &&
+			const bool  styled       = ui.set_hud_element_style( "timer", 1.5f, 0.5f, false ) &&
+			                    ui.set_hud_element_style( "timer", 0.25f, 0.0f, true ) &&
+			                    ui.set_hud_element_style( "timer", 4.0f, 1.0f, true ) &&
+			                    !ui.set_hud_element_style( "unknown", 1.0f, 1.0f, true ) &&
+			                    !ui.set_hud_element_style( nullptr, 1.0f, 1.0f, true ) &&
+			                    !ui.set_hud_element_style( "timer", 0.2f, 1.0f, true ) &&
+			                    !ui.set_hud_element_style( "timer", 4.5f, 1.0f, true ) &&
+			                    !ui.set_hud_element_style( "timer", 1.0f, -0.1f, true ) &&
+			                    !ui.set_hud_element_style( "timer", 1.0f, 1.1f, true ) &&
+			                    !ui.set_hud_element_style( "timer", not_a_number, 1.0f, true ) &&
 			                    !ui.set_hud_element_style( "timer", 1.0f, not_a_number, true );
 			ui.remove_hud_element( "timer" );
 			const bool removed = !ui.set_hud_element_style( "timer", 1.0f, 1.0f, true );
 
 			return hud && styled && removed;
+		}
+
+		// without a device the UI accepts work and answers the game thread's
+		// questions from its own bookkeeping; nothing draws.
+		bool test_ui_without_device( ) {
+			Ui         ui;
+			ui_model_t model{ };
+
+			return deviceless_screens( ui ) && deviceless_models( ui, model ) && deviceless_styles( ui ) &&
+			       deviceless_hud_elements( ui, model );
 		}
 
 		// what a bound event's callback was handed, and on which thread.
@@ -646,54 +333,76 @@ namespace p2sr::tests {
 		void log_event( void* context, const char* const* arguments, std::size_t count ) {
 			auto&       seen = *static_cast< event_log_t* >( context );
 			std::string call = count > 0 ? arguments[ 0 ] : "";
+
 			for( std::size_t index = 1; index < count; ++index )
 				call += ( index == 1 ? ":" : "," ) + std::string( arguments[ index ] );
+
 			if( seen.m_count < 8 )
 				seen.m_threads[ seen.m_count ] = os::current_thread_id( );
+
 			++seen.m_count;
 			seen.m_calls.push_back( call );
 		}
 
-		// #762: one entry per screen id. adding an id again replaces its entry
-		// (the old document dropped), removing one erases it, and an unknown id
-		// changes nothing; Ui forgets a removed screen as open and queues the
-		// removal for the backend.
+		// one entry per screen id: adding it again replaces it (the old document dropped), removing erases it and an
+		// unknown id changes nothing. Ui forgets a removed screen as open and queues the removal for the backend.
 		bool test_ui_screen_entries( ) {
 			struct entry_t {
 				std::string m_id;
 				std::string m_document;
 			};
+
+			// the entry list itself.
 			std::vector< entry_t >     screens;
 			std::vector< std::string > dropped;
 			const auto                 drop = [ & ]( entry_t& entry ) { dropped.push_back( entry.m_document ); };
 			put_screen( screens, entry_t{ "mod_panel", "old.rml" }, drop );
 			put_screen( screens, entry_t{ "settings", "settings.rml" }, drop );
 			put_screen( screens, entry_t{ "mod_panel", "new.rml" }, drop );
-			const bool replaced = screens.size( ) == 2 && screens[ 0 ].m_document == "new.rml" && dropped == std::vector< std::string >{ "old.rml" };
-			const bool removed  = erase_screen( screens, "mod_panel", drop ) && screens.size( ) == 1 && screens[ 0 ].m_id == "settings" &&
-			                     dropped == std::vector< std::string >{ "old.rml", "new.rml" } && !erase_screen( screens, "mod_panel", drop ) && dropped.size( ) == 2;
+			const bool replaced = screens.size( ) == 2 && screens[ 0 ].m_document == "new.rml" &&
+			                      dropped == std::vector< std::string >{ "old.rml" };
+			const bool removed = erase_screen( screens, "mod_panel", drop ) && screens.size( ) == 1 &&
+			                     screens[ 0 ].m_id == "settings" &&
+			                     dropped == std::vector< std::string >{ "old.rml", "new.rml" } &&
+			                     !erase_screen( screens, "mod_panel", drop ) && dropped.size( ) == 2;
 
+			// then through Ui, up to what the backend is sent.
 			Ui                ui;
-			const std::size_t mark   = UiBackend::instance( ).queued_commands( ).size( );
-			const bool        opened = ui.add_screen( "test_removed", "screens/none.rml" ) && ui.open( "test_removed" ) && ui.showing( "test_removed" );
-			const bool        gone   = ui.remove_screen( "test_removed" ) && !ui.showing( "test_removed" ) && !ui.remove_screen( "" ) && !ui.remove_screen( nullptr );
-			const auto        queued = UiBackend::instance( ).queued_commands( );
-			const bool        sent   = queued.size( ) > mark && queued.back( ).first == ui_command_t::kind_t::remove_screen && queued.back( ).second == "test_removed";
+			const std::size_t mark = UiBackend::instance( ).queued_commands( ).size( );
+
+			const bool opened = ui.add_screen( "test_removed", "screens/none.rml" ) && ui.open( "test_removed" ) &&
+			                    ui.showing( "test_removed" );
+			const bool gone = ui.remove_screen( "test_removed" ) && !ui.showing( "test_removed" ) &&
+			                  !ui.remove_screen( "" ) && !ui.remove_screen( nullptr );
+			const auto queued = UiBackend::instance( ).queued_commands( );
+			const bool sent   = queued.size( ) > mark && queued.back( ).first == ui_command_t::kind_t::remove_screen &&
+			                  queued.back( ).second == "test_removed";
 
 			return replaced && removed && opened && gone && sent;
 		}
 
-		// #946: a screen to load ahead is queued for the backend by its id.
+		// a screen to load ahead is queued for the backend by its id.
 		bool test_ui_preload_queued( ) {
 			UiBackend& backend = UiBackend::instance( );
 			backend.preload( "settings" );
 			backend.preload( nullptr );
 			const auto queued = backend.queued_commands( );
-			return queued.size( ) >= 2 && queued[ queued.size( ) - 2 ].first == ui_command_t::kind_t::preload && queued[ queued.size( ) - 2 ].second == "settings" &&
+
+			return queued.size( ) >= 2 && queued[ queued.size( ) - 2 ].first == ui_command_t::kind_t::preload &&
+			       queued[ queued.size( ) - 2 ].second == "settings" &&
 			       queued.back( ).first == ui_command_t::kind_t::preload && queued.back( ).second.empty( );
 		}
 
-		// #504: a screen's events are raised where RmlUi takes input (the
+		// what the presenting thread does: a toggle, a move and a close.
+		void raise_three( UiBackend& backend, const ui_event_binding_t& binding, bool& raised ) {
+			const char* toggle[]{ "toggle", "3.000000" };
+			const char* move[]{ "move", "2", "-1" };
+			const char* close[]{ "close" };
+			raised = backend.raise_event( binding, toggle, 2, false ) &&
+			         backend.raise_event( binding, move, 3, false ) && backend.raise_event( binding, close, 1, false );
+		}
+
+		// a screen's events are raised where RmlUi takes input (the
 		// thread that presents) and run on the thread that drains them (the
 		// game thread), oldest first, with their arguments copied.
 		bool test_ui_events_cross_thread( ) {
@@ -701,17 +410,14 @@ namespace p2sr::tests {
 			UiBackend&       backend = UiBackend::instance( );
 			const ui_model_t model   = ui.create_model( "test_events" );
 			event_log_t      seen;
+
+			// raise three events from another thread.
 			if( model == invalid_model || backend.run_events( ) != 0 )
 				return false;
 
 			const ui_event_binding_t binding{ &log_event, &seen, model, backend.model_generation( model ) };
 			bool                     raised{ };
-			std::thread              presenting{ [ & ] {
-                const char* toggle[]{ "toggle", "3.000000" };
-                const char* move[]{ "move", "2", "-1" };
-                const char* close[]{ "close" };
-                raised = backend.raise_event( binding, toggle, 2, false ) && backend.raise_event( binding, move, 3, false ) && backend.raise_event( binding, close, 1, false );
-            } };
+			std::thread              presenting{ raise_three, std::ref( backend ), std::cref( binding ), std::ref( raised ) };
 			presenting.join( );
 
 			// nothing runs until the game thread drains, then all of it, once.
@@ -720,8 +426,9 @@ namespace p2sr::tests {
 			const bool          ran    = backend.run_events( ) == 3 && backend.run_events( ) == 0;
 			ui.destroy_model( model );
 
-			return raised && waited && ran && seen.m_calls == std::vector< std::string >{ "toggle:3.000000", "move:2,-1", "close" } && seen.m_threads[ 0 ] == game &&
-			       seen.m_threads[ 1 ] == game && seen.m_threads[ 2 ] == game;
+			return raised && waited && ran &&
+			       seen.m_calls == std::vector< std::string >{ "toggle:3.000000", "move:2,-1", "close" } &&
+			       seen.m_threads[ 0 ] == game && seen.m_threads[ 1 ] == game && seen.m_threads[ 2 ] == game;
 		}
 
 		// a destroyed model's events still queued never run: its owner may
@@ -732,13 +439,21 @@ namespace p2sr::tests {
 			const ui_model_t model   = ui.create_model( "test_events" );
 			event_log_t      seen;
 			const char*      arguments[]{ "click" };
-			if( model == invalid_model || !backend.raise_event( { &log_event, &seen, model, backend.model_generation( model ) }, arguments, 1, true ) )
+
+			// queue an event, then destroy its model.
+			if( model == invalid_model ||
+			    !backend.raise_event( { &log_event, &seen, model, backend.model_generation( model ) }, arguments, 1,
+			                          true ) )
 				return false;
 
 			ui.destroy_model( model );
-			const bool       dropped = backend.run_events( ) == 0 && seen.m_count == 0;
-			const ui_model_t again   = ui.create_model( "test_events" );
-			const bool       fresh   = again != invalid_model && backend.raise_event( { &log_event, &seen, again, backend.model_generation( again ) }, arguments, 1, false ) &&
+			const bool dropped = backend.run_events( ) == 0 && seen.m_count == 0;
+
+			// a new model in the slot runs its own.
+			const ui_model_t again = ui.create_model( "test_events" );
+			const bool       fresh = again != invalid_model &&
+			                   backend.raise_event( { &log_event, &seen, again, backend.model_generation( again ) },
+			                                        arguments, 1, false ) &&
 			                   backend.run_events( ) == 1 && seen.m_count == 1;
 			ui.destroy_model( again );
 
@@ -753,21 +468,28 @@ namespace p2sr::tests {
 			const ui_model_t    model   = ui.create_model( "test_events" );
 			event_log_t         seen;
 			const std::uint32_t warnings = backend.warnings( );
+
 			if( model == invalid_model )
 				return false;
 
+			// fill the queue to its capacity.
 			const ui_event_binding_t binding{ &log_event, &seen, model, backend.model_generation( model ) };
 			bool                     filled = true;
+
 			for( std::size_t index = 0; index < UiBackend::event_capacity; ++index ) {
 				const std::string number = std::to_string( index );
 				const char*       arguments[]{ number.c_str( ) };
 				filled = filled && backend.raise_event( binding, arguments, 1, false );
 			}
+
+			// one more is refused, and it takes events again once drained.
 			const char* extra[]{ "extra" };
-			const bool  refused = !backend.raise_event( binding, extra, 1, false ) && backend.warnings( ) == warnings + 1;
-			const bool  drained = backend.run_events( ) == UiBackend::event_capacity && seen.m_calls.front( ) == "0" &&
+			const bool  refused = !backend.raise_event( binding, extra, 1, false ) &&
+			                     backend.warnings( ) == warnings + 1;
+			const bool drained = backend.run_events( ) == UiBackend::event_capacity && seen.m_calls.front( ) == "0" &&
 			                     seen.m_calls.back( ) == std::to_string( UiBackend::event_capacity - 1 );
-			const bool again = backend.raise_event( binding, extra, 1, false ) && backend.run_events( ) == 1 && seen.m_calls.back( ) == "extra";
+			const bool again = backend.raise_event( binding, extra, 1, false ) && backend.run_events( ) == 1 &&
+			                   seen.m_calls.back( ) == "extra";
 			ui.destroy_model( model );
 
 			return filled && refused && drained && again;
@@ -776,15 +498,19 @@ namespace p2sr::tests {
 		// arguments are copied in whole up to what an event holds: more are
 		// dropped, and text past its room is cut at a whole UTF-8 character.
 		bool test_ui_event_arguments( ) {
+			// missing arguments read as empty.
 			ui_event_t  event{ };
 			const char* none[]{ nullptr, "" };
 			const char* out[ ui_event_t::max_arguments ]{ };
 			event.set_arguments( none, 2 );
+
 			if( event.arguments( out ) != 2 || std::strcmp( out[ 0 ], "" ) != 0 || std::strcmp( out[ 1 ], "" ) != 0 )
 				return false;
 
+			// arguments past the most it holds are dropped.
 			const char* many[]{ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
 			event.set_arguments( many, 10 );
+
 			if( event.arguments( out ) != ui_event_t::max_arguments || std::strcmp( out[ 7 ], "7" ) != 0 )
 				return false;
 
@@ -794,7 +520,8 @@ namespace p2sr::tests {
 			const char* full[]{ long_text.c_str( ), "after" };
 			event.set_arguments( full, 2 );
 
-			return event.arguments( out ) == 2 && std::strlen( out[ 0 ] ) == ui_event_t::text_capacity - 2 && std::strcmp( out[ 1 ], "" ) == 0;
+			return event.arguments( out ) == 2 && std::strlen( out[ 0 ] ) == ui_event_t::text_capacity - 2 &&
+			       std::strcmp( out[ 1 ], "" ) == 0;
 		}
 
 		// what RmlUi's file names open: the UI folder, absolute paths and the
@@ -802,11 +529,16 @@ namespace p2sr::tests {
 		bool test_ui_file_paths( ) {
 			const std::string root = "C:/p2sr/ui/";
 
-			return ui_file_path( root, "test/test.rml" ) == "C:/p2sr/ui/test/test.rml" && ui_file_path( root, "theme/fonts/Inter-Regular.ttf" ) == "C:/p2sr/ui/theme/fonts/Inter-Regular.ttf" &&
+			return ui_file_path( root, "test/test.rml" ) == "C:/p2sr/ui/test/test.rml" &&
+			       ui_file_path( root, "theme/fonts/Inter-Regular.ttf" ) ==
+			           "C:/p2sr/ui/theme/fonts/Inter-Regular.ttf" &&
 			       ui_file_path( root, "D:/mods/hud_theme/big_timer.rml" ) == "D:/mods/hud_theme/big_timer.rml" &&
-			       ui_file_path( root, "/home/me/mods/hud_theme/big_timer.rml" ) == "/home/me/mods/hud_theme/big_timer.rml" &&
-			       ui_file_path( root, "/p2sr/theme/hud.rml" ) == "C:/p2sr/ui/theme/hud.rml" && ui_file_path( root, "p2sr/theme/theme.rcss" ) == "C:/p2sr/ui/theme/theme.rcss" &&
-			       ui_file_path( root, "/p2sr/theme/icons/check.tga" ) == "C:/p2sr/ui/theme/icons/check.tga" && ui_file_path( root, "/p2sr/themes/x.rcss" ) == "/p2sr/themes/x.rcss";
+			       ui_file_path( root, "/home/me/mods/hud_theme/big_timer.rml" ) ==
+			           "/home/me/mods/hud_theme/big_timer.rml" &&
+			       ui_file_path( root, "/p2sr/theme/hud.rml" ) == "C:/p2sr/ui/theme/hud.rml" &&
+			       ui_file_path( root, "p2sr/theme/theme.rcss" ) == "C:/p2sr/ui/theme/theme.rcss" &&
+			       ui_file_path( root, "/p2sr/theme/icons/check.tga" ) == "C:/p2sr/ui/theme/icons/check.tga" &&
+			       ui_file_path( root, "/p2sr/themes/x.rcss" ) == "/p2sr/themes/x.rcss";
 		}
 
 		// bind_list checks the row layout before anything reaches RmlUi.
@@ -816,6 +548,8 @@ namespace p2sr::tests {
 				std::int32_t m_value;
 				bool         m_on;
 			};
+
+			// a good layout for these rows.
 			const row_t       rows[ 2 ]{ { "first", 1, true }, { "second", 2, false } };
 			const std::size_t count = 2;
 
@@ -824,26 +558,118 @@ namespace p2sr::tests {
 			    { "value", ui_value_t::integer, offsetof( row_t, m_value ), 0 },
 			    { "on", ui_value_t::toggle, offsetof( row_t, m_on ), 0 },
 			};
+
 			// a text field without a buffer, and one reaching past the row.
 			const ui_field_t no_buffer[]{ { "name", ui_value_t::text, 0, 0 } };
 			const ui_field_t past_end[]{ { "value", ui_value_t::integer, sizeof( row_t ) - 2, 0 } };
 
+			// only the good one binds.
 			Ui               ui;
-			const ui_model_t model = ui.create_model( "list_test" );
-			const bool       valid = ui.bind_list( model, "rows", fields, 3, rows, sizeof( row_t ), &count );
-			const bool       rejected =
-			    !ui.bind_list( model, "a", no_buffer, 1, rows, sizeof( row_t ), &count ) && !ui.bind_list( model, "b", past_end, 1, rows, sizeof( row_t ), &count ) &&
-			    !ui.bind_list( model, "c", fields, 0, rows, sizeof( row_t ), &count ) && !ui.bind_list( model, "d", fields, 3, nullptr, sizeof( row_t ), &count ) &&
-			    !ui.bind_list( model, "e", fields, 3, rows, sizeof( row_t ), nullptr ) && !ui.bind_list( invalid_model, "f", fields, 3, rows, sizeof( row_t ), &count );
+			const ui_model_t model    = ui.create_model( "list_test" );
+			const bool       valid    = ui.bind_list( model, "rows", fields, 3, rows, sizeof( row_t ), &count );
+			const bool       rejected = !ui.bind_list( model, "a", no_buffer, 1, rows, sizeof( row_t ), &count ) &&
+			                      !ui.bind_list( model, "b", past_end, 1, rows, sizeof( row_t ), &count ) &&
+			                      !ui.bind_list( model, "c", fields, 0, rows, sizeof( row_t ), &count ) &&
+			                      !ui.bind_list( model, "d", fields, 3, nullptr, sizeof( row_t ), &count ) &&
+			                      !ui.bind_list( model, "e", fields, 3, rows, sizeof( row_t ), nullptr ) &&
+			                      !ui.bind_list( invalid_model, "f", fields, 3, rows, sizeof( row_t ), &count );
 			ui.destroy_model( model );
 
 			return valid && rejected;
 		}
 
-		// a list that gets shorter (a search, the PBs-only filter) drops
-		// its rows' elements without RmlUi reading past the producer's rows
-		// (#570): the views on the repeated element itself update level with
-		// data-for, so they can read a dropped row first; it reads blank.
+		// model_binder_t queues each value, list and event once, and nothing
+		// more after the first one the UI refuses.
+		bool test_ui_model_binder( ) {
+			struct row_t {
+				std::int32_t m_value;
+			};
+
+			const row_t       rows[ 2 ]{ { 1 }, { 2 } };
+			const std::size_t count = 2;
+			const ui_field_t  fields[]{ { "value", ui_value_t::integer, offsetof( row_t, m_value ), 0 } };
+			bool              toggle{ };
+			std::int32_t      integer{ };
+			float             decimal{ };
+			char              text[ 8 ]{ };
+
+			// bind one of each.
+			Ui             ui;
+			model_binder_t bind{ ui, ui.create_model( "binder_test" ) };
+			bind.value( "binder_toggle", toggle );
+			bind.value( "binder_integer", integer );
+			bind.value( "binder_decimal", decimal );
+			bind.value( "binder_text", text );
+			bind.list( "binder_rows", fields, rows, count );
+			bind.event( "binder_event", []( void*, const char* const*, std::size_t ) {} );
+			bind.also( true );
+			const bool bound = bind.m_bound;
+
+			// a refused name stops everything after it.
+			bind.value( "", toggle );
+			const bool refused = !bind.m_bound;
+			bind.value( "binder_late", integer );
+			bind.also( true );
+
+			// what reached the backend, in order.
+			std::vector< std::string > names;
+
+			for( const auto& [ kind, name ] : UiBackend::instance( ).queued_commands( ) )
+				if( name.rfind( "binder_", 0 ) == 0 && kind != ui_command_t::kind_t::create_model )
+					names.push_back( name );
+
+			ui.destroy_model( bind.m_model );
+
+			const std::vector< std::string > expected{ "binder_toggle", "binder_integer", "binder_decimal",
+			                                           "binder_text", "binder_rows", "binder_event" };
+
+			return bound && refused && !bind.m_bound && names == expected;
+		}
+
+		// an event bound to a method calls it, with the first argument when
+		// the method takes a number, and not at all without that number.
+		bool test_ui_model_binder_method( ) {
+			struct screen_t {
+				std::int32_t m_key{ };
+				int          m_closed{ };
+				float        m_place{ };
+				double       m_steps{ };
+
+				void key( std::int32_t key ) {
+					m_key = key;
+				}
+
+				void slide( std::int32_t, float place ) {
+					m_place = place;
+				}
+
+				void step( std::int32_t, control_steps_t steps ) {
+					m_steps = steps.m_count;
+				}
+
+				bool close( ) {
+					return ++m_closed > 0;
+				}
+			};
+
+			// a key with its number, one without, and a method that takes none.
+			screen_t          screen;
+			const char* const key[]{ "27" };
+			model_binder_t::run< &screen_t::key >( &screen, key, 1 );
+			model_binder_t::run< &screen_t::key >( &screen, nullptr, 0 );
+			model_binder_t::run< &screen_t::close >( &screen, nullptr, 0 );
+
+			// a slider's place keeps its fraction, and Shift makes a step a large one.
+			const char* const slid[]{ "3", "0.625" };
+			const char* const stepped[]{ "3", "-1", "1", "0" };
+			model_binder_t::run< &screen_t::slide >( &screen, slid, 2 );
+			model_binder_t::run< &screen_t::step >( &screen, stepped, 4 );
+
+			return screen.m_key == 27 && screen.m_closed == 1 && screen.m_place == 0.625f &&
+			       screen.m_steps == -large_steps;
+		}
+
+		// counts RmlUi's complaints about reads past a list.
 		struct list_log_t final : Rml::SystemInterface {
 			int m_misses{ };
 
@@ -852,131 +678,281 @@ namespace p2sr::tests {
 			}
 
 			bool LogMessage( Rml::Log::Type, const Rml::String& message ) override {
-				if( message.find( "out of range" ) != Rml::String::npos || message.find( "Could not get value" ) != Rml::String::npos )
+				if( message.find( "out of range" ) != Rml::String::npos ||
+				    message.find( "Could not get value" ) != Rml::String::npos )
 					++m_misses;
+
 				return true;
 			}
 		};
 
-		struct list_render_t final : Rml::RenderInterface {
-			Rml::CompiledGeometryHandle CompileGeometry( Rml::Span< const Rml::Vertex >, Rml::Span< const int > ) override {
-				return 1;
-			}
-			void RenderGeometry( Rml::CompiledGeometryHandle, Rml::Vector2f, Rml::TextureHandle ) override {
-			}
-			void ReleaseGeometry( Rml::CompiledGeometryHandle ) override {
-			}
-			Rml::TextureHandle LoadTexture( Rml::Vector2i&, const Rml::String& ) override {
-				return 0;
-			}
-			Rml::TextureHandle GenerateTexture( Rml::Span< const Rml::byte >, Rml::Vector2i ) override {
-				return 1;
-			}
-			void ReleaseTexture( Rml::TextureHandle ) override {
-			}
-			void EnableScissorRegion( bool ) override {
-			}
-			void SetScissorRegion( Rml::Rectanglei ) override {
-			}
+		struct shrink_row_t {
+			std::int32_t m_index;
+			char         m_name[ 8 ];
 		};
 
-		bool test_ui_list_shrinks( ) {
-			struct row_t {
-				std::int32_t m_index;
-				char         m_name[ 8 ];
-			};
-			row_t       rows[ 10 ]{ };
-			std::size_t count = 10;
-			for( std::int32_t index = 0; index < 10; ++index ) {
-				rows[ index ].m_index = index;
-				std::snprintf( rows[ index ].m_name, sizeof( rows[ index ].m_name ), "row %d", static_cast< int >( index ) );
+		// what the list did as it was shown and cut down to one row.
+		struct shrink_result_t {
+			bool m_shown{ };
+			bool m_shrunk{ };
+			bool m_quiet{ };
+			bool m_guarded{ };
+		};
+
+		shrink_result_t shrink_list( Rml::Context& context, UiListDefinition& list, std::size_t& count,
+		                             list_log_t& log ) {
+			shrink_result_t out{ };
+
+			Rml::DataModelConstructor constructor = context.CreateDataModel( "list" );
+			if( !constructor || !constructor.BindCustomDataVariable( "rows", Rml::DataVariable( &list, &list ) ) )
+				return out;
+
+			// one paragraph per row, reading several of its members, and the same rows again deeper in the page:
+			// that copy still has its views once the first has dropped its rows.
+			Rml::DataModelHandle  handle = constructor.GetModelHandle( );
+			Rml::ElementDocument* document =
+			    context.LoadDocumentFromMemory( "<rml><body data-model=\"list\"><div id=\"rows\"><p "
+			                                    "data-for=\"row : rows\" data-attr-data-index=\"row.index\" "
+			                                    "data-class-odd=\"row.index % 2 == 1\" data-if=\"row.index >= "
+			                                    "0\">{{ row.name }}</p></div><div><div><p "
+			                                    "data-for=\"row : rows\" data-attr-data-index=\"row.index\">"
+			                                    "</p></div></div></body></rml>" );
+
+			Rml::Element* parent = document ? document->GetElementById( "rows" ) : nullptr;
+			if( parent ) {
+				document->Show( );
+				context.Update( );
+
+				// data-for keeps its own hidden element among the rows.
+				out.m_shown = parent->GetNumChildren( ) == 11 && log.m_misses == 0;
+
+				// cut to one row: the others go, and nothing reads past the end.
+				count = 1;
+				handle.DirtyVariable( "rows" );
+				context.Update( );
+				context.Update( );
+				out.m_shrunk = parent->GetNumChildren( ) == 2;
+				out.m_quiet  = log.m_misses == 0;
+
+				// past every row RmlUi was told about is still a mistake.
+				out.m_guarded = !list.Child( nullptr, Rml::DataAddressEntry( 10 ) ) && log.m_misses == 1;
 			}
 
+			if( document )
+				document->Close( );
+
+			return out;
+		}
+
+		// a list that gets shorter (a search, a filter) drops rows without RmlUi reading past the producer's: the
+		// views on the repeated element update level with data-for, so they can read a dropped row first, as blank.
+		bool test_ui_list_shrinks( ) {
+			// ten rows in a list.
+			shrink_row_t rows[ 10 ]{ };
+			std::size_t  count = 10;
+
+			for( std::int32_t index = 0; index < 10; ++index ) {
+				rows[ index ].m_index = index;
+				std::snprintf( rows[ index ].m_name, sizeof( rows[ index ].m_name ), "row %d",
+				               static_cast< int >( index ) );
+			}
+
+			// RmlUi with a log that counts reads past the list.
 			list_log_t    log;
 			list_render_t render;
 			Rml::SetSystemInterface( &log );
 			Rml::SetRenderInterface( &render );
+
 			if( !Rml::Initialise( ) )
 				return false;
 
+			// describe a row to RmlUi.
 			Rml::Context*    context = Rml::CreateContext( "list_shrinks", { 640, 360 } );
-			UiListDefinition list{ rows, sizeof( row_t ), &count };
-			list.m_row.m_members.push_back( { "index", offsetof( row_t, m_index ), std::make_unique< UiFieldDefinition >( ui_value_t::integer, 0 ) } );
-			list.m_row.m_members.push_back( { "name", offsetof( row_t, m_name ), std::make_unique< UiFieldDefinition >( ui_value_t::text, sizeof( row_t::m_name ) ) } );
+			UiListDefinition list{ rows, sizeof( shrink_row_t ), &count };
+			list.m_row.m_members.push_back( { "index", offsetof( shrink_row_t, m_index ),
+			                                  std::make_unique< UiFieldDefinition >( ui_value_t::integer, 0 ) } );
+			list.m_row.m_members.push_back(
+			    { "name", offsetof( shrink_row_t, m_name ),
+			      std::make_unique< UiFieldDefinition >( ui_value_t::text, sizeof( shrink_row_t::m_name ) ) } );
 
-			bool                      shown = false, shrunk = false, quiet = false, guarded = false;
-			Rml::DataModelConstructor constructor = context ? context->CreateDataModel( "list" ) : Rml::DataModelConstructor{ };
-			if( constructor && constructor.BindCustomDataVariable( "rows", Rml::DataVariable( &list, &list ) ) ) {
-				Rml::DataModelHandle  handle   = constructor.GetModelHandle( );
-				Rml::ElementDocument* document = context->LoadDocumentFromMemory(
-				    "<rml><body data-model=\"list\"><div id=\"rows\"><p data-for=\"row : rows\" data-attr-data-index=\"row.index\" "
-				    "data-class-odd=\"row.index % 2 == 1\" data-if=\"row.index >= 0\">{{ row.name }}</p></div></body></rml>" );
-				Rml::Element* parent = document ? document->GetElementById( "rows" ) : nullptr;
-				if( parent ) {
-					document->Show( );
-					context->Update( );
-					// data-for keeps its own hidden element among the rows.
-					shown = parent->GetNumChildren( ) == 11 && log.m_misses == 0;
+			const shrink_result_t result = context ? shrink_list( *context, list, count, log ) : shrink_result_t{ };
 
-					count = 1;
-					handle.DirtyVariable( "rows" );
-					context->Update( );
-					context->Update( );
-					shrunk = parent->GetNumChildren( ) == 2;
-					quiet  = log.m_misses == 0;
-
-					// past every row RmlUi was told about is still a mistake.
-					guarded = !list.Child( nullptr, Rml::DataAddressEntry( 5 ) ) && log.m_misses == 1;
-				}
-				if( document )
-					document->Close( );
-			}
 			Rml::RemoveContext( "list_shrinks" );
 			Rml::Shutdown( );
 
-			if( !( shown && shrunk && quiet && guarded ) )
-				std::printf( "\n  shown=%d shrunk=%d quiet=%d (%d misses) guarded=%d\n", shown, shrunk, quiet, log.m_misses, guarded );
-			return shown && shrunk && quiet && guarded;
+			const bool all = result.m_shown && result.m_shrunk && result.m_quiet && result.m_guarded;
+			if( !all )
+				std::printf( "\n  shown=%d shrunk=%d quiet=%d (%d misses) guarded=%d\n", result.m_shown,
+				             result.m_shrunk, result.m_quiet, log.m_misses, result.m_guarded );
+
+			return all;
 		}
 
-		// a hidden document costs nothing a frame (#758): a change made in it
-		// while hidden waits, and is applied on the frame it's shown again.
-		bool test_ui_hidden_document_idle( ) {
+		// the wheel over a slider scrolls the page under it and leaves the value alone.
+		bool test_ui_slider_wheel( ) {
+			struct slides_t final : Rml::EventListener {
+				int m_count{ };
+
+				void ProcessEvent( Rml::Event& ) override {
+					++m_count;
+				}
+			};
+
+			list_log_t    log;
+			list_render_t render;
+			slides_t      slides;
+			Rml::SetSystemInterface( &log );
+			Rml::SetRenderInterface( &render );
+
+			if( !Rml::Initialise( ) )
+				return false;
+
+			register_number_slider_element( );
+
+			// a slider at the top of a page longer than its room.
+			Rml::Context* context = Rml::CreateContext( "slider_wheel", { 640, 360 } );
+			context->SetDefaultScrollBehavior( Rml::ScrollBehavior::Instant, 1.0f );
+
+			Rml::ElementDocument* document = context->LoadDocumentFromMemory(
+			    "<rml><head><style>body, div, number-slider { display: block; } "
+			    "body { width: 640px; height: 360px; } #page { height: 100px; overflow-y: scroll; } "
+			    "scrollbarvertical { width: 10px; } number-slider { height: 40px; } #rest { height: 900px; }"
+			    "</style></head>"
+			    "<body><div id=\"page\"><number-slider id=\"slider\" place=\"0.5\"/>"
+			    "<div id=\"rest\"/></div></body></rml>" );
+
+			document->GetElementById( "slider" )->AddEventListener( "slide", &slides );
+			document->Show( );
+			context->Update( );
+
+			// a turn of the wheel with the mouse on it.
+			context->ProcessMouseMove( 100, 20, 0 );
+			const bool on_slider = context->GetHoverElement( ) == document->GetElementById( "slider" );
+
+			context->ProcessMouseWheel( 1.0f, 0 );
+			context->Update( );
+
+			const bool scrolled = document->GetElementById( "page" )->GetScrollTop( ) > 0.0f;
+
+			Rml::Shutdown( );
+
+			if( !on_slider || !scrolled || slides.m_count != 0 )
+				std::printf( "\n  hover=%d scrolled=%d slides=%d\n", on_slider, scrolled, slides.m_count );
+
+			return on_slider && scrolled && slides.m_count == 0;
+		}
+
+		// makes a long list and closes it; false when it wasn't made whole. the two times are in milliseconds.
+		bool time_long_list( double& made, double& closed ) {
+			constexpr std::size_t       row_count{ 6000 };
+			std::vector< shrink_row_t > rows( row_count );
+			std::size_t                 count = row_count;
+
 			list_log_t    log;
 			list_render_t render;
 			Rml::SetSystemInterface( &log );
 			Rml::SetRenderInterface( &render );
+
+			if( !Rml::Initialise( ) )
+				return false;
+
+			// describe a row to RmlUi.
+			UiListDefinition list{ rows.data( ), sizeof( shrink_row_t ), &count };
+			list.m_row.m_members.push_back( { "index", offsetof( shrink_row_t, m_index ),
+			                                  std::make_unique< UiFieldDefinition >( ui_value_t::integer, 0 ) } );
+
+			Rml::Context*             context     = Rml::CreateContext( "long_list", { 640, 360 } );
+			Rml::DataModelConstructor constructor = context->CreateDataModel( "list" );
+			constructor.BindCustomDataVariable( "rows", Rml::DataVariable( &list, &list ) );
+
+			// make it.
+			using milliseconds_t           = std::chrono::duration< double, std::milli >;
+			const auto            start    = std::chrono::steady_clock::now( );
+			Rml::ElementDocument* document = context->LoadDocumentFromMemory(
+			    "<rml><body data-model=\"list\"><div id=\"rows\"><p data-for=\"row : rows\" "
+			    "data-class-odd=\"row.index == 1\" data-class-even=\"row.index == 2\"></p></div></body></rml>" );
+
+			document->Show( );
+			context->Update( );
+
+			const auto made_at  = std::chrono::steady_clock::now( );
+			const bool complete = document->GetElementById( "rows" )->GetNumChildren( ) == row_count + 1;
+
+			// and close it.
+			Rml::Shutdown( );
+
+			made   = milliseconds_t{ made_at - start }.count( );
+			closed = milliseconds_t{ std::chrono::steady_clock::now( ) - made_at }.count( );
+
+			return complete;
+		}
+
+		// the RmlUi patch (third_party/rmlui/P2SR_PATCHES.md): an element that leaves finds its data views at once,
+		// so a long list closes faster than it was made. walking every view for every element is slower every time; a
+		// busy machine only now and then, so one good try of five is enough.
+		bool test_ui_long_list_closes( ) {
+			double made{ }, closed{ };
+
+			for( int attempt = 0; attempt < 5; ++attempt ) {
+				if( !time_long_list( made, closed ) )
+					return false;
+
+				if( closed < made )
+					return true;
+			}
+
+			std::printf( "\n  made in %.0f ms, closed in %.0f ms\n", made, closed );
+			return false;
+		}
+
+		// a hidden document costs nothing a frame: a change made in it
+		// while hidden waits, and is applied on the frame it's shown again.
+		bool test_ui_hidden_document_idle( ) {
+			// a document whose row turns opaque with a class.
+			list_log_t    log;
+			list_render_t render;
+			Rml::SetSystemInterface( &log );
+			Rml::SetRenderInterface( &render );
+
 			if( !Rml::Initialise( ) )
 				return false;
 
 			bool                  shown = false, idle = false, caught_up = false;
-			Rml::Context*         context  = Rml::CreateContext( "hidden_idle", { 640, 360 } );
-			Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( "<rml><head><style>p { opacity: 0.5; } p.on { opacity: 1; }</style></head>"
-			                                                                            "<body><p id=\"row\">row</p></body></rml>" )
-			                                         : nullptr;
-			Rml::Element*         row      = document ? document->GetElementById( "row" ) : nullptr;
+			Rml::Context*         context = Rml::CreateContext( "hidden_idle", { 640, 360 } );
+			Rml::ElementDocument* document =
+			    context ? context->LoadDocumentFromMemory(
+			                  "<rml><head><style>p { opacity: 0.5; } p.on { opacity: 1; }</style></head>"
+			                  "<body><p id=\"row\">row</p></body></rml>" )
+			            : nullptr;
+
+			Rml::Element* row = document ? document->GetElementById( "row" ) : nullptr;
 			if( row ) {
 				document->Show( );
 				context->Update( );
 				shown = row->GetComputedValues( ).opacity( ) == 0.5f;
 
+				// a change while hidden waits.
 				document->Hide( );
 				context->Update( );
 				row->SetClass( "on", true );
 				context->Update( );
 				idle = row->GetComputedValues( ).opacity( ) == 0.5f;
 
+				// and applies once shown.
 				document->Show( );
 				context->Update( );
 				caught_up = row->GetComputedValues( ).opacity( ) == 1.0f;
 			}
+
 			if( document )
 				document->Close( );
+
 			Rml::RemoveContext( "hidden_idle" );
 			Rml::Shutdown( );
 
 			if( !( shown && idle && caught_up ) )
 				std::printf( "\n  shown=%d idle=%d caught_up=%d\n", shown, idle, caught_up );
+
 			return shown && idle && caught_up;
 		}
 
@@ -988,2158 +964,388 @@ namespace p2sr::tests {
 			}
 		};
 
-		// the RmlUi patch (#760, third_party/rmlui/P2SR_PATCHES.md): a one-line
-		// text that changes into one of the same width keeps its layout, as a
-		// timer in a monospaced font does on every tick; any other change lays
-		// the document out again.
+		// the RmlUi patch (third_party/rmlui/P2SR_PATCHES.md): a one-line text that changes into one of the same
+		// width keeps its layout, as a monospaced timer does on every tick; any other change lays out again.
 		bool test_ui_text_keeps_layout( ) {
 			list_log_t    log;
 			list_render_t render;
 			Rml::SetSystemInterface( &log );
 			Rml::SetRenderInterface( &render );
+
 			if( !Rml::Initialise( ) )
 				return false;
 
 			bool kept = false, shown = false, wider = false, spaced = false, laid_out = false;
+
+			// a line of monospaced text.
 			if( Rml::LoadFontFace( fixture_path( "../src/ui/theme/fonts/JetBrainsMono-Medium.ttf" ) ) ) {
-				Rml::Context*         context  = Rml::CreateContext( "text_layout", { 640, 360 } );
-				Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( "<rml><head><style>body { font-family: \"JetBrains Mono\"; font-weight: 500; font-size: 20px; }</style></head>"
-				                                                                            "<body><span id=\"time\">12.34</span></body></rml>" )
-				                                         : nullptr;
-				Rml::Element*         span     = document ? document->GetElementById( "time" ) : nullptr;
-				auto*                 text     = span ? rmlui_dynamic_cast< Rml::ElementText* >( span->GetFirstChild( ) ) : nullptr;
+				Rml::Context*         context = Rml::CreateContext( "text_layout", { 640, 360 } );
+				Rml::ElementDocument* document =
+				    context
+				        ? context->LoadDocumentFromMemory( "<rml><head><style>body { font-family: \"JetBrains Mono\"; "
+				                                           "font-weight: 500; font-size: 20px; }</style></head>"
+				                                           "<body><span id=\"time\">12.34</span></body></rml>" )
+				        : nullptr;
+				Rml::Element* span = document ? document->GetElementById( "time" ) : nullptr;
+
+				auto* text = span ? rmlui_dynamic_cast< Rml::ElementText* >( span->GetFirstChild( ) ) : nullptr;
 				if( text ) {
 					document->Show( );
 					context->Update( );
 					context->Render( );  // the line's width is measured when it is drawn
 
+					// the same width: the layout stays.
 					text->SetText( "56.78" );
 					kept  = !layout_probe_t::dirty( document );
 					shown = text->GetLines( ).size( ) == 1 && text->GetLines( )[ 0 ].text == "56.78";
 
+					// wider: laid out again.
 					text->SetText( "123.45" );
 					wider = layout_probe_t::dirty( document );
 					context->Update( );
 					context->Render( );
 					laid_out = text->GetLines( ).size( ) == 1 && text->GetLines( )[ 0 ].text == "123.45";
 
+					// so is text with a space in it.
 					text->SetText( "12 3.4" );
 					spaced = layout_probe_t::dirty( document );
 				}
+
 				if( document )
 					document->Close( );
+
 				Rml::RemoveContext( "text_layout" );
 			}
+
 			Rml::Shutdown( );
 
 			if( !( kept && shown && wider && laid_out && spaced ) )
-				std::printf( "\n  kept=%d shown=%d wider=%d laid_out=%d spaced=%d\n", kept, shown, wider, laid_out, spaced );
+				std::printf( "\n  kept=%d shown=%d wider=%d laid_out=%d spaced=%d\n", kept, shown, wider, laid_out,
+				             spaced );
+
 			return kept && shown && wider && laid_out && spaced;
 		}
 
-		bool test_hud_speed( ) {
-			std::int32_t total{ }, horizontal{ }, vertical{ }, fill{ };
-			hud::speed_values( { 300.0f, 40.0f, 96.0f }, total, horizontal, vertical, fill );
-			const bool moving = total == 318 && horizontal == 303 && vertical == 96 && fill == 64;
-			hud::speed_values( { 0.0f, 0.0f, -900.0f }, total, horizontal, vertical, fill );
-
-			return moving && total == 900 && horizontal == 0 && vertical == -900 && fill == 100;
-		}
-
-		// elements get a placement per layout in the config (#336); any RML document can be one.
-		bool test_hud_registry( ) {
-			Ui               ui;
-			Config           config;
-			hud::HudRegistry registry;
-			registry.install( ui, &config );
-
-			const bool added = registry.add( { "speed", "screens/hud/speed.rml", "Speed", 0.4f, 0.8f, true } ) && registry.add( { "mod_chip", "C:/mods/x/chip.rml", "Chip", 0.1f, 0.1f, false } ) &&
-			                   !registry.add( { "speed", "other.rml", "Again", 0.0f, 0.0f, true } ) && !registry.add( { "Bad Id", "x.rml", "Bad", 0.0f, 0.0f, true } );
-
-			const setting_id_t speed    = config.find( "hud.cm.speed" );
-			const setting_id_t hidden   = config.find( "hud.practice.mod_chip" );
-			const bool         settings = speed != invalid_setting && std::strcmp( config.text( speed ), "1 top_left 0.4 0.8" ) == 0 && hidden != invalid_setting &&
-			                      std::strcmp( config.text( hidden ), "0 top_left 0.1 0.1" ) == 0 && std::strcmp( config.info( speed )->m_section, "HUD" ) == 0 &&
-			                      config.find( "hud.fullgame.speed" ) != invalid_setting;
-
-			// changing a setting reapplies; text no placement reads keeps the last one.
-			const bool changed = config.set_text( speed, "0 top_left 0.5 0.8" ) && !registry.visible( 0 ) && std::fabs( registry.layout( 0 ).m_x - 0.5f ) < 1e-6f &&
-			                     config.set_text( speed, "1 nowhere 2 x" ) && !registry.visible( 0 ) && std::fabs( registry.layout( 0 ).m_x - 0.5f ) < 1e-6f;
-			const bool removed = registry.remove_element( "mod_chip" ) && !registry.remove_element( "mod_chip" ) && registry.count( ) == 1;
-			registry.remove( );
-
-			return added && settings && changed && removed;
-		}
-
-		// a store with a PB of 9.41 split at Entry 1.96 and Button 5.01, a
-		// timer running against it, the session stats counting its attempts
-		// (installed first, as in the client), and the HUD watching them.
-		struct hud_rig_t {
-			TempFolder             m_folder{ "hud" };
-			Events                 m_events;
-			Store                  m_store;
-			Config                 m_config;
-			Ui                     m_ui;
-			attempts::SessionStats m_attempts;
-			timer::Timer           m_timer;
-			hud::Hud               m_hud;
-			game_state_t           m_state{ };
-			std::uint64_t          m_frame{ };
-			std::int32_t           m_world_record{ no_time };
-
-			~hud_rig_t( ) {
-				m_hud.remove( );
-				m_timer.remove( );
-				m_attempts.remove( );
-				m_store.close( );
-			}
-
-			bool start( ) {
-				const std::string folder = m_folder.path( );
-				if( !m_store.open( folder.c_str( ) ) )
-					return false;
-
-				attempt_t pb{ };
-				std::snprintf( pb.m_map, sizeof( pb.m_map ), "sp_a1_intro2" );
-				std::snprintf( pb.m_category, sizeof( pb.m_category ), "cm" );
-				pb.m_result = attempt_result_t::finished;
-				pb.m_ticks  = 565;
-				const split_t splits[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
-				m_store.record_attempt( pb, splits, 3 );
-				m_store.close( );
-				if( !m_store.open( folder.c_str( ) ) )
-					return false;
-
-				hud::hud_sources_t sources{ };
-				sources.m_ui       = &m_ui;
-				sources.m_config   = &m_config;
-				sources.m_events   = &m_events;
-				sources.m_store    = &m_store;
-				sources.m_timer    = &m_timer;
-				sources.m_attempts = &m_attempts;
-				// the boards' WR is m_world_record, without splits.
-				timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
-				timer_sources.m_config    = &m_config;
-				timer_sources.m_board_run = []( void* context, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
-					run.m_ticks = static_cast< hud_rig_t* >( context )->m_world_record;
-					return comparison != timer::comparison_t::personal_best;
-				};
-				timer_sources.m_context = this;
-				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) || !m_hud.install( sources ) )
-					return false;
-
-				m_state.m_interval_per_tick = 1.0f / 60.0f;
-				m_state.m_challenge_mode    = true;
-				m_state.m_player.m_known    = true;
-				return true;
-			}
-
-			void frame( ) {
-				m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
-			}
-		};
-
-		bool test_hud_updates( ) {
-			hud_rig_t rig;
-			if( !rig.start( ) || rig.m_hud.registry( ).count( ) != hud::Hud::element_count )
-				return false;
-			// speed and inputs are off by default (#802); this follows them.
-			hud::HudRegistry& registry = rig.m_hud.registry( );
-			for( std::size_t index = 0; index < registry.count( ); ++index ) {
-				if( registry.element( index )->m_id != "speed" && registry.element( index )->m_id != "inputs" )
-					continue;
-				for( std::size_t layout = 0; layout < hud::layout_count; ++layout ) {
-					hud::placement_t placement = registry.placement( index, static_cast< hud::layout_id_t >( layout ) );
-					placement.m_visible        = true;
-					registry.set_placement( index, static_cast< hud::layout_id_t >( layout ), placement );
-				}
-			}
-
-			// the menu: hidden, nothing pushed.
-			rig.frame( );
-			const bool menu = !rig.m_hud.visible( ) && !rig.m_ui.hud_visible( );
-
-			// a chamber loads: still hidden while loading, then shown.
-			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
-			rig.m_state.m_loading = true;
-			rig.frame( );
-			const bool loading    = !rig.m_hud.visible( );
-			rig.m_state.m_loading = false;
-			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
-			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
-			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
-			rig.m_state.m_tick              = 1000;
-			rig.m_state.m_player.m_velocity = { 300.0f, 40.0f, 96.0f };
-			rig.frame( );
-			const bool shown = rig.m_hud.visible( ) && rig.m_ui.hud_visible( ) && rig.m_hud.speed( ) == 318;
-
-			// the same frame again pushes nothing.
-			const std::uint64_t before = rig.m_hud.pushes( );
-			rig.frame( );
-			const bool idle = rig.m_hud.pushes( ) == before;
-
-			// one key down: exactly that key; one tick later: exactly the time.
-			rig.m_state.m_player.m_buttons = button_jump;
-			rig.frame( );
-			const bool key     = rig.m_hud.pushes( ) == before + 1;
-			rig.m_state.m_tick = 1001;
-			rig.frame( );
-			const bool tick = rig.m_hud.pushes( ) == before + 2;
-
-			// splits against the PB: Entry and Button reached ahead, Exit next.
-			rig.m_timer.split( "Entry", 1115 );
-			rig.m_timer.split( "Button", 1292 );
-			rig.m_state.m_tick = 1438;
-			rig.frame( );
-			const hud::split_row_t* rows   = rig.m_hud.splits( );
-			const bool              splits = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 && std::strcmp( rows[ 0 ].m_time, "1.91" ) == 0 &&
-			                    std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead && std::strcmp( rows[ 1 ].m_delta, "-0.15" ) == 0 && rows[ 2 ].m_current &&
-			                    std::strcmp( rows[ 2 ].m_time, "\xE2\x80\x94" ) == 0 && std::strcmp( rows[ 2 ].m_delta, "9.41" ) == 0 && std::strcmp( rig.m_hud.time_text( ), "7.30" ) == 0 &&
-			                    std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0;
-
-			// the status chip shows the run badge it is handed.
-			rig.m_hud.set_badge( "Practice", false );
-			rig.frame( );
-			const bool practice = std::strcmp( rig.m_hud.status_text( ), "Practice" ) == 0;
-
-			// back to the menu hides it again.
-			rig.m_state.m_map[ 0 ] = '\0';
-			rig.frame( );
-			const bool hidden = !rig.m_hud.visible( );
-			if( !( menu && loading && shown && idle && key && tick && splits && practice && hidden ) )
-				std::printf( "  menu=%d loading=%d shown=%d idle=%d key=%d tick=%d splits=%d practice=%d hidden=%d time=%s\n", menu, loading, shown, idle, key, tick, splits, practice, hidden,
-				             rig.m_hud.time_text( ) );
-
-			return menu && loading && shown && idle && key && tick && splits && practice && hidden;
-		}
-
-		// the splits panel against each comparison (#250): its label, the
-		// deltas, the splits ahead, gold colouring and the finished line.
-		bool test_hud_comparison( ) {
-			hud_rig_t rig;
-			rig.m_world_record = 540;  // 9.00
-			if( !rig.start( ) )
-				return false;
-
-			// a reset with a faster Entry: its gold is 100, Button's stays 183.
-			attempt_t reset{ };
-			std::snprintf( reset.m_map, sizeof( reset.m_map ), "sp_a1_intro2" );
-			std::snprintf( reset.m_category, sizeof( reset.m_category ), "cm" );
-			reset.m_result = attempt_result_t::reset;
-			reset.m_ticks  = 200;
-			const split_t entry[]{ { "Entry", 100 } };
-			rig.m_store.record_attempt( reset, entry, 1 );
-			const std::string folder = rig.m_folder.path( );
-			rig.m_store.close( );
-			if( !rig.m_store.open( folder.c_str( ) ) )
-				return false;
-
-			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
-			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
-			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
-			rig.m_timer.set_comparison( timer::comparison_t::best_segments );
-			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
-			rig.m_timer.split( "Entry", 1115 );
-			rig.m_timer.split( "Button", 1292 );
-			rig.m_state.m_tick = 1438;
-			rig.frame( );
-
-			// best segments: Entry 1.66, Button 1.66 + 3.05 = 4.71, Exit 9.11.
-			// Button's segment (2.95) beats its gold, Entry's doesn't.
-			const hud::split_row_t* rows = rig.m_hud.splits( );
-			const bool              best = std::strcmp( rig.m_hud.comparison_text( ), "vs Best segments 9.11" ) == 0 && rig.m_hud.split_count( ) == 3 &&
-			                  std::strcmp( rows[ 0 ].m_delta, "+0.25" ) == 0 && rows[ 0 ].m_behind && !rows[ 0 ].m_gold && std::strcmp( rows[ 1 ].m_delta, "+0.15" ) == 0 &&
-			                  rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_delta, "9.11" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "+0.15" ) == 0;
-
-			// nothing changed: nothing pushed but the time.
-			const std::uint64_t before = rig.m_hud.pushes( );
-			rig.frame( );
-			const bool idle = rig.m_hud.pushes( ) == before;
-
-			// switched to the WR mid-attempt: no split times, so a dash.
-			rig.m_timer.set_comparison( timer::comparison_t::world_record );
-			rig.frame( );
-			const bool world = std::strcmp( rig.m_hud.comparison_text( ), "vs WR 9.00" ) == 0 && std::strcmp( rows[ 0 ].m_delta, "\xE2\x80\x94" ) == 0 && !rows[ 0 ].m_ahead && !rows[ 0 ].m_behind &&
-			                   rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_delta, "\xE2\x80\x94" ) == 0 && rig.m_hud.delta_text( )[ 0 ] == '\0';
-
-			// the finish compares against the WR's time: 9.33 against 9.00.
-			rig.m_events.dispatch( cm_timer_stop_event_t{ 1560, 560, true } );
-			rig.frame( );
-			const bool finished = std::strcmp( rig.m_hud.delta_text( ), "+0.33" ) == 0 && std::strcmp( rig.m_hud.time_text( ), "9.33" ) == 0;
-
-			// and against the PB's (9.41) once switched back.
-			rig.m_timer.set_comparison( timer::comparison_t::personal_best );
-			rig.frame( );
-			const bool personal = std::strcmp( rig.m_hud.comparison_text( ), "vs PB 9.41" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
-			                      std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead;
-			if( !( best && idle && world && finished && personal ) )
-				std::printf( "  best=%d idle=%d world=%d finished=%d personal=%d label=%s delta=%s rows=%s %s %s\n", best, idle, world, finished, personal, rig.m_hud.comparison_text( ),
-				             rig.m_hud.delta_text( ), rows[ 0 ].m_delta, rows[ 1 ].m_delta, rows[ 2 ].m_delta );
-
-			return best && idle && world && finished && personal;
-		}
-
-		// the sum of best, each split's possible time save and the gold
-		// highlight (#613): a gold lights its row up for gold_flash_seconds,
-		// a still HUD pushes nothing while it does or after, and the editor
-		// has an option for each part.
-		bool test_hud_gold( ) {
-			hud_rig_t rig;
-			if( !rig.start( ) )
-				return false;
-
-			// golds from the PB: Entry 1.96, Button 3.05, Exit 4.40.
-			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
-			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
-			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
-			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
-			rig.m_state.m_tick = 1000;
-			rig.frame( );
-			const hud::split_row_t* rows  = rig.m_hud.splits( );
-			const bool              ahead = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 1 ].m_save, "0.00" ) == 0 && std::strcmp( rig.m_hud.sum_of_best_text( ), "9.41" ) == 0 && !rows[ 0 ].m_flash;
-
-			// Entry in 1.91: a gold, lit up; the sum of best takes its 0.05.
-			rig.m_timer.split( "Entry", 1115 );
-			rig.frame( );
-			const bool gold = rows[ 0 ].m_gold && rows[ 0 ].m_flash && std::strcmp( rows[ 0 ].m_save, "0.00" ) == 0 && std::strcmp( rig.m_hud.sum_of_best_text( ), "9.36" ) == 0;
-
-			// Button 22 ticks slower than its gold: 0.36 to save as shown, no light.
-			rig.m_timer.split( "Button", 1320 );
-			rig.frame( );
-			const bool slower = !rows[ 1 ].m_gold && !rows[ 1 ].m_flash && std::strcmp( rows[ 1 ].m_save, "0.36" ) == 0 && rows[ 0 ].m_flash;
-
-			// still: nothing pushed while lit, once when the light goes, then nothing.
-			const std::uint64_t lit = rig.m_hud.pushes( );
-			rig.frame( );
-			const bool    still_lit = rig.m_hud.pushes( ) == lit;
-			std::uint32_t frames{ };
-			while( rows[ 0 ].m_flash && ++frames < 200 )
-				rig.frame( );
-			// lit for gold_flash_seconds of 0.016 s frames: 75 from the gold, 2 of them above.
-			const bool          faded = !rows[ 0 ].m_flash && rows[ 0 ].m_gold && frames >= 72 && frames <= 74;
-			const std::uint64_t after = rig.m_hud.pushes( );
-			rig.frame( );
-			const bool still = rig.m_hud.pushes( ) == after;
-
-			// each part has its own option in the editor, on by default.
-			const hud::option_table_t   table   = rig.m_hud.registry( ).options( 0 );
-			const hud::option_values_t* view    = rig.m_hud.view( "timer" );
-			bool                        options = view != nullptr;
-			for( const char* id : { "sum_of_best", "time_save", "gold_flash" } )
-				options = options && table.find( id ) < table.count( ) && ( *view )[ table.find( id ) ] == 1;
-
-			// the highlight off: the next gold isn't lit.
-			const bool off = rig.m_hud.registry( ).set_value( 0, table.find( "gold_flash" ), 0 );
-			rig.m_events.dispatch( cm_timer_stop_event_t{ 1400, 400, false } );
-			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
-			rig.frame( );
-			rig.m_timer.split( "Entry", 2100 );
-			rig.frame( );
-			const bool unlit = off && rows[ 0 ].m_gold && !rows[ 0 ].m_flash;
-			if( !( ahead && gold && slower && still_lit && faded && still && options && unlit ) )
-				std::printf( "  ahead=%d gold=%d slower=%d still_lit=%d faded=%d still=%d options=%d unlit=%d save=%s/%s sum=%s frames=%u\n", ahead, gold, slower, still_lit, faded, still, options,
-				             unlit, rows[ 0 ].m_save, rows[ 1 ].m_save, rig.m_hud.sum_of_best_text( ), frames );
-
-			return ahead && gold && slower && still_lit && faded && still && options && unlit;
-		}
-
-		// segment names from the PB's splits, and the finished line.
-		bool test_hud_reset_rows( ) {
-			attempts::attempt_counts_t counts{ };
-			counts.m_attempts    = 12;
-			counts.m_finished    = 7;
-			counts.m_resets[ 0 ] = 1;
-			counts.m_resets[ 2 ] = 3;
-			counts.m_resets[ 4 ] = 1;
-			const split_t     splits[]{ { "Entry", 118 }, { "Button", 301 } };
-			hud::reset_row_t  rows[ 4 ]{ };
-			const std::size_t count = hud::reset_rows( counts, splits, 2, rows, 4 );
-			const bool        named = count == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 && rows[ 0 ].m_count == 1 && std::strcmp( rows[ 1 ].m_name, "End" ) == 0 &&
-			                   rows[ 1 ].m_count == 3 && std::strcmp( rows[ 2 ].m_name, "Segment 5" ) == 0 && hud::reset_rows( counts, splits, 2, rows, 2 ) == 2;
-
-			// without splits: one segment needs no rows; later ones are numbered.
-			attempts::attempt_counts_t single{ };
-			single.m_resets[ 0 ] = 4;
-			const bool unsplit   = hud::reset_rows( single, nullptr, 0, rows, 4 ) == 0 && hud::reset_rows( counts, nullptr, 0, rows, 4 ) == 3 &&
-			                     std::strcmp( rows[ 0 ].m_name, "Segment 1" ) == 0 && std::strcmp( rows[ 1 ].m_name, "Segment 3" ) == 0;
-
-			char       text[ 32 ]{ };
-			char       short_text[ 4 ]{ };
-			const bool finished = hud::format_finished( counts, text, sizeof( text ) ) > 0 && std::strcmp( text, "7 / 12 \xC2\xB7 58%" ) == 0 &&
-			                      hud::format_finished( attempts::attempt_counts_t{ }, text, sizeof( text ) ) == 3 && std::strcmp( text, "\xE2\x80\x94" ) == 0 &&
-			                      hud::format_finished( counts, short_text, sizeof( short_text ) ) == 0 && short_text[ 0 ] == '\0';
-
-			return named && unsplit && finished;
-		}
-
-		// the attempt element follows the session stats: refreshed once when an
-		// attempt is counted, run and practice apart.
-		bool test_hud_session( ) {
-			hud_rig_t rig;
-			if( !rig.start( ) )
-				return false;
-			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
-			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
-			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
-			rig.frame( );
-			const bool fresh = std::strcmp( rig.m_hud.finished_text( ), "\xE2\x80\x94" ) == 0 && rig.m_hud.resets( ) == 0 && std::strcmp( rig.m_hud.session_best_text( ), "\xE2\x80\x94" ) == 0;
-
-			// a reset on the way to Button, then a finish in 10.00.
-			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
-			rig.m_timer.split( "Entry", 1115 );
-			rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 1200 } );
-			rig.frame( );
-			const hud::reset_row_t* rows  = rig.m_hud.reset_rows( );
-			const bool              reset = std::strcmp( rig.m_hud.finished_text( ), "0 / 1 \xC2\xB7 0%" ) == 0 && rig.m_hud.resets( ) == 1 && rig.m_hud.reset_row_count( ) == 1 &&
-			                   std::strcmp( rows[ 0 ].m_name, "Button" ) == 0 && rows[ 0 ].m_count == 1;
-
-			// nothing new counted: nothing pushed.
-			const std::uint64_t before = rig.m_hud.pushes( );
-			rig.frame( );
-			const bool idle = rig.m_hud.pushes( ) == before;
-
-			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
-			rig.m_events.dispatch( cm_timer_stop_event_t{ 2600, 600, true } );
-			rig.frame( );
-			const bool finished = std::strcmp( rig.m_hud.finished_text( ), "1 / 2 \xC2\xB7 50%" ) == 0 && std::strcmp( rig.m_hud.session_best_text( ), "10.00" ) == 0;
-
-			// practice mode shows its own numbers, and run's come back after.
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			const bool practice = std::strcmp( rig.m_hud.finished_text( ), "\xE2\x80\x94" ) == 0 && rig.m_hud.resets( ) == 0 && rig.m_hud.reset_row_count( ) == 0;
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			const bool run = std::strcmp( rig.m_hud.finished_text( ), "1 / 2 \xC2\xB7 50%" ) == 0 && rig.m_hud.resets( ) == 1;
-			if( !( fresh && reset && idle && finished && practice && run ) )
-				std::printf( "  fresh=%d reset=%d idle=%d finished=%d practice=%d run=%d finished=%s best=%s\n", fresh, reset, idle, finished, practice, run, rig.m_hud.finished_text( ),
-				             rig.m_hud.session_best_text( ) );
-
-			return fresh && reset && idle && finished && practice && run;
-		}
-
-		// the HUD's own per-frame work with every element on and values
-		// changing each frame (time, speed, a key), without the UI's drawing.
-		bool test_hud_cost( ) {
-			hud_rig_t rig;
-			if( !rig.start( ) )
-				return false;
-			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
-			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 0 } );
-			rig.m_events.dispatch( cm_timer_start_event_t{ 0 } );
-
-			constexpr int frames = 20000;
-			const auto    begin  = std::chrono::steady_clock::now( );
-			for( int index = 0; index < frames; ++index ) {
-				rig.m_state.m_tick              = index;
-				rig.m_state.m_player.m_velocity = { 300.0f + static_cast< float >( index % 50 ), 40.0f, 96.0f };
-				rig.m_state.m_player.m_buttons  = index % 2 ? button_forward : 0u;
-				rig.frame( );
-			}
-			const double microseconds = std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - begin ).count( ) / frames;
-			std::printf( "  hud update: %.2f us per frame\n", microseconds );
-
-			return microseconds < 100.0;
-		}
-
-		// the settings screen's key map: RmlUi key identifiers and mouse
-		// buttons to the engine's codes, and names both ways.
-		bool test_settings_keys( ) {
-			using namespace settings;
-			return key_from_ui( 12 ) == 11 && key_from_ui( 37 ) == 36 && key_from_ui( 2 ) == 1 && key_from_ui( 1 ) == 65 && key_from_ui( 81 ) == key_escape &&
-			       key_from_ui( 107 ) == 92 && key_from_ui( 118 ) == 103 && key_from_ui( 51 ) == 37 && key_from_ui( 91 ) == 88 && key_from_ui( 138 ) == 79 && key_from_ui( 0 ) == key_none &&
-			       key_from_ui( 200 ) == key_none && key_from_mouse_button( 0 ) == key_mouse_1 && key_from_mouse_button( 4 ) == key_mouse_5 && key_from_mouse_button( 5 ) == key_none &&
-			       std::strcmp( engine_key_name( 11 ), "a" ) == 0 && std::strcmp( engine_key_name( 65 ), "SPACE" ) == 0 && std::strcmp( engine_key_name( 107 ), "MOUSE1" ) == 0 &&
-			       engine_key_name( key_none ) == nullptr && engine_key_name( 114 ) == nullptr && std::strcmp( key_display_name( 11 ), "A" ) == 0 &&
-			       std::strcmp( key_display_name( key_none ), "Not bound" ) == 0 && std::strcmp( key_display_name( 76 ), "Page Up" ) == 0 && std::strcmp( key_display_name( 53 ), "[" ) == 0 &&
-			       key_named( "SPACE" ) == 65 && key_named( "mwheeldown" ) == key_wheel_down && key_named( "a" ) == 11 && key_named( "" ) == key_none && key_named( "nope" ) == key_none &&
-			       key_named( nullptr ) == key_none;
-		}
-
-		// a key capture's event arguments (key identifier, button, wheel), as
-		// RML hands them over, to engine codes.
-		bool test_capture_keys( ) {
-			using namespace settings;
-			const auto code = []( const char* key, const char* button, const char* wheel ) {
-				const char* arguments[]{ key, button, wheel };
-				return key_from_capture( arguments, 3 );
-			};
-			ui_capture_t      capture{ };
-			os::input_event_t text{ };
-			text.m_kind = os::input_kind_t::text;
-			os::input_event_t unknown{ };
-			unknown.m_kind = os::input_kind_t::key_down;
-			unknown.m_key  = os::key_t::unknown;
-			os::input_event_t still{ };
-			still.m_kind = os::input_kind_t::mouse_wheel;
-
-			return code( "1", "-1", "0" ) == 65 && code( "1.000000", "-1.000000", "0.000000" ) == 65 && code( "0", "0", "0" ) == key_mouse_1 && code( "0", "4", "0" ) == key_mouse_5 &&
-			       code( "0", "-1", "-1" ) == key_wheel_up && code( "0", "-1", "1" ) == key_wheel_down && code( "0", "-1", "0" ) == key_none && code( "0", "7", "0" ) == key_none &&
-			       !capture_input( text, capture ) && !capture_input( unknown, capture ) && !capture_input( still, capture );
-		}
-
-		// #427: with no screen open, the moves a captured cursor's re-centring
-		// sends every frame are parked, never queued; the screen that opens
-		// gets the last one, once. Keys and clicks stay the game's.
-		bool test_parked_pointer( ) {
-			using kind_t = os::input_kind_t;
-			ParkedPointer pointer;
-			std::int32_t  x{ };
-			std::int32_t  y{ };
-			if( pointer.take( x, y ) )
-				return false;
-
-			for( std::int32_t frame = 0; frame < 1000; ++frame ) {
-				if( route_input( kind_t::mouse_move, false ) != input_route_t::park )
-					return false;
-				pointer.park( frame % 2 ? 640 : 652 + frame, frame % 2 ? 360 : 355 );
-			}
-			const bool last = pointer.take( x, y ) && x == 640 && y == 360 && !pointer.take( x, y );
-
-			pointer.park( -20, 70000 );
-			const bool clamped = pointer.take( x, y ) && x == -20 && y == 32767;
-			pointer.park( 5, 5 );
-			pointer.clear( );
-
-			return last && clamped && !pointer.take( x, y ) && route_input( kind_t::mouse_down, false ) == input_route_t::game &&
-			       route_input( kind_t::key_down, false ) == input_route_t::game && route_input( kind_t::focus_lost, false ) == input_route_t::queue &&
-			       route_input( kind_t::mouse_move, true ) == input_route_t::queue && route_input( kind_t::mouse_down, true ) == input_route_t::queue;
-		}
-
-		// a config like a real one: two client sections, a mod registered
-		// before the second client section, every type.
-		void add_settings_fixture( Config& config ) {
-			config.add( { "timer_visible", "client", "Timer", "Show the timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			config.add( { "zeta_enabled", "zeta", "Display", "Show zeta", "A mod setting.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			config.add( { "timer_digits", "client", "Timer", "Decimal places", "Digits after the point.", setting_type_t::integer, 3.0, 0.0, 3.0, nullptr } );
-			config.add( { "hud_scale", "client", "HUD", "HUD scale", "Scales the HUD.", setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr } );
-			config.add( { "demo_name", "client", "", "Demo name", "Names demos.", setting_type_t::text, 0.0, 0.0, 0.0, "run" } );
-			config.add( { "zeta_restart", "zeta", "Binds", "Restart", "Restarts.", setting_type_t::key, 29.0, 0.0, 0.0, nullptr } );
-			config.add( { "alpha_reset", "alpha", "Binds", "Reset alpha", "Another mod.", setting_type_t::key, 29.0, 0.0, 0.0, nullptr } );
-		}
-
-		// rows as "kind:label" for an order check.
-		std::string settings_outline( const settings::SettingsModel& model ) {
-			std::string outline;
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				const settings::row_t& row = model.rows( )[ index ];
-				outline += std::to_string( row.m_kind ) + ":" + row.m_label + "|";
-			}
-
-			return outline;
-		}
-
-		// the list's pages as "id:label".
-		std::string pages_outline( const settings::SettingsModel& model ) {
-			std::string outline;
-			for( std::size_t index = 0; index < model.page_count( ); ++index )
-				outline += std::string( model.pages( )[ index ].m_id ) + ":" + model.pages( )[ index ].m_label + "|";
-
-			return outline;
-		}
-
-		// the navigation's sections as "index:label".
-		std::string sections_outline( const settings::SettingsModel& model ) {
-			std::string outline;
-			for( std::size_t index = 0; index < *model.section_count( ); ++index ) {
-				const settings::section_t& section = model.sections( )[ index ];
-				outline += std::to_string( section.m_index ) + ":" + section.m_label + "|";
-			}
-
-			return outline;
-		}
-
-		// the row with a label in what the model shows now.
-		const settings::row_t* settings_row( const settings::SettingsModel& model, const char* label ) {
-			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
-				if( std::strcmp( model.rows( )[ index ].m_label, label ) == 0 )
-					return &model.rows( )[ index ];
-			}
-
-			return nullptr;
-		}
-
-		// the list's pages (#898): the client's sections on the layout's
-		// pages in its order, an unknown one (an empty section is "General")
-		// on General, the mods on Mod settings. a page shows all its
-		// sections under their headings, each a section of the navigation;
-		// a mod shows its sections under its own heading. picking a section
-		// asks the list to scroll there; the scroll spy only moves the
-		// highlight.
-		bool test_settings_sections( ) {
-			Config config;
-			add_settings_fixture( config );
-			config.add( { "fullgame_splits", "client", "Fullgame", "Split per chapter", "Splits per chapter.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			// the client's keys are game binds on the Controls page (#424): a
-			// client key setting, like the old ones kept to move them there,
-			// is never listed.
-			config.add( { "restart_key", "client", "Challenge mode", "Restart", "An old key.", setting_type_t::key, 28.0, 0.0, 0.0, nullptr } );
-			settings::SettingsModel model( config );
-			model.rebuild( );
-
-			const bool pages = pages_outline( model ) == "timer:Timer & splits|hud:HUD & crosshair|general:General|mod_settings:Mod settings|";
-			const bool first = model.page( ) == 0 && model.selected( ) == 0 && sections_outline( model ) == "0:Timer|1:Fullgame|" &&
-			                   settings_outline( model ) == "0:Timer|2:Show the timer|2:Decimal places|0:Fullgame|2:Split per chapter|";
-			const bool anchor = model.rows( )[ 0 ].m_anchor == 0 && model.rows( )[ 1 ].m_anchor == -1 && model.rows( )[ 3 ].m_anchor == 1 && model.sections( )[ 1 ].m_row == 3;
-
-			// a section: highlighted, and the list asked to scroll there smoothly.
-			const std::int32_t serial = model.jump_serial( );
-			const bool         picked = model.select( 1 ) && model.selected( ) == 1 && model.jump_section( ) == 1 && model.jump_row( ) == -1 && !model.jump_instant( ) &&
-			                    model.jump_serial( ) == serial + 1 && !model.select( 2 ) && model.selected( ) == 1;
-			// the scroll shows another: only the highlight follows.
-			const bool spied = model.spied( 0 ) && model.selected( ) == 0 && model.jump_serial( ) == serial + 1 && !model.spied( 0 ) && !model.spied( 2 ) && model.selected( ) == 0;
-
-			// another page starts at its top at once.
-			const bool hud = model.select_page( 1 ) && model.page( ) == 1 && model.selected( ) == 0 && settings_outline( model ) == "0:HUD|2:HUD scale|" && model.jump_instant( ) &&
-			                 model.jump_section( ) == 0 && model.jump_serial( ) == serial + 2;
-			const bool mod = model.select_page( 3 ) && sections_outline( model ) == "0:alpha|1:zeta|" &&
-			                 settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|0:zeta|1:Display|2:Show zeta|1:Binds|2:Restart|" && model.rows( )[ 3 ].m_anchor == 1 &&
-			                 model.rows( )[ 4 ].m_anchor == -1;
-			const bool out = !model.select_page( 4 ) && model.page( ) == 3;
-
-			// a new section keeps the page by id and the highlight by name.
-			model.select( 1 );
-			config.add( { "timer_extra", "client", "Challenge mode", "Margin", "A margin.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			model.rebuild( );
-			const bool kept = model.page( ) == 3 && model.selected( ) == 1 && model.select_page( 0 ) && sections_outline( model ) == "0:Timer|1:Challenge mode|2:Fullgame|" &&
-			                  settings_row( model, "Margin" ) && !settings_row( model, "Restart" );
-
-			// a setting found elsewhere: its page at once, its section, its row kept in view.
-			const setting_id_t scale    = config.find( "hud_scale" );
-			const bool         revealed = model.reveal( scale ) && model.page( ) == 1 && model.selected( ) == 0 && model.jump_instant( ) && settings_row( model, "HUD scale" ) &&
-			                      model.jump_row( ) == settings_row( model, "HUD scale" )->m_index && model.reveal( config.find( "fullgame_splits" ) ) && model.page( ) == 0 &&
-			                      model.selected( ) == 2 && model.reveal( config.find( "timer_digits" ) ) && model.selected( ) == 0 && !model.jump_instant( ) &&
-			                      !model.reveal( config.find( "restart_key" ) );
-
-			return pages && first && anchor && picked && spied && hud && mod && out && kept && revealed;
-		}
-
-		// the layout (#898): a feature's section moved whole, single rows
-		// moved out of a long one, and the page of each, with an unknown
-		// section on General.
-		bool test_settings_layout( ) {
-			const auto shown = []( const char* name, const char* section ) {
-				const setting_info_t info{ name, "client", section, "A row", "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr };
-				return std::string( settings::shown_section( info ) );
-			};
-			const bool moved = shown( "feature_noclip", "Practice" ) == "Practice tools" && shown( "ehm_slot", "Practice" ) == "EHM" && shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
-			                   shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" && shown( "feature_shadow_cache", "Performance" ) == "Performance fixes" &&
-			                   shown( "console_height", "Console" ) == "Console" && shown( "demo_name", "" ) == "General";
-			const bool paged = settings::section_page( "Custom splits" ) == 0 && settings::section_page( "Recorded partner" ) == 1 && settings::section_page( "Crosshair" ) == 2 &&
-			                   settings::section_page( "Leaderboards" ) == 3 && settings::section_page( "Fixes" ) == 4 && settings::section_page( "Console" ) == settings::general_page &&
-			                   settings::section_page( "Something new" ) == settings::general_page && settings::section_page( nullptr ) == settings::general_page;
-			const bool order = settings::section_rank( "Timer" ) < settings::section_rank( "Fullgame" ) && settings::section_rank( "Updates" ) < settings::section_rank( "Something new" ) &&
-			                   std::string( settings::layout_pages[ settings::mods_page ].m_id ) == "mod_settings";
-			return moved && paged && order;
-		}
-
-		// a popup kept on screen (#903): under its button while it fits, else
-		// above it, else as low as fits, never past the top margin.
-		bool test_popup_top( ) {
-			// a 36-high button with its 200-high popup 4 under it, 720 high, 12 margins.
-			return popup_top( 100.0f, 140.0f, 4.0f, 200.0f, 720.0f, 12.0f ) == 140.0f && popup_top( 600.0f, 640.0f, 4.0f, 200.0f, 720.0f, 12.0f ) == 396.0f &&
-			       popup_top( 300.0f, 340.0f, 4.0f, 500.0f, 720.0f, 12.0f ) == 208.0f && popup_top( 300.0f, 340.0f, 4.0f, 800.0f, 720.0f, 12.0f ) == 12.0f &&
-			       popup_top( 500.0f, 504.0f, 4.0f, 204.0f, 720.0f, 12.0f ) == 504.0f;
-		}
-
-		// the scroll spy (#898): which section a scroll position shows, where
-		// a jump scrolls to, and reports held while a jump runs.
-		bool test_scroll_spy( ) {
-			// three sections at 0, 400 and 900 in 1200 of content, 500 in view.
-			const float tops[]{ 0.0f, 400.0f, 900.0f };
-			const bool  spied = spied_section( tops, 3, 0.0f, 500.0f, 1200.0f ) == 0 && spied_section( tops, 3, 200.0f, 500.0f, 1200.0f ) == 0 &&
-			                   spied_section( tops, 3, 240.0f, 500.0f, 1200.0f ) == 1 && spied_section( tops, 3, 600.0f, 500.0f, 1200.0f ) == 1 &&
-			                   spied_section( tops, 3, 700.0f, 500.0f, 1200.0f ) == 2 && spied_section( tops, 3, 0.0f, 500.0f, 400.0f ) == -1 &&
-			                   spied_section( nullptr, 0, 0.0f, 500.0f, 1200.0f ) == -1;
-			// short sections at the end: the end of the list reaches the last.
-			const float short_tops[]{ 0.0f, 800.0f, 1000.0f };
-			const bool  end = spied_section( short_tops, 3, 400.0f, 500.0f, 1200.0f ) == 0 && spied_section( short_tops, 3, 700.0f, 500.0f, 1200.0f ) == 2;
-
-			// a heading to the top, a row under it kept in view, both kept in range.
-			const bool jumps = jump_top( 400.0f, false, 0.0f, 0.0f, 500.0f, 1200.0f ) == 400.0f && jump_top( 1000.0f, false, 0.0f, 0.0f, 500.0f, 1200.0f ) == 700.0f &&
-			                   jump_top( 100.0f, true, 300.0f, 380.0f, 500.0f, 1200.0f ) == 100.0f && jump_top( 100.0f, true, 700.0f, 780.0f, 500.0f, 1200.0f ) == 280.0f &&
-			                   jump_top( 100.0f, true, 700.0f, 1300.0f, 500.0f, 2000.0f ) == 700.0f && jump_top( 0.0f, false, 0.0f, 0.0f, 500.0f, 300.0f ) == 0.0f;
-
-			// scrolling reports each change once.
-			ScrollSpy  spy;
-			const bool follows = spy.update( 10.0f, 0 ) == 0 && spy.update( 20.0f, 0 ) == -1 && spy.update( 300.0f, 1 ) == 1 && spy.update( 310.0f, -1 ) == -1;
-			// a jump: nothing while it moves, nor when it lands; then the scroll is followed again.
-			spy.jump( 900.0f );
-			const bool held = spy.jumping( ) && spy.update( 400.0f, 1 ) == -1 && spy.update( 700.0f, 2 ) == -1 && spy.update( 900.0f, 2 ) == -1 && !spy.jumping( ) &&
-			                  spy.update( 880.0f, 2 ) == -1 && spy.update( 500.0f, 1 ) == 1;
-			// a jump the player stops short of its target settles once the list keeps still.
-			spy.jump( 0.0f );
-			bool stopped = spy.update( 450.0f, 1 ) == -1;
-			for( int update = 0; update < ScrollSpy::settle_updates; ++update )
-				stopped = stopped && spy.jumping( ) && spy.update( 450.0f, 1 ) == -1;
-			stopped = stopped && !spy.jumping( ) && spy.update( 100.0f, 0 ) == 0;
-
-			return spied && end && jumps && follows && held && stopped;
-		}
-
-		// values as text, ranges and a key conflict.
-		bool test_settings_rows( ) {
-			Config config;
-			add_settings_fixture( config );
-			settings::SettingsModel model( config );
-			model.rebuild( );
-
-			const settings::row_t* shown  = settings_row( model, "Show the timer" );
-			const settings::row_t* digits = settings_row( model, "Decimal places" );
-			const bool             timer  = shown && shown->m_on && std::strcmp( shown->m_value, "On" ) == 0 && digits && std::strcmp( digits->m_value, "3" ) == 0 &&
-			                   std::strcmp( digits->m_range, "0 to 3" ) == 0;
-			model.select_page( 1 );
-			const settings::row_t* scale = settings_row( model, "HUD scale" );
-			const bool             hud   = scale && std::strcmp( scale->m_value, "1" ) == 0 && std::strcmp( scale->m_range, "0.5 to 2" ) == 0;
-			model.select_page( 2 );
-			const settings::row_t* name    = settings_row( model, "Demo name" );
-			const bool             general = name && std::strcmp( name->m_value, "run" ) == 0;
-			model.select_page( 3 );
-			const settings::row_t* restart = settings_row( model, "Restart" );
-			const bool             binds   = restart && std::strcmp( restart->m_value, "S" ) == 0 && restart->m_conflict && std::strcmp( restart->m_note, "Also bound to Reset alpha" ) == 0;
-			const settings::row_t* reset   = settings_row( model, "Reset alpha" );
-
-			return timer && hud && general && binds && reset && reset->m_conflict;
-		}
-
-		// a feature row's problem among the client's errors, without the
-		// row's name; a group's problem for the group's rows (#263).
-		bool test_feature_reason( ) {
-			const std::vector< std::string > errors{ "hold_fov_extra: not this one", "hold_fov: the reset wasn't found", "hud unavailable: the UI can't draw",
-			                                         "performance fixes: no signatures for this OS yet" };
-			const char*                      fov         = settings::feature_reason( feature_t::hold_fov, errors );
-			const char*                      hud         = settings::feature_reason( feature_t::hud, errors );
-			const char*                      performance = settings::feature_reason( feature_t::shadow_cache, errors );
-			return fov && std::strcmp( fov, "the reset wasn't found" ) == 0 && hud && std::strcmp( hud, "the UI can't draw" ) == 0 && performance &&
-			       std::strcmp( performance, "no signatures for this OS yet" ) == 0 && !settings::feature_reason( feature_t::pb_ghost, errors ) &&
-			       !settings::feature_reason( feature_t::count, errors );
-		}
-
-		// the switchable feature rows as settings rows (#263): saved values
-		// reach the client, a player's edit applies, a console change follows
-		// without applying twice, and a row that can't be used is locked with
-		// its reason and no reset; a practice tool only in practice mode.
-		// each switch sits with its feature's settings, one switch turns
-		// every performance row off and on (#289), and a wide rate steps in
-		// large steps or takes a typed value.
-		bool test_feature_settings( ) {
-			struct client_t {
-				feature_values_t           values{ default_features( ) };
-				run_mode_t                 mode{ run_mode_t::run };
-				int                        applied{ };
-				settings::FeatureSettings* rows{ };
-			} client;
-
-			settings::FeatureSettings::sources_t sources{ };
-			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
-                auto& self                                         = *static_cast< client_t* >( context );
-                self.values[ static_cast< std::size_t >( which ) ] = value;
-                ++self.applied;
-			};
-			sources.m_available = []( void*, feature_t which ) {
-				return which != feature_t::auto_demos;
-			};
-			sources.m_reason = []( void*, feature_t which ) {
-				return which == feature_t::auto_demos ? "the demo hook wasn't found" : static_cast< const char* >( nullptr );
-			};
-			sources.m_mode = []( void* context ) {
-				return static_cast< client_t* >( context )->mode;
-			};
-			// what Fixes::set_performance does through the client: every
-			// performance row to 0, or back to its default.
-			sources.m_set_performance = []( void* context, bool on ) {
-				auto& self = *static_cast< client_t* >( context );
-				for( std::size_t index = 0; index < feature_count; ++index ) {
-					if( feature_table[ index ].m_group != feature_group_t::performance )
-						continue;
-
-					self.values[ index ] = on ? feature_table[ index ].m_default : 0;
-					self.rows->set( static_cast< feature_t >( index ), self.values[ index ] );
-				}
-			};
-
-			Config                    config;
-			settings::FeatureSettings rows;
-			client.rows = &rows;
-			bool ok     = rows.install( config, sources );
-
-			// a setting per row a player switches; none that would switch off
-			// the way into the menus, nor for a fix or menu takeover with no
-			// downside (#310). every saved value went to the client.
-			std::size_t listed = 0;
-			for( std::size_t index = 0; index < feature_count; ++index )
-				listed += settings::FeatureSettings::listed( static_cast< feature_t >( index ) ) ? 1 : 0;
-			const setting_id_t ghost = config.find( "feature_pb_ghost" );
-			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
-			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
-			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 19;
-			const setting_info_t* rate_info = config.info( rate );
-			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
-			     std::strcmp( config.info( ghost )->m_description, "Race the run your splits compare against." ) == 0;
-
-			// each switch with the settings it belongs to.
-			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 && std::strcmp( config.info( config.find( "feature_cm_timer" ) )->m_section, "Timer" ) == 0 &&
-			     std::strcmp( config.info( config.find( "feature_trigger_editor" ) )->m_section, "Triggers" ) == 0 && std::strcmp( config.info( config.find( "feature_auto_demos" ) )->m_section, "Demos" ) == 0 &&
-			     config.find( "feature_hold_fov" ) == invalid_setting && config.find( "feature_hold_viewmodel_fov" ) == invalid_setting && config.find( "feature_hide_coop_score" ) == invalid_setting && config.find( "feature_hide_sar_chat" ) == invalid_setting && config.find( "feature_ugc_download_guard" ) == invalid_setting && config.find( "feature_modpacks" ) == invalid_setting && config.find( "feature_console" ) == invalid_setting && config.find( "feature_hide_stock_menu" ) == invalid_setting &&
-			     config.find( "feature_loading_screen" ) == invalid_setting && config.find( "feature_hide_cm_popup" ) == invalid_setting &&
-			     config.find( "feature_coop_lobby" ) == invalid_setting && config.find( "feature_fix_viewmodel" ) == invalid_setting &&
-			     config.find( "feature_keep_steam_logon" ) == invalid_setting && config.find( "feature_send_heavy_entities" ) == invalid_setting;
-
-			// the player's edit, through the settings list.
-			settings::SettingsModel model( config );
-			model.set_row_state( &settings::FeatureSettings::row_state, &rows );
-			model.reveal( ghost );
-			ok = ok && model.toggle( ghost ) && client.values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] == 1;
-
-			// p2sr_feature: the setting follows, nothing is applied again.
-			const int applied = client.applied;
-			ok                = ok && rows.set( feature_t::pb_ghost, 0 ) && !config.toggle( ghost ) && client.applied == applied && !rows.set( feature_t::main_menu, 0 );
-
-			// a row that couldn't start: locked, with why.
-			model.reveal( config.find( "feature_auto_demos" ) );
-			const settings::row_t* demos = settings_row( model, "Auto demos" );
-			ok                           = ok && demos && demos->m_locked && std::strcmp( demos->m_note, "Unavailable: the demo hook wasn't found" ) == 0 && !model.toggle( config.find( "feature_auto_demos" ) );
-
-			// a practice tool: locked in run mode, free in practice mode.
-			model.reveal( config.find( "feature_noclip" ) );
-			const settings::row_t* noclip = settings_row( model, "Noclip" );
-			ok                            = ok && noclip && noclip->m_locked && std::strncmp( noclip->m_note, "Practice mode only", 18 ) == 0;
-			client.mode                   = run_mode_t::practice;
-			model.rebuild( );
-			noclip = settings_row( model, "Noclip" );
-			ok     = ok && noclip && !noclip->m_locked && !noclip->m_note[ 0 ] && model.toggle( config.find( "feature_noclip" ) );
-
-			// rows approved for runs have no note: the portal gun's shadow
-			// (#769) and the performance fixes (#580).
-			model.reveal( config.find( "feature_no_viewmodel_shadow" ) );
-			const settings::row_t* shadow = settings_row( model, "No shadows on the portal gun" );
-			ok                            = ok && shadow && !shadow->m_locked && !shadow->m_note[ 0 ];
-			model.reveal( config.find( "feature_shadow_cache" ) );
-			const settings::row_t* cache = settings_row( model, "Shadow receiver cache" );
-			ok                           = ok && cache && !cache->m_locked && !cache->m_note[ 0 ];
-
-			// a locked row can't be reset either.
-			ok = ok && !model.reset( config.find( "feature_auto_demos" ) );
-
-			// the switch for all performance rows: off switches every one
-			// off, and it follows the rows (one row on is on again).
-			const setting_id_t all     = config.find( settings::FeatureSettings::performance_setting );
-			const auto         rate_at = static_cast< std::size_t >( feature_t::partner_view_fps );
-			model.reveal( all );
-			const settings::row_t* all_row = settings_row( model, "All performance fixes" );
-			ok                             = ok && all != invalid_setting && all_row && !all_row->m_locked && !all_row->m_note[ 0 ] && config.toggle( all ) && model.toggle( all ) && !config.toggle( all ) &&
-			     client.values[ rate_at ] == 0 && config.integer( rate ) == 0 && !config.toggle( config.find( "feature_shadow_cache" ) );
-			ok = ok && rows.set( feature_t::shadow_cache, 1 ) && config.toggle( all ) && rows.set( feature_t::shadow_cache, 0 ) && !config.toggle( all ) && model.toggle( all ) && config.toggle( all ) &&
-			     client.values[ rate_at ] == 120 && config.integer( rate ) == 120;
-
-			// a rate up to 1000 steps by 50 on a grid and takes a typed value.
-			model.reveal( rate );
-			const settings::row_t* rate_row = settings_row( model, "Partner view rate" );
-			ok                              = ok && rate_row && rate_row->m_step == 50.0f && model.step( rate, 1 ) && config.integer( rate ) == 150 && model.set_value( rate, "144" ) &&
-			     config.integer( rate ) == 144 && model.step( rate, -1 ) && config.integer( rate ) == 100 && client.values[ rate_at ] == 100;
-
-			rows.remove( );
-			return ok;
-		}
-
-		// search results as "kind:label|" for an order check.
-		std::string search_outline( const settings::SettingsSearch& search ) {
-			std::string outline;
-			for( std::size_t index = 0; index < *search.result_count( ); ++index ) {
-				const settings::search_result_t& result = search.results( )[ index ];
-				outline += std::to_string( result.m_kind ) + ":" + result.m_label + "|";
-			}
-
-			return outline;
-		}
-
-		// a made-up Video page for the search: two sub-sections.
-		void video_entries( void*, settings::search_add_fn_t add, void* sink ) {
-			add( sink, { "Resolution", "The size the game draws at.", "Display", "mat_setvideomode", 0, 10 } );
-			add( sink, { "Display mode", "Fullscreen, windowed or borderless.", "Display", nullptr, 0, 11 } );
-			add( sink, { "Brightness", "How bright the game is.", "Picture", "mat_monitorgamma", 1, 12 } );
-		}
-
-		// more rows than the results hold.
-		void endless_entries( void*, settings::search_add_fn_t add, void* sink ) {
-			for( std::int32_t index = 0; index < 400; ++index )
-				add( sink, { "Same row", nullptr, "Rows", nullptr, 0, index } );
-		}
-
-		// the list's own rows as a search source: every page's, in order.
-		settings::search_source_t list_source( const settings::SettingsModel& model ) {
-			settings::search_source_t source{ };
-			source.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
-				const auto& list = *static_cast< const settings::SettingsModel* >( context );
-				for( std::size_t page = 0; page < list.page_count( ); ++page )
-					list.search_entries( page, add, sink );
-			};
-			source.m_context = const_cast< settings::SettingsModel* >( &model );
-			return source;
-		}
-
-		// the search over the list's rows and other pages: every word in a
-		// label, description, sub-section, name or page label, without
-		// case; matches grouped by page, then sub-section, the headings
-		// only where something matched.
-		bool test_settings_search( ) {
-			Config config;
-			add_settings_fixture( config );
-			settings::SettingsModel model( config );
-			model.rebuild( );
-
-			settings::search_source_t video{ };
-			video.m_entries = &video_entries;
-			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) }, { "Video", 0, video }, { "Triggers", 1, {} } };
-
-			settings::SettingsSearch search;
-			const auto               run = [ & ]( const char* query ) {
-                search.run( query, pages, 3 );
-                return search_outline( search );
-			};
-
-			const bool description = run( "SCALES" ) == "0:Client|1:HUD|2:HUD scale|" && search.searching( ) && search.matches( ) == 1;
-			// a mod's rows sit under its entry in the navigation.
-			const bool owner     = run( "zeta" ) == "0:Client|1:zeta|2:Show zeta|2:Restart|";
-			const bool pages_too = run( "resolution" ) == "0:Video|1:Display|2:Resolution|" && run( "mat_monitor" ) == "0:Video|1:Picture|2:Brightness|" &&
-			                       run( "video" ) == "0:Video|1:Display|2:Resolution|2:Display mode|1:Picture|2:Brightness|";
-			// every word counts, in any order and field.
-			const bool words = run( "hud scale" ) == "0:Client|1:HUD|2:HUD scale|" && run( "  scale   HUD " ) == "0:Client|1:HUD|2:HUD scale|" && run( "hud nothing" ).empty( );
-			// a page without rows of its own is found by its name.
-			const bool page  = run( "trig" ) == "0:Triggers|2:Open the Triggers page|";
-			const bool every = run( "e" ).rfind( "0:Client|1:Timer|2:Show the timer|2:Decimal places|1:HUD|", 0 ) == 0 && search_outline( search ).find( "0:Video|" ) != std::string::npos;
-			const bool none  = run( "nothing like this" ).empty( ) && search.searching( ) && search.matches( ) == 0 && !search.first_match( );
-
-			// the results know where each match is.
-			run( "brightness" );
-			const settings::search_result_t* first = search.first_match( );
-			const bool                       found = first && first->m_index == 2 && first->m_page == 0 && first->m_section_index == 1 && first->m_item == 12 && !search.match( 0 ) && search.match( 2 ) == first &&
-			                   std::strcmp( first->m_description, "How bright the game is." ) == 0;
-			run( "Decimal" );
-			const settings::search_result_t* digits = search.first_match( );
-			const bool                       listed = digits && digits->m_page == -1 && digits->m_item == static_cast< std::int32_t >( config.find( "timer_digits" ) ) && digits->m_section_index == 0;
-
-			// spaces alone search for nothing; clear ends it.
-			const bool blank = run( "   " ).empty( ) && !search.searching( );
-			run( "hud" );
-			search.clear( );
-			const bool cleared = !search.searching( ) && *search.result_count( ) == 0;
-
-			// more matches than fit: the first ones, said so.
-			settings::search_source_t endless{ };
-			endless.m_entries = &endless_entries;
-			const settings::search_page_t many[]{ { "Endless", 2, endless } };
-			search.run( "same", many, 1 );
-			const bool truncated = search.truncated( ) && search.matches( ) == 400 && *search.result_count( ) == settings::SettingsSearch::max_results;
-
-			return description && owner && pages_too && words && page && every && none && found && listed && blank && cleared && truncated;
-		}
-
-		// a key fills the same rows again in place (#910): the list keeps
-		// every row a search filled, those past the results show nothing,
-		// and only a row that shows something else is turned (fades in
-		// again). A key that finds the same matches changes nothing.
-		bool test_settings_search_rows( ) {
-			settings::search_source_t video{ };
-			video.m_entries = &video_entries;
-			const settings::search_page_t pages[]{ { "Video", 0, video } };
-			settings::SettingsSearch      search;
-			const auto                    turned = [ & ]( std::size_t index ) {
-                return search.results( )[ index ].m_turned;
-			};
-			const auto kind = [ & ]( std::size_t index ) {
-				return static_cast< settings::result_kind_t >( search.results( )[ index ].m_kind );
-			};
-
-			// "video": the page, Display with two rows, Picture with one.
-			search.run( "video", pages, 1 );
-			const bool filled = *search.result_count( ) == 6 && search.rows( ) == 6 && search.changed( );
-			bool       before[ 6 ]{ };
-			for( std::size_t index = 0; index < 6; ++index )
-				before[ index ] = turned( index );
-
-			// the same matches: nothing changes.
-			search.run( "vid", pages, 1 );
-			bool same = !search.changed( ) && *search.result_count( ) == 6;
-			for( std::size_t index = 0; index < 6; ++index )
-				same = same && turned( index ) == before[ index ];
-
-			// "display": the page, Display and its two rows stay as they
-			// were; the rows after them are kept and show nothing.
-			search.run( "display", pages, 1 );
-			const bool kept    = search.changed( ) && *search.result_count( ) == 4 && search.rows( ) == 6;
-			const bool steady  = turned( 0 ) == before[ 0 ] && turned( 1 ) == before[ 1 ] && turned( 2 ) == before[ 2 ] && turned( 3 ) == before[ 3 ];
-			const bool emptied = kind( 4 ) == settings::result_kind_t::none && kind( 5 ) == settings::result_kind_t::none && search.results( )[ 5 ].m_index == 5;
-
-			// "brightness": only Brightness under Picture; the second row
-			// shows another heading, so it fades in again.
-			search.run( "brightness", pages, 1 );
-			const bool moved = *search.result_count( ) == 3 && turned( 0 ) == before[ 0 ] && turned( 1 ) != before[ 1 ] && std::strcmp( search.results( )[ 1 ].m_label, "Picture" ) == 0 &&
-			                   kind( 3 ) == settings::result_kind_t::none && search.rows( ) == 6;
-
-			// ending the search keeps the rows, all showing nothing; the
-			// next one fills them again and fades every row in.
-			search.clear( );
-			bool cleared = !search.searching( ) && *search.result_count( ) == 0 && search.rows( ) == 6;
-			for( std::size_t index = 0; index < 6; ++index )
-				cleared = cleared && kind( index ) == settings::result_kind_t::none;
-			search.run( "video", pages, 1 );
-			const bool again = search.changed( ) && *search.result_count( ) == 6 && kind( 0 ) == settings::result_kind_t::page && search.first_match( ) == search.match( 2 );
-
-			return filled && same && kept && steady && emptied && moved && cleared && again;
-		}
-
-		// a setting changed while Settings is closed isn't worked into the
-		// list until something reads it: opening, or a search from a page.
-		// while it shows, at once (#763).
-		bool test_settings_closed_changes( ) {
-			Ui     ui;
-			Config config;
-			add_settings_fixture( config );
-			settings::SettingsScreen screen( config, ui );
-			if( !screen.install( ) || !screen.open( ) )
-				return false;
-
-			const setting_id_t timer = config.find( "timer_visible" );
-			const auto         shown = [ & ]( ) {
-                for( std::size_t index = 0; index < *screen.model( ).row_count( ); ++index ) {
-                    if( screen.model( ).rows( )[ index ].m_id == static_cast< std::int32_t >( timer ) )
-                        return screen.model( ).rows( )[ index ].m_on ? 1 : 0;
-                }
-                return -1;
-			};
-			config.set_toggle( timer, false );
-			const bool live = shown( ) == 0;
-
-			screen.close( );
-			config.set_toggle( timer, true );
-			const bool kept   = shown( ) == 0;
-			const bool opened = screen.open( ) && shown( ) == 1;
-
-			screen.close( );
-			config.set_toggle( timer, false );
-			screen.set_query( "timer" );
-			const bool searched = shown( ) == 0;
-
-			return live && kept && opened && searched;
-		}
-
-		// the screen's search: a match on the list opens its section with the
-		// row highlighted, one on a page asks the page to show it; Enter in
-		// the field opens the first match and Escape clears a search before
-		// it leaves the screen.
-		bool test_settings_search_screen( ) {
-			struct shown_t {
-				std::int32_t m_section{ -2 };
-				std::int32_t m_item{ -2 };
-			} shown;
-			Ui     ui;
-			Config config;
-			add_settings_fixture( config );
-			settings::SettingsScreen  screen( config, ui );
-			settings::search_source_t video{ };
-			video.m_entries = &video_entries;
-			video.m_show    = []( void* context, std::int32_t section, std::int32_t item ) {
-                *static_cast< shown_t* >( context ) = { section, item };
-                return true;
-			};
-			video.m_context = &shown;
-			if( !screen.install( ) || !screen.add_page( "video", "Video", "game_options_video" ) || !screen.add_search_source( "video", video ) ||
-			    screen.add_search_source( "nowhere", video ) || !screen.open( ) )
-				return false;
-
-			const std::int32_t scale = static_cast< std::int32_t >( config.find( "hud_scale" ) );
-			screen.set_query( "hud scale" );
-			const bool searching = screen.search( ).searching( ) && search_outline( screen.search( ) ) == "0:HUD & crosshair|1:HUD|2:HUD scale|";
-			const bool opened    = !screen.open_result( 0 ) && screen.open_result( 2 ) && !screen.search( ).searching( ) && screen.highlight( ) == scale &&
-			                    settings_outline( screen.model( ) ) == "0:HUD|2:HUD scale|" && screen.model( ).page( ) == 1 && screen.model( ).jump_row( ) == 1;
-
-			// a page's match: its source shows it.
-			screen.set_query( "brightness" );
-			const bool typed = screen.highlight( ) == -1;
-			screen.search_key( ui_key::down );
-			const bool waited = screen.search( ).searching( ) && shown.m_item == -2;
-			screen.search_key( ui_key::enter );
-			const bool paged = shown.m_section == 1 && shown.m_item == 12 && !screen.search( ).searching( );
-
-			// Escape: the search first, then the screen.
-			screen.set_query( "timer" );
-			screen.key( ui_key::escape );
-			const bool cleared = !screen.search( ).searching( ) && ui.showing( settings::SettingsScreen::screen_id );
-			screen.key( ui_key::escape );
-			const bool left = !ui.showing( settings::SettingsScreen::screen_id );
-
-			// opening the list again starts without a search or a highlight.
-			screen.set_query( "hud" );
-			screen.open( );
-			const bool fresh = !screen.search( ).searching( ) && screen.highlight( ) == -1;
-
-			return searching && opened && typed && waited && paged && cleared && left && fresh;
-		}
-
-		// a choice row shows its label; step wraps around, set takes an id,
-		// and only offered ids are taken. the dropdown's list is the offered
-		// entries, and picking one does what stepping to it does.
-		bool test_settings_choice( ) {
-			constexpr setting_choice_t choices[]{ { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
-			setting_info_t             info{ "timer_compare", "client", "Timer", "Compare against", "What splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb" };
-			info.m_choices      = choices;
-			info.m_choice_count = 3;
-
-			Config                  config;
-			const setting_id_t      compare = config.add( info );
-			settings::SettingsModel model( config );
-			model.rebuild( );
-
-			const settings::row_t& row    = model.rows( )[ 1 ];
-			const bool             shown  = row.m_type == static_cast< std::int32_t >( setting_type_t::choice ) && std::strcmp( row.m_value, "Personal best" ) == 0 && !row.m_note[ 0 ];
-			const bool             back   = model.step( compare, -1 ) && std::strcmp( config.text( compare ), "none" ) == 0 && std::strcmp( row.m_value, "Nothing" ) == 0;
-			const bool             around = model.step( compare, 1 ) && model.step( compare, 1 ) && std::strcmp( config.text( compare ), "sum_of_best" ) == 0 && model.current_choice( compare ) == 1;
-			const bool             picked = model.set_value( compare, "none" ) && !model.set_value( compare, "golds" ) && !model.toggle( compare ) && model.reset( compare ) &&
-			                    std::strcmp( row.m_value, "Personal best" ) == 0;
-
-			const bool list = model.choice_count( compare ) == 3 && std::strcmp( model.choice_label( compare, 1 ), "Sum of best" ) == 0 && !model.choice_label( compare, 3 ) &&
-			                  model.choice_count( invalid_setting ) == 0;
-			const bool chosen = model.choose( compare, 2 ) && std::strcmp( config.text( compare ), "none" ) == 0 && std::strcmp( row.m_value, "Nothing" ) == 0 && !model.choose( compare, 3 );
-
-			return shown && back && around && picked && list && chosen;
-		}
-
-		// a made-up page behind a dropdown: rows 0 (twenty entries) and 1
-		// (none), with the picks and steps it was sent.
-		struct dropdown_page_t {
-			std::string m_log;
-			Dropdown    m_dropdown;
-
-			dropdown_page_t( ) {
-				Dropdown::source_t source{ };
-				source.m_fill = []( void*, std::int32_t owner, Dropdown& dropdown ) {
-					const char* names[]{ "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett",
-					                     "Kilo", "Lima", "Mike", "November", "Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango" };
-					if( owner != 0 )
-						return false;
-
-					for( std::size_t index = 0; index < 20; ++index )
-						dropdown.add( names[ index ], index == 12 );
-					return true;
-				};
-				source.m_pick = []( void* context, std::int32_t owner, std::size_t index ) {
-					static_cast< dropdown_page_t* >( context )->m_log += "pick " + std::to_string( owner ) + " " + std::to_string( index ) + ";";
-				};
-				source.m_step = []( void* context, std::int32_t owner, std::int32_t direction ) {
-					static_cast< dropdown_page_t* >( context )->m_log += "step " + std::to_string( owner ) + " " + std::to_string( direction ) + ";";
-				};
-				source.m_context = this;
-				m_dropdown.set_source( source );
-			}
-		};
-
-		// the list opens on the current entry, scrolled into view; keys move,
-		// jump and pick, Escape and a click outside close it, the wheel
-		// scrolls, and Left and Right step a closed row.
-		bool test_dropdown( ) {
-			dropdown_page_t page;
-			Dropdown&       dropdown = page.m_dropdown;
-
-			const bool none   = !dropdown.open( 1 ) && !dropdown.open( -1 ) && !dropdown.showing( ) && *dropdown.item_count( ) == 0;
-			const bool opened = dropdown.open( 0 ) && dropdown.owner( ) == 0 && dropdown.count( ) == 20 && dropdown.highlighted( ) == 12 && dropdown.first( ) == 8 &&
-			                    *dropdown.item_count( ) == Dropdown::shown_items && dropdown.items( )[ 4 ].m_current && dropdown.items( )[ 4 ].m_highlighted &&
-			                    std::strcmp( dropdown.items( )[ 4 ].m_label, "Mike" ) == 0 && dropdown.items( )[ 0 ].m_index == 8;
-
-			// Down past the shown entries scrolls; Home and End go to the ends.
-			dropdown.captured( ui_key::down, -1, 0 );
-			dropdown.captured( ui_key::down, -1, 0 );
-			dropdown.captured( ui_key::down, -1, 0 );
-			dropdown.captured( ui_key::down, -1, 0 );
-			const bool moved = dropdown.highlighted( ) == 16 && dropdown.first( ) == 9 && dropdown.items( )[ 7 ].m_highlighted;
-			dropdown.captured( ui_key::end, -1, 0 );
-			const bool end = dropdown.highlighted( ) == 19 && dropdown.first( ) == 12;
-			dropdown.captured( ui_key::home, -1, 0 );
-			dropdown.captured( ui_key::up, -1, 0 );
-			const bool home = dropdown.highlighted( ) == 0 && dropdown.first( ) == 0;
-			dropdown.captured( ui_key::page_down, -1, 0 );
-			const bool paged = dropdown.highlighted( ) == Dropdown::shown_items;
-
-			// a letter jumps to the next entry starting with it, wrapping.
-			dropdown.captured( ui_key::a + ( 't' - 'a' ), -1, 0 );
-			const bool jumped = dropdown.highlighted( ) == 19;
-			dropdown.captured( ui_key::a + ( 'k' - 'a' ), -1, 0 );
-			const bool wrapped = dropdown.highlighted( ) == 10 && dropdown.first( ) <= 10 && dropdown.first( ) + Dropdown::shown_items > 10;
-			dropdown.captured( ui_key::digit_0 + 7, -1, 0 );
-			const bool no_match = dropdown.highlighted( ) == 10;
-
-			// the wheel scrolls without moving the highlight; the mouse moves it.
-			const std::size_t first = dropdown.first( );
-			dropdown.captured( 0, -1, 1 );
-			const bool wheel = dropdown.first( ) == first + 1 && dropdown.highlighted( ) == 10;
-			dropdown.hover( 11 );
-			const bool hovered = dropdown.highlighted( ) == 11 && page.m_log.empty( );
-
-			// Enter picks the highlighted entry and closes the list, which keeps
-			// its entries while it fades out.
-			dropdown.captured( ui_key::enter, -1, 0 );
-			const bool picked = page.m_log == "pick 0 11;" && !dropdown.showing( ) && *dropdown.item_count( ) == Dropdown::shown_items;
-			page.m_log.clear( );
-
-			// Escape and a click outside close it with nothing picked; keys
-			// reach a closed list no more.
-			dropdown.open( 0 );
-			dropdown.captured( ui_key::escape, -1, 0 );
-			const bool escaped = !dropdown.showing( ) && page.m_log.empty( );
-			dropdown.open( 0 );
-			dropdown.captured( 0, 0, 0 );
-			const bool outside = !dropdown.showing( ) && page.m_log.empty( );
-			dropdown.captured( ui_key::enter, -1, 0 );
-			dropdown.pick( 3 );
-			const bool closed = page.m_log.empty( );
-
-			// Space picks too; a click picks the entry under it.
-			dropdown.open( 0 );
-			dropdown.captured( ui_key::space, -1, 0 );
-			dropdown.open( 0 );
-			dropdown.pick( 2 );
-			const bool space = page.m_log == "pick 0 12;pick 0 2;";
-			page.m_log.clear( );
-
-			// on a closed row Left and Right step; other keys do nothing.
-			dropdown.key( 0, ui_key::left );
-			dropdown.key( 0, ui_key::right );
-			dropdown.key( 0, ui_key::up );
-			const bool stepped = page.m_log == "step 0 -1;step 0 1;";
-
-			if( !( none && opened && moved && end && home && paged && jumped && wrapped && no_match && wheel && hovered && picked && escaped && outside && closed && space && stepped ) )
-				std::printf( "\n  none=%d opened=%d moved=%d end=%d home=%d paged=%d jumped=%d wrapped=%d no_match=%d wheel=%d hovered=%d picked=%d escaped=%d outside=%d closed=%d space=%d stepped=%d\n",
-				             none, opened, moved, end, home, paged, jumped, wrapped, no_match, wheel, hovered, picked, escaped, outside, closed, space, stepped );
-			return none && opened && moved && end && home && paged && jumped && wrapped && no_match && wheel && hovered && picked && escaped && outside && closed && space && stepped;
-		}
-
-		// the settings screen's choice rows open the dropdown over the model:
-		// picking applies the entry as stepping does, Left and Right step.
-		bool test_settings_dropdown( ) {
-			constexpr setting_choice_t choices[]{ { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
-			setting_info_t             info{ "timer_compare", "client", "Timer", "Compare against", "What splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb" };
-			info.m_choices      = choices;
-			info.m_choice_count = 3;
-			setting_info_t toggle{ "timer_show", "client", "Timer", "Show timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 1.0, "" };
-
-			Ui                       ui;
-			Config                   config;
-			const setting_id_t       compare = config.add( info );
-			const setting_id_t       show    = config.add( toggle );
-			settings::SettingsScreen screen( config, ui );
-			if( !screen.install( ) )
-				return false;
-
-			Dropdown&  dropdown = screen.dropdown( );
-			const bool listed   = !dropdown.open( static_cast< std::int32_t >( show ) ) && dropdown.open( static_cast< std::int32_t >( compare ) ) && dropdown.count( ) == 3 &&
-			                    dropdown.highlighted( ) == 0 && std::strcmp( dropdown.label( 2 ), "Nothing" ) == 0;
-			dropdown.captured( ui_key::down, -1, 0 );
-			dropdown.captured( ui_key::enter, -1, 0 );
-			const bool picked = std::strcmp( config.text( compare ), "sum_of_best" ) == 0 && !dropdown.showing( );
-
-			dropdown.key( static_cast< std::int32_t >( compare ), ui_key::left );
-			const bool stepped = std::strcmp( config.text( compare ), "pb" ) == 0;
-
-			// typing jumps; Escape leaves the value as it was.
-			dropdown.open( static_cast< std::int32_t >( compare ) );
-			dropdown.captured( ui_key::a + ( 'n' - 'a' ), -1, 0 );
-			const bool jumped = dropdown.highlighted( ) == 2;
-			dropdown.captured( ui_key::escape, -1, 0 );
-			const bool kept = std::strcmp( config.text( compare ), "pb" ) == 0 && !dropdown.showing( );
-
-			// leaving the screen closes an open list.
-			dropdown.open( static_cast< std::int32_t >( compare ) );
-			screen.close( );
-			return listed && picked && stepped && jumped && kept && !dropdown.showing( );
-		}
-
-		bool test_settings_edits( ) {
-			Config config;
-			add_settings_fixture( config );
-			settings::SettingsModel model( config );
-			model.rebuild( );
-
-			const setting_id_t visible = config.find( "timer_visible" );
-			const setting_id_t digits  = config.find( "timer_digits" );
-			const setting_id_t scale   = config.find( "hud_scale" );
-			const setting_id_t name    = config.find( "demo_name" );
-			const setting_id_t restart = config.find( "zeta_restart" );
-
-			const bool values = model.toggle( visible ) && !config.toggle( visible ) && model.set_value( digits, "2" ) && config.integer( digits ) == 2 &&
-			                    model.set_value( digits, "1.4" ) && config.integer( digits ) == 1 && model.set_value( digits, "9" ) && config.integer( digits ) == 3 &&
-			                    !model.set_value( digits, "x" ) && config.integer( digits ) == 3 && model.set_value( scale, "1.25" ) &&
-			                    std::fabs( config.decimal( scale ) - 1.25f ) < 1e-6f && model.set_value( name, "pb" ) && std::strcmp( config.text( name ), "pb" ) == 0 &&
-			                    !model.toggle( digits ) && model.reset( digits ) && config.integer( digits ) == 3;
-
-			// the bind editor: escape cancels, an unbindable code keeps
-			// waiting, a real key binds and ends the capture, clear unbinds.
-			const bool started = model.begin_capture( restart ) && model.capturing( ) && !model.begin_capture( digits );
-			const bool escaped = !model.capture_key( settings::key_escape ) && !model.capturing( ) && config.key( restart ) == 29;
-			model.begin_capture( restart );
-			const bool waiting = !model.capture_key( 200 ) && model.capturing( );
-			const bool bound   = model.capture_key( 92 ) && !model.capturing( ) && config.key( restart ) == 92;
-			const bool cleared = model.clear_key( restart ) && config.key( restart ) == settings::key_none;
-
-			return values && started && escaped && waiting && bound && cleared;
-		}
-
-		// a number field (#310): keys typed only edit its text; Enter
-		// commits, and so does leaving it after an edit. the model then takes
-		// what was typed, clamped into range; text that isn't a number
-		// changes nothing.
-		bool test_settings_typed_numbers( ) {
-			bool       edited{ };
-			const bool typing = !commit_now( field_event_t::typed, edited ) && edited && !commit_now( field_event_t::typed, edited ) && edited;
-			const bool enter  = commit_now( field_event_t::enter, edited ) && !edited && !commit_now( field_event_t::left, edited ) && !edited;
-			const bool left   = !commit_now( field_event_t::typed, edited ) && commit_now( field_event_t::left, edited ) && !edited && !commit_now( field_event_t::left, edited );
-
-			Config config;
-			add_settings_fixture( config );
-			config.add( { "tiny", "client", "Timer", "Tiny", "A small range.", setting_type_t::decimal, 0.05, 0.0, 0.1, nullptr } );
-			settings::SettingsModel model( config );
-			model.rebuild( );
-
-			const setting_id_t digits = config.find( "timer_digits" );
-			const setting_id_t scale  = config.find( "hud_scale" );
-			const setting_id_t tiny   = config.find( "tiny" );
-			const auto         same   = []( float value, float expected ) {
-                return std::fabs( value - expected ) < 1e-6f;
-			};
-			const bool partial = !model.set_value( scale, "-" ) && !model.set_value( scale, "" ) && !model.set_value( scale, "." ) && same( config.decimal( scale ), 1.0f );
-			const bool decimal = model.set_value( scale, "1." ) && same( config.decimal( scale ), 1.0f ) && model.set_value( scale, "0.75" ) && same( config.decimal( scale ), 0.75f ) &&
-			                     model.set_value( scale, "-0.5" ) && same( config.decimal( scale ), 0.5f ) && model.set_value( scale, "99" ) && same( config.decimal( scale ), 2.0f ) &&
-			                     model.set_value( tiny, "5" ) && config.decimal( tiny ) <= 0.1f && config.decimal( tiny ) > 0.0999f && model.set_value( tiny, "-0.5" ) && !std::signbit( config.decimal( tiny ) ) && model.set_value( tiny, "-0" ) && !std::signbit( config.decimal( tiny ) ) && config.decimal( tiny ) == 0.0f;
-			const bool whole = model.set_value( digits, "-3" ) && config.integer( digits ) == 0 && model.set_value( digits, "2.6" ) && config.integer( digits ) == 3;
-
-			model.select_page( 1 );
-			const settings::row_t* row = settings_row( model, "HUD scale" );
-
-			return typing && enter && left && partial && decimal && whole && row && std::strcmp( row->m_value, "2" ) == 0;
-		}
-
-		// what an element shows and where belongs to the HUD layout editor
-		// (#310, #336, #787): its layouts' settings and the ones from before
-		// the layouts stay in the config, but no row lists them, in its section
-		// or in a search; the HUD's other settings stay.
-		bool test_settings_placement_rows( ) {
-			const bool names = hud::single_layout_setting( "hud_timer_x" ) && hud::single_layout_setting( "hud_timer_y" ) && hud::single_layout_setting( "hud_value_chip_anchor" ) &&
-			                   hud::single_layout_setting( "hud_timer_visible" ) && !hud::single_layout_setting( "hud_inputs_hold" ) && !hud::single_layout_setting( "timer_x" ) &&
-			                   !hud::single_layout_setting( "hud_x" ) && !hud::single_layout_setting( nullptr );
-
-			Config           config;
-			Ui               ui;
-			hud::HudRegistry registry;
-			registry.install( ui, &config );
-			registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } );
-			config.add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown", "Keeps presses lit.", setting_type_t::integer, 0.0, 0.0, 1000.0, nullptr } );
-			config.add( { "hud_example", "client", "HUD", "Example HUD row", "Another HUD setting.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			settings::SettingsModel model( config );
-			model.rebuild( );
-			std::size_t hud = 0;
-			while( hud < *model.section_count( ) && std::strcmp( model.sections( )[ hud ].m_label, "HUD" ) != 0 )
-				++hud;
-			// the inputs' old shortest press (#787) is left out too.
-			const bool shown = model.select( hud ) && settings_row( model, "Example HUD row" ) && !settings_row( model, "Inputs: shortest press shown" ) && !settings_row( model, "Timer" ) &&
-			                   !settings_row( model, "Timer (Challenge mode)" ) && !settings_row( model, "Timer_anchor" ) && !settings_row( model, "Timer_x" );
-			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) } };
-			settings::SettingsSearch      search;
-			search.run( "timer", pages, 1 );
-			const bool searched = *search.result_count( ) == 0 && config.find( "hud.cm.timer" ) != invalid_setting && config.find( "hud_timer_anchor" ) != invalid_setting;
-
-			return names && shown && searched;
-		}
-
-		// a mod's entry and heading show its manifest name, from its switch
-		// on the Mods page; a mod without one shows its id.
-		bool test_settings_mod_names( ) {
-			Config config;
-			add_settings_fixture( config );
-			config.add( { "mods.zeta", "client", "Mods", "Zeta Tools", "Loads this mod when the client starts.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			settings::SettingsModel model( config );
-			model.rebuild( );
-
-			const bool                    listed  = model.select_page( 3 ) && sections_outline( model ) == "0:alpha|1:Zeta Tools|";
-			const bool                    heading = settings_outline( model ).find( "0:Zeta Tools|1:Display|2:Show zeta|" ) != std::string::npos;
-			const settings::search_page_t pages[]{ { "Client", -1, list_source( model ) } };
-			settings::SettingsSearch      search;
-			search.run( "zeta", pages, 1 );
-			const bool searched = search_outline( search ).rfind( "0:Client|1:Zeta Tools|2:Show zeta|", 0 ) == 0;
-
-			return listed && heading && searched;
-		}
-
-		// settings are the same in every game mode: the screen offers no
-		// profile selector and marks no row as per profile.
-		bool test_settings_no_profiles( ) {
-			const std::string document = read_text( fixture_path( "../src/ui/screens/settings/settings.rml" ) );
-			return document.find( "settings-list" ) != std::string::npos && document.find( "profile" ) == std::string::npos &&
-			       document.find( "Fullgame" ) == std::string::npos;
-		}
-
-		// #584: each click action gets its kind of sound, and the first in
-		// precedence plays when several were asked for.
-		bool test_ui_sound_picks( ) {
-			const bool picks = click_sound( "back()", false, false ) == ui_sound_t::back && click_sound( "action('close')", false, false ) == ui_sound_t::back &&
-			                   click_sound( "cancel_reset()", false, false ) == ui_sound_t::back && click_sound( "leave()", false, false ) == ui_sound_t::back &&
-			                   click_sound( "step(row.id, 1)", false, false ) == ui_sound_t::step && click_sound( "map_step(-1)", false, false ) == ui_sound_t::step &&
-			                   click_sound( "speed(1)", false, false ) == ui_sound_t::step && click_sound( "select(3)", false, false ) == ui_sound_t::click &&
-			                   click_sound( "backup()", false, false ) == ui_sound_t::click && click_sound( nullptr, false, false ) == ui_sound_t::click &&
-			                   click_sound( "option_step(option.index, 1)", true, false ) == ui_sound_t::toggle_on &&
-			                   click_sound( "toggle(row.id)", true, true ) == ui_sound_t::toggle_off;
-			bool files = true;
-			for( std::size_t index = 0; index < ui_sound_count; ++index ) {
-				const std::string file = ui_sound_file( static_cast< ui_sound_t >( index ) );
-				files                  = files && file.rfind( "ui/", 0 ) == 0 && file.size( ) > 7 && file.compare( file.size( ) - 4, 4, ".wav" ) == 0 &&
-				        ui_sound_name( static_cast< ui_sound_t >( index ) )[ 0 ] != '\0';
-			}
-			ui_sound_t first{ };
-			const bool order = !first_sound( 0, first ) && first_sound( ( 1u << static_cast< int >( ui_sound_t::hover ) ) | ( 1u << static_cast< int >( ui_sound_t::click ) ), first ) &&
-			                   first == ui_sound_t::click;
-			return picks && files && order;
-		}
-
-		// #584: hovers are spaced out, a screen's sound needs a press just
-		// before and no other sound just before, one sound plays a frame, and
-		// off or at volume 0 nothing plays.
-		bool test_ui_sound_requests( ) {
-			struct played_t {
-				std::size_t m_count;
-				ui_sound_t  m_sound;
-				float       m_volume;
-			} played{ };
-			UiSounds sounds;
-			sounds.set_player(
-			    []( void* context, ui_sound_t sound, const char*, float volume ) {
-				    auto& record = *static_cast< played_t* >( context );
-				    ++record.m_count;
-				    record.m_sound  = sound;
-				    record.m_volume = volume;
-			    },
-			    &played );
-			const auto plays = [ & ]( ui_sound_t sound ) {
-				const std::size_t before = played.m_count;
-				sounds.play_pending( );
-				return played.m_count == before + 1 && played.m_sound == sound;
-			};
-			const auto silent = [ & ]( ) {
-				const std::size_t before = played.m_count;
-				sounds.play_pending( );
-				return played.m_count == before;
-			};
-
-			sounds.request( ui_sound_t::hover, 1.0 );
-			const bool hover = plays( ui_sound_t::hover );
-			sounds.request( ui_sound_t::hover, 1.05 );
-			const bool hover_spaced = silent( );
-			sounds.request( ui_sound_t::hover, 1.2 );
-			const bool hover_again = plays( ui_sound_t::hover );
-
-			sounds.request( ui_sound_t::open, 2.0 );
-			const bool open_unpressed = silent( );
-			sounds.note_press( 3.0 );
-			sounds.request( ui_sound_t::open, 3.1 );
-			const bool open_pressed = plays( ui_sound_t::open );
-			sounds.note_press( 4.0 );
-			sounds.request( ui_sound_t::click, 4.0 );
-			const bool click = plays( ui_sound_t::click );
-			sounds.request( ui_sound_t::close, 4.1 );
-			const bool close_after_click = silent( );
-
-			sounds.request( ui_sound_t::hover, 6.0 );
-			sounds.request( ui_sound_t::toggle_on, 6.0 );
-			const bool one_a_frame = plays( ui_sound_t::toggle_on ) && silent( );
-
-			sounds.set_volume( 2.0f );
-			sounds.request( ui_sound_t::back, 7.0 );
-			const bool clamped = plays( ui_sound_t::back ) && played.m_volume == 1.0f;
-			sounds.set_volume( 0.0f );
-			sounds.request( ui_sound_t::back, 8.0 );
-			const bool muted = silent( );
-			sounds.set_volume( 0.5f );
-			sounds.set_enabled( false );
-			sounds.request( ui_sound_t::error, 9.0 );
-			const bool off = silent( );
-			sounds.set_enabled( true );
-			sounds.request( ui_sound_t::success, 10.0 );
-			const bool on = plays( ui_sound_t::success ) && played.m_volume == 0.5f;
-
-			return hover && hover_spaced && hover_again && open_unpressed && open_pressed && click && close_after_click && one_a_frame && clamped && muted && off && on;
-		}
-
-		// #584: Settings > Audio's two rows are client settings the Settings
-		// list leaves to the Audio page, served and set by their command names.
-		bool test_menu_sound_settings( ) {
-			Config               config;
-			UiSounds             sounds;
-			settings::MenuSounds menu_sounds;
-			if( !menu_sounds.install( config, sounds ) )
-				return false;
-
-			float      value{ };
-			const bool defaults = sounds.enabled( ) && sounds.volume( ) == settings::MenuSounds::default_volume &&
-			                      menu_sounds.value( settings::MenuSounds::enabled_command, value ) && value == 1.0f;
-			const bool off = menu_sounds.set( settings::MenuSounds::enabled_command, "0" ) && !sounds.enabled( ) &&
-			                 menu_sounds.value( settings::MenuSounds::enabled_command, value ) && value == 0.0f;
-			const bool volume = menu_sounds.set( settings::MenuSounds::volume_command, "1.5" ) && sounds.volume( ) == 1.0f &&
-			                    menu_sounds.set( settings::MenuSounds::volume_command, "0.25" ) && menu_sounds.value( settings::MenuSounds::volume_command, value ) && value == 0.25f;
-			const bool            refused  = !menu_sounds.set( settings::MenuSounds::volume_command, "loud" ) && !menu_sounds.set( "volume", "1" ) && !menu_sounds.value( "volume", value );
-			const setting_info_t* info     = config.info( config.find( settings::MenuSounds::enabled_setting ) );
-			const bool            unlisted = info && !settings::SettingsModel::listed( *info );
-			menu_sounds.remove( );
-			const bool removed = !menu_sounds.value( settings::MenuSounds::enabled_command, value );
-
-			return defaults && off && volume && refused && unlisted && removed;
-		}
-
-		// #384: Settings > About shows the client's version and folder, joins
-		// the navigation once even when installed again, and its document
-		// binds both.
-		bool test_settings_about( ) {
-			Ui                       ui;
-			Config                   config;
-			settings::SettingsScreen screen( config, ui );
-			settings::AboutPage      about;
-			if( !screen.install( ) || !about.install( ui, screen, version( ), "C:/Programs/P2SR Client" ) )
-				return false;
-
-			const bool shown = std::strcmp( about.version( ), ( std::string{ "Version " } + version( ) ).c_str( ) ) == 0 && std::strcmp( about.folder( ), "C:/Programs/P2SR Client" ) == 0;
-			const bool page  = screen.page_count( ) == 1 && std::strcmp( screen.pages( )[ 0 ].m_id, "about" ) == 0 && std::strcmp( screen.pages( )[ 0 ].m_label, "About" ) == 0;
-			const bool again = about.install( ui, screen, version( ), "" ) && screen.page_count( ) == 1;
-			about.remove( );
-
-			const std::string document = read_text( fixture_path( "../src/ui/screens/settings/about.rml" ) );
-			const bool        bound    = document.find( "data-model=\"about\"" ) != std::string::npos && document.find( "{{ version }}" ) != std::string::npos &&
-			                   document.find( "{{ folder }}" ) != std::string::npos;
-
-			return shown && page && again && bound;
-		}
-
-		// #327: every page under the navigation highlights one sub-section,
-		// as the list does. each page's model keeps its own; opening a page
-		// starts it at the one asked for (the first by default), and a model
-		// given back frees its slot.
-		bool test_settings_subsections( ) {
-			Ui                       ui;
-			Config                   config;
-			settings::SettingsScreen screen( config, ui );
-			add_settings_fixture( config );
-			const ui_model_t video = ui.create_model( "sample_video" );
-			const ui_model_t mods  = ui.create_model( "sample_mods" );
-			if( !screen.install( ) || !screen.bind_navigation( video ) || !screen.bind_navigation( mods ) || !screen.add_page( "video", "Video", "sample_video" ) ||
-			    !screen.add_page( "mods", "Mods", "sample_mods" ) )
-				return false;
-
-			const bool first = screen.subsection( video ) == 0 && screen.subsection( mods ) == 0;
-			screen.set_subsection( video, 2 );
-			screen.set_subsection( mods, -1 );
-			const bool picked = screen.subsection( video ) == 2 && screen.subsection( mods ) == 0;
-			const bool opened = screen.show( 1, 3 ) && screen.subsection( mods ) == 3 && screen.show( 0 ) && screen.subsection( video ) == 0 && !screen.show( 2, 1 );
-
-			// #902: each page is one scrolling list. picking a sub-section
-			// scrolls there smoothly (a new jump), with a row kept in view; the
-			// scroll's own sub-section moves only the highlight; a page that
-			// opens scrolls there at once.
-			const settings::page_jump_t start = screen.page_jump( video );
-			screen.set_subsection( video, 1, 7 );
-			const settings::page_jump_t to    = screen.page_jump( video );
-			const bool                  jumps = start.m_instant && to.m_serial == start.m_serial + 1 && to.m_section == 1 && to.m_row == 7 && !to.m_instant && screen.subsection( video ) == 1;
-			screen.spy_subsection( video, 2 );
-			const bool spied = screen.subsection( video ) == 2 && screen.page_jump( video ).m_serial == to.m_serial;
-
-			// Page Up and Page Down past a page's ends: the page before at
-			// its last sub-section (the list's last page before the first
-			// page), the one after at its first; nothing past the last.
-			const bool counted = screen.set_page_sections( "video", 3 ) && !screen.set_page_sections( "none", 1 );
-			const bool back    = screen.turn_from( "mods", -1 ) && ui.showing( "sample_video" ) && !ui.showing( "sample_mods" ) && screen.subsection( video ) == 2 && screen.page_jump( video ).m_section == 2 &&
-			                  screen.page_jump( video ).m_instant;
-			const bool on   = screen.turn_from( "video", 1 ) && ui.showing( "sample_mods" ) && screen.subsection( mods ) == 0 && !screen.turn_from( "mods", 1 ) && !screen.turn_from( "none", 1 );
-			const bool list = screen.turn_from( "video", -1 ) && ui.showing( settings::SettingsScreen::screen_id ) && screen.model( ).page( ) + 1 == static_cast< std::int32_t >( screen.model( ).page_count( ) ) &&
-			                  screen.model( ).selected( ) + 1 == static_cast< std::int32_t >( *screen.model( ).section_count( ) );
-			const bool walked = jumps && spied && counted && back && on && list;
-
-			screen.unbind_navigation( video );
-			const ui_model_t other = ui.create_model( "sample_other" );
-			const bool       freed = screen.subsection( video ) == -1 && screen.bind_navigation( other ) && screen.subsection( other ) == 0 && screen.subsection( mods ) == 0;
-
-			// each page's document lists its sub-sections under its own entry
-			// (Mods lists its mods there, all of them in one list, #880).
-			bool listed = true;
-			for( const char* path : { "../src/ui/screens/game_options/game_options.rml", "../src/ui/screens/triggers/triggers.rml", "../src/ui/screens/modpacks/modpacks.rml" } ) {
-				const std::string document = read_text( fixture_path( path ) );
-				listed                     = listed && document.find( "nav-sections" ) != std::string::npos && document.find( "subsection" ) != std::string::npos &&
-				         document.find( "<scroll-spy" ) != std::string::npos && document.find( "spy-section" ) != std::string::npos;
-			}
-
-			ui.destroy_model( video );
-			ui.destroy_model( mods );
-			ui.destroy_model( other );
-			if( !( first && picked && opened && walked && freed && listed ) )
-				std::printf( "\n  first=%d picked=%d opened=%d jumps=%d spied=%d counted=%d back=%d on=%d list=%d freed=%d listed=%d\n", first, picked, opened, jumps, spied, counted, back, on, list, freed,
-				             listed );
-			return first && picked && opened && walked && freed && listed;
-		}
-
-		// - and + move a number by its step and stop at the range's ends.
-		bool test_settings_steps( ) {
-			Config config;
-			add_settings_fixture( config );
-			settings::SettingsModel model( config );
-			model.rebuild( );
-
-			const setting_id_t digits = config.find( "timer_digits" );
-			const setting_id_t scale  = config.find( "hud_scale" );
-			const bool         whole  = model.step( digits, -1 ) && config.integer( digits ) == 2 && model.step( digits, 1 ) && model.step( digits, 1 ) && config.integer( digits ) == 3;
-
-			// 0.5 to 2 crosses in 30 presses of 0.05.
-			model.select_page( 1 );
-
-			const bool decimal = model.rows( )[ 1 ].m_step == 0.05f && model.step( scale, 1 ) && std::fabs( config.decimal( scale ) - 1.05f ) < 1e-6f && model.step( scale, -1 ) &&
-			                     model.step( scale, -1 ) && std::fabs( config.decimal( scale ) - 0.95f ) < 1e-6f;
-			for( int press = 0; press < 40; ++press )
-				model.step( scale, -1 );
-
-			return whole && decimal && std::fabs( config.decimal( scale ) - 0.5f ) < 1e-6f && !model.step( config.find( "demo_name" ), 1 );
-		}
-
-		bool shown( void ( *format )( std::int64_t, char*, std::size_t ), std::int64_t value, const char* expected ) {
-			char text[ 32 ]{ };
-			format( value, text, sizeof( text ) );
-			return std::strcmp( text, expected ) == 0;
-		}
-
-		// the shared formatters every screen writes its values with
-		// (docs/style.md, UI): chamber numbers, times, gaps, ranks, counts,
-		// dates, relative times, durations and sizes.
 		// ui_sandbox --record's fixed clock is the one the UI reads (fades,
 		// toasts, RmlUi's animations); null goes back to the steady clock.
 		double g_fixed_seconds{ };
 
 		bool test_ui_clock( ) {
-			set_ui_clock( []( ) noexcept {
-				return g_fixed_seconds;
-			} );
-			g_fixed_seconds = 12.5;
-			bool ok         = ui_clock( ) == 12.5;
-			g_fixed_seconds = 12.5 + 1.0 / 60.0;
-			ok              = ok && ui_clock( ) == 12.5 + 1.0 / 60.0;
+			set_ui_clock( []( ) noexcept { return g_fixed_seconds; } );
+			// the fixed clock is read as it stands, and follows it.
+			g_fixed_seconds   = 12.5;
+			const bool stands = ui_clock( ) == 12.5;
+
+			g_fixed_seconds    = 12.5 + 1.0 / 60.0;
+			const bool follows = ui_clock( ) == 12.5 + 1.0 / 60.0;
+
+			// back on the steady clock, time moves forward.
 			set_ui_clock( nullptr );
 			const double first = ui_clock( );
-			return ok && first != g_fixed_seconds && ui_clock( ) >= first;
+
+			return stands && follows && first != g_fixed_seconds && ui_clock( ) >= first;
 		}
 
-		// p2sr_test_pointer's steps (#574): parsed from words, then played on
+		// p2sr_test_pointer's steps: parsed from words, then played on
 		// the UI's clock one after another, each from where the last ended.
-		bool test_test_pointer( ) {
-			const auto parse = []( std::vector< std::string > words, std::vector< test_pointer_step_t >& steps ) {
-				std::string error;
-				return parse_test_pointer( words, steps, error );
-			};
-			std::vector< test_pointer_step_t > steps;
-			bool                               ok = parse( { "glide", "100", "200", "500" }, steps ) && parse( { "click" }, steps ) && parse( { "type", "Landing", "zone" }, steps ) && parse( { "key", "a", "ctrl" }, steps ) &&
-			          parse( { "glide", "@trigger_editor", "select(rule.index)#2" }, steps );
-			ok = ok && steps.size( ) == 7 && steps[ 0 ].m_seconds == 0.5 && steps[ 1 ].m_kind == test_pointer_step_t::kind_t::press && steps[ 3 ].m_kind == test_pointer_step_t::kind_t::release &&
-			     steps[ 4 ].m_text == "Landing zone" && steps[ 5 ].m_key == os::key_t::a && steps[ 5 ].m_modifiers == os::modifier_control && steps[ 6 ].m_screen == "trigger_editor" &&
-			     steps[ 6 ].m_text == "select(rule.index)" && steps[ 6 ].m_nth == 1;
+		bool parse_pointer( std::vector< std::string > words, std::vector< test_pointer_step_t >& steps ) {
+			std::string error;
+			return parse_test_pointer( words, steps, error );
+		}
+
+		// the words become steps; bad words add none.
+		bool test_pointer_parses( std::vector< test_pointer_step_t >& steps ) {
+			if( !( parse_pointer( { "glide", "100", "200", "500" }, steps ) && parse_pointer( { "click" }, steps ) &&
+			       parse_pointer( { "type", "Landing", "zone" }, steps ) &&
+			       parse_pointer( { "key", "a", "ctrl" }, steps ) &&
+			       parse_pointer( { "glide", "@trigger_editor", "select(rule.index)#2" }, steps ) ) )
+				return false;
+
+			if( !( steps.size( ) == 7 && steps[ 0 ].m_seconds == 0.5 &&
+			       steps[ 1 ].m_kind == test_pointer_step_t::kind_t::press &&
+			       steps[ 3 ].m_kind == test_pointer_step_t::kind_t::release && steps[ 4 ].m_text == "Landing zone" &&
+			       steps[ 5 ].m_key == os::key_t::a && steps[ 5 ].m_modifiers == os::modifier_control &&
+			       steps[ 6 ].m_screen == "trigger_editor" && steps[ 6 ].m_text == "select(rule.index)" &&
+			       steps[ 6 ].m_nth == 1 ) )
+				return false;
+
 			std::vector< test_pointer_step_t > refused;
-			ok = ok && !parse( { "glide", "1" }, refused ) && !parse( { "press", "thumb" }, refused ) && !parse( { "fly" }, refused ) && !parse( { "wait", "-5" }, refused ) && refused.empty( );
+			if( !( !parse_pointer( { "glide", "1" }, refused ) && !parse_pointer( { "press", "thumb" }, refused ) &&
+			       !parse_pointer( { "fly" }, refused ) && !parse_pointer( { "wait", "-5" }, refused ) &&
+			       refused.empty( ) ) )
+				return false;
+
+			return true;
+		}
+
+		// the screen an element is on finds it at 7, nth.
+		bool find_pointer_target( void*, const std::string& screen, const std::string&, std::size_t nth, float& x,
+		                          float& y ) {
+			x = 7.0f;
+			y = static_cast< float >( nth );
+
+			return screen == "trigger_editor";
+		}
+
+		bool test_test_pointer( ) {
+			std::vector< test_pointer_step_t > steps;
+
+			if( !test_pointer_parses( steps ) )
+				return false;
 
 			// glide 0.5 s to 100,200 from 0,0, then a click and the text.
 			TestPointer pointer;
+
 			for( std::size_t index = 0; index < 5; ++index )
 				pointer.add( steps[ index ] );
+
 			std::vector< os::input_event_t > events;
 			pointer.advance( 10.0, events );
-			ok = ok && events.size( ) == 1 && events[ 0 ].m_kind == os::input_kind_t::mouse_move && events[ 0 ].m_x == 0 && pointer.shown( );
+			if( !( events.size( ) == 1 && events[ 0 ].m_kind == os::input_kind_t::mouse_move &&
+			       events[ 0 ].m_x == 0 && pointer.shown( ) ) )
+				return false;
+
 			events.clear( );
 			pointer.advance( 10.25, events );
-			ok = ok && events.size( ) == 1 && events[ 0 ].m_x == 50 && events[ 0 ].m_y == 100;
+			if( !( events.size( ) == 1 && events[ 0 ].m_x == 50 && events[ 0 ].m_y == 100 ) )
+				return false;
+
 			// the glide ends at 10.5: the move there and the press in the same frame.
 			events.clear( );
 			pointer.advance( 10.55, events );
-			ok = ok && events.size( ) == 2 && events[ 0 ].m_x == 100 && events[ 1 ].m_kind == os::input_kind_t::mouse_down && events[ 1 ].m_x == 100 && events[ 1 ].m_y == 200 && pointer.down( );
+			if( !( events.size( ) == 2 && events[ 0 ].m_x == 100 &&
+			       events[ 1 ].m_kind == os::input_kind_t::mouse_down && events[ 1 ].m_x == 100 &&
+			       events[ 1 ].m_y == 200 && pointer.down( ) ) )
+				return false;
+
 			// the release 0.1 s after the press, then the first character at once.
 			events.clear( );
 			pointer.advance( 10.61, events );
-			ok = ok && events.size( ) == 2 && events[ 0 ].m_kind == os::input_kind_t::mouse_up && events[ 1 ].m_kind == os::input_kind_t::text && events[ 1 ].m_character == 'L' && !pointer.down( );
+			if( !( events.size( ) == 2 && events[ 0 ].m_kind == os::input_kind_t::mouse_up &&
+			       events[ 1 ].m_kind == os::input_kind_t::text && events[ 1 ].m_character == 'L' && !pointer.down( ) ) )
+				return false;
+
 			events.clear( );
 			pointer.advance( 20.0, events );
-			ok = ok && events.size( ) == 11 && events.back( ).m_character == 'e' && pointer.idle( );
+			if( !( events.size( ) == 11 && events.back( ).m_character == 'e' && pointer.idle( ) ) )
+				return false;
 
 			// an element target the resolver finds, and one it doesn't.
 			pointer.add( steps[ 6 ] );
 			events.clear( );
-			pointer.advance( 30.0, events, []( void*, const std::string& screen, const std::string&, std::size_t nth, float& x, float& y ) {
-				x = 7.0f;
-				y = static_cast< float >( nth );
-				return screen == "trigger_editor";
-			} );
-			ok = ok && events.size( ) == 1 && events[ 0 ].m_x == 7 && events[ 0 ].m_y == 1 && pointer.misses( ) == 0;
+			pointer.advance( 30.0, events, find_pointer_target );
+			if( !( events.size( ) == 1 && events[ 0 ].m_x == 7 && events[ 0 ].m_y == 1 && pointer.misses( ) == 0 ) )
+				return false;
+
+			// without a resolver the target is a miss, and the pointer stays.
 			pointer.add( steps[ 6 ] );
 			pointer.advance( 31.0, events );
-			return ok && pointer.misses( ) == 1 && pointer.x( ) == 7.0f;
+
+			return pointer.misses( ) == 1 && pointer.x( ) == 7.0f;
 		}
 
-		// p2sr_test_record (#574): the 1/fps steps of wall time, and the QOI encoding.
+		// a glide as a 1000 Hz mouse sends it: every move since the last frame, and the end where it belongs.
+		bool test_pointer_rate( ) {
+			std::vector< test_pointer_step_t > steps;
+			if( !parse_pointer( { "rate", "1000" }, steps ) || !parse_pointer( { "glide", "100", "0", "100" }, steps ) )
+				return false;
+
+			TestPointer pointer;
+
+			for( const test_pointer_step_t& step : steps )
+				pointer.add( step );
+
+			std::vector< os::input_event_t > events;
+			pointer.advance( 10.0, events );
+			events.clear( );
+			pointer.advance( 10.05, events );
+			const bool many = events.size( ) >= 49 && events.size( ) <= 51 && events.back( ).m_x == 50;
+
+			events.clear( );
+			pointer.advance( 10.2, events );
+
+			return many && events.size( ) >= 49 && events.back( ).m_x == 100 && pointer.idle( );
+		}
+
+		// p2sr_test_record: the 1/fps steps of wall time, and the QOI encoding.
 		bool test_frame_recorder( ) {
 			// a 3x2 BGRX image, 4 bytes of row padding: (10,20,30) twice, then
 			// (11,20,29) (a small step from the last), then a row of it repeated.
-			const std::uint8_t          pixels[]{ 30, 20, 10, 0, 30, 20, 10, 0, 29, 20, 11, 0, 9, 9, 9, 9, 29, 20, 11, 0, 29, 20, 11, 0, 29, 20, 11, 0, 9, 9, 9, 9 };
+			const std::uint8_t          pixels[]{ 30, 20, 10, 0, 30, 20, 10, 0, 29, 20, 11, 0, 9, 9, 9, 9,
+			                                      29, 20, 11, 0, 29, 20, 11, 0, 29, 20, 11, 0, 9, 9, 9, 9 };
 			std::vector< std::uint8_t > image;
 			encode_qoi( pixels, 3, 2, 16, image );
-			const std::vector< std::uint8_t > expected{ 'q', 'o', 'i', 'f', 0, 0, 0, 3, 0, 0, 0, 2, 3, 0,
-			                                            0xfe, 10, 20, 30,  // a whole pixel: too far from black
-			                                            0xc0,              // the same again: a run of 1
-			                                            0x79,              // a small step: +1, 0, -1
-			                                            0xc2,              // three more the same, to the end: a run of 3
-			                                            0, 0, 0, 0, 0, 0, 0, 1 };
+			const std::vector< std::uint8_t > expected{
+			    'q', 'o', 'i', 'f', 0, 0, 0, 3, 0,
+			    0, 0, 2, 3, 0, 0xfe, 10, 20, 30,  // a whole pixel: too far from black
+			    0xc0,                             // the same again: a run of 1
+			    0x79,                             // a small step: +1, 0, -1
+			    0xc2,                             // three more the same, to the end: a run of 3
+			    0, 0, 0, 0, 0, 0, 0, 1 };
 
+			// a recording starts once, and needs a frame rate.
 			FrameRecorder recorder;
-			const bool    idle = !recorder.busy( ) && recorder.start( "x", 60.0, 0.0 ) && recorder.busy( ) && !recorder.start( "y", 60.0, 0.0 ) && !FrameRecorder( ).start( "z", 0.0, 0.0 );
-			return idle && image == expected && record_step( -1.0, 60.0 ) == 0 && record_step( 0.0, 60.0 ) == 0 && record_step( 1.0 / 60.0 - 1e-6, 60.0 ) == 0 &&
-			       record_step( 1.0 / 60.0 + 1e-6, 60.0 ) == 1 && record_step( 2.5, 60.0 ) == 150;
+			const bool    idle = !recorder.busy( ) && recorder.start( "x", 60.0, 0.0 ) && recorder.busy( ) &&
+			                  !recorder.start( "y", 60.0, 0.0 ) && !FrameRecorder( ).start( "z", 0.0, 0.0 );
+
+			// one step for each 1/fps of wall time that passed.
+			return idle && image == expected && record_step( -1.0, 60.0 ) == 0 && record_step( 0.0, 60.0 ) == 0 &&
+			       record_step( 1.0 / 60.0 - 1e-6, 60.0 ) == 0 && record_step( 1.0 / 60.0 + 1e-6, 60.0 ) == 1 &&
+			       record_step( 2.5, 60.0 ) == 150;
 		}
 
-		bool test_display_formats( ) {
-			char       text[ 32 ]{ };
-			const auto is = [ & ]( const char* expected ) {
-				return std::strcmp( text, expected ) == 0;
-			};
-
+		// chamber numbers, times and gaps.
+		bool display_times( ) {
+			char text[ 32 ]{ };
 			display::format_chamber_number( 1, text, sizeof( text ) );
-			bool ok = is( "01" );
+			if( !text_is( text, "01" ) )
+				return false;
+
 			display::format_chamber_number( 12, text, sizeof( text ) );
-			ok = ok && is( "12" );
+			if( !text_is( text, "12" ) )
+				return false;
+
 			display::format_time( 565, text, sizeof( text ) );
-			ok = ok && is( "9.41" );
+			if( !text_is( text, "9.41" ) )
+				return false;
+
 			display::format_time( 5708, text, sizeof( text ) );
-			ok = ok && is( "1:35.13" );
+			if( !text_is( text, "1:35.13" ) )
+				return false;
+
 			display::format_time( no_time, text, sizeof( text ) );
-			ok = ok && is( display::missing_text ) && is( "\xE2\x80\x94" );
+			if( !( text_is( text, display::missing_text ) && text_is( text, "\xE2\x80\x94" ) ) )
+				return false;
+
 			bool behind{ };
-			ok = ok && display::format_gap( 565, 530, text, sizeof( text ), behind ) && is( "+0.58" ) && behind;
-			ok = ok && display::format_gap( 530, 565, text, sizeof( text ), behind ) && is( "-0.58" ) && !behind;
-			ok = ok && display::format_gap( 565, 565, text, sizeof( text ), behind ) && is( "0.00" ) && !behind;
-			ok = ok && !display::format_gap( 565, no_time, text, sizeof( text ), behind ) && is( "\xE2\x80\x94" ) && !behind;
+			if( !( display::format_gap( 565, 530, text, sizeof( text ), behind ) && text_is( text, "+0.58" ) &&
+			       behind ) )
+				return false;
+
+			if( !( display::format_gap( 530, 565, text, sizeof( text ), behind ) && text_is( text, "-0.58" ) &&
+			       !behind ) )
+				return false;
+
+			if( !( display::format_gap( 565, 565, text, sizeof( text ), behind ) && text_is( text, "0.00" ) &&
+			       !behind ) )
+				return false;
+
+			if( !( !display::format_gap( 565, no_time, text, sizeof( text ), behind ) &&
+			       text_is( text, "\xE2\x80\x94" ) && !behind ) )
+				return false;
+
+			return true;
+		}
+
+		// ranks, counts and dates.
+		bool display_ranks_and_dates( ) {
+			char text[ 32 ]{ };
 			display::format_rank( 12, text, sizeof( text ) );
-			ok = ok && is( "#12" );
+			if( !text_is( text, "#12" ) )
+				return false;
+
 			display::format_rank( 0, text, sizeof( text ) );
-			ok = ok && is( "\xE2\x80\x94" );
+			if( !text_is( text, "\xE2\x80\x94" ) )
+				return false;
+
 			display::format_count( 7, 12, text, sizeof( text ) );
-			ok = ok && is( "7 / 12" );
+			if( !text_is( text, "7 / 12" ) )
+				return false;
+
+			display::format_count( 7, 1200, text, sizeof( text ) );
+			if( !text_is( text, "7 / 1,200" ) )
+				return false;
+
 			display::format_date( 1795960800 + 59 * 60 + 59, text, sizeof( text ) );
-			ok = ok && is( "2026-11-29 14:59" );
+			if( !text_is( text, "2026-11-29 14:59" ) )
+				return false;
+
 			display::format_date( 0, text, sizeof( text ) );
-			ok = ok && is( "1970-01-01 00:00" );
+			if( !text_is( text, "1970-01-01 00:00" ) )
+				return false;
+
+			// local time: the same format, moved by the zone's offset (at most 14 h).
+			const std::int64_t offset = os::local_offset_seconds( 1795960800 );
+			char               utc[ 32 ]{ };
+			display::format_date( 1795960800 + offset, utc, sizeof( utc ) );
+			display::format_local_date( 1795960800, text, sizeof( text ) );
+			if( !( text_is( text, utc ) && offset >= -14 * 3600 && offset <= 14 * 3600 ) )
+				return false;
+
+			return true;
+		}
+
+		// file sizes and the session line.
+		bool display_sizes( ) {
+			char text[ 32 ]{ };
 			display::format_size( 1500, text, sizeof( text ) );
-			ok = ok && is( "2 KB" );
+			if( !text_is( text, "2 KB" ) )
+				return false;
+
 			display::format_size( 2516582, text, sizeof( text ) );
-			ok = ok && is( "2.4 MB" );
+			if( !text_is( text, "2.4 MB" ) )
+				return false;
+
 			display::format_size( 1181116006LL, text, sizeof( text ) );
-			ok = ok && is( "1.1 GB" );
+			if( !text_is( text, "1.1 GB" ) )
+				return false;
+
 			display::format_size( -1, text, sizeof( text ) );
-			ok = ok && is( "Missing" );
+			if( !text_is( text, "Missing" ) )
+				return false;
+
 			// the HUD's session line counts the same way.
 			attempts::attempt_counts_t counts{ };
 			counts.m_attempts = 12;
 			counts.m_finished = 7;
 			hud::format_finished( counts, text, sizeof( text ) );
-			ok = ok && is( "7 / 12 \xC2\xB7 58%" );
+			if( !text_is( text, "7 of 12" ) )
+				return false;
 
-			return ok && shown( display::format_ago, 30, "just now" ) && shown( display::format_ago, 150, "2 min ago" ) && shown( display::format_ago, 3 * 3600 + 5, "3 h ago" ) &&
-			       shown( display::format_ago, 90000, "yesterday" ) && shown( display::format_ago, 5 * 86400, "5 days ago" ) && shown( display::format_duration, 45, "45 s" ) &&
-			       shown( display::format_duration, 720, "12 min" ) && shown( display::format_duration, 4320, "1 h 12 min" ) && shown( display::format_duration, -5, "0 s" );
+			return true;
 		}
 
-		// a store in a temp folder with a few attempts, read back after the
-		// worker wrote them.
-		struct menu_store_t {
-			TempFolder m_folder{ "menu" };
-			Store      m_store;
+		// whether something at a time shows like that at this moment.
+		bool shown_when( std::int64_t unix_time, const char* expected ) {
+			constexpr std::int64_t now{ 1795960800 };
 
-			~menu_store_t( ) {
-				m_store.close( );
-			}
+			char text[ 32 ]{ };
+			display::format_when( unix_time, now, text, sizeof( text ) );
 
-			void record( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t at ) {
-				attempt_t attempt{ };
-				copy_text( attempt.m_map, map );
-				std::snprintf( attempt.m_category, sizeof( attempt.m_category ), "cm" );
-				attempt.m_result     = result;
-				attempt.m_ticks      = ticks;
-				attempt.m_started_at = at;
-				m_store.record_attempt( attempt, nullptr, 0 );
-			}
-
-			bool fill( ) {
-				if( !m_store.open( m_folder.path( ) ) )
-					return false;
-				record( "sp_a1_intro4", attempt_result_t::finished, 640, 1000 );
-				record( "sp_a1_intro4", attempt_result_t::finished, 637, 1100 );
-				record( "sp_a1_intro2", attempt_result_t::reset, 300, 1200 );
-				record( "sp_a1_intro2", attempt_result_t::finished, 572, 1300 );
-				record( "sp_a1_intro2", attempt_result_t::finished, 565, 1400 );
-				m_store.close( );
-				return m_store.open( m_folder.path( ) );
-			}
-		};
-
-		bool test_menu_view( ) {
-			menu_store_t store;
-			if( !store.fill( ) )
-				return false;
-
-			// Portal Carousel: PB 9.41 over 3 attempts, against a WR of 8.83 (530 ticks).
-			menu::menu_view_t view{ };
-			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
-			const bool card = view.m_has_continue && std::strcmp( view.m_continue_name, "Portal Carousel" ) == 0 &&
-			                  std::strcmp( view.m_continue_detail, "Challenge mode \xC2\xB7 Chapter 1 \xC2\xB7 last attempt 2 min ago" ) == 0 && std::strcmp( view.m_pb, "9.41" ) == 0 &&
-			                  std::strcmp( view.m_world_record, "8.83" ) == 0 && std::strcmp( view.m_gap, "+0.58" ) == 0 && view.m_gap_behind && view.m_attempts == 3;
-
-			// recent PBs, newest first, with what each one improved and when:
-			// one row per chamber, its newest PB (#877).
-			const bool recent = view.m_recent_count == 2 && std::strcmp( view.m_recent[ 0 ].m_name, "Portal Carousel" ) == 0 && std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
-			                    std::strcmp( view.m_recent[ 0 ].m_delta, "-0.12" ) == 0 && std::strcmp( view.m_recent[ 0 ].m_map, "sp_a1_intro2" ) == 0 &&
-			                    std::strcmp( view.m_recent[ 0 ].m_number, "02" ) == 0 && std::strcmp( view.m_recent[ 0 ].m_ago, "1 min ago" ) == 0 && view.m_recent[ 1 ].m_index == 1 &&
-			                    std::strcmp( view.m_recent[ 1 ].m_name, "Smooth Jazz" ) == 0 && std::strcmp( view.m_recent[ 1 ].m_delta, "-0.05" ) == 0;
-			if( !recent )
-				std::printf( "  recent: %zu, %s / %s\n", view.m_recent_count, view.m_recent[ 0 ].m_ago, view.m_recent[ 1 ].m_name );
-
-			// nothing to continue, and no WR yet.
-			menu::build_view( store.m_store, "", 0, no_time, view );
-			const bool empty = !view.m_has_continue && std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0 && view.m_recent_count == 2;
-			menu::build_view( store.m_store, "sp_a1_intro2", 0, no_time, view );
-
-			const bool unknown = std::strcmp( view.m_world_record, "\xE2\x80\x94" ) == 0 && std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0;
-
-			// the player's board PBs (#182): Portal Carousel's 9.00 (540
-			// ticks) beats the local 9.41 and is the card's PB and gap;
-			// Portal Gun has only a board time.
-			const board_pb_t pbs[]{ { "sp_a1_intro2", 540, 1700000000 }, { "sp_a1_intro3", 400, 1700000000 } };
-			store.m_store.set_board_pbs( "cm", pbs, 2 );
-			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
-			const bool board = std::strcmp( view.m_pb, "9.00" ) == 0 && std::strcmp( view.m_gap, "+0.17" ) == 0 && view.m_gap_behind && view.m_attempts == 3;
-			menu::build_view( store.m_store, "sp_a1_intro3", 0, no_time, view );
-			const bool board_only = view.m_has_continue && std::strcmp( view.m_pb, "6.66" ) == 0 && view.m_attempts == 0;
-
-			// #360: Portal Carousel's local PBs are slower than its board time,
-			// so Recent PBs leaves them out; Smooth Jazz's newest stays.
-			const bool beaten = view.m_recent_count == 1 && std::strcmp( view.m_recent[ 0 ].m_name, "Smooth Jazz" ) == 0;
-
-			// a board time slower than the local PB: the local PB shows, its
-			// gain measured against the better of the board time and the PB before.
-			const board_pb_t slower[]{ { "sp_a1_intro2", 566, 1700000000 } };
-			store.m_store.set_board_pbs( "cm", slower, 1 );
-			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
-			const bool local = std::strcmp( view.m_pb, "9.41" ) == 0 && view.m_recent_count == 2 && std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
-			                   std::strcmp( view.m_recent[ 0 ].m_delta, "-0.02" ) == 0;
-
-			return card && recent && empty && unknown && board && board_only && beaten && local;
+			return text_is( text, expected );
 		}
 
-		// what the menu asked the client to do.
-		struct menu_actions_log_t {
-			std::string m_log;
-			run_mode_t  m_mode{ run_mode_t::run };
-			Events*     m_events{ };
-
-			menu::menu_actions_t actions( ) {
-				menu::menu_actions_t out{ };
-				out.m_context = this;
-				out.m_resume  = []( void* context, const char* map ) {
-                    static_cast< menu_actions_log_t* >( context )->m_log += std::string( "resume:" ) + map + " ";
-                    return true;
-				};
-				out.m_open = []( void* context, const char* screen ) {
-					static_cast< menu_actions_log_t* >( context )->m_log += std::string( "open:" ) + screen + " ";
-					return std::strcmp( screen, "settings" ) == 0;
-				};
-				out.m_set_mode = []( void* context, run_mode_t mode ) {
-					auto* log = static_cast< menu_actions_log_t* >( context );
-					log->m_log += mode == run_mode_t::practice ? "mode:practice " : "mode:run ";
-					const run_mode_t before = log->m_mode;
-					log->m_mode             = mode;
-					log->m_events->dispatch( mode_changed_event_t{ mode, before } );
-				};
-				out.m_quit = []( void* context ) {
-					static_cast< menu_actions_log_t* >( context )->m_log += "quit ";
-				};
-				return out;
-			}
-		};
-
-		// keyboard navigation, actions, the mode switch, remembering the last
-		// chamber and showing at the game's menu, without a device.
-		bool test_menu_screen( ) {
-			menu_store_t store;
-			if( !store.fill( ) )
-				return false;
-
-			Ui                 ui;
-			Config             config;
-			Events             events;
-			menu_actions_log_t log;
-			log.m_events = &events;
-			menu::MenuScreen            screen;
-			menu::MenuScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
-			sources.m_store   = &store.m_store;
-			sources.m_config  = &config;
-			sources.m_events  = &events;
-			sources.m_actions = log.actions( );
-			if( !screen.install( sources ) || config.find( menu::MenuScreen::last_chamber_setting ) == invalid_setting || screen.view( ).m_has_continue )
-				return false;
-
-			// a CM map loads, then the game returns to its menu: the menu shows
-			// and offers that chamber; a map that isn't CM isn't remembered.
-			events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
-			events.dispatch( map_loaded_event_t{ "sp_a2_bts6" } );
-			game_state_t state{ };
-			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			const bool shown = screen.showing( ) && ui.showing( menu::MenuScreen::screen_id ) && screen.view( ).m_has_continue &&
-			                   std::strcmp( screen.view( ).m_continue_name, "Portal Carousel" ) == 0;
-			// the pictures behind it start at the Continue chamber and drift.
-			const ChamberBackdrop& backdrop = screen.backdrop( );
-			const bool             pictures = std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0 && backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) != 0;
-			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro2" );
-			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-			const bool hidden = !screen.showing( ) && !ui.showing( menu::MenuScreen::screen_id ) && !backdrop.cycling( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0;
-			// with the cycling setting off the menu comes back to one still picture.
-			const setting_id_t cycle = config.find( menu::MenuScreen::cycle_pictures_setting );
-			config.set_toggle( cycle, false );
-			state.m_map[ 0 ] = '\0';
-			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
-			const bool still = cycle != invalid_setting && screen.showing( ) && !backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) == 0 &&
-			                   std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0;
-
-			// Up stops at the top, Down walks to Quit and stops, Right and Left
-			// reach the Continue card and come back.
-			screen.key( 91 );
-			const bool top = screen.focus( ) == menu::entry_t::challenge_mode;
-			for( int press = 0; press < 8; ++press )
-				screen.key( 93 );
-			const bool bottom = screen.focus( ) == menu::entry_t::quit;
-			screen.key( 92 );
-			const bool card = screen.focus( ) == menu::entry_t::resume;
-			screen.key( 93 );
-			const bool stays = screen.focus( ) == menu::entry_t::resume;
-			screen.key( 72 );  // Enter on the card resumes
-			screen.key( 90 );
-			const bool back = screen.focus( ) == menu::entry_t::challenge_mode;
-			screen.key( 72 );   // Challenge Mode: not there yet
-			screen.key( 107 );  // F1: settings
-			screen.key( 70 );   // Tab: practice
-			const bool practice = screen.mode( ) == run_mode_t::practice;
-			screen.key( 70 );
-			// Quit asks first (#877): Escape or another entry drops the
-			// question, a second press quits.
-			screen.activate( menu::entry_t::quit );
-			const bool asked = screen.confirming_quit( ) && log.m_log.find( "quit" ) == std::string::npos;
-			screen.key( 81 );
-			const bool dropped = !screen.confirming_quit( );
-			screen.activate( menu::entry_t::quit );
-			screen.key( 91 );
-			const bool moved = !screen.confirming_quit( ) && log.m_log.find( "quit" ) == std::string::npos;
-			screen.activate( menu::entry_t::quit );
-			screen.activate( menu::entry_t::quit );
-
-			const std::string expected = "resume:sp_a1_intro2 open:challenge_mode open:settings mode:practice mode:run quit ";
-			if( log.m_log != expected )
-				std::printf( "  got: %s\n", log.m_log.c_str( ) );
-
-			screen.remove( );
-			return shown && pictures && hidden && still && top && bottom && card && stays && back && practice && asked && dropped && moved && log.m_log == expected &&
-			       screen.mode( ) == run_mode_t::run &&
-			       events.listener_count( event_t::frame ) == 0;
+		// whole numbers, and when others did something.
+		bool display_numbers_and_days( ) {
+			return shown( display::format_number, 0, "0" ) && shown( display::format_number, 999, "999" ) &&
+			       shown( display::format_number, 1000, "1,000" ) && shown( display::format_number, 1234567, "1,234,567" ) &&
+			       shown( display::format_number, -123, "-123" ) && shown( display::format_number, -1234, "-1,234" ) &&
+			       shown_when( 1795960800 - 5 * 86400, "5 days ago" ) &&
+			       shown_when( 1795960800 - 30 * 86400, "2026-10-30" ) && shown_when( 0, "1970-01-01" );
 		}
 
-		bool test_render_states( ) {
-			for( int state = 0; state <= static_cast< int >( render_state_t::hook_failed ); ++state ) {
-				const char* text = render_state_text( static_cast< render_state_t >( state ) );
-				if( !text || !text[ 0 ] )
-					return false;
-			}
-
-			RenderHook hook;
-
-			return hook.state( ) == render_state_t::off && hook.problem( ) == nullptr && !hook.install( nullptr, nullptr ) && !hook.installed( );
+		// how long ago, and how long.
+		bool display_spans( ) {
+			return shown( display::format_ago, 30, "just now" ) && shown( display::format_ago, 150, "2 min ago" ) &&
+			       shown( display::format_ago, 3 * 3600 + 5, "3 h ago" ) &&
+			       shown( display::format_ago, 90000, "yesterday" ) &&
+			       shown( display::format_ago, 5 * 86400, "5 days ago" ) &&
+			       shown( display::format_duration, 45, "45 s" ) && shown( display::format_duration, 720, "12 min" ) &&
+			       shown( display::format_duration, 4320, "1 h 12 min" ) &&
+			       shown( display::format_duration, -5, "0 s" );
 		}
 
-		// p2boost's display adjustment tests (#497).
-		bool test_monitor_gamma_curve( ) {
-			// 2.2 is a zero-cost identity; lower values brighten and upper values darken.
-			const float neutral = monitor_gamma_curve( 2.2f );
-			const float bright  = monitor_gamma_curve( 1.6f );
-			const float dark    = monitor_gamma_curve( 2.6f );
-			return std::fabs( neutral - 1.0f ) < 0.0001f && bright < neutral && dark > neutral;
-		}
-
-		bool test_r_intensity_clamp( ) {
-			// r_intensity is clamped to Quake Live's 0.0..2.0 range and 1.0 is neutral.
-			DisplayAdjustments adjustments;
-			adjustments.set_intensity( 1.25f );
-			if( std::fabs( adjustments.intensity( ) - 1.25f ) > 0.0001f )
-				return false;
-			adjustments.set_intensity( 3.0f );
-			if( std::fabs( adjustments.intensity( ) - max_intensity ) > 0.0001f )
-				return false;
-			adjustments.set_intensity( -1.0f );
-			if( std::fabs( adjustments.intensity( ) - min_intensity ) > 0.0001f )
-				return false;
-
-			// without the console or a device nothing installs, and nothing crashes.
-			portal2_modules_t modules{ };
-			return !adjustments.install( nullptr ) && !adjustments.installed( ) && !adjustments.attach( nullptr, modules ) && !adjustments.available( ) &&
-			       adjustments.gamma_passes( ) == 0;
-		}
-
-		bool test_final_pass_display_mode( ) {
-			final_pass_t pass{ };
-			// every value neutral: no pass in any mode, so nothing runs.
-			if( final_pass( true, 2.2f, 1.0f, pass ) || final_pass( false, 2.2f, 1.0f, pass ) )
-				return false;
-
-			// Brightness in a window (borderless too: both are a windowed swap
-			// chain) is our curve.
-			if( !final_pass( true, 1.8f, 1.0f, pass ) || std::fabs( pass.m_curve - monitor_gamma_curve( 1.8f ) ) > 0.0001f || pass.m_intensity != 1.0f )
-				return false;
-
-			// in exclusive fullscreen DXVK applies the game's own ramp: no pass,
-			// or the picture would get it twice.
-			if( final_pass( false, 1.8f, 1.0f, pass ) )
-				return false;
-
-			// r_intensity is the client's alone, so it still runs there, on a
-			// neutral curve.
-			if( !final_pass( false, 1.8f, 1.5f, pass ) || pass.m_curve != 1.0f || std::fabs( pass.m_intensity - 1.5f ) > 0.0001f )
-				return false;
-
-			// switching back to a window picks the curve up again.
-			return final_pass( true, 1.8f, 1.5f, pass ) && std::fabs( pass.m_curve - monitor_gamma_curve( 1.8f ) ) < 0.0001f;
-		}
-
-		bool test_viewport_scale_rects( ) {
-			D3DSURFACE_DESC target{ };
-			target.Format = D3DFMT_A8R8G8B8;
-			target.Width  = 2560;
-			target.Height = 1440;
-			viewport_scale_t result{ };
-
-			// Portal 2 keeps player one's origin at zero and scales its slot size.
-			const D3DVIEWPORT9 player_one{ 0, 0, 640, 720, 0.0f, 1.0f };
-			if( !scaled_viewport_rect( player_one, target, 0.5f, result ) || result.m_source.left != 0 || result.m_source.right != 640 || result.m_destination.left != 0 ||
-			    result.m_destination.right != 1280 || result.m_destination.bottom != 1440 )
-				return false;
-
-			// Player two retains the native half-screen origin instead of moving into
-			// a globally scaled coordinate space.
-			const D3DVIEWPORT9 player_two{ 1280, 0, 640, 720, 0.0f, 1.0f };
-			if( !scaled_viewport_rect( player_two, target, 0.5f, result ) || result.m_source.left != 1280 || result.m_source.right != 1920 ||
-			    result.m_destination.left != 1280 || result.m_destination.right != 2560 )
-				return false;
-
-			// Full-screen views use the same calculation and still fill the target.
-			const D3DVIEWPORT9 full_view{ 0, 0, 1280, 720, 0.0f, 1.0f };
-			if( !scaled_viewport_rect( full_view, target, 0.5f, result ) || result.m_destination.right != 2560 || result.m_destination.bottom != 1440 )
-				return false;
-
-			// a non-even scale leaves the lround destination a pixel short of the
-			// target edge; it must snap to the exact edge so no stale strip shows.
-			const D3DVIEWPORT9 odd_view{ 0, 0, 844, 475, 0.0f, 1.0f };
-			if( !scaled_viewport_rect( odd_view, target, 0.33f, result ) || result.m_destination.right != 2560 || result.m_destination.bottom != 1440 )
-				return false;
-
-			// Tiny engine borders and rectangles that would leave the render target
-			// must never be mistaken for scaled gameplay views, and 100% scales nothing.
-			const D3DVIEWPORT9 border{ 0, 0, 1, 1440, 0.0f, 1.0f };
-			const D3DVIEWPORT9 outside{ 1920, 0, 640, 720, 0.0f, 1.0f };
-			return !scaled_viewport_rect( border, target, 0.5f, result ) && !scaled_viewport_rect( outside, target, 0.5f, result ) &&
-			       !scaled_viewport_rect( full_view, target, 1.0f, result );
-		}
-
-		bool test_degenerate_viewport_clamp( ) {
-			// ss_force_primary_fullscreen gives the hidden slot a 1x1 corner that
-			// scales to 0x0; D3D9 would keep the previous fullscreen viewport and
-			// paint the hidden 3D scene stretched across the screen. The clamp must
-			// restore a minimal one-pixel rect while leaving real viewports alone.
-			const D3DVIEWPORT9 hidden_corner{ 2560, 1440, 0, 0, 0.0f, 1.0f };
-			const auto         clamped = clamp_degenerate_viewport( hidden_corner );
-			if( clamped.Width != 1 || clamped.Height != 1 || clamped.X != 2560 || clamped.Y != 1440 )
-				return false;
-
-			const D3DVIEWPORT9 missing_width{ 2560, 1440, 0, 720, 0.0f, 1.0f };
-			if( clamp_degenerate_viewport( missing_width ).Width != 1 )
-				return false;
-
-			const D3DVIEWPORT9 missing_height{ 2560, 1440, 640, 0, 0.0f, 1.0f };
-			if( clamp_degenerate_viewport( missing_height ).Height != 1 )
-				return false;
-
-			const D3DVIEWPORT9 real_split{ 0, 0, 640, 720, 0.0f, 1.0f };
-			const auto         unchanged = clamp_degenerate_viewport( real_split );
-			return unchanged.Width == 640 && unchanged.Height == 720 && unchanged.X == 0 && unchanged.Y == 0;
-		}
-
-		// one OS's recorded CommitSetViewports bytes against the running
-		// OS's signature: true when it matches at the start and the patch
-		// NOPs exactly the two je at width and height.
-		bool viewport_commit_matches( const std::uint8_t* code, std::size_t size, std::size_t width, std::size_t height ) {
-			const char*   text  = game::portal2_platform_signatures( ).viewport_commit_skip;
-			const Address match = pattern::find( Address( code ), size, pattern::parse( text ) );
-			if( !match || match.as< const std::uint8_t* >( ) != code )
-				return false;
-
-			std::vector< std::uint8_t > expected;
-			std::vector< std::uint8_t > patched;
-			if( !viewport_commit_patch( code, text, expected, patched ) || expected.size( ) != height + 2 || std::memcmp( expected.data( ), code, expected.size( ) ) != 0 )
-				return false;
-			for( std::size_t i = 0; i < patched.size( ); ++i ) {
-				const bool branch = i == width || i == width + 1 || i == height || i == height + 1;
-				if( patched[ i ] != ( branch ? 0x90 : code[ i ] ) )
-					return false;
-			}
-			return code[ width ] == 0x74 && code[ height ] == 0x74;
-		}
-
-		bool test_viewport_commit_signature( ) {
-			// shaderapivk.dll at 0x100127b7: cmp [esi+8],0; je; cmp [esi+0xc],0; je;
-			// then the device's SetViewport (slot 47).
-			constexpr std::uint8_t windows_commit[]{ 0x83, 0x7e, 0x08, 0x00, 0x74, 0x33, 0x83, 0x7e, 0x0c, 0x00, 0x74, 0x2d, 0xa1,
-			                                         0xd8, 0xa5, 0x0d, 0x10, 0x8b, 0x08, 0x8b, 0x91, 0xbc, 0x00, 0x00, 0x00 };
-			// shaderapivk.so at 0x37ba7 (#510): mov edx,[ebx+8]; test edx,edx; je;
-			// mov eax,[ebx+0xc]; test eax,eax; je; then the same call.
-			constexpr std::uint8_t linux_commit[]{ 0x8b, 0x53, 0x08, 0x85, 0xd2, 0x74, 0x3e, 0x8b, 0x43, 0x0c, 0x85, 0xc0, 0x74, 0x37, 0xa1, 0xf8, 0xaf, 0x11, 0x00, 0x83, 0xec, 0x08, 0x8b, 0x10, 0x53, 0x50, 0xff, 0x92, 0xbc, 0x00, 0x00, 0x00 };
-			const bool             on_windows = viewport_commit_matches( windows_commit, sizeof( windows_commit ), 4, 10 );
-			const bool             on_linux   = viewport_commit_matches( linux_commit, sizeof( linux_commit ), 5, 12 );
-
-			// a signature with one branch, or three, gives no patch.
-			std::vector< std::uint8_t > expected;
-			std::vector< std::uint8_t > patched;
-			const bool                  refused = !viewport_commit_patch( windows_commit, "83 7E 08 00 74 ?? 83 7E 0C 00", expected, patched ) &&
-			                     !viewport_commit_patch( windows_commit, "74 ?? 74 ?? 74 ??", expected, patched ) && !viewport_commit_patch( windows_commit, nullptr, expected, patched );
-			return on_windows != on_linux && refused;
+		// the shared formatters every screen writes its values with (docs/style.md, UI).
+		bool test_display_formats( ) {
+			return display_times( ) && display_ranks_and_dates( ) && display_sizes( ) && display_spans( ) &&
+			       display_numbers_and_days( );
 		}
 
 		constexpr test_t tests[]{
-		    { "ui tga uncompressed", test_tga_uncompressed },
-		    { "ui tga rle", test_tga_rle },
-		    { "ui tga rejects", test_tga_rejects },
-		    { "ui png encode", test_png_encode },
 		    { "ui toast stack", test_toast_stack },
-		    { "ui jpeg quadrants", test_jpeg_quadrants },
-		    { "ui jpeg restart and grey", test_jpeg_restart_and_grey },
-		    { "ui jpeg rejects", test_jpeg_rejects },
-		    { "ui premultiply", test_premultiply },
-		    { "ui run time images", test_run_time_images },
-		    { "ui fallback font scripts", test_font_scripts },
-		    { "ui projection", test_projection },
-		    { "ui transform projection", test_transform_projection },
-		    { "ui colour", test_colour },
-		    { "ui world label order", test_label_order },
-		    { "ui keys", test_keys },
-		    { "ui sdl keys", test_sdl_keys },
-		    { "ui sdl events", test_sdl_events },
 		    { "ui dp ratio", test_dp_ratio },
+		    { "hud dp ratio", test_hud_dp_ratio },
 		    { "ui screen fade", test_screen_fade },
-		    { "ui find field keys", test_find_field },
-		    { "ui number steps", test_number_steps },
 		    { "ui without device", test_ui_without_device },
 		    { "ui screen entries", test_ui_screen_entries },
 		    { "ui preload queued", test_ui_preload_queued },
@@ -3148,63 +1354,22 @@ namespace p2sr::tests {
 		    { "ui events capacity", test_ui_events_capacity },
 		    { "ui event arguments", test_ui_event_arguments },
 		    { "ui lists", test_ui_lists },
+		    { "ui model binder", test_ui_model_binder },
+		    { "ui model binder method", test_ui_model_binder_method },
 		    { "ui list shrinks", test_ui_list_shrinks },
+		    { "ui slider wheel", test_ui_slider_wheel },
+		    { "ui long list closes", test_ui_long_list_closes },
 		    { "ui hidden document idle", test_ui_hidden_document_idle },
 		    { "ui text keeps layout", test_ui_text_keeps_layout },
 		    { "ui file paths", test_ui_file_paths },
 		    { "ui clock", test_ui_clock },
 		    { "test pointer", test_test_pointer },
+		    { "test pointer rate", test_pointer_rate },
 		    { "frame recorder", test_frame_recorder },
-		    { "hud speed", test_hud_speed },
-		    { "hud registry", test_hud_registry },
-		    { "hud updates", test_hud_updates },
-		    { "hud comparison", test_hud_comparison },
-		    { "hud gold", test_hud_gold },
-		    { "hud reset rows", test_hud_reset_rows },
-		    { "hud session", test_hud_session },
-		    { "hud cost", test_hud_cost },
-		    { "settings keys", test_settings_keys },
-		    { "settings capture keys", test_capture_keys },
-		    { "parked pointer", test_parked_pointer },
-		    { "settings sections", test_settings_sections },
-		    { "settings layout", test_settings_layout },
-		    { "scroll spy", test_scroll_spy },
-		    { "popup kept on screen", test_popup_top },
-		    { "settings rows", test_settings_rows },
-		    { "settings search", test_settings_search },
-		    { "settings search keeps its rows", test_settings_search_rows },
-		    { "settings closed changes", test_settings_closed_changes },
-		    { "settings search screen", test_settings_search_screen },
-		    { "settings feature reason", test_feature_reason },
-		    { "settings feature rows", test_feature_settings },
-		    { "settings edits", test_settings_edits },
-		    { "settings typed numbers", test_settings_typed_numbers },
-		    { "settings placement rows", test_settings_placement_rows },
-		    { "settings mod names", test_settings_mod_names },
-		    { "settings choice", test_settings_choice },
-		    { "dropdown", test_dropdown },
-		    { "settings dropdown", test_settings_dropdown },
-		    { "settings no profiles", test_settings_no_profiles },
-		    { "settings subsections", test_settings_subsections },
-		    { "settings about", test_settings_about },
-		    { "ui sound picks", test_ui_sound_picks },
-		    { "ui sound requests", test_ui_sound_requests },
-		    { "settings menu sounds", test_menu_sound_settings },
-		    { "settings steps", test_settings_steps },
 		    { "display formats", test_display_formats },
-		    { "menu view", test_menu_view },
-		    { "menu screen", test_menu_screen },
-		    { "ui render states", test_render_states },
-		    { "display gamma curve", test_monitor_gamma_curve },
-		    { "display intensity", test_r_intensity_clamp },
-		    { "display final pass mode", test_final_pass_display_mode },
-		    { "display viewport scale", test_viewport_scale_rects },
-		    { "display degenerate viewport", test_degenerate_viewport_clamp },
-		    { "display commit patch", test_viewport_commit_signature },
 		};
 	}
 
-	// ui tests go here, in this file only.
 	test_table_t ui_tests( ) noexcept {
 		return make_table( tests );
 	}

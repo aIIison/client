@@ -1,0 +1,38 @@
+#include "model_reload.h"
+
+#include "console_commands.h"
+
+namespace p2sr {
+
+	bool ModelReload::install( sdk::ICvar* cvar ) {
+		if( installed( ) )
+			return true;
+
+		auto* command = cvar ? static_cast< sdk::ConCommand* >( cvar->FindCommandBase( "r_flushlod" ) ) : nullptr;
+		if( !command )
+			return false;
+
+		// r_flushlod takes no arguments, so its callback isn't one that gets a CCommand.
+		if( command->m_bUsingNewCommandCallback || !callback_is_code( *command ) )
+			return false;
+
+		m_reload = reinterpret_cast< reload_fn_t >( command->m_fnCommandCallback );
+		m_owner  = ModuleWatch{ reinterpret_cast< const void* >( m_reload ) };
+
+		return true;
+	}
+
+	void ModelReload::remove( ) noexcept {
+		m_reload = nullptr;
+		m_owner  = { };
+	}
+
+	bool ModelReload::reload( ) {
+		if( !m_reload || !m_owner.mapped( ) )
+			return false;
+
+		m_reload( );
+		return true;
+	}
+
+}

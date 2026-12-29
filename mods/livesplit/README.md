@@ -1,18 +1,19 @@
 # LiveSplit
 
 This mod connects the client to LiveSplit or LiveSplit One. It starts, splits and stops your
-timer with the client's own challenge mode and fullgame times. Game time follows the client's
+timer with the client's own challenge mode and full game times. Game time follows the client's
 ticks, so loads and pauses never count. It only sends times and never changes gameplay, so it
 is allowed in Run mode.
 
 ## LiveSplit (Windows)
 
-1. In LiveSplit, right-click and pick **Control > Start TCP Server**. LiveSplit has to be told
-   this again every time it starts. The port is 16834 unless you changed **Server Port** in
-   the layout settings.
+1. In LiveSplit 1.8.34 or newer, right-click, pick **Settings**, set **Startup Behavior** to
+   **Start TCP Server**, and start LiveSplit again. In an older one, pick
+   **Control > Start TCP Server** each time it starts. The port is 16834 unless you changed
+   **Server Port** in the same settings.
 2. Set LiveSplit to compare against **Game Time** (right-click > Compare Against > Game Time).
-3. Start the game through `p2sr`. The main menu shows "LiveSplit connected" once it is
-   connected. If LiveSplit isn't running yet, the mod keeps retrying quietly.
+3. Start the game through `p2sr`. **Settings > Mods & modpacks** says "connected to LiveSplit"
+   under the mod once it is. If LiveSplit isn't running yet, the mod keeps retrying quietly.
 
 ## LiveSplit One (Linux, or any browser)
 
@@ -24,8 +25,8 @@ is allowed in Run mode.
 
 - **Challenge mode:** you get one segment per split trigger in the chamber's trigger set, plus
   one for the end of the chamber.
-- **Fullgame:** you get one segment per map, or one per chapter with the client's
-  `fullgame_chapter_splits` setting.
+- **Full game:** you get one segment per map, or one per chapter with **Split per chapter** on
+  (Settings > Full game).
 
 A reset in the game resets LiveSplit. If LiveSplit connects in the middle of a run, the run
 starts there at the current time, and the splits already done are not sent again.
@@ -39,5 +40,5 @@ starts there at the current time, and the splits already done are not sent again
 | Host | The computer LiveSplit runs on. For LiveSplit One, the address it connects to |
 | Port | 16834 by default, for both programs |
 
-`p2sr_status` and the Mods page show the connection. HUD elements can bind
+The Mods & modpacks page and `p2sr_status` show the connection. HUD elements can bind
 `{{ livesplit.status }}` and `{{ livesplit.connected }}`.

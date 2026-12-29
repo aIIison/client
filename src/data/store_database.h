@@ -12,7 +12,7 @@
 namespace p2sr::store_database {
 	// another process holding the database (a second game instance) is
 	// waited for, on the worker, this long before a write gives up.
-	constexpr int busy_timeout_ms{ 5000 };
+	inline constexpr int busy_timeout_ms{ 5000 };
 
 	inline bool corrupt_code( int result ) noexcept {
 		const int primary = result & 0xFF;
@@ -23,9 +23,9 @@ namespace p2sr::store_database {
 		return sqlite3_exec( database, sql, nullptr, nullptr, nullptr );
 	}
 
-	// a fixed record field as a string; the field may fill its buffer
-	// without a terminator.
-	inline std::string field( const char* text, std::size_t size ) {
+	// a fixed record field as a string; the field may fill its buffer without a terminator.
+	template < std::size_t size >
+	std::string field( const char ( &text )[ size ] ) {
 		const void* end = std::memchr( text, '\0', size );
 		return { text, end ? static_cast< const char* >( end ) : text + size };
 	}
@@ -44,7 +44,7 @@ namespace p2sr::store_database {
 		Statement( const Statement& )            = delete;
 		Statement& operator=( const Statement& ) = delete;
 
-		// the prepare error, or SQLITE_OK.
+		// what went wrong while preparing it or reading its rows; SQLITE_OK when nothing did.
 		int error( ) const noexcept {
 			return m_error;
 		}
@@ -65,6 +65,20 @@ namespace p2sr::store_database {
 			sqlite3_bind_null( m_statement, index );
 		}
 
+		// move to the next result, for a while loop. false after the last one, or when something went
+		// wrong: error( ) tells which.
+		bool next( ) noexcept {
+			if( m_error != SQLITE_OK )
+				return false;
+
+			const int result = step( );
+			if( result == SQLITE_ROW )
+				return true;
+
+			m_error = result == SQLITE_DONE ? SQLITE_OK : result;
+			return false;
+		}
+
 		// SQLITE_ROW, SQLITE_DONE or an error.
 		int step( ) noexcept {
 			return m_statement ? sqlite3_step( m_statement ) : m_error;
@@ -73,6 +87,7 @@ namespace p2sr::store_database {
 		// run a statement without results and make it ready to bind again.
 		int run( ) noexcept {
 			const int result = step( );
+
 			if( m_statement ) {
 				sqlite3_reset( m_statement );
 				sqlite3_clear_bindings( m_statement );
@@ -91,35 +106,20 @@ namespace p2sr::store_database {
 
 		std::string text( int column ) const {
 			const auto* text = reinterpret_cast< const char* >( sqlite3_column_text( m_statement, column ) );
-			return text ? std::string{ text, static_cast< std::size_t >( sqlite3_column_bytes( m_statement, column ) ) } : std::string{ };
+			return text ? std::string{ text, static_cast< std::size_t >( sqlite3_column_bytes( m_statement, column ) ) }
+			            : std::string{ };
 		}
 
 		std::string blob( int column ) const {
 			const auto* data = static_cast< const char* >( sqlite3_column_blob( m_statement, column ) );
-			return data ? std::string{ data, static_cast< std::size_t >( sqlite3_column_bytes( m_statement, column ) ) } : std::string{ };
+			return data ? std::string{ data, static_cast< std::size_t >( sqlite3_column_bytes( m_statement, column ) ) }
+			            : std::string{ };
 		}
 
 	private:
 		sqlite3_stmt* m_statement{ };
 		int           m_error{ };
 	};
-
-	// call row( statement ) for every result; SQLITE_OK or the error.
-	template < typename row_t >
-	int each_row( Statement& statement, const row_t& row ) {
-		if( statement.error( ) != SQLITE_OK )
-			return statement.error( );
-
-		for( ;; ) {
-			const int result = statement.step( );
-			if( result == SQLITE_DONE )
-				return SQLITE_OK;
-			if( result != SQLITE_ROW )
-				return result;
-
-			row( statement );
-		}
-	}
 
 	enum class open_result_t : std::uint8_t {
 		opened,
@@ -131,9 +131,8 @@ namespace p2sr::store_database {
 	// open the database at path in WAL mode and migrate it to version.
 	open_result_t open_database( const std::string& path, std::uint32_t version, sqlite3*& database );
 
-	// move a corrupt database and its WAL aside, so the old history stays
-	// on disk for recovery while a fresh store starts. the moved path, or
-	// empty when it couldn't be moved.
+	// move a corrupt database and its WAL aside, so the old history stays on disk for recovery while a fresh
+	// store starts. the moved path, or empty when it couldn't be moved.
 	std::string move_database_aside( const std::string& path );
 
 	// remember where the last corrupt database went (last_store_recovery).

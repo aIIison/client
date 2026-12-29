@@ -1,0 +1,131 @@
+<rml>
+<head>
+	<title>Viewsnaps</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../../theme/number_field.rml"/>
+	<link type="text/template" href="../../theme/advanced_row.rml"/>
+	<link type="text/template" href="../../theme/colour_picker.rml"/>
+	<link type="text/template" href="../../theme/value_bind.rml"/>
+	<link type="text/template" href="../../theme/place_editor.rml"/>
+	<link type="text/template" href="../../theme/settings_search.rml"/>
+	<link type="text/template" href="../settings/settings_header.rml"/>
+	<link type="text/template" href="../settings/settings_bars.rml"/>
+	<link type="text/template" href="../settings/settings_row.rml"/>
+	<link type="text/template" href="../settings/settings_about.rml"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
+	<link type="text/rcss" href="../settings/settings.rcss"/>
+	<!--
+		The Viewsnaps page in Settings: its settings, then a row for every
+		route from the 'viewsnaps' data model (features/viewsnaps/viewsnaps_page.h).
+
+		The player's routes come first (yours of them) and replace the community's
+		for their map; in both lists the map loaded now comes first. Tags say whose
+		a route is, whether its map arms it (in_use: on the map loaded now the one
+		that arms where the player is) and which map is loaded, and the line on top
+		counts both lists. The player's files that can't be read (broken) are named
+		with the reason before them.
+
+		Use picks which of a map's routes arms; Edit opens the route editor on the
+		player's; Make it yours copies the community's first. Revert, or Delete
+		where the community has none, asks in the row (confirm is the row asking,
+		-1 for none).
+	-->
+</head>
+<body template="p2sr-screen" class="wide-page" screen-group="settings" data-model="viewsnaps" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
+	<template src="p2sr-settings-header"/>
+
+	<div class="row grow screen-body settings-page">
+		<div class="nav-stage stage" shared-part="">
+			<div class="settings-nav tilt-list">
+				<div class="settings-nav-list">
+					<div data-for="page : pages">
+						<div class="nav-group" data-if="page.group != ''"/>
+						<div class="nav-page" data-class-selected="page.index == nav_open &amp;&amp; !by_place" data-event-click="page(page.index)">{{ page.label }}</div>
+						<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.id != 'viewsnaps'">
+							<div data-if="page.id == 'viewsnaps'">
+								<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">Viewsnaps</div>
+								<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="subsection(1)">Mouse</div>
+								<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="subsection(2)">Routes</div>
+								<div class="nav-section" data-class-selected="subsection == 3 &amp;&amp; !searching" data-event-click="subsection(3)">Your routes</div>
+								<div class="nav-section" data-class-selected="subsection == 4 &amp;&amp; !searching" data-event-click="subsection(4)">Community routes</div>
+							</div>
+							<div data-if="page.id != 'viewsnaps'"><div class="nav-section nav-blank" data-for="blank : nav_blanks">&nbsp;</div></div>
+						</div>
+					</div>
+				</div>
+				<div class="nav-links">
+					<div class="nav-link" data-class-selected="by_place" data-event-click="by_place()">Changed by place</div>
+					<div class="page-button" data-class-hidden="searching"><div class="nav-link" data-model="settings" data-event-click="restore()">Restore defaults</div></div>
+				</div>
+			</div>
+		</div>
+
+		<div class="settings-main wide">
+			<div class="settings-bars" data-model="settings"><template src="p2sr-settings-bars"/></div>
+
+			<div class="settings-list page-turn" data-class-turned="turned" data-class-searching="searching">
+				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
+				<template src="p2sr-settings-search"/>
+
+				<!-- the settings -->
+				<div class="list-row page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor" data-event-mousemove="row_hover(row.id)"><template src="p2sr-settings-row"/></div>
+				<div data-model="settings"><template src="p2sr-place-editor"/></div>
+
+				<!-- the player's own routes: the files that can't be read, and the map loaded now while it has none -->
+				<div class="swap" spy-section="3" data-class-hidden="searching">
+					<div class="owner-heading">Your routes<span class="heading-count">{{ yours }}</span></div>
+					<div class="empty-state swap" data-class-hidden="yours != 0 || can_make || broken.size != 0">None yet. Make a community route yours to change it.</div>
+					<div class="setting" data-for="file : broken">
+						<div class="setting-text">
+							<div class="setting-label">{{ file.title }}<span class="map-name" data-if="file.title != file.map">{{ file.map }}</span></div>
+							<div class="setting-note conflict">{{ file.text }}</div>
+						</div>
+					</div>
+					<div class="setting swap" data-class-hidden="!can_make">
+						<div class="setting-text">
+							<div class="setting-label">{{ loaded }}<span class="map-name" data-if="loaded != loaded_map">{{ loaded_map }}</span><span class="badge">Loaded now</span></div>
+							<div class="setting-description">No routes yet.</div>
+						</div>
+						<div class="setting-controls"><div class="button small" data-event-click="make()">Make a route</div><div class="icon-slot"/></div>
+					</div>
+				</div>
+
+				<!-- every map's routes: the player's, then the community's under their heading -->
+				<div class="swap" data-class-hidden="searching" data-for="route : routes" data-attr-spy-row="route.index" data-attr-spy-section="route.index == yours ? 4 : -1">
+					<div class="owner-heading" data-if="route.index == yours">Community routes<span class="heading-count">{{ routes.size - yours }}</span></div>
+					<div class="setting" data-class-highlighted="route.index == jump_row">
+						<div class="setting-text">
+							<div class="setting-label map-line">
+								{{ route.title }}<span data-if="route.name != ''"> &#183; {{ route.name }}</span><span class="map-name" data-if="route.title != route.map">{{ route.map }}</span>
+								<span class="badge accent swap" data-class-hidden="!route.in_use">In use</span>
+								<span class="badge swap" data-class-hidden="!route.current">Loaded now</span>
+							</div>
+							<div class="setting-description">{{ route.detail }}</div>
+						</div>
+						<div class="setting-controls ends-in-word swap" data-class-hidden="confirm == route.index">
+							<div class="button small" data-if="route.can_use" data-event-click="use(route.index)">Use</div>
+							<div class="button small" data-if="route.yours" data-event-click="edit(route.index)">Edit</div>
+							<div class="button small" data-if="route.yours" data-event-click="revert(route.index)">{{ route.revert }}</div>
+							<div class="button small" data-if="!route.yours" data-event-click="make_yours(route.index)">Make it yours</div>
+							<div class="icon-slot"/>
+						</div>
+						<div class="setting-controls confirm action-confirm swap" data-class-hidden="confirm != route.index">
+							<span class="body-s text">{{ route.confirm }}</span>
+							<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+							<div class="button small primary" data-event-click="revert(route.index)">{{ route.revert }}</div>
+						</div>
+					</div>
+				</div>
+				<div class="swap" data-class-hidden="searching || routes.size != yours" data-attr-spy-section="routes.size == yours ? 4 : -1">
+					<div class="owner-heading">Community routes</div>
+					<div class="empty-state">No community routes yet.</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="about-stage stage"><template src="p2sr-settings-about"/></div>
+	</div>
+</body>
+</rml>

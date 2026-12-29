@@ -1,319 +1,443 @@
 #include "client.h"
 
-#include "callback.h"
+#include "client/coop_part.h"
+#include "client/demos_part.h"
+#include "client/game_part.h"
+#include "client/hud_part.h"
+#include "client/import_part.h"
+#include "client/loading_part.h"
+#include "client/menus_part.h"
+#include "client/mods_part.h"
+#include "client/run_part.h"
+#include "client/settings_part.h"
+#include "client/tools_part.h"
 #include "clock.h"
+#include "config.h"
 #include "console.h"
+#include "core_start.h"
+#include "events.h"
+#include "feature_table.h"
+#include "files.h"
+#include "game_modules.h"
+#include "os.h"
 #include "store_schema.h"
 #include "text.h"
-#include "ui_backend.h"
+#include "ui.h"
 #include "user_data.h"
-#include "os.h"
-#include "settings/setting_binds.h"
-#include "settings/settings_keys.h"
 
-#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <system_error>
-#include <vector>
+#include <thread>
 
+// the client: its start and install order, the feature rows and the mode.
 namespace p2sr {
+	namespace {
+		// whether the client can write to the user data folder. it does what a save does, for up to half a second: an
+		// antivirus may hold a new file for a moment.
+		bool writable( const std::string& user_data ) {
+			const std::string path = user_data + "/write_test.txt";
+
+			for( int attempt = 0; attempt < 10; ++attempt ) {
+				if( write_file( path, "1" ) ) {
+					std::error_code ignored;
+					std::filesystem::remove( std::filesystem::u8path( path ), ignored );
+
+					return true;
+				}
+
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
+			}
+
+			return false;
+		}
+	}
 
 	Client g_client;
 
-	namespace {
-		// where the player is, for the Settings rows' "only in…" conditions
-		// (#609): the map that loaded or started (none at the menu), the
-		// game state, and the mode. who plays which colour is known once
-		// the level started; until then either may.
-		settings::play_t play_of( const game_state_t& state, const char* map, bool started, run_mode_t mode ) noexcept {
-			settings::play_t play{ };
-			play.m_in_level       = map && map[ 0 ];
-			play.m_coop           = play.m_in_level && ( cm::coop_map( map ) || state.m_coop_role != coop_role_t::none );
-			play.m_blue           = !started || state.m_coop_role == coop_role_t::host;
-			play.m_orange         = !started || state.m_coop_role == coop_role_t::guest || state.m_splitscreen;
-			play.m_challenge_mode = state.m_challenge_mode;
-			play.m_practice       = mode == run_mode_t::practice;
-			return play;
-		}
-
-		// the commands of one kind a setting has on keys now: one at most,
-		// or for a number's binds (#662, #903) one a pair. names gets their keys.
-		std::vector< std::string > row_binds( const EngineBridge& engine, settings::bind_kind_t kind, const char* setting, std::string* names = nullptr ) {
-			std::vector< std::string > commands;
-			for( std::int32_t code = 1; code < static_cast< std::int32_t >( game_options::bind_code_count ); ++code ) {
-				for( const std::string& part : settings::bind_parts( engine.key_binding( code ) ) ) {
-					settings::bind_kind_t  found{ };
-					settings::value_pair_t pair{ };
-					std::string            name;
-					if( !settings::parse_setting_bind( part.c_str( ), found, name ) || found != kind )
-						continue;
-					if( settings::number_bind( kind ) ? !settings::parse_value_pair( name, pair ) || pair.m_name != setting : name != setting )
-						continue;
-
-					const std::string command = settings::setting_bind( kind, name.c_str( ) );
-					if( std::find( commands.begin( ), commands.end( ), command ) == commands.end( ) )
-						commands.push_back( command );
-					if( names ) {
-						const char* key = settings::key_display_name( code );
-						*names += names->empty( ) ? "" : ", ";
-						*names += key ? key : "?";
-					}
-				}
-			}
-
-			return commands;
-		}
+	Client::Client( )
+	    : m_game( std::make_unique< GamePart >( this ) ), m_loading( std::make_unique< LoadingPart >( this ) ),
+	      m_settings( std::make_unique< SettingsPart >( this ) ), m_mods( std::make_unique< ModsPart >( this ) ),
+	      m_run( std::make_unique< RunPart >( this ) ), m_tools( std::make_unique< ToolsPart >( this ) ),
+	      m_hud( std::make_unique< HudPart >( this ) ), m_menus( std::make_unique< MenusPart >( this ) ),
+	      m_demos( std::make_unique< DemosPart >( this ) ), m_coop( std::make_unique< CoopPart >( this ) ),
+	      m_imports( std::make_unique< ImportPart >( this ) ) {
 	}
 
 	Client::~Client( ) {
 		shutdown( );
 	}
 
+	// -- the start --
+
 	bool Client::startup( const startup_t& startup ) {
 		if( m_started )
 			return true;
 
-		// every file the client writes lives in the user data folder; without
-		// one there is nowhere safe to keep anything.
+		// every file the client writes lives in the user data folder; without one there is nowhere safe to keep
+		// anything.
 		if( !startup.m_user_data || !startup.m_user_data[ 0 ] )
 			return false;
 
+		// how this start was asked for, and nothing left over from an earlier one.
 		m_user_data = startup.m_user_data;
 		m_safe_mode = startup.m_safe_mode;
 		m_test_mode = startup.m_test_mode;
 		m_errors.clear( );
 		m_available.fill( false );
-		m_start_map[ 0 ] = '\0';
+		run( ).m_start_map[ 0 ] = '\0';
+
 		// every start is in run mode: practice is chosen again each session.
 		m_mode = run_mode_t::run;
 
-		// the folder may not exist on first start. if it can't be made, the
-		// config and store below fail and say so in p2sr_status.
+		// the folder may not exist on first start. if it can't be made, the config and store below fail and say so in
+		// p2sr_status.
 		std::error_code error;
 		std::filesystem::create_directories( std::filesystem::u8path( m_user_data ), error );
 
 		// the logs folder, made here first for every log the client writes.
-		// DXVK writes its log next to the game executable unless told
-		// otherwise; it reads this when the renderer loads, after start-up.
 		const std::string logs = m_user_data + "/logs";
 		std::filesystem::create_directories( std::filesystem::u8path( logs ), error );
+
+		// DXVK writes its log next to the game executable unless told otherwise; it reads this when the renderer loads,
+		// after start-up.
 		os::set_environment_default( "DXVK_LOG_PATH", logs );
 
+		// every feature goes in, then follows its row.
 		install_features( );
 		apply_enabled_state( );
 		m_started = true;
+
 		return true;
 	}
 
-	// every feature validates its own signatures and stays off on failure; a
-	// failure is listed under p2sr_status issues. a feature member installs
-	// with require( feature_t::x, m_x.install( ... ), "reason" ), in its
-	// area's install_x( ) (client_*.cpp); the order of the areas below is the
-	// order features need each other in, and the order their listeners run.
+	// the install order. features need each other in it, and their listeners run in it.
 	void Client::install_features( ) {
-		// settings and history come first: features read their settings and
-		// write attempts while they install.
-		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
-		// cl_fov, cl_viewmodelfov and fps_max aren't archived by the game; the
-		// client keeps them (#249, #424).
-		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
-			const game_options::remembered_cvar_t& option = *game_options::kept_options[ index ].m_option;
-			require( m_remembered[ index ].install( m_config, option ), ( std::string{ option.m_cvar } + " won't be kept across restarts: its setting couldn't be added" ).c_str( ) );
+		install_config( );
+
+		// the rows of Settings, before any feature adds its own.
+		settings( ).install_options( );
+		settings( ).install_rows( );
+		game( ).install_latency_rows( );
+		settings( ).install_row_menu( );
+		settings( ).install_custom_actions( );
+		settings( ).follow_places( );
+
+		// these reach into the game, which a test's client runs without. the DXVK goes in before the engine loads.
+		if( this == &g_client ) {
+			game( ).install_bundled_dxvk( );
+			game( ).install_vulkan_layer( );
+			game( ).install_plugin_block( );
 		}
-		// the feature rows' saved values, before anything reads them; the
-		// settings screen shows each row with why it can't be used.
-		settings::FeatureSettings::sources_t feature_sources{ };
-		feature_sources.m_context = this;
-		feature_sources.m_apply   = []( void* context, feature_t which, int value, bool chosen ) {
-            auto& client = *static_cast< Client* >( context );
-            // these rows are what this run loaded; their setting waits for the next start.
-            if( settings::start_only( which ) && client.m_started )
-                return;
-            // the row's effective value (#609): a condition or a hold bind
-            // may stand in for the player's, and Run mode applies after it.
-            client.m_features[ static_cast< std::size_t >( which ) ] = value;
-            // a performance row set by hand ends what switching them all off remembered.
-            if( chosen && performance_row( static_cast< std::size_t >( which ) ) )
-                client.m_fixes.forget_saved_performance( );
-            // during start-up, startup( ) applies them all at the end.
-            if( client.m_started )
-                client.apply_enabled_state( );
-		};
-		feature_sources.m_available = member_callback< &Client::feature_available >;
-		feature_sources.m_reason    = []( void* context, feature_t which ) {
-            return settings::feature_reason( which, static_cast< const Client* >( context )->m_errors );
-		};
-		feature_sources.m_mode            = member_callback< &Client::mode >;
-		feature_sources.m_set_performance = []( void* context, bool on ) {
-			auto& client = *static_cast< Client* >( context );
-			if( client.m_fixes.installed( ) )
-				client.m_fixes.set_performance( on );
-		};
-		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
-		// the board submission row says how the account stands (#937); every
-		// other row is the feature rows'.
-		m_settings.set_row_state(
-		    []( void* context, setting_id_t setting, char* note, std::size_t size ) {
-			    auto& client = *static_cast< Client* >( context );
-			    bool  locked{ };
-			    if( client.m_board_submit.row_state( setting, note, size, locked ) )
-				    return locked;
-			    return settings::FeatureSettings::row_state( &client.m_feature_settings, setting, note, size );
-		    },
-		    this );
-		// each row's menu (#609): its "only in…" conditions, and a bind that
-		// opens the Controls page for its key.
-		settings::RowMenu::source_t row_menu{ };
-		row_menu.m_context       = this;
-		row_menu.m_offers        = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::offers >;
-		row_menu.m_condition     = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::condition >;
-		row_menu.m_set_condition = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::set_condition >;
-		row_menu.m_bind          = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
-            auto&                 client = *static_cast< Client* >( context );
-            const setting_info_t* info   = client.m_config.info( setting );
-            if( settings::number_bind( kind ) )
-                client.m_settings.edit_values( setting, kind );
-            else if( info )
-                client.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
-		};
-		// the row's menu can remove a bind it made (#655), instead of
-		// sending the player to the Controls page for it.
-		row_menu.m_bound = []( void* context, setting_id_t setting, settings::bind_kind_t kind, char* keys, std::size_t size ) {
-			auto&                 client = *static_cast< Client* >( context );
-			const setting_info_t* info   = client.m_config.info( setting );
-			if( !info )
-				return false;
 
-			std::string names;
-			row_binds( client.m_engine, kind, info->m_name, &names );
-			if( names.empty( ) )
-				return false;
+		install_store( );
 
-			copy_text( keys, size, names );
-			return true;
-		};
-		row_menu.m_unbind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
-			auto&                 client = *static_cast< Client* >( context );
-			const setting_info_t* info   = client.m_config.info( setting );
-			bool                  done{ };
-			for( const std::string& command : info ? row_binds( client.m_engine, kind, info->m_name ) : std::vector< std::string >{ } )
-				done = client.m_game_options.clear_setting_bind( command.c_str( ) ) || done;
+		// the UI and the engine bridge, then what follows the game itself.
+		install_engine( );
 
-			return done;
-		};
-		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
-		m_settings.set_value_capture( member_callback< &Client::m_game_options, &game_options::GameOptionsScreen::capture_setting_bind >, this );
-		// the rows' conditions follow where the player is, at the events that
-		// change it, never per frame; their listeners come first, so every
-		// feature already acts on the row's value when its own listener runs.
-		m_feature_settings.set_context( settings::possible_conditions( play_of( m_game_state, "", false, m_mode ) ) );
-		require( m_events.add_listener< map_loaded_event_t >(
-		             []( void* context, const map_loaded_event_t& event ) {
-			             auto& client = *static_cast< Client* >( context );
-			             client.m_feature_settings.set_context( settings::possible_conditions( play_of( client.m_game_state, event.m_map, false, client.m_mode ) ) );
-		             },
-		             this ) &&
-		             m_events.add_listener< level_start_event_t >(
-		                 []( void* context, const level_start_event_t& event ) {
-			                 auto& client = *static_cast< Client* >( context );
-			                 client.m_feature_settings.set_context( settings::possible_conditions( play_of( client.m_game_state, event.m_map, true, client.m_mode ) ) );
-		                 },
-		                 this ) &&
-		             m_events.add_listener< level_end_event_t >(
-		                 []( void* context, const level_end_event_t& ) {
-			                 // a hold whose key comes up after the level is let go of here.
-			                 auto& client = *static_cast< Client* >( context );
-			                 client.m_feature_settings.release_holds( );
-			                 client.m_feature_settings.set_context( settings::possible_conditions( play_of( client.m_game_state, "", false, client.m_mode ) ) );
-		                 },
-		                 this ) &&
-		             m_events.add_listener< mode_changed_event_t >(
-		                 []( void* context, const mode_changed_event_t& ) {
-			                 auto&       client = *static_cast< Client* >( context );
-			                 const char* map    = client.m_game_state.m_loading ? "" : client.m_game_state.m_map;
-			                 client.m_feature_settings.set_context( settings::possible_conditions( play_of( client.m_game_state, map, map[ 0 ] != '\0', client.m_mode ) ) );
-		                 },
-		                 this ),
-		         "settings rows: no room for the listeners their conditions follow" );
-		// the bundled DXVK reads its saved row, and loads before the engine.
-		install_bundled_dxvk( );
-		// other server plugins are kept out from the engine's start (#933),
-		// so the hook goes in now; a test's client runs without the game.
-		// without it the bridge's detection still marks a run with one.
-		if( this == &g_client )
-			require( m_plugin_block.install( ), ( std::string{ "server plugins aren't blocked: " } + ( m_plugin_block.problem( ) ? m_plugin_block.problem( ) : "the block couldn't start" ) + "; one that loads makes the run unverified" ).c_str( ) );
+		// the challenge mode run, its triggers, ghost and coop link, and the fullgame timer.
+		install_run( );
+
+		// the HUD reads the timers; Settings lists every setting added so far.
+		hud( ).install_hud( );
+		settings( ).install_screen( );
+		hud( ).install_editor( );
+		settings( ).add_import_row( );
+		settings( ).install_menu_sounds( );
+
+		// the boards, before the screens that ask them.
+		menus( ).install_boards( );
+		install_menus( );
+
+		// mods start last of the features, so they see every client setting and HUD element already in place.
+		mods( ).install_mods( );
+
+		// pages that join Settings' navigation, and the screens over a level.
+		install_settings_pages( );
+		menus( ).install_pause( );
+		coop( ).install_coop_lobby( );
+		menus( ).install_console( );
+		coop( ).install_chat( );
+
+		// run mode reads the mods and sends its badge to the screens above.
+		run( ).install_run_mode( );
+		menus( ).install_preflight( );
+		imports( ).install_imports( );
+		tools( ).install_trigger_tools( );
+		hud( ).install_crosshair( );
+		settings( ).install_about( );
+		settings( ).install_preload( );
+		settings( ).m_feature_settings.rows_added( );
+	}
+
+	void Client::install_config( ) {
+		// settings and history come first: features read their settings and write attempts while they install.
+		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
+
+		// a line the files couldn't read was skipped; the others loaded.
+		for( std::size_t index = 0; index < m_config.skipped_count( ); ++index ) {
+			early_log( "[p2sr] settings: skipped %s", m_config.skipped( index ) );
+			m_errors.emplace_back( std::string{ "settings: skipped " } + m_config.skipped( index ) );
+		}
+
+		// changed settings are saved while the client runs.
+		m_save_wait = 0.0f;
+
+		require( m_events.add_listener< frame_event_t >( member_callback< &Client::save_settings >, this ),
+		         "settings are saved only at map loads and shutdown: no room for their frame listener" );
+
+		// the client's own detail lines in the console, before any feature prints one.
+		m_console_details = m_config.add( console::details_setting_info( ) );
+		set_console_details( m_config.toggle( m_console_details ) );
+
+		require( m_console_details != invalid_setting &&
+		             m_config.add_listener( member_callback< &Client::follow_console_details >, this ),
+		         "Client details couldn't be added: the client's detail lines stay out of the console" );
+	}
+
+	void Client::install_store( ) {
+		// where the folder can't be written, nothing the player does is kept.
+		if( !writable( m_user_data ) ) {
+			m_errors.emplace_back( "the user data folder can't be written: times and settings aren't saved" );
+			m_ui.toast( "Your times and settings aren't saved: the client can't write to the user data folder",
+			            toast_t::warning );
+		}
+
 		require( m_store.open( m_user_data.c_str( ) ), "run history unavailable" );
-		// one session per client start: the menu's "This session" and the
-		// chambers' session attempts and best count from here.
+
+		// one session per client start: the menu's "This session" and the chambers' session attempts and best count
+		// from here.
 		if( m_store.opened( ) )
 			m_store.begin_session( unix_time( ) );
 
 		// a damaged history file was moved aside and a fresh one started.
 		std::string moved_to;
+
 		if( last_store_recovery( moved_to ) )
 			m_errors.emplace_back( "run history was damaged and moved to " + moved_to + "; a new one was started" );
-
-		// the UI and the engine bridge, then what follows the game itself.
-		install_engine( );
-		// the challenge mode run, its triggers, ghost and coop link, and the
-		// fullgame timer.
-		install_run( );
-		// the HUD reads the timers; Settings lists every setting added so far.
-		install_hud( );
-		install_menu_sounds( );
-		// the boards, before the screens that ask them.
-		install_boards( );
-		install_menus( );
-		// mods start last of the features, so they see every client setting
-		// and HUD element already in place.
-		install_mods( );
-		// pages that join Settings' navigation, and the screens over a level.
-		install_settings_pages( );
-		install_pause( );
-		install_coop_lobby( );
-		install_console( );
-		install_chat( );
-		// run mode reads the mods and sends its badge to the screens above.
-		install_run_mode( );
-		install_preflight( );
-		install_trigger_tools( );
-		install_crosshair( );
-		install_about_page( );
-		install_board_submit( );
-		install_preload( );
-		m_feature_settings.rows_added( );
 	}
 
-	// a mod that fails is listed in p2sr_status and on the Mods page and
-	// turns no client feature off; -p2sr_safe loads none. mod commands and
-	// cvars wait for the engine's console (#91).
-	void Client::install_mods( ) {
-		mods::mod_services_t mod_services{ };
-		mod_services.m_events    = &m_events;
-		mod_services.m_config    = &m_config;
-		mod_services.m_store     = m_store.opened( ) ? &m_store : nullptr;
-		mod_services.m_ui        = &m_ui;
-		mod_services.m_state     = &m_game_state;
-		mod_services.m_user_data = m_user_data.c_str( );
-		mod_services.m_mode      = m_mode;
-		mod_services.m_safe_mode = m_safe_mode;
-		mod_services.m_hud       = feature_available( feature_t::hud ) ? &m_hud.registry( ) : nullptr;
-		mod_services.m_log       = &console_print_line;
-		// timer_ticks reads the timers that started.
-		mod_services.m_cm_timer       = feature_available( feature_t::cm_timer ) ? &m_timer : nullptr;
-		mod_services.m_fullgame_timer = feature_available( feature_t::autosplitter ) ? &m_fullgame : nullptr;
-		// first-party mods (the LiveSplit bridge) ship in the client's own mods/ folder.
-		static const std::string client_folder = core_folder( );
-		mod_services.m_client_folder           = client_folder.c_str( );
-		require( m_mods.start( mod_services ), "mods unavailable: the loader couldn't start" );
-		for( const mods::mod_status_t& mod : m_mods.status( ) ) {
-			if( mods::mod_state( mod ) == mods::mod_state_t::failed ) {
-				m_ui.toast( "A mod couldn't load; Settings > Mods says why", toast_t::warning );
-				break;
-			}
+	void Client::install_engine( ) {
+		// the UI draws from the folder next to the core.
+		m_ui_folder = core_folder( ) + "/ui";
+		game( ).install_display( );
+		game( ).install_bridge( m_game_state );
+
+		// load_delay waits in map_loaded; whether the bridge hooked it is known at the first frame (connect_console).
+		require( feature_t::load_delay, true, "" );
+
+		// p2sr_feature goes next to p2sr_status once the bridge reached the console, on every OS and game, with or
+		// without the performance fixes.
+		require( m_events.add_listener< frame_event_t >( member_callback< &Client::connect_console >, this ),
+		         "p2sr_feature is missing: no room for its frame listener" );
+
+		// the modpacks, the performance fixes, and the demos' signature and recording.
+		mods( ).install_modpacks( );
+		game( ).install_fixes( );
+		demos( ).install_stamps( );
+		demos( ).install_recording( );
+
+		// the front-end trims, and the loading screens with them.
+		game( ).install_stock_menu( );
+		loading( ).install_loading_screen( );
+		loading( ).install_boot_screen( );
+		loading( ).install_load_hooks( );
+		game( ).install_front_end( );
+	}
+
+	void Client::install_run( ) {
+		// the timer's attempts, a watched demo's splits, and what keeps a run from the boards.
+		demos( ).install_start( );
+		run( ).install_attempts( );
+		demos( ).install_watched_run( );
+		run( ).install_guard( );
+		run( ).install_restart( );
+
+		// the partner: the robot you play, their view, and a recorded one.
+		coop( ).install_robot_switch( );
+		coop( ).install_remote_view( );
+		coop( ).install_recorded_partner( );
+
+		// the practice tools, the split triggers, the ghost and the coop link.
+		tools( ).install_practice( );
+		tools( ).install_button_stick( );
+		loading( ).install_instant_savestates( );
+		tools( ).install_viewsnaps( );
+		tools( ).install_triggers( );
+		run( ).install_ghost( );
+		run( ).install_route_line( );
+		run( ).install_instant_restart( );
+		run( ).install_takeover( );
+		coop( ).install_link( );
+
+		// they hear a map load and a level start after everything above.
+		run( ).follow_maps( );
+		tools( ).install_base_sets( );
+		run( ).follow_levels( );
+		run( ).install_fullgame( );
+		run( ).install_workshop( );
+	}
+
+	// the main menu and the screens it opens.
+	void Client::install_menus( ) {
+		menus( ).install_menu( );
+		loading( ).install_splash( );
+
+		if( !feature_available( feature_t::main_menu ) )
+			return;
+
+		// the screens the menu opens.
+		demos( ).install_watch( );
+		demos( ).install_playback( );
+		menus( ).install_browser( );
+		menus( ).install_finish( );
+		menus( ).install_workshop_finish( );
+		menus( ).install_fullgame( );
+		menus( ).install_practice( );
+		menus( ).install_partner_screen( );
+		menus( ).install_workshop_page( );
+		demos( ).install_screen( );
+	}
+
+	// the pages that join Settings' navigation.
+	void Client::install_settings_pages( ) {
+		if( !feature_available( feature_t::settings_screen ) )
+			return;
+
+		settings( ).install_game_options( );
+		settings( ).install_custom_actions_page( );
+		tools( ).install_viewsnaps_pages( );
+		settings( ).follow_held_keys( );
+		mods( ).install_page( );
+	}
+
+	// -- the first frame --
+
+	void Client::connect_console( const frame_event_t& ) {
+		// only once.
+		m_events.remove_listener< frame_event_t >( member_callback< &Client::connect_console >, this );
+
+		game( ).install_save_redirect( );
+		tell_blocked_plugins( );
+
+		// SDL has the player's layout only once the game's window is there.
+		settings( ).read_keyboard( );
+		menus( ).connect_workshop_page( );
+		coop( ).connect_workshop( );
+
+		// did the bridge hook the map loads load_delay waits in?
+		if( !m_events.available( event_t::map_loaded ) )
+			feature_failed( feature_t::load_delay,
+			                "the engine bridge hears no map loads (LevelInitPostEntity isn't hooked)" );
+
+		// without the console the bridge already lists that p2sr_status and its other commands are missing; these go
+		// with them.
+		game( ).add_commands( );
+		settings( ).add_commands( );
+		mods( ).add_commands( );
+		run( ).add_commands( );
+		tools( ).add_commands( );
+		hud( ).add_commands( );
+		menus( ).add_commands( );
+		demos( ).add_commands( );
+		coop( ).add_commands( );
+		imports( ).add_commands( );
+	}
+
+	// the server plugins kept out while the engine started: told once, now the console and the UI are there.
+	void Client::tell_blocked_plugins( ) {
+		const blocked_plugins_t& blocked = game( ).m_plugin_block.blocked( );
+		const std::size_t        plugins = blocked.m_count.load( std::memory_order_acquire );
+
+		if( !plugins )
+			return;
+
+		// each by name in the console.
+		for( std::size_t index = 0; index < plugins; ++index )
+			console_print( "[p2sr] server plugin %s wasn't loaded: the client keeps server plugins out\n",
+			               blocked.m_files[ index ] );
+
+		// one toast for all of them; the list holds only so many, the rest are counted.
+		const std::size_t total = plugins + blocked.m_dropped;
+		char              toast[ 160 ];
+
+		if( total == 1 ) {
+			char name[ 64 ];
+
+			plugin_name( blocked.m_files[ 0 ], name, sizeof( name ) );
+			std::snprintf( toast, sizeof( toast ),
+			               "Blocked the server plugin %s: P2SR Client doesn't load other plugins", name );
 		}
+		else {
+			std::snprintf( toast, sizeof( toast ), "Blocked %u server plugins: P2SR Client doesn't load other plugins",
+			               static_cast< unsigned >( total ) );
+		}
+
+		m_ui.toast( toast, toast_t::warning );
 	}
+
+	// -- while it runs --
+
+	void Client::follow_console_details( setting_id_t setting ) {
+		if( setting == m_console_details )
+			set_console_details( m_config.toggle( setting ) );
+	}
+
+	void Client::save_settings( const frame_event_t& event ) {
+		m_save_wait += event.m_frame_time;
+
+		if( m_save_wait < save_interval )
+			return;
+
+		m_save_wait = 0.0f;
+		m_config.save( );
+	}
+
+	bool Client::run_command( const char* command ) {
+		return game( ).m_engine.run_command( command );
+	}
+
+	bool Client::solo_coop_run( ) const noexcept {
+		// is a coop map loaded out of challenge mode?
+		if( !m_game_state.m_map[ 0 ] || m_game_state.m_challenge_mode || !cm::coop_map( m_game_state.m_map ) )
+			return false;
+
+		// both robots are played in this game, under a Solo Co-op category.
+		return game( ).m_engine.coop_partner( ) == coop_partner_t::splitscreen &&
+		       run( ).m_fullgame.category( ).m_session == fullgame::session_t::splitscreen;
+	}
+
+	demos::stamp::place_t Client::place_stamp( const Config& config, const settings::FeatureSettings& rows,
+	                                           setting_id_t setting, const settings::exception_t* place,
+	                                           const std::string& trigger ) {
+		const setting_info_t* info = config.info( setting );
+		char                  value[ 32 ]{ };
+
+		std::snprintf( value, sizeof( value ), "%.6g", rows.acting( setting ) );
+
+		const std::string where = place ? settings::place_text( place->m_place ) : std::string{ };
+
+		return { info ? info->m_name : "", value, where, trigger };
+	}
+
+	// -- a restart's start, before startup --
+
+	void Client::resume_after_restart( const game_restart::resume_t& resume ) {
+		loading( ).m_resume  = resume;
+		loading( ).m_resumed = true;
+	}
+
+	void Client::start_instant( bool instant ) noexcept {
+		loading( ).m_instant_start = instant;
+	}
+
+	// -- the folders --
 
 	std::string Client::core_folder( ) {
 		const std::uintptr_t base   = os::module_containing( reinterpret_cast< const void* >( &core_folder ) );
@@ -322,15 +446,47 @@ namespace p2sr {
 		return folder.empty( ) ? std::string{ "." } : folder;
 	}
 
+	std::string Client::game_root( ) {
+		// where is the engine?
+		const std::uintptr_t engine = os::find_module( sdk::module_files::engine );
+		const std::string    path   = engine ? os::module_path( engine ) : std::string{ };
+
+		if( path.empty( ) )
+			return { };
+
+		// go up to the folder holding bin: <game>/bin/engine.dll on Windows, <game>/bin/linux32/engine.so on Linux.
+		std::filesystem::path folder = std::filesystem::u8path( path ).parent_path( );
+
+		while( folder.has_relative_path( ) ) {
+			if( equal_without_case( folder.filename( ).u8string( ), "bin" ) )
+				return folder.parent_path( ).u8string( );
+
+			folder = folder.parent_path( );
+		}
+
+		return { };
+	}
+
+	// -- what installed and what didn't --
+
 	void Client::require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) ) {
+		const std::string name = feature_info( which ).m_name;
+
+		// can the UI draw at all?
+		if( !game( ).m_render.installed( ) ) {
+			m_errors.emplace_back( name + " unavailable: the UI can't draw" );
+			return;
+		}
+
+		// is its document next to the core?
 		std::error_code error;
-		const char*     name = feature_info( which ).m_name;
-		if( !m_render.installed( ) )
-			m_errors.emplace_back( std::string{ name } + " unavailable: the UI can't draw" );
-		else if( !std::filesystem::is_regular_file( std::filesystem::u8path( m_ui_folder ) / document, error ) )
-			m_errors.emplace_back( std::string{ name } + " unavailable: ui/" + document + " is missing" );
-		else
-			require( which, install( *this ), ( std::string{ name } + " couldn't start: the UI refused its document or data" ).c_str( ) );
+
+		if( !std::filesystem::is_regular_file( std::filesystem::u8path( m_ui_folder ) / document, error ) ) {
+			m_errors.emplace_back( name + " unavailable: ui/" + document + " is missing" );
+			return;
+		}
+
+		require( which, install( *this ), ( name + " couldn't start: the UI refused its document or data" ).c_str( ) );
 	}
 
 	void Client::require( bool installed, const char* error ) {
@@ -349,193 +505,19 @@ namespace p2sr {
 		apply_enabled_state( );
 	}
 
-	void Client::shutdown( ) {
-		if( !m_started )
-			return;
-
-		// at process exit this runs after the game unloaded its modules. every
-		// CommandWrap, hook and patch below then leaves that memory alone
-		// (ModuleWatch, #369), so the order here only follows what the
-		// features need of each other.
-
-		// the options the player ends the session with, before the engine goes.
-		remember_options( );
-		for( game_options::RememberedCvar& option : m_remembered )
-			option.remove( );
-
-		// the engine bridge goes first: no game event reaches a feature
-		// that is being removed. features go next, in the reverse of their
-		// install order, so none of them runs against the shared services
-		// below after they are gone.
-		m_engine.remove( );
-		m_events.remove_listeners( this );
-		m_feature_settings.remove( );
-		// the guard asks the timer and run mode, so it goes before them.
-		m_leaderboard_guard.remove( );
-		// the badge goes to the HUD and the menu, so it goes before them.
-		m_run_mode.remove( );
-		// every badge stops opening the pre-run check before it goes.
-		g_badge_click = { };
-		m_preflight.remove( );
-		// the trigger tools hold world shapes and a page in Settings, so they
-		// go before the settings and the UI.
-		m_triggers_page.remove( );
-		m_trigger_tools.remove( );
-		m_crosshair.remove( );
-		// About sits in Settings' navigation like the pages above. the update
-		// check's frame listener goes with it; its task on the leaderboard's
-		// worker ends when the worker stops below.
-		m_update_check.remove( );
-		m_about_page.remove( );
-
-		// mods next: they hold HUD elements in the HUD's registry, settings
-		// listeners and store writes, so they unload before any feature or
-		// service they use. their page goes with them.
-		m_mods_screen.remove( );
-		m_mods.stop( );
-		// the modpacks' page asks them; their worker stops. the bridge, gone
-		// above, took their VPKs out while the file system was loaded.
-		m_modpacks_page.remove( );
-		m_modpacks.remove( );
-		// the game options pages sit in Settings' navigation like the Mods page.
-		m_game_options.remove( );
-
-		// the performance fixes hand mat_queue_mode back and take their
-		// patches out; no other feature depends on them.
-		m_fixes.remove( );
-		// the plugin block's call goes back; the engine loads no more plugins by now.
-		m_plugin_block.remove( );
-		// a recording still running stops when the game disconnects; Demos
-		// moves what it has and its worker finishes.
-		m_demos.remove( );
-		// after the demos: their worker seals the last recording with it.
-		m_demo_stamps.remove( );
-		// the load hooks call the loading screen and hide_stock_menu, so
-		// they come out first.
-		m_load_hooks.remove( );
-		m_loading.remove( );
-		m_hide_stock_menu.remove( );
-		m_hide_cm_popup.remove( );
-		m_map_from_challenge.remove( );
-		// it only listens to frames; the UI it asks stays until the end.
-		m_menu_cursor.remove( );
-		// the takeover opens the pause menu, so its detour goes first; the
-		// pause menu opens the settings screen and restarts through restart.
-		m_pause_takeover.remove( );
-		m_pause.remove( );
-		// the takeover opens the console, so its hooks go first; the console's
-		// key reaches it through the UI backend, which stops calling it here.
-		// the chat's takeover hands lines and binds to the chat, so it goes first.
-		m_chat_takeover.remove( );
-		m_chat.remove( );
-		m_console_takeover.remove( );
-		if( UiBackend::alive( ) )
-			UiBackend::instance( ).set_shortcut_listener( nullptr, nullptr );
-		m_console.remove( );
-		// the host swap acts through the match lobby and the link, so it
-		// stops hearing frames and lines first.
-		m_events.remove_listener< frame_event_t >( &host_swap_frame, this );
-		m_events.remove_listener< frame_event_t >( &held_keys_frame, this );
-		m_events.remove_listener< frame_event_t >( &preload_frame, this );
-		m_coop_link.set_swap_listener( nullptr, nullptr );
-		m_coop_link.set_spawn_listener( nullptr, nullptr );
-		m_coop_link.set_mode_listener( nullptr, nullptr );
-		m_coop_link.set_restart_listener( nullptr, nullptr );
-		m_coop_link.set_restart_answer_listener( nullptr, nullptr );
-		m_host_swap.set_actions( { } );
-		// the match lobby tells the lobby screen of changes, so it goes first;
-		// it leaves any session to the game, which ends it at its own shutdown.
-		m_match_lobby.remove( );
-		m_coop_lobby.remove( );
-		// the menu and the HUD read the timer and the triggers split it, so
-		// the timer goes last of them, before the store it records into.
-		// the browser reads the session stats and the store, and the menu opens it.
-		m_cm_finish.remove( );
-		m_cm.remove( );
-		// the browser's watch flow opens it again, and the controls run
-		// engine commands, so both go with the browser.
-		m_cm_watch.remove( );
-		m_playback.remove( );
-		m_fullgame_menu.remove( );
-		m_practice.remove( );
-		// the Demos screen deletes through Demos (removed above); a Delete
-		// after that just fails, since it needs Demos' worker.
-		m_demos_screen.remove( );
-		m_menu.remove( );
-		// the boards after the screens that ask them; the leaderboard's
-		// worker stops before the store its cache writes into.
-		m_boards.remove( );
-		m_leaderboard.remove( );
-		// its tasks ran on the leaderboard's worker, stopped just above.
-		m_board_submit.remove( );
-		// the HUD layout editor edits the HUD's registry.
-		m_hud_editor.remove( );
-		// the fullgame element sits in the HUD's registry and reads the
-		// fullgame timer, so it goes before both.
-		m_fullgame_hud.remove( );
-		m_hud.remove( );
-		m_triggers.remove( );
-		m_base_triggers.stop( );
-		// the session stats read the timer's attempts.
-		m_attempts.remove( );
-		// restart reads the timer.
-		m_restart.remove( );
-		m_practice_tools.remove( );
-		// they hand the players' controls back before the bridge goes.
-		m_test_drive.remove( );
-		m_recorded_partner.remove( );
-		// the partner view's setting listener goes before the config does.
-		m_remote_view.remove( );
-		// the ghost reads the timer, so it goes before it; its queued writes land first.
-		m_ghost.remove( );
-		// the coop link follows the timer; the bridge, removed first, no longer calls it.
-		m_coop_link.remove( );
-		// it starts the watched run, and puts sv_alternateticks back.
-		m_demo_start.remove( );
-		DemoPlayer::set_command_filter( nullptr, nullptr );
-		m_demo_commands.remove( );
-		// it hands the timer a watched demo's splits.
-		m_watched_run.remove( );
-		m_timer.remove( );
-		// the fullgame timer records into the store too.
-		m_fullgame.remove( );
-
-		// screens and HUD elements reference feature data models.
-		m_ui.close_all( );
-
-		// the display adjustments' passes run from the render hook, so they
-		// leave it first (already out when the game's client shutdown ran).
-		m_render.set_display( nullptr );
-		m_display.remove( );
-		// the render hook stops drawing and shuts RmlUi down before the
-		// store goes, and after every feature that owns a screen.
-		m_render.remove( );
-		// at process exit the backend may be gone before the client.
-		if( UiBackend::alive( ) )
-			UiBackend::instance( ).set_screen_lines( nullptr );
-
-		// the store finishes its queued writes last, after every feature that
-		// records attempts or demos is removed.
-		m_store.close( );
-		m_available.fill( false );
-		m_started = false;
-	}
+	// -- the mode --
 
 	void Client::set_mode( run_mode_t mode ) {
 		if( mode == m_mode )
 			return;
 
-		// in coop the P2SR host's mode is both players' (#844).
-		if( m_coop_link.host_leads_mode( ) ) {
+		// in coop the P2SR host's mode is both players'.
+		if( coop( ).m_coop_link.host_leads_mode( ) ) {
 			m_ui.toast( "In coop, the host picks Run or Practice mode", toast_t::info );
 			return;
 		}
 
 		apply_mode( mode );
-	}
-
-	void Client::follow_host_mode( void* client, run_mode_t mode ) {
-		static_cast< Client* >( client )->apply_mode( mode );
 	}
 
 	void Client::apply_mode( run_mode_t mode ) {
@@ -544,146 +526,159 @@ namespace p2sr {
 
 		const run_mode_t previous = m_mode;
 		m_mode                    = mode;
+
 		apply_enabled_state( );
+
+		// what a development command left on has marked the run by now, and goes no further.
+		if( mode == run_mode_t::run )
+			run( ).end_development( );
+
 		m_events.dispatch( mode_changed_event_t{ mode, previous } );
 	}
 
+	// -- the feature rows --
+
 	int Client::feature( feature_t which ) const noexcept {
 		const auto index = static_cast< std::size_t >( which );
+
 		return index < feature_count ? m_features[ index ] : 0;
 	}
 
 	bool Client::set_feature( feature_t which, int value ) {
 		const auto index = static_cast< std::size_t >( which );
+
+		// does the row take this value?
 		if( index >= feature_count || value < 0 || value > feature_table[ index ].m_maximum )
 			return false;
 
-		if( value && !m_available[ index ] )
+		// a feature that didn't install can only go off, and a timer never does.
+		if( value ? !m_available[ index ] : settings::always_on( which ) )
 			return false;
 
-		// loaded at the start only: the setting changes, the row stays what
-		// this run has.
-		if( settings::start_only( which ) )
-			return m_feature_settings.set( which, value );
+		if( settings( ).m_feature_settings.section_lock( which ) )
+			return false;
 
 		m_features[ index ] = value;
 		apply_enabled_state( );
+
 		// a menu's switch or p2sr_feature: the settings row follows and is saved.
-		m_feature_settings.set( which, value );
+		settings( ).m_feature_settings.set( which, value );
 		return true;
 	}
 
 	bool Client::feature_available( feature_t which ) const noexcept {
 		const auto index = static_cast< std::size_t >( which );
+
 		return index < feature_count && m_available[ index ];
 	}
 
 	bool Client::feature_active( feature_t which ) const noexcept {
 		const auto index = static_cast< std::size_t >( which );
-		return index < feature_count && p2sr::feature_active( which, m_features[ index ], m_available[ index ], m_mode );
+
+		return index < feature_count &&
+		       p2sr::feature_active( which, m_features[ index ], m_available[ index ], m_mode );
 	}
 
 	run_status_t Client::run_status( ) const noexcept {
-		return run_mode::setup_run_status( m_mode, m_features, m_available, m_modpacks.mounted( ) );
+		return run_mode::setup_run_status( m_mode, m_features, m_available );
 	}
 
-	// each feature member follows its row: one line per feature,
-	// m_x.set_enabled( feature_active( feature_t::x ) ).
+	// each feature member follows its row: one line per feature, m_x.set_enabled( feature_active( feature_t::x ) ).
 	void Client::apply_enabled_state( ) noexcept {
-		m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
-		m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
-		m_loading.set_enabled( feature_active( feature_t::loading_screen ) );
-		m_hide_cm_popup.set_enabled( feature_active( feature_t::hide_cm_popup ) );
-		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
-		m_restart.set_auto( feature_active( feature_t::auto_restart ) );
-		m_ghost.set_enabled( feature_active( feature_t::pb_ghost ) );
-		m_hud.set_enabled( feature_active( feature_t::hud ) );
-		m_menu.set_enabled( feature_active( feature_t::main_menu ) );
-		m_cm.set_enabled( feature_active( feature_t::main_menu ) );
-		m_fullgame_menu.set_enabled( feature_active( feature_t::main_menu ) );
-		m_practice.set_enabled( feature_active( feature_t::main_menu ) );
-		m_demos_screen.set_enabled( feature_active( feature_t::main_menu ) );
-		m_playback.set_enabled( feature_active( feature_t::main_menu ) );
-		m_boards.set_enabled( feature_active( feature_t::leaderboards ) );
-		m_fullgame.set_enabled( feature_active( feature_t::autosplitter ) );
-		m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
-		m_trigger_tools.set_editor_enabled( feature_active( feature_t::trigger_editor ) );
-		m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
-		m_crosshair.set_enabled( feature_active( feature_t::custom_crosshair ), feature_active( feature_t::custom_quickhud ) );
-		m_recorded_partner.set_enabled( feature_active( feature_t::recorded_partner ) );
-		m_fixes.hide_stock_crosshair( m_crosshair.drawing_crosshair( ), m_crosshair.hiding_brackets( ) );
-		m_pause_takeover.set_enabled( feature_active( feature_t::pause_menu ) );
-		m_pause.set_enabled( feature_active( feature_t::pause_menu ) );
-		m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
-		m_coop_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
-		m_coop_link.set_enabled( feature_active( feature_t::coop_link ) );
-		// the host swap talks over the link and acts through the lobby (#431).
-		m_host_swap.set_enabled( feature_active( feature_t::coop_lobby ) && feature_active( feature_t::coop_link ) );
-		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
-		m_console.set_enabled( feature_active( feature_t::console ) );
-		m_chat_takeover.set_enabled( feature_active( feature_t::chat_takeover ) );
-		m_chat.set_enabled( feature_active( feature_t::chat_takeover ) );
-		m_engine.set_savestates_enabled( feature_active( feature_t::savestates ) );
-		m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
-		m_modpacks_page.refresh( );
-		// the matcher has no switch: off, it holds no set (the next map load
-		// reads one again), and the settings screen just closes.
-		if( !feature_active( feature_t::triggers ) )
-			m_triggers.clear( );
-		if( !feature_active( feature_t::settings_screen ) && m_ui.showing( settings::SettingsScreen::screen_id ) )
-			m_settings.close( );
-		if( !feature_active( feature_t::settings_screen ) && m_ui.showing( mods::ModsScreen::screen_id ) )
-			m_mods_screen.close( );
-		if( !feature_active( feature_t::settings_screen ) && m_ui.showing( modpacks::ModpacksPage::screen_id ) )
-			m_modpacks_page.close( );
-		if( !feature_active( feature_t::settings_screen ) && m_game_options.showing( ) )
-			m_game_options.close( );
+		const bool menu_on = feature_active( feature_t::main_menu );
 
-		// the menu's status bar follows the features, and the run badge
-		// (HUD and menu) follows the mode and the features.
-		const char* menu_status[]{ "Auto demos", "Split triggers" };
-		const bool  menu_on[]{ feature_active( feature_t::auto_demos ), feature_active( feature_t::triggers ) };
-		m_menu.set_status( menu_status, menu_on, 2 );
-		m_run_mode.update( m_mode, m_features, m_available );
-		// the rows fixes/ serves (the performance rows and hold_fov): each fix
-		// gets its row's value while the row is active (on, installed, allowed
-		// in this mode), else 0.
+		// the run, its timer and the game's own menus and popups.
+		demos( ).m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
+		game( ).m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
+		loading( ).m_loading.set_enabled( feature_active( feature_t::loading_screen ) );
+		game( ).m_hide_cm_popup.set_enabled( feature_active( feature_t::hide_cm_popup ) );
+		run( ).m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
+		run( ).m_restart.set_auto( feature_active( feature_t::auto_restart ) );
+		run( ).m_ghost.set_enabled( feature_active( feature_t::pb_ghost ) );
+		hud( ).m_hud.set_enabled( feature_active( feature_t::hud ) );
+		hud( ).enable_subtitles( feature_active( feature_t::karaoke_subtitles ) );
+		demos( ).m_demo_stamps.content_hud_changed( );
+
+		// while the route line's row is on, its run is kept in Run mode too: a PB set there leads through practice.
+		run( ).m_route_line.set_enabled( feature_active( feature_t::route_line ) );
+		run( ).m_ghost.set_needed( feature( feature_t::route_line ) != 0 );
+		run( ).m_takeover.set_enabled( feature_active( feature_t::takeover ) );
+
+		// the main menu's row covers every screen it opens.
+		menus( ).m_menu.set_enabled( menu_on );
+		menus( ).m_cm.set_enabled( menu_on );
+		menus( ).m_fullgame_menu.set_enabled( menu_on );
+		menus( ).m_practice.set_enabled( menu_on );
+		menus( ).m_partner_screen.set_enabled( menu_on );
+		menus( ).m_workshop_page.set_enabled( menu_on );
+		demos( ).m_demos_screen.set_enabled( menu_on );
+		demos( ).m_playback.set_enabled( menu_on );
+
+		// the boards, the fullgame timer, and the tools in the level.
+		menus( ).m_boards.set_enabled( feature_active( feature_t::leaderboards ) );
+		run( ).m_fullgame.set_enabled( feature_active( feature_t::autosplitter ) && !coop( ).m_partner_session.active( ) );
+		run( ).m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
+		tools( ).m_trigger_tools.set_editor_enabled( feature_active( feature_t::trigger_editor ) );
+		tools( ).m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
+		hud( ).m_crosshair.set_enabled( feature_active( feature_t::custom_crosshair ),
+		                                feature_active( feature_t::custom_quickhud ) );
+		coop( ).m_recorded_partner.set_enabled( feature_active( feature_t::recorded_partner ) );
+		tools( ).m_viewsnaps.set_enabled( feature_active( feature_t::viewsnaps ) );
+		hud( ).update_stock_crosshair( );
+
+		// the pause menu, the coop screens and the console.
+		menus( ).m_pause_takeover.set_enabled( feature_active( feature_t::pause_menu ) );
+		menus( ).m_pause.set_enabled( feature_active( feature_t::pause_menu ) );
+		coop( ).m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
+		coop( ).m_coop_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
+		coop( ).m_community_hold.set_enabled( feature_active( feature_t::coop_lobby ) );
+		coop( ).m_coop_link.set_enabled( feature_active( feature_t::coop_link ) );
+
+		// the host swap talks over the link and acts through the lobby.
+		coop( ).m_host_swap.set_enabled( feature_active( feature_t::coop_lobby ) &&
+		                                 feature_active( feature_t::coop_link ) );
+		menus( ).m_console_takeover.set_enabled( feature_active( feature_t::console ) );
+		menus( ).m_console.set_enabled( feature_active( feature_t::console ) );
+
+		// Run mode leaves out a modpack that changes collision.
+		mods( ).m_modpacks.set_approved_only( m_mode == run_mode_t::run );
+		mods( ).m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
+		mods( ).m_modpacks_page.refresh( );
+
+		// the matcher has no switch: off, it holds no set, and the next map load reads one again.
+		if( !feature_active( feature_t::triggers ) )
+			tools( ).m_triggers.clear( );
+
+		// the settings screen has none either: off, it just closes.
+		if( !feature_active( feature_t::settings_screen ) )
+			close_settings_screens( );
+
+		settings( ).follow_funnel( );
+
+		// the run badge (HUD and menu) follows the mode and the features.
+		run( ).m_run_mode.update( m_mode, m_features, m_available );
+
+		// the rows fixes/ serves (the performance rows and hold_fov): each fix gets its row's value while the row is
+		// active (on, installed, allowed in this mode), else 0.
 		feature_values_t fixes{ };
+
 		for( std::size_t index = 0; index < feature_count; ++index ) {
 			if( fixes_row( index ) && feature_active( static_cast< feature_t >( index ) ) )
 				fixes[ index ] = m_features[ index ];
 		}
-		m_fixes.apply( fixes );
+
+		game( ).m_fixes.apply( fixes );
 	}
 
-	// the fixes installed on the game thread: their rows become available,
-	// their failures join the install failures, and every fix gets its row.
-	void Client::fixes_installed( ) {
-		for( std::size_t index = 0; index < feature_count; ++index ) {
-			if( fixes_row( index ) )
-				m_available[ index ] = m_fixes.available( static_cast< feature_t >( index ) );
-		}
-		for( std::size_t index = 0; index < m_fixes.problem_count( ); ++index )
-			m_errors.emplace_back( m_fixes.problem( index ) );
+	// Settings and the pages in its navigation, whichever is open.
+	void Client::close_settings_screens( ) {
+		if( m_ui.showing( settings::SettingsScreen::screen_id ) )
+			settings( ).m_settings.close( );
 
-		apply_enabled_state( );
-		// the options of the last session come back (#249, #424), now that
-		// hold_fov and hold_viewmodel_fov are known to be active. this is the
-		// first frame, once: the game's own startup config has run.
-		restore_options( false );
+		if( m_ui.showing( mods::ModsScreen::screen_id ) )
+			mods( ).m_mods_screen.close( );
+
+		if( settings( ).m_game_options.showing( ) )
+			settings( ).m_game_options.close( );
 	}
-
-	// p2sr_performance (Fixes): every performance row at once, so the fixes
-	// are reapplied once.
-	void Client::set_performance( const feature_values_t& values ) {
-		for( std::size_t index = 0; index < feature_count; ++index ) {
-			if( performance_row( index ) ) {
-				m_features[ index ] = values[ index ];
-				m_feature_settings.set( static_cast< feature_t >( index ), values[ index ] );
-			}
-		}
-
-		apply_enabled_state( );
-	}
-
 }

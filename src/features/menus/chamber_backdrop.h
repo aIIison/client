@@ -1,0 +1,119 @@
+#pragma once
+
+#include "ui.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+// the picture behind a screen: a map's where a player picks one and while it loads, else one of the game's own
+// (game_pictures.h). two layers crossfade when it changes, and drift on the main menu. a screen binds it to its model, puts
+// theme/backdrop.rcss's markup first in its body and calls tick from its frame listener.
+namespace p2sr {
+	class GamePictures;
+
+	// where a chamber's picture is, as documents load it
+	// ("/p2sr/theme/chambers/47458.jpg"); false and empty for a map without one.
+	bool chamber_picture( const char* map, char* buffer, std::size_t size ) noexcept;
+
+	class ChamberBackdrop {
+	public:
+		// changes closer together than this show only the last one, so
+		// scrolling through a list loads only the picture it stops at.
+		static constexpr float settle_seconds{ 0.15f };
+
+		// how long the main menu shows each picture before the next.
+		static constexpr float slide_seconds{ 10.0f };
+
+		ChamberBackdrop( ) noexcept;
+		~ChamberBackdrop( );
+
+		ChamberBackdrop( const ChamberBackdrop& )            = delete;
+		ChamberBackdrop& operator=( const ChamberBackdrop& ) = delete;
+
+		// adds the layers' values to the screen's model: "backdrop_front" and the others.
+		bool bind( Ui& ui, ui_model_t model );
+
+		// crossfades to a picture now: a chamber's, by its map, or one made at run time, by its source
+		// (ui_image_source). a map without one, or null, shows the game's. true when the model needs publishing.
+		bool show( const char* picture );
+
+		// the same for a list's selection: a change right after another
+		// waits until they settle, so scrolling loads only the picture it
+		// stops at. selecting what already shows or waits does nothing.
+		bool select( const char* picture );
+
+		// empties both layers at once, so the pictures made at run time can be removed. for a screen nobody sees.
+		// true: publish.
+		bool clear( );
+
+		// the main menu: the game's next picture. cycle moves on every slide_seconds and lets each picture drift; without
+		// it the first one stays still. true: publish.
+		bool start_slideshow( GamePictures& pictures, bool cycle );
+
+		// ends the slideshow and the drift (the screen closes). true: publish.
+		bool stop( );
+
+		// seconds since the last frame; true when the model needs publishing.
+		bool tick( float seconds );
+
+		// what shows: a chamber's map or a picture's source, empty for none.
+		const char* shown( ) const noexcept {
+			return m_shown;
+		}
+
+		// whether a layer has this picture, also while it fades out, or it is the next one.
+		bool holds( const char* source ) const noexcept;
+
+		// whether any screen's backdrop does, open or closed.
+		static bool held_by_any( const char* source ) noexcept;
+
+		bool cycling( ) const noexcept {
+			return m_cycling;
+		}
+
+		// the layer in front and a layer's decorator, for the tests.
+		std::int32_t front( ) const noexcept {
+			return m_front;
+		}
+
+		const char* decorator( std::int32_t layer ) const noexcept {
+			return m_layers[ layer == 0 ? 0 : 1 ].m_decorator;
+		}
+
+		std::int32_t motion( std::int32_t layer ) const noexcept {
+			return m_layers[ layer == 0 ? 0 : 1 ].m_motion;
+		}
+
+	private:
+		struct layer_t {
+			char         m_picture[ 48 ];    // the file or source it loads; empty for none
+			char         m_decorator[ 80 ];  // how the document draws it, or "none"
+			std::int32_t m_motion;           // 0 still, 1 or 2: one of its two drifts
+		};
+
+		// puts the picture on the back layer and brings it to the front; false when
+		// it already shows, unless force.
+		bool apply( const char* picture, bool force );
+
+		// every backdrop, each with the next one.
+		static ChamberBackdrop* m_first;
+		ChamberBackdrop*        m_next;
+
+		// bound values.
+		std::array< layer_t, 2 > m_layers{ { { "", "none", 0 }, { "", "none", 0 } } };
+		std::int32_t             m_front{ };     // the layer shown, 0 or 1
+		bool                     m_pictured{ };  // it has a picture, so the shade over it shows
+
+		// what shows, and what was selected and waits until the selection settles.
+		char  m_shown[ 64 ]{ };
+		char  m_pending[ 64 ]{ };
+		bool  m_has_pending{ };
+		float m_quiet{ settle_seconds };  // since the selection last changed
+
+		// the slideshow, while it runs.
+		GamePictures* m_pictures{ };
+		float         m_slide{ };
+		bool          m_cycling{ };
+	};
+}

@@ -1,0 +1,148 @@
+#pragma once
+
+#include "function.h"
+#include "game_modules.h"
+#include "interface.h"
+#include "virtual.h"
+
+#include <cstddef>
+#include <cstdint>
+
+namespace p2sr::sdk {
+
+	class CMatQueuedRenderContext;
+	class FileList;
+
+	// a material: its reference count, and the mark that a parameter changed.
+	class IMaterial final : public Interface {
+	public:
+		union {
+			Virtual< void( ), 12 > IncrementReferenceCount;
+			Virtual< void( ), 13 > DecrementReferenceCount;
+
+			// IMaterialInternal's own: it only counts a change, whatever the parameter (docs/re/modpacks.md, "A
+			// texture's handles").
+			Virtual< void( void* var ), 87 > ReportVarChanged;
+		};
+	};
+	static_assert( sizeof( IMaterial ) == 1, "nothing may stand before a Virtual" );
+
+	// runs a CFunctor (engine/functor.h) in render-thread order.
+	class ICallQueue final : public Interface {
+	public:
+		union {
+			Virtual< void( void* functor ), 0 > QueueFunctor;
+		};
+	};
+	static_assert( sizeof( ICallQueue ) == 1, "nothing may stand before a Virtual" );
+
+	// a render context, with a reference count of its own. hold one through RenderContextRef.
+	class IMatRenderContext final : public Interface {
+	public:
+		union {
+			Virtual< int( ), 1 > Release;
+
+			Virtual< void( unsigned char red, unsigned char green, unsigned char blue ), 73 > ClearColor3ub;
+
+			// CMatQueuedRenderContext returns &m_CallQueueExternal, and the immediate context returns null.
+			Virtual< ICallQueue*( ), 142 > GetCallQueue;
+		};
+	};
+	static_assert( sizeof( IMatRenderContext ) == 1, "nothing may stand before a Virtual" );
+
+	// what a video config's flags say.
+	inline constexpr std::uint32_t MATSYS_VIDCFG_FLAGS_WINDOWED{ 1u << 0 };
+	inline constexpr std::uint32_t MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER{ 1u << 17 };
+
+	// the material system's current video config: only the video mode's size and the flags are read. the
+	// engine's mat_setvideomode sets the windowed and no-border flags, and OverrideConfig copies the whole
+	// config into the material system's own (docs/re/engine_events.md).
+	struct MaterialSystem_Config_t {
+		std::int32_t  m_Width;
+		std::int32_t  m_Height;
+		std::uint8_t  m_unknown_08[ 0x2c ];
+		std::uint32_t m_Flags;
+	};
+	static_assert( offsetof( MaterialSystem_Config_t, m_Flags ) == 0x34, "MaterialSystem_Config_t ABI changed" );
+
+	// what the textures of models count as (texture_group_names.h).
+	inline constexpr const char* TEXTURE_GROUP_MODEL{ "Model textures" };
+
+	// a material's place in the material system's list.
+	using MaterialHandle_t = std::uint16_t;
+
+	// what CreateRenderContext makes.
+	enum MaterialContextType_t : int {
+		MATERIAL_HARDWARE_CONTEXT = 0,
+		MATERIAL_QUEUED_CONTEXT   = 1,
+	};
+
+	// VMaterialSystem080: the game's materials and textures, its render contexts and the video config.
+	class IMaterialSystem : public Interface {
+	public:
+		static constexpr const char* version{ "VMaterialSystem080" };
+
+		union {
+			// what EndFrame calls once a frame, with 0: it applies a changed config. the name is ours.
+			Virtual< void( int ), 19 > frame_hook;
+
+			// returns the material system's one config (mov eax, offset; ret).
+			Virtual< const MaterialSystem_Config_t*( ), 21 > GetCurrentConfigForVideoCard;
+
+			// loads every material that something uses, and its textures (docs/re/fixes.md).
+			Virtual< void( ), 78 > CacheUsedMaterials;
+
+			// every texture; every material, or those whose name holds the filter; what a list of files names
+			// (docs/re/modpacks.md).
+			Virtual< void( ), 79 >                    ReloadTextures;
+			Virtual< void( const char* filter ), 80 > ReloadMaterials;
+			Virtual< void( FileList* files ), 131 >   ReloadFilesInList;
+
+			Virtual< IMaterial*( const char* name, const char* group, bool complain, const char* filter ), 82 > FindMaterial;
+
+			// every material: from FirstMaterial through NextMaterial to InvalidMaterial.
+			Virtual< MaterialHandle_t( ), 84 >                         FirstMaterial;
+			Virtual< MaterialHandle_t( MaterialHandle_t handle ), 85 > NextMaterial;
+			Virtual< MaterialHandle_t( ), 86 >                         InvalidMaterial;
+			Virtual< IMaterial*( MaterialHandle_t handle ), 87 >       GetMaterial;
+
+			Virtual< IMatRenderContext*( ), 113 > GetRenderContext;
+
+			// makes a context with the engine's allocator. nothing needs it on Windows, so its slot there isn't known.
+			Virtual< CMatQueuedRenderContext*( int type ), linux_only, 118 > CreateRenderContext;
+
+			// whether EndFrame may end this frame. the name is ours.
+			Virtual< bool( ), 128 > can_end_frame;
+		};
+	};
+	static_assert( sizeof( IMaterialSystem ) == 1, "nothing may stand before a Virtual" );
+
+	// the current render context for one scope, released on exit, as Source's own CMatRenderContextPtr does.
+	// null when the material system has none.
+	class RenderContextRef {
+	public:
+		explicit RenderContextRef( IMaterialSystem* materials ) noexcept
+		    : m_context{ materials ? materials->GetRenderContext( ) : nullptr } {
+		}
+
+		~RenderContextRef( ) {
+			if( m_context )
+				m_context->Release( );
+		}
+
+		RenderContextRef( const RenderContextRef& )            = delete;
+		RenderContextRef& operator=( const RenderContextRef& ) = delete;
+
+		explicit operator bool( ) const noexcept {
+			return m_context != nullptr;
+		}
+
+		IMatRenderContext* operator->( ) const noexcept {
+			return m_context;
+		}
+
+	private:
+		IMatRenderContext* m_context;
+	};
+
+}

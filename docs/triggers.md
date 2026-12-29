@@ -24,10 +24,7 @@ category that covers several maps (`"maps"`) is written once per map, under each
 The client ships the community set from
 [p2sr/portal2-mtriggers](https://github.com/p2sr/portal2-mtriggers) (Unlicense), pinned to one
 upstream commit, in its own folder as `triggers/base/<map>.triggers.json` next to the core,
-with `upstream.json` naming that commit and its committer date (unix seconds). The recorded
-partner's per-map gate lists (`<map>.gates.json`, docs/recorded_partner.md) ship in the same
-folder. They aren't trigger sets: nothing here reads or installs them, and rebuilding the base set
-keeps them.
+with `upstream.json` naming that commit and its committer date (unix seconds).
 
 - **Making it.** `scripts/triggers_base.ps1` checks the upstream repository out at the pinned
   commit (in the ignored `.tools/portal2-mtriggers`), runs `tools/triggers_import` (built with the
@@ -56,7 +53,7 @@ keeps them.
 ### Updating online
 
 After installing, the same worker checks upstream for a newer commit (`update_base`), unless
-**Settings → Timer & splits → Custom splits → Update the community trigger sets** (`triggers_base_updates`, on by
+**Settings → Split triggers → Keep community sets up to date** (`triggers_base_updates`, on by
 default) is off; then the client makes no request at all.
 
 - **At most once a day.** `<user data>/triggers/update.json` keeps the time of the last check.
@@ -68,35 +65,41 @@ default) is off; then the client makes no request at all.
   category `.cfg` from `raw.githubusercontent.com` at that commit. Paths with anything but
   letters, digits, `_`, `-`, `.` and `/`, or with `..`, are refused.
 - **How it installs.** The files go into `triggers/base.download/`, are converted with
-  `import_upstream` and written with `write_base` into `triggers/base.new/`, which then replaces
-  `triggers/base/` as a whole (the old folder comes back if that rename fails). So a set dropped
-  upstream goes too, and a map loading during the swap of a few milliseconds finds no base file
-  only for that load.
-- **When it fails.** A failed request, an unreadable answer, a file that doesn't convert or a
-  folder that can't be renamed leaves `triggers/base/` exactly as it was, and the temporary
-  folders are removed. `p2sr_status` says why on its `triggers update:` line, which otherwise
+  `import_upstream` and written with `write_base` into `triggers/base.new/`. Its files then replace
+  those in `triggers/base/` one by one (`upstream::replace_set`): the old `upstream.json` goes
+  first, sets dropped upstream go too, and the new `upstream.json` comes last. No folder is
+  renamed, as Windows refuses that while any program has a file in it open, which was so for 1 to
+  2 in 100 folders right after they were written, once for more than half a minute.
+- **When it fails.** A failed request, an unreadable answer or a file that doesn't convert leaves
+  `triggers/base/` exactly as it was. When a file can't be replaced, the folder has no
+  `upstream.json`, and the next start puts the shipped set back. The temporary folders are
+  removed. `p2sr_status` says why on its `triggers update:` line, which otherwise
   reads `up to date`, `updated to <commit>`, `checked within the last day` or `off`.
 - **Stopping.** Quitting cancels a download in flight; the next due check starts over.
+- **Shared.** The request for the latest commit, the daily interval, `update.json`,
+  `upstream.json`, the worker and replacing a set live in `util/upstream.h`; the viewsnap base
+  routes use the same (docs/viewsnaps-plan.md).
 
 ## Making and managing sets in game
 
 Everything here is in `src/features/triggers/`: `trigger_editor.h` is the editing logic (pure,
 unit tested), `trigger_tools.h` the editor panel, the world overlay and `p2sr_trigger`, and
-`triggers_page.h` the Triggers page.
+`triggers_page.h` the Split triggers page.
 
 ### The trigger editor (Practice mode)
 
-The `trigger_editor` row is practice only: in Run mode the binds and `p2sr_trigger` refuse with
-the practice tools' message, and switching to Run mode while editing stops the edit.
+The `trigger_editor` feature is practice only and has no on/off row in Settings (#1088): it does
+nothing until its bind or button opens it, so it is always on. In Run mode the binds and
+`p2sr_trigger` refuse with the practice tools' message, and switching to Run mode while editing
+stops the edit.
 
-The two keys are binds on the Controls page (*Triggers → Trigger editor*), for `p2sr_trigger edit`
-and `p2sr_trigger zone`. F7 and F8 are only their defaults (moved over once from the old key
-settings, `game_options/old_keys.h`).
+The editor has two actions on the Keys & mouse page, under *Triggers*. Neither has a key until the player
+gives it one (#1830).
 
-- **F7** (`p2sr_trigger edit`) opens the editor panel on the loaded map's
+- **Trigger editor** (`p2sr_trigger edit`) opens the editor panel on the loaded map's
   set: your own file if there is one, else the base set, else a new set named after the map.
   A user file that can't be read is not replaced; the editor says why.
-- **F8** (`p2sr_trigger zone`, *Drop a split zone*) drops a zone where you stand (64 × 64 × 80 units, from your
+- **Drop a split zone** (`p2sr_trigger zone`) drops a zone where you stand (64 × 64 × 80 units, from your
   feet up), named `Split <n>`, starting an edit if none runs. The panel has the same button.
 - In the panel, the game shows through on the left. Click near a handle of the selected zone
   (the small boxes on each face and at its centre) and drag: a face moves along its axis while
@@ -129,7 +132,7 @@ URL-safe base64, and its CRC-32, so a code cut short is refused rather than read
 in `<user data>/shared/` holds the same code. The importer previews the set in the editor,
 refuses a set that isn't for the loaded map, a broken one or a newer one (by the code's version
 or the set's), and saves it like **Save and test**, so it is the player's own file afterwards.
-`features/share/` holds the code and the panel, which the HUD layout editor shares.
+`features/hud/` holds the code and the panel, which the HUD layout editor shares.
 
 For development and test scripts, `p2sr_trigger edit|zone [name]|crouchfly|inputs|pick <n>|rename
 <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1` does the same on the
@@ -139,7 +142,7 @@ selected rule; players use the keys and the panel.
 
 While editing, every zone, portal and jump rule of the set is drawn in the world with its
 name: zones in mint, portal zones in orange, the selected rule in the accent blue with its handles. With
-the `trigger_view` row on (practice only; *Settings → Practice → Trigger tools → Show triggers*), the loaded map's set is drawn
+the `trigger_view` row on (practice only; *Session settings → Tools → Show triggers*), the loaded map's set is drawn
 the same way while not editing, from the map's load, hit or not. The overlay uses the engine
 bridge's world drawing, whose shapes stay until cleared: it is redrawn only when a map loads or
 the set, the selection or a switch changes, and cleared when the level ends, so nothing of a
@@ -153,31 +156,31 @@ also draws the map entities it is tied to, as boxes from their collision bounds,
 blue and labelled with the rule's name: the rule's own entity when it has a box (a door, a
 trigger), and every entity with a box whose outputs send that input to it (the trigger or
 button the player touches), followed back through entities without a box (a relay) up to three
-steps. Names match without case and with a trailing `*`, as the engine does. With *Settings →
-Triggers → Show every map trigger* on, every other `trigger_*` entity is drawn too, grey and
+steps. Names match without case and with a trailing `*`, as the engine does. With *Session
+settings → Tools → Show every map trigger* on (the row shows while *Show triggers* is on), every other `trigger_*` entity is drawn too, grey and
 without a label, so it never crowds the splits' names; it also works on a map without a set.
 The entities are read from the server once the level starts (and after a restart), only while
 the view or the editor is on, and forgotten when the level ends; positions aren't followed
 after that, so a moving trigger stays where it started. Only entities with an edict are seen:
 a relay without one (most `logic_*` entities) breaks the chain back to the trigger. A coop
-guest has no server, so it draws its zones only; on Linux the entity fields aren't checked yet
-(#442) and the view draws zones only. `p2sr_trigger state` says which and why, and lists each
-tied entity (`tests/game/map_triggers.cfg`). Offsets: [re/map_triggers.md](re/map_triggers.md).
+guest has no server, so it draws its zones only. `p2sr_trigger state` says whether the entities
+were read and, if not, why, and lists each tied entity (`tests/game/map_triggers.cfg`).
+Offsets: [re/map_triggers.md](re/map_triggers.md).
 
 The HUD's splits panel lists the loaded set's split rules, in order, from the level's start:
 the ones this attempt reached with their time and delta, the others with the comparison's
 time. A restart clears the marks until the next attempt starts. Without a set it lists the
 comparison's splits and this attempt's, as before.
 
-### The Triggers page (Settings)
+### The Split triggers page (Settings)
 
-Lists every map with a set in user data: which set is active (*Your set* or *Base set*), the
-base set's commit, and *Loaded now* for the current map. Both buttons work in Run mode too:
+Lists every map with a set in user data, your own under *Your sets* and the others under
+*Community sets* (the base sets), with the loaded map first in its list. Tags say which set is
+active (*Your set* or *Community set*) and which map is *Loaded now*. Its buttons work in Run mode too:
 
-- **Revert to base** deletes only your file for that map; the base set (if any) is active
-  again, at once for the loaded map.
-- **Export for SAR** writes your set in SAR's syntax (`export_sar`) to
-  `<user data>/triggers/export/<map>.cfg`.
+- **Make it yours** copies the community's set for that map to your own file, to edit.
+- **Revert** deletes only your file for that map, after a question under its row; the base set (if
+  any) is active again, at once for the loaded map.
 
 ## The format
 
@@ -273,10 +276,8 @@ sar_on_load cond "var:__mtriggers_enable=1 & map=mp_coop_doors" sar_speedrun_cat
 - Anything else (another command, an unknown option, a rule for other maps than its
   category) is refused with its line number, never dropped silently.
 
-`export_sar` writes a set back in the same form. Import followed by export gives the same
-commands with the same options (their order may differ). Every category file in the pinned
-portal2-mtriggers commit round-trips; the tests check the copies in `tests/data/triggers/`,
-and the whole set when a checkout is in `.tools/portal2-mtriggers`.
+The tests import the copies in `tests/data/triggers/`, and the whole pinned set when a checkout is
+in `.tools/portal2-mtriggers`.
 
 ## Split times for a recorded run (#256, #356)
 
@@ -296,7 +297,29 @@ takes that run's split times from the first of these that has them:
    splits into its checkpoint ([below](#coop-checkpoints)). When no name matches but there is one segment per split rule plus the closing one,
    they are taken in order, unless the run's demo can replay every rule of the set (load and
    zone rules, such as a player's own zones): then the demo gives the exact times instead of a
-   guess (#918). Older runs and runs without SAR data answer `null`.
+   guess (#918), or the set has one coop player's rules, whose order changes from run to run
+   (#1112). Older runs and runs without SAR data answer `null`.
+
+   A coop run ([#1112](https://github.com/aIIison/client/issues/1112)) has two changelog ids,
+   `cl_id1` and `cl_id2` in its board row, and both answer the same list. Each player's split is
+   its own segment, in the order the run reached them, with a `splits` list holding the same
+   name and ticks again. Doors' #1 run (changelog 370127, `tests/fixtures/leaderboard/segments_370127.json`):
+
+   ```json
+   [{"name": "Doors - Ground Blue",   "ticks": 141, "splits": [{"name": "Doors - Ground Blue", "ticks": 141}]},
+    {"name": "Doors - Ground Orange", "ticks": 8,   "splits": [...]},
+    {"name": "Doors - Portal",        "ticks": 92,  "splits": [...]},
+    ...
+    {"name": "Doors - Flags Orange",  "ticks": 59,  "splits": [...]},
+    {"name": "Doors - Flags Blue",    "ticks": 3,   "splits": [...]},
+    {"name": "Doors - End",           "ticks": 0,   "splits": [...]}]
+   ```
+
+   Today's categories name a player's split as the set's rule does ("Ground Blue"). Runs read
+   with older categories say "Ground B" and "Ground O", or "<rule> - Blue"; those match the
+   rule for that colour. Their "Flags 1" and "Flags 2" name the first and second player to
+   reach the flags, not a colour, so they match nothing and those players' pills stay muted
+   rather than show the wrong player's time.
 2. **The run's demo**, replayed with the zone rules (below).
 3. **The run's path.** A demo that replays no split still says where the runner was on each
    tick. The timer keeps that path (`timer::path_point_t`, at most 8192 points) and, once per

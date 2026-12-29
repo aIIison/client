@@ -11,4 +11,8 @@ namespace p2sr::savestates::call_site {
 		return true;
 	}
 
+	bool wait_object_caller( ) {
+		return true;
+	}
+
 }

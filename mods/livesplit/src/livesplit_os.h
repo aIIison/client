@@ -1,10 +1,8 @@
 #pragma once
 
-// what the LiveSplit bridge needs from the OS: TCP sockets, one thread, a
-// sleep and two atomics. livesplit_os_windows.c and livesplit_os_linux.c
-// implement it; the build picks one, so no other file needs the platform.
-// Every socket call here is non-blocking or bounded, and is only ever made
-// on the bridge's own thread (the tests make their own).
+// what the LiveSplit bridge needs from the OS: TCP sockets, one thread, a sleep and two atomics. the build picks
+// livesplit_os_windows.c or livesplit_os_linux.c, so no other file needs the platform. every socket call is
+// non-blocking or bounded, and made on the bridge's own thread.
 
 #include <stddef.h>
 #include <stdint.h>

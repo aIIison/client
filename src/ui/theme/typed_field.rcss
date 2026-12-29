@@ -1,0 +1,41 @@
+/* a field the client types itself (the console's and the chat's), and the button of a log that is scrolled up. */
+
+/* a field's text: the part a press or a drag puts the caret in. */
+.field-text {
+	display: block;
+	white-space: pre;
+	overflow: hidden;
+}
+
+.placeholder {
+	color: #9AA4AB;
+}
+
+.caret {
+	display: inline-block;
+	width: 2dp;
+	height: 20dp;
+	vertical-align: middle;
+	background-color: #F2F4F5;
+}
+
+/* the selected part of a line or a field. */
+.marked {
+	background-color: #6DBEFF66;
+	color: #F2F4F5;
+}
+
+.newest {
+	height: 32dp;
+	line-height: 30dp;
+	padding: 0dp 14dp;
+	background-color: #070A0CF2;
+	color: #F2F4F5;
+	font-size: 18dp;
+	transition: background-color color opacity display 0.12s quadratic-out;
+}
+
+.newest:hover {
+	background-color: #F2F4F5;
+	color: #0F1316;
+}

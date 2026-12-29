@@ -1,14 +1,20 @@
 #include "loading_screen.h"
 
+#include "callback.h"
+#include "challenge_mode/cm_model.h"
 #include "game_maps.h"
 #include "game_state.h"
 #include "os.h"
-#include "present_trace.h"
+#include "render/present_trace.h"
+#include "render/ui_fonts.h"
+#include "screen_input.h"
 #include "text.h"
+#include "ui_bind.h"
+#include "workshop/map_files.h"
 
-#include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace p2sr::loading {
 	namespace {
@@ -21,55 +27,38 @@ namespace p2sr::loading {
 
 		// engine.dll 0x10443c30: the server in this process (single player,
 		// a coop host).
+		// clang-format off
 		constexpr stage_step_t local_steps[]{
-		    { 0, 0 },
-		    { 2, 5 },
-		    { 3, 8 },
-		    { 6, 12 },
-		    { 7, 15 },
-		    { 8, 16 },
-		    { 9, 20 },
-		    { 11, 50 },
-		    { 13, 51 },
-		    { 14, 55 },
-		    { 15, 56 },
-		    { 16, 58 },
-		    { 17, 60 },
-		    { 18, 63 },
-		    { 19, 80 },
-		    { 20, 81 },
-		    { 21, 83 },
-		    { 22, 85 },
-		    { 23, 86 },
-		    { 24, 87 },
-		    { 25, 95 },
-		    { 26, 100 },
+		    { 0, 0 },   { 2, 5 },   { 3, 8 },   { 6, 12 },  { 7, 15 },  { 8, 16 },   { 9, 20 },  { 11, 50 },
+		    { 13, 51 }, { 14, 55 }, { 15, 56 }, { 16, 58 }, { 17, 60 }, { 18, 63 },  { 19, 80 }, { 20, 81 },
+		    { 21, 83 }, { 22, 85 }, { 23, 86 }, { 24, 87 }, { 25, 95 }, { 26, 100 },
 		};
+		// clang-format on
 
 		// engine.dll 0x10443d90: a client joining another server (a coop
 		// guest). connecting (stage 3) comes after the stages before it.
+		// clang-format off
 		constexpr stage_step_t remote_steps[]{
-		    { 0, 0 },
-		    { 1, 1 },
-		    { 12, 5 },
-		    { 13, 10 },
-		    { 15, 11 },
-		    { 16, 12 },
-		    { 17, 15 },
-		    { 3, 20 },
-		    { 18, 30 },
-		    { 19, 60 },
-		    { 20, 64 },
-		    { 21, 65 },
-		    { 22, 85 },
-		    { 23, 86 },
-		    { 24, 87 },
-		    { 25, 95 },
-		    { 26, 100 },
+		    { 0, 0 },   { 1, 1 },   { 12, 5 },  { 13, 10 }, { 15, 11 }, { 16, 12 }, { 17, 15 }, { 3, 20 },   { 18, 30 },
+		    { 19, 60 }, { 20, 64 }, { 21, 65 }, { 22, 85 }, { 23, 86 }, { 24, 87 }, { 25, 95 }, { 26, 100 },
 		};
+		// clang-format on
 
 		template < std::size_t count >
-		bool find_percent( const stage_step_t ( &steps )[ count ], std::int32_t stage, std::int32_t& percent ) noexcept {
+		std::int32_t find_next( const stage_step_t ( &steps )[ count ], std::int32_t percent ) noexcept {
+			std::int32_t next = 100;
+
+			for( const stage_step_t& step : steps ) {
+				if( step.m_percent > percent && step.m_percent < next )
+					next = step.m_percent;
+			}
+
+			return next;
+		}
+
+		template < std::size_t count >
+		bool find_percent( const stage_step_t ( &steps )[ count ], std::int32_t stage,
+		                   std::int32_t& percent ) noexcept {
 			for( const stage_step_t& step : steps ) {
 				if( step.m_stage == stage ) {
 					percent = step.m_percent;
@@ -95,17 +84,23 @@ namespace p2sr::loading {
 			return false;
 
 		file[ 0 ] = '\0';
+
 		if( !level || !level[ 0 ] )
 			return false;
 
+		// leave the folders out.
 		const char* start = level;
+
 		for( const char* at = level; *at; ++at ) {
 			if( *at == '/' || *at == '\\' )
 				start = at + 1;
 		}
+
+		// and the ending.
 		std::size_t length = std::strlen( start );
 		if( length > 4 && std::strcmp( start + length - 4, ".bsp" ) == 0 )
 			length -= 4;
+
 		copy_text( file, size, start, length );
 
 		return file[ 0 ] != '\0';
@@ -113,34 +108,53 @@ namespace p2sr::loading {
 
 	void describe_map( const char* file, map_text_t& text ) noexcept {
 		text = { };
+
+		// no map to name.
 		if( !file || !file[ 0 ] ) {
 			copy_text( text.m_name, "Loading" );
 			return;
 		}
 
 		const cm_map_t* maps = game_maps( );
+
 		for( std::size_t index = 0; index < game_map_count; ++index ) {
 			const cm_map_t& map = maps[ index ];
 			if( std::strcmp( map.m_file, file ) != 0 )
 				continue;
 
 			copy_text( text.m_name, map.m_name );
+			copy_text( text.m_file, file );
+
 			// the coop hubs and the calibration course belong to no course.
 			const transition_map_t* transition = find_transition_map( file );
-			const cm_chapter_t*     chapter    = transition && transition->m_chapter == 0 ? nullptr : find_chapter( map.m_mode, map.m_chapter );
-			if( chapter )
-				std::snprintf( text.m_where, sizeof( text.m_where ), "%s %u \xC2\xB7 %s", map.m_mode == cm_mode_t::coop ? "Course" : "Chapter", static_cast< unsigned >( chapter->m_number ),
-				               chapter->m_name );
+			if( transition && transition->m_chapter == 0 )
+				return;
+
+			const cm_chapter_t* chapter = find_chapter( map.m_mode, map.m_chapter );
+			if( !chapter )
+				return;
+
+			const char* kind = map.m_mode == cm_mode_t::coop ? "Course" : "Chapter";
+			std::snprintf( text.m_where, sizeof( text.m_where ), "%s %u \xC2\xB7 %s", kind,
+			               static_cast< unsigned >( chapter->m_number ), chapter->m_name );
+
 			return;
 		}
 
+		// not an official map: its file is its name.
 		copy_text( text.m_name, file );
 	}
 
 	std::int32_t stage_percent( std::int32_t stage, bool local_server, std::int32_t previous ) noexcept {
 		std::int32_t percent = previous;
-		const bool   listed  = local_server ? find_percent( local_steps, stage, percent ) : find_percent( remote_steps, stage, percent );
+		const bool   listed  = local_server ? find_percent( local_steps, stage, percent )
+		                                    : find_percent( remote_steps, stage, percent );
+
 		return listed && percent > previous ? percent : previous;
+	}
+
+	std::int32_t next_stage_percent( std::int32_t percent, bool local_server ) noexcept {
+		return local_server ? find_next( local_steps, percent ) : find_next( remote_steps, percent );
 	}
 
 	bool load_over( bool finished, bool loading, float frame_time, float& idle_seconds ) noexcept {
@@ -148,21 +162,23 @@ namespace p2sr::loading {
 			idle_seconds = 0.0f;
 			return false;
 		}
-		if( finished )
-			return true;
 
 		idle_seconds += frame_time;
-		return idle_seconds >= abandon_seconds;
+		return idle_seconds >= ( finished ? spawn_seconds : abandon_seconds );
 	}
 
-	// exponential: the same share of what is left in every equal step of
-	// time, so it reads the same whether frames come often or seldom.
-	float ease_progress( float shown, float target, float seconds ) noexcept {
-		if( target <= shown || seconds <= 0.0f )
-			return shown;
+	bool load_hangs( float frame_time, float& waiting_seconds ) noexcept {
+		if( frame_time >= busy_frame_seconds )
+			waiting_seconds = 0.0f;
+		else
+			waiting_seconds += frame_time;
 
-		const float next = target - ( target - shown ) * std::exp( -3.0f * seconds / ease_seconds );
-		return target - next < 0.1f ? target : next;
+		return waiting_seconds >= leave_seconds;
+	}
+
+	std::int32_t continued_percent( float base, std::int32_t percent ) noexcept {
+		const float bar = base + ( 100.0f - base ) * static_cast< float >( percent ) / 100.0f;
+		return bar >= 100.0f ? 100 : static_cast< std::int32_t >( bar );
 	}
 
 	LoadingScreen::~LoadingScreen( ) {
@@ -176,65 +192,203 @@ namespace p2sr::loading {
 		remove( );
 		m_sources = sources;
 		Ui& ui    = *m_sources.m_ui;
-		m_model   = ui.create_model( model_name );
+
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
-		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
-			return ui.bind_text( m_model, name, buffer, size );
-		};
-		m_installed = text( "name", m_text.m_name, sizeof( m_text.m_name ) ) && text( "where", m_text.m_where, sizeof( m_text.m_where ) ) && text( "file", m_file, sizeof( m_file ) ) &&
-		              m_badge.bind( ui, m_model ) && ui.bind_integer( m_model, "progress", &m_shown ) && ui.bind_decimal( m_model, "bar", &m_bar ) &&
-		              m_backdrop.bind( ui, m_model ) && ui.add_screen( screen_id, document );
+		// everything the document shows.
+		model_binder_t bind{ ui, m_model, this };
+		bind.value( "name", m_text.m_name );
+		bind.value( "where", m_text.m_where );
+		bind.value( "author", m_text.m_author );
+		bind.value( "file", m_text.m_file );
+		bind.value( "run_time", m_run_time );
+		bind.value( "progress", m_shown );
+		bind.value( "bar", m_bar );
+		bind.value( "can_leave", m_can_leave );
+		bind.also( m_badge.bind( ui, m_model ) );
+		bind.also( m_backdrop.bind( ui, m_model ) );
+		bind.event< &LoadingScreen::leave >( "leave" );
+		bind.event< &LoadingScreen::key >( "key" );
 
+		m_installed = bind.m_bound && ui.add_screen( screen_id, document );
 		return m_installed;
 	}
 
 	void LoadingScreen::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
+		m_listening = false;
+
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
+		m_backdrop.clear( );
+		workshop::remove_picture( m_picture );
+		m_picture[ 0 ]    = '\0';
+		m_pictured_number = 0;
+
 		m_model         = invalid_model;
 		m_open          = false;
+		m_held          = false;
+		m_can_leave     = false;
 		m_settle_frames = 0;
 		m_installed     = false;
 		m_sources       = { };
 	}
 
 	bool LoadingScreen::begin( const char* level, bool local_server ) {
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
+		if( !m_installed || !enabled( ) )
 			return false;
 
-		level_map( level, m_file, sizeof( m_file ) );
-		describe_map( m_file, m_text );
-		m_backdrop.show( m_file );
-		m_local_server   = local_server;
-		m_finished       = false;
-		m_idle_seconds   = 0.0f;
-		m_progress       = 0;
-		m_bar            = 0.0f;
-		m_shown          = 0;
-		m_start_us       = steady_us( );
-		m_last_update_us = m_start_us;
-		m_eased_us       = m_start_us;
-		m_thread         = os::current_thread_id( );
-		m_timing         = { 0, 0, -1, -1 };
+		// what this load shows. a coop guest's load has no name, but a held screen says the map already.
+		const bool named = level && level[ 0 ];
+		if( named || !m_held )
+			describe_load( level );
+
+		m_held = false;
+		start_bar( local_server );
+
+		// nobody can keep a single player load waiting.
+		m_coop = !local_server || cm::coop_map( m_file );
+
+		return show( );
+	}
+
+	bool LoadingScreen::hold( const char* level, std::int32_t percent, std::int32_t next ) {
+		if( !m_installed || !enabled( ) )
+			return false;
+
+		// a load that runs has the screen.
+		if( m_open && !m_held )
+			return true;
+
+		if( !m_held ) {
+			describe_load( level );
+			start_bar( true );
+			m_held = show( );
+		}
+
+		m_motion.reach( static_cast< float >( percent ), static_cast< float >( next ), steady_us( ) );
+		return m_held;
+	}
+
+	void LoadingScreen::release( ) {
+		if( !m_held )
+			return;
+
+		m_held = false;
+		close( );
+	}
+
+	// one load chained to another keeps the screen it has.
+	bool LoadingScreen::show( ) {
 		m_sources.m_ui->dirty_all( m_model );
+
 		if( m_open )
 			return true;
 
 		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
-		// frames don't run while the engine loads; the first ones after it
-		// close the screen, so it listens only while open or settling.
-		if( m_open && m_settle_frames == 0 )
-			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
-		if( m_open )
-			m_settle_frames = 0;
+		if( !m_open )
+			return false;
 
-		return m_open;
+		m_settle_frames = 0;
+		listen( );
+
+		return true;
+	}
+
+	// the map, its picture and the run's time.
+	void LoadingScreen::describe_load( const char* level ) {
+		level_map( level, m_file, sizeof( m_file ) );
+		describe_map( m_file, m_text );
+
+		// a workshop map by the name Steam gave it, with its author. both are in any alphabet.
+		const std::string name = m_sources.m_names.find( level );
+		if( !name.empty( ) ) {
+			copy_text( m_text.m_name, name );
+			copy_text( m_text.m_author, m_sources.m_names.author( level ) );
+			load_fallback_fonts( missing_font_scripts( m_text.m_name ) | missing_font_scripts( m_text.m_author ) );
+		}
+
+		show_picture( level );
+
+		// no time unless a fullgame run is going.
+		m_run_time[ 0 ] = '\0';
+		if( m_sources.m_run_time && !m_sources.m_run_time( m_sources.m_context, m_run_time, sizeof( m_run_time ) ) )
+			m_run_time[ 0 ] = '\0';
+	}
+
+	// a chamber's picture comes with the client. a workshop map's is read from the disk and stays until another map loads,
+	// so a restart reads nothing. the game's own stands in for a map without one.
+	void LoadingScreen::show_picture( const char* level ) {
+		const std::uint64_t number = workshop::map_number( level );
+
+		if( number != m_pictured_number ) {
+			// the document lets go of the last one first.
+			m_backdrop.clear( );
+			m_sources.m_ui->dirty_all( m_model );
+			workshop::remove_picture( m_picture );
+			m_picture[ 0 ]    = '\0';
+			m_pictured_number = number;
+
+			image_t behind;
+			if( number != 0 && m_sources.m_picture && m_sources.m_picture( m_sources.m_context, level, behind ) )
+				workshop::add_picture( behind, m_picture );
+		}
+
+		if( number == 0 )
+			m_backdrop.show( m_file );
+		else
+			m_backdrop.show( m_picture );
+	}
+
+	void LoadingScreen::start_bar( bool local_server ) {
+		// a load that starts while the screen is up (one load chained to
+		// another) carries on the bar from where it is.
+		m_base = m_open && !m_finished ? m_bar : 0.0f;
+
+		// a new load.
+		m_local_server   = local_server;
+		m_finished       = false;
+		m_idle_seconds   = 0.0f;
+		m_engine         = 0;
+		m_stage          = -1;
+		m_progress       = continued_percent( m_base, 0 );
+		m_start_us       = steady_us( );
+		m_last_update_us = m_start_us;
+		m_thread         = os::current_thread_id( );
+		m_timing         = { 0, 0, -1, -1 };
+		m_left           = false;
+		end_wait( );
+
+		if( m_base == 0.0f ) {
+			m_motion.start( 0.0f, m_start_us );
+			m_bar   = 0.0f;
+			m_shown = 0;
+		}
+		else
+			m_motion.carry_on( m_start_us );
+
+		// head for the first stage.
+		const std::int32_t next = continued_percent( m_base, next_stage_percent( 0, local_server ) );
+		m_motion.reach( m_base, static_cast< float >( next ), m_start_us );
+	}
+
+	// frames don't run while the engine loads; the first ones after it close the
+	// screen, so it listens only while open, settling or filling the bar.
+	void LoadingScreen::listen( ) {
+		if( m_listening )
+			return;
+
+		m_listening = true;
+		m_sources.m_events->add_listener< frame_event_t >( member_callback< &LoadingScreen::on_frame >, this );
+		m_sources.m_events->add_listener< level_start_event_t >( member_callback< &LoadingScreen::on_level_start >,
+		                                                         this );
 	}
 
 	// the engine calls this thousands of times a load; on any thread but the
@@ -243,51 +397,101 @@ namespace p2sr::loading {
 		if( !m_open || os::current_thread_id( ) != m_thread )
 			return;
 
+		// how long the game thread went without calling back.
 		const std::int64_t now = steady_us( );
 		if( now - m_last_update_us > m_timing.m_max_update_gap_us )
 			m_timing.m_max_update_gap_us = now - m_last_update_us;
+
 		m_last_update_us = now;
 		++m_timing.m_updates;
 
-		m_progress = stage_percent( stage, m_local_server, m_progress );
-		advance( now );
+		// a new stage: the bar goes there, then creeps towards the next one.
+		const std::int32_t engine = stage_percent( stage, m_local_server, m_engine );
+		if( engine != m_engine ) {
+			end_wait( );
+			m_engine   = engine;
+			m_progress = continued_percent( m_base, m_engine );
+
+			const std::int32_t next = continued_percent( m_base, next_stage_percent( m_engine, m_local_server ) );
+			m_motion.reach( static_cast< float >( m_progress ), static_cast< float >( next ), now );
+		}
+
+		m_stage = stage;
+
+		// presents are only counted when a step is due.
+		const bool counted = m_motion.due( now ) && m_sources.m_presents_seen;
+		advance( now, counted ? m_sources.m_presents_seen( m_sources.m_context ) : uncounted_presents );
+
 		if( m_sources.m_present )
 			m_sources.m_present( m_sources.m_context );
 	}
 
-	// the bar one step closer to the engine's percentage; the UI hears of it
-	// only when it moved enough to show.
-	void LoadingScreen::advance( std::int64_t now_us ) {
-		const float bar = ease_progress( m_bar, static_cast< float >( m_progress ), static_cast< float >( now_us - m_eased_us ) / 1000000.0f );
-		if( bar - m_bar < 0.01f && bar != static_cast< float >( m_progress ) )
+	// the bar's next step, if one is due; the UI hears of it only when it
+	// moved.
+	void LoadingScreen::advance( std::int64_t now_us, std::uint32_t presents ) {
+		if( !m_motion.advance( now_us, presents ) )
 			return;
 
-		m_eased_us = now_us;
-		if( bar != m_bar ) {
-			m_bar = bar;
-			m_sources.m_ui->dirty( m_model, "bar" );
-		}
+		m_motion.sample( now_us, m_stage );
+		m_bar = m_motion.value( );
+		m_sources.m_ui->dirty( m_model, "bar" );
 
-		const auto shown = static_cast< std::int32_t >( bar );
+		// the label shows whole percents.
+		const auto shown = static_cast< std::int32_t >( m_bar );
 		if( shown != m_shown ) {
 			m_shown = shown;
 			m_sources.m_ui->dirty( m_model, "progress" );
 		}
 	}
 
+	void LoadingScreen::stop_listening( ) {
+		m_sources.m_events->remove_listeners( this );
+		m_listening = false;
+
+		if( m_sources.m_settled )
+			m_sources.m_settled( m_sources.m_context );
+	}
+
 	void LoadingScreen::finish( ) {
 		if( !m_open )
 			return;
 
+		// the rest of the bar glides in while the screen fades out.
+		const std::int64_t now = steady_us( );
 		m_finished             = true;
-		m_timing.m_finished_us = steady_us( ) - m_start_us;
-		if( m_progress != 100 || m_shown != 100 ) {
-			m_progress = 100;
-			m_bar      = 100.0f;
-			m_shown    = 100;
-			m_sources.m_ui->dirty( m_model, "bar" );
-			m_sources.m_ui->dirty( m_model, "progress" );
-		}
+		m_timing.m_finished_us = now - m_start_us;
+		m_progress             = 100;
+		m_motion.finish( now );
+		end_wait( );
+	}
+
+	// the way out of a load that hangs.
+	void LoadingScreen::offer_leave( bool offered ) {
+		if( offered == m_can_leave )
+			return;
+
+		m_can_leave = offered;
+		m_sources.m_ui->dirty( m_model, "can_leave" );
+	}
+
+	// the load moves on, or is over: another wait starts from nothing.
+	void LoadingScreen::end_wait( ) {
+		m_waiting_seconds = 0.0f;
+		offer_leave( false );
+	}
+
+	void LoadingScreen::leave( ) {
+		if( !m_can_leave )
+			return;
+
+		end_wait( );
+		m_left = true;
+		m_sources.m_leave( m_sources.m_context );
+	}
+
+	void LoadingScreen::key( std::int32_t key ) {
+		if( key == ui_key::escape )
+			leave( );
 	}
 
 	void LoadingScreen::set_badge( const run_mode::badge_t& badge ) {
@@ -297,26 +501,52 @@ namespace p2sr::loading {
 		}
 	}
 
+	// a load that ends without a finish (it failed) fills the bar too.
 	void LoadingScreen::close( ) {
+		end_wait( );
+		m_motion.finish( steady_us( ) );
 		m_sources.m_ui->close( screen_id );
 		m_open               = false;
 		m_settle_frames      = settle_frames;
 		m_timing.m_closed_us = steady_us( ) - m_start_us;
+
 		if( m_sources.m_closed )
 			m_sources.m_closed( m_sources.m_context );
 	}
 
-	// only while open.
-	void LoadingScreen::on_frame( void* context, const frame_event_t& event ) {
-		auto* screen = static_cast< LoadingScreen* >( context );
-		if( !screen->m_open ) {
-			if( --screen->m_settle_frames == 0 )
-				screen->m_sources.m_events->remove_listener< frame_event_t >( &on_frame, screen );
+	// while open, settling or filling the bar; a frame presents the bar.
+	void LoadingScreen::on_frame( const frame_event_t& event ) {
+		advance( steady_us( ), uncounted_presents );
+
+		// closed: stop listening once the screen is gone and the bar is full.
+		if( !m_open ) {
+			if( m_settle_frames > 0 )
+				--m_settle_frames;
+
+			if( m_settle_frames == 0 && m_motion.full( ) )
+				stop_listening( );
+
 			return;
 		}
 
+		if( m_held )
+			return;
+
+		// is the load over without a level having started? one that the player left is, once the game says so.
 		const bool loading = event.m_state && event.m_state->m_loading;
-		if( load_over( screen->m_finished, loading, event.m_frame_time, screen->m_idle_seconds ) )
-			screen->close( );
+		if( load_over( m_finished || m_left, loading, event.m_frame_time, m_idle_seconds ) ) {
+			close( );
+			return;
+		}
+
+		// does it still go on?
+		if( m_coop && m_sources.m_leave )
+			offer_leave( load_hangs( event.m_frame_time, m_waiting_seconds ) );
+	}
+
+	// the first playable frame after the load: the screen fades into it.
+	void LoadingScreen::on_level_start( const level_start_event_t& ) {
+		if( m_open && m_finished )
+			close( );
 	}
 }

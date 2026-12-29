@@ -11,9 +11,6 @@ function(p2sr_configure_third_party target)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W0 /utf-8 /guard:cf)
     target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS)
-    if(CMAKE_GENERATOR MATCHES "Visual Studio")
-      target_compile_options(${target} PRIVATE /MP)
-    endif()
   else()
     target_compile_options(${target} PRIVATE -w)
     set_target_properties(${target} PROPERTIES
@@ -77,12 +74,12 @@ if(NOT WIN32)
   target_link_libraries(sqlite3 PUBLIC Threads::Threads m)
 endif()
 
-# stb_image, PNG only (the client's UI decodes TGA and JPEG itself):
+# stb_image, PNG and JPEG (the client's UI decodes TGA and its own baseline JPEGs itself):
 # stb/stb_image.c holds the implementation and its options.
 add_library(stb_image STATIC stb/stb_image.c)
 p2sr_configure_third_party(stb_image)
 target_include_directories(stb_image SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/stb")
-target_compile_definitions(stb_image PUBLIC STBI_ONLY_PNG STBI_NO_STDIO STBI_NO_HDR STBI_NO_LINEAR STBI_MAX_DIMENSIONS=8192)
+target_compile_definitions(stb_image PUBLIC STBI_ONLY_PNG STBI_ONLY_JPEG STBI_NO_STDIO STBI_NO_HDR STBI_NO_LINEAR STBI_MAX_DIMENSIONS=8192)
 
 # Monocypher, for the demo signature (#980): the core and its optional
 # RFC 8032 Ed25519 (SHA-512), which openssl's ed25519 keys match.
@@ -292,9 +289,27 @@ add_library(rmlui STATIC
   rmlui/Source/Core/XMLParser.cpp
 )
 p2sr_configure_third_party(rmlui)
+# RmlUi is most of the vendored code, ~190 small files that each parse the same
+# large headers again, so it compiles in unity batches of 16 files (#1156); its
+# sources are unchanged. The files below define a file-scope name another file
+# also defines (instance, IsTextElement, ...) and compile on their own; with
+# them out, all of RmlUi compiles as a single batch, so any batching does.
+set_target_properties(rmlui PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 16)
+set_source_files_properties(
+  rmlui/Source/Core/StyleSheetFactory.cpp
+  rmlui/Source/Core/StyleSheetParser.cpp
+  rmlui/Source/Core/StyleSheetSelector.cpp
+  rmlui/Source/Core/StyleSheetSpecification.cpp
+  rmlui/Source/Core/TemplateCache.cpp
+  rmlui/Source/Core/WidgetScroll.cpp
+  PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON
+)
 target_include_directories(rmlui SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/rmlui/Include")
 target_compile_definitions(rmlui
   PRIVATE RMLUI_FONT_ENGINE_FREETYPE RMLUI_VERSION="6.3"
+    # a batch with a file that includes <windows.h> must keep std::min, std::max
+    # and RmlUi's own names (URL::SetPort) free of its macros.
+    NOMINMAX WIN32_LEAN_AND_MEAN
   PUBLIC RMLUI_STATIC_LIB
 )
 target_link_libraries(rmlui PRIVATE freetype)

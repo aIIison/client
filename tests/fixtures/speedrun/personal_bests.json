@@ -1,0 +1,161 @@
+{
+ "data": [
+  {
+   "place": 4,
+   "run": {
+    "id": "m3ok61dm",
+    "category": "l9kv40kg",
+    "level": null,
+    "times": {
+     "primary": "PT20M7.360S",
+     "primary_t": 1207.36,
+     "realtime": "PT20M7.360S",
+     "realtime_t": 1207.36,
+     "realtime_noloads": null,
+     "realtime_noloads_t": 0,
+     "ingame": null,
+     "ingame_t": 0
+    },
+    "values": {
+     "38dj54e8": "81074vpl",
+     "9l7x7xzn": "z196dyy1",
+     "j84pgdy8": "1py8d5k1"
+    }
+   }
+  },
+  {
+   "place": 25,
+   "run": {
+    "id": "yd5085vm",
+    "category": "l9kv40kg",
+    "level": null,
+    "times": {
+     "primary": "PT27M14.733S",
+     "primary_t": 1634.733,
+     "realtime": "PT27M14.733S",
+     "realtime_t": 1634.733,
+     "realtime_noloads": null,
+     "realtime_noloads_t": 0,
+     "ingame": null,
+     "ingame_t": 0
+    },
+    "values": {
+     "38dj54e8": "mln3x8nq",
+     "9l7x7xzn": "z196dyy1",
+     "j84pgdy8": "1py8d5k1"
+    }
+   }
+  },
+  {
+   "place": 10,
+   "run": {
+    "id": "yd5rl3qm",
+    "category": "xd1v634d",
+    "level": "29v50ond",
+    "times": {
+     "primary": "PT3M24.250S",
+     "primary_t": 204.25,
+     "realtime": "PT3M24.250S",
+     "realtime_t": 204.25,
+     "realtime_noloads": null,
+     "realtime_noloads_t": 0,
+     "ingame": null,
+     "ingame_t": 0
+    },
+    "values": {
+     "ylq9ddz8": "814x64jq",
+     "9l7x7xzn": "z196dyy1",
+     "j84pgdy8": "1py8d5k1"
+    }
+   }
+  },
+  {
+   "place": 14,
+   "run": {
+    "id": "y9xlxrry",
+    "category": "l9kv40kg",
+    "level": null,
+    "times": {
+     "primary": "PT26M25.433S",
+     "primary_t": 1585.433,
+     "realtime": "PT26M25.433S",
+     "realtime_t": 1585.433,
+     "realtime_noloads": null,
+     "realtime_noloads_t": 0,
+     "ingame": null,
+     "ingame_t": 0
+    },
+    "values": {
+     "38dj54e8": "mln3x8nq",
+     "j84pgdy8": "1py8d5k1"
+    }
+   }
+  },
+  {
+   "place": 5,
+   "run": {
+    "id": "y9jjod2m",
+    "category": "prkl4wdn",
+    "level": null,
+    "times": {
+     "primary": "PT34M57.117S",
+     "primary_t": 2097.117,
+     "realtime": "PT34M57.117S",
+     "realtime_t": 2097.117,
+     "realtime_noloads": null,
+     "realtime_noloads_t": 0,
+     "ingame": null,
+     "ingame_t": 0
+    },
+    "values": {
+     "e8mqoden": "le26rzzl",
+     "j84pgdy8": "1py8d5k1"
+    }
+   }
+  },
+  {
+   "place": 1,
+   "run": {
+    "id": "m38r96wy",
+    "category": "jzd33ndn",
+    "level": null,
+    "times": {
+     "primary": "PT36M26.200S",
+     "primary_t": 2186.2,
+     "realtime": "PT36M26.200S",
+     "realtime_t": 2186.2,
+     "realtime_noloads": null,
+     "realtime_noloads_t": 0,
+     "ingame": null,
+     "ingame_t": 0
+    },
+    "values": {
+     "r8rooe08": "p12wvdd1",
+     "9l7x7xzn": "p12r4mdl"
+    }
+   }
+  },
+  {
+   "place": 5,
+   "run": {
+    "id": "zg0xwlvm",
+    "category": "jzd33ndn",
+    "level": null,
+    "times": {
+     "primary": "PT55M53.717S",
+     "primary_t": 3353.717,
+     "realtime": "PT55M53.717S",
+     "realtime_t": 3353.717,
+     "realtime_noloads": null,
+     "realtime_noloads_t": 0,
+     "ingame": null,
+     "ingame_t": 0
+    },
+    "values": {
+     "r8rooe08": "p12wvdd1",
+     "9l7x7xzn": "z196dyy1"
+    }
+   }
+  }
+ ]
+}

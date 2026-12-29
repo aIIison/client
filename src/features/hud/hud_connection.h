@@ -1,16 +1,13 @@
 #pragma once
 
-#include "coop_logic.h"
+#include "bridge/coop_logic.h"
 #include "hud_readouts.h"
 
 #include <cstdint>
 
-// the coop connection element (#612): the link to the partner as the engine's
-// own net channel measures it (EngineBridge::coop_connection), its ping,
-// packet loss and choke, calm while the connection is fine and warning while
-// it isn't, so a player can tell lag from a misplay. Nothing is sent to the
-// partner to measure it. Pure functions on plain data, so the tests feed it
-// connections.
+// the coop connection element: the link to the partner as the engine's own net channel measures it
+// (EngineBridge::coop_connection), so a player can tell lag from a misplay. nothing is sent to the partner to measure
+// it. pure functions on plain data, so the tests feed it connections.
 namespace p2sr::hud {
 	// how often the element reads the channel while it shows: the engine's
 	// numbers are averages already, and a number that changed every frame
@@ -25,6 +22,11 @@ namespace p2sr::hud {
 	// once it warned, it keeps warning this long after the last bad reading,
 	// so a connection on the edge doesn't flicker between the two.
 	inline constexpr double connection_warning_hold_seconds{ 3.0 };
+
+	// how often an online session asks for the game's own connection warning, and how long the HUD stays clear of it
+	// after the last answer that it shows: the engine's lines stay for a second after nothing sends them any more.
+	inline constexpr double warning_check_seconds{ 0.25 };
+	inline constexpr double warning_hold_seconds{ 1.5 };
 
 	// what the element shows: one row, which the HUD's model binds as a list.
 	struct connection_view_t {
@@ -45,6 +47,7 @@ namespace p2sr::hud {
 		std::int32_t m_loss;
 		std::int32_t m_choke;
 	};
+
 	connection_reading_t read_connection( const coop_connection_t& connection ) noexcept;
 
 	// the element's view, read now and then, and its warning's hold.
@@ -64,10 +67,15 @@ namespace p2sr::hud {
 		void clear( ) noexcept;
 
 		// the status shown in place of the reading's: the layout editor's
-		// "Coop only" over its sample outside coop (#875).
+		// "Coop only" over its sample outside coop.
 		void set_status( const char* text ) noexcept;
 
 		const connection_view_t& view( ) const noexcept {
+			return m_view;
+		}
+
+		// the view to narrow its widths in (Hud::settle_widths).
+		connection_view_t& view( ) noexcept {
 			return m_view;
 		}
 

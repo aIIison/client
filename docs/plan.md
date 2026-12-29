@@ -17,10 +17,10 @@ How to pick up and ship a task is in [AGENTS.md](../AGENTS.md) and [CONTRIBUTING
 ### Goals
 - **Fast**: performance is a feature. Our own code costs close to nothing per frame, and we
   ship p2boost's performance work on top, so the client is faster than the stock game.
-- **Instant**: boot straight into our menu. No intro videos, no menu background map, no workshop UI.
+- **Instant**: boot straight into our menu. No intro videos, no menu background map.
 - **Both platforms**: Windows and Linux are both first-class. A feature isn't done until it
   works on both.
-- **Professional**: one design system, quiet HUD, no "cheat menu" look. See the [mockups](mockups/).
+- **Professional**: one design system, quiet HUD, no "cheat menu" look. See [design.md](design.md).
 - **Runner-first**: CM chamber browser with PBs and WR gaps, instant restart, attempt history,
   PB ghost, auto demos, autosplits and load removal for fullgame.
 - **Honest**: a clear Run mode vs Practice mode. Run mode locks out anything not legal for runs
@@ -75,8 +75,7 @@ the same power with a much easier workflow.
   is pinned to an upstream commit. An updater (worker thread, opt-out) fetches newer upstream
   commits into `<user data>/triggers/base/` and converts them, so trigger fixes reach players
   without a client release. Your own triggers and edits live in `<user data>/triggers/user/`
-  and override the base set per map, so an update never overwrites your work. A user set can be
-  exported back to SAR's cfg syntax for people who still use SAR.
+  and override the base set per map, so an update never overwrites your work.
 - **Legality**: triggers only time; they never change gameplay, so they're allowed in Run mode.
   Split times from triggers are personal and are not used for board submissions.
 
@@ -88,14 +87,8 @@ the same power with a much easier workflow.
   only for now; game profiles stay a struct so a mod profile can be added later.
 
 ### Mockups
-| Screen | Preview | Source |
-|---|---|---|
-| Main menu | [main.png](mockups/main.png) | [Main.dc.html](mockups/Main.dc.html) |
-| Challenge Mode browser | [challengemode.png](mockups/challengemode.png) | [ChallengeMode.dc.html](mockups/ChallengeMode.dc.html) |
-| In-run HUD | [hud.png](mockups/hud.png) | [Hud.dc.html](mockups/Hud.dc.html) |
-
-The `.dc.html` files open directly in a browser (`support.js` renders them). All numbers in them
-are sample data.
+The menus are drawn in [menus.html](mockups/menus.html), the HUD and its editor in [hud.html](mockups/hud.html); both open in a
+browser. [design.md](design.md) says what every screen shows. All numbers in the drawings are sample data.
 
 ---
 
@@ -153,19 +146,28 @@ patched binaries, no swapped DLLs, no edited `.cfg`, `gameinfo.txt` or VPK files
 ours dropped into the game folders. Everything the client changes, it changes **at runtime, in
 memory**, and it is gone when the game closes. Uninstalling means removing the client's folder and its shortcuts.
 
+One exception (maintainer, 2026-12-11, #1018): a demo the player records with the game's own
+`record` command lands where the engine puts it, usually the game folder. Once the engine has
+closed that file, the client appends the file's Plugin Demo Data signature to it, finishing a file
+the engine itself just wrote. The client never creates, replaces or deletes anything else in the
+install, and never touches any other existing file there.
+
 | What | Where |
 |---|---|
 | Binaries (`p2sr`, `p2sr_core`) | The client folder, wherever the user puts it. `scripts/install.ps1` defaults to `%LOCALAPPDATA%\Programs\P2SR Client` / `~/.local/share/p2sr-client` |
-| User data: config, SQLite store, logs | `%APPDATA%\P2SR Client` / `$XDG_DATA_HOME/p2sr-client` (`-p2sr_data <path>` overrides, for a portable setup) |
+| User data: `settings.ini` (player choices), `state.ini` (what menus remember), `custom_actions.json` (the player's custom actions), `hud_layouts.json` (the HUD layouts per mode), SQLite store, logs; an older `config.ini` is converted once and kept in `backups/` | `%APPDATA%\P2SR Client` / `$XDG_DATA_HOME/p2sr-client` (`-p2sr_data <path>` overrides, for a portable setup) |
 | Mods | `<user data>/mods/<mod id>/` |
-| Recorded demos, downloaded demos, board cache | `<user data>/demos/`, `<user data>/cache/` |
+| Recorded demos, downloaded demos, board and update caches | `<user data>/demos/`, `<user data>/cache/` (`update_check.json`, `update_releases.json` among them) |
+| Workshop maps the player downloaded | `<user data>/workshop/maps/workshop/<number>/<name>.bsp`, a search path except in the official coop maps |
 | Our UI, fonts, client config | The client folder or user data, mounted into the game at runtime as a search path |
 
 Things the game itself needs to see (our demos for `playdemo`, our UI assets) are reached by
 adding search paths or redirecting file paths at runtime, never by copying into the install.
 The game's own writes in normal play (its `config.cfg`, its screenshots) are the game's business;
-the client does not add to them. Tasks 1.1, 1.6 and 2.3 confirm the runtime mechanism (DLL
-search path, file-system search path, where `record` writes) with REA.
+the client writes nothing there itself. It only has the game write its `config.cfg` with the game's own
+writer when the player changed something in it (`src/engine/bridge/game_config.h`).
+Tasks 1.1, 1.6 and 2.3 confirm the runtime mechanism (DLL search path, file-system search
+path, where `record` writes) with REA.
 
 ### Binaries
 | Target | Windows | Linux | Purpose |
@@ -183,20 +185,22 @@ Every `src/` subfolder is an include directory, so includes are bare filenames
 ```
 src/
   os/          the only OS-specific layer: module enumeration, memory protection, threads,
-               paths, dynamic loading, window and input, calling-convention aliases, asm thunks per compiler
+               paths, dynamic loading, window and input, compiler words, asm thunks per compiler
   boot/        p2sr.exe (Windows) and p2sr wrapper (Linux)
-  core/        library entry, Client class, feature table, events, file and text helpers, test mode, version
-  memory/      hooks, patterns, VMT, x86 helpers, PE and ELF image parsing (seeded from p2boost)
+  util/        general helpers that don't know the client: text, files, SHA-256, BLAKE3, Ed25519, JSON,
+               the job queue, SPSC ring, callbacks, clocks and tick conversions; depends only on os/
+  util/memory/ hooks, patterns, VMT, x86 helpers, PE and ELF image parsing (seeded from p2boost)
+  core/        library entry, Client class, feature table, events, test mode, version
   engine/      interfaces, SDK types, console output, cvars, game context, game profiles per OS (seeded from p2boost)
   platform/    renderer chain check, D3D9 (DXVK) present/reset hook
   ui/          RmlUi integration: render backend, system/file interfaces, font loading
   ui/theme/    RCSS design system (tokens, components)
   ui/screens/  RML documents per screen
   data/        SQLite store (attempts, PBs, splits), config (`config.cpp`), CM map table
-  features/    attempts/  boards/  cm/  console/  coop/  coop_lobby/  demos/  demos_screen/  fullgame/
-               fullgame_screen/  game_options/  ghost/  hud/  loading/  menu/  modpacks/  pause/
-               practice/  practice_screen/  restart/  run_mode/  settings/  timer/  triggers/
-               (the engine side of coop lives in engine/coop_*)
+  features/    boards/  challenge_mode/  console/  coop/  custom_actions/  demo_files/  demos/
+               fullgame/  game_options/  hud/  import/  loading/  menus/  modpacks/  practice/
+               recorded_partner/  run/  settings/  triggers/  update_check/  viewsnaps/
+               (the engine side of coop lives in engine/bridge/coop_*)
   fixes/       performance fixes (ported from p2boost)
   frontend/    front-end trims: no intro, no background map, stock menu hidden
   mods/        mod loader, manifest parsing, the C API implementation, mod manager backend
@@ -220,7 +224,7 @@ Wave 0 writes these headers and the doc that explains them. After that, changing
   `install_features( )` wraps each call in `require( ok, "message" )`, so a failed feature stays
   off and is listed by `p2sr_status` instead of crashing the game.
 - **`core/feature_table.h`**: one row per feature (like p2boost's `fix_table.h`): name, default,
-  help text, and a **run status**: `allowed`, `pending_approval` (e.g. modpacks, not
+  help text, and a **run status**: `allowed`, `pending_approval` (timing-neutral, not
   yet verified) or `practice_only`. The Run-mode badge is computed from this table.
 - **`core/events.h`**: typed game events with listeners as plain function pointers plus a
   `void* context` (p2boost's callback style): `map_loaded`, `level_start`, `level_end`,
@@ -231,7 +235,7 @@ Wave 0 writes these headers and the doc that explains them. After that, changing
 - **`data/store.h`**: attempts, PBs, splits, sessions. Pure C++ API, SQLite hidden behind it.
 - **`core/config.h`**: typed settings with defaults, one value each in every game mode, change events.
 - **`os/os.h`** and **`os/abi.h`**: everything platform-specific the rest of the code needs,
-  behind one API, plus calling-convention aliases. Written by task 0.6, frozen when it lands.
+  behind one API, plus the calling conventions and a few compiler words. Written by task 0.6, frozen when it lands.
 
 - **`sdk/p2sr_mod.h`**: the public mod API (section 4). Unlike the internal contracts above, this
   one is a promise to people outside the project: versioned, append-only, never broken within
@@ -239,9 +243,8 @@ Wave 0 writes these headers and the doc that explains them. After that, changing
 
 Anything a feature needs from the game goes through `engine/` and `core/events.h`.
 Features never sig-scan or hook on their own; they ask the engine layer for a new event or getter.
-Only `engine/`, `platform/`, `fixes/` and `frontend/` scan and hook. Each of those areas keeps its
-signatures in its own per-OS files (`<area>/signatures_windows.cpp`, `<area>/signatures_linux.cpp`),
-and `game::profile_t` (task 0.3) aggregates them, so parallel tasks never edit the same signature file.
+Only `engine/`, `platform/`, `fixes/` and `frontend/` scan and hook. What they look for is declared once,
+for both OSes, with the game class it belongs to in `source_sdk/`.
 
 ### Third-party
 | Library | Why | License |
@@ -288,7 +291,7 @@ each fix is one class, one feature-table row, signature-checked and fail-closed.
   log, 2026-12-03). A single `p2sr_performance 0|1` switch still turns them all off at once.
 - **Measured, not assumed.** p2boost's benchmark harness (`bench.ps1`) is ported to run on both
   OSes. Any new fix comes with numbers, the same way p2boost's do.
-- **DXVK upgrade.** p2boost's tested DXVK build (3.0.2) is an option, *Newer DXVK* (#383): the
+- **DXVK upgrade.** p2boost's tested DXVK build (3.0.2) is the one the game draws through (#383, #2173): the
   core loads it from the client folder while `p2sr.exe` starts, before `launcher.dll` and so
   before the game asks for its own copy. The game's `bin/dxvk_d3d9.dll` is never replaced (see
   "The game install is never modified"). Windows first; Linux in #389.
@@ -340,9 +343,10 @@ however its author likes, never merged into the client.
 - **Fail closed:** a mod with a bad manifest, wrong API version or missing binary for this OS
   isn't loaded and shows why. A mod's failures never disable client features.
 - **Safe mode:** launch with `-p2sr_safe` to start with every mod disabled.
-- **Run legality:** content mods are always fine. Any enabled native mod turns the Run-mode
-  badge to "Unverified mods loaded" unless it's on a verifier-approved list (a later decision),
-  and a mod that declares itself `practice_only` is disabled in Run mode.
+- **Run legality:** a content mod whose files aren't on the approved list marks the run unverified
+  (#1758). While a native mod is loaded no attempt counts, and the badge says "Unverified
+  mods", unless it's first-party or on a verifier-approved list (a later decision). A mod that
+  declares itself `practice_only` gets no events or commands in Run mode.
 - **Distribution is the author's business:** a mod is a folder or a zip. A mod index or browser
   is a possible later feature, not part of this plan.
 
@@ -371,7 +375,7 @@ Endpoints the client reads (checked 2026-11-27):
 |---|---|---|
 | Chapters and maps | `GET /chapters`, `GET /chapter/{id}/maps`, `GET /maps` | built-in map table |
 | A chamber's board | `GET /map/sp/{steam_map_id}`, `GET /map/coop/{steam_map_id}`: rank, points, score (centiseconds), player name and avatar, `demo_id`, `youtube_id`, `autorender_id` | `GET /chamber/{id}/json` |
-| A player | `GET /profile/{profile_number}`, `GET /profile/scores/{profile_number}` | not used |
+| A player | `GET /profile/{profile_number}` (points, places and ranks, for the main menu's player card), `GET /profile/points_peak/{profile_number}` (the most points ever, which keep the Legends role), `GET /profile/scores/{profile_number}` | not used |
 | A player's runs on a map (PB history, #166) | `GET /changelog?profile_number={id}&chamber={steam_map_id}&limit=64` | not used |
 | A run's demo | `GET /demos/{demo_id}/file` (`.dem`, attachment) | `GET /getDemo?id={changelog_id}` (redirects to the file) |
 | Auto-submit (later) | `POST /api-v2/{validate-user, current-pb, top-scores, auto-submit}` with the player's submit key (SAR-compatible) | same |
@@ -383,7 +387,6 @@ Endpoints the client reads (checked 2026-11-27):
 - **Watch any run.** Every board entry with a demo has a **Watch** button. The client downloads
   the demo to a cache, plays it in-game with our playback controls (play/pause, seek, speed,
   frame step, the runner's inputs on the HUD), and returns to the CM browser when it ends.
-- **Watch the video** opens the autorender or YouTube link in the browser when there is one.
 - **Race a board run (Wave 3+).** The PB ghost (3.4) also accepts a board demo, so you can race
   the WR's ghost.
 - **Submit (Wave 4, gated).** Auto-submit through the boards' SAR-compatible `/api-v2` with the
@@ -393,7 +396,8 @@ Endpoints the client reads (checked 2026-11-27):
 - **Never on the game thread.** Requests and downloads run on the network worker; results are
   cached in the store with a time-to-live, so the CM browser opens instantly and works offline.
 - **Good citizen.** `User-Agent: P2SR-Client/<version>`, gzip, conditional requests, no
-  background polling faster than every few minutes, demo cache with a size limit.
+  background polling faster than every few minutes, no second request for the same thing within a few
+  seconds unless a button asks for it, demo cache with a size limit.
 - **HTTP lives in `os/`.** WinHTTP on Windows, libcurl (from the Steam Runtime) on Linux,
   behind `os/http.h`. No TLS or HTTP library gets vendored.
 - **Mods can read boards** through the mod API (read-only, cached).
@@ -408,7 +412,7 @@ OSes) is done with **REA** (Reverse Engineer Anything): the `rea` MCP server and
 
 - **Every signature, offset and vtable slot has a note.** `docs/re/<topic>.md` records the
   module, the function, the signature for each OS, how it was found, and REA's evidence. A
-  signature added to `game_profile` without a matching note doesn't merge.
+  signature added without a matching note doesn't merge.
 - **Windows and Linux are compared in REA.** The Linux build has symbols in some modules, which
   makes it the easiest place to name functions. REA's cross-binary compare then finds the
   Windows counterparts, and the other way round.
@@ -445,16 +449,16 @@ Wave 4  HUD editor · Leaderboard lookup · DXVK upgrade · Packaging · Polish
 
 ### Wave 0: Foundation
 0.1 landed first; 0.2–0.5 and 0.7 then ran in parallel; 0.6 followed 0.2 and 0.3. With 0.6
-landed, `memory/` and `engine/` build on both OSes.
+landed, `util/memory/` and `engine/` build on both OSes.
 
 | # | Task | Output |
 |---|---|---|
 | 0.1 | Repo skeleton | CMake 3.24 + presets `vs2022-x86` and `linux-x86` (Ninja, Clang `-m32`), C++17, warnings as errors on both compilers, static runtime (`/MT`, `-static-libstdc++ -static-libgcc`), per-area `sources.cmake`, pwsh 7 scripts, CI matrix (`windows-2022` + `ubuntu` with multilib), empty targets for all binaries |
-| 0.2 | Seed from p2boost | `src/memory/` and `src/engine/` copied in and building on Windows; p2boost-only bits removed |
+| 0.2 | Seed from p2boost | `src/util/memory/` and `src/engine/` copied in and building on Windows; p2boost-only bits removed |
 | 0.3 | Freeze contracts | Headers listed in section 2 with stub implementations + `docs/contracts.md` |
 | 0.4 | Vendor third-party | RmlUi + FreeType + SQLite in `third_party/`, building as static libs on both OSes |
 | 0.5 | Test harness | `p2sr_tests` in p2boost's style, one file per area, run on both OSes in CI |
-| 0.6 | OS layer + Linux port of memory/ | `src/os/`: module enumeration (PE/ELF), memory protection, calling-convention aliases, per-compiler asm thunks; `memory/` tests pass on Linux |
+| 0.6 | OS layer + Linux port of util/memory/ | `src/os/`: module enumeration (PE/ELF), memory protection, calling-convention aliases, per-compiler asm thunks; `util/memory/` tests pass on Linux |
 | 0.7 | Renderer and loader RE (REA) | `docs/re/renderer.md` and `docs/re/loader.md`: the Vulkan module chain and D3D9 device on both OSes, what `portal2.exe` does before `LauncherMain`, how the Linux start script and Steam Runtime launch the game |
 
 ### Wave 1: Platform (7 parallel tracks)
@@ -477,12 +481,12 @@ landed, `memory/` and `engine/` build on both OSes.
 | 2.3 | **Demos**: auto record, naming, PB flagging, demo index in store | 1.3, 1.4 |
 | 2.4 | **HUD system**: HUD layer, element registry, timer/speed/inputs/status elements | 1.2, 1.5, 2.2 for timer element |
 | 2.5 | **Settings screen**: searchable settings with descriptions, bind editor | 1.4, 1.5 |
-| 2.6 | **Front-end trims**: skip intro, no background map, stock menu hidden, no workshop/puzzlemaker UI | 1.1, 1.6 |
+| 2.6 | **Front-end trims**: skip intro, no background map, stock menu hidden, no puzzlemaker UI | 1.1, 1.6 |
 | 2.7 | **Port p2boost performance fixes (Windows)**: every fix from p2boost's `src/fixes/` and its performance features, `pending_approval` run status (`allowed` since #580), `p2sr_performance` switch | 0.6, 1.3 |
 | 2.8 | **Benchmark harness**: port `bench.ps1` to pwsh 7 on both OSes (net console, ABBA rounds, confidence intervals) | 1.1, 1.6 |
 | 2.9 | **Mod loader**: discover and validate mods, load native libraries, implement the v1 API over the internal contracts, safe mode, Mods screen backend | 1.7, 1.3, 1.4, 1.2 |
 | 2.11 | **Coop RE (REA)**: what a guest of a stock host can see (entity inputs, positions, CM timer, flags), how splitscreen and online coop differ, a detection channel between two client players that a stock game ignores; `docs/re/coop.md` | 0.7, 1.3 |
-| 2.12 | **Triggers core**: rule model, `<map>.triggers.json` format, matcher driven by engine events, importer and exporter for SAR's `sar_speedrun_cc_*` syntax, tested against the whole portal2-mtriggers set | 1.3, 1.4, 2.2 |
+| 2.12 | **Triggers core**: rule model, `<map>.triggers.json` format, matcher driven by engine events, importer for SAR's `sar_speedrun_cc_*` syntax, tested against the whole portal2-mtriggers set | 1.3, 1.4, 2.2 |
 | 2.10 | **Leaderboard client**: `os/http.h` (WinHTTP / libcurl), `src/leaderboard/` models for the new and old boards, worker queue, store cache with TTL, demo download cache; tested against recorded JSON | 0.6, 1.4 |
 
 ### Wave 3: Runner features
@@ -493,7 +497,7 @@ landed, `memory/` and `engine/` build on both OSes.
 | 3.3 | **Instant restart** + auto-restart-when-behind | 2.2, 1.3 |
 | 3.4 | **PB ghost**: record positions per tick, replay as ghost | 2.2, 2.3 |
 | 3.5 | **Run/Practice mode** enforcement + legal badge from the feature table | 1.3, 0.3 |
-| 3.6 | **Practice tools**: savestates, bookmarks, trigger view, segment loops | 3.5 |
+| 3.6 | **Practice tools**: savestates, bookmarks, trigger view | 3.5 |
 | 3.7 | **Fullgame**: autosplitter, load removal, categories | 2.2, 1.3 |
 | 3.8 | **LiveSplit bridge** (server protocol; LiveSplit One on Linux), built as a first-party mod on the public API | 2.2, 2.9 |
 | 3.9 | **Performance fixes on Linux**: Linux signatures for every ported fix, one REA note each | 2.7 |
@@ -548,11 +552,12 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
    `os:both` engine task can deliver one OS and open a linked "port to <os>" issue, so a Windows
    contributor and a Linux contributor can work at the same time.
 6. **Parallel locally with worktrees.** One person can run several agents at once:
-   `git worktree add ../client-<issue> -b <issue>-<slug>` per agent.
+   `git worktree add .claude/worktrees/<issue> -b <issue>-<slug>` per agent.
 7. **Small PRs, fast merges.** A PR should be reviewable in minutes. CI (format check, build and
-   tests on both OSes) must be green. CI runs only when needed: on ready (non-draft) PRs that
-   change code or build files, on release tags and on demand; never on docs-only changes or
-   on main after a merge. Agents check locally first and push once. Contract changes need a separate `contract` issue approved first.
+   tests on both OSes) must be green when a change needs it (AGENTS.md, step 5). It runs on ready (non-draft) PRs that
+   change code or build files and don't say `[skip ci]`, on release tags and on demand; never on docs-only changes or
+   on main after a merge (a daily run on main only refreshes the compiler cache,
+   [releasing.md](releasing.md#ci-builds-and-the-compiler-cache)). Agents check locally first and push once. Contract changes need a separate `contract` issue approved first.
 8. **Spec gaps become issues, not guesses.** If an agent finds the spec is missing something,
    it opens a `question` issue and keeps to its scope.
 9. **Everything the humans say is written down.** Every instruction, preference or decision a

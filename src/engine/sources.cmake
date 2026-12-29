@@ -1,34 +1,61 @@
 # engine/: interfaces, console, game state, events from the engine (tasks 0.2, 1.3).
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
-# everything OS-specific goes through os/; the per-OS facts are in the
-# signature files.
+# everything OS-specific goes through os/. the game's own classes, with where
+# their functions are on each OS, are in src/source_sdk/; the few of its files
+# with code are listed here too.
 list(APPEND P2SR_LIBRARY_SOURCES
-  src/engine/asset_mounts.cpp
-  src/engine/bridge_logic.cpp
+  src/engine/aliases.cpp
+  src/engine/assets/asset_mounts.cpp
+  src/engine/bridge/bridge_demos.cpp
+  src/engine/bridge/bridge_entities.cpp
+  src/engine/bridge/bridge_install.cpp
+  src/engine/bridge/bridge_logic.cpp
+  src/engine/bridge/bridge_parts.cpp
+  src/engine/bridge/bridge_server.cpp
+  src/engine/bridge/bridge_views.cpp
+  src/engine/bridge/search_paths.cpp
   src/engine/console.cpp
   src/engine/console_capture.cpp
   src/engine/console_log.cpp
   src/engine/console_commands.cpp
-  src/engine/debug_commands.cpp
+  src/engine/bridge/debug_commands.cpp
   src/engine/demo_player.cpp
   src/engine/demo_recorder_data.cpp
-  src/engine/coop_bridge.cpp
-  src/engine/coop_logic.cpp
-  src/engine/engine_bridge.cpp
+  src/engine/bridge/captions.cpp
+  src/engine/bridge/coop_bridge.cpp
+  src/engine/bridge/coop_guest.cpp
+  src/engine/bridge/coop_logic.cpp
+  src/engine/bridge/engine_bridge.cpp
+  src/engine/bridge/finished_courses.cpp
+  src/engine/bridge/game_config.cpp
   src/engine/game_profile.cpp
-  src/engine/key_releases.cpp
+  src/engine/bridge/held_input.cpp
+  src/engine/menu_start.cpp
+  src/source_sdk/client/entities.cpp
+  src/source_sdk/server/datamap.cpp
+  src/source_sdk/server/entities.cpp
+  src/engine/bridge/key_releases.cpp
   src/engine/key_values.cpp
-  src/engine/map_entities.cpp
+  src/engine/world/map_entities.cpp
+  src/engine/assets/mixer_mute.cpp
   src/engine/mod_console.cpp
-  src/engine/model_reload.cpp
-  src/engine/player_model.cpp
-  src/engine/sound_reload.cpp
-  src/engine/world_draw.cpp
-  src/engine/world_view.cpp
+  src/engine/assets/model_reload.cpp
+  src/engine/bridge/online_guest.cpp
+  src/engine/bridge/player_fade.cpp
+  src/engine/bridge/string_table_copy.cpp
+  src/engine/bridge/unsaved_marks.cpp
+  src/engine/world/faded_models.cpp
+  src/engine/world/player_model.cpp
+  src/engine/assets/sound_mixer.cpp
+  src/engine/assets/sound_reload.cpp
+  src/engine/world/world_draw.cpp
+  src/engine/world/world_shapes.cpp
+  src/engine/world/world_view.cpp
   src/engine/portal2_context.cpp
-  src/engine/save_redirect.cpp
-  src/engine/savestate_service.cpp
-  src/engine/scene_depth.cpp
+  src/engine/bridge/rush.cpp
+  src/engine/bridge/save_redirect.cpp
+  src/engine/bridge/savestate_service.cpp
+  src/engine/world/scene_depth.cpp
   src/engine/savestates/address_space_windows.cpp
   src/engine/savestates/address_space_linux.cpp
   src/engine/savestates/allocator_hook_windows.cpp
@@ -45,13 +72,14 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/savestates/guard_media.cpp
   src/engine/savestates/guard_steam.cpp
   src/engine/savestates/guards.cpp
+  src/engine/savestates/paint_pool.cpp
   src/engine/savestates/patches.cpp
   src/engine/savestates/patches_windows.cpp
   src/engine/savestates/patches_linux.cpp
+  src/engine/savestates/segments.cpp
   src/engine/savestates/snapshots.cpp
+  src/engine/savestates/store_copy.cpp
   src/engine/savestates/waits_windows.cpp
   src/engine/savestates/waits_linux.cpp
-  src/engine/signatures_windows.cpp
-  src/engine/signatures_linux.cpp
   src/engine/steam_user.cpp
 )

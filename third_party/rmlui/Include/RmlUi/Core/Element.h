@@ -725,6 +725,9 @@ private:
 	bool dirty_transform : 1;
 	bool dirty_perspective : 1;
 
+	// p2sr patch (#1097, third_party/rmlui/P2SR_PATCHES.md): a change inside this element lays out only this element.
+	bool p2sr_layout_boundary : 1;
+
 	OwnedElementList children;
 	int num_non_dom_children;
 

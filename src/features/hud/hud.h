@@ -1,7 +1,8 @@
 #pragma once
 
-#include "attempts/attempts.h"
+#include "run/attempts.h"
 #include "config.h"
+#include "display_format.h"
 #include "events.h"
 #include "game_state.h"
 #include "hud_connection.h"
@@ -10,272 +11,38 @@
 #include "hud_options.h"
 #include "hud_performance.h"
 #include "hud_readouts.h"
-#include "screen_fade.h"
+#include "hud_registry.h"
+#include "run/run_mode.h"
+#include "split_pills.h"
 #include "store.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 #include "triggers/triggers.h"
 #include "ui.h"
+#include "ui_bind.h"
+#include "workshop/map_names.h"
 
 #include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include <vector>
 
-// the in-run HUD (docs/mockups/hud.png): a registry of HUD elements whose
-// visibility, position and options (#500) live in the config, one layout
-// per mode picked automatically (#336), and the client's own
-// elements (timer with splits, speed, inputs, attempt, status chips, the
-// position, angles and velocity readouts, the performance overlay, the
-// practice layout's jump stats and strafe sync, and the coop connection) fed
-// from the game state, the frame times, the timer, the session's attempt
-// stats and the engine's net channel.
-// Everything on the game thread; the frame path allocates nothing and
-// pushes only values that changed.
+// the in-run HUD: the client's own elements, fed from the game state, the frame times, the timer, the attempt stats and
+// the net channel. where they sit and what shows is the registry's (hud_registry.h). game thread only; the frame path
+// allocates nothing and pushes only values that changed.
 namespace p2sr::coop {
 	class Link;
 }
 
 namespace p2sr::hud {
-	// shows an element's own options: its values in the layout shown (the
-	// common ones first, hud_options.h, which the registry applies through
-	// the UI). the id is the element's.
-	using options_fn_t = void ( * )( void* context, const char* id, const option_values_t& values );
-
-	// one element: an RML document drawn over gameplay. Its values come from
-	// whatever data models it binds (the client's "hud" model, or a mod's own).
-	struct hud_element_t {
-		std::string m_id;        // snake_case; each layout's setting is hud.<layout>.<id> (HudRegistry)
-		std::string m_document;  // RML path, relative to the UI folder or absolute
-		std::string m_label;     // shown in the HUD editor
-		float       m_x{ };      // default offset from the anchor, fractions of the screen
-		float       m_y{ };
-		bool        m_visible{ true };
-
-		// the default anchor: the screen point the element stays attached to
-		// as it grows or shrinks. an element at the right edge grows to the
-		// left only when it is anchored there. top left (m_x and m_y its
-		// top-left corner) for a mod's element, as the mod API places them.
-		anchor_t m_anchor{ anchor_t::top_left };
-
-		// the layouts it is wrong for (layout_bit): hidden there by default,
-		// and when a single layout is moved into the layouts. none for a mod's.
-		std::uint32_t m_hidden_in{ };
-
-		// its own options (valid_options), listed under the common ones in
-		// the editor's options panel; none for a mod's.
-		const option_t* m_options{ };
-		std::size_t     m_option_count{ };
-
-		// called whenever its values in the layout shown changed, and once
-		// when it is added; null for an element without options of its own
-		// (a mod's). the common ones (size, opacity, background) need no
-		// help from it: the registry applies them to every element through
-		// Ui::set_hud_element_style (#512).
-		options_fn_t m_apply{ };
-		void*        m_apply_context{ };
-
-		// who adds it, the group the editor's picker lists it under (#585):
-		// empty for the client's own, else the mod's name.
-		std::string m_source{ };
-
-		// shown only in the practice layout, so never in Run mode (#615): the
-		// other layouts read it as hidden and refuse to show it, and the
-		// editor's picker lists it only while the practice layout is edited.
-		bool m_practice_only{ };
-	};
-
-	// an element's default place: its default anchor and offset.
-	inline layout_t default_layout( const hud_element_t& element ) noexcept {
-		return { element.m_anchor, element.m_x, element.m_y };
-	}
-
-	// an element's default in one layout.
-	inline placement_t default_placement( const hud_element_t& element, layout_id_t layout ) noexcept {
-		return { default_layout( element ), element.m_visible && ( element.m_hidden_in & layout_bit( layout ) ) == 0 };
-	}
-
-	// elements with a placement in each layout (#336), kept in the config
-	// (one text setting per layout and element, hud.<layout>.<id>, which
-	// Settings leaves to the editor) and applied when the selected layout
-	// or a setting changes. Mods add elements the same way as the client
-	// does (an RML document and bound values). Nothing here runs per frame
-	// but tick( ), and that only during a switch or while the lift moves.
-	class HudRegistry {
-	public:
-		HudRegistry( ) = default;
-		~HudRegistry( );
-		HudRegistry( const HudRegistry& )            = delete;
-		HudRegistry& operator=( const HudRegistry& ) = delete;
-
-		// config may be null: elements then keep their defaults.
-		void install( Ui& ui, Config* config );
-		void remove( );
-
-		// false for a bad id, an id already taken, or a document the UI refused.
-		// the element's settings from the single layout (hud_<id>_visible,
-		// _anchor, _x and _y) move into every layout if they hold anything
-		// but its default, or old_default (an older default place, not the
-		// player's), except that it stays hidden in a layout it is wrong for.
-		bool add( const hud_element_t& element, const layout_t* old_default = nullptr );
-		bool remove_element( const char* id );
-
-		// the selected layout's placements, for one element or all.
-		void apply( );
-
-		std::size_t count( ) const noexcept {
-			return m_elements.size( );
-		}
-
-		// the layout shown, which the index functions below read and edit.
-		layout_id_t selected( ) const noexcept {
-			return m_layout;
-		}
-
-		// shows another layout. with fade, the elements that go or move fade
-		// out, and screen_fade_seconds later (tick( )) every element takes
-		// its new place, the ones that come or moved fading in; without, all
-		// at once (a hidden HUD).
-		void select( layout_id_t layout, double now, bool fade );
-
-		// a switch is waiting for its second half.
-		bool switching( ) const noexcept {
-			return m_switching;
-		}
-
-		// the lift (set_lifted) is on its way.
-		bool lifting( ) const noexcept {
-			return m_lifting;
-		}
-
-		// while switching( ): ends the switch once its time came. while
-		// lifting( ): the elements at the bottom edge move one step on.
-		void tick( double now );
-
-		// the HUD layout editor's view of the selected layout, by index in
-		// the order elements were added (mods' elements included). an index
-		// past count( ) reads the defaults and changes nothing.
-		const hud_element_t* element( std::size_t index ) const noexcept;
-		layout_t             layout( std::size_t index ) const noexcept;
-		bool                 visible( std::size_t index ) const noexcept;
-
-		// drawn now: visible, and neither held hidden (hold) nor away.
-		bool drawn( std::size_t index ) const noexcept;
-
-		// saved in the element's setting for the selected layout (kept here
-		// without a config) and shown. false for a bad index or an offset
-		// the settings refuse.
-		bool set_layout( std::size_t index, const layout_t& layout );
-		bool set_visible( std::size_t index, bool visible );
-
-		// any layout's placement, for the editor's Cancel.
-		placement_t placement( std::size_t index, layout_id_t layout ) const noexcept;
-		bool        set_placement( std::size_t index, layout_id_t layout, const placement_t& placement );
-
-		// the element's options (#500): its table, and its values in the
-		// selected layout or any. an index past count( ) has no options.
-		option_table_t  options( std::size_t index ) const noexcept;
-		option_values_t values( std::size_t index ) const noexcept;
-		option_values_t values( std::size_t index, layout_id_t layout ) const noexcept;
-
-		// what the UI's style and the element's m_apply were last handed: the
-		// values shown, the defaults for a bad index.
-		option_values_t applied( std::size_t index ) const noexcept;
-
-		// one option in the selected layout, saved like a placement and
-		// shown; or every value in any layout, for the editor's Cancel.
-		// false for a bad index or a value the option doesn't take.
-		bool set_value( std::size_t index, std::size_t option, std::int32_t value );
-		bool set_values( std::size_t index, layout_id_t layout, const option_values_t& values );
-
-		// the element's place, visibility and options in the selected layout,
-		// or in any, back to that layout's defaults.
-		void reset( std::size_t index );
-		void reset( std::size_t index, layout_id_t layout );
-
-		// shown without saving, while the editor drags an element; apply( )
-		// puts the saved state back.
-		void show( std::size_t index, const layout_t& layout, bool visible );
-
-		// every element faded out, whatever the layout says, and back in (a
-		// demo's hidden UI, #717).
-		void set_away( bool away );
-
-		bool away( ) const noexcept {
-			return m_away;
-		}
-
-		// the elements at the bottom edge move up, clear of the demo
-		// playback bar while it shows, or back in their places once it is
-		// hidden (#948). the move starts at the next tick( ) and tweens over
-		// screen_fade_seconds, eased out, from wherever they are.
-		void set_lifted( bool lifted );
-
-		bool lifted( ) const noexcept {
-			return m_lifted;
-		}
-
-		// how far up they are now: 0 in their places, 1 clear of the bar.
-		float lift( ) const noexcept {
-			return m_lift_share;
-		}
-
-		// an element kept hidden whatever the layout says, while its owner
-		// has nothing to show (the fullgame timer while it is off).
-		void hold( const char* id, bool held );
-
-	private:
-		struct entry_t {
-			hud_element_t m_element;
-			setting_id_t  m_settings[ layout_count ]{ invalid_setting, invalid_setting, invalid_setting };
-
-			// each layout's placement and options: the settings' values, read
-			// when they change, or without a config what was set.
-			placement_t     m_places[ layout_count ]{ };
-			option_values_t m_values[ layout_count ]{ };
-			bool            m_held{ };
-
-			// what the UI's style and m_apply were last handed, so only a
-			// change reaches them.
-			option_values_t m_applied{ };
-			bool            m_styled{ };
-		};
-
-		option_table_t table( const entry_t& entry ) const noexcept {
-			return { entry.m_element.m_options, entry.m_element.m_option_count };
-		}
-
-		void        apply( entry_t& entry );
-		void        step_lift( double now );
-		void        style( entry_t& entry );
-		bool        shown( const entry_t& entry, layout_id_t layout ) const noexcept;
-		static bool allowed( const entry_t& entry, layout_id_t layout ) noexcept;
-		void        migrate( entry_t& entry, const layout_t* old_default );
-		bool        save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values );
-		void        read( entry_t& entry, std::size_t layout );
-		static void on_setting( void* context, setting_id_t setting );
-
-		Ui*                    m_ui{ };
-		Config*                m_config{ };
-		bool                   m_listening{ };
-		layout_id_t            m_layout{ layout_id_t::challenge_mode };
-		bool                   m_switching{ };
-		bool                   m_away{ };
-		bool                   m_lifted{ };
-		bool                   m_lifting{ };
-		bool                   m_lift_started{ };
-		screen_fade_t          m_lift{ };
-		float                  m_lift_share{ };
-		double                 m_switch_at{ };
-		std::vector< entry_t > m_elements;
-	};
-
-	// one row of the timer's split list.
+	// one row of the timer's split list. its delta is this attempt's time at the split (in coop the later of the two
+	// players', when both have one) minus the comparison's. a split not reached yet has no delta; its time is then the
+	// comparison's, as the target.
 	struct split_row_t {
 		char m_name[ 64 ];
-		char m_time[ 16 ];   // this attempt's time at the split; "—" when not reached
-		char m_delta[ 16 ];  // against the comparison (Timer::compare_splits); for splits ahead, its time; "—" without one
+		char m_time[ 16 ];   // this attempt's time at the split; not reached, the comparison's (m_target) or "—"
+		char m_delta[ 16 ];  // reached: against the comparison (Timer::compare_splits), "—" without one; else ""
+		bool m_target;       // m_time is the comparison's time, for a split not reached yet
 		bool m_current;      // the next split to reach
 		bool m_ahead;        // reached faster than the comparison
 		bool m_behind;       // reached slower than the comparison
@@ -289,17 +56,24 @@ namespace p2sr::hud {
 		bool m_partner_ahead;
 		bool m_partner_behind;
 
-		// the possible time save (#613, timer::time_save): this attempt's
-		// segment against the gold before it, for a split ahead the PB's;
-		// "—" without a gold. m_flash lights the row up for a moment after
-		// its segment set a gold (gold_flash_seconds).
-		char m_save[ 16 ];
+		// lights the row up for a moment after its segment set a gold
+		// (gold_flash_seconds). comparing against the golds is the
+		// Best segments comparison; the row has no time save.
 		bool m_flash;
 
-		// a coop checkpoint's two players and when each reached it (#723):
-		// "Blue 2.35, Orange -", "" for a split of both.
-		char m_players[ 48 ]{ };
+		// a coop checkpoint's players: each one's pill against
+		// the same player in the comparison; neither shown for a split of
+		// no player's.
+		pill_view_t m_blue{ };
+		pill_view_t m_orange{ };
 	};
+
+	// whether a split row shows: one the comparison never reached (it has no time there, for either player) is hidden
+	// unless this attempt reached it, by either player. a comparison without splits (a WR known by its final time
+	// only) hides none, so the whole set shows.
+	constexpr bool split_row_shown( bool reached, bool compared, bool comparison_has_splits ) noexcept {
+		return reached || compared || !comparison_has_splits;
+	}
 
 	// how long a split that just set a gold keeps its highlight: the
 	// gold-flash animation's length (components.rcss), after which the
@@ -310,7 +84,8 @@ namespace p2sr::hud {
 	// second, rounded, and the meter's fill in percent of full (the speed
 	// element's "Meter full at", meter_speed by default).
 	inline constexpr float meter_speed{ 500.0f };
-	void                   speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical, std::int32_t& fill, float full = meter_speed ) noexcept;
+	void                   speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical,
+	                                     std::int32_t& fill, float full = meter_speed ) noexcept;
 	std::int32_t           meter_fill( double speed, float full ) noexcept;
 
 	// a time or delta as the timer formats it ("1:02.37", "-0.04") cut to
@@ -329,13 +104,13 @@ namespace p2sr::hud {
 		std::int32_t m_count;
 	};
 
-	// the segments the session reset in, in route order, named after the
-	// chamber's PB splits: "End" for the one after the last split, "Segment
-	// n" past that or without PB splits. none for a chamber without splits
-	// whose resets all came before any split: the total says it all.
-	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count, reset_row_t* rows, std::size_t capacity ) noexcept;
+	// the segments the session reset in, in route order, named after the chamber's PB splits: "End" for the one after
+	// the last split, "Segment n" past that or without PB splits. none for a chamber without splits whose resets all
+	// came before any split: the total says it all.
+	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count,
+	                        reset_row_t* rows, std::size_t capacity ) noexcept;
 
-	// the session's finished attempts: "7 / 12 · 58%"; "—" without attempts.
+	// the session's finished attempts: "7 of 12"; "—" without attempts.
 	std::size_t format_finished( const attempts::attempt_counts_t& counts, char* buffer, std::size_t size ) noexcept;
 
 	// how long the inputs element keeps a press lit at least, by default:
@@ -343,37 +118,72 @@ namespace p2sr::hud {
 	// about 15 ms, too short to see.
 	inline constexpr std::int32_t default_input_hold_ms{ 100 };
 
-	// one key of the inputs element. a key is lit while the game's commands
-	// hold it and until hold seconds after a press began, so every press
-	// shows for at least that long and a longer one exactly as long as it
-	// is held. hold 0 shows the commands as they are.
+	// one key of the inputs element. a key is lit while the game's commands hold it and until hold seconds after a
+	// press began, so every press shows for at least that long and a longer one exactly as long as it is held. hold 0
+	// shows the commands as they are.
 	struct key_hold_t {
 		bool   m_seen;   // the commands held the key at the last update
 		double m_until;  // the press started at the last rising edge stays lit until this time
 	};
+
 	bool hold_key( key_hold_t& key, bool seen, double now, double hold ) noexcept;
 
-	// the connection to the coop partner (EngineBridge::coop_connection, #612).
+	// the connection to the coop partner (EngineBridge::coop_connection).
 	using connection_fn_t = coop_connection_t ( * )( void* context );
+
+	// the frames' latencies, from the one source behind p2sr_trace and p2sr_latency_timings: delay and render say
+	// which the performance overlay shows (the input delay or its graph, the render time); the source times only
+	// those, and stops when both are false. it writes the readings since the last call, max at most.
+	using latency_fn_t = std::size_t ( * )( void* context, bool delay, bool render, latency_reading_t* out,
+	                                        std::size_t max );
+	inline constexpr std::size_t max_latency_readings{ 96 };
 
 	struct hud_sources_t {
 		Ui*                           m_ui;
-		Config*                       m_config;    // may be null
+		Config*                       m_config;    // may be null: no older values move into the layouts
 		Events*                       m_events;    // may be null: call update( ) yourself
 		Store*                        m_store;     // may be null: no attempt number
 		timer::Timer*                 m_timer;     // may be null: the timer element shows nothing
 		const attempts::SessionStats* m_attempts;  // may be null: no session numbers
 		const coop::Link*             m_link;      // may be null: no coop partner's deltas
+
 		// the loaded map's split triggers, listed from the map's load; null or
 		// without a set, the splits panel lists the comparison's splits and this attempt's.
 		const triggers::Matcher* m_triggers;
+
 		// may be null: the coop connection element stays hidden.
 		connection_fn_t m_connection;
 		void*           m_connection_context;
-		// the recording player at this moment while a demo plays (#717);
+
+		// whether the game shows its own connection warning at the top right
+		// (EngineBridge::connection_warning). null: it never does.
+		bool ( *m_warning )( void* context ){ };
+		void* m_warning_context{ };
+
+		// the recording player at this moment while a demo plays;
 		// m_known false, or null here, and the HUD shows no values of theirs.
 		player_state_t ( *m_demo_player )( void* context ){ };
 		void* m_demo_player_context{ };
+
+		// whether the pause menu stands over the level, which hides the HUD. may be null: it never does.
+		bool ( *m_covered )( void* context ){ };
+		void* m_covered_context{ };
+
+		// may be null: the performance overlay's latencies stay unknown.
+		latency_fn_t m_latency{ };
+		void*        m_latency_context{ };
+
+		// the view offset (the eye less the origin) of the player whose values the HUD shows
+		// (EngineBridge::player_view_offset), read only while the position element shows and points at the eye. false
+		// or null: the eye isn't known, and the element shows no values.
+		bool ( *m_view_offset )( void* context, vector_t& offset ){ };
+		void* m_view_offset_context{ };
+
+		// the user data folder, where hud_layouts.json is; null: the layouts
+		// are never written.
+		const char* m_user_data{ };
+
+		workshop::map_names_t m_names{ };
 	};
 
 	class Hud {
@@ -400,16 +210,14 @@ namespace p2sr::hud {
 		// frame_time, in seconds, runs the inputs element's hold.
 		void update( const game_state_t& state, float frame_time );
 
-		// the status chip: the run badge's text (run_mode.h) and whether it
-		// says legal. the client hands it over only when it changed, and an
-		// unchanged one pushes nothing. while a demo plays the chip says
-		// "Demo" instead (#875): the badge is about the game being played.
-		void set_badge( const char* text, bool legal );
+		// the status chip: the run badge's text and level (run_mode.h), in the badge's colours (run_mode::level_class).
+		// an unchanged one pushes nothing. while a demo plays the chip says "Demo" instead, in practice's colours: the
+		// badge is about the game being played.
+		void set_badge( const char* text, run_mode::badge_level_t level );
 
-		// the HUD layout editor: the HUD shows over whatever is on screen, with
-		// sample splits, resets and chamber name where it has none, so every
-		// element has its usual size; the frame path pushes nothing until it
-		// ends, and then everything is shown afresh.
+		// the HUD layout editor: the HUD shows over whatever is on screen, with sample splits, resets and chamber name
+		// where it has none, so every element has its usual size; the frame path pushes nothing until it ends, and
+		// then everything is shown afresh.
 		void set_preview( bool preview );
 
 		bool preview( ) const noexcept {
@@ -446,14 +254,18 @@ namespace p2sr::hud {
 			return m_partner ? m_partner_delta : "";
 		}
 
-		// the splits panel's label: what is compared and its final time,
-		// "vs PB 17.02", "vs AngerySnek (WR) 16.31", "vs Rex (#2) 16.33".
+		// what is compared: "PB", "AngerySnek (WR)", "Rex".
 		const char* comparison_text( ) const noexcept {
 			return m_comparison;
 		}
 
-		// the chamber's sum of best with this attempt's golds (#613,
-		// Timer::chamber_sum_of_best); "—" without a gold for every split.
+		// its final time; "" without one.
+		const char* comparison_time_text( ) const noexcept {
+			return m_comparison_time;
+		}
+
+		// the chamber's sum of best with this attempt's golds
+		// (Timer::chamber_sum_of_best); "—" without a gold for every split.
 		const char* sum_of_best_text( ) const noexcept {
 			return m_sum_of_best;
 		}
@@ -462,10 +274,10 @@ namespace p2sr::hud {
 			return m_speed;
 		}
 
-		// the inputs element's keys: forward, left, back, right, jump, duck,
-		// primary, secondary.
-		static constexpr std::size_t key_count{ 8 };
+		// the inputs element's keys: forward, left, back, right, jump, duck, primary, secondary, use.
+		static constexpr std::size_t key_count{ 9 };
 		static constexpr std::size_t key_jump{ 4 };
+		static constexpr std::size_t key_use{ 8 };
 
 		bool key( std::size_t index ) const noexcept {
 			return index < key_count && m_keys[ index ];
@@ -486,6 +298,12 @@ namespace p2sr::hud {
 
 		const char* status_text( ) const noexcept {
 			return m_status;
+		}
+
+		// the chip's level class, as the badge's: "legal", "unverified",
+		// "not-legal" or "practice".
+		const char* status_level( ) const noexcept {
+			return m_status_level;
 		}
 
 		bool visible( ) const noexcept {
@@ -522,20 +340,18 @@ namespace p2sr::hud {
 		// null for another id.
 		const option_values_t* view( const char* id ) const noexcept;
 
-		// the client's elements, in the order they are added: the readouts
-		// (position, angles, velocity), the performance overlay, the
-		// practice-only movement stats (jump stats, strafe sync), then the
-		// coop connection, last.
+		// the client's elements, in the order they are added: the readouts (position, angles, velocity), the
+		// performance overlay, the practice-only movement stats (jump stats, strafe sync), then the coop connection,
+		// last.
 		static constexpr std::size_t element_count{ 12 };
 
 		// the coop connection element's id: held hidden outside coop.
 		static constexpr const char* connection_id{ "coop_connection" };
 		static constexpr std::size_t readout_count{ 3 };
 
-		// a readout's axis as shown: x, y, z or pitch, yaw, roll of the
-		// position (0), angles (1) or velocity (2). formatted only while its
-		// element and the axis show, and only when it reads differently at
-		// the element's decimal places; "" before it first showed.
+		// a readout's axis as shown: x, y, z or pitch, yaw, roll of the position (0), angles (1) or velocity (2).
+		// formatted only while its element and the axis show, and only when it reads differently at the element's
+		// decimal places; "" before it first showed.
 		const char* readout_text( std::size_t readout, std::size_t axis ) const noexcept {
 			return readout < readout_count && axis < readout_axes ? m_readouts[ readout ][ axis ].m_text : "";
 		}
@@ -545,7 +361,7 @@ namespace p2sr::hud {
 			return m_performance;
 		}
 
-		// the jump stats element's values as shown (#615): the last jump's
+		// the jump stats element's values as shown: the last jump's
 		// speed gain, takeoff speed, distance and height; "" before they
 		// first showed.
 		const char* jump_text( std::size_t value ) const noexcept {
@@ -557,72 +373,155 @@ namespace p2sr::hud {
 			return m_movement.m_sync.m_text;
 		}
 
-		// the coop connection element as shown (#612).
+		// the coop connection element as shown.
 		const connection_view_t& connection( ) const noexcept {
 			return m_connection.view( );
 		}
 
 	private:
+		// hud.cpp
 		void push( const char* name );
-		void update_timer( );
-		void update_splits( );
+		bool bind_model( );
+		void bind_views( model_binder_t& bind );
+		bool add_elements( );
+		void begin_preview( );
+		void end_preview( );
+		void follow_challenge_mode( const game_state_t& state );
+		bool show_in_level( const game_state_t& state );
+		void update_partner_robot( const game_state_t& state );
 
-		// the timer's texts and split rows as shown, from the full ones, with
-		// its decimal places (decimals( )) and splits shown: show_splits the
-		// rows, show_timer everything after an option changed.
-		std::size_t decimals( ) const noexcept;
-		void        trim_into( char* shown, std::size_t size, const char* full ) const noexcept;
-		void        show_splits( );
-		void        show_timer( );
+		// the player whose values show: during a demo its recording player, nobody when that isn't known.
+		player_state_t shown_player( const game_state_t& state ) const;
 
-		// a readout's axes from the last game state: the shown axes that read
-		// differently, or every axis with force (the editor's preview, where
-		// the picker can turn any element on).
-		void show_readout( std::size_t readout, bool force );
-
-		// the performance overlay: one frame while it shows (every part in
-		// the editor's preview), and the values Performance says changed.
-		void update_performance( float frame_time );
-		void push_performance( std::uint32_t changed );
-
-		// the movement stats: the jumps followed from the player's ticks
-		// while either element shows in Practice, pushed when they read
-		// differently.
-		void update_movement( const player_state_t& player, std::int32_t tick );
-
-		// the movement stats' values from the tracker (show_movement), with
-		// force all of them; with sample, a sample jump where none was made
-		// (the editor's preview).
-		void push_movement( bool force, bool sample );
-
-		// the coop connection: held hidden outside coop (one compare a frame
-		// there), read every connection_sample_seconds while it shows.
-		void update_connection( const game_state_t& state );
-		void show_status( );
+		// whether one of the client's elements (hud_elements.h) shows in the layout shown.
+		bool element_shown( std::size_t element ) const noexcept;
 
 		// an element's options from the registry: pushes the bound values
-		// that changed, and works out again what they change.
-		static void on_options( void* context, const char* id, const option_values_t& values );
+		// that changed, and has the element work out again what they change.
+		void on_options( const char* id, const option_values_t& values );
 
-		// the attempt element: the attempt number from the store and this
-		// session's numbers in the current mode. on level start, a mode
-		// switch, and the first frame after the session stats counted an attempt.
-		void refresh_attempts( );
-		void move_inputs_hold( Config& config );
+		// the values' widths: the next narrowing due, and the
+		// narrowings due by now.
+		void note_widths( );
+		void settle_widths( );
 
 		// the mode's layout, shown at once while the HUD is hidden and faded
 		// in while it shows; while the editor is open it only remembers it.
 		void pick_layout( );
 
-		static void on_frame( void* context, const frame_event_t& event );
-		static void on_level_start( void* context, const level_start_event_t& event );
-		static void on_mode( void* context, const mode_changed_event_t& event );
+		// the challenge mode timer and the attempts, held hidden in practice
+		// out of challenge mode; the editor's preview shows them.
+		void hold_chamber( );
+
+		void on_frame( const frame_event_t& event );
+		void on_level_start( const level_start_event_t& event );
+		void on_mode( const mode_changed_event_t& event );
+
+		// hud_timer.cpp. the timer's texts and split rows as shown come from the
+		// full ones, with its decimal places (decimals( )) and splits shown:
+		// show_splits the rows, show_timer everything after an option changed.
+		void        bind_timer( model_binder_t& bind );
+		void        timer_options_changed( const option_values_t& before, const option_values_t& view );
+		void        update_timer( );
+		void        flash_new_golds( );
+		void        show_comparison( );
+		void        show_split_delta( const timer::live_split_t* last );
+		void        show_partner_delta( const timer::live_split_t* last );
+		void        show_pace( );
+		void        show_time( );
+		void        push_time( );
+		std::size_t reached_count( ) const noexcept;
+		void        update_splits( );
+		void        add_split_row( const char* name, std::size_t live_index, const split_t* reference, bool compare_timed );
+		void        name_split_row( const char* name, split_row_t& out ) const;
+		std::size_t decimals( ) const noexcept;
+		void        trim_into( char* shown, std::size_t size, const char* full ) const noexcept;
+		void        show_splits( );
+		void        show_timer( );
+		void        preview_splits( );
+		void        clear_preview_splits( );
+
+		// hud_attempt.cpp: the attempt number from the store and this
+		// session's numbers in the current mode. on level start, a mode
+		// switch, and the first frame after the session stats counted an attempt.
+		void bind_attempt( model_binder_t& bind );
+		void refresh_attempts( );
+		void preview_attempt( );
+
+		// hud_status.cpp
+		void bind_status( model_binder_t& bind );
+		void show_status( );
+		void update_status( const game_state_t& state );
+
+		// hud_speed.cpp
+		void bind_speed( model_binder_t& bind );
+		void bind_speed_widths( model_binder_t& bind );
+		void speed_options_changed( const option_values_t& before, const option_values_t& view );
+		void update_speed( const vector_t& velocity, bool known_changed );
+
+		// hud_inputs.cpp
+		void bind_inputs( model_binder_t& bind );
+		void move_inputs_hold( Config& config );
+		void update_inputs( const player_state_t& player );
+
+		// hud_readouts.cpp. show_readout: a readout's axes from the last game
+		// state: the shown axes that read differently, or every axis with force
+		// (the editor's preview, where the picker can turn any element on).
+		void bind_readouts( model_binder_t& bind );
+		void readout_options_changed( std::size_t readout, const option_values_t& before, const option_values_t& view );
+		void update_readouts( const player_state_t& player );
+		void preview_readouts( );
+		void show_readout( std::size_t readout, bool force );
+		void settle_readout_widths( );
+
+		// the position element points at the eye, whose offset read_eye reads again.
+		bool readout_at_eye( std::size_t readout ) const noexcept;
+		void read_eye( );
+
+		// hud_performance.cpp: one frame while the overlay shows (every part in
+		// the editor's preview), and the values Performance says changed.
+		void bind_performance( model_binder_t& bind );
+		void update_performance( float frame_time );
+		void refresh_performance( );
+		void push_performance( std::uint32_t changed );
+
+		// the overlay stops: its frames start afresh when it shows again,
+		// and no latency is timed. measure_latency: the latencies shown
+		// (delay, render) are timed, and their readings go to the overlay.
+		void stop_performance( );
+		void measure_latency( bool delay, bool render );
+
+		// hud_movement.cpp: the jumps followed from the player's ticks while either element shows in Practice, pushed
+		// when they read differently. push_movement: the values from the tracker (show_movement), with force all of
+		// them; with sample, a sample jump where none was made (the editor's preview).
+		void bind_movement( model_binder_t& bind );
+		// the HUD scale setting.
+		void on_setting( setting_id_t setting );
+
+		void update_movement( const player_state_t& player, std::int32_t tick );
+		void push_movement( bool force, bool sample );
+
+		// hud_connection.cpp: held hidden outside coop (one compare a frame
+		// there), read every connection_sample_seconds while it shows.
+		void bind_connection( model_binder_t& bind );
+		void hold_connection( bool held );
+		void update_connection( const game_state_t& state );
+
+		// the top right corner makes room for the game's own connection
+		// warning; end_warning puts it back.
+		void update_warning( const game_state_t& state );
+		void end_warning( );
+
+		// the editor's sample.
+		void preview_connection( );
+		void end_connection_preview( );
 
 		// set_enabled( ): read by update( ).
 		std::atomic_bool m_enabled{ true };
 
 		hud_sources_t m_sources{ };
 		HudRegistry   m_registry;
+		setting_id_t  m_scale{ invalid_setting };  // the size of all of it
 		layout_id_t   m_layout{ layout_id_t::fullgame };
 		ui_model_t    m_model{ invalid_model };
 		bool          m_visible{ };
@@ -631,35 +530,40 @@ namespace p2sr::hud {
 		bool          m_preview_chamber{ };  // the chamber name is the preview's sample
 		std::uint64_t m_pushes{ };
 
-		// the client's elements' options, and the names their values are bound by.
+		// the client's elements' indexes in the registry, their options, and the
+		// names their values are bound by.
+		std::array< std::size_t, element_count >     m_element_index{ };
 		std::array< option_values_t, element_count > m_views{ };
 		std::array< std::string, element_count >     m_view_names{ };  // <id>_view, a list of one row
 		std::size_t                                  m_view_rows{ 1 };
 
 		// timer: the texts as the timer formats them (_full), and as shown.
-		char          m_chamber[ 64 ]{ };
-		bool          m_challenge_mode{ };
-		char          m_time_full[ 16 ]{ "0.00" };
-		char          m_time[ 16 ]{ "0.00" };
-		char          m_delta_full[ 16 ]{ };
-		char          m_delta[ 16 ]{ };
-		bool          m_delta_ahead{ };
-		bool          m_delta_behind{ };
-		char          m_partner_delta_full[ 16 ]{ };
-		char          m_partner_delta[ 16 ]{ };
-		bool          m_partner{ };
-		bool          m_partner_ahead{ };
-		bool          m_partner_behind{ };
-		char          m_comparison[ 128 ]{ };
-		char          m_sum_of_best_full[ 16 ]{ "\xE2\x80\x94" };
-		char          m_sum_of_best[ 16 ]{ "\xE2\x80\x94" };
-		std::int32_t  m_last_ticks{ -1 };
-		std::int32_t  m_last_pace{ no_time };        // Timer::pace( ) m_delta last showed
-		std::int32_t  m_last_partner_pb{ no_time };  // the link's partner PB the splits were worked out with
-		std::size_t   m_last_split_count{ static_cast< std::size_t >( -1 ) };
-		std::int32_t  m_last_timer_state{ -1 };
-		std::uint32_t m_last_timer_revision{ };  // Timer::revision( ) the splits were worked out with
-		std::uint32_t m_last_route_revision{ };  // Matcher::revision( ) the splits were worked out with
+		char                  m_chamber[ workshop::max_shown_name ]{ };
+		bool                  m_challenge_mode{ };
+		char                  m_time_full[ 16 ]{ "0.00" };
+		char                  m_time[ 16 ]{ "0.00" };
+		display::time_parts_t m_time_parts{ };  // m_time as the document shows it
+		char                  m_delta_full[ 16 ]{ };
+		char                  m_delta[ 16 ]{ };
+		bool                  m_delta_ahead{ };
+		bool                  m_delta_behind{ };
+		char                  m_partner_delta_full[ 16 ]{ };
+		char                  m_partner_delta[ 16 ]{ };
+		bool                  m_partner{ };
+		bool                  m_partner_ahead{ };
+		bool                  m_partner_behind{ };
+		char                  m_comparison[ 128 ]{ };
+		char                  m_comparison_time[ 16 ]{ };
+		char                  m_sum_of_best_full[ 16 ]{ "\xE2\x80\x94" };
+		char                  m_sum_of_best[ 16 ]{ "\xE2\x80\x94" };
+		std::int32_t          m_last_ticks{ -1 };
+		std::int32_t          m_last_pace{ no_time };        // Timer::pace( ) m_delta last showed
+		std::int32_t          m_last_partner_pb{ no_time };  // the link's partner PB the splits were worked out with
+		std::size_t           m_last_split_count{ static_cast< std::size_t >( -1 ) };
+		std::int32_t          m_last_timer_state{ -1 };
+		std::uint32_t         m_last_timer_revision{ };  // Timer::revision( ) the splits were worked out with
+		std::uint32_t         m_last_route_revision{ };  // Matcher::revision( ) the splits were worked out with
+
 		// a level started with no attempt running: the last attempt's splits
 		// aren't marked as reached until the next one starts.
 		bool m_hits_stale{ };
@@ -677,20 +581,25 @@ namespace p2sr::hud {
 		std::array< split_row_t, max_splits > m_splits{ };
 		std::size_t                           m_split_count{ };
 
-		// speed, its element's index in the registry, and whether it showed
-		// at the last frame (else the next pushes all of it).
+		// speed, and whether its element showed at the last frame (else the
+		// next pushes all of it).
 		std::int32_t m_speed{ };
 		std::int32_t m_horizontal{ };
 		std::int32_t m_vertical{ };
 		std::int32_t m_fill{ };
-		std::size_t  m_speed_index{ static_cast< std::size_t >( -1 ) };
 		bool         m_speed_live{ };
+
+		// the speed's numbers' widths: total, horizontal, vertical; and the
+		// next of every value's narrowings due (0 for none), worked out again
+		// only after a value's text changed.
+		std::array< fit_t, 3 > m_speed_fits{ };
+		double                 m_narrow_at{ };
+		bool                   m_widths_moved{ };
 
 		// inputs: forward, left, back, right, jump, duck, primary, secondary.
 		// the clock is the frame times added up since install.
 		std::array< bool, key_count >       m_keys{ };
 		std::array< key_hold_t, key_count > m_holds{ };
-		std::size_t                         m_inputs_index{ static_cast< std::size_t >( -1 ) };
 		bool                                m_inputs_live{ };
 		double                              m_clock{ };
 
@@ -705,51 +614,54 @@ namespace p2sr::hud {
 		bool                                  m_practice_mode{ };
 
 		// readouts: the player's position, angles and velocity at the last
-		// frame shown, and each element's index in the registry.
-		std::array< readout_t, readout_count >   m_readouts{ };
-		std::array< vector_t, readout_count >    m_readings{ };
-		bool                                     m_reading_known{ };
-		std::array< std::size_t, readout_count > m_readout_index{ };
+		// frame shown.
+		std::array< readout_t, readout_count > m_readouts{ };
+		std::array< vector_t, readout_count >  m_readings{ };
+		bool                                   m_reading_known{ };
 
-		// the performance overlay, its index in the registry, and whether it
-		// took the last frame (else the next starts it afresh).
+		vector_t m_view_offset{ };  // the position's eye less its origin, read only while it shows the eye
+		bool     m_eye_known{ };
+
+		// the performance overlay, and whether it took the last frame (else
+		// the next starts it afresh).
 		Performance m_performance;
-		std::size_t m_performance_index{ static_cast< std::size_t >( -1 ) };
 		bool        m_performance_live{ };
+		bool        m_latency_on{ };  // the latency source was last told to time
 
-		// the movement stats as shown (one row of the "movement" list), their
-		// elements' indexes in the registry, and whether they followed the
-		// last frame (else the next starts afresh).
+		// the movement stats as shown (one row of the "movement" list), and
+		// whether they followed the last frame (else the next starts afresh).
 		JumpTracker     m_jumps;
 		movement_view_t m_movement{ };
 		std::size_t     m_movement_rows{ 1 };
-		std::size_t     m_jump_index{ static_cast< std::size_t >( -1 ) };
-		std::size_t     m_sync_index{ static_cast< std::size_t >( -1 ) };
 		bool            m_movement_live{ };
 
 		// the coop connection as shown (one row of the "connection" list),
-		// its element's index in the registry, whether the registry holds it
-		// hidden (outside coop), and whether it read the last frame (else the
-		// next starts afresh).
+		// whether the registry holds it hidden (outside coop), and whether it
+		// read the last frame (else the next starts afresh).
 		ConnectionMonitor m_connection;
 		std::size_t       m_connection_rows{ 1 };
-		std::size_t       m_connection_index{ static_cast< std::size_t >( -1 ) };
 		bool              m_connection_held{ };
 		bool              m_connection_live{ };
-		bool              m_connection_sample{ };  // the editor's sample shows, dimmed (#875)
+		bool              m_connection_sample{ };  // the editor's sample shows
 
-		// the splits' partner column, and the partner's robot: orange while
-		// this player hosts (#875).
+		// the game's own connection warning: when it is next asked for, and
+		// until when the top right corner stays clear of it (m_clock's time).
+		double m_warning_check{ };
+		double m_warning_until{ };
+
+		// the splits' partner column or the players' pills, which need a wider
+		// panel, and the partner's robot: orange while this player hosts.
 		bool m_partner_column{ };
+		bool m_split_pills{ };
 		bool m_partner_orange{ };
 
 		// status: the badge as the client handed it, and as shown (with
 		// "Demo" during a demo's playback).
-		char m_badge[ 32 ]{ "Run" };
-		bool m_badge_ok{ true };
-		bool m_playback{ };
-		char m_status[ 32 ]{ "Run" };
-		bool m_status_ok{ true };
-		bool m_recording{ };
+		char                    m_badge[ 32 ]{ "Run" };
+		run_mode::badge_level_t m_badge_level{ run_mode::badge_level_t::legal };
+		bool                    m_playback{ };
+		char                    m_status[ 32 ]{ "Run" };
+		char                    m_status_level[ 12 ]{ "legal" };
+		bool                    m_recording{ };
 	};
 }

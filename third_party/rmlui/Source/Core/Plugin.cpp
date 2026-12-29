@@ -27,6 +27,8 @@ void Plugin::OnElementCreate(Element* /*element*/) {}
 
 void Plugin::OnElementDestroy(Element* /*element*/) {}
 
+void Plugin::OnElementClass(Element* /*element*/, const String& /*class_name*/, bool /*set*/) {}
+
 void Plugin::OnDataModelCreate(Context* /*context*/, const String& /*name*/) {}
 
 void Plugin::OnDataModelDestroy(Context* /*context*/, const String& /*name*/) {}

@@ -17,9 +17,10 @@ pwsh scripts/coop_test.ps1 -HostScript tests/game/coop_real_host.cfg -GuestScrip
 | 1 | a script failed, gave no result within `-TimeoutSeconds` (default 600), or the host wasn't ready within `-ReadySeconds` (default 240) |
 | 2 | the run couldn't start: no build, no game found, another Portal 2 still running after 15 minutes |
 
-Windows only for now. Steam must be signed in; the script starts it minimised when it isn't
-running, as `game_test.ps1` does. Both copies are the run's own, so the script waits for any other
-Portal 2 to close first, like `game_test.ps1`.
+Steam must be signed in; the script starts it minimised when it isn't running, as `game_test.ps1`
+does. On Linux each copy gets a headless display of its own, and needs no switch to run beside the
+other: nothing in the Linux launcher stops a second one. Both copies are the run's own, so the
+script waits for any other Portal 2 to close first, like `game_test.ps1`.
 
 ## How a run goes
 
@@ -39,7 +40,8 @@ the coop link from both sides (`coop  host, partner p2sr (protocol 2)` and `coop
 p2sr (protocol 2)`).
 
 Options: `-Build`, `-Game` as for `game_test.ps1`; `-HostArguments` and `-GuestArguments` add
-switches to one side; `-Attempts <n>` (default 3) is how many times a run starts over when a game
+switches to one side; `-HostInstantSavestates` starts the host's game with instant savestates;
+`-Attempts <n>` (default 3) is how many times a run starts over when a game
 crashes before its script ends (see below).
 
 ## What makes it work
@@ -51,7 +53,9 @@ Windows Firewall never asks and nothing is reachable from outside.
   127.0.0.1 as its own: the guest's `connect 127.0.0.1:27215` goes into its own process's loopback
   queue and is answered by nobody (the guest's console shows `UDP <- loopback: ... OOB '0x71'`
   right after it sends it), and the connect gives up after 10 tries. With it on, the packets go
-  through the sockets to the other copy.
+  through the sockets to the other copy. The host's own client uses them too when it is on before
+  `map`, which no real game does: a host's script that loads savestates with lag sets it after
+  `map_loaded` ([savestates_online.md](re/savestates_online.md), "The client's own test").
 - **`sv_allow_lobby_connect_only 0` on the host.** A server started from the console takes players
   only from a matchmaking lobby unless this is off.
 - **`sv_lan 1` on the host.** The guest is the same Steam account as the host, and Steam's
@@ -63,6 +67,19 @@ Windows Firewall never asks and nothing is reachable from outside.
   `scripts/lib/game_launcher.cs`). Without it every fresh profile rebuilds the cache (8627 files)
   before its script starts, and with two copies doing it at once the guest could miss the host's
   wait.
+- **Each profile has the coop items' list too** (`scripts/items/items_game.txt`, from `portal2_dlc1`). The
+  game reads it only from its own folder, which is the profile in a test. Without it, an item the player
+  wears has no class (`client.dll` `0x1027bec1`), and the game ends with exit code 100 when a coop level
+  starts after Steam has sent the player's items. A slow start, such as one with instant savestates, made
+  that happen nearly every time.
+
+`tests/game/coop_hung_load_host.cfg` and `coop_hung_load_guest.cfg` check a load that hangs (#2146): with
+`net_usesocketsforloopback 0` the host never answers, so the guest's loading screen stays until the guest leaves.
+
+`tests/game/coop_savestates.ps1` uses all of this for a host's savestates (#1624): it runs its two scripts
+through `coop_test.ps1` and checks both consoles. `tests/game/coop_string_tables.ps1` (#1625) does the same and
+compares the string tables and entities both games print. `tests/game/coop_savestates_guest_asks.ps1` (#1626)
+has both players save and load, and compares the timers and splits both games print after each load.
 
 ## What it can't test
 
@@ -73,7 +90,8 @@ Windows Firewall never asks and nothing is reachable from outside.
   `coop host swap: idle; not offered: the coop session isn't the game's own online session`. A real
   swap needs two Steam accounts that are friends: two computers, or this computer plus a second
   account signed in to the Linux Steam in WSL (that copy would be the guest). The swap's handshake
-  and session steps are unit-tested over a fake link and session (`tests/test_coop.cpp`).
+  and session steps are unit-tested over a fake link and session (`tests/test_coop_swap.cpp`). The steps by
+  hand are below.
 - **Anything else that goes through Steam matchmaking**: lobby invites, the coop lobby's partner
   card, quickmatch.
 
@@ -86,3 +104,18 @@ event (`Application Error`, faulting module `nvoglv32.dll`). The fault is inside
 the two copies sets it off isn't known. The script treats a game that ends without its script's result as a crash
 and starts the whole run over, up to `-Attempts` times, saying so. A test that still fails on a
 crash after the last attempt reports `the host's game ended before its script did`.
+
+## The host swap by hand
+
+With two computers, both on the client, each with its own Steam account, and the accounts friends:
+
+1. Host a coop chamber from the coop lobby, invite the other player and start it.
+2. As the host, press Esc and pick **Swap host**. It turns into **Cancel host swap**. Pick that: the press is taken
+   back on both sides.
+3. Press **Swap host** again. The other player gets a message, and their pause menu says that you pressed it. Wait a
+   minute: the swap lapses, and the chamber goes on with its host.
+4. Press **Swap host** on both sides. Both of you see the loading screen for this chamber at once, and nothing else
+   until it runs again: no menu, no lobby, no message, and nobody presses Start.
+5. The other player hosts now: they are Atlas, and the pause menu's **Swap host** says so.
+6. Do it again with the guest pressing first, with both pressing at about the same time, with a key bound to
+   `p2sr_coop_swap_host`, and once in a campaign session from the Fullgame screen.

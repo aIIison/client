@@ -13,11 +13,19 @@
 //   its config.cfg is read-only, so the player's Steam Cloud config.cfg is never
 //   loaded into it nor written from it (docs/testing.md);
 // - the game is muted in the Windows mixer as soon as its audio session exists;
-// - its window is never shown or activated: SetForegroundWindow,
-//   BringWindowToTop, ShowWindow and the display-mode calls do nothing in the
-//   child before its own code runs (debug API until user32 and win32u load),
-//   and SetWindowPos only moves and sizes, so it never takes focus or hitches
-//   a fullscreen game;
+// - it runs on a desktop of its own that is never switched to (the default):
+//   nothing there is shown on the player's screen, and Windows sends it no
+//   mouse or keyboard input, so it can't take the player's (AGENTS.md,
+//   "Testing in the game");
+// - only with sameDesktop (a check that needs a real fullscreen swapchain or
+//   an unfocused game) it runs on the player's desktop, never shown or
+//   activated: SetForegroundWindow, BringWindowToTop, ShowWindow and the
+//   display-mode calls do nothing in the child before its own code runs
+//   (debug API until user32 and win32u load), and SetWindowPos only moves and
+//   sizes, so it never takes focus or hitches a fullscreen game. A child
+//   whose calls couldn't be blocked is ended before it runs a frame;
+// - either way, a game with a visible window on the player's desktop, or with
+//   the player's foreground window, is ended at once (Intrusion says why);
 // - EnumWindows is blocked too, and the child's hidden 0xFEEDDEAD helper
 //   window is untagged: otherwise each Source game tells the others to
 //   release and reload their GPU resources whenever it creates its device.
@@ -34,6 +42,7 @@ public static class GameLauncher {
 	static readonly string Root = Path.Combine(Path.GetTempPath(), "p2sr-test");
 	static readonly Dictionary<int, string> Jobs = new Dictionary<int, string>();
 	static readonly Dictionary<int, IntPtr> Desktops = new Dictionary<int, IntPtr>();
+	static readonly Dictionary<int, string> Intrusions = new Dictionary<int, string>();
 
 	const string GameInfo =
 		"\"GameInfo\"\r\n{\r\n\tgame \t\t\"PORTAL 2\"\r\n\ttitle \t\t\"PORTAL 2\"\r\n\tGameData\t\"portal2.fgd\"\r\n\tgamelogo \t1\r\n\tSupportsDX8     0\r\n\r\n" +
@@ -42,15 +51,17 @@ public static class GameLauncher {
 
 	// starts <boot> (p2sr.exe) for the game in <game> with its own profile in
 	// %TEMP%\p2sr-test\<job>\portal2 and returns the game's process id; the
-	// game runs hidden, muted and unfocused until Finish.
+	// game runs on a desktop of its own, muted, until Finish.
 	public static int Launch(string game, string boot, string job, string[] gameArgs) {
-		return Launch(game, boot, job, gameArgs, false);
+		return Launch(game, boot, job, gameArgs, true);
 	}
 
 	// ownDesktop: the game runs on a desktop of its own that is never switched
-	// to, instead of with its focus calls blocked. Nothing on it reaches the
-	// player, and there the game is the active window, so it doesn't throttle
-	// itself the way an unfocused Source game does (scripts/bench.ps1).
+	// to (what every run should do). Nothing on it reaches the player and no
+	// input reaches it, and there the game is the active window, so it doesn't
+	// throttle itself the way an unfocused Source game does. false runs it on
+	// the player's desktop with its focus calls blocked, for the few checks
+	// that need that (a fullscreen Reset fails on a desktop of its own).
 	public static int Launch(string game, string boot, string job, string[] gameArgs, bool ownDesktop) {
 		return Launch(game, boot, job, gameArgs, ownDesktop, null);
 	}
@@ -74,11 +85,13 @@ public static class GameLauncher {
 		// read-only, so the game's Steam Cloud copy (the player's own config)
 		// can't replace it at startup and the config writer refuses it before
 		// it would copy it into the cloud (docs/testing.md, #866).
-		File.WriteAllText(ConfigPath(profile), "cl_allowdownload 0\r\ncl_allowupload 0\r\n", Encoding.ASCII);
+		// a test that starts the game twice brings the first start's own.
+		if (!string.IsNullOrEmpty(profileFiles)) CopyProfileFiles(Path.GetFullPath(profileFiles), profile);
+		if (!File.Exists(ConfigPath(profile))) File.WriteAllText(ConfigPath(profile), "cl_allowdownload 0\r\ncl_allowupload 0\r\n", Encoding.ASCII);
 		File.SetAttributes(ConfigPath(profile), FileAttributes.ReadOnly);
 		LinkWorkshopMaps(game, profile);
 		CopySoundCache(game, profile);
-		if (!string.IsNullOrEmpty(profileFiles)) CopyProfileFiles(Path.GetFullPath(profileFiles), profile);
+		CopyItems(game, profile);
 
 		var extra = new StringBuilder();
 		foreach (var arg in gameArgs) extra.Append(' ').Append(Quote(arg));
@@ -99,11 +112,28 @@ public static class GameLauncher {
 			throw;
 		}
 		lock (Jobs) { Jobs[proc.Id] = job; Desktops[proc.Id] = desktop; }
+		try { Child.EndWithScript(proc); } catch { Finish(proc.Id); throw; }
+		// fail closed: a game on the player's desktop whose focus calls aren't
+		// blocked would show its window and could take the focus and the mouse.
+		if (!ownDesktop && !focusBlocked) {
+			Finish(proc.Id);
+			throw new InvalidOperationException("the test game's focus calls couldn't be blocked, so it was ended before it could show on your desktop; run again, or without -SameDesktop.");
+		}
 		new Thread(() => Audio.MuteWhenReady(proc)) { IsBackground = true }.Start();
 		Child.LowerMemoryPriority(proc);
 		new Thread(() => Child.LowerGpuPriority(proc)) { IsBackground = true }.Start();
-		new Thread(() => Child.UntagHelperUntilExit(proc)) { IsBackground = true }.Start();
+		new Thread(() => Child.UntagHelperUntilExit(proc, reason => Intrude(proc.Id, reason))) { IsBackground = true }.Start();
 		return proc.Id;
+	}
+
+	// why the game was ended for reaching the player's desktop, or null.
+	public static string Intrusion(int pid) {
+		lock (Intrusions) { string reason; return Intrusions.TryGetValue(pid, out reason) ? reason : null; }
+	}
+
+	static void Intrude(int pid, string reason) {
+		lock (Intrusions) { if (Intrusions.ContainsKey(pid)) return; Intrusions[pid] = reason; }
+		try { Process.GetProcessById(pid).Kill(); } catch (Exception) { }
 	}
 
 	public static bool Running(int pid) {
@@ -117,16 +147,19 @@ public static class GameLauncher {
 		try { Audio.SetMute((uint)pid, false); } catch (Exception) { }
 		// a kill can be refused for a moment (the process is still being set up or torn
 		// down); try again rather than leave a hidden game running
+		bool ended = false;
 		for (int attempt = 0; attempt < 5; attempt++) {
 			try {
 				var proc = Process.GetProcessById(pid);
-				if (proc.HasExited) break;
-				proc.Kill();
-				if (proc.WaitForExit(15000)) break;
+				// HasExited turns true while an exiting game (the test's own quit) still
+				// holds its files; WaitForExit returns once they are closed
+				if (!proc.HasExited) proc.Kill();
+				if (ended = proc.WaitForExit(15000)) break;
 			} catch (ArgumentException) {
-				break; // already gone
-			} catch (InvalidOperationException) {
+				ended = true; // already gone
 				break;
+			} catch (InvalidOperationException) {
+				Thread.Sleep(1000);
 			} catch (Win32Exception) {
 				Thread.Sleep(1000);
 			}
@@ -134,14 +167,14 @@ public static class GameLauncher {
 		string job;
 		IntPtr desktop;
 		lock (Jobs) {
-			if (!Jobs.TryGetValue(pid, out job)) return true;
+			if (!Jobs.TryGetValue(pid, out job)) return ended;
 			Jobs.Remove(pid);
 			if (Desktops.TryGetValue(pid, out desktop)) { Desktops.Remove(pid); Child.CloseDesktop(desktop); }
 		}
 		bool removed = Delete(Path.Combine(Root, job));
 		try { if (!Directory.EnumerateFileSystemEntries(Root).GetEnumerator().MoveNext()) Directory.Delete(Root); }
 		catch (IOException) { } catch (UnauthorizedAccessException) { }
-		return removed;
+		return ended && removed;
 	}
 
 	static string Quote(string arg) { return arg.IndexOf(' ') >= 0 ? "\"" + arg + "\"" : arg; }
@@ -167,6 +200,17 @@ public static class GameLauncher {
 		var from = Path.Combine(game, "portal2", "maps", "soundcache", "_master.cache");
 		if (!File.Exists(from)) return;
 		var dst = Path.Combine(profile, "maps", "soundcache", "_master.cache");
+		Directory.CreateDirectory(Path.GetDirectoryName(dst));
+		File.Copy(from, dst, true);
+	}
+
+	// the coop items' list. the game reads it only from its own folder, which is the profile here.
+	// without it an item the player wears has no class, and the game crashes once Steam has sent
+	// the player's items and a coop level starts.
+	static void CopyItems(string game, string profile) {
+		var from = Path.Combine(game, "portal2_dlc1", "scripts", "items", "items_game.txt");
+		if (!File.Exists(from)) return;
+		var dst = Path.Combine(profile, "scripts", "items", "items_game.txt");
 		Directory.CreateDirectory(Path.GetDirectoryName(dst));
 		File.Copy(from, dst, true);
 	}
@@ -218,6 +262,39 @@ static class Child {
 	static extern bool CreateProcess(string application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
 		bool inheritHandles, int creationFlags, IntPtr environment, string currentDirectory, ref StartupInfo startupInfo, out ProcessInformation info);
 	[DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+	[DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+	static extern bool CreateProcessAsUser(IntPtr token, string application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
+		bool inheritHandles, int creationFlags, IntPtr environment, string currentDirectory, ref StartupInfo startupInfo, out ProcessInformation info);
+	[DllImport("advapi32.dll", SetLastError = true)] static extern bool SaferCreateLevel(int scope, int level, int openFlags, out IntPtr levelHandle, IntPtr reserved);
+	[DllImport("advapi32.dll", SetLastError = true)] static extern bool SaferComputeTokenFromLevel(IntPtr levelHandle, IntPtr inToken, out IntPtr outToken, int flags, IntPtr reserved);
+	[DllImport("advapi32.dll")] static extern bool SaferCloseLevel(IntPtr levelHandle);
+	[DllImport("advapi32.dll", SetLastError = true)] static extern bool ConvertStringSidToSid(string sid, out IntPtr sidPointer);
+	[DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr token, int infoClass, IntPtr info, int size);
+	[DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
+	const int SAFER_SCOPEID_USER = 2, SAFER_LEVELID_NORMALUSER = 0x20000, SAFER_LEVEL_OPEN = 1, TokenIntegrityLevel = 25, SE_GROUP_INTEGRITY = 0x20;
+
+	// P2SR_TEST_UNELEVATED=1 from an elevated shell: the game gets a normal
+	// user's token at medium integrity, as a player's game usually has: the
+	// client's Vulkan layer (#1177) then loads through the loader's
+	// variables, not straight under DXVK as in an elevated game (#1201).
+	// Zero otherwise.
+	static IntPtr UnelevatedToken() {
+		if (Environment.GetEnvironmentVariable("P2SR_TEST_UNELEVATED") != "1") return IntPtr.Zero;
+		IntPtr level, token, sid;
+		if (!SaferCreateLevel(SAFER_SCOPEID_USER, SAFER_LEVELID_NORMALUSER, SAFER_LEVEL_OPEN, out level, IntPtr.Zero)) throw new Win32Exception();
+		try {
+			if (!SaferComputeTokenFromLevel(level, IntPtr.Zero, out token, 0, IntPtr.Zero)) throw new Win32Exception();
+		} finally { SaferCloseLevel(level); }
+		if (!ConvertStringSidToSid("S-1-16-8192", out sid)) throw new Win32Exception();
+		// TOKEN_MANDATORY_LABEL: a SID_AND_ATTRIBUTES.
+		IntPtr label = Marshal.AllocHGlobal(IntPtr.Size * 2);
+		try {
+			Marshal.WriteIntPtr(label, 0, sid);
+			Marshal.WriteInt32(label, IntPtr.Size, SE_GROUP_INTEGRITY);
+			if (!SetTokenInformation(token, TokenIntegrityLevel, label, IntPtr.Size * 2)) throw new Win32Exception();
+		} finally { Marshal.FreeHGlobal(label); LocalFree(sid); }
+		return token;
+	}
 
 	const int STARTF_USESHOWWINDOW = 1;
 	const short SW_SHOWNOACTIVATE = 4;
@@ -252,6 +329,32 @@ static class Child {
 	[DllImport("user32.dll", EntryPoint = "CloseDesktop")] static extern bool CloseDesktopHandle(IntPtr desktop);
 	const uint GENERIC_ALL = 0x10000000;
 
+	[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+	[DllImport("kernel32.dll", SetLastError = true)] static extern bool SetInformationJobObject(IntPtr job, int infoClass, IntPtr info, int size);
+	[DllImport("kernel32.dll", SetLastError = true)] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+	const int JobObjectExtendedLimitInformation = 9, JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK = 0x1000, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
+
+	// a job this script's process holds the only handle of: Windows ends the
+	// games in it when the script ends for any reason, a kill included. What a
+	// game starts itself (Steam) stays out of it.
+	static readonly IntPtr EndsWithScript = CreateEndingJob();
+	static IntPtr CreateEndingJob() {
+		IntPtr job = CreateJobObject(IntPtr.Zero, null);
+		if (job == IntPtr.Zero) throw new Win32Exception();
+		int size = IntPtr.Size == 8 ? 144 : 112;  // JOBOBJECT_EXTENDED_LIMIT_INFORMATION, LimitFlags at 16
+		IntPtr info = Marshal.AllocHGlobal(size);
+		try {
+			Marshal.Copy(new byte[size], 0, info, size);
+			Marshal.WriteInt32(info, 16, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK);
+			if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, info, size)) throw new Win32Exception();
+		} finally { Marshal.FreeHGlobal(info); }
+		return job;
+	}
+
+	public static void EndWithScript(Process game) {
+		if (!AssignProcessToJobObject(EndsWithScript, game.Handle) && !game.HasExited) throw new Win32Exception();
+	}
+
 	// a desktop in this window station that nobody switches to.
 	public static IntPtr CreateDesktop(string name) {
 		IntPtr desktop = CreateDesktopW(name, IntPtr.Zero, IntPtr.Zero, 0, GENERIC_ALL, IntPtr.Zero);
@@ -278,11 +381,14 @@ static class Child {
 		env.Append("DXVK_LOG_PATH=").Append(string.IsNullOrEmpty(dxvkLog) ? "none" : dxvkLog).Append('\0');
 		env.Append("VPROJECT=").Append(workingDir).Append('\0').Append('\0');
 		IntPtr block = Marshal.StringToHGlobalUni(env.ToString());
+		IntPtr token = UnelevatedToken();
 		try {
 			ProcessInformation pi;
-			if (!CreateProcess(exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false,
-			                   CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | BELOW_NORMAL_PRIORITY_CLASS | (desktop == null ? NoFocus.DEBUG_ONLY_THIS_PROCESS : 0),
-			                   block, workingDir, ref si, out pi))
+			int flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | BELOW_NORMAL_PRIORITY_CLASS | (desktop == null ? NoFocus.DEBUG_ONLY_THIS_PROCESS : 0);
+			bool started = token != IntPtr.Zero
+				? CreateProcessAsUser(token, exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, flags, block, workingDir, ref si, out pi)
+				: CreateProcess(exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, flags, block, workingDir, ref si, out pi);
+			if (!started)
 				throw new Win32Exception();
 			focusBlocked = desktop == null && NoFocus.PatchAndDetach(pi.process, pi.processId);
 			try {
@@ -292,6 +398,7 @@ static class Child {
 			} finally { CloseHandle(pi.thread); CloseHandle(pi.process); }
 		} finally {
 			Marshal.FreeHGlobal(block);
+			if (token != IntPtr.Zero) CloseHandle(token);
 		}
 	}
 
@@ -304,8 +411,14 @@ static class Child {
 	[DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr hwnd, int index);
 	[DllImport("user32.dll", EntryPoint = "SetWindowLongW")] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
 
-	// the player's game finds the test game's helper window when it creates its own device and waits on it: untag it
-	public static void UntagHelperUntilExit(Process game) {
+	[DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+	[DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+
+	// the player's game finds the test game's helper window when it creates its own device and waits on it: untag it.
+	// The same pass watches the player's desktop (this process's): a visible window of the game there, or the
+	// foreground, is an intrusion, and the game is ended (GameLauncher.Intrude). On a desktop of its own the game has
+	// no window here at all.
+	public static void UntagHelperUntilExit(Process game, Action<string> intrusion) {
 		EnumWindowsProc untag = (child, _) => {
 			if (unchecked((uint)GetWindowLong(child, GWL_USERDATA)) == SourceHelperTag) SetWindowLong(child, GWL_USERDATA, 0);
 			return true;
@@ -314,6 +427,7 @@ static class Child {
 			uint pid;
 			GetWindowThreadProcessId(hwnd, out pid);
 			if (pid == game.Id) {
+				if (IsWindowVisible(hwnd)) intrusion("a window of the test game became visible on your desktop");
 				untag(hwnd, IntPtr.Zero);
 				EnumChildWindows(hwnd, untag, IntPtr.Zero);
 			}
@@ -322,6 +436,9 @@ static class Child {
 		try {
 			while (!game.HasExited) {
 				EnumWindows(topLevel, IntPtr.Zero);
+				uint foreground;
+				GetWindowThreadProcessId(GetForegroundWindow(), out foreground);
+				if (foreground == game.Id) intrusion("the test game took the foreground on your desktop");
 				Thread.Sleep(100);
 			}
 		} catch (InvalidOperationException) { }

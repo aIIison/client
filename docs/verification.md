@@ -32,7 +32,7 @@ Its source is [p2sr/rules](https://github.com/p2sr/rules); this pass read commit
 
 **R-cmd and R-misc on the Run badge (#978, #992).** The badge checks every setting the command
 list limits that the client can read, and what the rules' prose adds. The table is
-`src/features/run_mode/rules.h`, written by hand from p2sr/rules at `3cb8816` (`commands.csv`,
+`src/features/run/rules.h`, written by hand from p2sr/rules at `3cb8816` (`commands.csv`,
 `01_commands.md`, `08_miscellaneous.md`). Each row is one of four kinds:
 
 - **A range:** `fps_max` 30 to 999 (so FPS stays at most 1000; `fps_max 0` is outside),
@@ -69,18 +69,48 @@ reads as the game's own.
 
 A value outside makes the badge "Run · not legal" with one line per setting ("rate was changed
 from the game's 30000 (the rules ban changing it)", "fps_max is outside the rules (allowed
-30–999)"), and the pre-run check sets it back with one click: the nearest allowed value for a
-range, the game's own for the rest. The tickrate has no button: the line says to start the game
-without `-tickrate`. A setting outside the rules while an attempt or run is played keeps marking
-it after it is set back, like `sv_cheats` (#911), until the next attempt. The values are read when
-Run mode starts and when one is set (the console's change callback, which every `ConVar` change
-goes through), the tickrate as a map comes in; nothing is read per frame.
+30–999)"), and the pre-run check sets it back with one click: to the best value for a run where the
+rules give a range (`fps_max` 999, the movement speeds 175, `cl_mouselook` 1, `cl_showpos`,
+`developer` and `mat_fullbright` 0), to the nearest allowed one for `cl_fov`, which is the player's
+choice, and to the game's own for the rest. The tickrate has no button: the line says to start the
+game without `-tickrate`. The values are read when Run mode starts and when one is set (the
+console's change callback, which every `ConVar` change goes through), the tickrate as a map comes
+in; nothing is read per frame.
+
+**What the badge remembers.** `sv_cheats`, a `host_timescale` other than 1 and a setting outside the
+rules mark the attempt or run they come up in while a map is played (not during a load), and still
+mark it after they are set back (#911). The mark goes with the next attempt or run, with a reset,
+with a map load outside a run, and with a switch of the mode. After a switch the attempt or run
+itself still counts as practice.
+
+Solo Co-op runs keep `sv_cheats` on for the robot switch, which the rules allow in that category
+only. There the badge doesn't count it.
+
+The game keeps a cheat mark of its own: once `sv_cheats` was on, it sends no result of that session
+to the boards. The client clears it when a challenge mode level starts in Run mode with `sv_cheats`
+off, in single player and for a coop host ([docs/re/coop.md](re/coop.md#the-sessions-cheat-mark-849)).
+
+**What each reason on the badge means for the run.** A run that doesn't count is never a PB, and the
+client blocks the game's upload of it. Some reasons only show (`counting_reasons` in
+`src/features/run/run_mode.h`):
+
+| Reason | Badge | The run counts |
+|---|---|---|
+| Practice mode | Practice | no |
+| `sv_cheats` on, `host_timescale` not 1 or a setting outside the rules, now or earlier in the run | Run · not legal | no |
+| a development command used in Run mode, or on when it began | Run · not legal | no |
+| a game started with instant savestates, which replace its memory allocator until it closes | Run · not legal | no |
+| another server plugin, a native mod other than the client's own, or `sv_cheats` or `host_timescale` that can't be read | Run · unverified, with what it is | no |
+| a content mod or a modpack that isn't approved, or a row still **pending** | Run · unverified, with what it is | yes |
+| a development build, whose demos carry the development key | Run · not legal | yes |
+| a scripted test (`-p2sr_test`) | Run · not legal | saved, never uploaded |
 
 Banned commands: every banned game row on the list is a console variable (`vm_debug` is a client
 cheat ConVar, the `net_fake*` rows cheat ConVars, per the game's own help), so setting one is the
 change the badge sees; there is no banned game command to watch. The client's own counterparts
 of banned SAR commands (teleports, savestates, noclip, debug drawing) are `practice_only` rows or
-development commands refused in Run mode (#978).
+development commands refused in Run mode (#978), which the ones that print live gameplay are too
+(#1761), and turned off with a switch to it (#1764).
 
 The list's SAR rows aren't checked: the client keeps SAR out (R-ext). Where a client feature
 mirrors one:
@@ -90,7 +120,7 @@ mirrors one:
 | `sar_hud_precision`, `sar_hud_velocity_precision` | 0 to 2 | HUD readouts show at most 2 decimals in Run mode, whatever the layout says (#596, `hud_readouts.h`); the timer shows hundredths |
 | `sar_force_fov` | 45 to 140 | the held FOV is `cl_fov` itself (`hold_fov`), checked above; the Video page's field stops at 45 and 140 |
 | `sar_force_viewmodel_fov` | any | `cl_viewmodelfov`, held by `hold_viewmodel_fov` |
-| `sar_crosshair_*`, `sar_quickhud_*` | a set a category moderator approves; the crosshair may not change during the run | `crosshair_scale`, `custom_crosshair`, `custom_quickhud`: allowed rows (#580). The badge can't know which setups a moderator approved, and doesn't say so yet: a new badge reason touches the CM finish screen, which other work has open; see #995 |
+| `sar_crosshair_*`, `sar_quickhud_*` | a set a category moderator approves; the crosshair may not change during the run | `crosshair_pixels`, `custom_crosshair`, `custom_quickhud`: allowed rows (#580). Every crosshair and portal indicator setting is locked while a map is loaded, in every mode, and changes only from the main menu (#1012, `tests/game/crosshair_map_lock.cfg`). The badge can't know which setups a moderator approved, and doesn't say so yet: a new badge reason touches the CM finish screen, which other work has open; see #995 |
 | `ghost_type` 0, 1 or 4; `ghost_prop_model` banned | | the client's ghost (`pb_ghost`) is always the player model or its figure; there is no type or model to choose |
 | `sar_hud_*` (allowed HUDs) | as the game's | the HUD rows above (R-hud) |
 
@@ -98,13 +128,16 @@ mirrors one:
 
 All runs were hidden test games (`scripts/game_test.ps1`, 640 × 360, unfocused, fresh user data)
 on Windows, with the client's rows at their defaults unless a step changed them. Linux was not
-measured; see [Linux](#linux).
+measured, except for the row that only Linux has ("Sleeping worker threads"); see [Linux](#linux).
 
 **Timescale** (`tests/game/timescale.ps1`). `sp_a1_intro3`, `fps_max 300`, six 30 s stretches
 in one game: every performance row off, `frame_limiter` alone, off, `frame_limiter` alone, every
 performance row on, off. Game time is the tick count between the stretch's first and last frame
 line (`p2sr_debug_events 2`) over 60; wall time is the client log's timestamps of the two
-markers.
+markers, less the time any frame spent over the engine's 100 ms frame time ceiling (shown as
+"stalled s"). The engine counts such a frame as 100 ms in the stock game too, so a test game
+starved of CPU by other work on the machine (it runs below normal priority) loses that time
+without any client change (#1234).
 
 Before the fix (p2boost's frame limiter as it was):
 
@@ -141,6 +174,152 @@ lasts 18 ticks and peaks at z = 997.3, and height, vertical speed and ground sta
 on every tick across the three jumps. Frames run at different times in each jump (about 4 to 5
 frames a tick), so this also shows the rows don't change how frames map to ticks.
 
+**Frame limiter wait and Low latency** (#1168; `tests/game/timescale.ps1 -Script
+tests/game/timescale_latency.cfg`, `tests/game/physics.ps1`). The frame limiter's precise wait
+and Low latency's pacing only decide *when* the engine's own fps_max check finds a frame due; the
+real time between frames is what the host simulates, as with the engine's polls (`docs/re/latency.md`,
+"The frame limiter's wait and Low latency's pacing"). Measured in one game at `fps_max 300`, 30 s
+each:
+
+| Stretch | Ticks in 30 s | FPS | Game / wall |
+|---|---:|---:|---:|
+| off | 1800 | 266.4 | 0.99950 |
+| `frame_limiter` (precise wait) | 1800 | 299.1 | 0.99950 |
+| `low_latency` alone (engine's wait) | 1800 | 269.2 | 0.99957 |
+| `frame_limiter` + pacing forced to 5 ms (Practice, `p2sr_pacing_test 5`) | 1800 | 198.2 | 0.99940 |
+| off | 1800 | 267.6 | 0.99957 |
+
+The forced 5 ms holds every frame past the cap, the pacing's worst case: game time still equals
+wall time. The physics test's fourth jump, with every performance row on and the pacing forced to
+5 ms, is identical on every tick to the first (18 ticks in the air, peak z = 997.3). Unit tests:
+`fixes_frame_wait_game_time` simulates 10 s with the wait (precise, paced past the cap, pacing
+alone, stock) and checks simulated time equals real time; `fixes_frame_due`, `fixes_call_gap`,
+`fixes_latency_pacer`, `fixes_spin_margin`.
+
+**Low latency's vendor paths** (#1177; `tests/game/timescale.ps1 -Script
+tests/game/timescale_latency.cfg` and `tests/game/physics.ps1`, run with Reflex in use).
+Reflex's sleep and Anti-Lag 2's input stage only hold the game thread before a frame starts, in
+the same place as the frame limiter's wait, and the markers only tell the driver when each part
+of a frame ran: neither touches the time a frame simulates, which stays the real time since the
+previous frame. With Reflex in use (RTX 4070 SUPER, driver 621.24), Windows, `fps_max 300`, 30 s stretches: off 1800 ticks (0.99950), precise wait
+1800 (299.1 fps), Low latency through Reflex (`p2sr_feature` read `Reflex, 8630 driver waits, 0
+timed out`) 1802 (1.00061), paced 5 ms 1800 (197.8 fps), off 1802 (1.00061), PASS. The physics
+test's jump with every performance row on ran through Reflex (1601 driver waits) and is identical
+on every tick to the jump with everything off (18 ticks in the air, peak z = 997.3). The default
+mode is Client pacing, proven above. Unit tests:
+`fixes_latency_path_choice`, `fixes_latency_present_ids`, `fixes_latency_frames`,
+`fixes_present_handoff`, `fixes_vulkan_layer_manifest`. Anti-Lag 2 was not run (no AMD GPU); it
+waits at the same point as Reflex.
+
+**NVIDIA Reflex On + Boost** (#1180; `tests/game/timescale.ps1 -Script
+tests/game/timescale_reflex.cfg -Config "video_reflex = boost"`, the script before #1205). Since #1180 the vendor paths are
+the Video page's rows and run with Low latency on or off, and boost follows the row instead of
+always being on; it raises only the GPU's clocks. Hidden game, RTX 4070 SUPER, Windows, `fps_max
+300`, 30 s stretches: Reflex On + Boost with the default rows (Low latency on, its pacing stepping
+aside; `Reflex, 9641 driver waits, 0 timed out`) 1800 ticks (298.1 fps, 0.99960); Reflex alone with
+every performance row off (still `Reflex`, 9708 driver waits) 1802 (242.3 fps, 1.00054); Client
+pacing, both rows Off, 1802 (299.2 fps, 1.00064); PASS. The same run printed the Video rows this GPU
+shows: NVIDIA Reflex shown, AMD Anti-Lag 2 hidden. Again after #1176 made the layer load in every
+game (the row now only decides the device's extensions): 1800 (299.5 fps, 0.99953), 1802 (262.9
+fps, 1.00064, still Reflex) and 1802 (299.5 fps, 1.00064), PASS. Unit test: `settings latency rows
+per GPU`.
+
+**NVIDIA Reflex switched live** (#1205; `tests/game/timescale.ps1 -Script
+tests/game/timescale_reflex.cfg`). The layer now enables the vendor's extension wherever the GPU
+has it, so the row switches with no restart; the script goes Off, On, On + Boost, Off in one
+session, 20 s stretches at `fps_max 300`. Hidden game, RTX 4070 SUPER, Windows, elevated (the
+layer under the bundled DXVK): game/wall 0.99935, 0.99925, 0.99940, 1.00097, PASS. The feature
+line follows each switch: `client pacing ... Reflex and AMD Anti-Lag 2 are off`, then `Reflex,
+6064 driver waits`, `Reflex + boost, 12128 driver waits`, then client pacing again with its paced
+frames counting; the driver's timings (`p2sr_latency_timings`) came back for 4096 frames in each
+On stretch. The same run unelevated (`P2SR_TEST_UNELEVATED=1`, the loader's manifest): 0.99935,
+0.99940, 1.00107, 1.00102, PASS, the same lines. AMD Anti-Lag 2 wasn't run (no AMD GPU).
+
+**Latency on the Performance HUD** (#1207; `tests/game/hud_latency.ps1`). With the input delay
+(and its 1% high), the render time and the input delay graph on, the HUD has the frame trace time
+frames and the layer read the driver's timings, as `p2sr_trace` and `p2sr_latency_timings` do;
+nothing in the game's timing changes. Hidden game, RTX 4070 SUPER, Windows, elevated (installed,
+with the client's DXVK, so the layer runs), Reflex on, `fps_max 300`: the 20 s stretch with the readouts
+on gave 1200 ticks (299.6 fps, 0.99935), PASS. Over the next 10 s, with the trace and the timings
+running too, the HUD read input to screen 2.2 and 2.0 ms, 1% high 6.2 and 5.1 ms, and render
+1.8 and 1.7 ms. The trace gave input to display p50 1.770 and p99 4.988 ms, and the timings
+GPU end p50 1.641 ms. The HUD's input delay is an average over half a second, so it sits a
+little above the trace's median. Unit tests: `frame_metrics_live`, `perf_latency`,
+`perf_latency_source`.
+
+**The Vulkan layer in every game, display times and a window's vsync** (#1176, #1175;
+`tests/game/timescale.ps1 -Script tests/game/timescale_display.cfg`, `tests/game/physics.ps1`).
+The client's Vulkan layer now loads at every start. On a device without a vendor path it only
+passes DXVK's swapchain and present calls on; while `p2sr_trace` runs a thread of its own waits
+for each present to be shown (`vkWaitForPresentKHR`), which only reads; and while `mat_vsync` is on
+in a window it presents in FIFO instead of immediately. That is the stock `mat_vsync` setting
+reaching the window, as it reaches fullscreen: frames wait for the display, the time each frame
+simulates stays the real time since the previous one. Measured in the hidden 1280x720 test
+window, Windows, `fps_max 999`, trace and Low latency on throughout, 30 s stretches: no vsync 1800 ticks (793.5
+fps, 0.99977), `mat_vsync 1` through the layer 1800 (360.0 fps, 0.99957, `p2sr_status` read
+`presented in FIFO`), no vsync again 1800 (997.4 fps, 0.99977), PASS. The physics test's new
+`window_vsync` jump (every performance row on, Low latency included, trace on, FIFO through the layer) is identical on
+every tick to the jump with everything off (18 ticks in the air, peak z = 997.3), as are the
+other four. Unit tests: `present path` (the `presented in` text), `fixes_present_handoff`
+(the frame trace's frame carried to the Vulkan present), `frame_metrics_latency` and
+`frame_summary` (input to display). Nothing here is a row: `mat_vsync` is the player's own setting.
+The DXVK options measured with it in #1176 (`d3d9.maxFrameLatency`, `dxvk.latencySleep`) are not
+set (`docs/performance.md`).
+
+**Viewsnaps** (#1286, `docs/viewsnaps-plan.md`). The count divider sits on the input system's
+raw mouse getter (`platform/raw_mouse.h`, `CountDivider`), which works as a mouse at a lower DPI
+with X and Y apart: bins `n` raw counts wide on each axis, the hand in the middle of one when a
+snap arms, and the game counts since then the bins the hand moved across (`floor((total + n/2) /
+n)` of the net raw counts), however the reads split the movement. A snap sets `n` (500 by
+default on both); Reset mouse sets it back to 1, where a read passes the sums untouched. Aiming
+is never divided. With Automatic divider on, a snap sets `n` per axis to the raw counts the
+player's own sensitivity needs to turn the snap's angle (`|angle| / (sensitivity × m_yaw)` for
+x, `× 0.022` for y, rounded, at least 1), so it fires after the same hand movement as an
+ordinary turn. The divider acts only with `m_rawinput 1`, which arming sets and Reset mouse puts
+back as the player had it. On Linux the divider sits on the engine client's `GetMouseDelta`, the
+client's only read of the mouse there, whatever `m_rawinput` is (#1289, `docs/re/raw_mouse.md`).
+A hidden run (`tests/game/viewsnaps.ps1`) checks the live divider with
+counts given to a copy of it (249 raw counts give no game count, 250 give one, 1 passes counts
+unchanged; with Auto on, aiming 1:1 and Crazy Box's snap at 2045 × 1328 at sensitivity 2), the view one
+count up and one right puts Crazy Box's snap on its target, a fullgame Run mode load arming
+nothing, and a game closed by force getting the player's values back at the next start. A hidden
+game has no mouse, so no real counts pass the read in that run.
+
+**Mouse thread** (#1162, #1169). `raw_mouse_thread` moves where the mouse's raw input is read
+(a client thread instead of the game thread's message pump), not what the game gets or when it
+reads it: the input system's raw mouse getter returns the sums the stock pump would have summed
+by the same read. `fixes_raw_mouse_equality` runs 64 seeded streams of 4000 steps each (reports,
+including wrapping 31-bit deltas, `PollInputState`s and getter reads) through a model of the stock
+path and of the thread's path: every read gives the same x and y whenever the thread had read the
+report before the poll, and where a batch lands after a poll the totals still match exactly.
+The one difference is a report that arrives within the thread's wake-up time (microseconds)
+before a poll counting one poll later, the same kind of edge the stock pump has at the end of its
+message loop. Game time is unchanged: a hidden run at `fps_max 300` read 1.00102 with the row on,
+0.99940 off and 0.99945 on again (one tick of boundary, within the 0.2% the test allows). A
+hidden game has no mouse, so these runs show timing only; the deltas rest on the unit test.
+On Linux (#1165) the thread's counts join the launcher's sums right after the game's own event pump, where
+the pump would have added them, and the game reads them as before. `tests/game/mouse_cost.ps1` sends a
+hidden game 1000, 4000 and 8000 made-up reports a second: it reads every count, with the row off and on.
+The stock pump throws an event away when more than 100 wait for it, and a report's counts with it; with
+the thread those counts arrive.
+
+**Every row on by default** (#1169). `tests/game/timescale.ps1` on the grouped page's defaults
+(every performance row on, the mouse thread and Low latency included, `no_focus_sleep` on), Windows,
+`fps_max 300`, 30 s stretches: off 1802, `frame_limiter` 1802 (299.3 fps), off 1802,
+`frame_limiter` 1802, every row on 1800 (299.7 fps), off 1800 ticks; game / wall 0.99957 to
+1.00071, PASS.
+
+**Sleeping worker threads** (#1859; on Linux, `tests/game/fast_loads.ps1` and `tests/game/physics.ps1 -Script
+tests/game/physics_save.cfg`). `wake_workers` wakes the game's worker threads when the game pauses them. Without it the
+game waits there until they have slept for up to 100 ms. No tick does anything else, only the frame that waits gets
+shorter, as it always was on Windows.
+
+- **Loads:** a level change, a save load and a CM restart count the same ticks with the row off, on and off again.
+- **While a level is played** the game pauses these threads in one case only: twice for each save it writes. The row's own
+  count said so: none in 20 s of a quiet level, while walking and shooting portals, recording a demo or opening the
+  pause menu. With a save in the middle of a slow fall, the player has the same height and speed with the row off, on
+  and off again, on every tick that both falls show (19 with the row on, 15 with it off again).
+
 **Shadows** (`tests/game/shadow_rules.cfg`). Split-screen coop hub and `sp_a1_intro3`, counters
 from `p2sr_feature` over 10 s:
 
@@ -159,27 +338,176 @@ The three reuses in the Run mode window at 10 are same-frame reuse (`shadow_dept
 has no age.
 
 **Demo stamps** (`tests/game/run_restrictions.cfg`). A Run mode CM attempt on `sp_a1_intro3` with
-`shadow_depth_fps 10`, set to 60 during the attempt, then `p2sr_demo_verify`. The checksum
-matches, and the demo stamps all 58 rows of that build (before the two removals) at tick 0 with value, effective state and status: every
+`shadow_depth_fps 10`, set to 60 during the attempt, then `p2sr_demo_verify`. The demo was
+unchanged (then a CRC-32, signed since #1018), and the demo stamps all 58 rows of that build (before the two removals) at tick 0 with value, effective state and status: every
 practice-only row reads "1 off", `shadow_depth_fps` reads "10 off" and the change at tick 18 reads
 "60 active". So the stamps record what is in effect, not only the setting.
 
-**Demo signature** (#980). The CRC-32 at a demo's end only shows that nothing changed by accident:
-anyone can edit a demo and compute it again. So every demo the client records is also signed
-(Ed25519, `src/features/demos/demo_signature.h`): after the stop come the stamp fields
-`p2sr_build`, `p2sr_badge` (the run badge's worst level in the recording), `p2sr_badge_reasons`,
-`p2sr_test_mode` (`on` in a game test run under `-p2sr_test`, else `off`) and `p2sr_native_mods` (each loaded native mod's id and
-library SHA-256, from the mod loader), then
-`p2sr_signature`, then the CRC frame. The signature covers the SHA-256 of the demo before the
-fields, the fields byte for byte and the client binaries' checksum; the CRC frame must be the
-one the seal wrote. The Demos screen's Signature row and `p2sr_demo_verify` say one of:
+**Demo data and signature** (#980, #1018). Every demo the game records, the client's own or a
+player's `record`, carries the client's data in the speedrun moderators' **Plugin Demo Data**
+format, with the client as the one writer and signer the format gives SourceAutoRecord. Nothing of
+SAR's older layout (message ids 0x01 to 0x14, 0xFE, 0xFF) is written any more. Writer, reader and
+signature are `src/features/demos/stamp_format.*`; what goes in when is `demo_stamps.*`.
+
+*Messages.* Every message is custom data on callback 0, the coop radial menu's: the last real
+cursor the menu wrote (8 bytes, zeros until it writes one), then `0x15` PLUGIN_DATA, the plugin's
+name (a length byte, then 1 to 16 printable ASCII bytes, case-sensitive) and its format version
+byte, then its data. Nothing is written while the demo doesn't take data (between a level's
+`SIGNONSTATE_NEW` and `SIGNONSTATE_FULL`, or before its first tick): it waits and goes in then. The wait keeps the
+newest 32 messages; when it drops older ones, the next file says how many and across which level
+change (`0x2D`), and `demo_validator` says the event history there may be incomplete (#1345).
+
+*The client's namespace* is `P2SR`, format version 1. Its data starts with a type byte; text is
+zero-terminated UTF-8, numbers little-endian:
+
+| Type | Layout | Written |
+|---|---|---|
+| `0x00` record | u8 count, then entries: the loaded-plugin record from here on | at each file's start and when a library loads, unloads or registers a name |
+| `0x01` record, continued | u8 count, then entries: more of the record just before | when the record needs more than one message (2048 bytes) |
+| `0x02` variable | name, value (SAR's 0x02) | the variables a demo records that aren't at their default, at the start; each change |
+| `0x08` pause | u32 ticks it lasted, u8 timed (SAR's 0x08), u32 ticks the fullgame timer counted for it (#1341; absent before) | when a pause ends |
+| `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment, and a `finish` segment for the time after the last one (none in a fullgame run, whose last split is its end); only its time when they don't fit one message (2048 bytes) | at a finished run, in its last demo |
+| `0x0B` timestamp | u16 year, u8 month (0 to 11), day, hour, minute, second, UTC (SAR's 0x0B) | at the start |
+| `0x0C` file | u32 CRC-32, path relative to the game folder (SAR's 0x0C) | at the start, or once the client has hashed them |
+| `0x12` splits so far | SAR's 0x12 layout, as `0x0A`: a fullgame run's splits until now. When they don't all fit one message, the first segment is `the first <n> splits` with their time together, so the total stays right | at the start of the level in each further demo of a running run; not in a demo of a level the run stands still in |
+| `0x13` run ID | 16 random bytes (SAR's 0x13), the run's category (`fullgame:<id>`) | once in every demo of a fullgame run, the last one too; a coop guest's demos have the host's, unless one of the two clients is older than the message |
+| `0x20` client | u32 CRC-32 of the client's binaries, build (`release` or `development`), version | at the start |
+| `0x21` mode | `run` or `practice` | at the start; each change |
+| `0x22` run status | the worst status of the rows in effect | at the start; each change |
+| `0x23` feature | row name, `<value> <active\|off\|unavailable> <run status>` | every row at the start; each change |
+| `0x24` timer | `<event> <yyyy-mm-dd hh:mm:ss.mmm> UTC <fields>` (start, split, pause, resume, finish, reset) | as they happen; one from before the recording, or from between two of its files, waits for the next file. A fullgame run has one finish or reset, its timer's: a level's end or a reload is none |
+| `0x25` badge | the run badge's level class, its reasons (`; ` between them, or `none`) | at the start; each change |
+| `0x26` test mode | `on` in a game test run (`-p2sr_test`), else `off` | at the start |
+| `0x27` setting | name, value (a toggle `0`/`1`, a number, a colour or a choice's id as stored) | every client setting below at the start; each change |
+| `0x28` picture | setting name, file (in `<user data>/crosshairs`, `/`), its 32-byte BLAKE3 (zeros: unreadable) | for a picture the setting draws: at the start; each change of the setting |
+| `0x29` modpacks | u8 count (0: none), then each mounted modpack, first wins: its name, its manifest's 32-byte BLAKE3 hash | at the start; each change of what is mounted |
+| `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
+| `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
+| `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | required in the first demo of a fullgame run started from a save, optional in later demos of that run (#1344, #1972) |
+| `0x2D` dropped | u32 count, the map before, the map after (empty: not known) | when a file takes data again after a level change whose wait had no room for that many of the client's messages (#1345) |
+| `0x2E` content mods | u8 count (0: none), then each loaded content mod: its id, u8 approved, the 32-byte BLAKE3 hash of its files (zeros: unreadable) | at the start; they load only with the game (#1758) |
+| `0x2F` content mods, continued | u8 count, then content mods: more of the list just before | when the list needs more than one message |
+| `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
+| `0x31` by place | setting, value, place (as `settings.ini` writes it; empty: the row's own value is back), trigger | each value by place holding at the start (trigger `holding at the start`); each one the client starts or stops by itself, with what made it (#1339) |
+| `0x32` content HUD | u8 count (0: none), then each HUD element of a content mod that shows: its id, `<anchor> at <x> <y>` | at the start; each change (#1758) |
+| `0x33` content HUD, continued | u8 count, then elements: more of the list just before | when the list needs more than one message |
+
+A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
+2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
+the file name (for a first-party binary its path in the game folder, with `/`), then the file's
+32-byte BLAKE3, all zeros when the client couldn't read the file: the entry stays listed, in the
+record and the summary, and a `0x2B` message names it with the reason (#1340). The record lists the client's core library as `P2SR`, each loaded native mod's
+library (under the name it registered through the mod API, `sdk/p2sr_mod.h` 1.2), every other
+library loaded from the client's folder under no name and by its path there (the bundled DXVK,
+`dxvk/dxvk_d3d9.dll`, and any helper library; #1017), every server plugin and
+every module loaded from the game's own folder. Overlays, graphics drivers (the Vulkan loader and
+GPU driver libraries DXVK pulls in), Steam's own libraries and the operating system's are left
+out, even when a listed library loads them. A native mod's own messages go under
+its name, with its format version; a name binds to one library for the session.
+
+*Client settings outside the console* (#1020). The crosshair and portal indicator are set in
+the client's Settings, so the demo's console variables don't show them. Every file records
+each of their options (`crosshair_style`, `_size`, `_gap`, `_line_thickness`, `_outline`,
+`_resolution_scale`, `_scaling`, `_colour`, `quickhud_style`, `_blue`, `_orange`; since #1415 the
+styles name a picture or picture set, the colours carry the opacity, and the sizes may be
+fractions) at its
+start and each change at its tick, as the client applies it; a picture crosshair's file (under
+`crosshair_style`), or each of a picture set's four files (under `quickhud_style`), goes in with
+its BLAKE3, read as the file starts. Demos recorded before #1415 name the older settings
+(`crosshair_alpha`, `_centre_dot`, `quickhud_hidden`, `crosshair_picture`, `quickhud_picture`), and
+demos recorded before #1484 `crosshair_thickness` (in 0.25 steps) and `crosshair_size_mode`
+(`pixels` or `resolution`). Since #1012 they can't change while a map is loaded, so within a
+demo they normally stay as they were at its start; a recording still writes any change it sees. The rows that turn them on (`custom_crosshair`, `custom_quickhud`, and `crosshair_pixels`, the
+crosshair's size in pixels across, which was `crosshair_scale`, a window height, before #1484)
+are feature rows (`0x23`). The rules' other limits on settings fall on console variables (`0x02`)
+or feature rows, and the HUD's decimals are capped by Run mode itself (#596), so nothing else
+the rules cover is kept outside the console. `p2sr_demo_settings` prints what a demo starting
+now would record, with each picture's hash (`demos/setting_stamps.*`).
+
+*Key presses and releases* (#1342). The scripting rules allow one Action command per key press
+and one per release. In Run mode, while the game takes keys (a level is in, not paused, no demo
+playing), each press or release whose bind ran an Action command is written at its tick with the
+key and those commands, so two keys on one tick stay apart. What a key ran is what the game sends
+for its bind: on a press its commands; on a release, for a bind starting with `+`, `-` of the
+first and the bind's other commands again (so `+jump; +use` presses use again), then the
+releases the client adds for the bind's other `+` commands (#710). A custom action's bind counts
+as its one game action; so does a key an action has only in its place (#1707), whose own bind the
+game doesn't run there unless the player set it to run too, and then both count. The Action commands are the command list's Action rows and the other
+movement and view buttons the rules' definition covers (`run/rules.h`, `action_commands`);
+`+remote_view` is Non-functional, so `+forward; +remote_view` and its release stay one each. A bind
+that is never used writes nothing. The verifier report (`p2sr_demo_verify`, `demo_validator`)
+prints every one that ran more than one as a `flag:` line with the tick, the press or release and
+the commands; a flag doesn't fail the format. A bound alias counts as the commands it runs, read
+from the game's alias list, aliases inside it 8 deep (#1360); where that list isn't found (Linux
+until #1365) only the bind's own commands count.
+
+*Values by place* (#1339). A Settings row's value by place changes the row without the player
+touching it, so each demo file lists, at its start, every value by place holding then, set
+before the recording began included, and then each one the client starts or takes back by
+itself: the setting, the value it now acts on, the place (or none, the row's own value back) and
+what made it (`map <map> loaded`, `level <map> started`, `level ended`, `mode changed to run`).
+The report prints them as `by place:` at the start and `automatic by place:` after it, so a
+verifier tells them from the player's own changes (`0x02`, `0x23`, `0x27` at the same tick
+follow from it). A change while the demo doesn't take data (a load) goes in at the next file's
+start. The crosshair and portal indicator stay fixed while a map is loaded (#1012).
+
+*Modpacks* (#1013). Every file lists the modpacks mounted at its start and the whole list again
+at the tick what is mounted changes (a modpack switched on or off, reloaded with other files,
+or moved). A modpack's manifest hash is the BLAKE3 hash of its manifest's
+lines, `<path> <file BLAKE3 hash as lowercase hex>\n` for each of its files in path order (a split
+VPK's directory file and each of its archives are files of their own)
+(`modpacks/modpack_approval.h`); it is the value the moderators' approved list is checked by, and
+`p2sr_modpacks` prints it for each mounted modpack. A modpack that is on the
+list or supplies nothing but textures on the rules' allowed list (#1338) leaves the badge alone; any other
+mounted in Run mode stays mounted and shows in the badge (`0x25`) as unverified (#1455), and the run still counts.
+The badge goes by what is mounted now: a modpack switched off during a run leaves it, while the demo
+keeps both lists. The rules' 50 MB cap on custom content isn't checked.
+
+*Packs and scripts in the game's own folders.* A pack in `portal2_dlc3` or a later one, or a `.nut`
+script anywhere in the game's folders, is the game's to load. Neither the badge nor the pre-run
+check names it. Every demo lists these files with their checksums (`0x0C`), and that list is where a
+verifier sees them.
+
+*Content mods* (#1758). Every file lists the loaded content mods and the HUD elements of theirs that
+show, and the elements again at the tick they move, hide, show or another layout takes over. An
+element's place is where its anchor point is on the screen, as fractions of it (`top_left at 0.4200
+0.0300`). The hash covers every file in the mod's folder, read once as the mod loads, and the UI
+draws those bytes (`src/mods/content_files.h`); it is what the approved list goes by
+(`src/mods/approved_content_mods.cpp`). One that isn't approved shows in the badge (`0x25`) as
+unverified, and the run still counts. `none` means the client looked and there were none; a demo of
+an older client has no `0x2E` at all, and the report says `content mods: not recorded`.
+
+*Files.* A recording that goes through level changes is one file per level: the engine closes
+`<name>.dem` at the next level's sign-on and opens `<name>_2.dem` and so on at its full update
+(`docs/re/engine_events.md`). Each file gets its own record and snapshot.
+
+*Signature.* Once the engine has closed a file (its stop, a disconnect, a level change, the client
+unloading or the game quitting), exactly one `0x16` PLUGIN_SIGNATURE frame is appended after its
+stop: custom data at tick -1, slot 0, callback 0, a cursor of eight `0xFF`, `0x16`, the format's
+version (1), u8 count and the summary (every library the file saw, in the record's entry layout),
+u32 CRC-32 of the client's binaries, then a 64-byte Ed25519 signature over every byte of the file
+before it: the demo and the block up to the signature. One changed byte anywhere fails it. The
+client's own demos are signed before Demos moves them. A player's `record` file is signed where the
+engine wrote it, usually the game folder: the one place the client writes into that folder, and
+only into the player's own demo.
+
+*Checking a demo* (`tools/demo_validator`, the moderators' steps): the frames read to the stop;
+exactly one PLUGIN_SIGNATURE follows and nothing else; its signature holds under the release key
+(`--allow-development` accepts the development key); with `--approved <list>` every summary hash is
+on the list; a library listed without its hash makes it say **Library verification incomplete** and
+list each such file with its reason, apart from the signature's result: that alone neither fails the
+signature nor the demo, the verifier decides; every record's entries are in the summary; every PLUGIN_DATA comes from a name the
+record in effect lists as registered; nothing on another callback (the engine's own table of
+callback names, on -1, aside), at a negative tick or in SAR's older layout. `--report` also prints every client message with its tick, as `p2sr_demo_verify`
+does. The Demos screen's Signature and Plugins rows and `p2sr_demo_verify` show the same
+result. The Signature row says one of:
 
 | Says | Means |
 |---|---|
 | valid (release build) | signed with the release key, unchanged since |
 | development build | signed with the development key (a local or PR build): never counts as signed |
-| missing | no signature: recorded before #980, or not by the client |
-| invalid (edited after sealing) | the demo, a stamp field or the checksum changed after the seal |
+| missing | no signature: recorded before #1018's format, or not by the client |
+| invalid (edited after signing) | the file changed after it was signed, or its block is malformed |
 
 The release key ships inside the binary, so this stops casual editing, not a determined attacker
 who digs the key out: the same limit SourceAutoRecord's signature has (docs/releasing.md).
@@ -200,8 +528,8 @@ simulated it again, and game time ran ahead by the overshoot. That happens on ev
 reaches the cap, so the effect grows with how often the game hits `fps_max`. The fix keeps the
 carry for the deadline (each frame is due one interval after the previous one was due, and a frame
 more than 10% late restarts the schedule, so no catch-up frames) and passes the host frame the
-real time since the previous frame, as the stock engine does ([re/fixes.md](re/fixes.md#frame_host_call)).
-`tests/test_fixes.cpp` (`fixes_frame_limiter_game_time`) simulates 10 s at 300 fps and checks
+real time since the previous frame, as the stock engine does ([re/fixes.md](re/fixes.md#the-host-frames-call)).
+`tests/test_frame_limiter.cpp` (`fixes_frame_limiter_game_time`) simulates 10 s at 300 fps and checks
 game time against real time within 1 ms.
 
 **Input timing.** The game samples input once per frame and builds one command per tick. With the
@@ -225,8 +553,8 @@ numbers above include it: game time = wall time within the noise and identical j
 | `autosplitter` | R-time | none to the game; splits only | baseline; `test_fullgame.cpp`, `tests/game/fullgame.cfg` | reads map changes | allowed |
 | `load_removal` | R-time | a run time other than demo time | `tests/game/fullgame_demos.ps1` (timer ticks = demo ticks) | counts the demos' ticks | allowed |
 | `triggers` | R-cmd (`sar_mtrigger_legacy_*`) | none; zones only split | baseline; `test_triggers.cpp` | split only | allowed |
-| `auto_demos` | R-proof, R-cmd (`sar_autorecord`) | none | stamp test (demo recorded, checksum matches) | records | allowed |
-| `hud` | R-hud (`sar_hud_*` 0 to 2 decimals) | information the game doesn't give | baseline; elements match SAR HUDs; `readout_run_mode` unit test | Run mode shows position, angles and velocity at most 2 decimals, as the rules allow; Practice up to 3 (#596) | allowed |
+| `auto_demos` | R-proof, R-cmd (`sar_autorecord`) | none | stamp test (demo recorded and signed) | records | allowed |
+| `hud` | R-hud (`sar_hud_*` 0 to 2 decimals) | information the game doesn't give | baseline; elements match SAR HUDs; `readout_run_mode` unit test | Run mode shows position, angles and velocity at most 2 decimals, as the rules allow; Practice up to 9 (#596, #1631) | allowed |
 | `pb_ghost` | R-cmd (`ghost_*`) | none; drawn only | `test_ghost.cpp`, `tests/game/ghost.cfg` | drawn, never collides | allowed |
 | `auto_restart` | R-script | an automated restart | `test_restart.cpp` | ends an attempt that is behind PB; nothing it ends can be submitted | allowed |
 | `coop_link` | R-coop | network effect on the game | `test_coop.cpp`, `tests/game/coop_link.cfg` | a handful of sync lines per attempt over the game's connection, nothing per frame, nothing to a stock partner; no loss or lag | allowed |
@@ -236,22 +564,27 @@ numbers above include it: game time = wall time within the noise and identical j
 | `hold_viewmodel_fov` | R-cmd (`sar_force_viewmodel_fov`) | none; the gun model only | `tests/game/viewmodel_fov.cfg` | as SAR | allowed |
 | `hide_coop_score` | R-cmd (`sar_disable_coop_score_hud`) | none | `tests/game/coop_hud.cfg` | as SAR | allowed |
 | `hide_sar_chat` | none | none; chat display only | `tests/game/coop_hud.cfg` | messages still arrive | allowed |
+| `chat_takeover` | none | none; chat display only | `test_chat.cpp`, `tests/game/chat.cfg` | the client's chat feed and box in place of the game's; a message goes out as the game's own `say` | allowed |
 | `ugc_download_guard` | R-cmd (`sar_workshop_*` banned) | none; pauses background downloads, plays no workshop map | `tests/game/ugc_download.cfg` | no gameplay effect | allowed |
-| `newer_dxvk` | R-ext, R-asset (no edited binaries) | rendering differences | `tests/game/newer_dxvk.ps1`; the game's own DXVK file is not touched | loaded from the client's folder at start | allowed (maintainer, 2026-12-04) |
-| `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1` | badge says "modpacks not verified" | pending |
+| the client's DXVK (no row; always) | R-ext, R-asset (no edited binaries) | rendering differences | `tests/game/bundled_dxvk.ps1`; the game's own DXVK file is not touched | loaded from the client's folder at start | allowed (maintainer, 2026-12-04) |
+| `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1`, `tests/game/modpacks_run_mode.cfg`, `tests/game/modpacks_demo.ps1` | any mounts in both modes, except that one with a `.phy` file isn't mounted in Run mode (#1455); in Run mode one not on the moderators' approved list (by content) and not of allowed textures only (`.vtf` at a path on rules.portal2.sr/textures) makes the badge unverified, the run still counts (#1013, #1338, #1455); the moderators approved the loader as it is (#1455); no pack approved by that | allowed; each pack still checked |
 | `stock_cm_timer` | R-time | none | `tests/game/stock_cm_timer.cfg` | the game's own panel | allowed |
 | `no_weapon_sway` | R-cmd (`sar_disable_weapon_sway`, allowed) | none; the gun model only | `tests/game/viewmodel.cfg` | as SAR | allowed (maintainer, 2026-12-03) |
 | `no_viewmodel_shadow` | R-gfx | none; the gun model only | `tests/game/viewmodel.cfg` | the gun receives no shadows | allowed (maintainer, 2026-12-05) |
 | `fix_viewmodel` | R-misc | a gun the level didn't give | `tests/game/viewmodel.cfg` | restores the gun the spawn gives, only when it is missing at level start | allowed |
 | `send_heavy_entities` | R-coop | network advantage | `tests/game/server_fixes.cfg` | sends the same entities sooner; no loss or lag added | allowed |
-| `keep_steam_logon` | R-coop | none | `tests/game/server_fixes.cfg` | keeps the partner connected | allowed |
-| `prevent_ehm` | R-misc (`sar_prevent_ehm` recommended) | none | `test_fixes.cpp` | as SAR | allowed (maintainer, 2026-12-03) |
-| `no_focus_sleep` | R-cmd (`sar_disable_no_focus_sleep`) | none | `tests/game/no_focus_sleep.cfg` | as SAR | allowed |
+| `keep_steam_logon` | R-coop | none | `tests/game/server_fixes.cfg` | keeps the partner connected; one whom Steam reports as not logged on is still dropped, as the moderators asked | allowed (2026-12-11) |
+| `prevent_ehm` | R-misc (`sar_prevent_ehm` recommended) | none | `test_server_fixes.cpp` | as SAR | allowed (maintainer, 2026-12-03) |
+| `no_focus_sleep` | R-cmd (`sar_disable_no_focus_sleep`) | none | `tests/game/no_focus_sleep.cfg` | as SAR | allowed (off by default since #1180) |
 | `frametime_uncap` | R-misc (tickrate) | none; undoes the stock 1 ms floor above 1000 fps | `tests/game/frametime_uncap.cfg` (#579): off 1.88 × real time, on 658 to 660 ticks in 10.97 s | game time = wall time | allowed |
-| `coop_spawn_fix` | R-coop | coop timing: orange's respawn and drop change ticks | `test_fixes.cpp` (respawn on server tick + 6, one command per tick, 71-tick drop), `tests/game/coop_spawn.cfg` (#624), the PR's hand test with a partner | the same respawn and drop every attempt, not faster | allowed (maintainer, 2026-12-03) |
-| `crosshair_scale` | R-hud | none; the crosshair's drawn size only | `test_fixes.cpp`, `tests/game/crosshair_scale.cfg` (#773) | the crosshair as big, next to the window, as on a window of the chosen height | allowed |
-| `custom_crosshair`, `custom_quickhud` | R-hud | none; draws the crosshair and portal indicator only, from the game's own state | `test_crosshair.cpp`, `test_fixes.cpp`, `tests/game/custom_crosshair.cfg`, `tests/game/custom_quickhud.cfg` (#774), `tests/game/crosshair_pictures.cfg` (#781) | the crosshair and portal indicator in the player's style | allowed |
-| `ss_fullscreen_active` | R-hud | none; shows less (only the controlled robot), the other still plays | `test_fixes.cpp`, `tests/game/splitscreen_fullscreen.cfg` (#772) | split screen shows the controlled robot full screen | allowed |
+| `coop_spawn_fix` | R-coop | coop timing: orange's respawn and drop change ticks | `test_server_fixes.cpp` (respawn on server tick + 6, one command per tick, 71-tick drop), `tests/game/coop_spawn.cfg` (#624), the PR's hand test with a partner | the same respawn and drop every attempt, not faster | allowed (maintainer, 2026-12-03) |
+| `crosshair_pixels` | R-hud | none; the crosshair's drawn size only | `test_visual_fixes.cpp`, `tests/game/crosshair_pixels.cfg` (#773, #1484) | the game's crosshair, and a crosshair picture, drawn the chosen number of pixels across (21 is stock), in 1080p pixels with Scale with resolution | allowed |
+| `custom_crosshair`, `custom_quickhud` | R-hud | none; draws the crosshair and portal indicator only, from the game's own state | `test_crosshair.cpp`, `test_visual_fixes.cpp`, `tests/game/custom_crosshair.cfg`, `tests/game/custom_quickhud.cfg` (#774), `tests/game/crosshair_pictures.cfg` (#781) | the crosshair and portal indicator in the player's style | allowed |
+| `dialogue_mute` | R-cmd (srconfigs' `snd_setmixer <group>VO vol 0.01` and `snd_disable_mixer_duck 1`) | a scene or trigger that waits on a voice line changes | `test_mixer_mute.cpp`, `test_fixes.cpp`, `tests/game/dialogue_mute.cfg` (#1060): sp_a1_intro1's two announcer scenes start and end at the same times with the row off and on | the lines play on at volume 0 and only voice ducking stops; srconfigs' route plays them at 1% and stops every duck and layer, so the effect isn't the same | allowed (maintainer, 2026-12-14) |
+| `viewsnaps` | R-cmd (`sensitivity` and `m_yaw` non-NaN, `m_customaccel` and `m_rawinput` any, `sar_dpi_scale` any: all Functional), R-misc (scripting: one key press, Functional values only, no delay, no Action command) | a snap that moves the view by itself; a load that arms in a fullgame run; values left changed | `test_viewsnaps.cpp` (every srconfigs snap lands within 0.0001°, values finite, kept values exact, the auto divider per axis, the divider the same however reads split the hand), `tests/game/viewsnaps.ps1` (#1286) | a key sets sensitivity, `m_yaw`, `m_customaccel 0`, `m_rawinput 1` and the raw mouse read's count divider, which does what a mouse DPI change does, X and Y apart (see "Viewsnaps" below); the client never sets the view, `setang` or `+left`/`+right`; a load arms only in challenge mode, and only with *Arm when the map loads* on and a key for *Arm next snap*; Reset mouse and a crash put the values back as their own text | allowed (#1396: the divider is held to a mouse DPI change; verifiers haven't ruled on a per-axis one) |
+| `no_minor_angle_decay`, `no_small_angle_decay` | R-cmd (`sar_patch_minor_angle_decay` and `sar_patch_small_angle_decay`, Functional, any value; the banned `sar_patch_major_angle_decay` has no counterpart here) | a view that holds still where the game lets it drift | `tests/game/angle_decay.cfg`: the game's own mouse code, 18000 passes per view (60 s at 300 fps) | at 60 degrees of pitch the game drifts by 0.000206 degrees, with the first row by 0.000008, with the second not at all; the second leaves a pitch under 15 degrees as it is (docs/re/angle_decay.md) | allowed (maintainer, 2026-12-17) |
+| `load_delay` | R-cmd (`sar_load_delay`, Functional, any value) | a wait that changes where a map's clocks are when the players start (what runners use it for) | `tests/game/load_delay.cfg` (#1460): 2000 ms gives one 2050 ms frame gap at the load's end; in split screen the ball's cycle in Bridge Testing stays where it was relative to the start | as SAR: the same sleep at the same point of the load (docs/re/engine_events.md) | allowed |
+| `ss_fullscreen_active` | R-hud | none; shows less (only the controlled robot), the other still plays | `test_visual_fixes.cpp`, `tests/game/splitscreen_fullscreen.cfg` (#772) | split screen shows the controlled robot full screen | allowed |
 
 `coop_spawn_fix` and run status. Stock, orange's respawn follows orange's own clock, 0 to 8
 ticks ahead of the server, and its 71-tick drop takes 68 to 74 server ticks depending on how its
@@ -269,21 +602,27 @@ asked.
 
 | Row | Rule | Risk | How measured | Result | Status |
 |---|---|---|---|---|---|
-| `savestates` | R-cmd (`sar_teleport` banned) | moves the player | `tests/game/run_mode.cfg`; stamp test: "1 off" | off in Run mode | practice |
+| `savestates` | R-cmd (`sar_teleport` banned) | moves the player | `tests/game/run_mode.cfg`; stamp test: "1 off" | off in Run mode; a game started with instant savestates is never legal, whatever the mode | practice |
 | `teleports` | R-cmd (`sar_teleport` banned) | moves the player | as above | off in Run mode | practice |
-| `noclip` | R-cmd | changes movement | as above | off in Run mode | practice |
+| `noclip` | R-cmd | changes movement | as above; `tests/game/console_binds.cfg` with cheats on | off in Run mode, the game's own command too | practice |
 | `timescale` | R-misc (tickrate) | changes game speed | as above | off in Run mode | practice |
 | `trigger_view` | R-hud (`sar_hud_trace` and similar banned) | shows hidden triggers | as above | off in Run mode | practice |
-| `segment_loops` | R-script | automated setup | as above | off in Run mode | practice |
 | `trigger_editor` | R-hud | shows hidden triggers | as above | off in Run mode | practice |
 | `custom_ehm` | R-cmd (`sar_ent_slot_serial` banned), R-pre | sets up EHM | as above | off in Run mode | practice |
-| `recorded_partner` | R-script | drives the other robot from a demo and teleports it | `test_practice.cpp`, `tests/game/recorded_partner.cfg` (#797) | off in Run mode | practice |
+| `route_line` | none settles it | shows more of the way ahead than a ghost does | `test_route_line.cpp`, `tests/game/route_line.cfg` | off in Run mode (maintainer) | practice |
+| `instant_restart` | R-cmd | skips the wait and the load at a level's start | `test_instant_restart.cpp`, `tests/game/instant_restart.ps1` (coop maps too, `-Partner` for a recorded partner) | off in Run mode | practice |
+| `button_stick` | R-cmd (`ent_fire`) | presses and releases a floor button for the player in split screen | `test_button_stick.cpp`, `tests/game/button_stick.cfg` | off in Run mode | practice |
+| `takeover` | R-script, R-cmd | plays a run's demo as the player, then hands over its place, speed and portals | `test_takeover.cpp`, `tests/game/takeover.ps1`, `tests/game/takeover_retry.ps1`, `tests/game/takeover_coop.ps1`, `tests/game/takeover_menu.ps1` | off in Run mode | practice |
+| `recorded_partner` | R-script | drives the other robot from a demo, places it and keeps it from being hurt | `test_partner_*.cpp`, `tests/game/partner_full_runs.ps1` | off in Run mode | practice |
+| `funnel_into_portals` | R-cmd (`sv_player_funnel_into_portals`) | off changes how the player enters a portal | `test_game_options.cpp` ("funnel in challenge mode runs"): the row's lock, the badge and the stamp ("0 off allowed" in a challenge mode run) | on and locked in a fullgame run; a challenge mode run may switch it off (maintainer, #1212) | practice, allowed off in CM runs |
 
 ### Performance
 
 | Row | Rule | Risk | How measured | Result | Status |
 |---|---|---|---|---|---|
-| `frame_limiter` | R-misc (FPS ≤ 1000), R-cmd (`fps_max`) | timescale; input sampling | timescale test; physics test; unit test | was +2.1% and +3.3%; fixed: 1800 to 1802 ticks per 30 s, FPS 272 and 281 at cap 300 | allowed (maintainer, 2026-12-03) |
+| `frame_limiter` | R-misc (FPS ≤ 1000), R-cmd (`fps_max`) | timescale; input sampling | timescale test; physics test; unit test | was +2.1% and +3.3%; fixed: 1800 to 1802 ticks per 30 s, FPS 272 and 281 at cap 300; with the precise wait (#1168) 1800 ticks at 299.1 fps | allowed (maintainer, 2026-12-03) |
+| `low_latency` | R-misc, R-gfx | timescale; input sampling | timescale test (alone and paced 5 ms); physics test (paced); unit tests | 1800 ticks per 30 s in every stretch; the paced jump identical on every tick; only *when* a frame starts moves, never the time it simulates (#1168). With Reflex: 1800 to 1802 ticks per 30 s, the jump identical on every tick (#1177); Reflex On + Boost, with the row on and alone: 1800 and 1802 (#1180) | allowed (#1168, #1177, proof here; on by default; Reflex and Anti-Lag 2 are Video rows, Off by default, #1180) |
+| `raw_mouse_thread` | R-misc, R-cmd (`m_rawinput 1`, stock) | mouse movement other than the game's; input read on other frames | unit test `fixes_raw_mouse_equality`; decoder and accumulator tests in `test_os.cpp`; timescale test (#1166: on, off, on; #1169: every row on); on Linux `tests/game/mouse_cost.ps1`, made-up reports with the row off and on (#1165) | every read gives the same x and y as the stock pump would, and nothing is lost or counted twice; game / wall 1.00102, 0.99940 and 0.99945 (#1166); see "Mouse thread" below | allowed (#1169, proof here; on by default) |
 | `shadow_cache` | R-gfx | stale shadow receivers | physics test; p2boost's image comparison | identical ticks; rebuilds skipped only when unchanged | allowed (maintainer, 2026-12-03) |
 | `multicore` | R-cmd (`mat_queue_mode` is a stock option) | display latency | timescale and physics tests | identical ticks | allowed (maintainer, 2026-12-03) |
 | `flashlight_flush` | R-gfx | none; the same draws, cheaper | physics test | identical ticks | allowed (maintainer, 2026-12-03) |
@@ -292,13 +631,13 @@ asked.
 | `vgui_shadow_skip` | R-gfx | a screen's shadow missing | shadow test | 21144 skips in the hub; restricted to `mp_coop_lobby_2` and `mp_coop_lobby_3` in every mode | allowed (maintainer, 2026-12-03) |
 | `shadow_depth_reuse` | R-gfx | none; the same map, same frame | shadow and physics tests | reuse within one frame only | allowed (maintainer, 2026-12-03) |
 | `shadow_cull` | R-gfx | a shadow lost through a portal | shadow test | 0 culls in the hub and `sp_a1_intro3`; p2boost's +0.6% is within noise | removed |
-| `partner_view_fps` | R-gfx | the partner's view less current | p2boost's numbers; not measured here (needs coop) | the controlled view renders every frame; the partner's picture is up to 8 ms old at 120 | allowed (maintainer, 2026-12-03) |
+| `partner_view_fps` | R-gfx | the partner's view less current | p2boost's numbers; not measured here (needs coop); `run_minimum` unit test | the controlled view renders every frame; the partner's picture is up to 8 ms old at 120; Run mode: 1 to 29 count as off (#1011) | allowed (maintainer, 2026-12-03) |
 | `shadow_depth_fps` | R-gfx | a moving shadow up to 1/N s old | shadow test; stamp test; `run_minimum` unit test | Run mode: 1 to 29 count as off (stamp "10 off"); 30 and up act | allowed (maintainer, 2026-12-03) |
 | `vgui_screen_fps` | R-gfx | changed colors; screen content at N FPS | p2boost's comparison | already unavailable in the client | removed |
-| `frame_queue_depth` | R-gfx | display latency | timescale and physics tests | identical ticks; the display can lag by one frame, never lead | allowed (maintainer, 2026-12-03) |
+| `frame_queue_depth` | R-gfx | display latency | timescale and physics tests | identical ticks; the display can lag by one frame, never lead; default 1 (#1011) | allowed (maintainer, 2026-12-03) |
 | `load_screen_delays` | R-cmd (`ui_loadingscreen_*`, allowed) | ticks during a load | `tests/game/fast_loads.ps1` | same ticks on and off | allowed (maintainer, 2026-12-03) |
-| `load_progress_fps` | R-cmd | ticks during a load | `tests/game/fast_loads.ps1` | same ticks on and off | allowed (maintainer, 2026-12-03) |
 | `load_uncap` | R-cmd (`sar_loads_uncap`, allowed) | an `fps_max` left at 0 | `tests/game/load_uncap.ps1` | the player's value returns after every kind of load | allowed (maintainer, 2026-12-03) |
+| `wake_workers` | R-ext | ticks during a load or a save | on Linux, the only OS that has it: `tests/game/fast_loads.ps1`; `tests/game/physics.ps1 -Script tests/game/physics_save.cfg` | same ticks on and off for every kind of load; a fall with a save in it is the same on every tick; see "Sleeping worker threads" above | allowed (maintainer's agent, on the maintainer's behalf, 2026-12-24, proof here; on by default) |
 
 ### Frontend
 
@@ -310,7 +649,50 @@ asked.
 | `loading_screen` | R-time | ticks during a load | `tests/game/loading.cfg` | drawn over the load; the load is the game's | allowed |
 | `hide_cm_popup` | R-cmd (`sar_disable_challenge_stats_hud`) | coop start out of step | `tests/game/cm_popup.cfg` (single player) | single player as SAR; coop not measured (not needed, #597) | allowed |
 | `coop_lobby` | R-coop | none | `test_coop_lobby.cpp`, `tests/game/coop_lobby.cfg` | starts the same maps as the game's lobby | allowed |
-| `console` | R-cmd | none; the same commands | `test_console.cpp` | runs what the player types | allowed |
+| `console` | R-cmd | none; the same commands | `test_console.cpp`, `tests/game/console_pause_parity.ps1` (#1062) | runs what the player types; pauses and unpauses tick for tick as the stock console | allowed |
+
+`console` and paused time on Wakeup (#1062). Opening the client's console in a level pauses
+through the stock console's own GameUI activation, and closing it (its key, `toggleconsole`,
+Esc or its own close) unpauses through the stock `HideGameUI`, so a pause lands on the same
+tick with either console; tricks that depend on it, such as Betsrighter in `sp_a1_wakeup`,
+behave the same. The parity script compares the two per frame. The single player timer adds every
+pause on `sp_a1_wakeup` and none elsewhere (`test_fullgame_categories.cpp`, "fullgame wakeup pause").
+This is an approximation. [Pause abuse](https://rules.portal2.sr/#pause-abuse) depends on how the
+pause helped the run. Where allowed, [time those pauses](https://rules.portal2.sr/#timing) even on
+other maps. Check the video for pauses to add or remove. The client's log prints
+"N paused ticks on sp_a1_wakeup are timed" when Wakeup ends, and `p2sr_status` shows the
+run's paused ticks on Wakeup. Each pause's `0x08` record says how long it lasted and, from the
+timer's own count, whether the timer counted it and how many ticks it added (#1341): one pause
+on Wakeup is timed with its ticks, a pause anywhere else is untimed with none. The counted ticks
+of every record add up to the run's paused ticks on Wakeup, each pause once, and
+`p2sr_demo_verify` / `demo_validator --report` print that sum, so the timer's time is the demo
+time plus it (`tests/game/demo_pause_records.ps1`).
+
+### Checking fullgame results
+
+Only a recording requested at level start can align the timer to its first recorded tick.
+A later recording cannot discard earlier play. Check that the [required evidence](https://rules.portal2.sr/#proof-standards)
+covers the whole run, including the time before any recording restarted.
+
+For [cooperative categories](https://rules.portal2.sr/#categories), the client checks that every
+chamber in courses 1–5 was visited for All Main Courses and Solo, and 1–6 for All Courses. The
+hub preserves this history. Course 6 can come first. A visit alone cannot prove completion.
+Any% permits glitch skips. The timer accepts a gap after a level transition and still flags
+an unexplained direct jump within a course. Check the recorded route and commands to determine
+how a skip happened, especially if the transition event was unavailable. A counted time alone
+does not establish eligibility.
+
+### Settings without a row of their own
+
+These settings of the client's pages aren't in the feature table. Each sets something the game has.
+
+| Setting | Rule | Why it may stay on in a run |
+|---|---|---|
+| Render scale (`mat_viewportscale`), Intensity (`p2sr_intensity`) and Brightness | R-gfx | any value: they only change how the finished picture is drawn (maintainer, 2026-12-08) |
+| Fullbright (`mat_ambient_light_r`, `_g` and `_b`) | R-cmd (Non-functional, any value) | as srconfigs sets it (maintainer, 2026-12-12) |
+| Slow walk and its speed (`cl_forwardspeed`, `cl_backspeed`, `cl_sidespeed`) | R-cmd (Functional, 0 to 175) | the speed stops at 175, the game's own; the rules check above covers the cvars (maintainer, 2026-12-12) |
+| Always show partner's view (`+remote_view`) | R-cmd (Non-functional) | the game's own picture of the partner's view, kept open (maintainer, 2026-12-09) |
+| Key binds and custom actions | R-script | up to one Action command per press or release is the player's to keep to; the badge doesn't check it, each demo lists every press that ran one (see *Key presses and releases*) |
 
 ## Open questions for the maintainer and verifiers
 
@@ -322,9 +704,10 @@ asked.
 
 ## Linux
 
-Nothing above ran on Linux. The frame limiter's host call has had a Linux signature since #594;
+None of the measurements above was taken on Linux, except those of `wake_workers` and the cost of made-up mouse
+reports. The frame limiter's host call has had a Linux signature since #594;
 its hidden run (software rendering, `fps_max 10`) kept game time within 0.01% of wall time with
-the row off and on (docs/re/fixes.md, `frame_host_call`). The other rows' Linux state is
+the row off and on (docs/re/fixes.md, "The host frame's call"). The other rows' Linux state is
 unchanged by this pass.
 
 No Linux run on a real GPU is planned (maintainer, 2026-12-03). The Linux rows share the

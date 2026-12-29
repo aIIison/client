@@ -519,8 +519,12 @@ void Context::UnfocusDocument(ElementDocument* document)
 	if (it != document_focus_history.end())
 		document_focus_history.erase(it);
 
-	if (!document_focus_history.empty())
+	// p2sr patch (#1947, third_party/rmlui/P2SR_PATCHES.md): the root is no document to go back to, its leaf is the one
+	// that hides. with no other one left, the root itself gets the focus.
+	if (!document_focus_history.empty() && document_focus_history.back() != root.get())
 		document_focus_history.back()->GetFocusLeafNode()->Focus();
+	else if (focus && focus->GetOwnerDocument() == document)
+		OnFocusChange(root.get(), false);
 }
 
 void Context::AddEventListener(const String& event, EventListener* listener, bool in_capture_phase)
