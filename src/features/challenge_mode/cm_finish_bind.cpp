@@ -119,6 +119,7 @@ namespace p2sr::cm {
 		bind.value( "gap_label", m_view.m_gap_label );
 		bind.value( "gap", m_view.m_gap );
 		bind.value( "boards", m_view.m_boards );
+		bind.value( "submit_line", m_submit_line );
 		bind.value( "next_label", m_view.m_next_label );
 		bind.value( "partner_wait", m_view.m_partner_wait );
 

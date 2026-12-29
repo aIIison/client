@@ -118,6 +118,9 @@ namespace p2sr::cm {
 			return m_open;
 		}
 
+		// what became of the run on its way to the boards, which comes later; "" while the client submits none.
+		void set_submit_line( const char* line );
+
 		// the screen is open and has the game paused behind it: nothing else
 		// (the pause menu, the stock in-game menu) opens over it.
 		bool holding( ) const noexcept {
@@ -353,6 +356,7 @@ namespace p2sr::cm {
 		bool          m_board_coop{ };  // the board is a coop chamber's: its players have their own buttons
 		bool          m_has_eyebrow{ };
 		bool          m_has_fix{ };
+		char          m_submit_line[ 96 ]{ };
 
 		// the level select.
 		std::int32_t                          m_column{ static_cast< std::int32_t >( finish_column_t::summary ) };

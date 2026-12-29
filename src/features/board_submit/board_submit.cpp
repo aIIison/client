@@ -1,401 +1,421 @@
 #include "board_submit.h"
 
-#include "json.h"
+#include "board_maps.h"
+#include "callback.h"
+#include "clock.h"
+#include "cm_maps.h"
+#include "display_format.h"
+#include "events.h"
+#include "find_or_add.h"
+#include "leaderboard.h"
 #include "text.h"
+#include "ticks.h"
 
 #include <algorithm>
 #include <cstdio>
-#include <cstring>
+#include <utility>
 
+// the setting, the frames that wait for the worker, and the runs as the player sees them.
 namespace p2sr::board_submit {
 	namespace {
-		bool key_character( char character ) noexcept {
-			return ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) || ( character >= '0' && character <= '9' );
+		// how often the clock is looked at: for a run's next try, and for a new key file.
+		constexpr float look_every{ 2.0f };
+
+		// the finished demo moves into the demos folder on the demos' own worker. a run's first try waits for that.
+		constexpr std::int64_t demo_settles{ 2 };
+
+		// "Portal Gun 9.42".
+		std::string run_text( const queued_run_t& run ) {
+			char time[ 16 ];
+			display::format_time( run.m_ticks, time, sizeof( time ) );
+
+			const cm_map_t* chamber = find_cm_map( run.m_map.c_str( ) );
+
+			return ( chamber ? chamber->m_name : run.m_map ) + ( " " + std::string{ time } );
 		}
 
-		// the text's lines, each without its blanks; empty ones dropped.
-		std::vector< std::string > lines_of( const std::string& text ) {
-			std::vector< std::string > lines;
-			std::size_t                start = 0;
-			while( start <= text.size( ) ) {
-				std::size_t end = text.find( '\n', start );
-				if( end == std::string::npos )
-					end = text.size( );
-				std::string line = trim( text.substr( start, end - start ), " \t\r\n\"'" );
-				if( !line.empty( ) )
-					lines.push_back( std::move( line ) );
-				start = end + 1;
-			}
+		setting_info_t test_row( ) {
+			setting_info_t row{ };
+			row.m_name         = BoardSubmit::test_url_setting;
+			row.m_owner        = "client";
+			row.m_section      = rows_section;
+			row.m_label        = "Boards address (tests)";
+			row.m_description  = "A game test's fake board on this computer.";
+			row.m_type         = setting_type_t::text;
+			row.m_default_text = "";
 
-			return lines;
-		}
-
-		std::string lowercase_text( std::string text ) {
-			for( char& character : text )
-				character = lowercase( character );
-
-			return text;
+			return row;
 		}
 	}
 
-	bool valid_key( const std::string& key ) noexcept {
-		if( key.size( ) < min_key_length || key.size( ) > max_key_length )
+	BoardSubmit::~BoardSubmit( ) {
+		remove( );
+	}
+
+	bool BoardSubmit::install( const sources_t& sources ) {
+		remove( );
+
+		m_sources   = sources;
+		m_user_data = sources.m_user_data ? sources.m_user_data : "";
+		if( !sources.m_config || !sources.m_leaderboard || !sources.m_events || m_user_data.empty( ) )
 			return false;
 
-		for( const char character : key ) {
-			if( !key_character( character ) )
-				return false;
-		}
+		if( !add_settings( *sources.m_config ) )
+			return false;
 
-		return true;
+		// nothing goes anywhere before the boards approve the client, except in a test with its fake board.
+		m_open = submitting_approved || !m_test_url.empty( );
+
+		// the first frame asks for the files: only then is the game's folder known.
+		m_installed = true;
+		listen( true );
+
+		return m_listening;
 	}
 
-	bool key_from_text( const std::string& text, const std::string& host, std::string& key ) {
-		key.clear( );
-		const std::vector< std::string > lines = lines_of( text );
-		if( lines.size( ) == 1 && valid_key( lines[ 0 ] ) ) {
-			key = lines[ 0 ];
+	bool BoardSubmit::add_settings( Config& config ) {
+		m_setting = find_or_add( config, submit_setting_info( ) );
+		if( m_setting == invalid_setting )
+			return false;
+
+		// a fake board counts in a scripted test only, and only on this computer.
+		m_test_url.clear( );
+		if( !m_sources.m_test_mode )
 			return true;
-		}
 
-		// the key file: host, key, host, key... only this board's key counts.
-		const std::string wanted = lowercase_text( host );
-		for( std::size_t line = 0; line + 1 < lines.size( ); ++line ) {
-			if( !wanted.empty( ) && lowercase_text( lines[ line ] ) == wanted && valid_key( lines[ line + 1 ] ) ) {
-				key = lines[ line + 1 ];
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	std::string key_hint( const std::string& key ) {
-		if( key.size( ) < 4 )
-			return { };
-
-		return "\xE2\x80\xA6" + key.substr( key.size( ) - 4 );
-	}
-
-	std::string host_of( const char* url ) {
-		if( !url )
-			return { };
-
-		std::size_t scheme = 0;
-		if( std::strncmp( url, "https://", 8 ) == 0 )
-			scheme = 8;
-		else if( std::strncmp( url, "http://", 7 ) == 0 )
-			scheme = 7;
-		if( scheme == 0 )
-			return { };
-
-		const char* begin = url + scheme;
-		const char* end   = begin;
-		while( *end && *end != '/' && *end != '?' && *end != '#' )
-			++end;
-		// user names in an address aren't for the boards.
-		if( end == begin || std::memchr( begin, '@', static_cast< std::size_t >( end - begin ) ) )
-			return { };
-
-		return lowercase_text( std::string{ begin, end } );
-	}
-
-	std::string key_page_url( const char* base ) {
-		std::string url{ base ? base : "" };
-		while( !url.empty( ) && url.back( ) == '/' )
-			url.pop_back( );
-		if( url.empty( ) )
-			return { };
-
-		return url + "/more/settings?tab=account";
-	}
-
-	bool test_server( const char* url ) noexcept {
-		if( !url || std::strncmp( url, "http://", 7 ) != 0 )
-			return false;
-
-		const char* host = url + 7;
-		std::size_t length{ };
-		if( std::strncmp( host, "127.0.0.1:", 10 ) == 0 )
-			length = 10;
-		else if( std::strncmp( host, "localhost:", 10 ) == 0 )
-			length = 10;
-		else
-			return false;
-
-		// a port, then the path or nothing.
-		const char* port = host + length;
-		const char* end  = port;
-		while( *end >= '0' && *end <= '9' )
-			++end;
-
-		return end != port && end - port <= 5 && ( *end == '\0' || *end == '/' );
-	}
-
-	std::string write_account( const account_t& account ) {
-		return "{\n  \"host\": " + json::quoted( account.m_host ) + ",\n  \"key\": " + json::quoted( account.m_key ) + "\n}\n";
-	}
-
-	bool read_account( const std::string& text, account_t& account ) {
-		account = { };
-		json::value_t root;
-		if( !json::parse( text.data( ), text.size( ), root ) || root.m_type != json::type_t::object )
-			return false;
-
-		account_t read{ json::text( root, "host" ), json::text( root, "key" ) };
-		if( read.m_host.empty( ) || !valid_key( read.m_key ) )
-			return false;
-
-		account = std::move( read );
-		return true;
-	}
-
-	const char* state_name( entry_state_t state ) noexcept {
-		switch( state ) {
-		case entry_state_t::queued:
-			return "queued";
-		case entry_state_t::submitted:
-			return "submitted";
-		case entry_state_t::not_pb:
-			return "not_pb";
-		case entry_state_t::rejected:
-			return "rejected";
-		case entry_state_t::failed:
-			return "failed";
-		default:
-			return "";
-		}
-	}
-
-	bool parse_state( const std::string& name, entry_state_t& state ) noexcept {
-		for( const entry_state_t each : { entry_state_t::queued, entry_state_t::submitted, entry_state_t::not_pb, entry_state_t::rejected, entry_state_t::failed } ) {
-			if( name == state_name( each ) ) {
-				state = each;
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	std::int64_t retry_delay( std::uint32_t tries ) noexcept {
-		constexpr std::int64_t first{ 30 };
-		constexpr std::int64_t longest{ 60 * 60 };
-		std::int64_t           delay = first;
-		for( std::uint32_t step = 1; step < tries && delay < longest; ++step )
-			delay *= 2;
-
-		return delay < longest ? delay : longest;
-	}
-
-	std::string write_queue( const std::vector< entry_t >& entries ) {
-		std::string text{ "{\n  \"version\": 1,\n  \"entries\": [" };
-		for( std::size_t index = 0; index < entries.size( ); ++index ) {
-			const entry_t& entry = entries[ index ];
-			text += index ? ",\n    {" : "\n    {";
-			text += " \"id\": " + std::to_string( entry.m_id );
-			text += ", \"map\": " + json::quoted( entry.m_map );
-			text += ", \"map_id\": " + json::quoted( entry.m_map_id );
-			text += ", \"ticks\": " + std::to_string( entry.m_ticks );
-			text += ", \"score\": " + std::to_string( entry.m_score );
-			text += ", \"demo\": " + json::quoted( entry.m_demo );
-			text += ", \"created\": " + std::to_string( entry.m_created );
-			text += ", \"tries\": " + std::to_string( entry.m_tries );
-			text += ", \"next_try\": " + std::to_string( entry.m_next_try );
-			text += ", \"state\": " + json::quoted( state_name( entry.m_state ) );
-			text += ", \"note\": " + json::quoted( entry.m_note );
-			text += ", \"changelog_id\": " + std::to_string( entry.m_changelog_id ) + " }";
-		}
-		text += entries.empty( ) ? "]\n}\n" : "\n  ]\n}\n";
-
-		return text;
-	}
-
-	bool read_queue( const std::string& text, std::vector< entry_t >& entries ) {
-		entries.clear( );
-		json::value_t root;
-		if( !json::parse( text.data( ), text.size( ), root ) || root.m_type != json::type_t::object )
-			return false;
-
-		const json::value_t* list = json::member( root, "entries" );
-		if( !list || list->m_type != json::type_t::array )
-			return false;
-
-		for( const json::value_t& item : list->m_items ) {
-			entry_t entry;
-			entry.m_id           = static_cast< std::uint64_t >( json::integer( item, "id" ) );
-			entry.m_map          = json::text( item, "map" );
-			entry.m_map_id       = json::text( item, "map_id" );
-			entry.m_ticks        = static_cast< std::int32_t >( json::integer( item, "ticks" ) );
-			entry.m_score        = json::integer( item, "score" );
-			entry.m_demo         = json::text( item, "demo" );
-			entry.m_created      = json::integer( item, "created" );
-			entry.m_tries        = static_cast< std::uint32_t >( json::integer( item, "tries" ) );
-			entry.m_next_try     = json::integer( item, "next_try" );
-			entry.m_note         = json::text( item, "note" );
-			entry.m_changelog_id = json::integer( item, "changelog_id" );
-			if( entry.m_id == 0 || entry.m_map.empty( ) || entry.m_map_id.empty( ) || entry.m_ticks <= 0 || entry.m_score <= 0 ||
-			    !parse_state( json::text( item, "state" ), entry.m_state ) )
-				continue;
-			entries.push_back( std::move( entry ) );
-		}
+		const setting_id_t url = find_or_add( config, test_row( ) );
+		if( url != invalid_setting && fake_board( config.text( url ) ) )
+			m_test_url = config.text( url );
 
 		return true;
 	}
 
-	void trim_queue( std::vector< entry_t >& entries ) {
-		std::size_t finished = 0;
-		for( const entry_t& entry : entries )
-			finished += entry.m_state != entry_state_t::queued;
+	void BoardSubmit::remove( ) {
+		listen( false );
+		m_installed = false;
+	}
 
-		// the queue is in the order runs were offered: the oldest first.
-		for( auto entry = entries.begin( ); finished > max_kept && entry != entries.end( ); ) {
-			if( entry->m_state == entry_state_t::queued ) {
-				++entry;
-				continue;
-			}
-			entry = entries.erase( entry );
-			--finished;
+	bool BoardSubmit::enabled( ) const {
+		return m_installed && m_open && m_sources.m_config->toggle( m_setting );
+	}
+
+	void BoardSubmit::toggle( ) {
+		if( !m_installed || !m_open )
+			return;
+
+		m_sources.m_config->set_toggle( m_setting, !enabled( ) );
+
+		// runs that waited may go again.
+		ask( 0 );
+		changed( );
+	}
+
+	const char* BoardSubmit::row_lock( const char* setting ) const {
+		if( std::string_view{ setting } != submit_setting )
+			return nullptr;
+
+		if( !m_open )
+			return approval_note;
+
+		// without an account it can only be switched off.
+		return m_row.m_state == link_state_t::linked || enabled( ) ? nullptr : "Link your account first";
+	}
+
+	// a scripted test never reaches the real boards, and a key never goes anywhere but there.
+	std::string BoardSubmit::base_url( ) const {
+		if( m_sources.m_test_mode )
+			return m_test_url;
+
+		const std::string url = m_sources.m_leaderboard->base_url( );
+
+		return real_board( url ) ? url : std::string{ };
+	}
+
+	// -- a finished run --
+
+	const char* BoardSubmit::submit( run_check_t check, const run_t& run ) {
+		// a run it doesn't take leaves nothing on the panel.
+		m_finish_id        = 0;
+		m_finish_line[ 0 ] = '\0';
+
+		if( !m_open )
+			return approval_note;
+
+		// a key the boards didn't answer about is asked about again, for the next run.
+		if( enabled( ) && m_row.m_state == link_state_t::unreached )
+			check_again( );
+
+		// what the client knows itself.
+		const char*        map_id = boards::board_map_id( run.m_map );
+		const std::int64_t score  = ticks_to_centiseconds( run.m_ticks, run.m_interval );
+
+		check.m_enabled   = enabled( );
+		check.m_linked    = m_row.m_state == link_state_t::linked;
+		check.m_board_map = map_id && score > 0;
+		check.m_has_demo  = !run.m_demo.empty( );
+
+		if( const char* why = refusal( check ) ) {
+			if( check.m_enabled )
+				std::snprintf( m_finish_line, sizeof( m_finish_line ), "Not submitted: %s", why );
+
+			return why;
 		}
-	}
 
-	std::string form_boundary( std::uint64_t seed, const form_part_t* parts, std::size_t count ) {
-		for( std::uint64_t attempt = 0;; ++attempt ) {
-			char text[ 48 ];
-			std::snprintf( text, sizeof( text ), "----p2sr%016llx%08x", static_cast< unsigned long long >( seed ), static_cast< unsigned >( attempt ) );
-			const std::string boundary{ text };
+		// it waits in the queue, whatever happens to the client.
+		queued_run_t queued{ };
+		queued.m_id       = static_cast< std::uint64_t >( now( ) ) << 16 | ( ++m_next_number & 0xFFFFu );
+		queued.m_map      = run.m_map;
+		queued.m_map_id   = map_id;
+		queued.m_ticks    = run.m_ticks;
+		queued.m_score    = score;
+		queued.m_demo     = run.m_demo;
+		queued.m_profile  = m_account.m_profile;
+		queued.m_next_try = now( ) + demo_settles;
 
-			bool clashes = false;
-			for( std::size_t part = 0; part < count && !clashes; ++part ) {
-				const char*       data = parts[ part ].m_data ? parts[ part ].m_data : "";
-				const std::size_t size = parts[ part ].m_data ? parts[ part ].m_size : 0;
-				clashes                = std::search( data, data + size, boundary.begin( ), boundary.end( ) ) != data + size;
-			}
-			if( !clashes )
-				return boundary;
+		remember( queued );
+		{
+			const std::lock_guard lock{ m_mutex };
+			m_queue.push_back( queued );
 		}
-	}
 
-	std::string form_content_type( const std::string& boundary ) {
-		return "multipart/form-data; boundary=" + boundary;
-	}
-
-	std::string form_body( const std::string& boundary, const form_part_t* parts, std::size_t count ) {
-		std::string body;
-		for( std::size_t index = 0; index < count; ++index ) {
-			const form_part_t& part = parts[ index ];
-			body += "--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + ( part.m_name ? part.m_name : "" ) + "\"";
-			if( part.m_file_name )
-				body += std::string{ "; filename=\"" } + part.m_file_name + "\"\r\nContent-Type: application/octet-stream";
-			body += "\r\n\r\n";
-			if( part.m_data )
-				body.append( part.m_data, part.m_size );
-			body += "\r\n";
-		}
-		body += "--" + boundary + "--\r\n";
-
-		return body;
-	}
-
-	const char* link_state_name( link_state_t state ) noexcept {
-		switch( state ) {
-		case link_state_t::loading:
-			return "loading";
-		case link_state_t::unlinked:
-			return "not linked";
-		case link_state_t::waiting:
-			return "waiting for a key";
-		case link_state_t::checking:
-			return "checking the key";
-		case link_state_t::linked:
-			return "linked";
-		case link_state_t::refused:
-			return "the key was refused";
-		default:
-			return "";
-		}
-	}
-
-	const char* refusal( const run_check_t& check ) noexcept {
-		if( !check.m_enabled )
-			return "auto-submit is off";
-		// a scripted test only ever reaches its own fake server.
-		if( check.m_test_mode && !check.m_test_server )
-			return "a test run";
-		if( !check.m_linked )
-			return "no account is linked";
-		if( !check.m_finished )
-			return "the attempt didn't finish";
-		if( !check.m_run_mode || check.m_practice )
-			return "practice mode";
-		if( check.m_not_legal )
-			return "the attempt didn't count";
-		if( !check.m_allowed )
-			return "a feature awaits verifier approval";
-		if( !check.m_saved )
-			return "it wasn't saved";
-		if( !check.m_board_map )
-			return "the boards don't list this chamber";
-		if( check.m_coop )
-			return "coop runs aren't submitted yet";
-		if( !check.m_demo )
-			return "no demo was recorded";
-		if( !check.m_faster )
-			return "your time on the boards is as fast";
+		// the panel says so, and its answer later.
+		m_finish_id = queued.m_id;
+		copy_text( m_finish_line, "Sending it to the boards" );
+		say( nullptr, ( run_text( queued ) + " queued" ).c_str( ) );
+		ask( task::write_queue );
 
 		return nullptr;
 	}
 
-	outcome_t outcome( const os::http_response_t& response ) noexcept {
-		switch( response.m_status ) {
-		case os::http_status_t::ok:
-			return outcome_t::ok;
-		case os::http_status_t::network_error:
-		case os::http_status_t::timeout:
-		case os::http_status_t::cancelled:
-		case os::http_status_t::unavailable:
-			return outcome_t::retry;
-		case os::http_status_t::http_error:
-			return response.m_code >= 500 || response.m_code == 408 || response.m_code == 429 ? outcome_t::retry : outcome_t::refused;
-		default:
-			return outcome_t::refused;
+	const char* BoardSubmit::history_label( const char* map, std::int32_t ticks ) const {
+		if( !enabled( ) )
+			return nullptr;
+
+		// the last one, when the same time was run twice.
+		for( auto run = m_runs.rbegin( ); run != m_runs.rend( ); ++run ) {
+			if( run->m_ticks != ticks || run->m_map != map )
+				continue;
+
+			switch( run->m_state ) {
+			case run_state_t::queued:
+				return "sending";
+			case run_state_t::submitted:
+				return "submitted";
+			case run_state_t::rejected:
+			case run_state_t::failed:
+				return "not sent";
+			default:
+				return nullptr;
+			}
 		}
+
+		return nullptr;
 	}
 
-	bool parse_user( const std::string& body, std::string& profile ) {
-		profile.clear( );
-		json::value_t root;
-		if( !json::parse( body.data( ), body.size( ), root ) || root.m_type != json::type_t::object )
-			return false;
+	std::size_t BoardSubmit::waiting_runs( ) const noexcept {
+		std::size_t count{ };
+		for( const queued_run_t& run : m_runs )
+			count += run.m_state == run_state_t::queued ? 1 : 0;
 
-		profile = json::text( root, "userId" );
-		return !profile.empty( );
+		return count;
 	}
 
-	bool parse_current_pb( const std::string& body, std::int64_t& score ) {
-		score = -1;
-		json::value_t root;
-		if( !json::parse( body.data( ), body.size( ), root ) || root.m_type != json::type_t::object )
-			return false;
+	// -- the worker, from the game thread --
 
-		// {} is no PB; a row without a readable score is an answer we don't know.
-		if( root.m_keys.empty( ) )
-			return true;
+	// hands the worker what it works with, and wakes it.
+	void BoardSubmit::ask( std::uint32_t tasks ) {
+		if( !m_installed )
+			return;
 
-		const std::int64_t read = json::integer( root, "score", -1 );
-		if( read <= 0 )
-			return false;
+		bool starts{ };
+		{
+			const std::lock_guard lock{ m_mutex };
 
-		score = read;
-		return true;
+			m_tasks |= tasks;
+			m_place.m_base = base_url( );
+			m_sends        = enabled( ) && m_row.m_state == link_state_t::linked;
+
+			starts = !m_working.exchange( true );
+		}
+
+		if( starts && !m_sources.m_leaderboard->run_task( &work, this ) )
+			m_working = false;
+
+		listen( true );
 	}
 
-	std::int64_t parse_submitted( const std::string& body ) {
-		json::value_t root;
-		if( !json::parse( body.data( ), body.size( ), root ) || root.m_type != json::type_t::object )
-			return 0;
+	void BoardSubmit::listen( bool on ) {
+		if( on == m_listening || !m_sources.m_events )
+			return;
 
-		const std::int64_t id = json::integer( root, "id" );
-		return id > 0 ? id : 0;
+		constexpr auto listener = member_callback< &BoardSubmit::on_frame >;
+
+		if( !on )
+			m_sources.m_events->remove_listener< frame_event_t >( listener, this );
+
+		m_listening = on && m_sources.m_events->add_listener< frame_event_t >( listener, this );
+	}
+
+	void BoardSubmit::on_frame( const frame_event_t& event ) {
+		if( !m_started )
+			start( );
+
+		if( m_has_news )
+			hear( );
+
+		m_since_look += event.m_frame_time;
+		if( m_since_look < look_every )
+			return;
+
+		m_since_look = 0.0f;
+		look_at_clock( );
+	}
+
+	// the first frame: now the engine says where the game is.
+	void BoardSubmit::start( ) {
+		m_started = true;
+		{
+			const std::lock_guard lock{ m_mutex };
+			m_place.m_game_folder = m_sources.m_game_folder( m_sources.m_context );
+		}
+
+		ask( task::read_files );
+	}
+
+	void BoardSubmit::look_at_clock( ) {
+		if( m_row.m_state == link_state_t::waiting ) {
+			ask( task::look_in_downloads );
+			return;
+		}
+
+		// is a run due?
+		const bool         sends    = enabled( ) && m_row.m_state == link_state_t::linked;
+		const std::int64_t next_try = sends ? m_next_try.load( ) : 0;
+
+		if( next_try && now( ) >= next_try )
+			ask( 0 );
+
+		// with nothing to wait for, no frame comes here any more.
+		if( !m_working && !m_has_news && !next_try )
+			listen( false );
+	}
+
+	// what the worker told since.
+	void BoardSubmit::hear( ) {
+		std::vector< message_t > news;
+		{
+			const std::lock_guard lock{ m_mutex };
+			news.swap( m_news );
+			m_has_news = false;
+		}
+
+		for( const message_t& message : news ) {
+			switch( message.m_news ) {
+			case news_t::account_read:
+				hear_account( message );
+				break;
+
+			case news_t::sar_key:
+			case news_t::downloaded_key:
+				hear_key( message );
+				break;
+
+			case news_t::key_checked:
+				hear_check( message );
+				break;
+
+			case news_t::run_read:
+			case news_t::run_tried:
+				hear_run( message );
+				break;
+			}
+		}
+
+		changed( );
+	}
+
+	void BoardSubmit::hear_run( const message_t& message ) {
+		remember( message.m_run );
+
+		if( message.m_news == news_t::run_tried )
+			tell_run( message.m_run );
+	}
+
+	// as many as the queue's file keeps, and every one still to be sent.
+	void BoardSubmit::remember( const queued_run_t& run ) {
+		for( queued_run_t& known : m_runs ) {
+			if( known.m_id == run.m_id ) {
+				known = run;
+				return;
+			}
+		}
+
+		m_runs.push_back( run );
+		trim_queue( m_runs );
+	}
+
+	// a toast for what the player should know, the panel's line, and one in the log.
+	void BoardSubmit::tell_run( const queued_run_t& run ) {
+		const std::string name = run_text( run );
+
+		std::string toast;
+		const char* line{ "" };
+
+		switch( run.m_state ) {
+		case run_state_t::queued:
+			line = "The boards don't answer. The client tries again";
+			break;
+
+		case run_state_t::submitted:
+			toast = "Submitted to the boards: " + name;
+			line  = "Submitted to the boards";
+			break;
+
+		case run_state_t::not_pb:
+			line = "Not submitted: your time on the boards is as fast";
+			break;
+
+		case run_state_t::rejected:
+			toast = "The boards didn't take " + name;
+			line  = "The boards didn't take it";
+			break;
+
+		default:
+			toast = "Couldn't submit " + name + ": " + run.m_note;
+			line  = "It couldn't be submitted";
+			break;
+		}
+
+		if( run.m_id == m_finish_id )
+			copy_text( m_finish_line, line );
+
+		std::string logged = name + " " + state_name( run.m_state );
+		if( !run.m_note.empty( ) )
+			logged += " (" + run.m_note + ")";
+
+		say( toast.empty( ) ? nullptr : toast.c_str( ), logged.c_str( ) );
+	}
+
+	// -- small things --
+
+	void BoardSubmit::say( const char* toast, const char* line ) const {
+		if( toast )
+			m_sources.m_toast( m_sources.m_context, toast );
+
+		if( line )
+			m_sources.m_log( m_sources.m_context, ( std::string{ "[p2sr] board submit: " } + line ).c_str( ) );
+	}
+
+	void BoardSubmit::changed( ) {
+		++m_revision;
+		m_sources.m_changed( m_sources.m_context );
+	}
+
+	std::int64_t BoardSubmit::now( ) const {
+		return m_sources.m_clock ? m_sources.m_clock( m_sources.m_context ) : unix_time( );
+	}
+
+	std::string BoardSubmit::user_file( const char* name ) const {
+		return m_user_data + "/" + name;
 	}
 }

@@ -146,6 +146,7 @@ namespace p2sr::cm {
 		m_has_eyebrow = view.m_eyebrow[ 0 ] != '\0';
 		m_has_fix     = view.m_fix[ 0 ] != '\0';
 		m_run_rank    = 0;
+		copy_text( m_submit_line, "" );
 
 		// a coop guest's host picks the next chamber; either player restarts, the
 		// guest as its Restart key does.
@@ -213,6 +214,11 @@ namespace p2sr::cm {
 		m_open = false;
 
 		m_pause.let_go( );
+	}
+
+	void CmFinishScreen::set_submit_line( const char* line ) {
+		copy_text( m_submit_line, line );
+		publish( );
 	}
 
 	void CmFinishScreen::publish( ) {

@@ -484,6 +484,7 @@
 		<div class="column note swap" data-class-hidden="!details" data-class-problem="boards_problem">
 			<span class="swap" data-class-hidden="!has_fix">{{ fix }}</span>
 			<span>{{ boards }}</span>
+			<span class="swap" data-class-hidden="submit_line == ''">{{ submit_line }}</span>
 		</div>
 		<div class="row finish-body">
 			<!-- the chambers to start next -->

@@ -60,8 +60,9 @@ namespace p2sr {
 
 		// the chamber's board.
 		actions.m_board           = boards_callback< &boards::Boards::lookup >;
-		actions.m_board_revision  = boards_callback< &boards::Boards::revision >;
+		actions.m_board_revision  = menus_callback< &MenusPart::board_revision >;
 		actions.m_board_history   = boards_callback< &boards::Boards::history >;
+		actions.m_submitted       = menus_callback< &MenusPart::m_board_submit, &board_submit::BoardSubmit::history_label >;
 		actions.m_board_pending   = boards_callback< &boards::Boards::pending >;
 		actions.m_board_hold      = menus_callback< &MenusPart::hold_boards >;
 		actions.m_watch_run       = boards_callback< &boards::Boards::watch >;
@@ -216,6 +217,7 @@ namespace p2sr {
 	void MenusPart::timer_finished( const timer_finish_event_t& event ) {
 		if( event.m_timer == timer_kind_t::challenge_mode ) {
 			m_client->run( ).finish_opened( );
+			submit_finished( event );
 			return;
 		}
 

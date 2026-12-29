@@ -1,11 +1,17 @@
 #pragma once
 
+#include "board_key.h"
 #include "config.h"
 #include "http.h"
+#include "submit_form.h"
+#include "submit_queue.h"
+#include "submit_rows.h"
+#include "submit_rules.h"
 
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -16,229 +22,55 @@ namespace p2sr {
 	struct frame_event_t;
 }
 
-// submitting finished challenge mode runs to the boards (#937), the way
-// SourceAutoRecord's auto-submit does: the boards' SAR-compatible /api-v2
-// with the player's submit key, the run's demo attached. off by default, and
-// it only ships once verifiers approve the client for submissions.
-// the boards can't hand a key to an app (docs/board_submit.md), so linking
-// opens their key page and takes the key from the clipboard on one press.
-// the key lives in <user data>/board_account.json only; runs wait in
-// <user data>/board_submit.json until the leaderboard's network worker has
-// sent them. everything below the class is portable and pure, for the tests.
+// the player's account on the boards, and submitting finished challenge mode runs under it (docs/board_submit.md).
 namespace p2sr::board_submit {
-	// ---- the key ------------------------------------------------------------
-
-	// a key is letters and digits (the old boards make 32; SAR takes no
-	// other characters), within these lengths.
-	inline constexpr std::size_t min_key_length{ 16 };
-	inline constexpr std::size_t max_key_length{ 128 };
-
-	bool valid_key( const std::string& key ) noexcept;
-
-	// the key in what the player pasted: the key alone, or the text of the key
-	// file the boards offer (a host line, then its key line, per board), from
-	// which host's key is taken. surrounding blanks don't matter. false when
-	// it holds no valid key (for host).
-	bool key_from_text( const std::string& text, const std::string& host, std::string& key );
-
-	// how the key is shown: its last four characters after an ellipsis,
-	// "…a1b2"; empty for no key.
-	std::string key_hint( const std::string& key );
-
-	// the host (and port) of an http or https address, lowercase:
-	// "preview.portal2.sr", "127.0.0.1:8080". empty for anything else.
-	std::string host_of( const char* url );
-
-	// the boards' page that makes a key: their settings' Account tab.
-	std::string key_page_url( const char* base );
-
-	// whether url is a test's fake server: plain http on 127.0.0.1 (or
-	// localhost) with a port. the only address a test may submit to.
-	bool test_server( const char* url ) noexcept;
-
-	// ---- the files ------------------------------------------------------------
-
-	// the linked account: the key and the board host it was made for, which
-	// is the only host it is ever sent to.
-	struct account_t {
-		std::string m_host;
-		std::string m_key;
-	};
-
-	std::string write_account( const account_t& account );
-	// false (account empty) for text that isn't an account with a valid key.
-	bool read_account( const std::string& text, account_t& account );
-
-	// what became of a run.
-	enum class entry_state_t : std::uint8_t {
-		queued,     // waiting to be sent, or to be tried again
-		submitted,  // the boards took it
-		not_pb,     // the boards have a time as fast or faster
-		rejected,   // the boards refused it
-		failed,     // it couldn't be sent: the boards stayed out of reach, or its demo is gone
-	};
-
-	const char* state_name( entry_state_t state ) noexcept;
-	bool        parse_state( const std::string& name, entry_state_t& state ) noexcept;
-
-	// one run in the queue.
-	struct entry_t {
-		std::uint64_t m_id{ };
-		std::string   m_map;     // the map file, "sp_a1_intro3"
-		std::string   m_map_id;  // the boards' id, "62761"
-		std::int32_t  m_ticks{ };
-		std::int64_t  m_score{ };  // centiseconds, as the boards keep it
-		std::string   m_demo;      // the demo's path, UTF-8
-		std::int64_t  m_created{ };
-		std::uint32_t m_tries{ };     // sends that failed and are tried again
-		std::int64_t  m_next_try{ };  // unix seconds; 0 at once
-		entry_state_t m_state{ entry_state_t::queued };
-		std::string   m_note;             // why it ended as it did, for the log
-		std::int64_t  m_changelog_id{ };  // the boards' row, when they said
-	};
-
-	// a run is tried this many times before it fails.
-	inline constexpr std::uint32_t max_tries{ 8 };
-	// finished entries kept for the PB history; the oldest go first.
-	inline constexpr std::size_t max_kept{ 64 };
-
-	// seconds before the next try after tries failed ones: 30 s, then
-	// doubling, never more than an hour.
-	std::int64_t retry_delay( std::uint32_t tries ) noexcept;
-
-	std::string write_queue( const std::vector< entry_t >& entries );
-	// false (entries empty) for text that isn't a queue; entries missing a
-	// field it needs are dropped.
-	bool read_queue( const std::string& text, std::vector< entry_t >& entries );
-
-	// drops the oldest finished entries past max_kept; queued ones stay.
-	void trim_queue( std::vector< entry_t >& entries );
-
-	// ---- forms ----------------------------------------------------------------
-
-	// one part of a multipart/form-data body: a field, or a file when
-	// m_file_name is set.
-	struct form_part_t {
-		const char* m_name;
-		const char* m_file_name;
-		const char* m_data;
-		std::size_t m_size;
-	};
-
-	// a boundary no part's data holds: "----p2sr" and 24 hex digits from seed,
-	// changed until none of parts contains it.
-	std::string form_boundary( std::uint64_t seed, const form_part_t* parts, std::size_t count );
-	std::string form_content_type( const std::string& boundary );
-	std::string form_body( const std::string& boundary, const form_part_t* parts, std::size_t count );
-
-	// ---- which runs -----------------------------------------------------------
-
-	// what decides whether a finished attempt is offered to the boards.
-	struct run_check_t {
-		bool          m_enabled;      // the "Submit runs to the boards" setting
-		bool          m_linked;       // an account is linked
-		bool          m_test_mode;    // -p2sr_test
-		bool          m_test_server;  // that test pointed the client at a fake server on 127.0.0.1
-		bool          m_run_mode;     // the client is in Run mode
-		bool          m_allowed;      // every active feature is allowed (no "pending approval")
-		bool          m_finished;     // a finished challenge mode attempt, the player's own
-		bool          m_practice;     // the timer's practice( )
-		std::uint32_t m_not_legal;    // the timer's not_legal( )
-		bool          m_saved;        // the timer stored it
-		bool          m_demo;         // its demo was recorded
-		bool          m_board_map;    // the boards list the chamber
-		bool          m_coop;         // a coop chamber
-		bool          m_faster;       // faster than the player's time on the boards, or none is known
-	};
-
-	// why the run isn't offered, short, after "Not submitted: ": "practice
-	// mode". null when it may go. any doubt refuses.
-	const char* refusal( const run_check_t& check ) noexcept;
-
-	// ---- answers ----------------------------------------------------------------
-
-	// how a request ended for the queue.
-	enum class outcome_t : std::uint8_t {
-		ok,       // 2xx
-		retry,    // the boards weren't reached, timed out or failed themselves (5xx, 408, 429)
-		refused,  // the boards answered no (another 4xx, or anything else)
-	};
-
-	outcome_t outcome( const os::http_response_t& response ) noexcept;
-
-	// validate-user: {"userId": "7656..."}; false when it doesn't say.
-	bool parse_user( const std::string& body, std::string& profile );
-
-	// current-pb: the PB's row with its score in centiseconds, or {} (score
-	// -1) without one. false for anything else.
-	bool parse_current_pb( const std::string& body, std::int64_t& score );
-
-	// auto-submit: the new changelog row; its id, 0 when it doesn't say.
-	std::int64_t parse_submitted( const std::string& body );
-
-	// ---- in the client --------------------------------------------------------
-
-	// how the account stands.
-	enum class link_state_t : std::uint8_t {
-		loading,   // the account file isn't read yet
-		unlinked,  // no key
-		waiting,   // the key page was opened: Paste key takes the key
-		checking,  // the boards are asked whether the key works
-		linked,
-		refused,  // the boards said the key doesn't work
-	};
-
-	// the state's name for p2sr_status: "linked".
-	const char* link_state_name( link_state_t state ) noexcept;
-
 	// a finished run the client offers.
 	struct run_t {
 		const char*  m_map;       // the map file
 		std::int32_t m_ticks;     // the final time
 		float        m_interval;  // seconds per tick
-		const char*  m_demo;      // the attempt's demo, UTF-8
+		std::string  m_demo;      // the attempt's demo, UTF-8; empty without one
 	};
 
-	// the client's side: the setting, the account, the queue on the
-	// leaderboard's worker, and what the player sees of it. game thread,
-	// except where it says otherwise.
+	// everything is called on the game thread, except where it says otherwise. the network and the disk are left to the
+	// leaderboard's worker.
 	class BoardSubmit {
 	public:
-		static constexpr const char* setting_name{ "board_submit" };
-		// config.ini only, read in test mode (-p2sr_test): a game test's fake
-		// server on 127.0.0.1. the '.' keeps it off Settings.
+		// a game test's fake board, read only in one (-p2sr_test).
 		static constexpr const char* test_url_setting{ "board_submit.test_url" };
-		static constexpr const char* section{ "Submitting runs" };
+
+		// in the user data folder. the key is in the first and nowhere else.
 		static constexpr const char* account_file{ "board_account.json" };
 		static constexpr const char* queue_file{ "board_submit.json" };
-		// the boards' address, the leaderboard's setting.
-		static constexpr const char* base_url_setting{ "leaderboards.base_url" };
 
-		// one POST, os::http_post's shape, so tests answer as a fake board.
-		using post_fn_t = os::http_response_t ( * )( void* context, const os::http_post_t& post );
-		// unix seconds; called from the worker too.
-		using clock_fn_t = std::int64_t ( * )( void* context );
+		// the client looks for the key file this long after the page was opened.
+		static constexpr std::int64_t wait_seconds{ 5 * 60 };
 
 		struct sources_t {
-			Leaderboard* m_leaderboard;  // its worker sends everything
+			Leaderboard* m_leaderboard;  // its worker does the slow work
 			Events*      m_events;
 			Config*      m_config;
 			const char*  m_user_data;
 			bool         m_test_mode;
-			post_fn_t    m_post;  // null: os::http_post
-			void*        m_post_context;
-			clock_fn_t   m_clock;  // null: the system clock
-			void*        m_clock_context;
-			// what the player sees; any may be null. game thread.
-			void ( *m_toast )( void* context, const char* text );
-			void ( *m_log )( void* context, const char* line );
-			// the account or a run's state changed: Settings, the finish
-			// panel and the PB history show it again.
-			void ( *m_changed )( void* context );
-			// the browser and the clipboard; null: os::open_url, os::paste_text.
+			void*        m_context;
+
+			// where key files are: the game's folder, whose portal2 has SAR's, and the player's Downloads.
+			std::string ( *m_game_folder )( void* context );
+			std::string ( *m_downloads )( void* context );
+
+			// the web browser and the clipboard.
 			bool ( *m_open_url )( void* context, const char* url );
 			bool ( *m_paste )( void* context, std::string& text );
-			void* m_context;
+
+			// what the player sees. the last one says that the account or a run changed.
+			void ( *m_toast )( void* context, const char* text );
+			void ( *m_log )( void* context, const char* line );
+			void ( *m_changed )( void* context );
+
+			// a test's fake board and its clock, in unix seconds; both are called on the worker too. null for the real
+			// ones.
+			os::http_response_t ( *m_post )( void* context, const os::http_post_t& post ){ };
+			std::int64_t ( *m_clock )( void* context ){ };
 		};
 
 		BoardSubmit( ) = default;
@@ -246,162 +78,213 @@ namespace p2sr::board_submit {
 		BoardSubmit( const BoardSubmit& )            = delete;
 		BoardSubmit& operator=( const BoardSubmit& ) = delete;
 
-		// adds the setting and reads the account and the queue on the worker.
-		// false without a user data folder, the worker or the setting.
+		// adds the setting. the files are read from the first frame on, on the worker.
 		bool install( const sources_t& sources );
-		// after the leaderboard, whose worker may still be on a task of ours.
+
+		// after the leaderboard, whose worker may still be at something of ours.
 		void remove( );
 
 		bool installed( ) const noexcept {
 			return m_installed;
 		}
 
-		bool enabled( ) const;
+		// -- the account and its row (board_link.cpp) --
 
 		link_state_t state( ) const noexcept {
-			return m_state;
+			return m_row.m_state;
 		}
 
-		// "…a1b2" while a key is kept; empty otherwise.
-		const std::string& hint( ) const noexcept {
-			return m_hint;
+		// its state, buttons and texts.
+		const account_row_t& row( ) const noexcept {
+			return m_row;
 		}
 
-		// the boards' address runs go to: the leaderboard's setting, or in
-		// test mode the test's fake server. empty when neither is usable.
-		std::string base_url( ) const;
+		bool second_button( ) const noexcept {
+			return m_row.action( 1 ) != link_action_t::none;
+		}
 
-		// ---- linking: one button on the section's heading ----
+		void press( std::size_t button );
 
-		// its label for the state: Link account, Paste key, Unlink, Link again.
-		const char* button_label( ) const noexcept;
-		// what it does in the state. false when nothing happened.
-		bool press( );
+		// the row's line. own_profile and name are the player's on the boards, when they are known: the line says the
+		// name of a key that is theirs, and the last characters of any other.
+		const char* note( const char* own_profile, const char* name );
 
-		// open the key page in the browser; the button turns into Paste key.
-		bool open_key_page( );
-		// read the clipboard once and link the key in it.
-		bool paste_key( );
-		// link the key in text (key_from_text); the boards are asked about
-		// it on the worker. false, with a toast, when text holds no key.
-		bool link_text( const std::string& text );
-		// forget the key and the runs that wait for it.
-		void unlink( );
+		// -- submitting --
 
-		// the toggle row's note and lock: false for another setting.
-		bool row_state( setting_id_t setting, char* note, std::size_t size, bool& locked ) const;
+		// whether runs may go anywhere at all: once submitting_approved, or to a test's fake board.
+		bool open( ) const noexcept {
+			return m_open;
+		}
 
-		// ---- runs ----
+		// open, and the player wants it.
+		bool enabled( ) const;
+		void toggle( );
 
-		// queue a finished run when check allows it. false with why (as
-		// refusal( ) says it) when it doesn't, or the run can't be queued.
-		bool submit( const run_check_t& check, const run_t& run, const char*& why );
+		// why the submit row can't be switched; null when it can, or for another setting.
+		const char* row_lock( const char* setting ) const;
 
-		// the run-finished panel's line for the last finished attempt:
-		// "Sending to the boards", "Submitted to the boards"... empty when
-		// the setting is off or nothing was offered.
+		// queues a finished run when it may go. null, or why it doesn't.
+		const char* submit( run_check_t check, const run_t& run );
+
+		// the run-finished panel's line about the last finished attempt; "" while submitting is off.
 		const char* finish_line( ) const noexcept {
 			return m_finish_line;
 		}
 
-		// what became of a run of this map and time, for the PB history:
-		// "submitted", "sending", "not sent"; null when it wasn't offered.
-		const char* history_label( const char* map, std::int32_t ticks ) const noexcept;
+		// what became of a run, for the PB history: "submitted", "sending", "not sent". null when there is nothing to
+		// say.
+		const char* history_label( const char* map, std::int32_t ticks ) const;
 
-		// runs waiting to be sent, as the game thread last heard.
-		std::size_t waiting( ) const noexcept;
+		std::size_t waiting_runs( ) const noexcept;
 
-		// nothing is being sent and every answer was taken (for tests).
-		bool idle( ) const noexcept {
-			return !m_busy.load( std::memory_order_relaxed ) && !m_has_messages.load( std::memory_order_acquire );
-		}
-
-		// whether the finish line tells of a run that went wrong.
-		bool finish_problem( ) const noexcept {
-			return m_finish_problem;
-		}
-
-		// bumped whenever the account or a run's state changes, so a screen
-		// that shows them builds again only then.
+		// bumped whenever the account or a run changed.
 		std::uint32_t revision( ) const noexcept {
 			return m_revision;
 		}
 
+		// nothing is at work and everything it told was heard, for the tests.
+		bool idle( ) const noexcept {
+			return !m_working && !m_has_news;
+		}
+
 	private:
-		// a change the worker hands to the game thread.
+		// what the game thread asks of the worker, one bit each.
+		struct task {
+			static constexpr std::uint32_t read_files{ 1u << 0 };
+			static constexpr std::uint32_t write_account{ 1u << 1 };  // or delete it, without a key
+			static constexpr std::uint32_t write_queue{ 1u << 2 };
+			static constexpr std::uint32_t check_key{ 1u << 3 };
+			static constexpr std::uint32_t take_sar_key{ 1u << 4 };
+			static constexpr std::uint32_t look_in_downloads{ 1u << 5 };
+		};
+
+		// where the worker looks and sends: copied for each of its passes.
+		struct place_t {
+			std::string                     m_base;  // the boards' address
+			std::string                     m_game_folder;
+			std::string                     m_downloads;
+			std::filesystem::file_time_type m_pressed;  // when the key page was opened
+		};
+
+		// one pass of the worker.
+		struct job_t {
+			std::uint32_t m_tasks{ };
+			place_t       m_place{ };
+			account_t     m_account{ };
+			queued_run_t  m_run{ };  // the one to send now; m_id is 0 for none
+		};
+
+		// what the worker tells the game thread.
+		enum class news_t : std::uint8_t {
+			account_read,    // the account's file, and whether SAR has a key
+			sar_key,         // the key in SAR's file; empty when there is none any more
+			downloaded_key,  // the key in a new file in Downloads; empty when there is none yet
+			key_checked,
+			run_read,  // from the queue's file
+			run_tried,
+		};
+
 		struct message_t {
-			bool          m_link;   // the account, else a run
-			bool          m_quiet;  // read from the files at start-up: nothing to say
-			link_state_t  m_state;
-			bool          m_reached;  // the boards answered the key check
-			std::uint64_t m_id;
-			std::string   m_map;
-			std::int32_t  m_ticks;
-			entry_state_t m_entry_state;
-			std::uint32_t m_tries;
-			std::string   m_note;  // a run's reason; the account's key hint
+			news_t       m_news;
+			account_t    m_account{ };
+			link_state_t m_state{ };        // key_checked: linked, refused or unreached
+			bool         m_sar_has_key{ };  // account_read
+			queued_run_t m_run{ };
 		};
 
-		// the game thread's copy of a run's state.
-		struct seen_t {
-			std::uint64_t m_id;
-			std::string   m_map;
-			std::int32_t  m_ticks;
-			entry_state_t m_state;
+		// what the boards said to a form.
+		struct answer_t {
+			outcome_t    m_outcome;
+			std::int32_t m_code;
+			std::string  m_body;
 		};
 
-		// board_submitter.cpp
-		void                kick( );
-		void                listen( bool on );
-		void                set_state( link_state_t state );
-		void                set_finish_line( const char* text, bool problem = false );
-		void                say( const char* toast, const char* line ) const;
-		void                changed( );
-		void                deliver( );
-		std::int64_t        now( ) const;
-		static void         on_frame( void* context, const frame_event_t& event );
+		// board_submit.cpp: the setting, the frames, the runs
+		bool         add_settings( Config& config );
+		void         ask( std::uint32_t tasks );
+		void         listen( bool on );
+		void         on_frame( const frame_event_t& event );
+		void         start( );
+		void         look_at_clock( );
+		void         hear( );
+		void         hear_run( const message_t& message );
+		void         remember( const queued_run_t& run );
+		void         tell_run( const queued_run_t& run );
+		void         say( const char* toast, const char* line ) const;
+		void         changed( );
+		std::string  base_url( ) const;
+		std::int64_t now( ) const;
+		std::string  user_file( const char* name ) const;
+
+		// board_link.cpp: the account
+		void set_account( const account_t& account, link_state_t state, std::uint32_t tasks );
+		void make_key( );
+		void paste_key( );
+		void check_again( );
+		void forget_account( link_state_t state );
+		void fail_waiting_runs( );
+		void link( const std::string& key );
+		void hear_account( const message_t& message );
+		void hear_key( const message_t& message );
+		void hear_check( const message_t& message );
+
+		// submit_worker.cpp: on the worker
 		static void         work( void* context, const std::atomic_bool& cancel );
-		void                load( );
-		void                check_key( const std::atomic_bool& cancel );
-		bool                send_one( const std::atomic_bool& cancel );
-		os::http_response_t post( const std::string& url, const std::string& key, const form_part_t* parts, std::size_t count, std::string& body, const std::atomic_bool& cancel ) const;
-		void                save( );
+		bool                next_job( job_t& job );
+		const queued_run_t* due_run( ) const;
+		void                read_files( const job_t& job );
+		void                write_account_file( const account_t& account ) const;
+		void                write_queue_file( );
+		message_t           check_key( const job_t& job, const std::atomic_bool& cancel ) const;
+		void                send_run( const job_t& job, const std::atomic_bool& cancel );
+		bool                read_demo( queued_run_t& run, std::string& demo ) const;
+		bool                beats_board( const job_t& job, queued_run_t& run, const std::atomic_bool& cancel );
+		void                post_run( const job_t& job, queued_run_t& run, const std::string& demo,
+		                              const std::atomic_bool& cancel ) const;
+		void                try_again( queued_run_t& run, const char* why ) const;
+		void                settle( const queued_run_t& run );
+		answer_t            post( const job_t& job, const char* endpoint, std::vector< form_part_t > parts,
+		                          const std::atomic_bool& cancel ) const;
+		void                tell( message_t message );
 
+		// what it works with. fixed from install to remove.
 		sources_t    m_sources{ };
-		bool         m_installed{ };
-		bool         m_listening{ };
-		setting_id_t m_setting{ invalid_setting };
 		std::string  m_user_data;
-		std::string  m_test_url;  // test mode's fake server; empty otherwise
+		std::string  m_test_url;  // a game test's fake board; empty otherwise
+		setting_id_t m_setting{ invalid_setting };
+		bool         m_open{ };
+		bool         m_installed{ };
 
-		// the game thread's view.
-		link_state_t          m_state{ link_state_t::loading };
-		std::string           m_hint;
-		std::vector< seen_t > m_seen;
-		std::uint64_t         m_finish_id{ };  // the run the finish line is about
-		char                  m_finish_line[ 96 ]{ };
-		bool                  m_finish_problem{ };
-		std::uint32_t         m_revision{ };
-		float                 m_since_check{ };  // seconds since the frame listener last looked at the clock
-		std::uint32_t         m_next_id{ };
+		// frames, while there is something to wait for.
+		bool  m_listening{ };
+		bool  m_started{ };     // the files were asked for
+		float m_since_look{ };  // seconds since it last looked at the clock
 
-		// shared with the worker under m_mutex; the worker never holds it
-		// while it does network or disk work.
-		mutable std::mutex       m_mutex;
-		account_t                m_account;
-		bool                     m_loaded{ };
-		bool                     m_account_dirty{ };
-		bool                     m_check_key{ };
-		bool                     m_key_refused{ };  // runs wait for the next link
-		bool                     m_queue_dirty{ };
-		bool                     m_task_queued{ };
-		std::vector< entry_t >   m_queue;
-		std::vector< message_t > m_messages;
-		std::string              m_base;  // where the worker sends, set on the game thread
+		// the account as the player sees it.
+		account_row_t m_row;
+		std::int64_t  m_wait_until{ };  // unix seconds
+		bool          m_kept{ };        // the key is in the account's file, so a Cancel only stops its check
+		char          m_note[ 160 ]{ };
 
-		std::atomic_bool             m_busy{ };  // a task of ours is queued or running
-		std::atomic_bool             m_has_messages{ };
-		std::atomic< std::int64_t >  m_next_due{ };  // the next retry, unix seconds; 0 for none
-		std::atomic< std::uint32_t > m_pending{ };   // queued entries, as the worker last counted
+		// the runs as the player sees them.
+		std::vector< queued_run_t > m_runs;
+		std::uint64_t               m_finish_id{ };  // the run the finish line is about
+		char                        m_finish_line[ 96 ]{ };
+		std::uint32_t               m_revision{ };
+		std::uint32_t               m_next_number{ };
+
+		// shared with the worker, under m_mutex, which it never holds while it reads, writes or sends. only the game
+		// thread sets m_account and m_place.
+		mutable std::mutex          m_mutex;
+		std::uint32_t               m_tasks{ };
+		place_t                     m_place{ };
+		account_t                   m_account;
+		std::vector< queued_run_t > m_queue;
+		bool                        m_sends{ };  // an account is linked and submitting is on
+		std::vector< message_t >    m_news;
+
+		std::atomic_bool            m_working{ };  // the worker has us in its list or is at it
+		std::atomic_bool            m_has_news{ };
+		std::atomic< std::int64_t > m_next_try{ };  // when a queued run is due, in unix seconds; 0 for none
 	};
 }

@@ -153,6 +153,7 @@ namespace p2sr {
 
 		// the boards, before the screens that ask them.
 		menus( ).install_boards( );
+		menus( ).install_submitting( );
 		install_menus( );
 
 		// mods start last of the features, so they see every client setting and HUD element already in place.
