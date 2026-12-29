@@ -63,7 +63,7 @@ namespace p2sr::demos {
 
 		// the pictures a style setting chooses; any other setting has none.
 		void setting_files( void* context, const char* setting, std::vector< setting_file_t >& files ) {
-			const Client&               client = *static_cast< Client* >( context );
+			Client&                     client = *static_cast< Client* >( context );
 			const std::filesystem::path folder =
 			    std::filesystem::u8path( client.user_data( ) ) / crosshair::pictures_folder;
 

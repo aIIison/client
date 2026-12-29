@@ -19,7 +19,7 @@ namespace p2sr::tests {
 		// how many classes in our sources add themselves.
 		std::size_t classes_in_sources( ) {
 			const std::regex adds_itself{
-			    "class \\w+ : public (Feature< |(hud::)?HudElement< |Screen< |SelfAdding< \\w+, Component >)" };
+			    "class \\w+( final)? : public (Feature< |(hud::)?HudElement< |Screen< |SelfAdding< \\w+, Component >)" };
 			std::size_t found{ };
 
 			for( const auto& file : std::filesystem::recursive_directory_iterator( fixture_path( "../src" ) ) ) {

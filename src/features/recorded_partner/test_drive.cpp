@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "console.h"
+#include "recorded_partner.h"
 #include "runner_way.h"
 #include "server/entities.h"
 

@@ -68,7 +68,7 @@ namespace p2sr::coop {
 		void frame( );
 
 	private:
-		bool has_map( std::uint64_t number ) const;
+		bool map_here( std::uint64_t number ) const;
 
 		sources_t m_sources{ };
 

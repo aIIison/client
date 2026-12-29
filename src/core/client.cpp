@@ -14,6 +14,7 @@
 #include "console/console.h"
 #include "coop/coop_link.h"
 #include "core_start.h"
+#include "demos/stamp_format.h"
 #include "events.h"
 #include "feature_table.h"
 #include "files.h"
