@@ -223,7 +223,7 @@ namespace p2sr::recorded_partner {
 	void TestDrive::stop( ) {
 		for( drive_t& drive : m_drives ) {
 			if( drive.m_replay.started( ) && !drive.m_compared.m_reported )
-				report( drive );
+				print_comparison( drive );
 
 			if( drive.m_replay.slot( ) >= 0 )
 				console_print( "[p2sr] test_drive: player %d has its own controls again\n", drive.m_replay.slot( ) );
@@ -567,7 +567,7 @@ namespace p2sr::recorded_partner {
 
 		console_print( "[p2sr] test_drive: player %d is let go at the level's end, at server tick %d\n", replay.slot( ),
 		               server_tick );
-		report( drive );
+		print_comparison( drive );
 		replay.release( );
 
 		return false;
@@ -632,7 +632,7 @@ namespace p2sr::recorded_partner {
 			               replay.slot( ), static_cast< double >( player.m_position.m_x ),
 			               static_cast< double >( player.m_position.m_y ),
 			               static_cast< double >( player.m_position.m_z ), replay.jumps( ), replay.placed_drops( ) );
-			report( drive );
+			print_comparison( drive );
 		}
 	}
 

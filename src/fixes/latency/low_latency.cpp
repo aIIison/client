@@ -17,7 +17,7 @@ namespace p2sr {
 			if( !wanted )
 				return "own";
 
-			return raised ? "raised" : "failed";
+			return raised ? "raised" : "not_raised";
 		}
 	}
 

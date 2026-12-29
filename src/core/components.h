@@ -36,7 +36,7 @@ namespace p2sr {
 		void follow( );
 
 		// what each is really doing now.
-		void report( Report& report ) const;
+		void report( Report& report );
 
 		Component& at( const component_entry_t& entry ) const {
 			return *m_all[ entry.m_place ];
@@ -59,11 +59,13 @@ namespace p2sr {
 		void install( Component& component );
 		void remove( Component& component );
 		void put_in_order( );
+		void find_reporters( );
 		bool placed( const std::vector< const component_entry_t* >& others ) const;
 
 		Client&                                     m_client;
 		std::vector< std::unique_ptr< Component > > m_all;    // by name
 		std::vector< Component* >                   m_order;  // as they go in
 		std::vector< Component* >                   m_misplaced;
+		std::vector< const Component* >             m_reporters;  // the ones with something to say in report( )
 	};
 }

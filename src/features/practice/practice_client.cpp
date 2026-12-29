@@ -199,8 +199,8 @@ namespace p2sr::practice {
 		report.state( "noclip", get< Noclip >( ).state_word( ) );
 		report.value( "flying", m_installed && noclipping( ) );
 
+		// the speed itself is a variable, which the demo has.
 		report.state( "timescale", get< Timescale >( ).state_word( ) );
-		report.value( "changed", m_installed && timescaled( ) );
 	}
 
 	// -- instant savestates --

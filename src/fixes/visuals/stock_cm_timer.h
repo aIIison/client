@@ -38,7 +38,7 @@ namespace p2sr {
 
 		// logs what happens to a panel the game wants drawn, once each time that changes. the game tests
 		// read it.
-		void report( seen_t seen );
+		void log_seen( seen_t seen );
 
 		static StockCmTimer* m_instance;
 

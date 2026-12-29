@@ -973,7 +973,8 @@ These settings of the client's pages aren't in the feature table. Each sets some
 One line for each field of #2199: the record that proves it, and what it looks like. A `0x37` state begins with a word
 for what the feature is doing now. `off`: the player has it off. `blocked`: it is on, and Run mode or the level keeps it
 off. `unavailable`: this game can't have it. `unknown`: it is the coop host's, and a guest can't see it. Then come the
-values that change what it does. `F` numbers without a line are listed in the issue's comments or still to do.
+values that change what it does. The fields of triggers, viewsnaps, modpacks, custom actions, loading and the pause menu
+aren't in yet.
 
 | Field | Name | Record | Example |
 |---|---|---|---|
@@ -986,7 +987,7 @@ values that change what it does. `F` numbers without a line are listed in the is
 | F11 | `savestates` | `0x37 savestates`, `0x30` | `blocked ready=on guest_allowed=on asked_host=off` |
 | F12 | `teleports` | `0x37 teleports`, `0x37 coop_peer` | `on guest_allowed=on` |
 | F13 | `noclip` | `0x37 noclip` | `on flying=on` |
-| F14 | `timescale` | `0x37 timescale`, `0x02 host_timescale` | `on changed=on`; `0.5` |
+| F14 | `timescale` | `0x37 timescale`, `0x02 host_timescale` | `on`; `0.5` |
 | F18 | `frame_limiter` | `0x37 frame_limiter`, `0x41` | `precise carry=on` |
 | F19 | `shadow_cache` | `0x37 shadow_cache` | `on stable_order=on` |
 | F20 | `multicore` | `0x37 multicore` | `enforcing queue_mode=2 own_queue_mode=-1` |
@@ -1029,7 +1030,7 @@ values that change what it does. `F` numbers without a line are listed in the is
 | F85 | `by_place` | `0x31` | `setting fps_max, 60, in sp_a1_intro3, holding at the start` |
 | F91 | `coop_peer` | `0x37 coop_peer`, `0x02 ui_lobby_noautostart` | `guest partner=p2sr protocol=9 challenge=on mode_owner=host …` |
 | F94 | `coop_remote_view` | `0x37 coop_remote_view` | `held` |
-| F95 | `coop_demo_hold` | `0x37 coop_demo_hold` | `on` |
+| F95 | `coop_demo_hold` | `0x37 coop_demo_hold` | `holding pause_picture_hidden=on` |
 | F96 | `coop_progress_reset` | `0x37 coop_progress_reset`, `0x37 coop_run_reset` | `idle own=reset partner=unconfirmed failed=off` |
 | F97 | `coop_dialogue_reset` | `0x37 coop_dialogue_reset` | `kept` |
 | F99 | `coop_transition_skip` | `0x37 coop_transition_skip` | `on` |
@@ -1040,18 +1041,18 @@ values that change what it does. `F` numbers without a line are listed in the is
 | F105 | `console_pause` | `0x37 console_pause`, `0x08` | `client open=on holds_pause=on` |
 | F106 | `fullbright` | `0x37 fullbright` | `on brightness=1` |
 | F107 | `display_intensity` | `0x37 display_intensity` | `on multiplier=1.2` |
-| F108 | `window_gamma` | `0x37 window_gamma` | `on gamma=1.9 curve=on` |
+| F108 | `window_gamma` | `0x37 window_gamma` | `on gamma=1.9 curve=0.9` |
 | F109 | `render_scale` | `0x37 render_scale` | `scaled scale=0.5 small_views_fixed=on` |
-| F110 | `window_vsync` | `0x37 window_vsync` | `window width=1920 height=1080 mat_vsync=0 client_waits=off present_mode=…` |
-| F111 | `frame_pacing` | `0x37 frame_pacing`, `0x41` | `reflex low_latency=on forced_ms=0 game_priority=raised present_priority=own` |
+| F110 | `window_vsync` | `0x37 window_vsync` | `window width=1920 height=1080 mat_vsync=on client_waits=on present_mode=2` (Vulkan's number) |
+| F111 | `frame_pacing` | `0x37 frame_pacing`, `0x41` | `reflex low_latency=on forced_ms=0 game_priority=raised present_priority=raised` |
 | F113 | `material_cache_flush` | `0x37 material_cache_flush` | `on` |
 | F114 | `hud_layout` | `0x37 hud_layout`; an element without a field of its own: `0x37 hud_viewsnap` | `shown layout=cm` |
-| F115 | `hud_timer` | `0x37 hud_timer`, `0x37 hud_attempt`, `0x37 hud_status`, `0x37 hud_fullgame` | `shown splits=5 … comparison=wr comparison_ticks=573 comparison_splits=3 partner_delta=off` |
-| F117 | `hud_inputs` | `0x37 hud_inputs` | `shown movement=on … hold_ms=100` |
+| F115 | `hud_timer` | `0x37 hud_timer`, `0x37 hud_attempt`, `0x37 hud_status`, `0x37 hud_fullgame` | `shown chamber=on pace=on … comparison=pb comparison_ticks=1371 comparison_splits=6 partner_delta=off` |
+| F117 | `hud_inputs` | `0x37 hud_inputs` | `shown movement=on …` |
 | F118 | `hud_speed` | `0x37 hud_speed` | `hidden` |
 | F120 | `hud_position` | `0x37 hud_position` | `shown x=on y=on z=on … decimals_shown=2` |
-| F121 | `hud_angles` | `0x37 hud_angles` | `hidden` |
-| F122 | `hud_velocity` | `0x37 hud_velocity` | `hidden` |
+| F121 | `hud_angles` | `0x37 hud_angles` | `hidden decimals_shown=0` |
+| F122 | `hud_velocity` | `0x37 hud_velocity` | `hidden decimals_shown=0` |
 | F123 | `hud_performance` | `0x37 hud_performance` | `shown fps=on …` |
 | F124 | `hud_jump_stats` | `0x37 hud_jump_stats` | `hidden` |
 | F125 | `hud_strafe_sync` | `0x37 hud_strafe_sync` | `hidden` |

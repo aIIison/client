@@ -46,7 +46,7 @@ function Test-Words([string]$state, [string]$expected) {
 }
 
 Test-Words 'frame_limiter' 'precise off precise'
-Test-Words 'crosshair_pixels' 'stock resized stock'
+Test-Words 'render_scale' 'full scaled full'
 Test-Words 'noclip' 'blocked on blocked'
 
 # the layout is another one in practice, and the HUD was off once.

@@ -123,16 +123,21 @@ namespace p2sr {
 		rearm( );
 	}
 
+	namespace {
+		// a view with nothing in it says nothing.
+		bool over_everything( scene_draw_t how ) noexcept {
+			return how != scene_draw_t::tested && how != scene_draw_t::empty;
+		}
+	}
+
 	const char* SceneDepth::state_word( bool split ) const noexcept {
 		const std::size_t  first_view  = split ? 1 : 0;
 		const std::size_t  second_view = split ? 2 : 0;
 		const scene_draw_t first       = m_views_drawn[ first_view ].load( std::memory_order_relaxed );
 		const scene_draw_t second      = m_views_drawn[ second_view ].load( std::memory_order_relaxed );
 
-		// a view with nothing in it says nothing.
-		const auto over_everything = []( scene_draw_t how ) { return how != scene_draw_t::tested && how != scene_draw_t::empty; };
-		const bool whole           = over_everything( first ) || over_everything( second );
-		const bool tested          = first == scene_draw_t::tested || second == scene_draw_t::tested;
+		const bool whole  = over_everything( first ) || over_everything( second );
+		const bool tested = first == scene_draw_t::tested || second == scene_draw_t::tested;
 
 		if( whole && tested )
 			return "mixed";

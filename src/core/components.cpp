@@ -3,6 +3,7 @@
 #include "bridge/engine_bridge.h"
 #include "client.h"
 #include "client/game_part.h"
+#include "report.h"
 
 #include <algorithm>
 #include <cstring>
@@ -15,6 +16,9 @@ namespace p2sr {
 		std::vector< component_entry_t* >& entries( ) {
 			static std::vector< component_entry_t* > all;
 			return all;
+		}
+
+		void ignore_state( void*, const char*, const char* ) {
 		}
 
 		// what the components say of themselves, the same in every client: asked once, of one of each.
@@ -306,8 +310,27 @@ namespace p2sr {
 		}
 	}
 
-	void Components::report( Report& report ) const {
-		for( const Component* const component : m_order )
+	void Components::report( Report& report ) {
+		if( m_reporters.empty( ) )
+			find_reporters( );
+
+		for( const Component* const component : m_reporters )
 			component->report( report );
+	}
+
+	// most have nothing to say and never will, and a pass that calls them all is mostly spent waiting for memory.
+	void Components::find_reporters( ) {
+		Report asked;
+		asked.start( &ignore_state, nullptr );
+
+		for( const Component* const component : m_order ) {
+			const std::size_t before = asked.states( );
+			component->report( asked );
+
+			if( asked.states( ) != before )
+				m_reporters.push_back( component );
+		}
+
+		asked.finish( );
 	}
 }
