@@ -510,6 +510,51 @@ namespace p2sr::tests {
 			return passed && holds_on_plate( );
 		}
 
+		// the partner lays a cube down at 90 that sends a laser to the catcher of the door at x 1000, open from 110, and
+		// takes it up again at takes. the runner passes the door around 125.
+		tie_run_t laser_run( const char* catcher, std::int32_t takes ) {
+			tie_run_t run;
+			run.runner( 0, { } );
+			run.runner( 250, { 2000.0f, 0.0f, 0.0f } );
+			run.partner( 300, { 0.0f, 600.0f, 0.0f } );
+
+			add_entity( run.m_io, catcher, "", { 500.0f, 600.0f, 0.0f }, { { "OnPowered", "door_a", "Open" } } );
+			add_entity( run.m_io, "prop_testchamber_door", "door_a", { 1000.0f, 0.0f, 0.0f } );
+			run.m_demo.m_gates.push_back( gate( "door_a", gate_kind_t::door, 110, 210, { 1000.0f, 0.0f, 0.0f } ) );
+
+			partner_held_t cube{ };
+			cube.m_entity = ball_entity;
+			cube.m_from   = 40;
+			cube.m_to     = 90;
+			run.m_demo.m_held.push_back( cube );
+			cube.m_from = takes;
+			cube.m_to   = 230;
+			run.m_demo.m_held.push_back( cube );
+			run.build( );
+
+			return run;
+		}
+
+		// it leaves the cube there until the runner is through. not one it took before the door opened, nor one that does
+		// nothing for it.
+		bool test_tie_laid_in_laser( ) {
+			const tie_run_t run   = laser_run( "prop_laser_catcher", 170 );
+			const tie_run_t early = laser_run( "prop_laser_catcher", 105 );
+			const tie_run_t other = laser_run( "logic_relay", 170 );
+			const tie_t*    keep  = run.tie( tie_kind_t::keep );
+
+			const bool stands = keep && keep->m_touch.m_kind == thing_kind_t::gate && keep->m_touch.m_made == 90 &&
+			                    keep->m_block >= 160 && keep->m_block < 170;
+
+			if( stands && early.m_demo.m_ties.empty( ) && other.m_demo.m_ties.empty( ) )
+				return true;
+
+			run.print( "a cube in the laser" );
+			early.print( "one taken before" );
+			other.print( "no laser" );
+			return false;
+		}
+
 		// the partner jumps at 80 and uses a button at 106 that has the door open from 110, for a second by its button;
 		// the demo has it closing at closes, -1 for not seen. the runner is there from 107 to 143.
 		tie_run_t timed_door_run( const char* reset_input, std::int32_t closes, bool closes_itself = true ) {
@@ -1239,6 +1284,7 @@ namespace p2sr::tests {
 		    { "partner relations touch funnel", test_touch_funnel },
 		    { "partner relations touch gate", test_touch_gate },
 		    { "partner relations tie timed gate", test_tie_timed_gate },
+		    { "partner relations tie laid in a laser", test_tie_laid_in_laser },
 		    { "partner relations tie map closes", test_tie_map_closes },
 		    { "partner relations touch body", test_touch_body },
 		    { "partner relations touch object", test_touch_object },

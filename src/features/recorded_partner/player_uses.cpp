@@ -209,8 +209,9 @@ namespace p2sr::recorded_partner {
 			const landing_uses_t shared = uses_of_landing( demo, use );
 			const bool           by_it  = next.m_touched || at.m_first > shared.m_last;
 
+			// with those the run had landed from on the way there (off a bridge through a pair).
 			if( by_it && landed( demo, use.m_landing, place ) )
-				done = std::max( done, shared.m_first );
+				done = std::max( done, done_by( demo, use.m_landing ) );
 		}
 
 		// but the run never came back here after those.

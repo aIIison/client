@@ -108,6 +108,23 @@ namespace p2sr::tests {
 			       expect_number( next.m_used_to, trip_tick, "somewhere else they are done with" );
 		}
 
+		// they came back through the pair on the bridge out of it: landed from the bridge they are done with that trip too.
+		bool test_done_on_the_way( ) {
+			touch_t bridge       = touch_of( thing_kind_t::bridge );
+			bridge.m_last        = lands_on - 1;
+			const touch_t trip   = touch_of( thing_kind_t::portals, second_up, trip_tick + 10 );
+			replay_demo_t demo   = returning_run( );
+			std::vector< bool > stands = stands_in_run( );
+			stands[ trip_tick + 12 ] = true;
+			find_uses( demo, { bridge, trip }, stands );
+
+			next_try_t next{ };
+			next.m_touched = true;
+			follow_uses( demo, standing( behind_it ), 800, next );
+
+			return expect_number( next.m_used_to, trip_tick + 10, "landed from the bridge they are done with" );
+		}
+
 		// one who fell back to where the run never came again isn't done with it, and that is a sign.
 		bool test_fell_back( ) {
 			const replay_demo_t demo = try_run( touch_of( thing_kind_t::portals ), false );
@@ -1170,6 +1187,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "partner player uses found", test_found },
 		    { "partner player uses used to", test_used_to },
+		    { "partner player uses done on the way", test_done_on_the_way },
 		    { "partner player uses fell back", test_fell_back },
 		    { "partner player uses landed", test_landed },
 		    { "partner player uses respawn", test_respawn },

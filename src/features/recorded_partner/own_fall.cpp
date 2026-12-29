@@ -415,10 +415,18 @@ namespace p2sr::recorded_partner {
 	}
 
 	namespace {
-		// something is under it there: in a portal the run stood on what is at the other end, which goes with the pair.
+		// something is under it there. in a portal's hole the run stood in the wall, which is closed again without the pair.
 		bool has_ground( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
-			return world.m_portal_near( world.m_context, place_at( demo, tick ), portal_zone ) ||
-			       floor_below( demo, tick, floor_over, true, world );
+			const vector_t place = place_at( demo, tick );
+			std::int32_t   met{ -1 };
+
+			if( world.m_portal_near( world.m_context, place, portal_zone ) )
+				return true;
+
+			// the world is entity 0.
+			const bool in_wall = !step_free( demo, tick, place, place, world, &met ) && met == 0;
+
+			return !in_wall && floor_below( demo, tick, floor_over, true, world );
 		}
 	}
 
