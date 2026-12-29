@@ -11,6 +11,9 @@ namespace p2sr::board_submit {
 	// for later, whatever a settings file says; only a scripted test with its fake board on this computer gets past it.
 	inline constexpr bool submitting_approved{ false };
 
+	// whether anything about a run may be sent to the board at this address: until then only to a test's fake one.
+	bool runs_may_go_to( const std::string& base ) noexcept;
+
 	// what the row in Settings says until then.
 	inline constexpr const char* approval_note{ "Waits for the boards' verifiers to approve the client" };
 
