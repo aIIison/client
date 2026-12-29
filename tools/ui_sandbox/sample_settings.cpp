@@ -243,8 +243,12 @@ namespace p2sr::sandbox {
 			    number( "leaderboard_demo_cache_mb", "Leaderboards", "Demo cache size (MB)",
 			            "For downloaded demos. The ones watched longest ago go first.", setting_type_t::integer, 1024.0,
 			            32.0, 65536.0 ),
+			    number( "workshop_maps_gb", "Workshop", "Downloaded workshop maps (GB)",
+			            "The ones not played for longest go first.", setting_type_t::integer, 5.0, 1.0, 100.0 ),
 
 			    // the menu.
+			    number( "startup_film_volume", "Menu", "Startup film volume",
+			            "How loud the film at the start is, on top of the master volume.", setting_type_t::integer, 35.0, 0.0, 100.0 ),
 			    toggle( "menu_cycle_pictures", "client", "Menu", "Moving background", "Behind the main menu.",
 			            true ),
 
