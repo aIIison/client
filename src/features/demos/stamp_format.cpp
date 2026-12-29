@@ -168,20 +168,17 @@ namespace p2sr::demos::stamp {
 			std::snprintf( out, size, "%04d-%02u-%02u %02u:%02u:%02u.%03u UTC", moment.m_year, moment.m_month,
 			               moment.m_day, hours, minutes, seconds, milliseconds );
 		}
+	}
 
-		// "<UTC>, tick <n> of <map>", or "<UTC>" before any map.
-		void put_moment( MessageWriter& message, const moment_t& moment ) noexcept {
-			char time[ 48 ]{ };
-			utc_text( time, sizeof( time ), moment.m_unix_milliseconds );
+	std::string moment_text( const moment_t& moment ) {
+		char text[ 48 ]{ };
+		utc_text( text, sizeof( text ), moment.m_unix_milliseconds );
 
-			char text[ 144 ]{ };
+		// before any map there is no tick either.
+		if( !moment.m_map[ 0 ] )
+			return text;
 
-			if( moment.m_map[ 0 ] )
-				std::snprintf( text, sizeof( text ), "%s, tick %d of %s", time, static_cast< int >( moment.m_tick ),
-				               moment.m_map );
-
-			message.text( moment.m_map[ 0 ] ? text : time );
-		}
+		return std::string{ text } + ", tick " + std::to_string( moment.m_tick ) + " of " + moment.m_map;
 	}
 
 	MessageWriter text_message( message_t type, const char* value ) noexcept {
@@ -286,7 +283,7 @@ namespace p2sr::demos::stamp {
 
 	MessageWriter held( const moment_t& moment, file_part_t part ) noexcept {
 		MessageWriter out = message( message_held );
-		put_moment( out, moment );
+		out.text( moment_text( moment ).c_str( ) );
 		out.byte( static_cast< std::uint8_t >( part ) );
 
 		return out;
@@ -300,8 +297,8 @@ namespace p2sr::demos::stamp {
 		out.text( last.m_map );
 		out.text( stream );
 		out.text( reason );
-		put_moment( out, first );
-		put_moment( out, last );
+		out.text( moment_text( first ).c_str( ) );
+		out.text( moment_text( last ).c_str( ) );
 
 		return out;
 	}

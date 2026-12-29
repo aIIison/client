@@ -11,13 +11,18 @@
 namespace p2sr::demos {
 	namespace {
 		// what a demo calls them: "3 timer messages".
-		constexpr const char* stream_names[]{ "library", "change", "run", "timer", "input", "game file", "mod",
+		constexpr const char* stream_names[]{ "library", "change", "run", "timer", "input", "action", "game file", "mod",
 		                                      "timing", "script", "entity input", "gameplay" };
 
 		static_assert( std::size( stream_names ) == stream_count );
 
 		bool put( StampSink& sink, const stamp::MessageWriter& message ) {
 			return sink.write( message.data( ), message.size( ) );
+		}
+
+		std::uint64_t next_order( ) noexcept {
+			static std::uint64_t order{ };
+			return order++;
 		}
 	}
 
@@ -31,7 +36,7 @@ namespace p2sr::demos {
 		}
 
 		++count;
-		m_held.push_back( { stream, moment, part, message } );
+		m_held.push_back( { next_order( ), stream, moment, part, message } );
 	}
 
 	void HeldStamps::lose( stream_t stream, const char* reason, std::uint32_t count, const stamp::moment_t& moment ) {
@@ -97,6 +102,32 @@ namespace p2sr::demos {
 			m_counts[ stream ] += earlier.m_counts[ stream ];
 
 		earlier = { };
+	}
+
+	void HeldStamps::merge( const HeldStamps& other ) {
+		const auto middle = static_cast< std::ptrdiff_t >( m_held.size( ) );
+		const auto sooner = []( const held_t& one, const held_t& later ) { return one.m_order < later.m_order; };
+
+		m_held.insert( m_held.end( ), other.m_held.begin( ), other.m_held.end( ) );
+		std::inplace_merge( m_held.begin( ), m_held.begin( ) + middle, m_held.end( ), sooner );
+
+		m_lost.insert( m_lost.end( ), other.m_lost.begin( ), other.m_lost.end( ) );
+
+		for( std::size_t stream = 0; stream < stream_count; ++stream )
+			m_counts[ stream ] += other.m_counts[ stream ];
+	}
+
+	std::string HeldStamps::take_lost( ) {
+		std::string text;
+
+		for( const lost_t& lost : std::exchange( m_lost, { } ) ) {
+			const char* const name = stream_names[ static_cast< std::size_t >( lost.m_stream ) ];
+
+			text += ( text.empty( ) ? "" : "; " ) + std::to_string( lost.m_count ) + " " + name + " messages (";
+			text += stamp::moment_text( lost.m_first ) + " to " + stamp::moment_text( lost.m_last ) + ")";
+		}
+
+		return text;
 	}
 
 	void HeldStamps::forget( stream_t stream ) {

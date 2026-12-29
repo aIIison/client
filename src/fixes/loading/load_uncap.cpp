@@ -118,7 +118,7 @@ namespace p2sr {
 		char command[ 64 ];
 
 		if( format_cvar_command( "fps_max", value, command, sizeof( command ) ) )
-			m_engine_client->ExecuteClientCmd( command );
+			CommandWatch::run_now( m_engine_client, command );
 	}
 
 }

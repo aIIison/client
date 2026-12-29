@@ -17,7 +17,8 @@ namespace p2sr::sdk {
 	// left out of the console's completion; the engine still runs it (docs/re/console.md).
 	inline constexpr int FCVAR_HIDDEN{ 1 << 4 };
 
-	inline constexpr int FCVAR_ARCHIVE{ 1 << 7 };  // the config has it
+	inline constexpr int FCVAR_PROTECTED{ 1 << 5 };  // a secret of the server's, such as sv_password
+	inline constexpr int FCVAR_ARCHIVE{ 1 << 7 };    // the config has it
 	inline constexpr int FCVAR_CHEAT{ 1 << 14 };
 
 	// a variable that demos leave out, and so does the record of them.
@@ -48,12 +49,17 @@ namespace p2sr::sdk {
 			return index >= 0 && index < m_nArgc && m_ppArgv[ index ] ? m_ppArgv[ index ] : "";
 		}
 
+		// all of it, its name and what follows.
+		const char* GetCommandString( ) const noexcept {
+			return m_nArgc > 0 ? m_pArgSBuffer : "";
+		}
+
 	private:
 		// the engine's layout. the fields only the engine reads are marked, because Clang warns about unused private
 		// ones.
 		int                   m_nArgc;
 		[[maybe_unused]] int  m_nArgv0Size;
-		[[maybe_unused]] char m_pArgSBuffer[ COMMAND_MAX_LENGTH ];
+		char                  m_pArgSBuffer[ COMMAND_MAX_LENGTH ];
 		[[maybe_unused]] char m_pArgvBuffer[ COMMAND_MAX_LENGTH ];
 		const char*           m_ppArgv[ COMMAND_MAX_ARGC ];
 	};

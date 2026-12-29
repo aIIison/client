@@ -219,6 +219,10 @@ fullscreen game ends the compositing (KWin on X11), the film is over right befor
    `UiBackend::frame( )` (`src/ui/ui_backend.cpp`), then lets the game's `Present` run. This can be
    another thread, so features never touch RmlUi directly, only `Ui`.
 
+The console runs the commands that wait between two frames. `CommandWatch` (`src/engine/bridge/command_watch.h`) hears of
+each one, finds out who asked for it and tells the demos (`src/features/demos/demo_stamps_input.cpp`). Code that runs a
+command for a key, a custom action or a place says so first, with a `CommandWatch::SourceScope`.
+
 Server ticks are separate: a frame can have none or several. After each one
 `EngineBridge::on_game_frame( )` reads the players and the game's challenge mode timer, and sends the
 events that belong to an exact tick.

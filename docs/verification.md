@@ -382,7 +382,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
 | `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | required in the first demo of a fullgame run started from a save, optional in later demos of that run (#1344, #1972) |
-| `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `game file`, `mod`, `timing`, `script`, `entity input` or `gameplay`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
+| `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `action`, `game file`, `mod`, `timing`, `script`, `entity input` or `gameplay`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
 | `0x2E` content mods | u8 count (0: none), then each loaded content mod: its id, u8 approved, the 32-byte BLAKE3 hash of its files (zeros: unreadable) | at the start; they load only with the game (#1758) |
 | `0x2F` content mods, continued | u8 count, then content mods: more of the list just before | when the list needs more than one message |
 | `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
@@ -416,6 +416,11 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x71` run visits | the run's ID, u32 the start's ticks, u32 the visits so far, u32 the number of the first one here (from 1), u8 count, then visits: map, u8 end (0 level over, 1 coop transition, 2 challenge mode came on, 3 the run ended), u32 which visit to this map, u32 split (from 0), u32 own ticks, u32 paused, i32 adjusted, u32 total | each visit in the demo it ended in; all of them again in each further demo of the run, in as many messages as they need (#2202) |
 | `0x72` run state | the run's ID, u8 state (0 goes on, 1 waits, 2 finished, 3 reset), u32 visits so far, u32 the run's ticks, map, what ended it | as a further demo's level starts, at a demo's end and at the run's (#2202) |
 | `0x73` run pairing | the run's ID (zeros: none came), u8 side (0 no coop, 1 host, 2 guest), u8 pairing (0 no partner; the host's: 1 it sent the run and this ID, 2 no partner's client was sent the run; the guest's: 3 this ID came from the host, 4 no ID came, 5 no run came), the ID it had before the host's came (16 bytes, zeros: none) | in every demo of a fullgame run, and on a change; in a coop guest's demo of a level no run came for (#2202) |
+| `0x80` history | what it begins with (`the level before it ended`, `the game left the menu`, `the client came in`), the buttons held then as in `0x84`, what there was no room for (empty: nothing) | in a recording's first file, before all that is of before the recording, after a `0x34` with the moment it begins (#2203, as all below) |
+| `0x81` command | the command, where it came from, its result | each command the game's console ran or refused; one of before the recording after a `0x34` with its moment |
+| `0x82` commands | `seen, with the refused ones`, `seen, the refused ones not (<why>)` or `not seen (<why>)` | at the start |
+| `0x83` custom action | its number, then `<result>, <what made it run>; <mode>, <place>: <each step and what became of it>` | each time a custom action runs, ends or isn't at its place |
+| `0x84` buttons held | the `+` commands that no `-` has ended, `; ` between them, or `none` | at the start and at the end |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
@@ -449,8 +454,8 @@ the format: it is for the verifier to weigh, and never fails a demo.
   one longer than a message can be (`too long`).
 - *Order in a file.* The loaded-plugin record comes first, then what waited from before the file,
   then what is so as the file starts. So the last line about a setting is what it is. Before the
-  first file only a run's ID, its save and its timer's entries wait: everything else is in what that
-  file starts with.
+  first file a run's ID, its save, its timer's entries and what the player and the client did wait
+  (*Commands and input*, below): everything else is in what that file starts with.
 - *Between two frames.* The mode and the feature rows are written as the client applies them;
   variables, settings, modpacks, the content mods' elements and keys as they change. So one that is
   back before the next frame is there both times. The badge, and that a challenge mode run allows the
@@ -690,6 +695,47 @@ in coop the host), the one in slot 1, or no player.
   EHM changes isn't one, and a request that waits or was called off has no message.
 - *A guest* doesn't see the server: its demo says `not seen` for the first three, and still has the finish. The
   host's demo has it all. No `0x60` at all means an older client: `gameplay: not recorded`.
+
+*Commands and input* (#2203). What the player and the client did, from before the recording on: the
+console's commands, the custom actions, the values by place, and each change of the mode and the rows.
+
+- *Where it begins.* A level's history begins as the level before it ends, or with the last frame in the menu, so
+  it has the whole load, the sign-on and all that was done in the level before the recording. `0x80` says which, when, and which
+  buttons were down. What was done before that is of another level and isn't in the demo. A recording
+  that starts later in the same level gets the same history again, up to its own start. The first 256 `input` and the
+  first 256 `action` messages of a level are kept, and `0x80` has the number and the time of the rest. A recording's further files have
+  no `0x80`: what came between two of them waits as everything else does.
+- *Order.* What is of before the file has a `0x34` with its moment, prints as `held, <moment>` and stands before what
+  the file starts with. So a value that was changed for the setup and put back is there as two commands, and
+  the file's own variables say what it was in the end.
+- *A command's source* is what the client knows of who asked: `key <key>` (the key went down or up in this
+  frame and its bind runs this command, straight or by an alias), `the client`, `the client's console`, `custom action <n>`,
+  `the client's release for key <key>` (the game lets go of a bind's first button only), `a value by place`, or
+  `the game's console, a script or the game`, which look the same to the client. An alias isn't listed, the
+  commands it runs are.
+- *A command's result:* `asked`: it ran, and the client doesn't know what it did. `applied, now <value>`: the variable has
+  the value it was given. `asked, and is <value>`: it has another one. `blocked (<why>)`: the game refused it.
+  `unknown (sent to the host)`: a coop guest's, which the host's game decides.
+- *How much of a command.* What follows the name is there for gameplay commands only: cheats, the
+  run rules' settings, the Action commands, the options the client itself changes, saves, loads, maps, restarts, portals and coop
+  (`demos/recorded_commands.cpp` has the list). Any other has `[the rest left out]`, and so has one whose
+  rest looks like a path, an address or another command, and a `script` command, which is free text. More than 160 bytes are cut (`[cut here]`). Never there, not even by name: chat, `connect`,
+  passwords, `rcon` and the like, what the game itself keeps out of demos (`FCVAR_DONTRECORD`, `FCVAR_PROTECTED`),
+  and a line whose first word is no command.
+- *A custom action* (`0x83`) comes with its steps as they were when it ran, so a later edit doesn't matter. `asked for` is
+  what the client sent, `refused` a row that didn't take it, `now` a client row's value after it. An option of the game's is
+  a command, and the `0x81` after it says what became of it. The action's name is the player's own and isn't there.
+- *Buttons.* A press or release is the command `+attack <key code>` or `-attack <key code>`; of a bind with several, only the
+  last one has the code. As a key with several goes up, the game lets go of the first and presses the others once more, and
+  the client's releases follow. A bind that changes while its key is
+  down leaves the first button held, as in the game. `0x84` at a file's end shows that. When a recording stops
+  before its next file, a release in between is in no demo: the last file's `0x84` has the button.
+  Keys that a menu, the console or a chat box takes run nothing and aren't written. More than 32 key events between two frames
+  are counted as `input` messages lost (`too many keys at once`).
+- *During a load* the console runs nothing until its turn comes, so a key pressed then has the moment its command ran.
+- *Next to the demo's own console commands:* the game writes each command that ran while it records as a frame of its own
+  (`dem_consolecmd`), without a source or a result. The same commands are there as `0x81`, less the private ones.
+- No `0x82` at all means an older client: `commands: not recorded`.
 
 *Next to SourceAutoRecord*, which writes a CRC-32 of the same files: a demo also names what it couldn't
 read, what is mounted and in which order, the entries of a VPK that isn't the game's, and the scripts'

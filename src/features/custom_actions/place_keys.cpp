@@ -138,7 +138,7 @@ namespace p2sr::custom_actions {
 		m_held_keys.erase( found );
 
 		for( const std::uint32_t id : held.m_actions )
-			press( id, false );
+			press( id, false, code );
 
 		ran = held.m_actions;
 

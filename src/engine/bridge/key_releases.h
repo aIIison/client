@@ -4,9 +4,11 @@
 #include "portal2_context.h"
 #include "typed_hook.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace p2sr {
 
@@ -42,35 +44,52 @@ namespace p2sr {
 			m_metrics = metrics;
 		}
 
-		// calls key( code, pressed ) for every key that went down or up since
-		// the last call, in order, by its engine code; the game has run its
-		// binds by then. A taken key (the filter's) comes as code 0.
+		// calls key( code, pressed ) for every key that went down or up since the last call, in order, by its engine
+		// code; the game has given the console its binds by then. a taken key (the filter's) comes as code 0.
 		template < typename function_t >
 		void take( const function_t& key ) {
-			for( std::size_t index = 0; index < m_count; ++index )
-				key( m_keys[ index ].m_code, m_keys[ index ].m_pressed );
+			std::copy_n( m_keys.begin( ), m_count, m_given.begin( ) );
+			m_given_count = std::exchange( m_count, 0 );
 
-			m_count = 0;
+			for( const key_t& given : *this )
+				key( given.m_code, given.m_pressed );
 		}
-
-	private:
-		// IInputSystem::PollInputState: lets the game read, then goes through what that brought.
-		static void PollInputState( sdk::IInputSystem* input );
-
-		// takes the filter's keys out of the read and keeps the rest.
-		void read_keys( sdk::IInputSystem* input );
-
-		static KeyReleases* m_instance;
-
-		static inline Hook< void( sdk::IInputSystem* input ) > m_PollInputState;
 
 		struct key_t {
 			std::int32_t m_code;
 			bool         m_pressed;
 		};
 
-		std::array< key_t, 32 > m_keys{ };  // more than that between two frames are dropped
+		// the keys that the last take( ) gave: the console runs their binds after it, in the same frame.
+		const key_t* begin( ) const noexcept {
+			return m_given.data( );
+		}
+
+		const key_t* end( ) const noexcept {
+			return m_given.data( ) + m_given_count;
+		}
+
+		// how many there was no room for since the last call.
+		std::uint32_t take_lost( ) noexcept {
+			return std::exchange( m_lost, 0 );
+		}
+
+		// after a read of the game's: takes the filter's keys out of it and keeps the rest.
+		void read_keys( sdk::IInputSystem* input );
+
+	private:
+		// IInputSystem::PollInputState: lets the game read, then goes through what that brought.
+		static void PollInputState( sdk::IInputSystem* input );
+
+		static KeyReleases* m_instance;
+
+		static inline Hook< void( sdk::IInputSystem* input ) > m_PollInputState;
+
+		std::array< key_t, 32 > m_keys{ };
 		std::size_t             m_count{ };
+		std::array< key_t, 32 > m_given{ };
+		std::size_t             m_given_count{ };
+		std::uint32_t           m_lost{ };  // more than that between two frames
 		filter_fn_t             m_filter{ };
 		void*                   m_filter_context{ };
 		FrameMetrics*           m_metrics{ };

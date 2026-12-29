@@ -360,13 +360,14 @@ namespace p2sr::tests {
 			run.set_ghost( true );
 			run.m_sink.m_files.m_undone( run.m_sink.m_files.m_context );
 
-			// the next recording starts afresh.
+			// the next recording has the change of this level as one from before it.
 			run.open( );
 			const stamp::report_t next = run.close( false );
 
 			return run.valid( ) && stamp::find( last, stamp::message_end )->m_value == "level over" &&
 			       demos::history_text( next ) == std::string{ "complete until the recording stopped" } &&
-			       same( "the next", entries_of( next, stamp::message_feature, "pb_ghost" ), { "2: 1 active allowed" } );
+			       same( "the next", entries_of( next, stamp::message_feature, "pb_ghost" ),
+			             { "2023-11-14 22:13:20.010 UTC, tick 3 of sp_a1_intro1: 1 active allowed", "2: 1 active allowed" } );
 		}
 
 		// the game's files that weren't read before the demo closed are unknown, not none.

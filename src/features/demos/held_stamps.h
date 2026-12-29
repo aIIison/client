@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // the client's messages a demo didn't take: they wait in the order they came, each with the moment it is of, and go in
@@ -18,8 +19,9 @@ namespace p2sr::demos {
 		changes,    // the client's state, its settings and the console's variables
 		run,        // which run a demo is of, and its save
 		timer,
-		input,
-		files,  // the game files' checksums
+		input,    // the keys, and the buttons' commands
+		actions,  // the other commands, the custom actions and the client's own changes
+		files,    // the game files' checksums
 		mods,
 		timing,  // the game's speed, its frames and its pauses
 		scripts,
@@ -47,6 +49,12 @@ namespace p2sr::demos {
 		// what waited from before the file goes after this.
 		void append( HeldStamps&& earlier );
 
+		// other's go in between, each where it belongs by when it was held.
+		void merge( const HeldStamps& other );
+
+		// what was lost, in words, and forgets it: "12 input messages (<moment> to <moment>)". empty for nothing.
+		std::string take_lost( );
+
 		// the stream's messages are stale: the demo says anew what they were about.
 		void forget( stream_t stream );
 
@@ -62,6 +70,7 @@ namespace p2sr::demos {
 
 	private:
 		struct held_t {
+			std::uint64_t        m_order;  // counts every message that is held, of all of them
 			stream_t             m_stream;
 			stamp::moment_t      m_moment;
 			stamp::file_part_t   m_part;

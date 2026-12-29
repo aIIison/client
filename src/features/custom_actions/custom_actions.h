@@ -82,6 +82,39 @@ namespace p2sr::custom_actions {
 	// whether an action sets this row, or remaps this key, already.
 	bool contains_step( const action_t& action, step_kind_t kind, const std::string& row ) noexcept;
 
+	// what a key press did, for the console's line.
+	enum class pressed_t : std::uint8_t {
+		applied,    // the steps were set
+		restored,   // the values from before are back
+		released,   // a press's game action let go
+		nothing,    // a release a press or toggle doesn't use
+		elsewhere,  // the action's condition doesn't hold here
+		unknown,    // no such action
+	};
+
+	// what makes an action run or end: the player, with a key or by a command without one, or the client by itself (an
+	// edit, or its place is over).
+	struct trigger_t {
+		bool         m_player{ };
+		std::int32_t m_key{ sdk::KEY_NONE };
+	};
+
+	// a run of an action, or its end, with the action as it is then. borrowed for the call.
+	struct run_t {
+		struct step_result_t {
+			bool        m_refused{ };
+			std::string m_now;  // a Settings row's value after it; the game answers an option's command later
+		};
+
+		const action_t*              m_action{ };
+		pressed_t                    m_result{ };
+		trigger_t                    m_trigger;
+		std::vector< step_result_t > m_steps;  // one for each of the action's; empty when it isn't its place
+	};
+
+	// a run in words, for a demo: what the action is, without its name, and what became of each step (action_runs.cpp).
+	std::string run_text( const run_t& run );
+
 	// where a step's row goes: the same calls its own controls make.
 	struct targets_t {
 		void* m_context;
@@ -113,16 +146,9 @@ namespace p2sr::custom_actions {
 
 		// whether the game takes keys now, not a menu or a demo. null: it does.
 		bool ( *m_playing )( void* context );
-	};
 
-	// what a key press did, for the console's line.
-	enum class pressed_t : std::uint8_t {
-		applied,    // the steps were set
-		restored,   // the values from before are back
-		released,   // a press's game action let go
-		nothing,    // a release a press or toggle doesn't use
-		elsewhere,  // the action's condition doesn't hold here
-		unknown,    // no such action
+		// told of each run and each end. null: nobody listens.
+		void ( *m_ran )( void* context, const run_t& run );
 	};
 
 	class CustomActions {
@@ -212,6 +238,11 @@ namespace p2sr::custom_actions {
 		// game needs it to see a press and release within one frame, as the wheel's are.
 		pressed_t press( std::uint32_t id, bool pressed, std::int32_t key = sdk::KEY_NONE );
 
+		// the action whose steps, or their way back, go to the targets right now; 0 for none.
+		std::uint32_t running( ) const noexcept {
+			return m_running;
+		}
+
 		// whether an action's toggle or hold is on, or a press's game action held.
 		bool active( std::uint32_t id ) const noexcept;
 
@@ -222,10 +253,11 @@ namespace p2sr::custom_actions {
 			std::string   m_game_action;  // "+duck 17" while it is held; empty for none
 			bool          m_remapped{ };  // its key remaps are on
 			bool          m_own_key{ };   // turned on by a key of its own
+			std::uint32_t m_refused{ };   // a bit for each step that its row or the game refused
 		};
 
-		// a remap's command, and whether key_event wants the keys now.
-		void run_command( const char* command ) const;
+		// an action's command, and whether key_event wants the keys now.
+		void run_command( std::uint32_t id, const char* command );
 		void follow_filter( bool remapping );
 		void set_filter( bool active );
 
@@ -239,10 +271,14 @@ namespace p2sr::custom_actions {
 		active_t* find_active( std::uint32_t id ) noexcept;
 		bool      holds( const action_t& action ) const;
 		active_t  apply( const action_t& action, bool keep, std::int32_t key );
-		void      set_value( const step_t& step, std::uint32_t id, bool keep );
-		void      restore( std::uint32_t id );  // and forgets it
-		bool      changed( );                   // after every change: writes the file; always true
-		void      write( );
+		bool      set_value( const step_t& step, std::uint32_t id, bool keep );
+		void      restore( std::uint32_t id, const trigger_t& trigger = { } );  // and forgets it
+
+		// tells the listener. refused has the refused steps' bits.
+		void tell( const action_t& action, pressed_t result, const trigger_t& trigger, std::uint32_t refused );
+
+		bool changed( );  // after every change: writes the file; always true
+		void write( );
 
 		std::string             m_path;  // the file; empty: in memory only
 		targets_t               m_targets{ };
@@ -253,6 +289,8 @@ namespace p2sr::custom_actions {
 		// the actions' own keys that are down, and whether key_event gets the keys.
 		std::vector< held_key_t > m_held_keys;
 		bool                      m_filtering{ };
+
+		std::uint32_t m_running{ };
 
 		std::uint32_t m_serial{ };
 		bool          m_read_only{ };  // the file is from a newer client or couldn't be read: never written

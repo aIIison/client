@@ -580,6 +580,7 @@ namespace p2sr {
 		m_StartRecording.remove( );
 		m_demo_player.remove( );
 		m_key_releases.remove( );
+		m_command_watch.remove( );
 		m_player_model.remove( );
 		m_player_fade.remove( );
 		m_save_redirect.remove( );

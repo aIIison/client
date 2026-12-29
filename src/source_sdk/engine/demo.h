@@ -24,12 +24,15 @@ namespace p2sr::sdk {
 	class CDemoRecorder final : public Interface {
 	public:
 		union {
-			Virtual< CDemoFile*( ), 0 >                                               GetDemoFile;
-			Virtual< int( ), 1 >                                                      GetRecordingTick;
-			Virtual< int( const char* name, bool continuously ), 2 >                  StartRecording;
-			Virtual< void( int state ), 3 >                                           SetSignonState;
-			Virtual< bool( ), 4 >                                                     IsRecording;
-			Virtual< void( ), 7 >                                                     StopRecording;
+			Virtual< CDemoFile*( ), 0 >                              GetDemoFile;
+			Virtual< int( ), 1 >                                     GetRecordingTick;
+			Virtual< int( const char* name, bool continuously ), 2 > StartRecording;
+			Virtual< void( int state ), 3 >                          SetSignonState;
+			Virtual< bool( ), 4 >                                    IsRecording;
+			Virtual< void( ), 7 >                                    StopRecording;
+
+			// the console calls it for each command that ran, also while nothing records; not for FCVAR_DONTRECORD.
+			Virtual< void( const char* command ), 8 >                                 RecordCommand;
 			Virtual< void( int callback, const void* data, unsigned long size ), 14 > RecordCustomData;
 		};
 	};

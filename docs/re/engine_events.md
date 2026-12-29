@@ -168,7 +168,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   `8B 0D` (`mov ecx, [imm32]`), and 13 is the recorder pointer's address, where it ends. The code after
   it, `8B 01 8B 50 1C FF D2`, calls slot 7 (`0x1c / 4`).
 - **Recorder slots:** 0 `GetDemoFile`, 1 `GetRecordingTick`, 2 `StartRecording`, 4 `IsRecording`,
-  7 `StopRecording`. The order follows the public SDK `IDemoRecorder`. 7 is confirmed by the call
+  7 `StopRecording`, 8 `RecordCommand` ([its caller](console.md#running-a-command-2203)). The order follows the public SDK `IDemoRecorder`. 7 is confirmed by the call
   above, 0 by its code
   ([below](#a-demo-file-that-cant-be-opened-cdemofileisopen-and-recorder-slot-0-1903)).
 - **Signature (Linux):** see [Linux](#linux) (#61).

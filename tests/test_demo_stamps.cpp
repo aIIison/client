@@ -145,13 +145,13 @@ namespace p2sr::tests {
 			events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 100 } );
 			const bool waited = sink.m_writes == 0;
 
-			// the file opens: the record, the timer entry that waited and its moment, the snapshot (time, client, mode,
-			// status, badge, features, test mode, variables, modpacks, content mods and their HUD elements: none),
+			// the file opens: the record, the start of the level's history and its moment, the timer entry that waited and its
+			// moment, the snapshot (time, client, mode, status, badge, features, test mode, variables, modpacks, content mods and their HUD elements: none),
 			// four about the game's files and scripts, which nobody tells of here, and the mod's start.
 			sink.m_tick = 2;
 			sink.open( );
 			const bool snapshot = stamps.stamping( ) && stamps.recording( ) && sink.m_listener &&
-			                      sink.m_writes == 1 + 2 + 1 + 1 + 3 + feature_count( ) + 1 + 2 + 1 + 2 + 4 + 1;
+			                      sink.m_writes == 1 + 2 + 2 + 1 + 1 + 3 + feature_count( ) + 1 + 2 + 1 + 2 + 4 + 1;
 
 			// a frame that changes nothing writes nothing. the first one says how frames are counted.
 			sink.m_tick = 3;
@@ -1024,7 +1024,7 @@ namespace p2sr::tests {
 			const bool installed = stamps.install( sources );
 
 			// one change before the recording, one during it.
-			stamps.place_changed( { "fps_max", "300", "cm", "map x loaded" } );  // not recording: nothing
+			stamps.place_changed( { "fps_max", "300", "cm", "map x loaded" } );
 			sink.m_tick = 2;
 			sink.open( );
 			sink.m_tick = 40;
@@ -1035,7 +1035,7 @@ namespace p2sr::tests {
 			stamps.flush_hashes( );
 			stamps.remove( );
 
-			// the start's value and the change read back.
+			// the one from before, the start's value and the change read back.
 			stamp::report_t                      report;
 			const bool                           read = stamp::read_file( path, report ) && stamp::valid( report );
 			std::vector< const stamp::entry_t* > places;
@@ -1045,11 +1045,12 @@ namespace p2sr::tests {
 					places.push_back( &entry );
 			}
 
-			const bool recorded = read && places.size( ) == 2 && !places[ 0 ]->m_change &&
-			                      places[ 0 ]->m_name == "feature_pb_ghost" &&
-			                      places[ 0 ]->m_value == "1 (coop holds; holding at the start)" &&
-			                      places[ 1 ]->m_tick == 40 && places[ 1 ]->m_change &&
-			                      places[ 1 ]->m_value == "500 (own value; level ended)";
+			const bool recorded = read && places.size( ) == 3 && places[ 0 ]->m_before &&
+			                      places[ 0 ]->m_value == "300 (cm holds; map x loaded)" && !places[ 1 ]->m_change &&
+			                      places[ 1 ]->m_name == "feature_pb_ghost" &&
+			                      places[ 1 ]->m_value == "1 (coop holds; holding at the start)" &&
+			                      places[ 2 ]->m_tick == 40 && places[ 2 ]->m_change &&
+			                      places[ 2 ]->m_value == "500 (own value; level ended)";
 
 			// and the report prints a line for each.
 			std::string printed;

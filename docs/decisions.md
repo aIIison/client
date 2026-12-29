@@ -39,6 +39,14 @@ and a class that owns something is in PascalCase everywhere.
 `X.signature( ).mark( n )`. `com_ptr` is `ComPtr`, and four more classes got such names. docs/style.md, "The game's
 functions in one place", has the list.
 
+### 2026-12-29 · maintainer · What a demo has of the player's commands
+**Decision:** a demo writes a console command's arguments only when the command matters for gameplay, and any other by its name
+alone. Chat, sign-ins, passwords and what the game itself keeps out of demos are never written, and no raw typed text is.
+What was done before a recording belongs to its level: it begins as that level begins to load, has a limit, and is dropped
+with the next one. A result says no more than the client saw: asked, applied, blocked or unknown.
+**Means:** issue 2203. The list is in `src/features/demos/recorded_commands.cpp`, and `docs/verification.md`, *Commands and
+input*, says how to read it.
+
 ### 2026-12-29 · betsruner · Measure Linux performance on the Radeon
 **Decision:** finish the real-GPU checks in [#2170](https://github.com/aIIison/client/issues/2170)
 and submit the measurements for review.

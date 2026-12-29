@@ -59,7 +59,9 @@ namespace p2sr::tests {
 			settings::HeldValues           m_held;
 			CustomActions                  m_actions;
 			fake_game_t                    m_game;
-			std::string                    m_commands;  // the game actions sent, ';' after each
+			std::string                    m_commands;    // the game actions sent, ';' after each
+			std::uint32_t                  m_running{ };  // the action the last one was sent for
+			std::vector< std::string >     m_runs;        // each run and end, in words
 
 			int                   m_remap_changes{ };  // how often the key hook was told a remap came on or went off
 			bool                  m_remapping{ };
@@ -110,8 +112,15 @@ namespace p2sr::tests {
 
 			// game actions sent are recorded.
 			static bool record_command( void* context, const char* command ) {
-				static_cast< bench_t* >( context )->m_commands += std::string{ command } + ";";
+				auto& self = *static_cast< bench_t* >( context );
+				self.m_commands += std::string{ command } + ";";
+				self.m_running = self.m_actions.running( );
+
 				return true;
+			}
+
+			static void record_run( void* context, const custom_actions::run_t& run ) {
+				static_cast< bench_t* >( context )->m_runs.push_back( custom_actions::run_text( run ) );
 			}
 
 			static const settings::here_t& here_now( void* context ) {
@@ -179,6 +188,7 @@ namespace p2sr::tests {
 				targets.m_command = &record_command;
 				targets.m_filter  = &count_remapping;
 				targets.m_here    = &here_now;
+				targets.m_ran     = &record_run;
 				m_actions.set_targets( targets );
 
 				return m_held.install( m_config, { this, &read_held, &send_held } ) &&
@@ -960,7 +970,74 @@ namespace p2sr::tests {
 			return ticked == "Coop;";
 		}
 
+		// whether exactly these runs were told; forgets them.
+		bool told( bench_t& bench, const std::vector< std::string >& expected ) {
+			const std::vector< std::string > runs = std::exchange( bench.m_runs, { } );
+
+			if( runs == expected )
+				return true;
+
+			for( const std::string& run : runs )
+				std::printf( "  %s\n", run.c_str( ) );
+
+			return false;
+		}
+
+		// a demo gets each run with the action as it is then: by its number without a key, with a key, by the client
+		// itself, away from its place, and with a step that its row refuses. never its name.
+		bool test_runs_in_words( ) {
+			const auto bench = make_bench( );
+			if( !bench )
+				return false;
+
+			auto&    list = bench->m_actions;
+			checks_t expect;
+
+			// a toggle, on without a key and off with one.
+			const std::uint32_t id = list.add( "PLACEHOLDER" );
+			expect( list.set_mode( id, mode_t::toggle ) );
+			expect( list.add_step( id, { step_kind_t::option, "cl_fov", "60" } ) );
+			expect( list.add_step( id, { step_kind_t::setting, "test_size", "7" } ) );
+			expect( list.add_step( id, { step_kind_t::setting, "feature_funnel_into_portals", "0" } ) );
+			expect( list.add_step( id, { step_kind_t::game_action, "+duck", "" } ) );
+			expect( list.press( id, true ) == pressed_t::applied );
+			expect( bench->m_running == id );
+			expect( list.running( ) == 0 );
+			expect( told( *bench, { "ran, by a command without a key; toggle, anywhere: cl_fov 60 asked for; "
+			                        "test_size 7 asked for, now 7; feature_funnel_into_portals 0 refused, now 1; "
+			                        "+duck asked for" } ) );
+
+			expect( list.press( id, true, settings::key_named( "f" ) ) == pressed_t::restored );
+			expect( told( *bench, { "ended and put the values back, by key f; toggle, anywhere: cl_fov put back; "
+			                        "test_size put back, now 5; -duck asked for" } ) );
+
+			// an edit ends it, and the next run has the edited steps.
+			expect( list.press( id, true ) == pressed_t::applied );
+			bench->m_runs.clear( );
+			expect( list.remove_step( id, 2 ) && list.remove_step( id, 0 ) );
+			expect( bench->m_runs.size( ) == 1 && bench->m_runs[ 0 ].find( "by the client itself" ) != std::string::npos );
+			bench->m_runs.clear( );
+
+			// a remap that isn't at its place, then is.
+			const std::uint32_t remap = list.add( "Remap" );
+			expect( list.add_step( remap, { step_kind_t::key_remap, "MWHEELUP", "+jump" } ) );
+			expect( list.set_condition( remap, settings::only_in::coop ) );
+			expect( list.press( remap, true ) == pressed_t::elsewhere );
+			bench->m_possible = settings::only_in::coop;
+			expect( list.press( remap, true ) == pressed_t::applied );
+			expect( key( *bench, sdk::MOUSE_WHEEL_UP, true ) );
+			expect( bench->m_running == remap );
+			expect( list.press( remap, false ) == pressed_t::released );
+			expect( told( *bench, { "didn't run: this isn't its place, by a command without a key; press, only in coop",
+			                        "ran, by a command without a key; press, only in coop: key MWHEELUP does +jump",
+			                        "ended, by a command without a key; press, only in coop: key MWHEELUP does its own "
+			                        "again" } ) );
+
+			return expect.m_passed;
+		}
+
 		constexpr test_t tests[]{
+		    { "custom actions runs in words", &test_runs_in_words },
 		    { "custom actions bind command", &test_bind_command },
 		    { "custom actions storage", &test_storage },
 		    { "custom actions held file", &test_held_file },

@@ -10,8 +10,8 @@
 namespace p2sr::custom_actions {
 	class KeyRemaps {
 	public:
-		// sends a command to the game: "+jump 112".
-		using run_fn_t = void ( * )( void* context, const char* command );
+		// sends an owner's command to the game: "+jump 112".
+		using run_fn_t = void ( * )( void* context, std::uint32_t owner, const char* command );
 
 		// called when the first remap comes on and the last one goes off.
 		using active_fn_t = void ( * )( void* context, bool active );

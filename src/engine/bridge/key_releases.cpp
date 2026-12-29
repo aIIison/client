@@ -24,8 +24,10 @@ namespace p2sr {
 		if( m_instance || !input_system )
 			return false;
 
-		m_count    = 0;
-		m_instance = this;
+		m_count       = 0;
+		m_given_count = 0;
+		m_lost        = 0;
+		m_instance    = this;
 
 		if( m_PollInputState.install< &PollInputState >( &input_system->PollInputState, modules.m_input_system ) )
 			return true;
@@ -35,8 +37,9 @@ namespace p2sr {
 	}
 
 	void KeyReleases::remove( ) {
-		m_filter = nullptr;
-		m_count  = 0;
+		m_filter      = nullptr;
+		m_count       = 0;
+		m_given_count = 0;
 
 		if( m_instance != this )
 			return;
@@ -73,6 +76,8 @@ namespace p2sr {
 
 			if( m_count < m_keys.size( ) )
 				m_keys[ m_count++ ] = { event.m_nData, pressed };
+			else
+				++m_lost;
 		}
 	}
 

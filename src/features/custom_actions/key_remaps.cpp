@@ -11,7 +11,7 @@ namespace p2sr::custom_actions {
 		// "+jump" and "-jump", then the key's code, as the engine sends a bind's.
 		const std::string command = ( pressed ? "+" : "-" ) + remap.m_action.substr( 1 ) + " " +
 		                            std::to_string( remap.m_code );
-		m_sources.m_run( m_sources.m_context, command.c_str( ) );
+		m_sources.m_run( m_sources.m_context, remap.m_owner, command.c_str( ) );
 	}
 
 	void KeyRemaps::add( std::uint32_t owner, std::int32_t code, const std::string& action ) {

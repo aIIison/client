@@ -1,5 +1,6 @@
 #include "splitscreen_fullscreen.h"
 
+#include "bridge/command_watch.h"
 #include "client/split_screen.h"
 #include "console.h"
 #include "engine/engine_client.h"
@@ -104,7 +105,7 @@ namespace p2sr {
 		// the player's ss_pipsplit comes back now.
 		const std::int32_t value = pipsplit_step( false, 0, m_hold );
 		if( value >= 0 )
-			m_engine_client->ExecuteClientCmd( ( "ss_pipsplit " + std::to_string( value ) ).c_str( ) );
+			CommandWatch::run_now( m_engine_client, ( "ss_pipsplit " + std::to_string( value ) ).c_str( ) );
 
 		m_ComputeSplitscreenRendererViewports.remove( );
 		m_rects           = nullptr;
@@ -149,7 +150,7 @@ namespace p2sr {
 
 	void SplitscreenFullscreen::set_enabled( bool ) {
 		if( m_engine_client )
-			m_engine_client->ExecuteClientCmd( relayout_command );
+			CommandWatch::run_now( m_engine_client, relayout_command );
 	}
 
 	void SplitscreenFullscreen::on_frame( const frame_event_t& ) {
@@ -168,13 +169,13 @@ namespace p2sr {
 		char command[ 128 ]{ };
 		std::snprintf( command, sizeof( command ), "ss_pipsplit %d; %s", static_cast< int >( value ),
 		               m_local_split ? relayout_command : "" );
-		m_engine_client->ExecuteClientCmd( command );
+		CommandWatch::run_now( m_engine_client, command );
 		console_detail( "[p2sr] ss_fullscreen_active: ss_pipsplit %d\n", static_cast< int >( value ) );
 	}
 
 	void SplitscreenFullscreen::lay_out( ) const {
 		if( m_local_split && m_engine_client )
-			m_engine_client->ExecuteClientCmd( relayout_command );
+			CommandWatch::run_now( m_engine_client, relayout_command );
 	}
 
 }

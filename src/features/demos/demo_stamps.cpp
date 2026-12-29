@@ -97,6 +97,7 @@ namespace p2sr::demos {
 		// hash the client's files and the game's ahead of the first demo.
 		m_stop      = false;
 		m_installed = true;
+		restart_history( "the client came in" );
 		m_scripts.start( );
 		m_files.ask( );
 		m_hashing.start( );
@@ -162,6 +163,9 @@ namespace p2sr::demos {
 		m_recording      = false;
 		m_stamping       = false;
 		m_held           = { };
+		m_history        = { };
+		m_history_start  = { };
+		m_buttons        = { };
 		m_pause          = { };
 		m_playing        = false;
 		m_has_run_save   = false;
@@ -197,6 +201,12 @@ namespace p2sr::demos {
 	}
 
 	bool DemoStamps::write( const stamp::MessageWriter& message, stream_t stream ) {
+		remember( message, stream );
+
+		return put( message, stream );
+	}
+
+	bool DemoStamps::put( const stamp::MessageWriter& message, stream_t stream ) {
 		// without a recording only a run's own messages wait for one.
 		if( !m_recording && stream != stream_t::run && stream != stream_t::timer )
 			return false;
@@ -258,6 +268,10 @@ namespace p2sr::demos {
 		// the record comes first: it lists the names the other messages are under.
 		HeldStamps waited = std::exchange( m_held, { } );
 		waited.forget( stream_t::libraries );
+
+		if( !continued )
+			add_history( waited );
+
 		write_record( true );
 
 		// what waited for this file next, before what is so now.
@@ -285,6 +299,7 @@ namespace p2sr::demos {
 		start_timing( );
 		start_scripts( );
 		start_gameplay( );
+		start_input( );
 
 		// a file that opens during a load is told once its level is known.
 		if( m_in_level )
@@ -333,6 +348,7 @@ namespace p2sr::demos {
 		write_scripts( );
 		close_run( );
 		finish_timing( );
+		write_buttons( );
 
 		// what comes now is for the next file.
 		const stamp::MessageWriter end = stamp::file_end( level_over );
@@ -342,6 +358,7 @@ namespace p2sr::demos {
 	void DemoStamps::file_rewound( ) {
 		m_ended = false;
 		start_gameplay( );
+		start_input( );
 		m_held.lose( stream_t::changes, "a savestate load went back in the demo", 0, now( ) );
 		write_state( true );
 		start_timing( );
@@ -422,13 +439,15 @@ namespace p2sr::demos {
 		stamp_state_t state{ };
 		m_sources.m_state( m_sources.m_context, state );
 
+		// a change is something the player or the client did.
+		const stream_t stream = all ? stream_t::changes : stream_t::actions;
+
 		// the mode and the run status.
 		if( all || state.m_mode != m_state.m_mode )
-			write( stamp::text_message( stamp::message_mode, run_mode_name( state.m_mode ) ), stream_t::changes );
+			write( stamp::text_message( stamp::message_mode, run_mode_name( state.m_mode ) ), stream );
 
 		if( all || state.m_run_status != m_state.m_run_status )
-			write( stamp::text_message( stamp::message_run_status, run_status_name( state.m_run_status ) ),
-			       stream_t::changes );
+			write( stamp::text_message( stamp::message_run_status, run_status_name( state.m_run_status ) ), stream );
 
 		// the badge, with its reasons.
 		const bool badge_changed = state.m_badge.m_level != m_badge_level || state.m_badge.m_reasons != m_badge_reasons;
@@ -445,15 +464,14 @@ namespace p2sr::demos {
 
 			char value[ 64 ]{ };
 			feature_text( value, sizeof( value ), static_cast< feature_t >( index ), now );
-			write( stamp::pair_message( stamp::message_feature, feature_rows( )[ index ].m_name, value ),
-			       stream_t::changes );
+			write( stamp::pair_message( stamp::message_feature, feature_rows( )[ index ].m_name, value ), stream );
 		}
 
 		m_state = state;
 	}
 
 	void DemoStamps::state_changed( ) {
-		if( m_recording )
+		if( m_installed )
 			write_state( false );
 	}
 
@@ -560,12 +578,12 @@ namespace p2sr::demos {
 	}
 
 	void DemoStamps::place_changed( const stamp::place_t& change ) {
-		if( m_recording )
-			write( stamp::place( change ), stream_t::changes );
+		write( stamp::place( change ), stream_t::actions );
 	}
 
 	void DemoStamps::input( bool pressed, const char* key, const char* actions ) {
-		write( stamp::input( pressed, key, actions ), stream_t::input );
+		// the commands themselves are in the level's history.
+		put( stamp::input( pressed, key, actions ), stream_t::input );
 	}
 
 	// -- the game's events --
@@ -584,6 +602,10 @@ namespace p2sr::demos {
 			m_interval = state.m_interval_per_tick;
 
 		tell_incomplete( );
+
+		// what is done in the menu belongs to no level, up to the frame that a level begins to load after.
+		if( !state.m_map[ 0 ] && !state.m_loading )
+			restart_history( "the game left the menu" );
 
 		// what the demo didn't take the last time.
 		if( takes_data( ) )
@@ -627,6 +649,8 @@ namespace p2sr::demos {
 		// a run's messages between two files wait for the next one.
 		if( !m_recording )
 			m_held = { };
+
+		restart_history( "the level before it ended" );
 	}
 
 	// a restart or the level's end is a reset of a chamber's attempt, at the game's tick: the demos feature stops the

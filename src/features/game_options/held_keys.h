@@ -1,5 +1,6 @@
 #pragma once
 
+#include "aliases.h"
 #include "game_options_model.h"
 
 #include <cstddef>
@@ -19,6 +20,11 @@ namespace p2sr::game_options {
 	// '-', the others again and what missing_releases sends. visit gets slices, never a copy.
 	using command_visit_fn_t = void ( * )( void* context, std::string_view command );
 	void key_commands( const char* bind, bool pressed, command_visit_fn_t visit, void* context ) noexcept;
+
+	// whether a key's press or release runs this command through its bind, straight or by an alias (alias tells what one
+	// runs, null for none). the game may have put the key's code after the command.
+	bool key_runs( const char* bind, bool pressed, std::int32_t code, std::string_view command, alias_value_fn_t alias,
+	               void* context ) noexcept;
 
 	struct held_sources_t {
 		// as sources_t's.
