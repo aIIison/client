@@ -698,11 +698,11 @@ namespace p2sr::tests {
 			rig.m_screen.reset_progress( );
 			rig.m_screen.reset_progress( );
 
-			// on the map, and back at the menu.
+			// on the map, and back at the menu, where a wait for the partner ends first.
 			host_map( rig.m_game, "mp_coop_start", true );
 			run_frames( rig.m_events, rig.m_game, 15, 0.1f );
 			at_menu( rig.m_game );
-			run_frames( rig.m_events, rig.m_game, 1, 0.1f );
+			run_frames( rig.m_events, rig.m_game, 2, 0.1f );
 		}
 
 		// what a demo that opens on the next level has of the dialogue.
@@ -745,14 +745,18 @@ namespace p2sr::tests {
 
 			// all of them, and then as a guest, whose own progress the host's reset cleared.
 			reset_in_lobby( rig, []( void*, const char*, std::int32_t ) { return true; } );
-			const bool all   = dialogue_at_load( rig, coop_role_t::host ).rfind( "reset glados_spoken_flags0=cleared ", 0 ) == 0;
-			const bool guest = rig.m_screen.reset_by_host( ) && dialogue_at_load( rig, coop_role_t::guest ) == "unknown";
+			const std::string every = dialogue_at_load( rig, coop_role_t::host );
+			const bool        all   = every.rfind( "reset glados_spoken_flags0=cleared ", 0 ) == 0;
+			const bool        guest = rig.m_screen.reset_by_host( ) && dialogue_at_load( rig, coop_role_t::guest ) == "unknown";
 
-			if( !failed || later != untried )
-				std::printf( "\n  %s\n  %s\n", partial.c_str( ), later.c_str( ) );
+			const bool passed = failed && later == untried && unavailable && all && guest;
+
+			if( !passed )
+				std::printf( "\n  %s\n  %s\n  %s\n  %s\n  guest=%d\n", partial.c_str( ), later.c_str( ),
+				             missing.c_str( ), every.c_str( ), guest );
 
 			rig.m_screen.remove( );
-			return failed && later == untried && unavailable && all && guest;
+			return passed;
 		}
 
 		constexpr test_t tests[]{

@@ -294,7 +294,7 @@ namespace p2sr::custom_actions {
 			std::uint32_t m_refused{ };   // a bit for each step that its row or the game refused
 		};
 
-		// looks for the actions that could run now, and tells what changed.
+		// looks for the actions that could run now, and tells what changed: action_runs.cpp.
 		void find_ready( );
 
 		// an action's command, and whether key_event wants the keys now.

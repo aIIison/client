@@ -1125,9 +1125,16 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index < most.size( ); ++index )
 				most[ index ].m_id = static_cast< std::uint32_t >( index + 1 );
 
-			return ready_in_a_demo( { } ).empty( ) &&
-			       one == std::vector< std::string >{ "1 can run; press, anywhere: +duck" } &&
-			       ready_in_a_demo( most ).size( ) == most.size( );
+			const std::size_t none = ready_in_a_demo( { } ).size( );
+			const std::size_t all  = ready_in_a_demo( most ).size( );
+
+			const bool passed = none == 0 && all == most.size( ) && one.size( ) == 1 &&
+			                    one[ 0 ] == "custom action 1 can run; press, anywhere: +duck";
+
+			if( !passed )
+				std::printf( "\n  none=%zu all=%zu one=%s\n", none, all, one.empty( ) ? "" : one[ 0 ].c_str( ) );
+
+			return passed;
 		}
 
 		constexpr test_t tests[]{

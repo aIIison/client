@@ -73,16 +73,6 @@ namespace p2sr::custom_actions {
 			return action.size( ) > 1 && action[ 0 ] == '+';
 		}
 
-		// null when none of them has it.
-		const ready_action_t* with_id( const std::vector< ready_action_t >& actions, std::uint32_t id ) noexcept {
-			for( const ready_action_t& action : actions ) {
-				if( action.m_id == id )
-					return &action;
-			}
-
-			return nullptr;
-		}
-
 		// "-duck" for "+duck".
 		std::string release_of( const std::string& command ) {
 			return "-" + command.substr( 1 );
@@ -705,28 +695,6 @@ namespace p2sr::custom_actions {
 	}
 
 	// -- a key press --
-
-	void CustomActions::find_ready( ) {
-		const settings::here_t anywhere{ };
-		const settings::here_t here = m_targets.m_here ? m_targets.m_here( m_targets.m_context ) : anywhere;
-
-		const std::vector< ready_action_t > before = std::exchange( m_ready, ready_actions( m_actions, here ) );
-
-		if( !m_targets.m_ready )
-			return;
-
-		for( const ready_action_t& gone : before ) {
-			if( !with_id( m_ready, gone.m_id ) )
-				m_targets.m_ready( m_targets.m_context, { gone.m_id, not_ready_text } );
-		}
-
-		for( const ready_action_t& now : m_ready ) {
-			const ready_action_t* const old = with_id( before, now.m_id );
-
-			if( !old || old->m_text != now.m_text )
-				m_targets.m_ready( m_targets.m_context, now );
-		}
-	}
 
 	bool CustomActions::holds( const action_t& action ) const {
 		return !m_targets.m_here || works_here( action.m_place, m_targets.m_here( m_targets.m_context ) );

@@ -1,3 +1,4 @@
+#include "client.h"
 #include "config.h"
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/custom_actions_page.h"
@@ -1114,6 +1115,25 @@ namespace p2sr::tests {
 			return expect.m_passed;
 		}
 
+		// a player's saved actions could run from the client's start on, which is before the demos are there to be told.
+		bool test_ready_at_start( ) {
+			const TempFolder folder{ "custom_actions_start" };
+			const auto       client = std::make_unique< Client >( );
+
+			action_t duck;
+			duck.m_id    = 1;
+			duck.m_name  = "PLACEHOLDER";
+			duck.m_steps = { { step_kind_t::game_action, "+duck", "" } };
+
+			const std::string file    = folder.file( CustomActions::file_name );
+			const bool        written = write_file( file, custom_actions::actions_text( { duck } ) );
+			const bool        started = written && client->startup( { folder.path( ), false, false } );
+			const bool        ready   = client->get< CustomActions >( ).ready( ).size( ) == 1;
+
+			client->shutdown( );
+			return started && ready;
+		}
+
 		// the newest remap of a key holds. once it ends, the one below it is what the key does, without a press of it.
 		bool test_remaps_in_a_state( ) {
 			const auto bench = make_bench( );
@@ -1163,6 +1183,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "custom actions runs in words", &test_runs_in_words },
 		    { "custom actions ready in a demo", &test_ready_actions },
+		    { "custom actions ready at the start", &test_ready_at_start },
 		    { "custom actions remaps in a demo", &test_remaps_in_a_state },
 		    { "custom actions bind command", &test_bind_command },
 		    { "custom actions storage", &test_storage },

@@ -5,6 +5,7 @@
 #include "settings/settings_keys.h"
 
 #include <string_view>
+#include <utility>
 
 // a custom action in words, for a demo: a run of it, and what it could do before any. the action's name is the
 // player's own, and stays out.
@@ -118,6 +119,26 @@ namespace p2sr::custom_actions {
 			return told( step.m_value ) ? "key " + step.m_row + " does " + step.m_value : "";
 		}
 
+		// each step that matters for a run, and how many others there are. empty when none does.
+		std::string ready_steps( const action_t& action ) {
+			std::string text;
+			std::size_t others{ };
+
+			for( const step_t& step : action.m_steps ) {
+				const std::string said = ready_step( step );
+
+				if( said.empty( ) )
+					++others;
+				else
+					text += ( text.empty( ) ? "" : "; " ) + said;
+			}
+
+			if( others && !text.empty( ) )
+				text += "; " + std::to_string( others ) + ( others == 1 ? " other step" : " other steps" );
+
+			return text;
+		}
+
 		// what the keys of its own do where the player is.
 		std::string ready_keys( const action_t& action, const std::vector< action_t >& actions,
 		                        const settings::here_t& here ) {
@@ -136,6 +157,16 @@ namespace p2sr::custom_actions {
 			}
 
 			return text;
+		}
+
+		// null when none of them has it.
+		const ready_action_t* with_id( const std::vector< ready_action_t >& actions, std::uint32_t id ) noexcept {
+			for( const ready_action_t& action : actions ) {
+				if( action.m_id == id )
+					return &action;
+			}
+
+			return nullptr;
 		}
 	}
 
@@ -176,28 +207,36 @@ namespace p2sr::custom_actions {
 			if( !works_here( action.m_place, here ) )
 				continue;
 
-			std::string steps;
-			std::size_t others{ };
-
-			for( const step_t& step : action.m_steps ) {
-				const std::string said = ready_step( step );
-
-				if( said.empty( ) )
-					++others;
-				else
-					steps += ( steps.empty( ) ? ": " : "; " ) + said;
-			}
-
-			// nothing in it matters for a run.
+			const std::string steps = ready_steps( action );
 			if( steps.empty( ) )
 				continue;
 
-			if( others )
-				steps += "; " + std::to_string( others ) + ( others == 1 ? " other step" : " other steps" );
-
-			ready.push_back( { action.m_id, "can run" + ready_keys( action, actions, here ) + "; " + kind_text( action ) + steps } );
+			const std::string keys = ready_keys( action, actions, here );
+			ready.push_back( { action.m_id, "can run" + keys + "; " + kind_text( action ) + ": " + steps } );
 		}
 
 		return ready;
+	}
+
+	void CustomActions::find_ready( ) {
+		const settings::here_t anywhere{ };
+		const settings::here_t here = m_targets.m_here ? m_targets.m_here( m_targets.m_context ) : anywhere;
+
+		const std::vector< ready_action_t > before = std::exchange( m_ready, ready_actions( m_actions, here ) );
+
+		if( !m_targets.m_ready )
+			return;
+
+		for( const ready_action_t& gone : before ) {
+			if( !with_id( m_ready, gone.m_id ) )
+				m_targets.m_ready( m_targets.m_context, { gone.m_id, not_ready_text } );
+		}
+
+		for( const ready_action_t& now : m_ready ) {
+			const ready_action_t* const old = with_id( before, now.m_id );
+
+			if( !old || old->m_text != now.m_text )
+				m_targets.m_ready( m_targets.m_context, now );
+		}
 	}
 }
