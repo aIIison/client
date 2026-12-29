@@ -1,10 +1,6 @@
 #!/usr/bin/env pwsh
-# Board submission (#937): runs tests/game/board_submit.cfg through scripts/game_test.ps1
-# with the client pointed at a fake board on 127.0.0.1 that this script serves. The run's
-# own user data links a made-up key (made here, never a real one) and turns the setting on;
-# the finished attempt must reach the fake board's current-pb and auto-submit with the key,
-# the chamber's id, its score and its demo, and the key must never show in the logs.
-# Nothing is sent to the real boards. Exit code 0 when every check holds.
+# The boards account and submitting a run, hidden, against a fake board on 127.0.0.1. Nothing reaches the real boards.
+# Exit code 0 when every check holds.
 #
 #   pwsh tests/game/board_submit.ps1
 param(
@@ -12,8 +8,18 @@ param(
     [string]$Game = ''
 )
 
+# How it works:
+# board_submit.cfg runs through scripts/game_test.ps1, with the client pointed at a fake board that this script serves
+# (board_submit.test_url, which counts in test mode only, and only for this computer). In test mode the client opens no
+# browser, and takes the run's own folder for the game's and for Downloads: SAR's key file waits in game/portal2, and a
+# second job puts the boards' key file into downloads/ once Link account was pressed. Both keys are made up here.
+# The account must be linked from both, the finished attempt must reach current-pb and auto-submit with the key, the
+# chamber's id, its score and its demo, and no key may show in the logs, the settings or the queue.
+
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-submit-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
@@ -23,9 +29,13 @@ $probe.Start()
 $port = $probe.LocalEndpoint.Port
 $probe.Stop()
 
-# a made-up key in the boards' form, for this run only.
+# two made-up keys in the boards' form, for this run only: SAR's, and the one the player makes.
 $letters = [char[]]'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
-$key = -join (1..32 | ForEach-Object { $letters[(Get-Random -Maximum $letters.Length)] })
+$sarKey, $key = 1..2 | ForEach-Object { -join (1..32 | ForEach-Object { $letters[(Get-Random -Maximum $letters.Length)] }) }
+
+# where the client keeps the run's data.
+$data = Join-Path $folder 'data'
+$console = Join-Path $data 'logs/console.log'
 
 # the fake board: answers the boards' /api-v2 form posts and writes one line per request.
 $stub = Start-Job -ArgumentList $port, $requests -ScriptBlock {
@@ -34,6 +44,8 @@ $stub = Start-Job -ArgumentList $port, $requests -ScriptBlock {
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $port)
     $listener.Start()
     while ($true) {
+        # Stop-Job can't interrupt a blocking AcceptTcpClient on an idle server.
+        if (-not $listener.Pending()) { Start-Sleep -Milliseconds 50; continue }
         $client = $listener.AcceptTcpClient()
         $stream = $client.GetStream()
         $stream.ReadTimeout = 10000
@@ -102,18 +114,27 @@ $stub = Start-Job -ArgumentList $port, $requests -ScriptBlock {
     }
 }
 
+# the player: makes a key on the page and presses its Download button.
+$download = Start-Job -ArgumentList $console, (Join-Path $data 'downloads'), "127.0.0.1:$port`n$key`n" -ScriptBlock {
+    param($console, $downloads, $keyFile)
+    while (-not (Select-String -LiteralPath $console -SimpleMatch 'pressed "Link account"' -Quiet -ErrorAction SilentlyContinue)) {
+        Start-Sleep -Milliseconds 200
+    }
+    Start-Sleep -Seconds 1
+    [IO.File]::WriteAllText((Join-Path $downloads 'autosubmit_beta.key'), $keyFile)
+}
+
 $failures = 0
 function Test-Check([string]$name, [bool]$ok, [string]$detail) {
     if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failures++ }
 }
 
 try {
-    # the run's own user data: the setting on, the fake board's address, the made-up key.
-    $data = Join-Path $folder 'data'
-    New-Item -ItemType Directory -Force -Path $data | Out-Null
-    $base = "http://127.0.0.1:$port"
-    Set-Content -LiteralPath (Join-Path $data 'config.ini') -Value "version = 2`nboard_submit = 1`nboard_submit.test_url = `"$base`"`n" -Encoding ascii -NoNewline
-    Set-Content -LiteralPath (Join-Path $data 'board_account.json') -Value "{ `"host`": `"127.0.0.1:$port`", `"key`": `"$key`" }`n" -Encoding ascii -NoNewline
+    # submitting on, the fake board's address, SAR's key file, and an old key file in Downloads that isn't to be taken.
+    Write-TestSettings $data "console_details = 1`nboard_submit = 1`nboard_submit.test_url = `"http://127.0.0.1:$port`"`n"
+    New-Item -ItemType Directory -Force -Path (Join-Path $data 'game/portal2'), (Join-Path $data 'downloads') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $data 'game/portal2/autosubmit_beta.key'), "127.0.0.1:$port`n$sarKey`n")
+    [IO.File]::WriteAllText((Join-Path $data 'downloads/autosubmit_beta (1).key'), "127.0.0.1:$port`nOldKey0123456789`n")
 
     $arguments = @{ Script = (Join-Path $PSScriptRoot 'board_submit.cfg'); DataFolder = $data; TimeoutSeconds = 300 }
     if ($Build) { $arguments.Build = $Build }
@@ -121,36 +142,48 @@ try {
     & (Join-Path $repo 'scripts/game_test.ps1') @arguments | Out-Null
     Test-Check 'the game test passed' ($LASTEXITCODE -eq 0) "exit $LASTEXITCODE"
 
-    $console = Join-Path $data 'logs/console.log'
     $text = if (Test-Path -LiteralPath $console) { Get-Content -LiteralPath $console -Raw } else { '' }
     $lines = @($text -split "`n" | Where-Object { $_ -match '\[p2sr\]\s+board submit' })
     $lines | ForEach-Object { Write-Host "  $($_.Trim())" }
     $sent = if (Test-Path -LiteralPath $requests) { @(Get-Content -LiteralPath $requests | ForEach-Object { $_ | ConvertFrom-Json }) } else { @() }
     $sent | ForEach-Object { Write-Host "  fake board: $($_.path) mapId $($_.mapId) score $($_.score) demo $($_.demo_name) $($_.demo_size) bytes, agent '$($_.agent)'" }
 
-    Test-Check 'the status says it is on and linked' (@($lines | Where-Object { $_ -match 'board submit: on, linked' }).Count -ge 1) ($lines -join ' | ')
+    # the account, by the status after each press.
+    $states = @($lines | Where-Object { $_ -match 'board submit: on, (.+), \d+ waiting' } | ForEach-Object { $Matches[1] })
+    Test-Check 'linked with SAR''s key, unlinked, then linked with the downloaded one' (
+        ($states -join ' | ') -eq 'not linked | linked | not linked | waiting for a key | linked | linked'
+    ) ($states -join ' | ')
+    Test-Check 'the first press was Use SAR''s key' ($text -match 'pressed "Use SAR''s key"') ($lines -join ' | ')
+
+    # the run.
     Test-Check 'the finished run was queued' (@($lines | Where-Object { $_ -match 'board submit: Portal Gun \d+\.\d\d queued\s*$' }).Count -eq 1) ($lines -join ' | ')
     Test-Check 'the boards took it' (@($lines | Where-Object { $_ -match 'board submit: Portal Gun \d+\.\d\d submitted' }).Count -eq 1) ($lines -join ' | ')
 
-    $pb = @($sent | Where-Object { $_.path -eq '/api-v2/current-pb' })
-    $submit = @($sent | Where-Object { $_.path -eq '/api-v2/auto-submit' })
-    Test-Check 'one PB check, then one submission' ($pb.Count -eq 1 -and $submit.Count -eq 1 -and $sent.Count -eq 2) "$($sent.Count) requests"
-    Test-Check 'every request carried the key and the chamber' (@($sent | Where-Object { $_.auth_hash -ceq $key -and $_.mapId -eq '47458' }).Count -eq $sent.Count -and $sent.Count -gt 0) 'a request without them'
+    # what the boards were sent, and in which order.
+    $order = ($sent | ForEach-Object { "$($_.path -replace '^/api-v2/')$(if ($_.auth_hash -ceq $key) { ' new' } elseif ($_.auth_hash -ceq $sarKey) { ' sar' })" }) -join ', '
+    Test-Check 'each key once, one PB check, one submission' ($order -eq 'validate-user sar, validate-user new, current-pb new, auto-submit new') $order
+    Test-Check 'the chamber''s id' (@($sent | Where-Object { $_.path -notlike '*validate-user' -and $_.mapId -ne '47458' }).Count -eq 0) 'another chamber'
     Test-Check 'only the client''s User-Agent' (@($sent | Where-Object { $_.agent -notmatch '^P2SR-Client/' }).Count -eq 0) 'another User-Agent'
+
+    $submit = @($sent | Where-Object { $_.path -eq '/api-v2/auto-submit' })
     if ($submit.Count -eq 1) {
         $run = $submit[0]
         Test-Check 'the score is the run''s time in centiseconds' ([int]$run.score -gt 0 -and [int]$run.score -lt 6000) "score $($run.score)"
         Test-Check 'the demo went with it' ($run.demo_name -match '^sp_a1_intro3_.*\.dem$' -and $run.demo_magic -eq 'HL2DEMO' -and $run.demo_size -gt 1072) "$($run.demo_name), $($run.demo_size) bytes, '$($run.demo_magic)'"
     }
 
+    # what is on the disk: the account's file has the key, and nothing else does. SAR's file and Downloads stay.
     $queue = Join-Path $data 'board_submit.json'
-    Test-Check 'the queue file says submitted' ((Test-Path -LiteralPath $queue) -and (Get-Content -LiteralPath $queue -Raw) -match '"state": "submitted"') 'no submitted entry'
-    $logs = (Get-ChildItem -LiteralPath (Join-Path $data 'logs') -File | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }) -join "`n"
-    $configText = Get-Content -LiteralPath (Join-Path $data 'config.ini') -Raw
-    Test-Check 'the key shows in no log and not in config.ini' (-not $logs.Contains($key) -and -not $configText.Contains($key)) 'the key was written out'
+    Test-Check 'the queue file says submitted' ((Test-Path -LiteralPath $queue) -and (Get-Content -LiteralPath $queue -Raw) -match '"state":\s*"submitted"') 'no submitted entry'
+    $holders = @(
+        Get-ChildItem -LiteralPath $data -Recurse -File |
+            Where-Object { Select-String -LiteralPath $_.FullName -SimpleMatch -CaseSensitive -Pattern $key, $sarKey -Quiet } |
+            ForEach-Object { $_.FullName.Substring($data.Length + 1).Replace('\', '/') } | Sort-Object
+    ) -join ', '
+    Test-Check 'the keys are in the key files and nowhere else' ($holders -eq 'board_account.json, downloads/autosubmit_beta.key, game/portal2/autosubmit_beta.key') $holders
 } finally {
-    Stop-Job -Job $stub -ErrorAction SilentlyContinue
-    Remove-Job -Job $stub -Force -ErrorAction SilentlyContinue
+    Stop-Job -Job $stub, $download -ErrorAction SilentlyContinue
+    Remove-Job -Job $stub, $download -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
 }
 
