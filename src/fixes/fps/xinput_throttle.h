@@ -1,10 +1,12 @@
 #pragma once
 
+#include "feature.h"
 #include "inputsystem/input_system.h"
 #include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
 
@@ -22,28 +24,15 @@ namespace p2sr {
 	// xinput_throttle: asks an empty controller slot for its state once a second instead of on every input poll.
 	// inputsystem polls all four slots, and each call for an empty one fails through the Steam overlay's XInput hooks,
 	// which enumerate devices on the main thread.
-	class XInputThrottle {
+	class XInputThrottle : public Feature< XInputThrottle > {
 	public:
-		~XInputThrottle( );
+		XInputThrottle( );
+		~XInputThrottle( ) override;
 
-		bool install( );
-		void remove( );
+		void install( ) override;
+		void remove( ) override;
 
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		bool enabled( ) const noexcept {
-			return m_enabled.load( std::memory_order_relaxed );
-		}
-
-		bool installed( ) const noexcept {
-			return m_XInputGetState.installed( );
-		}
-
-		std::uint64_t skipped_count( ) const noexcept {
-			return m_skipped.load( std::memory_order_relaxed );
-		}
+		std::string detail( ) const override;
 
 	private:
 		static std::uint32_t XInputGetState( std::uint32_t slot, void* state );
@@ -58,8 +47,7 @@ namespace p2sr {
 		bool          m_absent[ slot_count ]{ };
 		std::uint64_t m_next_probe[ slot_count ]{ };
 
-		std::atomic_bool             m_enabled{ };
-		std::atomic< std::uint64_t > m_skipped{ };
+		std::atomic< std::uint64_t > m_skipped{ };  // probes
 	};
 
 }

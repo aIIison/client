@@ -1,6 +1,8 @@
 #include "viewmodel_shadow.h"
 
 #include "console.h"
+#include "fixes.h"
+#include "fps/projected_shadow_cache.h"
 
 #include <cstring>
 
@@ -17,39 +19,50 @@ namespace p2sr {
 		return type == sdk::SHADOW_RECEIVER_STUDIO_MODEL && name && std::strcmp( name, portal_gun_view_model ) == 0;
 	}
 
+	ViewmodelShadow::ViewmodelShadow( )
+	    : Feature{ "no_viewmodel_shadow",
+	               "the portal gun receives no shadows: projected lights and the shadows of things in front of it no "
+	               "longer fall on it" } {
+		row( "Portal gun", "No shadows on the portal gun",
+		     "Draws the portal gun without the shadows that fall on it." );
+		off_by_default( );
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+	}
+
 	ViewmodelShadow::~ViewmodelShadow( ) {
 		remove( );
 	}
 
-	bool ViewmodelShadow::install( const Portal2Interfaces& interfaces ) {
-		remove( );
-
-		if( m_instance || !interfaces.model_info( ) )
-			return false;
-
-		m_model_info = interfaces.model_info( );
+	void ViewmodelShadow::install( ) {
+		m_model_info = get< Fixes >( ).interfaces( ).model_info( );
 		m_function   = &sdk::CClientShadowMgr::AddShadowToReceiver;
 
-		return installed( );
+		if( !m_model_info || !m_function )
+			fail( sdk::CClientShadowMgr::AddShadowToReceiver.signature( ).ported( )
+			          ? "the shadow manager's AddShadowToReceiver or the model names weren't found on this build; the "
+			            "portal gun takes shadows as the game has it"
+			          : "not ported to this OS yet; the portal gun takes shadows as the game has it" );
 	}
 
 	void ViewmodelShadow::remove( ) {
-		set_enabled( false );
+		unhook( );
 		m_function = { };
 	}
 
-	void ViewmodelShadow::set_enabled( bool enabled ) {
-		// off.
-		if( !enabled ) {
-			m_AddShadowToReceiver.remove( );
+	void ViewmodelShadow::set_enabled( bool on ) {
+		if( on )
+			hook( );
+		else
+			unhook( );
 
-			if( !m_AddShadowToReceiver.installed( ) && m_instance == this )
-				m_instance = nullptr;
+		// shadows already on the portal gun come off when they are next built, which the cache would skip while
+		// nothing else changed.
+		get< ProjectedShadowCache >( ).invalidate_all( );
+	}
 
-			return;
-		}
-
-		if( !installed( ) || m_AddShadowToReceiver.installed( ) || ( m_instance && m_instance != this ) )
+	void ViewmodelShadow::hook( ) {
+		if( m_AddShadowToReceiver.installed( ) )
 			return;
 
 		// the hook finds this object through m_instance, so that comes first.
@@ -57,6 +70,13 @@ namespace p2sr {
 		m_instance = this;
 
 		if( !m_AddShadowToReceiver.install< &AddShadowToReceiver >( m_function ) )
+			m_instance = nullptr;
+	}
+
+	void ViewmodelShadow::unhook( ) {
+		m_AddShadowToReceiver.remove( );
+
+		if( !m_AddShadowToReceiver.installed( ) && m_instance == this )
 			m_instance = nullptr;
 	}
 

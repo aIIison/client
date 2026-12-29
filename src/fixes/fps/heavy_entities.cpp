@@ -26,23 +26,31 @@ namespace p2sr {
 		return enabled && role == coop_role_t::host;
 	}
 
+	HeavyEntities::HeavyEntities( )
+	    : Feature{ "send_heavy_entities",
+	               "when hosting coop (as blue), always send large entities that seldom change (dynamic props, their "
+	               "bone followers and portal bumpers) to the partner, not only while they can see them, so they don't "
+	               "all arrive at once and stall the game" } {
+		goes_in( stage_t::first_frame );
+	}
+
 	HeavyEntities::~HeavyEntities( ) {
 		remove( );
 	}
 
-	bool HeavyEntities::install( ) {
-		if( m_instance )
-			return false;
-
+	void HeavyEntities::install( ) {
 		// answer the server's PVS test ourselves from now on.
 		m_sent.store( 0, std::memory_order_relaxed );
 		m_instance = this;
 
-		if( m_IsInPVS.install< &IsInPVS >( &sdk::CServerNetworkProperty::IsInPVS ) )
-			return true;
+		if( !m_IsInPVS.install< &IsInPVS >( &sdk::CServerNetworkProperty::IsInPVS ) ) {
+			fail( sdk::CServerNetworkProperty::IsInPVS.signature( ).ported( )
+			          ? "the server's PVS test wasn't found on this build; heavy entities are sent as the game has it"
+			          : "not ported to this OS yet" );
+			return;
+		}
 
-		m_instance = nullptr;
-		return false;
+		listen< &HeavyEntities::on_frame >( );
 	}
 
 	void HeavyEntities::remove( ) {
@@ -51,6 +59,16 @@ namespace p2sr {
 
 		m_IsInPVS.remove( );
 		m_instance = nullptr;
+	}
+
+	void HeavyEntities::on_frame( const frame_event_t& event ) {
+		m_role.store( event.m_state->m_coop_role, std::memory_order_relaxed );
+	}
+
+	std::string HeavyEntities::detail( ) const {
+		const std::string role = active( ) ? "hosting coop, " : "not hosting coop, ";
+
+		return role + std::to_string( m_sent.load( std::memory_order_relaxed ) ) + " sent without a PVS test";
 	}
 
 	bool HeavyEntities::heavy( const sdk::CServerNetworkProperty& property ) const noexcept {

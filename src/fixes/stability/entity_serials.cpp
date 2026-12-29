@@ -1,6 +1,8 @@
 #include "entity_serials.h"
 
+#include "client.h"
 #include "console.h"
+#include "fixes.h"
 
 #include <cstring>
 
@@ -148,6 +150,93 @@ namespace p2sr {
 			self->removing( *list, slot );
 
 		m_OnRemoveEntity.original( list, entity, handle );
+	}
+
+	// -- prevent_ehm --
+
+	PreventEhm::PreventEhm( )
+	    : Feature{ "prevent_ehm",
+	               "never let an entity slot's serial number reach 16384, so entity handle misinterpretation (EHM) can't "
+	               "happen" } {
+		row( "Fixes", "Prevent EHM", "So it can't happen by accident." );
+		goes_in( stage_t::first_frame );
+	}
+
+	void PreventEhm::install( ) {
+		if( !m_serials.install( ) )
+			fail( "the server's entity removal wasn't found on this build; entity serials count as the game has them" );
+	}
+
+	void PreventEhm::remove( ) {
+		m_serials.remove( );
+	}
+
+	void PreventEhm::set_enabled( bool on ) {
+		m_serials.set_prevent( on );
+	}
+
+	std::string PreventEhm::detail( ) const {
+		return std::to_string( m_serials.prevented_count( ) ) + " serials kept off " + std::to_string( ehm_serial );
+	}
+
+	// -- custom_ehm --
+
+	CustomEhm::CustomEhm( )
+	    : Feature{ "custom_ehm",
+	               "set an entity slot's serial number the next time its entity is removed (the Set slot serial key), to "
+	               "set up entity handle misinterpretation (EHM) on purpose" } {
+		practice_only( );
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+		after< PreventEhm >( );
+	}
+
+	void CustomEhm::install( ) {
+		get< Fixes >( ).commands( ).add( "p2sr_slot_serial",
+		                                 "Practice: set an entity slot's serial the next time it is removed: "
+		                                 "p2sr_slot_serial <slot 0-8191> <serial 0-32767>.",
+		                                 &slot_serial_command );
+
+		if( !get< PreventEhm >( ).works( ) )
+			fail( "the server's entity removal wasn't found on this build" );
+	}
+
+	// off, as in Run mode, drops every request.
+	void CustomEhm::set_enabled( bool on ) {
+		get< PreventEhm >( ).serials( ).set_custom( on );
+	}
+
+	std::string CustomEhm::detail( ) const {
+		return std::to_string( get< PreventEhm >( ).serials( ).custom_count( ) ) + " serials set";
+	}
+
+	void CustomEhm::slot_serial_command( const sdk::CCommand& command ) {
+		std::int32_t slot{ };
+		std::int32_t serial{ };
+
+		// both numbers, and nothing else.
+		if( command.ArgC( ) != 3 || !parse_bounded( command.Arg( 1 ), sdk::NUM_ENT_ENTRIES - 1, slot ) ||
+		    !parse_bounded( command.Arg( 2 ), sdk::SERIAL_MASK, serial ) ) {
+			console_print( "[p2sr] usage: p2sr_slot_serial <slot 0-8191> <serial 0-32767>\n" );
+			return;
+		}
+
+		// does the row let it, and is there room?
+		EntitySerials& serials = g_client.get< PreventEhm >( ).serials( );
+		if( !serials.custom( ) ) {
+			console_print( "[p2sr] custom_ehm is off: it works in Practice mode\n" );
+			return;
+		}
+
+		if( !serials.request( slot, serial ) ) {
+			console_print( "[p2sr] custom_ehm: %u slots already wait for their removal\n",
+			               static_cast< unsigned >( EntitySerials::max_requests ) );
+
+			return;
+		}
+
+		console_print( "[p2sr] custom_ehm: entity slot %d's serial becomes %d the next time its entity is removed\n",
+		               slot, serial );
 	}
 
 }

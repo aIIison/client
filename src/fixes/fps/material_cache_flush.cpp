@@ -1,34 +1,32 @@
 #include "material_cache_flush.h"
 
+#include "fixes.h"
 #include "os.h"
 
 namespace p2sr {
 
 	MaterialCacheFlush* MaterialCacheFlush::m_instance{ };
 
+	MaterialCacheFlush::MaterialCacheFlush( ) : SelfAdding{ "material_cache_flush", stage_t::first_frame } {
+		needs< Fixes >( );
+	}
+
 	MaterialCacheFlush::~MaterialCacheFlush( ) {
 		remove( );
 	}
 
-	bool MaterialCacheFlush::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
-		if( m_instance || m_CacheUsedMaterials.installed( ) )
-			return false;
+	void MaterialCacheFlush::install( ) {
+		const Fixes& fixes     = get< Fixes >( );
+		auto* const  materials = static_cast< sdk::CMaterialSystem* >( fixes.interfaces( ).material_system( ) );
+		m_game_thread          = os::current_thread_id( );
+		m_instance             = this;
 
-		// queued frames may hook ForceSingleThreaded later. a call then goes through that hook, which drains the ring
-		// first.
-		auto* const materials = static_cast< sdk::CMaterialSystem* >( interfaces.material_system( ) );
-		if( !materials || !&sdk::CMaterialSystem::ForceSingleThreaded )
-			return false;
-
-		m_game_thread = os::current_thread_id( );
-		m_instance    = this;
-
-		if( m_CacheUsedMaterials.install< &CacheUsedMaterials >( &materials->CacheUsedMaterials,
-		                                                         modules.m_material_system ) )
-			return true;
-
-		m_instance = nullptr;
-		return false;
+		// QueuedFrames hooks ForceSingleThreaded later. a call then goes through that hook, which drains the ring first.
+		if( !materials || !&sdk::CMaterialSystem::ForceSingleThreaded ||
+		    !m_CacheUsedMaterials.install< &CacheUsedMaterials >( &materials->CacheUsedMaterials,
+		                                                          fixes.modules( ).m_material_system ) )
+			fail( "CacheUsedMaterials or ForceSingleThreaded wasn't found on this build; a material released in the "
+			      "frame it runs can crash the render thread" );
 	}
 
 	void MaterialCacheFlush::remove( ) {

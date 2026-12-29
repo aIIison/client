@@ -72,20 +72,22 @@ namespace p2sr {
 		return true;
 	}
 
+	FlashlightBuckets::FlashlightBuckets( )
+	    : Feature{ "flashlight_flush", "flush flashlight surface buckets in O(used)" } {
+		row( "Rendering", "Faster flashlight flush", "Speeds up drawing lit surfaces in rooms with many lights." );
+		performance( "performance_rendering" );
+		goes_in( stage_t::first_frame );
+	}
+
 	FlashlightBuckets::~FlashlightBuckets( ) {
 		remove( );
 	}
 
-	bool FlashlightBuckets::install( ) {
-		if( m_instance || installed( ) )
-			return false;
-
+	void FlashlightBuckets::install( ) {
 		m_instance = this;
-		if( install_hook( ) || install_patches( ) )
-			return true;
 
-		m_instance = nullptr;
-		return false;
+		if( !install_hook( ) && !install_patches( ) )
+			fail( "flashlight-bucket signature mismatch" );
 	}
 
 	bool FlashlightBuckets::take_remove_all( const found_signature_t& clear ) {
@@ -126,7 +128,6 @@ namespace p2sr {
 		m_ClearAllFlashlightMaterialBuckets.remove( );
 		m_first_copy.remove( );
 		m_second_copy.remove( );
-		m_enabled.store( false, std::memory_order_relaxed );
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -143,7 +144,7 @@ namespace p2sr {
 		if( manager->m_bSinglePassFlashlight )
 			return;
 
-		const bool used_only = instance->enabled( );
+		const bool used_only = instance->on( );
 		auto*      states    = reinterpret_cast< sdk::flashlight_node_t* >( manager->m_FlashlightStates.m_pMemory );
 
 		// flush every flashlight's buckets, as CMaterialsBuckets::Flush does.

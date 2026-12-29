@@ -1,6 +1,7 @@
 #include "hide_sar_chat.h"
 
 #include "console.h"
+#include "fixes.h"
 
 #include <cstring>
 
@@ -168,23 +169,26 @@ namespace p2sr {
 		return read_string( reader, out, size );
 	}
 
+	HideSarChat::HideSarChat( )
+	    : Feature{ "hide_sar_chat",
+	               "keep the sync messages a partner's SourceAutoRecord sends over chat out of the chat and the "
+	               "console; they still arrive" } {
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+	}
+
 	HideSarChat::~HideSarChat( ) {
 		remove( );
 	}
 
-	bool HideSarChat::install( const portal2_modules_t& modules ) {
-		if( m_instance || installed( ) )
-			return false;
-
+	void HideSarChat::install( ) {
 		// the hook finds this object through m_instance, so that comes first.
 		m_instance = this;
 
 		// the handler is in one method table only, CHudChat's (docs/re/coop_hud.md).
 		if( !m_MsgFunc_SayText2.install_in_table< &MsgFunc_SayText2 >( &sdk::CHudChat::MsgFunc_SayText2,
-		                                                               modules.m_client ) )
-			m_instance = nullptr;
-
-		return installed( );
+		                                                               get< Fixes >( ).modules( ).m_client ) )
+			fail( "the chat HUD's SayText2 handler wasn't found on this build; SAR's sync lines show in chat" );
 	}
 
 	void HideSarChat::remove( ) {
@@ -209,9 +213,8 @@ namespace p2sr {
 
 	void HideSarChat::MsgFunc_SayText2( sdk::CHudChat* chat, sdk::bf_read* message ) {
 		// everything that isn't SAR's goes on to the chat.
-		HideSarChat* const hide    = m_instance;
-		const bool         enabled = hide && hide->m_enabled.load( std::memory_order_relaxed );
-		if( !enabled || !message || !hide->hides( *message ) ) {
+		HideSarChat* const hide = m_instance;
+		if( !hide || !hide->on( ) || !message || !hide->hides( *message ) ) {
 			m_MsgFunc_SayText2.original( chat, message );
 			return;
 		}

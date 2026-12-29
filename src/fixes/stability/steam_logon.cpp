@@ -11,24 +11,31 @@ namespace p2sr {
 		       reason == sdk::k_EDenySteamResponseTimedOut;
 	}
 
+	SteamLogon::SteamLogon( )
+	    : Feature{ "keep_steam_logon",
+	               "keep a coop partner connected when Steam fails to confirm their logon or answers too late, instead "
+	               "of dropping them with No Steam logon" } {
+		row( "Fixes", "Keep partner when Steam fails", "They stay connected when Steam can't confirm their logon." );
+		goes_in( stage_t::first_frame );
+	}
+
 	SteamLogon::~SteamLogon( ) {
 		remove( );
 	}
 
-	bool SteamLogon::install( ) {
-		if( m_instance )
-			return false;
-
+	void SteamLogon::install( ) {
 		m_kept.store( 0, std::memory_order_relaxed );
 		m_instance = this;
 
 		// the host's side, then the guest's.
 		if( m_DropDenied.install< &DropDenied >( &sdk::CSteam3Server::DropDenied ) &&
 		    m_Run.install< &Run >( &sdk::CSteam3ClientDenyCallback::table->Run, sdk::engine( ) ) )
-			return true;
+			return;
 
-		remove( );
-		return false;
+		fail( sdk::CSteam3Server::DropDenied.signature( ).ported( )
+		          ? "the engine's Steam deny handlers weren't found on this build; a failed Steam logon check drops the "
+		            "player as the game has it"
+		          : "not ported to this OS yet" );
 	}
 
 	void SteamLogon::remove( ) {
@@ -40,8 +47,12 @@ namespace p2sr {
 		m_instance = nullptr;
 	}
 
+	std::string SteamLogon::detail( ) const {
+		return std::to_string( m_kept.load( std::memory_order_relaxed ) ) + " Steam denies ignored";
+	}
+
 	bool SteamLogon::keep( std::int32_t reason, const char* where ) noexcept {
-		if( !m_enabled.load( std::memory_order_relaxed ) || !steam_logon_kept( reason ) )
+		if( !on( ) || !steam_logon_kept( reason ) )
 			return false;
 
 		// a deny is rare, so each one gets a line, for the player and the tests.

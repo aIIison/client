@@ -1,6 +1,7 @@
 #include "hold_fov.h"
 
 #include "client/split_screen.h"
+#include "fixes.h"
 #include "opcodes.h"
 #include "pattern.h"
 #include "signature_patch.h"
@@ -141,11 +142,11 @@ namespace p2sr {
 		return call_site.add( static_cast< std::ptrdiff_t >( set_value.m_numbered[ 1 ].m_offset ) );
 	}
 
-	HoldFov::~HoldFov( ) {
+	CvarHold::~CvarHold( ) {
 		remove( );
 	}
 
-	bool HoldFov::install( const portal2_modules_t& modules, held_cvar_t cvar ) {
+	bool CvarHold::install( const Module& client, held_cvar_t cvar ) {
 		remove( );
 
 		// the bytes to skip, the same in every copy.
@@ -156,7 +157,6 @@ namespace p2sr {
 
 		// each copy of the layout update has its own entry, and the same bytes at the call, so each is searched by
 		// itself. GCC made only one.
-		const Module&          client = modules.m_client;
 		const Signature* const layouts[ copy_count ]{ &sdk::VGui_OnSplitScreenStateChanged.signature( ),
 		                                              &sdk::RemoveRemoteSplitScreenViewPlayer.signature( ) };
 
@@ -181,13 +181,13 @@ namespace p2sr {
 		return true;
 	}
 
-	void HoldFov::remove( ) {
+	void CvarHold::remove( ) {
 		set_enabled( false );
 		m_sites = { };
 		m_count = 0;
 	}
 
-	void HoldFov::set_enabled( bool enabled ) {
+	void CvarHold::set_enabled( bool enabled ) {
 		if( !installed( ) )
 			return;
 
@@ -209,9 +209,55 @@ namespace p2sr {
 		}
 	}
 
-	void HoldFov::unpatch( ) {
+	void CvarHold::unpatch( ) {
 		for( BytePatch& patch : m_patches )
 			patch.remove( );
+	}
+
+	// -- the rows --
+
+	HoldFov::HoldFov( )
+	    : Feature{ "hold_fov",
+	               "keep the field of view you set (cl_fov) through every load instead of the game putting it back to "
+	               "90" } {
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+	}
+
+	void HoldFov::install( ) {
+		if( !m_hold.install( get< Fixes >( ).modules( ).m_client, held_cvar_t::fov ) )
+			fail( "the client's cl_fov reset wasn't found on this build; cl_fov still works, but the game puts it back "
+			      "to 90 on every load" );
+	}
+
+	void HoldFov::remove( ) {
+		m_hold.remove( );
+	}
+
+	void HoldFov::set_enabled( bool on ) {
+		m_hold.set_enabled( on );
+	}
+
+	HoldViewmodelFov::HoldViewmodelFov( )
+	    : Feature{ "hold_viewmodel_fov",
+	               "keep the portal gun field of view you set (cl_viewmodelfov) through every load instead of the game "
+	               "putting it back to 50" } {
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+	}
+
+	void HoldViewmodelFov::install( ) {
+		if( !m_hold.install( get< Fixes >( ).modules( ).m_client, held_cvar_t::viewmodel_fov ) )
+			fail( "the client's cl_viewmodelfov reset wasn't found on this build; cl_viewmodelfov still works, but the "
+			      "game puts it back to 50 on every load" );
+	}
+
+	void HoldViewmodelFov::remove( ) {
+		m_hold.remove( );
+	}
+
+	void HoldViewmodelFov::set_enabled( bool on ) {
+		m_hold.set_enabled( on );
 	}
 
 }

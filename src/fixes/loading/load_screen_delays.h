@@ -1,8 +1,7 @@
 #pragma once
 
-#include "console_commands.h"
 #include "engine/engine_client.h"
-#include "tier1/convar.h"
+#include "feature.h"
 
 #include <cstddef>
 
@@ -29,24 +28,16 @@ namespace p2sr {
 	// load_screen_delays: while on, the three waits are 0, so a load starts at once and its screen goes as soon as the
 	// level is in. off puts back what the game had. the engine's command path sets them, so their change callbacks
 	// run, and for that the development-only flag comes off until the console registry disconnects.
-	class LoadScreenDelays {
+	class LoadScreenDelays : public Feature< LoadScreenDelays > {
 	public:
-		~LoadScreenDelays( );
+		LoadScreenDelays( );
+		~LoadScreenDelays( ) override;
 
-		// false, changing nothing, when the game lacks one of the cvars.
-		bool install( ConsoleCommandRegistry& commands, sdk::IVEngineClient* engine_client );
-		void remove( );
+		void install( ) override;
+		void remove( ) override;
 
 		// 0 while on, the game's own values while off.
-		void set_enabled( bool enabled ) noexcept;
-
-		bool installed( ) const noexcept {
-			return m_engine_client != nullptr;
-		}
-
-		bool enabled( ) const noexcept {
-			return m_enabled;
-		}
+		void set_enabled( bool on ) override;
 
 	private:
 		// sets all three, to 0 or to what the game had.
@@ -54,7 +45,6 @@ namespace p2sr {
 
 		sdk::IVEngineClient* m_engine_client{ };
 		char                 m_original[ load_screen_delay_count ][ max_cvar_value ]{ };
-		bool                 m_enabled{ };
 	};
 
 }

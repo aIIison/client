@@ -170,6 +170,13 @@ namespace p2sr {
 		const char* m_section{ };
 		const char* m_label{ };
 		const char* m_description{ };
+
+		// the lowest value, where the row counts as off: 0 for most.
+		int m_minimum{ };
+
+		// the switch that stands for this row and a few more in Settings (settings/feature_rows.h, group_rows); null for
+		// none.
+		const char* m_grouped_in{ };
 	};
 
 	inline constexpr feature_info_t feature_table[]{
@@ -425,6 +432,14 @@ namespace p2sr {
 
 	inline const feature_info_t& feature_info( feature_t which ) {
 		return feature_rows( )[ static_cast< std::size_t >( which ) ];
+	}
+
+	// the row of that name, no_feature for none: for what knows a class's row only by name.
+	feature_t row_named( const char* name );
+
+	// one of the rows p2sr_performance switches.
+	inline bool performance_row( feature_t which ) {
+		return feature_info( which ).m_group == feature_group_t::performance;
 	}
 
 	inline feature_values_t default_features( ) noexcept {

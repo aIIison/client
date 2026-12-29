@@ -4,6 +4,7 @@
 #include "feature_table.h"
 
 #include <atomic>
+#include <string>
 
 // something the client does that has a switch. a feature is a class derived from Feature< itself >; its constructor says
 // what its row is, whether a run may use it and what it needs, and the rest of the class does it.
@@ -31,6 +32,11 @@ namespace p2sr {
 			return nullptr;
 		}
 
+		// what a performance fix has done so far, for p2sr_feature; "" for nothing.
+		virtual std::string detail( ) const {
+			return { };
+		}
+
 		// the client's: on( ) from now on.
 		void switch_to( bool on );
 
@@ -48,6 +54,25 @@ namespace p2sr {
 
 		void off_by_default( ) noexcept {
 			m_info.m_default = 0;
+		}
+
+		// a value and not a switch; its lowest is its off.
+		void range( int minimum, int maximum, int default_value ) noexcept {
+			m_info.m_minimum = minimum;
+			m_info.m_maximum = maximum;
+			m_info.m_default = default_value;
+		}
+
+		// Run mode takes a value below this as off.
+		void run_minimum( int value ) noexcept {
+			m_info.m_run_minimum = value;
+		}
+
+		// p2sr_performance switches it with the others. group is the switch in Settings that stands for it and a few more
+		// (settings/feature_rows.h); null for a row of its own.
+		void performance( const char* group = nullptr ) noexcept {
+			m_info.m_group      = feature_group_t::performance;
+			m_info.m_grouped_in = group;
 		}
 
 		// it changes gameplay: Run mode never lets it.
