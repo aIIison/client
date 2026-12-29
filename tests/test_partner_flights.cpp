@@ -2,6 +2,7 @@
 #include "demo_files/demo_gates.h"
 #include "demo_files/demo_presses.h"
 #include "partner_gates_support.h"
+#include "recorded_partner/carried_objects.h"
 #include "recorded_partner/falls.h"
 #include "recorded_partner/press_ticks.h"
 #include "recorded_partner/replay.h"
@@ -698,6 +699,26 @@ namespace p2sr::tests {
 			return turned && left;
 		}
 
+		// let go right behind the pair: the last packet in hand still has it on the near side, the player not. ours
+		// comes out in its hands all the same (Behind the Scenes' disk, put into its slot through a portal).
+		bool test_carried_let_go_behind( ) {
+			replay_demo_t   demo = carried_through( false );
+			partner_held_t& cube = demo.m_held.front( );
+
+			while( cube.m_path.back( ).m_tick >= 650 )
+				cube.m_path.pop_back( );
+
+			demos::demo_moment_t last = cube.m_path.back( );
+			last.m_tick               = 650;
+			last.m_position.m_x       = 50.0f;
+			cube.m_path.push_back( last );
+			cube.m_to = 652;
+
+			const carried_world_t world = play_carried( demo );
+
+			return world.m_moves == 1 && std::fabs( world.m_cube.m_x - far_side - 51.0f ) <= recorded_partner::held_reach;
+		}
+
 		// the run: the lever pressed with use at 640, ours swung at 643, the other
 		// player's at 650, and a door at 655 that stays open.
 		replay_demo_t levers_run( ) {
@@ -999,6 +1020,7 @@ namespace p2sr::tests {
 		    { "partner falls", test_falls },
 		    { "partner gates ball flight", test_ball_flight },
 		    { "partner carries through turned", test_carried_through_turned },
+		    { "partner carries, let go behind a pair", test_carried_let_go_behind },
 		    { "partner gates press together", test_press_together },
 		};
 	}

@@ -170,9 +170,9 @@ namespace p2sr::recorded_partner {
 	// the player's eye, one place for each of the player's moments in hand.
 	void guess_held_path( const std::vector< demos::demo_moment_t >& moments, demos::carried_t& carried );
 
-	// where an object the run's player at then held at object is held by a
-	// player at to: the same distance from its eye, along its view.
-	vector_t held_in_front( const path_t& then, const vector_t& object, const path_t& to ) noexcept;
+	// where the game holds an object for a player: along their view, as far from the eye as the run held it up to a tick.
+	vector_t held_in_front( const replay_demo_t& demo, const partner_held_t& held, std::int32_t tick,
+	                        const path_t& player ) noexcept;
 
 	// leaves the strikes, by tick, whose beam end was on what the run held then: what that object turned on
 	// happened on its laser's thinks.

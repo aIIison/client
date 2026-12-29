@@ -426,7 +426,8 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
   entity and place.
 - **Objects** (`demos::read_carried`): the first packet in hand and the first out of it. One made during
   the run (a dropper's cube) has no place in the demo, so while held it is taken to be 64 units in front
-  of the eye (`guess_held_path`).
+  of the eye (`guess_held_path`). Where the demo can't say where it was, as while it goes through a portal, it is as
+  far in front of the eye as the last packet had it that shows both on one side (`held_in_front`).
 - **Portals:** the run's own portal gates with their place and facing.
 
 **Live** (`Replay::outcomes`):
