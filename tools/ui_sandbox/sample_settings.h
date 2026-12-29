@@ -30,4 +30,8 @@ namespace p2sr::sandbox {
 
 	// the tools' rows with buttons, with a pretend state.
 	void add_sample_tool_rows( settings::SettingsScreen& screen );
+
+	// the boards account's row in a state: unlinked, sar (SourceAutoRecord has a key), waiting, checking, linked, named
+	// (linked, with the player's name known), unreached or refused.
+	void add_sample_account_row( settings::SettingsScreen& screen, const std::string& state );
 }

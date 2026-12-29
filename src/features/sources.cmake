@@ -4,6 +4,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/display_format.cpp
 )
 foreach(topic IN ITEMS
+  board_submit
   boards
   challenge_mode
   console

@@ -244,6 +244,11 @@ namespace p2sr::settings {
 		    { "leaderboard_demo_cache_mb", advanced },
 		};
 
+		constexpr layout_row_t submit_rows[]{
+		    { "tool_board_account" },
+		    { "board_submit" },
+		};
+
 		// -- Performance --
 
 		constexpr layout_row_t everything_rows[]{
@@ -365,6 +370,7 @@ namespace p2sr::settings {
 
 		    section( "Demos", demos_page, "Demos", demo_rows, "Commands in demos" ),
 		    section( "Leaderboards", demos_page, "Boards", board_rows, "Demo cache size" ),
+		    section( "Submitting runs", demos_page, "Submitting runs", submit_rows ),
 
 		    section( "Performance", performance_page, "Everything", everything_rows ),
 		    section( "Speed", performance_page, "Speed", speed_rows,

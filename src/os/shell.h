@@ -5,8 +5,8 @@
 #include <string>
 
 // handing things to the desktop: a web page to the system browser, a folder to the
-// file manager, text to and from the clipboard. a program is started and never
-// waited for.
+// file manager, text to and from the clipboard; and where the browser saves a download.
+// a program is started and never waited for.
 namespace p2sr::os {
 	// whether text is a URL open_url accepts: http:// or https://, a host,
 	// and nothing the shell could read as more than one argument (no space,
@@ -53,4 +53,7 @@ namespace p2sr::os {
 	// thread, like copy_text. false, out emptied, when the clipboard holds no
 	// text or couldn't be read.
 	bool paste_text( std::string& out );
+
+	// the player's Downloads folder, UTF-8 with '/' separators; empty when the system doesn't say.
+	std::string downloads_folder( );
 }

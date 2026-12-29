@@ -183,7 +183,13 @@ namespace p2sr {
 			return !error;
 		}
 
-		bool write_replacing( const std::string& path, const std::string& text, bool durable ) {
+		enum class write_t : std::uint8_t {
+			plain,
+			durable,
+			secret
+		};
+
+		bool write_replacing( const std::string& path, const std::string& text, write_t how ) {
 			const fs::path target    = fs::u8path( path );
 			fs::path       temporary = target;
 			temporary += ".tmp";
@@ -192,12 +198,20 @@ namespace p2sr {
 			if( !file )
 				return false;
 
+			// a secret isn't written before nobody else can read it.
+			std::error_code open_to_others;
+			if( how == write_t::secret )
+				fs::permissions( temporary, fs::perms::owner_read | fs::perms::owner_write, open_to_others );
+
 			// write the text beside the file. a full disk may show only as it is closed.
-			file.write( text.data( ), static_cast< std::streamsize >( text.size( ) ) );
+			if( !open_to_others )
+				file.write( text.data( ), static_cast< std::streamsize >( text.size( ) ) );
+
 			file.close( );
 
 			// for a durable write it has to be on the disk before it gets the file's name.
-			const bool written = file && ( !durable || os::sync_file( temporary.u8string( ) ) );
+			const bool durable = how == write_t::durable;
+			const bool written = file && !open_to_others && ( !durable || os::sync_file( temporary.u8string( ) ) );
 
 			// put it in the file's place. one that didn't get there doesn't stay.
 			if( !written || !rename_over( temporary, target ) ) {
@@ -218,11 +232,15 @@ namespace p2sr {
 	}
 
 	bool write_file( const std::string& path, const std::string& text ) {
-		return write_replacing( path, text, false );
+		return write_replacing( path, text, write_t::plain );
 	}
 
 	bool write_file_durable( const std::string& path, const std::string& text ) {
-		return write_replacing( path, text, true );
+		return write_replacing( path, text, write_t::durable );
+	}
+
+	bool write_private_file( const std::string& path, const std::string& text ) {
+		return write_replacing( path, text, write_t::secret );
 	}
 
 	std::string move_aside( const std::string& path ) {

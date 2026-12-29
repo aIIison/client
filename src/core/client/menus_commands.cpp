@@ -239,6 +239,15 @@ namespace p2sr {
 				++( is_friend ? counts.m_friend_pictures : counts.m_stranger_pictures );
 		}
 
+		// p2sr_test_board_account <button>: a button of the boards account's row (tests/game/board_submit.cfg).
+		void test_board_account_command( const sdk::CCommand& command ) {
+			board_submit::BoardSubmit& account = g_client.menus( ).m_board_submit;
+			const auto                 button  = static_cast< std::size_t >( std::atoi( command.Arg( 1 ) ) );
+
+			console_print( "[p2sr] board submit: pressed \"%s\"\n", account.row( ).label( button ) );
+			account.press( button );
+		}
+
 		// p2sr_test_board_pictures [map]: counts the board's rows and their Steam pictures, on that
 		// chamber's Board tab when a map is given (tests/game/board_avatars.cfg).
 		void test_board_pictures_command( const sdk::CCommand& command ) {
@@ -531,6 +540,11 @@ namespace p2sr {
 		// the rest only for a scripted check.
 		if( !m_client->test_mode( ) )
 			return;
+
+		engine.add_command( "p2sr_test_board_account",
+		                    "Press a button of the boards account's row, 0 for the one at the right (test mode only): "
+		                    "p2sr_test_board_account <button>.",
+		                    &test_board_account_command );
 
 		engine.add_command( "p2sr_test_board_pictures",
 		                    "Open the browser's Board tab on a chamber and count its rows' pictures (test mode only): "
