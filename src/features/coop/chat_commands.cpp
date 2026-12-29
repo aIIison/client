@@ -119,8 +119,8 @@ namespace p2sr::chat {
 
 		void print_chat_lines( const Chat& chat ) {
 			// the three newest kept lines, oldest first, with who sent them.
-			const History& history = chat.history( );
-			const std::size_t    first   = history.size( ) > 3 ? history.size( ) - 3 : 0;
+			const History&    history = chat.history( );
+			const std::size_t first   = history.size( ) > 3 ? history.size( ) - 3 : 0;
 
 			for( std::size_t index = first; index < history.size( ); ++index )
 				console_print( "[p2sr] chat line: player %d: %s\n", history.at( index ).m_player,
