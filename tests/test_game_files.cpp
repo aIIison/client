@@ -8,6 +8,7 @@
 #include "modpacks/vpk.h"
 #include "test_support.h"
 #include "tests.h"
+#include "user_data.h"
 
 #include <atomic>
 #include <cstdint>
@@ -559,7 +560,18 @@ namespace p2sr::tests {
 			return same( "early", verify_lines( early ), in_early ) && same( "late", verify_lines( late ), in_late );
 		}
 
+		// the game's file functions give a VPK's path in lowercase, which names nothing on Linux.
+		bool test_path_capitals( ) {
+			const TempFolder folder{ "capitals" };
+			const bool       written = put_file( folder.file( "Portal 2/Portal2/pak01_dir.vpk" ), "vpk" );
+			const auto       found   = fs::u8path( os::path_from_game( folder.file( "portal 2/portal2/pak01_dir.vpk" ) ) );
+			const auto       missing = folder.file( "portal 2/portal2/pak02_dir.vpk" );
+
+			return written && fs::exists( found ) && !fs::exists( fs::u8path( os::path_from_game( missing ) ) );
+		}
+
 		constexpr test_t tests[]{
+		    { "game files path capitals", test_path_capitals },
 		    { "game files folders", test_game_folders },
 		    { "game files unread", test_unread_content },
 		    { "game files linked folders", test_linked_folders },

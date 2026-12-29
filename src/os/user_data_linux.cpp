@@ -1,12 +1,36 @@
 #include "user_data.h"
 
+#include "text.h"
+
 #include <fcntl.h>
 #include <unistd.h>
 
 #include <cstdlib>
 #include <ctime>
+#include <filesystem>
 
 namespace p2sr::os {
+	namespace {
+		namespace fs = std::filesystem;
+
+		// the name something has in a folder, for one with other capitals. as it was when there is none.
+		fs::path name_on_disk( const fs::path& folder, const fs::path& name ) {
+			std::error_code error;
+
+			if( fs::exists( folder / name, error ) )
+				return name;
+
+			for( fs::directory_iterator entry{ folder, error }, end; !error && entry != end; entry.increment( error ) ) {
+				const fs::path found = entry->path( ).filename( );
+
+				if( lowercase( found.string( ) ) == lowercase( name.string( ) ) )
+					return found;
+			}
+
+			return name;
+		}
+	}
+
 	std::string user_data_folder( ) {
 		const char* data = std::getenv( "XDG_DATA_HOME" );
 		if( data && data[ 0 ] == '/' )
@@ -28,7 +52,18 @@ namespace p2sr::os {
 	}
 
 	std::string path_from_game( const std::string& path ) {
-		return path;
+		std::error_code error;
+
+		if( fs::exists( path, error ) )
+			return path;
+
+		// the game gives a VPK's path in lowercase.
+		fs::path found;
+
+		for( const fs::path& name : fs::path{ path } )
+			found /= found.empty( ) ? name : name_on_disk( found, name );
+
+		return found.string( );
 	}
 
 	void local_time_text( char ( &out )[ 32 ] ) noexcept {

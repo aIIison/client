@@ -24,8 +24,8 @@ namespace p2sr::os {
 	// one with other letters gives its short name; empty when it has none. the folder has to exist.
 	std::string game_path( const std::string& folder );
 
-	// a path the game's file functions gave, as the client writes one: UTF-8 with '/', and long names for short ones
-	// where the file is there.
+	// a path the game's file functions gave, as the client writes one: UTF-8 with '/', and where the file is there, long
+	// names for short ones and the capitals it has on disk.
 	std::string path_from_game( const std::string& path );
 
 	// the local time as "hh:mm:ss.mmm", for log lines.
