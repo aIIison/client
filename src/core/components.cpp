@@ -25,19 +25,22 @@ namespace p2sr {
 			std::vector< feature_t >      m_row_of;  // and no_feature for what isn't a feature
 		};
 
+		using made_t = std::pair< std::unique_ptr< Component >, component_entry_t* >;
+
+		// by name, then by stage, so that every start has the same order.
+		bool goes_before( const made_t& a, const made_t& b ) {
+			const int names = std::strcmp( a.first->name( ), b.first->name( ) );
+
+			return names ? names < 0 : a.first->stage( ) < b.first->stage( );
+		}
+
 		known_t ask_components( ) {
-			using made_t = std::pair< std::unique_ptr< Component >, component_entry_t* >;
 			std::vector< made_t > all;
 
 			for( component_entry_t* entry : entries( ) )
 				all.emplace_back( entry->m_make( ), entry );
 
-			// by name, then by stage, so that every start has the same order.
-			std::sort( all.begin( ), all.end( ), []( const made_t& a, const made_t& b ) {
-				const int names = std::strcmp( a.first->name( ), b.first->name( ) );
-
-				return names ? names < 0 : a.first->stage( ) < b.first->stage( );
-			} );
+			std::sort( all.begin( ), all.end( ), &goes_before );
 
 			known_t known;
 
