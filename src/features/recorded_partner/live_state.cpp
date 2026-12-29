@@ -457,7 +457,7 @@ namespace p2sr::recorded_partner {
 		return -1;
 	}
 
-	bool Replay::hands_over( std::int32_t entity ) const noexcept {
+	bool Replay::hands_over( const partner_drop_t& drop ) const noexcept {
 		if( m_exact )
 			return false;
 
@@ -467,10 +467,14 @@ namespace p2sr::recorded_partner {
 
 			// does it keep this object for them?
 			if( tie.m_kind != tie_kind_t::keep || tie.m_touch.m_kind != thing_kind_t::object ||
-			    tie.m_touch.m_entity != entity )
+			    tie.m_touch.m_entity != drop.m_entity )
 				continue;
 
 			if( state.m_touched || state.m_over )
+				continue;
+
+			// one it threw to them goes the run's way: in our game's own it can land anywhere.
+			if( tie.m_touch.m_first > drop.m_from + hit_gap )
 				continue;
 
 			// from its pickup to where it waits for them.

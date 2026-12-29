@@ -570,16 +570,20 @@ namespace p2sr::tests {
 		}
 
 		// what it hands over: the run's flight of the object isn't played before
-		// the runner has it, nor out of their hands after.
+		// the runner has it, nor out of their hands after. what it threw to them flies as in the run.
 		bool test_clock_tie_hands_over( ) {
 			bool passed = true;
 
-			// the run drops object 7, with and without a tie for it.
-			for( const bool tied : { true, false } ) {
+			// the run drops object 7 at 645: nobody takes it, out of its hands, or long after the throw.
+			for( const std::int32_t taken : { -1, 641, 660 } ) {
 				replay_demo_t demo = tied_run( { } );
+				const bool    tied = taken == 641;
 
-				if( tied )
-					demo.m_ties = { tie_at( thing_kind_t::object, 650, 640 ) };
+				if( taken >= 0 ) {
+					demo.m_ties                      = { tie_at( thing_kind_t::object, 650, 640 ) };
+					demo.m_ties[ 0 ].m_touch.m_first = taken;
+					demo.m_ties[ 0 ].m_touch.m_last  = taken;
+				}
 
 				partner_drop_t drop{ };
 				drop.m_entity = 7;
@@ -606,7 +610,7 @@ namespace p2sr::tests {
 
 				const bool theirs = rig.m_entities[ 7 ].m_position.m_y == 0.0f && rig.m_replay.track( ) > 660.0;
 				if( ( stays && theirs ) != tied ) {
-					std::printf( "    clock tie hands over: tied %d stays %d theirs %d\n", tied, stays, theirs );
+					std::printf( "    clock tie hands over: taken at %d stays %d theirs %d\n", taken, stays, theirs );
 					passed = false;
 				}
 			}

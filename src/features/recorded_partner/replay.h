@@ -850,9 +850,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t our_object( std::int32_t entity ) const noexcept;
 		std::int32_t known_object( std::int32_t entity ) const noexcept;
 
-		// the partner has an object of the run's in its hands for the runner to
-		// take (a keep), and they haven't yet.
-		bool hands_over( std::int32_t entity ) const noexcept;
+		// the partner lets go of what the runner takes out of its hands in the run (a keep), and they haven't yet.
+		bool hands_over( const partner_drop_t& drop ) const noexcept;
 
 		// the other player is there and our game lets the two block each other.
 		bool robots_collide( ) const;

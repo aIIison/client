@@ -608,7 +608,7 @@ namespace p2sr::recorded_partner {
 		if( !m_exact && holds( 1 - m_slot, our_object( drop.m_entity ) ) )
 			drop.m_checked = true;
 
-		if( drop.m_checked || hands_over( drop.m_entity ) )
+		if( drop.m_checked || hands_over( drop ) )
 			return;
 
 		// where did the run have it?
