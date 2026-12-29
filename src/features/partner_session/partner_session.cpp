@@ -6,6 +6,7 @@
 #include "console.h"
 #include "partner_sets/partner_sets.h"
 #include "recorded_partner/test_drive.h"
+#include "report.h"
 
 #include <cstdio>
 #include <cstring>
@@ -461,5 +462,13 @@ namespace p2sr::partner_session {
 		               next.m_visit );
 
 		return line;
+	}
+
+	void PartnerSession::report( Report& report ) const {
+		report.state( "partner_session", m_active ? "on" : "off" );
+		report.value( "robot", robot_name( m_robot ) );
+		report.value( "map", m_active ? m_plan.level( ).m_map : nullptr );
+		report.value( "waits", m_waits );
+		report.value( "ends_here", m_active && !m_plan.next( ).m_map );
 	}
 }

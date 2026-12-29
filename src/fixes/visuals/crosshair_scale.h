@@ -46,6 +46,7 @@ namespace p2sr {
 
 		void install( ) override;
 		void remove( ) override;
+		void report( Report& report ) const override;
 
 		// the size to draw at. built panels take it at once.
 		void follow( ) override;

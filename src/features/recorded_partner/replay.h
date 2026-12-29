@@ -147,6 +147,25 @@ namespace p2sr::recorded_partner {
 		// goes by the timing its level started with, as if it had all along.
 		void keep_in_step( bool in_step );
 
+		// what it does now besides the run's own inputs, for the demos (replay_report.cpp).
+		struct doings_t {
+			const char* m_timing{ "off" };  // "exact" or "adaptive" while it plays
+			bool        m_undamaged{ };     // our game can't hurt its robot
+			bool        m_recovers{ };      // it may go back in its run
+			bool        m_goes_back{ };     // and does
+
+			// the objects it keeps on the run's path: in its hands, let go, and falling by themselves.
+			bool m_carried{ };
+			bool m_released{ };
+			bool m_falling{ };
+
+			bool m_outcomes{ };     // a press, a pickup or a portal our game missed is done for it
+			bool m_keeps_clear{ };  // it is put beside the other player, not into them
+			bool m_own_view{ };     // its view goes with the run's mouse
+		};
+
+		doings_t doings( ) const noexcept;
+
 		// -- going back in its run --
 
 		// it may go back in its run (docs/recorded_partner.md, "Recoveries"): from the next level start on it also reads

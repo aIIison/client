@@ -42,6 +42,7 @@ namespace p2sr::practice {
 
 		void        install( ) override;
 		std::string status( ) const override;
+		void report( Report& report ) const override;
 
 		// after each tick the server ran.
 		void on_tick( const server_tick_event_t& event );

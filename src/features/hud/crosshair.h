@@ -177,6 +177,7 @@ namespace p2sr::crosshair {
 		// there is nothing to draw with, or a setting or listener was refused.
 		bool install( const crosshair_sources_t& sources );
 		void remove( ) override;
+		void report( Report& report ) const override;
 		void follow( ) override;
 
 		bool installed( ) const noexcept {

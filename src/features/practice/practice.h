@@ -154,6 +154,7 @@ namespace p2sr::practice {
 		void        remove( ) override;
 		void        first_frame( ) override;
 		std::string status( ) const override;
+		void report( Report& report ) const override;
 
 		// adds the settings and listens to mode changes and map loads. false when
 		// any of that failed.

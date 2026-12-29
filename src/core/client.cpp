@@ -458,6 +458,7 @@ namespace p2sr {
 		// the older parts.
 		game( ).report( report );
 		settings( ).m_cvar_rows.report( report );
+		hud( ).m_hud.report( report );
 	}
 
 	run_status_t Client::run_status( ) const noexcept {

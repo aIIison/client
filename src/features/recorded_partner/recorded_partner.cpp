@@ -5,6 +5,7 @@
 #include "display_format.h"
 #include "find_or_add.h"
 #include "level_end.h"
+#include "report.h"
 #include "text.h"
 #include "challenge_mode/cm_model.h"
 #include "coop/robot_switch.h"
@@ -428,6 +429,24 @@ namespace p2sr::recorded_partner {
 		body_status( body, sizeof( body ) );
 
 		return std::string{ "partner body: " } + body;
+	}
+
+	void RecordedPartner::report( Report& report ) const {
+		const char* word = state_word( );
+
+		if( on( ) && m_replay.started( ) )
+			word = "controlling";
+		else if( on( ) && armed( ) )
+			word = m_replay.ready( ) ? "ready" : "preparing";
+		else if( on( ) && m_full.m_on )
+			word = "no_segment";
+		else if( on( ) && m_session )
+			word = "waiting";
+
+		report.state( "recorded_partner", word );
+		report.value( "robot", slot( ) < 0 ? "none" : robot_name( m_robot ) );
+		report.value( "full_run", m_full.m_on );
+		report.value( "run_over", m_full.m_ended || m_full.m_over );
 	}
 
 	void RecordedPartner::body_status( char* text, std::size_t size ) const noexcept {

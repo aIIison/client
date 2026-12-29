@@ -7,6 +7,10 @@
 // the coop progress reset (docs/re/coop.md, "Coop progress reset"), which the rules want before
 // every online coop run: the host's server runs the game's own commands for both players, then
 // everyone goes back to the menu, as a session keeps the progress it was created with.
+namespace p2sr {
+	class Report;
+}
+
 namespace p2sr::coop_lobby {
 
 	// the game's own reset, in order: every map incomplete, every taunt locked.
@@ -43,6 +47,9 @@ namespace p2sr::coop_lobby {
 		kept,     // at least one map is complete
 		cleared,  // no map is
 	};
+
+	// "unknown", "kept" or "cleared", for the demos.
+	const char* progress_word( coop_progress_t progress ) noexcept;
 
 	// how a reset is seen to arrive; each may be null.
 	struct reset_wait_calls_t {
@@ -162,6 +169,8 @@ namespace p2sr::coop_lobby {
 
 		// one frame; true on the frame the pass ended, back at the menu or failed (failure( ) says why).
 		bool frame( const reset_frame_t& frame );
+
+		void report( Report& report ) const;
 
 		// a P2SR host reset this guest's progress (the coop link's line), which now reads as progress.
 		void reset_by_host( coop_progress_t progress ) noexcept;

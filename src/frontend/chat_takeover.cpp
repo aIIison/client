@@ -5,6 +5,7 @@
 #include "coop/chat.h"
 #include "frontend_interface.h"
 #include "game_modules.h"
+#include "report.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -48,6 +49,14 @@ namespace p2sr {
 	std::string ChatTakeover::status( ) const {
 		return std::string{ "chat: " } + ( hooked( ) ? "the client's feed and chat box"
 		                                             : "the game's own until the client's chat HUD is hooked" );
+	}
+
+	void ChatTakeover::report( Report& report ) const {
+		// an open box takes the keys the game would.
+		const bool ours = on( ) && hooked( );
+
+		report.state( "chat_takeover", ours ? "client" : "stock" );
+		report.value( "takes_keys", get< chat::Chat >( ).showing( ) || game_box_open( ) );
 	}
 
 	void ChatTakeover::hook_failed( const char* why ) {

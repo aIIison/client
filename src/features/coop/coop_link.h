@@ -275,6 +275,7 @@ namespace p2sr::coop {
 		void        install( ) override;
 		void        remove( ) override;
 		std::string status( ) const override;
+		void report( Report& report ) const override;
 
 		// listens to the timer's and the level's events; false when a source is missing or a listener
 		// couldn't be added.
@@ -482,6 +483,10 @@ namespace p2sr::coop {
 		// coop_link_fullgame.cpp: a fullgame run on both screens.
 
 		bool listen( Events& events );
+
+		// report's parts.
+		void report_session( Report& report ) const;
+		void report_clocks( Report& report ) const;
 
 		// status's lines.
 		std::string timer_status( coop_role_t role, coop_partner_t partner ) const;

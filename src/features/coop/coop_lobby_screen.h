@@ -162,6 +162,7 @@ namespace p2sr::coop_lobby {
 		void        remove( ) override;
 		void        first_frame( ) override;
 		std::string status( ) const override;
+		void report( Report& report ) const override;
 
 		bool install( const sources_t& sources );
 

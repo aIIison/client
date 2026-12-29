@@ -79,6 +79,7 @@ namespace p2sr::route_line {
 
 		void        install( ) override;
 		void        remove( ) override;
+		void        report( Report& report ) const override;
 		void        follow( ) override;
 		std::string status( ) const override;
 		const char* waits_for( ) const override;

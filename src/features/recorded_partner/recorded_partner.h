@@ -181,6 +181,7 @@ namespace p2sr::recorded_partner {
 		void        remove( ) override;
 		void        first_frame( ) override;
 		std::string status( ) const override;
+		void report( Report& report ) const override;
 
 		// off: a partner in play stops, and none starts.
 		void set_enabled( bool enabled ) override;
@@ -327,6 +328,10 @@ namespace p2sr::recorded_partner {
 		// dropped objects put on the run's path since the partner started.
 		std::uint32_t placed_drops( ) const noexcept {
 			return m_replay.placed_drops( );
+		}
+
+		const Replay& replay( ) const noexcept {
+			return m_replay;
 		}
 
 		// the demo in play, as read: its run's start, gates and

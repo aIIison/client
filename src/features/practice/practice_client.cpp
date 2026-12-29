@@ -10,6 +10,7 @@
 #include "fps/multicore.h"
 #include "practice_rows.h"
 #include "recorded_partner/recorded_partner.h"
+#include "report.h"
 #include "run/instant_restart.h"
 #include "server/entities.h"
 #include "takeover/takeover.h"
@@ -181,6 +182,25 @@ namespace p2sr::practice {
 		const char* const problem = cheats_problem( );
 
 		return problem ? std::string{ "practice cheats: not turned on: " } + problem : std::string{ };
+	}
+
+	void Practice::report( Report& report ) const {
+		// a tool that is on can be used now. whether a coop guest may use it too is the host's say.
+		const Config* config = m_sources.m_config;
+
+		report.state( "savestates", get< Savestates >( ).state_word( ) );
+		report.value( "ready", m_installed && !get< Savestates >( ).instant_problem( ) );
+		report.value( "guest_allowed", m_installed && config->toggle( m_guest_savestates_setting ) );
+		report.value( "asked_host", m_host_load_slot != 0 );
+
+		report.state( "teleports", get< Teleports >( ).state_word( ) );
+		report.value( "guest_allowed", m_installed && config->toggle( m_guest_bookmarks_setting ) );
+
+		report.state( "noclip", get< Noclip >( ).state_word( ) );
+		report.value( "flying", m_installed && noclipping( ) );
+
+		report.state( "timescale", get< Timescale >( ).state_word( ) );
+		report.value( "changed", m_installed && timescaled( ) );
 	}
 
 	// -- instant savestates --

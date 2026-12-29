@@ -5,6 +5,7 @@
 #include "client/run_part.h"
 #include "clock.h"
 #include "console.h"
+#include "report.h"
 #include "text.h"
 
 #include <algorithm>
@@ -165,6 +166,47 @@ namespace p2sr::fullgame {
 		m_watch_poll   = nullptr;
 	}
 
+	void Timer::report( Report& report ) const {
+		report_run( report );
+		report_setups( report );
+	}
+
+	void Timer::report_run( Report& report ) const {
+		const char* word = state_word( );
+
+		// switched on, but a session with a recorded partner turns it off meanwhile.
+		if( on( ) && !enabled( ) )
+			word = "suspended";
+		else if( on( ) && running( ) )
+			word = waiting( ) ? "waiting" : "timing";
+		else if( on( ) )
+			word = "ready";
+
+		report.state( "autosplitter", word );
+		report.value( "category", m_category->m_id );
+		report.value( "start", m_start_choice->m_id );
+		report.value( "splits", m_chapter_splits ? "chapters" : "maps" );
+		report.value( "host_run", m_following );
+	}
+
+	// what the player is given at the start of a chapter's run.
+	void Timer::report_setups( Report& report ) const {
+		const chapter_setup_t wanted = setup( );
+
+		report.state( "fullgame_chapter_betsrighter", setup_word( wanted.m_betsrighter, m_given.m_betsrighter ) );
+		report.state( "fullgame_chapter_fly", setup_word( wanted.m_fly, m_given.m_fly ) );
+	}
+
+	const char* Timer::setup_word( bool wanted, bool given ) const noexcept {
+		if( given )
+			return m_setup_failed ? "failed" : "applied";
+
+		if( !wanted )
+			return "off";
+
+		return m_setup_pending ? "requested" : "on";
+	}
+
 	// -- the rules --
 
 	void Timer::judge_map( ) {
@@ -291,6 +333,10 @@ namespace p2sr::fullgame {
 		const bool first_map  = std::strcmp( m_map, m_category->m_first_map ) == 0;
 		const bool run_begins = !running( ) && !m_following && first_map;
 		m_setup_pending       = run_begins && m_own_map && setup( ).any( );
+
+		// what the run before was given went with its player.
+		if( !running( ) )
+			m_given = { };
 
 		// did the map an end rule waited on lead on to this one?
 		const bool ended = m_end_pending && m_own_map && leads_to( *m_category, m_run_map, m_map );
@@ -882,6 +928,14 @@ namespace p2sr::fullgame {
 		row( "Fullgame", "Load removal", "Pauses the timer while the game loads." );
 		goes_in( stage_t::fullgame );
 		needs< Timer >( );
+	}
+
+	void LoadRemoval::report( Report& report ) const {
+		// a coop host's client counts its run by its own setting, which doesn't come over the link.
+		const bool follows = get< Timer >( ).following( );
+
+		report.state( "load_removal", follows ? "unknown" : state_word( ) );
+		report.value( "clock_owner", follows ? "host" : "own" );
 	}
 
 	// the timer removes them until it is told not to, so it hears a row that was never on too.

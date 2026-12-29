@@ -1,5 +1,7 @@
 #include "progress_reset.h"
 
+#include "report.h"
+
 #include <cmath>
 
 // the coop progress reset: the commands, the wait for them to arrive, and the pass around both.
@@ -18,6 +20,11 @@ namespace p2sr::coop_lobby {
 				return reset_mark_t::unconfirmed;
 			}
 		}
+	}
+
+	const char* progress_word( coop_progress_t progress ) noexcept {
+		static constexpr const char* words[]{ "unknown", "kept", "cleared" };
+		return words[ static_cast< std::size_t >( progress ) ];
 	}
 
 	const char* reset_status_text( bool resetting, reset_mark_t you, reset_mark_t partner, bool guest ) noexcept {
@@ -224,6 +231,24 @@ namespace p2sr::coop_lobby {
 
 		if( frame.m_host_in_map )
 			m_actions.m_leave_map( m_actions.m_context );
+	}
+
+	void ProgressReset::report( Report& report ) const {
+		static constexpr const char* phases[]{ "idle", "loading", "settling", "leaving" };
+		static constexpr const char* marks[]{ "none", "reset", "unconfirmed", "kept" };
+
+		report.state( "coop_progress_reset", phases[ static_cast< std::size_t >( m_phase ) ] );
+		report.value( "own", marks[ static_cast< std::size_t >( m_you ) ] );
+		report.value( "partner", marks[ static_cast< std::size_t >( m_partner ) ] );
+		report.value( "failed", m_failure[ 0 ] != '\0' );
+
+		// the dialogue's flags go with this player's progress, where the server let them be set.
+		const char* dialogue = m_you == reset_mark_t::none ? "none" : "reset";
+
+		if( m_dialogue_kept )
+			dialogue = "kept";
+
+		report.state( "coop_dialogue_reset", dialogue );
 	}
 
 	void ProgressReset::reset_by_host( coop_progress_t progress ) noexcept {

@@ -226,6 +226,7 @@ namespace p2sr::ghost {
 
 		void        install( ) override;
 		void        remove( ) override;
+		void        report( Report& report ) const override;
 		std::string status( ) const override;
 
 		// allocates both buffers, starts the file worker and listens to the

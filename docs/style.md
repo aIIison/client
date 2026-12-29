@@ -224,6 +224,10 @@ void ButtonStick::install( ) {
 - **The order comes from `needs< X >( )`** (X first, and this one off when X is) and `after< X >( )` (X first, both hear the
   same event). Never rely on an order that isn't said there: a test mixes it.
 - **Off costs nothing:** what `listen` names hears nothing while the feature is off.
+- **`report( )` says what it is really doing**, for the demos (`src/core/report.h`): a word and the values that change
+  what it does, where its row's value and state don't already say it. It is asked once a tick while a demo records, so it
+  only reads members, and it names the same states whatever happens. It never names a key as text, a path, an address, a
+  Steam ID or a text of the player's.
 - It reaches the rest of the client with `events( )`, `config( )`, `store( )`, `ui( )`, `game( )` and `get< X >( )`.
 - **A HUD element's document** reads the element's values by the names its constructor gives them, and its options as
   `option_<id>`.

@@ -284,13 +284,23 @@ namespace p2sr::restart {
 	void Restart::report( Report& report ) const {
 		const char* word = state_word( );
 
-		if( on( ) )
-			word = m_armed ? "armed" : "waiting";
+		// a takeover played the attempt's start; else there is no PB, or no attempt.
+		const bool taken_over = m_sources.m_taken_over && m_sources.m_taken_over( m_sources.m_taken_over_context );
+
+		if( on( ) && m_armed )
+			word = "armed";
+		else if( on( ) )
+			word = taken_over ? "inhibited" : "waiting";
 
 		report.state( "auto_restart", word );
 
 		if( m_armed )
 			report.value( "margin_ticks", m_margin );
+
+		// a coop run's progress is reset before it starts again.
+		report.state( "coop_run_reset", m_reset_map ? "waiting" : "off" );
+		report.value( "partner_confirmed", m_reset_wait.confirmed( ) );
+		report.value( "own_progress", coop_lobby::progress_word( m_reset_wait.progress( ) ) );
 	}
 
 	void Restart::say_once( const char* why ) {

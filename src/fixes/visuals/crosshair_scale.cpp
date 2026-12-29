@@ -4,6 +4,7 @@
 #include "console.h"
 #include "engine/engine_client.h"
 #include "fixes.h"
+#include "report.h"
 
 #include <cmath>
 #include <cstring>
@@ -94,6 +95,13 @@ namespace p2sr {
 
 		if( m_instance == this )
 			m_instance = nullptr;
+	}
+
+	void CrosshairScale::report( Report& report ) const {
+		report.state( "crosshair_pixels", resized( ) ? "resized" : "stock" );
+		report.value( "pixels", m_pixels );
+		report.value( "reference_height", m_reference );
+		report.value( "brackets", !m_hide_brackets );
 	}
 
 	void CrosshairScale::follow( ) {

@@ -21,6 +21,7 @@ namespace p2sr {
 		// waits for the client module, then hooks it once.
 		void install( ) override;
 		void remove( ) override;
+		void report( Report& report ) const override;
 
 		bool hooked( ) const noexcept {
 			return m_ShowConsole.installed( ) && m_Activate.installed( );

@@ -1,6 +1,7 @@
 #include "robot_switch.h"
 
 #include "challenge_mode/cm_model.h"
+#include "report.h"
 
 #include <cstdio>
 
@@ -55,6 +56,25 @@ namespace p2sr::coop {
 		                                                           this );
 		m_installed = false;
 		m_cheats_on = false;
+	}
+
+	void RobotSwitch::report( Report& report ) const {
+		if( !m_installed ) {
+			report.state( "ss_robot_switch", "unavailable" );
+			return;
+		}
+
+		void* const      context     = m_sources.m_context;
+		const bool       splitscreen = m_sources.m_splitscreen( context );
+		const bool       loading     = m_sources.m_loading( context );
+		const run_mode_t mode        = m_sources.m_mode( context );
+		const char*      why         = switch_refusal( splitscreen, loading, mode, m_sources.m_solo_category( context ) );
+
+		// a switch lets go of every held button first.
+		report.state( "ss_robot_switch", why ? "blocked" : "ready" );
+		report.value( "controls", m_sources.m_controlled( context ) == 0 ? "blue" : "orange" );
+		report.value( "own", m_sources.m_own( context ) == 0 ? "blue" : "orange" );
+		report.value( "cheats_by_it", m_cheats_on );
 	}
 
 	void RobotSwitch::say( const char* why ) {

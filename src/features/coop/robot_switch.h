@@ -60,6 +60,7 @@ namespace p2sr::coop {
 
 		void install( ) override;
 		void remove( ) override;
+		void report( Report& report ) const override;
 		void first_frame( ) override;
 
 		bool install( const robot_switch_sources_t& sources );

@@ -5,6 +5,7 @@
 #include "client.h"
 #include "client/game_part.h"
 #include "game_state.h"
+#include "report.h"
 #include "run/ghost.h"
 #include "text.h"
 #include "vector_maths.h"
@@ -225,6 +226,19 @@ namespace p2sr::route_line {
 		hide( );
 		m_events->remove_listeners( this );
 		m_events = nullptr;
+	}
+
+	void RouteLine::report( Report& report ) const {
+		const char* word = state_word( );
+
+		if( on( ) )
+			word = m_shapes > 0 ? "drawn" : "hidden";
+
+		// it leads along the ghost's run.
+		report.state( "route_line", word );
+
+		if( on( ) )
+			report.value( "why_hidden", m_hidden );
 	}
 
 	// -- the player's place on the route --

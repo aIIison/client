@@ -35,6 +35,7 @@ namespace p2sr::coop {
 
 		// the row, the hold, and whether each player's last command carries the remote view.
 		std::string status( ) const override;
+		void report( Report& report ) const override;
 
 		// adds the setting and the listeners; false, with nothing added, when one couldn't be.
 		bool install( const remote_view_sources_t& sources );

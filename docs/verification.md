@@ -382,7 +382,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
 | `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | required in the first demo of a fullgame run started from a save, optional in later demos of that run (#1344, #1972) |
-| `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `action`, `game file`, `mod`, `timing`, `script`, `entity input` or `gameplay`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
+| `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `action`, `game file`, `mod`, `timing`, `script`, `entity input`, `gameplay` or `state`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
 | `0x2E` content mods | u8 count (0: none), then each loaded content mod: its id, u8 approved, the 32-byte BLAKE3 hash of its files (zeros: unreadable) | at the start; they load only with the game (#1758) |
 | `0x2F` content mods, continued | u8 count, then content mods: more of the list just before | when the list needs more than one message |
 | `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
@@ -392,6 +392,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x34` held | a moment: `<yyyy-mm-dd hh:mm:ss.mmm> UTC, tick <n> of <map>`, the game's tick (only the time before any map); u8 what the message is of: 0 from before the file, 1 what is so as the file starts, 2 later in it | before a message that waited: the next message is of that moment, not of the demo's tick (#2198) |
 | `0x35` end | `level over` or `stopped` | the client's last message in every file (#2198) |
 | `0x36` more splits | SAR's 0x12 layout: more of the `0x0A` or `0x12` just before, whose list and total go on here | when the splits need more than one message (#2198) |
+| `0x37` state | name, `<what it is doing> <value>=<what it is>…` | what each feature is really doing, which its row and its setting don't say: at the start; each change, looked for once a tick (#2199). [What a demo says of each feature](#what-a-demo-says-of-each-feature) lists them |
 | `0x40` clamped frames | u8 paused, u8 count (up to 160), then each frame the engine counted as another length than it had: u32 tick, f32 seconds it had, f32 seconds it counted as | in play and pauses, in their order; together, once a second at most or when 160 are there (#2201) |
 | `0x41` frame setup | `fps_max <n>[ lifted for a load], 1 ms floor <on\|off\|unknown>, fixed step <ms\|none>, forced pacing <ms\|none>` | what frames are counted under from the next one on: at the first frame of play in a file; each change in play (#2201) |
 | `0x42` first frame | `at tick <n>: <ms> ms passed, <ms> ms to the engine, counted as <ms> ms; <frame setup>` | a level's first frame that is played, under the setup it was counted with, once per level and file (#2201) |
@@ -966,6 +967,123 @@ These settings of the client's pages aren't in the feature table. Each sets some
 | Slow walk and its speed (`cl_forwardspeed`, `cl_backspeed`, `cl_sidespeed`) | R-cmd (Functional, 0 to 175) | the speed stops at 175, the game's own; the rules check above covers the cvars (maintainer, 2026-12-12) |
 | Always show partner's view (`+remote_view`) | R-cmd (Non-functional) | the game's own picture of the partner's view, kept open (maintainer, 2026-12-09) |
 | Key binds and custom actions | R-script | up to one Action command per press or release is the player's to keep to; the badge doesn't check it, each demo lists every press that ran one (see *Key presses and releases*) |
+
+### What a demo says of each feature
+
+One line for each field of #2199: the record that proves it, and what it looks like. A `0x37` state begins with a word
+for what the feature is doing now. `off`: the player has it off. `blocked`: it is on, and Run mode or the level keeps it
+off. `unavailable`: this game can't have it. `unknown`: it is the coop host's, and a guest can't see it. Then come the
+values that change what it does. `F` numbers without a line are listed in the issue's comments or still to do.
+
+| Field | Name | Record | Example |
+|---|---|---|---|
+| F1 | `cm_timer` | `0x24`, `0x23 cm_timer` | `start …`, `finish …` |
+| F2 | `autosplitter` | `0x37 autosplitter` | `timing category=sp start=vault splits=chapters host_run=off` |
+| F3 | `load_removal` | `0x37 load_removal` | `unknown clock_owner=host` |
+| F5 | `auto_demos` | `0x23 auto_demos`, `0x2D`, `0x34`, `0x35` | `1 active allowed`; `level over` |
+| F7 | `pb_ghost` | `0x37 pb_ghost` | `drawn source=world_record robot=none run_ticks=573 as=figure` |
+| F8 | `auto_restart` | `0x37 auto_restart` | `armed margin_ticks=30` |
+| F11 | `savestates` | `0x37 savestates`, `0x30` | `blocked ready=on guest_allowed=on asked_host=off` |
+| F12 | `teleports` | `0x37 teleports`, `0x37 coop_peer` | `on guest_allowed=on` |
+| F13 | `noclip` | `0x37 noclip` | `on flying=on` |
+| F14 | `timescale` | `0x37 timescale`, `0x02 host_timescale` | `on changed=on`; `0.5` |
+| F18 | `frame_limiter` | `0x37 frame_limiter`, `0x41` | `precise carry=on` |
+| F19 | `shadow_cache` | `0x37 shadow_cache` | `on stable_order=on` |
+| F20 | `multicore` | `0x37 multicore` | `enforcing queue_mode=2 own_queue_mode=-1` |
+| F21 | `flashlight_flush` | `0x23 flashlight_flush` | `1 active allowed` |
+| F22 | `xinput_throttle` | `0x23 xinput_throttle` | `1 active allowed` |
+| F23 | `occlusion_skip` | `0x37 occlusion_skip` | `held_for_map` |
+| F24 | `vgui_shadow_skip` | `0x23 vgui_shadow_skip` | `1 active allowed` |
+| F25 | `shadow_depth_reuse` | `0x23 shadow_depth_reuse`, `0x23 shadow_depth_fps` | `1 active allowed`; `60 active allowed` |
+| F26 | `partner_view_fps` | `0x37 partner_view_fps` | `on fps=30 remote_view=on split_view=off` |
+| F28 | `frame_queue_depth` | `0x37 frame_queue_depth` | `queued frames=1` |
+| F37 | `hold_fov` | `0x23 hold_fov`, `0x02 cl_fov` | `1 active allowed`; `90` |
+| F39 | `hold_viewmodel_fov` | `0x23 hold_viewmodel_fov`, `0x02 cl_viewmodelfov` | `1 active allowed`; `70` |
+| F41 | `chat_takeover` | `0x37 chat_takeover` | `client takes_keys=off` |
+| F44 | `dxvk_runtime` | `0x00` | `dxvk/dxvk_d3d9.dll` and its hash; without it the game's own runs |
+| F47 | `no_weapon_sway` | `0x23 no_weapon_sway` | `1 active allowed` |
+| F48 | `no_viewmodel_shadow` | `0x23 no_viewmodel_shadow` | `1 active allowed` |
+| F49 | `fix_viewmodel` | `0x37 fix_viewmodel` | `restored` |
+| F50 | `send_heavy_entities` | `0x37 send_heavy_entities` | `inactive` |
+| F52 | `prevent_ehm` | `0x37 prevent_ehm` | `on` |
+| F53 | `custom_ehm` | `0x37 custom_ehm`, `0x65` | `blocked` |
+| F54 | `no_focus_sleep` | `0x23 no_focus_sleep` | `1 active allowed` |
+| F55 | `frametime_uncap` | `0x23 frametime_uncap`, `0x41` | `1 active allowed`; `1 ms floor off` |
+| F56 | `coop_spawn_timing` | `0x37 coop_spawn_timing` | `stock_partner` |
+| F57 | `ss_fullscreen_active` | `0x37 ss_fullscreen_active` | `fullscreen slot=1` |
+| F59 | `custom_crosshair` | `0x37 custom_crosshair`, `0x37 crosshair_pixels`, `0x27`, `0x28` | `custom picture=off scale=1 shown=on`; `resized pixels=24 reference_height=1080 brackets=on` |
+| F60 | `custom_quickhud` | `0x37 custom_quickhud`, `0x27`, `0x28` | `hidden pictures=off` |
+| F61 | `recorded_partner` | `0x37 recorded_partner` | `controlling robot=orange full_run=off run_over=off` |
+| F63 | `funnel_into_portals` | `0x37 funnel_into_portals` | `forced_off` |
+| F64 | `dialogue_mute` | `0x23 dialogue_mute` | `1 active allowed` |
+| F65 | `raw_mouse_thread` | `0x37 raw_mouse_thread` | `running` |
+| F68 | `no_minor_angle_decay` | `0x23 no_minor_angle_decay` | `1 active allowed` |
+| F69 | `no_small_angle_decay` | `0x23 no_small_angle_decay` | `1 active allowed` |
+| F70 | `load_delay` | `0x37 load_delay` | `on ms=500 waited_ms=500` |
+| F74 | `fullgame_start` | `0x70`, `0x2C` | `category sp; … start vault …`; the save and its hash |
+| F76 | `fullgame_chapter_betsrighter` | `0x37 fullgame_chapter_betsrighter` | `applied` |
+| F77 | `fullgame_chapter_fly` | `0x37 fullgame_chapter_fly` | `failed` |
+| F79 | `timer_source` | `0x37 timer_source` | `following chamber=host full_game=own` |
+| F80 | `slow_walk` | `0x37 slow_walk` | `on speed=100` |
+| F81 | `multi_action_release` | `0x37 multi_action_release`, `0x30` | `on` |
+| F85 | `by_place` | `0x31` | `setting fps_max, 60, in sp_a1_intro3, holding at the start` |
+| F91 | `coop_peer` | `0x37 coop_peer`, `0x02 ui_lobby_noautostart` | `guest partner=p2sr protocol=9 challenge=on mode_owner=host …` |
+| F94 | `coop_remote_view` | `0x37 coop_remote_view` | `held` |
+| F95 | `coop_demo_hold` | `0x37 coop_demo_hold` | `on` |
+| F96 | `coop_progress_reset` | `0x37 coop_progress_reset`, `0x37 coop_run_reset` | `idle own=reset partner=unconfirmed failed=off` |
+| F97 | `coop_dialogue_reset` | `0x37 coop_dialogue_reset` | `kept` |
+| F99 | `coop_transition_skip` | `0x37 coop_transition_skip` | `on` |
+| F100 | `coop_intro_skip` | `0x37 coop_intro_skip` | `on` |
+| F101 | `clear_cheat_mark` | `0x02 sv_cheats_flagged`, `0x81` | `0` |
+| F102 | `ss_robot_switch` | `0x37 ss_robot_switch` | `ready controls=orange own=blue cheats_by_it=on` |
+| F103 | `cm_start_override` | `0x37 cm_start_override`, `0x37 coop_peer` | `challenge` |
+| F105 | `console_pause` | `0x37 console_pause`, `0x08` | `client open=on holds_pause=on` |
+| F106 | `fullbright` | `0x37 fullbright` | `on brightness=1` |
+| F107 | `display_intensity` | `0x37 display_intensity` | `on multiplier=1.2` |
+| F108 | `window_gamma` | `0x37 window_gamma` | `on gamma=1.9 curve=on` |
+| F109 | `render_scale` | `0x37 render_scale` | `scaled scale=0.5 small_views_fixed=on` |
+| F110 | `window_vsync` | `0x37 window_vsync` | `window width=1920 height=1080 mat_vsync=0 client_waits=off present_mode=…` |
+| F111 | `frame_pacing` | `0x37 frame_pacing`, `0x41` | `reflex low_latency=on forced_ms=0 game_priority=raised present_priority=own` |
+| F113 | `material_cache_flush` | `0x37 material_cache_flush` | `on` |
+| F114 | `hud_layout` | `0x37 hud_layout` | `shown layout=challenge_mode` |
+| F115 | `hud_timer` | `0x37 hud_timer`, `0x37 hud_attempt`, `0x37 hud_status` | `shown splits=5 … comparison=wr comparison_ticks=573 comparison_splits=3 partner_delta=off` |
+| F117 | `hud_inputs` | `0x37 hud_inputs` | `shown movement=on … hold_ms=100` |
+| F118 | `hud_speed` | `0x37 hud_speed` | `hidden` |
+| F120 | `hud_position` | `0x37 hud_position` | `shown x=on y=on z=on … decimals_shown=2` |
+| F121 | `hud_angles` | `0x37 hud_angles` | `hidden` |
+| F122 | `hud_velocity` | `0x37 hud_velocity` | `hidden` |
+| F123 | `hud_performance` | `0x37 hud_performance` | `shown fps=on …` |
+| F124 | `hud_jump_stats` | `0x37 hud_jump_stats` | `hidden` |
+| F125 | `hud_strafe_sync` | `0x37 hud_strafe_sync` | `hidden` |
+| F126 | `hud_coop_connection` | `0x37 hud_coop_connection` | `hidden` |
+| F127 | `instant_savestate_support` | `0x37 instant_savestate_support` | `installed threads_off=off` |
+| F130 | `recorded_partner_timing` | `0x37 recorded_partner_timing` | `on blue=off orange=adaptive` |
+| F132 | `server_plugin_block` | `0x00` | every server plugin that is loaded; none with the block |
+| F134 | `cvar_access_overrides` | `0x37 cvar_access_overrides` | `changed cl_forwardspeed=16384 …`: the engine flags it has no more |
+| F135 | `route_line` | `0x37 route_line` | `drawn why_hidden=none` |
+| F137 | `takeover` | `0x37 takeover` | `playing blue=on orange=off target=900 lead_in=780 run_ticks=1100 retry_kept=on rushed=off` |
+| F141 | `replay_damage_protection` | `0x37 replay_damage_protection` | `on blue=off orange=on` |
+| F142 | `coop_replay_start_hold` | `0x37 coop_replay_start_hold` | `held tick=212 level_held=off` |
+| F143 | `simulation_rush` | `0x37 simulation_rush`, `0x41` | `rushing run_start=off takeover=on demo_skip=off start_held=off`; `fixed step 166.667 ms` |
+| F145 | `debug_events` | `0x37 debug_events`, `0x26` | `off events=0 world_guides=off pause_trace=off fade_trace=off test_launch=off` |
+| F148 | `world_overlay_depth` | `0x37 world_overlay_depth` | `depth_tested` |
+| F149 | `replay_object_paths` | `0x37 replay_object_paths` | `on carried=on released=on falling=off` |
+| F150 | `replay_outcome_correction` | `0x37 replay_outcome_correction` | `on blue=off orange=on` |
+| F152 | `coop_command_pacing` | `0x37 coop_command_pacing` | `ready host_paces=on guest_corrects=on` |
+| F153 | `wake_workers` | `0x23 wake_workers` | `1 active allowed` |
+| F154 | `karaoke_subtitles` | `0x37 karaoke_subtitles` | `on language=english` |
+| F155 | `button_stick` | `0x37 button_stick` | `inactive` |
+| F156 | `partner_session` | `0x37 partner_session` | `on robot=blue map=mp_coop_doors waits=off ends_here=off` |
+| F157 | `partner_recovery` | `0x37 partner_recovery` | `on blue=off orange=on goes_back=off` |
+| F158 | `coop_hub_setup` | `0x37 coop_hub_setup` | `on courses=3 written=on debug=off` |
+| F159 | `player_fade` | `0x37 player_fade` | `on blue=off orange=on debug=off` |
+| F160 | `command_source` | `0x37 command_source` | `replaced blue=human orange=client debug_ticks=0 debug_placed=off` |
+| F161 | `replay_player_correction` | `0x37 replay_player_correction` | `on blue=off orange=on blue_own_view=off orange_own_view=off` |
+| F162 | `player_state_source` | `0x37 player_state_source` | `normal slot=-1` |
+
+A few numbers are the same in every build, so no demo has them. A coop spawn is 6 ticks of lead and 71 of drop, commands are
+paced for the 90 ticks after it, and a coop demo's start is held for more than 0.2 and at most 10 seconds
+(`src/fixes/coop/coop_spawn.h`). `frametime_uncap` never applies while the game loads.
 
 ## Open questions for the maintainer and verifiers
 

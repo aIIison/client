@@ -5,6 +5,7 @@
 #include "client/game_part.h"
 #include "client/part_callbacks.h"
 #include "client/settings_part.h"
+#include "report.h"
 #include "visuals/crosshair_scale.h"
 #include "visuals/stock_crosshair_dots.h"
 
@@ -172,6 +173,24 @@ namespace p2sr::crosshair {
 		CrosshairScale& stock = get< CrosshairScale >( );
 		stock.set_hide_brackets( hiding_brackets( ) );
 		stock.set_reference_height( height );
+	}
+
+	void Crosshair::report( Report& report ) const {
+		// the options and the pictures' hashes have records of their own. these say what of them is drawn.
+		const char* word = drawing_crosshair( ) ? "custom" : "stock";
+
+		report.state( "custom_crosshair", m_installed ? word : "unavailable" );
+		report.value( "picture", crosshair_picture( ) );
+		report.value( "scale", static_cast< double >( m_scale ) );
+		report.value( "shown", m_slot_draws[ 0 ] || ( m_split && m_slot_draws[ 1 ] ) );
+
+		word = hiding_brackets( ) ? "custom" : "stock";
+
+		if( hiding_brackets( ) && quickhud_hidden( ) )
+			word = "hidden";
+
+		report.state( "custom_quickhud", m_installed ? word : "unavailable" );
+		report.value( "pictures", quickhud_pictures( ) );
 	}
 
 	// -- the portal indicator's row --
