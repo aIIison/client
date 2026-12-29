@@ -175,6 +175,10 @@ namespace p2sr::os {
 	void suspend_window_input( ) noexcept;
 	void resume_window_input( ) noexcept;
 
+	// for Linux, once a frame on the game thread: an ordinary window that was borderless or fullscreen goes back where it
+	// was before (docs/re/window_place.md).
+	void keep_window_place( void* window ) noexcept;
+
 	// the window's client area in pixels; false for an invalid window.
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept;
 

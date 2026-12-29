@@ -12,6 +12,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/os/user_data_linux.cpp
   src/os/window_windows.cpp
   src/os/window_linux.cpp
+  src/os/window_place_linux.cpp
   src/os/window_sdl.cpp
   src/os/taskbar_windows.cpp
   src/os/taskbar_linux.cpp
