@@ -822,7 +822,7 @@ namespace p2sr::tests {
 		}
 
 		// a carrier out of a portal is there once that portal is.
-		bool recorded_carrier_serves( void* context, const demos::carrier_use_t& use ) {
+		bool recorded_carrier_serves( void* context, const demos::carrier_use_t& use, std::int32_t ) {
 			const recorded_t& now    = *static_cast< recorded_t* >( context );
 			const auto        opened = [ & ]( const demos::gate_t& gate ) {
                 return gate.m_kind == gate_kind_t::portal && gate.m_entity == use.m_source && gate.m_open <= now.m_tick;

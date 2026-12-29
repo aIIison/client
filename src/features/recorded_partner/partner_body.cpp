@@ -270,7 +270,7 @@ namespace p2sr::recorded_partner {
 				return true;
 
 			// a bridge out of a portal lies as far off the run's as that portal, which is near enough.
-			if( bridge && bridge->m_source >= 0 && world.m_carrier_serves( world.m_context, *bridge ) )
+			if( bridge && bridge->m_source >= 0 && world.m_carrier_serves( world.m_context, *bridge, tick ) )
 				return true;
 
 			// or it is seen through a pair.
@@ -293,7 +293,7 @@ namespace p2sr::recorded_partner {
 
 			const demos::carrier_use_t& use = demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ];
 
-			return world.m_carrier_serves( world.m_context, use ) ? body_reason_t::none : body_reason_t::funnel;
+			return world.m_carrier_serves( world.m_context, use, tick ) ? body_reason_t::none : body_reason_t::funnel;
 		}
 		case body_item_kind_t::floor:
 			return stands_on_it( demo, item, tick, world ) ? body_reason_t::none : body_reason_t::floor;

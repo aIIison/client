@@ -409,7 +409,7 @@ namespace p2sr::tests {
 				world.m_context        = this;
 				world.m_sweep          = sweep;
 				world.m_pair_serves    = pair_serves;
-				world.m_carrier_serves = []( void*, const demos::carrier_use_t& ) { return true; };
+				world.m_carrier_serves = []( void*, const demos::carrier_use_t&, std::int32_t ) { return true; };
 				world.m_gate_open      = []( void*, const demos::gate_change_t&, std::int32_t ) { return true; };
 				world.m_portal_near    = []( void*, const vector_t&, float ) { return false; };
 				world.m_pair_shift     = pair_shift;

@@ -863,7 +863,7 @@ namespace p2sr::recorded_partner {
 		bool gate_open( const demos::gate_change_t& state, std::int32_t age );
 
 		// the portals a stretch came out of are served, its projector is on.
-		bool carrier_serves( const demos::carrier_use_t& use );
+		bool carrier_serves( const demos::carrier_use_t& use, std::int32_t tick );
 
 		// the engine's sweeps, as the body's rules and its way on foot call them.
 		bool sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,

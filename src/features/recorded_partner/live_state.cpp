@@ -630,7 +630,7 @@ namespace p2sr::recorded_partner {
 		return ours.m_index < 0 || ( ours.m_moving && m_last_tick - ours.m_moved + max_step >= age );
 	}
 
-	bool Replay::carrier_serves( const demos::carrier_use_t& use ) {
+	bool Replay::carrier_serves( const demos::carrier_use_t& use, std::int32_t tick ) {
 		const std::vector< demos::gate_t >& gates = m_demo.m_gates;
 
 		const demos::gate_t* projector = gate_of( gates, demos::gate_kind_t::projector, use.m_projector, use.m_tick );
@@ -648,10 +648,21 @@ namespace p2sr::recorded_partner {
 		if( use.m_source < 0 )
 			return true;
 
-		const demos::gate_t* exit  = gate_of( gates, demos::gate_kind_t::portal, use.m_source, use.m_tick );
-		const demos::gate_t* entry = exit ? paired( gates, *exit, use.m_tick ) : nullptr;
+		// the run may have moved one of them under the ride, and ours moves a little before or after that.
+		bool known = false;
 
-		return !entry || pair_serves( *entry, *exit );
+		for( const std::int32_t one : { tick, tick + outcome_early, tick - outcome_late - max_step } ) {
+			const std::int32_t   when  = std::max( use.m_tick, one );
+			const demos::gate_t* exit  = gate_of( gates, demos::gate_kind_t::portal, use.m_source, when );
+			const demos::gate_t* entry = exit ? paired( gates, *exit, when ) : nullptr;
+
+			if( entry && pair_serves( *entry, *exit ) )
+				return true;
+
+			known = known || entry;
+		}
+
+		return !known;
 	}
 
 	bool Replay::robots_collide( ) const {

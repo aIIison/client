@@ -176,7 +176,7 @@ P takes step `t` only if every line that applies passes, read from our game now.
 | **runner** | the robots collide, also near portals | a hull moved from `p(t-1)` to `p(t)` doesn't hit R; on a portal step, a hull at `p(t)` isn't in R |
 | **bridge, door** | not a portal step, and no live linked portal within `portal_zone` of either end | the same hull hits none of our light bridges, and none of the doors and moving parts P goes past in the state they are in at `t` |
 | **floor** | P is on the ground at `t`, and not on the world | a slab moved down under `p(t)` hits anything but P |
-| **funnel** | P rides a funnel at `t` whose portal the recording has | the portals its stretch came out of serve, and its projector is on |
+| **funnel** | P rides a funnel at `t` whose portal the recording has | the portals its stretch came out of at `t` serve (one it moved under the ride, as Turret Warehouse's Orange does at 1209, a little before or after that too), and its projector is on |
 
 The bridges, the doors and R are all that blocks P, as only those can differ from the recording. The
 world can't, and the error of a track filled in between packets would hold P at a wall it only grazes.

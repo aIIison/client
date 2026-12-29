@@ -193,7 +193,7 @@ namespace p2sr::tests {
 			return game.m_pair && exit.m_open < game.m_pair_until;
 		}
 
-		static bool carrier_serves( void* context, const demos::carrier_use_t& ) {
+		static bool carrier_serves( void* context, const demos::carrier_use_t&, std::int32_t ) {
 			return static_cast< body_game_t* >( context )->m_carrier;
 		}
 
