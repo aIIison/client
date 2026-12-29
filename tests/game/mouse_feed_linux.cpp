@@ -1,6 +1,8 @@
 // a fast mouse for a hidden test game on Linux, and what it costs the game's main thread (docs/re/raw_mouse.md, "Linux:
 // what a fast mouse costs"). mouse_cost.ps1 preloads this into the game it starts, and into nothing else. the reports
 // go into what the game's own X connections read, as a server would have sent them; no X server gets anything.
+#include "launcher/sdl_manager.h"
+
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -111,9 +113,10 @@ namespace {
 	public:
 		// a new stretch of reports, once the last one's have all been read.
 		void start( std::int64_t now, int rate, int seconds ) {
-			m_begin_ns = now;
-			m_rate     = rate;
-			m_count    = static_cast< std::int64_t >( rate ) * seconds;
+			m_delivered = 0;
+			m_begin_ns  = now;
+			m_rate      = rate;
+			m_count     = static_cast< std::int64_t >( rate ) * seconds;
 			m_stretch.fetch_add( 1, std::memory_order_release );
 		}
 
@@ -123,6 +126,15 @@ namespace {
 
 		std::int64_t count( ) const {
 			return m_count;
+		}
+
+		// count raw reports actually written, once per batch on the connection that asked for them.
+		void record_delivery( std::int64_t reports ) {
+			m_delivered.fetch_add( reports, std::memory_order_relaxed );
+		}
+
+		std::int64_t waiting( ) const {
+			return m_count - m_delivered.load( std::memory_order_relaxed );
 		}
 
 		// how many of the stretch's reports the mouse has made by now.
@@ -149,6 +161,7 @@ namespace {
 		std::atomic< std::int64_t >  m_begin_ns{ };
 		std::atomic< std::int64_t >  m_rate{ };
 		std::atomic< std::int64_t >  m_count{ };
+		std::atomic< std::int64_t >  m_delivered{ };
 		std::atomic< std::uint32_t > m_stretch{ };
 	};
 
@@ -325,11 +338,14 @@ namespace {
 			return 0;
 
 		follow_mouse( );
-		const std::int64_t made = g_mouse.made( clock_ns( CLOCK_MONOTONIC ) );
-		std::size_t        size = 0;
-
+		const std::int64_t made  = g_mouse.made( clock_ns( CLOCK_MONOTONIC ) );
+		std::size_t        size  = 0;
+		const std::int64_t first = m_next;
 		for( ; m_next < made && room - size >= report_size; ++m_next )
 			size += write_report( to + size );
+
+		if( m_hears && first != m_next )
+			g_mouse.record_delivery( m_next - first );
 
 		return size;
 	}
@@ -357,6 +373,23 @@ namespace {
 
 	// ---- what one rate cost, and the order the rates come in ----
 
+	// SDL2's SDL_MouseMotionEvent (SDL_events.h). the launcher's pump reads one more event
+	// than it handles (docs/re/raw_mouse.md). keep that motion separate from the game's reads.
+	constexpr std::uint32_t mouse_motion{ 0x400 };
+	constexpr int           pump_limit{ 100 };
+
+	struct motion_t {
+		int m_reports{ };
+		int m_x{ };
+		int m_y{ };
+
+		void add( const std::uint8_t* event ) {
+			++m_reports;
+			m_x += read< std::int32_t >( event + 28 );
+			m_y += read< std::int32_t >( event + 32 );
+		}
+	};
+
 	struct cost_t {
 		std::int64_t m_main_ns{ };      // all of the main thread's time
 		std::int64_t m_pump_ns{ };      // the launcher's event pump: X, SDL and the sums
@@ -365,6 +398,11 @@ namespace {
 		std::int64_t m_thread_ns{ };    // the client's mouse thread
 		std::int64_t m_read_x{ };       // the counts the game read
 		std::int64_t m_read_y{ };
+		std::int64_t m_waiting{ };  // at the end of the timed part, before the last reads
+		std::int64_t m_before_settle_x{ };
+		std::int64_t m_before_settle_y{ };
+		motion_t     m_polled;
+		motion_t     m_over_limit;
 	};
 
 	// the first is no measurement: the thread takes the mouse from SDL at its first report.
@@ -380,7 +418,18 @@ namespace {
 		}
 
 		// once per event pump of the game's.
-		void step( );
+		void step( const p2sr::sdk::CSDLMgr& launcher );
+
+		// count every event toward the pump limit, but only motion toward the two sums.
+		void polled( const std::uint8_t* event ) {
+			++m_events;
+			if( read< std::uint32_t >( event ) != mouse_motion )
+				return;
+
+			m_cost.m_polled.add( event );
+			if( m_events == pump_limit + 1 )
+				m_cost.m_over_limit.add( event );
+		}
 
 		// the round's cost so far, while the mouse moves; null outside of that.
 		cost_t* cost( ) {
@@ -398,7 +447,7 @@ namespace {
 	private:
 		void start_rate( std::int64_t now );
 		void stop_rate( std::int64_t now );
-		void write_cost( ) const;
+		void write_cost( const p2sr::sdk::CSDLMgr& launcher ) const;
 
 		std::FILE*   m_out{ };
 		bool         m_thread{ };            // the row, as this round has it
@@ -407,10 +456,12 @@ namespace {
 		bool         m_moved{ };  // a rate is over and not written yet
 		std::int64_t m_next_ns{ };
 		std::int64_t m_begin_ns{ };
+		int          m_events{ };
 		cost_t       m_cost;
 	};
 
-	Rounds g_rounds;
+	Rounds            g_rounds;
+	thread_local bool g_in_pump{ };
 
 	constexpr int          rate_seconds{ 4 };
 	constexpr std::int64_t settle_ns{ second_ns / 2 };
@@ -428,13 +479,19 @@ namespace {
 	void Rounds::stop_rate( std::int64_t now ) {
 		m_cost.m_main_ns += clock_ns( CLOCK_THREAD_CPUTIME_ID );
 		m_cost.m_thread_ns += m_thread_cpu_ns;
+
+		// the clock stops here. the next half second still counts toward the movement.
+		m_cost.m_waiting         = g_mouse.waiting( );
+		m_cost.m_before_settle_x = m_cost.m_read_x;
+		m_cost.m_before_settle_y = m_cost.m_read_y;
+
 		m_begin_ns = now - m_begin_ns;
 		m_next_ns  = now + settle_ns;
 		m_moving   = false;
 		m_moved    = true;
 	}
 
-	void Rounds::write_cost( ) const {
+	void Rounds::write_cost( const p2sr::sdk::CSDLMgr& launcher ) const {
 		std::int64_t sent_x{ };
 		std::int64_t sent_y{ };
 
@@ -447,15 +504,27 @@ namespace {
 		const double scale   = 1e-6 / seconds;
 		std::fprintf( m_out,
 		              "thread=%d rate=%d main_ms=%.3f pump_ms=%.3f poll_ms=%.3f hand_out_ms=%.3f thread_ms=%.3f "
-		              "sent=%lld,%lld read=%lld,%lld\n",
+		              "sent=%lld,%lld read=%lld,%lld ",
 		              m_thread, rates[ m_place ], m_cost.m_main_ns * scale, m_cost.m_pump_ns * scale,
 		              m_cost.m_poll_ns * scale, m_cost.m_hand_out_ns * scale, m_cost.m_thread_ns * scale,
 		              static_cast< long long >( sent_x ), static_cast< long long >( sent_y ),
 		              static_cast< long long >( m_cost.m_read_x ), static_cast< long long >( m_cost.m_read_y ) );
+
+		// write the observations separately from the pass or fail comparison.
+		std::fprintf( m_out,
+		              "waiting=%lld,%lld late=%lld,%lld pending=%d,%d polled=%d,%d,%d over_limit=%d,%d,%d\n",
+		              static_cast< long long >( m_cost.m_waiting ), static_cast< long long >( g_mouse.waiting( ) ),
+		              static_cast< long long >( m_cost.m_read_x - m_cost.m_before_settle_x ),
+		              static_cast< long long >( m_cost.m_read_y - m_cost.m_before_settle_y ),
+		              launcher.m_nMouseX, launcher.m_nMouseY,
+		              m_cost.m_polled.m_reports, m_cost.m_polled.m_x, m_cost.m_polled.m_y,
+		              m_cost.m_over_limit.m_reports, m_cost.m_over_limit.m_x, m_cost.m_over_limit.m_y );
 		std::fflush( m_out );
 	}
 
-	void Rounds::step( ) {
+	void Rounds::step( const p2sr::sdk::CSDLMgr& launcher ) {
+		m_events = 0;
+
 		const std::int64_t now = clock_ns( CLOCK_MONOTONIC );
 		if( now < m_next_ns )
 			return;
@@ -468,7 +537,7 @@ namespace {
 		if( m_moved ) {
 			// the row was switched meanwhile: that rate had some of both.
 			if( m_place > 0 && thread_listens( ) == m_thread )
-				write_cost( );
+				write_cost( launcher );
 
 			m_moved = false;
 			++m_place;
@@ -507,8 +576,12 @@ namespace {
 	}
 
 	void timed_pump( void* self ) {
-		g_rounds.step( );
+		const auto* launcher = static_cast< const p2sr::sdk::CSDLMgr* >( self );
+		g_rounds.step( *launcher );
+
+		g_in_pump = true;
 		time_step( g_pump, self, &cost_t::m_pump_ns );
+		g_in_pump = false;
 	}
 
 	void timed_poll( void* self ) {
@@ -748,6 +821,19 @@ extern "C" __attribute__( ( visibility( "default" ) ) ) int poll( pollfd* files,
 		g_rounds.m_thread_cpu_ns = clock_ns( CLOCK_THREAD_CPUTIME_ID );
 
 	return poll_with_mouse( *connection, files, count, timeout );
+}
+
+// observe only events that SDL hands out, without changing what the launcher gets.
+extern "C" __attribute__( ( visibility( "default" ) ) ) int SDL_PollEvent( void* event ) {
+	static const auto original = sdl< int ( * )( void* ) >( "SDL_PollEvent" );
+	if( !original )
+		return 0;
+
+	const int result = original( event );
+	if( g_in_pump && result > 0 && event )
+		g_rounds.polled( static_cast< const std::uint8_t* >( event ) );
+
+	return result;
 }
 
 // the game takes the mouse once it is in a level.

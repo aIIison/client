@@ -3,6 +3,8 @@
 # (docs/re/raw_mouse.md, "Linux: what a fast mouse costs"). a hidden game gets the reports of a made-up mouse at 0,
 # 1000, 4000 and 8000 a second from a library preloaded into it (mouse_feed_linux.cpp, the build's mouse_feed.so);
 # nobody needs a mouse, and no mouse is moved.
+# Each stage also shows the raw reports left to deliver at the cutoff and after settling, the movement
+# read during settling and the movement still in the launcher. SDL totals include each pump's 101st event.
 # Prints each rate's cost, and checks that the game read every count that was sent, that the thread makes a fast
 # mouse cheaper and that it then costs less than 1 % of the main thread. Exit code 0 when every check holds.
 #
@@ -57,7 +59,12 @@ $stages = foreach ($line in $lines) {
         Input = [double]$values.pump_ms + [double]$values.poll_ms + [double]$values.hand_out_ms
         Main = [double]$values.main_ms
         MouseThread = [double]$values.thread_ms
-        AllRead = $values.sent -eq $values.read
+        AllRead = $values.sent -and $values.sent -eq $values.read
+        Waiting = $values.waiting
+        Late = $values.late
+        Pending = $values.pending
+        Polled = $values.polled
+        OverLimit = $values.over_limit
         Counts = "$($values.sent) sent, $($values.read) read"
     }
 }
@@ -73,9 +80,15 @@ function Get-Extra([bool]$Thread, [int]$Rate) {
     return (Get-Mean $Thread $Rate 'Input') - (Get-Mean $Thread 0 'Input')
 }
 
+# the 101st event is evidence of a loss, never a credit toward the counts the game read.
 foreach ($stage in $stages) {
     '{0,-3} {1,5}/s  input {2,7:n3} ms/s  all of the main thread {3,8:n3} ms/s  mouse thread {4,8:n3} ms/s  {5}' -f `
         $(if ($stage.Thread) { 'on' } else { 'off' }), $stage.Rate, $stage.Input, $stage.Main, $stage.MouseThread, $stage.Counts
+    '    feed waiting (stop, settled) {0}  read while settling {1}  launcher pending {2}' -f `
+        $stage.Waiting, $stage.Late, $stage.Pending
+    if (-not $stage.Thread) {
+        '    SDL motion (reports, x, y) {0}  of which event 101 in a pump {1}' -f $stage.Polled, $stage.OverLimit
+    }
 }
 foreach ($rate in 1000, 4000, 8000) {
     $off = Get-Extra $false $rate
