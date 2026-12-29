@@ -38,7 +38,7 @@ namespace p2sr::splash {
 
 		std::future< void >         m_reading;
 		std::vector< std::int16_t > m_samples;  // the queued pieces stay in here
-		com_ptr< IXAudio2 >         m_engine;
+		ComPtr< IXAudio2 >          m_engine;
 		IXAudio2MasteringVoice*     m_output{ };
 		IXAudio2SourceVoice*        m_voice{ };
 	};

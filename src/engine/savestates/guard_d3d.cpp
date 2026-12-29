@@ -540,7 +540,7 @@ namespace p2sr::savestates::guards::graphics {
 
 		// one hook per runtime that may be loaded: d3d9.dll and DXVK's.
 		constexpr std::size_t max_runtimes{ 2 };
-		function_hook_t       g_create9[ max_runtimes ];
+		ExportHook            g_create9[ max_runtimes ];
 		std::size_t           g_runtimes{ };
 
 		template < std::size_t runtime >

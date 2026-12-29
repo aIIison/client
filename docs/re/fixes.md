@@ -540,7 +540,7 @@ the next frame.
 
 - **Declared in:** `src/source_sdk/client/vgui_screen.h`.
 - **Module:** `portal2/bin/client.dll`; Linux: client.so `0xa5cfe0`: the non-virtual thunk (`sub [esp+4], 4; jmp`) to C_VGuiScreen::DrawModel (`0xa5ce40`). It is slot 9 of C_VGuiScreen's IClientRenderable vtable (offset-to-top -4, at `0x1254f88`, found through the typeinfo for `12C_VGuiScreen`), the same slot as on Windows. The pattern runs into the next function to make it unique; the thunk is in that one slot only.
-- **Function:** C_VGuiScreen::DrawModel, renderable vtable slot 9, found through its one vtable entry (`Module::unique_slot`, through `MethodTable`).
+- **Function:** C_VGuiScreen::DrawModel, renderable vtable slot 9, found through its one vtable entry (`Module::unique_slot`, through `VMT`).
 - **Used by:** `src/fixes/fps/vgui_screen_shadow_skip.cpp: VguiScreenShadowSkip::install` (#21).
 - **Signature (Windows):** `55 8B EC 51 53 56 8B F1 8D 8E`
 - **Signature (Linux):** `83 6C 24 04 04 E9 ? ? ? ? 8D B6 00 00 00 00 8B 44 24 04 8B 0D` (#100; found with IDA, see "Linux" above; matches once).

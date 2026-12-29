@@ -19,7 +19,7 @@ namespace p2sr::sdk {
 		};
 
 		// each frame, also at the menu.
-		static inline Function< void( C_CommunityCoopManager* manager, float frame_time ) > Update{
+		static inline Method< void( C_CommunityCoopManager* manager, float frame_time ) > Update{
 		    client,
 		    "55 8B EC 51 56 | 8B F1 E8 ? ? ? ? 8B 80 ? ? ? ? 83 F8 03",
 		    "55 89 E5 57 56 | 53 83 EC 1C 8B 5D 08 E8 ? ? ? ? 8B 80 ? ? ? ? 83 E0 FD 83 F8 01",

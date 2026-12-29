@@ -118,8 +118,8 @@ namespace p2sr::sdk {
 	// the engine's own one.
 	inline constexpr ExportedGlobal< IThreadPool* > g_pThreadPool{ vstdlib, "g_pThreadPool" };
 
-	inline constexpr Exported< Free< IThreadPool*( ) > >           CreateNewThreadPool{ vstdlib, "CreateNewThreadPool" };
-	inline constexpr Exported< Free< void( IThreadPool* pool ) > > DestroyThreadPool{ vstdlib, "DestroyThreadPool" };
+	inline constexpr Export< IThreadPool*( ) >           CreateNewThreadPool{ vstdlib, "CreateNewThreadPool" };
+	inline constexpr Export< void( IThreadPool* pool ) > DestroyThreadPool{ vstdlib, "DestroyThreadPool" };
 
 	// -- GCC's build: what a pool's threads sleep on (docs/re/loads.md, "The threads that sleep through a pause") --
 
@@ -146,7 +146,7 @@ namespace p2sr::sdk {
 		CUtlVector< CJobThread* > m_threads;
 
 		// asks every thread to pause, then waits until each has answered.
-		static inline Function< int( CThreadPool* pool ) > SuspendExecution{
+		static inline Method< int( CThreadPool* pool ) > SuspendExecution{
 		    vstdlib, nullptr,
 		    "55 89 E5 57 56 53 | 83 EC 28 8B 5D 08 8D 83 28 01 00 00 50 89 45 E4 E8 ? ? ? ? 8B BB 4C 01 00 00 83 C4 10 85 FF 0F 85 ? ? ? ? 8B 83 20 01 00 00 31 F6 85 C0 0F 8E ? ? ? ? 8D 74 26 00 6A 01 6A 00 6A 01 8B 83 14 01 00 00 FF 34 B0 E8" };
 

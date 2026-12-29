@@ -373,25 +373,24 @@ TEST_MODULES = '''
 '''
 TEST_SOURCE = '''
 class CPlayer final : public Interface { // not this one: { engine, "11 22" }
-    static inline Function< bool( CPlayer* player ) > Holds{ engine, "55 8B | EC "
-                                                                     "[E8 ? ? ? ?]", "53 [1: ? ?] " "5B" };
+    static inline Method< bool( CPlayer* player ) > Holds{ engine, "55 8B | EC "
+                                                                   "[E8 ? ? ? ?]", "53 [1: ? ?] " "5B" };
     struct Hand { Signature grip{ sdk::server, "AA BB", nullptr }; };
     static constexpr const char* code{ "8B 81 90 09 00 00 C3" };
     static constexpr const char* no_blank{ "8B 81 9009 00 00 C3" };
 };
 Signature both{ engine, "90 90" };
 Signature checks[]{ { engine, nullptr, "CC" }, { server, "DD" } };
-MethodTable< CPlayer > table{ server, class_name( ".?AVCPlayer@@" ), "7CPlayer" };
-MethodTable< CPlayer > on_linux{ server, class_name( nullptr ), "8CElevator" };
-MethodTable< CPlayer > by_slot{ server, "EE 11", "EE 22", 5 };
+VMT< CPlayer > vmt{ server, "CPlayer" };
+VMT< CPlayer > by_slot{ server, "EE 11", "EE 22", 5 };
 '''
 
 
 TEST_NAMES = '''
-Exported< Free< int( int count ) > > here{ engine, "here" };
-Exported< WinApi< void( ) > > Sleep{ kernel32, "Sleep" };
-Exported< void( CMutex* mutex ) > Lock{ mutexes, "?Lock@CMutex@@QAEXXZ", "lock" };
-Exported< void( CMutex* mutex ) > Unlock{ mutexes, "?Unlock@CMutex@@QAEXXZ" "unlock" };
+Export< int( int count ) > here{ engine, "here" };
+WinApi< void( ) > Sleep{ kernel32, "Sleep" };
+ExportedMethod< void( CMutex* mutex ) > Lock{ mutexes, "?Lock@CMutex@@QAEXXZ", "lock" };
+ExportedMethod< void( CMutex* mutex ) > Unlock{ mutexes, "?Unlock@CMutex@@QAEXXZ" "unlock" };
 '''
 
 
@@ -427,7 +426,7 @@ def test_source(folder):
         'CPlayer::Hand::grip': ('server', 'AA BB'),
         'both': ('engine', '90 90'),
         'checks[1]': ('server', 'DD'),
-        'table': ('server', '.?AVCPlayer@@'),
+        'vmt': ('server', '.?AVCPlayer@@'),
         'by_slot': ('server', 'EE 11'),
     }, texts
     assert declared[0].marks == {0: (3, 5)} and str(declared[0].pattern) == '55 8B EC E8 ? ? ? ?'
@@ -442,11 +441,10 @@ def test_source(folder):
         'both': '90 90',
         'checks[0]': 'CC',
         'checks[1]': 'DD',
-        'table': '7CPlayer',
-        'on_linux': '8CElevator',
+        'vmt': '7CPlayer',
         'by_slot': 'EE 22',
     }, texts
-    assert all(signature.is_class == (signature.name in ('table', 'on_linux')) for signature in declared)
+    assert all(signature.is_class == (signature.name == 'vmt') for signature in declared)
 
 
 def test_names_elsewhere(folder):

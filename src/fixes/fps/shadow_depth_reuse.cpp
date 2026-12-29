@@ -91,7 +91,7 @@ namespace p2sr {
 
 		// where the client draws one light's depth map.
 		if( !m_globals || !m_UpdateShadowDepthTexture.install< &UpdateShadowDepthTexture >(
-		                      &sdk::CViewRender::table->UpdateShadowDepthTexture, fixes.modules( ).m_client ) ) {
+		                      &sdk::CViewRender::vmt->UpdateShadowDepthTexture, fixes.modules( ).m_client ) ) {
 			fail( "optional shadow-depth reuse unavailable" );
 			return;
 		}

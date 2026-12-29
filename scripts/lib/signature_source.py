@@ -18,7 +18,8 @@ MODULE_FILE = re.compile(r'(\w+)\{\s*os::linux_build\s*\?\s*"([^"]+)"\s*:\s*"([^
 MODULE_FUNCTION = re.compile(r'inline Module (\w+)\( \) \{\s*return known\( module_files::(\w+) \)')
 PATTERN_LIKE = re.compile(r'(?:(?:[0-9A-F]{2}|\?{1,2})(?![0-9A-F?])|\||\]|\[(?:[1-4]:)?|\s)+')
 PATTERN_LETTERS = re.compile(r'[0-9A-F?|\[\]:\s]+')
-EXPORTED = re.compile(rf'\bExported(?:Global)?<[^;"]*>\s*(\w+)\{{\s*(\w+)\s*,\s*({STRINGS})\s*([,}}])')
+EXPORTED = re.compile(rf'\b(?:Export|ExportedMethod|ExportedGlobal|WinApi)<[^;"]*>\s*(\w+)\{{\s*(\w+)\s*,\s*({STRINGS})\s*([,}}])')
+VMT = re.compile(r'\bVMT< [\w:]+ > $')
 LIST = re.compile(r'(\w+)(?:\[\w*\])?\{\s*\{')
 MARK = re.compile(r'\|\s*|\[(?:([1-4]):)?|\]|[^\s|\[\]]+')
 
@@ -100,7 +101,7 @@ def read_file(path, source, modules, system):
     places, names = scopes(text)
     declaration = re.compile(
         rf'(?:\b(\w+)\s*(?:\[\s*\w*\s*\]\s*)?)?\{{\s*(?:sdk::)?({"|".join(modules)})\s*,\s*'
-        rf'(class_name\(\s*)?(?:nullptr|({STRINGS}))(?:\s*\))?'
+        rf'(?:nullptr|({STRINGS}))'
         rf'(?:\s*,\s*(nullptr|{STRINGS}))?')
 
     # an entry of a list goes by the list's name and its number there.
@@ -110,8 +111,13 @@ def read_file(path, source, modules, system):
     found, covered = [], []
     for match in declaration.finditer(text):
         covered.append(match.span())
-        one_for_both = match[5] is None
-        value = joined(match[4] if system == 'windows' or one_for_both else match[5])
+        one_for_both = match[4] is None
+        value = joined(match[3] if system == 'windows' or one_for_both else match[4])
+
+        # a VMT by its class's name, as this system's compiler writes that down.
+        is_class = one_for_both and bool(VMT.search(text, max(match.start() - 100, 0), match.start()))
+        if is_class:
+            value = f'.?AV{value}@@' if system == 'windows' else f'{len(value)}{value}'
 
         name = match[1]
         if not name:
@@ -123,8 +129,8 @@ def read_file(path, source, modules, system):
         line = text.count('\n', 0, match.start()) + 1
         if value:
             name = f'{scope}::{name}' if scope else name
-            signature = Signature(name, match[2], value, relative, line, bool(match[3]))
-            signature.strings = None if one_for_both else match.span(4 if system == 'windows' else 5)
+            signature = Signature(name, match[2], value, relative, line, is_class)
+            signature.strings = None if one_for_both else match.span(3 if system == 'windows' else 4)
             signature.bare = text[:match.start()].endswith('Signature ')
             found.append(signature)
 

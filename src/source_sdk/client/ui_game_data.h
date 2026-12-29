@@ -17,10 +17,10 @@ namespace p2sr::sdk {
 		    "[1: E8 ? ? ? ?] 83 EC 0C 31 FF 89 44 24 18 55 E8 ? ? ? ? 83 C4 10 85 C0 75 ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 56 57 50 FF 74 24 18 [2: E8 ? ? ? ?]",
 		};
 
-		static inline Function< Free< CUIGameData*( ) > > Get{ start_after_fade.mark( 1 ) };
+		static inline Function< CUIGameData*( ) > Get{ start_after_fade.mark( 1 ) };
 
 		// a new game, or the one in save. play is "challenge" for a challenge mode run.
-		static inline Function< void( CUIGameData* data, const char* map, const char* save, const char* play ) > InitiateSinglePlayerPlay{ start_after_fade.mark( 2 ) };
+		static inline Method< void( CUIGameData* data, const char* map, const char* save, const char* play ) > InitiateSinglePlayerPlay{ start_after_fade.mark( 2 ) };
 	};
 
 }

@@ -29,7 +29,7 @@ namespace p2sr {
 
 		// the host's side, then the guest's.
 		if( m_DropDenied.install< &DropDenied >( &sdk::CSteam3Server::DropDenied ) &&
-		    m_Run.install< &Run >( &sdk::CSteam3ClientDenyCallback::table->Run, sdk::engine( ) ) )
+		    m_Run.install< &Run >( &sdk::CSteam3ClientDenyCallback::vmt->Run, sdk::engine( ) ) )
 			return;
 
 		fail( sdk::CSteam3Server::DropDenied.signature( ).ported( )

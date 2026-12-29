@@ -15,22 +15,22 @@ namespace p2sr {
 	// an owning COM reference that works on both OSes (WRL's ComPtr exists
 	// only on Windows). Release on destruction or reset.
 	template < typename interface_t >
-	class com_ptr {
+	class ComPtr {
 	public:
-		~com_ptr( ) {
+		~ComPtr( ) {
 			reset( );
 		}
 
-		com_ptr( ) = default;
+		ComPtr( ) = default;
 
-		com_ptr( const com_ptr& )            = delete;
-		com_ptr& operator=( const com_ptr& ) = delete;
+		ComPtr( const ComPtr& )            = delete;
+		ComPtr& operator=( const ComPtr& ) = delete;
 
-		com_ptr( com_ptr&& other ) noexcept : m_pointer{ other.m_pointer } {
+		ComPtr( ComPtr&& other ) noexcept : m_pointer{ other.m_pointer } {
 			other.m_pointer = nullptr;
 		}
 
-		com_ptr& operator=( com_ptr&& other ) noexcept {
+		ComPtr& operator=( ComPtr&& other ) noexcept {
 			if( this != &other ) {
 				reset( );
 				m_pointer       = other.m_pointer;

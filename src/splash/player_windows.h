@@ -19,10 +19,10 @@
 namespace p2sr::splash {
 	// a picture that is ready to be drawn.
 	struct picture_t {
-		step_t                              m_step{ };
-		com_ptr< ID3D11Texture2D >          m_texture;
-		com_ptr< ID3D11ShaderResourceView > m_luma;
-		com_ptr< ID3D11ShaderResourceView > m_chroma;
+		step_t                             m_step{ };
+		ComPtr< ID3D11Texture2D >          m_texture;
+		ComPtr< ID3D11ShaderResourceView > m_luma;
+		ComPtr< ID3D11ShaderResourceView > m_chroma;
 	};
 
 	class Player {
@@ -72,10 +72,10 @@ namespace p2sr::splash {
 		bool prepare_next( );
 		bool time_for_next( ) const noexcept;
 
-		com_ptr< IMFDXGIDeviceManager > m_manager;
-		com_ptr< ID3D11DeviceContext >  m_context;
-		VideoReader                     m_reader;
-		Sound                           m_sound;
+		ComPtr< IMFDXGIDeviceManager > m_manager;
+		ComPtr< ID3D11DeviceContext >  m_context;
+		VideoReader                    m_reader;
+		Sound                          m_sound;
 
 		// the pictures: made ones are in slots m_taken to m_made, counted from the start. the one that shows is
 		// m_taken, and isn't written again before the next is taken.

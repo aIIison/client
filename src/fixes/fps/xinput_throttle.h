@@ -39,7 +39,7 @@ namespace p2sr {
 
 		static XInputThrottle* m_instance;
 
-		static inline Hook< sdk::XInputGetState_t > m_XInputGetState;
+		static inline WinApiHook< sdk::XInputGetState_t > m_XInputGetState;
 
 		static constexpr std::uint32_t slot_count{ 4 };
 

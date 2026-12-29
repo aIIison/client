@@ -87,7 +87,7 @@ namespace p2sr::sdk {
 		}
 
 		// gives a shadow to what it touches (docs/re/viewmodel.md).
-		static inline Function< void( CClientShadowMgr* manager, std::uint16_t handle, IClientRenderable* renderable, ShadowReceiver_t type ) > AddShadowToReceiver{
+		static inline Method< void( CClientShadowMgr* manager, std::uint16_t handle, IClientRenderable* renderable, ShadowReceiver_t type ) > AddShadowToReceiver{
 		    client,
 		    "55 8B EC 51 53 56 57 | 0F B7 7D",
 		    "55 89 E5 57 56 53 | 83 EC 44 8B 45 0C 8B 5D 08 8B",

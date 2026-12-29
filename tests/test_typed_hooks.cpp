@@ -4,7 +4,7 @@
 #include "function.h"
 #include "global.h"
 #include "linux_build.h"
-#include "method_table.h"
+#include "class_vmt.h"
 #include "module.h"
 #include "os.h"
 #include "signature.h"
@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-// Function, Virtual, MethodTable and Hook (src/util/memory/), on hand-written code in a made-up module.
+// Function, Method, Virtual, VMT and the hooks (src/util/memory/), on hand-written code in a made-up module.
 namespace p2sr::tests {
 
 	// a class of the game, as its own code has it. not in the unnamed namespace: there the compiler knows that nothing
@@ -141,7 +141,7 @@ namespace p2sr::tests {
 		// the same sum for a function that belongs to no class, sum( int first, int second ): both are on the stack.
 		constexpr std::uint8_t sum_code[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x03, 0x45, 0x0c, 0x5d, 0xc3 };
 
-		using add_function_t = Function< int( counter_t* counter, int value ) >;
+		using add_function_t = Method< int( counter_t* counter, int value ) >;
 
 		constexpr const char* add_signature{ "55 8B EC 8B 01 | 03 45 08 5D C2 04 00" };
 		constexpr const char* linux_add_signature{ "55 8B EC 8B 45 08 | 8B 00 03 45 0C 5D C3" };
@@ -359,8 +359,8 @@ namespace p2sr::tests {
 			       add( &counter, 2 ) == 7 && g_add_hook.original( &counter, 2 ) == 0;
 		}
 
-		using sum_function_t = Function< Free< int( int first, int second ) > >;
-		using sum_hook_t     = Hook< Free< int( int first, int second ) > >;
+		using sum_function_t = Function< int( int first, int second ) >;
+		using sum_hook_t     = FunctionHook< int( int first, int second ) >;
 		sum_hook_t g_sum_hook;
 
 		int on_sum( int first, int second ) {
@@ -383,8 +383,8 @@ namespace p2sr::tests {
 			return g_sum_hook.remove( ) && there( 3, 4 ) == 7;
 		}
 
-		using open_sum_t = Free< int( int first, ... ) >;
-		Hook< open_sum_t > g_open_sum_hook;
+		using open_sum_t = int( int first, ... );
+		FunctionHook< open_sum_t > g_open_sum_hook;
 
 		int on_open_sum( int first, ... ) {
 			std::va_list numbers;
@@ -403,7 +403,7 @@ namespace p2sr::tests {
 
 			Function< open_sum_t > sum{ &FakeModule::get, "55 8B EC 8B 45 08 | 03 45 0C 5D C3" };
 			const auto             game_calls =
-			    Address{ module.at( FakeModule::free_at ) }.as< function_pointer_t< open_sum_t > >( );
+			    Address{ module.at( FakeModule::free_at ) }.as< open_sum_t* >( );
 			if( game_calls( 3, 4 ) != 7 || !g_open_sum_hook.install< &on_open_sum >( &sum ) ||
 			    game_calls( 3, 4 ) != 70 )
 				return false;
@@ -688,7 +688,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the call goes to ours, add itself is as it was.
-			const auto ours = code.call_target( ).as< function_pointer_t< int( counter_t*, int ) > >( );
+			const auto ours = code.call_target( ).as< method_pointer_t< int( counter_t*, int ) > >( );
 			if( ours( &counter, 2 ) != 107 || add( &counter, 2 ) != 7 || !module.add_untouched( ) )
 				return false;
 
@@ -696,8 +696,8 @@ namespace p2sr::tests {
 			       code.call_target( ) == Address{ module.at( FakeModule::add_at ) };
 		}
 
-		using api_function_t = WinApi< std::uint32_t( std::uint32_t slot, void* state ) >;
-		Hook< api_function_t > g_api_hook;
+		using api_function_t = std::uint32_t( std::uint32_t slot, void* state );
+		WinApiHook< api_function_t > g_api_hook;
 
 		std::uint32_t __stdcall api_function( std::uint32_t slot, void* ) {
 			return slot * 2;
@@ -711,7 +711,7 @@ namespace p2sr::tests {
 		bool test_hook_of_kept_pointer( ) {
 			const FakeModule module;
 			auto* const      pointer =
-			    reinterpret_cast< function_pointer_t< api_function_t >* >( module.at( FakeModule::store_at ) );
+			    reinterpret_cast< winapi_pointer_t< api_function_t >* >( module.at( FakeModule::store_at ) );
 			if( g_api_hook.install< &on_api >( pointer, FakeModule::get( ) ) )
 				return false;
 
@@ -723,36 +723,38 @@ namespace p2sr::tests {
 			return g_api_hook.remove( ) && *pointer == &api_function && g_api_hook.original( 3, nullptr ) == 0;
 		}
 
-		// a class whose table is found by a signature, for a slot in it.
-		bool test_method_table( ) {
-			game_panel_t          panel;
-			void** const          methods = vmt_of( &panel );
-			FakeModule            module;
-			MethodTable< IPanel > table{ &FakeModule::get, "C7 06 [? ? ? ?] 89 5E 04" };
-			if( &table->Scale )
+		// a class whose VMT is found by a signature, for a slot in it.
+		bool test_vmt( ) {
+			constexpr const char* stores_vmt{ "C7 06 [? ? ? ?] 89 5E 04" };
+
+			game_panel_t  panel;
+			void** const  methods = vmt_of( &panel );
+			FakeModule    module;
+			VMT< IPanel > vmt{ &FakeModule::get, stores_vmt, stores_vmt };
+			if( &vmt->Scale )
 				return false;
 
 			module.write( FakeModule::store_at, "\xc7\x06", 2 );
 			module.write( FakeModule::store_at + 2, &methods, sizeof( methods ) );
 			module.write( FakeModule::store_at + 6, "\x89\x5e\x04", 3 );
 
-			return ( &table->Scale ).m_slot == methods + 1;
+			return ( &vmt->Scale ).m_slot == methods + 1;
 		}
 
-		// the same by the function in one of its slots, which only that table may have.
-		bool test_method_table_by_function( ) {
-			FakeModule            module;
-			void* const           function = module.at( FakeModule::add_at );
-			MethodTable< IPanel > table{ &FakeModule::get, add_signature, linux_add_signature, 1 };
-			if( &table->Mix )
+		// the same by the function in one of its slots, which only that VMT may have.
+		bool test_vmt_by_function( ) {
+			FakeModule    module;
+			void* const   function = module.at( FakeModule::add_at );
+			VMT< IPanel > vmt{ &FakeModule::get, add_signature, linux_add_signature, 1 };
+			if( &vmt->Mix )
 				return false;
 
 			module.write( FakeModule::store_at + sizeof( void* ), &function, sizeof( function ) );
-			if( Address{ ( &table->Mix ).m_slot } != Address{ module.at( FakeModule::store_at ) } )
+			if( Address{ ( &vmt->Mix ).m_slot } != Address{ module.at( FakeModule::store_at ) } )
 				return false;
 
 			module.write( FakeModule::store_at + 0x10, &function, sizeof( function ) );
-			return !&table->Mix;
+			return !&vmt->Mix;
 		}
 
 		// writes what a compiler keeps about a class into the module, with a table of one function. each returns where
@@ -784,20 +786,21 @@ namespace p2sr::tests {
 			return module.at( 0x588 );
 		}
 
-		// the same by the class's name, as either compiler writes it down.
-		bool test_method_table_by_name( ) {
+		// the same by the class's name, which each compiler writes down in its own way.
+		bool test_vmt_by_name( ) {
 			constexpr const char* msvc_name{ ".?AVIPanel@@" };
 			constexpr const char* gcc_name{ "6IPanel" };
 
-			FakeModule            module;
-			MethodTable< IPanel > msvc{ &FakeModule::get, class_name( msvc_name ), msvc_name };
-			MethodTable< IPanel > gcc{ &FakeModule::get, class_name( gcc_name ), gcc_name };
-			if( &msvc->Mix || &gcc->Mix )
+			FakeModule    module;
+			VMT< IPanel > vmt{ &FakeModule::get, "IPanel" };
+			if( &vmt->Mix )
 				return false;
 
-			const Address msvc_table = write_msvc_class( module, msvc_name );
-			const Address gcc_table  = write_gcc_class( module, gcc_name );
-			return Address{ ( &msvc->Mix ).m_slot } == msvc_table && Address{ ( &gcc->Mix ).m_slot } == gcc_table;
+			const Address msvc = write_msvc_class( module, msvc_name );
+			const Address gcc  = write_gcc_class( module, gcc_name );
+			return Address{ ( &vmt->Mix ).m_slot } == ( os::linux_build ? gcc : msvc ) &&
+			       Address{ rtti::find_msvc_vtable( FakeModule::get( ), msvc_name ) } == msvc &&
+			       Address{ rtti::find_gcc_vtable( FakeModule::get( ), gcc_name ) } == gcc;
 		}
 
 		// whether a hook takes a callback; one of the wrong type doesn't compile.
@@ -807,7 +810,7 @@ namespace p2sr::tests {
 		template < typename hook_t, auto callback >
 		struct takes_t< hook_t, callback,
 		                std::void_t< decltype( std::declval< hook_t& >( ).template install< callback >(
-		                    std::declval< function_address_t< int( counter_t*, int ) > >( ) ) ) > > : std::true_type {};
+		                    std::declval< method_address_t< int( counter_t*, int ) > >( ) ) ) > > : std::true_type {};
 
 		int wrong_argument( counter_t*, float ) {
 			return 0;
@@ -852,9 +855,9 @@ namespace p2sr::tests {
 		    { "hook_in_table", test_hook_in_table },
 		    { "hook_at_call", test_hook_at_call },
 		    { "hook_of_kept_pointer", test_hook_of_kept_pointer },
-		    { "method_table", test_method_table },
-		    { "method_table_by_function", test_method_table_by_function },
-		    { "method_table_by_name", test_method_table_by_name },
+		    { "vmt", test_vmt },
+		    { "vmt_by_function", test_vmt_by_function },
+		    { "vmt_by_name", test_vmt_by_name },
 		};
 	}
 

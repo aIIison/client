@@ -128,7 +128,7 @@ the field is found by name in the entity's data map, which the server keeps for 
   tick; #1529, `m_nNextThinkTick`). Every other type is refused (vectors, strings, times), as is
   an unknown name.
 - **Cost:** each (data map, name) pair is looked up once and kept in a fixed table of 64 entries
-  (`entity_field_cache_t`, `src/engine/bridge/bridge_logic.cpp`), unknown names included. A later call is
+  (`EntityFieldCache`, `src/engine/bridge/bridge_logic.cpp`), unknown names included. A later call is
   a short compare over that table and one read. No call allocates. Until something calls the
   getter, nothing runs: no listener and no status line.
 - **Refused:** a coop guest (its server runs on the host), no server, an index with no entity, and

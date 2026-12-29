@@ -17,7 +17,7 @@ namespace p2sr::board_submit {
 			break;
 
 		case link_action_t::use_sar_key:
-			set_account( { }, link_state_t::checking, task::take_sar_key );
+			set_account( { }, link_state_t::checking, task_t::take_sar_key );
 			break;
 
 		case link_action_t::paste_key:
@@ -64,10 +64,10 @@ namespace p2sr::board_submit {
 			m_account = account;
 
 			// what was asked about the old one doesn't matter any more.
-			m_tasks &= ~( task::check_key | task::take_sar_key | task::look_in_downloads );
+			m_tasks &= ~( task_t::check_key | task_t::take_sar_key | task_t::look_in_downloads );
 		}
 
-		if( tasks & task::write_account )
+		if( tasks & task_t::write_account )
 			m_kept = !account.m_key.empty( );
 
 		m_row.m_state = state;
@@ -92,7 +92,7 @@ namespace p2sr::board_submit {
 		}
 
 		m_wait_until = now( ) + wait_seconds;
-		set_account( { }, link_state_t::waiting, task::look_in_downloads );
+		set_account( { }, link_state_t::waiting, task_t::look_in_downloads );
 	}
 
 	// the only place that reads the clipboard.
@@ -109,16 +109,16 @@ namespace p2sr::board_submit {
 
 	void BoardSubmit::check_again( ) {
 		m_row.m_state = link_state_t::checking;
-		ask( task::check_key );
+		ask( task_t::check_key );
 	}
 
 	void BoardSubmit::link( const std::string& key ) {
 		m_kept = false;
-		set_account( { host_of( base_url( ) ), key, {} }, link_state_t::checking, task::check_key );
+		set_account( { host_of( base_url( ) ), key, {} }, link_state_t::checking, task_t::check_key );
 	}
 
 	void BoardSubmit::forget_account( link_state_t state ) {
-		set_account( { }, state, task::write_account );
+		set_account( { }, state, task_t::write_account );
 	}
 
 	// runs of an account the player takes away never go anywhere.
@@ -139,7 +139,7 @@ namespace p2sr::board_submit {
 			}
 		}
 
-		ask( task::write_queue );
+		ask( task_t::write_queue );
 	}
 
 	// -- what the worker found --
@@ -160,7 +160,7 @@ namespace p2sr::board_submit {
 		if( !usable )
 			set_account( { }, link_state_t::unlinked, 0 );
 		else if( account.m_profile.empty( ) )
-			set_account( account, link_state_t::checking, task::check_key );
+			set_account( account, link_state_t::checking, task_t::check_key );
 		else
 			set_account( account, link_state_t::linked, 0 );
 	}
@@ -207,7 +207,7 @@ namespace p2sr::board_submit {
 
 		switch( message.m_state ) {
 		case link_state_t::linked:
-			set_account( message.m_account, link_state_t::linked, task::write_account );
+			set_account( message.m_account, link_state_t::linked, task_t::write_account );
 			say( "Account linked", "account linked" );
 			break;
 
@@ -218,7 +218,7 @@ namespace p2sr::board_submit {
 
 		default:
 			// kept all the same, and checked at the next start.
-			set_account( m_account, link_state_t::unreached, task::write_account );
+			set_account( m_account, link_state_t::unreached, task_t::write_account );
 			say( "The boards don't answer. Your key is kept", "the boards didn't answer about the key" );
 			break;
 		}

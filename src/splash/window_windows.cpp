@@ -116,7 +116,7 @@ namespace p2sr::splash {
 				break;
 
 		// the pictures come from a thread of their own.
-		com_ptr< ID3D11Multithread > threads;
+		ComPtr< ID3D11Multithread > threads;
 		if( !m_device || FAILED( m_context.As( &threads ) ) )
 			return false;
 
@@ -169,9 +169,9 @@ namespace p2sr::splash {
 
 	// what is drawn goes to the screen together with everything below it, by Windows' own composition.
 	bool Window::make_target( ) {
-		com_ptr< IDXGIDevice >   dxgi_device;
-		com_ptr< IDXGIAdapter >  adapter;
-		com_ptr< IDXGIFactory2 > factory;
+		ComPtr< IDXGIDevice >   dxgi_device;
+		ComPtr< IDXGIAdapter >  adapter;
+		ComPtr< IDXGIFactory2 > factory;
 
 		if( FAILED( m_device.As( &dxgi_device ) ) || FAILED( dxgi_device->GetAdapter( &adapter ) ) ||
 		    FAILED( adapter->GetParent( IID_PPV_ARGS( &factory ) ) ) )
@@ -188,7 +188,7 @@ namespace p2sr::splash {
 		description.AlphaMode        = DXGI_ALPHA_MODE_PREMULTIPLIED;
 		description.Flags            = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
 
-		com_ptr< IDXGISwapChain1 > swap_chain;
+		ComPtr< IDXGISwapChain1 > swap_chain;
 		if( FAILED( factory->CreateSwapChainForComposition( m_device.Get( ), &description, nullptr, &swap_chain ) ) ||
 		    FAILED( swap_chain.As( &m_swap_chain ) ) )
 			return false;
@@ -196,7 +196,7 @@ namespace p2sr::splash {
 		m_swap_chain->SetMaximumFrameLatency( 1 );
 		m_next_draw = m_swap_chain->GetFrameLatencyWaitableObject( );
 
-		com_ptr< IDCompositionVisual > all;
+		ComPtr< IDCompositionVisual > all;
 		if( FAILED( DCompositionCreateDevice( dxgi_device.Get( ), IID_PPV_ARGS( &m_composition ) ) ) ||
 		    FAILED( m_composition->CreateTargetForHwnd( m_window, TRUE, &m_composition_target ) ) ||
 		    FAILED( m_composition->CreateVisual( &all ) ) || FAILED( m_composition->CreateVisual( &m_visual ) ) )
@@ -280,9 +280,9 @@ namespace p2sr::splash {
 		const auto    width   = static_cast< UINT >( picture.m_width );
 		const auto    height  = static_cast< UINT >( picture.m_height );
 
-		com_ptr< IDCompositionSurface > surface;
-		com_ptr< ID3D11Texture2D >      texture;
-		POINT                           place{ };
+		ComPtr< IDCompositionSurface > surface;
+		ComPtr< ID3D11Texture2D >      texture;
+		POINT                          place{ };
 
 		if( picture.m_pixels.empty( ) ||
 		    FAILED( m_composition->CreateSurface( width, height, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED,
@@ -405,7 +405,7 @@ namespace p2sr::splash {
 	}
 
 	void Window::draw_picture( const picture_t& picture, float shown ) {
-		com_ptr< ID3D11Texture2D > back;
+		ComPtr< ID3D11Texture2D > back;
 		m_target.Reset( );
 		if( FAILED( m_swap_chain->GetBuffer( 0, IID_PPV_ARGS( &back ) ) ) ||
 		    FAILED( m_device->CreateRenderTargetView( back.Get( ), nullptr, &m_target ) ) )

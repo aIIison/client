@@ -32,6 +32,6 @@ namespace p2sr::sdk {
 	static_assert( sizeof( IKeyValuesSystem ) == 1, "nothing may stand before a Virtual" );
 
 	// the game's one.
-	inline constexpr Exported< Free< IKeyValuesSystem*( ) > > KeyValuesSystem{ vstdlib, "KeyValuesSystem" };
+	inline constexpr Export< IKeyValuesSystem*( ) > KeyValuesSystem{ vstdlib, "KeyValuesSystem" };
 
 }

@@ -68,7 +68,7 @@ namespace p2sr {
 		// what host_writeconfig runs, and the quit.
 		static void Host_WriteConfiguration( int player, const char* file );
 
-		static inline Hook< Free< void( int player, const char* file ) > > m_Host_WriteConfiguration;
+		static inline FunctionHook< void( int player, const char* file ) > m_Host_WriteConfiguration;
 
 		const char*    key_name( int code ) const;
 		bool           writable( ) const;

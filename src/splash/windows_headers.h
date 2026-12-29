@@ -11,6 +11,5 @@
 #include <wrl/client.h>
 
 namespace p2sr::splash {
-	template < typename interface_t >
-	using com_ptr = Microsoft::WRL::ComPtr< interface_t >;
+	using Microsoft::WRL::ComPtr;
 }

@@ -40,13 +40,13 @@ namespace p2sr {
 		}
 
 		bool create_render_target( IDirect3DDevice9* device, UINT width, UINT height, D3DFORMAT format,
-		                           com_ptr< IDirect3DTexture9 >& texture ) {
+		                           ComPtr< IDirect3DTexture9 >& texture ) {
 			return SUCCEEDED( device->CreateTexture( width, height, 1, D3DUSAGE_RENDERTARGET, format, D3DPOOL_DEFAULT,
 			                                         texture.put( ), nullptr ) );
 		}
 
-		com_ptr< IDirect3DSurface9 > surface_of( const com_ptr< IDirect3DTexture9 >& texture ) {
-			com_ptr< IDirect3DSurface9 > surface;
+		ComPtr< IDirect3DSurface9 > surface_of( const ComPtr< IDirect3DTexture9 >& texture ) {
+			ComPtr< IDirect3DSurface9 > surface;
 			if( texture )
 				texture->GetSurfaceLevel( 0, surface.put( ) );
 
@@ -301,8 +301,8 @@ namespace p2sr {
 	}
 
 	void DisplayAdjustments::clear_upscale_target( IDirect3DDevice9* device ) {
-		const com_ptr< IDirect3DSurface9 > surface = surface_of( m_upscale_texture );
-		com_ptr< IDirect3DSurface9 >       previous_target;
+		const ComPtr< IDirect3DSurface9 > surface = surface_of( m_upscale_texture );
+		ComPtr< IDirect3DSurface9 >       previous_target;
 		if( !surface || FAILED( device->GetRenderTarget( 0, previous_target.put( ) ) ) )
 			return;
 
@@ -325,12 +325,12 @@ namespace p2sr {
 	}
 
 	bool DisplayAdjustments::copy_back_buffer( IDirect3DDevice9* device ) {
-		const com_ptr< IDirect3DSurface9 > surface = back_buffer( device );
-		D3DSURFACE_DESC                    description{ };
+		const ComPtr< IDirect3DSurface9 > surface = back_buffer( device );
+		D3DSURFACE_DESC                   description{ };
 		if( !surface || FAILED( surface->GetDesc( &description ) ) || !ensure_copy_target( device, description ) )
 			return false;
 
-		const com_ptr< IDirect3DSurface9 > copy = surface_of( m_copy_texture );
+		const ComPtr< IDirect3DSurface9 > copy = surface_of( m_copy_texture );
 		return copy && SUCCEEDED( device->StretchRect( surface.get( ), nullptr, copy.get( ), nullptr, D3DTEXF_NONE ) );
 	}
 
@@ -347,8 +347,8 @@ namespace p2sr {
 		if( !ensure_upscale_target( device, width, height ) )
 			return false;
 
-		const com_ptr< IDirect3DSurface9 > stage   = surface_of( m_upscale_texture );
-		const com_ptr< IDirect3DSurface9 > surface = back_buffer( device );
+		const ComPtr< IDirect3DSurface9 > stage   = surface_of( m_upscale_texture );
+		const ComPtr< IDirect3DSurface9 > surface = back_buffer( device );
 		if( !surface || !stage )
 			return false;
 
@@ -465,8 +465,8 @@ namespace p2sr {
 	}
 
 	void DisplayAdjustments::end_present( IDirect3DDevice9* device ) {
-		const com_ptr< IDirect3DSurface9 > copy    = surface_of( m_copy_texture );
-		const com_ptr< IDirect3DSurface9 > surface = back_buffer( device );
+		const ComPtr< IDirect3DSurface9 > copy    = surface_of( m_copy_texture );
+		const ComPtr< IDirect3DSurface9 > surface = back_buffer( device );
 		if( copy && surface &&
 		    SUCCEEDED( device->StretchRect( copy.get( ), nullptr, surface.get( ), nullptr, D3DTEXF_NONE ) ) )
 			return;

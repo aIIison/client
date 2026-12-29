@@ -149,7 +149,7 @@ namespace p2sr::board_submit {
 
 	private:
 		// what the game thread asks of the worker, one bit each.
-		struct task {
+		struct task_t {
 			static constexpr std::uint32_t read_files{ 1u << 0 };
 			static constexpr std::uint32_t write_account{ 1u << 1 };  // or delete it, without a key
 			static constexpr std::uint32_t write_queue{ 1u << 2 };

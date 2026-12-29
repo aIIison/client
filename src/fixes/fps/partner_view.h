@@ -88,12 +88,12 @@ namespace p2sr {
 		bool        m_picture_rect_valid{ };
 
 		// the render thread's resources; released before a device Reset.
-		com_ptr< IDirect3DTexture9 >    m_picture;
-		com_ptr< IDirect3DStateBlock9 > m_state_block;
-		UINT                            m_picture_width{ };
-		UINT                            m_picture_height{ };
-		D3DFORMAT                       m_picture_format{ D3DFMT_UNKNOWN };
-		std::atomic_bool                m_picture_ready{ };
+		ComPtr< IDirect3DTexture9 >    m_picture;
+		ComPtr< IDirect3DStateBlock9 > m_state_block;
+		UINT                           m_picture_width{ };
+		UINT                           m_picture_height{ };
+		D3DFORMAT                      m_picture_format{ D3DFMT_UNKNOWN };
+		std::atomic_bool               m_picture_ready{ };
 
 		// device calls queued and not destroyed yet.
 		std::atomic_int m_pending_calls{ };

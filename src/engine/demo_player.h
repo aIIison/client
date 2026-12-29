@@ -78,7 +78,7 @@ namespace p2sr {
 		static void SkipToTick( sdk::CDemoPlayer* player, int tick, bool relative, bool pause );
 
 		static inline Hook< const char*( sdk::CDemoFile* ) >                                 m_ReadConsoleCommand;
-		static inline Hook< Free< sdk::CClientState*( ) > >                                  m_GetBaseLocalClient;
+		static inline FunctionHook< sdk::CClientState*( ) >                                  m_GetBaseLocalClient;
 		static inline Hook< void( sdk::CDemoPlayer*, int tick, bool relative, bool pause ) > m_SkipToTick;
 
 		// the steps of install( ). the first is null when the call was hooked, else what went wrong.

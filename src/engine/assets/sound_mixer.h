@@ -10,7 +10,7 @@ namespace p2sr {
 	// the engine's mixer: its channels, and the mutex it holds while it paints them (docs/re/modpacks.md "Sounds",
 	// docs/re/dialogue_mute.md).
 	struct sound_mixer_t {
-		using mutex_fn_t = function_pointer_t< void( sdk::CThreadMutex* mutex ) >;
+		using mutex_fn_t = method_pointer_t< void( sdk::CThreadMutex* mutex ) >;
 
 		// false when it isn't found, a global isn't in the engine's image, or the mutex's functions aren't exported.
 		bool find( );

@@ -2,7 +2,7 @@
 
 #include "game_modules.h"
 #include "math_types.h"
-#include "method_table.h"
+#include "class_vmt.h"
 #include "virtual.h"
 
 #include <cstddef>
@@ -84,8 +84,8 @@ namespace p2sr::sdk {
 		    "01 50 53 FF 75 08 [1: E8 ? ? ? ?]",
 		};
 
-		// its table, by its Render, which is in slot 5 (docs/re/fixes.md).
-		static inline MethodTable< CViewRender > table{
+		// its VMT, by its Render, which is in slot 5 (docs/re/fixes.md).
+		static inline VMT< CViewRender > vmt{
 		    client,
 		    "55 8B EC 81 EC 70 01 00 00 53",
 		    "55 89 E5 57 56 53 81 EC 9C 01 00 00 A1",

@@ -332,7 +332,7 @@ namespace p2sr {
 	}
 
 	bool FrameRecorder::copy_back_buffer( IDirect3DDevice9* device, IDirect3DSurface9* target ) {
-		com_ptr< IDirect3DSurface9 > back_buffer;
+		ComPtr< IDirect3DSurface9 > back_buffer;
 
 		if( FAILED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) )
 			return false;

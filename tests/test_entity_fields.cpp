@@ -243,7 +243,7 @@ namespace p2sr::tests {
 		}
 
 		// finds a field by name and reads it from the entity.
-		bool read_field( entity_field_cache_t& cache, const sdk::datamap_t& own, const void* from, const char* name,
+		bool read_field( EntityFieldCache& cache, const sdk::datamap_t& own, const void* from, const char* name,
 		                 std::int64_t& value ) {
 			sdk::fieldtype_t type{ };
 			std::ptrdiff_t   offset{ };
@@ -273,7 +273,7 @@ namespace p2sr::tests {
 			put( entity, 0x4c, std::uint32_t{ 0xffffffff } );  // none
 
 			// read each supported type by name.
-			entity_field_cache_t cache;
+			EntityFieldCache cache;
 
 			std::int64_t sequence = 0, disabled = 0, rate = 0, again = 0, other = 0;
 			const bool   found = read_field( cache, own, entity, "m_nSequence", sequence ) && sequence == -7 &&
@@ -335,10 +335,10 @@ namespace p2sr::tests {
 			// an entity with a handle where the embedded field lands.
 			std::uint8_t entity[ 0x80 ]{ };
 			put( entity, 0x58, std::uint32_t{ 0x0003012a } );
-			entity_field_cache_t cache;
-			sdk::fieldtype_t     type{ };
-			std::ptrdiff_t       at{ };
-			std::int64_t         beam = 0;
+			EntityFieldCache cache;
+			sdk::fieldtype_t type{ };
+			std::ptrdiff_t   at{ };
+			std::int64_t     beam = 0;
 
 			// the offsets add up, bad paths are refused and the value reads from the entity.
 			return found && refused && cache.find( &own, "m_PortalLocal.m_hTractorBeam", type, at ) &&

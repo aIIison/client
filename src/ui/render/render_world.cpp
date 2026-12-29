@@ -108,7 +108,7 @@ namespace p2sr {
 		if( !find_scene( frame, scene ) || !scene_target( scene ) || !save_state( ) )
 			return false;
 
-		com_ptr< IDirect3DSurface9 > saved_target;
+		ComPtr< IDirect3DSurface9 > saved_target;
 		m_device->GetRenderTarget( 0, saved_target.put( ) );
 
 		// draw on our picture; a depth that isn't tested may not fit it.
@@ -140,9 +140,9 @@ namespace p2sr {
 	}
 
 	bool D3d9RenderInterface::find_scene( const screen_frame_t& frame, scene_t& scene ) {
-		com_ptr< IDirect3DSurface9 > back_buffer;
-		D3DSURFACE_DESC              back{ };
-		D3DVIEWPORT9                 viewport{ };
+		ComPtr< IDirect3DSurface9 > back_buffer;
+		D3DSURFACE_DESC             back{ };
+		D3DVIEWPORT9                viewport{ };
 
 		if( FAILED( m_device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) ||
 		    FAILED( back_buffer->GetDesc( &back ) ) || FAILED( m_device->GetViewport( &viewport ) ) )

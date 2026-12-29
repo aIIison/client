@@ -3,7 +3,7 @@
 #include "abi.h"
 #include "game_modules.h"
 #include "linux_build.h"
-#include "method_table.h"
+#include "class_vmt.h"
 #include "signature.h"
 #include "stack.h"
 
@@ -21,7 +21,7 @@ namespace p2sr::sdk {
 		double       m_previous_time;     // when Frame last added to it
 		float        m_unknown_time;      // what this one is isn't known
 
-		static inline MethodTable< CEngine > table{ engine, class_name( ".?AVCEngine@@" ), "7CEngine" };
+		static inline VMT< CEngine > vmt{ engine, "CEngine" };
 
 		// the end of CEngine::Frame once a frame has run. [1: ] is where it clears the time it had added up.
 		static constexpr Signature frame_tail{
