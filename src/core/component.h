@@ -111,7 +111,7 @@ namespace p2sr {
 		virtual void follow( ) {
 		}
 
-		// its line in p2sr_status, "" for none: "ghost: off".
+		// what p2sr_status says of it, "" for nothing: "ghost: off". one that says more has a line for each.
 		virtual std::string status( ) const {
 			return { };
 		}

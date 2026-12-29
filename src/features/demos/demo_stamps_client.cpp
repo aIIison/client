@@ -2,7 +2,6 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/game_part.h"
 #include "client/menus_part.h"
 #include "client/mods_part.h"
@@ -10,6 +9,7 @@
 #include "client/run_part.h"
 #include "client/settings_part.h"
 #include "config.h"
+#include "coop/coop_link.h"
 #include "demos.h"
 #include "engine_demo_recorder.h"
 #include "feature_table.h"
@@ -115,7 +115,7 @@ namespace p2sr::demos {
 			Client& client = client_of( context );
 			const fullgame::Timer& timer = client.get< fullgame::Timer >( );
 
-			run = stamp_of( timer, client.game_state( ), client.coop( ).m_coop_link.sent_run( timer.run_id( ) ) );
+			run = stamp_of( timer, client.game_state( ), client.get< coop::Link >( ).sent_run( timer.run_id( ) ) );
 		}
 
 		// the save a fullgame run starts from; false when it starts from none.

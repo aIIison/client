@@ -105,6 +105,17 @@ namespace p2sr::recorded_partner {
 
 	// -- set up --
 
+	RecordedPartner::RecordedPartner( )
+	    : Feature{ "recorded_partner",
+	               "practise a coop map with a recorded partner from the Practice screen: in Solo Co-op the other robot "
+	               "replays a board run's partner from its demo, adapting to you where its run needed its runner or "
+	               "repeating its run exactly" } {
+		practice_only( );
+
+		// at a map load the switched robot lets go while the last level's partner is still known.
+		after< coop::RobotSwitch >( );
+	}
+
 	RecordedPartner::~RecordedPartner( ) {
 		remove( );
 	}
@@ -169,8 +180,6 @@ namespace p2sr::recorded_partner {
 	}
 
 	void RecordedPartner::set_enabled( bool enabled ) {
-		m_enabled = enabled;
-
 		if( !enabled )
 			stop( );
 	}
@@ -178,7 +187,7 @@ namespace p2sr::recorded_partner {
 	// -- a session --
 
 	bool RecordedPartner::arm( const char* map ) {
-		if( !m_installed || !m_enabled || !partner_map( map ) )
+		if( !m_installed || !on( ) || !partner_map( map ) )
 			return false;
 
 		stop( );
@@ -413,6 +422,13 @@ namespace p2sr::recorded_partner {
 	}
 
 	// -- savestates and status --
+
+	std::string RecordedPartner::status( ) const {
+		char body[ 40 ];
+		body_status( body, sizeof( body ) );
+
+		return std::string{ "partner body: " } + body;
+	}
 
 	void RecordedPartner::body_status( char* text, std::size_t size ) const noexcept {
 		const char* way = on_foot( m_replay.way_back( ).m_phase ) ? "walks" : "fades";

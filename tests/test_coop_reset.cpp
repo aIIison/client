@@ -673,6 +673,7 @@ namespace p2sr::tests {
 			// this game reports a successful reset.
 			auto actions       = rig.m_log.actions( );
 			actions.m_progress = []( void* ) { return coop_lobby::coop_progress_t::cleared; };
+			rig.m_screen.switch_to( true );
 			if( !rig.m_screen.install( { &rig.m_ui, &rig.m_events, &rig.m_game, actions, nullptr } ) )
 				return false;
 

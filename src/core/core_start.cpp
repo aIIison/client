@@ -1,11 +1,11 @@
 #include "core_start.h"
 
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/game_part.h"
 #include "clock.h"
 #include "loading/instant_launch.h"
 #include "loading/resume.h"
+#include "match_lobby.h"
 #include "os.h"
 #include "test_mode.h"
 #include "ui_backend.h"
@@ -70,7 +70,7 @@ namespace p2sr {
 		// what the game's state doesn't have (TestMode::set_state_source).
 		std::string test_state( const std::string& field ) {
 			if( field == "match_session" )
-				return g_client.coop( ).m_match_lobby.any_session( );
+				return g_client.get< MatchLobby >( ).any_session( );
 
 			return std::to_string( g_client.game( ).m_engine.finished_courses( ) );
 		}

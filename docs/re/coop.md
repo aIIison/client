@@ -438,7 +438,7 @@ being null decides: a null key sends the result (`0x103d6bc0`), any key, whateve
 `ChallengeModeCheatSession` (string `0x106730b0`, reference `0x103d6f60`). So setting the key to 0
 doesn't help; it has to go.
 
-**How the client clears it** (`CoopPart::clear_session_cheats`, `coop_part.cpp`; which levels:
+**How the client clears it** (`MatchLobby::clear_cheats_at`, `match_lobby_client.cpp`; which levels:
 `cm::clears_cheat_mark`): at a `level_start` in a coop map this game hosts (`coop_role_t::host`), or
 in single player challenge mode (#1643), when the client is in Run mode, the server's own `sv_cheats`
 reads 0 and the session is marked:
@@ -1827,7 +1827,7 @@ server turns the player away with `#Valve_Reject_Server_Full`.
 - The stock client sets the variable from the map's Workshop tags before it starts one, and
   resets it, with `cm_current_community_map`, once no map runs. It is `FCVAR_HIDDEN` and
   `FCVAR_REPLICATED`, with one instance in each of the two modules.
-- **What the client does:** `CoopPart::prepare_level` writes the numbers of it as a load of its
+- **What the client does:** `LoadingPart::tell_coop_map` writes the numbers of it as a load of its
   own server starts, 1 for a workshop map known to be for two, and 0 with the next other map.
 - **Where (Linux, Dec 2026):** `server.so` `0x8074a0` (the slots), `0x55b780` (the game rules),
   `0x3ac2a0` (the variable); `client.so` `0x8781e0`, `0xc3e700` and `0xc40290` (the reset).

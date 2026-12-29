@@ -8,8 +8,15 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string>
+
 // the coop link itself: the host's challenge mode timer sent to the guest, and the guest's timer following it.
 namespace p2sr::coop {
+
+	Link::Link( ) : Feature{ "coop_link", "share the timer and splits with a coop partner who also uses the client" } {
+		row( "Challenge mode", "Share timer and splits", "With a partner who also uses the client." );
+		needs< timer::Timer >( );
+	}
 
 	Link::~Link( ) {
 		remove( );
@@ -109,7 +116,7 @@ namespace p2sr::coop {
 
 	// the partner runs P2SR and the link's own row is on.
 	bool Link::linked( coop_role_t role ) const {
-		return m_enabled.load( std::memory_order_relaxed ) && connected( role );
+		return on( ) && connected( role );
 	}
 
 	bool Link::connected( coop_role_t role ) const {
@@ -616,68 +623,62 @@ namespace p2sr::coop {
 			host_fullgame_stop( event.m_ticks, false );
 	}
 
-	void Link::print_status( print_fn_t print, void* context ) const {
-		if( !print || !m_sources.m_events )
-			return;
+	std::string Link::status( ) const {
+		if( !installed( ) )
+			return { };
 
 		// who are we, and who is the partner?
-		const coop_role_t    role    = m_sources.m_role( m_sources.m_context );
-		const coop_partner_t partner = m_sources.m_partner( m_sources.m_context );
+		const coop_role_t    role     = m_sources.m_role( m_sources.m_context );
+		const coop_partner_t partner  = m_sources.m_partner( m_sources.m_context );
+		const std::string    restarts = restart_status( role, partner );
 
-		print_link( role, partner, print, context );
-		print_restarts( role, partner, print, context );
+		return "coop link: " + timer_status( role, partner ) + ( restarts.empty( ) ? "" : "\ncoop restart: " + restarts );
 	}
 
 	// the timer's half: whose time this player sees.
-	void Link::print_link( coop_role_t role, coop_partner_t partner, print_fn_t print, void* context ) const {
-		const char* pb = m_partner_pb == no_time ? "unknown" : "known";
-		char        line[ 200 ];
-
+	std::string Link::timer_status( coop_role_t role, coop_partner_t partner ) const {
 		if( role == coop_role_t::none )
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: not in coop" );
-		else if( partner != coop_partner_t::p2sr )
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: partner %s, each player times alone",
-			               coop_partner_name( partner ) );
-		else if( !m_enabled.load( std::memory_order_relaxed ) )
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: off, each player times alone" );
-		else if( role == coop_role_t::host )
-			std::snprintf( line, sizeof( line ),
-			               "[p2sr]   coop link: host, attempt %u, fullgame run %u, %u lines sent, partner PB %s",
+			return "not in coop";
+
+		if( partner != coop_partner_t::p2sr )
+			return std::string{ "partner " } + coop_partner_name( partner ) + ", each player times alone";
+
+		if( !on( ) )
+			return "off, each player times alone";
+
+		const char* pb = m_partner_pb == no_time ? "unknown" : "known";
+		char        text[ 200 ];
+
+		if( role == coop_role_t::host )
+			std::snprintf( text, sizeof( text ), "host, attempt %u, fullgame run %u, %u lines sent, partner PB %s",
 			               static_cast< unsigned >( m_host.m_attempt ),
 			               static_cast< unsigned >( m_host_fullgame.m_attempt ), static_cast< unsigned >( m_lines ),
 			               pb );
 		else
-			std::snprintf( line, sizeof( line ),
-			               "[p2sr]   coop link: guest, following the host's attempt %u and fullgame run %u, %u lines "
-			               "taken, %u stale, partner PB %s",
+			std::snprintf( text, sizeof( text ),
+			               "guest, following the host's attempt %u and fullgame run %u, %u lines taken, %u stale, "
+			               "partner PB %s",
 			               static_cast< unsigned >( m_guest.m_attempt ),
 			               static_cast< unsigned >( m_guest_fullgame.m_attempt ), static_cast< unsigned >( m_lines ),
 			               static_cast< unsigned >( m_dropped ), pb );
 
-		print( context, line );
+		return text;
 	}
 
 	// either player restarts a chamber through the host's server; a run only through the host's client.
-	void Link::print_restarts( coop_role_t role, coop_partner_t partner, print_fn_t print, void* context ) const {
-		const bool p2sr = partner == coop_partner_t::p2sr;
-		char       line[ 200 ];
+	std::string Link::restart_status( coop_role_t role, coop_partner_t partner ) const {
+		const std::string count = std::to_string( m_restarts );
+		const bool        p2sr  = partner == coop_partner_t::p2sr;
 
 		if( role == coop_role_t::host && p2sr )
-			std::snprintf( line, sizeof( line ),
-			               "[p2sr]   coop restart: the guest's Restart asks this client, %u taken",
-			               static_cast< unsigned >( m_restarts ) );
-		else if( role == coop_role_t::guest && p2sr )
-			std::snprintf( line, sizeof( line ),
-			               "[p2sr]   coop restart: a chamber through the host's server, a run asked of the host's "
-			               "client, %u asked",
-			               static_cast< unsigned >( m_restarts ) );
-		else if( role == coop_role_t::guest )
-			std::snprintf( line, sizeof( line ),
-			               "[p2sr]   coop restart: a chamber through the host's server; only the host resets a run, "
-			               "their game doesn't run P2SR Client" );
-		else
-			return;
+			return "the guest's Restart asks this client, " + count + " taken";
 
-		print( context, line );
+		if( role != coop_role_t::guest )
+			return { };
+
+		if( p2sr )
+			return "a chamber through the host's server, a run asked of the host's client, " + count + " asked";
+
+		return "a chamber through the host's server; only the host resets a run, their game doesn't run P2SR Client";
 	}
 }

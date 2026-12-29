@@ -1,7 +1,6 @@
 #include "tests.h"
 
 #include "bridge/coop_logic.h"
-#include "client/coop_part.h"
 #include "coop/coop_link.h"
 #include "events.h"
 #include "game_state.h"
@@ -31,7 +30,7 @@ namespace p2sr::tests {
 			TempFolder     m_folder{ "hud_partner" };
 			Store&         m_store{ m_client.store( ) };
 			timer::Timer&  m_timer{ m_client.get< timer::Timer >( ) };
-			coop::Link&    m_link{ m_client.coop( ).m_coop_link };
+			coop::Link&    m_link{ m_client.get< coop::Link >( ) };
 			coop_partner_t m_partner{ coop_partner_t::p2sr };
 			std::string    m_setting;
 
@@ -86,6 +85,8 @@ namespace p2sr::tests {
 				if( !m_timer.install( { &m_events, &m_store, nullptr } ) || ( with_link && !m_link.install( link ) ) ||
 				    !hud_world_t::start( ) )
 					return false;
+
+				m_link.switch_to( with_link );
 
 				m_state.m_interval_per_tick = default_interval_per_tick;
 				m_state.m_challenge_mode    = true;

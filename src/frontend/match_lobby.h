@@ -1,6 +1,7 @@
 #pragma once
 
 #include "callback.h"
+#include "component.h"
 #include "events.h"
 #include "key_values.h"
 #include "match_lobby_state.h"
@@ -19,7 +20,7 @@ namespace p2sr {
 	// the coop lobby's way into the game (docs/re/coop_lobby.md): the match session the stock lobby runs on, driven
 	// with the calls the game itself makes, so a partner needs no client. while this game hosts, ui_lobby_noautostart
 	// keeps it from starting by itself. with anything missing, the stock lobby stays. game thread only.
-	class MatchLobby {
+	class MatchLobby : public SelfAdding< MatchLobby, Component > {
 	public:
 		// the lobby's state or its invites changed.
 		using changed_fn_t = void ( * )( void* context );
@@ -48,14 +49,17 @@ namespace p2sr {
 		// friend. relationship is Steam's EFriendRelationship of the sender.
 		static const char* invite_refusal( const sdk::LobbyInvite_t& invite, int relationship ) noexcept;
 
-		MatchLobby( ) = default;
-		~MatchLobby( );
-		MatchLobby( const MatchLobby& )            = delete;
-		MatchLobby& operator=( const MatchLobby& ) = delete;
+		MatchLobby( );
+		~MatchLobby( ) override;
+
+		void install( ) override;
+		void remove( ) override;
+
+		// it works while the coop lobby's row is on.
+		void follow( ) override;
 
 		// follows the frames, and connects once the matchmaking module is loaded.
 		bool install( const sources_t& sources );
-		void remove( );
 
 		// off, it does nothing, and leaves the game's auto start alone.
 		void set_enabled( bool enabled ) noexcept {
@@ -153,11 +157,18 @@ namespace p2sr {
 		// sv_cheats_flagged is 0, or the game sets the mark again. true when it is gone.
 		bool clear_cheat_mark( );
 
+		// a level started that this game runs the server for, coop or single player challenge mode, in run mode with
+		// sv_cheats off: the mark goes.
+		void clear_cheats_at( const char* map );
+
 		// the change clear_cheat_mark( ) makes to the session.
 		static constexpr const char* cheat_mark_delete{ "delete { game { sv_cheats delete } }" };
 
 		// whether these settings carry the cheat mark.
 		static bool cheat_marked( const sdk::key_symbols_t& symbols, const sdk::KeyValues* settings );
+
+		// the workshop map of the session that this player joined; null without one.
+		const char* joined_workshop_map( ) const;
 
 		// how many coop maps this player has completed, by the game's MP.complete values (docs/re/coop.md,
 		// "Reading the progress"). -1 when they can't be read.
@@ -184,6 +195,8 @@ namespace p2sr {
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:
+		sources_t client_sources( ) const;
+
 		avatar_status_t find_avatar( std::uint64_t id, bool medium, avatar_t& out ) const;
 
 		// what the game calls with every match event.
@@ -223,7 +236,7 @@ namespace p2sr {
 
 		// finds the game's match framework. false while matchmaking isn't loaded, or for good (m_gave_up).
 		bool connect( );
-		void fail( const char* why );
+		void give_up( const char* why );
 
 		// reads the session again, and tells the client when it changed.
 		void refresh( );

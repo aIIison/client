@@ -4,7 +4,7 @@
 #include "challenge_mode/cm_screen.h"
 #include "config.h"
 #include "console/console.h"
-#include "coop_part.h"
+#include "coop/coop_lobby_screen.h"
 #include "demos/demos_screen.h"
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
@@ -40,7 +40,7 @@ namespace p2sr {
 
 	bool MenusPart::leave_map( ) {
 		// by choice: the main menu after it, not the coop lobby.
-		m_client->coop( ).m_coop_lobby.note_left( );
+		m_client->get< coop_lobby::CoopLobbyScreen >( ).note_left( );
 
 		return m_client->run_command( "disconnect" );
 	}
@@ -79,7 +79,7 @@ namespace p2sr {
 			return m_client->get< demos::DemosScreen >( ).open( );
 
 		if( wanted == coop_lobby::CoopLobbyScreen::screen_id )
-			return m_client->feature_active( feature_t::coop_lobby ) && m_client->coop( ).m_coop_lobby.open( );
+			return m_client->get< coop_lobby::CoopLobbyScreen >( ).open( );
 
 		return false;
 	}

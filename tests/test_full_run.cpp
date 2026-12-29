@@ -107,7 +107,7 @@ namespace p2sr::tests {
 			static bool practise( void* context ) {
 				game_t& game = of( context );
 				if( game.m_may_practise )
-					game.m_recorded.set_enabled( game.m_partner_on );
+					game.m_recorded.switch_to( game.m_partner_on );
 
 				return game.m_may_practise;
 			}
@@ -230,7 +230,7 @@ namespace p2sr::tests {
 				    !m_gate.install( gate_sources( ) ) )
 					return false;
 
-				m_recorded.set_enabled( true );
+				m_recorded.switch_to( true );
 
 				for( int wait = 0; wait < 5000 && m_sets.state( ).m_phase != partner_sets::phase_t::idle; ++wait )
 					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
@@ -390,7 +390,7 @@ namespace p2sr::tests {
 
 			// in Run mode it isn't enabled yet, which is no reason against a start.
 			game.m_partner_on = true;
-			game.m_recorded.set_enabled( false );
+			game.m_recorded.switch_to( false );
 			if( session.active( ) || !game.m_levels.empty( ) || !game.m_changes.empty( ) )
 				return false;
 

@@ -20,8 +20,6 @@ namespace p2sr::settings {
 
 	// feature_table's. a feature of its own says its row itself (FeatureBase::row).
 	inline constexpr row_label_t table_labels[]{
-	    { feature_t::coop_link, "Challenge mode", "Share timer and splits",
-	      "With a partner who also uses the client." },
 	    { feature_t::hud, "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." },
 	};
 

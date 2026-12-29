@@ -1,5 +1,7 @@
 #pragma once
 
+#include "component.h"
+
 #include <cstdint>
 
 // a coop workshop map's end and its Next map, between two players who run the client (docs/re/coop.md). only the host's
@@ -23,7 +25,7 @@ namespace p2sr::coop {
 		no_client,  // a partner on the stock game can't be asked
 	};
 
-	class WorkshopPartner {
+	class WorkshopPartner : public SelfAdding< WorkshopPartner, Component > {
 	public:
 		struct sources_t {
 			// a line to the other player: false without a partner who runs the client.
@@ -38,6 +40,11 @@ namespace p2sr::coop {
 			void ( *m_answered )( void* context );
 			void* m_context;
 		};
+
+		WorkshopPartner( );
+
+		void install( ) override;
+		void remove( ) override;
 
 		// false when one is missing.
 		bool install( const sources_t& sources );
@@ -61,6 +68,8 @@ namespace p2sr::coop {
 		void frame( );
 
 	private:
+		bool has_map( std::uint64_t number ) const;
+
 		sources_t m_sources{ };
 
 		// the guest: what the host said since the last frame.

@@ -1,10 +1,10 @@
 #include "workshop_finish.h"
 
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
+#include "coop/workshop_partner.h"
 #include "local_maps.h"
 #include "map_files.h"
 #include "run/preflight_screen.h"
@@ -73,7 +73,7 @@ namespace p2sr::workshop {
 		const std::uint64_t number = map_number( map.m_file.c_str( ) );
 		const char*         note{ };
 
-		switch( client( ).coop( ).m_workshop_partner.partner_has( number ) ) {
+		switch( get< coop::WorkshopPartner >( ).partner_has( number ) ) {
 		case coop::partner_map_t::here:
 			return;
 		case coop::partner_map_t::unknown:

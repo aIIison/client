@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "events.h"
 #include "match_lobby_state.h"
 
@@ -8,7 +9,7 @@
 // a new lobby or an accepted invite waits here until this game has left a level that a match session must not see: with
 // one, the game would save the levels finished with the recorded partner. game thread only.
 namespace p2sr::coop_lobby {
-	class LobbyGate {
+	class LobbyGate : public SelfAdding< LobbyGate, Component > {
 	public:
 		// what the gate asks of the client. all are needed.
 		struct sources_t {
@@ -32,13 +33,14 @@ namespace p2sr::coop_lobby {
 		// a map that isn't left by then keeps the lobby shut.
 		static constexpr float longest_wait{ 20.0f };
 
-		LobbyGate( ) = default;
-		~LobbyGate( );
-		LobbyGate( const LobbyGate& )            = delete;
-		LobbyGate& operator=( const LobbyGate& ) = delete;
+		LobbyGate( );
+		~LobbyGate( ) override;
+
+		void install( ) override;
+		void remove( ) override;
+		void first_frame( ) override;
 
 		bool install( const sources_t& sources );
-		void remove( );
 
 		// at once when no such level is held. otherwise true once it is on its way: the player hears of the rest.
 		bool host( const char* map, lobby_mode_t mode );
@@ -50,6 +52,21 @@ namespace p2sr::coop_lobby {
 		// something waits for the map to be left.
 		bool waits( ) const noexcept {
 			return m_phase == phase_t::leaves;
+		}
+
+		// test mode: what stands in for a real lobby or match session (p2sr_test_lobby).
+		enum class test_lobby_t : std::uint8_t {
+			off,
+			lobby,    // a new lobby is only printed
+			session,  // a match session is there
+		};
+
+		void pretend( test_lobby_t lobby ) noexcept {
+			m_test_lobby = lobby;
+		}
+
+		bool pretends_session( ) const noexcept {
+			return m_test_lobby == test_lobby_t::session;
 		}
 
 	private:
@@ -66,6 +83,12 @@ namespace p2sr::coop_lobby {
 			std::uint64_t m_lobby{ };
 		};
 
+		// lobby_gate_client.cpp: what it asks of the client.
+		sources_t client_sources( ) const;
+		bool      open_lobby( const char* map, lobby_mode_t mode );
+		bool      accept_invite( std::uint64_t lobby );
+		bool      show_lobby( );
+
 		bool at_once( ) const;
 		bool ask( const request_t& request );
 		void on_frame( const frame_event_t& event );
@@ -76,5 +99,6 @@ namespace p2sr::coop_lobby {
 		phase_t      m_phase{ phase_t::idle };
 		float        m_waited{ };
 		std::int32_t m_menu_frames{ };
+		test_lobby_t m_test_lobby{ };
 	};
 }

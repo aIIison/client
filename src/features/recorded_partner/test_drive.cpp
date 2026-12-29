@@ -16,6 +16,11 @@
 namespace p2sr::recorded_partner {
 	// -- set up --
 
+	TestDrive::TestDrive( ) : SelfAdding{ "test_drive", stage_t::run } {
+		// it starts with the partner's clock, so the partner hears of a level first.
+		after< RecordedPartner >( );
+	}
+
 	TestDrive::~TestDrive( ) {
 		remove( );
 	}

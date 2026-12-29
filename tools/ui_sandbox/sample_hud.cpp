@@ -354,6 +354,7 @@ namespace p2sr::sandbox {
 		link.m_set_setting     = []( void*, const char*, const char* ) { return true; };
 		link.m_partner_setting = member_callback< &SampleHud::partner_setting >;
 
+		m_link.switch_to( true );
 		return m_link.install( link );
 	}
 

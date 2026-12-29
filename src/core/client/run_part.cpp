@@ -5,7 +5,7 @@
 #include "components.h"
 #include "console.h"
 #include "coop/coop_spawn.h"
-#include "coop_part.h"
+#include "coop/workshop_partner.h"
 #include "demos/demos.h"
 #include "events.h"
 #include "feature_table.h"
@@ -17,11 +17,13 @@
 #include "latency/frame_limiter.h"
 #include "loading/load_uncap.h"
 #include "loading_part.h"
+#include "match_lobby.h"
 #include "menus/menu_screen.h"
 #include "menus/pause_screen.h"
 #include "menus/screen.h"
 #include "mods_part.h"
 #include "part_callbacks.h"
+#include "recorded_partner/recorded_partner.h"
 #include "run/preflight_screen.h"
 #include "run/timer.h"
 #include "update_check/semver.h"
@@ -182,7 +184,7 @@ namespace p2sr {
 			return;
 
 		// the next map is asked about when the panel opens.
-		coop::WorkshopPartner& partner = m_client->coop( ).m_workshop_partner;
+		coop::WorkshopPartner& partner = m_client->get< coop::WorkshopPartner >( );
 		partner.forget( );
 		partner.tell_end( { result.m_ticks, result.m_not_legal, result.m_shown, result.m_can_go_on } );
 	}
@@ -338,8 +340,7 @@ namespace p2sr {
 		const game_state_t& state   = m_client->game_state( );
 		const timer::Timer& timer   = m_client->get< timer::Timer >( );
 		boards::Boards&     boards  = m_client->get< boards::Boards >( );
-		CoopPart&           coop    = m_client->coop( );
-		const auto&         partner = coop.m_recorded_partner;
+		const auto&         partner = m_client->get< recorded_partner::RecordedPartner >( );
 
 		cm::finish_input_t input{ };
 
@@ -358,7 +359,7 @@ namespace p2sr {
 		// whether it goes to the boards. only this game's server reads its
 		// session's cheat mark: a guest's copy decides nothing.
 		input.m_check         = upload_check( );
-		input.m_cheat_session = state.m_server_visible && coop.m_match_lobby.cheat_marked( );
+		input.m_cheat_session = state.m_server_visible && m_client->get< MatchLobby >( ).cheat_marked( );
 		input.m_guarded       = m_leaderboard_guard.hooked( );
 
 		// its place on the board.
@@ -369,7 +370,7 @@ namespace p2sr {
 		input.m_coop           = state.m_coop_role != coop_role_t::none;
 		input.m_coop_guest     = timer.following( );
 		input.m_partner_waited = partner.waited( );
-		input.m_partner_sync   = partner.armed( ) ? &coop.m_partner_waits : nullptr;
+		input.m_partner_sync   = partner.armed( ) ? &partner.waits( ) : nullptr;
 
 		return input;
 	}

@@ -2,12 +2,12 @@
 #include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_screen.h"
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/game_part.h"
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "clock.h"
 #include "console.h"
+#include "coop/coop_lobby_screen.h"
 #include "menu_screen.h"
 #include "player_card.h"
 
@@ -52,7 +52,7 @@ namespace p2sr::menu {
 		sources.m_pictures    = &m_pictures;
 
 		// a friend's coop invite, kept by the coop lobby.
-		sources.m_invite_card = &client( ).coop( ).m_coop_lobby.invite_card( );
+		sources.m_invite_card = &get< coop_lobby::CoopLobbyScreen >( ).invite_card( );
 
 		if( !install( sources ) )
 			fail( "the UI refused its document or data" );

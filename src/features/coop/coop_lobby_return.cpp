@@ -11,7 +11,7 @@ namespace p2sr::coop_lobby {
 		const bool chose = m_left_by_choice;
 		m_left_by_choice = false;
 
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
+		if( !m_installed || !on( ) )
 			return false;
 
 		// does this end of a session lead back here?
@@ -62,7 +62,7 @@ namespace p2sr::coop_lobby {
 		if( !m_return.m_pending )
 			return true;
 
-		if( !m_enabled.load( std::memory_order_relaxed ) ) {
+		if( !on( ) ) {
 			end_return( "the main menu: the coop lobby is off" );
 			return true;
 		}
@@ -168,27 +168,18 @@ namespace p2sr::coop_lobby {
 		copy_text( m_return_outcome, outcome );
 	}
 
-	void CoopLobbyScreen::print_status( print_fn_t print, void* context ) const {
-		if( !print )
-			return;
+	std::string CoopLobbyScreen::status( ) const {
+		if( !m_installed || !on( ) )
+			return "coop lobby return: off: the coop lobby is off, so a partner leaving goes to the main menu";
 
-		char        line[ 224 ];
+		if( !state( ) )
+			return "coop lobby return: off: the game's match events weren't reached, so a partner leaving goes to the "
+			       "main menu";
+
+		const char* way  = m_return.m_pending ? ", on the way back" : "";
 		const char* last = m_return_outcome[ 0 ] ? m_return_outcome : "none yet";
 
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
-			std::snprintf(
-			    line, sizeof( line ),
-			    "[p2sr]   coop lobby return: off: the coop lobby is off, so a partner leaving goes to the main menu" );
-		else if( !state( ) )
-			std::snprintf( line, sizeof( line ),
-			               "[p2sr]   coop lobby return: off: the game's match events weren't reached, so a partner "
-			               "leaving goes to the main menu" );
-		else
-			std::snprintf( line, sizeof( line ),
-			               "[p2sr]   coop lobby return: on (a partner leaving or a lost connection opens the coop "
-			               "lobby)%s; last: %s",
-			               m_return.m_pending ? ", on the way back" : "", last );
-
-		print( context, line );
+		return std::string{ "coop lobby return: on (a partner leaving or a lost connection opens the coop lobby)" } + way +
+		       "; last: " + last;
 	}
 }

@@ -1,7 +1,6 @@
 #include "preflight_screen.h"
 
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/game_part.h"
 #include "client/loading_part.h"
 #include "client/menus_part.h"
@@ -9,6 +8,8 @@
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "console.h"
+#include "coop/coop_link.h"
+#include "match_lobby.h"
 #include "menus/pause_screen.h"
 #include "rules.h"
 #include "text.h"
@@ -106,9 +107,9 @@ namespace p2sr::preflight {
 		// the host's client clears the session's cheat mark at a level start; a host without the
 		// client leaves it to its guest.
 		const bool guest       = client( ).game_state( ).m_coop_role == coop_role_t::guest;
-		const bool host_clears = client( ).coop( ).m_coop_link.host_leads_mode( );
+		const bool host_clears = get< coop::Link >( ).host_leads_mode( );
 
-		setup.m_session_marked = guest && !host_clears && client( ).coop( ).m_match_lobby.cheat_marked( );
+		setup.m_session_marked = guest && !host_clears && get< MatchLobby >( ).cheat_marked( );
 
 		// the game's settings the rules name: now, and as this start found them.
 		for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {

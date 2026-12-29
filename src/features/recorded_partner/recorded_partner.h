@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "config.h"
 #include "events.h"
+#include "feature.h"
 #include "game_state.h"
 #include "partner_sync.h"
 #include "replay.h"
@@ -154,7 +155,7 @@ namespace p2sr::recorded_partner {
 		// the game holds a player (EngineBridge::player_held): a full run's partner isn't placed then. optional.
 		bool ( *m_held )( void* context, std::int32_t player );
 
-		// starts a coop chamber with a partner (Client::start_partner, which
+		// starts a coop chamber with a partner (RecordedPartner::start, which
 		// arms it), for a role changed in a session.
 		bool ( *m_start )( void* context, const char* map );
 
@@ -171,25 +172,37 @@ namespace p2sr::recorded_partner {
 	// on for a session, not for one map: every coop map that loads arms it for that map, until a single-player
 	// map, the menu, run mode or the feature off ends it. a savestate load, a restart or the player's death needs
 	// nothing of its own, but where the engine can't place the partner there is none. nothing allocates per frame.
-	class RecordedPartner {
+	class RecordedPartner : public Feature< RecordedPartner > {
 	public:
-		RecordedPartner( ) = default;
-		~RecordedPartner( );
-		RecordedPartner( const RecordedPartner& )            = delete;
-		RecordedPartner& operator=( const RecordedPartner& ) = delete;
+		RecordedPartner( );
+		~RecordedPartner( ) override;
+
+		void        install( ) override;
+		void        remove( ) override;
+		void        first_frame( ) override;
+		std::string status( ) const override;
+
+		// off: a partner in play stops, and none starts.
+		void set_enabled( bool enabled ) override;
 
 		// adds the settings and listens to the events.
 		bool install( const sources_t& sources );
-		void remove( );
 
-		// off: a partner in play stops, and none starts.
-		void set_enabled( bool enabled );
-		bool enabled( ) const noexcept {
-			return m_enabled;
-		}
 		bool installed( ) const noexcept {
 			return m_installed;
 		}
+
+		// its row has it on. it plays in practice mode alone, so in Run mode it isn't on( ).
+		bool switched_on( ) const noexcept {
+			return works( ) && value( ) != 0;
+		}
+
+		// what it asks of the client; the test drive and the takeover play a player the same way.
+		sources_t client_sources( ) const;
+
+		// switches to practice mode and starts a coop map with a partner: always in challenge mode, and in Solo Co-op
+		// even when a partner is there. false when there is none to play with or the map didn't start.
+		bool start( const char* map );
 
 		// a coop map is about to start in Solo Co-op with a partner from the boards, and a session with it begins:
 		// each coop map that loads next arms it for that map. false when off or the map isn't coop. the caller starts
@@ -296,6 +309,11 @@ namespace p2sr::recorded_partner {
 		// why, when it can't.
 		bool test_back( std::int32_t into );
 
+		// its waits in the level, for the run-finished panel.
+		const partner_sync::log_t& waits( ) const noexcept {
+			return m_waits;
+		}
+
 		// the server ticks the partner in play stood for the player this
 		// level; 0 without one.
 		std::int32_t waited( ) const noexcept {
@@ -340,6 +358,14 @@ namespace p2sr::recorded_partner {
 		void on_input( const entity_input_event_t& event );
 		void on_timer_stop( const cm_timer_stop_event_t& event );
 		void on_transition( const coop_level_transition_event_t& event );
+
+		// recorded_partner_client.cpp: what it asks of the client.
+		void         add_engine_sources( sources_t& sources ) const;
+		demo_state_t board_demo( const char* map, robot_t robot, char* path, std::size_t size, std::int32_t* ticks );
+		void         note_wait( const partner_sync::event_t& event );
+		void         show_in_chat( std::int32_t player, const char* text );
+		bool         name_player( const char* name );
+		void         report_problem( const char* why );
 
 		// set up.
 		bool listen( Events& events );
@@ -389,7 +415,6 @@ namespace p2sr::recorded_partner {
 		// its sources and settings.
 		sources_t    m_sources{ };
 		bool         m_installed{ };
-		bool         m_enabled{ };
 		setting_id_t m_robot_setting{ invalid_setting };
 		setting_id_t m_timing_setting{ invalid_setting };
 		setting_id_t m_row_setting{ invalid_setting };
@@ -421,6 +446,8 @@ namespace p2sr::recorded_partner {
 			RunStartWatch m_start;
 		};
 		full_run_t m_full;
+
+		partner_sync::log_t m_waits;
 
 		// what it says of its waits: the link whose wait was said, our server tick of the run's start, the
 		// link it stands at, and a savestate load not yet said.

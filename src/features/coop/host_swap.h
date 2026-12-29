@@ -2,10 +2,12 @@
 
 #include "callback.h"
 #include "bridge/coop_logic.h"
+#include "component.h"
 #include "match_lobby_state.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 // the coop host swap (docs/re/coop.md, "Coop host swap"): both players press Swap host. the guest leaves, hosts a new
 // session the way a stock player would, and invites the former host. then the same map starts for both, and the loading
@@ -151,7 +153,7 @@ namespace p2sr::coop {
 
 	// plain logic, driven by the client's frames and actions, so the tests run two over a fake link.
 	// game thread only.
-	class HostSwap {
+	class HostSwap : public SelfAdding< HostSwap, Component > {
 	public:
 		// how long the partner has to press Swap host too (the asker waits a little longer), and a yes
 		// waits for go.
@@ -184,6 +186,16 @@ namespace p2sr::coop {
 		// how long a player that disconnected waits to be off the server before it closes its session
 		// anyway.
 		static constexpr float off_server_seconds{ 3.0f };
+
+		HostSwap( );
+
+		void        install( ) override;
+		void        remove( ) override;
+		void        first_frame( ) override;
+		std::string status( ) const override;
+
+		// it is offered while the coop link and the coop lobby are on.
+		void follow( ) override;
 
 		void set_actions( const swap_actions_t& actions ) noexcept {
 			m_actions = actions;
@@ -239,10 +251,15 @@ namespace p2sr::coop {
 		// what the entry shows now.
 		void view( swap_view_t& view ) const;
 
-		// one line for p2sr_status.
-		void print_status( print_fn_t print, void* context ) const;
-
 	private:
+		// host_swap_client.cpp: what it asks of the client.
+		swap_actions_t client_actions( ) const;
+		std::uint64_t  own_steam_id( ) const;
+		void           open_new_lobby( );
+		bool           cover_map( const char* map, std::int32_t step );
+		void           uncover_map( );
+		void           on_frame( const frame_event_t& event );
+
 		// where hosting and joining are.
 		enum class hosting_step_t : std::uint8_t {
 			create,

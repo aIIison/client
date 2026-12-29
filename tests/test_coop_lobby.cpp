@@ -542,6 +542,7 @@ namespace p2sr::tests {
 			coop_lobby::CoopLobbyScreen screen;
 
 			// the screen with a config for starred friends.
+			screen.switch_to( true );
 			if( !screen.install( { &ui, &events, &game, log.actions( ), &config } ) ||
 			    !screen.open( "mp_coop_fling_1" ) )
 				return false;
@@ -565,6 +566,7 @@ namespace p2sr::tests {
 			// a new screen reads the star back; unstarring puts Steam's order back.
 			screen.remove( );
 			coop_lobby::CoopLobbyScreen again;
+			again.switch_to( true );
 			const bool                  restored = again.install( { &ui, &events, &game, log.actions( ), &config } ) &&
 			                      again.open( "mp_coop_fling_1" ) && again.friends( )[ 1 ].m_starred &&
 			                      again.friends( )[ 1 ].m_place == 0;
@@ -660,9 +662,9 @@ namespace p2sr::tests {
 			                  screen.friend_avatar( 0 )[ 0 ] == '\0' && ui_image_count( ) == images;
 
 			// off, or not connected to the game: it doesn't open.
-			screen.set_enabled( false );
+			screen.switch_to( false );
 			const bool off = !screen.open( "mp_coop_doors" );
-			screen.set_enabled( true );
+			screen.switch_to( true );
 			log.m_connected        = false;
 			const bool unconnected = !screen.open( "mp_coop_doors" );
 
@@ -697,6 +699,7 @@ namespace p2sr::tests {
 			lobby_log_t                 log;
 			coop_lobby::CoopLobbyScreen screen;
 
+			screen.switch_to( true );
 			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) || !screen.open( ) )
 				return false;
 
@@ -724,6 +727,7 @@ namespace p2sr::tests {
 			coop_lobby::CoopLobbyScreen screen;
 
 			// a screen for the guest.
+			screen.switch_to( true );
 			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) )
 				return false;
 
@@ -775,6 +779,7 @@ namespace p2sr::tests {
 			coop_lobby::CoopLobbyScreen screen;
 
 			// the screen, without a config.
+			screen.switch_to( true );
 			if( !screen.install( { &ui, &events, &game, log.actions( ), nullptr } ) )
 				return false;
 

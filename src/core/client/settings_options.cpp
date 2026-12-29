@@ -2,7 +2,6 @@
 
 #include "chat_takeover.h"
 #include "config.h"
-#include "coop_part.h"
 #include "custom_actions/place_keys.h"
 #include "demos/demo_stamps.h"
 #include "events.h"

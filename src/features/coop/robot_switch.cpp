@@ -19,6 +19,9 @@ namespace p2sr::coop {
 		return nullptr;
 	}
 
+	RobotSwitch::RobotSwitch( ) : SelfAdding{ "robot_switch", stage_t::run } {
+	}
+
 	RobotSwitch::~RobotSwitch( ) {
 		remove( );
 	}

@@ -4,14 +4,16 @@
 #include "bridge/engine_bridge.h"
 #include "client.h"
 #include "client/command_arguments.h"
-#include "client/coop_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "client/settings_part.h"
 #include "console.h"
+#include "coop/remote_view.h"
+#include "coop/robot_switch.h"
 #include "demos/demos.h"
 #include "fps/multicore.h"
 #include "practice/practice_rows.h"
+#include "recorded_partner/recorded_partner.h"
 #include "run/instant_restart.h"
 #include "run/timer.h"
 #include "savestates/savestates.h"
@@ -41,7 +43,7 @@ namespace p2sr::takeover {
 			if( !cm::coop_map( client.game_state( ).m_map ) )
 				return robots;
 
-			const std::int32_t partner = client.coop( ).m_recorded_partner.slot( );
+			const std::int32_t partner = client.get< recorded_partner::RecordedPartner >( ).slot( );
 			robots.m_both              = partner < 0;
 			robots.m_slot              = robots.m_both ? client.game( ).m_engine.controlled_slot( ) : 1 - partner;
 
@@ -84,7 +86,7 @@ namespace p2sr::takeover {
 				return record_demo( boards, map, files );
 
 			// the boards fetch one run's two demos at a time, and a partner still waits for its own.
-			if( client.coop( ).m_recorded_partner.fetching( ) )
+			if( client.get< recorded_partner::RecordedPartner >( ).fetching( ) )
 				return demo_state_t::downloading;
 
 			return both_demos( boards, map, robots.m_slot, files );
@@ -95,14 +97,14 @@ namespace p2sr::takeover {
 			const boards::Boards& boards = client.get< boards::Boards >( );
 
 			return client.get< timer::Timer >( ).revision( ) + boards.revision( ) + boards.runs_revision( ) +
-			       client.coop( ).m_recorded_partner.runs_read( );
+			       client.get< recorded_partner::RecordedPartner >( ).runs_read( );
 		}
 
 		// with a recorded partner that is the partner's to say.
 		void start_run_at( void* context, std::int32_t tick ) {
 			const Client& client = client_of( context );
 
-			if( client.coop( ).m_recorded_partner.slot( ) < 0 )
+			if( client.get< recorded_partner::RecordedPartner >( ).slot( ) < 0 )
 				client.game( ).m_engine.set_run_start( tick );
 		}
 
@@ -185,7 +187,7 @@ namespace p2sr::takeover {
 		takeover_sources_t sources{ };
 
 		// the player it plays, as the recorded partner is played.
-		sources.m_replay          = recorded_partner::replay_sources( client( ).coop( ).partner_sources( ) );
+		sources.m_replay          = recorded_partner::replay_sources( get< recorded_partner::RecordedPartner >( ).client_sources( ) );
 		sources.m_player          = engine_callback< &EngineBridge::server_player >;
 		sources.m_timer_ticks     = engine_callback< &EngineBridge::cm_timer_ticks >;
 		sources.m_run_start_waits = engine_callback< &EngineBridge::run_start_waits >;
@@ -265,7 +267,7 @@ namespace p2sr::takeover {
 
 		// the other robot lets go of what it holds: the player is back on their own.
 		if( load )
-			client( ).coop( ).m_robot_switch.level_restarts( );
+			get< coop::RobotSwitch >( ).level_restarts( );
 
 		// the multicore fix leaves the render mode alone until it is done.
 		get< Multicore >( ).hold( true );
@@ -286,9 +288,9 @@ namespace p2sr::takeover {
 			return;
 
 		// the load let go of every held button, the partner view's too, and took the partner back.
-		CoopPart& coop = client( ).coop( );
-		coop.m_remote_view.savestate_done( load, result.m_worked );
-		coop.m_recorded_partner.savestate_done( load, recorded_partner::lead_in_slot, result.m_worked );
+		get< coop::RemoteView >( ).savestate_done( load, result.m_worked );
+		get< recorded_partner::RecordedPartner >( )
+		    .savestate_done( load, recorded_partner::lead_in_slot, result.m_worked );
 
 		// the timer, the split triggers and the place on the route line go with it.
 		practice::Practice& practice = get< practice::Practice >( );

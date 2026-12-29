@@ -1,6 +1,7 @@
 #include "item_query.h"
 
 #include "callback.h"
+#include "client.h"
 #include "stranger_text.h"
 
 #include <algorithm>
@@ -18,11 +19,23 @@ namespace p2sr::workshop {
 		return "workshop/" + std::to_string( number ) + "/" + file;
 	}
 
+	ItemQuery::ItemQuery( ) : SelfAdding{ "workshop_item", stage_t::menus } {
+	}
+
 	ItemQuery::~ItemQuery( ) {
 		stop( );
 	}
 
-	bool ItemQuery::install( const steam_functions_t& functions ) {
+	void ItemQuery::remove( ) {
+		stop( );
+	}
+
+	void ItemQuery::first_frame( ) {
+		client( ).require( connect( find_steam_functions( ) ),
+		                   "the coop lobby can't ask Steam about workshop maps: its library lacks a function" );
+	}
+
+	bool ItemQuery::connect( const steam_functions_t& functions ) {
 		stop( );
 		m_ready = found_all( functions );
 		if( !m_ready )

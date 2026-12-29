@@ -38,6 +38,7 @@ namespace p2sr {
 
 		// the engine's load hooks. level may be null.
 		void load_started( const char* level, bool local_server );
+		void tell_coop_map( const char* level );
 		void load_progress( std::int32_t stage );
 		void load_finished( );
 
@@ -134,6 +135,8 @@ namespace p2sr {
 		loading::SwitchingScreen m_switching;
 		StartupStages            m_startup_stages;
 		StartupPicture           m_startup_picture;
+
+		bool m_told_coop{ };  // the game was told that its workshop map is for two
 
 		// instant savestates.
 		std::string m_instant_problem;     // why they are off in this run; empty while they're on

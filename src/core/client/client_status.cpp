@@ -2,7 +2,6 @@
 
 #include "board_submit/board_submit.h"
 #include "callback.h"
-#include "coop_part.h"
 #include "feature_table.h"
 #include "fullgame/fullgame.h"
 #include "game_part.h"
@@ -26,6 +25,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <sstream>
 #include <string>
 
 // what p2sr_status and p2sr_feature print.
@@ -171,30 +171,6 @@ namespace p2sr {
 			output.line( "[p2sr]   server plugins: %s", plugins );
 		}
 
-		void print_coop( const Client& client, const output_t& output ) {
-			const CoopPart& coop = client.coop( );
-
-			// the link to the partner, the host swap and the lobby.
-			coop.m_coop_link.print_status( output.m_print, output.m_context );
-			coop.m_host_swap.print_status( output.m_print, output.m_context );
-			coop.m_coop_lobby.print_status( output.m_print, output.m_context );
-
-			// the partner's view, kept open.
-			const game_state_t& state = client.game_state( );
-			char                remote_view[ 120 ];
-
-			coop.m_remote_view.status( state.m_player.m_buttons, state.m_partner.m_buttons, remote_view,
-			                           sizeof( remote_view ) );
-			output.line( "[p2sr]   coop partner view: %s", remote_view );
-
-			// the recorded partner's body.
-			char body[ 40 ];
-
-			coop.m_recorded_partner.body_status( body, sizeof( body ) );
-			output.line( "[p2sr]   partner body: %s", body );
-			coop.m_partner_session.print_status( output.m_print, output.m_context );
-		}
-
 		// -- the screens over the game --
 
 		// they go in at the first frame.
@@ -206,10 +182,12 @@ namespace p2sr {
 			// the fullgame timer.
 			client.get< fullgame::Timer >( ).print_status( output.m_print, output.m_context );
 
-			// what adds itself, each with its own line.
+			// what adds itself, each with its own lines.
 			for( const Component* component : client.components( ).in_order( ) ) {
-				if( const std::string text = component->status( ); !text.empty( ) )
-					output.line( "[p2sr]   %s", text.c_str( ) );
+				std::istringstream lines{ component->status( ) };
+
+				for( std::string line; std::getline( lines, line ); )
+					output.line( "[p2sr]   %s", line.c_str( ) );
 			}
 
 			// the menu cursor.
@@ -501,7 +479,6 @@ namespace p2sr {
 		// what each area is doing.
 		print_attempts( *this, m_store, output );
 		print_plugins( *this, output );
-		print_coop( *this, output );
 		print_fullgame_and_screens( *this, output );
 		print_base_sets( *this, output );
 		print_update_and_mods( *this, output );

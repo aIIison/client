@@ -5,7 +5,7 @@
 #include "menus/chamber_backdrop.h"
 #include "config.h"
 #include "events.h"
-#include "feature_table.h"
+#include "feature.h"
 #include "game_state.h"
 #include "invite_card.h"
 #include "lobby_workshop.h"
@@ -16,9 +16,9 @@
 #include "ui_bind.h"
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // the coop lobby in place of the stock one: host a session or join a friend's, invite Steam
@@ -132,7 +132,8 @@ namespace p2sr::coop_lobby {
 		std::int32_t m_index;
 	};
 
-	class CoopLobbyScreen {
+	// switched off, it doesn't open, and closes at its next frame if it is up.
+	class CoopLobbyScreen : public Feature< CoopLobbyScreen > {
 	public:
 		static constexpr const char* screen_id  = "coop_lobby";
 		static constexpr const char* model_name = "coop_lobby";
@@ -154,18 +155,15 @@ namespace p2sr::coop_lobby {
 			Config*              m_config;  // may be null: stars last until the game closes
 		};
 
-		CoopLobbyScreen( ) = default;
-		~CoopLobbyScreen( );
-		CoopLobbyScreen( const CoopLobbyScreen& )            = delete;
-		CoopLobbyScreen& operator=( const CoopLobbyScreen& ) = delete;
+		CoopLobbyScreen( );
+		~CoopLobbyScreen( ) override;
+
+		void        install( ) override;
+		void        remove( ) override;
+		void        first_frame( ) override;
+		std::string status( ) const override;
 
 		bool install( const sources_t& sources );
-		void remove( );
-
-		// off: it doesn't open, and closes at its next frame if it is up.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
 
 		// opens the lobby. map, an official coop map, is hosted: as a campaign run when campaign names one
 		// or it has no challenge mode. a workshop map is only picked, for a lobby or for split screen. false for
@@ -237,8 +235,27 @@ namespace p2sr::coop_lobby {
 			return m_return.m_pending;
 		}
 
-		// the client's p2sr_status line.
-		void print_status( print_fn_t print, void* context ) const;
+		// -- the match session behind it (coop_lobby_client.cpp) --
+
+		// it changed, or the engine left its map. while a host swap goes on, that stays quiet.
+		void session_changed( );
+		void partner_gone( disconnect_reason_t reason, const lobby_state_t& before );
+
+		// the game's matchmaking can't be used: the row goes off.
+		void session_failed( const char* why );
+
+		// null without one.
+		const lobby_state_t* game_session( ) const;
+
+		// the host starts its map for both.
+		bool start_session( );
+
+		// whether this session starts the full game category again. on another map a run goes on, as it does when its
+		// partner comes back.
+		bool begins_run( const lobby_state_t& session ) const;
+
+		// this player's coop progress in the game's own keeping, for the reset's wait.
+		coop_progress_t saved_progress( ) const;
 
 		const ProgressReset& progress( ) const noexcept {
 			return m_reset;
@@ -314,6 +331,12 @@ namespace p2sr::coop_lobby {
 		}
 
 	private:
+		// what it asks of the client: coop_lobby_client.cpp.
+		sources_t               client_sources( ) const;
+		workshop_actions_t      workshop_actions( ) const;
+		const workshop::item_t* workshop_answer( float seconds );
+		bool                    play_workshop_solo( const char* map );
+
 		// the screen: coop_lobby_screen.cpp.
 		bool                 bind_model( );
 		void                 bind_events( model_binder_t& bind );
@@ -380,8 +403,6 @@ namespace p2sr::coop_lobby {
 		void         ask_reset( bool before_start );
 		reset_mark_t partner_mark( ) const noexcept;
 		bool         start_needs_reset( ) const noexcept;
-
-		std::atomic_bool m_enabled{ true };
 
 		sources_t  m_sources{ };
 		ui_model_t m_model{ invalid_model };

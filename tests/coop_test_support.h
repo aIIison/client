@@ -186,6 +186,7 @@ namespace p2sr::tests {
 				sources.m_mode = []( void* context ) { return static_cast< player_t* >( context )->m_mode; };
 
 			m_link.set_reset_listener( take_reset, this );
+			m_link.switch_to( true );
 
 			return m_store.open( m_folder.path( ) ) && m_timer.install( { &m_events, &m_store, &fixed_clock } ) &&
 			       m_link.install( sources ) && m_fullgame.install( { &m_events, &m_store, nullptr, &fixed_clock } );

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "steam/steam_ugc.h"
 #include "steam_call.h"
 #include "steam_functions.h"
@@ -21,18 +22,21 @@ namespace p2sr::workshop {
 	// the map as the stock game names it, "workshop/<number>/<file>", for the file name Steam gives.
 	std::string stock_map_name( std::uint64_t number, const std::string& steam_file );
 
-	class ItemQuery {
+	class ItemQuery : public SelfAdding< ItemQuery, Component > {
 	public:
 		// after this long no answer comes any more.
 		static constexpr float answer_seconds{ 10.0f };
 
-		ItemQuery( ) = default;
-		~ItemQuery( );
-		ItemQuery( const ItemQuery& )            = delete;
-		ItemQuery& operator=( const ItemQuery& ) = delete;
+		ItemQuery( );
+		~ItemQuery( ) override;
+
+		void remove( ) override;
+
+		// Steam's functions are there then.
+		void first_frame( ) override;
 
 		// false when a function is missing: then every question ends without an answer.
-		bool install( const steam_functions_t& functions );
+		bool connect( const steam_functions_t& functions );
 
 		// an earlier question isn't waited for any more.
 		void ask( std::uint64_t item );

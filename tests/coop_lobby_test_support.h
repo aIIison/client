@@ -171,6 +171,7 @@ namespace p2sr::tests {
 		coop_lobby::CoopLobbyScreen m_screen;
 
 		bool install( ) {
+			m_screen.switch_to( true );
 			return m_screen.install( { &m_ui, &m_events, &m_game, m_log.actions( ), nullptr } );
 		}
 

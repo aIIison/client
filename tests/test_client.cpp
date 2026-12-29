@@ -5,7 +5,6 @@
 #include "challenge_mode/cm_screen.h"
 #include "chat_takeover.h"
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/menus_part.h"
 #include "client/run_part.h"
 #include "client/settings_part.h"
@@ -13,6 +12,8 @@
 #include "cm_maps.h"
 #include "config_file.h"
 #include "console.h"
+#include "coop/coop_lobby_screen.h"
+#include "coop/host_swap.h"
 #include "events.h"
 #include "feature_table.h"
 #include "fps/partner_view.h"
@@ -27,6 +28,7 @@
 #include "pause_takeover.h"
 #include "practice/practice_rows.h"
 #include "practice/practice_screen.h"
+#include "recorded_partner/recorded_partner.h"
 #include "run/ghost.h"
 #include "run/preflight_screen.h"
 #include "run/restart.h"
@@ -322,7 +324,7 @@ namespace p2sr::tests {
 
 			for( const feature_t which : { practice::Savestates::which( ), practice::Teleports::which( ), practice::Noclip::which( ),
 			                               practice::Timescale::which( ), CustomEhm::which( ), triggers::TriggerTools::which( ),
-			                               feature_t::recorded_partner, takeover::Takeover::which( ) } ) {
+			                               recorded_partner::RecordedPartner::which( ), takeover::Takeover::which( ) } ) {
 				char name[ 48 ];
 				std::snprintf( name, sizeof( name ), "feature_%s", feature_info( which ).m_name );
 				if( !( !settings::FeatureSettings::listed( which ) &&
@@ -671,7 +673,7 @@ namespace p2sr::tests {
 		// the pause menu's Swap host of a client that can't swap: there is no entry in single player, and in online coop a
 		// greyed one that says what it needs.
 		bool swap_entry_needs_lobby( Client& client ) {
-			const coop::HostSwap& swap = client.coop( ).m_host_swap;
+			const coop::HostSwap& swap = client.get< coop::HostSwap >( );
 			game_state_t          state{ };
 
 			coop::swap_view_t alone{ };
@@ -705,7 +707,7 @@ namespace p2sr::tests {
 			// the lobby switched off.
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) || !client.set_feature( feature_t::coop_lobby, 0 ) )
+			if( !client.startup( { temp.path( ), false, false } ) || !client.set_feature( coop_lobby::CoopLobbyScreen::which( ), 0 ) )
 				return false;
 
 			const bool switched_off = swap_entry_needs_lobby( client );
@@ -714,7 +716,7 @@ namespace p2sr::tests {
 			Client without;
 
 			if( !without.startup( { temp_without.path( ), false, false } ) ||
-			    without.feature_available( feature_t::coop_lobby ) )
+			    without.feature_available( coop_lobby::CoopLobbyScreen::which( ) ) )
 				return false;
 
 			const bool not_started = swap_entry_needs_lobby( without );
@@ -1288,14 +1290,14 @@ namespace p2sr::tests {
 			lobby_state_t session{ };
 			copy_text( session.m_mode, "coop" );
 			copy_text( session.m_map, "mp_coop_doors" );
-			const bool first = client.coop( ).begins_run( session );
+			const bool first = client.get< coop_lobby::CoopLobbyScreen >( ).begins_run( session );
 
 			// a later map, and the first one in challenge mode.
 			copy_text( session.m_map, "mp_coop_race_2" );
-			const bool later = client.coop( ).begins_run( session );
+			const bool later = client.get< coop_lobby::CoopLobbyScreen >( ).begins_run( session );
 			copy_text( session.m_map, "mp_coop_doors" );
 			copy_text( session.m_mode, "coop_challenge" );
-			const bool challenge = client.coop( ).begins_run( session );
+			const bool challenge = client.get< coop_lobby::CoopLobbyScreen >( ).begins_run( session );
 			client.shutdown( );
 
 			return chosen && first && !later && !challenge;

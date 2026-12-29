@@ -3,10 +3,12 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
-#include "client/coop_part.h"
 #include "client/part_callbacks.h"
 #include "client/run_part.h"
 #include "console.h"
+#include "coop/coop_link.h"
+#include "coop/coop_lobby_screen.h"
+#include "coop/robot_switch.h"
 #include "find_or_add.h"
 #include "run/instant_restart.h"
 #include "takeover/takeover.h"
@@ -46,10 +48,10 @@ namespace p2sr::restart {
 
 		// a Solo Co-op run starts in splitscreen, as from Play.
 		bool start_run_map( void* context, const char* map ) {
-			Client&   client = *static_cast< Client* >( context );
-			CoopPart& coop   = client.coop( );
+			Client&    client = *static_cast< Client* >( context );
+			const bool solo   = client.get< coop::RobotSwitch >( ).solo_category_chosen( );
 
-			return coop.solo_category_chosen( ) ? coop.start_solo_coop( map ) : client.run( ).start_map( map, false );
+			return solo ? client.run( ).start_solo_coop( map ) : client.run( ).start_map( map, false );
 		}
 
 		// a takeover goes back to its lead-in, anything else to the level's start. false when the level has to load.
@@ -78,9 +80,9 @@ namespace p2sr::restart {
 
 			// the course starts once that reset has arrived.
 			actions.m_coop_wait.m_context   = &client;
-			actions.m_coop_wait.m_progress  = coop_callback< &CoopPart::coop_progress >;
-			actions.m_coop_wait.m_send      = link_callback< &coop::Link::send_reset >;
-			actions.m_coop_wait.m_confirmed = link_callback< &coop::Link::reset_confirmed >;
+			actions.m_coop_wait.m_progress  = component_callback< &coop_lobby::CoopLobbyScreen::saved_progress >;
+			actions.m_coop_wait.m_send      = component_callback< &coop::Link::send_reset >;
+			actions.m_coop_wait.m_confirmed = component_callback< &coop::Link::reset_confirmed >;
 
 			return actions;
 		}
@@ -211,7 +213,7 @@ namespace p2sr::restart {
 		sources.m_mode_context = &client( );
 
 		// a coop guest's reset is asked of the host's client.
-		sources.m_ask_host    = link_callback< &coop::Link::request_restart >;
+		sources.m_ask_host    = component_callback< &coop::Link::request_restart >;
 		sources.m_ask_context = &client( );
 
 		// an attempt a takeover started doesn't restart by itself.

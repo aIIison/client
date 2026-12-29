@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "fullgame/run_demos.h"
 
 #include <cstddef>
@@ -73,16 +74,16 @@ namespace p2sr::partner_sets {
 		bool                   m_ready{ };  // both replays can be taken
 	};
 
-	class PartnerSets {
+	class PartnerSets : public SelfAdding< PartnerSets, Component > {
 	public:
 		PartnerSets( );
-		~PartnerSets( );
-		PartnerSets( const PartnerSets& )            = delete;
-		PartnerSets& operator=( const PartnerSets& ) = delete;
+		~PartnerSets( ) override;
+
+		void install( ) override;
+		void remove( ) override;
 
 		// checking the local pairs, downloading and reading replays all run on the loader.
 		bool install( sources_t sources );
-		void remove( );
 
 		state_t state( ) const noexcept;
 		bool    download( );  // only the runs with missing pairs

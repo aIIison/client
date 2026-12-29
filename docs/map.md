@@ -126,11 +126,10 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `loading( )` | loading and boot screens, instant savestates; closing and starting the game again; the startup film | `loading_part`, `loading_restart`, `loading_splash` |
 | `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_game_config`, `settings_pages` |
 | `mods( )` | mods, modpacks and their pages | `mods_part` |
-| `run( )` | starting a map, what a level start and a map load do, Restart's pre-run check, Run mode, the run-finished panel, a workshop map's time | `run_part`, `run_start` |
+| `run( )` | starting a map or a Solo Co-op session, what a level start and a map load do, Restart's pre-run check, Run mode, the run-finished panel, a workshop map's time | `run_part`, `run_start` |
 | `tools( )` | the pages of split triggers and viewsnaps, opening their editors, the shipped sets | `tools_part`, `tools_viewsnaps` |
 | `hud( )` | HUD, its editor | `hud_part` |
 | `menus( )` | what every menu asks of the game: pausing it, leaving the map, opening a screen; the boards' worker | `menus_part` |
-| `coop( )` | coop link, Solo Co-op, lobby, host swap, chat, recorded partner | `coop_part`, `coop_lobby`, `coop_partner` |
 
 What `p2sr_status` prints is in `client_status.cpp`.
 
@@ -139,6 +138,9 @@ These have no part, and add themselves from the folder of their feature:
 - the demos: recording them (`demos.h`), what goes into each (`demo_stamps.h`), starting one aligned (`demo_start.h`),
   its run on the timer (`watched_run.h`), and in `src/features/boards/` the controls over it (`playback.h`) and the way
   back to the browser (`chamber_watch.h`);
+- coop (`src/features/coop/`): the link to the partner's client, Switch robot, the partner view kept open, the lobby with
+  the game's match session behind it (`src/frontend/match_lobby.h`), and the host swap;
+- the recorded partner, its demos and a full run with it;
 - what belongs to a run or to practice: the timers, restart and instant restart, the takeover, the practice tools
   (`src/features/practice/practice_rows.h` has their switches), split triggers and their editor, viewsnaps, the load
   delay and the funnel.
@@ -304,7 +306,7 @@ and Steam's other answers in `workshop_account.cpp`). It holds the list it shows
 `SteamDetails` (`steam_details.cpp`) asks for its facts and description, then `Comments` (`comments.cpp`) for its newest
 comments, on a worker. `MapAbout` (`map_about.cpp`) keeps the last answers and has what the card shows of them, and
 `stranger_text.cpp` turns Steam's formatting tags into plain text. Play goes through
-`RunPart::start_map`, or for a map for two to the coop lobby, which also starts `CoopPart::start_solo_coop`; `workshop_screen_client.cpp` and `workshop_finish_client.cpp` have what the page and the panel at a map's end do.
+`RunPart::start_map`, or for a map for two to the coop lobby, which also starts `RunPart::start_solo_coop`; `workshop_screen_client.cpp` and `workshop_finish_client.cpp` have what the page and the panel at a map's end do.
 
 Behind the page lies the marked map's picture, with its light parts dimmed (`picture_behind( )` in
 `map_picture.cpp`), which `Pictures` makes on its workers. The loading screen shows the same for a workshop map: it reads the

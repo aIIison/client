@@ -37,16 +37,12 @@ namespace p2sr {
 	enum class feature_t {
 		// client
 		hud,
-		coop_link,
 
 		// frontend
 		// the client's loading screen
 		loading_screen,
-		// the coop lobby
-		coop_lobby,
 		// modpacks mounted and reloaded while the game runs
 		modpacks,
-		recorded_partner,
 
 		count
 	};
@@ -80,24 +76,14 @@ namespace p2sr {
 	inline constexpr feature_info_t feature_table[]{
 	    { "hud", 1, 1, "draw the in-run HUD: timer, splits, speed, inputs and status", run_status_t::allowed,
 	      feature_group_t::client },
-	    { "coop_link", 1, 1, "share the timer and splits with a coop partner who also uses the client",
-	      run_status_t::allowed, feature_group_t::client },
 
 	    { "loading_screen", 1, 1,
 	      "cover every load with the client's loading screen: the map, its chapter and the load's progress",
-	      run_status_t::allowed, feature_group_t::frontend },
-	    { "coop_lobby", 1, 1,
-	      "host, invite, join and start coop chambers from the client's coop lobby instead of the game's own",
 	      run_status_t::allowed, feature_group_t::frontend },
 	    { "modpacks", 1, 1,
 	      "mount the modpacks in your user data's modpacks folder over the game's files and reload what changed "
 	      "without a restart; any in Practice mode, in Run mode only those the speedrun moderators approved",
 	      run_status_t::allowed, feature_group_t::client },
-	    { "recorded_partner", 1, 1,
-	      "practise a coop map with a recorded partner from the Practice screen: in Solo Co-op the other robot replays "
-	      "a board run's partner from its demo, adapting to you where its run needed its runner or repeating its run "
-	      "exactly",
-	      run_status_t::practice_only, feature_group_t::practice },
 	};
 
 	static_assert( std::size( feature_table ) == static_cast< std::size_t >( feature_t::count ),

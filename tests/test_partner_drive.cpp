@@ -45,7 +45,7 @@ namespace p2sr::tests {
 			if( !partner.install( rig.sources( events, config ) ) )
 				return false;
 
-			partner.set_enabled( true );
+			partner.switch_to( true );
 
 			const setting_id_t setting = config.find( recorded_partner::robot_setting );
 			if( !( partner.player_robot( ) == robot_t::blue && std::strcmp( config.text( setting ), "orange" ) == 0 ) )

@@ -58,6 +58,11 @@ namespace p2sr {
 
 		bool request_restart( restart_t how = restart_t::quick );
 
+		// Solo Co-op: a coop map in a splitscreen game of its own, out of any
+		// session first. the Full game screen's Solo Co-op, and the Practice
+		// screen's coop maps without a partner.
+		bool start_solo_coop( const char* map, bool challenge = false );
+
 		// what decides whether the game may upload a finish: the timer's attempt
 		// and its legality, and test mode.
 		cm::upload_check_t upload_check( ) const noexcept;
