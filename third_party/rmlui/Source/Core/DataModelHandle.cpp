@@ -15,6 +15,11 @@ void DataModelHandle::DirtyVariable(const String& variable_name)
 	model->DirtyVariable(variable_name);
 }
 
+void DataModelHandle::DirtyRows(const String& variable_name, const Vector<bool>& changed)
+{
+	model->DirtyRows(variable_name, changed);
+}
+
 void DataModelHandle::DirtyAllVariables()
 {
 	model->DirtyAllVariables();

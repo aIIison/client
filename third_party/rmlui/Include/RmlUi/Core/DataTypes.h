@@ -33,6 +33,9 @@ template <typename Object, typename AssignType>
 using MemberSetterFunc = void (Object::*)(AssignType);
 
 using DirtyVariables = SmallUnorderedSet<String>;
+// p2sr patch (#2237, third_party/rmlui/P2SR_PATCHES.md): by a dirty list's name, which of its rows changed. One that
+// isn't here changed as a whole.
+using ChangedRows = SmallUnorderedMap<String, Vector<bool>>;
 
 struct DataAddressEntry {
 	DataAddressEntry(String name) : name(std::move(name)), index(-1) {}

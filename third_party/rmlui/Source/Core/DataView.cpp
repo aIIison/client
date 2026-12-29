@@ -54,7 +54,7 @@ void DataViews::OnElementRemove(Element* element)
 	views.erase(range.first, range.second);
 }
 
-bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
+bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables, const ChangedRows& changed_rows)
 {
 	bool result = false;
 	size_t num_dirty_variables_prev = 0;
@@ -82,7 +82,7 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 			{
 				dirty_views.push_back(view.get());
 				for (const String& variable_name : view->GetVariableNameList())
-					name_view_map.emplace(variable_name, view.get());
+					name_view_map.emplace(variable_name, NamedView{view.get(), view->GetRow(variable_name)});
 
 				Element* element = view->GetElement();
 				views.emplace(element, std::move(view));
@@ -92,9 +92,18 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 
 		for (const String& variable_name : dirty_variables)
 		{
+			// p2sr patch (#2237, third_party/rmlui/P2SR_PATCHES.md): not the views of rows that are as they were.
+			const auto changed = changed_rows.find(variable_name);
+			const auto is_unchanged = [&](int row) {
+				return changed != changed_rows.end() && row >= 0 && size_t(row) < changed->second.size() && !changed->second[row];
+			};
+
 			auto pair = name_view_map.equal_range(variable_name);
 			for (auto it = pair.first; it != pair.second; ++it)
-				dirty_views.push_back(it->second);
+			{
+				if (!is_unchanged(it->second.row))
+					dirty_views.push_back(it->second.view);
+			}
 		}
 
 		// Remove duplicate entries
@@ -134,7 +143,7 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 
 			for (auto it = name_view_map.begin(); it != name_view_map.end();)
 			{
-				if (is_removed(it->second))
+				if (is_removed(it->second.view))
 					it = name_view_map.erase(it);
 				else
 					++it;

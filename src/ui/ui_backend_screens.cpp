@@ -29,6 +29,7 @@ namespace p2sr {
 		if( screen.m_document )
 			return;
 
+		push_all_rows( );
 		screen.m_document = m_context->LoadDocument( screen.m_path );
 
 		// its screen's id, so a document added as several screens (the game

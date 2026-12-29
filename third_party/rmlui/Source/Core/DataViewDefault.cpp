@@ -43,6 +43,11 @@ StringList DataViewCommon::GetVariableNameList() const
 	return expression->GetVariableNameList();
 }
 
+int DataViewCommon::GetRow(const String& variable_name) const
+{
+	return expression->GetRow(variable_name);
+}
+
 const String& DataViewCommon::GetModifier() const
 {
 	return modifier;
@@ -395,6 +400,26 @@ StringList DataViewText::GetVariableNameList() const
 	}
 
 	return full_list;
+}
+
+int DataViewText::GetRow(const String& variable_name) const
+{
+	int row = -1;
+
+	for (const DataEntry& entry : data_entries)
+	{
+		const StringList names = entry.data_expression->GetVariableNameList();
+		if (std::find(names.begin(), names.end(), variable_name) == names.end())
+			continue;
+
+		const int entry_row = entry.data_expression->GetRow(variable_name);
+		if (entry_row < 0 || (row >= 0 && row != entry_row))
+			return -1;
+
+		row = entry_row;
+	}
+
+	return row;
 }
 
 void DataViewText::Release()

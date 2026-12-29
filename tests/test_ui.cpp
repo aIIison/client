@@ -707,6 +707,8 @@ namespace p2sr::tests {
 			if( !constructor || !constructor.BindCustomDataVariable( "rows", Rml::DataVariable( &list, &list ) ) )
 				return out;
 
+			list.take_rows( );
+
 			// one paragraph per row, reading several of its members, and the same rows again deeper in the page:
 			// that copy still has its views once the first has dropped its rows.
 			Rml::DataModelHandle  handle = constructor.GetModelHandle( );
@@ -728,7 +730,7 @@ namespace p2sr::tests {
 
 				// cut to one row: the others go, and nothing reads past the end.
 				count = 1;
-				handle.DirtyVariable( "rows" );
+				handle.DirtyRows( "rows", list.take_rows( ) );
 				context.Update( );
 				context.Update( );
 				out.m_shrunk = parent->GetNumChildren( ) == 2;
@@ -786,6 +788,63 @@ namespace p2sr::tests {
 				             result.m_shrunk, result.m_quiet, log.m_misses, result.m_guarded );
 
 			return all;
+		}
+
+		// the RmlUi patch (third_party/rmlui/P2SR_PATCHES.md): when one row of a list changes, the others' elements are
+		// left alone, but for attributes, which an element can change itself.
+		bool test_ui_changed_row( ) {
+			list_log_t    log;
+			list_render_t render;
+			Rml::SetSystemInterface( &log );
+			Rml::SetRenderInterface( &render );
+
+			if( !Rml::Initialise( ) )
+				return false;
+
+			// a list of two rows.
+			shrink_row_t rows[]{ { 0, "one" }, { 1, "two" } };
+			std::size_t  count = 2;
+
+			UiListDefinition list{ rows, sizeof( shrink_row_t ), &count };
+			list.m_row.m_members.push_back( { "index", offsetof( shrink_row_t, m_index ),
+			                                  std::make_unique< UiFieldDefinition >( ui_value_t::integer, 0 ) } );
+			const std::vector< bool > first = list.take_rows( );
+
+			// each shows its number as a class and as an attribute.
+			Rml::Context*             context     = Rml::CreateContext( "changed_row", { 640, 360 } );
+			Rml::DataModelConstructor constructor = context->CreateDataModel( "list" );
+			constructor.BindCustomDataVariable( "rows", Rml::DataVariable( &list, &list ) );
+
+			Rml::ElementDocument* document = context->LoadDocumentFromMemory(
+			    "<rml><body data-model=\"list\"><p data-for=\"row : rows\" data-attr-number=\"row.index\" "
+			    "data-class-high=\"row.index &gt; 4\"></p></body></rml>" );
+			document->Show( );
+			context->Update( );
+
+			// both elements lose what they show, and the second row changes.
+			Rml::Element* const elements[]{ document->GetChild( 0 ), document->GetChild( 1 ) };
+			for( Rml::Element* element : elements ) {
+				element->SetClass( "high", true );
+				element->SetAttribute( "number", "9" );
+			}
+
+			rows[ 1 ].m_index               = 2;
+			const std::vector< bool > again = list.take_rows( );
+			constructor.GetModelHandle( ).DirtyRows( "rows", again );
+			context->Update( );
+
+			// the class came back on the changed row only, the attribute on both.
+			const bool told    = first == std::vector< bool >{ true, true } && again == std::vector< bool >{ false, true };
+			const bool classes = elements[ 0 ]->IsClassSet( "high" ) && !elements[ 1 ]->IsClassSet( "high" );
+			const bool numbers = elements[ 0 ]->GetAttribute< int >( "number", -1 ) == 0 &&
+			                     elements[ 1 ]->GetAttribute< int >( "number", -1 ) == 2;
+
+			Rml::Shutdown( );
+
+			if( !told || !classes || !numbers )
+				std::printf( "\n  told=%d classes=%d numbers=%d\n", told, classes, numbers );
+
+			return told && classes && numbers;
 		}
 
 		// the wheel over a slider scrolls the page under it and leaves the value alone.
@@ -858,6 +917,7 @@ namespace p2sr::tests {
 
 			// describe a row to RmlUi.
 			UiListDefinition list{ rows.data( ), sizeof( shrink_row_t ), &count };
+			list.take_rows( );
 			list.m_row.m_members.push_back( { "index", offsetof( shrink_row_t, m_index ),
 			                                  std::make_unique< UiFieldDefinition >( ui_value_t::integer, 0 ) } );
 
@@ -1357,6 +1417,7 @@ namespace p2sr::tests {
 		    { "ui model binder", test_ui_model_binder },
 		    { "ui model binder method", test_ui_model_binder_method },
 		    { "ui list shrinks", test_ui_list_shrinks },
+		    { "ui changed row", test_ui_changed_row },
 		    { "ui slider wheel", test_ui_slider_wheel },
 		    { "ui long list closes", test_ui_long_list_closes },
 		    { "ui hidden document idle", test_ui_hidden_document_idle },

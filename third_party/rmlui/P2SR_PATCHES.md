@@ -145,3 +145,13 @@ their views in one walk over it, not in one for each view.
 
 Why: a page of Settings that needs other rows than the last one removes hundreds of views at once, and the list holds
 every view of the document. Walking it for each took 5 to 9 ms of the page's one frame.
+
+## Only the rows of a list that changed are read again (#2237)
+
+`Include/RmlUi/Core/DataModelHandle.h` and `Source/Core/DataModel.cpp`, `DirtyRows`: marks a list dirty with which of its
+rows changed. `Source/Core/DataView.cpp`, `DataViews::Update`: leaves out the views that show one row (`DataView::GetRow`,
+from the expression's addresses) when it isn't one of them. Views that set attributes always run, as the element can have
+changed the attribute itself: a text field whose value was refused goes back to the row's.
+
+Why: a page of Settings has thousands of views. Dragging a slider changes one row, and every step ran all of them.
+`UiListDefinition::take_rows` (src/ui/elements/ui_list.h) tells which rows changed.

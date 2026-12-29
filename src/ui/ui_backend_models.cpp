@@ -134,6 +134,9 @@ namespace p2sr {
 
 		// everything at once.
 		if( model.m_all_dirty.exchange( false, std::memory_order_acq_rel ) ) {
+			for( const auto& [ name, list ] : model.m_lists )
+				list->take_rows( );
+
 			handle.DirtyAllVariables( );
 			hud_handle.DirtyAllVariables( );
 			any = true;
@@ -146,12 +149,34 @@ namespace p2sr {
 			if( !variable.m_dirty.exchange( false, std::memory_order_acq_rel ) )
 				continue;
 
+			any = true;
+
+			const auto list = model.m_lists.find( variable.m_name );
+			if( list != model.m_lists.end( ) ) {
+				push_rows( model, list->first, *list->second );
+				continue;
+			}
+
 			handle.DirtyVariable( variable.m_name );
 			hud_handle.DirtyVariable( variable.m_name );
-			any = true;
 		}
 
 		return any;
+	}
+
+	void UiBackend::push_rows( const model_t& model, const std::string& name, UiListDefinition& list ) {
+		const std::vector< bool > changed = list.take_rows( );
+
+		// also when none did: an attribute the element changed itself goes back to the row's.
+		for( Rml::DataModelConstructor* constructor : model.m_constructors )
+			constructor->GetModelHandle( ).DirtyRows( name, changed );
+	}
+
+	void UiBackend::push_all_rows( ) {
+		for( const model_t& model : m_models ) {
+			for( const auto& [ name, list ] : model.m_lists )
+				push_rows( model, name, *list );
+		}
 	}
 
 	std::uint32_t UiBackend::model_generation( ui_model_t model ) const noexcept {
@@ -289,7 +314,7 @@ namespace p2sr {
 		}
 
 		if( bound )
-			model.m_lists.push_back( std::move( list ) );
+			model.m_lists[ command.m_name ] = std::move( list );
 	}
 
 	void UiBackend::bind_event( const ui_command_t& command ) {
