@@ -233,7 +233,7 @@ namespace p2sr::recorded_partner {
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 			const link_t& link = m_demo.m_links[ index ];
 
-			if( link.m_kind == link_kind_t::gate && link.m_side == link_side_t::wait && link.m_block >= tick )
+			if( link.m_kind == link_kind_t::gate && link.m_block >= tick )
 				m_states[ index ] = { };
 		}
 
@@ -280,15 +280,6 @@ namespace p2sr::recorded_partner {
 
 			state        = { };
 			state.m_over = !readable( tie );
-		}
-
-		// and where they have to be for it.
-		for( std::size_t index = 0; for_player && index < m_demo.m_links.size( ); ++index ) {
-			const link_t& link = m_demo.m_links[ index ];
-
-			if( link.m_side == link_side_t::ready && link.m_reach >= 0.0f && link.m_block >= tick &&
-			    link.m_used > used_to )
-				m_states[ index ] = { };
 		}
 	}
 

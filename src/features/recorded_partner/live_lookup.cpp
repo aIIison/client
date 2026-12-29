@@ -19,9 +19,9 @@ namespace p2sr::recorded_partner {
 			const bool named = link.m_gates[ 0 ].m_name[ 0 ] != '\0';
 
 			switch( link.m_kind ) {
-			// a gate wait reads the gate's own.
+			// a gate link reads the gate's own.
 			case link_kind_t::gate:
-				return link.m_side == link_side_t::wait;
+				return true;
 
 			// a press of twin levers the runner's lever.
 			case link_kind_t::press:
@@ -94,10 +94,9 @@ namespace p2sr::recorded_partner {
 			if( !why )
 				continue;
 
-			console_detail( "[p2sr] %s: its %s %s link at track tick %d (%s) can't be read in this game, so it isn't "
+			console_detail( "[p2sr] %s: its %s link at track tick %d (%s) can't be read in this game, so it isn't "
 			                "waited for: %s\n",
-			                m_name, link_kind_name( link.m_kind ), link_side_name( link.m_side ), link.m_block,
-			                link_name( link ), why );
+			                m_name, link_kind_name( link.m_kind ), link.m_block, link_name( link ), why );
 		}
 	}
 

@@ -859,7 +859,7 @@ namespace p2sr::tests {
 
 		// a gate that was open the first time and has shut since is waited for.
 		bool test_gate_again( ) {
-			back_rig_t rig( linked_run( { link_at( link_kind_t::gate, link_side_t::wait, 660 ) } ) );
+			back_rig_t rig( linked_run( { link_at( link_kind_t::gate, 660 ) } ) );
 			rig.m_value = 1;
 			rig.m_replay.start( 1000 );
 			rig.play( 1000, 1080, 0 );
@@ -1020,7 +1020,7 @@ namespace p2sr::tests {
 
 		// it is late now, but its loitering before a free link is skipped only past what it plays a second time.
 		bool test_loitering_again( ) {
-			link_t door   = link_at( link_kind_t::gate, link_side_t::wait, 660 );
+			link_t door   = link_at( link_kind_t::gate, 660 );
 			door.m_loiter = 610;
 			back_rig_t rig( linked_run( { door } ) );
 			rig.m_value = 1;

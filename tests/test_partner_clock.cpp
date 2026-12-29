@@ -63,7 +63,7 @@ namespace p2sr::tests {
 		// it gets there, freed partway through its loitering (630 to 650) and that loitering played, not skipped.
 		bool test_clock_on_time( ) {
 			// a door the recording's partner loiters before, already open.
-			link_t door   = link_at( link_kind_t::gate, link_side_t::wait );
+			link_t door   = link_at( link_kind_t::gate );
 			door.m_loiter = 630;
 			hold_rig_t rig( linked_run( { door } ) );
 			door_world( rig, 1 );
@@ -83,7 +83,7 @@ namespace p2sr::tests {
 		// full speed on that tick, and a check that stops passing starts over.
 		bool test_clock_unfree( ) {
 			// a shut door with a lag of 5 ticks.
-			link_t door = link_at( link_kind_t::gate, link_side_t::wait );
+			link_t door = link_at( link_kind_t::gate );
 			door.m_lag  = 5;
 			hold_rig_t rig( linked_run( { door } ) );
 			door_world( rig, 0 );
@@ -138,7 +138,7 @@ namespace p2sr::tests {
 		// enough by the time the track gets there doesn't slow it.
 		bool test_clock_aging( ) {
 			// an open door watched since 610.
-			link_t door = link_at( link_kind_t::gate, link_side_t::wait );
+			link_t door = link_at( link_kind_t::gate );
 			door.m_made = 610;
 			door.m_lag  = 40;
 			hold_rig_t rig( linked_run( { door } ) );
@@ -383,7 +383,7 @@ namespace p2sr::tests {
 		// at once, and for good.
 		bool test_clock_floor_goes( ) {
 			// a link holding it on a bridge.
-			replay_demo_t demo = linked_run( { link_at( link_kind_t::gate, link_side_t::wait ) } );
+			replay_demo_t demo = linked_run( { link_at( link_kind_t::gate ) } );
 			demo.m_on_ground.assign( 700, true );
 			body_item_t bridge{ };
 			bridge.m_kind  = body_item_kind_t::floor;
@@ -572,7 +572,7 @@ namespace p2sr::tests {
 		// lateness back up to its block, never past the recording's time.
 		bool test_clock_free( ) {
 			// on time, the link open.
-			link_t door   = link_at( link_kind_t::gate, link_side_t::wait );
+			link_t door   = link_at( link_kind_t::gate );
 			door.m_loiter = 630;
 			hold_rig_t rig( linked_run( { door } ) );
 			door_world( rig, 1 );
@@ -626,7 +626,7 @@ namespace p2sr::tests {
 
 		// a group's press is heard from its parts.
 		bool press_heard_goes( ) {
-			link_t group       = link_at( link_kind_t::press, link_side_t::wait );
+			link_t group       = link_at( link_kind_t::press );
 			group.m_gates[ 0 ] = named( "", gate_kind_t::door );
 			copy_text( group.m_target, "manager" );
 			auto heard = rig_at_link( group );
@@ -638,15 +638,14 @@ namespace p2sr::tests {
 			return goes && part;
 		}
 
-		// presses (the runner's part heard, or the partner first), objects and
-		// readies: each stands, then goes.
+		// presses (the runner's part heard, or the partner first) and objects: each stands, then goes.
 		bool test_clock_link_kinds( ) {
 			const vector_t place{ 300.0f, 0.0f, 0.0f };
 
 			bool all = press_heard_goes( );
 
 			// a press the partner gets to before the runner's part.
-			link_t first        = link_at( link_kind_t::press, link_side_t::wait );
+			link_t first        = link_at( link_kind_t::press );
 			first.m_place       = place;
 			first.m_reach       = 10.0f;
 			auto       pressed  = rig_at_link( first );
@@ -654,20 +653,11 @@ namespace p2sr::tests {
 			all                 = stands_then_goes( *pressed, to_press, "press, the partner first" ) && all;
 
 			// an object brought to its place.
-			link_t object      = link_at( link_kind_t::object, link_side_t::wait );
+			link_t object      = link_at( link_kind_t::object );
 			object.m_place     = place;
 			auto       brought = rig_at_link( object );
 			const auto bring   = [ & ] { bring_cube( *brought, place ); };
 			all                = stands_then_goes( *brought, bring, "object" ) && all;
-
-			// a gate the runner has to be ready at.
-			link_t ready        = link_at( link_kind_t::gate, link_side_t::ready );
-			ready.m_made        = 610;
-			ready.m_place       = place;
-			ready.m_reach       = 10.0f;
-			auto       readied  = rig_at_link( ready );
-			const auto to_ready = [ & ] { readied->m_runner.m_position = { 305.0f, 0.0f, 0.0f }; };
-			all                 = stands_then_goes( *readied, to_ready, "gate ready" ) && all;
 
 			return all;
 		}
@@ -675,7 +665,7 @@ namespace p2sr::tests {
 		// a savestate saved standing puts the track and links back; start clears them.
 		bool test_clock_savestates( ) {
 			// saved standing at a shut door.
-			hold_rig_t saved( linked_run( { link_at( link_kind_t::gate, link_side_t::wait ) } ) );
+			hold_rig_t saved( linked_run( { link_at( link_kind_t::gate ) } ) );
 			door_world( saved, 0 );
 			saved.m_replay.start( 1000 );
 			saved.follow( 1000, 1150 );
@@ -706,7 +696,7 @@ namespace p2sr::tests {
 		// beside a takeover it is Exact until the player has the controls; then it goes by its own timing.
 		bool test_clock_in_step( ) {
 			// a door the runner had open by 610, shut in our game, and one still to come.
-			link_t past   = link_at( link_kind_t::gate, link_side_t::wait );
+			link_t past   = link_at( link_kind_t::gate );
 			past.m_made   = 610;
 			link_t coming = past;
 			coming.m_made = 640;
@@ -739,7 +729,7 @@ namespace p2sr::tests {
 		// takes effect at the next start.
 		bool test_clock_exact( ) {
 			// a shut door, which Exact ignores.
-			link_t door   = link_at( link_kind_t::gate, link_side_t::wait );
+			link_t door   = link_at( link_kind_t::gate );
 			door.m_loiter = 630;
 			hold_rig_t rig( linked_run( { door } ) );
 			door_world( rig, 0 );
@@ -960,7 +950,7 @@ namespace p2sr::tests {
 		// a walk past a door the run's partner saw open at 651.
 		replay_demo_t door_run( ) {
 			replay_demo_t door = body_run( body_item_kind_t::gate, 651, 680 );
-			door.m_gates.push_back( link_at( link_kind_t::gate, link_side_t::wait ).m_gates[ 0 ] );
+			door.m_gates.push_back( link_at( link_kind_t::gate ).m_gates[ 0 ] );
 
 			demos::gate_change_t change{ };
 			copy_text( change.m_name, "door" );
@@ -1129,7 +1119,7 @@ namespace p2sr::tests {
 			// standing at a link and two ties.
 			replay_demo_t demo =
 			    tied_run( { tie_at( thing_kind_t::funnel, 650, 610 ), tie_at( thing_kind_t::bridge, 650, 610 ) } );
-			demo.m_links = { link_at( link_kind_t::gate, link_side_t::wait ) };
+			demo.m_links = { link_at( link_kind_t::gate ) };
 			hold_rig_t rig( demo );
 			door_world( rig, 0 );
 			rig.m_entities[ 2 ].m_class = "player";
@@ -1182,7 +1172,7 @@ namespace p2sr::tests {
 
 		// nor does playing a part of the run a second time, on the tick it goes back or after it.
 		bool test_clock_back_no_allocation( ) {
-			hold_rig_t rig( linked_run( { link_at( link_kind_t::gate, link_side_t::wait, 690 ) } ) );
+			hold_rig_t rig( linked_run( { link_at( link_kind_t::gate, 690 ) } ) );
 			door_world( rig, 1 );
 			rig.m_replay.set_recovers( true );
 			rig.m_replay.start( 1000 );

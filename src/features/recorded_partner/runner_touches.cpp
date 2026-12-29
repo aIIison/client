@@ -629,11 +629,22 @@ namespace p2sr::recorded_partner {
 			return true;
 		}
 
-		// it used a button that closes the gate again after a time. false when that didn't open it.
+		// the partner closed the gate with an act of its.
+		bool closed_by_partner( const replay_demo_t& demo, const demos::gate_t& gate ) noexcept {
+			return std::any_of(
+			    demo.m_outcomes.begin( ), demo.m_outcomes.end( ),
+			    [ & ]( const partner_outcome_t& one ) { return std::abs( one.m_tick - gate.m_close ) <= outcome_late; } );
+		}
+
+		// it used a button for a gate that closes again after a time. false when that didn't open it.
 		bool timed_open( const replay_demo_t& demo, const demos::map_io_t& io, const met_gate_t& met,
 		                 const partner_outcome_t& use, opening_t& out ) {
 			const demos::gate_t& gate  = met.m_gate;
-			const std::int32_t   lasts = opens_for( io, met.m_sources, gate, use.m_name, use.m_position );
+			std::int32_t         lasts = opens_for( io, met.m_sources, gate, use.m_name, use.m_position );
+
+			// closed by the map's own logic: as long as the run's was open.
+			if( lasts < 0 && gate.m_close >= 0 && !closed_by_partner( demo, gate ) )
+				lasts = gate.m_close - gate.m_open;
 
 			if( lasts < 0 || gate.m_open < use.m_tick || gate.m_open > use.m_tick + settle_cap )
 				return false;

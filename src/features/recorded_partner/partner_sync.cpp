@@ -20,8 +20,6 @@ namespace p2sr::partner_sync {
 			return "Waiting for you to get in place";
 		case wait_t::come_through:
 			return "Keeping this for you";
-		case wait_t::pass:
-			return "Waiting for you to pass";
 		case wait_t::bridge:
 			return "Waiting for your bridge";
 		case wait_t::funnel:
@@ -89,8 +87,6 @@ namespace p2sr::partner_sync {
 			return "Position";
 		case wait_t::come_through:
 			return "Hold";
-		case wait_t::pass:
-			return "Pass";
 		case wait_t::bridge:
 			return "Bridge";
 		case wait_t::funnel:

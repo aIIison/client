@@ -27,7 +27,6 @@ namespace p2sr::tests {
 		using recorded_partner::apart;
 		using recorded_partner::grounded;
 		using recorded_partner::link_kind_name;
-		using recorded_partner::link_side_t;
 		using recorded_partner::link_t;
 		using recorded_partner::loiter_reach;
 		using recorded_partner::moment_at;
@@ -467,9 +466,9 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// the partner jumps at 80 and uses a button at 106 that has the door open from 110 for a second; the demo hasn't
-		// its closing. the runner is there from 107 to 143.
-		tie_run_t timed_door_run( const char* reset_input ) {
+		// the partner jumps at 80 and uses a button at 106 that has the door open from 110, for a second by its button;
+		// the demo has it closing at closes, -1 for not seen. the runner is there from 107 to 143.
+		tie_run_t timed_door_run( const char* reset_input, std::int32_t closes, bool closes_itself = true ) {
 			tie_run_t run;
 			run.runner( 0, { } );
 			run.runner( 250, { 2000.0f, 0.0f, 0.0f } );
@@ -481,8 +480,12 @@ namespace p2sr::tests {
 			run.m_io.m_entities.back( ).m_values.push_back( { "Delay", "1" } );
 			add_entity( run.m_io, "prop_testchamber_door", "door_a", { 1000.0f, 0.0f, 0.0f } );
 
-			run.m_demo.m_gates.push_back( gate( "door_a", gate_kind_t::door, 110, -1, { 1000.0f, 0.0f, 0.0f } ) );
+			run.m_demo.m_gates.push_back( gate( "door_a", gate_kind_t::door, 110, closes, { 1000.0f, 0.0f, 0.0f } ) );
 			run.m_demo.m_outcomes.push_back( outcome( 106, outcome_kind_t::use, "timer", 9 ) );
+
+			if( !closes_itself )
+				run.m_demo.m_outcomes.push_back( outcome( closes - 2, outcome_kind_t::use, "timer", 9 ) );
+
 			run.m_demo.m_runner_moments = run.m_runner.m_moments;
 			run.build( );
 
@@ -491,8 +494,8 @@ namespace p2sr::tests {
 
 		// it stands before its jump until the runner is in time to go through, and no keep holds what ends by itself.
 		bool test_tie_timed_gate( ) {
-			const tie_run_t run   = timed_door_run( "Close" );
-			const tie_run_t stays = timed_door_run( "Skin" );
+			const tie_run_t run   = timed_door_run( "Close", -1 );
+			const tie_run_t stays = timed_door_run( "Skin", -1 );
 			const tie_t*    ready = run.tie( tie_kind_t::ready );
 
 			const bool stands = ready && run.m_demo.m_ties.size( ) == 1 && ready->m_block >= 79 && ready->m_block <= 80 &&
@@ -520,6 +523,20 @@ namespace p2sr::tests {
 				std::printf( "    timed gate: waits %d goes %d\n", waits, goes );
 
 			return waits && goes;
+		}
+
+		// the map's own logic closes it again (a Doors chamber's panel): as the run had it. one the partner closed isn't timed.
+		bool test_tie_map_closes( ) {
+			const tie_run_t run    = timed_door_run( "Skin", 170 );
+			const tie_run_t closed = timed_door_run( "Skin", 170, false );
+			const tie_t*    ready  = run.tie( tie_kind_t::ready );
+
+			if( ready && ready->m_touch.m_timed && ready->m_touch.m_end == 170 && closed.m_demo.m_ties.empty( ) )
+				return true;
+
+			run.print( "gate the map closes" );
+			closed.print( "gate the partner closes" );
+			return false;
 		}
 
 		// the runner on the partner's head from 40 to 60; the partner came there
@@ -854,7 +871,7 @@ namespace p2sr::tests {
 
 				for( const link_t& link : demo.m_links ) {
 					const bool here = link.m_block >= first && link.m_block <= last,
-					           made = link.m_side == link_side_t::wait && link.m_made > first &&
+					           made = link.m_made > first &&
 					                  link.m_made <= last + outcome_late;
 					if( ( here || made ) && need.empty( ) )
 						need = link_kind_name( link.m_kind );
@@ -1104,6 +1121,7 @@ namespace p2sr::tests {
 		    { "partner relations touch funnel", test_touch_funnel },
 		    { "partner relations touch gate", test_touch_gate },
 		    { "partner relations tie timed gate", test_tie_timed_gate },
+		    { "partner relations tie map closes", test_tie_map_closes },
 		    { "partner relations touch body", test_touch_body },
 		    { "partner relations touch object", test_touch_object },
 		    { "partner relations tie keep", test_tie_keep },

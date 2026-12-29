@@ -707,7 +707,7 @@ namespace p2sr::tests {
 		// they got on without that, nobody needs it there: it goes on where it left, and ends its run.
 		bool test_got_on( ) {
 			replay_demo_t demo            = try_run( touch_of( thing_kind_t::portals ), false );
-			link_t        door            = link_at( link_kind_t::gate, link_side_t::wait, 640 );
+			link_t        door            = link_at( link_kind_t::gate, 640 );
 			demo.m_links                  = { door };
 			demo.m_outcomes               = { outcome( first_up, outcome_kind_t::portal, "one", 22, entry_at ) };
 			demo.m_outcomes[ 0 ].m_portal = 1;
@@ -743,7 +743,7 @@ namespace p2sr::tests {
 		// it waits at a door for a while, and shoots its portals.
 		replay_demo_t door_run( const touch_t& touch, std::int32_t door, bool keeps ) {
 			replay_demo_t demo = try_run( touch, keeps );
-			demo.m_links       = { link_at( link_kind_t::gate, link_side_t::wait, door ) };
+			demo.m_links       = { link_at( link_kind_t::gate, door ) };
 			demo.m_outcomes    = { shot_at( first_up, 1, entry_at ), shot_at( second_up, 2, exit_at ),
 			                       shot_at( taken_down, 1, taken_to ) };
 
@@ -825,7 +825,7 @@ namespace p2sr::tests {
 		bool test_timed_again( ) {
 			constexpr std::int32_t button{ 9 };
 			replay_demo_t          demo = try_run( touch_of( thing_kind_t::portals ), false );
-			demo.m_links                = { link_at( link_kind_t::gate, link_side_t::wait, 640 ) };
+			demo.m_links                = { link_at( link_kind_t::gate, 640 ) };
 			demo.m_outcomes             = { outcome( 900, outcome_kind_t::use, "", button ) };
 			demo.m_presses              = { press( 900, true, "", button ), press( 1100, false, "", button ) };
 
@@ -1184,7 +1184,7 @@ namespace p2sr::tests {
 
 		touch_t gate_touch( ) {
 			touch_t touch                  = touch_of( thing_kind_t::gate );
-			touch.m_gates[ 0 ]             = link_at( link_kind_t::gate, link_side_t::wait ).m_gates[ 0 ];
+			touch.m_gates[ 0 ]             = link_at( link_kind_t::gate ).m_gates[ 0 ];
 			touch.m_gates[ 1 ].m_name[ 0 ] = 0;
 
 			return touch;

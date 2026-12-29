@@ -17,8 +17,7 @@ namespace p2sr::recorded_partner {
 		// a gate that changed only after it (a packet shows the tick before it): whether to jump is the
 		// body's and the ties' to say.
 		bool nowhere_to_wait( const link_t& link ) noexcept {
-			const bool unseen = link.m_kind == link_kind_t::gate && link.m_side == link_side_t::wait &&
-			                    link.m_made - 1 > link.m_block;
+			const bool unseen = link.m_kind == link_kind_t::gate && link.m_made - 1 > link.m_block;
 
 			return link.m_block < 0 || unseen;
 		}
@@ -68,17 +67,6 @@ namespace p2sr::recorded_partner {
 			return "object";
 		case link_kind_t::gel:
 			return "gel";
-		}
-
-		return "?";
-	}
-
-	const char* link_side_name( link_side_t side ) noexcept {
-		switch( side ) {
-		case link_side_t::wait:
-			return "wait";
-		case link_side_t::ready:
-			return "ready";
 		}
 
 		return "?";
@@ -143,10 +131,9 @@ namespace p2sr::recorded_partner {
 		return none;
 	}
 
-	link_t make_link( link_kind_t kind, link_side_t side, std::int32_t made, std::int32_t used ) noexcept {
+	link_t make_link( link_kind_t kind, std::int32_t made, std::int32_t used ) noexcept {
 		link_t link{ };
 		link.m_kind   = kind;
-		link.m_side   = side;
 		link.m_made   = made;
 		link.m_used   = used;
 		link.m_block  = none;
@@ -163,7 +150,7 @@ namespace p2sr::recorded_partner {
 		// a gate swings and gel flies: it has to be as old as it was in the run.
 		const bool takes_time = link.m_kind == link_kind_t::gate || link.m_kind == link_kind_t::gel;
 
-		if( link.m_side == link_side_t::wait && takes_time )
+		if( takes_time )
 			link.m_lag = std::min( std::max( link.m_block - link.m_made, 0 ), settle_cap );
 		else
 			link.m_lag = 0;
@@ -382,7 +369,7 @@ namespace p2sr::recorded_partner {
 			if( !found.empty( ) && !runners )
 				return;
 
-			link_t link       = make_link( link_kind_t::gate, link_side_t::wait, gate.m_open, used );
+			link_t link       = make_link( link_kind_t::gate, gate.m_open, used );
 			link.m_gates[ 0 ] = gate;
 			finish_link( demo, link, used );
 
@@ -395,49 +382,6 @@ namespace p2sr::recorded_partner {
 			out.push_back( link );
 		}
 
-		// 5: a timed gate the partner opens for the runner.
-		void gate_ready( const replay_demo_t& demo, const demos::map_io_t& io, const mapped_gate_t& mapped,
-		                 const demos::robot_track_t& runner, std::vector< link_t >& out ) {
-			const demos::gate_t& gate = mapped.m_gate;
-
-			for( const partner_outcome_t& outcome : demo.m_outcomes ) {
-				const std::int32_t pressed = outcome.m_tick;
-
-				// did its use open the gate?
-				if( outcome.m_kind != outcome_kind_t::use ||
-				    !leads_to( io, mapped.m_sources, outcome.m_name, outcome.m_position ) )
-					continue;
-
-				if( gate.m_open < pressed || gate.m_open > pressed + settle_cap || gate.m_close < 0 )
-					continue;
-
-				// one its button closes again is a tie's.
-				if( opens_for( io, mapped.m_sources, gate, outcome.m_name, outcome.m_position ) >= 0 )
-					continue;
-
-				// it isn't timed when the partner closed it too.
-				const bool ended_by_partner = std::any_of(
-				    demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& one ) {
-					    return std::abs( one.m_tick - gate.m_close ) <= outcome_late;
-				    } );
-
-				if( ended_by_partner )
-					continue;
-
-				// did the runner go through while it was open?
-				const std::int32_t used = first_meet( runner.m_moments, mapped.m_volume, gate.m_open, gate.m_close );
-
-				if( used < 0 || !moment_at( runner.m_moments, pressed ) )
-					continue;
-
-				link_t link       = make_link( link_kind_t::gate, link_side_t::ready, gate.m_open, used );
-				link.m_gates[ 0 ] = gate;
-				finish_link( demo, link, pressed );
-				as_near( link, runner, gate.m_position, pressed );
-				out.push_back( link );
-			}
-		}
-
 		void gate_links( const replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t* runner,
 		                 std::vector< link_t >& out ) {
 			for( const demos::gate_t& gate : demo.m_gates ) {
@@ -446,9 +390,6 @@ namespace p2sr::recorded_partner {
 
 				const mapped_gate_t mapped{ gate, behind( io, gate ), volume_of( gate, &io ) };
 				gate_wait( demo, io, mapped, runner, out );
-
-				if( runner && gate.m_kind != demos::gate_kind_t::projector )
-					gate_ready( demo, io, mapped, *runner, out );
 			}
 		}
 
@@ -531,7 +472,7 @@ namespace p2sr::recorded_partner {
 			if( !chosen )
 				return;
 
-			link_t link = make_link( link_kind_t::press, link_side_t::wait, chosen->m_tick, pressed );
+			link_t link = make_link( link_kind_t::press, chosen->m_tick, pressed );
 			copy_text( link.m_target, sizeof( link.m_target ), theirs->m_hears.c_str( ) );
 			finish_link( demo, link, pressed );
 			as_near( link, runner, chosen->m_position, pressed );
@@ -561,7 +502,7 @@ namespace p2sr::recorded_partner {
 				if( !pair.m_theirs )
 					continue;
 
-				link_t link       = make_link( link_kind_t::press, link_side_t::wait, pair.m_other.m_open, pair.m_use );
+				link_t link       = make_link( link_kind_t::press, pair.m_other.m_open, pair.m_use );
 				link.m_gates[ 0 ] = pair.m_other;
 				copy_text( link.m_target, sizeof( link.m_target ), pair.m_other.m_name );
 				finish_link( demo, link, pair.m_use );
@@ -614,7 +555,7 @@ namespace p2sr::recorded_partner {
 				if( brought < 0 )
 					continue;
 
-				link_t link  = make_link( link_kind_t::object, link_side_t::wait, brought, held.m_from );
+				link_t link  = make_link( link_kind_t::object, brought, held.m_from );
 				link.m_place = held.m_path.front( ).m_position;
 				finish_link( demo, link, held.m_from );
 

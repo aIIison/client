@@ -951,7 +951,7 @@ namespace p2sr::tests {
 		// what it stood at a link, or before it went back, isn't part of the 10 seconds.
 		bool test_alone_anew( ) {
 			replay_demo_t demo                      = work_run( );
-			demo.m_links                            = { link_at( link_kind_t::gate, link_side_t::wait, stuck ) };
+			demo.m_links                            = { link_at( link_kind_t::gate, stuck ) };
 			demo.m_links[ 0 ].m_gates[ 0 ].m_entity = 8;
 			copy_text( demo.m_links[ 0 ].m_gates[ 0 ].m_name, "fizzler" );
 			work_rig_t rig( demo );

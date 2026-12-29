@@ -378,7 +378,7 @@ namespace p2sr::tests {
 		// a portal of theirs that was there in the meantime counts too, but not that they stand on it.
 		bool test_way_links( ) {
 			replay_demo_t demo           = jump_run( );
-			link_t        link           = link_at( link_kind_t::portal, link_side_t::wait, 685 );
+			link_t        link           = link_at( link_kind_t::portal, 685 );
 			link.m_gates[ 0 ]            = named( "orange portal 1", gate_kind_t::portal );
 			link.m_gates[ 0 ].m_position = { 0.0f, 2000.0f, 0.0f };
 			demo.m_links.push_back( link );

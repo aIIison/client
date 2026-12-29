@@ -325,7 +325,7 @@ them (`Replay::watch_ties`, `standing_tie`) and test them.
 | R's own pair | R, so it has no sync | P's portal placed over one of its two; a pair P never ends isn't a thing |
 | a bridge or funnel out of either pair | as that pair | as that pair |
 | a gate P holds open | the press | the release |
-| a gate P opens for a time | the use | itself: its button's time is over (`OnButtonReset`, `Delay`) and closes it |
+| a gate P opens for a time | the use | itself: its button's time is over (`OnButtonReset`, `Delay`) and closes it, or the map's logic closes it as the run had it |
 | P's body, where it stands | the first tick within 16 units of its place at the touch | moving further away |
 | an object P holds, or let go of and still moving | the pickup, or the drop | P moving more than 16 units from where R took it |
 
@@ -381,14 +381,13 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
 
 ## Links
 
-What P waits for that its body can't see, and what it opens for a moment only. `partner_links.{h,cpp}`:
+What P waits for that its body can't see. `partner_links.{h,cpp}`:
 `build_links` reads them at load, `Replay::passes` asks each one in our game.
 
 | Kind | P waits for | Goes on when |
 |---|---|---|
 | `portal` | one portal of R's, before a press of P's that starts a gel sprayer for a moment: the gel goes through it, no body does | the portal is there, or R is as near that place of their run as then |
-| `gate`, wait | a fizzler R switched off, before P goes through or shoots through it; a projector R switched on, before P uses its bridge or funnel | the gate has the values it had, for as long as the link's lag |
-| `gate`, ready | R near a gate the recording has closing by itself, before P opens it for them (one the map closes with its button is a tie's) | R is as near it as the run's was |
+| `gate` | a fizzler R switched off, before P goes through or shoots through it; a projector R switched on, before P uses its bridge or funnel | the gate has the values it had, for as long as the link's lag |
 | `press` | R's part of a press that needs every robot's ("Presses made together") | R's button went down, or R is as near it as the run's was |
 | `object` | an object R brought, or one the world drops on its own clock, before P takes it | ours is within 96 of its place, or as near it as the run's was at the block tick, or R is as near it as the run's was |
 | `gel` | gel under a move only gel makes: a bounce, a run faster than walking | the sprayer runs with R's pair in its stream, or the paint is there |
@@ -407,7 +406,7 @@ What P waits for that its body can't see, and what it opens for a moment only. `
   swing is why. A fizzler P only shoots through is off at once.
 - **Unreadable** in our game: not waited for, and logged.
 
-Each time P stands at one the log says so ("stands at track tick 1069 ... for its press wait link"), and
+Each time P stands at one the log says so ("stands at track tick 1069 ... for its press link"), and
 again when it goes on.
 
 ## The run's outcomes
@@ -878,7 +877,7 @@ practice alone: the fullgame timer is off meanwhile, and nothing of the player's
     three. When the object it takes next isn't there: "Waiting for the cube". Once it fell, what was missing: "Fell, no portals", "Fell, you were in my way", "Fell, the
     door was shut", "Fell, a bridge was in my way", "Fell, nothing to stand on" or "Fell, no funnel";
   - after 10 s at a link (`cue_after`), what for: "Waiting for your portals", "for the fizzler", "for
-    your bridge", "for your press", "for the cube", "for you to pass", "for the gel";
+    your bridge", "for your press", "for the cube", "for the gel";
   - as it goes back for the player: "Coming back for you", once each time;
   - as it gets up after a fall, or goes back for its cube or its own work: "Trying that again", once a try. When it rests: "I can't go on from here. Restart level
     gets us both going". What is missing is in the "Fell, ..." line before it.

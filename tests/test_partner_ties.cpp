@@ -477,7 +477,7 @@ namespace p2sr::tests {
 			// two trips to keep its pair for, and a shut door's link.
 			replay_demo_t demo         = tied_run( { tie_at( thing_kind_t::portals, 650, 610 ) } );
 			demo.m_ties[ 0 ].m_uses    = 2;
-			demo.m_links               = { link_at( link_kind_t::gate, link_side_t::wait ) };
+			demo.m_links               = { link_at( link_kind_t::gate ) };
 			demo.m_links[ 0 ].m_loiter = 650;
 			hold_rig_t rig( demo );
 			portal_world( rig, { }, { }, true );
@@ -541,10 +541,10 @@ namespace p2sr::tests {
 		// the way, not past it.
 		bool test_clock_tie_loitering( ) {
 			// a late press, a tie, then a gate with a loitering.
-			link_t late        = link_at( link_kind_t::press, link_side_t::wait, 620 );
+			link_t late        = link_at( link_kind_t::press, 620 );
 			late.m_place       = tie_gate;
 			late.m_reach       = 10.0f;
-			link_t next        = link_at( link_kind_t::gate, link_side_t::wait, 675 );
+			link_t next        = link_at( link_kind_t::gate, 675 );
 			next.m_loiter      = 650;
 			replay_demo_t demo = tied_run( { tie_at( thing_kind_t::portals, 660, 630 ) } );
 			demo.m_links       = { late, next };
@@ -622,12 +622,12 @@ namespace p2sr::tests {
 		// hasn't is never waited for.
 		bool test_clock_gate_wait( ) {
 			// a door's sequence.
-			hold_rig_t door( linked_run( { link_at( link_kind_t::gate, link_side_t::wait ) } ) );
+			hold_rig_t door( linked_run( { link_at( link_kind_t::gate ) } ) );
 			door_world( door, 0 );
 			const bool by_value = stands_then_goes( door, [ & ] { door.m_value = 1; }, "gate wait by value" );
 
 			// a fizzler's m_bDisabled.
-			link_t fizzler              = link_at( link_kind_t::gate, link_side_t::wait );
+			link_t fizzler              = link_at( link_kind_t::gate );
 			fizzler.m_gates[ 0 ].m_prop = gate_prop_t::disabled;
 			hold_rig_t field( linked_run( { fizzler } ) );
 			door_world( field, 0 );
@@ -636,7 +636,7 @@ namespace p2sr::tests {
 			    stands_then_goes( field, [ & ] { field.m_value = 1; }, "gate wait by m_bDisabled" );
 
 			// a field the game hasn't.
-			hold_rig_t unreadable( linked_run( { link_at( link_kind_t::gate, link_side_t::wait ) } ) );
+			hold_rig_t unreadable( linked_run( { link_at( link_kind_t::gate ) } ) );
 			door_world( unreadable, 0 );
 			unreadable.m_field = "m_bSomethingElse";
 			unreadable.m_replay.start( 1000 );

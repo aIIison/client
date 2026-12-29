@@ -501,9 +501,6 @@ namespace p2sr::recorded_partner {
 			return link.m_reach >= 0.0f && near_place( m_watched, link.m_place, link.m_reach );
 
 		case link_kind_t::gate: {
-			if( link.m_side == link_side_t::ready )
-				return near_place( m_watched, link.m_place, link.m_reach );
-
 			const demos::gate_t& gate = link.m_gates[ 0 ];
 			std::int64_t         value{ };
 

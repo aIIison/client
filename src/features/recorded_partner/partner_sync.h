@@ -9,7 +9,7 @@
 namespace p2sr::partner_sync {
 	// -- what it says --
 
-	// what a link's wait was for (recorded_partner's link_kind_t and side).
+	// what a link's wait was for (recorded_partner's link_kind_t).
 	enum class wait_t : std::uint8_t {
 		portal,
 		door,
@@ -18,7 +18,6 @@ namespace p2sr::partner_sync {
 		object,
 		contact,       // the runner in place for a stand or a bump
 		come_through,  // the runner through what the partner holds open
-		pass,          // the runner at what the partner opens for a moment
 		bridge,
 		funnel,
 		gel,
