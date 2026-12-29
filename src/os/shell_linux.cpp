@@ -32,9 +32,12 @@ namespace p2sr::os {
 
 			envp.push_back( nullptr );
 
-			std::string program{ "xdg-open" };
+			std::string program{ find_desktop_program( "xdg-open" ) };
 			std::string argument{ target };
-			char*       argv[]{ program.data( ), argument.data( ), nullptr };
+			if( program.empty( ) )
+				return false;
+
+			char* argv[]{ program.data( ), argument.data( ), nullptr };
 
 			posix_spawnattr_t attributes;
 
@@ -47,7 +50,7 @@ namespace p2sr::os {
 #endif
 
 			pid_t     child{ };
-			const int spawned = posix_spawnp( &child, program.c_str( ), nullptr, &attributes, argv, envp.data( ) );
+			const int spawned = posix_spawn( &child, program.c_str( ), nullptr, &attributes, argv, envp.data( ) );
 			posix_spawnattr_destroy( &attributes );
 
 			if( spawned != 0 )
