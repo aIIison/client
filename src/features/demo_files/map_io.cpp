@@ -46,7 +46,7 @@ namespace p2sr::demos {
 			return { axes[ 0 ], axes[ 1 ], axes[ 2 ] };
 		}
 
-		// an output's key starts with "On".
+		// most outputs' keys start with "On"; a math_counter's OutValue doesn't.
 		bool names_output( const std::string& key ) noexcept {
 			return key.size( ) > 2 && starts_without_case( key.c_str( ), "On" );
 		}
@@ -54,7 +54,13 @@ namespace p2sr::demos {
 		// an output's value: target, input, parameter, delay and times,
 		// separated by ESC (commas in older maps).
 		bool read_output( const std::string& key, const std::string& value, map_io_output_t& output ) {
-			const char  separator = value.find( '\x1b' ) != std::string::npos ? '\x1b' : ',';
+			const bool escaped = value.find( '\x1b' ) != std::string::npos;
+
+			// a plain value may have commas too.
+			if( !escaped && !names_output( key ) )
+				return false;
+
+			const char  separator = escaped ? '\x1b' : ',';
 			std::string parts[ 5 ];
 			std::size_t count{ };
 			std::size_t from{ };
@@ -152,7 +158,7 @@ namespace p2sr::demos {
 				entity.m_start_disabled = std::atoi( value.c_str( ) ) != 0;
 			else if( same( key, "model" ) && value.size( ) > 1 && value[ 0 ] == '*' )
 				model = std::atoi( value.c_str( ) + 1 );
-			else if( names_output( key ) && read_output( key, value, output ) )
+			else if( read_output( key, value, output ) )
 				outputs.push_back( std::move( output ) );
 			else
 				entity.m_values.emplace_back( key, value );
