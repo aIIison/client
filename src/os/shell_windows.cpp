@@ -5,6 +5,7 @@
 #include <Windows.h>
 #include <objbase.h>
 #include <shellapi.h>
+#include <shlobj.h>
 
 #include <cstring>
 #include <cwchar>
@@ -118,5 +119,15 @@ namespace p2sr::os {
 		CloseClipboard( );
 
 		return !out.empty( );
+	}
+	std::string downloads_folder( ) {
+		PWSTR       path{ };
+		std::string folder;
+
+		if( SUCCEEDED( SHGetKnownFolderPath( FOLDERID_Downloads, 0, nullptr, &path ) ) )
+			folder = to_utf8_path( path, std::wcslen( path ) );
+
+		CoTaskMemFree( path );
+		return folder;
 	}
 }
