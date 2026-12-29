@@ -556,8 +556,9 @@ the game's files, or download that depot, and hash the file.
 
 *Scripts* (#2204). A `0x56` is a text the game gave one of its script machines to compile, before it
 was: what went in, not that it compiled or ran. So a script that is swapped and swapped back on disk
-shows by its hash. The server has a machine for each level it loads and the client one of its own, each
-with a number that no other in the session has. A demo starts with every text its machines had before
+shows by its hash. The server has a machine for each level it loads (`server 3`) and the client one of
+its own (`client 4`), each with a number that no other in the session has. `loading` ends as the level
+of the machine starts. A demo starts with every text its machines had before
 it, in their order, each after its moment; one the same machine got before under the same name with the
 same contents is left out, and leaves a gap in the numbers.
 

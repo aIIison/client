@@ -73,7 +73,9 @@ namespace p2sr::tests {
 
 			demos::file_list_t             listed;
 			std::vector< demos::unread_t > unread;
-			demos::list_folders( { folder.path( ) }, listed, unread );
+			demos::content_places_t        places;
+			places.m_game_root = folder.path( );
+			demos::list_folders( places, listed, unread );
 			delete_closed_folder( closed );
 
 			std::vector< std::string > files;

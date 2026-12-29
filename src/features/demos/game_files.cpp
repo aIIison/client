@@ -168,7 +168,7 @@ namespace p2sr::demos {
 				m_open.emplace_back( entry.path( ), name );
 			}
 
-			file_list_t&            m_files;
+			file_list_t&             m_files;
 			std::vector< unread_t >& m_unread;
 
 			std::vector< std::pair< fs::path, std::string > > m_open;     // folders to list, and their names in the demo
@@ -258,7 +258,7 @@ namespace p2sr::demos {
 		const std::lock_guard lock{ m_mutex };
 
 		++m_asked;
-		m_scan = { false, { nothing_listed } };
+		m_scan = { };
 		set_finished( false );
 	}
 
@@ -347,10 +347,10 @@ namespace p2sr::demos {
 	}
 
 	void GameFiles::check_file( const std::string& path, std::size_t index ) {
-		version_t                   version;
-		const bool                  versioned = version_of( path, version );
-		known_t< std::uint32_t >&   known     = m_known_files[ path ];
-		const char*                 problem   = nullptr;
+		version_t                 version;
+		const bool                versioned = version_of( path, version );
+		known_t< std::uint32_t >& known     = m_known_files[ path ];
+		const char*               problem   = nullptr;
 
 		if( !versioned || !( known.m_version == version ) ) {
 			problem         = file_crc32( path, known.m_content ) ? nullptr : "the file couldn't be read";

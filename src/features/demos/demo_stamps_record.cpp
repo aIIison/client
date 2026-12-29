@@ -169,10 +169,12 @@ namespace p2sr::demos {
 		checksum_binaries( );
 
 		// the game files after, so they are known by the time a map is loaded. what is mounted isn't known yet.
-		const std::string root = wait_for_game( );
+		content_places_t places;
+		places.m_game_root     = wait_for_game( );
+		places.m_client_folder = m_sources.m_client_folder;
 
 		if( !m_stop )
-			m_files.look( { root, m_sources.m_client_folder }, m_stop );
+			m_files.look( places, m_stop );
 	}
 
 	void DemoStamps::checksum_binaries( ) {

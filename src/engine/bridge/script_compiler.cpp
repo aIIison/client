@@ -38,7 +38,8 @@ namespace p2sr {
 			return false;
 		}
 
-		m_problem = nullptr;
+		// until the first one is hooked.
+		m_problem = "the game made no script machine since the client came in";
 
 		return true;
 	}

@@ -41,12 +41,12 @@ namespace p2sr::tests {
 			}
 
 			virtual bool        Init( ) { return true; }
-			virtual void        Shutdown( ) { }
+			virtual void        Shutdown( ) {}
 			virtual bool        ConnectDebugger( ) { return false; }
-			virtual void        DisconnectDebugger( ) { }
+			virtual void        DisconnectDebugger( ) {}
 			virtual int         GetLanguage( ) { return sdk::SL_SQUIRREL; }
 			virtual const char* GetLanguageName( ) { return m_language; }
-			virtual void        AddSearchPath( const char* ) { }
+			virtual void        AddSearchPath( const char* ) {}
 			virtual bool        Frame( float ) { return false; }
 
 			virtual int Run( const char* script, bool ) {
@@ -70,13 +70,13 @@ namespace p2sr::tests {
 		class script_manager_t {
 		public:
 			virtual bool  Connect( void* ) { return true; }
-			virtual void  Disconnect( ) { }
+			virtual void  Disconnect( ) {}
 			virtual void* QueryInterface( const char* ) { return nullptr; }
 			virtual int   Init( ) { return 1; }
-			virtual void  Shutdown( ) { }
+			virtual void  Shutdown( ) {}
 			virtual void* GetDependencies( ) { return nullptr; }
 			virtual int   GetTier( ) { return 0; }
-			virtual void  Reconnect( void*, const char* ) { }
+			virtual void  Reconnect( void*, const char* ) {}
 
 			virtual script_machine_t* CreateVM( int ) { return m_next; }
 			virtual void              DestroyVM( script_machine_t* ) { ++m_destroyed; }
@@ -130,7 +130,8 @@ namespace p2sr::tests {
 			sdk::IScriptManager* const game = as< sdk::IScriptManager >( manager );
 			sdk::IScriptVM* const      vm   = as< sdk::IScriptVM >( machine );
 
-			if( !compiler.install( game, Module::containing( ( &game->CreateVM ).m_slot ) ) || compiler.problem( ) )
+			// nothing is heard of before the first machine.
+			if( !compiler.install( game, Module::containing( ( &game->CreateVM ).m_slot ) ) || !compiler.problem( ) )
 				return false;
 
 			// the game's calls.
@@ -366,11 +367,11 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-			{ "script inputs hooks", test_script_hooks },
-			{ "script inputs hooks missing", test_script_hooks_missing },
-			{ "script inputs in demos", test_script_inputs },
-			{ "script inputs limits", test_script_limits },
-			{ "script inputs not observed", test_scripts_unobserved },
+		    { "script inputs hooks", test_script_hooks },
+		    { "script inputs hooks missing", test_script_hooks_missing },
+		    { "script inputs in demos", test_script_inputs },
+		    { "script inputs limits", test_script_limits },
+		    { "script inputs not observed", test_scripts_unobserved },
 		};
 	}
 

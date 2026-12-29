@@ -69,10 +69,10 @@ namespace p2sr::demos::stamp {
 
 	// a text the game gave a script machine to compile. it may still have been refused.
 	struct script_t {
-		std::string     m_machine;     // "server 3": who made it, and the client's count of machines
-		std::uint32_t   m_number{ };   // in its machine, from 1. one that is missing was the same as one before
-		const char*     m_phase{ };    // "loading" or "in the level"
-		std::string     m_name;        // the game's name for it; empty for none
+		std::string     m_machine;    // "server 3": who made it, and the client's count of machines
+		std::uint32_t   m_number{ };  // in its machine, from 1. one that is missing was the same as one before
+		const char*     m_phase{ };   // "loading" or "in the level"
+		std::string     m_name;       // the game's name for it; empty for none
 		std::uint32_t   m_size{ };
 		blake3_digest_t m_hash{ };
 		const char*     m_problem{ };  // why it has no hash; empty for one that has

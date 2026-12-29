@@ -53,9 +53,10 @@ namespace p2sr::demos {
 	// lists them, in what is mounted and in every portal2* and update folder of the game. reads the disk: a worker's.
 	void list_folders( const content_places_t& places, file_list_t& files, std::vector< unread_t >& unread );
 
+	// what a look has found; until it begins, only that.
 	struct content_scan_t {
 		bool                            m_finished{ };  // nothing is open, and nothing was asked for since
-		std::vector< unread_t >         m_unread;
+		std::vector< unread_t >         m_unread{ { stamp::content_mounts, "of the game", "not listed yet" } };
 		std::vector< checked_file_t >   m_files;     // sorted by name, each one there as soon as the folders are listed
 		std::vector< stamp::archive_t > m_archives;  // in the game's order
 	};
@@ -116,10 +117,8 @@ namespace p2sr::demos {
 		std::map< std::string, known_t< std::uint32_t > >    m_known_files;
 		std::map< std::string, known_t< stamp::archive_t > > m_known_archives;
 
-		static inline const unread_t nothing_listed{ stamp::content_mounts, "of the game", "not listed yet" };
-
 		mutable std::mutex m_mutex;
-		content_scan_t     m_scan{ false, { nothing_listed } };
+		content_scan_t     m_scan;
 		std::uint32_t      m_asked{ };   // looks
 		std::uint32_t      m_looked{ };  // the ones that came to their end
 		std::atomic_bool   m_finished{ };

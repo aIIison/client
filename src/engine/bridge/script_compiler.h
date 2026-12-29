@@ -44,10 +44,10 @@ namespace p2sr {
 
 		static inline ScriptCompiler* m_instance{ };
 
-		static inline Hook< sdk::IScriptVM*( sdk::IScriptManager*, sdk::ScriptLanguage_t ) >  m_CreateVM;
-		static inline Hook< void( sdk::IScriptManager*, sdk::IScriptVM* ) >                   m_DestroyVM;
-		static inline Hook< sdk::ScriptStatus_t( sdk::IScriptVM*, const char*, bool ) >       m_Run;
-		static inline Hook< sdk::HSCRIPT( sdk::IScriptVM*, const char*, const char* ) >       m_CompileScript;
+		static inline Hook< sdk::IScriptVM*( sdk::IScriptManager*, sdk::ScriptLanguage_t ) > m_CreateVM;
+		static inline Hook< void( sdk::IScriptManager*, sdk::IScriptVM* ) >                  m_DestroyVM;
+		static inline Hook< sdk::ScriptStatus_t( sdk::IScriptVM*, const char*, bool ) >      m_Run;
+		static inline Hook< sdk::HSCRIPT( sdk::IScriptVM*, const char*, const char* ) >      m_CompileScript;
 
 		Module      m_module;
 		listener_t  m_listener{ };

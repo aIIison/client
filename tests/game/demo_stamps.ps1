@@ -74,6 +74,17 @@ Test-Check 'the setting changes during the demo are there' (
 Test-Check 'game file sums are there, relative to the game folder' (
     (Find-Lines '^\[p2sr\]   .*: file [0-9a-f]{8} portal2/pak01_dir\.vpk$').Count -eq 1
 ) $detail
+Test-Check 'the look at the game files came to its end' (
+    (Find-Lines '^\[p2sr\]   game files: (complete|incomplete): ').Count -eq 1
+) ((Find-Lines '^\[p2sr\]   (game files: |.*: not read: )') -join ' | ')
+Test-Check 'the game''s own VPK is mounted, and known' (
+    (Find-Lines '^\[p2sr\]   .*: mounted archive portal2/pak01_dir\.vpk$').Count -eq 1 -and
+        (Find-Lines '^\[p2sr\]   .*: VPK portal2/pak01_dir\.vpk = .*, the game''s own portal2/pak01_dir\.vpk$').Count -eq 1
+) ((Find-Lines '^\[p2sr\]   .*: (mounted|VPK) ') -join ' | ')
+Test-Check 'the scripts of the level''s load are there' (
+    (Find-Lines '^\[p2sr\]   scripts: observed, [1-9]').Count -eq 1 -and
+        (Find-Lines '^\[p2sr\]   held, .*: compile input server \d+, \d+, loading = .+\.nut, \d+ bytes, BLAKE3 [0-9a-f]{64}$').Count -ge 1
+) ((Find-Lines '^\[p2sr\]   (scripts: |.*: compile input )') -join ' | ')
 Test-Check 'the timer''s finish is there' ((Find-Lines '^\[p2sr\]   .*: timer finish ').Count -eq 1) $detail
 Test-Check 'the frames read to the end' ((Find-Lines 'couldn''t be read to the end').Count -eq 0) $detail
 $changes = (Find-Lines '^\[p2sr\]   change at tick').Count

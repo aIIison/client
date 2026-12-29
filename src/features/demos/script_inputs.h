@@ -58,7 +58,7 @@ namespace p2sr::demos {
 	private:
 		struct machine_t {
 			const void*   m_address;
-			std::string   m_name;      // "server 3"
+			std::string   m_name;         // "server 3"
 			bool          m_in_level{ };  // its level has started
 			std::uint32_t m_given{ };
 			std::uint32_t m_kept{ };  // of them: a repeated one isn't

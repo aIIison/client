@@ -128,7 +128,7 @@ namespace p2sr::demos::stamp {
 		message_archive = 0x53,
 		// u8 count, then entries of the VPK just before (path, u32 CRC-32), as its directory has them.
 		message_archive_files = 0x54,
-		// result, u32 files with a checksum, u32 without, u32 folders not listed, u32 VPKs, u32 VPKs without a whole list:
+		// result, u32 files with a checksum, u32 without, u32 folders not listed, u32 VPKs with a whole list, u32 without:
 		// what the messages above add up to, after the last of them.
 		message_files_result = 0x55,
 		// machine, u32 number, phase, name, u32 bytes, BLAKE3 (zeros without one), problem: a text the game gave a script

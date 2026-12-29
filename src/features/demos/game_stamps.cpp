@@ -121,6 +121,8 @@ namespace p2sr::demos::stamp {
 				if( !read_item( reader, item ) )
 					return false;
 
+				// a VPK can name a file anything.
+				std::replace( item.begin( ), item.end( ), '\n', '?' );
 				entry.m_value += ( index ? "\n" : "" ) + item;
 			}
 

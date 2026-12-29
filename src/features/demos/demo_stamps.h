@@ -131,7 +131,7 @@ namespace p2sr::demos {
 		bool ( *m_mounted )( void* context, mounted_content_t& content ){ };
 
 		// why nobody tells of the scripts (script_input), null while somebody does. without this: nobody does.
-		const char* ( *m_scripts_problem )( void* context ){ };
+		const char* ( *m_scripts_problem )(void* context){ };
 
 		// the client's mode, run status and feature rows now.
 		void ( *m_state )( void* context, stamp_state_t& state ){ };

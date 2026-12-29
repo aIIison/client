@@ -550,7 +550,9 @@ namespace p2sr::tests {
 			                     write_file( folder.file( "portal2/readme.txt" ), "x" );
 			demos::file_list_t             files;
 			std::vector< demos::unread_t > unread;
-			demos::list_folders( { folder.path( ) }, files, unread );
+			demos::content_places_t        places;
+			places.m_game_root = folder.path( );
+			demos::list_folders( places, files, unread );
 
 			const bool found = written && unread.empty( ) && files.size( ) == 2 && files.count( "portal2/pak01_dir.vpk" ) == 1 &&
 			                   files.count( "portal2/scripts/vscripts/a.nut" ) == 1;

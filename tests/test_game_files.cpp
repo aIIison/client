@@ -155,17 +155,17 @@ namespace p2sr::tests {
 			const std::string dlc2 = os::linux_build ? "portal2_dlc2" : "PORTAL2_dlc2";
 
 			const lines_t mounts{ "folder client/modpacks/new", "folder portal2_dlc10", "folder update", "folder " + dlc2,
-				                  "folder portal2_dlc1",        "folder portal2",       "folder outside 7" };
+			                      "folder portal2_dlc1", "folder portal2", "folder outside 7" };
 
 			lines_t files{
-				dlc2 + "/scripts/b.nut: " + stamp::crc_text( crc_of( "two" ) ),
-				"client/modpacks/new/scripts/c.nut: " + stamp::crc_text( crc_of( "client" ) ),
-				"outside 7/scripts/d.nut: " + stamp::crc_text( crc_of( "elsewhere" ) ),
-				"portal2/scripts/vscripts/a.nut: " + stamp::crc_text( crc_of( "base" ) ),
-				"portal2_dlc1/scripts/talker/chell.txt: " + stamp::crc_text( crc_of( "one" ) ),
-				"portal2_dlc10/Scripts/VScripts/Mixed.NUT: " + stamp::crc_text( crc_of( "ten" ) ),
-				"portal2_dlc3/scripts/late.nut: " + stamp::crc_text( crc_of( "three" ) ),
-				"update/scripts/vscripts/a.nut: " + stamp::crc_text( crc_of( "update" ) ),
+			    dlc2 + "/scripts/b.nut: " + stamp::crc_text( crc_of( "two" ) ),
+			    "client/modpacks/new/scripts/c.nut: " + stamp::crc_text( crc_of( "client" ) ),
+			    "outside 7/scripts/d.nut: " + stamp::crc_text( crc_of( "elsewhere" ) ),
+			    "portal2/scripts/vscripts/a.nut: " + stamp::crc_text( crc_of( "base" ) ),
+			    "portal2_dlc1/scripts/talker/chell.txt: " + stamp::crc_text( crc_of( "one" ) ),
+			    "portal2_dlc10/Scripts/VScripts/Mixed.NUT: " + stamp::crc_text( crc_of( "ten" ) ),
+			    "portal2_dlc3/scripts/late.nut: " + stamp::crc_text( crc_of( "three" ) ),
+			    "update/scripts/vscripts/a.nut: " + stamp::crc_text( crc_of( "update" ) ),
 			};
 			std::sort( files.begin( ), files.end( ) );
 
@@ -201,10 +201,10 @@ namespace p2sr::tests {
 				return os::linux_build;
 
 			const lines_t files{ "portal2/scripts/a.nut: " + stamp::crc_text( crc_of( "a" ) ),
-				                 "portal2/scripts/" + path_text( file.filename( ) ) + ": the file couldn't be read",
-				                 "portal2/scripts/z.nut: " + stamp::crc_text( crc_of( "z" ) ) };
+			                     "portal2/scripts/" + path_text( file.filename( ) ) + ": the file couldn't be read",
+			                     "portal2/scripts/z.nut: " + stamp::crc_text( crc_of( "z" ) ) };
 			const lines_t unread{ "root folder portal2_dlc4: the folder isn't on disk",
-				                  "folder portal2/scripts/" + deep + ": the folder couldn't be opened" };
+			                      "folder portal2/scripts/" + deep + ": the folder couldn't be opened" };
 
 			return written && same( "files", file_lines( scan ), files ) && same( "unread", unread_lines( scan ), unread ) &&
 			       result_is( scan, "incomplete" );
@@ -277,10 +277,10 @@ namespace p2sr::tests {
 		// two packs: the second has another version of one entry, and one more.
 		bool write_packs( const game_t& game ) {
 			const std::vector< modpacks::vpk_file_t > known{ { "scripts/vscripts/glados.nut", 0x11111111, 1, 0 },
-				                                             { "maps/sp_a1_intro1.bsp", 0x22222222, 2, 1 } };
+			                                                 { "maps/sp_a1_intro1.bsp", 0x22222222, 2, 1 } };
 			const std::vector< modpacks::vpk_file_t > changed{ { "scripts/vscripts/glados.nut", 0x33333333, 1, 0 },
-				                                               { "maps/sp_a1_intro1.bsp", 0x22222222, 2, 1 },
-				                                               { "scripts/vscripts/added.nut", 0x44444444, 1, 3 } };
+			                                                   { "maps/sp_a1_intro1.bsp", 0x22222222, 2, 1 },
+			                                                   { "scripts/vscripts/added.nut", 0x44444444, 1, 3 } };
 
 			return put_file( game.m_game.file( "portal2_dlc3/pak01_dir.vpk" ), modpacks::write_vpk_directory( known ) ) &&
 			       put_file( game.m_game.file( "portal2_dlc3/pak02_dir.vpk" ), modpacks::write_vpk_directory( changed ) );
@@ -292,8 +292,6 @@ namespace p2sr::tests {
 
 			for( const stamp::archive_file_t& file : archive.m_files )
 				lines.push_back( stamp::crc_text( file.m_crc ) + " " + file.m_path );
-
-			std::sort( lines.begin( ), lines.end( ) );
 
 			return lines;
 		}
@@ -313,7 +311,7 @@ namespace p2sr::tests {
 			// what a moderator compares: the same path with another CRC-32, and the added one.
 			const bool entries = scan.m_archives.size( ) == 2 &&
 			                     same( "the known one", entry_lines( scan.m_archives[ 0 ] ),
-			                           { "11111111 scripts/vscripts/glados.nut", "22222222 maps/sp_a1_intro1.bsp" } ) &&
+			                           { "22222222 maps/sp_a1_intro1.bsp", "11111111 scripts/vscripts/glados.nut" } ) &&
 			                     same( "the changed one", entry_lines( scan.m_archives[ 1 ] ),
 			                           { "22222222 maps/sp_a1_intro1.bsp", "33333333 scripts/vscripts/glados.nut",
 			                             "44444444 scripts/vscripts/added.nut" } );
@@ -324,7 +322,7 @@ namespace p2sr::tests {
 			// the other way round.
 			game.m_places.m_mounted.m_archives = { next, first };
 			const lines_t reverse{ "portal2_dlc3/pak02_dir.vpk, 3, every entry is listed",
-				                   "portal2_dlc3/pak01_dir.vpk, 2, every entry is listed" };
+			                       "portal2_dlc3/pak01_dir.vpk, 2, every entry is listed" };
 
 			return entries && identity && result_is( scan, "complete" ) &&
 			       same( "reverse", archive_lines( game.look( ) ), reverse ) &&
@@ -343,7 +341,7 @@ namespace p2sr::tests {
 			// one that ends before its tree does, and one whose tree ends within its last entry.
 			constexpr std::size_t tree_size_at{ 8 };
 			bytes.resize( bytes.size( ) - 12 );
-			const bool cut = put_file( game.m_game.file( "portal2_dlc3/pak03_dir.vpk" ), bytes );
+			const bool cut        = put_file( game.m_game.file( "portal2_dlc3/pak03_dir.vpk" ), bytes );
 			bytes[ tree_size_at ] = static_cast< char >( bytes[ tree_size_at ] - 12 );
 
 			const bool written = cut && put_file( game.m_game.file( "portal2_dlc3/pak02_dir.vpk" ), bytes ) &&
@@ -380,9 +378,9 @@ namespace p2sr::tests {
 				game.m_places.m_mounted.m_archives.push_back( game.m_game.file( "portal2_dlc3/" ) + name );
 
 			const lines_t archives{
-				"portal2_dlc3/pak09_dir.vpk, " + std::to_string( files.size( ) ) + ", every entry is listed",
-				"portal2_dlc3/pak01_dir.vpk, 2, INCOMPLETE, the first 1 entries are listed",
-				"portal2_dlc3/pak02_dir.vpk, 3, INCOMPLETE, the first 0 entries are listed",
+			    "portal2_dlc3/pak09_dir.vpk, " + std::to_string( files.size( ) ) + ", every entry is listed",
+			    "portal2_dlc3/pak01_dir.vpk, 2, INCOMPLETE, the first 1 entries are listed",
+			    "portal2_dlc3/pak02_dir.vpk, 3, INCOMPLETE, the first 0 entries are listed",
 			};
 
 			return written && same( "archives", archive_lines( game.look( ) ), archives );
@@ -421,7 +419,7 @@ namespace p2sr::tests {
 
 		// -- in a demo --
 
-		const game_t*    g_game;          // what the stamps are told of
+		const game_t*    g_game;           // what the stamps are told of
 		std::atomic_bool g_game_known{ };  // the client knows the game folder
 		bool             g_pack_gone{ };   // the last pack isn't mounted any more
 
@@ -519,9 +517,9 @@ namespace p2sr::tests {
 			stamps.remove( );
 
 			const lines_t in_early{
-				"game files: unfinished: 0 files with a checksum and 0 without, 1 folders not listed, 0 VPKs with a whole "
-				"list and 0 without",
-				"not read: mounts of the game = not listed yet",
+			    "game files: unfinished: 0 files with a checksum and 0 without, 1 folders not listed, 0 VPKs with a whole "
+			    "list and 0 without",
+			    "not read: mounts of the game = not listed yet",
 			};
 
 			// what is so at the start, then all of it again without the second pack.
@@ -533,45 +531,45 @@ namespace p2sr::tests {
 			const std::string next_pack  = "VPK portal2_dlc3/pak02_dir.vpk = 3" + whole + hash_of( next ) + listed;
 
 			const lines_t in_late{
-				"game files: complete: 3 files with a checksum and 0 without, 0 folders not listed, 1 VPKs with a whole "
-				"list and 0 without",
-				"mounted archive portal2_dlc3/pak01_dir.vpk",
-				"mounted archive portal2_dlc3/pak02_dir.vpk",
-				"mounted folder portal2",
-				first_pack,
-				"VPK entry 22222222 maps/sp_a1_intro1.bsp",
-				"VPK entry 11111111 scripts/vscripts/glados.nut",
-				next_pack,
-				"VPK entry 22222222 maps/sp_a1_intro1.bsp",
-				"VPK entry 33333333 scripts/vscripts/glados.nut",
-				"VPK entry 44444444 scripts/vscripts/added.nut",
-				script,
-				first_file,
-				next_file,
-				"mounted archive portal2_dlc3/pak01_dir.vpk",
-				"mounted folder portal2",
-				first_pack,
-				"VPK entry 22222222 maps/sp_a1_intro1.bsp",
-				"VPK entry 11111111 scripts/vscripts/glados.nut",
-				script,
-				first_file,
-				next_file,
+			    "game files: complete: 3 files with a checksum and 0 without, 0 folders not listed, 1 VPKs with a whole "
+			    "list and 0 without",
+			    "mounted archive portal2_dlc3/pak01_dir.vpk",
+			    "mounted archive portal2_dlc3/pak02_dir.vpk",
+			    "mounted folder portal2",
+			    first_pack,
+			    "VPK entry 22222222 maps/sp_a1_intro1.bsp",
+			    "VPK entry 11111111 scripts/vscripts/glados.nut",
+			    next_pack,
+			    "VPK entry 22222222 maps/sp_a1_intro1.bsp",
+			    "VPK entry 33333333 scripts/vscripts/glados.nut",
+			    "VPK entry 44444444 scripts/vscripts/added.nut",
+			    script,
+			    first_file,
+			    next_file,
+			    "mounted archive portal2_dlc3/pak01_dir.vpk",
+			    "mounted folder portal2",
+			    first_pack,
+			    "VPK entry 22222222 maps/sp_a1_intro1.bsp",
+			    "VPK entry 11111111 scripts/vscripts/glados.nut",
+			    script,
+			    first_file,
+			    next_file,
 			};
 
 			return same( "early", verify_lines( early ), in_early ) && same( "late", verify_lines( late ), in_late );
 		}
 
 		constexpr test_t tests[]{
-			{ "game files folders", test_game_folders },
-			{ "game files unread", test_unread_content },
-			{ "game files linked folders", test_linked_folders },
-			{ "game files unfinished look", test_unfinished_look },
-			{ "game files VPKs", test_archives },
-			{ "game files broken VPKs", test_broken_archives },
-			{ "game files many VPK entries", test_many_entries },
-			{ "game files unknown mounts", test_unknown_mounts },
-			{ "game files stock VPKs", test_stock_archives },
-			{ "game files in demos", test_files_in_demos },
+		    { "game files folders", test_game_folders },
+		    { "game files unread", test_unread_content },
+		    { "game files linked folders", test_linked_folders },
+		    { "game files unfinished look", test_unfinished_look },
+		    { "game files VPKs", test_archives },
+		    { "game files broken VPKs", test_broken_archives },
+		    { "game files many VPK entries", test_many_entries },
+		    { "game files unknown mounts", test_unknown_mounts },
+		    { "game files stock VPKs", test_stock_archives },
+		    { "game files in demos", test_files_in_demos },
 		};
 	}
 

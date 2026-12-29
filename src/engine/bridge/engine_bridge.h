@@ -23,7 +23,6 @@
 #include "frame_metrics.h"
 #include "game_config.h"
 #include "game_state.h"
-#include "held_buttons.h"
 #include "held_input.h"
 #include "key_releases.h"
 #include "menu_start.h"
@@ -58,11 +57,9 @@
 #include <cstdint>
 #include <string>
 #include <thread>
-#include <utility>
 #include <vector>
 
 namespace p2sr {
-
 	namespace sdk {
 		class CChallengeModeEndNode;
 		class CDemoRecorder;
@@ -287,9 +284,7 @@ namespace p2sr {
 		// the keys that went up since the last frame.
 		KeyReleases& key_releases( ) noexcept;
 
-		Captions& captions( ) noexcept;
-
-		// what the game gives its script machines to compile.
+		Captions&       captions( ) noexcept;
 		ScriptCompiler& script_compiler( ) noexcept;
 
 		// the game's own config, and the settings in it.
