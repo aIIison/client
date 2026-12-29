@@ -376,6 +376,25 @@ namespace p2sr::tests {
 			       game.m_floor_depth == floor_over + ( bridge ? floor_under : floor_over );
 		}
 
+		// a bridge out of a portal it shot as it lands may come as late as that shot's does; one the runner shot not.
+		bool own_bridge_may_come_late( std::int32_t owner ) {
+			body_run_t run;
+			run.jump( bridge_entity );
+			run.gate( "shot", gate_kind_t::portal, 40, -1, { 160.0f, 0.0f, 0.0f }, owner, 7 );
+			run.m_demo.m_carriers.push_back( { 41, 90, partner_entity, demos::carrier_kind_t::bridge, -1, -1, 7 } );
+			run.runner_at( 0, { 500.0f, 0.0f, 0.0f } );
+			run.build( );
+
+			body_game_t game;
+			game.m_floor   = false;
+			game.m_carrier = false;
+
+			const bool own = owner == partner_entity;
+
+			return step( run, 40, game ) == ( own ? body_reason_t::none : body_reason_t::floor ) &&
+			       step( run, 50, game ) == body_reason_t::floor;
+		}
+
 		// one that takes it up is looked for under the place it leaves, one that
 		// takes it down under the next (Propulsion Retrieval's plates at 884).
 		bool floor_moves_with( float rise ) {
@@ -424,6 +443,11 @@ namespace p2sr::tests {
 			// a landing on a cube, a bridge, and a bridge out of a portal.
 			for( const std::int32_t source : { -2, -1, 5 } ) {
 				if( !floor_may_come_late( source ) )
+					return false;
+			}
+
+			for( const std::int32_t owner : { partner_entity, runner_entity } ) {
+				if( !own_bridge_may_come_late( owner ) )
 					return false;
 			}
 

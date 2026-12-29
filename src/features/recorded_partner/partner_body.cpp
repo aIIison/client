@@ -431,13 +431,18 @@ namespace p2sr::recorded_partner {
 	// -- a step --
 
 	namespace {
-		// a moving floor it lands on may come a few ticks later than the
-		// run's (Funnel Maze's ramp). a bridge has to be there.
+		// a moving floor it lands on may come a few ticks later than the run's (Funnel Maze's ramp), and a bridge of its
+		// own shot in the air as late as the shot may (Bridge Fling). any other bridge has to be there.
 		bool just_lands( const replay_demo_t& demo, const body_item_t& item, std::int32_t tick ) noexcept {
-			if( item.m_kind != body_item_kind_t::floor || item.m_carrier >= 0 )
+			if( item.m_kind != body_item_kind_t::floor || item.m_tick <= 0 || on_ground_at( demo, item.m_tick - 1 ) )
 				return false;
 
-			return tick < item.m_tick + max_step && item.m_tick > 0 && !on_ground_at( demo, item.m_tick - 1 );
+			if( item.m_carrier < 0 )
+				return tick < item.m_tick + max_step;
+
+			// what it makes itself in the air is ignored at the jump.
+			return item.m_verdict == body_verdict_t::ignored && item.m_trusted_until >= 0 &&
+			       tick < item.m_trusted_until + outcome_late + max_step;
 		}
 
 		// the runner had yet to make it: it is trusted for it as at the jump.

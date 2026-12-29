@@ -205,7 +205,8 @@ have no name, so those are swept too.
   sweep's. A bridge is looked for only 8 deep (`floor_under`), as another one may lie 14 under a missing
   one; one out of a portal is also there when that portal serves, as it lies as far off the run's as that.
 - **A floor P lands on** isn't checked on its first `max_step` steps unless it is a bridge: a moving part
-  comes a tick or two off the run's. Nor on its last `max_step`: P may already be on the next one.
+  comes a tick or two off the run's. Nor on its last `max_step`: P may already be on the next one. A bridge out of a
+  portal P shoots as it lands (Bridge Fling's Blue at 714) may come as late as that shot and `max_step` more.
 - **A floor beside a linked portal** (`portal_zone`, 72: a portal's half height, the hull's half width
   and 2) may be at the other end, where no trace from here finds it: it is there too when that pair
   serves.
