@@ -344,15 +344,15 @@ namespace p2sr {
 	}
 
 	command_asker_t SettingsPart::key_source( std::string_view command ) {
+		constexpr auto alias = member_callback< &EngineBridge::alias_value >;
+
 		EngineBridge&   engine = m_client->game( ).m_engine;
 		command_asker_t source{ };
 
-		engine.key_releases( ).visit( [ & ]( std::int32_t code, bool pressed ) {
-			const char* const bind = engine.key_binding( code );
-
-			if( game_options::key_runs( bind, pressed, code, command, member_callback< &EngineBridge::alias_value >, &engine ) )
+		for( const auto& [ code, pressed ] : engine.key_releases( ) ) {
+			if( game_options::key_runs( engine.key_binding( code ), pressed, code, command, alias, &engine ) )
 				source = { command_origin_t::key, code };
-		} );
+		}
 
 		return source;
 	}

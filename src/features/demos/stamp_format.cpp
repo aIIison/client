@@ -168,7 +168,6 @@ namespace p2sr::demos::stamp {
 			std::snprintf( out, size, "%04d-%02u-%02u %02u:%02u:%02u.%03u UTC", moment.m_year, moment.m_month,
 			               moment.m_day, hours, minutes, seconds, milliseconds );
 		}
-
 	}
 
 	std::string moment_text( const moment_t& moment ) {

@@ -54,11 +54,18 @@ namespace p2sr {
 			m_count = 0;
 		}
 
-		// the same for the keys that the next take( ) gives: their binds run about now.
-		template < typename function_t >
-		void visit( const function_t& key ) const {
-			for( std::size_t index = 0; index < m_count; ++index )
-				key( m_keys[ index ].m_code, m_keys[ index ].m_pressed );
+		struct key_t {
+			std::int32_t m_code;
+			bool         m_pressed;
+		};
+
+		// the keys that the next take( ) gives: their binds run about now.
+		const key_t* begin( ) const noexcept {
+			return m_keys.data( );
+		}
+
+		const key_t* end( ) const noexcept {
+			return m_keys.data( ) + m_count;
 		}
 
 		// how many there was no room for since the last call.
@@ -76,11 +83,6 @@ namespace p2sr {
 		static KeyReleases* m_instance;
 
 		static inline Hook< void( sdk::IInputSystem* input ) > m_PollInputState;
-
-		struct key_t {
-			std::int32_t m_code;
-			bool         m_pressed;
-		};
 
 		std::array< key_t, 32 > m_keys{ };
 		std::size_t             m_count{ };

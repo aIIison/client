@@ -9,6 +9,7 @@
 #include "events.h"
 #include "fake_object.h"
 #include "game_options/held_keys.h"
+#include "inputsystem/button_code.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
@@ -30,7 +31,9 @@ namespace p2sr::tests {
 		namespace stamp = demos::stamp;
 		using texts_t   = std::vector< std::string >;
 
-		constexpr std::int32_t key_w{ 33 }, key_f{ 16 }, key_mouse{ 107 };
+		using sdk::KEY_F;
+		using sdk::KEY_W;
+		using sdk::MOUSE_LEFT;
 
 		// -- a console, and the demos of its game --
 
@@ -95,8 +98,10 @@ namespace p2sr::tests {
 
 			// a frame of a tick: what the client asked for runs first.
 			void frame( ) {
-				for( const std::string& line : std::exchange( m_waiting, { } ) )
-					visit_commands( line, [ this ]( const std::string& command ) { run( command ); } );
+				for( const std::string& line : std::exchange( m_waiting, { } ) ) {
+					for( const std::string& command : commands_of( line ) )
+						run( command );
+				}
 
 				m_sink.m_tick = ++m_game.m_tick;
 				m_events.dispatch( frame_event_t{ ++m_frames, 1.0f / 60.0f, &m_game } );
@@ -141,10 +146,9 @@ namespace p2sr::tests {
 			}
 
 			// the client asks for a line, which runs with the next frame.
-			void ask( const command_asker_t& asker, const std::string& command ) {
+			void ask( const command_asker_t& asker, const char* command ) {
 				const CommandWatch::SourceScope from{ m_watch, asker };
-				m_watch.asked( command.c_str( ) );
-				m_waiting.push_back( command );
+				queue( this, command );
 			}
 
 			// -- the keys --
@@ -163,7 +167,7 @@ namespace p2sr::tests {
 					return;
 				}
 
-				visit_commands( bind, [ this, &number ]( const std::string& command ) {
+				for( const std::string& command : commands_of( bind ) ) {
 					const auto alias = m_aliases.find( command );
 
 					// the console gets an alias, then what it stands for.
@@ -171,22 +175,15 @@ namespace p2sr::tests {
 
 					if( alias != m_aliases.end( ) )
 						run( alias->second );
-				} );
+				}
 			}
 
 			// and the client lets go of the rest.
 			void release( std::int32_t code ) {
 				game_options::held_sources_t sources{ };
 				sources.m_context = this;
-				sources.m_binding = []( void* context, std::int32_t bound ) {
-					return static_cast< RecordedConsole* >( context )->m_binds[ bound ].c_str( );
-				};
-				sources.m_command = []( void* context, const char* command ) {
-					auto& self = *static_cast< RecordedConsole* >( context );
-					self.m_watch.asked( command );
-					self.m_waiting.push_back( command );
-					return true;
-				};
+				sources.m_binding = &binding;
+				sources.m_command = &queue;
 
 				const CommandWatch::SourceScope from{ m_watch, { command_origin_t::release, code } };
 				game_options::release_key( sources, code );
@@ -210,13 +207,16 @@ namespace p2sr::tests {
 
 		private:
 			// each command of a console line: "a; b".
-			template < typename function_t >
-			static void visit_commands( const std::string& line, const function_t& visit ) {
-				for( std::size_t start = 0; start < line.size( ); ) {
-					const std::size_t end = std::min( line.find( ';', start ), line.size( ) );
-					visit( std::string{ trimmed( std::string_view{ line }.substr( start, end - start ) ) } );
-					start = end + 1;
+			static texts_t commands_of( std::string_view line ) {
+				texts_t found;
+
+				while( !line.empty( ) ) {
+					const std::size_t end = std::min( line.find( ';' ), line.size( ) );
+					found.emplace_back( trimmed( line.substr( 0, end ) ) );
+					line.remove_prefix( std::min( end + 1, line.size( ) ) );
 				}
+
+				return found;
 			}
 
 			// a command or a variable of the game's.
@@ -262,6 +262,18 @@ namespace p2sr::tests {
 			}
 
 			// -- as the client does it --
+
+			static bool queue( void* context, const char* command ) {
+				auto& self = *static_cast< RecordedConsole* >( context );
+				self.m_watch.asked( command );
+				self.m_waiting.push_back( command );
+
+				return true;
+			}
+
+			static const char* binding( void* context, std::int32_t code ) {
+				return static_cast< RecordedConsole* >( context )->m_binds[ code ].c_str( );
+			}
 
 			static void command_seen( void* context, const seen_command_t& command ) {
 				auto&          self = *static_cast< RecordedConsole* >( context );
@@ -535,11 +547,11 @@ namespace p2sr::tests {
 		// one button on a key, and two: the game lets go of the first one, the client of the other.
 		bool test_two_buttons_on_a_key( ) {
 			RecordedConsole console;
-			console.m_binds = { { key_w, "+forward;+remote_view" }, { key_mouse, "+attack" } };
+			console.m_binds = { { KEY_W, "+forward;+remote_view" }, { MOUSE_LEFT, "+attack" } };
 			console.load( "sp_a1_intro3" );
 			console.open( );
 
-			for( const std::int32_t code : { key_mouse, key_w } ) {
+			for( const std::int32_t code : { MOUSE_LEFT, KEY_W } ) {
 				console.key( code, true );
 				console.frame( );
 				console.key( code, false );
@@ -561,13 +573,13 @@ namespace p2sr::tests {
 		// the bind changes while the key is down: the game lets go of what it is now, and the first button stays.
 		bool test_bind_changes_while_held( ) {
 			RecordedConsole console;
-			console.m_binds = { { key_w, "+forward" } };
+			console.m_binds = { { KEY_W, "+forward" } };
 			console.load( "sp_a1_intro3" );
 			console.open( );
-			console.key( key_w, true );
+			console.key( KEY_W, true );
 			console.frame( );
-			console.m_binds[ key_w ] = "+back";
-			console.key( key_w, false );
+			console.m_binds[ KEY_W ] = "+back";
+			console.key( KEY_W, false );
 			console.frame( );
 			const stamp::report_t report = console.close( );
 
@@ -580,11 +592,11 @@ namespace p2sr::tests {
 		// what an alias runs is the key's, and the alias isn't a command. a key that a menu takes runs nothing.
 		bool test_alias_and_taken_key( ) {
 			RecordedConsole console;
-			console.m_binds            = { { key_f, "hop" } };
+			console.m_binds            = { { KEY_F, "hop" } };
 			console.m_aliases[ "hop" ] = "+jump";
 			console.load( "sp_a1_intro3" );
 			console.open( );
-			console.key( key_f, true );
+			console.key( KEY_F, true );
 			console.frame( );
 
 			// the client's own command in the same frame as another key isn't that key's.
@@ -626,10 +638,10 @@ namespace p2sr::tests {
 		bool test_release_across_a_load( ) {
 			for( const bool goes_on : { true, false } ) {
 				RecordedConsole console;
-				console.m_binds = { { key_mouse, "+attack" } };
+				console.m_binds = { { MOUSE_LEFT, "+attack" } };
 				console.load( "sp_a1_intro3" );
 				console.open( );
-				console.key( key_mouse, true );
+				console.key( MOUSE_LEFT, true );
 				console.frame( );
 				const stamp::report_t before = console.close( goes_on );
 
@@ -638,7 +650,7 @@ namespace p2sr::tests {
 					return false;
 
 				console.end_level( );
-				console.key( key_mouse, false );
+				console.key( MOUSE_LEFT, false );
 				console.load( "sp_a1_intro4" );
 				console.open( );
 				const stamp::report_t after = console.close( );
@@ -681,13 +693,13 @@ namespace p2sr::tests {
 		// every command that ran in a demo is in it twice: the game's frame, and the client's message with the source.
 		bool test_same_as_native_frames( ) {
 			RecordedConsole console;
-			console.m_binds = { { key_w, "+forward;+remote_view" } };
+			console.m_binds = { { KEY_W, "+forward;+remote_view" } };
 			console.load( "sp_a1_intro3" );
 			console.open( );
-			console.key( key_w, true );
+			console.key( KEY_W, true );
 			console.run( "cl_fov 100" );
 			console.frame( );
-			console.key( key_w, false );
+			console.key( KEY_W, false );
 			console.frame( );
 			console.frame( );
 			const stamp::report_t report = console.close( );
@@ -756,7 +768,9 @@ namespace p2sr::tests {
 				keys.read_keys( reinterpret_cast< sdk::IInputSystem* >( &input ) );
 
 				std::int32_t seen{ }, taken{ };
-				keys.visit( [ &seen ]( std::int32_t code, bool ) { seen = code; } );
+				for( const auto& [ code, pressed ] : keys )
+					seen = code;
+
 				keys.take( [ &taken ]( std::int32_t code, bool ) { taken = code; } );
 
 				const std::uint32_t lost = static_cast< std::uint32_t >( count - 32 );
