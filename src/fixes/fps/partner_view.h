@@ -13,6 +13,10 @@
 #include <string>
 
 namespace p2sr {
+	namespace sdk {
+		class IMaterialSystem;
+		struct ConVar;
+	}
 
 	// partner_view_fps: renders the co-op partner's view (+remote_view, or the other half of a local split screen) at
 	// most N times per second and redraws the last picture in between (docs/performance.md, "Partner view cap"). stock

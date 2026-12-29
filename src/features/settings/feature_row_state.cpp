@@ -165,7 +165,7 @@ namespace p2sr::settings {
 	feature_t FeatureSettings::owner_of( const char* setting ) noexcept {
 		for( const owned_setting_t& owned : owned_settings ) {
 			if( setting && std::strcmp( owned.m_setting, setting ) == 0 )
-				return owned.m_feature;
+				return row_named( owned.m_feature );
 		}
 
 		return no_feature;

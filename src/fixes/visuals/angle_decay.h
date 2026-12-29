@@ -12,6 +12,9 @@
 #include <cstdint>
 
 namespace p2sr {
+	namespace sdk {
+		class CCommand;
+	}
 
 	// the rule of no_small_angle_decay: ApplyMouse turned the view from before to after, and an axis the mouse didn't
 	// move gets its old angle back. the pitch only past min_pitch (15 on Windows, as SAR has it, 0 on Linux), and only

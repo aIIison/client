@@ -12,6 +12,9 @@
 #include <string>
 
 namespace p2sr {
+	namespace sdk {
+		class CCommand;
+	}
 
 	// a slot of the server's entity list counts its removals in a serial number. at this one a handle to the slot's
 	// entity is misread: entity handle misinterpretation (EHM; docs/re/server_fixes.md).

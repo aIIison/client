@@ -90,15 +90,8 @@ namespace p2sr::settings {
 		if( !setting || std::strncmp( setting, prefix, sizeof( prefix ) - 1 ) != 0 )
 			return false;
 
-		const char* name = setting + sizeof( prefix ) - 1;
-		for( const group_row_t& group : group_rows ) {
-			for( const feature_t member : group ) {
-				if( std::strcmp( name, feature_info( member ).m_name ) == 0 )
-					return true;
-			}
-		}
-
-		return false;
+		const feature_t which = row_named( setting + sizeof( prefix ) - 1 );
+		return which != no_feature && group_of( which ) != max_groups;
 	}
 
 	bool FeatureSettings::held_row( const char* setting ) noexcept {

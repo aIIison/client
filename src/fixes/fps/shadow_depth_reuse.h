@@ -15,6 +15,9 @@
 #include <string>
 
 namespace p2sr {
+	namespace sdk {
+		class IMaterialSystem;
+	}
 
 	// shadow_depth_reuse: draws a flashlight's shadow-depth map once a frame, not once per split-screen view
 	// (docs/performance.md). it is drawn from the light, not the camera, so a second time changes nothing. with the

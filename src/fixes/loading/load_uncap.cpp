@@ -1,7 +1,7 @@
 #include "load_uncap.h"
 
+#include "bridge/engine_bridge.h"
 #include "client/loading_part.h"
-#include "engine_bridge.h"
 #include "fixes.h"
 
 #include <cstdio>
