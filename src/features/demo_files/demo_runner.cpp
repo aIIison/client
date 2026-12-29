@@ -253,6 +253,18 @@ namespace p2sr::demos {
 	}
 
 	namespace {
+		void take_stance( const std::vector< runner_state_t >& states, std::int32_t server_tick,
+		                  demo_position_t& position ) noexcept {
+			// a demo that couldn't be read to its end says nothing about the rest.
+			if( states.empty( ) || server_tick > states.back( ).m_tick )
+				return;
+
+			if( const runner_state_t* state = runner_at( states, server_tick ) ) {
+				position.m_ducked   = state->m_ducked;
+				position.m_airborne = !state->m_grounded;
+			}
+		}
+
 		// a coop demo's positions, on the server's ticks; false for one without a moment.
 		bool read_coop_positions( const std::uint8_t* bytes, std::size_t size, robot_t robot, bool by_timer,
 		                          std::int32_t final_ticks, std::vector< demo_position_t >& positions ) {
@@ -270,25 +282,30 @@ namespace p2sr::demos {
 			}
 
 			std::vector< runner_state_t > states;
+			read_runner( bytes, size, states );
 
-			if( by_timer )
-				read_runner( bytes, size, states );
-
-			const std::int32_t start = coop_run_start( states, moments, final_ticks );
+			const std::vector< runner_state_t > no_timer;
+			const std::int32_t start = coop_run_start( by_timer ? states : no_timer, moments, final_ticks );
 			coop_positions( moments, start, positions );
+
+			for( demo_position_t& position : positions )
+				take_stance( states, position.m_tick, position );
 
 			return true;
 		}
+	}
 
-		// the tick a single player demo's own timer says its run started on; false when it doesn't.
-		bool timed_start( const std::uint8_t* bytes, std::size_t size, std::int32_t& start ) {
-			std::vector< runner_state_t > states;
-			std::vector< server_tick_t >  ticks;
+	void take_stances( const std::vector< runner_state_t >& states, const std::vector< server_tick_t >& ticks,
+	                   std::vector< demo_position_t >& positions ) noexcept {
+		std::size_t packet{ };
 
-			read_runner( bytes, size, states );
-			read_server_ticks( bytes, size, ticks );
+		for( demo_position_t& position : positions ) {
+			// the last packet by then that has the server's tick.
+			while( packet + 1 < ticks.size( ) && ticks[ packet + 1 ].m_tick <= position.m_tick )
+				++packet;
 
-			return run_start_tick( states, ticks, default_interval_per_tick, start );
+			if( packet < ticks.size( ) && ticks[ packet ].m_tick <= position.m_tick )
+				take_stance( states, ticks[ packet ].m_server, position );
 		}
 	}
 
@@ -304,10 +321,17 @@ namespace p2sr::demos {
 		if( !read_positions( bytes, size, positions ) )
 			return false;
 
+		std::vector< runner_state_t > states;
+		std::vector< server_tick_t >  ticks;
+
+		read_runner( bytes, size, states );
+		read_server_ticks( bytes, size, ticks );
+		take_stances( states, ticks, positions );
+
 		// a single player one is placed by its timer, else by the run's time.
 		std::int32_t start{ };
 
-		if( by_timer && timed_start( bytes, size, start ) )
+		if( by_timer && run_start_tick( states, ticks, default_interval_per_tick, start ) )
 			keep_run_from( positions, start );
 		else
 			keep_run( positions, final_ticks );

@@ -148,8 +148,10 @@ Atlas' and P-body's models include animation models that share names (`portalgun
 `portalgun_run`, `portalgun_crouch_idle`, `portalgun_crouchWalk`, `portalgun_jump_float`, for Atlas
 `portalgun_jumpfloat`) and pose parameters in the same order (4 `move_y`, 5 `move_x`).
 
-A board run's demo holds where the player was, not whether they crouched or jumped, so a ghost from
-a demo stands and runs. A ghost of your own attempt has both.
+A board run's demo says in every packet whether the player crouched (`m_bDucked`, `m_fFlags`) and stood
+on the ground (`FL_ONGROUND`), so a ghost from a demo crouches and jumps as one of your own attempt does
+(`demos::take_stances`). In the air it always floats, crouched or not, as the game's own players do. A
+change that lasts under a tenth of a second doesn't show (`ghost::in_air`).
 
 ## Coop demos
 What a board run's demo says about a coop run, for the ghost of the robot you play (#664). Read
