@@ -72,7 +72,8 @@ namespace p2sr {
 	template < typename feature_t_ >
 	class Feature : public SelfAdding< feature_t_, FeatureBase > {
 	public:
-		// its row, for what is asked by row (Client::feature_active).
+		// its row, for what is asked by row (Client::feature_active). never in a table outside of a function: that is
+		// made while the classes still add themselves, and the rows would end there.
 		static feature_t which( ) {
 			return component_row( Feature::entry( ) );
 		}

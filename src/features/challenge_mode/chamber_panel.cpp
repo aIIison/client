@@ -21,12 +21,12 @@ namespace p2sr::cm {
 			const char* m_name;
 		};
 
-		const toggle_info_t toggles[]{
-		    { ghost::Ghost::which( ), "Ghost" },
-		    { feature_t::auto_restart, "Restart when behind your PB" },
-		};
-		static_assert( sizeof( toggles ) / sizeof( toggles[ 0 ] ) == static_cast< std::size_t >( toggle_t::count ),
-		               "one row per toggle" );
+		toggle_info_t info_of( std::size_t toggle ) {
+			if( toggle == static_cast< std::size_t >( toggle_t::pb_ghost ) )
+				return { ghost::Ghost::which( ), "Ghost" };
+
+			return { feature_t::auto_restart, "Restart when behind your PB" };
+		}
 	}
 
 	bool ChamberPanel::bind( const sources_t& sources, ui_model_t model ) {
@@ -287,7 +287,7 @@ namespace p2sr::cm {
 		for( std::size_t index = 0; index < m_toggles.size( ); ++index ) {
 			bool available{ };
 			m_toggles[ index ] = actions.m_feature &&
-			                     actions.m_feature( actions.m_context, toggles[ index ].m_feature, available ) != 0;
+			                     actions.m_feature( actions.m_context, info_of( index ).m_feature, available ) != 0;
 			m_toggles_available[ index ] = available;
 		}
 	}
@@ -421,9 +421,9 @@ namespace p2sr::cm {
 		read_toggles( );
 
 		if( !actions.m_set_feature ||
-		    !actions.m_set_feature( actions.m_context, toggles[ index ].m_feature, m_toggles[ index ] ? 0 : 1 ) ) {
+		    !actions.m_set_feature( actions.m_context, info_of( index ).m_feature, m_toggles[ index ] ? 0 : 1 ) ) {
 			char text[ 64 ];
-			std::snprintf( text, sizeof( text ), "%s isn't available yet", toggles[ index ].m_name );
+			std::snprintf( text, sizeof( text ), "%s isn't available yet", info_of( index ).m_name );
 			notice( text );
 		}
 
