@@ -1,11 +1,12 @@
 #pragma once
 
-#include "console_commands.h"
 #include "engine/engine_client.h"
+#include "events.h"
+#include "feature.h"
 #include "load_screen_delays.h"
 #include "tier1/convar.h"
 
-#include <cstddef>
+#include <string>
 
 namespace p2sr {
 
@@ -47,25 +48,23 @@ namespace p2sr {
 	// load_uncap: fps_max is 0 (no cap) while a level loads (docs/re/loads.md). the player's value comes back when the
 	// load is over, the row goes off or the client shuts down. the engine's command path sets it, never from inside the
 	// load call. Portal 2 doesn't archive fps_max, so no config ever holds the 0.
-	class LoadUncap {
+	class LoadUncap : public Feature< LoadUncap > {
 	public:
-		~LoadUncap( );
+		LoadUncap( );
+		~LoadUncap( ) override;
 
-		// false, changing nothing, without fps_max or the engine client.
-		bool install( ConsoleCommandRegistry& commands, sdk::IVEngineClient* engine_client );
+		void install( ) override;
 
 		// puts the player's value back.
-		void remove( );
+		void remove( ) override;
 
 		// off puts the player's value back at once.
-		void set_enabled( bool enabled ) noexcept;
+		void set_enabled( bool on ) override;
 
-		// once per frame on the game thread. it costs two branches while nothing changes.
-		void frame( bool loading, bool demo_playback ) noexcept;
+		std::string detail( ) const override;
 
-		bool installed( ) const noexcept {
-			return m_engine_client != nullptr;
-		}
+		// on the game thread; it costs two branches while nothing changes.
+		void on_frame( const frame_event_t& event );
 
 		bool lifted( ) const noexcept {
 			return m_value.lifted( );
@@ -73,11 +72,6 @@ namespace p2sr {
 
 		// fps_max as it is now, also while it is lifted. false without it.
 		bool cap( float& value ) const noexcept;
-
-		// loads it lifted the cap for, for p2sr_feature.
-		unsigned lift_count( ) const noexcept {
-			return m_lifts;
-		}
 
 	private:
 		void lift( ) noexcept;
@@ -87,8 +81,7 @@ namespace p2sr {
 		sdk::IVEngineClient* m_engine_client{ };
 		sdk::ConVar*         m_fps_max{ };
 		LoadUncapValue       m_value;
-		unsigned             m_lifts{ };
-		bool                 m_enabled{ };
+		unsigned             m_lifts{ };  // loads it lifted the cap for
 	};
 
 }

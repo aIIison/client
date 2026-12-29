@@ -1,21 +1,34 @@
 #include "frametime_uncap.h"
 
+#include "client/loading_part.h"
 #include "console.h"
+#include "fixes.h"
 
 #include <iterator>
 
 namespace p2sr {
 
+	FrametimeUncap::FrametimeUncap( )
+	    : Feature{ "frametime_uncap",
+	               "above 1000 fps, count each frame as the time that really passed instead of at least 1 ms, so game "
+	               "time and physics don't run ahead of real time" } {
+		row( "Fixes", "Real frame time above 1000 fps", "Game time doesn't run ahead of real time." );
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+	}
+
 	FrametimeUncap::~FrametimeUncap( ) {
 		remove( );
 	}
 
-	bool FrametimeUncap::install( ) {
-		remove( );
-
+	void FrametimeUncap::install( ) {
 		const found_signature_t clamp = sdk::frametime_clamp.find( );
-		if( !clamp )
-			return false;
+
+		if( !clamp ) {
+			fail( "Host_AccumulateTime's frame time floor wasn't found on this build; above 1000 fps game time runs "
+			      "ahead of real time" );
+			return;
+		}
 
 		// the skip goes over the start of the floor's load.
 		const marked_code_t& load  = clamp.mark( 1 );
@@ -28,7 +41,7 @@ namespace p2sr {
 		m_passed  = clamp.mark( 2 ).lead( ).as< const float* >( );
 		m_counted = clamp.mark( 3 ).lead( ).as< const float* >( );
 
-		return true;
+		listen< &FrametimeUncap::on_frame >( );
 	}
 
 	void FrametimeUncap::remove( ) {
@@ -48,9 +61,15 @@ namespace p2sr {
 		return true;
 	}
 
-	void FrametimeUncap::frame( bool loading ) {
+	void FrametimeUncap::set_enabled( bool on ) {
+		if( !on )
+			m_patch.remove( );
+	}
+
+	void FrametimeUncap::on_frame( const frame_event_t& event ) {
 		// does anything change this frame?
-		const bool uncap = installed( ) && uncaps_frametime( m_enabled.load( std::memory_order_relaxed ), loading );
+		const bool loading = event.m_state->m_loading || client( ).loading( ).m_load_hooks.loading( );
+		const bool uncap   = m_site && uncaps_frametime( on( ), loading );
 		if( uncap == m_patch.installed( ) )
 			return;
 

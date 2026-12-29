@@ -1,5 +1,9 @@
 #include "load_uncap.h"
 
+#include "client/loading_part.h"
+#include "engine_bridge.h"
+#include "fixes.h"
+
 #include <cstdio>
 
 namespace p2sr {
@@ -24,42 +28,56 @@ namespace p2sr {
 		return value == 0.0f ? m_saved : nullptr;
 	}
 
+	LoadUncap::LoadUncap( )
+	    : Feature{ "load_uncap",
+	               "lift the frame cap (fps_max) while a level loads and put your value back when it's over" } {
+		row( "Loading", "Uncapped frame rate during loads",
+		     "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." );
+		performance( "performance_loading" );
+		goes_in( stage_t::first_frame );
+		needs< Fixes >( );
+	}
+
 	LoadUncap::~LoadUncap( ) {
 		remove( );
 	}
 
-	bool LoadUncap::install( ConsoleCommandRegistry& commands, sdk::IVEngineClient* engine_client ) {
-		remove( );
+	void LoadUncap::install( ) {
+		m_fps_max       = get< Fixes >( ).commands( ).find_variable( "fps_max" );
+		m_engine_client = get< Fixes >( ).interfaces( ).engine_client( );
 
-		sdk::ConVar* fps_max = commands.find_variable( "fps_max" );
-		if( !fps_max || !engine_client )
-			return false;
+		if( !m_fps_max || !m_engine_client ) {
+			fail( "fps_max wasn't found; loads keep the frame cap" );
+			return;
+		}
 
-		m_fps_max       = fps_max;
-		m_engine_client = engine_client;
-
-		return true;
+		listen< &LoadUncap::on_frame >( );
 	}
 
 	void LoadUncap::remove( ) {
 		restore( );
 		m_engine_client = nullptr;
 		m_fps_max       = nullptr;
-		m_enabled       = false;
 	}
 
-	void LoadUncap::set_enabled( bool enabled ) noexcept {
-		m_enabled = enabled && m_engine_client != nullptr;
-		if( !m_enabled )
+	void LoadUncap::set_enabled( bool on ) {
+		if( !on )
 			restore( );
 	}
 
-	void LoadUncap::frame( bool loading, bool demo_playback ) noexcept {
-		if( !m_engine_client )
-			return;
+	std::string LoadUncap::detail( ) const {
+		return std::to_string( m_lifts ) + " loads uncapped" + ( lifted( ) ? ", lifted now" : "" );
+	}
+
+	void LoadUncap::on_frame( const frame_event_t& event ) {
+		// a load lasts from the loading screen (the load hooks) until the player is in the level or back at the menu. a
+		// rushed stretch of a demo counts as one.
+		const game_state_t& state   = *event.m_state;
+		const bool          loading = state.m_loading || client( ).loading( ).m_load_hooks.loading( );
+		const bool          hurries = game( ).rush( ).hurries( );
 
 		// the rule decides, and this only does it.
-		switch( load_uncap_step( m_value.lifted( ), m_enabled, loading, demo_playback ) ) {
+		switch( load_uncap_step( m_value.lifted( ), on( ), loading || hurries, state.m_demo_playback ) ) {
 		case load_uncap_action_t::lift:
 			lift( );
 			break;

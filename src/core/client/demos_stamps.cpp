@@ -3,8 +3,11 @@
 #include "config.h"
 #include "feature_table.h"
 #include "folders.h"
+#include "fps/frametime_uncap.h"
 #include "game_part.h"
 #include "hud/crosshair.h"
+#include "latency/frame_limiter.h"
+#include "loading/load_uncap.h"
 #include "menus_part.h"
 #include "mods_part.h"
 #include "os.h"
@@ -255,22 +258,23 @@ namespace p2sr {
 	// -- the timing --
 
 	void DemosPart::stamp_frame( demos::stamp_frame_t& frame ) {
-		EngineBridge&          engine = m_client->game( ).m_engine;
-		Fixes&                 fixes  = m_client->game( ).m_fixes;
-		const fullgame::Timer& timer  = m_client->run( ).m_fullgame;
+		EngineBridge&          engine      = m_client->game( ).m_engine;
+		const FrametimeUncap&  frame_times = m_client->get< FrametimeUncap >( );
+		const LoadUncap&       load_uncap  = m_client->get< LoadUncap >( );
+		const fullgame::Timer& timer       = m_client->run( ).m_fullgame;
 
 		// this frame, as the engine has it.
-		frame.m_times_known = fixes.frametime_uncap( ).frame_times( frame.m_passed, frame.m_counted );
+		frame.m_times_known = frame_times.frame_times( frame.m_passed, frame.m_counted );
 
 		// what the next ones are counted under.
 		demos::stamp::frame_setup_t& setup = frame.m_setup;
 
-		setup.m_cap_known    = fixes.load_uncap( ).cap( setup.m_cap );
-		setup.m_cap_lifted   = fixes.load_uncapped( );
+		setup.m_cap_known    = load_uncap.cap( setup.m_cap );
+		setup.m_cap_lifted   = load_uncap.lifted( );
 		setup.m_limits_known = frame.m_times_known;
-		setup.m_floor        = !fixes.frametime_uncap( ).uncapped( );
+		setup.m_floor        = !frame_times.uncapped( );
 		setup.m_step         = engine.rush( ).fixed_step( );
-		setup.m_pacing       = static_cast< float >( fixes.frame_limiter( ).forced_pace_interval( ) );
+		setup.m_pacing       = static_cast< float >( m_client->get< FrameLimiter >( ).forced_pace_interval( ) );
 
 		// a pause: what it adds up to, by the server and by the timer.
 		frame.m_pause_counts = { engine.idle_ticks( ), timer.wakeup_paused_ticks( ) };
