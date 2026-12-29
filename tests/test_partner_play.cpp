@@ -271,7 +271,8 @@ namespace p2sr::tests {
 		bool knows_they_landed_above( ) {
 			tie_run_t up;
 			up.partner( 200, { 0.0f, 600.0f, 0.0f } );
-			up.runner( 44, { } );
+			up.runner( 31, { } );
+			up.runner( 40, { 3.0f, 0.0f, 40.0f } );
 			up.runner( 45, { 5.0f, 0.0f, 30.0f } );
 			up.runner( 200, { 5.0f, 0.0f, 30.0f } );
 			up.flies( up.m_runner, 31, 45 );

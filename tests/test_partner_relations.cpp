@@ -819,11 +819,14 @@ namespace p2sr::tests {
 			return tied && untied && jumps;
 		}
 
-		// where the flight of a sync begins for a runner off the ground since 10, who hangs still until 40: in a funnel or not.
-		std::int32_t flies_from( bool in_funnel ) {
+		// where the flight of a sync begins for a runner off the ground since 10, who hangs still up to a tick, and whom no
+		// packet shows between two others.
+		std::int32_t flies_from( std::int32_t still, std::int32_t lost_from = -1, std::int32_t lost_to = -1 ) {
 			tie_run_t run;
 			run.partner( 200, { 0.0f, 600.0f, 0.0f } );
-			run.runner( 40, { 850.0f, 0.0f, 0.0f } );
+			run.runner( 0, { 850.0f, 0.0f, 0.0f } );
+			run.runner( 20, { 850.0f, 0.0f, 50.0f } );
+			run.runner( still, { 850.0f, 0.0f, 50.0f } );
 			run.runner( 50, { 920.0f, 0.0f, 100.0f } );
 			run.runner( 69, { 980.0f, 0.0f, 20.0f } );
 			run.trip( run.m_runner, { 2020.0f, 0.0f, 20.0f } );
@@ -832,8 +835,11 @@ namespace p2sr::tests {
 			run.flies( run.m_runner, 10, 90 );
 			run.pair( 50, -1 );
 
-			if( in_funnel )
-				run.m_runner.m_funnels = { { 5, 30 }, { 45, -1 } };
+			std::vector< demos::track_moment_t >& moments = run.m_runner.m_moments;
+			const auto                            lost    = [ & ]( const demos::track_moment_t& one ) {
+                return one.m_tick >= lost_from && one.m_tick <= lost_to;
+            };
+			moments.erase( std::remove_if( moments.begin( ), moments.end( ), lost ), moments.end( ) );
 
 			run.build( );
 			const tie_t* sync = run.tie( tie_kind_t::sync );
@@ -841,15 +847,17 @@ namespace p2sr::tests {
 			return sync ? sync->m_takeoff : -1;
 		}
 
-		// in a funnel they could still wait: they are off once they leave it.
-		bool test_tie_from_funnel( ) {
-			const std::int32_t funnel = flies_from( true );
-			const std::int32_t air    = flies_from( false );
+		// in a funnel or a portal's hole they could still wait: they are off once they leave it. a jump's top is no such place.
+		bool test_tie_from_hanging( ) {
+			const std::int32_t hangs = flies_from( 40 );
+			const std::int32_t top   = flies_from( 24 );
+			const std::int32_t lost  = flies_from( 24, 30, 48 );
 
-			if( funnel < 38 || funnel > 40 || air != 9 )
-				std::printf( "    a sync's flight begins at %d out of a funnel, at %d without\n", funnel, air );
+			if( hangs != 40 || top != 9 || lost != 9 )
+				std::printf( "    a sync's flight begins at %d for one who hangs, at %d for a jump, at %d for one out of sight\n",
+				             hangs, top, lost );
 
-			return funnel >= 38 && funnel <= 40 && air == 9;
+			return hangs == 40 && top == 9 && lost == 9;
 		}
 
 		// the slack of the ready tie for a bridge at a height, which the partner makes in the air at 44 and the runner lands
@@ -1324,7 +1332,7 @@ namespace p2sr::tests {
 		    { "partner relations tie keep", test_tie_keep },
 		    { "partner relations tie no ground", test_tie_no_ground },
 		    { "partner relations tie sync", test_tie_sync },
-		    { "partner relations tie from a funnel", test_tie_from_funnel },
+		    { "partner relations tie from hanging", test_tie_from_hanging },
 		    { "partner relations tie dropped", test_tie_dropped },
 		    { "partner relations tie ready", test_tie_ready },
 		    { "partner relations tie ready bridge", test_tie_ready_bridge },

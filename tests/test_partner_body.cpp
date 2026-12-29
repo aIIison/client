@@ -568,6 +568,33 @@ namespace p2sr::tests {
 			return run;
 		}
 
+		// in a portal's hole nothing is under it, and no funnel holds it. it can wait there once it was still for a while, but
+		// not in the tube a level starts in.
+		bool test_rest_hole( ) {
+			body_run_t run;
+			run.walk( 20 );
+
+			for( std::int32_t tick = 21; tick <= 80; ++tick )
+				run.m_demo.m_moments.push_back( { tick, { 80.0f, 0.0f, tick < 60 ? 16.0f : 200.0f }, { }, { }, 0u, 0u, tick } );
+
+			for( std::int32_t tick = 0; tick <= 80; ++tick ) {
+				demos::demo_usercmd_t command{ };
+				command.m_tick = tick;
+				run.m_demo.m_commands.push_back( command );
+				run.m_partner.m_moments.push_back(
+				    { tick, run.m_demo.m_moments[ static_cast< std::size_t >( tick ) ].m_position, { }, false } );
+			}
+
+			body_run_t tube = run;
+			run.m_partner.m_grounds.push_back( { 22, -1 } );
+			run.build( );
+			tube.m_partner.m_grounds = { { 0, -1 } };
+			tube.build( );
+
+			return !rests_at( run.m_demo, 25 ) && rests_at( run.m_demo, 40 ) && rests_at( run.m_demo, 59 ) &&
+			       !rests_at( run.m_demo, 60 ) && !rests_at( tube.m_demo, 40 );
+		}
+
 		// the tick a portal is due, when its shot was made at made and missed.
 		std::int32_t due_after_shot( partner_outcome_t shot, std::int32_t made ) {
 			shot.m_shot = made;
@@ -1027,6 +1054,7 @@ namespace p2sr::tests {
 		    { "partner body step floor", test_step_floor },
 		    { "partner body step funnel", test_step_funnel },
 		    { "partner body rest in a funnel", test_rest_funnel },
+		    { "partner body rest in a hole", test_rest_hole },
 		    { "partner body flights", test_flights },
 		    { "partner body verdicts", test_verdicts },
 		    { "partner body next step", test_next_step },

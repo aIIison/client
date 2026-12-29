@@ -77,17 +77,9 @@ namespace p2sr::recorded_partner {
 			return none;
 		}
 
-		// the runner could wait there: on the ground, or still at the end of a funnel.
+		// the runner could wait there: on the ground, or hanging still.
 		bool could_wait( const touch_scan_t& scan, std::int32_t tick ) noexcept {
-			if( on_ground_at( scan.m_runner_stands, tick ) )
-				return true;
-
-			const demos::track_moment_t* before = moment_at( scan.m_runner.m_moments, tick - max_step );
-			const demos::track_moment_t* now    = moment_at( scan.m_runner.m_moments, tick );
-
-			return before && now && before->m_tick < now->m_tick && demos::funnel_at( scan.m_runner, tick + 1 ) >= 0 &&
-			       apart( before->m_position, now->m_position ) * ticks_per_second <
-			           standing_speed * static_cast< float >( now->m_tick - before->m_tick );
+			return on_ground_at( scan.m_runner_stands, tick ) || was_still( scan.m_runner.m_moments, tick );
 		}
 
 		// the runner's last tick before the flight it was in at tick, or landed from then, where it could wait; -1 when

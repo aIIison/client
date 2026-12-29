@@ -13,6 +13,10 @@ namespace p2sr::recorded_partner {
 		// packet (in all 96 record demos): with the partner on a tick of its track, the
 		// run's runner was where theirs has them on the next.
 		constexpr std::int32_t runner_lag{ 1 };
+
+		// for how long, and within how far, a robot is still.
+		constexpr std::int32_t still_ticks{ 10 };
+		constexpr float        still_reach{ 0.5f };
 	}
 
 	// -- where the run's was --
@@ -90,6 +94,22 @@ namespace p2sr::recorded_partner {
 		}
 
 		return false;
+	}
+
+	bool was_still( const std::vector< demos::track_moment_t >& moments, std::int32_t tick ) noexcept {
+		const demos::track_moment_t* const first = moment_at( moments, tick - still_ticks );
+		const demos::track_moment_t* const end   = moments.data( ) + moments.size( );
+
+		if( !first )
+			return false;
+
+		// up to the next packet of theirs: how far they were between two nobody knows.
+		const demos::track_moment_t* const next =
+		    std::find_if( first, end, [ & ]( const demos::track_moment_t& one ) { return one.m_tick >= tick; } );
+
+		return next != end && std::all_of( first, next, [ & ]( const demos::track_moment_t& one ) {
+			return apart( one.m_position, next->m_position ) <= still_reach;
+		} );
 	}
 
 	// -- how far along ours is --

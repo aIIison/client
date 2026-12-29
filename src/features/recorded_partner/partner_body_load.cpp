@@ -3,6 +3,7 @@
 #include "console.h"
 #include "partner_links.h"
 #include "replay.h"
+#include "runner_way.h"
 
 #include <algorithm>
 #include <cmath>
@@ -137,21 +138,29 @@ namespace p2sr::recorded_partner {
 			return ( ( command->m_command.m_buttons & sdk::IN_DUCK ) != 0 ) == moment->m_ducked;
 		}
 
-		// a funnel that ends at a wall holds it still there: it can wait as on the
-		// ground, but not halfway into a crouch, which would go on without it.
+		// still in a funnel, which ends at a wall.
+		bool still_in_funnel( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t tick ) noexcept {
+			const float moved = apart( place_at( demo, tick - max_step ), place_at( demo, tick ) );
+
+			return demos::funnel_at( partner, tick + 1 ) >= 0 &&
+			       moved * ticks_per_second < standing_speed * static_cast< float >( max_step );
+		}
+
+		// off the ground something else can hold it still, a funnel or a portal's hole: it can wait there as on the ground,
+		// but not halfway into a crouch, which would go on without it. it isn't in the tube a level starts in any more.
 		void find_rests( replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t last ) {
 			demo.m_rests.assign( demo.m_on_ground.size( ), false );
+			bool stood = false;
 
 			for( std::int32_t tick = max_step; tick <= last; ++tick ) {
-				// in a funnel?
-				if( on_ground_at( demo, tick ) || !settled( demo, partner, tick ) ||
-				    demos::funnel_at( partner, tick + 1 ) < 0 )
+				if( on_ground_at( demo, tick ) ) {
+					stood = true;
 					continue;
+				}
 
-				// and still?
-				const float moved = apart( place_at( demo, tick - max_step ), place_at( demo, tick ) );
+				const bool in_hole = stood && !dead_at( demo, tick ) && was_still( partner.m_moments, tick );
 
-				if( moved * ticks_per_second >= standing_speed * static_cast< float >( max_step ) )
+				if( !settled( demo, partner, tick ) || ( !in_hole && !still_in_funnel( demo, partner, tick ) ) )
 					continue;
 
 				demo.m_rests[ static_cast< std::size_t >( tick ) ]     = true;
