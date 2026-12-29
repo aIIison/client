@@ -27,6 +27,8 @@ namespace p2sr::recorded_partner {
 	// its lowest point over the feet: one over the game's step height, so a
 	// stair or a floor is never in the way.
 	inline constexpr float body_lift{ 19.0f };
+	// and to ask whether its feet are in the world: the track's error, as a packet has it.
+	inline constexpr float feet_lift{ 2.0f };
 	// its highest, standing and crouched: one under the player's.
 	inline constexpr float body_top{ 71.0f };
 	inline constexpr float body_top_ducked{ 35.0f };
@@ -105,6 +107,7 @@ namespace p2sr::recorded_partner {
 
 		bool         m_on_runner{ };         // a floor: the runner
 		bool         m_landing{ };           // a moving part's: the flight lands on it
+		bool         m_dropped{ };           // a moving part's: it opened under it
 		std::int32_t m_trusted_until{ -1 };  // a trusted one: the tick the runner had made it
 
 		// a trip's; -1 not known.
@@ -146,13 +149,15 @@ namespace p2sr::recorded_partner {
 	// false outside it.
 	bool on_ground_at( const std::vector< bool >& on_ground, std::int32_t tick ) noexcept;
 	bool on_ground_at( const replay_demo_t& demo, std::int32_t tick ) noexcept;
-	// at rest in a funnel at a tick: not on a floor.
+	// at rest in a funnel or a portal's hole at a tick: not on a floor.
 	bool rests_at( const replay_demo_t& demo, std::int32_t tick ) noexcept;
 
-	// it stands on a floor, not at rest in a funnel.
+	// it stands on a floor, not at rest off it.
 	inline bool on_floor( const replay_demo_t& demo, std::int32_t tick ) noexcept {
 		return on_ground_at( demo, tick ) && !rests_at( demo, tick );
 	}
+	// its path goes through a portal on the step to a tick.
+	bool trips_on( const replay_demo_t& demo, std::int32_t tick ) noexcept;
 	// the last tick of its track.
 	std::int32_t last_tick( const replay_demo_t& demo ) noexcept;
 
@@ -285,9 +290,9 @@ namespace p2sr::recorded_partner {
 
 	// something is under the partner at a tick, down to depth under its feet or, if
 	// the step there takes it up, under the place it leaves. with_world: a floor of
-	// the world's counts too.
+	// the world's counts too. met: the entity that is there, optional.
 	bool floor_below( const replay_demo_t& demo, std::int32_t tick, float depth, bool with_world,
-	                  const body_world_t& world ) noexcept;
+	                  const body_world_t& world, std::int32_t* met = nullptr ) noexcept;
 	// what an item needs isn't there; a floor, on the step to a tick.
 	body_reason_t missing( const replay_demo_t& demo, const body_item_t& item, std::int32_t tick,
 	                       const body_world_t& world ) noexcept;

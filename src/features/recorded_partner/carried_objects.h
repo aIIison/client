@@ -133,7 +133,8 @@ namespace p2sr::recorded_partner {
 		// the last tick on a floor before it takes it: where the partner waits for it (find_waits); -1 none.
 		std::int32_t m_wait_at{ -1 };
 
-		std::int32_t m_had{ -1 };  // our index before it was last looked for anew (Replay::remember_objects); -1 none
+		// our index before it was last looked for anew (Replay::remember_objects), or as its flight began; -1 none.
+		std::int32_t m_had{ -1 };
 	};
 
 	// the partner holds the object on this tick of its run, picked up before it.
@@ -169,6 +170,9 @@ namespace p2sr::recorded_partner {
 
 	// the spans the demo's player held something, in pickup order.
 	void held_from( const std::vector< demos::carried_t >& carried, std::vector< partner_held_t >& held );
+
+	// the same as what the other player's demo has of it: when it was picked up, and let go of.
+	void taken_from( const std::vector< demos::carried_t >& carried, std::vector< demos::taken_t >& taken );
 
 	// an object made during the run (a dropper's cube) has no places in the demo: its class's baseline comes in a
 	// string table update, which the demo reader doesn't read. while held, it is taken to be held_distance in front of

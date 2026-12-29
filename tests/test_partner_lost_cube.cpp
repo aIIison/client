@@ -330,6 +330,24 @@ namespace p2sr::tests {
 			return demo;
 		}
 
+		// what it catches is gone from its flight before it is there: it goes back for the next one.
+		bool test_missed_catch( ) {
+			replay_demo_t   demo = cube_run( );
+			partner_held_t& held = demo.m_held[ 0 ];
+			copy_text( held.m_name, sizeof( held.m_name ), "ball" );
+
+			for( std::int32_t tick = taken - 30; tick < taken; ++tick )
+				held.m_coming.push_back( moment( tick, { lies_at.m_x, static_cast< float >( taken - tick ) * 10.0f, 40.0f } ) );
+
+			cube_rig_t rig( demo );
+			rig.m_entities[ cube ].m_name = "ball";
+			rig.play_to( taken - 10 );
+			rig.dissolve( cube );
+			rig.play( 200 );
+
+			return expect_number( rig.tries( ), 1, "tries for one that was gone before it caught it" );
+		}
+
 		// what the map has only once doesn't come again: it goes on without it. it goes back for a dropper's, and waits.
 		bool test_only_one( ) {
 			bool passed = true;
@@ -1325,6 +1343,7 @@ namespace p2sr::tests {
 		    { "partner lost cube next one", test_next_cube },
 		    { "partner lost cube when", test_lost_when },
 		    { "partner lost cube off", test_off },
+		    { "partner lost cube missed catch", test_missed_catch },
 		    { "partner lost cube only one", test_only_one },
 		    { "partner lost cube gone for good", test_gone_for_good },
 		    { "partner lost cube again", test_lost_again },

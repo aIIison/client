@@ -791,6 +791,43 @@ namespace p2sr::tests {
 			return world.m_moves == 1 && std::fabs( world.m_cube.m_x - far_side - 51.0f ) <= recorded_partner::held_reach;
 		}
 
+		// how far it turns from its run's view, in degrees, as it stands with the other player behind it.
+		float turns_around( bool carrying ) {
+			replay_demo_t demo = walking_run( );
+
+			if( carrying ) {
+				partner_held_t cube{ };
+				cube.m_entity = 50;
+				cube.m_from   = 605;
+				cube.m_to     = 690;
+				cube.m_path   = { demo.m_moments[ 10 ], demo.m_moments[ 80 ] };
+				demo.m_held.push_back( cube );
+			}
+
+			hold_rig_t rig( demo );
+			rig.m_runner.m_known    = true;
+			rig.m_runner.m_position = { -300.0f, 0.0f, 0.0f };
+			rig.m_replay.hold( 620, 300 );
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1020 );
+			const float run = rig.command( 1020 ).m_angles.m_y;
+			rig.follow( 1021, 1300 );
+
+			return std::fabs( rig.command( 1300 ).m_angles.m_y - run );
+		}
+
+		// what it carries would turn with it, off the button it holds down with it (Wall Intro).
+		bool test_carried_looks_ahead( ) {
+			const float free  = turns_around( false );
+			const float holds = turns_around( true );
+
+			if( free < 90.0f || holds > 1.0f )
+				std::printf( "    carried looks ahead: turns %.0f without and %.0f with a cube\n", static_cast< double >( free ),
+				             static_cast< double >( holds ) );
+
+			return free >= 90.0f && holds <= 1.0f;
+		}
+
 		// the run: the lever pressed with use at 640, ours swung at 643, the other
 		// player's at 650, and a door at 655 that stays open.
 		replay_demo_t levers_run( ) {
@@ -941,6 +978,46 @@ namespace p2sr::tests {
 			return played;
 		}
 
+		// however late the other player is, and however often their pull comes to nothing, each is answered with one of its
+		// own; once both swung together there is no other.
+		bool levers_answer_each_pull( ) {
+			constexpr std::int32_t first_pull{ 2000 };
+			constexpr std::int32_t between{ 200 };
+
+			lever_world_t    world;
+			replay_sources_t sources = idle_sources( &world );
+			sources.m_entity         = lever_entity;
+			sources.m_run            = lever_line;
+
+			Replay        replay;
+			replay_demo_t demo = levers_run( );
+			replay.set_sources( sources, "test" );
+			replay.use( demo, 0 );
+			replay.hold( 645, 3000 );
+			replay.start( 1000 );
+
+			for( std::int32_t at = 1000; at < 1000 + 3000; ++at ) {
+				const std::int32_t pulls = at < first_pull ? 0 : ( at - first_pull ) / between + 1;
+				const std::int32_t into  = at < first_pull ? at - 1043 : ( at - first_pull ) % between;
+				const bool         swung = into >= 0 && into < 30;
+
+				// its own swings with the run, and stays still at the first four answers.
+				world.m_now   = replay.player_tick( at );
+				world.m_other = swung && pulls > 0 ? 20.0f : 0.0f;
+				world.m_own   = swung && ( pulls == 0 || ( pulls > 4 && into > 0 ) ) ? 20.0f : 0.0f;
+
+				player_state_t partner{ };
+				partner.m_known        = true;
+				partner.m_position.m_x = static_cast< float >( world.m_now - 600 );
+				replay.follow( at, partner );
+			}
+
+			if( world.m_presses.size( ) != 5 )
+				std::printf( "    press together: %zu answers to 10 pulls\n", world.m_presses.size( ) );
+
+			return world.m_presses.size( ) == 5;
+		}
+
 		// orange presses both of Bridge Testing's end levers, 2b at 1992 and 2a at
 		// 2002; blue never uses anything.
 		bool bridge_levers_pair( const std::vector< press_pair_t >& pairs ) {
@@ -1025,7 +1102,15 @@ namespace p2sr::tests {
 		// pressed pairs with the other's that swung then; the played replay presses
 		// again when its own doesn't move, and again when the other's moves too late.
 		bool test_press_together( ) {
-			const replay_demo_t demo = levers_run( );
+			replay_demo_t demo = levers_run( );
+
+			// a leaf of the door they open is nearer its eye, and starts later than its lever.
+			gate_t leaf = demo.m_gates.front( );
+			copy_text( leaf.m_name, sizeof( leaf.m_name ), "door_leaf" );
+			leaf.m_open     = 646;
+			leaf.m_close    = 900;
+			leaf.m_position = { 45.0f, 0.0f, 60.0f };
+			demo.m_gates.push_back( leaf );
 
 			std::vector< press_pair_t > pairs;
 			press_pairs( demo, pairs );
@@ -1039,7 +1124,7 @@ namespace p2sr::tests {
 			                  command == R"(cmd1 script {EntFire("lever_a-knob","Open","",0,null)})" &&
 			                  !press_command( "a\"b", command );
 
-			const bool played = levers_pressed_again( demo );
+			const bool played = levers_pressed_again( demo ) && levers_answer_each_pull( );
 			const bool runs   = world_record_levers_pair( );
 
 			const bool all = paired && line && played && runs;
@@ -1093,6 +1178,7 @@ namespace p2sr::tests {
 		    { "partner gates ball flight", test_ball_flight },
 		    { "partner carries through turned", test_carried_through_turned },
 		    { "partner carries, let go behind a pair", test_carried_let_go_behind },
+		    { "partner carries looks ahead", test_carried_looks_ahead },
 		    { "partner gates press together", test_press_together },
 		};
 	}

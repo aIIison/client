@@ -294,10 +294,10 @@ namespace p2sr::recorded_partner {
 	}
 
 	// its death took its portals down in the run. ours doesn't die, and one still up is in the way of the runner's
-	// next (Propulsion Crushers). where it plays a second time they stay up.
+	// next (Propulsion Crushers).
 	void Replay::close_portals( std::int32_t tick, std::int32_t server_tick ) {
 		const bool died = std::any_of( m_demo.m_deaths.begin( ), m_demo.m_deaths.end( ), [ & ]( std::int32_t death ) {
-			return death > m_played.m_outcome_tick && death <= tick && death > m_recovery.m_said_until;
+			return death > m_played.m_outcome_tick && death <= tick;
 		} );
 
 		if( !died )

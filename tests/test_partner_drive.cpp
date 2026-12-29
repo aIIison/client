@@ -907,12 +907,12 @@ namespace p2sr::tests {
 			const bool back = rig.track( ) == 540.0;
 			rig.play( stand_ticks + 20 );
 
-			// the first tick on the floor near there, not in the air.
+			// the first tick on the floor near there, not in the air; from a tube far over it the one nearest under that.
 			replay_demo_t demo = straight_run( );
 			demo.m_on_ground.assign( 700, true );
 			std::fill( demo.m_on_ground.begin( ), demo.m_on_ground.begin( ) + 610, false );
 			const bool near_it = tick_near( demo, { 0.0f, 0.0f, 0.0f } ) == 610 &&
-			                     tick_near( demo, { 0.0f, 9000.0f, 0.0f } ) == 600;
+			                     tick_near( demo, { 50.0f, 0.0f, 500.0f } ) == 650;
 
 			if( !( waits && back && near_it && rig.track( ) > 550.0 ) )
 				std::printf( "    drive dead: waits %d back %d near %d, track %.1f\n", waits, back, near_it, rig.track( ) );
@@ -960,7 +960,28 @@ namespace p2sr::tests {
 			return finds && other && !past && puts && there && on;
 		}
 
+		// it runs along x, a unit a tick, to where the partner stands.
+		bool test_drive_out_of_way( ) {
+			replay_demo_t demo = straight_run( );
+			demo.m_on_ground.assign( 700, true );
+			std::fill( demo.m_on_ground.begin( ) + 620, demo.m_on_ground.begin( ) + 630, false );
+
+			const vector_t in_way = place_at( demo, 690 );
+			for( std::int32_t tick = 600; tick < 700; ++tick )
+				demo.m_runner_moments.push_back( { tick, in_way, { }, false } );
+
+			// back to the last place on the floor that is clear of it, and never into the air. it may stay in one.
+			const std::int32_t clear = out_of_way( demo, 690, 610 );
+			const bool         stays = out_of_way( demo, 610, 610 ) == 610;
+
+			if( clear != 619 || !stays )
+				std::printf( "    drive out of way: clear %d stays %d\n", clear, stays );
+
+			return clear == 619 && stays;
+		}
+
 		constexpr test_t tests[]{
+		    { "practice test drive out of way", test_drive_out_of_way },
 		    { "practice replay two slots", test_replay_two_slots },
 		    { "practice replay own velocity", test_replay_own_velocity },
 		    { "practice test drive", test_test_drive },

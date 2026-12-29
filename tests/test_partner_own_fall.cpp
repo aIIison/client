@@ -207,6 +207,20 @@ namespace p2sr::tests {
 			return expect( !rig.fell( ) && rig.m_fades == 0 && rig.m_replay.redo_until( ) < 0, "a jump isn't taken up" );
 		}
 
+		// the test drive's player is let fall in the middle of its jump: it doesn't take that up again, and gets up.
+		bool test_let_fall( ) {
+			fall_rig_t rig;
+			rig.m_blocks = false;
+			rig.play( 1000, released_on );
+			const bool falls       = rig.m_replay.let_fall( released_on );
+			rig.m_loose.m_position = { 60.0f, 0.0f, 0.0f };
+			const std::int32_t up  = rig.play_to( way_phase_t::fades_out, released_on + 1, 1400 );
+			rig.play( up + 1, 1400 );
+
+			return expect( falls, "it isn't let fall" ) && expect_tick( up, sets_off_on, "let fall it sets off on" ) &&
+			       expect( !rig.fell( ) && rig.m_ended, "let fall it doesn't go on" );
+		}
+
 		// off, a fall ends the try as ever.
 		bool test_off( ) {
 			fall_rig_t rig;
@@ -480,9 +494,38 @@ namespace p2sr::tests {
 			left.m_floor = false;
 			left.play( released_on + 1, sets_off_on );
 
+			// where it jumps from, it only grazes the floor on its way out of a portal.
+			replay_demo_t portal = jump_run( );
+			portal.m_items.push_back( item_at( body_item_kind_t::trip, 650, 650 ) );
+			fall_rig_t grazes( portal );
+
+			// the packets show its jump two ticks late.
+			replay_demo_t late = jump_run( );
+
+			for( demos::demo_moment_t& moment : late.m_moments ) {
+				if( moment.m_tick == 649 || moment.m_tick == 650 )
+					moment.m_position.m_z += 4.0f * static_cast< float >( moment.m_tick - 648 );
+			}
+
+			fall_rig_t jumped( late );
+
 			return expect_tick( first_target( plain ), 650, "from its jump it goes back to" ) &&
+			       expect_tick( first_target( grazes ), 648, "from a jump out of a portal it goes back to" ) &&
+			       expect_tick( first_target( jumped ), 648, "from a jump that shows late it goes back to" ) &&
 			       expect_tick( first_target( rides ), 640, "from a funnel it goes back to" ) &&
 			       expect( left.m_replay.way_back( ).m_target < 631, "it goes back onto a lift that left" );
+		}
+
+		// nor into a wall: its run stood in a portal's hole there, and the pair is gone.
+		bool test_target_wall( ) {
+			fall_rig_t rig;
+			rig.play( 1000, released_on );
+			rig.m_solids = { { 0, { -2000.0f, -2000.0f, -100.0f }, { 2000.0f, 2000.0f, 0.0f } },
+			                 { 0, { 45.0f, -50.0f, 0.0f }, { 60.0f, 50.0f, 6.0f } } };
+			rig.play( released_on + 1, sets_off_on );
+			const std::int32_t target = rig.m_replay.way_back( ).m_target;
+
+			return expect( target > 620 && target <= 632, "it goes back into a wall" );
 		}
 
 		// not into the middle of a carry, unless it has the object.
@@ -513,7 +556,8 @@ namespace p2sr::tests {
 
 			has.set( 1, "m_hAttachedObject", 33 );
 
-			return expect_tick( first_target( lost ), 640, "without its cube it goes back to" ) &&
+			// it waits for another a little before it took that one.
+			return expect_tick( first_target( lost ), 633, "without its cube it goes back to" ) &&
 			       expect_tick( first_target( has ), 650, "with its cube it goes back to" ) &&
 			       expect( has.lines_with( "ForceDropPhysObjects" ) == 0, "it lets go of what its run holds" );
 		}
@@ -1068,6 +1112,7 @@ namespace p2sr::tests {
 		    { "partner own fall lies first", test_lies_first },
 		    { "partner own fall never rests", test_never_rests },
 		    { "partner own fall takes up first", test_takes_up_first },
+		    { "partner own fall let fall", test_let_fall },
 		    { "partner own fall off", test_off },
 		    { "partner own fall way", test_way },
 		    { "partner own fall under way", test_under_way },
@@ -1077,6 +1122,7 @@ namespace p2sr::tests {
 		    { "partner own fall way links", test_way_links },
 		    { "partner own fall seen again", test_seen_again },
 		    { "partner own fall target floor", test_target_floor },
+		    { "partner own fall target wall", test_target_wall },
 		    { "partner own fall target carry", test_target_carry },
 		    { "partner own fall leaves object", test_leaves_object },
 		    { "partner own fall target pair", test_target_pair },
