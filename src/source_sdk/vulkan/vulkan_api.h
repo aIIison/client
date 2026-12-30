@@ -60,7 +60,6 @@ namespace p2sr::vk {
 		VK_STRUCTURE_TYPE_SET_LATENCY_MARKER_INFO_NV                  = 1000505002,
 		VK_STRUCTURE_TYPE_GET_LATENCY_MARKER_INFO_NV                  = 1000505003,
 		VK_STRUCTURE_TYPE_LATENCY_TIMINGS_FRAME_REPORT_NV             = 1000505004,
-		VK_STRUCTURE_TYPE_LATENCY_SUBMISSION_PRESENT_ID_NV            = 1000505005,
 		VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV            = 1000505007,
 	};
 
@@ -253,12 +252,6 @@ namespace p2sr::vk {
 		VkStructureType sType;
 		const void*     pNext;
 		VkBool32        latencyModeEnable;
-	};
-
-	struct VkLatencySubmissionPresentIdNV {
-		VkStructureType sType;
-		const void*     pNext;
-		std::uint64_t   presentID;
 	};
 
 	struct VkLatencySleepModeInfoNV {

@@ -588,25 +588,17 @@ namespace p2sr {
 		if( g_layer.m_frame_ends.pacing( ) )
 			own->m_submitted_ns = os::steady_ns( );
 
-		if( !g_layer.submits_to_reflex( *own ) )
-			return own->m_submit( queue, count, submits, fence );
+		// Reflex: here the frame's work starts to go to the GPU. it is the one waiting to be presented, or the one after
+		// the last.
+		if( !own->m_frame_submitted ) {
+			const std::uint64_t handed = g_layer.m_handoff.next_frame( );
+			const std::uint64_t frame  = handed ? handed : own->m_last_frame + 1;
 
-		// the frame it is for: the one waiting to be presented, or the one after the last.
-		const std::uint64_t handed = g_layer.m_handoff.next_frame( );
-		const std::uint64_t frame  = handed ? handed : own->m_last_frame + 1;
-
-		if( !own->m_frame_submitted )
 			g_layer.marker( *own, frame, VK_LATENCY_MARKER_RENDERSUBMIT_START_NV );
+			own->m_frame_submitted = true;
+		}
 
-		own->m_frame_submitted = true;
-
-		// NVIDIA's driver counts a submission to the last frame below its id.
-		VkSubmitInfo2                  changed = *submits;
-		VkLatencySubmissionPresentIdNV id{ VK_STRUCTURE_TYPE_LATENCY_SUBMISSION_PRESENT_ID_NV, submits->pNext,
-		                                   frame_present_id( frame ) + 1 };
-		changed.pNext = &id;
-
-		return own->m_submit( queue, count, &changed, fence );
+		return own->m_submit( queue, count, submits, fence );
 	}
 
 	VkResult __stdcall VulkanLayer::QueuePresentKHR( VkQueue queue, const VkPresentInfoKHR* present ) {
