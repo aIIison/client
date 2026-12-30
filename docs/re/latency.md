@@ -444,7 +444,9 @@ rate (frames of 0.7 ms: 1404 to 589 fps; of 1.2 ms: 859 to 512; of 1.8 ms: 564 t
 - NVIDIA's `lowLatencyMode` and `vkLatencySleepNV` run only while frames take long enough: off below 2.5 ms on average, on
   again above 2.8 ms. The markers and boost stay on all the time. The sleep waits on the layer's timeline semaphore, 100 ms at
   most; three timeouts in a row give up to the client's pacing.
-- Anti-Lag 2 always runs. How its wait treats short frames isn't known: no AMD GPU here.
+- Anti-Lag 2 always runs when enabled. On a Radeon RX 7600 with RADV 26.3.2 the uncapped rate went from 1,559 to
+  1,539 fps with it on. None of the 20,750 waits timed out. The [Linux measurement](../performance.md#anti-lag-2-on-linux)
+  gives no reason to apply NVIDIA's short-frame limit to this driver.
 
 ### Evidence
 
