@@ -5,6 +5,7 @@
 #include "config.h"
 #include "demos/demos.h"
 #include "events.h"
+#include "match_lobby.h"
 #include "menus/chamber_backdrop.h"
 #include "menus/game_pictures.h"
 #include "menus/menu_screen.h"
@@ -17,6 +18,7 @@
 #include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
+#include "report_test_support.h"
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
@@ -585,6 +587,49 @@ namespace p2sr::tests {
 			return cleared && cheats && practice && others;
 		}
 
+		// what a demo says after a level's start found that.
+		bool mark_says( MatchLobby& lobby, const MatchLobby::mark_check_t& check, const char* expected ) {
+			lobby.note_cheat_mark( check );
+			const std::string said = states_of( lobby )[ "clear_cheat_mark" ];
+
+			if( said != expected )
+				std::printf( "  %s, not %s\n", said.c_str( ), expected );
+
+			return said == expected;
+		}
+
+		// a demo tells a session that was clean from one that was cleared, and says nothing of a host's to its guest.
+		bool test_cheat_mark_report( ) {
+			MatchLobby lobby;
+			const bool before = states_of( lobby )[ "clear_cheat_mark" ] == "none side=none";
+
+			MatchLobby::mark_check_t check{ };
+			const bool               no_session = mark_says( lobby, check, "unknown side=sp" );
+
+			// a session without the mark, and one with it on a level that doesn't clear it.
+			check.m_session  = true;
+			const bool clean = mark_says( lobby, check, "clean side=sp" );
+			check.m_marked   = true;
+			const bool left  = mark_says( lobby, check, "not_tried side=sp" );
+
+			// refused, and taken out.
+			check.m_role        = coop_role_t::host;
+			check.m_clean_run   = true;
+			const bool failed   = mark_says( lobby, check, "failed side=coop_host" );
+			check.m_cleared     = true;
+			const bool cleared  = mark_says( lobby, check, "cleared side=coop_host" );
+			const bool reopened = states_of( lobby )[ "clear_cheat_mark" ] == "cleared side=coop_host";
+
+			// the next level starts with nothing, and a guest can't tell.
+			lobby.on_map_loaded( { "mp_coop_race_2" } );
+			const bool next = states_of( lobby )[ "clear_cheat_mark" ] == "none side=none";
+
+			check.m_role     = coop_role_t::guest;
+			const bool guest = mark_says( lobby, check, "unknown side=coop_guest" );
+
+			return before && no_session && clean && left && failed && cleared && reopened && next && guest;
+		}
+
 		// every chamber's picture is shipped, decodes, and is named by its
 		// board id; anything else has none.
 		bool test_chamber_pictures( ) {
@@ -1010,6 +1055,7 @@ namespace p2sr::tests {
 		    { "cm detail", test_cm_detail },
 		    { "cm coop start", test_cm_coop_start },
 		    { "cm cheat mark", test_cm_cheat_mark },
+		    { "cm cheat mark report", test_cheat_mark_report },
 		    { "cm board pbs", test_cm_board_pbs },
 		    { "cm screen", test_cm_screen },
 		    { "cm compare", test_cm_compare },

@@ -5,6 +5,7 @@
 #include "console.h"
 #include "game_modules.h"
 #include "os.h"
+#include "report.h"
 #include "snapshot_memory.h"
 #include "ui.h"
 
@@ -98,6 +99,15 @@ namespace p2sr {
 		}
 	}
 
+	void report_plugin_block( Report& report, const blocked_plugins_t& blocked, bool hooked, const char* problem ) {
+		// without a problem the engine never came by.
+		const char* const missing = problem ? "unavailable" : "unknown";
+		const std::size_t count   = blocked.m_count.load( std::memory_order_acquire ) + blocked.m_dropped;
+
+		report.state( "server_plugin_block", hooked ? "installed" : missing );
+		report.value( "blocked", static_cast< int >( count ) );
+	}
+
 	PluginBlock::PluginBlock( ) : SelfAdding{ "plugin_block", stage_t::start } {
 	}
 
@@ -188,6 +198,10 @@ namespace p2sr {
 		                     sizeof( plugins ) );
 
 		return std::string{ "server plugins: " } + plugins;
+	}
+
+	void PluginBlock::report( Report& report ) const {
+		report_plugin_block( report, m_blocked, hooked( ), m_why_not.load( std::memory_order_acquire ) );
 	}
 
 	void PluginBlock::library_loaded( const char* name, std::uintptr_t base, std::size_t, void* ) {
