@@ -29,7 +29,9 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 in the middle of real play count for more than a hitch right after a load. A fix may not change what the game does in a run.
 Reflex and Anti-Lag 2 are to be as good as the vendors make them possible, not only switched on.
 **Means:** slow frames are found with a profile of a real run, driven on a live server (`p2sr_test_drive`), not with the player
-standing still. #2297 and `docs/performance.md`, "Hitches in a run"; the latency modes are #2296 and #2298. The client
+standing still. #2297 and `docs/performance.md`, "Hitches in a run"; the latency modes are #2296 and #2298. Reflex and Anti-Lag 2
+now run together with the client's own pacing, which no longer steps aside for them (it replaces that part of the entries of
+2026-12-15): alone, the driver's wait was no faster in any case measured, and did nothing with vsync. The client
 now sets one DXVK option at start, `dxvk.trackPipelineLifetime = False`; those for latency stay unset (#1167).
 
 ### 2026-12-30 · maintainer · Benchmarks never run hidden

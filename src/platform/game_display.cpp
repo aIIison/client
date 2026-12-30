@@ -3,6 +3,7 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
+#include "display.h"
 #include "components.h"
 #include "latency/frame_limiter.h"
 #include "portal2_context.h"
@@ -122,7 +123,12 @@ namespace p2sr {
 		const present_path_t path      = m_render.present_path( );
 		const bool           in_window = path.m_known && path.m_windowed;
 
-		vulkan_layer( ).set_window_vsync( m_mat_vsync && in_window && m_mat_vsync->GetInt( ) != 0 );
+		const bool vsync = m_mat_vsync && m_mat_vsync->GetInt( ) != 0;
+		vulkan_layer( ).set_window_vsync( in_window && vsync );
+
+		// the window may move to another display, so Low latency gets its rate again every now and then.
+		if( vsync && ++m_frames % frames_per_look == 0 )
+			get< FrameLimiter >( ).set_refresh_rate( os::refresh_rate( UiBackend::instance( ).window( ) ) );
 	}
 
 	// -- the display adjustments --

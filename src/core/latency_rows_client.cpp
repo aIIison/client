@@ -85,7 +85,7 @@ namespace p2sr {
 		                     &mode_command );
 	}
 
-	// Low latency's pacing steps aside for a vendor's path (fixes/latency/frame_limiter.h).
+	// a vendor's path runs with Low latency's pacing (fixes/latency/frame_limiter.h).
 	void LatencyRows::choose_path( ) {
 		vulkan_layer( ).choose( chosen( config( ) ) );
 		vulkan_layer( ).set_boost( boost( config( ) ) );

@@ -6,11 +6,11 @@
 #include <cstdint>
 
 namespace p2sr {
-	// which way Low latency holds frames back on this GPU: a vendor's own path through the
-	// client's Vulkan layer (platform/vulkan_layer.h), or the client's pacing
-	// (fixes/latency/latency_pacer.h) on every other GPU.
+	// what holds frames back: the client's pacing (fixes/latency/latency_pacer.h), alone or with
+	// the GPU vendor's own low-latency mode through the client's Vulkan layer
+	// (platform/vulkan_layer.h).
 	enum class latency_path_t : std::uint8_t {
-		client,    // the client's pacing
+		client,    // the client's pacing alone
 		reflex,    // NVIDIA Reflex: VK_NV_low_latency2
 		anti_lag,  // AMD Anti-Lag 2: VK_AMD_anti_lag
 	};
@@ -55,8 +55,8 @@ namespace p2sr {
 	std::uint64_t next_present_id( std::uint64_t last, std::uint64_t frame ) noexcept;
 
 	// which game frame each Present of the game's device shows, so the frame's Reflex markers
-	// and its Present carry one id (docs/re/latency.md, "Frame ids and markers"). begin and end
-	// run on the game thread, present on the presenting thread.
+	// and its Present carry one id (docs/re/latency.md, "Frame ids and markers"). begin, recorded and
+	// end run on the game thread, present on the presenting thread.
 	class LatencyFrames {
 	public:
 		static constexpr std::int64_t stale_ns{ 100'000'000 };
@@ -64,12 +64,14 @@ namespace p2sr {
 		// a frame starts, until end at CEngine::Frame's tail; its id, counted from 1.
 		std::uint64_t begin( ) noexcept;
 
-		// the running frame ended at now (steady clock, ns).
-		void end( std::int64_t now ) noexcept;
+		// the running frame's drawing is recorded at now (steady clock, ns). the render thread may
+		// present it from here on, before the frame ends.
+		void recorded( std::int64_t now ) noexcept;
+		void end( ) noexcept;
 
 		// the frame a Present at now shows, 0 for none: on the game thread the running one, once;
-		// on the render thread (mat_queue_mode 2) the oldest that ended within stale_ns and has
-		// no Present yet.
+		// on the render thread (mat_queue_mode 2) the oldest that was recorded within stale_ns and
+		// has no Present yet.
 		std::uint64_t present( bool game_thread, std::int64_t now ) noexcept;
 
 		// the frame begin( ) gives next.
@@ -83,15 +85,15 @@ namespace p2sr {
 		}
 
 	private:
-		struct ended_t {
+		struct recorded_t {
 			std::uint64_t m_frame;
-			std::int64_t  m_ended;
+			std::int64_t  m_at;
 		};
 
-		std::uint64_t           m_last{ };
-		std::uint64_t           m_running{ };
-		bool                    m_running_presented{ };
-		SpscRing< ended_t, 16 > m_ended;
+		std::uint64_t              m_last{ };
+		std::uint64_t              m_running{ };
+		bool                       m_running_presented{ };
+		SpscRing< recorded_t, 16 > m_recorded;
 	};
 
 	// what a D3D9 Present hands to the Vulkan present DXVK makes of it: the vendor path's
@@ -117,6 +119,9 @@ namespace p2sr {
 		std::uint64_t next_sequence( ) const noexcept {
 			return m_handed.load( std::memory_order_relaxed ) + 1;
 		}
+
+		// the frame the next vkQueuePresentKHR shows, 0 while its D3D9 Present hasn't come.
+		std::uint64_t next_frame( ) noexcept;
 
 		// the frames a vkQueuePresentKHR shows; zeros for none.
 		handed_frames_t take( ) noexcept;

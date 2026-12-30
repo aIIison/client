@@ -14,6 +14,21 @@ namespace p2sr::os {
 		};
 	}
 
+	std::int32_t refresh_rate( void* window ) noexcept {
+		int ( *display_of )( void* window );
+		int ( *current_mode )( int display, sdl_display_mode_t* mode );
+
+		void* const sdl = loaded_library( sdl_library );
+		if( !window || !find_function( sdl, "SDL_GetWindowDisplayIndex", display_of ) ||
+		    !find_function( sdl, "SDL_GetCurrentDisplayMode", current_mode ) )
+			return 0;
+
+		sdl_display_mode_t mode{ };
+		const int          display = display_of( window );
+
+		return display >= 0 && current_mode( display, &mode ) == 0 ? mode.m_refresh_rate : 0;
+	}
+
 	std::size_t display_sizes( display_size_t* sizes, std::size_t capacity ) noexcept {
 		if( !sizes )
 			return 0;

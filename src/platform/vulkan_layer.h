@@ -1,17 +1,15 @@
 #pragma once
 
+#include "frame_ends.h"
 #include "frame_latency.h"
 #include "latency_vendor.h"
 #include "vulkan/vulkan_api.h"
 
 #include <atomic>
-#include <condition_variable>
 #include <cstdint>
 #include <mutex>
 
 namespace p2sr {
-	class FrameMetrics;
-
 	// vulkan_layer_device.h: what the layer keeps per Vulkan instance and device.
 	struct layer_instance_t;
 	struct layer_device_t;
@@ -95,27 +93,40 @@ namespace p2sr {
 		// found; false while neither is known.
 		bool offered( latency_path_t& out ) const noexcept;
 
-		// whether frame_begin and its markers run this frame (the vendor path in use, or
-		// timings being collected).
-		bool marking( ) const noexcept;
+		// how each frame ends, for the client's pacing and the frame trace.
+		FrameEnds& frame_ends( ) noexcept {
+			return m_frame_ends;
+		}
+
+		const FrameEnds& frame_ends( ) const noexcept {
+			return m_frame_ends;
+		}
 
 		// every frame: whether a vendor path may run (not while p2sr_pacing_test forces the
-		// client's). the driver's low-latency mode follows it and the chosen path.
+		// client's). the driver's low-latency mode follows it, the chosen path and the frames'
+		// length.
 		void set_low_latency( bool row_on ) noexcept;
 
 		// before the next frame reads its input: the driver's wait (Reflex's sleep or
-		// Anti-Lag 2's input stage). false when it couldn't: problem( ) says why.
+		// Anti-Lag 2's input stage). false without one: the frames are too short for Reflex's, or
+		// it failed (problem( ) says why).
 		bool sleep( ) noexcept;
 
-		// a frame runs from here (its id), and ends at CEngine::Frame's tail.
+		// a frame runs from here (its id), its drawing is recorded, and it ends at
+		// CEngine::Frame's tail.
 		std::uint64_t frame_begin( ) noexcept;
+		void          frame_recorded( ) noexcept;
 		void          frame_end( ) noexcept;
 
-		// the presenting thread, around the game device's D3D9 Present: the vendor path's
-		// frame it shows (0 for none), and its end. traced is the frame trace's frame
-		// (FrameMetrics::present_frame), 0 for none.
-		std::uint64_t present_begin( std::uint32_t traced ) noexcept;
-		void          present_end( std::uint64_t frame ) noexcept;
+		// the id frame_begin gives next.
+		std::uint64_t next_frame( ) const noexcept {
+			return m_frames.next( );
+		}
+
+		// the presenting thread, around the game device's D3D9 Present. traced is the frame
+		// trace's frame (FrameMetrics::present_frame), 0 for none.
+		void present_begin( std::uint32_t traced ) noexcept;
+		void present_end( ) noexcept;
 
 		// for p2sr_feature: frames the driver held, and sleeps that timed out.
 		std::uint64_t sleeps( ) const noexcept {
@@ -148,18 +159,7 @@ namespace p2sr {
 
 		std::size_t take_render_times( latency_reading_t* out, std::size_t max ) noexcept;
 
-		// ---- the display times ----------------------------------------------
-
-		// the frame trace, which gets each traced frame's display time.
-		void set_metrics( FrameMetrics* metrics ) noexcept {
-			m_metrics.store( metrics, std::memory_order_release );
-		}
-
-		// for p2sr_status: frames whose display was timed, and why none can be.
-		std::uint64_t displayed( ) const noexcept {
-			return m_displayed.load( std::memory_order_relaxed );
-		}
-
+		// for p2sr_status: why no frame's way to the display can be timed.
 		const char* display_problem( ) const noexcept;
 
 	private:
@@ -181,6 +181,8 @@ namespace p2sr {
 		                                                  const void* allocator, vk::VkSwapchainKHR* swapchain );
 		static void __stdcall DestroySwapchainKHR( vk::VkDevice device, vk::VkSwapchainKHR swapchain,
 		                                           const void* allocator );
+		static vk::VkResult __stdcall QueueSubmit2( vk::VkQueue queue, std::uint32_t count,
+		                                            const vk::VkSubmitInfo2* submits, vk::VkFence fence );
 		static vk::VkResult __stdcall QueuePresentKHR( vk::VkQueue queue, const vk::VkPresentInfoKHR* present );
 		static vk::VkResult __stdcall WaitForPresentKHR( vk::VkDevice device, vk::VkSwapchainKHR swapchain,
 		                                                 std::uint64_t present_id, std::uint64_t timeout );
@@ -196,8 +198,10 @@ namespace p2sr {
 		// takes a vendor path away from the device; the client's pacing runs from now on.
 		void give_up( layer_device_t& device, const char* why ) noexcept;
 
+		void follow_frame_length( layer_device_t& device ) noexcept;
 		void apply_sleep_mode( layer_device_t& device, vk::VkSwapchainKHR swapchain ) noexcept;
 		bool reflex_sleep( layer_device_t& device, vk::VkSwapchainKHR swapchain ) noexcept;
+		bool submits_to_reflex( const layer_device_t& device ) const noexcept;
 		void marker( layer_device_t& device, std::uint64_t frame, vk::VkLatencyMarkerNV which ) noexcept;
 		void anti_lag_present( layer_device_t& device, std::uint64_t frame ) noexcept;
 
@@ -230,32 +234,12 @@ namespace p2sr {
 		bool           m_sleep_mode{ };   // as last set, game thread
 		bool           m_sleep_boost{ };  // likewise
 
-		// the display thread: DXVK's presenting thread queues each traced present, the thread
-		// waits for the driver to show it. a swapchain or device going away retires the waits
-		// of the generation before it, and waits until the thread is out of them.
-		struct display_wait_t {
-			layer_device_t*    m_device;
-			vk::VkSwapchainKHR m_swapchain;
-			std::uint64_t      m_id;
-			std::uint32_t      m_traced;
-			std::uint32_t      m_generation;
-		};
+		// Reflex's own wait runs only while the frames are long enough for it.
+		std::atomic_bool m_long_frames{ };
+		double           m_frame_length{ };  // their average, in seconds
+		std::int64_t     m_begun_ns{ };      // the last one's start
 
-		void queue_display_wait( const display_wait_t& wait ) noexcept;
-		void wait_for_displays( ) noexcept;
-		bool next_display_wait( display_wait_t& wait ) noexcept;
-		void time_display( const display_wait_t& wait ) noexcept;
-		void retire_display_waits( ) noexcept;
-
-		std::atomic< FrameMetrics* >    m_metrics{ };
-		SpscRing< display_wait_t, 128 > m_display_waits;
-		std::mutex                      m_display_mutex;
-		std::condition_variable         m_display_wake;
-		std::atomic_bool                m_display_idle{ };
-		std::atomic_bool                m_display_started{ };
-		std::atomic< std::uint32_t >    m_generation{ 1 };
-		std::atomic< std::uint32_t >    m_waiting_generation{ };  // 0 while not in a driver wait
-		std::atomic< std::uint64_t >    m_displayed{ };
+		FrameEnds m_frame_ends;
 
 		// p2sr_latency_timings, game thread: per frame, each stage's end from the frame's
 		// start, in ms (simulation, render submit, present call, driver, OS queue, GPU start,

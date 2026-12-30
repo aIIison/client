@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 
 // a precise wait for the frame limiter. the engine's own fps_max wait spins the last 2.25 ms or more, which keeps a
 // core busy. this one sleeps on a high-resolution timer until shortly before the deadline and spins only the rest,
@@ -8,6 +9,11 @@
 namespace p2sr::os {
 	using wait_clock_t    = std::chrono::steady_clock;
 	using wait_duration_t = std::chrono::nanoseconds;
+
+	// now on that clock, in ns.
+	inline std::int64_t steady_ns( ) noexcept {
+		return std::chrono::duration_cast< wait_duration_t >( wait_clock_t::now( ).time_since_epoch( ) ).count( );
+	}
 
 	// the spin margin: how long before a deadline the sleep ends. it starts at
 	// initial, rises at once to a late wake-up plus some headroom, and decays

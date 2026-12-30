@@ -25,8 +25,7 @@ namespace p2sr {
 	    : Feature{ "low_latency",
 	               "start each frame just in time when frames would queue behind the GPU or the display, so less time "
 	               "passes between reading your input and showing the frame, and raise the game's and the renderer's "
-	               "thread priority; only when frames start changes, never game time; steps aside while NVIDIA Reflex "
-	               "or AMD Anti-Lag 2 (Video) runs" } {
+	               "thread priority; only when frames start changes, never game time" } {
 		row( "Frame rate & latency", "Low latency", "Starts each frame just in time when it would have to wait." );
 		performance( );
 		goes_in( stage_t::first_frame );
@@ -66,27 +65,25 @@ namespace p2sr {
 
 		const VulkanLayer& layer    = vulkan_layer( );
 		const char*        priority = limiter.priority_raised( ) ? "raised" : "unchanged";
+		char               pacing[ 96 ]{ };
 		char               text[ 256 ]{ };
 
-		// the driver waits.
+		std::snprintf( pacing, sizeof( pacing ), "client pacing, %llu frames timed, %llu paced; priority %s",
+		               static_cast< unsigned long long >( layer.frame_ends( ).paced( ) ),
+		               static_cast< unsigned long long >( limiter.paced( ) ), priority );
+
+		// the driver waits too.
 		if( path != latency_path_t::client ) {
-			std::snprintf( text, sizeof( text ), "%s%s, %llu driver waits, %llu timed out; priority %s",
-			               latency_path_name( path ), layer.boosting( ) ? " + boost" : "",
-			               static_cast< unsigned long long >( layer.sleeps( ) ),
-			               static_cast< unsigned long long >( layer.timeouts( ) ), priority );
+			std::snprintf( text, sizeof( text ), "%s%s, %llu driver waits, %llu timed out; %s", latency_path_name( path ),
+			               layer.boosting( ) ? " + boost" : "", static_cast< unsigned long long >( layer.sleeps( ) ),
+			               static_cast< unsigned long long >( layer.timeouts( ) ), pacing );
 
 			return text;
 		}
 
-		// the client waits: the layer has a way of its own only while the pacing test forces ours.
-		const char*         why   = layer.path( ) != latency_path_t::client ? "p2sr_pacing_test" : layer.problem( );
-		const std::uint32_t timed = limiter.present_timing( ).m_presents.load( std::memory_order_relaxed );
-
-		std::snprintf( text, sizeof( text ),
-		               "client pacing, interval %.3f ms, %llu frames paced, %u Presents timed; priority %s; no Reflex or "
-		               "Anti-Lag 2: %s",
-		               limiter.pace_interval_ms( ), static_cast< unsigned long long >( limiter.paced( ) ), timed,
-		               priority, why );
+		// the pacing alone: the layer has a way of its own only while the pacing test forces ours.
+		const char* why = layer.path( ) != latency_path_t::client ? "p2sr_pacing_test" : layer.problem( );
+		std::snprintf( text, sizeof( text ), "%s; no Reflex or Anti-Lag 2: %s", pacing, why );
 
 		return text;
 	}

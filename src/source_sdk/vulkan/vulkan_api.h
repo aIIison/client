@@ -30,6 +30,7 @@ namespace p2sr::vk {
 	using VkQueue          = VkQueue_T*;
 	using VkSwapchainKHR   = std::uint64_t;
 	using VkSemaphore      = std::uint64_t;
+	using VkFence          = std::uint64_t;
 
 	enum VkStructureType : std::int32_t {
 		VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO                          = 3,
@@ -192,6 +193,27 @@ namespace p2sr::vk {
 		VkPresentModeKHR     presentMode;
 		VkBool32             clipped;
 		VkSwapchainKHR       oldSwapchain;
+	};
+
+	struct VkSemaphoreSubmitInfo {
+		VkStructureType sType;
+		const void*     pNext;
+		VkSemaphore     semaphore;
+		std::uint64_t   value;
+		std::uint64_t   stageMask;
+		std::uint32_t   deviceIndex;
+	};
+
+	struct VkSubmitInfo2 {
+		VkStructureType              sType;
+		const void*                  pNext;
+		VkFlags                      flags;
+		std::uint32_t                waitSemaphoreInfoCount;
+		const VkSemaphoreSubmitInfo* pWaitSemaphoreInfos;
+		std::uint32_t                commandBufferInfoCount;
+		const void*                  pCommandBufferInfos;
+		std::uint32_t                signalSemaphoreInfoCount;
+		const VkSemaphoreSubmitInfo* pSignalSemaphoreInfos;
 	};
 
 	struct VkPresentInfoKHR {
@@ -379,6 +401,7 @@ namespace p2sr::vk {
 	using PFN_vkGetPhysicalDeviceFeatures2         = void( __stdcall* )( VkPhysicalDevice, void* features );
 	using PFN_vkCreateSwapchainKHR                 = VkResult( __stdcall* )( VkDevice, const void* create_info, const void* allocator, VkSwapchainKHR* swapchain );
 	using PFN_vkDestroySwapchainKHR                = void( __stdcall* )( VkDevice, VkSwapchainKHR, const void* allocator );
+	using PFN_vkQueueSubmit2                       = VkResult( __stdcall* )( VkQueue, std::uint32_t count, const VkSubmitInfo2* submits, VkFence fence );
 	using PFN_vkQueuePresentKHR                    = VkResult( __stdcall* )( VkQueue, const VkPresentInfoKHR* );
 	using PFN_vkWaitForPresentKHR                  = VkResult( __stdcall* )( VkDevice, VkSwapchainKHR, std::uint64_t present_id, std::uint64_t timeout );
 	using PFN_vkCreateSemaphore                    = VkResult( __stdcall* )( VkDevice, const VkSemaphoreCreateInfo*, const void* allocator, VkSemaphore* semaphore );

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "frame_ends.h"
 #include "latency_vendor.h"
 #include "vulkan/vulkan_api.h"
 
@@ -33,6 +34,7 @@ namespace p2sr {
 		vk::PFN_vkDestroyDevice         m_destroy{ };
 		vk::PFN_vkCreateSwapchainKHR    m_create_swapchain{ };
 		vk::PFN_vkDestroySwapchainKHR   m_destroy_swapchain{ };
+		vk::PFN_vkQueueSubmit2          m_submit{ };
 		vk::PFN_vkQueuePresentKHR       m_present{ };
 		vk::PFN_vkWaitForPresentKHR     m_wait_for_present{ };
 		vk::PFN_vkDestroySemaphore      m_destroy_semaphore{ };
@@ -58,6 +60,16 @@ namespace p2sr {
 		std::uint64_t                     m_sleep_value{ };  // game thread
 		std::atomic< vk::VkSwapchainKHR > m_swapchain{ };
 		std::atomic< std::uint64_t >      m_last_id{ };  // written by DXVK's presenting thread
+
+		// DXVK's presenting thread only, which submits all of the game's work too: the frame it last presented, whether
+		// something of the next one was submitted, and what the GPU signals after the last submission, and after the last
+		// one that drew the frame. the ones after that only copy it to the screen's picture and end it.
+		std::uint64_t m_last_frame{ };
+		bool          m_frame_submitted{ };
+		gpu_signal_t  m_done{ };
+		gpu_signal_t  m_drawn{ };
+		bool          m_copied{ };
+		std::int64_t  m_submitted_ns{ };
 
 		// DXVK's present ids and the ones the layer gave the same Presents, for its
 		// vkWaitForPresentKHR: a slot per id, DXVK's written last.

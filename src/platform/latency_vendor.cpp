@@ -54,12 +54,14 @@ namespace p2sr {
 		return m_running;
 	}
 
-	void LatencyFrames::end( std::int64_t now ) noexcept {
+	void LatencyFrames::recorded( std::int64_t now ) noexcept {
 		// a frame its own thread presented is done; the render thread gets
 		// the rest. a full ring means no Present takes them: drop this one.
 		if( m_running && !m_running_presented )
-			m_ended.push( { m_running, now } );
+			m_recorded.push( { m_running, now } );
+	}
 
+	void LatencyFrames::end( ) noexcept {
 		m_running = 0;
 	}
 
@@ -68,16 +70,20 @@ namespace p2sr {
 			if( !m_running || m_running_presented )
 				return 0;
 
+			// no other thread presents now: nobody else takes what recorded( ) left.
+			while( m_recorded.front( ) )
+				m_recorded.pop( );
+
 			m_running_presented = true;
 			return m_running;
 		}
 
-		// the oldest frame that ended recently enough to still be waiting.
-		while( const ended_t* ended = m_ended.front( ) ) {
-			const ended_t frame = *ended;
-			m_ended.pop( );
+		// the oldest frame that was recorded recently enough to still be waiting.
+		while( const recorded_t* recorded = m_recorded.front( ) ) {
+			const recorded_t frame = *recorded;
+			m_recorded.pop( );
 
-			if( now - frame.m_ended <= stale_ns )
+			if( now - frame.m_at <= stale_ns )
 				return frame.m_frame;
 		}
 
@@ -97,6 +103,13 @@ namespace p2sr {
 
 	void PresentHandoff::resync( std::uint64_t first_valid ) noexcept {
 		m_first_valid.store( first_valid, std::memory_order_release );
+	}
+
+	std::uint64_t PresentHandoff::next_frame( ) noexcept {
+		const std::uint64_t first_valid = m_first_valid.load( std::memory_order_acquire );
+		const handed_t*     handed      = m_ring.front( );
+
+		return handed && handed->m_sequence >= first_valid ? handed->m_frames.m_frame : 0;
 	}
 
 	handed_frames_t PresentHandoff::take( ) noexcept {

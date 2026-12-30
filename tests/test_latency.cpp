@@ -1,74 +1,18 @@
 #include "tests.h"
 #include "latency/display_handover.h"
 #include "json.h"
-#include "latency/latency_pacer.h"
 #include "latency_vendor.h"
 #include "vulkan_layer.h"
 #include "vulkan_layer_env.h"
 #include "pattern.h"
 #include "fixes_test_support.h"
 
-#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
 
 namespace p2sr::tests {
 	namespace {
-		// Low latency's pacing: held Presents pace frames at their rate plus a share of the backlog; a game that isn't
-		// held back, or one slow Present, is never paced; without holds the pacing gives way; a long gap starts over.
-		bool test_latency_pacer( ) {
-			// Presents that return at once are never paced.
-			LatencyPacer free;
-
-			for( int frame = 0; frame < 500; ++frame )
-				free.present( 0.00005 + ( frame % 7 ) * 0.00001, 0.001 );
-
-			const bool never_paced = free.interval( ) == 0.0;
-
-			// nor is one slow one among them.
-			LatencyPacer spike;
-
-			for( int frame = 0; frame < 100; ++frame )
-				spike.present( frame == 50 ? 0.003 : 0.00005, 0.001 );
-
-			const bool spike_ignored = spike.interval( ) == 0.0;
-
-			// vsync at 240 Hz from the first frame: every Present held about 3 ms.
-			LatencyPacer held;
-
-			for( int frame = 0; frame < 50; ++frame )
-				held.present( 0.003, 1.0 / 240.0 );
-
-			const double paced  = held.interval( );
-			const bool   pacing = std::abs( paced - ( 1.0 / 240.0 + ( 0.003 - LatencyPacer::cost_limit ) /
-                                                                      LatencyPacer::drain_frames ) ) < 0.0001;
-
-			// when the holds stop, the pacing eases off.
-			for( int frame = 0; frame < 30; ++frame )
-				held.present( 0.00005, paced );
-
-			const bool released = held.interval( ) < paced * 0.75 && held.interval( ) > 0.0;
-
-			// and in the end is gone.
-			for( int frame = 0; frame < 2000; ++frame )
-				held.present( 0.00005, 0.001 );
-
-			const bool gone = held.interval( ) == 0.0;
-
-			// a long gap forgets the pacing.
-			LatencyPacer stale;
-
-			for( int frame = 0; frame < 10; ++frame )
-				stale.present( 0.003, 1.0 / 240.0 );
-
-			const bool before = stale.interval( ) > 0.0;
-			stale.present( 0.00005, 1.0 );
-
-			return never_paced && spike_ignored && pacing && released && gone && before && stale.interval( ) == 0.0 &&
-			       stale.present_interval( ) == 0.0;
-		}
-
 		// the path chosen for a device with these abilities.
 		latency_choice_t choose_path( std::uint32_t vendor, bool low_latency2, bool present_id, bool timeline,
 		                              bool anti_lag ) {
@@ -128,26 +72,31 @@ namespace p2sr::tests {
 		// oldest frame that ended, the game thread's the frame running, once;
 		// a frame that never got a Present expires.
 		bool test_latency_frames( ) {
-			// the render thread takes the oldest ended frame, once.
+			// the render thread takes the oldest recorded frame, once, also before the game thread is done with it.
 			constexpr std::int64_t ms = 1'000'000;
 			LatencyFrames          frames;
 			const std::uint64_t    first = frames.begin( );
-			frames.end( 0 );
-			const std::uint64_t second = frames.begin( );
-			const bool          queued = first == 1 && second == 2 && frames.present( false, 1 * ms ) == 1 &&
+			const bool             early = frames.present( false, 0 ) == 0;
+			frames.recorded( 0 );
+			const bool queued = first == 1 && early && frames.present( false, 1 * ms ) == 1 &&
 			                    frames.present( false, 1 * ms ) == 0;
+			frames.end( );
 
 			// the game thread takes the running frame's, once, and it isn't shown again.
-			const bool own = frames.present( true, 2 * ms ) == 2 && frames.present( true, 2 * ms ) == 0;
-			frames.end( 3 * ms );
+			const std::uint64_t second = frames.begin( );
+			frames.recorded( 2 * ms );
+			const bool own = second == 2 && frames.present( true, 2 * ms ) == 2 && frames.present( true, 2 * ms ) == 0;
+			frames.end( );
 			const bool not_twice = frames.present( false, 3 * ms ) == 0 && frames.running( ) == 0 &&
 			                       frames.next( ) == 3;
 
 			// frame 3 never gets a Present; frame 4's still pairs.
 			frames.begin( );
-			frames.end( 10 * ms );
+			frames.recorded( 10 * ms );
+			frames.end( );
 			frames.begin( );
-			frames.end( 10 * ms + LatencyFrames::stale_ns );
+			frames.recorded( 10 * ms + LatencyFrames::stale_ns );
+			frames.end( );
 			const bool healed = frames.present( false, 20 * ms + LatencyFrames::stale_ns ) == 4;
 
 			return queued && own && not_twice && healed;
@@ -170,7 +119,8 @@ namespace p2sr::tests {
 			};
 
 			const bool sequences = handoff.next_sequence( ) == 1 && frame( 5 ) == 1 && frame( 6 ) == 2;
-			const bool in_order  = took( handoff, 5 ) && took( handoff, 6 ) && took( handoff, 0 );
+			const bool next      = handoff.next_frame( ) == 5;
+			const bool in_order  = next && took( handoff, 5 ) && took( handoff, 6 ) && took( handoff, 0 );
 
 			// a remade swapchain drops the older ones.
 			frame( 7 );
@@ -244,7 +194,6 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "fixes_latency_pacer", test_latency_pacer },
 		    { "fixes_latency_path_choice", test_latency_path_choice },
 		    { "fixes_latency_present_ids", test_latency_present_ids },
 		    { "fixes_latency_frames", test_latency_frames },

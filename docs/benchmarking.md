@@ -147,8 +147,7 @@ Every mode runs in the same game. Borderless and fullscreen take the
 screen's size. The window is 1024x576 (#1167).
 After each mode the bench runs `p2sr_status`, and the summary lists its `present:` line: the mode,
 size, refresh rate and vsync the game asked DXVK for, and how many frames DXVK may queue, then its
-`low latency:` line: the path Low latency took (Reflex, Anti-Lag 2 or the client's pacing, and
-why). `-LatencyMode client|reflex|boost|anti_lag` sets the Video page's NVIDIA Reflex and AMD Anti-Lag 2
+`low latency:` line: the client's pacing, with Reflex or Anti-Lag 2 on top of it or why not. `-LatencyMode client|reflex|boost|anti_lag` sets the Video page's NVIDIA Reflex and AMD Anti-Lag 2
 rows for the run (#1177, #1180; client is both Off, boost is Reflex's On + Boost). With
 `-DriverTimings`, on an NVIDIA GPU with the layer loaded, each mode's trace also collects the
 driver's own times of every frame (`p2sr_latency_timings`, `vkGetLatencyTimingsNV`, with Reflex's
@@ -159,8 +158,8 @@ before the warmup. `-DxvkConfig '<options>'` sets `DXVK_CONFIG` for the run's ga
 (`P2SR_NO_VULKAN_LAYER=1`), to measure what the layer costs.
 
 **Input to display** (#1176) is the end-to-end measure on any GPU: from the frame's input read to
-the driver saying it showed the frame's present (`vkWaitForPresentKHR`, timed by a thread of the
-client's Vulkan layer while the trace runs; [re/latency.md](re/latency.md#display-time-per-frame-p2sr_trace)).
+the display taking the frame with vsync, and to the GPU having drawn it without, as the picture goes out right then
+(threads of the client's Vulkan layer time it while the trace runs; [re/latency.md](re/latency.md#how-a-frame-ends)).
 It needs the layer and a driver with `VK_KHR_present_wait`, which DXVK turns on where it exists;
 the summary says why there is none otherwise. In a composed window "shown" is when the compositor
 took the frame, not when light left the screen.
@@ -254,7 +253,7 @@ columns (`qpc` is the next frame's start, `frame_ms` the frame's length) it has:
 | `present_qpc`, `presented_qpc` | its `IDirect3DDevice9::Present` called and returned (DXVK took the frame) |
 | `input_to_present_ms` | `presented_qpc - input_qpc` in ms; -1 where either is missing |
 | `mouse_messages` | mouse messages the game thread took from its queue during the frame; -1 where not counted (Linux) |
-| `displayed_qpc` | the driver said the frame's present was shown (`vkWaitForPresentKHR` returned in the client's Vulkan layer); 0 where not known |
+| `displayed_qpc` | with vsync the driver said the display took the frame, without the GPU had drawn it; 0 where not known |
 | `input_to_display_ms` | `displayed_qpc - input_qpc` in ms; -1 where either is missing |
 
 The `*_qpc` columns are the steady clock's ticks (QueryPerformanceCounter on Windows), in
