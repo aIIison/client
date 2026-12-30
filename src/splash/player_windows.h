@@ -34,7 +34,7 @@ namespace p2sr::splash {
 
 		// starts opening the film's files in folder, on threads of their own: next to a loading game that takes as long as
 		// making the device.
-		void open_files( const std::wstring& folder, float volume );
+		void open_files( const std::wstring& folder, float volume, const menu_sounds_t& menu );
 
 		// waits for them, and gets the first pictures ready. false when the film can't be played.
 		bool open( ID3D11Device* device );

@@ -11,9 +11,11 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 extern char** environ;
@@ -148,13 +150,15 @@ namespace p2sr::os {
 	}
 
 	bool start_splash( const std::string& client_folder, const std::string& user_data, std::int32_t volume,
-	                   const std::string& caption ) {
+	                   const std::string& caption, const splash_question_t* question ) {
 		if( !splash_installed( client_folder ) )
 			return false;
 
-		const std::string process = std::to_string( getpid( ) );
-		std::string       arguments[]{ client_folder + "/p2sr_splash", client_folder + "/splash", user_data,
-		                               std::to_string( volume ), process, caption };
+		const std::string          process = std::to_string( getpid( ) );
+		std::vector< std::string > arguments{ client_folder + "/p2sr_splash", client_folder + "/splash", user_data,
+		                                      std::to_string( volume ), process, caption };
+		if( question )
+			arguments.insert( arguments.end( ), { question->m_game_folder, std::to_string( question->m_menu_volume ) } );
 
 		program_t program;
 		program.m_environment = film_environment( );
@@ -204,6 +208,19 @@ namespace p2sr::os {
 
 	bool splash_covers( ) {
 		return ask( { question_t::covers } ) != 0;
+	}
+
+	choice_t wait_for_splash_answer( ) {
+		constexpr std::chrono::milliseconds look_time{ 15 };
+
+		while( splash_plays( ) ) {
+			if( const std::int32_t answer = ask( { question_t::choice } ) )
+				return static_cast< choice_t >( answer - 1 );
+
+			std::this_thread::sleep_for( look_time );
+		}
+
+		return choice_t::unavailable;
 	}
 
 	void hand_over_splash( std::uint32_t process ) {

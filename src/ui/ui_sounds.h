@@ -49,6 +49,11 @@ namespace p2sr {
 	// ui_sound_t n): the first in precedence. false for none.
 	bool first_sound( std::uint32_t pending, ui_sound_t& sound ) noexcept;
 
+	// their settings (settings/menu_sounds.h), which the startup film reads before there is a client.
+	inline constexpr const char* menu_sounds_setting{ "audio.menu_sounds" };
+	inline constexpr const char* menu_volume_setting{ "audio.menu_sounds_volume" };
+	inline constexpr float       default_menu_volume{ 0.8f };
+
 	// hovers closer together than this make no sound, so sweeping the
 	// pointer down a list doesn't rattle.
 	inline constexpr double hover_interval{ 0.08 };

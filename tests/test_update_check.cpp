@@ -10,6 +10,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "update_check/semver.h"
 #include "update_check/update_check.h"
 #include "update_test_support.h"
 
@@ -26,6 +27,7 @@ namespace p2sr::tests {
 	namespace {
 		using update_check::check;
 		using update_check::check_result_t;
+		using update_check::check_setting;
 		using update_check::choices_t;
 		using update_check::compare_versions;
 		using update_check::dev_build;
@@ -38,10 +40,13 @@ namespace p2sr::tests {
 		using update_check::parse_offers;
 		using update_check::parse_releases;
 		using update_check::parse_version;
+		using update_check::prereleases_setting;
 		using update_check::read_choices;
 		using update_check::read_offers;
 		using update_check::release_t;
 		using update_check::stage_release;
+		using update_check::test_key_setting;
+		using update_check::test_url_setting;
 		using update_check::update_state_t;
 		using update_check::UpdateCheck;
 		using update_check::version_t;
@@ -319,7 +324,7 @@ namespace p2sr::tests {
 		bool off_and_dev_never_ask( UpdateCheck::sources_t sources, const fake_releases_t& releases, Events& events,
 		                            Config& config, const settings::AboutRows& about ) {
 			// the setting off: no request, the About line says so.
-			config.set_toggle( config.find( UpdateCheck::setting_name ), false );
+			config.set_toggle( config.find( check_setting ), false );
 			const std::size_t asked = releases.m_requests;
 			UpdateCheck       off;
 			bool              passed = off.install( sources ) && off.done( ) && !off.enabled( ) &&
@@ -327,7 +332,7 @@ namespace p2sr::tests {
 			off.remove( );
 
 			// a development build: no request, no listener.
-			config.set_toggle( config.find( UpdateCheck::setting_name ), true );
+			config.set_toggle( config.find( check_setting ), true );
 			sources.m_version = "0.0.0-dev";
 			UpdateCheck dev;
 			passed = passed && dev.install( sources ) && dev.done( ) && events.listener_count( event_t::frame ) == 0 &&
@@ -350,7 +355,7 @@ namespace p2sr::tests {
 
 			// config.ini's value, as a game test writes it.
 			setting_info_t test_url{ };
-			test_url.m_name        = UpdateCheck::test_url_setting;
+			test_url.m_name        = test_url_setting;
 			test_url.m_owner       = "client";
 			test_url.m_section     = "Updates";
 			test_url.m_label       = "Releases address";
@@ -629,7 +634,7 @@ namespace p2sr::tests {
 			       check.install_step( ) == dev_install_t::confirming ) )
 				return false;
 
-			if( !( config.set_toggle( config.find( UpdateCheck::prereleases_setting ), false ) &&
+			if( !( config.set_toggle( config.find( prereleases_setting ), false ) &&
 			       check.install_step( ) == dev_install_t::idle ) )
 				return false;
 
@@ -678,7 +683,7 @@ namespace p2sr::tests {
 
 			// the test's release key, as a game test writes it.
 			setting_info_t test_key{ };
-			test_key.m_name        = UpdateCheck::test_key_setting;
+			test_key.m_name        = test_key_setting;
 			test_key.m_owner       = "client";
 			test_key.m_section     = "Updates";
 			test_key.m_label       = "Release key";

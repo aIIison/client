@@ -953,7 +953,7 @@ namespace p2sr::tests {
 				return false;
 
 			float      value{ };
-			const bool defaults = sounds.enabled( ) && sounds.volume( ) == settings::MenuSounds::default_volume &&
+			const bool defaults = sounds.enabled( ) && sounds.volume( ) == default_menu_volume &&
 			                      menu_sounds.value( settings::MenuSounds::enabled_command, value ) && value == 1.0f;
 
 			// set by command name; the volume is clamped, bad input refused.
@@ -967,7 +967,7 @@ namespace p2sr::tests {
 			                     !menu_sounds.set( "volume", "1" ) && !menu_sounds.value( "volume", value );
 
 			// the Settings list leaves the row to the Audio page, and it goes with removal.
-			const setting_info_t* info     = config.info( config.find( settings::MenuSounds::enabled_setting ) );
+			const setting_info_t* info     = config.info( config.find( menu_sounds_setting ) );
 			const bool            unlisted = info && !settings::SettingsModel::listed( *info );
 			menu_sounds.remove( );
 			const bool removed = !menu_sounds.value( settings::MenuSounds::enabled_command, value );

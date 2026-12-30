@@ -2,7 +2,7 @@
 
 #include "coop/robot_switch.h"
 #include "game_options_model.h"
-#include "settings/menu_sounds.h"
+#include "ui_sounds.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -269,7 +269,7 @@ namespace p2sr::game_options {
 	    { "snd_mute_losefocus", 1.0f },
 	    { "voice_scale", 1.0f },
 	    { "p2sr_menu_sounds", 1.0f },
-	    { "p2sr_menu_sounds_volume", settings::MenuSounds::default_volume },
+	    { "p2sr_menu_sounds_volume", default_menu_volume },
 	    { "sensitivity", 3.0f },
 	    { "m_pitch", 0.022f },
 	    { "m_rawinput", 1.0f },

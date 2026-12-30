@@ -74,14 +74,14 @@ namespace p2sr::splash {
 		return false;
 	}
 
-	bool Player::start( float volume ) {
+	bool Player::start( float volume, const menu_sounds_t& menu ) {
 		for( picture_t& picture : m_pictures ) {
 			picture.m_frame = m_ffmpeg.m_make_frame( );
 			if( !picture.m_frame )
 				return false;
 		}
 
-		m_sound.open( m_ffmpeg, m_folder + "/sound.flac", m_steam, volume );
+		m_sound.open( m_ffmpeg, m_folder + "/sound.flac", m_steam, volume, menu );
 		m_thread = std::thread{ &Player::prepare, this };
 
 		// start with a few pictures in hand.

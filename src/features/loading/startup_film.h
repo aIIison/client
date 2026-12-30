@@ -16,6 +16,9 @@ namespace p2sr::startup_film {
 	// the same from the text of settings.ini and of the game's config.cfg. what isn't in them is at its default.
 	std::int32_t read_volume( const std::string& settings, const std::string& game_config );
 
+	// how loud the menu's sounds are in the film's question, in the same percent; 0 when they are switched off.
+	std::int32_t read_menu_volume( const std::string& settings, const std::string& game_config );
+
 	// test runs only (-p2sr_test): one that is about the film sets it to anything. the others start without the film.
 	inline constexpr const char* test_variable{ "P2SR_STARTUP_FILM" };
 

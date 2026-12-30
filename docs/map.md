@@ -204,8 +204,12 @@ their loading screen as always.
 A restart's film has a line of text low on it that says what the restart changes (`src/splash/caption.cpp`). It isn't in
 the film's file: it is drawn for the window's size, and is gone before the logo comes. While `p2sr` installs an update
 under the film (`src/boot/boot_film.cpp`, [releasing.md](releasing.md)), the text says that, with `os::say_on_splash( )`. The
-film's own volume is on top of
-the game's master volume.
+film's own volume is on top of the game's master volume.
+
+After a game with instant savestates the film asks whether this one has them too (`src/splash/question.cpp`). It stands
+still once the lights are on, `question_picture`, and goes on from there with the answer, which `p2sr` waits for in
+`os::wait_for_splash_answer( )` before it starts the game. Only then does the window take the mouse and the keyboard. Where no
+film can play, a dialog of the system asks the same.
 
 Its two files, `film.mp4` (on Linux `film.webm`, in VP9) and `sound.flac`, aren't in the repository. Without them, or
 where it can't play, the boot screen and the restart's cover do its work.

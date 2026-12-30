@@ -339,13 +339,13 @@ namespace p2sr::boot {
 
 			give_steam_runtime( command );
 
-			// after a game with instant savestates, ask whether this one has them too.
-			const bool test_mode = !options.m_test_script.empty( );
-			choose_instant_savestates( data_folder, test_mode );
-
 			// the start script and the game's program are both in the game's folder.
 			const folders_t folders{ client_folder, data_folder, folder_of( command[ linux_game_index( command ) ] ) };
-			if( start_film( folders, test_mode ) &&
+
+			// after a game with instant savestates, ask whether this one has them too.
+			const bool test_mode  = !options.m_test_script.empty( );
+			const bool film_asked = choose_instant_savestates( folders, test_mode );
+			if( ( film_asked || start_film( folders, test_mode ) ) &&
 			    install_behind_film( folders, update_check::linux_package, test_mode, version ) )
 				return start_updated( client_folder, version, argv );
 

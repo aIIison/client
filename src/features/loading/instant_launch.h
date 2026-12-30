@@ -1,11 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 // instant savestates belong to one game, not to a setting: Practice mode's restart starts a game with them, and the
 // next start asks whether to keep them or to start for runs. the answer holds for that start only. no OS calls: the
-// boot step shows the question through os/dialog.h.
+// boot step shows the question, in the startup film (splash/question.h) or through os/dialog.h.
 namespace p2sr::game_restart {
 	// in the user data folder: the last game ran with instant savestates.
 	inline constexpr const char* instant_mark_name{ "instant_savestates_ran" };
@@ -57,7 +58,6 @@ namespace p2sr::game_restart {
 	// the boot step's decision. a restart's resume file decides for itself, so a restart never asks; nor does a start
 	// after a game without them. test_mode with a test answer ("with" or "without") answers in place of ask, which
 	// shows the dialog.
-	using ask_fn_t = answer_t ( * )( );
 	launch_choice_t choose_at_boot( const std::string& folder, bool test_mode, const std::string& test_answer,
-	                                ask_fn_t ask );
+	                                const std::function< answer_t( ) >& ask );
 }

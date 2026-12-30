@@ -2,6 +2,7 @@
 
 #include "cfg_text.h"
 #include "config_file.h"
+#include "ui_sounds.h"
 #include "user_data.h"
 
 #include <algorithm>
@@ -10,20 +11,20 @@
 
 namespace p2sr::startup_film {
 	namespace {
-		std::int32_t film_volume( const std::string& settings ) {
-			std::int32_t   volume = default_volume;
+		// a number in settings.ini; what isn't in it is at its default.
+		double read_number( const std::string& settings, const char* name, setting_type_t type, double default_value ) {
 			ini_document_t document{ };
 			if( parse_ini( settings, settings_file_version, false, document ) == ini_parse_t::unusable )
-				return volume;
+				return default_value;
 
+			double number = default_value;
 			for( const ini_line_t& line : document.m_lines ) {
 				double value{ };
-
-				if( line.m_name == volume_setting && parse_config_number( setting_type_t::integer, line.m_value, value ) )
-					volume = static_cast< std::int32_t >( std::clamp( value, 0.0, 100.0 ) );
+				if( line.m_name == name && parse_config_number( type, line.m_value, value ) )
+					number = value;
 			}
 
-			return volume;
+			return number;
 		}
 
 		// the game writes a value below 1 without its 0: volume ".5".
@@ -45,7 +46,17 @@ namespace p2sr::startup_film {
 	}
 
 	std::int32_t read_volume( const std::string& settings, const std::string& game_config ) {
-		return heard_volume( film_volume( settings ), game_volume( game_config ) );
+		const double film = read_number( settings, volume_setting, setting_type_t::integer, default_volume );
+		return heard_volume( static_cast< std::int32_t >( std::clamp( film, 0.0, 100.0 ) ), game_volume( game_config ) );
+	}
+
+	// the game plays them as strong as their setting says, times its own volume.
+	std::int32_t read_menu_volume( const std::string& settings, const std::string& game_config ) {
+		if( read_number( settings, menu_sounds_setting, setting_type_t::toggle, 1.0 ) == 0.0 )
+			return 0;
+
+		const double volume = read_number( settings, menu_volume_setting, setting_type_t::decimal, default_menu_volume );
+		return heard_volume( 100, static_cast< float >( std::clamp( volume, 0.0, 1.0 ) ) * game_volume( game_config ) );
 	}
 
 	bool plays( bool test_mode ) {

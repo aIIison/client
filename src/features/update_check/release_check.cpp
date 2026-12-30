@@ -1,12 +1,14 @@
+#include "release_check.h"
+
 #include "boot_update.h"
 #include "config_file.h"
 #include "files.h"
 #include "http_body.h"
 #include "json.h"
+#include "semver.h"
 #include "sha256.h"
 #include "shell.h"
 #include "text.h"
-#include "update_check.h"
 
 #include <cstring>
 #include <filesystem>
@@ -484,15 +486,15 @@ namespace p2sr::update_check {
 			const bool on     = value != 0.0;
 
 			// the rows, and then the test's.
-			if( toggle && line.m_name == UpdateCheck::setting_name )
+			if( toggle && line.m_name == check_setting )
 				choices.m_check = on;
-			else if( toggle && line.m_name == UpdateCheck::prereleases_setting )
+			else if( toggle && line.m_name == prereleases_setting )
 				choices.m_prereleases = on;
-			else if( toggle && line.m_name == UpdateCheck::install_setting )
+			else if( toggle && line.m_name == install_setting )
 				choices.m_install = on;
-			else if( line.m_name == UpdateCheck::test_url_setting )
+			else if( line.m_name == test_url_setting )
 				choices.m_test_url = line.m_value;
-			else if( line.m_name == UpdateCheck::test_key_setting )
+			else if( line.m_name == test_key_setting )
 				choices.m_test_key = line.m_value;
 		}
 

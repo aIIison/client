@@ -1,7 +1,9 @@
 #pragma once
 
 #include "caption.h"
+#include "layer_windows.h"
 #include "player_windows.h"
+#include "question.h"
 #include "windows_headers.h"
 
 #include <d3d11_4.h>
@@ -11,6 +13,7 @@
 #include <cstdint>
 #include <future>
 #include <string>
+#include <vector>
 
 // the film's window: right over the game's, or where that will be, and see-through where the film is.
 namespace p2sr::splash {
@@ -18,7 +21,8 @@ namespace p2sr::splash {
 		std::wstring m_place_file;  // where the game's window was, for the next start
 		DWORD        m_game{ };     // the game's process
 		std::string  m_caption;     // a line of text low on the film, or empty
-		std::string  m_font_file;   // for that
+		std::string  m_fonts;       // the folder of the client's fonts
+		bool         m_asks{ };     // it stands still for the question until the player answers
 	};
 
 	class Window {
@@ -48,6 +52,7 @@ namespace p2sr::splash {
 			double       m_longest{ };    // the longest time between two draws, in ms
 			bool         m_composed{ };   // Windows paced the drawing
 			bool         m_captioned{ };  // there was a text over it
+			double       m_asked{ };      // how long it stood still for the question, in seconds
 		};
 
 		const numbers_t& numbers( ) const noexcept {
@@ -62,12 +67,20 @@ namespace p2sr::splash {
 		void  fit( );
 		void  draw( );
 		void  draw_picture( const picture_t& picture, float shown );
-		void  make_caption( IDCompositionVisual* all );
 		void  say( const std::string& text );
 		void  draw_text( );
 		void  place_caption( );
-		void  show_caption( float shown );
 		float opacity( double now ) const;
+
+		// -- the question --
+
+		void draw_question_parts( );
+		void place_question( );
+		void show_question( double seconds );
+		void hold( double now );
+		void ask_player( );
+		bool answer_player( UINT message, WPARAM wparam, LPARAM lparam );
+		void go_on( );
 
 		// -- where it is --
 
@@ -108,12 +121,15 @@ namespace p2sr::splash {
 		ComPtr< IDCompositionVisual >    m_visual;        // the film's
 		HANDLE                           m_next_draw{ };  // signalled when the next picture can be drawn
 
-		// the text: a picture of its own above the film, as sharp as the screen is.
-		ComPtr< IDCompositionVisual >      m_caption;
-		ComPtr< IDCompositionEffectGroup > m_caption_look;
-		std::future< image_t >             m_caption_picture;  // as it is drawn
-		caption_time_t                     m_caption_time;
-		float                              m_caption_shown{ };
+		// the text.
+		Layer                  m_caption;
+		std::future< layer_t > m_caption_picture;  // as it is drawn
+		caption_time_t         m_caption_time;
+
+		// the question.
+		Question                              m_question;
+		Layer                                 m_question_layers[ question_layers ];
+		std::future< std::vector< layer_t > > m_question_pictures;  // as they are drawn
 
 		// the clock: when the first picture showed, and the last one that did.
 		double       m_start{ };

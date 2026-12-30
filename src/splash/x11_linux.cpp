@@ -90,6 +90,13 @@ namespace p2sr::splash {
 		       find_function( library, "XGetWindowAttributes", m_x11.m_window ) &&
 		       find_function( library, "XQueryTree", m_x11.m_tree ) &&
 		       find_function( library, "XTranslateCoordinates", m_x11.m_translate ) &&
+		       find_function( library, "XSelectInput", m_x11.m_select_input ) &&
+		       find_function( library, "XPending", m_x11.m_pending ) &&
+		       find_function( library, "XNextEvent", m_x11.m_next_event ) &&
+		       find_function( library, "XLookupKeysym", m_x11.m_key ) &&
+		       find_function( library, "XSetInputFocus", m_x11.m_set_focus ) &&
+		       find_function( library, "XCreateFontCursor", m_x11.m_font_cursor ) &&
+		       find_function( library, "XDefineCursor", m_x11.m_define_cursor ) &&
 		       find_function( library, "XSync", m_x11.m_sync );
 	}
 

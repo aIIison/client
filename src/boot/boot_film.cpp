@@ -7,6 +7,7 @@
 #include "loading/startup_film.h"
 #include "splash.h"
 #include "text.h"
+#include "update_check/semver.h"
 #include "version.h"
 
 #include <array>
@@ -84,7 +85,7 @@ namespace p2sr::boot {
 		}
 	}
 
-	bool start_film( const folders_t& folders, bool test_mode ) {
+	bool start_film( const folders_t& folders, bool test_mode, bool asks ) {
 		// a restart brought one along, or an update went in behind it. without a data folder the client doesn't start, and
 		// nobody would end the film.
 		if( folders.m_data.empty( ) || os::splash_plays( ) || !startup_film::plays( test_mode ) )
@@ -94,11 +95,13 @@ namespace p2sr::boot {
 		std::string game_config;
 		read_file( folders.m_game + "/portal2/cfg/config.cfg", game_config );
 
-		const std::int32_t volume = startup_film::read_volume( read_settings( folders.m_data ), game_config );
-		if( !os::start_splash( folders.m_client, folders.m_data, volume, { } ) )
+		const std::string           settings = read_settings( folders.m_data );
+		const std::int32_t          volume   = startup_film::read_volume( settings, game_config );
+		const os::splash_question_t question{ folders.m_game, startup_film::read_menu_volume( settings, game_config ) };
+		if( !os::start_splash( folders.m_client, folders.m_data, volume, { }, asks ? &question : nullptr ) )
 			return false;
 
-		write_log( "[p2sr] the startup film plays" );
+		write_log( "[p2sr] the startup film plays%s", asks ? " and asks about instant savestates" : "" );
 		return true;
 	}
 

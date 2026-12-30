@@ -25,6 +25,9 @@ namespace p2sr::os::splash_message {
 	// ends the film at once: something below it needs the player.
 	inline constexpr UINT close{ WM_APP + 5 };
 
+	// answers which choice the player took of the question it asks, counted from 1; 0 before that.
+	inline constexpr UINT choice{ WM_APP + 6 };
+
 	// what WM_COPYDATA has: a line of text low on the film, in UTF-8. an empty one takes it away.
 	inline constexpr ULONG_PTR   text{ 1 };
 	inline constexpr std::size_t most_text{ 200 };

@@ -613,7 +613,7 @@ namespace p2sr::tests {
 			const auto named = []( const char* row ) { return row_steps( row ).m_rule != step_rule_t::automatic; };
 			passed           = passed && named( crosshair::size_setting ) && named( crosshair::gap_setting ) &&
 			         named( crosshair::thickness_setting ) && named( game_options::CvarRows::slow_speed_setting ) &&
-			         named( MenuSounds::volume_setting ) && named( game_options::remembered_fov.m_setting ) &&
+			         named( menu_volume_setting ) && named( game_options::remembered_fov.m_setting ) &&
 			         named( game_options::remembered_viewmodel_fov.m_setting ) &&
 			         named( game_options::remembered_fps_max.m_setting ) &&
 			         named( game_options::remembered_fps_max.m_cvar ) && named( game_options::remembered_fov.m_cvar );

@@ -45,6 +45,22 @@ namespace p2sr::splash {
 
 		// XFixes' name for what of a window hears the mouse.
 		constexpr int input_shape{ 2 };
+
+		// X11's names: the events, the ones a window asks for, and the keys.
+		constexpr int  key_press{ 2 };
+		constexpr int  button_press{ 4 };
+		constexpr int  button_release{ 5 };
+		constexpr int  mouse_move{ 6 };
+		constexpr long player_events{ 1 << 0 | 1 << 2 | 1 << 3 | 1 << 6 };
+
+		constexpr unsigned int  left_button{ 1 };
+		constexpr unsigned int  arrow_cursor{ 68 };
+		constexpr int           focus_reverts{ 1 };  // PointerRoot: to whatever the mouse is on
+		constexpr unsigned long up_key{ 0xff52 };
+		constexpr unsigned long down_key{ 0xff54 };
+		constexpr unsigned long return_key{ 0xff0d };
+		constexpr unsigned long number_enter_key{ 0xff8d };
+		constexpr unsigned long escape_key{ 0xff1b };
 	}
 
 	Window::Window( const Display& display ) : m_display( display ), m_painter( display ), m_windows( display ) {
@@ -60,7 +76,7 @@ namespace p2sr::splash {
 		watch( options.m_game );
 
 		const x_visual_t* const visual = m_painter.choose_visual( );
-		return visual && make_window( *visual ) && leave_mouse_alone( ) && m_painter.open( m_window );
+		return visual && make_window( *visual ) && take_mouse( false ) && m_painter.open( m_window );
 	}
 
 	// no window manager handles it: no frame, no keyboard, no task bar.
@@ -85,8 +101,8 @@ namespace p2sr::splash {
 		return true;
 	}
 
-	// it goes through the window to what is below.
-	bool Window::leave_mouse_alone( ) const {
+	// it goes through the window to what is below, but while there is a question.
+	bool Window::take_mouse( bool taken ) const {
 		int ( *start )( void* display, int* first_event, int* first_error );
 		int ( *version )( void* display, int* major, int* minor );
 		xid_t ( *make_region )( void* display, const void* rectangles, int count );
@@ -108,8 +124,9 @@ namespace p2sr::splash {
 		if( !start( display, &unused, &also_unused ) || !version( display, &unused, &also_unused ) )
 			return false;
 
+		// without a region it is the whole window.
 		const xid_t nothing = make_region( display, nullptr, 0 );
-		set_shape( display, m_window, input_shape, 0, 0, nothing );
+		set_shape( display, m_window, input_shape, 0, 0, taken ? 0 : nothing );
 		free_region( display, nothing );
 
 		return true;
@@ -145,6 +162,7 @@ namespace p2sr::splash {
 
 		while( !m_over ) {
 			hear( );
+			hear_player( );
 			if( m_over )
 				break;
 
@@ -184,7 +202,9 @@ namespace p2sr::splash {
 	}
 
 	void Window::draw( ) {
-		const double now    = steady_seconds( );
+		const double now = steady_seconds( );
+		hold( now );
+
 		const double due    = ( now - m_start ) * pictures_per_second;
 		const auto   number = picture_to_show( m_number, due );
 
@@ -194,9 +214,11 @@ namespace p2sr::splash {
 			return;
 		}
 
-		m_numbers.m_longest = std::max( m_numbers.m_longest, ( now - m_last_draw ) * 1000.0 );
-		m_seen              = fade( now - m_last_draw );
+		const double since  = now - m_last_draw;
+		m_numbers.m_longest = std::max( m_numbers.m_longest, since * 1000.0 );
+		m_seen              = fade( since );
 		m_last_draw         = now;
+		m_question.step( static_cast< float >( since ) );
 
 		if( picture->m_step.m_number >= end_picture( ) ) {
 			m_over = true;
@@ -221,11 +243,17 @@ namespace p2sr::splash {
 
 		draw_text( );
 		take_text( );
+		draw_question_parts( );
+		take_question( );
 
 		look_t look{ };
 		look.m_shown     = static_cast< float >( m_seen ) * left_of( step );
 		look.m_with_hole = step.m_part == part_t::hit;
-		look.m_caption   = static_cast< float >( m_seen ) * caption_shown( step, m_caption_time );
+
+		const auto seen                = static_cast< float >( m_seen );
+		look.m_layers[ caption_layer ] = seen * caption_shown( step, m_caption_time );
+		for( std::size_t layer = 0; layer < question_layers; ++layer )
+			look.m_layers[ first_question_layer + layer ] = seen * m_question.shown( layer );
 
 		const double before = steady_seconds( );
 		m_painter.draw( m_place.m_width, m_place.m_height, look );
@@ -247,17 +275,17 @@ namespace p2sr::splash {
 		// drawn with the next picture.
 		m_options.m_caption = text;
 		m_caption_time      = { m_number };
-		m_caption_window    = 0;
+		m_caption_place     = { };
 	}
 
-	// for the window's height, on a thread of its own: it takes a few pictures' time, and doesn't show before that anyway.
+	// for the window's size, on a thread of its own: it takes a few pictures' time, and doesn't show before that anyway.
 	void Window::draw_text( ) {
-		if( m_options.m_caption.empty( ) || m_caption_window == m_place.m_height || m_caption_picture.valid( ) )
+		if( m_options.m_caption.empty( ) || m_caption_place == m_place || m_caption_picture.valid( ) )
 			return;
 
-		m_caption_window  = m_place.m_height;
-		m_caption_picture = std::async( std::launch::async, &draw_caption, m_options.m_font_file, m_options.m_caption,
-		                                m_caption_window );
+		m_caption_place   = m_place;
+		m_caption_picture = std::async( std::launch::async, &draw_caption, m_options.m_fonts, m_options.m_caption,
+		                                m_place.m_width, m_place.m_height );
 	}
 
 	// once it is drawn. without its font the film plays without it.
@@ -266,11 +294,11 @@ namespace p2sr::splash {
 		    m_caption_picture.wait_for( std::chrono::seconds{ 0 } ) != std::future_status::ready )
 			return;
 
-		const image_t picture = m_caption_picture.get( );
-		if( picture.m_pixels.empty( ) )
+		const layer_t picture = m_caption_picture.get( );
+		if( picture.m_image.m_pixels.empty( ) )
 			return;
 
-		m_painter.load_caption( picture );
+		m_painter.load_layer( caption_layer, picture );
 		m_numbers.m_captioned = true;
 	}
 
@@ -290,11 +318,132 @@ namespace p2sr::splash {
 
 	// until another picture is due, or somebody asks something. where the screen paces the draws, that one is due already.
 	void Window::wait_for_next( ) const {
-		const double due     = m_start + next_picture_due( m_number ) / pictures_per_second;
+		// while the film stands still, the question may move.
+		const double picture = m_start + next_picture_due( m_number ) / pictures_per_second;
+		const double due     = m_question.open( ) ? m_last_draw + 0.5 / pictures_per_second : picture;
 		const int    wait_ms = static_cast< int >( std::ceil( ( due - steady_seconds( ) ) * 1000.0 ) );
 
 		pollfd waiting[]{ { m_socket, POLLIN, 0 }, { m_caller, POLLIN, 0 } };
 		poll( waiting, 2, std::max( 0, wait_ms ) );
+	}
+
+	// -- the question --
+
+	// on a thread of its own.
+	void Window::draw_question_parts( ) {
+		if( !m_options.m_asks || m_question.answered( ) || m_question_place == m_place || m_question_pictures.valid( ) )
+			return;
+
+		m_question_place = m_place;
+		m_question.set_size( m_place.m_width, m_place.m_height );
+		m_question_pictures = std::async( std::launch::async, &draw_question, m_options.m_fonts, m_place.m_width,
+		                                  m_place.m_height );
+	}
+
+	void Window::take_question( ) {
+		if( !m_question_pictures.valid( ) ||
+		    m_question_pictures.wait_for( std::chrono::seconds{ 0 } ) != std::future_status::ready )
+			return;
+
+		const std::vector< layer_t > pictures = m_question_pictures.get( );
+		for( std::size_t index = 0; index < pictures.size( ); ++index )
+			m_painter.load_layer( first_question_layer + index, pictures[ index ] );
+
+		// nobody can answer what doesn't show. without the film the boot step asks in a dialog.
+		if( pictures.empty( ) )
+			m_over = true;
+	}
+
+	// the film's clock stands still at the question's picture until there is an answer.
+	void Window::hold( double now ) {
+		const double start = held_start( m_start, now );
+		if( !m_options.m_asks || m_question.answered( ) || start == m_start )
+			return;
+
+		if( !m_question.open( ) )
+			ask_player( );
+
+		m_numbers.m_asked += start - m_start;
+		m_start = start;
+	}
+
+	// it has the mouse and the keyboard until it is answered. no window manager handles the film, so it takes them itself.
+	void Window::ask_player( ) {
+		const x11_t& x11     = m_display.x11( );
+		void* const  display = m_display.handle( );
+
+		m_question.ask( );
+		m_player->sound( ).pause( );
+		alarm( 0 );
+
+		// whatever the player went to meanwhile: only a window that shows takes the keyboard.
+		m_above  = true;
+		m_wanted = true;
+		show_window( true );
+
+		take_mouse( true );
+		x11.m_select_input( display, m_window, player_events );
+		x11.m_define_cursor( display, m_window, x11.m_font_cursor( display, arrow_cursor ) );
+		x11.m_set_focus( display, m_window, focus_reverts, 0 );
+	}
+
+	void Window::go_on( ) {
+		const x11_t& x11     = m_display.x11( );
+		void* const  display = m_display.handle( );
+
+		take_mouse( false );
+		x11.m_select_input( display, m_window, 0 );
+		x11.m_set_focus( display, focus_reverts, focus_reverts, 0 );
+
+		alarm( longest_life_seconds );
+		m_player->sound( ).start( );
+	}
+
+	// what the server told since the last picture.
+	void Window::hear_player( ) {
+		const x11_t& x11 = m_display.x11( );
+
+		while( x11.m_pending( m_display.handle( ) ) > 0 ) {
+			x_event_t event{ };
+			x11.m_next_event( m_display.handle( ), &event );
+			if( !m_question.open( ) )
+				continue;
+
+			m_player->sound( ).play( act( event ) );
+			if( m_question.answered( ) )
+				go_on( );
+		}
+	}
+
+	question_sound_t Window::act( x_event_t& event ) {
+		const auto& input = event.m_input;
+
+		switch( event.m_type ) {
+		case mouse_move:
+			return m_question.point( input.m_x, input.m_y );
+		case button_press:
+			return input.m_button == left_button ? m_question.press( input.m_x, input.m_y ) : question_sound_t::none;
+		case button_release:
+			return input.m_button == left_button ? m_question.release( input.m_x, input.m_y ) : question_sound_t::none;
+		case key_press:
+			break;
+		default:
+			return question_sound_t::none;
+		}
+
+		switch( m_display.x11( ).m_key( &event, 0 ) ) {
+		case up_key:
+			return m_question.key( question_key_t::up );
+		case down_key:
+			return m_question.key( question_key_t::down );
+		case return_key:
+		case number_enter_key:
+			return m_question.key( question_key_t::enter );
+		case escape_key:
+			return m_question.key( question_key_t::escape );
+		default:
+			return question_sound_t::none;
+		}
 	}
 
 	void Window::leave( ) {
@@ -364,9 +513,6 @@ namespace p2sr::splash {
 		m_composited = m_display.composited( );
 		follow_game( );
 		keep_above( );
-
-		// what the server told meanwhile: nobody else reads it.
-		m_display.x11( ).m_sync( m_display.handle( ), 1 );
 	}
 
 	void Window::follow_game( ) {
@@ -409,9 +555,10 @@ namespace p2sr::splash {
 	}
 
 	// over every window while the game is in front. the player may go to another program meanwhile: then it is right
-	// above the game's window, below the others, and goes away where it hides one of them.
+	// above the game's window, below the others, and goes away where it hides one of them. a question stays: it is on no task
+	// bar, so nobody would find it again.
 	void Window::keep_above( ) {
-		m_above = m_windows.in_front( );
+		m_above = m_windows.in_front( ) || m_question.open( );
 		if( !m_above )
 			m_windows.put_above_game( m_window );
 
@@ -473,6 +620,8 @@ namespace p2sr::splash {
 		case question_t::close:
 			m_over = true;
 			return 1;
+		case question_t::choice:
+			return m_question.answered( ) ? static_cast< std::int32_t >( m_question.answer( ) ) + 1 : 0;
 		case question_t::text:
 			say( { message.m_text, strnlen( message.m_text, sizeof( message.m_text ) ) } );
 			return 1;

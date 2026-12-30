@@ -34,9 +34,9 @@ namespace p2sr::splash {
 			m_thread.join( );
 	}
 
-	void Player::open_files( const std::wstring& folder, float volume ) {
+	void Player::open_files( const std::wstring& folder, float volume, const menu_sounds_t& menu ) {
 		m_reader.open_file( folder + L"\\film.mp4" );
-		m_sound.open( folder + L"\\sound.flac", volume );
+		m_sound.open( folder + L"\\sound.flac", volume, menu );
 	}
 
 	bool Player::open( ID3D11Device* device ) {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "update_check/update_check.h"
+#include "update_check/release_check.h"
 
 #include <string>
 
@@ -14,8 +14,9 @@ namespace p2sr::boot {
 		std::string m_game;
 	};
 
-	// covers the start with the film. false where it can't play, and when one plays already.
-	bool start_film( const folders_t& folders, bool test_mode );
+	// covers the start with the film. asks: it has the question about instant savestates in it (os/splash.h). false where
+	// it can't play, and when one plays already.
+	bool start_film( const folders_t& folders, bool test_mode, bool asks = false );
 
 	// swaps a staged update in. true when it did, with its version.
 	bool install_staged( const std::string& client_folder, const update_check::package_kind_t& package,

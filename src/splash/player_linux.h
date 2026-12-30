@@ -36,7 +36,7 @@ namespace p2sr::splash {
 		}
 
 		// gets the first pictures ready. false when they can't be decoded.
-		bool start( float volume );
+		bool start( float volume, const menu_sounds_t& menu );
 
 		Sound& sound( ) noexcept {
 			return m_sound;

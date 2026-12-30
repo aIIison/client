@@ -2,6 +2,7 @@
 
 #include "boot_launch.h"
 #include "events.h"
+#include "files.h"
 #include "test_mode.h"
 #include "tests.h"
 #include "text.h"
@@ -728,6 +729,26 @@ namespace p2sr::tests {
 			return fails_missing_script( events ) && fails_without_listener_room( );
 		}
 
+		bool holds_client( const std::string& program ) {
+			return program.find( ", which couldn't start" ) != std::string::npos;
+		}
+
+		// a header with a class that adds itself (component.h) brings the whole client into whatever includes it. the two
+		// small programs have nothing of it.
+		bool test_programs_without_client( ) {
+			// with its symbols, as Linux builds it, the core is larger than what read_file takes by itself.
+			constexpr std::size_t largest{ 256 * 1024 * 1024 };
+
+			std::string core;
+			std::string boot;
+			std::string splash;
+			if( !read_file( P2SR_CORE_LIBRARY, core, largest ) || !read_file( P2SR_BOOT_PROGRAM, boot, largest ) ||
+			    !read_file( P2SR_SPLASH_PROGRAM, splash, largest ) )
+				return false;
+
+			return holds_client( core ) && !holds_client( boot ) && !holds_client( splash );
+		}
+
 		constexpr test_t tests[]{
 		    { "test script", test_test_script },
 		    { "test mode run", test_test_mode_run },
@@ -745,6 +766,7 @@ namespace p2sr::tests {
 		    { "boot_writable_folders", test_boot_writable_folders },
 		    { "boot_steam_files", test_boot_steam_files },
 		    { "boot_module_path", test_boot_module_path },
+		    { "boot_programs_without_client", test_programs_without_client },
 		};
 	}
 
