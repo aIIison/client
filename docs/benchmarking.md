@@ -202,27 +202,30 @@ the card. Check the game's device and driver before reporting results. The host'
 The latency bench gives gamescope a 1280×720 display. The game starts at 640×360, as in
 ordinary hidden tests, then switches to 1024×576 windowed and 1280×720 borderless and
 fullscreen. The summary shows the mode and size from `p2sr_status` for each trace. A missing
-or unexpected mode or size fails the run. The measurements below used the same display
-size through a temporary wrapper on `f1bf1777`.
+or unexpected mode or size fails the run.
 
-**Radeon RX 7600, 60 Hz.** Ten seconds per mode on `sp_a1_intro3` at the 999 cap.
-The game confirmed the requested sizes in all six traces. Both latency columns start
-at the last input read. Present ends when DXVK returns. Display ends when the driver
-reports presentation to the hidden display. Neither measures a physical monitor.
+**Radeon RX 7600, 60 Hz.** Ten seconds per mode on `sp_a1_intro3` at the 999 cap, Low latency on.
+The core was `ccb3859b` with the benchmark scripts from [#2315](https://github.com/aIIison/client/pull/2315).
+RADV 26.3.2 ran DXVK-native 3.0.2 under headless gamescope 3.16.20. The game confirmed the
+requested sizes. Both latency columns start at the last input read. Present ends when DXVK
+returns. Display ends when the driver reports presentation under Xwayland. Neither measures
+a physical monitor.
 
 | Mode | Vsync | Average FPS | 1% low FPS | Worst frame (ms) | Present p50 / p99 (ms) | Display p50 / p99 (ms) |
 |---|---|---:|---:|---:|---:|---:|
-| Windowed | Off | 990.9 | 684.7 | 4.20 | 1.02 / 1.96 | 1.73 / 2.74 |
-| Borderless | Off | 992.7 | 740.3 | 4.13 | 1.02 / 1.96 | 1.79 / 2.83 |
-| Fullscreen | Off | 991.2 | 666.3 | 5.18 | 0.99 / 2.02 | 1.76 / 2.95 |
-| Windowed | On | 60.0 | 48.8 | 20.66 | 2.10 / 22.78 | 54.56 / 76.23 |
-| Borderless | On | 60.1 | 48.6 | 20.73 | 2.16 / 23.29 | 55.13 / 77.07 |
-| Fullscreen | On | 60.0 | 59.1 | 16.92 | 2.37 / 3.40 | 35.66 / 36.70 |
+| Windowed | Off | 986.2 | 673.0 | 1.94 | 0.99 / 1.93 | 1.69 / 2.68 |
+| Borderless | Off | 982.5 | 636.6 | 3.16 | 1.02 / 1.93 | 1.80 / 2.84 |
+| Fullscreen | Off | 982.6 | 647.8 | 2.03 | 1.00 / 1.92 | 1.78 / 2.80 |
+| Windowed | On | 60.0 | 59.8 | 16.73 | 1.89 / 3.42 | 5.43 / 5.81 |
+| Borderless | On | 60.0 | 59.8 | 16.72 | 1.91 / 3.10 | 5.57 / 5.90 |
+| Fullscreen | On | 60.0 | 59.8 | 16.72 | 1.86 / 2.98 | 5.49 / 5.83 |
 
 All modes used four swapchain images. With vsync on, `p2sr_status` reported FIFO even
 in the two windows where DXVK logged IMMEDIATE. The client's Vulkan layer overrides
-that request. At the same resolution, borderless took about 19 ms longer than fullscreen
-at the median with vsync on ([#2234](https://github.com/aIIison/client/issues/2234)).
+that request. With Low latency on, all three modes stayed at 60 Hz. With it off, the
+two 1280×720 modes still differed by about two refresh intervals. Median time to display
+was 99.80 ms borderless and 66.59 ms fullscreen. Their 1% lows were 30.0 and 58.1 FPS
+([#2234](https://github.com/aIIison/client/issues/2234)).
 
 **Earlier run in WSL2.** With no GPU available under `xvfb-run`, DXVK used llvmpipe.
 All three modes passed and every traced frame paired its input read and render end
