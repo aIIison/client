@@ -124,7 +124,7 @@ namespace p2sr {
 		bool write( const void* data, std::size_t size );
 
 		// visits every console variable a demo records (not FCVAR_DONTRECORD) whose value isn't its default, as SAR
-		// lists them at a demo's start.
+		// lists them at a demo's start. false when it couldn't go through all of them.
 		bool visit_variables( variable_fn_t visit, void* context ) const;
 
 		// from now on every change of such a variable reaches listener, on the game thread only; null stops it.

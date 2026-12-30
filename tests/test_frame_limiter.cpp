@@ -106,7 +106,7 @@ namespace p2sr::tests {
 				accumulated += static_cast< float >( now - last_poll );
 				last_poll = now;
 
-				const double due = frame_due( { now, accumulated, target, precise, last_start, pace } );
+				const double due = frame_due( { now, accumulated, target, precise, last_start + pace } );
 				if( due > 0.0 ) {
 					now = due + ( polls % 21 ) * 0.000001;
 					continue;
@@ -175,7 +175,7 @@ namespace p2sr::tests {
 				accumulated += static_cast< float >( now - last_poll );
 				last_poll = now;
 
-				const double due = frame_due( { now, accumulated, target, true, 0.0, 0.0, hold ? carried : 0.0f } );
+				const double due = frame_due( { now, accumulated, target, true, 0.0, hold ? carried : 0.0f } );
 				if( due > 0.0 ) {
 					now = due + ( ( polls * 7919 ) % ( late_us + 1 ) ) * 0.000001;
 					continue;
@@ -291,40 +291,40 @@ namespace p2sr::tests {
 			constexpr double epsilon = 1e-6;
 
 			// the frame is due when the rest of its interval has passed, at once when it already has.
-			if( !( std::abs( frame_due( { 10.0, 0.001f, 0.004f, true, 0.0, 0.0 } ) - 10.003 ) < epsilon ) ||
-			    frame_due( { 10.0, 0.004f, 0.004f, true, 0.0, 0.0 } ) != 0.0 ||
-			    frame_due( { 10.0, 0.005f, 0.004f, true, 0.0, 0.0 } ) != 0.0 )
+			if( !( std::abs( frame_due( { 10.0, 0.001f, 0.004f, true, 0.0 } ) - 10.003 ) < epsilon ) ||
+			    frame_due( { 10.0, 0.004f, 0.004f, true, 0.0 } ) != 0.0 ||
+			    frame_due( { 10.0, 0.005f, 0.004f, true, 0.0 } ) != 0.0 )
 				return false;
 
 			// pacing counts from the last start and only ever makes it later.
-			if( !( std::abs( frame_due( { 10.0, 0.001f, 0.004f, true, 9.999, 0.006 } ) - 10.005 ) < epsilon ) ||
-			    !( std::abs( frame_due( { 10.0, 0.001f, 0.004f, true, 9.999, 0.002 } ) - 10.003 ) < epsilon ) ||
-			    !( std::abs( frame_due( { 10.0, 0.005f, 0.004f, false, 9.999, 0.006 } ) - 10.005 ) < epsilon ) )
+			if( !( std::abs( frame_due( { 10.0, 0.001f, 0.004f, true, 10.005 } ) - 10.005 ) < epsilon ) ||
+			    !( std::abs( frame_due( { 10.0, 0.001f, 0.004f, true, 10.001 } ) - 10.003 ) < epsilon ) ||
+			    !( std::abs( frame_due( { 10.0, 0.005f, 0.004f, false, 10.005 } ) - 10.005 ) < epsilon ) )
 				return false;
 
 			// nothing to wait for: no precise wait and no pacing, no cap, no time.
-			if( frame_due( { 10.0, 0.001f, 0.004f, false, 9.999, 0.0 } ) != 0.0 ||
-			    frame_due( { 10.0, 0.001f, 0.0f, true, 0.0, 0.0 } ) != 0.0 ||
-			    !( frame_due( { 10.0, 0.001f, 0.004f, true, 0.0, 0.006 } ) - 10.003 < epsilon ) ||
-			    frame_due( { std::nan( "" ), 0.001f, 0.004f, true, 0.0, 0.0 } ) != 0.0 )
+			if( frame_due( { 10.0, 0.001f, 0.004f, false, 0.0 } ) != 0.0 ||
+			    frame_due( { 10.0, 0.001f, 0.0f, true, 0.0 } ) != 0.0 ||
+			    !( frame_due( { 10.0, 0.001f, 0.004f, true, 0.0 } ) - 10.003 < epsilon ) ||
+			    frame_due( { std::nan( "" ), 0.001f, 0.004f, true, 0.0 } ) != 0.0 )
 				return false;
 
 			// a carry of 20 us at 999 fps: the interval is reached, the new time isn't, with the limiter on or just
 			// off.
-			const double carried_on  = frame_due( { 10.0, 0.001001f, 0.001001f, true, 0.0, 0.0, 0.00002f } );
-			const double carried_off = frame_due( { 10.0, 0.001001f, 0.001001f, false, 0.0, 0.0, 0.00002f } );
+			const double carried_on  = frame_due( { 10.0, 0.001001f, 0.001001f, true, 0.0, 0.00002f } );
+			const double carried_off = frame_due( { 10.0, 0.001001f, 0.001001f, false, 0.0, 0.00002f } );
 
 			if( !( std::abs( carried_on - 10.000019 ) < epsilon ) ||
 			    !( std::abs( carried_off - 10.000019 ) < epsilon ) )
 				return false;
 
 			// enough new time, or no carry: the frame runs.
-			if( frame_due( { 10.0, 0.00103f, 0.001001f, true, 0.0, 0.0, 0.00002f } ) != 0.0 ||
-			    frame_due( { 10.0, 0.001001f, 0.001001f, true, 0.0, 0.0, 0.0f } ) != 0.0 )
+			if( frame_due( { 10.0, 0.00103f, 0.001001f, true, 0.0, 0.00002f } ) != 0.0 ||
+			    frame_due( { 10.0, 0.001001f, 0.001001f, true, 0.0, 0.0f } ) != 0.0 )
 				return false;
 
 			// above 1000 fps the interval is the minimum.
-			return std::abs( frame_due( { 10.0, 0.0005f, 0.0005f, true, 0.0, 0.0, 0.0001f } ) - 10.0001 ) < epsilon;
+			return std::abs( frame_due( { 10.0, 0.0005f, 0.0005f, true, 0.0, 0.0001f } ) - 10.0001 ) < epsilon;
 		}
 
 		// the spin margin follows a late wake-up at once and decays slowly.

@@ -3,14 +3,18 @@
 #include <cstddef>
 #include <cstdint>
 
-// the display's supported sizes, for the Resolution list. not part of os.h;
-// the implementations are display_windows.cpp (EnumDisplaySettings) and
+// the display's supported sizes, for the Resolution list, and its refresh rate. not part of
+// os.h; the implementations are display_windows.cpp (EnumDisplaySettings) and
 // display_linux.cpp (SDL2, which owns the game's window there).
 namespace p2sr::os {
 	struct display_size_t {
 		std::int32_t m_width;
 		std::int32_t m_height;
 	};
+
+	// the refresh rate of the display a window is on, rounded to whole Hz; 0 when it isn't known.
+	// it takes a few microseconds.
+	std::int32_t refresh_rate( void* window ) noexcept;
 
 	// more than any display offers once refresh rates and depths are folded.
 	inline constexpr std::size_t max_display_sizes{ 64 };

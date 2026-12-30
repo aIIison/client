@@ -5,7 +5,7 @@
 #include "display_hooks.h"
 #include "events.h"
 #include "feature.h"
-#include "qpc.h"
+#include "refresh_pace.h"
 #include "typed_hook.h"
 
 #include <atomic>
@@ -18,9 +18,9 @@ namespace p2sr {
 		struct ConVar;
 	}
 
-	// partner_view_fps: renders the co-op partner's view (+remote_view, or the other half of a local split screen) at
-	// most N times per second and redraws the last picture in between (docs/performance.md, "Partner view cap"). stock
-	// runs a complete RenderView for it every frame. the controlled view always renders.
+	// partner_view_fps: renders the co-op partner's view (+remote_view, or the other half of a local split screen) N
+	// times per second and redraws the last picture in between (docs/performance.md, "Partner view cap"). stock runs a
+	// complete RenderView for it every frame. the controlled view always renders.
 	class PartnerView : public Feature< PartnerView > {
 	public:
 		PartnerView( );
@@ -35,8 +35,13 @@ namespace p2sr {
 		std::string detail( ) const override;
 		void        report( Report& report ) const override;
 
+		void on_frame( const frame_event_t& event );
+
 		// a new map has new textures and panels.
 		void on_map_loaded( const map_loaded_event_t& event );
+
+		// whether the partner's view is redrawn in the next frame and not in this one.
+		bool redraws_next( ) const noexcept;
 
 		// forgets the last picture, so the next partner frame renders for real.
 		void invalidate( ) noexcept {
@@ -84,7 +89,8 @@ namespace p2sr {
 		std::atomic_int m_max_fps{ };  // 0: every frame
 
 		// the main thread's picture schedule.
-		Qpc::tick_t m_last_render{ };
+		RefreshPace m_pace;
+		Qpc::tick_t m_last_render{ };  // the start of that frame
 		RECT        m_picture_rect{ };
 		bool        m_picture_rect_valid{ };
 

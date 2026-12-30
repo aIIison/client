@@ -107,7 +107,8 @@ with a fixed size, so its content can't move anything around it; laid out alone 
 fraction of a millisecond. The shared icon button tip (ui/icon_button.h) is one too.
 
 Only a box whose size doesn't depend on what is in it may be a boundary: fixed width and height
-(or set by its absolute place), so laying it out alone gives what a full layout would.
+(or set by its absolute place, or the room its parent has left), so laying it out alone gives what a
+full layout would.
 
 ## Plugins hear class changes (#1793)
 
@@ -155,3 +156,20 @@ changed the attribute itself: a text field whose value was refused goes back to 
 
 Why: a page of Settings has thousands of views. Dragging a slider changes one row, and every step ran all of them.
 `UiListDefinition::take_rows` (src/ui/elements/ui_list.h) tells which rows changed.
+
+## A document counts its layouts (#2297)
+
+`Include/RmlUi/Core/ElementDocument.h` and `Source/Core/ElementDocument.cpp`, `P2srLayouts`: how often the document, or a
+part of it, was laid out.
+
+Why: a box on its way to a new size (`src/ui/size_motion.h`) has to know whether what is in it changed. Only then does it have
+to be laid out in its own size again; before, it was in every frame.
+
+## A flex box that fits its content is laid out once for its width (#2308)
+
+`Source/Core/Layout/LayoutDetails.cpp`, `LayoutDetails::GetShrinkToFitWidth`: a flex container's width comes straight from
+`FlexFormattingContext::GetMaxContentSize`.
+
+Why: the container was formatted first and then asked for its width, which it works out with that same function, without
+looking at the first pass. Every flex box in a flex box doubled the work once more. The HUD timer nests five of them, and one
+layout of it took about 1 ms.

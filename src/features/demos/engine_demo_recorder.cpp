@@ -47,9 +47,10 @@ namespace p2sr::demos {
 		return recorder && recorder->write( bytes, size );
 	}
 
-	void EngineDemoRecorder::visit_variables( variable_fn_t visit, void* context ) {
-		if( const DemoRecorderData* recorder = data( ) )
-			recorder->visit_variables( visit, context );
+	bool EngineDemoRecorder::visit_variables( variable_fn_t visit, void* context ) {
+		const DemoRecorderData* recorder = data( );
+
+		return recorder && recorder->visit_variables( visit, context );
 	}
 
 	void EngineDemoRecorder::set_variable_listener( variable_fn_t listener, void* context ) {

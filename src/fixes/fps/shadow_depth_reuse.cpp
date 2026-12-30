@@ -4,6 +4,7 @@
 #include "client.h"
 #include "client/globals.h"
 #include "fixes.h"
+#include "fps/partner_view.h"
 #include "fps/projected_shadow_cache.h"
 #include "game_display.h"
 #include "projected_frustum.h"
@@ -99,6 +100,7 @@ namespace p2sr {
 		cache.set_view_listener( member_callback< &ShadowDepthReuse::begin_view >, this );
 
 		attach_display( get< GameDisplay >( ).handed_over( ) );
+		listen< &ShadowDepthReuse::on_frame >( );
 		listen< &ShadowDepthReuse::on_map_loaded >( );
 	}
 
@@ -135,6 +137,10 @@ namespace p2sr {
 		       std::to_string( m_reused.load( std::memory_order_relaxed ) ) + " reused";
 	}
 
+	void ShadowDepthReuse::on_frame( const frame_event_t& ) {
+		m_pace.frame( Qpc::now( ) );
+	}
+
 	void ShadowDepthReuse::on_map_loaded( const map_loaded_event_t& ) {
 		invalidate( );
 	}
@@ -144,10 +150,14 @@ namespace p2sr {
 		m_viewer_eye = view ? view->origin : vec3_t{ };
 	}
 
-	bool ShadowDepthReuse::fresh( const entry_t& entry, int frame, Qpc::tick_t now ) const noexcept {
-		// drawn this frame, or its refresh isn't due yet.
+	bool ShadowDepthReuse::fresh( const entry_t& entry, int frame ) const noexcept {
+		// drawn this frame.
+		if( entry.m_frame == frame )
+			return true;
+
+		// or its refresh isn't due yet. it comes a frame early when it would share its frame with the partner's view.
 		const int fps = m_max_fps.load( std::memory_order_relaxed );
-		return entry.m_frame == frame || ( fps > 0 && now - entry.m_time < Qpc::frequency( ) / fps );
+		return fps > 0 && !m_pace.due( entry.m_time, Qpc::frequency( ) / fps, get< PartnerView >( ).redraws_next( ) );
 	}
 
 	// C_Portal_Player isn't drawn in its own view, depth maps included, so a map from one player's view lacks that
@@ -205,9 +215,8 @@ namespace p2sr {
 		if( reuse->m_invalidate.exchange( false, std::memory_order_acq_rel ) )
 			reuse->m_entries = { };
 
-		const Qpc::tick_t now   = Qpc::now( );
-		const int         frame = globals->framecount;
-		const key_t       key   = make_key( *view );
+		const int   frame = globals->framecount;
+		const key_t key   = make_key( *view );
 
 		// what does this texture hold already?
 		auto entry = std::find_if( reuse->m_entries.begin( ), reuse->m_entries.end( ),
@@ -215,7 +224,7 @@ namespace p2sr {
 
 		// the same light, still fresh and the same for this view: leave the texture as it is.
 		const bool same_light = entry != reuse->m_entries.end( ) && entry->m_frame >= 0 && entry->m_key == key;
-		const bool reusable   = same_light && reuse->on( ) && reuse->fresh( *entry, frame, now );
+		const bool reusable   = same_light && reuse->on( ) && reuse->fresh( *entry, frame );
 
 		if( reusable && reuse->shareable( *view, *entry ) ) {
 			reuse->repeat_draw_state( );
@@ -237,7 +246,7 @@ namespace p2sr {
 
 		entry->m_texture    = depth;
 		entry->m_frame      = rendered ? frame : -1;
-		entry->m_time       = now;
+		entry->m_time       = reuse->m_pace.start( );
 		entry->m_key        = key;
 		entry->m_viewer     = reuse->m_viewer;
 		entry->m_viewer_eye = reuse->m_viewer_eye;
@@ -252,7 +261,8 @@ namespace p2sr {
 	               "also reuse shadow-depth maps across frames, refreshed this often (0 = off; Run mode needs 30 or "
 	               "more)" } {
 		row( "Rendering", "Shadow refresh rate",
-		     "Times a second shadows are redrawn. Lower is faster, 0 redraws every frame. Runs: 0, or 30 and up." );
+		     "About how many times a second shadows are redrawn. Lower is faster, 0 redraws every frame. Runs: 0, or 30 "
+		     "and up." );
 		performance( );
 		range( 0, 1000, 120 );
 		run_minimum( 30 );

@@ -145,6 +145,11 @@ namespace p2sr::tests {
 				m_watch.tell( command, false );
 			}
 
+			// the engine takes no message of the demo's.
+			void refuse_writes( bool refuses ) {
+				m_sink.m_refuses = refuses;
+			}
+
 			// the client asks for a line, which runs with the next frame.
 			void ask( const command_asker_t& asker, const char* command ) {
 				const CommandWatch::SourceScope from{ m_watch, asker };
@@ -517,6 +522,43 @@ namespace p2sr::tests {
 			       history_is( report, stamp::history_t::incomplete, "Incomplete" );
 		}
 
+		// as many commands as there is room for before the recording, and three in it. the engine takes them, or nothing
+		// until the last of them.
+		stamp::report_t full_then_three( bool refused ) {
+			RecordedConsole console;
+			console.load( "sp_a1_intro3" );
+
+			for( std::size_t index = 0; index < demos::HeldStamps::max_held; ++index )
+				console.run( "save " + std::to_string( index ) );
+
+			console.refuse_writes( refused );
+			console.open( );
+
+			for( const char* const command : { "save a", "save b", "save c" } )
+				console.run( command );
+
+			console.refuse_writes( false );
+
+			return console.close( );
+		}
+
+		// what came first stays in its order, and each one without room is counted once.
+		bool test_bounds_refused( ) {
+			const stamp::report_t taken = full_then_three( false ), refused = full_then_three( true );
+			texts_t               expected = commands( taken );
+
+			if( expected.size( ) != demos::HeldStamps::max_held + 3 )
+				return false;
+
+			expected.resize( demos::HeldStamps::max_held );
+			const texts_t dropped = told( refused, { stamp::message_dropped } );
+
+			return same( "refused", commands( refused ), expected ) && dropped.size( ) == 1 &&
+			       dropped[ 0 ].find( "dropped 3 action messages" ) != std::string::npos &&
+			       history_is( taken, stamp::history_t::complete, "Complete" ) &&
+			       history_is( refused, stamp::history_t::incomplete, "Incomplete" );
+		}
+
 		// -- what a demo never has --
 
 		// chat, sign-ins, paths, what others typed and what the game itself keeps out of demos, before a recording and in
@@ -862,6 +904,7 @@ namespace p2sr::tests {
 		    { "input history: belongs to its level", &test_history_of_a_level },
 		    { "input history: as much as there is room for is complete", &test_full_history },
 		    { "input history: what there is no room for is counted", &test_bounds },
+		    { "input history: a full one and refused writes", &test_bounds_refused },
 		    { "input history: keys lost before the recording", &test_keys_lost_before },
 		    { "input history: nothing private", &test_private_input },
 		    { "input history: a key for a setting", &test_setting_commands },

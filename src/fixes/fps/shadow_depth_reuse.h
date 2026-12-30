@@ -5,7 +5,7 @@
 #include "events.h"
 #include "feature.h"
 #include "math_types.h"
-#include "qpc.h"
+#include "refresh_pace.h"
 #include "server/global_vars.h"
 #include "typed_hook.h"
 
@@ -32,6 +32,8 @@ namespace p2sr {
 
 		std::string detail( ) const override;
 
+		void on_frame( const frame_event_t& event );
+
 		// a new map has new textures, whether it reuses them now or not.
 		void on_map_loaded( const map_loaded_event_t& event );
 
@@ -39,8 +41,8 @@ namespace p2sr {
 		// its origin is the eye).
 		void begin_view( const sdk::CViewSetup* view ) noexcept;
 
-		// also reuses a light's map across frames, refreshing it at most this many times per second (0: same frame
-		// only). a light whose view changes re-renders at once; a moving caster's shadow lags by under 1/fps s.
+		// also reuses a light's map across frames, refreshing it about this many times per second (0: same frame only).
+		// a light whose view changes re-renders at once; a moving caster's shadow lags by under 1/fps s.
 		void set_max_fps( int fps ) noexcept {
 			m_max_fps.store( fps < 0 ? 0 : fps, std::memory_order_relaxed );
 		}
@@ -72,14 +74,14 @@ namespace p2sr {
 		struct entry_t {
 			const void* m_texture{ };
 			int         m_frame{ -1 };  // -1: its render failed
-			Qpc::tick_t m_time{ };
+			Qpc::tick_t m_time{ };      // the start of that frame
 			key_t       m_key{ };
 			const void* m_viewer{ };
 			vec3_t      m_viewer_eye{ };
 		};
 
 		// whether the entry's map is recent enough to stand in for one drawn now.
-		bool fresh( const entry_t& entry, int frame, Qpc::tick_t now ) const noexcept;
+		bool fresh( const entry_t& entry, int frame ) const noexcept;
 
 		// whether the entry's map looks the same from the view that renders now.
 		bool shareable( const sdk::CViewSetup& light, const entry_t& entry ) const noexcept;
@@ -100,6 +102,9 @@ namespace p2sr {
 		// the view whose depth maps render now, and its eye.
 		const void* m_viewer{ };
 		vec3_t      m_viewer_eye{ };
+
+		// which frames refresh them.
+		RefreshPace m_pace;
 
 		// the maps seen last, one per depth texture.
 		std::array< entry_t, 32 > m_entries{ };

@@ -5,6 +5,7 @@
 #include "console.h"
 #include "fixes.h"
 #include "os.h"
+#include "report.h"
 #include "run/run_mode.h"
 #include "x86.h"
 
@@ -32,10 +33,8 @@ namespace p2sr {
 	}
 
 	bool AngleDecay::install( sdk::IClientEntityList* entities ) {
+		// a function that is hooked isn't found.
 		remove( );
-
-		if( m_instance )
-			return false;
 
 		// ApplyMouse, and in it the two calls that find the player's up vector.
 		const auto apply_mouse = &sdk::C_Paint_Input::ApplyMouse;
@@ -43,20 +42,39 @@ namespace p2sr {
 			return false;
 
 		// the arc cosine's call, which only the Windows game has.
+		marked_code_t acos_call{ };
 		if( sdk::C_Paint_Input::apply_mouse_acos.ported( ) ) {
-			const marked_code_t call = sdk::C_Paint_Input::apply_mouse_acos.find( ).mark( 1 );
-			if( !call.lead( ) || !build_thunk( ) )
+			acos_call = sdk::C_Paint_Input::apply_mouse_acos.find( ).mark( 1 );
+			if( !acos_call.lead( ) )
+				return false;
+		}
+
+		if( !install( apply_mouse, acos_call ) )
+			return false;
+
+		// only the test needs the input object, so the rows work without it.
+		m_entities = entities;
+		m_input    = &sdk::input;
+
+		return true;
+	}
+
+	bool AngleDecay::install( const apply_mouse_hook_t::address_t& apply_mouse, const marked_code_t& acos_call ) {
+		remove( );
+
+		if( m_instance )
+			return false;
+
+		if( acos_call.m_start ) {
+			if( !build_thunk( ) )
 				return false;
 
-			m_acos_call = call.m_start.as< std::uint8_t* >( );
+			m_acos_call = acos_call.m_start.as< std::uint8_t* >( );
 			std::memcpy( m_acos_original, m_acos_call, sizeof( m_acos_original ) );
 		}
 
-		// everything was found, so it counts as installed from here on. only the test needs the input object, so the
-		// rows work without it.
+		// everything was found, so it counts as installed from here on.
 		m_function = apply_mouse;
-		m_entities = entities;
-		m_input    = &sdk::input;
 		m_instance = this;
 
 		return true;
@@ -122,8 +140,13 @@ namespace p2sr {
 
 		// off: the game's own call again. the game test reads these lines.
 		if( !enabled ) {
-			if( m_acos_patch.installed( ) && m_acos_patch.remove( ) )
+			if( !m_acos_patch.installed( ) )
+				return;
+
+			if( m_acos_patch.remove( ) )
 				console_detail( "[p2sr] no_minor_angle_decay: the view's arc cosine is the game's again\n" );
+			else
+				m_minor_lost = !m_acos_patch.installed( );
 
 			return;
 		}
@@ -133,15 +156,23 @@ namespace p2sr {
 
 		// on: the call goes to our code.
 		const std::vector< std::uint8_t > original( std::begin( m_acos_original ), std::end( m_acos_original ) );
-		if( m_acos_patch.install( m_acos_call, original, m_thunk ) )
-			console_detail( "[p2sr] no_minor_angle_decay: the view's arc cosine is computed in float\n" );
+		if( !m_acos_patch.install( m_acos_call, original, m_thunk ) )
+			return;
+
+		m_minor_lost = false;
+		console_detail( "[p2sr] no_minor_angle_decay: the view's arc cosine is computed in float\n" );
 	}
 
 	void AngleDecay::set_small_enabled( bool enabled ) {
 		// off: ApplyMouse runs without us again.
 		if( !enabled ) {
-			if( m_ApplyMouse.installed( ) && m_ApplyMouse.remove( ) )
+			if( !m_ApplyMouse.installed( ) )
+				return;
+
+			if( m_ApplyMouse.remove( ) )
 				console_detail( "[p2sr] no_small_angle_decay: off\n" );
+			else
+				m_small_lost = !m_ApplyMouse.installed( );
 
 			return;
 		}
@@ -150,8 +181,23 @@ namespace p2sr {
 			return;
 
 		// on: ApplyMouse goes through us.
-		if( m_ApplyMouse.install< &ApplyMouse >( m_function ) )
-			console_detail( "[p2sr] no_small_angle_decay: an axis the mouse didn't move keeps its angle\n" );
+		if( !m_ApplyMouse.install< &ApplyMouse >( m_function ) )
+			return;
+
+		m_small_lost = false;
+		console_detail( "[p2sr] no_small_angle_decay: an axis the mouse didn't move keeps its angle\n" );
+	}
+
+	void AngleDecay::report_minor( Report& report, bool wanted, const char* idle ) const {
+		// a game that computes it in float already has nothing to replace.
+		const bool        applies = sdk::C_Paint_Input::apply_mouse_acos.ported( );
+		const char* const word    = effect_word( wanted, minor_enabled( ), m_minor_lost, idle );
+
+		report.state( "no_minor_angle_decay", applies ? word : "unsupported" );
+	}
+
+	void AngleDecay::report_small( Report& report, bool wanted, const char* idle ) const {
+		report.state( "no_small_angle_decay", effect_word( wanted, small_enabled( ), m_small_lost, idle ) );
 	}
 
 	bool AngleDecay::upright( int slot ) const noexcept {
@@ -231,6 +277,10 @@ namespace p2sr {
 		m_view.set_small_enabled( on );
 	}
 
+	void SmallAngleDecay::report( Report& report ) const {
+		m_view.report_small( report, on( ), state_word( ) );
+	}
+
 	void SmallAngleDecay::test_command( const sdk::CCommand& command ) {
 		// refused in run mode, though it changes nothing in the game: the angles are the command's own.
 		if( !g_client.get< run_mode::RunMode >( ).may_develop( "p2sr_angle_decay_test" ) )
@@ -279,6 +329,10 @@ namespace p2sr {
 
 	void MinorAngleDecay::set_enabled( bool on ) {
 		get< SmallAngleDecay >( ).view( ).set_minor_enabled( on );
+	}
+
+	void MinorAngleDecay::report( Report& report ) const {
+		get< SmallAngleDecay >( ).view( ).report_minor( report, on( ), state_word( ) );
 	}
 
 }

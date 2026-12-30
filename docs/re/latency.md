@@ -162,13 +162,22 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
   before the due time, then a `pause` spin (`os/precise_wait_windows.cpp`); `clock_nanosleep(
   CLOCK_MONOTONIC, TIMER_ABSTIME )` on Linux. The margin starts at 0.5 ms, rises at once to a
   late wake-up plus 25% and 50 µs, and decays back toward 50 µs while the timer wakes on time.
-- **Pacing (Low latency):** the next frame is due no earlier than the pacing interval after the
-  last frame started (`src/fixes/latency/latency_pacer.h`). The render hook times each Present of the
-  game's device (`src/platform/present_timing.h`); a Present that DXVK holds for longer than its
-  own cost means its queue is full, and the pacing then spaces frame starts at the Presents' rate
-  plus a share of the backlog. A frame it holds past the cap simply overshoots: the limiter's
-  carry (under 10%) or a new schedule (over 10%) handles it, and #580's take-back keeps the host's
-  frame time equal to real time.
+- **Pacing (Low latency, Reflex, Anti-Lag 2):** a frame that reaches the GPU or the display before the one ahead of it is
+  out of the way only waits there, while its input gets older. The Vulkan layer tells when each frame's last commands went
+  to the GPU, when the GPU had drawn it and, with vsync, when the display took it ("How a frame ends" below). From that
+  `LatencyPacer` (`src/fixes/latency/latency_pacer.h`) learns how long a frame is on its way, and starts the next one just
+  early enough to arrive when it is due: 0.1 ms before the GPU is free, 2 ms before the refresh.
+  - A late frame costs frame rate and an early one only latency, so the lead grows fast (half of the error) and shrinks
+    slowly (3%). A game that nothing holds back is never paced.
+  - A frame that simulates takes longer. The frames before it start earlier by that much, so it holds nothing up.
+  - With vsync each missed refresh adds 1 ms to the display's margin, up to half a refresh, and it shrinks again over some
+    2000 frames. Where more than 5% of the refreshes go by without a frame, the GPU is the limit and the margin stays.
+  - A frame it holds past the cap overshoots: the limiter's carry (under 10%) or a new schedule (over 10%) handles it, and
+    #580's take-back keeps the host's frame time equal to real time.
+- **The display's clock:** the driver reports a shown frame up to 2 ms late, by a different amount each time, so the
+  earliest reports say where the refreshes are (`DisplayClock`). The system gives the refresh rate as a whole number
+  (`os::refresh_rate`), so the real period is measured, first after 0.25 s and then over twice as long each time. A result
+  more than 2% off the system's rate is thrown away: with a variable refresh rate the frames come at their own pace.
 - **Priority (Low latency):** the game thread (in the check) and the presenting thread (in
   Present) run at `THREAD_PRIORITY_ABOVE_NORMAL` while the row is on and go back after. MMCSS
   "Games" was not used: its scheduling category puts threads above DXVK's own CS and presenter
@@ -327,8 +336,7 @@ and its log.
   rows say (on NVIDIA also `VK_KHR_present_id` and latency swapchains,
   `VkSwapchainLatencyCreateInfoNV`). The rows then only switch the per-frame mode, live:
   `vkSetLatencySleepModeNV` on or off (and boost) the frame after a change, Anti-Lag 2's mode in
-  `vkAntiLagUpdateAMD` likewise, and the client's pacing steps aside or comes back on the same
-  frame. Before #1205 the extensions went on only when a row was on at the start, so a change
+  `vkAntiLagUpdateAMD` likewise; the client's pacing runs with both (#2298). Before #1205 the extensions went on only when a row was on at the start, so a change
   took a restart. The maintainer accepted the extension's idle cost without an A/B (most games
   keep it on; decisions.md). Without the layer (`P2SR_NO_VULKAN_LAYER=1`, or the manifest
   couldn't be written) `VulkanLayer::start_probe` makes a Vulkan instance of its own on a thread
@@ -413,14 +421,30 @@ the driver's own present and swapchain functions: the layer costs it nothing per
 
 The game's frame starts in `CEngine::Frame` (the frame limiter's hook) and ends at its tail. A
 Present on the game thread belongs to the frame running; with queued rendering, a Present on the
-render thread belongs to the oldest frame that ended (entries older than 100 ms expire). The
+render thread belongs to the oldest frame whose recording ended (entries older than 100 ms expire). The
 present id is the frame's number times 1024; a Present without a frame takes the next id above the
-last. Reflex gets `SIMULATION_START` at the frame's start, `SIMULATION_END` and `RENDERSUBMIT_START`
-at its tail, `RENDERSUBMIT_END` and `PRESENT_START` at the D3D9 `Present`, `PRESENT_END` when it
-returns, and the frame limiter calls `vkLatencySleepNV` (waiting on the layer's timeline semaphore,
-100 ms at most; three timeouts in a row give up to the client's pacing) once per frame before the
-input is read. Anti-Lag 2 gets `vkAntiLagUpdateAMD` with the input stage at the same point and the
-present stage at the Vulkan present.
+last.
+
+- **Reflex** gets `SIMULATION_START` at the frame's start, `SIMULATION_END` at its tail, `RENDERSUBMIT_START` at the frame's
+  first `vkQueueSubmit2`, `RENDERSUBMIT_END` and `PRESENT_START` right before `vkQueuePresentKHR` and `PRESENT_END` after it.
+  Submissions aren't tagged with `VkLatencySubmissionPresentIdNV`: with DXVK 3.0.2 and driver 621.24,
+  `vkGetLatencyTimingsNV` gives a frame the GPU times of another one when they carry its own id, and no frames at all when
+  they carry the next one's. Neither changed the latency.
+- **Anti-Lag 2** gets `vkAntiLagUpdateAMD` with the input stage right before the frame's input is read, and with the present
+  stage and the same frame index right before `vkQueuePresentKHR`, as the extension asks for.
+
+### The driver's wait comes on top of the pacing (#2298)
+
+Before #2298 the client's pacing stepped aside for Reflex and Anti-Lag 2. Measured alone, NVIDIA's wait beats the pacing in no
+case here. With vsync it doesn't shorten the queue at all (50.8 ms input to display, as with everything off). Where the GPU is
+the limit it gets the same input to display, but it holds frames in steps of about 1.6 ms, so short ones lose much of their
+rate (frames of 0.7 ms: 1404 to 589 fps; of 1.2 ms: 859 to 512; of 1.8 ms: 564 to 513; of 2.45 ms and above nothing). So:
+
+- The pacing runs whenever Low latency, Reflex or Anti-Lag 2 is on, and the driver's wait comes right after it.
+- NVIDIA's `lowLatencyMode` and `vkLatencySleepNV` run only while frames take long enough: off below 2.5 ms on average, on
+  again above 2.8 ms. The markers and boost stay on all the time. The sleep waits on the layer's timeline semaphore, 100 ms at
+  most; three timeouts in a row give up to the client's pacing.
+- Anti-Lag 2 always runs. How its wait treats short frames isn't known: no AMD GPU here.
 
 ### Evidence
 
@@ -428,9 +452,7 @@ present stage at the Vulkan present.
   `VK_KHR_present_id` among the device's enabled extensions, and `p2sr_status` reads
   `low latency: Reflex, 1156 driver waits, 0 timed out` after 7 s at `fps_max 240`, in a hidden
   game started unelevated. Before #1201 the same game started elevated had no layer.
-- NVIDIA's own timings (`vkGetLatencyTimingsNV`, `p2sr_latency_timings`) put Reflex 0.25 ms ahead
-  of the client's pacing at a 240 cap, 0.9 ms behind uncapped and 3 ms behind with vsync
-  (`docs/performance.md`), so Client pacing is the default mode.
+- Low latency and Reflex against off, in front: `docs/performance.md`, "Input delay, in front".
 - AMD and Intel: not run (no such GPU here); the choice is covered by `fixes_latency_path_choice`.
 
 ## Display time and a window's vsync through the layer (#1176, #1175)
@@ -455,20 +477,33 @@ vendor's extensions go on every device whose GPU has them (above), so the rows s
 - **Pairing:** the render hook takes the frame trace's frame for each D3D9 `Present` before
   calling DXVK (`FrameMetrics::present_frame`) and hands it to the layer with the vendor path's
   frame through the same ring (`PresentHandoff`); DXVK's `vkQueuePresentKHR` takes it.
-- **The time:** the present id that goes down to the driver (DXVK's own, or Reflex's rewritten
-  one) is queued to a thread of the layer's own, which calls `vkWaitForPresentKHR` for it in
-  slices of 5 ms (200 ms at most) and stamps the steady clock when the driver returns. Waits are in
-  order, and a present id is complete once a later one is, so a frame the display skipped (a newer
-  one replaced it before scan-out) reads as shown with the next one. The thread runs at raised
-  priority and only while the trace queues presents; nothing is queued while the trace is off.
+- **The time:** when the frame ended, below: with vsync when the display took it, without when the GPU had drawn it, as the
+  picture goes out right then.
 - **What "shown" means:** the driver's own word that the present is complete, which the Vulkan
   specification leaves to the platform. With FIFO it is the vblank that scans the image out; in a
   composed window it is when the compositor took the frame. It is not light leaving the screen.
-- **A swapchain or device going away** retires every queued wait (a generation counter) and waits
-  for the thread to leave its current slice, so `vkWaitForPresentKHR` never sees a destroyed
-  swapchain.
 - **DXVK's own waits:** DXVK also calls `vkWaitForPresentKHR` for its FIFO presents, from its own
   thread; two waiters on one swapchain are what DXVK itself does with its frame thread.
+
+### How a frame ends
+
+`FrameEnds` (`src/platform/frame_ends.h`, #2298) follows each present of the game for the pacing and for the frame trace. It
+costs nothing while neither runs.
+
+- **The GPU:** DXVK submits with `vkQueueSubmit2`, and each submission signals DXVK's timeline semaphore with its next value.
+  The layer keeps the value of the frame's last submission, and a thread waits for it with `vkWaitSemaphores`.
+- **With vsync** the last submission only copies the finished picture to the swapchain's image, and it waits for the display
+  to give that image back. It is the one that waits on a semaphore without a value (the acquire's). So there the signal of
+  the submission before it says when the frame was drawn.
+- **The display:** with vsync a second thread waits for the frame's present id with `vkWaitForPresentKHR`. It has its own
+  thread because the GPU is done with the next frame while the display still waits for this one.
+- **Handed over before the present:** `vkQueuePresentKHR` blocks while the display's queue is full, so a frame followed only
+  after it would always seem to be drawn late.
+- Both threads wait in slices of 5 ms, 200 ms at most, at raised priority. A swapchain or device going away retires every
+  present until then and waits for the threads to leave their slice.
+- **Without vsync** the driver's word for a shown frame comes up to 2 ms after the picture went out, in steps. Until #2298 the
+  trace and the HUD's input delay used it there, so they showed 1.0 to 1.4 ms too much and hid most of what the latency
+  settings gain.
 
 ### A window follows `mat_vsync` (#1175)
 
@@ -484,8 +519,8 @@ vendor's extensions go on every device whose GPU has them (above), so the rows s
   modes; otherwise `p2sr_status` says it can't apply. No device Reset, no new swapchain.
 - **Pacing:** DXVK believes the present is immediate, so it doesn't wait for it as it does for its
   own FIFO presents. FIFO holds the frames back at the swapchain instead (the driver blocks the
-  next image), DXVK's frame latency limit then holds the D3D9 `Present`, and Low latency's pacing
-  sees that hold as it does in fullscreen. Measured in `docs/performance.md`.
+  next image) and DXVK's frame latency limit then holds the D3D9 `Present`; Low latency's pacing
+  follows the display as it does in fullscreen. Measured in `docs/performance.md`.
 - **`p2sr_status`:** the `present:` line adds the mode of the game's last Vulkan present, e.g.
   `presented in FIFO (mat_vsync in a window, through the client's Vulkan layer)`.
 - **Status:** Windows, verified in the game (`docs/performance.md`); Linux static (the same layer

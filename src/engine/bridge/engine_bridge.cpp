@@ -152,6 +152,17 @@ namespace p2sr {
 			print( context, line );
 	}
 
+	void EngineBridge::set_frame_trace( FrameMetrics* metrics, trace_fn_t trace, void* context ) noexcept {
+		m_metrics       = metrics;
+		m_trace         = trace;
+		m_trace_context = context;
+		m_key_releases.set_frame_trace( metrics );
+	}
+
+	void EngineBridge::set_frame_recorded( void ( *recorded )( ) ) noexcept {
+		m_frame_recorded = recorded;
+	}
+
 	void EngineBridge::print_status( print_fn_t print, void* context ) const {
 		if( !print )
 			return;
@@ -742,8 +753,13 @@ namespace p2sr {
 		// the frame trace's render stages: one relaxed load while it isn't recording.
 		if( stage == sdk::FRAME_RENDER_START && m_metrics )
 			m_metrics->record_render_start( );
-		else if( stage == sdk::FRAME_RENDER_END && m_metrics )
-			m_metrics->record_render_end( );
+		else if( stage == sdk::FRAME_RENDER_END ) {
+			if( m_metrics )
+				m_metrics->record_render_end( );
+
+			if( m_frame_recorded )
+				m_frame_recorded( );
+		}
 	}
 
 	void EngineBridge::FrameStageNotify( sdk::IBaseClientDLL* client, int stage ) {
@@ -807,6 +823,10 @@ namespace p2sr {
 			// listeners (a challenge mode snap arming) see this load's.
 			bridge->m_game_state->m_challenge_mode = bridge->challenge_mode( );
 			bridge->m_game_state->m_demo_playback  = bridge->m_engine_client->IsPlayingDemo( );
+
+			const sdk::CGlobalVars* server = bridge->loaded_server( );
+			SaveRedirect::loaded_save( ).level_loaded( server && server->eLoadType == sdk::MapLoad_LoadGame );
+
 			bridge->m_events->dispatch( map_loaded_event_t{ bridge->m_level.map( ) } );
 		}
 

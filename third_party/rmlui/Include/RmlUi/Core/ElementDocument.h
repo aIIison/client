@@ -41,6 +41,9 @@ public:
 	/// unless the whole document is laid out then.
 	void P2srDirtyLayoutBoundary(Element* boundary);
 
+	/// p2sr patch (#2297, third_party/rmlui/P2SR_PATCHES.md): how often the document, or a part of it, was laid out.
+	unsigned P2srLayouts() const { return p2sr_layouts; }
+
 	RMLUI_RTTI_DeclareWithParent(ElementDocument, Element)
 
 	ElementDocument(const String& tag);
@@ -178,6 +181,7 @@ private:
 
 	// p2sr patch (#1097): the layout boundaries to lay out at the next update.
 	Vector<ObserverPtr<Element>> p2sr_dirty_boundaries;
+	unsigned p2sr_layouts = 0;
 
 	friend class Rml::Context;
 	friend class Rml::Factory;

@@ -77,8 +77,8 @@ namespace p2sr {
 
 		void disconnect( );
 
-		// the commands and variables whose restrictions are off, for the demos.
-		void report( Report& report ) const;
+		// the commands and variables whose restrictions are off, for the demos. each registry has a state of its own.
+		void report( Report& report, const char* state ) const;
 
 		~ConsoleCommandRegistry( ) {
 			disconnect( );
@@ -88,7 +88,13 @@ namespace p2sr {
 		struct restored_flags_t {
 			sdk::ConCommandBase* m_command{ };
 			int                  m_original{ };
+			int                  m_removed{ };  // of those asked for, the ones it had
 			ModuleWatch          m_owner;
+
+			// what is still off because of us.
+			int off( ) const noexcept {
+				return m_removed & ~m_command->m_nFlags;
+			}
 		};
 
 		// the words of the commands that have some; the strings are literals.
@@ -102,6 +108,7 @@ namespace p2sr {
 		std::vector< std::unique_ptr< sdk::ConCommand > > m_commands;
 		std::vector< command_words_t >                    m_words;
 		std::vector< restored_flags_t >                   m_restored_flags;
+		const char*                                       m_unchanged = "unavailable";  // report's word without any
 	};
 
 	// a command's one argument, 0 or 1; false for anything else.

@@ -21,6 +21,8 @@ namespace p2sr::tests {
 		    ".row { display: flex; gap: 10px; position: absolute; top: 200px; }"
 		    ".part { width: 40px; height: 30px; }"
 		    ".pad { padding: 5px; margin-bottom: 4px; }"
+		    ".alone { width: 200px; height: 90px; }"
+		    ".entry { position: absolute; top: 300px; }"
 		    "</style></head><body>"
 		    "<div id=\"column\" class=\"column\"><div class=\"part\"/>"
 		    "<div id=\"in_column\" class=\"part swap hidden\"/><div class=\"part\"/></div>"
@@ -28,8 +30,14 @@ namespace p2sr::tests {
 		    "<div id=\"in_block\" class=\"part pad swap hidden\"/><div class=\"part\"/></div>"
 		    "<div id=\"row\" class=\"row\"><div class=\"part\"/>"
 		    "<div id=\"in_row\" class=\"part swap hidden\"/></div>"
+		    "<div class=\"alone\" p2sr-layout-boundary=\"1\"><div id=\"page\"><div class=\"part\"/>"
+		    "<div id=\"in_page\" class=\"part swap hidden\"/></div></div>"
+		    "<div class=\"alone entry\" p2sr-layout-boundary=\"1\"><div id=\"entry\"><div class=\"part\"/>"
+		    "<div id=\"in_entry\" class=\"part swap hidden\"/></div></div>"
 		    "<div id=\"glide\" class=\"glide pad\"><div id=\"content\" class=\"part\"/>"
 		    "<div id=\"outer\" class=\"swap hidden\"><div id=\"inner\" class=\"part swap hidden\"/></div></div>"
+		    "<div id=\"list\"/>"
+		    "<div id=\"chip\" class=\"glide swap\"><div id=\"chip_text\" class=\"part\"/></div>"
 		    "</body></rml>" };
 
 		// the page above with a clock the test moves. a document counts as steady once m_steady says so.
@@ -57,6 +65,9 @@ namespace p2sr::tests {
 				m_folds.advance( );
 				m_glides.release( );
 				m_context->Update( );
+
+				if( m_glides.content_changed( ) )
+					m_context->Update( );
 
 				if( m_folds.update( ) )
 					m_context->Update( );
@@ -152,6 +163,16 @@ namespace p2sr::tests {
 			return column && block && row;
 		}
 
+		// a page that is laid out alone moves like any other. a row that scrolls shows another entry at once.
+		bool test_folds_laid_out_alone( ) {
+			FoldPage page;
+			page.show( "in_entry", true );
+			page.frame( 0.0 );
+
+			const bool entry = near( page.length( "entry" ), 60.0f ) && !page.folds( ).moving( );
+			return folds_smoothly( page, "page", "in_page", 30.0f, 60.0f ) && entry;
+		}
+
 		bool test_fold_turns_around( ) {
 			FoldPage page;
 			page.show( "in_column", true );
@@ -203,6 +224,92 @@ namespace p2sr::tests {
 			page.resize( "content", 30.0f );
 			page.frame( 0.0 );
 			return grows && grows_smoothly( page, 90.0f, 30.0f );
+		}
+
+		// at a high frame rate the page is laid out once for each pixel a box or a space moves, not in every frame.
+		bool test_layouts_by_pixels( ) {
+			FoldPage page;
+			page.resize( "content", 50.0f );
+			page.frame( 0.0 );
+
+			const unsigned before = page.document( )->P2srLayouts( );
+			for( int step = 0; step < 100; ++step )
+				page.frame( 0.001 );
+
+			// it gets another height on the way, and goes there.
+			page.resize( "content", 60.0f );
+			for( int step = 0; step < 300; ++step )
+				page.frame( 0.001 );
+
+			const unsigned glides = page.document( )->P2srLayouts( ) - before;
+			const bool     there  = near( page.length( "glide" ), 60.0f );
+
+			page.show( "in_column", true );
+			for( int step = 0; step < 300; ++step )
+				page.frame( 0.001 );
+
+			const unsigned folds = page.document( )->P2srLayouts( ) - before - glides;
+			const bool     open  = near( page.length( "column" ), 110.0f );
+
+			if( glides > 40 || folds > 50 )
+				std::printf( "\n  %u layouts for 30 px, %u for a space of 40", glides, folds );
+
+			return there && open && glides <= 40 && folds <= 50;
+		}
+
+		// a new row whose hidden parts were never on the screen is laid out once: nothing in it closes.
+		bool test_new_row( ) {
+			FoldPage            page;
+			Rml::Element* const list = page.document( )->GetElementById( "list" );
+			list->SetInnerRML( "<div class=\"part\"/><div id=\"never_shown\" class=\"part swap\"/>" );
+			page.show( "never_shown", false );
+
+			const unsigned before = page.document( )->P2srLayouts( );
+			page.frame( 0.0 );
+			const unsigned layouts = page.document( )->P2srLayouts( ) - before;
+
+			if( layouts != 1 )
+				std::printf( "\n  %u layouts for a new row", layouts );
+
+			return layouts == 1 && !page.folds( ).moving( ) && near( page.length( "list" ), 30.0f );
+		}
+
+		// a box that closes while it glides to another size, and opens again, has its own size in the end. the other way
+		// around too: its content changes while it closes.
+		bool test_glide_closes( ) {
+			bool own = true;
+
+			for( const bool closes_first : { false, true } ) {
+				FoldPage page;
+				page.resize( "chip_text", closes_first ? 30.0f : 90.0f );
+				page.frame( 0.0 );
+				page.frame( 0.06 );
+
+				page.show( "chip", false );
+				page.frame( 0.0 );
+				page.frame( 0.06 );
+				page.resize( "chip_text", 50.0f );
+
+				for( int step = 0; step < 11; ++step )
+					page.frame( 0.02 );
+
+				page.show( "chip", true );
+				for( int step = 0; step < 12; ++step )
+					page.frame( 0.02 );
+
+				const float opened = page.length( "chip" );
+				page.resize( "chip_text", 70.0f );
+				for( int step = 0; step < 12; ++step )
+					page.frame( 0.02 );
+
+				const float resized = page.length( "chip" );
+				own                 = own && near( opened, 50.0f ) && near( resized, 70.0f );
+				if( !own )
+					std::printf( "\n  opens with %.1f of 50, then %.1f of 70", static_cast< double >( opened ),
+					             static_cast< double >( resized ) );
+			}
+
+			return own;
 		}
 
 		// a part opens or closes in one that does too: the space of the outer one is all that moves.
@@ -264,8 +371,12 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "folds open and close", test_folds_open_and_close },
+		    { "folds laid out alone", test_folds_laid_out_alone },
 		    { "fold turns around", test_fold_turns_around },
 		    { "box glides", test_box_glides },
+		    { "layouts by pixels", test_layouts_by_pixels },
+		    { "new row", test_new_row },
+		    { "glide closes", test_glide_closes },
 		    { "nested folds", test_nested_folds },
 		    { "fold leaves nothing", test_fold_leaves_nothing },
 		    { "folds at once unseen", test_folds_at_once_unseen },

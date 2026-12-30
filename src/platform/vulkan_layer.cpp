@@ -4,6 +4,7 @@
 #include "hook.h"
 #include "image.h"
 #include "os.h"
+#include "precise_wait.h"
 #include "vulkan_layer_device.h"
 
 #include <array>
@@ -333,12 +334,13 @@ namespace p2sr {
 		if( !own || !name )
 			return nullptr;
 
-		// every device's presents, for a window's vsync and the display times.
+		// every device's presents, for a window's vsync and how its frames end.
 		const layer_function_t functions[]{
 		    layer_function( "vkGetDeviceProcAddr", &GetDeviceProcAddr ),
 		    layer_function( "vkDestroyDevice", &DestroyDevice ),
 		    layer_function( "vkCreateSwapchainKHR", &CreateSwapchainKHR ),
 		    layer_function( "vkDestroySwapchainKHR", &DestroySwapchainKHR ),
+		    layer_function( "vkQueueSubmit2", &QueueSubmit2 ),
 		    layer_function( "vkQueuePresentKHR", &QueuePresentKHR ),
 		};
 		if( const PFN_vkVoidFunction function = find_function( functions, name ) )
@@ -489,7 +491,7 @@ namespace p2sr {
 		g_layer.m_active.compare_exchange_strong( expected, nullptr );
 		own->m_swapchain.store( 0 );
 		g_layer.wait_for_users( );
-		g_layer.retire_display_waits( );
+		g_layer.m_frame_ends.retire( );
 
 		if( own->m_semaphore && own->m_destroy_semaphore )
 			own->m_destroy_semaphore( device, own->m_semaphore, nullptr );
@@ -556,8 +558,47 @@ namespace p2sr {
 		VkSwapchainKHR expected = swapchain;
 		own->m_swapchain.compare_exchange_strong( expected, 0 );
 		g_layer.wait_for_users( );
-		g_layer.retire_display_waits( );
+		g_layer.m_frame_ends.retire( );
 		own->m_destroy_swapchain( device, swapchain, allocator );
+	}
+
+	VkResult __stdcall VulkanLayer::QueueSubmit2( VkQueue queue, std::uint32_t count, const VkSubmitInfo2* submits,
+	                                              VkFence fence ) {
+		layer_device_t* own = find_slot( g_devices, queue );
+		if( !own || !own->m_submit )
+			return VK_ERROR_INITIALIZATION_FAILED;
+
+		if( count != 1 || !submits )
+			return own->m_submit( queue, count, submits, fence );
+
+		// the copy to the screen's picture waits until the display lets go of it: DXVK's only wait without a value.
+		for( std::uint32_t index = 0; index < submits->waitSemaphoreInfoCount; ++index )
+			own->m_copied |= submits->pWaitSemaphoreInfos[ index ].value == 0;
+
+		// DXVK counts its submissions on a timeline semaphore.
+		for( std::uint32_t index = 0; index < submits->signalSemaphoreInfoCount; ++index ) {
+			const VkSemaphoreSubmitInfo& signal = submits->pSignalSemaphoreInfos[ index ];
+			if( signal.value )
+				own->m_done = { signal.semaphore, signal.value };
+		}
+
+		if( !own->m_copied )
+			own->m_drawn = own->m_done;
+
+		if( g_layer.m_frame_ends.pacing( ) )
+			own->m_submitted_ns = os::steady_ns( );
+
+		// Reflex: here the frame's work starts to go to the GPU. it is the one waiting to be presented, or the one after
+		// the last.
+		if( !own->m_frame_submitted ) {
+			const std::uint64_t handed = g_layer.m_handoff.next_frame( );
+			const std::uint64_t frame  = handed ? handed : own->m_last_frame + 1;
+
+			g_layer.marker( *own, frame, VK_LATENCY_MARKER_RENDERSUBMIT_START_NV );
+			own->m_frame_submitted = true;
+		}
+
+		return own->m_submit( queue, count, submits, fence );
 	}
 
 	VkResult __stdcall VulkanLayer::QueuePresentKHR( VkQueue queue, const VkPresentInfoKHR* present ) {
@@ -582,13 +623,33 @@ namespace p2sr {
 		if( own->m_made_for == latency_path_t::reflex )
 			id.use_frame( *own, handed.m_frame );
 
+		FrameEnds::present_t followed{ };
+		followed.m_device    = own;
+		followed.m_swapchain = present->pSwapchains[ 0 ];
+		followed.m_id        = own->m_present_wait && own->m_wait_for_present ? id.value( ) : 0;
+		followed.m_frames    = handed;
+		followed.m_submitted = own->m_submitted_ns;
+		followed.m_vsync     = own->m_last_mode.load( std::memory_order_relaxed ) == VK_PRESENT_MODE_FIFO_KHR;
+		if( own->m_wait_semaphores )
+			followed.m_done = followed.m_vsync ? own->m_drawn : own->m_done;
+
+		// before the present, which waits for the display when its queue is full.
+		g_layer.m_frame_ends.follow( followed );
+
+		g_layer.marker( *own, handed.m_frame, VK_LATENCY_MARKER_RENDERSUBMIT_END_NV );
+		g_layer.marker( *own, handed.m_frame, VK_LATENCY_MARKER_PRESENT_START_NV );
 		const VkResult result = own->m_present( queue, &changed );
+		g_layer.marker( *own, handed.m_frame, VK_LATENCY_MARKER_PRESENT_END_NV );
+
 		id.restore( );
 		vsync.restore( );
 
-		if( handed.m_traced && id.value( ) && result >= 0 && own->m_present_wait )
-			g_layer.queue_display_wait(
-			    { own, present->pSwapchains[ 0 ], id.value( ), handed.m_traced, g_layer.m_generation.load( ) } );
+		own->m_frame_submitted = false;
+		if( handed.m_frame )
+			own->m_last_frame = handed.m_frame;
+
+		own->m_drawn  = { };
+		own->m_copied = false;
 
 		return result;
 	}

@@ -176,6 +176,7 @@ namespace p2sr {
 		find_function( own, own.m_destroy, "vkDestroyDevice" );
 		find_function( own, own.m_create_swapchain, "vkCreateSwapchainKHR" );
 		find_function( own, own.m_destroy_swapchain, "vkDestroySwapchainKHR" );
+		find_function( own, own.m_submit, "vkQueueSubmit2" );
 		find_function( own, own.m_present, "vkQueuePresentKHR" );
 		find_function( own, own.m_wait_for_present, "vkWaitForPresentKHR" );
 		find_function( own, own.m_destroy_semaphore, "vkDestroySemaphore" );
@@ -190,6 +191,11 @@ namespace p2sr {
 		own.m_semaphore   = 0;
 		own.m_sleep_value = 0;
 		own.m_last_id.store( 0, std::memory_order_relaxed );
+		own.m_last_frame      = 0;
+		own.m_frame_submitted = false;
+		own.m_done            = { };
+		own.m_drawn           = { };
+		own.m_copied          = false;
 		own.m_swapchain.store( 0, std::memory_order_relaxed );
 		own.m_modes.store( 0, std::memory_order_relaxed );
 		own.m_base_mode.store( -1, std::memory_order_relaxed );

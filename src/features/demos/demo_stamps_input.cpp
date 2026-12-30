@@ -33,11 +33,11 @@ namespace p2sr::demos {
 		const std::string lost  = since.take_lost( );
 		waited.merge( since );
 
-		// what it begins with goes first.
+		// what it begins with goes first. it isn't one of the actions that there is room for.
 		const std::string buttons = m_history_start.m_buttons.text( );
 		HeldStamps        history;
 
-		history.hold( stream_t::actions, stamp::history_start( m_history_start.m_why, buttons, lost ),
+		history.hold( stream_t::changes, stamp::history_start( m_history_start.m_why, buttons, lost ),
 		              m_history_start.m_moment );
 		history.append( std::move( waited ) );
 

@@ -78,6 +78,9 @@ namespace p2sr::demos {
 			stamp::MessageWriter m_message;
 		};
 
+		// at the end, if its stream has room; else it is lost.
+		void add( const held_t& held );
+
 		// one per stream and reason.
 		struct lost_t {
 			stream_t        m_stream;

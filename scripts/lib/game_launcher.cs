@@ -26,6 +26,8 @@
 //   whose calls couldn't be blocked is ended before it runs a frame;
 // - either way, a game with a visible window on the player's desktop, or with
 //   the player's foreground window, is ended at once (Intrusion says why);
+// - a run that measures the game (fullSpeed) is the exception: it runs in front
+//   of everything, as a player's game does, at the priority theirs has;
 // - EnumWindows is blocked too, and the child's hidden 0xFEEDDEAD helper
 //   window is untagged: otherwise each Source game tells the others to
 //   release and reload their GPU resources whenever it creates its device.
@@ -69,8 +71,8 @@ public static class GameLauncher {
 	// profileFiles: a folder of the test's own whose files are copied into
 	// the profile before the game starts. The profile is the game's first
 	// search path, so the game finds them as its own (an addons/*.vdf, #933).
-	// fullSpeed: a run that measures the game keeps the priority a player's
-	// game has. Lowered, it draws about a third fewer frames.
+	// fullSpeed: a run that measures the game shows it in front, at the
+	// priority a player's game has. Lowered, it draws about a third fewer frames.
 	public static int Launch(string game, string boot, string job, string[] gameArgs, bool ownDesktop, string profileFiles, bool fullSpeed) {
 		game = Path.GetFullPath(game);
 		string profile = Path.Combine(Root, job, "portal2");
@@ -99,6 +101,7 @@ public static class GameLauncher {
 		foreach (var arg in gameArgs) extra.Append(' ').Append(Quote(arg));
 		string commandLine = "\"" + Path.Combine(game, "portal2.exe") + "\" -game \"" + profile + "\" -allowmultiple -novid -condebug -windowed -w 1280 -h 720" + extra;
 
+		if (fullSpeed) ownDesktop = false;
 		bool focusBlocked;
 		IntPtr desktop = IntPtr.Zero;
 		string desktopName = null;
@@ -117,7 +120,7 @@ public static class GameLauncher {
 		try { Child.EndWithScript(proc); } catch { Finish(proc.Id); throw; }
 		// fail closed: a game on the player's desktop whose focus calls aren't
 		// blocked would show its window and could take the focus and the mouse.
-		if (!ownDesktop && !focusBlocked) {
+		if (!ownDesktop && !fullSpeed && !focusBlocked) {
 			Finish(proc.Id);
 			throw new InvalidOperationException("the test game's focus calls couldn't be blocked, so it was ended before it could show on your desktop; run again, or without -SameDesktop.");
 		}
@@ -126,7 +129,7 @@ public static class GameLauncher {
 			Child.LowerMemoryPriority(proc);
 			new Thread(() => Child.LowerGpuPriority(proc)) { IsBackground = true }.Start();
 		}
-		new Thread(() => Child.UntagHelperUntilExit(proc, reason => Intrude(proc.Id, reason))) { IsBackground = true }.Start();
+		new Thread(() => Child.UntagHelperUntilExit(proc, reason => { if (!fullSpeed) Intrude(proc.Id, reason); })) { IsBackground = true }.Start();
 		return proc.Id;
 	}
 
@@ -301,7 +304,7 @@ static class Child {
 	}
 
 	const int STARTF_USESHOWWINDOW = 1;
-	const short SW_SHOWNOACTIVATE = 4;
+	const short SW_SHOWNORMAL = 1, SW_SHOWNOACTIVATE = 4;
 
 	[DllImport("gdi32.dll")] static extern int D3DKMTSetProcessSchedulingPriorityClass(IntPtr process, int priority);
 	[DllImport("kernel32.dll")] static extern bool SetProcessInformation(IntPtr process, int infoClass, ref int info, int size);
@@ -368,10 +371,12 @@ static class Child {
 
 	public static void CloseDesktop(IntPtr desktop) { if (desktop != IntPtr.Zero) CloseDesktopHandle(desktop); }
 
-	// desktop: null for the player's desktop with the focus calls blocked, or
-	// the name of a desktop from CreateDesktop, where nothing needs blocking.
+	// desktop: null for the player's desktop with the focus calls blocked
+	// (none are with fullSpeed), or the name of a desktop from CreateDesktop,
+	// where nothing needs blocking.
 	public static Process Start(string exe, string args, string workingDir, string desktop, bool fullSpeed, out bool focusBlocked) {
-		var si = new StartupInfo { cb = Marshal.SizeOf(typeof(StartupInfo)), desktop = desktop, flags = STARTF_USESHOWWINDOW, showWindow = SW_SHOWNOACTIVATE };
+		bool blocks = desktop == null && !fullSpeed;
+		var si = new StartupInfo { cb = Marshal.SizeOf(typeof(StartupInfo)), desktop = desktop, flags = STARTF_USESHOWWINDOW, showWindow = fullSpeed ? SW_SHOWNORMAL : SW_SHOWNOACTIVATE };
 		var env = new StringBuilder();
 		string dxvkLog = null;
 		foreach (System.Collections.DictionaryEntry e in Environment.GetEnvironmentVariables()) {
@@ -388,13 +393,13 @@ static class Child {
 		IntPtr token = UnelevatedToken();
 		try {
 			ProcessInformation pi;
-			int flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | (fullSpeed ? NORMAL_PRIORITY_CLASS : BELOW_NORMAL_PRIORITY_CLASS) | (desktop == null ? NoFocus.DEBUG_ONLY_THIS_PROCESS : 0);
+			int flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | (fullSpeed ? NORMAL_PRIORITY_CLASS : BELOW_NORMAL_PRIORITY_CLASS) | (blocks ? NoFocus.DEBUG_ONLY_THIS_PROCESS : 0);
 			bool started = token != IntPtr.Zero
 				? CreateProcessAsUser(token, exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, flags, block, workingDir, ref si, out pi)
 				: CreateProcess(exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, flags, block, workingDir, ref si, out pi);
 			if (!started)
 				throw new Win32Exception();
-			focusBlocked = desktop == null && NoFocus.PatchAndDetach(pi.process, pi.processId);
+			focusBlocked = blocks && NoFocus.PatchAndDetach(pi.process, pi.processId);
 			try {
 				var proc = Process.GetProcessById(pi.processId);
 				IntPtr keep = proc.Handle; // opened now, so the exit code can be read later

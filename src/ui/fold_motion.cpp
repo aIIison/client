@@ -13,8 +13,8 @@ namespace p2sr {
 		const Rml::String hidden_class{ "hidden" };
 		const Rml::String turned_class{ "turned" };
 
-		// laid out alone (third_party/rmlui/P2SR_PATCHES.md): the rows of the long boards.
-		const Rml::String scrolled_row_attribute{ "p2sr-layout-boundary" };
+		// a box that is laid out alone (third_party/rmlui/P2SR_PATCHES.md).
+		const Rml::String boundary_attribute{ "p2sr-layout-boundary" };
 
 		// a part that every page of one screen-group has in the same place: it moves on while they cross over.
 		const Rml::String shared_part_attribute{ "shared-part" };
@@ -59,6 +59,12 @@ namespace p2sr {
 			}
 
 			return false;
+		}
+
+		// a row of a long board: laid out alone, and placed by its number.
+		bool scrolled_row( const Rml::Element& element ) {
+			return element.HasAttribute( boundary_attribute ) &&
+			       element.GetComputedValues( ).position( ) == Rml::Style::Position::Absolute;
 		}
 
 		bool in_shared_part( const Rml::Element& element ) {
@@ -156,7 +162,7 @@ namespace p2sr {
 
 		// a row that scrolls shows another entry then, and nothing around it moves.
 		for( const Rml::Element* row = parent; row; row = row->GetParentNode( ) ) {
-			if( row->HasAttribute( scrolled_row_attribute ) )
+			if( scrolled_row( *row ) )
 				return false;
 		}
 
@@ -211,7 +217,8 @@ namespace p2sr {
 			m_paged.push_back( element.GetParentNode( ) );
 
 		if( !fold ) {
-			if( !element.IsVisible( ) || !seen( element ) )
+			// one that was never laid out, as in a new row of a list, was never on the screen.
+			if( !element.IsVisible( ) || !element.GetOffsetParent( ) || !seen( element ) )
 				return;
 
 			// text in a line has no space to close, and neither has what is in something that closes.
@@ -270,8 +277,9 @@ namespace p2sr {
 		fold.m_measured = true;
 
 		// where it starts from.
-		fold.m_length.stay( fold.m_closing ? fold.m_open : fold.m_closed );
-		fold.m_held.set( element, fold.m_margin, Rml::Property( fold.m_length.shown( ), Rml::Unit::PX ) );
+		fold.m_set = fold.m_closing ? fold.m_open : fold.m_closed;
+		fold.m_length.stay( fold.m_set );
+		fold.m_held.set( element, fold.m_margin, Rml::Property( fold.m_set, Rml::Unit::PX ) );
 	}
 
 	// from where the margin is now, so a change halfway turns around.
@@ -280,14 +288,20 @@ namespace p2sr {
 	}
 
 	void FoldMotion::advance( ) {
+		m_stepped = false;
+
 		for( fold_t& fold : m_folds ) {
 			fold.m_moved = 0.0f;
 			if( !fold.m_element || !fold.m_length.moving( ) )
 				continue;
 
-			const float before = fold.m_length.shown( );
-			const float now    = fold.m_length.advance( );
-			fold.m_moved       = now - before;
+			const float now = fold.m_length.advance_by_pixels( );
+			if( now == fold.m_set )
+				continue;
+
+			fold.m_moved = now - fold.m_set;
+			fold.m_set   = now;
+			m_stepped    = true;
 			fold.m_held.set( *fold.m_element.get( ), fold.m_margin, Rml::Property( now, Rml::Unit::PX ) );
 		}
 	}

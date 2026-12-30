@@ -155,16 +155,17 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 ## Testing in the game
 The person running you is usually using the same computer. In-game testing must never get in
 their way.
-- **Never interrupt the user (hard rule).** Tests, benchmarks and tools (the game, `ui_sandbox`,
+- **Never interrupt the user (hard rule).** Tests and tools (the game, `ui_sandbox`,
   any helper) never show a window on the user's desktop, never take the focus, and never read,
-  move or capture their mouse or keyboard. On Windows `game_test.ps1` and `bench.ps1` run the game
-  on a desktop of its own that is never shown, and end it if a window of it ever reaches the
+  move or capture their mouse or keyboard. On Windows `game_test.ps1` runs the game
+  on a desktop of its own that is never shown, and ends it if a window of it ever reaches the
   user's desktop or foreground; `ui_sandbox` captures use `--hidden` (implied by `--screenshot` and `--record`); `ui_sandbox --help` lists its flags, and an unknown flag errors out without a window.
   `-SameDesktop` is only for a check that truly needs exclusive fullscreen or an unfocused game.
-  A benchmark that measures less while hidden is the one exception: it may run in front.
+  Benchmarks are the one exception (next point).
   Anything new that starts a process or opens a window follows the same rule.
-- **Measure at full speed.** A run that measures frames passes `-FullSpeed` (`bench.ps1` and `latency_bench.ps1` do): a test
-  game's lowered priority costs it a third of its frame rate. Build and test nothing else meanwhile.
+- **Measure in front, at full speed.** Whatever measures performance (frame rate, frame times, latency) never runs hidden: it
+  passes `-FullSpeed` (`bench.ps1` and `latency_bench.ps1` do), which shows the game in front at a player's priority. Only a
+  test whose result doesn't depend on performance is hidden. Build and test nothing else meanwhile.
 - **Keep it lean.** Test just enough to show the change works: unit tests, plus one hidden game
   run per acceptance check. Rerun once only when a known flaky crash (#193) killed the run. No
   repeated run series, long benchmarks or investigations beyond the issue.

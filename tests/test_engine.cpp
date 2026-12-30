@@ -6,12 +6,15 @@
 #include "bridge/coop_logic.h"
 #include "detour.h"
 #include "fake_command.h"
+#include "fake_cvars.h"
 #include "tier1/functor.h"
 #include "savestates/arena.h"
 #include "savestates/pin_set.h"
 #include "mod_console.h"
+#include "bridge/loaded_save.h"
 #include "bridge/save_redirect.h"
 #include "steam_user.h"
+#include "test_support.h"
 #include "text.h"
 #include "world/world_draw.h"
 #include "os.h"
@@ -19,10 +22,10 @@
 #include "tier1/utl_containers.h"
 #include "vmt.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -453,36 +456,6 @@ namespace p2sr::tests {
 			return video_mode_from_config( config, width, height, windowed, borderless ) && !windowed && !borderless;
 		}
 
-		// a stand-in for the engine's ICvar: slots 9, 10 and 13 (RegisterConCommand,
-		// UnregisterConCommand, FindCommandBase) over a list, and listdemo, whose
-		// command VMT the registry borrows.
-		struct fake_cvar_t {
-			void**                                            m_vmt;
-			static inline std::vector< sdk::ConCommandBase* > m_registered;
-			static inline sdk::ConCommandBase                 m_listdemo{ "listdemo", "", 0 };
-			static inline void*                               m_fake_vmt[ 1 ]{ };
-
-			static void __fastcall Register( void*, __edx, void* command ) {
-				m_registered.push_back( static_cast< sdk::ConCommandBase* >( command ) );
-			}
-
-			static void __fastcall Unregister( void*, __edx, void* command ) {
-				m_registered.erase( std::remove( m_registered.begin( ), m_registered.end( ), command ), m_registered.end( ) );
-			}
-
-			static void* __fastcall Find( void*, __edx, const char* name ) {
-				if( std::strcmp( name, "listdemo" ) == 0 )
-					return &m_listdemo;
-
-				for( sdk::ConCommandBase* command : m_registered ) {
-					if( std::strcmp( command->m_pszName, name ) == 0 )
-						return command;
-				}
-
-				return nullptr;
-			}
-		};
-
 		struct mod_calls_t {
 			int          m_calls{ };
 			std::int32_t m_count{ };
@@ -535,17 +508,11 @@ namespace p2sr::tests {
 		// name; duplicates and engine names are refused; removing unregisters.
 		bool test_mod_console( ) {
 			// a fake engine console with listdemo.
-			void* table[ 14 ]{ };
-			table[ 9 ]                    = reinterpret_cast< void* >( &fake_cvar_t::Register );
-			table[ 10 ]                   = reinterpret_cast< void* >( &fake_cvar_t::Unregister );
-			table[ 13 ]                   = reinterpret_cast< void* >( &fake_cvar_t::Find );
-			fake_cvar_t::m_listdemo.m_vmt = fake_cvar_t::m_fake_vmt;
-			fake_cvar_t::m_registered.clear( );
-			fake_cvar_t cvar{ table };
+			sdk::ICvar* const cvar = fake_cvar_t::start( );
 
 			ConsoleCommandRegistry registry;
 
-			if( !registry.connect( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
+			if( !registry.connect( cvar ) )
 				return false;
 
 			// a mod's console adds and uses its entries.
@@ -567,16 +534,13 @@ namespace p2sr::tests {
 		// a missing game command leaves the wrap out, so its event stays off.
 		bool test_command_wrap_missing( ) {
 			// an engine that has only listdemo.
-			void* table[ 14 ]{ };
-			table[ 13 ] = reinterpret_cast< void* >( &fake_cvar_t::Find );
-			fake_cvar_t::m_registered.clear( );
-			fake_cvar_t cvar{ table };
+			sdk::ICvar* const cvar = fake_cvar_t::start( );
 
 			CommandWrap wrap;
 			const auto  callback = []( const sdk::CCommand& ) {};
 
 			// wrapping a command it lacks, or with no engine, fails.
-			return !wrap.install( reinterpret_cast< sdk::ICvar* >( &cvar ), coop_transition_video_command, callback ) &&
+			return !wrap.install( cvar, coop_transition_video_command, callback ) &&
 			       !wrap.installed( ) && !wrap.install( nullptr, coop_transition_fadeout_command, callback );
 		}
 
@@ -706,6 +670,65 @@ namespace p2sr::tests {
 			       !redirect_save_name( "SAVE/1/p2sr_vault.sav", nullptr, out, sizeof( out ) );
 		}
 
+		blake3_digest_t hash_of_file( const std::string& path ) {
+			blake3_digest_t hash{ };
+			file_blake3( path, hash );
+
+			return hash;
+		}
+
+		// a level's save is the file as the game opened it for that load, whatever its path holds before and after.
+		bool test_loaded_save( ) {
+			const TempFolder  folder{ "loaded_save" };
+			const std::string path = folder.file( "p2sr_vault.sav" );
+			LoadedSave        save;
+
+			const blake3_digest_t none{ };
+			write_file( path, "save A" );
+			const blake3_digest_t first = hash_of_file( path );
+
+			// it is opened, but no level came from it yet.
+			save.opened( path.c_str( ) );
+			const bool before = save.hash_of( path ) == none;
+
+			save.level_loaded( true );
+			const bool loaded = save.hash_of( path ) == first;
+
+			// another file of the same length and name counts from its own load on.
+			write_file( path, "save B" );
+			const blake3_digest_t second = hash_of_file( path );
+			const bool            kept   = first != second && save.hash_of( path ) == first;
+
+			save.opened( path.c_str( ) );
+			save.level_loaded( true );
+			const bool replaced = save.hash_of( path ) == second && save.hash_of( folder.file( "other.sav" ) ) == none;
+
+			// a level from no run save.
+			save.level_loaded( true );
+			const bool elsewhere = save.hash_of( path ) == none;
+
+			// its load was given up, and a new map came instead. the save after that one doesn't get it either.
+			save.opened( path.c_str( ) );
+			save.level_loaded( false );
+			const bool new_map = save.hash_of( path ) == none;
+			save.level_loaded( true );
+			const bool later = save.hash_of( path ) == none;
+
+			// it didn't open, or another save did after it.
+			save.opened( path.c_str( ) );
+			save.forget( );
+			save.level_loaded( true );
+			const bool failed = save.hash_of( path ) == none;
+
+			// a file that is gone.
+			std::filesystem::remove( std::filesystem::u8path( path ) );
+			save.opened( path.c_str( ) );
+			save.level_loaded( true );
+			const bool gone = save.hash_of( path ) == none;
+
+			return before && loaded && kept && replaced && elsewhere && new_map && later && failed && gone;
+		}
+
 		// the alias's value, for expand_aliases.
 		const char* alias_value( void* context, std::string_view name ) {
 			return static_cast< const Aliases* >( context )->value( name );
@@ -788,6 +811,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "save_redirect_names", test_save_redirect_names },
+		    { "loaded_save", test_loaded_save },
 		    { "functor_abi", test_functor_abi },
 		    { "map_names", test_map_names },
 		    { "variant_text", test_variant_text },

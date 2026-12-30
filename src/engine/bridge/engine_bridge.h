@@ -581,12 +581,10 @@ namespace p2sr {
 		// p2sr_trace 0|1 calls trace; metrics gets every rendered frame with its input reads and render stages. both
 		// outlive the bridge. call before install( ); null leaves p2sr_trace out.
 		using trace_fn_t = void ( * )( void* context, bool enabled );
-		void set_frame_trace( FrameMetrics* metrics, trace_fn_t trace, void* context ) noexcept {
-			m_metrics       = metrics;
-			m_trace         = trace;
-			m_trace_context = context;
-			m_key_releases.set_frame_trace( metrics );
-		}
+		void set_frame_trace( FrameMetrics* metrics, trace_fn_t trace, void* context ) noexcept;
+
+		// who is told, on the game thread, that a frame's drawing is recorded; null for nobody.
+		void set_frame_recorded( void ( *recorded )( ) ) noexcept;
 
 	private:
 		// the development commands look at everything here.
@@ -826,8 +824,10 @@ namespace p2sr {
 		status_fn_t   m_status{ };
 		void*         m_status_context{ };
 		FrameMetrics* m_metrics{ };
-		trace_fn_t    m_trace{ };
-		void*         m_trace_context{ };
+
+		void ( *m_frame_recorded )( ){ };
+		trace_fn_t m_trace{ };
+		void*      m_trace_context{ };
 
 		std::thread                   m_watcher;
 		std::atomic_bool              m_stop{ };

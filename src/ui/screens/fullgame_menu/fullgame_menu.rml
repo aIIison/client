@@ -205,7 +205,9 @@
 				</page-turn>
 			</div>
 
-			<page-turn class="detail-body" data-attr-page="name">
+			<!-- as in chamber_panel.rml: its space is the same on either tab, so only that is laid out for the new
+			     page, which fades in as a whole. -->
+			<page-turn class="detail-body" p2sr-layout-boundary="1" data-attr-page="name + board_shown">
 				<!-- a run's demos on their way, on either tab -->
 				<div class="download swap" data-class-hidden="!downloading">
 					<span class="board-line">{{ download }}</span>

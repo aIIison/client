@@ -103,17 +103,10 @@ namespace p2sr {
 			return;
 		}
 
-		// the frame's own call goes into the queue. with mat_queue_mode 0 there is no queue and rendering is immediate,
-		// so the draw runs here, at the same point.
+		// the frame's own call.
 		FrameCall& call = m_calls[ index ];
 		call.arm( this, frame );
-
-		if( sdk::ICallQueue* queue = context->GetCallQueue( ) )
-			queue->QueueFunctor( &call );
-		else {
-			call.Run( );
-			call.Release( );
-		}
+		sdk::run_in_render_order( context, call );
 	}
 
 	void SceneDepth::FrameCall::arm( SceneDepth* owner, screen_frame_t* frame ) noexcept {

@@ -28,10 +28,15 @@ namespace p2sr {
 		// once, after Rml::Initialise; Rml::Shutdown ends it.
 		void start( steady_fn_t steady, void* context );
 
-		// before the contexts' update: a box on its way is laid out in its own size, so where it goes is known.
+		// before the contexts' update. a box on its way keeps the size it was given, unless something in it opens or
+		// closes: then it is laid out in its own size, so where it goes is known.
 		void release( );
 
-		// after the update, and after FoldMotion's: true when the contexts have to be updated again before anything is
+		// after the update: true when what is in a box on its way changed. the contexts have to be updated again, with
+		// the box in its own size.
+		bool content_changed( );
+
+		// after both, and after FoldMotion's: true when the contexts have to be updated again before anything is
 		// drawn. while nothing moves it only compares each box's size with its last.
 		bool update( );
 
@@ -48,6 +53,10 @@ namespace p2sr {
 			bool         m_known{ };  // it was seen before
 			HeldStyle    m_held;
 
+			bool          m_holding{ };
+			Rml::Vector2f m_given{ };    // the size it holds
+			unsigned      m_layouts{ };  // how often its document was laid out before this frame
+
 			bool moving( ) const noexcept {
 				return m_width.moving( ) || m_height.moving( );
 			}
@@ -57,7 +66,10 @@ namespace p2sr {
 		void OnShutdown( ) override;
 		void OnElementCreate( Rml::Element* element ) override;
 
-		void follow( glide_t& glide );
+		// both return whether they changed the box.
+		bool        follow( glide_t& glide );
+		static bool hold( glide_t& glide );
+		static bool let_go( glide_t& glide );
 
 		static void go( LengthMotion& length, float natural, const FoldMotion::moved_t& folds );
 

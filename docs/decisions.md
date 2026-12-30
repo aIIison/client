@@ -24,6 +24,31 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-30 · maintainer · Slow frames are only fixed in ways a run may use
+**Decision:** the work on the 1% low goes on with what #2297 left, but only with changes that can be legal in a run. What can't be
+is left out.
+**Means:** a change may alter when and how the client and the renderer do their own work. It may not alter what the game
+simulates, sends or writes into a demo, nor show the player's own view later than the game does. #2308 (a split's layouts) and
+#2231 (which frames redraw the partner's view and the shadows) stay within that.
+
+### 2026-12-30 · maintainer · Slow frames while playing come first, and Reflex and Anti-Lag 2 have to be done properly
+**Decision:** the average frame rate is good enough; the next thing to improve is the slowest frames, the 1% and 0.1% lows. Those
+in the middle of real play count for more than a hitch right after a load. A fix may not change what the game does in a run.
+Reflex and Anti-Lag 2 are to be as good as the vendors make them possible, not only switched on.
+**Means:** slow frames are found with a profile of a real run, driven on a live server (`p2sr_test_drive`), not with the player
+standing still. #2297 and `docs/performance.md`, "Hitches in a run"; the latency modes are #2296 and #2298. Reflex and Anti-Lag 2
+now run together with the client's own pacing, which no longer steps aside for them (it replaces that part of the entries of
+2026-12-15): alone, the driver's wait was no faster in any case measured, and did nothing with vsync. The client
+now sets one DXVK option at start, `dxvk.trackPipelineLifetime = False`; those for latency stay unset (#1167).
+
+### 2026-12-30 · maintainer · Benchmarks never run hidden
+**Decision:** whatever measures performance shows the game in front, even where hiding it seems to cost nothing. Only tests whose
+result doesn't depend on performance run hidden.
+**Means:** `-FullSpeed` now also brings the game to the front (`scripts/game_test.ps1`), so `bench.ps1`, `latency_bench.ps1` and
+every run that measures frames do. `latency_bench.ps1 -SameDesktop` is gone, as every mode runs in one game in front. AGENTS.md
+("Testing in the game") and `docs/benchmarking.md` say so. Linux stays on its hidden display. It replaces what the entry of
+2026-12-29 says about hidden runs.
+
 ### 2026-12-29 · maintainer · The startup film asks about instant savestates
 **Decision:** where the startup film can play, the question about instant savestates is a part of it, not a dialog before it. The
 lights go on, the film stands still before the floor breaks, and the answers lie over the floor in the look of the main menu's

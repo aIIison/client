@@ -6,6 +6,10 @@
 
 namespace p2sr {
 
+	// for report( ), the word of a change in the game's code that can fail each time it is switched. idle is the row's
+	// word while it isn't on; lost: another tool changed the same place after us, so nobody knows what runs there.
+	const char* effect_word( bool wanted, bool in_effect, bool lost, const char* idle ) noexcept;
+
 	// what the fixes share: the game's modules and interfaces, and the console commands they add. each fix is a class of
 	// its own (component.h) that needs this one, so it goes in before them and out after them.
 	class Fixes : public SelfAdding< Fixes, Component > {
@@ -15,6 +19,7 @@ namespace p2sr {
 
 		void install( ) override;
 		void remove( ) override;
+		void report( Report& report ) const override;
 
 		const portal2_modules_t& modules( ) const noexcept {
 			return m_modules;

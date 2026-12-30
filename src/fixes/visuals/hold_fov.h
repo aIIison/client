@@ -50,6 +50,9 @@ namespace p2sr {
 		// finds the cvar's write in every copy, but patches nothing until set_enabled( true ). false when a
 		// copy doesn't match.
 		bool install( const Module& client, held_cvar_t cvar );
+
+		// the same with the call of each copy found already.
+		bool install( const std::vector< Address >& sites, held_cvar_t cvar );
 		void remove( );
 
 		// on patches every copy, off puts the game's bytes back. all or none: when one refuses, the others
@@ -69,6 +72,9 @@ namespace p2sr {
 			return m_count > 0;
 		}
 
+		// the state of its row: wanted while the row is on, idle its word while it isn't.
+		void report( Report& report, const char* name, bool wanted, const char* idle ) const;
+
 	private:
 		// puts the game's bytes back in every copy.
 		void unpatch( );
@@ -78,6 +84,7 @@ namespace p2sr {
 		std::vector< std::uint8_t >       m_original;
 		std::vector< std::uint8_t >       m_skip;
 		BytePatch                         m_patches[ copy_count ];
+		bool                              m_lost{ };  // another tool changed a copy after us
 	};
 
 	// hold_fov: the field of view the player sets holds through every load. the client's split-screen layout sets it to
@@ -89,6 +96,7 @@ namespace p2sr {
 		void install( ) override;
 		void remove( ) override;
 		void set_enabled( bool on ) override;
+		void report( Report& report ) const override;
 
 	private:
 		CvarHold m_hold;
@@ -102,6 +110,7 @@ namespace p2sr {
 		void install( ) override;
 		void remove( ) override;
 		void set_enabled( bool on ) override;
+		void report( Report& report ) const override;
 
 	private:
 		CvarHold m_hold;

@@ -10,18 +10,13 @@ The script runs in Windows PowerShell 5.1 and in PowerShell 7 (`pwsh`, the only 
 ## It measures the game at its full speed
 The game starts through `scripts/lib/game_process.ps1`, the same helper `scripts/game_test.ps1`
 uses (see [testing.md](testing.md)):
-- **Windows:** `scripts/lib/game_launcher.cs` starts it muted, at the priority a player's game has
-  (`-FullSpeed`), on a desktop of its own that is never switched to (the default for every test game).
-  Being hidden costs nothing: in split screen the same build drew 572 fps there and 553 in front of
-  everything (#2218, RTX 4070 SUPER). The lower priority that test games have does: 365 fps. Nothing
-  on that desktop can appear, take focus or capture the cursor. There the game is the active
-  window, which matters: an unfocused Source game throttles itself to about 18 fps, and Portal 2
-  has no cvar to stop that. `game_test.ps1` instead runs the game on your desktop with its focus
-  calls blocked, which is fine for a check but useless for frame times. The launcher uses a
-  throwaway profile in `%TEMP%\p2sr-test\bench`,
+- **Windows:** `scripts/lib/game_launcher.cs` starts it muted and in front of everything, at the priority a
+  player's game has (`-FullSpeed`): a benchmark is never hidden, so leave the computer alone while it runs. The lower
+  priority of the hidden test games costs a third of the frame rate (365 instead of 572 fps in split screen, #2218).
+  The launcher uses a throwaway profile in `%TEMP%\p2sr-test\bench`,
   so your own `autoexec.cfg`, plugins and saves don't load and nothing is written to the install.
   The launcher's window is 1280x720. The script also checks the foreground window during the
-  run, and the summary has a warning if the game ever owned it.
+  run, and the summary has a warning if it wasn't the game's.
 - **Linux:** the game runs in a 640x360 window inside `gamescope --backend headless` (or
   `xvfb-run`), so nothing reaches your display, with a throwaway profile under `/tmp/p2sr-test`
   like the Windows one (#868). Install gamescope to measure a graphics card: Xvfb has none, so
@@ -65,7 +60,7 @@ Every session loads `-Map` (`mp_coop_lobby_3` through `ss_map` by default, `-Sin
 stock target must not answer it, which proves it really is stock.
 
 ### Presets
-- `-Preset overhead`: `stock@stock` against `client@client` with the HUD off, the only thing of
+- `-Preset overhead`: `stock@stock` against `client@client` with no demo recorded and the HUD off, the only thing of
   ours that shows in a map by itself. This is the client's whole cost per frame, the budget plan
   section 3.1 polices.
 - `-Preset change`: `before@baseline` against `after@client`, two client builds, for PRs that
@@ -131,8 +126,7 @@ PresentMon is Intel's open-source frame-time tool (MIT). Download the console bu
 
 PresentMon reads ETW events. That needs an elevated shell, or your account in the
 "Performance Log Users" group (sign out and back in after adding it). With `-vulkan`, DXVK's
-presents show up as `DXGI` / `Composed: Flip`, and PresentMon times them for the hidden window
-too. With NVIDIA's driver 621.24 it saw no frame of a game on a desktop of its own; `counter` does.
+presents show up as `DXGI`.
 
 ### Mesa's overlay layer (Linux)
 `VK_LAYER_MESA_overlay` comes with Mesa's Vulkan drivers and works with any driver, NVIDIA's too.
@@ -144,25 +138,16 @@ used the Mesa layer for both the stock game and the client.
 
 ## Latency and frame pacing
 `scripts/latency_bench.ps1` (#1161) is the measuring tool for the `perf-latency` work (#1158). A
-short hidden game run (through `scripts/game_test.ps1`) loads a fixed scene (`-Map`, default
+short game run in front (through `scripts/game_test.ps1 -FullSpeed`) loads a fixed scene (`-Map`, default
 `sp_a1_intro3`) at `-FpsMax` (default 999) and `-Vsync` (`mat_vsync`, default 0; a window follows it through the client's Vulkan layer, #1175), then for each display mode (`-Mode`, default
 windowed, borderless and fullscreen) switches to it with `mat_setvideomode`, traces `-Seconds`
 (default 10) with `p2sr_trace` and keeps the trace's summary.
 
-On Windows the windowed modes run in one game on a desktop of its own. A fullscreen
-Reset fails there and the game quits, so
-fullscreen runs in a second game on your desktop, never shown, with its focus calls blocked, as
-`tests/game/display_fullscreen.cfg` does. `-SameDesktop` runs every mode in that one game on your
-desktop instead; use it to compare fullscreen with the windowed modes. A desktop of its own is
-never shown, so nothing composes its frames, and there a screen-sized window costs nothing to
-present, which it does on yours. Borderless and fullscreen take the
-screen's size. The window is 1024x576 (#1167). The test copy can't
-change the screen's mode, so a smaller fullscreen would present into a screen-sized swapchain,
-scaled every frame, and measure that scaling ([re/latency.md](re/latency.md#why-fullscreen-measured-slower-in-1163s-bench)).
+Every mode runs in the same game. Borderless and fullscreen take the
+screen's size. The window is 1024x576 (#1167).
 After each mode the bench runs `p2sr_status`, and the summary lists its `present:` line: the mode,
 size, refresh rate and vsync the game asked DXVK for, and how many frames DXVK may queue, then its
-`low latency:` line: the path Low latency took (Reflex, Anti-Lag 2 or the client's pacing, and
-why). `-LatencyMode client|reflex|boost|anti_lag` sets the Video page's NVIDIA Reflex and AMD Anti-Lag 2
+`low latency:` line: the client's pacing, with Reflex or Anti-Lag 2 on top of it or why not. `-LatencyMode client|reflex|boost|anti_lag` sets the Video page's NVIDIA Reflex and AMD Anti-Lag 2
 rows for the run (#1177, #1180; client is both Off, boost is Reflex's On + Boost). With
 `-DriverTimings`, on an NVIDIA GPU with the layer loaded, each mode's trace also collects the
 driver's own times of every frame (`p2sr_latency_timings`, `vkGetLatencyTimingsNV`, with Reflex's
@@ -173,8 +158,8 @@ before the warmup. `-DxvkConfig '<options>'` sets `DXVK_CONFIG` for the run's ga
 (`P2SR_NO_VULKAN_LAYER=1`), to measure what the layer costs.
 
 **Input to display** (#1176) is the end-to-end measure on any GPU: from the frame's input read to
-the driver saying it showed the frame's present (`vkWaitForPresentKHR`, timed by a thread of the
-client's Vulkan layer while the trace runs; [re/latency.md](re/latency.md#display-time-per-frame-p2sr_trace)).
+the display taking the frame with vsync, and to the GPU having drawn it without, as the picture goes out right then
+(threads of the client's Vulkan layer time it while the trace runs; [re/latency.md](re/latency.md#how-a-frame-ends)).
 It needs the layer and a driver with `VK_KHR_present_wait`, which DXVK turns on where it exists;
 the summary says why there is none otherwise. In a composed window "shown" is when the compositor
 took the frame, not when light left the screen.
@@ -188,9 +173,9 @@ user's token.
 ```powershell
 pwsh scripts/latency_bench.ps1
 pwsh scripts/latency_bench.ps1 -FpsMax 0 -Mode borderless -Seconds 20
-pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless -LatencyMode reflex -DriverTimings
-pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless -LatencyMode reflex -DriverTimings -Commands 'p2sr_latency_mode client'
-pwsh scripts/latency_bench.ps1 -SameDesktop -Mode borderless,fullscreen -Vsync 1 -DxvkConfig 'd3d9.maxFrameLatency = 1'
+pwsh scripts/latency_bench.ps1 -Mode borderless -LatencyMode reflex -DriverTimings
+pwsh scripts/latency_bench.ps1 -Mode borderless -LatencyMode reflex -DriverTimings -Commands 'p2sr_latency_mode client'
+pwsh scripts/latency_bench.ps1 -Mode borderless,fullscreen -Vsync 1 -DxvkConfig 'd3d9.maxFrameLatency = 1'
 ```
 
 `summary.md` in `artifacts/latency/<time>` has one row per mode: average fps, 1% and 0.1% lows
@@ -202,9 +187,8 @@ log, generated test script and user data (`<run>/logs`: the client's logs, `cons
 version and the device it rendered on.
 
 ### On Linux
-Run `pwsh scripts/latency_bench.ps1` on Linux (#1164). Both runs (the windowed modes,
-then fullscreen) use gamescope's headless backend, or `xvfb-run` without gamescope.
-Nothing reaches your display, so `-SameDesktop` changes nothing there.
+Run `pwsh scripts/latency_bench.ps1` on Linux (#1164). The run uses gamescope's headless backend, or `xvfb-run`
+without gamescope, so nothing reaches your display.
 DXVK-native's log goes to the run's `logs/` as on Windows. Mouse messages aren't counted
 (SDL takes the mouse, with no window message per report), so that column says "not counted".
 Input to display needs `VK_KHR_present_wait` from the driver, which Mesa's software rasterizer
@@ -269,7 +253,7 @@ columns (`qpc` is the next frame's start, `frame_ms` the frame's length) it has:
 | `present_qpc`, `presented_qpc` | its `IDirect3DDevice9::Present` called and returned (DXVK took the frame) |
 | `input_to_present_ms` | `presented_qpc - input_qpc` in ms; -1 where either is missing |
 | `mouse_messages` | mouse messages the game thread took from its queue during the frame; -1 where not counted (Linux) |
-| `displayed_qpc` | the driver said the frame's present was shown (`vkWaitForPresentKHR` returned in the client's Vulkan layer); 0 where not known |
+| `displayed_qpc` | with vsync the driver said the display took the frame, without the GPU had drawn it; 0 where not known |
 | `input_to_display_ms` | `displayed_qpc - input_qpc` in ms; -1 where either is missing |
 
 The `*_qpc` columns are the steady clock's ticks (QueryPerformanceCounter on Windows), in
@@ -359,9 +343,7 @@ again, up to three times. The summary lists it.
   the `baseline` target instead.
 - Targets, the per-capture relaunch for mixed targets, and the `overhead` and `change` presets
   are new.
-- The game is never brought to the front (`set-game-foreground.ps1` is gone). It runs hidden on a
-  desktop of its own, through the shared launcher, where it is the active window and doesn't
-  throttle itself.
+- `set-game-foreground.ps1` is gone: the shared launcher starts the game in front.
 - Server plugins that your configs load are unloaded before measuring.
 - `-ProfileSeconds` (an ETW CPU profile from p2boost's research scripts) isn't ported.
 - The summary line names the OS, the capture source, whether each capture had its own game, and

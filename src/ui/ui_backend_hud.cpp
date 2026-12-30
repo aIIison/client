@@ -31,6 +31,10 @@ namespace p2sr {
 		if( element.m_document ) {
 			element.m_document->SetProperty( Rml::PropertyId::PointerEvents,
 			                                 Rml::Property( Rml::Style::PointerEvents::None ) );
+
+			// only once: setting it lays the element out again, moving it (place_hud) doesn't.
+			element.m_document->SetProperty( Rml::PropertyId::Position,
+			                                 Rml::Property( Rml::Style::Position::Absolute ) );
 			element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
 		}
 
@@ -216,7 +220,6 @@ namespace p2sr {
 	}
 
 	void UiBackend::place_hud( hud_t& element ) const {
-		element.m_document->SetProperty( "position", "absolute" );
 		element.m_placed_width  = m_width;
 		element.m_placed_height = m_height;
 

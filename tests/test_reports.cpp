@@ -3,9 +3,12 @@
 #include "demo_support.h"
 #include "demos/demo_stamps.h"
 #include "events.h"
+#include "latency/latency_pacer.h"
 #include "report.h"
 #include "test_support.h"
+#include "text.h"
 #include "tests.h"
+#include "vulkan_layer.h"
 
 #include <cstdio>
 #include <regex>
@@ -86,10 +89,10 @@ namespace p2sr::tests {
 			report.forget( );
 			const bool again = pass( report, limiter ).size( ) == 2;
 
-			return first && still && changed && off && again && !report.overflowed( );
+			return first && still && changed && off && again && report.cut_states( ) == 0;
 		}
 
-		// a state with too many values or too long a text keeps what there is room for, and the next one is whole.
+		// a state with too many values or too long a text keeps what there is room for and says so. the next one is whole.
 		bool test_report_limits( ) {
 			Report  report;
 			texts_t texts;
@@ -99,14 +102,16 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index <= Report::max_values; ++index )
 				report.value( "v", 1 );
 
-			const bool many = report.overflowed( );
 			report.state( "long", "on" );
 			report.value( "text", std::string( Report::max_text, 'x' ).c_str( ) );
 			report.state( "next", "on" );
 			report.value( "whole", true );
 			report.finish( );
 
-			return many && texts.size( ) == 3 && texts[ 1 ] == "long: on" && texts[ 2 ] == "next: on whole=on";
+			const std::string cut{ " [cut here]" };
+			const bool        many = texts.size( ) == 3 && ends_with( texts[ 0 ], "v=1" + cut );
+
+			return many && report.cut_states( ) == 2 && texts[ 1 ] == "long: on" + cut && texts[ 2 ] == "next: on whole=on";
 		}
 
 		// -- in a demo --
@@ -152,6 +157,8 @@ namespace p2sr::tests {
 				if( !stamp::read_file( path, report ) || !stamp::valid( report ) )
 					return { "the demo couldn't be read" };
 
+				m_history = stamp::history( report );
+
 				for( const stamp::entry_t& entry : report.m_entries ) {
 					if( entry.m_type == stamp::message_state && entry.m_name == "limiter" )
 						found.push_back( std::to_string( entry.m_tick ) + " " + entry.m_value );
@@ -160,9 +167,10 @@ namespace p2sr::tests {
 				return found;
 			}
 
-			limiter_t   m_limiter;
-			std::size_t m_passes{ };
-			FakeSink    m_sink;
+			limiter_t        m_limiter;
+			std::size_t      m_passes{ };
+			FakeSink         m_sink;
+			stamp::history_t m_history{ };  // of the demo closed last
 
 		private:
 			static void report_now( void* context, Report& report ) {
@@ -223,6 +231,28 @@ namespace p2sr::tests {
 			return !found.empty( ) && found.back( ) == "5 precise cap=60 carry=0.5 fixed=off source=own_setting";
 		}
 
+		// a state without room for all its values is told as cut until it has room again, and that demo is incomplete. the
+		// next one isn't.
+		bool test_report_cut( ) {
+			ReportedRun run;
+			run.frame( 5 );
+			run.m_limiter.m_source = std::string( Report::max_text, 'x' );
+			run.frame( 6 );
+			run.frame( 7 );
+			run.m_limiter.m_source = "x";
+			run.frame( 8 );
+
+			const std::string start{ " precise cap=300 carry=0.5 fixed=off" };
+			const bool        told       = same( "cut", run.close( ),
+			                                     { "0" + start + " source=own_setting", "6" + start + " [cut here]", "8" + start + " source=x" } );
+			const bool        incomplete = run.m_history == stamp::history_t::incomplete;
+
+			run.m_sink.open( );
+			const bool next = run.close( ).size( ) == 1 && run.m_history == stamp::history_t::complete;
+
+			return told && incomplete && next;
+		}
+
 		// a savestate load that takes the file back may have taken a state with it: all of them come again.
 		bool test_report_rewound( ) {
 			ReportedRun run;
@@ -231,6 +261,114 @@ namespace p2sr::tests {
 
 			const texts_t found = run.close( );
 			return found.size( ) == 2 && found.front( ).substr( 2 ) == found.back( ).substr( 2 );
+		}
+
+		// -- frame pacing --
+
+		// frames that queue behind the GPU, one each 5 ms.
+		class PacedFrames {
+		public:
+			PacedFrames( ) {
+				m_pacer.set_on( true );
+			}
+
+			// some more of them end.
+			void end( std::uint64_t count ) {
+				for( const std::uint64_t last = m_frame + count; m_frame < last; ) {
+					m_now += 0.005;
+					m_pacer.started( ++m_frame, m_now - 0.015, m_now - 0.015, false );
+					m_pacer.finished( { m_frame, m_now - 0.01, m_now, 0.0 } );
+				}
+			}
+
+			const char* state( ) const {
+				return pacer_state_name( m_pacer.state( m_now ) );
+			}
+
+			LatencyPacer m_pacer;
+			double       m_now{ 1.0 };
+
+		private:
+			std::uint64_t m_frame{ };
+		};
+
+		// a frame of the game at a tick, whose limiter stands for the pacing.
+		void frame_of( ReportedRun& run, const PacedFrames& frames, std::int32_t tick ) {
+			run.m_limiter.m_word = frames.state( );
+			run.frame( tick );
+		}
+
+		// many frames of one length, then one at a tick, whose limiter is fixed while the driver waits.
+		void frames_of( ReportedRun& run, LongFrames& long_frames, double length, std::int32_t tick ) {
+			for( int frame = 0; frame < 200; ++frame )
+				long_frames.follow( length );
+
+			run.m_limiter.m_fixed = long_frames.on( );
+			run.frame( tick );
+		}
+
+		// a demo tells when the client's pacing has frames to go by, loses them and gets them back, also when it begins
+		// in the middle of it. what is chosen stays the same all the while.
+		bool test_report_pacer( ) {
+			PacedFrames frames;
+			ReportedRun run;
+			frame_of( run, frames, 5 );
+
+			frames.end( 10 );
+			frame_of( run, frames, 6 );
+
+			frames.m_now += 2.0 * LatencyPacer::stale_after;
+			frame_of( run, frames, 7 );
+			frame_of( run, frames, 8 );
+
+			const std::string rest{ " cap=300 carry=0.5 fixed=off source=own_setting" };
+			const texts_t     lost{ "0 precise" + rest, "5 waiting" + rest, "6 usable" + rest, "7 lost" + rest };
+			const bool        loses = same( "lost", run.close( ), lost );
+
+			// the next demo begins without usable frames.
+			run.m_sink.open( );
+			frames.end( 10 );
+			frame_of( run, frames, 12 );
+
+			frames.m_pacer.set_on( false );
+			frame_of( run, frames, 13 );
+
+			const texts_t back{ "8 lost" + rest, "12 usable" + rest, "13 off" + rest };
+			return same( "back", run.close( ), back ) && loses;
+		}
+
+		// it waits for its first frames again after it was off, not for lost ones.
+		bool test_report_pacer_restart( ) {
+			PacedFrames frames;
+			frames.end( 10 );
+			frames.m_pacer.set_on( false );
+			frames.m_now += 2.0 * LatencyPacer::stale_after;
+			frames.m_pacer.set_on( true );
+
+			return std::string{ frames.state( ) } == "waiting";
+		}
+
+		// Reflex's wait goes off and on with the length of the frames, and a demo has both changes. the pacing goes on.
+		bool test_report_driver_wait( ) {
+			LongFrames  long_frames;
+			PacedFrames frames;
+			ReportedRun run;
+			frames.end( 10 );
+			run.m_limiter.m_word = frames.state( );
+
+			// between the two lengths it stays what it was.
+			const double between = ( LongFrames::too_short + LongFrames::long_enough ) / 2.0;
+			frames_of( run, long_frames, 0.004, 5 );
+			frames_of( run, long_frames, between, 6 );
+			frames_of( run, long_frames, 0.001, 7 );
+			frames_of( run, long_frames, between, 8 );
+			frames_of( run, long_frames, 0.004, 9 );
+
+			const std::string on{ " cap=300 carry=0.5 fixed=on source=own_setting" };
+			const std::string off{ " cap=300 carry=0.5 fixed=off source=own_setting" };
+			const texts_t     expected{ "0 precise" + off, "5 usable" + on, "7 usable" + off, "9 usable" + on };
+
+			return same( "driver wait", run.close( ), expected );
 		}
 
 		// -- the documentation --
@@ -295,7 +433,11 @@ namespace p2sr::tests {
 		    { "report in a demo", test_report_stamps },
 		    { "report once a tick", test_report_once_a_tick },
 		    { "report of a last change", test_report_last_change },
+		    { "report without room", test_report_cut },
 		    { "report after a rewind", test_report_rewound },
+		    { "report of the pacer", test_report_pacer },
+		    { "report of a pacer switched on again", test_report_pacer_restart },
+		    { "report of the driver's wait", test_report_driver_wait },
 		    { "report states are documented", test_report_documented },
 		};
 	}

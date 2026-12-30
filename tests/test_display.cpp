@@ -1,9 +1,12 @@
 #include "render_hook.h"
 #include "display_adjustments.h"
+#include "fake_cvars.h"
 #include "present_path.h"
 #include "game_profile.h"
 #include "opcodes.h"
 #include "pattern.h"
+#include "renderer_libraries.h"
+#include "report_test_support.h"
 
 #include "tests.h"
 
@@ -342,7 +345,56 @@ namespace p2sr::tests {
 			       viewport_scale_active( 1.0f / 640.0f );
 		}
 
+		// the render scale's cheat flag is off while the display's part is in, whatever the scale is.
+		bool test_access_report( ) {
+			sdk::ConVar gamma = fake_variable( "mat_monitorgamma", 2.2f, 0 );
+			sdk::ConVar scale = fake_variable( "mat_viewportscale", 1.0f, sdk::FCVAR_CHEAT );
+
+			sdk::ICvar* const engine  = fake_cvar_t::start( );
+			fake_cvar_t::m_registered = { &gamma, &scale };
+
+			DisplayAdjustments display;
+			const bool         before = states_of( display )[ "cvar_access_display" ] == "unavailable";
+			const bool         lifted = display.install( engine ) &&
+			                    states_of( display )[ "cvar_access_display" ] == "changed mat_viewportscale=16384";
+
+			display.remove( );
+			const bool after = states_of( display )[ "cvar_access_display" ] == "restored" &&
+			                   scale.m_nFlags == sdk::FCVAR_CHEAT && scale.GetFloat( ) == 1.0f;
+
+			return before && lifted && after;
+		}
+
+		// what a demo says about the shaders DXVK was told to keep, for a start with this DXVK_CONFIG.
+		std::string shaders_with( const char* config ) {
+			return states_of( shader_request_in( config ) )[ "dxvk_shaders" ];
+		}
+
+		// a player's own configuration is told apart from the client's, and nothing else in it is shown.
+		bool test_shader_request( ) {
+			const bool never_started = states_of( shader_request_t{ } )[ "dxvk_shaders" ] == "unknown track_lifetime=unknown";
+			const bool not_set       = shaders_with( "" ) == "failed track_lifetime=unset";
+			const bool ours          = shaders_with( "dxvk.trackPipelineLifetime = False" ) == "client_default track_lifetime=off";
+
+			const bool opposite = shaders_with( "dxvk.trackPipelineLifetime = True" ) == "own_config track_lifetime=on";
+			const bool same     = shaders_with( "d3d9.shaderModel=3; dxvk.trackPipelineLifetime=\"false\"" ) ==
+			                  "own_config track_lifetime=off";
+			const bool last = shaders_with( "dxvk.trackPipelineLifetime=True;dxvk.trackPipelineLifetime = Auto" ) ==
+			                  "own_config track_lifetime=auto";
+
+			const bool another = shaders_with( "dxvk.hud = secret_sentinel" ) == "own_config track_lifetime=unset";
+			const bool longer  = shaders_with( "dxvk.trackPipelineLifetime2 = True" ) == "own_config track_lifetime=unset";
+			const bool no_word = shaders_with( "dxvk.trackPipelineLifetime = secret_sentinel" ) ==
+			                     "own_config track_lifetime=unclear";
+			const bool program = shaders_with( "[other.exe];dxvk.trackPipelineLifetime = True" ) ==
+			                     "own_config track_lifetime=unclear";
+
+			return never_started && not_set && ours && opposite && same && last && another && longer && no_word && program;
+		}
+
 		constexpr test_t tests[]{
+		    { "display cvar access report", test_access_report },
+		    { "display shader request", test_shader_request },
 		    { "ui render states", test_render_states },
 		    { "display gamma curve", test_monitor_gamma_curve },
 		    { "display intensity", test_intensity_clamp },

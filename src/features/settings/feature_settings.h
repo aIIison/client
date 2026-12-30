@@ -4,6 +4,7 @@
 #include "config.h"
 #include "events.h"
 #include "feature_table.h"
+#include "ready_binds.h"
 #include "row_places.h"
 #include "session_rows.h"
 
@@ -92,6 +93,9 @@ namespace p2sr::settings {
 		// player's edits. false when the config refused a setting or its listener.
 		bool install( Config& config, const sources_t& sources );
 		void remove( ) override;
+
+		// the keys that could change a gameplay setting (ready_binds.h).
+		void report( Report& report ) const override;
 
 		// the Session settings panel's rows (session_rows.h): their edits are kept there and never saved,
 		// so what stands in for a row goes through here. before install( ).
@@ -306,6 +310,7 @@ namespace p2sr::settings {
 		SessionRows*                 m_session{ };
 		std::optional< SessionRows > m_session_rows;  // the client's own
 		sources_t                    m_sources{ };
+		mutable ReadyBinds           m_ready_binds;  // reads the keys as it is asked
 
 		// each feature's setting, hold, and what the client was given last.
 		std::array< setting_id_t, max_features > m_ids{ };

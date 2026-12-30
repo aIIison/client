@@ -143,12 +143,6 @@ namespace p2sr::demos {
 		std::vector< std::string > paths;
 		os::for_each_module( &add_path, &paths );
 
-		// the chosen run save too: a run's start reads its hash from the cache.
-		stamp_run_save_t save{ };
-
-		if( m_sources.m_run_save && m_sources.m_run_save( m_sources.m_context, save ) )
-			paths.push_back( std::move( save.m_path ) );
-
 		m_hashing.post( [ this, paths = std::move( paths ) ] { hash_paths( paths ); } );
 	}
 

@@ -73,5 +73,9 @@ namespace p2sr {
 
 		std::unique_ptr< ScreenLines > m_lines;         // world drawing's lines, engine to UI
 		const sdk::ConVar*             m_mat_vsync{ };  // once the engine has it
+
+		// follow_window looks at the display's refresh rate this often.
+		static constexpr std::uint32_t frames_per_look{ 64 };
+		std::uint32_t                  m_frames{ };
 	};
 }

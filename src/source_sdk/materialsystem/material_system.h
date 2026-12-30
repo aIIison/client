@@ -145,4 +145,17 @@ namespace p2sr::sdk {
 		IMatRenderContext* m_context;
 	};
 
+	// runs a functor of ours (tier1/functor.h) at this point of the game's own drawing: on the render thread, or right here
+	// when the game draws without a queue (mat_queue_mode 0).
+	template < typename functor_t >
+	void run_in_render_order( const RenderContextRef& context, functor_t& call ) {
+		if( ICallQueue* const queue = context ? context->GetCallQueue( ) : nullptr ) {
+			queue->QueueFunctor( &call );
+			return;
+		}
+
+		call.Run( );
+		call.Release( );
+	}
+
 }

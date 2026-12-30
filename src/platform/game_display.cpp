@@ -3,7 +3,9 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
+#include "display.h"
 #include "components.h"
+#include "latency/frame_limiter.h"
 #include "portal2_context.h"
 #include "present_path.h"
 #include "renderer_libraries.h"
@@ -121,7 +123,12 @@ namespace p2sr {
 		const present_path_t path      = m_render.present_path( );
 		const bool           in_window = path.m_known && path.m_windowed;
 
-		vulkan_layer( ).set_window_vsync( m_mat_vsync && in_window && m_mat_vsync->GetInt( ) != 0 );
+		const bool vsync = m_mat_vsync && m_mat_vsync->GetInt( ) != 0;
+		vulkan_layer( ).set_window_vsync( in_window && vsync );
+
+		// the window may move to another display, so Low latency gets its rate again every now and then.
+		if( vsync && ++m_frames % frames_per_look == 0 )
+			get< FrameLimiter >( ).set_refresh_rate( os::refresh_rate( UiBackend::instance( ).window( ) ) );
 	}
 
 	// -- the display adjustments --
@@ -175,6 +182,9 @@ namespace p2sr {
 	}
 
 	void GameDisplay::fixes_are_in( ) {
+		// Low latency's pacing and the driver's wait both follow the game's Presents.
+		m_render.set_present_timing( &get< FrameLimiter >( ).present_timing( ) );
+
 		if( m_handover.fixes_installed( ) )
 			client( ).components( ).install( stage_t::display );
 	}
@@ -234,6 +244,7 @@ namespace p2sr {
 
 	void GameDisplay::report( Report& report ) const {
 		m_adjustments.report( report );
+		shader_request( ).report( report );
 
 		// what presents wait for: in a window the client's Vulkan layer decides, not the game's device.
 		const present_path_t path     = m_render.present_path( );

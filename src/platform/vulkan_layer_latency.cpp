@@ -1,17 +1,14 @@
 #include "vulkan_layer.h"
 
-#include "frame_metrics.h"
 #include "os.h"
 #include "precise_wait.h"
 #include "vulkan_layer_device.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cstdio>
-#include <thread>
 
-// the client's side of its Vulkan layer: Reflex and Anti-Lag 2, the driver's times of each
-// frame, and the thread that waits until a traced frame is shown.
+// the client's side of its Vulkan layer: Reflex and Anti-Lag 2, and the driver's times of each
+// frame.
 namespace p2sr {
 	using namespace vk;
 
@@ -30,17 +27,7 @@ namespace p2sr {
 		// a frame the driver paired with a long gone start says nothing about the delay.
 		constexpr std::uint64_t max_timing_us{ 1'000'000 };
 
-		// the display thread waits for a present in slices, so a swapchain going away waits for
-		// it at most one slice; a present not shown within max_display_wait_ns is given up.
-		constexpr std::uint64_t display_slice_ns{ 5'000'000 };
-		constexpr std::uint64_t max_display_wait_ns{ 200'000'000 };
-
 		thread_local std::uint64_t t_present_sequence{ };
-
-		std::int64_t steady_ns( ) noexcept {
-			return std::chrono::duration_cast< os::wait_duration_t >( os::wait_clock_t::now( ).time_since_epoch( ) )
-			    .count( );
-		}
 
 		// ms from a frame's start to a later time of it.
 		float ms_from( std::uint64_t start, std::uint64_t end ) noexcept {
@@ -98,11 +85,6 @@ namespace p2sr {
 		return true;
 	}
 
-	bool VulkanLayer::marking( ) const noexcept {
-		return m_low_latency.load( std::memory_order_relaxed ) ||
-		       ( m_collecting.load( std::memory_order_relaxed ) && supported( ) == latency_path_t::reflex );
-	}
-
 	const char* VulkanLayer::problem( ) const noexcept {
 		if( const char* boot = m_boot_problem.load( std::memory_order_acquire ) )
 			return boot;
@@ -131,8 +113,10 @@ namespace p2sr {
 	}
 
 	void VulkanLayer::apply_sleep_mode( layer_device_t& device, VkSwapchainKHR swapchain ) noexcept {
-		const bool on    = m_low_latency.load( std::memory_order_relaxed );
-		const bool boost = on && m_boost.load( std::memory_order_relaxed );
+		// boost works without the mode too.
+		const bool runs  = m_low_latency.load( std::memory_order_relaxed );
+		const bool on    = runs && m_long_frames.on( );
+		const bool boost = runs && m_boost.load( std::memory_order_relaxed );
 
 		VkLatencySleepModeInfoNV mode{ };
 		mode.sType           = VK_STRUCTURE_TYPE_LATENCY_SLEEP_MODE_INFO_NV;
@@ -142,12 +126,40 @@ namespace p2sr {
 			give_up( device, "the NVIDIA driver refused Reflex's sleep mode" );
 	}
 
+	bool LongFrames::follow( double length ) noexcept {
+		m_length += ( std::min( length, longest_length ) - m_length ) * length_follow;
+
+		const bool was_on = on( );
+		const bool now_on = m_length > ( was_on ? too_short : long_enough );
+		m_on.store( now_on, std::memory_order_relaxed );
+
+		return now_on != was_on;
+	}
+
+	void VulkanLayer::follow_frame_length( layer_device_t& device ) noexcept {
+		const std::int64_t now    = os::steady_ns( );
+		const double       length = static_cast< double >( now - m_begun_ns ) / 1e9;
+
+		m_begun_ns = now;
+		if( !m_long_frames.follow( length ) )
+			return;
+
+		const VkSwapchainKHR swapchain = device.m_swapchain.load( );
+		if( swapchain && submits_to_reflex( device ) )
+			apply_sleep_mode( device, swapchain );
+	}
+
+	// whether the frames are marked for Reflex.
+	bool VulkanLayer::submits_to_reflex( const layer_device_t& device ) const noexcept {
+		const bool wanted = m_low_latency.load( std::memory_order_relaxed ) ||
+		                    m_collecting.load( std::memory_order_relaxed );
+
+		return wanted && device.m_path.load( std::memory_order_relaxed ) == latency_path_t::reflex;
+	}
+
 	void VulkanLayer::marker( layer_device_t& device, std::uint64_t frame, VkLatencyMarkerNV which ) noexcept {
 		const VkSwapchainKHR swapchain = device.m_swapchain.load( );
-		const bool           wanted    = m_low_latency.load( std::memory_order_relaxed ) ||
-		                    m_collecting.load( std::memory_order_relaxed );
-		if( !frame || !swapchain || !wanted ||
-		    device.m_path.load( std::memory_order_relaxed ) != latency_path_t::reflex )
+		if( !frame || !swapchain || !submits_to_reflex( device ) )
 			return;
 
 		VkSetLatencyMarkerInfoNV info{ };
@@ -227,8 +239,8 @@ namespace p2sr {
 		if( layer_device_t* device = enter( ) ) {
 			const VkSwapchainKHR swapchain = device->m_swapchain.load( );
 			const latency_path_t have      = device->m_path.load( std::memory_order_relaxed );
-			if( swapchain && have == latency_path_t::reflex )
-				slept = reflex_sleep( *device, swapchain );
+			if( have == latency_path_t::reflex )
+				slept = swapchain && m_long_frames.on( ) && reflex_sleep( *device, swapchain );
 			else if( have == latency_path_t::anti_lag ) {
 				run_anti_lag( *device, VK_ANTI_LAG_STAGE_INPUT_AMD, m_frames.next( ) );
 				slept = true;
@@ -243,11 +255,20 @@ namespace p2sr {
 		return slept;
 	}
 
+	bool VulkanLayer::waits( ) const noexcept {
+		if( !m_low_latency.load( std::memory_order_relaxed ) )
+			return false;
+
+		const latency_path_t runs = path( );
+		return runs == latency_path_t::anti_lag || ( runs == latency_path_t::reflex && m_long_frames.on( ) );
+	}
+
 	std::uint64_t VulkanLayer::frame_begin( ) noexcept {
 		m_game_thread.store( os::current_thread_id( ), std::memory_order_relaxed );
 		const std::uint64_t frame = m_frames.begin( );
 
 		if( layer_device_t* device = enter( ) ) {
+			follow_frame_length( *device );
 			marker( *device, frame, VK_LATENCY_MARKER_SIMULATION_START_NV );
 
 			// the HUD's render time only while Reflex runs, whose markers are set then.
@@ -261,48 +282,33 @@ namespace p2sr {
 		return frame;
 	}
 
+	void VulkanLayer::frame_recorded( ) noexcept {
+		m_frames.recorded( os::steady_ns( ) );
+	}
+
 	void VulkanLayer::frame_end( ) noexcept {
 		const std::uint64_t frame = m_frames.running( );
 		if( !frame )
 			return;
 
-		// the game thread's frame is simulated; with queued rendering, it is
-		// submitted on the render thread from here.
-		if( layer_device_t* device = enter( ) ) {
+		if( layer_device_t* device = enter( ) )
 			marker( *device, frame, VK_LATENCY_MARKER_SIMULATION_END_NV );
-			marker( *device, frame, VK_LATENCY_MARKER_RENDERSUBMIT_START_NV );
-		}
 
 		leave( );
-		m_frames.end( steady_ns( ) );
+		m_frames.end( );
 	}
 
-	std::uint64_t VulkanLayer::present_begin( std::uint32_t traced ) noexcept {
+	void VulkanLayer::present_begin( std::uint32_t traced ) noexcept {
 		if( !m_active.load( std::memory_order_relaxed ) )
-			return 0;
-
-		const bool          game_thread = os::current_thread_id( ) == m_game_thread.load( std::memory_order_relaxed );
-		const std::uint64_t frame       = m_frames.present( game_thread, steady_ns( ) );
-		t_present_sequence              = m_handoff.hand( { frame, traced } );
-
-		if( layer_device_t* device = enter( ) ) {
-			marker( *device, frame, VK_LATENCY_MARKER_RENDERSUBMIT_END_NV );
-			marker( *device, frame, VK_LATENCY_MARKER_PRESENT_START_NV );
-		}
-
-		leave( );
-		return frame;
-	}
-
-	void VulkanLayer::present_end( std::uint64_t frame ) noexcept {
-		t_present_sequence = 0;
-		if( !frame )
 			return;
 
-		if( layer_device_t* device = enter( ) )
-			marker( *device, frame, VK_LATENCY_MARKER_PRESENT_END_NV );
+		const bool          game_thread = os::current_thread_id( ) == m_game_thread.load( std::memory_order_relaxed );
+		const std::uint64_t frame       = m_frames.present( game_thread, os::steady_ns( ) );
+		t_present_sequence              = m_handoff.hand( { frame, traced } );
+	}
 
-		leave( );
+	void VulkanLayer::present_end( ) noexcept {
+		t_present_sequence = 0;
 	}
 
 	void VulkanLayer::collect_timings( bool on ) noexcept {
@@ -417,101 +423,5 @@ namespace p2sr {
 			return "the game's Vulkan device isn't up yet";
 
 		return device->m_present_wait ? nullptr : "the device has no present wait (VK_KHR_present_wait)";
-	}
-
-	void VulkanLayer::queue_display_wait( const display_wait_t& wait ) noexcept {
-		if( !wait.m_device->m_wait_for_present || !m_metrics.load( std::memory_order_acquire ) )
-			return;
-
-		// full (the driver stopped showing frames): that frame has no time.
-		if( !m_display_waits.push( wait ) )
-			return;
-
-		// the thread starts with the first traced present and ends once nothing is traced;
-		// queued first, so a thread that is ending sees the wait or a new one takes it.
-		if( !m_display_started.exchange( true ) ) {
-			std::thread( [ this ] { wait_for_displays( ); } ).detach( );
-			return;
-		}
-
-		std::atomic_thread_fence( std::memory_order_seq_cst );
-
-		if( m_display_idle.load( ) )
-			m_display_wake.notify_one( );
-	}
-
-	void VulkanLayer::wait_for_displays( ) noexcept {
-		// the time is taken when the driver wakes this thread.
-		os::raise_thread_priority( );
-
-		display_wait_t wait{ };
-		while( next_display_wait( wait ) )
-			time_display( wait );
-	}
-
-	// waits for the next one; false when the thread should end.
-	bool VulkanLayer::next_display_wait( display_wait_t& wait ) noexcept {
-		for( ;; ) {
-			if( const display_wait_t* next = m_display_waits.front( ) ) {
-				wait = *next;
-				m_display_waits.pop( );
-
-				return true;
-			}
-
-			// nothing traced any more: the thread ends, unless a wait came in
-			// meanwhile and no new thread took it.
-			const FrameMetrics* metrics = m_metrics.load( std::memory_order_acquire );
-			if( !metrics || !metrics->collecting( ) ) {
-				m_display_started.store( false );
-
-				if( m_display_waits.empty( ) || m_display_started.exchange( true ) )
-					return false;
-
-				continue;
-			}
-
-			std::unique_lock lock{ m_display_mutex };
-			m_display_idle.store( true );
-			std::atomic_thread_fence( std::memory_order_seq_cst );
-
-			if( m_display_waits.empty( ) )
-				m_display_wake.wait_for( lock, std::chrono::milliseconds( 2 ) );
-
-			m_display_idle.store( false );
-		}
-	}
-
-	void VulkanLayer::time_display( const display_wait_t& wait ) noexcept {
-		// a swapchain or device retired after this check waits for the slice
-		// to end (retire_display_waits).
-		m_waiting_generation.store( wait.m_generation );
-
-		VkResult      result = VK_TIMEOUT;
-		std::uint64_t waited = 0;
-		while( result == VK_TIMEOUT && waited < max_display_wait_ns && m_generation.load( ) == wait.m_generation ) {
-			result = wait.m_device->m_wait_for_present( wait.m_device->m_device, wait.m_swapchain, wait.m_id,
-			                                            display_slice_ns );
-			waited += display_slice_ns;
-		}
-
-		const Qpc::tick_t shown = Qpc::now( );
-		m_waiting_generation.store( 0 );
-
-		FrameMetrics* metrics = m_metrics.load( std::memory_order_acquire );
-		if( metrics && ( result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR ) ) {
-			metrics->record_displayed( wait.m_traced, shown );
-			m_displayed.fetch_add( 1, std::memory_order_relaxed );
-		}
-	}
-
-	void VulkanLayer::retire_display_waits( ) noexcept {
-		// until the display thread is out of every wait of this generation or before.
-		const std::uint32_t retired = m_generation.fetch_add( 1 );
-		std::uint32_t       waiting = m_waiting_generation.load( );
-		while( waiting && waiting <= retired ) {
-			std::this_thread::yield( );
-			waiting = m_waiting_generation.load( );
-		}
 	}
 }

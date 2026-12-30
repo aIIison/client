@@ -36,6 +36,11 @@ namespace p2sr {
 			return !m_folds.empty( );
 		}
 
+		// whether advance( ) changed a space in this frame.
+		bool stepped( ) const noexcept {
+			return m_stepped;
+		}
+
 		// how much what opens and what closes in this box moved it in this frame, one under another or (beside) one
 		// next to another.
 		struct moved_t {
@@ -53,6 +58,7 @@ namespace p2sr {
 			float           m_open{ };    // that margin while the element is there
 			float           m_closed{ };  // and once it takes no space
 			LengthMotion    m_length;     // and where it is now
+			float           m_set{ };     // what the element was given of it, in whole pixels on the way
 			float           m_moved{ };   // how far it went in this frame
 			bool            m_closing{ };
 			bool            m_measured{ };  // m_open and m_closed are known
@@ -86,6 +92,7 @@ namespace p2sr {
 		steady_fn_t           m_steady{ };
 		void*                 m_context{ };
 		std::vector< fold_t > m_folds;
+		bool                  m_stepped{ };
 
 		// the parents with a page that came or went in this update. a page takes the room of everything beside it, so
 		// all of that changes at once under the page's fade.

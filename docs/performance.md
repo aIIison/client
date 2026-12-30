@@ -86,17 +86,17 @@ Performance and Video row, on the numbers already taken (no new runs):
 | Row | Default | Why |
 |---|---|---|
 | Steadier frame limiter (`frame_limiter`) | on | exact cap (352 → 360 fps), steadier frames at every cap measured, game time exact |
-| Low latency (`low_latency`) | on | the maintainer's call (#1185): a clear win uncapped (2.6 against 4.9 ms input to display) and with vsync (3.8 against 8.2 ms), mixed at the 240 cap |
+| Low latency (`low_latency`) | on | the maintainer's call (#1185): a clear win with vsync (4.8 against 50.7 ms input to display at 60 Hz) and where the GPU is the limit (3.1 against 7.0 ms), at no measurable cost elsewhere (#2298) |
 | Render queue depth (`frame_queue_depth`) | 1 (the game's own) | 2 is faster but the moderators asked for more tests first (#1011) |
 | Faster rendering (six rows) | on | +3% to +11% fps each in the lit lobby, the picture unchanged |
-| Shadow depth refresh rate (`shadow_depth_fps`) | 120 | +10% fps in the split-screen lobby; a moving caster's shadow is at most about 8 ms old |
+| Shadow depth refresh rate (`shadow_depth_fps`) | 120 | +10% fps in the split-screen lobby; a moving caster's shadow is less than 8.3 ms old |
 | Partner view rate (`partner_view_fps`) | 120 | 270 → 400 fps with remote view; only the partner's picture is capped |
 | Mouse on its own thread (`raw_mouse_thread`) | on (unchanged) | the maintainer's call: no cost and identical input on any mouse, and it removes the frame rate drop of 4000/8000 Hz mice. On Linux 8000 reports a second cost the main thread 2.5 ms/s instead of 14.8 ([re/raw_mouse.md](re/raw_mouse.md)) |
 | Fewer controller probes (`xinput_throttle`) | on | +10.7% fps without a controller; a new one is found within a second |
 | Faster loads (`load_screen_delays`, `load_uncap`, `wake_workers`) | on | CM restart 5.8 → 0.6 s, same ticks; lifting the cap confirmed by the maintainer; on Linux another 0.5 to 0.7 s less per load, same ticks |
 | Don't sleep when unfocused (`no_focus_sleep`) | **off** (was on) | full speed in the background costs power; not a win for everyone |
 | Keep partners when Steam logon fails, Real frame time above 1000 fps | on | fixes with no cost: a dropped partner, game time running ahead |
-| NVIDIA Reflex, AMD Anti-Lag 2 (Video) | Off | Reflex lost to Client pacing uncapped and with vsync; Anti-Lag 2 unmeasured |
+| NVIDIA Reflex, AMD Anti-Lag 2 (Video) | Off | on top of Low latency's pacing, Reflex gains nothing measurable here (#2298); Anti-Lag 2 unmeasured |
 
 ## Measuring performance
 
@@ -236,6 +236,7 @@ The last column gives the paired change in average FPS and its 95% interval.
 Capping the partner view at 120 Hz raised average FPS, but the 1% low fell in all
 three pairs. The same happened with the shadow refresh cap
 ([#2231](https://github.com/aIIison/client/issues/2231), [#2230](https://github.com/aIIison/client/issues/2230)).
+Both have since been changed ("Which frames redraw" under Partner view cap) and not been measured again on Linux.
 The intervals for multicore, flashlight flush and occlusion skipping include zero
 ([#2232](https://github.com/aIIison/client/issues/2232)). The 1.9% gain with the mouse idle is too small
 to infer a benefit for mouse input. These captures measure throughput. The input tests below exercise the mouse thread.
@@ -415,6 +416,92 @@ sets `DXVK_WSI_DRIVER=SDL2` for it unless the player set it
 translation cost. A light 1400 FPS scene is unchanged. The client loads the
 byte-identical file, so these numbers stand; no new bench was run.
 
+### Hitches in a run (#2297)
+
+**Found with** a real run of Portal Gun (22.66 s), driven on a live server (`p2sr_test_drive`) from a fresh start of the game,
+uncapped on an RTX 4070 SUPER. Each slow frame was taken apart with a kernel trace (xperf), a log of every pipeline
+DXVK makes and a log of every layout of the UI. The hitches came at the same moments in every run.
+
+**DXVK made shaders twice.** In a 32-bit game it lets go of the pipeline libraries it compiled while loading, to save memory, and
+compiles them again on its render thread when a draw needs them. The first portal needs 144 at once: a frame of 14 to 25 ms.
+The client sets `dxvk.trackPipelineLifetime = False` in `DXVK_CONFIG` before DXVK loads, so they stay; in the run DXVK then makes
+5 libraries instead of 469. A `DXVK_CONFIG` of the player's own takes its place.
+
+**Panels were laid out twice in every frame while they moved.** A HUD panel that grows (`src/ui/size_motion.h`) and a part that
+opens or closes (`src/ui/fold_motion.h`) now move by whole pixels and are laid out only when they do. The timer's panel takes
+about 1 ms to lay out, and each split makes it grow for 0.2 s: about 360 fps in that time before, about 1,200 now.
+
+**Result.** The first lap from 1.5 s after its start, in front, borderless at 1920x1080, two runs of each in turn:
+
+| | Before | After |
+|---|---:|---:|
+| Average | 2054, 2027 fps | 2080, 2040 fps |
+| 1% low | 592, 590 fps | 777, 746 fps |
+| 0.1% low | 275, 282 fps | 477, 445 fps |
+| Frames over 2.5 ms | 81, 82 | 4, 6 |
+| Longest frame | 15.8, 14.4 ms | 5.2, 5.1 ms |
+
+**Cost.** The shaders that stay take about 150 MB of the game's 4 GB of address space on one map. It doesn't
+add up from map to map: all 63 single-player maps loaded one after another in one session left at least 1,943 MB free, 1,762 MB
+of it in one piece.
+
+**A split laid the timer out three times** (#2308), in one frame of 4.8 ms. That frame now takes 2.2 ms, and the slow frames
+while the panel grows add up to about 14 ms instead of 64:
+- A new row's hidden parts were taken for parts that close, which cost a second layout. A part that was never laid out can't.
+- A panel on its way to a new size is held in both directions, also in the one that stays as it is.
+- A flex box that fits its content was laid out twice for its width (`third_party/rmlui/P2SR_PATCHES.md`), and so was every one
+  inside it.
+
+The same lap, three runs of each in turn, against the build before it:
+
+| | Before | After |
+|---|---:|---:|
+| Average | 2050, 2042, 2023 fps | 2056, 2039, 2045 fps |
+| 1% low | 734, 775, 778 fps | 824, 818, 829 fps |
+| 0.1% low | 455, 460, 461 fps | 539, 501, 518 fps |
+| Frames over 2.5 ms | 7, 6, 6 | 2, 3, 4 |
+
+**What is left** in that run:
+- The 1% low is now the frames with game ticks. Alone, the game runs its ticks in pairs (`sv_alternateticks`), so there are 30 of
+  them a second. Such a frame takes about 0.74 ms longer: 0.30 ms the server's own simulation, 0.12 ms the state it packs and
+  sends to the player (all of it while a demo is recorded), 0.03 ms the reports a demo gets (`DemoStamps::write_reports`), and the
+  rest is spread over the engine's and the client's part of the tick. The first two are the game's own work: doing less of it, or
+  doing it in another frame, would change the run or its demo. In the client's part nothing big stands out.
+  The server also updates a line-of-sight cache on every tick that is always empty (`server.dll` `0x10224a40`). Skipping that would
+  save an estimated 0.01 to 0.03 ms, but it means patching the server in a run, so it is left alone.
+
+**The first lap after a load had a frame of 5 ms** (#2311), 1.5 to 4 s after its start. The game writes what changes from frame to
+frame into one dynamic vertex buffer of 4 MB (`shaderapivk.dll+0x5b30`) and discards it when it is full. Each discard needs a fresh
+copy while the card still reads the old ones, so at full speed many are in use at once. DXVK takes them from its pool of video memory
+that the processor can write to, and that pool grew by 8 and 16 MB during the lap (`DxvkMemoryAllocator::allocateDeviceMemory`).
+Windows takes 3 to 5 ms to provide such a block, and the frame waited for it.
+
+`VertexMemory` (`src/fixes/loading/vertex_memory.h`) makes eight such buffers when a map has loaded, all at once, and releases them. The
+pool has grown by then and keeps the memory. DXVK gives back a block that nothing used for 20 s, so after a long wait at the start the
+frame may come back. Laps of Portal Gun, 8 s each:
+
+| | Before | After |
+|---|---:|---:|
+| Average | 2144, 2137 fps | 2162, 2154, 2142 fps |
+| 1% low | 871, 843 fps | 951, 920, 935 fps |
+| 0.1% low | 471, 472 fps | 667, 619, 622 fps |
+| Longest frame before the split | 4.8, 5.0 ms | under 2.5 ms |
+
+**A game tick costs a frame no more than in the stock game** (#2263), unless a demo is recorded. The client records one by itself, and
+the engine then leaves its shortcut for a local game off (`engine.dll+95a10`) and sends the player the full state, as the demo needs it.
+`sp_a3_jump_intro` on Windows, HUD off, two runs each; how much longer a frame with ticks is than one without:
+
+| | With ticks, longer by | 1% low |
+|---|---:|---:|
+| Stock game | 0.44, 0.44 ms | 907, 899 fps |
+| Client, no demo | 0.47, 0.44 ms | 1074, 1111 fps |
+| Client, recording | 0.53, 0.53 ms | 989, 986 fps |
+
+- Even while it records, the client's whole frame with ticks is as long as the stock game's without a demo: 0.96 ms against 0.98.
+- The stock game's time runs too fast above 1000 fps, which also spreads its ticks over more frames. `sv_cheats 1; host_timescale 1.001`
+  stops that; the first two rows ran with it.
+- So compare with a demo on both sides or on neither. `scripts/bench.ps1 -Preset overhead` records none.
+
 ### Multicore rendering (`multicore`)
 
 **Problem.** `mat_queue_mode -1` (the default) already selects queued
@@ -487,9 +574,10 @@ samples input up to a few frames before that frame can be shown.
 ([re/latency.md](re/latency.md#the-frame-limiters-wait-and-low-latencys-pacing-1168)): it
 waits on a high-resolution timer and a short final spin until the frame is due, leaving the game's
 loop the time it needs to read input just before the frame. Low latency (on by default) adds
-just-in-time pacing: the render hook times how long DXVK holds each Present; while frames queue,
-each frame starts at the Presents' rate instead of as soon as the cap allows, so its input is read
-when the GPU and display can take it. It also raises the game and presenting threads' priority.
+just-in-time pacing: each frame starts just early enough to reach the GPU, or the display with vsync, when the one ahead
+of it is out of the way, so its input doesn't get old in a queue. Since #2298 the pacing knows when that is from the real end
+of each frame ([re/latency.md](re/latency.md#how-a-frame-ends)); before, it guessed from how long DXVK held each Present, and
+missed most queues. It also raises the game and presenting threads' priority.
 Neither changes the time a frame simulates ([verification.md](verification.md#measurements)).
 
 **Result.** `scripts/latency_bench.ps1`, borderless at the screen's size (2560x1440, 360 Hz,
@@ -520,55 +608,16 @@ finds the GPU's path. Since #1180 the paths are their own rows on the
 *Video* page, next to the FPS cap and vertical sync, as games show them: **NVIDIA Reflex** (Off,
 On, On + Boost, which also keeps the GPU's clocks up) only on an NVIDIA GPU whose driver has the
 extension, **AMD Anti-Lag 2** (Off, On) only on an AMD GPU whose driver has it, neither elsewhere
-(Intel has no Vulkan extension). A row that isn't shown reads Off. While a vendor path runs, with
-Low latency on or off, Low latency's pacing steps aside: both wait before the frame, so stacking
-them only adds delay. A change applies on the next frames, with no restart (#1205). Both default to
-Off, as Client pacing measured better end to end:
-
-`scripts/latency_bench.ps1 -SameDesktop -LatencyMode client|reflex`, one 10 s run per case,
-2560x1440 360 Hz, RTX 4070 SUPER (driver 621.24), DXVK 3.0.2. Both runs have the layer loaded and
-Reflex's markers set; Client pacing leaves the driver's low-latency mode off. The end-to-end
-measure is NVIDIA's own (`vkGetLatencyTimingsNV`, every frame of the trace): from the frame's start
-(`SIMULATION_START`, just before its input is read) to the GPU finishing it.
-
-| Run | Avg FPS | 1% low | Frame time SD ms | Frame start to GPU end p50 / p90 / p99 ms | Input to present p50 ms |
-|---|---:|---:|---:|---|---:|
-| borderless, `fps_max 999`, Client pacing | 397.3 | 316.5 | 0.242 | **1.777** / 3.468 / 4.508 | 1.159 |
-| borderless, `fps_max 999`, Reflex | 370.1 | 225.1 | 0.421 | 2.688 / 3.475 / **4.132** | 2.742 |
-| borderless, `fps_max 240`, Client pacing | 239.7 | 211.4 | 0.077 | 3.616 / 4.518 / 5.288 | 1.002 |
-| borderless, `fps_max 240`, Reflex | 239.7 | 209.3 | 0.085 | **3.362** / **4.160** / **4.984** | 0.981 |
-| fullscreen, `mat_vsync 1`, Client pacing | 355.4 | 281.1 | 0.139 | **1.020** / **3.261** / **4.813** | 1.098 |
-| fullscreen, `mat_vsync 1`, Reflex | 360.0 | 205.0 | 0.961 | 4.034 / 5.432 / 5.498 | 4.052 |
+(Intel has no Vulkan extension). A row that isn't shown reads Off. A change applies on the next frames, with no restart
+(#1205). Since #2298 both run together with the pacing, which stepped aside for them before: NVIDIA's own wait alone is no
+faster in any case measured, does nothing with vsync, and costs short frames much of their rate
+([re/latency.md](re/latency.md#the-drivers-wait-comes-on-top-of-the-pacing-2298)). DXVK itself leaves `VK_NV_low_latency2`
+off on 32-bit for "driver issues". Both default to Off. The results are in "Input delay, in front" below.
 
 **The layer's cost** (one run each, borderless, `fps_max 999`, Client pacing, `-SameDesktop`): no
 layer 518.7 fps (1% low 398.9, 0.1% low 344.0, input to present p50 0.959 ms); layer loaded,
 markers off 561.3 (417.7, 324.8, 0.916); layer and markers 568.6 (413.3, 388.6, 0.921). No cost
-shows: the runs differ by the desktop's own variation, which also made the 397 fps above. Redone
-at 999 in the same session: Client pacing with markers ends frames on the GPU at p50 1.408 / p99
-2.938 ms against Reflex's 1.707 / 2.785 ms (542.2 fps, 1% low 326.5, 0.1% low 245.2), so the
-default stands.
-
-The driver's breakdown (p50 ms from the frame's start; simulation end, render submit end, present
-call end, driver end, GPU start, GPU end):
-
-| Run | Sim end | Submit end | Present call end | Driver end | GPU start | GPU end |
-|---|---:|---:|---:|---:|---:|---:|
-| 999, Client pacing | 0.467 | 0.865 | 1.122 | 1.672 | 0.839 | 1.777 |
-| 999, Reflex | 0.486 | 0.910 | 2.720 | 2.698 | 0.035 | 2.688 |
-| 240, Client pacing | 0.539 | 0.969 | 0.981 | 3.417 | 0.915 | 3.616 |
-| 240, Reflex | 0.524 | 0.947 | 0.955 | 3.179 | 0.904 | 3.362 |
-| vsync, Client pacing | 0.423 | 0.792 | 1.049 | 1.022 | 1.225 | 1.020 |
-| vsync, Reflex | 1.348 | 1.757 | 4.040 | 4.019 | 1.272 | 4.034 |
-
-Reflex wins at the 240 cap, by 0.25 ms at the median and 0.3 ms at p99, with the same fps. Uncapped
-its median is 0.9 ms later, as its present call waits 1.6 ms longer, with lower lows; with vsync
-every frame ends 3 ms later and the frames are uneven (SD 0.96 ms). DXVK itself leaves
-`VK_NV_low_latency2` off on 32-bit for "driver issues". So Reflex stays Off by default, and an
-NVIDIA player who caps the frame rate below what the GPU can draw may turn it on. These runs had
-boost always on; since #1180 it is the row's On + Boost. Anti-Lag 2 is not measured (no AMD GPU
-here); it is shown on AMD, Off by default. The OS queue end
-equals the GPU end in every run, so these times stop where the frame is ready to show; the wait for
-the display after that isn't in them (#1176 measures it, below).
+shows: the runs differ by the desktop's own variation.
 
 ### Input to display, and three calls taken again (#1176, #1175)
 
@@ -628,14 +677,43 @@ measured. So:
   at the median but borderless not, and lowers the lows in both.
 - **`dxvk.latencySleep = True`: not set.** It held the game at about 60 fps in every case. Its
   input to display looks short only because the frame then waits nowhere else.
-- **Low latency: stays on by default** (the maintainer's call; even at a 240 cap, a clear win elsewhere). It wins clearly uncapped (2.6 against 4.9 ms, both modes)
-  and with vsync (3.8 against 8.2 ms, both modes), but not at the 240 cap: 0.3 ms sooner in the
-  first run, 0.2 ms later borderless and equal fullscreen in the second. Below the cap the GPU and
-  display keep up, nothing queues, and the pacing has nothing to remove. It stays a row a player
-  can turn on (allowed, proof unchanged), and its help says when it helps.
+- **Low latency: stays on by default** (the maintainer's call). It wins clearly with vsync and where the GPU is the limit. Where
+  neither holds the frames back, nothing queues and there is nothing to remove. "Input delay, in front" has today's numbers.
 
-Client pacing against Reflex (above) is unchanged. Since #1180 Reflex and Anti-Lag 2 are the Video
-page's rows and run with Low latency on or off.
+### Input delay, in front (#2298)
+
+The numbers above come from a game without focus, and from a trace that showed 1.0 to 1.4 ms too much without vsync. These are
+from 2026-12-30: the game in front at 1920x1080 on a 60 Hz screen, RTX 4070 SUPER (driver 621.24), `sp_a1_intro3`, the player
+standing still, 3 s a case. Input to display (median), frame rate and 1% low:
+
+| | Off | Low latency | Reflex | Reflex + Boost |
+|---|---:|---:|---:|---:|
+| uncapped | 1.25 ms, 2588 fps, 1078 | 1.26 ms, 2591 fps, 1198 | 1.26 ms, 2604 fps, 1213 | 1.26 ms, 2597 fps, 1159 |
+| 8x MSAA | 2.57 ms, 1396 fps, 789 | 1.28 ms, 1392 fps, 785 | 1.27 ms, 1384 fps, 768 | 1.26 ms, 1378 fps, 791 |
+| 8x MSAA, every sample shaded | 9.48 ms, 409 fps, 299 | 3.10 ms, 400 fps, 302 | 3.10 ms, 401 fps, 306 | 3.11 ms, 401 fps, 302 |
+| 360 fps cap | 1.25 ms, 360 fps, 350 | 0.91 ms, 360 fps, 351 | 0.91 ms, 360 fps, 359 | 0.91 ms, 360 fps, 351 |
+| vsync (60 Hz) | 50.8 ms, 60 fps, 59 | 4.5 ms, 60 fps, 60 | 4.6 ms, 60 fps, 60 | 4.5 ms, 60 fps, 59 |
+
+(Every sample shaded is `d3d9.forceSampleRateShading`, a stand-in for a slow GPU. Off had 7.0 ms in two other runs: the queue
+holds one frame more or less.)
+
+A Portal Gun lap, driven by `p2sr_test_drive`, 14 s a case. One lap each, with vsync the median of four to six:
+
+| | Off | Low latency | Reflex |
+|---|---:|---:|---:|
+| uncapped | 1.17 ms, 2333 fps, 773 | 1.19 ms, 2299 fps, 837 | 1.20 ms, 2278 fps, 784 |
+| 8x MSAA | 2.47 ms, 1393 fps, 630 | 1.55 ms, 1363 fps, 616 | 1.54 ms, 1365 fps, 616 |
+| 240 fps cap | 1.22 ms, 240 fps, 234 | 1.22 ms, 240 fps, 237 | 1.22 ms, 240 fps, 234 |
+| vsync (60 Hz) | 50.7 ms, 60 fps, 59 | 4.8 ms, 60 fps, 59 | 4.9 ms, 60 fps, 59 |
+
+- **Uncapped and with a cap** the GPU is done long before the next frame comes. Nothing waits, so there is nothing to gain.
+- **With vsync** three frames wait in line without the pacing. That line also hides most stalls of the
+  game: with the pacing on, a frame that takes 14 ms or more shows as a repeated picture. That happened 3 times in 11 laps
+  (154 s), against none in 4 laps with everything off. Two were the first uses of something in the first lap of a game, and
+  once the game's own thread stood still for 42 ms (that lap's 1% low: 43 fps). No frame came late because of the pacing.
+- **Boost** changes nothing that can be measured on this GPU.
+- **Not measured:** Anti-Lag 2 (no AMD GPU here), and a screen with a variable refresh rate (simulated only,
+  `tests/test_latency_pacer.cpp`).
 
 ### Projected-shadow cache (`shadow_cache`)
 
@@ -804,8 +882,9 @@ local split-screen renders the second player's half the same way: about
 0.80 ms per frame, 39% of the main thread in the lobby after every other
 change.
 
-**Change.** `RenderView` (VMT slot 6) renders the partner's slot at most N
-times per second (default 120). After a real render a queued device call
+**Change.** `RenderView` (VMT slot 6) renders the partner's slot on the
+frames nearest to N times per second (default 120; "Which frames redraw"
+below). After a real render a queued device call
 copies the slot from the back buffer, and the skipped frames redraw that
 copy. The partner's slot is the remote-view slot, or with two local players
 the one `in_forceuser` does not send input to, so switching the controlled
@@ -830,8 +909,37 @@ draws, usually a few frames later, so the row becomes available then
 (`DisplayHandover`, `src/fixes/latency/display_handover.h`; #511). If they never
 attach, the row stays unavailable and `p2sr_status` says why.
 
-**Visual effect.** The partner's picture updates at N FPS instead of your
-frame rate. Set *Partner view rate* (Settings → Performance) to 0 to render it
+**Which frames redraw** (#2231). `RefreshPace` (`src/fixes/fps/refresh_pace.h`),
+which the shadow refresh below uses too, counts from the start of a frame to
+the start of a frame and redraws when waiting for another frame would miss N a
+second by more. At 120 redraws every frame draws up to about 192 fps, every
+second one at 240 and every third at 360. Before, a frame redrew only once a
+full 1/N s had passed on a clock read in the middle of the frame. At 120 fps
+every second frame has a game tick and gets to its drawing later, so the next
+one always came too early: the partner's view, the shadows and the tick all
+fell on the same frames, 60 times a second. Where some frames redraw neither,
+the shadows come a frame before the partner's view, so no frame does both
+(#2230).
+
+How even the frames reach the display queue in the split-screen lobby (both
+views, `ss_fullscreen_active 0`, RTX 4070 SUPER, 8 s a round, the client's own
+frame log):
+
+| Frame rate | | Deviation of the interval | 1% low of the presents |
+|---|---|---:|---:|
+| 120 cap | before | 2.30, 2.21 ms | 91, 92 fps |
+| | after | 0.42, 0.94 ms | 107, 104 fps |
+| 240 cap | before | 1.34, 1.37, 1.32 ms | 159, 157, 159 fps |
+| | after | 1.22, 1.25, 0.48, 1.16, 1.18 ms | 163, 161, 196, 176, 174 fps |
+| Uncapped | before | 0.37, 0.38, 0.41 ms | 419, 423, 400 fps |
+| | after | 0.36, 0.36, 0.37 ms | 447, 457, 458 fps |
+
+The uncapped average stays the same (1069 fps before and 1075 after). Between
+about 120 and 190 fps every frame now draws both views, which costs some
+average there. It is never less than with the row at 0.
+
+**Visual effect.** The partner's picture updates at about N FPS instead of your
+frame rate, and is never older than 1/N s. Set *Partner view rate* (Settings → Performance) to 0 to render it
 every frame. Run mode allows 0 or 30 and up (#1011): 1 to 29 count as 0 there.
 
 **Result.** Online co-op with remote view held: 270 → 400 FPS at 60.
@@ -845,8 +953,8 @@ selected flashlight's depth map each frame, although most lights and most
 of what they shadow are static from one frame to the next.
 
 **Change.** `shadow_depth_fps N` extends the same-frame cache: a depth map
-whose light `CViewSetup` key is unchanged is also reused across frames until
-it is older than 1/N s. A light whose position, angles, FOV, or projection
+whose light `CViewSetup` key is unchanged is also reused across frames and
+redrawn about N times a second, on the frames that `RefreshPace` picks (above). A light whose position, angles, FOV, or projection
 changes still re-renders immediately, because its key changes; only the
 shadows of moving casters under a stationary light can lag, by under 1/N s.
 `map_loaded` and device `Reset` drop the cache, since those can leave a depth
@@ -1141,7 +1249,7 @@ p2boost's `research/report.md`.
   performance fix, so it was removed with its surface signatures.
 - **DXVK options at start** (#1167, measured with `scripts/latency_bench.ps1`, Windows, RTX 4070
   SUPER, a 360 Hz screen, DXVK 3.0.2, hidden game, 6 s per variant, set through `DXVK_CONFIG`).
-  None is set by the client:
+  None of these is set by the client:
   - `d3d9.maxFrameLatency = 1`: with vsync off, nothing measurable (fullscreen 920 → 907 fps,
     input to present p50 1.95 → 1.96 ms; at the screen's 2560x1440, 585 → 613 fps, 3.16 →
     3.09 ms). With vsync on (fullscreen FIFO at 360 Hz) input to present stayed 5.45 ms and the

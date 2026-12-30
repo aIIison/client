@@ -73,8 +73,8 @@ namespace p2sr::demos {
 		virtual bool write( const void* data, std::size_t size ) = 0;
 
 		// the variables a demo records that aren't at their defaults, and from set_variable_listener on, each
-		// change of one (null stops).
-		virtual void visit_variables( variable_fn_t visit, void* context )          = 0;
+		// change of one (null stops). visiting is false when some of them may be missing.
+		virtual bool visit_variables( variable_fn_t visit, void* context )          = 0;
 		virtual void set_variable_listener( variable_fn_t listener, void* context ) = 0;
 
 		virtual void set_file_listener( const file_listener_t& listener ) = 0;
@@ -101,12 +101,13 @@ namespace p2sr::demos {
 		run_mode::badge_t                           m_badge;  // the run badge now
 	};
 
-	// the single player start chosen now when it loads a save: the start's id, the time it gives a run and the
-	// save file's path.
+	// the single player start chosen now when it loads a save: the start's id, the time it gives a run, the save
+	// file's name and its hash as this level was loaded from it (zeros: not known).
 	struct stamp_run_save_t {
-		const char*  m_start{ };
-		std::int32_t m_ticks{ };
-		std::string  m_path;
+		const char*     m_start{ };
+		std::int32_t    m_ticks{ };
+		std::string     m_file;
+		blake3_digest_t m_hash{ };
 	};
 
 	// a loaded native mod: its id and its library's path.

@@ -440,6 +440,8 @@ namespace p2sr {
 		report.state( "render_scale", scaled ? "scaled" : "full" );
 		report.value( "scale", scale );
 		report.value( "small_views_fixed", viewport_commit_found( ) );
+
+		m_commands.report( report, "cvar_access_display" );
 	}
 
 	bool DisplayAdjustments::draw_final_pass( IDirect3DDevice9* device ) {

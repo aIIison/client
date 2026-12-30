@@ -115,6 +115,10 @@ the game's own saves (its `vault.sav` too) and the level state files a save pack
 saves only move where a file lives, so they are redirected in run mode too. The redirect is
 installed at the first frame.
 
+Each time the game opens a run save's `.sav` to read it, the hook hashes the file (`LoadedSave`,
+#2281). The next level takes that hash as its own when the server says that it came from a save (`eLoadType`), and a demo's
+`0x2C` record carries it. A failed open, or another save opened after it, takes the hash away (#2294).
+
 Until #1019 the same hooks moved the savestates on the game's own saves
 (`p2sr_savestate_<slot>`) to `<user data>/savestates/`. #1019 removed those savestates, since
 they were no better than the game's own saves; the notes on them below are history.

@@ -196,27 +196,29 @@ wall time. The physics test's fourth jump, with every performance row on and the
 alone, stock) and checks simulated time equals real time; `fixes_frame_due`, `fixes_call_gap`,
 `fixes_latency_pacer`, `fixes_spin_margin`.
 
-**Low latency's vendor paths** (#1177; `tests/game/timescale.ps1 -Script
-tests/game/timescale_latency.cfg` and `tests/game/physics.ps1`, run with Reflex in use).
-Reflex's sleep and Anti-Lag 2's input stage only hold the game thread before a frame starts, in
-the same place as the frame limiter's wait, and the markers only tell the driver when each part
-of a frame ran: neither touches the time a frame simulates, which stays the real time since the
-previous frame. With Reflex in use (RTX 4070 SUPER, driver 621.24), Windows, `fps_max 300`, 30 s stretches: off 1800 ticks (0.99950), precise wait
-1800 (299.1 fps), Low latency through Reflex (`p2sr_feature` read `Reflex, 8630 driver waits, 0
-timed out`) 1802 (1.00061), paced 5 ms 1800 (197.8 fps), off 1802 (1.00061), PASS. The physics
-test's jump with every performance row on ran through Reflex (1601 driver waits) and is identical
-on every tick to the jump with everything off (18 ticks in the air, peak z = 997.3). The default
-mode is Client pacing, proven above. Unit tests:
-`fixes_latency_path_choice`, `fixes_latency_present_ids`, `fixes_latency_frames`,
-`fixes_present_handoff`, `fixes_vulkan_layer_manifest`. Anti-Lag 2 was not run (no AMD GPU); it
-waits at the same point as Reflex.
+**Low latency's pacing by the real end of frames, and Reflex and Anti-Lag 2 on top of it** (#2298;
+`tests/game/timescale.ps1 -Script tests/game/timescale_reflex.cfg`, `tests/game/physics.ps1`). The pacing, NVIDIA's sleep and
+Anti-Lag 2's input stage only hold the game thread before a frame starts, in the same place as the frame limiter's wait. The
+markers only tell the driver when each part of a frame ran, and the layer only listens for the GPU's and the display's
+signals. None of it touches the time a frame simulates, which stays the real time since the previous frame. RTX 4070 SUPER,
+driver 621.24, Windows, `fps_max 300`, 20 s stretches in one session: Low latency 1200 ticks (299.5 fps, 0.99950), Reflex 1200
+(299.8, 0.99960), Reflex + Boost 1200 (299.8, 0.99955), Low latency again 1200 (299.8, 0.99960), PASS. The physics test's jumps
+with every row on, with vsync in a window and with the pacing forced are identical on every tick to the one with everything off
+(18 ticks in the air, peak z = 997.3). Unit tests: `fixes_pacing_*` (the pacing against a simulated game, GPU and display),
+`fixes_latency_path_choice`, `fixes_latency_present_ids`, `fixes_latency_frames`, `fixes_present_handoff`,
+`fixes_vulkan_layer_manifest`. Anti-Lag 2 was not run (no AMD GPU); it waits at the same point as Reflex.
+
+**The latency modes are connected** (#2296; `tests/game/latency_waits.ps1`). From 2026-12-30 01:40 until #2296 nothing told Low
+latency, Reflex or Anti-Lag 2 about the game's Presents, so none of them did anything, and no test noticed. The test reads two
+counts a second apart from `p2sr_feature low_latency`: the frames whose end the pacing got and the waits of Reflex, with Low
+latency on and off. On an RTX 4070 SUPER at `fps_max 200`: 200 to 202 frames, and as many waits, in a second (#2298).
 
 **NVIDIA Reflex On + Boost** (#1180; `tests/game/timescale.ps1 -Script
 tests/game/timescale_reflex.cfg -Config "video_reflex = boost"`, the script before #1205). Since #1180 the vendor paths are
 the Video page's rows and run with Low latency on or off, and boost follows the row instead of
 always being on; it raises only the GPU's clocks. Hidden game, RTX 4070 SUPER, Windows, `fps_max
-300`, 30 s stretches: Reflex On + Boost with the default rows (Low latency on, its pacing stepping
-aside; `Reflex, 9641 driver waits, 0 timed out`) 1800 ticks (298.1 fps, 0.99960); Reflex alone with
+300`, 30 s stretches: Reflex On + Boost with the default rows (Low latency on, its pacing then still
+stepping aside; `Reflex, 9641 driver waits, 0 timed out`) 1800 ticks (298.1 fps, 0.99960); Reflex alone with
 every performance row off (still `Reflex`, 9708 driver waits) 1802 (242.3 fps, 1.00054); Client
 pacing, both rows Off, 1802 (299.2 fps, 1.00064); PASS. The same run printed the Video rows this GPU
 shows: NVIDIA Reflex shown, AMD Anti-Lag 2 hidden. Again after #1176 made the layer load in every
@@ -381,7 +383,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x29` modpacks | u8 count (0: none), then each mounted modpack, first wins: its name, its manifest's 32-byte BLAKE3 hash | at the start; each change of what is mounted |
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
-| `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | required in the first demo of a fullgame run started from a save, optional in later demos of that run (#1344, #1972) |
+| `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3, taken as the game opened it to load this level (zeros: the file couldn't be read, or the level didn't come from it) | required in the first demo of a fullgame run started from a save, optional in later demos of that run (#1344, #1972) |
 | `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `action`, `game file`, `mod`, `timing`, `script`, `entity input`, `gameplay` or `state`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
 | `0x2E` content mods | u8 count (0: none), then each loaded content mod: its id, u8 approved, the 32-byte BLAKE3 hash of its files (zeros: unreadable) | at the start; they load only with the game (#1758) |
 | `0x2F` content mods, continued | u8 count, then content mods: more of the list just before | when the list needs more than one message |
@@ -453,6 +455,10 @@ the format: it is for the verifier to weigh, and never fails a demo.
   Up to 256 of each kind wait (the kinds `0x2D` names), so variables that a script sets in a load
   never push out the run's ID or its timer. The ones without room are counted (`no room`), and so is
   one longer than a message can be (`too long`).
+- *What can't be said.* When the game's variables can't be all listed as a file starts, it says so (`unknown change
+  messages`, `the game's variables couldn't be listed`): without that, a variable that isn't there is at its default. A
+  component's state with more values or text than there is room for ends in `[cut here]`, and is counted
+  (`state messages`, `no room for all values`). It is whole again once it is told without it.
 - *Order in a file.* The loaded-plugin record comes first, then what waited from before the file,
   then what is so as the file starts. So the last line about a setting is what it is. Before the
   first file a run's ID, its save, its timer's entries and what the player and the client did wait
@@ -681,8 +687,8 @@ in coop the host), the one in slot 1, or no player.
   in the level has them from the moment the file takes data on, which is after the map's first ones.
 - *Portals* (`0x62`) are looked at once a tick, after it. A shot that opens none leaves nothing. `gone` has the
   last place of one that fizzled or that the map closed. `blue` is a pair's first portal and
-  `orange` its second, whatever colours a coop player has. One that moves with its surface is told every 15
-  ticks at most, and where it comes to rest; a jump by a map's or a script's input looks the same
+  `orange` its second, whatever colours a coop player has. One that moves with its surface is told in every
+  tick that it moved in; a jump by a map's or a script's input looks the same
   (`moved without a shot`), and so does the input (`0x61`). Coordinates have every digit of the game's own numbers.
 - *Crouch fly* (`0x63`): `active already` and `not active` say how it was as the file started or the player came
   in; `acquired` and `lost` are changes the client saw. `unknown`: there is no player, or it can't be read.
@@ -729,6 +735,11 @@ console's commands, the custom actions, the values by place, and each change of 
 - *A custom action that could run* (`0x83`, `can run`) works where the player is and has a step that matters for a run. It is
   there at a file's start, and again when its place or an edit changes what it does: `can't run here any more` ends it. Any
   other steps are only counted. `by key` is a key of the action's own; a normal bind to one is told as it is pressed.
+- *A key that could change a setting* (`0x37 setting_binds`) is there before it is pressed: `toggle` switches the row, `hold_on`
+  and `hold_off` hold it while the key is down, `switch` goes between a number's two values, and `hold_second` and
+  `hold_first` hold one of them and leave the other. It changes with the bind, also while the key is held; what is held then is in
+  `0x81` and `0x84`, and the setting's own value says what counts. A key without a gameplay setting (`demos/recorded_commands.cpp`)
+  isn't there, nor one that gets to it through an alias. Custom actions have their own (`0x83`).
 - *Buttons.* A press or release is the command `+attack <key code>` or `-attack <key code>`; of a bind with several, only the
   last one has the code. As a key with several goes up, the game lets go of the first and presses the others once more, and
   the client's releases follow. A bind that changes while its key is
@@ -908,8 +919,8 @@ asked.
 | `vgui_shadow_skip` | R-gfx | a screen's shadow missing | shadow test | 21144 skips in the hub; restricted to `mp_coop_lobby_2` and `mp_coop_lobby_3` in every mode | allowed (maintainer, 2026-12-03) |
 | `shadow_depth_reuse` | R-gfx | none; the same map, same frame | shadow and physics tests | reuse within one frame only | allowed (maintainer, 2026-12-03) |
 | `shadow_cull` | R-gfx | a shadow lost through a portal | shadow test | 0 culls in the hub and `sp_a1_intro3`; p2boost's +0.6% is within noise | removed |
-| `partner_view_fps` | R-gfx | the partner's view less current | p2boost's numbers; not measured here (needs coop); `run_minimum` unit test | the controlled view renders every frame; the partner's picture is up to 8 ms old at 120; Run mode: 1 to 29 count as off (#1011) | allowed (maintainer, 2026-12-03) |
-| `shadow_depth_fps` | R-gfx | a moving shadow up to 1/N s old | shadow test; stamp test; `run_minimum` unit test | Run mode: 1 to 29 count as off (stamp "10 off"); 30 and up act | allowed (maintainer, 2026-12-03) |
+| `partner_view_fps` | R-gfx | the partner's view less current | p2boost's numbers; not measured here (needs coop); `run_minimum` unit test | the controlled view renders every frame; the partner's picture is less than 8.3 ms old at 120, frame start to frame start (`fixes_refresh_pace` test); Run mode: 1 to 29 count as off (#1011) | allowed (maintainer, 2026-12-03) |
+| `shadow_depth_fps` | R-gfx | a moving shadow up to 1/N s old | shadow test; stamp test; `run_minimum` and `fixes_refresh_pace` unit tests | Run mode: 1 to 29 count as off (stamp "10 off"); 30 and up act | allowed (maintainer, 2026-12-03) |
 | `vgui_screen_fps` | R-gfx | changed colors; screen content at N FPS | p2boost's comparison | already unavailable in the client | removed |
 | `frame_queue_depth` | R-gfx | display latency | timescale and physics tests | identical ticks; the display can lag by one frame, never lead; default 1 (#1011) | allowed (maintainer, 2026-12-03) |
 | `load_screen_delays` | R-cmd (`ui_loadingscreen_*`, allowed) | ticks during a load | `tests/game/fast_loads.ps1` | same ticks on and off | allowed (maintainer, 2026-12-03) |
@@ -1005,11 +1016,11 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F32 | `pause_menu` | `0x37 pause_menu`, `0x08` | `suppressed open=off game_ui=on client_takes_input=on` |
 | F33 | `load_screen_delays` | `0x37 load_screen_delays` | `on last_load=skipped`: all three waits or none |
 | F34 | `loading_screen` | `0x37 loading_screen` | `on last_load=client workshop_map_for_two=off` |
-| F37 | `hold_fov` | `0x23 hold_fov`, `0x02 cl_fov` | `1 active allowed`; `90` |
-| F39 | `hold_viewmodel_fov` | `0x23 hold_viewmodel_fov`, `0x02 cl_viewmodelfov` | `1 active allowed`; `70` |
+| F37 | `hold_fov` | `0x37 hold_fov`, `0x02 cl_fov` | `on copies=2 held=2`; `90`: the game writes it in that many places, and held of them are skipped. `failed`: on, but not all could be. `still_on`: off, but one couldn't be put back. `unknown`: another tool changed the same place later |
+| F39 | `hold_viewmodel_fov` | `0x37 hold_viewmodel_fov`, `0x02 cl_viewmodelfov` | `failed copies=2 held=0`; `50`: as F37 |
 | F41 | `chat_takeover` | `0x37 chat_takeover` | `client takes_keys=off` |
 | F42 | `load_uncap` | `0x37 load_uncap`, `0x02 fps_max` | `ready cap=300 last_for=load lifts=3`; the cap it put back |
-| F44 | `dxvk_runtime` | `0x00` | `dxvk/dxvk_d3d9.dll` and its hash; without it the game's own runs |
+| F44 | `dxvk_runtime` | `0x00`, `0x37 dxvk_shaders` | `dxvk/dxvk_d3d9.dll` and its hash; without it the game's own runs. `client_default track_lifetime=off`: at the start the client asked DXVK to keep the shaders it makes while loading, which saves a slow frame at the first portal. `own_config`: the player's own `DXVK_CONFIG` stands instead, with what it asks for, `on`, `off` or `auto`; `unset`: it doesn't name the setting, and a `dxvk.conf` may; `unclear`: it names it in a way that says nothing certain. `failed`: it couldn't be set. All of it is what was asked for; what DXVK then did isn't known |
 | F45 | `modpacks` | `0x37 modpacks`, `0x29`, `0x2A` | `on mounts=2 change_waits=off waits_for_level_end=off waits_for_run=off old_sounds=0` |
 | F47 | `no_weapon_sway` | `0x23 no_weapon_sway` | `1 active allowed` |
 | F48 | `no_viewmodel_shadow` | `0x23 no_viewmodel_shadow` | `1 active allowed` |
@@ -1028,16 +1039,16 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F64 | `dialogue_mute` | `0x23 dialogue_mute` | `1 active allowed` |
 | F65 | `raw_mouse_thread` | `0x37 raw_mouse_thread` | `running` |
 | F67 | `viewsnaps` | `0x37 viewsnaps` | `ready route=Crazy_Box digest=51d0c7e4a9b36f28 steps=3 loads_arm=on last_load=no_key`; the player's own route is `own` |
-| F68 | `no_minor_angle_decay` | `0x23 no_minor_angle_decay` | `1 active allowed` |
-| F69 | `no_small_angle_decay` | `0x23 no_small_angle_decay` | `1 active allowed` |
+| F68 | `no_minor_angle_decay` | `0x37 no_minor_angle_decay` | `on`; `failed`, `still_on` and `unknown` as F37; `unsupported` on Linux, whose game needs no fix |
+| F69 | `no_small_angle_decay` | `0x37 no_small_angle_decay` | `on`; `failed`, `still_on` and `unknown` as F37 |
 | F70 | `load_delay` | `0x37 load_delay` | `on ms=500 waited_ms=500` |
 | F74 | `fullgame_start` | `0x70`, `0x2C` | `category sp; … start vault …`; the save and its hash |
-| F76 | `fullgame_chapter_betsrighter` | `0x37 fullgame_chapter_betsrighter` | `applied` |
-| F77 | `fullgame_chapter_fly` | `0x37 fullgame_chapter_fly` | `failed` |
+| F76 | `fullgame_chapter_betsrighter` | `0x37 fullgame_chapter_betsrighter` | `applied chosen=on`: what the player got when the run's first map began, and what is chosen now. `requested` before the spawn; `not_given`: chosen, but no run began with it |
+| F77 | `fullgame_chapter_fly` | `0x37 fullgame_chapter_fly` | `failed chosen=on`: the client tried and couldn't; the words are those of F76 |
 | F79 | `timer_source` | `0x37 timer_source` | `following chamber=host full_game=own` |
 | F80 | `slow_walk` | `0x37 slow_walk` | `on speed=100` |
 | F81 | `multi_action_release` | `0x37 multi_action_release`, `0x30` | `on` |
-| F82 | `setting_binds` | `0x81`, `0x84` | `+p2sr_setting_second fps_max 60 300 17 from key …`: what the key switches, between what, and whether it is held |
+| F82 | `setting_binds` | `0x37 setting_binds`, `0x81`, `0x84` | `ready hold_second=fps_max:60:300 toggle=feature_pb_ghost`; `+p2sr_setting_second fps_max 60 300 17 from key …`: what a key could switch and between what, then what one did and whether it is held |
 | F83 | `custom_actions` | `0x37 custom_actions`, `0x83` | `active count=1 actions=4 can_run=2`; `ran, by key f; hold, anywhere: …`; `can run, by key f instead of its bind; hold, only in coop: +duck` |
 | F84 | `key_remaps` | `0x37 key_remaps`, `0x83` | `replacing key=MWHEELUP_does_+jump_by_4 overridden=1 left_out=0` |
 | F85 | `by_place` | `0x31` | `setting fps_max, 60, in sp_a1_intro3, holding at the start` |
@@ -1050,7 +1061,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F97 | `coop_dialogue_reset` | `0x37 coop_dialogue_reset`, `0x37 coop_run_dialogue_reset` | `kept glados_spoken_flags0=cleared glados_spoken_flags1=failed …` |
 | F99 | `coop_transition_skip` | `0x37 coop_transition_skip` | `on` |
 | F100 | `coop_intro_skip` | `0x37 coop_intro_skip` | `on` |
-| F101 | `clear_cheat_mark` | `0x02 sv_cheats_flagged`, `0x81` | `0` |
+| F101 | `clear_cheat_mark` | `0x37 clear_cheat_mark`, `0x02 sv_cheats_flagged`, `0x81` | `cleared side=coop_host`; `0`: what the level's start found of the session's cheat mark, whatever the engine's flag is. `clean`: no mark. `not_tried`: a mark, on a level that doesn't clear it. `failed`: it is still there. `unknown`: a guest, or no session to look at. `none`: the level hasn't started |
 | F102 | `ss_robot_switch` | `0x37 ss_robot_switch` | `ready controls=orange own=blue cheats_by_it=on` |
 | F103 | `cm_start_override` | `0x37 cm_start_override`, `0x37 coop_peer` | `challenge` |
 | F105 | `console_pause` | `0x37 console_pause`, `0x08` | `client open=on holds_pause=on` |
@@ -1059,7 +1070,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F108 | `window_gamma` | `0x37 window_gamma` | `on gamma=1.9 curve=0.9` |
 | F109 | `render_scale` | `0x37 render_scale` | `scaled scale=0.5 small_views_fixed=on` |
 | F110 | `window_vsync` | `0x37 window_vsync` | `window width=1920 height=1080 mat_vsync=on client_waits=on present_mode=2` (Vulkan's number) |
-| F111 | `frame_pacing` | `0x37 frame_pacing`, `0x41` | `reflex low_latency=on forced_ms=0 game_priority=raised present_priority=raised` |
+| F111 | `frame_pacing` | `0x37 frame_pacing`, `0x41` | `reflex low_latency=on forced_ms=0 game_priority=raised present_priority=raised pacer=usable driver_wait=on`: what is chosen, then what of it works. `pacer`: the client's own pacing is `off`, `waiting` for the first frames to end, `usable` (also when there is nothing to wait for) or `lost`, when no frame has ended for 0.25 s. `driver_wait`: whether the graphics driver holds frames too. Reflex's goes off while frames are shorter than about 2.5 ms and on again above 2.8 ms, Anti-Lag 2's is always on with its path |
 | F113 | `material_cache_flush` | `0x37 material_cache_flush` | `on` |
 | F114 | `hud_layout` | `0x37 hud_layout`; an element without a field of its own: `0x37 hud_viewsnap` | `shown layout=cm` |
 | F115 | `hud_timer` | `0x37 hud_timer`, `0x37 hud_attempt`, `0x37 hud_status`, `0x37 hud_fullgame`, `0x37 livesplit` | `shown chamber=on pace=on … comparison=pb comparison_ticks=1371 comparison_splits=6 partner_delta=off`; `loaded says=LiveSplit_connected` |
@@ -1074,8 +1085,8 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F126 | `hud_coop_connection` | `0x37 hud_coop_connection` | `hidden` |
 | F127 | `instant_savestate_support` | `0x37 instant_savestate_support` | `installed threads_off=off` |
 | F130 | `recorded_partner_timing` | `0x37 recorded_partner_timing` | `on blue=off orange=adaptive` |
-| F132 | `server_plugin_block` | `0x00` | every server plugin that is loaded; none with the block |
-| F134 | `cvar_access_overrides` | `0x37 cvar_access_overrides` | `changed cl_forwardspeed=16384 …`: the engine flags it has no more |
+| F132 | `server_plugin_block` | `0x37 server_plugin_block`, `0x00` | `installed blocked=1`: no plugin loads from here on, and how many tried. `unavailable`: they load as in the stock game. `unknown`: the engine wasn't seen; every server plugin that is loaded |
+| F134 | `cvar_access_overrides` | `0x37 cvar_access_overrides`, `0x37 cvar_access_fixes` (loading), `0x37 cvar_access_display` | `changed cl_forwardspeed=16384 …`: the engine flags that the client took off, by who did; also when what they were for couldn't start. `none`: nothing is off. `restored`: all are back. `unavailable`: it never reached the console |
 | F135 | `route_line` | `0x37 route_line` | `drawn why_hidden=none` |
 | F136 | `instant_restart` | `0x37 instant_restart` | `armed start=landing landing_ticks=212 lead_seconds=0.5 refused=off` |
 | F137 | `takeover` | `0x37 takeover`, `0x37 hud_takeover` | `playing blue=on orange=off target=900 lead_in=780 run_ticks=1100 retry_kept=on rushed=off` |
