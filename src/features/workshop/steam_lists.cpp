@@ -282,6 +282,8 @@ namespace p2sr::workshop {
 			m_here->learn( map );
 			maps.push_back( std::move( map ) );
 		}
+
+		m_names.await_first( maps );
 	}
 
 	// the item read last, as a row.
@@ -299,8 +301,8 @@ namespace p2sr::workshop {
 		map.m_size      = m_details->m_nFileSize;
 		map.m_coop      = tagged( m_details->m_rgchTags, coop_tag );
 
-		if( map.m_author.empty( ) )
-			m_names.await( map.m_author_id, query == m_query );
+		if( query == m_names_query && map.m_author.empty( ) )
+			m_names.await( map.m_author_id );
 
 		return map;
 	}

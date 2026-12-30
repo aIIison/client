@@ -132,13 +132,10 @@ namespace p2sr::workshop {
 	void SteamDetails::show_comments( map_comments_t comments ) {
 		SteamNames& names = m_lists->names( );
 
-		for( comment_t& comment : comments.m_newest ) {
+		for( comment_t& comment : comments.m_newest )
 			comment.m_author = clean_line( names.name( comment.m_author_id ), "" );
 
-			if( comment.m_author.empty( ) )
-				names.await( comment.m_author_id );
-		}
-
+		names.await_first( comments.m_newest );
 		m_page->show_comments( std::move( comments ) );
 	}
 }

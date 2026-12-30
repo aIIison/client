@@ -29,6 +29,7 @@ namespace p2sr::tests {
 		struct fake_steam_t {
 			bool m_logged_on{ true };
 			bool m_takes_calls{ true };
+			bool m_friends_available{ true };
 
 			std::string                                                    m_log;
 			std::vector< sdk::SteamUGCDetails_t >                          m_items;
@@ -157,7 +158,7 @@ namespace p2sr::tests {
 			// the interfaces, the player and the authors.
 			steam.m_ugc       = &fake_interface< sdk::ISteamUGC >;
 			steam.m_user      = &fake_interface< sdk::ISteamUser >;
-			steam.m_friends   = &fake_interface< sdk::ISteamFriends >;
+			steam.m_friends   = []( ) { return g_steam.m_friends_available ? fake_interface< sdk::ISteamFriends >( ) : nullptr; };
 			steam.m_logged_on = []( sdk::ISteamUser* ) { return g_steam.m_logged_on; };
 			steam.m_steam_id  = []( sdk::ISteamUser* ) -> std::uint64_t { return 0x0110000100000007; };
 			steam.m_name      = []( sdk::ISteamFriends*, std::uint64_t ) { return g_steam.m_author.c_str( ); };
@@ -522,6 +523,83 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
+		// a list moves ahead of local maps, including a name already in line. a slow frame never catches up in a burst.
+		bool test_author_order( ) {
+			rig_t rig;
+			if( !rig.start( ) || !rig.m_screen.open( ) )
+				return false;
+
+			checks_t    check;
+			SteamNames& names = rig.m_lists.names( );
+			g_steam.m_author.clear( );
+			g_steam.log( );
+			for( std::uint64_t player : { 1, 2, 3, 4, 5, 6 } )
+				names.await( player );
+
+			names.tick( 0.0f );
+			check( g_steam.log( ) == "name 1;name 2;" );
+
+			// one already asked for, one waiting and a new author.
+			g_steam.m_items[ 0 ].m_ulSteamIDOwner = 2;
+			g_steam.m_items[ 1 ].m_ulSteamIDOwner = 6;
+			g_steam.m_items[ 2 ].m_ulSteamIDOwner = 7;
+			g_steam.answer_list( 3 );
+			rig.m_lists.tick( 0.29f );
+			check( g_steam.log( ).empty( ) );
+
+			names.tick( 0.02f );
+			check( g_steam.log( ) == "name 6;name 7;" );
+			names.tick( 2.0f );
+			check( g_steam.log( ) == "name 3;name 4;" );
+
+			// Steam can go away between the question and the next batch.
+			g_steam.m_friends_available = false;
+			names.tick( 0.3f );
+			check( g_steam.log( ).empty( ) );
+			g_steam.m_friends_available = true;
+			names.tick( 0.3f );
+			check( g_steam.log( ) == "name 5;" );
+
+			// closing drops both kinds of wait and the delay before the next request.
+			names.await( 8 );
+			rig.m_screen.close( );
+			rig.m_screen.open( );
+			g_steam.log( );
+			names.await( 5 );
+			names.tick( 0.0f );
+			check( g_steam.log( ) == "name 5;" );
+
+			return check.m_passed;
+		}
+
+		// the last name on a full page can still arrive after the first one's last look.
+		bool test_author_timeout( ) {
+			rig_t rig;
+			if( !rig.start( ) || !rig.m_screen.open( ) )
+				return false;
+
+			SteamNames& names = rig.m_lists.names( );
+			g_steam.m_author.clear( );
+			g_steam.log( );
+			for( int player = 1; player <= SteamLists::page_size; ++player )
+				names.await( player );
+
+			// ask for two per look. the first pair times out before the last pair is sent.
+			for( int first = 1; first <= SteamLists::page_size; first += 2 ) {
+				names.tick( SteamNames::look_seconds );
+				const std::string expected = "name " + std::to_string( first ) + ";name " + std::to_string( first + 1 ) + ";";
+				if( g_steam.log( ) != expected )
+					return false;
+			}
+
+			// only the first needs asking for again.
+			names.await( 1 );
+			names.await( SteamLists::page_size );
+			names.tick( SteamNames::look_seconds );
+
+			return g_steam.log( ) == "name 1;";
+		}
+
 		// the maps on this PC get their names in one question. one that fails isn't asked again until the page is opened
 		// again, and a map Steam has nothing of isn't at all.
 		bool test_local_names( ) {
@@ -606,6 +684,14 @@ namespace p2sr::tests {
 			g_steam.m_items  = { item };
 			g_steam.m_author = "[unknown]";
 
+			// the comments take the next batch even with a cold list of authors waiting.
+			SteamNames& names = rig.m_lists.names( );
+			for( int player = 1; player <= 42; ++player )
+				names.await( player );
+
+			names.tick( 0.0f );
+			check( g_steam.log( ) == "name 1;name 2;" );
+
 			details.read( 2 );
 			check( g_steam.log( ) == "items 2;whole description;send;" && g_steam.m_open_queries == 1 );
 			g_steam.answer_list( 1 );
@@ -618,6 +704,7 @@ namespace p2sr::tests {
 				details.tick( 0.0f );
 			}
 
+			names.tick( 0.3f );
 			check( g_steam.log( ) == "name 8;name 9;" && about.m_row_count == 2 && text_is( about.m_rows[ 1 ].m_text, "good" ) );
 			g_steam.m_author = "Rattmann";
 			rig.frame( SteamNames::look_seconds );
@@ -693,6 +780,8 @@ namespace p2sr::tests {
 		    { "workshop steam presses", test_presses },
 		    { "workshop steam own vote", test_own_vote },
 		    { "workshop steam author names", test_author_names },
+		    { "workshop steam author order", test_author_order },
+		    { "workshop steam author timeout", test_author_timeout },
 		    { "workshop steam details", test_details },
 		    { "workshop steam details failures", test_details_failures },
 		};

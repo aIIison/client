@@ -25,11 +25,17 @@ namespace p2sr::workshop {
 		// empty while Steam doesn't have it.
 		std::string name( std::uint64_t player ) const;
 
-		// asks for it once, and tells it when it comes.
-		void await( std::uint64_t player, bool list_only = false );
+		// local maps wait behind the page the player is reading.
+		void await( std::uint64_t player, bool first = false );
 
-		// Drop unsent requests for the list being replaced. Local maps can still need the same names.
-		void leave_list( );
+		// put a new page of maps or comments first, keeping its order.
+		template < typename row_t >
+		void await_first( const std::vector< row_t >& rows ) {
+			for( auto row = rows.rbegin( ); row != rows.rend( ); ++row ) {
+				if( row->m_author.empty( ) )
+					await( row->m_author_id, true );
+			}
+		}
 
 		void tick( float seconds );
 
@@ -37,27 +43,25 @@ namespace p2sr::workshop {
 		void stop( );
 
 	private:
-		// Steam delivers replies together. A full page of names in one frame can stall the game.
-		static constexpr int   request_limit{ 2 };
-		static constexpr float request_seconds{ 0.3f };
+		// a full page of names coming back from Steam together can stall a frame.
+		static constexpr std::size_t request_limit{ 2 };
+		static constexpr float       request_seconds{ 0.3f };
 
 		void ask_batch( );
 
 		struct player_t {
 			std::uint64_t m_id;
 			std::int32_t  m_looks;
-			bool          m_list_only;
 		};
 
 		steam_functions_t m_steam{ };
 		WorkshopScreen*   m_page{ };
 		LocalMaps*        m_here{ };
 
-		// The first m_asked players are waiting for replies. The rest are still in line to be asked.
-		std::vector< player_t > m_waiting;
-		std::size_t             m_asked{ };
-		int                     m_available{ request_limit };
-		float                   m_until_request{ };
-		float                   m_rest{ };
+		// only names already asked for can time out.
+		std::vector< std::uint64_t > m_pending;
+		std::vector< player_t >      m_asked;
+		float                        m_until_request{ };
+		float                        m_rest{ };
 	};
 }

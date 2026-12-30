@@ -76,9 +76,6 @@ namespace p2sr::workshop {
 	}
 
 	bool WorkshopScreen::ask_lists( const request_t& request ) {
-		if( request.m_page == 1 )
-			get< SteamLists >( ).names( ).leave_list( );
-
 		if( request.m_list == list_t::on_this_pc )
 			return get< LocalMaps >( ).ask( request );
 
