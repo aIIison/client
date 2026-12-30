@@ -213,6 +213,27 @@ shadow refresh result below, fit within the variation seen here. The lobby tests
 used a different scene and shorter captures, so this control cannot give them a
 precise threshold or measure the HUD's cost.
 
+**Reusing thread-local storage blocks.** On 2026-12-30 the client with
+[`thread_blocks`](re/thread-blocks.md) averaged **57.5% more FPS** than the client
+without it (paired 95% interval ±1.3 percentage points). Its p99 frame time was
+shorter than stock's in all eight rounds, by 0.301 ± 0.032 ms on average.
+
+Each round ran stock and both client builds on `sp_a3_jump_intro` on the same Radeon,
+reversing the order every round. Fresh games warmed up for ten seconds and settled
+for two before each 20-second Mesa capture. The frame rate was uncapped. Both client
+builds had the HUD off and none of the three recorded a demo.
+[Results by round](https://github.com/aIIison/client/pull/2331).
+
+| Build | Average FPS | 1% low FPS | Median (ms) | p99 (ms) |
+|---|---:|---:|---:|---:|
+| Stock | 867.6 | 564.0 | 1.120 | 1.506 |
+| Client before the cache | 857.4 | 514.9 | 1.127 | 1.591 |
+| Client with the cache (`3a481b95`) | 1,350.6 | 681.9 | 0.711 | 1.205 |
+
+The game loaded Ubuntu's 32-bit glibc 2.43-2ubuntu2.8. Its `___tls_get_addr` wrapper
+saves and restores registers even when the thread already has the block. A cache hit
+avoids that work. On older glibc versions without this wrapper we expect a smaller gain.
+
 **One setting at a time.** Back on `f1bf1777`, both views in the lobby, one game per setting, three
 alternating pairs of five-second captures. Each arrow goes from off to on unless
 the row gives two values. The game ran uncapped except for the limiter comparison.

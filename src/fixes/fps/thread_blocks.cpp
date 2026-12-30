@@ -15,7 +15,7 @@ namespace p2sr {
 		// these libraries keep their thread variables through level changes and disconnects. The first four
 		// own the blocks in use. The others ask for tier0's block (docs/re/thread-blocks.md).
 		constexpr const char* callers[]{ sdk::module_files::engine, sdk::module_files::tier0,
-		                                 sdk::module_files::material_system, "vphysics.so", "datacache.so",
+		                                 sdk::module_files::material_system, sdk::module_files::physics, sdk::module_files::data_cache,
 		                                 sdk::module_files::client, sdk::module_files::server };
 		constexpr std::size_t owner_count{ 4 };
 
