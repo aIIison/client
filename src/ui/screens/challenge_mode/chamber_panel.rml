@@ -45,7 +45,8 @@
 <body>
 	<!-- the chamber's name, over the board and the runs -->
 	<span class="detail-name">{{ name }}</span>
-	<div class="panel-head">
+	<!-- The tab buttons set the header height. The jumps fit beside them without moving the chamber list. -->
+	<div class="panel-head" p2sr-layout-boundary="1">
 		<page-turn class="panel-tabs" data-attr-page="has_board">
 			<div class="segment swap" data-class-hidden="!has_board" data-class-selected="panel_tab == 1" data-event-click="board_tab(1)">Board</div>
 			<div class="segment" data-class-selected="panel_tab == 0" data-event-click="board_tab(0)">Your runs</div>
@@ -57,7 +58,9 @@
 		</div>
 	</div>
 
-	<page-turn class="detail-body" data-attr-page="name">
+	<!-- The space between the header and the settings stays the same on either tab. Lay out only that
+	     space when changing pages, and fade in the new page as a whole. -->
+	<page-turn class="detail-body" p2sr-layout-boundary="1" data-attr-page="name + panel_tab">
 		<!-- your best time beside the board's numbers -->
 		<div class="pb-summary swap" data-class-hidden="panel_tab != 0" data-class-waiting="panel_waiting == 2">
 			<div class="pb-numbers">
