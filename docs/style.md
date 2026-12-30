@@ -513,7 +513,8 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
 - Windows: `/W4 /WX /permissive- /Zc:__cplusplus /guard:cf`, static CRT, definitions
   `WIN32_LEAN_AND_MEAN NOMINMAX`; the version comes from the generated `p2sr_version.h`.
 - Linux: `-Wall -Wextra -Werror -fvisibility=hidden`, `-static-libstdc++ -static-libgcc`
-  (the game's own runtime libraries must never clash with ours).
+  and a `--version-script` for the preloaded core. Export only the three entry points in
+  `src/core/library_entry_linux.cpp` so the game keeps using its own C++ runtime.
 - Lowercase CMake commands, 2-space indent, `P2SR_` variables. No file lists: `CMakeLists.txt` finds the files
   (`CONFIGURE_DEPENDS`, so a new one is built without configuring by hand).
 - Third-party code is **vendored** in `third_party/` (no FetchContent, vcpkg or submodules), kept
