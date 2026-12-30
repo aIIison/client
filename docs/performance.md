@@ -450,7 +450,6 @@ while the panel grows add up to about 14 ms instead of 64:
 - A panel on its way to a new size is held in both directions, also in the one that stays as it is.
 - A flex box that fits its content was laid out twice for its width (`third_party/rmlui/P2SR_PATCHES.md`), and so was every one
   inside it.
-- A row of the splits is laid out alone when only something in it changes.
 
 The same lap, three runs of each in turn, against the build before it:
 
@@ -468,7 +467,7 @@ The same lap, three runs of each in turn, against the build before it:
   rest is spread over the engine's and the client's part of the tick. The first two are the game's own work: doing less of it, or
   doing it in another frame, would change the run or its demo. In the client's part nothing big stands out.
 - One frame of about 5 ms, 1.5 to 4 s into the first lap after a load, in which the graphics card finishes late. It follows the start of
-  full speed, not the load, and the stock game has such frames too. It is no pipeline being made, not DXVK's tidying of the
+  full speed, not the load. It is no pipeline being made, not DXVK's tidying of the
   video memory (`dxvk.enableMemoryDefrag`) and not the card's memory clock.
 
 ### Multicore rendering (`multicore`)
