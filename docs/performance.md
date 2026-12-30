@@ -86,7 +86,7 @@ Performance and Video row, on the numbers already taken (no new runs):
 | Row | Default | Why |
 |---|---|---|
 | Steadier frame limiter (`frame_limiter`) | on | exact cap (352 → 360 fps), steadier frames at every cap measured, game time exact |
-| Low latency (`low_latency`) | on | the maintainer's call (#1185): a clear win uncapped (2.6 against 4.9 ms input to display) and with vsync (3.8 against 8.2 ms), mixed at the 240 cap |
+| Low latency (`low_latency`) | on | the maintainer's call (#1185): a clear win with vsync (4.8 against 50.7 ms input to display at 60 Hz) and where the GPU is the limit (3.1 against 7.0 ms), at no measurable cost elsewhere (#2298) |
 | Render queue depth (`frame_queue_depth`) | 1 (the game's own) | 2 is faster but the moderators asked for more tests first (#1011) |
 | Faster rendering (six rows) | on | +3% to +11% fps each in the lit lobby, the picture unchanged |
 | Shadow depth refresh rate (`shadow_depth_fps`) | 120 | +10% fps in the split-screen lobby; a moving caster's shadow is at most about 8 ms old |
@@ -96,7 +96,7 @@ Performance and Video row, on the numbers already taken (no new runs):
 | Faster loads (`load_screen_delays`, `load_uncap`, `wake_workers`) | on | CM restart 5.8 → 0.6 s, same ticks; lifting the cap confirmed by the maintainer; on Linux another 0.5 to 0.7 s less per load, same ticks |
 | Don't sleep when unfocused (`no_focus_sleep`) | **off** (was on) | full speed in the background costs power; not a win for everyone |
 | Keep partners when Steam logon fails, Real frame time above 1000 fps | on | fixes with no cost: a dropped partner, game time running ahead |
-| NVIDIA Reflex, AMD Anti-Lag 2 (Video) | Off | Reflex lost to Client pacing uncapped and with vsync; Anti-Lag 2 unmeasured |
+| NVIDIA Reflex, AMD Anti-Lag 2 (Video) | Off | on top of Low latency's pacing, Reflex gains nothing measurable here (#2298); Anti-Lag 2 unmeasured |
 
 ## Measuring performance
 
@@ -525,9 +525,10 @@ samples input up to a few frames before that frame can be shown.
 ([re/latency.md](re/latency.md#the-frame-limiters-wait-and-low-latencys-pacing-1168)): it
 waits on a high-resolution timer and a short final spin until the frame is due, leaving the game's
 loop the time it needs to read input just before the frame. Low latency (on by default) adds
-just-in-time pacing: the render hook times how long DXVK holds each Present; while frames queue,
-each frame starts at the Presents' rate instead of as soon as the cap allows, so its input is read
-when the GPU and display can take it. It also raises the game and presenting threads' priority.
+just-in-time pacing: each frame starts just early enough to reach the GPU, or the display with vsync, when the one ahead
+of it is out of the way, so its input doesn't get old in a queue. Since #2298 the pacing knows when that is from the real end
+of each frame ([re/latency.md](re/latency.md#how-a-frame-ends)); before, it guessed from how long DXVK held each Present, and
+missed most queues. It also raises the game and presenting threads' priority.
 Neither changes the time a frame simulates ([verification.md](verification.md#measurements)).
 
 **Result.** `scripts/latency_bench.ps1`, borderless at the screen's size (2560x1440, 360 Hz,
@@ -558,55 +559,16 @@ finds the GPU's path. Since #1180 the paths are their own rows on the
 *Video* page, next to the FPS cap and vertical sync, as games show them: **NVIDIA Reflex** (Off,
 On, On + Boost, which also keeps the GPU's clocks up) only on an NVIDIA GPU whose driver has the
 extension, **AMD Anti-Lag 2** (Off, On) only on an AMD GPU whose driver has it, neither elsewhere
-(Intel has no Vulkan extension). A row that isn't shown reads Off. While a vendor path runs, with
-Low latency on or off, Low latency's pacing steps aside: both wait before the frame, so stacking
-them only adds delay. A change applies on the next frames, with no restart (#1205). Both default to
-Off, as Client pacing measured better end to end:
-
-`scripts/latency_bench.ps1 -SameDesktop -LatencyMode client|reflex`, one 10 s run per case,
-2560x1440 360 Hz, RTX 4070 SUPER (driver 621.24), DXVK 3.0.2. Both runs have the layer loaded and
-Reflex's markers set; Client pacing leaves the driver's low-latency mode off. The end-to-end
-measure is NVIDIA's own (`vkGetLatencyTimingsNV`, every frame of the trace): from the frame's start
-(`SIMULATION_START`, just before its input is read) to the GPU finishing it.
-
-| Run | Avg FPS | 1% low | Frame time SD ms | Frame start to GPU end p50 / p90 / p99 ms | Input to present p50 ms |
-|---|---:|---:|---:|---|---:|
-| borderless, `fps_max 999`, Client pacing | 397.3 | 316.5 | 0.242 | **1.777** / 3.468 / 4.508 | 1.159 |
-| borderless, `fps_max 999`, Reflex | 370.1 | 225.1 | 0.421 | 2.688 / 3.475 / **4.132** | 2.742 |
-| borderless, `fps_max 240`, Client pacing | 239.7 | 211.4 | 0.077 | 3.616 / 4.518 / 5.288 | 1.002 |
-| borderless, `fps_max 240`, Reflex | 239.7 | 209.3 | 0.085 | **3.362** / **4.160** / **4.984** | 0.981 |
-| fullscreen, `mat_vsync 1`, Client pacing | 355.4 | 281.1 | 0.139 | **1.020** / **3.261** / **4.813** | 1.098 |
-| fullscreen, `mat_vsync 1`, Reflex | 360.0 | 205.0 | 0.961 | 4.034 / 5.432 / 5.498 | 4.052 |
+(Intel has no Vulkan extension). A row that isn't shown reads Off. A change applies on the next frames, with no restart
+(#1205). Since #2298 both run together with the pacing, which stepped aside for them before: NVIDIA's own wait alone is no
+faster in any case measured, does nothing with vsync, and costs short frames much of their rate
+([re/latency.md](re/latency.md#the-drivers-wait-comes-on-top-of-the-pacing-2298)). DXVK itself leaves `VK_NV_low_latency2`
+off on 32-bit for "driver issues". Both default to Off. The results are in "Input delay, in front" below.
 
 **The layer's cost** (one run each, borderless, `fps_max 999`, Client pacing, `-SameDesktop`): no
 layer 518.7 fps (1% low 398.9, 0.1% low 344.0, input to present p50 0.959 ms); layer loaded,
 markers off 561.3 (417.7, 324.8, 0.916); layer and markers 568.6 (413.3, 388.6, 0.921). No cost
-shows: the runs differ by the desktop's own variation, which also made the 397 fps above. Redone
-at 999 in the same session: Client pacing with markers ends frames on the GPU at p50 1.408 / p99
-2.938 ms against Reflex's 1.707 / 2.785 ms (542.2 fps, 1% low 326.5, 0.1% low 245.2), so the
-default stands.
-
-The driver's breakdown (p50 ms from the frame's start; simulation end, render submit end, present
-call end, driver end, GPU start, GPU end):
-
-| Run | Sim end | Submit end | Present call end | Driver end | GPU start | GPU end |
-|---|---:|---:|---:|---:|---:|---:|
-| 999, Client pacing | 0.467 | 0.865 | 1.122 | 1.672 | 0.839 | 1.777 |
-| 999, Reflex | 0.486 | 0.910 | 2.720 | 2.698 | 0.035 | 2.688 |
-| 240, Client pacing | 0.539 | 0.969 | 0.981 | 3.417 | 0.915 | 3.616 |
-| 240, Reflex | 0.524 | 0.947 | 0.955 | 3.179 | 0.904 | 3.362 |
-| vsync, Client pacing | 0.423 | 0.792 | 1.049 | 1.022 | 1.225 | 1.020 |
-| vsync, Reflex | 1.348 | 1.757 | 4.040 | 4.019 | 1.272 | 4.034 |
-
-Reflex wins at the 240 cap, by 0.25 ms at the median and 0.3 ms at p99, with the same fps. Uncapped
-its median is 0.9 ms later, as its present call waits 1.6 ms longer, with lower lows; with vsync
-every frame ends 3 ms later and the frames are uneven (SD 0.96 ms). DXVK itself leaves
-`VK_NV_low_latency2` off on 32-bit for "driver issues". So Reflex stays Off by default, and an
-NVIDIA player who caps the frame rate below what the GPU can draw may turn it on. These runs had
-boost always on; since #1180 it is the row's On + Boost. Anti-Lag 2 is not measured (no AMD GPU
-here); it is shown on AMD, Off by default. The OS queue end
-equals the GPU end in every run, so these times stop where the frame is ready to show; the wait for
-the display after that isn't in them (#1176 measures it, below).
+shows: the runs differ by the desktop's own variation.
 
 ### Input to display, and three calls taken again (#1176, #1175)
 
@@ -666,27 +628,43 @@ measured. So:
   at the median but borderless not, and lowers the lows in both.
 - **`dxvk.latencySleep = True`: not set.** It held the game at about 60 fps in every case. Its
   input to display looks short only because the frame then waits nowhere else.
-- **Low latency: stays on by default** (the maintainer's call; even at a 240 cap, a clear win elsewhere). It wins clearly uncapped (2.6 against 4.9 ms, both modes)
-  and with vsync (3.8 against 8.2 ms, both modes), but not at the 240 cap: 0.3 ms sooner in the
-  first run, 0.2 ms later borderless and equal fullscreen in the second. Below the cap the GPU and
-  display keep up, nothing queues, and the pacing has nothing to remove. It stays a row a player
-  can turn on (allowed, proof unchanged), and its help says when it helps.
+- **Low latency: stays on by default** (the maintainer's call). It wins clearly with vsync and where the GPU is the limit. Where
+  neither holds the frames back, nothing queues and there is nothing to remove. "Input delay, in front" has today's numbers.
 
-Client pacing against Reflex (above) is unchanged. Since #1180 Reflex and Anti-Lag 2 are the Video
-page's rows and run with Low latency on or off.
+### Input delay, in front (#2298)
 
-**In front** (#2296, 2026-12-30). The numbers above come from a game without focus. The same scene in front of everything on an
-RTX 4070 SUPER, borderless at 1920x1080 on a 60 Hz screen, 3 s a case, input to display (median) and frame rate:
+The numbers above come from a game without focus, and from a trace that showed 1.0 to 1.4 ms too much without vsync. These are
+from 2026-12-30: the game in front at 1920x1080 on a 60 Hz screen, RTX 4070 SUPER (driver 621.24), `sp_a1_intro3`, the player
+standing still, 3 s a case. Input to display (median), frame rate and 1% low:
+
+| | Off | Low latency | Reflex | Reflex + Boost |
+|---|---:|---:|---:|---:|
+| uncapped | 1.25 ms, 2588 fps, 1078 | 1.26 ms, 2591 fps, 1198 | 1.26 ms, 2604 fps, 1213 | 1.26 ms, 2597 fps, 1159 |
+| 8x MSAA | 2.57 ms, 1396 fps, 789 | 1.28 ms, 1392 fps, 785 | 1.27 ms, 1384 fps, 768 | 1.26 ms, 1378 fps, 791 |
+| 8x MSAA, every sample shaded | 9.48 ms, 409 fps, 299 | 3.10 ms, 400 fps, 302 | 3.10 ms, 401 fps, 306 | 3.11 ms, 401 fps, 302 |
+| 360 fps cap | 1.25 ms, 360 fps, 350 | 0.91 ms, 360 fps, 351 | 0.91 ms, 360 fps, 359 | 0.91 ms, 360 fps, 351 |
+| vsync (60 Hz) | 50.8 ms, 60 fps, 59 | 4.5 ms, 60 fps, 60 | 4.6 ms, 60 fps, 60 | 4.5 ms, 60 fps, 59 |
+
+(Every sample shaded is `d3d9.forceSampleRateShading`, a stand-in for a slow GPU. Off had 7.0 ms in two other runs: the queue
+holds one frame more or less.)
+
+A Portal Gun lap, driven by `p2sr_test_drive`, 14 s a case. One lap each, with vsync the median of four to six:
 
 | | Off | Low latency | Reflex |
 |---|---:|---:|---:|
-| uncapped | 2.67 ms, 2019 fps | 2.67 ms, 2027 fps | 2.61 ms, 1805 fps |
-| uncapped, 8x MSAA | 3.51 ms, 1399 fps | 3.54 ms, 1401 fps | 2.46 ms, 592 fps |
-| 360 fps cap | 2.34 ms | 2.32 ms | 2.35 ms |
-| vsync | 51.3 ms | 19.8 ms | 51.3 ms |
+| uncapped | 1.17 ms, 2333 fps, 773 | 1.19 ms, 2299 fps, 837 | 1.20 ms, 2278 fps, 784 |
+| 8x MSAA | 2.47 ms, 1393 fps, 630 | 1.55 ms, 1363 fps, 616 | 1.54 ms, 1365 fps, 616 |
+| 240 fps cap | 1.22 ms, 240 fps, 234 | 1.22 ms, 240 fps, 237 | 1.22 ms, 240 fps, 234 |
+| vsync (60 Hz) | 50.7 ms, 60 fps, 59 | 4.8 ms, 60 fps, 59 | 4.9 ms, 60 fps, 59 |
 
-So Low latency is worth its place with vsync alone. Uncapped it finds no frames to hold back, and Reflex pays for its
-millisecond with more than half of the frame rate, and for nothing with half of the 1% low (950 against 442 fps).
+- **Uncapped and with a cap** the GPU is done long before the next frame comes. Nothing waits, so there is nothing to gain.
+- **With vsync** three frames wait in line without the pacing. That line also hides most stalls of the
+  game: with the pacing on, a frame that takes 14 ms or more shows as a repeated picture. That happened 3 times in 11 laps
+  (154 s), against none in 4 laps with everything off. Two were the first uses of something in the first lap of a game, and
+  once the game's own thread stood still for 42 ms (that lap's 1% low: 43 fps). No frame came late because of the pacing.
+- **Boost** changes nothing that can be measured on this GPU.
+- **Not measured:** Anti-Lag 2 (no AMD GPU here), and a screen with a variable refresh rate (simulated only,
+  `tests/test_latency_pacer.cpp`).
 
 ### Projected-shadow cache (`shadow_cache`)
 

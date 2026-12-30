@@ -196,32 +196,29 @@ wall time. The physics test's fourth jump, with every performance row on and the
 alone, stock) and checks simulated time equals real time; `fixes_frame_due`, `fixes_call_gap`,
 `fixes_latency_pacer`, `fixes_spin_margin`.
 
-**Low latency's vendor paths** (#1177; `tests/game/timescale.ps1 -Script
-tests/game/timescale_latency.cfg` and `tests/game/physics.ps1`, run with Reflex in use).
-Reflex's sleep and Anti-Lag 2's input stage only hold the game thread before a frame starts, in
-the same place as the frame limiter's wait, and the markers only tell the driver when each part
-of a frame ran: neither touches the time a frame simulates, which stays the real time since the
-previous frame. With Reflex in use (RTX 4070 SUPER, driver 621.24), Windows, `fps_max 300`, 30 s stretches: off 1800 ticks (0.99950), precise wait
-1800 (299.1 fps), Low latency through Reflex (`p2sr_feature` read `Reflex, 8630 driver waits, 0
-timed out`) 1802 (1.00061), paced 5 ms 1800 (197.8 fps), off 1802 (1.00061), PASS. The physics
-test's jump with every performance row on ran through Reflex (1601 driver waits) and is identical
-on every tick to the jump with everything off (18 ticks in the air, peak z = 997.3). The default
-mode is Client pacing, proven above. Unit tests:
-`fixes_latency_path_choice`, `fixes_latency_present_ids`, `fixes_latency_frames`,
-`fixes_present_handoff`, `fixes_vulkan_layer_manifest`. Anti-Lag 2 was not run (no AMD GPU); it
-waits at the same point as Reflex.
+**Low latency's pacing by the real end of frames, and Reflex and Anti-Lag 2 on top of it** (#2298;
+`tests/game/timescale.ps1 -Script tests/game/timescale_reflex.cfg`, `tests/game/physics.ps1`). The pacing, NVIDIA's sleep and
+Anti-Lag 2's input stage only hold the game thread before a frame starts, in the same place as the frame limiter's wait. The
+markers only tell the driver when each part of a frame ran, and the layer only listens for the GPU's and the display's
+signals. None of it touches the time a frame simulates, which stays the real time since the previous frame. RTX 4070 SUPER,
+driver 621.24, Windows, `fps_max 300`, 20 s stretches in one session: Low latency 1200 ticks (299.5 fps, 0.99950), Reflex 1200
+(299.8, 0.99960), Reflex + Boost 1200 (299.8, 0.99955), Low latency again 1200 (299.8, 0.99960), PASS. The physics test's jumps
+with every row on, with vsync in a window and with the pacing forced are identical on every tick to the one with everything off
+(18 ticks in the air, peak z = 997.3). Unit tests: `fixes_pacing_*` (the pacing against a simulated game, GPU and display),
+`fixes_latency_path_choice`, `fixes_latency_present_ids`, `fixes_latency_frames`, `fixes_present_handoff`,
+`fixes_vulkan_layer_manifest`. Anti-Lag 2 was not run (no AMD GPU); it waits at the same point as Reflex.
 
 **The latency modes are connected** (#2296; `tests/game/latency_waits.ps1`). From 2026-12-30 01:40 until #2296 nothing told Low
 latency, Reflex or Anti-Lag 2 about the game's Presents, so none of them did anything, and no test noticed. The test reads two
-counts a second apart from `p2sr_feature low_latency`: the Presents Low latency times and the waits of Reflex, with Low latency
-on and off. On an RTX 4070 SUPER: 1900 Presents, 2606 and 2624 waits in a second; on the build before, every count stood still.
+counts a second apart from `p2sr_feature low_latency`: the frames whose end the pacing got and the waits of Reflex, with Low
+latency on and off. On an RTX 4070 SUPER at `fps_max 200`: 200 to 202 frames, and as many waits, in a second (#2298).
 
 **NVIDIA Reflex On + Boost** (#1180; `tests/game/timescale.ps1 -Script
 tests/game/timescale_reflex.cfg -Config "video_reflex = boost"`, the script before #1205). Since #1180 the vendor paths are
 the Video page's rows and run with Low latency on or off, and boost follows the row instead of
 always being on; it raises only the GPU's clocks. Hidden game, RTX 4070 SUPER, Windows, `fps_max
-300`, 30 s stretches: Reflex On + Boost with the default rows (Low latency on, its pacing stepping
-aside; `Reflex, 9641 driver waits, 0 timed out`) 1800 ticks (298.1 fps, 0.99960); Reflex alone with
+300`, 30 s stretches: Reflex On + Boost with the default rows (Low latency on, its pacing then still
+stepping aside; `Reflex, 9641 driver waits, 0 timed out`) 1800 ticks (298.1 fps, 0.99960); Reflex alone with
 every performance row off (still `Reflex`, 9708 driver waits) 1802 (242.3 fps, 1.00054); Client
 pacing, both rows Off, 1802 (299.2 fps, 1.00064); PASS. The same run printed the Video rows this GPU
 shows: NVIDIA Reflex shown, AMD Anti-Lag 2 hidden. Again after #1176 made the layer load in every

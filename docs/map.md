@@ -36,6 +36,7 @@ src/
     assets/            mounting files into the game, making it load models and sounds again, and muting its mixer
     savestates/        instant savestates
   platform/            the graphics side: the hook on each picture shown, display settings, raw mouse, Vulkan layer
+                         and when each picture is done (frame_ends.h)
   frontend/            hooks that hide or replace the game's own menus, popups, console, chat and loading screen
   fixes/               the fixes, each a class that adds itself, and Fixes, which has what they share
     fps/               less work per frame
