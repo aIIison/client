@@ -49,6 +49,7 @@ Test-Words 'frame_limiter' 'precise off precise'
 Test-Words 'render_scale' 'full scaled full'
 Test-Words 'noclip' 'blocked on blocked'
 Test-Words 'trigger_view' 'off on blocked'
+Test-Words 'dxvk_shaders' 'client_default'
 
 # what the level before the recording left: whose loading screen it had.
 $loads = $lines | Where-Object { $_ -match ': state loading_screen = on last_load=client ' }
