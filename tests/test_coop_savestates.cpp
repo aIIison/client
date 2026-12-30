@@ -253,7 +253,7 @@ namespace p2sr::tests {
 			const bool waits = pair.m_guest.m_toasts.empty( );
 			pair.run( false, 2, 300 );
 			const bool saved = pair.m_guest.reads( "savestate 2 saved" ) &&
-			                   pair.m_host.reads( "savestate 2 saved for your coop guest (0 MB)" );
+			                   pair.m_host.reads( "savestate 2 saved for your coop guest (0 MB) in 12 ms" );
 
 			pair.m_guest.use( "load", "2" );
 			pair.m_pair.ask( 1 );

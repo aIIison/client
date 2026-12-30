@@ -175,8 +175,8 @@ namespace p2sr::practice {
 		}
 		else {
 			keep_with_savestate( kept );
-			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u saved%s (%u MB)", slot, whom,
-			               static_cast< unsigned >( done.m_bytes >> 20 ) );
+			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u saved%s (%u MB) in %.0f ms", slot, whom,
+			               static_cast< unsigned >( done.m_bytes >> 20 ), done.m_ms );
 		}
 
 		say( m_instant_print, m_instant_print_context, line );
