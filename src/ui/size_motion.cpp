@@ -16,7 +16,10 @@ namespace p2sr {
 		// inside the box moves it along.
 		constexpr float jump_px{ 4.0f };
 
-		constexpr float not_given{ -1.0f };
+		// a length on its way is in whole pixels.
+		float pixels( const LengthMotion& length ) {
+			return length.moving( ) ? std::round( length.shown( ) ) : length.shown( );
+		}
 
 		unsigned layouts( const Rml::Element& element ) {
 			const Rml::ElementDocument* const document = element.GetOwnerDocument( );
@@ -124,8 +127,8 @@ namespace p2sr {
 	}
 
 	bool SizeMotion::hold( glide_t& glide ) {
-		const Rml::Vector2f size{ glide.m_width.moving( ) ? std::round( glide.m_width.shown( ) ) : not_given,
-		                          glide.m_height.moving( ) ? std::round( glide.m_height.shown( ) ) : not_given };
+		// both lengths, also one that stays as it is: with one left to the layout it takes several times as long.
+		const Rml::Vector2f size{ pixels( glide.m_width ), pixels( glide.m_height ) };
 
 		// a new size means a new layout, so there is one for each pixel, however high the frame rate.
 		if( glide.m_holding && size == glide.m_given )
@@ -135,12 +138,8 @@ namespace p2sr {
 
 		Rml::Element& element = *glide.m_element.get( );
 		glide.m_held.set( element, Rml::PropertyId::BoxSizing, Rml::Property( Rml::Style::BoxSizing::BorderBox ) );
-
-		if( size.x != not_given )
-			glide.m_held.set( element, Rml::PropertyId::Width, Rml::Property( size.x, Rml::Unit::PX ) );
-
-		if( size.y != not_given )
-			glide.m_held.set( element, Rml::PropertyId::Height, Rml::Property( size.y, Rml::Unit::PX ) );
+		glide.m_held.set( element, Rml::PropertyId::Width, Rml::Property( size.x, Rml::Unit::PX ) );
+		glide.m_held.set( element, Rml::PropertyId::Height, Rml::Property( size.y, Rml::Unit::PX ) );
 
 		glide.m_holding = true;
 		glide.m_given   = size;

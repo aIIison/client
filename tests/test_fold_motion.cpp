@@ -36,6 +36,8 @@ namespace p2sr::tests {
 		    "<div id=\"in_entry\" class=\"part swap hidden\"/></div></div>"
 		    "<div id=\"glide\" class=\"glide pad\"><div id=\"content\" class=\"part\"/>"
 		    "<div id=\"outer\" class=\"swap hidden\"><div id=\"inner\" class=\"part swap hidden\"/></div></div>"
+		    "<div id=\"list\"/>"
+		    "<div id=\"chip\" class=\"glide swap\"><div id=\"chip_text\" class=\"part\"/></div>"
 		    "</body></rml>" };
 
 		// the page above with a clock the test moves. a document counts as steady once m_steady says so.
@@ -255,6 +257,61 @@ namespace p2sr::tests {
 			return there && open && glides <= 40 && folds <= 50;
 		}
 
+		// a new row whose hidden parts were never on the screen is laid out once: nothing in it closes.
+		bool test_new_row( ) {
+			FoldPage            page;
+			Rml::Element* const list = page.document( )->GetElementById( "list" );
+			list->SetInnerRML( "<div class=\"part\"/><div id=\"never_shown\" class=\"part swap\"/>" );
+			page.show( "never_shown", false );
+
+			const unsigned before = page.document( )->P2srLayouts( );
+			page.frame( 0.0 );
+			const unsigned layouts = page.document( )->P2srLayouts( ) - before;
+
+			if( layouts != 1 )
+				std::printf( "\n  %u layouts for a new row", layouts );
+
+			return layouts == 1 && !page.folds( ).moving( ) && near( page.length( "list" ), 30.0f );
+		}
+
+		// a box that closes while it glides to another size, and opens again, has its own size in the end. the other way
+		// around too: its content changes while it closes.
+		bool test_glide_closes( ) {
+			bool own = true;
+
+			for( const bool closes_first : { false, true } ) {
+				FoldPage page;
+				page.resize( "chip_text", closes_first ? 30.0f : 90.0f );
+				page.frame( 0.0 );
+				page.frame( 0.06 );
+
+				page.show( "chip", false );
+				page.frame( 0.0 );
+				page.frame( 0.06 );
+				page.resize( "chip_text", 50.0f );
+
+				for( int step = 0; step < 11; ++step )
+					page.frame( 0.02 );
+
+				page.show( "chip", true );
+				for( int step = 0; step < 12; ++step )
+					page.frame( 0.02 );
+
+				const float opened = page.length( "chip" );
+				page.resize( "chip_text", 70.0f );
+				for( int step = 0; step < 12; ++step )
+					page.frame( 0.02 );
+
+				const float resized = page.length( "chip" );
+				own                 = own && near( opened, 50.0f ) && near( resized, 70.0f );
+				if( !own )
+					std::printf( "\n  opens with %.1f of 50, then %.1f of 70", static_cast< double >( opened ),
+					             static_cast< double >( resized ) );
+			}
+
+			return own;
+		}
+
 		// a part opens or closes in one that does too: the space of the outer one is all that moves.
 		bool test_nested_folds( ) {
 			FoldPage page;
@@ -318,6 +375,8 @@ namespace p2sr::tests {
 		    { "fold turns around", test_fold_turns_around },
 		    { "box glides", test_box_glides },
 		    { "layouts by pixels", test_layouts_by_pixels },
+		    { "new row", test_new_row },
+		    { "glide closes", test_glide_closes },
 		    { "nested folds", test_nested_folds },
 		    { "fold leaves nothing", test_fold_leaves_nothing },
 		    { "folds at once unseen", test_folds_at_once_unseen },

@@ -164,3 +164,12 @@ part of it, was laid out.
 
 Why: a box on its way to a new size (`src/ui/size_motion.h`) has to know whether what is in it changed. Only then does it have
 to be laid out in its own size again; before, it was in every frame.
+
+## A flex box that fits its content is laid out once for its width (#2308)
+
+`Source/Core/Layout/LayoutDetails.cpp`, `LayoutDetails::GetShrinkToFitWidth`: a flex container's width comes straight from
+`FlexFormattingContext::GetMaxContentSize`.
+
+Why: the container was formatted first and then asked for its width, which it works out with that same function, without
+looking at the first pass. Every flex box in a flex box doubled the work once more. The HUD timer nests five of them, and one
+layout of it took about 1 ms.

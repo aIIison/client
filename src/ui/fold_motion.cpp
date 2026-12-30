@@ -217,7 +217,8 @@ namespace p2sr {
 			m_paged.push_back( element.GetParentNode( ) );
 
 		if( !fold ) {
-			if( !element.IsVisible( ) || !seen( element ) )
+			// one that was never laid out, as in a new row of a list, was never on the screen.
+			if( !element.IsVisible( ) || !element.GetOffsetParent( ) || !seen( element ) )
 				return;
 
 			// text in a line has no space to close, and neither has what is in something that closes.
