@@ -64,6 +64,11 @@ namespace p2sr::restart {
 			return takeover.running( ) ? takeover.retry( ) : client.get< instant_restart::InstantRestart >( ).restart( );
 		}
 
+		const char* session_partner( void* context ) {
+			const Client& client = *static_cast< Client* >( context );
+			return partner_name( client.get< coop_lobby::CoopLobbyScreen >( ).game_session( ) );
+		}
+
 		// out of challenge mode, Restart starts the fullgame category again, in the mode the player is in: from a run
 		// save or on the first map.
 		reset_actions_t reset_actions( Client& client ) {
@@ -74,6 +79,9 @@ namespace p2sr::restart {
 			actions.m_load    = &load_run_save;
 			actions.m_start   = &start_run_map;
 			actions.m_partner = engine_callback< &EngineBridge::coop_partner >;
+
+			// who that is.
+			actions.m_partner_name = &session_partner;
 
 			// a coop run resets the players' progress, as the coop lobby does.
 			actions.m_coop.m_context    = &client;
@@ -300,12 +308,11 @@ namespace p2sr::restart {
 			report.value( "margin_ticks", m_margin );
 
 		// a coop run's progress is reset before it starts again.
-		report.state( "coop_run_reset", m_reset_map ? "waiting" : "off" );
-		report.value( "partner_confirmed", m_reset_wait.confirmed( ) );
-		report.value( "own_progress", coop_lobby::progress_word( m_reset_wait.progress( ) ) );
-
 		const bool guest = m_sources.m_state && m_sources.m_state->m_coop_role == coop_role_t::guest;
-		m_dialogue.report( report, "coop_run_dialogue_reset", guest );
+
+		report.state( "coop_run_reset", m_reset_map ? "waiting" : "off" );
+		m_last_reset.report_progress( report, guest );
+		m_last_reset.report_dialogue( report, "coop_run_dialogue_reset", guest );
 	}
 
 	void Restart::say_once( const char* why ) {
@@ -423,7 +430,7 @@ namespace p2sr::restart {
 	}
 
 	void Restart::on_map_loaded( const map_loaded_event_t& ) {
-		m_dialogue.level_loaded( );
+		m_last_reset.level_loaded( partner_now( ) );
 	}
 
 	// -- the chamber and the run --
@@ -481,7 +488,9 @@ namespace p2sr::restart {
 	// once that arrived, as the level change would drop it. no new session: its copy of the calibration
 	// progress only picks the map of a menu start, and this start names its own (docs/re/coop.md).
 	bool Restart::reset_coop( const char* map ) {
-		const coop_lobby::reset_result_t result = coop_lobby::reset_progress( m_sources.m_reset.m_coop, m_dialogue );
+		m_last_reset.begin( partner_now( ) );
+
+		const coop_lobby::reset_result_t result = coop_lobby::reset_progress( m_sources.m_reset.m_coop, m_last_reset );
 		if( result == coop_lobby::reset_result_t::refused ) {
 			say_once( "[p2sr] restart: the game refused the progress reset" );
 			return false;
@@ -504,6 +513,8 @@ namespace p2sr::restart {
 		if( !m_reset_wait.frame( actions.m_coop_wait, partner, frame_time ) )
 			return;
 
+		m_last_reset.waited( m_reset_wait, partner );
+
 		// end a run that began on a level still loading when the key was pressed.
 		const char* map = m_reset_map;
 		m_reset_map     = nullptr;
@@ -520,6 +531,11 @@ namespace p2sr::restart {
 			tell( "Couldn't confirm your partner's reset. Ask them to check their progress" );
 
 		start_run( map );
+	}
+
+	const char* Restart::partner_now( ) const {
+		const reset_actions_t& actions = m_sources.m_reset;
+		return actions.m_partner_name ? actions.m_partner_name( actions.m_context ) : "";
 	}
 
 	// -- auto-restart --

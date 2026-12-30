@@ -59,6 +59,11 @@ namespace p2sr {
 		workshop_ids_t m_offer;            // the last one
 	};
 
+	// "" without a partner, or without a session (null).
+	inline const char* partner_name( const lobby_state_t* session ) noexcept {
+		return session ? session->m_partner_name : "";
+	}
+
 	// whether the session plays the campaign.
 	inline bool campaign_session( const lobby_state_t& state ) noexcept {
 		return std::strcmp( state.m_mode, "coop" ) == 0;

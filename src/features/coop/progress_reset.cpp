@@ -1,9 +1,11 @@
 #include "progress_reset.h"
 
 #include "report.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 // the coop progress reset: the commands, the wait for them to arrive, and the pass around both.
 namespace p2sr::coop_lobby {
@@ -21,11 +23,6 @@ namespace p2sr::coop_lobby {
 				return reset_mark_t::unconfirmed;
 			}
 		}
-	}
-
-	const char* progress_word( coop_progress_t progress ) noexcept {
-		static constexpr const char* words[]{ "unknown", "kept", "cleared" };
-		return words[ static_cast< std::size_t >( progress ) ];
 	}
 
 	const char* reset_status_text( bool resetting, reset_mark_t you, reset_mark_t partner, bool guest ) noexcept {
@@ -67,75 +64,19 @@ namespace p2sr::coop_lobby {
 		}
 	}
 
-	// -- the dialogue --
-
-	void DialogueReset::begin( ) noexcept {
-		m_globals      = { };
-		m_level_loaded = false;
-	}
-
-	bool DialogueReset::clear( const reset_calls_t& calls ) {
-		bool all = true;
-
-		for( std::size_t index = 0; index < m_globals.size( ); ++index ) {
-			global_reset_t& outcome = m_globals[ index ];
-
-			if( !calls.m_set_global )
-				outcome = global_reset_t::unavailable;
-			else if( calls.m_set_global( calls.m_context, reset_progress_globals[ index ], 0 ) )
-				outcome = global_reset_t::cleared;
-			else
-				outcome = global_reset_t::failed;
-
-			all = all && outcome == global_reset_t::cleared;
-		}
-
-		return all;
-	}
-
-	void DialogueReset::level_loaded( ) noexcept {
-		if( m_level_loaded )
-			m_globals = { };
-
-		m_level_loaded = true;
-	}
-
-	void DialogueReset::report( Report& report, const char* name, bool guest ) const {
-		static constexpr const char* outcomes[]{ "not_tried", "unavailable", "failed", "cleared" };
-
-		const auto count = [ this ]( global_reset_t outcome ) {
-			return static_cast< std::size_t >( std::count( m_globals.begin( ), m_globals.end( ), outcome ) );
-		};
-
-		// all of them, or some.
-		const char* word = "kept";
-
-		if( guest )
-			word = "unknown";
-		else if( count( global_reset_t::not_tried ) == m_globals.size( ) )
-			word = "none";
-		else if( count( global_reset_t::cleared ) == m_globals.size( ) )
-			word = "reset";
-
-		report.state( name, word );
-
-		for( std::size_t index = 0; index < m_globals.size( ) && !guest; ++index )
-			report.value( reset_progress_globals[ index ], outcomes[ static_cast< std::size_t >( m_globals[ index ] ) ] );
-	}
-
 	// -- the reset --
 
-	reset_result_t reset_progress( const reset_calls_t& calls, DialogueReset& dialogue ) {
-		dialogue.begin( );
-
+	reset_result_t reset_progress( const reset_calls_t& calls, LastReset& last ) {
 		// the game's own commands.
 		for( const char* command : reset_progress_commands ) {
 			if( !calls.m_command || !calls.m_command( calls.m_context, command ) )
 				return reset_result_t::refused;
 		}
 
+		last.sent( );
+
 		// the server's global states; all of them, or the dialogue is kept.
-		return dialogue.clear( calls ) ? reset_result_t::done : reset_result_t::dialogue_kept;
+		return last.clear_globals( calls ) ? reset_result_t::done : reset_result_t::dialogue_kept;
 	}
 
 	void ResetWait::begin( ) noexcept {
@@ -188,12 +129,119 @@ namespace p2sr::coop_lobby {
 		}
 	}
 
-	bool ProgressReset::begin( ) {
+	// -- what became of it --
+
+	void LastReset::begin( const char* partner ) noexcept {
+		*this = LastReset{ };
+		copy_text( m_partner_name, partner );
+	}
+
+	void LastReset::sent( ) noexcept {
+		m_own     = reset_mark_t::unconfirmed;
+		m_partner = partner_reset_t::unknown;
+	}
+
+	bool LastReset::clear_globals( const reset_calls_t& calls ) {
+		bool all = true;
+
+		for( std::size_t index = 0; index < m_globals.size( ); ++index ) {
+			global_reset_t& outcome = m_globals[ index ];
+
+			if( !calls.m_set_global )
+				outcome = global_reset_t::unavailable;
+			else if( calls.m_set_global( calls.m_context, reset_progress_globals[ index ], 0 ) )
+				outcome = global_reset_t::cleared;
+			else
+				outcome = global_reset_t::failed;
+
+			all = all && outcome == global_reset_t::cleared;
+		}
+
+		return all;
+	}
+
+	void LastReset::waited( const ResetWait& wait, coop_partner_t partner ) noexcept {
+		m_own = mark_of( wait.progress( ) );
+
+		if( partner == coop_partner_t::splitscreen )
+			m_partner = partner_reset_t::same_game;
+		else if( wait.confirmed( ) )
+			m_partner = partner_reset_t::answered;
+		else if( wait.asked( ) )
+			m_partner = partner_reset_t::no_answer;
+		else if( partner != coop_partner_t::none )
+			m_partner = partner_reset_t::not_asked;
+		else if( !m_partner_name[ 0 ] )
+			m_partner = partner_reset_t::none;
+
+		// one who left meanwhile stays unknown.
+	}
+
+	void LastReset::by_host( coop_progress_t progress, const char* host ) noexcept {
+		begin( host );
+
+		m_own     = mark_of( progress );
+		m_partner = partner_reset_t::unknown;
+	}
+
+	void LastReset::level_loaded( const char* partner ) noexcept {
+		if( m_level_loaded )
+			begin( "" );
+
+		// somebody else brings their own progress. a partner online without a name can't be told from them.
+		const bool online = m_partner != partner_reset_t::none && m_partner != partner_reset_t::same_game;
+
+		if( std::strcmp( m_partner_name, partner ) != 0 )
+			m_partner = partner_reset_t::none;
+		else if( online && !partner[ 0 ] )
+			m_partner = partner_reset_t::unknown;
+
+		m_level_loaded = true;
+	}
+
+	void LastReset::report_progress( Report& report, bool guest ) const {
+		static constexpr const char* marks[]{ "none", "reset", "unconfirmed", "kept" };
+		static constexpr const char* partners[]{ "none", "unknown", "same_game", "answered", "no_answer", "not_asked" };
+
+		// a guest that heard of no reset can't say there was none.
+		const bool own_unknown     = guest && m_own == reset_mark_t::none;
+		const bool partner_unknown = guest && m_partner == partner_reset_t::none;
+
+		report.value( "own", own_unknown ? "unknown" : marks[ static_cast< std::size_t >( m_own ) ] );
+		report.value( "partner", partner_unknown ? "unknown" : partners[ static_cast< std::size_t >( m_partner ) ] );
+	}
+
+	void LastReset::report_dialogue( Report& report, const char* name, bool guest ) const {
+		static constexpr const char* outcomes[]{ "not_tried", "unavailable", "failed", "cleared" };
+
+		const auto count = [ this ]( global_reset_t outcome ) {
+			return static_cast< std::size_t >( std::count( m_globals.begin( ), m_globals.end( ), outcome ) );
+		};
+
+		// all of them, or some.
+		const char* word = "kept";
+
+		if( guest )
+			word = "unknown";
+		else if( count( global_reset_t::not_tried ) == m_globals.size( ) )
+			word = "none";
+		else if( count( global_reset_t::cleared ) == m_globals.size( ) )
+			word = "reset";
+
+		report.state( name, word );
+
+		for( std::size_t index = 0; index < m_globals.size( ) && !guest; ++index )
+			report.value( reset_progress_globals[ index ], outcomes[ static_cast< std::size_t >( m_globals[ index ] ) ] );
+	}
+
+	// -- the pass --
+
+	bool ProgressReset::begin( const char* partner ) {
 		if( active( ) || !m_actions.m_command || !m_actions.m_leave_map )
 			return false;
 
 		clear_marks( );
-		m_dialogue.begin( );
+		m_last.begin( partner );
 		m_phase         = reset_phase_t::loading;
 		m_failure       = "";
 		m_elapsed       = 0.0f;
@@ -247,7 +295,7 @@ namespace p2sr::coop_lobby {
 		calls.m_set_global = m_actions.m_set_global;
 		calls.m_context    = m_actions.m_context;
 
-		const reset_result_t result = reset_progress( calls, m_dialogue );
+		const reset_result_t result = reset_progress( calls, m_last );
 		if( result == reset_result_t::refused ) {
 			fail( "The reset couldn't run: the game refused its command" );
 			return;
@@ -274,6 +322,7 @@ namespace p2sr::coop_lobby {
 			return;
 
 		// what is known of both players?
+		m_last.waited( m_wait, partner );
 		m_you = mark_of( m_wait.progress( ) );
 
 		if( partner == coop_partner_t::splitscreen )
@@ -293,24 +342,23 @@ namespace p2sr::coop_lobby {
 
 	void ProgressReset::report( Report& report, bool guest ) const {
 		static constexpr const char* phases[]{ "idle", "loading", "settling", "leaving" };
-		static constexpr const char* marks[]{ "none", "reset", "unconfirmed", "kept" };
 
 		report.state( "coop_progress_reset", phases[ static_cast< std::size_t >( m_phase ) ] );
-		report.value( "own", marks[ static_cast< std::size_t >( m_you ) ] );
-		report.value( "partner", marks[ static_cast< std::size_t >( m_partner ) ] );
+		m_last.report_progress( report, guest );
 		report.value( "failed", m_failure[ 0 ] != '\0' );
 
-		m_dialogue.report( report, "coop_dialogue_reset", guest );
+		m_last.report_dialogue( report, "coop_dialogue_reset", guest );
 	}
 
-	void ProgressReset::reset_by_host( coop_progress_t progress ) noexcept {
+	void ProgressReset::reset_by_host( coop_progress_t progress, const char* host ) noexcept {
+		m_last.by_host( progress, host );
 		m_you     = mark_of( progress );
 		m_partner = reset_mark_t::reset;
 	}
 
-	void ProgressReset::run_started( ) noexcept {
+	void ProgressReset::run_started( const char* partner ) noexcept {
 		clear_marks( );
-		m_dialogue.level_loaded( );
+		m_last.level_loaded( partner );
 	}
 
 	void ProgressReset::clear_marks( ) noexcept {

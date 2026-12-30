@@ -69,13 +69,13 @@ namespace p2sr::tests {
 		// still resets progress; a refused command stops before the flags.
 		bool test_reset_progress_calls( ) {
 			std::string               log;
-			coop_lobby::DialogueReset dialogue;
+			coop_lobby::LastReset     last;
 			coop_lobby::reset_calls_t calls{ };
 			calls.m_context = &log;
 			calls.m_command = append_line;
 
 			// without the globals call the commands run, the dialogue is kept.
-			const bool kept_without = coop_lobby::reset_progress( calls, dialogue ) ==
+			const bool kept_without = coop_lobby::reset_progress( calls, last ) ==
 			                              coop_lobby::reset_result_t::dialogue_kept &&
 			                          log == "mp_mark_all_maps_incomplete mp_lock_all_taunts ";
 
@@ -84,7 +84,7 @@ namespace p2sr::tests {
 			calls.m_set_global = log_global;
 
 			const bool done =
-			    coop_lobby::reset_progress( calls, dialogue ) == coop_lobby::reset_result_t::done &&
+			    coop_lobby::reset_progress( calls, last ) == coop_lobby::reset_result_t::done &&
 			    log == "mp_mark_all_maps_incomplete mp_lock_all_taunts glados_spoken_flags0=0 glados_spoken_flags1=0 "
 			           "glados_spoken_flags2=0 glados_spoken_flags3=0 have_seen_dlc_tubes_reveal=0 ";
 
@@ -93,14 +93,14 @@ namespace p2sr::tests {
 			calls.m_set_global = fail_one_global;
 
 			// one fails: partly done.
-			const bool partial = coop_lobby::reset_progress( calls, dialogue ) == coop_lobby::reset_result_t::dialogue_kept &&
+			const bool partial = coop_lobby::reset_progress( calls, last ) == coop_lobby::reset_result_t::dialogue_kept &&
 			                     log == "mp_mark_all_maps_incomplete mp_lock_all_taunts xxxxx";
 
 			// a refused command stops before the flags.
 			log.clear( );
 			calls.m_command = refuse_command;
 
-			const bool refused = coop_lobby::reset_progress( calls, dialogue ) == coop_lobby::reset_result_t::refused &&
+			const bool refused = coop_lobby::reset_progress( calls, last ) == coop_lobby::reset_result_t::refused &&
 			                     log == "refused ";
 
 			return kept_without && done && partial && refused;
@@ -248,7 +248,7 @@ namespace p2sr::tests {
 			coop_lobby::ProgressReset& reset = rig.m_reset;
 
 			// loading, then the map without the partner, then with it.
-			const bool begun = reset.begin( ) && !reset.begin( ) &&
+			const bool begun = reset.begin( "" ) && !reset.begin( "" ) &&
 			                   reset.phase( ) == coop_lobby::reset_phase_t::loading;
 			reset.frame( frame );
 			frame.m_host_in_map = true;
@@ -303,7 +303,7 @@ namespace p2sr::tests {
 
 			// a stock partner: no ask, unconfirmed after a moment.
 			log.clear( );
-			reset.begin( );
+			reset.begin( "" );
 			frame = { true, true, false, coop_partner_t::stock, 0.6f };
 			reset.frame( frame );
 			reset.frame( frame );
@@ -318,7 +318,7 @@ namespace p2sr::tests {
 			log.clear( );
 			actions.m_confirmed = nullptr;
 			reset.set_actions( actions );
-			reset.begin( );
+			reset.begin( "" );
 			frame = { true, true, false, coop_partner_t::p2sr, 1.0f };
 
 			// run until it leaves.
@@ -341,7 +341,7 @@ namespace p2sr::tests {
 
 			// the map never loads: it fails and says why, nothing ran.
 			log.clear( );
-			reset.begin( );
+			reset.begin( "" );
 			frame = { false, false, false, coop_partner_t::p2sr, 10.0f };
 
 			// run until it ends.
@@ -359,19 +359,19 @@ namespace p2sr::tests {
 			coop_lobby::ProgressReset& reset = rig.m_reset;
 
 			// a guest's host reset it; a run starting clears the marks.
-			reset.reset_by_host( coop_lobby::coop_progress_t::cleared );
+			reset.reset_by_host( coop_lobby::coop_progress_t::cleared, "Atlas" );
 			const bool guest = reset.you( ) == coop_lobby::reset_mark_t::reset &&
 			                   reset.partner( ) == coop_lobby::reset_mark_t::reset;
-			reset.run_started( );
+			reset.run_started( "" );
 			const bool cleared = reset.you( ) == coop_lobby::reset_mark_t::none &&
 			                     reset.partner( ) == coop_lobby::reset_mark_t::none;
 
 			// a guest whose own progress still shows maps isn't reset, whatever the host's game did.
-			reset.reset_by_host( coop_lobby::coop_progress_t::kept );
+			reset.reset_by_host( coop_lobby::coop_progress_t::kept, "Atlas" );
 			const bool kept = reset.you( ) == coop_lobby::reset_mark_t::kept &&
 			                  text_is( coop_lobby::reset_status_text( false, reset.you( ), reset.partner( ), true ),
 			                           "Your progress still shows completed maps. Ask the host to reset again" );
-			reset.run_started( );
+			reset.run_started( "" );
 
 			// a silent partner might run the client too.
 			const bool words = text_is( coop_lobby::reset_notice( coop_lobby::reset_mark_t::unconfirmed, true ),
@@ -398,7 +398,7 @@ namespace p2sr::tests {
 			rig.m_actions.m_send      = append_ask;
 
 			// nothing to begin without actions.
-			const bool bare = !rig.m_reset.begin( );
+			const bool bare = !rig.m_reset.begin( "" );
 			rig.m_reset.set_actions( rig.m_actions );
 
 			// the first two passes share the frame.
@@ -417,11 +417,11 @@ namespace p2sr::tests {
 			rig.m_actions.m_command   = append_line;
 			rig.m_actions.m_leave_map = append_menu;
 			rig.m_actions.m_progress  = []( void* ) { return coop_progress_t::kept; };
-			rig.m_reset.reset_by_host( coop_progress_t::cleared );
+			rig.m_reset.reset_by_host( coop_progress_t::cleared, "Atlas" );
 
 			for( reset_mark_t expected : { reset_mark_t::kept, reset_mark_t::unconfirmed, reset_mark_t::reset } ) {
 				rig.m_reset.set_actions( rig.m_actions );
-				if( !rig.m_reset.begin( ) || rig.m_reset.you( ) != reset_mark_t::none )
+				if( !rig.m_reset.begin( "" ) || rig.m_reset.you( ) != reset_mark_t::none )
 					return false;
 
 				coop_lobby::reset_frame_t frame{ true, true, false, coop_partner_t::stock, 1.0f };
@@ -684,8 +684,8 @@ namespace p2sr::tests {
 			       reset_by_the_host( rig );
 		}
 
-		// the lobby's pass on the host, with a setter that refuses one flag, no setter or one that takes all.
-		void reset_in_lobby( screen_rig_t& rig, bool ( *set_global )( void*, const char*, std::int32_t ) ) {
+		// a lobby for a campaign run, with a setter that refuses one flag, no setter or one that takes all.
+		void open_lobby( screen_rig_t& rig, bool ( *set_global )( void*, const char*, std::int32_t ) ) {
 			auto actions         = rig.m_log.actions( );
 			actions.m_progress   = []( void* ) { return coop_lobby::coop_progress_t::cleared; };
 			actions.m_set_global = set_global;
@@ -693,25 +693,32 @@ namespace p2sr::tests {
 			rig.m_screen.remove( );
 			rig.m_screen.install( { &rig.m_ui, &rig.m_events, &rig.m_game, actions, nullptr } );
 			rig.m_screen.open( "mp_coop_start", "Cooperative: All Main Courses" );
+		}
 
+		// the lobby's pass on the host, long enough for a silent partner.
+		void reset_in_lobby( screen_rig_t& rig ) {
 			// the first press asks.
 			rig.m_screen.reset_progress( );
 			rig.m_screen.reset_progress( );
 
 			// on the map, and back at the menu, where a wait for the partner ends first.
 			host_map( rig.m_game, "mp_coop_start", true );
-			run_frames( rig.m_events, rig.m_game, 15, 0.1f );
+			run_frames( rig.m_events, rig.m_game, 130, 0.1f );
 			at_menu( rig.m_game );
 			run_frames( rig.m_events, rig.m_game, 2, 0.1f );
 		}
 
-		// what a demo that opens on the next level has of the dialogue.
-		std::string dialogue_at_load( screen_rig_t& rig, coop_role_t role ) {
+		// what a demo that opens on the next level has.
+		states_t states_at_load( screen_rig_t& rig, coop_role_t role ) {
 			host_map( rig.m_game, "mp_coop_start", true );
 			rig.m_game.m_coop_role = role;
 			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_start" } );
 
-			return states_of( rig.m_screen )[ "coop_dialogue_reset" ];
+			return states_of( rig.m_screen );
+		}
+
+		std::string dialogue_at_load( screen_rig_t& rig, coop_role_t role ) {
+			return states_at_load( rig, role )[ "coop_dialogue_reset" ];
 		}
 
 		// the run's first demo has each flag's outcome, the next level's and a guest's have none, and every reset has its
@@ -725,7 +732,8 @@ namespace p2sr::tests {
 				return std::string_view{ name } != "glados_spoken_flags1";
 			};
 
-			reset_in_lobby( rig, refuse_one );
+			open_lobby( rig, refuse_one );
+			reset_in_lobby( rig );
 			const std::string partial = dialogue_at_load( rig, coop_role_t::host );
 			const bool        failed  = partial == "kept glados_spoken_flags0=cleared glados_spoken_flags1=failed "
 			                                       "glados_spoken_flags2=cleared glados_spoken_flags3=cleared "
@@ -738,13 +746,15 @@ namespace p2sr::tests {
 			                            "have_seen_dlc_tubes_reveal=not_tried";
 
 			// nothing can set them.
-			reset_in_lobby( rig, nullptr );
+			open_lobby( rig, nullptr );
+			reset_in_lobby( rig );
 			const std::string missing     = dialogue_at_load( rig, coop_role_t::host );
 			const bool        unavailable = missing.rfind( "kept glados_spoken_flags0=unavailable ", 0 ) == 0 &&
 			                         missing.find( "cleared" ) == std::string::npos;
 
 			// all of them, and then as a guest, whose own progress the host's reset cleared.
-			reset_in_lobby( rig, []( void*, const char*, std::int32_t ) { return true; } );
+			open_lobby( rig, []( void*, const char*, std::int32_t ) { return true; } );
+			reset_in_lobby( rig );
 			const std::string every = dialogue_at_load( rig, coop_role_t::host );
 			const bool        all   = every.rfind( "reset glados_spoken_flags0=cleared ", 0 ) == 0;
 			const bool        guest = rig.m_screen.reset_by_host( ) && dialogue_at_load( rig, coop_role_t::guest ) == "unknown";
@@ -759,6 +769,74 @@ namespace p2sr::tests {
 			return passed;
 		}
 
+		void join( screen_rig_t& rig, const char* partner ) {
+			rig.m_log.m_state.m_partner       = true;
+			rig.m_log.m_state.m_partner_ready = true;
+			copy_text( rig.m_log.m_state.m_partner_name, partner );
+			rig.m_screen.changed( );
+		}
+
+		// a reset with Atlas, whose client answers it or doesn't.
+		void reset_with_atlas( screen_rig_t& rig, coop_partner_t client, bool answers ) {
+			rig.m_log.m_partner   = client;
+			rig.m_log.m_confirmed = answers;
+
+			join( rig, "Atlas" );
+			reset_in_lobby( rig );
+		}
+
+		// the run's first demo says how the reset showed on both sides, for the partner who was there and for no later
+		// level.
+		bool test_progress_in_demos( ) {
+			screen_rig_t rig;
+			rig.m_screen.switch_to( true );
+			open_lobby( rig, []( void*, const char*, std::int32_t ) { return true; } );
+
+			// their client answers, and the next level had no reset.
+			reset_with_atlas( rig, coop_partner_t::p2sr, true );
+			states_t          answered = states_at_load( rig, coop_role_t::host );
+			const std::string later    = states_at_load( rig, coop_role_t::host )[ "coop_progress_reset" ];
+
+			// it stays silent, right after a reset it answered: only the partner's side differs.
+			reset_with_atlas( rig, coop_partner_t::p2sr, true );
+			reset_with_atlas( rig, coop_partner_t::p2sr, false );
+			states_t silent = states_at_load( rig, coop_role_t::host );
+
+			// the stock game can't be asked.
+			reset_with_atlas( rig, coop_partner_t::stock, false );
+			const std::string stock = states_at_load( rig, coop_role_t::host )[ "coop_progress_reset" ];
+
+			// the run is with somebody else.
+			reset_with_atlas( rig, coop_partner_t::p2sr, true );
+			join( rig, "P-body" );
+			const std::string other = states_at_load( rig, coop_role_t::host )[ "coop_progress_reset" ];
+
+			// a guest that heard of no reset, and one whose host did it.
+			const std::string unheard = states_at_load( rig, coop_role_t::guest )[ "coop_progress_reset" ];
+			rig.m_screen.reset_by_host( );
+			const std::string guest = states_at_load( rig, coop_role_t::guest )[ "coop_progress_reset" ];
+
+			rig.m_screen.remove( );
+
+			const bool told = answered[ "coop_progress_reset" ] == "idle own=reset partner=answered failed=off" &&
+			                  silent[ "coop_progress_reset" ] == "idle own=reset partner=no_answer failed=off" &&
+			                  stock == "idle own=reset partner=not_asked failed=off" &&
+			                  answered[ "coop_dialogue_reset" ] == silent[ "coop_dialogue_reset" ];
+
+			const bool dropped = later == "idle own=none partner=none failed=off" &&
+			                     other == "idle own=reset partner=none failed=off";
+
+			const bool as_guest = unheard == "idle own=unknown partner=unknown failed=off" &&
+			                      guest == "idle own=reset partner=unknown failed=off";
+
+			if( !told || !dropped || !as_guest )
+				std::printf( "\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n", answered[ "coop_progress_reset" ].c_str( ),
+				             silent[ "coop_progress_reset" ].c_str( ), stock.c_str( ), later.c_str( ), other.c_str( ),
+				             unheard.c_str( ), guest.c_str( ) );
+
+			return told && dropped && as_guest;
+		}
+
 		constexpr test_t tests[]{
 		    { "coop progress reset", &test_progress_reset },
 		    { "coop progress reset readback", &test_reset_readback },
@@ -767,6 +845,7 @@ namespace p2sr::tests {
 		    { "coop progress reset calls", &test_reset_progress_calls },
 		    { "coop lobby resets progress", &test_screen_reset },
 		    { "coop dialogue reset in demos", &test_dialogue_in_demos },
+		    { "coop progress reset in demos", &test_progress_in_demos },
 		};
 	}
 
