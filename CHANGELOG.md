@@ -14,6 +14,7 @@ it after the install steps, and a tag without a section fails the release.
 - A run's demo that lacks some of its verification data says so, and its card in *Demos* has a *Data* row.
 
 **Changed**
+- **Linux: far more frames per second**, 57% more in our test. Systems with an older C library gain less.
 - **Low latency does far more.** With vsync at 60 Hz the input delay goes from 51 to 5 ms, and it also helps when the
   graphics card is the limit.
 - NVIDIA Reflex and AMD Anti-Lag 2 work together with Low latency, and also with it off.
