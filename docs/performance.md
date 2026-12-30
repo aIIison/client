@@ -236,6 +236,7 @@ The last column gives the paired change in average FPS and its 95% interval.
 Capping the partner view at 120 Hz raised average FPS, but the 1% low fell in all
 three pairs. The same happened with the shadow refresh cap
 ([#2231](https://github.com/aIIison/client/issues/2231), [#2230](https://github.com/aIIison/client/issues/2230)).
+Both have since been changed ("Which frames redraw" under Partner view cap) and not been measured again on Linux.
 The intervals for multicore, flashlight flush and occlusion skipping include zero
 ([#2232](https://github.com/aIIison/client/issues/2232)). The 1.9% gain with the mouse idle is too small
 to infer a benefit for mouse input. These captures measure throughput. The input tests below exercise the mouse thread.
@@ -868,7 +869,26 @@ second one at 240 and every third at 360. Before, a frame redrew only once a
 full 1/N s had passed on a clock read in the middle of the frame. At 120 fps
 every second frame has a game tick and gets to its drawing later, so the next
 one always came too early: the partner's view, the shadows and the tick all
-fell on the same frames, 60 times a second.
+fell on the same frames, 60 times a second. Where some frames redraw neither,
+the shadows come a frame before the partner's view, so no frame does both
+(#2230).
+
+How even the frames reach the display queue in the split-screen lobby (both
+views, `ss_fullscreen_active 0`, RTX 4070 SUPER, 8 s a round, the client's own
+frame log):
+
+| Frame rate | | Deviation of the interval | 1% low of the presents |
+|---|---|---:|---:|
+| 120 cap | before | 2.30, 2.21 ms | 91, 92 fps |
+| | after | 0.42, 0.94 ms | 107, 104 fps |
+| 240 cap | before | 1.34, 1.37, 1.32 ms | 159, 157, 159 fps |
+| | after | 1.22, 1.25, 0.48, 1.16, 1.18 ms | 163, 161, 196, 176, 174 fps |
+| Uncapped | before | 0.37, 0.38, 0.41 ms | 419, 423, 400 fps |
+| | after | 0.36, 0.36, 0.37 ms | 447, 457, 458 fps |
+
+The uncapped average stays the same (1069 fps before and 1075 after). Between
+about 120 and 190 fps every frame now draws both views, which costs some
+average there. It is never less than with the row at 0.
 
 **Visual effect.** The partner's picture updates at about N FPS instead of your
 frame rate, and is never older than 1/N s. Set *Partner view rate* (Settings → Performance) to 0 to render it

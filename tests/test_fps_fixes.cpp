@@ -514,12 +514,49 @@ namespace p2sr::tests {
 			return step;
 		}
 
-		// the partner's picture and the shadows redraw every so many frames, never now and then (#2231).
+		// the partner's picture and the shadows redraw every so many frames, never now and then.
 		bool test_refresh_pace( ) {
 			return RefreshPace{ }.due( 0, Qpc::frequency( ) ) && frames_between_redraws( 60 ) == 1 &&
 			       frames_between_redraws( 120 ) == 1 && frames_between_redraws( 144 ) == 1 &&
 			       frames_between_redraws( 180 ) == 1 && frames_between_redraws( 240 ) == 2 &&
 			       frames_between_redraws( 360 ) == 3;
+		}
+
+		// the shadows don't redraw in the same frame as the partner's view where some frames redraw neither, though both
+		// start in the same one.
+		bool test_refresh_apart( ) {
+			const Qpc::tick_t interval = Qpc::frequency( ) / 120;
+
+			for( const int fps : { 240, 360, 1000 } ) {
+				RefreshPace pace;
+				Qpc::tick_t partner_drawn{ };
+				Qpc::tick_t shadows_drawn{ };
+				int         redraws{ };
+
+				for( int frame = 1; frame <= 2 * fps; ++frame ) {
+					pace.frame( Qpc::ticks( 1000.0 + frame * 1000.0 / fps ) );
+
+					const bool partner      = pace.due( partner_drawn, interval );
+					const bool partner_next = !partner && pace.due( partner_drawn, interval, true );
+					const bool shadows      = pace.due( shadows_drawn, interval, partner_next );
+
+					partner_drawn = partner ? pace.start( ) : partner_drawn;
+					shadows_drawn = shadows ? pace.start( ) : shadows_drawn;
+
+					if( frame <= fps )
+						continue;
+
+					if( partner && shadows )
+						return false;
+
+					redraws += shadows;
+				}
+
+				if( redraws < 118 || redraws > 125 )
+					return false;
+			}
+
+			return true;
 		}
 
 		constexpr test_t tests[]{
@@ -531,6 +568,7 @@ namespace p2sr::tests {
 		    { "fixes_vgui_shadow_skip_signatures", test_vgui_shadow_skip_signatures },
 		    { "fixes_shadow_depth_reuse_reset", test_shadow_depth_reuse_reset },
 		    { "fixes_refresh_pace", test_refresh_pace },
+		    { "fixes_refresh_apart", test_refresh_apart },
 		};
 	}
 

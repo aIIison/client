@@ -4,6 +4,7 @@
 #include "client.h"
 #include "client/globals.h"
 #include "fixes.h"
+#include "fps/partner_view.h"
 #include "fps/projected_shadow_cache.h"
 #include "game_display.h"
 #include "projected_frustum.h"
@@ -150,9 +151,13 @@ namespace p2sr {
 	}
 
 	bool ShadowDepthReuse::fresh( const entry_t& entry, int frame ) const noexcept {
-		// drawn this frame, or its refresh isn't due yet.
+		// drawn this frame.
+		if( entry.m_frame == frame )
+			return true;
+
+		// or its refresh isn't due yet. it comes a frame early when it would share its frame with the partner's view.
 		const int fps = m_max_fps.load( std::memory_order_relaxed );
-		return entry.m_frame == frame || ( fps > 0 && !m_pace.due( entry.m_time, Qpc::frequency( ) / fps ) );
+		return fps > 0 && !m_pace.due( entry.m_time, Qpc::frequency( ) / fps, get< PartnerView >( ).redraws_next( ) );
 	}
 
 	// C_Portal_Player isn't drawn in its own view, depth maps included, so a map from one player's view lacks that
@@ -256,7 +261,8 @@ namespace p2sr {
 	               "also reuse shadow-depth maps across frames, refreshed this often (0 = off; Run mode needs 30 or "
 	               "more)" } {
 		row( "Rendering", "Shadow refresh rate",
-		     "Times a second shadows are redrawn. Lower is faster, 0 redraws every frame. Runs: 0, or 30 and up." );
+		     "About how many times a second shadows are redrawn. Lower is faster, 0 redraws every frame. Runs: 0, or 30 "
+		     "and up." );
 		performance( );
 		range( 0, 1000, 120 );
 		run_minimum( 30 );

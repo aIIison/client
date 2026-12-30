@@ -41,7 +41,8 @@ namespace p2sr {
 		// its origin is the eye).
 		void begin_view( const sdk::CViewSetup* view ) noexcept;
 
-		// also reuses a light's map across frames, refreshing it this many times per second (0: same frame only). a light whose view changes re-renders at once; a moving caster's shadow lags by under 1/fps s.
+		// also reuses a light's map across frames, refreshing it about this many times per second (0: same frame only).
+		// a light whose view changes re-renders at once; a moving caster's shadow lags by under 1/fps s.
 		void set_max_fps( int fps ) noexcept {
 			m_max_fps.store( fps < 0 ? 0 : fps, std::memory_order_relaxed );
 		}
@@ -73,7 +74,7 @@ namespace p2sr {
 		struct entry_t {
 			const void* m_texture{ };
 			int         m_frame{ -1 };  // -1: its render failed
-			Qpc::tick_t m_time{ };       // the start of that frame
+			Qpc::tick_t m_time{ };      // the start of that frame
 			key_t       m_key{ };
 			const void* m_viewer{ };
 			vec3_t      m_viewer_eye{ };

@@ -40,6 +40,9 @@ namespace p2sr {
 		// a new map has new textures and panels.
 		void on_map_loaded( const map_loaded_event_t& event );
 
+		// whether the partner's view is redrawn in the next frame and not in this one.
+		bool redraws_next( ) const noexcept;
+
 		// forgets the last picture, so the next partner frame renders for real.
 		void invalidate( ) noexcept {
 			m_picture_rect_valid = false;

@@ -8,7 +8,7 @@ namespace p2sr {
 
 	// picks the frames that redraw something shown N times a second: those nearest to N a second, evenly spaced. both
 	// sides count from the frame's start, so a frame that got to its drawing late, like one with a game tick, doesn't
-	// move the next redraw (#2231).
+	// move the next redraw.
 	class RefreshPace {
 	public:
 		// a frame starts.
@@ -26,12 +26,14 @@ namespace p2sr {
 		}
 
 		// whether this frame redraws what was drawn in the frame that started at drawn. always before the first frame.
-		bool due( Qpc::tick_t drawn, Qpc::tick_t interval ) const noexcept {
+		// ahead: the same for the next frame, as far as anyone can tell.
+		bool due( Qpc::tick_t drawn, Qpc::tick_t interval, bool ahead = false ) const noexcept {
 			// waiting one more frame would miss the interval by more than redrawing now. a bit over half a frame, as
 			// half would be a coin toss at 1.5 times the rate (180 fps for 120 redraws).
 			const Qpc::tick_t early = m_length * 6 / 10;
+			const Qpc::tick_t start = ahead ? m_start + m_length : m_start;
 
-			return !m_start || m_start - drawn + early >= interval;
+			return !m_start || start - drawn + early >= interval;
 		}
 
 	private:

@@ -84,7 +84,7 @@ namespace p2sr {
 	               "co-op partner's view (+remote_view, or the split-screen player not in control) renders per second (0 "
 	               "= every frame; Run mode needs 0 or 30 and more)" } {
 		row( "Rendering", "Partner view rate",
-		     "Times a second your partner's view is drawn. 0 draws it every frame. Runs: 0, or 30 and up." );
+		     "About how many times a second your partner's view is drawn. 0 draws it every frame. Runs: 0, or 30 and up." );
 		performance( );
 		range( 0, 1000, 120 );
 		run_minimum( 30 );
@@ -196,6 +196,15 @@ namespace p2sr {
 		m_pace.frame( Qpc::now( ) );
 	}
 
+	bool PartnerView::redraws_next( ) const noexcept {
+		const int fps = m_max_fps.load( std::memory_order_relaxed );
+		if( fps <= 0 || !m_picture_rect_valid )
+			return false;
+
+		const Qpc::tick_t interval = Qpc::frequency( ) / fps;
+		return !m_pace.due( m_last_render, interval ) && m_pace.due( m_last_render, interval, true );
+	}
+
 	void PartnerView::on_map_loaded( const map_loaded_event_t& ) {
 		invalidate( );
 	}
@@ -269,9 +278,9 @@ namespace p2sr {
 		}
 
 		// is there a picture of this same place, and when is a new one due?
-		const RECT        rect      = picture_rect( *view );
-		const bool        reusable  = filled( rect );
-		const bool        same_rect = instance->m_picture_rect_valid &&
+		const RECT rect      = picture_rect( *view );
+		const bool reusable  = filled( rect );
+		const bool same_rect = instance->m_picture_rect_valid &&
 		                       std::memcmp( &instance->m_picture_rect, &rect, sizeof( rect ) ) == 0;
 
 		const bool pictured = reusable && same_rect && instance->m_picture_ready.load( std::memory_order_acquire );
