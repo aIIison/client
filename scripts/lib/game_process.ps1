@@ -287,8 +287,8 @@ function Start-BackgroundGame {
         [switch]$SameDesktop,
         # the default now; still accepted so older callers keep working.
         [switch]$OwnDesktop,
-        # Windows: a run that measures the game keeps the priority a player's
-        # game has, instead of a lowered one.
+        # Windows: a run that measures the game shows it in front, at the
+        # priority a player's game has instead of a lowered one.
         [switch]$FullSpeed,
         # environment variables for the game alone (a test's own APPDATA): set
         # once Steam is up, so a Steam started here never gets them, and put

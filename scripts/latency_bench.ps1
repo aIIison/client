@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Latency and frame pacing: short hidden game runs of a fixed scene. See
+# Latency and frame pacing: a short game run of a fixed scene, in front. See
 # docs/benchmarking.md, "Latency and frame pacing".
 #
 #   pwsh scripts/latency_bench.ps1
@@ -21,10 +21,6 @@ param(
     [ValidateRange(3, 120)][int]$Seconds = 10,
     [ValidateRange(1, 60)][int]$SettleSeconds = 3,
     [ValidateRange(0, 120)][int]$WarmupSeconds = 5,
-    # every mode in one game on your desktop, as fullscreen runs, so the
-    # modes are compared on the same desktop (the default gives the windowed
-    # modes a desktop of their own, where they are never composed).
-    [switch]$SameDesktop,
     [string]$Map = 'sp_a1_intro3',
     [string]$OutputDirectory = '',
     # console commands run before the warmup, e.g. 'p2sr_pacing_test 5'
@@ -46,16 +42,15 @@ param(
 )
 
 # What a run keeps:
-# Latency and frame pacing (#1161): short hidden game runs of a fixed scene.
+# Latency and frame pacing (#1161): a short game run of a fixed scene.
 # For each display mode it traces the frames (p2sr_trace) and keeps
 # the client's trace summary (average fps, 1% and 0.1% lows, frame time
 # standard deviation, input to present, input to display where the driver
 # says when it showed a frame (#1176), mouse messages per frame) and the
 # present path DXVK chose (present mode, swapchain images). Writes
 # summary.md, the frame logs and the runs' logs to the output folder. The
-# game runs through scripts/game_test.ps1: hidden, muted, never focused; the
-# windowed modes in one game, fullscreen in a second. See
-# docs/benchmarking.md, "Latency and frame pacing".
+# game runs through scripts/game_test.ps1, muted and in front (hidden on
+# Linux). See docs/benchmarking.md, "Latency and frame pacing".
 
 $ErrorActionPreference = 'Stop'
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
@@ -84,8 +79,14 @@ New-Item -ItemType Directory -Force -Path $output | Out-Null
 # the window modes' sizes; the screen's own where Windows says.
 $screen = @{ Width = 1280; Height = 720 }
 if ($onWindows) {
-    $controller = Get-CimInstance -ClassName Win32_VideoController | Where-Object { $_.CurrentHorizontalResolution } | Select-Object -First 1
-    if ($controller) { $screen = @{ Width = [int]$controller.CurrentHorizontalResolution; Height = [int]$controller.CurrentVerticalResolution } }
+    # not Win32_VideoController's: that can still be the size of a screen that is gone, and fullscreen at a size the
+    # screen doesn't have comes out as 640x480.
+    Add-Type -Name Screen -Namespace P2sr -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+'@
+    [void][P2sr.Screen]::SetProcessDPIAware()
+    $screen = @{ Width = [P2sr.Screen]::GetSystemMetrics(0); Height = [P2sr.Screen]::GetSystemMetrics(1) }
 }
 
 $modes = @{
@@ -118,7 +119,7 @@ $latencyRows = @{
     anti_lag = "video_anti_lag = on`n"
 }
 
-function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
+function Invoke-Run([string]$Name, [string[]]$RunModes) {
     $data = Join-Path $output $Name
     New-Item -ItemType Directory -Force -Path $data | Out-Null
 
@@ -142,6 +143,9 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     foreach ($modeName in $RunModes) {
         $video = $modes[$modeName]
         $lines.Add("mat_setvideomode $($video.Width) $($video.Height) $($video.Windowed) $($video.NoBorder)")
+
+        # again: the client puts the cap back a moment after a load.
+        $lines.Add("fps_max $FpsMax")
         $lines.Add("p2sr_wait_seconds $SettleSeconds")
         $lines.Add("echo p2sr_latency_mode $modeName")
         $lines.Add('p2sr_trace 1')
@@ -163,7 +167,6 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     $arguments = @{
         Script         = $scriptPath
         DataFolder     = $data
-        SameDesktop    = (-not $OwnDesktop)
         FullSpeed      = $true
         TimeoutSeconds = $timeout
     }
@@ -300,31 +303,18 @@ function Invoke-Run([string]$Name, [string[]]$RunModes, [bool]$OwnDesktop) {
     }
 }
 
-# windowed modes run on a desktop of their own, where the game is the active
-# window and runs at its full rate (docs/benchmarking.md). A fullscreen Reset
-# fails there (D3DERR_INVALIDCALL, and the game quits), so fullscreen gets a
-# game of its own on the player's desktop, never shown, with its focus calls
-# blocked and its display mode change refused (game_launcher.cs), as
-# tests/game/display_fullscreen.cfg runs; no_focus_sleep keeps it at full rate.
-if ($SameDesktop) {
-    Invoke-Run 'desktop' $Mode $false
-} else {
-    $windowedModes = @($Mode | Where-Object { $_ -ne 'fullscreen' })
-    if ($windowedModes.Count) { Invoke-Run 'windowed' $windowedModes $true }
-    if ($Mode -contains 'fullscreen') { Invoke-Run 'fullscreen' @('fullscreen') $false }
-}
+Invoke-Run 'run' $Mode
 
 # write the summary.
 $text = [Text.StringBuilder]::new()
 $os = if ($onWindows) { 'Windows' } else { 'Linux' }
 
-# how the game was kept out of sight.
-$hidden = 'windowed modes on a desktop of their own, fullscreen on yours with focus blocked'
-if ($SameDesktop) { $hidden = 'every mode on your desktop with focus blocked' }
+# where the game showed.
+$shown = 'in front'
 
 if (-not $onWindows) {
-    $hidden = 'under xvfb-run'
-    if (Get-Command gamescope -ErrorAction SilentlyContinue) { $hidden = 'under gamescope''s headless backend' }
+    $shown = 'hidden under xvfb-run'
+    if (Get-Command gamescope -ErrorAction SilentlyContinue) { $shown = 'hidden under gamescope''s headless backend' }
 }
 
 # the core that ran, told apart by the start of its hash.
@@ -349,7 +339,7 @@ if ($NoLayer) { $settings += ' without the client''s Vulkan layer,' }
 if ($Commands) { $settings += ' commands ``' + ($Commands -join '; ') + '``,' }
 $dxvk = if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' }
 if ($script:dxvkDevice) { $dxvk += " on $script:dxvkDevice" }
-[void]$text.AppendLine("$settings $Seconds s per mode, $os, hidden game ($hidden), borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $dxvk.")
+[void]$text.AppendLine("$settings $Seconds s per mode, $os, $shown, borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $dxvk.")
 [void]$text.AppendLine()
 [void]$text.AppendLine('| Mode | Frames | Avg FPS | 1% low | 0.1% low | Frame time SD ms | Input to present p50 / p90 / p99 / max ms | Input to display p50 / p90 / p99 / max ms | Mouse msgs per frame avg / max | Present mode | Images |')
 [void]$text.AppendLine('|---|---:|---:|---:|---:|---:|---|---|---|---|---:|')
@@ -393,7 +383,7 @@ foreach ($name in $Mode) {
 $caveat = 'Mouse messages aren''t counted on Linux (SDL takes the mouse, no window message per report); bench.ps1 times the frames from outside'
 
 if ($onWindows) {
-    $caveat = 'The game has no focus and no input here, so mouse messages are near 0; whether a mode presents by independent flip or is composed needs PresentMon next to a game in front'
+    $caveat = 'Nobody moves the mouse here, so mouse messages are near 0; whether a mode presents by independent flip or is composed needs PresentMon'
 }
 
 [void]$text.AppendLine("Input to present runs from the frame's last input read (IInputSystem::PollInputState) to its Present returning from DXVK; input to display to the driver saying it showed that present (vkWaitForPresentKHR in the client's Vulkan layer). $caveat (docs/benchmarking.md).")
