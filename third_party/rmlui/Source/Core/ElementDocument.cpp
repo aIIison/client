@@ -477,6 +477,9 @@ void ElementDocument::UpdateLayout()
 {
 	// Note: Carefully consider when to call this function for performance reasons.
 	// Ideally, only called once per update loop.
+	if (layout_dirty || !p2sr_dirty_boundaries.empty())
+		++p2sr_layouts;
+
 	if (layout_dirty)
 	{
 		RMLUI_ZoneScoped;

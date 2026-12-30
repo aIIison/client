@@ -5,6 +5,7 @@
 #include <RmlUi/Core/ElementDocument.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace p2sr {
 	namespace {
@@ -14,6 +15,13 @@ namespace p2sr {
 		// a smaller change than this in one frame, besides what opens or closes in the box, isn't a jump: a tween
 		// inside the box moves it along.
 		constexpr float jump_px{ 4.0f };
+
+		constexpr float not_given{ -1.0f };
+
+		unsigned layouts( const Rml::Element& element ) {
+			const Rml::ElementDocument* const document = element.GetOwnerDocument( );
+			return document ? document->P2srLayouts( ) : 0;
+		}
 	}
 
 	void SizeMotion::start( steady_fn_t steady, void* context ) {
@@ -44,9 +52,25 @@ namespace p2sr {
 			return;
 
 		for( glide_t& glide : m_glides ) {
-			if( glide.m_element )
-				glide.m_held.restore( *glide.m_element.get( ) );
+			if( m_folds.stepped( ) )
+				let_go( glide );
+			else if( glide.m_holding && glide.m_element )
+				glide.m_layouts = layouts( *glide.m_element.get( ) );
 		}
+	}
+
+	bool SizeMotion::content_changed( ) {
+		if( !m_moving )
+			return false;
+
+		bool changed{ };
+
+		for( glide_t& glide : m_glides ) {
+			if( glide.m_holding && glide.m_element && layouts( *glide.m_element.get( ) ) != glide.m_layouts )
+				changed = let_go( glide ) || changed;
+		}
+
+		return changed;
 	}
 
 	bool SizeMotion::update( ) {
@@ -54,12 +78,14 @@ namespace p2sr {
 		m_glides.erase( std::remove_if( m_glides.begin( ), m_glides.end( ), gone ), m_glides.end( ) );
 
 		m_moving = false;
+		bool changed{ };
+
 		for( glide_t& glide : m_glides ) {
-			follow( glide );
+			changed  = follow( glide ) || changed;
 			m_moving = m_moving || glide.moving( );
 		}
 
-		return m_moving;
+		return changed;
 	}
 
 	void SizeMotion::go( LengthMotion& length, float natural, const FoldMotion::moved_t& folds ) {
@@ -74,9 +100,12 @@ namespace p2sr {
 		length.advance( );
 	}
 
-	void SizeMotion::follow( glide_t& glide ) {
-		Rml::Element&       element = *glide.m_element.get( );
-		const Rml::Vector2f natural = element.GetBox( ).GetSize( Rml::BoxArea::Border );
+	bool SizeMotion::follow( glide_t& glide ) {
+		Rml::Element& element = *glide.m_element.get( );
+
+		// one that holds a size has nothing new in it, so it still goes to the same one.
+		const Rml::Vector2f natural = glide.m_holding ? Rml::Vector2f{ glide.m_width.to( ), glide.m_height.to( ) }
+		                                              : element.GetBox( ).GetSize( Rml::BoxArea::Border );
 
 		// not seen until now: whatever size it has is its size.
 		const bool seen = element.IsVisible( true ) && m_steady( m_context, element.GetOwnerDocument( ) );
@@ -91,17 +120,39 @@ namespace p2sr {
 		}
 
 		element.SetClass( gliding_class, glide.moving( ) );
-		if( !glide.moving( ) )
-			return;
+		return glide.moving( ) ? hold( glide ) : let_go( glide );
+	}
 
+	bool SizeMotion::hold( glide_t& glide ) {
+		const Rml::Vector2f size{ glide.m_width.moving( ) ? std::round( glide.m_width.shown( ) ) : not_given,
+		                          glide.m_height.moving( ) ? std::round( glide.m_height.shown( ) ) : not_given };
+
+		// a new size means a new layout, so there is one for each pixel, however high the frame rate.
+		if( glide.m_holding && size == glide.m_given )
+			return false;
+
+		let_go( glide );
+
+		Rml::Element& element = *glide.m_element.get( );
 		glide.m_held.set( element, Rml::PropertyId::BoxSizing, Rml::Property( Rml::Style::BoxSizing::BorderBox ) );
 
-		// a length that stays is left to the layout.
-		if( glide.m_width.moving( ) )
-			glide.m_held.set( element, Rml::PropertyId::Width, Rml::Property( glide.m_width.shown( ), Rml::Unit::PX ) );
+		if( size.x != not_given )
+			glide.m_held.set( element, Rml::PropertyId::Width, Rml::Property( size.x, Rml::Unit::PX ) );
 
-		if( glide.m_height.moving( ) )
-			glide.m_held.set( element, Rml::PropertyId::Height,
-			                  Rml::Property( glide.m_height.shown( ), Rml::Unit::PX ) );
+		if( size.y != not_given )
+			glide.m_held.set( element, Rml::PropertyId::Height, Rml::Property( size.y, Rml::Unit::PX ) );
+
+		glide.m_holding = true;
+		glide.m_given   = size;
+		return true;
+	}
+
+	bool SizeMotion::let_go( glide_t& glide ) {
+		if( !glide.m_holding || !glide.m_element )
+			return false;
+
+		glide.m_held.restore( *glide.m_element.get( ) );
+		glide.m_holding = false;
+		return true;
 	}
 }

@@ -156,3 +156,11 @@ changed the attribute itself: a text field whose value was refused goes back to 
 
 Why: a page of Settings has thousands of views. Dragging a slider changes one row, and every step ran all of them.
 `UiListDefinition::take_rows` (src/ui/elements/ui_list.h) tells which rows changed.
+
+## A document counts its layouts (#2297)
+
+`Include/RmlUi/Core/ElementDocument.h` and `Source/Core/ElementDocument.cpp`, `P2srLayouts`: how often the document, or a
+part of it, was laid out.
+
+Why: a box on its way to a new size (`src/ui/size_motion.h`) has to know whether what is in it changed. Only then does it have
+to be laid out in its own size again; before, it was in every frame.
