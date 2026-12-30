@@ -512,14 +512,54 @@ namespace p2sr::tests {
 			level.input( "prop_portal", "map_portal", "SetActivatedState", "1", nullptr );
 			level.play( );
 
-			return same( "moves", values( level.close( ), stamp::message_portal ),
-			             { "at tick 1: blue portal of slot 0, there already at 0 0 0; pair 0, entity 11",
-			               "at tick 21: blue portal of slot 0, moved without a shot at 0 0 1; pair 0, entity 11",
-			               "at tick 36: blue portal of slot 0, moved without a shot at 0 0 16; pair 0, entity 11",
-			               "at tick 51: blue portal of slot 0, moved without a shot at 0 0 31; pair 0, entity 11",
-			               "at tick 61: blue portal of slot 0, moved without a shot at 0 0 40; pair 0, entity 11",
-			               "at tick 81: blue portal of the level, no player, opened without a shot at 0 0 0; pair 0, entity "
-			               "10" } );
+			// each step once, and nothing while it stands still.
+			texts_t expected{ "at tick 1: blue portal of slot 0, there already at 0 0 0; pair 0, entity 11" };
+
+			for( int step = 1; step <= 40; ++step )
+				expected.push_back( "at tick " + std::to_string( 20 + step ) +
+				                    ": blue portal of slot 0, moved without a shot at 0 0 " + std::to_string( step ) +
+				                    "; pair 0, entity 11" );
+
+			expected.push_back( "at tick 81: blue portal of the level, no player, opened without a shot at 0 0 0; pair 0, "
+			                    "entity 10" );
+
+			return same( "moves", values( level.close( ), stamp::message_portal ), expected );
+		}
+
+		// one portal goes away for two ticks and comes back, the partner's stays where it is and then closes on its way.
+		bool test_portal_excursions( ) {
+			RecordedLevel level{ "mp_coop_doors", 2 };
+			Thing         blue{ "prop_portal", "" }, partners{ "prop_portal", "" };
+			blue.portal( 0, false );
+			partners.portal( 1, true );
+			level.add( 10, blue );
+			level.add( 11, partners );
+			blue.move( { 1.0f, 0.0f, 0.0f } );
+			partners.move( { 2.0f, 0.0f, 0.0f } );
+			blue.open( true );
+			partners.open( true );
+			level.open( );
+			level.play( );
+
+			for( const float place : { 5.0f, 9.0f, 1.0f } ) {
+				blue.move( { place, 0.0f, 0.0f } );
+				level.play( );
+			}
+
+			partners.move( { 3.0f, 0.0f, 0.0f } );
+			level.play( );
+			partners.move( { 4.0f, 0.0f, 0.0f } );
+			partners.open( false );
+			level.play( );
+
+			return same( "excursions", values( level.close( ), stamp::message_portal ),
+			             { "at tick 1: blue portal of slot 0, there already at 1 0 0; pair 0, entity 10",
+			               "at tick 1: orange portal of slot 1, there already at 2 0 0; pair 1, entity 11",
+			               "at tick 2: blue portal of slot 0, moved without a shot at 5 0 0; pair 0, entity 10",
+			               "at tick 3: blue portal of slot 0, moved without a shot at 9 0 0; pair 0, entity 10",
+			               "at tick 4: blue portal of slot 0, moved without a shot at 1 0 0; pair 0, entity 10",
+			               "at tick 5: orange portal of slot 1, moved without a shot at 3 0 0; pair 1, entity 11",
+			               "at tick 6: orange portal of slot 1, gone at 3 0 0; pair 1, entity 11" } );
 		}
 
 		// -- a challenge mode run's finish --
@@ -707,6 +747,7 @@ namespace p2sr::tests {
 		    { "gameplay inputs over a load", test_inputs_over_a_load },
 		    { "gameplay portal shots", test_portal_shots },
 		    { "gameplay portal moves", test_portal_moves },
+		    { "gameplay portal excursions", test_portal_excursions },
 		    { "gameplay finisher", test_finisher },
 		    { "gameplay guest finisher", test_guest_finisher },
 		    { "gameplay partner said so", test_partner_said_so },

@@ -681,8 +681,8 @@ in coop the host), the one in slot 1, or no player.
   in the level has them from the moment the file takes data on, which is after the map's first ones.
 - *Portals* (`0x62`) are looked at once a tick, after it. A shot that opens none leaves nothing. `gone` has the
   last place of one that fizzled or that the map closed. `blue` is a pair's first portal and
-  `orange` its second, whatever colours a coop player has. One that moves with its surface is told every 15
-  ticks at most, and where it comes to rest; a jump by a map's or a script's input looks the same
+  `orange` its second, whatever colours a coop player has. One that moves with its surface is told in every
+  tick that it moved in; a jump by a map's or a script's input looks the same
   (`moved without a shot`), and so does the input (`0x61`). Coordinates have every digit of the game's own numbers.
 - *Crouch fly* (`0x63`): `active already` and `not active` say how it was as the file started or the player came
   in; `acquired` and `lost` are changes the client saw. `unknown`: there is no player, or it can't be read.

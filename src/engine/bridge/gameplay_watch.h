@@ -107,9 +107,6 @@ namespace p2sr {
 	// one portal from tick to tick.
 	class PortalTracker {
 	public:
-		// a moving portal is told this often at most, and where it comes to rest.
-		static constexpr std::int32_t move_ticks{ 15 };
-
 		struct look_t {
 			bool     m_active{ };
 			bool     m_shot{ };  // a shot placed it in this tick
@@ -126,13 +123,9 @@ namespace p2sr {
 		bool look( const look_t& now, std::int32_t tick, seen_portal_t& seen ) noexcept;
 
 	private:
-		bool moves( bool changed, std::int32_t tick ) noexcept;
-
-		bool         m_at_start{ };
-		bool         m_active{ };
-		bool         m_untold{ };  // it moved since it was last told
-		std::int32_t m_told_tick{ };
-		vector_t     m_position{ };
+		bool     m_at_start{ };
+		bool     m_active{ };
+		vector_t m_position{ };
 	};
 
 	// tells one listener. game thread, inside a call of the server's; without a listener that listens, each call is a
