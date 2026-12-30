@@ -279,13 +279,14 @@ is in [re/latency.md](re/latency.md). Nothing is timed while the trace is off.
 ### The menus and what is drawn in the world
 Two scripts trace the client's own frames for a few seconds a thing (#2170); the stock game can't be timed this way.
 `tests/game/menu_frames.cfg` covers still menus, scrolling, a pointer drag, page changes, the pause menu
-and the HUD editor. Check the drag target in the game's own capture. At 640×360 on `f1bf1777`,
-the press at (290, 336) hit the View heading and left the field of view unchanged.
+and the HUD editor. It drags Field of view and reads `cl_fov` meanwhile; the check in the script says whether the
+drag moved it. The first frame with the test's own cursor has a trace of its own: with an empty graphics cache
+it can take 0.3 s, and players never see that cursor (#2215).
 `tests/game/world_frames.cfg` does the ghost, the route line, the map's
 triggers, the viewsnaps and a recorded partner, each on its own and nothing before them.
 
 ```powershell
-pwsh scripts/game_test.ps1 -Script tests/game/menu_frames.cfg -KeepData
+pwsh scripts/game_test.ps1 -Script tests/game/menu_frames.cfg -KeepData -FullSpeed
 ```
 
 `logs/console.log` in the folder it keeps has a "trace summary" after each name. For the longest
