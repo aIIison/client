@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <utility>
 
 namespace p2sr::workshop {
 	void SteamNames::install( WorkshopScreen& page, LocalMaps& here, const steam_functions_t& functions ) {
@@ -15,7 +14,10 @@ namespace p2sr::workshop {
 	}
 
 	void SteamNames::stop( ) {
-		m_waiting.clear( );
+		m_pending.clear( );
+		m_asked.clear( );
+		m_until_request = 0.0f;
+		m_rest          = 0.0f;
 	}
 
 	std::string SteamNames::name( std::uint64_t player ) const {
@@ -25,18 +27,53 @@ namespace p2sr::workshop {
 		return name && std::strcmp( name, "[unknown]" ) != 0 ? name : "";
 	}
 
-	void SteamNames::await( std::uint64_t player ) {
-		const auto same = [ player ]( const player_t& waiting ) { return waiting.m_id == player; };
-
-		if( player == 0 || std::any_of( m_waiting.begin( ), m_waiting.end( ), same ) )
+	void SteamNames::await( std::uint64_t player, bool first ) {
+		const auto same = [ player ]( const player_t& asked ) { return asked.m_id == player; };
+		if( !player || std::any_of( m_asked.begin( ), m_asked.end( ), same ) )
 			return;
 
-		m_steam.m_ask_name( m_steam.m_friends( ), player, true );
-		m_waiting.push_back( { player, 0 } );
+		// a name already in line can move to the front.
+		const auto waiting = std::find( m_pending.begin( ), m_pending.end( ), player );
+		if( waiting != m_pending.end( ) ) {
+			if( !first )
+				return;
+
+			m_pending.erase( waiting );
+		}
+
+		if( first )
+			m_pending.insert( m_pending.begin( ), player );
+		else
+			m_pending.push_back( player );
+	}
+
+	void SteamNames::ask_batch( ) {
+		// Steam may have gone away since the page came.
+		sdk::ISteamFriends* const friends = m_steam.m_friends( );
+		if( !friends )
+			return;
+
+		const std::size_t count = std::min( request_limit, m_pending.size( ) );
+		for( std::size_t index = 0; index < count; ++index ) {
+			const std::uint64_t player = m_pending[ index ];
+			m_steam.m_ask_name( friends, player, true );
+			m_asked.push_back( { player, 0 } );
+		}
+
+		m_pending.erase( m_pending.begin( ), m_pending.begin( ) + count );
 	}
 
 	void SteamNames::tick( float seconds ) {
-		if( m_waiting.empty( ) )
+		// a slow frame still gets just one batch.
+		if( m_until_request > 0.0f )
+			m_until_request -= seconds;
+
+		if( !m_pending.empty( ) && m_until_request <= 0.0f ) {
+			ask_batch( );
+			m_until_request = request_seconds;
+		}
+
+		if( m_asked.empty( ) )
 			return;
 
 		m_rest -= seconds;
@@ -45,20 +82,18 @@ namespace p2sr::workshop {
 
 		m_rest = look_seconds;
 
-		// the ones that came are told and taken off, and so are those that never came.
-		std::vector< player_t > waiting;
-
-		for( player_t player : std::exchange( m_waiting, { } ) ) {
+		// tell the page and the local maps, keeping only names still on their way.
+		std::size_t kept{ };
+		for( player_t player : m_asked ) {
 			const std::string found = name( player.m_id );
-
 			if( !found.empty( ) ) {
 				m_page->set_author( player.m_id, found );
 				m_here->learn_author( player.m_id, found );
 			}
 			else if( ++player.m_looks < most_looks )
-				waiting.push_back( player );
+				m_asked[ kept++ ] = player;
 		}
 
-		m_waiting = std::move( waiting );
+		m_asked.resize( kept );
 	}
 }
