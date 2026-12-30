@@ -220,15 +220,7 @@ namespace p2sr {
 	void FadedModels::queue( BackdropCall& call, step_t step, float covered ) noexcept {
 		call.arm( m_sources.m_backdrop, step, covered );
 
-		// without a queue the game renders at once, so the call runs here, at the same point.
-		const sdk::RenderContextRef context{ m_sources.m_materials };
-		if( sdk::ICallQueue* const queue = context ? context->GetCallQueue( ) : nullptr ) {
-			queue->QueueFunctor( &call );
-			return;
-		}
-
-		call.Run( );
-		call.Release( );
+		sdk::run_in_render_order( sdk::RenderContextRef{ m_sources.m_materials }, call );
 	}
 
 	bool FadedModels::BackdropCall::take( ) noexcept {

@@ -60,7 +60,7 @@ Every session loads `-Map` (`mp_coop_lobby_3` through `ss_map` by default, `-Sin
 stock target must not answer it, which proves it really is stock.
 
 ### Presets
-- `-Preset overhead`: `stock@stock` against `client@client` with the HUD off, the only thing of
+- `-Preset overhead`: `stock@stock` against `client@client` with no demo recorded and the HUD off, the only thing of
   ours that shows in a map by itself. This is the client's whole cost per frame, the budget plan
   section 3.1 polices.
 - `-Preset change`: `before@baseline` against `after@client`, two client builds, for PRs that

@@ -8,8 +8,8 @@ param(
     # variants, not only the change). The first variant is the baseline.
     [string[]]$Variant = @('client='),
     # A named set of variants; replaces -Variant. "overhead": the client with
-    # all of its UI hidden against the stock game, to police the per-frame
-    # budget (plan section 3.1). "change": -BaselineClientDirectory ("before")
+    # all of its UI hidden and no demo recorded against the stock game, to
+    # police the per-frame budget (plan section 3.1). "change": -BaselineClientDirectory ("before")
     # against -ClientDirectory ("after"), for performance PRs. "loads": times
     # loads (-LoadScenario) instead of frames, for the -Variant list given, by
     # default every performance fix off against on (p2sr_performance 0|1).
@@ -68,8 +68,9 @@ $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib/netcon.ps1')
 
 if ($Preset -eq 'overhead') {
-    # in a map only the HUD shows by itself.
-    $Variant = @('stock@stock=', 'client@client=p2sr_feature hud 0')
+    # in a map only the HUD shows by itself. a demo makes every frame with a game tick longer, in the stock game too,
+    # and only the client records one by itself.
+    $Variant = @('stock@stock=', 'client@client=p2sr_feature hud 0;p2sr_feature auto_demos 0;stop')
 } elseif ($Preset -eq 'change') {
     $Variant = @('before@baseline=', 'after@client=')
 } elseif ($Preset -eq 'loads' -and -not $PSBoundParameters.ContainsKey('Variant')) {
