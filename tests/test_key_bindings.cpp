@@ -5,7 +5,9 @@
 #include "game_options/held_keys.h"
 #include "game_options/old_keys.h"
 #include "game_options_test_support.h"
+#include "report.h"
 #include "screen_input.h"
+#include "settings/ready_binds.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
@@ -884,7 +886,56 @@ namespace p2sr::tests {
 			return cleared && undone && kept && reset && restored && back;
 		}
 
+		// -- what a demo says that a key could change --
+
+		// "none", or "ready" and the binds. empty while they are what the pass before told.
+		std::string told_binds( settings::ReadyBinds& ready, Report& report ) {
+			std::string told;
+
+			report.start( []( void* context, const char*, const char* text ) { *static_cast< std::string* >( context ) = text; },
+			              &told );
+			ready.report( report );
+			report.finish( );
+
+			return told;
+		}
+
+		// with the same value now, a demo tells no key, one that switches and one that holds apart before any is pressed.
+		bool test_ready_binds( ) {
+			fake_game_t          game;
+			Report               report;
+			settings::ReadyBinds ready;
+			ready.set_source( &fake_game_t::read_binding, &game );
+
+			std::string& k = game.m_binds[ settings::key_named( "k" ) ];
+			std::string& l = game.m_binds[ settings::key_named( "l" ) ];
+
+			// the last one is what follows with nothing changed.
+			const bool none = told_binds( ready, report ) == "none" && told_binds( ready, report ).empty( );
+
+			k                   = "+jump; p2sr_setting_switch fps_max 60 300";
+			const bool switches = told_binds( ready, report ) == "ready switch=fps_max:60:300";
+
+			// the key now holds, and lets go of a row on another one. a second key for the same is the same.
+			k                = "+p2sr_setting_second fps_max 60 300";
+			l                = "+p2sr_setting_second fps_max 60 300;+p2sr_setting_off feature_pb_ghost";
+			const bool holds = told_binds( ready, report ) ==
+			                   "ready hold_second=fps_max:60:300 hold_off=feature_pb_ghost";
+
+			// nothing private, no option that isn't gameplay, no other command.
+			k                = "say p2sr_toggle feature_pb_ghost";
+			l                = "p2sr_toggle my_own_words; p2sr_setting_switch volume 0 1; +p2sr_action 3";
+			const bool other = told_binds( ready, report ) == "none";
+
+			// each new file has it, changed or not.
+			report.forget( );
+			const bool again = told_binds( ready, report ) == "none";
+
+			return none && switches && holds && other && again;
+		}
+
 		constexpr test_t tests[]{
+		    { "ready binds", test_ready_binds },
 		    { "game options defaults", test_defaults },
 		    { "game options bind undo", test_bind_undo },
 		    { "game options several commands", test_several_commands },

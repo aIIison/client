@@ -733,6 +733,11 @@ console's commands, the custom actions, the values by place, and each change of 
 - *A custom action that could run* (`0x83`, `can run`) works where the player is and has a step that matters for a run. It is
   there at a file's start, and again when its place or an edit changes what it does: `can't run here any more` ends it. Any
   other steps are only counted. `by key` is a key of the action's own; a normal bind to one is told as it is pressed.
+- *A key that could change a setting* (`0x37 setting_binds`) is there before it is pressed: `toggle` switches the row, `hold_on`
+  and `hold_off` hold it while the key is down, `switch` goes between a number's two values, and `hold_second` and
+  `hold_first` hold one of them and leave the other. It changes with the bind, also while the key is held; what is held then is in
+  `0x81` and `0x84`, and the setting's own value says what counts. A key without a gameplay setting (`demos/recorded_commands.cpp`)
+  isn't there, nor one that gets to it through an alias. Custom actions have their own (`0x83`).
 - *Buttons.* A press or release is the command `+attack <key code>` or `-attack <key code>`; of a bind with several, only the
   last one has the code. As a key with several goes up, the game lets go of the first and presses the others once more, and
   the client's releases follow. A bind that changes while its key is
@@ -1041,7 +1046,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F79 | `timer_source` | `0x37 timer_source` | `following chamber=host full_game=own` |
 | F80 | `slow_walk` | `0x37 slow_walk` | `on speed=100` |
 | F81 | `multi_action_release` | `0x37 multi_action_release`, `0x30` | `on` |
-| F82 | `setting_binds` | `0x81`, `0x84` | `+p2sr_setting_second fps_max 60 300 17 from key …`: what the key switches, between what, and whether it is held |
+| F82 | `setting_binds` | `0x37 setting_binds`, `0x81`, `0x84` | `ready hold_second=fps_max:60:300 toggle=feature_pb_ghost`; `+p2sr_setting_second fps_max 60 300 17 from key …`: what a key could switch and between what, then what one did and whether it is held |
 | F83 | `custom_actions` | `0x37 custom_actions`, `0x83` | `active count=1 actions=4 can_run=2`; `ran, by key f; hold, anywhere: …`; `can run, by key f instead of its bind; hold, only in coop: +duck` |
 | F84 | `key_remaps` | `0x37 key_remaps`, `0x83` | `replacing key=MWHEELUP_does_+jump_by_4 overridden=1 left_out=0` |
 | F85 | `by_place` | `0x31` | `setting fps_max, 60, in sp_a1_intro3, holding at the start` |
