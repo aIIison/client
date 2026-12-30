@@ -1005,8 +1005,8 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F32 | `pause_menu` | `0x37 pause_menu`, `0x08` | `suppressed open=off game_ui=on client_takes_input=on` |
 | F33 | `load_screen_delays` | `0x37 load_screen_delays` | `on last_load=skipped`: all three waits or none |
 | F34 | `loading_screen` | `0x37 loading_screen` | `on last_load=client workshop_map_for_two=off` |
-| F37 | `hold_fov` | `0x23 hold_fov`, `0x02 cl_fov` | `1 active allowed`; `90` |
-| F39 | `hold_viewmodel_fov` | `0x23 hold_viewmodel_fov`, `0x02 cl_viewmodelfov` | `1 active allowed`; `70` |
+| F37 | `hold_fov` | `0x37 hold_fov`, `0x02 cl_fov` | `on copies=2 held=2`; `90`: the game writes it in that many places, and held of them are skipped. `failed`: on, but not all could be. `still_on`: off, but one couldn't be put back. `unknown`: another tool changed the same place later |
+| F39 | `hold_viewmodel_fov` | `0x37 hold_viewmodel_fov`, `0x02 cl_viewmodelfov` | `failed copies=2 held=0`; `50`: as F37 |
 | F41 | `chat_takeover` | `0x37 chat_takeover` | `client takes_keys=off` |
 | F42 | `load_uncap` | `0x37 load_uncap`, `0x02 fps_max` | `ready cap=300 last_for=load lifts=3`; the cap it put back |
 | F44 | `dxvk_runtime` | `0x00` | `dxvk/dxvk_d3d9.dll` and its hash; without it the game's own runs |
@@ -1028,8 +1028,8 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F64 | `dialogue_mute` | `0x23 dialogue_mute` | `1 active allowed` |
 | F65 | `raw_mouse_thread` | `0x37 raw_mouse_thread` | `running` |
 | F67 | `viewsnaps` | `0x37 viewsnaps` | `ready route=Crazy_Box digest=51d0c7e4a9b36f28 steps=3 loads_arm=on last_load=no_key`; the player's own route is `own` |
-| F68 | `no_minor_angle_decay` | `0x23 no_minor_angle_decay` | `1 active allowed` |
-| F69 | `no_small_angle_decay` | `0x23 no_small_angle_decay` | `1 active allowed` |
+| F68 | `no_minor_angle_decay` | `0x37 no_minor_angle_decay` | `on`; `failed`, `still_on` and `unknown` as F37; `unsupported` on Linux, whose game needs no fix |
+| F69 | `no_small_angle_decay` | `0x37 no_small_angle_decay` | `on`; `failed`, `still_on` and `unknown` as F37 |
 | F70 | `load_delay` | `0x37 load_delay` | `on ms=500 waited_ms=500` |
 | F74 | `fullgame_start` | `0x70`, `0x2C` | `category sp; … start vault …`; the save and its hash |
 | F76 | `fullgame_chapter_betsrighter` | `0x37 fullgame_chapter_betsrighter` | `applied` |
