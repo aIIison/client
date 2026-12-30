@@ -6,6 +6,7 @@
 #include "../../../Include/RmlUi/Core/Math.h"
 #include "../../../Include/RmlUi/Core/Profiling.h"
 #include "ContainerBox.h"
+#include "FlexFormattingContext.h"
 #include "FormattingContext.h"
 #include "LayoutEngine.h"
 #include <float.h>
@@ -214,6 +215,16 @@ void LayoutDetails::BuildBoxSizeAndMargins(Box& box, Vector2f min_size, Vector2f
 	}
 }
 
+// The width the element may take at most: what its own edges leave of the containing block, when that has a definite width.
+static float ClampToAvailableWidth(float width, Vector2f containing_block, const Box& box)
+{
+	if (containing_block.x < 0)
+		return width;
+
+	const float edges = box.GetSizeAcross(BoxDirection::Horizontal, BoxArea::Margin, BoxArea::Padding);
+	return Math::Min(width, Math::Max(0.f, containing_block.x - edges));
+}
+
 float LayoutDetails::GetShrinkToFitWidth(Element* element, Vector2f containing_block)
 {
 	RMLUI_ASSERT(element);
@@ -238,6 +249,13 @@ float LayoutDetails::GetShrinkToFitWidth(Element* element, Vector2f containing_b
 		return 0.f;
 	}
 
+	// p2sr patch (#2308): a flex container is asked for its max-content size alone. Formatting it below too would be thrown away.
+	const bool flex = (display == Style::Display::Flex || display == Style::Display::InlineFlex) && !element->IsReplaced();
+	if (flex)
+	{
+		return ClampToAvailableWidth(FlexFormattingContext::GetMaxContentSize(element).x, containing_block, box);
+	}
+
 	// Use a large size for the box content width, so that it is practically unconstrained. This makes the formatting
 	// procedure act as if under a maximum content constraint. Children with percentage sizing values may be scaled
 	// based on this width (such as 'width' or 'margin'), if so, the layout is considered undefined like in CSS 2.
@@ -251,14 +269,7 @@ float LayoutDetails::GetShrinkToFitWidth(Element* element, Vector2f containing_b
 	RootBox root(Math::Max(containing_block, Vector2f(0.f)));
 	UniquePtr<LayoutBox> layout_box = FormattingContext::FormatIndependent(&root, element, &box, FormattingContextType::Block);
 
-	float shrink_to_fit_width = layout_box->GetShrinkToFitWidth();
-	if (containing_block.x >= 0)
-	{
-		const float available_width =
-			Math::Max(0.f, containing_block.x - box.GetSizeAcross(BoxDirection::Horizontal, BoxArea::Margin, BoxArea::Padding));
-		shrink_to_fit_width = Math::Min(shrink_to_fit_width, available_width);
-	}
-	return shrink_to_fit_width;
+	return ClampToAvailableWidth(layout_box->GetShrinkToFitWidth(), containing_block, box);
 }
 
 ComputedAxisSize LayoutDetails::BuildComputedHorizontalSize(const ComputedValues& computed)

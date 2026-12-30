@@ -13,7 +13,9 @@
 	     split not reached yet has none and shows the comparison's time as
 	     a muted target. coop pills sit beside the name, each player's own
 	     delta, in a panel wide enough for them. The partner's delta stands
-	     under this player's only while no splits show it. -->
+	     under this player's only while no splits show it.
+	     a row is as high as every other and as wide as the panel, so what
+	     changes in one is laid out in it alone (p2sr-layout-boundary). -->
 	<style>
 		/* the panel keeps this width whatever the time: a longer one widens it
 		   instead of spilling over the delta. */
@@ -80,7 +82,7 @@
 		<div class="timer-row"><div class="hud-time">{{ time }}<span class="hud-fraction">{{ time_fraction }}</span></div><div class="deltas swap" data-class-hidden="!option_pace"><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span><span class="partner-pace swap" data-class-hidden="!partner || splits.size != 0" data-class-ahead="partner_ahead" data-class-behind="partner_behind"><span class="robot-dot" data-class-orange="partner_orange"/>Partner {{ partner_delta }}</span></div></div>
 		<div class="split-list swap" data-class-hidden="splits.size == 0">
 			<div class="split split-head swap" data-class-hidden="!partner_column"><span class="split-name"/><span class="split-delta">You</span><span class="split-delta split-partner"><span class="robot-dot" data-class-orange="partner_orange"/>Partner</span></div>
-			<div class="split appear" data-for="split : splits" data-class-current="split.current" data-class-gold-flash="split.flash">
+			<div class="split appear" data-for="split : splits" p2sr-layout-boundary="1" data-class-current="split.current" data-class-gold-flash="split.flash">
 				<span class="split-label"><span class="split-name">{{ split.name }}</span><span class="split-pills swap" data-class-hidden="!split.blue_shown &amp;&amp; !split.orange_shown"><span class="player-pill swap" data-class-hidden="!split.blue_shown" data-class-muted="!split.blue_reached"><span class="pill-value" data-class-gold="split.blue_gold">{{ split.blue }}</span></span><span class="player-pill orange swap" data-class-hidden="!split.orange_shown" data-class-muted="!split.orange_reached"><span class="pill-value" data-class-gold="split.orange_gold">{{ split.orange }}</span></span></span></span>
 				<span class="split-time" data-class-target="split.target">{{ split.time }}</span>
 				<span class="split-delta" data-class-ahead="split.ahead" data-class-behind="split.behind" data-class-gold="split.gold">{{ split.delta }}</span>

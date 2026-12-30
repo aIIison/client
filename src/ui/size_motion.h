@@ -54,7 +54,7 @@ namespace p2sr {
 			HeldStyle    m_held;
 
 			bool          m_holding{ };
-			Rml::Vector2f m_given{ };    // the size it holds; not_given for a length that is left to the layout
+			Rml::Vector2f m_given{ };    // the size it holds
 			unsigned      m_layouts{ };  // how often its document was laid out before this frame
 
 			bool moving( ) const noexcept {
