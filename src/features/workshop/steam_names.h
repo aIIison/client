@@ -2,6 +2,7 @@
 
 #include "steam_functions.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -25,7 +26,10 @@ namespace p2sr::workshop {
 		std::string name( std::uint64_t player ) const;
 
 		// asks for it once, and tells it when it comes.
-		void await( std::uint64_t player );
+		void await( std::uint64_t player, bool list_only = false );
+
+		// Drop unsent requests for the list being replaced. Local maps can still need the same names.
+		void leave_list( );
 
 		void tick( float seconds );
 
@@ -33,16 +37,27 @@ namespace p2sr::workshop {
 		void stop( );
 
 	private:
+		// Steam delivers replies together. A page of replies can stall the game for 200 ms (#2236).
+		static constexpr int   request_limit{ 2 };
+		static constexpr float request_seconds{ 0.3f };
+
+		void ask_batch( );
+
 		struct player_t {
 			std::uint64_t m_id;
 			std::int32_t  m_looks;
+			bool          m_list_only;
 		};
 
 		steam_functions_t m_steam{ };
 		WorkshopScreen*   m_page{ };
 		LocalMaps*        m_here{ };
 
+		// The first m_asked players are waiting for replies. The rest are still in line to be asked.
 		std::vector< player_t > m_waiting;
+		std::size_t             m_asked{ };
+		int                     m_available{ request_limit };
+		float                   m_until_request{ };
 		float                   m_rest{ };
 	};
 }

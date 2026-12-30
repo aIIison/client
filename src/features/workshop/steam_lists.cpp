@@ -300,7 +300,7 @@ namespace p2sr::workshop {
 		map.m_coop      = tagged( m_details->m_rgchTags, coop_tag );
 
 		if( map.m_author.empty( ) )
-			m_names.await( map.m_author_id );
+			m_names.await( map.m_author_id, query == m_query );
 
 		return map;
 	}
