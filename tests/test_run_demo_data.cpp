@@ -61,7 +61,8 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			void visit_variables( variable_fn_t, void* ) override {
+			bool visit_variables( variable_fn_t, void* ) override {
+				return true;
 			}
 
 			void set_variable_listener( variable_fn_t, void* ) override {

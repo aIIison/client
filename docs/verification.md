@@ -453,6 +453,10 @@ the format: it is for the verifier to weigh, and never fails a demo.
   Up to 256 of each kind wait (the kinds `0x2D` names), so variables that a script sets in a load
   never push out the run's ID or its timer. The ones without room are counted (`no room`), and so is
   one longer than a message can be (`too long`).
+- *What can't be said.* When the game's variables can't be all listed as a file starts, it says so (`unknown change
+  messages`, `the game's variables couldn't be listed`): without that, a variable that isn't there is at its default. A
+  component's state with more values or text than there is room for ends in `[cut here]`, and is counted
+  (`state messages`, `no room for all values`). It is whole again once it is told without it.
 - *Order in a file.* The loaded-plugin record comes first, then what waited from before the file,
   then what is so as the file starts. So the last line about a setting is what it is. Before the
   first file a run's ID, its save, its timer's entries and what the player and the client did wait

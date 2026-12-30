@@ -79,9 +79,14 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		void visit_variables( variable_fn_t visit, void* context ) override {
+		bool visit_variables( variable_fn_t visit, void* context ) override {
+			if( !m_variables )
+				return m_lists;
+
 			visit( context, "sv_cheats", "0" );
 			visit( context, "fps_max", "300" );
+
+			return m_lists;
 		}
 
 		void set_variable_listener( variable_fn_t listener, void* context ) override {
@@ -114,6 +119,8 @@ namespace p2sr::tests {
 		bool                        m_takes{ true };  // false: a level change winds the file down
 		bool                        m_refuses{ };     // the engine doesn't take a write
 		std::size_t                 m_writes{ };
+		bool                        m_variables{ true };  // false: every variable is at its default
+		bool                        m_lists{ true };      // false: the game's variables can't be listed
 
 		std::vector< demos::stamp::MessageWriter > m_after_next;  // these follow the next message in the file
 		variable_fn_t                              m_listener{ };

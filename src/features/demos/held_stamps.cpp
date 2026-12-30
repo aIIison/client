@@ -28,15 +28,19 @@ namespace p2sr::demos {
 
 	void HeldStamps::hold( stream_t stream, const stamp::MessageWriter& message, const stamp::moment_t& moment,
 	                       stamp::file_part_t part ) {
-		std::size_t& count = m_counts[ static_cast< std::size_t >( stream ) ];
+		add( { next_order( ), stream, moment, part, message } );
+	}
+
+	void HeldStamps::add( const held_t& held ) {
+		std::size_t& count = m_counts[ static_cast< std::size_t >( held.m_stream ) ];
 
 		if( count == max_held ) {
-			lose( stream, "no room", 1, moment );
+			lose( held.m_stream, "no room", 1, held.m_moment );
 			return;
 		}
 
 		++count;
-		m_held.push_back( { next_order( ), stream, moment, part, message } );
+		m_held.push_back( held );
 	}
 
 	void HeldStamps::lose( stream_t stream, const char* reason, std::uint32_t count, const stamp::moment_t& moment ) {
@@ -93,28 +97,27 @@ namespace p2sr::demos {
 	void HeldStamps::append( HeldStamps&& earlier ) {
 		for( held_t& held : earlier.m_held ) {
 			held.m_part = stamp::file_part_t::before;
-			m_held.push_back( held );
+			add( held );
 		}
 
 		m_lost.insert( m_lost.end( ), earlier.m_lost.begin( ), earlier.m_lost.end( ) );
-
-		for( std::size_t stream = 0; stream < stream_count; ++stream )
-			m_counts[ stream ] += earlier.m_counts[ stream ];
-
 		earlier = { };
 	}
 
 	void HeldStamps::merge( const HeldStamps& other ) {
-		const auto middle = static_cast< std::ptrdiff_t >( m_held.size( ) );
 		const auto sooner = []( const held_t& one, const held_t& later ) { return one.m_order < later.m_order; };
 
-		m_held.insert( m_held.end( ), other.m_held.begin( ), other.m_held.end( ) );
-		std::inplace_merge( m_held.begin( ), m_held.begin( ) + middle, m_held.end( ), sooner );
+		std::vector< held_t > all;
+		std::merge( m_held.begin( ), m_held.end( ), other.m_held.begin( ), other.m_held.end( ), std::back_inserter( all ),
+		            sooner );
+
+		m_held.clear( );
+		m_counts = { };
+
+		for( const held_t& held : all )
+			add( held );
 
 		m_lost.insert( m_lost.end( ), other.m_lost.begin( ), other.m_lost.end( ) );
-
-		for( std::size_t stream = 0; stream < stream_count; ++stream )
-			m_counts[ stream ] += other.m_counts[ stream ];
 	}
 
 	std::string HeldStamps::take_lost( ) {

@@ -288,7 +288,9 @@ namespace p2sr::demos {
 
 		// everything a run depends on, as it is now.
 		StampSink& sink = *m_sources.m_sink;
-		sink.visit_variables( member_callback< &DemoStamps::write_variable >, this );
+		if( !sink.visit_variables( member_callback< &DemoStamps::write_variable >, this ) )
+			m_held.lose( stream_t::changes, "the game's variables couldn't be listed", 0, now( ) );
+
 		write_settings( );
 		write_modpacks( true );
 		write_content_mods( );
@@ -501,6 +503,9 @@ namespace p2sr::demos {
 		m_report.start( member_callback< &DemoStamps::write_report >, this );
 		m_sources.m_report( m_sources.m_context, m_report );
 		m_report.finish( );
+
+		if( const std::uint32_t cut = m_report.cut_states( ) )
+			m_held.lose( stream_t::states, "no room for all values", cut, now( ) );
 	}
 
 	void DemoStamps::write_report( const char* name, const char* text ) {

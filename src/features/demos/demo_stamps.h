@@ -73,8 +73,8 @@ namespace p2sr::demos {
 		virtual bool write( const void* data, std::size_t size ) = 0;
 
 		// the variables a demo records that aren't at their defaults, and from set_variable_listener on, each
-		// change of one (null stops).
-		virtual void visit_variables( variable_fn_t visit, void* context )          = 0;
+		// change of one (null stops). visiting is false when some of them may be missing.
+		virtual bool visit_variables( variable_fn_t visit, void* context )          = 0;
 		virtual void set_variable_listener( variable_fn_t listener, void* context ) = 0;
 
 		virtual void set_file_listener( const file_listener_t& listener ) = 0;

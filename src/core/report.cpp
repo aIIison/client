@@ -40,7 +40,8 @@ namespace p2sr {
 
 		for( ; *text; ++text ) {
 			if( m_text_size + 1 >= max_text ) {
-				m_overflowed = true;
+				m_text_size = begin;
+				cut( );
 				return;
 			}
 
@@ -58,7 +59,7 @@ namespace p2sr {
 
 	void Report::add( const char* name, kind_t kind, double number ) noexcept {
 		if( m_value_count == max_values ) {
-			m_overflowed = true;
+			cut( );
 			return;
 		}
 
@@ -75,13 +76,22 @@ namespace p2sr {
 		m_hash ^= m_hash >> 32;
 	}
 
+	// a value of this state has no room. the state is another one than when it had.
+	void Report::cut( ) noexcept {
+		if( !m_cut )
+			mix( 1 );
+
+		m_cut = true;
+	}
+
 	// -- a pass --
 
 	void Report::start( changed_fn_t changed, void* context ) noexcept {
-		m_changed = changed;
-		m_context = context;
-		m_name    = nullptr;
-		m_place   = 0;
+		m_changed    = changed;
+		m_context    = context;
+		m_name       = nullptr;
+		m_place      = 0;
+		m_cut_states = 0;
 	}
 
 	void Report::finish( ) {
@@ -102,12 +112,14 @@ namespace p2sr {
 		if( !known || m_hashes[ m_place ] != m_hash ) {
 			m_hashes[ m_place ] = m_hash;
 			m_changed( m_context, m_name, text( ).c_str( ) );
+			m_cut_states += m_cut ? 1 : 0;
 		}
 
 		++m_place;
 		m_name        = nullptr;
 		m_value_count = 0;
 		m_text_size   = 0;
+		m_cut         = false;
 	}
 
 	std::string Report::text( ) const {
@@ -138,6 +150,9 @@ namespace p2sr {
 				break;
 			}
 		}
+
+		if( m_cut )
+			text += " [cut here]";
 
 		return text;
 	}

@@ -403,6 +403,32 @@ namespace p2sr::tests {
 			return told && history_is( "files", report, stamp::history_t::incomplete );
 		}
 
+		// a demo without a variable says whether all of them are at their defaults or couldn't be listed.
+		bool test_variables_listed( ) {
+			Recording run;
+			run.m_sink.m_variables = false;
+			run.open( );
+			const stamp::report_t defaults = run.close( false );
+
+			run.m_sink.m_lists = false;
+			run.open( );
+			const stamp::report_t unknown = run.close( false );
+
+			run.m_sink.m_lists = true;
+			run.open( );
+			const stamp::report_t next = run.close( false );
+
+			const std::string moment{ "2023-11-14 22:13:20.000 UTC, tick 0 of sp_a1_intro1" };
+
+			return run.valid( ) && history_is( "defaults", defaults, stamp::history_t::complete ) &&
+			       history_is( "unknown", unknown, stamp::history_t::incomplete ) &&
+			       history_is( "next", next, stamp::history_t::complete ) &&
+			       same( "dropped", entries_of( unknown, stamp::message_dropped ),
+			             { "2: dropped unknown change messages, sp_a1_intro1 to sp_a1_intro1 (the game's variables couldn't "
+			               "be listed, " +
+			               moment + " to " + moment + ")" } );
+		}
+
 		// a savestate load takes the file back: it says so, and what is so now.
 		bool test_rewound( ) {
 			Recording run;
@@ -463,6 +489,7 @@ namespace p2sr::tests {
 		    { "demo history run id held", test_run_id_held },
 		    { "demo history stop in a load", test_stop_in_a_load },
 		    { "demo history files outstanding", test_files_outstanding },
+		    { "demo history variables listed", test_variables_listed },
 		    { "demo history rewound", test_rewound },
 		    { "demo history player told", test_player_told },
 		};
