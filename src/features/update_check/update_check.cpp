@@ -5,6 +5,7 @@
 #include "events.h"
 #include "find_or_add.h"
 #include "leaderboard.h"
+#include "semver.h"
 #include "settings/about_rows.h"
 #include "settings/settings_screen.h"
 #include "text.h"
@@ -124,7 +125,7 @@ namespace p2sr::update_check {
 	bool UpdateCheck::read_settings( Config& config ) {
 		// the three Updates rows. pre-releases count unless the player turns them off.
 		const setting_info_t rows[]{
-		    setting_row( setting_name, "Check for updates", "Each time the client starts." ),
+		    setting_row( check_setting, "Check for updates", "Each time the client starts." ),
 		    setting_row( prereleases_setting, "Test versions too", "Releases that come out before a full one." ),
 		    setting_row( install_setting, "Install by itself",
 		                 "As the game starts. A slow download goes on while you play." ),

@@ -12,11 +12,8 @@
 namespace p2sr::settings {
 	class MenuSounds : public SelfAdding< MenuSounds, Component > {
 	public:
-		static constexpr const char* enabled_setting = "audio.menu_sounds";
-		static constexpr const char* volume_setting  = "audio.menu_sounds_volume";
 		static constexpr const char* enabled_command = "p2sr_menu_sounds";
 		static constexpr const char* volume_command  = "p2sr_menu_sounds_volume";
-		static constexpr float       default_volume{ 0.8f };
 
 		MenuSounds( );
 		~MenuSounds( ) override;

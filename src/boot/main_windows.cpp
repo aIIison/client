@@ -455,15 +455,15 @@ namespace p2sr::boot {
 
 			// after a game with instant savestates the player picks this
 			// start's, before anything of the game is loaded.
-			const bool test_mode = !start.m_options.m_test_script.empty( );
-			choose_instant_savestates( start.m_folders.m_data, test_mode );
+			const bool test_mode  = !start.m_options.m_test_script.empty( );
+			const bool film_asked = choose_instant_savestates( start.m_folders, test_mode );
 
 			// beside the game: Windows can take seconds to read the pins, and nothing here waits for them.
 			const std::future< void > pins = std::async( std::launch::async, &claim_old_pins,
 			                                             client_folder + "\\p2sr.exe", test_mode );
 
 			std::string version;
-			if( start_film( start.m_folders, test_mode ) &&
+			if( ( film_asked || start_film( start.m_folders, test_mode ) ) &&
 			    install_behind_film( start.m_folders, update_check::windows_package, test_mode, version ) )
 				return start_updated( start );
 

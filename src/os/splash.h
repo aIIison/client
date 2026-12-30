@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dialog.h"
+
 #include <cstdint>
 #include <string>
 
@@ -10,10 +12,19 @@ namespace p2sr::os {
 	// whether the film's program and its files are next to the client's.
 	bool splash_installed( const std::string& client_folder );
 
+	// the film asks about instant savestates (loading/instant_launch.h), and stands still until the player answers.
+	struct splash_question_t {
+		std::string  m_game_folder;     // the menu's sounds are in it
+		std::int32_t m_menu_volume{ };  // theirs, in percent
+	};
+
 	// starts the film for this process's game. volume is in percent, caption a line of text low on the film, without
-	// quotation marks, or empty. false when it isn't installed or can't start.
+	// quotation marks, or empty; question may be null. false when it isn't installed or can't start.
 	bool start_splash( const std::string& client_folder, const std::string& user_data, std::int32_t volume,
-	                   const std::string& caption );
+	                   const std::string& caption, const splash_question_t* question = nullptr );
+
+	// waits for the answer to its question. unavailable when the film ended without one.
+	choice_t wait_for_splash_answer( );
 
 	// whether a film plays for this game. one that isn't on screen yet does.
 	bool splash_plays( );

@@ -22,7 +22,7 @@ namespace p2sr::settings {
 
 		// on by default.
 		setting_info_t enabled{ };
-		enabled.m_name        = enabled_setting;
+		enabled.m_name        = menu_sounds_setting;
 		enabled.m_owner       = "client";
 		enabled.m_section     = "Audio";
 		enabled.m_label       = "Menu sounds";
@@ -33,13 +33,13 @@ namespace p2sr::settings {
 
 		// its own volume.
 		setting_info_t volume{ };
-		volume.m_name        = volume_setting;
+		volume.m_name        = menu_volume_setting;
 		volume.m_owner       = "client";
 		volume.m_section     = "Audio";
 		volume.m_label       = "Menu sound volume";
 		volume.m_description = "How loud the menu sounds are, on top of the master volume.";
 		volume.m_type        = setting_type_t::decimal;
-		volume.m_default     = default_volume;
+		volume.m_default     = default_menu_volume;
 		volume.m_maximum     = 1.0;
 		m_volume             = config.add( volume );
 

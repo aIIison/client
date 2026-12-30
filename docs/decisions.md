@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-29 · maintainer · The startup film asks about instant savestates
+**Decision:** where the startup film can play, the question about instant savestates is a part of it, not a dialog before it. The
+lights go on, the film stands still before the floor breaks, and the answers lie over the floor in the look of the main menu's
+buttons. There is no scene that waits: with the answer the same film goes on.
+**Means:** `src/splash/question.cpp`, `docs/map.md`, "The startup film". Without the film the dialog asks as before.
+
 ### 2026-12-29 · maintainer · Benchmarks run at full speed, and the client is never slower than the game
 **Decision:** a benchmark measures the game at the best it can do. It stays hidden only because, and as long as, that costs no
 performance; when it does, the benchmark runs in front, even if that interrupts whoever is at the computer. The client should

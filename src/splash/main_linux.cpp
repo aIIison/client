@@ -16,33 +16,41 @@
 #include <string>
 
 // p2sr_splash: the startup film, in a program of its own, so that a loading game never holds it up. p2sr starts it, and
-// so does a game before it restarts itself (os/splash_linux.cpp):
-//   p2sr_splash <the film's folder> <the user data folder> <volume, 0 to 100> <the game's process> <a text or "">
+// so does a game before it restarts itself (os/splash_linux.cpp).
 namespace p2sr::splash {
 	namespace {
-		// whatever it waits for, it is gone by then: long after a film that nobody ends gave up.
-		constexpr unsigned int longest_life_seconds{ 150 };
-
+		// as they stand on the command line. volumes are from 0 to 100 there.
 		struct options_t {
 			std::string m_film;
 			std::string m_data;
 			float       m_volume{ };
 			pid_t       m_game{ };
 			std::string m_caption;
+
+			// only when it asks about instant savestates (question.h).
+			bool          m_asks{ };
+			menu_sounds_t m_menu;
 		};
 
+		// what a slider says is how loud something seems, not how strong the signal is.
+		float read_volume( const char* text ) {
+			const float volume = static_cast< float >( std::clamp( std::atoi( text ), 0, 100 ) ) / 100.0f;
+			return volume * volume;
+		}
+
 		bool read_options( int count, char** arguments, options_t& options ) {
-			if( count != 6 )
+			if( count != 6 && count != 8 )
 				return false;
 
-			options.m_film = arguments[ 1 ];
-			options.m_data = arguments[ 2 ];
+			options.m_film    = arguments[ 1 ];
+			options.m_data    = arguments[ 2 ];
+			options.m_volume  = read_volume( arguments[ 3 ] );
+			options.m_game    = static_cast< pid_t >( std::strtol( arguments[ 4 ], nullptr, 10 ) );
+			options.m_caption = arguments[ 5 ];
+			options.m_asks    = count == 8;
 
-			// what a slider says is how loud something seems, not how strong the signal is.
-			const float volume = static_cast< float >( std::clamp( std::atoi( arguments[ 3 ] ), 0, 100 ) ) / 100.0f;
-			options.m_volume   = volume * volume;
-			options.m_game     = static_cast< pid_t >( std::strtol( arguments[ 4 ], nullptr, 10 ) );
-			options.m_caption  = arguments[ 5 ];
+			if( options.m_asks )
+				options.m_menu = { arguments[ 6 ], read_volume( arguments[ 7 ] ) };
 
 			return options.m_game > 0;
 		}
@@ -101,25 +109,26 @@ namespace p2sr::splash {
 			place.m_place_file = options.m_data + "/cache/splash_place";
 			place.m_game       = options.m_game;
 			place.m_caption    = options.m_caption;
-			place.m_font_file  = options.m_film + "/../ui/theme/fonts/BarlowCondensed-Medium.ttf";
+			place.m_fonts      = options.m_film + "/../ui/theme/fonts";
+			place.m_asks       = options.m_asks;
 			if( !window.open( place ) )
 				return "no film: its window couldn't be opened";
 
-			if( !player.start( options.m_volume ) )
+			if( !player.start( options.m_volume, options.m_menu ) )
 				return "no film: its pictures couldn't be decoded";
 
 			const double ready = steady_seconds( );
 			window.run( player );
 
 			const Window::numbers_t& numbers = window.numbers( );
-			char                     line[ 240 ];
+			char                     line[ 280 ];
 			std::snprintf( line, sizeof( line ),
 			               "on screen after %.0f ms; %d pictures shown, %d skipped, left at %d; longest gap %.1f ms; decoded "
-			               "%s, paced by %s, %d draws; %s",
+			               "%s, paced by %s, %d draws; %s; stood still for %.1f s",
 			               ( ready - started ) * 1000.0, numbers.m_shown, numbers.m_skipped, numbers.m_left, numbers.m_longest,
 			               player.decoder( ).c_str( ),
 			               numbers.m_waited * 2 > numbers.m_draws ? "the screen" : "the clock", numbers.m_draws,
-			               numbers.m_captioned ? "with its text" : "without text" );
+			               numbers.m_captioned ? "with its text" : "without text", numbers.m_asked );
 
 			return line;
 		}

@@ -4,6 +4,8 @@
 #include "splash_shaders.h"
 
 #include <dxgi1_3.h>
+#include <shobjidl.h>
+#include <windowsx.h>
 
 #include <algorithm>
 #include <chrono>
@@ -44,6 +46,11 @@ namespace p2sr::splash {
 			QueryPerformanceFrequency( &frequency );
 
 			return static_cast< double >( count.QuadPart ) / static_cast< double >( frequency.QuadPart );
+		}
+
+		// the player's own.
+		HCURSOR arrow( ) {
+			return LoadCursorW( nullptr, MAKEINTRESOURCEW( 32512 ) );
 		}
 
 		DWORD process_of( HWND window ) {
@@ -158,9 +165,11 @@ namespace p2sr::splash {
 		type.lpszClassName = message::window_class;
 		RegisterClassExW( &type );
 
-		// the film alone is what one sees of it. it isn't on the taskbar: the game will be.
-		const RECT rect = first_place( );
-		CreateWindowExW( WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW, message::window_class, L"P2SR Client", WS_POPUP,
+		// the film alone is what one sees of it. it isn't on the taskbar, as the game will be, but for a question: the player
+		// may go to another program first.
+		const DWORD taskbar = options.m_asks ? 0 : WS_EX_TOOLWINDOW;
+		const RECT  rect    = first_place( );
+		CreateWindowExW( WS_EX_NOREDIRECTIONBITMAP | taskbar, message::window_class, L"P2SR Client", WS_POPUP,
 		                 rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, nullptr, nullptr,
 		                 type.hInstance, this );
 
@@ -207,7 +216,17 @@ namespace p2sr::splash {
 		all->AddVisual( m_visual.Get( ), FALSE, nullptr );
 		m_composition_target->SetRoot( all.Get( ) );
 
-		make_caption( all.Get( ) );
+		// where one can't be made the film plays without its text.
+		m_caption.make( m_composition.Get( ), all.Get( ), m_visual.Get( ) );
+
+		IDCompositionVisual* below = m_visual.Get( );
+		for( Layer& layer : m_question_layers ) {
+			if( m_options.m_asks && !layer.make( m_composition.Get( ), all.Get( ), below ) )
+				return false;
+
+			below = layer.visual( );
+		}
+
 		fit( );
 		return true;
 	}
@@ -230,20 +249,10 @@ namespace p2sr::splash {
 		m_composition->Commit( );
 
 		draw_text( );
+		draw_question_parts( );
 	}
 
 	// -- the text --
-
-	// above the film, and not to be seen yet. where it can't be made the film plays without a text.
-	void Window::make_caption( IDCompositionVisual* all ) {
-		if( FAILED( m_composition->CreateEffectGroup( &m_caption_look ) ) ||
-		    FAILED( m_composition->CreateVisual( &m_caption ) ) )
-			return;
-
-		m_caption_look->SetOpacity( 0.0f );
-		m_caption->SetEffect( m_caption_look.Get( ) );
-		all->AddVisual( m_caption.Get( ), TRUE, m_visual.Get( ) );
-	}
 
 	// the game's side has something to say, or takes it back.
 	void Window::say( const std::string& text ) {
@@ -263,57 +272,139 @@ namespace p2sr::splash {
 	// for the window's size, on a thread of its own: it takes a few pictures' time, and doesn't show before that anyway.
 	void Window::draw_text( ) {
 		RECT client{ };
-		if( !m_caption || m_options.m_caption.empty( ) || !GetClientRect( m_window, &client ) )
+		if( m_options.m_caption.empty( ) || !GetClientRect( m_window, &client ) )
 			return;
 
-		m_caption_picture = std::async( std::launch::async, &draw_caption, m_options.m_font_file, m_options.m_caption,
-		                                static_cast< std::int32_t >( client.bottom ) );
+		m_caption_picture = std::async( std::launch::async, &draw_caption, m_options.m_fonts, m_options.m_caption,
+		                                static_cast< std::int32_t >( client.right ), static_cast< std::int32_t >( client.bottom ) );
 	}
 
-	// once its picture is drawn. show_caption( ) brings it to the screen.
+	// once its picture is drawn.
 	void Window::place_caption( ) {
 		if( !m_caption_picture.valid( ) ||
 		    m_caption_picture.wait_for( std::chrono::seconds{ 0 } ) != std::future_status::ready )
 			return;
 
-		const image_t picture = m_caption_picture.get( );
-		const auto    width   = static_cast< UINT >( picture.m_width );
-		const auto    height  = static_cast< UINT >( picture.m_height );
-
-		ComPtr< IDCompositionSurface > surface;
-		ComPtr< ID3D11Texture2D >      texture;
-		POINT                          place{ };
-
-		if( picture.m_pixels.empty( ) ||
-		    FAILED( m_composition->CreateSurface( width, height, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED,
-		                                          &surface ) ) ||
-		    FAILED( surface->BeginDraw( nullptr, IID_PPV_ARGS( &texture ), &place ) ) )
-			return;
-
-		const auto      left = static_cast< UINT >( place.x );
-		const auto      top  = static_cast< UINT >( place.y );
-		const D3D11_BOX box{ left, top, 0, left + width, top + height, 1 };
-		m_context->UpdateSubresource( texture.Get( ), 0, &box, picture.m_pixels.data( ), width * 4, 0 );
-		surface->EndDraw( );
-
-		// on whole pixels, so that it stays sharp.
-		RECT client{ };
-		GetClientRect( m_window, &client );
-		const float middle = static_cast< float >( client.bottom ) * caption_height;
-
-		m_caption->SetContent( surface.Get( ) );
-		m_caption->SetOffsetX( static_cast< float >( ( client.right - picture.m_width ) / 2 ) );
-		m_caption->SetOffsetY( std::round( middle - static_cast< float >( picture.m_height ) / 2.0f ) );
-		m_numbers.m_captioned = true;
+		if( m_caption.place( m_context.Get( ), m_caption_picture.get( ) ) )
+			m_numbers.m_captioned = true;
 	}
 
-	void Window::show_caption( float shown ) {
-		if( !m_caption || shown == m_caption_shown )
+	// -- the question --
+
+	// for the window's size, on a thread of its own.
+	void Window::draw_question_parts( ) {
+		RECT client{ };
+		if( !m_options.m_asks || m_question.answered( ) || !GetClientRect( m_window, &client ) )
 			return;
 
-		m_caption_shown = shown;
-		m_caption_look->SetOpacity( shown );
-		m_composition->Commit( );
+		m_question.set_size( client.right, client.bottom );
+		m_question_pictures = std::async( std::launch::async, &draw_question, m_options.m_fonts,
+		                                  static_cast< std::int32_t >( client.right ), static_cast< std::int32_t >( client.bottom ) );
+	}
+
+	void Window::place_question( ) {
+		if( !m_question_pictures.valid( ) ||
+		    m_question_pictures.wait_for( std::chrono::seconds{ 0 } ) != std::future_status::ready )
+			return;
+
+		const std::vector< layer_t > pictures = m_question_pictures.get( );
+		bool                         placed   = !pictures.empty( );
+		for( std::size_t index = 0; index < pictures.size( ); ++index )
+			placed = m_question_layers[ index ].place( m_context.Get( ), pictures[ index ] ) && placed;
+
+		// nobody can answer what doesn't show. without the film the boot step asks in a dialog.
+		if( !placed )
+			m_over = true;
+	}
+
+	void Window::show_question( double seconds ) {
+		if( !m_options.m_asks )
+			return;
+
+		m_question.step( static_cast< float >( seconds ) );
+
+		bool changed = false;
+		for( std::size_t index = 0; index < question_layers; ++index )
+			changed = m_question_layers[ index ].show( m_question.shown( index ) ) || changed;
+
+		if( changed )
+			m_composition->Commit( );
+	}
+
+	// the film's clock stands still at the question's picture until there is an answer.
+	void Window::hold( double now ) {
+		const double start = held_start( m_start, now );
+		if( !m_options.m_asks || m_question.answered( ) || start == m_start )
+			return;
+
+		if( !m_question.open( ) )
+			ask_player( );
+
+		m_numbers.m_asked += start - m_start;
+		m_start = start;
+	}
+
+	void Window::ask_player( ) {
+		m_question.ask( );
+		m_player->sound( ).pause( );
+
+		// it has the mouse and the keyboard until it is answered. the boot step gave its permission.
+		SetForegroundWindow( m_window );
+		SetCursor( arrow( ) );
+	}
+
+	// what the player does while it is open. false for a message that isn't about that.
+	bool Window::answer_player( UINT message, WPARAM wparam, LPARAM lparam ) {
+		if( !m_question.open( ) )
+			return false;
+
+		const std::int32_t x = GET_X_LPARAM( lparam );
+		const std::int32_t y = GET_Y_LPARAM( lparam );
+		question_sound_t   sound{ };
+
+		switch( message ) {
+		case WM_MOUSEMOVE:
+			sound = m_question.point( x, y );
+			break;
+		case WM_LBUTTONDOWN:
+			sound = m_question.press( x, y );
+			break;
+		case WM_LBUTTONUP:
+			sound = m_question.release( x, y );
+			break;
+		case WM_CLOSE:
+			sound = m_question.key( question_key_t::escape );
+			break;
+		case WM_KEYDOWN:
+			if( wparam == VK_UP )
+				sound = m_question.key( question_key_t::up );
+			else if( wparam == VK_DOWN )
+				sound = m_question.key( question_key_t::down );
+			else if( wparam == VK_RETURN )
+				sound = m_question.key( question_key_t::enter );
+			else if( wparam == VK_ESCAPE )
+				sound = m_question.key( question_key_t::escape );
+			break;
+		default:
+			return false;
+		}
+
+		m_player->sound( ).play( sound );
+		if( m_question.answered( ) )
+			go_on( );
+
+		return true;
+	}
+
+	void Window::go_on( ) {
+		m_player->sound( ).start( );
+		SetCursor( nullptr );
+
+		// the button on the taskbar is the game's from here on.
+		ComPtr< ITaskbarList > taskbar;
+		if( SUCCEEDED( CoCreateInstance( CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS( &taskbar ) ) ) &&
+		    SUCCEEDED( taskbar->HrInit( ) ) )
+			taskbar->DeleteTab( m_window );
 	}
 
 	// -- the film --
@@ -376,7 +467,9 @@ namespace p2sr::splash {
 	}
 
 	void Window::draw( ) {
-		const double now    = seconds_now( );
+		const double now = seconds_now( );
+		hold( now );
+
 		const double due    = ( now - m_start ) * pictures_per_second;
 		const auto   number = picture_to_show( m_number, due );
 
@@ -387,7 +480,8 @@ namespace p2sr::splash {
 		}
 
 		// a faster screen gets the same picture again: it asks for the next one only after it got one.
-		m_numbers.m_longest = std::max( m_numbers.m_longest, ( now - m_last_draw ) * 1000.0 );
+		const double since  = now - m_last_draw;
+		m_numbers.m_longest = std::max( m_numbers.m_longest, since * 1000.0 );
 		m_last_draw         = now;
 
 		if( picture->m_step.m_number != m_number ) {
@@ -401,7 +495,11 @@ namespace p2sr::splash {
 
 		draw_picture( *picture, opacity( now ) * left_of( picture->m_step ) );
 		place_caption( );
-		show_caption( caption_shown( picture->m_step, m_caption_time ) );
+		if( m_caption.show( caption_shown( picture->m_step, m_caption_time ) ) )
+			m_composition->Commit( );
+
+		place_question( );
+		show_question( since );
 	}
 
 	void Window::draw_picture( const picture_t& picture, float shown ) {
@@ -579,6 +677,9 @@ namespace p2sr::splash {
 	}
 
 	LRESULT Window::answer( UINT message, WPARAM wparam, LPARAM lparam ) {
+		if( answer_player( message, wparam, lparam ) )
+			return 0;
+
 		switch( message ) {
 		case message::game:
 			// the keyboard goes on to the new game.
@@ -593,6 +694,8 @@ namespace p2sr::splash {
 			return 1;
 		case message::ready:
 			return ready( );
+		case message::choice:
+			return m_question.answered( ) ? static_cast< LRESULT >( m_question.answer( ) ) + 1 : 0;
 		case message::close:
 			m_over = true;
 			hide( );
@@ -618,9 +721,9 @@ namespace p2sr::splash {
 			fit( );
 			return 0;
 		case WM_MOUSEACTIVATE:
-			return MA_NOACTIVATE;
+			return m_question.open( ) ? MA_ACTIVATE : MA_NOACTIVATE;
 		case WM_SETCURSOR:
-			SetCursor( nullptr );
+			SetCursor( m_question.open( ) ? arrow( ) : nullptr );
 			return TRUE;
 		case WM_CLOSE:
 			return 0;

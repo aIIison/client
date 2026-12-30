@@ -62,16 +62,18 @@ namespace p2sr::os {
 	}
 
 	bool start_splash( const std::string& client_folder, const std::string& user_data, std::int32_t volume,
-	                   const std::string& caption ) {
+	                   const std::string& caption, const splash_question_t* question ) {
 		if( !splash_installed( client_folder ) )
 			return false;
 
 		const std::wstring program = to_wide( client_folder ) + L"\\p2sr_splash.exe";
 		const std::wstring film    = to_wide( client_folder ) + L"\\splash";
 
-		const std::wstring command_line = L"\"" + program + L"\" \"" + film + L"\" \"" + to_wide( user_data ) + L"\" " +
-		                                  std::to_wstring( volume ) + L" " + std::to_wstring( GetCurrentProcessId( ) ) +
-		                                  L" \"" + to_wide( caption ) + L"\"";
+		std::wstring command_line = L"\"" + program + L"\" \"" + film + L"\" \"" + to_wide( user_data ) + L"\" " +
+		                            std::to_wstring( volume ) + L" " + std::to_wstring( GetCurrentProcessId( ) ) + L" \"" +
+		                            to_wide( caption ) + L"\"";
+		if( question )
+			command_line += L" \"" + to_wide( question->m_game_folder ) + L"\" " + std::to_wstring( question->m_menu_volume );
 
 		// Steam's overlay is the game's: its messages would show in the film.
 		SetEnvironmentVariableW( L"SteamNoOverlayUIDrawing", L"1" );
@@ -111,6 +113,19 @@ namespace p2sr::os {
 
 	bool splash_covers( ) {
 		return ask( splash_message::covers ) != 0;
+	}
+
+	choice_t wait_for_splash_answer( ) {
+		constexpr DWORD look_ms = 15;
+
+		while( splash_plays( ) ) {
+			if( const DWORD_PTR answer = ask( splash_message::choice ) )
+				return static_cast< choice_t >( answer - 1 );
+
+			Sleep( look_ms );
+		}
+
+		return choice_t::unavailable;
 	}
 
 	void hand_over_splash( std::uint32_t process ) {

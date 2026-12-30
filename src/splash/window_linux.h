@@ -4,6 +4,7 @@
 #include "game_windows_linux.h"
 #include "painter_linux.h"
 #include "player_linux.h"
+#include "question.h"
 #include "splash_messages_linux.h"
 #include "x11_linux.h"
 
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <future>
 #include <string>
+#include <vector>
 
 // the film's window: right over the game's, or where that will be, and see-through where the film is. it also answers
 // the game (os/splash_linux.cpp).
@@ -20,8 +22,13 @@ namespace p2sr::splash {
 		std::string m_place_file;  // where the game's window was, for the next start
 		pid_t       m_game{ };     // the process that is or starts the game
 		std::string m_caption;     // a line of text low on the film, or empty
-		std::string m_font_file;   // for that
+		std::string m_fonts;       // the folder of the client's fonts
+		bool        m_asks{ };     // it stands still for the question until the player answers
 	};
+
+	// whatever the film waits for, it is gone by then: long after one that nobody ends gave up. a question takes as long as
+	// the player does.
+	inline constexpr unsigned int longest_life_seconds{ 150 };
 
 	class Window {
 	public:
@@ -44,6 +51,7 @@ namespace p2sr::splash {
 			std::int32_t m_draws{ };
 			std::int32_t m_waited{ };     // draws that waited for the screen
 			bool         m_captioned{ };  // there was a text over it
+			double       m_asked{ };      // how long it stood still for the question, in seconds
 		};
 
 		const numbers_t& numbers( ) const noexcept {
@@ -61,6 +69,16 @@ namespace p2sr::splash {
 		double       fade( double seconds ) const;
 		std::int32_t end_picture( );
 		void         wait_for_next( ) const;
+
+		// -- the question --
+
+		void             draw_question_parts( );
+		void             take_question( );
+		void             hold( double now );
+		void             ask_player( );
+		void             go_on( );
+		void             hear_player( );
+		question_sound_t act( x_event_t& event );
 
 		// -- where it is --
 
@@ -83,7 +101,7 @@ namespace p2sr::splash {
 		void         leave( );
 
 		bool make_window( const x_visual_t& visual );
-		bool leave_mouse_alone( ) const;
+		bool take_mouse( bool taken ) const;
 		void describe_window( ) const;
 
 		const Display&   m_display;
@@ -100,10 +118,15 @@ namespace p2sr::splash {
 		std::int32_t m_number{ -1 };
 		bool         m_over{ };
 
-		// the text, as it is drawn for a window of that height.
-		std::future< image_t > m_caption_picture;
-		int                    m_caption_window{ };
+		// the text, as it is drawn for a window of that size.
+		std::future< layer_t > m_caption_picture;
+		place_t                m_caption_place;
 		caption_time_t         m_caption_time;
+
+		// the question, as it is drawn for a window of that size.
+		Question                              m_question;
+		std::future< std::vector< layer_t > > m_question_pictures;
+		place_t                               m_question_place;
 
 		// it fades out where it is in the way, and is off the screen while it is gone.
 		bool   m_wanted{ true };

@@ -86,6 +86,30 @@ namespace p2sr::splash {
 		int   m_stack_mode;
 	};
 
+	// XEvent. a key, a button and a move are alike up to what m_input has.
+	union x_event_t {
+		int m_type;
+
+		struct {
+			int           m_type;
+			unsigned long m_serial;
+			int           m_sent;
+			void*         m_display;
+			xid_t         m_window;
+			xid_t         m_root;
+			xid_t         m_child;
+			unsigned long m_time;
+			int           m_x;  // in the window
+			int           m_y;
+			int           m_root_x;
+			int           m_root_y;
+			unsigned int  m_state;
+			unsigned int  m_button;  // or the key
+		} m_input;
+
+		long m_room[ 24 ];
+	};
+
 	// what the film uses of Xlib.
 	struct x11_t {
 		// the display and its screen.
@@ -119,6 +143,15 @@ namespace p2sr::splash {
 		int ( *m_window )( void* display, xid_t window, x_window_t* attributes );
 		int ( *m_tree )( void* display, xid_t window, xid_t* root, xid_t* parent, xid_t** children, unsigned int* count );
 		int ( *m_translate )( void* display, xid_t from, xid_t to, int x, int y, int* to_x, int* to_y, xid_t* child );
+
+		// the mouse and the keyboard.
+		int ( *m_select_input )( void* display, xid_t window, long events );
+		int ( *m_pending )( void* display );
+		int ( *m_next_event )( void* display, x_event_t* event );
+		unsigned long ( *m_key )( x_event_t* event, int column );
+		int ( *m_set_focus )( void* display, xid_t window, int revert_to, unsigned long time );
+		xid_t ( *m_font_cursor )( void* display, unsigned int shape );
+		int ( *m_define_cursor )( void* display, xid_t window, xid_t cursor );
 
 		// sends what is written so far, and waits until the server has done it. discard: the events that came, too.
 		int ( *m_sync )( void* display, int discard );

@@ -34,7 +34,7 @@ namespace p2sr::game_restart {
 	}
 
 	launch_choice_t choose_at_boot( const std::string& folder, bool test_mode, const std::string& test_answer,
-	                                ask_fn_t ask ) {
+	                                const std::function< answer_t( ) >& ask ) {
 		launch_choice_t choice{ };
 
 		// the restart's file says itself whether the game has them; one too
@@ -65,7 +65,7 @@ namespace p2sr::game_restart {
 		const answer_t answer = ask ? ask( ) : answer_t::unavailable;
 		choice.m_instant      = answer == answer_t::with;
 		choice.m_why          = answer == answer_t::unavailable
-		                            ? "no dialog could be shown here, so the game starts without them"
+		                            ? "it couldn't be asked here, so the game starts without them"
 		                            : "the player's answer";
 
 		return choice;

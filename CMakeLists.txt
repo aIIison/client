@@ -77,6 +77,9 @@ set(P2SR_SHARED_PROGRAM_SOURCES
   src/boot/vulkan_layer_env.cpp
   src/splash/caption.cpp
   src/splash/film.cpp
+  src/splash/letters.cpp
+  src/splash/menu_sound.cpp
+  src/splash/question.cpp
 )
 function(p2sr_find_sources list_name)
   file(GLOB_RECURSE found CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" ${ARGN})
@@ -320,8 +323,11 @@ endif()
 add_library(test_mod MODULE examples/mods/test_mod/test_mod.c)
 set_target_properties(test_mod PROPERTIES PREFIX "" C_STANDARD 99 C_STANDARD_REQUIRED ON)
 target_include_directories(test_mod PRIVATE sdk)
-add_dependencies(p2sr_tests test_mod)
+add_dependencies(p2sr_tests test_mod p2sr p2sr_core p2sr_splash)
 target_compile_definitions(p2sr_tests PRIVATE
+  P2SR_BOOT_PROGRAM="$<TARGET_FILE:p2sr>"
+  P2SR_CORE_LIBRARY="$<TARGET_FILE:p2sr_core>"
+  P2SR_SPLASH_PROGRAM="$<TARGET_FILE:p2sr_splash>"
   P2SR_TEST_MOD_LIBRARY="$<TARGET_FILE:test_mod>"
   P2SR_TEST_MOD_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/examples/mods/test_mod"
 )

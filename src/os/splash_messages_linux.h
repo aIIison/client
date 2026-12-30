@@ -17,6 +17,7 @@ namespace p2sr::os::splash_message {
 		ready,   // it is ready. answers the milliseconds until it can be seen, at least 1
 		close,   // ends the film at once: something below it needs the player
 		text,    // m_text is a line of text low on the film; an empty one takes it away
+		choice,  // answers which choice the player took of the question it asks, counted from 1; 0 before that
 	};
 
 	// the answer is one std::int32_t.

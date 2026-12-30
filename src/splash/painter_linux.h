@@ -1,18 +1,24 @@
 #pragma once
 
 #include "ffmpeg_linux.h"
-#include "render/ui_image.h"
+#include "layer.h"
+#include "question.h"
 #include "x11_linux.h"
 
 #include <cstddef>
 
 // draws the film's pictures into its window with OpenGL, which is loaded at runtime.
 namespace p2sr::splash {
+	// what lies over the film, the lowest first: its text, then the question's.
+	inline constexpr std::size_t caption_layer{ 0 };
+	inline constexpr std::size_t first_question_layer{ 1 };
+	inline constexpr std::size_t film_layers{ first_question_layer + question_layers };
+
 	// how a picture of the film shows. each from 0 to 1.
 	struct look_t {
-		float m_shown{ };      // the whole film fades in and out
-		float m_caption{ };    // the text over it
-		bool  m_with_hole{ };  // whether the film can have a hole
+		float m_shown{ };                  // the whole film fades in and out
+		float m_layers[ film_layers ]{ };  // what is over it
+		bool  m_with_hole{ };              // whether the film can have a hole
 	};
 
 	class Painter {
@@ -30,8 +36,8 @@ namespace p2sr::splash {
 		// the picture that draw shows from now on, as FFmpeg decoded it.
 		void load( const av_frame_t& picture );
 
-		// the text that goes over it, drawn for the window's height.
-		void load_caption( const image_t& caption );
+		// a picture that goes over it, drawn for the window's size.
+		void load_layer( std::size_t index, const layer_t& layer );
 
 		// into a window of that size. returns once the screen takes the next one, where it paces them.
 		void draw( int width, int height, const look_t& look );
@@ -89,7 +95,7 @@ namespace p2sr::splash {
 		void         make_texture( std::size_t unit ) const;
 		void         make_planes( );
 		void         draw_film( int width, int height, const look_t& look ) const;
-		void         draw_caption( int width, int height, float shown ) const;
+		void         draw_layer( std::size_t index, int height, float shown ) const;
 
 		template < typename function_t >
 		bool find( const char* name, function_t& function ) const noexcept {
@@ -106,15 +112,15 @@ namespace p2sr::splash {
 		void*          m_context{ };
 		xid_t          m_window{ };
 		unsigned int   m_program{ };
-		unsigned int   m_textures[ planes + 1 ]{ };  // the last one is the text's
+		unsigned int   m_textures[ planes + film_layers ]{ };
 
-		// the text over the film.
-		unsigned int m_caption_program{ };
-		int          m_caption_corner{ };
-		int          m_caption_size{ };
-		int          m_caption_shown{ };
-		int          m_caption_width{ };
-		int          m_caption_height{ };
+		// what lies over the film.
+		unsigned int m_layer_program{ };
+		int          m_layer_texture{ };
+		int          m_layer_corner{ };
+		int          m_layer_size{ };
+		int          m_layer_shown{ };
+		place_t      m_layers[ film_layers ];
 
 		// the film's shader's values.
 		int m_height{ };
