@@ -49,23 +49,19 @@ The client, in p2boost's `Plugin` pattern without the server-plugin ABI: the cor
 loaded before the engine by our own boot binary. There is one instance, `g_client`; tests make
 their own.
 
-- `bool startup( const startup_t& )`: `startup_t` carries the user data folder and safe mode.
-  Calls `install_features( )`, which puts every component in (`core/component.h`) and wraps the install
-  of a part in `require( ok, "reason" )`. A failure is recorded and the feature stays off; it
-  never stops the others. Returns false only without a user data folder.
-- `void shutdown( )`: removes features in an explicit, commented order (features first, then
-  the UI, then the store so queued writes land); safe to call twice. The destructor calls it.
-- Services: `events( )`, `config( )`, `store( )`, `ui( )`, and `game_state( )` (read-only).
-- What adds itself: `get< X >( )`, by its class.
-- Parts: `game( )`, `settings( )`, `run( )` and `menus( )`, what is left that isn't a class that adds itself
-  (`src/core/client/x_part.h`).
+- `bool startup( const startup_t& )`: `startup_t` carries the user data folder, safe mode and test mode. Starts the
+  services and puts every component in (`core/component.h`). One that fails is recorded and stays off; it never stops the
+  others. Returns false only without a user data folder.
+- `void shutdown( )`: the other way round, the store last so queued writes land; safe to call twice. The destructor calls it.
+- Services: `events( )`, `config( )`, `store( )`, `ui( )`, `game( )` (the engine bridge), and `game_state( )` (read-only).
+- Components: `get< X >( )`, by its class. `require( ok, "reason" )` records a problem of one that goes on working.
 - Run mode: `mode( )`, `set_mode( run_mode_t )` reapplies every feature and fires `mode_changed`.
 - Features: `feature( )`, `set_feature( )` (bounded by the row's maximum; refuses to switch on a
   feature that failed to install), `feature_available( )`, `feature_active( )`, `run_status( )`
   (the strictest active status, what the Run-mode badge shows).
 - `print_status( print_fn_t, void* context )`: the text of `p2sr_status`, one line per call:
-  version, mode, run status, every feature row with its value and state, then every install
-  failure under `issues:`. The engine layer registers the console command and prints the lines
+  version, mode, run status, every feature row with its value and state, each component's `status( )`, then every
+  install failure under `issues:`. The engine layer registers the console command and prints the lines
   once the console is connected (#8, #17); tests read them directly.
 - `errors( )`: the install failures, in order.
 
@@ -153,7 +149,8 @@ local player and the partner. Each `player_state_t` has position, velocity, angl
 buttons (`button_*` bits, the public SDK's `IN_*` values), analog movement, grounded, ducked,
 `m_known`, false when the client can't see that player (e.g. a stock host never sends the
 partner's position), and `m_buttons_seen`, every button held in any user command since the last
-snapshot (so a one-command press such as a scroll-wheel jump isn't lost; appended in #145). It is trivially copyable and standard layout (both `static_assert`ed). Read
+snapshot (so a one-command press such as a scroll-wheel jump isn't lost; appended in #145). It is trivially copyable and standard layout (both `static_assert`ed).
+`online_coop( )` and `online_host( )` say whether it is an online coop session, and whether this player hosts it. Read
 it through `Client::game_state( )` or the `frame` event.
 
 ## `engine/game_profile.h`

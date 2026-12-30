@@ -1,11 +1,14 @@
 #include "fullgame.h"
 
 #include "bridge/engine_bridge.h"
+#include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "clock.h"
 #include "console.h"
 #include "report.h"
+#include "run/map_start.h"
+#include "run/run_mode.h"
 #include "text.h"
 
 #include <algorithm>
@@ -38,6 +41,7 @@ namespace p2sr::fullgame {
 
 	Timer::Timer( ) : Feature{ "autosplitter", "split fullgame runs automatically on map changes" } {
 		goes_in( stage_t::fullgame );
+		after< map_start::MapStart >( );
 	}
 
 	Timer::~Timer( ) {
@@ -57,11 +61,20 @@ namespace p2sr::fullgame {
 		sources.m_give_context = &game( );
 
 		// a run counts the same way as an attempt.
-		sources.m_not_legal         = run_callback< &RunPart::fullgame_not_legal >;
+		sources.m_not_legal         = component_callback< &run_mode::RunMode::fullgame_not_legal >;
 		sources.m_not_legal_context = &client( );
 
 		if( !install( sources ) )
 			fail( "there is no room for its listeners" );
+	}
+
+	// the run saves are the approved ones bundled in the client folder, whatever the mode. a build without them still gets
+	// the redirect; the Fullgame screen says they are missing.
+	void Timer::first_frame( ) {
+		// the bridge lists what it couldn't find among its own problems.
+		client( ).require( game( ).redirect_saves( Client::run_saves_folder( ).c_str( ) ),
+		                   "run saves (Vault, Container Ride) unavailable: the game's saves couldn't be kept out of its "
+		                   "folder (see the engine bridge above)" );
 	}
 
 	bool Timer::install( const fullgame_sources_t& sources ) {
@@ -780,6 +793,26 @@ namespace p2sr::fullgame {
 		return true;
 	}
 
+	// as a reset, as the Restart key ends it. the new run may start on the map the old one is on, which is no map change
+	// for the timer, so it would carry on.
+	bool Timer::end_run_after( bool started ) {
+		if( started )
+			reset_run( );
+
+		return started;
+	}
+
+	bool Timer::solo_coop_run( ) const {
+		const game_state_t& state = client( ).game_state( );
+
+		// is a coop map loaded out of challenge mode?
+		if( !state.m_map[ 0 ] || state.m_challenge_mode || !cm::coop_map( state.m_map ) )
+			return false;
+
+		return game( ).coop_partner( ) == coop_partner_t::splitscreen &&
+		       category( ).m_session == session_t::splitscreen;
+	}
+
 	void Timer::end_rule( std::size_t index, std::int32_t tick ) {
 		end_fired( index, run_ticks( tick ) );
 	}
@@ -852,10 +885,7 @@ namespace p2sr::fullgame {
 
 	// -- p2sr_status --
 
-	void Timer::print_status( print_fn_t print, void* context ) const {
-		if( !print )
-			return;
-
+	std::string Timer::status( ) const {
 		// what the run is doing.
 		const char* const states[]{ "idle", "running", "finished" };
 		const char*       state = states[ static_cast< std::size_t >( m_state ) ];
@@ -903,23 +933,23 @@ namespace p2sr::fullgame {
 
 		char line[ 464 ];
 		std::snprintf( line, sizeof( line ),
-		               "[p2sr]   fullgame: %s (%s)%s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s%s%s",
+		               "fullgame: %s (%s)%s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s%s%s",
 		               m_category->m_name, m_category->m_id, starts, state, time, static_cast< int >( m_ticks ),
 		               static_cast< unsigned >( m_split_count ), last, m_chapter_splits ? "chapter" : "map",
 		               m_load_removal ? "removed" : "counted", paused, skipped );
-		print( context, line );
 
 		// what keeps it from working, or from being exact.
-		if( const char* why = rules_problem( ) ) {
-			std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s", why );
-			print( context, line );
-		}
+		std::string lines = line;
+
+		if( const char* why = rules_problem( ) )
+			lines += std::string{ "\nfullgame: " } + why;
 
 		// a followed run's counts are the host's.
 		if( m_category->m_coop && !m_following && !coop_events( ) )
-			print( context, "[p2sr]   fullgame: coop times aren't exact to the rules: the coop level resume and "
-			                "transition events are unavailable, so each level counts from its start to its end, "
-			                "transition videos included" );
+			lines += "\nfullgame: coop times aren't exact to the rules: the coop level resume and transition events are "
+			         "unavailable, so each level counts from its start to its end, transition videos included";
+
+		return lines;
 	}
 
 	// -- the load_removal row --

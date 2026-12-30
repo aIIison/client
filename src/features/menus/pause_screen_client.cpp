@@ -2,19 +2,21 @@
 
 #include "challenge_mode/cm_screen.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "coop/coop_lobby_screen.h"
 #include "coop/host_swap.h"
+#include "game_display.h"
+#include "game_menu.h"
 #include "hud/hud_editor.h"
 #include "pause_takeover.h"
 #include "practice/practice_screen.h"
 #include "recorded_partner/recorded_partner.h"
+#include "run/attempts.h"
 #include "run/instant_restart.h"
+#include "run/map_start.h"
 #include "run/preflight_screen.h"
 #include "run/restart.h"
+#include "run/run_mode.h"
 #include "settings/open_settings.h"
 #include "settings/session_panel.h"
 #include "takeover/takeover.h"
@@ -29,7 +31,7 @@ namespace p2sr::pause {
 	// Esc in a level opens it in place of the game's own, once the game paused the stock way
 	// (frontend/pause_takeover.h).
 	void PauseScreen::install( ) {
-		std::string problem = client( ).game( ).ui_problem( document );
+		std::string problem = get< GameDisplay >( ).ui_problem( document );
 
 		if( problem.empty( ) && !install( client_sources( ) ) )
 			problem = "the UI refused its document or data";
@@ -48,7 +50,7 @@ namespace p2sr::pause {
 		sources.m_actions  = client_actions( );
 		sources.m_store    = &store( );
 		sources.m_config   = &config( );
-		sources.m_attempts = &client( ).run( ).m_attempts;
+		sources.m_attempts = &get< attempts::SessionStats >( );
 
 		// Select chamber's panel is the challenge mode browser's, with its actions.
 		sources.m_chamber_actions = get< cm::CmScreen >( ).actions( );
@@ -62,14 +64,14 @@ namespace p2sr::pause {
 		actions.m_context = &client( );
 
 		// the menu's entries.
-		actions.m_resume       = menus_callback< &MenusPart::resume_game >;
+		actions.m_resume       = component_callback< &menu::GameMenu::resume_game >;
 		actions.m_restart      = component_callback< &PauseScreen::restart_level >;
 		actions.m_instant      = component_callback< &instant_restart::InstantRestart::restarts_here >;
 		actions.m_restart_plan = component_callback< &restart::Restart::plan >;
 		actions.m_settings     = component_callback< &settings::OpenSettings::open >;
 		actions.m_hud_layout   = component_callback< &hud::HudEditor::edit_layout >;
-		actions.m_exit         = menus_callback< &MenusPart::leave_map >;
-		actions.m_quit         = menus_callback< &MenusPart::quit_game >;
+		actions.m_exit         = component_callback< &menu::GameMenu::leave_map >;
+		actions.m_quit         = component_callback< &menu::GameMenu::quit_game >;
 
 		// what the menu follows. leaving a run whose timer goes asks first.
 		actions.m_set_mode  = member_callback< &Client::set_mode >;
@@ -105,11 +107,11 @@ namespace p2sr::pause {
 		// the level's own start, also during a takeover: only the Restart key goes back to its point.
 		get< takeover::Takeover >( ).stop( );
 
-		return client( ).run( ).request_restart( RunPart::restart_t::resume_and_reload );
+		return get< restart::Restart >( ).request_checked( restart::restart_t::resume_and_reload );
 	}
 
 	bool PauseScreen::leaves_run( ) const {
-		return client( ).menus( ).in_run_mode( ) && client( ).run( ).timer_running( );
+		return get< run_mode::RunMode >( ).in_run_mode( ) && get< run_mode::RunMode >( ).timer_running( );
 	}
 
 	// Select chamber stays in the session and the mode: in coop the changelevel takes the partner along.
@@ -123,20 +125,20 @@ namespace p2sr::pause {
 
 	bool PauseScreen::load_picked( const char* map, const char* ) {
 		// the game has to run again before it can change the map.
-		if( !client( ).menus( ).resume_game( ) )
+		if( !get< menu::GameMenu >( ).resume_game( ) )
 			return false;
 
 		// a takeover's run is the old chamber's. a recorded partner comes along by itself.
 		get< takeover::Takeover >( ).stop( );
 
-		return client( ).run( ).start_map( map, client( ).game_state( ).m_challenge_mode );
+		return get< map_start::MapStart >( ).start_map( map, client( ).game_state( ).m_challenge_mode );
 	}
 
 	// the game's own command: the host's server takes it from either player and moves both (docs/re/coop.md, "The pause
 	// menu's Go to hub").
 	bool PauseScreen::go_to_hub( ) {
 		// the game has to run again before it can change the map.
-		if( !client( ).menus( ).resume_game( ) )
+		if( !get< menu::GameMenu >( ).resume_game( ) )
 			return false;
 
 		// a takeover's run is the old map's.

@@ -3,9 +3,9 @@
 #include "address.h"
 #include "callback.h"
 #include "client.h"
-#include "client/game_part.h"
 #include "client/split_screen.h"
 #include "fixes.h"
+#include "game_display.h"
 #include "report.h"
 #include "tier1/functor.h"
 
@@ -104,7 +104,7 @@ namespace p2sr {
 
 		if( !sdk::GetSplitScreenViewPlayer.signature( ).ported( ) )
 			fail( "not ported to this OS yet" );
-		else if( client( ).game( ).m_display_handover.display( ) )
+		else if( get< GameDisplay >( ).handed_over( ) )
 			fail( "optional partner-view hooks unavailable" );
 		else
 			fail( "needs the display adjustments, which didn't attach (see their own line)" );
@@ -131,7 +131,7 @@ namespace p2sr {
 		// material system's call queue.
 		m_material_system = fixes.interfaces( ).material_system( );
 		m_device          = find_dxvk_device( modules );
-		m_display         = client( ).game( ).m_display_handover.display( );
+		m_display         = get< GameDisplay >( ).handed_over( );
 
 		if( !m_material_system || !m_device || !m_display )
 			return false;

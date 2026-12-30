@@ -2,7 +2,7 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "ui_backend.h"
 

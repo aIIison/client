@@ -1,12 +1,12 @@
 #include "sar_import_screen.h"
 
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
 #include "find_or_add.h"
 #include "livesplit_import.h"
 #include "sar_import.h"
 #include "settings/button_row.h"
+#include "settings/open_settings.h"
 #include "settings/settings_model.h"
 
 #include <cstdint>
@@ -54,7 +54,7 @@ namespace p2sr::sar_import {
 		tool.m_second_shown = component_callback< &SarImport::imported >;
 		tool.m_note         = component_callback< &SarImport::note >;
 
-		client( ).settings( ).m_settings.set_row_tool( tool );
+		get< settings::OpenSettings >( ).screen( ).set_row_tool( tool );
 		return true;
 	}
 

@@ -3,7 +3,7 @@
 #include "bridge/engine_bridge.h"
 #include "chat_takeover.h"
 #include "client.h"
-#include "client/command_arguments.h"
+#include "command_arguments.h"
 #include "console.h"
 #include "screen_input.h"
 #include "shell.h"

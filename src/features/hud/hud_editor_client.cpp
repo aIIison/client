@@ -2,13 +2,13 @@
 
 #include "callback.h"
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
 #include "components.h"
 #include "game_state.h"
 #include "menus/menu_screen.h"
 #include "menus/pause_screen.h"
 #include "menus/screen.h"
+#include "settings/open_settings.h"
 #include "ui.h"
 
 #include <cstdint>
@@ -42,7 +42,7 @@ namespace p2sr::hud {
 		edit.m_context     = &client( );
 		edit.m_beside      = true;
 
-		client( ).settings( ).m_settings.set_row_tool( edit );
+		get< settings::OpenSettings >( ).screen( ).set_row_tool( edit );
 	}
 
 	void HudEditor::press_edit( std::int32_t ) {
@@ -69,7 +69,7 @@ namespace p2sr::hud {
 	void HudEditor::close_covering_screens( ) {
 		Ui&                       screens  = ui( );
 		pause::PauseScreen&       pause    = get< pause::PauseScreen >( );
-		settings::SettingsScreen& settings = client( ).settings( ).m_settings;
+		settings::SettingsScreen& settings = get< settings::OpenSettings >( ).screen( );
 
 		// only the main menu's document: the menu stays open for itself, or its frame check would
 		// open it again at once.
@@ -110,7 +110,7 @@ namespace p2sr::hud {
 
 		// Settings.
 		if( m_reopen_settings )
-			client( ).settings( ).m_settings.open( );
+			get< settings::OpenSettings >( ).screen( ).open( );
 
 		// the screens over them.
 		for( Component* const component : client( ).components( ).in_order( ) ) {

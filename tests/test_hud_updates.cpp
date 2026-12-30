@@ -1,4 +1,3 @@
-#include "client/run_part.h"
 #include "config.h"
 #include "hud/hud_attempt.h"
 #include "hud/hud_options.h"
@@ -70,7 +69,7 @@ namespace p2sr::tests {
 			TempFolder              m_folder{ "hud" };
 			Store&                  m_store{ m_client.store( ) };
 			timer::Timer&           m_timer{ m_client.get< timer::Timer >( ) };
-			attempts::SessionStats& m_attempts{ m_client.run( ).m_attempts };
+			attempts::SessionStats& m_attempts{ m_client.get< attempts::SessionStats >( ) };
 			std::int32_t            m_world_record{ no_time };
 
 			~hud_rig_t( ) {

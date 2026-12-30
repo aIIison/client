@@ -1,9 +1,9 @@
 #include "load_log.h"
 
 #include "client.h"
-#include "client/game_part.h"
 #include "console.h"
 #include "core_start.h"
+#include "game_display.h"
 #include "loading_screen.h"
 #include "ui_backend.h"
 
@@ -27,7 +27,7 @@ namespace p2sr::loading {
 	}
 
 	bool present_screen( void* client ) {
-		return static_cast< Client* >( client )->game( ).m_render.present_ui( present_interval_us );
+		return static_cast< Client* >( client )->get< GameDisplay >( ).render( ).present_ui( present_interval_us );
 	}
 
 	std::uint32_t presents_seen( void* ) {

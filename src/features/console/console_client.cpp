@@ -4,13 +4,13 @@
 #include "bridge/command_watch.h"
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "console_takeover.h"
 #include "custom_actions/custom_actions.h"
+#include "game_display.h"
 #include "game_state.h"
 #include "loading/loading_screen.h"
+#include "menus/game_menu.h"
 #include "menus/pause_screen.h"
 #include "pause_takeover.h"
 #include "ui_backend.h"
@@ -23,7 +23,7 @@ namespace p2sr::console {
 	namespace {
 		// the value a variable starts with; null for a command.
 		const char* variable_default( void* context, const char* name ) {
-			sdk::ICvar* cvar = static_cast< Client* >( context )->game( ).m_engine.cvar( );
+			sdk::ICvar* cvar = static_cast< Client* >( context )->game( ).cvar( );
 			if( !cvar || !name )
 				return nullptr;
 
@@ -47,7 +47,7 @@ namespace p2sr::console {
 	// it shows the game's console output and runs the game's console underneath. without the
 	// engine bridge's capture it doesn't open, and the game's own console stays.
 	void Console::install( ) {
-		std::string problem = client( ).game( ).ui_problem( document );
+		std::string problem = get< GameDisplay >( ).ui_problem( document );
 
 		if( problem.empty( ) && !install( client_sources( ) ) )
 			problem = "the UI refused its document or data";
@@ -102,7 +102,7 @@ namespace p2sr::console {
 	void Console::run_typed_line( const char* line ) {
 		console_print( "] %s\n", line );
 
-		const CommandWatch::SourceScope from{ client( ).game( ).m_engine.command_watch( ), { command_origin_t::console } };
+		const CommandWatch::SourceScope from{ game( ).command_watch( ), { command_origin_t::console } };
 		client( ).run_command( line );
 	}
 
@@ -126,14 +126,14 @@ namespace p2sr::console {
 	void Console::resume_level( ) {
 		// is the game still paused, and by the console alone?
 		const bool paused   = get< PauseTakeover >( ).game_ui_visible( );
-		const bool by_other = get< pause::PauseScreen >( ).showing( ) || client( ).menus( ).panel_holds_pause( );
+		const bool by_other = get< pause::PauseScreen >( ).showing( ) || get< menu::GameMenu >( ).panel_holds_pause( );
 
 		if( !paused || by_other )
 			return;
 
 		// at once, as the stock panel's own close; else with a command, which waits its turn.
 		if( !get< ConsoleTakeover >( ).resume_game( ) )
-			client( ).menus( ).resume_game( );
+			get< menu::GameMenu >( ).resume_game( );
 	}
 
 	// in a running level with no screen up, the key's own bind opens the console through the takeover.
@@ -148,6 +148,6 @@ namespace p2sr::console {
 		if( !on( ) || !get< ConsoleTakeover >( ).hooked( ) )
 			return false;
 
-		return !client( ).menus( ).screen_up( );
+		return !get< menu::GameMenu >( ).screen_up( );
 	}
 }

@@ -1,9 +1,10 @@
 #pragma once
 
+#include "component.h"
 #include "events.h"
 
-#include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace p2sr {
 
@@ -27,12 +28,15 @@ namespace p2sr {
 	// menu_cursor: the OS cursor in the client's menus (docs/re/frontend.md). the topmost enabled context of the game's
 	// input stack decides about the cursor and the mouse, so this puts one of its own on top, enabled while a client
 	// screen is open. on Linux that stack reaches nothing, and the launcher is told instead.
-	class MenuCursor {
+	class MenuCursor : public SelfAdding< MenuCursor, Component > {
 	public:
 		// whether a client screen takes mouse input, asked once a frame.
 		using wanted_fn_t = bool ( * )( void* context );
 
-		~MenuCursor( );
+		MenuCursor( );
+		~MenuCursor( ) override;
+
+		void install( ) override;
 
 		// follows the frames, and finds the input system when a screen first wants the cursor. false
 		// without a wanted function.
@@ -40,7 +44,7 @@ namespace p2sr {
 
 		// stops listening. our context stays on the stack, as a pop would take whatever is on top, and at
 		// shutdown the input system may be gone. installing again uses it again.
-		void remove( );
+		void remove( ) override;
 
 		// whether the client's cursor is on now.
 		bool shown( ) const noexcept {
@@ -52,10 +56,12 @@ namespace p2sr {
 			return m_problem;
 		}
 
-		// its text for p2sr_status.
-		void status( char* buffer, std::size_t size ) const noexcept;
+		std::string status( ) const override;
 
 	private:
+		// whether the cursor should show in the client's screens (menu_cursor_client.cpp).
+		bool wanted_now( ) const;
+
 		void on_frame( const frame_event_t& event );
 
 		// puts our context on the stack. false, with the problem set, when it can't, and then this stays off.

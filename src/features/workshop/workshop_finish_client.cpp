@@ -1,13 +1,13 @@
 #include "workshop_finish.h"
 
 #include "client.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "coop/workshop_partner.h"
 #include "local_maps.h"
 #include "map_files.h"
+#include "menus/game_menu.h"
 #include "run/preflight_screen.h"
+#include "run/restart.h"
 #include "text.h"
 #include "workshop_screen.h"
 
@@ -17,7 +17,7 @@
 namespace p2sr::workshop {
 	void FinishScreen::install( ) {
 		finish_actions_t actions{ };
-		client( ).menus( ).pause_behind( actions );
+		get< menu::GameMenu >( ).pause_behind( actions );
 
 		// its buttons.
 		actions.m_restart   = component_callback< &FinishScreen::restart_map >;
@@ -31,14 +31,14 @@ namespace p2sr::workshop {
 
 	// the panel may still hold the pause.
 	bool FinishScreen::restart_map( ) {
-		return client( ).run( ).request_restart( RunPart::restart_t::resume_and_reload );
+		return get< restart::Restart >( ).request_checked( restart::restart_t::resume_and_reload );
 	}
 
 	// a map started from the page goes back to it, any other to the main menu.
 	bool FinishScreen::leave_map( ) {
 		const bool to_page = from_page( );
 
-		return client( ).menus( ).leave_map( ) && ( !to_page || get< WorkshopScreen >( ).open_after_leaving( ) );
+		return get< menu::GameMenu >( ).leave_map( ) && ( !to_page || get< WorkshopScreen >( ).open_after_leaving( ) );
 	}
 
 	void FinishScreen::find_next( next_map_t& next ) const {
@@ -64,7 +64,7 @@ namespace p2sr::workshop {
 		if( !next.m_here )
 			std::snprintf( next.m_note, sizeof( next.m_note ), "The next map isn't on this PC yet: %.120s",
 			               map->m_name.c_str( ) );
-		else if( client( ).menus( ).online_host( ) )
+		else if( client( ).game_state( ).online_host( ) )
 			ask_partner( *map, next );
 	}
 

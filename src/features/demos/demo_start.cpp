@@ -3,7 +3,7 @@
 #include "callback.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "demo_files/demo_positions.h"
 #include "demos.h"

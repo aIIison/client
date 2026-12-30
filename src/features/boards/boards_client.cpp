@@ -3,13 +3,12 @@
 #include "bridge/engine_bridge.h"
 #include "chamber_watch.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/part_callbacks.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
 #include "find_or_add.h"
 #include "leaderboard.h"
 #include "playback.h"
 #include "settings/button_row.h"
+#include "settings/open_settings.h"
 
 #include <cstdint>
 
@@ -51,7 +50,7 @@ namespace p2sr::boards {
 		tool.m_act         = component_callback< &Boards::press_import >;
 		tool.m_context     = &client( );
 
-		return find_or_add( config( ), row ) != invalid_setting && client( ).settings( ).m_settings.set_row_tool( tool );
+		return find_or_add( config( ), row ) != invalid_setting && get< settings::OpenSettings >( ).screen( ).set_row_tool( tool );
 	}
 
 	void Boards::press_import( std::int32_t ) {

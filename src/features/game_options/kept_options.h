@@ -18,16 +18,19 @@ namespace p2sr::game_options {
 
 		void install( ) override;
 		void remove( ) override;
+		void first_frame( ) override;
 
 		void remember( );
-
-		// owned_only: at a level start, only the ones the client owns.
-		void restore( bool owned_only );
 
 		// a Video page row set variable: kept at once, not only at the next level start.
 		void option_changed( const char* variable, float value );
 
 	private:
+		void on_level_start( const level_start_event_t& );
+
+		// owned_only: at a level start, only the ones the client owns.
+		void restore( bool owned_only );
+
 		bool        keeps( const kept_option_t& option ) const;
 		bool        held( const RememberedCvar& option ) const;
 		std::size_t kept_option_of( setting_id_t setting ) const noexcept;

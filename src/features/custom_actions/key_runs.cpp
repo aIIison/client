@@ -3,12 +3,11 @@
 #include "bridge/engine_bridge.h"
 #include "chat_takeover.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "custom_actions.h"
 #include "demos/demo_stamps.h"
 #include "game_options/held_keys.h"
+#include "menus/game_menu.h"
 #include "place_keys.h"
 #include "run/rules.h"
 #include "settings/settings_keys.h"
@@ -72,7 +71,7 @@ namespace p2sr::custom_actions {
 
 			// a command that runs an alias counts as the commands the alias runs.
 			void add_bound( std::string_view command ) {
-				EngineBridge& engine = m_client->game( ).m_engine;
+				EngineBridge& engine = m_client->game( );
 
 				expand_aliases( command, member_callback< &EngineBridge::alias_value >, &engine,
 				                member_callback< &key_record_t::add_command >, this );
@@ -141,7 +140,7 @@ namespace p2sr::custom_actions {
 	bool KeyRuns::playing( ) const {
 		key_way_t way;
 		way.m_start_held = game( ).start_hold( ).held( );
-		way.m_screen_up  = client( ).menus( ).screen_up( );
+		way.m_screen_up  = get< menu::GameMenu >( ).screen_up( );
 		way.m_chat_open  = get< ChatTakeover >( ).game_box_open( );
 
 		return game_takes_keys( client( ).game_state( ), way );
@@ -207,7 +206,7 @@ namespace p2sr::custom_actions {
 		// the game let go of the bind's first command; the client lets go of the rest.
 		game_options::held_sources_t sources{ };
 
-		sources.m_binding = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::key_binding >;
+		sources.m_binding = engine_callback< &EngineBridge::key_binding >;
 		sources.m_command = member_callback< &Client::run_command >;
 		sources.m_context = &client( );
 

@@ -32,7 +32,7 @@ for Windows and Linux, each with a note in [re/fixes.md](re/fixes.md). Its
 
 p2boost is a Source server plugin and installs from its `Load`. The client's
 core loads before the engine, so the fixes go in at the engine bridge's first
-`frame` event, on the game thread (`GamePart::put_fixes_in`): `Fixes`
+`frame` event, on the game thread (`Client::first_frame`): `Fixes`
 (`src/fixes/fixes.h`) first refreshes the module snapshot and connects the
 interfaces they share, then each fix goes in on its own. A signature that doesn't match exactly once
 disables only that fix; the reason is listed under `issues:` in `p2sr_status`
@@ -1230,7 +1230,7 @@ save 1–2%.
 ## Source layout
 
 - `src/fixes/fixes.{h,cpp}`: `Fixes`, what the fixes share. `performance_switch.*`: `p2sr_performance`. `p2sr_trace`
-  is the engine bridge's command; `GamePart::trace` writes the file. `latency/display_handover.h`:
+  is the engine bridge's command; `FrameTrace` (`src/core/frame_trace.cpp`) writes the file. `latency/display_handover.h`:
   when the display adjustments' hooks reach the fixes (#511).
 - `src/fixes/loading/loads.*`, `load_trace.*`: `p2sr_loads` and its trace; `load_screen_delays.*`: the load
   row (#146); `load_uncap.*`: `load_uncap` (#355); `wake_workers.*`: `wake_workers` (#1859).
@@ -1246,7 +1246,7 @@ save 1–2%.
   helpers (`d3d9_util.h`) and `display_hooks.h` are in `src/platform/`, which
   shares them with the display adjustments (#497).
 - `src/core/client.cpp` and `client_status.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).
-- `src/boot/bundled_dxvk.*`, `GamePart::install_bundled_dxvk` (`game_display.cpp`) and
+- `src/boot/bundled_dxvk.*`, `install_renderer_libraries` (`src/platform/renderer_libraries.cpp`) and
   `scripts/lib/dxvk.ps1`: the client's DXVK.
 - `tests/test_fixes.cpp`, `tests/test_fps_fixes.cpp` and `tests/test_frame_limiter.cpp`: p2boost's tests for the
   exact algorithms and the signature shapes.

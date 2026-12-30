@@ -3,11 +3,11 @@
 #include "boards/boards.h"
 #include "challenge_mode/cm_finish_screen.h"
 #include "client.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "console.h"
+#include "menus/game_menu.h"
 #include "recorded_partner/recorded_partner.h"
+#include "run/map_start.h"
 #include "takeover/takeover.h"
 #include "text.h"
 #include "triggers/trigger_tools.h"
@@ -80,7 +80,7 @@ namespace p2sr::practice {
 		actions.m_takeover = takeover_actions( );
 
 		// over the pause menu.
-		actions.m_paused = menus_callback< &MenusPart::over_pause >;
+		actions.m_paused = component_callback< &menu::GameMenu::over_pause >;
 
 		return actions;
 	}
@@ -113,13 +113,13 @@ namespace p2sr::practice {
 
 		// a coop map outside a coop session starts as Solo Co-op.
 		if( cm::practice_solo_coop( map, client( ).game_state( ).m_coop_role ) )
-			return client( ).run( ).start_solo_coop( map, challenge );
+			return get< map_start::MapStart >( ).start_solo_coop( map, challenge );
 
 		// a paused game has to run again before it can change the map.
-		if( client( ).game_state( ).m_map[ 0 ] && !client( ).menus( ).resume_game( ) )
+		if( client( ).game_state( ).m_map[ 0 ] && !get< menu::GameMenu >( ).resume_game( ) )
 			return false;
 
-		return client( ).run( ).start_map( map, challenge );
+		return get< map_start::MapStart >( ).start_map( map, challenge );
 	}
 
 	// Edit triggers starts the map the same way, and its trigger editor opens there.
@@ -162,7 +162,7 @@ namespace p2sr::practice {
 	// in run mode too: starting it switches to practice.
 	bool PracticeScreen::partner_offered( ) const {
 		// a partner who is here plays the other robot.
-		if( client( ).menus( ).online_coop( ) )
+		if( client( ).game_state( ).online_coop( ) )
 			return false;
 
 		return get< recorded_partner::RecordedPartner >( ).switched_on( );

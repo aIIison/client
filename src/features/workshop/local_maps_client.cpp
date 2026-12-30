@@ -2,10 +2,10 @@
 
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "map_files.h"
 #include "map_picture.h"
+#include "workshop_run.h"
 #include "workshop_screen.h"
 
 #include <string>

@@ -4,7 +4,7 @@
 #include "boards/boards.h"
 #include "callback.h"
 #include "client.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "cm_maps.h"
 #include "console.h"
 #include "demo_files/demo_positions.h"

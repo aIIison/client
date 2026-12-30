@@ -4,14 +4,13 @@
 #include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_finish_screen.h"
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "demos/demos.h"
 #include "find_or_add.h"
 #include "leaderboard.h"
 #include "run/timer.h"
+#include "settings/open_settings.h"
 #include "shell.h"
 #include "ticks.h"
 
@@ -114,7 +113,7 @@ namespace p2sr::board_submit {
 		submit.m_act     = component_callback< &BoardSubmit::toggle_submitting >;
 		submit.m_context = &client( );
 
-		return client( ).settings( ).m_settings.set_row_tool( submit );
+		return get< settings::OpenSettings >( ).screen( ).set_row_tool( submit );
 	}
 
 	void BoardSubmit::show_state( ) {
@@ -131,7 +130,7 @@ namespace p2sr::board_submit {
 		account.m_second_shown = component_callback< &BoardSubmit::second_button >;
 		account.m_note         = component_callback< &BoardSubmit::account_note >;
 		account.m_context      = &client( );
-		client( ).settings( ).m_settings.set_row_tool( account );
+		get< settings::OpenSettings >( ).screen( ).set_row_tool( account );
 
 		// what became of the run the panel is about.
 		if( get< cm::CmFinishScreen >( ).showing( ) )

@@ -1,13 +1,13 @@
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "demos/demo_stamps.h"
 #include "modpacks.h"
 #include "modpacks_page.h"
 #include "report.h"
 #include "run/instant_restart.h"
 #include "run/restart.h"
+#include "run/run_mode.h"
 
 // what the modpacks and their list ask of the client.
 namespace p2sr::modpacks {
@@ -31,7 +31,7 @@ namespace p2sr::modpacks {
 		// other map with its restart command. never on its own while a run's timer goes.
 		sources.m_restart   = component_callback< &restart::Restart::request >;
 		sources.m_run       = member_callback< &Client::run_command >;
-		sources.m_run_going = run_callback< &RunPart::timer_running >;
+		sources.m_run_going = component_callback< &run_mode::RunMode::timer_running >;
 
 		// the client starts in Run mode, which they are to know before they are switched on.
 		follow( );
@@ -61,7 +61,7 @@ namespace p2sr::modpacks {
 		get< ModpacksPage >( ).refresh( );
 
 		// the run badge marks a mounted modpack Run mode doesn't allow, whatever mounted it.
-		client( ).run( ).m_run_mode.set_unapproved_modpack( unapproved_mounted( ) );
+		get< run_mode::RunMode >( ).set_unapproved_modpack( unapproved_mounted( ) );
 
 		// a kept level start has the files from before the change, also one that waits for the level's end.
 		get< instant_restart::InstantRestart >( ).forget( );

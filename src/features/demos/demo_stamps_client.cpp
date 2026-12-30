@@ -2,11 +2,7 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
 #include "config.h"
 #include "coop/coop_link.h"
 #include "custom_actions/custom_actions.h"
@@ -21,9 +17,13 @@
 #include "hud/hud.h"
 #include "latency/frame_limiter.h"
 #include "loading/load_uncap.h"
+#include "menus/game_menu.h"
 #include "mod_loader.h"
 #include "modpacks/modpacks.h"
 #include "os.h"
+#include "run/run_mode.h"
+#include "settings/feature_settings.h"
+#include "settings/values_by_place.h"
 #include "stability/entity_serials.h"
 #include "text.h"
 #include "version.h"
@@ -50,7 +50,7 @@ namespace p2sr::demos {
 
 			state.m_mode       = mode;
 			state.m_run_status = client.run_status( );
-			state.m_badge      = client.run( ).m_run_mode.badge( );
+			state.m_badge      = client.get< run_mode::RunMode >( ).badge( );
 
 			// each row: its value, whether it installed and whether it acts now.
 			for( std::size_t index = 0; index < feature_count( ); ++index ) {
@@ -147,7 +147,7 @@ namespace p2sr::demos {
 
 		void stamp_frame( void* context, stamp_frame_t& frame ) {
 			Client&                client      = client_of( context );
-			EngineBridge&          engine      = client.game( ).m_engine;
+			EngineBridge&          engine      = client.game( );
 			const FrametimeUncap&  frame_times = client.get< FrametimeUncap >( );
 			const LoadUncap&       load_uncap  = client.get< LoadUncap >( );
 			const fullgame::Timer& timer       = client.get< fullgame::Timer >( );
@@ -168,7 +168,7 @@ namespace p2sr::demos {
 			// a pause: what it adds up to, by the server and by the timer.
 			frame.m_pause_counts = { engine.idle_ticks( ), timer.wakeup_paused_ticks( ) };
 			frame.m_pauses_count = timer.counts_pauses( );
-			frame.m_pause_cause  = client.game_state( ).m_paused ? client.menus( ).pause_cause( ) : nullptr;
+			frame.m_pause_cause  = client.game_state( ).m_paused ? client.get< menu::GameMenu >( ).pause_cause( ) : nullptr;
 		}
 
 		// -- the level and the commands --
@@ -192,12 +192,12 @@ namespace p2sr::demos {
 			sight.m_inputs     = events.available( event_t::entity_input ) ? nullptr : hook_reason;
 			sight.m_crouch_fly = events.available( event_t::crouch_fly ) ? nullptr : hook_reason;
 			sight.m_portals    = events.available( event_t::portal_placed )
-			                         ? client.game( ).m_engine.gameplay( ).portals_problem( )
+			                         ? client.game( ).gameplay( ).portals_problem( )
 			                         : hook_reason;
 		}
 
 		void stamp_command_sight( void* context, const char*& problem, const char*& refusals_problem ) {
-			const CommandWatch& watch = client_of( context ).game( ).m_engine.command_watch( );
+			const CommandWatch& watch = client_of( context ).game( ).command_watch( );
 
 			problem          = watch.problem( );
 			refusals_problem = watch.refusals_problem( );
@@ -209,13 +209,13 @@ namespace p2sr::demos {
 		void stamp_places( void* context, std::vector< stamp::place_t >& places ) {
 			Client&                    client = client_of( context );
 			Config&                    config = client.config( );
-			settings::FeatureSettings& rows   = client.settings( ).m_feature_settings;
+			settings::FeatureSettings& rows   = client.get< settings::FeatureSettings >( );
 
 			for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
 				const settings::exception_t* place = rows.holding_here( setting );
 
 				if( place )
-					places.push_back( Client::place_stamp( config, rows, setting, place, { } ) );
+					places.push_back( settings::ValuesByPlace::stamp( config, rows, setting, place, { } ) );
 			}
 		}
 
@@ -327,7 +327,7 @@ namespace p2sr::demos {
 		// what runs in this session.
 		sources.m_state       = &stamp_state;
 		sources.m_report      = &stamp_reports;
-		sources.m_test_mode   = member_callback< &Client::run, &RunPart::m_run_mode, &run_mode::RunMode::test_mode >;
+		sources.m_test_mode   = component_callback< &run_mode::RunMode::test_mode >;
 		sources.m_native_mods = &stamp_native_mods;
 		sources.m_modpacks    = &stamp_modpacks;
 
@@ -376,7 +376,7 @@ namespace p2sr::demos {
 		// why didn't it run?
 		const bool  guest = client( ).game_state( ).m_coop_role == coop_role_t::guest;
 		float       cheats{ };
-		const bool  known   = client( ).game( ).variable_value( "sv_cheats", cheats );
+		const bool  known   = client( ).variable_value( "sv_cheats", cheats );
 		const char* refusal = stamp::refusal_text( seen.m_flags, guest, !known || cheats != 0.0f );
 
 		command_seen( seen, refusal );

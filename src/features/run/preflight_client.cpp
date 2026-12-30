@@ -1,10 +1,9 @@
+#include "game_display.h"
+#include "menus/game_menu.h"
 #include "preflight_screen.h"
 
 #include "client.h"
-#include "client/game_part.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "coop/coop_link.h"
 #include "loading/game_restart.h"
@@ -13,6 +12,7 @@
 #include "mod_loader.h"
 #include "modpacks/modpacks.h"
 #include "rules.h"
+#include "run_mode.h"
 #include "text.h"
 #include "workshop/workshop_finish.h"
 
@@ -37,7 +37,7 @@ namespace p2sr::preflight {
 	// any run badge opens it, and it comes up by itself before a Run mode start with problems.
 	void PreflightScreen::install( ) {
 		// it works without the main menu, so it looks for itself whether it can show.
-		const std::string problem = client( ).game( ).ui_problem( "screens/preflight/preflight.rml" );
+		const std::string problem = get< GameDisplay >( ).ui_problem( "screens/preflight/preflight.rml" );
 
 		if( !problem.empty( ) ) {
 			fail( problem );
@@ -73,10 +73,10 @@ namespace p2sr::preflight {
 
 		// in a map it opens over the pause menu and goes with it. a restart it holds in a running
 		// map pauses the game itself, with no menu over it.
-		actions.m_paused  = menus_callback< &MenusPart::over_pause >;
+		actions.m_paused  = component_callback< &menu::GameMenu::over_pause >;
 		actions.m_menu_up = component_callback< &PreflightScreen::paused_below >;
-		actions.m_pause   = menus_callback< &MenusPart::pause_game >;
-		actions.m_resume  = menus_callback< &MenusPart::resume_game >;
+		actions.m_pause   = component_callback< &menu::GameMenu::pause_game >;
+		actions.m_resume  = component_callback< &menu::GameMenu::resume_game >;
 
 		return sources;
 	}
@@ -92,7 +92,7 @@ namespace p2sr::preflight {
 	// -- what it judges: what the badge reads, plus what waits for the next start --
 
 	void PreflightScreen::read_setup( setup_t& setup ) {
-		const run_mode::RunMode& mode = client( ).run( ).m_run_mode;
+		const run_mode::RunMode& mode = get< run_mode::RunMode >( );
 
 		// the mode, the features and what the badge shows.
 		setup.m_badge          = mode.badge( );
@@ -139,7 +139,7 @@ namespace p2sr::preflight {
 	// the modpack Run mode doesn't allow. switched off, its sounds still stay until the map ends.
 	void PreflightScreen::read_modpacks( setup_t& setup ) const {
 		const modpacks::Modpacks& modpacks   = get< modpacks::Modpacks >( );
-		const std::string&        unapproved = client( ).run( ).m_run_mode.unapproved_modpack( );
+		const std::string&        unapproved = get< run_mode::RunMode >( ).unapproved_modpack( );
 
 		// is it still switched on?
 		bool switched_on{ };
@@ -159,9 +159,9 @@ namespace p2sr::preflight {
 	bool PreflightScreen::apply_fix( fix_t fix, feature_t feature ) {
 		switch( fix ) {
 		case fix_t::run_mode:
-			client( ).menus( ).play_in_run_mode( );
+			get< run_mode::RunMode >( ).play_in_run_mode( );
 
-			return client( ).menus( ).in_run_mode( );
+			return get< run_mode::RunMode >( ).in_run_mode( );
 
 		case fix_t::cheats:
 			return client( ).run_command( "sv_cheats 0" );

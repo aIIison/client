@@ -1,17 +1,17 @@
 #pragma once
 
 #include "chamber_backdrop.h"
-#include "game_pictures.h"
 #include "config.h"
 #include "coop/invite_card.h"
 #include "events.h"
 #include "feature.h"
+#include "game_pictures.h"
 #include "menu_model.h"
 #include "player_card.h"
+#include "screen_shared.h"
 #include "store.h"
 #include "ui.h"
 #include "ui_bind.h"
-#include "screen_shared.h"
 
 #include <array>
 #include <cstddef>
@@ -101,6 +101,9 @@ namespace p2sr::menu {
 		void keep_closed( bool closed ) noexcept {
 			m_kept_closed = closed;
 		}
+
+		// one of the client's screens by its id, as the menu's entries open them.
+		bool open_screen( const char* screen );
 
 		// off: it no longer opens at the game's menu, and closes if it is up.
 		bool open( );

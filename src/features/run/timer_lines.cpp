@@ -152,7 +152,7 @@ namespace p2sr::timer {
 		// without a store nothing is kept.
 		if( !store.opened( ) ) {
 			const int written = std::snprintf( line, size,
-			                                   "[p2sr]   run history: unavailable, so no attempt is saved" );
+			                                   "run history: unavailable, so no attempt is saved" );
 
 			return written < 0 ? 0 : std::min( static_cast< std::size_t >( written ), size - 1 );
 		}
@@ -164,7 +164,7 @@ namespace p2sr::timer {
 		const char* attempts = session.m_attempts == 1 ? "attempt" : "attempts";
 		const char* pbs      = session.m_pbs == 1 ? "PB" : "PBs";
 
-		int written = std::snprintf( line, size, "[p2sr]   run history: this session %u %s, %u %s",
+		int written = std::snprintf( line, size, "run history: this session %u %s, %u %s",
 		                             static_cast< unsigned >( session.m_attempts ), attempts,
 		                             static_cast< unsigned >( session.m_pbs ), pbs );
 		if( written < 0 )

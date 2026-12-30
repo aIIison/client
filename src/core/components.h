@@ -25,9 +25,17 @@ namespace p2sr {
 		// for tests: other than 0 it mixes what no component says an order for.
 		static inline std::uint32_t shuffled{ };
 
-		// a stage's go in, and out in the reverse order.
-		void install( stage_t stage );
-		void remove( stage_t stage );
+		// those of a stage go in, or of every stage from the first to the last; and out, in the reverse order.
+		void install( stage_t first, stage_t last );
+		void remove( stage_t first, stage_t last );
+
+		void install( stage_t stage ) {
+			install( stage, stage );
+		}
+
+		void remove( stage_t stage ) {
+			remove( stage, stage );
+		}
 
 		// the game runs: each that went in hears it once.
 		void first_frame( );

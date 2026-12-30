@@ -1,11 +1,10 @@
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
 #include "cm_maps.h"
 #include "menus/pause_screen.h"
 #include "open_settings.h"
+#include "run/run_mode.h"
 #include "session_panel.h"
 #include "session_tools.h"
 #include "takeover/takeover.h"
@@ -28,7 +27,7 @@ namespace p2sr::settings {
 		// what the panel works with.
 		sources.m_ui       = &ui( );
 		sources.m_events   = &events( );
-		sources.m_settings = &client( ).settings( ).m_settings;
+		sources.m_settings = &get< settings::OpenSettings >( ).screen( );
 		sources.m_context  = &client( );
 
 		// its two editors.
@@ -37,7 +36,7 @@ namespace p2sr::settings {
 
 		// what it follows: the menu under it, the mode and where the player is.
 		sources.m_active   = component_callback< &pause::PauseScreen::showing >;
-		sources.m_run_mode = menus_callback< &MenusPart::in_run_mode >;
+		sources.m_run_mode = component_callback< &run_mode::RunMode::in_run_mode >;
 		sources.m_practice = component_callback< &SessionPanel::switch_mode >;
 		sources.m_where    = component_callback< &SessionPanel::read_where >;
 

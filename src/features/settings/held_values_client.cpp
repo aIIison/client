@@ -1,8 +1,7 @@
 #include "held_values.h"
 
 #include "client.h"
-#include "client/game_part.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/step_rows.h"
 #include "game_options/game_options_screen.h"
@@ -17,6 +16,23 @@ namespace p2sr::settings {
 
 		if( !install( config( ), sources ) )
 			fail( "the config refused their setting" );
+
+		listen< &HeldValues::on_frame >( );
+		listen< &HeldValues::on_level_start >( );
+	}
+
+	void HeldValues::on_frame( const frame_event_t& event ) {
+		frame( event.m_state->m_loading );
+	}
+
+	// the config has run for good.
+	void HeldValues::on_level_start( const level_start_event_t& ) {
+		end_record( );
+	}
+
+	// what a snap or a custom action held as the last game ended.
+	void HeldValues::first_frame( ) {
+		put_back_record( );
 	}
 
 	bool HeldValues::read_held( held_kind_t kind, const char* name, std::string& text ) {
@@ -25,15 +41,15 @@ namespace p2sr::settings {
 		if( kind == held_kind_t::row )
 			return get< CustomActions >( ).read_step( { custom_actions::step_kind_t::setting, name, "" }, text );
 
-		const GamePart& game = client( ).game( );
-
-		if( game.variable_text( name, text ) )
+		if( const sdk::ConVar* const variable = game( ).find_variable( name ) ) {
+			text = variable->GetString( );
 			return true;
+		}
 
 		// a row with a command of the client's behind it.
 		float value{ };
 
-		if( !game.variable_value( name, value ) )
+		if( !client( ).variable_value( name, value ) )
 			return false;
 
 		text = format_decimal( value );

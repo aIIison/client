@@ -332,7 +332,7 @@ namespace p2sr::tests {
 			// the game's config may set them again; a level start sets the rows' own.
 			config.set_toggle( slow, true );
 			game.m_game.m_variables[ "cl_forwardspeed" ] = 175.0f;
-			cvars.level_started( );
+			cvars.on_level_start( { } );
 			const bool again = game.value( "cl_forwardspeed" ) == 84.0f;
 
 			if( !( lit && dim && dark && again ) )

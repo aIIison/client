@@ -3,7 +3,7 @@
 #include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "coop/coop_lobby_screen.h"
 #include "workshop_map.h"
@@ -16,8 +16,12 @@ namespace p2sr {
 	}
 
 	void MatchLobby::install( ) {
-		if( !install( client_sources( ) ) )
+		if( !install( client_sources( ) ) ) {
 			fail( "there is no room for its frame listener" );
+			return;
+		}
+
+		listen< &MatchLobby::on_level_start >( );
 	}
 
 	MatchLobby::sources_t MatchLobby::client_sources( ) const {
@@ -49,14 +53,14 @@ namespace p2sr {
 
 	// once sv_cheats was on, the game marks the session for good, and no later level end sends a
 	// result (docs/re/coop.md, "The session's cheat mark"). a clean level takes the mark away.
-	void MatchLobby::clear_cheats_at( const char* map ) {
+	void MatchLobby::on_level_start( const level_start_event_t& event ) {
 		const sdk::ConVar* cheats = game( ).find_variable( "sv_cheats" );
 
 		if( !cheats )
 			return;
 
 		// is this level a clean run?
-		const bool clean = cm::clears_cheat_mark( client( ).mode( ), client( ).game_state( ), map, cheats->GetInt( ) );
+		const bool clean = cm::clears_cheat_mark( client( ).mode( ), client( ).game_state( ), event.m_map, cheats->GetInt( ) );
 
 		if( !clean || !cheat_marked( ) )
 			return;

@@ -3,6 +3,7 @@
 #include "callback.h"
 
 #include <algorithm>
+#include <cstdio>
 
 // the history graph of a chamber, and what this session's attempts add up to.
 namespace p2sr::attempts {
@@ -99,8 +100,33 @@ namespace p2sr::attempts {
 
 	// -- SessionStats --
 
+	SessionStats::SessionStats( ) : SelfAdding{ "session_attempts", stage_t::timer } {
+		needs< timer::Timer >( );
+	}
+
 	SessionStats::~SessionStats( ) {
 		remove( );
+	}
+
+	void SessionStats::install( ) {
+		if( !install( { &events( ), &get< timer::Timer >( ) } ) )
+			fail( "there is no room for its listeners" );
+	}
+
+	// as the attempt HUD and the CM browser show them.
+	std::string SessionStats::status( ) const {
+		const attempt_counts_t& runs     = session( false );
+		const attempt_counts_t& practice = session( true );
+
+		char line[ 160 ];
+		std::snprintf( line, sizeof( line ),
+		               "session attempts: run %u (%u finished, %u reset), practice %u (%u finished, %u reset)",
+		               static_cast< unsigned >( runs.m_attempts ), static_cast< unsigned >( runs.m_finished ),
+		               static_cast< unsigned >( runs.m_attempts - runs.m_finished ),
+		               static_cast< unsigned >( practice.m_attempts ), static_cast< unsigned >( practice.m_finished ),
+		               static_cast< unsigned >( practice.m_attempts - practice.m_finished ) );
+
+		return line;
 	}
 
 	bool SessionStats::install( const session_sources_t& sources ) {

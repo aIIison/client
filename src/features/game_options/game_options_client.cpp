@@ -2,17 +2,17 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/command_arguments.h"
-#include "client/game_part.h"
-#include "client/part_callbacks.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
+#include "command_arguments.h"
 #include "console.h"
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/custom_actions_page.h"
 #include "kept_options.h"
 #include "keyboard_layout.h"
 #include "old_keys.h"
+#include "run/restart.h"
 #include "settings/keyboard.h"
+#include "settings/open_settings.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -41,7 +41,7 @@ namespace p2sr::game_options {
 	void GameOptionsScreen::install( ) {
 		read_keyboard( );
 
-		if( !install( client_sources( ), ui( ), client( ).settings( ).m_settings ) ) {
+		if( !install( client_sources( ), ui( ), get< settings::OpenSettings >( ).screen( ) ) ) {
 			fail( "the UI refused their document or data" );
 			return;
 		}
@@ -69,37 +69,12 @@ namespace p2sr::game_options {
 		                          "refresh|check|set|bind|clear|keys|give", &options_command );
 	}
 
-	// the client's old key settings become game binds, and a first start gives Restart its key. at the first frame it
-	// would be too early: the game's config runs a second time a little later and starts with unbindall.
-	void GameOptionsScreen::move_old_keys( ) {
-		// once per session.
-		if( m_old_keys_moved )
-			return;
-
-		m_old_keys_moved = true;
-
-		// how to read a bind and set one.
-		sources_t binds{ };
-		binds.m_context = &client( );
-		binds.m_binding = engine_callback< &EngineBridge::key_binding >;
-		binds.m_command = member_callback< &Client::run_command >;
-
-		// move them.
-		move_old_commands( binds );
-		const std::size_t moved = game_options::move_old_keys( config( ), binds );
-
-		// tell the player how many keys changed.
-		if( moved > 0 )
-			console_detail( "[p2sr] binds: %u key%s got the client's commands (the Keys & mouse page lists them)\n",
-			                static_cast< unsigned >( moved ), moved == 1 ? "" : "s" );
-	}
-
 	sources_t GameOptionsScreen::client_sources( ) const {
 		sources_t sources{ };
 		sources.m_context = &client( );
 
 		// the game's variables, binds and video mode.
-		sources.m_variable   = member_callback< &Client::game, &GamePart::variable_value >;
+		sources.m_variable   = member_callback< &Client::variable_value >;
 		sources.m_command    = member_callback< &Client::run_command >;
 		sources.m_binding    = engine_callback< &EngineBridge::key_binding >;
 		sources.m_video_mode = component_callback< &GameOptionsScreen::video_mode >;

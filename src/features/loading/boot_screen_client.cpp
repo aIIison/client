@@ -1,9 +1,9 @@
 #include "boot_screen.h"
 
 #include "client.h"
-#include "client/game_part.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "core_start.h"
+#include "game_display.h"
 #include "game_restart.h"
 #include "load_log.h"
 #include "loading_screen.h"
@@ -31,7 +31,7 @@ namespace p2sr::loading {
 	}
 
 	void SwitchingScreen::install( ) {
-		if( const std::string problem = client( ).game( ).ui_problem( document ); !problem.empty( ) )
+		if( const std::string problem = get< GameDisplay >( ).ui_problem( document ); !problem.empty( ) )
 			fail( problem );
 		else if( !install( ui( ), events( ) ) )
 			fail( "the UI refused its document or data" );
@@ -42,7 +42,7 @@ namespace p2sr::loading {
 		if( &client( ) != &g_client || !get< LoadingScreen >( ).value( ) )
 			return;
 
-		if( const std::string problem = client( ).game( ).ui_problem( document ); !problem.empty( ) ) {
+		if( const std::string problem = get< GameDisplay >( ).ui_problem( document ); !problem.empty( ) ) {
 			fail( problem );
 			return;
 		}
@@ -56,7 +56,7 @@ namespace p2sr::loading {
 		// drawing it while the engine runs no frames.
 		sources.m_present       = &present_screen;
 		sources.m_presents_seen = &presents_seen;
-		sources.m_presents      = game_callback< &GamePart::m_render, &RenderHook::set_load_presents >;
+		sources.m_presents      = component_callback< &GameDisplay::render, &RenderHook::set_load_presents >;
 
 		// when it ends.
 		sources.m_ready  = component_callback< &BootScreen::menu_ready >;

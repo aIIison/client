@@ -1,8 +1,8 @@
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
+#include "menus/game_menu.h"
+#include "settings/open_settings.h"
 #include "settings/session_panel.h"
 #include "viewsnaps.h"
 #include "viewsnaps_page.h"
@@ -31,8 +31,8 @@ namespace p2sr::viewsnaps {
 
 		// what covers the game goes.
 		get< settings::SessionPanel >( ).close( );
-		client( ).menus( ).close_menus( );
-		client( ).menus( ).resume_game( );
+		get< menu::GameMenu >( ).close_menus( );
+		get< menu::GameMenu >( ).resume_game( );
 
 		return true;
 	}
@@ -47,7 +47,7 @@ namespace p2sr::viewsnaps {
 		sources.m_ui       = &ui( );
 		sources.m_events   = &events( );
 		sources.m_config   = &config( );
-		sources.m_settings = &client( ).settings( ).m_settings;
+		sources.m_settings = &get< settings::OpenSettings >( ).screen( );
 
 		// the routes it lists, and its Edit button.
 		sources.m_viewsnaps = &get< Viewsnaps >( );

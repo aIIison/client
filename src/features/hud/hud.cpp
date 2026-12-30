@@ -4,8 +4,8 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
-#include "client/game_part.h"
 #include "find_or_add.h"
+#include "game_display.h"
 #include "hud_element.h"
 #include "menus/pause_screen.h"
 #include "pause_takeover.h"
@@ -46,7 +46,7 @@ namespace p2sr::hud {
 		// until its row says so.
 		set_enabled( false );
 
-		std::string problem = client( ).game( ).ui_problem( element_style );
+		std::string problem = get< GameDisplay >( ).ui_problem( element_style );
 
 		if( problem.empty( ) && !install( services_of( client( ) ), client( ).user_data( ).c_str( ) ) )
 			problem = "the UI refused its document or data";

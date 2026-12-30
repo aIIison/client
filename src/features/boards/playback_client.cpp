@@ -4,7 +4,7 @@
 #include "bridge/engine_bridge.h"
 #include "chamber_watch.h"
 #include "client.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "demo_files/demo_positions.h"
 #include "demos/demo_start.h"
 #include "demos/demo_timing.h"

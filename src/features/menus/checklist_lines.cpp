@@ -1,9 +1,9 @@
 #include "runner_checklist.h"
+#include "settings/open_settings.h"
 
 #include "board_submit/board_submit.h"
 #include "boards/boards.h"
 #include "client.h"
-#include "client/settings_part.h"
 #include "display_format.h"
 #include "find_or_add.h"
 #include "game_options/game_options_screen.h"
@@ -38,7 +38,7 @@ namespace p2sr::menu {
 		tool.m_act         = member_callback< &RunnerChecklist::open_from_settings >;
 
 		if( find_or_add( config( ), row ) != invalid_setting )
-			client( ).settings( ).m_settings.set_row_tool( tool );
+			get< settings::OpenSettings >( ).screen( ).set_row_tool( tool );
 	}
 
 	void RunnerChecklist::open_from_settings( std::int32_t ) {

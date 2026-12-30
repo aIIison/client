@@ -4,7 +4,7 @@
 #include "challenge_mode/cm_finish_screen.h"
 #include "challenge_mode/cm_screen.h"
 #include "client.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "cm_maps.h"
 #include "demos/demos.h"
 #include "display_format.h"

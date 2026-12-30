@@ -2,10 +2,10 @@
 
 #include "callback.h"
 #include "client.h"
-#include "client/game_part.h"
 #include "client/globals.h"
 #include "fixes.h"
 #include "fps/projected_shadow_cache.h"
+#include "game_display.h"
 #include "projected_frustum.h"
 
 #include <algorithm>
@@ -98,7 +98,7 @@ namespace p2sr {
 
 		cache.set_view_listener( member_callback< &ShadowDepthReuse::begin_view >, this );
 
-		attach_display( client( ).game( ).m_display_handover.display( ) );
+		attach_display( get< GameDisplay >( ).handed_over( ) );
 		listen< &ShadowDepthReuse::on_map_loaded >( );
 	}
 

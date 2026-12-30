@@ -3,7 +3,7 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
-#include "client/game_part.h"
+#include "game_display.h"
 #include "game_state.h"
 #include "report.h"
 #include "run/ghost.h"
@@ -171,7 +171,7 @@ namespace p2sr::route_line {
 	}
 
 	void RouteLine::install( ) {
-		WorldDraw* const draw = client( ).game( ).m_screen_lines ? &game( ).world_draw( ) : nullptr;
+		WorldDraw* const draw = get< GameDisplay >( ).draws_world( ) ? &game( ).world_draw( ) : nullptr;
 
 		if( !install( events( ), get< ghost::Ghost >( ), draw ) )
 			fail( "there is no room for its listeners" );

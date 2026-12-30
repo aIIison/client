@@ -125,6 +125,13 @@ namespace p2sr::restart {
 		void* m_instant_context{ };
 	};
 
+	// what asks for a new attempt or run.
+	enum class restart_t : std::uint8_t {
+		quick,              // the Restart key's and the run-finished panel's: instant where it can be
+		reload,             // the Reload level key's: the level loads
+		resume_and_reload,  // the pause menu's and a workshop map's panel's: the same, once the game runs
+	};
+
 	// the row switches auto-restart only: p2sr_restart always works, as a game bind runs it.
 	class Restart : public Feature< Restart > {
 	public:
@@ -133,6 +140,7 @@ namespace p2sr::restart {
 
 		void install( ) override;
 		void remove( ) override;
+		void first_frame( ) override;  // p2sr_restart
 		void report( Report& report ) const override;
 
 		// adds auto_restart_margin and listens to the events. false when any of that failed.
@@ -142,6 +150,9 @@ namespace p2sr::restart {
 		void set_enabled( bool enabled ) noexcept override {
 			m_auto.store( enabled, std::memory_order_relaxed );
 		}
+
+		// a new attempt or run, which the pre-run check may hold first.
+		bool request_checked( restart_t how = restart_t::quick );
 
 		// p2sr_restart, the Restart key: as request( ), but a level goes back to its start without a load where it can.
 		bool request_quick( );
@@ -175,6 +186,11 @@ namespace p2sr::restart {
 		}
 
 	private:
+		// what the pre-run check runs once nothing holds the run.
+		bool restart_now( const char*, const char* );
+		bool reload_now( const char*, const char* );
+		bool resume_and_restart( const char*, const char* );
+
 		void on_start( const cm_timer_start_event_t& event );
 		void on_frame( const frame_event_t& event );
 		void on_level_end( const level_end_event_t& event );

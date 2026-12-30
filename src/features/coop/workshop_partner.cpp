@@ -1,11 +1,11 @@
 #include "workshop_partner.h"
 
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "coop_link.h"
 #include "workshop/local_maps.h"
 #include "workshop/workshop_finish.h"
+#include "workshop/workshop_run.h"
 
 #include <charconv>
 #include <cstdio>
@@ -48,7 +48,7 @@ namespace p2sr::coop {
 		sources.m_context    = &client( );
 		sources.m_tell_guest = component_callback< &Link::send_workshop >;
 		sources.m_tell_host  = component_callback< &Link::ask_workshop >;
-		sources.m_ended      = run_callback< &RunPart::m_workshop, &workshop::WorkshopRun::host_finished >;
+		sources.m_ended      = component_callback< &workshop::WorkshopRun::host_finished >;
 		sources.m_has_map    = component_callback< &WorkshopPartner::map_here >;
 		sources.m_answered   = component_callback< &workshop::FinishScreen::next_changed >;
 

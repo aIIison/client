@@ -1,9 +1,10 @@
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/menus_part.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
 #include "console.h"
+#include "menus/game_menu.h"
 #include "mods_screen.h"
+#include "settings/open_settings.h"
 
 #include <string>
 
@@ -25,7 +26,7 @@ namespace p2sr::mods {
 		sources.m_ui        = &ui( );
 		sources.m_config    = &config( );
 		sources.m_events    = &events( );
-		sources.m_settings  = &client( ).settings( ).m_settings;
+		sources.m_settings  = &get< settings::OpenSettings >( ).screen( );
 		sources.m_folder    = mods_folder.c_str( );
 		sources.m_safe_mode = client( ).safe_mode( );
 
@@ -35,7 +36,7 @@ namespace p2sr::mods {
 		sources.m_modpacks = &get< modpacks::ModpacksPage >( );
 
 		// a mod's switch applies at the next start, so the page offers to quit.
-		sources.m_quit         = menus_callback< &MenusPart::quit_game >;
+		sources.m_quit         = component_callback< &menu::GameMenu::quit_game >;
 		sources.m_quit_context = &client( );
 
 		if( !install( sources ) )

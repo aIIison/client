@@ -1,6 +1,6 @@
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
+#include "settings/open_settings.h"
 #include "split_triggers.h"
 #include "trigger_tools.h"
 #include "triggers_page.h"
@@ -14,7 +14,7 @@ namespace p2sr::triggers {
 		// where it shows, and the sets it lists.
 		sources.m_ui        = &ui( );
 		sources.m_events    = &events( );
-		sources.m_settings  = &client( ).settings( ).m_settings;
+		sources.m_settings  = &get< settings::OpenSettings >( ).screen( );
 		sources.m_state     = &client( ).game_state( );
 		sources.m_user_data = client( ).user_data( ).c_str( );
 

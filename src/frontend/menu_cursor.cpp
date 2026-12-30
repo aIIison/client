@@ -116,17 +116,15 @@ namespace p2sr {
 			m_client->IN_ClearStates( );
 	}
 
-	void MenuCursor::status( char* buffer, std::size_t size ) const noexcept {
-		if( !buffer || size == 0 )
-			return;
-
+	std::string MenuCursor::status( ) const {
 		if( m_problem )
-			std::snprintf( buffer, size, "unavailable, %s", m_problem );
-		else if( !m_events )
-			std::snprintf( buffer, size, "not installed" );
-		else
-			std::snprintf( buffer, size, "%s%s", m_shown ? "shown for a client screen" : "the game's",
-			               os::sdl_cursor_state( ) );
+			return std::string{ "menu cursor: unavailable, " } + m_problem;
+
+		if( !m_events )
+			return "menu cursor: not installed";
+
+		return std::string{ "menu cursor: " } + ( m_shown ? "shown for a client screen" : "the game's" ) +
+		       os::sdl_cursor_state( );
 	}
 
 	void MenuCursor::on_frame( const frame_event_t& ) {

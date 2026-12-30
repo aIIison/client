@@ -1,6 +1,8 @@
 #pragma once
 
+#include "component.h"
 #include "config.h"
+#include "events.h"
 #include "feature_table.h"
 #include "row_places.h"
 #include "session_rows.h"
@@ -8,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -30,9 +33,11 @@ namespace p2sr::settings {
 	// the two timers: every run is timed and split, so nothing switches them off. the HUD editor hides one.
 	bool always_on( feature_t which );
 
-	struct row_label_t;
+	// a row that can have exceptions by place, and be held by a bind when it is on/off: every listed row but the load
+	// delay, a coop session's own value that nothing keeps.
+	bool conditional_row( feature_t which );
 
-	class FeatureSettings {
+	class FeatureSettings : public SelfAdding< FeatureSettings, Component > {
 	public:
 		// what the client gives: where a row's value goes, and its state.
 		struct sources_t {
@@ -75,19 +80,26 @@ namespace p2sr::settings {
 		static constexpr const char* places_setting     = "settings.by_place";
 		static constexpr const char* conditions_setting = "settings.only_in";
 
-		FeatureSettings( ) = default;
-		~FeatureSettings( );
-		FeatureSettings( const FeatureSettings& )            = delete;
-		FeatureSettings& operator=( const FeatureSettings& ) = delete;
+		FeatureSettings( );
+		~FeatureSettings( ) override;
+
+		void install( ) override;
+
+		// what a row's binds run, p2sr_feature and p2sr_by_place.
+		void first_frame( ) override;
 
 		// add a setting per row a player switches, give the client each saved value, and follow the
 		// player's edits. false when the config refused a setting or its listener.
 		bool install( Config& config, const sources_t& sources );
-		void remove( );
+		void remove( ) override;
 
 		// the Session settings panel's rows (session_rows.h): their edits are kept there and never saved,
 		// so what stands in for a row goes through here. before install( ).
 		void use_session( SessionRows* session ) noexcept;
+
+		SessionRows* session( ) const noexcept {
+			return m_session;
+		}
 
 		// a row changed elsewhere (p2sr_feature, p2sr_performance): the setting follows and is saved, and
 		// so do the switches over it; an exception or a hold still counts. false for a row without a
@@ -210,18 +222,28 @@ namespace p2sr::settings {
 		// row.
 		static bool kept_option( const char* setting ) noexcept;
 
-		// the most group rows there are (feature_settings.cpp, group_rows).
+		// the most group rows there are (row_groups.h).
 		static constexpr std::size_t max_groups{ 4 };
 
 	private:
+		// what the client gives (feature_settings_client.cpp).
+		sources_t   client_sources( ) const;
+		void        apply_row( feature_t which, int value, bool chosen );
+		const char* unavailable_reason( feature_t which ) const;
+		const char* row_need( feature_t which ) const;
+		const char* row_lock( const char* setting ) const;
+		bool        run_allowed( feature_t which ) const;
+		void        set_performance( bool on );
+		void        on_frame( const frame_event_t& event );
+
 		struct plain_hold_t {
 			setting_id_t m_setting;
 			hold_t       m_hold;
 		};
 
 		// adding the rows.
-		bool         add_leading_rows( const row_label_t& label );
-		bool         add_feature_row( const row_label_t& label );
+		bool         add_leading_rows( feature_t which );
+		bool         add_feature_row( feature_t which );
 		setting_id_t add_switch_row( const char* name, const char* section, const char* label,
 		                             const char* description );
 		setting_id_t add_old_values( const char* name, const char* label );
@@ -280,9 +302,10 @@ namespace p2sr::settings {
 		void   apply_plain_rows( );
 		void   apply_session( setting_id_t setting );
 
-		Config*      m_config{ };
-		SessionRows* m_session{ };
-		sources_t    m_sources{ };
+		Config*                      m_config{ };
+		SessionRows*                 m_session{ };
+		std::optional< SessionRows > m_session_rows;  // the client's own
+		sources_t                    m_sources{ };
 
 		// each feature's setting, hold, and what the client was given last.
 		std::array< setting_id_t, max_features > m_ids{ };

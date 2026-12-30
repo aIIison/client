@@ -150,7 +150,6 @@ namespace p2sr::game_options {
 		}
 
 		// the client's old key settings become game binds, once a session, as its first level starts.
-		void move_old_keys( );
 
 	private:
 		// -- in the client (game_options_client.cpp) --
@@ -160,8 +159,6 @@ namespace p2sr::game_options {
 		void        option_changed( const char* variable, float value );
 		bool        setting_text( const char* setting, const char*& label, const char*& description ) const;
 		const char* setting_section( const char* setting ) const;
-
-		bool m_old_keys_moved{ };
 
 		// -- the page --
 

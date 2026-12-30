@@ -4,15 +4,16 @@
 #include "boards/boards.h"
 #include "boards/chamber_watch.h"
 #include "client.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "cm_finish_screen.h"
 #include "coop/coop_lobby_screen.h"
 #include "demos/demos.h"
 #include "match_lobby.h"
 #include "practice/practice_screen.h"
+#include "run/attempts.h"
+#include "run/map_start.h"
 #include "run/preflight_screen.h"
+#include "run/run_mode.h"
 #include "run/timer.h"
 
 // what the challenge mode browser asks of the client: its chambers' starts, and their boards.
@@ -21,7 +22,7 @@ namespace p2sr::cm {
 		sources_t sources{ };
 		sources.m_store    = &store( );
 		sources.m_config   = &config( );
-		sources.m_attempts = &client( ).run( ).m_attempts;
+		sources.m_attempts = &get< attempts::SessionStats >( );
 		sources.m_actions  = client_actions( );
 
 		install( sources );
@@ -35,11 +36,11 @@ namespace p2sr::cm {
 		actions.m_context = &client( );
 
 		// start a chamber.
-		actions.m_run_mode   = menus_callback< &MenusPart::play_in_run_mode >;
+		actions.m_run_mode   = component_callback< &run_mode::RunMode::play_in_run_mode >;
 		actions.m_play       = component_callback< &CmScreen::play_chamber >;
 		actions.m_practice   = component_callback< &CmScreen::open_practice >;
 		actions.m_coop_lobby = component_callback< &CmScreen::host_in_lobby >;
-		actions.m_partner    = run_callback< &RunPart::partner_ready >;
+		actions.m_partner    = component_callback< &map_start::MapStart::partner_ready >;
 		actions.m_watch      = component_callback< &CmScreen::watch_pb >;
 
 		// the switches under the panel.
@@ -71,7 +72,7 @@ namespace p2sr::cm {
 	bool CmScreen::play_chamber( const char* map ) {
 		get< CmFinishScreen >( ).set_chamber_list( chamber_list_t::browser );
 
-		return client( ).run( ).play_chamber( map );
+		return get< map_start::MapStart >( ).play_chamber( map );
 	}
 
 	// practice is set up on the Practice screen, which opens over the browser: Back shows it again.

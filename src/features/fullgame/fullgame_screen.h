@@ -1,17 +1,17 @@
 #pragma once
 
-#include "run/attempt_stats.h"
 #include "boards/demo_watch.h"
-#include "menus/chamber_backdrop.h"
 #include "challenge_mode/cm_model.h"
 #include "config.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
-#include "fullgame_board.h"
-#include "fullgame_menu_view.h"
 #include "fullgame/run_demos.h"
 #include "fullgame/speedrun_boards.h"
+#include "fullgame_board.h"
+#include "fullgame_menu_view.h"
+#include "menus/chamber_backdrop.h"
 #include "menus/screen.h"
+#include "run/attempt_stats.h"
 #include "store.h"
 
 #include <array>
@@ -260,6 +260,8 @@ namespace p2sr::fullgame {
 		void set_demo_transport( run_demos::transport_fn_t transport, void* context ) noexcept;
 
 	private:
+		std::string m_game_saves;  // the game's own save folder
+
 		// fullgame_screen_board.cpp: the category's board, its rows and their runs.
 
 		void bind_values( model_binder_t& bind ) override;

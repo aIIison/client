@@ -5,9 +5,6 @@
 #include "challenge_mode/cm_screen.h"
 #include "chat_takeover.h"
 #include "client.h"
-#include "client/menus_part.h"
-#include "client/run_part.h"
-#include "client/settings_part.h"
 #include "clock.h"
 #include "cm_maps.h"
 #include "config_file.h"
@@ -25,6 +22,7 @@
 #include "hud/hud.h"
 #include "latency/frame_limiter.h"
 #include "loading/load_delay.h"
+#include "menus/game_menu.h"
 #include "menus/menu_screen.h"
 #include "modpacks/modpacks.h"
 #include "pause_takeover.h"
@@ -35,9 +33,11 @@
 #include "run/preflight_screen.h"
 #include "run/restart.h"
 #include "run/route_line.h"
+#include "run/run_mode.h"
 #include "run/timer.h"
 #include "run_mode_test_support.h"
 #include "screen_input.h"
+#include "settings/feature_settings.h"
 #include "settings/open_settings.h"
 #include "settings/settings_model.h"
 #include "stability/entity_serials.h"
@@ -590,7 +590,7 @@ namespace p2sr::tests {
 			skip_trigger_update( temp.path( ) );
 			Client client;
 
-			settings::SettingsModel& model = client.settings( ).m_settings.model( );
+			settings::SettingsModel& model = client.get< settings::OpenSettings >( ).screen( ).model( );
 
 			// Settings goes to the page that lists it; false when none does.
 			if( !client.startup( { temp.path( ), false, false } ) ||
@@ -849,7 +849,7 @@ namespace p2sr::tests {
 				m_state.m_interval_per_tick = default_interval_per_tick;
 
 				Config&                                                config = m_client.config( );
-				run_mode::RunMode&                                     badge  = m_client.run( ).m_run_mode;
+				run_mode::RunMode&                                     badge  = m_client.get< run_mode::RunMode >( );
 				std::array< const sdk::ConVar*, run_mode::rule_count > rules{ &m_fps_max };
 				badge.watch( &m_cheats, &m_timescale );
 				badge.watch_rules( rules.data( ) );
@@ -892,10 +892,10 @@ namespace p2sr::tests {
 
 			void blink_fps_max( ) {
 				m_fps_max.m_fValue = 1000.0f;
-				m_client.run( ).m_run_mode.variable_changed( &m_fps_max );
+				m_client.get< run_mode::RunMode >( ).variable_changed( &m_fps_max );
 				frame( );
 				m_fps_max.m_fValue = 300.0f;
-				m_client.run( ).m_run_mode.variable_changed( &m_fps_max );
+				m_client.get< run_mode::RunMode >( ).variable_changed( &m_fps_max );
 				frame( );
 			}
 
@@ -961,10 +961,9 @@ namespace p2sr::tests {
 			const std::size_t at       = g_console.find( notice );
 			const std::string printed  = at == std::string::npos ? "" : g_console.substr( at );
 
-			const RunPart& part     = runs.m_client.run( );
-			const bool     finished = runs.m_client.get< fullgame::Timer >( ).state( ) == timer::timer_state_t::finished;
-			const bool     practice = part.m_run_mode.badge( ).has( run_mode::reason_t::practice_earlier );
-			const bool     right    = finished && printed == expected && practice == run.m_practice;
+			const bool finished = runs.m_client.get< fullgame::Timer >( ).state( ) == timer::timer_state_t::finished;
+			const bool practice = runs.m_client.get< run_mode::RunMode >( ).badge( ).has( run_mode::reason_t::practice_earlier );
+			const bool right    = finished && printed == expected && practice == run.m_practice;
 
 			if( !right )
 				std::printf( "  %s: finished=%d practice=%d console=%s\n", run.m_name, finished, practice,
@@ -1063,8 +1062,7 @@ namespace p2sr::tests {
 		// it says again what the run had.
 		bool keeps_marks_over_chamber( marked_runs_t& runs, const marked_run_t& run ) {
 			Events&        events = runs.m_client.events( );
-			const RunPart& part   = runs.m_client.run( );
-			const badge_t& badge  = part.m_run_mode.badge( );
+			const badge_t& badge  = runs.m_client.get< run_mode::RunMode >( ).badge( );
 
 			// the run, left at the main menu.
 			runs.begin( run.m_on_map );
@@ -1198,7 +1196,7 @@ namespace p2sr::tests {
 			const bool             waits     = run_waits( timer );
 			const bool             cancelled = cancel_keeps_run( client, timer );
 			const bool             failed    = failed_start_keeps_run( client, timer );
-			const bool             ended     = client.menus( ).end_run_after( true ) &&
+			const bool             ended     = client.get< fullgame::Timer >( ).end_run_after( true ) &&
 			                   timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
 			const bool right = installed && waits && cancelled && failed && ended;
 
@@ -1242,7 +1240,7 @@ namespace p2sr::tests {
 
 		// the pause behind that panel stays its own, whatever closes over it: the pause menu, or the console.
 		bool workshop_panel_keeps_pause( Client& client ) {
-			const MenusPart&           menus    = client.menus( );
+			const menu::GameMenu&      menus    = client.get< menu::GameMenu >( );
 			const PauseTakeover&       takeover = client.get< PauseTakeover >( );
 			auto&                      panel    = client.get< workshop::FinishScreen >( );
 			workshop::finish_actions_t actions{ };
@@ -1269,7 +1267,7 @@ namespace p2sr::tests {
 			// the client closes with the panel open.
 			runs.stop( );
 			const bool closed = !runs.m_client.get< workshop::FinishScreen >( ).showing( ) &&
-			                    !runs.m_client.menus( ).panel_holds_pause( );
+			                    !runs.m_client.get< menu::GameMenu >( ).panel_holds_pause( );
 
 			if( !( opens && keeps && closed ) )
 				std::printf( "  opens=%d keeps=%d closed=%d console=%s\n", opens, keeps, closed, g_console.c_str( ) );
@@ -1318,7 +1316,7 @@ namespace p2sr::tests {
 
 			const fullgame::Timer& timer = runs.m_client.get< fullgame::Timer >( );
 
-			const bool refused = !runs.m_client.run( ).request_restart( RunPart::restart_t::reload );
+			const bool refused = !runs.m_client.get< restart::Restart >( ).request_checked( restart::restart_t::reload );
 			const bool goes_on = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 100 &&
 			                     !runs.m_client.get< preflight::PreflightScreen >( ).showing( );
 			runs.stop( );

@@ -2,14 +2,15 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "community_coop_hold.h"
 #include "coop_link.h"
 #include "fullgame/fullgame.h"
+#include "game_display.h"
 #include "host_swap.h"
 #include "lobby_gate.h"
 #include "match_lobby.h"
+#include "menus/game_menu.h"
 #include "run/preflight_screen.h"
 #include "workshop/item_query.h"
 #include "workshop/local_maps.h"
@@ -23,7 +24,7 @@ namespace p2sr::coop_lobby {
 	// the browser's coop Play and Practice open it, and so does a session joined from the
 	// Steam overlay. where it can't work, the row is unavailable and the stock flow stays.
 	void CoopLobbyScreen::install( ) {
-		std::string problem = client( ).game( ).ui_problem( document );
+		std::string problem = get< GameDisplay >( ).ui_problem( document );
 
 		if( problem.empty( ) && !install( client_sources( ) ) )
 			problem = "the UI refused its document or data";
@@ -59,7 +60,7 @@ namespace p2sr::coop_lobby {
 
 		// the progress reset, through the game's own commands.
 		actions.m_command    = member_callback< &Client::run_command >;
-		actions.m_leave_map  = menus_callback< &MenusPart::leave_map >;
+		actions.m_leave_map  = component_callback< &menu::GameMenu::leave_map >;
 		actions.m_set_global = engine_callback< &EngineBridge::set_server_global >;
 		actions.m_partner    = engine_callback< &EngineBridge::coop_partner >;
 		actions.m_progress   = component_callback< &CoopLobbyScreen::saved_progress >;
@@ -132,7 +133,7 @@ namespace p2sr::coop_lobby {
 
 		const bool new_run = begins_run( match.state( ) );
 		const bool started = match.start( );
-		client( ).menus( ).end_run_after( started && new_run );
+		get< fullgame::Timer >( ).end_run_after( started && new_run );
 
 		return started;
 	}

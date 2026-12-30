@@ -83,7 +83,7 @@ namespace p2sr::workshop {
 		m_change_tick = no_time;
 
 		// without them no end is seen.
-		if( !listen( ) ) {
+		if( !listen_to_level( ) ) {
 			m_state = state_t::idle;
 			console_print( "[p2sr] this workshop map isn't timed: no room for its event listeners\n" );
 		}
@@ -145,7 +145,7 @@ namespace p2sr::workshop {
 	}
 
 	// every entity input and every frame comes through these, so they are only there while a map is timed. both, or none.
-	bool WorkshopRun::listen( ) {
+	bool WorkshopRun::listen_to_level( ) {
 		Events&    events = *m_sources.m_events;
 		const bool added =
 		    events.add_listener< entity_input_event_t >( member_callback< &WorkshopRun::on_input >, this ) &&

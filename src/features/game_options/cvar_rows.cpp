@@ -2,8 +2,8 @@
 
 #include "callback.h"
 #include "client.h"
-#include "client/game_part.h"
 #include "find_or_add.h"
+#include "kept_options.h"
 #include "report.h"
 
 #include <cstdio>
@@ -12,6 +12,7 @@
 // the settings behind the rows, and the cvars each sets and puts back.
 namespace p2sr::game_options {
 	CvarRows::CvarRows( ) : SelfAdding{ "cvar_rows", stage_t::settings } {
+		after< KeptOptions >( );
 	}
 
 	CvarRows::~CvarRows( ) {
@@ -24,11 +25,17 @@ namespace p2sr::game_options {
 	void CvarRows::install( ) {
 		cvar_sources_t sources{ };
 		sources.m_context = &client( );
-		sources.m_read    = member_callback< &Client::game, &GamePart::variable_value >;
+		sources.m_read    = member_callback< &Client::variable_value >;
 		sources.m_command = member_callback< &Client::run_command >;
 
 		if( !install( config( ), sources ) )
 			fail( "slow walk and fullbright: the config refused a row's setting" );
+
+		listen< &CvarRows::on_level_start >( );
+	}
+
+	void CvarRows::first_frame( ) {
+		set_ready( );
 	}
 
 	bool CvarRows::install( Config& config, const cvar_sources_t& sources ) {
@@ -109,7 +116,7 @@ namespace p2sr::game_options {
 		refresh( true );
 	}
 
-	void CvarRows::level_started( ) {
+	void CvarRows::on_level_start( const level_start_event_t& ) {
 		refresh( true );
 	}
 

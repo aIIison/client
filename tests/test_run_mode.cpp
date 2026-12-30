@@ -1,9 +1,8 @@
 #include "bridge/debug_commands.h"
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/run_part.h"
 #include "console.h"
+#include "console/test_commands.h"
 #include "console_commands.h"
 #include "coop/coop_spawn.h"
 #include "events.h"
@@ -1196,7 +1195,7 @@ namespace p2sr::tests {
 
 			CoopSpawn&    spawn   = client.get< CoopSpawn >( );
 			FrameLimiter& limiter = client.get< FrameLimiter >( );
-			const auto    marked  = [ & ] { return client.run( ).m_run_mode.badge( ).has( reason_t::development ); };
+			const auto    marked  = [ & ] { return client.get< run_mode::RunMode >( ).badge( ).has( reason_t::development ); };
 
 			// each on its own marks the run and is off once run mode is on.
 			client.set_mode( run_mode_t::practice );
@@ -1271,9 +1270,9 @@ namespace p2sr::tests {
 
 		// p2sr_ui_probe clicks and scrolls in a game test only.
 		bool test_probe_action( ) {
-			return std::strcmp( GamePart::probe_action( "play()", true ), "play()" ) == 0 &&
-			       GamePart::probe_action( "play()", false )[ 0 ] == '\0' &&
-			       GamePart::probe_action( nullptr, true )[ 0 ] == '\0';
+			return std::strcmp( console::TestCommands::probe_action( "play()", true ), "play()" ) == 0 &&
+			       console::TestCommands::probe_action( "play()", false )[ 0 ] == '\0' &&
+			       console::TestCommands::probe_action( nullptr, true )[ 0 ] == '\0';
 		}
 
 		// before the engine is up the bridge has no console to give, and this process loads no server plugin.

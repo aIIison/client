@@ -1,11 +1,9 @@
 #include "game_restart.h"
 
 #include "boot_screen.h"
+#include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_screen.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/menus_part.h"
-#include "client/run_part.h"
 #include "clock.h"
 #include "cm_maps.h"
 #include "console.h"
@@ -14,12 +12,15 @@
 #include "fullgame/fullgame_screen.h"
 #include "game_maps.h"
 #include "game_state.h"
+#include "menus/game_menu.h"
 #include "menus/menu_screen.h"
 #include "practice/practice_rows.h"
 #include "practice/practice_screen.h"
 #include "relaunch.h"
 #include "restart_cover.h"
 #include "run/instant_restart.h"
+#include "run/map_start.h"
+#include "run/restart.h"
 #include "settings/open_settings.h"
 #include "settings/settings_screen.h"
 #include "splash.h"
@@ -57,7 +58,7 @@ namespace p2sr::game_restart {
 		// the map a restart goes back to, once it has loaded, with where each player stands.
 		void resume_map( const Client& client, resume_t& resume ) {
 			const game_state_t&  state   = client.game_state( );
-			const coop_partner_t partner = client.game( ).m_engine.coop_partner( );
+			const coop_partner_t partner = client.game( ).coop_partner( );
 			const bool           split   = partner == coop_partner_t::splitscreen;
 			const bool           coop    = state.m_coop_role != coop_role_t::none || partner != coop_partner_t::none;
 
@@ -77,7 +78,7 @@ namespace p2sr::game_restart {
 
 			for( std::size_t index = 0; index < players; ++index ) {
 				const player_state_t player =
-				    client.game( ).m_engine.server_player( static_cast< std::int32_t >( index ) );
+				    client.game( ).server_player( static_cast< std::int32_t >( index ) );
 
 				if( !player.m_known )
 					break;
@@ -320,7 +321,7 @@ namespace p2sr::game_restart {
 		           os::restart_cover_shown( m_process ) ? "the cover shows" : "no cover after 3 s" );
 
 		stop_switching( );
-		client( ).menus( ).quit_game( );
+		get< menu::GameMenu >( ).quit_game( );
 	}
 
 	void GameRestart::stop_switching( ) {
@@ -363,7 +364,7 @@ namespace p2sr::game_restart {
 
 		// no cover to wait for.
 		if( picture.empty( ) )
-			return client( ).menus( ).quit_game( );
+			return get< menu::GameMenu >( ).quit_game( );
 
 		m_process = process;
 		m_seconds = 0.0f;
@@ -428,11 +429,11 @@ namespace p2sr::game_restart {
 		// split screen starts as the menus start it, both players in this game. a run starts the way the menus start
 		// one too, through the pre-run check.
 		if( m_resume.m_coop == coop_t::splitscreen )
-			started = client( ).run( ).start_solo_coop( map, challenge );
+			started = get< map_start::MapStart >( ).start_solo_coop( map, challenge );
 		else if( m_resume.m_mode == run_mode_t::run && challenge )
-			started = client( ).run( ).play_chamber( map );
+			started = get< map_start::MapStart >( ).play_chamber( map );
 		else
-			started = client( ).run( ).start_map( map, challenge );
+			started = get< map_start::MapStart >( ).start_map( map, challenge );
 
 		// Practice goes back to the spot once the map runs.
 		if( started && place )

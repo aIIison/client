@@ -49,6 +49,8 @@ namespace p2sr::sar_import {
 		bool undo_import( );
 
 	private:
+		void on_map_loaded( const map_loaded_event_t& );
+
 		void refresh_import( );  // m_import from the snapshot: at start, after Apply and Undo
 
 		// -- what the import reads and writes --

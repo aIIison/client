@@ -3,9 +3,9 @@
 #include "boards/boards.h"
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "coop/chat.h"
+#include "run/map_start.h"
 #include "takeover/takeover.h"
 #include "ui.h"
 
@@ -89,7 +89,7 @@ namespace p2sr::recorded_partner {
 		if( !arm( map ) )
 			return false;
 
-		if( client( ).run( ).start_solo_coop( map, true ) )
+		if( get< map_start::MapStart >( ).start_solo_coop( map, true ) )
 			return true;
 
 		// the map didn't start, so the partner doesn't wait for it.

@@ -1,9 +1,9 @@
+#include "menus/menu_screen.h"
 #include "startup_film_client.h"
 
 #include "boot_screen.h"
 #include "callback.h"
 #include "client.h"
-#include "client/game_part.h"
 #include "clock.h"
 #include "core_start.h"
 #include "find_or_add.h"
@@ -60,7 +60,7 @@ namespace p2sr::startup_film {
 			return false;
 
 		float master = 1.0f;
-		client( ).game( ).variable_value( master_volume, master );
+		client( ).variable_value( master_volume, master );
 
 		const std::int32_t volume = heard_volume( config( ).integer( m_volume ), master );
 		if( !os::start_splash( Client::core_folder( ), client( ).user_data( ), volume, caption ) )

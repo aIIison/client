@@ -3,13 +3,14 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "coop/coop_link.h"
 #include "coop/coop_lobby_screen.h"
 #include "coop/robot_switch.h"
 #include "find_or_add.h"
+#include "fullgame/fullgame.h"
+#include "map_start.h"
 #include "report.h"
 #include "run/instant_restart.h"
 #include "takeover/takeover.h"
@@ -52,7 +53,7 @@ namespace p2sr::restart {
 			Client&    client = *static_cast< Client* >( context );
 			const bool solo   = client.get< coop::RobotSwitch >( ).solo_category_chosen( );
 
-			return solo ? client.run( ).start_solo_coop( map ) : client.run( ).start_map( map, false );
+			return solo ? client.get< map_start::MapStart >( ).start_solo_coop( map ) : client.get< map_start::MapStart >( ).start_map( map, false );
 		}
 
 		// a takeover goes back to its lead-in, anything else to the level's start. false when the level has to load.

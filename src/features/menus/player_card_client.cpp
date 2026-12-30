@@ -2,11 +2,11 @@
 #include "challenge_mode/cm_finish_screen.h"
 #include "challenge_mode/cm_screen.h"
 #include "client.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "fullgame/fullgame_screen.h"
 #include "leaderboard.h"
 #include "match_lobby.h"
+#include "menu_screen.h"
 #include "player_card.h"
 #include "settings/open_settings.h"
 #include "shell.h"
@@ -56,7 +56,7 @@ namespace p2sr::menu {
 	}
 
 	bool PlayerCard::open_challenge_mode( ) {
-		return client( ).menus( ).open_screen( cm::CmScreen::screen_id );
+		return get< menu::MenuScreen >( ).open_screen( cm::CmScreen::screen_id );
 	}
 
 	bool PlayerCard::open_fullgame_board( const char* category ) {

@@ -41,7 +41,7 @@ namespace p2sr {
 		m_sources = { };
 	}
 
-	void LeaderboardGuard::fail( const char* why ) {
+	void LeaderboardGuard::hook_failed( const char* why ) {
 		console_print( "[p2sr] leaderboard guard: %s\n", why );
 
 		if( m_sources.m_failed )
@@ -51,8 +51,8 @@ namespace p2sr {
 	bool LeaderboardGuard::hook( ) {
 		if( !m_UpdateLeaderboardData.install_in_table< &UpdateLeaderboardData >(
 		        &sdk::PlayerLocal::UpdateLeaderboardData, sdk::matchmaking( ) ) ) {
-			fail( "PlayerLocal::UpdateLeaderboardData wasn't found in matchmaking; an illegal finish can't be kept "
-			      "from the boards" );
+			hook_failed( "PlayerLocal::UpdateLeaderboardData wasn't found in matchmaking; an illegal finish can't be kept "
+			             "from the boards" );
 
 			return false;
 		}

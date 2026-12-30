@@ -2,9 +2,9 @@
 
 #include "address.h"
 #include "client.h"
-#include "client/game_part.h"
 #include "fixes.h"
 #include "frame_metrics.h"
+#include "frame_trace.h"
 #include "qpc.h"
 #include "report.h"
 
@@ -43,7 +43,7 @@ namespace p2sr {
 		}
 
 		// the client's frame trace (p2sr_trace), which it adds its work to.
-		m_metrics = client( ).game( ).m_frame_metrics.get( );
+		m_metrics = get< FrameTrace >( ).metrics( );
 
 		listen< &ProjectedShadowCache::on_frame >( );
 		listen< &ProjectedShadowCache::on_player_spawn >( );

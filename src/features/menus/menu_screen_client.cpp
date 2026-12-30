@@ -1,18 +1,25 @@
 #include "boards/boards.h"
 #include "bridge/engine_bridge.h"
+#include "challenge_mode/cm_finish_screen.h"
 #include "challenge_mode/cm_screen.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "clock.h"
 #include "console.h"
 #include "coop/coop_lobby_screen.h"
+#include "demos/demos_screen.h"
+#include "fullgame/fullgame_screen.h"
+#include "game_display.h"
+#include "game_menu.h"
 #include "menu_screen.h"
 #include "player_card.h"
+#include "practice/practice_screen.h"
+#include "settings/open_settings.h"
+#include "workshop/workshop_screen.h"
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 // what the main menu asks of the client: its entries, the chamber to resume, and its console command.
 namespace p2sr::menu {
@@ -33,7 +40,7 @@ namespace p2sr::menu {
 
 	// it shows whenever the game is at its own menu, which hide_stock_menu keeps from drawing.
 	void MenuScreen::install( ) {
-		if( const std::string problem = client( ).game( ).ui_problem( document ); !problem.empty( ) ) {
+		if( const std::string problem = get< GameDisplay >( ).ui_problem( document ); !problem.empty( ) ) {
 			fail( problem );
 			return;
 		}
@@ -70,9 +77,9 @@ namespace p2sr::menu {
 		actions.m_context = &client( );
 
 		// the menu's entries.
-		actions.m_open     = menus_callback< &MenusPart::open_screen >;
+		actions.m_open     = component_callback< &menu::MenuScreen::open_screen >;
 		actions.m_set_mode = member_callback< &Client::set_mode >;
-		actions.m_quit     = menus_callback< &MenusPart::quit_game >;
+		actions.m_quit     = component_callback< &menu::GameMenu::quit_game >;
 
 		// the chamber to resume, with its WR, gap and rank.
 		actions.m_resume         = component_callback< &cm::CmScreen::play_chamber >;
@@ -81,6 +88,38 @@ namespace p2sr::menu {
 		actions.m_board_pending  = component_callback< &MenuScreen::board_pending >;
 
 		return actions;
+	}
+
+	bool MenuScreen::open_screen( const char* screen ) {
+		const std::string_view wanted = screen;
+
+		// every screen but Practice starts sessions that go back to the browser.
+		if( wanted != practice::PracticeScreen::screen_id )
+			get< cm::CmFinishScreen >( ).set_chamber_list( cm::chamber_list_t::browser );
+
+		// open the one it names.
+		if( wanted == settings::SettingsScreen::screen_id )
+			return get< settings::OpenSettings >( ).open( );
+
+		if( wanted == cm::CmScreen::screen_id )
+			return get< cm::CmScreen >( ).open( );
+
+		if( wanted == fullgame::FullgameScreen::screen_id )
+			return get< fullgame::FullgameScreen >( ).open( );
+
+		if( wanted == practice::PracticeScreen::screen_id )
+			return get< practice::PracticeScreen >( ).open( );
+
+		if( wanted == workshop::WorkshopScreen::screen_id )
+			return get< workshop::WorkshopScreen >( ).open( );
+
+		if( wanted == demos::DemosScreen::screen_id )
+			return get< demos::DemosScreen >( ).open( );
+
+		if( wanted == coop_lobby::CoopLobbyScreen::screen_id )
+			return get< coop_lobby::CoopLobbyScreen >( ).open( );
+
+		return false;
 	}
 
 	bool MenuScreen::board_pending( const char* map ) const {

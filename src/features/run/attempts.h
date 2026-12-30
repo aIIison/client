@@ -1,14 +1,16 @@
 #pragma once
 
 #include "cm_maps.h"
+#include "component.h"
 #include "events.h"
-#include "store.h"
 #include "run/timer.h"
+#include "store.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <string>
 #include <utility>
 
 // the numbers behind the attempt displays: the history graph of a chamber's last finished attempts, and this session's
@@ -93,16 +95,17 @@ namespace p2sr::attempts {
 	// this session's attempts, run and practice apart, counted as the timer ends them (timer_finish,
 	// timer_reset). the raw game events behind that would count some twice: a coop guest sees its own and
 	// the host's, and they go on after the attempt ended.
-	class SessionStats {
+	class SessionStats : public SelfAdding< SessionStats, Component > {
 	public:
-		SessionStats( ) = default;
-		~SessionStats( );
-		SessionStats( const SessionStats& )            = delete;
-		SessionStats& operator=( const SessionStats& ) = delete;
+		SessionStats( );
+		~SessionStats( ) override;
+
+		void        install( ) override;
+		std::string status( ) const override;
 
 		// listens to the events; false without events or a timer, or when a listener couldn't be added.
 		bool install( const session_sources_t& sources );
-		void remove( );
+		void remove( ) override;
 
 		// null before the chamber's first attempt this session, and for a map outside the challenge mode list,
 		// whose attempts count for the whole session only.

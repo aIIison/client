@@ -387,7 +387,7 @@ namespace p2sr::sandbox {
 			                                       : "optional shadow-depth reuse unavailable";
 		}
 
-		// as core/client/settings_part.cpp's row_need says it.
+		// as features/settings/feature_settings_client.cpp's row_need says it.
 		const char* feature_need( void*, feature_t which ) {
 			if( which == route_line::RouteLine::which( ) && !sample_challenge_mode )
 				return "The route line needs challenge mode";

@@ -4,17 +4,16 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "cm_maps.h"
 #include "demo_files/demo_runner.h"
 #include "demos/demos.h"
 #include "files.h"
+#include "game_display.h"
 #include "player_size.h"
 #include "report.h"
-#include "text.h"
 #include "run/timer.h"
+#include "text.h"
 
 #include <cmath>
 #include <cstdio>
@@ -37,7 +36,26 @@ namespace p2sr::ghost {
 		                         std::size_t size ) {
 			boards::Boards& boards = static_cast< Client* >( client )->get< boards::Boards >( );
 
-			return RunPart::demo_state( boards.run_demo( map, comparison, robot, path, size ) );
+			return demo_state( boards.run_demo( map, comparison, robot, path, size ) );
+		}
+	}
+
+	demo_state_t demo_state( boards::run_status_t status ) noexcept {
+		switch( status ) {
+		case boards::run_status_t::ready:
+			return demo_state_t::ready;
+
+		case boards::run_status_t::downloading:
+			return demo_state_t::downloading;
+
+		case boards::run_status_t::no_demo:
+			return demo_state_t::no_demo;
+
+		case boards::run_status_t::unknown:
+			return demo_state_t::unknown;
+
+		default:
+			return demo_state_t::failed;
 		}
 	}
 
@@ -54,7 +72,6 @@ namespace p2sr::ghost {
 	}
 
 	void Ghost::install( ) {
-		const GamePart& game = client( ).game( );
 		ghost_sources_t sources{ };
 		sources.m_context = &client( );
 
@@ -62,7 +79,7 @@ namespace p2sr::ghost {
 		sources.m_events    = &events( );
 		sources.m_timer     = &get< timer::Timer >( );
 		sources.m_user_data = client( ).user_data( ).c_str( );
-		sources.m_draw      = game.m_screen_lines ? &this->game( ).world_draw( ) : nullptr;
+		sources.m_draw      = get< GameDisplay >( ).draws_world( ) ? &game( ).world_draw( ) : nullptr;
 
 		// the player it stands beside, and the model it wears.
 		sources.m_robot = engine_callback< &EngineBridge::robot >;

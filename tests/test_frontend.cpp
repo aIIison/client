@@ -108,10 +108,7 @@ namespace p2sr::tests {
 				return false;
 
 			// before any frame the cursor is the game's.
-			char status[ 160 ];
-			cursor.status( status, sizeof( status ) );
-
-			if( std::strcmp( status, "the game's" ) != 0 )
+			if( cursor.status( ) != "menu cursor: the game's" )
 				return false;
 
 			// a frame with no screen open asks once.
@@ -130,19 +127,17 @@ namespace p2sr::tests {
 
 			// later frames don't ask again.
 			events.dispatch( frame_event_t{ 2, 1.0f / 60.0f, &state } );
-			cursor.status( status, sizeof( status ) );
 
-			if( screens.m_asked != 2 || std::strncmp( status, "unavailable, ", 13 ) != 0 )
+			if( screens.m_asked != 2 || cursor.status( ).find( "menu cursor: unavailable, " ) != 0 )
 				return false;
 
 			// removed, it hears no frames.
 			cursor.remove( );
 			events.dispatch( frame_event_t{ 3, 1.0f / 60.0f, &state } );
-			cursor.status( status, sizeof( status ) );
 
 			return screens.m_asked == 2 &&
-			       std::strcmp( status, "unavailable, the input system's InputStackSystemVersion001 wasn't found" ) ==
-			           0;
+			       cursor.status( ) ==
+			           "menu cursor: unavailable, the input system's InputStackSystemVersion001 wasn't found";
 		}
 
 		// the client module's two commands as the engine's ICvar finds them

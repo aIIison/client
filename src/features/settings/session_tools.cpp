@@ -3,11 +3,11 @@
 #include "button_row.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
 #include "config.h"
 #include "find_or_add.h"
 #include "game_state.h"
+#include "open_settings.h"
 #include "practice/practice.h"
 #include "recorded_partner/recorded_partner.h"
 #include "session_rows.h"
@@ -78,7 +78,7 @@ namespace p2sr::settings {
 			for( row_tool_t tool : tools ) {
 				tool.m_context = &client;
 
-				if( !client.settings( ).m_settings.set_row_tool( tool ) )
+				if( !client.get< settings::OpenSettings >( ).screen( ).set_row_tool( tool ) )
 					return false;
 			}
 
