@@ -3,7 +3,11 @@
 #include "demo_support.h"
 #include "demos/demo_stamps.h"
 #include "events.h"
+#include "fake_object.h"
+#include "interface.h"
 #include "latency/latency_pacer.h"
+#include "loading/vertex_memory.h"
+#include "render/d3d9_api.h"
 #include "report.h"
 #include "test_support.h"
 #include "text.h"
@@ -14,6 +18,7 @@
 #include <regex>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 // what the client says it is doing: how a change is found, what a demo gets of it, and that the documentation lists the
@@ -116,10 +121,10 @@ namespace p2sr::tests {
 
 		// -- in a demo --
 
-		// a recorded level whose client has one limiter.
+		// a recorded level whose client has one limiter, and maybe one real part.
 		class ReportedRun {
 		public:
-			ReportedRun( ) {
+			explicit ReportedRun( const Component* part = nullptr ) : m_part{ part } {
 				demos::stamps_sources_t sources = stamp_sources( m_events, m_sink );
 				sources.m_context               = this;
 				sources.m_report                = &report_now;
@@ -145,8 +150,8 @@ namespace p2sr::tests {
 				m_events.dispatch( frame_event_t{ m_frames++, 0.016f, &m_game } );
 			}
 
-			// the demo's states of the limiter, in its order.
-			texts_t close( ) {
+			// the demo's states of the limiter or the part, in its order.
+			texts_t close( const char* name = "limiter" ) {
 				const std::string path = m_folder.file( "demo.dem" );
 				stamp::report_t   report;
 				texts_t           found;
@@ -160,7 +165,7 @@ namespace p2sr::tests {
 				m_history = stamp::history( report );
 
 				for( const stamp::entry_t& entry : report.m_entries ) {
-					if( entry.m_type == stamp::message_state && entry.m_name == "limiter" )
+					if( entry.m_type == stamp::message_state && entry.m_name == name )
 						found.push_back( std::to_string( entry.m_tick ) + " " + entry.m_value );
 				}
 
@@ -178,8 +183,12 @@ namespace p2sr::tests {
 
 				++run.m_passes;
 				run.m_limiter.report( report );
+
+				if( run.m_part )
+					run.m_part->report( report );
 			}
 
+			const Component*  m_part;
 			Events            m_events;
 			demos::DemoStamps m_stamps;
 			game_state_t      m_game{ };
@@ -371,6 +380,145 @@ namespace p2sr::tests {
 			return same( "driver wait", run.close( ), expected );
 		}
 
+		// -- the memory for the game's vertices --
+
+		// a device with room for some buffers at a time.
+		struct fake_device_t {
+			void**        m_vtable{ hidden_table( m_table ) };
+			void*         m_table[ 27 ]{ };
+			int           m_room{ };
+			fake_object_t m_buffer;
+
+			explicit fake_device_t( int room ) : m_room{ room } {
+				m_table[ 26 ]         = reinterpret_cast< void* >( &CreateVertexBuffer );
+				m_buffer.m_table[ 2 ] = reinterpret_cast< void* >( &Release );
+			}
+
+			fake_device_t( const fake_device_t& )            = delete;
+			fake_device_t& operator=( const fake_device_t& ) = delete;
+
+			IDirect3DDevice9* device( ) noexcept {
+				return reinterpret_cast< IDirect3DDevice9* >( this );
+			}
+
+			static HRESULT STDMETHODCALLTYPE CreateVertexBuffer( fake_device_t*           self, UINT, DWORD, DWORD, D3DPOOL,
+			                                                     IDirect3DVertexBuffer9** buffer, HANDLE* ) {
+				if( self->m_room == 0 )
+					return D3DERR_OUTOFVIDEOMEMORY;
+
+				--self->m_room;
+				*buffer = reinterpret_cast< IDirect3DVertexBuffer9* >( &self->m_buffer );
+
+				return D3D_OK;
+			}
+
+			static ULONG STDMETHODCALLTYPE Release( void* ) {
+				return 0;
+			}
+		};
+
+		// what the game's queue calls of a functor.
+		class QueuedCall final : public sdk::Interface {
+		public:
+			union {
+				Virtual< int( ), 1 >     Release;
+				Virtual< void( ), 3, 4 > Run;
+			};
+		};
+
+		// the material system, its render context and its queue in one, as their slots differ. what is queued waits until
+		// the test runs it.
+		struct fake_queue_t {
+			void**                     m_vtable{ hidden_table( m_table ) };
+			void*                      m_table[ 143 ]{ };
+			std::vector< QueuedCall* > m_calls;
+
+			fake_queue_t( ) {
+				m_table[ 0 ]   = reinterpret_cast< void* >( &QueueFunctor );
+				m_table[ 1 ]   = reinterpret_cast< void* >( &Release );
+				m_table[ 113 ] = reinterpret_cast< void* >( &itself );
+				m_table[ 142 ] = reinterpret_cast< void* >( &itself );
+			}
+
+			fake_queue_t( const fake_queue_t& )            = delete;
+			fake_queue_t& operator=( const fake_queue_t& ) = delete;
+
+			sdk::IMaterialSystem* materials( ) noexcept {
+				return reinterpret_cast< sdk::IMaterialSystem* >( this );
+			}
+
+			// the render thread gets to them.
+			void run( ) {
+				for( QueuedCall* call : std::exchange( m_calls, { } ) ) {
+					call->Run( );
+					call->Release( );
+				}
+			}
+
+			static void __fastcall QueueFunctor( fake_queue_t* self, __edx, QueuedCall* call ) {
+				self->m_calls.push_back( call );
+			}
+
+			static int __fastcall Release( fake_queue_t*, __edx ) {
+				return 0;
+			}
+
+			static void* __fastcall itself( fake_queue_t* self, __edx ) {
+				return self;
+			}
+		};
+
+		constexpr map_loaded_event_t loaded{ "sp_a1_intro3" };
+
+		// a game without a device for it, and one whose buffers were all made before the recording.
+		bool test_report_vertex_memory( ) {
+			VertexMemory memory;
+			ReportedRun  without{ &memory };
+			const bool   none = same( "unavailable", without.close( "vertex_memory" ), { "0 unavailable buffers=0" } );
+
+			fake_device_t device{ 8 };
+			fake_queue_t  queue;
+			memory.install( device.device( ), queue.materials( ) );
+			memory.on_map_loaded( loaded );
+			queue.run( );
+
+			// the next load has room for three, and is unknown until the render thread got to it.
+			ReportedRun run{ &memory };
+			memory.on_level_end( { } );
+			run.frame( 5 );
+			memory.on_map_loaded( loaded );
+			run.frame( 6 );
+			device.m_room = 3;
+			queue.run( );
+			run.frame( 7 );
+
+			const texts_t expected{ "0 made buffers=8", "5 pending buffers=0", "7 failed buffers=3" };
+			return same( "vertex memory", run.close( "vertex_memory" ), expected ) && none;
+		}
+
+		// buffers that are only made after the next load began don't count for it.
+		bool test_report_vertex_memory_late( ) {
+			fake_device_t device{ 8 };
+			fake_queue_t  before;
+			fake_queue_t  after;
+			VertexMemory  memory;
+
+			memory.install( device.device( ), before.materials( ) );
+			memory.on_map_loaded( loaded );
+			memory.on_level_end( { } );
+			memory.install( device.device( ), after.materials( ) );
+			memory.on_map_loaded( loaded );
+
+			ReportedRun run{ &memory };
+			before.run( );
+			run.frame( 5 );
+			after.run( );
+			run.frame( 6 );
+
+			const texts_t expected{ "0 pending buffers=0", "6 failed buffers=0" };
+			return same( "late", run.close( "vertex_memory" ), expected );
+		}
+
 		// -- the documentation --
 
 		void keep_name( void* context, const char* name, const char* ) {
@@ -438,6 +586,8 @@ namespace p2sr::tests {
 		    { "report of the pacer", test_report_pacer },
 		    { "report of a pacer switched on again", test_report_pacer_restart },
 		    { "report of the driver's wait", test_report_driver_wait },
+		    { "report of the vertex memory", test_report_vertex_memory },
+		    { "report of vertex memory made late", test_report_vertex_memory_late },
 		    { "report states are documented", test_report_documented },
 		};
 	}
