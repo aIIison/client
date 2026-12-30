@@ -1046,7 +1046,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F91 | `coop_peer` | `0x37 coop_peer`, `0x37 workshop_coop`, `0x02 ui_lobby_noautostart` | `guest partner=p2sr protocol=9 challenge=on mode_owner=host …`; `client`: a coop workshop map is loaded without the game's own way there and its history |
 | F94 | `coop_remote_view` | `0x37 coop_remote_view` | `held` |
 | F95 | `coop_demo_hold` | `0x37 coop_demo_hold` | `holding pause_picture_hidden=on` |
-| F96 | `coop_progress_reset` | `0x37 coop_progress_reset`, `0x37 coop_run_reset` | `idle own=reset partner=unconfirmed failed=off` |
+| F96 | `coop_progress_reset` | `0x37 coop_progress_reset`, `0x37 coop_run_reset` | `idle own=reset partner=answered failed=off`; `off own=reset partner=no_answer` |
 | F97 | `coop_dialogue_reset` | `0x37 coop_dialogue_reset`, `0x37 coop_run_dialogue_reset` | `kept glados_spoken_flags0=cleared glados_spoken_flags1=failed …` |
 | F99 | `coop_transition_skip` | `0x37 coop_transition_skip` | `on` |
 | F100 | `coop_intro_skip` | `0x37 coop_intro_skip` | `on` |
@@ -1100,13 +1100,22 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F162 | `player_state_source` | `0x37 player_state_source` | `normal slot=-1` |
 | F163 | `automatic_pause` | `0x37 automatic_pause`, `0x08` | `holding startup_film=off cm_results=on workshop_results=off` |
 
-Four states tell a request from what came of it:
+Some states tell a request from what came of it:
 
 - `frame_queue_depth`: `frames` is how many the last frame's way to the render thread allows in flight, `asked` the row.
   `synchronous`: the game drew that frame without a queue. `unknown`: there was none yet.
 - `viewsnaps`: `loads_arm` is the route and the row, `last_load` what the last load did, whatever the hint shows or the
   player does later: `armed`, `no_key` (*Arm next snap* has none), `not_challenge_mode`, `switched_off`, `no_route`,
   `failed`, or `none` before any load. `viewsnap_armed` is the step that is armed now, and by whom.
+- `coop_progress_reset` (the lobby's *Reset progress*) and `coop_run_reset` (*Restart* of a coop run): how each player's
+  progress looked after the last reset. The first level after it has that, a later one has `none`. No demo names the partner.
+  - `own` is what this player's game showed: `reset` (no completed map), `kept` (completed maps are still there),
+    `unconfirmed` (the commands went out, and the game couldn't be read) or `none` (no reset).
+  - `partner` is how the other side showed: `answered` (their client said its own game shows no completed map),
+    `no_answer` (it was asked and didn't say so within 12 seconds), `not_asked` (the stock game, or a client that wasn't
+    linked yet), `same_game` (splitscreen, so `own` counts for both) or `none` (no reset with a partner of this name).
+  - `unknown`: a guest that heard of no reset, a guest's host (it doesn't say what its own game shows), a reset that is
+    under way or was cut short, or a partner without a name, who can't be told from the next one.
 - `coop_dialogue_reset` (the lobby's *Reset progress*) and `coop_run_dialogue_reset` (*Restart* of a coop run): each flag is
   `cleared`, `failed`, `unavailable` or `not_tried`, and the state is `reset` with all of them cleared, `kept` with one that
   isn't and `none` without a reset. The first level after the reset has it, a later one has `none`. A guest has `unknown`.

@@ -484,6 +484,11 @@ namespace p2sr::tests {
 			// this player's coop progress, as the game has it.
 			coop_lobby::coop_progress_t m_progress{ coop_lobby::coop_progress_t::kept };
 
+			// the partner, and whether their client answers a reset.
+			coop_partner_t m_partner{ coop_partner_t::splitscreen };
+			const char*    m_partner_name{ "" };
+			bool           m_answers{ };
+
 			void frames( std::int32_t count ) {
 				for( std::int32_t frame = 0; frame < count; ++frame )
 					m_events.dispatch( frame_event_t{ static_cast< std::uint64_t >( frame ), 1.0f / 60.0f, &m_state } );
@@ -527,6 +532,10 @@ namespace p2sr::tests {
 				return from( context ).m_progress;
 			}
 
+			static bool answers( void* context, std::uint32_t ) {
+				return from( context ).m_answers;
+			}
+
 			static run_mode_t mode( void* context ) {
 				return from( context ).m_mode;
 			}
@@ -554,16 +563,17 @@ namespace p2sr::tests {
 				// everything restart does to the game is collected by the functions above.
 				restart_sources_t sources{ &m_events, &m_config, &m_timer, &m_state,
 				                           collect_command, this, nullptr, nullptr };
-				sources.m_fullgame          = &m_fullgame;
-				sources.m_reset             = { load_save, start_map, this, { collect_command, set_global, this } };
-				sources.m_reset.m_coop_wait = { coop_progress, nullptr, nullptr, this };
-				sources.m_reset.m_partner   = []( void* ) { return coop_partner_t::splitscreen; };
-				sources.m_mode              = mode;
-				sources.m_mode_context      = this;
-				sources.m_ask_host          = ask_host;
-				sources.m_ask_context       = this;
-				sources.m_toast             = collect_toast;
-				sources.m_toast_context     = this;
+				sources.m_fullgame             = &m_fullgame;
+				sources.m_reset                = { load_save, start_map, this, { collect_command, set_global, this } };
+				sources.m_reset.m_coop_wait    = { coop_progress, []( void*, std::uint32_t ) { return true; }, answers, this };
+				sources.m_reset.m_partner      = []( void* context ) { return from( context ).m_partner; };
+				sources.m_reset.m_partner_name = []( void* context ) { return from( context ).m_partner_name; };
+				sources.m_mode                 = mode;
+				sources.m_mode_context         = this;
+				sources.m_ask_host             = ask_host;
+				sources.m_ask_context          = this;
+				sources.m_toast                = collect_toast;
+				sources.m_toast_context        = this;
 
 				return m_store.open( folder ) && m_config.load( folder ) &&
 				       m_timer.install( { &m_events, &m_store, nullptr } ) &&
@@ -949,6 +959,78 @@ namespace p2sr::tests {
 			return failed && all && guest && later;
 		}
 
+		// the level a coop host's Restart starts, or any other.
+		std::string progress_at_load( reset_rig_t& rig ) {
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 10 } );
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+
+			return states_of( rig.m_restart )[ "coop_run_reset" ];
+		}
+
+		// Restart with this partner, long enough for a silent one.
+		void restart_with( reset_rig_t& rig, coop_partner_t partner, const char* name, bool answers ) {
+			rig.m_partner      = partner;
+			rig.m_partner_name = name;
+			rig.m_answers      = answers;
+
+			rig.m_restart.request( );
+			rig.frames( 800 );
+		}
+
+		// the course's first demo says how Restart's reset showed on both sides. a later level, one with somebody else
+		// and one after a reset that was cut short have no confirmation.
+		bool test_progress_after_restart( ) {
+			const TempFolder folder{ "restart_progress" };
+			reset_rig_t      rig;
+
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			copy_text( rig.m_state.m_map, "mp_coop_doors" );
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.m_progress          = coop_lobby::coop_progress_t::cleared;
+			rig.m_fullgame.set_category( "coop_c1", false );
+
+			// on one computer.
+			restart_with( rig, coop_partner_t::splitscreen, "", false );
+			const std::string together = progress_at_load( rig );
+
+			// a partner whose client answers, and the level after it.
+			restart_with( rig, coop_partner_t::p2sr, "Atlas", true );
+			const std::string answered = progress_at_load( rig );
+			const std::string later    = progress_at_load( rig );
+
+			// one that stays silent.
+			restart_with( rig, coop_partner_t::p2sr, "Atlas", false );
+			const std::string silent = progress_at_load( rig );
+
+			// somebody else in the level, and somebody without a name.
+			restart_with( rig, coop_partner_t::p2sr, "Atlas", true );
+			rig.m_partner_name      = "P-body";
+			const std::string other = progress_at_load( rig );
+
+			restart_with( rig, coop_partner_t::p2sr, "", true );
+			const std::string nameless = progress_at_load( rig );
+
+			// the level ends before anything showed.
+			rig.m_partner_name = "Atlas";
+			rig.m_restart.request( );
+			const std::string cut_short = progress_at_load( rig );
+
+			const bool told = together == "off own=reset partner=same_game" && answered == "off own=reset partner=answered" &&
+			                  silent == "off own=reset partner=no_answer";
+
+			const bool dropped = later == "off own=none partner=none" && other == "off own=reset partner=none" &&
+			                     nameless == "off own=reset partner=unknown" &&
+			                     cut_short == "off own=unconfirmed partner=unknown";
+
+			if( !told || !dropped )
+				std::printf( "\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n", together.c_str( ), answered.c_str( ),
+				             silent.c_str( ), later.c_str( ), other.c_str( ), nameless.c_str( ), cut_short.c_str( ) );
+
+			return told && dropped;
+		}
+
 		game_restart::resume_t full_resume( ) {
 			game_restart::resume_t written{ };
 			written.m_instant      = true;
@@ -1199,6 +1281,7 @@ namespace p2sr::tests {
 		    { "restart plans that reset a run", test_resets_run },
 		    { "restart fullgame reset", test_fullgame_reset },
 		    { "restart dialogue reset in demos", test_dialogue_after_restart },
+		    { "restart progress reset in demos", test_progress_after_restart },
 		    { "restart progress timeout", test_restart_progress_timeout },
 		    { "restart Solo Co-op run", test_solo_reset },
 		    { "restart level as an online host", test_online_host_restart },
