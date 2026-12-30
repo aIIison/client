@@ -37,7 +37,7 @@ namespace p2sr::workshop {
 		void stop( );
 
 	private:
-		// Steam delivers replies together. A page of replies can stall the game for 200 ms (#2236).
+		// Steam delivers replies together. A full page of names in one frame can stall the game.
 		static constexpr int   request_limit{ 2 };
 		static constexpr float request_seconds{ 0.3f };
 
