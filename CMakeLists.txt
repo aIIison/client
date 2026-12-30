@@ -197,7 +197,20 @@ if(MSVC)
     PDB_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>"
   )
 else()
-  target_link_options(p2sr_core PRIVATE -Wl,--no-undefined)
+  # the game loads the core first. hide even the static runtime and the templates from its headers
+  # so the game's modules keep using their own C++ library.
+  set(P2SR_CORE_EXPORTS "${CMAKE_CURRENT_BINARY_DIR}/p2sr_core.map")
+  file(CONFIGURE OUTPUT "${P2SR_CORE_EXPORTS}" CONTENT [=[
+{
+  global:
+    __libc_start_main;
+    p2sr_core_version;
+    vkNegotiateLoaderLayerInterfaceVersion;
+  local: *;
+};
+]=])
+  set_property(TARGET p2sr_core APPEND PROPERTY LINK_DEPENDS "${P2SR_CORE_EXPORTS}")
+  target_link_options(p2sr_core PRIVATE -Wl,--no-undefined "-Wl,--version-script=${P2SR_CORE_EXPORTS}")
   target_link_libraries(p2sr_core PRIVATE ${CMAKE_DL_LIBS} pthread)
 endif()
 
@@ -310,6 +323,8 @@ endif()
 if(UNIX)
   add_test(NAME boot_script COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/test_boot.sh $<TARGET_FILE:p2sr> $<TARGET_FILE:p2sr_core>)
   add_test(NAME get_script COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/test_get.sh)
+  add_test(NAME linux_exports COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/check_exports.sh
+    $<TARGET_FILE:p2sr_core> $<TARGET_FILE:p2sr> $<TARGET_FILE:test_mod> $<TARGET_FILE:hud_value> $<TARGET_FILE:livesplit>)
 endif()
 
 # what CI builds starts on systems with this glibc or a newer one (scripts/linux_sysroot.sh). a build
