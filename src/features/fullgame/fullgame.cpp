@@ -207,7 +207,10 @@ namespace p2sr::fullgame {
 		const chapter_setup_t wanted = setup( );
 
 		report.state( "fullgame_chapter_betsrighter", setup_word( wanted.m_betsrighter, m_given.m_betsrighter ) );
+		report.value( "chosen", wanted.m_betsrighter );
+
 		report.state( "fullgame_chapter_fly", setup_word( wanted.m_fly, m_given.m_fly ) );
+		report.value( "chosen", wanted.m_fly );
 	}
 
 	const char* Timer::setup_word( bool wanted, bool given ) const noexcept {
@@ -217,7 +220,7 @@ namespace p2sr::fullgame {
 		if( !wanted )
 			return "off";
 
-		return m_setup_pending ? "requested" : "on";
+		return m_setup_pending ? "requested" : "not_given";
 	}
 
 	// -- the rules --
@@ -384,8 +387,10 @@ namespace p2sr::fullgame {
 		// reset and the start rule begins the next one.
 		const std::int32_t ticks = m_level_ticks + extra_ticks( );
 
-		if( first_map )
+		if( first_map ) {
 			end( attempt_result_t::reset, ticks, "a new game" );
+			m_given = { };
+		}
 		else
 			map_split( m_map, ticks );
 	}

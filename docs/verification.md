@@ -1032,8 +1032,8 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F69 | `no_small_angle_decay` | `0x23 no_small_angle_decay` | `1 active allowed` |
 | F70 | `load_delay` | `0x37 load_delay` | `on ms=500 waited_ms=500` |
 | F74 | `fullgame_start` | `0x70`, `0x2C` | `category sp; … start vault …`; the save and its hash |
-| F76 | `fullgame_chapter_betsrighter` | `0x37 fullgame_chapter_betsrighter` | `applied` |
-| F77 | `fullgame_chapter_fly` | `0x37 fullgame_chapter_fly` | `failed` |
+| F76 | `fullgame_chapter_betsrighter` | `0x37 fullgame_chapter_betsrighter` | `applied chosen=on`: what the player got when the run's first map began, and what is chosen now. `requested` before the spawn; `not_given`: chosen, but no run began with it |
+| F77 | `fullgame_chapter_fly` | `0x37 fullgame_chapter_fly` | `failed chosen=on`: the client tried and couldn't; the words are those of F76 |
 | F79 | `timer_source` | `0x37 timer_source` | `following chamber=host full_game=own` |
 | F80 | `slow_walk` | `0x37 slow_walk` | `on speed=100` |
 | F81 | `multi_action_release` | `0x37 multi_action_release`, `0x30` | `on` |
