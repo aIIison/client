@@ -1,9 +1,11 @@
 #include "render_hook.h"
 #include "display_adjustments.h"
+#include "fake_cvars.h"
 #include "present_path.h"
 #include "game_profile.h"
 #include "opcodes.h"
 #include "pattern.h"
+#include "report_test_support.h"
 
 #include "tests.h"
 
@@ -342,7 +344,28 @@ namespace p2sr::tests {
 			       viewport_scale_active( 1.0f / 640.0f );
 		}
 
+		// the render scale's cheat flag is off while the display's part is in, whatever the scale is.
+		bool test_access_report( ) {
+			sdk::ConVar gamma = fake_variable( "mat_monitorgamma", 2.2f, 0 );
+			sdk::ConVar scale = fake_variable( "mat_viewportscale", 1.0f, sdk::FCVAR_CHEAT );
+
+			sdk::ICvar* const engine  = fake_cvar_t::start( );
+			fake_cvar_t::m_registered = { &gamma, &scale };
+
+			DisplayAdjustments display;
+			const bool         before = states_of( display )[ "cvar_access_display" ] == "unavailable";
+			const bool         lifted = display.install( engine ) &&
+			                    states_of( display )[ "cvar_access_display" ] == "changed mat_viewportscale=16384";
+
+			display.remove( );
+			const bool after = states_of( display )[ "cvar_access_display" ] == "restored" &&
+			                   scale.m_nFlags == sdk::FCVAR_CHEAT && scale.GetFloat( ) == 1.0f;
+
+			return before && lifted && after;
+		}
+
 		constexpr test_t tests[]{
+		    { "display cvar access report", test_access_report },
 		    { "ui render states", test_render_states },
 		    { "display gamma curve", test_monitor_gamma_curve },
 		    { "display intensity", test_intensity_clamp },

@@ -15,6 +15,7 @@ namespace p2sr {
 
 		void install( ) override;
 		void remove( ) override;
+		void report( Report& report ) const override;
 
 		const portal2_modules_t& modules( ) const noexcept {
 			return m_modules;

@@ -101,7 +101,8 @@ namespace p2sr {
 			return m_viewport_commit.installed( );
 		}
 
-		// display_intensity, window_gamma, render_scale: what the passes do to the picture now.
+		// display_intensity, window_gamma, render_scale: what the passes do to the picture now. cvar_access_display: the
+		// cvars it lets the player set.
 		void report( Report& report ) const;
 
 		std::uint64_t gamma_passes( ) const noexcept {
