@@ -121,6 +121,9 @@ namespace p2sr {
 			m_pacer.set_rate( rate );
 		}
 
+		// whether the pacing knows when frames should start, for a demo's report. game thread.
+		pacer_state_t pacer_state( ) const noexcept;
+
 		// what the presenting thread reports to the pacing; the render hook takes it (RenderHook::set_present_timing).
 		present_timing_t& present_timing( ) noexcept {
 			return m_timing;

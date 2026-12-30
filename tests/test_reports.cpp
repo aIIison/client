@@ -3,10 +3,12 @@
 #include "demo_support.h"
 #include "demos/demo_stamps.h"
 #include "events.h"
+#include "latency/latency_pacer.h"
 #include "report.h"
 #include "test_support.h"
 #include "text.h"
 #include "tests.h"
+#include "vulkan_layer.h"
 
 #include <cstdio>
 #include <regex>
@@ -261,6 +263,113 @@ namespace p2sr::tests {
 			return found.size( ) == 2 && found.front( ).substr( 2 ) == found.back( ).substr( 2 );
 		}
 
+		// -- frame pacing --
+
+		// frames that queue behind the GPU, one each 5 ms.
+		class PacedFrames {
+		public:
+			PacedFrames( ) {
+				m_pacer.set_on( true );
+			}
+
+			// some more of them end.
+			void end( std::uint64_t count ) {
+				for( const std::uint64_t last = m_frame + count; m_frame < last; ) {
+					m_now += 0.005;
+					m_pacer.started( ++m_frame, m_now - 0.015, m_now - 0.015, false );
+					m_pacer.finished( { m_frame, m_now - 0.01, m_now, 0.0 } );
+				}
+			}
+
+			const char* state( ) const {
+				return pacer_state_name( m_pacer.state( m_now ) );
+			}
+
+			LatencyPacer m_pacer;
+			double       m_now{ 1.0 };
+
+		private:
+			std::uint64_t m_frame{ };
+		};
+
+		// a frame of the game at a tick, whose limiter stands for the pacing.
+		void frame_of( ReportedRun& run, const PacedFrames& frames, std::int32_t tick ) {
+			run.m_limiter.m_word = frames.state( );
+			run.frame( tick );
+		}
+
+		// many frames of one length, then one at a tick, whose limiter is fixed while the driver waits.
+		void frames_of( ReportedRun& run, LongFrames& long_frames, double length, std::int32_t tick ) {
+			for( int frame = 0; frame < 200; ++frame )
+				long_frames.follow( length );
+
+			run.m_limiter.m_fixed = long_frames.on( );
+			run.frame( tick );
+		}
+
+		// a demo tells when the client's pacing has frames to go by, loses them and gets them back, also when it begins
+		// in the middle of it. what is chosen stays the same all the while.
+		bool test_report_pacer( ) {
+			PacedFrames frames;
+			ReportedRun run;
+			frame_of( run, frames, 5 );
+
+			frames.end( 10 );
+			frame_of( run, frames, 6 );
+
+			frames.m_now += 2.0 * LatencyPacer::stale_after;
+			frame_of( run, frames, 7 );
+			frame_of( run, frames, 8 );
+
+			const std::string rest{ " cap=300 carry=0.5 fixed=off source=own_setting" };
+			const texts_t     lost{ "0 precise" + rest, "5 waiting" + rest, "6 usable" + rest, "7 lost" + rest };
+			const bool        loses = same( "lost", run.close( ), lost );
+
+			// the next demo begins without usable frames.
+			run.m_sink.open( );
+			frames.end( 10 );
+			frame_of( run, frames, 12 );
+
+			frames.m_pacer.set_on( false );
+			frame_of( run, frames, 13 );
+
+			const texts_t back{ "8 lost" + rest, "12 usable" + rest, "13 off" + rest };
+			return same( "back", run.close( ), back ) && loses;
+		}
+
+		// it waits for its first frames again after it was off, not for lost ones.
+		bool test_report_pacer_restart( ) {
+			PacedFrames frames;
+			frames.end( 10 );
+			frames.m_pacer.set_on( false );
+			frames.m_now += 2.0 * LatencyPacer::stale_after;
+			frames.m_pacer.set_on( true );
+
+			return std::string{ frames.state( ) } == "waiting";
+		}
+
+		// Reflex's wait goes off and on with the length of the frames, and a demo has both changes. the pacing goes on.
+		bool test_report_driver_wait( ) {
+			LongFrames  long_frames;
+			PacedFrames frames;
+			ReportedRun run;
+			frames.end( 10 );
+			run.m_limiter.m_word = frames.state( );
+
+			// between the two lengths it stays what it was.
+			const double between = ( LongFrames::too_short + LongFrames::long_enough ) / 2.0;
+			frames_of( run, long_frames, 0.004, 5 );
+			frames_of( run, long_frames, between, 6 );
+			frames_of( run, long_frames, 0.001, 7 );
+			frames_of( run, long_frames, between, 8 );
+			frames_of( run, long_frames, 0.004, 9 );
+
+			const std::string on{ " usable cap=300 carry=0.5 fixed=on source=own_setting" };
+			const std::string off{ " usable cap=300 carry=0.5 fixed=off source=own_setting" };
+
+			return same( "driver wait", run.close( ), { "0" + off, "5" + on, "7" + off, "9" + on } );
+		}
+
 		// -- the documentation --
 
 		void keep_name( void* context, const char* name, const char* ) {
@@ -325,6 +434,9 @@ namespace p2sr::tests {
 		    { "report of a last change", test_report_last_change },
 		    { "report without room", test_report_cut },
 		    { "report after a rewind", test_report_rewound },
+		    { "report of the pacer", test_report_pacer },
+		    { "report of a pacer switched on again", test_report_pacer_restart },
+		    { "report of the driver's wait", test_report_driver_wait },
 		    { "report states are documented", test_report_documented },
 		};
 	}
