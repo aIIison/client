@@ -64,12 +64,12 @@ namespace p2sr {
 		// DXVK's presenting thread only, which submits all of the game's work too: the frame it last presented, whether
 		// something of the next one was submitted, and what the GPU signals after the last submission, and after the last
 		// one that drew the frame. the ones after that only copy it to the screen's picture and end it.
-		std::uint64_t   m_last_frame{ };
-		bool            m_frame_submitted{ };
-		gpu_signal_t    m_done{ };
-		gpu_signal_t    m_drawn{ };
-		bool            m_copied{ };
-		std::int64_t    m_submitted_ns{ };
+		std::uint64_t m_last_frame{ };
+		bool          m_frame_submitted{ };
+		gpu_signal_t  m_done{ };
+		gpu_signal_t  m_drawn{ };
+		bool          m_copied{ };
+		std::int64_t  m_submitted_ns{ };
 
 		// DXVK's present ids and the ones the layer gave the same Presents, for its
 		// vkWaitForPresentKHR: a slot per id, DXVK's written last.

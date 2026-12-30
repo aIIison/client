@@ -8,8 +8,7 @@
 
 namespace p2sr {
 	namespace {
-		// one of the two rows, Off by default. the description fits the Video page's (under 160 bytes): what the row
-		// does, and that it replaces Low latency's pacing rather than adding to it.
+		// one of the two rows, Off by default. the description fits the Video page's (under 160 bytes).
 		setting_info_t latency_row( const char* name, const char* label, const char* description ) {
 			setting_info_t row{ };
 
@@ -36,14 +35,14 @@ namespace p2sr {
 	bool LatencyRows::add( Config& config ) {
 		// NVIDIA's.
 		setting_info_t reflex = latency_row( reflex_setting, "NVIDIA Reflex",
-		                                     "In place of Low latency. Less delay only with an FPS cap below what your GPU can draw." );
+		                                     "Low latency together with your NVIDIA card's own mode for it. Boost also keeps the card's speed up." );
 
 		reflex.m_choices      = m_reflex_choices;
 		reflex.m_choice_count = std::size( m_reflex_choices );
 
 		// AMD's.
 		setting_info_t anti_lag = latency_row( anti_lag_setting, "AMD Anti-Lag 2",
-		                                       "Shortens the time from your input to the screen, in place of Low latency." );
+		                                       "Low latency together with your AMD card's own mode for it." );
 
 		anti_lag.m_choices      = m_anti_lag_choices;
 		anti_lag.m_choice_count = std::size( m_anti_lag_choices );

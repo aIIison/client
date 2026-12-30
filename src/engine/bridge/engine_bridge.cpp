@@ -152,6 +152,17 @@ namespace p2sr {
 			print( context, line );
 	}
 
+	void EngineBridge::set_frame_trace( FrameMetrics* metrics, trace_fn_t trace, void* context ) noexcept {
+		m_metrics       = metrics;
+		m_trace         = trace;
+		m_trace_context = context;
+		m_key_releases.set_frame_trace( metrics );
+	}
+
+	void EngineBridge::set_frame_recorded( void ( *recorded )( ) ) noexcept {
+		m_frame_recorded = recorded;
+	}
+
 	void EngineBridge::print_status( print_fn_t print, void* context ) const {
 		if( !print )
 			return;

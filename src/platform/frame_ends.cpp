@@ -122,7 +122,9 @@ namespace p2sr {
 			return;
 
 		// it holds the mutex until it sleeps.
-		{ std::lock_guard asleep{ m_mutex }; }
+		{
+			std::lock_guard asleep{ m_mutex };
+		}
 		m_wake.notify_one( );
 	}
 

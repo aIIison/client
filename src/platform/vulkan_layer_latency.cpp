@@ -17,6 +17,15 @@ namespace p2sr {
 		// latency's pacing never holds a frame longer either.
 		constexpr std::uint64_t sleep_timeout_ns{ 100'000'000 };
 
+		// NVIDIA's low-latency mode holds frames in steps of about 1.6 ms, which costs short ones much of their rate
+		// (docs/re/latency.md): it goes off below the first length and comes back above the second, in seconds.
+		constexpr double too_short{ 0.0025 };
+		constexpr double long_enough{ 0.0028 };
+
+		// the average length follows each frame by this much, and one frame, like a load's, counts as this at most.
+		constexpr double length_follow{ 1.0 / 32.0 };
+		constexpr double longest_length{ 0.01 };
+
 		// sleeps in a row that time out before Reflex is given up.
 		constexpr std::int32_t max_timeouts_in_row{ 3 };
 
@@ -85,11 +94,6 @@ namespace p2sr {
 		return true;
 	}
 
-	bool VulkanLayer::marking( ) const noexcept {
-		return m_frame_ends.pacing( ) || m_low_latency.load( std::memory_order_relaxed ) ||
-		       ( m_collecting.load( std::memory_order_relaxed ) && supported( ) == latency_path_t::reflex );
-	}
-
 	const char* VulkanLayer::problem( ) const noexcept {
 		if( const char* boot = m_boot_problem.load( std::memory_order_acquire ) )
 			return boot;
@@ -118,8 +122,10 @@ namespace p2sr {
 	}
 
 	void VulkanLayer::apply_sleep_mode( layer_device_t& device, VkSwapchainKHR swapchain ) noexcept {
-		const bool on    = m_low_latency.load( std::memory_order_relaxed );
-		const bool boost = on && m_boost.load( std::memory_order_relaxed );
+		// boost works without the mode too.
+		const bool runs  = m_low_latency.load( std::memory_order_relaxed );
+		const bool on    = runs && m_long_frames.load( std::memory_order_relaxed );
+		const bool boost = runs && m_boost.load( std::memory_order_relaxed );
 
 		VkLatencySleepModeInfoNV mode{ };
 		mode.sType           = VK_STRUCTURE_TYPE_LATENCY_SLEEP_MODE_INFO_NV;
@@ -127,6 +133,25 @@ namespace p2sr {
 		mode.lowLatencyBoost = boost ? VK_TRUE : VK_FALSE;
 		if( device.m_set_sleep_mode( device.m_device, swapchain, &mode ) != VK_SUCCESS && on )
 			give_up( device, "the NVIDIA driver refused Reflex's sleep mode" );
+	}
+
+	void VulkanLayer::follow_frame_length( layer_device_t& device ) noexcept {
+		const std::int64_t now    = os::steady_ns( );
+		const double       length = static_cast< double >( now - m_begun_ns ) / 1e9;
+
+		m_begun_ns = now;
+		m_frame_length += ( std::min( length, longest_length ) - m_frame_length ) * length_follow;
+
+		const bool were_long = m_long_frames.load( std::memory_order_relaxed );
+		const bool long_ones = m_frame_length > ( were_long ? too_short : long_enough );
+		if( long_ones == were_long )
+			return;
+
+		m_long_frames.store( long_ones, std::memory_order_relaxed );
+
+		const VkSwapchainKHR swapchain = device.m_swapchain.load( );
+		if( swapchain && submits_to_reflex( device ) )
+			apply_sleep_mode( device, swapchain );
 	}
 
 	// whether the frames are marked for Reflex.
@@ -219,8 +244,8 @@ namespace p2sr {
 		if( layer_device_t* device = enter( ) ) {
 			const VkSwapchainKHR swapchain = device->m_swapchain.load( );
 			const latency_path_t have      = device->m_path.load( std::memory_order_relaxed );
-			if( swapchain && have == latency_path_t::reflex )
-				slept = reflex_sleep( *device, swapchain );
+			if( have == latency_path_t::reflex )
+				slept = swapchain && m_long_frames.load( std::memory_order_relaxed ) && reflex_sleep( *device, swapchain );
 			else if( have == latency_path_t::anti_lag ) {
 				run_anti_lag( *device, VK_ANTI_LAG_STAGE_INPUT_AMD, m_frames.next( ) );
 				slept = true;
@@ -240,6 +265,7 @@ namespace p2sr {
 		const std::uint64_t frame = m_frames.begin( );
 
 		if( layer_device_t* device = enter( ) ) {
+			follow_frame_length( *device );
 			marker( *device, frame, VK_LATENCY_MARKER_SIMULATION_START_NV );
 
 			// the HUD's render time only while Reflex runs, whose markers are set then.

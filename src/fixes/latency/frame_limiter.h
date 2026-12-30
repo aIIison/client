@@ -139,7 +139,7 @@ namespace p2sr {
 			return m_priority.m_raised;
 		}
 
-		// what held frames back last: the client's pacing or a vendor's path through the client's Vulkan layer.
+		// what held frames back last: the client's pacing alone, or a vendor's path with it.
 		latency_path_t latency_path( ) const noexcept {
 			return m_path.load( std::memory_order_relaxed );
 		}
@@ -169,14 +169,14 @@ namespace p2sr {
 
 		// the check's steps, in their order.
 		bool   frame_ready( sdk::CEngine* engine, float accumulated, float* target ) noexcept;
-		bool   follow_latency_rows( bool low_latency, bool& marked ) noexcept;
+		bool   follow_latency_rows( bool low_latency ) noexcept;
 		void   update_priority( bool raise ) noexcept;
 		bool   driver_wait( ) noexcept;
 		bool   presents_recent( ) const noexcept;
 		void   learn_frame_ends( ) noexcept;
 		double paced_start( ) noexcept;
 		void   wait_for( double seconds ) noexcept;
-		void   start_frame( double at, bool marked ) noexcept;
+		void   start_frame( double at, bool paced ) noexcept;
 
 		static FrameLimiter* m_instance;
 
@@ -206,16 +206,15 @@ namespace p2sr {
 		double           m_next_tick{ };
 
 		sdk::CGlobalVarsBase* const* m_globals{ };
-		double           m_forced_interval{ };
+		double                       m_forced_interval{ };
 
 		// the game thread's own priority, to give back.
 		os::thread_priority_t m_priority{ };
 		bool                  m_priority_wanted{ };
 
-		// the vendor's path: whether this frame's driver wait ran, and whether the running frame is one the layer
-		// marks.
+		// whether this frame's driver wait ran, and whether the layer follows the running frame.
 		bool                          m_vendor_slept{ };
-		bool                          m_vendor_frame{ };
+		bool                          m_layer_frame{ };
 		std::atomic< latency_path_t > m_path{ };
 
 		// for p2sr_feature.

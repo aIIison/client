@@ -45,7 +45,7 @@ namespace p2sr {
 			std::uint32_t         m_generation;
 		};
 
-		FrameEnds( ) : m_gpu{ *this, &FrameEnds::wait_for_gpu }, m_display{ *this, &FrameEnds::wait_for_display } { }
+		FrameEnds( ) : m_gpu{ *this, &FrameEnds::wait_for_gpu }, m_display{ *this, &FrameEnds::wait_for_display } {}
 
 		// who wants to know. metrics: the frame trace, null for none.
 		void set_metrics( FrameMetrics* metrics ) noexcept {
@@ -82,7 +82,7 @@ namespace p2sr {
 		public:
 			using wait_fn_t = void ( FrameEnds::* )( present_t& present ) noexcept;
 
-			Waiter( FrameEnds& owner, wait_fn_t wait ) : m_owner{ owner }, m_wait{ wait } { }
+			Waiter( FrameEnds& owner, wait_fn_t wait ) : m_owner{ owner }, m_wait{ wait } {}
 
 			// one thread's only.
 			void add( const present_t& present ) noexcept;

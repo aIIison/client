@@ -6,11 +6,11 @@
 #include <cstdint>
 
 namespace p2sr {
-	// which way Low latency holds frames back on this GPU: a vendor's own path through the
-	// client's Vulkan layer (platform/vulkan_layer.h), or the client's pacing
-	// (fixes/latency/latency_pacer.h) on every other GPU.
+	// what holds frames back: the client's pacing (fixes/latency/latency_pacer.h), alone or with
+	// the GPU vendor's own low-latency mode through the client's Vulkan layer
+	// (platform/vulkan_layer.h).
 	enum class latency_path_t : std::uint8_t {
-		client,    // the client's pacing
+		client,    // the client's pacing alone
 		reflex,    // NVIDIA Reflex: VK_NV_low_latency2
 		anti_lag,  // AMD Anti-Lag 2: VK_AMD_anti_lag
 	};

@@ -42,8 +42,6 @@ namespace p2sr {
 		// the GPU has, for the Video page's rows, on a thread of its own.
 		void start_probe( ) noexcept;
 
-		static inline std::atomic< int > m_try{ };
-
 		bool loaded( ) const noexcept {
 			return m_loaded.load( std::memory_order_acquire );
 		}
@@ -95,10 +93,6 @@ namespace p2sr {
 		// found; false while neither is known.
 		bool offered( latency_path_t& out ) const noexcept;
 
-		// whether frame_begin and its markers run this frame (the client's pacing or the vendor
-		// path in use, or timings being collected).
-		bool marking( ) const noexcept;
-
 		// how each frame ends, for the client's pacing and the frame trace.
 		FrameEnds& frame_ends( ) noexcept {
 			return m_frame_ends;
@@ -109,11 +103,13 @@ namespace p2sr {
 		}
 
 		// every frame: whether a vendor path may run (not while p2sr_pacing_test forces the
-		// client's). the driver's low-latency mode follows it and the chosen path.
+		// client's). the driver's low-latency mode follows it, the chosen path and the frames'
+		// length.
 		void set_low_latency( bool row_on ) noexcept;
 
 		// before the next frame reads its input: the driver's wait (Reflex's sleep or
-		// Anti-Lag 2's input stage). false when it couldn't: problem( ) says why.
+		// Anti-Lag 2's input stage). false without one: the frames are too short for Reflex's, or
+		// it failed (problem( ) says why).
 		bool sleep( ) noexcept;
 
 		// a frame runs from here (its id), its drawing is recorded, and it ends at
@@ -202,6 +198,7 @@ namespace p2sr {
 		// takes a vendor path away from the device; the client's pacing runs from now on.
 		void give_up( layer_device_t& device, const char* why ) noexcept;
 
+		void follow_frame_length( layer_device_t& device ) noexcept;
 		void apply_sleep_mode( layer_device_t& device, vk::VkSwapchainKHR swapchain ) noexcept;
 		bool reflex_sleep( layer_device_t& device, vk::VkSwapchainKHR swapchain ) noexcept;
 		bool submits_to_reflex( const layer_device_t& device ) const noexcept;
@@ -236,6 +233,11 @@ namespace p2sr {
 		std::int32_t   m_timeouts_in_row{ };
 		bool           m_sleep_mode{ };   // as last set, game thread
 		bool           m_sleep_boost{ };  // likewise
+
+		// Reflex's own wait runs only while the frames are long enough for it.
+		std::atomic_bool m_long_frames{ };
+		double           m_frame_length{ };  // their average, in seconds
+		std::int64_t     m_begun_ns{ };      // the last one's start
 
 		FrameEnds m_frame_ends;
 

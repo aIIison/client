@@ -149,7 +149,7 @@ namespace p2sr {
 		m_returned_at  = 0.0;
 		m_call_gap     = call_gap_t{ };
 		m_vendor_slept = false;
-		m_vendor_frame = false;
+		m_layer_frame  = false;
 		m_path.store( latency_path_t::client, std::memory_order_relaxed );
 		m_wait.close( );
 
@@ -197,9 +197,9 @@ namespace p2sr {
 		// the next host call takes this back out of its frame time.
 		limiter->m_carried = engine->m_accumulated_time;
 
-		// the frame the vendor's path marked ends here.
-		if( limiter->m_vendor_frame ) {
-			limiter->m_vendor_frame = false;
+		// the frame the layer follows ends here.
+		if( limiter->m_layer_frame ) {
+			limiter->m_layer_frame = false;
 			vulkan_layer( ).frame_end( );
 		}
 	}
@@ -229,8 +229,8 @@ namespace p2sr {
 		const bool ready       = m_FrameReady.original( engine, accumulated, target );
 		const bool precise     = on( );
 		const bool low_latency = m_low_latency.load( std::memory_order_relaxed );
-		bool       marked{ };
-		const bool vendor = follow_latency_rows( low_latency, marked );
+		const bool vendor      = follow_latency_rows( low_latency );
+		const bool paces       = low_latency || vendor;
 
 		// this call's time: CEngine::Frame stored it just before the check.
 		const double now = engine->m_previous_time;
@@ -250,19 +250,19 @@ namespace p2sr {
 		timing.m_accumulated = accumulated;
 		timing.m_target      = target ? *target : 0.0f;
 		timing.m_precise     = precise;
-		timing.m_paced_start = low_latency && !vendor ? paced_start( ) : 0.0;
+		timing.m_paced_start = paces ? paced_start( ) : 0.0;
 		timing.m_carried     = m_carried;
 
 		// how long until the frame is due? a carry from the last frame holds this one too, even with the limiter just
 		// switched off or fps_max just changed.
-		const bool   holds     = precise || low_latency || m_carried > 0.0f;
+		const bool   holds     = precise || paces || m_carried > 0.0f;
 		const double due       = holds ? frame_due( timing ) : 0.0;
 		const double remaining = due > 0.0 ? due - sdk::Plat_FloatTime( ) : 0.0;
 
 		// nothing to wait for: the engine's answer stands.
 		if( !( remaining > 0.0 ) || remaining > max_wait ) {
 			if( ready )
-				start_frame( now, marked );
+				start_frame( now, paces );
 
 			return ready;
 		}
@@ -302,7 +302,7 @@ namespace p2sr {
 			timing.m_target      = target ? *target : 0.0f;
 
 			if( !( frame_due( timing ) > 0.0 ) ) {
-				start_frame( later, marked );
+				start_frame( later, paces );
 				return true;
 			}
 		}
@@ -311,11 +311,10 @@ namespace p2sr {
 		return not_yet( total, target );
 	}
 
-	// what the latency rows ask of this frame: whether a vendor's path runs, and in marked whether its frames are
-	// marked.
-	bool FrameLimiter::follow_latency_rows( bool low_latency, bool& marked ) noexcept {
+	// what the latency rows ask of this frame: whether a vendor's path runs.
+	bool FrameLimiter::follow_latency_rows( bool low_latency ) noexcept {
 		// the vendor's path the Video page's rows chose, where the client's Vulkan layer has it, whether or not Low
-		// latency is on. forced pacing (p2sr_pacing_test) keeps the client's.
+		// latency is on. forced pacing (p2sr_pacing_test) runs alone.
 		VulkanLayer& layer  = vulkan_layer( );
 		const bool   forced = m_forced_interval > 0.0;
 		layer.set_low_latency( !forced );
@@ -324,19 +323,17 @@ namespace p2sr {
 		const bool           vendor = path != latency_path_t::client;
 		m_path.store( path, std::memory_order_relaxed );
 
-		// the driver's wait follows the Presents, the client's pacing how the frames end.
+		// the driver's wait follows the Presents, the pacing how the frames end.
 		m_timing.m_enabled.store( vendor, std::memory_order_relaxed );
 
 		// both threads' priority goes with Low latency alone.
 		m_timing.m_raise_priority.store( low_latency, std::memory_order_relaxed );
 		update_priority( low_latency );
 
-		// the client's pacing steps aside for a vendor's path: the two would only add their waits.
-		layer.frame_ends( ).set_pacing( low_latency && !vendor );
+		// the pacing runs with a vendor's path too: a frame starts when both let it, and the pacing sees by itself how
+		// little is left to wait for.
+		layer.frame_ends( ).set_pacing( low_latency || vendor );
 		learn_frame_ends( );
-
-		// frames are marked while a path runs or its timings are collected.
-		marked = ( low_latency || vendor ) && layer.marking( );
 
 		return vendor;
 	}
@@ -415,15 +412,15 @@ namespace p2sr {
 		m_wait.until( os::wait_clock_t::now( ) + std::chrono::duration_cast< os::wait_duration_t >( duration ) );
 	}
 
-	void FrameLimiter::start_frame( double at, bool marked ) noexcept {
+	void FrameLimiter::start_frame( double at, bool paced ) noexcept {
 		m_last_start   = at;
 		m_vendor_slept = false;
 
 		// the layer marks the frame from its start to CEngine::Frame's tail.
-		if( marked ) {
+		if( paced ) {
 			const std::uint64_t frame   = vulkan_layer( ).frame_begin( );
 			const double        started = steady_seconds( );
-			m_vendor_frame              = true;
+			m_layer_frame               = true;
 
 			m_pacer.started( frame, m_ready_at, started, m_next_tick > 0.0 && started >= m_next_tick );
 		}

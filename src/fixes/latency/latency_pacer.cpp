@@ -20,34 +20,43 @@ namespace p2sr {
 		if( !( m_period > 0.0 ) )
 			return;
 
-		const int refreshes = std::max( 1, static_cast< int >( std::lround( ( reported - m_reported ) / m_period ) ) );
-		m_reported          = reported;
-		m_skipped           = refreshes == 2;
+		// counted from the refresh, as two late reports say little about the time between them.
+		const double passed    = ( reported - m_refresh ) / m_period;
+		const double refreshes = std::max( 1.0, std::floor( passed + early_room ) );
+
+		m_skipped = refreshes == 2.0;
 		m_refresh += m_period * refreshes;
 
-		// the first one, or one far from any refresh, which came at its own pace.
+		// one far from any refresh is the first one, or came at its own pace.
 		const double error = reported - m_refresh;
-		if( std::abs( error ) > m_period * lost ) {
-			m_refresh   = reported;
-			m_run_start = reported;
-			m_run       = 0;
+		if( std::abs( error ) > m_period * lost )
+			m_refresh = reported;
+		else
+			m_refresh += error * ( error < 0.0 ? follow_early : follow_late );
+
+		measure( reported, refreshes );
+	}
+
+	void DisplayClock::measure( double reported, double refreshes ) noexcept {
+		const double length = reported - m_measured_from;
+		m_measured += refreshes;
+
+		if( length < m_look )
+			return;
+
+		const double period = length / m_measured;
+		if( m_look > 0.0 && std::abs( period * m_rate - 1.0 ) < most_off ) {
+			m_period = period;
+			m_look   = length * 2.0;
 
 			return;
 		}
 
-		m_refresh += error * ( error < 0.0 ? follow_early : follow_late );
-
-		// the system's rate is a whole number: what the refreshes really take.
-		m_run += refreshes;
-		if( m_run < run )
-			return;
-
-		const double measured = ( reported - m_run_start ) / m_run;
-		if( std::abs( measured * m_rate - 1.0 ) < most_off )
-			m_period = measured;
-
-		m_run_start = reported;
-		m_run       = 0;
+		// the first report, or no steady ones: from here on.
+		m_period        = 1.0 / m_rate;
+		m_measured_from = reported;
+		m_measured      = 0.0;
+		m_look          = first_look;
 	}
 
 	// -- a queue --

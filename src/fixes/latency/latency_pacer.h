@@ -39,10 +39,13 @@ namespace p2sr {
 		}
 
 	private:
-		// the period is measured over this many refreshes. one this far from the system's rate is none: the frames came
-		// at their own pace.
-		static constexpr int    run{ 64 };
+		// the system's rate is a whole number, so the period is measured: first after this many seconds, then after
+		// twice as long each time. one this far from the system's rate is none: the frames came at their own pace.
+		static constexpr double first_look{ 0.25 };
 		static constexpr double most_off{ 0.02 };
+
+		// a report this much before a refresh, in refreshes, still is that one's.
+		static constexpr double early_room{ 0.25 };
 
 		// how fast the refresh follows a report that is early or late, and how far from it one starts over, in
 		// refreshes.
@@ -50,15 +53,17 @@ namespace p2sr {
 		static constexpr double follow_late{ 0.02 };
 		static constexpr double lost{ 0.4 };
 
+		void measure( double reported, double refreshes ) noexcept;
+
 		std::int32_t m_rate{ };
 		double       m_period{ };
 		double       m_refresh{ };
-		double       m_reported{ };
 		bool         m_skipped{ };
 
-		// the measurement under way.
-		double m_run_start{ };
-		int    m_run{ };
+		// the measurement: where it started, its refreshes so far, and how long it is at the next look.
+		double m_measured_from{ };
+		double m_measured{ };
+		double m_look{ };
 	};
 
 	// what frames wait their turn for: the GPU or the display.

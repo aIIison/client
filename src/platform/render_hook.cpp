@@ -273,7 +273,7 @@ namespace p2sr {
 		// Vulkan layer carries both to the Vulkan present DXVK makes later, on its own thread.
 		const std::uint32_t traced = metrics ? metrics->present_frame( called ) : 0;
 		vulkan_layer( ).present_begin( traced );
-		const HRESULT       result = original( device, source, destination, window, dirty );
+		const HRESULT result = original( device, source, destination, window, dirty );
 		vulkan_layer( ).present_end( );
 		timer.end( );
 
@@ -375,10 +375,10 @@ namespace p2sr {
 			display->begin_present( device );
 
 		draw_ui( display );
-		const bool          adjusted = display && display->draw_final_pass( device );
-		const present_fn_t  original = m_original_present.load( std::memory_order_acquire );
+		const bool         adjusted = display && display->draw_final_pass( device );
+		const present_fn_t original = m_original_present.load( std::memory_order_acquire );
 		vulkan_layer( ).present_begin( 0 );
-		const HRESULT       result   = original( device, nullptr, nullptr, nullptr, nullptr );
+		const HRESULT result = original( device, nullptr, nullptr, nullptr, nullptr );
 		vulkan_layer( ).present_end( );
 		const std::int64_t after = steady_us( );
 		if( adjusted )
