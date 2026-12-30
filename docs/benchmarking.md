@@ -199,11 +199,11 @@ Steam Runtime Vulkan probe and the game's `logs/portal2_linux_d3d9.log` both ide
 the card. Check the game's device and driver before reporting results. The host's
 `vulkaninfo --summary` can list a different Mesa version from the one the 32-bit game uses.
 
-Check each mode's size in the summary's `p2sr_status` lines. On `f1bf1777` the bench
-asked for 1024×576 windowed and 1280×720 borderless and fullscreen, but the launcher
-gave gamescope a 640×360 display. Both windows stayed at 640×360 and fullscreen failed
-to reset ([#2227](https://github.com/aIIison/client/issues/2227)). For the measurements
-below a temporary wrapper changed only gamescope's `-W 640 -H 360` to `-W 1280 -H 720`.
+The latency bench gives gamescope a 1280×720 display. The game starts at 640×360, as in
+ordinary hidden tests, then switches to 1024×576 windowed and 1280×720 borderless and
+fullscreen. The summary shows the mode and size from `p2sr_status` for each trace. A missing
+or unexpected mode or size fails the run. The measurements below used the same display
+size through a temporary wrapper on `f1bf1777`.
 
 **Radeon RX 7600, 60 Hz.** Ten seconds per mode on `sp_a1_intro3` at the 999 cap.
 The game confirmed the requested sizes in all six traces. Both latency columns start

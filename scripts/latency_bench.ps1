@@ -170,6 +170,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes) {
         FullSpeed      = $true
         TimeoutSeconds = $timeout
     }
+    if (-not $onWindows) { $arguments.GamescopeDisplay = $screen }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
 
@@ -189,7 +190,6 @@ function Invoke-Run([string]$Name, [string[]]$RunModes) {
     $trace = Join-Path $data 'logs/frame_metrics.csv'
     if (Test-Path -LiteralPath $trace) { Copy-Item -LiteralPath $trace -Destination (Join-Path $output "frame_metrics-$Name.csv") }
 
-    # the trace summaries, each after its mode's marker.
     # read the console: each mode's marker, then what the client said about it.
     $console = Join-Path $data 'logs/console.log'
     $current = ''
@@ -197,6 +197,7 @@ function Invoke-Run([string]$Name, [string[]]$RunModes) {
     foreach ($line in @(if (Test-Path -LiteralPath $console) { Get-Content -LiteralPath $console })) {
         $marker = [regex]::Match($line, '^p2sr_latency_mode (\w+)\s*$')
         if ($marker.Success) {
+            $last = ''
             $current = $marker.Groups[1].Value
             continue
         }
@@ -303,6 +304,23 @@ function Invoke-Run([string]$Name, [string[]]$RunModes) {
     }
 }
 
+# check the mode the render hook saw, even when a reset left the previous swapchain in place.
+function Test-VideoMode([string]$Name) {
+    $video = $modes[$Name]
+    $size = "$($video.Width)x$($video.Height)"
+    $kind = @{ windowed = 'window'; borderless = 'borderless window'; fullscreen = 'fullscreen' }
+    $expected = "$($kind[$Name]) $size"
+    $actual = $presentPaths[$Name]
+
+    if (-not $actual) { return "expected $expected, no present line in p2sr_status" }
+    if ($actual -notmatch "^$expected\b") { return "expected $expected, got $actual" }
+
+    $swapchain = $swapchains[$Name]
+    if ($swapchain.Size -and $swapchain.Size -ne $size) {
+        return "expected $expected, DXVK reported $($swapchain.Size)"
+    }
+}
+
 Invoke-Run 'run' $Mode
 
 # write the summary.
@@ -339,11 +357,11 @@ if ($NoLayer) { $settings += ' without the client''s Vulkan layer,' }
 if ($Commands) { $settings += ' commands ``' + ($Commands -join '; ') + '``,' }
 $dxvk = if ($script:dxvkVersion) { $script:dxvkVersion } else { 'unknown' }
 if ($script:dxvkDevice) { $dxvk += " on $script:dxvkDevice" }
-[void]$text.AppendLine("$settings $Seconds s per mode, $os, $shown, borderless and fullscreen at $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $dxvk.")
+[void]$text.AppendLine("$settings $Seconds s per mode, $os, $shown, requested screen size $($screen.Width)x$($screen.Height), core ``$hash``, DXVK $dxvk.")
 [void]$text.AppendLine()
 [void]$text.AppendLine('| Mode | Frames | Avg FPS | 1% low | 0.1% low | Frame time SD ms | Input to present p50 / p90 / p99 / max ms | Input to display p50 / p90 / p99 / max ms | Mouse msgs per frame avg / max | Present mode | Images |')
 [void]$text.AppendLine('|---|---:|---:|---:|---:|---:|---|---|---|---|---:|')
-$failed = $false
+$failures = [Collections.Generic.List[string]]::new()
 
 # one table row per mode.
 foreach ($name in $Mode) {
@@ -352,9 +370,18 @@ foreach ($name in $Mode) {
     $present = if ($swapchain) { $swapchain.PresentMode } else { 'not in the DXVK log' }
     $images = if ($swapchain) { $swapchain.Images } else { '-' }
     if (-not $result) {
-        $failed = $true
+        $failures.Add("${name}: no trace summary")
         [void]$text.AppendLine("| $name | no trace summary | | | | | | | | $present | $images |")
         continue
+    }
+
+    if (-not $onWindows) {
+        $problem = Test-VideoMode $name
+        if ($problem) {
+            $failures.Add("${name}: $problem")
+            [void]$text.AppendLine("| $name | invalid mode | | | | | | | | | |")
+            continue
+        }
     }
 
     $percentiles = '{0:N3} / {1:N3} / {2:N3} / {3:N3} ({4} frames)'
@@ -400,14 +427,12 @@ foreach ($name in $Mode) {
     [void]$text.AppendLine("- $name, driver timings (vkGetLatencyTimingsNV): $($timingLines[$name])")
 }
 
+foreach ($failure in $failures) { [void]$text.AppendLine("- FAIL: $failure") }
 foreach ($run in $runs) { [void]$text.AppendLine("- $run") }
 $text.ToString() | Set-Content -LiteralPath (Join-Path $output 'summary.md')
 Write-Host
 Write-Host $text.ToString()
 Write-Host "Results: $output"
-if ($failed) {
-    Write-Host 'FAIL: a mode has no trace summary'
-    exit 1
-}
+if ($failures.Count) { exit 1 }
 
 exit 0
