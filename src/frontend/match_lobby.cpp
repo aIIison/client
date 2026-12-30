@@ -309,11 +309,15 @@ namespace p2sr {
 		if( !state.m_partner )
 			return;
 
-		// the partner's name. the host is machine 0, and the guest machine 1.
+		// who that is. the host is machine 0, and the guest machine 1.
+		const bool host = state.m_role == lobby_role_t::host;
+
 		char path[ 48 ];
-		std::snprintf( path, sizeof( path ), "members/machine%d/player0/name",
-		               state.m_role == lobby_role_t::host ? 1 : 0 );
+		std::snprintf( path, sizeof( path ), "members/machine%d/player0/name", host ? 1 : 0 );
 		copy_text( state.m_partner_name, sdk::key_text( symbols, settings, path, "Partner" ) );
+
+		const std::uint64_t id = player_id( symbols, settings, !host );
+		state.m_partner_id     = id ? id : unknown_partner;
 	}
 
 	void MatchLobby::refresh( ) {

@@ -40,6 +40,10 @@ namespace p2sr {
 		std::uint64_t m_picture;  // its picture's file
 	};
 
+	// a partner's Steam ID where there is no partner, and where the session doesn't tell it.
+	inline constexpr std::uint64_t no_partner{ 0 };
+	inline constexpr std::uint64_t unknown_partner{ ~std::uint64_t{ 0 } };
+
 	struct lobby_state_t {
 		lobby_role_t  m_role;
 		lobby_phase_t m_phase;
@@ -48,6 +52,7 @@ namespace p2sr {
 		bool          m_partner;        // a second computer is in the session
 		bool          m_partner_ready;  // the host has the guest's ClientReadyToStart
 		char          m_partner_name[ 64 ];
+		std::uint64_t m_partner_id;  // tells them from the next one; no demo has it
 		char          m_map[ 128 ];  // game/map
 		char          m_mode[ 32 ];  // game/mode: coop_challenge, coop, coop_community
 		char          m_error[ 96 ];
@@ -62,6 +67,10 @@ namespace p2sr {
 	// "" without a partner, or without a session (null).
 	inline const char* partner_name( const lobby_state_t* session ) noexcept {
 		return session ? session->m_partner_name : "";
+	}
+
+	inline std::uint64_t partner_id( const lobby_state_t* session ) noexcept {
+		return session ? session->m_partner_id : no_partner;
 	}
 
 	// whether the session plays the campaign.

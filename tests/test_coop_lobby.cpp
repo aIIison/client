@@ -213,7 +213,7 @@ namespace p2sr::tests {
 			const sdk::KeyValues*    settings = settings_builder.build(
                 symbols, "settings",
                 "system { network LIVE access private } game { mode coop_challenge map mp_coop_doors } members { "
-			       "numMachines 2 machine0 { player0 { name Host } } machine1 { player0 { name Guest } } }" );
+			       "numMachines 2 machine0 { player0 { name Host xuid 76561190000000001 } } machine1 { player0 { name Guest } } }" );
 			const sdk::KeyValues* system = system_builder.build(
 			    symbols, "SysSessionData", "type host state lobby xuidReserve 109775241234567890" );
 			lobby_state_t state{ };
@@ -221,13 +221,15 @@ namespace p2sr::tests {
 			const bool host = state.m_role == lobby_role_t::host && state.m_phase == lobby_phase_t::lobby &&
 			                  state.m_lobby == 109775241234567890ull && state.m_machines == 2 && state.m_partner &&
 			                  !state.m_partner_ready && text_is( state.m_partner_name, "Guest" ) &&
+			                  state.m_partner_id == unknown_partner &&
 			                  text_is( state.m_map, "mp_coop_doors" ) && text_is( state.m_mode, "coop_challenge" );
 
 			// the same session seen by the guest, in game.
 			system = system_builder.build( symbols, "SysSessionData", "type client state game" );
 			MatchLobby::read_session( symbols, system, settings, state );
 			const bool guest = state.m_role == lobby_role_t::guest && state.m_phase == lobby_phase_t::game &&
-			                   text_is( state.m_partner_name, "Host" ) && state.m_lobby == 0;
+			                   text_is( state.m_partner_name, "Host" ) && state.m_partner_id == 76561190000000001ull &&
+			                   state.m_lobby == 0;
 
 			// the challenge mode menu's offline session, and a lone host.
 			settings = settings_builder.build( symbols, "settings",
@@ -240,7 +242,8 @@ namespace p2sr::tests {
 			    "system { network LIVE } game { mode coop map mp_coop_lobby_3 } members { numMachines 1 }" );
 			system = system_builder.build( symbols, "SysSessionData", "type host state lobby" );
 			MatchLobby::read_session( symbols, system, settings, state );
-			const bool alone = state.m_role == lobby_role_t::host && !state.m_partner && !state.m_partner_name[ 0 ];
+			const bool alone = state.m_role == lobby_role_t::host && !state.m_partner && !state.m_partner_name[ 0 ] &&
+			                   state.m_partner_id == no_partner;
 			MatchLobby::read_session( symbols, nullptr, nullptr, state );
 
 			return host && guest && offline && alone && state.m_role == lobby_role_t::none;

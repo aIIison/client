@@ -64,9 +64,9 @@ namespace p2sr::restart {
 			return takeover.running( ) ? takeover.retry( ) : client.get< instant_restart::InstantRestart >( ).restart( );
 		}
 
-		const char* session_partner( void* context ) {
+		std::uint64_t session_partner( void* context ) {
 			const Client& client = *static_cast< Client* >( context );
-			return partner_name( client.get< coop_lobby::CoopLobbyScreen >( ).game_session( ) );
+			return partner_id( client.get< coop_lobby::CoopLobbyScreen >( ).game_session( ) );
 		}
 
 		// out of challenge mode, Restart starts the fullgame category again, in the mode the player is in: from a run
@@ -76,12 +76,10 @@ namespace p2sr::restart {
 			actions.m_context = &client;
 
 			// where the run starts again.
-			actions.m_load    = &load_run_save;
-			actions.m_start   = &start_run_map;
-			actions.m_partner = engine_callback< &EngineBridge::coop_partner >;
-
-			// who that is.
-			actions.m_partner_name = &session_partner;
+			actions.m_load       = &load_run_save;
+			actions.m_start      = &start_run_map;
+			actions.m_partner    = engine_callback< &EngineBridge::coop_partner >;
+			actions.m_partner_id = &session_partner;
 
 			// a coop run resets the players' progress, as the coop lobby does.
 			actions.m_coop.m_context    = &client;
@@ -533,9 +531,9 @@ namespace p2sr::restart {
 		start_run( map );
 	}
 
-	const char* Restart::partner_now( ) const {
+	std::uint64_t Restart::partner_now( ) const {
 		const reset_actions_t& actions = m_sources.m_reset;
-		return actions.m_partner_name ? actions.m_partner_name( actions.m_context ) : "";
+		return actions.m_partner_id ? actions.m_partner_id( actions.m_context ) : no_partner;
 	}
 
 	// -- auto-restart --

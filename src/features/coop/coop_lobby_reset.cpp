@@ -43,7 +43,7 @@ namespace p2sr::coop_lobby {
 			return false;
 
 		// the pass runs on the frames that follow.
-		m_reset.begin( m_reset_partner );
+		m_reset.begin( m_reset_partner[ 0 ] ? partner_id( state( ) ) : no_partner );
 		if( m_sources.m_events )
 			m_sources.m_events->add_listener< frame_event_t >( member_callback< &CoopLobbyScreen::on_reset_frame >,
 			                                                   this );
@@ -133,7 +133,7 @@ namespace p2sr::coop_lobby {
 
 		// the host is the partner it was reset with.
 		copy_text( m_reset_partner, partner_name( state( ) ) );
-		m_reset.reset_by_host( progress, m_reset_partner );
+		m_reset.reset_by_host( progress, partner_id( state( ) ) );
 		refresh( );
 
 		return progress == coop_progress_t::cleared;
@@ -275,7 +275,7 @@ namespace p2sr::coop_lobby {
 		if( m_reset.active( ) )
 			return;
 
-		m_reset.run_started( partner_name( state( ) ) );
+		m_reset.run_started( partner_id( state( ) ) );
 		build_reset_status( );
 	}
 }
