@@ -113,6 +113,8 @@ namespace p2sr {
 		report.value( "forced_ms", forced );
 		report.value( "game_priority", priority_word( on( ), limiter.priority_raised( ) ) );
 		report.value( "present_priority", priority_word( on( ), limiter.present_timing( ).m_priority_raised ) );
+		report.value( "pacer", pacer_state_name( limiter.pacer_state( ) ) );
+		report.value( "driver_wait", vulkan_layer( ).waits( ) );
 	}
 
 	// -- the commands --

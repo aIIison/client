@@ -1070,7 +1070,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F108 | `window_gamma` | `0x37 window_gamma` | `on gamma=1.9 curve=0.9` |
 | F109 | `render_scale` | `0x37 render_scale` | `scaled scale=0.5 small_views_fixed=on` |
 | F110 | `window_vsync` | `0x37 window_vsync` | `window width=1920 height=1080 mat_vsync=on client_waits=on present_mode=2` (Vulkan's number) |
-| F111 | `frame_pacing` | `0x37 frame_pacing`, `0x41` | `reflex low_latency=on forced_ms=0 game_priority=raised present_priority=raised` |
+| F111 | `frame_pacing` | `0x37 frame_pacing`, `0x41` | `reflex low_latency=on forced_ms=0 game_priority=raised present_priority=raised pacer=usable driver_wait=on`: what is chosen, then what of it works. `pacer`: the client's own pacing is `off`, `waiting` for the first frames to end, `usable` (also when there is nothing to wait for) or `lost`, when no frame has ended for 0.25 s. `driver_wait`: whether the graphics driver holds frames too. Reflex's goes off while frames are shorter than about 2.5 ms and on again above 2.8 ms, Anti-Lag 2's is always on with its path |
 | F113 | `material_cache_flush` | `0x37 material_cache_flush` | `on` |
 | F114 | `hud_layout` | `0x37 hud_layout`; an element without a field of its own: `0x37 hud_viewsnap` | `shown layout=cm` |
 | F115 | `hud_timer` | `0x37 hud_timer`, `0x37 hud_attempt`, `0x37 hud_status`, `0x37 hud_fullgame`, `0x37 livesplit` | `shown chamber=on pace=on … comparison=pb comparison_ticks=1371 comparison_splits=6 partner_delta=off`; `loaded says=LiveSplit_connected` |

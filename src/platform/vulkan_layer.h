@@ -14,6 +14,30 @@ namespace p2sr {
 	struct layer_instance_t;
 	struct layer_device_t;
 
+	// NVIDIA's own wait holds frames in steps of about 1.6 ms, which costs short ones much of their rate
+	// (docs/re/latency.md): it runs only while the frames are long enough for it.
+	class LongFrames {
+	public:
+		// it goes off below the first length and comes back above the second, in seconds.
+		static constexpr double too_short{ 0.0025 };
+		static constexpr double long_enough{ 0.0028 };
+
+		// a frame took this long, in seconds. true when that switched it.
+		bool follow( double length ) noexcept;
+
+		bool on( ) const noexcept {
+			return m_on.load( std::memory_order_relaxed );
+		}
+
+	private:
+		// the average length follows each frame by this much, and one frame, like a load's, counts as this at most.
+		static constexpr double length_follow{ 1.0 / 32.0 };
+		static constexpr double longest_length{ 0.01 };
+
+		std::atomic_bool m_on{ };
+		double           m_length{ };
+	};
+
 	// the client's Vulkan layer, between DXVK and the driver (docs/re/latency.md), whose library
 	// is the core: the vendors' low latency, a window's vsync and the display times. anything
 	// missing leaves the client's own pacing in charge, and problem( ) says why.
@@ -111,6 +135,10 @@ namespace p2sr {
 		// Anti-Lag 2's input stage). false without one: the frames are too short for Reflex's, or
 		// it failed (problem( ) says why).
 		bool sleep( ) noexcept;
+
+		// for a demo's report: whether the driver's wait is in use. Reflex's isn't while the frames
+		// are too short for it, Anti-Lag 2's always is with its path.
+		bool waits( ) const noexcept;
 
 		// a frame runs from here (its id), its drawing is recorded, and it ends at
 		// CEngine::Frame's tail.
@@ -234,10 +262,8 @@ namespace p2sr {
 		bool           m_sleep_mode{ };   // as last set, game thread
 		bool           m_sleep_boost{ };  // likewise
 
-		// Reflex's own wait runs only while the frames are long enough for it.
-		std::atomic_bool m_long_frames{ };
-		double           m_frame_length{ };  // their average, in seconds
-		std::int64_t     m_begun_ns{ };      // the last one's start
+		LongFrames   m_long_frames;
+		std::int64_t m_begun_ns{ };  // the last frame's start
 
 		FrameEnds m_frame_ends;
 
