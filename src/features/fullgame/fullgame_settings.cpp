@@ -186,7 +186,10 @@ namespace p2sr::fullgame {
 	void Timer::give_setup( ) {
 		const char* why = "the client can't change the player on this build";
 
-		if( !m_sources.m_give_setup || !m_sources.m_give_setup( m_sources.m_give_context, setup( ), why ) )
+		m_given        = setup( );
+		m_setup_failed = !m_sources.m_give_setup || !m_sources.m_give_setup( m_sources.m_give_context, m_given, why );
+
+		if( m_setup_failed )
 			console_print( "[p2sr] fullgame: the chapter's setups couldn't be given: %s\n", why );
 	}
 }

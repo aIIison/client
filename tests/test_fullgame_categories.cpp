@@ -5,6 +5,7 @@
 #include "fullgame/fullgame.h"
 #include "fullgame_test_support.h"
 #include "game_maps.h"
+#include "report_test_support.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -992,8 +993,105 @@ namespace p2sr::tests {
 			return attempt && demo && run;
 		}
 
+		// a chapter's first map, up to the player's spawn or past it.
+		void begin_chapter( fullgame_rig_t& rig, const char* map, bool spawn ) {
+			rig.m_timer.reset_run( );
+			rig.load( map, 100 );
+
+			if( spawn )
+				rig.m_events.dispatch( player_spawn_event_t{ 0, 101 } );
+		}
+
+		// does a demo that opens now say this of the two setups?
+		bool setups_say( const fullgame_rig_t& rig, const char* betsrighter, const char* fly ) {
+			states_t   states = states_of( rig.m_timer );
+			const bool said   = states[ "fullgame_chapter_betsrighter" ] == betsrighter &&
+			                  states[ "fullgame_chapter_fly" ] == fly;
+
+			if( !said )
+				std::printf( "  %s, %s\n", states[ "fullgame_chapter_betsrighter" ].c_str( ),
+				             states[ "fullgame_chapter_fly" ].c_str( ) );
+
+			return said;
+		}
+
+		bool refuse_setup( void*, const fullgame::chapter_setup_t&, const char*& ) {
+			return false;
+		}
+
+		// a demo tells what the player got from what is chosen, whenever its file opens.
+		bool test_chapter_setup_reports( ) {
+			const TempFolder                         folder{ "fullgame_setup_reports" };
+			Config                                   config;
+			std::vector< fullgame::chapter_setup_t > given;
+			fullgame_rig_t                           rig;
+
+			fullgame::fullgame_sources_t sources{ &rig.m_events, nullptr, &config, &fixed_clock };
+			sources.m_give_setup   = &take_setup;
+			sources.m_give_context = &given;
+
+			if( !config.load( folder.path( ) ) || !rig.m_timer.install( sources ) )
+				return false;
+
+			const setting_id_t category    = config.find( fullgame::category_setting );
+			const setting_id_t betsrighter = config.find( fullgame::betsrighter_setting );
+			const setting_id_t fly         = config.find( fullgame::fly_setting );
+
+			// chapter 3, before the spawn and after it.
+			rig.m_timer.set_enabled( true );
+			config.set_text( category, "sp_ch3" );
+			begin_chapter( rig, "sp_a2_sphere_peek", false );
+			const bool requested = setups_say( rig, "requested chosen=on", "off chosen=off" );
+			rig.m_events.dispatch( player_spawn_event_t{ 0, 101 } );
+			const bool applied = setups_say( rig, "applied chosen=on", "off chosen=off" );
+
+			// another choice later doesn't change what the run got. the next one gets nothing.
+			rig.m_timer.start( 102 );
+			config.set_toggle( betsrighter, false );
+			const bool kept = setups_say( rig, "applied chosen=off", "off chosen=off" );
+			begin_chapter( rig, "sp_a2_sphere_peek", true );
+			const bool cleared = setups_say( rig, "off chosen=off", "off chosen=off" );
+
+			// chapter 9 with neither, fly alone and both.
+			config.set_text( category, "sp_ch9" );
+			config.set_toggle( fly, false );
+			begin_chapter( rig, "sp_a4_finale1", true );
+			const bool neither = setups_say( rig, "off chosen=off", "off chosen=off" );
+
+			config.set_toggle( fly, true );
+			begin_chapter( rig, "sp_a4_finale1", true );
+			const bool alone = setups_say( rig, "off chosen=off", "applied chosen=on" );
+
+			config.set_toggle( betsrighter, true );
+			begin_chapter( rig, "sp_a4_finale1", true );
+			const bool both = setups_say( rig, "applied chosen=on", "applied chosen=on" );
+
+			// a new game that the timer only sees as the old run's end gets nothing.
+			rig.m_timer.start( 102 );
+			rig.load( "sp_a4_finale2", 200 );
+			rig.load( "sp_a4_finale1", 300 );
+			const bool new_game = setups_say( rig, "not_given chosen=on", "not_given chosen=on" );
+
+			// the same choices, and the game refuses them or can't be asked.
+			sources.m_give_setup = &refuse_setup;
+			rig.m_timer.install( sources );
+			begin_chapter( rig, "sp_a4_finale1", true );
+			const bool refused = setups_say( rig, "failed chosen=on", "failed chosen=on" );
+
+			sources.m_give_setup = nullptr;
+			rig.m_timer.install( sources );
+			config.set_toggle( betsrighter, false );
+			begin_chapter( rig, "sp_a4_finale1", true );
+			const bool missing = setups_say( rig, "off chosen=off", "failed chosen=on" );
+
+			rig.m_timer.remove( );
+
+			return requested && applied && kept && cleared && neither && alone && both && new_game && refused && missing;
+		}
+
 		constexpr test_t tests[]{
 		    { "fullgame chapter setups", test_chapter_setups },
+		    { "fullgame chapter setup reports", test_chapter_setup_reports },
 		    { "fullgame chapter setup timer", test_chapter_setup_timer },
 		    { "fullgame chapter setup only for runs", test_chapter_setup_only_runs },
 		    { "fullgame coop rules", test_fullgame_coop_rules },
