@@ -487,9 +487,9 @@ frame may come back. Laps of Portal Gun, 8 s each:
 | 0.1% low | 471, 472 fps | 667, 619, 622 fps |
 | Longest frame before the split | 4.8, 5.0 ms | under 2.5 ms |
 
-**A frame with a game tick is no longer than the stock game's** (#2263), unless a demo is recorded. The client records one by
-itself, and the engine then leaves its shortcut for a local game off (`engine.dll+95a10`) and sends the player the full state, as the
-demo needs it. `sp_a3_jump_intro` on Windows, HUD off, two runs each; how much longer a frame with ticks is than one without:
+**A game tick costs a frame no more than in the stock game** (#2263), unless a demo is recorded. The client records one by itself, and
+the engine then leaves its shortcut for a local game off (`engine.dll+95a10`) and sends the player the full state, as the demo needs it.
+`sp_a3_jump_intro` on Windows, HUD off, two runs each; how much longer a frame with ticks is than one without:
 
 | | With ticks, longer by | 1% low |
 |---|---:|---:|
@@ -497,6 +497,7 @@ demo needs it. `sp_a3_jump_intro` on Windows, HUD off, two runs each; how much l
 | Client, no demo | 0.47, 0.44 ms | 1074, 1111 fps |
 | Client, recording | 0.53, 0.53 ms | 989, 986 fps |
 
+- Even while it records, the client's whole frame with ticks is as long as the stock game's without a demo: 0.96 ms against 0.98.
 - The stock game's time runs too fast above 1000 fps, which also spreads its ticks over more frames. `sv_cheats 1; host_timescale 1.001`
   stops that; the first two rows ran with it.
 - So compare with a demo on both sides or on neither. `scripts/bench.ps1 -Preset overhead` records none.
