@@ -238,6 +238,7 @@ namespace p2sr {
 
 	void GameDisplay::report( Report& report ) const {
 		m_adjustments.report( report );
+		shader_request( ).report( report );
 
 		// what presents wait for: in a window the client's Vulkan layer decides, not the game's device.
 		const present_path_t path     = m_render.present_path( );
