@@ -15,7 +15,7 @@ namespace p2sr {
 
 		m_rush.report( report );
 		m_savestates.report( report );
-		m_commands.report( report );
+		m_commands.report( report, "cvar_access_overrides" );
 		m_debug.report( report );
 
 		// a second action of one key is let go of with it.

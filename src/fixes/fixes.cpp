@@ -35,4 +35,9 @@ namespace p2sr {
 		m_interfaces.disconnect( );
 	}
 
+	// also when a fix that asked for one of them couldn't start.
+	void Fixes::report( Report& report ) const {
+		m_commands.report( report, "cvar_access_fixes" );
+	}
+
 }

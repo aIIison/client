@@ -1,11 +1,17 @@
+#include "client.h"
 #include "config.h"
+#include "console_commands.h"
 #include "demos/demo_stamps.h"
+#include "fake_cvars.h"
+#include "fixes.h"
 #include "game_options/cvar_rows.h"
 #include "game_options/game_options_model.h"
 #include "game_options/old_keys.h"
 #include "game_options/portal_funnel.h"
 #include "game_options/remembered_cvar.h"
 #include "game_options_test_support.h"
+#include "loading/load_screen_delays.h"
+#include "report_test_support.h"
 #include "run/run_mode.h"
 #include "settings/feature_settings.h"
 #include "settings/row_conditions.h"
@@ -727,7 +733,65 @@ namespace p2sr::tests {
 			return gate && row && legal && stamp;
 		}
 
+		// what a registry says under a name of its own.
+		struct reported_registry_t {
+			ConsoleCommandRegistry m_commands;
+
+			void report( Report& report ) const {
+				m_commands.report( report, "bridge" );
+			}
+		};
+
+		// a demo has the flags that are really off, of the engine's part and of the fixes', while the values stay.
+		bool test_access_reports( ) {
+			constexpr int hidden_flags{ sdk::FCVAR_DEVELOPMENTONLY | sdk::FCVAR_HIDDEN };
+			sdk::ConVar   fade  = fake_variable( load_screen_delay_cvars[ 0 ], 1.0f, hidden_flags | sdk::FCVAR_ARCHIVE );
+			sdk::ConVar   speed = fake_variable( "cl_forwardspeed", 175.0f, sdk::FCVAR_CHEAT );
+			sdk::ConVar   open  = fake_variable( "cl_viewmodelfov", 50.0f, sdk::FCVAR_ARCHIVE );
+
+			sdk::ICvar* const engine  = fake_cvar_t::start( );
+			fake_cvar_t::m_registered = { &fade, &speed, &open };
+
+			Client                  client;
+			const Fixes&            fixes   = client.get< Fixes >( );
+			ConsoleCommandRegistry& loading = client.get< Fixes >( ).commands( );
+			reported_registry_t     bridge;
+
+			// no console yet, and then nothing changed.
+			const bool unavailable = states_of( bridge )[ "bridge" ] == "unavailable";
+			const bool connected   = bridge.m_commands.connect( engine ) && loading.connect( engine );
+			const bool none        = states_of( bridge )[ "bridge" ] == "none" && states_of( fixes )[ "cvar_access_fixes" ] == "none";
+
+			// the loading screen's first cvar is there and its second isn't: the first one's flags stay off.
+			const bool partial = loading.remove_flags( load_screen_delay_cvars[ 0 ], hidden_flags ) &&
+			                     !loading.remove_flags( load_screen_delay_cvars[ 1 ], hidden_flags );
+			const bool loads = states_of( fixes )[ "cvar_access_fixes" ] == "changed ui_loadingscreen_fadein_time=18" &&
+			                   states_of( bridge )[ "bridge" ] == "none";
+
+			// only the flags it had count, and a variable that had none of them isn't named.
+			bridge.m_commands.remove_flags( "cl_forwardspeed", sdk::FCVAR_CHEAT | hidden_flags );
+			bridge.m_commands.remove_flags( "cl_viewmodelfov", sdk::FCVAR_DEVELOPMENTONLY );
+			const bool engine_part = states_of( bridge )[ "bridge" ] == "changed cl_forwardspeed=16384";
+
+			// whether the config saves a variable isn't access to it.
+			fade.m_nFlags &= ~sdk::FCVAR_ARCHIVE;
+			speed.m_nFlags |= sdk::FCVAR_ARCHIVE;
+			const bool saving = states_of( fixes )[ "cvar_access_fixes" ] == "changed ui_loadingscreen_fadein_time=18" &&
+			                    states_of( bridge )[ "bridge" ] == "changed cl_forwardspeed=16384";
+
+			// one part puts its flags back, and the other's stay off.
+			bridge.m_commands.disconnect( );
+			const bool restored = states_of( bridge )[ "bridge" ] == "restored" && speed.m_nFlags == sdk::FCVAR_CHEAT &&
+			                      states_of( fixes )[ "cvar_access_fixes" ] == "changed ui_loadingscreen_fadein_time=18";
+
+			loading.disconnect( );
+			const bool all = states_of( fixes )[ "cvar_access_fixes" ] == "restored" && fade.GetFloat( ) == 1.0f;
+
+			return unavailable && connected && none && partial && loads && engine_part && saving && restored && all;
+		}
+
 		constexpr test_t tests[]{
+		    { "cvar access reports", test_access_reports },
 		    { "game options funnel in challenge mode runs", test_funnel_in_challenge_mode_runs },
 		    { "game options remembered fov and fps cap", test_remembered_options },
 		    { "game options owned portal visibility and save screenshot", test_owned_options },

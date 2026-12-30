@@ -1084,7 +1084,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F127 | `instant_savestate_support` | `0x37 instant_savestate_support` | `installed threads_off=off` |
 | F130 | `recorded_partner_timing` | `0x37 recorded_partner_timing` | `on blue=off orange=adaptive` |
 | F132 | `server_plugin_block` | `0x37 server_plugin_block`, `0x00` | `installed blocked=1`: no plugin loads from here on, and how many tried. `unavailable`: they load as in the stock game. `unknown`: the engine wasn't seen; every server plugin that is loaded |
-| F134 | `cvar_access_overrides` | `0x37 cvar_access_overrides` | `changed cl_forwardspeed=16384 …`: the engine flags it has no more |
+| F134 | `cvar_access_overrides` | `0x37 cvar_access_overrides`, `0x37 cvar_access_fixes` (loading), `0x37 cvar_access_display` | `changed cl_forwardspeed=16384 …`: the engine flags that the client took off, by who did; also when what they were for couldn't start. `none`: nothing is off. `restored`: all are back. `unavailable`: it never reached the console |
 | F135 | `route_line` | `0x37 route_line` | `drawn why_hidden=none` |
 | F136 | `instant_restart` | `0x37 instant_restart` | `armed start=landing landing_ticks=212 lead_seconds=0.5 refused=off` |
 | F137 | `takeover` | `0x37 takeover`, `0x37 hud_takeover` | `playing blue=on orange=off target=900 lead_in=780 run_ticks=1100 retry_kept=on rushed=off` |

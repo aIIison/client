@@ -86,6 +86,7 @@ namespace p2sr {
 			return false;
 
 		m_cvar        = cvar;
+		m_unchanged   = "none";
 		m_command_vmt = static_cast< sdk::ConCommandBase* >( reference )->m_vmt;
 		return m_command_vmt != nullptr;
 	}
@@ -169,7 +170,7 @@ namespace p2sr {
 
 		// the flags as they were, so disconnect( ) puts back every one, those another plugin set before p2sr loaded
 		// too.
-		m_restored_flags.push_back( { command, command->m_nFlags, ModuleWatch{ command } } );
+		m_restored_flags.push_back( { command, command->m_nFlags, command->m_nFlags & flags, ModuleWatch{ command } } );
 		command->m_nFlags &= ~flags;
 
 		return true;
@@ -182,6 +183,7 @@ namespace p2sr {
 				restored.m_command->m_nFlags = restored.m_original;
 		}
 
+		m_unchanged = m_restored_flags.empty( ) ? "unavailable" : "restored";
 		m_restored_flags.clear( );
 
 		// ours are unregistered before they are freed: the engine still points at them.
@@ -200,12 +202,21 @@ namespace p2sr {
 		m_cvar        = nullptr;
 	}
 
-	void ConsoleCommandRegistry::report( Report& report ) const {
-		report.state( "cvar_access_overrides", m_restored_flags.empty( ) ? "none" : "changed" );
+	void ConsoleCommandRegistry::report( Report& report, const char* state ) const {
+		const char* word = m_unchanged;
+
+		for( const restored_flags_t& restored : m_restored_flags ) {
+			if( restored.off( ) )
+				word = "changed";
+		}
+
+		report.state( state, word );
 
 		// the engine flags (FCVAR_) that each one had and has no more.
-		for( const restored_flags_t& restored : m_restored_flags )
-			report.value( restored.m_command->m_pszName, restored.m_original & ~restored.m_command->m_nFlags );
+		for( const restored_flags_t& restored : m_restored_flags ) {
+			if( restored.off( ) )
+				report.value( restored.m_command->m_pszName, restored.off( ) );
+		}
 	}
 
 	bool parse_toggle( const sdk::CCommand& command, bool& enabled ) noexcept {
