@@ -1,5 +1,6 @@
 #include "blake3.h"
 #include "boards/board_runs.h"
+#include "bridge/loaded_save.h"
 #include "config.h"
 #include "custom_actions/custom_actions.h"
 #include "demo_files/demo_carried.h"
@@ -584,6 +585,20 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// a start's save as the client finds it: by what the game loaded.
+		struct started_save_t {
+			const char* m_start;
+			std::string m_path;
+			LoadedSave  m_loaded;
+		};
+
+		bool started_run_save( void* context, demos::stamp_run_save_t& save ) {
+			const auto& started = *static_cast< const started_save_t* >( context );
+			save                = { started.m_start, 0, "run.sav", started.m_loaded.hash_of( started.m_path ) };
+
+			return true;
+		}
+
 		// how many entries of the file say the expected save at this tick; -1 when it doesn't verify.
 		int saves_at( const std::string& path, const std::string& expected, std::int32_t tick ) {
 			namespace stamp = demos::stamp;
@@ -600,6 +615,59 @@ namespace p2sr::tests {
 			}
 
 			return found;
+		}
+
+		// a run's demo names its save with this hash, as the reader prints it.
+		bool demo_has_save( started_save_t& started, const std::string& path, const std::string& hash ) {
+			Events                  events;
+			FakeSink                sink;
+			demos::DemoStamps       stamps;
+			demos::stamps_sources_t sources = stamp_sources( events, sink );
+			sources.m_run_save              = &started_run_save;
+			sources.m_context               = &started;
+
+			if( !stamps.install( sources ) )
+				return false;
+
+			sink.m_tick = 2;
+			sink.open( );
+			sink.m_tick = 10;
+			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 10 } );
+			sink.m_tick = 30;
+			sink.close( path, false );
+			stamps.flush_hashes( );
+			stamps.remove( );
+
+			return saves_at( path, std::string{ started.m_start } + ", 0 ticks, run.sav " + hash, 10 ) == 1;
+		}
+
+		// a load that was given up isn't the save of the new game after it, whose start looks the same. one that worked is.
+		bool test_run_save_given_up( ) {
+			const TempFolder folder{ "run_save_given_up" };
+			bool             passed = true;
+
+			for( const char* start : { "vault", "container_ride" } ) {
+				started_save_t started{ start, folder.file( "run.sav" ), {} };
+
+				write_file( started.m_path, "save A" );
+				started.m_loaded.opened( started.m_path.c_str( ) );
+				started.m_loaded.level_loaded( false );
+				const bool none = demo_has_save( started, folder.file( "new.dem" ), "unreadable" );
+
+				write_file( started.m_path, "save B" );
+				blake3_digest_t second{ };
+				file_blake3( started.m_path, second );
+				started.m_loaded.opened( started.m_path.c_str( ) );
+				started.m_loaded.level_loaded( true );
+				const bool loaded = demo_has_save( started, folder.file( "loaded.dem" ), blake3_hex( second ) );
+
+				if( !none || !loaded )
+					std::printf( "  %s: none=%d loaded=%d\n", start, none, loaded );
+
+				passed = passed && none && loaded;
+			}
+
+			return passed;
 		}
 
 		// a fullgame run from a save records the start, its ticks and the save's BLAKE3 in each file;
@@ -1142,6 +1210,7 @@ namespace p2sr::tests {
 		    { "demos stamps", test_stamps },
 		    { "demos long run stamps", test_long_run_stamps },
 		    { "demos run save stamps", test_run_save_stamps },
+		    { "demos run save given up", test_run_save_given_up },
 		    { "demos dropped stamps", test_dropped_stamps },
 		    { "demos setting stamps", test_setting_stamps },
 		    { "demos modpack stamps", test_modpack_stamps },

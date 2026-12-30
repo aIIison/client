@@ -15,9 +15,15 @@ namespace p2sr {
 		m_opened = std::move( save );
 	}
 
-	void LoadedSave::level_loaded( ) {
+	void LoadedSave::forget( ) {
 		const std::lock_guard lock{ m_mutex };
-		m_loaded = std::exchange( m_opened, { } );
+		m_opened = { };
+	}
+
+	void LoadedSave::level_loaded( bool from_save ) {
+		const std::lock_guard lock{ m_mutex };
+		m_loaded = from_save ? std::move( m_opened ) : save_t{ };
+		m_opened = { };
 	}
 
 	blake3_digest_t LoadedSave::hash_of( const std::string& path ) const {

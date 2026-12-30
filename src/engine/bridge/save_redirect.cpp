@@ -36,9 +36,13 @@ namespace p2sr {
 			return folder && folder[ 0 ];
 		}
 
-		// a run save is opened to load it, not its screenshot, nor to save over it.
-		bool loads_save( const char* path, const char* options ) {
-			return options && options[ 0 ] == 'r' && ends_with( lowercase( std::string{ path } ), ".sav" );
+		// a save is opened to load it, not its screenshot, nor to save over it.
+		bool loads_save( const char* path, const char* options ) noexcept {
+			if( !path || !options || options[ 0 ] != 'r' )
+				return false;
+
+			const char* const extension = std::strrchr( path, '.' );
+			return extension && equal_without_case( extension, ".sav" );
 		}
 	}
 
@@ -142,10 +146,19 @@ namespace p2sr {
 		char              buffer[ max_path ];
 		const char* const path = redirected( name, buffer );
 
-		if( path == buffer && loads_save( path, options ) )
+		const bool loads    = loads_save( path, options );
+		const bool run_save = loads && path == buffer;
+
+		// the last save that opens before a level is the one it comes from.
+		if( run_save )
 			m_loaded_save.opened( path );
 
-		return m_OpenEx.original( files, path, options, flags, path_id, resolved );
+		void* const file = m_OpenEx.original( files, path, options, flags, path_id, resolved );
+
+		if( loads && !( run_save && file ) )
+			m_loaded_save.forget( );
+
+		return file;
 	}
 
 	bool SaveRedirect::RemoveFile( sdk::IFileSystem* files, const char* name, const char* path_id ) {
