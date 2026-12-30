@@ -1,11 +1,11 @@
 #include "low_latency.h"
 
 #include "client.h"
-#include "client/run_part.h"
 #include "console.h"
 #include "fixes.h"
 #include "latency/frame_limiter.h"
 #include "report.h"
+#include "run/run_mode.h"
 #include "vulkan_layer.h"
 
 #include <cstdio>
@@ -51,6 +51,11 @@ namespace p2sr {
 
 	void LowLatency::set_enabled( bool on ) {
 		get< FrameLimiter >( ).set_low_latency( on );
+	}
+
+	std::string LowLatency::status( ) const {
+		const std::string holds = works( ) ? detail( ) : "";
+		return "low latency: " + ( holds.empty( ) ? "off" : holds );
 	}
 
 	std::string LowLatency::detail( ) const {
@@ -118,7 +123,7 @@ namespace p2sr {
 
 		// forcing the pacing is refused in run mode. giving it back works in every mode.
 		FrameLimiter& limiter = g_client.get< FrameLimiter >( );
-		if( valid && ( milliseconds == 0.0 || g_client.run( ).allow_development( "p2sr_pacing_test" ) ) )
+		if( valid && ( milliseconds == 0.0 || g_client.get< run_mode::RunMode >( ).may_develop( "p2sr_pacing_test" ) ) )
 			limiter.force_pace_interval( milliseconds / 1000.0 );
 
 		console_print( "[p2sr] low_latency pacing forced to %.3f ms; 0 is off (p2sr_pacing_test <0..100 ms>)\n",

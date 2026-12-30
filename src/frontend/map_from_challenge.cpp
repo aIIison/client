@@ -83,7 +83,7 @@ namespace p2sr {
 		m_forwarding = false;
 	}
 
-	void MapFromChallenge::fail( const char* why ) {
+	void MapFromChallenge::hook_failed( const char* why ) {
 		console_print( "[p2sr] map from challenge mode: %s\n", why );
 
 		if( m_sources.m_failed )
@@ -92,7 +92,7 @@ namespace p2sr {
 
 	bool MapFromChallenge::hook( sdk::ICvar* cvar ) {
 		if( !cvar || !m_map.install( cvar, "map", &map ) ) {
-			fail( "the engine's map command couldn't be wrapped; a map from challenge mode stays as the game does it" );
+			hook_failed( "the engine's map command couldn't be wrapped; a map from challenge mode stays as the game does it" );
 			return false;
 		}
 

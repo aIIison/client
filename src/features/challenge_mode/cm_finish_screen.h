@@ -5,10 +5,10 @@
 #include "chamber_panel.h"
 #include "cm_finish.h"
 #include "cm_finish_board.h"
-#include "render/avatar_cache.h"
 #include "events.h"
 #include "menus/held_pause.h"
 #include "menus/screen.h"
+#include "render/avatar_cache.h"
 #include "store.h"
 
 #include <array>
@@ -324,9 +324,18 @@ namespace p2sr::cm {
 		// what it does with the client (cm_finish_client.cpp).
 		finish_actions_t client_actions( ) const;
 		void             on_finish( const timer_finish_event_t& event );
+		void             open_finish( );
 		bool             restart_run( );
 		bool             next_chamber( const char* map );
 		bool             watch_demo( const char* title );
+
+		// each split's coop players.
+		using finish_players_t = std::array< timer::row_players_t, max_finish_splits >;
+
+		// a finished attempt opens it, unless the stock scoreboard shows; and what it is built from.
+		bool           finish_shows( ) const;
+		void           split_players( finish_players_t& players );
+		finish_input_t finish_input( const finish_players_t& players );
 
 		sources_t m_sources{ };
 		HeldPause m_pause;

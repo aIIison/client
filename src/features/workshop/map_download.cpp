@@ -69,7 +69,7 @@ namespace p2sr::workshop {
 	}
 
 	void MapDownload::remove( ) {
-		listen( false );
+		hear_frames( false );
 		m_call.cancel( );
 
 		// what was posted is still done, but no picture is waited for.
@@ -88,7 +88,7 @@ namespace p2sr::workshop {
 		return m_steam.m_storage ? ( *m_steam.m_storage )( ) : nullptr;
 	}
 
-	void MapDownload::listen( bool wanted ) {
+	void MapDownload::hear_frames( bool wanted ) {
 		if( wanted == m_listening || !m_sources.m_events )
 			return;
 
@@ -121,7 +121,7 @@ namespace p2sr::workshop {
 		}
 
 		// it can't go on without frames.
-		listen( true );
+		hear_frames( true );
 		if( !m_listening )
 			return false;
 
@@ -166,7 +166,7 @@ namespace p2sr::workshop {
 			++m_job;
 			m_step = step_t::idle;
 			clear_files( );
-			listen( false );
+			hear_frames( false );
 			break;
 		}
 
@@ -352,12 +352,12 @@ namespace p2sr::workshop {
 		if( std::exchange( m_again, false ) )
 			begin( );
 		else
-			listen( false );
+			hear_frames( false );
 	}
 
 	void MapDownload::end( const char* problem ) {
 		m_step = step_t::idle;
-		listen( false );
+		hear_frames( false );
 
 		if( problem ) {
 			clear_files( );

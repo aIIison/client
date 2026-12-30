@@ -546,7 +546,7 @@ namespace p2sr::sandbox {
 		       m_about.install( m_config, m_settings, version( ), folder.c_str( ) ) && m_settings.show( -1 );
 	}
 
-	// every page the client adds, in its order (core/client/client_screens.cpp).
+	// every page the client adds, in its order.
 	void Sandbox::install_settings_pages( ) {
 		if( !add_settings_pages( ) )
 			std::printf( "the settings screen couldn't start\n" );

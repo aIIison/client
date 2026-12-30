@@ -1,8 +1,8 @@
 #include "hud_attempt.h"
 
 #include "client.h"
-#include "client/run_part.h"
 #include "display_format.h"
+#include "run/attempts.h"
 #include "run/timer.h"
 #include "text.h"
 
@@ -96,7 +96,7 @@ namespace p2sr::hud {
 
 	void AttemptElement::update( const hud_frame_t& frame ) {
 		// the numbers change only when an attempt is counted. practice's never mix into a run's.
-		const std::uint32_t revision = client( ).run( ).m_attempts.revision( );
+		const std::uint32_t revision = get< attempts::SessionStats >( ).revision( );
 		if( !fresh( ) && !m_level_new && revision == m_revision && frame.m_practice == m_practice )
 			return;
 
@@ -127,7 +127,7 @@ namespace p2sr::hud {
 		m_attempt = static_cast< std::int32_t >( stats.m_attempts ) + 1;
 
 		// this session in the current mode.
-		const attempts::chamber_session_t* const found   = client( ).run( ).m_attempts.chamber( map, m_practice );
+		const attempts::chamber_session_t* const found   = get< attempts::SessionStats >( ).chamber( map, m_practice );
 		const attempts::chamber_session_t        session = found ? *found : attempts::chamber_session_t{ };
 		const attempts::attempt_counts_t&        counts  = session.m_counts;
 

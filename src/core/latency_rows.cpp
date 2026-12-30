@@ -30,6 +30,9 @@ namespace p2sr {
 		}
 	}
 
+	LatencyRows::LatencyRows( ) : SelfAdding{ "latency_rows", stage_t::start } {
+	}
+
 	bool LatencyRows::add( Config& config ) {
 		// NVIDIA's.
 		setting_info_t reflex = latency_row( reflex_setting, "NVIDIA Reflex",

@@ -1,9 +1,12 @@
 #include "plugin_block.h"
 
 #include "address.h"
+#include "client.h"
+#include "console.h"
 #include "game_modules.h"
 #include "os.h"
 #include "snapshot_memory.h"
+#include "ui.h"
 
 #include <cstdio>
 #include <cstring>
@@ -95,15 +98,32 @@ namespace p2sr {
 		}
 	}
 
+	PluginBlock::PluginBlock( ) : SelfAdding{ "plugin_block", stage_t::start } {
+	}
+
 	PluginBlock::~PluginBlock( ) {
 		remove( );
 	}
 
-	bool PluginBlock::install( ) {
+	// without it the bridge's detection still marks a run with one.
+	void PluginBlock::install( ) {
+		// a test's client runs without the game.
+		if( &client( ) != &g_client || wait_for_engine( ) )
+			return;
+
+		const char* const why     = m_why_not.load( std::memory_order_acquire );
+		const std::string problem = why ? why : "the block couldn't start";
+
+		client( ).require(
+		    false,
+		    ( "server plugins aren't blocked: " + problem + "; one that loads makes the run unverified" ).c_str( ) );
+	}
+
+	bool PluginBlock::wait_for_engine( ) {
 		if( m_instance || hooked( ) )
 			return false;
 
-		m_problem.store( nullptr, std::memory_order_release );
+		m_why_not.store( nullptr, std::memory_order_release );
 		m_instance = this;
 
 		// the client starts before the engine. were the engine loaded already, its plugins may be in too,
@@ -115,7 +135,7 @@ namespace p2sr {
 		// the watch can't be taken back, but does nothing once this is removed.
 		if( !m_watching && !os::watch_library_loads( &library_loaded, nullptr ) ) {
 			m_instance = nullptr;
-			m_problem.store( "module loads can't be watched", std::memory_order_release );
+			m_why_not.store( "module loads can't be watched", std::memory_order_release );
 
 			return false;
 		}
@@ -125,10 +145,49 @@ namespace p2sr {
 	}
 
 	void PluginBlock::remove( ) {
-		m_LoadPlugin.remove( );
+		if( m_instance != this )
+			return;
 
-		if( m_instance == this )
-			m_instance = nullptr;
+		m_LoadPlugin.remove( );
+		m_instance = nullptr;
+	}
+
+	void PluginBlock::first_frame( ) {
+		const std::size_t plugins = m_blocked.m_count.load( std::memory_order_acquire );
+
+		if( !plugins )
+			return;
+
+		// each by name in the console.
+		for( std::size_t index = 0; index < plugins; ++index )
+			console_print( "[p2sr] server plugin %s wasn't loaded: the client keeps server plugins out\n",
+			               m_blocked.m_files[ index ] );
+
+		// one toast for all of them; the list holds only so many, the rest are counted.
+		const std::size_t total = plugins + m_blocked.m_dropped;
+		char              toast[ 160 ];
+
+		if( total == 1 ) {
+			char name[ 64 ];
+
+			plugin_name( m_blocked.m_files[ 0 ], name, sizeof( name ) );
+			std::snprintf( toast, sizeof( toast ),
+			               "Blocked the server plugin %s: P2SR Client doesn't load other plugins", name );
+		}
+		else {
+			std::snprintf( toast, sizeof( toast ), "Blocked %u server plugins: P2SR Client doesn't load other plugins",
+			               static_cast< unsigned >( total ) );
+		}
+
+		ui( ).toast( toast, toast_t::warning );
+	}
+
+	std::string PluginBlock::status( ) const {
+		char plugins[ 400 ];
+		plugin_block_status( m_blocked, hooked( ), m_why_not.load( std::memory_order_acquire ), plugins,
+		                     sizeof( plugins ) );
+
+		return std::string{ "server plugins: " } + plugins;
 	}
 
 	void PluginBlock::library_loaded( const char* name, std::uintptr_t base, std::size_t, void* ) {
@@ -144,12 +203,12 @@ namespace p2sr {
 		// LoadPlugins' one call of LoadPlugin.
 		const marked_code_t call = sdk::CServerPlugin::load_plugin_call.find( engine ).mark( 1 );
 		if( !engine.contains( call.lead( ) ) ) {
-			m_problem.store( "the engine's plugin loader wasn't found", std::memory_order_release );
+			m_why_not.store( "the engine's plugin loader wasn't found", std::memory_order_release );
 			return false;
 		}
 
 		if( !m_LoadPlugin.install_at_call< &LoadPlugin >( call ) ) {
-			m_problem.store( "the engine's plugin loader couldn't be patched", std::memory_order_release );
+			m_why_not.store( "the engine's plugin loader couldn't be patched", std::memory_order_release );
 			return false;
 		}
 

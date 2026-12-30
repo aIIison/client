@@ -762,14 +762,14 @@ namespace p2sr::tests {
 			char              line[ 512 ]{ };
 			const std::size_t length = timer::format_history( rig.m_store, "sp_a1_intro3", line, sizeof( line ) );
 			if( !( length == std::strlen( line ) &&
-			       std::strcmp( line, "[p2sr]   run history: this session 1 attempt, 1 PB; sp_a1_intro3: "
+			       std::strcmp( line, "run history: this session 1 attempt, 1 PB; sp_a1_intro3: "
 			                          "1 attempt, 1 finished, PB 7.80 with 2 splits, "
 			                          "PB demo sp_a1_intro3_20261201-113522_7-80.dem" ) == 0 ) )
 				return false;
 
 			char session[ 512 ]{ };
 			if( !( timer::format_history( rig.m_store, "", session, sizeof( session ) ) > 0 &&
-			       std::strcmp( session, "[p2sr]   run history: this session 1 attempt, 1 PB" ) == 0 ) )
+			       std::strcmp( session, "run history: this session 1 attempt, 1 PB" ) == 0 ) )
 				return false;
 
 			char small[ 24 ]{ };
@@ -785,7 +785,7 @@ namespace p2sr::tests {
 			char closed[ 128 ]{ };
 			return !rig.m_timer.saved( ) && rig.m_timer.counts( ) &&
 			       timer::format_history( rig.m_store, "sp_a1_intro3", closed, sizeof( closed ) ) > 0 &&
-			       std::strcmp( closed, "[p2sr]   run history: unavailable, so no attempt is saved" ) == 0;
+			       std::strcmp( closed, "run history: unavailable, so no attempt is saved" ) == 0;
 		}
 
 		// the history line of sp_a1_intro3, once every queued write has landed.

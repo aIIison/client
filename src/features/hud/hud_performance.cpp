@@ -1,8 +1,8 @@
 #include "hud_performance.h"
 
 #include "client.h"
-#include "client/game_part.h"
 #include "elements/graph_element.h"
+#include "frame_trace.h"
 #include "vulkan_layer.h"
 
 #include <algorithm>
@@ -453,7 +453,7 @@ namespace p2sr::hud {
 
 	// the frame trace's input delay, then the Vulkan layer's render time.
 	std::size_t PerformanceElement::take_latencies( bool delay, bool render, latency_reading_t* out, std::size_t max ) {
-		FrameMetrics* const metrics = client( ).game( ).m_frame_metrics.get( );
+		FrameMetrics* const metrics = get< FrameTrace >( ).metrics( );
 
 		if( metrics )
 			metrics->set_live( delay );

@@ -2,7 +2,7 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "coop/coop_spawn.h"
 #include "menus/pause_screen.h"
 #include "practice/practice.h"

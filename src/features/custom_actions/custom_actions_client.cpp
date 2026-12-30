@@ -2,8 +2,7 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "console_commands.h"
 #include "custom_actions_page.h"
@@ -11,6 +10,8 @@
 #include "game_options/game_options_screen.h"
 #include "key_runs.h"
 #include "report.h"
+#include "settings/feature_settings.h"
+#include "settings/open_settings.h"
 #include "step_rows.h"
 
 #include <algorithm>
@@ -126,7 +127,7 @@ namespace p2sr::custom_actions {
 
 		// the keys the actions have themselves, and where the player is, for an action's place.
 		targets.m_filter  = component_callback< &KeyRuns::filter_keys >;
-		targets.m_here    = settings_callback< &SettingsPart::m_feature_settings, &settings::FeatureSettings::here >;
+		targets.m_here    = component_callback< &settings::FeatureSettings::here >;
 		targets.m_playing = component_callback< &KeyRuns::playing >;
 
 		// the demos have each run, and what could run.
@@ -142,7 +143,7 @@ namespace p2sr::custom_actions {
 		}
 
 		// a number's two values, once chosen, wait for their key on Keys & mouse.
-		client( ).settings( ).m_settings.set_value_capture(
+		get< settings::OpenSettings >( ).screen( ).set_value_capture(
 		    component_callback< &game_options::GameOptionsScreen::capture_setting_bind >, &client( ) );
 	}
 
@@ -196,7 +197,7 @@ namespace p2sr::custom_actions {
 	bool CustomActions::write_step( const step_t& step, const char* value ) {
 		const CommandWatch::SourceScope from{ game( ).command_watch( ), step_source( ) };
 
-		return custom_actions::write_step( config( ), client( ).settings( ).m_settings.model( ), get< game_options::GameOptionsScreen >( ).model( ), step,
+		return custom_actions::write_step( config( ), get< settings::OpenSettings >( ).screen( ).model( ), get< game_options::GameOptionsScreen >( ).model( ), step,
 		                                   value );
 	}
 

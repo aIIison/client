@@ -3,7 +3,6 @@
 #include "abi.h"
 #include "challenge_mode/cm_finish_screen.h"
 #include "client.h"
-#include "client/menus_part.h"
 #include "console.h"
 #include "console/console.h"
 #include "console_takeover.h"
@@ -11,6 +10,7 @@
 #include "game_modules.h"
 #include "load_hooks.h"
 #include "loading/startup_film_client.h"
+#include "menus/game_menu.h"
 #include "menus/pause_screen.h"
 #include "report.h"
 #include "ui_backend.h"
@@ -179,7 +179,7 @@ namespace p2sr {
 		if( get< ConsoleTakeover >( ).activating( ) || get< console::Console >( ).holding_pause( ) )
 			return true;
 
-		return client( ).menus( ).panel_holds_pause( );
+		return get< menu::GameMenu >( ).panel_holds_pause( );
 	}
 
 	// the game paused and its UI is up: the client's menu opens, in a running map only.

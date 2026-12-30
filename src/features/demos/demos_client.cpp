@@ -1,7 +1,7 @@
 #include "demos.h"
 
 #include "client.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "demo_stamps.h"
 #include "engine_demo_recorder.h"

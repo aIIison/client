@@ -2,14 +2,14 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "coop_link.h"
 #include "coop_lobby_screen.h"
 #include "fullgame/fullgame.h"
 #include "loading/loading_screen.h"
 #include "match_lobby.h"
+#include "menus/game_menu.h"
 #include "menus/menu_screen.h"
 #include "ui.h"
 
@@ -83,7 +83,7 @@ namespace p2sr::coop {
 		// leave the old session. a host's fullgame run ends as a reset; an attempt ends with its level.
 		actions.m_end_run    = component_callback< &fullgame::Timer::reset_run >;
 		actions.m_leave      = component_callback< &MatchLobby::leave >;
-		actions.m_disconnect = menus_callback< &MenusPart::leave_map >;
+		actions.m_disconnect = component_callback< &menu::GameMenu::leave_map >;
 
 		// meet in the new one.
 		actions.m_steam_id = component_callback< &HostSwap::own_steam_id >;

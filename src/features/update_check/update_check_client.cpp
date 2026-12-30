@@ -1,7 +1,6 @@
 #include "update_check.h"
 
 #include "client.h"
-#include "client/settings_part.h"
 #include "clock.h"
 #include "console.h"
 #include "leaderboard.h"
@@ -27,7 +26,7 @@ namespace p2sr::update_check {
 		sources.m_log         = &console_detail_line;
 
 		// a development build never asks: it offers the newest release on the Updates heading.
-		sources.m_settings = has_settings ? &client( ).settings( ).m_settings : nullptr;
+		sources.m_settings = has_settings ? &get< settings::OpenSettings >( ).screen( ) : nullptr;
 
 		// this client: its version, when it started, and where an update is staged.
 		sources.m_version       = version( );

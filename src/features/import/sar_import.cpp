@@ -2,14 +2,14 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
 #include "config.h"
 #include "console.h"
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/step_rows.h"
 #include "display_format.h"
 #include "game_options/game_options_screen.h"
+#include "settings/feature_settings.h"
 #include "ui.h"
 
 #include <cstddef>
@@ -26,6 +26,12 @@ namespace p2sr::sar_import {
 	// the last import, which the binds need without the screen too.
 	void SarImport::install( ) {
 		refresh_import( );
+		listen< &SarImport::on_map_loaded >( );
+	}
+
+	// a cfg the player ran by hand may have bound the imported keys again.
+	void SarImport::on_map_loaded( const map_loaded_event_t& ) {
+		keep_imported_binds( );
 	}
 
 	// -- the runner checklist's line --
@@ -200,18 +206,18 @@ namespace p2sr::sar_import {
 	bool SarImport::placeable( const char* setting ) const {
 		const setting_id_t id = config( ).find( setting );
 
-		return client( ).settings( ).m_feature_settings.placeable( id );
+		return get< settings::FeatureSettings >( ).placeable( id );
 	}
 
 	std::vector< settings::exception_t > SarImport::places( const char* setting ) const {
 		const setting_id_t id = config( ).find( setting );
 
-		return client( ).settings( ).m_feature_settings.places( id );
+		return get< settings::FeatureSettings >( ).places( id );
 	}
 
 	bool SarImport::set_places( const char* setting, const std::vector< settings::exception_t >& exceptions ) {
 		const setting_id_t id = config( ).find( setting );
 
-		return client( ).settings( ).m_feature_settings.set_places( id, exceptions );
+		return get< settings::FeatureSettings >( ).set_places( id, exceptions );
 	}
 }

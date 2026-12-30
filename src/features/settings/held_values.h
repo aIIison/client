@@ -2,6 +2,7 @@
 
 #include "component.h"
 #include "config.h"
+#include "events.h"
 #include "player_cvar.h"
 
 #include <cstdint>
@@ -44,6 +45,7 @@ namespace p2sr::settings {
 		// false when the config refused the record's setting.
 		bool install( Config& config, const held_sources_t& sources );
 		void remove( ) override;
+		void first_frame( ) override;
 
 		// who sets what, and its value before.
 		struct change_t {
@@ -91,6 +93,9 @@ namespace p2sr::settings {
 		void end_rows( );
 
 	private:
+		void on_frame( const frame_event_t& event );
+		void on_level_start( const level_start_event_t& );
+
 		// how the client reads and sets one (held_values_client.cpp).
 		bool read_held( held_kind_t kind, const char* name, std::string& text );
 		bool send_held( held_kind_t kind, const char* name, const char* text, bool locks );

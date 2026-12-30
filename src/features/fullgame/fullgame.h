@@ -102,9 +102,11 @@ namespace p2sr::fullgame {
 		Timer( );
 		~Timer( ) override;
 
-		void install( ) override;
-		void remove( ) override;
-		void report( Report& report ) const override;
+		void        install( ) override;
+		void        remove( ) override;
+		void        first_frame( ) override;  // the run saves stay out of the game's folder
+		std::string status( ) const override;
+		void        report( Report& report ) const override;
 
 		// listens to the events and adds the settings; false when a listener couldn't be added.
 		bool install( const fullgame_sources_t& sources );
@@ -162,6 +164,12 @@ namespace p2sr::fullgame {
 		// the Restart key's: a run going ends as a reset. false when none was, or it follows a coop host,
 		// whose reset it is.
 		bool reset_run( );
+
+		// passes on whether a new run's start worked; the run that was going ends then.
+		bool end_run_after( bool started );
+
+		// a coop map is played alone out of challenge mode, both robots in this game, under a Solo Co-op category.
+		bool solo_coop_run( ) const;
 
 		// -- the run --
 
@@ -249,9 +257,6 @@ namespace p2sr::fullgame {
 		}
 
 		run_rules_t rules( ) const noexcept;
-
-		// p2sr_status's fullgame line.
-		void print_status( print_fn_t print, void* context ) const;
 
 		// -- following a coop host --
 		// a guest sees no entity inputs, so its rules never fire: it takes the run of a host on the client

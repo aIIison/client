@@ -21,6 +21,7 @@ namespace p2sr {
 		// vendor's.
 		std::string detail( ) const override;
 		void        report( Report& report ) const override;
+		std::string status( ) const override;
 
 	private:
 		// what holds frames back now, for report( ).

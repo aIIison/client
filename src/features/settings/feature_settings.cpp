@@ -1,10 +1,10 @@
 #include "feature_settings.h"
 
 #include "callback.h"
-#include "feature_rows.h"
 #include "find_or_add.h"
 #include "game_options/cvar_rows.h"
 #include "game_options/remembered_cvar.h"
+#include "row_groups.h"
 #include "settings_layout.h"
 #include "settings_model.h"
 #include "text.h"
@@ -75,6 +75,9 @@ namespace p2sr::settings {
 			m_session->restore( setting );
 	}
 
+	FeatureSettings::FeatureSettings( ) : SelfAdding{ "feature_settings", stage_t::start } {
+	}
+
 	FeatureSettings::~FeatureSettings( ) {
 		remove( );
 	}
@@ -82,7 +85,7 @@ namespace p2sr::settings {
 	// -- which rows there are --
 
 	bool FeatureSettings::listed( feature_t which ) noexcept {
-		return row_of( which ) != nullptr;
+		return feature_info( which ).m_label != nullptr;
 	}
 
 	bool FeatureSettings::grouped( const char* setting ) noexcept {
@@ -141,9 +144,14 @@ namespace p2sr::settings {
 
 		// a row for every feature a player switches.
 		bool added{ true };
-		for( const row_label_t& label : row_labels( ) ) {
-			added = add_leading_rows( label ) && added;
-			added = add_feature_row( label ) && added;
+		for( std::size_t index = 0; index < feature_count( ); ++index ) {
+			const auto which = static_cast< feature_t >( index );
+
+			if( !listed( which ) )
+				continue;
+
+			added = add_leading_rows( which ) && added;
+			added = add_feature_row( which ) && added;
 		}
 
 		// the other rows' exceptions, then an older file's left to move.
@@ -168,12 +176,12 @@ namespace p2sr::settings {
 	}
 
 	// the switches over several rows that come before one of them. false when the config refused one.
-	bool FeatureSettings::add_leading_rows( const row_label_t& label ) {
+	bool FeatureSettings::add_leading_rows( feature_t which ) {
 		bool added{ true };
 
 		// the switch for every performance row leads their section.
 		const bool first = m_performance == invalid_setting;
-		if( performance_row( label.m_feature ) && first && m_sources.m_set_performance ) {
+		if( performance_row( which ) && first && m_sources.m_set_performance ) {
 			m_performance = add_switch_row( performance_setting, "Frame rate & latency", "All performance fixes",
 			                                "Turns them all off, or back on, to compare, with the two in Video, Frame rate & latency. "
 			                                "They are safe in runs." );
@@ -181,10 +189,10 @@ namespace p2sr::settings {
 		}
 
 		// a group's row leads its members, in their section.
-		const std::size_t slot = group_of( label.m_feature );
+		const std::size_t slot = group_of( which );
 		if( slot != max_groups && m_groups[ slot ] == invalid_setting ) {
 			const group_row_t& group = group_rows[ slot ];
-			m_groups[ slot ]         = add_switch_row( group.m_setting, label.m_section, group.m_label, group.m_description );
+			m_groups[ slot ]         = add_switch_row( group.m_setting, feature_info( which ).m_section, group.m_label, group.m_description );
 			added                    = added && m_groups[ slot ] != invalid_setting;
 		}
 
@@ -192,17 +200,17 @@ namespace p2sr::settings {
 	}
 
 	// a feature's own row, with its saved value to the client. false when the config refused it.
-	bool FeatureSettings::add_feature_row( const row_label_t& label ) {
-		const auto            index  = static_cast< std::size_t >( label.m_feature );
-		const feature_info_t& row    = feature_rows( )[ index ];
+	bool FeatureSettings::add_feature_row( feature_t which ) {
+		const auto            index  = static_cast< std::size_t >( which );
+		const feature_info_t& row    = feature_info( which );
 		const bool            toggle = row.m_maximum <= 1;
-		fill_texts( index, label.m_description );
+		fill_texts( index, row.m_description );
 
 		setting_info_t info{ };
 		info.m_name        = g_setting_names[ index ];
 		info.m_owner       = "client";
-		info.m_section     = label.m_section;
-		info.m_label       = label.m_label;
+		info.m_section     = row.m_section;
+		info.m_label       = row.m_label;
 		info.m_description = g_descriptions[ index ];
 		info.m_type        = toggle ? setting_type_t::toggle : setting_type_t::integer;
 		info.m_default     = row.m_default;

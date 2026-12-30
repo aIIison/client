@@ -3,16 +3,16 @@
 #include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client/command_arguments.h"
-#include "client/game_part.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
+#include "command_arguments.h"
 #include "console.h"
 #include "core_start.h"
 #include "custom_actions/custom_actions.h"
+#include "fullgame/fullgame.h"
 #include "latency/mouse_reads.h"
 #include "report.h"
+#include "run/run_mode.h"
+#include "settings/feature_settings.h"
 #include "settings/held_values.h"
 #include "ui.h"
 #include "viewsnap_hud.h"
@@ -64,7 +64,7 @@ namespace p2sr::viewsnaps {
 
 			// the kind of run. a demo's map load is no attempt, although the game may still be in challenge mode.
 			challenge = state.m_challenge_mode && !state.m_demo_playback;
-			category  = srconfigs_category( state.m_challenge_mode, play.m_coop, client.solo_coop_run( ) );
+			category  = srconfigs_category( state.m_challenge_mode, play.m_coop, client.get< fullgame::Timer >( ).solo_coop_run( ) );
 		}
 
 		// false when no level runs, or the player isn't known yet.
@@ -86,7 +86,7 @@ namespace p2sr::viewsnaps {
 
 			return arm_key_set( engine_callback< &EngineBridge::key_binding >, context,
 			                    client.get< custom_actions::CustomActions >( ).actions( ),
-			                    client.settings( ).m_feature_settings.here( ) );
+			                    client.get< settings::FeatureSettings >( ).here( ) );
 		}
 
 		void toast_line( void* context, const char* text, bool warning ) {
@@ -176,14 +176,14 @@ namespace p2sr::viewsnaps {
 
 		// the game's console.
 		sources.m_run  = member_callback< &Client::run_command >;
-		sources.m_cvar = member_callback< &Client::game, &GamePart::variable_value >;
+		sources.m_cvar = member_callback< &Client::variable_value >;
 		sources.m_held = &get< settings::HeldValues >( );
 
 		// the player.
 		sources.m_where    = &where_player;
 		sources.m_view     = &player_view;
 		sources.m_zoomed   = &zoom_held;
-		sources.m_run_mode = menus_callback< &MenusPart::in_run_mode >;
+		sources.m_run_mode = component_callback< &run_mode::RunMode::in_run_mode >;
 
 		// what they show.
 		sources.m_toast = &toast_line;

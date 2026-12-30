@@ -2,7 +2,6 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/game_part.h"
 
 #include <algorithm>
 #include <cstring>
@@ -163,7 +162,7 @@ namespace p2sr {
 	// -- all of them --
 
 	services_t services_of( Client& client ) noexcept {
-		return { &client.events( ), &client.config( ), &client.store( ), &client.ui( ), &client.game( ).m_engine, &client };
+		return { &client.events( ), &client.config( ), &client.store( ), &client.ui( ), &client.game( ), &client };
 	}
 
 	Components::Components( Client& client ) : m_client( client ), m_all( make_components( ) ) {
@@ -234,14 +233,18 @@ namespace p2sr {
 
 	// -- in and out --
 
-	void Components::install( stage_t stage ) {
+	void Components::install( stage_t first, stage_t last ) {
+		const auto goes_in = [ & ]( const Component* component ) {
+			return component->m_stage >= first && component->m_stage <= last;
+		};
+
 		for( const Component* component : m_misplaced ) {
-			if( component->m_stage == stage )
+			if( goes_in( component ) )
 				m_client.require( false, ( std::string{ component->m_name } + ": what it needs goes in after it" ).c_str( ) );
 		}
 
 		for( Component* const component : m_order ) {
-			if( component->m_stage == stage )
+			if( goes_in( component ) )
 				install( *component );
 		}
 	}
@@ -271,10 +274,12 @@ namespace p2sr {
 			m_client.available( )[ static_cast< std::size_t >( feature->m_which ) ] = component.m_works;
 	}
 
-	void Components::remove( stage_t stage ) {
-		for( auto component = m_order.rbegin( ); component != m_order.rend( ); ++component ) {
-			if( ( *component )->m_stage == stage && ( *component )->m_works )
-				remove( **component );
+	void Components::remove( stage_t first, stage_t last ) {
+		for( auto at = m_order.rbegin( ); at != m_order.rend( ); ++at ) {
+			Component& component = **at;
+
+			if( component.m_works && component.m_stage >= first && component.m_stage <= last )
+				remove( component );
 		}
 	}
 

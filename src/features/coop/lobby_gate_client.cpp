@@ -2,8 +2,8 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/command_arguments.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
+#include "command_arguments.h"
 #include "console.h"
 #include "coop_lobby_screen.h"
 #include "match_lobby.h"

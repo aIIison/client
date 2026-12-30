@@ -1,8 +1,9 @@
+#include "fullgame/fullgame.h"
 #include "livesplit_import.h"
 
 #include "client.h"
-#include "client/settings_part.h"
 #include "fullgame/fullgame.h"
+#include "settings/open_settings.h"
 #include "settings/settings_model.h"
 
 // the LiveSplit import's row in Settings, with its two buttons.
@@ -21,6 +22,6 @@ namespace p2sr::livesplit_import {
 		tool.m_second_shown = member_callback< &LivesplitImport::imported >;
 		tool.m_note         = member_callback< &LivesplitImport::imported_note >;
 
-		client( ).settings( ).m_settings.set_row_tool( tool );
+		get< settings::OpenSettings >( ).screen( ).set_row_tool( tool );
 	}
 }

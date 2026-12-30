@@ -2,16 +2,16 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/command_arguments.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
+#include "command_arguments.h"
 #include "console.h"
 #include "coop/lobby_gate.h"
 #include "fullgame/fullgame.h"
 #include "match_lobby.h"
+#include "menus/game_menu.h"
 #include "partner_sets/partner_sets.h"
 #include "recorded_partner/test_drive.h"
+#include "run/map_start.h"
 #include "takeover/takeover.h"
 #include "ui.h"
 
@@ -72,7 +72,7 @@ namespace p2sr::partner_session {
 		// the saved progress is safe from a match session.
 		sources.m_match_session = component_callback< &PartnerSession::match_session >;
 		sources.m_marks_unsaved = engine_callback< &EngineBridge::marks_unsaved >;
-		sources.m_leave_map     = menus_callback< &MenusPart::leave_map >;
+		sources.m_leave_map     = component_callback< &menu::GameMenu::leave_map >;
 
 		sources.m_notice = &show_toast< toast_t::info >;
 
@@ -114,7 +114,7 @@ namespace p2sr::partner_session {
 	bool PartnerSession::start_level( const char* map ) {
 		get< takeover::Takeover >( ).stop( );
 
-		return client( ).run( ).start_solo_coop( map );
+		return get< map_start::MapStart >( ).start_solo_coop( map );
 	}
 
 	// it is practice alone: a fullgame run that goes ends as a reset, and none starts meanwhile.

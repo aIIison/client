@@ -1,5 +1,6 @@
 #pragma once
 
+#include "component.h"
 #include "coop/workshop_partner.h"
 #include "events.h"
 #include "game_state.h"
@@ -67,21 +68,24 @@ namespace p2sr::workshop {
 		void* m_context{ };
 	};
 
-	class WorkshopRun {
+	// it has no row: switched off, a workshop map would end on a black picture again.
+	class WorkshopRun : public SelfAdding< WorkshopRun, Component > {
 	public:
-		WorkshopRun( ) = default;
-		~WorkshopRun( );
-		WorkshopRun( const WorkshopRun& )            = delete;
-		WorkshopRun& operator=( const WorkshopRun& ) = delete;
+		WorkshopRun( );
+		~WorkshopRun( ) override;
+
+		void install( ) override;
 
 		// false when a source is missing, or without room for its listeners.
 		bool install( const sources_t& sources );
-		void remove( );
+		void remove( ) override;
 
 		// a coop guest, whose game doesn't see the map's end: the host's client tells it. false without an attempt here.
 		bool host_finished( const coop::workshop_end_t& end );
 
 	private:
+		void tell_finished( const result_t& result );  // workshop_run_client.cpp
+
 		enum class state_t : std::uint8_t {
 			idle,
 			running,
@@ -95,7 +99,7 @@ namespace p2sr::workshop {
 		void on_coop_resume( const coop_level_resume_event_t& event );
 		bool timed( const char* map ) const;
 		void begin( const level_start_event_t& event, bool from_save );
-		bool listen( );
+		bool listen_to_level( );
 		void stop_listening( );
 
 		// while the map is played.

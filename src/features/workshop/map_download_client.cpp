@@ -2,7 +2,7 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "local_maps.h"
 #include "shell.h"
 #include "user_data.h"
@@ -42,6 +42,12 @@ namespace p2sr::workshop {
 		sources.m_arrived = component_callback< &LocalMaps::arrived >;
 		sources.m_context = &client( );
 		install( sources );
+
+		listen< &MapDownload::on_level_start >( );
+	}
+
+	void MapDownload::on_level_start( const level_start_event_t& event ) {
+		played( event.m_map );
 	}
 
 	void MapDownload::first_frame( ) {

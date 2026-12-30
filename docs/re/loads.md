@@ -202,7 +202,7 @@ What the numbers and the binary say:
 - **Used by:** `src/engine/bridge/game_config.cpp: GameConfig`. It is detoured, so a held cvar's text is the player's
   while the writer runs (`name2`, which the client takes out of the config, is archived again for that long; a cvar the
   game doesn't archive never gets a line); and `host_writeconfig`'s callback is called when a setting changed, at moments outside play
-  (`SettingsPart::write_game_config`). The callback is called directly, so a demo that records gets no command.
+  (`GameConfigWriter::on_frame`). The callback is called directly, so a demo that records gets no command.
 - **When the game runs it:** before the client's first frame, and again a little after it, once Steam's stats arrived
   (`Execing config: config.cfg`; docs/re/cloud_config.md). Seen in the game: a `sensitivity` of the file is there at
   the first frame.

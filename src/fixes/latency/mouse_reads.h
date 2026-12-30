@@ -14,8 +14,9 @@ namespace p2sr {
 	public:
 		MouseReads( );
 
-		void install( ) override;
-		void remove( ) override;
+		void        install( ) override;
+		void        remove( ) override;
+		std::string status( ) const override;  // the count divider's
 
 		void on_map_loaded( const map_loaded_event_t& event );
 

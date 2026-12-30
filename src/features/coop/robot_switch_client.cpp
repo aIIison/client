@@ -3,7 +3,7 @@
 #include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "fullgame/fullgame.h"
 #include "remote_view.h"

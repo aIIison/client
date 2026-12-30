@@ -2,8 +2,9 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/command_arguments.h"
+#include "command_arguments.h"
 #include "console.h"
+#include "savestates/savestates.h"
 
 // the practice tools' console commands, which the player's binds run. each says why when it can't act.
 namespace p2sr::practice {
@@ -59,6 +60,12 @@ namespace p2sr::practice {
 			if( !g_client.get< Practice >( ).action( action ) )
 				console_print( "[p2sr] p2sr_practice: no action %s\n", action );
 		}
+
+		// p2sr_test_no_memory: no new savestate from now on, as on a computer without the memory for it
+		// (tests/game/instant_restart.ps1).
+		void test_no_memory_command( const sdk::CCommand& ) {
+			savestates::test_without_memory( );
+		}
 	}
 
 	void Practice::first_frame( ) {
@@ -86,5 +93,9 @@ namespace p2sr::practice {
 		game( ).add_old_command( "p2sr_noclip", "Now the game's own noclip.", &noclip_command );
 		game( ).add_old_command( "p2sr_practice", "Now a command for each action, such as p2sr_save.",
 		                         &practice_command );
+
+		if( client( ).test_mode( ) )
+			game( ).add_command( "p2sr_test_no_memory", "No memory for new savestates from now on (test mode only).",
+			                     &test_no_memory_command );
 	}
 }

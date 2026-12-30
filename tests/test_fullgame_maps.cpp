@@ -643,10 +643,8 @@ namespace p2sr::tests {
 				return false;
 
 			visit( rig, foreign_maps[ 2 ] );
-			std::string status;
-			rig.m_timer.print_status( []( void* text, const char* line ) { *static_cast< std::string* >( text ) += line; },
-			                          &status );
-			const bool said = status.find( "waiting for one of its maps" ) != std::string::npos;
+			const std::string status = rig.m_timer.status( );
+			const bool        said   = status.find( "waiting for one of its maps" ) != std::string::npos;
 
 			// what marks a run still does on a map that isn't its own, as the run badge has it.
 			rig.m_not_legal = 1;
@@ -810,10 +808,8 @@ namespace p2sr::tests {
 				return false;
 
 			rig.load( "sp_a2_column_blocker", 500 );
-			std::string status;
-			rig.m_timer.print_status( []( void* text, const char* line ) { *static_cast< std::string* >( text ) += line; },
-			                          &status );
-			const bool said = finished_at( rig, 650 ) && status.find( "skipped a map" ) != std::string::npos;
+			const std::string status = rig.m_timer.status( );
+			const bool        said   = finished_at( rig, 650 ) && status.find( "skipped a map" ) != std::string::npos;
 
 			chamber_stats_t stats{ };
 			const bool      stored = rig.flush( folder.path( ) ) &&

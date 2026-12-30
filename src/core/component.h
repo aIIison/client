@@ -37,8 +37,9 @@ namespace p2sr {
 		std::size_t m_place{ };  // among all of them, by name
 	};
 
-	// when a component goes in, beside the client's older parts; only the last two stay once those are gone.
+	// when a component goes in; they go out the other way round. most orders are said with needs( ) and after( ).
 	enum class stage_t : std::uint8_t {
+		start,    // what the rest stands on: the picture and its input, the rows, and where the player is
 		demos,    // what records and plays them: the timers follow a demo from the frame it starts on
 		loading,  // the screens over a load and the start, which the engine calls before its first frame
 		timer,    // before all that reads the challenge mode timer
@@ -62,7 +63,7 @@ namespace p2sr {
 		Client*       m_client{ };
 	};
 
-	// a client's own, for its components and the parts that work like them.
+	// a client's own.
 	services_t services_of( Client& client ) noexcept;
 
 	class Component {
@@ -181,7 +182,7 @@ namespace p2sr {
 			return *m_services.m_game;
 		}
 
-		// the older parts, until each of them is a component.
+		// the mode, the rows, the folders.
 		Client& client( ) const noexcept {
 			return *m_services.m_client;
 		}

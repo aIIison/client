@@ -75,7 +75,7 @@ namespace p2sr {
 		}
 
 		// p2sr_performance switches it with the others. group is the switch in Settings that stands for it and a few more
-		// (settings/feature_rows.h); null for a row of its own.
+		// (settings/row_groups.h); null for a row of its own.
 		void performance( const char* group = nullptr ) noexcept {
 			m_info.m_group      = feature_group_t::performance;
 			m_info.m_grouped_in = group;

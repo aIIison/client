@@ -2,10 +2,10 @@
 
 #include "client.h"
 #include "client/entities.h"
-#include "client/run_part.h"
 #include "console.h"
 #include "fixes.h"
 #include "os.h"
+#include "run/run_mode.h"
 #include "x86.h"
 
 #include <cstdlib>
@@ -233,7 +233,7 @@ namespace p2sr {
 
 	void SmallAngleDecay::test_command( const sdk::CCommand& command ) {
 		// refused in run mode, though it changes nothing in the game: the angles are the command's own.
-		if( !g_client.run( ).allow_development( "p2sr_angle_decay_test" ) )
+		if( !g_client.get< run_mode::RunMode >( ).may_develop( "p2sr_angle_decay_test" ) )
 			return;
 
 		// the arguments, or a view at the pitch clamp and a mouse that doesn't move.

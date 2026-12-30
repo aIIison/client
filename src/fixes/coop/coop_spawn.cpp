@@ -2,7 +2,6 @@
 
 #include "bridge/command_watch.h"
 #include "client.h"
-#include "client/run_part.h"
 #include "console.h"
 #include "engine/client_state.h"
 #include "engine/net_channel.h"
@@ -10,6 +9,7 @@
 #include "interface_factory.h"
 #include "loading/load_screen_delays.h"
 #include "report.h"
+#include "run/run_mode.h"
 #include "server/edict.h"
 #include "server/entities.h"
 #include "server/global_vars.h"
@@ -607,7 +607,7 @@ namespace p2sr {
 
 		// turning it on is refused in run mode. off works in every mode.
 		bool on{ };
-		if( parse_toggle( command, on ) && ( !on || g_client.run( ).allow_development( "p2sr_coop_spawn_test" ) ) )
+		if( parse_toggle( command, on ) && ( !on || g_client.get< run_mode::RunMode >( ).may_develop( "p2sr_coop_spawn_test" ) ) )
 			fix.set_test( on );
 
 		console_print( "[p2sr] coop_spawn_fix test %s (p2sr_coop_spawn_test 0|1)\n", fix.test( ) ? "on" : "off" );

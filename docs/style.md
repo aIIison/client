@@ -130,8 +130,8 @@ bool CmScreen::watch_pb( const char* map ) {
 - **Names say what happens:** `play_from_browser`, `has_local`; never `ok`, `res` or `cb`. A long path
   used more than twice gets a named reference.
 - **No lambdas, except one short statement** such as a sort order. A command, an event handler or a
-  button's action is a named member function, bound with `member_callback< ... >`; a part gives its long
-  path a short name (`menus_callback`). A callback never starts by casting its context back.
+  button's action is a named member function, bound with `member_callback< ... >` or one of the short names in
+  "Callbacks" below. A callback never starts by casting its context back.
 - **Structs are filled by name,** one field per line, in groups. No rows of unnamed values, except the
   tables of signatures and data. Seven or more parameters become a struct.
 - **Classes read from the outside in:** what it does first, then its data. Members stand in groups, each
@@ -203,7 +203,8 @@ bool CmScreen::watch_pb( const char* map ) {
 ## Patterns
 
 ### What adds itself
-A new feature, fix, HUD element or screen is one class in a file of its own, and no other file names it:
+Everything the client does is a class in a file of its own, and no other file has to name it. A new feature, fix, HUD
+element or screen is that file and its test:
 
 ```cpp
 class ButtonStick : public Feature< ButtonStick > { ... };
@@ -229,25 +230,21 @@ void ButtonStick::install( ) {
   only reads members, and it names the same states whatever happens. It never names a key as text, a path, an address, a
   Steam ID or a text of the player's.
 - It reaches the rest of the client with `events( )`, `config( )`, `store( )`, `ui( )`, `game( )` and `get< X >( )`.
+- What it says in `p2sr_status` is its `status( )`. A problem that leaves it working goes to `client( ).require( )`.
+- A class with a testable core has a second `install( const sources_t& )` that takes what it uses, and the `install( )` in
+  its `x_client.cpp` fills that. `listen< >( )` comes after it.
 - **A HUD element's document** reads the element's values by the names its constructor gives them, and its options as
   `option_<id>`.
 - The bases are `Feature` (`src/core/feature.h`), `HudElement` (`src/features/hud/hud_element.h`) and `Screen`
   (`src/features/menus/screen.h`), all on `Component` (`src/core/component.h`).
+- What has no row derives from `SelfAdding< X, Component >` and gives its stage (`stage_t`), which only says roughly when:
+  most orders are `needs` and `after`.
+- `remove( )` can be called twice, and the destructor calls it where something would stay behind.
 
-### Feature lifecycle, the older way
-What hasn't moved to the classes above yet, area by area:
-- It is a **member object of its area's part of `Client`** (`src/core/client/x_part.h`). A part's functions install its
-  features; `client.cpp` calls them in order. A callback's context is the `Client`, never the part.
-- A part calls each feature's `install( ... )`, passing dependencies by reference or as non-owning
-  pointers, and wraps the call in `require( ok, "reason" )`.
-  A failure is collected and shown by `p2sr_status`. It never crashes the game.
-  A sources table binds a member of a part in one line with `member_callback< ... >`
-  (`util/callback.h`); a callback with logic of its own is a member function too.
-- `bool install( ... )`, an idempotent `void remove( )` (also called from the destructor),
-  `installed( ) const noexcept`, `set_enabled( bool ) noexcept` backed by a `std::atomic_bool`
-  (relaxed).
-- `Client::shutdown( )` removes features in an explicit order, with comments that explain the order.
-- What has a switch is no longer done this way: a row belongs to a class (`Feature`).
+### Callbacks
+- A callback is a plain function pointer with a `void*` context, which is the `Client`. A sources table binds one in a line:
+  `component_callback< &X::method >`, `engine_callback< &EngineBridge::method >` or `member_callback< &Client::method >`
+  (`client_callbacks.h`). One with logic of its own is a member function too.
 
 ### Shared constants
 - A constant that means the same in two places is defined once, in the lowest header both can use:
@@ -420,8 +417,8 @@ module can be loaded at. Longer ones are only for code whose bytes also show tha
 - Fetch interfaces once at startup through `InterfaceFactory`, and hand features non-owning pointers.
 
 ### Console
-- Each part adds its commands in `add_commands( )` (`src/core/client/x_commands.cpp`), one
-  `add_command( name, help, function )` each; a handler longer than a few lines is a named function.
+- A class adds its commands in `first_frame( )`, one `add_command( name, help, function )` each; many of them get an
+  `x_commands.cpp`. A handler longer than a few lines is a named function.
   Commands for tests only come after the `test_mode( )` check.
 - Parse arguments strictly and reject bad input rather than coercing it.
 - All output goes through `console_print( "[p2sr] ...\n" )`:

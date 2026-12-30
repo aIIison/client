@@ -1,13 +1,11 @@
 #include "fullgame_screen.h"
 
 #include "boards/playback.h"
+#include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_finish.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "coop/coop_lobby_screen.h"
 #include "demos/engine_demo_player.h"
@@ -16,7 +14,9 @@
 #include "os.h"
 #include "partner_screen/partner_screen.h"
 #include "recorded_partner/recorded_partner.h"
+#include "run/map_start.h"
 #include "run/preflight_screen.h"
+#include "run/run_mode.h"
 #include "user_data.h"
 #include "version.h"
 
@@ -37,8 +37,7 @@ namespace p2sr::fullgame {
 
 	void FullgameScreen::install( ) {
 		// the game's own saves, which Continue loads the newest of; only read.
-		RunPart& run       = client( ).run( );
-		run.m_saves_folder = folder_of( os::executable_path( ) ) + "/portal2/SAVE";
+		m_game_saves = folder_of( os::executable_path( ) ) + "/portal2/SAVE";
 
 		// the run saves bundled with the client; the screen keeps its own copy.
 		const std::string run_saves = Client::run_saves_folder( );
@@ -48,7 +47,7 @@ namespace p2sr::fullgame {
 		sources.m_store     = &store( );
 		sources.m_config    = &config( );
 		sources.m_timer     = &get< Timer >( );
-		sources.m_saves     = run.m_saves_folder.c_str( );
+		sources.m_saves     = m_game_saves.c_str( );
 		sources.m_run_saves = run_saves.c_str( );
 		sources.m_actions   = client_actions( );
 
@@ -70,7 +69,7 @@ namespace p2sr::fullgame {
 		actions.m_context = &client( );
 
 		// start a run.
-		actions.m_run_mode    = menus_callback< &MenusPart::play_in_run_mode >;
+		actions.m_run_mode    = component_callback< &run_mode::RunMode::play_in_run_mode >;
 		actions.m_start       = component_callback< &FullgameScreen::play_fullgame >;
 		actions.m_load        = component_callback< &FullgameScreen::play_run_save >;
 		actions.m_coop_lobby  = component_callback< &FullgameScreen::play_coop_fullgame >;
@@ -79,7 +78,7 @@ namespace p2sr::fullgame {
 
 		// watch a run from the board: its demos one after another, or its video.
 		actions.m_play_demo = component_callback< &boards::PlaybackControls::play >;
-		actions.m_demo_ends = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::demo_ends >;
+		actions.m_demo_ends = engine_callback< &EngineBridge::demo_ends >;
 		actions.m_demo_tick = component_callback< &demos::EngineStartFix::playback_tick >;
 
 		// without the partner there is nobody to practise with.
@@ -98,7 +97,7 @@ namespace p2sr::fullgame {
 	}
 
 	bool FullgameScreen::start_run( const char* map, const char* ) {
-		return client( ).menus( ).end_run_after( client( ).run( ).start_map( map, false ) );
+		return get< fullgame::Timer >( ).end_run_after( get< map_start::MapStart >( ).start_map( map, false ) );
 	}
 
 	// the full game or its first chapter from one of the client's run saves.
@@ -110,7 +109,7 @@ namespace p2sr::fullgame {
 	}
 
 	bool FullgameScreen::start_run_save( const char* save, const char* ) {
-		return client( ).menus( ).end_run_after( load_save( save, nullptr ) );
+		return get< fullgame::Timer >( ).end_run_after( load_save( save, nullptr ) );
 	}
 
 	bool FullgameScreen::load_save( const char* save, const char* ) {
@@ -145,14 +144,14 @@ namespace p2sr::fullgame {
 
 	bool FullgameScreen::start_coop_run( const char* map, const char* category ) {
 		// without a partner, the coop lobby hosts the campaign on this map. its Start ends a run that is going.
-		if( !client( ).run( ).partner_ready( ) )
+		if( !get< map_start::MapStart >( ).partner_ready( ) )
 			return get< coop_lobby::CoopLobbyScreen >( ).open( map, category );
 
 		// an online session becomes a campaign first: a challenge mode one would load the map in that mode.
 		if( MatchLobby& match = get< MatchLobby >( ); match.state( ).m_role == lobby_role_t::host )
 			match.host( map, lobby_mode_t::campaign );
 
-		return client( ).menus( ).end_run_after( client( ).run( ).start_map( map, false ) );
+		return get< fullgame::Timer >( ).end_run_after( get< map_start::MapStart >( ).start_map( map, false ) );
 	}
 
 	// Solo Co-op: a splitscreen game of its own on the category's map.
@@ -167,7 +166,7 @@ namespace p2sr::fullgame {
 	}
 
 	bool FullgameScreen::start_solo_coop_run( const char* map, const char* ) {
-		return client( ).menus( ).end_run_after( client( ).run( ).start_solo_coop( map ) );
+		return get< fullgame::Timer >( ).end_run_after( get< map_start::MapStart >( ).start_solo_coop( map ) );
 	}
 
 	// a full game run has no panel, so one that doesn't count says so here.

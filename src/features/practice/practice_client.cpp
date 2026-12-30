@@ -2,12 +2,12 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "coop/coop_link.h"
 #include "coop/host_swap.h"
 #include "coop/remote_view.h"
 #include "fps/multicore.h"
+#include "fullgame/fullgame.h"
 #include "practice_rows.h"
 #include "recorded_partner/recorded_partner.h"
 #include "report.h"
@@ -37,19 +37,19 @@ namespace p2sr::practice {
 			const Client& client = client_of( context );
 			client.get< instant_restart::InstantRestart >( ).player_placed( );
 
-			return client.game( ).m_engine.teleport( 0, position, angles, velocity );
+			return client.game( ).teleport( 0, position, angles, velocity );
 		}
 
 		bool teleport_guest( void* context, const vector_t* position, const vector_t* angles,
 		                     const vector_t* velocity ) {
-			return client_of( context ).game( ).m_engine.teleport( 1, position, angles, velocity );
+			return client_of( context ).game( ).teleport( 1, position, angles, velocity );
 		}
 
 		bool player_noclips( void* context, bool& on ) {
 			constexpr std::int32_t first_player{ 1 };  // the entity after the world
 
 			std::int64_t move_type{ };
-			if( !client_of( context ).game( ).m_engine.server_entity_field( first_player, "m_MoveType", move_type ) )
+			if( !client_of( context ).game( ).server_entity_field( first_player, "m_MoveType", move_type ) )
 				return false;
 
 			on = move_type == sdk::MOVETYPE_NOCLIP;
@@ -71,11 +71,11 @@ namespace p2sr::practice {
 				return false;
 
 			// is the guest on the client too?
-			return client.game( ).m_engine.coop_partner( ) == coop_partner_t::p2sr;
+			return client.game( ).coop_partner( ) == coop_partner_t::p2sr;
 		}
 
 		bool splitscreen_session( void* context ) {
-			return client_of( context ).game( ).m_engine.coop_partner( ) == coop_partner_t::splitscreen;
+			return client_of( context ).game( ).coop_partner( ) == coop_partner_t::splitscreen;
 		}
 
 		// switched on and working, whatever the mode.
@@ -143,14 +143,14 @@ namespace p2sr::practice {
 
 		// the game.
 		sources.m_run      = member_callback< &Client::run_command >;
-		sources.m_cvar     = member_callback< &Client::game, &GamePart::variable_value >;
+		sources.m_cvar     = member_callback< &Client::variable_value >;
 		sources.m_noclips  = &player_noclips;
 		sources.m_teleport = &teleport_player;
 		sources.m_toast    = &show_toast< toast_t::success >;
 
 		// the session.
 		sources.m_mode          = member_callback< &Client::mode >;
-		sources.m_keep_cheats   = member_callback< &Client::solo_coop_run >;
+		sources.m_keep_cheats   = component_callback< &fullgame::Timer::solo_coop_run >;
 		sources.m_guest_follows = &guest_follows_mode;
 		sources.m_splitscreen   = &splitscreen_session;
 		sources.m_row           = &row_on;

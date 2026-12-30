@@ -1,7 +1,7 @@
 #include "core_start.h"
 
+#include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/game_part.h"
 #include "clock.h"
 #include "loading/game_restart.h"
 #include "loading/instant_launch.h"
@@ -78,7 +78,7 @@ namespace p2sr {
 			if( field == "match_session" )
 				return g_client.get< MatchLobby >( ).any_session( );
 
-			return std::to_string( g_client.game( ).m_engine.finished_courses( ) );
+			return std::to_string( g_client.game( ).finished_courses( ) );
 		}
 
 		// a scripted in-game check, run from the frame event. the client's start-up made the logs folder.

@@ -2,6 +2,7 @@
 
 #include "component.h"
 #include "config.h"
+#include "events.h"
 #include "feature_table.h"
 #include "player_size.h"
 
@@ -53,6 +54,7 @@ namespace p2sr::game_options {
 		~CvarRows( ) override;
 
 		void install( ) override;
+		void first_frame( ) override;  // set_ready: the game has run its config
 
 		// adds the four settings and follows their changes. Nothing is sent
 		// to the game before set_ready. false when the config refused one.
@@ -64,7 +66,7 @@ namespace p2sr::game_options {
 		void set_ready( );
 
 		// a level started: what the rows hold is set again.
-		void level_started( );
+		void on_level_start( const level_start_event_t& );
 
 		// the funnel goes off (funnel_off) or back to the game's.
 		void set_funnel_off( bool off );

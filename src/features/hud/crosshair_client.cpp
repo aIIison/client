@@ -2,10 +2,10 @@
 
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/part_callbacks.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
+#include "game_display.h"
 #include "report.h"
+#include "settings/open_settings.h"
 #include "visuals/crosshair_scale.h"
 #include "visuals/stock_crosshair_dots.h"
 
@@ -23,7 +23,7 @@ namespace p2sr::crosshair {
 		bool held_portal_gun( void* context, std::int32_t slot, quickhud_state_t& out ) {
 			portal_gun_t gun{ };
 
-			if( !client_of( context ).game( ).m_engine.portal_gun( slot, gun ) )
+			if( !client_of( context ).game( ).portal_gun( slot, gun ) )
 				return false;
 
 			out.m_held = gun.m_held;
@@ -42,13 +42,13 @@ namespace p2sr::crosshair {
 			float         width{ };
 			float         height{ };
 
-			return client_of( context ).game( ).m_engine.view( matrix, width, height ) ? height : 0.0f;
+			return client_of( context ).game( ).view( matrix, width, height ) ? height : 0.0f;
 		}
 
 		// yes while the game doesn't say.
 		bool stock_draws( void* context, std::int32_t slot ) {
 			bool shown = true;
-			client_of( context ).game( ).m_engine.crosshair_drawn( slot, shown );
+			client_of( context ).game( ).crosshair_drawn( slot, shown );
 
 			return shown;
 		}
@@ -59,7 +59,7 @@ namespace p2sr::crosshair {
 
 			// find it once.
 			if( !quickinfo )
-				quickinfo = client_of( context ).game( ).m_engine.find_variable( "hud_quickinfo" );
+				quickinfo = client_of( context ).game( ).find_variable( "hud_quickinfo" );
 
 			return !quickinfo || quickinfo->GetInt( ) != 0;
 		}
@@ -67,7 +67,7 @@ namespace p2sr::crosshair {
 		// -- Settings --
 
 		void set_preview( void* context, const char* picture ) {
-			client_of( context ).settings( ).m_settings.set_row_image( "feature_custom_crosshair", picture );
+			client_of( context ).get< settings::OpenSettings >( ).screen( ).set_row_image( "feature_custom_crosshair", picture );
 		}
 
 		bool settings_open( void* context ) {
@@ -90,7 +90,7 @@ namespace p2sr::crosshair {
 
 	void Crosshair::install( ) {
 		// it draws with the screen lines.
-		if( !client( ).game( ).m_screen_lines ) {
+		if( !get< GameDisplay >( ).draws_world( ) ) {
 			fail( "world drawing is unavailable" );
 			return;
 		}
@@ -104,14 +104,13 @@ namespace p2sr::crosshair {
 	}
 
 	crosshair_sources_t Crosshair::client_sources( ) const {
-		GamePart&           part = client( ).game( );
 		crosshair_sources_t sources{ };
 
 		// what the crosshair works with. it draws no pictures without the UI.
 		sources.m_events    = &events( );
 		sources.m_config    = &config( );
 		sources.m_draw      = &game( ).world_draw( );
-		sources.m_ui        = part.m_render.installed( ) ? &ui( ) : nullptr;
+		sources.m_ui        = get< GameDisplay >( ).render( ).installed( ) ? &ui( ) : nullptr;
 		sources.m_user_data = client( ).user_data( ).c_str( );
 		sources.m_context   = &client( );
 
@@ -136,7 +135,7 @@ namespace p2sr::crosshair {
 	}
 
 	void Crosshair::add_row_tools( ) {
-		settings::SettingsScreen& settings = client( ).settings( ).m_settings;
+		settings::SettingsScreen& settings = get< settings::OpenSettings >( ).screen( );
 
 		// a button beside both styles opens the folder of the player's own pictures; a line under each names the ones
 		// it can't list.

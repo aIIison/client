@@ -59,6 +59,15 @@ namespace p2sr {
 		bool           m_splitscreen;          // two players on this machine
 		player_state_t m_player;               // the local player (splitscreen: the one in control)
 		player_state_t m_partner;              // the coop partner; m_known is false when not visible
+
+		// an online coop session, not both players on this screen; and whether this player hosts it.
+		bool online_coop( ) const noexcept {
+			return m_coop_role != coop_role_t::none && !m_splitscreen;
+		}
+
+		bool online_host( ) const noexcept {
+			return m_coop_role == coop_role_t::host && !m_splitscreen;
+		}
 	};
 
 	static_assert( std::is_trivially_copyable_v< game_state_t >, "game_state_t is copied as plain data" );

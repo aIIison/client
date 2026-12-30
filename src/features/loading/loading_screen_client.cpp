@@ -3,16 +3,16 @@
 #include "boot_screen.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "display_format.h"
 #include "fullgame/fullgame.h"
+#include "game_display.h"
 #include "hide_stock_menu.h"
 #include "load_hooks.h"
 #include "load_log.h"
 #include "match_lobby.h"
+#include "menus/game_menu.h"
 #include "report.h"
 #include "startup_film_client.h"
 #include "ui_backend.h"
@@ -50,7 +50,7 @@ namespace p2sr::loading {
 			return;
 		}
 
-		if( const std::string problem = client( ).game( ).ui_problem( document ); !problem.empty( ) ) {
+		if( const std::string problem = get< GameDisplay >( ).ui_problem( document ); !problem.empty( ) ) {
 			fail( problem );
 			return;
 		}
@@ -116,7 +116,7 @@ namespace p2sr::loading {
 
 		// its presents are traced, and the UI presents on its own while the engine runs no frames.
 		UiBackend::instance( ).trace_presents( shown ? screen_id : nullptr );
-		client( ).game( ).m_render.set_load_presents( shown );
+		get< GameDisplay >( ).render( ).set_load_presents( shown );
 
 		// the stock front end stays hidden under the client's screen, or is shown so the stock loading screen draws
 		// when the client's is off.
@@ -162,14 +162,14 @@ namespace p2sr::loading {
 	void LoadingScreen::load_finished( ) {
 		finish( );
 		game( ).search_paths( ).load_ended( );
-		client( ).game( ).m_render.set_load_presents( false );
+		get< GameDisplay >( ).render( ).set_load_presents( false );
 		console_detail( "[p2sr] loading: finished\n" );
 	}
 
 	// off the server, and out of the session too: the game may still be in it, and a new invite needs it gone.
 	void LoadingScreen::leave_load( ) {
 		console_detail( "[p2sr] loading: the player left a load that hangs\n" );
-		client( ).menus( ).leave_map( );
+		get< menu::GameMenu >( ).leave_map( );
 		get< MatchLobby >( ).leave( );
 	}
 
@@ -177,7 +177,7 @@ namespace p2sr::loading {
 		get< HideStockMenu >( ).release_load( );
 
 		UiBackend&            backend = UiBackend::instance( );
-		RenderHook&           render  = client( ).game( ).m_render;
+		RenderHook&           render  = get< GameDisplay >( ).render( );
 		const present_stats_t stats   = backend.present_stats( );
 		const load_timing_t&  timing  = m_timing;
 

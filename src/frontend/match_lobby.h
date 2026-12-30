@@ -159,7 +159,7 @@ namespace p2sr {
 
 		// a level started that this game runs the server for, coop or single player challenge mode, in run mode with
 		// sv_cheats off: the mark goes.
-		void clear_cheats_at( const char* map );
+		void on_level_start( const level_start_event_t& event );
 
 		// the change clear_cheat_mark( ) makes to the session.
 		static constexpr const char* cheat_mark_delete{ "delete { game { sv_cheats delete } }" };

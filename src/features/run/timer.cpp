@@ -4,9 +4,9 @@
 #include "callback.h"
 #include "checkpoints.h"
 #include "client.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "clock.h"
+#include "run_mode.h"
 #include "text.h"
 #include "triggers/split_triggers.h"
 
@@ -42,7 +42,7 @@ namespace p2sr::timer {
 		sources.m_board_revision = component_callback< &boards::Boards::runs_revision >;
 
 		// an attempt counts only while its run badge is legal.
-		sources.m_not_legal = run_callback< &RunPart::attempt_not_legal >;
+		sources.m_not_legal = component_callback< &run_mode::RunMode::attempt_not_legal >;
 
 		if( !install( sources ) )
 			fail( "there is no room for its listeners" );
@@ -59,7 +59,11 @@ namespace p2sr::timer {
 		               states[ static_cast< std::size_t >( m_state ) ], m_map[ 0 ] ? " on " : "", m_map, time,
 		               static_cast< unsigned >( m_split_count ) );
 
-		return line;
+		// and what is stored of the map.
+		char history[ 512 ];
+		format_history( store( ), m_map, history, sizeof( history ), m_interval );
+
+		return std::string{ line } + "\n" + history;
 	}
 
 	bool Timer::install( const timer_sources_t& sources ) {

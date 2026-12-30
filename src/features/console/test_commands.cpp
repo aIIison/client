@@ -1,11 +1,10 @@
-#include "game_part.h"
+#include "test_commands.h"
 
-#include "config.h"
-#include "console.h"
+#include "../../engine/console.h"
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "demos/demo_start.h"
-#include "game_state.h"
-#include "run/run_mode.h"
-#include "settings/settings_model.h"
+#include "os.h"
 #include "triggers/trigger_tools.h"
 #include "ui_backend.h"
 
@@ -20,9 +19,7 @@
 #include <utility>
 #include <vector>
 
-// the console commands of the game's part: development and game tests only.
-namespace p2sr {
-
+namespace p2sr::console {
 	namespace {
 		// -- the game tests' commands, only under -p2sr_test, which never reaches the boards --
 
@@ -34,7 +31,7 @@ namespace p2sr {
 			                         std::strtof( command.Arg( 3 ), nullptr ) };
 
 			const std::int32_t player = std::strcmp( command.Arg( 4 ), "1" ) == 0 ? 1 : 0;
-			const bool         moved  = g_client.game( ).m_engine.teleport( player, &position, nullptr, nullptr );
+			const bool         moved  = g_client.game( ).teleport( player, &position, nullptr, nullptr );
 
 			console_print( moved ? "[p2sr] test teleport: moved\n"
 			                     : "[p2sr] test teleport: the player couldn't be moved\n" );
@@ -236,99 +233,53 @@ namespace p2sr {
 
 			// the next probe.
 			const char* asked  = command.Arg( 2 );
-			const char* action = GamePart::probe_action( asked, g_client.test_mode( ) );
+			const char* action = TestCommands::probe_action( asked, g_client.test_mode( ) );
 			if( action[ 0 ] != asked[ 0 ] )
 				console_print( "[p2sr] p2sr_ui_probe only reports here: it acts on a screen in game tests\n" );
 
 			UiBackend::instance( ).request_probe( command.Arg( 1 ), action );
 		}
-
-		// a row that isn't offered reads Off and takes nothing else.
-		bool choose_row( setting_id_t row, const char* id ) {
-			Config& config = g_client.config( );
-
-			return std::strcmp( config.text( row ), id ) == 0 || config.set_text( row, id );
-		}
-
-		// client is both rows Off. false for an unknown mode, or a row that isn't offered.
-		bool choose_latency_mode( const std::string& mode, setting_id_t reflex, setting_id_t anti_lag ) {
-			if( mode == "client" )
-				return choose_row( reflex, "off" ) && choose_row( anti_lag, "off" );
-
-			if( mode == "reflex" )
-				return choose_row( reflex, "on" ) && choose_row( anti_lag, "off" );
-
-			if( mode == "boost" )
-				return choose_row( reflex, "boost" ) && choose_row( anti_lag, "off" );
-
-			return mode == "anti_lag" && choose_row( reflex, "off" ) && choose_row( anti_lag, "on" );
-		}
-
-		// whether the row is on the Video page (its GPU has the path).
-		const char* row_shown( setting_id_t row ) {
-			const setting_info_t* info = g_client.config( ).info( row );
-
-			return info && settings::SettingsModel::listed( *info ) ? "shown" : "hidden";
-		}
-
-		// comparisons: the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows without the settings screen.
-		void latency_mode_command( const sdk::CCommand& command ) {
-			Config&            config   = g_client.config( );
-			const setting_id_t reflex   = config.find( LatencyRows::reflex_setting );
-			const setting_id_t anti_lag = config.find( LatencyRows::anti_lag_setting );
-
-			// set them when a mode is given.
-			if( command.ArgC( ) == 2 && !choose_latency_mode( command.Arg( 1 ), reflex, anti_lag ) )
-				console_print( "[p2sr] p2sr_latency_mode: %s isn't offered here\n", command.Arg( 1 ) );
-
-			// what they are now.
-			console_print( "[p2sr] video_reflex %s (%s), video_anti_lag %s (%s)\n", config.text( reflex ),
-			               row_shown( reflex ), config.text( anti_lag ), row_shown( anti_lag ) );
-		}
 	}
 
-	const char* GamePart::probe_action( const char* asked, bool test_mode ) noexcept {
+	TestCommands::TestCommands( ) : SelfAdding{ "test_commands", stage_t::mods } {
+	}
+
+	const char* TestCommands::probe_action( const char* asked, bool test_mode ) noexcept {
 		return asked && test_mode ? asked : "";
 	}
 
-	void GamePart::add_commands( ) {
-		// development.
-		m_engine.add_command( "p2sr_ui_probe",
-		                      "Check what clicks on an open screen reach: p2sr_ui_probe <screen> [action to "
-		                      "click, in game tests only]; without a screen, print the last report.",
-		                      &ui_probe_command );
-
-		m_engine.add_command( "p2sr_latency_mode",
-		                      "Development: read or set NVIDIA Reflex and AMD Anti-Lag 2: p2sr_latency_mode "
-		                      "[client|reflex|boost|anti_lag].",
-		                      &latency_mode_command );
+	void TestCommands::first_frame( ) {
+		game( ).add_command( "p2sr_ui_probe",
+		                     "Check what clicks on an open screen reach: p2sr_ui_probe <screen> [action to "
+		                     "click, in game tests only]; without a screen, print the last report.",
+		                     &ui_probe_command );
 
 		// the rest is for game tests.
-		if( !m_client->test_mode( ) )
+		if( !client( ).test_mode( ) )
 			return;
 
-		m_engine.add_command( "p2sr_test_teleport",
-		                      "Move a player (test mode only): p2sr_test_teleport <x> <y> <z> [player].",
-		                      &test_teleport_command );
+		game( ).add_command( "p2sr_test_teleport",
+		                     "Move a player (test mode only): p2sr_test_teleport <x> <y> <z> [player].",
+		                     &test_teleport_command );
 
-		m_engine.add_command( "p2sr_test_capture",
-		                      "Save the next frame to logs/<name>.bmp (test mode only): p2sr_test_capture <name>.",
-		                      &test_capture_command );
+		game( ).add_command( "p2sr_test_capture",
+		                     "Save the next frame to logs/<name>.bmp (test mode only): p2sr_test_capture <name>.",
+		                     &test_capture_command );
 
-		m_engine.add_command(
+		game( ).add_command(
 		    "p2sr_test_pointer",
 		    "Move the UI's scripted pointer (test mode only): p2sr_test_pointer glide <x> <y> [ms]|glide @<screen> "
 		    "<action>[#n] [ms]|glide handle <name> <dx> <dy> [ms]|press|release|click|wait <ms>|key <name>|type "
 		    "<text>|hide|rate <moves a second>.",
 		    &test_pointer_command );
 
-		m_engine.add_command(
+		game( ).add_command(
 		    "p2sr_test_record",
 		    "Record the game without slowing it (test mode only): p2sr_test_record <name> [fps 60] [seconds, 0 "
 		    "until stop] | stop.",
 		    &test_record_command );
 
-		m_engine.add_command(
+		game( ).add_command(
 		    "p2sr_test_key",
 		    "Press and let go of a key in the game's window (test mode only): p2sr_test_key <a-z|enter|escape> "
 		    "[down|up].",

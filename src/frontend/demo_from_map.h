@@ -1,6 +1,7 @@
 #pragma once
 
 #include "callback.h"
+#include "component.h"
 #include "console_commands.h"
 #include "events.h"
 #include "game_state.h"
@@ -11,7 +12,7 @@ namespace p2sr {
 	// the game's own `playdemo`, run while a map plays, stops the demo at once or ends the game: its server still runs
 	// in that frame (docs/re/demo_playback.md). so this wraps the command, leaves the map first and plays the demo at
 	// the menu. from the menu, and over another demo, it goes through unchanged. game thread only.
-	class DemoFromMap {
+	class DemoFromMap : public SelfAdding< DemoFromMap, Component > {
 	public:
 		struct sources_t {
 			Events*             m_events;
@@ -26,19 +27,21 @@ namespace p2sr {
 			void ( *m_failed )( void* context, const char* why );
 		};
 
-		DemoFromMap( ) = default;
-		~DemoFromMap( );
-		DemoFromMap( const DemoFromMap& )            = delete;
-		DemoFromMap& operator=( const DemoFromMap& ) = delete;
+		DemoFromMap( );
+		~DemoFromMap( ) override;
+
+		void install( ) override;
 
 		// waits for the engine's console, then wraps `playdemo` once.
 		bool install( const sources_t& sources );
-		void remove( );
+		void remove( ) override;
 
 		// wraps `playdemo`. false, having told m_failed why, when it can't.
 		bool hook( sdk::ICvar* cvar );
 
 	private:
+		void list_problem( const char* why );
+
 		static DemoFromMap* m_instance;
 		static void         playdemo( const sdk::CCommand& command );
 

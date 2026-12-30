@@ -3,9 +3,10 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "find_or_add.h"
+#include "game_display.h"
+#include "menus/game_menu.h"
 #include "report.h"
 #include "run/run_mode.h"
 #include "split_triggers.h"
@@ -106,7 +107,7 @@ namespace p2sr::triggers {
 	}
 
 	void TriggerTools::install( ) {
-		const GamePart& part = client( ).game( );
+		GameDisplay& display = get< GameDisplay >( );
 
 		tools_sources_t sources{ };
 		sources.m_context = &client( );
@@ -118,8 +119,8 @@ namespace p2sr::triggers {
 		sources.m_user_data = client( ).user_data( ).c_str( );
 
 		// the panel, and the zones in the world. null: without it.
-		sources.m_ui   = part.m_render.installed( ) ? &ui( ) : nullptr;
-		sources.m_draw = part.m_screen_lines ? &game( ).world_draw( ) : nullptr;
+		sources.m_ui   = display.render( ).installed( ) ? &ui( ) : nullptr;
+		sources.m_draw = display.draws_world( ) ? &game( ).world_draw( ) : nullptr;
 
 		// the player's keys, view and map.
 		sources.m_binding      = engine_callback< &EngineBridge::key_binding >;
@@ -365,9 +366,9 @@ namespace p2sr::triggers {
 			return false;
 
 		// what covers the game goes, the page it may have been opened from too.
-		client( ).menus( ).close_menus( );
+		get< menu::GameMenu >( ).close_menus( );
 		get< TriggersPage >( ).close( );
-		client( ).menus( ).resume_game( );
+		get< menu::GameMenu >( ).resume_game( );
 
 		return true;
 	}

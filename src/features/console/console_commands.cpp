@@ -1,8 +1,7 @@
 #include "../../engine/console.h"
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/command_arguments.h"
-#include "client/game_part.h"
+#include "command_arguments.h"
 #include "console.h"
 #include "console_takeover.h"
 #include "screen_input.h"
@@ -110,7 +109,7 @@ namespace p2sr::console {
 		}
 
 		void print_console_state( const Console& console ) {
-			EngineBridge&     engine      = g_client.game( ).m_engine;
+			EngineBridge&     engine      = g_client.game( );
 			const ConsoleLog* log         = engine.console_log( );
 			const std::size_t suggestions = console.suggestion_count( );
 

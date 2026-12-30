@@ -14,23 +14,22 @@ in [style.md](style.md); the headers you may not change without asking are in
 - `EngineBridge` turns those hooks into **events** ("a map loaded", "a frame", "the challenge mode
   timer stopped") and a snapshot of the game, `game_state_t`. Features listen to events and read the
   snapshot. They never hook anything themselves.
-- `Client` (one object, `g_client`) owns every feature. A newer one is a class in a file of its own that
-  **adds itself** and says what it needs, from which the client works out the order (`src/core/component.h`). The older
-  ones sit in one **part** per area, which creates them in a fixed order and passes each one what it needs.
+- `Client` (one object, `g_client`) owns every feature. Each is a class in a file of its own that **adds itself** and says
+  what it needs, from which the client works out the order (`src/core/component.h`).
 - Screens and HUD elements are RML and RCSS files, close to HTML and CSS, drawn by RmlUi. The C++
   side gives them values under a name, the **data model**.
 
-Two words you will meet everywhere: an older feature has an `install( )` and a `remove( )`, and gets a
-`sources_t`, a struct with the objects and callbacks it may use. A callback is a plain function
-pointer with a `void*` context, which is nearly always the `Client`.
+Two words you will meet everywhere: many classes get a `sources_t`, a struct with the objects and callbacks they may use,
+so that a test can give them others. A callback is a plain function pointer with a `void*` context, which is nearly always
+the `Client`.
 
 ## The folders
 
 ```
 src/
   boot/                p2sr.exe (p2sr on Linux): finds the game, applies updates, loads the core, starts the game
-  core/                the client itself: start-up, events, the feature table, the settings interface, frame traces
-    client/            the rest of the Client class: setting up each area, console commands, status
+  core/                the client itself: start and end, status, what adds itself, events, the settings interface, frame
+                       traces
   engine/              the game's modules, interfaces and console; most of the code below uses it
     bridge/            reads the running game and turns it into events and the snapshot, coop included
     world/             drawing in the game's world, and what is read to draw it
@@ -109,27 +108,21 @@ demos and writes the list for `partner_sets::amc_sources( )` only after the run 
 
 ### Who owns what
 
-`Client` is declared in `src/core/client.h`. It holds the shared services (events, config, store, UI)
-and one part per area; a part is a struct that owns its area's features, installs them and adds their
-console commands. What adds itself is asked for by its class: `g_client.get< timer::Timer >( )` is the challenge mode
-timer. The order everything starts in
-is `Client::install_features( )` and the functions it calls in `src/core/client.cpp`; the order it stops
-in is `Client::shutdown( )` in `src/core/client/client_shutdown.cpp`. Both orders matter, and the
-comments there say why.
+`Client` (`src/core/client.h`) holds the shared services: events, config, store, UI and the engine bridge. Everything else
+adds itself and is asked for by its class: `g_client.get< timer::Timer >( )` is the challenge mode timer.
+`Client::startup( )` in `src/core/client.cpp` starts the services and puts the rest in, one `stage_t` after the other
+(`src/core/component.h`), and `Client::shutdown( )` takes it out the other way round. What `p2sr_status` prints is in
+`src/core/client_status.cpp`.
 
-Each part has its members in `src/core/client/x_part.h`, its install functions in `x_part.cpp`, its
-console commands in `x_commands.cpp`, and a file of its own for each bigger subject:
-
-| Part | Looking for | Files |
-|---|---|---|
-| `game( )` | renderer, engine bridge, fixes, plugin block; Vulkan layer and latency | `game_part`, `game_display` |
-| `settings( )` | Settings' screen, the feature rows and their values by place, when the game's config is written | `settings_part`, `settings_game_config` |
-| `run( )` | starting a map or a Solo Co-op session, what a level start and a map load do, Restart's pre-run check, Run mode, the run-finished panel, a workshop map's time | `run_part`, `run_start` |
-| `menus( )` | what every menu asks of the game: pausing it, leaving the map, opening a screen | `menus_part` |
-
-What `p2sr_status` prints is in `client_status.cpp`.
-
-These have no part, and add themselves from the folder of their feature:
+What adds itself lies in the folder of its feature:
+- the game's picture (`src/platform/game_display.h`), its DXVK and Vulkan layer (`renderer_libraries.h`), the frame trace
+  (`src/core/frame_trace.h`) and the graphics vendor's latency rows (`src/core/latency_rows.h`);
+- the feature rows of Settings (`src/features/settings/feature_settings.h`), their values by place (`values_by_place.h`), and
+  when the game's own config is written (`game_config_writer.h`);
+- starting a map or a Solo Co-op session (`src/features/run/map_start.h`), and what every menu asks of the game: pausing it,
+  leaving the map, quitting (`src/features/menus/game_menu.h`);
+- Run mode (`run_mode.h`), this session's attempts (`attempts.h`), and what keeps the game's own upload from the boards
+  (`src/frontend/leaderboard_guard.h`);
 - the menus' screens, the console, the boards, submitting runs and the SAR setup import;
 - the demos: recording them (`demos.h`), what goes into each (`demo_stamps.h`), starting one aligned (`demo_start.h`),
   its run on the timer (`watched_run.h`), and in `src/features/boards/` the controls over it (`playback.h`) and the way
@@ -166,19 +159,16 @@ an `x_commands.cpp` when there are many.
    core in `LD_PRELOAD`, and `src/core/library_entry_linux.cpp` runs before the game's `main`.
 2. `start_core( )` in `src/core/core_start.cpp` picks the user data folder and calls
    `Client::startup( )`.
-3. `Client::install_features( )` loads the settings, opens the run history and installs every
-   feature. The game's modules aren't loaded yet, so most features only add their listeners here.
+3. It loads the settings, opens the run history and installs every feature. The game's modules aren't loaded yet, so most features only add their listeners here.
 4. Two threads now wait for the game. `RenderHook::watch( )` (`src/platform/render_hook.cpp`) waits
    for the graphics device and hooks its `Present`, so the boot screen can be drawn while the engine
    starts. `EngineBridge::watch( )` (`src/engine/bridge/engine_bridge.cpp`) waits for the game's
    client module and hooks `FrameStageNotify`, which the engine calls several times a frame.
 5. The first `FrameStageNotify` runs `EngineBridge::install_game_thread( )`: it recognises the game
    version, finds the interfaces and puts in the other hooks.
-6. The first frame event finishes the work that needed the engine: the window's input,
-   `Client::connect_console( )` has every part add its console commands, and `GamePart::put_fixes_in( )`
-   (`src/core/client/game_part.cpp`) puts the fixes in, calls every component's `first_frame( )` (their commands go in
-   there), then switches on the rows that worked. The few that need the
-   display adjustments go in once those are on the graphics device (`GamePart::display_known( )`).
+6. The first frame event finishes the work that needed the engine: `Client::first_frame( )` puts the fixes in, calls
+   everything's own `first_frame( )` (the console commands go in there), then switches on the rows that worked. The few fixes
+   that need the display adjustments go in once those are on the graphics device (`GameDisplay::adjustments_known( )`).
 7. `MenuScreen::frame( )` (`src/features/menus/menu_screen.cpp`) sees that no map is running and
    opens the main menu.
 
@@ -188,7 +178,7 @@ Every way out (Quit in our menu, the game's own `quit`, the window's close butto
 game's client.dll down first and ends with the game's main returning.
 
 1. `EngineBridge::Shutdown( )` (`src/engine/bridge/engine_bridge.cpp`) dispatches `client_shutdown`. The fixes
-   come out and the UI lets go of the graphics device here (`GamePart::game_quits`, `src/core/client/game_display.cpp`),
+   come out and the UI lets go of the graphics device here (`Client::game_quits( )`),
    not at the end: [renderer.md](re/renderer.md#quitting-who-ends-the-device) says why.
 2. After the game's main, `boot( )` in `src/boot/main_windows.cpp` calls `p2sr_core_stop`; on Linux
    `start_then_main( )` in `src/core/library_entry_linux.cpp` does the same.
@@ -262,15 +252,15 @@ events that belong to an exact tick.
    `SplitTriggers::load( )` reads the map's split triggers, and the timer looks up the chamber's PB.
    Slow work such as reading a file belongs here, not in a frame.
 4. The load finishes, and `LoadingScreen::finish( )` lets the cover go.
-5. The first frame in the level sends `level_start_event_t`. `RunPart::level_started( )` puts the
+5. The first frame in the level sends `level_start_event_t`. `KeptOptions` puts the
    player's options back, and `Demos::on_level_start( )` (`src/features/demos/demos.cpp`) starts
    recording.
 
 ### A challenge mode run, start to finish
 
-1. **Play** on a chamber calls `RunPart::play_chamber( )`. The pre-run check
+1. **Play** on a chamber calls `MapStart::play_chamber( )`. The pre-run check
    (`PreflightScreen::start( )`, `src/features/run/preflight_screen.cpp`) holds the start if something
-   would keep the run from counting. Otherwise `RunPart::start_map( )` asks the bridge to start the
+   would keep the run from counting. Otherwise `MapStart::start_map( )` asks the bridge to start the
    chamber the way the game's own menu does. The map loads as above.
 2. The game starts its own timer. The bridge notices at the next tick and sends
    `cm_timer_start_event_t`; `Timer::start( )` (`src/features/run/timer.cpp`) begins the attempt and
@@ -284,10 +274,10 @@ events that belong to an exact tick.
    First `Demos::on_timer_stop( )` ends the demo. Then `Timer::end( )` takes the game's own tick
    count as the time, hands an attempt that counts to `Store::record_attempt( )`
    (`src/data/store.cpp`, written to disk by a worker) and sends `timer_finish_event_t`.
-6. `RunPart::finish_opened( )` fills the run-finished panel
+6. `CmFinishScreen::open_finish( )` fills the run-finished panel
    (`src/features/challenge_mode/cm_finish_screen.cpp`). `LeaderboardGuard`
    (`src/frontend/leaderboard_guard.cpp`) lets the game upload the time only if the run counts.
-7. **Restart** calls `RunPart::request_restart( )`, then `Restart::request( )`
+7. **Restart** calls `Restart::request_checked( )`, then `Restart::request( )`
    (`src/features/run/restart.cpp`). The level loads again. An attempt still running ends as a reset.
 8. **The Restart key in practice**, in a game with instant savestates, asks `InstantRestart`
    (`src/features/run/instant_restart.cpp`) first. Every load in practice keeps the level's start as a savestate
@@ -314,7 +304,7 @@ and Steam's other answers in `workshop_account.cpp`). It holds the list it shows
 `SteamDetails` (`steam_details.cpp`) asks for its facts and description, then `Comments` (`comments.cpp`) for its newest
 comments, on a worker. `MapAbout` (`map_about.cpp`) keeps the last answers and has what the card shows of them, and
 `stranger_text.cpp` turns Steam's formatting tags into plain text. Play goes through
-`RunPart::start_map`, or for a map for two to the coop lobby, which also starts `RunPart::start_solo_coop`; `workshop_screen_client.cpp` and `workshop_finish_client.cpp` have what the page and the panel at a map's end do.
+`MapStart::start_map`, or for a map for two to the coop lobby, which also starts `MapStart::start_solo_coop`; `workshop_screen_client.cpp` and `workshop_finish_client.cpp` have what the page and the panel at a map's end do.
 
 Behind the page lies the marked map's picture, with its light parts dimmed (`picture_behind( )` in
 `map_picture.cpp`), which `Pictures` makes on its workers. The loading screen shows the same for a workshop map: it reads the

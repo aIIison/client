@@ -1,9 +1,9 @@
 #include "performance_switch.h"
 
 #include "client.h"
-#include "client/settings_part.h"
 #include "console.h"
 #include "fixes.h"
+#include "settings/feature_settings.h"
 
 namespace p2sr {
 
@@ -39,7 +39,7 @@ namespace p2sr {
 				continue;
 
 			client( ).features( )[ index ] = values[ index ];
-			client( ).settings( ).m_feature_settings.set( which, values[ index ] );
+			get< settings::FeatureSettings >( ).set( which, values[ index ] );
 		}
 
 		client( ).apply_enabled_state( );

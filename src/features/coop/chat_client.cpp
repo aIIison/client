@@ -1,8 +1,8 @@
 #include "chat.h"
 
 #include "client.h"
-#include "client/game_part.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
+#include "game_display.h"
 #include "hud/hud.h"
 #include "text.h"
 
@@ -11,7 +11,7 @@ namespace p2sr::chat {
 	namespace {
 		// the player's cl_chatfilters, or the game's default while it can't be read.
 		std::int32_t filter_flags( void* context ) {
-			const char*  value = static_cast< Client* >( context )->game( ).m_engine.console_variable( "cl_chatfilters" );
+			const char*  value = static_cast< Client* >( context )->game( ).console_variable( "cl_chatfilters" );
 			std::int32_t flags{ };
 
 			return value && parse_whole( value, flags ) ? flags : default_filter_flags;
@@ -23,7 +23,7 @@ namespace p2sr::chat {
 	}
 
 	void Chat::install( ) {
-		std::string problem = client( ).game( ).ui_problem( document );
+		std::string problem = get< GameDisplay >( ).ui_problem( document );
 
 		if( problem.empty( ) && !install( client_sources( ) ) )
 			problem = "the UI refused its document or data";

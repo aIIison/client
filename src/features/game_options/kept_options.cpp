@@ -3,7 +3,6 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
-#include "client/game_part.h"
 #include "settings/held_values.h"
 
 #include <cstddef>
@@ -27,6 +26,19 @@ namespace p2sr::game_options {
 		// they can have values by place too.
 		if( !config( ).add_listener( member_callback< &KeptOptions::place_option >, this ) )
 			fail( "the FPS cap and the others won't change by place: no room for their listener" );
+
+		listen< &KeptOptions::on_level_start >( );
+	}
+
+	// the last session's come back. the game's config has run by then, and runs again once Steam has answered.
+	void KeptOptions::first_frame( ) {
+		restore( false );
+	}
+
+	// it may have reset them.
+	void KeptOptions::on_level_start( const level_start_event_t& ) {
+		remember( );
+		restore( true );
 	}
 
 	void KeptOptions::remove( ) {
@@ -74,7 +86,7 @@ namespace p2sr::game_options {
 			// a value out of its range, such as fps_max 0 while load_uncap lifts it, isn't kept.
 			float value{ };
 
-			if( client( ).game( ).variable_value( option.cvar( ), value ) )
+			if( client( ).variable_value( option.cvar( ), value ) )
 				option.remember( value );
 		}
 	}
@@ -154,7 +166,7 @@ namespace p2sr::game_options {
 		// does the game know it, and is it in the option's range?
 		float live{ };
 
-		if( !client( ).game( ).variable_value( option.m_cvar, live ) )
+		if( !client( ).variable_value( option.m_cvar, live ) )
 			return;
 
 		if( live >= option.m_minimum && live <= option.m_maximum )
@@ -165,7 +177,7 @@ namespace p2sr::game_options {
 		// load_uncap holds fps_max at 0 for a load, and its command would run after one queued here.
 		// a player's own 0 waits only so long.
 		float      cap    = 0.0f;
-		const bool capped = !client( ).game( ).variable_value( "fps_max", cap ) || cap != 0.0f;
+		const bool capped = !client( ).variable_value( "fps_max", cap ) || cap != 0.0f;
 		const bool lifted = !capped && ++m_placed_waited < placed_wait_frames;
 
 		if( event.m_state->m_loading || lifted ) {

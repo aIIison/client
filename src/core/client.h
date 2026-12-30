@@ -6,7 +6,6 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
-#include "settings/feature_settings.h"
 #include "store.h"
 #include "ui.h"
 
@@ -16,21 +15,6 @@
 
 namespace p2sr {
 
-	// the client's parts, one per area (client/<area>_part.h).
-	struct GamePart;
-	struct SettingsPart;
-	struct RunPart;
-	struct MenusPart;
-
-	namespace demos::stamp {
-		struct place_t;
-	}
-
-	namespace settings {
-		class FeatureSettings;
-		struct exception_t;
-	}
-
 	// how the boot step started the client.
 	struct startup_t {
 		const char* m_user_data;  // the user data folder; never inside the game install
@@ -38,9 +22,9 @@ namespace p2sr {
 		bool        m_test_mode;  // -p2sr_test: a scripted check; nothing goes to the boards
 	};
 
-	// the client: owns the services and the parts that own the features, installs and removes them, and serves
-	// p2sr_status. a feature that fails to install stays off and is listed; it never stops the others. the core library
-	// has exactly one, g_client; tests make their own.
+	// the client: owns the services and the components that work with them (component.h), starts and stops them, and
+	// serves p2sr_status. a feature that fails to install stays off and is listed; it never stops the others. the core
+	// library has exactly one, g_client; tests make their own.
 	class Client {
 	public:
 		Client( );
@@ -52,12 +36,14 @@ namespace p2sr {
 		// are collected instead.
 		bool startup( const startup_t& startup );
 
-		// remove every feature in an explicit order; safe to call twice.
+		// remove every feature, the last one first; safe to call twice.
 		void shutdown( );
 
 		bool started( ) const noexcept {
 			return m_started;
 		}
+
+		// -- the services --
 
 		Events& events( ) noexcept {
 			return m_events;
@@ -75,49 +61,36 @@ namespace p2sr {
 			return m_ui;
 		}
 
-		// the parts. each has one overload, so a member_callback path can go through it.
-		GamePart& game( ) const noexcept {
+		// the running game: its hooks, its interfaces and its console.
+		EngineBridge& game( ) const noexcept {
 			return *m_game;
 		}
-
-		SettingsPart& settings( ) const noexcept {
-			return *m_settings;
-		}
-
-		RunPart& run( ) const noexcept {
-			return *m_run;
-		}
-
-		MenusPart& menus( ) const noexcept {
-			return *m_menus;
-		}
-
-		// what adds itself (component.h), and one of them by its class. made at the first use: the client itself is
-		// there before every class is known.
-		Components& components( ) const;
-
-		template < typename component_t >
-		component_t& get( ) const {
-			return static_cast< component_t& >( components( ).at( component_t::entry( ) ) );
-		}
-
-		// a console command line through the engine bridge, as if typed into the console. game thread only; false
-		// before the engine is up.
-		bool run_command( const char* command );
-
-		// a row's value by place as a demo records it: its value now, the place holding (null: none) and what made it.
-		static demos::stamp::place_t place_stamp( const Config& config, const settings::FeatureSettings& rows,
-		                                          setting_id_t setting, const settings::exception_t* place,
-		                                          const std::string& trigger );
 
 		// the snapshot the engine bridge refreshes every tick.
 		const game_state_t& game_state( ) const noexcept {
 			return m_game_state;
 		}
 
-		// a Solo Co-op run is going on: a splitscreen coop map out of challenge mode, with a Solo Co-op category
-		// chosen.
-		bool solo_coop_run( ) const noexcept;
+		// -- the components --
+
+		// made at the first use: the client itself is there before every class is known.
+		Components& components( ) const;
+
+		// one of them by its class.
+		template < typename component_t >
+		component_t& get( ) const {
+			return static_cast< component_t& >( components( ).at( component_t::entry( ) ) );
+		}
+
+		// an install failed: p2sr_status lists why.
+		void require( bool installed, const char* error );
+
+		// every install failure, in install order.
+		const std::vector< std::string >& errors( ) const noexcept {
+			return m_errors;
+		}
+
+		// -- the mode --
 
 		run_mode_t mode( ) const noexcept {
 			return m_mode;
@@ -129,6 +102,8 @@ namespace p2sr {
 
 		// the switch itself. the host's mode is its guest's too, so the coop link calls it as well.
 		void apply_mode( run_mode_t mode );
+
+		// -- the feature rows --
 
 		// a feature's value, as set by p2sr_feature or the settings screen.
 		int feature( feature_t which ) const noexcept;
@@ -146,13 +121,32 @@ namespace p2sr {
 		// switched on, installed and allowed in the current mode.
 		bool feature_active( feature_t which ) const noexcept;
 
+		// a feature found out on the game thread that it can't work: its row goes off and p2sr_status says why.
+		void feature_failed( feature_t which, const char* why );
+
 		// the strictest status among active features: the run-mode badge.
 		run_status_t run_status( ) const noexcept;
 
-		// every install failure, in install order.
-		const std::vector< std::string >& errors( ) const noexcept {
-			return m_errors;
+		// every row's value, and whether it installed. after changing one while the client runs, call
+		// apply_enabled_state: every feature then follows its row and the mode.
+		feature_values_t& features( ) noexcept {
+			return m_features;
 		}
+
+		feature_flags_t& available( ) noexcept {
+			return m_available;
+		}
+
+		void apply_enabled_state( ) noexcept;
+
+		// -- the console --
+
+		// a command line through the engine bridge, as if typed into the console. game thread only; false before the
+		// engine is up.
+		bool run_command( const char* command );
+
+		// the value of a game cvar, or of a client setting that goes by such a name; false when there is none.
+		bool variable_value( const char* name, float& value ) const;
 
 		// p2sr_status: one call per line, without the trailing newline. the console prints them; tests read them.
 		void print_status( print_fn_t print, void* context ) const;
@@ -162,7 +156,8 @@ namespace p2sr {
 		// print_status's.
 		void feature_command( int arguments, const char* name, const char* value, print_fn_t print, void* context );
 
-		// how this start was asked for, and where its files are.
+		// -- how this start was asked for, and the folders --
+
 		const std::string& user_data( ) const noexcept {
 			return m_user_data;
 		}
@@ -175,38 +170,13 @@ namespace p2sr {
 			return m_test_mode;
 		}
 
-		// the UI's documents, next to the core.
-		const std::string& ui_folder( ) const noexcept {
-			return m_ui_folder;
-		}
-
-		// -- the rest is for the parts --
-
-		// the rows' values and what installed, by feature_t. after changing one of them while the client runs, call
-		// apply_enabled_state.
-		feature_values_t& features( ) noexcept {
-			return m_features;
-		}
-
-		feature_flags_t& available( ) noexcept {
-			return m_available;
-		}
-
-		// every feature follows its row and the mode.
-		void apply_enabled_state( ) noexcept;
-
-		// an install failed: p2sr_status lists why, and the row goes off.
-		void require( bool installed, const char* error );
-
-		// a feature found out on the game thread that it can't work: its row goes off and p2sr_status says why.
-		void feature_failed( feature_t which, const char* why );
-
 		// the folder the core library is in: ui/ (the documents and the theme), triggers/base/ and the first-party mods
 		// sit there.
 		static std::string core_folder( );
 
-		// the game's folder, which holds bin (the maps are under it); "" before the engine is loaded.
-		static std::string game_root( );
+		static std::string ui_folder( ) {
+			return core_folder( ) + "/ui";
+		}
 
 		// the approved run saves the packages and install.ps1 bundle in the client folder (scripts/lib/run_saves.ps1);
 		// only read.
@@ -214,35 +184,20 @@ namespace p2sr {
 			return core_folder( ) + "/saves";
 		}
 
+		// the game's folder, which holds bin (the maps are under it); "" before the engine is loaded.
+		static std::string game_root( );
+
 	private:
-		// client.cpp: the install order. features need each other in it, and their listeners run in it.
-		void install_features( );
-		void install_config( );
-		void install_store( );
-		void install_engine( );
-		void install_run( );
+		// the start's steps, in order.
+		void load_config( );
+		void open_store( );
+		void start_engine( );
 
-		// client_shutdown.cpp: shutdown's steps, in order.
-		void remove_game_side( );
-		void remove_pages( );
-		void remove_mods_and_fixes( );
-		void remove_level_screens( );
-		void remove_menus( );
-		void remove_run( );
-		void remove_services( );
+		// the first frame, once: the game's modules are loaded and its console takes commands.
+		void first_frame( const frame_event_t& );
 
-		// the first frame, when the engine bridge has reached the console: the client's own commands go into its
-		// registry.
-		void connect_console( const frame_event_t& event );
-		void tell_blocked_plugins( );
-
-		// Console > Client details follows its row.
-		void follow_console_details( setting_id_t setting );
-
-		// the settings files are the Client's to save (docs/settings-format-plan.md): once a second when something
-		// changed, at a map load and at shutdown.
-		void                   save_settings( const frame_event_t& event );
-		static constexpr float save_interval{ 1.0f };  // seconds
+		// the game shuts its client down: what is in the game and on the graphics device goes while both are there.
+		void game_quits( const client_shutdown_event_t& );
 
 		// how this start was asked for.
 		std::string m_user_data;
@@ -250,27 +205,19 @@ namespace p2sr {
 		bool        m_test_mode{ };
 
 		// the services every feature uses.
-		Events       m_events;
-		Config       m_config;
-		setting_id_t m_console_details{ invalid_setting };  // Console > Client details
-		float        m_save_wait{ };                        // seconds since the settings were last saved
-		Store        m_store;
-		Ui           m_ui;
-		std::string  m_ui_folder;
+		Events                          m_events;
+		Config                          m_config;
+		Store                           m_store;
+		Ui                              m_ui;
+		std::unique_ptr< EngineBridge > m_game;
+		game_state_t                    m_game_state{ };
 
 		// the feature rows, the mode, and what failed to install.
-		game_state_t               m_game_state{ };
 		feature_values_t           m_features{ };
 		feature_flags_t            m_available{ };
 		run_mode_t                 m_mode{ run_mode_t::run };
 		bool                       m_started{ };
 		std::vector< std::string > m_errors;
-
-		// the parts.
-		std::unique_ptr< GamePart >     m_game;
-		std::unique_ptr< SettingsPart > m_settings;
-		std::unique_ptr< RunPart >      m_run;
-		std::unique_ptr< MenusPart >    m_menus;
 
 		mutable std::unique_ptr< Components > m_components;
 	};

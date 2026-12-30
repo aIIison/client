@@ -3,16 +3,13 @@
 #include "callback.h"
 #include "challenge_mode/cm_screen.h"
 #include "client.h"
-#include "client/game_part.h"
-#include "client/menus_part.h"
-#include "client/settings_part.h"
 #include "fullgame/fullgame_screen.h"
+#include "game_display.h"
 #include "game_options/game_options_screen.h"
 #include "menus/menu_screen.h"
 #include "mods_screen.h"
 #include "practice/practice_screen.h"
 #include "settings_keys.h"
-#include "settings_screen.h"
 #include "ui.h"
 #include "ui_backend.h"
 
@@ -27,9 +24,11 @@ namespace p2sr::settings {
 
 	// it lists every setting the features added; each edit saves config.ini.
 	void OpenSettings::install( ) {
-		std::string problem = client( ).game( ).ui_problem( SettingsScreen::document );
+		connect_rows( );
 
-		if( problem.empty( ) && !client( ).settings( ).m_settings.install( ) )
+		std::string problem = get< GameDisplay >( ).ui_problem( SettingsScreen::document );
+
+		if( problem.empty( ) && !screen( ).install( ) )
 			problem = "the UI refused its document or data";
 
 		if( !problem.empty( ) ) {
@@ -42,6 +41,13 @@ namespace p2sr::settings {
 		    events( ).add_listener< frame_event_t >( member_callback< &OpenSettings::preload_pages >, this );
 
 		client( ).require( listens, "Settings' pages load when first opened: no room for their frame listener" );
+	}
+
+	SettingsScreen& OpenSettings::screen( ) {
+		if( !m_screen )
+			m_screen = std::make_unique< SettingsScreen >( config( ), ui( ) );
+
+		return *m_screen;
 	}
 
 	void OpenSettings::preload_pages( const frame_event_t& ) {
@@ -57,7 +63,7 @@ namespace p2sr::settings {
 		get< game_options::GameOptionsScreen >( ).fill( );
 
 		// the list with the rows of its biggest page.
-		SettingsScreen& settings = client( ).settings( ).m_settings;
+		SettingsScreen& settings = screen( );
 		settings.model( ).list_every_page( );
 
 		// the screen, then each page.
@@ -81,7 +87,7 @@ namespace p2sr::settings {
 		game_options::GameOptionsScreen& options     = get< game_options::GameOptionsScreen >( );
 
 		if( ui( ).showing( SettingsScreen::screen_id ) )
-			client( ).settings( ).m_settings.close( );
+			screen( ).close( );
 
 		if( ui( ).showing( mods::ModsScreen::screen_id ) )
 			mods_screen.close( );
@@ -91,7 +97,7 @@ namespace p2sr::settings {
 	}
 
 	bool OpenSettings::open( ) {
-		return on( ) && client( ).settings( ).m_settings.open( );
+		return on( ) && screen( ).open( );
 	}
 
 	// Settings at the row with that label, as the search finds it.
@@ -100,7 +106,7 @@ namespace p2sr::settings {
 			return false;
 
 		// search for the row's label.
-		SettingsScreen& settings = client( ).settings( ).m_settings;
+		SettingsScreen& settings = screen( );
 		settings.set_query( label );
 
 		// go to the first row found.
@@ -120,15 +126,15 @@ namespace p2sr::settings {
 			return false;
 
 		const std::string_view wanted = section;
-		const char*            screen{ };
+		const char*            opened{ };
 
 		if( wanted == run_section )
-			screen = cm::CmScreen::screen_id;
+			opened = cm::CmScreen::screen_id;
 		else if( wanted == fullgame_run_section )
-			screen = fullgame::FullgameScreen::screen_id;
+			opened = fullgame::FullgameScreen::screen_id;
 		else if( wanted == savestates_section || wanted == recorded_partner_section )
-			screen = practice::PracticeScreen::screen_id;
+			opened = practice::PracticeScreen::screen_id;
 
-		return screen && client( ).menus( ).open_screen( screen );
+		return opened && get< menu::MenuScreen >( ).open_screen( opened );
 	}
 }

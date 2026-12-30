@@ -1,6 +1,7 @@
 #pragma once
 
 #include "callback.h"
+#include "component.h"
 #include "console_commands.h"
 #include "events.h"
 #include "game_state.h"
@@ -13,7 +14,7 @@ namespace p2sr {
 	// the game's own `map` command, run while challenge mode plays, shuts the server down and then never loads the new
 	// map, or hangs. leaving the map first works. so this wraps the command and turns such a call into `disconnect;
 	// map <same arguments>`. every other `map` goes through unchanged. game thread only.
-	class MapFromChallenge {
+	class MapFromChallenge : public SelfAdding< MapFromChallenge, Component > {
 	public:
 		// the engine's console, or null while it can't be reached yet.
 		using cvar_fn_t = sdk::ICvar* (*)( void* context );
@@ -37,14 +38,14 @@ namespace p2sr {
 		// command early (a ';', a quote or a line break). the call then goes through as it was.
 		static bool forward_line( const sdk::CCommand& command, char* out, std::size_t size ) noexcept;
 
-		MapFromChallenge( ) = default;
-		~MapFromChallenge( );
-		MapFromChallenge( const MapFromChallenge& )            = delete;
-		MapFromChallenge& operator=( const MapFromChallenge& ) = delete;
+		MapFromChallenge( );
+		~MapFromChallenge( ) override;
+
+		void install( ) override;
 
 		// waits for the engine's console, then wraps `map` once.
 		bool install( const sources_t& sources );
-		void remove( );
+		void remove( ) override;
 
 		// wraps `map`. false, having told m_failed why, when it can't.
 		bool hook( sdk::ICvar* cvar );
@@ -59,6 +60,8 @@ namespace p2sr {
 		}
 
 	private:
+		void list_problem( const char* why );
+
 		static MapFromChallenge* m_instance;
 		static void              map( const sdk::CCommand& command );
 
@@ -66,7 +69,7 @@ namespace p2sr {
 		bool forward( const sdk::CCommand& command );
 
 		void on_frame( const frame_event_t& event );
-		void fail( const char* why );
+		void hook_failed( const char* why );
 
 		sources_t     m_sources{ };
 		CommandWrap   m_map;

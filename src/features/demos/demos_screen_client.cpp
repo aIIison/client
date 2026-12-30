@@ -3,7 +3,7 @@
 #include "boards/playback.h"
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "console.h"
 #include "demos.h"
 #include "shell.h"

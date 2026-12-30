@@ -1,11 +1,11 @@
 #include "client.h"
-#include "client/settings_part.h"
 #include "config.h"
 #include "custom_actions/custom_actions.h"
 #include "events.h"
 #include "hud_test_support.h"
 #include "latency/mouse_reads.h"
 #include "report_test_support.h"
+#include "settings/feature_settings.h"
 #include "settings/settings_keys.h"
 #include "tests.h"
 #include "text.h"
@@ -1195,7 +1195,7 @@ namespace p2sr::tests {
 			}
 
 			bool works( settings::condition_t where ) const {
-				return custom_actions::works_here( { where, {} }, m_client->settings( ).m_feature_settings.here( ) );
+				return custom_actions::works_here( { where, {} }, m_client->get< settings::FeatureSettings >( ).here( ) );
 			}
 		};
 

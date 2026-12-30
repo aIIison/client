@@ -1,17 +1,14 @@
 #pragma once
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
-#include "game_part.h"
 
+// the callbacks a component gives its feature. their context is the Client.
 namespace p2sr {
-
-	// callbacks that several parts give their features. the context is the
-	// Client, as for every callback of a part.
-
 	// one that calls the engine bridge: engine_callback< &EngineBridge::robot >.
 	template < auto... path >
-	inline constexpr auto engine_callback = member_callback< &Client::game, &GamePart::m_engine, path... >;
+	inline constexpr auto engine_callback = member_callback< &Client::game, path... >;
 
 	// one that calls a component: component_callback< &boards::Boards::revision >.
 	template < auto first, auto... rest >
@@ -22,5 +19,4 @@ namespace p2sr {
 	void show_toast( void* client, const char* text ) {
 		static_cast< Client* >( client )->ui( ).toast( text, kind );
 	}
-
 }

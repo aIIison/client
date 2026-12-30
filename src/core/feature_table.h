@@ -56,8 +56,7 @@ namespace p2sr {
 		// the lowest value, where the row counts as off: 0 for most.
 		int m_minimum{ };
 
-		// the switch that stands for this row and a few more in Settings (settings/feature_rows.h, group_rows); null for
-		// none.
+		// the switch that stands for this row and a few more in Settings (settings/row_groups.h); null for none.
 		const char* m_grouped_in{ };
 	};
 

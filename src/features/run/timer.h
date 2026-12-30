@@ -47,7 +47,7 @@ namespace p2sr::timer {
 	// 2.00 (-0.48)", "-" for a player not there yet; 0 without any.
 	std::size_t format_player_rows( const Timer& timer, char* line, std::size_t size );
 
-	// what the run history holds, for p2sr_status: "[p2sr]   run history: this session 2 attempts, 1 PB; sp_a1_intro3:
+	// what the run history holds, for p2sr_status: "run history: this session 2 attempts, 1 PB; sp_a1_intro3:
 	// 2 attempts, 1 finished, PB 7.80 with 2 splits, PB demo sp_a1_intro3_20261201-113522_7-80.dem". the chamber's
 	// part only with a map. says so when the store isn't open, as then nothing is saved. not for the per-frame path.
 	std::size_t format_history( const Store& store, const char* map, char* line, std::size_t size,
@@ -178,6 +178,7 @@ namespace p2sr::timer {
 
 		void        install( ) override;
 		void        remove( ) override;
+		void        first_frame( ) override;  // p2sr_compare
 		std::string status( ) const override;
 
 		// listens to the events; false when any listener couldn't be added.

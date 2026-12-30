@@ -1,15 +1,16 @@
 #pragma once
 
+#include "boards/board_runs.h"
 #include "demo_files/demo_positions.h"
 #include "events.h"
 #include "feature.h"
 #include "game_state.h"
-#include "world/player_model.h"
 #include "robot.h"
-#include "store.h"
-#include "ticks.h"
 #include "run/route.h"
 #include "run/timer.h"
+#include "store.h"
+#include "ticks.h"
+#include "world/player_model.h"
 #include "world/world_draw.h"
 
 #include <atomic>
@@ -135,6 +136,8 @@ namespace p2sr::ghost {
 		no_demo,      // the board has no demo of it
 		failed,       // its demo couldn't be downloaded
 	};
+
+	demo_state_t demo_state( boards::run_status_t status ) noexcept;
 
 	// -- the look --
 

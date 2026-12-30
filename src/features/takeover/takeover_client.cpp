@@ -3,10 +3,8 @@
 #include "boards/boards.h"
 #include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client/command_arguments.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
-#include "client/settings_part.h"
+#include "client_callbacks.h"
+#include "command_arguments.h"
 #include "console.h"
 #include "coop/remote_view.h"
 #include "coop/robot_switch.h"
@@ -16,9 +14,12 @@
 #include "recorded_partner/recorded_partner.h"
 #include "recorded_partner/replay_report.h"
 #include "report.h"
+#include "run/ghost.h"
 #include "run/instant_restart.h"
+#include "run/restart.h"
 #include "run/timer.h"
 #include "savestates/savestates.h"
+#include "settings/open_settings.h"
 #include "takeover_hud.h"
 #include "text.h"
 #include "ui.h"
@@ -56,7 +57,7 @@ namespace p2sr::takeover {
 
 			const std::int32_t partner = client.get< recorded_partner::RecordedPartner >( ).slot( );
 			robots.m_both              = partner < 0;
-			robots.m_slot              = robots.m_both ? client.game( ).m_engine.controlled_slot( ) : 1 - partner;
+			robots.m_slot              = robots.m_both ? client.game( ).controlled_slot( ) : 1 - partner;
 
 			return robots;
 		}
@@ -64,7 +65,7 @@ namespace p2sr::takeover {
 		// the WR's demo. the ghost has a download of its own, which a map that isn't loaded leaves alone.
 		demo_state_t record_demo( boards::Boards& boards, const char* map, run_files_t& files ) {
 			char               file[ max_store_path ]{ };
-			const demo_state_t state = RunPart::demo_state( boards.partner_demo(
+			const demo_state_t state = ghost::demo_state( boards.partner_demo(
 			    map, timer::comparison_t::world_record, robot_t::none, file, sizeof( file ), &files.m_ticks ) );
 
 			files.m_path = file;
@@ -78,9 +79,9 @@ namespace p2sr::takeover {
 			constexpr auto record = timer::comparison_t::world_record;
 			char           paths[ 2 ][ max_store_path ]{ };
 
-			const demo_state_t blue = RunPart::demo_state(
+			const demo_state_t blue = ghost::demo_state(
 			    boards.partner_demo( map, record, robot_t::blue, paths[ 0 ], sizeof( paths[ 0 ] ), &files.m_ticks ) );
-			const demo_state_t orange = RunPart::demo_state(
+			const demo_state_t orange = ghost::demo_state(
 			    boards.partner_demo( map, record, robot_t::orange, paths[ 1 ], sizeof( paths[ 1 ] ), nullptr ) );
 
 			files.m_path  = paths[ slot ];
@@ -116,7 +117,7 @@ namespace p2sr::takeover {
 			const Client& client = client_of( context );
 
 			if( client.get< recorded_partner::RecordedPartner >( ).slot( ) < 0 )
-				client.game( ).m_engine.set_run_start( tick );
+				client.game( ).set_run_start( tick );
 		}
 
 		// -- the level and the game --
@@ -127,11 +128,11 @@ namespace p2sr::takeover {
 			const Client& client = client_of( context );
 
 			return !client.get< instant_restart::InstantRestart >( ).busy( ) &&
-			       client.run( ).request_restart( RunPart::restart_t::resume_and_reload );
+			       client.get< restart::Restart >( ).request_checked( restart::restart_t::resume_and_reload );
 		}
 
 		void rush( void* context, bool rushes ) {
-			client_of( context ).game( ).m_engine.rush( ).set( rush_t::takeover, rushes );
+			client_of( context ).game( ).rush( ).set( rush_t::takeover, rushes );
 		}
 
 		bool cheats_on( void* context ) {
@@ -151,7 +152,7 @@ namespace p2sr::takeover {
 			const Client& client = client_of( context );
 
 			// a demo that isn't ours goes on: every retry would cut its file.
-			const bool other_demo = client.game( ).m_engine.recording( ) && !client.get< demos::Demos >( ).recording( );
+			const bool other_demo = client.game( ).recording( ) && !client.get< demos::Demos >( ).recording( );
 
 			return !other_demo && !client.get< practice::Savestates >( ).instant_problem( );
 		}
@@ -290,7 +291,7 @@ namespace p2sr::takeover {
 	// the splits, the ghost and the route line are the WR's while it is on, and its row lists the run's points.
 	void Takeover::show_state( ) {
 		get< timer::Timer >( ).compare_with_record( started( ) );
-		client( ).settings( ).m_settings.show_changes( );
+		get< settings::OpenSettings >( ).screen( ).show_changes( );
 	}
 
 	// -- the lead-in's savestate --

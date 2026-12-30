@@ -1,6 +1,7 @@
 #pragma once
 
 #include "callback.h"
+#include "component.h"
 #include "console_commands.h"
 #include "events.h"
 #include "feature_table.h"
@@ -182,7 +183,7 @@ namespace p2sr::run_mode {
 	// and how to switch, and returns false.
 	bool require_practice( run_mode_t mode, const char* tool );
 
-	class RunMode {
+	class RunMode : public SelfAdding< RunMode, Component > {
 	public:
 		// sv_cheats and host_timescale are read this often: every frame, so a setting changed for a moment still marks
 		// the running attempt; a check is two reads of a cvar. what a run had stays on the badge until it resets or
@@ -198,15 +199,37 @@ namespace p2sr::run_mode {
 			void* m_context;
 		};
 
-		RunMode( ) = default;
-		~RunMode( );
-		RunMode( const RunMode& )            = delete;
-		RunMode& operator=( const RunMode& ) = delete;
+		RunMode( );
+		~RunMode( ) override;
+
+		void install( ) override;
+		void follow( ) override;
+		void first_frame( ) override;  // p2sr_mode
+
+		// -- for the rest of the client (run_mode_client.cpp) --
+
+		bool in_run_mode( ) const;
+
+		// every screen's Play starts in Run mode, whatever the mode was. Practice switches to practice mode, and Continue
+		// keeps the mode.
+		void play_in_run_mode( );
+
+		// a run's timer goes: a challenge mode attempt or a fullgame run, in either mode.
+		bool timer_running( ) const;
+
+		// why an attempt or a fullgame run doesn't count, as reason bits. without run mode nothing vouches for one.
+		std::uint32_t attempt_not_legal( ) const noexcept;
+		std::uint32_t fullgame_not_legal( ) const noexcept;
+
+		// a development command asks before it acts (allow_development); the console says when it may not.
+		bool may_develop( const char* command );
+
+		// -- what it is made of, for the tests too --
 
 		// listens for the first frame, where it starts reading the game's settings, for map loads, where it asks the
 		// bridge about server plugins, and for the timers' starts and ends, which bound what the badge remembers.
 		bool install( const sources_t& sources );
-		void remove( );
+		void remove( ) override;
 
 		bool installed( ) const noexcept {
 			return m_installed;
@@ -312,6 +335,15 @@ namespace p2sr::run_mode {
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:
+		// run_mode_client.cpp: what the badge judges a run by besides the game's settings, and who shows it.
+		void judge_runs( );
+		void show_badge( const badge_t& badge );
+
+		// what development commands changed: whether any of it is on, and the end of all of it, their logs too. every
+		// override of theirs belongs in both.
+		bool commands_left_on( ) const;
+		void end_development( );
+
 		void on_frame( const frame_event_t& event );
 		void on_map_loaded( const map_loaded_event_t& event );
 		void on_timer_start( const timer_start_event_t& event );

@@ -629,11 +629,6 @@ namespace p2sr::tests {
 		}
 
 		// adds one status line to the string.
-		void collect_status( void* context, const char* line ) {
-			*static_cast< std::string* >( context ) += line;
-			*static_cast< std::string* >( context ) += '\n';
-		}
-
 		// paused time counts on sp_a1_wakeup in a single player run, and
 		// nowhere else: the rules time the Betsrighter console pause.
 		bool test_fullgame_wakeup_pause( ) {
@@ -671,10 +666,9 @@ namespace p2sr::tests {
 			rig.frame( 120, 0.5f );
 			rig.m_state.m_paused = false;
 			rig.frame( 120 );
-			const bool  after = rig.m_timer.ticks( ) == 535 + 30;
-			std::string status;
-			rig.m_timer.print_status( &collect_status, &status );
-			const bool shown = status.find( "45 paused ticks on Wakeup" ) != std::string::npos;
+			const bool        after  = rig.m_timer.ticks( ) == 535 + 30;
+			const std::string status = rig.m_timer.status( );
+			const bool        shown  = status.find( "45 paused ticks on Wakeup" ) != std::string::npos;
 
 			if( !( intro && live && wakeup && after && shown ) )
 				std::printf( "  intro=%d live=%d wakeup=%d after=%d shown=%d (%d ticks)\n", intro, live, wakeup, after,
@@ -755,9 +749,8 @@ namespace p2sr::tests {
 			                      rig.m_timer.ticks( ) == 320 && split_is( rig.m_timer, 2, "Vault Entrance", 320 );
 
 			// the status doesn't call these times inexact.
-			std::string status;
-			rig.m_timer.print_status( &collect_status, &status );
-			const bool exact = status.find( "aren't exact" ) == std::string::npos;
+			const std::string status = rig.m_timer.status( );
+			const bool        exact  = status.find( "aren't exact" ) == std::string::npos;
 
 			if( !( loaded && finished && exact ) )
 				std::printf( "  loaded=%d finished=%d exact=%d (%d ticks)\n", loaded, finished, exact,
@@ -822,9 +815,8 @@ namespace p2sr::tests {
 			const bool counted = rig.m_timer.ticks( ) == 200;
 
 			// the status says so.
-			std::string status;
-			rig.m_timer.print_status( &collect_status, &status );
-			const bool said = status.find( "coop times aren't exact to the rules" ) != std::string::npos;
+			const std::string status = rig.m_timer.status( );
+			const bool        said   = status.find( "coop times aren't exact to the rules" ) != std::string::npos;
 
 			// a guest following the host: the host's count, held at the transition.
 			fullgame_rig_t guest;

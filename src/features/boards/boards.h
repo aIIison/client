@@ -88,6 +88,7 @@ namespace p2sr::boards {
 
 		void install( ) override;
 		void remove( ) override;
+		void first_frame( ) override;
 
 		bool install( const boards_sources_t& sources );
 

@@ -1,5 +1,5 @@
 #include "client.h"
-#include "client/part_callbacks.h"
+#include "client_callbacks.h"
 #include "partner_screen.h"
 #include "partner_session/partner_session.h"
 #include "partner_sets/partner_sets.h"

@@ -31,6 +31,33 @@ namespace p2sr {
 		m_mouse.map_loaded( );
 	}
 
+	std::string MouseReads::status( ) const {
+		if( !m_mouse.divider_installed( ) )
+			return "count divider: unavailable, the game's mouse read isn't hooked on this build";
+
+		// "set at read": the game's reads of the mouse before the divider was set.
+		const CountDivider& divider = m_mouse.count_divider( );
+		const auto          set_at  = static_cast< unsigned long long >( m_mouse.divider_read( ) );
+		const auto          reads   = static_cast< unsigned long long >( m_mouse.reads( ) );
+		char                line[ 256 ];
+
+		// at 1 and 1 it divides nothing.
+		if( divider.divider_x( ) == 1 && divider.divider_y( ) == 1 ) {
+			std::snprintf( line, sizeof( line ), "count divider: 1 (off), set at read %llu of %llu", set_at, reads );
+			return line;
+		}
+
+		// the snap that is armed.
+		std::snprintf( line, sizeof( line ),
+		               "count divider: %u %u, carry %lld %lld, set at read %llu of %llu, map loaded at read %llu",
+		               static_cast< unsigned >( divider.divider_x( ) ),
+		               static_cast< unsigned >( divider.divider_y( ) ), static_cast< long long >( divider.carry_x( ) ),
+		               static_cast< long long >( divider.carry_y( ) ), set_at, reads,
+		               static_cast< unsigned long long >( m_mouse.map_read( ) ) );
+
+		return line;
+	}
+
 	// -- raw_mouse_thread --
 
 	RawMouseThread::RawMouseThread( )

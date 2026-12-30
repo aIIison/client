@@ -1,4 +1,4 @@
-#include "feature_rows.h"
+#include "feature_settings.h"
 #include "game_options/cvar_rows.h"
 #include "settings_model.h"
 

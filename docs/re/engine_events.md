@@ -760,7 +760,7 @@ A single player challenge mode run ends at the end flags or at the level's exit,
   `changelevel` with a partner), `EngineBridge::LevelInit` sets the cvar's integer and float to
   the start's challenge mode choice before calling the original, on every level init of that map,
   until another map starts. It leaves the text, so the console set at level start
-  (`RunPart::level_started`) still sees a change, puts the text in step and replicates it.
+  (`KeptOptions::on_level_start`) still sees a change, puts the text in step and replicates it.
   `tests/game/coop_cm_flags.cfg` checks it on `mp_coop_doors`:
   - on the first load the node is there, and moving the player onto it fires `cm_flags`;
   - the same after a restart;

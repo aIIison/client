@@ -1,18 +1,21 @@
 #include "workshop_screen.h"
 
 #include "client.h"
-#include "client/menus_part.h"
-#include "client/part_callbacks.h"
-#include "client/run_part.h"
+#include "client_callbacks.h"
 #include "coop/coop_lobby_screen.h"
 #include "coop/workshop_partner.h"
+#include "fullgame/fullgame.h"
 #include "local_maps.h"
 #include "map_download.h"
 #include "map_files.h"
+#include "menus/game_menu.h"
+#include "run/map_start.h"
 #include "run/preflight_screen.h"
+#include "run/run_mode.h"
 #include "shell.h"
 #include "steam_details.h"
 #include "steam_lists.h"
+#include "workshop_run.h"
 
 // what the Workshop page asks of the client: the maps, Steam's lists, and starting a map.
 namespace p2sr::workshop {
@@ -33,7 +36,7 @@ namespace p2sr::workshop {
 		sources.m_pb        = component_callback< &WorkshopScreen::pb >;
 		sources.m_find_file = component_callback< &LocalMaps::file >;
 		sources.m_play      = component_callback< &WorkshopScreen::play_map >;
-		sources.m_paused    = menus_callback< &MenusPart::over_pause >;
+		sources.m_paused    = component_callback< &menu::GameMenu::over_pause >;
 
 		// deleting them.
 		sources.m_ours        = component_callback< &LocalMaps::ours >;
@@ -100,7 +103,7 @@ namespace p2sr::workshop {
 		if( client( ).game_state( ).m_map[ 0 ] )
 			return change_map( map );
 
-		client( ).menus( ).play_in_run_mode( );
+		get< run_mode::RunMode >( ).play_in_run_mode( );
 
 		// a download that ends now doesn't make room with it.
 		get< MapDownload >( ).played( map );
@@ -131,7 +134,7 @@ namespace p2sr::workshop {
 	const char* WorkshopScreen::change_problem( const char* map ) const {
 		const bool for_two = get< LocalMaps >( ).for_two( map );
 
-		if( !client( ).menus( ).online_host( ) ) {
+		if( !client( ).game_state( ).online_host( ) ) {
 			const bool alone = client( ).game_state( ).m_coop_role == coop_role_t::none;
 			return for_two && alone ? "That map is for two: start it from the main menu, where you can pick your partner" : nullptr;
 		}
@@ -155,22 +158,21 @@ namespace p2sr::workshop {
 	// a map for two starts in split screen; with a partner, the coop lobby starts it.
 	bool WorkshopScreen::start_map( const char* map, const char* ) {
 		if( get< LocalMaps >( ).for_two( map ) )
-			return client( ).menus( ).end_run_after( client( ).run( ).start_solo_coop( map ) );
+			return get< fullgame::Timer >( ).end_run_after( get< map_start::MapStart >( ).start_solo_coop( map ) );
 
-		return client( ).menus( ).end_run_after( client( ).run( ).start_map( map, false ) );
+		return get< fullgame::Timer >( ).end_run_after( get< map_start::MapStart >( ).start_map( map, false ) );
 	}
 
 	// it stays in the mode the player is in.
 	bool WorkshopScreen::start_next_map( const char* map, const char* ) {
-		MenusPart& menus = client( ).menus( );
-
 		// the game has to run again before it can change the map.
-		if( !menus.resume_game( ) )
+		if( !get< menu::GameMenu >( ).resume_game( ) )
 			return false;
 
 		// with a partner the session goes on to it.
-		const bool started = menus.online_host( ) ? menus.end_run_after( client( ).run( ).start_map( map, false ) )
-		                                          : start_map( map, nullptr );
+		const bool hosts   = client( ).game_state( ).online_host( );
+		const bool started = hosts ? get< fullgame::Timer >( ).end_run_after( get< map_start::MapStart >( ).start_map( map, false ) )
+		                           : start_map( map, nullptr );
 		if( !started )
 			return false;
 
