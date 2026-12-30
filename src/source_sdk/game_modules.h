@@ -14,6 +14,8 @@ namespace p2sr::sdk {
 		inline constexpr const char* client{ os::linux_build ? "client.so" : "client.dll" };
 		inline constexpr const char* server{ os::linux_build ? "server.so" : "server.dll" };
 		inline constexpr const char* material_system{ os::linux_build ? "materialsystem.so" : "materialsystem.dll" };
+		inline constexpr const char* physics{ os::linux_build ? "vphysics.so" : "vphysics.dll" };
+		inline constexpr const char* data_cache{ os::linux_build ? "datacache.so" : "datacache.dll" };
 		inline constexpr const char* shader_api{ os::linux_build ? "shaderapivk.so" : "shaderapivk.dll" };
 
 		// the renderer without -vulkan. on Linux it is the OpenGL one.
