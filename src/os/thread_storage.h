@@ -21,6 +21,9 @@ namespace p2sr::os::thread_storage {
 
 	using lookup_t = void*(__attribute__( ( regparm( 1 ) ) ) *)( const index_t* );
 
+	// The same lookup with a supplied fallback, for checking a miss without giving glibc an invalid module.
+	void* resolve( const index_t* index, lookup_t fallback );
+
 	__attribute__( ( regparm( 1 ), no_caller_saved_registers ) ) void* lookup( const index_t* index );
 #endif
 }

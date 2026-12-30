@@ -12,7 +12,7 @@
 
 namespace p2sr {
 	namespace {
-		// These libraries keep their thread variables through level changes and disconnects. The first four
+		// these libraries keep their thread variables through level changes and disconnects. The first four
 		// own the blocks in use. The others ask for tier0's block (docs/re/thread-blocks.md).
 		constexpr const char* callers[]{ sdk::module_files::engine, sdk::module_files::tier0,
 		                                 sdk::module_files::material_system, "vphysics.so", "datacache.so",
@@ -22,9 +22,17 @@ namespace p2sr {
 		std::atomic< std::uintptr_t > g_loaded[ std::size( callers ) ]{ };
 		std::atomic< const char* >    g_problem{ };
 
-		// Under the loader lock, before the library runs. The watch stays until exit. If a library comes back
+		[[maybe_unused]] bool all_loaded( ) {
+			for( const auto& library : g_loaded )
+				if( !library.load( ) )
+					return false;
+
+			return true;
+		}
+
+		// under the loader lock, before the library runs. The watch stays until exit. If a library comes back
 		// after all, a module number could mean a different block now, so leave every lookup to the loader.
-		void library_loaded( const char* name, std::uintptr_t base, std::size_t, void* ) {
+		[[maybe_unused]] void library_loaded( const char* name, std::uintptr_t base, std::size_t, void* ) {
 			if constexpr( os::linux_build ) {
 				for( std::size_t index = 0; index < std::size( callers ); ++index ) {
 					if( std::strcmp( name, callers[ index ] ) != 0 )
@@ -49,6 +57,10 @@ namespace p2sr {
 		ThreadBlocks( ) : SelfAdding{ "thread_blocks", stage_t::start } {
 		}
 
+		~ThreadBlocks( ) override {
+			remove( );
+		}
+
 		void install( ) override {
 			if constexpr( os::linux_build ) {
 				if( &client( ) != &g_client )
@@ -68,6 +80,13 @@ namespace p2sr {
 				if( !game::active( ) || g_problem.load( ) )
 					return;
 
+				// a missing library must never match a main executable at base zero.
+				if( !all_loaded( ) ) {
+					g_problem = "a game library wasn't seen loading";
+					return;
+				}
+
+				// resolve the owners by their loaded addresses, never by a saved module number.
 				std::uintptr_t owners[ owner_count ];
 				for( std::size_t index = 0; index < owner_count; ++index )
 					owners[ index ] = g_loaded[ index ].load( );
@@ -76,6 +95,8 @@ namespace p2sr {
 					g_problem = "the game didn't call ___tls_get_addr";
 				else if( !os::thread_storage::enable( owners, owner_count ) )
 					g_problem = "a thread storage module wasn't found or its number is too large";
+				else if( g_problem.load( ) )
+					os::thread_storage::disable( );
 				else
 					m_active = true;
 			}
