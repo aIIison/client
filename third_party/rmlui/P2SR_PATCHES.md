@@ -107,7 +107,8 @@ with a fixed size, so its content can't move anything around it; laid out alone 
 fraction of a millisecond. The shared icon button tip (ui/icon_button.h) is one too.
 
 Only a box whose size doesn't depend on what is in it may be a boundary: fixed width and height
-(or set by its absolute place), so laying it out alone gives what a full layout would.
+(or set by its absolute place, or the room its parent has left), so laying it out alone gives what a
+full layout would.
 
 ## Plugins hear class changes (#1793)
 

@@ -13,8 +13,8 @@ namespace p2sr {
 		const Rml::String hidden_class{ "hidden" };
 		const Rml::String turned_class{ "turned" };
 
-		// laid out alone (third_party/rmlui/P2SR_PATCHES.md): the rows of the long boards.
-		const Rml::String scrolled_row_attribute{ "p2sr-layout-boundary" };
+		// a box that is laid out alone (third_party/rmlui/P2SR_PATCHES.md).
+		const Rml::String boundary_attribute{ "p2sr-layout-boundary" };
 
 		// a part that every page of one screen-group has in the same place: it moves on while they cross over.
 		const Rml::String shared_part_attribute{ "shared-part" };
@@ -59,6 +59,12 @@ namespace p2sr {
 			}
 
 			return false;
+		}
+
+		// a row of a long board: laid out alone, and placed by its number.
+		bool scrolled_row( const Rml::Element& element ) {
+			return element.HasAttribute( boundary_attribute ) &&
+			       element.GetComputedValues( ).position( ) == Rml::Style::Position::Absolute;
 		}
 
 		bool in_shared_part( const Rml::Element& element ) {
@@ -156,7 +162,7 @@ namespace p2sr {
 
 		// a row that scrolls shows another entry then, and nothing around it moves.
 		for( const Rml::Element* row = parent; row; row = row->GetParentNode( ) ) {
-			if( row->HasAttribute( scrolled_row_attribute ) )
+			if( scrolled_row( *row ) )
 				return false;
 		}
 

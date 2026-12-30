@@ -21,6 +21,8 @@ namespace p2sr::tests {
 		    ".row { display: flex; gap: 10px; position: absolute; top: 200px; }"
 		    ".part { width: 40px; height: 30px; }"
 		    ".pad { padding: 5px; margin-bottom: 4px; }"
+		    ".alone { width: 200px; height: 90px; }"
+		    ".entry { position: absolute; top: 300px; }"
 		    "</style></head><body>"
 		    "<div id=\"column\" class=\"column\"><div class=\"part\"/>"
 		    "<div id=\"in_column\" class=\"part swap hidden\"/><div class=\"part\"/></div>"
@@ -28,6 +30,10 @@ namespace p2sr::tests {
 		    "<div id=\"in_block\" class=\"part pad swap hidden\"/><div class=\"part\"/></div>"
 		    "<div id=\"row\" class=\"row\"><div class=\"part\"/>"
 		    "<div id=\"in_row\" class=\"part swap hidden\"/></div>"
+		    "<div class=\"alone\" p2sr-layout-boundary=\"1\"><div id=\"page\"><div class=\"part\"/>"
+		    "<div id=\"in_page\" class=\"part swap hidden\"/></div></div>"
+		    "<div class=\"alone entry\" p2sr-layout-boundary=\"1\"><div id=\"entry\"><div class=\"part\"/>"
+		    "<div id=\"in_entry\" class=\"part swap hidden\"/></div></div>"
 		    "<div id=\"glide\" class=\"glide pad\"><div id=\"content\" class=\"part\"/>"
 		    "<div id=\"outer\" class=\"swap hidden\"><div id=\"inner\" class=\"part swap hidden\"/></div></div>"
 		    "</body></rml>" };
@@ -152,6 +158,16 @@ namespace p2sr::tests {
 			return column && block && row;
 		}
 
+		// a page that is laid out alone moves like any other. a row that scrolls shows another entry at once.
+		bool test_folds_laid_out_alone( ) {
+			FoldPage page;
+			page.show( "in_entry", true );
+			page.frame( 0.0 );
+
+			const bool entry = near( page.length( "entry" ), 60.0f ) && !page.folds( ).moving( );
+			return folds_smoothly( page, "page", "in_page", 30.0f, 60.0f ) && entry;
+		}
+
 		bool test_fold_turns_around( ) {
 			FoldPage page;
 			page.show( "in_column", true );
@@ -264,6 +280,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "folds open and close", test_folds_open_and_close },
+		    { "folds laid out alone", test_folds_laid_out_alone },
 		    { "fold turns around", test_fold_turns_around },
 		    { "box glides", test_box_glides },
 		    { "nested folds", test_nested_folds },
