@@ -364,10 +364,11 @@ namespace p2sr::tests {
 			frames_of( run, long_frames, between, 8 );
 			frames_of( run, long_frames, 0.004, 9 );
 
-			const std::string on{ " usable cap=300 carry=0.5 fixed=on source=own_setting" };
-			const std::string off{ " usable cap=300 carry=0.5 fixed=off source=own_setting" };
+			const std::string on{ " cap=300 carry=0.5 fixed=on source=own_setting" };
+			const std::string off{ " cap=300 carry=0.5 fixed=off source=own_setting" };
+			const texts_t     expected{ "0 precise" + off, "5 usable" + on, "7 usable" + off, "9 usable" + on };
 
-			return same( "driver wait", run.close( ), { "0" + off, "5" + on, "7" + off, "9" + on } );
+			return same( "driver wait", run.close( ), expected );
 		}
 
 		// -- the documentation --
