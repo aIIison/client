@@ -4,20 +4,8 @@
 
 namespace p2sr {
 
-	namespace {
-
-		// a thread caught halfway through one of its lock-free structures
-		// would leave a savestate inconsistent.
-		constexpr const char* thread_variables[]{ "mat_queue_mode", "host_thread_mode", "snd_mix_async",
-		                                          "net_queued_packet_thread" };
-
-	}
-
 	bool SavestateService::connect( const ConsoleCommandRegistry& commands, const savestates::engine_t& engine ) {
-		for( std::size_t index = 0; index < thread_variable_count; ++index ) {
-			sdk::ConVar* const variable = commands.find_variable( thread_variables[ index ] );
-			m_variables[ index ]        = variable ? &variable->holder( ) : nullptr;
-		}
+		m_threads.connect( commands );
 
 		char error[ 160 ];
 		return savestates::attach( engine, error, sizeof( error ) );
@@ -29,46 +17,22 @@ namespace p2sr {
 		if( m_pending )
 			word = m_op == savestate_op_t::load ? "loading" : "saving";
 
-		// while one waits, the game's own threads are off.
+		// while one waits in a level, the game's own threads are off.
 		report.state( "instant_savestate_support", word );
-		report.value( "threads_off", m_forced );
+		report.value( "threads_off", m_threads.off( ) );
 	}
 
-	void SavestateService::force_threading( bool off ) {
-		for( std::size_t index = 0; index < thread_variable_count; ++index ) {
-			sdk::ConVar* const variable = m_variables[ index ];
-			if( !variable )
-				continue;
-
-			if( off ) {
-				if( !m_forced ) {
-					m_saved_integer[ index ] = variable->m_nValue;
-					m_saved_float[ index ]   = variable->m_fValue;
-				}
-
-				variable->m_nValue = 0;
-				variable->m_fValue = 0.0f;
-			}
-			else {
-				variable->m_nValue = m_saved_integer[ index ];
-				variable->m_fValue = m_saved_float[ index ];
-			}
-		}
-
-		m_forced = off;
-	}
-
-	bool SavestateService::request( savestate_op_t op, std::size_t slot, savestate_done_fn_t done, void* context ) {
+	bool SavestateService::request( savestate_op_t op, std::size_t slot, bool in_map, savestate_done_fn_t done,
+	                                void* context ) {
 		if( m_pending || slot >= savestates::slot_limit || !available( ) )
 			return false;
 
-		m_wait    = drain_frames;
 		m_op      = op;
 		m_slot    = slot;
 		m_done    = done;
 		m_context = context;
 		m_pending = true;
-		force_threading( true );
+		m_threads.go_idle( in_map );
 
 		return true;
 	}
@@ -78,7 +42,7 @@ namespace p2sr {
 			return;
 
 		m_pending = false;
-		force_threading( false );
+		m_threads.back_on( );
 		finish( savestate_done_t{ m_op, m_slot, false, 0.0, 0, why, level_gone } );
 	}
 
@@ -97,17 +61,13 @@ namespace p2sr {
 			m_pending       = false;
 
 			result.m_level_gone = !frame.m_in_map;
-			force_threading( false );
+			m_threads.back_on( );
 
 			return true;
 		}
 
-		// the worker threads finish what they have.
-		force_threading( true );
-		if( m_wait )
-			--m_wait;
-
-		if( m_wait || frame.m_hold )
+		// the engine's threads finish what they have.
+		if( !m_threads.next_frame( frame.m_in_map ) || frame.m_hold )
 			return false;
 
 		// nothing runs any more: save or load.
@@ -117,7 +77,7 @@ namespace p2sr {
 		else
 			result.m_worked = savestates::restore( m_slot, frame.m_map, frame.m_kept, m_outcome );
 
-		force_threading( false );
+		m_threads.back_on( );
 		result.m_ms    = m_outcome.m_ms;
 		result.m_bytes = m_outcome.m_bytes;
 		result.m_error = m_outcome.m_error;
@@ -135,8 +95,7 @@ namespace p2sr {
 	}
 
 	void SavestateService::frame_end( ) {
-		if( m_pending )
-			force_threading( true );
+		m_threads.keep_off( );
 	}
 
 	void SavestateService::level_shutdown( ) {

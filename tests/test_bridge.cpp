@@ -1,6 +1,8 @@
 #include "tests.h"
 #include "bridge/bridge_logic.h"
+#include "bridge/engine_threads.h"
 #include "console_commands.h"
+#include "fake_cvars.h"
 #include "menu_start.h"
 #include "bridge/coop_logic.h"
 #include "ticks.h"
@@ -816,6 +818,54 @@ namespace p2sr::tests {
 			return idle && refused && in_map && flicker && first && started && once && replaced && expired && cleared;
 		}
 
+		// a savestate that is asked for while the level still comes in leaves the threads on until it is in: the engine
+		// asks once, right then, whether it may draw the level on two.
+		bool test_engine_threads( ) {
+			ConsoleCommandRegistry commands;
+			sdk::ICvar* const      engine     = fake_cvar_t::start( );
+			sdk::ConVar            queue_mode = fake_variable( "mat_queue_mode", 2.0f, 0 );
+			fake_cvar_t::m_registered         = { &queue_mode };
+			commands.connect( engine );
+
+			EngineThreads threads;
+			threads.connect( commands );
+			const auto on = [ & ]( ) { return queue_mode.m_nValue == 2 && queue_mode.m_fValue == 2.0f && !threads.off( ); };
+
+			// nothing to put back yet, and nothing to hold.
+			threads.back_on( );
+			threads.keep_off( );
+			bool loads = on( );
+
+			threads.go_idle( false );
+			for( int frame = 0; frame < 10; ++frame )
+				loads = loads && !threads.next_frame( false ) && on( );
+
+			// in the level they get four frames, whatever sets the variable meanwhile.
+			bool waits = true;
+			for( int frame = 0; frame < 4; ++frame ) {
+				waits               = waits && !threads.next_frame( true ) && queue_mode.m_nValue == 0;
+				queue_mode.m_nValue = 1;
+				threads.keep_off( );
+				waits = waits && queue_mode.m_nValue == 0;
+			}
+
+			const bool idle = threads.nearly_idle( ) && threads.next_frame( true );
+			threads.back_on( );
+			const bool back = on( );
+
+			// one that is asked for in the level has them off at once, for as many frames.
+			threads.go_idle( true );
+			bool at_once = queue_mode.m_nValue == 0;
+			for( int frame = 0; frame < 3; ++frame )
+				at_once = at_once && !threads.next_frame( true );
+
+			at_once = at_once && threads.next_frame( true );
+			threads.back_on( );
+
+			fake_cvar_t::m_registered.clear( );
+			return loads && waits && idle && back && at_once && on( );
+		}
+
 		constexpr test_t tests[]{
 		    { "bridge_layouts", test_bridge_layouts },
 		    { "bridge_signatures", test_bridge_signatures },
@@ -839,6 +889,7 @@ namespace p2sr::tests {
 		    { "held_buttons", test_held_buttons },
 		    { "held_input_merge", test_held_input_merge },
 		    { "button_call", test_button_call },
+		    { "engine_threads", test_engine_threads },
 		};
 	}
 
