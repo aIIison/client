@@ -101,12 +101,13 @@ namespace p2sr::demos {
 		run_mode::badge_t                           m_badge;  // the run badge now
 	};
 
-	// the single player start chosen now when it loads a save: the start's id, the time it gives a run and the
-	// save file's path.
+	// the single player start chosen now when it loads a save: the start's id, the time it gives a run, the save
+	// file's name and its hash as this level was loaded from it (zeros: not known).
 	struct stamp_run_save_t {
-		const char*  m_start{ };
-		std::int32_t m_ticks{ };
-		std::string  m_path;
+		const char*     m_start{ };
+		std::int32_t    m_ticks{ };
+		std::string     m_file;
+		blake3_digest_t m_hash{ };
 	};
 
 	// a loaded native mod: its id and its library's path.

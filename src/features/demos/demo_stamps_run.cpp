@@ -3,13 +3,9 @@
 #include "fullgame/fullgame.h"
 #include "text.h"
 
-#include <filesystem>
-
 // the fullgame run a demo is of: its id, rules, save, visits and splits so far in every file of it, and where it is.
 namespace p2sr::demos {
 	namespace {
-		namespace fs = std::filesystem;
-
 		// the host knows whether it sent the run, the guest whether it came with an id.
 		stamp::pairing_t pairing_of( const fullgame::Timer& timer, const game_state_t& game, bool sent ) noexcept {
 			if( game.m_coop_role == coop_role_t::none || game.m_splitscreen )
@@ -120,13 +116,7 @@ namespace p2sr::demos {
 		if( !m_has_run_save )
 			return;
 
-		blake3_digest_t digest{ };
-		hash( save.m_path, digest );
-
-		const std::string file = fs::u8path( save.m_path ).filename( ).u8string( );
-
-		m_run_save = stamp::run_save( save.m_start, save.m_ticks, file.c_str( ), digest );
-
+		m_run_save = stamp::run_save( save.m_start, save.m_ticks, save.m_file.c_str( ), save.m_hash );
 		write( m_run_save, stream_t::run );
 	}
 
