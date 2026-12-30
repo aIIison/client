@@ -89,7 +89,7 @@ Performance and Video row, on the numbers already taken (no new runs):
 | Low latency (`low_latency`) | on | the maintainer's call (#1185): a clear win with vsync (4.8 against 50.7 ms input to display at 60 Hz) and where the GPU is the limit (3.1 against 7.0 ms), at no measurable cost elsewhere (#2298) |
 | Render queue depth (`frame_queue_depth`) | 1 (the game's own) | 2 is faster but the moderators asked for more tests first (#1011) |
 | Faster rendering (six rows) | on | +3% to +11% fps each in the lit lobby, the picture unchanged |
-| Shadow depth refresh rate (`shadow_depth_fps`) | 120 | +10% fps in the split-screen lobby; a moving caster's shadow is at most about 8 ms old |
+| Shadow depth refresh rate (`shadow_depth_fps`) | 120 | +10% fps in the split-screen lobby; a moving caster's shadow is less than 8.3 ms old |
 | Partner view rate (`partner_view_fps`) | 120 | 270 → 400 fps with remote view; only the partner's picture is capped |
 | Mouse on its own thread (`raw_mouse_thread`) | on (unchanged) | the maintainer's call: no cost and identical input on any mouse, and it removes the frame rate drop of 4000/8000 Hz mice. On Linux 8000 reports a second cost the main thread 2.5 ms/s instead of 14.8 ([re/raw_mouse.md](re/raw_mouse.md)) |
 | Fewer controller probes (`xinput_throttle`) | on | +10.7% fps without a controller; a new one is found within a second |
@@ -236,6 +236,7 @@ The last column gives the paired change in average FPS and its 95% interval.
 Capping the partner view at 120 Hz raised average FPS, but the 1% low fell in all
 three pairs. The same happened with the shadow refresh cap
 ([#2231](https://github.com/aIIison/client/issues/2231), [#2230](https://github.com/aIIison/client/issues/2230)).
+Both have since been changed ("Which frames redraw" under Partner view cap) and not been measured again on Linux.
 The intervals for multicore, flashlight flush and occlusion skipping include zero
 ([#2232](https://github.com/aIIison/client/issues/2232)). The 1.9% gain with the mouse idle is too small
 to infer a benefit for mouse input. These captures measure throughput. The input tests below exercise the mouse thread.
@@ -850,8 +851,9 @@ local split-screen renders the second player's half the same way: about
 0.80 ms per frame, 39% of the main thread in the lobby after every other
 change.
 
-**Change.** `RenderView` (VMT slot 6) renders the partner's slot at most N
-times per second (default 120). After a real render a queued device call
+**Change.** `RenderView` (VMT slot 6) renders the partner's slot on the
+frames nearest to N times per second (default 120; "Which frames redraw"
+below). After a real render a queued device call
 copies the slot from the back buffer, and the skipped frames redraw that
 copy. The partner's slot is the remote-view slot, or with two local players
 the one `in_forceuser` does not send input to, so switching the controlled
@@ -876,8 +878,37 @@ draws, usually a few frames later, so the row becomes available then
 (`DisplayHandover`, `src/fixes/latency/display_handover.h`; #511). If they never
 attach, the row stays unavailable and `p2sr_status` says why.
 
-**Visual effect.** The partner's picture updates at N FPS instead of your
-frame rate. Set *Partner view rate* (Settings → Performance) to 0 to render it
+**Which frames redraw** (#2231). `RefreshPace` (`src/fixes/fps/refresh_pace.h`),
+which the shadow refresh below uses too, counts from the start of a frame to
+the start of a frame and redraws when waiting for another frame would miss N a
+second by more. At 120 redraws every frame draws up to about 192 fps, every
+second one at 240 and every third at 360. Before, a frame redrew only once a
+full 1/N s had passed on a clock read in the middle of the frame. At 120 fps
+every second frame has a game tick and gets to its drawing later, so the next
+one always came too early: the partner's view, the shadows and the tick all
+fell on the same frames, 60 times a second. Where some frames redraw neither,
+the shadows come a frame before the partner's view, so no frame does both
+(#2230).
+
+How even the frames reach the display queue in the split-screen lobby (both
+views, `ss_fullscreen_active 0`, RTX 4070 SUPER, 8 s a round, the client's own
+frame log):
+
+| Frame rate | | Deviation of the interval | 1% low of the presents |
+|---|---|---:|---:|
+| 120 cap | before | 2.30, 2.21 ms | 91, 92 fps |
+| | after | 0.42, 0.94 ms | 107, 104 fps |
+| 240 cap | before | 1.34, 1.37, 1.32 ms | 159, 157, 159 fps |
+| | after | 1.22, 1.25, 0.48, 1.16, 1.18 ms | 163, 161, 196, 176, 174 fps |
+| Uncapped | before | 0.37, 0.38, 0.41 ms | 419, 423, 400 fps |
+| | after | 0.36, 0.36, 0.37 ms | 447, 457, 458 fps |
+
+The uncapped average stays the same (1069 fps before and 1075 after). Between
+about 120 and 190 fps every frame now draws both views, which costs some
+average there. It is never less than with the row at 0.
+
+**Visual effect.** The partner's picture updates at about N FPS instead of your
+frame rate, and is never older than 1/N s. Set *Partner view rate* (Settings → Performance) to 0 to render it
 every frame. Run mode allows 0 or 30 and up (#1011): 1 to 29 count as 0 there.
 
 **Result.** Online co-op with remote view held: 270 → 400 FPS at 60.
@@ -891,8 +922,8 @@ selected flashlight's depth map each frame, although most lights and most
 of what they shadow are static from one frame to the next.
 
 **Change.** `shadow_depth_fps N` extends the same-frame cache: a depth map
-whose light `CViewSetup` key is unchanged is also reused across frames until
-it is older than 1/N s. A light whose position, angles, FOV, or projection
+whose light `CViewSetup` key is unchanged is also reused across frames and
+redrawn about N times a second, on the frames that `RefreshPace` picks (above). A light whose position, angles, FOV, or projection
 changes still re-renders immediately, because its key changes; only the
 shadows of moving casters under a stationary light can lag, by under 1/N s.
 `map_loaded` and device `Reset` drop the cache, since those can leave a depth

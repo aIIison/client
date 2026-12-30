@@ -6,6 +6,7 @@
 #include "fps/flashlight_buckets.h"
 #include "fps/occlusion_skip.h"
 #include "fps/projected_frustum.h"
+#include "fps/refresh_pace.h"
 #include "fps/shadow_depth_reuse.h"
 #include "fps/vgui_screen_shadow_skip.h"
 #include "fps/xinput_throttle.h"
@@ -483,6 +484,81 @@ namespace p2sr::tests {
 			return display.listeners( ) == 0;
 		}
 
+		// how many frames lie between two redraws at 120 a second, after a second at this frame rate. 0: it varies.
+		int frames_between_redraws( int fps ) {
+			const Qpc::tick_t interval = Qpc::frequency( ) / 120;
+
+			RefreshPace pace;
+			Qpc::tick_t drawn{ };
+			int         last_redraw{ };
+			int         step{ };
+
+			for( int frame = 1; frame <= 2 * fps; ++frame ) {
+				// frames start up to 0.05 ms late.
+				const double late = ( frame * 7919 % 51 ) * 0.001;
+				pace.frame( Qpc::ticks( 1000.0 + frame * 1000.0 / fps + late ) );
+
+				if( !pace.due( drawn, interval ) )
+					continue;
+
+				const int since = frame - last_redraw;
+				drawn           = pace.start( );
+				last_redraw     = frame;
+
+				if( frame <= fps )
+					step = since;
+				else if( since != step )
+					return 0;
+			}
+
+			return step;
+		}
+
+		// the partner's picture and the shadows redraw every so many frames, never now and then.
+		bool test_refresh_pace( ) {
+			return RefreshPace{ }.due( 0, Qpc::frequency( ) ) && frames_between_redraws( 60 ) == 1 &&
+			       frames_between_redraws( 120 ) == 1 && frames_between_redraws( 144 ) == 1 &&
+			       frames_between_redraws( 180 ) == 1 && frames_between_redraws( 240 ) == 2 &&
+			       frames_between_redraws( 360 ) == 3;
+		}
+
+		// the shadows don't redraw in the same frame as the partner's view where some frames redraw neither, though both
+		// start in the same one.
+		bool test_refresh_apart( ) {
+			const Qpc::tick_t interval = Qpc::frequency( ) / 120;
+
+			for( const int fps : { 240, 360, 1000 } ) {
+				RefreshPace pace;
+				Qpc::tick_t partner_drawn{ };
+				Qpc::tick_t shadows_drawn{ };
+				int         redraws{ };
+
+				for( int frame = 1; frame <= 2 * fps; ++frame ) {
+					pace.frame( Qpc::ticks( 1000.0 + frame * 1000.0 / fps ) );
+
+					const bool partner      = pace.due( partner_drawn, interval );
+					const bool partner_next = !partner && pace.due( partner_drawn, interval, true );
+					const bool shadows      = pace.due( shadows_drawn, interval, partner_next );
+
+					partner_drawn = partner ? pace.start( ) : partner_drawn;
+					shadows_drawn = shadows ? pace.start( ) : shadows_drawn;
+
+					if( frame <= fps )
+						continue;
+
+					if( partner && shadows )
+						return false;
+
+					redraws += shadows;
+				}
+
+				if( redraws < 118 || redraws > 125 )
+					return false;
+			}
+
+			return true;
+		}
+
 		constexpr test_t tests[]{
 		    { "fixes_vgui_shadow_skip_maps", test_vgui_shadow_skip_maps },
 		    { "fixes_frustum", test_projected_frustum_views },
@@ -491,6 +567,8 @@ namespace p2sr::tests {
 		    { "fixes_occlusion_skip", test_occlusion_skip },
 		    { "fixes_vgui_shadow_skip_signatures", test_vgui_shadow_skip_signatures },
 		    { "fixes_shadow_depth_reuse_reset", test_shadow_depth_reuse_reset },
+		    { "fixes_refresh_pace", test_refresh_pace },
+		    { "fixes_refresh_apart", test_refresh_apart },
 		};
 	}
 
