@@ -96,7 +96,7 @@ Performance and Video row, on the numbers already taken (no new runs):
 | Faster loads (`load_screen_delays`, `load_uncap`, `wake_workers`) | on | CM restart 5.8 → 0.6 s, same ticks; lifting the cap confirmed by the maintainer; on Linux another 0.5 to 0.7 s less per load, same ticks |
 | Don't sleep when unfocused (`no_focus_sleep`) | **off** (was on) | full speed in the background costs power; not a win for everyone |
 | Keep partners when Steam logon fails, Real frame time above 1000 fps | on | fixes with no cost: a dropped partner, game time running ahead |
-| NVIDIA Reflex, AMD Anti-Lag 2 (Video) | Off | on top of Low latency's pacing, Reflex gains nothing measurable here (#2298); Anti-Lag 2 unmeasured |
+| NVIDIA Reflex, AMD Anti-Lag 2 (Video) | Off | on top of Low latency's pacing, Reflex gains nothing measurable here (#2298); Anti-Lag 2 kept 99% of the uncapped frame rate on the RX 7600 (#2317) |
 
 ## Measuring performance
 
@@ -712,8 +712,25 @@ A Portal Gun lap, driven by `p2sr_test_drive`, 14 s a case. One lap each, with v
   (154 s), against none in 4 laps with everything off. Two were the first uses of something in the first lap of a game, and
   once the game's own thread stood still for 42 ms (that lap's 1% low: 43 fps). No frame came late because of the pacing.
 - **Boost** changes nothing that can be measured on this GPU.
-- **Not measured:** Anti-Lag 2 (no AMD GPU here), and a screen with a variable refresh rate (simulated only,
-  `tests/test_latency_pacer.cpp`).
+- A screen with a variable refresh rate was simulated only (`tests/test_latency_pacer.cpp`).
+
+#### Anti-Lag 2 on Linux
+
+One 10 s pair per cap on `ccb3859b`, Ryzen 5 3600, RX 7600, RADV 26.3.2,
+DXVK-native 3.0.2. The [latency bench](benchmarking.md#on-linux) ran `sp_a1_intro3` borderless at
+1280×720 under headless gamescope, vsync off, Low latency on. The last column ends at the driver's
+presentation timestamp under Xwayland.
+
+| Cap | Anti-Lag 2 | Average FPS | 1% low FPS | Input to display p50 / p99 (ms) |
+|---|---|---:|---:|---:|
+| 999 | Off | 982.5 | 636.6 | 1.80 / 2.84 |
+| 999 | On | 979.1 | 637.4 | 1.92 / 2.91 |
+| None | Off | 1,559.2 | 708.9 | 1.71 / 2.52 |
+| None | On | 1,539.3 | 685.6 | 1.78 / 2.58 |
+
+With Anti-Lag 2 on, the driver reported 16,685 waits at the cap and 20,750 uncapped, none timed out.
+Even at about 0.65 ms per frame, the average frame rate fell by only 1.3% in this pair. One pair
+cannot establish a small cost or a latency benefit on a physical display.
 
 ### Projected-shadow cache (`shadow_cache`)
 
