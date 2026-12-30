@@ -126,8 +126,7 @@ namespace p2sr {
 		}
 
 		void report( Report& report ) const override {
-			if( os::linux_build )
-				report.state( "thread_blocks", m_active && !g_problem.load( ) ? "on" : "unavailable" );
+			report.state( "thread_blocks", m_active && !g_problem.load( ) ? "on" : "unavailable" );
 		}
 
 	private:

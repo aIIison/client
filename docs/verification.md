@@ -1110,7 +1110,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F161 | `replay_player_correction` | `0x37 replay_player_correction` | `on blue=off orange=on blue_own_view=off orange_own_view=off` |
 | F162 | `player_state_source` | `0x37 player_state_source` | `normal slot=-1` |
 | F163 | `automatic_pause` | `0x37 automatic_pause`, `0x08` | `holding startup_film=off cm_results=on workshop_results=off` |
-| F164 | `thread_blocks` (Linux) | `0x37 thread_blocks` | `on` when the game reuses thread-local storage blocks, otherwise `unavailable` |
+| F164 | `thread_blocks` | `0x37 thread_blocks` | `on` when the Linux game reuses thread-local storage blocks. `unavailable` on Windows or when the cache is off |
 
 Some states tell a request from what came of it:
 
