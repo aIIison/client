@@ -6,6 +6,31 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes have
 it after the install steps, and a tag without a section fails the release.
 
+## 0.1.0-beta.20
+
+**New**
+- The startup film asks whether you want instant savestates again, when your last game had them. *Start for runs* is
+  picked first.
+- A run's demo that lacks some of its verification data says so, and its card in *Demos* has a *Data* row.
+
+**Changed**
+- **Low latency does far more.** With vsync at 60 Hz the input delay goes from 51 to 5 ms, and it also helps when the
+  graphics card is the limit.
+- NVIDIA Reflex and AMD Anti-Lag 2 work together with Low latency, and also with it off.
+- **Fewer slow frames in a run:** at the first portal, at splits, and in the first lap after a load.
+- Split screen and the partner's view run more evenly.
+- The menus no longer hitch when you drag a slider, change chamber or tab, or open a page. The Workshop no longer stalls
+  while it loads names.
+- The game starts about a second earlier.
+- **The recorded partner gets through the whole co-op run**, also after you fall, die or come late.
+- The message after an instant save says how long it took.
+- Linux: the first instant save takes a third of the time.
+
+**Fixed**
+- With instant savestates the game drew on one processor thread only, which cost frame rate.
+- The game no longer freezes for a moment now and then while the client writes its log.
+- The HUD's input delay showed 1.0 to 1.4 ms too much without vsync.
+
 ## 0.1.0-beta.19
 
 **New**
