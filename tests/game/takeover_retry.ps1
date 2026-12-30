@@ -138,11 +138,12 @@ if ($NoMemory) {
 } else {
     Test-Check 'two savestates, no notice' ($notices.Count -eq 0 -and $kept.Count -eq 2) "$($kept.Count) savestates"
 
-    # the frame the savestate is asked for in, and the next one, which ends on the point.
-    $early = @($log | ForEach-Object { if ($_ -match 'a retry starts (\d+) ticks before') { [int]$Matches[1] } })
-    $late = @($early | Where-Object { $_ -gt $frame + 1 })
-    Test-Check 'a retry starts at the point' ($early.Count -eq 2 -and $late.Count -eq 0) "$early ticks before"
-    Write-Host "  a retry starts $early ticks before the point"
+    # The point can fall between the two ticks of a single-player frame. The saved clock can then be one tick
+    # past it. A save before the point still has the frame it was asked for in and the next tick.
+    $offsets = Get-Matches $log 'a retry starts (-?\d+) ticks before'
+    $minimum = if ($frame -gt 1) { -1 } else { 0 }
+    $outside = @($offsets | Where-Object { [int]$_ -lt $minimum -or [int]$_ -gt $frame + 1 })
+    Test-Reading 'a retry starts at the point' ($offsets.Count -eq 2 -and $outside.Count -eq 0) "$offsets ticks before"
 
     $times = $log | ForEach-Object { if ($_ -match 'the lead-in loaded in (\d+) ms') { [int]$Matches[1] } } |
         Measure-Object -Minimum -Maximum -Average
