@@ -138,7 +138,8 @@ namespace p2sr::demos {
 
 			save.m_start = choice.m_id;
 			save.m_ticks = fullgame::start_ticks( timer.category( ), choice );
-			save.m_path  = Client::run_saves_folder( ) + "/" + choice.m_save + ".sav";
+			save.m_file  = std::string{ choice.m_save } + ".sav";
+			save.m_hash  = SaveRedirect::loaded_save( ).hash_of( Client::run_saves_folder( ) + "/" + save.m_file );
 
 			return true;
 		}

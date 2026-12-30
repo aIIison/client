@@ -576,11 +576,11 @@ namespace p2sr::tests {
 			return installed && listed && recorded && refused;
 		}
 
-		// the save the next fullgame run started from.
-		std::string g_run_save_path;
+		// the hash of the save the level was loaded from.
+		blake3_digest_t g_run_save_hash{ };
 
 		bool vault_run_save( void*, demos::stamp_run_save_t& save ) {
-			save = { "vault", 18980, g_run_save_path };
+			save = { "vault", 18980, "p2sr_vault.sav", g_run_save_hash };
 			return true;
 		}
 
@@ -606,11 +606,9 @@ namespace p2sr::tests {
 		// challenge mode and ended runs don't.
 		bool test_run_save_stamps( ) {
 			// the save, and stamps that are told of it.
-			const TempFolder folder{ "run_save_stamps" };
-			g_run_save_path = folder.file( "p2sr_vault.sav" );
-			write_file( g_run_save_path, "the vault save" );
-			blake3_digest_t save_hash{ };
-			file_blake3( g_run_save_path, save_hash );
+			const TempFolder      folder{ "run_save_stamps" };
+			const blake3_digest_t save_hash{ 1, 2, 3 };
+			g_run_save_hash = save_hash;
 
 			Events                  events;
 			FakeSink                sink;
@@ -627,6 +625,9 @@ namespace p2sr::tests {
 			events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 3 } );
 			sink.m_tick = 10;
 			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 10 } );
+
+			// another load's hash changes nothing for the run that goes.
+			g_run_save_hash = { 4, 5, 6 };
 
 			// the run goes on into a second file and is reset there; a third follows.
 			const std::string first = folder.file( "01.dem" ), second = folder.file( "02.dem" ),
