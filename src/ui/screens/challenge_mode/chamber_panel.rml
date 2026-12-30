@@ -52,7 +52,7 @@
 			<div class="segment" data-class-selected="panel_tab == 0" data-event-click="board_tab(0)">Your runs</div>
 			<span class="kbd swap" data-class-hidden="!has_board">B</span>
 		</page-turn>
-		<div class="row board-jumps swap" data-class-hidden="panel_tab != 1">
+		<div class="row board-jumps reveal" data-class-hidden="panel_tab != 1">
 			<div class="board-tool" data-for="win : panel_window" data-class-disabled="!win.has_pb" data-event-click="panel_jump_to(0)">My PB</div>
 			<div class="board-tool" data-for="win : panel_window" data-class-disabled="win.total == 0" data-event-click="panel_jump_to(1)">WR</div>
 		</div>
