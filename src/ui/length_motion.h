@@ -5,6 +5,7 @@
 #include <RmlUi/Core/Tween.h>
 
 #include <algorithm>
+#include <cmath>
 
 // a length on its way from one size to another. whoever owns it asks for it each frame and sets it. it takes
 // the place of RmlUi's animations where the length is put back at the end: those still write their last value then.
@@ -47,6 +48,13 @@ namespace p2sr {
 			m_moving = passed < 1.0;
 			m_shown  = m_moving ? m_from + ( m_to - m_from ) * tween( static_cast< float >( passed ) ) : m_to;
 			return m_shown;
+		}
+
+		// the same in whole pixels until it is there. a new size means a new layout, so there is no more than one for
+		// each pixel, however high the frame rate.
+		float advance_by_pixels( ) {
+			const float length = advance( );
+			return m_moving ? std::round( length ) : length;
 		}
 
 		float to( ) const noexcept {

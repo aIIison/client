@@ -70,6 +70,10 @@ namespace p2sr {
 		// DXVK writes its log next to the game executable unless told otherwise; it reads this as it loads.
 		os::set_environment_default( "DXVK_LOG_PATH", client.user_data( ) + "/logs" );
 
+		// in a 32-bit game DXVK lets go of the shaders it made while loading, to save memory, and makes them again in the
+		// frame that needs them: up to 25 ms at the first portal (docs/performance.md, "Hitches in a run"). it keeps them.
+		os::set_environment_default( "DXVK_CONFIG", "dxvk.trackPipelineLifetime = False" );
+
 		install_dxvk( client );
 		install_layer( client );
 	}

@@ -64,6 +64,9 @@ namespace p2sr::tests {
 				m_glides.release( );
 				m_context->Update( );
 
+				if( m_glides.content_changed( ) )
+					m_context->Update( );
+
 				if( m_folds.update( ) )
 					m_context->Update( );
 
@@ -221,6 +224,37 @@ namespace p2sr::tests {
 			return grows && grows_smoothly( page, 90.0f, 30.0f );
 		}
 
+		// at a high frame rate the page is laid out once for each pixel a box or a space moves, not in every frame.
+		bool test_layouts_by_pixels( ) {
+			FoldPage page;
+			page.resize( "content", 50.0f );
+			page.frame( 0.0 );
+
+			const unsigned before = page.document( )->P2srLayouts( );
+			for( int step = 0; step < 100; ++step )
+				page.frame( 0.001 );
+
+			// it gets another height on the way, and goes there.
+			page.resize( "content", 60.0f );
+			for( int step = 0; step < 300; ++step )
+				page.frame( 0.001 );
+
+			const unsigned glides = page.document( )->P2srLayouts( ) - before;
+			const bool     there  = near( page.length( "glide" ), 60.0f );
+
+			page.show( "in_column", true );
+			for( int step = 0; step < 300; ++step )
+				page.frame( 0.001 );
+
+			const unsigned folds = page.document( )->P2srLayouts( ) - before - glides;
+			const bool     open  = near( page.length( "column" ), 110.0f );
+
+			if( glides > 40 || folds > 50 )
+				std::printf( "\n  %u layouts for 30 px, %u for a space of 40", glides, folds );
+
+			return there && open && glides <= 40 && folds <= 50;
+		}
+
 		// a part opens or closes in one that does too: the space of the outer one is all that moves.
 		bool test_nested_folds( ) {
 			FoldPage page;
@@ -283,6 +317,7 @@ namespace p2sr::tests {
 		    { "folds laid out alone", test_folds_laid_out_alone },
 		    { "fold turns around", test_fold_turns_around },
 		    { "box glides", test_box_glides },
+		    { "layouts by pixels", test_layouts_by_pixels },
 		    { "nested folds", test_nested_folds },
 		    { "fold leaves nothing", test_fold_leaves_nothing },
 		    { "folds at once unseen", test_folds_at_once_unseen },

@@ -276,8 +276,9 @@ namespace p2sr {
 		fold.m_measured = true;
 
 		// where it starts from.
-		fold.m_length.stay( fold.m_closing ? fold.m_open : fold.m_closed );
-		fold.m_held.set( element, fold.m_margin, Rml::Property( fold.m_length.shown( ), Rml::Unit::PX ) );
+		fold.m_set = fold.m_closing ? fold.m_open : fold.m_closed;
+		fold.m_length.stay( fold.m_set );
+		fold.m_held.set( element, fold.m_margin, Rml::Property( fold.m_set, Rml::Unit::PX ) );
 	}
 
 	// from where the margin is now, so a change halfway turns around.
@@ -286,14 +287,20 @@ namespace p2sr {
 	}
 
 	void FoldMotion::advance( ) {
+		m_stepped = false;
+
 		for( fold_t& fold : m_folds ) {
 			fold.m_moved = 0.0f;
 			if( !fold.m_element || !fold.m_length.moving( ) )
 				continue;
 
-			const float before = fold.m_length.shown( );
-			const float now    = fold.m_length.advance( );
-			fold.m_moved       = now - before;
+			const float now = fold.m_length.advance_by_pixels( );
+			if( now == fold.m_set )
+				continue;
+
+			fold.m_moved = now - fold.m_set;
+			fold.m_set   = now;
+			m_stepped    = true;
 			fold.m_held.set( *fold.m_element.get( ), fold.m_margin, Rml::Property( now, Rml::Unit::PX ) );
 		}
 	}

@@ -415,6 +415,44 @@ sets `DXVK_WSI_DRIVER=SDL2` for it unless the player set it
 translation cost. A light 1400 FPS scene is unchanged. The client loads the
 byte-identical file, so these numbers stand; no new bench was run.
 
+### Hitches in a run (#2297)
+
+**Found with** a real run of Portal Gun (22.66 s), driven on a live server (`p2sr_test_drive`) from a fresh start of the game,
+uncapped on an RTX 4070 SUPER. Each slow frame was taken apart with a kernel trace (xperf), a log of every pipeline
+DXVK makes and a log of every layout of the UI. The hitches came at the same moments in every run.
+
+**DXVK made shaders twice.** In a 32-bit game it lets go of the pipeline libraries it compiled while loading, to save memory, and
+compiles them again on its render thread when a draw needs them. The first portal needs 144 at once: a frame of 14 to 25 ms.
+The client sets `dxvk.trackPipelineLifetime = False` in `DXVK_CONFIG` before DXVK loads, so they stay; in the run DXVK then makes
+5 libraries instead of 469. A `DXVK_CONFIG` of the player's own takes its place.
+
+**Panels were laid out twice in every frame while they moved.** A HUD panel that grows (`src/ui/size_motion.h`) and a part that
+opens or closes (`src/ui/fold_motion.h`) now move by whole pixels and are laid out only when they do. The timer's panel takes
+about 1 ms to lay out, and each split makes it grow for 0.2 s: about 360 fps in that time before, about 1,200 now.
+
+**Result.** The first lap from 1.5 s after its start, in front, borderless at 1920x1080, two runs of each in turn:
+
+| | Before | After |
+|---|---:|---:|
+| Average | 2054, 2027 fps | 2080, 2040 fps |
+| 1% low | 592, 590 fps | 777, 746 fps |
+| 0.1% low | 275, 282 fps | 477, 445 fps |
+| Frames over 2.5 ms | 81, 82 | 4, 6 |
+| Longest frame | 15.8, 14.4 ms | 5.2, 5.1 ms |
+
+**Cost.** The shaders that stay take about 150 MB of the game's 4 GB of address space on one map. It doesn't
+add up from map to map: all 63 single-player maps loaded one after another in one session left at least 1,943 MB free, 1,762 MB
+of it in one piece.
+
+**What is left** in that run:
+- The 1% low is now the frames with a game tick, 60 a second. A tick adds about 0.74 ms: 0.30 ms the server's own simulation,
+  0.12 ms the state it packs and sends to the player (all of it while a demo is recorded), 0.03 ms the reports a demo gets
+  (`DemoStamps::write_reports`), and the rest is spread over the engine's and the client's part of the tick.
+- A split still costs one frame of about 4.5 ms: the timer is laid out three times in it. Any change of the panel's width costs
+  one layout, about 1 ms, as when the time gets a digit more.
+- One frame of 5 ms about 3 s after each load, in which the graphics card finishes late. It isn't its clock (constant) nor DXVK's
+  tidying of the video memory (`dxvk.enableMemoryDefrag`).
+
 ### Multicore rendering (`multicore`)
 
 **Problem.** `mat_queue_mode -1` (the default) already selects queued
@@ -1154,7 +1192,7 @@ p2boost's `research/report.md`.
   performance fix, so it was removed with its surface signatures.
 - **DXVK options at start** (#1167, measured with `scripts/latency_bench.ps1`, Windows, RTX 4070
   SUPER, a 360 Hz screen, DXVK 3.0.2, hidden game, 6 s per variant, set through `DXVK_CONFIG`).
-  None is set by the client:
+  None of these is set by the client:
   - `d3d9.maxFrameLatency = 1`: with vsync off, nothing measurable (fullscreen 920 → 907 fps,
     input to present p50 1.95 → 1.96 ms; at the screen's 2560x1440, 585 → 613 fps, 3.16 →
     3.09 ms). With vsync on (fullscreen FIFO at 360 Hz) input to present stayed 5.45 ms and the

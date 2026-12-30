@@ -574,6 +574,9 @@ namespace p2sr {
 		m_glides.release( );
 		update_contexts( );
 
+		if( m_glides.content_changed( ) )
+			update_contexts( );
+
 		// what came or went is measured now, and laid out again from where it starts.
 		if( m_folds.update( ) )
 			update_contexts( );

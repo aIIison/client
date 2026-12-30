@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-30 · maintainer · Slow frames while playing come first, and Reflex and Anti-Lag 2 have to be done properly
+**Decision:** the average frame rate is good enough; the next thing to improve is the slowest frames, the 1% and 0.1% lows. Those
+in the middle of real play count for more than a hitch right after a load. A fix may not change what the game does in a run.
+Reflex and Anti-Lag 2 are to be as good as the vendors make them possible, not only switched on.
+**Means:** slow frames are found with a profile of a real run, driven on a live server (`p2sr_test_drive`), not with the player
+standing still. #2297 and `docs/performance.md`, "Hitches in a run"; the latency modes are #2296 and what follows it. The client
+now sets one DXVK option at start, `dxvk.trackPipelineLifetime = False`; those for latency stay unset (#1167).
+
 ### 2026-12-29 · maintainer · The startup film asks about instant savestates
 **Decision:** where the startup film can play, the question about instant savestates is a part of it, not a dialog before it. The
 lights go on, the film stands still before the floor breaks, and the answers lie over the floor in the look of the main menu's
