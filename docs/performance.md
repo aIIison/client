@@ -428,23 +428,25 @@ The client sets `dxvk.trackPipelineLifetime = False` in `DXVK_CONFIG` before DXV
 
 **Panels were laid out twice in every frame while they moved.** A HUD panel that grows (`src/ui/size_motion.h`) and a part that
 opens or closes (`src/ui/fold_motion.h`) now move by whole pixels and are laid out only when they do. The timer's panel takes
-about 1 ms to lay out, and each split makes it grow for 0.2 s: 330 fps in that time before, about 1,300 now.
+about 1 ms to lay out, and each split makes it grow for 0.2 s: about 360 fps in that time before, about 1,200 now.
 
 **Result.** The first lap from 1.5 s after its start:
 
-| | Before (3 runs) | After (4 runs) |
+| | Before (3 runs) | After (5 runs) |
 |---|---:|---:|
 | 1% low | 512 to 579 fps | 735 to 794 fps |
 | 0.1% low | 247 to 257 fps | 446 to 468 fps |
 | Frames over 2.5 ms | 76 to 92 | 6 or 7 |
 | Longest frame | 20 to 25 ms | 5 ms |
 
-**Cost.** The shaders that stay take about 150 MB of the game's 4 GB of address space on one map. LONGSESSION
+**Cost.** The shaders that stay take about 150 MB of the game's 4 GB of address space on one map. It doesn't
+add up from map to map: all 63 single-player maps loaded one after another in one session left at least 1,943 MB free, 1,762 MB
+of it in one piece.
 
 **What is left** in that run:
 - The 1% low is now the frames with a game tick, 60 a second. A tick adds about 0.74 ms: 0.30 ms the server's own simulation,
-  0.12 ms the state it packs and sends to the player (all of it while a demo is recorded), 0.06 ms the client's part of the new
-  state, 0.03 ms the reports a demo gets (`DemoStamps::write_reports`).
+  0.12 ms the state it packs and sends to the player (all of it while a demo is recorded), 0.03 ms the reports a demo gets
+  (`DemoStamps::write_reports`), and the rest is spread over the engine's and the client's part of the tick.
 - A split still costs one frame of about 4.5 ms: the timer is laid out three times in it. Any change of the panel's width costs
   one layout, about 1 ms, as when the time gets a digit more.
 - One frame of 5 ms about 3 s after each load, in which the graphics card finishes late. It isn't its clock (constant) nor DXVK's
@@ -1176,7 +1178,7 @@ p2boost's `research/report.md`.
   performance fix, so it was removed with its surface signatures.
 - **DXVK options at start** (#1167, measured with `scripts/latency_bench.ps1`, Windows, RTX 4070
   SUPER, a 360 Hz screen, DXVK 3.0.2, hidden game, 6 s per variant, set through `DXVK_CONFIG`).
-  None is set by the client:
+  None of these is set by the client:
   - `d3d9.maxFrameLatency = 1`: with vsync off, nothing measurable (fullscreen 920 → 907 fps,
     input to present p50 1.95 → 1.96 ms; at the screen's 2560x1440, 585 → 613 fps, 3.16 →
     3.09 ms). With vsync on (fullscreen FIFO at 360 Hz) input to present stayed 5.45 ms and the

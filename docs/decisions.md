@@ -29,7 +29,8 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 in the middle of real play count for more than a hitch right after a load. A fix may not change what the game does in a run.
 Reflex and Anti-Lag 2 are to be as good as the vendors make them possible, not only switched on.
 **Means:** slow frames are found with a profile of a real run, driven on a live server (`p2sr_test_drive`), not with the player
-standing still. #2297 and `docs/performance.md`, "Hitches in a run"; the latency modes are #2296 and what follows it.
+standing still. #2297 and `docs/performance.md`, "Hitches in a run"; the latency modes are #2296 and what follows it. The client
+now sets one DXVK option at start, `dxvk.trackPipelineLifetime = False`; those for latency stay unset (#1167).
 
 ### 2026-12-29 · maintainer · The startup film asks about instant savestates
 **Decision:** where the startup film can play, the question about instant savestates is a part of it, not a dialog before it. The
