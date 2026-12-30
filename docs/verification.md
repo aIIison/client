@@ -1108,14 +1108,15 @@ Some states tell a request from what came of it:
   player does later: `armed`, `no_key` (*Arm next snap* has none), `not_challenge_mode`, `switched_off`, `no_route`,
   `failed`, or `none` before any load. `viewsnap_armed` is the step that is armed now, and by whom.
 - `coop_progress_reset` (the lobby's *Reset progress*) and `coop_run_reset` (*Restart* of a coop run): how each player's
-  progress looked after the last reset. The first level after it has that, a later one has `none`. No demo names the partner.
+  progress looked after the last reset. The first level after it has that, a later one has `none`. The partner is
+  told from the next one by Steam ID. No demo has that ID or a name.
   - `own` is what this player's game showed: `reset` (no completed map), `kept` (completed maps are still there),
     `unconfirmed` (the commands went out, and the game couldn't be read) or `none` (no reset).
   - `partner` is how the other side showed: `answered` (their client said its own game shows no completed map),
     `no_answer` (it was asked and didn't say so within 12 seconds), `not_asked` (the stock game, or a client that wasn't
-    linked yet), `same_game` (splitscreen, so `own` counts for both) or `none` (no reset with a partner of this name).
+    linked yet), `same_game` (splitscreen, so `own` counts for both) or `none` (no reset with this partner).
   - `unknown`: a guest that heard of no reset, a guest's host (it doesn't say what its own game shows), a reset that is
-    under way or was cut short, or a partner without a name, who can't be told from the next one.
+    under way or was cut short, or a partner whose Steam ID the session doesn't tell: they may be somebody else.
 - `coop_dialogue_reset` (the lobby's *Reset progress*) and `coop_run_dialogue_reset` (*Restart* of a coop run): each flag is
   `cleared`, `failed`, `unavailable` or `not_tried`, and the state is `reset` with all of them cleared, `kept` with one that
   isn't and `none` without a reset. The first level after the reset has it, a later one has `none`. A guest has `unknown`.
