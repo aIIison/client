@@ -5,6 +5,7 @@
 #include "events.h"
 #include "report.h"
 #include "test_support.h"
+#include "text.h"
 #include "tests.h"
 
 #include <cstdio>
@@ -86,10 +87,10 @@ namespace p2sr::tests {
 			report.forget( );
 			const bool again = pass( report, limiter ).size( ) == 2;
 
-			return first && still && changed && off && again && !report.overflowed( );
+			return first && still && changed && off && again && report.cut_states( ) == 0;
 		}
 
-		// a state with too many values or too long a text keeps what there is room for, and the next one is whole.
+		// a state with too many values or too long a text keeps what there is room for and says so. the next one is whole.
 		bool test_report_limits( ) {
 			Report  report;
 			texts_t texts;
@@ -99,14 +100,16 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index <= Report::max_values; ++index )
 				report.value( "v", 1 );
 
-			const bool many = report.overflowed( );
 			report.state( "long", "on" );
 			report.value( "text", std::string( Report::max_text, 'x' ).c_str( ) );
 			report.state( "next", "on" );
 			report.value( "whole", true );
 			report.finish( );
 
-			return many && texts.size( ) == 3 && texts[ 1 ] == "long: on" && texts[ 2 ] == "next: on whole=on";
+			const std::string cut{ " [cut here]" };
+			const bool        many = texts.size( ) == 3 && ends_with( texts[ 0 ], "v=1" + cut );
+
+			return many && report.cut_states( ) == 2 && texts[ 1 ] == "long: on" + cut && texts[ 2 ] == "next: on whole=on";
 		}
 
 		// -- in a demo --
@@ -152,6 +155,8 @@ namespace p2sr::tests {
 				if( !stamp::read_file( path, report ) || !stamp::valid( report ) )
 					return { "the demo couldn't be read" };
 
+				m_history = stamp::history( report );
+
 				for( const stamp::entry_t& entry : report.m_entries ) {
 					if( entry.m_type == stamp::message_state && entry.m_name == "limiter" )
 						found.push_back( std::to_string( entry.m_tick ) + " " + entry.m_value );
@@ -160,9 +165,10 @@ namespace p2sr::tests {
 				return found;
 			}
 
-			limiter_t   m_limiter;
-			std::size_t m_passes{ };
-			FakeSink    m_sink;
+			limiter_t        m_limiter;
+			std::size_t      m_passes{ };
+			FakeSink         m_sink;
+			stamp::history_t m_history{ };  // of the demo closed last
 
 		private:
 			static void report_now( void* context, Report& report ) {
@@ -221,6 +227,28 @@ namespace p2sr::tests {
 
 			const texts_t found = run.close( );
 			return !found.empty( ) && found.back( ) == "5 precise cap=60 carry=0.5 fixed=off source=own_setting";
+		}
+
+		// a state without room for all its values is told as cut until it has room again, and that demo is incomplete. the
+		// next one isn't.
+		bool test_report_cut( ) {
+			ReportedRun run;
+			run.frame( 5 );
+			run.m_limiter.m_source = std::string( Report::max_text, 'x' );
+			run.frame( 6 );
+			run.frame( 7 );
+			run.m_limiter.m_source = "x";
+			run.frame( 8 );
+
+			const std::string start{ " precise cap=300 carry=0.5 fixed=off" };
+			const bool        told       = same( "cut", run.close( ),
+			                                     { "0" + start + " source=own_setting", "6" + start + " [cut here]", "8" + start + " source=x" } );
+			const bool        incomplete = run.m_history == stamp::history_t::incomplete;
+
+			run.m_sink.open( );
+			const bool next = run.close( ).size( ) == 1 && run.m_history == stamp::history_t::complete;
+
+			return told && incomplete && next;
 		}
 
 		// a savestate load that takes the file back may have taken a state with it: all of them come again.
@@ -295,6 +323,7 @@ namespace p2sr::tests {
 		    { "report in a demo", test_report_stamps },
 		    { "report once a tick", test_report_once_a_tick },
 		    { "report of a last change", test_report_last_change },
+		    { "report without room", test_report_cut },
 		    { "report after a rewind", test_report_rewound },
 		    { "report states are documented", test_report_documented },
 		};

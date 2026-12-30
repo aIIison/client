@@ -59,7 +59,7 @@ namespace p2sr {
 	};
 
 	// visits every console command and variable the engine has registered, through vstdlib's command list. it walks a
-	// few thousand entries, so it is for when the console opens. false when there is no list.
+	// few thousand entries, so it is for when the console opens. false when there is no list, or it has no end.
 	using console_command_visit_fn_t = void ( * )( void* context, const char* name, const char* help, int flags );
 	bool visit_console_commands( sdk::ICvar* cvar, console_command_visit_fn_t visit, void* context );
 

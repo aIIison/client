@@ -27,7 +27,7 @@ namespace p2sr::demos {
 		// StampSink: the data in every recording.
 		bool ready( ) override;
 		bool write( const void* data, std::size_t size ) override;
-		void visit_variables( variable_fn_t visit, void* context ) override;
+		bool visit_variables( variable_fn_t visit, void* context ) override;
 		void set_variable_listener( variable_fn_t listener, void* context ) override;
 		void set_file_listener( const file_listener_t& listener ) override;
 
