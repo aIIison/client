@@ -469,9 +469,37 @@ The same lap, three runs of each in turn, against the build before it:
   doing it in another frame, would change the run or its demo. In the client's part nothing big stands out.
   The server also updates a line-of-sight cache on every tick that is always empty (`server.dll` `0x10224a40`). Skipping that would
   save an estimated 0.01 to 0.03 ms, but it means patching the server in a run, so it is left alone.
-- One frame of about 5 ms, 1.5 to 4 s into the first lap after a load. The game then reads its full-size textures in the background, on a
-  thread of `materialsystem.dll`. DXVK's memory pool has to grow for them, by 8 and 16 MB in the lap that was traced, and Windows takes
-  up to 5 ms to provide that much video memory ([#2311](https://github.com/aIIison/client/issues/2311)).
+
+**The first lap after a load had a frame of 5 ms** (#2311), 1.5 to 4 s after its start. The game writes what changes from frame to
+frame into one dynamic vertex buffer of 4 MB (`shaderapivk.dll+0x5b30`) and discards it when it is full. Each discard needs a fresh
+copy while the card still reads the old ones, so at full speed many are in use at once. DXVK takes them from its pool of video memory
+that the processor can write to, and that pool grew by 8 and 16 MB during the lap (`DxvkMemoryAllocator::allocateDeviceMemory`).
+Windows takes 3 to 5 ms to provide such a block, and the frame waited for it.
+
+`VertexMemory` (`src/fixes/loading/vertex_memory.h`) makes eight such buffers when a map has loaded, all at once, and releases them. The
+pool has grown by then and keeps the memory. DXVK gives back a block that nothing used for 20 s, so after a long wait at the start the
+frame may come back. Laps of Portal Gun, 8 s each:
+
+| | Before | After |
+|---|---:|---:|
+| Average | 2144, 2137 fps | 2162, 2154, 2142 fps |
+| 1% low | 871, 843 fps | 951, 920, 935 fps |
+| 0.1% low | 471, 472 fps | 667, 619, 622 fps |
+| Longest frame before the split | 4.8, 5.0 ms | under 2.5 ms |
+
+**A frame with a game tick is no longer than the stock game's** (#2263), unless a demo is recorded. The client records one by
+itself, and the engine then leaves its shortcut for a local game off (`engine.dll+95a10`) and sends the player the full state, as the
+demo needs it. `sp_a3_jump_intro` on Windows, HUD off, two runs each; how much longer a frame with ticks is than one without:
+
+| | With ticks, longer by | 1% low |
+|---|---:|---:|
+| Stock game | 0.44, 0.44 ms | 907, 899 fps |
+| Client, no demo | 0.47, 0.44 ms | 1074, 1111 fps |
+| Client, recording | 0.53, 0.53 ms | 989, 986 fps |
+
+- The stock game's time runs too fast above 1000 fps, which also spreads its ticks over more frames. `sv_cheats 1; host_timescale 1.001`
+  stops that; the first two rows ran with it.
+- So compare with a demo on both sides or on neither. `scripts/bench.ps1 -Preset overhead` records none.
 
 ### Multicore rendering (`multicore`)
 
