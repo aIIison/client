@@ -444,14 +444,32 @@ about 1 ms to lay out, and each split makes it grow for 0.2 s: about 360 fps in 
 add up from map to map: all 63 single-player maps loaded one after another in one session left at least 1,943 MB free, 1,762 MB
 of it in one piece.
 
+**A split laid the timer out three times** (#2308), in one frame of 4.8 ms. That frame now takes 2.2 ms, and the slow frames
+while the panel grows add up to about 14 ms instead of 64:
+- A new row's hidden parts were taken for parts that close, which cost a second layout. A part that was never laid out can't.
+- A panel on its way to a new size is held in both directions, also in the one that stays as it is.
+- A flex box that fits its content was laid out twice for its width (`third_party/rmlui/P2SR_PATCHES.md`), and so was every one
+  inside it.
+- A row of the splits is laid out alone when only something in it changes.
+
+The same lap, three runs of each in turn, against the build before it:
+
+| | Before | After |
+|---|---:|---:|
+| Average | 2050, 2042, 2023 fps | 2056, 2039, 2045 fps |
+| 1% low | 734, 775, 778 fps | 824, 818, 829 fps |
+| 0.1% low | 455, 460, 461 fps | 539, 501, 518 fps |
+| Frames over 2.5 ms | 7, 6, 6 | 2, 3, 4 |
+
 **What is left** in that run:
-- The 1% low is now the frames with a game tick, 60 a second. A tick adds about 0.74 ms: 0.30 ms the server's own simulation,
-  0.12 ms the state it packs and sends to the player (all of it while a demo is recorded), 0.03 ms the reports a demo gets
-  (`DemoStamps::write_reports`), and the rest is spread over the engine's and the client's part of the tick.
-- A split still costs one frame of about 4.5 ms: the timer is laid out three times in it. Any change of the panel's width costs
-  one layout, about 1 ms, as when the time gets a digit more.
-- One frame of 5 ms about 3 s after each load, in which the graphics card finishes late. It isn't its clock (constant) nor DXVK's
-  tidying of the video memory (`dxvk.enableMemoryDefrag`).
+- The 1% low is now the frames with game ticks. Alone, the game runs its ticks in pairs (`sv_alternateticks`), so there are 30 of
+  them a second. Such a frame takes about 0.74 ms longer: 0.30 ms the server's own simulation, 0.12 ms the state it packs and
+  sends to the player (all of it while a demo is recorded), 0.03 ms the reports a demo gets (`DemoStamps::write_reports`), and the
+  rest is spread over the engine's and the client's part of the tick. The first two are the game's own work: doing less of it, or
+  doing it in another frame, would change the run or its demo. In the client's part nothing big stands out.
+- One frame of about 5 ms, 1.5 to 4 s into the first lap after a load, in which the graphics card finishes late. It follows the start of
+  full speed, not the load, and the stock game has such frames too. It is no pipeline being made, not DXVK's tidying of the
+  video memory (`dxvk.enableMemoryDefrag`) and not the card's memory clock.
 
 ### Multicore rendering (`multicore`)
 

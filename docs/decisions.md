@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-30 · maintainer · Slow frames are only fixed in ways a run may use
+**Decision:** the work on the 1% low goes on with what #2297 left, but only with changes that can be legal in a run. What can't be
+is left out.
+**Means:** a change may alter when and how the client and the renderer do their own work. It may not alter what the game
+simulates, sends or writes into a demo, nor show the player's own view later than the game does. #2308 (a split's layouts) and
+#2231 (which frames redraw the partner's view and the shadows) stay within that.
+
 ### 2026-12-30 · maintainer · Slow frames while playing come first, and Reflex and Anti-Lag 2 have to be done properly
 **Decision:** the average frame rate is good enough; the next thing to improve is the slowest frames, the 1% and 0.1% lows. Those
 in the middle of real play count for more than a hitch right after a load. A fix may not change what the game does in a run.
