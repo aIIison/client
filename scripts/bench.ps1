@@ -329,8 +329,7 @@ function Get-Interval([double[]]$Values) {
 $captureTail = 3
 $script:game = $null
 $script:gameTarget = ''
-$script:userForeground = Get-ForegroundProcessId
-$script:foregroundTaken = [Collections.Generic.List[string]]::new()
+$script:notInFront = [Collections.Generic.List[string]]::new()
 $coreHashes = @(foreach ($target in @($targets | Where-Object { $_ -ne 'stock' })) {
     '{0} core SHA-256 `{1}`' -f $target, (Get-FileHash -LiteralPath (Get-CorePath $target) -Algorithm SHA256).Hash
 })
@@ -349,16 +348,16 @@ function Test-Foreground {
         return
     }
     $foreground = Get-ForegroundProcessId
-    if ($foreground -and ($foreground -eq $script:game.Id -or $foreground -eq $script:game.Root)) {
-        $script:foregroundTaken.Add((Get-Date -Format 'HH:mm:ss'))
-        Write-Warning "The game became the foreground window (pid $foreground)."
+    if ($foreground -and $foreground -ne $script:game.Id -and $foreground -ne $script:game.Root) {
+        $script:notInFront.Add((Get-Date -Format 'HH:mm:ss'))
+        Write-Warning "The game isn't in front (pid $foreground is)."
     }
 }
 
 # starts a game of the given target, loads the map and leaves it ready to
 # measure.
 function Start-Session([string]$Target) {
-    # hidden, muted and never focused (scripts/lib/game_process.ps1).
+    # in front and muted; hidden on Linux (scripts/lib/game_process.ps1).
     $arguments = @($LaunchOption) + @('-nosound', '-netconport', $NetconPort, '-netconpassword', $password)
     $boot = ''
     if ($Target -ne 'stock') {
@@ -384,7 +383,6 @@ function Start-Session([string]$Target) {
         }
         [Threading.Thread]::Sleep(500)
     }
-    Test-Foreground
 
     # server plugins the user's own configs load (SAR, p2boost, ...) would run
     # in both targets and hide what is measured, so they come out at runtime
@@ -827,9 +825,9 @@ foreach ($target in $targets) {
 if ($script:restarts.Count) {
     [void]$summary.AppendLine("- games that exited before their capture finished and were started again: $($script:restarts -join ', ')")
 }
-if ($script:foregroundTaken.Count) {
+if ($script:notInFront.Count) {
     [void]$summary.AppendLine()
-    [void]$summary.AppendLine("Warning: the game was the foreground window at $($script:foregroundTaken -join ', ').")
+    [void]$summary.AppendLine("Warning: the game wasn't in front at $($script:notInFront -join ', ').")
 }
 
 $summary.ToString() | Set-Content -LiteralPath (Join-Path $output 'summary.md')

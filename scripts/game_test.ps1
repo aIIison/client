@@ -43,8 +43,8 @@ param(
     # check that needs it (exclusive fullscreen, an unfocused game); the
     # game is ended if a window of it ever shows there.
     [switch]$SameDesktop,
-    # Windows: the game keeps the priority a player's game has. For a run that measures frames: lowered, as it is
-    # without this, the game draws about a third fewer of them.
+    # Windows: for a run that measures frames. the game runs in front of everything at the priority a player's game
+    # has: lowered, as it is without this, it draws about a third fewer of them.
     [switch]$FullSpeed,
     # from the script's level_start on, every frame is one server tick and
     # the frame rate isn't capped, so a map plays as fast as this computer
@@ -164,7 +164,7 @@ try {
         Write-Error $_.Exception.Message -ErrorAction Continue
         exit 2
     }
-    Write-Host "started Portal 2 (pid $($started.Root)), $(if ($SameDesktop) { 'hidden on your desktop' } else { 'on a desktop of its own' }) and muted"
+    Write-Host "started Portal 2 (pid $($started.Root)), $(if ($FullSpeed -and $onWindows) { 'in front' } elseif ($SameDesktop) { 'hidden on your desktop' } else { 'on a desktop of its own' }) and muted"
 
     # wait for the result line, the game's end or the timeout.
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
