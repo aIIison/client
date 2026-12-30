@@ -3,8 +3,10 @@
 #include "fixes.h"
 #include "opcodes.h"
 #include "pattern.h"
+#include "report.h"
 #include "signature_patch.h"
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -132,34 +134,38 @@ namespace p2sr {
 	bool CvarHold::install( const Module& client, held_cvar_t cvar ) {
 		remove( );
 
-		// the bytes to skip, the same in every copy.
-		const sdk::cvar_write_t& write = held_write( cvar );
-		m_skip                         = skipped_call( );
-		if( !cvar_write_patch( write, m_skip, m_original ) )
-			return false;
-
 		// each copy of the layout update has its own entry, and the same bytes at the call, so each is searched by
 		// itself. GCC made only one.
 		const Signature* const layouts[ copy_count ]{ &sdk::VGui_OnSplitScreenStateChanged.signature( ),
 		                                              &sdk::RemoveRemoteSplitScreenViewPlayer.signature( ) };
 
-		std::array< Address, copy_count > sites{ };
-		std::size_t                       count = 0;
+		std::vector< Address > sites;
 
 		for( const Signature* layout : layouts ) {
 			if( !layout->ported( ) )
 				continue;
 
-			const Address site = cvar_write_call( layout->find( ).m_address, client.base( ), client.end( ), write );
+			const Address site = cvar_write_call( layout->find( ).m_address, client.base( ), client.end( ), held_write( cvar ) );
 			if( !site )
 				return false;
 
-			sites[ count ] = site;
-			++count;
+			sites.push_back( site );
 		}
 
-		m_sites = sites;
-		m_count = count;
+		return install( sites, cvar );
+	}
+
+	bool CvarHold::install( const std::vector< Address >& sites, held_cvar_t cvar ) {
+		remove( );
+
+		// the bytes to skip, the same in every copy.
+		m_skip = skipped_call( );
+		if( sites.size( ) > copy_count || !cvar_write_patch( held_write( cvar ), m_skip, m_original ) )
+			return false;
+
+		std::copy( sites.begin( ), sites.end( ), m_sites.begin( ) );
+		m_count = sites.size( );
+		m_lost  = false;
 
 		return true;
 	}
@@ -190,11 +196,30 @@ namespace p2sr {
 				return;
 			}
 		}
+
+		m_lost = false;
 	}
 
 	void CvarHold::unpatch( ) {
-		for( BytePatch& patch : m_patches )
-			patch.remove( );
+		for( BytePatch& patch : m_patches ) {
+			// one that can't be written to stays ours.
+			if( !patch.remove( ) && !patch.installed( ) )
+				m_lost = true;
+		}
+	}
+
+	void CvarHold::report( Report& report, const char* name, bool wanted, const char* idle ) const {
+		int held = 0;
+
+		for( const BytePatch& patch : m_patches )
+			held += patch.installed( ) ? 1 : 0;
+
+		// it needs every copy, and one is enough to be in the way.
+		const bool in_effect = wanted ? enabled( ) : held > 0;
+
+		report.state( name, effect_word( wanted, in_effect, m_lost, idle ) );
+		report.value( "copies", static_cast< int >( m_count ) );
+		report.value( "held", held );
 	}
 
 	// -- the rows --
@@ -221,6 +246,10 @@ namespace p2sr {
 		m_hold.set_enabled( on );
 	}
 
+	void HoldFov::report( Report& report ) const {
+		m_hold.report( report, "hold_fov", on( ), state_word( ) );
+	}
+
 	HoldViewmodelFov::HoldViewmodelFov( )
 	    : Feature{ "hold_viewmodel_fov",
 	               "keep the portal gun field of view you set (cl_viewmodelfov) through every load instead of the game "
@@ -241,6 +270,10 @@ namespace p2sr {
 
 	void HoldViewmodelFov::set_enabled( bool on ) {
 		m_hold.set_enabled( on );
+	}
+
+	void HoldViewmodelFov::report( Report& report ) const {
+		m_hold.report( report, "hold_viewmodel_fov", on( ), state_word( ) );
 	}
 
 }

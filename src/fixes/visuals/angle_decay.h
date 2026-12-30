@@ -48,6 +48,8 @@ namespace p2sr {
 	// what the two rows change in ApplyMouse (docs/re/angle_decay.md), which rebuilds the view every frame and loses a
 	// little, so a view held still drifts. SAR's major patch is banned and never built. game thread only.
 	class AngleDecay {
+		using apply_mouse_hook_t = Hook< void( sdk::C_Paint_Input*, int, float*, void*, float, float ) >;
+
 	public:
 		AngleDecay( ) = default;
 		~AngleDecay( );
@@ -57,6 +59,9 @@ namespace p2sr {
 		// finds ApplyMouse and, on Windows, its arc cosine call, but patches nothing until a set_*_enabled. entities is
 		// where the small rule finds the player. false when something isn't found.
 		bool install( sdk::IClientEntityList* entities );
+
+		// the same with both found already. a game without the arc cosine has no call.
+		bool install( const apply_mouse_hook_t::address_t& apply_mouse, const marked_code_t& acos_call );
 		void remove( );
 
 		void set_minor_enabled( bool enabled );
@@ -79,14 +84,16 @@ namespace p2sr {
 			return m_ApplyMouse.installed( );
 		}
 
+		// the states of the two rows: wanted while the row is on, idle its word while it isn't.
+		void report_minor( Report& report, bool wanted, const char* idle ) const;
+		void report_small( Report& report, bool wanted, const char* idle ) const;
+
 		// p2sr_angle_decay_test: runs the game's ApplyMouse passes times on angles with the mouse still, as
 		// on a view held still for that many frames. only those angles change. false without a level or the
 		// input object.
 		bool hold_still( int passes, float mouse_y, float ( &angles )[ 3 ] ) const;
 
 	private:
-		using apply_mouse_hook_t = Hook< void( sdk::C_Paint_Input*, int, float*, void*, float, float ) >;
-
 		static void ApplyMouse( sdk::C_Paint_Input* input, int slot, float* angles, void* command, float mouse_x,
 		                        float mouse_y );
 
@@ -110,6 +117,10 @@ namespace p2sr {
 		std::size_t   m_thunk_size{ };
 		CallSitePatch m_acos_patch;
 
+		// another tool changed the same place after us.
+		bool m_minor_lost{ };
+		bool m_small_lost{ };
+
 		sdk::IClientEntityList* m_entities{ };
 		sdk::CInput* const*     m_input{ };  // for the test
 	};
@@ -122,6 +133,7 @@ namespace p2sr {
 		void install( ) override;
 		void remove( ) override;
 		void set_enabled( bool on ) override;
+		void report( Report& report ) const override;
 
 		AngleDecay& view( ) noexcept {
 			return m_view;
@@ -141,6 +153,7 @@ namespace p2sr {
 
 		void install( ) override;
 		void set_enabled( bool on ) override;
+		void report( Report& report ) const override;
 	};
 
 }
