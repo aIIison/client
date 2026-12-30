@@ -54,6 +54,8 @@ param(
     # practice mode (sv_cheats is on there) and waits for its level_start.
     # up to six fast runs go beside each other; any other run goes alone.
     [switch]$Fast,
+    # Linux: size of gamescope's output when testing display modes. The game still starts at 640x360.
+    [hashtable]$GamescopeDisplay,
     # Linux: let the game hold the mouse of its own headless display, as a
     # player's game does (tests/game/menu_cursor.ps1).
     [switch]$HoldMouse,
@@ -159,7 +161,7 @@ try {
             if (-not $compositor) { throw 'Neither picom nor xcompmgr is installed; the startup film has nothing to show it.' }
             $display = Start-HiddenDisplay $compositor
         }
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop -FullSpeed:$FullSpeed -HoldMouse:$HoldMouse -Mixer:$Mixer -FromMenu:$FromMenu -Display $display
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop -FullSpeed:$FullSpeed -HoldMouse:$HoldMouse -Mixer:$Mixer -FromMenu:$FromMenu -Display $display -GamescopeDisplay $GamescopeDisplay
     } catch {
         Write-Error $_.Exception.Message -ErrorAction Continue
         exit 2

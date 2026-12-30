@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-30 · betsruner · Work through the Linux queue
+**Decision:** check every open Linux issue on the real machine and submit fixes for review.
+**Means:** verify the benchmark display in #2227 before comparing the modes in #2234, report
+the save and restore timings in #2233, finish the Workshop review in #2236 and track the
+remaining game checks in #2247.
+
 ### 2026-12-30 · maintainer · Slow frames are only fixed in ways a run may use
 **Decision:** the work on the 1% low goes on with what #2297 left, but only with changes that can be legal in a run. What can't be
 is left out.

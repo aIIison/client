@@ -304,6 +304,8 @@ function Start-BackgroundGame {
         [switch]$Mixer,
         # Linux: the boot binary finds the game and Steam's runtime itself.
         [switch]$FromMenu,
+        # Linux: a larger gamescope output for a test that changes video modes.
+        [hashtable]$GamescopeDisplay,
         # Linux: the test's own display (Start-HiddenDisplay).
         $Display = $null
     )
@@ -327,7 +329,7 @@ function Start-BackgroundGame {
             $saved[$name] = [Environment]::GetEnvironmentVariable($name)
             [Environment]::SetEnvironmentVariable($name, $Environment[$name])
         }
-        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -FullSpeed:$FullSpeed -ProfileFiles $ProfileFiles -HoldMouse:$HoldMouse -Mixer:$Mixer -FromMenu:$FromMenu -OwnDisplay:([bool]$Display)
+        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -FullSpeed:$FullSpeed -ProfileFiles $ProfileFiles -HoldMouse:$HoldMouse -Mixer:$Mixer -FromMenu:$FromMenu -OwnDisplay:([bool]$Display) -GamescopeDisplay $GamescopeDisplay
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
         $turn.ReleaseMutex()
@@ -336,7 +338,7 @@ function Start-BackgroundGame {
 }
 
 # Start-BackgroundGame's launch, once Steam is up and the game's environment is set.
-function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [switch]$FullSpeed, [string]$ProfileFiles = '', [switch]$HoldMouse, [switch]$OwnDisplay, [switch]$Mixer, [switch]$FromMenu) {
+function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [switch]$FullSpeed, [string]$ProfileFiles = '', [switch]$HoldMouse, [switch]$OwnDisplay, [switch]$Mixer, [switch]$FromMenu, [hashtable]$GamescopeDisplay) {
     # the game's sockets (its server, client and HLTV ports) bind to the ip
     # ConVar's address, or to every address without one (engine
     # NET_OpenSocket). -ip sets it in NET_Init, before any socket opens (+ip
@@ -388,7 +390,13 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
     }
     if (-not $OwnDisplay) {
         if (Get-Command gamescope -ErrorAction SilentlyContinue) {
-            $command = @('gamescope', '--backend', 'headless', '-W', '640', '-H', '360', '--') + $command
+            $width = 640
+            $height = 360
+            if ($GamescopeDisplay) {
+                $width = [int]$GamescopeDisplay.Width
+                $height = [int]$GamescopeDisplay.Height
+            }
+            $command = @('gamescope', '--backend', 'headless', '-W', $width, '-H', $height, '--') + $command
         } elseif (Get-Command xvfb-run -ErrorAction SilentlyContinue) {
             $command = @('xvfb-run', '-a') + $command
         } else {
