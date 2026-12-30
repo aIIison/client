@@ -515,7 +515,9 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::request_savestate( savestate_op_t op, std::size_t slot, savestate_done_fn_t done, void* context ) {
-		if( !m_savestates.request( op, slot, done, context ) )
+		const bool in_map = m_engine_client && m_engine_client->IsInGame( ) && !m_engine_client->IsDrawingLoadingImage( );
+
+		if( !m_savestates.request( op, slot, in_map, done, context ) )
 			return false;
 
 		m_guest_wait = { };

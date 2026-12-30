@@ -191,8 +191,14 @@ passes a save and load about one second after `level_start`, while the Ninja one
 fails each time. A git bisect over 216 commits from #812 named #1157. The fault's address came from
 a debugger attached to a hidden test game.
 
-**Multicore rendering.** The engine's threads must be idle: the service switches `mat_queue_mode`,
+**Multicore rendering.** The engine's threads must be idle: `EngineThreads` switches `mat_queue_mode`,
 `host_thread_mode`, `snd_mix_async` and `net_queued_packet_thread` off for four frames by value.
+A savestate that waits for a level to come in (the instant restart's) leaves them on until it is in. When the player
+has fully connected, the engine reads `mat_queue_mode` once (`CL_FullyConnected`, engine.dll `0x10095f00`) and calls
+`IMaterialSystem::AllowThreading( true )` (`0x101954e0`; slot 135, materialsystem.dll `0x1000f030`) only if it isn't 0.
+Nothing asks again before the next level, so the variable at 0 there meant one thread for the whole level (#2326).
+**Evidence:** REA (Ghidra 12.2), `ev_e730b8f8aeff1cee95bab99a44044d6d56474ed588f00e1ba3ccc0d07159d316` and
+`ev_be28a0886e00713236d90f6bb902c723b0271a6e7ecb94ef6b03690bfc240f77`; in game, "Queued Material System: ENABLED!" never came.
 The multicore fix holds still meanwhile, and the queued frames fix frees its third render context,
 which lives outside the copied memory (a load crashed on it in `materialsystem.dll`). It is made again after each savestate, so its release also lets go of the call queue's 8 MB reservation, which only a destructor would (#801, `docs/re/fixes.md`, `queued_context_call_stack`).
 
