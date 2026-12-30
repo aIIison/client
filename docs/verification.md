@@ -211,6 +211,11 @@ mode is Client pacing, proven above. Unit tests:
 `fixes_present_handoff`, `fixes_vulkan_layer_manifest`. Anti-Lag 2 was not run (no AMD GPU); it
 waits at the same point as Reflex.
 
+**The latency modes are connected** (#2296; `tests/game/latency_waits.ps1`). From 2026-12-30 01:40 until #2296 nothing told Low
+latency, Reflex or Anti-Lag 2 about the game's Presents, so none of them did anything, and no test noticed. The test reads two
+counts a second apart from `p2sr_feature low_latency`: the Presents Low latency times and the waits of Reflex, with Low latency
+on and off. On an RTX 4070 SUPER: 1900 Presents, 2606 and 2624 waits in a second; on the build before, every count stood still.
+
 **NVIDIA Reflex On + Boost** (#1180; `tests/game/timescale.ps1 -Script
 tests/game/timescale_reflex.cfg -Config "video_reflex = boost"`, the script before #1205). Since #1180 the vendor paths are
 the Video page's rows and run with Low latency on or off, and boost follows the row instead of
