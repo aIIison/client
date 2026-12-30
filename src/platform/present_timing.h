@@ -10,11 +10,12 @@ namespace p2sr {
 	// about each Present of the game's device. DXVK's Present waits while its queue of frames
 	// is full, so a long one means they back up behind the GPU or the display.
 	struct present_timing_t {
-		std::atomic_bool             m_enabled{ };         // only then is a Present timed
-		std::atomic_bool             m_raise_priority{ };  // of the presenting thread
-		std::atomic< std::uint32_t > m_presents{ };        // Presents timed so far
-		std::atomic< std::int64_t >  m_held_ns{ };         // the last one's time inside DXVK's Present
-		std::atomic< std::int64_t >  m_returned_ns{ };     // when it returned, steady clock
+		std::atomic_bool             m_enabled{ };          // only then is a Present timed
+		std::atomic_bool             m_raise_priority{ };   // of the presenting thread
+		std::atomic_bool             m_priority_raised{ };  // and the system did it
+		std::atomic< std::uint32_t > m_presents{ };         // Presents timed so far
+		std::atomic< std::int64_t >  m_held_ns{ };          // the last one's time inside DXVK's Present
+		std::atomic< std::int64_t >  m_returned_ns{ };      // when it returned, steady clock
 	};
 
 	// the presenting thread's side, called around the device's own Present.
@@ -63,6 +64,9 @@ namespace p2sr {
 				os::restore_thread_priority( priority );
 
 			raised = wanted;
+
+			if( timing )
+				timing->m_priority_raised.store( wanted && priority.m_raised, std::memory_order_relaxed );
 		}
 
 		present_timing_t*            m_timing{ };

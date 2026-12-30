@@ -4,6 +4,7 @@
 #include "callback.h"
 #include "client.h"
 #include "files.h"
+#include "report.h"
 #include "subtitle_hud.h"
 
 #include <algorithm>
@@ -214,5 +215,17 @@ namespace p2sr::subtitles {
 
 		return "karaoke subtitles: " + std::to_string( m_texts.size( ) ) + " texts (" + m_language + "), " +
 		       std::to_string( m_times.size( ) ) + " with word times, " + std::to_string( m_count ) + " lines so far";
+	}
+
+	void Subtitles::report( Report& report ) const {
+		const char* word = state_word( );
+
+		if( on( ) && m_texts.size( ) == 0 )
+			word = "no_texts";
+		else if( on( ) && !get< SubtitleHud >( ).in_layout( ) )
+			word = "hidden";
+
+		report.state( "karaoke_subtitles", word );
+		report.value( "language", m_language.c_str( ) );
 	}
 }

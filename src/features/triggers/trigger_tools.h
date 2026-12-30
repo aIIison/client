@@ -245,6 +245,11 @@ namespace p2sr::triggers {
 			return m_drawn;
 		}
 
+		// the view shows every map trigger, not only the set's.
+		bool shows_every( ) const noexcept {
+			return m_every;
+		}
+
 		// the map triggers drawn now, and the server's entities they came from.
 		const std::vector< map_pick_t >& map_picks( ) const noexcept {
 			return m_picks;
@@ -418,5 +423,6 @@ namespace p2sr::triggers {
 		TriggerView( );
 
 		void set_enabled( bool enabled ) override;
+		void report( Report& report ) const override;
 	};
 }

@@ -3,6 +3,7 @@
 #include "checkpoints.h"
 #include "client.h"
 #include "coop/coop_link.h"
+#include "report.h"
 #include "text.h"
 #include "triggers/split_triggers.h"
 #include "workshop/local_maps.h"
@@ -189,6 +190,17 @@ namespace p2sr::hud {
 
 		if( timer.state( ) != timer::timer_state_t::running && !timer.watching( ) )
 			m_hits_stale = true;
+	}
+
+	void TimerElement::report( Report& report ) const {
+		HudElementBase::report( report );
+
+		// what the splits and their colours are measured against. a board run's name is a player's, so its time stands for it.
+		const timer::Timer& timer = cm_timer( );
+		report.value( "comparison", timer::comparison_id( timer.comparison( ) ) );
+		report.value( "comparison_ticks", timer.compare_ticks( ) );
+		report.value( "comparison_splits", static_cast< int >( timer.compare_split_count( ) ) );
+		report.value( "partner_delta", m_partner );
 	}
 
 	void TimerElement::update( const hud_frame_t& frame ) {

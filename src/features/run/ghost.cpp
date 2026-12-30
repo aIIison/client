@@ -12,6 +12,7 @@
 #include "demos/demos.h"
 #include "files.h"
 #include "player_size.h"
+#include "report.h"
 #include "text.h"
 #include "run/timer.h"
 
@@ -155,6 +156,29 @@ namespace p2sr::ghost {
 		m_record.clear( );
 		m_ghost.clear( );
 		m_jobs.clear( );
+	}
+
+	void Ghost::report( Report& report ) const {
+		static constexpr const char* sources[]{ "local_pb", "board_pb", "world_record", "board_run" };
+
+		const char* word = state_word( );
+
+		if( on( ) && m_shown )
+			word = "drawn";
+		else if( on( ) )
+			word = m_ghost_ready ? "ready" : "no_run";
+
+		report.state( "pb_ghost", word );
+		report.value( "source", sources[ static_cast< std::size_t >( m_race ) ] );
+
+		if( !m_ghost_ready )
+			return;
+
+		report.value( "robot", robot_name( m_robot ) );
+		report.value( "run_ticks", m_ghost_header.m_ticks );
+
+		if( m_shown )
+			report.value( "as", m_modelled ? "player_model" : "figure" );
 	}
 
 	void Ghost::post( job_t&& job ) {

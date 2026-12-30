@@ -16,6 +16,8 @@ namespace p2sr::hud {
 			return m_axes[ axis ].m_text;
 		}
 
+		void report( Report& report ) const override;
+
 	protected:
 		ReadoutElement( const char* id, const char* label ) : HudElementBase( id, label ) {
 		}

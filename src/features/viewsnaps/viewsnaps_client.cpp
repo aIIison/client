@@ -12,6 +12,7 @@
 #include "core_start.h"
 #include "custom_actions/custom_actions.h"
 #include "latency/mouse_reads.h"
+#include "report.h"
 #include "settings/held_values.h"
 #include "ui.h"
 #include "viewsnap_hud.h"
@@ -207,5 +208,80 @@ namespace p2sr::viewsnaps {
 		// the row goes; the routes can still be read and edited.
 		if( !get< MouseReads >( ).mouse( ).divider_installed( ) )
 			client( ).feature_failed( which( ), "they need the game's mouse read, which isn't hooked on this build" );
+	}
+
+	// -- what a demo says of them --
+
+	void Viewsnaps::report( Report& report ) const {
+		report_route( report );
+		report_armed( report );
+		report_hint( report );
+	}
+
+	// a route of the base set by its name; the player's own by its content only.
+	void Viewsnaps::report_route( Report& report ) const {
+		const bool  known = m_route != nullptr;
+		const bool  base  = known && m_route->m_builtin;
+		const char* word  = state_word( );
+
+		if( on( ) )
+			word = known ? "ready" : "no_route";
+
+		const char* const own = known ? "own" : "none";
+
+		// a load arms its first step, when Arm next snap has a key.
+		const bool arms = known && m_route->m_auto_arm && m_installed && config( ).toggle( m_auto_arm );
+
+		report.state( "viewsnaps", word );
+		report.value( "route", base ? m_route->m_name.c_str( ) : own );
+		report.value( "digest", m_route_digest.c_str( ) );
+		report.value( "steps", known ? static_cast< int >( m_route->m_steps.size( ) ) : 0 );
+		report.value( "loads_arm", arms );
+	}
+
+	// the step in full, so a route of the player's own can be checked without its file.
+	void Viewsnaps::report_armed( Report& report ) const {
+		const char* word = "off";
+
+		if( armed( ) && m_armed_by == armed_by_t::player )
+			word = "by_player";
+		else if( armed( ) )
+			word = m_armed_by == armed_by_t::map_load ? "by_load" : "by_level_start";
+
+		report.state( "viewsnap_armed", word );
+
+		if( !armed( ) )
+			return;
+
+		report.value( "step", m_armed + 1 );
+		report.value( "kind", kind_label( m_step.m_kind ) );
+
+		// what the mouse has now.
+		report.value( "divider_x", static_cast< int >( m_dividers.m_x ) );
+		report.value( "divider_y", static_cast< int >( m_dividers.m_y ) );
+		report.value( "auto_divider", config( ).toggle( m_auto_divider ) );
+		report.value( "sensitivity", static_cast< double >( m_values.m_sensitivity ) );
+		report.value( "yaw", static_cast< double >( m_values.m_yaw ) );
+
+		// the turn it is for.
+		report.value( "from_pitch", static_cast< double >( m_step.m_from_pitch ) );
+		report.value( "from_yaw", static_cast< double >( m_step.m_from_yaw ) );
+		report.value( "to_pitch", static_cast< double >( m_step.m_to_pitch ) );
+		report.value( "to_yaw", static_cast< double >( m_step.m_to_yaw ) );
+	}
+
+	// the card's text may be the player's own, so only what kind it is.
+	void Viewsnaps::report_hint( Report& report ) const {
+		const char* card = "setup";
+
+		if( m_unarmed_left > 0.0f )
+			card = "why_not_armed";
+		else if( armed( ) )
+			card = "step";
+
+		const bool wanted = on( ) && m_installed && config( ).toggle( m_show_hint );
+
+		report.state( "viewsnap_hint", wanted ? "on" : "off" );
+		report.value( "card", m_view.m_shown ? card : "none" );
 	}
 }

@@ -3,6 +3,7 @@
 #include "challenge_mode/cm_model.h"
 #include "client.h"
 #include "find_or_add.h"
+#include "report.h"
 
 #include <cstdio>
 
@@ -125,6 +126,15 @@ namespace p2sr::coop {
 		               wanted( ) ? "on" : "off", m_held ? "held" : "not held", player, partner );
 
 		return line;
+	}
+
+	void RemoteView::report( Report& report ) const {
+		const char* word = wanted( ) ? "ready" : "off";
+
+		if( m_held )
+			word = "held";
+
+		report.state( "coop_remote_view", word );
 	}
 
 	void RemoteView::on_setting( setting_id_t changed ) {

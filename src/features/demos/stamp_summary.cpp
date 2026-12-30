@@ -117,6 +117,7 @@ namespace p2sr::demos {
 				case stamp::message_content_mods:
 				case stamp::message_content_hud:
 				case stamp::message_feature:
+				case stamp::message_state:
 					m_changes += entry.m_change ? 1 : 0;
 					break;
 
@@ -431,6 +432,10 @@ namespace p2sr::demos {
 
 			case stamp::message_run_visits:
 				print_list( when, entry, "run visit", "; ", print, context );
+				break;
+
+			case stamp::message_state:
+				print_line( print, context, "%s: state %s", where.c_str( ), value.c_str( ) );
 				break;
 
 			default: {

@@ -4,6 +4,7 @@
 #include "client.h"
 #include "console.h"
 #include "recorded_partner/recorded_partner.h"
+#include "report.h"
 #include "server/edict.h"
 #include "takeover/takeover.h"
 
@@ -103,5 +104,10 @@ namespace p2sr::practice {
 		                                : "nothing watched";
 
 		return "button sticks: " + watched + ", " + std::to_string( m_sticks ) + " sticks";
+	}
+
+	void ButtonStick::report( Report& report ) const {
+		const bool idle = on( ) && !plays_orange( );
+		report.state( "button_stick", idle ? "inactive" : state_word( ) );
 	}
 }

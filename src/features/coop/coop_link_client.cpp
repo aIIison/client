@@ -6,6 +6,7 @@
 #include "coop/coop_spawn.h"
 #include "menus/pause_screen.h"
 #include "practice/practice.h"
+#include "report.h"
 #include "run/restart.h"
 
 // what the coop link asks of the client, and who gets what comes over it.
@@ -18,6 +19,48 @@ namespace p2sr::coop {
 		}
 
 		connect( );
+	}
+
+	void Link::report( Report& report ) const {
+		report_session( report );
+		report_clocks( report );
+	}
+
+	void Link::report_session( Report& report ) const {
+		const game_state_t&  state   = client( ).game_state( );
+		const coop_partner_t partner = m_sources.m_partner ? m_sources.m_partner( m_sources.m_context )
+		                                                   : coop_partner_t::none;
+
+		const bool guest = connected( coop_role_t::guest );
+
+		report.state( "coop_peer", coop_role_name( state.m_coop_role ) );
+		report.value( "partner", coop_partner_name( partner ) );
+		report.value( "protocol", partner_protocol( ) );
+		report.value( "challenge", state.m_challenge_mode );
+		report.value( "mode_owner", host_leads_mode( ) ? "host" : "own" );
+
+		// what a guest can ask its host for. the host may still say no.
+		report.value( "asks_restarts", guest );
+		report.value( "asks_bookmarks", guest && partner_protocol( ) >= coop_teleport_protocol );
+		report.value( "asks_savestates", guest && partner_protocol( ) >= coop_savestate_protocol );
+	}
+
+	// whose time each of the two timers shows.
+	void Link::report_clocks( Report& report ) const {
+		const timer::Timer&    chamber = get< timer::Timer >( );
+		const fullgame::Timer& run     = get< fullgame::Timer >( );
+
+		const bool  guest = linked( coop_role_t::guest );
+		const char* word  = "local";
+
+		if( linked( coop_role_t::host ) )
+			word = "sending";
+		else if( guest )
+			word = chamber.following( ) || run.following( ) ? "following" : "waiting";
+
+		report.state( "timer_source", word );
+		report.value( "chamber", chamber.following( ) ? "host" : "own" );
+		report.value( "full_game", run.following( ) ? "host" : "own" );
 	}
 
 	link_sources_t Link::client_sources( ) const {

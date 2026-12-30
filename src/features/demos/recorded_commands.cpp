@@ -1,7 +1,9 @@
 #include "recorded_commands.h"
 
+#include "game_options/cvar_rows.h"
 #include "game_options/remembered_cvar.h"
 #include "run/rules.h"
+#include "settings/setting_binds.h"
 #include "text.h"
 #include "tier1/convar.h"
 
@@ -109,6 +111,30 @@ namespace p2sr::demos {
 			       std::any_of( std::begin( game_options::kept_options ), std::end( game_options::kept_options ), kept );
 		}
 
+		// p2sr_toggle, p2sr_hold or p2sr_setting_..., with '+' or '-' for one that holds.
+		bool setting_command( std::string_view name ) noexcept {
+			const bool             holds = button_command( name );
+			const std::string_view plain = holds ? name.substr( 1 ) : name;
+
+			return same_name( plain, settings::toggle_command ) || same_name( plain, settings::hold_on_command + 1 ) ||
+			       name_starts( plain, "p2sr_setting_" );
+		}
+
+		// whether a key for a setting is told whole: a row of the feature table, or a gameplay option. any other is the
+		// player's own business.
+		bool gameplay_setting( std::string_view arguments ) noexcept {
+			const std::string_view setting = arguments.substr( 0, arguments.find( ' ' ) );
+
+			const auto kept = [ setting ]( const game_options::kept_option_t& option ) {
+				return same_name( setting, option.m_option->m_setting );
+			};
+
+			return name_starts( setting, "feature_" ) || gameplay_name( setting, 0 ) ||
+			       same_name( setting, game_options::CvarRows::slow_walk_setting ) ||
+			       same_name( setting, game_options::CvarRows::fullbright_setting ) ||
+			       std::any_of( std::begin( game_options::kept_options ), std::end( game_options::kept_options ), kept );
+		}
+
 		// a key's code, or a custom action's number and that.
 		bool only_numbers( std::string_view arguments ) noexcept {
 			return arguments.find_first_not_of( "0123456789 " ) == std::string_view::npos;
@@ -144,7 +170,8 @@ namespace p2sr::demos {
 		if( ( flags & ( sdk::FCVAR_DONTRECORD | sdk::FCVAR_PROTECTED ) ) != 0 || private_name( name ) )
 			return recorded_t::never;
 
-		const bool gameplay = gameplay_name( name, flags ) && !private_arguments( arguments );
+		const bool known    = gameplay_name( name, flags ) || ( setting_command( name ) && gameplay_setting( arguments ) );
+		const bool gameplay = known && !private_arguments( arguments );
 		const bool button   = button_command( name ) && only_numbers( arguments );
 
 		return arguments.empty( ) || gameplay || button ? recorded_t::whole : recorded_t::by_name;

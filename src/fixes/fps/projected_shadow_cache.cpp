@@ -6,6 +6,7 @@
 #include "fixes.h"
 #include "frame_metrics.h"
 #include "qpc.h"
+#include "report.h"
 
 #include <algorithm>
 #include <cstring>
@@ -258,6 +259,11 @@ namespace p2sr {
 
 	std::string ProjectedShadowCache::detail( ) const {
 		return std::to_string( m_hits.load( std::memory_order_relaxed ) ) + " hits";
+	}
+
+	void ProjectedShadowCache::report( Report& report ) const {
+		report.state( "shadow_cache", state_word( ) );
+		report.value( "stable_order", on( ) && m_stable_depth_order.load( std::memory_order_relaxed ) );
 	}
 
 	// a light aimed at an entity walks its children, so its receivers can't be kept once entities come or go. nothing

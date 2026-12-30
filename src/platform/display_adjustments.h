@@ -16,6 +16,8 @@
 #include <vector>
 
 namespace p2sr {
+	class Report;
+
 	// p2sr_intensity bounds, matching Quake Live's 0.0..2.0 range with 1.0 neutral.
 	inline constexpr float min_intensity{ 0.0f };
 	inline constexpr float max_intensity{ 2.0f };
@@ -98,6 +100,9 @@ namespace p2sr {
 		bool viewport_commit_installed( ) const noexcept {
 			return m_viewport_commit.installed( );
 		}
+
+		// display_intensity, window_gamma, render_scale: what the passes do to the picture now.
+		void report( Report& report ) const;
 
 		std::uint64_t gamma_passes( ) const noexcept {
 			return m_gamma_passes.load( std::memory_order_relaxed );

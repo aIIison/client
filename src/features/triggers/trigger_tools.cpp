@@ -6,6 +6,7 @@
 #include "client/menus_part.h"
 #include "client/part_callbacks.h"
 #include "find_or_add.h"
+#include "report.h"
 #include "run/run_mode.h"
 #include "split_triggers.h"
 #include "text.h"
@@ -253,6 +254,21 @@ namespace p2sr::triggers {
 
 	void TriggerView::set_enabled( bool enabled ) {
 		get< TriggerTools >( ).set_view_enabled( enabled );
+	}
+
+	// the editor draws its set with the view off too.
+	void TriggerView::report( Report& report ) const {
+		const TriggerTools& tools = get< TriggerTools >( );
+		const char*         scope = "none";
+
+		if( on( ) )
+			scope = tools.shows_every( ) ? "every_trigger" : "set";
+
+		report.state( "trigger_view", state_word( ) );
+		report.value( "scope", scope );
+		report.value( "drawn", tools.drawing( ) );
+		report.value( "editing", tools.editor( ).editing( ) );
+		report.value( "previewing", tools.editor( ).previewing( ) );
 	}
 
 	// -- the session --

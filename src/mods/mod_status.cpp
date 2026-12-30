@@ -1,5 +1,6 @@
 // what the loader says about its mods: the Mods page, the run badge, the demos and p2sr_status.
 #include "mod_instance.h"
+#include "report.h"
 #include "text.h"
 
 #include <algorithm>
@@ -71,6 +72,39 @@ namespace p2sr::mods {
 		}
 
 		return false;
+	}
+
+	// a native mod draws what it likes: only of the client's own is it known.
+	void ModLoader::report( Report& report ) const {
+		int         native{ };
+		int         allowed_now{ };
+		int         elements{ };
+		const char* livesplit{ };
+
+		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
+			const mod_status_t& status = instance->m_status;
+
+			if( !status.m_loaded || !status.m_native )
+				continue;
+
+			++native;
+			allowed_now += allowed( *instance ) ? 1 : 0;
+			elements += static_cast< int >( instance->m_hud.size( ) );
+
+			if( status.m_first_party && status.m_id == "livesplit" )
+				livesplit = instance->text_value( "status" );
+		}
+
+		const char* const known = unverified_loaded( ) ? "unknown" : "known";
+
+		report.state( "mod_hud", native ? known : "none" );
+		report.value( "native_mods", native );
+		report.value( "allowed", allowed_now );
+		report.value( "elements", elements );
+
+		// the mod says itself how it is connected, without an address.
+		report.state( "livesplit", livesplit ? "loaded" : "none" );
+		report.value( "says", livesplit );
 	}
 
 	bool ModLoader::unverified_loaded( ) const noexcept {

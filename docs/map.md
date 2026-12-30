@@ -381,7 +381,9 @@ Example: the route line, which shows where the ghost's run goes next.
    `install( )` starts it. That is all: no list, table or build file has to know it.
 2. Tests: `tests/test_route_line.cpp`, a file of its own that adds itself too.
 
-Whether it is fair in a run is recorded in `docs/verification.md`. One that isn't says `practice_only( )`.
+Whether it is fair in a run is recorded in `docs/verification.md`. One that isn't says `practice_only( )`. One whose value
+and state don't tell what it is doing says that in `report( )`, for the demos: `src/features/run/ghost.cpp` has an
+example. The state gets a line in `docs/verification.md`, "What a demo says of each feature", which a test compares.
 
 ### A HUD element
 

@@ -122,6 +122,8 @@ namespace p2sr::loading {
 		bool install( const sources_t& sources );
 		void remove( ) override;
 
+		void report( Report& report ) const override;
+
 		// off: the next load keeps the stock loading screen.
 		void set_enabled( bool enabled ) noexcept override {
 			m_enabled.store( enabled, std::memory_order_relaxed );
@@ -251,7 +253,8 @@ namespace p2sr::loading {
 		void stop_listening( );
 
 		std::atomic_bool m_enabled{ true };
-		bool             m_told_coop{ };  // the game was told that its workshop map is for two
+		bool             m_told_coop{ };         // the game was told that its workshop map is for two
+		const char*      m_last_load{ "none" };  // whose screen the last load had
 
 		sources_t  m_sources{ };
 		ui_model_t m_model{ invalid_model };

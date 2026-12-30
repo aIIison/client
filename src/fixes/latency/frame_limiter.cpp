@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "client.h"
 #include "engine/engine.h"
+#include "report.h"
 #include "stack.h"
 #include "tier0/platform.h"
 
@@ -148,6 +149,14 @@ namespace p2sr {
 		               static_cast< unsigned long long >( m_waits.load( std::memory_order_relaxed ) ), margin );
 
 		return text;
+	}
+
+	void FrameLimiter::report( Report& report ) const {
+		const bool        precise = on( ) && wait_available( );
+		const char* const word    = precise ? "precise" : "fallback";
+
+		report.state( "frame_limiter", on( ) ? word : state_word( ) );
+		report.value( "carry", precise );
 	}
 
 	// -- the frame's end and its host call --

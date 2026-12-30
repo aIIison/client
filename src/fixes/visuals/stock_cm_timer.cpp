@@ -44,7 +44,7 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	void StockCmTimer::report( seen_t seen ) {
+	void StockCmTimer::log_seen( seen_t seen ) {
 		if( m_seen.load( std::memory_order_relaxed ) == seen )
 			return;
 
@@ -66,7 +66,7 @@ namespace p2sr {
 
 		// it wants to draw: the row decides.
 		const bool enabled = timer->on( );
-		timer->report( enabled ? seen_t::shown : seen_t::hidden );
+		timer->log_seen( enabled ? seen_t::shown : seen_t::hidden );
 
 		return draws( enabled, stock );
 	}

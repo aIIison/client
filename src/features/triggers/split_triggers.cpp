@@ -5,6 +5,7 @@
 #include "client.h"
 #include "client/part_callbacks.h"
 #include "console.h"
+#include "report.h"
 #include "run/timer.h"
 #include "trigger_tools.h"
 #include "ui.h"
@@ -46,6 +47,21 @@ namespace p2sr::triggers {
 		const char* const set = m_matcher.status( );
 
 		return std::string{ "triggers: " } + ( set[ 0 ] ? set : "no map loaded" );
+	}
+
+	void SplitTriggers::report( Report& report ) const {
+		const char* word = "no_set";
+
+		if( !on( ) )
+			word = state_word( );
+		else if( m_matcher.running( ) )
+			word = "matching";
+		else if( m_matcher.active( ) )
+			word = "waiting";
+
+		report.state( "triggers", word );
+		report.value( "set", m_matcher.origin( ) );
+		report.value( "digest", m_matcher.digest( ) );
 	}
 
 	void SplitTriggers::reload( ) {

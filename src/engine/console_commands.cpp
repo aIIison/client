@@ -1,6 +1,7 @@
 #include "console_commands.h"
 
 #include "os.h"
+#include "report.h"
 #include "text.h"
 
 #include <cstdint>
@@ -197,6 +198,14 @@ namespace p2sr {
 		m_words.clear( );
 		m_command_vmt = nullptr;
 		m_cvar        = nullptr;
+	}
+
+	void ConsoleCommandRegistry::report( Report& report ) const {
+		report.state( "cvar_access_overrides", m_restored_flags.empty( ) ? "none" : "changed" );
+
+		// the engine flags (FCVAR_) that each one had and has no more.
+		for( const restored_flags_t& restored : m_restored_flags )
+			report.value( restored.m_command->m_pszName, restored.m_original & ~restored.m_command->m_nFlags );
 	}
 
 	bool parse_toggle( const sdk::CCommand& command, bool& enabled ) noexcept {

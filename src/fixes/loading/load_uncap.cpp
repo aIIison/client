@@ -3,13 +3,19 @@
 #include "bridge/engine_bridge.h"
 #include "fixes.h"
 #include "load_hooks.h"
+#include "report.h"
 
 #include <cstdio>
 
 namespace p2sr {
 
 	bool LoadUncapValue::lift( const char* text, float value ) noexcept {
-		if( m_lifted || !text || value == 0.0f )
+		if( m_lifted )
+			return false;
+
+		m_saved[ 0 ] = '\0';
+
+		if( !text || value == 0.0f )
 			return false;
 
 		const int written = std::snprintf( m_saved, sizeof( m_saved ), "%s", text );
@@ -69,6 +75,15 @@ namespace p2sr {
 		return std::to_string( m_lifts ) + " loads uncapped" + ( lifted( ) ? ", lifted now" : "" );
 	}
 
+	void LoadUncap::report( Report& report ) const {
+		const char* const word = lifted( ) ? "lifted" : "ready";
+
+		report.state( "load_uncap", on( ) ? word : state_word( ) );
+		report.value( "cap", m_value.saved( ) );
+		report.value( "last_for", m_lifted_for );
+		report.value( "lifts", static_cast< int >( m_lifts ) );
+	}
+
 	void LoadUncap::on_frame( const frame_event_t& event ) {
 		// a load lasts from the loading screen (the load hooks) until the player is in the level or back at the menu. a
 		// rushed stretch of a demo counts as one.
@@ -79,7 +94,7 @@ namespace p2sr {
 		// the rule decides, and this only does it.
 		switch( load_uncap_step( m_value.lifted( ), on( ), loading || hurries, state.m_demo_playback ) ) {
 		case load_uncap_action_t::lift:
-			lift( );
+			lift( loading ? "load" : "rush" );
 			break;
 		case load_uncap_action_t::restore:
 			restore( );
@@ -98,11 +113,12 @@ namespace p2sr {
 		return true;
 	}
 
-	void LoadUncap::lift( ) noexcept {
+	void LoadUncap::lift( const char* reason ) noexcept {
 		if( !m_value.lift( m_fps_max->GetString( ), m_fps_max->GetFloat( ) ) )
 			return;
 
 		set_fps_max( "0" );
+		m_lifted_for = reason;
 		++m_lifts;
 	}
 

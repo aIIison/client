@@ -4,6 +4,7 @@
 #include "console.h"
 #include "fixes.h"
 #include "interface_factory.h"
+#include "report.h"
 #include "server/edict.h"
 #include "server/entities.h"
 #include "server/server_dll.h"
@@ -53,7 +54,17 @@ namespace p2sr {
 		m_entity_list = nullptr;
 	}
 
+	void ViewmodelRestore::report( Report& report ) const {
+		const char* const looked = m_looked ? "looked" : "ready";
+		const char* const word   = m_made ? "restored" : looked;
+
+		report.state( "fix_viewmodel", on( ) ? word : state_word( ) );
+	}
+
 	void ViewmodelRestore::on_level_start( const level_start_event_t& ) {
+		m_looked = false;
+		m_made   = false;
+
 		const sdk::CGlobalVars* globals = m_globals;
 		if( !globals || !restores_view_model( on( ), globals->maxClients, client( ).game_state( ).m_demo_playback ) )
 			return;
@@ -73,12 +84,16 @@ namespace p2sr {
 			return;
 		}
 
+		m_looked = true;
+
 		// CreateViewModel does nothing while the player's handle names a live entity.
 		const std::uint32_t before = player->m_hViewModel( );
 		sdk::CBasePlayer::CreateViewModel( player, 0 );
 
 		if( player->m_hViewModel( ) == before )
 			return;
+
+		m_made = true;
 
 		// the held weapon gives the new view model its model. without one, the first weapon picked up does,
 		// as after a spawn.

@@ -333,6 +333,7 @@ namespace p2sr::demos {
 
 		const bool test_mode = m_sources.m_test_mode && m_sources.m_test_mode( m_sources.m_context );
 		write( stamp::text_message( stamp::message_test_mode, test_mode ? "on" : "off" ), stream_t::changes );
+		write_reports( true );
 	}
 
 	// the file's last messages. one without the end says by that that some may be missing.
@@ -342,6 +343,7 @@ namespace p2sr::demos {
 			return;
 
 		m_ended = false;
+		write_reports( false );
 
 		// the worker may still be at the game's files: the demo says how far it is.
 		if( !m_files_written ) {
@@ -368,6 +370,7 @@ namespace p2sr::demos {
 		start_input( );
 		m_held.lose( stream_t::changes, "a savestate load went back in the demo", 0, now( ) );
 		write_state( true );
+		write_reports( true );
 		start_timing( );
 
 		// what it said of the run may be gone too.
@@ -478,8 +481,29 @@ namespace p2sr::demos {
 	}
 
 	void DemoStamps::state_changed( ) {
-		if( m_installed )
-			write_state( false );
+		if( !m_installed )
+			return;
+
+		write_state( false );
+		write_reports( false );
+	}
+
+	// what each piece of the client is really doing: all of it, or what changed since the last time.
+	void DemoStamps::write_reports( bool all ) {
+		if( !m_sources.m_report || !m_stamping || m_ended )
+			return;
+
+		if( all )
+			m_report.forget( );
+
+		m_reported_tick = m_tick;
+		m_report.start( member_callback< &DemoStamps::write_report >, this );
+		m_sources.m_report( m_sources.m_context, m_report );
+		m_report.finish( );
+	}
+
+	void DemoStamps::write_report( const char* name, const char* text ) {
+		put( stamp::pair_message( stamp::message_state, name, text ), stream_t::states );
 	}
 
 	void DemoStamps::write_badge( const run_mode::badge_t& badge ) {
@@ -635,6 +659,9 @@ namespace p2sr::demos {
 
 		follow_gameplay( );
 		write_state( false );
+
+		if( m_tick != m_reported_tick )
+			write_reports( false );
 	}
 
 	void DemoStamps::on_level_start( const level_start_event_t& ) {

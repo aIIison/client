@@ -10,6 +10,7 @@
 // of a later frame, once the engine's threads have nothing in flight; until it is done its threading cvars
 // are off. adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr {
+	class Report;
 
 	enum class savestate_op_t : std::uint8_t {
 		save,
@@ -36,6 +37,8 @@ namespace p2sr {
 		// its threading cvars. false when instant savestates can't work in
 		// this session (problem( ) says why).
 		bool connect( const ConsoleCommandRegistry& commands, const savestates::engine_t& engine );
+
+		void report( Report& report ) const;
 
 		bool available( ) const noexcept {
 			return savestates::available( );

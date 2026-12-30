@@ -27,6 +27,7 @@ namespace p2sr::demos {
 		scripts,
 		entity_inputs,
 		gameplay,  // portals, crouch fly, finishes and entity serials
+		states,    // what the client is really doing
 		count
 	};
 

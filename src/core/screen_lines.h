@@ -53,6 +53,14 @@ namespace p2sr {
 		screen_view_t m_area;
 	};
 
+	// how the renderer drew a frame of the world drawing into the scene.
+	enum class scene_draw_t : std::uint8_t {
+		refused,  // it couldn't: the UI draws it, over everything
+		empty,    // there was nothing in it
+		whole,    // without the scene's depth, so over everything too
+		tested,   // behind what stands in front of it
+	};
+
 	// one frame of the world drawing: its triangles (three vertices each) and labels, for one 3D view. in split screen
 	// each view has a frame of its own, projected into its rect and clipped to it.
 	struct screen_frame_t {

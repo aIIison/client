@@ -20,14 +20,13 @@
 #include "portal_spots.h"
 #include "presses.h"
 #include "recovery.h"
+#include "replay_doings.h"
 #include "replay_sources.h"
 #include "run_demo.h"
 #include "run_path.h"
 #include "way_back.h"
 #include "way_search.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -133,9 +132,8 @@ namespace p2sr::recorded_partner {
 
 		// -- how it is timed --
 
-		// Partner timing: Adaptive (false) plays the track's links against our game's state, with a body; Exact
-		// (true) plays it on its own clock, one track tick a server tick, and looks at no link.
-		// takes effect at the next level start.
+		// Partner timing, from the next level start on: Adaptive (false) plays the track's links against our game's
+		// state, with a body; Exact (true) goes on by one track tick a server tick, and looks at no link.
 		void set_exact( bool exact ) noexcept {
 			m_exact_next = exact;
 		}
@@ -146,6 +144,9 @@ namespace p2sr::recorded_partner {
 		// a takeover plays the other half of its run: as long as that lasts, this one is Exact too. from then on it
 		// goes by the timing its level started with, as if it had all along.
 		void keep_in_step( bool in_step );
+
+		// what it does now besides the run's own inputs, for the demos (replay_report.cpp).
+		doings_t doings( ) const noexcept;
 
 		// -- going back in its run --
 

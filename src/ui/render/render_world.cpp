@@ -88,9 +88,9 @@ namespace p2sr {
 
 	// -- against the scene's depth --
 
-	bool D3d9RenderInterface::draw_scene_shapes( const screen_frame_t& frame ) {
+	scene_draw_t D3d9RenderInterface::draw_scene_shapes( const screen_frame_t& frame ) {
 		if( !m_device || m_in_frame || !create_shaders( ) )
-			return false;
+			return scene_draw_t::refused;
 
 		// a split-screen view after the frame's first joins its picture.
 		const bool later = frame.m_view > 1;
@@ -99,14 +99,14 @@ namespace p2sr {
 
 		if( frame.m_triangles == 0 ) {
 			m_scene_shown = later && m_scene_shown;
-			return true;
+			return scene_draw_t::empty;
 		}
 
 		// what is there to draw against, and a picture that goes with it.
 		scene_t scene;
 
 		if( !find_scene( frame, scene ) || !scene_target( scene ) || !save_state( ) )
-			return false;
+			return scene_draw_t::refused;
 
 		ComPtr< IDirect3DSurface9 > saved_target;
 		m_device->GetRenderTarget( 0, saved_target.put( ) );
@@ -136,7 +136,7 @@ namespace p2sr {
 		m_state_block->Apply( );
 		m_scene_shown = true;
 
-		return true;
+		return scene.m_tested ? scene_draw_t::tested : scene_draw_t::whole;
 	}
 
 	bool D3d9RenderInterface::find_scene( const screen_frame_t& frame, scene_t& scene ) {

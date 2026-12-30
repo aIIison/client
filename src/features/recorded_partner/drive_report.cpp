@@ -345,7 +345,7 @@ namespace p2sr::recorded_partner {
 
 	// once a drive, when its run ends or it stops (a run's flags come before
 	// its demo's last command).
-	void TestDrive::report( drive_t& drive ) {
+	void TestDrive::print_comparison( drive_t& drive ) {
 		const Replay& replay   = drive.m_replay;
 		comparison_t& compared = drive.m_compared;
 

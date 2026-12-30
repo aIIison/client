@@ -25,6 +25,11 @@ namespace p2sr::startup_film {
 		// back.
 		bool fade_sound( const char* command );
 
+		// it leaves, and the level under it waits.
+		bool holding( ) const noexcept {
+			return m_paused && !m_seen;
+		}
+
 	private:
 		void on_frame( const frame_event_t& event );
 		bool ready( const game_state_t& state );

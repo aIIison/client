@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "client.h"
 #include "cvar_rows.h"
+#include "report.h"
 
 namespace p2sr::game_options {
 
@@ -37,6 +38,12 @@ namespace p2sr::game_options {
 		const game_state_t& state = client( ).game_state( );
 
 		return !state.m_map[ 0 ] || funnel_run_allowed( state.m_challenge_mode );
+	}
+
+	void PortalFunnel::report( Report& report ) const {
+		const bool forced_off = get< CvarRows >( ).applied( "sv_player_funnel_into_portals" );
+
+		report.state( "funnel_into_portals", forced_off ? "forced_off" : "stock" );
 	}
 
 	void PortalFunnel::on_map_loaded( const map_loaded_event_t& ) {

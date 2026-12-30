@@ -5,6 +5,7 @@
 #include "console/console.h"
 #include "frontend_interface.h"
 #include "game_modules.h"
+#include "report.h"
 
 #include <string>
 
@@ -38,6 +39,16 @@ namespace p2sr {
 			m_instance = nullptr;
 
 		m_engine_vgui = nullptr;
+	}
+
+	void ConsoleTakeover::report( Report& report ) const {
+		// the client's console pauses a level as the stock one does; without its hooks or its row the stock one opens.
+		const auto& console = get< console::Console >( );
+		const bool  ours    = hooked( ) && console.on( );
+
+		report.state( "console_pause", ours ? "client" : "stock" );
+		report.value( "open", console.showing( ) );
+		report.value( "holds_pause", console.holding_pause( ) );
 	}
 
 	bool ConsoleTakeover::pause_game( ) {

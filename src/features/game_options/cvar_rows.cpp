@@ -4,6 +4,7 @@
 #include "client.h"
 #include "client/game_part.h"
 #include "find_or_add.h"
+#include "report.h"
 
 #include <cstdio>
 #include <cstring>
@@ -134,6 +135,14 @@ namespace p2sr::game_options {
 		}
 
 		return false;
+	}
+
+	void CvarRows::report( Report& report ) const {
+		report.state( "slow_walk", m_walk.m_applied ? "on" : "off" );
+		report.value( "speed", m_walk.m_applied ? m_walk.m_sent : walk_speed );
+
+		report.state( "fullbright", m_light.m_applied ? "on" : "off" );
+		report.value( "brightness", m_light.m_applied ? m_light.m_sent : 0.0f );
 	}
 
 	void CvarRows::on_change( setting_id_t setting ) {

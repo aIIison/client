@@ -10,6 +10,7 @@
 #include "demos/demo_stamps.h"
 #include "game_options/game_options_screen.h"
 #include "key_runs.h"
+#include "report.h"
 #include "step_rows.h"
 
 #include <cstdint>
@@ -144,6 +145,19 @@ namespace p2sr::custom_actions {
 
 	bool CustomActions::read_step( const step_t& step, std::string& value ) {
 		return custom_actions::read_step( config( ), get< game_options::GameOptionsScreen >( ).model( ), step, value );
+	}
+
+	// the actions that are on. what each one did as it ran is a record of its own (docs/verification.md, 0x83).
+	void CustomActions::report( Report& report ) const {
+		constexpr std::size_t max_told{ 24 };
+
+		report.state( "custom_actions", m_active.empty( ) ? "none" : "active" );
+		report.value( "count", static_cast< int >( m_active.size( ) ) );
+
+		for( std::size_t index = 0; index < m_active.size( ) && index < max_told; ++index )
+			report.value( "action", static_cast< int >( m_active[ index ].m_id ) );
+
+		m_remaps.report( report );
 	}
 
 	command_asker_t CustomActions::step_source( ) const noexcept {

@@ -15,6 +15,10 @@ namespace p2sr::coop_lobby {
 		return game->m_server_visible && game->m_coop_role == coop_role_t::host;
 	}
 
+	void CoopLobbyScreen::report( Report& report ) const {
+		m_reset.report( report );
+	}
+
 	bool CoopLobbyScreen::reset_progress( ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		if( !m_installed || m_reset.active( ) || !actions.m_command || !actions.m_leave_map )

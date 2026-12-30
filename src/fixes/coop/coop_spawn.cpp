@@ -9,6 +9,7 @@
 #include "fixes.h"
 #include "interface_factory.h"
 #include "loading/load_screen_delays.h"
+#include "report.h"
 #include "server/edict.h"
 #include "server/entities.h"
 #include "server/global_vars.h"
@@ -557,6 +558,16 @@ namespace p2sr {
 		return m_follows ? "hosting a partner that follows" : "hosting a partner that doesn't follow (stock)";
 	}
 
+	const char* CoopSpawn::idle_word( ) const noexcept {
+		if( !on( ) )
+			return state_word( );
+
+		if( m_role == coop_role_t::none )
+			return "inactive";
+
+		return m_role == coop_role_t::host && !m_follows ? "stock_partner" : nullptr;
+	}
+
 	std::string CoopSpawn::detail( ) const {
 		char text[ 160 ]{ };
 		std::snprintf( text, sizeof( text ),
@@ -564,6 +575,31 @@ namespace p2sr {
 		               m_test ? " (test)" : "", m_respawns, m_schedules, m_holds, m_corrections, m_pacer.drop_ticks( ) );
 
 		return text;
+	}
+
+	void CoopSpawn::report( Report& report ) const {
+		const char* const idle = idle_word( );
+		const bool        host = m_role == coop_role_t::host;
+
+		// the respawn and the drop, which the host times.
+		const char* const timed  = m_test ? "split_screen_test" : "timed";
+		const char* const timing = host ? timed : "unknown";
+
+		report.state( "coop_spawn_timing", idle ? idle : timing );
+
+		// the hold until orange has its full update. orange only hides its pause picture.
+		const char* const over = m_hold_done ? "over" : "ready";
+		const char* const hold = m_holding ? "holding" : over;
+
+		report.state( "coop_demo_hold", idle ? idle : hold );
+		report.value( "pause_picture_hidden", m_image_hidden );
+
+		// orange's commands: the host paces them, and orange corrects what it predicts of them.
+		const bool acts = host ? m_pacer.pacing( ) : m_following;
+
+		report.state( "coop_command_pacing", idle ? idle : "ready" );
+		report.value( "host_paces", host && acts );
+		report.value( "guest_corrects", !host && acts );
 	}
 
 	void CoopSpawn::test_command( const sdk::CCommand& command ) {

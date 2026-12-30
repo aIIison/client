@@ -35,6 +35,9 @@ namespace p2sr {
 		// every feature follows its row and the mode.
 		void follow( );
 
+		// what each is really doing now.
+		void report( Report& report ) const;
+
 		Component& at( const component_entry_t& entry ) const {
 			return *m_all[ entry.m_place ];
 		}

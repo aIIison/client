@@ -452,6 +452,13 @@ namespace p2sr {
 		       p2sr::feature_active( which, m_features[ index ], m_available[ index ], m_mode );
 	}
 
+	void Client::report( Report& report ) const {
+		components( ).report( report );
+
+		// the older part.
+		game( ).report( report );
+	}
+
 	run_status_t Client::run_status( ) const noexcept {
 		return run_mode::setup_run_status( m_mode, m_features, m_available );
 	}

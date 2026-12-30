@@ -1,5 +1,7 @@
 #include "key_remaps.h"
 
+#include "report.h"
+
 #include <algorithm>
 
 // which keys are remapped now, and what a remapped key runs.
@@ -50,6 +52,21 @@ namespace p2sr::custom_actions {
 		m_remaps.clear( );
 		if( was_active && m_sources.m_active )
 			m_sources.m_active( m_sources.m_context, false );
+	}
+
+	// which key it is stays out of the state: the action's run has it.
+	void KeyRemaps::report( Report& report ) const {
+		constexpr std::size_t max_told{ 12 };
+
+		report.state( "key_remaps", active( ) ? "replacing" : "none" );
+		report.value( "keys", static_cast< int >( m_remaps.size( ) ) );
+
+		for( std::size_t index = 0; index < m_remaps.size( ) && index < max_told; ++index ) {
+			const remap_t& remap = m_remaps[ index ];
+
+			report.value( "action", static_cast< int >( remap.m_owner ) );
+			report.value( "does", remap.m_action.c_str( ) );
+		}
 	}
 
 	bool KeyRemaps::event( std::int32_t code, bool pressed ) {

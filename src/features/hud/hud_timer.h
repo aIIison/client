@@ -79,6 +79,7 @@ namespace p2sr::hud {
 		TimerElement( );
 
 		void level_started( const char* map ) override;
+		void report( Report& report ) const override;
 
 		// -- as last shown, for the console's commands and the tests --
 

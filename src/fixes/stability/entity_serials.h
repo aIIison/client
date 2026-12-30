@@ -115,6 +115,7 @@ namespace p2sr {
 		void set_enabled( bool on ) override;
 
 		std::string detail( ) const override;
+		void        report( Report& report ) const override;
 
 		EntitySerials& serials( ) noexcept {
 			return m_serials;
@@ -133,6 +134,7 @@ namespace p2sr {
 		void set_enabled( bool on ) override;
 
 		std::string detail( ) const override;
+		void        report( Report& report ) const override;
 
 	private:
 		// p2sr_slot_serial <slot> <serial>, which the Set slot serial key runs (practice/practice_actions.cpp).

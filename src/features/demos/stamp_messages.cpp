@@ -430,6 +430,7 @@ namespace p2sr::demos::stamp {
 		case message_feature:
 		case message_badge:
 		case message_setting:
+		case message_state:
 		case message_input:
 		case message_hash_missing:
 			return reader.text( entry.m_name ) && reader.text( entry.m_value );

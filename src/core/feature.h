@@ -23,6 +23,12 @@ namespace p2sr {
 		// its row's value, whatever the mode: 0 for off.
 		int value( ) const noexcept;
 
+		// for report( ): "on", or why it isn't: "unavailable", "off", or "blocked" by the mode.
+		const char* state_word( ) const noexcept;
+
+		// the same for what only the server does: "unknown" for a coop guest, who doesn't see the host's.
+		const char* server_word( ) const noexcept;
+
 		// it went on or off.
 		virtual void set_enabled( bool ) {
 		}

@@ -24,8 +24,8 @@ namespace p2sr {
 		// null for none. area is the view's rect on the screen, from its view setup.
 		using project_fn_t = screen_frame_t* (*)( void* context, const screen_view_t& area );
 
-		// the render thread: draws frame against the scene's depth. false when it couldn't, and the UI draws it whole.
-		using draw_fn_t = bool ( * )( void* context, const screen_frame_t& frame );
+		// the render thread: draws frame against the scene's depth. refused, and the UI draws it whole.
+		using draw_fn_t = scene_draw_t ( * )( void* context, const screen_frame_t& frame );
 
 		// what draws where the view ends.
 		struct sources_t {
@@ -71,6 +71,9 @@ namespace p2sr {
 			return m_whole.load( std::memory_order_relaxed );
 		}
 
+		// how the last frame came out, for the demos: "depth_tested", "full_strength" or, in split screen, "mixed".
+		const char* state_word( bool split ) const noexcept;
+
 	private:
 		// one per frame of ScreenLines, queued again for every view that uses that frame; never deleted.
 		class FrameCall final : public sdk::Functor< FrameCall > {
@@ -106,6 +109,9 @@ namespace p2sr {
 		std::atomic< std::uint32_t >                      m_views{ };
 		std::atomic< std::uint32_t >                      m_drawn{ };
 		std::atomic< std::uint32_t >                      m_whole{ };
+
+		// how each view of the last frame was drawn, by screen_frame_t::m_view.
+		std::array< std::atomic< scene_draw_t >, 3 > m_views_drawn{ };
 	};
 
 }

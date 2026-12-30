@@ -1,6 +1,7 @@
 #include "queued_frames.h"
 
 #include "fps/multicore.h"
+#include "report.h"
 #include "tier1/functor.h"
 #include "linux_build.h"
 
@@ -109,6 +110,14 @@ namespace p2sr {
 	std::string QueuedFrames::detail( ) const {
 		return std::to_string( m_ring_frames.load( std::memory_order_relaxed ) ) + " ring frames, " +
 		       std::to_string( m_drained.load( std::memory_order_relaxed ) ) + " drains";
+	}
+
+	void QueuedFrames::report( Report& report ) const {
+		const bool        queued = m_materials && m_materials->thread_mode( ) == 2;
+		const char* const word   = queued ? "queued" : "inactive";
+
+		report.state( "frame_queue_depth", works( ) ? word : "unavailable" );
+		report.value( "frames", queued ? m_depth.load( std::memory_order_relaxed ) : 0 );
 	}
 
 	void QueuedFrames::on_frame( const frame_event_t& ) {

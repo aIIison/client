@@ -133,6 +133,9 @@ namespace p2sr {
 		// a feature's value, as set by p2sr_feature or the settings screen.
 		int feature( feature_t which ) const noexcept;
 
+		// what every piece of the client is really doing now, for the demos (report.h).
+		void report( Report& report ) const;
+
 		// false for a value out of the row's range, a non-zero value for a feature that failed to install, 0 for a
 		// timer, or a row whose section is locked.
 		bool set_feature( feature_t which, int value );

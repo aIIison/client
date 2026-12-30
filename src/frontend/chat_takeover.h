@@ -25,6 +25,7 @@ namespace p2sr {
 		void        install( ) override;
 		void        remove( ) override;
 		std::string status( ) const override;
+		void        report( Report& report ) const override;
 
 		bool hooked( ) const noexcept {
 			return m_ChatPrintf.installed( ) && m_StartMessageMode.installed( );

@@ -47,6 +47,8 @@ namespace p2sr::hud {
 		bool install( const services_t& services, const char* user_data );
 		void remove( ) override;
 
+		void report( Report& report ) const override;
+
 		// off: the HUD layer stays hidden and nothing is pushed.
 		void set_enabled( bool enabled ) override {
 			m_enabled.store( enabled, std::memory_order_relaxed );

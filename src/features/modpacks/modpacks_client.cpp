@@ -5,6 +5,7 @@
 #include "demos/demo_stamps.h"
 #include "modpacks.h"
 #include "modpacks_page.h"
+#include "report.h"
 #include "run/instant_restart.h"
 #include "run/restart.h"
 
@@ -42,6 +43,18 @@ namespace p2sr::modpacks {
 	// Run mode leaves out a modpack that changes collision.
 	void Modpacks::follow( ) {
 		set_approved_only( client( ).mode( ) == run_mode_t::run );
+	}
+
+	// which ones are mounted is a record of its own (docs/verification.md, 0x29).
+	void Modpacks::report( Report& report ) const {
+		report.state( "modpacks", state_word( ) );
+		report.value( "mounts", static_cast< int >( m_mounted.size( ) ) );
+
+		// what isn't as the player asked yet.
+		report.value( "change_waits", m_plan_pending );
+		report.value( "waits_for_level_end", m_level_end_waiting );
+		report.value( "waits_for_run", m_held );
+		report.value( "old_sounds", static_cast< int >( m_sounds_pending.size( ) ) );
 	}
 
 	void Modpacks::tell_others( ) {

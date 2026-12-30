@@ -555,6 +555,9 @@ namespace p2sr {
 		// shutdown already does this while its modules are still loaded.
 		void remove( );
 
+		// what it is doing now, for the demos.
+		void report( Report& report ) const;
+
 		bool installed( ) const noexcept {
 			return m_installed;
 		}
@@ -805,6 +808,10 @@ namespace p2sr {
 
 		// a guest's events, from what its client sees.
 		void guest_frame( );
+
+		// bridge_report.cpp
+		void report_level( Report& report ) const;
+		void report_world_draw( Report& report ) const;
 
 		// runs act with the engine acting for a split-screen player (0, 1),
 		// then for the one before again (bridge_views.cpp).

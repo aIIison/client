@@ -10,6 +10,10 @@
 // Settings rows that set game cvars the player usually sets in a config: Slow walk, Fullbright and Funnel into
 // portals. a row changes the game's value only while it differs from the default; turned off, or when the game
 // quits, the value from before comes back, so config.cfg never keeps it. game thread only.
+namespace p2sr {
+	class Report;
+}
+
 namespace p2sr::game_options {
 	// what the rows need of the game: a cvar's value and a console command.
 	struct cvar_sources_t {
@@ -68,6 +72,9 @@ namespace p2sr::game_options {
 		// the row's cvars go back to the player's own values. as the game quits these commands don't run any
 		// more, which is fine: none of the cvars is archived (docs/re/loads.md, "The config writer").
 		void restore( );
+
+		// slow_walk, fullbright: what they set in the game now.
+		void report( Report& report ) const override;
 
 		// whether a cvar is set by a row right now.
 		bool applied( const char* cvar ) const noexcept;

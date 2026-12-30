@@ -606,6 +606,43 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// a demo tells whose set matches, and an edited one from the one before.
+		bool test_set_identity( ) {
+			TempFolder        root{ "triggers_identity" };
+			const std::string folder = root.path( );
+			const char* const map    = "mp_coop_doors";
+			std::error_code   error_code;
+			fs::create_directories( fs::u8path( root.file( "triggers/base" ) ), error_code );
+			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
+
+			trigger_set_t doors;
+			if( !import_fixture( "doors.cfg", doors ) )
+				return false;
+
+			// the base set, twice the same.
+			write_file( base_path( folder.c_str( ), map ), write_set( doors ) );
+
+			Matcher           matcher;
+			const bool        base   = matcher.load_map( folder.c_str( ), map, true, "cm" );
+			const std::string first  = matcher.digest( );
+			const bool        named  = base && matcher.origin( ) == std::string{ "base" } && first.size( ) == 16;
+			const bool        again  = matcher.load_map( folder.c_str( ), map, true, "cm" );
+			const bool        steady = again && first == matcher.digest( );
+
+			// the player's own: one rule goes, and the name stays.
+			doors.m_rules.pop_back( );
+			write_file( user_path( folder.c_str( ), map ), write_set( doors ) );
+
+			const bool own    = matcher.load_map( folder.c_str( ), map, true, "cm" );
+			const bool edited = own && matcher.origin( ) == std::string{ "user" } && first != matcher.digest( );
+
+			// where it doesn't apply it is none.
+			const bool elsewhere = matcher.load_map( folder.c_str( ), map, false, "fullgame" );
+			const bool none      = elsewhere && !matcher.origin( )[ 0 ] && !matcher.digest( )[ 0 ];
+
+			return named && steady && edited && none;
+		}
+
 		// a split's zone rule with the given action.
 		void add_zone_split( trigger_set_t& set, const char* name, action_t action ) {
 			add_rule( set, name, rule_kind_t::zone, action ).m_zone = {
@@ -661,6 +698,7 @@ namespace p2sr::tests {
 		    { "triggers matcher route", test_matcher_route },
 		    { "triggers loading", test_loading },
 		    { "triggers load map", test_load_map },
+		    { "triggers set identity", test_set_identity },
 		    { "triggers replay splits", test_replay_splits },
 		};
 	}

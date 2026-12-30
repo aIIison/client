@@ -40,6 +40,11 @@ namespace p2sr {
 			return m_lifted;
 		}
 
+		// the value lifted last, "" when there was nothing to lift.
+		const char* saved( ) const noexcept {
+			return m_saved;
+		}
+
 	private:
 		char m_saved[ max_cvar_value ]{ };
 		bool m_lifted{ };
@@ -62,6 +67,7 @@ namespace p2sr {
 		void set_enabled( bool on ) override;
 
 		std::string detail( ) const override;
+		void        report( Report& report ) const override;
 
 		// on the game thread; it costs two branches while nothing changes.
 		void on_frame( const frame_event_t& event );
@@ -74,14 +80,15 @@ namespace p2sr {
 		bool cap( float& value ) const noexcept;
 
 	private:
-		void lift( ) noexcept;
+		void lift( const char* reason ) noexcept;
 		void restore( ) noexcept;
 		void set_fps_max( const char* value ) noexcept;
 
 		sdk::IVEngineClient* m_engine_client{ };
 		sdk::ConVar*         m_fps_max{ };
 		LoadUncapValue       m_value;
-		unsigned             m_lifts{ };  // loads it lifted the cap for
+		unsigned             m_lifts{ };          // loads it lifted the cap for
+		const char*          m_lifted_for{ "" };  // the last of them: a load, or a rushed stretch of a demo
 	};
 
 }

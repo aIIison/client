@@ -312,7 +312,7 @@ namespace p2sr::recorded_partner {
 		void check( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
 		void compare( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
 		void sample( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
-		void report( drive_t& drive );
+		void print_comparison( drive_t& drive );
 		void write_frames( drive_t& drive );
 
 		test_drive_sources_t m_sources{ };

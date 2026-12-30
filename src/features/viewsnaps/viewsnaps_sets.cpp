@@ -1,5 +1,6 @@
 #include "viewsnaps.h"
 
+#include "blake3.h"
 #include "find_or_add.h"
 #include "hud/hud_readouts.h"
 #include "text.h"
@@ -323,6 +324,9 @@ namespace p2sr::viewsnaps {
 		m_map   = place.m_map;
 		m_route = route_for( m_routes, place, category, pick_of( m_map ) );
 		sync_route_rows( );
+
+		// a demo tells the player's own route by its content only.
+		m_route_digest = m_route ? short_blake3( routes_text( { *m_route } ) ) : "";
 	}
 
 	std::string Viewsnaps::pick_of( const std::string& map ) const {

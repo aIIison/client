@@ -12,6 +12,7 @@ namespace p2sr::game_options {
 
 		void install( ) override;
 		void follow( ) override;
+		void report( Report& report ) const override;
 
 		// in Run mode a challenge mode run may switch it, and so may the menu, where it waits for the map. a fullgame
 		// run can't.

@@ -104,6 +104,7 @@ namespace p2sr::fullgame {
 
 		void install( ) override;
 		void remove( ) override;
+		void report( Report& report ) const override;
 
 		// listens to the events and adds the settings; false when a listener couldn't be added.
 		bool install( const fullgame_sources_t& sources );
@@ -417,6 +418,11 @@ namespace p2sr::fullgame {
 		// the category's PB, its splits and the golds, with these setups.
 		void load_comparison( const chapter_setup_t& setup );
 
+		// report's parts.
+		void        report_run( Report& report ) const;
+		void        report_setups( Report& report ) const;
+		const char* setup_word( bool wanted, bool given ) const noexcept;
+
 		// -- its visits (fullgame_splits.cpp) --
 
 		// a new run's history; a coop host's run that is known already goes on with the visits it had.
@@ -560,6 +566,8 @@ namespace p2sr::fullgame {
 		// the run's setups, and whether they wait for the player to spawn on the chapter's first map.
 		chapter_setup_t m_run_setup{ };
 		bool            m_setup_pending{ };
+		chapter_setup_t m_given{ };  // what the player got, or was to get when it failed
+		bool            m_setup_failed{ };
 
 		// the last of its own maps it was on: another one after it ends the split.
 		char m_run_map[ max_store_map ]{ };
@@ -628,6 +636,7 @@ namespace p2sr::fullgame {
 	class LoadRemoval : public Feature< LoadRemoval > {
 	public:
 		LoadRemoval( );
+		void report( Report& report ) const override;
 
 		void follow( ) override;
 	};

@@ -3,6 +3,7 @@
 #include "console.h"
 #include "d3d9_util.h"
 #include "monitor_gamma_shader.h"
+#include "report.h"
 #include "x86.h"
 
 #include <cmath>
@@ -413,6 +414,32 @@ namespace p2sr {
 		// the game's state comes back after a failed draw too.
 		m_state_block->Apply( );
 		return drawn;
+	}
+
+	void DisplayAdjustments::report( Report& report ) const {
+		const char* const drawn = available( ) ? "on" : "unavailable";
+		const bool        known = m_monitor_gamma && m_viewport_scale;
+
+		// the picture times this, whatever the game's own brightness is.
+		report.state( "display_intensity", drawn );
+		report.value( "multiplier", available( ) ? intensity( ) : 1.0f );
+
+		// the client's curve, which only a window has. in exclusive fullscreen the game's own is in effect.
+		const float  gamma = known ? m_monitor_gamma->GetFloat( ) : neutral_monitor_gamma;
+		final_pass_t pass{ };
+		final_pass( windowed( ), gamma, 1.0f, pass );
+
+		report.state( "window_gamma", available( ) && !windowed( ) ? "fullscreen" : drawn );
+		report.value( "gamma", gamma );
+		report.value( "curve", available( ) ? pass.m_curve : 1.0f );
+
+		// how much of the size of each view it is drawn at.
+		const float scale  = known ? m_viewport_scale->GetFloat( ) : 1.0f;
+		const bool  scaled = available( ) && viewport_scale_active( scale );
+
+		report.state( "render_scale", scaled ? "scaled" : "full" );
+		report.value( "scale", scale );
+		report.value( "small_views_fixed", viewport_commit_found( ) );
 	}
 
 	bool DisplayAdjustments::draw_final_pass( IDirect3DDevice9* device ) {
