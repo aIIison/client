@@ -418,11 +418,11 @@ byte-identical file, so these numbers stand; no new bench was run.
 ### Hitches in a run (#2297)
 
 **Found with** a real run of Portal Gun (22.66 s), driven on a live server (`p2sr_test_drive`) from a fresh start of the game,
-uncapped at 640x360 on an RTX 4070 SUPER. Each slow frame was taken apart with a kernel trace (xperf), a log of every pipeline
+uncapped on an RTX 4070 SUPER. Each slow frame was taken apart with a kernel trace (xperf), a log of every pipeline
 DXVK makes and a log of every layout of the UI. The hitches came at the same moments in every run.
 
 **DXVK made shaders twice.** In a 32-bit game it lets go of the pipeline libraries it compiled while loading, to save memory, and
-compiles them again on its render thread when a draw needs them. The first portal needs 144 at once: a frame of 20 to 25 ms.
+compiles them again on its render thread when a draw needs them. The first portal needs 144 at once: a frame of 14 to 25 ms.
 The client sets `dxvk.trackPipelineLifetime = False` in `DXVK_CONFIG` before DXVK loads, so they stay; in the run DXVK then makes
 5 libraries instead of 469. A `DXVK_CONFIG` of the player's own takes its place.
 
@@ -430,14 +430,15 @@ The client sets `dxvk.trackPipelineLifetime = False` in `DXVK_CONFIG` before DXV
 opens or closes (`src/ui/fold_motion.h`) now move by whole pixels and are laid out only when they do. The timer's panel takes
 about 1 ms to lay out, and each split makes it grow for 0.2 s: about 360 fps in that time before, about 1,200 now.
 
-**Result.** The first lap from 1.5 s after its start:
+**Result.** The first lap from 1.5 s after its start, in front, borderless at 1920x1080, two runs of each in turn:
 
-| | Before (3 runs) | After (5 runs) |
+| | Before | After |
 |---|---:|---:|
-| 1% low | 512 to 579 fps | 735 to 794 fps |
-| 0.1% low | 247 to 257 fps | 446 to 468 fps |
-| Frames over 2.5 ms | 76 to 92 | 6 or 7 |
-| Longest frame | 20 to 25 ms | 5 ms |
+| Average | 2054, 2027 fps | 2080, 2040 fps |
+| 1% low | 592, 590 fps | 777, 746 fps |
+| 0.1% low | 275, 282 fps | 477, 445 fps |
+| Frames over 2.5 ms | 81, 82 | 4, 6 |
+| Longest frame | 15.8, 14.4 ms | 5.2, 5.1 ms |
 
 **Cost.** The shaders that stay take about 150 MB of the game's 4 GB of address space on one map. It doesn't
 add up from map to map: all 63 single-player maps loaded one after another in one session left at least 1,943 MB free, 1,762 MB
