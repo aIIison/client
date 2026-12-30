@@ -332,7 +332,9 @@ namespace p2sr {
 
 		// the pacing runs with a vendor's path too: a frame starts when both let it, and the pacing sees by itself how
 		// little is left to wait for.
-		layer.frame_ends( ).set_pacing( low_latency || vendor );
+		const bool paces = low_latency || vendor;
+		layer.frame_ends( ).set_pacing( paces );
+		m_pacer.set_on( paces );
 		learn_frame_ends( );
 
 		return vendor;
@@ -405,6 +407,10 @@ namespace p2sr {
 		const double start = m_pacer.start( vulkan_layer( ).next_frame( ), now, m_next_tick );
 
 		return start > now ? sdk::Plat_FloatTime( ) + ( start - now ) : 0.0;
+	}
+
+	pacer_state_t FrameLimiter::pacer_state( ) const noexcept {
+		return m_pacer.state( steady_seconds( ) );
 	}
 
 	void FrameLimiter::wait_for( double seconds ) noexcept {

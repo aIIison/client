@@ -107,6 +107,16 @@ namespace p2sr {
 		double m_travel{ };
 	};
 
+	// what the pacing has to go by.
+	enum class pacer_state_t : std::uint8_t {
+		off,
+		waiting,  // no frames have ended yet that say when the next one should start
+		usable,   // some have, whether or not there is anything to wait for
+		lost,     // some had, and no more came
+	};
+
+	const char* pacer_state_name( pacer_state_t state ) noexcept;
+
 	// Low latency's pacing (docs/re/latency.md): a frame that reaches the GPU or the display early only waits there, with
 	// input that gets older. so each frame starts just early enough to arrive when the one ahead of it is out of the way.
 	// a game that nothing holds back is never paced. plain code; the frame limiter applies it, on the game thread.
@@ -133,6 +143,17 @@ namespace p2sr {
 			m_clock.set_rate( rate );
 		}
 
+		// whether it is in use. the frames before that don't count for state( ).
+		void set_on( bool on ) noexcept {
+			if( on && !m_on )
+				m_was_usable = false;
+
+			m_on = on;
+		}
+
+		// for a demo's report.
+		pacer_state_t state( double now ) const noexcept;
+
 		// a frame starts and reads its input, which the game was ready to do at `ready`. ticks: the game simulates in
 		// it, which takes longer.
 		void started( std::uint64_t frame, double ready, double at, bool ticks ) noexcept;
@@ -156,6 +177,11 @@ namespace p2sr {
 			bool          m_ticks;
 		};
 
+		// whether start( ) has something to go by.
+		bool usable( double now ) const noexcept {
+			return now - m_last.m_finished <= stale_after && m_gpu.lead( ) >= 0.0;
+		}
+
 		void reached_gpu( const paced_frame_t& frame, const start_t* start ) noexcept;
 		void reached_display( const paced_frame_t& frame, const start_t* start ) noexcept;
 
@@ -166,6 +192,8 @@ namespace p2sr {
 		DisplayClock                       m_clock;
 		double                             m_display_margin{ least_display_margin };
 		double                             m_skips{ };
+		bool                               m_on{ };
+		bool                               m_was_usable{ };  // since it was switched on
 
 		// how long the game thread is busy with a frame, and how much longer with one that simulates.
 		double m_busy{ };

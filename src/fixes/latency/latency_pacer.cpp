@@ -77,6 +77,29 @@ namespace p2sr {
 
 	// -- the pacing --
 
+	const char* pacer_state_name( pacer_state_t state ) noexcept {
+		switch( state ) {
+		case pacer_state_t::waiting:
+			return "waiting";
+		case pacer_state_t::usable:
+			return "usable";
+		case pacer_state_t::lost:
+			return "lost";
+		default:
+			return "off";
+		}
+	}
+
+	pacer_state_t LatencyPacer::state( double now ) const noexcept {
+		if( !m_on )
+			return pacer_state_t::off;
+
+		if( usable( now ) )
+			return pacer_state_t::usable;
+
+		return m_was_usable ? pacer_state_t::lost : pacer_state_t::waiting;
+	}
+
 	void LatencyPacer::started( std::uint64_t frame, double ready, double at, bool ticks ) noexcept {
 		const start_t& last = m_starts[ ( frame - 1 ) % kept_starts ];
 		if( last.m_frame == frame - 1 ) {
@@ -116,6 +139,7 @@ namespace p2sr {
 			reached_display( frame, known ? &kept : nullptr );
 
 		m_last = frame;
+		m_was_usable |= m_gpu.lead( ) >= 0.0;
 	}
 
 	void LatencyPacer::reached_gpu( const paced_frame_t& frame, const start_t* start ) noexcept {
@@ -153,7 +177,7 @@ namespace p2sr {
 	}
 
 	double LatencyPacer::start( std::uint64_t frame, double now, double next_tick ) const noexcept {
-		if( frame <= m_last.m_frame || now - m_last.m_finished > stale_after )
+		if( frame <= m_last.m_frame || !usable( now ) )
 			return 0.0;
 
 		// the frames between it and the last one that ended have their turns first.
