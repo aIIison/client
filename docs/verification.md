@@ -1050,7 +1050,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F97 | `coop_dialogue_reset` | `0x37 coop_dialogue_reset`, `0x37 coop_run_dialogue_reset` | `kept glados_spoken_flags0=cleared glados_spoken_flags1=failed …` |
 | F99 | `coop_transition_skip` | `0x37 coop_transition_skip` | `on` |
 | F100 | `coop_intro_skip` | `0x37 coop_intro_skip` | `on` |
-| F101 | `clear_cheat_mark` | `0x02 sv_cheats_flagged`, `0x81` | `0` |
+| F101 | `clear_cheat_mark` | `0x37 clear_cheat_mark`, `0x02 sv_cheats_flagged`, `0x81` | `cleared side=coop_host`; `0`: what the level's start found of the session's cheat mark, whatever the engine's flag is. `clean`: no mark. `not_tried`: a mark, on a level that doesn't clear it. `failed`: it is still there. `unknown`: a guest, or no session to look at. `none`: the level hasn't started |
 | F102 | `ss_robot_switch` | `0x37 ss_robot_switch` | `ready controls=orange own=blue cheats_by_it=on` |
 | F103 | `cm_start_override` | `0x37 cm_start_override`, `0x37 coop_peer` | `challenge` |
 | F105 | `console_pause` | `0x37 console_pause`, `0x08` | `client open=on holds_pause=on` |
@@ -1074,7 +1074,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F126 | `hud_coop_connection` | `0x37 hud_coop_connection` | `hidden` |
 | F127 | `instant_savestate_support` | `0x37 instant_savestate_support` | `installed threads_off=off` |
 | F130 | `recorded_partner_timing` | `0x37 recorded_partner_timing` | `on blue=off orange=adaptive` |
-| F132 | `server_plugin_block` | `0x00` | every server plugin that is loaded; none with the block |
+| F132 | `server_plugin_block` | `0x37 server_plugin_block`, `0x00` | `installed blocked=1`: no plugin loads from here on, and how many tried. `unavailable`: they load as in the stock game. `unknown`: the engine wasn't seen; every server plugin that is loaded |
 | F134 | `cvar_access_overrides` | `0x37 cvar_access_overrides` | `changed cl_forwardspeed=16384 …`: the engine flags it has no more |
 | F135 | `route_line` | `0x37 route_line` | `drawn why_hidden=none` |
 | F136 | `instant_restart` | `0x37 instant_restart` | `armed start=landing landing_ticks=212 lead_seconds=0.5 refused=off` |
