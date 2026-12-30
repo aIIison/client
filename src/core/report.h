@@ -42,9 +42,10 @@ namespace p2sr {
 			m_hashes.clear( );
 		}
 
-		// a state had more values than there is room for.
-		bool overflowed( ) const noexcept {
-			return m_overflowed;
+		// how many of the states that the last pass told had no room for all their values. their texts end in
+		// "[cut here]".
+		std::uint32_t cut_states( ) const noexcept {
+			return m_cut_states;
 		}
 
 	private:
@@ -63,6 +64,7 @@ namespace p2sr {
 
 		void        add( const char* name, kind_t kind, double number ) noexcept;
 		void        mix( std::uint64_t bits ) noexcept;
+		void        cut( ) noexcept;
 		void        end_state( );
 		std::string text( ) const;
 
@@ -74,6 +76,7 @@ namespace p2sr {
 		std::size_t                       m_value_count{ };
 		std::array< char, max_text >      m_texts{ };
 		std::size_t                       m_text_size{ };
+		bool                              m_cut{ };
 
 		// each state's hash of the pass before, and which one is next.
 		std::vector< std::uint64_t > m_hashes;
@@ -81,6 +84,7 @@ namespace p2sr {
 
 		changed_fn_t m_changed{ };
 		void*        m_context{ };
-		bool         m_overflowed{ };
+
+		std::uint32_t m_cut_states{ };
 	};
 }

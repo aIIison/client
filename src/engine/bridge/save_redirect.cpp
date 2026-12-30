@@ -35,6 +35,11 @@ namespace p2sr {
 		bool set( const char* folder ) noexcept {
 			return folder && folder[ 0 ];
 		}
+
+		// a run save is opened to load it, not its screenshot, nor to save over it.
+		bool loads_save( const char* path, const char* options ) {
+			return options && options[ 0 ] == 'r' && ends_with( lowercase( std::string{ path } ), ".sav" );
+		}
 	}
 
 	bool redirect_save_name( const char* name, const char* run_saves, char* out, std::size_t size ) noexcept {
@@ -134,8 +139,13 @@ namespace p2sr {
 	// every open: IBaseFileSystem::Open forwards here too (docs/re/practice.md).
 	void* SaveRedirect::OpenEx( sdk::IFileSystem* files, const char* name, const char* options, unsigned flags,
 	                            const char* path_id, char** resolved ) {
-		char buffer[ max_path ];
-		return m_OpenEx.original( files, redirected( name, buffer ), options, flags, path_id, resolved );
+		char              buffer[ max_path ];
+		const char* const path = redirected( name, buffer );
+
+		if( path == buffer && loads_save( path, options ) )
+			m_loaded_save.opened( path );
+
+		return m_OpenEx.original( files, path, options, flags, path_id, resolved );
 	}
 
 	bool SaveRedirect::RemoveFile( sdk::IFileSystem* files, const char* name, const char* path_id ) {

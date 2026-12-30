@@ -97,29 +97,13 @@ namespace p2sr {
 		// it goes on from where it was.
 		if( was_active && !now.m_shot ) {
 			seen.m_step = portal_step_t::moved;
-			return moves( changed, tick );
+			return changed;
 		}
 
 		if( now.m_shot )
 			seen.m_step = portal_step_t::placed;
 		else
 			seen.m_step = at_start ? portal_step_t::there : portal_step_t::opened;
-
-		m_untold    = false;
-		m_told_tick = tick;
-
-		return true;
-	}
-
-	bool PortalTracker::moves( bool changed, std::int32_t tick ) noexcept {
-		m_untold = m_untold || changed;
-
-		// it came to rest, or it was told a while ago.
-		if( !m_untold || ( changed && tick - m_told_tick < move_ticks ) )
-			return false;
-
-		m_untold    = false;
-		m_told_tick = tick;
 
 		return true;
 	}

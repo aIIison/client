@@ -1,6 +1,7 @@
 #pragma once
 
 #include "filesystem/file_system.h"
+#include "loaded_save.h"
 #include "typed_hook.h"
 
 #include <cstddef>
@@ -38,12 +39,19 @@ namespace p2sr {
 			return m_installed;
 		}
 
+		// the run save the level came from.
+		static LoadedSave& loaded_save( ) noexcept {
+			return m_loaded_save;
+		}
+
 		static constexpr std::size_t max_path{ 260 };
 
 	private:
 		// read on file system threads: the folder is written before the
 		// hooks go in and never changes while they are in.
 		static char m_run_saves[ max_path ];
+
+		static inline LoadedSave m_loaded_save;
 
 		static void* OpenEx( sdk::IFileSystem* files, const char* name, const char* options, unsigned flags,
 		                     const char* path_id, char** resolved );

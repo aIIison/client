@@ -800,6 +800,7 @@ namespace p2sr {
 			bridge->m_alive[ 0 ] = bridge->m_alive[ 1 ] = false;
 			bridge->m_buttons_seen[ 0 ] = bridge->m_buttons_seen[ 1 ] = 0;
 			bridge->m_guest.level_loaded( );
+			SaveRedirect::loaded_save( ).level_loaded( );
 			bridge->m_flags_touched = { };
 			std::memcpy( bridge->m_game_state->m_map, bridge->m_level.map( ), sizeof( bridge->m_game_state->m_map ) );
 

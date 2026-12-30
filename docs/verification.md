@@ -381,7 +381,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x29` modpacks | u8 count (0: none), then each mounted modpack, first wins: its name, its manifest's 32-byte BLAKE3 hash | at the start; each change of what is mounted |
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
-| `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | required in the first demo of a fullgame run started from a save, optional in later demos of that run (#1344, #1972) |
+| `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3, taken as the game opened it to load this level (zeros: the file couldn't be read, or the level didn't come from it) | required in the first demo of a fullgame run started from a save, optional in later demos of that run (#1344, #1972) |
 | `0x2D` dropped | u32 count (0: not known), the maps of the first and the last (empty: not known), then (#2198; absent before) what they are about (`library`, `change`, `run`, `timer`, `input`, `action`, `game file`, `mod`, `timing`, `script`, `entity input`, `gameplay` or `state`), why they are missing, and the moments of the first and the last | when messages this demo should have aren't in it (#1345) |
 | `0x2E` content mods | u8 count (0: none), then each loaded content mod: its id, u8 approved, the 32-byte BLAKE3 hash of its files (zeros: unreadable) | at the start; they load only with the game (#1758) |
 | `0x2F` content mods, continued | u8 count, then content mods: more of the list just before | when the list needs more than one message |
@@ -453,6 +453,10 @@ the format: it is for the verifier to weigh, and never fails a demo.
   Up to 256 of each kind wait (the kinds `0x2D` names), so variables that a script sets in a load
   never push out the run's ID or its timer. The ones without room are counted (`no room`), and so is
   one longer than a message can be (`too long`).
+- *What can't be said.* When the game's variables can't be all listed as a file starts, it says so (`unknown change
+  messages`, `the game's variables couldn't be listed`): without that, a variable that isn't there is at its default. A
+  component's state with more values or text than there is room for ends in `[cut here]`, and is counted
+  (`state messages`, `no room for all values`). It is whole again once it is told without it.
 - *Order in a file.* The loaded-plugin record comes first, then what waited from before the file,
   then what is so as the file starts. So the last line about a setting is what it is. Before the
   first file a run's ID, its save, its timer's entries and what the player and the client did wait
@@ -681,8 +685,8 @@ in coop the host), the one in slot 1, or no player.
   in the level has them from the moment the file takes data on, which is after the map's first ones.
 - *Portals* (`0x62`) are looked at once a tick, after it. A shot that opens none leaves nothing. `gone` has the
   last place of one that fizzled or that the map closed. `blue` is a pair's first portal and
-  `orange` its second, whatever colours a coop player has. One that moves with its surface is told every 15
-  ticks at most, and where it comes to rest; a jump by a map's or a script's input looks the same
+  `orange` its second, whatever colours a coop player has. One that moves with its surface is told in every
+  tick that it moved in; a jump by a map's or a script's input looks the same
   (`moved without a shot`), and so does the input (`0x61`). Coordinates have every digit of the game's own numbers.
 - *Crouch fly* (`0x63`): `active already` and `not active` say how it was as the file started or the player came
   in; `acquired` and `lost` are changes the client saw. `unknown`: there is no player, or it can't be read.
@@ -729,6 +733,11 @@ console's commands, the custom actions, the values by place, and each change of 
 - *A custom action that could run* (`0x83`, `can run`) works where the player is and has a step that matters for a run. It is
   there at a file's start, and again when its place or an edit changes what it does: `can't run here any more` ends it. Any
   other steps are only counted. `by key` is a key of the action's own; a normal bind to one is told as it is pressed.
+- *A key that could change a setting* (`0x37 setting_binds`) is there before it is pressed: `toggle` switches the row, `hold_on`
+  and `hold_off` hold it while the key is down, `switch` goes between a number's two values, and `hold_second` and
+  `hold_first` hold one of them and leave the other. It changes with the bind, also while the key is held; what is held then is in
+  `0x81` and `0x84`, and the setting's own value says what counts. A key without a gameplay setting (`demos/recorded_commands.cpp`)
+  isn't there, nor one that gets to it through an alias. Custom actions have their own (`0x83`).
 - *Buttons.* A press or release is the command `+attack <key code>` or `-attack <key code>`; of a bind with several, only the
   last one has the code. As a key with several goes up, the game lets go of the first and presses the others once more, and
   the client's releases follow. A bind that changes while its key is
@@ -1005,8 +1014,8 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F32 | `pause_menu` | `0x37 pause_menu`, `0x08` | `suppressed open=off game_ui=on client_takes_input=on` |
 | F33 | `load_screen_delays` | `0x37 load_screen_delays` | `on last_load=skipped`: all three waits or none |
 | F34 | `loading_screen` | `0x37 loading_screen` | `on last_load=client workshop_map_for_two=off` |
-| F37 | `hold_fov` | `0x23 hold_fov`, `0x02 cl_fov` | `1 active allowed`; `90` |
-| F39 | `hold_viewmodel_fov` | `0x23 hold_viewmodel_fov`, `0x02 cl_viewmodelfov` | `1 active allowed`; `70` |
+| F37 | `hold_fov` | `0x37 hold_fov`, `0x02 cl_fov` | `on copies=2 held=2`; `90`: the game writes it in that many places, and held of them are skipped. `failed`: on, but not all could be. `still_on`: off, but one couldn't be put back. `unknown`: another tool changed the same place later |
+| F39 | `hold_viewmodel_fov` | `0x37 hold_viewmodel_fov`, `0x02 cl_viewmodelfov` | `failed copies=2 held=0`; `50`: as F37 |
 | F41 | `chat_takeover` | `0x37 chat_takeover` | `client takes_keys=off` |
 | F42 | `load_uncap` | `0x37 load_uncap`, `0x02 fps_max` | `ready cap=300 last_for=load lifts=3`; the cap it put back |
 | F44 | `dxvk_runtime` | `0x00` | `dxvk/dxvk_d3d9.dll` and its hash; without it the game's own runs |
@@ -1028,16 +1037,16 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F64 | `dialogue_mute` | `0x23 dialogue_mute` | `1 active allowed` |
 | F65 | `raw_mouse_thread` | `0x37 raw_mouse_thread` | `running` |
 | F67 | `viewsnaps` | `0x37 viewsnaps` | `ready route=Crazy_Box digest=51d0c7e4a9b36f28 steps=3 loads_arm=on last_load=no_key`; the player's own route is `own` |
-| F68 | `no_minor_angle_decay` | `0x23 no_minor_angle_decay` | `1 active allowed` |
-| F69 | `no_small_angle_decay` | `0x23 no_small_angle_decay` | `1 active allowed` |
+| F68 | `no_minor_angle_decay` | `0x37 no_minor_angle_decay` | `on`; `failed`, `still_on` and `unknown` as F37; `unsupported` on Linux, whose game needs no fix |
+| F69 | `no_small_angle_decay` | `0x37 no_small_angle_decay` | `on`; `failed`, `still_on` and `unknown` as F37 |
 | F70 | `load_delay` | `0x37 load_delay` | `on ms=500 waited_ms=500` |
 | F74 | `fullgame_start` | `0x70`, `0x2C` | `category sp; … start vault …`; the save and its hash |
-| F76 | `fullgame_chapter_betsrighter` | `0x37 fullgame_chapter_betsrighter` | `applied` |
-| F77 | `fullgame_chapter_fly` | `0x37 fullgame_chapter_fly` | `failed` |
+| F76 | `fullgame_chapter_betsrighter` | `0x37 fullgame_chapter_betsrighter` | `applied chosen=on`: what the player got when the run's first map began, and what is chosen now. `requested` before the spawn; `not_given`: chosen, but no run began with it |
+| F77 | `fullgame_chapter_fly` | `0x37 fullgame_chapter_fly` | `failed chosen=on`: the client tried and couldn't; the words are those of F76 |
 | F79 | `timer_source` | `0x37 timer_source` | `following chamber=host full_game=own` |
 | F80 | `slow_walk` | `0x37 slow_walk` | `on speed=100` |
 | F81 | `multi_action_release` | `0x37 multi_action_release`, `0x30` | `on` |
-| F82 | `setting_binds` | `0x81`, `0x84` | `+p2sr_setting_second fps_max 60 300 17 from key …`: what the key switches, between what, and whether it is held |
+| F82 | `setting_binds` | `0x37 setting_binds`, `0x81`, `0x84` | `ready hold_second=fps_max:60:300 toggle=feature_pb_ghost`; `+p2sr_setting_second fps_max 60 300 17 from key …`: what a key could switch and between what, then what one did and whether it is held |
 | F83 | `custom_actions` | `0x37 custom_actions`, `0x83` | `active count=1 actions=4 can_run=2`; `ran, by key f; hold, anywhere: …`; `can run, by key f instead of its bind; hold, only in coop: +duck` |
 | F84 | `key_remaps` | `0x37 key_remaps`, `0x83` | `replacing key=MWHEELUP_does_+jump_by_4 overridden=1 left_out=0` |
 | F85 | `by_place` | `0x31` | `setting fps_max, 60, in sp_a1_intro3, holding at the start` |
@@ -1050,7 +1059,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F97 | `coop_dialogue_reset` | `0x37 coop_dialogue_reset`, `0x37 coop_run_dialogue_reset` | `kept glados_spoken_flags0=cleared glados_spoken_flags1=failed …` |
 | F99 | `coop_transition_skip` | `0x37 coop_transition_skip` | `on` |
 | F100 | `coop_intro_skip` | `0x37 coop_intro_skip` | `on` |
-| F101 | `clear_cheat_mark` | `0x02 sv_cheats_flagged`, `0x81` | `0` |
+| F101 | `clear_cheat_mark` | `0x37 clear_cheat_mark`, `0x02 sv_cheats_flagged`, `0x81` | `cleared side=coop_host`; `0`: what the level's start found of the session's cheat mark, whatever the engine's flag is. `clean`: no mark. `not_tried`: a mark, on a level that doesn't clear it. `failed`: it is still there. `unknown`: a guest, or no session to look at. `none`: the level hasn't started |
 | F102 | `ss_robot_switch` | `0x37 ss_robot_switch` | `ready controls=orange own=blue cheats_by_it=on` |
 | F103 | `cm_start_override` | `0x37 cm_start_override`, `0x37 coop_peer` | `challenge` |
 | F105 | `console_pause` | `0x37 console_pause`, `0x08` | `client open=on holds_pause=on` |
@@ -1074,7 +1083,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F126 | `hud_coop_connection` | `0x37 hud_coop_connection` | `hidden` |
 | F127 | `instant_savestate_support` | `0x37 instant_savestate_support` | `installed threads_off=off` |
 | F130 | `recorded_partner_timing` | `0x37 recorded_partner_timing` | `on blue=off orange=adaptive` |
-| F132 | `server_plugin_block` | `0x00` | every server plugin that is loaded; none with the block |
+| F132 | `server_plugin_block` | `0x37 server_plugin_block`, `0x00` | `installed blocked=1`: no plugin loads from here on, and how many tried. `unavailable`: they load as in the stock game. `unknown`: the engine wasn't seen; every server plugin that is loaded |
 | F134 | `cvar_access_overrides` | `0x37 cvar_access_overrides`, `0x37 cvar_access_fixes` (loading), `0x37 cvar_access_display` | `changed cl_forwardspeed=16384 …`: the engine flags that the client took off, by who did; also when what they were for couldn't start. `none`: nothing is off. `restored`: all are back. `unavailable`: it never reached the console |
 | F135 | `route_line` | `0x37 route_line` | `drawn why_hidden=none` |
 | F136 | `instant_restart` | `0x37 instant_restart` | `armed start=landing landing_ticks=212 lead_seconds=0.5 refused=off` |

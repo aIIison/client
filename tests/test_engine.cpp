@@ -11,8 +11,10 @@
 #include "savestates/arena.h"
 #include "savestates/pin_set.h"
 #include "mod_console.h"
+#include "bridge/loaded_save.h"
 #include "bridge/save_redirect.h"
 #include "steam_user.h"
+#include "test_support.h"
 #include "text.h"
 #include "world/world_draw.h"
 #include "os.h"
@@ -23,6 +25,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -667,6 +670,50 @@ namespace p2sr::tests {
 			       !redirect_save_name( "SAVE/1/p2sr_vault.sav", nullptr, out, sizeof( out ) );
 		}
 
+		blake3_digest_t hash_of_file( const std::string& path ) {
+			blake3_digest_t hash{ };
+			file_blake3( path, hash );
+
+			return hash;
+		}
+
+		// a level's save is the file as the game opened it for that load, whatever its path holds before and after.
+		bool test_loaded_save( ) {
+			const TempFolder  folder{ "loaded_save" };
+			const std::string path = folder.file( "p2sr_vault.sav" );
+			LoadedSave        save;
+
+			const blake3_digest_t none{ };
+			write_file( path, "save A" );
+			const blake3_digest_t first = hash_of_file( path );
+
+			// it is opened, but no level came from it yet.
+			save.opened( path.c_str( ) );
+			const bool before = save.hash_of( path ) == none;
+
+			save.level_loaded( );
+			const bool loaded = save.hash_of( path ) == first;
+
+			// another file of the same length and name counts from its own load on.
+			write_file( path, "save B" );
+			const blake3_digest_t second = hash_of_file( path );
+			const bool            kept   = first != second && save.hash_of( path ) == first;
+
+			save.opened( path.c_str( ) );
+			save.level_loaded( );
+			const bool replaced = save.hash_of( path ) == second && save.hash_of( folder.file( "other.sav" ) ) == none;
+
+			// a level from no run save, and a file that is gone.
+			save.level_loaded( );
+			const bool elsewhere = save.hash_of( path ) == none;
+
+			std::filesystem::remove( std::filesystem::u8path( path ) );
+			save.opened( path.c_str( ) );
+			save.level_loaded( );
+
+			return before && loaded && kept && replaced && elsewhere && save.hash_of( path ) == none;
+		}
+
 		// the alias's value, for expand_aliases.
 		const char* alias_value( void* context, std::string_view name ) {
 			return static_cast< const Aliases* >( context )->value( name );
@@ -749,6 +796,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "save_redirect_names", test_save_redirect_names },
+		    { "loaded_save", test_loaded_save },
 		    { "functor_abi", test_functor_abi },
 		    { "map_names", test_map_names },
 		    { "variant_text", test_variant_text },

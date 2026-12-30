@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "component.h"
 #include "events.h"
+#include "game_state.h"
 #include "key_values.h"
 #include "match_lobby_state.h"
 #include "matchmaking/match_framework.h"
@@ -54,6 +55,9 @@ namespace p2sr {
 
 		void install( ) override;
 		void remove( ) override;
+
+		// clear_cheat_mark: what the level's start found of the session's cheat mark, and did about it.
+		void report( Report& report ) const override;
 
 		// it works while the coop lobby's row is on.
 		void follow( ) override;
@@ -160,6 +164,20 @@ namespace p2sr {
 		// a level started that this game runs the server for, coop or single player challenge mode, in run mode with
 		// sv_cheats off: the mark goes.
 		void on_level_start( const level_start_event_t& event );
+
+		// what a level's start found, for report( ).
+		struct mark_check_t {
+			coop_role_t m_role{ };
+			bool        m_session{ };  // there is one to look at
+			bool        m_marked{ };
+			bool        m_clean_run{ };  // the level is one that clears the mark
+			bool        m_cleared{ };
+		};
+
+		void note_cheat_mark( const mark_check_t& check ) noexcept;
+
+		// the next level has nothing of the last one's.
+		void on_map_loaded( const map_loaded_event_t& event );
 
 		// the change clear_cheat_mark( ) makes to the session.
 		static constexpr const char* cheat_mark_delete{ "delete { game { sv_cheats delete } }" };
@@ -294,6 +312,10 @@ namespace p2sr {
 		std::int32_t   m_partner_percent{ -1 };
 		std::uint32_t  m_offers{ };
 		workshop_ids_t m_offer{ };
+
+		// what the last level's start found of the cheat mark, and on which side.
+		const char* m_mark_word{ "none" };
+		const char* m_mark_side{ "none" };
 
 		bool m_failed{ };  // the session reported an error, and closes in the next frame
 		char m_error[ 96 ]{ };

@@ -6,6 +6,7 @@
 #include "client_callbacks.h"
 #include "console.h"
 #include "coop/coop_lobby_screen.h"
+#include "report.h"
 #include "workshop_map.h"
 
 // what the match session asks of the client, and what the client asks of the session as a level loads and starts.
@@ -22,6 +23,7 @@ namespace p2sr {
 		}
 
 		listen< &MatchLobby::on_level_start >( );
+		listen< &MatchLobby::on_map_loaded >( );
 	}
 
 	MatchLobby::sources_t MatchLobby::client_sources( ) const {
@@ -54,21 +56,55 @@ namespace p2sr {
 	// once sv_cheats was on, the game marks the session for good, and no later level end sends a
 	// result (docs/re/coop.md, "The session's cheat mark"). a clean level takes the mark away.
 	void MatchLobby::on_level_start( const level_start_event_t& event ) {
-		const sdk::ConVar* cheats = game( ).find_variable( "sv_cheats" );
+		const sdk::ConVar*  cheats = game( ).find_variable( "sv_cheats" );
+		const game_state_t& state  = client( ).game_state( );
 
-		if( !cheats )
+		// is this level a clean run, and the session marked?
+		mark_check_t check{ };
+		check.m_role      = state.m_coop_role;
+		check.m_session   = m_subscription && session( );
+		check.m_marked    = cheat_marked( );
+		check.m_clean_run = cheats && cm::clears_cheat_mark( client( ).mode( ), state, event.m_map, cheats->GetInt( ) );
+
+		if( !check.m_clean_run || !check.m_marked ) {
+			note_cheat_mark( check );
 			return;
-
-		// is this level a clean run?
-		const bool clean = cm::clears_cheat_mark( client( ).mode( ), client( ).game_state( ), event.m_map, cheats->GetInt( ) );
-
-		if( !clean || !cheat_marked( ) )
-			return;
+		}
 
 		// take the mark off the server, then off the session.
-		if( game( ).clear_cheats_flagged( ) && clear_cheat_mark( ) )
+		check.m_cleared = game( ).clear_cheats_flagged( ) && clear_cheat_mark( );
+		note_cheat_mark( check );
+
+		if( check.m_cleared )
 			console_detail( "[p2sr] sv_cheats is off at the level's start, so the session's cheat mark is cleared\n" );
 		else
 			console_print( "[p2sr] the session's cheat mark couldn't be cleared; this level's end sends no result\n" );
+	}
+
+	void MatchLobby::on_map_loaded( const map_loaded_event_t& ) {
+		m_mark_word = "none";
+		m_mark_side = "none";
+	}
+
+	void MatchLobby::note_cheat_mark( const mark_check_t& check ) noexcept {
+		// by coop_role_t.
+		static constexpr const char* sides[]{ "sp", "coop_host", "coop_guest" };
+
+		m_mark_side = sides[ static_cast< std::size_t >( check.m_role ) ];
+
+		// the mark counts on the host's server, which a guest can't see.
+		if( check.m_role == coop_role_t::guest || !check.m_session )
+			m_mark_word = "unknown";
+		else if( !check.m_marked )
+			m_mark_word = "clean";
+		else if( !check.m_clean_run )
+			m_mark_word = "not_tried";
+		else
+			m_mark_word = check.m_cleared ? "cleared" : "failed";
+	}
+
+	void MatchLobby::report( Report& report ) const {
+		report.state( "clear_cheat_mark", m_mark_word );
+		report.value( "side", m_mark_side );
 	}
 }

@@ -91,9 +91,11 @@ namespace p2sr {
 		if( !cvar || !cvar->valid( ) || !visit )
 			return false;
 
-		// the list is linked. max_commands ends it if it is damaged.
 		const sdk::ConCommandBase* command = cvar->m_pConCommandList( );
+		if( !command )
+			return false;
 
+		// the list is linked. max_commands ends it if it is damaged.
 		for( std::size_t count = 0; command && count < max_commands; ++count, command = command->m_pNext ) {
 			const char* name = command->m_pszName;
 			const char* help = command->m_pszHelpString;
@@ -102,7 +104,7 @@ namespace p2sr {
 				visit( context, name, help ? help : "", command->m_nFlags );
 		}
 
-		return true;
+		return !command;
 	}
 
 	bool visit_command_arguments( sdk::ICvar* cvar, const char* line, console_argument_visit_fn_t visit,

@@ -34,6 +34,9 @@ namespace p2sr {
 	void plugin_block_status( const blocked_plugins_t& blocked, bool hooked, const char* problem, char* out,
 	                          std::size_t size ) noexcept;
 
+	// the state of the block, for the demos: whether it is there, and how many plugins it kept out, never which.
+	void report_plugin_block( Report& report, const blocked_plugins_t& blocked, bool hooked, const char* problem );
+
 	// keeps other server plugins, such as SourceAutoRecord, out of the game (docs/re/server_plugins.md): the call that
 	// loads each addons/*.vdf is rewritten as soon as the engine is mapped, before its code runs. without the call
 	// plugins load as before, and the engine bridge marks such a run unverified.
@@ -48,6 +51,7 @@ namespace p2sr {
 		// tells the player what it kept out.
 		void        first_frame( ) override;
 		std::string status( ) const override;
+		void        report( Report& report ) const override;
 
 		// the call is rewritten: from here on no plugin loads.
 		bool hooked( ) const noexcept {

@@ -24,6 +24,8 @@ namespace p2sr::settings {
 		client( ).require( install( config( ), client_sources( ) ),
 		                   "feature settings: the config refused a feature row's setting" );
 
+		m_ready_binds.set_source( engine_callback< &EngineBridge::key_binding >, &client( ) );
+
 		listen< &FeatureSettings::on_frame >( );
 	}
 
@@ -51,6 +53,10 @@ namespace p2sr::settings {
 		sources.m_locked      = component_callback< &FeatureSettings::row_lock >;
 
 		return sources;
+	}
+
+	void FeatureSettings::report( Report& report ) const {
+		m_ready_binds.report( report );
 	}
 
 	// value is what counts here: a place or a hold bind may stand in for the player's own.

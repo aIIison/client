@@ -8,6 +8,7 @@
 #include "fps/heavy_entities.h"
 #include "json.h"
 #include "linux_build.h"
+#include "report_test_support.h"
 #include "server/edict.h"
 #include "server/network_property.h"
 #include "settings/feature_settings.h"
@@ -440,7 +441,38 @@ namespace p2sr::tests {
 			return blocked.m_count.load( ) == blocked_plugins_t::max_plugins && blocked.m_dropped == 2;
 		}
 
+		// the block as a demo tells of it.
+		struct plugin_report_t {
+			bool              m_hooked{ };
+			const char*       m_problem{ };
+			blocked_plugins_t m_blocked{ };
+
+			void report( Report& report ) const {
+				report_plugin_block( report, m_blocked, m_hooked, m_problem );
+			}
+		};
+
+		// with no plugin about, a demo still says whether one could have loaded.
+		bool test_plugin_block_report( ) {
+			plugin_report_t block;
+			const bool      unknown = states_of( block )[ "server_plugin_block" ] == "unknown blocked=0";
+
+			block.m_problem        = "the engine's plugin loader wasn't found";
+			const bool unavailable = states_of( block )[ "server_plugin_block" ] == "unavailable blocked=0";
+
+			block.m_problem      = nullptr;
+			block.m_hooked       = true;
+			const bool installed = states_of( block )[ "server_plugin_block" ] == "installed blocked=0";
+
+			// a plugin is counted, and not named.
+			add_blocked_plugin( block.m_blocked, "addons/sar" );
+			const bool counted = states_of( block )[ "server_plugin_block" ] == "installed blocked=1";
+
+			return unknown && unavailable && installed && counted;
+		}
+
 		constexpr test_t tests[]{
+		    { "fixes_plugin_block_report", test_plugin_block_report },
 		    { "fixes_ugc_download_signatures", test_ugc_download_signatures },
 		    { "fixes_ugc_download_guard", test_ugc_download_guard },
 		    { "fixes_server_fix_signatures", test_server_fix_signatures },

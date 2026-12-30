@@ -10,11 +10,14 @@
 #include "hud/crosshair.h"
 #include "linux_build.h"
 #include "opcodes.h"
+#include "os.h"
+#include "report_test_support.h"
 #include "server/entities.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
 #include "signature_patch.h"
 #include "tests.h"
+#include "visuals/angle_decay.h"
 #include "visuals/crosshair_scale.h"
 #include "visuals/hold_fov.h"
 #include "visuals/splitscreen_fullscreen.h"
@@ -26,6 +29,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace p2sr::tests {
@@ -680,7 +685,160 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// -- what a demo says of the holds and the angle decay rows --
+
+		// one hold on two made-up copies of the write, with its row.
+		struct held_row_t {
+			explicit held_row_t( const char* name, held_cvar_t cvar ) : m_name{ name } {
+				cvar_write_patch( held_write( cvar ), skipped_call( ), m_call );
+
+				for( std::vector< std::uint8_t >& copy : m_copies )
+					copy = m_call;
+
+				m_hold.install( { m_copies[ 0 ].data( ), m_copies[ 1 ].data( ) }, cvar );
+			}
+
+			void report( Report& report ) const {
+				m_hold.report( report, m_name, m_on, "off" );
+			}
+
+			std::string after( bool on ) {
+				m_on = on;
+				m_hold.set_enabled( on );
+
+				return states_of( *this )[ m_name ];
+			}
+
+			const char*                 m_name;
+			bool                        m_on{ };
+			std::vector< std::uint8_t > m_call;
+			std::vector< std::uint8_t > m_copies[ CvarHold::copy_count ];
+			CvarHold                    m_hold;
+		};
+
+		// the row stays the same while its patch goes in, fails at the second copy, and goes in again.
+		bool test_hold_reports( ) {
+			held_row_t fov{ "hold_fov", held_cvar_t::fov };
+			held_row_t gun{ "hold_viewmodel_fov", held_cvar_t::viewmodel_fov };
+
+			const bool off = states_of( fov )[ "hold_fov" ] == "off copies=2 held=0";
+			const bool on  = fov.after( true ) == "on copies=2 held=2" && gun.after( true ) == "on copies=2 held=2" &&
+			                fov.after( false ) == "off copies=2 held=0";
+
+			// something else stands in the second copy: the first is put back.
+			fov.m_copies[ 1 ][ 0 ] = x86::nop;
+			const bool failed      = fov.after( true ) == "failed copies=2 held=0" && fov.m_copies[ 0 ] == fov.m_call;
+			const bool sibling     = states_of( gun )[ "hold_viewmodel_fov" ] == "on copies=2 held=2";
+
+			fov.m_copies[ 1 ]    = fov.m_call;
+			const bool recovered = fov.after( true ) == "on copies=2 held=2";
+
+			// another tool takes a copy over: nobody knows what it does with ours.
+			fov.m_copies[ 0 ][ 0 ] = x86::int3;
+			const bool lost        = fov.after( false ) == "unknown copies=2 held=0";
+
+			fov.m_copies[ 0 ] = fov.m_call;
+			const bool again  = fov.after( true ) == "on copies=2 held=2";
+
+			return off && on && failed && sibling && recovered && lost && again;
+		}
+
+		// the two rows on a made-up ApplyMouse, which only has to be long enough to hook, and a call in it.
+		struct decay_rows_t {
+			static constexpr std::size_t call_at{ 32 };
+			static constexpr std::size_t prologue{ 5 };
+
+			decay_rows_t( ) {
+				const std::size_t size = os::page_size( );
+				m_code                 = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write_execute ) );
+
+				std::memset( m_code, x86::nop, size );
+				m_code[ call_at ] = x86::call_rel32;
+				install( prologue );
+			}
+
+			~decay_rows_t( ) {
+				m_view.remove( );
+				os::free_pages( m_code, os::page_size( ) );
+			}
+
+			decay_rows_t( const decay_rows_t& )            = delete;
+			decay_rows_t& operator=( const decay_rows_t& ) = delete;
+
+			// too short a prologue can't be hooked.
+			void install( std::size_t moved ) {
+				const Address code{ m_code };
+				m_view.install( { found_signature_t{ code, moved, {} } }, { code.add( call_at ), x86::branch_size } );
+			}
+
+			void report( Report& report ) const {
+				m_view.report_minor( report, m_minor, "off" );
+				m_view.report_small( report, m_small, "off" );
+			}
+
+			void set( bool minor, bool small_angles ) {
+				m_minor = minor;
+				m_small = small_angles;
+				m_view.set_minor_enabled( minor );
+				m_view.set_small_enabled( small_angles );
+			}
+
+			// Linux has no arc cosine to replace, so its row always says so.
+			bool say( const char* minor, const char* small_angles ) const {
+				states_t states = states_of( *this );
+
+				return states[ "no_minor_angle_decay" ] == ( os::linux_build ? "unsupported" : minor ) &&
+				       states[ "no_small_angle_decay" ] == small_angles;
+			}
+
+			std::uint8_t* m_code{ };
+			AngleDecay    m_view;
+			bool          m_minor{ };
+			bool          m_small{ };
+		};
+
+		bool test_angle_decay_reports( ) {
+			decay_rows_t rows;
+			const bool   off = rows.say( "off", "off" );
+
+			rows.set( true, true );
+			const bool on = rows.say( "on", "on" );
+
+			rows.set( false, true );
+			const bool one = rows.say( "off", "on" );
+
+			// the arc cosine's call isn't what it was, and then it is again.
+			rows.m_code[ decay_rows_t::call_at ] = x86::nop;
+			rows.set( true, true );
+			const bool minor_failed = rows.say( "failed", "on" );
+
+			rows.m_code[ decay_rows_t::call_at ] = x86::call_rel32;
+			rows.set( true, true );
+			const bool recovered = rows.say( "on", "on" );
+
+			// ApplyMouse can't be hooked, and then it can.
+			rows.set( false, false );
+			rows.install( 1 );
+			rows.set( true, true );
+			const bool small_failed = rows.say( "on", "failed" );
+
+			rows.set( false, false );
+			rows.install( decay_rows_t::prologue );
+			rows.set( true, true );
+			const bool both = rows.say( "on", "on" );
+
+			// another tool changed the call after us.
+			rows.m_code[ decay_rows_t::call_at ] = x86::nop;
+			rows.set( false, true );
+			const bool lost = rows.say( "unknown", "on" );
+
+			rows.set( false, false );
+			return off && on && one && minor_failed && recovered && small_failed && both && lost;
+		}
+
 		constexpr test_t tests[]{
+		    { "fixes_hold_reports", test_hold_reports },
+		    { "fixes_angle_decay_reports", test_angle_decay_reports },
 		    { "fixes_hold_fov", test_hold_fov },
 		    { "fixes_hold_viewmodel_fov", test_hold_viewmodel_fov },
 		    { "fixes_viewmodel_signatures", test_viewmodel_signatures },
