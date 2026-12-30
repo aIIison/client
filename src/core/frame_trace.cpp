@@ -29,12 +29,12 @@ namespace p2sr {
 
 		game( ).set_frame_trace( m_metrics.get( ), member_callback< &FrameTrace::trace >, this );
 		get< GameDisplay >( ).render( ).set_frame_trace( m_metrics.get( ) );
-		vulkan_layer( ).set_metrics( m_metrics.get( ) );
+		vulkan_layer( ).frame_ends( ).set_metrics( m_metrics.get( ) );
 	}
 
 	void FrameTrace::remove( ) {
 		get< GameDisplay >( ).render( ).set_frame_trace( nullptr );
-		vulkan_layer( ).set_metrics( nullptr );
+		vulkan_layer( ).frame_ends( ).set_metrics( nullptr );
 		m_mouse_messages.stop( );
 	}
 

@@ -30,6 +30,7 @@ namespace p2sr::vk {
 	using VkQueue          = VkQueue_T*;
 	using VkSwapchainKHR   = std::uint64_t;
 	using VkSemaphore      = std::uint64_t;
+	using VkFence          = std::uint64_t;
 
 	enum VkStructureType : std::int32_t {
 		VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO                          = 3,
@@ -59,6 +60,7 @@ namespace p2sr::vk {
 		VK_STRUCTURE_TYPE_SET_LATENCY_MARKER_INFO_NV                  = 1000505002,
 		VK_STRUCTURE_TYPE_GET_LATENCY_MARKER_INFO_NV                  = 1000505003,
 		VK_STRUCTURE_TYPE_LATENCY_TIMINGS_FRAME_REPORT_NV             = 1000505004,
+		VK_STRUCTURE_TYPE_LATENCY_SUBMISSION_PRESENT_ID_NV            = 1000505005,
 		VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV            = 1000505007,
 	};
 
@@ -194,6 +196,27 @@ namespace p2sr::vk {
 		VkSwapchainKHR       oldSwapchain;
 	};
 
+	struct VkSemaphoreSubmitInfo {
+		VkStructureType sType;
+		const void*     pNext;
+		VkSemaphore     semaphore;
+		std::uint64_t   value;
+		std::uint64_t   stageMask;
+		std::uint32_t   deviceIndex;
+	};
+
+	struct VkSubmitInfo2 {
+		VkStructureType              sType;
+		const void*                  pNext;
+		VkFlags                      flags;
+		std::uint32_t                waitSemaphoreInfoCount;
+		const VkSemaphoreSubmitInfo* pWaitSemaphoreInfos;
+		std::uint32_t                commandBufferInfoCount;
+		const void*                  pCommandBufferInfos;
+		std::uint32_t                signalSemaphoreInfoCount;
+		const VkSemaphoreSubmitInfo* pSignalSemaphoreInfos;
+	};
+
 	struct VkPresentInfoKHR {
 		VkStructureType       sType;
 		const void*           pNext;
@@ -230,6 +253,12 @@ namespace p2sr::vk {
 		VkStructureType sType;
 		const void*     pNext;
 		VkBool32        latencyModeEnable;
+	};
+
+	struct VkLatencySubmissionPresentIdNV {
+		VkStructureType sType;
+		const void*     pNext;
+		std::uint64_t   presentID;
 	};
 
 	struct VkLatencySleepModeInfoNV {
@@ -379,6 +408,7 @@ namespace p2sr::vk {
 	using PFN_vkGetPhysicalDeviceFeatures2         = void( __stdcall* )( VkPhysicalDevice, void* features );
 	using PFN_vkCreateSwapchainKHR                 = VkResult( __stdcall* )( VkDevice, const void* create_info, const void* allocator, VkSwapchainKHR* swapchain );
 	using PFN_vkDestroySwapchainKHR                = void( __stdcall* )( VkDevice, VkSwapchainKHR, const void* allocator );
+	using PFN_vkQueueSubmit2                       = VkResult( __stdcall* )( VkQueue, std::uint32_t count, const VkSubmitInfo2* submits, VkFence fence );
 	using PFN_vkQueuePresentKHR                    = VkResult( __stdcall* )( VkQueue, const VkPresentInfoKHR* );
 	using PFN_vkWaitForPresentKHR                  = VkResult( __stdcall* )( VkDevice, VkSwapchainKHR, std::uint64_t present_id, std::uint64_t timeout );
 	using PFN_vkCreateSemaphore                    = VkResult( __stdcall* )( VkDevice, const VkSemaphoreCreateInfo*, const void* allocator, VkSemaphore* semaphore );

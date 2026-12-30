@@ -79,14 +79,12 @@ namespace p2sr {
 		}
 
 		// the client waits: the layer has a way of its own only while the pacing test forces ours.
-		const char*         why   = layer.path( ) != latency_path_t::client ? "p2sr_pacing_test" : layer.problem( );
-		const std::uint32_t timed = limiter.present_timing( ).m_presents.load( std::memory_order_relaxed );
+		const char* why = layer.path( ) != latency_path_t::client ? "p2sr_pacing_test" : layer.problem( );
 
 		std::snprintf( text, sizeof( text ),
-		               "client pacing, interval %.3f ms, %llu frames paced, %u Presents timed; priority %s; no Reflex or "
-		               "Anti-Lag 2: %s",
-		               limiter.pace_interval_ms( ), static_cast< unsigned long long >( limiter.paced( ) ), timed,
-		               priority, why );
+		               "client pacing, %llu frames timed, %llu paced; priority %s; no Reflex or Anti-Lag 2: %s",
+		               static_cast< unsigned long long >( layer.frame_ends( ).paced( ) ),
+		               static_cast< unsigned long long >( limiter.paced( ) ), priority, why );
 
 		return text;
 	}

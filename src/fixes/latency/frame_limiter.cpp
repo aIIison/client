@@ -1,7 +1,9 @@
 #include "frame_limiter.h"
 
 #include "abi.h"
+#include "bridge/engine_bridge.h"
 #include "client.h"
+#include "client/globals.h"
 #include "engine/engine.h"
 #include "report.h"
 #include "stack.h"
@@ -37,9 +39,13 @@ namespace p2sr {
 		// Presents further apart than this leave the pacing.
 		constexpr auto stale_ns = static_cast< std::int64_t >( LatencyPacer::stale_after * nanoseconds_per_second );
 
-		std::int64_t steady_ns( ) noexcept {
-			const auto since = os::wait_clock_t::now( ).time_since_epoch( );
-			return std::chrono::duration_cast< os::wait_duration_t >( since ).count( );
+		// a time of the steady clock in seconds.
+		double seconds( std::int64_t ns ) noexcept {
+			return static_cast< double >( ns ) / nanoseconds_per_second;
+		}
+
+		double steady_seconds( ) noexcept {
+			return seconds( os::steady_ns( ) );
 		}
 
 		// the check's "not yet". the engine's 1 ms sleep while 2.25 ms remain reads the target less the interval:
@@ -108,12 +114,23 @@ namespace p2sr {
 		if( !sdk::engine( ).contains( ready.lead( ) ) || !&sdk::Plat_FloatTime )
 			return;
 
+		// the render thread may present a frame from the moment its drawing is recorded.
+		game( ).set_frame_recorded( [] { vulkan_layer( ).frame_recorded( ); } );
+
+		// without the client's clock the pacing doesn't know which frames simulate.
+		m_globals = &sdk::gpGlobals;
+
 		// the check waits from its first call on.
 		m_wait.open( );
 		m_FrameReady.install_at_call< &FrameReady >( ready );
 	}
 
 	void FrameLimiter::remove( ) {
+		if( wait_available( ) ) {
+			game( ).set_frame_recorded( nullptr );
+			vulkan_layer( ).frame_ends( ).set_pacing( false );
+		}
+
 		m_FrameReady.remove( );
 
 		// the tail first, so no carry is left for a host call without the fix.
@@ -128,6 +145,7 @@ namespace p2sr {
 
 		// forget what the last frames left.
 		m_last_start   = 0.0;
+		m_ready_at     = 0.0;
 		m_returned_at  = 0.0;
 		m_call_gap     = call_gap_t{ };
 		m_vendor_slept = false;
@@ -228,13 +246,12 @@ namespace p2sr {
 			return not_yet( accumulated, target );
 
 		frame_timing_t timing{ };
-		timing.m_now           = now;
-		timing.m_accumulated   = accumulated;
-		timing.m_target        = target ? *target : 0.0f;
-		timing.m_precise       = precise;
-		timing.m_last_start    = m_last_start;
-		timing.m_pace_interval = low_latency && !vendor ? pace( ) : 0.0;
-		timing.m_carried       = m_carried;
+		timing.m_now         = now;
+		timing.m_accumulated = accumulated;
+		timing.m_target      = target ? *target : 0.0f;
+		timing.m_precise     = precise;
+		timing.m_paced_start = low_latency && !vendor ? paced_start( ) : 0.0;
+		timing.m_carried     = m_carried;
 
 		// how long until the frame is due? a carry from the last frame holds this one too, even with the limiter just
 		// switched off or fps_max just changed.
@@ -253,14 +270,8 @@ namespace p2sr {
 		m_waits.fetch_add( 1, std::memory_order_relaxed );
 
 		// is it the pacing that holds this frame?
-		if( timing.m_pace_interval > 0.0 ) {
-			frame_timing_t unpaced  = timing;
-			unpaced.m_last_start    = 0.0;
-			unpaced.m_pace_interval = 0.0;
-
-			if( due > frame_due( unpaced ) )
-				m_paced.fetch_add( 1, std::memory_order_relaxed );
-		}
+		if( due == timing.m_paced_start )
+			m_paced.fetch_add( 1, std::memory_order_relaxed );
 
 		// far from due: wait until the outer loop's time before it and say "not yet", so the next call reads fresh
 		// input and arrives about when the frame is due.
@@ -313,25 +324,19 @@ namespace p2sr {
 		const bool           vendor = path != latency_path_t::client;
 		m_path.store( path, std::memory_order_relaxed );
 
-		// the client's pacing and the driver's wait both follow the Presents.
-		m_timing.m_enabled.store( low_latency || vendor, std::memory_order_relaxed );
+		// the driver's wait follows the Presents, the client's pacing how the frames end.
+		m_timing.m_enabled.store( vendor, std::memory_order_relaxed );
 
 		// both threads' priority goes with Low latency alone.
 		m_timing.m_raise_priority.store( low_latency, std::memory_order_relaxed );
 		update_priority( low_latency );
 
-		// frames are marked while the vendor's path runs or its timings are collected.
+		// the client's pacing steps aside for a vendor's path: the two would only add their waits.
+		layer.frame_ends( ).set_pacing( low_latency && !vendor );
+		learn_frame_ends( );
+
+		// frames are marked while a path runs or its timings are collected.
 		marked = ( low_latency || vendor ) && layer.marking( );
-
-		// the client's pacing steps aside meanwhile: the two would only add their waits.
-		const bool pacing = low_latency && !vendor;
-
-		if( !pacing && ( m_seen_presents || m_pacer.interval( ) > 0.0 ) ) {
-			m_pacer.reset( );
-			m_seen_presents    = 0;
-			m_last_returned_ns = 0;
-			m_pace_ms.store( 0.0f, std::memory_order_relaxed );
-		}
 
 		return vendor;
 	}
@@ -372,42 +377,37 @@ namespace p2sr {
 
 	bool FrameLimiter::presents_recent( ) const noexcept {
 		const std::int64_t returned = m_timing.m_returned_ns.load( std::memory_order_relaxed );
-		return returned && steady_ns( ) - returned <= stale_ns;
+		return returned && os::steady_ns( ) - returned <= stale_ns;
 	}
 
-	// the shortest time between two frame starts now; 0: no pacing.
-	double FrameLimiter::pace( ) noexcept {
-		if( m_forced_interval > 0.0 ) {
-			m_pace_ms.store( static_cast< float >( m_forced_interval * 1000.0 ), std::memory_order_relaxed );
-			return m_forced_interval;
+	// what the Vulkan layer saw since the last look, and when the game simulates next.
+	void FrameLimiter::learn_frame_ends( ) noexcept {
+		for( frame_end_t end{ }; vulkan_layer( ).frame_ends( ).take( end ); )
+			m_pacer.finished( { end.m_frame, seconds( end.m_submitted ), seconds( end.m_finished ), seconds( end.m_shown ) } );
+
+		// once a frame: the last one started at m_last_start and left this much of a tick.
+		if( m_ready_at > 0.0 )
+			return;
+
+		m_ready_at  = steady_seconds( );
+		m_next_tick = 0.0;
+
+		if( const sdk::CGlobalVarsBase* globals = m_globals ? *m_globals : nullptr ) {
+			const double left = 1.0 - static_cast< double >( globals->interpolation_amount );
+			const double ago  = sdk::Plat_FloatTime( ) - m_last_start;
+			m_next_tick       = m_ready_at - ago + left * static_cast< double >( globals->interval_per_tick );
 		}
+	}
 
-		// has the presenting thread timed a new Present?
-		const std::uint32_t presents = m_timing.m_presents.load( std::memory_order_acquire );
+	// when Low latency starts the next frame, in tier0's clock; 0: at once.
+	double FrameLimiter::paced_start( ) noexcept {
+		if( m_forced_interval > 0.0 )
+			return m_last_start > 0.0 ? m_last_start + m_forced_interval : 0.0;
 
-		if( presents != m_seen_presents ) {
-			const std::int64_t  returned = m_timing.m_returned_ns.load( std::memory_order_relaxed );
-			const std::int64_t  held     = m_timing.m_held_ns.load( std::memory_order_relaxed );
-			const std::uint32_t count    = m_seen_presents ? presents - m_seen_presents : 1;
+		const double now   = steady_seconds( );
+		const double start = m_pacer.start( vulkan_layer( ).next_frame( ), now, m_next_tick );
 
-			// the time between two Presents, over all that came since the last look.
-			double since = 0.0;
-			if( m_last_returned_ns && returned > m_last_returned_ns )
-				since = static_cast< double >( returned - m_last_returned_ns ) / nanoseconds_per_second / count;
-
-			m_pacer.present( static_cast< double >( held ) / nanoseconds_per_second, since );
-			m_seen_presents    = presents;
-			m_last_returned_ns = returned;
-		}
-
-		// no Present for a while (a load): start over.
-		else if( m_last_returned_ns && steady_ns( ) - m_last_returned_ns > stale_ns ) {
-			m_pacer.reset( );
-			m_last_returned_ns = 0;
-		}
-
-		m_pace_ms.store( static_cast< float >( m_pacer.interval( ) * 1000.0 ), std::memory_order_relaxed );
-		return m_pacer.interval( );
+		return start > now ? sdk::Plat_FloatTime( ) + ( start - now ) : 0.0;
 	}
 
 	void FrameLimiter::wait_for( double seconds ) noexcept {
@@ -421,9 +421,14 @@ namespace p2sr {
 
 		// the layer marks the frame from its start to CEngine::Frame's tail.
 		if( marked ) {
-			vulkan_layer( ).frame_begin( );
-			m_vendor_frame = true;
+			const std::uint64_t frame   = vulkan_layer( ).frame_begin( );
+			const double        started = steady_seconds( );
+			m_vendor_frame              = true;
+
+			m_pacer.started( frame, m_ready_at, started, m_next_tick > 0.0 && started >= m_next_tick );
 		}
+
+		m_ready_at = 0.0;
 	}
 
 	// -- the arithmetic --
@@ -449,10 +454,9 @@ namespace p2sr {
 		if( capped && accumulated < target )
 			due = now + static_cast< double >( target ) - static_cast< double >( accumulated );
 
-		// the pacing's interval after the last frame started.
-		const bool paced = std::isfinite( timing.m_pace_interval ) && timing.m_pace_interval > 0.0;
-		if( paced && timing.m_last_start > 0.0 )
-			due = std::max( due, timing.m_last_start + timing.m_pace_interval );
+		// the pacing's start.
+		if( std::isfinite( timing.m_paced_start ) )
+			due = std::max( due, timing.m_paced_start );
 
 		// the new time, in the float the host call passes (host_frame_time): waiting for the rest keeps the carry from
 		// being counted twice; rounding the frame time up would count it anyway.

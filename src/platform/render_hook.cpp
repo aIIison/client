@@ -266,16 +266,15 @@ namespace p2sr {
 		DisplayAdjustments* const display  = instance->m_display.load( std::memory_order_acquire );
 		const bool                adjusted = instance->draw_over_frame( device, display );
 
-		// Low latency's pacing: one relaxed load while it's off.
-		PresentTimer timer;
-		timer.begin( instance->m_timing.load( std::memory_order_acquire ) );
+		// the frame limiter's: two relaxed loads while nothing asks for it.
+		PresentTimer timer{ instance->m_timing.load( std::memory_order_acquire ) };
 
 		// the frame this Present shows, for the frame trace and the vendor's path: the
 		// Vulkan layer carries both to the Vulkan present DXVK makes later, on its own thread.
 		const std::uint32_t traced = metrics ? metrics->present_frame( called ) : 0;
-		const std::uint64_t frame  = vulkan_layer( ).present_begin( traced );
+		vulkan_layer( ).present_begin( traced );
 		const HRESULT       result = original( device, source, destination, window, dirty );
-		vulkan_layer( ).present_end( frame );
+		vulkan_layer( ).present_end( );
 		timer.end( );
 
 		if( metrics )
@@ -378,9 +377,9 @@ namespace p2sr {
 		draw_ui( display );
 		const bool          adjusted = display && display->draw_final_pass( device );
 		const present_fn_t  original = m_original_present.load( std::memory_order_acquire );
-		const std::uint64_t frame    = vulkan_layer( ).present_begin( 0 );
+		vulkan_layer( ).present_begin( 0 );
 		const HRESULT       result   = original( device, nullptr, nullptr, nullptr, nullptr );
-		vulkan_layer( ).present_end( frame );
+		vulkan_layer( ).present_end( );
 		const std::int64_t after = steady_us( );
 		if( adjusted )
 			display->end_present( device );

@@ -16,6 +16,8 @@ namespace p2sr {
 
 	namespace sdk {
 		struct CEngine;
+		struct CGlobalVars;
+		using CGlobalVarsBase = CGlobalVars;
 	}
 
 	// the patched CEngine::Frame tail, reached through a register thunk (frame_limiter.cpp).
@@ -44,9 +46,8 @@ namespace p2sr {
 		// hold the frame until that interval is reached.
 		bool m_precise{ };
 
-		// Low latency: start no earlier than this long after the last frame started; 0: no pacing.
-		double m_last_start{ };
-		double m_pace_interval{ };
+		// Low latency: start no earlier than this; 0: no pacing.
+		double m_paced_start{ };
 
 		// what the last frame carried into this one: at least min_fresh_time of new time has to pass, whatever the
 		// limiter's setting.
@@ -115,6 +116,11 @@ namespace p2sr {
 			return m_low_latency.load( std::memory_order_relaxed );
 		}
 
+		// the display's refresh rate in Hz, for the pacing under vsync; 0 while it isn't known. game thread.
+		void set_refresh_rate( std::int32_t rate ) noexcept {
+			m_pacer.set_rate( rate );
+		}
+
 		// what the presenting thread reports to the pacing; the render hook takes it (RenderHook::set_present_timing).
 		present_timing_t& present_timing( ) noexcept {
 			return m_timing;
@@ -124,13 +130,9 @@ namespace p2sr {
 			return m_timing;
 		}
 
-		// for p2sr_feature: frames held by the pacing or the driver's own wait, and the pacing's interval.
+		// for p2sr_feature: frames held by the pacing or the driver's own wait.
 		std::uint64_t paced( ) const noexcept {
 			return m_paced.load( std::memory_order_relaxed );
-		}
-
-		float pace_interval_ms( ) const noexcept {
-			return m_pace_ms.load( std::memory_order_relaxed );
 		}
 
 		bool priority_raised( ) const noexcept {
@@ -171,7 +173,8 @@ namespace p2sr {
 		void   update_priority( bool raise ) noexcept;
 		bool   driver_wait( ) noexcept;
 		bool   presents_recent( ) const noexcept;
-		double pace( ) noexcept;
+		void   learn_frame_ends( ) noexcept;
+		double paced_start( ) noexcept;
 		void   wait_for( double seconds ) noexcept;
 		void   start_frame( double at, bool marked ) noexcept;
 
@@ -194,12 +197,15 @@ namespace p2sr {
 		double          m_last_start{ };
 		double          m_returned_at{ };
 
-		// Low latency: the pacing, and the newest Present it has seen.
+		// Low latency: the pacing, when the game was ready for the next frame (steady clock, 0: not yet), and when it
+		// simulates next.
 		std::atomic_bool m_low_latency{ };
 		present_timing_t m_timing;
 		LatencyPacer     m_pacer;
-		std::uint32_t    m_seen_presents{ };
-		std::int64_t     m_last_returned_ns{ };
+		double           m_ready_at{ };
+		double           m_next_tick{ };
+
+		sdk::CGlobalVarsBase* const* m_globals{ };
 		double           m_forced_interval{ };
 
 		// the game thread's own priority, to give back.
@@ -215,7 +221,6 @@ namespace p2sr {
 		// for p2sr_feature.
 		std::atomic< std::uint64_t > m_waits{ };
 		std::atomic< std::uint64_t > m_paced{ };
-		std::atomic< float >         m_pace_ms{ };
 	};
 
 }

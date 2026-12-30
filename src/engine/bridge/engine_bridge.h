@@ -588,6 +588,11 @@ namespace p2sr {
 			m_key_releases.set_frame_trace( metrics );
 		}
 
+		// who is told, on the game thread, that a frame's drawing is recorded; null for nobody.
+		void set_frame_recorded( void ( *recorded )( ) ) noexcept {
+			m_frame_recorded = recorded;
+		}
+
 	private:
 		// the development commands look at everything here.
 		friend class DebugCommands;
@@ -826,6 +831,8 @@ namespace p2sr {
 		status_fn_t   m_status{ };
 		void*         m_status_context{ };
 		FrameMetrics* m_metrics{ };
+
+		void ( *m_frame_recorded )( ){ };
 		trace_fn_t    m_trace{ };
 		void*         m_trace_context{ };
 

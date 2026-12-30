@@ -742,8 +742,13 @@ namespace p2sr {
 		// the frame trace's render stages: one relaxed load while it isn't recording.
 		if( stage == sdk::FRAME_RENDER_START && m_metrics )
 			m_metrics->record_render_start( );
-		else if( stage == sdk::FRAME_RENDER_END && m_metrics )
-			m_metrics->record_render_end( );
+		else if( stage == sdk::FRAME_RENDER_END ) {
+			if( m_metrics )
+				m_metrics->record_render_end( );
+
+			if( m_frame_recorded )
+				m_frame_recorded( );
+		}
 	}
 
 	void EngineBridge::FrameStageNotify( sdk::IBaseClientDLL* client, int stage ) {
