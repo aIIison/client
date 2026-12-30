@@ -261,7 +261,8 @@ namespace p2sr::restart {
 		                   events.add_listener< cm_timer_start_event_t >( member_callback< &Restart::on_start >,
 		                                                                  this ) &&
 		                   events.add_listener< frame_event_t >( member_callback< &Restart::on_frame >, this ) &&
-		                   events.add_listener< level_end_event_t >( member_callback< &Restart::on_level_end >, this );
+		                   events.add_listener< level_end_event_t >( member_callback< &Restart::on_level_end >, this ) &&
+		                   events.add_listener< map_loaded_event_t >( member_callback< &Restart::on_map_loaded >, this );
 		m_installed = true;
 
 		if( !added )
@@ -301,6 +302,9 @@ namespace p2sr::restart {
 		report.state( "coop_run_reset", m_reset_map ? "waiting" : "off" );
 		report.value( "partner_confirmed", m_reset_wait.confirmed( ) );
 		report.value( "own_progress", coop_lobby::progress_word( m_reset_wait.progress( ) ) );
+
+		const bool guest = m_sources.m_state && m_sources.m_state->m_coop_role == coop_role_t::guest;
+		m_dialogue.report( report, "coop_run_dialogue_reset", guest );
 	}
 
 	void Restart::say_once( const char* why ) {
@@ -417,6 +421,10 @@ namespace p2sr::restart {
 		m_reset_map = nullptr;
 	}
 
+	void Restart::on_map_loaded( const map_loaded_event_t& ) {
+		m_dialogue.level_loaded( );
+	}
+
 	// -- the chamber and the run --
 
 	bool Restart::restart_quickly( ) {
@@ -472,7 +480,7 @@ namespace p2sr::restart {
 	// once that arrived, as the level change would drop it. no new session: its copy of the calibration
 	// progress only picks the map of a menu start, and this start names its own (docs/re/coop.md).
 	bool Restart::reset_coop( const char* map ) {
-		const coop_lobby::reset_result_t result = coop_lobby::reset_progress( m_sources.m_reset.m_coop );
+		const coop_lobby::reset_result_t result = coop_lobby::reset_progress( m_sources.m_reset.m_coop, m_dialogue );
 		if( result == coop_lobby::reset_result_t::refused ) {
 			say_once( "[p2sr] restart: the game refused the progress reset" );
 			return false;

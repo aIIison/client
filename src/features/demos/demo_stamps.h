@@ -207,6 +207,9 @@ namespace p2sr::demos {
 		// the Settings rows' values by place holding now, written at each file's start. null: none.
 		void ( *m_places )( void* context, std::vector< stamp::place_t >& places ){ };
 
+		// the custom actions that could run now (stamp::custom_action), written at each file's start. null: none.
+		void ( *m_ready_actions )( void* context, std::vector< stamp::MessageWriter >& actions ){ };
+
 		// asked once a frame. null: no frame's length is known, and no pause is timed.
 		void ( *m_frame )( void* context, stamp_frame_t& frame ){ };
 
@@ -284,7 +287,7 @@ namespace p2sr::demos {
 		// recording: one that starts later in the level has it too.
 		void command_seen( const seen_command_t& command, const char* refusal );
 
-		// a custom action ran or ended (custom_actions::run_text).
+		// a custom action ran or ended (custom_actions::run_text), or could run from now on (ready_actions).
 		void action_ran( std::uint32_t id, const std::string& run );
 
 		// so many keys went down or up that the client doesn't know all of them.
@@ -394,6 +397,7 @@ namespace p2sr::demos {
 		void write_content_mods( );
 		void write_content_hud( bool always );
 		void write_places( );
+		void write_ready_actions( );
 		void write_variable( const char* name, const char* value );
 
 		// demo_stamps_content.cpp: the game's files, VPKs and scripts.

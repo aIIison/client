@@ -1,6 +1,7 @@
 #include "blake3.h"
 #include "boards/board_runs.h"
 #include "config.h"
+#include "custom_actions/custom_actions.h"
 #include "demo_files/demo_carried.h"
 #include "demo_files/demo_entities.h"
 #include "demo_files/demo_lag.h"
@@ -1068,6 +1069,74 @@ namespace p2sr::tests {
 			return installed && recorded && lines;
 		}
 
+		using ready_actions_t = std::vector< custom_actions::ready_action_t >;
+
+		void add_ready_actions( void* context, std::vector< demos::stamp::MessageWriter >& messages ) {
+			for( const custom_actions::ready_action_t& action : *static_cast< const ready_actions_t* >( context ) )
+				messages.push_back( demos::stamp::custom_action( action.m_id, action.m_text ) );
+		}
+
+		// the custom actions in the start of a demo whose player has these.
+		std::vector< std::string > ready_in_a_demo( const std::vector< custom_actions::action_t >& actions ) {
+			namespace stamp = demos::stamp;
+			const TempFolder folder{ "ready_stamps" };
+			ready_actions_t  ready = custom_actions::ready_actions( actions, { settings::only_in::single_player, "" } );
+
+			Events                  events;
+			FakeSink                sink;
+			demos::DemoStamps       stamps;
+			demos::stamps_sources_t sources = stamp_sources( events, sink );
+			sources.m_context               = &ready;
+			sources.m_ready_actions         = &add_ready_actions;
+
+			// a recording in which the player presses nothing.
+			stamps.install( sources );
+			sink.open( );
+			const std::string path = folder.file( "demo.dem" );
+			sink.close( path, false );
+			stamps.flush_hashes( );
+			stamps.remove( );
+
+			stamp::report_t            report;
+			std::vector< std::string > found;
+
+			if( !stamp::read_file( path, report ) )
+				return { "unread" };
+
+			for( const stamp::entry_t& entry : report.m_entries ) {
+				if( entry.m_type == stamp::message_custom_action )
+					found.push_back( entry.m_name + " " + entry.m_value );
+			}
+
+			return found;
+		}
+
+		// a demo's start has every custom action that could run, before the player pressed anything, and none for a player
+		// without one. as many as there can be are all there.
+		bool test_ready_action_stamps( ) {
+			custom_actions::action_t duck;
+			duck.m_id    = 1;
+			duck.m_name  = "PLACEHOLDER";
+			duck.m_steps = { { custom_actions::step_kind_t::game_action, "+duck", "" } };
+
+			const std::vector< std::string > one = ready_in_a_demo( { duck } );
+
+			std::vector< custom_actions::action_t > most( custom_actions::CustomActions::max_actions, duck );
+			for( std::size_t index = 0; index < most.size( ); ++index )
+				most[ index ].m_id = static_cast< std::uint32_t >( index + 1 );
+
+			const std::size_t none = ready_in_a_demo( { } ).size( );
+			const std::size_t all  = ready_in_a_demo( most ).size( );
+
+			const bool passed = none == 0 && all == most.size( ) && one.size( ) == 1 &&
+			                    one[ 0 ] == "custom action 1 can run; press, anywhere: +duck";
+
+			if( !passed )
+				std::printf( "\n  none=%zu all=%zu one=%s\n", none, all, one.empty( ) ? "" : one[ 0 ].c_str( ) );
+
+			return passed;
+		}
+
 		constexpr test_t tests[]{
 		    { "demos stamps", test_stamps },
 		    { "demos long run stamps", test_long_run_stamps },
@@ -1078,6 +1147,7 @@ namespace p2sr::tests {
 		    { "demos content stamps", test_content_stamps },
 		    { "demos input stamps", test_input_stamps },
 		    { "demos place stamps", test_place_stamps },
+		    { "demos ready action stamps", test_ready_action_stamps },
 		};
 	}
 

@@ -1,8 +1,11 @@
 #include "key_remaps.h"
 
 #include "report.h"
+#include "settings/settings_keys.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdio>
 
 // which keys are remapped now, and what a remapped key runs.
 namespace p2sr::custom_actions {
@@ -54,19 +57,50 @@ namespace p2sr::custom_actions {
 			m_sources.m_active( m_sources.m_context, false );
 	}
 
-	// which key it is stays out of the state: the action's run has it.
+	bool KeyRemaps::overridden( std::size_t index ) const noexcept {
+		const std::int32_t code = m_remaps[ index ].m_code;
+
+		const auto same_key = [ code ]( const remap_t& remap ) { return remap.m_code == code; };
+		const auto newer    = m_remaps.begin( ) + static_cast< std::ptrdiff_t >( index ) + 1;
+
+		return std::any_of( newer, m_remaps.end( ), same_key );
+	}
+
+	// what each remapped key does now, the newest first, as event( ) looks for it.
 	void KeyRemaps::report( Report& report ) const {
-		constexpr std::size_t max_told{ 12 };
+		constexpr std::size_t max_told{ 16 };
+
+		int told{ };
+		int waiting{ };
+		int left_out{ };
 
 		report.state( "key_remaps", active( ) ? "replacing" : "none" );
-		report.value( "keys", static_cast< int >( m_remaps.size( ) ) );
 
-		for( std::size_t index = 0; index < m_remaps.size( ) && index < max_told; ++index ) {
+		for( std::size_t index = m_remaps.size( ); index-- > 0; ) {
+			if( overridden( index ) ) {
+				++waiting;
+				continue;
+			}
+
+			// as much as there is room for in a state.
 			const remap_t& remap = m_remaps[ index ];
+			char           text[ Report::max_text / ( max_told + 1 ) ];
 
-			report.value( "action", static_cast< int >( remap.m_owner ) );
-			report.value( "does", remap.m_action.c_str( ) );
+			const int size = std::snprintf( text, sizeof( text ), "%s does %s by %u",
+			                                settings::engine_key_name( remap.m_code ), remap.m_action.c_str( ),
+			                                remap.m_owner );
+
+			if( told == static_cast< int >( max_told ) || size >= static_cast< int >( sizeof( text ) ) ) {
+				++left_out;
+				continue;
+			}
+
+			report.value( "key", text );
+			++told;
 		}
+
+		report.value( "overridden", waiting );
+		report.value( "left_out", left_out );
 	}
 
 	bool KeyRemaps::event( std::int32_t code, bool pressed ) {

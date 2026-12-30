@@ -404,6 +404,7 @@ namespace p2sr::custom_actions {
 
 		++m_serial;
 		follow_filter( m_remaps.active( ) );
+		find_ready( );
 
 		return true;
 	}
@@ -417,6 +418,7 @@ namespace p2sr::custom_actions {
 		m_read_only = false;
 		m_unsaved   = false;
 		m_actions.clear( );
+		m_ready.clear( );
 		m_held_keys.clear( );
 		m_remaps.clear( );
 		m_active.clear( );
@@ -426,6 +428,7 @@ namespace p2sr::custom_actions {
 	bool CustomActions::changed( ) {
 		++m_serial;
 		follow_filter( m_remaps.active( ) );
+		find_ready( );
 		write( );
 
 		return true;

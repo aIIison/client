@@ -13,7 +13,9 @@
 #include "report.h"
 #include "step_rows.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -127,8 +129,9 @@ namespace p2sr::custom_actions {
 		targets.m_here    = settings_callback< &SettingsPart::m_feature_settings, &settings::FeatureSettings::here >;
 		targets.m_playing = component_callback< &KeyRuns::playing >;
 
-		// the demos have each run.
-		targets.m_ran = component_callback< &CustomActions::action_ran >;
+		// the demos have each run, and what could run.
+		targets.m_ran   = component_callback< &CustomActions::action_ran >;
+		targets.m_ready = component_callback< &CustomActions::action_ready >;
 
 		set_targets( targets );
 
@@ -147,15 +150,22 @@ namespace p2sr::custom_actions {
 		return custom_actions::read_step( config( ), get< game_options::GameOptionsScreen >( ).model( ), step, value );
 	}
 
-	// the actions that are on. what each one did as it ran is a record of its own (docs/verification.md, 0x83).
+	// the actions that are on, and how many could run. what each of those does, and what one did as it ran, are records
+	// of their own (docs/verification.md, 0x83).
 	void CustomActions::report( Report& report ) const {
-		constexpr std::size_t max_told{ 24 };
+		// room for the most there can be, each with its comma.
+		char        ids[ max_actions * 11 + 1 ]{ };
+		std::size_t size{ };
+
+		for( const active_t& active : m_active ) {
+			const int written = std::snprintf( ids + size, sizeof( ids ) - size, size ? ",%u" : "%u", active.m_id );
+			size              = std::min( size + static_cast< std::size_t >( written ), sizeof( ids ) - 1 );
+		}
 
 		report.state( "custom_actions", m_active.empty( ) ? "none" : "active" );
 		report.value( "count", static_cast< int >( m_active.size( ) ) );
-
-		for( std::size_t index = 0; index < m_active.size( ) && index < max_told; ++index )
-			report.value( "action", static_cast< int >( m_active[ index ].m_id ) );
+		report.value( "actions", ids );
+		report.value( "can_run", static_cast< int >( m_ready.size( ) ) );
 
 		m_remaps.report( report );
 	}
@@ -177,6 +187,10 @@ namespace p2sr::custom_actions {
 
 	void CustomActions::action_ran( const run_t& run ) {
 		get< demos::DemoStamps >( ).action_ran( run.m_action->m_id, run_text( run ) );
+	}
+
+	void CustomActions::action_ready( const ready_action_t& action ) {
+		get< demos::DemoStamps >( ).action_ran( action.m_id, action.m_text );
 	}
 
 	bool CustomActions::write_step( const step_t& step, const char* value ) {

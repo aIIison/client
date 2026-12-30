@@ -9,6 +9,7 @@
 #include "client/settings_part.h"
 #include "config.h"
 #include "coop/coop_link.h"
+#include "custom_actions/custom_actions.h"
 #include "custom_actions/key_runs.h"
 #include "demos.h"
 #include "engine_demo_recorder.h"
@@ -218,6 +219,13 @@ namespace p2sr::demos {
 			}
 		}
 
+		void stamp_ready_actions( void* context, std::vector< stamp::MessageWriter >& actions ) {
+			const custom_actions::CustomActions& list = client_of( context ).get< custom_actions::CustomActions >( );
+
+			for( const custom_actions::ready_action_t& action : list.ready( ) )
+				actions.push_back( stamp::custom_action( action.m_id, action.m_text ) );
+		}
+
 		// only a run's demos have to prove anything.
 		void demo_incomplete( void* context ) {
 			Client& client = client_of( context );
@@ -342,8 +350,9 @@ namespace p2sr::demos {
 		sources.m_command_sight = &stamp_command_sight;
 
 		// the settings.
-		sources.m_places   = &stamp_places;
-		sources.m_settings = crosshair_settings( client( ) );
+		sources.m_places        = &stamp_places;
+		sources.m_ready_actions = &stamp_ready_actions;
+		sources.m_settings      = crosshair_settings( client( ) );
 
 		sources.m_incomplete = &demo_incomplete;
 

@@ -322,6 +322,13 @@ namespace p2sr::viewsnaps {
 		void          write_setting( setting_id_t setting, const std::string& text );
 		std::uint32_t row_divider( ) const;
 
+		// who armed the snap: the player, or a load by itself, at the map load or only at the level's start.
+		enum class armed_by_t : std::uint8_t {
+			player,
+			map_load,
+			level_start,
+		};
+
 		// arming: the player's values are saved before the first step and put back by restore. set_mouse sets the mouse
 		// for a step, of whichever route.
 		bool        arm( std::size_t step, bool quiet );
@@ -332,8 +339,30 @@ namespace p2sr::viewsnaps {
 		void        hold( const char* name, const std::string& text );
 		void        restore( );
 		void        disarm( );
-		bool        load_arms( ) const;
 		bool        arm_key_set( ) const;
+
+		// what the last load did with the route's first snap, for the demos: by the rules, the settings and the route, not
+		// by what the hint shows. what the player arms or puts back later doesn't change it.
+		enum class load_answer_t : std::uint8_t {
+			none,                // no load yet, or viewsnaps were off
+			not_challenge_mode,  // where no load may arm
+			switched_off,        // Arm when the map loads is
+			no_route,            // none here that a load arms
+			no_key,              // Arm next snap has none
+			failed,              // the mouse couldn't be set
+			armed,
+		};
+
+		// may a load arm here, and what stands in its way? armed: nothing does.
+		load_answer_t judge_load( ) const;
+
+		// loads arm here, as far as the rules and the row go.
+		bool load_allowed( ) const noexcept {
+			return m_load_answer > load_answer_t::switched_off;
+		}
+
+		// arms the first snap for a load that may.
+		bool arm_at_load( armed_by_t by );
 
 		// the armed snap is one of the route in use. it isn't when that route is gone: another map or mode, or an edit.
 		bool armed_in_route( ) const;
@@ -405,13 +434,6 @@ namespace p2sr::viewsnaps {
 		void run_reset( const timer_reset_event_t& event );
 		void console_ready( const frame_event_t& event );
 
-		// who armed the snap: the player, or a load by itself, at the map load or only at the level's start.
-		enum class armed_by_t : std::uint8_t {
-			player,
-			map_load,
-			level_start,
-		};
-
 		// a map's route row, and each choice's pick key; none while there is nothing to choose, and the row is hidden.
 		struct route_row_t {
 			setting_id_t               m_setting;
@@ -449,6 +471,7 @@ namespace p2sr::viewsnaps {
 		axis_dividers_t m_dividers{ };
 		armed_by_t      m_armed_by{ };
 		bool            m_load_armed{ };  // this load armed it, and its level start hasn't come
+		load_answer_t   m_load_answer{ };
 		hint_view_t     m_view;
 
 		// the card that says why a load armed nothing: the chamber it was shown for, and the seconds it has left.

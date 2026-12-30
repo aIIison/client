@@ -2,7 +2,9 @@
 
 #include "bridge/coop_logic.h"
 
+#include <array>
 #include <cstdint>
+#include <iterator>
 
 // the coop progress reset (docs/re/coop.md, "Coop progress reset"), which the rules want before
 // every online coop run: the host's server runs the game's own commands for both players, then
@@ -36,9 +38,37 @@ namespace p2sr::coop_lobby {
 		refused,        // the game refused a command: nothing to count on
 	};
 
+	// what became of one of those global states in a reset.
+	enum class global_reset_t : std::uint8_t {
+		not_tried,
+		unavailable,  // nothing here can set it
+		failed,       // it couldn't be set
+		cleared,
+	};
+
+	// each global state's outcome in the last reset, for the demo of the level that starts after it.
+	class DialogueReset {
+	public:
+		// a new reset, which has tried nothing yet.
+		void begin( ) noexcept;
+
+		// sets every global state back to 0; false when one stays as it was.
+		bool clear( const reset_calls_t& calls );
+
+		// the first level after a reset is the one it was for. a later one had none of its own.
+		void level_loaded( ) noexcept;
+
+		// the state of this name. a coop guest doesn't see what its host's server did.
+		void report( Report& report, const char* name, bool guest ) const;
+
+	private:
+		std::array< global_reset_t, std::size( reset_progress_globals ) > m_globals{ };
+		bool                                                              m_level_loaded{ };
+	};
+
 	// the whole reset on this game's server, the lobby's and Restart's alike: the commands, then every
-	// global state back to 0.
-	reset_result_t reset_progress( const reset_calls_t& calls );
+	// global state back to 0. dialogue keeps what became of those.
+	reset_result_t reset_progress( const reset_calls_t& calls, DialogueReset& dialogue );
 
 	// this player's coop progress as the game keeps it (every map's MP.complete value,
 	// docs/re/coop.md).
@@ -170,13 +200,14 @@ namespace p2sr::coop_lobby {
 		// one frame; true on the frame the pass ended, back at the menu or failed (failure( ) says why).
 		bool frame( const reset_frame_t& frame );
 
-		void report( Report& report ) const;
+		// guest: this player is one, so the server is the host's.
+		void report( Report& report, bool guest ) const;
 
 		// a P2SR host reset this guest's progress (the coop link's line), which now reads as progress.
 		void reset_by_host( coop_progress_t progress ) noexcept;
 
 		// a run started: progress isn't reset any more.
-		void clear( ) noexcept;
+		void run_started( ) noexcept;
 
 		bool active( ) const noexcept {
 			return m_phase != reset_phase_t::idle;
@@ -211,6 +242,7 @@ namespace p2sr::coop_lobby {
 
 	private:
 		void run( );
+		void clear_marks( ) noexcept;
 		void settle( const reset_frame_t& frame );
 		void fail( const char* why ) noexcept;
 
@@ -225,6 +257,8 @@ namespace p2sr::coop_lobby {
 		float       m_elapsed{ };
 		bool        m_dialogue_kept{ };
 		const char* m_failure{ "" };
+
+		DialogueReset m_dialogue;
 	};
 
 }

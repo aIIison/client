@@ -178,6 +178,7 @@ namespace p2sr::restart {
 		void on_start( const cm_timer_start_event_t& event );
 		void on_frame( const frame_event_t& event );
 		void on_level_end( const level_end_event_t& event );
+		void on_map_loaded( const map_loaded_event_t& event );
 
 		void say_once( const char* why );
 		void arm( );
@@ -215,7 +216,8 @@ namespace p2sr::restart {
 		float        m_waited{ };
 
 		// a coop run's reset under way: the map that starts after it, else null.
-		const char*           m_reset_map{ };
-		coop_lobby::ResetWait m_reset_wait{ };
+		const char*               m_reset_map{ };
+		coop_lobby::ResetWait     m_reset_wait{ };
+		coop_lobby::DialogueReset m_dialogue;
 	};
 }

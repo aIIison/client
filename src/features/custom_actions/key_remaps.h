@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -59,6 +60,9 @@ namespace p2sr::custom_actions {
 		};
 
 		void run( const remap_t& remap, bool pressed ) const;
+
+		// a newer remap of the same key wins.
+		bool overridden( std::size_t index ) const noexcept;
 
 		sources_t              m_sources{ };
 		std::vector< remap_t > m_remaps;

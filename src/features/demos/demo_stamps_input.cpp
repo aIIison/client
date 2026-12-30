@@ -84,6 +84,10 @@ namespace p2sr::demos {
 	}
 
 	void DemoStamps::action_ran( std::uint32_t id, const std::string& run ) {
+		// the actions are there before the demos are: what could run then is in each file's start.
+		if( !m_installed )
+			return;
+
 		write( stamp::custom_action( id, run ), stream_t::actions );
 	}
 

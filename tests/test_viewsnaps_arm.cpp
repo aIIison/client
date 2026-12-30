@@ -4,6 +4,8 @@
 #include "custom_actions/custom_actions.h"
 #include "events.h"
 #include "hud_test_support.h"
+#include "latency/mouse_reads.h"
+#include "report_test_support.h"
 #include "settings/settings_keys.h"
 #include "tests.h"
 #include "text.h"
@@ -1260,6 +1262,89 @@ namespace p2sr::tests {
 			return would_arm && quiet;
 		}
 
+		// -- what a demo says of a load --
+
+		// a client with Viewsnaps on and the hints off, as if the game's mouse read were there.
+		bool start_without_hints( client_rig_t& rig ) {
+			if( !rig.start( ) )
+				return false;
+
+			Client& client = *rig.m_client;
+			client.events( ).dispatch( frame_event_t{ 1, 1.0f / 60.0f, &client.game_state( ) } );
+			client.available( )[ static_cast< std::size_t >( viewsnaps::Viewsnaps::which( ) ) ] = true;
+			client.apply_enabled_state( );
+
+			Config&            config = client.config( );
+			const setting_id_t hint   = config.find( hint_setting );
+
+			return hint != invalid_setting && config.set_toggle( hint, false );
+		}
+
+		// what the demo says of the load is so: the reason, the step, the mouse's divider and no hint.
+		bool load_told( client_rig_t& rig, const char* load, bool arms ) {
+			Client&           client = *rig.m_client;
+			states_t          states = states_of( client.get< Viewsnaps >( ) );
+			const std::string route  = states[ "viewsnaps" ];
+			const std::string armed  = states[ "viewsnap_armed" ];
+
+			// what the mouse really has.
+			const CountDivider& divider = client.get< MouseReads >( ).mouse( ).count_divider( );
+			const bool          divides = divider.divider_x( ) * divider.divider_y( ) > 1;
+
+			const bool reason = route.find( std::string{ " last_load=" } + load ) != std::string::npos;
+			const bool step   = ( armed != "off" ) == arms && client.get< Viewsnaps >( ).armed( ) == arms;
+			const bool right  = reason && step && divides == arms && states[ "viewsnap_hint" ] == "off card=none";
+
+			if( !right )
+				std::printf( "\n  %s: %s; %s; %s; divides %d\n", load, route.c_str( ), armed.c_str( ),
+				             states[ "viewsnap_hint" ].c_str( ), divides );
+
+			return right;
+		}
+
+		// a demo has why a load armed nothing, with the hints off and at the same chamber again. a custom action with a key
+		// here counts as one, and what the player does later leaves the load's answer.
+		bool test_load_in_a_demo( ) {
+			client_rig_t rig;
+			if( !start_without_hints( rig ) )
+				return false;
+
+			// the same chamber twice without a key.
+			for( int load = 0; load < 2; ++load ) {
+				rig.load( "sp_a3_crazy_box", false, true );
+
+				if( !load_told( rig, "no_key", false ) )
+					return false;
+			}
+
+			// an action with a key of its own there.
+			auto&               actions = rig.m_client->get< custom_actions::CustomActions >( );
+			const std::uint32_t snaps   = actions.add( "Snaps" );
+			const bool          bound   = actions.add_step( snaps, { custom_actions::step_kind_t::game_action, "p2sr_snap next", "" } ) &&
+			                   actions.add_key( snaps, settings::key_named( "f" ) );
+
+			rig.load( "sp_a3_crazy_box", false, true );
+			if( !bound || !load_told( rig, "armed", true ) )
+				return false;
+
+			// the player's own reset and snap.
+			Viewsnaps& viewsnaps = rig.m_client->get< Viewsnaps >( );
+			viewsnaps.action( "reset" );
+			const bool put_back = load_told( rig, "armed", false );
+
+			viewsnaps.action( "next" );
+			const bool by_player = load_told( rig, "armed", true ) &&
+			                       states_of( viewsnaps )[ "viewsnap_armed" ].rfind( "by_player ", 0 ) == 0;
+			viewsnaps.action( "reset" );
+
+			// a load out of challenge mode has its own answer.
+			rig.load( "sp_a3_crazy_box", false, false );
+			const bool outside = load_told( rig, "not_challenge_mode", false );
+
+			rig.m_client->shutdown( );
+			return put_back && by_player && outside;
+		}
+
 		constexpr test_t tests[]{
 		    { "viewsnaps restore the exact sensitivity", test_restore_verbatim },
 		    { "viewsnaps a CM load arms before the first input", test_cm_load_arms_first },
@@ -1278,6 +1363,7 @@ namespace p2sr::tests {
 		    { "viewsnaps an armed snap whose route is gone", test_armed_route_gone },
 		    { "viewsnaps the next load puts a load's snap back", test_next_load_puts_back },
 		    { "viewsnaps no snap arms at a demo's load", test_demo_in_client },
+		    { "viewsnaps a load's answer in a demo", test_load_in_a_demo },
 		};
 	}
 

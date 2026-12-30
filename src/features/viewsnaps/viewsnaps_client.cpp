@@ -229,14 +229,18 @@ namespace p2sr::viewsnaps {
 
 		const char* const own = known ? "own" : "none";
 
-		// a load arms its first step, when Arm next snap has a key.
+		// whether loads arm its first step, as the route and the row have it, and what the last load did.
 		const bool arms = known && m_route->m_auto_arm && m_installed && config( ).toggle( m_auto_arm );
+
+		static constexpr const char* answers[]{ "none", "not_challenge_mode", "switched_off", "no_route",
+		                                        "no_key", "failed", "armed" };
 
 		report.state( "viewsnaps", word );
 		report.value( "route", base ? m_route->m_name.c_str( ) : own );
 		report.value( "digest", m_route_digest.c_str( ) );
 		report.value( "steps", known ? static_cast< int >( m_route->m_steps.size( ) ) : 0 );
 		report.value( "loads_arm", arms );
+		report.value( "last_load", answers[ static_cast< std::size_t >( m_load_answer ) ] );
 	}
 
 	// the step in full, so a route of the player's own can be checked without its file.

@@ -16,7 +16,9 @@ namespace p2sr::coop_lobby {
 	}
 
 	void CoopLobbyScreen::report( Report& report ) const {
-		m_reset.report( report );
+		const game_state_t* const game = m_sources.m_state;
+
+		m_reset.report( report, game && game->m_coop_role == coop_role_t::guest );
 	}
 
 	bool CoopLobbyScreen::reset_progress( ) {
@@ -274,7 +276,7 @@ namespace p2sr::coop_lobby {
 		if( m_reset.active( ) )
 			return;
 
-		m_reset.clear( );
+		m_reset.run_started( );
 		build_reset_status( );
 	}
 }
