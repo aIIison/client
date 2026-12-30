@@ -595,8 +595,9 @@ namespace p2sr::os {
 		if( !store )
 			return nullptr;
 
-		void* const view = mmap64( nullptr, size, write ? PROT_READ | PROT_WRITE : PROT_READ, MAP_SHARED | MAP_POPULATE,
-		                           store_file( store ), static_cast< off64_t >( offset ) );
+		// let the copy workers fault in their own pages. populating each view up front stalls the first save.
+		const int   access = write ? PROT_READ | PROT_WRITE : PROT_READ;
+		void* const view   = mmap64( nullptr, size, access, MAP_SHARED, store_file( store ), static_cast< off64_t >( offset ) );
 		if( view == MAP_FAILED )
 			return nullptr;
 
