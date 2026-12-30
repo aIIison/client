@@ -303,12 +303,6 @@ namespace p2sr {
 	// what the latency rows ask of this frame: whether a vendor's path runs, and in marked whether its frames are
 	// marked.
 	bool FrameLimiter::follow_latency_rows( bool low_latency, bool& marked ) noexcept {
-		// the presenting thread times its Presents and raises its priority only while Low latency is on; the game
-		// thread follows here.
-		m_timing.m_enabled.store( low_latency, std::memory_order_relaxed );
-		m_timing.m_raise_priority.store( low_latency, std::memory_order_relaxed );
-		update_priority( low_latency );
-
 		// the vendor's path the Video page's rows chose, where the client's Vulkan layer has it, whether or not Low
 		// latency is on. forced pacing (p2sr_pacing_test) keeps the client's.
 		VulkanLayer& layer  = vulkan_layer( );
@@ -318,6 +312,13 @@ namespace p2sr {
 		const latency_path_t path   = forced ? latency_path_t::client : layer.path( );
 		const bool           vendor = path != latency_path_t::client;
 		m_path.store( path, std::memory_order_relaxed );
+
+		// the client's pacing and the driver's wait both follow the Presents.
+		m_timing.m_enabled.store( low_latency || vendor, std::memory_order_relaxed );
+
+		// both threads' priority goes with Low latency alone.
+		m_timing.m_raise_priority.store( low_latency, std::memory_order_relaxed );
+		update_priority( low_latency );
 
 		// frames are marked while the vendor's path runs or its timings are collected.
 		marked = ( low_latency || vendor ) && layer.marking( );

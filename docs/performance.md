@@ -637,6 +637,19 @@ measured. So:
 Client pacing against Reflex (above) is unchanged. Since #1180 Reflex and Anti-Lag 2 are the Video
 page's rows and run with Low latency on or off.
 
+**In front** (#2296, 2026-12-30). The numbers above come from a game without focus. The same scene in front of everything on an
+RTX 4070 SUPER, borderless at 1920x1080 on a 60 Hz screen, 3 s a case, input to display (median) and frame rate:
+
+| | Off | Low latency | Reflex |
+|---|---:|---:|---:|
+| uncapped | 2.67 ms, 2019 fps | 2.67 ms, 2027 fps | 2.61 ms, 1805 fps |
+| uncapped, 8x MSAA | 3.51 ms, 1399 fps | 3.54 ms, 1401 fps | 2.46 ms, 592 fps |
+| 360 fps cap | 2.34 ms | 2.32 ms | 2.35 ms |
+| vsync | 51.3 ms | 19.8 ms | 51.3 ms |
+
+So Low latency is worth its place with vsync alone. Uncapped it finds no frames to hold back, and Reflex pays for its
+millisecond with more than half of the frame rate, and for nothing with half of the 1% low (950 against 442 fps).
+
 ### Projected-shadow cache (`shadow_cache`)
 
 **Problem.** `C_EnvProjectedTexture` calls

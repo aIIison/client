@@ -4,6 +4,7 @@
 #include "callback.h"
 #include "client.h"
 #include "components.h"
+#include "latency/frame_limiter.h"
 #include "portal2_context.h"
 #include "present_path.h"
 #include "renderer_libraries.h"
@@ -175,6 +176,9 @@ namespace p2sr {
 	}
 
 	void GameDisplay::fixes_are_in( ) {
+		// Low latency's pacing and the driver's wait both follow the game's Presents.
+		m_render.set_present_timing( &get< FrameLimiter >( ).present_timing( ) );
+
 		if( m_handover.fixes_installed( ) )
 			client( ).components( ).install( stage_t::display );
 	}
