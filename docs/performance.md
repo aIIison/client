@@ -467,9 +467,11 @@ The same lap, three runs of each in turn, against the build before it:
   sends to the player (all of it while a demo is recorded), 0.03 ms the reports a demo gets (`DemoStamps::write_reports`), and the
   rest is spread over the engine's and the client's part of the tick. The first two are the game's own work: doing less of it, or
   doing it in another frame, would change the run or its demo. In the client's part nothing big stands out.
-- One frame of about 5 ms, 1.5 to 4 s into the first lap after a load, in which the graphics card finishes late. It follows the start of
-  full speed, not the load. It is no pipeline being made, not DXVK's tidying of the
-  video memory (`dxvk.enableMemoryDefrag`) and not the card's memory clock.
+  The server also updates a line-of-sight cache on every tick that is always empty (`server.dll` `0x10224a40`). Skipping that would
+  save an estimated 0.01 to 0.03 ms, but it means patching the server in a run, so it is left alone.
+- One frame of about 5 ms, 1.5 to 4 s into the first lap after a load. The game then reads its full-size textures in the background, on a
+  thread of `materialsystem.dll`. DXVK's memory pool has to grow for them, by 8 and 16 MB in the lap that was traced, and Windows takes
+  up to 5 ms to provide that much video memory ([#2311](https://github.com/aIIison/client/issues/2311)).
 
 ### Multicore rendering (`multicore`)
 
