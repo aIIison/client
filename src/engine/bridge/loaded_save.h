@@ -14,8 +14,11 @@ namespace p2sr {
 		// the game opened the run save at this path to read it.
 		void opened( const char* path );
 
-		// a level is loaded: from the save opened since the one before it, or from none.
-		void level_loaded( );
+		// that open came to nothing, or the game opened another save after it.
+		void forget( );
+
+		// a level is loaded, from a save or not. a run save that was opened for a load nobody finished isn't a new map's.
+		void level_loaded( bool from_save );
 
 		// the hash of the save the level came from; zeros when it came from another one, or its file couldn't be read.
 		blake3_digest_t hash_of( const std::string& path ) const;

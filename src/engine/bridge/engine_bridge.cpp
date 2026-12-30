@@ -800,7 +800,6 @@ namespace p2sr {
 			bridge->m_alive[ 0 ] = bridge->m_alive[ 1 ] = false;
 			bridge->m_buttons_seen[ 0 ] = bridge->m_buttons_seen[ 1 ] = 0;
 			bridge->m_guest.level_loaded( );
-			SaveRedirect::loaded_save( ).level_loaded( );
 			bridge->m_flags_touched = { };
 			std::memcpy( bridge->m_game_state->m_map, bridge->m_level.map( ), sizeof( bridge->m_game_state->m_map ) );
 
@@ -808,6 +807,10 @@ namespace p2sr {
 			// listeners (a challenge mode snap arming) see this load's.
 			bridge->m_game_state->m_challenge_mode = bridge->challenge_mode( );
 			bridge->m_game_state->m_demo_playback  = bridge->m_engine_client->IsPlayingDemo( );
+
+			const sdk::CGlobalVars* server = bridge->loaded_server( );
+			SaveRedirect::loaded_save( ).level_loaded( server && server->eLoadType == sdk::MapLoad_LoadGame );
+
 			bridge->m_events->dispatch( map_loaded_event_t{ bridge->m_level.map( ) } );
 		}
 

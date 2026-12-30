@@ -691,7 +691,7 @@ namespace p2sr::tests {
 			save.opened( path.c_str( ) );
 			const bool before = save.hash_of( path ) == none;
 
-			save.level_loaded( );
+			save.level_loaded( true );
 			const bool loaded = save.hash_of( path ) == first;
 
 			// another file of the same length and name counts from its own load on.
@@ -700,18 +700,33 @@ namespace p2sr::tests {
 			const bool            kept   = first != second && save.hash_of( path ) == first;
 
 			save.opened( path.c_str( ) );
-			save.level_loaded( );
+			save.level_loaded( true );
 			const bool replaced = save.hash_of( path ) == second && save.hash_of( folder.file( "other.sav" ) ) == none;
 
-			// a level from no run save, and a file that is gone.
-			save.level_loaded( );
+			// a level from no run save.
+			save.level_loaded( true );
 			const bool elsewhere = save.hash_of( path ) == none;
 
+			// its load was given up, and a new map came instead. the save after that one doesn't get it either.
+			save.opened( path.c_str( ) );
+			save.level_loaded( false );
+			const bool new_map = save.hash_of( path ) == none;
+			save.level_loaded( true );
+			const bool later = save.hash_of( path ) == none;
+
+			// it didn't open, or another save did after it.
+			save.opened( path.c_str( ) );
+			save.forget( );
+			save.level_loaded( true );
+			const bool failed = save.hash_of( path ) == none;
+
+			// a file that is gone.
 			std::filesystem::remove( std::filesystem::u8path( path ) );
 			save.opened( path.c_str( ) );
-			save.level_loaded( );
+			save.level_loaded( true );
+			const bool gone = save.hash_of( path ) == none;
 
-			return before && loaded && kept && replaced && elsewhere && save.hash_of( path ) == none;
+			return before && loaded && kept && replaced && elsewhere && new_map && later && failed && gone;
 		}
 
 		// the alias's value, for expand_aliases.
