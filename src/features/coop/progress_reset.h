@@ -133,9 +133,8 @@ namespace p2sr::coop_lobby {
 	// each global state.
 	class LastReset {
 	public:
-		// a new reset with this partner ("" without one), which has tried nothing yet. the name only tells
-		// whether the level is played with somebody else, and no demo has it.
-		void begin( const char* partner ) noexcept;
+		// a new reset with this partner (lobby_state_t::m_partner_id), which has tried nothing yet.
+		void begin( std::uint64_t partner ) noexcept;
 
 		// the commands went out, which alone shows nothing.
 		void sent( ) noexcept;
@@ -147,11 +146,11 @@ namespace p2sr::coop_lobby {
 		void waited( const ResetWait& wait, coop_partner_t partner ) noexcept;
 
 		// this guest's host reset them both; the guest's own progress now reads as this.
-		void by_host( coop_progress_t progress, const char* host ) noexcept;
+		void by_host( coop_progress_t progress, std::uint64_t host ) noexcept;
 
 		// the first level after a reset is the one it was for, and only for the partner who was there. a
 		// later one had none of its own.
-		void level_loaded( const char* partner ) noexcept;
+		void level_loaded( std::uint64_t partner ) noexcept;
 
 		// both players' progress, as values of the state being reported. a coop guest can't rule out a reset its
 		// host didn't tell it of.
@@ -164,7 +163,7 @@ namespace p2sr::coop_lobby {
 		std::array< global_reset_t, std::size( reset_progress_globals ) > m_globals{ };
 		reset_mark_t                                                      m_own{ reset_mark_t::none };
 		partner_reset_t                                                   m_partner{ partner_reset_t::none };
-		char                                                              m_partner_name[ 64 ]{ };
+		std::uint64_t                                                     m_partner_id{ };
 		bool                                                              m_level_loaded{ };
 	};
 
@@ -224,9 +223,9 @@ namespace p2sr::coop_lobby {
 			m_actions = actions;
 		}
 
-		// starts a pass with this partner ("" alone): it runs once this game hosts a coop map with its partner in
-		// it. false while one runs or without the actions.
-		bool begin( const char* partner );
+		// starts a pass with this partner: it runs once this game hosts a coop map with its partner in it. false
+		// while one runs or without the actions.
+		bool begin( std::uint64_t partner );
 
 		// one frame; true on the frame the pass ended, back at the menu or failed (failure( ) says why).
 		bool frame( const reset_frame_t& frame );
@@ -235,10 +234,10 @@ namespace p2sr::coop_lobby {
 		void report( Report& report, bool guest ) const;
 
 		// a P2SR host reset this guest's progress (the coop link's line), which now reads as progress.
-		void reset_by_host( coop_progress_t progress, const char* host ) noexcept;
+		void reset_by_host( coop_progress_t progress, std::uint64_t host ) noexcept;
 
 		// a run started with this partner: progress isn't reset any more.
-		void run_started( const char* partner ) noexcept;
+		void run_started( std::uint64_t partner ) noexcept;
 
 		bool active( ) const noexcept {
 			return m_phase != reset_phase_t::idle;

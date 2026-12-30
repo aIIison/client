@@ -1,11 +1,10 @@
 #include "progress_reset.h"
 
+#include "match_lobby_state.h"
 #include "report.h"
-#include "text.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 
 // the coop progress reset: the commands, the wait for them to arrive, and the pass around both.
 namespace p2sr::coop_lobby {
@@ -131,9 +130,9 @@ namespace p2sr::coop_lobby {
 
 	// -- what became of it --
 
-	void LastReset::begin( const char* partner ) noexcept {
-		*this = LastReset{ };
-		copy_text( m_partner_name, partner );
+	void LastReset::begin( std::uint64_t partner ) noexcept {
+		*this        = LastReset{ };
+		m_partner_id = partner;
 	}
 
 	void LastReset::sent( ) noexcept {
@@ -171,32 +170,33 @@ namespace p2sr::coop_lobby {
 			m_partner = partner_reset_t::no_answer;
 		else if( partner != coop_partner_t::none )
 			m_partner = partner_reset_t::not_asked;
-		else if( !m_partner_name[ 0 ] )
+		else if( m_partner_id == no_partner )
 			m_partner = partner_reset_t::none;
 
 		// one who left meanwhile stays unknown.
 	}
 
-	void LastReset::by_host( coop_progress_t progress, const char* host ) noexcept {
+	void LastReset::by_host( coop_progress_t progress, std::uint64_t host ) noexcept {
 		begin( host );
 
 		m_own     = mark_of( progress );
 		m_partner = partner_reset_t::unknown;
 	}
 
-	void LastReset::level_loaded( const char* partner ) noexcept {
+	void LastReset::level_loaded( std::uint64_t partner ) noexcept {
 		if( m_level_loaded )
-			begin( "" );
-
-		// somebody else brings their own progress. a partner online without a name can't be told from them.
-		const bool online = m_partner != partner_reset_t::none && m_partner != partner_reset_t::same_game;
-
-		if( std::strcmp( m_partner_name, partner ) != 0 )
-			m_partner = partner_reset_t::none;
-		else if( online && !partner[ 0 ] )
-			m_partner = partner_reset_t::unknown;
+			begin( no_partner );
 
 		m_level_loaded = true;
+
+		// somebody else brings their own progress. is that known?
+		const bool online     = m_partner != partner_reset_t::none && m_partner != partner_reset_t::same_game;
+		const bool identified = m_partner_id != no_partner && m_partner_id != unknown_partner && partner != unknown_partner;
+
+		if( online && !identified )
+			m_partner = partner_reset_t::unknown;
+		else if( m_partner_id != partner )
+			m_partner = partner_reset_t::none;
 	}
 
 	void LastReset::report_progress( Report& report, bool guest ) const {
@@ -236,7 +236,7 @@ namespace p2sr::coop_lobby {
 
 	// -- the pass --
 
-	bool ProgressReset::begin( const char* partner ) {
+	bool ProgressReset::begin( std::uint64_t partner ) {
 		if( active( ) || !m_actions.m_command || !m_actions.m_leave_map )
 			return false;
 
@@ -350,13 +350,13 @@ namespace p2sr::coop_lobby {
 		m_last.report_dialogue( report, "coop_dialogue_reset", guest );
 	}
 
-	void ProgressReset::reset_by_host( coop_progress_t progress, const char* host ) noexcept {
+	void ProgressReset::reset_by_host( coop_progress_t progress, std::uint64_t host ) noexcept {
 		m_last.by_host( progress, host );
 		m_you     = mark_of( progress );
 		m_partner = reset_mark_t::reset;
 	}
 
-	void ProgressReset::run_started( const char* partner ) noexcept {
+	void ProgressReset::run_started( std::uint64_t partner ) noexcept {
 		clear_marks( );
 		m_last.level_loaded( partner );
 	}

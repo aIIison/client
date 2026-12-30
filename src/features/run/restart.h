@@ -85,8 +85,8 @@ namespace p2sr::restart {
 		coop_lobby::reset_wait_calls_t m_coop_wait{ };
 		coop_partner_t ( *m_partner )( void* context ){ };  // null: no partner to wait for
 
-		// the partner's name, to tell them from the next one; "" without one. may be null.
-		const char* ( *m_partner_name )(void* context){ };
+		// who that is, to tell them from the next one (lobby_state_t::m_partner_id). may be null.
+		std::uint64_t ( *m_partner_id )( void* context ){ };
 	};
 
 	struct restart_sources_t {
@@ -211,8 +211,8 @@ namespace p2sr::restart {
 		bool reset_coop( const char* map );
 		void wait_for_reset( float frame_time );
 
-		// the partner's name now, "" without one.
-		const char* partner_now( ) const;
+		// who the partner is now (lobby_state_t::m_partner_id).
+		std::uint64_t partner_now( ) const;
 
 		// a guest's restart: sent, then waited for; the toast when it doesn't show.
 		bool ask_host( const reset_plan_t& plan );

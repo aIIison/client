@@ -12,6 +12,7 @@
 #include "tests.h"
 #include "text.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -19,6 +20,10 @@
 
 namespace p2sr::tests {
 	namespace {
+		// the partners' Steam IDs.
+		constexpr std::uint64_t atlas{ 76561190000000001 };
+		constexpr std::uint64_t p_body{ 76561190000000002 };
+
 		// the game as the reset pass sees it: this game hosts a coop map with
 		// its partner in it, or the menu.
 		void host_map( game_state_t& game, const char* map, bool partner ) {
@@ -248,7 +253,7 @@ namespace p2sr::tests {
 			coop_lobby::ProgressReset& reset = rig.m_reset;
 
 			// loading, then the map without the partner, then with it.
-			const bool begun = reset.begin( "" ) && !reset.begin( "" ) &&
+			const bool begun = reset.begin( no_partner ) && !reset.begin( no_partner ) &&
 			                   reset.phase( ) == coop_lobby::reset_phase_t::loading;
 			reset.frame( frame );
 			frame.m_host_in_map = true;
@@ -303,7 +308,7 @@ namespace p2sr::tests {
 
 			// a stock partner: no ask, unconfirmed after a moment.
 			log.clear( );
-			reset.begin( "" );
+			reset.begin( no_partner );
 			frame = { true, true, false, coop_partner_t::stock, 0.6f };
 			reset.frame( frame );
 			reset.frame( frame );
@@ -318,7 +323,7 @@ namespace p2sr::tests {
 			log.clear( );
 			actions.m_confirmed = nullptr;
 			reset.set_actions( actions );
-			reset.begin( "" );
+			reset.begin( no_partner );
 			frame = { true, true, false, coop_partner_t::p2sr, 1.0f };
 
 			// run until it leaves.
@@ -341,7 +346,7 @@ namespace p2sr::tests {
 
 			// the map never loads: it fails and says why, nothing ran.
 			log.clear( );
-			reset.begin( "" );
+			reset.begin( no_partner );
 			frame = { false, false, false, coop_partner_t::p2sr, 10.0f };
 
 			// run until it ends.
@@ -359,19 +364,19 @@ namespace p2sr::tests {
 			coop_lobby::ProgressReset& reset = rig.m_reset;
 
 			// a guest's host reset it; a run starting clears the marks.
-			reset.reset_by_host( coop_lobby::coop_progress_t::cleared, "Atlas" );
+			reset.reset_by_host( coop_lobby::coop_progress_t::cleared, atlas );
 			const bool guest = reset.you( ) == coop_lobby::reset_mark_t::reset &&
 			                   reset.partner( ) == coop_lobby::reset_mark_t::reset;
-			reset.run_started( "" );
+			reset.run_started( no_partner );
 			const bool cleared = reset.you( ) == coop_lobby::reset_mark_t::none &&
 			                     reset.partner( ) == coop_lobby::reset_mark_t::none;
 
 			// a guest whose own progress still shows maps isn't reset, whatever the host's game did.
-			reset.reset_by_host( coop_lobby::coop_progress_t::kept, "Atlas" );
+			reset.reset_by_host( coop_lobby::coop_progress_t::kept, atlas );
 			const bool kept = reset.you( ) == coop_lobby::reset_mark_t::kept &&
 			                  text_is( coop_lobby::reset_status_text( false, reset.you( ), reset.partner( ), true ),
 			                           "Your progress still shows completed maps. Ask the host to reset again" );
-			reset.run_started( "" );
+			reset.run_started( no_partner );
 
 			// a silent partner might run the client too.
 			const bool words = text_is( coop_lobby::reset_notice( coop_lobby::reset_mark_t::unconfirmed, true ),
@@ -398,7 +403,7 @@ namespace p2sr::tests {
 			rig.m_actions.m_send      = append_ask;
 
 			// nothing to begin without actions.
-			const bool bare = !rig.m_reset.begin( "" );
+			const bool bare = !rig.m_reset.begin( no_partner );
 			rig.m_reset.set_actions( rig.m_actions );
 
 			// the first two passes share the frame.
@@ -417,11 +422,11 @@ namespace p2sr::tests {
 			rig.m_actions.m_command   = append_line;
 			rig.m_actions.m_leave_map = append_menu;
 			rig.m_actions.m_progress  = []( void* ) { return coop_progress_t::kept; };
-			rig.m_reset.reset_by_host( coop_progress_t::cleared, "Atlas" );
+			rig.m_reset.reset_by_host( coop_progress_t::cleared, atlas );
 
 			for( reset_mark_t expected : { reset_mark_t::kept, reset_mark_t::unconfirmed, reset_mark_t::reset } ) {
 				rig.m_reset.set_actions( rig.m_actions );
-				if( !rig.m_reset.begin( "" ) || rig.m_reset.you( ) != reset_mark_t::none )
+				if( !rig.m_reset.begin( no_partner ) || rig.m_reset.you( ) != reset_mark_t::none )
 					return false;
 
 				coop_lobby::reset_frame_t frame{ true, true, false, coop_partner_t::stock, 1.0f };
@@ -769,9 +774,10 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		void join( screen_rig_t& rig, const char* partner ) {
+		void join( screen_rig_t& rig, const char* partner, std::uint64_t id ) {
 			rig.m_log.m_state.m_partner       = true;
 			rig.m_log.m_state.m_partner_ready = true;
+			rig.m_log.m_state.m_partner_id    = id;
 			copy_text( rig.m_log.m_state.m_partner_name, partner );
 			rig.m_screen.changed( );
 		}
@@ -781,8 +787,16 @@ namespace p2sr::tests {
 			rig.m_log.m_partner   = client;
 			rig.m_log.m_confirmed = answers;
 
-			join( rig, "Atlas" );
+			join( rig, "Atlas", atlas );
 			reset_in_lobby( rig );
+		}
+
+		// the run's first demo, played with this partner after a reset that Atlas confirmed.
+		std::string confirmed_then_with( screen_rig_t& rig, const char* partner, std::uint64_t id ) {
+			reset_with_atlas( rig, coop_partner_t::p2sr, true );
+			join( rig, partner, id );
+
+			return states_at_load( rig, coop_role_t::host )[ "coop_progress_reset" ];
 		}
 
 		// the run's first demo says how the reset showed on both sides, for the partner who was there and for no later
@@ -806,10 +820,18 @@ namespace p2sr::tests {
 			reset_with_atlas( rig, coop_partner_t::stock, false );
 			const std::string stock = states_at_load( rig, coop_role_t::host )[ "coop_progress_reset" ];
 
-			// the run is with somebody else.
-			reset_with_atlas( rig, coop_partner_t::p2sr, true );
-			join( rig, "P-body" );
-			const std::string other = states_at_load( rig, coop_role_t::host )[ "coop_progress_reset" ];
+			// the run is with somebody else, who may have the same name. the name isn't who they are.
+			const std::string other     = confirmed_then_with( rig, "P-body", p_body );
+			const std::string same_name = confirmed_then_with( rig, "Atlas", p_body );
+			const std::string renamed   = confirmed_then_with( rig, "Blue", atlas );
+			const std::string left      = confirmed_then_with( rig, "", no_partner );
+
+			// the session doesn't say who it is, then or at the reset already.
+			const std::string untold = confirmed_then_with( rig, "Partner", unknown_partner );
+
+			join( rig, "Partner", unknown_partner );
+			reset_in_lobby( rig );
+			const std::string never_told = states_at_load( rig, coop_role_t::host )[ "coop_progress_reset" ];
 
 			// a guest that heard of no reset, and one whose host did it.
 			const std::string unheard = states_at_load( rig, coop_role_t::guest )[ "coop_progress_reset" ];
@@ -823,18 +845,25 @@ namespace p2sr::tests {
 			                  stock == "idle own=reset partner=not_asked failed=off" &&
 			                  answered[ "coop_dialogue_reset" ] == silent[ "coop_dialogue_reset" ];
 
-			const bool dropped = later == "idle own=none partner=none failed=off" &&
-			                     other == "idle own=reset partner=none failed=off";
+			const char* const nobodys = "idle own=reset partner=none failed=off";
+			const char* const unknown = "idle own=reset partner=unknown failed=off";
+
+			const bool dropped = later == "idle own=none partner=none failed=off" && other == nobodys && same_name == nobodys &&
+			                     left == nobodys && untold == unknown && never_told == unknown;
+
+			const bool kept = renamed == answered[ "coop_progress_reset" ];
 
 			const bool as_guest = unheard == "idle own=unknown partner=unknown failed=off" &&
-			                      guest == "idle own=reset partner=unknown failed=off";
+			                      guest == unknown;
 
-			if( !told || !dropped || !as_guest )
-				std::printf( "\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n", answered[ "coop_progress_reset" ].c_str( ),
-				             silent[ "coop_progress_reset" ].c_str( ), stock.c_str( ), later.c_str( ), other.c_str( ),
-				             unheard.c_str( ), guest.c_str( ) );
+			if( told && dropped && kept && as_guest )
+				return true;
 
-			return told && dropped && as_guest;
+			for( const std::string& state : { answered[ "coop_progress_reset" ], silent[ "coop_progress_reset" ], stock, later,
+			                                  other, same_name, renamed, left, untold, never_told, unheard, guest } )
+				std::printf( "\n  %s", state.c_str( ) );
+
+			return false;
 		}
 
 		constexpr test_t tests[]{

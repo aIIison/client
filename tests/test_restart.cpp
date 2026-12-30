@@ -5,6 +5,7 @@
 #include "files.h"
 #include "loading/instant_launch.h"
 #include "loading/resume.h"
+#include "match_lobby_state.h"
 #include "report_test_support.h"
 #include "run/restart.h"
 #include "test_support.h"
@@ -13,6 +14,7 @@
 #include "run/timer.h"
 #include "ticks.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -29,6 +31,10 @@ namespace p2sr::tests {
 		using restart::resets_run;
 		using restart::Restart;
 		using restart::restart_sources_t;
+
+		// the partners' Steam IDs.
+		constexpr std::uint64_t atlas{ 76561190000000001 };
+		constexpr std::uint64_t p_body{ 76561190000000002 };
 
 		timer::live_split_t split( std::int32_t pb_delta ) {
 			timer::live_split_t live{ };
@@ -486,7 +492,7 @@ namespace p2sr::tests {
 
 			// the partner, and whether their client answers a reset.
 			coop_partner_t m_partner{ coop_partner_t::splitscreen };
-			const char*    m_partner_name{ "" };
+			std::uint64_t  m_partner_id{ no_partner };
 			bool           m_answers{ };
 
 			void frames( std::int32_t count ) {
@@ -563,17 +569,17 @@ namespace p2sr::tests {
 				// everything restart does to the game is collected by the functions above.
 				restart_sources_t sources{ &m_events, &m_config, &m_timer, &m_state,
 				                           collect_command, this, nullptr, nullptr };
-				sources.m_fullgame             = &m_fullgame;
-				sources.m_reset                = { load_save, start_map, this, { collect_command, set_global, this } };
-				sources.m_reset.m_coop_wait    = { coop_progress, []( void*, std::uint32_t ) { return true; }, answers, this };
-				sources.m_reset.m_partner      = []( void* context ) { return from( context ).m_partner; };
-				sources.m_reset.m_partner_name = []( void* context ) { return from( context ).m_partner_name; };
-				sources.m_mode                 = mode;
-				sources.m_mode_context         = this;
-				sources.m_ask_host             = ask_host;
-				sources.m_ask_context          = this;
-				sources.m_toast                = collect_toast;
-				sources.m_toast_context        = this;
+				sources.m_fullgame           = &m_fullgame;
+				sources.m_reset              = { load_save, start_map, this, { collect_command, set_global, this } };
+				sources.m_reset.m_coop_wait  = { coop_progress, []( void*, std::uint32_t ) { return true; }, answers, this };
+				sources.m_reset.m_partner    = []( void* context ) { return from( context ).m_partner; };
+				sources.m_reset.m_partner_id = []( void* context ) { return from( context ).m_partner_id; };
+				sources.m_mode               = mode;
+				sources.m_mode_context       = this;
+				sources.m_ask_host           = ask_host;
+				sources.m_ask_context        = this;
+				sources.m_toast              = collect_toast;
+				sources.m_toast_context      = this;
 
 				return m_store.open( folder ) && m_config.load( folder ) &&
 				       m_timer.install( { &m_events, &m_store, nullptr } ) &&
@@ -968,10 +974,10 @@ namespace p2sr::tests {
 		}
 
 		// Restart with this partner, long enough for a silent one.
-		void restart_with( reset_rig_t& rig, coop_partner_t partner, const char* name, bool answers ) {
-			rig.m_partner      = partner;
-			rig.m_partner_name = name;
-			rig.m_answers      = answers;
+		void restart_with( reset_rig_t& rig, coop_partner_t partner, std::uint64_t id, bool answers ) {
+			rig.m_partner    = partner;
+			rig.m_partner_id = id;
+			rig.m_answers    = answers;
 
 			rig.m_restart.request( );
 			rig.frames( 800 );
@@ -992,28 +998,32 @@ namespace p2sr::tests {
 			rig.m_fullgame.set_category( "coop_c1", false );
 
 			// on one computer.
-			restart_with( rig, coop_partner_t::splitscreen, "", false );
+			restart_with( rig, coop_partner_t::splitscreen, no_partner, false );
 			const std::string together = progress_at_load( rig );
 
 			// a partner whose client answers, and the level after it.
-			restart_with( rig, coop_partner_t::p2sr, "Atlas", true );
+			restart_with( rig, coop_partner_t::p2sr, atlas, true );
 			const std::string answered = progress_at_load( rig );
 			const std::string later    = progress_at_load( rig );
 
 			// one that stays silent.
-			restart_with( rig, coop_partner_t::p2sr, "Atlas", false );
+			restart_with( rig, coop_partner_t::p2sr, atlas, false );
 			const std::string silent = progress_at_load( rig );
 
-			// somebody else in the level, and somebody without a name.
-			restart_with( rig, coop_partner_t::p2sr, "Atlas", true );
-			rig.m_partner_name      = "P-body";
+			// somebody else in the level, and somebody the session doesn't identify.
+			restart_with( rig, coop_partner_t::p2sr, atlas, true );
+			rig.m_partner_id        = p_body;
 			const std::string other = progress_at_load( rig );
 
-			restart_with( rig, coop_partner_t::p2sr, "", true );
-			const std::string nameless = progress_at_load( rig );
+			restart_with( rig, coop_partner_t::p2sr, unknown_partner, true );
+			const std::string untold = progress_at_load( rig );
+
+			// there is no session to ask.
+			restart_with( rig, coop_partner_t::p2sr, no_partner, true );
+			const std::string no_session = progress_at_load( rig );
 
 			// the level ends before anything showed.
-			rig.m_partner_name = "Atlas";
+			rig.m_partner_id = atlas;
 			rig.m_restart.request( );
 			const std::string cut_short = progress_at_load( rig );
 
@@ -1021,12 +1031,12 @@ namespace p2sr::tests {
 			                  silent == "off own=reset partner=no_answer";
 
 			const bool dropped = later == "off own=none partner=none" && other == "off own=reset partner=none" &&
-			                     nameless == "off own=reset partner=unknown" &&
+			                     untold == "off own=reset partner=unknown" && no_session == untold &&
 			                     cut_short == "off own=unconfirmed partner=unknown";
 
 			if( !told || !dropped )
 				std::printf( "\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n", together.c_str( ), answered.c_str( ),
-				             silent.c_str( ), later.c_str( ), other.c_str( ), nameless.c_str( ), cut_short.c_str( ) );
+				             silent.c_str( ), later.c_str( ), other.c_str( ), untold.c_str( ), cut_short.c_str( ) );
 
 			return told && dropped;
 		}
