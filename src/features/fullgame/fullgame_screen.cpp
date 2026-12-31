@@ -237,6 +237,7 @@ namespace p2sr::fullgame {
 	}
 
 	void FullgameScreen::prepare( bool ) {
+		m_backdrop.place( nullptr );
 		read_saves( );
 	}
 
@@ -250,6 +251,9 @@ namespace p2sr::fullgame {
 	void FullgameScreen::closing( ) {
 		keep_asked( );
 
+		if( m_sources.m_pictures )
+			m_sources.m_pictures->show_only( picture_kind_t::any );
+
 		// the download's thread ends by itself and is joined later, so closing never waits on the network.
 		if( m_fetching )
 			m_fetch_cancel.store( true, std::memory_order_relaxed );
@@ -261,7 +265,8 @@ namespace p2sr::fullgame {
 		if( m_sources.m_store )
 			refresh_card( category );
 
-		m_backdrop.select( nullptr );
+		if( m_sources.m_pictures )
+			m_sources.m_pictures->show_only( category.m_coop ? picture_kind_t::coop : picture_kind_t::single_player );
 
 		// the Board tab: offered for a category speedrun.com has a fullgame
 		// board for, and it follows the selection.
@@ -542,8 +547,8 @@ namespace p2sr::fullgame {
 			return;
 		}
 
-		// a quick run of selections shows its last category's picture once it settles.
-		const bool picture = m_backdrop.tick( event.m_frame_time );
+		// the main menu's picture, so it is the same one when this screen closes.
+		const bool picture = m_backdrop.show( nullptr );
 		const bool board   = poll_board( );
 		const bool fetched = poll_fetch( );
 

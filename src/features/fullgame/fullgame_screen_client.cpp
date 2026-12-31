@@ -11,6 +11,7 @@
 #include "demos/engine_demo_player.h"
 #include "fullgame.h"
 #include "match_lobby.h"
+#include "menus/menu_screen.h"
 #include "os.h"
 #include "partner_screen/partner_screen.h"
 #include "recorded_partner/recorded_partner.h"
@@ -50,6 +51,7 @@ namespace p2sr::fullgame {
 		sources.m_saves     = m_game_saves.c_str( );
 		sources.m_run_saves = run_saves.c_str( );
 		sources.m_actions   = client_actions( );
+		sources.m_pictures  = &get< menu::MenuScreen >( ).pictures( );
 
 		// the Board tab: speedrun.com's boards, cached in the user data folder.
 		sources.m_user_data  = client( ).user_data( ).c_str( );

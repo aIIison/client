@@ -157,7 +157,7 @@ namespace p2sr::tests {
 		};
 
 		// the menu comes and goes with the game's own, and its pictures with it.
-		bool menu_shows_at_game_menu( Ui& ui, Config& config, Events& events, menu::MenuScreen& screen ) {
+		bool menu_shows_at_game_menu( Ui& ui, Events& events, menu::MenuScreen& screen ) {
 			// a CM map loads, then the game returns to its menu: the menu shows
 			// and offers that chamber; a map that isn't CM isn't remembered.
 			events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
@@ -180,15 +180,11 @@ namespace p2sr::tests {
 			const bool hidden = !screen.showing( ) && !ui.showing( menu::MenuScreen::screen_id ) &&
 			                    !backdrop.cycling( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0;
 
-			// with the cycling setting off the menu comes back to one still picture.
-			const setting_id_t cycle = config.find( menu::MenuScreen::cycle_pictures_setting );
-			config.set_toggle( cycle, false );
 			state.m_map[ 0 ] = '\0';
 			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
-			const bool still = cycle != invalid_setting && screen.showing( ) && !backdrop.cycling( ) &&
-			                   backdrop.motion( backdrop.front( ) ) == 0;
+			const bool back = screen.showing( ) && backdrop.cycling( );
 
-			return shown && drifting && hidden && still;
+			return shown && drifting && hidden && back;
 		}
 
 		// the keys walk the entries and the Continue card, and run them.
@@ -274,7 +270,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the steps, in the order a player would take them.
-			const bool shown  = menu_shows_at_game_menu( ui, config, events, screen );
+			const bool shown  = menu_shows_at_game_menu( ui, events, screen );
 			const bool walked = menu_keys_navigate( screen );
 			const bool asked  = menu_quit_asks_first( screen, log );
 

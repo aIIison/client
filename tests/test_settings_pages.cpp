@@ -101,7 +101,6 @@ namespace p2sr::tests {
 		    // the client itself.
 		    "interface_scale",
 		    "confirm_mode_switch",
-		    "menu_cycle_pictures",
 		    "startup_film_volume",
 		    "console_height",
 		    "console_notify_lines",

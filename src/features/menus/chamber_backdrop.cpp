@@ -78,14 +78,7 @@ namespace p2sr {
 		}
 	}
 
-	bool ChamberBackdrop::apply( const char* picture, bool force ) {
-		if( !force && std::strcmp( picture, m_shown ) == 0 )
-			return false;
-
-		// the back layer takes the picture while it is hidden, then fades in
-		// over the front one; the old front keeps drifting as it fades out.
-		layer_t& layer = m_layers[ m_front == 0 ? 1 : 0 ];
-
+	void ChamberBackdrop::fill( layer_t& layer, const char* picture ) {
 		char before[ sizeof( layer.m_picture ) ];
 		copy_text( before, layer.m_picture );
 
@@ -104,22 +97,43 @@ namespace p2sr {
 		else
 			copy_text( layer.m_decorator, "none" );
 
+		copy_text( m_shown, picture );
+	}
+
+	bool ChamberBackdrop::apply( const char* picture, bool force ) {
+		if( !force && std::strcmp( picture, m_shown ) == 0 )
+			return false;
+
+		// the back layer takes the picture while it is hidden, then fades in
+		// over the front one; the old front keeps drifting as it fades out.
+		layer_t& layer = m_layers[ m_front == 0 ? 1 : 0 ];
+		fill( layer, picture );
+
 		// a new value restarts the layer's drift animation from its start.
-		if( m_cycling )
+		if( m_pictures )
 			layer.m_motion = layer.m_motion == 1 ? 2 : 1;
 		else
 			layer.m_motion = 0;
 
 		// bring it to the front.
 		m_front = m_front == 0 ? 1 : 0;
-		copy_text( m_shown, picture );
-
 		return true;
 	}
 
 	bool ChamberBackdrop::show( const char* picture ) {
 		m_has_pending = false;
 		return apply( one_that_shows( picture ), false );
+	}
+
+	bool ChamberBackdrop::place( const char* picture ) {
+		m_has_pending = false;
+		picture       = one_that_shows( picture );
+
+		if( std::strcmp( picture, m_shown ) == 0 )
+			return false;
+
+		fill( m_layers[ m_front ], picture );
+		return true;
 	}
 
 	bool ChamberBackdrop::select( const char* picture ) {
@@ -166,7 +180,7 @@ namespace p2sr {
 		m_shown[ 0 ]  = '\0';
 		m_pictured    = false;
 		m_has_pending = false;
-		m_cycling     = false;
+		m_pictures    = nullptr;
 
 		return true;
 	}
@@ -190,9 +204,8 @@ namespace p2sr {
 		return false;
 	}
 
-	bool ChamberBackdrop::start_slideshow( GamePictures& pictures, bool cycle ) {
+	bool ChamberBackdrop::start_slideshow( GamePictures& pictures ) {
 		m_pictures    = &pictures;
-		m_cycling     = cycle;
 		m_has_pending = false;
 		m_slide       = 0.0f;
 
@@ -203,7 +216,6 @@ namespace p2sr {
 
 	bool ChamberBackdrop::stop( ) {
 		m_pictures             = nullptr;
-		m_cycling              = false;
 		m_has_pending          = false;
 		m_layers[ 0 ].m_motion = 0;
 		m_layers[ 1 ].m_motion = 0;
@@ -220,9 +232,8 @@ namespace p2sr {
 
 		// time for the next slide? the first one may still have been on its way.
 		m_slide += seconds;
-		const bool due = m_cycling && m_slide >= slide_seconds;
 
-		if( due || !m_shown[ 0 ] ) {
+		if( m_slide >= slide_seconds || !m_shown[ 0 ] || !m_pictures->fits( ) ) {
 			m_slide = 0.0f;
 			m_pictures->next( );
 			changed = apply( game_picture( ), false ) || changed;

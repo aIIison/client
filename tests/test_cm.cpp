@@ -754,7 +754,7 @@ namespace p2sr::tests {
 			ChamberBackdrop   backdrop;
 
 			// the menu opened before the first one was read.
-			backdrop.start_slideshow( pictures, true );
+			backdrop.start_slideshow( pictures );
 			check( !backdrop.tick( 0.1f ) && !run_time_source( backdrop.shown( ) ) );
 
 			pictures.start( folder.path( ), 3 );
@@ -781,7 +781,7 @@ namespace p2sr::tests {
 
 			check( ui_image_count( ) == kept + 3 && find_ui_image( backdrop.shown( ), image ) );
 
-			// another screen shows the menu's. stopped, nothing moves, and without cycling the first one stays.
+			// another screen shows the menu's. stopped, nothing moves.
 			ChamberBackdrop settings;
 			check( settings.show( nullptr ) && text_is( settings.shown( ), backdrop.shown( ) ) );
 
@@ -798,8 +798,57 @@ namespace p2sr::tests {
 			check( backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 && !backdrop.tick( 60.0f ) );
 
 			pictures.wait( );
-			check( backdrop.start_slideshow( pictures, false ) && !settings.holds( backdrop.shown( ) ) );
-			check( backdrop.motion( backdrop.front( ) ) == 0 && !backdrop.tick( 60.0f ) );
+			check( backdrop.start_slideshow( pictures ) && !settings.holds( backdrop.shown( ) ) );
+
+			return check.m_passed;
+		}
+
+		// a screen about one of the two games asks for that one's pictures only. the menu goes to one as soon as it is
+		// read, and the screen in front fades to it.
+		bool test_game_picture_kinds( ) {
+			TempFolder folder{ "game_picture_kinds" };
+			if( !write_game_pack( folder ) )
+				return false;
+
+			checks_t        check;
+			GamePictures    pictures;
+			ChamberBackdrop menu;
+			ChamberBackdrop screen;
+
+			pictures.start( folder.path( ), 3 );
+			pictures.wait( );
+			menu.start_slideshow( pictures );
+
+			// opening takes over the menu's without a crossfade.
+			const std::int32_t opened = screen.front( );
+			check( screen.place( nullptr ) && screen.front( ) == opened && text_is( screen.shown( ), menu.shown( ) ) );
+			check( !screen.show( nullptr ) );
+
+			int changes = 0;
+
+			for( const picture_kind_t kind : { picture_kind_t::coop, picture_kind_t::single_player, picture_kind_t::coop } ) {
+				pictures.show_only( kind );
+				const bool fitted = pictures.fits( );
+
+				// the one read ahead may be of the other kind.
+				for( int frame = 0; frame < 2; ++frame ) {
+					pictures.wait( );
+					menu.tick( 0.1f );
+				}
+
+				const bool faded = screen.show( nullptr );
+				changes += faded ? 1 : 0;
+
+				check( pictures.fits( ) && faded != fitted && text_is( screen.shown( ), menu.shown( ) ) );
+				check( !menu.tick( 0.1f ) );
+			}
+
+			// the first kind may have been there already.
+			check( changes >= 2 );
+
+			// any goes again: what shows stays until the next one is due.
+			pictures.show_only( picture_kind_t::any );
+			check( pictures.fits( ) && !menu.tick( 0.1f ) );
 
 			return check.m_passed;
 		}
@@ -1050,6 +1099,7 @@ namespace p2sr::tests {
 		    { "chamber pictures", test_chamber_pictures },
 		    { "chamber backdrop", test_chamber_backdrop },
 		    { "game pictures", test_game_pictures },
+		    { "game picture kinds", test_game_picture_kinds },
 		    { "cm rows", test_cm_rows },
 		    { "cm chapters", test_cm_chapters },
 		    { "cm detail", test_cm_detail },

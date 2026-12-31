@@ -158,10 +158,15 @@
 			font-size: 18dp;
 			color: #C3CACF;
 		}
+
+		/* the screen fades in as a whole. */
+		.backdrop-shade {
+			transition: none;
+		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="fullgame_menu" data-event-keydown="key(ev.key_identifier)">
-	<div class="backdrop instant">
+	<div class="backdrop">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
 		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-right"/></div>
