@@ -1,6 +1,7 @@
 #include "engine_threads.h"
 
 #include "console_commands.h"
+#include "report.h"
 
 namespace p2sr {
 
@@ -79,6 +80,19 @@ namespace p2sr {
 		}
 
 		m_off = false;
+	}
+
+	void EngineThreads::report( Report& report ) const {
+		report.value( "threads_off", m_off );
+
+		for( std::size_t index = 0; index < names.size( ); ++index ) {
+			const sdk::ConVar* const variable = m_variables[ index ].m_variable;
+
+			if( variable )
+				report.value( names[ index ], variable->m_nValue );
+			else
+				report.value( names[ index ], "missing" );
+		}
 	}
 
 }

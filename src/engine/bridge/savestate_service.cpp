@@ -19,7 +19,7 @@ namespace p2sr {
 
 		// while one waits in a level, the game's own threads are off.
 		report.state( "instant_savestate_support", word );
-		report.value( "threads_off", m_threads.off( ) );
+		m_threads.report( report );
 	}
 
 	bool SavestateService::request( savestate_op_t op, std::size_t slot, bool in_map, savestate_done_fn_t done,
