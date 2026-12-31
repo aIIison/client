@@ -28,7 +28,11 @@ namespace p2sr::board_submit {
 		const char*  m_map;       // the map file
 		std::int32_t m_ticks;     // the final time
 		float        m_interval;  // seconds per tick
-		std::string  m_demo;      // the attempt's demo, UTF-8; empty without one
+
+		// its demo: the attempt's number, which demo_filed( ) comes with, 0 without a demo; and the path, UTF-8, once the
+		// file is there.
+		std::uint32_t m_attempt;
+		std::string   m_demo;
 	};
 
 	// everything is called on the game thread, except where it says otherwise. the network and the disk are left to the
@@ -125,8 +129,12 @@ namespace p2sr::board_submit {
 		// why the submit row can't be switched; null when it can, or for another setting.
 		const char* row_lock( const char* setting ) const;
 
-		// queues a finished run when it may go. null, or why it doesn't.
+		// queues a finished run when it may go. null, or why it doesn't. one whose demo isn't there yet waits for it.
 		const char* submit( run_check_t check, const run_t& run );
+
+		// an attempt's demo is there, under this path; empty when it couldn't be saved. the run that waited for it goes
+		// into the queue with it, or nowhere: no other file may take its place.
+		void demo_filed( std::uint32_t attempt, const std::string& path );
 
 		// the run-finished panel's line about the last finished attempt; "" while submitting is off.
 		const char* finish_line( ) const noexcept {

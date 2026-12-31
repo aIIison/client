@@ -180,6 +180,10 @@ namespace p2sr::demos {
 		// a line for the player, on the game thread. may be null.
 		void ( *m_notice )( void* context, const char* text ){ };
 
+		// an attempt's demo is in the folder: its path, which may have another name than it was meant to get, or empty when
+		// it couldn't be moved. once for each attempt. may be null.
+		void ( *m_attempt_filed )( void* context, std::uint32_t attempt, const std::string& path ){ };
+
 		// a new recording requested at level start, before its first tick arrives.
 		void ( *m_level_demo )( void* context, const char* name ){ };
 	};
@@ -221,6 +225,16 @@ namespace p2sr::demos {
 		// file there and may have to give it another name, or none: flush( ) before asking for one to open.
 		const std::string& finished_demo( ) const noexcept {
 			return m_finished;
+		}
+
+		// its attempt's number, from 1 on, as m_attempt_filed says it; 0 without a demo.
+		std::uint32_t finished_attempt( ) const noexcept {
+			return m_finished.empty( ) ? 0 : m_finished_attempt;
+		}
+
+		// whether that demo is in the folder already, under that name.
+		bool finished_filed( ) const noexcept {
+			return m_finished_filed;
 		}
 
 		// one of ours runs, from its start on. it is over when the engine can't open its file a few ticks later.
@@ -312,7 +326,12 @@ namespace p2sr::demos {
 		attempt_end_t m_end;
 		std::int64_t  m_started_at{ };
 		std::int32_t  m_previous_pb{ no_time };
-		std::string   m_finished;  // finished_demo( )
+
+		// the attempts' demos, and the finished one's.
+		std::uint32_t m_attempts{ };  // filed so far
+		std::string   m_finished;
+		std::uint32_t m_finished_attempt{ };
+		bool          m_finished_filed{ };
 
 		// the fullgame or chapter run going: the recording that runs when it starts is its own, and so is every one
 		// after it in a map of the run, until it ends. a map in between that isn't the run's has an attempt of its own.

@@ -23,9 +23,6 @@ namespace p2sr::board_submit {
 		// how often the clock is looked at: for a run's next try, and for a new key file.
 		constexpr float look_every{ 2.0f };
 
-		// the finished demo moves into the demos folder on the demos' own worker. a run's first try waits for that.
-		constexpr std::int64_t demo_settles{ 2 };
-
 		// "Portal Gun 9.42".
 		std::string run_text( const queued_run_t& run ) {
 			char time[ 16 ];
@@ -170,7 +167,7 @@ namespace p2sr::board_submit {
 		check.m_enabled   = enabled( );
 		check.m_linked    = m_row.m_state == link_state_t::linked;
 		check.m_board_map = map_id && score > 0;
-		check.m_has_demo  = !run.m_demo.empty( );
+		check.m_has_demo  = run.m_attempt != 0;
 
 		if( const char* why = refusal( check ) ) {
 			if( check.m_enabled )
@@ -179,30 +176,57 @@ namespace p2sr::board_submit {
 			return why;
 		}
 
-		// it waits in the queue, whatever happens to the client.
+		// the player sees it from now on. it goes into the queue with its demo.
 		queued_run_t queued{ };
 		queued.m_id       = static_cast< std::uint64_t >( now( ) ) << 16 | ( ++m_next_number & 0xFFFFu );
 		queued.m_map      = run.m_map;
 		queued.m_map_id   = map_id;
 		queued.m_ticks    = run.m_ticks;
 		queued.m_score    = score;
-		queued.m_demo     = run.m_demo;
 		queued.m_profile  = m_account.m_profile;
-		queued.m_next_try = now( ) + demo_settles;
-
+		queued.m_attempt  = run.m_attempt;
+		queued.m_next_try = now( );
 		remember( queued );
-		{
-			const std::lock_guard lock{ m_mutex };
-			m_queue.push_back( queued );
-		}
 
 		// the panel says so, and its answer later.
 		m_finish_id = queued.m_id;
 		copy_text( m_finish_line, "Sending it to portal2.sr" );
-		say( nullptr, ( run_text( queued ) + " queued" ).c_str( ) );
-		ask( task_t::write_queue );
+
+		if( !run.m_demo.empty( ) )
+			demo_filed( run.m_attempt, run.m_demo );
 
 		return nullptr;
+	}
+
+	void BoardSubmit::demo_filed( std::uint32_t attempt, const std::string& path ) {
+		// is there a run that waits for it? an unlinked account's doesn't any more.
+		const auto waits = [ attempt ]( const queued_run_t& run ) {
+			return run.m_attempt == attempt && run.m_state == run_state_t::queued;
+		};
+
+		const auto run = std::find_if( m_runs.begin( ), m_runs.end( ), waits );
+		if( !attempt || run == m_runs.end( ) )
+			return;
+
+		run->m_attempt = 0;
+		run->m_demo    = path;
+
+		if( path.empty( ) ) {
+			run->m_state = run_state_t::failed;
+			run->m_note  = "its demo couldn't be saved";
+			tell_run( *run );
+			changed( );
+			return;
+		}
+
+		// from here on it waits in the queue, whatever happens to the client.
+		{
+			const std::lock_guard lock{ m_mutex };
+			m_queue.push_back( *run );
+		}
+
+		say( nullptr, ( run_text( *run ) + " queued" ).c_str( ) );
+		ask( task_t::write_queue );
 	}
 
 	const char* BoardSubmit::history_label( const char* map, std::int32_t ticks ) const {
