@@ -160,7 +160,9 @@ namespace p2sr::demos {
 
 		return name_starts( name, "feature_" ) || gameplay_name( name, 0 ) ||
 		       same_name( name, game_options::CvarRows::slow_walk_setting ) ||
+		       same_name( name, game_options::CvarRows::slow_speed_setting ) ||
 		       same_name( name, game_options::CvarRows::fullbright_setting ) ||
+		       same_name( name, game_options::CvarRows::brightness_setting ) ||
 		       std::any_of( std::begin( game_options::kept_options ), std::end( game_options::kept_options ), kept );
 	}
 

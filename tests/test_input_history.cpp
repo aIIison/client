@@ -621,6 +621,12 @@ namespace p2sr::tests {
 			return text( "p2sr_toggle", "feature_viewsnaps" ) == "p2sr_toggle feature_viewsnaps" &&
 			       text( "+p2sr_hold", "slow_walk 17" ) == "+p2sr_hold slow_walk 17" &&
 			       text( "-p2sr_setting_second", "fps_max 60 300 17" ) == "-p2sr_setting_second fps_max 60 300 17" &&
+			       text( "+p2sr_setting_second", "slow_walk_speed 84 30 17" ) ==
+			           "+p2sr_setting_second slow_walk_speed 84 30 17" &&
+			       text( "-p2sr_setting_second", "slow_walk_speed 84 30 17" ) ==
+			           "-p2sr_setting_second slow_walk_speed 84 30 17" &&
+			       text( "p2sr_setting_switch", "fullbright_brightness 0.05 1" ) ==
+			           "p2sr_setting_switch fullbright_brightness 0.05 1" &&
 			       text( "p2sr_setting_switch", "game_options.fov 90 110" ) ==
 			           "p2sr_setting_switch game_options.fov 90 110" &&
 			       text( "p2sr_toggle", "menu_music" ) == "p2sr_toggle [the rest left out]" &&
