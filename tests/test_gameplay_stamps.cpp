@@ -439,6 +439,27 @@ namespace p2sr::tests {
 			return false;
 		}
 
+		// the same input over and over in one tick: its texts are there once, but a full message still ends.
+		bool test_repeated_inputs( ) {
+			RecordedLevel level;
+			level.open( );
+			const std::string name( 250, 'a' );
+
+			for( int index = 0; index < 255; ++index )
+				level.input( "prop_dynamic", name.c_str( ), "Enable", nullptr, nullptr );
+
+			const stamp::report_t report = level.close( );
+			const texts_t         found  = values( report, stamp::message_entity_inputs );
+			const std::string     input  = name + " (prop_dynamic) got Enable";
+
+			for( const std::string& text : found ) {
+				if( text.find( input ) == std::string::npos )
+					return false;
+			}
+
+			return found.size( ) == 255 && values( report, stamp::message_dropped ).empty( );
+		}
+
 		// inputs from a level change, when no file takes data: they are in the next file, under the old level's name.
 		bool test_inputs_over_a_load( ) {
 			RecordedLevel level;
@@ -828,6 +849,7 @@ namespace p2sr::tests {
 		    { "gameplay input sources", test_input_sources },
 		    { "gameplay input parameters", test_input_parameters },
 		    { "gameplay many inputs", test_many_inputs },
+		    { "gameplay repeated inputs", test_repeated_inputs },
 		    { "gameplay inputs over a load", test_inputs_over_a_load },
 		    { "gameplay first file waits", test_first_file_waits },
 		    { "gameplay first file timers", test_first_file_timers },

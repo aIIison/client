@@ -54,12 +54,13 @@ namespace p2sr::demos::stamp {
 		const std::size_t text_bytes = m_text_bytes;
 		input_t&          entry      = m_inputs[ m_count ];
 
-		const bool fits = put_text( input.m_target, entry.m_texts[ 0 ] ) &&
-		                  put_text( input.m_class, entry.m_texts[ 1 ] ) &&
-		                  put_text( input.m_input, entry.m_texts[ 2 ] ) &&
-		                  put_text( input.m_parameter, entry.m_texts[ 3 ] );
+		const bool texts_fit = put_text( input.m_target, entry.m_texts[ 0 ] ) &&
+		                       put_text( input.m_class, entry.m_texts[ 1 ] ) &&
+		                       put_text( input.m_input, entry.m_texts[ 2 ] ) &&
+		                       put_text( input.m_parameter, entry.m_texts[ 3 ] );
 
-		if( !fits ) {
+		// an input takes room even when the group has all of its texts.
+		if( !texts_fit || m_text_bytes + ( m_count + 1 ) * input_bytes > room ) {
 			m_text_count = text_count;
 			m_text_bytes = text_bytes;
 			return false;
