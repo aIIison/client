@@ -219,6 +219,24 @@ on.
 - Stop (the row off, or the client's shutdown) puts the game's registration back exactly as it
   was read, or removes the mouse's when there was none, before the thread reads what is left.
 
+## A button's release (#2398)
+
+- **Module:** `inputsystem.dll`, the window procedure (`0x10002640`) and the function that every button message ends in
+  (`0x10002380`). It goes through the five buttons by the message's `MK_` mask. A button in the mask goes to the press
+  handler (`0x10002100`), which adds an event only when the button's held bit is clear. A button that isn't in it and
+  has the bit gets a release event.
+- **So:** a press whose release never reached the window makes the next press nothing. That was the Restart key on Mouse 4
+  that had to be pressed twice: the button came up during the load, while the client's loading screen took the mouse. A
+  mouse move that reached the window in time cleared the bit, so it only happened now and then.
+- **What the client does:** `src/os/window_windows.cpp` keeps the mask of the last mouse message that the game got. The
+  release of a button in it reaches the game even when a screen took it, and its mask leaves out the buttons that went
+  down on the screen, which the game would take for presses. No other click on a screen reaches the game. On Linux SDL's
+  event names one button, so `src/os/window_linux.cpp` keeps a bit for each.
+- **How found:** a player's demos with Restart on Mouse 4: each press that is in them restarted, so the others
+  never became a command. Then the code above, disassembled with capstone from the installed file.
+- **Confidence:** observed. **Status:** Windows verified in the game (`tests/game/mouse_restart.cfg`, which fails without
+  it); Linux not tried in the game.
+
 ## Linux: the count divider's read (#1289)
 
 The Linux client never asks the input system for raw sums. It reads the mouse from the engine client,

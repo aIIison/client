@@ -43,6 +43,7 @@ namespace p2sr::os {
 		void*             g_previous_data{ };
 		std::atomic_bool  g_active{ };
 		bool              g_subscribed{ };
+		std::uint32_t     g_game_buttons{ };  // the mouse buttons the game holds, a bit for each m_button
 
 		// the process's SDL2, if the game (or the sandbox) loaded one.
 		bool load_sdl( ) noexcept {
@@ -69,6 +70,20 @@ namespace p2sr::os {
 			return true;
 		}
 
+		// whether a mouse button that the game holds comes up. it has to hear of that: it drops the next press of a button
+		// that it still holds.
+		bool game_button_up( const input_event_t& event ) noexcept {
+			return event.m_kind == input_kind_t::mouse_up && ( g_game_buttons & ( 1u << event.m_button ) ) != 0;
+		}
+
+		// an event goes to the game.
+		void pass_button( const input_event_t& event ) noexcept {
+			if( event.m_kind == input_kind_t::mouse_down )
+				g_game_buttons |= 1u << event.m_button;
+			else if( event.m_kind == input_kind_t::mouse_up )
+				g_game_buttons &= ~( 1u << event.m_button );
+		}
+
 		// hands an event to the listener, which hears all of its parts; true when one
 		// of them must not reach the game.
 		bool consumed( const void* event ) {
@@ -77,9 +92,13 @@ namespace p2sr::os {
 			bool          any   = false;
 
 			for( int index = 0; index < count; ++index ) {
-				const bool taken = g_listener( g_context, events[ index ] );
-				if( taken && !always_reaches_game( events[ index ].m_kind ) )
+				const bool taken   = g_listener( g_context, events[ index ] );
+				const bool reaches = always_reaches_game( events[ index ].m_kind ) || game_button_up( events[ index ] );
+
+				if( taken && !reaches )
 					any = true;
+				else
+					pass_button( events[ index ] );
 			}
 
 			return any;
@@ -110,6 +129,20 @@ namespace p2sr::os {
 			event[ 12 ] = pressed ? 1 : 0;
 			std::memcpy( event + 16, &scancode, sizeof( scancode ) );
 			std::memcpy( event + 20, &keycode, sizeof( keycode ) );
+
+			return g_sdl.m_push_event( event ) == 1;
+		}
+
+		// Mouse 4 in SDL2's layout: the first side button is the fourth.
+		bool push_mouse4( std::uint32_t window, bool pressed ) noexcept {
+			const std::uint32_t type = pressed ? 0x401 : 0x402;  // SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP
+
+			alignas( 8 ) std::uint8_t event[ 56 ]{ };
+			std::memcpy( event, &type, sizeof( type ) );
+			std::memcpy( event + 8, &window, sizeof( window ) );
+			event[ 16 ] = 4;
+			event[ 17 ] = pressed ? 1 : 0;
+			event[ 18 ] = 1;  // a single click
 
 			return g_sdl.m_push_event( event ) == 1;
 		}
@@ -218,6 +251,11 @@ namespace p2sr::os {
 		const std::uint32_t id = g_sdl.m_get_window_id( window );
 		if( !id )
 			return false;
+
+		if( key == mouse4_character ) {
+			const bool pressed = post == key_post_t::release || push_mouse4( id, true );
+			return pressed && ( post == key_post_t::press || push_mouse4( id, false ) );
+		}
 
 		if( post != key_post_t::release ) {
 			if( !push_key( id, key, true ) || ( key >= 'a' && !push_text( id, key ) ) )
