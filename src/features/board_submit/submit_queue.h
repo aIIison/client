@@ -32,6 +32,9 @@ namespace p2sr::board_submit {
 		std::string  m_demo;      // the demo's path, UTF-8
 		std::string  m_profile;   // whose it is on the boards: it never goes under another account
 
+		// the attempt whose demo it waits for; 0 once it has it. it isn't in the queue before, nor in the file.
+		std::uint32_t m_attempt{ };
+
 		// its tries.
 		std::uint32_t m_tries{ };     // the ones that failed
 		std::int64_t  m_next_try{ };  // unix seconds

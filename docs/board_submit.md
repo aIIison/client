@@ -82,11 +82,15 @@ linked; the player's own finished single player attempt, in Run mode, legal and 
 verified; on a chamber the boards know, with its demo; and faster than the player's time there, as far as the client
 knows it.
 
-**Sending.** Each run goes into `<user data>/board_submit.json`, which survives a restart. The leaderboard's network
+**Its demo.** A finished run waits until its own demo is in the demos folder, and takes the name it got there: the one it
+was meant to get may be another demo's. One whose demo couldn't be saved isn't sent. `Demos` numbers the attempts for this
+(`finished_attempt`, `m_attempt_filed`).
+
+**Sending.** Then the run goes into `<user data>/board_submit.json`, which survives a restart. The leaderboard's network
 worker sends it, never the game thread: `current-pb` once more, then `auto-submit` with the demo when the run is faster.
-The first try waits two seconds, until the finished demo is in the demos folder. With no answer it tries again after
-30 s, 1, 2, 4 ... minutes, at most an hour apart and eight times in all. A 4xx is the boards' answer and isn't tried
-again. A key that stopped working makes the run wait for the same player's next one; it never goes under another account.
+With no answer it tries again after 30 s, 1, 2, 4 ... minutes, at most an hour apart and eight times in all. A 4xx is the
+boards' answer and isn't tried again. A key that stopped working makes the run wait for the same player's next one; it
+never goes under another account.
 
 **What the player sees.** A line on the run-finished panel and, in the chamber's history, "submitted", "sending" or
 "not sent" beside a PB set with the client. A toast says when a run was submitted or couldn't be.
