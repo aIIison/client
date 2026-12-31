@@ -1207,7 +1207,9 @@ the run's first map; alone, in a splitscreen game of its own (`ss_map <first map
 map this game hosts already, at once. A partner on the client answers the coop link's
 `reset_progress <session> <request>` line, which comes after the reset's messages on the same
 ordered stream, by setting `p2sr_coop_reset` = `<session>.<request>`; the host reads it with
-`GetClientConVarValue` (one setting per reset). A stock partner can't answer, so it shows as reset
+`GetClientConVarValue` (one setting per reset). The guest answers on its next frame (#2414): inside
+the line, which runs as a command the server sent, the engine refuses `setinfo`, and until then no
+real partner's answer ever left. A stock partner can't answer, so it shows as reset
 by the host's game but unconfirmed; a client without the line's kind refuses it and never answers
 the same way. A full game run with a partner in run mode doesn't take that path since #2409: once the map
 runs for both (`coop_level_resume`), the lobby hands over to Restart's own reset, which starts the run

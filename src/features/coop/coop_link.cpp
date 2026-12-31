@@ -85,6 +85,8 @@ namespace p2sr::coop {
 		m_host_mode    = false;
 		m_mode_pending = false;
 
+		m_late_settings.clear( );
+
 		// the restart request.
 		m_restart_ready        = false;
 		m_restart_known        = false;
@@ -255,6 +257,31 @@ namespace p2sr::coop {
 		if( !m_sources.m_events )
 			return false;
 
+		m_in_line        = true;
+		const bool taken = receive_line( count, arguments );
+		m_in_line        = false;
+
+		return taken;
+	}
+
+	// a setting of this player's, for the partner to read. a host's line runs as a command the server sent, and
+	// the engine drops a setting made in there without a word: that one waits for the next frame.
+	bool Link::set_setting( const char* name, const char* value ) {
+		if( !m_in_line )
+			return m_sources.m_set_setting( m_sources.m_context, name, value );
+
+		m_late_settings.emplace_back( name, value );
+		return true;
+	}
+
+	void Link::set_late_settings( ) {
+		for( const auto& [ name, value ] : m_late_settings )
+			m_sources.m_set_setting( m_sources.m_context, name, value.c_str( ) );
+
+		m_late_settings.clear( );
+	}
+
+	bool Link::receive_line( std::int32_t count, const char* const* arguments ) {
 		follow_role( );
 
 		// is it one of the other lines on this channel?
@@ -349,7 +376,7 @@ namespace p2sr::coop {
 		// only then is the host told.
 		char answer[ 32 ];
 		format_id( line.m_session, line.m_attempt, answer, sizeof( answer ) );
-		m_sources.m_set_setting( m_sources.m_context, reset_setting, answer );
+		set_setting( reset_setting, answer );
 	}
 
 	bool Link::guest_attempt_receive( const sync_line_t& line ) {
@@ -485,7 +512,7 @@ namespace p2sr::coop {
 		if( std::strcmp( value, m_published ) == 0 )
 			return;
 
-		if( m_sources.m_set_setting( m_sources.m_context, pb_setting, value ) )
+		if( set_setting( pb_setting, value ) )
 			copy_text( m_published, value );
 	}
 
