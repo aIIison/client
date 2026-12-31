@@ -205,12 +205,13 @@ namespace p2sr {
 			} );
 		}
 
-		// the first vertex with the same place and colour stands for all of them.
+		// the first vertex with the same place and colour stands for all of them, itself at the latest: a picture that
+		// didn't load has no size, and its corners are at NaN, which equals nothing.
 		int shared_vertex( Rml::Span< const Rml::Vertex > vertices, int index ) {
 			const Rml::Vertex& vertex = vertices[ index ];
 			int                first  = 0;
 
-			while( vertices[ first ].position != vertex.position || vertices[ first ].colour != vertex.colour )
+			while( first < index && ( vertices[ first ].position != vertex.position || vertices[ first ].colour != vertex.colour ) )
 				++first;
 
 			return first;
