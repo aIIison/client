@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · HUD numbers tween their room at once, and a long name keeps its place
+**Decision:** when a HUD number gets shorter or longer, everything around it moves in the same moment, tweened. A long name the
+timer compares against is cut before the place after it: "MilkyFrenchT… (WR)".
+**Means:** the wait of 2 seconds before a shorter number gave its room back is gone, which replaces that part of the entry
+"No HUD element keeps room for a part it doesn't show". A number that flickers between 99 and 100 moves a little each time.
+Each number sends its width and the room it still lacks or has too much (`<name>_width`, `<name>_lead`, `HudElementBase::number`),
+as RmlUi tweens only what a class changes. [#2381](https://github.com/aIIison/client/issues/2381).
+
 ### 2026-12-31 · maintainer · The SAR import brings the aliases a key runs, or all of them
 **Decision:** the player chooses whether only aliases bound to a key come over, or every alias. The review may not lag.
 **Means:** "Aliases: Bound to a key / All" beside the search; the first is what it did before. An alias without a key becomes

@@ -4,6 +4,7 @@
 #include "report.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace p2sr::hud {
@@ -76,14 +77,19 @@ namespace p2sr::hud {
 		m_values.push_back( { name, ui_value_t::integer, &value, sizeof( value ) } );
 	}
 
+	void HudElementBase::value( const char* name, float& value ) {
+		m_values.push_back( { name, ui_value_t::decimal, &value, sizeof( value ) } );
+	}
+
 	void HudElementBase::number( const char* name, std::int32_t& value ) {
 		this->value( name, value );
 		fitted( name, { &value, nullptr, 1 } );
 	}
 
 	void HudElementBase::fitted( const char* name, const number_t& number ) {
-		fit_t& fit = m_numbers.emplace_back( number ).m_fit;
-		value( ( std::string{ name } + "_width" ).c_str( ), fit.m_width );
+		number_t& added = m_numbers.emplace_back( number );
+		value( ( std::string{ name } + "_width" ).c_str( ), added.m_width );
+		value( ( std::string{ name } + "_lead" ).c_str( ), added.m_lead );
 	}
 
 	// -- joining the HUD --
@@ -154,6 +160,9 @@ namespace p2sr::hud {
 
 		if( value.m_type == ui_value_t::integer )
 			return ui.bind_integer( m_model, name, static_cast< std::int32_t* >( value.m_data ) );
+
+		if( value.m_type == ui_value_t::decimal )
+			return ui.bind_decimal( m_model, name, static_cast< float* >( value.m_data ) );
 
 		return ui.bind_text( m_model, name, static_cast< char* >( value.m_data ), value.m_size );
 	}
@@ -239,12 +248,19 @@ namespace p2sr::hud {
 
 	void HudElementBase::fit_numbers( double now ) {
 		for( number_t& number : m_numbers ) {
-			const std::size_t characters = length( number );
+			const auto characters = static_cast< std::int32_t >( length( number ) );
 
-			if( m_fresh || static_cast< std::int32_t >( characters ) != number.m_fit.m_length )
-				fit_length( number.m_fit, characters, now, m_fresh );
+			if( m_fresh )
+				number.m_tween.settle( static_cast< float >( characters ), now );
+			else if( characters != number.m_width )
+				number.m_tween.tween( static_cast< float >( characters ), now );
 
-			settle_fit( number.m_fit, now );
+			// each new room lays the panel out again, so there is one for about every pixel, however high the frame
+			// rate.
+			constexpr float steps_per_character{ 16.0f };
+			const float     room = number.m_tween.opacity( now ) - static_cast< float >( characters );
+			number.m_width       = characters;
+			number.m_lead        = std::round( room * steps_per_character ) / steps_per_character;
 		}
 	}
 

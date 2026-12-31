@@ -71,6 +71,7 @@ namespace p2sr::tests {
 			timer::Timer&           m_timer{ m_client.get< timer::Timer >( ) };
 			attempts::SessionStats& m_attempts{ m_client.get< attempts::SessionStats >( ) };
 			std::int32_t            m_world_record{ no_time };
+			const char*             m_record_label{ "" };
 
 			~hud_rig_t( ) {
 				stop( );
@@ -81,7 +82,10 @@ namespace p2sr::tests {
 
 			static bool board_run( void* context, const char*, timer::comparison_t comparison,
 			                       timer::board_run_t& run ) {
-				run.m_ticks = static_cast< hud_rig_t* >( context )->m_world_record;
+				const hud_rig_t& rig = *static_cast< const hud_rig_t* >( context );
+				run.m_ticks          = rig.m_world_record;
+				copy_text( run.m_label, rig.m_record_label );
+
 				return comparison != timer::comparison_t::personal_best;
 			}
 
@@ -293,6 +297,43 @@ namespace p2sr::tests {
 				             timer.delta_text( ), rows[ 0 ].m_delta, rows[ 1 ].m_delta, rows[ 2 ].m_delta );
 
 			return best && idle && world && finished && personal;
+		}
+
+		// who holds the compared run and their place are two parts: only the name may be cut.
+		bool test_hud_comparison_place( ) {
+			struct label_t {
+				const char* m_label;
+				const char* m_name;
+				const char* m_place;
+			};
+
+			constexpr label_t labels[]{ { "MilkyFrenchToast (WR)", "MilkyFrenchToast", "(WR)" },
+			                            { "Rex (of old) (#12)", "Rex (of old)", "(#12)" },
+			                            { "blue & orange (WR)", "blue & orange", "(WR)" },
+			                            { "Rex(2)", "Rex(2)", "" },
+			                            { "Rex (who runs this a lot)", "Rex (who runs this a lot)", "" },
+			                            { "", "WR", "" } };
+
+			for( const label_t& label : labels ) {
+				hud_rig_t rig;
+				rig.m_world_record = 540;
+				rig.m_record_label = label.m_label;
+
+				if( !rig.start( ) || !hud_start_against_best_segments( rig ) )
+					return false;
+
+				rig.m_timer.set_comparison( timer::comparison_t::world_record );
+				rig.frame( );
+
+				const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
+				if( std::strcmp( timer.comparison_name( ), label.m_name ) != 0 ||
+				    std::strcmp( timer.comparison_place( ), label.m_place ) != 0 ) {
+					std::printf( "  %s: %s %s\n", label.m_label, timer.comparison_name( ), timer.comparison_place( ) );
+					return false;
+				}
+			}
+
+			return true;
 		}
 
 		// the editor's options for the two parts, and layouts saved before.
@@ -525,6 +566,7 @@ namespace p2sr::tests {
 		    { "hud registry", test_hud_registry },
 		    { "hud updates", test_hud_updates },
 		    { "hud comparison", test_hud_comparison },
+		    { "hud comparison place", test_hud_comparison_place },
 		    { "hud gold", test_hud_gold },
 		    { "hud reset rows", test_hud_reset_rows },
 		    { "hud session", test_hud_session },
