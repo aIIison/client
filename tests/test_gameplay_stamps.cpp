@@ -330,9 +330,10 @@ namespace p2sr::tests {
 					return false;
 
 				const std::size_t input  = place_of( report, stamp::message_entity_inputs, "BBPortalPlaced" );
-				const std::size_t finish = place_of( report, stamp::message_timer, "finish fullgame" );
+				const std::size_t finish = place_of( report, stamp::message_timer, "finish" );
+				const bool        ended  = finish != report.m_entries.size( );
 
-				if( timed ? input >= finish : finish != report.m_entries.size( ) )
+				if( ended != timed || input >= finish )
 					return false;
 			}
 
@@ -484,6 +485,50 @@ namespace p2sr::tests {
 			       same( "portals", values( report, stamp::message_portal ),
 			             { "at tick 1: blue portal of slot 0, placed by a shot at 1 2 3; pair 0, entity 10",
 			               "at tick 5: blue portal of slot 0, there already at 1 2 3; pair 0, entity 10" } );
+		}
+
+		// the same with a timer that starts before the first tick: only an earlier run's messages are gone, and it comes
+		// after what happened before it.
+		bool test_first_file_timer( timer_kind_t timer, const char* start ) {
+			RecordedLevel level;
+			level.start_run( timer );
+			level.open_early( );
+			level.input( "logic_relay", "early", "Trigger", nullptr, nullptr );
+
+			// there is no room for the last one, nor for what the client sees then.
+			for( std::int32_t slot = 0; slot <= static_cast< std::int32_t >( demos::HeldStamps::max_held ); ++slot )
+				level.m_stamps.serial_applied( slot, 1 );
+
+			level.play( 3 );
+			level.start_run( timer );
+			const bool nothing = level.m_sink.m_writes == 0;
+
+			level.m_sink.m_takes = true;
+			level.play( 2 );
+			const stamp::report_t report = level.close( );
+
+			const texts_t     timers = values( report, stamp::message_timer );
+			const std::size_t relay  = place_of( report, stamp::message_entity_inputs, "early" );
+			const std::size_t serial = place_of( report, stamp::message_entity_serial, "" );
+			const std::size_t run    = place_of( report, stamp::message_timer, start );
+			const std::size_t lost   = place_of( report, stamp::message_dropped, "2 gameplay messages" );
+			const std::size_t end    = report.m_entries.size( );
+
+			const bool in_order = relay < serial && serial < run && run < end;
+			const bool once     = timers.size( ) == 1 && values( report, stamp::message_entity_inputs ).size( ) == 1 &&
+			                  values( report, stamp::message_entity_serial ).size( ) == demos::HeldStamps::max_held;
+
+			if( nothing && in_order && once && lost < end )
+				return true;
+
+			std::printf( "  %s: nothing=%d in_order=%d once=%d lost=%d\n", start, nothing, in_order, once, lost < end );
+
+			return false;
+		}
+
+		bool test_first_file_timers( ) {
+			return test_first_file_timer( timer_kind_t::challenge_mode, "cm 3 any" ) &&
+			       test_first_file_timer( timer_kind_t::fullgame, "fullgame 3 any" );
 		}
 
 		// -- portals --
@@ -785,6 +830,7 @@ namespace p2sr::tests {
 		    { "gameplay many inputs", test_many_inputs },
 		    { "gameplay inputs over a load", test_inputs_over_a_load },
 		    { "gameplay first file waits", test_first_file_waits },
+		    { "gameplay first file timers", test_first_file_timers },
 		    { "gameplay portal shots", test_portal_shots },
 		    { "gameplay portal moves", test_portal_moves },
 		    { "gameplay portal excursions", test_portal_excursions },
