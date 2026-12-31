@@ -4,6 +4,7 @@
 #include "coop/coop_spawn.h"
 #include "coop/hide_coop_score.h"
 #include "coop/hide_sar_chat.h"
+#include "coop/taunt_accepts.h"
 #include "engine/client_state.h"
 #include "events.h"
 #include "feature_table.h"
@@ -174,6 +175,38 @@ namespace p2sr::tests {
 				const auto& row = feature_info( which );
 				if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
 				    row.m_group != feature_group_t::client )
+					return false;
+			}
+
+			return true;
+		}
+
+		// ---- pace_taunt_accepts -----------------------------------------------
+
+		// the accepts a second of waiting sends after its first one, which goes out at once.
+		int accepts_sent( int fps ) {
+			constexpr double start{ 1000.0 };
+
+			accept_pace_t pace{ };
+			int           sent{ };
+
+			if( !pace.due( start ) )
+				return 0;
+
+			for( int frame = 1; frame < fps; ++frame ) {
+				if( pace.due( start + static_cast< double >( frame ) / fps ) )
+					++sent;
+			}
+
+			return sent;
+		}
+
+		// at no frame rate do they come near the 40 commands a second the server takes from a player.
+		bool test_taunt_accepts( ) {
+			for( const int fps : { 30, 60, 300, 999 } ) {
+				const int sent = accepts_sent( fps );
+
+				if( sent < 10 || sent > 30 )
 					return false;
 			}
 
@@ -578,6 +611,7 @@ namespace p2sr::tests {
 		    { "fixes_sar_chat_filter", test_sar_chat_filter },
 		    { "fixes_say_text2_text", test_say_text2_text },
 		    { "fixes_coop_hud", test_coop_hud },
+		    { "fixes_coop_taunt_accepts", test_taunt_accepts },
 		    { "fixes_coop_spawn_respawn", test_coop_spawn_respawn },
 		    { "fixes_coop_spawn_simulate", test_coop_spawn_simulate },
 		    { "fixes_coop_spawn_drop", test_coop_spawn_drop },

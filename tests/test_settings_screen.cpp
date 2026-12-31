@@ -379,7 +379,7 @@ namespace p2sr::tests {
 			bool passed = ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting &&
 			              config.find( "feature_settings_screen" ) == invalid_setting &&
 			              config.find( "feature_pause_menu" ) == invalid_setting &&
-			              client.m_applied == static_cast< int >( listed ) && listed == feature_count( ) - 30;
+			              client.m_applied == static_cast< int >( listed ) && listed == feature_count( ) - 31;
 			const setting_info_t* rate_info = config.info( rate );
 
 			passed = passed && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 &&
@@ -399,6 +399,7 @@ namespace p2sr::tests {
 			         config.find( "feature_hold_viewmodel_fov" ) == invalid_setting &&
 			         config.find( "feature_hide_coop_score" ) == invalid_setting &&
 			         config.find( "feature_hide_sar_chat" ) == invalid_setting &&
+			         config.find( "feature_pace_taunt_accepts" ) == invalid_setting &&
 			         config.find( "feature_ugc_download_guard" ) == invalid_setting &&
 			         config.find( "feature_modpacks" ) == invalid_setting &&
 			         config.find( "feature_console" ) == invalid_setting &&

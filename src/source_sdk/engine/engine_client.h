@@ -41,6 +41,9 @@ namespace p2sr::sdk {
 		union {
 			Virtual< void( int& width, int& height ), 5 > GetScreenSize;
 
+			// queues a command line of the client's own code. what the client doesn't know goes on to the server.
+			Virtual< void( const char* command ), 7 > ClientCmd;
+
 			// false for a player that isn't there.
 			Virtual< bool( int player, player_info_t* info ), 8 > GetPlayerInfo;
 

@@ -854,6 +854,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `hold_viewmodel_fov` | R-cmd (`sar_force_viewmodel_fov`) | none; the gun model only | `tests/game/viewmodel_fov.cfg` | as SAR | allowed |
 | `hide_coop_score` | R-cmd (`sar_disable_coop_score_hud`) | none | `tests/game/coop_hud.cfg` | as SAR | allowed |
 | `hide_sar_chat` | none | none; chat display only | `tests/game/coop_hud.cfg` | messages still arrive | allowed |
+| `pace_taunt_accepts` | R-coop | none | `test_coop_fixes.cpp` | the accept of a partner's taunt goes out every two ticks instead of in every frame; the first one as early as before | allowed |
 | `chat_takeover` | none | none; chat display only | `test_chat.cpp`, `tests/game/chat.cfg` | the client's chat feed and box in place of the game's; a message goes out as the game's own `say` | allowed |
 | `ugc_download_guard` | R-cmd (`sar_workshop_*` banned) | none; pauses background downloads, plays no workshop map | `tests/game/ugc_download.cfg` | no gameplay effect | allowed |
 | the client's DXVK (no row; always) | R-ext, R-asset (no edited binaries) | rendering differences | `tests/game/bundled_dxvk.ps1`; the game's own DXVK file is not touched | loaded from the client's folder at start | allowed (maintainer, 2026-12-04) |
