@@ -154,8 +154,8 @@ namespace p2sr {
 			divider.apply( x, y );
 	}
 
-	// a level starts with the view it gives, whatever the hand did under the loading screen: the sums of the polls
-	// meanwhile are dropped, and those of the first poll after the start, which are from before the level's first
+	// a level starts with the view it gives, whatever the hand did under the loading screen: from the map's load on
+	// every poll's sums are dropped, up to the first poll after the start, whose sums are from before the level's first
 	// picture. game thread only.
 	class LoadMoves {
 	public:
@@ -240,10 +240,11 @@ namespace p2sr {
 			return m_divider_read;
 		}
 
-		// the map loaded, no frame of it yet: the next read is its first.
+		// the map loaded, no frame of it yet: the next read is its first, and may come before a poll.
 		void map_loaded( ) noexcept {
 			m_map_read = m_reads;
 			m_load_moves.map_loaded( );
+			drop_moves( );
 		}
 
 		void level_started( ) noexcept {

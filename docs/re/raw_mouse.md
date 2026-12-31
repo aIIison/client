@@ -226,9 +226,10 @@ After a load from the menu the game takes the mouse once the level shows, and dr
 that turns the view has the whole load in it. In a hidden game with 2,500 counts a second, that was 505 counts (11 degrees)
 before the level's first frame and 285 more after it, which took 0.1 s.
 
-So the client drops the sums itself (`LoadMoves`): at every `PollInputState` from `LevelInitPostEntity` to the level's first
-frame, and at the first one after it. It empties the latch, the input system's own sums (`+0x3dbc`, `+0x3dc0`) and, on Linux,
-the launcher's (`+0x24`, `+0x28`), so it works with the thread on or off. An instant restart has only the last of these polls.
+So the client drops the sums itself (`LoadMoves`): at `LevelInitPostEntity`, as the next read may come before a poll, at
+every `PollInputState` from there to the level's first frame, and at the first one after it. It empties the latch, the input
+system's own sums (`+0x3dbc`, `+0x3dc0`) and, on Linux, the launcher's (`+0x24`, `+0x28`), so it works with the thread on or
+off. An instant restart has only the last of these polls. With the same mouse, every start then has the view at 0.
 With `m_rawinput` 0 the game turns the view by the cursor instead, which this doesn't change.
 
 ## Linux: the count divider's read (#1289)
