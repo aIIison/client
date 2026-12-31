@@ -152,9 +152,9 @@ namespace p2sr::os {
 	// the thread that owns the window, the game's main thread.
 	using input_fn_t = bool ( * )( void* context, const input_event_t& event );
 
-	// events the game gets even when the listener consumed them. a release ends a key held in
-	// the map when a screen opens; the engine drops it when it didn't see the press
-	// (docs/re/console.md, "Key releases").
+	// events the game gets even when the listener consumed them. a release ends a key held in the map when a screen opens;
+	// the engine drops it when it didn't see the press (docs/re/console.md, "Key releases"). the release of a mouse button
+	// that it did see is each system's own work (docs/re/raw_mouse.md, "A button's release").
 	inline bool always_reaches_game( input_kind_t kind ) noexcept {
 		return kind == input_kind_t::focus_lost || kind == input_kind_t::key_up;
 	}
@@ -201,16 +201,18 @@ namespace p2sr::os {
 	};
 
 	// the keys a game test can post, by their character, which is the key's code on both systems too: a letter
-	// (a to z), Enter and Escape.
+	// (a to z), Enter and Escape. and Mouse 4, which has no character: a number of ours.
+	inline constexpr char mouse4_character{ 1 };
 	inline constexpr char enter_character{ 13 };
 	inline constexpr char escape_character{ 27 };
 
 	constexpr bool postable_key( char key ) noexcept {
-		return ( key >= 'a' && key <= 'z' ) || key == enter_character || key == escape_character;
+		const bool letter = key >= 'a' && key <= 'z';
+		return letter || key == mouse4_character || key == enter_character || key == escape_character;
 	}
 
-	// for game tests only: a key posted to the window the way the keyboard sends it, so a test shows a game bind
-	// running without the user's keyboard, cursor or focus. false for an invalid window or another character.
+	// for game tests only: a key posted to the window the way the keyboard or the mouse sends it, so a test shows a game
+	// bind running without the user's keyboard, cursor or focus. false for an invalid window or another character.
 	bool post_test_key( void* window, char key, key_post_t post = key_post_t::tap ) noexcept;
 
 	// SDL2 owns the game's window on Linux and is read without its headers: these

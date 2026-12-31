@@ -184,10 +184,13 @@ namespace p2sr::console {
 			if( std::strcmp( key, "escape" ) == 0 )
 				return os::escape_character;
 
+			if( std::strcmp( key, "mouse4" ) == 0 )
+				return os::mouse4_character;
+
 			return key[ 0 ] && !key[ 1 ] ? key[ 0 ] : '\0';
 		}
 
-		// p2sr_test_key <letter|enter|escape> [down|up]: a press and release of a key posted to the game's window, so
+		// p2sr_test_key <letter|enter|escape|mouse4> [down|up]: a press and release of a key posted to the game's window, so
 		// a game test shows a game bind running (tests/game/binds.cfg) without anyone's keyboard or focus. down or
 		// up sends only that half: a key held, and its repeats (tests/game/held_keys_restart.cfg).
 		void test_key_command( const sdk::CCommand& command ) {
@@ -204,7 +207,7 @@ namespace p2sr::console {
 
 			console_print(
 			    sent ? "[p2sr] test key: %s %s\n"
-			         : "[p2sr] test key: %s %s couldn't be sent (a letter, enter or escape; down, up or nothing)\n",
+			         : "[p2sr] test key: %s %s couldn't be sent (a letter, enter, escape or mouse4; down, up or nothing)\n",
 			    key, half[ 0 ] ? half : "pressed" );
 		}
 
@@ -281,7 +284,7 @@ namespace p2sr::console {
 
 		game( ).add_command(
 		    "p2sr_test_key",
-		    "Press and let go of a key in the game's window (test mode only): p2sr_test_key <a-z|enter|escape> "
+		    "Press and let go of a key in the game's window (test mode only): p2sr_test_key <a-z|enter|escape|mouse4> "
 		    "[down|up].",
 		    &test_key_command );
 	}
