@@ -80,6 +80,11 @@ namespace p2sr::boards {
 		// runs once per player; hidden like the Steam ID.
 		static constexpr const char* imported_setting = "leaderboards.imported";
 
+		// the import that isn't finished: its Steam ID and when it began, in unix seconds, "76561198000000042 1798719258".
+		// the next start goes on with it, and uses the segments that came since for this long. hidden like the Steam ID.
+		static constexpr const char*  begun_setting = "leaderboards.import_begun";
+		static constexpr std::int64_t import_goes_on_seconds{ 7 * 24 * 60 * 60 };
+
 		// the runs chosen on the chambers (compare), for the next start: a line each (picks_set) with the map, the boards
 		// and the run's demo and changelog ids, "sp_a1_intro3 new 502 7002". hidden like the Steam ID.
 		static constexpr const char* compared_setting = "leaderboards.compared";
@@ -354,6 +359,12 @@ namespace p2sr::boards {
 		// from poll, and its end reported.
 		void first_import( );
 		bool start_import( );
+
+		// when the player's unfinished import began, in unix seconds; 0 for none. begin_import remembers one that starts, and
+		// says when it began: now, or then for one that goes on.
+		std::int64_t import_begun( ) const;
+		std::int64_t begin_import( );
+
 		void cancel_import( );
 		void finish_import( import_state_t state );
 
@@ -431,6 +442,7 @@ namespace p2sr::boards {
 		bool             m_installed{ };
 		setting_id_t     m_steam_id_setting{ invalid_setting };
 		setting_id_t     m_imported_setting{ invalid_setting };
+		setting_id_t     m_begun_setting{ invalid_setting };
 		setting_id_t     m_compared_setting{ invalid_setting };
 		BoardImport      m_import;
 

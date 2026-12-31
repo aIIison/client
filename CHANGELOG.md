@@ -42,7 +42,8 @@ since 0.1.0-beta.19.
   changes nothing. The volumes go in 1% steps up to 10%.
 - When a HUD number gets shorter or longer, everything around it moves smoothly at once.
 - HUD panels have the same space at both sides.
-- While your times come in from the boards, every menu shows how far that is.
+- While your times come in from the boards, every menu shows how far that is. Quit in the middle, and the next start goes
+  on where it stopped.
 - The game starts about a second earlier.
 - **The recorded partner gets through the whole co-op run**, also after you fall, die or come late.
 - **The menus' backgrounds are sharp and have new colours.** The chambers' pictures have the new colours too.
