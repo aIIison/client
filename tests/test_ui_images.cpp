@@ -335,7 +335,13 @@ namespace p2sr::tests {
 
 			const bool empty = !soft_shape( { plain, 4 }, { indices, 6 } );
 
-			return soft && picture && gradient && slanted && empty;
+			// a stretched picture that didn't load.
+			for( Rml::Vertex& vertex : plain )
+				vertex.position.x = NAN;
+
+			const bool nowhere = !soft_shape( { plain, 4 }, { indices, 6 } );
+
+			return soft && picture && gradient && slanted && empty && nowhere;
 		}
 
 		// the box around a key, as RmlUi makes it: four corners, the inner and the outer point of each, a pixel apart. its
