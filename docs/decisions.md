@@ -30,6 +30,19 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 the same for Linux in `painter_linux.cpp`), where Windows stretched the finished picture before. The film's files stay as they
 are, and at 1920 x 1080 every pixel is the same as before. [#2346](https://github.com/aIIison/client/issues/2346).
 
+### 2026-12-31 · maintainer · The Full game screen's pictures change by themselves and fit the category
+**Decision:** the picture behind the Full game screen fades to the next one on its own, not when another category is
+selected. Single player categories show only single player pictures, coop ones only coop pictures.
+**Means:** the main menu goes on through its pictures behind the screen, which now asks it for one of the two kinds
+(`GamePictures::show_only`) and shows the same one. The setting "Moving background" is gone: the pictures always change
+and drift.
+[#2344](https://github.com/aIIison/client/issues/2344).
+
+### 2026-12-31 · maintainer · Boxes and lines have smooth edges in a tilt
+**Decision:** the boxes around keys, and every other line and box in the menus' tilted columns, have no steps or breaks.
+**Means:** the renderer gives a border the edge it already gave a plain box, which fades over one pixel (`soft_shape` in
+`src/ui/render/render_d3d9.cpp`). On whole pixels it looks as before. [#2343](https://github.com/aIIison/client/issues/2343).
+
 ### 2026-12-31 · maintainer · Tilted text is as sharp as the rest
 **Decision:** text in the menus' tilted columns isn't blurry any more.
 **Means:** whatever is drawn under a transform goes through a sharper filter of its own (`ps_tilted` in

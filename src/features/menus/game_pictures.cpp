@@ -39,6 +39,11 @@ namespace p2sr {
 			} );
 		}
 
+		picture_kind_t kind_of( const std::string& path ) {
+			const bool coop = path.find( "loadingscreen_coop" ) != std::string::npos;
+			return coop ? picture_kind_t::coop : picture_kind_t::single_player;
+		}
+
 		// -- more light, contrast and colour, so they aren't bland behind a menu --
 
 		constexpr float lift{ 0.78f };         // below 1 brings up what is dark
@@ -164,7 +169,7 @@ namespace p2sr {
 			return;
 
 		m_worker.post( [ this, folder, seed ] { find( folder, seed ); } );
-		m_worker.post( [ this, folder ] { read( folder ); } );
+		read_ahead( );
 	}
 
 	void GamePictures::find( const std::string& folder, std::uint32_t seed ) {
@@ -181,10 +186,19 @@ namespace p2sr {
 		std::shuffle( m_files.begin( ), m_files.end( ), std::minstd_rand{ seed } );
 	}
 
-	void GamePictures::read( const std::string& folder ) {
+	void GamePictures::read_ahead( ) {
+		m_ready.store( false, std::memory_order_relaxed );
+		m_worker.post( [ this, wanted = m_wanted ] { read( m_folder, wanted ); } );
+	}
+
+	void GamePictures::read( const std::string& folder, picture_kind_t wanted ) {
 		// one that can't be read is passed over.
 		for( std::size_t tried = 0; tried < m_files.size( ); ++tried ) {
 			const modpacks::vpk_file_t& file = m_files[ m_next++ % m_files.size( ) ];
+
+			m_kind = kind_of( file.m_path );
+			if( wanted != picture_kind_t::any && wanted != m_kind )
+				continue;
 
 			char archive[ 24 ];
 			std::snprintf( archive, sizeof( archive ), "/pak01_%03u.vpk", static_cast< unsigned >( file.m_archive ) );
@@ -209,19 +223,23 @@ namespace p2sr {
 		if( !m_ready.load( std::memory_order_acquire ) )
 			return;
 
+		// it was read before a screen asked for the other kind.
+		if( m_wanted != picture_kind_t::any && m_wanted != m_kind ) {
+			read_ahead( );
+			return;
+		}
+
 		char name[ 32 ];
 		std::snprintf( name, sizeof( name ), "menu-picture-%u", static_cast< unsigned >( ++m_count ) );
 
 		if( add_ui_image( name, std::move( m_picture ) ) ) {
 			ui_image_source( name, shown_source, sizeof( shown_source ) );
 			m_names.push_back( name );
+			m_shown = m_kind;
 		}
 
 		remove_unneeded( );
-
-		// the worker reads the one after it.
-		m_ready.store( false, std::memory_order_relaxed );
-		m_worker.post( [ this ] { read( m_folder ); } );
+		read_ahead( );
 	}
 
 	void GamePictures::remove_unneeded( ) {

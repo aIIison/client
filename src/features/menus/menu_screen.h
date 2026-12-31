@@ -65,7 +65,6 @@ namespace p2sr::menu {
 
 		// the config setting that cycles the pictures behind the
 		// menu; off shows one still picture.
-		static constexpr const char* cycle_pictures_setting = "menu_cycle_pictures";
 
 		struct sources_t {
 			Ui*            m_ui;
@@ -148,9 +147,13 @@ namespace p2sr::menu {
 			return m_view;
 		}
 
-		// the pictures behind the menu.
+		// the pictures behind the menu. it goes through them as long as it is open, also behind another screen.
 		const ChamberBackdrop& backdrop( ) const noexcept {
 			return m_backdrop;
+		}
+
+		GamePictures& pictures( ) noexcept {
+			return m_pictures;
 		}
 
 		run_mode_t mode( ) const noexcept {
@@ -192,7 +195,6 @@ namespace p2sr::menu {
 		sources_t    m_sources{ };
 		ui_model_t   m_model{ invalid_model };
 		setting_id_t m_last_chamber{ invalid_setting };
-		setting_id_t m_cycle_pictures{ invalid_setting };
 		bool         m_open{ };
 		bool         m_installed{ };
 		bool         m_kept_closed{ };

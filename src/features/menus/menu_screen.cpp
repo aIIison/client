@@ -93,11 +93,6 @@ namespace p2sr::menu {
 		                              { last_chamber_setting, "client", "Menu", "Last chamber",
 		                                "The challenge mode chamber the main menu's Continue resumes.",
 		                                setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
-
-		// the pictures behind the menu.
-		m_cycle_pictures = find_or_add( config,
-		                                { cycle_pictures_setting, "client", "Menu", "Moving background",
-		                                  "The pictures behind the main menu drift and change.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 	}
 
 	bool MenuScreen::bind_model( ) {
@@ -199,10 +194,7 @@ namespace p2sr::menu {
 		m_confirm_quit = false;
 
 		// the menu comes back with another picture each time.
-		const Config* config = m_sources.m_config;
-		const bool    cycle  = !config || m_cycle_pictures == invalid_setting || config->toggle( m_cycle_pictures );
-
-		if( m_sources.m_pictures && m_backdrop.start_slideshow( *m_sources.m_pictures, cycle ) )
+		if( m_sources.m_pictures && m_backdrop.start_slideshow( *m_sources.m_pictures ) )
 			publish( );
 
 		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );

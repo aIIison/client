@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <utility>
 #include <vector>
 
 // RmlUi's renderer on a D3D9 device: the device, a frame, geometry and textures. Layers, the still and the backdrop,
@@ -227,58 +228,151 @@ namespace p2sr {
 		return planes;
 	}
 
-	std::optional< soft_box_t > soft_box( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices ) {
-		if( vertices.size( ) != 4 || indices.size( ) != 6 )
-			return std::nullopt;
+	namespace {
+		// RmlUi's largest box: a background, and a border with a colour of its own on each side.
+		constexpr std::size_t most_box_vertices{ 20 };
+		constexpr std::size_t most_box_indices{ 30 };
 
-		// the box.
-		const Rml::Vertex& first = vertices[ 0 ];
-		Rml::Vector2f      low   = first.position;
-		Rml::Vector2f      high  = first.position;
-
-		for( const Rml::Vertex& vertex : vertices ) {
-			low  = Rml::Math::Min( low, vertex.position );
-			high = Rml::Math::Max( high, vertex.position );
-		}
-
-		// one colour, no picture, and a corner of the box at every vertex.
-		for( const Rml::Vertex& vertex : vertices ) {
-			const Rml::Vector2f at     = vertex.position;
-			const bool          corner = ( at.x == low.x || at.x == high.x ) && ( at.y == low.y || at.y == high.y );
-
-			if( !corner || vertex.colour != first.colour || vertex.tex_coord != first.tex_coord )
-				return std::nullopt;
-		}
-
-		// a line thinner than a pixel keeps its middle.
-		const Rml::Vector2f inset = Rml::Math::Min( ( high - low ) * 0.5f, Rml::Vector2f( 0.5f ) );
-		const Rml::Vector2f outset( 0.5f );
-
-		const auto corners = []( Rml::Vector2f from, Rml::Vector2f to ) {
-			return std::array< Rml::Vector2f, 4 >{ from, { to.x, from.y }, to, { from.x, to.y } };
+		// an edge between two vertices, by their index.
+		struct edge_t {
+			int m_from;
+			int m_to;
 		};
 
-		const std::array< Rml::Vector2f, 4 > inner = corners( low + inset, high - inset );
-		const std::array< Rml::Vector2f, 4 > outer = corners( low - outset, high + outset );
-
-		soft_box_t box{ };
-		for( std::size_t corner = 0; corner < inner.size( ); ++corner ) {
-			box.m_vertices[ corner ]     = { inner[ corner ], first.colour, first.tex_coord };
-			box.m_vertices[ corner + 4 ] = { outer[ corner ], Rml::ColourbPremultiplied( 0, 0 ), first.tex_coord };
+		// a picture and text say where in the picture each vertex is.
+		bool textured( Rml::Span< const Rml::Vertex > vertices ) {
+			return std::any_of( vertices.begin( ), vertices.end( ), [ &vertices ]( const Rml::Vertex& vertex ) {
+				return vertex.tex_coord != vertices[ 0 ].tex_coord;
+			} );
 		}
 
-		// the inside, then a strip along each side.
-		box.m_indices   = { 0, 1, 2, 0, 2, 3 };
-		std::size_t end = 6;
+		// the first vertex with the same place and colour stands for all of them.
+		int shared_vertex( Rml::Span< const Rml::Vertex > vertices, int index ) {
+			const Rml::Vertex& vertex = vertices[ index ];
+			int                first  = 0;
 
-		for( int side = 0; side < 4; ++side ) {
-			const int next = ( side + 1 ) % 4;
+			while( vertices[ first ].position != vertex.position || vertices[ first ].colour != vertex.colour )
+				++first;
 
-			for( const int index : { side, side + 4, next + 4, side, next + 4, next } )
-				box.m_indices[ end++ ] = index;
+			return first;
 		}
 
-		return box;
+		// the triangles, all turned the same way and with their shared vertices; nothing for a gradient's.
+		std::optional< std::vector< int > > plain_triangles( Rml::Span< const Rml::Vertex > vertices,
+		                                                     Rml::Span< const int >         indices ) {
+			std::vector< int > triangles;
+
+			for( std::size_t index = 0; index + 2 < indices.size( ); index += 3 ) {
+				const int first  = shared_vertex( vertices, indices[ index ] );
+				int       second = shared_vertex( vertices, indices[ index + 1 ] );
+				int       third  = shared_vertex( vertices, indices[ index + 2 ] );
+
+				const Rml::ColourbPremultiplied colour = vertices[ first ].colour;
+				if( vertices[ second ].colour != colour || vertices[ third ].colour != colour )
+					return std::nullopt;
+
+				const Rml::Vector2f to_second = vertices[ second ].position - vertices[ first ].position;
+				const Rml::Vector2f to_third  = vertices[ third ].position - vertices[ first ].position;
+				const float         turn      = to_second.x * to_third.y - to_second.y * to_third.x;
+
+				if( turn < 0.0f )
+					std::swap( second, third );
+
+				// a border's side without a width covers nothing.
+				if( turn != 0.0f )
+					triangles.insert( triangles.end( ), { first, second, third } );
+			}
+
+			return triangles;
+		}
+
+		edge_t edge_from( const std::vector< int >& triangles, std::size_t index ) {
+			return { triangles[ index ], triangles[ index % 3 == 2 ? index - 2 : index + 1 ] };
+		}
+
+		// a seam between two triangles is an edge of both, once in each direction.
+		bool seam( const std::vector< int >& triangles, edge_t edge ) {
+			for( std::size_t index = 0; index < triangles.size( ); ++index ) {
+				const edge_t other = edge_from( triangles, index );
+				if( other.m_from == edge.m_to && other.m_to == edge.m_from )
+					return true;
+			}
+
+			return false;
+		}
+
+		// which way out of the shape is from its edge. zero for one that isn't straight across or down.
+		Rml::Vector2f way_out( Rml::Vector2f along ) {
+			if( along.x == 0.0f )
+				return { along.y > 0.0f ? 1.0f : -1.0f, 0.0f };
+
+			if( along.y == 0.0f )
+				return { 0.0f, along.x > 0.0f ? -1.0f : 1.0f };
+
+			return { };
+		}
+	}
+
+	std::optional< soft_shape_t > soft_shape( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices ) {
+		if( vertices.size( ) > most_box_vertices || indices.size( ) > most_box_indices || textured( vertices ) )
+			return std::nullopt;
+
+		std::optional< std::vector< int > > triangles = plain_triangles( vertices, indices );
+		if( !triangles || triangles->empty( ) )
+			return std::nullopt;
+
+		// the shape's own edges, and which way each vertex moves for them.
+		std::vector< edge_t >        edges;
+		std::vector< Rml::Vector2f > out( vertices.size( ) );
+		float                        thinnest = 1.0f;
+
+		for( std::size_t index = 0; index < triangles->size( ); ++index ) {
+			const edge_t edge = edge_from( *triangles, index );
+			if( seam( *triangles, edge ) )
+				continue;
+
+			const Rml::Vector2f along = vertices[ edge.m_to ].position - vertices[ edge.m_from ].position;
+			const Rml::Vector2f way   = way_out( along );
+			if( way == Rml::Vector2f{ } )
+				return std::nullopt;
+
+			for( const int corner : { edge.m_from, edge.m_to } ) {
+				out[ corner ].x += out[ corner ].x == 0.0f ? way.x : 0.0f;
+				out[ corner ].y += out[ corner ].y == 0.0f ? way.y : 0.0f;
+			}
+
+			thinnest = std::min( thinnest, along.Magnitude( ) );
+			edges.push_back( edge );
+		}
+
+		soft_shape_t shape;
+		shape.m_indices = std::move( *triangles );
+
+		// the inside, where a line thinner than a pixel keeps its middle.
+		for( std::size_t index = 0; index < vertices.size( ); ++index ) {
+			Rml::Vertex vertex = vertices[ index ];
+			vertex.position -= out[ index ] * ( thinnest * 0.5f );
+			shape.m_vertices.push_back( vertex );
+		}
+
+		// what it fades to.
+		for( std::size_t index = 0; index < vertices.size( ); ++index ) {
+			Rml::Vertex vertex = vertices[ index ];
+			vertex.position += out[ index ] * 0.5f;
+			vertex.colour = Rml::ColourbPremultiplied( 0, 0 );
+			shape.m_vertices.push_back( vertex );
+		}
+
+		// a strip along each edge.
+		const int count = static_cast< int >( vertices.size( ) );
+
+		for( const edge_t& edge : edges ) {
+			const int from = edge.m_from + count;
+			const int to   = edge.m_to + count;
+			shape.m_indices.insert( shape.m_indices.end( ), { edge.m_from, from, to, edge.m_from, to, edge.m_to } );
+		}
+
+		return shape;
 	}
 
 	// -- the device --
@@ -552,7 +646,7 @@ namespace p2sr {
 		for( const Rml::Vertex& vertex : vertices )
 			geometry->add( vertex.position );
 
-		const std::optional< soft_box_t > soft = soft_box( vertices, indices );
+		const std::optional< soft_shape_t > soft = soft_shape( vertices, indices );
 		if( soft ) {
 			vertices = { soft->m_vertices.data( ), soft->m_vertices.size( ) };
 			indices  = { soft->m_indices.data( ), soft->m_indices.size( ) };
