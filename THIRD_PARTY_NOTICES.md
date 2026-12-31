@@ -313,9 +313,9 @@ The pictures behind the menus (#2349). These aren't code and aren't covered by t
 
 - **Source:** 11 stills Portal 2 shows in its menu and while it loads, from the game's `pak01`. They and everything
   shown in them are by Valve Corporation.
-- **Changed:** `scripts/menu_pictures.py` makes them larger with Real-ESRGAN (v0.2.5.0, BSD-3-Clause, a tool that isn't
-  part of the client) and grades their colours.
-- **Fetched from:** this repository's prerelease `startup-film`, `menu_pictures.zip`; `scripts/lib/menu_pictures.ps1` pins its
+- **Changed:** `scripts/menu_pictures.py` makes them larger with Kandinsky ImageSR 2.0 Flash (commit `f811922`, MIT, a tool that
+  isn't part of the client), sets the words on one monitor again and grades their colours.
+- **Fetched from:** this repository's prerelease `startup-film`, `menu_pictures_2.zip`; `scripts/lib/menu_pictures.ps1` pins its
   SHA-256 and refuses another file.
 - **Bundled:** never committed; `scripts/package.ps1` and `scripts/install.ps1` put them into the client folder's
   `ui/theme/game/`.
