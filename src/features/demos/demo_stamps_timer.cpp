@@ -24,9 +24,11 @@ namespace p2sr::demos {
 	}
 
 	void DemoStamps::on_timer_start( const timer_start_event_t& event ) {
-		// a new run: what an earlier one left waiting is stale.
-		if( !m_recording )
-			m_held = { };
+		// a new run: what an earlier one left waiting is stale. what else waits is of the file that is open.
+		if( !m_recording ) {
+			m_held.forget( stream_t::run );
+			m_held.forget( stream_t::timer );
+		}
 
 		run_t& run          = event.m_timer == timer_kind_t::fullgame ? m_fullgame : m_challenge;
 		run.m_running       = true;
