@@ -484,7 +484,7 @@ namespace p2sr::tests {
 			return fold_row( page.focused( ) ) && text_is( panel.sentence( ), "" );
 		}
 
-		// it also says what the row under the pointer does. the focus only follows a press.
+		// it also says what the row under the pointer does, and the keys act on that row, as in Settings.
 		bool sentence_follows_pointer( panel_rig_t& rig, setting_id_t bare ) {
 			const setting_id_t   ghost = rig.m_config.find( "feature_pb_ghost" );
 			const setting_id_t   route = rig.m_config.find( "feature_route_line" );
@@ -493,7 +493,7 @@ namespace p2sr::tests {
 
 			panel.key( ui_key::home );
 			rig.m_screen.hover_row( route );
-			if( !( page.focused( ) == bare && text_is( panel.sentence( ), route_line_sentence ) ) )
+			if( !( page.focused( ) == route && text_is( panel.sentence( ), route_line_sentence ) ) )
 				return false;
 
 			// a press on another row, which the wheel brought under the pointer.
@@ -505,10 +505,14 @@ namespace p2sr::tests {
 			if( !text_is( panel.sentence( ), "" ) )
 				return false;
 
+			panel.key( ui_key::right );
+			if( rig.m_config.integer( bare ) != 2 )
+				return false;
+
 			// a key that only changes the focused row leaves the line alone; one that goes to a row takes it along.
 			rig.m_screen.hover_row( route );
 			panel.key( ui_key::enter );
-			if( !( page.focused( ) == ghost && text_is( panel.sentence( ), route_line_sentence ) ) )
+			if( !( page.focused( ) == route && text_is( panel.sentence( ), route_line_sentence ) ) )
 				return false;
 
 			panel.key( ui_key::home );

@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · Sliders take the wheel and the arrow keys
+**Decision:** a slider steps with the mouse wheel and the arrow keys, in the same steps as the number rows, finer where the
+value is small.
+**Means:** the wheel over a slider no longer scrolls the page, once the mouse moved on it; a page that scrolls under a still mouse
+scrolls on over it, so scrolling changes no setting. In the pause menu's Session settings the pointer picks its row, as in Settings,
+so Left and Right change what the mouse is on. The volumes step in 1% up to 10% and in 5% above.
+[#2382](https://github.com/aIIison/client/issues/2382).
+
 ### 2026-12-31 · maintainer · HUD numbers tween their room at once, and a long name keeps its place
 **Decision:** when a HUD number gets shorter or longer, everything around it moves in the same moment, tweened. A long name the
 timer compares against is cut before the place after it: "MilkyFrenchT… (WR)".

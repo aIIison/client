@@ -847,19 +847,29 @@ namespace p2sr::tests {
 			return told && classes && numbers;
 		}
 
-		// the wheel over a slider scrolls the page under it and leaves the value alone.
-		bool test_ui_slider_wheel( ) {
-			struct slides_t final : Rml::EventListener {
-				int m_count{ };
+		// where the page is after the wheel turned over whatever the mouse is on.
+		float scrolled_by( Rml::Element& page, float notches ) {
+			page.GetContext( )->ProcessMouseWheel( notches, 0 );
+			page.GetContext( )->Update( );
+			return page.GetScrollTop( );
+		}
 
-				void ProcessEvent( Rml::Event& ) override {
+		// the wheel over a slider steps its number and leaves the page where it is, but once the mouse moved on it only: a
+		// page that scrolls under a still mouse scrolls on over it.
+		bool test_ui_slider_wheel( ) {
+			struct steps_t final : Rml::EventListener {
+				int m_count{ };
+				int m_direction{ };
+
+				void ProcessEvent( Rml::Event& event ) override {
 					++m_count;
+					m_direction = event.GetParameter< int >( "direction", 0 );
 				}
 			};
 
 			list_log_t    log;
 			list_render_t render;
-			slides_t      slides;
+			steps_t       steps;
 			Rml::SetSystemInterface( &log );
 			Rml::SetRenderInterface( &render );
 
@@ -868,37 +878,49 @@ namespace p2sr::tests {
 
 			register_number_slider_element( );
 
-			// a slider at the top of a page longer than its room.
+			// a slider a little down a page longer than its room.
 			Rml::Context* context = Rml::CreateContext( "slider_wheel", { 640, 360 } );
 			context->SetDefaultScrollBehavior( Rml::ScrollBehavior::Instant, 1.0f );
 
 			Rml::ElementDocument* document = context->LoadDocumentFromMemory(
 			    "<rml><head><style>body, div, number-slider { display: block; } "
 			    "body { width: 640px; height: 360px; } #page { height: 100px; overflow-y: scroll; } "
-			    "scrollbarvertical { width: 10px; } number-slider { height: 40px; } #rest { height: 900px; }"
-			    "</style></head>"
-			    "<body><div id=\"page\"><number-slider id=\"slider\" place=\"0.5\"/>"
+			    "scrollbarvertical { width: 10px; } #first { height: 60px; } number-slider { height: 200px; } "
+			    "#rest { height: 900px; }</style></head>"
+			    "<body><div id=\"page\"><div id=\"first\"/><number-slider id=\"slider\" place=\"0.5\"/>"
 			    "<div id=\"rest\"/></div></body></rml>" );
 
-			document->GetElementById( "slider" )->AddEventListener( "slide", &slides );
+			Rml::Element* const page   = document->GetElementById( "page" );
+			Rml::Element* const slider = document->GetElementById( "slider" );
+			slider->AddEventListener( "step", &steps );
 			document->Show( );
 			context->Update( );
 
-			// a turn of the wheel with the mouse on it.
+			// the wheel brings the slider under the mouse, and goes on.
 			context->ProcessMouseMove( 100, 20, 0 );
-			const bool on_slider = context->GetHoverElement( ) == document->GetElementById( "slider" );
+			const float first     = scrolled_by( *page, 1.0f );
+			const bool  on_slider = context->GetHoverElement( ) == slider;
+			const bool  scrolled  = first > 0.0f && scrolled_by( *page, 0.5f ) > first && steps.m_count == 0;
 
-			context->ProcessMouseWheel( 1.0f, 0 );
-			context->Update( );
+			// the mouse moves on it: the wheel is the slider's, away from the player for more.
+			const float at = page->GetScrollTop( );
+			context->ProcessMouseMove( 101, 20, 0 );
+			const bool up   = scrolled_by( *page, -1.0f ) == at && steps.m_count == 1 && steps.m_direction == 1;
+			const bool down = scrolled_by( *page, 2.0f ) == at && steps.m_count == 2 && steps.m_direction == -2;
 
-			const bool scrolled = document->GetElementById( "page" )->GetScrollTop( ) > 0.0f;
+			// a fine wheel's halves of a notch.
+			const bool half  = scrolled_by( *page, -0.5f ) == at && steps.m_count == 2;
+			const bool whole = scrolled_by( *page, -0.5f ) == at && steps.m_count == 3 && steps.m_direction == 1;
 
 			Rml::Shutdown( );
 
-			if( !on_slider || !scrolled || slides.m_count != 0 )
-				std::printf( "\n  hover=%d scrolled=%d slides=%d\n", on_slider, scrolled, slides.m_count );
+			const bool passed = on_slider && scrolled && up && down && half && whole;
+			if( !passed ) {
+				std::printf( "\n  hover=%d scrolled=%d up=%d down=%d half=%d whole=%d\n", on_slider, scrolled, up, down,
+				             half, whole );
+			}
 
-			return on_slider && scrolled && slides.m_count == 0;
+			return passed;
 		}
 
 		// makes a long list and closes it; false when it wasn't made whole. the two times are in milliseconds.
