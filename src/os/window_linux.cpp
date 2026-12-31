@@ -168,10 +168,11 @@ namespace p2sr::os {
 		if( id == 0 )
 			return false;
 
-		g_listener  = listener;
-		g_context   = context;
-		g_window_id = id;
-		g_layout    = g_sdl.m_key_from_scancode ? read_sdl_layout( g_sdl.m_key_from_scancode ) : sdl_layout_t{ };
+		g_listener     = listener;
+		g_context      = context;
+		g_window_id    = id;
+		g_game_buttons = 0;
+		g_layout       = g_sdl.m_key_from_scancode ? read_sdl_layout( g_sdl.m_key_from_scancode ) : sdl_layout_t{ };
 		g_active.store( true, std::memory_order_release );
 
 		event_filter_fn_t previous{ };

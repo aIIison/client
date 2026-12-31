@@ -419,8 +419,9 @@ namespace p2sr::os {
 			return false;
 		}
 
-		g_window    = handle;
-		g_suspended = false;
+		g_window       = handle;
+		g_suspended    = false;
+		g_game_buttons = 0;
 
 		return true;
 	}
