@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · 1.0.0 is on hold
+**Decision:** 1.0.0 doesn't come out on New Year. It has no new date, and waits for the maintainer's word.
+**Means:** nothing of it was built, tagged or scheduled. The release branch and its draft PR stay as they are and keep
+taking what lands on `main`. This replaces the date in "1.0.0 comes out at 0:00 UTC on New Year" below; its way of
+publishing stays.
+[#2350](https://github.com/aIIison/client/pull/2350).
+
 ### 2026-12-31 · maintainer · The coop reset before a run keeps the session
 **Decision:** the maintainer's coop run ended in the menu on every start, as the lobby's progress reset left the session and
 invited the partner again. That mustn't happen.
