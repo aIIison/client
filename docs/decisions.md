@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · Downloaded demos are in cache/demos
+**Decision:** the demos the client downloads from the boards belong with its other caches.
+**Means:** `<user data>/cache/demos` instead of `<user data>/demo_cache`. The next start moves what the old folder has and removes
+it when it is empty (`move_old_cache`). Going back to an older client downloads the demos again.
+[#2388](https://github.com/aIIison/client/issues/2388).
+
 ### 2026-12-31 · maintainer · HUD panels have the same space at both sides
 **Decision:** a HUD panel has as much space right of what it shows as left of it.
 **Means:** a number's room is the width of its text in the HUD's font (`hud::text_width`, in em), no longer a digit's width for

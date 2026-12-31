@@ -116,7 +116,7 @@ namespace p2sr::boards {
 
 	// a coop demo plays from an evened-out copy (demos/demo_timing.h).
 	bool PlaybackControls::play_file( const char* path ) {
-		const std::string file = demos::even_demo( path, client( ).user_data( ) + "/demo_cache" );
+		const std::string file = demos::even_demo( path, get< Leaderboard >( ).demo_folder( ) );
 
 		if( !game( ).play_demo( file.c_str( ) ) )
 			return false;

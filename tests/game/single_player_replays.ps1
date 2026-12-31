@@ -60,7 +60,7 @@ function Read-Plays($Part) {
         # a hidden copy can run slower than the game's time.
         $seconds = [int][math]::Ceiling(1.15 * $run.Seconds) + 5
         $lines += "echo REPLAY $($run.Id) normal", 'p2sr_debug_events 1'
-        $lines += "p2sr_test_drive 0 demo_cache/board_$($run.Id).dem", 'p2sr_wait_seconds 1'
+        $lines += "p2sr_test_drive 0 cache/demos/board_$($run.Id).dem", 'p2sr_wait_seconds 1'
         $lines += "p2sr_practice_start $($run.Map) cm", 'p2sr_wait_event level_start 180', "p2sr_wait_seconds $seconds"
 
         # a new session starts without sv_cheats, which the engine wants for its speed.
@@ -71,11 +71,11 @@ function Read-Plays($Part) {
     $lines += 'p2sr_pass'
 
     $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $data 'cache/demos') | Out-Null
     try {
         $script = Join-Path $data 'single_player_replays.cfg'
         Set-Content -LiteralPath $script -Value ($lines -join "`n") -Encoding ASCII
-        foreach ($run in $Part) { Copy-Item -LiteralPath $run.File -Destination (Join-Path $data 'demo_cache') }
+        foreach ($run in $Part) { Copy-Item -LiteralPath $run.File -Destination (Join-Path $data 'cache/demos') }
 
         $arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 420 }
         if ($Build) { $arguments.Build = $Build }

@@ -58,12 +58,12 @@ $lines += 'echo PART back', 'demo_gototick 200', 'p2sr_wait_seconds 6', 'stopdem
 $lines += 'echo PART end', 'p2sr_feature dialogue_mute 1', 'p2sr_wait 5', 'p2sr_status', 'p2sr_pass'
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $data 'cache/demos') | Out-Null
 try {
     Write-TestSettings $data @('console_details = 1', 'instant_restart_lead = 1')
     $script = Join-Path $data 'rush_mute.cfg'
     Set-Content -LiteralPath $script -Value ($lines -join "`n") -Encoding ASCII
-    if ($Demos) { Copy-Item -Path (Join-Path $Demos 'board_*.dem') -Destination (Join-Path $data 'demo_cache') }
+    if ($Demos) { Copy-Item -Path (Join-Path $Demos 'board_*.dem') -Destination (Join-Path $data 'cache/demos') }
 
     $arguments = @{ Mixer = $true; Script = $script; DataFolder = $data; InstantSavestates = $true }
     if ($Build) { $arguments.Build = $Build }

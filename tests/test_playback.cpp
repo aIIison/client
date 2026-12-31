@@ -88,7 +88,7 @@ namespace p2sr::tests {
 			wait_download( rig.m_boards );
 
 			const bool played = !rig.m_boards.downloading( ) &&
-			                    rig.m_log.m_played.find( "demo_cache" ) != std::string::npos &&
+			                    rig.m_log.m_played.find( "cache/demos" ) != std::string::npos &&
 			                    rig.m_log.m_played.find( "board_166711.dem" ) != std::string::npos &&
 			                    rig.m_log.m_title.find( "Portal Gun" ) != std::string::npos &&
 			                    rig.m_log.m_title.find( "i spider" ) != std::string::npos;
