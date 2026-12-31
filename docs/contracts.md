@@ -303,6 +303,8 @@ values are read once per frame and only the ones marked dirty are pushed.
   (rows are plain structs described by `ui_field_t` offsets), `bind_event( name, fn, context )`,
   `dirty( model, name )`, `dirty_all( model )`.
 - `toast( text, kind )`.
+- `progress( text, share )` (#2387, appended): what goes on for longer, as a line over a bar at the top edge. It shows on
+  every screen, never while no screen is open, and stays until an empty text ends it.
 - HUD layer: `add_hud_element( id, document )`, `remove_hud_element( )`,
   `set_hud_element_visible( )`, `set_hud_element_position( id, x, y )` (fractions of the
   screen), `set_hud_visible( )`, `hud_visible( )`. The HUD system (#14) owns the element

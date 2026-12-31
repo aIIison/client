@@ -18,7 +18,7 @@
 <body data-model="strafe_sync">
 	<div id="hud-content" class="hud-panel glide" data-class-bare="!option_title">
 		<div class="width-floor"/>
-		<div class="readout-axis"><span class="readout-label">{{ option_title ? 'Strafe sync' : 'Sync' }}</span><span class="readout-value fit" data-style-width="sync_width * 0.45 + 'em'" data-style-margin-left="sync_lead * 0.45 + 'em'">{{ sync }}</span></div>
+		<div class="readout-axis"><span class="readout-label">{{ option_title ? 'Strafe sync' : 'Sync' }}</span><span class="readout-value fit" data-style-width="sync_width + 'em'" data-style-margin-left="sync_lead + 'em'">{{ sync }}</span></div>
 	</div>
 </body>
 </rml>

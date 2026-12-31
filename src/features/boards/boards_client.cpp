@@ -77,6 +77,7 @@ namespace p2sr::boards {
 		// the first start imports the player's data once the game told their Steam ID.
 		sources.m_first_import  = true;
 		sources.m_toast         = member_callback< &Client::ui, &Ui::toast >;
+		sources.m_progress      = member_callback< &Client::ui, &Ui::progress >;
 		sources.m_toast_context = &client( );
 
 		return sources;

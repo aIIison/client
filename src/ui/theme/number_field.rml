@@ -6,7 +6,7 @@
 	inline template element whose src is p2sr-number-field, inside a data-for
 	over rows named row (id, value, number, minimum, maximum, slider, along
 	and locked), in a model with the events set, step and slide. The wheel over
-	the slider steps it too. Keep markup out
+	a number-row that the player pressed (its class taken) steps its slider. Keep markup out
 	of this comment: RmlUi finds the template's head and body by searching
 	for their tags.
 -->

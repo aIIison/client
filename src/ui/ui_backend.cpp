@@ -346,6 +346,7 @@ namespace p2sr {
 		m_context        = nullptr;
 		m_hud_context    = nullptr;
 		m_toast_document = nullptr;
+		m_progress_shown = false;
 		m_toasts.clear( );
 
 		if( m_render )
@@ -729,7 +730,8 @@ namespace p2sr {
 			apply_commands( );
 
 		// what the player did, what the models changed and which toasts are due.
-		const bool input  = !m_input.empty( ) || m_pointer_pending.load( std::memory_order_acquire );
+		const bool input = !m_input.empty( ) || m_pointer_pending.load( std::memory_order_acquire );
+		follow_progress( );
 		const bool toasts = !m_toasts.empty( );
 		apply_input( );
 		preload_next( has_commands || input, Rml::GetSystemInterface( )->GetElapsedTime( ) );

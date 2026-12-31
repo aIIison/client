@@ -32,12 +32,31 @@ so players move from the betas to full releases, and the Linux one-step install 
 Submitting runs to the boards stays held back until the maintainer allows that separately.
 [releasing.md](releasing.md), [verification.md](verification.md), [board_submit.md](board_submit.md).
 
-### 2026-12-31 · maintainer · Sliders take the wheel and the arrow keys
+### 2026-12-31 · maintainer · Downloaded demos are in cache/demos
+**Decision:** the demos the client downloads from the boards belong with its other caches.
+**Means:** `<user data>/cache/demos` instead of `<user data>/demo_cache`. The next start moves what the old folder has and removes
+it when it is empty (`move_old_cache`). Going back to an older client downloads the demos again.
+[#2388](https://github.com/aIIison/client/issues/2388).
+
+### 2026-12-31 · maintainer · The import from the boards shows how far it is
+**Decision:** while the player's times come in from the boards, every menu shows a small progress, and the game never does.
+**Means:** `Ui::progress( text, share )`: a tab at the top edge, in the margin that every screen and the HUD leave free. The toasts'
+corner has a screen's key hints or details, which an import of minutes would cover. The toast at the start of the import is
+gone, the one with its result stays. [#2387](https://github.com/aIIison/client/issues/2387).
+
+### 2026-12-31 · maintainer · HUD panels have the same space at both sides
+**Decision:** a HUD panel has as much space right of what it shows as left of it.
+**Means:** a number's room is the width of its text in the HUD's font (`hud::text_width`, in em), no longer a digit's width for
+each character: a point, a minus or a space is narrower. A unit test compares it with the font. The units (ms, %, u/s) end where
+the panel does. [#2385](https://github.com/aIIison/client/issues/2385).
+
+### 2026-12-31 · maintainer · A clicked row takes the wheel and the arrow keys
 **Decision:** a slider steps with the mouse wheel and the arrow keys, in the same steps as the number rows, finer where the
-value is small.
-**Means:** the wheel over a slider no longer scrolls the page, once the mouse moved on it; a page that scrolls under a still mouse
-scrolls on over it, so scrolling changes no setting. In the pause menu's Session settings the pointer picks its row, as in Settings,
-so Left and Right change what the mouse is on. The volumes step in 1% up to 10% and in 5% above.
+value is small. Both only work on a row that was clicked, so scrolling through a page changes no setting by accident.
+**Means:** a click takes the row, and its slider turns blue. Then the wheel (slider rows) and Left and Right (slider and − + rows)
+step it. The mouse on another row lets go of it. A row the mouse is only on does nothing: the wheel scrolls the page. Without a
+mouse nothing changes: Up and Down pick a row, Left and Right step it. After such a click Left and Right step the number until
+something is typed into it; then they move the text cursor. The volumes step in 1% up to 10% and in 5% above.
 [#2382](https://github.com/aIIison/client/issues/2382).
 
 ### 2026-12-31 · maintainer · HUD numbers tween their room at once, and a long name keeps its place

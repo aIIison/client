@@ -35,9 +35,11 @@ since 0.1.0-beta.19.
 - *Select chamber* in the pause menu shows only the chambers of the game you are playing, single player or co-op.
 - Practice that you start from *Full game* ends when you go back out: you are in Run mode again.
 - *Settings* opened from the pause menu shows your game behind it.
-- **The mouse wheel and the arrow keys work on every slider**, *Session settings* included, and the volumes go in 1% steps
-  up to 10%.
+- **Click a setting, then change it with the mouse wheel or the arrow keys**, sliders included. Scrolling through a page
+  changes nothing. The volumes go in 1% steps up to 10%.
 - When a HUD number gets shorter or longer, everything around it moves smoothly at once.
+- HUD panels have the same space at both sides.
+- While your times come in from the boards, every menu shows how far that is.
 - The game starts about a second earlier.
 - **The recorded partner gets through the whole co-op run**, also after you fall, die or come late.
 - **The menus' backgrounds are sharp and have new colours.** The chambers' pictures have the new colours too.

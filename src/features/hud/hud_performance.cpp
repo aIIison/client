@@ -36,9 +36,6 @@ namespace p2sr::hud {
 		constexpr option_t graph_delay{
 		    "graph_delay", "Input delay graph top", option_type_t::number, 40, 10, 200, 5, nullptr, 0, "ms", nullptr };
 
-		// a latency has the room of its usual reading, "29.0", before the first one came.
-		constexpr std::size_t latency_length{ 4 };
-
 		// readings taken at once at most.
 		constexpr std::size_t max_latency_readings{ 96 };
 
@@ -403,9 +400,9 @@ namespace p2sr::hud {
 		number( "frame_time", text( perf_value_t::frame_time ) );
 		number( "low", text( perf_value_t::low ) );
 		number( "min_max", row.m_min_max );
-		number( "delay", text( perf_value_t::delay ), latency_length );
-		number( "delay_high", text( perf_value_t::delay_high ), latency_length );
-		number( "render", text( perf_value_t::render ), latency_length );
+		number( "delay", text( perf_value_t::delay ) );
+		number( "delay_high", text( perf_value_t::delay_high ) );
+		number( "render", text( perf_value_t::render ) );
 
 		// where the latencies come from.
 		value( "to_screen", row.m_to_screen );

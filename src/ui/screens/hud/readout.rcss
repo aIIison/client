@@ -77,10 +77,11 @@
 	text-align: left;
 }
 
-/* the units, after their values: a fixed width so the
-   values line up whichever unit follows. */
+/* the units, after their values: as wide as the widest, u/s, so the
+   values line up whichever unit follows, and ending where the panel does. */
 .readout-unit {
-	min-width: 20dp;
+	min-width: 18dp;
+	text-align: right;
 	margin-left: -5dp;
 	font-size: 15dp;
 	color: #9AA4AB;

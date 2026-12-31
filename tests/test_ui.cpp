@@ -854,8 +854,8 @@ namespace p2sr::tests {
 			return page.GetScrollTop( );
 		}
 
-		// the wheel over a slider steps its number and leaves the page where it is, but once the mouse moved on it only: a
-		// page that scrolls under a still mouse scrolls on over it.
+		// the wheel over the row that was pressed steps its slider and leaves the page where it is. it scrolls the page
+		// over any other row, and once it does, over the pressed one too until the mouse moves.
 		bool test_ui_slider_wheel( ) {
 			struct steps_t final : Rml::EventListener {
 				int m_count{ };
@@ -878,33 +878,38 @@ namespace p2sr::tests {
 
 			register_number_slider_element( );
 
-			// a slider a little down a page longer than its room.
+			// a row with a slider, a little down a page longer than its room.
 			Rml::Context* context = Rml::CreateContext( "slider_wheel", { 640, 360 } );
 			context->SetDefaultScrollBehavior( Rml::ScrollBehavior::Instant, 1.0f );
 
 			Rml::ElementDocument* document = context->LoadDocumentFromMemory(
 			    "<rml><head><style>body, div, number-slider { display: block; } "
 			    "body { width: 640px; height: 360px; } #page { height: 100px; overflow-y: scroll; } "
-			    "scrollbarvertical { width: 10px; } #first { height: 60px; } number-slider { height: 200px; } "
-			    "#rest { height: 900px; }</style></head>"
-			    "<body><div id=\"page\"><div id=\"first\"/><number-slider id=\"slider\" place=\"0.5\"/>"
+			    "scrollbarvertical { width: 10px; } #first { height: 60px; } #row { height: 400px; } "
+			    "number-slider { height: 20px; } #rest { height: 900px; }</style></head>"
+			    "<body><div id=\"page\"><div id=\"first\"/>"
+			    "<div id=\"row\" number-row=\"\"><number-slider id=\"slider\" place=\"0.5\"/></div>"
 			    "<div id=\"rest\"/></div></body></rml>" );
 
-			Rml::Element* const page   = document->GetElementById( "page" );
-			Rml::Element* const slider = document->GetElementById( "slider" );
-			slider->AddEventListener( "step", &steps );
+			Rml::Element* const page = document->GetElementById( "page" );
+			Rml::Element* const row  = document->GetElementById( "row" );
+			document->GetElementById( "slider" )->AddEventListener( "step", &steps );
+			watch_slider_wheel( document );
 			document->Show( );
 			context->Update( );
 
-			// the wheel brings the slider under the mouse, and goes on.
-			context->ProcessMouseMove( 100, 20, 0 );
-			const float first     = scrolled_by( *page, 1.0f );
-			const bool  on_slider = context->GetHoverElement( ) == slider;
-			const bool  scrolled  = first > 0.0f && scrolled_by( *page, 0.5f ) > first && steps.m_count == 0;
+			// a row that wasn't pressed scrolls by.
+			context->ProcessMouseMove( 100, 90, 0 );
+			const float first   = scrolled_by( *page, 1.0f );
+			const bool  untaken = context->GetHoverElement( ) == row && first > 0.0f && steps.m_count == 0;
 
-			// the mouse moves on it: the wheel is the slider's, away from the player for more.
-			const float at = page->GetScrollTop( );
-			context->ProcessMouseMove( 101, 20, 0 );
+			// pressed, but the wheel is scrolling still. with the next press it is the row's, away from the player for more.
+			row->SetClass( "taken", true );
+			const float at       = scrolled_by( *page, 0.5f );
+			const bool  scrolled = at > first && steps.m_count == 0;
+
+			context->ProcessMouseButtonDown( 0, 0 );
+			context->ProcessMouseButtonUp( 0, 0 );
 			const bool up   = scrolled_by( *page, -1.0f ) == at && steps.m_count == 1 && steps.m_direction == 1;
 			const bool down = scrolled_by( *page, 2.0f ) == at && steps.m_count == 2 && steps.m_direction == -2;
 
@@ -914,9 +919,9 @@ namespace p2sr::tests {
 
 			Rml::Shutdown( );
 
-			const bool passed = on_slider && scrolled && up && down && half && whole;
+			const bool passed = untaken && scrolled && up && down && half && whole;
 			if( !passed ) {
-				std::printf( "\n  hover=%d scrolled=%d up=%d down=%d half=%d whole=%d\n", on_slider, scrolled, up, down,
+				std::printf( "\n  untaken=%d scrolled=%d up=%d down=%d half=%d whole=%d\n", untaken, scrolled, up, down,
 				             half, whole );
 			}
 

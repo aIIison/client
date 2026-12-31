@@ -95,7 +95,7 @@ namespace p2sr {
 		// in the client: without the player's folder or a thread there are no boards.
 		void install( ) override;
 
-		// add the settings, prepare <user data>/demo_cache and start the worker. store may be closed; answers
+		// add the settings, prepare <user data>/cache/demos and start the worker. store may be closed; answers
 		// are then just not cached. false without a user data folder or when the worker can't start.
 		bool install( Config& config, Store& store, const char* user_data );
 		void remove( ) override;

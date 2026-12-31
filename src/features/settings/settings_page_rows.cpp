@@ -175,6 +175,10 @@ namespace p2sr::settings {
 		if( model.showing_focus( ) )
 			dirty( &model == &m_page_model ? "page_rows" : "rows" );
 
+		// the keys and the wheel change it once it is pressed.
+		take_row( invalid_setting );
+		m_passed = setting;
+
 		// a page's own row: that page's focus moves there too.
 		model.set_focus( setting, false );
 		if( &model == &m_page_model && m_page_press )
@@ -184,11 +188,14 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsScreen::page_row_key( std::int32_t key, bool shift ) {
-		// the page moved the focus there with its keys, so it shows.
 		const setting_id_t setting = m_page_model.focused( );
 		if( setting == invalid_setting )
 			return false;
 
+		if( passed_over( m_page_model, key ) )
+			return true;
+
+		// the page moved the focus there with its keys, so it shows.
 		m_page_model.set_focus( setting, true );
 		if( row_action( m_page_model, key, shift ) )
 			publish( );

@@ -283,6 +283,13 @@ namespace p2sr {
 		send( std::move( toast ) );
 	}
 
+	void Ui::progress( const char* text, float share ) {
+		ui_command_t progress = command( ui_command_t::kind_t::progress );
+		progress.m_text       = text ? text : "";
+		progress.m_x          = share;
+		send( std::move( progress ) );
+	}
+
 	bool Ui::add_hud_element( const char* id, const char* document ) {
 		if( !valid_name( id ) || !valid_name( document ) )
 			return false;

@@ -185,6 +185,7 @@ namespace p2sr {
 			bind_list,
 			bind_event,
 			toast,
+			progress,
 			add_hud,
 			remove_hud,
 			hud_visible,
@@ -212,7 +213,7 @@ namespace p2sr {
 
 		kind_t        m_kind;
 		std::string   m_name;  // screen, model, variable, element or stylesheet id
-		std::string   m_text;  // document, stylesheet or font path, or toast text
+		std::string   m_text;  // document, stylesheet or font path, or the text of a toast or progress
 		ui_model_t    m_model{ };
 		ui_value_t    m_type{ };
 		void*         m_pointer{ };
@@ -220,7 +221,7 @@ namespace p2sr {
 		ui_event_fn_t m_event{ };
 		std::uint32_t m_generation{ };  // bind_event: the model's (ui_event_binding_t)
 		std::int32_t  m_value{ };       // toast kind, visibility, add_font's fallback, a HUD style's panel
-		float         m_x{ };           // a position or anchor; a HUD style's scale
+		float         m_x{ };           // a position or anchor; a HUD style's scale; how much of a progress is done
 		float         m_y{ };           // a position or anchor; a HUD style's opacity
 
 		// bind_list: the row layout, the row size and the live row count.
@@ -670,6 +671,11 @@ namespace p2sr {
 		void fit_slots( );
 		void place_toasts( bool jump );
 
+		// ui_backend_progress.cpp
+		void show_progress( const std::string& text, float share );
+		void follow_progress( );
+		void fill_progress( bool glide );
+
 		// ui_backend_probe.cpp
 		std::string document_name( const Rml::ElementDocument* document ) const;
 		void        probe( const std::string& id, const std::string& click );
@@ -737,6 +743,9 @@ namespace p2sr {
 
 		std::vector< hud_t >         m_hud;
 		std::vector< shown_toast_t > m_toasts;
+		std::string                  m_progress;  // what Ui::progress says; empty for nothing
+		float                        m_progress_share{ };
+		bool                         m_progress_shown{ };
 		LengthMotion                 m_toast_bottom;  // the stack's bottom and right offsets, in pixels
 		LengthMotion                 m_toast_right;
 		std::string                  m_folder;
